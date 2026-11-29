@@ -53,44 +53,46 @@ struct StoryWho {
 };
 
 // Whether `value` may be written to `field` for `who`: STORY_OK, STORY_RISK (ask first; *why says the risk) or
-// STORY_REFUSE (*why says why). Pure: tests/test_vf1fun_dialogs.py runs it.
+// STORY_REFUSE (*why says why), the reason already translated. Pure: tests/test_vf1fun_dialogs.py runs it.
 static int StoryCheck(int field, long long value, const StoryWho &who, const wchar_t **why) {
     *why = 0;
     if (field < 0 || field >= SF_COUNT) return STORY_REFUSE;
     if (value < kStoryRange[field].low || value > kStoryRange[field].high) {
-        static const wchar_t *const kRanges[SF_COUNT] = {
-            TR_N(L"Age is a number of years from 0 to 100,000,000."),
-            TR_N(L"Health is a number from 1 to 100. A health of 0 is how the game marks someone who has died, so "
-                 L"only the game's own death may set it."),
-            TR_N(L"Happiness is a number from 0 to 100."),
-            TR_N(L"Energy is a number from 0 to 100."),
-            TR_N(L"Fed is a number from 0 (starving) to 99 (the game's fullest)."),
-        };
-        *why = kRanges[field];
+        // translated here, where the reason is made (TR is the translation call itself)
+        switch (field) {
+        case SF_AGE: *why = TR(L"Age is a number of years from 0 to 100,000,000."); break;
+        case SF_HEALTH:
+            *why = TR(L"Health is a number from 1 to 100. A health of 0 is how the game marks someone who has died, "
+                      L"so only the game's own death may set it.");
+            break;
+        case SF_HAPPY: *why = TR(L"Happiness is a number from 0 to 100."); break;
+        case SF_ENERGY: *why = TR(L"Energy is a number from 0 to 100."); break;
+        default: *why = TR(L"Fed is a number from 0 (starving) to 99 (the game's fullest)."); break;
+        }
         return STORY_REFUSE;
     }
     if (field != SF_AGE) return STORY_OK;
     long long units = value * 20;
     bool grown = who.ageUnits >= kGrownUpUnits || who.career || who.partner || who.pregnant;
     if (grown && units < kGrownUpUnits) {
-        *why = TR_N(L"They are a grown-up (18 or older, or with a career, a marriage or a baby on the way). The game "
+        *why = TR(L"They are a grown-up (18 or older, or with a career, a marriage or a baby on the way). The game "
                     L"never makes a grown-up young again, so a child with a career, a marriage or a pregnancy is "
                     L"something the game itself never has.");
         return STORY_RISK;
     }
     if (!grown && units > kGrownUpUnits) {
-        *why = TR_N(L"They are a child. The game's own steps at 18 (going to college, a first career) happen when a "
+        *why = TR(L"They are a child. The game's own steps at 18 (going to college, a first career) happen when a "
                     L"child turns 18, so a child made older than 18 may skip them and be a grown-up with no career. "
                     L"(Set Age to 18 on Villager Cheats makes them exactly 18.)");
         return STORY_RISK;
     }
     if (value > kOldestRecordYears) {
-        *why = TR_N(L"Older than 150 years: the Oldest Villager record does not count it, and old age is likely to "
+        *why = TR(L"Older than 150 years: the Oldest Villager record does not count it, and old age is likely to "
                     L"take them at their next birthday.");
         return STORY_RISK;
     }
     if (value > kStockOldestYears && !who.mortalityCurve) {
-        *why = TR_N(L"Older than 75 years: the game's own old age lets nobody live past 75, so they are likely to die "
+        *why = TR(L"Older than 75 years: the game's own old age lets nobody live past 75, so they are likely to die "
                     L"at their next birthday (Older Villager Mortality Curve lets them live longer).");
         return STORY_RISK;
     }
@@ -117,7 +119,7 @@ static long long StoryNumber(const wchar_t *text) {
 // Cancel the default. True when the player chose OK.
 static bool StoryRisk(HWND owner, const wchar_t *risk) {
     wchar_t text[2048];
-    swprintf(text, 2048, L"%ls\n\n%ls", Tr(risk),
+    swprintf(text, 2048, L"%ls\n\n%ls", risk,
              TR(L"Recommended to make a backup of the save. May cause issues with gameplay. Continue at your own "
                 L"risk!"));
     return MessageBoxW(owner, text, TR(L"Story / Cheat Upgrades: do at your own risk"),
