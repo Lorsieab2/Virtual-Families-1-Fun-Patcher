@@ -45,7 +45,18 @@ LABEL = 0x13594
 
 PAGES = ["UpgradesTemplate", "CheatsTemplate", "VillagerCheatsTemplate", "FleaMarketTemplate",
          "StoreCheatsTemplate", "HouseTemplate", "PurchasesTemplate", "TimeTemplate", "FamilyTemplate",
-         "AppearanceTemplate", "ServicesTemplate", "AchievementsTemplate", "ReviveTemplate"]
+         "AppearanceTemplate", "ServicesTemplate", "AchievementsTemplate", "ReviveTemplate", "PickEventTemplate"]
+
+
+def test_every_page_template_is_in_the_list():
+    """Every dialog page vf1fun.dll builds is made (and so translated) by these tests: a page left out of PAGES
+    would have its title and controls asked for nowhere, and its lines could ship untranslated."""
+    found = set()
+    for f in (ROOT / "native" / "vf1fun").glob("*.*"):
+        if f.suffix in (".cpp", ".inc", ".h"):
+            found |= set(re.findall(r"static Template &(\w+)\(\)", f.read_text(encoding="utf-8")))
+    assert found and found == set(PAGES), sorted(found ^ set(PAGES))
+
 
 HARNESS = r'''
 #include "@SOURCE@"
