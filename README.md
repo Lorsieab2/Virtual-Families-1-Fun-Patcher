@@ -7,8 +7,8 @@ adding features from Virtual Families 2 and new cheats.
 
 The store gets a new **Upgrades** button, next to Done. It opens ordinary
 Windows dialogs, the way the Virtual Villagers Fun Patcher works. The pages
-(Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, Roll the Dice and
-Special Upgrades are separate patch settings you can switch off; **Cheat
+(Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, Roll the Dice, Pick an
+Event and Special Upgrades are separate patch settings you can switch off; **Cheat
 Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 
 - **Cheat Upgrades** (off by default):
@@ -80,10 +80,19 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   something for nothing or never fail. With it on (each also needs its own
   page): Force Successful Pregnancy, the Clothing and Hairstyles page (gives
   any outfit or hairstyle free), Anti-Spam Software Ownership, the Flea
-  Market's Get for free, and every Services item and Roll the Dice for free.
+  Market's Get for free, and every Services item, Roll the Dice and Pick an
+  Event for free.
   Without it those buttons are hidden and the paid items cost their prices.
 - **Roll the Dice:** costs $2,000 (VF2's price), and a Popup Event happens right away,
   through the game's own event system.
+- **Pick an Event:** a list of all 71 of the game's Random Events (its Email
+  Events and Popup Events, by their own titles). The picked one happens as soon
+  as the store closes, through the game's own event code, for $2,000 (Roll the
+  Dice's price; free with Free and Guaranteed Cheats). An event that can't
+  happen right now (for example The Little Visitor with no room for another
+  child) does not happen and the money is given back: the game's own rules for
+  each event still apply, so no event is ever forced. With the Family History
+  Log on it is written as a "Pick an Event" record after the event's own one.
 - **Counters** on the menu: Generation and Oldest Villager.
 
 **Presets** (as in the Virtual Villagers Fun Patcher, each with a "?" guide):

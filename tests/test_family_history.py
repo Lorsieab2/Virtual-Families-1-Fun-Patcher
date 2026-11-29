@@ -572,6 +572,16 @@ def test_roll_the_dice_names_the_event_it_fired(built):
                                               "  Generation: 1")
 
 
+def test_pick_an_event_names_the_event_it_fired(built):
+    w = house(built)
+    w.pop_up(41)
+    w.event(9, -1, 2000)                                      # vf1fun's Pick an Event, after the event it fired
+    assert "  Popup Event: Adoption Day
+" in find(w, "Random Event 1")
+    assert find(w, "Pick an Event 1") == body(STAMP + "Pick an Event 1", "  Cost: $2000", "  Popup Event: Adoption Day",
+                                              "  Generation: 1")
+
+
 def test_eviction_keeps_the_log_for_the_next_family(built):
     w = family(built)
     w.event(2)

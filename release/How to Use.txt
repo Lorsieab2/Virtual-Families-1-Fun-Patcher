@@ -65,6 +65,10 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                      Career Change ($1,200, adults): a new career at
                        Beginner.
   Roll the Dice    $2,000: a Popup Event happens right away.
+  Pick an Event    $2,000: pick any of the game's 71 Random Events; it
+                   happens as soon as the store closes, if it can happen
+                   then (if not, nothing happens and the money is given
+                   back).
   Family           Enable Same-Sex Marriage; Allow Reroll of Marriage
                    Candidates (Reject shows another one); Force Marriage
                    Email; Divorce Spouse (spouse leaves; WARNING:
@@ -90,8 +94,8 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
   Guaranteed       or never fail: Force Successful Pregnancy, the Clothing and
   Cheats           Hairstyles page (any outfit or hairstyle, free), Anti-Spam
                    Software Ownership, the Flea Market's Get for free, and
-                   every Services item and Roll the Dice for free. Each also
-                   needs its own page's patch.
+                   every Services item, Roll the Dice and Pick an Event for
+                   free. Each also needs its own page's patch.
 
 Money and food cheats do not count toward the money achievements.
 
