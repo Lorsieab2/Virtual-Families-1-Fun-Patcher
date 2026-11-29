@@ -76,8 +76,8 @@
       "ids": ["FreeAndGuaranteedCheats"],
       "guide": [
         "The cheats that give something for nothing or never fail: Force Successful Pregnancy, the Clothing and Hairstyles page, Anti-Spam Software Ownership and the Flea Market's Get for free.",
-        "It also makes every paid item free: the Services page and Roll the Dice.",
-        "Each button also needs its own page: Cheat Upgrades, Flea Market, Special Upgrades or Roll the Dice.",
+        "It also makes every paid item free: the Services page, Roll the Dice and Pick an Event.",
+        "Each button also needs its own page: Cheat Upgrades, Flea Market, Special Upgrades, Roll the Dice or Pick an Event.",
         "Off by default: without it those buttons are hidden and the paid items cost their prices."
       ]
     },
@@ -105,6 +105,17 @@
         "Adds a Roll the Dice page to the Upgrades button.",
         "It costs $2,000, the Virtual Families 2 price, and a Popup Event happens right away (free with Free and Guaranteed Cheats).",
         "Anything can happen, good or bad. Back up your saves first if you care about the family."
+      ]
+    },
+    {
+      "ids": [
+        "PickAnEvent"
+      ],
+      "guide": [
+        "Adds Pick an Event to the Upgrades button: a list of all 71 of the game's Random Events, its Email Events and Popup Events by their own titles.",
+        "Pick one and it happens as soon as the store closes, through the game's own event, for $2,000, Roll the Dice's price (free with Free and Guaranteed Cheats).",
+        "If it can't happen right now (for example The Little Visitor with no room for another child), nothing happens and the money is given back.",
+        "Its choices and effects are the game's own, good or bad. Back up your saves first if you care about the family."
       ]
     },
     {

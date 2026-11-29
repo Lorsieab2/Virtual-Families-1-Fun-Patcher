@@ -45,7 +45,7 @@
     {
       "id": "FamilyHistory",
       "label": "Family History Log",
-      "description": "Writes a Family History log of every family event, as it happens, in the Virtual Villagers Fun Patcher's record layout and the game's own words: conceptions, births (twins and triplets, with both parents), deaths with their cause and age, marriages and remarriages (the current spouse, the earlier one and why they left), Divorce Spouse, everyone who joins (Adopt Outside Child, The Little Visitor, Spawn Child, Adopt New Person) or leaves home (college, Boarding School, The Talent Scout), Next Generation and its heir, a new family, Start Over, Evict Family, Roll the Dice, and every Random Event as an Email Event or a Popup Event by the subject line or title the player sees. The Family Tree Maker reads it for what the save forgets. Each save slot has its own log beside the save (Virtual Families 1 Patcher\\Save N\\Logs\\Family History). A family that already exists gets what its Family Tree holds, marked \"backfilled, no date\", once. A new family or Start Over clears that slot's folder (a Backups folder in it is kept). The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1logs.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
+      "description": "Writes a Family History log of every family event, as it happens, in the Virtual Villagers Fun Patcher's record layout and the game's own words: conceptions, births (twins and triplets, with both parents), deaths with their cause and age, marriages and remarriages (the current spouse, the earlier one and why they left), Divorce Spouse, everyone who joins (Adopt Outside Child, The Little Visitor, Spawn Child, Adopt New Person) or leaves home (college, Boarding School, The Talent Scout), Next Generation and its heir, a new family, Start Over, Evict Family, Roll the Dice, Pick an Event, and every Random Event as an Email Event or a Popup Event by the subject line or title the player sees. The Family Tree Maker reads it for what the save forgets. Each save slot has its own log beside the save (Virtual Families 1 Patcher\\Save N\\Logs\\Family History). A family that already exists gets what its Family Tree holds, marked \"backfilled, no date\", once. A new family or Start Over clears that slot's folder (a Backups folder in it is kept). The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1logs.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
       "default": true,
       "category": "main",
       "files": [
@@ -406,7 +406,7 @@
     {
       "id": "FreeAndGuaranteedCheats",
       "label": "Free and Guaranteed Cheats",
-      "description": "Cheats that give something for nothing or never fail: Force Successful Pregnancy (Family page), the Clothing and Hairstyles page (gives any outfit or hairstyle free), Anti-Spam Software Ownership (Store Cheats), the Flea Market's Get for free, and every paid item free: the Services page (Time Warp, Adoption Services, Boarding School, Systematic Desensitization, Psychotherapy, Higher Learning Classes, Advanced Career Training, Career Change) and Roll the Dice. While it is off their buttons are hidden and the paid items cost their prices. **Each one also needs its own page: Cheat Upgrades for Force Successful Pregnancy, Clothing and Hairstyles and Anti-Spam; Flea Market for Get for free; Add visible mobile version purchases for the Services page; Roll the Dice for Roll the Dice.**",
+      "description": "Cheats that give something for nothing or never fail: Force Successful Pregnancy (Family page), the Clothing and Hairstyles page (gives any outfit or hairstyle free), Anti-Spam Software Ownership (Store Cheats), the Flea Market's Get for free, and every paid item free: the Services page (Time Warp, Adoption Services, Boarding School, Systematic Desensitization, Psychotherapy, Higher Learning Classes, Advanced Career Training, Career Change), Roll the Dice and Pick an Event. While it is off their buttons are hidden and the paid items cost their prices. **Each one also needs its own page: Cheat Upgrades for Force Successful Pregnancy, Clothing and Hairstyles and Anti-Spam; Flea Market for Get for free; Add visible mobile version purchases for the Services page; Roll the Dice and Pick an Event for themselves.**",
       "default": false,
       "category": "optional"
     },
@@ -428,6 +428,13 @@
       "id": "RollTheDice",
       "label": "Roll the Dice",
       "description": "$2,000, Virtual Families 2's price: a Popup Event happens right away. Free with Free and Guaranteed Cheats.",
+      "default": true,
+      "category": "optional"
+    },
+    {
+      "id": "PickAnEvent",
+      "label": "Pick an Event",
+      "description": "On the Upgrades menu: pick any of the game's 71 Random Events (its Email Events and Popup Events, by the game's own titles, as the Family History log names them) and it happens as soon as the store closes, through the game's own event code, for $2,000, Roll the Dice's price. Free with Free and Guaranteed Cheats. An event that can't happen right now (for example The Little Visitor with no room for another child) does not happen, and the money is given back; no event is ever forced past the game's own rules for it. Written to the Family History log as a \"Pick an Event\" record when the Family History Log is on.",
       "default": true,
       "category": "optional"
     },

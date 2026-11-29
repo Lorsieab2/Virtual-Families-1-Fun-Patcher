@@ -154,7 +154,7 @@ DEFAULTS = {
     "KeepGameLog": True,
     "AllowOlderPregnancies": True, "ClampMoneyAndFood": True,
     "SpecialUpgrades": True, "CheatUpgrades": False, "FleaMarket": False, "FreeAndGuaranteedCheats": False,
-    "StoreRefreshKey": True, "CopyPasteInTextBoxes": True, "RollTheDice": True, "CustomMapImages": True, "VF2Songs": True,
+    "StoreRefreshKey": True, "CopyPasteInTextBoxes": True, "RollTheDice": True, "PickAnEvent": True, "CustomMapImages": True, "VF2Songs": True,
     "GlowingCollectables": True, "BehaviorLabelVariants": True,
     # The Difficulty Sliders (the owner, 2026-11-29): off for players, ticked by Owner's Defaults.
     "PricesMultiplier": False, "SicknessMultiplier": False, "FoodEatenMultiplier": False,
