@@ -241,6 +241,14 @@ Six settings change the base game on their own (plus the optional ones below):
   it (a scan of the vanilla code, `tools/build_vf1_translation_limits.py`; eight data-driven copies are guarded).
   The Family History log keeps its English words. See [docs/translations.md](docs/translations.md).
 
+- **Keep the Game's Own Log (ldwLog.txt)** (a Main Patch, on by default): the game's own log writer (0x40B9D0,
+  the LDW engine's, the same bytes as Virtual Villagers') is replaced at the game's start by `vf1gamelog.dll` (the
+  Virtual Villagers Fun Patcher's `VVFP Game Log.dll`, ported): `ldwLog.txt` in the save folder is appended to
+  instead of erased at every start ("wt", 0x4B285C), each line is written at once, each start is marked
+  `---- Game started ----`, an exact repeat is written once a minute with its count, at most 1,000 lines a minute,
+  and at 4 MiB the file is kept as `ldwLog <n>.txt`. Another build of the game installs nothing. Its rules run in
+  `native/vf1gamelog/game_log_harness.c` (`tests/test_game_log.py`). **Not live tested yet.**
+
 Players: see [release/How to Use.txt](release/How to Use.txt).
 
 ## The patcher window: Patches and Tools
@@ -304,7 +312,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     **Move** takes the family itself, keeping its name, with every file of its slot (Copy's list, plus the slot's
     `Backups` and the generated tree page and pictures) to the target slot, renaming each file for the target and
     leaving the source empty; inside a file only the slot number changes (a Family History file's first line
-    `Family: <name> (Save <N>)`, a tree file's `"slot"`). The slot menu gets the family's name and in-use flag for
+    `Family: <name> (Save <N>)`, a tree file's `"slot"`), and the newest Family History file gets one `Family
+    Moved` record (`Moved from: Save <S>`, `Moved to: Save <T>`, `Family: <name>`; a slot with no log gets
+    none). The slot menu gets the family's name and in-use flag for
     the target and the source's flag cleared (what the game's own Delete Family does). It backs up first as
     `Backup <date> (before move)`, lists every file (No is the default), sets a target's files aside in
     `Backups\Replaced by move <date> - Save <N> - <old name>\`, renames every file (never over another), refuses if
@@ -535,6 +545,7 @@ copies as arguments.
   `native\build_revive.bat` builds `build\vf1revive.dll` (Revive a Family Member) and
   `native\build_skin.bat` builds `build\vf1skin.dll` (Skin Tones; its masks are `patcher\payload\SkinMasks`,
   made by `tools\vf1_skin_masks.py`) and
+  `native\build_gamelog.bat` builds `build\vf1gamelog.dll` (Keep the Game's Own Log) and
   `native\build_text.bat` builds `build\vf1text.dll` (Render Unicode with In-Game Fonts) and
   `build\vf1font.dll` (Use Unicode Font).
   They need Visual Studio's 32-bit C++ tools.
