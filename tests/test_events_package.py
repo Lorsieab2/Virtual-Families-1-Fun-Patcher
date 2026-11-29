@@ -73,7 +73,7 @@ def test_the_store_fires_the_pick_after_its_windows_close():
 
 def test_the_price_is_roll_the_dices_and_free_with_free_cheats():
     assert "PickAnEventPrice = 2000;" in EVENTS and "RollTheDicePrice = 2000;" in MAIN
-    assert "return gFreeCheats ? 0 : PickAnEventPrice;" in EVENTS
+    assert "return gFreeCheats ? 0 : SliderPrice(PickAnEventPrice);" in EVENTS
     manifest = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
     row = next(s for s in manifest["settings"] if s["id"] == "PickAnEvent")
     assert row["default"] is True and row["category"] == "optional" and "$2,000" in row["description"]

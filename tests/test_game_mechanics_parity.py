@@ -37,7 +37,8 @@ VF2_GROUPS = {
     "The store: prices and buying": gm.STORE, "Food and Medicine": gm.STORE_MEDS, "Flea Market": gm.STORE_SPECIALS,
     "Special Upgrades": gm.PATCHER_SPECIAL, "Services": gm.STORE, "Home Renovation": gm.HOME,
     "Career upgrades": gm.CAREER_ROOMS, "Furniture and Accessories": gm.DROPS, "Pets": gm.PETS,
-    "Clothing and Hairstyles": gm.CLOTHING, "Actions": gm.ACTIONS, "Chance and timer index": gm.INDEX,
+    "Clothing and Hairstyles": gm.CLOTHING, "Actions": gm.ACTIONS, "Difficulty Sliders": gm.PATCHER_SLIDERS,
+    "Chance and timer index": gm.INDEX,
 }
 
 

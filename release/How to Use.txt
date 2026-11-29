@@ -271,14 +271,16 @@ How to patch
    1% to 11% (10% is the normal game). Each slider works on top of the
    cheats and items, never instead of them. Click Enable/Disable Patches
    after changing a number.
-     0.1-10x Prices                       every store price
+     0.1-10x Prices                       every store and Upgrades menu
+                                          price
      0.1-10x Sickness Speed               how often someone falls ill
      0.1-10x Food Eaten                   the food each meal takes
      0.1-10x Career Progress Speed        progress per good day at work
      0.1-10x Salary Payouts               every salary payment
      1-11% Bank Interest Rate             the rate before the Brokerage
                                           Account
-     0.1-10x Food Gained per Food Source  groceries, organics, Food Club
+     0.1-10x Food Gained per Food Source  groceries, organics, Food Club,
+                                          the + food cheat buttons
      0.1-10x Age Timer Speed              the age clock (and all it drives)
      0.1-10x Skill/Career Practice        how often a day at work succeeds
        Success

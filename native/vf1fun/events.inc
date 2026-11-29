@@ -12,7 +12,7 @@
 // child...). An event that cannot happen now does not happen and the price is given back; nothing else changes.
 // There is no override: an event is never forced past its own CanFire.
 //
-// The price is Roll the Dice's, $2,000 (free with Free and Guaranteed Cheats).
+// The price is Roll the Dice's, $2,000 (free with Free and Guaranteed Cheats), times the Prices slider (sliders.inc).
 static void **const IslandEventList = (void **)0x502090;
 static const int kIslandEventCount = 71;
 static const FireEventFn FireEmailEvent = (FireEventFn)0x41B3A0;
@@ -22,7 +22,7 @@ static const int EventTitleSlot = 0x08 / 4;   // GetTitle: `mov eax, string id; 
 static const int EventEmailSlot = 0x14 / 4;   // the e-mail flag: `mov al, 1 / xor al, al; ret` for all 71
 
 static const int PickAnEventPrice = 2000;
-static int PickAnEventCost() { return gFreeCheats ? 0 : PickAnEventPrice; }
+static int PickAnEventCost() { return gFreeCheats ? 0 : SliderPrice(PickAnEventPrice); }   // x the Prices slider
 
 static bool EventIsEmail(void *event) { return ((EventBoolFn)(*(void ***)event)[EventEmailSlot])(event); }
 

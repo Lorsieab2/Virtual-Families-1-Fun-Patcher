@@ -142,7 +142,8 @@ INTEREST_DEFAULT = 10
 
 SLIDERS = (
     Slider("PricesMultiplier", "Prices", "prices_multiplier", "0.1-10x Prices", 2,
-           "every store price (items and house upgrades) is this many times its price"),
+           "every store price (items and house upgrades) and every Upgrades menu price is this many times "
+           "its price"),
     Slider("SicknessMultiplier", "Sickness", "sickness_multiplier", "0.1-10x Sickness Speed", 2,
            "a healthy family member falls ill this many times as often"),
     Slider("FoodEatenMultiplier", "FoodEaten", "food_eaten_multiplier", "0.1-10x Food Eaten", 2,
@@ -154,7 +155,8 @@ SLIDERS = (
     Slider("BankInterestRate", "BankInterestRate", "interest_rate_percent", "1-11% Bank Interest Rate", 1,
            "the family's bank interest rate, in percent a game day, before the Brokerage Account", percent=True),
     Slider("FoodGainMultiplier", "FoodGain", "food_gain_multiplier", "0.1-10x Food Gained per Food Source", 1,
-           "each food source (groceries, organics, the Food Club, events) gives this many times its food"),
+           "each food source (groceries, organics, the Food Club, events, the + food cheat buttons) gives "
+           "this many times its food"),
     Slider("AgeSpeedMultiplier", "AgeSpeed", "age_speed_multiplier", "0.1-10x Age Timer Speed", 1,
            "family members' age clock (growing up, pregnancy, old age, and the upkeep it drives) runs this many "
            "times as fast"),

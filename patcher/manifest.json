@@ -687,7 +687,7 @@
     {
       "id": "PricesMultiplier",
       "label": "0.1-10x Prices",
-      "description": "Every store price (tray items, groceries, outfits and the house upgrades) times the slider's number, 0.1x to 10x (1x is the normal price). Set its number with its Settings... button; at 1x it changes nothing. It multiplies on top of the Health Plan and Food Club discounts and the Store Cheats' 2x, 5x and 100x prices; each price is rounded to the nearest dollar and never goes below $1. The Upgrades menu's own purchases and services keep their prices. Owner's Defaults: 2x.",
+      "description": "Every store price (tray items, groceries, outfits and the house upgrades) and every price the Upgrades menu charges (Roll the Dice, Pick an Event, the Flea Market page, the Special Upgrades, the Services and Bring Back to Life) times the slider's number, 0.1x to 10x (1x is the normal price). Set its number with its Settings... button; at 1x it changes nothing. It multiplies on top of the Health Plan and Food Club discounts, the Store Cheats' 2x, 5x and 100x prices and Advanced Career Training's price for the career level; each price is rounded to the nearest dollar and never goes below $1, and what Free and Guaranteed Cheats makes free stays free. Owner's Defaults: 2x.",
       "default": false,
       "category": "sliders"
     },
@@ -729,7 +729,7 @@
     {
       "id": "FoodGainMultiplier",
       "label": "0.1-10x Food Gained per Food Source",
-      "description": "The food every food source gives, times the slider's number, 0.1x to 10x: a grocery bag (150) or organics (250) put in the kitchen, the School Fund-raiser's 100, and the Food Club's daily 500 and its top-up of 60 (on top of the Food Club). Set its number with its Settings... button; at 1x it changes nothing. A fraction is made up on average. The Cheat Upgrades' food buttons give exactly what they say. Owner's Defaults: 1x.",
+      "description": "The food every food source gives, times the slider's number, 0.1x to 10x: a grocery bag (150) or organics (250) put in the kitchen, the School Fund-raiser's 100, and the Food Club's daily 500 and its top-up of 60 (on top of the Food Club). Set its number with its Settings... button; at 1x it changes nothing. A fraction is made up on average. The Cheat Upgrades' + 100 and + 10,000 food buttons give that many times their food too; No Food, Max and Set food to set exactly the amount they say. Owner's Defaults: 1x.",
       "default": false,
       "category": "sliders"
     },
