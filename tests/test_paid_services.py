@@ -134,6 +134,7 @@ def test_every_free_cheat_is_gated():
     assert "case ID_UP_APPEARANCE: if (!FreeCheatsRefused(dlg)) ShowAppearance(dlg); break;" in CPP
     assert "return gFreeCheats ? 0 : price;" in SERVICES
     assert "return gFreeCheats ? 0 : RollTheDicePrice;" in CPP
+    assert "return gFreeCheats ? 0 : PickAnEventPrice;" in (ROOT / "native" / "vf1fun" / "events.inc").read_text(encoding="utf-8")
 
 
 # ===================================================================== emulated

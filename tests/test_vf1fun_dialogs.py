@@ -39,7 +39,7 @@ static const Page kPages[] = {
     { "Special Upgrades", PurchasesTemplate }, { "Time Controls", TimeTemplate },
     { "Family", FamilyTemplate }, { "Clothing and Hairstyles", AppearanceTemplate },
     { "Services", ServicesTemplate }, { "Patcher Achievements", AchievementsTemplate },
-    { "Revive a Family Member", ReviveTemplate },
+    { "Revive a Family Member", ReviveTemplate }, { "Pick an Event", PickEventTemplate },
 };
 
 struct Ctl { short x, y, cx, cy; WORD id, cls; };

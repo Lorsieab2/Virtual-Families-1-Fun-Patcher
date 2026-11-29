@@ -65,6 +65,10 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                      Career Change ($1,200, adults): a new career at
                        Beginner.
   Roll the Dice    $2,000: a Popup Event happens right away.
+  Pick an Event    $2,000: pick any of the game's 71 Random Events; it
+                   happens as soon as the store closes, if it can happen
+                   then (if not, nothing happens and the money is given
+                   back).
   Family           Enable Same-Sex Marriage; Allow Reroll of Marriage
                    Candidates (Reject shows another one); Force Marriage
                    Email; Divorce Spouse (spouse leaves; WARNING:
@@ -90,8 +94,8 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
   Guaranteed       or never fail: Force Successful Pregnancy, the Clothing and
   Cheats           Hairstyles page (any outfit or hairstyle, free), Anti-Spam
                    Software Ownership, the Flea Market's Get for free, and
-                   every Services item and Roll the Dice for free. Each also
-                   needs its own page's patch.
+                   every Services item, Roll the Dice and Pick an Event for
+                   free. Each also needs its own page's patch.
 
 Money and food cheats do not count toward the money achievements.
 
@@ -192,6 +196,14 @@ translation that came with the patcher comes back with the next update, and
 any translation on GitHub can be downloaded again with Download from GitHub....
 Deleting the language the game uses puts it back in English from its next
 start.
+
+Keep the Game's Own Log (ldwLog.txt) (on by default): the game keeps a small
+log of problems (a missing picture, sound or font) in ldwLog.txt beside your
+saves, but erases it every time it starts. With this setting every start's
+lines are kept, each start is marked "---- Game started ----", and each line
+is written at once, so it survives a crash. A line repeated many times is
+written once a minute with its count, and a full log (4 MB) is kept as
+"ldwLog <n>.txt"; nothing is deleted. Not yet tested in a running game.
 
 Download from GitHub... lists the translations in the public translations
 folder on the patcher's GitHub page: language, credit, when it last changed,
@@ -352,7 +364,9 @@ Next to the Patches tab is a Tools tab for your family saves.
                     name, with every file tied to its slot (its save, the
                     game's older copies of it, its Family History log,
                     Family Tree files, extra children, outfit pictures and
-                    names); its old slot is left empty. It lists every
+                    names); its old slot is left empty, and its Family
+                    History log gets a Family Moved record (the old and
+                    new slot). It lists every
                     file before you say Yes, backs your saves up first (as
                     "Backup <date> (before move)") and keeps a replaced
                     family's files in Backups ("Replaced by move ...").

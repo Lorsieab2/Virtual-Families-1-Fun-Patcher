@@ -7,8 +7,8 @@ adding features from Virtual Families 2 and new cheats.
 
 The store gets a new **Upgrades** button, next to Done. It opens ordinary
 Windows dialogs, the way the Virtual Villagers Fun Patcher works. The pages
-(Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, Roll the Dice and
-Special Upgrades are separate patch settings you can switch off; **Cheat
+(Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, Roll the Dice, Pick an
+Event and Special Upgrades are separate patch settings you can switch off; **Cheat
 Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 
 - **Cheat Upgrades** (off by default):
@@ -80,10 +80,19 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   something for nothing or never fail. With it on (each also needs its own
   page): Force Successful Pregnancy, the Clothing and Hairstyles page (gives
   any outfit or hairstyle free), Anti-Spam Software Ownership, the Flea
-  Market's Get for free, and every Services item and Roll the Dice for free.
+  Market's Get for free, and every Services item, Roll the Dice and Pick an
+  Event for free.
   Without it those buttons are hidden and the paid items cost their prices.
 - **Roll the Dice:** costs $2,000 (VF2's price), and a Popup Event happens right away,
   through the game's own event system.
+- **Pick an Event:** a list of all 71 of the game's Random Events (its Email
+  Events and Popup Events, by their own titles). The picked one happens as soon
+  as the store closes, through the game's own event code, for $2,000 (Roll the
+  Dice's price; free with Free and Guaranteed Cheats). An event that can't
+  happen right now (for example The Little Visitor with no room for another
+  child) does not happen and the money is given back: the game's own rules for
+  each event still apply, so no event is ever forced. With the Family History
+  Log on it is written as a "Pick an Event" record after the event's own one.
 - **Counters** on the menu: Generation and Oldest Villager.
 
 **Presets** (as in the Virtual Villagers Fun Patcher, each with a "?" guide):
@@ -232,6 +241,14 @@ Six settings change the base game on their own (plus the optional ones below):
   it (a scan of the vanilla code, `tools/build_vf1_translation_limits.py`; eight data-driven copies are guarded).
   The Family History log keeps its English words. See [docs/translations.md](docs/translations.md).
 
+- **Keep the Game's Own Log (ldwLog.txt)** (a Main Patch, on by default): the game's own log writer (0x40B9D0,
+  the LDW engine's, the same bytes as Virtual Villagers') is replaced at the game's start by `vf1gamelog.dll` (the
+  Virtual Villagers Fun Patcher's `VVFP Game Log.dll`, ported): `ldwLog.txt` in the save folder is appended to
+  instead of erased at every start ("wt", 0x4B285C), each line is written at once, each start is marked
+  `---- Game started ----`, an exact repeat is written once a minute with its count, at most 1,000 lines a minute,
+  and at 4 MiB the file is kept as `ldwLog <n>.txt`. Another build of the game installs nothing. Its rules run in
+  `native/vf1gamelog/game_log_harness.c` (`tests/test_game_log.py`). **Not live tested yet.**
+
 Players: see [release/How to Use.txt](release/How to Use.txt).
 
 ## The patcher window: Patches and Tools
@@ -295,7 +312,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     **Move** takes the family itself, keeping its name, with every file of its slot (Copy's list, plus the slot's
     `Backups` and the generated tree page and pictures) to the target slot, renaming each file for the target and
     leaving the source empty; inside a file only the slot number changes (a Family History file's first line
-    `Family: <name> (Save <N>)`, a tree file's `"slot"`). The slot menu gets the family's name and in-use flag for
+    `Family: <name> (Save <N>)`, a tree file's `"slot"`), and the newest Family History file gets one `Family
+    Moved` record (`Moved from: Save <S>`, `Moved to: Save <T>`, `Family: <name>`; a slot with no log gets
+    none). The slot menu gets the family's name and in-use flag for
     the target and the source's flag cleared (what the game's own Delete Family does). It backs up first as
     `Backup <date> (before move)`, lists every file (No is the default), sets a target's files aside in
     `Backups\Replaced by move <date> - Save <N> - <old name>\`, renames every file (never over another), refuses if
@@ -526,6 +545,7 @@ copies as arguments.
   `native\build_revive.bat` builds `build\vf1revive.dll` (Revive a Family Member) and
   `native\build_skin.bat` builds `build\vf1skin.dll` (Skin Tones; its masks are `patcher\payload\SkinMasks`,
   made by `tools\vf1_skin_masks.py`) and
+  `native\build_gamelog.bat` builds `build\vf1gamelog.dll` (Keep the Game's Own Log) and
   `native\build_text.bat` builds `build\vf1text.dll` (Render Unicode with In-Game Fonts) and
   `build\vf1font.dll` (Use Unicode Font).
   They need Visual Studio's 32-bit C++ tools.
