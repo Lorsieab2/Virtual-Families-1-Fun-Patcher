@@ -1257,6 +1257,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
     selected: set[str] = set()
     game_dir = requested_game_dir
     output_dir = requested_output_dir
+    held_pictures: dict[str, bytes] = {}   # the player's own pictures, held while patching (vf1_my_pictures)
     try:
         emit_progress(args, f"Loading manifest: {manifest_path}")
         manifest = read_json(manifest_path)
@@ -1293,6 +1294,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
             log_process_event(process_log, phase="validate", kind="modded_exe", status="success",
                               file_path=exe_name, note="patched by this patcher's loader")
             emit_progress(args, f"Modded executable verified: {exe_name}")
+            held_pictures = _hold_my_pictures(args, output_dir, dry_run, process_log)
             for setting in settings.values():
                 for f in setting.files:
                     if not f.replaces:
@@ -1350,6 +1352,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
             emit_progress(args, f"{VANILLA_EXE} is the vanilla 1.01.00 executable; the patch fits.")
             output_dir = output_dir or resolve_apply_output_dir(args, game_dir, manifest)
             check_output_dir_refresh_allowed(game_dir, output_dir)
+            held_pictures = _hold_my_pictures(args, output_dir, dry_run, process_log)
             old_ini_path = output_dir / SETTINGS_REL
             old_ini = old_ini_path.read_bytes() if old_ini_path.is_file() else None
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
@@ -1389,6 +1392,12 @@ def apply_manifest(args: argparse.Namespace) -> int:
         if not dry_run:
             assert output_dir is not None
             backup_dir = choose_backup_dir(args, output_dir, manifest_path)
+            if held_pictures:
+                # The held pictures' record and copies (vf1_my_pictures) go into the backup too, so Restore
+                # Backup puts back a complete state.
+                import vf1_my_pictures
+                for rel in vf1_my_pictures.record_paths(output_dir, list(held_pictures)):
+                    targets.setdefault(rel, True)
             emit_progress(args, f"Creating backup: {backup_dir}")
             backup_manifest = create_backup(output_dir, backup_dir, targets, game_dir, manifest_path)
             if not reconfigure_output:
@@ -1409,6 +1418,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
                     target.unlink()
                 log_process_event(process_log, phase="apply", kind="remove", status="success", file_path=rel)
                 emit_progress(args, f"Removed {rel}")
+            _return_my_pictures(args, output_dir, held_pictures, process_log)
+            held_pictures = {}
 
         written_files = [
             {"file_path": rel, "action": actions.get(rel, "written"), "sha256": sha256_bytes(data), "size": len(data)}
@@ -1485,6 +1496,12 @@ def apply_manifest(args: argparse.Namespace) -> int:
             print(f"Patch log: {shown_path(log_path)}")
         return 0
     except (PatchError, OSError) as exc:
+        if held_pictures and not dry_run:
+            # The patch did not finish: the player's own pictures go back in, as they were.
+            try:
+                _return_my_pictures(args, output_dir, held_pictures, process_log)
+            except Exception:  # noqa: BLE001 -- they stay in the patcher's My Pictures; the tab installs them again
+                pass
         if getattr(args, "log", None):
             failure_log_path = long_path(args.log).resolve()
         elif backup_dir and backup_dir.is_dir():
@@ -1515,6 +1532,37 @@ def apply_manifest(args: argparse.Namespace) -> int:
         if isinstance(exc, PatchError):
             raise
         raise PatchError(error_text) from exc
+
+
+def _hold_my_pictures(args: argparse.Namespace, output_dir: Path | None, dry_run: bool,
+                      process_log: list[dict[str, Any]]) -> dict[str, bytes]:
+    """Before planning: the game's own pictures go back where the Picture Maker's My pictures tab put the
+    player's (vf1_my_pictures), so the patcher sees exactly the files it wrote. Returns those slots."""
+    import vf1_my_pictures
+    held = vf1_my_pictures.hold_for_patching(output_dir, dry_run)
+    if held:
+        log_process_event(process_log, phase="apply", kind="my_pictures", status="success", action="put_back",
+                          file_count=len(held))
+        emit_progress(args, f"Put the game's pictures back under your {len(held)} picture(s) for now.")
+    return held
+
+
+def _return_my_pictures(args: argparse.Namespace, output_dir: Path | None, held: dict[str, bytes],
+                        process_log: list[dict[str, Any]]) -> None:
+    """After patching: the player's own pictures go back into the same slots."""
+    if not held:
+        return
+    import vf1_my_pictures
+    library = getattr(args, "my_pictures_dir", None)
+    result = vf1_my_pictures.after_patching(output_dir, held, Path(library) if library else None)
+    for rel in result.done:
+        log_process_event(process_log, phase="apply", kind="my_pictures", status="success", action="installed",
+                          file_path=rel)
+    for rel, why in result.skipped:
+        log_process_event(process_log, phase="apply", kind="my_pictures", status="skipped", file_path=rel,
+                          note=why)
+        emit_progress(args, f"Your picture for {rel} was not put back in: {why}")
+    emit_progress(args, f"Put your own picture(s) back in: {len(result.done)}.")
 
 
 def list_manifest_settings(args: argparse.Namespace) -> int:
@@ -1719,6 +1767,19 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "- patcher_local_settings.json: the folders you chose in the window, so they are filled in next time.",
         "The patcher writes nothing else, and it never deletes a backup folder.",
         "",
+        "Last Names (Tools tab, only when you use it)",
+        "--------------------------------------------",
+        "- Saving the rules writes Virtual Families 1 Patcher Data\\Last Names\\Virtual Families<N>.ldw.dat beside",
+        "  the saves (UTF-8 text: the family's rule, each person's own rule and the last names the family has used),",
+        "  through a temporary file, then reads it back. A file there that is not a Last Names file is left alone.",
+        "- Changing a living family member's last name: only while the game is closed. First copies the whole save",
+        "  folder into Backups\\Backup <date> (before last names). Then rewrites, each through a temporary file beside it",
+        "  and read back: the person's name in Virtual Families<N>.ldw (and <N+20>, <N+40>): their own name, their",
+        "  Family Tree entries and their name in their children's and a pregnant mother's records; their entry in",
+        "  the Children and Skin Tones files (the Children, Revive and Skin Tones files re-matched to the changed",
+        "  save); every line of the slot's Family History files that names them; a long name's line in the Names",
+        "  file. If anything fails, every file is put back.",
+        "",
         "Copy Player Slot (Tools tab, only when you use it)",
         "--------------------------------------------------",
         "- Only while the game is closed. Into any slot but the family's own: one with no Virtual Families<N>.ldw is",
@@ -1728,8 +1789,8 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Backups\\Replaced by copy <date> - Save <N> - <old name>\\, keeping their paths. Never deletes them.",
         "- Writes the copied slot's files, each through a temporary file beside it, then reads it back:",
         "  Virtual Families<N>.ldw (and <N+20>, <N+40> when the family has them) with the new family name,",
-        "  Virtual Families 1 Patcher Data\\Slot <N>.ini, ...\\Children\\, ...\\Revive\\, ...\\Skin Tones\\ and",
-        "  ...\\Outfits\\Virtual Families<n>.ldw.dat,",
+        "  Virtual Families 1 Patcher Data\\Slot <N>.ini, ...\\Children\\, ...\\Revive\\, ...\\Skin Tones\\,",
+        "  ...\\Outfits\\ and ...\\Last Names\\Virtual Families<n>.ldw.dat,",
         "  and Virtual Families 1 Patcher\\Save <N>\\ (the Family History log, with one Family Copied record, and the",
         "  Family Tree files).",
         "- Changes in Virtual Families0.ldw only the new slot's name and its in-use flag, last.",
@@ -1753,11 +1814,24 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         f"- Saves: Documents\\LDW\\{Path(exe).stem}, separate from the vanilla game's",
         f"  Documents\\LDW\\{VANILLA_SAVE_FOLDER}.",
     ]
+    if "LastNames" in settings:
+        lines += [
+            f"- Only while {settings['LastNames'].label} is on (vf1last.dll), beside the saves: a \"used\" line in",
+            "  Virtual Families 1 Patcher Data\\Last Names\\Virtual Families<N>.ldw.dat for each last name it gives",
+            "  (only ever added to, through a temporary file; a file that is not a Last Names file is never touched).",
+        ]
     if "FamilyHistory" in settings:
         lines += [
             f"- Only while {settings['FamilyHistory'].label} is on (vf1logs.dll), beside the saves:",
             "  Virtual Families 1 Patcher\\Save <N>\\Logs\\Family History\\Family History <k>.txt, one line per event.",
             "  A new family or Start Over in a slot deletes that slot's Save <N> folder, except a Backups folder in it.",
+        ]
+    if "FamilyStatistics" in settings:
+        lines += [
+            f"- Only while {settings['FamilyStatistics'].label} is on (vf1stats.dll), at each save, beside the saves:",
+            "  Virtual Families 1 Patcher\\Save <N>\\Statistics\\Family Statistics.txt (the statistics, plain text) and",
+            "  Family Statistics.dat (which family they belong to). A new family's old files are kept there as",
+            "  \"Family Statistics.previous-family-<n>...\" (or \".unreadable-<n>...\" for a state file it could not read).",
         ]
     lines += [
         "",
@@ -1770,7 +1844,17 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
     lines += [
         "- The Picture Maker (Tools tab) ships no game pictures: it reads the chosen game folder's Images and",
         "  Assets\\animpts.dat, and the saves, at the time it draws (the patched look of what is carried uses the",
-        "  patcher's own payload pictures). It writes only the PNG pictures you save, where you choose.",
+        "  patcher's own payload pictures). It writes the PNG pictures you save, where you choose, and, on its",
+        "  My pictures tab, only these: the pictures you keep, in the patcher's own \"My Pictures\" folder (a",
+        "  replaced or removed one is moved into its Earlier or Removed folder, never deleted); and, when you press",
+        "  Put my pictures in this game folder, your pictures into a modded game folder (one with",
+        f"  \"{PATCHER_FOLDER}\"; a vanilla folder is refused), each file it replaces kept in",
+        f"  \"{PATCHER_FOLDER}\\My Pictures\\Originals\" with a record (installed.json: the slot and",
+        "  the SHA-256 of what was written and of the original). Put the game's pictures back moves each original",
+        "  back, only where the slot still holds your picture. When the patcher patches a modded folder holding",
+        "  your pictures, it first puts the originals back and, when it is done, puts your pictures in again (each",
+        "  step is in the patch log); a dry run changes nothing. A .jpg picture is written by the patcher's own",
+        "  JPEG writer (vf1_my_pictures.encode_jpeg).",
         "  Its list of what a family member can carry (150 pictures, named by the patcher: the game names none)",
         "  and of the game's 24 animations was read from the vanilla exe and is kept in vf1_people_pictures.py;",
         "  the 15 pictures the game never shows are offered too, marked \"never shown in the game\".",

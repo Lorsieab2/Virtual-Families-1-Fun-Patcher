@@ -144,6 +144,18 @@ with $0.42 or less whose members earn no pay crashed the game the moment the
 Bank button was clicked (its "Next 7 Days" chart divided by zero). Now the
 chart's bars are simply empty; every other chart looks exactly as before.
 
+And it fixes two bugs of the SDL2.dll the game ships (version 2.0.3, the same
+file as the Virtual Villagers games). A maximized or full screen game that you
+minimized or alt-tabbed away from came back with a frozen picture while the
+game kept playing behind it, until the window was made smaller again; now the
+picture comes back with the window. And in full screen, or in a window bigger
+than the game's own picture (maximized or dragged larger), the game read the
+mouse in the window's pixels instead of its picture's: the pointer ran ahead
+of your hand and clicks landed on the wrong things. Now the mouse clicks
+exactly where the pointer is; a window of the game's own size is unchanged.
+Both use small DLLs in the patcher's folder and are not yet seen in a running
+game.
+
 R Refreshes the Store (on by default): in the store, press R (small r or
 capital R) to redraw the store's Flea Market, its six random items (the
 game's code calls them the specials), and the random Male Outfit and Female
@@ -217,6 +229,17 @@ lines are kept, each start is marked "---- Game started ----", and each line
 is written at once, so it survives a crash. A line repeated many times is
 written once a minute with its count, and a full log (4 MB) is kept as
 "ldwLog <n>.txt"; nothing is deleted. Not yet tested in a running game.
+
+Family Statistics (on by default; needs the Family History Log): every time
+the game saves, a plain text file beside your saves, Virtual Families 1
+Patcher\Save N\Statistics\Family Statistics.txt, shows who is at home now,
+the oldest of them and the generation, and counts from the Family History
+log: babies conceived and born (twins and triplets), marriages and
+remarriages, divorces, who joined the family and how, who left home and why,
+deaths by cause, the oldest age at death and the Random Events. Events from
+before the log began are not counted. A new family in the same save slot gets
+new statistics; the old file is kept beside it. Not yet tested in a running
+game.
 
 Download from GitHub... lists the translations in the public translations
 folder on the patcher's GitHub page: language, credit, when it last changed,
@@ -294,14 +317,16 @@ How to patch
    1% to 11% (10% is the normal game). Each slider works on top of the
    cheats and items, never instead of them. Click Enable/Disable Patches
    after changing a number.
-     0.1-10x Prices                       every store price
+     0.1-10x Prices                       every store and Upgrades menu
+                                          price
      0.1-10x Sickness Speed               how often someone falls ill
      0.1-10x Food Eaten                   the food each meal takes
      0.1-10x Career Progress Speed        progress per good day at work
      0.1-10x Salary Payouts               every salary payment
      1-11% Bank Interest Rate             the rate before the Brokerage
                                           Account
-     0.1-10x Food Gained per Food Source  groceries, organics, Food Club
+     0.1-10x Food Gained per Food Source  groceries, organics, Food Club,
+                                          the + food cheat buttons
      0.1-10x Age Timer Speed              the age clock (and all it drives)
      0.1-10x Skill/Career Practice        how often a day at work succeeds
        Success
@@ -439,7 +464,19 @@ Next to the Patches tab is a Tools tab for your family saves.
                     and height, with or without a small margin (Every
                     picture can keep a picture's whole size). Save all
                     puts each picture in a folder for its category. Saves
-                    and game files are only read.
+                    are only read.
+                    My pictures: put your own picture in place of one of
+                    the game's (the house's map tiles, furniture, the
+                    store, screens...). Pick the game's picture, then make
+                    yours from a picture file, from text in the game's own
+                    fonts, or from the picture on another tab; fit it into
+                    the whole picture or one cell, and see both side by
+                    side. Keep as my picture saves it in the patcher's own
+                    My Pictures folder. Put my pictures in this game folder
+                    puts them into a modded copy (never the vanilla game),
+                    keeping each picture it replaces; Put the game's
+                    pictures back puts those back. Patching the folder
+                    again keeps your pictures in.
   Game Text         Type anything and see it exactly as the game draws its
                     text, in any of the game's fonts and any colour, then
                     save it as a PNG with a clear background (the game's

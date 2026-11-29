@@ -1,0 +1,775 @@
+"""Family Members Have Last Names (the LastNames setting, vf1last.dll): the rules, the save's Last Names file, and the
+Last Names window's renames.
+
+The Virtual Villagers Fun Patcher's "Villagers Have Last Names" (its src/vv_last_names.py and
+native/vvfp_last_names), ported to Virtual Families 1 (docs/LAST_NAMES.md). The owner's rules (2026-11-28):
+
+* The family name is the last name of everyone born into the family: a baby takes a parent's last name by the
+  family's rule, "From the father" (the default), "From the mother", "50:50" or "Random from ever-used names". A
+  person's own rule (the same four, or "Random from the list") is the rule for their children and always wins over the
+  family's: one parent's own rule; both parents' when they agree; a fair coin for each child when they disagree. The
+  father's and the mother's rules never fall back to the other parent: a named parent who is known but has no last
+  name gives none; a father the game does not know leaves the mother's (the Virtual Families 2 patcher's rule). 50:50
+  gives the other parent's when the one the coin picked has none.
+* The founder of a family (a new family, a family after Evict Family, Adopt New Person) gets the family's name, the
+  name typed for the family (Virtual Families 2 has no family name and gives its founder one from the list).
+* A married-in spouse, and anyone else who joins (a Random Event's arrival, Adopt Outside Child), arrives with a last
+  name drawn at random from the list: the owner's list and the Virtual Villagers games' own last names (POOL), every
+  name that fits equally likely.
+* A name with more than one word is kept as it is (the player typed a last name), and so is a short form.
+* The last name is added only when the whole name fits: 18 bytes as stored (what the game keeps of a name typed in
+  its boxes; the stock Details screen copies its box back into the name when it closes), or, with Render
+  Unicode with In-Game Fonts or Use Unicode Font on, the one name limit (vf1_text.NAME_BOX_BYTES); the save then keeps
+  the short form and the Names file the whole name (vf1_names).
+
+The Last Names file (one per save slot; patcher/vf1_copy_slot carries it with the slot):
+
+    <save folder>\\Virtual Families 1 Patcher Data\\Last Names\\Virtual Families<N>.ldw.dat
+
+UTF-8 text, one record per line, tab-separated, the Virtual Families 2 patcher's records: the header
+``VF1 LAST NAMES v1``; ``rule<TAB><rule>`` (the family's: father, mother, random, village);
+``person<TAB><whole name><TAB><head><TAB><body><TAB><M|F><TAB><rule>`` (a person's
+own rule: father, mother, random, list, village), keyed by the person's identity, never by a save slot; and
+``used<TAB><last name>``, every last name the family has ever used (only ever added to: vf1last.dll adds the ones it
+gives). A line this reader does not know is kept as it is. A new family in the slot (the DLL: the Family Tree is
+empty when its founder is adopted) moves the earlier family's file aside to ``Virtual Families<N>.ldw.earlier-<k>.dat``.
+"""
+from __future__ import annotations
+
+import os
+import random
+import re
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import vf1_text
+
+PATCHER_DATA = "Virtual Families 1 Patcher Data"
+FOLDER = "Last Names"
+HEADER = "VF1 LAST NAMES v1"
+ROOM = 18                                   # stored bytes the game keeps of a name typed in its boxes (GetText
+                                            # (.., 0x13); the stock Details screen copies its box back on closing)
+
+# The owner's list (2026-11-28), "Calpurnica" and "Campagnia" as typed, then the Virtual Villagers games' own last
+# names (the same 50 in all five games' executables).
+OWNER_NAMES = (
+    "Humphrey", "Bayes", "Boole", "Cyphera", "Concat", "Dennis", "Linker", "Quanta", "Rossum", "Richards", "Ritchie",
+    "Stroustrup", "Gosling", "Tukey", "Messina", "Lombardi", "Roma", "Albis", "Calpurnica", "Caesar", "Cornelius",
+    "Verona", "Firenze", "Milano", "Torino", "Genovia", "Bergamo", "Campagnia", "Pelagia", "Tidewell", "Delmar",
+    "Archer", "Auris", "Beck", "Fischer", "Marin", "Pinehurst", "Darkmoor", "Raymor", "Sterling", "Montague",
+    "Beaumont", "Cavendish", "Whitmor", "Torres", "Bello", "Dubois", "Diallo", "Amari", "Halabi", "Tresoro", "Wilde",
+    "Walker", "Abdul", "Thatcher", "Everett", "Hunter", "Harding", "Altomare", "Chang", "Amabile", "Zappone",
+    "Valentia", "Vallero", "Vaccari", "Ali", "Kamau", "Amaya", "Maina", "Valiant", "Kaze", "Ianni", "Isbell", "Irvine",
+    "Faron", "Fairchild", "Quinn", "Watchford", "Wegnar", "Wimberley", "Garfinkle", "Garlitz", "Golding", "Gaul",
+    "Sarkisian", "Swarovski", "Sitara", "Izar", "Lyons", "Sussex", "Smith", "Argent", "Fendley", "Watters", "Isaac",
+    "Augustine", "Qin", "Wan", "Long", "Hoshino", "Williams",
+)
+VV_NAMES = (
+    "Akikai", "Alosaka", "Awanata", "Bahati", "Bandele", "Chinaka", "Chuchip", "Guedado", "Halima", "Helaku", "Jafari",
+    "Jumapili", "Kaikala", "Kawanga", "Kalama", "Kenobi", "Kantigi", "Kekipi", "Kereteki", "Kimomi", "Kotori",
+    "Mahuru", "Makawee", "Mashudu", "Matareka", "Murago", "Okelani", "Pamuya", "Pauwau", "Peponi", "Powaka", "Runako",
+    "Sakura", "Salongo", "Shartati", "Shukura", "Sirikit", "Siutiti", "Tamikai", "Tangaroa", "Taranga", "Tasunke",
+    "Tawonga", "Temitope", "Tokidoki", "Uzumati", "Wakanda", "Wambui", "Wanjiko", "Wikimak",
+)
+POOL = tuple(dict.fromkeys(OWNER_NAMES + VV_NAMES))
+
+FAMILY_RULES = {
+    "father": "From the father",
+    "mother": "From the mother",
+    "random": "50:50",
+    "village": "Random from ever-used names",
+}
+OWN_RULES = {
+    "": "Use the family's rule",
+    "father": "From the father",
+    "mother": "From the mother",
+    "random": "50:50",
+    "list": "Random from the list",
+    "village": "Random from ever-used names",
+}
+DEFAULT_RULE = "father"
+_SEX_LETTER = {0: "M", 1: "F"}
+NUMERAL = re.compile(r"^[IVXLCDM]+$")
+
+
+# ---------------------------------------------------------------------------------------------- the name rule
+def words(name: str) -> list[str]:
+    return [w for w in name.split(" ") if w]
+
+
+def has_last_name(name: str) -> bool:
+    """A name with more than one word (the player typed a last name), or a short form whose whole name is not known:
+    it is kept as it is."""
+    return len(words(name)) > 1 or name.endswith(vf1_text.NAME_MARK)
+
+
+def last_of(name: str, known=()) -> str:
+    """The last name a whole name carries ("" for none): after the first word, the longest run of words up to the end
+    (a trailing Roman numeral passed over) that is a known last name (``known`` and POOL), else the last word. The same
+    rule as vf1last.dll's LastOf."""
+    w = words(name)
+    while len(w) > 1 and NUMERAL.match(w[-1]):
+        w.pop()
+    if len(w) < 2:
+        return ""
+    names = set(known) | set(POOL)
+    for k in range(1, len(w) - 1):
+        if " ".join(w[k:]) in names:
+            return " ".join(w[k:])
+    return w[-1]
+
+
+def first_of(name: str, known=()) -> str:
+    """The name without its last name (any numeral after it is dropped too)."""
+    last = last_of(name, known)
+    if not last:
+        return " ".join(words(name))
+    w = words(name)
+    while len(w) > 1 and NUMERAL.match(w[-1]):
+        w.pop()
+    return " ".join(w[:len(w) - len(last.split(" "))])
+
+
+def with_last(name: str, last: str, known=()) -> str:
+    """``name`` with its last name replaced by ``last`` ("" removes it); a trailing numeral is kept after it."""
+    w = words(name)
+    suffix = []
+    while len(w) > 1 and NUMERAL.match(w[-1]):
+        suffix.insert(0, w.pop())
+    first = first_of(" ".join(w), known)
+    return " ".join(part for part in (first, last.strip(), " ".join(suffix)) if part)
+
+
+def fits(name: str, long_names: bool) -> bool:
+    """Whether a whole name fits: ROOM (18) bytes as stored, or the one name limit with long names."""
+    return len(vf1_text.encode(name)) <= (vf1_text.NAME_BOX_BYTES if long_names else ROOM)
+
+
+def appended(name: str, last: str, long_names: bool) -> str | None:
+    """``name`` + " " + ``last`` when it fits, else None (the name is kept)."""
+    if not last:
+        return None
+    whole = f"{name} {last}"
+    return whole if fits(whole, long_names) else None
+
+
+def decide(father_rule: str | None, mother_rule: str | None, family_rule: str | None, coin=None) -> str:
+    """The rule a birth uses: one parent's own rule; both parents' when they are the same; when they disagree, the
+    father's or the mother's by a fair coin for this child (``coin()`` True: the father's); the family's only when
+    neither parent has one (DEFAULT_RULE when the family has none)."""
+    if father_rule and mother_rule:
+        if father_rule == mother_rule:
+            return father_rule
+        return father_rule if (coin or (lambda: random.random() < 0.5))() else mother_rule
+    return father_rule or mother_rule or family_rule or DEFAULT_RULE
+
+
+def child_last_name(rule: str, father: str | None, mother: str | None, family: str, *, known=(), coin=None,
+                    draw=None, used=()) -> str:
+    """The last name a child is given by ``rule`` (the rule ``decide`` chose). ``father`` and ``mother`` are the
+    parents' whole names, None when that parent is not known. ``family`` is the family's name. ``draw(names)`` picks
+    one of a list (every one as likely); ``used`` are the family's ever-used last names. ``family`` is not used by
+    the rules any more (kept so callers need not change)."""
+    pick = draw or (lambda names: random.choice(names) if names else "")
+    flip = coin or (lambda: random.random() < 0.5)
+    fl = last_of(father, known) if father is not None else ""
+    ml = last_of(mother, known) if mother is not None else ""
+    if rule == "father":
+        return fl if father is not None else ml          # a father the game does not know: the mother's
+    if rule == "mother":
+        return ml if mother is not None else fl
+    if rule == "random":
+        first, second = ((father, fl), (mother, ml)) if flip() else ((mother, ml), (father, fl))
+        if first[1]:
+            return first[1]
+        return second[1]
+    if rule == "list":
+        return pick(list(POOL))
+    if rule == "village":
+        names = list(dict.fromkeys(n for n in used if n))
+        return pick(names) if names else pick(list(POOL))
+    return ""
+
+
+# ---------------------------------------------------------------------------------------------- the file
+@dataclass
+class Record:
+    rule: str | None = None                                   # the family's rule; None: none recorded (father)
+    own: dict[tuple, str] = field(default_factory=dict)       # (whole name, head, body, sex 0/1) -> own rule
+    used: list[str] = field(default_factory=list)             # every last name ever used, in file order
+    other: list[str] = field(default_factory=list)            # lines this reader does not know, kept as they are
+
+    @property
+    def family_rule(self) -> str:
+        return self.rule or DEFAULT_RULE
+
+
+def record_path(folder: Path, slot: int) -> Path:
+    return Path(folder) / PATCHER_DATA / FOLDER / f"Virtual Families{slot}.ldw.dat"
+
+
+def usable_last_name(last: str) -> bool:
+    return bool(last.strip()) and "\t" not in last and "\n" not in last and "\r" not in last and \
+        len(vf1_text.encode(last)) <= vf1_text.NAME_BOX_BYTES
+
+
+def parse(data: bytes) -> Record | None:
+    """The file's record; None when it is not one (its first line is not the header, or it is not UTF-8)."""
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return None
+    lines = text.split("\n")
+    if not lines or lines[0].rstrip("\r") != HEADER:
+        return None
+    rec = Record()
+    clash: set[tuple] = set()
+    for line in lines[1:]:
+        line = line.rstrip("\r")
+        if not line:
+            continue
+        parts = line.split("\t")
+        if parts[0] == "rule" and len(parts) == 2 and parts[1] in FAMILY_RULES:
+            rec.rule = parts[1]
+        elif (parts[0] == "person" and len(parts) == 6 and parts[1] and re.fullmatch(r"-?\d+", parts[2])
+              and re.fullmatch(r"-?\d+", parts[3]) and parts[4] in ("M", "F") and parts[5] in OWN_RULES
+              and parts[5]):
+            key = (parts[1], int(parts[2]), int(parts[3]), 0 if parts[4] == "M" else 1)
+            if rec.own.get(key, parts[5]) != parts[5]:
+                clash.add(key)
+            rec.own[key] = parts[5]
+        elif parts[0] == "used" and len(parts) == 2 and usable_last_name(parts[1]):
+            if parts[1] not in rec.used:
+                rec.used.append(parts[1])
+        else:
+            rec.other.append(line)
+    for key in clash:                         # two lines for one person that disagree: no own rule (as the DLL)
+        del rec.own[key]
+    return rec
+
+
+def render(rec: Record) -> bytes:
+    lines = [HEADER] + ([f"rule\t{rec.rule}"] if rec.rule else [])
+    for (name, head, body, sex), rule in rec.own.items():
+        if rule:
+            lines.append(f"person\t{name}\t{head}\t{body}\t{_SEX_LETTER[sex]}\t{rule}")
+    lines += [f"used\t{n}" for n in rec.used]
+    lines += rec.other
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+class RecordError(OSError):
+    """The file is there but is not a Last Names file (or cannot be read): it is left as it is."""
+
+
+def read(folder: Path, slot: int) -> Record:
+    """The slot's record (an empty one when there is no file). RecordError when the file is there but unreadable."""
+    path = record_path(folder, slot)
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        return Record()
+    rec = parse(data)
+    if rec is None:
+        raise RecordError(f"{path} is not a Last Names file; it was left as it is.")
+    return rec
+
+
+def write(folder: Path, slot: int, rec: Record) -> Path:
+    """Write the slot's record: the "used" names only ever grow (the file's, which the game may have added to since it
+    was read, are kept), through a temporary file flushed to the disk and moved over the old one, then read back."""
+    path = record_path(folder, slot)
+    try:
+        now = parse(path.read_bytes())
+    except FileNotFoundError:
+        now = Record()
+    if now is None:
+        raise RecordError(f"{path} is not a Last Names file; it was left as it is.")
+    used = list(now.used) + [n for n in rec.used if n not in now.used]
+    out = Record(rec.rule, dict(rec.own), used, list(rec.other))
+    data = render(out)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
+    try:
+        with open(tmp, "xb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, path)
+    finally:
+        if tmp.exists():
+            tmp.unlink()
+    if path.read_bytes() != data:
+        raise OSError(f"{path} did not read back as written")
+    return path
+
+
+# ---------------------------------------------------------------------------------------------- the family now
+import struct  # noqa: E402
+from datetime import datetime  # noqa: E402
+
+import vf1_genealogy as gen  # noqa: E402
+import vf1_names  # noqa: E402
+import vf1_rename_family as rename  # noqa: E402
+import vf1_save as save_format  # noqa: E402
+import vf1_save_backup as save_backup  # noqa: E402
+
+SLOTS = (1, 2, 3, 4, 5)
+GENERATIONS = (0, 20, 40)                  # slot N's save and its two older copies, N+20 and N+40
+BACKUP_LABEL = save_backup.BEFORE_LAST_NAMES   # "(before last names)", as the VV and VF2 patchers' (Restore Saves
+                                               # lists it)
+SEX_WORDS = {0: "Male", 1: "Female"}
+
+
+class LastNamesError(Exception):
+    """Nothing was changed (or everything was put back); the message says why."""
+
+
+class NothingToDo(LastNamesError):
+    """Every person already has the name chosen: nothing was changed (information, not an error)."""
+
+
+@dataclass
+class Member:
+    """A living family member (in the save, present and alive), by their whole name."""
+    slot: int                  # villager slot
+    name: str                  # whole name (a short form's whole name from the Names file)
+    stored: str                # what the save's field holds
+    head: int
+    body: int
+    sex: int                   # 0 male, 1 female
+    years: int
+    at_home: bool
+
+    @property
+    def key(self) -> tuple:
+        return (self.name, self.head, self.body, self.sex)
+
+
+def long_names_on(folder: Path) -> bool:
+    """Whether a name longer than its field can be kept (the patcher can always write the Names file; the game shows
+    the whole name only with a Unicode row on, and the short form otherwise)."""
+    return True
+
+
+def family_members(folder: Path, slot: int) -> list[Member]:
+    """The slot's living family members, oldest first. Empty when the slot has no save."""
+    path = rename.save_path(Path(folder), slot)
+    try:
+        raw = save_format.parse_save(path.read_bytes())
+    except (OSError, save_format.SaveFormatError):
+        return []
+    book = vf1_names.Book(Path(folder))
+    out = []
+    for v in raw.villagers:
+        if not v.present or v.dead or not v.name:
+            continue
+        out.append(Member(v.slot, book.full(slot, v.name), v.name, v.head, v.body, v.sex, v.years, v.at_home))
+    out.sort(key=lambda m: (-m.years, m.slot))
+    return out
+
+
+def family_name(folder: Path, slot: int) -> str:
+    try:
+        data = rename.save_path(Path(folder), slot).read_bytes()
+    except OSError:
+        return ""
+    stored = rename.save_name(data) or ""
+    return vf1_names.Book(Path(folder)).full(slot, stored)
+
+
+def name_problem(name: str) -> str | None:
+    """Why a whole name with its new last name cannot be kept (None when it can)."""
+    return vf1_names.name_problem(name)
+
+
+# ---------------------------------------------------------------------------------------------- renaming
+_VILLAGER_NAME, _NAME_FIELD = 0x18, 0x1C          # bio +0x10 in a villager record (the record +8)
+_PARENT1, _PARENT2, _PARENT_FIELD = 0x3C, 0x56, 0x1A
+_PARENT1_LOOKS, _PARENT2_LOOKS = 0x70, 0x78       # bio +0x68 / +0x70: head, body
+_PENDING, _PENDING_FIELD, _PENDING_LOOKS = 0x84, 0x1C, (0xA4, 0xA0)   # bio +0x7C; head bio +0x9C, body +0x98
+_PEEP_FIELD = 0x1A
+
+
+def _cstr(data, at: int, width: int) -> str:
+    return vf1_text.decode(bytes(data[at:at + width]).split(b"\0", 1)[0])
+
+
+def _put(buf: bytearray, at: int, width: int, stored: str) -> None:
+    encoded = vf1_text.encode(stored)
+    if len(encoded) + 1 > width:
+        raise LastNamesError(f"{stored!r} does not fit a {width}-byte name field.")
+    buf[at:at + width] = encoded + b"\0" * (width - len(encoded))
+
+
+def rename_save(data: bytes, renames: dict[tuple, str], whole) -> tuple[bytes, int]:
+    """``data`` (a slot save) with every person of ``renames`` ((whole name, head, body, sex) -> new stored name)
+    renamed: their own name, their Family Tree entries (name, head, body and sex), and the parents' names in their
+    children's records and a pregnant mother's father-of-the-baby name (name, head and body). ``whole(stored)`` gives a
+    stored name's whole name. Returns the new bytes and how many fields changed."""
+    header = save_format.parse_header(data)
+    base = header.size - save_format.GS_BASE
+    buf = bytearray(data)
+    changed = 0
+    by_looks = {(name, head, body): new for (name, head, body, _sex), new in renames.items()}
+    for k in range(save_format.VILLAGER_SLOTS):
+        rec = base + save_format.GS_VILLAGERS + k * save_format.VILLAGER_RECORD
+        sex, head, body = struct.unpack_from("<i", buf, rec + 0xC)[0], *struct.unpack_from("<ii", buf, rec + 0x34)
+        name = whole(_cstr(buf, rec + _VILLAGER_NAME, _NAME_FIELD))
+        new = renames.get((name, head, body, sex))
+        if new is not None:
+            _put(buf, rec + _VILLAGER_NAME, _NAME_FIELD, new)
+            changed += 1
+        for at, looks in ((_PARENT1, _PARENT1_LOOKS), (_PARENT2, _PARENT2_LOOKS)):
+            ph, pb = struct.unpack_from("<ii", buf, rec + looks)
+            new = by_looks.get((whole(_cstr(buf, rec + at, _PARENT_FIELD)), ph, pb))
+            if new is not None:
+                _put(buf, rec + at, _PARENT_FIELD, new)
+                changed += 1
+        ph, pb = struct.unpack_from("<i", buf, rec + _PENDING_LOOKS[0])[0], struct.unpack_from("<i", buf, rec + _PENDING_LOOKS[1])[0]
+        new = by_looks.get((whole(_cstr(buf, rec + _PENDING, _PENDING_FIELD)), ph, pb))
+        if new is not None:
+            _put(buf, rec + _PENDING, _PENDING_FIELD, new)
+            changed += 1
+    tree = base + save_format.GS_FAMILY_TREE
+    for r in range(save_format.FAMILY_RECORDS):
+        at = tree + r * save_format.FAMILY_RECORD
+        if not buf[at]:
+            break
+        count = max(0, min(struct.unpack_from("<i", buf, at + 0x1B4)[0], save_format.TREE_CHILDREN))
+        for peep in [at + 4, at + 0xDC] + [at + 0x1B8 + c * save_format.PEEP_RECORD for c in range(count)]:
+            sex, head, body = struct.unpack_from("<iii", buf, peep + 0x1C)
+            new = renames.get((whole(_cstr(buf, peep, _PEEP_FIELD)), head, body, sex))
+            if new is not None:
+                _put(buf, peep, _PEEP_FIELD, new)
+                changed += 1
+    return bytes(buf), changed
+
+
+def rename_children_file(data: bytes, renames: dict[tuple, str], whole) -> bytes:
+    """An Up to 28 Children file (vf1kids) with the living extra children of ``renames`` renamed (their entry's name),
+    its checksum made again; the same bytes when nobody in it is renamed or it is not one vf1kids reads."""
+    side = gen.read_children_sidecar(data)
+    if side is None:
+        return data
+    buf = bytearray(data)
+    for i, child in enumerate(side.children):
+        if child.state != "alive":
+            continue
+        new = renames.get((whole(child.name), child.head, child.body, child.sex))
+        if new is None:
+            continue
+        at = gen.KIDS_HEADER + i * gen.KIDS_ENTRY + 24
+        _put(buf, at, 28, new)
+    if buf == bytearray(data):
+        return data
+    struct.pack_into("<Q", buf, len(buf) - 8, gen.fnv1a64(bytes(buf[:-8])))
+    return bytes(buf)
+
+
+_SKIN_MAGIC, _SKIN_HEADER, _SKIN_ENTRY = b"VF1SKIN\x00", 52, 64
+
+
+def rename_skin_file(data: bytes, renames: dict[tuple, str], whole) -> bytes:
+    """A Skin Tones file (vf1skin) with each renamed person's entry (sex, name, head and body as last seen) given the
+    new name, so their tone stays theirs; its checksum made again. The same bytes when nobody in it is renamed."""
+    if gen.sidecar_key(data) is None or data[:8] != _SKIN_MAGIC:
+        return data
+    count = struct.unpack_from("<I", data, 48)[0]
+    buf = bytearray(data)
+    for i in range(count):
+        at = _SKIN_HEADER + i * _SKIN_ENTRY
+        sex = struct.unpack_from("<i", buf, at + 4)[0]
+        head, body = struct.unpack_from("<ii", buf, at + 36)
+        new = renames.get((whole(_cstr(buf, at + 8, 25)), head, body, sex))
+        if new is not None:
+            _put(buf, at + 8, 26, new)
+    if buf == bytearray(data):
+        return data
+    struct.pack_into("<Q", buf, len(buf) - 8, gen.fnv1a64(bytes(buf[:-8])))
+    return bytes(buf)
+
+
+# The Family History log: a person's line, with their looks on the lines after it (one step further in) or, for a
+# record's own "Name:", on the record's own lines.
+_FIELD = re.compile(r"^(\s*)([^:\r\n]+): (.*?)(\r?)$")
+_HEADING = re.compile(r"^\[")
+
+
+def _looks_after(lines: list[str], i: int, indent: str, own: bool) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for line in lines[i + 1:]:
+        if _HEADING.match(line) or not line.strip():
+            break
+        m = _FIELD.match(line)
+        if not m:
+            continue
+        if own:
+            if m.group(1) != indent:
+                continue
+        elif len(m.group(1)) <= len(indent):
+            break
+        elif len(m.group(1)) != len(indent) + 2:
+            continue
+        if m.group(2) in ("Head", "Body", "Sex") and m.group(2) not in out:
+            out[m.group(2)] = m.group(3)
+    return out
+
+
+def rename_log(text: str, renames: dict[tuple, str], whole, unique: dict[str, str]) -> str:
+    """A Family History file's text with each renamed person's name changed: every line that names them with their
+    head and body (and sex, when the line has one), and the lines that name a person without looks ("Current spouse of
+    <name>: <name>", "Earlier spouse: <name> (...)", "Family members: <name>, ...") only for a name ``unique`` gives
+    (a name only that person has). Everything else stays byte for byte."""
+    lines = text.split("\n")
+    by_words = {}
+    for (name, head, body, sex), new in renames.items():
+        by_words[(name, str(head), str(body))] = (SEX_WORDS[sex], new)
+    out = list(lines)
+    for i, line in enumerate(lines):
+        m = _FIELD.match(line)
+        if not m:
+            continue
+        indent, label, value, cr = m.groups()
+        if label.startswith("Current spouse of "):
+            who = label[len("Current spouse of "):]
+            label = "Current spouse of " + unique.get(whole(who), who)
+            value = unique.get(whole(value), value)
+            out[i] = f"{indent}{label}: {value}{cr}"
+            continue
+        if label == "Earlier spouse":
+            name, sep, rest = value.partition(" (")
+            out[i] = f"{indent}{label}: {unique.get(whole(name), name)}{sep}{rest}{cr}"
+            continue
+        if label == "Family members":
+            out[i] = f"{indent}{label}: {', '.join(unique.get(whole(n), n) for n in value.split(', '))}{cr}"
+            continue
+        looks = _looks_after(lines, i, indent, own=label == "Name")
+        if "Head" not in looks or "Body" not in looks:
+            continue
+        hit = by_words.get((whole(value), looks["Head"], looks["Body"]))
+        if hit is None or (looks.get("Sex") in ("Male", "Female") and looks["Sex"] != hit[0]):
+            continue
+        out[i] = f"{indent}{label}: {hit[1]}{cr}"
+    return "\n".join(out)
+
+
+def _history_files(folder: Path, slot: int) -> list[Path]:
+    try:
+        return sorted(p for p in rename.history_folder(Path(folder), slot).iterdir()
+                      if p.is_file() and rename._HISTORY_FILE.match(p.name))
+    except OSError:
+        return []
+
+
+@dataclass
+class Plan:
+    changes: list = field(default_factory=list)           # vf1_rename_family.FileChange
+    names: list = field(default_factory=list)             # new vf1_names.Entry records for the slot
+    renamed: dict = field(default_factory=dict)           # key -> new whole name
+    record: Record | None = None                          # the Last Names file to write (own rules re-keyed, used)
+
+
+def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
+    """What giving each living person of ``chosen`` (Member.key -> their new whole name) changes. Nothing is written.
+    A person whose name is already the chosen one is left out; NothingToDo when nobody is left."""
+    folder = Path(folder)
+    members = {m.key: m for m in family_members(folder, slot)}
+    book = vf1_names.Book(folder)
+    out = Plan()
+    renames: dict[tuple, str] = {}
+    taken = book.taken()
+    for key, new in chosen.items():
+        member = members.get(key)
+        if member is None:
+            raise LastNamesError(f"{key[0]} is not a living member of the family in Save {slot} any more.")
+        new = " ".join(words(new))
+        if new == member.name:
+            continue
+        problem = name_problem(new)
+        if problem:
+            raise LastNamesError(f"{new}: {problem}")
+        stored = vf1_names.short_form(new, ROOM, taken)
+        if stored != new:
+            taken[stored] = new
+            out.names.append(vf1_names.Entry(stored, ROOM, new))
+        renames[key] = stored
+        out.renamed[key] = new
+    if not renames:
+        raise NothingToDo("Every family member chosen already has that name; nothing was changed.")
+    living = [m.key for m in family_members(folder, slot)]
+    clash = {k for k in renames if living.count(k) > 1}
+    if clash:
+        raise LastNamesError("Two living family members share a name, head, body and sex, so they cannot be told "
+                             "apart: " + ", ".join(k[0] for k in clash) + ". Nothing was changed.")
+
+    def whole(stored: str) -> str:
+        return book.full(slot, stored)
+    saves: list[tuple[bytes, bytes]] = []
+    for extra in GENERATIONS:
+        path = rename.save_path(folder, slot + extra)
+        try:
+            data = path.read_bytes()
+        except FileNotFoundError:
+            continue
+        try:
+            updated, n = rename_save(data, renames, whole)
+        except save_format.SaveFormatError:
+            if extra:
+                continue
+            raise LastNamesError(f"{path.name} could not be read, so nothing was changed.")
+        if n:
+            out.changes.append(rename.FileChange(path, data, updated))
+            saves.append((data, updated))
+    if not out.changes:
+        raise LastNamesError(f"Save {slot} could not be changed, so nothing was changed.")
+    # the sidecars: Up to 28 Children's extra children and Skin Tones' entries by name; every sidecar re-matched
+    for sub, fix in ((gen.CHILDREN_FOLDER, rename_children_file), (gen.REVIVE_FOLDER, None),
+                     (gen.SKIN_FOLDER, rename_skin_file)):
+        for extra in GENERATIONS:
+            path = folder / sub / f"{save_format.SAVE_PREFIX}{slot + extra}.ldw.dat"
+            try:
+                data = path.read_bytes()
+            except OSError:
+                continue
+            named = fix(data, renames, whole) if fix else data
+            rekeyed = gen.rekey_children_sidecar(named, saves)
+            final = rekeyed if rekeyed is not None else named
+            if final != data:
+                out.changes.append(rename.FileChange(path, data, final))
+    # the logs: every file of the slot's Family History
+    seen: dict[str, set] = {}
+    for m in members.values():
+        seen.setdefault(m.name, set()).add((m.head, m.body))
+    texts = []
+    for path in _history_files(folder, slot):
+        data = path.read_bytes()
+        text = vf1_text.decode_lines(data)
+        texts.append((path, data, text))
+        for line_no, line in enumerate(text.split("\n")):
+            m = _FIELD.match(line)
+            if m:
+                looks = _looks_after(text.split("\n"), line_no, m.group(1), own=m.group(2) == "Name")
+                if "Head" in looks and "Body" in looks:
+                    seen.setdefault(whole(m.group(3)), set()).add((looks["Head"], looks["Body"]))
+    unique = {}
+    for key, new in out.renamed.items():
+        looks = {(str(h), str(b)) for h, b in seen.get(key[0], set())}
+        if len(looks) <= 1:
+            unique[key[0]] = new
+    whole_renames = {key: out.renamed[key] for key in renames}
+    for path, data, text in texts:
+        updated = rename_log(text, whole_renames, whole, unique)
+        if updated != text:
+            out.changes.append(rename.FileChange(path, data, updated.encode("utf-8")))
+    # the Last Names file: own rules follow the person; their new last names join the used ones (the family's own
+    # name is known whole, whatever its words)
+    rec = read(folder, slot)
+    family = family_name(folder, slot).strip()
+    own = {}
+    for key, rule in rec.own.items():
+        new = out.renamed.get(key)
+        own[(new, key[1], key[2], key[3]) if new else key] = rule
+    rec.own = own
+    for new in out.renamed.values():
+        last = last_of(new, rec.used + ([family] if family else []))
+        if last and last not in rec.used:
+            rec.used.append(last)
+    out.record = rec
+    return out
+
+
+@dataclass
+class Result:
+    folder: Path
+    slot: int
+    renamed: dict
+    backup: object
+    changed: list
+
+
+def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str | None = None,
+                    own: dict[tuple, str] | None = None, processes: save_backup.ProcessController | None = None,
+                    now: datetime | None = None) -> Result:
+    """Rename living family members (``chosen``: Member.key -> new whole name) in the save and every log, and keep the
+    family's ``rule`` and the people's ``own`` rules (key -> rule, "" for none) in the Last Names file.
+
+    As Rename Family (vf1_rename_family): the game must be closed; the save folder is backed up first
+    ("(before last names)"); the whole name of a long name goes in the Names file first; every file is written through a
+    temporary file and read back; any failure puts every changed file back."""
+    folder = Path(folder)
+    if slot not in SLOTS:
+        raise LastNamesError(f"There is no save slot {slot}.")
+    controller = processes if processes is not None else save_backup.WindowsProcesses()
+    try:
+        rename._refuse_if_running(folder, controller)
+    except rename.RenameError as exc:
+        raise LastNamesError(str(exc)) from exc
+    work = plan(folder, slot, chosen) if chosen else None
+    rec = work.record if work else read(folder, slot)
+    if rule is not None:
+        rec.rule = rule if rule in FAMILY_RULES else None
+    if own is not None:
+        for key, r in own.items():
+            key = (work.renamed.get(key, key[0]) if work else key[0], key[1], key[2], key[3])
+            if r:
+                rec.own[key] = r
+            else:
+                rec.own.pop(key, None)
+    when = now or datetime.now()
+    backup = None
+    changed: list[Path] = []
+    if work:
+        try:
+            backup = save_backup.copy_save_folder(folder, when, suffix=BACKUP_LABEL)
+        except save_backup.BackupError as exc:
+            raise LastNamesError(f"The backup before giving last names failed, so nothing was changed. {exc}") from exc
+        try:
+            rename._refuse_if_running(folder, controller)
+        except rename.RenameError as exc:
+            raise LastNamesError(str(exc)) from exc
+        done = []
+        names_path = vf1_names.names_path(folder, slot)
+        names_before = names_path.read_bytes() if names_path.exists() else None
+        rules_path = record_path(folder, slot)
+        rules_before = rules_path.read_bytes() if rules_path.exists() else None
+        try:
+            if work.names:
+                vf1_names.write(names_path, vf1_names.read(names_path) + work.names)
+            for change in work.changes:
+                if change.path.read_bytes() != change.original:
+                    raise LastNamesError(f"{change.path.name} changed while the last names were being given.")
+                done.append(change)
+                rename._write_atomically(change.path, change.updated)
+            book = vf1_names.Book(folder)
+            for key, new in work.renamed.items():
+                if new not in {book.full(slot, m.stored) for m in family_members(folder, slot)}:
+                    raise LastNamesError(f"Save {slot} does not hold {new}.")
+            write(folder, slot, rec)                  # the rules last: a person's own rule follows their new name
+        except (OSError, LastNamesError, rename.RenameError) as exc:
+            problems = rename._restore(done, [])
+            try:
+                if rules_before is None:
+                    rules_path.unlink(missing_ok=True)
+                elif rules_path.read_bytes() != rules_before:
+                    rename._write_atomically(rules_path, rules_before)
+            except (OSError, rename.RenameError) as undo:
+                problems.append(f"{rules_path.name}: {undo}")
+            try:
+                if names_before is None:
+                    names_path.unlink(missing_ok=True)
+                elif names_path.read_bytes() != names_before:
+                    rename._write_atomically(names_path, names_before)
+            except (OSError, rename.RenameError) as undo:
+                problems.append(f"{names_path.name}: {undo}")
+            where = f" Your backup is in {backup.backup_folder}."
+            if problems:
+                raise LastNamesError(f"Giving the last names failed ({exc}) and these files could not be put back: "
+                                     f"{'; '.join(problems)}.{where}") from exc
+            raise LastNamesError(f"Giving the last names failed ({exc}); every file was put back as it was.{where}") \
+                from exc
+        changed = [c.path for c in work.changes] + ([names_path] if work.names else []) + [rules_path]
+    else:
+        changed.append(write(folder, slot, rec))
+    return Result(folder, slot, dict(work.renamed) if work else {}, backup, changed)

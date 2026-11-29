@@ -11,9 +11,19 @@
     {
       "id": "FixVanillaGameBugs",
       "label": "Fix Vanilla Game Bugs",
-      "description": "Keeps a brand-new family if the game is closed without quitting (in the original game the last save was from before the adoption until its next autosave, every 10 minutes). In the Power Failure event, choosing to keep the food now says the food was not ok when people really get sick (the original game always said it was fine). An age set by a cheat no longer becomes the Oldest Villager record: the record only rises when a villager ages into it. A family with a dog is now offered the Pet Turtle in the store (the original game checked for a dog instead of a turtle, so with a dog the turtle never came, and with a turtle it still did). Each outfit bought keeps its own picture in the tray and puts on that outfit (in the original game every Male Outfit, or every Female Outfit, in the tray showed and put on the last one bought); the pictures are kept beside each save, so old saves load as before. The Bank no longer closes the game for a family with $0.42 or less whose members earn no pay (the original game's Next 7 Days chart divided by zero): its bars are drawn empty, and every other chart is drawn as before.",
+      "description": "Keeps a brand-new family if the game is closed without quitting (in the original game the last save was from before the adoption until its next autosave, every 10 minutes). In the Power Failure event, choosing to keep the food now says the food was not ok when people really get sick (the original game always said it was fine). An age set by a cheat no longer becomes the Oldest Villager record: the record only rises when a villager ages into it. A family with a dog is now offered the Pet Turtle in the store (the original game checked for a dog instead of a turtle, so with a dog the turtle never came, and with a turtle it still did). Each outfit bought keeps its own picture in the tray and puts on that outfit (in the original game every Male Outfit, or every Female Outfit, in the tray showed and put on the last one bought); the pictures are kept beside each save, so old saves load as before. The Bank no longer closes the game for a family with $0.42 or less whose members earn no pay (the original game's Next 7 Days chart divided by zero): its bars are drawn empty, and every other chart is drawn as before. A maximized or full screen game window that comes back from the taskbar or an alt-tab no longer shows a frozen picture while the game plays on behind it (the game's own SDL2.dll, version 2.0.3, never told its drawing that such a window was back; un-maximizing the window was the only way out). The mouse now works in full screen and in a window bigger than the game's own 800x600 picture (maximized or dragged larger): the original game read the pointer in the window's pixels instead of its picture's, so its pointer ran ahead of the hand, the right and bottom of the picture could not be reached and clicks landed on the wrong things; a window of the game's own size is unchanged. Both are not yet seen in a running game. Installs two small DLLs, vf1winrestore.dll and vf1fsmouse.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes them. **Needs no other patch.**",
       "default": true,
-      "category": "main"
+      "category": "main",
+      "files": [
+        {
+          "source": "vf1winrestore.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1winrestore.dll"
+        },
+        {
+          "source": "vf1fsmouse.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1fsmouse.dll"
+        }
+      ]
     },
     {
       "id": "OlderVillagerMortalityCurve",
@@ -56,6 +66,22 @@
       ]
     },
     {
+      "id": "FamilyStatistics",
+      "label": "Family Statistics",
+      "description": "Writes a Family Statistics file for each family, at every save of the game: a plain text file beside the save (Virtual Families 1 Patcher\\Save N\\Statistics\\Family Statistics.txt). It shows the family members at home now, the oldest of them and the current generation, and counts from the family's own Family History log: generations begun, babies conceived, babies born (single births, twins and triplets), marriages (remarriages and same-sex marriages), divorces, who joined the family and how, who left home and why, deaths by cause, the oldest age at death, family members revived, Random Events (Email Events and Popup Events), Roll the Dice and Pick an Event. Each row counts exactly what it says; events from before the Family History log began are not in the log, so they are not counted. The statistics belong to the family, not to the save slot: a new family in the same slot gets new statistics, and the old file is kept beside it, never deleted; anyone the families share means it is the same family. A file open in another program is never replaced. The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1stats.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
+      "default": true,
+      "category": "main",
+      "requires": [
+        "FamilyHistory"
+      ],
+      "files": [
+        {
+          "source": "vf1stats.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1stats.dll"
+        }
+      ]
+    },
+    {
       "id": "Revive",
       "label": "Revive a Family Member",
       "description": "Brings back a family member who died, in the game: the Upgrades button's Family page has a Revive a Family Member button, which lists everyone of the family who died and brings one back for $25,000 (free while Free and Guaranteed Cheats is on). Only the dead can be revived: never someone who divorced, left with The Talent Scout or was evicted. They come back as the same person: their name (a long name's whole name too), sex, head and body, their parents' names and looks, likes and dislikes, career, fertility and \"Wants kids?\"; their moods and needs start fresh. Someone who died at 20 or older comes back at exactly 20, with their career, level and salary; someone who died younger (18 and 19 included) comes back at the age they died at and follows the game's own rules. A child of the family gets their own place in the Family Tree back; a parent or spouse gets theirs back while it is still free, and a spouse whose partner has remarried comes back as a family member, not a spouse, living in the house; they take no place in the Family Tree (no child place, no heir) and are drawn on the game's Family Tree screen under the current spouse, in the game's own frame, portrait and name, and clicking them opens the game's own person window. Someone brought back at 20 who had no career is a grown-up all the same: never sent to college, and able to be the mother or father of a baby. Only the current generation can be revived for now. A snapshot of each person is taken at their death, kept in a small file beside each save that follows the save (the Virtual Families 1 Patcher Data\\Revive folder in the save folder); the save file itself is not changed. For people who died before this patch was on, the Tools tab's Revive Backfill makes the snapshots from what the saves, the older saves and backups, the Family Tree, the Family History log and the Names file still hold, marking each detail exact, inferred or unknown (unknown details start fresh; someone whose age at death is not known comes back at 20). A revival is written to the Family History log as a \"Revived\" record when the Family History Log is on. Not yet tested in a running game. Installs its own small DLL, vf1revive.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
@@ -65,6 +91,19 @@
         {
           "source": "vf1revive.dll",
           "target": "Virtual Families 1 Patcher Files/vf1revive.dll"
+        }
+      ]
+    },
+    {
+      "id": "LastNames",
+      "label": "Family Members Have Last Names",
+      "description": "Family members get a last name after their first name, as the Virtual Villagers Fun Patcher's villagers do. The founder of a family (a new family, a family after Evict Family, Adopt New Person) takes the family's name, the name typed for the family. A baby takes a parent's last name by the family's rule, chosen in the Tools tab's Last Names window: from the father (the default), from the mother, 50:50, or a random one of the last names the family has ever used. A family member can also have a rule of their own for their children, which always wins over the family's: the same four, or a random last name from the list, a fresh draw for each child, twins and triplets too. When both parents have a rule of their own and they disagree, a coin toss for each child picks whose. From the father and From the mother never give the other parent's: a parent with no last name gives none (a father the game does not know leaves the mother's). A married-in spouse, and anyone else who joins (The Little Visitor, Adopt Outside Child), arrives with a last name drawn at random from the list: the owner's 101 last names and the Virtual Villagers games' 50, every name that fits equally likely. A name the player types with a last name already in it (more than one word) is kept as it is. A last name is added only when the whole name fits: the 18 letters the game keeps of a name (its Details screen would cut a longer one), or up to 1,200 bytes with Render Unicode with In-Game Fonts or Use Unicode Font on (the save then keeps a short form and the Names file the whole name). The Last Names window also gives any living family member a last name, or changes it, in the save and in every Family History log, with a backup first. The rules and the last names the family has used are kept in a small file beside each save (the Virtual Families 1 Patcher Data\\Last Names folder), which Copy, Move and Delete Player Slot and Back Up Saves carry; a new family in the slot starts with a new one (the earlier family's is kept beside it); the last name is part of the name the game saves, so it stays even if this patch is later turned off. Only people named from now on get one: the family members who already have names keep them until you change them in the Last Names window. The game's random numbers are never used for the draws. Not yet tested in a running game. Installs its own small DLL, vf1last.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it. **Needs no other patch; the Family History Log writes each name with its last name, and long last names need Render Unicode with In-Game Fonts or Use Unicode Font.**",
+      "default": true,
+      "category": "main",
+      "files": [
+        {
+          "source": "vf1last.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1last.dll"
         }
       ]
     },
@@ -392,7 +431,7 @@
     {
       "id": "CheatUpgrades",
       "label": "Cheat Upgrades",
-      "description": "Adds the Upgrades button's cheat pages: money, food, interest rate, villager cheats (health, cures, happiness, energy, fed, Add Running Like, Set Age to 18, appearance), store price multipliers, achievements and collections, house and yard mess, time controls (pause; Slow, Normal and Fast as in Virtual Villagers, plus 5x and 10x), and the Family page (same-sex marriage, candidate reroll, divorce, pregnancy one-shots, spawn child in house, spawn outside child in house, Adopt New Person after a game over, Evict Family). **Force Successful Pregnancy, the Clothing and Hairstyles page and Anti-Spam Software Ownership also need Free and Guaranteed Cheats.**",
+      "description": "Adds the Upgrades button's cheat pages: money, food, interest rate, villager cheats (health, cures, happiness, energy, fed, Add Running Like, Set Age to 18, appearance), store price multipliers, achievements and collections, house and yard mess, time controls (pause; Slow, Normal and Fast as in Virtual Villagers, plus 5x and 10x), and the Family page (same-sex marriage, candidate reroll, divorce, pregnancy one-shots, spawn child in house, spawn outside child in house, Adopt New Person after a game over, Evict Family), and the Story / Cheat Upgrades page: buttons to the story pages (Pick an Event, Roll the Dice, Revive a Family Member, Family, Services, money and food, Villager Cheats) and one family member's exact age (0 to 100,000,000 years), health (1-100), happiness, energy (0-100) and Fed (0-99); a grown-up made a child, a child made older than 18 or an age past the game's oldest asks \"do this at your own risk\" first. **Force Successful Pregnancy, the Clothing and Hairstyles page and Anti-Spam Software Ownership also need Free and Guaranteed Cheats.**",
       "default": false,
       "category": "optional"
     },
@@ -721,7 +760,7 @@
     {
       "id": "PricesMultiplier",
       "label": "0.1-10x Prices",
-      "description": "Every store price (tray items, groceries, outfits and the house upgrades) times the slider's number, 0.1x to 10x (1x is the normal price). Set its number with its Settings... button; at 1x it changes nothing. It multiplies on top of the Health Plan and Food Club discounts and the Store Cheats' 2x, 5x and 100x prices; each price is rounded to the nearest dollar and never goes below $1. The Upgrades menu's own purchases and services keep their prices. Owner's Defaults: 2x.",
+      "description": "Every store price (tray items, groceries, outfits and the house upgrades) and every price the Upgrades menu charges (Roll the Dice, Pick an Event, the Flea Market page, the Special Upgrades, the Services and Bring Back to Life) times the slider's number, 0.1x to 10x (1x is the normal price). Set its number with its Settings... button; at 1x it changes nothing. It multiplies on top of the Health Plan and Food Club discounts, the Store Cheats' 2x, 5x and 100x prices and Advanced Career Training's price for the career level; each price is rounded to the nearest dollar and never goes below $1, and what Free and Guaranteed Cheats makes free stays free. Owner's Defaults: 2x.",
       "default": false,
       "category": "sliders"
     },
@@ -763,7 +802,7 @@
     {
       "id": "FoodGainMultiplier",
       "label": "0.1-10x Food Gained per Food Source",
-      "description": "The food every food source gives, times the slider's number, 0.1x to 10x: a grocery bag (150) or organics (250) put in the kitchen, the School Fund-raiser's 100, and the Food Club's daily 500 and its top-up of 60 (on top of the Food Club). Set its number with its Settings... button; at 1x it changes nothing. A fraction is made up on average. The Cheat Upgrades' food buttons give exactly what they say. Owner's Defaults: 1x.",
+      "description": "The food every food source gives, times the slider's number, 0.1x to 10x: a grocery bag (150) or organics (250) put in the kitchen, the School Fund-raiser's 100, and the Food Club's daily 500 and its top-up of 60 (on top of the Food Club). Set its number with its Settings... button; at 1x it changes nothing. A fraction is made up on average. The Cheat Upgrades' + 100 and + 10,000 food buttons give that many times their food too; No Food, Max and Set food to set exactly the amount they say. Owner's Defaults: 1x.",
       "default": false,
       "category": "sliders"
     },

@@ -58,7 +58,7 @@ def test_vf1fun_loads_it_after_the_log_and_charges_one_price():
     assert cpp.index("LoadLogsCompanion();") < cpp.index('if (SettingOn(L"Revive", false))')
     family = (ROOT / "native" / "vf1fun" / "family.inc").read_text(encoding="utf-8")
     assert "static const int kRevivePrice = 25000;" in family
-    assert "return gFreeCheats ? 0 : kRevivePrice;" in family
+    assert "return gFreeCheats ? 0 : SliderPrice(kRevivePrice);" in family   # x the Prices slider
 
 
 # ===================================================================== the DLL under emulation

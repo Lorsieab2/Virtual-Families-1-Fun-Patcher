@@ -202,6 +202,7 @@ static void SameGenderWedding(int resident, int candidate, int dowry) {
     else if (dowry < 75) IncrementProgress(Achievements, 7, 1);
     if (*(int *)(a + 0x2B6C) == *(int *)(b + 0x2B6C)) IncrementProgress(Achievements, 8, 1);
     MoneyAdjust(Money, (float)dowry, false);
+    GiveLastName(candidate, LAST_SPOUSE);   // Family Members Have Last Names: the spouse arrives with one
     UpdateParents(FamilyTree, a, b);
     AddHappiness(a + 0x2AD4, 300); AddHappiness(b + 0x2AD4, 300);
     AddHappinessTrend(a + 0x2AD4, 10); AddHappinessTrend(b + 0x2AD4, 10);
@@ -301,6 +302,7 @@ static const wchar_t *SpawnChild(int gender, int years, const wchar_t *name) {
     if (slot < 0) return TR(L"The house is full.");
     SetName(slot, name);
     AddOffspring(FamilyTree, Villager(slot));
+    GiveLastName(slot, LAST_BORN, a, b);    // Family Members Have Last Names: the parents' rule
     LogFamilyEvent(LOGS_SPAWN_CHILD, slot, a, b);
     return 0;
 }
@@ -320,6 +322,7 @@ static const wchar_t *AdoptOutsideChild(int gender, int years, const wchar_t *na
     if (slot < 0) return TR(L"The house is full.");
     SetName(slot, name);   // SetName fits the name to its field, whole characters only
     AddOffspring(FamilyTree, Villager(slot));
+    GiveLastName(slot, LAST_ARRIVED);       // Family Members Have Last Names: a random one, as any arrival
     LogFamilyEvent(LOGS_ADOPT_CHILD, slot);
     IncrementProgress(Achievements, 0xC, 1);
     IncrementProgress(Achievements, 0xD, 1);
@@ -332,7 +335,7 @@ static const wchar_t *AdoptOutsideChild(int gender, int years, const wchar_t *na
 // room, $15,000) and Adoption Services ($4,000, a new child), since it brings back the same person. Free while Free and
 // Guaranteed Cheats is on, as every paid item.
 static const int kRevivePrice = 25000;
-static int RevivePrice() { return gFreeCheats ? 0 : kRevivePrice; }
+static int RevivePrice() { return gFreeCheats ? 0 : SliderPrice(kRevivePrice); }   // x the Prices slider (sliders.inc)
 
 // vf1revive.cpp's REVIVE_* reasons, in words.
 static const wchar_t *ReviveRefusal(int why) {
