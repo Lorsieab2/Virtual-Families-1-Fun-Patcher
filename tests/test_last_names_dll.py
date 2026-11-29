@@ -1,0 +1,354 @@
+"""Family Members Have Last Names' DLL (native/vf1last/vf1last.cpp; docs/LAST_NAMES.md), the shipped DLL built and
+run under emulation with the game's own code at every hooked call (tests/last_names_scenarios.py). Each of the
+owner's rules (2026-11-28, the Virtual Villagers patcher's) is a test below."""
+from __future__ import annotations
+
+import struct
+import subprocess
+
+import pytest
+
+pytest.importorskip("pefile")
+pytest.importorskip("unicorn")
+
+from conftest import ROOT  # noqa: E402
+import vf1_last_names as ln  # noqa: E402
+import vf1_logs_sites as L  # noqa: E402
+from test_family_history import _env, need_toolchain, vanilla_exe  # noqa: E402
+
+INVALID = 0xFFFFFFFF
+HOW_BORN, HOW_SPOUSE, HOW_ARRIVED, HOW_FOUNDER = 1, 2, 3, 4
+
+
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    exe = vanilla_exe()
+    need_toolchain()
+    out = tmp_path_factory.mktemp("last_build")
+    r = subprocess.run(["cmd.exe", "/c", str(ROOT / "native" / "build_last.bat")], capture_output=True, text=True,
+                       env=dict(_env(), VF1_BUILD_DIR=str(out)))
+    assert r.returncode == 0, r.stdout + r.stderr          # /W4 /WX
+    return {"exe": exe, "dll": out / "vf1last.dll"}
+
+
+def world(built, **kw):
+    from last_names_scenarios import LastNamesWorld
+    return LastNamesWorld(built["exe"], built["dll"], **kw)
+
+
+def family(built, mother="Ann Hopkins", father="Bob Hunter", rules=None, **kw):
+    """The founder (the mother, 26) married to the father (27); the try-for-a-baby step's patriarch is him."""
+    w = world(built, **kw)
+    w.start_family(0, mother, 1, 26)
+    w.set_villager(1, father, 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    w.mother, w.father = 0, 1
+    if rules is not None:
+        w.write_rules(rules)
+    return w
+
+
+def born(w, names=("Cid",), rolls=(99, 99)):
+    w.conceive(rolls=list(rolls), names=list(names))
+    return [w.name(s) for s in w.spawned]
+
+
+# ---------------------------------------------------------------------------------------------- install
+def test_off_installs_nothing(built):
+    w = world(built, setting=0)
+    assert w.installed == 0 and w.changed_code() == set() and w.status()["requested"] == 0
+
+
+def test_on_moves_only_the_seven_calls(built):
+    w = world(built)
+    assert w.installed == 1
+    from last_names_scenarios import CALLS
+    allowed = {site + k for site in CALLS.values() for k in range(1, 5)}
+    assert w.changed_code() and w.changed_code() <= allowed
+
+
+def test_another_executable_installs_nothing(built):
+    def before(w):
+        w.e.write(0x4365A2, b"\x90")              # the adoption candidate's mov ecx, villagers is not there
+    w = world(built, before_install=before)
+    assert w.installed == 0 and w.changed_code() == {0x4365A2}
+
+
+def test_a_companions_wrapper_at_a_call_is_chained(built):
+    def before(w):
+        stub = w.e.fake_code(b"\xE9" + b"\0" * 4)                  # jmp to the stock Impregnate
+        w.e.write(stub + 1, struct.pack("<i", 0x4864D0 - (stub + 5)))
+        w.e.write(0x48EBB3, struct.pack("<i", stub - (0x48EBB2 + 5)))
+        w.wrapper = stub
+    w = world(built, before_install=before)
+    assert w.installed == 1
+    w.start_family(0, "Ann Hopkins", 1, 26)
+    w.set_villager(1, "Bob Hunter", 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    assert born(w) == ["Cid Hunter"], "the wrapper was called and the baby named"
+
+
+# ---------------------------------------------------------------------------------------------- babies
+def test_a_baby_takes_the_fathers_last_name_by_default(built):
+    w = family(built)
+    assert born(w) == ["Cid Hunter"]
+    assert "Cid Hunter" in w.tree_names(), "its Family Tree entry too"
+    assert w.status()["given"] == 1
+
+
+def test_the_familys_rule_from_the_mother(built):
+    w = family(built, rules="VF1 LAST NAMES v1\nrule\tmother\n")
+    assert born(w) == ["Cid Hopkins"]
+
+
+def test_twins_and_triplets_each_get_one(built):
+    w = family(built)
+    assert born(w, names=("Cid", "Dee", "Eve"), rolls=(0, 0)) == ["Cid Hunter", "Dee Hunter", "Eve Hunter"]
+
+
+def test_from_the_father_never_gives_the_mothers(built):
+    w = family(built, father="Bob")
+    assert born(w) == ["Cid"], "a known father with no last name gives none"
+    w = family(built, mother="Ann", rules="VF1 LAST NAMES v1\nrule\tmother\n")
+    assert born(w) == ["Cid"]
+
+
+def test_a_father_the_game_does_not_know_leaves_the_mothers(built):
+    w = family(built)
+    w.e.write(w.record() + L.RECORD_PARENT2 + L.PEEP_HEAD, struct.pack("<i", 99))   # not the step's father any more
+    assert born(w) == ["Cid Hopkins"]
+
+
+def test_fifty_fifty_and_its_fall_back(built):
+    seen = set()
+    for seed in range(1, 40):
+        w = family(built, rules="VF1 LAST NAMES v1\nrule\trandom\n", seed=seed)
+        seen.update(born(w))
+        if seen == {"Cid Hunter", "Cid Hopkins"}:
+            break
+    assert seen == {"Cid Hunter", "Cid Hopkins"}, "either parent's, by the DLL's own coin"
+    for seed in range(1, 8):
+        w = family(built, father="Bob", rules="VF1 LAST NAMES v1\nrule\trandom\n", seed=seed)
+        assert born(w) == ["Cid Hopkins"], "the other parent's when the coin's has none"
+
+
+def test_a_parents_own_rule_wins_over_the_familys(built):
+    w = family(built, rules="VF1 LAST NAMES v1\nrule\tfather\nperson\tAnn Hopkins\t3\t4\tF\tmother\n")
+    assert born(w) == ["Cid Hopkins"]
+    w = family(built, rules="VF1 LAST NAMES v1\nrule\tmother\nperson\tBob Hunter\t7\t8\tM\tfather\n")
+    assert born(w) == ["Cid Hunter"]
+
+
+def test_an_own_rule_is_the_persons_by_name_head_body_and_sex(built):
+    w = family(built, rules="VF1 LAST NAMES v1\nperson\tAnn Hopkins\t3\t5\tF\tmother\n")
+    assert born(w) == ["Cid Hunter"], "another body: not her line"
+    w = family(built, rules="VF1 LAST NAMES v1\nperson\tAnn Hopkins\t3\t4\tM\tmother\n")
+    assert born(w) == ["Cid Hunter"], "another sex: not her line"
+
+
+def test_disagreeing_own_rules_toss_a_coin_for_each_child(built):
+    rules = ("VF1 LAST NAMES v1\nrule\tvillage\nperson\tAnn Hopkins\t3\t4\tF\tmother\n"
+             "person\tBob Hunter\t7\t8\tM\tfather\n")
+    seen = set()
+    for seed in range(1, 40):
+        w = family(built, rules=rules, seed=seed)
+        seen.update(born(w))
+    assert seen == {"Cid Hunter", "Cid Hopkins"}, "never the family's rule"
+
+
+def test_random_from_the_list_draws_every_name_that_fits(built):
+    names = set()
+    for seed in range(1, 25):
+        w = family(built, rules="VF1 LAST NAMES v1\nperson\tAnn Hopkins\t3\t4\tF\tlist\n", seed=seed)
+        (child,) = born(w)
+        assert child.startswith("Cid ") and child[4:] in ln.POOL
+        names.add(child)
+    assert len(names) > 5, "a fresh draw for each child"
+
+
+def test_random_from_ever_used_names(built):
+    seen = set()
+    for seed in range(1, 30):
+        w = family(built, mother="Ann", father="Bob",
+                   rules="VF1 LAST NAMES v1\nrule\tvillage\nused\tQuinn\nused\tTorres\n", seed=seed)
+        seen.update(born(w))
+    assert seen == {"Cid Quinn", "Cid Torres"}
+    w = family(built, mother="Ann", father="Bob", rules="VF1 LAST NAMES v1\nrule\tvillage\n")
+    (child,) = born(w)
+    assert child[4:] in ln.POOL, "none ever used: the list"
+
+
+def test_the_last_name_is_added_only_when_the_whole_name_fits(built):
+    w = family(built, father="Bob Featherstoneh")             # "Cid Featherstoneh": 18 bytes, what the game keeps
+    assert born(w) == ["Cid Featherstoneh"], "18 bytes: fits"
+    w = family(built, father="Bob Featherstoneh")
+    assert born(w, names=("Cidney",)) == ["Cidney"], "21 bytes: no room, the name is kept"
+    assert w.status()["kept"] == 1 and w.rules_text() is None
+
+
+def test_a_short_form_whose_whole_name_is_not_known_is_kept(built):
+    w = family(built)
+    w.add_child(2, "Bartholomew...", 0, years=5)
+    assert w.give(2, HOW_BORN, 0, 1) == 0 and w.name(2) == "Bartholomew..."
+
+
+def test_with_long_names_the_short_form_is_stored_and_the_whole_name_kept(built):
+    w = family(built, father="Bob Featherstoneh", long_names=True)
+    assert born(w, names=("Cidney",)) == ["Cidney Featherstoneh"]
+    stored = w.stored_name(w.spawned[0])
+    assert stored.endswith(b"...") and len(stored) <= 18
+    assert stored.decode() in w.tree_names(), "the Family Tree keeps the same short form"
+
+
+def test_each_given_name_joins_the_used_ones_and_a_foreign_file_is_never_touched(built):
+    w = family(built)
+    born(w)
+    assert w.rules_text() == "VF1 LAST NAMES v1\nused\tHunter\n"
+    born(w, names=("Dee",))
+    assert w.rules_text().count("used\tHunter") == 1
+    w = family(built, rules="something else\n")
+    born(w)
+    assert w.rules_text() == "something else\n"
+
+
+def test_the_games_random_numbers_are_drawn_exactly_as_often(built):
+    rules = "VF1 LAST NAMES v1\nperson\tAnn Hopkins\t3\t4\tF\tlist\n"
+    on = family(built, rules=rules)
+    off = family(built, rules=rules, setting=0)
+    born(on)
+    born(off)
+    assert on.random_calls == off.random_calls
+
+
+# ---------------------------------------------------------------------------------------------- the founder
+def test_the_founder_takes_the_familys_name(built):
+    w = world(built)
+    w.set_family_name("Hopkins")
+    slot = w.adoption_candidate(gender=1)
+    assert w.name(slot).endswith(" Hopkins"), "the adoption screen shows it with the family's name"
+    w.adopt_founder(slot)
+    assert w.tree_names()[0] == w.name(slot)
+    assert "used\tHopkins" in w.rules_text()
+
+
+def test_a_founder_typed_as_one_word_still_takes_it_and_two_words_are_kept(built):
+    w = world(built)
+    w.set_family_name("Hopkins")
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)
+    assert w.name(0) == "Ann Hopkins" and w.tree_names()[0] == "Ann Hopkins"
+    w = world(built)
+    w.set_family_name("Hopkins")
+    w.set_villager(0, "Mary Jane", 1, years=26)
+    w.adopt_founder(0)
+    assert w.name(0) == "Mary Jane"
+
+
+def test_a_new_family_moves_the_earlier_familys_file_aside(built):
+    w = world(built)
+    w.set_family_name("Hopkins")
+    w.write_rules("VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n")
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)                                  # the Family Tree was empty: a new family
+    assert w.rules_text() == "VF1 LAST NAMES v1\nused\tHopkins\n"
+    earlier = w.fs.files[w.fs.key(w.file_path().replace(".ldw.dat", ".ldw.earlier-1.dat"))]
+    assert earlier == b"VF1 LAST NAMES v1\nrule\tmother\nused\tOldname\n", "moved aside, never deleted"
+
+
+def test_adopt_new_person_keeps_the_familys_file(built):
+    w = family(built, rules="VF1 LAST NAMES v1\nrule\tmother\n")
+    w.set_villager(5, "Ola", 1, years=26)
+    w.adopt_founder(5)                                  # the tree has a generation: not a new family
+    assert w.rules_text().startswith("VF1 LAST NAMES v1\nrule\tmother\n")
+    assert not any(".earlier-" in k for k in w.fs.files)
+
+
+def test_a_family_name_of_several_words_is_passed_on_whole(built):
+    w = world(built)
+    w.set_family_name("Van Dyke")
+    slot = w.adoption_candidate(gender=0)
+    assert w.name(slot).endswith(" Van Dyke")
+    w.adopt_founder(slot)
+    assert w.rules_text().endswith("used\tVan Dyke\n") and "used\tDyke" not in w.rules_text()
+    assert w.last_of(w.name(slot)) == "Van Dyke"
+    w.set_villager(1, "Ann Quinn", 1, years=26, head=3, body=4)
+    assert w.marry(1, slot) == 1
+    w.mother, w.father = 1, slot
+    assert born(w) == ["Cid Van Dyke"], "the father's whole family name"
+
+
+def test_a_family_without_a_name_gives_none(built):
+    w = world(built)
+    w.set_family_name("")
+    w.set_villager(0, "Ann", 1, years=26)
+    w.adopt_founder(0)
+    assert w.name(0) == "Ann"
+
+
+# ---------------------------------------------------------------------------------------------- spouses and arrivals
+def test_a_married_in_spouse_arrives_with_a_random_name_from_the_list(built):
+    w = world(built)
+    w.start_family(0, "Ann Hopkins", 1, 26)
+    slot = w.dating_candidate(gender=0)
+    name = w.name(slot)
+    assert name.split(" ", 1)[1] in ln.POOL
+    assert w.rules_text() is None, "a candidate who is not chosen never joins the used names"
+    w.set_villager(slot, name, 0, years=27, head=7, body=8)
+    w.marry_button(0, slot)
+    assert w.tree_names()[1] == name and f"used\t{name.split(' ', 1)[1]}" in w.rules_text()
+
+
+def test_a_spouse_typed_as_one_word_gets_a_random_one_at_the_wedding(built):
+    w = world(built)
+    w.start_family(0, "Ann Hopkins", 1, 26)
+    w.set_villager(1, "Bob", 0, years=27, head=7, body=8)
+    w.marry_button(0, 1)
+    assert w.name(1).startswith("Bob ") and w.name(1)[4:] in ln.POOL and w.tree_names()[1] == w.name(1)
+
+
+def test_the_little_visitor_arrives_with_a_random_name(built):
+    w = family(built)
+    w.visitor_names.append("Wren")
+    assert w.pop_up(49) == [49]
+    slot = next(s for s in range(30) if w.name(s).startswith("Wren"))
+    assert w.name(slot)[5:] in ln.POOL and w.name(slot) in w.tree_names()
+
+
+def test_vf1funs_own_people(built):
+    w = family(built)
+    w.add_child(2, "Gus", 0, years=5)
+    assert w.give(2, HOW_BORN, 0, 1) == 1 and w.name(2) == "Gus Hunter" and "Gus Hunter" in w.tree_names()
+    w.add_child(3, "Ida", 1, years=5)
+    assert w.give(3, HOW_ARRIVED) == 1 and w.name(3)[4:] in ln.POOL
+    w.set_villager(4, "Jo", 1, years=27)
+    assert w.give(4, HOW_SPOUSE) == 1 and w.name(4)[3:] in ln.POOL
+    w.set_villager(5, "Kim Lee", 1, years=27)
+    assert w.give(5, HOW_SPOUSE) == 0 and w.name(5) == "Kim Lee", "a name with a last name is kept"
+
+
+def test_nothing_is_given_while_the_patch_is_off(built):
+    w = family(built, setting=0)
+    assert born(w) == ["Cid"]
+    w.add_child(2, "Gus", 0, years=5)
+    assert w.give(2, HOW_BORN, 0, 1) == 0 and w.name(2) == "Gus"
+
+
+# ---------------------------------------------------------------------------------------------- the same rules as the patcher
+@pytest.mark.parametrize("name", ["Ann", "Ann Hopkins", "Bob Smith III", "Mary Ann Smith", "Ann Van Dyke",
+                                  "Zoë 日本", "Al  Lee"])
+def test_the_last_name_rule_is_the_patchers(built, name):
+    w = world(built)
+    assert w.last_of(name) == ln.last_of(name)
+
+
+def test_a_known_last_name_of_several_words(built):
+    w = world(built)
+    w.write_rules("VF1 LAST NAMES v1\nused\tVan Dyke\n")
+    assert w.last_of("Ann Van Dyke") == "Van Dyke" == ln.last_of("Ann Van Dyke", ["Van Dyke"])
+
+
+def test_the_dlls_list_is_the_patchers(built):
+    w = world(built)
+    count = w.e.call(w.e.dll_export("VF1Last_PoolCount"), ())
+    names = [w.e.cstr(w.e.call(w.e.dll_export("VF1Last_PoolName"), (i,))) for i in range(count)]
+    assert tuple(names) == ln.POOL

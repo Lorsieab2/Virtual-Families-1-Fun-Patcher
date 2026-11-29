@@ -31,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vf1_how_to_use as how_to_use  # noqa: E402
 import vf1_patcher as patcher  # noqa: E402
 import vf1_rename_family as rename_family  # noqa: E402
+import vf1_last_names as last_names  # noqa: E402
 import vf1_copy_slot as copy_slot  # noqa: E402
 import vf1_delete_slot as delete_slot  # noqa: E402
 import vf1_move_slot as move_slot  # noqa: E402
@@ -1944,6 +1945,8 @@ class VF1PatcherGUI:
         self._help_button(links, "rename_family").pack(side="left", padx=(3, 0))
         self._link(links, "Copy Player Slot...", self.copy_player_slot).pack(side="left", padx=(18, 0))
         self._help_button(links, "copy_player_slot").pack(side="left", padx=(3, 0))
+        self._link(links, "Last Names...", self.last_names_window).pack(side="left", padx=(18, 0))
+        self._help_button(links, "last_names").pack(side="left", padx=(3, 0))
         self._link(links, "Game Speed...", self.game_speed).pack(side="left", padx=(18, 0))
         self._help_button(links, "game_speed").pack(side="left", padx=(3, 0))
         self._link(links, "Revive Backfill...", self.revive_backfill).pack(side="left", padx=(18, 0))
@@ -2547,6 +2550,206 @@ class VF1PatcherGUI:
         dialog._vf1_choose = choose  # type: ignore[attr-defined]
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
         self._hold(dialog, focus=name_entry)
+        return dialog
+
+    # ------------------------------------------------------------------ Last Names
+
+    def last_names_window(self) -> tk.Toplevel | None:
+        """Family Members Have Last Names' rules and renames (vf1_last_names), the Virtual Villagers patcher's last-names
+        window in Repair Saves & Logs: the family's rule, each living person's own rule for their children, and each
+        living person's last name, chosen from the list or typed. The renames run off the main thread."""
+        documents, folders = self._save_folders()
+        if documents is None:
+            messagebox.showerror("Last Names", "Windows did not report where your Documents folder is, so the save "
+                                 "folders cannot be found.")
+            return None
+        folders = [folder for folder in folders if any(s.name is not None for s in rename_family.read_slots(folder))]
+        if not folders:
+            messagebox.showinfo(
+                "Last Names",
+                f"No modded family saves were found in {documents / 'LDW'}.\n\nStart a family in the modded game "
+                "first; it makes its save folder then.")
+            return None
+        return self._show_last_names_dialog(folders)
+
+    def _show_last_names_dialog(self, folders: list[Path]) -> tk.Toplevel:
+        dialog, frame = self._scrolling_dialog("Last Names")
+        ttk.Label(
+            frame,
+            text=("Family Members Have Last Names: the family's rule for its babies' last names, each person's own rule "
+                  "for their children (it always wins over the family's), and each living person's last name. A "
+                  "baby takes its last name by the rule; the founder takes the family's name; a married-in spouse and "
+                  "anyone who joins arrives with a random one from the list. Changing a last name renames that person "
+                  "in the save and in every log. The game must be closed for a rename: the save folder is backed up "
+                  "first, into <save folder>\\Backups\\Backup <date and time> (before last names)."),
+            wraplength=640, justify="left",
+        ).grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 10))
+        folder_var = tk.StringVar()
+        rule_var = tk.StringVar()
+        problem_var = tk.StringVar()
+        state: dict = {"slots": [], "rows": [], "members": []}
+        rule_labels = list(last_names.FAMILY_RULES.values())
+        own_labels = list(last_names.OWN_RULES.values())
+
+        ttk.Label(frame, text="Save folder:").grid(row=1, column=0, sticky="w")
+        folder_box = ttk.Combobox(frame, textvariable=folder_var, values=[folder.name for folder in folders],
+                                  state="readonly", width=48)
+        folder_box.grid(row=1, column=1, columnspan=3, sticky="we", pady=2)
+        ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
+        slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
+        slot_list.grid(row=2, column=1, columnspan=3, sticky="we", pady=(4, 2))
+        ttk.Label(frame, text="Last names come from:").grid(row=3, column=0, sticky="w", pady=(8, 0))
+        rule_box = ttk.Combobox(frame, textvariable=rule_var, values=rule_labels, state="readonly", width=34)
+        rule_box.grid(row=3, column=1, columnspan=3, sticky="w", pady=(8, 0))
+        people = ttk.LabelFrame(frame, text="Living family members", padding=8)
+        people.grid(row=4, column=0, columnspan=4, sticky="we", pady=(10, 0))
+        ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=640, justify="left").grid(
+            row=5, column=0, columnspan=4, sticky="w", pady=(4, 0))
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=6, column=0, columnspan=4, sticky="w", pady=(12, 0))
+        save_button = ttk.Button(buttons, text="Save")
+        save_button.pack(side="left")
+        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
+
+        def folder() -> Path | None:
+            index = folder_box.current()
+            return folders[index] if 0 <= index < len(folders) else None
+
+        def chosen_slot():
+            picked = slot_list.curselection()
+            return state["slots"][picked[0]] if picked else None
+
+        def wanted() -> tuple[dict, dict]:
+            """(renames: key -> new whole name, own rules: key -> rule) as the rows show them."""
+            renames, own = {}, {}
+            for member, last_var, own_var, known in state["rows"]:
+                new_last = " ".join(last_names.words(last_var.get()))
+                new = last_names.with_last(member.name, new_last, known)
+                if new != member.name:
+                    renames[member.key] = new
+                rule = next((k for k, v in last_names.OWN_RULES.items() if v == own_var.get()), "")
+                own[member.key] = rule
+            return renames, own
+
+        def refresh_check(*_args) -> None:
+            problem = None
+            if folder() is None:
+                problem = "No save folder was found for this game."
+            elif chosen_slot() is None:
+                problem = "Choose a family."
+            else:
+                renames, _own = wanted()
+                for key, new in renames.items():
+                    problem = last_names.name_problem(new)
+                    if problem:
+                        problem = f"{new}: {problem}"
+                        break
+            problem_var.set(problem or "")
+            save_button.configure(state="normal" if problem is None else "disabled")
+
+        def load_people() -> None:
+            for child in people.winfo_children():
+                child.destroy()
+            state["rows"] = []
+            info, where = chosen_slot(), folder()
+            if info is None or where is None or info.problem:
+                refresh_check()
+                return
+            try:
+                rec = last_names.read(where, info.slot)
+            except last_names.RecordError as exc:
+                problem_var.set(str(exc))
+                rec = last_names.Record()
+            rule_var.set(last_names.FAMILY_RULES[rec.family_rule])
+            members = last_names.family_members(where, info.slot)
+            family = last_names.family_name(where, info.slot).strip()
+            known = tuple(rec.used) + ((family,) if family else ())       # the family's name, whatever its words
+            for column, heading in enumerate(("Family member", "Last name (pick or type)", "Their children's last names")):
+                ttk.Label(people, text=heading, font=("Segoe UI", 9, "bold")).grid(row=0, column=column, sticky="w",
+                                                                                 padx=(0, 10))
+            for row, member in enumerate(members, start=1):
+                sex = "female" if member.sex == 1 else "male"
+                where_now = "" if member.at_home else ", left home"
+                ttk.Label(people, text=f"{member.name} ({member.years}, {sex}{where_now})", wraplength=260,
+                          justify="left").grid(row=row, column=0, sticky="w", padx=(0, 10), pady=1)
+                last_var = tk.StringVar(value=last_names.last_of(member.name, known))
+                box = ttk.Combobox(people, textvariable=last_var, values=list(last_names.POOL), width=22)
+                box.grid(row=row, column=1, sticky="w", padx=(0, 10), pady=1)
+                own_var = tk.StringVar(value=last_names.OWN_RULES.get(rec.own.get(member.key, ""), own_labels[0]))
+                ttk.Combobox(people, textvariable=own_var, values=own_labels, state="readonly", width=30).grid(
+                    row=row, column=2, sticky="w", pady=1)
+                last_var.trace_add("write", refresh_check)
+                state["rows"].append((member, last_var, own_var, known))
+            if not members:
+                ttk.Label(people, text="Nobody of this family is living.").grid(row=1, column=0, columnspan=3,
+                                                                                sticky="w")
+            refresh_check()
+
+        def load_slots(*_args) -> None:
+            slot_list.delete(0, "end")
+            state["slots"] = []
+            where = folder()
+            if where is not None:
+                state["slots"] = rename_family.read_slots(where)
+                for info in state["slots"]:
+                    slot_list.insert("end", info.label)
+                first = next((n for n, info in enumerate(state["slots"]) if not info.problem), None)
+                if first is not None:
+                    slot_list.selection_set(first)
+            load_people()
+
+        def start() -> None:
+            info, where = chosen_slot(), folder()
+            if info is None or where is None:
+                return
+            renames, own = wanted()
+            rule = next((k for k, v in last_names.FAMILY_RULES.items() if v == rule_var.get()), None)
+            if renames:
+                lines = "\n".join(f"{key[0]} -> {new}" for key, new in renames.items())
+                if not messagebox.askyesno(
+                        "Last Names",
+                        f"Rename these living family members of \"{info.name}\" (Save {info.slot}) in the save and "
+                        f"in every log?\n\n{lines}\n\nThe save folder is backed up first.", parent=dialog):
+                    return
+            try:
+                result = self._run_with_wait(
+                    "Giving the last names…\n\nThe save folder is backed up first.",
+                    lambda: last_names.give_last_names(where, info.slot, renames, rule, own))
+            except (last_names.LastNamesError, save_backup.BackupError, OSError) as exc:
+                self.status_var.set("Last Names: nothing was changed.")
+                messagebox.showerror("Last Names", str(exc), parent=dialog)
+                load_people()
+                return
+            self.status_var.set(f"Last Names: Save {info.slot} saved.")
+            message = f"The last-name rules of \"{info.name}\" (Save {info.slot}) are saved."
+            if result.renamed:
+                message += (f"\n\n{len(result.renamed)} family member(s) renamed; {len(result.changed)} file(s) changed "
+                            f"and read back.\n\nBackup: {result.backup.backup_folder}")
+            messagebox.showinfo("Last Names", message, parent=dialog)
+            load_people()
+
+        def choose(index: int) -> None:          # a click on a family (the tests)
+            slot_list.selection_clear(0, "end")
+            slot_list.selection_set(index)
+            load_people()
+
+        save_button.configure(command=start)
+        folder_box.bind("<<ComboboxSelected>>", load_slots)
+        slot_list.bind("<<ListboxSelect>>", lambda _e: load_people())
+        frame.columnconfigure(1, weight=1)
+        folder_box.current(0)
+        load_slots()
+        dialog._vf1_folder_box = folder_box  # type: ignore[attr-defined]
+        dialog._vf1_folder_var = folder_var  # type: ignore[attr-defined]   # kept: a dropped StringVar empties its box
+        dialog._vf1_slot_list = slot_list  # type: ignore[attr-defined]
+        dialog._vf1_rule_var = rule_var  # type: ignore[attr-defined]
+        dialog._vf1_rows = state  # type: ignore[attr-defined]
+        dialog._vf1_problem_var = problem_var  # type: ignore[attr-defined]
+        dialog._vf1_save_button = save_button  # type: ignore[attr-defined]
+        dialog._vf1_start = start  # type: ignore[attr-defined]
+        dialog._vf1_choose = choose  # type: ignore[attr-defined]
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        self._hold(dialog, focus=rule_box)
         return dialog
 
     # ------------------------------------------------------------------ Copy Player Slot
