@@ -122,10 +122,11 @@
     "native/vf1fun/pages.inc:345",
     "native/vf1fun/patcher_achievements.inc:128",
     "native/vf1fun/services.inc:242",
+    "native/vf1fun/story_page.inc:289",
     "native/vf1fun/vf1fun.cpp:452",
     "native/vf1fun/vf1fun.cpp:742",
     "native/vf1fun/vf1fun.cpp:837",
-    "native/vf1fun/vf1fun.cpp:956"
+    "native/vf1fun/vf1fun.cpp:965"
    ]
   },
   {
@@ -4844,6 +4845,347 @@
    ]
   },
   {
+   "id": "vf1fun.age_is_a_number_of_years_from_0_to_100_000_000",
+   "english": "Age is a number of years from 0 to 100,000,000.",
+   "room": 141,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:62"
+   ]
+  },
+  {
+   "id": "vf1fun.health_is_a_number_from_1_to_100_a_health_of_0_is_how_the_ga",
+   "english": "Health is a number from 1 to 100. A health of 0 is how the game marks someone who has died, so only the game's own death may set it.",
+   "room": 396,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:63"
+   ]
+  },
+  {
+   "id": "vf1fun.happiness_is_a_number_from_0_to_100",
+   "english": "Happiness is a number from 0 to 100.",
+   "room": 108,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:65"
+   ]
+  },
+  {
+   "id": "vf1fun.energy_is_a_number_from_0_to_100",
+   "english": "Energy is a number from 0 to 100.",
+   "room": 99,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:66"
+   ]
+  },
+  {
+   "id": "vf1fun.fed_is_a_number_from_0_starving_to_99_the_game_s_fullest",
+   "english": "Fed is a number from 0 (starving) to 99 (the game's fullest).",
+   "room": 183,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:67"
+   ]
+  },
+  {
+   "id": "vf1fun.they_are_a_grown_up_18_or_older_or_with_a_career_a_marriage",
+   "english": "They are a grown-up (18 or older, or with a career, a marriage or a baby on the way). The game never makes a grown-up young again, so a child with a career, a marriage or a pregnancy is something the game itself never has.",
+   "room": 600,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:76"
+   ]
+  },
+  {
+   "id": "vf1fun.they_are_a_child_the_game_s_own_steps_at_18_going_to_college",
+   "english": "They are a child. The game's own steps at 18 (going to college, a first career) happen when a child turns 18, so a child made older than 18 may skip them and be a grown-up with no career. (Set Age to 18 on Villager Cheats makes them exactly 18.)",
+   "room": 600,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:82"
+   ]
+  },
+  {
+   "id": "vf1fun.older_than_150_years_the_oldest_villager_record_does_not_cou",
+   "english": "Older than 150 years: the Oldest Villager record does not count it, and old age is likely to take them at their next birthday.",
+   "room": 378,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:88"
+   ]
+  },
+  {
+   "id": "vf1fun.older_than_75_years_the_game_s_own_old_age_lets_nobody_live",
+   "english": "Older than 75 years: the game's own old age lets nobody live past 75, so they are likely to die at their next birthday (Older Villager Mortality Curve lets them live longer).",
+   "room": 522,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:93"
+   ]
+  },
+  {
+   "id": "vf1fun.recommended_to_make_a_backup_of_the_save_may_cause_issues_wi",
+   "english": "Recommended to make a backup of the save. May cause issues with gameplay. Continue at your own risk!",
+   "room": 300,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:121"
+   ]
+  },
+  {
+   "id": "vf1fun.story_cheat_upgrades_do_at_your_own_risk",
+   "english": "Story / Cheat Upgrades: do at your own risk",
+   "room": 129,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:123"
+   ]
+  },
+  {
+   "id": "vf1fun.40ls_age_d_health_d_happy_d_energy_d_fed_d",
+   "english": "%.40ls\tAge %d  Health %d  Happy %d  Energy %d  Fed %d",
+   "room": 159,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/story_page.inc:165"
+   ]
+  },
+  {
+   "id": "vf1fun.pick_a_family_member_first",
+   "english": "Pick a family member first.",
+   "room": 81,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:187"
+   ]
+  },
+  {
+   "id": "vf1fun.nothing_to_change_every_box_holds_the_value_they_already_hav",
+   "english": "Nothing to change: every box holds the value they already have.",
+   "room": 189,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:204"
+   ]
+  },
+  {
+   "id": "vf1fun.set_these_values_for_40ls",
+   "english": "Set these values for %.40ls?",
+   "room": 84,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/story_page.inc:206"
+   ]
+  },
+  {
+   "id": "vf1fun.pick_an_event_free",
+   "english": "Pick an Event (free)...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:226",
+    "native/vf1fun/vf1fun.cpp:885"
+   ]
+  },
+  {
+   "id": "vf1fun.roll_the_dice_free",
+   "english": "Roll the Dice (free)...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:227"
+   ]
+  },
+  {
+   "id": "vf1fun.story_cheat_upgrades",
+   "english": "Story / Cheat Upgrades",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:263"
+   ]
+  },
+  {
+   "id": "vf1fun.story_the_patcher_s_pages_for_events_and_family_moments",
+   "english": "Story: the patcher's pages for events and family moments",
+   "room": 168,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:264"
+   ]
+  },
+  {
+   "id": "vf1fun.pick_an_event.2",
+   "english": "Pick an Event...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:265"
+   ]
+  },
+  {
+   "id": "vf1fun.roll_the_dice",
+   "english": "Roll the Dice...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:266"
+   ]
+  },
+  {
+   "id": "vf1fun.revive_a_family_member.2",
+   "english": "Revive a Family Member...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:267"
+   ]
+  },
+  {
+   "id": "vf1fun.family_marriage_babies",
+   "english": "Family: marriage, babies...",
+   "room": 81,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:268"
+   ]
+  },
+  {
+   "id": "vf1fun.services_time_warp",
+   "english": "Services: Time Warp...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:269"
+   ]
+  },
+  {
+   "id": "vf1fun.money_and_food",
+   "english": "Money and food...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:270"
+   ]
+  },
+  {
+   "id": "vf1fun.villager_cheats",
+   "english": "Villager Cheats...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:271"
+   ]
+  },
+  {
+   "id": "vf1fun.set_exact_values_for_one_family_member_a_blank_box_keeps_the",
+   "english": "Set exact values for one family member (a blank box keeps the value)",
+   "room": 204,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:273"
+   ]
+  },
+  {
+   "id": "vf1fun.age_years",
+   "english": "Age (years):",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:275"
+   ]
+  },
+  {
+   "id": "vf1fun.health_1_100",
+   "english": "Health (1-100):",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:277"
+   ]
+  },
+  {
+   "id": "vf1fun.happiness_0_100",
+   "english": "Happiness (0-100):",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:279"
+   ]
+  },
+  {
+   "id": "vf1fun.energy_0_100",
+   "english": "Energy (0-100):",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:281"
+   ]
+  },
+  {
+   "id": "vf1fun.fed_0_99",
+   "english": "Fed (0-99):",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:283"
+   ]
+  },
+  {
+   "id": "vf1fun.set_these_values",
+   "english": "Set these values...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:285"
+   ]
+  },
+  {
+   "id": "vf1fun.age_is_0_to_100_000_000_years_a_value_the_game_itself_never",
+   "english": "Age is 0 to 100,000,000 years. A value the game itself never makes (a grown-up made a child, a child made older than 18, an age past the game's oldest) asks first: do this at your own risk.",
+   "room": 567,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:287"
+   ]
+  },
+  {
    "id": "vf1fun.virtual_families_1_fun_patcher",
    "english": "Virtual Families 1 Fun Patcher",
    "room": 90,
@@ -5333,7 +5675,7 @@
    ]
   },
   {
-   "id": "vf1fun.villager_cheats",
+   "id": "vf1fun.villager_cheats.2",
    "english": "Villager Cheats",
    "room": 80,
    "drawn_by_game": false,
@@ -5539,17 +5881,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:882"
-   ]
-  },
-  {
-   "id": "vf1fun.pick_an_event_free",
-   "english": "Pick an Event (free)...",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:883"
+    "native/vf1fun/vf1fun.cpp:884"
    ]
   },
   {
@@ -5559,7 +5891,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:889"
+    "native/vf1fun/vf1fun.cpp:892"
    ]
   },
   {
@@ -5569,7 +5901,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:915"
+    "native/vf1fun/vf1fun.cpp:922"
    ]
   },
   {
@@ -5579,7 +5911,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:919"
+    "native/vf1fun/vf1fun.cpp:926"
    ]
   },
   {
@@ -5589,7 +5921,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:922"
+    "native/vf1fun/vf1fun.cpp:929"
    ]
   },
   {
@@ -5599,7 +5931,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:941"
+    "native/vf1fun/vf1fun.cpp:948"
    ]
   },
   {
@@ -5609,7 +5941,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:943"
+    "native/vf1fun/vf1fun.cpp:950"
    ]
   },
   {
@@ -5619,7 +5951,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:944"
+    "native/vf1fun/vf1fun.cpp:951"
    ]
   },
   {
@@ -5629,7 +5961,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:945"
+    "native/vf1fun/vf1fun.cpp:952"
    ]
   },
   {
@@ -5639,7 +5971,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:946"
+    "native/vf1fun/vf1fun.cpp:953"
    ]
   },
   {
@@ -5649,7 +5981,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:947"
+    "native/vf1fun/vf1fun.cpp:954"
    ]
   },
   {
@@ -5659,7 +5991,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:948"
+    "native/vf1fun/vf1fun.cpp:955"
    ]
   },
   {
@@ -5669,7 +6001,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:949"
+    "native/vf1fun/vf1fun.cpp:956"
    ]
   },
   {
@@ -5679,7 +6011,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:950"
+    "native/vf1fun/vf1fun.cpp:957"
    ]
   },
   {
@@ -5689,7 +6021,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:951"
+    "native/vf1fun/vf1fun.cpp:958"
    ]
   },
   {
@@ -5699,7 +6031,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:952"
+    "native/vf1fun/vf1fun.cpp:959"
    ]
   },
   {
@@ -5709,7 +6041,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:953"
+    "native/vf1fun/vf1fun.cpp:960"
    ]
   },
   {
@@ -5719,7 +6051,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:954"
+    "native/vf1fun/vf1fun.cpp:961"
    ]
   },
   {
@@ -5729,7 +6061,17 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:955"
+    "native/vf1fun/vf1fun.cpp:962"
+   ]
+  },
+  {
+   "id": "vf1fun.story_cheat_upgrades_set_ages_and_needs_events",
+   "english": "Story / Cheat Upgrades: set ages and needs, events...",
+   "room": 159,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:964"
    ]
   },
   {
@@ -5739,7 +6081,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1333"
+    "native/vf1fun/vf1fun.cpp:1342"
    ]
   },
   {
@@ -5749,7 +6091,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1334"
+    "native/vf1fun/vf1fun.cpp:1343"
    ]
   },
   {
@@ -5759,7 +6101,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1371"
+    "native/vf1fun/vf1fun.cpp:1381"
    ]
   },
   {
@@ -5769,7 +6111,7 @@
    "drawn_by_game": true,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1412"
+    "native/vf1fun/vf1fun.cpp:1422"
    ]
   },
   {

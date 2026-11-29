@@ -40,6 +40,7 @@ static const Page kPages[] = {
     { "Family", FamilyTemplate }, { "Clothing and Hairstyles", AppearanceTemplate },
     { "Services", ServicesTemplate }, { "Patcher Achievements", AchievementsTemplate },
     { "Revive a Family Member", ReviveTemplate }, { "Pick an Event", PickEventTemplate },
+    { "Story / Cheat Upgrades", StoryTemplate },
 };
 
 struct Ctl { short x, y, cx, cy; WORD id, cls; };
@@ -201,6 +202,7 @@ static int Names() {
         { "Family Name box", FamilyTemplate, ID_FA_NAME }, { "Family line", FamilyTemplate, ID_FA_STATUS },
         { "Services list", ServicesTemplate, ID_SV_WHO }, { "Villager Cheats list", VillagerCheatsTemplate, ID_VC_LIST },
         { "Clothing and Hairstyles list", AppearanceTemplate, ID_AP_LIST },
+        { "Story / Cheat Upgrades list", StoryTemplate, ID_ST_LIST },
     };
     // Windows' font fallback in these controls works only in a shown window (as in the game), so each page is shown
     // far off the screen, owned by an off-screen tool window (no taskbar button) and never activated.
@@ -255,11 +257,68 @@ static int NameBox() {
     return gFail ? 1 : 0;
 }
 
+// Story / Cheat Upgrades' Set exact values: every range, every refusal and every "at your own risk" question.
+static int Story() {
+    const wchar_t *why;
+    StoryWho child = { 10 * 20, false, false, false, false };
+    StoryWho adult = { 30 * 20, true, true, false, false };
+    StoryWho careerless = { 25 * 20, false, false, false, false };   // e.g. revived at 20 with no career
+    StoryWho youngMother = { 17 * 20, false, true, true, false };    // a partner under 18 counts as grown up
+    StoryWho curve = { 30 * 20, true, false, false, true };
+    struct Case { int field; long long value; const StoryWho *who; int want; const char *what; };
+    const Case kCases[] = {
+        { SF_HEALTH, 0, &adult, STORY_REFUSE, "health 0 (the game's mark of a death)" },
+        { SF_HEALTH, 1, &adult, STORY_OK, "health 1" }, { SF_HEALTH, 100, &adult, STORY_OK, "health 100" },
+        { SF_HEALTH, 101, &adult, STORY_REFUSE, "health 101" }, { SF_HEALTH, -1, &adult, STORY_REFUSE, "health -1" },
+        { SF_HAPPY, 0, &adult, STORY_OK, "happiness 0" }, { SF_HAPPY, 100, &adult, STORY_OK, "happiness 100" },
+        { SF_HAPPY, 101, &adult, STORY_REFUSE, "happiness 101" },
+        { SF_ENERGY, 0, &adult, STORY_OK, "energy 0" }, { SF_ENERGY, 101, &adult, STORY_REFUSE, "energy 101" },
+        { SF_FED, 0, &adult, STORY_OK, "Fed 0 (hunger 100)" }, { SF_FED, 99, &adult, STORY_OK, "Fed 99 (hunger 1)" },
+        { SF_FED, 100, &adult, STORY_REFUSE, "Fed 100 (hunger 0, under SetHunger's minimum)" },
+        { SF_AGE, -1, &adult, STORY_REFUSE, "age -1" }, { SF_AGE, 0, &child, STORY_OK, "a child made 0" },
+        { SF_AGE, 17, &child, STORY_OK, "a child made 17" }, { SF_AGE, 18, &child, STORY_OK, "a child made 18" },
+        { SF_AGE, 19, &child, STORY_RISK, "a child made 19" }, { SF_AGE, 40, &child, STORY_RISK, "a child made 40" },
+        { SF_AGE, 17, &adult, STORY_RISK, "a grown-up made 17" }, { SF_AGE, 0, &adult, STORY_RISK, "a grown-up made 0" },
+        { SF_AGE, 18, &adult, STORY_OK, "a grown-up made 18" }, { SF_AGE, 75, &adult, STORY_OK, "75" },
+        { SF_AGE, 76, &adult, STORY_RISK, "76 with the stock old age" },
+        { SF_AGE, 76, &curve, STORY_OK, "76 with the Mortality Curve" },
+        { SF_AGE, 150, &curve, STORY_OK, "150 with the Mortality Curve" },
+        { SF_AGE, 151, &curve, STORY_RISK, "151 (past the Oldest Villager record)" },
+        { SF_AGE, 100000000, &curve, STORY_RISK, "100,000,000 years" },
+        { SF_AGE, 100000001, &curve, STORY_REFUSE, "100,000,001 years (past the age field)" },
+        { SF_AGE, 10, &careerless, STORY_RISK, "a 25-year-old with no career made 10" },
+        { SF_AGE, 16, &youngMother, STORY_RISK, "a pregnant 17-year-old partner made 16" },
+        { SF_AGE, 30, &youngMother, STORY_OK, "a 17-year-old partner made 30 (already a grown-up)" },
+        { SF_COUNT, 1, &adult, STORY_REFUSE, "no such field" },
+    };
+    for (const Case &c : kCases) {
+        int got = StoryCheck(c.field, c.value, *c.who, &why);
+        CHECK(got == c.want, "StoryCheck, %s: %d, not %d", c.what, got, c.want);
+        CHECK(c.field == SF_COUNT || (got == STORY_OK) == (why == 0),
+              "StoryCheck, %s: a reason only when refused or risky", c.what);
+    }
+    // the widest age, in age units plus a day's catch-up, stays inside the age field
+    CHECK(kMaxAgeYears * 20 + 144 < 0x7FFFFFFFLL, "the widest age overflows the age field");
+    CHECK(StoryNumber(L"") == -1 && StoryNumber(L"   ") == -1, "a blank box is not 'keep'");
+    CHECK(StoryNumber(L"42") == 42 && StoryNumber(L" 42 ") == 42, "42 is not read");
+    CHECK(StoryNumber(L"1,000") == 1000, "1,000 is not read");
+    CHECK(StoryNumber(L"4x") == -2 && StoryNumber(L"4 2") == -2 && StoryNumber(L"-3") == -2, "a non-number is read");
+    CHECK(StoryNumber(L"99999999999999999999") == kMaxAgeYears + 1, "a long number is not kept out of range");
+    // every Story button goes to an Upgrades menu page button, or is handled on the page (Revive)
+    for (const auto &link : kStoryLinks)
+        CHECK(link.menu == 0 ? link.id == ID_ST_REVIVE
+                             : link.menu >= ID_UP_CHEATS && link.menu < ID_UP_STORY && link.menu != ID_UP_COUNTERS,
+              "Story button %d goes nowhere", link.id);
+    printf("story: %d cases\n", (int)(sizeof kCases / sizeof kCases[0]));
+    return gFail ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "";
     if (!strcmp(mode, "layout")) return Layout();
     if (!strcmp(mode, "names")) return Names();
     if (!strcmp(mode, "namebox")) return NameBox();
+    if (!strcmp(mode, "story")) return Story();
     return 2;
 }
 '''
@@ -337,3 +396,38 @@ def test_no_vf1fun_window_blocks_copy_and_paste():
                    "IsDialogMessage", "WM_PASTE", "WM_GETDLGCODE"):
         assert banned not in text, banned
     assert re.findall(r"SetWindowLongPtrW\(GetDlgItem\(dlg, (\w+)\), GWLP_WNDPROC", text) == ["ID_AP_CANVAS"]
+
+
+@SKIP_WITHOUT_TOOLCHAIN
+def test_story_cheat_upgrades_values_keep_the_games_ranges_and_ask_before_risks(harness_exe):
+    """Story / Cheat Upgrades' Set exact values: health 1-100 (0 is the game's mark of a death, refused), happiness
+    and energy 0-100, Fed 0-99 (hunger 1-100), age 0 to 100,000,000 years; a grown-up made a child, a child made
+    older than 18 and an age past the game's oldest ask "at your own risk" first."""
+    assert "story:" in run_case(harness_exe, "story")
+
+
+def test_story_page_links_to_the_existing_pages_and_writes_only_the_villager_cheats_fields():
+    """The Story buttons click the Upgrades menu's own buttons (no copy of Pick an Event, Roll the Dice, the Family
+    page, Services or the money and food cheats), and Set exact values writes only the fields Villager Cheats
+    already writes."""
+    page = (ROOT / "native" / "vf1fun" / "story_page.inc").read_text(encoding="utf-8")
+    main = SOURCE.read_text(encoding="utf-8")
+    assert '#include "story_page.inc"' in main
+    assert "SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(next, BN_CLICKED), 0)" in main
+    assert 'EnableWindow(GetDlgItem(dlg, ID_UP_STORY), SettingOn(L"CheatUpgrades", true));' in main
+    for menu in ("ID_UP_PICK", "ID_UP_DICE", "ID_UP_FAMILY", "ID_UP_SERVICES", "ID_UP_CHEATS", "ID_UP_VILLAGERS"):
+        assert f", {menu} }}" in page
+    # no money, no event and no family call of its own
+    for call in ("MoneyAdjust", "FireEvent", "FireEmailEvent", "FoodAdjust", "*Food =", "LogFamilyEvent"):
+        assert call not in page, call
+    writes = [line.strip() for line in page.splitlines() if line.strip().startswith("if (value[SF_")]
+    assert writes == [
+        "if (value[SF_AGE] >= 0) *(int *)(Villager(who) + 0x2A34) = (int)(value[SF_AGE] * 20);",
+        "if (value[SF_HEALTH] >= 0) *Stat(who, STAT_HEALTH) = (int)value[SF_HEALTH];",
+        "if (value[SF_HAPPY] >= 0) *Stat(who, STAT_HAPPINESS) = (int)value[SF_HAPPY];",
+        "if (value[SF_ENERGY] >= 0) *Stat(who, STAT_ENERGY) = (int)value[SF_ENERGY];",
+        "if (value[SF_FED] >= 0) *Stat(who, STAT_HUNGER) = 100 - (int)value[SF_FED];",
+    ]
+    # the risk question is the owner's own words, OK / Cancel with Cancel the default
+    assert "Recommended to make a backup of the save. May cause issues with gameplay. Continue at your own " in page
+    assert "MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2" in page
