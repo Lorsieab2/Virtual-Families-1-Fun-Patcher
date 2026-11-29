@@ -13,8 +13,13 @@ Laid out as the Fish and Plant Tycoon patcher's Picture Studio (src/picture_stud
 * PNGs: transparent, cut to the drawn pixels with a small margin (or none), at the game's size, 2x or 4x
   (crisp), or any width and height (smooth).
 
+* "My pictures" (vf1_my_pictures_tab, vf1_my_pictures): yours in place of one of the game's pictures -- from a
+  picture file, text in the game's fonts or another tab's picture, fitted to its size -- kept in the patcher's own
+  "My Pictures" folder and put into a modded game folder (its original kept, and put back) only when asked.
+
 The pictures are read from the chosen game folder at run time (vf1_people_pictures); no game art ships
-with the patcher, and nothing is written but the PNGs the player saves.
+with the patcher. Nothing is written but the PNGs the player saves and, on My pictures, the pictures kept and
+the ones put into (or back in) a modded game folder.
 """
 from __future__ import annotations
 
@@ -302,7 +307,11 @@ class PictureMaker:
         self._build_save_tab()
         self._build_custom_tab()
         self._build_all_tab()
+        import vf1_my_pictures_tab
+        vf1_my_pictures_tab.add_tab(self)
+        self.my_pictures.fill()
         self.notebook.bind("<<NotebookTabChanged>>", lambda _e: self._all_tab_shown())
+        self.my_pictures.watch_tabs()
         bottom = ttk.Frame(outer)
         bottom.pack(fill="x", pady=(8, 0))
         ttk.Button(bottom, text="Close", command=self.close).pack(side="right")
@@ -446,6 +455,8 @@ class PictureMaker:
         if hasattr(self, "all_tree"):
             self.catalogue = None
             self._all_tab_shown()
+        if hasattr(self, "my_pictures"):
+            self.my_pictures.fill()
 
     def _fill_folders(self) -> None:
         values = [str(f) for f in self.save_folders]

@@ -504,6 +504,26 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     the DRM page's GIF); tests `tests/test_game_art.py` (the table and every cell rectangle against the exe's
     own code) and `tests/test_art_*.py` / `tests/test_jpeg_decoder.py`, which run the game's own drawing code
     (and libjpeg-9.dll) in Unicorn and require every draw to equal the game's.
+    *My pictures* (Picture Studio's way of making a picture, for this game's own picture slots): pick any picture
+    file of the game folder's Images (Images\DRM excepted), grouped as the catalogue groups them (the 16 map
+    tiles on their own), with its size and, where the image table 0x4F2D00 cuts it into cells, each cell. Make
+    yours from a PNG or JPEG file, from text in the game's own fonts (`vf1_game_fonts`, exactly as Game Text
+    draws it, in any colour) or from the picture shown on another tab; fit it (inside with clear edges,
+    stretched, filled and cut, or at its own size) into the whole picture or one cell, on a clear picture or over
+    the game's (a .jpg is always over it: a JPEG has no clear parts, and the tab writes a real baseline JPEG for a
+    .jpg slot). The game's picture and yours are shown side by side. *Keep as my picture* saves it, at the slot's
+    exact size and format, in the patcher's own `patcher\My Pictures` folder (one kept before goes into
+    `Earlier`, a removed one into `Removed`: nothing is deleted). *Put my pictures in this game folder* writes
+    them into a modded copy only (one with the `Virtual Families 1 Patcher Files` folder), keeping each replaced
+    file in `Virtual Families 1 Patcher Files\My Pictures\Originals` with a record of both SHA-256s; *Put the
+    game's pictures back* moves each original back where the slot still holds your picture (a file changed
+    since is left alone). Patching keeps them: before it plans, the patcher puts the originals back (so it sees
+    exactly the files it wrote, Custom Map/Game Images' too), and when it has finished it puts your pictures in
+    again over whatever the patch wrote (a slot whose size changed is skipped and said so in the patch log);
+    a failed patch puts them back in the same way. No exe change. Modules `patcher/vf1_my_pictures.py`,
+    `patcher/vf1_my_pictures_tab.py`; tests `tests/test_my_pictures.py` (the JPEG writer against the game's
+    libjpeg-9 decoding, fitting into cells, keep / install / put back to the byte, a real reconfigure and rebuild
+    with Custom Map/Game Images on and off, the tab, and text drawn exactly as the game's fonts draw it).
   - **Family Tree Maker:** draws a family's tree from its save, with each face from the game, and lets you mark,
     colour, arrange and export it (PNG or JPG); it is the Virtual Villagers Fun Patcher's Family Tree Maker
     (matched to its main at cdcface3: no job or skill lines on portraits). With the Family History Log it also
