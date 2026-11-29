@@ -187,18 +187,58 @@ def test_patching_puts_them_back_and_in_again(modded, tmp_path):
     mp.keep(library, "Images/birdhStrip1.png", mine)
     mp.install(modded, library)
     original = (modded / mp.ORIGINALS / "Images" / "birdhStrip1.png").read_bytes()
-    assert mp.hold_for_patching(modded, dry_run=True) == []                      # a dry run changes nothing
+    assert mp.hold_for_patching(modded, dry_run=True) == {}                      # a dry run changes nothing
     assert (modded / "Images" / "birdhStrip1.png").read_bytes() == mine
     held = mp.hold_for_patching(modded)
-    assert held == ["Images/birdhStrip1.png"]
+    assert list(held) == ["Images/birdhStrip1.png"]
     assert (modded / "Images" / "birdhStrip1.png").read_bytes() == original     # what the patcher wrote
     patched = solid(40, 6, (4, 4, 4, 255)).to_png()                            # the patch changes the file
     (modded / "Images" / "birdhStrip1.png").write_bytes(patched)
-    assert mp.after_patching(modded, held, library).done == held
+    assert mp.after_patching(modded, held, library).done == list(held)
     assert (modded / "Images" / "birdhStrip1.png").read_bytes() == mine
     assert (modded / mp.ORIGINALS / "Images" / "birdhStrip1.png").read_bytes() == patched
     mp.put_back(modded)
     assert (modded / "Images" / "birdhStrip1.png").read_bytes() == patched
+
+
+SLOT, SIZE = "Images/birdhStrip1.png", (40, 6)
+
+
+def test_the_installed_bytes_are_held_not_the_librarys(modded, tmp_path):
+    """Keeping a new picture without installing it never changes what a patch puts back in."""
+    library = tmp_path / "My Pictures"
+    a, b = solid(*SIZE, (9, 8, 7, 255)).to_png(), solid(*SIZE, (1, 1, 1, 255)).to_png()
+    mp.keep(library, SLOT, a)
+    mp.install(modded, library)
+    mp.keep(library, SLOT, b)                                      # kept, not installed
+    held = mp.hold_for_patching(modded)
+    assert mp.read_record(modded)[mp.key(SLOT)]["held"] is True
+    assert (modded / mp.ORIGINALS / SLOT).read_bytes() == a       # the installed bytes, held
+    mp.after_patching(modded, held, library)
+    assert (modded / SLOT).read_bytes() == a
+    mp.hold_for_patching(modded)
+    mp.forget(library, SLOT)                                       # removed from the library while held
+    assert mp.after_patching(modded, [SLOT]).done == [SLOT] and (modded / SLOT).read_bytes() == a
+
+
+def test_a_held_folder_is_complete_and_finishes(modded, tmp_path):
+    """A folder left held (a patch that stopped, or a backup restored from the moment of holding) says so in its
+    record, and the next install or put back finishes it."""
+    library = tmp_path / "My Pictures"
+    a = solid(*SIZE, (9, 8, 7, 255)).to_png()
+    mp.keep(library, SLOT, a)
+    mp.install(modded, library)
+    original = (modded / mp.ORIGINALS / SLOT).read_bytes()
+    mp.hold_for_patching(modded)
+    assert (modded / SLOT).read_bytes() == original
+    assert list(mp.hold_for_patching(modded)) == [SLOT]                  # holding again changes nothing
+    assert (modded / SLOT).read_bytes() == original and (modded / mp.ORIGINALS / SLOT).read_bytes() == a
+    assert mp.install(modded, library).done == [SLOT] and (modded / SLOT).read_bytes() == a
+    mp.hold_for_patching(modded)
+    back = mp.put_back(modded)
+    assert back.done == [SLOT] and (modded / SLOT).read_bytes() == original and mp.installed_slots(modded) == []
+    taken = list((modded / mp.RECORD_DIR / "Taken out").rglob("*.*"))
+    assert [p.read_bytes() for p in taken] == [a]                  # your copy moved aside, not deleted
 
 
 def test_the_engine_holds_and_returns_them(workdir, vanilla_unchanged):
@@ -229,15 +269,28 @@ def test_the_engine_holds_and_returns_them(workdir, vanilla_unchanged):
     assert summary["mode"] == "existing_modded_output"
     apply(output_dir=out, enable=["CustomMapImages"])                                # the setting back on
     assert tile.read_bytes() == custom                       # the patch's own (stand-in) tile is not a picture,
-    assert mp.installed_slots(out) == []                     # so yours could not go over it, and says so
+    row = mp.read_record(out)[mp.key("Images/MapX0Y0.jpg")]    # so yours could not go over it: it stays held
+    assert row["held"] is True and (out / mp.ORIGINALS / "Images" / "MapX0Y0.jpg").read_bytes() == mine
     apply(output_dir=out, disable=["CustomMapImages"])
-    assert tile.read_bytes() == vanilla_tile
-    mp.install(out, library)
+    assert tile.read_bytes() == mine                         # back in once the game's picture fits again
     apply(game_dir=vanilla_unchanged, output_dir=out, disable=["CustomMapImages"])     # a full rebuild
     assert tile.read_bytes() == mine
+    # Restore Backup of a run that held the picture: the folder comes back held, complete, and finishes.
+    summary = apply(output_dir=out, disable=["CustomMapImages"])
+    assert tile.read_bytes() == mine
+    assert vp.restore_backup(ns_restore(summary["backup_dir"])) == 0
+    assert mp.read_record(out)[mp.key("Images/MapX0Y0.jpg")].get("held") is True
+    assert (out / mp.ORIGINALS / "Images" / "MapX0Y0.jpg").read_bytes() == mine
+    apply(output_dir=out, disable=["CustomMapImages"])
+    assert tile.read_bytes() == mine and mp.read_record(out)[mp.key("Images/MapX0Y0.jpg")].get("held") is None
     mp.put_back(out)
     assert tile.read_bytes() == vanilla_tile
     assert (out / vp.original_store_rel("Images/MapX0Y0.jpg")).exists() is False
+
+
+def ns_restore(backup_dir):
+    from test_engine import ns
+    return ns(backup_dir=backup_dir, force_game_dir=False)
 
 
 # ------------------------------------------------------------------ the tab

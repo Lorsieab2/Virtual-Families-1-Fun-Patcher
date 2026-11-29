@@ -1227,7 +1227,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
     selected: set[str] = set()
     game_dir = requested_game_dir
     output_dir = requested_output_dir
-    held_pictures: list[str] = []          # slots holding the player's own pictures (vf1_my_pictures)
+    held_pictures: dict[str, bytes] = {}   # the player's own pictures, held while patching (vf1_my_pictures)
     try:
         emit_progress(args, f"Loading manifest: {manifest_path}")
         manifest = read_json(manifest_path)
@@ -1342,6 +1342,12 @@ def apply_manifest(args: argparse.Namespace) -> int:
         if not dry_run:
             assert output_dir is not None
             backup_dir = choose_backup_dir(args, output_dir, manifest_path)
+            if held_pictures:
+                # The held pictures' record and copies (vf1_my_pictures) go into the backup too, so Restore
+                # Backup puts back a complete state.
+                import vf1_my_pictures
+                for rel in vf1_my_pictures.record_paths(output_dir, list(held_pictures)):
+                    targets.setdefault(rel, True)
             emit_progress(args, f"Creating backup: {backup_dir}")
             backup_manifest = create_backup(output_dir, backup_dir, targets, game_dir, manifest_path)
             if not reconfigure_output:
@@ -1363,7 +1369,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
                 log_process_event(process_log, phase="apply", kind="remove", status="success", file_path=rel)
                 emit_progress(args, f"Removed {rel}")
             _return_my_pictures(args, output_dir, held_pictures, process_log)
-            held_pictures = []
+            held_pictures = {}
 
         written_files = [
             {"file_path": rel, "action": actions.get(rel, "written"), "sha256": sha256_bytes(data), "size": len(data)}
@@ -1479,7 +1485,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
 
 
 def _hold_my_pictures(args: argparse.Namespace, output_dir: Path | None, dry_run: bool,
-                      process_log: list[dict[str, Any]]) -> list[str]:
+                      process_log: list[dict[str, Any]]) -> dict[str, bytes]:
     """Before planning: the game's own pictures go back where the Picture Maker's My pictures tab put the
     player's (vf1_my_pictures), so the patcher sees exactly the files it wrote. Returns those slots."""
     import vf1_my_pictures
@@ -1491,7 +1497,7 @@ def _hold_my_pictures(args: argparse.Namespace, output_dir: Path | None, dry_run
     return held
 
 
-def _return_my_pictures(args: argparse.Namespace, output_dir: Path | None, held: list[str],
+def _return_my_pictures(args: argparse.Namespace, output_dir: Path | None, held: dict[str, bytes],
                         process_log: list[dict[str, Any]]) -> None:
     """After patching: the player's own pictures go back into the same slots."""
     if not held:

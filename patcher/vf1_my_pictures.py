@@ -26,10 +26,12 @@ Installing into a modded game folder
     patcher's folder) is refused: the tab only changes modded copies.
 
 Patching keeps them
-    The patcher's apply_manifest calls hold_for_patching() before it plans (the originals go back, so the
-    patcher sees exactly the files it wrote), and after_patching() once it has finished: the same slots get
-    the player's pictures again, from the library, over whatever the patch put there (a slot whose size the
-    patch changed is skipped and said so). A failed patch puts them back the same way.
+    The patcher's apply_manifest calls hold_for_patching() before it plans: each installed picture is "held"
+    (the original goes into the slot, the picture's own bytes into its Originals copy, and the record says so),
+    so the patcher sees exactly the files it wrote and its backup holds a complete state. after_patching() puts
+    the held pictures back in once it has finished (or failed), over whatever the patch put there, which
+    becomes the original (a slot whose size the patch changed is skipped and said so). A folder left held (a
+    restored backup) is finished by the next patch, or by Put my pictures in this game folder.
 """
 from __future__ import annotations
 
@@ -565,7 +567,7 @@ def current_picture(game_dir, slot: Slot) -> pi.Image:
     """The picture in the slot now; where one of mine is installed, the game's original under it."""
     record = read_record(game_dir).get(key(slot.rel))
     path = _under(Path(game_dir), slot.rel)
-    if record is not None:
+    if record is not None and not record.get("held"):
         original = _under(Path(game_dir), f"{ORIGINALS}/{slot.rel}")
         if original.is_file():
             path = original
@@ -618,6 +620,7 @@ def forget(library, rel: str) -> Path | None:
 
 # ------------------------------------------------------------------ installing into a modded game folder
 
+
 def is_modded_folder(game_dir) -> bool:
     return (Path(game_dir) / PATCHER_FOLDER).is_dir()
 
@@ -637,12 +640,58 @@ def read_record(game_dir) -> dict[str, dict]:
 def _write_record(game_dir, record: dict[str, dict]) -> None:
     rows = sorted(record.values(), key=lambda r: key(r["slot"]))
     body = {"about": "Pictures the Picture Maker's My pictures tab put in this game folder. Each original is in "
-                     "Originals and goes back with Put the game's pictures back.", "installed": rows}
+                     "Originals and goes back with Put the game's pictures back. While the patcher patches the "
+                     "folder a picture is \"held\": the original is in the slot and the picture in Originals.",
+            "installed": rows}
     _atomic_write(_under(Path(game_dir), RECORD), (json.dumps(body, indent=2) + "\n").encode("utf-8"))
 
 
 def installed_slots(game_dir) -> list[str]:
     return [row["slot"] for row in read_record(game_dir).values()]
+
+
+def record_paths(game_dir, rels) -> list[str]:
+    """The files of the folder that say where my pictures are: the record and each slot's Originals copy (for a
+    backup that must put them back as they were)."""
+    out = [RECORD] if rels else []
+    for rel in rels:
+        out += [rel, f"{ORIGINALS}/{rel}"]
+    return [p for p in out if _under(Path(game_dir), p).is_file()]
+
+
+def _swap(target: Path, store: Path, into_target: bytes, into_store: bytes) -> None:
+    _atomic_write(store, into_store)
+    _atomic_write(target, into_target)
+
+
+def _return_held(game_dir: Path, record: dict[str, dict], keys, result: Result) -> None:
+    """Held pictures back into their slots: the slot's file now (the patcher's) becomes the original."""
+    for k in keys:
+        row = record.get(k)
+        if row is None or not row.get("held"):
+            continue
+        rel = row["slot"]
+        target, store = _under(game_dir, rel), _under(game_dir, f"{ORIGINALS}/{rel}")
+        try:
+            if not store.is_file():
+                result.skipped.append((rel, "your picture is missing from the patcher's folder"))
+                del record[k]
+                continue
+            if not target.is_file():
+                result.skipped.append((rel, "this game folder has no such picture any more; yours is kept in "
+                                            f"{ORIGINALS}"))
+                continue
+            picture, now = store.read_bytes(), target.read_bytes()
+            if picture_size(picture) != picture_size(now):
+                result.skipped.append((rel, "the patch changed the size of the game's picture there; yours is kept "
+                                            f"in {ORIGINALS}: make it again"))
+                continue
+            _swap(target, store, picture, now)
+        except (OSError, MyPicturesError) as exc:
+            result.skipped.append((rel, str(exc)))
+            continue
+        record[k] = {"slot": rel, "sha256": _sha(picture), "original_sha256": _sha(now)}
+        result.done.append(rel)
 
 
 def install(game_dir, library, rels=None) -> Result:
@@ -655,6 +704,7 @@ def install(game_dir, library, rels=None) -> Result:
     kept = library_pictures(library)
     wanted = list(kept) if rels is None else [key(r) for r in rels]
     record = read_record(game_dir)
+    _return_held(game_dir, record, [k for k in wanted if k in record], Result())   # a held one goes back first
     for k in wanted:
         if k not in kept:
             result.skipped.append((k, "you no longer have a picture kept for it"))
@@ -669,7 +719,7 @@ def install(game_dir, library, rels=None) -> Result:
             now = target.read_bytes()
             if k in record:
                 original_path = _under(game_dir, f"{ORIGINALS}/{record[k]['slot']}")
-                if _sha(now) != record[k].get("sha256") or not original_path.is_file():
+                if record[k].get("held") or _sha(now) != record[k].get("sha256") or not original_path.is_file():
                     result.skipped.append((rel, "the game's picture there was changed since yours went in; put it "
                                                 "back first"))
                     continue
@@ -713,6 +763,12 @@ def put_back(game_dir, rels=None) -> Result:
                 result.skipped.append((rel, "the game's original is missing"))
                 del record[k]
                 continue
+            if row.get("held"):
+                # The game's picture is already in the slot; my picture's copy is moved aside, never deleted.
+                _move_aside(original, _under(game_dir, f"{RECORD_DIR}/Taken out/{_stamp()}/{rel}").parent)
+                del record[k]
+                result.done.append(rel)
+                continue
             if target.is_file() and _sha(target.read_bytes()) != row.get("sha256"):
                 result.skipped.append((rel, "the picture there was changed since yours went in, so it is left as "
                                             "it is"))
@@ -734,19 +790,66 @@ def put_back(game_dir, rels=None) -> Result:
 
 # ------------------------------------------------------------------ patching keeps them
 
-def hold_for_patching(output_dir, dry_run: bool = False) -> list[str]:
-    """Before the patcher plans a modded folder: the slots holding my pictures, with the originals put back
-    (nothing is changed in a dry run)."""
+def hold_for_patching(output_dir, dry_run: bool = False) -> dict[str, bytes]:
+    """Before the patcher looks at a modded folder: each of my pictures is "held" -- the original goes into the
+    slot and my picture (the very bytes installed, not the library's) into its Originals copy, and the record
+    says so -- so the patcher sees exactly the files it wrote, and a backup made now holds a complete state.
+    Returns {slot: the held picture's bytes} (none in a dry run, which changes nothing): a rebuild that clears
+    the folder still gets them back."""
     if output_dir is None or dry_run or not Path(output_dir).is_dir():
-        return []
-    rels = installed_slots(output_dir)
-    if rels:
-        put_back(output_dir, rels)
-    return rels
+        return {}
+    game_dir = Path(output_dir)
+    record = read_record(game_dir)
+    held: dict[str, bytes] = {}
+    for k, row in sorted(record.items()):
+        rel = row["slot"]
+        store = _under(game_dir, f"{ORIGINALS}/{rel}")
+        if row.get("held"):
+            try:                                   # held by a run that did not finish (or a restored backup)
+                held[rel] = store.read_bytes()
+            except OSError:
+                pass
+            continue
+        target, store = _under(game_dir, rel), _under(game_dir, f"{ORIGINALS}/{rel}")
+        try:
+            if not target.is_file() or not store.is_file():
+                continue
+            now = target.read_bytes()
+            if _sha(now) != row.get("sha256"):
+                continue                           # changed by someone else since: left alone
+            _swap(target, store, store.read_bytes(), now)
+        except OSError:
+            continue
+        row["held"] = True
+        _write_record(game_dir, record)
+        held[rel] = now
+    return held
 
 
-def after_patching(output_dir, rels, library=None) -> Result:
-    """After patching: the same slots get my pictures again."""
-    if not rels or output_dir is None or not is_modded_folder(output_dir):
-        return Result()
-    return install(output_dir, library or default_library(), rels)
+def after_patching(output_dir, held, library=None) -> Result:
+    """After patching (or a failed patch): the held pictures (hold_for_patching's {slot: bytes}, or a list of
+    slots) go back into the same slots, over whatever the patch put there, which becomes the original. A slot
+    whose record a rebuild cleared is installed again from the held bytes. `library` is not used: the bytes
+    installed were held."""
+    result = Result()
+    if not held or output_dir is None or not Path(output_dir).is_dir():
+        return result
+    game_dir = Path(output_dir)
+    record = read_record(game_dir)
+    data = held if isinstance(held, dict) else {}
+    for rel, picture in data.items():
+        k = key(rel)
+        if k in record:
+            continue
+        store = _under(game_dir, f"{ORIGINALS}/{rel}")
+        if not _under(game_dir, rel).is_file():
+            continue
+        try:
+            _atomic_write(store, picture)          # the rebuild cleared it: held again, then returned below
+        except OSError as exc:
+            result.skipped.append((rel, str(exc)))
+            continue
+        record[k] = {"slot": rel, "sha256": _sha(picture), "original_sha256": "", "held": True}
+    _return_held(game_dir, record, [key(r) for r in held], result)
+    _write_record(game_dir, record)
+    return result
