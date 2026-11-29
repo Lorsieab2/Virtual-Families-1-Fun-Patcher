@@ -260,7 +260,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     **Move** takes the family itself, keeping its name, with every file of its slot (Copy's list, plus the slot's
     `Backups` and the generated tree page and pictures) to the target slot, renaming each file for the target and
     leaving the source empty; inside a file only the slot number changes (a Family History file's first line
-    `Family: <name> (Save <N>)`, a tree file's `"slot"`). The slot menu gets the family's name and in-use flag for
+    `Family: <name> (Save <N>)`, a tree file's `"slot"`), and the newest Family History file gets one `Family
+    Moved` record (`Moved from: Save <S>`, `Moved to: Save <T>`, `Family: <name>`; a slot with no log gets
+    none). The slot menu gets the family's name and in-use flag for
     the target and the source's flag cleared (what the game's own Delete Family does). It backs up first as
     `Backup <date> (before move)`, lists every file (No is the default), sets a target's files aside in
     `Backups\Replaced by move <date> - Save <N> - <old name>\`, renames every file (never over another), refuses if

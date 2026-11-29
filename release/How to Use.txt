@@ -315,7 +315,9 @@ Next to the Patches tab is a Tools tab for your family saves.
                     name, with every file tied to its slot (its save, the
                     game's older copies of it, its Family History log,
                     Family Tree files, extra children, outfit pictures and
-                    names); its old slot is left empty. It lists every
+                    names); its old slot is left empty, and its Family
+                    History log gets a Family Moved record (the old and
+                    new slot). It lists every
                     file before you say Yes, backs your saves up first (as
                     "Backup <date> (before move)") and keeps a replaced
                     family's files in Backups ("Replaced by move ...").

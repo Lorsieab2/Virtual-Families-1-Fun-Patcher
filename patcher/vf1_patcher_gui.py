@@ -671,6 +671,9 @@ def move_prompt_text(folder: Path, plan: move_slot.Plan) -> str:
     if plan.removals:
         whose = "Leftover files from an earlier family" if plan.overwritten is None else "The files"
         text += f" {whose} in Save {plan.target} are kept in Backups\\{move_slot.REPLACED} <date>."
+    if plan.moved_record is not None:
+        text += (f" Its Family History log gets a Family Moved record (moved from Save {plan.source} to Save "
+                 f"{plan.target}).")
     return text + f"\n\nEverything that will change ({len(plan.moves)} file(s) moved):"
 
 

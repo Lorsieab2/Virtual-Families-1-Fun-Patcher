@@ -1,6 +1,7 @@
 """The Family History log, when the Family History Log patch wrote one: every family event, which the save forgets
 and the Family Tree Maker needs (docs/FAMILY_HISTORY.md; native/vf1logs/vf1logs.cpp writes every record read here,
-Rename Family its "Family Renamed" record and Copy Player Slot its "Family Copied" record).  Optional: the tree works from the save alone when there is no log,
+Rename Family its "Family Renamed" record, Copy Player Slot its "Family Copied" record and Move Player Slot its
+"Family Moved" record).  Optional: the tree works from the save alone when there is no log,
 and then says what is not known.  Only read.
 
     <save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Family History\\Family History <k>.txt
