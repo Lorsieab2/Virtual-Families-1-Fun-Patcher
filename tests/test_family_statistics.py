@@ -342,7 +342,7 @@ def test_the_same_family_keeps_counting_new_records(tools, tmp_path):
     assert slot.save(family(tools, (0, (1, 3, 4), 31, "Ann Smith"), (1, (0, 1, 1), 0, "Baby"))) == 1
     assert slot.rows()["Babies born"] == "1" and slot.rows()["Deaths"] == "1"
     dat = slot.dat.read_text(encoding="utf-8").splitlines()
-    assert dat[0] == "VF FAMILY STATISTICS v1 game=1" and dat[2] == "start=0" and dat[3] == "people=2"
+    assert dat[0] == "VF FAMILY STATISTICS v1 game=1" and dat[2] == "start=0" and dat[3] == "seen=2" and dat[4] == "people=2"
 
 
 # ---- the files
@@ -360,6 +360,43 @@ def test_an_unreadable_state_is_never_the_same_family_and_never_overwritten(tool
         assert len(aside) == 1 and aside[0].read_bytes() == bad.encode("utf-8")
         assert slot.rows()["Babies born"] == "0"      # nothing of an unknown family is credited
         assert slot.dat.read_text(encoding="utf-8").startswith("VF FAMILY STATISTICS v1 game=1")
+
+
+def test_next_generation_carries_the_family_on(tools, tmp_path):
+    slot = Slot(tools, tmp_path / "Save 1")
+    slot.log(1, rec("Birth", 1, "  Child: Cid", "  Born as: Single birth"))
+    assert slot.save(family(tools, (0, (1, 3, 4), 60, "Ann"), (1, (0, 5, 6), 61, "Bob"))) == 1
+    # the parents died, the heir came back from college: nobody at home is shared, but the log names the heir
+    slot.log(1, rec("Death", 1, "  Name: Ann", "  Age at death: 70", "  Cause of death: Old age"),
+             rec("New Generation", 1, "  Name: Cid", "  Age: 20", "  How: Heir (inherited the house)"))
+    assert slot.save(family(tools, (4, (0, 7, 8), 20, "Cid"))) == 1
+    r = slot.rows()
+    assert r["Babies born"] == "1" and r["Deaths"] == "1" and r["Generations begun"] == "1"
+    assert not [p for p in slot.dat.parent.iterdir() if "previous-family" in p.name]
+    # Adopt New Person, too
+    slot.log(1, rec("Generation", 2, "  Name: Dot", "  How: Adopt New Person"))
+    assert slot.save(family(tools, (5, (1, 9, 9), 30, "Dot"))) == 1
+    assert slot.rows()["Generations begun"] == "2"
+
+
+def test_an_heir_named_before_the_last_save_is_no_proof(tools, tmp_path):
+    slot = Slot(tools, tmp_path / "Save 1")
+    slot.log(1, rec("New Generation", 1, "  Name: Cid", "  How: Heir (inherited the house)"))
+    assert slot.save(family(tools, (0, (0, 7, 8), 20, "Cid"))) == 1
+    # a different family later, whose member happens to be called Cid: the old record proves nothing
+    assert slot.save(family(tools, (3, (0, 1, 1), 18, "Cid"))) == 2
+    # and a founder is never an heir
+    slot.log(1, rec("Generation", 2, "  Name: Eve", "  How: Founder (adopted and started the family)"))
+    assert slot.save(family(tools, (6, (1, 2, 2), 18, "Eve"))) == 2
+
+
+def test_every_log_file_is_read(tools, tmp_path):
+    slot = Slot(tools, tmp_path / "Save 1")
+    for k in range(1, 71):
+        slot.log(k, rec("Birth", k, f"  Child: C{k}", "  Born as: Single birth"))
+    slot.log(70, rec("Evict Family", 1, "  Family members: (none)"), rec("Birth", 71, "  Child: Last", "  Born as: Twin"))
+    assert slot.save(family(tools, (0, (1, 3, 4), 30, "Ann"))) == 1
+    assert slot.rows()["Babies born"] == "1" and slot.rows()["  Babies born as twins"] == "1"
 
 
 GENERIC_READ, GENERIC_WRITE, OPEN_EXISTING = 0x80000000, 0x40000000, 3
@@ -432,4 +469,4 @@ def test_the_files_are_plain_text_in_the_slot_folder(tools, tmp_path):
     text = slot.stats.read_bytes()
     assert text.startswith(b"Family Statistics\r\nFamily: Smith (Save 1)\r\n")
     assert "Oldest family member at home: Zoë (30)".encode("utf-8") in text
-    assert slot.dat.read_bytes().splitlines()[4].endswith("\tZoë".encode("utf-8"))
+    assert slot.dat.read_bytes().splitlines()[5].endswith("\tZoë".encode("utf-8"))

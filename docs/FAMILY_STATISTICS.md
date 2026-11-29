@@ -54,11 +54,16 @@ family's statistics begin with its new log.
 ## The same family (Virtual Villagers' roster rules, for Virtual Families)
 
 The `.dat` holds the family at home at the last save: each person's household slot, a fingerprint of sex, head and
-body (what renaming does not change) and the whole name. At the next save:
+body (what renaming does not change) and the whole name, and how many records the log held at that save. At the
+next save:
 
 - any person in the same slot with the same fingerprint means **the same family** (births, deaths, renames);
 - with no fingerprint match, people in the same slot with the same name are the same family only as a strict
   majority of the smaller family (names repeat; a look can change with Change Appearance);
+- an heir the log named since the last save (a `New Generation` record, or a `Generation` record with `How: Heir ...`
+  or `How: Adopt New Person`) who is at home now means **the same family**: Next Generation after the parents died
+  and the children left home shares nobody with the recorded family, and is still the family (a founder is never an
+  heir);
 - nobody shared means **a new family**: the old `.txt` and `.dat` are moved aside as
   `Family Statistics.previous-family-<ticks>-<n>.txt` / `.dat` (never deleted, never over another file);
 - nobody at home (on either side) gives nothing to compare: the same family, and the recorded family is kept;
@@ -67,6 +72,8 @@ body (what renaming does not change) and the whole name. At the next save:
 - a `.dat` that cannot be opened (another program holds it) writes nothing at all; the next save tries again.
 
 ## The files
+
+- Every Family History file the log writer can make (up to 4,096) is read, one file at a time.
 
 - Each file is written whole to `<name>.tmp`, flushed, then put in place in one step.
 - A file open in another program is **never replaced**: the temporary file is removed and the old file stays. When

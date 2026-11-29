@@ -48,7 +48,7 @@ enum {
 
 static const unsigned kFsMaxPeople = 30;
 static const unsigned kFsMaxFiles = 4096;
-static const unsigned kFsMaxFileBytes = 16u << 20;
+static const unsigned kFsMaxFileBytes = 64u << 20;
 
 // ---------------------------------------------------------------- small helpers (no C runtime)
 static unsigned FsLen(const char *s) { unsigned n = 0; while (s && s[n]) ++n; return n; }
@@ -186,11 +186,13 @@ static bool FsSameFamily(const FsPerson *was, int wasCount, const FsPerson *now,
 // VF FAMILY STATISTICS v1 game=<1|2>
 // log=<the first heading of Family History 1.txt, or "-">
 // start=<index of the family's first record across the log's files>
+// seen=<how many records the log held at that save>
 // people=<n>
 // <slot><TAB><fingerprint, 8 hex digits><TAB><name>        (n lines)
 struct FsState {
     char logFirst[160];
     unsigned start;
+    unsigned seen;
     int count;
     FsPerson people[kFsMaxPeople];
 };
@@ -236,6 +238,7 @@ static int FsParseState(const char *text, int game, FsState &st) {
     if (!FsLineAt(p, line, sizeof(line)) || !FsStarts(line, "log=")) return FS_STATE_DAMAGED;
     FsCopy(st.logFirst, line + 4, sizeof(st.logFirst));
     if (!FsLineAt(p, line, sizeof(line)) || !FsStarts(line, "start=") || !FsNumber(line + 6, &st.start)) return FS_STATE_DAMAGED;
+    if (!FsLineAt(p, line, sizeof(line)) || !FsStarts(line, "seen=") || !FsNumber(line + 5, &st.seen)) return FS_STATE_DAMAGED;
     unsigned n = 0;
     if (!FsLineAt(p, line, sizeof(line)) || !FsStarts(line, "people=") || !FsNumber(line + 7, &n) || n > kFsMaxPeople)
         return FS_STATE_DAMAGED;
@@ -265,12 +268,13 @@ static int FsReadState(const char *path, int game, FsState &st) {
     return s;
 }
 
-static unsigned FsStateText(char *buf, unsigned cap, int game, const char *logFirst, unsigned start,
+static unsigned FsStateText(char *buf, unsigned cap, int game, const char *logFirst, unsigned start, unsigned seen,
                             const FsPerson *people, int count) {
     FsText t; t.Init(buf, cap);
     t.S("VF FAMILY STATISTICS v1 game=").U((unsigned)game).NL();
     t.S("log=").S(logFirst[0] ? logFirst : "-").NL();
     t.S("start=").U(start).NL();
+    t.S("seen=").U(seen).NL();
     t.S("people=").U((unsigned)count).NL();
     for (int i = 0; i < count; ++i) {
         t.U((unsigned)people[i].slot).S("\t").X(people[i].fp).S("\t");
@@ -283,34 +287,33 @@ static unsigned FsStateText(char *buf, unsigned cap, int game, const char *logFi
 // ---------------------------------------------------------------- the log
 // Every record of the slot's log, in order, across "Family History 1.txt", "2", ... A record is its heading line
 // ("[when] <Kind> <n>") and the lines after it up to the next heading.
-struct FsLogFile { char *text; unsigned len; };
-struct FsLog { FsLogFile files[64]; unsigned count; char first[160]; };
+// The log is read one file at a time (every file the writer can make, never all of them in memory at once).
+struct FsLog { const char *root; unsigned count; char first[160]; };
 
 static void FsLogPath(const char *root, unsigned k, char *out, unsigned cap) {
     FsText t; t.Init(out, cap);
     t.S(root).S("\\Logs\\Family History\\Family History ").U(k).S(".txt");
 }
 
-static void FsLogFree(FsLog &log) { for (unsigned i = 0; i < log.count; ++i) FsFree(log.files[i].text); log.count = 0; }
-
+// How many files the log has, and its identity: its first record's heading (a log started again has another).
 static bool FsLogRead(const char *root, FsLog &log) {
     FsZero(&log, sizeof(log));
-    for (unsigned k = 1; k <= kFsMaxFiles && log.count < 64; ++k) {
+    log.root = root;
+    for (unsigned k = 1; k <= kFsMaxFiles; ++k) {
         char path[MAX_PATH + 64];
         FsLogPath(root, k, path, sizeof(path));
-        char *text = 0; unsigned len = 0;
-        int r = FsReadFile(path, &text, &len);
-        if (r == FS_READ_MISSING) break;
-        if (r != FS_READ_OK) { FsLogFree(log); return false; }
-        log.files[log.count].text = text;
-        log.files[log.count].len = len;
-        ++log.count;
+        if (!FsExists(path)) break;
+        log.count = k;
     }
-    // the log's identity: its first record's heading (a log started again has another)
     if (log.count) {
-        const char *p = log.files[0].text;
+        char path[MAX_PATH + 64];
+        FsLogPath(root, 1, path, sizeof(path));
+        char *text = 0; unsigned len = 0;
+        if (FsReadFile(path, &text, &len) != FS_READ_OK) return false;
+        const char *p = text;
         char line[400];
         while (FsLineAt(p, line, sizeof(line))) if (line[0] == '[') { FsCopy(log.first, line, sizeof(log.first)); break; }
+        FsFree(text);
     }
     return true;
 }
@@ -452,25 +455,62 @@ static void FsCountRecord(FsCounts &c, const char *kind, const char *when, const
     if (FsEq(kind, "Renamed")) { ++c.renamed; return; }
 }
 
-// Walks every record. `start` < 0: only finds the total, the last boundary and nothing else.
-struct FsScan { unsigned total; int lastBoundary; };
-static FsScan FsWalk(const FsLog &log, int start, FsCounts *c) {
-    FsScan s; s.total = 0; s.lastBoundary = -1;
+// A record that carries the family on to someone new without changing families: the heir of Next Generation
+// ("New Generation", or a "Generation" record with "How: Heir ...") or Adopt New Person ("How: Adopt New Person").
+// Its "Name:" is the heir. A founder ("How: Founder ...") is not: that is a new family.
+static bool FsHeirRecord(const char *kind, const char *body, char *name, unsigned cap) {
+    bool heir = FsEq(kind, "New Generation"), adopt = FsEq(kind, "Generation");
+    if (!heir && !adopt) return false;
+    char line[1200];
+    const char *p = body;
+    name[0] = 0;
+    while (FsLineAt(p, line, sizeof(line))) {
+        if (FsStarts(line, "  Name: ") && !name[0]) FsCopy(name, line + 8, cap);
+        if (adopt && (FsEq(line, "  How: Adopt New Person") || FsStarts(line, "  How: Heir"))) heir = true;
+    }
+    return heir && name[0];
+}
+
+static const unsigned kFsHeirs = 8;
+struct FsScan {
+    unsigned total;
+    int lastBoundary;
+    unsigned heirs;                 // heirs named after `seen` and after the last boundary
+    char heir[kFsHeirs][200];
+};
+
+// Walks every record, one file at a time. With `c`, counts the records from `start` (a boundary resets the counts:
+// the family before it is not this one). Always finds the total, the last boundary, and the heirs named in records
+// from `seen` on. False when a log file cannot be read.
+static bool FsWalk(const FsLog &log, unsigned start, unsigned seen, FsCounts *c, FsScan &s) {
+    FsZero(&s, sizeof(s));
+    s.lastBoundary = -1;
     static char kind[64], when[64], line[1200];
-    for (unsigned f = 0; f < log.count; ++f) {
-        const char *p = log.files[f].text;
+    for (unsigned f = 1; f <= log.count; ++f) {
+        char path[MAX_PATH + 64];
+        FsLogPath(log.root, f, path, sizeof(path));
+        char *text = 0; unsigned len = 0;
+        int r = FsReadFile(path, &text, &len);
+        if (r == FS_READ_MISSING) break;
+        if (r != FS_READ_OK) return false;
+        const char *p = text;
         while (*p) {
             if (!FsLineAt(p, line, sizeof(line))) break;
             if (!FsHeading(line, kind, sizeof(kind), when, sizeof(when))) continue;
             unsigned index = s.total++;
             bool boundary = FsEq(kind, "Evict Family") || FsEq(kind, "Start Over");
-            if (boundary) s.lastBoundary = (int)index;
-            if (!c || start < 0 || index < (unsigned)start) continue;
-            if (boundary) { FsZero(c, sizeof(*c)); continue; }   // the family before it is not this one
-            // the record's body: up to the next heading
-            const char *end = p;
+            if (boundary) {
+                s.lastBoundary = (int)index;
+                s.heirs = 0;
+                if (c && index >= start) FsZero(c, sizeof(*c));
+                continue;
+            }
+            bool counted = c && index >= start;
+            bool heirs = index >= seen && (FsEq(kind, "New Generation") || FsEq(kind, "Generation"));
+            if (!counted && !heirs) continue;
+            const char *end = p;          // the record's body: up to the next heading
             while (*end) {
-                if (end[0] == '[' && (end == log.files[f].text || end[-1] == '\n')) break;
+                if (end[0] == '[' && (end == text || end[-1] == '\n')) break;
                 while (*end && *end != '\n') ++end;
                 if (*end == '\n') ++end;
             }
@@ -479,13 +519,23 @@ static FsScan FsWalk(const FsLog &log, int start, FsCounts *c) {
             if (body) {
                 for (unsigned i = 0; i < blen; ++i) body[i] = p[i];
                 body[blen] = 0;
-                FsCountRecord(*c, kind, when, body);
+                if (counted) FsCountRecord(*c, kind, when, body);
+                if (heirs && s.heirs < kFsHeirs && FsHeirRecord(kind, body, s.heir[s.heirs], sizeof(s.heir[0]))) ++s.heirs;
                 FsFree(body);
             }
             p = end;
         }
+        FsFree(text);
     }
-    return s;
+    return true;
+}
+
+// An heir the log named since the last save is at home now: the family went on to its next generation.
+static bool FsHeirAtHome(const FsScan &s, const FsPerson *now, int count) {
+    for (unsigned h = 0; h < s.heirs; ++h)
+        for (int i = 0; i < count; ++i)
+            if (FsEq(s.heir[h], now[i].name)) return true;
+    return false;
 }
 
 // ---------------------------------------------------------------- the readable file
@@ -570,9 +620,11 @@ static int FsAfterSave(const char *root, const FsLive &live) {
 
     int state = FsReadState(dat, live.game, st);
     if (state == FS_STATE_LOCKED) return FS_LOCKED;
+    static FsScan scan;
+    bool sameLog = false;
     if (!FsLogRead(root, log)) return FS_LOCKED;           // a log file that cannot be read: the next save retries
-    FsScan scan = FsWalk(log, -1, 0);
-    bool sameLog = state == FS_STATE_OK && FsEq(st.logFirst, log.first[0] ? log.first : "-");
+    sameLog = state == FS_STATE_OK && FsEq(st.logFirst, log.first[0] ? log.first : "-");
+    if (!FsWalk(log, 0xFFFFFFFFu, sameLog ? st.seen : 0xFFFFFFFFu, 0, scan)) return FS_LOCKED;
 
     bool newFamily = false;
     unsigned start = 0;
@@ -581,7 +633,8 @@ static int FsAfterSave(const char *root, const FsLive &live) {
     } else if (state == FS_STATE_DAMAGED) {
         newFamily = true;                                   // never the same family; nothing old is credited
         start = scan.total;
-    } else if (FsSameFamily(st.people, st.count, live.people, count)) {
+    } else if (FsSameFamily(st.people, st.count, live.people, count) || (sameLog && FsHeirAtHome(scan, live.people, count))) {
+        // the same people, or an heir the log named since the last save (Next Generation, Adopt New Person)
         start = !sameLog ? 0u : st.start > scan.total ? scan.total : st.start;
     } else {
         newFamily = true;
@@ -591,8 +644,8 @@ static int FsAfterSave(const char *root, const FsLive &live) {
     }
 
     FsZero(&counts, sizeof(counts));
-    FsWalk(log, (int)start, &counts);
-    FsLogFree(log);
+    static FsScan again;
+    if (!FsWalk(log, start, 0xFFFFFFFFu, &counts, again)) return FS_LOCKED;
 
     // The family recorded for the next save: the family now, or the one recorded when nobody is at home now.
     const FsPerson *keep = count ? live.people : st.people;
@@ -618,7 +671,7 @@ static int FsAfterSave(const char *root, const FsLive &live) {
             return FS_FAILED;
         }
     }
-    unsigned n = FsStateText(buf, cap, live.game, log.first, start, keep, keepCount);
+    unsigned n = FsStateText(buf, cap, live.game, log.first, start, scan.total, keep, keepCount);
     if (!FsReplace(dat, buf, n)) {
         if (aside[0]) MoveFileExA(aside, dat, MOVEFILE_WRITE_THROUGH);   // the old state back: the next save retries
         FsFree(buf);
