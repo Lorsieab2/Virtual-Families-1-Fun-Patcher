@@ -590,7 +590,8 @@
         "Carrying: all 150 things a family member can hold; ones the game never shows come last, marked so.",
         "Pictures: the game folder's own (patched if its settings are on), the stock game's, or the patcher's own.",
         "Every picture: every sprite, frame, button state, dialog, meter at its levels, font, room and screen, by category. Find searches; (unused) says why the game never shows it.",
-        "Save PNG or Save all (a folder per category) at game size, 2x, 4x or your own size. Saves and game files are only read."
+        "Save PNG or Save all (a folder per category) at game size, 2x, 4x or your own size. Saves are only read.",
+        "My pictures: yours for any game picture, from a file, game-font text or another tab. Keep it, then put it in a modded game folder; the game's can go back."
       ]
     },
     "game_text": {

@@ -254,8 +254,17 @@ Shipped beside the patcher, never copied into the game
   virtual-families-logo.png
   wood-and-magnifier.png
 - The Picture Maker (Tools tab) ships no game pictures: it reads the chosen game folder's Images and
-  Assets\animpts.dat, and the saves, at the time it draws (the patched look of what is carried uses the
-  patcher's own payload pictures). It writes only the PNG pictures you save, where you choose.
+  Assets\animpts.dat, and the saves, at the time it draws (the patcher's own payload pictures too). It writes
+  the PNG pictures you save, where you choose, and, on its My pictures tab, only these: the pictures you keep,
+  in the patcher's own "My Pictures" folder (a replaced or removed one is moved into its Earlier or Removed
+  folder, never deleted); and, when you press Put my pictures in this game folder, your pictures into a modded
+  game folder (one with "Virtual Families 1 Patcher Files"; a vanilla folder is refused), each file it replaces
+  kept in "Virtual Families 1 Patcher Files\My Pictures\Originals" with a record (installed.json: the slot and
+  the SHA-256 of what was written and of the original). Put the game's pictures back moves each original back,
+  only where the slot still holds your picture. When the patcher patches a modded folder holding your pictures,
+  it first puts the originals back, and when it is done puts your pictures in again (each step is in the patch
+  log); a dry run changes nothing. A .jpg picture is written by the patcher's own JPEG writer
+  (vf1_my_pictures.encode_jpeg). Nothing is sent anywhere.
   Its list of what a family member can carry (150 pictures, named by the patcher: the game names none)
   and of the game's 24 animations was read from the vanilla exe and is kept in vf1_people_pictures.py;
   the 15 pictures the game never shows are offered too, marked "never shown in the game".

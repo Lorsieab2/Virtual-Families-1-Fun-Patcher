@@ -1227,6 +1227,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
     selected: set[str] = set()
     game_dir = requested_game_dir
     output_dir = requested_output_dir
+    held_pictures: list[str] = []          # slots holding the player's own pictures (vf1_my_pictures)
     try:
         emit_progress(args, f"Loading manifest: {manifest_path}")
         manifest = read_json(manifest_path)
@@ -1263,6 +1264,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
             log_process_event(process_log, phase="validate", kind="modded_exe", status="success",
                               file_path=exe_name, note="patched by this patcher's loader")
             emit_progress(args, f"Modded executable verified: {exe_name}")
+            held_pictures = _hold_my_pictures(args, output_dir, dry_run, process_log)
             for setting in settings.values():
                 for f in setting.files:
                     if not f.replaces:
@@ -1310,6 +1312,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
             emit_progress(args, f"{VANILLA_EXE} is the vanilla 1.01.00 executable; the patch fits.")
             output_dir = output_dir or resolve_apply_output_dir(args, game_dir, manifest)
             check_output_dir_refresh_allowed(game_dir, output_dir)
+            held_pictures = _hold_my_pictures(args, output_dir, dry_run, process_log)
             old_ini_path = output_dir / SETTINGS_REL
             old_ini = old_ini_path.read_bytes() if old_ini_path.is_file() else None
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
@@ -1359,6 +1362,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
                     target.unlink()
                 log_process_event(process_log, phase="apply", kind="remove", status="success", file_path=rel)
                 emit_progress(args, f"Removed {rel}")
+            _return_my_pictures(args, output_dir, held_pictures, process_log)
+            held_pictures = []
 
         written_files = [
             {"file_path": rel, "action": actions.get(rel, "written"), "sha256": sha256_bytes(data), "size": len(data)}
@@ -1435,6 +1440,12 @@ def apply_manifest(args: argparse.Namespace) -> int:
             print(f"Patch log: {shown_path(log_path)}")
         return 0
     except (PatchError, OSError) as exc:
+        if held_pictures and not dry_run:
+            # The patch did not finish: the player's own pictures go back in, as they were.
+            try:
+                _return_my_pictures(args, output_dir, held_pictures, process_log)
+            except Exception:  # noqa: BLE001 -- they stay in the patcher's My Pictures; the tab installs them again
+                pass
         if getattr(args, "log", None):
             failure_log_path = long_path(args.log).resolve()
         elif backup_dir and backup_dir.is_dir():
@@ -1465,6 +1476,37 @@ def apply_manifest(args: argparse.Namespace) -> int:
         if isinstance(exc, PatchError):
             raise
         raise PatchError(error_text) from exc
+
+
+def _hold_my_pictures(args: argparse.Namespace, output_dir: Path | None, dry_run: bool,
+                      process_log: list[dict[str, Any]]) -> list[str]:
+    """Before planning: the game's own pictures go back where the Picture Maker's My pictures tab put the
+    player's (vf1_my_pictures), so the patcher sees exactly the files it wrote. Returns those slots."""
+    import vf1_my_pictures
+    held = vf1_my_pictures.hold_for_patching(output_dir, dry_run)
+    if held:
+        log_process_event(process_log, phase="apply", kind="my_pictures", status="success", action="put_back",
+                          file_count=len(held))
+        emit_progress(args, f"Put the game's pictures back under your {len(held)} picture(s) for now.")
+    return held
+
+
+def _return_my_pictures(args: argparse.Namespace, output_dir: Path | None, held: list[str],
+                        process_log: list[dict[str, Any]]) -> None:
+    """After patching: the player's own pictures go back into the same slots."""
+    if not held:
+        return
+    import vf1_my_pictures
+    library = getattr(args, "my_pictures_dir", None)
+    result = vf1_my_pictures.after_patching(output_dir, held, Path(library) if library else None)
+    for rel in result.done:
+        log_process_event(process_log, phase="apply", kind="my_pictures", status="success", action="installed",
+                          file_path=rel)
+    for rel, why in result.skipped:
+        log_process_event(process_log, phase="apply", kind="my_pictures", status="skipped", file_path=rel,
+                          note=why)
+        emit_progress(args, f"Your picture for {rel} was not put back in: {why}")
+    emit_progress(args, f"Put your own picture(s) back in: {len(result.done)}.")
 
 
 def list_manifest_settings(args: argparse.Namespace) -> int:

@@ -426,7 +426,19 @@ Next to the Patches tab is a Tools tab for your family saves.
                     and height, with or without a small margin (Every
                     picture can keep a picture's whole size). Save all
                     puts each picture in a folder for its category. Saves
-                    and game files are only read.
+                    are only read.
+                    My pictures: put your own picture in place of one of
+                    the game's (the house's map tiles, furniture, the
+                    store, screens...). Pick the game's picture, then make
+                    yours from a picture file, from text in the game's own
+                    fonts, or from the picture on another tab; fit it into
+                    the whole picture or one cell, and see both side by
+                    side. Keep as my picture saves it in the patcher's own
+                    My Pictures folder. Put my pictures in this game folder
+                    puts them into a modded copy (never the vanilla game),
+                    keeping each picture it replaces; Put the game's
+                    pictures back puts those back. Patching the folder
+                    again keeps your pictures in.
   Game Text         Type anything and see it exactly as the game draws its
                     text, in any of the game's fonts and any colour, then
                     save it as a PNG with a clear background (the game's
