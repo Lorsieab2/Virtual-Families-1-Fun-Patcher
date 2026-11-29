@@ -161,9 +161,10 @@ static void FillStoryList(HWND dlg) {
     SendMessageW(list, LB_RESETCONTENT, 0, 0);
     for (int i = 0; i < VillagerSlots; ++i) {
         if (!VillagerPresent(i)) continue;
-        wchar_t line[160];
-        swprintf(line, 160, TR(L"%.40ls\tAge %d  Health %d  Happy %d  Energy %d  Fed %d"),
-                 NameW(VillagerName(i), 0x19), StoryValue(i, SF_AGE), StoryValue(i, SF_HEALTH),
+        wchar_t line[VF1_NAME_BOX_BYTES + 200];
+        swprintf(line, VF1_NAME_BOX_BYTES + 200,
+                 WholeNameFormat(TR(L"%.40ls\tAge %d  Health %d  Happy %d  Energy %d  Fed %d")),
+                 ListNameW(NameW(VillagerName(i), 0x19)), StoryValue(i, SF_AGE), StoryValue(i, SF_HEALTH),
                  StoryValue(i, SF_HAPPY), StoryValue(i, SF_ENERGY), StoryValue(i, SF_FED));
         int row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
         SendMessageW(list, LB_SETITEMDATA, row, i);
@@ -202,8 +203,9 @@ static void SetStoryValues(HWND dlg) {
         any = true;
     }
     if (!any) { Message(dlg, TR_N(L"Nothing to change: every box holds the value they already have.")); return; }
-    wchar_t ask[200];
-    swprintf(ask, 200, TR(L"Set these values for %.40ls?"), NameW(VillagerName(who), 0x19));
+    wchar_t ask[VF1_NAME_BOX_BYTES + 300];
+    swprintf(ask, VF1_NAME_BOX_BYTES + 300, WholeNameFormat(TR(L"Set these values for %.40ls?")),
+             NameW(VillagerName(who), 0x19));
     if (!Confirm(dlg, ask)) return;
     if (value[SF_AGE] >= 0) *(int *)(Villager(who) + 0x2A34) = (int)(value[SF_AGE] * 20);
     if (value[SF_HEALTH] >= 0) *Stat(who, STAT_HEALTH) = (int)value[SF_HEALTH];
