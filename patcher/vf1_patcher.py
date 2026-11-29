@@ -1662,6 +1662,19 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "- patcher_local_settings.json: the folders you chose in the window, so they are filled in next time.",
         "The patcher writes nothing else, and it never deletes a backup folder.",
         "",
+        "Last Names (Tools tab, only when you use it)",
+        "--------------------------------------------",
+        "- Saving the rules writes Virtual Families 1 Patcher Data\\Last Names\\Virtual Families<N>.ldw.dat beside",
+        "  the saves (UTF-8 text: the family's rule, each person's own rule and the last names the family has used),",
+        "  through a temporary file, then reads it back. A file there that is not a Last Names file is left alone.",
+        "- Changing a living family member's last name: only while the game is closed. First copies the whole save",
+        "  folder into Backups\\Backup <date> (before last names). Then rewrites, each through a temporary file beside it",
+        "  and read back: the person's name in Virtual Families<N>.ldw (and <N+20>, <N+40>): their own name, their",
+        "  Family Tree entries and their name in their children's and a pregnant mother's records; their entry in",
+        "  the Children and Skin Tones files (the Children, Revive and Skin Tones files re-matched to the changed",
+        "  save); every line of the slot's Family History files that names them; a long name's line in the Names",
+        "  file. If anything fails, every file is put back.",
+        "",
         "Copy Player Slot (Tools tab, only when you use it)",
         "--------------------------------------------------",
         "- Only while the game is closed. Into any slot but the family's own: one with no Virtual Families<N>.ldw is",
@@ -1671,8 +1684,8 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Backups\\Replaced by copy <date> - Save <N> - <old name>\\, keeping their paths. Never deletes them.",
         "- Writes the copied slot's files, each through a temporary file beside it, then reads it back:",
         "  Virtual Families<N>.ldw (and <N+20>, <N+40> when the family has them) with the new family name,",
-        "  Virtual Families 1 Patcher Data\\Slot <N>.ini, ...\\Children\\, ...\\Revive\\, ...\\Skin Tones\\ and",
-        "  ...\\Outfits\\Virtual Families<n>.ldw.dat,",
+        "  Virtual Families 1 Patcher Data\\Slot <N>.ini, ...\\Children\\, ...\\Revive\\, ...\\Skin Tones\\,",
+        "  ...\\Outfits\\ and ...\\Last Names\\Virtual Families<n>.ldw.dat,",
         "  and Virtual Families 1 Patcher\\Save <N>\\ (the Family History log, with one Family Copied record, and the",
         "  Family Tree files).",
         "- Changes in Virtual Families0.ldw only the new slot's name and its in-use flag, last.",
@@ -1696,6 +1709,12 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         f"- Saves: Documents\\LDW\\{Path(exe).stem}, separate from the vanilla game's",
         f"  Documents\\LDW\\{VANILLA_SAVE_FOLDER}.",
     ]
+    if "LastNames" in settings:
+        lines += [
+            f"- Only while {settings['LastNames'].label} is on (vf1last.dll), beside the saves: a \"used\" line in",
+            "  Virtual Families 1 Patcher Data\\Last Names\\Virtual Families<N>.ldw.dat for each last name it gives",
+            "  (only ever added to, through a temporary file; a file that is not a Last Names file is never touched).",
+        ]
     if "FamilyHistory" in settings:
         lines += [
             f"- Only while {settings['FamilyHistory'].label} is on (vf1logs.dll), beside the saves:",

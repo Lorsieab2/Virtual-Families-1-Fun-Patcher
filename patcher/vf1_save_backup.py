@@ -283,6 +283,7 @@ BEFORE_RENAME = "(before rename)"
 BEFORE_SPEED_CHANGE = "(before speed change)"   # Game Speed makes this backup before it writes the new speed
 BEFORE_COPY = "(before copy)"   # Copy Player Slot makes this backup before it writes the copy
 BEFORE_MOVE = "(before move)"   # Move Player Slot (Copy Player Slot's Move) makes this backup before it moves a slot
+BEFORE_LAST_NAMES = "(before last names)"   # the Last Names window makes this backup before it renames family members
 DELETE_ATTEMPTS = 5
 DELETE_RETRY_SECONDS = 0.5
 
@@ -782,7 +783,7 @@ def describe_size(size: int) -> str:
 # ---------------------------------------------------------------------------
 
 _BACKUP_NAME = re.compile(
-    r"^Backup (\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2})(?: \((\d+)\))?(?: (\(before restore\)|\(before rename\)|\(before speed change\)|\(before copy\)|\(before move\)))?$"
+    r"^Backup (\d{4}-\d{2}-\d{2} \d{2}-\d{2}-\d{2})(?: \((\d+)\))?(?: (\(before restore\)|\(before rename\)|\(before speed change\)|\(before copy\)|\(before move\)|\(before last names\)))?$"
 )
 # "Virtual Families3.ldw" (the slot save), its sidecar "...3.ldw.dat" and "...3.ldw.unreadable-K.dat".
 # Files N+20 and N+40 are the game's two older autosave copies of slot N, so they belong to
@@ -807,6 +808,7 @@ class BackupInfo:
     before_speed_change: bool = False
     before_copy: bool = False
     before_move: bool = False
+    before_last_names: bool = False
 
     @property
     def label(self) -> str:
@@ -821,6 +823,8 @@ class BackupInfo:
             text += " " + BEFORE_COPY
         elif self.before_move:
             text += " " + BEFORE_MOVE
+        elif self.before_last_names:
+            text += " " + BEFORE_LAST_NAMES
         return text
 
 
@@ -901,7 +905,8 @@ def list_backups(save_folder: Path) -> list[BackupInfo]:
         size = sum((entry / relative).stat().st_size for relative in files)
         found.append((when, sequence, BackupInfo(
             entry, when, label == BEFORE_RESTORE, len(files), size, slots_in(entry),
-            label == BEFORE_RENAME, label == BEFORE_SPEED_CHANGE, label == BEFORE_COPY, label == BEFORE_MOVE)))
+            label == BEFORE_RENAME, label == BEFORE_SPEED_CHANGE, label == BEFORE_COPY, label == BEFORE_MOVE,
+            label == BEFORE_LAST_NAMES)))
     found.sort(key=lambda item: (item[0], item[1]), reverse=True)
     return [info for _when, _sequence, info in found]
 

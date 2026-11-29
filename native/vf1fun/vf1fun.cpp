@@ -557,9 +557,10 @@ static void FillVillagerList(HWND dlg) {
     for (int i = 0; i < VillagerSlots; ++i) {
         if (!VillagerPresent(i))
             continue;
-        wchar_t line[128];
-        swprintf(line, 128, TR(L"%.40ls\tHealth %d  Happy %d  Fed %d  Energy %d  Head %d  Body %d"),
-                 NameW((const char *)(Villager(i) + 0x2A44), 0x19), *Stat(i, STAT_HEALTH), *Stat(i, STAT_HAPPINESS),
+        wchar_t line[VF1_NAME_BOX_BYTES + 200];
+        swprintf(line, VF1_NAME_BOX_BYTES + 200,
+                 WholeNameFormat(TR(L"%.40ls\tHealth %d  Happy %d  Fed %d  Energy %d  Head %d  Body %d")),
+                 ListNameW(NameW((const char *)(Villager(i) + 0x2A44), 0x19)), *Stat(i, STAT_HEALTH), *Stat(i, STAT_HAPPINESS),
                  Fed(i), *Stat(i, STAT_ENERGY), *Head(i), *Body(i));
         row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
         SendMessageW(list, LB_SETITEMDATA, row, i);
@@ -590,9 +591,10 @@ static bool ConfirmVillagerCheat(HWND dlg, int id) {
     HWND list = GetDlgItem(dlg, ID_VC_LIST);
     int sel = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
     int who = sel < 0 ? -1 : (int)SendMessageW(list, LB_GETITEMDATA, sel, 0);
-    wchar_t text[256];
-    if (who < 0) swprintf(text, 256, TR(L"%s for EVERYONE in the house?"), action);
-    else swprintf(text, 256, TR(L"%s for %.40ls?"), action, NameW((const char *)(Villager(who) + 0x2A44), 0x19));
+    wchar_t text[VF1_NAME_BOX_BYTES + 300];
+    if (who < 0) swprintf(text, VF1_NAME_BOX_BYTES + 300, TR(L"%s for EVERYONE in the house?"), action);
+    else swprintf(text, VF1_NAME_BOX_BYTES + 300, WholeNameFormat(TR(L"%s for %.40ls?")), action,
+                  NameW((const char *)(Villager(who) + 0x2A44), 0x19));
     return Confirm(dlg, text);
 }
 
@@ -1239,6 +1241,35 @@ static void LoadLogsCompanion() {
     LogsEvent = (LogsEventFn)GetProcAddress(logs, "VF1Logs_Event");
 }
 
+// ---------------------------------------------------------------- Family Members Have Last Names
+// The feature is its own DLL, vf1last.dll, installed beside this one only while the LastNames setting is on
+// (patcher/manifest.json). It is loaded after vf1kids.dll and BEFORE vf1logs.dll: the Family History log chains the
+// same calls around it, so every record names a person with the last name just given. This DLL tells it about the
+// people its own windows make (Spawn Child, Adopt Outside Child, the same-sex wedding's spouse) before the log hears
+// of them.
+typedef int (__cdecl *LastGiveFn)(int slot, int how, int a, int b);
+static LastGiveFn LastGive;
+enum { LAST_BORN = 1, LAST_SPOUSE = 2, LAST_ARRIVED = 3, LAST_FOUNDER = 4 };
+
+static void GiveLastName(int slot, int how, int a = -1, int b = -1) {
+    if (LastGive) LastGive(slot, how, a, b);
+}
+
+static void LoadLastNamesCompanion() {
+    wchar_t path[MAX_PATH];
+    InitSettingsPath();
+    wcscpy_s(path, MAX_PATH, SettingsPath);
+    wchar_t *slash = wcsrchr(path, L'\\');
+    if (!slash) return;
+    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"vf1last.dll");
+    HMODULE last = LoadLibraryW(path);
+    if (!last) return;
+    typedef int (__cdecl *StartupFn)();
+    StartupFn startup = (StartupFn)GetProcAddress(last, "VF1Last_Startup");
+    if (!startup || !startup()) return;   // not installed: names stay as the game makes them
+    LastGive = (LastGiveFn)GetProcAddress(last, "VF1Last_Give");
+}
+
 // ---------------------------------------------------------------- Revive a Family Member
 // The feature is its own DLL, vf1revive.dll, installed beside this one only while the Revive setting is on
 // (patcher/manifest.json). It is loaded after vf1logs.dll (it chains the same two ReportDeath calls). It takes the
@@ -1476,6 +1507,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallStoreRefreshKey();
     if (SettingOn(L"UpTo28Children", false))
         LoadKidsCompanion();
+    if (SettingOn(L"LastNames", false))       // after vf1kids.dll, before vf1logs.dll: the log sees the last names
+        LoadLastNamesCompanion();
     if (SettingOn(L"FamilyHistory", false))   // after vf1kids.dll: it chains that DLL's hooks
         LoadLogsCompanion();
     if (SettingOn(L"Revive", false))          // after vf1logs.dll: it chains the same two calls

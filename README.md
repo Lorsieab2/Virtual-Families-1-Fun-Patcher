@@ -214,6 +214,18 @@ Six settings change the base game on their own (plus the optional ones below):
   DLL, `vf1logs.dll`; every hook is emulated from a live caller. **Not live tested yet** -- see
   `docs/FAMILY_HISTORY.md`.
 
+- **Family Members Have Last Names** (a Main Patch, on by default), the Virtual Villagers Fun Patcher's last names:
+  the founder takes the family's name; a baby takes the father's last name (the default), the mother's, either
+  50:50, or one the family has ever used, by the family's rule, and a person's own rule for their children (also
+  "Random from the list") always wins, a coin for each child when the parents' own rules disagree; a married-in
+  spouse and anyone who joins (The Little Visitor, Adopt Outside Child) arrive with a random last name from the list
+  (the owner's 101 and the Virtual Villagers games' 50). A typed name with a last name in it is kept; a last name is
+  added only when the whole name fits (18 bytes, what the game keeps of a name, or 1,200 with a Unicode setting
+  on). The rules live in
+  `Virtual Families 1 Patcher Data\Last Names\Virtual Families<N>.ldw.dat`, set in the Tools tab's **Last Names...**
+  window, which also gives living family members a last name in the save and every log (with a backup). Its own
+  DLL, `vf1last.dll`, never uses the game's random numbers. **Not live tested yet** -- see `docs/LAST_NAMES.md`.
+
 - **Render Unicode with In-Game Fonts** (a Main Patch, on by default): the game types, keeps and shows any
   Unicode text with its own fonts. Typing in the game's own name boxes takes every character the keyboard gives
   (accent keys, dead keys, Alt codes, an input method's text; the stock game drops any SDL text event longer than
@@ -291,6 +303,10 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     The game must be closed. It shows exactly which files will be replaced, added and removed, **asks you to
     confirm**, and first backs up your current saves as `Backup <date> (before restore)`; if the restore fails
     part-way every file is put back. **Delete Backup...** removes a backup you no longer want (it asks first).
+  - **Last Names...:** Family Members Have Last Names' rules (the family's, and each living person's own for their
+    children) and each living person's last name, picked from the list or typed; a changed last name renames the
+    person in the save, its older copies, the Up to 28 Children and Skin Tones files and every Family History file,
+    only while the game is closed and after a `(before last names)` backup (`docs/LAST_NAMES.md`).
   - **Rename Family...:** renames a family in a closed game's saves (the game must not be running). Pick a save
     slot and type the new name (1 to 1,200 bytes, refused, never cut; a name longer than the save's 19 bytes is
     kept there as its short form and whole in the slot's Names file, `docs/UNICODE_TEXT.md`). It writes the verified
@@ -557,6 +573,7 @@ copies as arguments.
   `native\build_kids.bat` builds `build\vf1kids.dll` (Up to 28 Children) and
   `native\build_logs.bat` builds `build\vf1logs.dll` (the Family History Log) and
   `native\build_revive.bat` builds `build\vf1revive.dll` (Revive a Family Member) and
+  `native\build_last.bat` builds `build\vf1last.dll` (Family Members Have Last Names) and
   `native\build_skin.bat` builds `build\vf1skin.dll` (Skin Tones; its masks are `patcher\payload\SkinMasks`,
   made by `tools\vf1_skin_masks.py`) and
   `native\build_gamelog.bat` builds `build\vf1gamelog.dll` (Keep the Game's Own Log) and
