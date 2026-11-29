@@ -42,6 +42,7 @@ DLLS = {
     "vf1fun": True,      # the Upgrades menu and its pages, messages, the behaviour captions, ...
     "vf1kids": False,    # Up to 28 Children: a sidecar file and its own log only
     "vf1logs": False,    # Family History: the log file (kept in English: the Family Tree Maker reads it)
+    "vf1stats": False,   # Family Statistics: its own text file beside the save (English, as the log it counts)
     "vf1gamelog": False, # Keep the Game's Own Log: the game's own ldwLog.txt lines and one "---- Game started ----" mark
     "vf1revive": False,  # Revive a Family Member: a sidecar file and its own log only (vf1fun shows its page)
     "vf1skin": False,    # Skin Tones: draws the game's own people, a sidecar file and its own log only (vf1fun shows

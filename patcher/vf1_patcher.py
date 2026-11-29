@@ -1702,6 +1702,13 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
             "  Virtual Families 1 Patcher\\Save <N>\\Logs\\Family History\\Family History <k>.txt, one line per event.",
             "  A new family or Start Over in a slot deletes that slot's Save <N> folder, except a Backups folder in it.",
         ]
+    if "FamilyStatistics" in settings:
+        lines += [
+            f"- Only while {settings['FamilyStatistics'].label} is on (vf1stats.dll), at each save, beside the saves:",
+            "  Virtual Families 1 Patcher\\Save <N>\\Statistics\\Family Statistics.txt (the statistics, plain text) and",
+            "  Family Statistics.dat (which family they belong to). A new family's old files are kept there as",
+            "  \"Family Statistics.previous-family-<n>...\" (or \".unreadable-<n>...\" for a state file it could not read).",
+        ]
     lines += [
         "",
         "Shipped beside the patcher, never copied into the game",

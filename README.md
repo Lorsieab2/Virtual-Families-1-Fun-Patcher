@@ -200,6 +200,20 @@ Six settings change the base game on their own (plus the optional ones below):
   DLL, `vf1logs.dll`; every hook is emulated from a live caller. **Not live tested yet** -- see
   `docs/FAMILY_HISTORY.md`.
 
+- **Family Statistics** (a Main Patch, on by default; **requires the Family History Log**): at every save of a
+  family slot, a plain text file beside the save, `Virtual Families 1 Patcher\Save N\Statistics\Family
+  Statistics.txt` -- the Virtual Villagers Fun Patcher's Village Statistics for a family game. Now: the family
+  members at home, the oldest of them, the current generation. Counted from the family's own Family History log:
+  generations begun, babies conceived, babies born (single births, twins, triplets), marriages (remarriages,
+  same-sex marriages), divorces, who joined and how, who left home and why, deaths by cause, the oldest age at
+  death, family members revived, Random Events (Email Events, Popup Events), Roll the Dice and Pick an Event used.
+  Every row counts exactly what it says; what Virtual Families 1 does not record (money earned or spent, careers
+  reached) is left out rather than guessed. The statistics belong to the living family, not to the slot: a new
+  family in the slot (nobody shared with the family recorded at the last save, or the record unreadable) starts
+  new statistics and the old files are moved aside, never deleted; a file open in another program is never
+  replaced; the state file is versioned. Its own DLL, `vf1stats.dll`, holds no game address: `vf1logs.dll` loads it
+  and chains theGameState's Save slot for it. **Not live tested yet** -- see `docs/FAMILY_STATISTICS.md`.
+
 - **Render Unicode with In-Game Fonts** (a Main Patch, on by default): the game types, keeps and shows any
   Unicode text with its own fonts. Typing in the game's own name boxes takes every character the keyboard gives
   (accent keys, dead keys, Alt codes, an input method's text; the stock game drops any SDL text event longer than
@@ -546,6 +560,7 @@ copies as arguments.
   `native\build_skin.bat` builds `build\vf1skin.dll` (Skin Tones; its masks are `patcher\payload\SkinMasks`,
   made by `tools\vf1_skin_masks.py`) and
   `native\build_gamelog.bat` builds `build\vf1gamelog.dll` (Keep the Game's Own Log) and
+  `native\build_stats.bat` builds `build\vf1stats.dll` (Family Statistics) and
   `native\build_text.bat` builds `build\vf1text.dll` (Render Unicode with In-Game Fonts) and
   `build\vf1font.dll` (Use Unicode Font).
   They need Visual Studio's 32-bit C++ tools.

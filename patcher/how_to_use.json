@@ -172,6 +172,16 @@
       ]
     },
     {
+      "ids": ["FamilyStatistics"],
+      "guide": [
+        "Writes a Family Statistics file every time the game saves: Virtual Families 1 Patcher\\Save N\\Statistics\\Family Statistics.txt, beside your saves.",
+        "It shows who is at home now, the oldest of them and the generation, and counts births (twins and triplets), marriages, divorces, who joined or left, deaths by cause and the Random Events.",
+        "The counts come from the Family History log, so it needs the Family History Log patch; events from before the log began are not counted.",
+        "A new family in the same save slot starts new statistics; the old file is kept beside it.",
+        "On by default. Not yet tested in a running game; your save file itself is never changed."
+      ]
+    },
+    {
       "ids": ["Revive"],
       "guide": [
         "Brings back a family member who died: Upgrades, Family page, Revive a Family Member. It costs $25,000, free with Free and Guaranteed Cheats.",
