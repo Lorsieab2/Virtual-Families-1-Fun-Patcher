@@ -113,6 +113,7 @@
    "format": false,
    "where": [
     "native/vf1fun/appearance_page.inc:239",
+    "native/vf1fun/events.inc:107",
     "native/vf1fun/family_page.inc:151",
     "native/vf1fun/family_page.inc:284",
     "native/vf1fun/pages.inc:99",
@@ -124,7 +125,87 @@
     "native/vf1fun/vf1fun.cpp:444",
     "native/vf1fun/vf1fun.cpp:734",
     "native/vf1fun/vf1fun.cpp:829",
-    "native/vf1fun/vf1fun.cpp:941"
+    "native/vf1fun/vf1fun.cpp:947"
+   ]
+  },
+  {
+   "id": "vf1fun.email_event",
+   "english": "Email Event",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/events.inc:48"
+   ]
+  },
+  {
+   "id": "vf1fun.popup_event",
+   "english": "Popup Event",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/events.inc:48"
+   ]
+  },
+  {
+   "id": "vf1fun.the_picked_event_happens_as_soon_as_the_store_closes_if_it_c",
+   "english": "The picked event happens as soon as the store closes, if it can happen now. Price: $%d. If it can't happen now, nothing happens and your money is given back.",
+   "room": 471,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/events.inc:66"
+   ]
+  },
+  {
+   "id": "vf1fun.pick_an_event_costs_d_and_you_don_t_have_enough_money",
+   "english": "Pick an Event costs $%d, and you don't have enough money.",
+   "room": 171,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/events.inc:82"
+   ]
+  },
+  {
+   "id": "vf1fun.s_pick_this_event_for_d_it_happens_as_soon_as_the_store_clos",
+   "english": "%s\n\nPick this event for $%d? It happens as soon as the store closes.",
+   "room": 204,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/events.inc:86"
+   ]
+  },
+  {
+   "id": "vf1fun.pick_an_event",
+   "english": "Pick an Event",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/events.inc:103"
+   ]
+  },
+  {
+   "id": "vf1fun.pick_this_event",
+   "english": "Pick This Event",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/events.inc:106"
+   ]
+  },
+  {
+   "id": "vf1fun.that_event_can_t_happen_right_now_so_nothing_happened_your_d",
+   "english": "That event can't happen right now, so nothing happened. Your $%d was given back.",
+   "room": 240,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/events.inc:134"
    ]
   },
   {
@@ -5458,7 +5539,17 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:870"
+    "native/vf1fun/vf1fun.cpp:873"
+   ]
+  },
+  {
+   "id": "vf1fun.pick_an_event_free",
+   "english": "Pick an Event (free)...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:874"
    ]
   },
   {
@@ -5468,7 +5559,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:876"
+    "native/vf1fun/vf1fun.cpp:880"
    ]
   },
   {
@@ -5478,7 +5569,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:901"
+    "native/vf1fun/vf1fun.cpp:906"
    ]
   },
   {
@@ -5488,7 +5579,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:905"
+    "native/vf1fun/vf1fun.cpp:910"
    ]
   },
   {
@@ -5498,7 +5589,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:908"
+    "native/vf1fun/vf1fun.cpp:913"
    ]
   },
   {
@@ -5508,7 +5599,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:927"
+    "native/vf1fun/vf1fun.cpp:932"
    ]
   },
   {
@@ -5518,7 +5609,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:929"
+    "native/vf1fun/vf1fun.cpp:934"
    ]
   },
   {
@@ -5528,7 +5619,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:930"
+    "native/vf1fun/vf1fun.cpp:935"
    ]
   },
   {
@@ -5538,7 +5629,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:931"
+    "native/vf1fun/vf1fun.cpp:936"
    ]
   },
   {
@@ -5548,7 +5639,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:932"
+    "native/vf1fun/vf1fun.cpp:937"
    ]
   },
   {
@@ -5558,7 +5649,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:933"
+    "native/vf1fun/vf1fun.cpp:938"
    ]
   },
   {
@@ -5568,7 +5659,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:934"
+    "native/vf1fun/vf1fun.cpp:939"
    ]
   },
   {
@@ -5578,7 +5669,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:935"
+    "native/vf1fun/vf1fun.cpp:940"
    ]
   },
   {
@@ -5588,7 +5679,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:936"
+    "native/vf1fun/vf1fun.cpp:941"
    ]
   },
   {
@@ -5598,7 +5689,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:937"
+    "native/vf1fun/vf1fun.cpp:942"
    ]
   },
   {
@@ -5608,7 +5699,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:938"
+    "native/vf1fun/vf1fun.cpp:943"
    ]
   },
   {
@@ -5618,7 +5709,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:939"
+    "native/vf1fun/vf1fun.cpp:944"
    ]
   },
   {
@@ -5628,7 +5719,17 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:940"
+    "native/vf1fun/vf1fun.cpp:945"
+   ]
+  },
+  {
+   "id": "vf1fun.pick_an_event_2_000",
+   "english": "Pick an Event ($2,000)...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:946"
    ]
   },
   {
@@ -5638,7 +5739,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1300"
+    "native/vf1fun/vf1fun.cpp:1306"
    ]
   },
   {
@@ -5648,7 +5749,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1301"
+    "native/vf1fun/vf1fun.cpp:1307"
    ]
   },
   {
@@ -5658,7 +5759,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1340"
+    "native/vf1fun/vf1fun.cpp:1348"
    ]
   },
   {
@@ -5668,7 +5769,7 @@
    "drawn_by_game": true,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1376"
+    "native/vf1fun/vf1fun.cpp:1389"
    ]
   },
   {
