@@ -147,6 +147,18 @@ class MyPicturesTab:
         ttk.Label(right, textvariable=self.info_var, wraplength=640, justify="left",
                   font=self.maker.fonts["text"]).pack(anchor="w", padx=10, pady=(6, 0))
 
+    def watch_tabs(self) -> None:
+        """Refresh when this tab is shown: a picture made on another tab since is the one shown and kept."""
+        self.maker.notebook.bind("<<NotebookTabChanged>>", lambda _e: self._tab_changed(), add="+")
+
+    def _tab_changed(self) -> None:
+        try:
+            shown = self.maker.notebook.select() == str(self.frame)
+        except tk.TclError:
+            return
+        if shown and self.source_var.get() == "tab":
+            self.refresh()
+
     # ---------------------------------------------------------------- the slots
     def game_folder(self) -> Path | None:
         return self.maker.game_folder()

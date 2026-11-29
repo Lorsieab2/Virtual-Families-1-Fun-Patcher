@@ -395,6 +395,17 @@ def test_the_tab(tk_root, modded, tmp_path):
         back = tab.put_back()
         assert back.done == ["Images/birdhStrip1.png"]
         assert pi.decode_png((modded / "Images" / "birdhStrip1.png").read_bytes()) == solid(40, 6, (1, 2, 3, 255))
+        # A picture made on another tab since is the one shown when My pictures is shown again.
+        tab.select_slot("Images/birdhStrip1.png")
+        tab.source_var.set("tab")
+        tab.tab_var.set("Make your own")
+        tab.cell_var.set(tab.cell_box.cget("values")[0])
+        tab.fit_var.set(dict(mp.FITS)["stretch"])
+        maker.shown["custom"] = solid(2, 2, (7, 77, 177, 255))
+        maker.notebook.select(maker.notebook.tabs()[0])
+        maker.notebook.select(str(tab.frame))
+        maker.window.update()
+        assert tab.made is not None and tab.made.pixel(20, 3) == (7, 77, 177, 255)
         tab.select_slot("Images/birdhStrip1.png")
         moved = tab.forget()
         assert moved is not None and mp.REMOVED in moved.parts and mp.library_pictures(tab.library) == {}

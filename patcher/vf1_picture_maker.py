@@ -311,6 +311,7 @@ class PictureMaker:
         vf1_my_pictures_tab.add_tab(self)
         self.my_pictures.fill()
         self.notebook.bind("<<NotebookTabChanged>>", lambda _e: self._all_tab_shown())
+        self.my_pictures.watch_tabs()
         bottom = ttk.Frame(outer)
         bottom.pack(fill="x", pady=(8, 0))
         ttk.Button(bottom, text="Close", command=self.close).pack(side="right")
