@@ -379,6 +379,17 @@ def test_next_generation_carries_the_family_on(tools, tmp_path):
     assert slot.rows()["Generations begun"] == "2"
 
 
+def test_a_long_heir_name_is_matched_whole(tools, tmp_path):
+    long = "A" * 198 + "é" + "B" * 60          # longer than the old 199-byte room, an accent across it
+    slot = Slot(tools, tmp_path / "Save 1")
+    slot.log(1, rec("Birth", 1, "  Child: Kid", "  Born as: Single birth"))
+    assert slot.save(family(tools, (0, (1, 3, 4), 60, "Ann"))) == 1
+    slot.log(1, rec("New Generation", 1, f"  Name: {long}", "  How: Heir (inherited the house)"))
+    assert slot.save(family(tools, (4, (0, 7, 8), 20, long))) == 1
+    assert slot.rows()["Babies born"] == "1"
+    assert slot.rows()["Oldest family member at home"] == f"{long} (20)"
+
+
 def test_an_heir_named_before_the_last_save_is_no_proof(tools, tmp_path):
     slot = Slot(tools, tmp_path / "Save 1")
     slot.log(1, rec("New Generation", 1, "  Name: Cid", "  How: Heir (inherited the house)"))

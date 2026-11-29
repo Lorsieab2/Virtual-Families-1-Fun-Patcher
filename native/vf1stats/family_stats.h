@@ -49,6 +49,7 @@ enum {
 static const unsigned kFsMaxPeople = 30;
 static const unsigned kFsMaxFiles = 4096;
 static const unsigned kFsMaxFileBytes = 64u << 20;
+static const unsigned kFsLine = 4096;    // a log or state line: a whole name (3,603 UTF-8 bytes) and its label
 
 // ---------------------------------------------------------------- small helpers (no C runtime)
 static unsigned FsLen(const char *s) { unsigned n = 0; while (s && s[n]) ++n; return n; }
@@ -59,6 +60,11 @@ static bool FsEq(const char *a, const char *b) {
 static void FsCopy(char *d, const char *s, unsigned cap) {
     unsigned i = 0;
     while (s && s[i] && i + 1 < cap) { d[i] = s[i]; ++i; }
+    // never end inside a UTF-8 character: a cut name is cut where the companion's own text cuts it
+    if (s && s[i] && ((unsigned char)s[i] & 0xC0u) == 0x80u) {
+        while (i > 0 && ((unsigned char)d[i - 1] & 0xC0u) == 0x80u) --i;
+        if (i > 0) --i;
+    }
     if (cap) d[i] = 0;
 }
 static void FsZero(void *p, unsigned n) { volatile unsigned char *d = (volatile unsigned char *)p; for (unsigned i = 0; i < n; ++i) d[i] = 0; }
@@ -230,7 +236,7 @@ static bool FsHex(const char *s, unsigned n, unsigned *v) {
 
 static int FsParseState(const char *text, int game, FsState &st) {
     FsZero(&st, sizeof(st));
-    char line[400];
+    static char line[kFsLine];
     const char *p = text;
     char header[48];
     FsText h; h.Init(header, sizeof(header)); h.S("VF FAMILY STATISTICS v1 game=").U((unsigned)game);
@@ -311,7 +317,7 @@ static bool FsLogRead(const char *root, FsLog &log) {
         char *text = 0; unsigned len = 0;
         if (FsReadFile(path, &text, &len) != FS_READ_OK) return false;
         const char *p = text;
-        char line[400];
+        static char line[kFsLine];
         while (FsLineAt(p, line, sizeof(line))) if (line[0] == '[') { FsCopy(log.first, line, sizeof(log.first)); break; }
         FsFree(text);
     }
@@ -358,7 +364,7 @@ struct FsCounts {
     unsigned arrived; FsList arrivedHow;
     unsigned leftHome; FsList leftHow;
     unsigned deaths; FsList causes;
-    int oldestDeath; char oldestDeathName[200];
+    int oldestDeath; char oldestDeathName[sizeof(((FsPerson *)0)->name)];
     unsigned generations;
     unsigned events, email, popup;
     unsigned revived, rollDice, pickEvent, renamed;
@@ -366,7 +372,7 @@ struct FsCounts {
 
 // One record's lines, read for the rows it adds to.
 static void FsCountRecord(FsCounts &c, const char *kind, const char *when, const char *body) {
-    char line[1200];
+    char line[kFsLine];
     const char *p = body;
     if (FsEq(kind, "Family Tree")) return;                 // backfilled from the save: no event of its own
     if (!c.records) FsCopy(c.firstWhen, when, sizeof(c.firstWhen));
@@ -424,7 +430,8 @@ static void FsCountRecord(FsCounts &c, const char *kind, const char *when, const
     }
     if (FsEq(kind, "Death")) {
         ++c.deaths;
-        char name[200] = "";
+        static char name[sizeof(((FsPerson *)0)->name)];
+        name[0] = 0;
         bool cause = false;
         while (FsLineAt(p, line, sizeof(line))) {
             if (FsStarts(line, "  Name: ")) FsCopy(name, line + 8, sizeof(name));
@@ -461,7 +468,7 @@ static void FsCountRecord(FsCounts &c, const char *kind, const char *when, const
 static bool FsHeirRecord(const char *kind, const char *body, char *name, unsigned cap) {
     bool heir = FsEq(kind, "New Generation"), adopt = FsEq(kind, "Generation");
     if (!heir && !adopt) return false;
-    char line[1200];
+    char line[kFsLine];
     const char *p = body;
     name[0] = 0;
     while (FsLineAt(p, line, sizeof(line))) {
@@ -476,7 +483,7 @@ struct FsScan {
     unsigned total;
     int lastBoundary;
     unsigned heirs;                 // heirs named after `seen` and after the last boundary
-    char heir[kFsHeirs][200];
+    char heir[kFsHeirs][sizeof(((FsPerson *)0)->name)];
 };
 
 // Walks every record, one file at a time. With `c`, counts the records from `start` (a boundary resets the counts:
@@ -485,7 +492,7 @@ struct FsScan {
 static bool FsWalk(const FsLog &log, unsigned start, unsigned seen, FsCounts *c, FsScan &s) {
     FsZero(&s, sizeof(s));
     s.lastBoundary = -1;
-    static char kind[64], when[64], line[1200];
+    static char kind[64], when[64], line[kFsLine];
     for (unsigned f = 1; f <= log.count; ++f) {
         char path[MAX_PATH + 64];
         FsLogPath(log.root, f, path, sizeof(path));

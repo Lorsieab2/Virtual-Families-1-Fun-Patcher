@@ -6,7 +6,8 @@ struct FsPerson {
     int slot;              // household slot 0..29 (a slot never moves while the person lives)
     unsigned fp;           // what a rename does not change (FsFingerprint of sex, head, body); 0 = nothing
     int age;               // in years
-    char name[200];        // the whole name, in UTF-8, as the Family History log writes it
+    char name[3604];       // the whole name, in UTF-8, as the Family History log writes it (a name of up to
+                           // 1,200 stored bytes, each at most three UTF-8 bytes)
 };
 
 struct FsLive {
