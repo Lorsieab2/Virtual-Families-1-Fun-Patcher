@@ -500,6 +500,13 @@ def file_owner(relative) -> tuple[int, str] | None:
             if owner and owner[0] >= 1:
                 return owner[0], "names file"
         return None
+    if parts == [PATCHER_DATA.casefold(), "last names"]:  # vf1last / vf1_last_names: the family's last-name rules
+        m = re.match(r"^Virtual Families(\d+)\.ldw(\.earlier-\d+)?\.dat$", name, re.IGNORECASE)
+        if m:
+            owner = slot_of_save_number(int(m.group(1)))
+            if owner and owner[0] >= 1:
+                return owner[0], "earlier family's last names file" if m.group(2) else "last names file"
+        return None
     if parts == [PATCHER_DATA.casefold(), "outfits"]:    # vf1fun outfits.inc (Fix Vanilla Game Bugs)
         m = _CHILDREN.match(name)
         if m:

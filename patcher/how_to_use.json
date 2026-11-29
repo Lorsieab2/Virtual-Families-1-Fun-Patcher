@@ -185,6 +185,17 @@
       ]
     },
     {
+      "ids": ["LastNames"],
+      "guide": [
+        "Family members get last names. The founder takes the family's name; a married-in spouse and anyone who joins get a random one from the list.",
+        "A baby takes the father's last name, or the mother's, 50:50, or one the family has used: the family's rule, set in the Tools tab's Last Names window.",
+        "Each person can have their own rule for their children; it always wins. Parents whose rules disagree: a coin toss for each child.",
+        "A name you type with a last name in it is kept. A last name is added only when the whole name fits (longer with a Unicode setting on).",
+        "Only people named from now on. Give the rest one in the Last Names window.",
+        "On by default. Not yet tested in a running game."
+      ]
+    },
+    {
       "ids": ["SkinTones"],
       "guide": [
         "Gives everyone in the family a skin tone, drawn in the game: one of ten, S1 Porcelain to S10 Ebony, or Game's own, the game's own skin.",
@@ -525,6 +536,16 @@
         "Your saves are backed up first, as \"Backup <date> (before speed change)\". Like every backup, its families are Paused, so restoring it brings a family back Paused.",
         "Time Controls' Slow, Fast, 5x and 10x are not offered: the game never keeps them in a save and loads every family at Normal or Paused.",
         "A save at any other speed is shown but not changed here; change it in the game instead."
+      ]
+    },
+    "last_names": {
+      "title": "Last Names",
+      "guide": [
+        "The family's rule for its babies' last names, each person's own rule for their children, and each living person's last name.",
+        "Pick the save folder and the family. Choose the rule, pick a last name from the list or type one for anyone, then Save.",
+        "A changed last name renames that person in the save and in every Family History log. Quit the game first.",
+        "Your saves are backed up first, as \"Backup <date> (before last names)\", so it can be undone with Restore Saves.",
+        "Only the living are renamed; anyone who died keeps the name they had."
       ]
     },
     "revive_backfill": {

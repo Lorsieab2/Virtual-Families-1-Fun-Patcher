@@ -1,0 +1,496 @@
+"""Family Members Have Last Names (patcher/vf1_last_names.py): the rules, the save's Last Names file, the list, and
+the Last Names window's renames in the save and in every log. Every test works on a save folder built in tmp_path
+with a fake process list; no real save, game or process is touched. The DLL's own code is run in
+tests/test_last_names_dll.py."""
+from __future__ import annotations
+
+import struct
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+import vf1_copy_slot as cs
+import vf1_genealogy as gen
+import vf1_last_names as ln
+import vf1_names
+import vf1_save as vs
+import vf1_save_backup as sb
+import vf1_text
+from conftest import ROOT
+
+NOW = datetime(2026, 11, 29, 12, 30, 5)
+
+
+class Processes:
+    def __init__(self, *answers):
+        self.answers = list(answers) or [[]]
+        self.calls = 0
+
+    def find(self, exe_name):
+        self.calls += 1
+        return self.answers[min(self.calls - 1, len(self.answers) - 1)]
+
+
+# ---------------------------------------------------------------------------------------------- the list
+def test_the_list_is_the_owners_101_and_the_virtual_villagers_50():
+    assert len(ln.OWNER_NAMES) == 101 and len(set(ln.OWNER_NAMES)) == 101
+    assert ln.OWNER_NAMES[0] == "Humphrey" and "Calpurnica" in ln.OWNER_NAMES and "Campagnia" in ln.OWNER_NAMES
+    assert len(ln.VV_NAMES) == 50 and ln.VV_NAMES[0] == "Akikai" and ln.VV_NAMES[-1] == "Wikimak"
+    assert ln.POOL == ln.OWNER_NAMES + ln.VV_NAMES and len(set(ln.POOL)) == 151
+    assert all(n.isascii() and " " not in n for n in ln.POOL)
+
+
+def test_the_dlls_list_is_up_to_date():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("pool", ROOT / "scripts" / "build_vf1_last_names_pool.py")
+    pool = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(pool)
+    assert (ROOT / "native" / "vf1last" / "vf1last_pool.h").read_text(encoding="utf-8") == pool.header_text(), \
+        "run python scripts/build_vf1_last_names_pool.py"
+
+
+# ---------------------------------------------------------------------------------------------- the name rule
+@pytest.mark.parametrize("name, known, last", [
+    ("Ann", (), ""),                                   # one word: no last name
+    ("Ann Hopkins", (), "Hopkins"),
+    ("Bob Smith III", (), "Smith"),                    # a trailing numeral is passed over
+    ("Mary Ann Smith", (), "Smith"),
+    ("Ann Van Dyke", ("Van Dyke",), "Van Dyke"),       # a known last name of several words
+    ("Ann Van Dyke", (), "Dyke"),
+    ("Zoë 日本", (), "日本"),
+    ("  Ann   Hopkins  ", (), "Hopkins"),
+])
+def test_the_last_name_a_name_carries(name, known, last):
+    assert ln.last_of(name, known) == last
+
+
+def test_a_name_with_more_than_one_word_and_a_short_form_are_kept():
+    assert not ln.has_last_name("Ann") and ln.has_last_name("Mary Jane")
+    assert ln.has_last_name("Bartholomew..."), "a short form whose whole name is not known"
+
+
+@pytest.mark.parametrize("name, last, out", [
+    ("Ann", "Hopkins", "Ann Hopkins"),
+    ("Ann Hopkins", "Smith", "Ann Smith"),
+    ("Bob Smith III", "Jones", "Bob Jones III"),
+    ("Ann Hopkins", "", "Ann"),
+    ("Ann Van Dyke", "Quinn", "Ann Van Quinn"),
+])
+def test_with_last_replaces_the_last_name(name, last, out):
+    assert ln.with_last(name, last) == out
+    assert ln.with_last("Ann Van Dyke", "Quinn", ("Van Dyke",)) == "Ann Quinn"
+
+
+def test_a_last_name_is_added_only_when_the_whole_name_fits():
+    assert ln.appended("Ann", "Hopkins", long_names=False) == "Ann Hopkins"
+    assert ln.appended("Bartholomew", "Featherstonehaugh", long_names=False) is None      # 29 bytes > 18
+    assert ln.appended("Bartholomew", "Featherstonehaugh", long_names=True) == "Bartholomew Featherstonehaugh"
+    assert ln.appended("W" * 14, "Lee", long_names=False) == "W" * 14 + " Lee"            # exactly 18
+    assert ln.appended("W" * 15, "Lee", long_names=False) is None
+    assert ln.ROOM == 18, "what the game keeps of a name typed in its boxes (GetText(.., 0x13))"
+    assert ln.appended("A" * 1190, "Featherstone", long_names=True) is None              # past the one limit
+    assert ln.appended("\u65e5" * 4, "Lee", long_names=False) == "\u65e5" * 4 + " Lee"     # 12 + 4 bytes as stored
+    assert ln.appended("\u65e5" * 5, "Lee", long_names=False) is None                     # 15 + 4
+    assert ln.appended("Ann", "", long_names=True) is None
+
+
+# ---------------------------------------------------------------------------------------------- the rules
+def coin(*answers):
+    seq = list(answers)
+    return lambda: seq.pop(0)
+
+
+def test_a_persons_own_rule_always_wins_over_the_familys():
+    assert ln.decide("mother", None, "father") == "mother"
+    assert ln.decide(None, "list", "village") == "list"
+    assert ln.decide("random", "random", "father") == "random"
+
+
+def test_parents_whose_own_rules_disagree_toss_a_coin_for_each_child():
+    assert ln.decide("father", "mother", "village", coin(True)) == "father"
+    assert ln.decide("father", "mother", "village", coin(False)) == "mother"
+
+
+def test_without_own_rules_the_familys_and_without_one_from_the_father():
+    assert ln.decide(None, None, "mother") == "mother"
+    assert ln.decide(None, None, None) == "father" == ln.DEFAULT_RULE
+
+
+def test_from_the_father_and_from_the_mother_never_fall_back_to_the_other_parent():
+    assert ln.child_last_name("father", "Bob Hunter", "Ann Hopkins", "Hopkins") == "Hunter"
+    assert ln.child_last_name("mother", "Bob Hunter", "Ann Hopkins", "Hopkins") == "Hopkins"
+    assert ln.child_last_name("father", "Bob", "Ann Hopkins", "Hopkins") == "", "a known father with none: none"
+    assert ln.child_last_name("mother", "Bob Hunter", "Ann", "Hopkins") == ""
+    assert ln.child_last_name("father", None, "Ann Quinn", "Hopkins") == "Quinn", "an unknown father: the mother's"
+    assert ln.child_last_name("mother", "Bob Hunter", None, "Hopkins") == "Hunter"
+
+
+def test_fifty_fifty_takes_the_other_parent_when_the_coins_has_none():
+    assert ln.child_last_name("random", "Bob Hunter", "Ann Hopkins", "X", coin=coin(True)) == "Hunter"
+    assert ln.child_last_name("random", "Bob Hunter", "Ann Hopkins", "X", coin=coin(False)) == "Hopkins"
+    assert ln.child_last_name("random", "Bob", "Ann Hopkins", "X", coin=coin(True)) == "Hopkins"
+    assert ln.child_last_name("random", "Bob", "Ann", "X", coin=coin(True)) == ""
+    assert ln.child_last_name("random", None, "Ann Quinn", "X", coin=coin(True)) == "Quinn"
+
+
+def test_random_from_the_list_and_from_ever_used_names():
+    picked = []
+    draw = lambda names: (picked.append(list(names)), names[-1])[1]  # noqa: E731
+    assert ln.child_last_name("list", "Bob Hunter", "Ann Hopkins", "X", draw=draw) == ln.POOL[-1]
+    assert picked[-1] == list(ln.POOL)
+    assert ln.child_last_name("village", "Bob", "Ann", "X", draw=draw, used=["Hopkins", "Quinn", "Hopkins"]) == "Quinn"
+    assert picked[-1] == ["Hopkins", "Quinn"], "every ever-used name once, each as likely"
+    assert ln.child_last_name("village", "Bob", "Ann", "X", draw=draw, used=[]) == ln.POOL[-1], "none used: the list"
+
+
+# ---------------------------------------------------------------------------------------------- the file
+def test_the_file_reads_back_as_written(tmp_path):
+    rec = ln.Record("mother", {("Ann Hopkins", 3, 4, 1): "list", ("Bob Hunter", 7, 8, 0): "village"},
+                    ["Hopkins", "Hunter"], [])
+    path = ln.write(tmp_path, 2, rec)
+    assert path == tmp_path / "Virtual Families 1 Patcher Data" / "Last Names" / "Virtual Families2.ldw.dat"
+    assert path.read_text(encoding="utf-8") == (
+        "VF1 LAST NAMES v1\nrule\tmother\nperson\tAnn Hopkins\t3\t4\tF\tlist\nperson\tBob Hunter\t7\t8\tM\tvillage\n"
+        "used\tHopkins\nused\tHunter\n")
+    back = ln.read(tmp_path, 2)
+    assert (back.rule, back.own, back.used) == (rec.rule, rec.own, rec.used)
+    assert [p.name for p in path.parent.iterdir()] == [path.name], "no temporary file left"
+
+
+def test_no_file_is_no_rule_so_from_the_father(tmp_path):
+    rec = ln.read(tmp_path, 1)
+    assert rec.rule is None and rec.family_rule == "father" and not rec.own and not rec.used
+
+
+def test_used_names_only_ever_grow(tmp_path):
+    ln.write(tmp_path, 1, ln.Record(None, {}, ["Hopkins"], []))
+    path = ln.record_path(tmp_path, 1)
+    path.write_text(path.read_text(encoding="utf-8") + "used\tQuinn\n", encoding="utf-8")   # the game added one
+    ln.write(tmp_path, 1, ln.Record("random", {}, ["Hopkins", "Lee"], []))
+    assert ln.read(tmp_path, 1).used == ["Hopkins", "Quinn", "Lee"]
+
+
+def test_lines_it_does_not_know_are_kept_and_disagreeing_lines_give_no_own_rule(tmp_path):
+    path = ln.record_path(tmp_path, 3)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"VF1 LAST NAMES v1\r\nfuture\tthing\r\nperson\tAnn\t3\t4\tF\tfather\r\n"
+                     b"person\tAnn\t3\t4\tF\tmother\r\nperson\tCid\t1\t2\tM\tnonsense\r\nrule\tlist\r\n")
+    rec = ln.read(tmp_path, 3)
+    assert rec.own == {} and rec.rule is None, "a family rule is never 'list'; a person's two rules disagree"
+    assert "future\tthing" in rec.other and "person\tCid\t1\t2\tM\tnonsense" in rec.other
+    ln.write(tmp_path, 3, rec)
+    assert "future\tthing\n" in path.read_text(encoding="utf-8")
+
+
+def test_a_file_that_is_not_a_last_names_file_is_left_alone(tmp_path):
+    path = ln.record_path(tmp_path, 4)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"something else\n")
+    with pytest.raises(ln.RecordError):
+        ln.read(tmp_path, 4)
+    with pytest.raises(ln.RecordError):
+        ln.write(tmp_path, 4, ln.Record("father"))
+    assert path.read_bytes() == b"something else\n"
+
+
+def test_the_file_belongs_to_its_slot_and_copy_player_slot_carries_it(tmp_path):
+    rel = Path(vs.PATCHER_DATA) / "Last Names" / "Virtual Families3.ldw.dat"
+    assert vs.file_owner(rel) == (3, "last names file")
+    assert vs.file_owner(Path(vs.PATCHER_DATA) / "Last Names" / "Virtual Families23.ldw.dat") == (3, "last names file")
+    ln.write(tmp_path, 3, ln.Record("mother"))
+    (tmp_path / "Virtual Families3.ldw").write_bytes(b"x")
+    assert rel in cs.slot_files(tmp_path, 3)
+    import vf1_move_slot as ms
+    assert rel in ms.slot_everything(tmp_path, 3), "Move and Delete Player Slot take it with the slot"
+    assert cs._renumber(rel.name, 3, 5) == "Virtual Families5.ldw.dat"
+    earlier = Path(vs.PATCHER_DATA) / "Last Names" / "Virtual Families3.ldw.earlier-1.dat"
+    (tmp_path / earlier).write_bytes(b"VF1 LAST NAMES v1\n")
+    assert earlier in cs.slot_files(tmp_path, 3), "an earlier family's file goes with the slot too"
+    assert vs.file_owner(earlier) == (3, "earlier family's last names file")
+    assert sb.file_slot(rel) == 3, "Back Up Saves and Restore Saves take it with the slot"
+
+
+# ---------------------------------------------------------------------------------------------- a save to rename
+HEADER = 24
+
+
+def payload_offset(gs: int) -> int:
+    return HEADER + gs - vs.GS_BASE
+
+
+def put_villager(buf, slot, name, sex, head, body, years, *, present=1, health=90, parents=(b"", 0, 0, b"", 0, 0),
+                 pending=(b"", 0, 0)):
+    at = payload_offset(vs.GS_VILLAGERS) + slot * vs.VILLAGER_RECORD
+    buf[at] = present
+    bio = at + 8
+    struct.pack_into("<ii", buf, bio, years * 20, sex)
+    buf[bio + 0x10:bio + 0x2C] = vf1_text.encode(name).ljust(0x1C, b"\0")
+    struct.pack_into("<ii", buf, bio + 0x2C, head, body)
+    buf[bio + 0x34:bio + 0x4E] = parents[0].ljust(0x1A, b"\0")
+    buf[bio + 0x4E:bio + 0x68] = parents[3].ljust(0x1A, b"\0")
+    struct.pack_into("<4i", buf, bio + 0x68, parents[1], parents[2], parents[4], parents[5])
+    buf[bio + 0x7C:bio + 0x98] = pending[0].ljust(0x1C, b"\0")
+    struct.pack_into("<ii", buf, bio + 0x98, pending[2], pending[1])
+    struct.pack_into("<ii", buf, at + 0xA8 + 0xC, health, -1)
+
+
+def put_peep(buf, record, which, name, sex, head, body, slot):
+    at = payload_offset(vs.GS_FAMILY_TREE) + record * vs.FAMILY_RECORD
+    buf[at] = 1
+    peep = at + (4 if which == 0 else 0xDC if which == 1 else 0x1B8 + (which - 2) * vs.PEEP_RECORD)
+    buf[peep:peep + 0x1A] = vf1_text.encode(name).ljust(0x1A, b"\0")
+    buf[peep + 0x1A] = 1
+    struct.pack_into("<iiii", buf, peep + 0x1C, sex, head, body, slot)
+    if which >= 2:
+        struct.pack_into("<i", buf, at + 0x1B4, max(struct.unpack_from("<i", buf, at + 0x1B4)[0], which - 1))
+
+
+def family_save(family="Hopkins") -> bytearray:
+    """Ann Hopkins (founder, 30) married to Bob (31); their children Cid (8) and Dee (6, Dee's mother pregnant by Bob is
+    not modelled); a dead Eve (Ann's mother, generation 1 has her)."""
+    buf = bytearray(b"ldwg" + struct.pack("<IqII", 1700000000, 1700000000, vs.PAYLOAD_SIZE, 0)
+                    + bytes(vs.PAYLOAD_SIZE))
+    fam = payload_offset(vs.GS_FAMILY_NAME)
+    buf[fam:fam + 0x1C] = family.encode().ljust(0x1C, b"\0")
+    put_villager(buf, 0, "Ann", 1, 3, 4, 30, pending=(b"Bob", 7, 8))
+    put_villager(buf, 1, "Bob", 0, 7, 8, 31)
+    put_villager(buf, 2, "Cid", 0, 11, 12, 8, parents=(b"Bob", 7, 8, b"Ann", 3, 4))
+    put_villager(buf, 3, "Dee", 1, 13, 14, 6, parents=(b"Joey", 7, 8, b"Ann", 3, 4))
+    put_villager(buf, 4, "Eve", 1, 3, 4, 70, health=0)
+    put_peep(buf, 0, 0, "Ann", 1, 3, 4, 0)
+    put_peep(buf, 0, 1, "Bob", 0, 7, 8, 1)
+    put_peep(buf, 0, 2, "Cid", 0, 11, 12, 2)
+    put_peep(buf, 0, 3, "Dee", 1, 13, 14, 3)
+    return buf
+
+
+HISTORY = (
+    "Family: Hopkins (Save 1)\r\n"
+    "[2026-11-01 10:00:00] Marriage 1\r\n  Family member: Ann\r\n    Age: 26\r\n    Sex: Female\r\n    Head: 3\r\n"
+    "    Body: 4\r\n  Married: Bob\r\n    Age: 27\r\n    Sex: Male\r\n    Head: 7\r\n    Body: 8\r\n"
+    "  Current spouse of Ann: Bob\r\n  Generation: 1\r\n\r\n"
+    "[2026-11-01 11:00:00] Birth 1\r\n  Child: Cid\r\n    Sex: Male\r\n    Head: 11\r\n    Body: 12\r\n"
+    "  Mother: Ann\r\n    Head: 3\r\n    Body: 4\r\n  Father: Bob\r\n    Head: 7\r\n    Body: 8\r\n"
+    "  Born as: Single birth\r\n  Generation: 1\r\n\r\n"
+    "[2026-11-01 12:00:00] Death 1\r\n  Name: Bob\r\n  Age at death: 80\r\n  Sex: Male\r\n  Head: 9\r\n  Body: 9\r\n"
+    "  Family role: Grandparent\r\n  Generation: 1\r\n\r\n"
+)
+
+
+@pytest.fixture
+def folder(tmp_path):
+    where = tmp_path / "Documents" / "LDW" / "Virtual Families - Modded"
+    where.mkdir(parents=True)
+    (where / "Virtual Families1.ldw").write_bytes(bytes(family_save()))
+    (where / "Virtual Families21.ldw").write_bytes(bytes(family_save()))
+    hist = where / "Virtual Families 1 Patcher" / "Save 1" / "Logs" / "Family History"
+    hist.mkdir(parents=True)
+    (hist / "Family History 1.txt").write_bytes(HISTORY.encode("utf-8"))
+    return where
+
+
+def key(name, head, body, sex):
+    return (name, head, body, sex)
+
+
+def test_the_living_family_members_are_listed_oldest_first(folder):
+    people = ln.family_members(folder, 1)
+    assert [(m.name, m.years) for m in people] == [("Bob", 31), ("Ann", 30), ("Cid", 8), ("Dee", 6)], "Eve is dead"
+    assert ln.family_name(folder, 1) == "Hopkins"
+
+
+def test_a_rename_reaches_every_field_that_names_the_person(folder):
+    data = (folder / "Virtual Families1.ldw").read_bytes()
+    out, n = ln.rename_save(data, {key("Bob", 7, 8, 0): "Bob Hunter"}, lambda s: s)
+    save = vs.parse_save(out)
+    assert save.villagers[1].name == "Bob Hunter"
+    assert save.villagers[2].parent1_name == "Bob Hunter", "his son's father"
+    assert save.villagers[3].parent1_name == "Joey", "the game's natural-birth 'Joey' is nobody"
+    assert save.villagers[0].pending_father_name == "Bob Hunter", "the father of the baby she carries"
+    assert save.family_records[0].parent2.name == "Bob Hunter"
+    assert save.family_records[0].parent1.name == "Ann" and save.villagers[0].name == "Ann"
+    assert n == 4
+    differ = [i for i in range(len(data)) if data[i] != out[i]]
+    assert len(differ) <= 4 * len(" Hunter"), "nothing else changes"
+
+
+def test_a_namesake_with_other_looks_keeps_their_name(folder):
+    data = (folder / "Virtual Families1.ldw").read_bytes()
+    out, _n = ln.rename_save(data, {key("Bob", 7, 9, 0): "Bob Hunter"}, lambda s: s)
+    assert out == data
+
+
+def test_the_logs_follow_the_person_by_name_and_looks(folder):
+    text = HISTORY
+    out = ln.rename_log(text, {key("Bob", 7, 8, 0): "Bob Hunter"}, lambda s: s, {})
+    assert "  Married: Bob Hunter\r\n" in out and "  Father: Bob Hunter\r\n" in out
+    assert "  Name: Bob\r\n" in out, "the dead grandfather Bob (other looks) keeps his name"
+    assert "  Current spouse of Ann: Bob\r\n" in out, "a line without looks: only a name nobody else has"
+    out = ln.rename_log(text, {key("Ann", 3, 4, 1): "Ann Hopkins"}, lambda s: s, {"Ann": "Ann Hopkins"})
+    assert "  Family member: Ann Hopkins\r\n" in out and "  Mother: Ann Hopkins\r\n" in out
+    assert "  Current spouse of Ann Hopkins: Bob\r\n" in out
+    assert out.startswith("Family: Hopkins (Save 1)\r\n")
+
+
+def test_giving_last_names_renames_the_living_in_the_save_and_every_log(folder):
+    before = (folder / "Virtual Families1.ldw").read_bytes()
+    result = ln.give_last_names(folder, 1, {key("Ann", 3, 4, 1): "Ann Hopkins", key("Cid", 11, 12, 0): "Cid Hopkins"},
+                                rule="mother", own={key("Ann", 3, 4, 1): "list"}, processes=Processes(), now=NOW)
+    save = vs.read_save(folder / "Virtual Families1.ldw")
+    assert [v.name for v in save.villagers[:5]] == ["Ann Hopkins", "Bob", "Cid Hopkins", "Dee", "Eve"]
+    assert save.villagers[3].parent2_name == "Ann Hopkins"
+    assert [p.name for p in [save.family_records[0].parent1, *save.family_records[0].children]] == \
+        ["Ann Hopkins", "Cid Hopkins", "Dee"]
+    assert vs.read_save(folder / "Virtual Families21.ldw").villagers[0].name == "Ann Hopkins", "the older copy too"
+    log = (folder / "Virtual Families 1 Patcher" / "Save 1" / "Logs" / "Family History" / "Family History 1.txt")
+    text = log.read_bytes().decode("utf-8")
+    assert "  Child: Cid Hopkins\r\n" in text and "  Mother: Ann Hopkins\r\n" in text
+    rec = ln.read(folder, 1)
+    assert rec.rule == "mother" and rec.own == {key("Ann Hopkins", 3, 4, 1): "list"}, "her own rule follows her"
+    assert "Hopkins" in rec.used
+    backups = sb.list_backups(folder)
+    assert len(backups) == 1 and backups[0].before_last_names and "(before last names)" in backups[0].label
+    assert (backups[0].path / "Virtual Families1.ldw").read_bytes() == before
+    assert set(result.renamed.values()) == {"Ann Hopkins", "Cid Hopkins"}
+
+
+def test_only_rules_need_no_backup_and_change_no_save(folder):
+    before = (folder / "Virtual Families1.ldw").read_bytes()
+    ln.give_last_names(folder, 1, {}, rule="random", own={key("Bob", 7, 8, 0): "village"}, processes=Processes(),
+                       now=NOW)
+    assert (folder / "Virtual Families1.ldw").read_bytes() == before and not sb.list_backups(folder)
+    rec = ln.read(folder, 1)
+    assert rec.rule == "random" and rec.own == {key("Bob", 7, 8, 0): "village"}
+    ln.give_last_names(folder, 1, {}, own={key("Bob", 7, 8, 0): ""}, processes=Processes(), now=NOW)
+    assert ln.read(folder, 1).own == {}, "Use the family's rule takes the line away"
+
+
+def test_a_long_name_keeps_its_short_form_in_the_save_and_the_whole_name_in_the_names_file(folder):
+    whole = "Bob Featherstonehaughs"
+    ln.give_last_names(folder, 1, {key("Bob", 7, 8, 0): whole}, processes=Processes(), now=NOW)
+    raw = vs.read_save(folder / "Virtual Families1.ldw", whole_names=False)
+    assert raw.villagers[1].name.endswith("...") and len(vf1_text.encode(raw.villagers[1].name)) <= ln.ROOM
+    assert vs.read_save(folder / "Virtual Families1.ldw").villagers[1].name == whole
+    assert vf1_names.read_slot(folder, 1)[0].full == whole
+
+
+def test_the_up_to_28_children_and_skin_tones_files_follow_and_are_re_matched(folder):
+    save = (folder / "Virtual Families1.ldw").read_bytes()
+    kids = gen.make_children_sidecar(save, 1, 0, 1, [gen.ExtraChild(5, 0, "alive", 21, 22, 40, "Gus")])
+    side = folder / gen.CHILDREN_FOLDER
+    side.mkdir(parents=True, exist_ok=True)
+    (side / "Virtual Families1.ldw.dat").write_bytes(kids)
+    buf = bytearray(family_save())
+    put_villager(buf, 5, "Gus", 0, 21, 22, 2)
+    (folder / "Virtual Families1.ldw").write_bytes(bytes(buf))
+    kids = gen.make_children_sidecar(bytes(buf), 1, 0, 1, [gen.ExtraChild(5, 0, "alive", 21, 22, 40, "Gus")])
+    (side / "Virtual Families1.ldw.dat").write_bytes(kids)
+    ln.give_last_names(folder, 1, {key("Gus", 21, 22, 0): "Gus Hopkins"}, processes=Processes(), now=NOW)
+    after = (folder / "Virtual Families1.ldw").read_bytes()
+    back = gen.read_children_sidecar((side / "Virtual Families1.ldw.dat").read_bytes())
+    assert back.children[0].name == "Gus Hopkins" and (back.save_hash, back.save_size) == (gen.fnv1a64(after), len(after))
+
+
+def test_refused_while_the_game_runs(folder):
+    before = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    with pytest.raises(ln.LastNamesError, match="running"):
+        ln.give_last_names(folder, 1, {key("Ann", 3, 4, 1): "Ann Hopkins"}, processes=Processes(["x"]), now=NOW)
+    assert {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()} == before
+
+
+def test_only_the_living_can_be_renamed(folder):
+    with pytest.raises(ln.LastNamesError, match="not a living member"):
+        ln.give_last_names(folder, 1, {key("Eve", 3, 4, 1): "Eve Hopkins"}, processes=Processes(), now=NOW)
+
+
+def test_nothing_to_do_is_said(folder):
+    with pytest.raises(ln.NothingToDo):
+        ln.plan(folder, 1, {key("Ann", 3, 4, 1): "Ann"})
+
+
+def test_a_failure_part_way_puts_every_file_back(folder, monkeypatch):
+    import vf1_rename_family as rf
+    before = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    real = rf._write_atomically
+    calls = []
+
+    def failing(path, data):
+        calls.append(path)
+        if len(calls) == 2:
+            raise OSError("disk full")
+        real(path, data)
+    monkeypatch.setattr(rf, "_write_atomically", failing)
+    with pytest.raises(ln.LastNamesError, match="put back"):
+        ln.give_last_names(folder, 1, {key("Ann", 3, 4, 1): "Ann Hopkins"}, processes=Processes(), now=NOW)
+    after = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file() and sb.BACKUPS_FOLDER not in p.parts}
+    assert after == {p: b for p, b in before.items()}
+
+
+# ---------------------------------------------------------------------------------------------- the companion's loader
+def test_vf1fun_loads_it_after_up_to_28_children_and_before_the_log():
+    cpp = (ROOT / "native" / "vf1fun" / "vf1fun.cpp").read_text(encoding="utf-8")
+    start = cpp[cpp.index("extern \"C\" __declspec(dllexport) void __cdecl VF1Fun_Startup()"):]
+    assert start.index("LoadKidsCompanion();") < start.index("LoadLastNamesCompanion();") < \
+        start.index("LoadLogsCompanion();") < start.index("LoadReviveCompanion();") < start.index("LoadSkinCompanion();")
+    assert 'SettingOn(L"LastNames", false)' in start
+    family = (ROOT / "native" / "vf1fun" / "family.inc").read_text(encoding="utf-8")
+    spawn = family[family.index("static const wchar_t *SpawnChild("):family.index("static const wchar_t *AdoptOutsideChild(")]
+    assert spawn.index("AddOffspring(") < spawn.index("GiveLastName(slot, LAST_BORN, a, b);") < spawn.index("LogFamilyEvent(")
+    adopt = family[family.index("static const wchar_t *AdoptOutsideChild("):]
+    assert adopt.index("AddOffspring(") < adopt.index("GiveLastName(slot, LAST_ARRIVED);") < adopt.index("LogFamilyEvent(")
+    wedding = family[family.index("static void SameGenderWedding("):]
+    assert wedding.index("GiveLastName(candidate, LAST_SPOUSE);") < wedding.index("UpdateParents(FamilyTree, a, b);")
+
+
+def test_the_manifest_row_installs_the_dll_and_names_its_dependencies():
+    import json
+    m = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
+    row = next(s for s in m["settings"] if s["id"] == "LastNames")
+    assert row["label"] == "Family Members Have Last Names" and row["default"] is True and row["category"] == "main"
+    assert row["files"] == [{"source": "vf1last.dll", "target": "Virtual Families 1 Patcher Files/vf1last.dll"}]
+    assert "**Needs no other patch" in row["description"]
+
+
+# ---------------------------------------------------------------------------------------------- the window
+from test_tools_tab import NoProcesses, app, documents, save, text_of, tk_root  # noqa: E402,F401
+
+
+def test_the_last_names_window_is_on_the_tools_tab_with_a_question_mark(app):
+    tools = app.root.nametowidget(app.sections.tabs()[1])
+    assert "Last Names..." in text_of(tools) and "last_names" in app.help_keys
+
+
+def test_the_window_sets_the_rules_and_renames_after_asking(app, save, monkeypatch):
+    import vf1_patcher_gui as gui
+    from test_rename_family import options_bytes
+    (save / "Virtual Families1.ldw").write_bytes(bytes(family_save()))
+    (save / "Virtual Families0.ldw").write_bytes(options_bytes(["Hopkins", "", "", "", ""]))
+    asked = []
+    monkeypatch.setattr(gui.messagebox, "askyesno", lambda *a, **k: asked.append(a) or True)
+    monkeypatch.setattr(ln.save_backup, "WindowsProcesses", NoProcesses)
+    dialog = app._show_last_names_dialog(app._save_folders()[1])
+    assert dialog._vf1_rule_var.get() == "From the father", "no file yet: the default"
+    rows = dialog._vf1_rows["rows"]
+    assert [m.name for m, *_ in rows] == ["Bob", "Ann", "Cid", "Dee"]
+    texts = text_of(dialog)
+    assert "Bob (31, male)" in texts and "Dee (6, female)" in texts
+    dialog._vf1_rule_var.set("50:50")
+    member, last_var, own_var, _known = rows[1]
+    own_var.set("Random from the list")
+    dialog._vf1_start()
+    assert not asked and ln.read(save, 1).rule == "random" and ln.read(save, 1).own == {member.key: "list"}
+    assert dialog._vf1_rule_var.get() == "50:50", "read back after the save"
+    member, last_var, own_var, _known = dialog._vf1_rows["rows"][1]       # the rows are made again
+    assert own_var.get() == "Random from the list"
+    last_var.set("Hopkins")
+    assert dialog._vf1_problem_var.get() == "" and str(dialog._vf1_save_button.cget("state")) == "normal"
+    dialog._vf1_start()
+    assert len(asked) == 1 and "Ann -> Ann Hopkins" in asked[0][1]
+    assert vs.read_save(save / "Virtual Families1.ldw").villagers[0].name == "Ann Hopkins"
+    assert ln.read(save, 1).own == {("Ann Hopkins", 3, 4, 1): "list"}
+    assert app.shown[-1][0] == "showinfo" and "Backup:" in app.shown[-1][1][1]
+    assert [m.name for m, *_ in dialog._vf1_rows["rows"]][1] == "Ann Hopkins", "the window shows the new name"
+    dialog._vf1_rows["rows"][0][1].set("X" * 1300)
+    assert "too long" in dialog._vf1_problem_var.get() and str(dialog._vf1_save_button.cget("state")) == "disabled"
+    dialog.destroy()
