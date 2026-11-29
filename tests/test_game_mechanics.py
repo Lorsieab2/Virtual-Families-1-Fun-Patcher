@@ -253,7 +253,7 @@ def test_every_named_setting_is_the_manifests_label_and_default():
 def test_every_patcher_line_names_its_setting_and_is_verified():
     named = [f"({gm.setting(k)}" for k in gm.PATCH_SETTINGS] + [f"; {gm.setting('SpecialUpgrades')})"]
     lines = patched()
-    assert len(lines) == 80
+    assert len(lines) == 90                           # 80, and the ten Difficulty Sliders
     for fact in lines:
         assert fact.text.startswith(gm.PATCHER_PREFIX), fact.text
         assert any(n in fact.text for n in named), fact.text
@@ -821,3 +821,21 @@ def test_the_free_cheats_need_their_setting():
     assert gm.setting("FleaMarket") == "Flea Market, off by default"
     pin(gm.STORE, "Get for free button gives the item at no cost only with Free and Guaranteed Cheats")
     pin(gm.CLOTHING, "(Free and Guaranteed Cheats, off by default)", "Clothing and Hairstyles")
+
+
+def test_the_difficulty_sliders_group_names_each_slider_once_in_plain_words():
+    import vf1_sliders as sl
+    lines = patched(gm.PATCHER_SLIDERS)
+    assert len(lines) == len(sl.SLIDERS) == 10
+    for slider in sl.SLIDERS:
+        assert gm.PATCH_SETTINGS[slider.setting_id] == (slider.name, False)
+        hits = [f for f in lines if f.text.startswith(f"{gm.PATCHER_PREFIX} ({gm.setting(slider.setting_id)}):")]
+        assert len(hits) == 1, slider.setting_id
+        owners = f"Owner's Defaults: {slider.owners_default}{'%' if slider.percent else ''}"
+        assert owners + "." in hits[0].text or owners + " (" in hits[0].text, hits[0].text
+    # the owner's rule: the sliders stack with the cheats and the purchases
+    pin(gm.PATCHER_SLIDERS, "every price in the Upgrades menu", "Bring Back to Life", "what is free stays free")
+    pin(gm.PATCHER_SLIDERS, "+ 100 and + 10,000 buttons", "No Food, Max and Set food to")
+    intro = [f for f in FACTS if f.group == gm.PATCHER_SLIDERS and gm.PATCHER_PREFIX not in f.text]
+    assert len(intro) == 1 and "never instead of them" in intro[0].text
+    assert gm.GROUPS.index(gm.PATCHER_SLIDERS) == gm.GROUPS.index(gm.PATCHER_MENU) + 1

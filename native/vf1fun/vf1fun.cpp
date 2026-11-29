@@ -301,6 +301,13 @@ static void HideWithoutFreeCheats(HWND dlg, int id) {
     ShowWindow(control, SW_HIDE);
 }
 
+// The Difficulty Sliders (sliders.inc), used before their definitions: by the Cheat Upgrades' food buttons, by every
+// price the Upgrades menu charges (Roll the Dice, the Flea Market, Pick an Event, Bring Back to Life, Special Upgrades
+// and Services), and by features.inc and pages.inc.
+static int SliderPrice(int price);
+static int SliderInterestBase();
+static int SliderFoodGain(int amount);
+
 // ---- Cheats
 enum { ID_MONEY_NOW = 100, ID_ADD1K, ID_ADD10K, ID_ADD100K, ID_SET_EDIT, ID_SET, ID_RATE_EDIT, ID_RATE,
        ID_FOOD_NOW, ID_FOOD100, ID_FOOD1000, ID_FOOD_EDIT, ID_FOOD_SET, ID_MONEY0, ID_ADD100, ID_ADDMAX,
@@ -381,7 +388,8 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             FoodAdjust(Food, (id == ID_FOODMAX ? kMaxFood : 0) - *Food);
             RefreshCheats(dlg);
         } else if (id == ID_FOOD100 || id == ID_FOOD10K) {
-            AddFoodSaturating(id == ID_FOOD100 ? 100 : 10000);
+            // x the Food Gained per Food Source slider, as the Virtual Families 2 patcher's food buttons (sliders.inc).
+            AddFoodSaturating(SliderFoodGain(id == ID_FOOD100 ? 100 : 10000));
             RefreshCheats(dlg);
         } else if (add) {
             MoneyAdjust(Money, add, false);  // not "earned": no money achievements
@@ -763,7 +771,7 @@ static void BuyItem(HWND dlg, bool free) {
     int sel = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
     if (sel < 0) { Message(dlg, TR_N(L"Pick an item first.")); return; }
     int id = (int)SendMessageW(list, LB_GETITEMDATA, sel, 0);
-    int price = Item(id)->price;
+    int price = SliderPrice(Item(id)->price);   // x the Prices slider (sliders.inc)
     if (!free && CurrentMoney() < price) { Message(dlg, TR_N(L"You don't have enough money for that.")); return; }
     const char *itemName = GetString(StringsGet(), Item(id)->shortDesc);
     wchar_t text[200];
@@ -798,7 +806,7 @@ static INT_PTR CALLBACK FleaProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             const ItemRecord *r = Item(id);
             const char *name = GetString(strings, r->shortDesc);
             wchar_t line[160];
-            swprintf(line, 160, L"%ls\t$%d", name ? GameTextW(name, 120) : L"?", r->price);
+            swprintf(line, 160, L"%ls\t$%d", name ? GameTextW(name, 120) : L"?", SliderPrice(r->price));
             int row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
             SendMessageW(list, LB_SETITEMDATA, row, id);
         }
@@ -850,7 +858,8 @@ static void ShowTime(HWND owner);
 static int GenerationNumber();
 static int OldestEverAge();
 static const int RollTheDicePrice = 2000;  // VF2's "Roll the Dice (Random Event)", $2,000 (SPECIAL_ITEMS)
-static int RollTheDiceCost() { return gFreeCheats ? 0 : RollTheDicePrice; }  // free with Free and Guaranteed Cheats
+// Free with Free and Guaranteed Cheats; otherwise x the Prices slider (sliders.inc).
+static int RollTheDiceCost() { return gFreeCheats ? 0 : SliderPrice(RollTheDicePrice); }
 static bool RollPending;
 static int gPickPending;             // Pick an Event (events.inc): the event to fire once the store's windows close
 static bool ShowPickEvent(HWND owner);
@@ -1356,10 +1365,6 @@ static const wchar_t *FamilyFullText() {
                      : TR(L"This family already has six children.");
 }
 
-// The Difficulty Sliders (sliders.inc), used by features.inc and pages.inc before their definitions.
-static int SliderPrice(int price);
-static int SliderInterestBase();
-static int SliderFoodGain(int amount);
 #include "features.inc"
 #include "sliders.inc"
 #include "events.inc"

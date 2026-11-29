@@ -125,13 +125,13 @@ The game's random numbers are drawn exactly as often as in the normal game (a sl
 
 | Slider (row id) | What it multiplies | Owner's Defaults |
 |---|---|---|
-| 0.1-10x Prices (`PricesMultiplier`) | every store price (items, groceries, outfits, house upgrades), after the discounts and the Store Cheats' multiplier; rounded to the dollar, never below $1. The Upgrades menu's own purchases keep their prices | 2x |
+| 0.1-10x Prices (`PricesMultiplier`) | every store price (items, groceries, outfits, house upgrades) and every Upgrades menu price (Roll the Dice, Pick an Event, Flea Market, Special Upgrades, Services, Bring Back to Life), after the discounts, the cheats and the career level; rounded to the dollar, never below $1; free stays free | 2x |
 | 0.1-10x Sickness Speed (`SicknessMultiplier`) | the chance that a healthy family member falls ill (the check every 3 age units, 1 in 100; 1 in 40 with someone sick at home) | 2x |
 | 0.1-10x Food Eaten (`FoodEatenMultiplier`) | the food each meal takes (3 a meal, the 3 more wasted at 1,000+ food, a meal plan's food); fullness unchanged | 2x |
 | 0.1-10x Career Progress Speed (`CareerProgressMultiplier`) | the career progress of each successful work session (award events still promote at once) | 1x |
 | 0.1-10x Salary Payouts (`SalaryMultiplier`) | every salary payment at every level: the pay every 3 age units and the pay for a work success | 0.5x |
 | 1-11% Bank Interest Rate (`BankInterestRate`) | the family's rate until it buys the Brokerage Account (the game's 10%); the Brokerage Account still adds 2% a purchase up to 11% (again at 11%: 1%); the Cheat Upgrades rate still overrides it | 1% |
-| 0.1-10x Food Gained per Food Source (`FoodGainMultiplier`) | groceries (150), organics (250), the School Fund-raiser (100), the Food Club's 500 a day and its 60 top-up; the cheats' food buttons are exact | 1x |
+| 0.1-10x Food Gained per Food Source (`FoodGainMultiplier`) | groceries (150), organics (250), the School Fund-raiser (100), the Food Club's 500 a day and its 60 top-up, the cheats' + 100 and + 10,000 food buttons (No Food, Max and Set food to stay exact) | 1x |
 | 0.1-10x Age Timer Speed (`AgeSpeedMultiplier`) | the age clock (VF1 counts growing up, pregnancy, old age, hunger, pay and the sickness checks in the same age units, so all of them follow it; time away too) | 1x |
 | 0.1-10x Skill/Career Practice Success (`PracticeSuccessMultiplier`) | each work session's success chance (56% Beginner .. 100% Master), never past always; VF1 has no other skills | 1x |
 | 0.1-10x Event and Collectible Frequency (`EventFrequencyMultiplier`) | Random Events (the wait between checks is divided) and yard collectibles (the spawn chance, on top of the Lucky Rock) | 1x |

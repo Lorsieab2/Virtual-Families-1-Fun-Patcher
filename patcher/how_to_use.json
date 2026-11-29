@@ -243,9 +243,10 @@
       "ids": ["PricesMultiplier"],
       "guide": [
         "Makes every price in the store higher or lower: tray items, groceries, outfits and the house upgrades.",
+        "Every price in the Upgrades menu changes too: Roll the Dice, Pick an Event, the Flea Market page, the Special Upgrades, the Services and Bring Back to Life.",
         "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
         "It works on top of the Health Plan and Food Club discounts and the Store Cheats' 2x, 5x and 100x prices. Prices are rounded to the dollar and never drop below $1.",
-        "The Upgrades menu's own purchases and services keep their prices.",
+        "What Free and Guaranteed Cheats makes free stays free.",
         "Off unless ticked. Owner's Defaults ticks it at 2."
       ]
     },
@@ -300,7 +301,7 @@
       "guide": [
         "Makes every food source give more (or less) food: grocery bags, organics, the School Fund-raiser and the Food Club.",
         "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
-        "The Cheat Upgrades' food buttons give exactly what they say.",
+        "The Cheat Upgrades' + 100 and + 10,000 food buttons follow it too. No Food, Max and Set food to set exactly the amount they say.",
         "Off unless ticked. Owner's Defaults ticks it at 1, the normal game."
       ]
     },

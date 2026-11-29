@@ -335,7 +335,7 @@ static const wchar_t *AdoptOutsideChild(int gender, int years, const wchar_t *na
 // room, $15,000) and Adoption Services ($4,000, a new child), since it brings back the same person. Free while Free and
 // Guaranteed Cheats is on, as every paid item.
 static const int kRevivePrice = 25000;
-static int RevivePrice() { return gFreeCheats ? 0 : kRevivePrice; }
+static int RevivePrice() { return gFreeCheats ? 0 : SliderPrice(kRevivePrice); }   // x the Prices slider (sliders.inc)
 
 // vf1revive.cpp's REVIVE_* reasons, in words.
 static const wchar_t *ReviveRefusal(int why) {
