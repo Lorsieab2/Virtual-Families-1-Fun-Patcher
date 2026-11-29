@@ -663,15 +663,17 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
         updated = rename_log(text, whole_renames, whole, unique)
         if updated != text:
             out.changes.append(rename.FileChange(path, data, updated.encode("utf-8")))
-    # the Last Names file: own rules follow the person; their new last names join the used ones
+    # the Last Names file: own rules follow the person; their new last names join the used ones (the family's own
+    # name is known whole, whatever its words)
     rec = read(folder, slot)
+    family = family_name(folder, slot).strip()
     own = {}
     for key, rule in rec.own.items():
         new = out.renamed.get(key)
         own[(new, key[1], key[2], key[3]) if new else key] = rule
     rec.own = own
     for new in out.renamed.values():
-        last = last_of(new, rec.used)
+        last = last_of(new, rec.used + ([family] if family else []))
         if last and last not in rec.used:
             rec.used.append(last)
     out.record = rec
@@ -730,6 +732,8 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
         done = []
         names_path = vf1_names.names_path(folder, slot)
         names_before = names_path.read_bytes() if names_path.exists() else None
+        rules_path = record_path(folder, slot)
+        rules_before = rules_path.read_bytes() if rules_path.exists() else None
         try:
             if work.names:
                 vf1_names.write(names_path, vf1_names.read(names_path) + work.names)
@@ -742,8 +746,16 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
             for key, new in work.renamed.items():
                 if new not in {book.full(slot, m.stored) for m in family_members(folder, slot)}:
                     raise LastNamesError(f"Save {slot} does not hold {new}.")
+            write(folder, slot, rec)                  # the rules last: a person's own rule follows their new name
         except (OSError, LastNamesError, rename.RenameError) as exc:
             problems = rename._restore(done, [])
+            try:
+                if rules_before is None:
+                    rules_path.unlink(missing_ok=True)
+                elif rules_path.read_bytes() != rules_before:
+                    rename._write_atomically(rules_path, rules_before)
+            except (OSError, rename.RenameError) as undo:
+                problems.append(f"{rules_path.name}: {undo}")
             try:
                 if names_before is None:
                     names_path.unlink(missing_ok=True)
@@ -757,6 +769,7 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
                                      f"{'; '.join(problems)}.{where}") from exc
             raise LastNamesError(f"Giving the last names failed ({exc}); every file was put back as it was.{where}") \
                 from exc
-        changed = [c.path for c in work.changes] + ([names_path] if work.names else [])
-    changed.append(write(folder, slot, rec))
+        changed = [c.path for c in work.changes] + ([names_path] if work.names else []) + [rules_path]
+    else:
+        changed.append(write(folder, slot, rec))
     return Result(folder, slot, dict(work.renamed) if work else {}, backup, changed)

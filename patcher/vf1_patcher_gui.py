@@ -2662,7 +2662,8 @@ class VF1PatcherGUI:
                 rec = last_names.Record()
             rule_var.set(last_names.FAMILY_RULES[rec.family_rule])
             members = last_names.family_members(where, info.slot)
-            known = tuple(rec.used)
+            family = last_names.family_name(where, info.slot).strip()
+            known = tuple(rec.used) + ((family,) if family else ())       # the family's name, whatever its words
             for column, heading in enumerate(("Family member", "Last name (pick or type)", "Their children's last names")):
                 ttk.Label(people, text=heading, font=("Segoe UI", 9, "bold")).grid(row=0, column=column, sticky="w",
                                                                                  padx=(0, 10))

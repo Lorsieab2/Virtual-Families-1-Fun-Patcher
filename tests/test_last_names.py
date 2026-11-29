@@ -399,6 +399,30 @@ def test_refused_while_the_game_runs(folder):
     assert {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()} == before
 
 
+def test_a_rules_file_that_cannot_be_written_puts_every_file_back(folder, monkeypatch):
+    before = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    real = ln.write
+
+    def refused(*args, **kwargs):
+        raise PermissionError("read-only")
+    monkeypatch.setattr(ln, "write", refused)
+    with pytest.raises(ln.LastNamesError, match="put back"):
+        ln.give_last_names(folder, 1, {key("Ann", 3, 4, 1): "Ann Hopkins"}, own={key("Ann", 3, 4, 1): "list"},
+                           processes=Processes(), now=NOW)
+    monkeypatch.setattr(ln, "write", real)
+    after = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file() and sb.BACKUPS_FOLDER not in p.parts}
+    assert after == before, "the save, the older copy and the log are as they were"
+
+
+def test_a_family_name_of_several_words_is_one_last_name(folder):
+    data = bytearray((folder / "Virtual Families1.ldw").read_bytes())
+    fam = payload_offset(vs.GS_FAMILY_NAME)
+    data[fam:fam + 0x1C] = b"Van Dyke".ljust(0x1C, b"\0")
+    (folder / "Virtual Families1.ldw").write_bytes(bytes(data))
+    ln.give_last_names(folder, 1, {key("Ann", 3, 4, 1): "Ann Van Dyke"}, processes=Processes(), now=NOW)
+    assert "Van Dyke" in ln.read(folder, 1).used and "Dyke" not in ln.read(folder, 1).used
+
+
 def test_only_the_living_can_be_renamed(folder):
     with pytest.raises(ln.LastNamesError, match="not a living member"):
         ln.give_last_names(folder, 1, {key("Eve", 3, 4, 1): "Eve Hopkins"}, processes=Processes(), now=NOW)

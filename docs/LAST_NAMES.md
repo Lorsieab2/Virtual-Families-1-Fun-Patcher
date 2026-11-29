@@ -43,7 +43,9 @@ is adopted: a new game, Start Over, after Evict Family; not Adopt New Person) mo
 anything is written for the new family; Copy, Move and Delete Player Slot take those files with the slot. A person is told by their whole name, head, body and sex, never by a save slot (slots are
 reused). `used` lines are only ever added to: the DLL adds each last name it gives (a spouse's when they marry, never
 a dating candidate's who is not chosen), the window adds the ones it gives, and the window's write keeps every `used`
-line the file holds by then. A line the reader does not know is kept as it is. A file whose first line is not the
+line the file holds by then. A line the reader does not know is kept as it is. The family's own name (gs+0x1B12C) is always read as one last
+name, whatever its words: a founder "Ann Van Dyke" of the family "Van Dyke" passes on "Van Dyke", never "Dyke",
+and the accept records `used<TAB>Van Dyke` (the family's name is no ever-used name by itself). A file whose first line is not the
 header is never written, by the DLL or the patcher. Two `person` lines for one person that disagree give no own rule
 (both readers).
 
@@ -91,6 +93,9 @@ only while the game is closed, after a backup ("Backup <date> (before last names
   line has one); the lines that name a person without looks ("Current spouse of ...", "Earlier spouse: ...",
   "Family members: ...") only when no one else in the save or the logs has that name;
 * the Last Names file: the person's own rule follows their new name, and the new last name joins the used ones.
+
+The Last Names file is written last, inside the same all-or-nothing: if it cannot be written, every file already
+changed is put back.
 
 Every file is written through a temporary file and read back; any failure puts every changed file back. Someone who
 died keeps the name they had. Two living people who share a name, head, body and sex cannot be told apart, and are

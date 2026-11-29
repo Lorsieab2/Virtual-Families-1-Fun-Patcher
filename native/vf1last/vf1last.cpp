@@ -245,6 +245,7 @@ static unsigned Words(const char *s, unsigned *starts, unsigned *ends, unsigned 
 // The used names (stored bytes, each NUL-terminated) the last name rule knows: the record's "used" lines.
 static char Known[64 * 1024];
 static unsigned KnownCount;
+static unsigned KnownUsed;          // the first KnownUsed of them are the record's "used" lines; then the family's name
 static const char *KnownAt[1024];
 
 static bool IsKnown(const char *s, unsigned n) {
@@ -457,16 +458,27 @@ static int OwnRule(const char *wholeStored, int head, int body, int sex) {
 }
 
 // The record's "used" names, stored bytes, into Known.
+static void FamilyNameOf(char *out, unsigned cap);
 static void LoadKnown() {
     KnownCount = 0;
     unsigned at = 0;
     EachLine([&](const char **f, unsigned *fl, unsigned c) {
-        if (c != 2 || !FieldIs(f[0], fl[0], "used") || !fl[1] || KnownCount >= 1024) return;
+        if (c != 2 || !FieldIs(f[0], fl[0], "used") || !fl[1] || KnownCount >= 1023) return;
         int m = Utf8ToStored(f[1], fl[1], Known + at, sizeof Known - at);
         if (m <= 0) return;
         KnownAt[KnownCount++] = Known + at;
         at += (unsigned)m + 1;
     });
+    // The family's own name is read whole, whatever its words ("Van Dyke"): a founder who carries it passes all of it
+    // on, never only its last word. It is no "used" name by itself (Random from ever-used names draws only those).
+    KnownUsed = KnownCount;
+    static char family[VF1_NAME_BOX_BYTES + 8];
+    FamilyNameOf(family, sizeof family);
+    unsigned n = Len(family);
+    if (n && at + n + 1 <= sizeof Known) {
+        Copy(Known + at, family, n + 1);
+        KnownAt[KnownCount++] = Known + at;
+    }
 }
 
 static bool UsedListed(const char *u, unsigned un) {
@@ -548,7 +560,7 @@ static char WholeBuf[3][VF1_NAME_BOX_BYTES + 8];
 static const char *FromUsed(const char *whole, const char *fatherWhole, const char *motherWhole, int except) {
     SeenCount = 0;
     static char last[WholeCap];
-    for (unsigned i = 0; i < KnownCount; ++i) See(KnownAt[i]);
+    for (unsigned i = 0; i < KnownUsed; ++i) See(KnownAt[i]);
     for (int s = 0; s < (int)Households; ++s) {
         unsigned char *v = Villager(s);
         if (s == except || !v[VPresent]) continue;
@@ -651,21 +663,30 @@ static void RecordLastOf(unsigned char *v) {
     if (last[0]) AddUsed(slot, last);
 }
 
+// The family's name (gs+0x1B12C, its whole name when it is a short form), without spaces at its ends; empty for none.
+static void FamilyNameOf(char *out, unsigned cap) {
+    out[0] = 0;
+    unsigned char *gs = GameState();
+    if (!gs || cap < 2) return;
+    static char whole[VF1_NAME_BOX_BYTES + 8];
+    Whole((const char *)(gs + GsFamilyName), 0x1C, whole);
+    const char *f = whole;
+    while (*f == ' ') ++f;
+    unsigned n = Len(f);
+    while (n && f[n - 1] == ' ') --n;
+    if (n >= cap) n = 0;
+    Copy(out, f, n);
+    out[n] = 0;
+}
+
 // The founder: the family's name.
 static bool GiveFamilyName(unsigned char *v, bool record = true) {
-    if (!v) return false;
-    unsigned char *gs = GameState();
-    if (!gs) return false;
+    if (!v || !GameState()) return false;
     Prepare();
     Whole((const char *)(v + VName), NameField, WholeBuf[0]);
     if (!WholeBuf[0][0] || HasLastName(WholeBuf[0])) { ++VF1Last_Status.kept; VF1Last_Status.lastHow = HOW_FOUNDER; return false; }
-    Whole((const char *)(gs + GsFamilyName), 0x1C, WholeBuf[1]);
-    // the family name, without spaces at its ends
-    char *f = WholeBuf[1];
-    while (*f == ' ') ++f;
-    unsigned n = Len(f);
-    while (n && f[n - 1] == ' ') f[--n] = 0;
-    return Give(v, WholeBuf[0], f, false, HOW_FOUNDER, record);
+    FamilyNameOf(WholeBuf[1], sizeof WholeBuf[1]);
+    return Give(v, WholeBuf[0], WholeBuf[1], false, HOW_FOUNDER, record);
 }
 
 // The rule a birth uses: one parent's own; both parents' when the same; a fair coin when they disagree; else the
@@ -793,6 +814,8 @@ static void NewFamily() {
 
 static bool __fastcall FounderHook(void *tree, void *, void *villager) {
     if (Generations() == 0) NewFamily();
+    // A candidate already named with the family's name (the candidate's hook gave it) records that name whole:
+    // RecordLastOf reads it by the known names, the family's own among them (LoadKnown).
     if (!GiveFamilyName((unsigned char *)villager)) RecordLastOf((unsigned char *)villager);
     return NextFounder(tree, villager);
 }

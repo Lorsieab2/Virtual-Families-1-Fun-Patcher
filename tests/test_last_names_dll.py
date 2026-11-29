@@ -263,6 +263,20 @@ def test_adopt_new_person_keeps_the_familys_file(built):
     assert not any(".earlier-" in k for k in w.fs.files)
 
 
+def test_a_family_name_of_several_words_is_passed_on_whole(built):
+    w = world(built)
+    w.set_family_name("Van Dyke")
+    slot = w.adoption_candidate(gender=0)
+    assert w.name(slot).endswith(" Van Dyke")
+    w.adopt_founder(slot)
+    assert w.rules_text().endswith("used\tVan Dyke\n") and "used\tDyke" not in w.rules_text()
+    assert w.last_of(w.name(slot)) == "Van Dyke"
+    w.set_villager(1, "Ann Quinn", 1, years=26, head=3, body=4)
+    assert w.marry(1, slot) == 1
+    w.mother, w.father = 1, slot
+    assert born(w) == ["Cid Van Dyke"], "the father's whole family name"
+
+
 def test_a_family_without_a_name_gives_none(built):
     w = world(built)
     w.set_family_name("")
