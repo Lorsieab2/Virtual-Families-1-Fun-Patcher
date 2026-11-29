@@ -75,6 +75,7 @@ UNSEEN_CALLS = (
     "sprintf_s",            # songs.inc: a file path and the songs' own debug log only
     "GiveLike",             # a like by its English name in the game's list (villager_upgrades.inc)
     "CreateWindowExW",      # a window class name
+    "SliderTenths",         # a Difficulty Slider's settings.ini keys (sliders.inc)
 )
 
 # Exact texts that are not shown although they are not in a call above; the reason is in the comment.

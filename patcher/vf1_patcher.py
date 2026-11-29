@@ -48,6 +48,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vf1_sliders  # noqa: E402
+
 
 VANILLA_EXE = "Virtual Families.exe"
 VANILLA_SHA256 = "5db828c3f53c68696c18719aec0eb114be3fd4458ae2cbf185d8d4ef7eca4487"
@@ -686,8 +689,10 @@ def resolve_enabled_settings(settings: dict[str, PatchSetting], args: argparse.N
     if getattr(args, "disable_all", False):
         enabled = set()
     if getattr(args, "enable_all", False):
-        # Every setting except the experimental ones, which only --enable turns on.
-        enabled = {setting_id for setting_id, setting in settings.items() if not setting.experimental}
+        # Every setting except the experimental ones and the Difficulty Sliders (as Select All Patches, and the Virtual
+        # Villagers Fun Patcher's Select All), which only --enable turns on.
+        enabled = {setting_id for setting_id, setting in settings.items()
+                   if not setting.experimental and (setting.category or "").lower() != vf1_sliders.CATEGORY}
     enable = split_cli_ids(getattr(args, "enable", None), "--enable")
     disable = split_cli_ids(getattr(args, "disable", None), "--disable")
     unknown = sorted({s for s in enable + disable if s not in settings})
@@ -888,6 +893,38 @@ def render_settings_ini(existing: bytes | None, values: dict[str, int]) -> bytes
     remembered between sessions), so those are never touched. Keys in
     [Patches] that the manifest does not know are kept too.
     """
+    return render_ini_section(existing, SETTINGS_SECTION, values, INI_COMMENT)
+
+
+SLIDERS_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: the Difficulty Sliders' numbers, 0.1 to 10 (1 = "
+                   "the normal game; BankInterestRate is a percent, 1 to 11). Used only while the slider's row is on.")
+
+
+def render_patcher_settings_ini(existing: bytes | None, values: dict[str, int], sliders: dict[str, str]) -> bytes:
+    """settings.ini with [Patches] set to `values` and [Sliders] to `sliders`, everything else kept as it was."""
+    return render_ini_section(render_settings_ini(existing, values), vf1_sliders.SECTION, sliders, SLIDERS_COMMENT)
+
+
+def slider_choices(args: argparse.Namespace, existing: bytes | None) -> dict[str, int | float]:
+    """Every Difficulty Slider's number for this run, by key: the one given (the window, or --<key>), else the one
+    the modded folder's settings.ini already holds, else the slider's default (1x; the bank's 10%)."""
+    kept = vf1_sliders.read_ini_values(read_ini_section(existing, vf1_sliders.SECTION))
+    chosen: dict[str, int | float] = {}
+    for slider in vf1_sliders.SLIDERS:
+        value = getattr(args, slider.key, None)
+        if value is None:
+            chosen[slider.key] = kept[slider.key]
+            continue
+        if value not in slider.range:
+            steps = "in whole percents" if slider.percent else "in steps of 0.1"
+            raise PatchError(f"{slider.name}: the number must be from {slider.range[0]} to {slider.range[-1]} "
+                             f"{steps}, not {value!r}. Nothing was written.")
+        chosen[slider.key] = vf1_sliders.saved_value(slider, value)
+    return chosen
+
+
+def render_ini_section(existing: bytes | None, section: str, values: dict, comment: str) -> bytes:
+    """settings.ini with `section` set to `values`, every other section and unknown key kept as it was."""
     text, encoding = _decode_ini(existing) if existing else ("", "latin-1")
     blocks: list[tuple[str | None, list[str]]] = [(None, [])]
     for line in text.splitlines():
@@ -901,7 +938,7 @@ def render_settings_ini(existing: bytes | None, values: dict[str, int]) -> bytes
     out: list[str] = []
     found = False
     for name, body in blocks:
-        if name is None or name.casefold() != SETTINGS_SECTION.casefold():
+        if name is None or name.casefold() != section.casefold():
             out.extend(body)
             continue
         found = True
@@ -931,8 +968,8 @@ def render_settings_ini(existing: bytes | None, values: dict[str, int]) -> bytes
             out.pop()
         if out:
             out.append("")
-        out.append(f"[{SETTINGS_SECTION}]")
-        out.append(INI_COMMENT)
+        out.append(f"[{section}]")
+        out.append(comment)
         out.extend(f"{key}={value}" for key, value in values.items())
     rendered = "\r\n".join(out) + "\r\n"
     return rendered.encode(encoding)
@@ -1204,6 +1241,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
         writes, removes = _planned_writes(settings, effective, manifest_path, pins, dll)
         emit_progress(args, "Payload files check out.")
         ini_values = {setting_id: int(setting_id in effective) for setting_id in settings}
+        slider_numbers: dict[str, int | float] | None = None
         copied_count = 0
         actions: dict[str, str] = {}
 
@@ -1245,7 +1283,9 @@ def apply_manifest(args: argparse.Namespace) -> int:
                         removes.append(store)
             ini_path = output_dir / SETTINGS_REL
             old_ini = ini_path.read_bytes() if ini_path.is_file() else None
-            writes[SETTINGS_REL] = render_settings_ini(old_ini, ini_values)
+            slider_numbers = slider_choices(args, old_ini)
+            writes[SETTINGS_REL] = render_patcher_settings_ini(old_ini, ini_values,
+                                                               vf1_sliders.ini_values(slider_numbers))
             for rel, data in list(writes.items()):
                 target = resolve_under(output_dir, rel)
                 if target.is_file() and target.read_bytes() == data:
@@ -1273,7 +1313,9 @@ def apply_manifest(args: argparse.Namespace) -> int:
             old_ini_path = output_dir / SETTINGS_REL
             old_ini = old_ini_path.read_bytes() if old_ini_path.is_file() else None
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
-            writes[SETTINGS_REL] = render_settings_ini(old_ini, ini_values)
+            slider_numbers = slider_choices(args, old_ini)
+            writes[SETTINGS_REL] = render_patcher_settings_ini(old_ini, ini_values,
+                                                               vf1_sliders.ini_values(slider_numbers))
             writes[exe_name] = patched
             for setting in settings.values():
                 for f in setting.files:
@@ -1337,6 +1379,9 @@ def apply_manifest(args: argparse.Namespace) -> int:
             "enabled_settings": sorted(effective),
             "settings": settings_section,
             "settings_ini": dict(ini_values),
+            # The Difficulty Sliders whose rows are on, with their numbers (vf1_sliders.py).
+            "difficulty_sliders": {sl.setting_id: slider_numbers[sl.key] for sl in vf1_sliders.SLIDERS
+                                   if slider_numbers is not None and sl.setting_id in effective},
             "written_files": written_files,
             "removed_files": removed_files,
             "unchanged_files": unchanged_files,
@@ -1593,6 +1638,10 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         f"- {PATCHER_FOLDER}\\{DLL_NAME}: the patcher's DLL, copied from payload\\{DLL_NAME}.",
         f"- {PATCHER_FOLDER}\\{SETTINGS_INI}: section [{SETTINGS_SECTION}], one Key=1/0 line per setting below.",
         "  Other sections (written by the DLL, e.g. [Cheats] InterestRate) are kept as they were.",
+        f"  Section [{vf1_sliders.SECTION}]: the Difficulty Sliders' numbers, one line per slider ("
+        + ", ".join(f"{s.ini_key}=" for s in vf1_sliders.SLIDERS) + "),",
+        "  0.1 to 10 (1 = the normal game; BankInterestRate a percent, 1 to 11, 10 = the normal game). The DLL",
+        "  reads a number only while that slider's row is on; at 1 (or 10%) it changes nothing.",
     ]
     for setting in settings.values():
         for f in setting.files:
@@ -1680,10 +1729,16 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "- Experimental settings are off by default and Select All Patches (or --enable-all) leaves them off:",
         "  Experimental: not yet tested in a running game. Back up your saves before using it.",
         "- The cheats are off by default: Cheat Upgrades, Flea Market and Free and Guaranteed Cheats.",
-        "- Presets in the patcher window: Select All Patches (every setting except the Experimental ones),",
+        "- Presets in the patcher window: Select All Patches (every setting except the Experimental ones and the",
+        "  Difficulty Sliders),",
         "  Default Patches (the defaults below), Owner's Defaults (every setting except Up to 28 Children and",
         "  Use Unicode Font; Render Unicode with In-Game Fonts is on) and Deselect All Patches (none). Patch",
         "  Selection Settings ticks or unticks chosen settings by name.",
+        "- Difficulty Sliders (blue): one row per slider, off by default. Owner's Defaults ticks every one and sets",
+        "  its number: " + "; ".join(f"{s.name} {vf1_sliders.plain_label(s, s.owners_default)}"
+                                     for s in vf1_sliders.SLIDERS) + ".",
+        "  Each multiplies on top of the game's own effects and the cheats and items; the game's random numbers",
+        "  are drawn exactly as often as in the normal game.",
         "- Use Unicode Font (overrides in-game fonts) and Render Unicode with In-Game Fonts cannot both be on:",
         "  ticking one unticks the other, and the command line refuses both with --enable.",
     ]
@@ -1705,6 +1760,19 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
 
 # ------------------------------------------------------------------------- CLI
 
+def slider_argument(slider: "vf1_sliders.Slider"):
+    """An argparse type for a Difficulty Slider: a number on the slider's steps (0.1 to 10 in tenths; the bank's
+    rate a whole percent, 1 to 11)."""
+    def parse(text: str):
+        value = vf1_sliders.parse_multiplier(text)
+        if value is None or value not in slider.range:
+            steps = "in whole percents" if slider.percent else "in steps of 0.1"
+            raise argparse.ArgumentTypeError(
+                f"must be a number from {slider.range[0]} to {slider.range[-1]} {steps}, not {text!r}")
+        return value
+    return parse
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -1724,6 +1792,14 @@ def build_parser() -> argparse.ArgumentParser:
     apply_cmd.add_argument("--disable-all", action="store_true", help="Disable every setting before --enable/--disable.")
     apply_cmd.add_argument("--exe-name", help=f"Name of the modded executable (default from the manifest, \"{DEFAULT_MODDED_EXE}\"). Must not contain \"patch\".")
     apply_cmd.add_argument("--dll", help=f"Use this {DLL_NAME} instead of payload\\{DLL_NAME} (for development builds).")
+    # The Difficulty Sliders' numbers (vf1_sliders.py), used only while their rows are on (--enable <row>). A slider
+    # not given keeps the number the modded folder's settings.ini already holds (else 1, the normal game).
+    for slider in vf1_sliders.SLIDERS:
+        apply_cmd.add_argument(slider.option, dest=slider.key, type=slider_argument(slider), default=None,
+                               metavar="PERCENT" if slider.percent else "N",
+                               help=f"{slider.name.replace('%', '%%')} ({slider.setting_id}): {slider.meaning}. "
+                                    f"{slider.range[0]} to {slider.range[-1]}"
+                                    f"{'%%' if slider.percent else ''}, default {slider.default}.")
     apply_cmd.set_defaults(func=apply_manifest)
 
     settings_cmd = sub.add_parser("settings", help="List the settings the manifest declares.")

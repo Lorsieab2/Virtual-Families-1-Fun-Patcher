@@ -185,7 +185,7 @@ struct Purchase {
     int VillageState::*owned;
     const wchar_t *what;
 };
-static int BankRate() { return gVillage.bankRate ? gVillage.bankRate : 10; }
+static int BankRate() { return gVillage.bankRate ? gVillage.bankRate : SliderInterestBase(); }
 // VF2ApplyVisibleSpecialUpgrade 0x117: the Brokerage Account is "owned" while the rate is above 10%.
 static bool PurchaseOwned(const Purchase &p) {
     if (p.owned == &VillageState::brokerage) return BankRate() > 10;

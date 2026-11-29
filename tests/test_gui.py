@@ -140,7 +140,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
     app.select_default_settings()
     assert app.selected_settings() == {k for k, on in DEFAULTS.items() if on}
     app.select_all_settings()                    # Select All Patches leaves the Experimental setting off
-    assert app.selected_settings() == set(DEFAULTS) - {"UpTo28Children", "UseUnicodeFont"}
+    assert app.selected_settings() == set(DEFAULTS) - {"UpTo28Children", "UseUnicodeFont"} - SLIDER_ROWS
     app.setting_vars["UpTo28Children"].set(True)  # ticked deliberately
     assert "UpTo28Children" in app.selected_settings()
 
@@ -155,7 +155,13 @@ DEFAULTS = {
     "AllowOlderPregnancies": True, "ClampMoneyAndFood": True,
     "SpecialUpgrades": True, "CheatUpgrades": False, "FleaMarket": False, "FreeAndGuaranteedCheats": False,
     "StoreRefreshKey": True, "CopyPasteInTextBoxes": True, "RollTheDice": True, "CustomMapImages": True, "VF2Songs": True,
-    "GlowingCollectables": True, "BehaviorLabelVariants": True}
+    "GlowingCollectables": True, "BehaviorLabelVariants": True,
+    # The Difficulty Sliders (the owner, 2026-11-29): off for players, ticked by Owner's Defaults.
+    "PricesMultiplier": False, "SicknessMultiplier": False, "FoodEatenMultiplier": False,
+    "CareerProgressMultiplier": False, "SalaryMultiplier": False, "BankInterestRate": False,
+    "FoodGainMultiplier": False, "AgeSpeedMultiplier": False, "PracticeSuccessMultiplier": False,
+    "EventFrequencyMultiplier": False}
+SLIDER_ROWS = {k for k in DEFAULTS if k.endswith("Multiplier")} | {"BankInterestRate"}
 
 
 def test_each_preset_ticks_exactly_its_set(app):
@@ -171,7 +177,7 @@ def test_each_preset_ticks_exactly_its_set(app):
     assert gui.OWNERS_DEFAULT_OFF_SETTING_IDS == frozenset({"UpTo28Children", "UseUnicodeFont"})
     assert gui.OWNERS_DEFAULT_PREFERRED_IDS == frozenset({"RenderUnicodeInGameFonts"})
     app.select_all_settings()                                            # Select All Patches: no Experimental
-    assert app.selected_settings() == everything - {"UpTo28Children", "UseUnicodeFont"}
+    assert app.selected_settings() == everything - {"UpTo28Children", "UseUnicodeFont"} - SLIDER_ROWS
     app.setting_vars["UpTo28Children"].set(True)
     app.select_default_settings()                                        # Default Patches: the manifest's
     assert app.selected_settings() == {k for k, on in DEFAULTS.items() if on}
@@ -252,7 +258,7 @@ def test_the_experimental_section_has_its_heading_and_warning(app):
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
     headings = [w.cget("text") for w in app.settings_inner.winfo_children() if w.winfo_class() == "Label"]
-    assert headings == ["Main Patches", "Optional Patches", "Experimental"]
+    assert headings == ["Main Patches", "Optional Patches", "Difficulty Sliders", "Experimental"]
     assert gui.EXPERIMENTAL_WARNING == "Experimental: not yet tested in a running game. Back up your saves before using it."
     texts = [getattr(w, "_vf1_description_text", "") for w in app.description_widgets]
     warning = "**" + gui.EXPERIMENTAL_WARNING + "**"
