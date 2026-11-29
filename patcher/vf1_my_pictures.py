@@ -659,9 +659,63 @@ def record_paths(game_dir, rels) -> list[str]:
     return [p for p in out if _under(Path(game_dir), p).is_file()]
 
 
+SWAPPING = ".swapping"
+
+
 def _swap(target: Path, store: Path, into_target: bytes, into_store: bytes) -> None:
-    _atomic_write(store, into_store)
-    _atomic_write(target, into_target)
+    """Exchange two files so that neither is ever lost: the new Originals copy is written beside the old one
+    first, then the slot, and only then does the new copy take the old one's place. If the slot cannot be
+    written (a locked file), nothing has changed but the side file, which is taken away again; a stop between
+    the steps is finished by _finish_swaps."""
+    side = store.with_name(store.name + SWAPPING)
+    _atomic_write(side, into_store)
+    try:
+        _atomic_write(target, into_target)
+    except OSError:
+        try:
+            side.unlink()
+        except OSError:
+            pass
+        raise
+    os.replace(side, store)
+
+
+def _finish_swaps(game_dir: Path) -> None:
+    """A swap that stopped half way: if the slot was written its side file becomes the Originals copy, else the
+    side file is only a copy of what is still in the slot and goes."""
+    root = _under(game_dir, ORIGINALS)
+    if not root.is_dir():
+        return
+    for side in root.rglob("*" + SWAPPING):
+        store = side.with_name(side.name[:-len(SWAPPING)])
+        rel = "/".join(store.relative_to(root).parts)
+        target = _under(game_dir, rel)
+        try:
+            if store.is_file() and target.is_file() and target.read_bytes() == store.read_bytes():
+                os.replace(side, store)            # the slot got the old copy: finish the exchange
+            elif target.is_file() and target.read_bytes() == side.read_bytes():
+                side.unlink()                      # the slot was never written: the side file is a copy
+        except OSError:
+            continue
+
+
+def _settle(game_dir: Path, record: dict[str, dict]) -> None:
+    """Make each row say what its files say, after a stop between a swap and the record's write: a row that
+    says held whose picture is already back in the slot is not held, and one that says installed whose slot
+    and copy are already exchanged is held."""
+    for row in record.values():
+        target, store = _under(game_dir, row["slot"]), _under(game_dir, f"{ORIGINALS}/{row['slot']}")
+        try:
+            if not target.is_file() or not store.is_file():
+                continue
+            in_slot, in_store = _sha(target.read_bytes()), _sha(store.read_bytes())
+        except OSError:
+            continue
+        if row.get("held") and in_slot == row.get("sha256") and in_store != row.get("sha256"):
+            row.pop("held", None)
+            row["original_sha256"] = in_store
+        elif not row.get("held") and in_store == row.get("sha256") and in_slot != row.get("sha256"):
+            row["held"] = True
 
 
 def _return_held(game_dir: Path, record: dict[str, dict], keys, result: Result) -> None:
@@ -703,7 +757,9 @@ def install(game_dir, library, rels=None) -> Result:
                               f"{PATCHER_FOLDER} folder). Your pictures only go into a modded copy.")
     kept = library_pictures(library)
     wanted = list(kept) if rels is None else [key(r) for r in rels]
+    _finish_swaps(game_dir)
     record = read_record(game_dir)
+    _settle(game_dir, record)
     _return_held(game_dir, record, [k for k in wanted if k in record], Result())   # a held one goes back first
     for k in wanted:
         if k not in kept:
@@ -747,9 +803,11 @@ def put_back(game_dir, rels=None) -> Result:
     """Put the game's own pictures back where mine are installed (all, or the slots `rels`)."""
     game_dir = Path(game_dir)
     result = Result()
+    _finish_swaps(game_dir)
     record = read_record(game_dir)
     if not record:
         return result
+    _settle(game_dir, record)
     wanted = list(record) if rels is None else [key(r) for r in rels]
     for k in wanted:
         row = record.get(k)
@@ -799,7 +857,9 @@ def hold_for_patching(output_dir, dry_run: bool = False) -> dict[str, bytes]:
     if output_dir is None or dry_run or not Path(output_dir).is_dir():
         return {}
     game_dir = Path(output_dir)
+    _finish_swaps(game_dir)
     record = read_record(game_dir)
+    _settle(game_dir, record)
     held: dict[str, bytes] = {}
     for k, row in sorted(record.items()):
         rel = row["slot"]
@@ -835,7 +895,9 @@ def after_patching(output_dir, held, library=None) -> Result:
     if not held or output_dir is None or not Path(output_dir).is_dir():
         return result
     game_dir = Path(output_dir)
+    _finish_swaps(game_dir)
     record = read_record(game_dir)
+    _settle(game_dir, record)
     data = held if isinstance(held, dict) else {}
     for rel, picture in data.items():
         k = key(rel)

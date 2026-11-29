@@ -221,6 +221,37 @@ def test_the_installed_bytes_are_held_not_the_librarys(modded, tmp_path):
     assert mp.after_patching(modded, [SLOT]).done == [SLOT] and (modded / SLOT).read_bytes() == a
 
 
+def test_a_locked_slot_loses_nothing(modded, tmp_path, monkeypatch):
+    """The swap writes the new copy beside the old one first: if the slot cannot be written, both files are as
+    they were; a swap stopped half way is finished from the files alone."""
+    library = tmp_path / "My Pictures"
+    a = solid(*SIZE, (9, 8, 7, 255)).to_png()
+    mp.keep(library, SLOT, a)
+    mp.install(modded, library)
+    original = (modded / mp.ORIGINALS / SLOT).read_bytes()
+    real = mp._atomic_write
+
+    def locked(path, data):
+        if Path(path) == modded / Path(SLOT):
+            raise PermissionError("the game has it open")
+        real(path, data)
+    monkeypatch.setattr(mp, "_atomic_write", locked)
+    assert mp.hold_for_patching(modded) == {}
+    assert (modded / SLOT).read_bytes() == a and (modded / mp.ORIGINALS / SLOT).read_bytes() == original
+    assert not list((modded / mp.ORIGINALS).rglob("*" + mp.SWAPPING))
+    monkeypatch.setattr(mp, "_atomic_write", real)
+    # Stopped after the slot was written, before the copy took its place (and before the record said held):
+    store = modded / mp.ORIGINALS / SLOT
+    real(store.with_name(store.name + mp.SWAPPING), a)
+    real(modded / SLOT, original)
+    held = mp.hold_for_patching(modded)
+    assert held == {SLOT: a} and (modded / SLOT).read_bytes() == original and store.read_bytes() == a
+    # Stopped after the picture went back in, before the record said so:
+    real(modded / SLOT, a)
+    store.write_bytes(original)
+    assert mp.put_back(modded).done == [SLOT] and (modded / SLOT).read_bytes() == original
+
+
 def test_a_held_folder_is_complete_and_finishes(modded, tmp_path):
     """A folder left held (a patch that stopped, or a backup restored from the moment of holding) says so in its
     record, and the next install or put back finishes it."""
