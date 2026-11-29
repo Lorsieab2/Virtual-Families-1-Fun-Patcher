@@ -128,15 +128,48 @@ def read_slot(folder: Path, slot: int) -> list[Entry]:
     return read(names_path(folder, slot))
 
 
+def merged(old: list[Entry], new: list[Entry]) -> list[Entry]:
+    """The records a Names file keeps when ``new`` ones are added to the ``old`` ones it holds: every old record, in
+    its order, then each new one whose short form is not there yet. A record is never removed or changed: the first
+    record of a short form wins (as parse and vf1text.dll's reader read it), so a short form already in a save never
+    starts to stand for another name (the Virtual Villagers patcher's vv_long_names.write and the Virtual Families 2
+    patcher's vf2_names.write, the same rule)."""
+    have = {e.short for e in old}
+    out = list(old)
+    for e in new:
+        if e.short not in have:
+            have.add(e.short)
+            out.append(e)
+    return out
+
+
 def write(path: Path, entries: list[Entry]) -> None:
-    """Write a Names file through a temporary file beside it, then check it reads back."""
+    """Keep ``entries`` in a Names file, append-only (``merged``: the file's own records stay first, unchanged, and a
+    new record whose short form the file already holds is left out). The whole file is made in a temporary file
+    beside it, flushed to the disk, and moved over the old one; when the move is refused the file is written in place
+    (never emptied first). Then it must read back as written. A file that is there but cannot be read raises OSError
+    and is left exactly as it is: it is never replaced by fewer records."""
     path = Path(path)
+    try:
+        old = parse(path.read_bytes())
+    except FileNotFoundError:
+        old = []
+    data = render(merged(old, list(entries)))
     path.parent.mkdir(parents=True, exist_ok=True)
-    data = render(entries)
     tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
     try:
-        tmp.write_bytes(data)
-        os.replace(tmp, path)
+        with open(tmp, "xb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        try:
+            os.replace(tmp, path)
+        except OSError:
+            with open(path, "r+b" if path.exists() else "wb") as handle:    # refused: in place, never emptied first
+                handle.write(data)
+                handle.truncate()
+                handle.flush()
+                os.fsync(handle.fileno())
     finally:
         if tmp.exists():
             tmp.unlink()

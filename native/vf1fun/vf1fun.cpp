@@ -557,9 +557,10 @@ static void FillVillagerList(HWND dlg) {
     for (int i = 0; i < VillagerSlots; ++i) {
         if (!VillagerPresent(i))
             continue;
-        wchar_t line[128];
-        swprintf(line, 128, TR(L"%.40ls\tHealth %d  Happy %d  Fed %d  Energy %d  Head %d  Body %d"),
-                 NameW((const char *)(Villager(i) + 0x2A44), 0x19), *Stat(i, STAT_HEALTH), *Stat(i, STAT_HAPPINESS),
+        wchar_t line[VF1_NAME_BOX_BYTES + 200];
+        swprintf(line, VF1_NAME_BOX_BYTES + 200,
+                 WholeNameFormat(TR(L"%.40ls\tHealth %d  Happy %d  Fed %d  Energy %d  Head %d  Body %d")),
+                 ListNameW(NameW((const char *)(Villager(i) + 0x2A44), 0x19)), *Stat(i, STAT_HEALTH), *Stat(i, STAT_HAPPINESS),
                  Fed(i), *Stat(i, STAT_ENERGY), *Head(i), *Body(i));
         row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
         SendMessageW(list, LB_SETITEMDATA, row, i);
@@ -590,9 +591,10 @@ static bool ConfirmVillagerCheat(HWND dlg, int id) {
     HWND list = GetDlgItem(dlg, ID_VC_LIST);
     int sel = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
     int who = sel < 0 ? -1 : (int)SendMessageW(list, LB_GETITEMDATA, sel, 0);
-    wchar_t text[256];
-    if (who < 0) swprintf(text, 256, TR(L"%s for EVERYONE in the house?"), action);
-    else swprintf(text, 256, TR(L"%s for %.40ls?"), action, NameW((const char *)(Villager(who) + 0x2A44), 0x19));
+    wchar_t text[VF1_NAME_BOX_BYTES + 300];
+    if (who < 0) swprintf(text, VF1_NAME_BOX_BYTES + 300, TR(L"%s for EVERYONE in the house?"), action);
+    else swprintf(text, VF1_NAME_BOX_BYTES + 300, WholeNameFormat(TR(L"%s for %.40ls?")), action,
+                  NameW((const char *)(Villager(who) + 0x2A44), 0x19));
     return Confirm(dlg, text);
 }
 
