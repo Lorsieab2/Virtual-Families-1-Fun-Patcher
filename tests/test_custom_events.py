@@ -258,7 +258,7 @@ def test_the_upgrades_menu_plays_a_picked_event_after_the_store_closes():
     assert handler.index("gCustomPending = 0;") < handler.index("ShowUpgrades();") < handler.index(
         "PlayCustomEvent(picked);")
     assert 'EnableWindow(GetDlgItem(dlg, ID_UP_CUSTOM), SettingOn(L"CustomEvents", true));' in CPP
-    assert "static int CustomEventCost() { return gFreeCheats ? 0 : PickAnEventPrice; }" in INC
+    assert "static int CustomEventCost() { return PickAnEventCost(); }" in INC      # free cheats, Prices slider
     assert "MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING" in INC         # at your own risk, Cancel by default
     assert "ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL" in INC   # the text scrolls
 

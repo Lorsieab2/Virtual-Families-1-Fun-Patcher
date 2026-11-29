@@ -364,13 +364,15 @@ static int CePickPerson() {
     return n ? present[CeRandom((unsigned)n)] : -1;
 }
 
-static int CustomEventCost() { return gFreeCheats ? 0 : PickAnEventPrice; }
+// Pick an Event's price: free with Free and Guaranteed Cheats, else x the Prices slider (PickAnEventCost).
+static int CustomEventCost() { return PickAnEventCost(); }
 
 // After the store's windows have closed (with the game out of fullscreen): the event, page by page.
 static void PlayCustomEvent(int index) {
     if (index < 0 || index >= gCustomEventCount) return;
     const CeEvent &ev = gCustomEvents[index];
-    MoneyAdjust(Money, (float)-CustomEventCost(), false);
+    int cost = CustomEventCost();
+    MoneyAdjust(Money, (float)-cost, false);
     int person = CePickPerson();
     int page = 0;
     for (int steps = 0; page >= 0 && page < ev.pageCount && steps < CE_MAX_PAGES; ++steps) {
