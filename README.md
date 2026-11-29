@@ -87,13 +87,48 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 - **Counters** on the menu: Generation and Oldest Villager.
 
 **Presets** (as in the Virtual Villagers Fun Patcher, each with a "?" guide):
-**Select All Patches** ticks every setting except the Experimental ones;
+**Select All Patches** ticks every setting except the Experimental ones and the
+Difficulty Sliders (as `--enable-all`);
 **Default Patches** ticks the defaults (every setting except Cheat Upgrades,
-Flea Market, Free and Guaranteed Cheats and Up to 28 Children); **Owner's
-Defaults** ticks every setting except Up to 28 Children; **Deselect All
+Flea Market, Free and Guaranteed Cheats, Up to 28 Children and the Difficulty
+Sliders); **Owner's Defaults** ticks every setting except Up to 28 Children,
+and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
 Patches** unticks everything. **Patch Selection Settings...** opens a window
 with a search box and one checkbox per patch: tick some and press **Tick
 These** or **Untick These**; a patch that needs another ticks it too.
+
+Owner's Defaults' "?" guide starts with the owner's own words, in red and bold: "This setting modifies the game to
+be generally harder, more expanded and different from the vanilla games. AKA: the preferred way the patcher creator
+likes to play. Not recommended for new players!", then: "Get ready to backup saves and double-collect collectibles a
+lot. I hope you have a good understanding of the game's mechanics. You will need them to survive. -Lorsieab2, the
+Creator of the Patcher"
+
+**Difficulty Sliders** (their own blue section of the patch list, as in the Virtual Villagers Fun Patcher): ten rows,
+each off by default, each with a **Settings...** button beside its "?" that opens its own window with a track and a
+number box. The numbers go from 0.1x to 10x in tenths, 1x the normal game; as in the Virtual Villagers patcher the
+label reads -10 to 10 (10 is 10 times, -2 half, -10 a tenth). The bank's rate is a whole percent, 1% to 11%. There is
+no Easy/Normal/Hard preset. Each slider multiplies on top of the game's own effects and the cheats and items (Health
+Plan, Food Club, the Store Cheats' prices, the Lucky Rock, the Brokerage Account): it never replaces or blocks them.
+The game's random numbers are drawn exactly as often as in the normal game (a slider's fractions come from
+`vf1fun.dll`'s own numbers), and at 1x a slider changes nothing. The numbers are written in
+`Virtual Families 1 Patcher Files\settings.ini`, section `[Sliders]` (`patcher/vf1_sliders.py`,
+`native/vf1fun/sliders.inc`); on the command line, `--prices-multiplier 2` and so on.
+
+| Slider (row id) | What it multiplies | Owner's Defaults |
+|---|---|---|
+| 0.1-10x Prices (`PricesMultiplier`) | every store price (items, groceries, outfits, house upgrades), after the discounts and the Store Cheats' multiplier; rounded to the dollar, never below $1. The Upgrades menu's own purchases keep their prices | 2x |
+| 0.1-10x Sickness Speed (`SicknessMultiplier`) | the chance that a healthy family member falls ill (the check every 3 age units, 1 in 100; 1 in 40 with someone sick at home) | 2x |
+| 0.1-10x Food Eaten (`FoodEatenMultiplier`) | the food each meal takes (3 a meal, the 3 more wasted at 1,000+ food, a meal plan's food); fullness unchanged | 2x |
+| 0.1-10x Career Progress Speed (`CareerProgressMultiplier`) | the career progress of each successful work session (award events still promote at once) | 1x |
+| 0.1-10x Salary Payouts (`SalaryMultiplier`) | every salary payment at every level: the pay every 3 age units and the pay for a work success | 0.5x |
+| 1-11% Bank Interest Rate (`BankInterestRate`) | the family's rate until it buys the Brokerage Account (the game's 10%); the Brokerage Account still adds 2% a purchase up to 11% (again at 11%: 1%); the Cheat Upgrades rate still overrides it | 1% |
+| 0.1-10x Food Gained per Food Source (`FoodGainMultiplier`) | groceries (150), organics (250), the School Fund-raiser (100), the Food Club's 500 a day and its 60 top-up; the cheats' food buttons are exact | 1x |
+| 0.1-10x Age Timer Speed (`AgeSpeedMultiplier`) | the age clock (VF1 counts growing up, pregnancy, old age, hunger, pay and the sickness checks in the same age units, so all of them follow it; time away too) | 1x |
+| 0.1-10x Skill/Career Practice Success (`PracticeSuccessMultiplier`) | each work session's success chance (56% Beginner .. 100% Master), never past always; VF1 has no other skills | 1x |
+| 0.1-10x Event and Collectible Frequency (`EventFrequencyMultiplier`) | Random Events (the wait between checks is divided) and yard collectibles (the spawn chance, on top of the Lucky Rock) | 1x |
+
+**Not live tested yet** -- every site is checked against the vanilla game's bytes before it is changed, and the
+arithmetic and the game's own routines with the sliders are run in the emulator (`tests/test_difficulty_sliders.py`).
 
 Six settings change the base game on their own (plus the optional ones below):
 - **Older Villager Mortality Curve:** VF2's calibrated old-age death curve, with

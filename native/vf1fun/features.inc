@@ -209,7 +209,7 @@ typedef void (__thiscall *NutritionFn)(void *manager, int group, int bonus);
 static const NutritionFn UpdateNutritionAllVillagers = (NutritionFn)0x48A680;
 static const int kFoodClubDelivery = 500;
 static void FoodClubDeliver() {
-    AddFoodSaturating(kFoodClubDelivery);
+    AddFoodSaturating(SliderFoodGain(kFoodClubDelivery));   // x the Food Gained slider (sliders.inc)
     static const int groups[4] = { 0, 2, 1, 3 };
     for (int g : groups) UpdateNutritionAllVillagers(VillagerManager, g, 0);
 }
@@ -232,6 +232,8 @@ static void FoodClubCatchUp() {
 // physiology upkeep 0x48BC90: at 0x48BDFB `mov eax, [0x50C550]` starts the block that, with food > 0 and
 // hunger (CVillagerState+0x40, here [esi-0x10A64]) above 50, takes 3 food (0x48BE28). The detour adds
 // the 60 when that villager is about to eat (hunger above 50), then runs the stock block unchanged.
+// The top-up, x the Food Gained per Food Source slider (60 at 1x).
+static void __cdecl FoodClubTopUp() { *Food += SliderFoodGain(60); }
 __declspec(naked) static void FoodClubEatDetour() {
     __asm {
         mov eax, gVillage.foodClub
@@ -241,7 +243,9 @@ __declspec(naked) static void FoodClubEatDetour() {
         jle stock
         cmp dword ptr ds:[0x50C550], 60
         jge stock
-        add dword ptr ds:[0x50C550], 60
+        pushad
+        call FoodClubTopUp
+        popad
     stock:
         mov eax, dword ptr ds:[0x50C550]
         push 0x48BE00
@@ -269,13 +273,13 @@ static int __fastcall ItemPrice(void *, void *, int item) {
         price /= 4;
     if (gVillage.foodClub && item >= 4 && item <= 11)  // Food Club: half price on groceries (items 4-11)
         price /= 2;
-    return SaturatedPrice(price);
+    return SliderPrice(SaturatedPrice(price));         // the Prices slider last, on top (sliders.inc)
 }
 
 static int __fastcall TechPrice(void *, void *, int tech, int level) {
     if (level < 1 || level > 3)
         return 0;
-    return SaturatedPrice(*(int *)(0x4EF620 + 4 * (tech * 3 + level)));
+    return SliderPrice(SaturatedPrice(*(int *)(0x4EF620 + 4 * (tech * 3 + level))));
 }
 
 // ---------------------------------------------------------------- Lucky Rock
@@ -301,9 +305,10 @@ static void ApplyLuckyRock() {
 // ---------------------------------------------------------------- bank
 static float gCheatInterestPercent = -1.f;  // the Cheat Upgrades rate, if set
 static void ApplyEffectiveInterest() {
-    // The family's own rate (the game's 10% until the Brokerage Account changes it); the Cheat Upgrades rate
-    // overrides it while set.
-    float base = gCheatInterestPercent >= 0 ? gCheatInterestPercent : (gVillage.bankRate ? (float)gVillage.bankRate : 10.f);
+    // The family's own rate (the game's 10%, or the Bank Interest Rate slider's, until the Brokerage Account changes
+    // it); the Cheat Upgrades rate overrides it while set.
+    float base = gCheatInterestPercent >= 0 ? gCheatInterestPercent
+                                            : (float)(gVillage.bankRate ? gVillage.bankRate : SliderInterestBase());
     ApplyInterestRate(base);
 }
 

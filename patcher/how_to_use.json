@@ -216,6 +216,98 @@
         "Without the Unicode settings only Latin letters show (French, German, Spanish...); with Render Unicode with In-Game Fonts or Use Unicode Font any language shows.",
         "The Family History log keeps its English words. Saves and game files are not changed."
       ]
+    },
+    {
+      "ids": ["PricesMultiplier"],
+      "guide": [
+        "Makes every price in the store higher or lower: tray items, groceries, outfits and the house upgrades.",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "It works on top of the Health Plan and Food Club discounts and the Store Cheats' 2x, 5x and 100x prices. Prices are rounded to the dollar and never drop below $1.",
+        "The Upgrades menu's own purchases and services keep their prices.",
+        "Off unless ticked. Owner's Defaults ticks it at 2."
+      ]
+    },
+    {
+      "ids": ["SicknessMultiplier"],
+      "guide": [
+        "Makes family members fall ill more often (or less often).",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "Only the chance of falling ill changes: how long an illness lasts, how it gets worse and the cures stay the same.",
+        "Off unless ticked. Owner's Defaults ticks it at 2."
+      ]
+    },
+    {
+      "ids": ["FoodEatenMultiplier"],
+      "guide": [
+        "Makes each meal take more (or less) food from the kitchen.",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "How full a meal makes someone stays the same, so the kitchen simply empties faster (or slower). Keep an eye on the food count.",
+        "Off unless ticked. Owner's Defaults ticks it at 2."
+      ]
+    },
+    {
+      "ids": ["CareerProgressMultiplier"],
+      "guide": [
+        "Makes careers move toward the next promotion faster (or slower) with each good day at work.",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "Award events and paid career training still promote straight away.",
+        "Off unless ticked. Owner's Defaults ticks it at 1, the normal game."
+      ]
+    },
+    {
+      "ids": ["SalaryMultiplier"],
+      "guide": [
+        "Makes every salary payment bigger or smaller, at every career level.",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "Both kinds of pay change: the regular pay and the pay for a good day at work.",
+        "Off unless ticked. Owner's Defaults ticks it at -2 (half pay)."
+      ]
+    },
+    {
+      "ids": ["BankInterestRate"],
+      "guide": [
+        "Sets the bank interest rate a family starts with, from 1% to 11% a game day. The normal game pays 10%.",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box.",
+        "The Brokerage Account still adds 2% each time it is bought, up to 11%. Buying it again at 11% drops the rate to 1%. A family that bought it keeps its own rate.",
+        "The Cheat Upgrades interest rate still wins while it is set.",
+        "Off unless ticked. Owner's Defaults ticks it at 1%."
+      ]
+    },
+    {
+      "ids": ["FoodGainMultiplier"],
+      "guide": [
+        "Makes every food source give more (or less) food: grocery bags, organics, the School Fund-raiser and the Food Club.",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "The Cheat Upgrades' food buttons give exactly what they say.",
+        "Off unless ticked. Owner's Defaults ticks it at 1, the normal game."
+      ]
+    },
+    {
+      "ids": ["AgeSpeedMultiplier"],
+      "guide": [
+        "Makes family members grow up and grow old faster (or slower).",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "Everything counted in the same age steps speeds up with it: pregnancy, hunger, pay and the checks for falling ill. Time away counts the same way.",
+        "Off unless ticked. Owner's Defaults ticks it at 1, the normal game."
+      ]
+    },
+    {
+      "ids": ["PracticeSuccessMultiplier"],
+      "guide": [
+        "Makes a day at work succeed more often (or less often). It never goes past always.",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "More good days bring more career progress and more pay. Virtual Families 1 has no other skills to practice.",
+        "Off unless ticked. Owner's Defaults ticks it at 1, the normal game."
+      ]
+    },
+    {
+      "ids": ["EventFrequencyMultiplier"],
+      "guide": [
+        "Makes Random Events (e-mails and popups) and yard collectibles come more often (or less often).",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "It works on top of the Lucky Rock. Roll the Dice and the house's messes stay the same.",
+        "Off unless ticked. Owner's Defaults ticks it at 1, the normal game."
+      ]
     }
   ],
   "controls": {
@@ -270,7 +362,7 @@
     "select_all": {
       "title": "Select All Patches",
       "guide": [
-        "Ticks every patch except the Experimental ones, which you tick yourself.",
+        "Ticks every patch except the Experimental ones and the Difficulty Sliders, which you tick yourself.",
         "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats.",
         "Click Enable/Disable Patches afterwards to apply it."
       ]
@@ -279,17 +371,20 @@
       "title": "Default Patches",
       "guide": [
         "Ticks the recommended set: what a fresh install starts with.",
-        "Every patch except Cheat Upgrades, Flea Market, Free and Guaranteed Cheats and the Experimental Up to 28 Children.",
+        "Every patch except Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, the Difficulty Sliders and the Experimental Up to 28 Children.",
         "Click Enable/Disable Patches afterwards to apply it."
       ]
     },
     "owners_defaults": {
       "title": "Owner's Defaults",
       "guide": [
+        "Get ready to backup saves and double-collect collectibles a lot. I hope you have a good understanding of the game's mechanics. You will need them to survive. -Lorsieab2, the Creator of the Patcher",
         "Ticks the patcher owner's own choice: every patch except Up to 28 Children and Use Unicode Font (Render Unicode with In-Game Fonts is ticked instead).",
         "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats, so every cheat is on and every paid item is free.",
+        "It ticks every Difficulty Slider too: 2x prices, sickness and food eaten, half salaries, a 1% bank rate, the rest 1x.",
         "Click Enable/Disable Patches afterwards to apply it."
-      ]
+      ],
+      "warning": "This setting modifies the game to be generally harder, more expanded and different from the vanilla games. AKA: the preferred way the patcher creator likes to play. Not recommended for new players!"
     },
     "deselect_all": {
       "title": "Deselect All Patches",

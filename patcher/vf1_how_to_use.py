@@ -27,6 +27,8 @@ MAX_GUIDE_CHARS = 1000
 class Guide:
     title: str
     lines: tuple[str, ...]
+    # Shown first, in red and bold (Owner's Defaults: the owner's own warning, 2026-11-29, word for word).
+    warning: str = ""
 
     @property
     def text(self) -> str:
@@ -71,4 +73,10 @@ def guide(key: str, title: str | None = None) -> Guide:
     lines = guide_lines()[key]
     if title is None:
         title = control_title(key)
-    return Guide(title=title, lines=lines)
+    return Guide(title=title, lines=lines, warning=guide_warning(key))
+
+
+def guide_warning(key: str) -> str:
+    """A control's red, bold first paragraph ("warning" in how_to_use.json), or ""."""
+    entry = _load()["controls"].get(key)
+    return str(entry.get("warning", "")) if isinstance(entry, dict) else ""
