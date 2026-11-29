@@ -53,7 +53,7 @@ static int ServicePrice(int item, int who) {
         if (who < 0 || !HasCareer(who) || CareerLevel(who) >= kTopCareerLevel) return -1;
         price = 1100 * (CareerLevel(who) + 1);
     }
-    return gFreeCheats ? 0 : price;
+    return gFreeCheats ? 0 : SliderPrice(price);   // x the Prices slider (sliders.inc), after the career level
 }
 
 // Why this family member cannot have it (nothing is charged), or 0.

@@ -718,3 +718,29 @@ Scripts (kept outside the repo with the others): `t_beh.py`, `t_recs.py`, `t_rep
   +0x114 for the tray's two draws (0x496FCD / 0x49703C -> 0x496A10) and given at 0x446EEF; per save in
   `Virtual Families 1 Patcher Data\Outfits\<save file>.dat`, used only while the loaded tray and outfit fields
   are the ones it was written with. Emulated before and after: `tests/test_outfit_pictures.py`.
+
+## 25. The Difficulty Sliders (2026-11-29)
+
+Ten patch rows, off by default and ticked by Owner's Defaults (`patcher/vf1_sliders.py`, `native/vf1fun/sliders.inc`;
+the page's group "Patcher: Difficulty Sliders"). Each is a number from 0.1x to 10x in tenths (the bank's rate 1% to
+11%), written to `settings.ini [Sliders]` and read by vf1fun.dll at start; at 1x a slider installs nothing. Every slider
+multiplies after the game's rules and the patcher's items and cheats (the owner: "preexisting in-game cheats should
+stack with the patch sliders of course!"); its fractions come from the DLL's own xorshift32, so `GetRandom` 0x403650 is
+called exactly as often as without it.
+
+| Slider | Where | Evidence |
+|---|---|---|
+| Prices | `ItemPrice` / `TechPrice` (the store's GetPrice jumps, after the Health Plan, Food Club and Store Cheats), and every price the Upgrades menu charges: `RollTheDiceCost`, `PickAnEventCost`, `RevivePrice`, `PurchasePrice` (Special Upgrades), `ServicePrice` (after the career level) and the Flea Market page's list and Buy. Rounded half up, never below $1; 0 (free) stays 0 | VERIFIED-E (emulated: every menu price at 0.1x, 0.5x, 1x, 1.3x, 2x and with Free and Guaranteed Cheats) |
+| Sickness Speed | the healthy villager's roll at 0x490796 (GetRandom(1000) < 10 or 25), reshaped in place | VERIFIED-E |
+| Food Eaten | CFoodStore::Adjust from 0x48BE28, 0x48BE85 (3 each) and 0x48E7C7 (a meal plan) | VERIFIED-E |
+| Career Progress Speed | AdvanceCareer's `imul eax, ebx; add [esi+8], eax` (0x48F600) | VERIFIED-E |
+| Salary Payouts | CMoney::Adjust from 0x48BDD4 and 0x48F657 | VERIFIED-E |
+| Bank Interest Rate | the family's rate before the Brokerage Account; the Cheat Upgrades rate wins while set | VERIFIED-E |
+| Food Gained per Food Source | CFoodStore::Adjust from the kitchen drop 0x446E70 and the School Fund-raiser 0x419C8A; the Food Club's 500 and its 60; the Cheat Upgrades page's + 100 and + 10,000 | VERIFIED-E |
+| Age Timer Speed | AddAge from 0x489E91 (the time used stays the game's) | VERIFIED-E |
+| Skill/Career Practice Success | the work roll at 0x48F060 (GetRandom(160)) | VERIFIED-E |
+| Event and Collectible Frequency | the collectible roll at 0x414DF9 and the four event waits (0x424362, 0x44530F, 0x445341, 0x445062) | VERIFIED-E (roll) / VERIFIED-C (waits) |
+
+Food that is set, not gained, is not scaled: No Food, Max and Set food to (Cheat Upgrades), The Power Failure's choice
+A (`CFoodStore::Init` 0x422160: 50 + GetRandom(50)), the new family's food (the same Init) and loading a save. The only
+other `CFoodStore::Adjust` calls of the game, A Tiny White Box (0x418B98) and The Trainer (0x4197AD), take food away.
