@@ -67,6 +67,20 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
     own Adoption screen), which keeps your money and the Family Tree;
   - Evict Family (everyone leaves the house): resets the Family Tree and starts
     a new family, keeping the money and the house.
+- **Story / Cheat Upgrades** (Cheat Upgrades): the Virtual Villagers Fun Patcher's
+  Story / Cheat Upgrades window, for a family game. Most of VV's window already has
+  its own page here, so this page links to them instead of copying them:
+  - Story buttons open Pick an Event, Roll the Dice, Revive a Family Member, the
+    Family page, Services, the money and food cheats and Villager Cheats, each
+    through the Upgrades menu's own button (same setting, price and questions;
+    greyed out when that page is off). Free upgrades are Free and Guaranteed Cheats.
+  - **Set exact values** for one family member: age (0 to 100,000,000 years),
+    health (1-100; 0 is how the game marks a death, so it is refused), happiness
+    and energy (0-100) and Fed (0-99). A blank box keeps the value. A grown-up made
+    a child, a child made older than 18 (Set Age to 18 makes them exactly 18) or an
+    age past the game's oldest (75, or 150 with Older Villager Mortality Curve) asks
+    first: "Recommended to make a backup of the save. May cause issues with gameplay.
+    Continue at your own risk!" (OK / Cancel, Cancel the default).
 - **Patcher Achievements:** the Virtual Families 2 patcher's achievements that
   fit this game, with the same names (Lucky 70's, Great 80's, Mighty 90's,
   Centenarian, Oldest Person in History, Return of the Rainbow, Spiky!,
