@@ -98,3 +98,58 @@ def test_a_typed_name_is_cut_to_the_one_name_limit(emu):
 def test_a_stored_short_form_reads_as_the_whole_name_only_through_the_text_companion(emu):
     # without vf1text.dll / vf1font.dll (TextFullName unset) a short form is shown as it is stored
     assert name_w(emu, b"Annabella Rosa...") == "Annabella Rosa..."
+
+
+# --------------------------------------------------------------------------- whole names in the windows' lines
+def list_name(emu, name: str, clusters: int = 40) -> str:
+    src = emu.alloc(len(name) * 4 + 4)
+    emu.write(src, name.encode("utf-16-le", "surrogatepass") + b"\0\0")
+    return emu.wstr(emu.call(emu.dll_export("VF1Fun_ListNameW"), (src, clusters)))
+
+
+def expected_list_name(name: str, clusters: int = 40) -> str:
+    parts = vf1_text.clusters(name)
+    if len(parts) <= clusters:
+        return name
+    return "".join(parts[:clusters]).rstrip(" ") + "…"
+
+
+@pytest.mark.parametrize("name", [
+    "Ann", "W" * 40, "W" * 41, "Bartholomew Christopher Jones-Featherstonehaugh the Third",
+    "\U0001F600" * 39 + "x",                                       # 40 characters, 79 UTF-16 units: whole
+    "\U0001F600" * 41,                                             # the old cut at 40 units split a surrogate pair
+    "é" * 45,                                                # letters with their marks stay whole
+    "\U0001F469‍\U0001F469‍\U0001F467" * 42,             # joined emoji stay whole
+    "\U0001F1EF\U0001F1F5" * 41,                                   # a flag's two letters stay together
+    "A" * 39 + " " + "B" * 10,                                     # a trailing space before the mark is dropped
+    "\U0001202d" * 60,                                             # Cuneiform
+])
+def test_a_list_line_shows_the_whole_name_or_its_start_cut_between_whole_characters(emu, name):
+    got = list_name(emu, name)
+    assert got == expected_list_name(name)
+    assert "�" not in got and got.encode("utf-16-le", "strict")      # never half a surrogate pair
+
+
+def test_a_name_line_s_text_and_translation_keep_their_words(emu):
+    def whole(fmt: str) -> str:
+        src = emu.alloc(len(fmt) * 2 + 4)
+        emu.write(src, fmt.encode("utf-16-le") + b"\0\0")
+        return emu.wstr(emu.call(emu.dll_export("VF1Fun_WholeNameFormat"), (src,)))
+    assert whole("Bring %.40ls back for $%d?") == "Bring %ls back for $%d?"
+    assert whole("%.40ls\tHealth %d") == "%ls\tHealth %d"
+    assert whole("Buy %s for %.40ls for $%d?") == "Buy %s for %ls for $%d?"
+    assert whole("100%% for %.40ls") == "100%% for %ls"
+    assert whole("%%.40ls stays") == "%%.40ls stays"                 # an escaped percent sign is not a name
+    assert whole("Ändern: %.40ls?") == "Ändern: %ls?"                # a translation's own words are kept
+
+
+def test_no_window_line_cuts_a_name_at_forty_units_any_more():
+    """Every "%.40ls" left in vf1fun.dll's source is read through WholeNameFormat (its line's text stays the same, so
+    its translations still match)."""
+    import re
+    for path in (ROOT / "native" / "vf1fun").glob("*.*"):
+        text = path.read_text(encoding="utf-8")
+        for line in text.splitlines():
+            if "%.40ls" in line and "WholeNameFormat(" not in line and "format[i" not in line:
+                pytest.fail(f"{path.name}: a name cut at 40 UTF-16 units: {line.strip()}")
+        assert not re.search(r'L"%\.40ls"', text), path.name
