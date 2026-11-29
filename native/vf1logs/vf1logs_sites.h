@@ -24,6 +24,7 @@ struct LogsEntryHook { unsigned va; unsigned steal; };
 #define LOGS_GAME_STATE_RESERVED_BABY 0x1B120u
 #define LOGS_GAME_STATE_SLOT 0x1B188u
 #define LOGS_GS_VTABLE_LOAD 0x4B5E68u
+#define LOGS_GS_VTABLE_SAVE 0x4B5E6Cu
 #define LOGS_HOUSEHOLD_SLOTS 0x1Eu
 #define LOGS_ISLAND_EVENTS 0x502090u
 #define LOGS_LDW_PATH_VSLOT 0xCu
@@ -76,6 +77,7 @@ struct LogsEntryHook { unsigned va; unsigned steal; };
 #define LOGS_STRINGS_GET 0x450530u
 #define LOGS_STRINGS_GET_STRING 0x44FD90u
 #define LOGS_GS_LOAD 0x424A50u
+#define LOGS_GS_SAVE 0x423790u
 #define LOGS_IE_CHOOSE 0x41B1F0u
 #define LOGS_IE_DIALOG_CTOR 0x41A970u
 #define LOGS_IE_DIALOG_HANDLER 0x41B0A0u
