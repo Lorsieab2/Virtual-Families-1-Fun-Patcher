@@ -1189,6 +1189,27 @@ static void LoadGameLogCompanion() {
     if (startup) startup();   // not installed (another build of the game): the game keeps its own log as before
 }
 
+// ---------------------------------------------------------------- Fix Vanilla Game Bugs: SDL 2.0.3's window and mouse
+// Two of the fixes are companions of their own, each a port of the Virtual Villagers Fun Patcher's (whose games ship
+// the very same SDL2.dll): vf1winrestore.dll (a maximized or full screen window that comes back from the taskbar or
+// an alt-tab no longer shows a frozen picture) and vf1fsmouse.dll (in full screen and in any window bigger than the
+// game's 800x600 picture, the game reads the mouse where the pointer is). Both are installed beside this DLL only
+// while Fix Vanilla Game Bugs is on, and started here (the window and its renderer already exist: ldwGame's
+// constructor makes them); each checks SDL2.dll (and the game) itself and installs nothing when anything differs.
+static void LoadFixCompanion(const wchar_t *name, const char *startupName) {
+    wchar_t path[MAX_PATH];
+    InitSettingsPath();
+    wcscpy_s(path, MAX_PATH, SettingsPath);
+    wchar_t *slash = wcsrchr(path, L'\\');
+    if (!slash) return;
+    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), name);
+    HMODULE fix = LoadLibraryW(path);
+    if (!fix) return;
+    typedef int (__cdecl *StartupFn)();
+    StartupFn startup = (StartupFn)GetProcAddress(fix, startupName);
+    if (startup) startup();   // not installed (another SDL2.dll or game): the game is as before
+}
+
 // ---------------------------------------------------------------- Up to 28 Children
 // The feature is its own DLL, vf1kids.dll, installed beside this one only while the
 // UpTo28Children setting is on (patcher/manifest.json). This DLL only loads it and asks it
@@ -1496,6 +1517,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         gCheatInterestPercent = rate;
     ApplyEffectiveInterest();
     if (SettingOn(L"FixVanillaGameBugs", true)) {
+        LoadFixCompanion(L"vf1winrestore.dll", "VF1WindowRestore_Startup");
+        LoadFixCompanion(L"vf1fsmouse.dll", "VF1FullscreenMouse_Startup");
         HookAdoptionSave();
         InstallPowerFailureFix();
         InstallOldestRecordGuard();
