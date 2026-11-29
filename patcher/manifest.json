@@ -11,9 +11,19 @@
     {
       "id": "FixVanillaGameBugs",
       "label": "Fix Vanilla Game Bugs",
-      "description": "Keeps a brand-new family if the game is closed without quitting (in the original game the last save was from before the adoption until its next autosave, every 10 minutes). In the Power Failure event, choosing to keep the food now says the food was not ok when people really get sick (the original game always said it was fine). An age set by a cheat no longer becomes the Oldest Villager record: the record only rises when a villager ages into it. A family with a dog is now offered the Pet Turtle in the store (the original game checked for a dog instead of a turtle, so with a dog the turtle never came, and with a turtle it still did). Each outfit bought keeps its own picture in the tray and puts on that outfit (in the original game every Male Outfit, or every Female Outfit, in the tray showed and put on the last one bought); the pictures are kept beside each save, so old saves load as before. The Bank no longer closes the game for a family with $0.42 or less whose members earn no pay (the original game's Next 7 Days chart divided by zero): its bars are drawn empty, and every other chart is drawn as before.",
+      "description": "Keeps a brand-new family if the game is closed without quitting (in the original game the last save was from before the adoption until its next autosave, every 10 minutes). In the Power Failure event, choosing to keep the food now says the food was not ok when people really get sick (the original game always said it was fine). An age set by a cheat no longer becomes the Oldest Villager record: the record only rises when a villager ages into it. A family with a dog is now offered the Pet Turtle in the store (the original game checked for a dog instead of a turtle, so with a dog the turtle never came, and with a turtle it still did). Each outfit bought keeps its own picture in the tray and puts on that outfit (in the original game every Male Outfit, or every Female Outfit, in the tray showed and put on the last one bought); the pictures are kept beside each save, so old saves load as before. The Bank no longer closes the game for a family with $0.42 or less whose members earn no pay (the original game's Next 7 Days chart divided by zero): its bars are drawn empty, and every other chart is drawn as before. A maximized or full screen game window that comes back from the taskbar or an alt-tab no longer shows a frozen picture while the game plays on behind it (the game's own SDL2.dll, version 2.0.3, never told its drawing that such a window was back; un-maximizing the window was the only way out). The mouse now works in full screen and in a window bigger than the game's own 800x600 picture (maximized or dragged larger): the original game read the pointer in the window's pixels instead of its picture's, so its pointer ran ahead of the hand, the right and bottom of the picture could not be reached and clicks landed on the wrong things; a window of the game's own size is unchanged. Both are not yet seen in a running game. Installs two small DLLs, vf1winrestore.dll and vf1fsmouse.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes them. **Needs no other patch.**",
       "default": true,
-      "category": "main"
+      "category": "main",
+      "files": [
+        {
+          "source": "vf1winrestore.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1winrestore.dll"
+        },
+        {
+          "source": "vf1fsmouse.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1fsmouse.dll"
+        }
+      ]
     },
     {
       "id": "OlderVillagerMortalityCurve",
@@ -52,6 +62,22 @@
         {
           "source": "vf1logs.dll",
           "target": "Virtual Families 1 Patcher Files/vf1logs.dll"
+        }
+      ]
+    },
+    {
+      "id": "FamilyStatistics",
+      "label": "Family Statistics",
+      "description": "Writes a Family Statistics file for each family, at every save of the game: a plain text file beside the save (Virtual Families 1 Patcher\\Save N\\Statistics\\Family Statistics.txt). It shows the family members at home now, the oldest of them and the current generation, and counts from the family's own Family History log: generations begun, babies conceived, babies born (single births, twins and triplets), marriages (remarriages and same-sex marriages), divorces, who joined the family and how, who left home and why, deaths by cause, the oldest age at death, family members revived, Random Events (Email Events and Popup Events), Roll the Dice and Pick an Event. Each row counts exactly what it says; events from before the Family History log began are not in the log, so they are not counted. The statistics belong to the family, not to the save slot: a new family in the same slot gets new statistics, and the old file is kept beside it, never deleted; anyone the families share means it is the same family. A file open in another program is never replaced. The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1stats.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
+      "default": true,
+      "category": "main",
+      "requires": [
+        "FamilyHistory"
+      ],
+      "files": [
+        {
+          "source": "vf1stats.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1stats.dll"
         }
       ]
     },
@@ -405,7 +431,7 @@
     {
       "id": "CheatUpgrades",
       "label": "Cheat Upgrades",
-      "description": "Adds the Upgrades button's cheat pages: money, food, interest rate, villager cheats (health, cures, happiness, energy, fed, Add Running Like, Set Age to 18, appearance), store price multipliers, achievements and collections, house and yard mess, time controls (pause; Slow, Normal and Fast as in Virtual Villagers, plus 5x and 10x), and the Family page (same-sex marriage, candidate reroll, divorce, pregnancy one-shots, spawn child in house, spawn outside child in house, Adopt New Person after a game over, Evict Family). **Force Successful Pregnancy, the Clothing and Hairstyles page and Anti-Spam Software Ownership also need Free and Guaranteed Cheats.**",
+      "description": "Adds the Upgrades button's cheat pages: money, food, interest rate, villager cheats (health, cures, happiness, energy, fed, Add Running Like, Set Age to 18, appearance), store price multipliers, achievements and collections, house and yard mess, time controls (pause; Slow, Normal and Fast as in Virtual Villagers, plus 5x and 10x), and the Family page (same-sex marriage, candidate reroll, divorce, pregnancy one-shots, spawn child in house, spawn outside child in house, Adopt New Person after a game over, Evict Family), and the Story / Cheat Upgrades page: buttons to the story pages (Pick an Event, Roll the Dice, Revive a Family Member, Family, Services, money and food, Villager Cheats) and one family member's exact age (0 to 100,000,000 years), health (1-100), happiness, energy (0-100) and Fed (0-99); a grown-up made a child, a child made older than 18 or an age past the game's oldest asks \"do this at your own risk\" first. **Force Successful Pregnancy, the Clothing and Hairstyles page and Anti-Spam Software Ownership also need Free and Guaranteed Cheats.**",
       "default": false,
       "category": "optional"
     },

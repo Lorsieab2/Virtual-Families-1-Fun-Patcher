@@ -131,6 +131,18 @@ with $0.42 or less whose members earn no pay crashed the game the moment the
 Bank button was clicked (its "Next 7 Days" chart divided by zero). Now the
 chart's bars are simply empty; every other chart looks exactly as before.
 
+And it fixes two bugs of the SDL2.dll the game ships (version 2.0.3, the same
+file as the Virtual Villagers games). A maximized or full screen game that you
+minimized or alt-tabbed away from came back with a frozen picture while the
+game kept playing behind it, until the window was made smaller again; now the
+picture comes back with the window. And in full screen, or in a window bigger
+than the game's own picture (maximized or dragged larger), the game read the
+mouse in the window's pixels instead of its picture's: the pointer ran ahead
+of your hand and clicks landed on the wrong things. Now the mouse clicks
+exactly where the pointer is; a window of the game's own size is unchanged.
+Both use small DLLs in the patcher's folder and are not yet seen in a running
+game.
+
 R Refreshes the Store (on by default): in the store, press R (small r or
 capital R) to redraw the store's Flea Market, its six random items (the
 game's code calls them the specials), and the random Male Outfit and Female
@@ -204,6 +216,17 @@ lines are kept, each start is marked "---- Game started ----", and each line
 is written at once, so it survives a crash. A line repeated many times is
 written once a minute with its count, and a full log (4 MB) is kept as
 "ldwLog <n>.txt"; nothing is deleted. Not yet tested in a running game.
+
+Family Statistics (on by default; needs the Family History Log): every time
+the game saves, a plain text file beside your saves, Virtual Families 1
+Patcher\Save N\Statistics\Family Statistics.txt, shows who is at home now,
+the oldest of them and the generation, and counts from the Family History
+log: babies conceived and born (twins and triplets), marriages and
+remarriages, divorces, who joined the family and how, who left home and why,
+deaths by cause, the oldest age at death and the Random Events. Events from
+before the log began are not counted. A new family in the same save slot gets
+new statistics; the old file is kept beside it. Not yet tested in a running
+game.
 
 Download from GitHub... lists the translations in the public translations
 folder on the patcher's GitHub page: language, credit, when it last changed,

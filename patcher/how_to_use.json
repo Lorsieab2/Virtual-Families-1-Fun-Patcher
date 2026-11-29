@@ -4,10 +4,12 @@
     {
       "ids": ["FixVanillaGameBugs"],
       "guide": [
-        "Fixes five small bugs of the original game.",
+        "Fixes eight bugs of the original game.",
         "A brand-new family is kept even if the game is closed without Quit (a crash, say). Power Failure now tells the truth about the food. A cheat-set age no longer counts as the Oldest Villager record.",
         "A family with a dog is now offered the Pet Turtle (the game looked for a dog, not a turtle).",
         "Each outfit you buy keeps its own picture in the tray and puts on that outfit (the game used the last one bought for all of them).",
+        "The Bank no longer closes the game for a family with almost no money ($0.42 or less) whose members earn no pay.",
+        "A maximized or full screen game no longer freezes its picture after you alt-tab away and back. In full screen, or in a window bigger than the game, the mouse clicks exactly where the pointer is.",
         "Nothing to click: tick it, patch, and play as usual.",
         "On by default."
       ]
@@ -61,6 +63,8 @@
         "Adds cheat pages to the Upgrades button in the store: money, food, the bank's interest rate, villager cheats, store prices, achievements, house and yard mess, time controls and the Family page.",
         "Click Upgrades next to Done in the store, then pick a page. Every cheat button asks you to confirm.",
         "Force Successful Pregnancy, Clothing and Hairstyles and Anti-Spam also need Free and Guaranteed Cheats.",
+        "Story / Cheat Upgrades sets one family member's exact age, health, happiness, energy and Fed.",
+        "It also has buttons to the story pages (Pick an Event, Roll the Dice, Revive, Family, Services). A value the game never makes asks first: at your own risk.",
         "Off by default. Back up your saves first if you plan to experiment: use Back Up Saves on the Tools tab."
       ]
     },
@@ -168,6 +172,16 @@
         "Each save slot gets its own log, in Virtual Families 1 Patcher\\Save N\\Logs\\Family History, beside your saves.",
         "A family started before this patch gets what its family tree holds added once, marked \"backfilled, no date\".",
         "Starting over or a new family clears that slot's log (backups are kept); evicting the family keeps it.",
+        "On by default. Not yet tested in a running game; your save file itself is never changed."
+      ]
+    },
+    {
+      "ids": ["FamilyStatistics"],
+      "guide": [
+        "Writes a Family Statistics file every time the game saves: Virtual Families 1 Patcher\\Save N\\Statistics\\Family Statistics.txt, beside your saves.",
+        "It shows who is at home now, the oldest of them and the generation, and counts births (twins and triplets), marriages, divorces, who joined or left, deaths by cause and the Random Events.",
+        "The counts come from the Family History log, so it needs the Family History Log patch; events from before the log began are not counted.",
+        "A new family in the same save slot starts new statistics; the old file is kept beside it.",
         "On by default. Not yet tested in a running game; your save file itself is never changed."
       ]
     },

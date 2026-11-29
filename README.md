@@ -67,6 +67,20 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
     own Adoption screen), which keeps your money and the Family Tree;
   - Evict Family (everyone leaves the house): resets the Family Tree and starts
     a new family, keeping the money and the house.
+- **Story / Cheat Upgrades** (Cheat Upgrades): the Virtual Villagers Fun Patcher's
+  Story / Cheat Upgrades window, for a family game. Most of VV's window already has
+  its own page here, so this page links to them instead of copying them:
+  - Story buttons open Pick an Event, Roll the Dice, Revive a Family Member, the
+    Family page, Services, the money and food cheats and Villager Cheats, each
+    through the Upgrades menu's own button (same setting, price and questions;
+    greyed out when that page is off). Free upgrades are Free and Guaranteed Cheats.
+  - **Set exact values** for one family member: age (0 to 100,000,000 years),
+    health (1-100; 0 is how the game marks a death, so it is refused), happiness
+    and energy (0-100) and Fed (0-99). A blank box keeps the value. A grown-up made
+    a child, a child made older than 18 (Set Age to 18 makes them exactly 18) or an
+    age past the game's oldest (75, or 150 with Older Villager Mortality Curve) asks
+    first: "Recommended to make a backup of the save. May cause issues with gameplay.
+    Continue at your own risk!" (OK / Cancel, Cancel the default).
 - **Patcher Achievements:** the Virtual Families 2 patcher's achievements that
   fit this game, with the same names (Lucky 70's, Great 80's, Mighty 90's,
   Centenarian, Oldest Person in History, Return of the Rainbow, Spiky!,
@@ -174,6 +188,13 @@ Six settings change the base game on their own (plus the optional ones below):
   pay: the original game's Next 7 Days chart divided by 0 there (0x415392); now it draws its
   bars empty, and every other chart is drawn exactly as before (`tests/test_bank_chart_fix.py`
   runs the game's code and the fix in Unicorn).
+  A maximized or full screen game window that comes back from the taskbar or an alt-tab no longer
+  shows a frozen picture while the game plays on (`vf1winrestore.dll`), and in full screen or in a window
+  bigger than the game's 800x600 picture the mouse acts where the pointer is (`vf1fsmouse.dll`): both are
+  bugs of the SDL 2.0.3 `SDL2.dll` the game ships (the same file as the Virtual Villagers games, whose
+  patcher fixes them the same way). `tests/test_window_restore.py` and `tests/test_fullscreen_mouse.py`
+  drive a real window with the game's own `SDL2.dll` (and, for the mouse, the game's own event pump) on a
+  private desktop, stock and fixed. Not yet seen in a running game.
 - **Up to 28 Children** (in the patcher's own **Experimental** section, red heading, after Optional
   Patches, with the warning "Experimental: not yet tested in a running game. Back up your saves before using it."; off by default, and Select All Patches, Owner's Defaults and `--enable-all` leave it off,
   so it is only ever ticked deliberately): one generation may have up to 28 children instead of
@@ -199,6 +220,20 @@ Six settings change the base game on their own (plus the optional ones below):
   date", once; a new family or Start Over clears that slot's folder (Backups kept); Evict Family keeps it. Its own
   DLL, `vf1logs.dll`; every hook is emulated from a live caller. **Not live tested yet** -- see
   `docs/FAMILY_HISTORY.md`.
+
+- **Family Statistics** (a Main Patch, on by default; **requires the Family History Log**): at every save of a
+  family slot, a plain text file beside the save, `Virtual Families 1 Patcher\Save N\Statistics\Family
+  Statistics.txt` -- the Virtual Villagers Fun Patcher's Village Statistics for a family game. Now: the family
+  members at home, the oldest of them, the current generation. Counted from the family's own Family History log:
+  generations begun, babies conceived, babies born (single births, twins, triplets), marriages (remarriages,
+  same-sex marriages), divorces, who joined and how, who left home and why, deaths by cause, the oldest age at
+  death, family members revived, Random Events (Email Events, Popup Events), Roll the Dice and Pick an Event used.
+  Every row counts exactly what it says; what Virtual Families 1 does not record (money earned or spent, careers
+  reached) is left out rather than guessed. The statistics belong to the living family, not to the slot: a new
+  family in the slot (nobody shared with the family recorded at the last save, or the record unreadable) starts
+  new statistics and the old files are moved aside, never deleted; a file open in another program is never
+  replaced; the state file is versioned. Its own DLL, `vf1stats.dll`, holds no game address: `vf1logs.dll` loads it
+  and chains theGameState's Save slot for it. **Not live tested yet** -- see `docs/FAMILY_STATISTICS.md`.
 
 - **Family Members Have Last Names** (a Main Patch, on by default), the Virtual Villagers Fun Patcher's last names:
   the founder takes the family's name; a baby takes the father's last name (the default), the mother's, either
@@ -583,6 +618,7 @@ copies as arguments.
   `native\build_skin.bat` builds `build\vf1skin.dll` (Skin Tones; its masks are `patcher\payload\SkinMasks`,
   made by `tools\vf1_skin_masks.py`) and
   `native\build_gamelog.bat` builds `build\vf1gamelog.dll` (Keep the Game's Own Log) and
+  `native\build_stats.bat` builds `build\vf1stats.dll` (Family Statistics) and
   `native\build_text.bat` builds `build\vf1text.dll` (Render Unicode with In-Game Fonts) and
   `build\vf1font.dll` (Use Unicode Font).
   They need Visual Studio's 32-bit C++ tools.

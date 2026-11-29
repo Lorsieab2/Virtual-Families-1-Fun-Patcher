@@ -44,6 +44,7 @@ DLLS = {
     "vf1fun": True,      # the Upgrades menu and its pages, messages, the behaviour captions, ...
     "vf1kids": False,    # Up to 28 Children: a sidecar file and its own log only
     "vf1logs": False,    # Family History: the log file (kept in English: the Family Tree Maker reads it)
+    "vf1stats": False,   # Family Statistics: its own text file beside the save (English, as the log it counts)
     "vf1gamelog": False, # Keep the Game's Own Log: the game's own ldwLog.txt lines and one "---- Game started ----" mark
     "vf1revive": False,  # Revive a Family Member: a sidecar file and its own log only (vf1fun shows its page)
     "vf1last": False,    # Family Members Have Last Names: names people as the game makes them, a sidecar file only
@@ -51,6 +52,8 @@ DLLS = {
                          # Change Appearance's row; the log record's words are vf1logs.dll's)
     "vf1text": False,    # the in-game Unicode fonts: draws the game's text, adds none
     "vf1tr": False,      # Translations itself: its log only
+    "vf1winrestore": False,  # Fix Vanilla Game Bugs' frozen-picture fix: a message hook, no text
+    "vf1fsmouse": False,     # Fix Vanilla Game Bugs' full screen mouse fix: two import entries, no text
 }
 # Calls that would put text on the screen: a DLL marked False above must call none of them.
 SHOWS_TEXT = re.compile(r"\b(MessageBox[AW]?|DialogBox\w*|CreateDialog\w*|SetWindowText[AW]?|SetDlgItemText[AW]?|"
@@ -75,6 +78,7 @@ UNSEEN_CALLS = (
     "CreateFileW", "snprintf", "_snwprintf", "PathAppendW", "wcscat_s", "Str", "SHGetFolderPathW",
     "SHGetKnownFolderPath", "RegOpenKeyExW", "RegQueryValueExW", "GetEnvironmentVariableW", "CreateMutexW",
     "FindWindowW", "RegisterClassW", "CreateFontW", "lstrcpyW",
+    "LoadFixCompanion",     # a companion DLL's file name and its startup export
     "sprintf_s",            # songs.inc: a file path and the songs' own debug log only
     "GiveLike",             # a like by its English name in the game's list (villager_upgrades.inc)
     "CreateWindowExW",      # a window class name

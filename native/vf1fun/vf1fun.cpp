@@ -843,7 +843,8 @@ static void ShowFleaMarket(HWND owner) { DialogBoxIndirectParamW(Module, FleaMar
 
 // ---- Upgrades menu
 enum { ID_UP_CHEATS = 300, ID_UP_FLEA, ID_UP_DICE, ID_UP_VILLAGERS, ID_UP_STORE, ID_UP_HOUSE,
-       ID_UP_PURCHASES, ID_UP_TIME, ID_UP_COUNTERS, ID_UP_FAMILY, ID_UP_ACH, ID_UP_APPEARANCE, ID_UP_SERVICES, ID_UP_PICK };
+       ID_UP_PURCHASES, ID_UP_TIME, ID_UP_COUNTERS, ID_UP_FAMILY, ID_UP_ACH, ID_UP_APPEARANCE, ID_UP_SERVICES, ID_UP_PICK,
+       ID_UP_STORY };
 static void ShowAppearance(HWND owner);
 static void ShowAchievements(HWND owner);
 static int AchievementsUnlocked();
@@ -863,6 +864,7 @@ static int RollTheDiceCost() { return gFreeCheats ? 0 : SliderPrice(RollTheDiceP
 static bool RollPending;
 static int gPickPending;             // Pick an Event (events.inc): the event to fire once the store's windows close
 static bool ShowPickEvent(HWND owner);
+static int ShowStory(HWND menu);  // story_page.inc: the menu button chosen there, or 0
 
 static bool SettingOn(const wchar_t *key, bool fallback);
 
@@ -884,6 +886,7 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         if (gFreeCheats) SetDlgItemTextW(dlg, ID_UP_DICE, TR(L"Roll the Dice (free): a Popup Event now"));
         if (gFreeCheats) SetDlgItemTextW(dlg, ID_UP_PICK, TR(L"Pick an Event (free)..."));
         EnableWindow(GetDlgItem(dlg, ID_UP_FAMILY), SettingOn(L"CheatUpgrades", true));
+        EnableWindow(GetDlgItem(dlg, ID_UP_STORY), SettingOn(L"CheatUpgrades", true));
         // Clothing and Hairstyles gives any outfit or hairstyle for free: it also needs Free and Guaranteed Cheats.
         EnableWindow(GetDlgItem(dlg, ID_UP_APPEARANCE), SettingOn(L"CheatUpgrades", true) && gFreeCheats);
         {
@@ -905,6 +908,10 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         case ID_UP_TIME: ShowTime(dlg); break;
         case ID_UP_ACH: ShowAchievements(dlg); break;
         case ID_UP_PICK: if (ShowPickEvent(dlg)) EndDialog(dlg, 0); break;   // the event shows the game's own dialog
+        case ID_UP_STORY:
+            // Story / Cheat Upgrades: its Story buttons are this menu's own, clicked here once the page closes
+            if (int next = ShowStory(dlg)) SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(next, BN_CLICKED), 0);
+            break;
         case ID_UP_APPEARANCE: if (!FreeCheatsRefused(dlg)) ShowAppearance(dlg); break;
         case ID_UP_FAMILY:
             ShowFamily(dlg);
@@ -940,7 +947,7 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
 
 static Template &UpgradesTemplate() {
     static Template t;
-    t.Begin(TR_N(L"Upgrades Menu"), 220, 348);
+    t.Begin(TR_N(L"Upgrades Menu"), 220, 370);
     t.Item(STATIC, SS_LEFT, 10, 8, 200, 12, ID_UP_COUNTERS, L"");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 24, 200, 18, ID_UP_CHEATS, TR_N(L"Cheat Upgrades: money, food, interest..."));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 46, 200, 18, ID_UP_VILLAGERS, TR_N(L"Villager Cheats: health, cures..."));
@@ -955,7 +962,9 @@ static Template &UpgradesTemplate() {
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 244, 200, 18, ID_UP_ACH, TR_N(L"Patcher Achievements..."));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 266, 200, 18, ID_UP_APPEARANCE, TR_N(L"Clothing and Hairstyles..."));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 288, 200, 18, ID_UP_PICK, TR_N(L"Pick an Event ($2,000)..."));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 135, 324, 75, 16, IDOK, TR_N(L"Close"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 310, 200, 18, ID_UP_STORY,
+           TR_N(L"Story / Cheat Upgrades: set ages and needs, events..."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 135, 346, 75, 16, IDOK, TR_N(L"Close"));
     return t;
 }
 static void ShowUpgrades() { DialogBoxIndirectParamW(Module, UpgradesTemplate().Get(), GameWindow(), UpgradesProc, 0); }
@@ -1180,6 +1189,27 @@ static void LoadGameLogCompanion() {
     if (startup) startup();   // not installed (another build of the game): the game keeps its own log as before
 }
 
+// ---------------------------------------------------------------- Fix Vanilla Game Bugs: SDL 2.0.3's window and mouse
+// Two of the fixes are companions of their own, each a port of the Virtual Villagers Fun Patcher's (whose games ship
+// the very same SDL2.dll): vf1winrestore.dll (a maximized or full screen window that comes back from the taskbar or
+// an alt-tab no longer shows a frozen picture) and vf1fsmouse.dll (in full screen and in any window bigger than the
+// game's 800x600 picture, the game reads the mouse where the pointer is). Both are installed beside this DLL only
+// while Fix Vanilla Game Bugs is on, and started here (the window and its renderer already exist: ldwGame's
+// constructor makes them); each checks SDL2.dll (and the game) itself and installs nothing when anything differs.
+static void LoadFixCompanion(const wchar_t *name, const char *startupName) {
+    wchar_t path[MAX_PATH];
+    InitSettingsPath();
+    wcscpy_s(path, MAX_PATH, SettingsPath);
+    wchar_t *slash = wcsrchr(path, L'\\');
+    if (!slash) return;
+    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), name);
+    HMODULE fix = LoadLibraryW(path);
+    if (!fix) return;
+    typedef int (__cdecl *StartupFn)();
+    StartupFn startup = (StartupFn)GetProcAddress(fix, startupName);
+    if (startup) startup();   // not installed (another SDL2.dll or game): the game is as before
+}
+
 // ---------------------------------------------------------------- Up to 28 Children
 // The feature is its own DLL, vf1kids.dll, installed beside this one only while the
 // UpTo28Children setting is on (patcher/manifest.json). This DLL only loads it and asks it
@@ -1375,6 +1405,7 @@ static const wchar_t *FamilyFullText() {
 #include "family.inc"
 #include "family_page.inc"
 #include "villager_upgrades.inc"
+#include "story_page.inc"
 #include "songs.inc"
 #include "labels.inc"
 #include "computer.inc"
@@ -1486,6 +1517,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         gCheatInterestPercent = rate;
     ApplyEffectiveInterest();
     if (SettingOn(L"FixVanillaGameBugs", true)) {
+        LoadFixCompanion(L"vf1winrestore.dll", "VF1WindowRestore_Startup");
+        LoadFixCompanion(L"vf1fsmouse.dll", "VF1FullscreenMouse_Startup");
         HookAdoptionSave();
         InstallPowerFailureFix();
         InstallOldestRecordGuard();
