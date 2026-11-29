@@ -17,6 +17,9 @@ What a slot is (source S, target T; every file is copied with S's numbers change
         family member's tone; the same header as a Children file, re-matched the same way),
       * "Outfits\\Virtual Families<n>.ldw.dat" and any "...ldw.unreadable-<k>.dat" (vf1fun, each outfit's
         picture);
+      * "Last Names\\Virtual Families<n>.ldw.dat" (vf1last / vf1_last_names, Family Members Have Last Names: the
+        family's rule, each person's own rule and the last names the family has used; copied as it is), and any
+        "...ldw.earlier-<k>.dat" (an earlier family's, moved aside by vf1last.dll when a new family began);
     and the slot's own folder "Virtual Families 1 Patcher\\Save <S>":
       * "Logs\\Family History\\Family History <k>.txt" (vf1logs, the Family History log),
       * "Data\\Family Tree\\..." (the Family Tree Maker's .tree file and edits).
@@ -111,6 +114,8 @@ NOT_COPIED = ("Backups", "Family Tree")  # in Save <S>: its backups, and the tre
 REPLACED = "Replaced by copy"            # Backups\Replaced by copy <date>: what was in the target slot
 _SIDECAR = re.compile(r"^Virtual Families(\d+)\.ldw(\.unreadable-\d+)?\.dat$", re.IGNORECASE)
 _NAMES = re.compile(r"^Virtual Families(\d+)\.ldw\.txt$", re.IGNORECASE)    # vf1_names: the whole names
+LAST_NAMES = "Last Names"                # vf1_last_names: the family's last-name rules (Virtual Families<N>.ldw.dat)
+_LAST_NAMES = re.compile(r"^Virtual Families(\d+)\.ldw(\.earlier-\d+)?\.dat$", re.IGNORECASE)   # and earlier families
 _COPIED = re.compile(r"^\[[^\]]*\] Family Copied (\d+)\r?$", re.MULTILINE)
 
 
@@ -230,14 +235,14 @@ def slot_files(folder: Path, slot: int) -> list[Path]:
     ini = Path(DATA) / f"Slot {slot}.ini"
     if (folder / ini).is_file():
         out.append(ini)
-    for sub in ("Children", "Revive", "Skin Tones", "Outfits", vf1_names.FOLDER):
+    for sub in ("Children", "Revive", "Skin Tones", "Outfits", vf1_names.FOLDER, LAST_NAMES):
         where = folder / DATA / sub
         try:
             entries = sorted(where.iterdir(), key=lambda p: p.name.casefold())
         except OSError:
             entries = []
         for entry in entries:
-            match = (_NAMES if sub == vf1_names.FOLDER else _SIDECAR).match(entry.name)
+            match = (_NAMES if sub == vf1_names.FOLDER else _LAST_NAMES if sub == LAST_NAMES else _SIDECAR).match(entry.name)
             if match and entry.is_file() and int(match.group(1)) in _numbers(slot):
                 out.append(Path(DATA) / sub / entry.name)
     root = slot_root(folder, slot)

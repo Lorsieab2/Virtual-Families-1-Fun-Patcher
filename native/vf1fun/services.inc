@@ -53,7 +53,7 @@ static int ServicePrice(int item, int who) {
         if (who < 0 || !HasCareer(who) || CareerLevel(who) >= kTopCareerLevel) return -1;
         price = 1100 * (CareerLevel(who) + 1);
     }
-    return gFreeCheats ? 0 : price;
+    return gFreeCheats ? 0 : SliderPrice(price);   // x the Prices slider (sliders.inc), after the career level
 }
 
 // Why this family member cannot have it (nothing is charged), or 0.
@@ -186,8 +186,8 @@ static INT_PTR CALLBACK ServicesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         HWND who = GetDlgItem(dlg, ID_SV_WHO);
         for (int i = 0; i < VillagerSlots; ++i) {
             if (!VillagerPresent(i) || Villager(i)[0x13578]) continue;
-            wchar_t name[48];
-            swprintf(name, 48, L"%.40ls", NameW(VillagerName(i), 0x19));
+            wchar_t name[VF1_NAME_BOX_BYTES + 16];
+            swprintf(name, VF1_NAME_BOX_BYTES + 16, L"%ls", ListNameW(NameW(VillagerName(i), 0x19)));
             int row = (int)SendMessageW(who, LB_ADDSTRING, 0, (LPARAM)name);
             SendMessageW(who, LB_SETITEMDATA, row, i);
         }
@@ -208,9 +208,10 @@ static INT_PTR CALLBACK ServicesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             if (!why && price < 0) why = TR(L"That is not sold to this family member.");
             if (!why && CurrentMoney() < price) why = TR(L"You don't have enough money for that.");
             if (why) { Message(dlg, why); return TRUE; }
-            wchar_t text[200];
-            if (who >= 0) swprintf(text, 200, TR(L"Buy %s for %.40ls for $%d?"), Tr(kServices[item].name), NameW(VillagerName(who), 0x19), price);
-            else swprintf(text, 200, TR(L"Buy %s for $%d?"), Tr(kServices[item].name), price);
+            wchar_t text[VF1_NAME_BOX_BYTES + 300];
+            if (who >= 0) swprintf(text, VF1_NAME_BOX_BYTES + 300, WholeNameFormat(TR(L"Buy %s for %.40ls for $%d?")),
+                                   Tr(kServices[item].name), NameW(VillagerName(who), 0x19), price);
+            else swprintf(text, VF1_NAME_BOX_BYTES + 300, TR(L"Buy %s for $%d?"), Tr(kServices[item].name), price);
             if (!Confirm(dlg, text)) return TRUE;
             why = BuyService(item, who);
             if (why) { Message(dlg, why); FillServices(dlg); return TRUE; }

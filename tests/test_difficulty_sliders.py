@@ -340,6 +340,41 @@ def test_one_x_installs_nothing_and_the_numbers_are_read_only_for_ticked_rows():
     assert CPP.index("InstallDifficultySliders();") < CPP.index("    ApplyEffectiveInterest();\n    if (SettingOn")
 
 
+def test_the_cheat_food_buttons_and_every_upgrades_menu_price_go_through_the_sliders():
+    # The owner: "preexisting in-game cheats should stack with the patch sliders of course!" -- the + 100 and
+    # + 10,000 food buttons give x Food Gained (as the Virtual Families 2 patcher's); No Food, Max and Set food to stay
+    # what they say (they set an amount; they are not a food source).
+    assert "AddFoodSaturating(SliderFoodGain(id == ID_FOOD100 ? 100 : 10000));" in CPP
+    assert "FoodAdjust(Food, (id == ID_FOODMAX ? kMaxFood : 0) - *Food);" in CPP
+    assert "AddFoodSaturating((int)(target - *Food));" in CPP
+    # Every price the player pays in the Upgrades menu, after the menu's own rules (Free and Guaranteed Cheats, the
+    # career level): x the Prices slider, rounded, never below $1; a free item stays free (SliderPrice(0) is 0).
+    assert "static int RollTheDiceCost() { return gFreeCheats ? 0 : SliderPrice(RollTheDicePrice); }" in CPP
+    assert "int price = SliderPrice(Item(id)->price);" in CPP                     # the Flea Market's Buy
+    assert 'GameTextW(name, 120) : L"?", SliderPrice(r->price));' in CPP           # and its list
+    events = (NATIVE / "vf1fun" / "events.inc").read_text(encoding="utf-8")
+    family = (NATIVE / "vf1fun" / "family.inc").read_text(encoding="utf-8")
+    services = (NATIVE / "vf1fun" / "services.inc").read_text(encoding="utf-8")
+    assert "static int PickAnEventCost() { return gFreeCheats ? 0 : SliderPrice(PickAnEventPrice); }" in events
+    assert "static int RevivePrice() { return gFreeCheats ? 0 : SliderPrice(kRevivePrice); }" in family
+    assert "static int PurchasePrice(const Purchase &p) { return SliderPrice(p.price); }" in PAGES
+    assert "return gFreeCheats ? 0 : SliderPrice(price);" in services
+    # Nothing in the menu charges a price that skipped those: every charge is one of these functions' numbers.
+    charges = []
+    for path in [SOURCE] + sorted((NATIVE / "vf1fun").glob("*.inc")):
+        for line in code_only(path.read_text(encoding="utf-8")).splitlines():
+            if "MoneyAdjust(Money, (float)-" in line:
+                charges.append(line.strip())
+    assert sorted(charges) == sorted([
+        "MoneyAdjust(Money, (float)-cost, false);",               # Pick an Event (cost = PickAnEventCost())
+        "if (price) MoneyAdjust(Money, (float)-price, false);",  # Bring Back to Life (RevivePrice())
+        "MoneyAdjust(Money, (float)-PurchasePrice(p), false);",  # Special Upgrades
+        "if (price) MoneyAdjust(Money, (float)-price, false);",  # Services (ServicePrice())
+        "MoneyAdjust(Money, (float)-price, false);",              # the Flea Market's Buy
+        "MoneyAdjust(Money, (float)-cost, false);",               # Roll the Dice (cost = RollTheDiceCost())
+    ]), charges
+
+
 def test_the_sliders_stack_on_the_cheats_and_items():
     assert "return SliderPrice(SaturatedPrice(price));" in FEATURES
     assert "return SliderPrice(SaturatedPrice(*(int *)(0x4EF620" in FEATURES
@@ -437,6 +472,21 @@ extern "C" __declspec(dllexport) int __cdecl T_Buy() { BuyBrokerage(); return Ba
 extern "C" __declspec(dllexport) void __cdecl T_Deliver() { FoodClubDeliver(); }
 extern "C" __declspec(dllexport) void __cdecl T_TopUp() { FoodClubTopUp(); }
 extern "C" __declspec(dllexport) unsigned __cdecl T_Detour() { return (unsigned)&SliderProgressDetour; }
+extern "C" __declspec(dllexport) void __cdecl T_Free(int on) { gFreeCheats = on != 0; }
+// Every price the Upgrades menu charges: 0 Roll the Dice, 1 Pick an Event, 2 Bring Back to Life, 3..8 the six Special
+// Upgrades, 9.. the Services (family-wide: who -1).
+extern "C" __declspec(dllexport) int __cdecl T_UpgradePrice(int which) {
+    if (which == 0) return RollTheDiceCost();
+    if (which == 1) return PickAnEventCost();
+    if (which == 2) return RevivePrice();
+    if (which < 9) return PurchasePrice(kPurchases[which - 3]);
+    return ServicePrice(which - 9, -1);
+}
+// The Cheat Upgrades page's food buttons: 0 + 100, 1 + 10,000, 2 Max.
+extern "C" __declspec(dllexport) void __cdecl T_CheatButton(int which) {
+    static const int ids[] = { ID_FOOD100, ID_FOOD10K, ID_FOODMAX };
+    CheatsProc((HWND)0x77, WM_COMMAND, ids[which], 0);
+}
 '''
 FOOD, MONEY = 0x50C550, 0x50C60C
 STOCK = {  # every changed site, as the vanilla game has it
@@ -732,3 +782,48 @@ def test_the_bank_rate_stacks_with_the_brokerage_and_the_cheat(emu):
     assert emu.export("T_Percent") == 110
     emu.export("T_Cheat", 5)                                 # the Cheat Upgrades rate wins while set
     assert emu.export("T_Percent") == 50
+
+
+# The Upgrades menu's own prices (the Virtual Families 2 patcher's): Roll the Dice, Pick an Event, Bring Back to Life,
+# the six Special Upgrades, the eight Services (Advanced Career Training is not sold to nobody: -1).
+UPGRADE_PRICES = [2000, 2000, 25000, 10000, 10000, 10000, 77777, 1000, 1000, 2000, 4000, 1500, 2500, 1750, 1000, -1, 1200]
+
+
+def test_every_upgrades_menu_price_is_multiplied_rounded_and_never_below_a_dollar(emu):
+    emu.export("T_Free", 0)
+    prices = lambda: [(emu.export("T_UpgradePrice", i) ^ 0x80000000) - 0x80000000   # signed  # noqa: E731
+                      for i in range(len(UPGRADE_PRICES))]
+    assert prices() == UPGRADE_PRICES                                        # 1x: the menu's own prices
+    set_sliders(emu, prices=20)
+    assert prices() == [p * 2 if p > 0 else p for p in UPGRADE_PRICES]
+    set_sliders(emu, prices=5)
+    assert emu.export("T_UpgradePrice", 6) == 38889                          # the Lucky Rock: 38,888.5, a half up
+    set_sliders(emu, prices=1)
+    assert prices() == [max(1, (p + 5) // 10) if p > 0 else p for p in UPGRADE_PRICES]
+    set_sliders(emu, prices=13)
+    assert emu.export("T_UpgradePrice", 13) == 2275                          # Psychotherapy $1,750 x 1.3
+    emu.export("T_Free", 1)                                                  # Free and Guaranteed Cheats: free stays free
+    set_sliders(emu, prices=100)                                             # (the Special Upgrades are never free)
+    assert prices() == [0] * 3 + [p * 10 for p in UPGRADE_PRICES[3:9]] + [0] * 6 + [-1, 0]
+    emu.export("T_Free", 0)
+    assert emu.rolls == []
+
+
+def test_the_cheat_food_buttons_give_food_gained_times_their_amount(emu):
+    for tenths, add100, add10k in ((10, 100, 10000), (20, 200, 20000), (5, 50, 5000), (15, 150, 15000),
+                                   (1, 10, 1000), (100, 1000, 100000)):
+        set_sliders(emu, food_gain=tenths)
+        emu.w32(FOOD, 7)
+        emu.export("T_CheatButton", 0)
+        assert emu.r32(FOOD) == 7 + add100, tenths
+        emu.export("T_CheatButton", 1)
+        assert emu.r32(FOOD) == 7 + add100 + add10k, tenths
+    set_sliders(emu, food_gain=20)
+    emu.w32(FOOD, 2_147_483_000)
+    emu.export("T_CheatButton", 1)                                           # still stops at the maximum
+    assert emu.r32(FOOD) == 2_147_483_647
+    emu.w32(FOOD, 7)
+    emu.export("T_CheatButton", 2)                                           # Max sets the maximum, at any slider
+    assert emu.r32(FOOD) == 2_147_483_647
+    set_sliders(emu, food_gain=10)
+    assert emu.rolls == []                                                   # the game's GetRandom is never drawn

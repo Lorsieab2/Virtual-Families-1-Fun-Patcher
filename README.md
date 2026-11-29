@@ -67,6 +67,20 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
     own Adoption screen), which keeps your money and the Family Tree;
   - Evict Family (everyone leaves the house): resets the Family Tree and starts
     a new family, keeping the money and the house.
+- **Story / Cheat Upgrades** (Cheat Upgrades): the Virtual Villagers Fun Patcher's
+  Story / Cheat Upgrades window, for a family game. Most of VV's window already has
+  its own page here, so this page links to them instead of copying them:
+  - Story buttons open Pick an Event, Roll the Dice, Revive a Family Member, the
+    Family page, Services, the money and food cheats and Villager Cheats, each
+    through the Upgrades menu's own button (same setting, price and questions;
+    greyed out when that page is off). Free upgrades are Free and Guaranteed Cheats.
+  - **Set exact values** for one family member: age (0 to 100,000,000 years),
+    health (1-100; 0 is how the game marks a death, so it is refused), happiness
+    and energy (0-100) and Fed (0-99). A blank box keeps the value. A grown-up made
+    a child, a child made older than 18 (Set Age to 18 makes them exactly 18) or an
+    age past the game's oldest (75, or 150 with Older Villager Mortality Curve) asks
+    first: "Recommended to make a backup of the save. May cause issues with gameplay.
+    Continue at your own risk!" (OK / Cancel, Cancel the default).
 - **Patcher Achievements:** the Virtual Families 2 patcher's achievements that
   fit this game, with the same names (Lucky 70's, Great 80's, Mighty 90's,
   Centenarian, Oldest Person in History, Return of the Rainbow, Spiky!,
@@ -125,13 +139,13 @@ The game's random numbers are drawn exactly as often as in the normal game (a sl
 
 | Slider (row id) | What it multiplies | Owner's Defaults |
 |---|---|---|
-| 0.1-10x Prices (`PricesMultiplier`) | every store price (items, groceries, outfits, house upgrades), after the discounts and the Store Cheats' multiplier; rounded to the dollar, never below $1. The Upgrades menu's own purchases keep their prices | 2x |
+| 0.1-10x Prices (`PricesMultiplier`) | every store price (items, groceries, outfits, house upgrades) and every Upgrades menu price (Roll the Dice, Pick an Event, Flea Market, Special Upgrades, Services, Bring Back to Life), after the discounts, the cheats and the career level; rounded to the dollar, never below $1; free stays free | 2x |
 | 0.1-10x Sickness Speed (`SicknessMultiplier`) | the chance that a healthy family member falls ill (the check every 3 age units, 1 in 100; 1 in 40 with someone sick at home) | 2x |
 | 0.1-10x Food Eaten (`FoodEatenMultiplier`) | the food each meal takes (3 a meal, the 3 more wasted at 1,000+ food, a meal plan's food); fullness unchanged | 2x |
 | 0.1-10x Career Progress Speed (`CareerProgressMultiplier`) | the career progress of each successful work session (award events still promote at once) | 1x |
 | 0.1-10x Salary Payouts (`SalaryMultiplier`) | every salary payment at every level: the pay every 3 age units and the pay for a work success | 0.5x |
 | 1-11% Bank Interest Rate (`BankInterestRate`) | the family's rate until it buys the Brokerage Account (the game's 10%); the Brokerage Account still adds 2% a purchase up to 11% (again at 11%: 1%); the Cheat Upgrades rate still overrides it | 1% |
-| 0.1-10x Food Gained per Food Source (`FoodGainMultiplier`) | groceries (150), organics (250), the School Fund-raiser (100), the Food Club's 500 a day and its 60 top-up; the cheats' food buttons are exact | 1x |
+| 0.1-10x Food Gained per Food Source (`FoodGainMultiplier`) | groceries (150), organics (250), the School Fund-raiser (100), the Food Club's 500 a day and its 60 top-up, the cheats' + 100 and + 10,000 food buttons (No Food, Max and Set food to stay exact) | 1x |
 | 0.1-10x Age Timer Speed (`AgeSpeedMultiplier`) | the age clock (VF1 counts growing up, pregnancy, old age, hunger, pay and the sickness checks in the same age units, so all of them follow it; time away too) | 1x |
 | 0.1-10x Skill/Career Practice Success (`PracticeSuccessMultiplier`) | each work session's success chance (56% Beginner .. 100% Master), never past always; VF1 has no other skills | 1x |
 | 0.1-10x Event and Collectible Frequency (`EventFrequencyMultiplier`) | Random Events (the wait between checks is divided) and yard collectibles (the spawn chance, on top of the Lucky Rock) | 1x |
@@ -214,6 +228,18 @@ Six settings change the base game on their own (plus the optional ones below):
   replaced; the state file is versioned. Its own DLL, `vf1stats.dll`, holds no game address: `vf1logs.dll` loads it
   and chains theGameState's Save slot for it. **Not live tested yet** -- see `docs/FAMILY_STATISTICS.md`.
 
+- **Family Members Have Last Names** (a Main Patch, on by default), the Virtual Villagers Fun Patcher's last names:
+  the founder takes the family's name; a baby takes the father's last name (the default), the mother's, either
+  50:50, or one the family has ever used, by the family's rule, and a person's own rule for their children (also
+  "Random from the list") always wins, a coin for each child when the parents' own rules disagree; a married-in
+  spouse and anyone who joins (The Little Visitor, Adopt Outside Child) arrive with a random last name from the list
+  (the owner's 101 and the Virtual Villagers games' 50). A typed name with a last name in it is kept; a last name is
+  added only when the whole name fits (18 bytes, what the game keeps of a name, or 1,200 with a Unicode setting
+  on). The rules live in
+  `Virtual Families 1 Patcher Data\Last Names\Virtual Families<N>.ldw.dat`, set in the Tools tab's **Last Names...**
+  window, which also gives living family members a last name in the save and every log (with a backup). Its own
+  DLL, `vf1last.dll`, never uses the game's random numbers. **Not live tested yet** -- see `docs/LAST_NAMES.md`.
+
 - **Render Unicode with In-Game Fonts** (a Main Patch, on by default): the game types, keeps and shows any
   Unicode text with its own fonts. Typing in the game's own name boxes takes every character the keyboard gives
   (accent keys, dead keys, Alt codes, an input method's text; the stock game drops any SDL text event longer than
@@ -291,6 +317,10 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     The game must be closed. It shows exactly which files will be replaced, added and removed, **asks you to
     confirm**, and first backs up your current saves as `Backup <date> (before restore)`; if the restore fails
     part-way every file is put back. **Delete Backup...** removes a backup you no longer want (it asks first).
+  - **Last Names...:** Family Members Have Last Names' rules (the family's, and each living person's own for their
+    children) and each living person's last name, picked from the list or typed; a changed last name renames the
+    person in the save, its older copies, the Up to 28 Children and Skin Tones files and every Family History file,
+    only while the game is closed and after a `(before last names)` backup (`docs/LAST_NAMES.md`).
   - **Rename Family...:** renames a family in a closed game's saves (the game must not be running). Pick a save
     slot and type the new name (1 to 1,200 bytes, refused, never cut; a name longer than the save's 19 bytes is
     kept there as its short form and whole in the slot's Names file, `docs/UNICODE_TEXT.md`). It writes the verified
@@ -557,6 +587,7 @@ copies as arguments.
   `native\build_kids.bat` builds `build\vf1kids.dll` (Up to 28 Children) and
   `native\build_logs.bat` builds `build\vf1logs.dll` (the Family History Log) and
   `native\build_revive.bat` builds `build\vf1revive.dll` (Revive a Family Member) and
+  `native\build_last.bat` builds `build\vf1last.dll` (Family Members Have Last Names) and
   `native\build_skin.bat` builds `build\vf1skin.dll` (Skin Tones; its masks are `patcher\payload\SkinMasks`,
   made by `tools\vf1_skin_masks.py`) and
   `native\build_gamelog.bat` builds `build\vf1gamelog.dll` (Keep the Game's Own Log) and

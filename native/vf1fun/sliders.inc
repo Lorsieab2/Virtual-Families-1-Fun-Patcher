@@ -74,8 +74,10 @@ static int __cdecl SliderRollLow(int r, unsigned tenths) {
     return (int)(((unsigned)r * 10u + SliderNext() % 10u) / tenths);
 }
 
-// A store price after every game effect and cheat (Health Plan, Food Club, the Store Cheats' multiplier): x the Prices
-// slider, rounded to the nearest dollar (a half up), never below $1 for something that costs anything.
+// A store price after every game effect and cheat (Health Plan, Food Club, the Store Cheats' multiplier), and every
+// price the Upgrades menu charges after its own rules (Roll the Dice, Pick an Event, the Flea Market page, the Special
+// Upgrades, the Services after the career level, Bring Back to Life): x the Prices slider, rounded to the nearest
+// dollar (a half up), never below $1 for something that costs anything; free (0) stays free.
 static int SliderPrice(int price) {
     if (price <= 0 || gSliderPrices == kSliderOne) return price;
     unsigned long long r = ((unsigned long long)price * gSliderPrices + 5u) / 10u;
@@ -86,7 +88,8 @@ static int SliderPrice(int price) {
 // The family's rate until the Brokerage Account (or the Cheat Upgrades rate) changes it: the slider's, else 10%.
 static int SliderInterestBase() { return gSliderInterest ? gSliderInterest : 10; }
 
-// Food a source gives (groceries and organics, the School Fund-raiser, the Food Club's deliveries and its top-up).
+// Food a source gives (groceries and organics, the School Fund-raiser, the Food Club's deliveries and its top-up, the
+// Cheat Upgrades' + 100 and + 10,000 buttons).
 static int SliderFoodGain(int amount) {
     if (amount <= 0 || gSliderFoodGain == kSliderOne) return amount;
     return (int)SliderScale((unsigned)amount, gSliderFoodGain);
@@ -205,8 +208,8 @@ static void ReadDifficultySliders() {
     }
 }
 
-// Every slider that is not at 1x, at its sites (the Prices and bank sliders need no site: features.inc and pages.inc
-// read their numbers).
+// Every slider that is not at 1x, at its sites (the Prices and bank sliders need no site: features.inc, pages.inc and
+// the Upgrades menu's prices read their numbers).
 static void InstallSliderSites() {
     if (gSliderSickness != kSliderOne) {
         static const SliderCall c[] = { { 0x490796, 0xE8, 0x403650 } };

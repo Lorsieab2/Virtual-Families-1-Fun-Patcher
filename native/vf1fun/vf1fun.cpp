@@ -301,6 +301,13 @@ static void HideWithoutFreeCheats(HWND dlg, int id) {
     ShowWindow(control, SW_HIDE);
 }
 
+// The Difficulty Sliders (sliders.inc), used before their definitions: by the Cheat Upgrades' food buttons, by every
+// price the Upgrades menu charges (Roll the Dice, the Flea Market, Pick an Event, Bring Back to Life, Special Upgrades
+// and Services), and by features.inc and pages.inc.
+static int SliderPrice(int price);
+static int SliderInterestBase();
+static int SliderFoodGain(int amount);
+
 // ---- Cheats
 enum { ID_MONEY_NOW = 100, ID_ADD1K, ID_ADD10K, ID_ADD100K, ID_SET_EDIT, ID_SET, ID_RATE_EDIT, ID_RATE,
        ID_FOOD_NOW, ID_FOOD100, ID_FOOD1000, ID_FOOD_EDIT, ID_FOOD_SET, ID_MONEY0, ID_ADD100, ID_ADDMAX,
@@ -381,7 +388,8 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             FoodAdjust(Food, (id == ID_FOODMAX ? kMaxFood : 0) - *Food);
             RefreshCheats(dlg);
         } else if (id == ID_FOOD100 || id == ID_FOOD10K) {
-            AddFoodSaturating(id == ID_FOOD100 ? 100 : 10000);
+            // x the Food Gained per Food Source slider, as the Virtual Families 2 patcher's food buttons (sliders.inc).
+            AddFoodSaturating(SliderFoodGain(id == ID_FOOD100 ? 100 : 10000));
             RefreshCheats(dlg);
         } else if (add) {
             MoneyAdjust(Money, add, false);  // not "earned": no money achievements
@@ -549,9 +557,10 @@ static void FillVillagerList(HWND dlg) {
     for (int i = 0; i < VillagerSlots; ++i) {
         if (!VillagerPresent(i))
             continue;
-        wchar_t line[128];
-        swprintf(line, 128, TR(L"%.40ls\tHealth %d  Happy %d  Fed %d  Energy %d  Head %d  Body %d"),
-                 NameW((const char *)(Villager(i) + 0x2A44), 0x19), *Stat(i, STAT_HEALTH), *Stat(i, STAT_HAPPINESS),
+        wchar_t line[VF1_NAME_BOX_BYTES + 200];
+        swprintf(line, VF1_NAME_BOX_BYTES + 200,
+                 WholeNameFormat(TR(L"%.40ls\tHealth %d  Happy %d  Fed %d  Energy %d  Head %d  Body %d")),
+                 ListNameW(NameW((const char *)(Villager(i) + 0x2A44), 0x19)), *Stat(i, STAT_HEALTH), *Stat(i, STAT_HAPPINESS),
                  Fed(i), *Stat(i, STAT_ENERGY), *Head(i), *Body(i));
         row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
         SendMessageW(list, LB_SETITEMDATA, row, i);
@@ -582,9 +591,10 @@ static bool ConfirmVillagerCheat(HWND dlg, int id) {
     HWND list = GetDlgItem(dlg, ID_VC_LIST);
     int sel = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
     int who = sel < 0 ? -1 : (int)SendMessageW(list, LB_GETITEMDATA, sel, 0);
-    wchar_t text[256];
-    if (who < 0) swprintf(text, 256, TR(L"%s for EVERYONE in the house?"), action);
-    else swprintf(text, 256, TR(L"%s for %.40ls?"), action, NameW((const char *)(Villager(who) + 0x2A44), 0x19));
+    wchar_t text[VF1_NAME_BOX_BYTES + 300];
+    if (who < 0) swprintf(text, VF1_NAME_BOX_BYTES + 300, TR(L"%s for EVERYONE in the house?"), action);
+    else swprintf(text, VF1_NAME_BOX_BYTES + 300, WholeNameFormat(TR(L"%s for %.40ls?")), action,
+                  NameW((const char *)(Villager(who) + 0x2A44), 0x19));
     return Confirm(dlg, text);
 }
 
@@ -761,7 +771,7 @@ static void BuyItem(HWND dlg, bool free) {
     int sel = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
     if (sel < 0) { Message(dlg, TR_N(L"Pick an item first.")); return; }
     int id = (int)SendMessageW(list, LB_GETITEMDATA, sel, 0);
-    int price = Item(id)->price;
+    int price = SliderPrice(Item(id)->price);   // x the Prices slider (sliders.inc)
     if (!free && CurrentMoney() < price) { Message(dlg, TR_N(L"You don't have enough money for that.")); return; }
     const char *itemName = GetString(StringsGet(), Item(id)->shortDesc);
     wchar_t text[200];
@@ -796,7 +806,7 @@ static INT_PTR CALLBACK FleaProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             const ItemRecord *r = Item(id);
             const char *name = GetString(strings, r->shortDesc);
             wchar_t line[160];
-            swprintf(line, 160, L"%ls\t$%d", name ? GameTextW(name, 120) : L"?", r->price);
+            swprintf(line, 160, L"%ls\t$%d", name ? GameTextW(name, 120) : L"?", SliderPrice(r->price));
             int row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
             SendMessageW(list, LB_SETITEMDATA, row, id);
         }
@@ -833,7 +843,8 @@ static void ShowFleaMarket(HWND owner) { DialogBoxIndirectParamW(Module, FleaMar
 
 // ---- Upgrades menu
 enum { ID_UP_CHEATS = 300, ID_UP_FLEA, ID_UP_DICE, ID_UP_VILLAGERS, ID_UP_STORE, ID_UP_HOUSE,
-       ID_UP_PURCHASES, ID_UP_TIME, ID_UP_COUNTERS, ID_UP_FAMILY, ID_UP_ACH, ID_UP_APPEARANCE, ID_UP_SERVICES, ID_UP_PICK };
+       ID_UP_PURCHASES, ID_UP_TIME, ID_UP_COUNTERS, ID_UP_FAMILY, ID_UP_ACH, ID_UP_APPEARANCE, ID_UP_SERVICES, ID_UP_PICK,
+       ID_UP_STORY };
 static void ShowAppearance(HWND owner);
 static void ShowAchievements(HWND owner);
 static int AchievementsUnlocked();
@@ -848,10 +859,12 @@ static void ShowTime(HWND owner);
 static int GenerationNumber();
 static int OldestEverAge();
 static const int RollTheDicePrice = 2000;  // VF2's "Roll the Dice (Random Event)", $2,000 (SPECIAL_ITEMS)
-static int RollTheDiceCost() { return gFreeCheats ? 0 : RollTheDicePrice; }  // free with Free and Guaranteed Cheats
+// Free with Free and Guaranteed Cheats; otherwise x the Prices slider (sliders.inc).
+static int RollTheDiceCost() { return gFreeCheats ? 0 : SliderPrice(RollTheDicePrice); }
 static bool RollPending;
 static int gPickPending;             // Pick an Event (events.inc): the event to fire once the store's windows close
 static bool ShowPickEvent(HWND owner);
+static int ShowStory(HWND menu);  // story_page.inc: the menu button chosen there, or 0
 
 static bool SettingOn(const wchar_t *key, bool fallback);
 
@@ -873,6 +886,7 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         if (gFreeCheats) SetDlgItemTextW(dlg, ID_UP_DICE, TR(L"Roll the Dice (free): a Popup Event now"));
         if (gFreeCheats) SetDlgItemTextW(dlg, ID_UP_PICK, TR(L"Pick an Event (free)..."));
         EnableWindow(GetDlgItem(dlg, ID_UP_FAMILY), SettingOn(L"CheatUpgrades", true));
+        EnableWindow(GetDlgItem(dlg, ID_UP_STORY), SettingOn(L"CheatUpgrades", true));
         // Clothing and Hairstyles gives any outfit or hairstyle for free: it also needs Free and Guaranteed Cheats.
         EnableWindow(GetDlgItem(dlg, ID_UP_APPEARANCE), SettingOn(L"CheatUpgrades", true) && gFreeCheats);
         {
@@ -894,6 +908,10 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         case ID_UP_TIME: ShowTime(dlg); break;
         case ID_UP_ACH: ShowAchievements(dlg); break;
         case ID_UP_PICK: if (ShowPickEvent(dlg)) EndDialog(dlg, 0); break;   // the event shows the game's own dialog
+        case ID_UP_STORY:
+            // Story / Cheat Upgrades: its Story buttons are this menu's own, clicked here once the page closes
+            if (int next = ShowStory(dlg)) SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(next, BN_CLICKED), 0);
+            break;
         case ID_UP_APPEARANCE: if (!FreeCheatsRefused(dlg)) ShowAppearance(dlg); break;
         case ID_UP_FAMILY:
             ShowFamily(dlg);
@@ -929,7 +947,7 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
 
 static Template &UpgradesTemplate() {
     static Template t;
-    t.Begin(TR_N(L"Upgrades Menu"), 220, 348);
+    t.Begin(TR_N(L"Upgrades Menu"), 220, 370);
     t.Item(STATIC, SS_LEFT, 10, 8, 200, 12, ID_UP_COUNTERS, L"");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 24, 200, 18, ID_UP_CHEATS, TR_N(L"Cheat Upgrades: money, food, interest..."));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 46, 200, 18, ID_UP_VILLAGERS, TR_N(L"Villager Cheats: health, cures..."));
@@ -944,7 +962,9 @@ static Template &UpgradesTemplate() {
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 244, 200, 18, ID_UP_ACH, TR_N(L"Patcher Achievements..."));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 266, 200, 18, ID_UP_APPEARANCE, TR_N(L"Clothing and Hairstyles..."));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 288, 200, 18, ID_UP_PICK, TR_N(L"Pick an Event ($2,000)..."));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 135, 324, 75, 16, IDOK, TR_N(L"Close"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 310, 200, 18, ID_UP_STORY,
+           TR_N(L"Story / Cheat Upgrades: set ages and needs, events..."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 135, 346, 75, 16, IDOK, TR_N(L"Close"));
     return t;
 }
 static void ShowUpgrades() { DialogBoxIndirectParamW(Module, UpgradesTemplate().Get(), GameWindow(), UpgradesProc, 0); }
@@ -1221,6 +1241,35 @@ static void LoadLogsCompanion() {
     LogsEvent = (LogsEventFn)GetProcAddress(logs, "VF1Logs_Event");
 }
 
+// ---------------------------------------------------------------- Family Members Have Last Names
+// The feature is its own DLL, vf1last.dll, installed beside this one only while the LastNames setting is on
+// (patcher/manifest.json). It is loaded after vf1kids.dll and BEFORE vf1logs.dll: the Family History log chains the
+// same calls around it, so every record names a person with the last name just given. This DLL tells it about the
+// people its own windows make (Spawn Child, Adopt Outside Child, the same-sex wedding's spouse) before the log hears
+// of them.
+typedef int (__cdecl *LastGiveFn)(int slot, int how, int a, int b);
+static LastGiveFn LastGive;
+enum { LAST_BORN = 1, LAST_SPOUSE = 2, LAST_ARRIVED = 3, LAST_FOUNDER = 4 };
+
+static void GiveLastName(int slot, int how, int a = -1, int b = -1) {
+    if (LastGive) LastGive(slot, how, a, b);
+}
+
+static void LoadLastNamesCompanion() {
+    wchar_t path[MAX_PATH];
+    InitSettingsPath();
+    wcscpy_s(path, MAX_PATH, SettingsPath);
+    wchar_t *slash = wcsrchr(path, L'\\');
+    if (!slash) return;
+    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"vf1last.dll");
+    HMODULE last = LoadLibraryW(path);
+    if (!last) return;
+    typedef int (__cdecl *StartupFn)();
+    StartupFn startup = (StartupFn)GetProcAddress(last, "VF1Last_Startup");
+    if (!startup || !startup()) return;   // not installed: names stay as the game makes them
+    LastGive = (LastGiveFn)GetProcAddress(last, "VF1Last_Give");
+}
+
 // ---------------------------------------------------------------- Revive a Family Member
 // The feature is its own DLL, vf1revive.dll, installed beside this one only while the Revive setting is on
 // (patcher/manifest.json). It is loaded after vf1logs.dll (it chains the same two ReportDeath calls). It takes the
@@ -1325,10 +1374,6 @@ static const wchar_t *FamilyFullText() {
                      : TR(L"This family already has six children.");
 }
 
-// The Difficulty Sliders (sliders.inc), used by features.inc and pages.inc before their definitions.
-static int SliderPrice(int price);
-static int SliderInterestBase();
-static int SliderFoodGain(int amount);
 #include "features.inc"
 #include "sliders.inc"
 #include "events.inc"
@@ -1339,6 +1384,7 @@ static int SliderFoodGain(int amount);
 #include "family.inc"
 #include "family_page.inc"
 #include "villager_upgrades.inc"
+#include "story_page.inc"
 #include "songs.inc"
 #include "labels.inc"
 #include "computer.inc"
@@ -1461,6 +1507,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallStoreRefreshKey();
     if (SettingOn(L"UpTo28Children", false))
         LoadKidsCompanion();
+    if (SettingOn(L"LastNames", false))       // after vf1kids.dll, before vf1logs.dll: the log sees the last names
+        LoadLastNamesCompanion();
     if (SettingOn(L"FamilyHistory", false))   // after vf1kids.dll: it chains that DLL's hooks
         LoadLogsCompanion();
     if (SettingOn(L"Revive", false))          // after vf1logs.dll: it chains the same two calls

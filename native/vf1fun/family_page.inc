@@ -52,7 +52,8 @@ static void ReviveLine(int i, const int *info, wchar_t *line, int cap) {
     ReviveAgeTexts(info, died, back, 24);
     wchar_t causeText[64];
     swprintf(causeText, 64, L"%.60ls", cause ? NameW(cause, 64) : L"");
-    swprintf(line, cap, TR(L"%.40ls\tdied at %ls, %ls\tback at %ls%ls"), NameW(ReviveName(i), 0x19),
+    swprintf(line, cap, WholeNameFormat(TR(L"%.40ls\tdied at %ls, %ls\tback at %ls%ls")),
+             ListNameW(NameW(ReviveName(i), 0x19)),
              died, causeText, back,
              why ? TR(L"  (cannot now)") : info[7] ? L"" : TR(L"  (some details not known)"));
 }
@@ -70,8 +71,8 @@ static void FillRevive(HWND dlg) {
     for (int i = 0; i < n; ++i) {
         int info[11];
         if (!ReviveInfo(i, info) || info[0] != 1) continue;           // the dead only (1); a revived one is not listed
-        wchar_t line[200];
-        ReviveLine(i, info, line, 200);
+        wchar_t line[VF1_NAME_BOX_BYTES + 200];
+        ReviveLine(i, info, line, VF1_NAME_BOX_BYTES + 200);
         int row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
         SendMessageW(list, LB_SETITEMDATA, row, i);
     }
@@ -124,8 +125,9 @@ static INT_PTR CALLBACK ReviveProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             int sel = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
             if (sel < 0) return TRUE;
             int i = (int)SendMessageW(list, LB_GETITEMDATA, sel, 0);
-            wchar_t text[240];
-            swprintf(text, 240, TR(L"Bring %.40ls back for $%d?"), NameW(ReviveName(i), 0x19), RevivePrice());
+            wchar_t text[VF1_NAME_BOX_BYTES + 300];
+            swprintf(text, VF1_NAME_BOX_BYTES + 300, WholeNameFormat(TR(L"Bring %.40ls back for $%d?")),
+                     NameW(ReviveName(i), 0x19), RevivePrice());
             if (!Confirm(dlg, text)) return TRUE;
             int how = 0;
             const wchar_t *why = ReviveMember(i, &how);

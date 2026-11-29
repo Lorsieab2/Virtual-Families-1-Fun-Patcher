@@ -125,6 +125,18 @@ PATCH_SETTINGS = {
     "RenderUnicodeInGameFonts": ("Render Unicode with In-Game Fonts", True),
     "UseUnicodeFont": ("Use Unicode Font (overrides in-game fonts)", False),
     "CopyPasteInTextBoxes": ("Copy and Paste in Text Boxes", True),
+    # The ten Difficulty Sliders (patcher/vf1_sliders.py; the owner, 2026-11-29): off by default, Owner's Defaults
+    # ticks them.
+    "PricesMultiplier": ("0.1-10x Prices", False),
+    "SicknessMultiplier": ("0.1-10x Sickness Speed", False),
+    "FoodEatenMultiplier": ("0.1-10x Food Eaten", False),
+    "CareerProgressMultiplier": ("0.1-10x Career Progress Speed", False),
+    "SalaryMultiplier": ("0.1-10x Salary Payouts", False),
+    "BankInterestRate": ("1-11% Bank Interest Rate", False),
+    "FoodGainMultiplier": ("0.1-10x Food Gained per Food Source", False),
+    "AgeSpeedMultiplier": ("0.1-10x Age Timer Speed", False),
+    "PracticeSuccessMultiplier": ("0.1-10x Skill/Career Practice Success", False),
+    "EventFrequencyMultiplier": ("0.1-10x Event and Collectible Frequency", False),
 }
 # The Upgrades menu's own page titles, as the patcher shows them (named on the page as they appear).
 UPGRADES_PAGES = ("Cheat Upgrades", "Villager Cheats", "Store, Achievement and Collection Cheats", "House and Yard",
@@ -187,6 +199,7 @@ TROPHIES = "Trophies and the heir"
 ACTIONS = "Actions"
 PATCHER_SPECIAL = "Patcher: Special Upgrades"
 PATCHER_MENU = "Patcher: Upgrades menu"
+PATCHER_SLIDERS = "Patcher: Difficulty Sliders"
 INDEX = "Chance and timer index"
 # Every person of the family chosen at the top of the window, one by one (patcher/vf1_game_mechanics_family.py; the
 # owner approved the port of the Virtual Villagers patcher's per-villager group, 2026-11-26). Not in facts(): the
@@ -194,7 +207,8 @@ INDEX = "Chance and timer index"
 FAMILY = "Family members"
 GROUPS = (KEYS, TIME, FAMILY, NEEDS, HEALTH, SICKNESS, OLD_AGE, BABIES, CAREERS, MONEY, LEAVING, MARRIAGE, EVENTS, WEATHER,
           MESSES, COLLECTIBLES, MALFUNCTIONS, STORE, STORE_FOOD, STORE_MEDS, STORE_SPECIALS, STORE_OTHER, HOME,
-          CAREER_ROOMS, DROPS, PETS, CLOTHING, TROPHIES, ACTIONS, PATCHER_SPECIAL, PATCHER_MENU, INDEX)
+          CAREER_ROOMS, DROPS, PETS, CLOTHING, TROPHIES, ACTIONS, PATCHER_SPECIAL, PATCHER_MENU, PATCHER_SLIDERS,
+          INDEX)
 # Where Virtual Families 2 has a mechanic this game does not, the page says so in one line ending with these words.
 NOT_IN_VF1 = "not in Virtual Families 1"
 # "Flea Market" is the owner's name for the store's six random items; the game's code calls them the specials (said
@@ -2064,7 +2078,8 @@ def _patcher_menu() -> list[Fact]:
                       "(Everyone)."), C),
         Fact(g, cheat("Cheat Upgrades page: No Money sets $0; + 100 and + 10,000 add that much; Max sets "
                       "$4,000,000,000; Set money to $ sets any amount from 0 to 4,000,000,000. Food: No Food sets "
-                      "0, + 100 and + 10,000 add that much (stopping at 2,147,483,647), Max sets 2,147,483,647, Set "
+                      "0, + 100 and + 10,000 add that much (stopping at 2,147,483,647; times the Food Gained slider, see "
+                      "Patcher: Difficulty Sliders), Max sets 2,147,483,647, Set "
                       "food to sets any amount up to 2,147,483,647 (checked: $1,000 becomes $0, $1,100, $11,000, "
                       "$4,000,000,000 and $123,456; 500 food becomes 0, 600, 10,500, 2,147,483,647 and 777; "
                       "2,147,483,000 + 10,000 becomes 2,147,483,647)."), E),
@@ -2127,6 +2142,61 @@ def _patcher_menu() -> list[Fact]:
         Fact(g, cheat("Patcher Achievements page: 12 milestones the patcher records per family (ages 70, 80, 90, "
                       "100 and over 122, four rare head pictures in the family tree, the most money, the most food, "
                       "and all of them). They are records only: they give nothing."), C),
+    ]
+
+
+# The Difficulty Sliders in plain words (patcher/vf1_sliders.py, native/vf1fun/sliders.inc; the owner, 2026-11-29:
+# "preexisting in-game cheats should stack with the patch sliders of course!"). The emulator ran the game's own code
+# at every site with the sliders (tests/test_difficulty_sliders.py); the event wait is checked as written.
+def _patcher_sliders() -> list[Fact]:
+    g, E, C = PATCHER_SLIDERS, VERIFIED_E, VERIFIED_C
+    n = "the slider's number"
+    return [
+        Fact(g, "The ten Difficulty Sliders are patch rows of their own, each set with its Settings... button: a "
+                "number from 0.1 to 10 (the slider reads -10 to 10, so -2 is half and -10 a tenth). 1 is the normal "
+                "game, and at 1 a slider changes nothing at all. They work on top of the game's own rules, the "
+                "Special Upgrades and the cheats, never instead of them, and the game's own dice are rolled exactly "
+                "as often as without them. Owner's Defaults ticks all ten at the numbers given below.", C),
+        Fact(g, with_patcher("PricesMultiplier", f"every price you pay is {n} times as much: everything in the store "
+                             "(after the Health Plan, the Food Club and the Store Cheats' prices) and every price in "
+                             "the Upgrades menu (Roll the Dice, Pick an Event, the patcher's Flea Market page, the "
+                             "Special Upgrades, the Services and Bring Back to Life). Each price is rounded to the "
+                             "nearest dollar and is never below $1; what is free stays free. Owner's Defaults: 2."),
+             E),
+        Fact(g, with_patcher("SicknessMultiplier", f"a healthy family member falls ill {n} times as often (see "
+                             "Sickness). How long an illness lasts, how it gets worse and the cures do not change. "
+                             "Owner's Defaults: 2."), E),
+        Fact(g, with_patcher("FoodEatenMultiplier", f"each meal takes {n} times the food from the kitchen: the 3 a "
+                             "hungry family member eats, the 3 more wasted with 1,000 or more food, and a meal a "
+                             "family member goes to eat; a part of a food is made up on average (3 at 0.5: 1 or 2). "
+                             "How full a meal makes someone does not change. Owner's Defaults: 2."), E),
+        Fact(g, with_patcher("CareerProgressMultiplier", f"each successful work session moves the promotion bar {n} times as "
+                             "far, so promotions come that many times as soon. Award events and paid career training "
+                             "still promote at once. Owner's Defaults: 1 (the normal game)."), E),
+        Fact(g, with_patcher("SalaryMultiplier", f"every salary payment is {n} times as much, at every career level: "
+                             "the pay every 3 age units and the pay for a successful work session. Owner's Defaults: 0.5 "
+                             "(half pay)."), E),
+        Fact(g, with_patcher("BankInterestRate", "the bank interest rate a family starts with, 1% to 11% a game day (24 hours of game time) "
+                             "(the normal game's is 10%). The Brokerage Account still adds 2% each time it is bought, "
+                             "up to 11%; a family that bought it keeps its own rate, and the Cheat Upgrades interest "
+                             "rate still wins while it is set. Owner's Defaults: 1%."), E),
+        Fact(g, with_patcher("FoodGainMultiplier", f"every food source gives {n} times its food: a grocery bag (150) "
+                             "or organics (250) put in the kitchen, the School Fund-raiser's 100, the Food Club's 500 "
+                             "a game day (24 hours of game time) and its top-up of 60, and the Cheat Upgrades page's + 100 and + 10,000 buttons; a "
+                             "part of a food is made up on average. No Food, Max and Set food to set the amount they "
+                             "say, and The Power Failure putting the food back to 50 to 99 is not a food source. "
+                             "Owner's Defaults: 1."), E),
+        Fact(g, with_patcher("AgeSpeedMultiplier", f"the family's age clock runs {n} times as fast: growing up, "
+                             "pregnancy, old age, and the hunger, pay and sickness checks all follow it, and so does "
+                             "time away. The ages themselves (for example 55, when old age starts) do not change. "
+                             "Owner's Defaults: 1."), E),
+        Fact(g, with_patcher("PracticeSuccessMultiplier", f"each work session succeeds {n} times as often, never more "
+                             "than every time. Virtual Families 1 has no other skills to practice. Owner's Defaults: "
+                             "1."), E),
+        Fact(g, with_patcher("EventFrequencyMultiplier", f"Random Events come {n} times as often (the wait between "
+                             "the checks, 1 hour of game time, and 15 minutes of game time for a new family, is divided by it) and "
+                             "yard collectibles appear that many times as often, on top of the Lucky Rock. Roll the "
+                             "Dice and the house's messes do not change. Owner's Defaults: 1."), C),
     ]
 
 
@@ -2871,7 +2941,7 @@ def facts() -> list[Fact]:
            + _leaving() + _marriage() + _events() + _weather() + _messes() + _collectibles() + _malfunctions()
            + _store() + _store_food() + _store_meds() + _store_specials() + _store_other() + _home()
            + _career_rooms() + _drops() + _pets() + _clothing() + _trophies() + _actions() + _patcher_special()
-           + _patcher_menu() + _index())
+           + _patcher_menu() + _patcher_sliders() + _index())
     return sorted(out, key=lambda f: GROUPS.index(f.group))      # stable: the order within a group is kept
 
 
