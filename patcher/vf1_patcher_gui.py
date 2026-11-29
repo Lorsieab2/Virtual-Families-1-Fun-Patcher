@@ -38,6 +38,7 @@ import vf1_game_mechanics as game_mechanics  # noqa: E402
 import vf1_game_speed as game_speed  # noqa: E402
 import vf1_save_backup as save_backup  # noqa: E402
 import vf1_sliders as sliders  # noqa: E402
+import vf1_custom_events as custom_events  # noqa: E402
 from vf1_tree_editor_tools import scrollable_frame  # noqa: E402
 
 APP_DISPLAY_NAME = "Virtual Families 1 Fun Patcher"
@@ -74,12 +75,24 @@ SLIDER_SETTINGS_INTRO = (
 INTEREST_SETTINGS_INTRO = (
     "The family's bank interest rate, 1% to 11% a game day; 10% is the normal game. Drag the slider or type a number "
     "in the box. It is used only while this patch is ticked. Click Enable/Disable Patches again after changing it.")
+CONTENT_FILTERS_INTRO = (
+    "Tick the kinds of content to keep out. A game event whose own words touch a ticked filter no longer happens "
+    "(the ones it keeps out are named beside it). A custom event that touches one is left out, and a random outcome "
+    "that alone touches one is dropped. Used only while the Content Filters patch is ticked. Click Enable/Disable "
+    "Patches again after changing them.")
+CUSTOM_EVENTS_INTRO = (
+    "Write your own events in plain text files (.txt) in this folder: {folder}\n\nThe example file there (off) "
+    "shows how. Every time you click Enable/Disable Patches the patcher checks each file and puts the events it "
+    "accepts in the game: Upgrades button, Custom Events. Below is what it will do with each one.")
+
+
 # Shown under the Experimental heading. Experimental settings default off and Select All Patches leaves them off.
 EXPERIMENTAL_WARNING = patcher.EXPERIMENTAL_WARNING
 
 # The settings the Owner's Defaults button leaves OFF, by exact id. The owner (2026-11-01): "I usually enable
 # everything except the 28-child patch" -- every other setting is ticked, the cheats included.
-OWNERS_DEFAULT_OFF_SETTING_IDS = frozenset({"UpTo28Children", "UseUnicodeFont"})
+# Content Filters stays off there too: the Virtual Villagers Fun Patcher's filters are off everywhere.
+OWNERS_DEFAULT_OFF_SETTING_IDS = frozenset({"UpTo28Children", "UseUnicodeFont", "ContentFilters"})
 # Of two settings that cannot be on together, the one Owner's Defaults ticks (the owner, 2026-11-01, changing #55:
 # Render Unicode with In-Game Fonts on, Use Unicode Font off).
 OWNERS_DEFAULT_PREFERRED_IDS = frozenset({"RenderUnicodeInGameFonts"})
@@ -273,6 +286,19 @@ def save_slider_settings(values: dict[str, int | float], settings_path: Path | N
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+def load_content_filter_settings(settings_path: Path | None = None) -> set[str]:
+    """The Content Filters the local settings file keeps ("content_filters": ["F03", ...]); unknown ids are dropped."""
+    saved = _load_settings_file(settings_path or local_settings_path()).get("content_filters")
+    return {f for f in saved if f in custom_events.FILTERS} if isinstance(saved, list) else set()
+
+
+def save_content_filter_settings(ticked: set[str], settings_path: Path | None = None) -> None:
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data["content_filters"] = [f for f in custom_events.FILTER_IDS if f in ticked]
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def build_apply_namespace(
     *,
     game_dir: str,
@@ -285,6 +311,7 @@ def build_apply_namespace(
     settings: dict[str, patcher.PatchSetting] | None = None,
     selected_settings: set[str] | None = None,
     slider_values: dict[str, int | float] | None = None,
+    content_filters: set[str] | None = None,
 ) -> Namespace:
     settings = settings or {}
     selected_settings = selected_settings or set()
@@ -309,6 +336,11 @@ def build_apply_namespace(
         log=optional_path(log),
         dry_run=bool(dry_run),
         enable=sorted(selected_settings) or None,
+        # The Content Filters ticked in their Settings window (every run writes them, so the modded folder's
+        # settings.ini always holds what the window shows); None keeps what the folder already holds.
+        content_filters=None if content_filters is None else [f for f in custom_events.FILTER_IDS
+                                                              if f in content_filters],
+        custom_events_dir=None,
         disable=None,
         enable_all=False,
         disable_all=True,
@@ -795,6 +827,9 @@ class VF1PatcherGUI:
 
         self._load_saved_paths()
         self._load_slider_values()
+        saved_filters = load_content_filter_settings()
+        self.content_filter_vars = {f: tk.BooleanVar(master=self.root, value=f in saved_filters)
+                                    for f in custom_events.FILTER_IDS}
         self._load_icons()
         self._build_styles()
         self._build_layout()
@@ -1136,6 +1171,12 @@ class VF1PatcherGUI:
                         ttk.Button(head, text=PATCH_SETTINGS_BUTTON,
                                    command=lambda setting_id=setting.id: self.open_slider_settings(setting_id)).pack(
                             side="left", padx=(6, 0))
+                    elif setting.id == "ContentFilters":
+                        ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_content_filter_settings).pack(
+                            side="left", padx=(6, 0))
+                    elif setting.id == "CustomEvents":
+                        ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_custom_events_window).pack(
+                            side="left", padx=(6, 0))
                     details = setting_description_text(
                         setting, settings, self.setting_prerequisites.get(setting.id, frozenset()))
                     self._markup_label(item, details).grid(row=1, column=0, sticky="ew", padx=(22, 0))
@@ -1441,6 +1482,7 @@ class VF1PatcherGUI:
                 settings=self.settings,
                 selected_settings=self.selected_settings(),
                 slider_values=self.slider_values(),
+                content_filters=self.content_filters(),
             )
         except patcher.PatchError as exc:
             self._set_error(str(exc))
@@ -1730,6 +1772,88 @@ class VF1PatcherGUI:
     # ------------------------------------------------------------------ help ("?") guides
 
     # ------------------------------------------------------------------ the Difficulty Sliders
+    def content_filters(self) -> set[str]:
+        return {f for f, var in self.content_filter_vars.items() if var.get()}
+
+    def _save_content_filters(self) -> None:
+        with contextlib.suppress(OSError, TypeError, ValueError):
+            save_content_filter_settings(self.content_filters())
+
+    def open_content_filter_settings(self) -> tk.Toplevel:
+        """Content Filters' Settings window: the Virtual Villagers Fun Patcher's 28 filters, one tick box each (each
+        tick is saved at once), with which of the game's own events each one keeps out."""
+        existing = getattr(self, "_content_filter_window", None)
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            existing.focus_set()
+            return existing
+        dialog, frame = self._scrolling_dialog(f"Content Filters - {PATCH_SETTINGS_BUTTON.rstrip('.')}")
+        self._content_filter_window = dialog
+        ttk.Label(frame, text="Content Filters", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(frame, text=CONTENT_FILTERS_INTRO, wraplength=560, justify="left").pack(anchor="w", pady=(4, 8))
+        titles = custom_events.STOCK_EVENT_TITLES
+        for fid, label in custom_events.FILTERS.items():
+            stock = [titles.get(i, f"event {i}") for i, tags in sorted(custom_events.STOCK_EVENT_FILTERS.items())
+                     if fid in tags]
+            text = f"{fid}  {label}" + (f"  (keeps out: {', '.join(stock)})" if stock else "")
+            ttk.Checkbutton(frame, text=text, variable=self.content_filter_vars[fid],
+                            command=self._save_content_filters).pack(anchor="w")
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(14, 0))
+        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="right")
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.close = dialog.destroy
+        self._hold(dialog)
+        return dialog
+
+    def open_custom_events_window(self) -> tk.Toplevel:
+        """Custom Events' Settings window: the Custom Events folder, every event found there and what the patcher
+        will do with it (ready, off, kept out by a filter, or not used and why), with Open Folder and Check Again."""
+        existing = getattr(self, "_custom_events_window", None)
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            existing.focus_set()
+            return existing
+        dialog, frame = self._scrolling_dialog(f"Custom Events - {PATCH_SETTINGS_BUTTON.rstrip('.')}")
+        self._custom_events_window = dialog
+        folder = custom_events.default_folder()
+        ttk.Label(frame, text="Custom Events", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(frame, text=CUSTOM_EVENTS_INTRO.format(folder=folder), wraplength=560, justify="left").pack(
+            anchor="w", pady=(4, 8))
+        box = tk.Text(frame, width=80, height=14, wrap="word")
+        box.pack(fill="both", expand=True)
+
+        def check() -> None:
+            events = custom_events.load_folder(folder)
+            ticked = self.content_filters() if self.setting_vars.get("ContentFilters") is not None \
+                and self.setting_vars["ContentFilters"].get() else set()
+            notes = bool(self.setting_vars.get("ContentNotes") is not None and self.setting_vars["ContentNotes"].get())
+            _data, report = custom_events.compile_events(events, ticked, notes)
+            box.configure(state="normal")
+            box.delete("1.0", "end")
+            box.insert("end", "\n".join(report) if report else "No events yet: the folder has no .txt file with an "
+                                                                 "Event: line.")
+            box.configure(state="disabled")
+
+        def open_folder() -> None:
+            with contextlib.suppress(OSError):
+                folder.mkdir(parents=True, exist_ok=True)
+                os.startfile(str(folder))  # type: ignore[attr-defined]
+
+        check()
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(14, 0))
+        ttk.Button(buttons, text="Open the Custom Events Folder", command=open_folder).pack(side="left")
+        ttk.Button(buttons, text="Check Again", command=check).pack(side="left", padx=(6, 0))
+        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="right")
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.close = dialog.destroy
+        dialog.report_box = box
+        self._hold(dialog)
+        return dialog
+
     def _load_slider_values(self) -> None:
         for key, value in load_slider_settings().items():
             self.slider_vars[key] = tk.DoubleVar(master=self.root, value=value)

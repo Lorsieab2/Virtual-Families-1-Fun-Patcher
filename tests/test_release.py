@@ -33,17 +33,18 @@ def bundle(tmp_path):
 
 FILES = "Virtual Families 1 Fun Patcher Files"
 PLAYER_FILES = ["Launch_GUI.bat", f"Apply_{VERSION}_Patcher.bat", "How to Use.txt", f"README-{VERSION}-PATCHER.txt",
-                "Transparency Log.txt"]
+                "Transparency Log.txt", "Custom Events/Example Custom Event (example, off).txt"]
 
 
 def test_the_top_folder_holds_only_what_the_player_opens(bundle):
-    """At the top: the two .bat files, the three texts and the patcher's own folder, nothing else."""
+    """At the top: the two .bat files, the three texts, the Custom Events folder (its example file) and the patcher's
+    own folder, nothing else."""
     folder, names = bundle
     assert vp.BUNDLE_FOLDER == FILES
     assert all(n.startswith(TOP + "/") for n in names)
     top = {n.removeprefix(TOP + "/").split("/")[0] for n in names}
-    assert top == {*PLAYER_FILES, FILES}
-    assert sorted(p.name for p in folder.parent.iterdir()) == sorted([*PLAYER_FILES, FILES])
+    assert top == {*(f.split("/")[0] for f in PLAYER_FILES), FILES}
+    assert sorted(p.name for p in folder.parent.iterdir()) == sorted({*(f.split("/")[0] for f in PLAYER_FILES), FILES})
     assert all(n.removeprefix(TOP + "/") in PLAYER_FILES for n in names if n.count("/") == 1)
 
 

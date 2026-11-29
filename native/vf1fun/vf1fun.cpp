@@ -833,7 +833,7 @@ static void ShowFleaMarket(HWND owner) { DialogBoxIndirectParamW(Module, FleaMar
 
 // ---- Upgrades menu
 enum { ID_UP_CHEATS = 300, ID_UP_FLEA, ID_UP_DICE, ID_UP_VILLAGERS, ID_UP_STORE, ID_UP_HOUSE,
-       ID_UP_PURCHASES, ID_UP_TIME, ID_UP_COUNTERS, ID_UP_FAMILY, ID_UP_ACH, ID_UP_APPEARANCE, ID_UP_SERVICES, ID_UP_PICK };
+       ID_UP_PURCHASES, ID_UP_TIME, ID_UP_COUNTERS, ID_UP_FAMILY, ID_UP_ACH, ID_UP_APPEARANCE, ID_UP_SERVICES, ID_UP_PICK, ID_UP_CUSTOM };
 static void ShowAppearance(HWND owner);
 static void ShowAchievements(HWND owner);
 static int AchievementsUnlocked();
@@ -852,6 +852,7 @@ static int RollTheDiceCost() { return gFreeCheats ? 0 : RollTheDicePrice; }  // 
 static bool RollPending;
 static int gPickPending;             // Pick an Event (events.inc): the event to fire once the store's windows close
 static bool ShowPickEvent(HWND owner);
+static bool ShowCustomEvents(HWND owner);   // custom_events.inc
 
 static bool SettingOn(const wchar_t *key, bool fallback);
 
@@ -865,6 +866,7 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         EnableWindow(GetDlgItem(dlg, ID_UP_FLEA), SettingOn(L"FleaMarket", true));
         EnableWindow(GetDlgItem(dlg, ID_UP_DICE), SettingOn(L"RollTheDice", true));
         EnableWindow(GetDlgItem(dlg, ID_UP_PICK), SettingOn(L"PickAnEvent", true));
+        EnableWindow(GetDlgItem(dlg, ID_UP_CUSTOM), SettingOn(L"CustomEvents", true));
         EnableWindow(GetDlgItem(dlg, ID_UP_STORE), SettingOn(L"CheatUpgrades", true));
         EnableWindow(GetDlgItem(dlg, ID_UP_HOUSE), SettingOn(L"CheatUpgrades", true));
         EnableWindow(GetDlgItem(dlg, ID_UP_TIME), SettingOn(L"CheatUpgrades", true));
@@ -872,6 +874,7 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         EnableWindow(GetDlgItem(dlg, ID_UP_SERVICES), SettingOn(L"SpecialUpgrades", true));
         if (gFreeCheats) SetDlgItemTextW(dlg, ID_UP_DICE, TR(L"Roll the Dice (free): a Popup Event now"));
         if (gFreeCheats) SetDlgItemTextW(dlg, ID_UP_PICK, TR(L"Pick an Event (free)..."));
+        if (gFreeCheats) SetDlgItemTextW(dlg, ID_UP_CUSTOM, TR(L"Custom Events (free)..."));
         EnableWindow(GetDlgItem(dlg, ID_UP_FAMILY), SettingOn(L"CheatUpgrades", true));
         // Clothing and Hairstyles gives any outfit or hairstyle for free: it also needs Free and Guaranteed Cheats.
         EnableWindow(GetDlgItem(dlg, ID_UP_APPEARANCE), SettingOn(L"CheatUpgrades", true) && gFreeCheats);
@@ -894,6 +897,7 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         case ID_UP_TIME: ShowTime(dlg); break;
         case ID_UP_ACH: ShowAchievements(dlg); break;
         case ID_UP_PICK: if (ShowPickEvent(dlg)) EndDialog(dlg, 0); break;   // the event shows the game's own dialog
+        case ID_UP_CUSTOM: if (ShowCustomEvents(dlg)) EndDialog(dlg, 0); break;   // it plays when the store closes
         case ID_UP_APPEARANCE: if (!FreeCheatsRefused(dlg)) ShowAppearance(dlg); break;
         case ID_UP_FAMILY:
             ShowFamily(dlg);
@@ -929,7 +933,7 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
 
 static Template &UpgradesTemplate() {
     static Template t;
-    t.Begin(TR_N(L"Upgrades Menu"), 220, 348);
+    t.Begin(TR_N(L"Upgrades Menu"), 220, 370);
     t.Item(STATIC, SS_LEFT, 10, 8, 200, 12, ID_UP_COUNTERS, L"");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 24, 200, 18, ID_UP_CHEATS, TR_N(L"Cheat Upgrades: money, food, interest..."));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 46, 200, 18, ID_UP_VILLAGERS, TR_N(L"Villager Cheats: health, cures..."));
@@ -944,7 +948,8 @@ static Template &UpgradesTemplate() {
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 244, 200, 18, ID_UP_ACH, TR_N(L"Patcher Achievements..."));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 266, 200, 18, ID_UP_APPEARANCE, TR_N(L"Clothing and Hairstyles..."));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 288, 200, 18, ID_UP_PICK, TR_N(L"Pick an Event ($2,000)..."));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 135, 324, 75, 16, IDOK, TR_N(L"Close"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 310, 200, 18, ID_UP_CUSTOM, TR_N(L"Custom Events ($2,000)..."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 135, 346, 75, 16, IDOK, TR_N(L"Close"));
     return t;
 }
 static void ShowUpgrades() { DialogBoxIndirectParamW(Module, UpgradesTemplate().Get(), GameWindow(), UpgradesProc, 0); }
@@ -1332,6 +1337,7 @@ static int SliderFoodGain(int amount);
 #include "features.inc"
 #include "sliders.inc"
 #include "events.inc"
+#include "custom_events.inc"
 #include "outfits.inc"
 #include "store_keys.inc"
 #include "clipboard.inc"
@@ -1351,6 +1357,7 @@ static bool __fastcall StoreHandleMessage(void *scene, void *, int message, int 
     if (message == MessageButtonClicked && param == UpgradesButtonId) {
         RollPending = false;
         gPickPending = 0;
+        gCustomPending = 0;
         gFamilyAction = 0;
         {
             LeaveFullscreen windowed;
@@ -1373,6 +1380,12 @@ static bool __fastcall StoreHandleMessage(void *scene, void *, int message, int 
             int picked = gPickPending;
             gPickPending = 0;
             FirePickedEvent(scene, picked);
+        }
+        if (gCustomPending) {
+            int picked = gCustomPending - 1;
+            gCustomPending = 0;
+            LeaveFullscreen windowed;   // its popups are this DLL's own windows
+            PlayCustomEvent(picked);
         }
         if (gFamilyAction) {
             OpenNewFamilyAdoption(scene, gFamilyAction);
@@ -1414,6 +1427,7 @@ static void AddUpgradesButton(void *scene) {
 // real GameUpdate runs (ldwGame::Run 0x402CC0 calls GameUpdate then GameDraw
 // each pass of its main loop). Periodic features hang off this.
 extern "C" __declspec(dllexport) void __cdecl VF1Fun_Tick() {
+    ApplyStockContentFilters();   // custom_events.inc: once, as soon as the game's event list exists
     FeaturesTick();
 }
 
@@ -1428,6 +1442,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         ApplyInterestRate(rate);
     ReadFreeCheatsSetting();
     InstallFeatureHooks();
+    ReadContentFilters();         // custom_events.inc: the stock events the Content Filters keep out
+    ApplyStockContentFilters();
     InstallDifficultySliders();      // sliders.inc: before the bank's rate is applied below
     if (SettingOn(L"VF2Songs", true))
         InstallVF2Songs();

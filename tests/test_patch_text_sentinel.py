@@ -45,7 +45,8 @@ LABEL = 0x13594
 
 PAGES = ["UpgradesTemplate", "CheatsTemplate", "VillagerCheatsTemplate", "FleaMarketTemplate",
          "StoreCheatsTemplate", "HouseTemplate", "PurchasesTemplate", "TimeTemplate", "FamilyTemplate",
-         "AppearanceTemplate", "ServicesTemplate", "AchievementsTemplate", "ReviveTemplate"]
+         "AppearanceTemplate", "ServicesTemplate", "AchievementsTemplate", "ReviveTemplate", "PickEventTemplate",
+         "CustomEventsTemplate", "CustomEventPopupTemplate"]
 
 HARNESS = r'''
 #include "@SOURCE@"

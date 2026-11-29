@@ -1,0 +1,457 @@
+// ---------------------------------------------------------------- Custom Events, Content Filters (custom_events.inc)
+// The Virtual Villagers patcher's Custom Island Events, content filters and Scrolling Popups, for Virtual Families'
+// Random Events (patcher/vf1_custom_events.py is the format, its checks and the compiler; this file only reads what
+// the patcher compiled).
+//
+// CONTENT FILTERS (setting ContentFilters; settings.ini [ContentFilters] F01..F28 = 1 for a ticked filter). The game's
+// own events whose words touch a ticked filter (StockEventFilters, the patcher's STOCK_EVENT_FILTERS bit for bit;
+// tests/test_custom_events.py compares them) are taken out of CIslandEvents::mEventList (0x502090) once, before the
+// first Random Event can happen. The chooser 0x41B1F0 skips an empty entry (the same rule Pick an Event uses), so the
+// natural draw, Roll the Dice and Pick an Event never show them; the destructor 0x41A940 skips an empty entry too.
+// The list is not saved (Island state is not saved), so nothing in a save changes. The filtered events' objects are
+// kept here, never freed. The patcher already left out the custom events and outcomes a ticked filter keeps out.
+//
+// CUSTOM EVENTS (setting CustomEvents): "Custom Events.dat" beside this DLL. The Upgrades menu's "Custom Events..."
+// lists them; the one picked plays as soon as the store's windows close, for Pick an Event's price ($2,000; free with
+// Free and Guaranteed Cheats). A custom event is never part of the game's random draw, so the game's own events keep
+// exactly their odds. Its popups are this DLL's own windows whose text box scrolls: no text is ever cut.
+// The event's person ({name}, "person" effects) is a family member at home, drawn with this DLL's own random numbers,
+// as are an outcome among several and an amount "5 to 50": the game's rand() is never called more often.
+// Effects (EFFECT_CODES): only what the game's own events or the patcher's proven cheats already do, through the same
+// code: MoneyAdjust, FoodAdjust (clamps at 0), the Villager Cheats' stat fields (kept in 0..100; health never below
+// 1, so no event kills), SetSymptom 2 / 6 (the Power Failure's and Allergy Season's), CureVillager, PromoteVillager
+// (Professional Career Training's AdvanceCareer, only someone with a career), SpawnMess (The Blowing Trash's slots),
+// SpawnWeedsInYard (The Free Lawn Service's), CleanHouse / CleanGarden (Housekeeping / Landscaping Services).
+
+// Each stock event's filters as bits (bit k = F(k+1)); 0 for every event not listed.
+static unsigned StockEventFilters(int index) {
+    switch (index) {
+    case 17: return 0x00400040u;   // "How've you been?" (Sam): F07, F23
+    case 18: return 0x00008000u;   // "Remember me?": F16
+    case 37: return 0x00100000u;   // The Earthquake: F21
+    case 40: return 0x00000080u;   // Allergy Season: F08
+    case 49: return 0x00040000u;   // The Little Visitor (boy): F19
+    case 50: return 0x00040000u;   // The Little Visitor (girl): F19
+    case 68: return 0x00000080u;   // The Power Failure: F08
+    }
+    return 0;
+}
+static unsigned gContentFilters;              // bit k = filter F(k+1) ticked
+static void *gFilteredEvents[72];             // the stock events the filters took out of the list
+static bool gStockFiltersApplied;
+
+static void ReadContentFilters() {
+    gContentFilters = 0;
+    if (!SettingOn(L"ContentFilters", false)) return;
+    for (int k = 0; k < 28; ++k) {
+        wchar_t key[8];
+        swprintf(key, 8, L"F%02d", k + 1);
+        if (GetPrivateProfileIntW(L"ContentFilters", key, 0, SettingsPath) == 1) gContentFilters |= 1u << k;
+    }
+}
+
+// Once the game has built its event list (its CRT initializer 0x419EE0 runs before theGame::Init): a filtered event's
+// entry is emptied. Called at startup and, until it has run, every frame.
+static void ApplyStockContentFilters() {
+    if (gStockFiltersApplied || !gContentFilters) return;
+    for (int i = 1; i <= kIslandEventCount; ++i)
+        if (!IslandEventList[i]) return;      // not built yet
+    gStockFiltersApplied = true;
+    for (int i = 1; i <= kIslandEventCount; ++i) {
+        if (StockEventFilters(i) & gContentFilters) {
+            gFilteredEvents[i] = IslandEventList[i];
+            IslandEventList[i] = 0;
+        }
+    }
+}
+
+// ---- the compiled events
+struct CeEffect { int code, a, b, target; };
+struct CeOutcome { int weight, next, effectCount; wchar_t *result; CeEffect *effects; };
+struct CeChoice { wchar_t *label; int outcomeCount; CeOutcome *outcomes; };
+struct CePage { wchar_t *text; int choiceCount; CeChoice *choices; };
+struct CeEvent { wchar_t *title; bool risky; int pageCount; CePage *pages; };
+enum { CE_MAX_EVENTS = 200, CE_MAX_PAGES = 32, CE_MAX_CHOICES = 4, CE_MAX_OUTCOMES = 8, CE_MAX_EFFECTS = 16 };
+enum { CE_MONEY = 1, CE_FOOD, CE_FOOD_SET, CE_HAPPINESS, CE_HEALTH, CE_ENERGY, CE_FED, CE_SICK, CE_CURE, CE_PROMOTE,
+       CE_HOUSE_MESS, CE_WEEDS, CE_CLEAN_HOUSE, CE_CLEAN_YARD };
+static CeEvent gCustomEvents[CE_MAX_EVENTS];
+static int gCustomEventCount;
+static bool gCustomEventsLoaded;
+static int gCustomPending;                    // the custom event (1-based) to play once the store's windows close
+
+// A field of a compiled line, unescaped ("\n" becomes a line break the text box shows), as a new wide string.
+static wchar_t *CeText(const char *s, int n) {
+    char *u = (char *)malloc((size_t)n * 2 + 1);
+    if (!u) return 0;
+    int m = 0;
+    for (int i = 0; i < n; ++i) {
+        if (s[i] == '\\' && i + 1 < n) {
+            char c = s[++i];
+            if (c == 'n') { u[m++] = '\r'; u[m++] = '\n'; }
+            else if (c == 't') u[m++] = ' ';
+            else u[m++] = c;
+        } else {
+            u[m++] = s[i];
+        }
+    }
+    int w = MultiByteToWideChar(CP_UTF8, 0, u, m, 0, 0);
+    wchar_t *out = (wchar_t *)malloc(((size_t)w + 1) * sizeof(wchar_t));
+    if (out) { MultiByteToWideChar(CP_UTF8, 0, u, m, out, w); out[w] = 0; }
+    free(u);
+    return out;
+}
+
+// Splits a line at its tabs: returns the number of fields (at most `max`).
+static int CeFields(char *line, char **field, int *len, int max) {
+    int k = 0;
+    char *p = line;
+    while (k < max) {
+        char *tab = strchr(p, '\t');
+        field[k] = p;
+        len[k] = tab ? (int)(tab - p) : (int)strlen(p);
+        ++k;
+        if (!tab) break;
+        p = tab + 1;
+    }
+    return k;
+}
+
+// Reads the whole file; an event that is not complete or breaks a limit stops the reading (the earlier ones stay).
+static void LoadCustomEvents() {
+    if (gCustomEventsLoaded) return;
+    gCustomEventsLoaded = true;
+    InitSettingsPath();
+    wchar_t path[MAX_PATH];
+    wcscpy_s(path, MAX_PATH, SettingsPath);
+    wchar_t *slash = wcsrchr(path, L'\\');
+    if (!slash) return;
+    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"Custom Events.dat");
+    HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
+    if (f == INVALID_HANDLE_VALUE) return;
+    DWORD size = GetFileSize(f, 0), got = 0;
+    char *data = size != INVALID_FILE_SIZE && size < (64u << 20) ? (char *)malloc(size + 1) : 0;
+    bool read = data && ReadFile(f, data, size, &got, 0) && got == size;
+    CloseHandle(f);
+    if (!read) { free(data); return; }
+    data[size] = 0;
+    char *line = data, *field[6];
+    int len[6];
+    bool header = false;
+    CeEvent *ev = 0;
+    CePage *page = 0;
+    CeChoice *choice = 0;
+    CeOutcome *outcome = 0;
+    int pages = 0, choices = 0, outcomes = 0, effects = 0;   // how many of each the current parent still expects
+    bool bad = false;
+    while (*line && !bad) {
+        char *end = strchr(line, '\n');
+        char *next = end ? end + 1 : line + strlen(line);
+        if (end) { *end = 0; if (end > line && end[-1] == '\r') end[-1] = 0; }
+        int n = CeFields(line, field, len, 6);
+        char kind = len[0] == 1 ? field[0][0] : 0;
+        if (!header) {
+            header = n == 2 && len[0] == 5 && strncmp(field[0], "VF1CE", 5) == 0 && atoi(field[1]) == 1;
+            if (!header) bad = true;
+        } else if (kind == 'E' && n == 4 && !pages && !choices && !outcomes && !effects
+                   && gCustomEventCount < CE_MAX_EVENTS) {
+            int count = atoi(field[3]);
+            if (count < 1 || count > CE_MAX_PAGES) { bad = true; break; }
+            ev = &gCustomEvents[gCustomEventCount];
+            ev->title = CeText(field[1], len[1]);
+            ev->risky = field[2][0] == '1';
+            ev->pageCount = 0;
+            ev->pages = (CePage *)calloc(count, sizeof(CePage));
+            pages = count;
+            if (!ev->title || !ev->pages) bad = true;
+        } else if (kind == 'P' && n == 3 && ev && pages && !choices && !outcomes && !effects) {
+            int count = atoi(field[2]);
+            if (count < 0 || count > CE_MAX_CHOICES) { bad = true; break; }
+            page = &ev->pages[ev->pageCount++];
+            --pages;
+            page->text = CeText(field[1], len[1]);
+            page->choices = count ? (CeChoice *)calloc(count, sizeof(CeChoice)) : 0;
+            page->choiceCount = 0;
+            choices = count;
+            if (!page->text || (count && !page->choices)) bad = true;
+        } else if (kind == 'C' && n == 3 && page && choices && !outcomes && !effects) {
+            int count = atoi(field[2]);
+            if (count < 1 || count > CE_MAX_OUTCOMES) { bad = true; break; }
+            choice = &page->choices[page->choiceCount++];
+            --choices;
+            choice->label = CeText(field[1], len[1]);
+            choice->outcomes = (CeOutcome *)calloc(count, sizeof(CeOutcome));
+            choice->outcomeCount = 0;
+            outcomes = count;
+            if (!choice->label || !choice->outcomes) bad = true;
+        } else if (kind == 'O' && n == 5 && choice && outcomes && !effects) {
+            int count = atoi(field[3]);
+            if (count < 0 || count > CE_MAX_EFFECTS) { bad = true; break; }
+            outcome = &choice->outcomes[choice->outcomeCount++];
+            --outcomes;
+            outcome->weight = atoi(field[1]);
+            outcome->next = atoi(field[2]);
+            outcome->result = CeText(field[4], len[4]);
+            outcome->effects = count ? (CeEffect *)calloc(count, sizeof(CeEffect)) : 0;
+            outcome->effectCount = 0;
+            effects = count;
+            if (outcome->weight < 1 || outcome->next < -1 || outcome->next >= CE_MAX_PAGES || !outcome->result
+                || (count && !outcome->effects))
+                bad = true;
+        } else if (kind == 'X' && n == 5 && outcome && effects) {
+            CeEffect *x = &outcome->effects[outcome->effectCount++];
+            --effects;
+            x->code = atoi(field[1]); x->a = atoi(field[2]); x->b = atoi(field[3]); x->target = atoi(field[4]);
+            if (x->code < CE_MONEY || x->code > CE_CLEAN_YARD) bad = true;
+        } else if (n == 1 && len[0] == 0) {
+            // a blank line
+        } else {
+            bad = true;
+        }
+        if (!bad && ev && !pages && !choices && !outcomes && !effects) { ++gCustomEventCount; ev = 0; }
+        line = next;
+    }
+    free(data);
+    // an outcome's next page must be one of its event's pages: an event that breaks it is dropped (with the rest)
+    for (int e = 0; e < gCustomEventCount; ++e) {
+        CeEvent &v = gCustomEvents[e];
+        for (int p = 0; p < v.pageCount; ++p)
+            for (int c = 0; c < v.pages[p].choiceCount; ++c)
+                for (int o = 0; o < v.pages[p].choices[c].outcomeCount; ++o)
+                    if (v.pages[p].choices[c].outcomes[o].next >= v.pageCount) { gCustomEventCount = e; return; }
+    }
+}
+
+// ---- this DLL's own random numbers (never the game's rand())
+static unsigned gCeSeed;
+static unsigned CeRandom(unsigned n) {    // 0..n-1
+    if (!gCeSeed) {
+        LARGE_INTEGER t;
+        QueryPerformanceCounter(&t);
+        gCeSeed = (unsigned)t.LowPart ^ GetTickCount() ^ 0x9E3779B9u;
+        if (!gCeSeed) gCeSeed = 1;
+    }
+    gCeSeed ^= gCeSeed << 13; gCeSeed ^= gCeSeed >> 17; gCeSeed ^= gCeSeed << 5;
+    return n ? gCeSeed % n : 0;
+}
+
+static int CeAmount(const CeEffect &x) { return x.a + (int)CeRandom((unsigned)(x.b - x.a + 1)); }
+
+static int ClampStat(int v, int low) { return v < low ? low : v > 100 ? 100 : v; }
+
+// One effect on one family member at home.
+static void CeApplyToVillager(const CeEffect &x, int i) {
+    switch (x.code) {
+    case CE_HAPPINESS: *Stat(i, STAT_HAPPINESS) = ClampStat(*Stat(i, STAT_HAPPINESS) + x.a, 0); break;
+    case CE_HEALTH: *Stat(i, STAT_HEALTH) = ClampStat(*Stat(i, STAT_HEALTH) + x.a, 1); break;   // never kills
+    case CE_ENERGY: *Stat(i, STAT_ENERGY) = ClampStat(*Stat(i, STAT_ENERGY) + x.a, 0); break;
+    case CE_FED: *Stat(i, STAT_HUNGER) = ClampStat(*Stat(i, STAT_HUNGER) - x.a, 1); break;      // Fed = 100 - hunger
+    case CE_SICK: if (x.a == 2 || x.a == 6) SetSymptom(Villager(i) + 0x2AD4, x.a); break;
+    case CE_CURE: CureVillager(i); break;
+    case CE_PROMOTE: if (HasCareer(i)) PromoteVillager(i); break;
+    }
+}
+
+static void CeApply(const CeEffect &x, int person) {
+    switch (x.code) {
+    case CE_MONEY: MoneyAdjust(Money, (float)CeAmount(x), false); return;
+    case CE_FOOD: FoodAdjust(Food, CeAmount(x)); return;
+    case CE_FOOD_SET: FoodAdjust(Food, x.a - *Food); return;
+    case CE_HOUSE_MESS:
+        for (int k = 0; k < x.a && k < 15; ++k) {
+            int c = gMessCycle++;
+            int type = c % 3 == 0 ? 0x8E + c / 3 % 3 : c % 3 == 1 ? 0x7E + c / 3 % 6 : 0x84 + c / 3 % 4;
+            int counter = c % 3 == 0 ? 0x704 : c % 3 == 1 ? 0x6F8 : 0x700;
+            if (!SpawnMess(type, counter, 7)) break;
+        }
+        return;
+    case CE_WEEDS: SpawnWeedsInYard(Collectables, x.a < 1 ? 1 : x.a > 15 ? 15 : x.a); return;
+    case CE_CLEAN_HOUSE: CleanHouse(); return;
+    case CE_CLEAN_YARD: CleanGarden(); return;
+    }
+    if (x.target == 1) {
+        for (int i = 0; i < VillagerSlots; ++i) if (VillagerPresent(i)) CeApplyToVillager(x, i);
+    } else if (person >= 0 && VillagerPresent(person)) {
+        CeApplyToVillager(x, person);
+    }
+}
+
+// "{name}" becomes the person's name (or "someone" with nobody at home); a new string the caller frees.
+static wchar_t *CeWithName(const wchar_t *text, int person) {
+    const wchar_t *name = person >= 0 ? NameW((const char *)(Villager(person) + 0x2A44), 0x19) : TR(L"someone");
+    wchar_t who[128];
+    wcscpy_s(who, 128, name ? name : L"");
+    size_t n = wcslen(text), w = wcslen(who), count = 0;
+    for (const wchar_t *p = wcsstr(text, L"{name}"); p; p = wcsstr(p + 6, L"{name}")) ++count;
+    wchar_t *out = (wchar_t *)malloc((n + count * (w + 1) + 1) * sizeof(wchar_t));
+    if (!out) return 0;
+    wchar_t *o = out;
+    for (const wchar_t *p = text; *p;) {
+        if (wcsncmp(p, L"{name}", 6) == 0) { wcscpy_s(o, w + 1, who); o += w; p += 6; }
+        else *o++ = *p++;
+    }
+    *o = 0;
+    return out;
+}
+
+// ---- the event's popup: the title, a scrolling text box, up to four choice buttons (or one OK)
+enum { ID_CE_TEXT = 860, ID_CE_CHOICE1, ID_CE_CHOICE2, ID_CE_CHOICE3, ID_CE_CHOICE4, ID_CE_LIST, ID_CE_PLAY,
+       ID_CE_NOTE };
+struct CePopup { const wchar_t *title; const wchar_t *text; const CePage *page; };   // page 0: only OK
+
+static INT_PTR CALLBACK CePopupProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_INITDIALOG: {
+        const CePopup *p = (const CePopup *)lp;
+        SetWindowTextW(dlg, p->title);
+        SetDlgItemTextW(dlg, ID_CE_TEXT, p->text);
+        int choices = p->page ? p->page->choiceCount : 0;
+        bool labelled = choices > 0 && p->page->choices[0].label[0];
+        for (int k = 0; k < 4; ++k) {
+            HWND b = GetDlgItem(dlg, ID_CE_CHOICE1 + k);
+            if (labelled && k < choices) SetWindowTextW(b, p->page->choices[k].label);
+            else ShowWindow(b, SW_HIDE);
+        }
+        ShowWindow(GetDlgItem(dlg, IDOK), labelled ? SW_HIDE : SW_SHOW);
+        SetFocus(GetDlgItem(dlg, labelled ? ID_CE_CHOICE1 : IDOK));
+        return FALSE;
+    }
+    case WM_COMMAND:
+        if (LOWORD(wp) >= ID_CE_CHOICE1 && LOWORD(wp) <= ID_CE_CHOICE4) EndDialog(dlg, LOWORD(wp) - ID_CE_CHOICE1);
+        else if (LOWORD(wp) == IDOK && IsWindowVisible(GetDlgItem(dlg, IDOK))) EndDialog(dlg, 0);
+        return TRUE;
+    case WM_CLOSE:
+        if (IsWindowVisible(GetDlgItem(dlg, IDOK))) EndDialog(dlg, 0);   // a question waits for its answer
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static Template &CustomEventPopupTemplate() {
+    static Template t;
+    t.Begin(TR_N(L"Custom Event"), 320, 250);
+    // The text box scrolls (Scrolling Popups): any amount of text, never cut.
+    t.Item(EDIT, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 10, 10, 300, 150,
+           ID_CE_TEXT, L"");
+    for (int k = 0; k < 4; ++k)
+        t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 166 + 18 * k, 300, 16, ID_CE_CHOICE1 + k, L"");
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 235, 228, 75, 16, IDOK, TR_N(L"Close"));
+    return t;
+}
+
+static int CeShowPopup(const wchar_t *title, const wchar_t *text, int person, const CePage *page) {
+    wchar_t *shown = CeWithName(text, person);
+    CePopup p = { title, shown ? shown : text, page };
+    INT_PTR r = DialogBoxIndirectParamW(Module, CustomEventPopupTemplate().Get(), GameWindow(), CePopupProc, (LPARAM)&p);
+    free(shown);
+    return r < 0 ? 0 : (int)r;
+}
+
+static int CeRollOutcome(const CeChoice &c) {
+    int total = 0;
+    for (int o = 0; o < c.outcomeCount; ++o) total += c.outcomes[o].weight;
+    int roll = (int)CeRandom((unsigned)total);
+    for (int o = 0; o < c.outcomeCount; ++o) {
+        roll -= c.outcomes[o].weight;
+        if (roll < 0) return o;
+    }
+    return c.outcomeCount - 1;
+}
+
+// A family member at home, by this DLL's own random numbers (-1: nobody).
+static int CePickPerson() {
+    int present[VillagerSlots], n = 0;
+    for (int i = 0; i < VillagerSlots; ++i) if (VillagerPresent(i)) present[n++] = i;
+    return n ? present[CeRandom((unsigned)n)] : -1;
+}
+
+static int CustomEventCost() { return gFreeCheats ? 0 : PickAnEventPrice; }
+
+// After the store's windows have closed (with the game out of fullscreen): the event, page by page.
+static void PlayCustomEvent(int index) {
+    if (index < 0 || index >= gCustomEventCount) return;
+    const CeEvent &ev = gCustomEvents[index];
+    MoneyAdjust(Money, (float)-CustomEventCost(), false);
+    int person = CePickPerson();
+    int page = 0;
+    for (int steps = 0; page >= 0 && page < ev.pageCount && steps < CE_MAX_PAGES; ++steps) {
+        const CePage &p = ev.pages[page];
+        int pick = CeShowPopup(ev.title, p.text, person, &p);
+        page = -1;
+        if (pick < 0 || pick >= p.choiceCount) break;
+        const CeChoice &c = p.choices[pick];
+        const CeOutcome &o = c.outcomes[CeRollOutcome(c)];
+        for (int k = 0; k < o.effectCount; ++k) CeApply(o.effects[k], person);
+        if (o.result[0]) CeShowPopup(ev.title, o.result, person, 0);
+        page = o.next;
+    }
+}
+
+// ---- the list on the Upgrades menu
+static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
+    switch (msg) {
+    case WM_INITDIALOG: {
+        HWND list = GetDlgItem(dlg, ID_CE_LIST);
+        for (int i = 0; i < gCustomEventCount; ++i) {
+            int row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)gCustomEvents[i].title);
+            if (row >= 0) SendMessageW(list, LB_SETITEMDATA, row, i);
+        }
+        SendMessageW(list, LB_SETCURSEL, 0, 0);
+        wchar_t s[400];
+        if (gCustomEventCount)
+            swprintf(s, 400, TR(L"Your own events, from the patcher's Custom Events folder. The picked one happens as "
+                                L"soon as the store closes. Price: $%d."), CustomEventCost());
+        else
+            wcscpy_s(s, 400, TR(L"No custom events yet. Write them in the patcher's Custom Events folder (see the "
+                                L"example file there), then click Enable/Disable Patches."));
+        SetDlgItemTextW(dlg, ID_CE_NOTE, s);
+        EnableWindow(GetDlgItem(dlg, ID_CE_PLAY), gCustomEventCount > 0);
+        return TRUE;
+    }
+    case WM_COMMAND:
+        if (LOWORD(wp) == ID_CE_PLAY || (LOWORD(wp) == ID_CE_LIST && HIWORD(wp) == LBN_DBLCLK)) {
+            HWND list = GetDlgItem(dlg, ID_CE_LIST);
+            int row = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
+            if (row < 0) break;
+            int index = (int)SendMessageW(list, LB_GETITEMDATA, row, 0);
+            if (index < 0 || index >= gCustomEventCount) break;
+            wchar_t s[400];
+            if (CurrentMoney() < CustomEventCost()) {
+                swprintf(s, 400, TR(L"A custom event costs $%d, and you don't have enough money."), CustomEventCost());
+                Message(dlg, s);
+                break;
+            }
+            swprintf(s, 400, TR(L"%.80ls\n\nPlay this event for $%d? It happens as soon as the store closes."),
+                     gCustomEvents[index].title, CustomEventCost());
+            if (!Confirm(dlg, s)) break;
+            // The Virtual Villagers patcher's rule for risky (never crashing) effects: allowed, at the player's own risk.
+            if (gCustomEvents[index].risky
+                && MessageBoxW(dlg, TR(L"This event can lower health or set the food to 0. Do this at your own risk?"),
+                               TR(L"Virtual Families 1 Fun Patcher"),
+                               MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING) != IDOK)
+                break;
+            gCustomPending = index + 1;
+            EndDialog(dlg, 1);
+        } else if (LOWORD(wp) == IDOK || LOWORD(wp) == IDCANCEL) {
+            EndDialog(dlg, 0);
+        }
+        return TRUE;
+    case WM_CLOSE: EndDialog(dlg, 0); return TRUE;
+    }
+    return FALSE;
+}
+
+static Template &CustomEventsTemplate() {
+    static Template t;
+    t.Begin(TR_N(L"Custom Events"), 300, 222);
+    t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 10, 10, 280, 150, ID_CE_LIST, L"");
+    t.Item(STATIC, SS_LEFT, 10, 164, 280, 32, ID_CE_NOTE, L"");
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 10, 200, 90, 16, ID_CE_PLAY, TR_N(L"Play This Event"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 215, 200, 75, 16, IDOK, TR_N(L"Close"));
+    return t;
+}
+
+// True when an event was picked (the Upgrades menu then closes).
+static bool ShowCustomEvents(HWND owner) {
+    LoadCustomEvents();
+    return DialogBoxIndirectParamW(Module, CustomEventsTemplate().Get(), owner, CustomEventsProc, 0) == 1;
+}

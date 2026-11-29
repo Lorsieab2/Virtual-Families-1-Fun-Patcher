@@ -113,6 +113,8 @@
    "format": false,
    "where": [
     "native/vf1fun/appearance_page.inc:239",
+    "native/vf1fun/custom_events.inc:337",
+    "native/vf1fun/custom_events.inc:449",
     "native/vf1fun/events.inc:107",
     "native/vf1fun/family_page.inc:151",
     "native/vf1fun/family_page.inc:284",
@@ -125,7 +127,109 @@
     "native/vf1fun/vf1fun.cpp:444",
     "native/vf1fun/vf1fun.cpp:734",
     "native/vf1fun/vf1fun.cpp:829",
-    "native/vf1fun/vf1fun.cpp:947"
+    "native/vf1fun/vf1fun.cpp:952"
+   ]
+  },
+  {
+   "id": "vf1fun.someone",
+   "english": "someone",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:280"
+   ]
+  },
+  {
+   "id": "vf1fun.custom_event",
+   "english": "Custom Event",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:331"
+   ]
+  },
+  {
+   "id": "vf1fun.your_own_events_from_the_patcher_s_custom_events_folder_the",
+   "english": "Your own events, from the patcher's Custom Events folder. The picked one happens as soon as the store closes. Price: $%d.",
+   "room": 363,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/custom_events.inc:401"
+   ]
+  },
+  {
+   "id": "vf1fun.no_custom_events_yet_write_them_in_the_patcher_s_custom_even",
+   "english": "No custom events yet. Write them in the patcher's Custom Events folder (see the example file there), then click Enable/Disable Patches.",
+   "room": 405,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:404"
+   ]
+  },
+  {
+   "id": "vf1fun.a_custom_event_costs_d_and_you_don_t_have_enough_money",
+   "english": "A custom event costs $%d, and you don't have enough money.",
+   "room": 174,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/custom_events.inc:419"
+   ]
+  },
+  {
+   "id": "vf1fun.80ls_play_this_event_for_d_it_happens_as_soon_as_the_store_c",
+   "english": "%.80ls\n\nPlay this event for $%d? It happens as soon as the store closes.",
+   "room": 216,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/custom_events.inc:423"
+   ]
+  },
+  {
+   "id": "vf1fun.this_event_can_lower_health_or_set_the_food_to_0_do_this_at",
+   "english": "This event can lower health or set the food to 0. Do this at your own risk?",
+   "room": 225,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:428"
+   ]
+  },
+  {
+   "id": "vf1fun.virtual_families_1_fun_patcher",
+   "english": "Virtual Families 1 Fun Patcher",
+   "room": 90,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:429",
+    "native/vf1fun/vf1fun.cpp:276",
+    "native/vf1fun/vf1fun.cpp:279"
+   ]
+  },
+  {
+   "id": "vf1fun.custom_events",
+   "english": "Custom Events",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:445"
+   ]
+  },
+  {
+   "id": "vf1fun.play_this_event",
+   "english": "Play This Event",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:448"
    ]
   },
   {
@@ -4844,17 +4948,6 @@
    ]
   },
   {
-   "id": "vf1fun.virtual_families_1_fun_patcher",
-   "english": "Virtual Families 1 Fun Patcher",
-   "room": 90,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:276",
-    "native/vf1fun/vf1fun.cpp:279"
-   ]
-  },
-  {
    "id": "vf1fun.this_needs_the_free_and_guaranteed_cheats_patch_tick_it_in_t",
    "english": "This needs the Free and Guaranteed Cheats patch. Tick it in the patcher, then click Enable/Disable Patches.",
    "room": 321,
@@ -5539,7 +5632,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:873"
+    "native/vf1fun/vf1fun.cpp:875"
    ]
   },
   {
@@ -5549,7 +5642,17 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:874"
+    "native/vf1fun/vf1fun.cpp:876"
+   ]
+  },
+  {
+   "id": "vf1fun.custom_events_free",
+   "english": "Custom Events (free)...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:877"
    ]
   },
   {
@@ -5559,7 +5662,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:880"
+    "native/vf1fun/vf1fun.cpp:883"
    ]
   },
   {
@@ -5569,7 +5672,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:906"
+    "native/vf1fun/vf1fun.cpp:910"
    ]
   },
   {
@@ -5579,7 +5682,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:910"
+    "native/vf1fun/vf1fun.cpp:914"
    ]
   },
   {
@@ -5589,7 +5692,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:913"
+    "native/vf1fun/vf1fun.cpp:917"
    ]
   },
   {
@@ -5599,7 +5702,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:932"
+    "native/vf1fun/vf1fun.cpp:936"
    ]
   },
   {
@@ -5609,7 +5712,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:934"
+    "native/vf1fun/vf1fun.cpp:938"
    ]
   },
   {
@@ -5619,7 +5722,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:935"
+    "native/vf1fun/vf1fun.cpp:939"
    ]
   },
   {
@@ -5629,7 +5732,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:936"
+    "native/vf1fun/vf1fun.cpp:940"
    ]
   },
   {
@@ -5639,7 +5742,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:937"
+    "native/vf1fun/vf1fun.cpp:941"
    ]
   },
   {
@@ -5649,7 +5752,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:938"
+    "native/vf1fun/vf1fun.cpp:942"
    ]
   },
   {
@@ -5659,7 +5762,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:939"
+    "native/vf1fun/vf1fun.cpp:943"
    ]
   },
   {
@@ -5669,7 +5772,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:940"
+    "native/vf1fun/vf1fun.cpp:944"
    ]
   },
   {
@@ -5679,7 +5782,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:941"
+    "native/vf1fun/vf1fun.cpp:945"
    ]
   },
   {
@@ -5689,7 +5792,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:942"
+    "native/vf1fun/vf1fun.cpp:946"
    ]
   },
   {
@@ -5699,7 +5802,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:943"
+    "native/vf1fun/vf1fun.cpp:947"
    ]
   },
   {
@@ -5709,7 +5812,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:944"
+    "native/vf1fun/vf1fun.cpp:948"
    ]
   },
   {
@@ -5719,7 +5822,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:945"
+    "native/vf1fun/vf1fun.cpp:949"
    ]
   },
   {
@@ -5729,7 +5832,17 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:946"
+    "native/vf1fun/vf1fun.cpp:950"
+   ]
+  },
+  {
+   "id": "vf1fun.custom_events_2_000",
+   "english": "Custom Events ($2,000)...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:951"
    ]
   },
   {
@@ -5739,7 +5852,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1324"
+    "native/vf1fun/vf1fun.cpp:1329"
    ]
   },
   {
@@ -5749,7 +5862,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1325"
+    "native/vf1fun/vf1fun.cpp:1330"
    ]
   },
   {
@@ -5759,7 +5872,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1366"
+    "native/vf1fun/vf1fun.cpp:1373"
    ]
   },
   {
@@ -5769,7 +5882,7 @@
    "drawn_by_game": true,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1407"
+    "native/vf1fun/vf1fun.cpp:1420"
    ]
   },
   {

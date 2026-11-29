@@ -93,14 +93,42 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   child) does not happen and the money is given back: the game's own rules for
   each event still apply, so no event is ever forced. With the Family History
   Log on it is written as a "Pick an Event" record after the event's own one.
+- **Custom Events** (patch Custom Events, on by default): events you write
+  yourself in plain text files in the patcher's **Custom Events** folder
+  (beside How to Use.txt; the example file there is off and only shows the
+  format). The Virtual Villagers Fun Patcher's Custom Island Events: an event
+  has a title, its text, up to 4 choices, random outcomes with weights, and
+  pages that branch (never in a loop), with only effects the game's own Random
+  Events already have (money, food, happiness, health, energy, fed, allergies
+  or an upset stomach, a cure, a career promotion, house mess, weeds,
+  cleaning). The patcher checks every file at Enable/Disable Patches (the
+  row's **Settings...** window lists each event and why one is not used) and
+  compiles the accepted ones into the game. The picked one happens as soon as
+  the store closes, for $2,000 (Pick an Event's price; free with Free and
+  Guaranteed Cheats). Its popups are the patcher's own windows whose text
+  **scrolls**, so long text is never cut. As in the Virtual Villagers patcher,
+  a custom event happens only when you pick it and is never part of the
+  game's random draw, so the game's own events keep exactly their odds. An
+  event that lowers health or sets the food to 0 asks "Do this at your own
+  risk?" first (Cancel is the default); health never goes below 1.
+- **Content Filters** (off by default; its **Settings...** window holds the
+  Virtual Villagers Fun Patcher's 28 filters) keep the ticked kinds of
+  content out: a game event whose own words touch one no longer happens (up
+  to 7 of the 71: The Earthquake, Allergy Season, The Power Failure, both
+  Little Visitors and two old friends' e-mails; Roll the Dice and Pick an
+  Event leave them out too), a custom event that touches one is left out, and
+  a random outcome that alone touches one is dropped. **Content Notes** (on in
+  Owner's Defaults only) start a custom event that may show a sensitive
+  subject with "Content note: ..."; no game event needs one.
 - **Counters** on the menu: Generation and Oldest Villager.
 
 **Presets** (as in the Virtual Villagers Fun Patcher, each with a "?" guide):
 **Select All Patches** ticks every setting except the Experimental ones and the
 Difficulty Sliders (as `--enable-all`);
 **Default Patches** ticks the defaults (every setting except Cheat Upgrades,
-Flea Market, Free and Guaranteed Cheats, Up to 28 Children and the Difficulty
-Sliders); **Owner's Defaults** ticks every setting except Up to 28 Children,
+Flea Market, Free and Guaranteed Cheats, Up to 28 Children, Content Filters,
+Content Notes and the Difficulty Sliders); **Owner's Defaults** ticks every
+setting except Up to 28 Children, Content Filters,
 and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
 Patches** unticks everything. **Patch Selection Settings...** opens a window
 with a search box and one checkbox per patch: tick some and press **Tick
