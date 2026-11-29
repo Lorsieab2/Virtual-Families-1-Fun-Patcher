@@ -58,6 +58,14 @@ SPEC = {
 }
 
 
+# The Difficulty Sliders (the owner, 2026-11-29: off for players, on in Owner's Defaults); their labels and descriptions
+# are pinned by tests/test_difficulty_sliders.py.
+SLIDERS_DEFAULT_OFF = frozenset(row["id"] for row in json.loads(MANIFEST.read_text(encoding="utf-8"))["settings"]
+                                if row.get("category") == "sliders")
+SPEC.update({row["id"]: (row["label"], row["description"])
+             for row in json.loads(MANIFEST.read_text(encoding="utf-8"))["settings"] if row["id"] in SLIDERS_DEFAULT_OFF})
+
+
 def settings_from(rows):
     return vp.manifest_settings({"settings": rows})
 
@@ -84,7 +92,7 @@ CHEATS_DEFAULT_OFF = frozenset({"CheatUpgrades", "FreeAndGuaranteedCheats", "Fle
 OVERRIDES_DEFAULT_OFF = frozenset({"UseUnicodeFont"})
 OWNER_APPROVED_DEFAULT_OFF = frozenset(row["id"] for row in MANIFEST_ROWS
                                        if row.get("category") == "experimental") | CHEATS_DEFAULT_OFF | \
-    OVERRIDES_DEFAULT_OFF
+    OVERRIDES_DEFAULT_OFF | SLIDERS_DEFAULT_OFF
 
 
 def test_shipped_manifest_offers_every_setting_all_on():
@@ -95,23 +103,27 @@ def test_shipped_manifest_offers_every_setting_all_on():
         expected = setting_id not in OWNER_APPROVED_DEFAULT_OFF
         assert (s.label, s.description, s.default) == (label, description, expected), setting_id
     assert {k for k, s in settings.items() if not s.default} == set(OWNER_APPROVED_DEFAULT_OFF)
-    assert OWNER_APPROVED_DEFAULT_OFF == {"UpTo28Children", "CheatUpgrades", "FreeAndGuaranteedCheats", "FleaMarket",
-                                          "UseUnicodeFont"}
+    assert OWNER_APPROVED_DEFAULT_OFF - SLIDERS_DEFAULT_OFF == {"UpTo28Children", "CheatUpgrades",
+                                                                "FreeAndGuaranteedCheats", "FleaMarket", "UseUnicodeFont"}
+    assert len(SLIDERS_DEFAULT_OFF) == 10
     assert settings["UseUnicodeFont"].excludes == ("RenderUnicodeInGameFonts",)
     assert settings["RenderUnicodeInGameFonts"].excludes == ("UseUnicodeFont",)
     # Family History Log: a Main Patch, on by default (the owner, 2026-10-26: "don't put it under experimental")
     assert settings["FamilyHistory"].category == "main" and settings["FamilyHistory"].default is True
-    assert all(settings[k].experimental for k in OWNER_APPROVED_DEFAULT_OFF - CHEATS_DEFAULT_OFF - OVERRIDES_DEFAULT_OFF)
+    assert all(settings[k].experimental for k in OWNER_APPROVED_DEFAULT_OFF - CHEATS_DEFAULT_OFF - OVERRIDES_DEFAULT_OFF
+               - SLIDERS_DEFAULT_OFF)
+    assert all(settings[k].category == "sliders" for k in SLIDERS_DEFAULT_OFF)
     assert all(settings[k].category == "optional" for k in CHEATS_DEFAULT_OFF)
 
 
 def test_enable_all_leaves_experimental_settings_off():
     settings = vp.manifest_settings(json.loads(MANIFEST.read_text(encoding="utf-8")))
     every = vp.resolve_enabled_settings(settings, ns(enable_all=True, disable_all=False, enable=None, disable=None))
-    assert every == set(settings) - {"UpTo28Children", "UseUnicodeFont"} and "FamilyHistory" in every
+    # --enable-all leaves the Experimental settings and the Difficulty Sliders off (as Select All Patches)
+    assert every == set(settings) - {"UpTo28Children", "UseUnicodeFont"} - SLIDERS_DEFAULT_OFF and "FamilyHistory" in every
     named = vp.resolve_enabled_settings(settings, ns(enable_all=True, disable_all=False, enable=["UpTo28Children"],
                                                      disable=None))
-    assert named == set(settings) - {"UseUnicodeFont"}
+    assert named == set(settings) - {"UseUnicodeFont"} - SLIDERS_DEFAULT_OFF
     defaults = vp.resolve_enabled_settings(settings, ns(enable_all=False, disable_all=False, enable=None, disable=None))
     assert "UpTo28Children" not in defaults and "FamilyHistory" in defaults
     assert settings["FixVanillaGameBugs"].category == "main"
@@ -276,7 +288,8 @@ def test_build_writes_exactly_the_transparency_log_files(workdir, vanilla_unchan
         (vanilla_unchanged / vp.VANILLA_EXE).read_bytes())
     assert vp.read_ini_section(ini(out), "Patches") == {
         "FixVanillaGameBugs": "1", "OlderVillagerMortalityCurve": "1", "PrivateRomanticTime": "1", "UpTo28Children": "0", "FamilyHistory": "1", "Revive": "1", "SkinTones": "1", "RenderUnicodeInGameFonts": "1", "UseUnicodeFont": "0", "Translations": "1", "AllowOlderPregnancies": "1", "ClampMoneyAndFood": "1", "SpecialUpgrades": "1",
-        "CheatUpgrades": "0", "FleaMarket": "0", "FreeAndGuaranteedCheats": "0", "StoreRefreshKey": "1", "CopyPasteInTextBoxes": "1", "RollTheDice": "0", "CustomMapImages": "1", "VF2Songs": "1", "GlowingCollectables": "1", "BehaviorLabelVariants": "1"}
+        "CheatUpgrades": "0", "FleaMarket": "0", "FreeAndGuaranteedCheats": "0", "StoreRefreshKey": "1", "CopyPasteInTextBoxes": "1", "RollTheDice": "0", "CustomMapImages": "1", "VF2Songs": "1", "GlowingCollectables": "1", "BehaviorLabelVariants": "1",
+        **{k: "0" for k in SLIDERS_DEFAULT_OFF}}
     text = vp.transparency_log_text(json.loads(MANIFEST.read_text(encoding="utf-8")))
     for rel in extra - originals:
         assert rel.replace("/", "\\") in text
@@ -304,7 +317,8 @@ def test_reconfigure_only_rewrites_settings_and_restore_puts_it_back(workdir, va
     assert exe.read_bytes() == exe_before
     assert vp.read_ini_section(ini(out), "Patches") == {
         "FixVanillaGameBugs": "1", "OlderVillagerMortalityCurve": "1", "PrivateRomanticTime": "1", "UpTo28Children": "0", "FamilyHistory": "1", "Revive": "1", "SkinTones": "1", "RenderUnicodeInGameFonts": "1", "UseUnicodeFont": "0", "Translations": "1", "AllowOlderPregnancies": "1", "ClampMoneyAndFood": "1", "SpecialUpgrades": "1",
-        "CheatUpgrades": "1", "FleaMarket": "1", "FreeAndGuaranteedCheats": "0", "StoreRefreshKey": "1", "CopyPasteInTextBoxes": "1", "RollTheDice": "1", "CustomMapImages": "1", "VF2Songs": "1", "GlowingCollectables": "1", "BehaviorLabelVariants": "1"}
+        "CheatUpgrades": "1", "FleaMarket": "1", "FreeAndGuaranteedCheats": "0", "StoreRefreshKey": "1", "CopyPasteInTextBoxes": "1", "RollTheDice": "1", "CustomMapImages": "1", "VF2Songs": "1", "GlowingCollectables": "1", "BehaviorLabelVariants": "1",
+        **{k: "0" for k in SLIDERS_DEFAULT_OFF}}
     assert vp.read_ini_section(ini(out), "Cheats") == {"InterestRate": "9"}
     vp.restore_backup(ns(backup_dir=summary["backup_dir"], force_game_dir=False))
     assert ini(out) == before

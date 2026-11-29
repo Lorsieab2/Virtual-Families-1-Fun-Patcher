@@ -233,16 +233,53 @@ How to patch
 7. Review the patch checkboxes. Every patch says what it does under its
    name; a patch that needs another one says so in bold. The preset
    buttons tick a whole set at once:
-     Select All Patches    every patch except the Experimental ones.
+     Select All Patches    every patch except the Experimental ones and
+                           the Difficulty Sliders.
      Default Patches       the defaults: every patch except Cheat Upgrades,
-                           Flea Market, Free and Guaranteed Cheats and Up to
-                           28 Children.
+                           Flea Market, Free and Guaranteed Cheats, Up to
+                           28 Children and the Difficulty Sliders.
      Owner's Defaults      the patcher owner's own choice: every patch except
                            Up to 28 Children and Use Unicode Font
-                           (Render Unicode with In-Game Fonts is on).
+                           (Render Unicode with In-Game Fonts is on), with
+                           every Difficulty Slider ticked: 2x Prices, 2x
+                           Sickness Speed, 2x Food Eaten, 0.5x Salary
+                           Payouts, a 1% Bank Interest Rate, the rest 1x.
+                           In the patcher window its "?" says, in red and
+                           bold:
+                           This setting modifies the game to be generally
+                           harder, more expanded and different from the
+                           vanilla games. AKA: the preferred way the patcher
+                           creator likes to play. Not recommended for new
+                           players!
+                           Get ready to backup saves and double-collect
+                           collectibles a lot. I hope you have a good
+                           understanding of the game's mechanics. You will
+                           need them to survive. -Lorsieab2, the Creator of
+                           the Patcher
      Deselect All Patches  nothing.
    Patch Selection Settings... opens a list of every patch with a search
    box: tick the ones you want and press Tick These or Untick These.
+
+   Difficulty Sliders (their own blue section): ten rows, each off unless
+   ticked. Each has a Settings... button beside its "?": move the slider or
+   type a number in the box. The label reads -10 to 10: 10 is 10 times, -2
+   half, -10 a tenth, 1 the normal game (0.1x to 10x). The bank's rate is
+   1% to 11% (10% is the normal game). Each slider works on top of the
+   cheats and items, never instead of them. Click Enable/Disable Patches
+   after changing a number.
+     0.1-10x Prices                       every store price
+     0.1-10x Sickness Speed               how often someone falls ill
+     0.1-10x Food Eaten                   the food each meal takes
+     0.1-10x Career Progress Speed        progress per good day at work
+     0.1-10x Salary Payouts               every salary payment
+     1-11% Bank Interest Rate             the rate before the Brokerage
+                                          Account
+     0.1-10x Food Gained per Food Source  groceries, organics, Food Club
+     0.1-10x Age Timer Speed              the age clock (and all it drives)
+     0.1-10x Skill/Career Practice        how often a day at work succeeds
+       Success
+     0.1-10x Event and Collectible        Random Events and yard
+       Frequency                          collectibles
 
 8. Optional but recommended: click Dry Run (Validate Only).
    Dry Run validates that the patcher's working. It does not actually

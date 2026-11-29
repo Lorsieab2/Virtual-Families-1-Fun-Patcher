@@ -1301,7 +1301,12 @@ static const wchar_t *FamilyFullText() {
                      : TR(L"This family already has six children.");
 }
 
+// The Difficulty Sliders (sliders.inc), used by features.inc and pages.inc before their definitions.
+static int SliderPrice(int price);
+static int SliderInterestBase();
+static int SliderFoodGain(int amount);
 #include "features.inc"
+#include "sliders.inc"
 #include "outfits.inc"
 #include "store_keys.inc"
 #include "clipboard.inc"
@@ -1390,6 +1395,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         ApplyInterestRate(rate);
     ReadFreeCheatsSetting();
     InstallFeatureHooks();
+    InstallDifficultySliders();      // sliders.inc: before the bank's rate is applied below
     if (SettingOn(L"VF2Songs", true))
         InstallVF2Songs();
     if (SettingOn(L"CheatUpgrades", true))
