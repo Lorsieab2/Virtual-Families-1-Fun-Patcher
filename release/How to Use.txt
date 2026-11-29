@@ -193,6 +193,14 @@ any translation on GitHub can be downloaded again with Download from GitHub....
 Deleting the language the game uses puts it back in English from its next
 start.
 
+Keep the Game's Own Log (ldwLog.txt) (on by default): the game keeps a small
+log of problems (a missing picture, sound or font) in ldwLog.txt beside your
+saves, but erases it every time it starts. With this setting every start's
+lines are kept, each start is marked "---- Game started ----", and each line
+is written at once, so it survives a crash. A line repeated many times is
+written once a minute with its count, and a full log (4 MB) is kept as
+"ldwLog <n>.txt"; nothing is deleted. Not yet tested in a running game.
+
 Download from GitHub... lists the translations in the public translations
 folder on the patcher's GitHub page: language, credit, when it last changed,
 and "Update available" when yours differs. Pick one or more and press

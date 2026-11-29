@@ -216,6 +216,17 @@
         "Without the Unicode settings only Latin letters show (French, German, Spanish...); with Render Unicode with In-Game Fonts or Use Unicode Font any language shows.",
         "The Family History log keeps its English words. Saves and game files are not changed."
       ]
+    },
+    {
+      "ids": [
+        "KeepGameLog"
+      ],
+      "guide": [
+        "Keeps the game's own problem log, ldwLog.txt beside your saves, which the game itself erases at every start.",
+        "Every start is marked \"---- Game started ----\" and each line is written at once, so it survives a crash.",
+        "A repeated line is written once a minute with its count; a full log (4 MB) is kept as \"ldwLog <n>.txt\". Nothing is deleted.",
+        "On by default. Not yet tested in a running game; your saves are never changed."
+      ]
     }
   ],
   "controls": {
