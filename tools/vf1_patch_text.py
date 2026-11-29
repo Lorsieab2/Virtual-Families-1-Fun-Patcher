@@ -52,6 +52,8 @@ DLLS = {
                          # Change Appearance's row; the log record's words are vf1logs.dll's)
     "vf1text": False,    # the in-game Unicode fonts: draws the game's text, adds none
     "vf1tr": False,      # Translations itself: its log only
+    "vf1winrestore": False,  # Fix Vanilla Game Bugs' frozen-picture fix: a message hook, no text
+    "vf1fsmouse": False,     # Fix Vanilla Game Bugs' full screen mouse fix: two import entries, no text
 }
 # Calls that would put text on the screen: a DLL marked False above must call none of them.
 SHOWS_TEXT = re.compile(r"\b(MessageBox[AW]?|DialogBox\w*|CreateDialog\w*|SetWindowText[AW]?|SetDlgItemText[AW]?|"
@@ -76,6 +78,7 @@ UNSEEN_CALLS = (
     "CreateFileW", "snprintf", "_snwprintf", "PathAppendW", "wcscat_s", "Str", "SHGetFolderPathW",
     "SHGetKnownFolderPath", "RegOpenKeyExW", "RegQueryValueExW", "GetEnvironmentVariableW", "CreateMutexW",
     "FindWindowW", "RegisterClassW", "CreateFontW", "lstrcpyW",
+    "LoadFixCompanion",     # a companion DLL's file name and its startup export
     "sprintf_s",            # songs.inc: a file path and the songs' own debug log only
     "GiveLike",             # a like by its English name in the game's list (villager_upgrades.inc)
     "CreateWindowExW",      # a window class name

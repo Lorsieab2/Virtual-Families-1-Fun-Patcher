@@ -188,6 +188,13 @@ Six settings change the base game on their own (plus the optional ones below):
   pay: the original game's Next 7 Days chart divided by 0 there (0x415392); now it draws its
   bars empty, and every other chart is drawn exactly as before (`tests/test_bank_chart_fix.py`
   runs the game's code and the fix in Unicorn).
+  A maximized or full screen game window that comes back from the taskbar or an alt-tab no longer
+  shows a frozen picture while the game plays on (`vf1winrestore.dll`), and in full screen or in a window
+  bigger than the game's 800x600 picture the mouse acts where the pointer is (`vf1fsmouse.dll`): both are
+  bugs of the SDL 2.0.3 `SDL2.dll` the game ships (the same file as the Virtual Villagers games, whose
+  patcher fixes them the same way). `tests/test_window_restore.py` and `tests/test_fullscreen_mouse.py`
+  drive a real window with the game's own `SDL2.dll` (and, for the mouse, the game's own event pump) on a
+  private desktop, stock and fixed. Not yet seen in a running game.
 - **Up to 28 Children** (in the patcher's own **Experimental** section, red heading, after Optional
   Patches, with the warning "Experimental: not yet tested in a running game. Back up your saves before using it."; off by default, and Select All Patches, Owner's Defaults and `--enable-all` leave it off,
   so it is only ever ticked deliberately): one generation may have up to 28 children instead of
