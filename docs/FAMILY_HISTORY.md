@@ -114,6 +114,11 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
   Old name: Smith
   New name: Smith Two
 
+[...] Family Moved 1           (written by Move Player Slot at the end of the moved family's newest file)
+  Moved from: Save 1
+  Moved to: Save 4
+  Family: Smith
+
 [backfilled, no date] Family Tree 1      (an existing family's first load, once: what the save's tree holds)
   Parent: Ann                    (Sex, Head, Body one step in; "    Died: yes" for a slot of -1)
   Parent (married in): Bob

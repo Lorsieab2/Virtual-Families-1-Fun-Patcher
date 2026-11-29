@@ -1151,6 +1151,24 @@ static bool ReadFreeCheatsSetting() {
     return gFreeCheats;
 }
 
+// ---------------------------------------------------------------- Keep the Game's Own Log (ldwLog.txt)
+// Its own DLL, vf1gamelog.dll, installed beside this one only while the KeepGameLog setting is on (patcher/
+// manifest.json). Loaded first, before every other companion, so the game's log writer is replaced before anything
+// can write a line. This DLL only loads it; the log is that DLL's own (native/vf1gamelog/vf1gamelog.c).
+static void LoadGameLogCompanion() {
+    wchar_t path[MAX_PATH];
+    InitSettingsPath();
+    wcscpy_s(path, MAX_PATH, SettingsPath);
+    wchar_t *slash = wcsrchr(path, L'\\');
+    if (!slash) return;
+    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"vf1gamelog.dll");
+    HMODULE gameLog = LoadLibraryW(path);
+    if (!gameLog) return;
+    typedef int (__cdecl *StartupFn)();
+    StartupFn startup = (StartupFn)GetProcAddress(gameLog, "VF1GameLog_Startup");
+    if (startup) startup();   // not installed (another build of the game): the game keeps its own log as before
+}
+
 // ---------------------------------------------------------------- Up to 28 Children
 // The feature is its own DLL, vf1kids.dll, installed beside this one only while the
 // UpTo28Children setting is on (patcher/manifest.json). This DLL only loads it and asks it
@@ -1403,6 +1421,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Tick() {
 // Init runs. Only plain memory writes here: the game is not set up yet.
 extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
     InitSettingsPath();
+    if (SettingOn(L"KeepGameLog", false))   // first: before anything can write a line of the game's log
+        LoadGameLogCompanion();
     float rate = ReadSetting(L"InterestRate", -1.f);
     if (rate >= 1 && rate <= 11)
         ApplyInterestRate(rate);
