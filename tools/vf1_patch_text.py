@@ -35,7 +35,9 @@ OUTPUT = ROOT / "data" / "vf1_patch_strings.json"
 FORMATS_H = ROOT / "native" / "vf1tr" / "vf1tr_patch_formats.h"
 # printf-like calls and the position of their format argument
 FORMAT_ARGUMENT = {"swprintf": 2, "_snwprintf": 2, "snprintf": 2, "_snprintf": 2, "swprintf_s": 2,
-                   "sprintf": 1, "wsprintfW": 1, "wsprintfA": 1}
+                   "sprintf": 1, "wsprintfW": 1, "wsprintfA": 1,
+                   # text_names.inc: a translated format whose "%.40ls" is read as "%ls", then given to swprintf
+                   "WholeNameFormat": 0}
 
 # The DLLs, and whether each one shows text to the player (Windows dialogs or the game's own drawing).
 DLLS = {

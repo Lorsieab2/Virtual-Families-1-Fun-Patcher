@@ -150,6 +150,8 @@ def test_no_window_line_cuts_a_name_at_forty_units_any_more():
     for path in (ROOT / "native" / "vf1fun").glob("*.*"):
         text = path.read_text(encoding="utf-8")
         for line in text.splitlines():
+            if line.strip().startswith("//"):
+                continue
             if "%.40ls" in line and "WholeNameFormat(" not in line and "format[i" not in line:
                 pytest.fail(f"{path.name}: a name cut at 40 UTF-16 units: {line.strip()}")
         assert not re.search(r'L"%\.40ls"', text), path.name
