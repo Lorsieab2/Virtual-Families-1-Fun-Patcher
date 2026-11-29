@@ -252,6 +252,24 @@ def test_a_locked_slot_loses_nothing(modded, tmp_path, monkeypatch):
     assert mp.put_back(modded).done == [SLOT] and (modded / SLOT).read_bytes() == original
 
 
+def test_a_retry_after_a_lost_record_keeps_the_original(modded, tmp_path, monkeypatch):
+    library = tmp_path / "My Pictures"
+    a = solid(*SIZE, (9, 8, 7, 255)).to_png()
+    original = (modded / SLOT).read_bytes()
+    mp.keep(library, SLOT, a)
+
+    def locked(*_a, **_k):
+        raise PermissionError("installed.json is open")
+    monkeypatch.setattr(mp, "_write_record", locked)
+    with pytest.raises(PermissionError):
+        mp.install(modded, library)
+    monkeypatch.undo()
+    assert (modded / SLOT).read_bytes() == a and mp.installed_slots(modded) == []
+    assert mp.install(modded, library).done == [SLOT]                         # the retry
+    assert (modded / mp.ORIGINALS / SLOT).read_bytes() == original
+    assert mp.put_back(modded).done == [SLOT] and (modded / SLOT).read_bytes() == original
+
+
 def test_a_held_folder_is_complete_and_finishes(modded, tmp_path):
     """A folder left held (a patch that stopped, or a backup restored from the moment of holding) says so in its
     record, and the next install or put back finishes it."""

@@ -780,13 +780,17 @@ def install(game_dir, library, rels=None) -> Result:
                                                 "back first"))
                     continue
                 original = original_path.read_bytes()
+            elif _under(game_dir, f"{ORIGINALS}/{rel}").is_file():
+                # A copy with no record: an earlier install whose record could not be written. The copy is the
+                # game's original (only an install writes it, and putting back moves it away): keep it.
+                original = _under(game_dir, f"{ORIGINALS}/{rel}").read_bytes()
             else:
                 original = now
             if picture_size(data) != picture_size(original):
                 result.skipped.append((rel, "yours is not the size of the game's picture there ({} x {}); make it "
                                             "again".format(*picture_size(original))))
                 continue
-            if k not in record:
+            if k not in record and not _under(game_dir, f"{ORIGINALS}/{rel}").is_file():
                 _atomic_write(_under(game_dir, f"{ORIGINALS}/{rel}"), original)
             if now != data:
                 _atomic_write(target, data)
