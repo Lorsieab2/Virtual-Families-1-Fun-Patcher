@@ -15,3 +15,6 @@ patcher/patch_error_log.json
 patcher/translation_choice.json
 patcher/translations/*.txt
 patcher/translations/Shared/
+
+# The Picture Maker's My pictures tab: the player's own kept pictures
+patcher/My Pictures/

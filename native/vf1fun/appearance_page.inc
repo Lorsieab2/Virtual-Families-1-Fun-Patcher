@@ -73,8 +73,9 @@ static void FillList(HWND dlg, int keep) {
     SendMessageW(list, LB_RESETCONTENT, 0, 0);
     for (int i = 0; i < VillagerSlots; ++i) {
         if (!VillagerPresent(i)) continue;
-        wchar_t line[128];
-        swprintf(line, 128, TR(L"%.40ls\t%ls   Hair %d   Outfit %d"), NameW((const char *)(Villager(i) + 0x2A44), 0x19),
+        wchar_t line[VF1_NAME_BOX_BYTES + 200];
+        swprintf(line, VF1_NAME_BOX_BYTES + 200, WholeNameFormat(TR(L"%.40ls\t%ls   Hair %d   Outfit %d")),
+                 ListNameW(NameW((const char *)(Villager(i) + 0x2A44), 0x19)),
                  *(int *)(Villager(i) + 0x2A38) == 1 ? TR(L"Female") : TR(L"Male"), *Head(i), *Body(i));
         int row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
         SendMessageW(list, LB_SETITEMDATA, row, i);
@@ -141,8 +142,9 @@ static void Apply(HWND dlg, int n) {
     int who = PickedVillager(dlg);
     if (who < 0) return;
     if ((*(int *)(Villager(who) + 0x2A38) != 1) != gMale) return;  // gender-locked
-    wchar_t text[200];
-    swprintf(text, 200, TR(L"Change %.40ls's %ls to #%d?"), NameW((const char *)(Villager(who) + 0x2A44), 0x19),
+    wchar_t text[VF1_NAME_BOX_BYTES + 300];
+    swprintf(text, VF1_NAME_BOX_BYTES + 300, WholeNameFormat(TR(L"Change %.40ls's %ls to #%d?")),
+             NameW((const char *)(Villager(who) + 0x2A44), 0x19),
              gOutfits ? TR(L"outfit") : TR(L"hairstyle"), n);
     if (!Confirm(dlg, text)) return;
     // The head and body rows are the same 0-49 numbers for both genders (each gender draws them from its own sheet).

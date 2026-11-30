@@ -7,8 +7,8 @@ adding features from Virtual Families 2 and new cheats.
 
 The store gets a new **Upgrades** button, next to Done. It opens ordinary
 Windows dialogs, the way the Virtual Villagers Fun Patcher works. The pages
-(Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, Roll the Dice and
-Special Upgrades are separate patch settings you can switch off; **Cheat
+(Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, Roll the Dice, Pick an
+Event and Special Upgrades are separate patch settings you can switch off; **Cheat
 Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 
 - **Cheat Upgrades** (off by default):
@@ -67,6 +67,20 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
     own Adoption screen), which keeps your money and the Family Tree;
   - Evict Family (everyone leaves the house): resets the Family Tree and starts
     a new family, keeping the money and the house.
+- **Story / Cheat Upgrades** (Cheat Upgrades): the Virtual Villagers Fun Patcher's
+  Story / Cheat Upgrades window, for a family game. Most of VV's window already has
+  its own page here, so this page links to them instead of copying them:
+  - Story buttons open Pick an Event, Roll the Dice, Revive a Family Member, the
+    Family page, Services, the money and food cheats and Villager Cheats, each
+    through the Upgrades menu's own button (same setting, price and questions;
+    greyed out when that page is off). Free upgrades are Free and Guaranteed Cheats.
+  - **Set exact values** for one family member: age (0 to 100,000,000 years),
+    health (1-100; 0 is how the game marks a death, so it is refused), happiness
+    and energy (0-100) and Fed (0-99). A blank box keeps the value. A grown-up made
+    a child, a child made older than 18 (Set Age to 18 makes them exactly 18) or an
+    age past the game's oldest (75, or 150 with Older Villager Mortality Curve) asks
+    first: "Recommended to make a backup of the save. May cause issues with gameplay.
+    Continue at your own risk!" (OK / Cancel, Cancel the default).
 - **Patcher Achievements:** the Virtual Families 2 patcher's achievements that
   fit this game, with the same names (Lucky 70's, Great 80's, Mighty 90's,
   Centenarian, Oldest Person in History, Return of the Rainbow, Spiky!,
@@ -80,20 +94,64 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   something for nothing or never fail. With it on (each also needs its own
   page): Force Successful Pregnancy, the Clothing and Hairstyles page (gives
   any outfit or hairstyle free), Anti-Spam Software Ownership, the Flea
-  Market's Get for free, and every Services item and Roll the Dice for free.
+  Market's Get for free, and every Services item, Roll the Dice and Pick an
+  Event for free.
   Without it those buttons are hidden and the paid items cost their prices.
 - **Roll the Dice:** costs $2,000 (VF2's price), and a Popup Event happens right away,
   through the game's own event system.
+- **Pick an Event:** a list of all 71 of the game's Random Events (its Email
+  Events and Popup Events, by their own titles). The picked one happens as soon
+  as the store closes, through the game's own event code, for $2,000 (Roll the
+  Dice's price; free with Free and Guaranteed Cheats). An event that can't
+  happen right now (for example The Little Visitor with no room for another
+  child) does not happen and the money is given back: the game's own rules for
+  each event still apply, so no event is ever forced. With the Family History
+  Log on it is written as a "Pick an Event" record after the event's own one.
 - **Counters** on the menu: Generation and Oldest Villager.
 
 **Presets** (as in the Virtual Villagers Fun Patcher, each with a "?" guide):
-**Select All Patches** ticks every setting except the Experimental ones;
+**Select All Patches** ticks every setting except the Experimental ones and the
+Difficulty Sliders (as `--enable-all`);
 **Default Patches** ticks the defaults (every setting except Cheat Upgrades,
-Flea Market, Free and Guaranteed Cheats and Up to 28 Children); **Owner's
-Defaults** ticks every setting except Up to 28 Children; **Deselect All
+Flea Market, Free and Guaranteed Cheats, Up to 28 Children and the Difficulty
+Sliders); **Owner's Defaults** ticks every setting except Up to 28 Children,
+and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
 Patches** unticks everything. **Patch Selection Settings...** opens a window
 with a search box and one checkbox per patch: tick some and press **Tick
 These** or **Untick These**; a patch that needs another ticks it too.
+
+Owner's Defaults' "?" guide starts with the owner's own words, in red and bold: "This setting modifies the game to
+be generally harder, more expanded and different from the vanilla games. AKA: the preferred way the patcher creator
+likes to play. Not recommended for new players!", then: "Get ready to backup saves and double-collect collectibles a
+lot. I hope you have a good understanding of the game's mechanics. You will need them to survive. -Lorsieab2, the
+Creator of the Patcher"
+
+**Difficulty Sliders** (their own blue section of the patch list, as in the Virtual Villagers Fun Patcher): ten rows,
+each off by default, each with a **Settings...** button beside its "?" that opens its own window with a track and a
+number box. The numbers go from 0.1x to 10x in tenths, 1x the normal game; as in the Virtual Villagers patcher the
+label reads -10 to 10 (10 is 10 times, -2 half, -10 a tenth). The bank's rate is a whole percent, 1% to 11%. There is
+no Easy/Normal/Hard preset. Each slider multiplies on top of the game's own effects and the cheats and items (Health
+Plan, Food Club, the Store Cheats' prices, the Lucky Rock, the Brokerage Account): it never replaces or blocks them.
+The game's random numbers are drawn exactly as often as in the normal game (a slider's fractions come from
+`vf1fun.dll`'s own numbers), and at 1x a slider changes nothing. The numbers are written in
+`Virtual Families 1 Patcher Files\settings.ini`, section `[Sliders]` (`patcher/vf1_sliders.py`,
+`native/vf1fun/sliders.inc`); on the command line, `--prices-multiplier 2` and so on.
+
+| Slider (row id) | What it multiplies | Owner's Defaults |
+|---|---|---|
+| 0.1-10x Prices (`PricesMultiplier`) | every store price (items, groceries, outfits, house upgrades) and every Upgrades menu price (Roll the Dice, Pick an Event, Flea Market, Special Upgrades, Services, Bring Back to Life), after the discounts, the cheats and the career level; rounded to the dollar, never below $1; free stays free | 2x |
+| 0.1-10x Sickness Speed (`SicknessMultiplier`) | the chance that a healthy family member falls ill (the check every 3 age units, 1 in 100; 1 in 40 with someone sick at home) | 2x |
+| 0.1-10x Food Eaten (`FoodEatenMultiplier`) | the food each meal takes (3 a meal, the 3 more wasted at 1,000+ food, a meal plan's food); fullness unchanged | 2x |
+| 0.1-10x Career Progress Speed (`CareerProgressMultiplier`) | the career progress of each successful work session (award events still promote at once) | 1x |
+| 0.1-10x Salary Payouts (`SalaryMultiplier`) | every salary payment at every level: the pay every 3 age units and the pay for a work success | 0.5x |
+| 1-11% Bank Interest Rate (`BankInterestRate`) | the family's rate until it buys the Brokerage Account (the game's 10%); the Brokerage Account still adds 2% a purchase up to 11% (again at 11%: 1%); the Cheat Upgrades rate still overrides it | 1% |
+| 0.1-10x Food Gained per Food Source (`FoodGainMultiplier`) | groceries (150), organics (250), the School Fund-raiser (100), the Food Club's 500 a day and its 60 top-up, the cheats' + 100 and + 10,000 food buttons (No Food, Max and Set food to stay exact) | 1x |
+| 0.1-10x Age Timer Speed (`AgeSpeedMultiplier`) | the age clock (VF1 counts growing up, pregnancy, old age, hunger, pay and the sickness checks in the same age units, so all of them follow it; time away too) | 1x |
+| 0.1-10x Skill/Career Practice Success (`PracticeSuccessMultiplier`) | each work session's success chance (56% Beginner .. 100% Master), never past always; VF1 has no other skills | 1x |
+| 0.1-10x Event and Collectible Frequency (`EventFrequencyMultiplier`) | Random Events (the wait between checks is divided) and yard collectibles (the spawn chance, on top of the Lucky Rock) | 1x |
+
+**Not live tested yet** -- every site is checked against the vanilla game's bytes before it is changed, and the
+arithmetic and the game's own routines with the sliders are run in the emulator (`tests/test_difficulty_sliders.py`).
 
 Six settings change the base game on their own (plus the optional ones below):
 - **Older Villager Mortality Curve:** VF2's calibrated old-age death curve, with
@@ -130,6 +188,13 @@ Six settings change the base game on their own (plus the optional ones below):
   pay: the original game's Next 7 Days chart divided by 0 there (0x415392); now it draws its
   bars empty, and every other chart is drawn exactly as before (`tests/test_bank_chart_fix.py`
   runs the game's code and the fix in Unicorn).
+  A maximized or full screen game window that comes back from the taskbar or an alt-tab no longer
+  shows a frozen picture while the game plays on (`vf1winrestore.dll`), and in full screen or in a window
+  bigger than the game's 800x600 picture the mouse acts where the pointer is (`vf1fsmouse.dll`): both are
+  bugs of the SDL 2.0.3 `SDL2.dll` the game ships (the same file as the Virtual Villagers games, whose
+  patcher fixes them the same way). `tests/test_window_restore.py` and `tests/test_fullscreen_mouse.py`
+  drive a real window with the game's own `SDL2.dll` (and, for the mouse, the game's own event pump) on a
+  private desktop, stock and fixed. Not yet seen in a running game.
 - **Up to 28 Children** (in the patcher's own **Experimental** section, red heading, after Optional
   Patches, with the warning "Experimental: not yet tested in a running game. Back up your saves before using it."; off by default, and Select All Patches, Owner's Defaults and `--enable-all` leave it off,
   so it is only ever ticked deliberately): one generation may have up to 28 children instead of
@@ -155,6 +220,32 @@ Six settings change the base game on their own (plus the optional ones below):
   date", once; a new family or Start Over clears that slot's folder (Backups kept); Evict Family keeps it. Its own
   DLL, `vf1logs.dll`; every hook is emulated from a live caller. **Not live tested yet** -- see
   `docs/FAMILY_HISTORY.md`.
+
+- **Family Statistics** (a Main Patch, on by default; **requires the Family History Log**): at every save of a
+  family slot, a plain text file beside the save, `Virtual Families 1 Patcher\Save N\Statistics\Family
+  Statistics.txt` -- the Virtual Villagers Fun Patcher's Village Statistics for a family game. Now: the family
+  members at home, the oldest of them, the current generation. Counted from the family's own Family History log:
+  generations begun, babies conceived, babies born (single births, twins, triplets), marriages (remarriages,
+  same-sex marriages), divorces, who joined and how, who left home and why, deaths by cause, the oldest age at
+  death, family members revived, Random Events (Email Events, Popup Events), Roll the Dice and Pick an Event used.
+  Every row counts exactly what it says; what Virtual Families 1 does not record (money earned or spent, careers
+  reached) is left out rather than guessed. The statistics belong to the living family, not to the slot: a new
+  family in the slot (nobody shared with the family recorded at the last save, or the record unreadable) starts
+  new statistics and the old files are moved aside, never deleted; a file open in another program is never
+  replaced; the state file is versioned. Its own DLL, `vf1stats.dll`, holds no game address: `vf1logs.dll` loads it
+  and chains theGameState's Save slot for it. **Not live tested yet** -- see `docs/FAMILY_STATISTICS.md`.
+
+- **Family Members Have Last Names** (a Main Patch, on by default), the Virtual Villagers Fun Patcher's last names:
+  the founder takes the family's name; a baby takes the father's last name (the default), the mother's, either
+  50:50, or one the family has ever used, by the family's rule, and a person's own rule for their children (also
+  "Random from the list") always wins, a coin for each child when the parents' own rules disagree; a married-in
+  spouse and anyone who joins (The Little Visitor, Adopt Outside Child) arrive with a random last name from the list
+  (the owner's 101 and the Virtual Villagers games' 50). A typed name with a last name in it is kept; a last name is
+  added only when the whole name fits (18 bytes, what the game keeps of a name, or 1,200 with a Unicode setting
+  on). The rules live in
+  `Virtual Families 1 Patcher Data\Last Names\Virtual Families<N>.ldw.dat`, set in the Tools tab's **Last Names...**
+  window, which also gives living family members a last name in the save and every log (with a backup). Its own
+  DLL, `vf1last.dll`, never uses the game's random numbers. **Not live tested yet** -- see `docs/LAST_NAMES.md`.
 
 - **Skin Tones** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick it): every family member
   drawn in one of ten skin tones, S1 Porcelain to S10 Ebony, or Game's own, looking exactly like the Virtual Villagers
@@ -205,6 +296,14 @@ Six settings change the base game on their own (plus the optional ones below):
   it (a scan of the vanilla code, `tools/build_vf1_translation_limits.py`; eight data-driven copies are guarded).
   The Family History log keeps its English words. See [docs/translations.md](docs/translations.md).
 
+- **Keep the Game's Own Log (ldwLog.txt)** (a Main Patch, on by default): the game's own log writer (0x40B9D0,
+  the LDW engine's, the same bytes as Virtual Villagers') is replaced at the game's start by `vf1gamelog.dll` (the
+  Virtual Villagers Fun Patcher's `VVFP Game Log.dll`, ported): `ldwLog.txt` in the save folder is appended to
+  instead of erased at every start ("wt", 0x4B285C), each line is written at once, each start is marked
+  `---- Game started ----`, an exact repeat is written once a minute with its count, at most 1,000 lines a minute,
+  and at 4 MiB the file is kept as `ldwLog <n>.txt`. Another build of the game installs nothing. Its rules run in
+  `native/vf1gamelog/game_log_harness.c` (`tests/test_game_log.py`). **Not live tested yet.**
+
 Players: see [release/How to Use.txt](release/How to Use.txt).
 
 ## The patcher window: Patches and Tools
@@ -233,6 +332,10 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     The game must be closed. It shows exactly which files will be replaced, added and removed, **asks you to
     confirm**, and first backs up your current saves as `Backup <date> (before restore)`; if the restore fails
     part-way every file is put back. **Delete Backup...** removes a backup you no longer want (it asks first).
+  - **Last Names...:** Family Members Have Last Names' rules (the family's, and each living person's own for their
+    children) and each living person's last name, picked from the list or typed; a changed last name renames the
+    person in the save, its older copies, the Up to 28 Children and Skin Tones files and every Family History file,
+    only while the game is closed and after a `(before last names)` backup (`docs/LAST_NAMES.md`).
   - **Rename Family...:** renames a family in a closed game's saves (the game must not be running). Pick a save
     slot and type the new name (1 to 1,200 bytes, refused, never cut; a name longer than the save's 19 bytes is
     kept there as its short form and whole in the slot's Names file, `docs/UNICODE_TEXT.md`). It writes the verified
@@ -268,7 +371,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     **Move** takes the family itself, keeping its name, with every file of its slot (Copy's list, plus the slot's
     `Backups` and the generated tree page and pictures) to the target slot, renaming each file for the target and
     leaving the source empty; inside a file only the slot number changes (a Family History file's first line
-    `Family: <name> (Save <N>)`, a tree file's `"slot"`). The slot menu gets the family's name and in-use flag for
+    `Family: <name> (Save <N>)`, a tree file's `"slot"`), and the newest Family History file gets one `Family
+    Moved` record (`Moved from: Save <S>`, `Moved to: Save <T>`, `Family: <name>`; a slot with no log gets
+    none). The slot menu gets the family's name and in-use flag for
     the target and the source's flag cleared (what the game's own Delete Family does). It backs up first as
     `Backup <date> (before move)`, lists every file (No is the default), sets a target's files aside in
     `Backups\Replaced by move <date> - Save <N> - <old name>\`, renames every file (never over another), refuses if
@@ -407,6 +512,26 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     the DRM page's GIF); tests `tests/test_game_art.py` (the table and every cell rectangle against the exe's
     own code) and `tests/test_art_*.py` / `tests/test_jpeg_decoder.py`, which run the game's own drawing code
     (and libjpeg-9.dll) in Unicorn and require every draw to equal the game's.
+    *My pictures* (Picture Studio's way of making a picture, for this game's own picture slots): pick any picture
+    file of the game folder's Images (Images\DRM excepted), grouped as the catalogue groups them (the 16 map
+    tiles on their own), with its size and, where the image table 0x4F2D00 cuts it into cells, each cell. Make
+    yours from a PNG or JPEG file, from text in the game's own fonts (`vf1_game_fonts`, exactly as Game Text
+    draws it, in any colour) or from the picture shown on another tab; fit it (inside with clear edges,
+    stretched, filled and cut, or at its own size) into the whole picture or one cell, on a clear picture or over
+    the game's (a .jpg is always over it: a JPEG has no clear parts, and the tab writes a real baseline JPEG for a
+    .jpg slot). The game's picture and yours are shown side by side. *Keep as my picture* saves it, at the slot's
+    exact size and format, in the patcher's own `patcher\My Pictures` folder (one kept before goes into
+    `Earlier`, a removed one into `Removed`: nothing is deleted). *Put my pictures in this game folder* writes
+    them into a modded copy only (one with the `Virtual Families 1 Patcher Files` folder), keeping each replaced
+    file in `Virtual Families 1 Patcher Files\My Pictures\Originals` with a record of both SHA-256s; *Put the
+    game's pictures back* moves each original back where the slot still holds your picture (a file changed
+    since is left alone). Patching keeps them: before it plans, the patcher puts the originals back (so it sees
+    exactly the files it wrote, Custom Map/Game Images' too), and when it has finished it puts your pictures in
+    again over whatever the patch wrote (a slot whose size changed is skipped and said so in the patch log);
+    a failed patch puts them back in the same way. No exe change. Modules `patcher/vf1_my_pictures.py`,
+    `patcher/vf1_my_pictures_tab.py`; tests `tests/test_my_pictures.py` (the JPEG writer against the game's
+    libjpeg-9 decoding, fitting into cells, keep / install / put back to the byte, a real reconfigure and rebuild
+    with Custom Map/Game Images on and off, the tab, and text drawn exactly as the game's fonts draw it).
   - **Family Tree Maker:** draws a family's tree from its save, with each face from the game, and lets you mark,
     colour, arrange and export it (PNG or JPG); it is the Virtual Villagers Fun Patcher's Family Tree Maker
     (matched to its main at cdcface3: no job or skill lines on portraits). With the Family History Log it also
@@ -497,8 +622,11 @@ copies as arguments.
   `native\build_kids.bat` builds `build\vf1kids.dll` (Up to 28 Children) and
   `native\build_logs.bat` builds `build\vf1logs.dll` (the Family History Log) and
   `native\build_revive.bat` builds `build\vf1revive.dll` (Revive a Family Member) and
+  `native\build_last.bat` builds `build\vf1last.dll` (Family Members Have Last Names) and
   `native\build_skin.bat` builds `build\vf1skin.dll` (Skin Tones; its masks are `patcher\payload\SkinMasks`,
   made by `tools\vf1_skin_masks.py`) and
+  `native\build_gamelog.bat` builds `build\vf1gamelog.dll` (Keep the Game's Own Log) and
+  `native\build_stats.bat` builds `build\vf1stats.dll` (Family Statistics) and
   `native\build_text.bat` builds `build\vf1text.dll` (Render Unicode with In-Game Fonts) and
   `build\vf1font.dll` (Use Unicode Font).
   They need Visual Studio's 32-bit C++ tools.

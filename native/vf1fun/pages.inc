@@ -185,7 +185,7 @@ struct Purchase {
     int VillageState::*owned;
     const wchar_t *what;
 };
-static int BankRate() { return gVillage.bankRate ? gVillage.bankRate : 10; }
+static int BankRate() { return gVillage.bankRate ? gVillage.bankRate : SliderInterestBase(); }
 // VF2ApplyVisibleSpecialUpgrade 0x117: the Brokerage Account is "owned" while the rate is above 10%.
 static bool PurchaseOwned(const Purchase &p) {
     if (p.owned == &VillageState::brokerage) return BankRate() > 10;
@@ -197,7 +197,8 @@ static void BuyBrokerage() {
     gVillage.bankRate = rate > 10 ? 1 : (rate + 2 > 11 ? 11 : rate + 2);
     gVillage.brokerage = gVillage.bankRate > 10;
 }
-static int PurchasePrice(const Purchase &p) { return p.price; }
+// Its price times the Prices slider (sliders.inc): the list, the question and the charge all read this.
+static int PurchasePrice(const Purchase &p) { return SliderPrice(p.price); }
 enum { ID_SU_LIST = 540, ID_SU_BUY, ID_SU_DESC };
 static const Purchase kPurchases[] = {
     { 0, TR_N(L"Brokerage Account"), 10000, &VillageState::brokerage, TR_N(L"Upgrade your broker: a permanent 2% boost to your family's banking interest rate, up to 11%. Buy again to remove it: the rate then drops to 1%, as in the Virtual Families 2 patcher.") },

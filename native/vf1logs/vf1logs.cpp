@@ -27,6 +27,7 @@
 #include <intrin.h>
 
 #include "vf1logs_sites.h"
+#include "../vf1stats/family_stats_live.h"   // what this DLL hands the statistics companion, vf1stats.dll, at a save
 #include "../vf1text/text_rule.inc"   // the per-sequence read rule: a name is written to the log as UTF-8
 #pragma warning(disable: 4505)        // text_rule.inc: only Utf8At, SingleCp and Utf8Put are used here
 
@@ -177,7 +178,7 @@ static ThisVoidFn NextRestart;
 static DoModalFn NextDoModal;
 static UpdateParentsFn OrigUpdateParents;
 static StartNextGenerationFn OrigStartNextGeneration;
-static GameStateSlotFn NextLoad;
+static GameStateSlotFn NextLoad, NextSave;
 
 static unsigned char *Tree() { return (unsigned char *)LOGS_FAMILY_TREE; }
 static unsigned char *Manager() { return (unsigned char *)LOGS_VILLAGER_MANAGER; }
@@ -989,7 +990,7 @@ static void EventRecord(int slot, const char *kind, const char *title, int choic
 
 // ---- vf1fun's own family changes (VF1Logs_Event)
 enum { EV_DIVORCE = 1, EV_EVICT = 2, EV_SPAWN_CHILD = 3, EV_ADOPT_CHILD = 4, EV_ROLL_DICE = 5, EV_BOARDING_SCHOOL = 6,
-       EV_REVIVED = 7, EV_APPEARANCE = 8 };
+       EV_REVIVED = 7, EV_APPEARANCE = 8, EV_PICK_EVENT = 9 };
 
 // A skin tone as the log writes it (vf1skin.dll's names; 15, or none, is the game's own skin).
 static const char *SkinToneName(int tone) {
@@ -1052,6 +1053,12 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_Event(int kind, int who, i
         t.S("  ").S(gEventKind).S(": ").Name(gEventTitle[0] ? gEventTitle : "(none)", 200).NL();
         Generation(t, Generations());
         Write(slot, "Roll the Dice", Body);
+    } else if (kind == EV_PICK_EVENT) {
+        // vf1fun's Pick an Event, after the event it fired (its own record, Random Event N, is already written)
+        t.S("  Cost: $").I(a).NL();
+        t.S("  ").S(gEventKind).S(": ").Name(gEventTitle[0] ? gEventTitle : "(none)", 200).NL();
+        Generation(t, Generations());
+        Write(slot, "Pick an Event", Body);
     } else if (kind == EV_REVIVED && p.slot >= 0) {
         // vf1fun's Revive a Family Member (vf1revive.dll): `a` the age at death in age units, `b` how they came back
         // (1 child, 2 child 7..28, 3 parent, 4 spouse, 5 family member outside the tree, 7 a spouse whose partner
@@ -1255,6 +1262,62 @@ static bool __fastcall LoadHook(void *state, void *, int slot) {
     return ok;
 }
 
+// ---- The statistics companion (vf1stats.dll, docs/FAMILY_STATISTICS.md). That DLL owns the feature (the counting, the
+// same-family rules, the files) and holds no game address; this DLL, which already reads the family from the game,
+// loads it while settings.ini says [Patches] FamilyStatistics=1, chains theGameState's Save slot for it, and after
+// each successful save of a family slot (1..5: never the settings file 0 nor the backup N+20) hands it the living
+// family at home -- each one's slot, a fingerprint of sex, head and body, age in years and whole name, as the log
+// writes them -- the Family Tree's generation and the family's name.
+static FsAfterSaveFn StatsAfterSave;
+static FsPerson StatsPeople[LOGS_HOUSEHOLD_SLOTS];
+static char StatsRoot[MAX_PATH + 64], StatsFamily[256], StatsWhen[32];
+extern "C" __declspec(dllexport) volatile unsigned VF1Logs_StatisticsSaves = 0;
+
+static void StatisticsAfterSave(int slot) {
+    Text root;
+    root.Init(StatsRoot, sizeof(StatsRoot));
+    if (!StatsAfterSave || !SlotRoot(slot, root)) return;
+    int n = 0;
+    for (int s = 0; s < (int)LOGS_HOUSEHOLD_SLOTS; ++s) {
+        const unsigned char *v = Villager(s);
+        if (!v[LOGS_VILLAGER_PRESENT] || v[LOGS_VILLAGER_LEFT_HOME] || I32(v, LOGS_VILLAGER_HEALTH) <= 0) continue;
+        Person p;
+        Capture(v, p);
+        FsPerson &f = StatsPeople[n++];
+        f.slot = s;
+        f.fp = FsFingerprint(p.sex, p.head, p.body);
+        f.age = (int)Years(p.age);
+        Text name;
+        name.Init(f.name, sizeof(f.name));
+        name.Name(p.name, LOGS_VILLAGER_NAME_LEN);
+    }
+    Text family;
+    family.Init(StatsFamily, sizeof(StatsFamily));
+    if (FamilyName()[0]) family.Name(FamilyName(), LOGS_GAME_STATE_FAMILY_NAME_LEN - 1);
+    SYSTEMTIME now;
+    GetLocalTime(&now);
+    Text when;
+    when.Init(StatsWhen, sizeof(StatsWhen));
+    when.U(now.wYear).S("-").Two(now.wMonth).S("-").Two(now.wDay).S(" ").Two(now.wHour).S(":").Two(now.wMinute)
+        .S(":").Two(now.wSecond);
+    FsLive live;
+    live.game = 1;
+    live.saveSlot = slot;
+    live.generation = Generations();
+    live.family = StatsFamily;
+    live.people = StatsPeople;
+    live.count = n;
+    live.when = StatsWhen;
+    StatsAfterSave(StatsRoot, &live);
+    ++VF1Logs_StatisticsSaves;
+}
+
+static bool __fastcall SaveHook(void *state, void *, int slot) {
+    bool ok = NextSave(state, slot);
+    if (ok && slot >= 1 && slot <= 5) StatisticsAfterSave(slot);
+    return ok;
+}
+
 // ================================================================ verify, plan and install
 static unsigned ImageEnd() {
     const unsigned char *exe = (const unsigned char *)GetModuleHandleW(0);
@@ -1298,6 +1361,7 @@ struct Plan {
     Write5 writes[kMaxWrites];
     unsigned count;
     unsigned load;             // theGameState's Load slot: the value it holds now
+    unsigned save;             // theGameState's Save slot (the statistics companion only): the value it holds now
 };
 
 __declspec(align(4096)) static unsigned char Trampolines[4096];
@@ -1395,6 +1459,9 @@ static bool PlanHooks(Plan &plan) {
     unsigned load = *(const unsigned *)LOGS_GS_VTABLE_LOAD;
     if (load != LOGS_GS_LOAD && InExe(load)) return false;
     plan.load = load;
+    // ... and its Save slot, only for the statistics companion: the stock function, or a companion's handler.
+    plan.save = *(const unsigned *)LOGS_GS_VTABLE_SAVE;
+    if (StatsAfterSave && plan.save != LOGS_GS_SAVE && InExe(plan.save)) return false;
     return true;
 }
 
@@ -1435,18 +1502,42 @@ static bool Apply(Plan &plan) {
         return false;
     }
     ++VF1Logs_Status.writes;
+    if (StatsAfterSave) {
+        NextSave = (GameStateSlotFn)plan.save;
+        if (!WriteSlot(LOGS_GS_VTABLE_SAVE, (unsigned)&SaveHook)) {
+            WriteSlot(LOGS_GS_VTABLE_LOAD, plan.load);
+            for (unsigned j = 0; j < plan.count; ++j) WriteCode(plan.writes[j].va, plan.writes[j].original, 5);
+            return false;
+        }
+        ++VF1Logs_Status.writes;
+    }
     return true;
 }
 
-// The Fun Patcher's own settings file, [Patches] FamilyHistory=1 (vf1fun loads this DLL only then).
-static bool SettingOn() {
-    wchar_t path[MAX_PATH];
+// A file beside this DLL (the Fun Patcher's files folder).
+static void Beside(const wchar_t *name, wchar_t *path) {
     unsigned n = 0;
-    while (Folder[n] && n + 14 < MAX_PATH) { path[n] = Folder[n]; ++n; }
-    const wchar_t *name = L"settings.ini";
-    for (unsigned i = 0; name[i]; ++i) path[n++] = name[i];
+    while (Folder[n] && n + 20 < MAX_PATH) { path[n] = Folder[n]; ++n; }
+    for (unsigned i = 0; name[i] && n + 1 < MAX_PATH; ++i) path[n++] = name[i];
     path[n] = 0;
-    return GetPrivateProfileIntW(L"Patches", L"FamilyHistory", 0, path) == 1;
+}
+
+// The Fun Patcher's own settings file, [Patches] FamilyHistory=1 (vf1fun loads this DLL only then).
+static bool SettingOn(const wchar_t *key = L"FamilyHistory") {
+    wchar_t path[MAX_PATH];
+    Beside(L"settings.ini", path);
+    return GetPrivateProfileIntW(L"Patches", key, 0, path) == 1;
+}
+
+// The statistics companion: vf1stats.dll beside this one, while [Patches] FamilyStatistics=1. Without it (the setting
+// off, the file missing or not that DLL) nothing of it is installed and the Save slot is left alone.
+static void LoadStatistics() {
+    StatsAfterSave = 0;
+    if (!SettingOn(L"FamilyStatistics")) return;
+    wchar_t path[MAX_PATH];
+    Beside(L"vf1stats.dll", path);
+    HMODULE stats = LoadLibraryW(path);
+    if (stats) StatsAfterSave = (FsAfterSaveFn)GetProcAddress(stats, "VF1Stats_AfterSave");
 }
 
 extern "C" __declspec(dllexport) int __cdecl VF1Logs_Startup() {
@@ -1462,6 +1553,7 @@ extern "C" __declspec(dllexport) int __cdecl VF1Logs_Startup() {
     bool on = SettingOn();
     VF1Logs_Status.requested = on ? 1u : 0u;
     if (!on || !PinsMatch()) return 0;
+    LoadStatistics();
     static Plan plan;
     if (!PlanHooks(plan)) return 0;
     VF1Logs_Status.resolved = 1;

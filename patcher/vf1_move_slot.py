@@ -25,6 +25,11 @@ What moves (source S, target T; Copy Player Slot's file list, and here nothing o
 What changes inside a moved file (the slot number, nowhere else)
     * A Family History file's first line "Family: <name> (Save <S>)" says "(Save <T>)".
     * A Family Tree Maker tree file's "slot".
+    * The newest Family History file (when the slot has a Family History log) gets one record at its end, in the
+      log's own layout, as Copy Player Slot writes its "Family Copied" record (the owner, 2026-11-28: Move writes
+      a "Family Moved" line with the old and new slot): "[YYYY-MM-DD HH:MM:SS] Family Moved <n>",
+      "  Moved from: Save <S>", "  Moved to: Save <T>", "  Family: <name>". A slot with no log gets none: the
+      log is the Family History Log patch's, and the move never starts one.
 
 Safety
     * The game must be closed (Copy Player Slot's check).
@@ -58,6 +63,7 @@ import vf1_names
 import vf1_rename_family as rename
 import vf1_save as save_format
 import vf1_save_backup as save_backup
+import vf1_text
 import vf1_tree_memory
 
 TITLE = "Move Player Slot"
@@ -139,6 +145,47 @@ def moved_history(data: bytes, source: int, target: int) -> bytes | None:
     return match.group(1) + f"(Save {target})".encode("ascii") + match.group(3) + data[match.end():]
 
 
+_MOVED = re.compile(r"^\[[^\]]*\] Family Moved (\d+)\r?$", re.MULTILINE)
+
+
+def history_record(source: int, target: int, name: str, when: datetime, number: int) -> str:
+    """The "Family Moved" record, in the Family History log's own layout (Copy Player Slot's "Family Copied")."""
+    return (f"[{when.strftime('%Y-%m-%d %H:%M:%S')}] Family Moved {number}\r\n"
+            f"  Moved from: Save {source}\r\n  Moved to: Save {target}\r\n  Family: {name or '(no name)'}\r\n\r\n")
+
+
+def _log_number(relative: Path, source: int) -> int | None:
+    """The k of the slot's own "...Patcher\\Save <S>\\Logs\\Family History\\Family History <k>.txt" (never one in
+    the slot's Backups folder); None for any other file."""
+    number = cs._history_number(relative)
+    parts = [p.casefold() for p in relative.parts]
+    if number is None or len(parts) != 5 or parts[0] != LOGS_ROOT.casefold() or parts[1] != f"save {source}":
+        return None
+    return number
+
+
+def with_moved_record(moves: list, source: int, target: int, name: str, when: datetime,
+                      folder: Path) -> "Move | None":
+    """The newest Family History file's move given the "Family Moved" record at its end (numbered on from the
+    log's own Family Moved records); None when the slot has no log."""
+    logs = []
+    for m in moves:
+        number = _log_number(m.source.relative_to(folder), source)
+        if number is not None:
+            logs.append((number, m))
+    if not logs:
+        return None
+    count = 1
+    for _number, m in logs:
+        text = vf1_text.decode_lines(m.data if m.data is not None else m.original)
+        count = max([count] + [int(k) + 1 for k in _MOVED.findall(text)])
+    newest = max(logs, key=lambda item: item[0])[1]
+    body = newest.data if newest.data is not None else newest.original
+    prefix = b"" if not body or body.endswith(b"\n") else b"\r\n"
+    newest.data = body + prefix + history_record(source, target, name, when, count).encode("utf-8")
+    return newest
+
+
 def moved_tree(data: bytes, source: int, target: int) -> bytes | None:
     """A Family Tree Maker tree file with its "slot" made the target; None: not one, or not the source's."""
     try:
@@ -176,6 +223,7 @@ class Plan:
     removals: list[Path] = field(default_factory=list)          # the target's files (relative), set aside
     overwritten: str | None = None                              # the family replaced ("" unreadable; None none)
     fingerprints: tuple = ()
+    moved_record: Path | None = None                            # the log file given the Family Moved record
 
     def signature(self) -> tuple:
         """What the player was shown: every move and every file set aside, and what each of them and the slot
@@ -190,6 +238,8 @@ class Plan:
         lines = []
         for m in self.moves:
             changed = " (slot updated inside)" if m.data is not None else ""
+            if self.moved_record is not None and m.target == self.moved_record:
+                changed = " (slot updated inside, and a Family Moved record added at its end)"
             lines.append(f"{rel(m.source)}  ->  {rel(m.target)}{changed}")
         lines.append(f"{rename.options_path(self.folder).name} (the slot menu: Save {self.target} gets "
                      f"{self.name}, Save {self.source} is empty)")
@@ -235,10 +285,11 @@ def _refuse_if_running(folder: Path, processes) -> None:
         raise MoveError(str(exc)) from exc
 
 
-def plan_move(folder: Path, source: int, target: int) -> Plan:
+def plan_move(folder: Path, source: int, target: int, when: datetime | None = None) -> Plan:
     """Everything the move would do, worked out and checked before anything is written. Raises MoveError (nothing
-    changed) on a refusal."""
+    changed) on a refusal. ``when`` dates the Family Moved record (now when not given)."""
     folder = Path(folder)
+    when = when or datetime.now()
     if source not in SLOTS or target not in SLOTS:
         raise MoveError("There are only save slots 1 to 5.")
     if source == target:
@@ -295,6 +346,8 @@ def plan_move(folder: Path, source: int, target: int) -> Plan:
         elif relative.suffix.lower() == ".tree" and relative.parts[0].casefold() == LOGS_ROOT.casefold():
             move.data = moved_tree(raw, source, target)
         plan.moves.append(move)
+    newest_log = with_moved_record(plan.moves, source, target, name, when, folder)
+    plan.moved_record = newest_log.target if newest_log is not None else None
 
     # Every place a file goes must be free once the target's files are set aside.
     removing = {str(folder / p).casefold() for p in plan.removals}
@@ -477,7 +530,7 @@ def move_slot(
     controller = processes if processes is not None else save_backup.WindowsProcesses()
     when = now or datetime.now()
     _refuse_if_running(folder, controller)
-    plan = plan_move(folder, source, target)
+    plan = plan_move(folder, source, target, when)
     if expected is not None and plan.signature() != expected:
         raise MoveError(f"The files of Save {source} or Save {target} changed after you confirmed, so nothing was "
                         "moved. Try again to see the list as it is now.")

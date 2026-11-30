@@ -268,3 +268,65 @@ def test_the_preview_lists_every_file(save):
     assert any(line.endswith("Family History 1.txt (slot updated inside)") for line in lines)
     assert lines[-1].startswith("Virtual Families0.ldw (the slot menu: Save 2 gets Smith, Save 1 is empty)")
     assert len(lines) == len(plan.moves) + 1
+
+
+# ------------------------------------------------------------------ the Family Moved record
+
+
+def test_a_move_writes_a_family_moved_record_at_the_end_of_the_newest_log(save):
+    before = everything(save)
+    ms.move_slot(save, 1, 4, processes=Processes(), now=NOW)
+    logs = f"{ROOT4}/Logs/Family History/"
+    old_newest = before[f"{ROOT1}/Logs/Family History/Family History 2.txt"].replace(b"(Save 1)", b"(Save 4)")
+    newest = (save / logs / "Family History 2.txt").read_bytes()
+    assert newest == old_newest + (b"[2026-10-31 14:05:09] Family Moved 1\r\n  Moved from: Save 1\r\n"
+                                   b"  Moved to: Save 4\r\n  Family: Smith\r\n\r\n")
+    # Only the newest file gets it; the older file only has its slot number changed.
+    older = (save / logs / "Family History 1.txt").read_bytes()
+    assert b"Family Moved" not in older
+
+
+def test_a_second_move_numbers_on_and_the_record_reads_as_a_log_record(save):
+    import vf1_family_history as fh
+    ms.move_slot(save, 1, 4, processes=Processes(), now=NOW)
+    ms.move_slot(save, 4, 3, processes=Processes(), now=NOW)
+    text = (save / "Virtual Families 1 Patcher" / "Save 3" / "Logs" / "Family History" / "Family History 2.txt") \
+        .read_bytes().decode("utf-8")
+    assert "Family Moved 1\r\n  Moved from: Save 1\r\n  Moved to: Save 4" in text
+    assert "Family Moved 2\r\n  Moved from: Save 4\r\n  Moved to: Save 3" in text
+    moved = [e for e in fh.entries(text) if e.kind == "Family Moved"]
+    assert [(e.number, e.get("Moved from"), e.get("Moved to"), e.get("Family")) for e in moved] == [
+        (1, "Save 1", "Save 4", "Smith"), (2, "Save 4", "Save 3", "Smith")]
+
+
+def test_a_slot_without_a_log_gets_no_log_and_a_backup_log_is_never_written(save):
+    import shutil
+    logs = save / "Virtual Families 1 Patcher" / "Save 1" / "Logs"
+    kept = save / "Virtual Families 1 Patcher" / "Save 1" / "Backups" / "Logs" / "Family History"
+    kept.mkdir(parents=True)
+    (kept / "Family History 9.txt").write_bytes(b"Family: Smith (Save 1)\r\n")
+    shutil.rmtree(logs)
+    plan = ms.plan_move(save, 1, 4)
+    assert plan.moved_record is None
+    ms.move_slot(save, 1, 4, processes=Processes(), now=NOW)
+    assert not (save / ROOT4 / "Logs").exists()
+    assert b"Family Moved" not in (save / ROOT4 / "Backups" / "Logs" / "Family History" / "Family History 9.txt") \
+        .read_bytes()
+
+
+def test_the_preview_and_question_name_the_family_moved_record(save):
+    import vf1_patcher_gui as gui
+    plan = ms.plan_move(save, 1, 4)
+    assert plan.moved_record == save / ROOT4 / "Logs" / "Family History" / "Family History 2.txt"
+    assert any(line.endswith("Family History 2.txt (slot updated inside, and a Family Moved record added at its end)")
+               for line in plan.preview())
+    assert "gets a Family Moved record (moved from Save 1 to Save 4)" in gui.move_prompt_text(save, plan)
+
+
+def test_a_failed_move_takes_the_family_moved_record_back_out(save):
+    before = everything(save)
+    with pytest.raises(ms.MoveError):
+        ms.move_slot(save, 1, 4, processes=Processes(), now=NOW, _fail_after=len(ms.plan_move(save, 1, 4).moves) - 1)
+    after = everything(save)
+    assert {k: v for k, v in after.items() if not k.startswith("Backups/")} == \
+        {k: v for k, v in before.items() if not k.startswith("Backups/")}

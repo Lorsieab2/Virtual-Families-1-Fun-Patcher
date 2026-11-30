@@ -31,6 +31,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vf1_how_to_use as how_to_use  # noqa: E402
 import vf1_patcher as patcher  # noqa: E402
 import vf1_rename_family as rename_family  # noqa: E402
+import vf1_last_names as last_names  # noqa: E402
 import vf1_copy_slot as copy_slot  # noqa: E402
 import vf1_delete_slot as delete_slot  # noqa: E402
 import vf1_move_slot as move_slot  # noqa: E402
@@ -38,6 +39,7 @@ import vf1_game_mechanics as game_mechanics  # noqa: E402
 import vf1_game_speed as game_speed  # noqa: E402
 import vf1_save_backup as save_backup  # noqa: E402
 import vf1_picture_image as pi  # noqa: E402
+import vf1_sliders as sliders  # noqa: E402
 from vf1_tree_editor_tools import scrollable_frame  # noqa: E402
 
 APP_DISPLAY_NAME = "Virtual Families 1 Fun Patcher"
@@ -60,8 +62,20 @@ AI_DISCLOSURE = (
 SETTING_CATEGORIES = [
     ("main", "Main Patches", "#00802b"),
     ("optional", "Optional Patches", "#000000"),
+    (sliders.CATEGORY, "Difficulty Sliders", "#1f4e9e"),
     (patcher.EXPERIMENTAL_CATEGORY, "Experimental", "#b30000"),
 ]
+# A Difficulty Slider row's Settings window (the Virtual Villagers Fun Patcher's per-patch Settings windows, the owner
+# 2026-11-19: "the patches should be the focus, any auxiliary settings go in separate button-hidden menus next to the
+# respective patches"): its button beside the row's "?", and the words in the window.
+PATCH_SETTINGS_BUTTON = "Settings..."
+SLIDER_SETTINGS_INTRO = (
+    "The slider reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. Drag "
+    "it or type a number in the box (0.5 and -2 both mean half). It is used only while this patch is ticked. Click "
+    "Enable/Disable Patches again after changing it.")
+INTEREST_SETTINGS_INTRO = (
+    "The family's bank interest rate, 1% to 11% a game day; 10% is the normal game. Drag the slider or type a number "
+    "in the box. It is used only while this patch is ticked. Click Enable/Disable Patches again after changing it.")
 # Shown under the Experimental heading. Experimental settings default off and Select All Patches leaves them off.
 EXPERIMENTAL_WARNING = patcher.EXPERIMENTAL_WARNING
 
@@ -254,6 +268,21 @@ def estimate_wrapped_lines(text: str, pixel_width: int, measure_text: object) ->
     return max(1, lines)
 
 
+def load_slider_settings(settings_path: Path | None = None) -> dict[str, int | float]:
+    """The Difficulty Sliders' numbers the local settings file keeps ("difficulty_sliders": {key: number}), each kept
+    within its slider's range; a missing or unreadable one is its default (1x, 10%)."""
+    saved = _load_settings_file(settings_path or local_settings_path()).get("difficulty_sliders")
+    saved = saved if isinstance(saved, dict) else {}
+    return {s.key: sliders.saved_value(s, saved.get(s.key)) for s in sliders.SLIDERS}
+
+
+def save_slider_settings(values: dict[str, int | float], settings_path: Path | None = None) -> None:
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data["difficulty_sliders"] = {s.key: sliders.saved_value(s, values.get(s.key)) for s in sliders.SLIDERS}
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def build_apply_namespace(
     *,
     game_dir: str,
@@ -266,6 +295,7 @@ def build_apply_namespace(
     settings: dict[str, patcher.PatchSetting] | None = None,
     selected_settings: set[str] | None = None,
     skin_tone_preference: int | None = None,
+    slider_values: dict[str, int | float] | None = None,
 ) -> Namespace:
     settings = settings or {}
     selected_settings = selected_settings or set()
@@ -277,7 +307,11 @@ def build_apply_namespace(
     if not game and not output:
         raise patcher.PatchError(
             "Choose your vanilla Virtual Families folder, or an existing modded output folder to reconfigure.")
+    # The Difficulty Sliders' numbers (by key; vf1_sliders.py): every one is written, so the modded folder's
+    # settings.ini always holds what the window shows.
+    numbers = {s.key: sliders.saved_value(s, (slider_values or {}).get(s.key)) for s in sliders.SLIDERS}
     return Namespace(
+        **numbers,
         game_dir=game,
         manifest=required_path(manifest, "Patch manifest"),
         output_dir=output,
@@ -682,6 +716,9 @@ def move_prompt_text(folder: Path, plan: move_slot.Plan) -> str:
     if plan.removals:
         whose = "Leftover files from an earlier family" if plan.overwritten is None else "The files"
         text += f" {whose} in Save {plan.target} are kept in Backups\\{move_slot.REPLACED} <date>."
+    if plan.moved_record is not None:
+        text += (f" Its Family History log gets a Family Moved record (moved from Save {plan.source} to Save "
+                 f"{plan.target}).")
     return text + f"\n\nEverything that will change ({len(plan.moves)} file(s) moved):"
 
 
@@ -757,6 +794,9 @@ class VF1PatcherGUI:
 
         self.settings: dict[str, patcher.PatchSetting] = {}
         self.setting_vars: dict[str, tk.BooleanVar] = {}
+        # The Difficulty Sliders' numbers (one per slider, by key), kept in the local settings file.
+        self.slider_vars: dict[str, tk.DoubleVar] = {}
+        self._slider_windows: dict[str, tk.Toplevel] = {}
         self.setting_prerequisites: dict[str, frozenset[str]] = {}
         self._syncing_settings = False
         self.description_widgets: list[tk.Text] = []
@@ -770,6 +810,7 @@ class VF1PatcherGUI:
         self._work_wait_previous_close = None
 
         self._load_saved_paths()
+        self._load_slider_values()
         self._load_icons()
         self._build_styles()
         self._build_layout()
@@ -1107,6 +1148,10 @@ class VF1PatcherGUI:
                     if how_to_use.patch_key(setting.id) in how_to_use.guide_lines():
                         self._help_button(head, how_to_use.patch_key(setting.id), setting.label).pack(
                             side="left", padx=(6, 0))
+                    if setting.id in sliders.BY_ID:
+                        ttk.Button(head, text=PATCH_SETTINGS_BUTTON,
+                                   command=lambda setting_id=setting.id: self.open_slider_settings(setting_id)).pack(
+                            side="left", padx=(6, 0))
                     details = setting_description_text(
                         setting, settings, self.setting_prerequisites.get(setting.id, frozenset()))
                     self._markup_label(item, details).grid(row=1, column=0, sticky="ew", padx=(22, 0))
@@ -1238,18 +1283,25 @@ class VF1PatcherGUI:
                 var.set(self.settings[setting_id].default)
 
     def select_all_settings(self) -> None:
-        """Select All Patches: every patch except the Experimental ones (the old Enable All)."""
-        # Select All leaves Experimental settings off: the player ticks each one deliberately.
+        """Select All Patches: every patch except the Experimental ones and the Difficulty Sliders (the old Enable
+        All)."""
+        # Select All leaves Experimental settings off: the player ticks each one deliberately. The Difficulty Sliders
+        # too, as in the Virtual Villagers Fun Patcher: Owner's Defaults or the player's own tick turns them on.
         with self._bulk_setting_change():
             for setting_id, var in self.setting_vars.items():
-                var.set(not self.settings[setting_id].experimental)
+                var.set(not self.settings[setting_id].experimental and setting_id not in sliders.BY_ID)
 
     def select_owners_defaults(self) -> None:
         """Owner's Defaults: the owner's own choice, every patch except OWNERS_DEFAULT_OFF_SETTING_IDS; of two patches
-        that cannot be on together, the one in OWNERS_DEFAULT_PREFERRED_IDS."""
+        that cannot be on together, the one in OWNERS_DEFAULT_PREFERRED_IDS. Every Difficulty Slider is ticked and
+        set to the owner's number (the owner, 2026-11-29: 2x prices, sickness and food eaten, 0.5x salaries, 1%
+        interest, the rest 1x)."""
         with self._bulk_setting_change(prefer=OWNERS_DEFAULT_PREFERRED_IDS):
             for setting_id, var in self.setting_vars.items():
                 var.set(setting_id not in OWNERS_DEFAULT_OFF_SETTING_IDS)
+        for slider in sliders.SLIDERS:
+            self.slider_vars[slider.key].set(slider.owners_default)
+        self._save_slider_values()
 
     def clear_all_settings(self) -> None:
         """Deselect All Patches: nothing ticked."""
@@ -1444,6 +1496,7 @@ class VF1PatcherGUI:
                 # only while Skin Tones is ticked: otherwise what the folder holds is kept as it is
                 skin_tone_preference=(self.skin_tone_preference() if SKIN_TONES_ID in self.selected_settings()
                                       else None),
+                slider_values=self.slider_values(),
             )
         except patcher.PatchError as exc:
             self._set_error(str(exc))
@@ -1732,6 +1785,131 @@ class VF1PatcherGUI:
 
     # ------------------------------------------------------------------ help ("?") guides
 
+    # ------------------------------------------------------------------ the Difficulty Sliders
+    def _load_slider_values(self) -> None:
+        for key, value in load_slider_settings().items():
+            self.slider_vars[key] = tk.DoubleVar(master=self.root, value=value)
+
+    def slider_number(self, key: str):
+        """A slider's number now, kept within its range (2.0 is 2); its default when the box holds nothing readable."""
+        slider = sliders.BY_KEY[key]
+        try:
+            value = slider.range.clamp(float(self.slider_vars[key].get()))
+        except (tk.TclError, ValueError, TypeError, KeyError):
+            value = None
+        return slider.default if value is None else value
+
+    def slider_values(self) -> dict[str, int | float]:
+        return {s.key: self.slider_number(s.key) for s in sliders.SLIDERS}
+
+    def _save_slider_values(self) -> None:
+        with contextlib.suppress(OSError, TypeError, ValueError):
+            save_slider_settings(self.slider_values())
+
+    def open_slider_settings(self, setting_id: str) -> tk.Toplevel:
+        """A Difficulty Slider's Settings window (one per slider; a second click brings it forward), held the Windows
+        way while open: its name, what the numbers mean, and the slider (label, track, number box and "?")."""
+        existing = self._slider_windows.get(setting_id)
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            existing.focus_set()
+            return existing
+        slider = sliders.BY_ID[setting_id]
+        title = self.settings[setting_id].label if setting_id in self.settings else slider.name
+        dialog, frame = self._scrolling_dialog(f"{title} - {PATCH_SETTINGS_BUTTON.rstrip('.')}")
+        self._slider_windows[setting_id] = dialog
+        ttk.Label(frame, text=title, font=("Segoe UI", 10, "bold"), wraplength=560, justify="left").pack(anchor="w")
+        ttk.Label(frame, text=INTEREST_SETTINGS_INTRO if slider.percent else SLIDER_SETTINGS_INTRO, wraplength=560,
+                  justify="left").pack(anchor="w", pady=(4, 8))
+        line = ttk.Frame(frame)
+        line.pack(fill="x", anchor="w")
+        self._slider_line(line, slider, title)
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(14, 0))
+        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="right")
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.close = dialog.destroy
+        self._hold(dialog)
+        return dialog
+
+    def _slider_line(self, parent: tk.Widget, slider, title: str):
+        """One slider kept whole on its line (the Virtual Villagers Fun Patcher's _multiplier_slider): its label, the
+        track's two ends, the track (moving it sets the number and saves), the type-in box and the "?". Returns the
+        track and the box."""
+        variable = self.slider_vars[slider.key]
+        group = ttk.Frame(parent)
+        group.pack(side="left")
+        ttk.Label(group, text=slider.name + ":").pack(side="left", padx=(0, 4))
+        position = tk.IntVar(master=group, value=sliders.slider_position(slider, self.slider_number(slider.key)))
+
+        def moved(_value) -> None:
+            value = sliders.slider_value(slider, position.get())
+            if value != self.slider_number(slider.key):
+                variable.set(value)
+            self._save_slider_values()
+
+        def follow(*_args) -> None:
+            # The number came from elsewhere (the box, Owner's Defaults): the knob goes to it.
+            value = self.slider_number(slider.key)
+            if sliders.slider_value(slider, position.get()) != value:
+                position.set(sliders.slider_position(slider, value))
+
+        low, high = sliders.track_ends(slider)
+        ttk.Label(group, text=sliders.value_label(slider, slider.range[0])).pack(side="left")
+        scale = tk.Scale(group, variable=position, orient="horizontal", from_=low, to=high, resolution=1,
+                         length=160, showvalue=False, command=moved)
+        scale.pack(side="left")
+        ttk.Label(group, text=sliders.value_label(slider, slider.range[-1])).pack(side="left")
+        follow_id = variable.trace_add("write", follow)
+        scale.position = position
+        box = self._slider_box(group, slider)
+        self._help_button(group, how_to_use.patch_key(slider.setting_id), title).pack(side="left", padx=(4, 0))
+
+        def forget(event) -> None:
+            # The window closed: its track and box stop following the number (the number itself stays).
+            if event.widget is group:
+                for trace in (follow_id, box.trace_id):
+                    with contextlib.suppress(tk.TclError, ValueError):
+                        variable.trace_remove("write", trace)
+
+        group.bind("<Destroy>", forget, add="+")
+        group.scale, group.box = scale, box
+        return scale, box
+
+    def _slider_box(self, group: tk.Widget, slider) -> ttk.Entry:
+        """A slider's type-in box: it always shows the slider's number ("2", "-2" for half, "1%"); a number typed (or
+        pasted) moves the slider when Enter is pressed or the box is left, kept within the slider's range; anything
+        else puts the slider's number back. Nothing out of range is ever saved."""
+        variable = self.slider_vars[slider.key]
+        text = tk.StringVar(master=group)
+        box = ttk.Entry(group, textvariable=text, width=5, justify="right")
+        box.pack(side="left", padx=(6, 0))
+
+        def show(*_args) -> None:
+            text.set(sliders.value_label(slider, self.slider_number(slider.key)))
+
+        show()
+
+        def commit(_event=None) -> None:
+            value = sliders.typed_value(slider, text.get())
+            if value is None:
+                show()
+                return
+            changed = value != self.slider_number(slider.key)
+            variable.set(value)
+            show()
+            if changed:
+                self._save_slider_values()
+
+        box.trace_id = variable.trace_add("write", show)
+        box.bind("<Return>", commit)
+        box.bind("<KP_Enter>", commit)
+        box.bind("<FocusOut>", commit)
+        box.text_variable = text
+        box.commit = commit
+        return box
+
     def _help_button(self, parent: tk.Widget, key: str, title: str | None = None) -> ttk.Button:
         """A small "?" button that opens the brief guide for one feature.
 
@@ -1765,6 +1943,10 @@ class VF1PatcherGUI:
         frame = scrollable_frame(window, padding=16)
         ttk.Label(frame, text=guide.title, font=("Segoe UI", 11, "bold"), wraplength=480, justify="left").pack(
             anchor="w", pady=(0, 8))
+        if guide.warning:
+            # The owner's own words, in red and bold (Owner's Defaults).
+            ttk.Label(frame, text=guide.warning, wraplength=480, justify="left", foreground="#cc0000",
+                      font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(0, 6))
         for line in guide.lines:
             ttk.Label(frame, text=line, wraplength=480, justify="left").pack(anchor="w", pady=(0, 6))
         if key in SKIN_PREVIEW_HELP_KEYS:
@@ -1888,6 +2070,8 @@ class VF1PatcherGUI:
         self._help_button(links, "rename_family").pack(side="left", padx=(3, 0))
         self._link(links, "Copy Player Slot...", self.copy_player_slot).pack(side="left", padx=(18, 0))
         self._help_button(links, "copy_player_slot").pack(side="left", padx=(3, 0))
+        self._link(links, "Last Names...", self.last_names_window).pack(side="left", padx=(18, 0))
+        self._help_button(links, "last_names").pack(side="left", padx=(3, 0))
         self._link(links, "Game Speed...", self.game_speed).pack(side="left", padx=(18, 0))
         self._help_button(links, "game_speed").pack(side="left", padx=(3, 0))
         self._link(links, "Revive Backfill...", self.revive_backfill).pack(side="left", padx=(18, 0))
@@ -2491,6 +2675,206 @@ class VF1PatcherGUI:
         dialog._vf1_choose = choose  # type: ignore[attr-defined]
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
         self._hold(dialog, focus=name_entry)
+        return dialog
+
+    # ------------------------------------------------------------------ Last Names
+
+    def last_names_window(self) -> tk.Toplevel | None:
+        """Family Members Have Last Names' rules and renames (vf1_last_names), the Virtual Villagers patcher's last-names
+        window in Repair Saves & Logs: the family's rule, each living person's own rule for their children, and each
+        living person's last name, chosen from the list or typed. The renames run off the main thread."""
+        documents, folders = self._save_folders()
+        if documents is None:
+            messagebox.showerror("Last Names", "Windows did not report where your Documents folder is, so the save "
+                                 "folders cannot be found.")
+            return None
+        folders = [folder for folder in folders if any(s.name is not None for s in rename_family.read_slots(folder))]
+        if not folders:
+            messagebox.showinfo(
+                "Last Names",
+                f"No modded family saves were found in {documents / 'LDW'}.\n\nStart a family in the modded game "
+                "first; it makes its save folder then.")
+            return None
+        return self._show_last_names_dialog(folders)
+
+    def _show_last_names_dialog(self, folders: list[Path]) -> tk.Toplevel:
+        dialog, frame = self._scrolling_dialog("Last Names")
+        ttk.Label(
+            frame,
+            text=("Family Members Have Last Names: the family's rule for its babies' last names, each person's own rule "
+                  "for their children (it always wins over the family's), and each living person's last name. A "
+                  "baby takes its last name by the rule; the founder takes the family's name; a married-in spouse and "
+                  "anyone who joins arrives with a random one from the list. Changing a last name renames that person "
+                  "in the save and in every log. The game must be closed for a rename: the save folder is backed up "
+                  "first, into <save folder>\\Backups\\Backup <date and time> (before last names)."),
+            wraplength=640, justify="left",
+        ).grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 10))
+        folder_var = tk.StringVar()
+        rule_var = tk.StringVar()
+        problem_var = tk.StringVar()
+        state: dict = {"slots": [], "rows": [], "members": []}
+        rule_labels = list(last_names.FAMILY_RULES.values())
+        own_labels = list(last_names.OWN_RULES.values())
+
+        ttk.Label(frame, text="Save folder:").grid(row=1, column=0, sticky="w")
+        folder_box = ttk.Combobox(frame, textvariable=folder_var, values=[folder.name for folder in folders],
+                                  state="readonly", width=48)
+        folder_box.grid(row=1, column=1, columnspan=3, sticky="we", pady=2)
+        ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
+        slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
+        slot_list.grid(row=2, column=1, columnspan=3, sticky="we", pady=(4, 2))
+        ttk.Label(frame, text="Last names come from:").grid(row=3, column=0, sticky="w", pady=(8, 0))
+        rule_box = ttk.Combobox(frame, textvariable=rule_var, values=rule_labels, state="readonly", width=34)
+        rule_box.grid(row=3, column=1, columnspan=3, sticky="w", pady=(8, 0))
+        people = ttk.LabelFrame(frame, text="Living family members", padding=8)
+        people.grid(row=4, column=0, columnspan=4, sticky="we", pady=(10, 0))
+        ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=640, justify="left").grid(
+            row=5, column=0, columnspan=4, sticky="w", pady=(4, 0))
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=6, column=0, columnspan=4, sticky="w", pady=(12, 0))
+        save_button = ttk.Button(buttons, text="Save")
+        save_button.pack(side="left")
+        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
+
+        def folder() -> Path | None:
+            index = folder_box.current()
+            return folders[index] if 0 <= index < len(folders) else None
+
+        def chosen_slot():
+            picked = slot_list.curselection()
+            return state["slots"][picked[0]] if picked else None
+
+        def wanted() -> tuple[dict, dict]:
+            """(renames: key -> new whole name, own rules: key -> rule) as the rows show them."""
+            renames, own = {}, {}
+            for member, last_var, own_var, known in state["rows"]:
+                new_last = " ".join(last_names.words(last_var.get()))
+                new = last_names.with_last(member.name, new_last, known)
+                if new != member.name:
+                    renames[member.key] = new
+                rule = next((k for k, v in last_names.OWN_RULES.items() if v == own_var.get()), "")
+                own[member.key] = rule
+            return renames, own
+
+        def refresh_check(*_args) -> None:
+            problem = None
+            if folder() is None:
+                problem = "No save folder was found for this game."
+            elif chosen_slot() is None:
+                problem = "Choose a family."
+            else:
+                renames, _own = wanted()
+                for key, new in renames.items():
+                    problem = last_names.name_problem(new)
+                    if problem:
+                        problem = f"{new}: {problem}"
+                        break
+            problem_var.set(problem or "")
+            save_button.configure(state="normal" if problem is None else "disabled")
+
+        def load_people() -> None:
+            for child in people.winfo_children():
+                child.destroy()
+            state["rows"] = []
+            info, where = chosen_slot(), folder()
+            if info is None or where is None or info.problem:
+                refresh_check()
+                return
+            try:
+                rec = last_names.read(where, info.slot)
+            except last_names.RecordError as exc:
+                problem_var.set(str(exc))
+                rec = last_names.Record()
+            rule_var.set(last_names.FAMILY_RULES[rec.family_rule])
+            members = last_names.family_members(where, info.slot)
+            family = last_names.family_name(where, info.slot).strip()
+            known = tuple(rec.used) + ((family,) if family else ())       # the family's name, whatever its words
+            for column, heading in enumerate(("Family member", "Last name (pick or type)", "Their children's last names")):
+                ttk.Label(people, text=heading, font=("Segoe UI", 9, "bold")).grid(row=0, column=column, sticky="w",
+                                                                                 padx=(0, 10))
+            for row, member in enumerate(members, start=1):
+                sex = "female" if member.sex == 1 else "male"
+                where_now = "" if member.at_home else ", left home"
+                ttk.Label(people, text=f"{member.name} ({member.years}, {sex}{where_now})", wraplength=260,
+                          justify="left").grid(row=row, column=0, sticky="w", padx=(0, 10), pady=1)
+                last_var = tk.StringVar(value=last_names.last_of(member.name, known))
+                box = ttk.Combobox(people, textvariable=last_var, values=list(last_names.POOL), width=22)
+                box.grid(row=row, column=1, sticky="w", padx=(0, 10), pady=1)
+                own_var = tk.StringVar(value=last_names.OWN_RULES.get(rec.own.get(member.key, ""), own_labels[0]))
+                ttk.Combobox(people, textvariable=own_var, values=own_labels, state="readonly", width=30).grid(
+                    row=row, column=2, sticky="w", pady=1)
+                last_var.trace_add("write", refresh_check)
+                state["rows"].append((member, last_var, own_var, known))
+            if not members:
+                ttk.Label(people, text="Nobody of this family is living.").grid(row=1, column=0, columnspan=3,
+                                                                                sticky="w")
+            refresh_check()
+
+        def load_slots(*_args) -> None:
+            slot_list.delete(0, "end")
+            state["slots"] = []
+            where = folder()
+            if where is not None:
+                state["slots"] = rename_family.read_slots(where)
+                for info in state["slots"]:
+                    slot_list.insert("end", info.label)
+                first = next((n for n, info in enumerate(state["slots"]) if not info.problem), None)
+                if first is not None:
+                    slot_list.selection_set(first)
+            load_people()
+
+        def start() -> None:
+            info, where = chosen_slot(), folder()
+            if info is None or where is None:
+                return
+            renames, own = wanted()
+            rule = next((k for k, v in last_names.FAMILY_RULES.items() if v == rule_var.get()), None)
+            if renames:
+                lines = "\n".join(f"{key[0]} -> {new}" for key, new in renames.items())
+                if not messagebox.askyesno(
+                        "Last Names",
+                        f"Rename these living family members of \"{info.name}\" (Save {info.slot}) in the save and "
+                        f"in every log?\n\n{lines}\n\nThe save folder is backed up first.", parent=dialog):
+                    return
+            try:
+                result = self._run_with_wait(
+                    "Giving the last names…\n\nThe save folder is backed up first.",
+                    lambda: last_names.give_last_names(where, info.slot, renames, rule, own))
+            except (last_names.LastNamesError, save_backup.BackupError, OSError) as exc:
+                self.status_var.set("Last Names: nothing was changed.")
+                messagebox.showerror("Last Names", str(exc), parent=dialog)
+                load_people()
+                return
+            self.status_var.set(f"Last Names: Save {info.slot} saved.")
+            message = f"The last-name rules of \"{info.name}\" (Save {info.slot}) are saved."
+            if result.renamed:
+                message += (f"\n\n{len(result.renamed)} family member(s) renamed; {len(result.changed)} file(s) changed "
+                            f"and read back.\n\nBackup: {result.backup.backup_folder}")
+            messagebox.showinfo("Last Names", message, parent=dialog)
+            load_people()
+
+        def choose(index: int) -> None:          # a click on a family (the tests)
+            slot_list.selection_clear(0, "end")
+            slot_list.selection_set(index)
+            load_people()
+
+        save_button.configure(command=start)
+        folder_box.bind("<<ComboboxSelected>>", load_slots)
+        slot_list.bind("<<ListboxSelect>>", lambda _e: load_people())
+        frame.columnconfigure(1, weight=1)
+        folder_box.current(0)
+        load_slots()
+        dialog._vf1_folder_box = folder_box  # type: ignore[attr-defined]
+        dialog._vf1_folder_var = folder_var  # type: ignore[attr-defined]   # kept: a dropped StringVar empties its box
+        dialog._vf1_slot_list = slot_list  # type: ignore[attr-defined]
+        dialog._vf1_rule_var = rule_var  # type: ignore[attr-defined]
+        dialog._vf1_rows = state  # type: ignore[attr-defined]
+        dialog._vf1_problem_var = problem_var  # type: ignore[attr-defined]
+        dialog._vf1_save_button = save_button  # type: ignore[attr-defined]
+        dialog._vf1_start = start  # type: ignore[attr-defined]
+        dialog._vf1_choose = choose  # type: ignore[attr-defined]
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        self._hold(dialog, focus=rule_box)
         return dialog
 
     # ------------------------------------------------------------------ Copy Player Slot

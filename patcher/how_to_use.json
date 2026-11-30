@@ -4,10 +4,12 @@
     {
       "ids": ["FixVanillaGameBugs"],
       "guide": [
-        "Fixes five small bugs of the original game.",
+        "Fixes eight bugs of the original game.",
         "A brand-new family is kept even if the game is closed without Quit (a crash, say). Power Failure now tells the truth about the food. A cheat-set age no longer counts as the Oldest Villager record.",
         "A family with a dog is now offered the Pet Turtle (the game looked for a dog, not a turtle).",
         "Each outfit you buy keeps its own picture in the tray and puts on that outfit (the game used the last one bought for all of them).",
+        "The Bank no longer closes the game for a family with almost no money ($0.42 or less) whose members earn no pay.",
+        "A maximized or full screen game no longer freezes its picture after you alt-tab away and back. In full screen, or in a window bigger than the game, the mouse clicks exactly where the pointer is.",
         "Nothing to click: tick it, patch, and play as usual.",
         "On by default."
       ]
@@ -61,6 +63,8 @@
         "Adds cheat pages to the Upgrades button in the store: money, food, the bank's interest rate, villager cheats, store prices, achievements, house and yard mess, time controls and the Family page.",
         "Click Upgrades next to Done in the store, then pick a page. Every cheat button asks you to confirm.",
         "Force Successful Pregnancy, Clothing and Hairstyles and Anti-Spam also need Free and Guaranteed Cheats.",
+        "Story / Cheat Upgrades sets one family member's exact age, health, happiness, energy and Fed.",
+        "It also has buttons to the story pages (Pick an Event, Roll the Dice, Revive, Family, Services). A value the game never makes asks first: at your own risk.",
         "Off by default. Back up your saves first if you plan to experiment: use Back Up Saves on the Tools tab."
       ]
     },
@@ -76,8 +80,8 @@
       "ids": ["FreeAndGuaranteedCheats"],
       "guide": [
         "The cheats that give something for nothing or never fail: Force Successful Pregnancy, the Clothing and Hairstyles page, Anti-Spam Software Ownership and the Flea Market's Get for free.",
-        "It also makes every paid item free: the Services page and Roll the Dice.",
-        "Each button also needs its own page: Cheat Upgrades, Flea Market, Special Upgrades or Roll the Dice.",
+        "It also makes every paid item free: the Services page, Roll the Dice and Pick an Event.",
+        "Each button also needs its own page: Cheat Upgrades, Flea Market, Special Upgrades, Roll the Dice or Pick an Event.",
         "Off by default: without it those buttons are hidden and the paid items cost their prices."
       ]
     },
@@ -105,6 +109,17 @@
         "Adds a Roll the Dice page to the Upgrades button.",
         "It costs $2,000, the Virtual Families 2 price, and a Popup Event happens right away (free with Free and Guaranteed Cheats).",
         "Anything can happen, good or bad. Back up your saves first if you care about the family."
+      ]
+    },
+    {
+      "ids": [
+        "PickAnEvent"
+      ],
+      "guide": [
+        "Adds Pick an Event to the Upgrades button: a list of all 71 of the game's Random Events, its Email Events and Popup Events by their own titles.",
+        "Pick one and it happens as soon as the store closes, through the game's own event, for $2,000, Roll the Dice's price (free with Free and Guaranteed Cheats).",
+        "If it can't happen right now (for example The Little Visitor with no room for another child), nothing happens and the money is given back.",
+        "Its choices and effects are the game's own, good or bad. Back up your saves first if you care about the family."
       ]
     },
     {
@@ -161,6 +176,16 @@
       ]
     },
     {
+      "ids": ["FamilyStatistics"],
+      "guide": [
+        "Writes a Family Statistics file every time the game saves: Virtual Families 1 Patcher\\Save N\\Statistics\\Family Statistics.txt, beside your saves.",
+        "It shows who is at home now, the oldest of them and the generation, and counts births (twins and triplets), marriages, divorces, who joined or left, deaths by cause and the Random Events.",
+        "The counts come from the Family History log, so it needs the Family History Log patch; events from before the log began are not counted.",
+        "A new family in the same save slot starts new statistics; the old file is kept beside it.",
+        "On by default. Not yet tested in a running game; your save file itself is never changed."
+      ]
+    },
+    {
       "ids": ["Revive"],
       "guide": [
         "Brings back a family member who died: Upgrades, Family page, Revive a Family Member. It costs $25,000, free with Free and Guaranteed Cheats.",
@@ -171,6 +196,17 @@
         "Someone back at 20 with no career is a grown-up all the same: never sent to college, and able to have babies.",
         "For people who died before this patch, run Revive Backfill on the Tools tab once.",
         "On by default. Not yet tested in a running game; your save file itself is never changed."
+      ]
+    },
+    {
+      "ids": ["LastNames"],
+      "guide": [
+        "Family members get last names. The founder takes the family's name; a married-in spouse and anyone who joins get a random one from the list.",
+        "A baby takes the father's last name, or the mother's, 50:50, or one the family has used: the family's rule, set in the Tools tab's Last Names window.",
+        "Each person can have their own rule for their children; it always wins. Parents whose rules disagree: a coin toss for each child.",
+        "A name you type with a last name in it is kept. A last name is added only when the whole name fits (longer with a Unicode setting on).",
+        "Only people named from now on. Give the rest one in the Last Names window.",
+        "On by default. Not yet tested in a running game."
       ]
     },
     {
@@ -215,6 +251,110 @@
         "A line the translation lacks or has wrong stays in English, and no line is ever longer than the space the game keeps for it.",
         "Without the Unicode settings only Latin letters show (French, German, Spanish...); with Render Unicode with In-Game Fonts or Use Unicode Font any language shows.",
         "The Family History log keeps its English words. Saves and game files are not changed."
+      ]
+    },
+    {
+      "ids": ["PricesMultiplier"],
+      "guide": [
+        "Makes every price in the store higher or lower: tray items, groceries, outfits and the house upgrades.",
+        "Every price in the Upgrades menu changes too: Roll the Dice, Pick an Event, the Flea Market page, the Special Upgrades, the Services and Bring Back to Life.",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "It works on top of the Health Plan and Food Club discounts and the Store Cheats' 2x, 5x and 100x prices. Prices are rounded to the dollar and never drop below $1.",
+        "What Free and Guaranteed Cheats makes free stays free.",
+        "Off unless ticked. Owner's Defaults ticks it at 2."
+      ]
+    },
+    {
+      "ids": ["SicknessMultiplier"],
+      "guide": [
+        "Makes family members fall ill more often (or less often).",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "Only the chance of falling ill changes: how long an illness lasts, how it gets worse and the cures stay the same.",
+        "Off unless ticked. Owner's Defaults ticks it at 2."
+      ]
+    },
+    {
+      "ids": ["FoodEatenMultiplier"],
+      "guide": [
+        "Makes each meal take more (or less) food from the kitchen.",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "How full a meal makes someone stays the same, so the kitchen simply empties faster (or slower). Keep an eye on the food count.",
+        "Off unless ticked. Owner's Defaults ticks it at 2."
+      ]
+    },
+    {
+      "ids": ["CareerProgressMultiplier"],
+      "guide": [
+        "Makes careers move toward the next promotion faster (or slower) with each good day at work.",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "Award events and paid career training still promote straight away.",
+        "Off unless ticked. Owner's Defaults ticks it at 1, the normal game."
+      ]
+    },
+    {
+      "ids": ["SalaryMultiplier"],
+      "guide": [
+        "Makes every salary payment bigger or smaller, at every career level.",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "Both kinds of pay change: the regular pay and the pay for a good day at work.",
+        "Off unless ticked. Owner's Defaults ticks it at -2 (half pay)."
+      ]
+    },
+    {
+      "ids": ["BankInterestRate"],
+      "guide": [
+        "Sets the bank interest rate a family starts with, from 1% to 11% a game day. The normal game pays 10%.",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box.",
+        "The Brokerage Account still adds 2% each time it is bought, up to 11%. Buying it again at 11% drops the rate to 1%. A family that bought it keeps its own rate.",
+        "The Cheat Upgrades interest rate still wins while it is set.",
+        "Off unless ticked. Owner's Defaults ticks it at 1%."
+      ]
+    },
+    {
+      "ids": ["FoodGainMultiplier"],
+      "guide": [
+        "Makes every food source give more (or less) food: grocery bags, organics, the School Fund-raiser and the Food Club.",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "The Cheat Upgrades' + 100 and + 10,000 food buttons follow it too. No Food, Max and Set food to set exactly the amount they say.",
+        "Off unless ticked. Owner's Defaults ticks it at 1, the normal game."
+      ]
+    },
+    {
+      "ids": ["AgeSpeedMultiplier"],
+      "guide": [
+        "Makes family members grow up and grow old faster (or slower).",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "Everything counted in the same age steps speeds up with it: pregnancy, hunger, pay and the checks for falling ill. Time away counts the same way.",
+        "Off unless ticked. Owner's Defaults ticks it at 1, the normal game."
+      ]
+    },
+    {
+      "ids": ["PracticeSuccessMultiplier"],
+      "guide": [
+        "Makes a day at work succeed more often (or less often). It never goes past always.",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "More good days bring more career progress and more pay. Virtual Families 1 has no other skills to practice.",
+        "Off unless ticked. Owner's Defaults ticks it at 1, the normal game."
+      ]
+    },
+    {
+      "ids": ["EventFrequencyMultiplier"],
+      "guide": [
+        "Makes Random Events (e-mails and popups) and yard collectibles come more often (or less often).",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "It works on top of the Lucky Rock. Roll the Dice and the house's messes stay the same.",
+        "Off unless ticked. Owner's Defaults ticks it at 1, the normal game."
+      ]
+    },
+    {
+      "ids": [
+        "KeepGameLog"
+      ],
+      "guide": [
+        "Keeps the game's own problem log, ldwLog.txt beside your saves, which the game itself erases at every start.",
+        "Every start is marked \"---- Game started ----\" and each line is written at once, so it survives a crash.",
+        "A repeated line is written once a minute with its count; a full log (4 MB) is kept as \"ldwLog <n>.txt\". Nothing is deleted.",
+        "On by default. Not yet tested in a running game; your saves are never changed."
       ]
     }
   ],
@@ -270,7 +410,7 @@
     "select_all": {
       "title": "Select All Patches",
       "guide": [
-        "Ticks every patch except the Experimental ones, which you tick yourself.",
+        "Ticks every patch except the Experimental ones and the Difficulty Sliders, which you tick yourself.",
         "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats.",
         "Click Enable/Disable Patches afterwards to apply it."
       ]
@@ -279,17 +419,20 @@
       "title": "Default Patches",
       "guide": [
         "Ticks the recommended set: what a fresh install starts with.",
-        "Every patch except Cheat Upgrades, Flea Market, Free and Guaranteed Cheats and the Experimental Up to 28 Children.",
+        "Every patch except Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, the Difficulty Sliders and the Experimental Up to 28 Children.",
         "Click Enable/Disable Patches afterwards to apply it."
       ]
     },
     "owners_defaults": {
       "title": "Owner's Defaults",
       "guide": [
+        "Get ready to backup saves and double-collect collectibles a lot. I hope you have a good understanding of the game's mechanics. You will need them to survive. -Lorsieab2, the Creator of the Patcher",
         "Ticks the patcher owner's own choice: every patch except Up to 28 Children and Use Unicode Font (Render Unicode with In-Game Fonts is ticked instead).",
         "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats, so every cheat is on and every paid item is free.",
+        "It ticks every Difficulty Slider too: 2x prices, sickness and food eaten, half salaries, a 1% bank rate, the rest 1x.",
         "Click Enable/Disable Patches afterwards to apply it."
-      ]
+      ],
+      "warning": "This setting modifies the game to be generally harder, more expanded and different from the vanilla games. AKA: the preferred way the patcher creator likes to play. Not recommended for new players!"
     },
     "deselect_all": {
       "title": "Deselect All Patches",
@@ -410,6 +553,16 @@
         "A save at any other speed is shown but not changed here; change it in the game instead."
       ]
     },
+    "last_names": {
+      "title": "Last Names",
+      "guide": [
+        "The family's rule for its babies' last names, each person's own rule for their children, and each living person's last name.",
+        "Pick the save folder and the family. Choose the rule, pick a last name from the list or type one for anyone, then Save.",
+        "A changed last name renames that person in the save and in every Family History log. Quit the game first.",
+        "Your saves are backed up first, as \"Backup <date> (before last names)\", so it can be undone with Restore Saves.",
+        "Only the living are renamed; anyone who died keeps the name they had."
+      ]
+    },
     "revive_backfill": {
       "title": "Revive Backfill",
       "guide": [
@@ -451,7 +604,8 @@
         "Carrying: all 150 things a family member can hold; ones the game never shows come last, marked so.",
         "Pictures: the game folder's own (patched if its settings are on), the stock game's, or the patcher's own.",
         "Every picture: every sprite, frame, button state, dialog, meter at its levels, font, room and screen, by category. Find searches; (unused) says why the game never shows it.",
-        "Save PNG or Save all (a folder per category) at game size, 2x, 4x or your own size. Saves and game files are only read."
+        "Save PNG or Save all (a folder per category) at game size, 2x, 4x or your own size. Saves are only read.",
+        "My pictures: yours for any game picture, from a file, game-font text or another tab. Keep it, then put it in a modded game folder; the game's can go back."
       ]
     },
     "game_text": {

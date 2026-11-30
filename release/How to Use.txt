@@ -65,6 +65,10 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                      Career Change ($1,200, adults): a new career at
                        Beginner.
   Roll the Dice    $2,000: a Popup Event happens right away.
+  Pick an Event    $2,000: pick any of the game's 71 Random Events; it
+                   happens as soon as the store closes, if it can happen
+                   then (if not, nothing happens and the money is given
+                   back).
   Family           Enable Same-Sex Marriage; Allow Reroll of Marriage
                    Candidates (Reject shows another one); Force Marriage
                    Email; Divorce Spouse (spouse leaves; WARNING:
@@ -90,8 +94,8 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
   Guaranteed       or never fail: Force Successful Pregnancy, the Clothing and
   Cheats           Hairstyles page (any outfit or hairstyle, free), Anti-Spam
                    Software Ownership, the Flea Market's Get for free, and
-                   every Services item and Roll the Dice for free. Each also
-                   needs its own page's patch.
+                   every Services item, Roll the Dice and Pick an Event for
+                   free. Each also needs its own page's patch.
 
 Money and food cheats do not count toward the money achievements.
 
@@ -126,6 +130,18 @@ It also stops the Bank from closing the game: in the original game, a family
 with $0.42 or less whose members earn no pay crashed the game the moment the
 Bank button was clicked (its "Next 7 Days" chart divided by zero). Now the
 chart's bars are simply empty; every other chart looks exactly as before.
+
+And it fixes two bugs of the SDL2.dll the game ships (version 2.0.3, the same
+file as the Virtual Villagers games). A maximized or full screen game that you
+minimized or alt-tabbed away from came back with a frozen picture while the
+game kept playing behind it, until the window was made smaller again; now the
+picture comes back with the window. And in full screen, or in a window bigger
+than the game's own picture (maximized or dragged larger), the game read the
+mouse in the window's pixels instead of its picture's: the pointer ran ahead
+of your hand and clicks landed on the wrong things. Now the mouse clicks
+exactly where the pointer is; a window of the game's own size is unchanged.
+Both use small DLLs in the patcher's folder and are not yet seen in a running
+game.
 
 R Refreshes the Store (on by default): in the store, press R (small r or
 capital R) to redraw the store's Flea Market, its six random items (the
@@ -193,6 +209,25 @@ any translation on GitHub can be downloaded again with Download from GitHub....
 Deleting the language the game uses puts it back in English from its next
 start.
 
+Keep the Game's Own Log (ldwLog.txt) (on by default): the game keeps a small
+log of problems (a missing picture, sound or font) in ldwLog.txt beside your
+saves, but erases it every time it starts. With this setting every start's
+lines are kept, each start is marked "---- Game started ----", and each line
+is written at once, so it survives a crash. A line repeated many times is
+written once a minute with its count, and a full log (4 MB) is kept as
+"ldwLog <n>.txt"; nothing is deleted. Not yet tested in a running game.
+
+Family Statistics (on by default; needs the Family History Log): every time
+the game saves, a plain text file beside your saves, Virtual Families 1
+Patcher\Save N\Statistics\Family Statistics.txt, shows who is at home now,
+the oldest of them and the generation, and counts from the Family History
+log: babies conceived and born (twins and triplets), marriages and
+remarriages, divorces, who joined the family and how, who left home and why,
+deaths by cause, the oldest age at death and the Random Events. Events from
+before the log began are not counted. A new family in the same save slot gets
+new statistics; the old file is kept beside it. Not yet tested in a running
+game.
+
 Download from GitHub... lists the translations in the public translations
 folder on the patcher's GitHub page: language, credit, when it last changed,
 and "Update available" when yours differs. Pick one or more and press
@@ -250,16 +285,56 @@ How to patch
 7. Review the patch checkboxes. Every patch says what it does under its
    name; a patch that needs another one says so in bold. The preset
    buttons tick a whole set at once:
-     Select All Patches    every patch except the Experimental ones.
+     Select All Patches    every patch except the Experimental ones and
+                           the Difficulty Sliders.
      Default Patches       the defaults: every patch except Cheat Upgrades,
                            Flea Market, Free and Guaranteed Cheats, Skin
-                           Tones, Use Unicode Font and Up to 28 Children.
+                           Tones, Use Unicode Font, Up to 28 Children and
+                           the Difficulty Sliders.
      Owner's Defaults      the patcher owner's own choice: every patch except
                            Up to 28 Children and Use Unicode Font
-                           (Render Unicode with In-Game Fonts is on).
+                           (Render Unicode with In-Game Fonts is on), with
+                           every Difficulty Slider ticked: 2x Prices, 2x
+                           Sickness Speed, 2x Food Eaten, 0.5x Salary
+                           Payouts, a 1% Bank Interest Rate, the rest 1x.
+                           In the patcher window its "?" says, in red and
+                           bold:
+                           This setting modifies the game to be generally
+                           harder, more expanded and different from the
+                           vanilla games. AKA: the preferred way the patcher
+                           creator likes to play. Not recommended for new
+                           players!
+                           Get ready to backup saves and double-collect
+                           collectibles a lot. I hope you have a good
+                           understanding of the game's mechanics. You will
+                           need them to survive. -Lorsieab2, the Creator of
+                           the Patcher
      Deselect All Patches  nothing.
    Patch Selection Settings... opens a list of every patch with a search
    box: tick the ones you want and press Tick These or Untick These.
+
+   Difficulty Sliders (their own blue section): ten rows, each off unless
+   ticked. Each has a Settings... button beside its "?": move the slider or
+   type a number in the box. The label reads -10 to 10: 10 is 10 times, -2
+   half, -10 a tenth, 1 the normal game (0.1x to 10x). The bank's rate is
+   1% to 11% (10% is the normal game). Each slider works on top of the
+   cheats and items, never instead of them. Click Enable/Disable Patches
+   after changing a number.
+     0.1-10x Prices                       every store and Upgrades menu
+                                          price
+     0.1-10x Sickness Speed               how often someone falls ill
+     0.1-10x Food Eaten                   the food each meal takes
+     0.1-10x Career Progress Speed        progress per good day at work
+     0.1-10x Salary Payouts               every salary payment
+     1-11% Bank Interest Rate             the rate before the Brokerage
+                                          Account
+     0.1-10x Food Gained per Food Source  groceries, organics, Food Club,
+                                          the + food cheat buttons
+     0.1-10x Age Timer Speed              the age clock (and all it drives)
+     0.1-10x Skill/Career Practice        how often a day at work succeeds
+       Success
+     0.1-10x Event and Collectible        Random Events and yard
+       Frequency                          collectibles
 
 8. Optional but recommended: click Dry Run (Validate Only).
    Dry Run validates that the patcher's working. It does not actually
@@ -332,7 +407,9 @@ Next to the Patches tab is a Tools tab for your family saves.
                     name, with every file tied to its slot (its save, the
                     game's older copies of it, its Family History log,
                     Family Tree files, extra children, outfit pictures and
-                    names); its old slot is left empty. It lists every
+                    names); its old slot is left empty, and its Family
+                    History log gets a Family Moved record (the old and
+                    new slot). It lists every
                     file before you say Yes, backs your saves up first (as
                     "Backup <date> (before move)") and keeps a replaced
                     family's files in Backups ("Replaced by move ...").
@@ -390,7 +467,19 @@ Next to the Patches tab is a Tools tab for your family saves.
                     and height, with or without a small margin (Every
                     picture can keep a picture's whole size). Save all
                     puts each picture in a folder for its category. Saves
-                    and game files are only read.
+                    are only read.
+                    My pictures: put your own picture in place of one of
+                    the game's (the house's map tiles, furniture, the
+                    store, screens...). Pick the game's picture, then make
+                    yours from a picture file, from text in the game's own
+                    fonts, or from the picture on another tab; fit it into
+                    the whole picture or one cell, and see both side by
+                    side. Keep as my picture saves it in the patcher's own
+                    My Pictures folder. Put my pictures in this game folder
+                    puts them into a modded copy (never the vanilla game),
+                    keeping each picture it replaces; Put the game's
+                    pictures back puts those back. Patching the folder
+                    again keeps your pictures in.
   Game Text         Type anything and see it exactly as the game draws its
                     text, in any of the game's fonts and any colour, then
                     save it as a PNG with a clear background (the game's

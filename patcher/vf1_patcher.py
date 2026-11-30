@@ -48,6 +48,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import vf1_sliders  # noqa: E402
+
 
 VANILLA_EXE = "Virtual Families.exe"
 VANILLA_SHA256 = "5db828c3f53c68696c18719aec0eb114be3fd4458ae2cbf185d8d4ef7eca4487"
@@ -686,8 +689,10 @@ def resolve_enabled_settings(settings: dict[str, PatchSetting], args: argparse.N
     if getattr(args, "disable_all", False):
         enabled = set()
     if getattr(args, "enable_all", False):
-        # Every setting except the experimental ones, which only --enable turns on.
-        enabled = {setting_id for setting_id, setting in settings.items() if not setting.experimental}
+        # Every setting except the experimental ones and the Difficulty Sliders (as Select All Patches, and the Virtual
+        # Villagers Fun Patcher's Select All), which only --enable turns on.
+        enabled = {setting_id for setting_id, setting in settings.items()
+                   if not setting.experimental and (setting.category or "").lower() != vf1_sliders.CATEGORY}
     enable = split_cli_ids(getattr(args, "enable", None), "--enable")
     disable = split_cli_ids(getattr(args, "disable", None), "--disable")
     unknown = sorted({s for s in enable + disable if s not in settings})
@@ -888,6 +893,38 @@ def render_settings_ini(existing: bytes | None, values: dict[str, int]) -> bytes
     remembered between sessions), so those are never touched. Keys in
     [Patches] that the manifest does not know are kept too.
     """
+    return render_ini_section(existing, SETTINGS_SECTION, values, INI_COMMENT)
+
+
+SLIDERS_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: the Difficulty Sliders' numbers, 0.1 to 10 (1 = "
+                   "the normal game; BankInterestRate is a percent, 1 to 11). Used only while the slider's row is on.")
+
+
+def render_patcher_settings_ini(existing: bytes | None, values: dict[str, int], sliders: dict[str, str]) -> bytes:
+    """settings.ini with [Patches] set to `values` and [Sliders] to `sliders`, everything else kept as it was."""
+    return render_ini_section(render_settings_ini(existing, values), vf1_sliders.SECTION, sliders, SLIDERS_COMMENT)
+
+
+def slider_choices(args: argparse.Namespace, existing: bytes | None) -> dict[str, int | float]:
+    """Every Difficulty Slider's number for this run, by key: the one given (the window, or --<key>), else the one
+    the modded folder's settings.ini already holds, else the slider's default (1x; the bank's 10%)."""
+    kept = vf1_sliders.read_ini_values(read_ini_section(existing, vf1_sliders.SECTION))
+    chosen: dict[str, int | float] = {}
+    for slider in vf1_sliders.SLIDERS:
+        value = getattr(args, slider.key, None)
+        if value is None:
+            chosen[slider.key] = kept[slider.key]
+            continue
+        if value not in slider.range:
+            steps = "in whole percents" if slider.percent else "in steps of 0.1"
+            raise PatchError(f"{slider.name}: the number must be from {slider.range[0]} to {slider.range[-1]} "
+                             f"{steps}, not {value!r}. Nothing was written.")
+        chosen[slider.key] = vf1_sliders.saved_value(slider, value)
+    return chosen
+
+
+def render_ini_section(existing: bytes | None, section: str, values: dict, comment: str) -> bytes:
+    """settings.ini with `section` set to `values`, every other section and unknown key kept as it was."""
     text, encoding = _decode_ini(existing) if existing else ("", "latin-1")
     blocks: list[tuple[str | None, list[str]]] = [(None, [])]
     for line in text.splitlines():
@@ -901,7 +938,7 @@ def render_settings_ini(existing: bytes | None, values: dict[str, int]) -> bytes
     out: list[str] = []
     found = False
     for name, body in blocks:
-        if name is None or name.casefold() != SETTINGS_SECTION.casefold():
+        if name is None or name.casefold() != section.casefold():
             out.extend(body)
             continue
         found = True
@@ -931,8 +968,8 @@ def render_settings_ini(existing: bytes | None, values: dict[str, int]) -> bytes
             out.pop()
         if out:
             out.append("")
-        out.append(f"[{SETTINGS_SECTION}]")
-        out.append(INI_COMMENT)
+        out.append(f"[{section}]")
+        out.append(comment)
         out.extend(f"{key}={value}" for key, value in values.items())
     rendered = "\r\n".join(out) + "\r\n"
     return rendered.encode(encoding)
@@ -945,29 +982,6 @@ SKIN_TONES_SECTION = "SkinTones"
 SKIN_TONE_PREFERENCE_KEY = "PreferredTone"
 SKIN_TONE_PREFERENCE_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: Skin Tones' Preferred skin tone "
                                 "(0 = no preference, 1..10 = S1 Porcelain .. S10 Ebony).")
-
-
-def render_ini_section(existing: bytes | None, section: str, values: dict[str, object], comment: str) -> bytes:
-    """settings.ini with [section] holding exactly `values`, every other section kept as it was."""
-    text, encoding = _decode_ini(existing) if existing else ("", "latin-1")
-    out: list[str] = []
-    skipping = False
-    for line in text.splitlines():
-        stripped = line.strip()
-        if stripped.startswith("[") and "]" in stripped:
-            skipping = stripped[1:stripped.index("]")].strip().casefold() == section.casefold()
-            if skipping:
-                continue
-        if not skipping:
-            out.append(line)
-    while out and not out[-1].strip():
-        out.pop()
-    if out:
-        out.append("")
-    out.append(f"[{section}]")
-    out.append(comment)
-    out.extend(f"{key}={value}" for key, value in values.items())
-    return ("\r\n".join(out) + "\r\n").encode(encoding)
 
 
 def skin_tone_preference(data: bytes | None) -> int:
@@ -1242,6 +1256,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
     selected: set[str] = set()
     game_dir = requested_game_dir
     output_dir = requested_output_dir
+    held_pictures: dict[str, bytes] = {}   # the player's own pictures, held while patching (vf1_my_pictures)
     try:
         emit_progress(args, f"Loading manifest: {manifest_path}")
         manifest = read_json(manifest_path)
@@ -1256,6 +1271,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
         writes, removes = _planned_writes(settings, effective, manifest_path, pins, dll)
         emit_progress(args, "Payload files check out.")
         ini_values = {setting_id: int(setting_id in effective) for setting_id in settings}
+        slider_numbers: dict[str, int | float] | None = None
         copied_count = 0
         actions: dict[str, str] = {}
 
@@ -1277,6 +1293,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
             log_process_event(process_log, phase="validate", kind="modded_exe", status="success",
                               file_path=exe_name, note="patched by this patcher's loader")
             emit_progress(args, f"Modded executable verified: {exe_name}")
+            held_pictures = _hold_my_pictures(args, output_dir, dry_run, process_log)
             for setting in settings.values():
                 for f in setting.files:
                     if not f.replaces:
@@ -1297,8 +1314,10 @@ def apply_manifest(args: argparse.Namespace) -> int:
                         removes.append(store)
             ini_path = output_dir / SETTINGS_REL
             old_ini = ini_path.read_bytes() if ini_path.is_file() else None
-            writes[SETTINGS_REL] = with_skin_tone_preference(render_settings_ini(old_ini, ini_values),
-                                                             getattr(args, "skin_tone_preference", None))
+            slider_numbers = slider_choices(args, old_ini)
+            writes[SETTINGS_REL] = with_skin_tone_preference(
+                render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
+                getattr(args, "skin_tone_preference", None))
             for rel, data in list(writes.items()):
                 target = resolve_under(output_dir, rel)
                 if target.is_file() and target.read_bytes() == data:
@@ -1323,11 +1342,14 @@ def apply_manifest(args: argparse.Namespace) -> int:
             emit_progress(args, f"{VANILLA_EXE} is the vanilla 1.01.00 executable; the patch fits.")
             output_dir = output_dir or resolve_apply_output_dir(args, game_dir, manifest)
             check_output_dir_refresh_allowed(game_dir, output_dir)
+            held_pictures = _hold_my_pictures(args, output_dir, dry_run, process_log)
             old_ini_path = output_dir / SETTINGS_REL
             old_ini = old_ini_path.read_bytes() if old_ini_path.is_file() else None
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
-            writes[SETTINGS_REL] = with_skin_tone_preference(render_settings_ini(old_ini, ini_values),
-                                                             getattr(args, "skin_tone_preference", None))
+            slider_numbers = slider_choices(args, old_ini)
+            writes[SETTINGS_REL] = with_skin_tone_preference(
+                render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
+                getattr(args, "skin_tone_preference", None))
             writes[exe_name] = patched
             for setting in settings.values():
                 for f in setting.files:
@@ -1351,6 +1373,12 @@ def apply_manifest(args: argparse.Namespace) -> int:
         if not dry_run:
             assert output_dir is not None
             backup_dir = choose_backup_dir(args, output_dir, manifest_path)
+            if held_pictures:
+                # The held pictures' record and copies (vf1_my_pictures) go into the backup too, so Restore
+                # Backup puts back a complete state.
+                import vf1_my_pictures
+                for rel in vf1_my_pictures.record_paths(output_dir, list(held_pictures)):
+                    targets.setdefault(rel, True)
             emit_progress(args, f"Creating backup: {backup_dir}")
             backup_manifest = create_backup(output_dir, backup_dir, targets, game_dir, manifest_path)
             if not reconfigure_output:
@@ -1371,6 +1399,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
                     target.unlink()
                 log_process_event(process_log, phase="apply", kind="remove", status="success", file_path=rel)
                 emit_progress(args, f"Removed {rel}")
+            _return_my_pictures(args, output_dir, held_pictures, process_log)
+            held_pictures = {}
 
         written_files = [
             {"file_path": rel, "action": actions.get(rel, "written"), "sha256": sha256_bytes(data), "size": len(data)}
@@ -1391,6 +1421,9 @@ def apply_manifest(args: argparse.Namespace) -> int:
             "enabled_settings": sorted(effective),
             "settings": settings_section,
             "settings_ini": dict(ini_values),
+            # The Difficulty Sliders whose rows are on, with their numbers (vf1_sliders.py).
+            "difficulty_sliders": {sl.setting_id: slider_numbers[sl.key] for sl in vf1_sliders.SLIDERS
+                                   if slider_numbers is not None and sl.setting_id in effective},
             "written_files": written_files,
             "removed_files": removed_files,
             "unchanged_files": unchanged_files,
@@ -1444,6 +1477,12 @@ def apply_manifest(args: argparse.Namespace) -> int:
             print(f"Patch log: {shown_path(log_path)}")
         return 0
     except (PatchError, OSError) as exc:
+        if held_pictures and not dry_run:
+            # The patch did not finish: the player's own pictures go back in, as they were.
+            try:
+                _return_my_pictures(args, output_dir, held_pictures, process_log)
+            except Exception:  # noqa: BLE001 -- they stay in the patcher's My Pictures; the tab installs them again
+                pass
         if getattr(args, "log", None):
             failure_log_path = long_path(args.log).resolve()
         elif backup_dir and backup_dir.is_dir():
@@ -1474,6 +1513,37 @@ def apply_manifest(args: argparse.Namespace) -> int:
         if isinstance(exc, PatchError):
             raise
         raise PatchError(error_text) from exc
+
+
+def _hold_my_pictures(args: argparse.Namespace, output_dir: Path | None, dry_run: bool,
+                      process_log: list[dict[str, Any]]) -> dict[str, bytes]:
+    """Before planning: the game's own pictures go back where the Picture Maker's My pictures tab put the
+    player's (vf1_my_pictures), so the patcher sees exactly the files it wrote. Returns those slots."""
+    import vf1_my_pictures
+    held = vf1_my_pictures.hold_for_patching(output_dir, dry_run)
+    if held:
+        log_process_event(process_log, phase="apply", kind="my_pictures", status="success", action="put_back",
+                          file_count=len(held))
+        emit_progress(args, f"Put the game's pictures back under your {len(held)} picture(s) for now.")
+    return held
+
+
+def _return_my_pictures(args: argparse.Namespace, output_dir: Path | None, held: dict[str, bytes],
+                        process_log: list[dict[str, Any]]) -> None:
+    """After patching: the player's own pictures go back into the same slots."""
+    if not held:
+        return
+    import vf1_my_pictures
+    library = getattr(args, "my_pictures_dir", None)
+    result = vf1_my_pictures.after_patching(output_dir, held, Path(library) if library else None)
+    for rel in result.done:
+        log_process_event(process_log, phase="apply", kind="my_pictures", status="success", action="installed",
+                          file_path=rel)
+    for rel, why in result.skipped:
+        log_process_event(process_log, phase="apply", kind="my_pictures", status="skipped", file_path=rel,
+                          note=why)
+        emit_progress(args, f"Your picture for {rel} was not put back in: {why}")
+    emit_progress(args, f"Put your own picture(s) back in: {len(result.done)}.")
 
 
 def list_manifest_settings(args: argparse.Namespace) -> int:
@@ -1647,6 +1717,10 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         f"- {PATCHER_FOLDER}\\{DLL_NAME}: the patcher's DLL, copied from payload\\{DLL_NAME}.",
         f"- {PATCHER_FOLDER}\\{SETTINGS_INI}: section [{SETTINGS_SECTION}], one Key=1/0 line per setting below.",
         "  Other sections (written by the DLL, e.g. [Cheats] InterestRate) are kept as they were.",
+        f"  Section [{vf1_sliders.SECTION}]: the Difficulty Sliders' numbers, one line per slider ("
+        + ", ".join(f"{s.ini_key}=" for s in vf1_sliders.SLIDERS) + "),",
+        "  0.1 to 10 (1 = the normal game; BankInterestRate a percent, 1 to 11, 10 = the normal game). The DLL",
+        "  reads a number only while that slider's row is on; at 1 (or 10%) it changes nothing.",
     ]
     for setting in settings.values():
         for f in setting.files:
@@ -1667,6 +1741,19 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "- patcher_local_settings.json: the folders you chose in the window, so they are filled in next time.",
         "The patcher writes nothing else, and it never deletes a backup folder.",
         "",
+        "Last Names (Tools tab, only when you use it)",
+        "--------------------------------------------",
+        "- Saving the rules writes Virtual Families 1 Patcher Data\\Last Names\\Virtual Families<N>.ldw.dat beside",
+        "  the saves (UTF-8 text: the family's rule, each person's own rule and the last names the family has used),",
+        "  through a temporary file, then reads it back. A file there that is not a Last Names file is left alone.",
+        "- Changing a living family member's last name: only while the game is closed. First copies the whole save",
+        "  folder into Backups\\Backup <date> (before last names). Then rewrites, each through a temporary file beside it",
+        "  and read back: the person's name in Virtual Families<N>.ldw (and <N+20>, <N+40>): their own name, their",
+        "  Family Tree entries and their name in their children's and a pregnant mother's records; their entry in",
+        "  the Children and Skin Tones files (the Children, Revive and Skin Tones files re-matched to the changed",
+        "  save); every line of the slot's Family History files that names them; a long name's line in the Names",
+        "  file. If anything fails, every file is put back.",
+        "",
         "Copy Player Slot (Tools tab, only when you use it)",
         "--------------------------------------------------",
         "- Only while the game is closed. Into any slot but the family's own: one with no Virtual Families<N>.ldw is",
@@ -1676,8 +1763,8 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Backups\\Replaced by copy <date> - Save <N> - <old name>\\, keeping their paths. Never deletes them.",
         "- Writes the copied slot's files, each through a temporary file beside it, then reads it back:",
         "  Virtual Families<N>.ldw (and <N+20>, <N+40> when the family has them) with the new family name,",
-        "  Virtual Families 1 Patcher Data\\Slot <N>.ini, ...\\Children\\, ...\\Revive\\, ...\\Skin Tones\\ and",
-        "  ...\\Outfits\\Virtual Families<n>.ldw.dat,",
+        "  Virtual Families 1 Patcher Data\\Slot <N>.ini, ...\\Children\\, ...\\Revive\\, ...\\Skin Tones\\,",
+        "  ...\\Outfits\\ and ...\\Last Names\\Virtual Families<n>.ldw.dat,",
         "  and Virtual Families 1 Patcher\\Save <N>\\ (the Family History log, with one Family Copied record, and the",
         "  Family Tree files).",
         "- Changes in Virtual Families0.ldw only the new slot's name and its in-use flag, last.",
@@ -1687,7 +1774,8 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  (renames, never over another file) every file of the family's slot to the target slot's names: the three",
         "  Virtual Families<n>.ldw, Slot <N>.ini, the Children, Outfits and Names files, and the whole",
         "  Virtual Families 1 Patcher\\Save <N>\\ folder. Only the slot number changes inside a file (a Family History",
-        "  file's first line, a Family Tree file's \"slot\"). In Virtual Families0.ldw it sets the target's name and",
+        "  file's first line, a Family Tree file's \"slot\"), and the newest Family History file gets one",
+        "  Family Moved record (the old and new slot). In Virtual Families0.ldw it sets the target's name and",
         "  in-use flag and clears the old slot's in-use flag, last. If anything fails, every file is put back.",
         "- Delete (only when you choose it, after two Yes answers): sends every file of one slot, including its files",
         "  inside each backup in Backups, to the Windows Recycle Bin (never a permanent delete: a drive with no",
@@ -1700,11 +1788,24 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         f"- Saves: Documents\\LDW\\{Path(exe).stem}, separate from the vanilla game's",
         f"  Documents\\LDW\\{VANILLA_SAVE_FOLDER}.",
     ]
+    if "LastNames" in settings:
+        lines += [
+            f"- Only while {settings['LastNames'].label} is on (vf1last.dll), beside the saves: a \"used\" line in",
+            "  Virtual Families 1 Patcher Data\\Last Names\\Virtual Families<N>.ldw.dat for each last name it gives",
+            "  (only ever added to, through a temporary file; a file that is not a Last Names file is never touched).",
+        ]
     if "FamilyHistory" in settings:
         lines += [
             f"- Only while {settings['FamilyHistory'].label} is on (vf1logs.dll), beside the saves:",
             "  Virtual Families 1 Patcher\\Save <N>\\Logs\\Family History\\Family History <k>.txt, one line per event.",
             "  A new family or Start Over in a slot deletes that slot's Save <N> folder, except a Backups folder in it.",
+        ]
+    if "FamilyStatistics" in settings:
+        lines += [
+            f"- Only while {settings['FamilyStatistics'].label} is on (vf1stats.dll), at each save, beside the saves:",
+            "  Virtual Families 1 Patcher\\Save <N>\\Statistics\\Family Statistics.txt (the statistics, plain text) and",
+            "  Family Statistics.dat (which family they belong to). A new family's old files are kept there as",
+            "  \"Family Statistics.previous-family-<n>...\" (or \".unreadable-<n>...\" for a state file it could not read).",
         ]
     lines += [
         "",
@@ -1717,7 +1818,17 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
     lines += [
         "- The Picture Maker (Tools tab) ships no game pictures: it reads the chosen game folder's Images and",
         "  Assets\\animpts.dat, and the saves, at the time it draws (the patched look of what is carried uses the",
-        "  patcher's own payload pictures). It writes only the PNG pictures you save, where you choose.",
+        "  patcher's own payload pictures). It writes the PNG pictures you save, where you choose, and, on its",
+        "  My pictures tab, only these: the pictures you keep, in the patcher's own \"My Pictures\" folder (a",
+        "  replaced or removed one is moved into its Earlier or Removed folder, never deleted); and, when you press",
+        "  Put my pictures in this game folder, your pictures into a modded game folder (one with",
+        f"  \"{PATCHER_FOLDER}\"; a vanilla folder is refused), each file it replaces kept in",
+        f"  \"{PATCHER_FOLDER}\\My Pictures\\Originals\" with a record (installed.json: the slot and",
+        "  the SHA-256 of what was written and of the original). Put the game's pictures back moves each original",
+        "  back, only where the slot still holds your picture. When the patcher patches a modded folder holding",
+        "  your pictures, it first puts the originals back and, when it is done, puts your pictures in again (each",
+        "  step is in the patch log); a dry run changes nothing. A .jpg picture is written by the patcher's own",
+        "  JPEG writer (vf1_my_pictures.encode_jpeg).",
         "  Its list of what a family member can carry (150 pictures, named by the patcher: the game names none)",
         "  and of the game's 24 animations was read from the vanilla exe and is kept in vf1_people_pictures.py;",
         "  the 15 pictures the game never shows are offered too, marked \"never shown in the game\".",
@@ -1737,10 +1848,16 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Defaults tick it. Its Preferred skin tone (shown below it while it is ticked) is written to",
         "  settings.ini [SkinTones] PreferredTone (0 no preference, 1..10). Its \"?\" picture of the ten tones is",
         "  made from the chosen game folder's own pictures when it is shown; no game picture ships.",
-        "- Presets in the patcher window: Select All Patches (every setting except the Experimental ones),",
+        "- Presets in the patcher window: Select All Patches (every setting except the Experimental ones and the",
+        "  Difficulty Sliders),",
         "  Default Patches (the defaults below), Owner's Defaults (every setting except Up to 28 Children and",
         "  Use Unicode Font; Render Unicode with In-Game Fonts is on) and Deselect All Patches (none). Patch",
         "  Selection Settings ticks or unticks chosen settings by name.",
+        "- Difficulty Sliders (blue): one row per slider, off by default. Owner's Defaults ticks every one and sets",
+        "  its number: " + "; ".join(f"{s.name} {vf1_sliders.plain_label(s, s.owners_default)}"
+                                     for s in vf1_sliders.SLIDERS) + ".",
+        "  Each multiplies on top of the game's own effects and the cheats and items; the game's random numbers",
+        "  are drawn exactly as often as in the normal game.",
         "- Use Unicode Font (overrides in-game fonts) and Render Unicode with In-Game Fonts cannot both be on:",
         "  ticking one unticks the other, and the command line refuses both with --enable.",
     ]
@@ -1761,6 +1878,19 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
 
 
 # ------------------------------------------------------------------------- CLI
+
+def slider_argument(slider: "vf1_sliders.Slider"):
+    """An argparse type for a Difficulty Slider: a number on the slider's steps (0.1 to 10 in tenths; the bank's
+    rate a whole percent, 1 to 11)."""
+    def parse(text: str):
+        value = vf1_sliders.parse_multiplier(text)
+        if value is None or value not in slider.range:
+            steps = "in whole percents" if slider.percent else "in steps of 0.1"
+            raise argparse.ArgumentTypeError(
+                f"must be a number from {slider.range[0]} to {slider.range[-1]} {steps}, not {text!r}")
+        return value
+    return parse
+
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -1784,6 +1914,14 @@ def build_parser() -> argparse.ArgumentParser:
     apply_cmd.add_argument("--skin-tone-preference", type=int, choices=range(0, 11), metavar="0-10",
                            help="Skin Tones' Preferred skin tone: 0 no preference (random tones), 1..10 S1 Porcelain .. "
                                 "S10 Ebony (about 4 in 5 randomly made family members get it). Default: kept as it is.")
+    # The Difficulty Sliders' numbers (vf1_sliders.py), used only while their rows are on (--enable <row>). A slider
+    # not given keeps the number the modded folder's settings.ini already holds (else 1, the normal game).
+    for slider in vf1_sliders.SLIDERS:
+        apply_cmd.add_argument(slider.option, dest=slider.key, type=slider_argument(slider), default=None,
+                               metavar="PERCENT" if slider.percent else "N",
+                               help=f"{slider.name.replace('%', '%%')} ({slider.setting_id}): {slider.meaning}. "
+                                    f"{slider.range[0]} to {slider.range[-1]}"
+                                    f"{'%%' if slider.percent else ''}, default {slider.default}.")
     apply_cmd.set_defaults(func=apply_manifest)
 
     settings_cmd = sub.add_parser("settings", help="List the settings the manifest declares.")

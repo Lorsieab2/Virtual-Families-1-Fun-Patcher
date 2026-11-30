@@ -102,6 +102,7 @@ GAME_STATE_FAMILY_NAME = 0x1B12C
 GAME_STATE_FAMILY_NAME_LEN = 0x1C
 GAME_STATE_SLOT = 0x1B188
 GS_VTABLE_LOAD = 0x4B5E68
+GS_VTABLE_SAVE = 0x4B5E6C               # theGameState::Save(slot): Family Statistics writes after it
 LDW_PATH_VSLOT = 0x0C
 UNITS_PER_YEAR = 20
 EVENT_DIALOG_VTABLE = 0x4B5A70
@@ -160,7 +161,7 @@ PIN = {p[0]: p for p in PINS}
 FUNCTIONS = {
     "V_IMPREGNATE": 0x4864D0, "VM_PHYSIOLOGY": 0x48BC90, "FT_REPORT_DEATH": 0x481CF0,
     "FT_UPDATE_PARENTS": 0x4819C0, "FT_START_NEXT_GEN": 0x481B30, "GS_RESTART": 0x4243C0,
-    "STRINGS_GET": 0x450530, "STRINGS_GET_STRING": 0x44FD90, "GS_LOAD": 0x424A50,
+    "STRINGS_GET": 0x450530, "STRINGS_GET_STRING": 0x44FD90, "GS_LOAD": 0x424A50, "GS_SAVE": 0x423790,
     "IE_CHOOSE": 0x41B1F0, "IE_DIALOG_CTOR": 0x41A970, "IE_DIALOG_HANDLER": 0x41B0A0, "IE_DIALOG_DRAW": 0x419D70,
     "DLG_DO_MODAL": 0x401B10, "V_SET_LEFT_HOME": 0x4857F0, "VM_GET_MATRIARCH": 0x489950,
     "VM_GET_PATRIARCH": 0x4899C0, "V_IMPREGNATE_END": 0x4867A4,
@@ -412,9 +413,11 @@ def validate(data: bytes) -> dict:
     for slot, func in ((3, FUNCTIONS["IE_DIALOG_HANDLER"]), (12, FUNCTIONS["IE_DIALOG_DRAW"])):
         if struct.unpack("<I", exe.read(EVENT_DIALOG_VTABLE + 4 * slot, 4))[0] != func:
             raise SiteError(f"the event dialog's vtable slot {slot} is not {func:#x}")
-    # theGameState's vtable: Load and MakeGameStatePath.
+    # theGameState's vtable: Load, Save and MakeGameStatePath.
     if struct.unpack("<I", exe.read(GS_VTABLE_LOAD, 4))[0] != FUNCTIONS["GS_LOAD"]:
         raise SiteError("theGameState Load slot")
+    if struct.unpack("<I", exe.read(GS_VTABLE_SAVE, 4))[0] != FUNCTIONS["GS_SAVE"]:
+        raise SiteError("theGameState Save slot")
     if struct.unpack("<I", exe.read(0x4B5E40, 4))[0] != PIN["ldw_make_path"][1]:
         raise SiteError("theGameState vtable +0Ch is not MakeGameStatePath")
     # The words: the exe's own.

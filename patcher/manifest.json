@@ -11,9 +11,19 @@
     {
       "id": "FixVanillaGameBugs",
       "label": "Fix Vanilla Game Bugs",
-      "description": "Keeps a brand-new family if the game is closed without quitting (in the original game the last save was from before the adoption until its next autosave, every 10 minutes). In the Power Failure event, choosing to keep the food now says the food was not ok when people really get sick (the original game always said it was fine). An age set by a cheat no longer becomes the Oldest Villager record: the record only rises when a villager ages into it. A family with a dog is now offered the Pet Turtle in the store (the original game checked for a dog instead of a turtle, so with a dog the turtle never came, and with a turtle it still did). Each outfit bought keeps its own picture in the tray and puts on that outfit (in the original game every Male Outfit, or every Female Outfit, in the tray showed and put on the last one bought); the pictures are kept beside each save, so old saves load as before. The Bank no longer closes the game for a family with $0.42 or less whose members earn no pay (the original game's Next 7 Days chart divided by zero): its bars are drawn empty, and every other chart is drawn as before.",
+      "description": "Keeps a brand-new family if the game is closed without quitting (in the original game the last save was from before the adoption until its next autosave, every 10 minutes). In the Power Failure event, choosing to keep the food now says the food was not ok when people really get sick (the original game always said it was fine). An age set by a cheat no longer becomes the Oldest Villager record: the record only rises when a villager ages into it. A family with a dog is now offered the Pet Turtle in the store (the original game checked for a dog instead of a turtle, so with a dog the turtle never came, and with a turtle it still did). Each outfit bought keeps its own picture in the tray and puts on that outfit (in the original game every Male Outfit, or every Female Outfit, in the tray showed and put on the last one bought); the pictures are kept beside each save, so old saves load as before. The Bank no longer closes the game for a family with $0.42 or less whose members earn no pay (the original game's Next 7 Days chart divided by zero): its bars are drawn empty, and every other chart is drawn as before. A maximized or full screen game window that comes back from the taskbar or an alt-tab no longer shows a frozen picture while the game plays on behind it (the game's own SDL2.dll, version 2.0.3, never told its drawing that such a window was back; un-maximizing the window was the only way out). The mouse now works in full screen and in a window bigger than the game's own 800x600 picture (maximized or dragged larger): the original game read the pointer in the window's pixels instead of its picture's, so its pointer ran ahead of the hand, the right and bottom of the picture could not be reached and clicks landed on the wrong things; a window of the game's own size is unchanged. Both are not yet seen in a running game. Installs two small DLLs, vf1winrestore.dll and vf1fsmouse.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes them. **Needs no other patch.**",
       "default": true,
-      "category": "main"
+      "category": "main",
+      "files": [
+        {
+          "source": "vf1winrestore.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1winrestore.dll"
+        },
+        {
+          "source": "vf1fsmouse.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1fsmouse.dll"
+        }
+      ]
     },
     {
       "id": "OlderVillagerMortalityCurve",
@@ -45,13 +55,29 @@
     {
       "id": "FamilyHistory",
       "label": "Family History Log",
-      "description": "Writes a Family History log of every family event, as it happens, in the Virtual Villagers Fun Patcher's record layout and the game's own words: conceptions, births (twins and triplets, with both parents), deaths with their cause and age, marriages and remarriages (the current spouse, the earlier one and why they left), Divorce Spouse, everyone who joins (Adopt Outside Child, The Little Visitor, Spawn Child, Adopt New Person) or leaves home (college, Boarding School, The Talent Scout), Next Generation and its heir, a new family, Start Over, Evict Family, Roll the Dice, and every Random Event as an Email Event or a Popup Event by the subject line or title the player sees. The Family Tree Maker reads it for what the save forgets. Each save slot has its own log beside the save (Virtual Families 1 Patcher\\Save N\\Logs\\Family History). A family that already exists gets what its Family Tree holds, marked \"backfilled, no date\", once. A new family or Start Over clears that slot's folder (a Backups folder in it is kept). The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1logs.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
+      "description": "Writes a Family History log of every family event, as it happens, in the Virtual Villagers Fun Patcher's record layout and the game's own words: conceptions, births (twins and triplets, with both parents), deaths with their cause and age, marriages and remarriages (the current spouse, the earlier one and why they left), Divorce Spouse, everyone who joins (Adopt Outside Child, The Little Visitor, Spawn Child, Adopt New Person) or leaves home (college, Boarding School, The Talent Scout), Next Generation and its heir, a new family, Start Over, Evict Family, Roll the Dice, Pick an Event, and every Random Event as an Email Event or a Popup Event by the subject line or title the player sees. The Family Tree Maker reads it for what the save forgets. Each save slot has its own log beside the save (Virtual Families 1 Patcher\\Save N\\Logs\\Family History). A family that already exists gets what its Family Tree holds, marked \"backfilled, no date\", once. A new family or Start Over clears that slot's folder (a Backups folder in it is kept). The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1logs.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
       "default": true,
       "category": "main",
       "files": [
         {
           "source": "vf1logs.dll",
           "target": "Virtual Families 1 Patcher Files/vf1logs.dll"
+        }
+      ]
+    },
+    {
+      "id": "FamilyStatistics",
+      "label": "Family Statistics",
+      "description": "Writes a Family Statistics file for each family, at every save of the game: a plain text file beside the save (Virtual Families 1 Patcher\\Save N\\Statistics\\Family Statistics.txt). It shows the family members at home now, the oldest of them and the current generation, and counts from the family's own Family History log: generations begun, babies conceived, babies born (single births, twins and triplets), marriages (remarriages and same-sex marriages), divorces, who joined the family and how, who left home and why, deaths by cause, the oldest age at death, family members revived, Random Events (Email Events and Popup Events), Roll the Dice and Pick an Event. Each row counts exactly what it says; events from before the Family History log began are not in the log, so they are not counted. The statistics belong to the family, not to the save slot: a new family in the same slot gets new statistics, and the old file is kept beside it, never deleted; anyone the families share means it is the same family. A file open in another program is never replaced. The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1stats.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
+      "default": true,
+      "category": "main",
+      "requires": [
+        "FamilyHistory"
+      ],
+      "files": [
+        {
+          "source": "vf1stats.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1stats.dll"
         }
       ]
     },
@@ -65,6 +91,19 @@
         {
           "source": "vf1revive.dll",
           "target": "Virtual Families 1 Patcher Files/vf1revive.dll"
+        }
+      ]
+    },
+    {
+      "id": "LastNames",
+      "label": "Family Members Have Last Names",
+      "description": "Family members get a last name after their first name, as the Virtual Villagers Fun Patcher's villagers do. The founder of a family (a new family, a family after Evict Family, Adopt New Person) takes the family's name, the name typed for the family. A baby takes a parent's last name by the family's rule, chosen in the Tools tab's Last Names window: from the father (the default), from the mother, 50:50, or a random one of the last names the family has ever used. A family member can also have a rule of their own for their children, which always wins over the family's: the same four, or a random last name from the list, a fresh draw for each child, twins and triplets too. When both parents have a rule of their own and they disagree, a coin toss for each child picks whose. From the father and From the mother never give the other parent's: a parent with no last name gives none (a father the game does not know leaves the mother's). A married-in spouse, and anyone else who joins (The Little Visitor, Adopt Outside Child), arrives with a last name drawn at random from the list: the owner's 101 last names and the Virtual Villagers games' 50, every name that fits equally likely. A name the player types with a last name already in it (more than one word) is kept as it is. A last name is added only when the whole name fits: the 18 letters the game keeps of a name (its Details screen would cut a longer one), or up to 1,200 bytes with Render Unicode with In-Game Fonts or Use Unicode Font on (the save then keeps a short form and the Names file the whole name). The Last Names window also gives any living family member a last name, or changes it, in the save and in every Family History log, with a backup first. The rules and the last names the family has used are kept in a small file beside each save (the Virtual Families 1 Patcher Data\\Last Names folder), which Copy, Move and Delete Player Slot and Back Up Saves carry; a new family in the slot starts with a new one (the earlier family's is kept beside it); the last name is part of the name the game saves, so it stays even if this patch is later turned off. Only people named from now on get one: the family members who already have names keep them until you change them in the Last Names window. The game's random numbers are never used for the draws. Not yet tested in a running game. Installs its own small DLL, vf1last.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it. **Needs no other patch; the Family History Log writes each name with its last name, and long last names need Render Unicode with In-Game Fonts or Use Unicode Font.**",
+      "default": true,
+      "category": "main",
+      "files": [
+        {
+          "source": "vf1last.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1last.dll"
         }
       ]
     },
@@ -356,6 +395,19 @@
       ]
     },
     {
+      "id": "KeepGameLog",
+      "label": "Keep the Game's Own Log (ldwLog.txt)",
+      "description": "Keeps the game's own log, ldwLog.txt in the save folder (Documents\\LDW\\<game name>), which the original game erases every time it starts and only writes when it closes cleanly. Every run's lines are kept, each start is marked \"---- Game started ----\", and every line is written at once, so it can be read while the game runs and survives a crash. A line the game repeats is written once a minute with how many times it repeated, at most 1,000 lines a minute are written, and a log that reaches 4 MB is kept as \"ldwLog <n>.txt\" and a new one started; nothing is ever deleted. The game writes only problems there: a missing picture, sound or font, a damaged string table, or its clock running ahead. No game value or save is changed. Not yet tested in a running game. Installs its own small DLL, vf1gamelog.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
+      "default": true,
+      "category": "main",
+      "files": [
+        {
+          "source": "vf1gamelog.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1gamelog.dll"
+        }
+      ]
+    },
+    {
       "id": "AllowOlderPregnancies",
       "label": "Allow Older Pregnancies",
       "description": "Optional patch: preserves normal fertility behavior below age 50, then allows a small pregnancy chance when either parent is 50 or older. The older parent caps the chance from 10.0% at age 50 down to a permanent 0.1% floor at age 69+. Failed attempts involving an age-50+ parent do not start the stock try-for-baby cooldown. The stock Next Generation flow also becomes available when the oldest living person reaches age 60, provided there is a surviving child.",
@@ -379,7 +431,7 @@
     {
       "id": "CheatUpgrades",
       "label": "Cheat Upgrades",
-      "description": "Adds the Upgrades button's cheat pages: money, food, interest rate, villager cheats (health, cures, happiness, energy, fed, Add Running Like, Set Age to 18, appearance), store price multipliers, achievements and collections, house and yard mess, time controls (pause; Slow, Normal and Fast as in Virtual Villagers, plus 5x and 10x), and the Family page (same-sex marriage, candidate reroll, divorce, pregnancy one-shots, spawn child in house, spawn outside child in house, Adopt New Person after a game over, Evict Family). **Force Successful Pregnancy, the Clothing and Hairstyles page and Anti-Spam Software Ownership also need Free and Guaranteed Cheats.**",
+      "description": "Adds the Upgrades button's cheat pages: money, food, interest rate, villager cheats (health, cures, happiness, energy, fed, Add Running Like, Set Age to 18, appearance), store price multipliers, achievements and collections, house and yard mess, time controls (pause; Slow, Normal and Fast as in Virtual Villagers, plus 5x and 10x), and the Family page (same-sex marriage, candidate reroll, divorce, pregnancy one-shots, spawn child in house, spawn outside child in house, Adopt New Person after a game over, Evict Family), and the Story / Cheat Upgrades page: buttons to the story pages (Pick an Event, Roll the Dice, Revive a Family Member, Family, Services, money and food, Villager Cheats) and one family member's exact age (0 to 100,000,000 years), health (1-100), happiness, energy (0-100) and Fed (0-99); a grown-up made a child, a child made older than 18 or an age past the game's oldest asks \"do this at your own risk\" first. **Force Successful Pregnancy, the Clothing and Hairstyles page and Anti-Spam Software Ownership also need Free and Guaranteed Cheats.**",
       "default": false,
       "category": "optional"
     },
@@ -393,7 +445,7 @@
     {
       "id": "FreeAndGuaranteedCheats",
       "label": "Free and Guaranteed Cheats",
-      "description": "Cheats that give something for nothing or never fail: Force Successful Pregnancy (Family page), the Clothing and Hairstyles page (gives any outfit or hairstyle free), Anti-Spam Software Ownership (Store Cheats), the Flea Market's Get for free, and every paid item free: the Services page (Time Warp, Adoption Services, Boarding School, Systematic Desensitization, Psychotherapy, Higher Learning Classes, Advanced Career Training, Career Change) and Roll the Dice. While it is off their buttons are hidden and the paid items cost their prices. **Each one also needs its own page: Cheat Upgrades for Force Successful Pregnancy, Clothing and Hairstyles and Anti-Spam; Flea Market for Get for free; Add visible mobile version purchases for the Services page; Roll the Dice for Roll the Dice.**",
+      "description": "Cheats that give something for nothing or never fail: Force Successful Pregnancy (Family page), the Clothing and Hairstyles page (gives any outfit or hairstyle free), Anti-Spam Software Ownership (Store Cheats), the Flea Market's Get for free, and every paid item free: the Services page (Time Warp, Adoption Services, Boarding School, Systematic Desensitization, Psychotherapy, Higher Learning Classes, Advanced Career Training, Career Change), Roll the Dice and Pick an Event. While it is off their buttons are hidden and the paid items cost their prices. **Each one also needs its own page: Cheat Upgrades for Force Successful Pregnancy, Clothing and Hairstyles and Anti-Spam; Flea Market for Get for free; Add visible mobile version purchases for the Services page; Roll the Dice and Pick an Event for themselves.**",
       "default": false,
       "category": "optional"
     },
@@ -415,6 +467,13 @@
       "id": "RollTheDice",
       "label": "Roll the Dice",
       "description": "$2,000, Virtual Families 2's price: a Popup Event happens right away. Free with Free and Guaranteed Cheats.",
+      "default": true,
+      "category": "optional"
+    },
+    {
+      "id": "PickAnEvent",
+      "label": "Pick an Event",
+      "description": "On the Upgrades menu: pick any of the game's 71 Random Events (its Email Events and Popup Events, by the game's own titles, as the Family History log names them) and it happens as soon as the store closes, through the game's own event code, for $2,000, Roll the Dice's price. Free with Free and Guaranteed Cheats. An event that can't happen right now (for example The Little Visitor with no room for another child) does not happen, and the money is given back; no event is ever forced past the game's own rules for it. Written to the Family History log as a \"Pick an Event\" record when the Family History Log is on.",
       "default": true,
       "category": "optional"
     },
@@ -676,6 +735,76 @@
       "description": "Varies the caption shown for a villager's action, using the Virtual Families 2 patcher's own captions: Watching TV, Reading, Browsing the web, Playing video games, Playing a board game, Doing homework and taking an online test, the sandbox, watering the flower boxes, Taking a nap (dreams), Needs to sit down, Enjoying the patio, the pool, Taking a shower, Getting a drink, Looking for snacks, Preparing a meal, Heating up some food, Making coffee and lattes, washing and grooming at the bathroom sink, stargazing, career work at the computer, kitchen and workshop, and \"Having private adult romantic time\" for a couple that cannot conceive. Age-appropriate, as in VF2: online shopping from 13, social media, teen games and teen homework from 14, child pool games and homework for younger villagers, bath toys for children and spa days from 14, jewelry for girls and women from 14. At the computer, browsing the web and playing video games are chosen 50:50, as in VF2: a villager dropped on the computer flips a coin, and a villager choosing by itself picks the two equally often while using the computer as often as in the original game (nothing in the save is changed). Apart from that, the behaviors, their chances and career progression are not changed.",
       "default": true,
       "category": "optional"
+    },
+    {
+      "id": "PricesMultiplier",
+      "label": "0.1-10x Prices",
+      "description": "Every store price (tray items, groceries, outfits and the house upgrades) and every price the Upgrades menu charges (Roll the Dice, Pick an Event, the Flea Market page, the Special Upgrades, the Services and Bring Back to Life) times the slider's number, 0.1x to 10x (1x is the normal price). Set its number with its Settings... button; at 1x it changes nothing. It multiplies on top of the Health Plan and Food Club discounts, the Store Cheats' 2x, 5x and 100x prices and Advanced Career Training's price for the career level; each price is rounded to the nearest dollar and never goes below $1, and what Free and Guaranteed Cheats makes free stays free. Owner's Defaults: 2x.",
+      "default": false,
+      "category": "sliders"
+    },
+    {
+      "id": "SicknessMultiplier",
+      "label": "0.1-10x Sickness Speed",
+      "description": "How often a healthy family member falls ill (a symptom or an infection), times the slider's number, 0.1x to 10x. Set its number with its Settings... button; at 1x it changes nothing. The game checks every 3 age units: 1 in 100 normally, 1 in 40 with someone sick at home, a little less with 3 or 4 food groups; at 2x that is twice as often. How long an illness lasts, how it gets worse and the cures are unchanged. Owner's Defaults: 2x.",
+      "default": false,
+      "category": "sliders"
+    },
+    {
+      "id": "FoodEatenMultiplier",
+      "label": "0.1-10x Food Eaten",
+      "description": "The food each meal takes from the kitchen, times the slider's number, 0.1x to 10x: the 3 food a hungry family member eats, the 3 more wasted while the kitchen holds 1,000 or more, and a meal a family member goes to eat on their own. Set its number with its Settings... button; at 1x it changes nothing. A fraction is made up on average (3 at 0.5x: 1 or 2). How full a meal makes someone is unchanged. Owner's Defaults: 2x.",
+      "default": false,
+      "category": "sliders"
+    },
+    {
+      "id": "CareerProgressMultiplier",
+      "label": "0.1-10x Career Progress Speed",
+      "description": "The career progress each successful work session brings, times the slider's number, 0.1x to 10x, so promotions come that many times as fast (or as slowly). Set its number with its Settings... button; at 1x it changes nothing. Award events, Professional Career Training and Advanced Career Training still promote at once. Owner's Defaults: 1x (the normal game).",
+      "default": false,
+      "category": "sliders"
+    },
+    {
+      "id": "SalaryMultiplier",
+      "label": "0.1-10x Salary Payouts",
+      "description": "Every salary payment times the slider's number, 0.1x to 10x, at every career level: the pay every 3 age units and the pay for a successful work session. Set its number with its Settings... button; at 1x it changes nothing. Owner's Defaults: 0.5x.",
+      "default": false,
+      "category": "sliders"
+    },
+    {
+      "id": "BankInterestRate",
+      "label": "1-11% Bank Interest Rate",
+      "description": "The family's bank interest rate, 1% to 11% a game day in whole percents (the normal game's is 10%), set with its Settings... button; at 10% it changes nothing. It is the rate a family has until it buys the Brokerage Account: the Brokerage Account still adds 2% each time it is bought, up to 11%, and buying it again at 11% drops the rate to 1%; a family that has bought it keeps its own rate. **The Brokerage Account needs Add visible mobile version purchases; the Cheat Upgrades interest rate (Cheat Upgrades) still overrides it while set.** Owner's Defaults: 1%.",
+      "default": false,
+      "category": "sliders"
+    },
+    {
+      "id": "FoodGainMultiplier",
+      "label": "0.1-10x Food Gained per Food Source",
+      "description": "The food every food source gives, times the slider's number, 0.1x to 10x: a grocery bag (150) or organics (250) put in the kitchen, the School Fund-raiser's 100, and the Food Club's daily 500 and its top-up of 60 (on top of the Food Club). Set its number with its Settings... button; at 1x it changes nothing. A fraction is made up on average. The Cheat Upgrades' + 100 and + 10,000 food buttons give that many times their food too; No Food, Max and Set food to set exactly the amount they say. Owner's Defaults: 1x.",
+      "default": false,
+      "category": "sliders"
+    },
+    {
+      "id": "AgeSpeedMultiplier",
+      "label": "0.1-10x Age Timer Speed",
+      "description": "Family members' age clock runs this many times as fast, 0.1x to 10x (normally one age unit every 10 real minutes at Normal speed: a year every 3 h 20 min). Set its number with its Settings... button; at 1x it changes nothing. In Virtual Families 1 everything counted in age units follows this one clock: growing up, pregnancy, old age, and the hunger, salary and sickness checks; time away while the game is closed counts the same way. Above 2x the game catches several units up at once, as it does after time away. Owner's Defaults: 1x.",
+      "default": false,
+      "category": "sliders"
+    },
+    {
+      "id": "PracticeSuccessMultiplier",
+      "label": "0.1-10x Skill/Career Practice Success",
+      "description": "Each work session's chance of success times the slider's number, 0.1x to 10x (normally 56% for a Beginner up to 100% for a Master); it never goes past always. More successes bring more career progress and more pay. Set its number with its Settings... button; at 1x it changes nothing. Virtual Families 1 has no other skills to practice. Owner's Defaults: 1x.",
+      "default": false,
+      "category": "sliders"
+    },
+    {
+      "id": "EventFrequencyMultiplier",
+      "label": "0.1-10x Event and Collectible Frequency",
+      "description": "Random Events (e-mail and popup) and yard collectibles come this many times as often, 0.1x to 10x: the wait between Random Events (1 game hour, the first 15 game minutes after a new family) is divided by it, and the chance of a collectible appearing is multiplied by it (on top of the Lucky Rock's double). Set its number with its Settings... button; at 1x it changes nothing. Roll the Dice and the house's messes are unchanged. Owner's Defaults: 1x.",
+      "default": false,
+      "category": "sliders"
     }
   ]
 }
