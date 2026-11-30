@@ -100,6 +100,8 @@ NOT_SHOWN = {
 # The same, in one file only (the same word may be shown elsewhere).
 NOT_SHOWN_IN = {
     # the keys of a slot's settings file
+    # the compiled file's first word and the placeholder the player types (custom_events.inc)
+    "custom_events.inc": {"VF1CE", "{name}"},
     "features.inc": {"BrokerageAccount", "FoodClub", "HealthPlan", "LuckyRock", "Maid", "Gardener", "PriceMultiplier",
                      "FoodClubLastDelivery", "SameSexMarriage", "RerollMarriageCandidates", "NextPregnancy",
                      "PatcherAchievements", "BankInterestPercent", "MaidNextVisit", "GardenerNextVisit"},

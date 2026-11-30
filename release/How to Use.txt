@@ -69,6 +69,18 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    happens as soon as the store closes, if it can happen
                    then (if not, nothing happens and the money is given
                    back).
+  Custom Events    $2,000: an event you wrote yourself (patch Custom
+                   Events). Write it in a .txt file in the Custom Events
+                   folder beside this file; the example file there (off)
+                   shows how. Click Enable/Disable Patches after each
+                   change. It happens as soon as the store closes; its text
+                   scrolls, so it is never cut. Custom events never change
+                   how often the game's own events come.
+  Content Filters  (patch Content Filters, off by default; tick the filters
+                   in its Settings... window) keep the ticked kinds of
+                   content out of the game's own events and your custom
+                   ones. Content Notes (on in Owner's Defaults only) start a
+                   custom event about a sensitive subject with a short note.
   Family           Enable Same-Sex Marriage; Allow Reroll of Marriage
                    Candidates (Reject shows another one); Force Marriage
                    Email; Divorce Spouse (spouse leaves; WARNING:
@@ -94,8 +106,9 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
   Guaranteed       or never fail: Force Successful Pregnancy, the Clothing and
   Cheats           Hairstyles page (any outfit or hairstyle, free), Anti-Spam
                    Software Ownership, the Flea Market's Get for free, and
-                   every Services item, Roll the Dice and Pick an Event for
-                   free. Each also needs its own page's patch.
+                   every Services item, Roll the Dice, Pick an Event and
+                   Custom Events for free. Each also needs its own page's
+                   patch.
 
 Money and food cheats do not count toward the money achievements.
 
@@ -272,9 +285,11 @@ How to patch
                            the Difficulty Sliders.
      Default Patches       the defaults: every patch except Cheat Upgrades,
                            Flea Market, Free and Guaranteed Cheats, Up to
-                           28 Children and the Difficulty Sliders.
+                           28 Children, Content Filters, Content Notes and
+                           the Difficulty Sliders.
      Owner's Defaults      the patcher owner's own choice: every patch except
-                           Up to 28 Children and Use Unicode Font
+                           Up to 28 Children, Content Filters and Use
+                           Unicode Font
                            (Render Unicode with In-Game Fonts is on), with
                            every Difficulty Slider ticked: 2x Prices, 2x
                            Sickness Speed, 2x Food Eaten, 0.5x Salary

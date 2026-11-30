@@ -50,6 +50,7 @@ from typing import Any, Callable
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vf1_sliders  # noqa: E402
+import vf1_custom_events  # noqa: E402
 
 
 VANILLA_EXE = "Virtual Families.exe"
@@ -905,6 +906,35 @@ def render_patcher_settings_ini(existing: bytes | None, values: dict[str, int], 
     return render_ini_section(render_settings_ini(existing, values), vf1_sliders.SECTION, sliders, SLIDERS_COMMENT)
 
 
+CONTENT_FILTERS_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: the Content Filters ticked in the patcher "
+                           "(1), used only while the Content Filters patch is on; Notes = Content Notes.")
+CUSTOM_EVENTS_REL = f"{PATCHER_FOLDER}/{vf1_custom_events.COMPILED_NAME}"
+
+
+def content_filter_choices(args: argparse.Namespace, existing: bytes | None) -> set[str]:
+    """The Content Filters ticked for this run: the ones given (the patcher window, or --content-filters F03,F21;
+    "none" for none), else the ones the modded folder's settings.ini already holds."""
+    given = getattr(args, "content_filters", None)
+    if given is None:
+        return vf1_custom_events.read_filters_ini(read_ini_section(existing, vf1_custom_events.FILTERS_SECTION))
+    if isinstance(given, str):
+        given = [] if given.strip().lower() in ("", "none") else given.split(",")
+    ids, bad = vf1_custom_events.parse_filter_ids(",".join(given))
+    if bad:
+        raise PatchError(f"Content Filters: unknown filter {', '.join(bad)} (F01 to F28).")
+    return set(ids)
+
+
+def custom_events_payload(args: argparse.Namespace, effective: set[str], filters: set[str]) -> tuple[bytes, list[str]]:
+    """Custom Events.dat from the Custom Events folder (--custom-events-dir, else the patcher's own), compiled with
+    the Content Filters (when that patch is on) and the Content Notes (when on)."""
+    folder = getattr(args, "custom_events_dir", None)
+    folder = Path(folder) if folder else vf1_custom_events.default_folder()
+    events = vf1_custom_events.load_folder(folder)
+    ticked = filters if "ContentFilters" in effective else set()
+    return vf1_custom_events.compile_events(events, ticked, "ContentNotes" in effective)
+
+
 def slider_choices(args: argparse.Namespace, existing: bytes | None) -> dict[str, int | float]:
     """Every Difficulty Slider's number for this run, by key: the one given (the window, or --<key>), else the one
     the modded folder's settings.ini already holds, else the slider's default (1x; the bank's 10%)."""
@@ -1286,8 +1316,18 @@ def apply_manifest(args: argparse.Namespace) -> int:
             ini_path = output_dir / SETTINGS_REL
             old_ini = ini_path.read_bytes() if ini_path.is_file() else None
             slider_numbers = slider_choices(args, old_ini)
-            writes[SETTINGS_REL] = render_patcher_settings_ini(old_ini, ini_values,
-                                                               vf1_sliders.ini_values(slider_numbers))
+            content_filters = content_filter_choices(args, old_ini)
+            writes[SETTINGS_REL] = render_ini_section(
+                render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
+                vf1_custom_events.FILTERS_SECTION,
+                vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
+                CONTENT_FILTERS_COMMENT)
+            if "CustomEvents" in effective:
+                writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
+                for line in custom_report:
+                    emit_progress(args, f"Custom Events: {line}")
+            else:
+                removes.append(CUSTOM_EVENTS_REL)
             for rel, data in list(writes.items()):
                 target = resolve_under(output_dir, rel)
                 if target.is_file() and target.read_bytes() == data:
@@ -1317,8 +1357,18 @@ def apply_manifest(args: argparse.Namespace) -> int:
             old_ini = old_ini_path.read_bytes() if old_ini_path.is_file() else None
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
             slider_numbers = slider_choices(args, old_ini)
-            writes[SETTINGS_REL] = render_patcher_settings_ini(old_ini, ini_values,
-                                                               vf1_sliders.ini_values(slider_numbers))
+            content_filters = content_filter_choices(args, old_ini)
+            writes[SETTINGS_REL] = render_ini_section(
+                render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
+                vf1_custom_events.FILTERS_SECTION,
+                vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
+                CONTENT_FILTERS_COMMENT)
+            if "CustomEvents" in effective:
+                writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
+                for line in custom_report:
+                    emit_progress(args, f"Custom Events: {line}")
+            else:
+                removes.append(CUSTOM_EVENTS_REL)
             writes[exe_name] = patched
             for setting in settings.values():
                 for f in setting.files:
@@ -1690,6 +1740,13 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         + ", ".join(f"{s.ini_key}=" for s in vf1_sliders.SLIDERS) + "),",
         "  0.1 to 10 (1 = the normal game; BankInterestRate a percent, 1 to 11, 10 = the normal game). The DLL",
         "  reads a number only while that slider's row is on; at 1 (or 10%) it changes nothing.",
+        f"  Section [{vf1_custom_events.FILTERS_SECTION}]: the Content Filters, one line per filter (F01=1 ticked .. "
+        "F28), and Notes (Content Notes);",
+        "  the DLL reads the filters only while Content Filters is on.",
+        f"- {CUSTOM_EVENTS_REL.replace('/', chr(92))}: only while Custom Events is on, the events of the patcher's "
+        "Custom Events folder",
+        "  that passed every check, compiled (UTF-8 text). Unticking Custom Events removes it. The player's own files",
+        "  in the Custom Events folder are only read.",
     ]
     for setting in settings.values():
         for f in setting.files:
@@ -1884,6 +1941,12 @@ def build_parser() -> argparse.ArgumentParser:
                                help=f"{slider.name.replace('%', '%%')} ({slider.setting_id}): {slider.meaning}. "
                                     f"{slider.range[0]} to {slider.range[-1]}"
                                     f"{'%%' if slider.percent else ''}, default {slider.default}.")
+    apply_cmd.add_argument("--content-filters", default=None, metavar="IDS",
+                           help="The Content Filters to tick (ContentFilters), comma-separated F01..F28, or none. "
+                                "Default: the ones the modded folder's settings.ini already holds.")
+    apply_cmd.add_argument("--custom-events-dir", default=None, metavar="FOLDER",
+                           help="The folder of Custom Events text files (CustomEvents). Default: the patcher's own "
+                                "Custom Events folder.")
     apply_cmd.set_defaults(func=apply_manifest)
 
     settings_cmd = sub.add_parser("settings", help="List the settings the manifest declares.")

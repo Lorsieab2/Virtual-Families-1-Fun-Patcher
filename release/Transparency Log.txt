@@ -54,6 +54,11 @@ In the modded game folder (default "Virtual Families - Modded"):
   Section [Sliders]: the Difficulty Sliders' numbers, one line per slider (Prices=, Sickness=, FoodEaten=, CareerProgress=, Salary=, BankInterestRate=, FoodGain=, AgeSpeed=, PracticeSuccess=, EventFrequency=),
   0.1 to 10 (1 = the normal game; BankInterestRate a percent, 1 to 11, 10 = the normal game). The DLL
   reads a number only while that slider's row is on; at 1 (or 10%) it changes nothing.
+  Section [ContentFilters]: the Content Filters, one line per filter (F01=1 ticked .. F28), and Notes (Content Notes);
+  the DLL reads the filters only while Content Filters is on.
+- Virtual Families 1 Patcher Files\Custom Events.dat: only while Custom Events is on, the events of the patcher's Custom Events folder
+  that passed every check, compiled (UTF-8 text). Unticking Custom Events removes it. The player's own files
+  in the Custom Events folder are only read.
 - Virtual Families 1 Patcher Files\vf1winrestore.dll: only while Fix Vanilla Game Bugs is on (from payload\vf1winrestore.dll).
 - Virtual Families 1 Patcher Files\vf1fsmouse.dll: only while Fix Vanilla Game Bugs is on (from payload\vf1fsmouse.dll).
 - Virtual Families 1 Patcher Files\vf1kids.dll: only while Up to 28 Children is on (from payload\vf1kids.dll).
@@ -345,6 +350,12 @@ Settings and defaults
   $2,000, Virtual Families 2's price: a Popup Event happens right away. Free with Free and Guaranteed Cheats.
 - PickAnEvent [on] (optional): Pick an Event
   On the Upgrades menu: pick any of the game's 71 Random Events (its Email Events and Popup Events, by the game's own titles, as the Family History log names them) and it happens as soon as the store closes, through the game's own event code, for $2,000, Roll the Dice's price. Free with Free and Guaranteed Cheats. An event that can't happen right now (for example The Little Visitor with no room for another child) does not happen, and the money is given back; no event is ever forced past the game's own rules for it. Written to the Family History log as a "Pick an Event" record when the Family History Log is on.
+- CustomEvents [on] (optional): Custom Events
+  On the Upgrades menu: Custom Events... plays an event you wrote yourself, in a plain text file in the patcher's Custom Events folder (beside How to Use.txt; the example file there, which is off, shows how). An event has a title, its text, up to 4 choices, random outcomes, and pages that branch, with effects the game's own Random Events already have: money, food, happiness, health, energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning. The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why. The picked event happens as soon as the store closes, for $2,000, Pick an Event's price (free with Free and Guaranteed Cheats). Its popups' text scrolls, so long text is never cut. A custom event happens only when you pick it: the game's own Random Events keep exactly their odds. An event that lowers health or sets the food to 0 asks "Do this at your own risk?" first, and health never goes below 1. Not yet tested in a running game.
+- ContentFilters [off] (optional): Content Filters
+  Keeps chosen kinds of content out of the Random Events: the Virtual Villagers Fun Patcher's 28 content filters (for example Fires, Serious disasters, Abandonment and orphanhood), ticked in this patch's Settings window. A game event whose own words touch a ticked filter no longer happens: up to 7 of the 71 do (The Earthquake, Allergy Season, The Power Failure, both Little Visitors and two old friends' e-mails), and Roll the Dice and Pick an Event leave them out too. A custom event that touches a ticked filter is left out, and a random outcome that alone touches one is dropped while the others keep their shares. **For custom events it works with Custom Events.** Off by default. Not yet tested in a running game.
+- ContentNotes [off] (optional): Content Notes
+  A custom event that may show a sensitive subject starts with a short note, for example "Content note: Bereavement" (the Virtual Villagers Fun Patcher's labels). It never gives away which outcome comes. No game event needs one, so the game's own text is unchanged. **Needs Custom Events.** On in Owner's Defaults only.
 - CustomMapImages [on] (optional): Custom Map/Game Images
   Replaces the standard house and some game images with customized ones. Credit to the original creators on LDWForums.
 - VF2Songs [on] (optional): VF1 + VF2 Songs

@@ -478,6 +478,27 @@
       "category": "optional"
     },
     {
+      "id": "CustomEvents",
+      "label": "Custom Events",
+      "description": "On the Upgrades menu: Custom Events... plays an event you wrote yourself, in a plain text file in the patcher's Custom Events folder (beside How to Use.txt; the example file there, which is off, shows how). An event has a title, its text, up to 4 choices, random outcomes, and pages that branch, with effects the game's own Random Events already have: money, food, happiness, health, energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning. The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why. The picked event happens as soon as the store closes, for $2,000, Pick an Event's price (free with Free and Guaranteed Cheats). Its popups' text scrolls, so long text is never cut. A custom event happens only when you pick it: the game's own Random Events keep exactly their odds. An event that lowers health or sets the food to 0 asks \"Do this at your own risk?\" first, and health never goes below 1. Not yet tested in a running game.",
+      "default": true,
+      "category": "optional"
+    },
+    {
+      "id": "ContentFilters",
+      "label": "Content Filters",
+      "description": "Keeps chosen kinds of content out of the Random Events: the Virtual Villagers Fun Patcher's 28 content filters (for example Fires, Serious disasters, Abandonment and orphanhood), ticked in this patch's Settings window. A game event whose own words touch a ticked filter no longer happens: up to 7 of the 71 do (The Earthquake, Allergy Season, The Power Failure, both Little Visitors and two old friends' e-mails), and Roll the Dice and Pick an Event leave them out too. A custom event that touches a ticked filter is left out, and a random outcome that alone touches one is dropped while the others keep their shares. **For custom events it works with Custom Events.** Off by default. Not yet tested in a running game.",
+      "default": false,
+      "category": "optional"
+    },
+    {
+      "id": "ContentNotes",
+      "label": "Content Notes",
+      "description": "A custom event that may show a sensitive subject starts with a short note, for example \"Content note: Bereavement\" (the Virtual Villagers Fun Patcher's labels). It never gives away which outcome comes. No game event needs one, so the game's own text is unchanged. **Needs Custom Events.** On in Owner's Defaults only.",
+      "default": false,
+      "category": "optional"
+    },
+    {
       "id": "CustomMapImages",
       "label": "Custom Map/Game Images",
       "description": "Replaces the standard house and some game images with customized ones. Credit to the original creators on LDWForums.",

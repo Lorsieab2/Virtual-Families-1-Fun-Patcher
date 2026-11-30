@@ -9,7 +9,7 @@ Needs build/vf1fun.dll (native/build.bat), patcher/stub.json
 release bundle: one folder, "Virtual-Families-1-Fun-Patcher-<version>", holding only what the player opens
 
   Launch_GUI.bat, Apply_<version>_Patcher.bat, How to Use.txt,
-  README-<version>-PATCHER.txt, Transparency Log.txt
+  README-<version>-PATCHER.txt, Transparency Log.txt, Custom Events/ (the example file, off)
 
 and one folder, "Virtual Families 1 Fun Patcher Files" (vf1_patcher.BUNDLE_FOLDER, as the Virtual Villagers
 patcher's "Virtual Villagers Fun Patcher Files"), holding the rest, which the two .bat files run from it:
@@ -114,6 +114,10 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
         f"README-{version}-PATCHER.txt": crlf(text("README-PATCHER.txt")),
         "Transparency Log.txt": crlf(vf1_patcher.transparency_log_text(manifest)),
     }
+    # Custom Events: the folder players write their own events in (vf1_custom_events.default_folder), with the one
+    # example file, which is off.
+    for path in sorted((ROOT / "release" / "Custom Events").glob("*.txt")):
+        entries[f"Custom Events/{path.name}"] = crlf(path.read_text(encoding="utf-8"))
     files: dict[str, bytes] = {     # the patcher's own files, in BUNDLE_FOLDER
         "manifest.json": (json.dumps(manifest, indent=2) + "\n").encode("utf-8"),
         "how_to_use.json": (ROOT / "patcher" / "how_to_use.json").read_bytes(),
