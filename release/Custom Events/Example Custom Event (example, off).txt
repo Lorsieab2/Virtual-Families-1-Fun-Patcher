@@ -1,0 +1,43 @@
+# EXAMPLE FILE - an example of the format only, and OFF ("Enabled: no").
+# It is not a story event. Copy this file, give the copy a new name, change "Enabled: no" to "Enabled: yes",
+# and write your own event. Then click Enable/Disable Patches in the patcher: it checks every file in this
+# "Custom Events" folder and puts the events it accepts in the game (Upgrades button > Custom Events...).
+#
+# Lines that start with # are notes for you; the patcher skips them.
+# A line that starts with a keyword and ":" (Event:, Text:, Choice:, Money: ...) is a keyword line.
+# Any other line (indented, or blank) carries on the Text: or Result: above it.
+#
+# Event: <title>               starts an event (at most 60 characters)
+# Enabled: yes | no            (yes if left out)
+# Content: F07, F23            the content filters your event touches (the patcher's Content Filters lists them)
+# Text: ...                    the first popup's words. {name} is the event's person's first name.
+# Choice: ...                  a button (up to 4). With no Choice:, the popup has one OK button.
+# Outcome: 3                   a random outcome of the Choice above, with its weight (3 is three times as
+#                              likely as 1). Leave it out for one sure outcome.
+# Content: F02                 (after Outcome:) a filter this outcome alone touches
+# Result: ...                  the outcome's own popup (optional)
+# Next: <page name>            the outcome then shows that page. Page: <name> starts a page, which has its
+#                              own Text: and Choice: lines. Pages may branch but never loop back.
+# Money: +50 / -20 / 5 to 50   money gained (minus: lost); "5 to 50" is a random amount
+# Food: +100 / -20 / set 0
+# Happiness: +20 everyone      also Health:, Energy:, Fed: (-100 to +100; "person" or "everyone")
+#                              Health never goes below 1. Lowering health asks "at your own risk" first.
+# Sick: allergies person       or: upset stomach
+# Cure: everyone               Promote: person (only someone with a career)
+# House mess: 5                Weeds: 5 (1 to 15)       Clean house: yes       Clean yard: yes
+
+Event: Example Event
+Example: yes
+Enabled: no
+Text: This is an example of a custom event. It shows how the file is written.
+    Pick a button to see what each one does.
+Choice: Take $10
+    Result: You take the $10.
+    Money: +10
+Choice: Flip a coin
+    Outcome: 1
+    Result: Heads: $20.
+    Money: +20
+    Outcome: 1
+    Result: Tails: nothing.
+Choice: No, thanks

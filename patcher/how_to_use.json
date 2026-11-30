@@ -123,6 +123,34 @@
       ]
     },
     {
+      "ids": ["CustomEvents"],
+      "guide": [
+        "Adds Custom Events to the Upgrades button: events you write yourself, played when you pick one.",
+        "Write them in plain text files in the Custom Events folder beside How to Use.txt. The example file there is off and shows how.",
+        "An event has its text, up to 4 choices, random outcomes and pages that branch, with money, food, happiness, health, sickness and the other effects the game's own events have.",
+        "Settings... shows every event found and what the patcher will do with it. Click Enable/Disable Patches after writing or changing one.",
+        "$2,000 each, like Pick an Event (free with Free and Guaranteed Cheats). Long text scrolls, never cut.",
+        "The game's own Random Events keep their odds: a custom event happens only when you pick it."
+      ]
+    },
+    {
+      "ids": ["ContentFilters"],
+      "guide": [
+        "Keeps kinds of content you choose out of the events: tick them in Settings... (28 filters, such as Fires or Serious disasters).",
+        "A game event that touches a ticked filter no longer happens; Settings... names the ones each filter keeps out.",
+        "A custom event that touches one is left out; an outcome that alone touches one is dropped.",
+        "Off by default."
+      ]
+    },
+    {
+      "ids": ["ContentNotes"],
+      "guide": [
+        "A custom event that may show a sensitive subject starts with a short note, such as \"Content note: Bereavement\".",
+        "It never says which outcome will come. Needs Custom Events.",
+        "On in Owner's Defaults only."
+      ]
+    },
+    {
       "ids": ["CustomMapImages"],
       "guide": [
         "Replaces the standard house and some game pictures with customized ones, made by the fans at LDWForums.",

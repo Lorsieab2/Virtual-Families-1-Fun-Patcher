@@ -1,0 +1,665 @@
+"""Custom Events and Content Filters (the next release; the owner ticked the Virtual Villagers Fun Patcher's Custom
+Island Events, content filters and notes, and Scrolling Popups for both Virtual Families games).
+
+CUSTOM EVENTS.  A player writes events in plain text files in the patcher's "Custom Events" folder (beside How to
+Use.txt).  The patcher checks them and compiles every enabled one into "Virtual Families 1 Patcher Files\\Custom
+Events.dat" in the modded game; vf1fun.dll lists them on the Upgrades menu ("Custom Events...") and plays the one
+picked as soon as the store closes, in a popup whose text scrolls (it is never cut).  As in the Virtual Villagers
+Fun Patcher's Custom Island Events, a custom event happens only when the player picks it: it is never part of the
+game's own random draw, so the 71 stock Random Events keep exactly their own odds (only the Event and Collectible
+Frequency slider changes how often those come).
+
+Every effect is one the game's own Random Events (or the patcher's proven cheats) already make: money (Tax Audit,
+Photo Contest ...), food (School Fund-raiser, Tiny White Box, The Trainer's "set to 0"), happiness, health, energy
+and fed (the Villager Cheats' own fields, kept within 0..100; health never below 1, so no event kills), a sickness
+(Allergy Season's allergies, the Power Failure's upset stomach), a cure (the Villager Cheats' cure), a career
+promotion (Professional Career Training), house mess (The Blowing Trash), weeds (The Free Lawn Service) and cleaning
+(Housekeeping and Landscaping Services).  Nothing else can be set.  "Risky" effects (lowering health, setting food
+to 0) are allowed, as the Virtual Villagers owner asked for Custom Island Events, behind a "Do this at your own
+risk" question in the game (Cancel is the default).
+
+THE FORMAT (the example file explains it to players too).  One file holds any number of events.  A line that starts
+with "#" is a note and is skipped.  A line that starts (indented or not) with one of the keywords below and ":" is a
+keyword line; every other line continues the text of the Text: or Result: above it (a blank line is a paragraph).
+
+    Event: <title>                 starts an event (the popup's title; at most 60 characters)
+    Enabled: yes | no              (default yes)
+    Example: yes                   marks the shipped example; it is never compiled while Enabled: no
+    Content: F07, F23              the content filters the event touches (F01..F28); see FILTERS
+    Text: <words>                  the first page's text ({name} is the event's person's first name)
+    Page: <name>                   starts another page, reached by an outcome's Next:
+    Choice: <button words>         a choice on the page (at most 4; none: one OK button)
+    Outcome: <weight>              a random outcome of the choice above (weight 1..1000; default one outcome)
+    Content: F02                   (after Outcome:) the filters this outcome alone touches
+    Result: <words>                the outcome's own page of text (optional)
+    Next: <page name>              the outcome then shows that page (branching; no loops)
+    Money: +50 | -20 | 5 to 50     money gained (negative: lost); "a to b" is a random amount
+    Food: +100 | -20 | 10 to 40 | set 0
+    Happiness: +20 [everyone | person]   (also Health:, Energy:, Fed:; default: person)
+    Sick: allergies | upset stomach [everyone | person]
+    Cure: everyone | person
+    Promote: everyone | person     (only those who have a career)
+    House mess: 5                  pieces of mess in the house (1..15)
+    Weeds: 5                       weeds in the yard (1..15)
+    Clean house: yes
+    Clean yard: yes
+
+CONTENT FILTERS.  The Virtual Villagers Fun Patcher's 28 filters (src/vv_event_content.py FILTERS, same ids and
+words).  A ticked filter keeps its content out: a custom event that touches it is left out (not compiled); a random
+outcome that alone touches it is dropped and the others keep their shares; when that leaves a choice with no outcome,
+the event is left out.  Unlike the Virtual Villagers patcher (whose filters touch only its new events), here they
+also apply to the game's own 71 Random Events, the owner's rule for this port: STOCK_EVENT_FILTERS tags the stock
+events whose own words touch a filter, and vf1fun.dll empties those events' entries of the event list at start, so
+neither the natural draw, Roll the Dice nor Pick an Event can show them.  A stock event can only be kept out whole
+(its choices are the game's own).
+
+CONTENT NOTES.  As the Virtual Villagers patcher's: an event that can still show content of a note label starts
+with "Content note: <labels>" (never which outcome comes).  No stock event's tags carry a note label, so the game's
+own text is never changed.
+"""
+from __future__ import annotations
+
+import re
+from dataclasses import dataclass, field
+from pathlib import Path
+
+FOLDER_NAME = "Custom Events"
+COMPILED_NAME = "Custom Events.dat"
+FILTERS_SECTION = "ContentFilters"
+FORMAT_LINE = "VF1CE\t1"
+
+# The Virtual Villagers Fun Patcher's content filters, word for word (src/vv_event_content.py FILTERS).
+FILTERS: dict[str, str] = {
+    "F01": "Child and baby deaths",
+    "F02": "Pregnancy loss, stillbirth and death in childbirth",
+    "F03": "All deaths in events",
+    "F04": "Disappearances",
+    "F05": "Grief and bereavement",
+    "F06": "Serious injury, permanent impairment and amputation",
+    "F07": "Burns, scars and lasting visible injuries",
+    "F08": "Serious illness and medical emergencies",
+    "F09": "Epidemics and contagion",
+    "F10": "Difficult births and premature babies",
+    "F11": "Severe emotional distress",
+    "F12": "Hopelessness",
+    "F13": "Unsettling and eerie scenes",
+    "F14": "Implied past abuse",
+    "F15": "Historical war, persecution, slavery and displacement",
+    "F16": "Bullying and social cruelty",
+    "F17": "Prejudice and discrimination as a subject",
+    "F18": "Children in danger",
+    "F19": "Abandonment and orphanhood",
+    "F20": "Hunger and poverty",
+    "F21": "Serious disasters",
+    "F22": "Deep water and drowning",
+    "F23": "Fires",
+    "F24": "Animal death and serious animal injury",
+    "F25": "Hunting and fishing",
+    "F26": "Creepy-crawlies (snakes, spiders, insects)",
+    "F27": "Lasting changes to a villager",
+    "F28": "Teen romance and intimacy",
+}
+FILTER_IDS = tuple(FILTERS)
+
+# The Virtual Villagers patcher's content notes (NOTE_LABELS), in its order, and the filters each one names.
+NOTE_LABELS: dict[str, tuple[str, ...]] = {
+    "Child death": ("F01",),
+    "Pregnancy loss": ("F02",),
+    "Bereavement": ("F03", "F05"),
+    "Serious injury": ("F06",),
+    "Disappearance": ("F04",),
+    "Historical suffering": ("F15",),
+    "Emotional distress": ("F11", "F12"),
+}
+NOTE_PREFIX = "Content note: "
+
+# The game's own Random Events whose own words touch a filter (event list index 1..71: the game's titles in
+# docs/game-mechanics/events_registry.tsv; the full texts were read from the vanilla executable's string table).
+# Every other stock event touches none.  An owner decision may add or remove any of these.
+STOCK_EVENT_FILTERS: dict[int, tuple[str, ...]] = {
+    17: ("F07", "F23"),   # "How've you been?" (Sam): "I fell down some stairs ... oh, and I caught on fire"
+    18: ("F16",),         # "Remember me?" (Jo): "I never liked your hair ... Good Riddance"
+    37: ("F21",),         # The Earthquake: "your house has suffered some damage"
+    40: ("F08",),         # Allergy Season: gives villagers a sickness (the sickness effect's filter, as in VV)
+    49: ("F19",),         # The Little Visitor (boy): "a little boy ... who appears to be abandoned"
+    50: ("F19",),         # The Little Visitor (girl): the same words
+    68: ("F08",),         # The Power Failure: "Take a chance" can give an upset stomach (the sickness effect)
+}
+STOCK_EVENT_COUNT = 71
+# Their titles, as the game shows them (the e-mails by their subject lines).
+STOCK_EVENT_TITLES = {17: "How've you been? (Sam)", 18: "Remember me?", 37: "The Earthquake", 40: "Allergy Season",
+                      49: "The Little Visitor (boy)", 50: "The Little Visitor (girl)", 68: "The Power Failure"}
+
+# Effects (the numbers vf1fun.dll's custom_events.inc reads).
+EFFECT_CODES = {
+    "money": 1, "food": 2, "food_set": 3, "happiness": 4, "health": 5, "energy": 6, "fed": 7, "sick": 8,
+    "cure": 9, "promote": 10, "house_mess": 11, "weeds": 12, "clean_house": 13, "clean_yard": 14,
+}
+TARGET_PERSON, TARGET_EVERYONE = 0, 1
+SYMPTOMS = {"upset stomach": 2, "allergies": 6}   # the Power Failure's and Allergy Season's SetSymptom numbers
+# The sickness effect carries F08 (as the Virtual Villagers patcher's EFFECT_FILTERS "sick").
+EFFECT_FILTERS = {"sick": ("F08",)}
+
+MAX_TITLE = 60
+MAX_CHOICE = 60
+MAX_TEXT = 20000
+MAX_CHOICES = 4
+MAX_OUTCOMES = 8
+MAX_EFFECTS = 16
+MAX_PAGES = 32
+MAX_EVENTS = 200
+MAX_MONEY = 1_000_000
+MAX_FOOD = 100_000
+MAX_WEIGHT = 1000
+MAX_MESS = 15
+
+KEYWORDS = ("event", "enabled", "example", "content", "text", "page", "choice", "outcome", "result", "next", "money",
+            "food", "happiness", "health", "energy", "fed", "sick", "cure", "promote", "house mess", "weeds",
+            "clean house", "clean yard")
+_KEY_LINE = re.compile(r"^([A-Za-z][A-Za-z ]*?)\s*:\s?(.*)$")
+
+
+@dataclass
+class Effect:
+    kind: str
+    a: int = 0
+    b: int = 0
+    target: int = TARGET_PERSON
+
+    @property
+    def risky(self) -> bool:
+        return (self.kind == "health" and self.a < 0) or (self.kind == "food_set" and self.a == 0)
+
+
+@dataclass
+class Outcome:
+    weight: int = 1
+    result: str = ""
+    next: str = ""
+    content: list[str] = field(default_factory=list)
+    effects: list[Effect] = field(default_factory=list)
+    line: int = 0
+
+
+@dataclass
+class Choice:
+    label: str
+    outcomes: list[Outcome] = field(default_factory=list)
+    line: int = 0
+
+
+@dataclass
+class Page:
+    name: str
+    text: str = ""
+    choices: list[Choice] = field(default_factory=list)
+    line: int = 0
+
+
+@dataclass
+class CustomEvent:
+    title: str
+    file: str = ""
+    line: int = 0
+    enabled: bool = True
+    example: bool = False
+    content: list[str] = field(default_factory=list)
+    pages: list[Page] = field(default_factory=list)
+    problems: list[str] = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        return not self.problems
+
+    @property
+    def risky(self) -> bool:
+        return any(e.risky for p in self.pages for c in p.choices for o in c.outcomes for e in o.effects)
+
+    def tags(self) -> set[str]:
+        """Every filter the event can touch (its own, its outcomes', and its effects')."""
+        out = set(self.content)
+        for p in self.pages:
+            for c in p.choices:
+                for o in c.outcomes:
+                    out |= outcome_tags(o)
+        return out
+
+
+def outcome_tags(o: Outcome) -> set[str]:
+    tags = set(o.content)
+    for e in o.effects:
+        tags |= set(EFFECT_FILTERS.get(e.kind, ()))
+    return tags
+
+
+# ---------------------------------------------------------------- parsing
+def _number(text: str) -> int | None:
+    t = text.strip().replace(",", "").replace("$", "")
+    if re.fullmatch(r"[+-]?\d+", t):
+        return int(t)
+    return None
+
+
+def _target(words: str) -> int | None:
+    w = words.strip().lower()
+    if w in ("", "person", "the person"):
+        return TARGET_PERSON
+    if w in ("everyone", "all", "everybody"):
+        return TARGET_EVERYONE
+    return None
+
+
+def _effect(key: str, value: str) -> tuple[Effect | None, str]:
+    """One effect line, or (None, the reason)."""
+    v = value.strip()
+    low = v.lower()
+    if key in ("money", "food"):
+        limit = MAX_MONEY if key == "money" else MAX_FOOD
+        if key == "food" and low.startswith("set"):
+            n = _number(low[3:])
+            if n is None or not 0 <= n <= limit:
+                return None, f"Food: set needs a number from 0 to {limit:,}"
+            return Effect("food_set", n), ""
+        m = re.fullmatch(r"([+-]?[\d,$]+)\s+to\s+([+-]?[\d,$]+)", low)
+        if m:
+            a, b = _number(m.group(1)), _number(m.group(2))
+        else:
+            a = b = _number(low)
+        if a is None or b is None:
+            return None, f"{key.capitalize()}: needs a number such as +50, -20 or 5 to 50"
+        if a > b:
+            a, b = b, a
+        if a < -limit or b > limit:
+            return None, f"{key.capitalize()}: the number must be from -{limit:,} to {limit:,}"
+        if a == 0 and b == 0:
+            return None, f"{key.capitalize()}: 0 changes nothing"
+        return Effect(key, a, b), ""
+    if key in ("happiness", "health", "energy", "fed"):
+        m = re.fullmatch(r"([+-]?\d+)\s*(.*)", low)
+        if not m:
+            return None, f"{key.capitalize()}: needs a number from -100 to +100, then everyone or person"
+        n, target = int(m.group(1)), _target(m.group(2))
+        if not -100 <= n <= 100 or n == 0:
+            return None, f"{key.capitalize()}: the number must be from -100 to +100 (not 0)"
+        if target is None:
+            return None, f"{key.capitalize()}: after the number write everyone or person"
+        return Effect(key, n, 0, target), ""
+    if key == "sick":
+        for name, symptom in SYMPTOMS.items():
+            if low.startswith(name):
+                target = _target(low[len(name):])
+                if target is None:
+                    break
+                return Effect("sick", symptom, 0, target), ""
+        return None, "Sick: write allergies or upset stomach, then everyone or person"
+    if key in ("cure", "promote"):
+        target = _target(low)
+        if target is None:
+            return None, f"{key.capitalize()}: write everyone or person"
+        return Effect(key, 0, 0, target), ""
+    if key in ("house mess", "weeds"):
+        n = _number(low)
+        if n is None or not 1 <= n <= MAX_MESS:
+            return None, f"{key.capitalize()}: needs a number from 1 to {MAX_MESS}"
+        return Effect(key.replace(" ", "_"), n), ""
+    if key in ("clean house", "clean yard"):
+        if low not in ("yes", ""):
+            return None, f"{key.capitalize()}: write yes"
+        return Effect(key.replace(" ", "_")), ""
+    return None, f"unknown effect {key}"
+
+
+def parse_filter_ids(value: str) -> tuple[list[str], list[str]]:
+    ids, bad = [], []
+    for part in re.split(r"[,;\s]+", value.strip()):
+        if not part:
+            continue
+        p = part.upper()
+        if re.fullmatch(r"F\d", p):
+            p = "F0" + p[1:]
+        (ids if p in FILTERS else bad).append(p if p in FILTERS else part)
+    return ids, bad
+
+
+def _yes(value: str) -> bool | None:
+    v = value.strip().lower()
+    return True if v in ("yes", "y", "on", "true", "1") else False if v in ("no", "n", "off", "false", "0") else None
+
+
+def parse(text: str, file: str = "") -> list[CustomEvent]:
+    """Every event in one file's text, each with its problems (an event with problems is never compiled)."""
+    events: list[CustomEvent] = []
+    ev: CustomEvent | None = None
+    page: Page | None = None
+    choice: Choice | None = None
+    outcome: Outcome | None = None
+    target: tuple[object, str] | None = None     # (object, attribute) the following text lines continue
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.rstrip()
+        if line.lstrip().startswith("#") and not (target and raw[:1] in " \t"):
+            continue
+        m = _KEY_LINE.match(line.strip())
+        key = m.group(1).strip().lower() if m else ""
+        if m and key in KEYWORDS:
+            value = m.group(2)
+            target = None
+            if key == "event":
+                ev = CustomEvent(value.strip(), file, number)
+                page = Page("start", line=number)
+                ev.pages.append(page)
+                choice = outcome = None
+                events.append(ev)
+                if not ev.title:
+                    ev.problems.append(f"line {number}: Event: needs a title")
+                elif len(ev.title) > MAX_TITLE:
+                    ev.problems.append(f"line {number}: the title is longer than {MAX_TITLE} characters")
+                continue
+            if ev is None:
+                continue        # lines before the first Event: (notes, the file's own help) are skipped
+            where = f"line {number}"
+            if key in ("enabled", "example"):
+                flag = _yes(value)
+                if flag is None:
+                    ev.problems.append(f"{where}: {key.capitalize()}: write yes or no")
+                elif key == "enabled":
+                    ev.enabled = flag
+                else:
+                    ev.example = flag
+            elif key == "content":
+                ids, bad = parse_filter_ids(value)
+                if bad:
+                    ev.problems.append(f"{where}: Content: unknown filter {', '.join(bad)} (F01 to F28)")
+                (outcome.content if outcome is not None else ev.content).extend(ids)
+            elif key == "text":
+                if page.text:
+                    ev.problems.append(f"{where}: this page already has a Text:")
+                page.text = value.strip()
+                target = (page, "text")
+            elif key == "page":
+                name = value.strip()
+                if not name:
+                    ev.problems.append(f"{where}: Page: needs a name")
+                elif any(p.name.lower() == name.lower() for p in ev.pages):
+                    ev.problems.append(f"{where}: there is already a page called {name}")
+                page = Page(name, line=number)
+                ev.pages.append(page)
+                choice = outcome = None
+            elif key == "choice":
+                label = value.strip()
+                if not label:
+                    ev.problems.append(f"{where}: Choice: needs the button's words")
+                elif len(label) > MAX_CHOICE:
+                    ev.problems.append(f"{where}: a choice is longer than {MAX_CHOICE} characters")
+                choice = Choice(label, line=number)
+                page.choices.append(choice)
+                outcome = None
+            elif key == "outcome":
+                choice = choice or _ok_choice(page, number)
+                weight = _number(value) if value.strip() else 1
+                if weight is None or not 1 <= weight <= MAX_WEIGHT:
+                    ev.problems.append(f"{where}: Outcome: the weight must be a whole number from 1 to {MAX_WEIGHT}")
+                    weight = 1
+                outcome = Outcome(weight, line=number)
+                choice.outcomes.append(outcome)
+            else:
+                choice = choice or _ok_choice(page, number)
+                if outcome is None:
+                    if choice.outcomes:
+                        outcome = choice.outcomes[-1]
+                    else:
+                        outcome = Outcome(line=number)
+                        choice.outcomes.append(outcome)
+                if key == "result":
+                    if outcome.result:
+                        ev.problems.append(f"{where}: this outcome already has a Result:")
+                    outcome.result = value.strip()
+                    target = (outcome, "result")
+                elif key == "next":
+                    if outcome.next:
+                        ev.problems.append(f"{where}: this outcome already has a Next:")
+                    outcome.next = value.strip()
+                else:
+                    effect, why = _effect(key, value)
+                    if effect is None:
+                        ev.problems.append(f"{where}: {why}")
+                    else:
+                        outcome.effects.append(effect)
+            continue
+        # A line that starts, not indented, like a keyword ("Mony: 5") is a mistyped keyword, even inside a text:
+        # a text line that really starts that way is written indented, as every continued line may be.
+        if m and line[:1] not in " \t" and ev is not None and (target is None or len(key.split()) <= 2):
+            ev.problems.append(f"line {number}: unknown line {m.group(1).strip()}: (a keyword is misspelt, or a "
+                               f"line of text: indent it)")
+            continue
+        if target is not None:
+            obj, attr = target
+            old = getattr(obj, attr)
+            words = line.strip()
+            if not words:           # a blank line: a new paragraph
+                new = old if not old or old.endswith("\n\n") else old.rstrip("\n") + "\n\n"
+            elif not old or old.endswith("\n"):
+                new = old + words
+            else:                   # the same paragraph: the popup wraps it
+                new = old + " " + words
+            setattr(obj, attr, new)
+        elif line.strip() and ev is not None:
+            ev.problems.append(f"line {number}: this line is not part of a Text: or Result: (indent it, or start it "
+                               f"with a keyword)")
+    for ev in events:
+        _check(ev)
+    return events
+
+
+def _ok_choice(page: Page, number: int) -> Choice:
+    """The one OK button of a page written without a Choice:."""
+    choice = Choice("", line=number)
+    page.choices.append(choice)
+    return choice
+
+
+def _check(ev: CustomEvent) -> None:
+    """Every rule a whole event must pass (problems are added to ev.problems)."""
+    for page in ev.pages:
+        page.text = page.text.strip("\n")
+        for c in page.choices:
+            for o in c.outcomes:
+                o.result = o.result.strip("\n")
+    names = {p.name.lower(): i for i, p in enumerate(ev.pages)}
+    if len(ev.pages) > MAX_PAGES:
+        ev.problems.append(f"more than {MAX_PAGES} pages")
+    for page in ev.pages:
+        where = "the first page" if page.name == "start" else f"page {page.name}"
+        if not page.text:
+            ev.problems.append(f"{where} has no Text:")
+        if len(page.text) > MAX_TEXT:
+            ev.problems.append(f"{where}: the text is longer than {MAX_TEXT:,} characters")
+        labelled = [c for c in page.choices if c.label]
+        if labelled and len(labelled) != len(page.choices):
+            ev.problems.append(f"{where}: an Outcome or effect comes before the page's first Choice:")
+        if len(page.choices) > MAX_CHOICES:
+            ev.problems.append(f"{where}: more than {MAX_CHOICES} choices")
+        for c in page.choices:
+            if c.label and not c.outcomes:
+                c.outcomes.append(Outcome(line=c.line))      # a choice with nothing written: it just closes
+            if len(c.outcomes) > MAX_OUTCOMES:
+                ev.problems.append(f"{where}: a choice has more than {MAX_OUTCOMES} outcomes")
+            for o in c.outcomes:
+                if len(o.effects) > MAX_EFFECTS:
+                    ev.problems.append(f"line {o.line}: more than {MAX_EFFECTS} effects in one outcome")
+                if len(o.result) > MAX_TEXT:
+                    ev.problems.append(f"line {o.line}: the result is longer than {MAX_TEXT:,} characters")
+                if o.next and o.next.lower() not in names:
+                    ev.problems.append(f"line {o.line}: Next: there is no page called {o.next}")
+                if o.next and o.next.lower() == "start":
+                    ev.problems.append(f"line {o.line}: Next: cannot go back to the first page")
+    if ev.problems:
+        return
+    # every page reachable, and no loop (the Virtual Villagers patcher's graphs are the same: a DAG)
+    edges = {i: sorted({names[o.next.lower()] for c in p.choices for o in c.outcomes if o.next})
+             for i, p in enumerate(ev.pages)}
+    state: dict[int, int] = {}
+
+    def visit(i: int, path: list[int]) -> None:
+        state[i] = 1
+        for j in edges[i]:
+            if state.get(j) == 1:
+                cyc = path[path.index(j):] + [j] if j in path else [i, j]
+                ev.problems.append("a loop of pages: " + " > ".join(ev.pages[k].name for k in cyc))
+            elif j not in state:
+                visit(j, path + [j])
+        state[i] = 2
+
+    visit(0, [0])
+    for i, p in enumerate(ev.pages):
+        if i not in state:
+            ev.problems.append(f"page {p.name} is never reached (no outcome's Next: names it)")
+
+
+def load_folder(folder: Path) -> list[CustomEvent]:
+    """Every event in every .txt file of the folder (sorted by file name), read as UTF-8."""
+    events: list[CustomEvent] = []
+    if not folder.is_dir():
+        return events
+    for path in sorted(folder.glob("*.txt"), key=lambda p: p.name.lower()):
+        try:
+            text = path.read_text(encoding="utf-8-sig")
+        except (OSError, UnicodeDecodeError) as exc:
+            bad = CustomEvent(path.stem, path.name)
+            bad.problems.append(f"the file could not be read as UTF-8 text ({exc.__class__.__name__})")
+            events.append(bad)
+            continue
+        events.extend(parse(text, path.name))
+    return events
+
+
+# ---------------------------------------------------------------- filters and notes
+@dataclass
+class Prepared:
+    """An event as it would be compiled under the ticked filters: None when the filters keep it out."""
+    event: CustomEvent | None
+    reason: str = ""
+
+
+def apply_filters(ev: CustomEvent, ticked: set[str]) -> Prepared:
+    """The event with every outcome the ticked filters drop removed (and the pages only they reached), or the reason
+    it is kept out."""
+    if not ticked:
+        return Prepared(ev)
+    hit = set(ev.content) & ticked
+    if hit:
+        return Prepared(None, "content filters " + ", ".join(sorted(hit)))
+    import copy
+    out = copy.deepcopy(ev)
+    for page in out.pages:
+        for c in page.choices:
+            kept = [o for o in c.outcomes if not (outcome_tags(o) & ticked)]
+            if not kept:
+                hits = sorted(set().union(*(outcome_tags(o) & ticked for o in c.outcomes)))
+                return Prepared(None, "content filters " + ", ".join(hits) + " (every outcome of a choice)")
+            c.outcomes = kept
+    # drop pages no longer reached
+    names = {p.name.lower(): p for p in out.pages}
+    reached, todo = {"start"}, ["start"]
+    while todo:
+        p = names[todo.pop()]
+        for c in p.choices:
+            for o in c.outcomes:
+                n = o.next.lower()
+                if n and n not in reached:
+                    reached.add(n)
+                    todo.append(n)
+    out.pages = [p for p in out.pages if p.name.lower() in reached]
+    return Prepared(out)
+
+
+def note_labels(ev: CustomEvent) -> list[str]:
+    tags = ev.tags()
+    return [label for label, ids in NOTE_LABELS.items() if tags & set(ids)]
+
+
+def stock_events_kept_out(ticked: set[str]) -> list[int]:
+    return sorted(i for i, tags in STOCK_EVENT_FILTERS.items() if set(tags) & ticked)
+
+
+def filters_mask(ticked: set[str]) -> int:
+    """The ticked filters as bits (F01 = bit 0), as vf1fun.dll reads them."""
+    return sum(1 << FILTER_IDS.index(f) for f in ticked if f in FILTERS)
+
+
+def stock_masks() -> list[int]:
+    """Each stock event's filters as bits, index 0..71 (0 unused), as custom_events.inc's kStockEventFilters."""
+    return [filters_mask(set(STOCK_EVENT_FILTERS.get(i, ()))) for i in range(STOCK_EVENT_COUNT + 1)]
+
+
+def filters_ini_values(ticked: set[str], notes: bool) -> dict[str, str]:
+    """settings.ini's [ContentFilters]: one line per filter (1 ticked), and Notes."""
+    values = {f: "1" if f in ticked else "0" for f in FILTER_IDS}
+    values["Notes"] = "1" if notes else "0"
+    return values
+
+
+def read_filters_ini(values: dict[str, str]) -> set[str]:
+    return {f for f in FILTER_IDS if str(values.get(f, "0")).strip() == "1"}
+
+
+# ---------------------------------------------------------------- compiling
+def _esc(s: str) -> str:
+    return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\r", "").replace("\n", "\\n")
+
+
+def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), notes: bool = False) -> tuple[bytes, list[str]]:
+    """The .dat vf1fun.dll reads, and one line per event saying what happened to it.
+
+    Lines (UTF-8, tab-separated, "\\n" "\\t" "\\\\" escaped):
+        VF1CE 1
+        E <title> <risky 0/1> <page count>                       an event
+        P <text>                                                 its pages, in order (page 0 first)
+        C <label> <outcome count>                                the page's choices ("" = one OK button)
+        O <weight> <next page or -1> <effect count> <result>     a choice's outcomes
+        X <code> <a> <b> <target>                                an outcome's effects
+    """
+    report: list[str] = []
+    lines = [FORMAT_LINE]
+    count = 0
+    for ev in events:
+        label = f"{ev.file}: {ev.title or '(no title)'}"
+        if not ev.ok:
+            report.append(f"{label}: NOT USED, " + "; ".join(ev.problems))
+            continue
+        if not ev.enabled:
+            report.append(f"{label}: off (Enabled: no)")
+            continue
+        prepared = apply_filters(ev, set(ticked))
+        if prepared.event is None:
+            report.append(f"{label}: kept out by your {prepared.reason}")
+            continue
+        if count >= MAX_EVENTS:
+            report.append(f"{label}: NOT USED, more than {MAX_EVENTS} events")
+            continue
+        e = prepared.event
+        index = {p.name.lower(): i for i, p in enumerate(e.pages)}
+        lines.append("\t".join(("E", _esc(e.title), "1" if e.risky else "0", str(len(e.pages)))))
+        labels = note_labels(e) if notes else []
+        for i, p in enumerate(e.pages):
+            text = p.text
+            if i == 0 and labels:
+                text = NOTE_PREFIX + ", ".join(labels) + "\n\n" + text
+            lines.append("P\t" + _esc(text) + "\t" + str(len(p.choices)))
+            for c in p.choices:
+                lines.append("\t".join(("C", _esc(c.label), str(len(c.outcomes)))))
+                for o in c.outcomes:
+                    nxt = index[o.next.lower()] if o.next else -1
+                    lines.append("\t".join(("O", str(o.weight), str(nxt), str(len(o.effects)), _esc(o.result))))
+                    for x in o.effects:
+                        lines.append("\t".join(("X", str(EFFECT_CODES[x.kind]), str(x.a), str(x.b), str(x.target))))
+        count += 1
+        report.append(f"{label}: ready" + (" (asks 'at your own risk' first)" if e.risky else ""))
+    return ("\r\n".join(lines) + "\r\n").encode("utf-8"), report
+
+
+def default_folder(patcher_dir: Path | None = None) -> Path:
+    """The patcher's "Custom Events" folder: beside How to Use.txt in a release (the bundle folder's parent), else
+    the repository's release/Custom Events."""
+    here = (patcher_dir or Path(__file__).resolve().parent)
+    bundled = here.parent / FOLDER_NAME
+    return bundled if bundled.is_dir() else here.parent / "release" / FOLDER_NAME

@@ -154,7 +154,8 @@ DEFAULTS = {
     "KeepGameLog": True,
     "AllowOlderPregnancies": True, "ClampMoneyAndFood": True,
     "SpecialUpgrades": True, "CheatUpgrades": False, "FleaMarket": False, "FreeAndGuaranteedCheats": False,
-    "StoreRefreshKey": True, "CopyPasteInTextBoxes": True, "RollTheDice": True, "PickAnEvent": True, "CustomMapImages": True, "VF2Songs": True,
+    "StoreRefreshKey": True, "CopyPasteInTextBoxes": True, "RollTheDice": True, "PickAnEvent": True, "CustomEvents": True, "ContentFilters": False, "ContentNotes": False,
+    "CustomMapImages": True, "VF2Songs": True,
     "GlowingCollectables": True, "BehaviorLabelVariants": True,
     # The Difficulty Sliders (the owner, 2026-11-29): off for players, ticked by Owner's Defaults.
     "PricesMultiplier": False, "SicknessMultiplier": False, "FoodEatenMultiplier": False,
@@ -171,10 +172,10 @@ def test_each_preset_ticks_exactly_its_set(app):
     app.clear_all_settings()                                             # Deselect All Patches
     assert app.selected_settings() == set()
     app.select_owners_defaults()                                         # Owner's Defaults
-    assert app.selected_settings() == everything - {"UpTo28Children", "UseUnicodeFont"}
+    assert app.selected_settings() == everything - {"UpTo28Children", "UseUnicodeFont", "ContentFilters"}
     assert {"CheatUpgrades", "FreeAndGuaranteedCheats", "FleaMarket", "RenderUnicodeInGameFonts"} <= \
         app.selected_settings()
-    assert gui.OWNERS_DEFAULT_OFF_SETTING_IDS == frozenset({"UpTo28Children", "UseUnicodeFont"})
+    assert gui.OWNERS_DEFAULT_OFF_SETTING_IDS == frozenset({"UpTo28Children", "UseUnicodeFont", "ContentFilters"})
     assert gui.OWNERS_DEFAULT_PREFERRED_IDS == frozenset({"RenderUnicodeInGameFonts"})
     app.select_all_settings()                                            # Select All Patches: no Experimental
     assert app.selected_settings() == everything - {"UpTo28Children", "UseUnicodeFont"} - SLIDER_ROWS
@@ -457,3 +458,25 @@ def _walk(widget):
         yield child
         yield from _walk(child)
 
+
+def test_content_filters_window_ticks_saves_and_reaches_the_apply(app, tmp_path):
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    dialog = app.open_content_filter_settings()
+    assert app.open_content_filter_settings() is dialog          # a second click brings it forward
+    app.content_filter_vars["F21"].set(True)
+    app._save_content_filters()
+    assert gui.load_content_filter_settings(tmp_path / "local.json") == {"F21"}
+    args = gui.build_apply_namespace(game_dir="g", manifest=str(MANIFEST), settings=app.settings,
+                                     selected_settings={"ContentFilters"}, content_filters=app.content_filters())
+    assert args.content_filters == ["F21"] and args.custom_events_dir is None
+    dialog.destroy()
+
+
+def test_custom_events_window_lists_what_the_patcher_will_do(app):
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    dialog = app.open_custom_events_window()
+    text = dialog.report_box.get("1.0", "end")
+    assert "Example Custom Event (example, off).txt: Example Event: off (Enabled: no)" in text
+    dialog.destroy()
