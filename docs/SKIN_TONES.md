@@ -26,6 +26,25 @@ The owner's decisions (2026-11-28):
    is not the game's own (its SHA-256 differs from `SkinMasks/masks.json`) gives no preview, as the DLL then draws the
    game's own skin.
 
+The owner's decisions (2026-11-30), for the (PREVIEW) release:
+
+6. **VV's final look** (the Virtual Villagers patcher at b13c2a2f): the ten colours are now Porcelain `#f2cfcf`, Fair
+   `#e1bd9c`, Light golden `#d4aa7f`, Light olive `#c19b6b`, Copper `#bf7e4e`, Warm brown `#a46d43`, Medium brown
+   `#885834`, Deep brown `#69442a`, Dark `#4a2d1c`, Ebony `#2b1b12`; and **the sheen**: the lit half of each row's
+   skin (a pixel's height above the row's middle, as a share of the reach above, to the power SHEEN_POWER 0.9) is
+   lifted by up to SHEEN_MAX 0.15 lightness (`sheen_gain`, the same on every tone) and up to SHEEN_CHROMA 0.15 more
+   chroma; highlights may reach L_CEIL 0.985.
+7. **Soft-edged masks:** the shipped masks stay the current ones (1-bit, built from the workbench's masks: every skin
+   pixel wholly toned, exactly as before). The DLL and `vf1_skin_art.py` also take an 8-bit greyscale mask (a future
+   hand cut with feathered edges), with the Virtual Villagers patcher's rules (its `recolour(..., weights)` and
+   `write_tone_sheets`): a pixel's share is `min(255, ceil(mask * 255 / the sprite's own alpha))` (the mask carries
+   the sprite's faint outline, which stays wholly toned); a share under 255 gives
+   `round((toned * share + original * (255 - share)) / 255)`, alpha untouched, so a soft edge never becomes full
+   skin; the row's 2nd/50th/98th percentiles count only pixels with a share of 128 or more (all of them when a row has
+   none). `tools/vf1_skin_masks.py --soft` writes such a mask from a workbench mask's alpha. VV raised its sheet
+   maker's version so patched games remake cached sheets; VF1 keeps no sheet on disk (its toned rows live in memory
+   for the session), so there is nothing to remake.
+
 ## What the player sees
 
 - Every family member drawn in their tone: in the house (walking, every action, sitting), the Details, Adoption and
@@ -77,7 +96,9 @@ theAlignVillagerScene also draws people but is a developer tool the game never o
 
 `patcher/payload/SkinMasks/<sheet>.png`: 1-bit black and white pictures (white = skin), no game pixel, about 560 KB for
 the 14 sheets, made by `tools/vf1_skin_masks.py` from the workbench's `layers\<sheet>\Skin mask.png`. carrying.png's
-mask is cell 3 only (the tool refuses anything else). The DLL decodes them itself (its own inflate, CRC and Adler
+mask is cell 3 only (the tool refuses anything else). An 8-bit greyscale mask (0 not skin .. 255 wholly skin) is read
+too: the soft-edged rule above (decision 7); `--soft` makes one, and its `masks.json` entry then counts its
+`part_skin_pixels`. The DLL decodes them itself (its own inflate, CRC and Adler
 checks) and uses a mask only when the game's sheet file is the very file it was made from (size and FNV-1a 64 in
 `skin_masks.h`) and the picture is the sheet's size; any other sheet is drawn as the game draws it.
 
@@ -113,8 +134,10 @@ Giving is not logged.
   and big body (60 rows); the older heads, actions, sitting, the portrait (big head, big body), the event
   picture, the Family Tree's parents and children, the held baby (cell 3 only, twins drawn twice); a modded sheet and
   a broken mask are drawn as the game draws them; the plain blit is never entered; a toned family picture; the
-  preview picture. With `VVFP_SKIN_SRC` set to the Virtual Villagers patcher's `src` folder, `vf1_skin_art.py` is
-  compared with its `vv_skin_tone_art.py` on real VF1 rows (the same pixels, 0 difference).
+  preview picture; an 8-bit soft-edged mask (a feathered copy of the shipped one) read by the DLL, every pixel
+  `vf1_skin_art.py`'s, the soft edge part toned. With `VVFP_SKIN_SRC` set to the Virtual Villagers patcher's `src`
+  folder, `vf1_skin_art.py` is compared with its `vv_skin_tone_art.py` on real VF1 rows, with the shipped masks and
+  with soft-edged ones (VV's `recolour(..., weights)`): the same pixels, 0 difference.
 - `tests/test_skin_tones.py` (Revive's harness: the real Impregnate, ChangeName, SaveCurrentGame): first-load random
   tones kept across save and load; the Preferred skin tone (about 4 in 5 newcomers, babies still inherit, the setting
   held to 0..10); inheritance (60 conceptions, twins), a parent with no tone; arrivals and copies;
@@ -134,3 +157,5 @@ Giving is not logged.
    show the game's own skin: a later step. The Skin Tones "?" preview is the one picture the patcher tones.
 6. A first draw of a row now sorts the row's skin colours and shades each with the VV method (14-step searches): a
    little slower than before the first time a row is drawn in a tone; to be timed in the live game.
+7. The look of the sheen and the new colours on real displays, every tone, especially the lightest (Porcelain's
+   highlights can reach near white) and the darkest faces.

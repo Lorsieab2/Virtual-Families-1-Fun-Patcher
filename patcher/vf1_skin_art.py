@@ -11,8 +11,14 @@ MakeRow) and tests/test_skin_tone_draw.py holds the DLL's pixels to this file's,
   * A skin pixel takes the tone's hue and chroma in OKLCh; its lightness is the tone's plus the pixel's own offset from
     the row's middle, at SHADING strength, so the art's shading shows (tone_scales: less where the floor L_FLOOR or the
     ceiling L_CEIL is in the way, and GIVE more on the other side).  Shadows get up to SHADOW_CHROMA more chroma.
+    THE SHEEN: the lit half of the row's skin (above the middle, as a share of the reach above, to the power
+    SHEEN_POWER) is lifted by up to SHEEN_MAX lightness and SHEEN_CHROMA more chroma, the same on every tone.
     Outside sRGB the hue always stays; chroma gives way first, never below CHROMA_FLOOR of the tone's own, and then
     lightness moves toward the tone's.
+  * A SOFT-EDGED MASK (an 8-bit mask picture; the shipped masks are 1-bit, every skin pixel wholly skin): a pixel's
+    share of the tone is its mask value against the sprite's own alpha (share()); a part-shared pixel is that share
+    of the tone over the game's own colour (blend()), and the row's percentiles count only pixels with a share of
+    SOLID_SHARE or more -- the Virtual Villagers patcher's soft-edged cuts (its recolour(..., weights)).
   * Alpha and every pixel outside the mask are left exactly as they are.
 
 THE PREVIEW (preview()): a female and a male adult standing, facing you (the actions sheet's column 14, the head
@@ -35,7 +41,19 @@ MASKS = Path(__file__).resolve().parent / "payload" / "SkinMasks"
 
 L_FLOOR, L_CEIL = 0.14, 0.985
 GIVE, SHADING, CHROMA_FLOOR, SHADOW_CHROMA = 0.3, 0.65, 0.78, 0.22
+# The sheen (the Virtual Villagers patcher, the owner, 2026-11-29): the lit half of a row's skin is lifted by up to
+# sheen_gain(L), Ebony's amount on every tone, and its chroma by up to SHEEN_CHROMA.
+SHEEN_MAX, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.9, 0.15
 PERCENTILES = (2, 50, 98)
+# A soft-edged mask (an 8-bit mask picture, 0..255): a pixel's share of the tone, measured against the sprite's own
+# alpha, is min(255, ceil(mask * 255 / alpha)); a part-shared pixel is that share of the tone over the game's own
+# colour; the row's percentiles count only pixels with a share of SOLID_SHARE or more (every pixel when none has).
+SOLID_SHARE = 128
+
+
+def sheen_gain(L):
+    """How much a tone of lightness L lifts its brightest skin: the same for every tone."""
+    return SHEEN_MAX
 
 
 # ---- colour ---------------------------------------------------------------------------------------------------------
@@ -141,22 +159,40 @@ def shade(offset, tone, down, up):
     """The 8-bit colour of tone `tone` (a TONE_TABLE row) at lightness `offset` from a row's middle skin, the row's
     skin reaching `down` below and `up` above it."""
     _name, _hex, L, c, hue = tone
+    lit = min(max(offset / max(up, 1e-6), 0.0), 1.0) ** SHEEN_POWER
     offset, down, up = offset * SHADING, down * SHADING, up * SHADING
     s_down, s_up = tone_scales(L, down, up)
-    out_L = min(max(L + (offset * s_down if offset < 0 else offset * s_up), L_FLOOR), L_CEIL)
+    out_L = min(max(L + (offset * s_down if offset < 0 else offset * s_up) + lit * sheen_gain(L), L_FLOOR), L_CEIL)
     depth = min(max(-offset / max(down, 1e-6), 0.0), 1.0)
-    return oklch_to_rgb(out_L, c * (1 + SHADOW_CHROMA * depth), hue, CHROMA_FLOOR * c, L)
+    return oklch_to_rgb(out_L, c * (1 + SHADOW_CHROMA * depth) * (1 + SHEEN_CHROMA * lit), hue, CHROMA_FLOOR * c, L)
+
+
+def share(mask_value: int, alpha: int) -> int:
+    """How much of the tone a pixel gets, 0..255: its mask value against the sprite's own alpha (a mask carries the
+    sprite's faint outline, which stays wholly toned)."""
+    if mask_value <= 0 or alpha <= 0:
+        return 0
+    return min(255, (mask_value * 255 + alpha - 1) // alpha)
+
+
+def blend(toned, original, part: int):
+    """`part`/255 of the toned colour over the game's own."""
+    return tuple(int(round((t * part + o * (255 - part)) / 255)) for t, o in zip(toned, original))
 
 
 class Band:
     """One row of cells' skin: each skin pixel's colour, each colour's lightness, and the row's middle skin and reach
-    (the 2nd, 50th and 98th percentiles, every skin pixel counted)."""
+    (the 2nd, 50th and 98th percentiles, every wholly or mostly skin pixel counted). `weights`: {pixel: share 1..254}
+    for the part-skin pixels of a soft-edged mask; a member not listed is wholly skin."""
 
-    def __init__(self, data: bytes, members) -> None:
+    def __init__(self, data: bytes, members, weights=None) -> None:
         self.colours = {i: bytes(data[4 * i:4 * i + 3]) for i in members}
+        self.weights = dict(weights or {})
         self.light = {rgb: lightness(*rgb) for rgb in set(self.colours.values())}
         if self.colours:
-            ordered = sorted(self.light[rgb] for rgb in self.colours.values())
+            solid = [rgb for i, rgb in self.colours.items() if self.weights.get(i, 255) >= SOLID_SHARE] \
+                or list(self.colours.values())
+            ordered = sorted(self.light[rgb] for rgb in solid)
             self.lo, self.mid, self.hi = (percentile(ordered, q) for q in PERCENTILES)
 
     def toned(self, tone: int) -> dict:
@@ -165,24 +201,33 @@ class Band:
             return {}
         made = {rgb: shade(L - self.mid, TONE_TABLE[tone - 1], self.mid - self.lo, self.hi - self.mid)
                 for rgb, L in self.light.items()}
-        return {i: made[rgb] for i, rgb in self.colours.items()}
+        out = {}
+        for i, rgb in self.colours.items():
+            part = self.weights.get(i, 255)
+            out[i] = made[rgb] if part >= 255 else blend(made[rgb], rgb, part)
+        return out
 
 
-def recolour_band(data: bytes, members, tone: int) -> dict:
+def recolour_band(data: bytes, members, tone: int, weights=None) -> dict:
     """{pixel number: (r, g, b)} for the skin pixels `members` (pixel numbers into RGBA `data`, one row of cells) in
-    tone `tone` (1..10): the Virtual Villagers patcher's recolour of one row."""
-    return Band(data, members).toned(tone)
+    tone `tone` (1..10): the Virtual Villagers patcher's recolour of one row (`weights`: as Band's)."""
+    return Band(data, members, weights).toned(tone)
 
 
 # ---- the masks the patcher ships -------------------------------------------------------------------------------------
 
+_BITS_TO_BYTES = [bytes(255 if v >> (7 - k) & 1 else 0 for k in range(8)) for v in range(256)]
+
+
 def read_mask(data: bytes) -> tuple[int, int, list[bytes]]:
-    """(width, height, packed rows: the leftmost pixel in the top bit, 1 = skin) of a shipped 1-bit mask picture."""
+    """(width, height, rows: one byte a pixel, 0 not skin .. 255 wholly skin) of a shipped mask picture: a 1-bit black
+    and white one (every skin pixel 255) or an 8-bit greyscale one (a soft-edged mask)."""
     if data[:8] != pi.PNG_MAGIC or data[12:16] != b"IHDR":
         raise pi.PictureError("a skin mask is not a PNG picture")
     w, h = struct.unpack(">II", data[16:24])
-    if data[24:29] != bytes([1, 0, 0, 0, 0]):
-        raise pi.PictureError("a skin mask is not a black and white picture")
+    depth = data[24]
+    if depth not in (1, 8) or data[25:29] != bytes([0, 0, 0, 0]):
+        raise pi.PictureError("a skin mask is not a greyscale picture the patcher made")
     pos, idat = 8, b""
     while pos + 8 <= len(data):
         n = struct.unpack(">I", data[pos:pos + 4])[0]
@@ -190,10 +235,12 @@ def read_mask(data: bytes) -> tuple[int, int, list[bytes]]:
             idat += data[pos + 8:pos + 8 + n]
         pos += 12 + n
     raw = zlib.decompress(idat)
-    stride = (w + 7) // 8
-    rows = [bytes(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)]) for y in range(h)]
-    if any(raw[y * (stride + 1)] for y in range(h)):
+    stride = (w * depth + 7) // 8
+    if len(raw) != h * (stride + 1) or any(raw[y * (stride + 1)] for y in range(h)):
         raise pi.PictureError("a skin mask is not one the patcher made")
+    rows = [bytes(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)]) for y in range(h)]
+    if depth == 1:
+        rows = [b"".join(_BITS_TO_BYTES[v] for v in r)[:w] for r in rows]
     return w, h, rows
 
 
@@ -207,13 +254,18 @@ def band_of(sheet: pi.Image, mask_rows: list[bytes], top: int, height: int) -> t
     """Rows top..top+height of `sheet` (one row of cells), and their skin."""
     band = sheet.sub(0, top, sheet.width, height)
     w = sheet.width
-    members = []
+    members, weights = [], {}
     for y in range(height):
-        bits = mask_rows[top + y]
+        values = mask_rows[top + y]
         for x in range(w):
-            if bits[x >> 3] >> (7 - (x & 7)) & 1 and band.data[4 * (y * w + x) + 3]:
-                members.append(y * w + x)
-    return band, Band(band.data, members)
+            if values[x]:
+                i = y * w + x
+                part = share(values[x], band.data[4 * i + 3])
+                if part:
+                    members.append(i)
+                    if part < 255:
+                        weights[i] = part
+    return band, Band(band.data, members, weights)
 
 
 def tone_band(band: pi.Image, skin: Band, tone: int) -> pi.Image:

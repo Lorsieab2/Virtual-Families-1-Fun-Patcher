@@ -24,8 +24,8 @@ from dataclasses import dataclass
 
 TONE_NAMES = ("Porcelain", "Fair", "Light golden", "Light olive", "Copper", "Warm brown", "Medium brown", "Deep brown",
               "Dark", "Ebony")
-TONE_COLOURS = ("#fbe3d7", "#f0ccaa", "#e2b88c", "#cea878", "#cc8a5a", "#b0784e", "#92623e", "#724c32", "#523423",
-                "#322017")
+TONE_COLOURS = ("#f2cfcf", "#e1bd9c", "#d4aa7f", "#c19b6b", "#bf7e4e", "#a46d43", "#885834", "#69442a", "#4a2d1c",
+                "#2b1b12")
 TONE_COUNT = len(TONE_NAMES)
 TONE_NONE = 0
 TONE_DEFAULT = 15

@@ -3,7 +3,7 @@
 The method is the Virtual Villagers Fun Patcher's (the owner, 2026-11-28: VF1's tones look exactly like VV's), as
 patcher/vf1_skin_art.py has it: per row of cells, the skin's middle and reach (2nd, 50th and 98th percentiles of its
 OKLab lightness), the tone's hue and chroma in OKLCh, the art's own shading kept as lightness offsets at SHADING
-strength, never ashy. This file turns that module's tone table and constants into C; it needs no game file.
+strength, never ashy, with the sheen on the lit half; and a soft-edged mask's share rule. This file turns that module's tone table and constants into C; it needs no game file.
 Run it again after changing a tone:  python tools/vf1_skin_tables.py   (--check: only compare with the header)
 """
 from __future__ import annotations
@@ -39,6 +39,9 @@ def table() -> str:
            f"static const double SkinFloor = {d(art.L_FLOOR)}, SkinCeil = {d(art.L_CEIL)}, SkinGive = {d(art.GIVE)};",
            f"static const double SkinShading = {d(art.SHADING)}, SkinChromaFloor = {d(art.CHROMA_FLOOR)}, "
            f"SkinShadowChroma = {d(art.SHADOW_CHROMA)};",
+           f"static const double SkinSheenMax = {d(art.SHEEN_MAX)}, SkinSheenPower = {d(art.SHEEN_POWER)}, "
+           f"SkinSheenChroma = {d(art.SHEEN_CHROMA)};",
+           f"static const unsigned SkinSolidShare = {art.SOLID_SHARE};",
            f"static const unsigned SkinPercentiles[3] = {{ {', '.join(str(q) for q in art.PERCENTILES)} }};", "",
            "// lightness, chroma, cos(hue), sin(hue) of each tone's lit mid-skin",
            "struct SkinTone { const char *name; double L, chroma, cosHue, sinHue; };",

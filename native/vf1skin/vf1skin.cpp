@@ -38,9 +38,12 @@
 // first). The game's own surfaces, its files, and every draw of someone with no tone are never touched.
 //
 // What is skin comes from a mask picture per sheet ("Skin Masks\<sheet>.png" beside this DLL: a 1-bit picture, white
-// where the sheet has bare skin; it holds no game art). A mask is used only when the player's sheet file is the very
-// file it was made from (size and FNV-1a 64, skin_masks.h) and the picture is that sheet's size; any other sheet is
-// drawn as the game draws it.
+// where the sheet has bare skin, or an 8-bit greyscale one for a soft-edged mask; it holds no game art). A mask is
+// used only when the player's sheet file is the very file it was made from (size and FNV-1a 64, skin_masks.h) and the
+// picture is that sheet's size; any other sheet is drawn as the game draws it. A soft mask's pixel gets
+// min(255, ceil(mask * 255 / its own alpha)) / 255 of the tone over the game's own colour, and the row's percentiles
+// count only the pixels with a share of SkinSolidShare or more (the Virtual Villagers patcher's soft-edged cuts); a
+// 1-bit mask's skin is wholly toned.
 //
 // vf1fun.dll loads this DLL (while the SkinTones setting is on) after vf1kids, vf1logs and vf1revive, and calls
 // VF1Skin_Startup() once: setting -> verify every pin -> plan -> apply, all or nothing. VF1 has no ASLR. Every buffer
@@ -48,6 +51,7 @@
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <math.h>
 
 #include "skin_masks.h"
 #include "skin_tables.h"
@@ -533,7 +537,7 @@ static unsigned __cdecl BabyTone(const unsigned char *mother) {
     return baby >= 0 && baby < (int)SKIN_HOUSEHOLD_SLOTS && Exists(baby) ? Drawn(Person(baby)) : 0;
 }
 
-// ================================================================ the masks (a 1-bit PNG each)
+// ================================================================ the masks (a 1-bit or 8-bit greyscale PNG each)
 // inflate: RFC 1951, the whole stream into one buffer of the size the picture needs.
 struct Bits { const unsigned char *p, *end; unsigned bit, n; bool bad; };
 static unsigned Take(Bits &b, unsigned n) {
@@ -710,9 +714,10 @@ static unsigned long long Fnv(unsigned long long h, const unsigned char *p, unsi
     return h;
 }
 
-// The mask of sheet i: one bit a pixel, row after row, `stride` bytes a row, the leftmost pixel in the top bit.
-// Returns 0 unless the sheet file is the one the mask was made from and the mask is a 1-bit picture of its size.
-static unsigned char *LoadMask(const SkinSheetInfo &info, unsigned *strideOut) {
+// The mask of sheet i, row after row, `stride` bytes a row: one bit a pixel (the leftmost in the top bit) when *depthOut
+// is 1, one byte a pixel (0..255) when it is 8. Returns 0 unless the sheet file is the one the mask was made from and
+// the mask is a 1-bit or 8-bit greyscale picture of its size.
+static unsigned char *LoadMask(const SkinSheetInfo &info, unsigned *strideOut, unsigned *depthOut) {
     wchar_t path[MAX_PATH];
     Append(path, MAX_PATH, GameFolder, L"Images\\", info.file);
     unsigned size = 0;
@@ -726,7 +731,7 @@ static unsigned char *LoadMask(const SkinSheetInfo &info, unsigned *strideOut) {
     if (!png) return 0;
     static const unsigned char signature[8] = { 0x89, 'P', 'N', 'G', 13, 10, 26, 10 };
     unsigned char *result = 0, *idat = 0, *raw = 0;
-    unsigned w = 0, h = 0, idatSize = 0, pos = 8;
+    unsigned w = 0, h = 0, idatSize = 0, pos = 8, depth = 0;
     bool ok = size > 8;
     for (unsigned k = 0; ok && k < 8; ++k) ok = png[k] == signature[k];
     if (ok) idat = (unsigned char *)VirtualAlloc(0, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -739,7 +744,8 @@ static unsigned char *LoadMask(const SkinSheetInfo &info, unsigned *strideOut) {
         const unsigned char *kind = png + pos + 4, *body = png + pos + 8;
         if ((Crc32(kind, n + 4) ^ 0xFFFFFFFFu) != Big32(body + n)) { ok = false; break; }
         if (kind[0] == 'I' && kind[1] == 'H' && kind[2] == 'D' && kind[3] == 'R') {
-            ok = n == 13 && body[8] == 1 && body[9] == 0 && body[10] == 0 && body[11] == 0 && body[12] == 0;
+            depth = n == 13 ? body[8] : 0;
+            ok = (depth == 1 || depth == 8) && body[9] == 0 && body[10] == 0 && body[11] == 0 && body[12] == 0;
             w = Big32(body);
             h = Big32(body + 4);
             header = true;
@@ -752,7 +758,7 @@ static unsigned char *LoadMask(const SkinSheetInfo &info, unsigned *strideOut) {
         pos += n + 12;
     }
     ok = ok && header && end && (int)w == info.width && (int)h == info.height && idatSize > 6;
-    const unsigned stride = (w + 7) / 8, line = stride + 1;
+    const unsigned stride = (w * depth + 7) / 8, line = stride + 1;
     unsigned made = 0;
     if (ok) ok = (idat[0] & 0x0F) == 8 && ((idat[0] << 8) | idat[1]) % 31 == 0 && !(idat[1] & 0x20);
     if (ok) raw = (unsigned char *)VirtualAlloc(0, line * h, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -763,7 +769,7 @@ static unsigned char *LoadMask(const SkinSheetInfo &info, unsigned *strideOut) {
         ok = (b << 16 | a) == Big32(idat + idatSize - 4);
     }
     if (ok && raw) {
-        // unfilter (bpp 1 byte for a 1-bit picture), then pack the rows together
+        // unfilter (bpp 1 byte for a 1-bit or 8-bit greyscale picture), then pack the rows together
         for (unsigned y = 0; y < h && ok; ++y) {
             unsigned char *row = raw + y * line + 1, *up = y ? raw + (y - 1) * line + 1 : 0;
             unsigned f = row[-1];
@@ -790,6 +796,7 @@ static unsigned char *LoadMask(const SkinSheetInfo &info, unsigned *strideOut) {
             result = raw;
             raw = 0;
             *strideOut = stride;
+            *depthOut = depth;
         }
     }
     if (raw) VirtualFree(raw, 0, MEM_RELEASE);
@@ -809,7 +816,20 @@ static FreeSurfaceFn FreeSurface;
 
 // ---------------------------------------------------------------- the sheets
 enum { SHEET_UNREAD = 0, SHEET_READY = 1, SHEET_REFUSED = 2 };
-struct Sheet { int state; unsigned char *skin; unsigned stride; };
+struct Sheet { int state; unsigned char *skin; unsigned stride, depth; };
+
+// A mask pixel's value, 0..255 (a 1-bit mask's skin is 255).
+static unsigned MaskValue(const Sheet &s, const unsigned char *row, int x) {
+    if (s.depth == 8) return row[x];
+    return (row[x >> 3] >> (7 - (x & 7))) & 1 ? 255u : 0u;
+}
+
+// share(): how much of the tone a pixel gets, its mask value against the sprite's own alpha.
+static unsigned Share(unsigned mask, unsigned alpha) {
+    if (!mask || !alpha) return 0;
+    const unsigned v = (mask * 255 + alpha - 1) / alpha;
+    return v < 255 ? v : 255;
+}
 static Sheet Sheets[SKIN_SHEET_COUNT];
 
 // The surface the game draws sheet i from now, and its cell height (0 when the game has not loaded it). Only read:
@@ -908,8 +928,10 @@ static unsigned ToRgb(double L, double c, const SkinTone &t, double floor, doubl
     return v[0] | v[1] << 8 | v[2] << 16;
 }
 
-// One row of cells: each skin colour once, with how many skin pixels have it (the percentiles count pixels).
-struct Colour { unsigned key; unsigned count; double light; unsigned value; };
+// One row of cells: each skin colour once, with how many wholly or mostly skin pixels have it (`count`) and how many
+// skin pixels at all (`all`): the percentiles count the first, or the second when a row has none of the first.
+struct Colour { unsigned key; unsigned count, all; double light; unsigned value; };
+static bool CountAll;
 enum { COLOUR_BITS = 17, COLOUR_SLOTS = 1 << COLOUR_BITS, COLOUR_MOST = COLOUR_SLOTS / 4 * 3 };
 static Colour Colours[COLOUR_SLOTS];
 static unsigned ColourOrder[COLOUR_SLOTS];
@@ -930,6 +952,7 @@ static Colour *FindColour(unsigned rgb, bool add) {
             if (!add || ColourCount >= COLOUR_MOST) return 0;
             c.key = key;
             c.count = 0;
+            c.all = 0;
             c.light = Lightness(rgb & 0xFF, (rgb >> 8) & 0xFF, (rgb >> 16) & 0xFF);
             ColourOrder[ColourCount++] = at;
             return &c;
@@ -963,7 +986,7 @@ static void SortColours() {        // ColourOrder by lightness, darkest first (a
 static double LightAt(unsigned index) {       // the index-th of the row's skin lightnesses, darkest first
     unsigned seen = 0;
     for (unsigned k = 0; k < ColourCount; ++k) {
-        seen += Colours[ColourOrder[k]].count;
+        seen += CountAll ? Colours[ColourOrder[k]].all : Colours[ColourOrder[k]].count;
         if (index < seen) return Colours[ColourOrder[k]].light;
     }
     return Colours[ColourOrder[ColourCount - 1]].light;
@@ -976,8 +999,10 @@ static double Percentile(unsigned pixels, unsigned q) {         // _percentile: 
     return a + (b - a) * (at - lo);
 }
 
-// tone_scales and shade: every colour of the row in tone t, the row's middle skin `mid`, its reach `down` and `up`.
+// tone_scales and shade: every colour of the row in tone t, the row's middle skin `mid`, its reach `down` and `up`;
+// the sheen lifts the lit half (sheen_gain: SkinSheenMax on every tone).
 static void ShadeColours(const SkinTone &t, double mid, double down, double up) {
+    const double upRaw = up;
     down *= SkinShading;
     up *= SkinShading;
     const double sDown0 = Max(Min(1.0, (t.L - SkinFloor) / Max(down, 1e-6)), 0.0);
@@ -987,10 +1012,13 @@ static void ShadeColours(const SkinTone &t, double mid, double down, double up) 
     const double sDown = sUp0 < 1 ? moreDown : sDown0, sUp = sDown0 < 1 ? moreUp : sUp0;
     for (unsigned k = 0; k < ColourCount; ++k) {
         Colour &c = Colours[ColourOrder[k]];
+        const double lit = pow(Min(Max((c.light - mid) / Max(upRaw, 1e-6), 0.0), 1.0), SkinSheenPower);
         const double offset = (c.light - mid) * SkinShading;
-        const double light = Min(Max(t.L + (offset < 0 ? offset * sDown : offset * sUp), SkinFloor), SkinCeil);
+        const double light = Min(Max(t.L + (offset < 0 ? offset * sDown : offset * sUp) + lit * SkinSheenMax, SkinFloor),
+                                 SkinCeil);
         const double depth = Min(Max(-offset / Max(down, 1e-6), 0.0), 1.0);
-        c.value = ToRgb(light, t.chroma * (1 + SkinShadowChroma * depth), t, SkinChromaFloor * t.chroma, t.L);
+        c.value = ToRgb(light, t.chroma * (1 + SkinShadowChroma * depth) * (1 + SkinSheenChroma * lit), t,
+                        SkinChromaFloor * t.chroma, t.L);
     }
 }
 
@@ -1029,7 +1057,7 @@ static SdlSurface *MakeRow(int i, const SdlSurface *from, int cellHeight, int ro
     const unsigned rs = Shift(f->r), gs = Shift(f->g), bs = Shift(f->b), as = Shift(f->a);
     const unsigned keep = ~(f->r | f->g | f->b);
     // 1. the row's skin colours, each with how many skin pixels have it
-    unsigned pixels = 0;
+    unsigned pixels = 0, solid = 0;
     bool ok = true;
     for (int y = 0; y < cellHeight && ok; ++y) {
         const int sy = row * cellHeight + y;
@@ -1037,16 +1065,20 @@ static SdlSurface *MakeRow(int i, const SdlSurface *from, int cellHeight, int ro
         const unsigned char *skin = s.skin + (unsigned)sy * s.stride;
         for (int x = 0; x < from->w; ++x) {
             const unsigned p = in[x];
-            if ((skin[x >> 3] >> (7 - (x & 7))) & 1 && (!f->a || (p >> as) & 0xFF)) {
+            const unsigned part = Share(MaskValue(s, skin, x), f->a ? (p >> as) & 0xFF : 255u);
+            if (part) {
                 Colour *c = FindColour(((p >> rs) & 0xFF) | ((p >> gs) & 0xFF) << 8 | ((p >> bs) & 0xFF) << 16, true);
                 if (!c) { ok = false; break; }
-                ++c->count;
+                ++c->all;
                 ++pixels;
+                if (part >= SkinSolidShare) { ++c->count; ++solid; }
             }
         }
     }
     // 2. the row's middle skin and its reach (2nd, 50th, 98th percentiles), and each colour in the tone
     if (ok && pixels) {
+        CountAll = !solid;                 // a row with no wholly or mostly skin pixel: every skin pixel counts
+        if (!CountAll) pixels = solid;
         SortColours();
         const double lo = Percentile(pixels, SkinPercentiles[0]), mid = Percentile(pixels, SkinPercentiles[1]),
                      hi = Percentile(pixels, SkinPercentiles[2]);
@@ -1060,9 +1092,16 @@ static SdlSurface *MakeRow(int i, const SdlSurface *from, int cellHeight, int ro
         const unsigned char *skin = s.skin + (unsigned)sy * s.stride;
         for (int x = 0; x < from->w; ++x) {
             unsigned p = in[x];
-            if ((skin[x >> 3] >> (7 - (x & 7))) & 1 && (!f->a || (p >> as) & 0xFF)) {
-                const unsigned c = FindColour(((p >> rs) & 0xFF) | ((p >> gs) & 0xFF) << 8 | ((p >> bs) & 0xFF) << 16,
-                                              false)->value;
+            const unsigned part = Share(MaskValue(s, skin, x), f->a ? (p >> as) & 0xFF : 255u);
+            if (part) {
+                const unsigned r = (p >> rs) & 0xFF, g = (p >> gs) & 0xFF, b = (p >> bs) & 0xFF;
+                unsigned c = FindColour(r | g << 8 | b << 16, false)->value;
+                if (part < 255) {          // blend(): part/255 of the tone over the game's own colour, rounded
+                    const unsigned q = 255 - part;
+                    c = ((c & 0xFF) * part * 2 + r * q * 2 + 255) / 510
+                        | (((c >> 8) & 0xFF) * part * 2 + g * q * 2 + 255) / 510 << 8
+                        | (((c >> 16) & 0xFF) * part * 2 + b * q * 2 + 255) / 510 << 16;
+                }
                 p = (p & keep) | (c & 0xFF) << rs | ((c >> 8) & 0xFF) << gs | ((c >> 16) & 0xFF) << bs;
             }
             out[x] = p;
@@ -1116,7 +1155,7 @@ static void __cdecl SwapBlit(BlitArgs *a) {
         const SkinSheetInfo &info = SkinSheetInfos[i];
         Sheet &s = Sheets[i];
         if (s.state == SHEET_UNREAD) {
-            s.skin = LoadMask(info, &s.stride);
+            s.skin = LoadMask(info, &s.stride, &s.depth);
             s.state = s.skin ? SHEET_READY : SHEET_REFUSED;
             if (s.skin) ++VF1Skin_Status.sheets; else ++VF1Skin_Status.refused;
         }

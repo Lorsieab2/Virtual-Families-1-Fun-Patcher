@@ -2,12 +2,17 @@
 """Skin Tones for Virtual Families 1: the shape-only mask pictures the patcher ships, and the C header that ties each
 one to the game sheet it was made from.
 
-    vf1_skin_masks.py --workbench "<Skin Tones Workbench>\\VF1" --images "<vanilla game>\\Images" [--write]
+    vf1_skin_masks.py --workbench "<Skin Tones Workbench>\\VF1" --images "<vanilla game>\\Images" [--soft] [--write]
 
 A mask holds NO game pixel: it is a 1-bit black and white PNG, white where the sheet of people has bare skin and black
 everywhere else (the workbench's "layers\\<sheet>\\Skin mask.png", solid where it is skin). The held baby is the only
 part of carrying.png that is toned: its mask is cell 3 only, and this tool refuses a workbench mask with skin anywhere
 else on that sheet.
+
+--soft keeps a hand-cut mask's soft edges (feathered cuts, like the Virtual Villagers patcher's): the mask's alpha
+becomes an 8-bit greyscale picture (0 not skin .. 255 wholly skin) wherever it has a part-painted pixel, and
+vf1skin.dll gives such a pixel that share of the tone over the game's own colour (patcher/vf1_skin_art.py share()).
+Without it (the shipped masks, the owner, 2026-11-30) every pixel of alpha 128 or more is skin, the rest not.
 
 The header (native/vf1skin/skin_masks.h) gives vf1skin.dll, for each sheet: the game's image id and which of its files
 (heads and big heads are grids of two files), the sheet's width and height, and the size and FNV-1a 64 of the vanilla
@@ -61,12 +66,13 @@ def png_size(data: bytes) -> tuple[int, int]:
     return struct.unpack(">II", data[16:24])
 
 
-def mask_png(rows: list[bytes], width: int) -> bytes:
-    """A 1-bit greyscale PNG (white = skin), no interlace, filter 0 on every row."""
+def mask_png(rows: list[bytes], width: int, depth: int = 1) -> bytes:
+    """A 1-bit (white = skin) or 8-bit (0..255, a soft-edged mask) greyscale PNG, no interlace, filter 0 on every
+    row."""
     def chunk(kind: bytes, body: bytes) -> bytes:
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
     raw = b"".join(b"\x00" + r for r in rows)
-    ihdr = struct.pack(">IIBBBBB", width, len(rows), 1, 0, 0, 0, 0)
+    ihdr = struct.pack(">IIBBBBB", width, len(rows), depth, 0, 0, 0, 0)
     return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", zlib.compress(raw, 9))
             + chunk(b"IEND", b""))
 
@@ -97,7 +103,27 @@ def read_mask_bits(data: bytes) -> tuple[int, int, list[bytes]]:
     return w, h, rows
 
 
-def build(workbench: Path, images: Path) -> dict[str, bytes]:
+def read_mask_values(data: bytes) -> tuple[int, int, list[bytes]]:
+    """(width, height, rows of one byte a pixel, 0..255) of a 1-bit or 8-bit mask this tool wrote."""
+    w, h = png_size(data)
+    if data[24] == 1:
+        w, h, rows = read_mask_bits(data)
+        return w, h, [bytes(255 if r[x >> 3] >> (7 - (x & 7)) & 1 else 0 for x in range(w)) for r in rows]
+    if data[24:29] != bytes([8, 0, 0, 0, 0]):
+        raise SystemExit("not a 1-bit or 8-bit greyscale non-interlaced PNG")
+    pos, idat = 8, b""
+    while pos < len(data):
+        n = struct.unpack(">I", data[pos:pos + 4])[0]
+        if data[pos + 4:pos + 8] == b"IDAT":
+            idat += data[pos + 8:pos + 8 + n]
+        pos += 12 + n
+    raw = zlib.decompress(idat)
+    if any(raw[y * (w + 1)] for y in range(h)):
+        raise SystemExit("this tool writes filter 0 only")
+    return w, h, [bytes(raw[y * (w + 1) + 1:(y + 1) * (w + 1)]) for y in range(h)]
+
+
+def build(workbench: Path, images: Path, soft: bool = False) -> dict[str, bytes]:
     import numpy as np
     from PIL import Image
     Image.MAX_IMAGE_PIXELS = None
@@ -109,20 +135,28 @@ def build(workbench: Path, images: Path) -> dict[str, bytes]:
         mask = np.array(Image.open(workbench / "layers" / name[:-4] / "Skin mask.png").convert("RGBA"))
         if mask.shape[:2] != (sh, sw):
             raise SystemExit(f"{name}: the workbench mask is {mask.shape[1]} x {mask.shape[0]}, the sheet {sw} x {sh}")
-        skin = mask[..., 3] >= 128
+        values = mask[..., 3].copy() if soft else np.where(mask[..., 3] >= 128, 255, 0).astype(np.uint8)
+        skin = values > 0
         if name == CARRYING:
             cell = sw // CARRYING_COLUMNS
             keep = np.zeros_like(skin)
             keep[0:sh // rows, BABY_CELL * cell:(BABY_CELL + 1) * cell] = True
             if (skin & ~keep).any():
                 raise SystemExit("carrying.png: the workbench mask has skin outside the held baby (cell 3)")
-        packed = np.packbits(skin, axis=1)              # MSB first, as PNG keeps 1-bit pixels
-        png = mask_png([bytes(r) for r in packed], sw)
+        part_skin = int(((values > 0) & (values < 255)).sum())
+        if part_skin:                                   # a soft-edged mask: one byte a pixel
+            png = mask_png([bytes(r) for r in values], sw, 8)
+        else:
+            packed = np.packbits(skin, axis=1)          # MSB first, as PNG keeps 1-bit pixels
+            png = mask_png([bytes(r) for r in packed], sw)
         files[name] = png
-        table.append({"sheet": name, "image": image, "part": part, "width": sw, "height": sh, "rows": rows,
-                      "sheet_size": len(sheet_bytes), "sheet_fnv1a64": f"{fnv1a64(sheet_bytes):016x}",
-                      "sheet_sha256": hashlib.sha256(sheet_bytes).hexdigest(),
-                      "mask_sha256": hashlib.sha256(png).hexdigest(), "skin_pixels": int(skin.sum())})
+        entry = {"sheet": name, "image": image, "part": part, "width": sw, "height": sh, "rows": rows,
+                 "sheet_size": len(sheet_bytes), "sheet_fnv1a64": f"{fnv1a64(sheet_bytes):016x}",
+                 "sheet_sha256": hashlib.sha256(sheet_bytes).hexdigest(),
+                 "mask_sha256": hashlib.sha256(png).hexdigest(), "skin_pixels": int(skin.sum())}
+        if part_skin:
+            entry["part_skin_pixels"] = part_skin
+        table.append(entry)
     files["masks.json"] = (json.dumps({"game": GAME_TITLE, "masks": table}, indent=1) + "\n").encode()
     files["skin_masks.h"] = render_header(table).encode()
     return files
@@ -149,9 +183,10 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--workbench", required=True, type=Path)
     ap.add_argument("--images", required=True, type=Path)
+    ap.add_argument("--soft", action="store_true", help="keep a hand-cut mask's soft edges (an 8-bit mask)")
     ap.add_argument("--write", action="store_true")
     args = ap.parse_args(argv)
-    files = build(args.workbench, args.images)
+    files = build(args.workbench, args.images, args.soft)
     targets = {name: (HEADER if name == "skin_masks.h" else OUT / name) for name in files}
     if args.write:
         OUT.mkdir(parents=True, exist_ok=True)
