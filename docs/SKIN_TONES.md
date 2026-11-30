@@ -95,7 +95,12 @@ theAlignVillagerScene also draws people but is a developer tool the game never o
 ## The masks
 
 `patcher/payload/SkinMasks/<sheet>.png`: 1-bit black and white pictures (white = skin), no game pixel, about 560 KB for
-the 14 sheets, made by `tools/vf1_skin_masks.py` from the workbench's `layers\<sheet>\Skin mask.png`. carrying.png's
+the 14 sheets, made by `tools/vf1_skin_masks.py` from the workbench's `layers\<sheet>\Skin mask.png`
+(the owner's workbench: `Documents\VVFP Skin Tones Workbench\VF1`, where its `import` puts the owner's paint:
+white, alpha = skin). After the owner paints: `python tools/vf1_skin_masks.py --workbench "<that folder>"
+--images "<vanilla game>\Images" --write` (add `--soft` to keep feathered edges), then the freshness test
+with `VF1_SKIN_WORKBENCH` set. On 2026-11-30 the workbench as it stood reproduced the shipped masks byte for
+byte (no part-painted pixels). carrying.png's
 mask is cell 3 only (the tool refuses anything else). An 8-bit greyscale mask (0 not skin .. 255 wholly skin) is read
 too: the soft-edged rule above (decision 7); `--soft` makes one, and its `masks.json` entry then counts its
 `part_skin_pixels`. The DLL decodes them itself (its own inflate, CRC and Adler

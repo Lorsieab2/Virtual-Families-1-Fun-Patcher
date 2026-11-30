@@ -49,7 +49,8 @@ def built(tmp_path_factory) -> Path:
 @pytest.fixture(scope="module")
 def workbench() -> Path:
     value = os.environ.get("VF1_SKIN_WORKBENCH")
-    if not value or not (Path(value) / "vfskin.py").is_file():
+    # the workbench's VF1 folder ("VVFP Skin Tones Workbench\VF1"): its layers\<sheet>\Skin mask.png are the masks
+    if not value or not (Path(value) / "layers" / "male_heads00" / "Skin mask.png").is_file():
         pytest.skip("set VF1_SKIN_WORKBENCH to the Skin Tones workbench's VF1 folder")
     return Path(value)
 
