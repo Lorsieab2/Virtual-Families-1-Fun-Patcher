@@ -821,6 +821,7 @@ class VF1PatcherGUI:
         self._help_windows: dict[str, tk.Toplevel] = {}
         # Skin Tones' Preferred skin tone (written to settings.ini [SkinTones] by Enable/Disable Patches)
         self.skin_tone_preference_var = tk.StringVar(value=SKIN_TONE_PREFERENCES[0])
+        self._skin_tone_folder: str | None = None       # the output folder the drop-down's tone was read from
         self.output_dir_var.trace_add("write", self._load_skin_tone_preference)
         self.skin_tone_preference_row: ttk.Frame | None = None
         self._skin_preview: dict[str, object] = {}
@@ -1213,7 +1214,7 @@ class VF1PatcherGUI:
     def _skin_tone_preference_row(self, item: ttk.Frame, var: tk.BooleanVar) -> None:
         """Skin Tones' Preferred skin tone, right below the patch, shown only while the patch is ticked. Its first value
         is the modded folder's own (settings.ini [SkinTones]), so changing other patches never resets it."""
-        self._load_skin_tone_preference()
+        self._load_skin_tone_preference(force=True)
         line = ttk.Frame(item)
         ttk.Label(line, text="Preferred skin tone:").pack(side="left")
         box = ttk.Combobox(line, textvariable=self.skin_tone_preference_var, values=SKIN_TONE_PREFERENCES,
@@ -1234,11 +1235,15 @@ class VF1PatcherGUI:
         var.trace_add("write", show)
         show()
 
-    def _load_skin_tone_preference(self, *_args) -> None:
+    def _load_skin_tone_preference(self, *_args, force: bool = False) -> None:
         """The drop-down shows the modded output folder's own Preferred skin tone (settings.ini [SkinTones]; No
         preference when it has none): set when the settings are built and again whenever the output folder changes,
-        so Enable/Disable Patches never writes one folder's choice into another."""
+        so Enable/Disable Patches never writes one folder's choice into another. Setting the same folder again (Apply
+        and Dry Run fill in the output folder first) keeps the tone the player picked."""
         output = clean_path_text(self.output_dir_var.get())
+        if not force and output == self._skin_tone_folder:
+            return
+        self._skin_tone_folder = output
         ini = Path(output) / patcher.SETTINGS_REL if output else None
         try:
             current = patcher.skin_tone_preference(ini.read_bytes() if ini is not None and ini.is_file() else None)

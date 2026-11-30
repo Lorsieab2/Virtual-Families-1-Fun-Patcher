@@ -145,6 +145,9 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
     # files are payload above: Render Unicode with In-Game Fonts installs them)
     for path in sorted((ROOT / "patcher" / "payload" / "UnicodeText").glob("*.txt")):
         files.setdefault(f"payload/UnicodeText/{path.name}", path.read_bytes())
+    # the skin masks' sheet list and hashes: the Skin Tones "?" preview (vf1_skin_art.mask_info) checks the player's
+    # sheets against it (the masks themselves are payload above: Skin Tones installs them)
+    files["payload/SkinMasks/masks.json"] = (ROOT / "patcher" / "payload" / "SkinMasks" / "masks.json").read_bytes()
     entries.update({f"{vf1_patcher.BUNDLE_FOLDER}/{name}": data for name, data in files.items()})
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"{top}.zip"

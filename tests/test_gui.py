@@ -401,6 +401,11 @@ def test_the_preferred_skin_tone_follows_the_output_folder(app, tmp_path):
     assert app.skin_tone_preference() == 3
     app.output_dir_var.set(str(tmp_path / "New"))                 # a folder with no settings.ini: No preference
     assert app.skin_tone_preference() == 0
+    # Codex (PR #105, second round): Apply and Dry Run set the same output folder again first; the tone the player
+    # just picked stays
+    app.skin_tone_preference_var.set("S6 Warm brown")
+    app.output_dir_var.set(str(tmp_path / "New"))
+    assert app.skin_tone_preference() == 6
 
 
 def test_reloading_the_manifest_leaves_no_dead_preference_box_busy(app):
