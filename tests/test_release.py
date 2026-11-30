@@ -99,10 +99,13 @@ def test_bundle_layout_matches_the_vf2_release(bundle):
     assert sorted(n.removeprefix(TOP + "/") for n in names) == sorted(set(PLAYER_FILES + [f"{FILES}/{n}" for n in [
         "manifest.json", "how_to_use.json", "stub.json", *modules,
         "vf1_translation_limits.json", "vf1_patch_strings.json",
-        "payload/vf1fun.dll"] + [f"payload/UnicodeText/{p.name}" for p in (ROOT / "patcher" / "payload" / "UnicodeText").glob("*.txt")
+        "payload/vf1fun.dll", "payload/SkinMasks/masks.json"] + [f"payload/UnicodeText/{p.name}" for p in (ROOT / "patcher" / "payload" / "UnicodeText").glob("*.txt")
                                  if p.stem not in ("SegoeUiBold18", "SegoeUiBold17", "SegoeUiBold24", "SegoeUi33")] + [f"tree_pictures/{p.name}" for p in (ROOT / "patcher" / "tree_pictures").glob("*.png")] + [f"payload/{row['source']}" for setting in json.loads(
             (folder / "manifest.json").read_text(encoding="utf-8"))["settings"] for row in setting.get("files", [])]]))
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    # Codex (PR #105): the Skin Tones "?" preview reads the masks' sheet list from the release, not the repository
+    assert (folder / "payload" / "SkinMasks" / "masks.json").read_bytes() == \
+        (ROOT / "patcher" / "payload" / "SkinMasks" / "masks.json").read_bytes()
     assert manifest["version"] == VERSION
     assert manifest["payload"]["vf1fun.dll"]["size"] == (folder / "payload" / "vf1fun.dll").stat().st_size
     apply_bat = (folder.parent / f"Apply_{VERSION}_Patcher.bat").read_bytes()

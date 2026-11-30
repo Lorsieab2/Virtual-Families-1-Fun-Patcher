@@ -7,10 +7,14 @@ installed through its own VF1Skin_Startup (tests/skin_emu.py). The masks are the
 
 Needs, or the test skips (nothing of the game or of the workbench is in the repository):
   VF1_VANILLA_DIR      a copy of the vanilla game (only read);
-  VF1_SKIN_WORKBENCH   the Skin Tones workbench's VF1 folder (only read): its vfskin.py is the approved recolour the
-                       DLL's pixels are held to, and its layers\\<sheet>\\Skin mask.png the masks the shipped ones are
-                       made from.
+  VF1_SKIN_WORKBENCH   (only for the masks' freshness) the Skin Tones workbench's VF1 folder (only read): its
+                       layers\\<sheet>\\Skin mask.png are what the shipped masks are made from.
+  VVFP_SKIN_SRC        (optional) the Virtual Villagers Fun Patcher's src folder (only read): its vv_skin_tone_art.py
+                       is the recolour patcher/vf1_skin_art.py copies; the two are compared on real VF1 rows.
   VF1_SKIN_PICTURES    (optional) a folder: a toned family drawn by the game's own blitter is saved there.
+
+The DLL's pixels are held to patcher/vf1_skin_art.py (the Virtual Villagers patcher's recolour, number for number), to
+one colour level.
 """
 from __future__ import annotations
 
@@ -45,19 +49,17 @@ def built(tmp_path_factory) -> Path:
 @pytest.fixture(scope="module")
 def workbench() -> Path:
     value = os.environ.get("VF1_SKIN_WORKBENCH")
-    if not value or not (Path(value) / "vfskin.py").is_file():
+    # the workbench's VF1 folder ("VVFP Skin Tones Workbench\VF1"): its layers\<sheet>\Skin mask.png are the masks
+    if not value or not (Path(value) / "layers" / "male_heads00" / "Skin mask.png").is_file():
         pytest.skip("set VF1_SKIN_WORKBENCH to the Skin Tones workbench's VF1 folder")
     return Path(value)
 
 
 @pytest.fixture(scope="module")
-def art(vanilla_dir, workbench):
+def art(vanilla_dir):
     np = pytest.importorskip("numpy")
-    pytest.importorskip("scipy")
     image = pytest.importorskip("PIL.Image")
     image.MAX_IMAGE_PIXELS = None
-    sys.path.insert(0, str(workbench))
-    import vfskin
     import vf1_skin_masks as M
 
     sheets, masks = {}, {}
@@ -68,17 +70,63 @@ def art(vanilla_dir, workbench):
         return sheets[name]
 
     def mask(name):
+        """The shipped mask of a sheet: one byte a pixel, 0 not skin .. 255 wholly skin."""
         if name not in masks:
-            w, h, rows = M.read_mask_bits((ROOT / "patcher" / "payload" / "SkinMasks" / name).read_bytes())
-            masks[name] = np.unpackbits(np.frombuffer(b"".join(rows), np.uint8).reshape(h, -1), axis=1)[:, :w] == 1
+            w, h, rows = M.read_mask_values((ROOT / "patcher" / "payload" / "SkinMasks" / name).read_bytes())
+            masks[name] = np.frombuffer(b"".join(rows), np.uint8).reshape(h, w)
         return masks[name]
-    return np, vfskin, sheet, mask
+    return np, recolour_rows, sheet, mask
+
+
+def shares(m, alpha):
+    """vf1_skin_art.share() of every pixel: its mask value (0..255) against the sprite's own alpha."""
+    import numpy as np
+    m, alpha = m.astype(np.int64), alpha.astype(np.int64)
+    out = np.minimum(255, (m * 255 + np.maximum(alpha, 1) - 1) // np.maximum(alpha, 1))
+    return np.where((m > 0) & (alpha > 0), out, 0)
+
+
+def recolour_rows(a, m, top, height, tone):
+    """vf1_skin_art's recolour of rows top..top+height of sheet `a` (an RGBA array) with mask `m` (0..255): an RGBA
+    array."""
+    import numpy as np
+    import vf1_skin_art as skin_art
+    band = a[top:top + height].copy()
+    part = shares(m[top:top + height], band[..., 3]).reshape(-1)
+    flat = band.reshape(-1, 4)
+    members = np.flatnonzero(part).tolist()
+    weights = {i: int(part[i]) for i in members if part[i] < 255}
+    for i, rgb in skin_art.recolour_band(flat.tobytes(), members, tone, weights).items():
+        flat[i, :3] = rgb
+    return flat.reshape(band.shape)
+
+
+def feathered(m):
+    """A soft-edged copy of mask `m` (0..255), as a hand cut with feathered edges would be: the skin's outermost
+    pixels 96, the next ring in 200, and the pixels just outside the skin 40."""
+    import numpy as np
+    skin = m > 0
+
+    def grown(x):
+        out = x.copy()
+        out[1:] |= x[:-1]
+        out[:-1] |= x[1:]
+        out[:, 1:] |= x[:, :-1]
+        out[:, :-1] |= x[:, 1:]
+        return out
+    outer = skin & grown(~skin)
+    second = skin & ~outer & grown(outer)
+    out = np.where(skin, 255, 0).astype(np.uint8)
+    out[second] = 200
+    out[outer] = 96
+    out[grown(skin) & ~skin] = 40
+    return out
 
 
 def _emu(vanilla_dir, built, art, setting=1):
     import skin_emu
 
-    np, _vfskin, sheet, _mask = art
+    np, _recolour, sheet, _mask = art
 
     def pixels(name):
         a = sheet(name)
@@ -90,12 +138,13 @@ def _key(b):
     return b["x"], b["y"], b["alpha"], b["scale"], b["centre"], b["rect"][0], b["rect"][2]
 
 
-def _check_row(art, was, now, tone=TONE):
+def _check_row(art, was, now, tone=TONE, masks=None):
     """`now` draws a kept copy of `was`'s row with the skin in `tone`: everything not skin, and all alpha, the game's
-    own; the skin the approved recolour to one colour level."""
-    np, vfskin, sheet, mask = art
+    own; the skin vf1_skin_art's (the Virtual Villagers patcher's) recolour to one colour level. `masks`: {sheet: mask}
+    in place of the shipped ones."""
+    np, recolour, sheet, mask = art
     name = was["file"]
-    a, m = sheet(name), mask(name)
+    a, m = sheet(name), (masks or {}).get(name, mask(name))
     top, bottom = was["rect"][1], was["rect"][3]
     w, h, data = now["emu"].surface_pixels(now["surface"])
     cell = h
@@ -103,17 +152,23 @@ def _check_row(art, was, now, tone=TONE):
     assert now["rect"] == (was["rect"][0], top - row * cell, was["rect"][2], bottom - row * cell)
     made = np.frombuffer(data, np.uint8).reshape(h, w, 4).astype(int)
     rows = slice(row * cell, (row + 1) * cell)
-    want = vfskin.recolour(a, m, vfskin.TONES[tone - 1], "VF1")[rows].astype(int)
-    skin = m[rows] & (a[rows][..., 3] > 0)
+    want = recolour(a, m, row * cell, cell, tone).astype(int)
+    skin = (m[rows] > 0) & (a[rows][..., 3] > 0)
     assert (made[~skin] == a[rows][~skin]).all()          # every pixel that is not skin: the game's own
     assert (made[..., 3] == a[rows][..., 3]).all()        # alpha never changes
     if skin.any():
         off = np.abs(made[skin][:, :3] - want[skin][:, :3])
-        assert off.max() <= 1, off.max()                  # the approved recolour, to one colour level
+        assert off.max() <= 1, off.max()                  # the Virtual Villagers recolour, to one colour level
+        MATCH["worst"] = max(MATCH["worst"], int(off.max()))
+        MATCH["pixels"] += int(skin.sum())
+    MATCH["rows"] += 1
     return int(skin.sum())
 
 
-def _compare(emu, art, stock, toned, sheets, tone=TONE):
+MATCH = {"worst": 0, "pixels": 0, "rows": 0}
+
+
+def _compare(emu, art, stock, toned, sheets, tone=TONE, masks=None):
     """Every blit of `toned` is the same draw as `stock`'s; the ones from `sheets` draw a recoloured row."""
     assert len(toned) == len(stock)
     swapped = []
@@ -122,7 +177,7 @@ def _compare(emu, art, stock, toned, sheets, tone=TONE):
         if was["file"] in sheets:
             assert now["surface"] in emu.made, was["file"]
             swapped.append(was["file"])
-            _check_row(art, was, dict(now, emu=emu), tone)
+            _check_row(art, was, dict(now, emu=emu), tone, masks)
         else:
             assert now["file"] == was["file"] and now["rect"] == was["rect"]
     return swapped
@@ -232,6 +287,163 @@ def test_the_house_default_is_the_games_own_and_a_tone_recolours_head_and_body(v
     assert emu.get_tone(0) == (TONE, emu.get_tone(0)[1])
 
 
+def test_every_tone_is_the_virtual_villagers_recolour(vanilla_dir, built, art, capsys):
+    """The owner (2026-11-28): VF1's tones look exactly like the Virtual Villagers patcher's. All ten tones, a man in
+    the house walking and a woman standing (heads, bodies, actions) and a portrait (big head, big body): every skin
+    pixel of every recoloured row the DLL makes is vf1_skin_art's colour to one level."""
+    MATCH.update(worst=0, pixels=0, rows=0)
+    for female, pose, draw in ((False, 0, "house"), (True, 46, "house"), (False, 0, "portrait")):
+        emu = _emu(vanilla_dir, built, art)
+        emu.villager(female=female, age=600, head=HEAD, body=BODY, pose=pose)
+        emu.name(0, "Pat")
+        drawn = emu.draw_house if draw == "house" else emu.draw_portrait
+        stock = drawn()
+        assert emu.install() == 1
+        for tone in range(1, 11):
+            assert emu.set_tone(0, tone) == 1
+            assert len(_compare(emu, art, stock, drawn(), SHEETS, tone)) == 2
+    with capsys.disabled():
+        print(f"\nDLL vs vf1_skin_art: {MATCH['rows']} rows, {MATCH['pixels']} skin pixels, worst channel "
+              f"difference {MATCH['worst']}")
+    assert MATCH["rows"] == 60 and MATCH["worst"] <= 1
+
+
+def test_vf1_skin_art_is_the_virtual_villagers_patchers_own_recolour(vanilla_dir, art, capsys):
+    """patcher/vf1_skin_art.py against the Virtual Villagers patcher's own vv_skin_tone_art.py (VVFP_SKIN_SRC, only
+    read) on real rows of VF1 sheets and masks: the same numbers, the same pixels."""
+    src = os.environ.get("VVFP_SKIN_SRC")
+    if not src or not (Path(src) / "vv_skin_tone_art.py").is_file():
+        pytest.skip("set VVFP_SKIN_SRC to the Virtual Villagers Fun Patcher's src folder")
+    sys.path.insert(0, src)
+    import vv_skin_tone_art as vv
+    import vv_skin_tones as vvt
+    import vf1_skin_art as mine
+    np, recolour, sheet, mask = art
+    for a, b in zip(mine.TONE_TABLE, vvt.TONE_TABLE):
+        assert a[:2] == b[:2] and all(abs(x - y) < 1e-9 for x, y in zip(a[2:], b[2:]))
+    for name in ("L_FLOOR", "L_CEIL", "GIVE", "SHADING", "CHROMA_FLOOR", "SHADOW_CHROMA", "SHEEN_MAX", "SHEEN_POWER",
+                 "SHEEN_CHROMA"):
+        assert getattr(mine, name) == getattr(vv, name), name
+    worst = 0
+    for name, row in (("male_heads00.png", HEAD), ("female_actions00.png", BODY), ("bigheads10.png", HEAD),
+                      ("highrez_bodies_final2.png", BODY), ("carrying.png", 0)):
+        a, m = sheet(name), mask(name)
+        h, w = a.shape[:2]
+        cell = h // (6 if name == "carrying.png" else 50)
+        band, bm = a[row * cell:(row + 1) * cell], m[row * cell:(row + 1) * cell]
+        px = [tuple(int(v) for v in p) for p in band.reshape(-1, 4)]
+        skin = set(np.flatnonzero(((bm > 0) & (band[..., 3] > 0)).reshape(-1)).tolist())
+        for tone in range(1, 11):
+            want = vv.recolour((w, cell, px), skin, vvt.TONE_TABLE[tone - 1], cell)
+            got = recolour(a, m, row * cell, cell, tone).reshape(-1, 4)
+            for i in skin:
+                worst = max(worst, max(abs(int(got[i][k]) - want[i][k]) for k in range(3)))
+            PROOF["pixel_tones"] += len(skin)
+        # a soft-edged mask: VV's recolour with its weights (VV's own share rule, its write_tone_sheets)
+        soft = feathered(m)
+        bs = soft[row * cell:(row + 1) * cell].reshape(-1)
+        alpha = band[..., 3].reshape(-1)
+        soft_skin, weights = set(), {}
+        for i in np.flatnonzero(bs).tolist():
+            own = int(alpha[i])
+            if own > 0:
+                soft_skin.add(i)
+                part = min(255, (int(bs[i]) * 255 + own - 1) // own)
+                if part < 255:
+                    weights[i] = part
+        assert weights
+        for tone in (1, 5, 10):
+            want = vv.recolour((w, cell, px), soft_skin, vvt.TONE_TABLE[tone - 1], cell, weights)
+            got = recolour(a, soft, row * cell, cell, tone).reshape(-1, 4)
+            for i in soft_skin:
+                worst = max(worst, max(abs(int(got[i][k]) - want[i][k]) for k in range(3)))
+            PROOF["pixel_tones"] += len(soft_skin)
+    with capsys.disabled():
+        print(f"\nvf1_skin_art vs VV's Python: {PROOF['pixel_tones']} pixel-tones, worst difference {worst}")
+    assert worst == 0
+
+
+PROOF = {"pixel_tones": 0}
+
+
+def test_a_soft_edged_mask_gives_part_of_the_tone():
+    """VV's test_a_soft_edged_cut_gives_part_of_the_tone, for VF1: a mask pixel of 128 on a solid sprite pixel gets
+    128/255 of the tone over the game's own colour; a wholly painted one is wholly toned; the row's shading is measured
+    on its wholly or mostly painted pixels only. A 1-bit mask (every value 255) is wholly toned, as before."""
+    import vf1_skin_art as art
+    assert art.share(255, 255) == 255 and art.share(128, 255) == 128 and art.share(0, 255) == 0
+    assert art.share(40, 40) == 255             # the sprite's own faint outline stays wholly toned
+    assert art.share(255, 1) == 255 and art.share(20, 0) == 0
+    colours = [(200, 150, 120), (180, 130, 100), (160, 110, 90), (230, 190, 160), (90, 60, 40)]
+    data = b"".join(bytes(c) + b"\xff" for c in colours)
+    whole = art.recolour_band(data, range(5), 10)
+    half = art.recolour_band(data, range(5), 10, {1: 128})
+    assert {i: half[i] for i in (0, 2, 3)} == {i: whole[i] for i in (0, 2, 3)}
+    assert half[1] == tuple(int(round((t * 128 + o * 127) / 255)) for t, o in zip(whole[1], colours[1]))
+    assert half[1] != whole[1]
+    # the row's percentiles count only shares of 128 or more: a faint edge pixel does not move the shading
+    faint = art.recolour_band(data, range(5), 10, {4: 127})
+    alone = art.recolour_band(data, range(4), 10)
+    assert {i: faint[i] for i in range(4)} == alone
+    # a row of nothing but faint pixels: every pixel counts
+    assert art.recolour_band(data, range(5), 10, {i: 50 for i in range(5)})
+
+
+def test_a_soft_edged_mask_in_the_dll(vanilla_dir, built, art):
+    """vf1skin.dll reads an 8-bit (soft-edged) mask picture and gives each pixel its share of the tone, as
+    vf1_skin_art does: a soft edge is never made wholly skin."""
+    import skin_emu
+    import vf1_skin_masks as M
+    np, _recolour, sheet, mask = art
+    soft = {name: feathered(mask(name)) for name in ("male_heads00.png", "male_bodies00.png")}
+    emu = _emu(vanilla_dir, built, art)
+    for name, values in soft.items():
+        png = M.mask_png([bytes(r) for r in values], values.shape[1], 8)
+        assert png[24] == 8
+        emu.files_override[skin_emu.FOLDER + "Skin Masks\\" + name] = png
+    emu.villager(female=False, age=600, head=HEAD, body=BODY, pose=0)
+    emu.name(0, "Bob")
+    stock = emu.draw_house()
+    assert emu.install() == 1
+    MATCH.update(worst=0, pixels=0, rows=0)
+    for tone in (1, 6, 10):
+        assert emu.set_tone(0, tone) == 1
+        assert sorted(_compare(emu, art, stock, emu.draw_house(), SHEETS, tone, soft)) == \
+            ["male_bodies00.png", "male_heads00.png"]
+    assert MATCH["worst"] == 0 and MATCH["rows"] == 6
+    # the soft edge is part toned: not the game's own colour and not the wholly toned one
+    a = sheet("male_heads00.png")
+    cell = a.shape[0] // 50
+    top = HEAD * cell
+    edge = (soft["male_heads00.png"][top:top + cell] == 96) & (a[top:top + cell][..., 3] == 255)
+    part = _recolour(a, soft["male_heads00.png"], top, cell, 10)
+    whole = _recolour(a, np.where(mask("male_heads00.png") > 0, 255, 0).astype(np.uint8), top, cell, 10)
+    differs = (part[edge][:, :3] != whole[edge][:, :3]).any(axis=1) & \
+        (part[edge][:, :3] != a[top:top + cell][edge][:, :3]).any(axis=1)
+    assert edge.any() and differs.mean() > 0.9
+
+
+def test_the_preview_shows_ten_tones_on_a_woman_and_a_man_from_the_game_folder(vanilla_dir):
+    """The "?" picture: drawn at run time from the game folder's own pictures with the shipped masks (no game art is
+    in the patcher), the woman above the man, S1..S10 left to right, each column lighter than the next."""
+    import vf1_picture_image as pi
+    import vf1_skin_art
+    picture = vf1_skin_art.preview(vanilla_dir)
+    assert picture.width > picture.height > 100
+    cell = (picture.width + vf1_skin_art.PREVIEW_GAP) // 10
+
+    def skin_light(k, top):
+        piece = picture.sub(k * cell, top, cell - vf1_skin_art.PREVIEW_GAP, picture.height // 2 - 4)
+        values = [vf1_skin_art.lightness(*piece.data[i:i + 3]) for i in range(0, len(piece.data), 4)
+                  if piece.data[i + 3] == 255]
+        return sum(values) / len(values)
+    for top in (0, picture.height // 2):
+        lights = [skin_light(k, top) for k in range(10)]
+        assert lights == sorted(lights, reverse=True), lights
+    with pytest.raises(pi.PictureError):
+        vf1_skin_art.preview(vanilla_dir / "Images")              # not a game folder
+
+
 def test_an_old_villager_uses_the_older_heads(vanilla_dir, built, art):
     emu = _emu(vanilla_dir, built, art)
     emu.villager(female=False, age=1000, head=HEAD, body=BODY, pose=0)
@@ -270,7 +482,7 @@ def test_a_sheet_file_that_is_not_the_vanilla_one_is_drawn_as_the_game_draws_it(
 
 def test_a_child_through_the_games_own_blitter(vanilla_dir, built, art):
     """A child is drawn scaled, by the game's own pixel loop: the tone must come out of it."""
-    np, vfskin, sheet, mask = art
+    np, _recolour, sheet, mask = art
     emu = _emu(vanilla_dir, built, art)
     assert emu.install() == 1
     emu.villager(female=False, age=200, head=HEAD, body=BODY, pose=0)
@@ -285,7 +497,10 @@ def test_a_child_through_the_games_own_blitter(vanilla_dir, built, art):
     made = np.frombuffer(emu.picture((104, 142, 78), toned, size, size, origin), np.uint8).reshape(size, size, 3)
     changed = (stock != made).any(-1)
     assert 150 < changed.sum() < 2500                       # the face, neck, arms and hands; not the clothes
-    assert made[changed].mean(0)[0] < stock[changed].mean(0)[0] - 60
+    # Deep brown is clearly darker than the game's own skin. Measured with VV's final look (#69442a and the sheen,
+    # 2026-11-30): red mean 162.8 -> 103.2, a drop of 59.6 (the old colour dropped a little more). 40 leaves a third of
+    # that as margin, while a recolour that missed the scaled child (a drop near 0) still fails.
+    assert made[changed].mean(0)[0] < stock[changed].mean(0)[0] - 40
     r, g, b = made[changed].astype(int).mean(0)
     assert r > g > b
 
@@ -294,7 +509,7 @@ def test_a_child_through_the_games_own_blitter(vanilla_dir, built, art):
 def test_the_held_baby_is_drawn_in_the_babys_tone_and_nothing_else_of_carrying_changes(vanilla_dir, built, art):
     import picture_emu as pe
     import skin_emu
-    np, vfskin, sheet, mask = art
+    np, _recolour, sheet, mask = art
     emu = _emu(vanilla_dir, built, art)
     mother = emu.villager(female=True, age=600, head=HEAD, body=BODY, pose=0, babies=2)
     emu.name(0, "Ann")
@@ -406,7 +621,7 @@ def test_a_draw_with_no_person_noted_is_never_touched(vanilla_dir, built, art):
 def test_a_toned_family_picture(vanilla_dir, built, art, tmp_path):
     """A family of five in five tones, each next to the game's own, drawn by the game's own blitter. Saved to
     VF1_SKIN_PICTURES when it is set."""
-    np, vfskin, sheet, mask = art
+    np, _recolour, sheet, mask = art
     image = pytest.importorskip("PIL.Image")
     emu = _emu(vanilla_dir, built, art)
     assert emu.install() == 1

@@ -1005,6 +1005,35 @@ def render_ini_section(existing: bytes | None, section: str, values: dict, comme
     return rendered.encode(encoding)
 
 
+# Skin Tones' one setting (the owner, 2026-11-28): "Preferred skin tone", No preference (0) or one of the ten tones.
+# vf1skin.dll reads it from settings.ini [SkinTones] PreferredTone; with a tone, about 4 in 5 randomly made family
+# members get it.
+SKIN_TONES_SECTION = "SkinTones"
+SKIN_TONE_PREFERENCE_KEY = "PreferredTone"
+SKIN_TONE_PREFERENCE_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: Skin Tones' Preferred skin tone "
+                                "(0 = no preference, 1..10 = S1 Porcelain .. S10 Ebony).")
+
+
+def skin_tone_preference(data: bytes | None) -> int:
+    """The Preferred skin tone a settings.ini holds: 0 (no preference) unless it names 1..10."""
+    value = read_ini_section(data, SKIN_TONES_SECTION).get(SKIN_TONE_PREFERENCE_KEY, "0")
+    try:
+        tone = int(value)
+    except ValueError:
+        return 0
+    return tone if 1 <= tone <= 10 else 0
+
+
+def with_skin_tone_preference(data: bytes, preference: int | None) -> bytes:
+    """settings.ini with Skin Tones' Preferred skin tone written (None: kept as it is)."""
+    if preference is None:
+        return data
+    if not 0 <= int(preference) <= 10:
+        raise PatchError("The preferred skin tone must be 0 (no preference) or 1 to 10.")
+    return render_ini_section(data, SKIN_TONES_SECTION, {SKIN_TONE_PREFERENCE_KEY: int(preference)},
+                              SKIN_TONE_PREFERENCE_COMMENT)
+
+
 def read_ini_section(data: bytes | None, section: str) -> dict[str, str]:
     """The keys of one section, as GetPrivateProfileString would see them (first wins)."""
     if not data:
@@ -1317,11 +1346,11 @@ def apply_manifest(args: argparse.Namespace) -> int:
             old_ini = ini_path.read_bytes() if ini_path.is_file() else None
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
-            writes[SETTINGS_REL] = render_ini_section(
+            writes[SETTINGS_REL] = with_skin_tone_preference(render_ini_section(
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
-                CONTENT_FILTERS_COMMENT)
+                CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None))
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -1358,11 +1387,11 @@ def apply_manifest(args: argparse.Namespace) -> int:
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
-            writes[SETTINGS_REL] = render_ini_section(
+            writes[SETTINGS_REL] = with_skin_tone_preference(render_ini_section(
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
-                CONTENT_FILTERS_COMMENT)
+                CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None))
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -1870,6 +1899,10 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "- Experimental settings are off by default and Select All Patches (or --enable-all) leaves them off:",
         "  Experimental: not yet tested in a running game. Back up your saves before using it.",
         "- The cheats are off by default: Cheat Upgrades, Flea Market and Free and Guaranteed Cheats.",
+        "- Skin Tones is off by default (everyone has the game's own skin); Select All Patches and Owner's",
+        "  Defaults tick it. Its Preferred skin tone (shown below it while it is ticked) is written to",
+        "  settings.ini [SkinTones] PreferredTone (0 no preference, 1..10). Its \"?\" picture of the ten tones is",
+        "  made from the chosen game folder's own pictures when it is shown; no game picture ships.",
         "- Presets in the patcher window: Select All Patches (every setting except the Experimental ones and the",
         "  Difficulty Sliders),",
         "  Default Patches (the defaults below), Owner's Defaults (every setting except Up to 28 Children and",
@@ -1933,6 +1966,9 @@ def build_parser() -> argparse.ArgumentParser:
     apply_cmd.add_argument("--disable-all", action="store_true", help="Disable every setting before --enable/--disable.")
     apply_cmd.add_argument("--exe-name", help=f"Name of the modded executable (default from the manifest, \"{DEFAULT_MODDED_EXE}\"). Must not contain \"patch\".")
     apply_cmd.add_argument("--dll", help=f"Use this {DLL_NAME} instead of payload\\{DLL_NAME} (for development builds).")
+    apply_cmd.add_argument("--skin-tone-preference", type=int, choices=range(0, 11), metavar="0-10",
+                           help="Skin Tones' Preferred skin tone: 0 no preference (random tones), 1..10 S1 Porcelain .. "
+                                "S10 Ebony (about 4 in 5 randomly made family members get it). Default: kept as it is.")
     # The Difficulty Sliders' numbers (vf1_sliders.py), used only while their rows are on (--enable <row>). A slider
     # not given keeps the number the modded folder's settings.ini already holds (else 1, the normal game).
     for slider in vf1_sliders.SLIDERS:
