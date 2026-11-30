@@ -496,7 +496,10 @@ def test_a_child_through_the_games_own_blitter(vanilla_dir, built, art):
     made = np.frombuffer(emu.picture((104, 142, 78), toned, size, size, origin), np.uint8).reshape(size, size, 3)
     changed = (stock != made).any(-1)
     assert 150 < changed.sum() < 2500                       # the face, neck, arms and hands; not the clothes
-    assert made[changed].mean(0)[0] < stock[changed].mean(0)[0] - 60
+    # Deep brown is clearly darker than the game's own skin. Measured with VV's final look (#69442a and the sheen,
+    # 2026-11-30): red mean 162.8 -> 103.2, a drop of 59.6 (the old colour dropped a little more). 40 leaves a third of
+    # that as margin, while a recolour that missed the scaled child (a drop near 0) still fails.
+    assert made[changed].mean(0)[0] < stock[changed].mean(0)[0] - 40
     r, g, b = made[changed].astype(int).mean(0)
     assert r > g > b
 
