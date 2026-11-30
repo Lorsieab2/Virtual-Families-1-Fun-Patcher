@@ -386,6 +386,37 @@ def test_the_preferred_skin_tone_shows_only_while_skin_tones_is_ticked(app, tmp_
     assert app.skin_tone_preference() == 2
 
 
+def test_the_preferred_skin_tone_follows_the_output_folder(app, tmp_path):
+    """Codex (PR #105): choosing another modded folder shows THAT folder's Preferred skin tone, so applying never
+    writes the previous folder's choice into it."""
+    first, second = tmp_path / "First", tmp_path / "Second"
+    for folder, tone in ((first, 7), (second, 3)):
+        (folder / vp.SETTINGS_REL).parent.mkdir(parents=True)
+        (folder / vp.SETTINGS_REL).write_bytes(f"[SkinTones]\r\nPreferredTone={tone}\r\n".encode())
+    app.output_dir_var.set(str(first))
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings() and app.skin_tone_preference() == 7
+    app.output_dir_var.set(str(second))
+    assert app.skin_tone_preference() == 3
+    app.output_dir_var.set(str(tmp_path / "New"))                 # a folder with no settings.ini: No preference
+    assert app.skin_tone_preference() == 0
+
+
+def test_reloading_the_manifest_leaves_no_dead_preference_box_busy(app):
+    """Codex (PR #105): Load Manifest Settings rebuilds the patch rows; the old drop-down must not stay in the busy
+    list (configuring a destroyed widget raised TclError before an apply could start), and the drop-down goes back to
+    read-only, never typeable."""
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    assert app.load_manifest_settings()
+    boxes = [c for c in app.busy_controls if isinstance(c, gui.ttk.Combobox)]
+    assert len(boxes) == 1 and all(c.winfo_exists() for c in app.busy_controls)
+    app._set_busy(True)
+    assert str(boxes[0].cget("state")) == "disabled"
+    app._set_busy(False)
+    assert str(boxes[0].cget("state")) == "readonly"
+
+
 def test_the_apply_namespace_carries_the_preferred_skin_tone():
     settings = vp.manifest_settings(json.loads(MANIFEST.read_text(encoding="utf-8")))
     args = gui.build_apply_namespace(game_dir="x", manifest=str(MANIFEST), settings=settings,

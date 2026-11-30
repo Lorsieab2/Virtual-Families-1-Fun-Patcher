@@ -789,6 +789,7 @@ class VF1PatcherGUI:
         self._help_windows: dict[str, tk.Toplevel] = {}
         # Skin Tones' Preferred skin tone (written to settings.ini [SkinTones] by Enable/Disable Patches)
         self.skin_tone_preference_var = tk.StringVar(value=SKIN_TONE_PREFERENCES[0])
+        self.output_dir_var.trace_add("write", self._load_skin_tone_preference)
         self.skin_tone_preference_row: ttk.Frame | None = None
         self._skin_preview: dict[str, object] = {}
 
@@ -1122,6 +1123,8 @@ class VF1PatcherGUI:
         self.setting_vars = {}
         self.description_widgets = []
         self.setting_prerequisites = setting_closure_maps(settings)
+        inner = str(self.settings_inner)
+        self.busy_controls = [control for control in self.busy_controls if not str(control).startswith(inner + ".")]
         for child in self.settings_inner.winfo_children():
             child.destroy()
 
@@ -1169,13 +1172,7 @@ class VF1PatcherGUI:
     def _skin_tone_preference_row(self, item: ttk.Frame, var: tk.BooleanVar) -> None:
         """Skin Tones' Preferred skin tone, right below the patch, shown only while the patch is ticked. Its first value
         is the modded folder's own (settings.ini [SkinTones]), so changing other patches never resets it."""
-        output = clean_path_text(self.output_dir_var.get())
-        ini = Path(output) / patcher.SETTINGS_REL if output else None
-        try:
-            current = patcher.skin_tone_preference(ini.read_bytes() if ini is not None and ini.is_file() else None)
-        except OSError:
-            current = 0
-        self.skin_tone_preference_var.set(SKIN_TONE_PREFERENCES[current])
+        self._load_skin_tone_preference()
         line = ttk.Frame(item)
         ttk.Label(line, text="Preferred skin tone:").pack(side="left")
         box = ttk.Combobox(line, textvariable=self.skin_tone_preference_var, values=SKIN_TONE_PREFERENCES,
@@ -1195,6 +1192,18 @@ class VF1PatcherGUI:
                 pass
         var.trace_add("write", show)
         show()
+
+    def _load_skin_tone_preference(self, *_args) -> None:
+        """The drop-down shows the modded output folder's own Preferred skin tone (settings.ini [SkinTones]; No
+        preference when it has none): set when the settings are built and again whenever the output folder changes,
+        so Enable/Disable Patches never writes one folder's choice into another."""
+        output = clean_path_text(self.output_dir_var.get())
+        ini = Path(output) / patcher.SETTINGS_REL if output else None
+        try:
+            current = patcher.skin_tone_preference(ini.read_bytes() if ini is not None and ini.is_file() else None)
+        except OSError:
+            current = 0
+        self.skin_tone_preference_var.set(SKIN_TONE_PREFERENCES[current])
 
     def skin_tone_preference(self) -> int:
         """0 for No preference, else the tone 1..10."""
@@ -1675,9 +1684,12 @@ class VF1PatcherGUI:
         self._work_wait_previous_close = None
 
     def _set_busy(self, busy: bool) -> None:
-        state = "disabled" if busy else "normal"
+        # a control of an earlier manifest's settings may be gone (Load Manifest Settings rebuilds them); a read-only
+        # drop-down goes back to read-only, never to typeable
+        self.busy_controls = [control for control in self.busy_controls if control.winfo_exists()]
         for control in self.busy_controls:
-            control.configure(state=state)
+            idle = "readonly" if isinstance(control, ttk.Combobox) else "normal"
+            control.configure(state="disabled" if busy else idle)
 
     def _set_error(self, message: str) -> None:
         self.status_var.set(message.splitlines()[0] if message else message)
