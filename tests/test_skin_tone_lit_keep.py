@@ -8,7 +8,9 @@ its own on a grid of offsets for every tone.
 """
 from __future__ import annotations
 
+import math
 import os
+import re
 import sys
 from pathlib import Path
 
@@ -60,7 +62,14 @@ def test_ebony_is_a_teensy_bit_less_light():
 def test_the_dll_gets_the_same_share_per_tone():
     import vf1_skin_tables as tables
     header = (ROOT / "native" / "vf1skin" / "skin_tables.h").read_text(encoding="utf-8")
-    assert header.replace("\r\n", "\n") == tables.table(), "run python tools/vf1_skin_tables.py"
+    # fresh: the same text, each number to within its last digit (math.sin/cos may round differently by platform)
+    number = re.compile(r"-?\d+\.\d+(?:e-?\d+)?")
+    have, want = header.replace("\r\n", "\n"), tables.table()
+    assert number.sub("#", have) == number.sub("#", want), "run python tools/vf1_skin_tables.py"
+    pairs = list(zip(number.findall(have), number.findall(want)))
+    assert len(pairs) == len(number.findall(want))
+    assert all(math.isclose(float(a), float(b), rel_tol=1e-14, abs_tol=1e-300) for a, b in pairs), \
+        "run python tools/vf1_skin_tables.py"
     for name, *_ in art.TONE_TABLE:
         line = next(x for x in header.splitlines() if x.startswith(f'    {{ "{name}",'))
         assert line.endswith(f", {float(art.LIT_KEEP.get(name, 1.0))!r} }},"), name
