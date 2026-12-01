@@ -552,12 +552,9 @@ def apply_filters(ev: CustomEvent, ticked: set[str]) -> Prepared:
     out = copy.deepcopy(ev)
     for page in out.pages:
         for c in page.choices:
-            kept = [o for o in c.outcomes if not (outcome_tags(o) & ticked)]
-            if not kept:
-                hits = sorted(set().union(*(outcome_tags(o) & ticked for o in c.outcomes)))
-                return Prepared(None, "content filters " + ", ".join(hits) + " (every outcome of a choice)")
-            c.outcomes = kept
-    # drop pages no longer reached
+            c.dropped = [o for o in c.outcomes if outcome_tags(o) & ticked]
+            c.outcomes = [o for o in c.outcomes if not (outcome_tags(o) & ticked)]
+    # the pages the kept outcomes still reach; a page reached only through a dropped outcome is dropped with it
     names = {p.name.lower(): p for p in out.pages}
     reached, todo = {"start"}, ["start"]
     while todo:
@@ -569,6 +566,15 @@ def apply_filters(ev: CustomEvent, ticked: set[str]) -> Prepared:
                     reached.add(n)
                     todo.append(n)
     out.pages = [p for p in out.pages if p.name.lower() in reached]
+    # only a choice the player can still reach that lost every outcome keeps the event out
+    for page in out.pages:
+        for c in page.choices:
+            if not c.outcomes:
+                hits = sorted(set().union(*(outcome_tags(o) & ticked for o in c.dropped)))
+                return Prepared(None, "content filters " + ", ".join(hits) + " (every outcome of a choice)")
+    for page in out.pages:
+        for c in page.choices:
+            del c.dropped
     return Prepared(out)
 
 
