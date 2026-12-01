@@ -186,6 +186,18 @@ def test_pages_only_a_dropped_outcome_reached_are_dropped():
     assert "only through" not in data.decode() and "\tE\t0\t1" in "\t" + data.decode().splitlines()[1]
 
 
+def test_a_page_reached_only_through_a_filtered_outcome_never_keeps_the_event_out():
+    text = ("Event: E\nText: x\nChoice: a\nOutcome: 1\nContent: F08\nNext: sick\nOutcome: 1\nResult: safe\n"
+            "Page: sick\nText: y\nSick: allergies person\n")
+    ev = one(text)
+    assert ev.ok, ev.problems
+    out = ce.apply_filters(ev, {"F08"}).event
+    assert out is not None and [p.name for p in out.pages] == ["start"]
+    assert [o.result for o in out.pages[0].choices[0].outcomes] == ["safe"]
+    # a choice the player can still reach that loses every outcome still keeps the event out
+    assert ce.apply_filters(one("Event: E\nText: x\nChoice: a\nSick: allergies person\n"), {"F08"}).event is None
+
+
 def test_content_notes_name_what_can_still_come_and_never_the_outcome():
     text = "Event: E\nContent: F05\nText: x\nOutcome: 1\nContent: F06\nOutcome: 1\n"
     data, _ = ce.compile_events([one(text)], notes=True)
