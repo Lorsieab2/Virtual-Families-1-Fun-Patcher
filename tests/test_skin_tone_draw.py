@@ -322,7 +322,7 @@ def test_vf1_skin_art_is_the_virtual_villagers_patchers_own_recolour(vanilla_dir
     for a, b in zip(mine.TONE_TABLE, vvt.TONE_TABLE):
         assert a[:2] == b[:2] and all(abs(x - y) < 1e-9 for x, y in zip(a[2:], b[2:]))
     for name in ("L_FLOOR", "L_CEIL", "GIVE", "SHADING", "CHROMA_FLOOR", "SHADOW_CHROMA", "SHEEN_MAX", "SHEEN_POWER",
-                 "SHEEN_CHROMA"):
+                 "SHEEN_CHROMA", "LIT_KEEP"):
         assert getattr(mine, name) == getattr(vv, name), name
     worst = 0
     for name, row in (("male_heads00.png", HEAD), ("female_actions00.png", BODY), ("bigheads10.png", HEAD),

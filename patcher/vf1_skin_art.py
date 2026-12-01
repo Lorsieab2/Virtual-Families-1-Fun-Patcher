@@ -13,6 +13,8 @@ MakeRow) and tests/test_skin_tone_draw.py holds the DLL's pixels to this file's,
     ceiling L_CEIL is in the way, and GIVE more on the other side).  Shadows get up to SHADOW_CHROMA more chroma.
     THE SHEEN: the lit half of the row's skin (above the middle, as a share of the reach above, to the power
     SHEEN_POWER) is lifted by up to SHEEN_MAX lightness and SHEEN_CHROMA more chroma, the same on every tone.
+    LIT_KEEP: a tone named there keeps only that share of how far its lit skin rises above the tone's own lightness
+    (Ebony 85%); its shadows, chroma and hue are unchanged.
     Outside sRGB the hue always stays; chroma gives way first, never below CHROMA_FLOOR of the tone's own, and then
     lightness moves toward the tone's.
   * A SOFT-EDGED MASK (an 8-bit mask picture; the shipped masks are 1-bit, every skin pixel wholly skin): a pixel's
@@ -44,6 +46,9 @@ GIVE, SHADING, CHROMA_FLOOR, SHADOW_CHROMA = 0.3, 0.65, 0.78, 0.22
 # The sheen (the Virtual Villagers patcher, the owner, 2026-11-29): the lit half of a row's skin is lifted by up to
 # sheen_gain(L), Ebony's amount on every tone, and its chroma by up to SHEEN_CHROMA.
 SHEEN_MAX, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.9, 0.15
+# Less light on Ebony (the Virtual Villagers patcher, the owner, 2026-12-01, chose 85%): a tone named here keeps only
+# this share of how far its lit skin rises above the tone's own lightness.
+LIT_KEEP = {"Ebony": 0.85}
 PERCENTILES = (2, 50, 98)
 # A soft-edged mask (an 8-bit mask picture, 0..255): a pixel's share of the tone, measured against the sprite's own
 # alpha, is min(255, ceil(mask * 255 / alpha)); a part-shared pixel is that share of the tone over the game's own
@@ -163,6 +168,8 @@ def shade(offset, tone, down, up):
     offset, down, up = offset * SHADING, down * SHADING, up * SHADING
     s_down, s_up = tone_scales(L, down, up)
     out_L = min(max(L + (offset * s_down if offset < 0 else offset * s_up) + lit * sheen_gain(L), L_FLOOR), L_CEIL)
+    if out_L > L:
+        out_L = L + LIT_KEEP.get(_name, 1.0) * (out_L - L)
     depth = min(max(-offset / max(down, 1e-6), 0.0), 1.0)
     return oklch_to_rgb(out_L, c * (1 + SHADOW_CHROMA * depth) * (1 + SHEEN_CHROMA * lit), hue, CHROMA_FLOOR * c, L)
 
