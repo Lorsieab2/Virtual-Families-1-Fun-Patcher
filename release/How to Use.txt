@@ -449,7 +449,7 @@ Next to the Patches tab is a Tools tab for your family saves.
                     own code was run), VERIFIED-C (read in the game's own
                     code) or UNCONFIRMED. It only reads: nothing is opened
                     or changed, so the game can stay open.
-  Picture Maker     Draws your family exactly as the game draws them and
+  Picture Studio    Draws your family exactly as the game draws them and
                     saves the pictures as PNGs with a clear background.
                     Pick the game folder (its own pictures are used; none
                     ship with the patcher), then:

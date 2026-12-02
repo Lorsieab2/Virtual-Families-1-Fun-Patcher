@@ -222,7 +222,7 @@
         "Died at 20 or older: back at exactly 20, with their career. Died younger: back at the age they died at.",
         "A child gets their place back. A spouse whose partner remarried lives in the house and is shown under the current spouse.",
         "Someone back at 20 with no career is a grown-up all the same: never sent to college, and able to have babies.",
-        "For people who died before this patch, run Revive Backfill on the Tools tab once.",
+        "For people who died before this patch, run Add Earlier Deaths to Revive on the Tools tab once.",
         "On by default. Not yet tested in a running game; your save file itself is never changed."
       ]
     },
@@ -388,16 +388,18 @@
   ],
   "controls": {
     "getting_started": {
+      "section": "Patching",
       "title": "Getting started",
       "guide": [
         "The patcher makes a separate modded copy of your Virtual Families folder. Your original game and saves are never changed.",
         "On the Patches tab: choose your vanilla Virtual Families folder, tick the patches you want, then click Enable/Disable Patches.",
         "Play \"Virtual Families - Modded.exe\" inside the new modded folder. The Upgrades button is next to Done in the store.",
-        "The Tools tab has Back Up Saves and Restore Saves for your family saves.",
+        "The Tools tab has Back Up Saves and Restore Saves for your family saves, and How to Use... lists every guide.",
         "Every \"?\" button explains the feature beside it."
       ]
     },
     "game_folder": {
+      "section": "Patching",
       "title": "Vanilla game folder",
       "guide": [
         "Click Browse and pick your official Virtual Families folder, the one that holds Virtual Families.exe.",
@@ -406,6 +408,7 @@
       ]
     },
     "patch_manifest": {
+      "section": "Patching",
       "title": "Patch manifest",
       "guide": [
         "The list of patches and their settings. The patcher fills it in for you when it starts.",
@@ -414,6 +417,7 @@
       ]
     },
     "output_location": {
+      "section": "Patching",
       "title": "Modded output location",
       "guide": [
         "Save modified folders under: the folder where \"Virtual Families - Modded\" is made. Leave it empty to use the folder next to your game (or your Games folder if the game is under Program Files).",
@@ -421,6 +425,7 @@
       ]
     },
     "backup_folder": {
+      "section": "Patching",
       "title": "Backup folder and patch log",
       "guide": [
         "Backup folder: where the patcher keeps a copy of the old modded folder before each rebuild. Leave it empty for the default.",
@@ -429,6 +434,7 @@
       ]
     },
     "load_manifest": {
+      "section": "Patching",
       "title": "Load Manifest Settings",
       "guide": [
         "Reads the patch list again and shows each patch with a checkbox and a short description.",
@@ -436,6 +442,7 @@
       ]
     },
     "select_all": {
+      "section": "Patching",
       "title": "Select All Patches",
       "guide": [
         "Ticks every patch except the Experimental ones and the Difficulty Sliders, which you tick yourself.",
@@ -444,6 +451,7 @@
       ]
     },
     "default_patches": {
+      "section": "Patching",
       "title": "Default Patches",
       "guide": [
         "Ticks the recommended set: what a fresh install starts with.",
@@ -452,6 +460,7 @@
       ]
     },
     "owners_defaults": {
+      "section": "Patching",
       "title": "Owner's Defaults",
       "guide": [
         "Get ready to backup saves and double-collect collectibles a lot. I hope you have a good understanding of the game's mechanics. You will need them to survive. -Lorsieab2, the Creator of the Patcher",
@@ -463,6 +472,7 @@
       "warning": "This setting modifies the game to be generally harder, more expanded and different from the vanilla games. AKA: the preferred way the patcher creator likes to play. Not recommended for new players!"
     },
     "deselect_all": {
+      "section": "Patching",
       "title": "Deselect All Patches",
       "guide": [
         "Unticks every patch, so you can tick just the ones you want.",
@@ -470,6 +480,7 @@
       ]
     },
     "enable_main": {
+      "section": "Patching",
       "title": "Enable All Main Patches",
       "guide": [
         "Ticks every patch under Main Patches and leaves the others as they are.",
@@ -477,6 +488,7 @@
       ]
     },
     "enable_optional": {
+      "section": "Patching",
       "title": "Enable all Optional Content",
       "guide": [
         "Ticks every patch under Optional Patches and leaves the others as they are.",
@@ -484,6 +496,7 @@
       ]
     },
     "patch_selection_settings": {
+      "section": "Patching",
       "title": "Patch Selection Settings",
       "guide": [
         "Opens a list of every patch by name, with a search box to find one quickly.",
@@ -493,6 +506,7 @@
       ]
     },
     "dry_run": {
+      "section": "Patching",
       "title": "Dry Run (Validate Only)",
       "guide": [
         "Checks that your game folder is the right one and that the patches fit, without writing anything.",
@@ -501,6 +515,7 @@
       ]
     },
     "enable_disable": {
+      "section": "Patching",
       "title": "Enable/Disable Patches",
       "guide": [
         "Makes or refreshes the modded game with the ticked patches on and the unticked ones off.",
@@ -510,6 +525,7 @@
       ]
     },
     "restore_backup": {
+      "section": "Patching",
       "title": "Restore Backup",
       "guide": [
         "Puts the modded folder back the way it was before one Enable/Disable run.",
@@ -518,6 +534,7 @@
       ]
     },
     "check_for_updates": {
+      "section": "Patching",
       "title": "Check for updates",
       "guide": [
         "Opens the patcher's page on GitHub in your browser, where the newest version is.",
@@ -525,6 +542,7 @@
       ]
     },
     "back_up_saves": {
+      "section": "Tools",
       "title": "Back Up Saves",
       "guide": [
         "Copies your family saves, and the patcher's own files for each save, into a dated Backups folder inside the save folder.",
@@ -536,6 +554,7 @@
       ]
     },
     "restore_saves": {
+      "section": "Tools",
       "title": "Restore Saves",
       "guide": [
         "Puts a backup back: the whole save folder, or one save slot.",
@@ -547,6 +566,7 @@
       ]
     },
     "rename_family": {
+      "section": "Tools",
       "title": "Rename Family",
       "guide": [
         "Changes a family's name in its save, so the slot menu and the game show the new name.",
@@ -557,6 +577,7 @@
       ]
     },
     "copy_player_slot": {
+      "section": "Tools",
       "title": "Copy Player Slot",
       "guide": [
         "Copies a family into another slot under a new name; the family you copy is not changed. Quit the game first, from its own menu.",
@@ -570,6 +591,7 @@
       ]
     },
     "game_speed": {
+      "section": "Tools",
       "title": "Game Speed",
       "guide": [
         "Pauses or unpauses a family in its save, the same way the game's own Pause Game option does.",
@@ -582,6 +604,7 @@
       ]
     },
     "last_names": {
+      "section": "Tools",
       "title": "Last Names",
       "guide": [
         "The family's rule for its babies' last names, each person's own rule for their children, and each living person's last name.",
@@ -592,16 +615,18 @@
       ]
     },
     "revive_backfill": {
-      "title": "Revive Backfill",
+      "section": "Tools",
+      "title": "Add Earlier Deaths to Revive",
       "guide": [
         "Lets Revive a Family Member bring back people who died before that patch was on.",
-        "Click Revive Backfill and pick the save folders. It reads the saves, their older copies and backups, the Family Tree, the Family History log and long names.",
+        "Click Add Earlier Deaths to Revive..., tick the save folders, then Record Selected. It reads the saves, their older copies and backups, the Family Tree, the Family History log and long names.",
         "Each detail is marked exact, inferred or unknown. Unknown details start fresh; someone whose age at death is not known comes back at 20.",
         "Your saves and logs are only read. Backups are filled in even while the game runs; your own saves wait until the game is closed.",
         "Running it again changes nothing. Anyone who already has a record keeps it."
       ]
     },
     "skin_tones_window": {
+      "section": "Tools",
       "title": "Skin Tones window",
       "guide": [
         "Changes a family member's skin tone, the one the Skin Tones patch draws in the game: S1 Porcelain to S10 Ebony, or Game's own (the game's own skin).",
@@ -612,6 +637,7 @@
       ]
     },
     "game_mechanics": {
+      "section": "Tools",
       "title": "Game Mechanics",
       "guide": [
         "Shows how Virtual Families works underneath: ageing, time away, needs, health, sickness, old age, babies, careers, money, events, messes and more.",
@@ -622,6 +648,7 @@
       ]
     },
     "family_tree": {
+      "section": "Tools",
       "title": "Family Tree Maker",
       "guide": [
         "Draws a family's tree from its save: every generation's parents and children, with each face from the game.",
@@ -634,7 +661,8 @@
       ]
     },
     "picture_maker": {
-      "title": "Picture Maker",
+      "section": "Tools",
+      "title": "Picture Studio",
       "guide": [
         "Draws your family, and every picture the game has, exactly as the game draws them, from the game folder's own pictures.",
         "From my save: pick the save folder and family; click anyone to see them as they look now. Store and tray outfits too.",
@@ -647,6 +675,7 @@
       ]
     },
     "game_text": {
+      "section": "Tools",
       "title": "Game Text",
       "guide": [
         "Type anything and see it drawn exactly as the game draws its text, in any of the game's fonts, in any colour.",
@@ -657,6 +686,7 @@
       ]
     },
     "unicode_font": {
+      "section": "Tools",
       "title": "Unicode Font",
       "guide": [
         "Chooses the font Use Unicode Font draws the game's text with.",
@@ -667,6 +697,7 @@
       ]
     },
     "translations": {
+      "section": "Tools",
       "title": "Translations",
       "guide": [
         "Plays the game in another language, or makes a translation: Language in the game (each language by its own name) applies from the next game start; Translations must be ticked and patched once.",
@@ -679,6 +710,7 @@
       ]
     },
     "skin_tone_preference": {
+      "section": "Patching",
       "title": "Preferred skin tone",
       "guide": [
         "Shown only while Skin Tones is ticked. No preference: everyone the game makes at random gets a random tone.",
@@ -686,6 +718,15 @@
         "Babies always take their tone from their parents, whatever you pick here.",
         "It is saved when you click Enable/Disable Patches, and works from the next time the game starts.",
         "The picture shows the ten tones on a woman and a man, made from your own game's pictures."
+      ]
+    },
+    "how_to_use": {
+      "section": "Tools",
+      "title": "How to Use guide",
+      "guide": [
+        "Opens the full guide: every patch, button and tool in this patcher, one short page each.",
+        "Pick a topic on the left to read it. The patches are listed once a patch manifest is loaded.",
+        "Every \"?\" button in the window opens the page for the control beside it."
       ]
     }
   }

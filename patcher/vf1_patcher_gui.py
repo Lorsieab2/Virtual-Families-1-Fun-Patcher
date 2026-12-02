@@ -47,6 +47,9 @@ from vf1_tree_editor_tools import scrollable_frame  # noqa: E402
 APP_DISPLAY_NAME = "Virtual Families 1 Fun Patcher"
 # The Tools tab's box: the game its tools work on (the Virtual Villagers patcher's box names its game).
 TOOLS_GAME_TITLE = "Virtual Families"
+# The Tools tab tool that records family members who died before Revive was on (the same name in the Virtual
+# Families 2 patcher; the owner, 2026-12-02: "rename to make it clearer").
+REVIVE_EARLIER_TITLE = "Add Earlier Deaths to Revive"
 PATCHER_RELEASES_URL = "https://github.com/Lorsieab2/Virtual-Families-1-Patcher/"
 PATCHER_ICON_PNG = "patcher_icon.png"
 PATCHER_ICON_ICO = "patcher_icon.ico"
@@ -820,6 +823,7 @@ class VF1PatcherGUI:
         self.saves_found_var = tk.StringVar(value="")
         self.help_keys: set[str] = set()
         self._help_windows: dict[str, tk.Toplevel] = {}
+        self._help_titles: dict[str, str] = {}          # a patch's guide key -> its name in the window
         # Skin Tones' Preferred skin tone (written to settings.ini [SkinTones] by Enable/Disable Patches)
         self.skin_tone_preference_var = tk.StringVar(value=SKIN_TONE_PREFERENCES[0])
         self._skin_tone_folder: str | None = None       # the output folder the drop-down's tone was read from
@@ -913,7 +917,10 @@ class VF1PatcherGUI:
         if self.title_icon_image is not None:
             ttk.Label(header, image=self.title_icon_image).grid(row=0, column=0, rowspan=4, sticky="w", padx=(0, 10))
         ttk.Label(header, text=APP_DISPLAY_NAME, style="Title.TLabel").grid(row=0, column=1, sticky="w")
-        ttk.Label(header, textvariable=self.version_var, style="Muted.TLabel").grid(row=0, column=2, sticky="e", padx=(12, 0))
+        version_box = ttk.Frame(header)          # the version and Getting started's "?", as the VF2 patcher's
+        version_box.grid(row=0, column=2, sticky="e", padx=(12, 0))
+        ttk.Label(version_box, textvariable=self.version_var, style="Muted.TLabel").pack(side="left")
+        self._help_button(version_box, "getting_started").pack(side="left", padx=(6, 0))
         ttk.Label(header, text=PROJECT_CREATOR_MESSAGE, style="Muted.TLabel", justify="left",
                   wraplength=660).grid(row=1, column=1, sticky="w", pady=(2, 0))
         header_links = ttk.Frame(header)
@@ -2060,6 +2067,8 @@ class VF1PatcherGUI:
         """
         how_to_use.guide(key, title)
         self.help_keys.add(key)
+        if title:
+            self._help_titles[key] = title       # a patch's guide is listed under its name in How to Use...
         return ttk.Button(parent, text="?", width=2, command=lambda: self._show_how_to_use(key, title))
 
     def _with_help(self, parent: tk.Widget, make_widget: object, key: str) -> ttk.Frame:
@@ -2099,6 +2108,68 @@ class VF1PatcherGUI:
         self._center_dialog(window)
         close.focus_set()
         self._help_windows[key] = window
+        return window
+
+    def show_how_to_use_guide(self) -> tk.Toplevel:
+        """How to Use... (as the Virtual Families 2 patcher's): a list of every topic and the page of the one chosen.
+        The patches are listed by their names in the window, once a manifest is loaded."""
+        existing = self._help_windows.get("*guide")
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            return existing
+        window = tk.Toplevel(self.root)
+        window.title("How to Use")
+        window.transient(self.root)
+        window.geometry("820x520")
+        window.columnconfigure(1, weight=1)
+        window.rowconfigure(0, weight=1)
+        topics = tk.Listbox(window, width=30, exportselection=False)
+        topics.grid(row=0, column=0, sticky="ns", padx=(12, 6), pady=12)
+        entries = [(how_to_use.section(key), key, how_to_use.control_title(key)) for key in how_to_use.keys()]
+        entries += [("Patches", key, title) for key, title in sorted(self._help_titles.items(), key=lambda kv: kv[1])
+                    if key.startswith("patch:")]
+        last_section = None
+        index_of: dict[int, tuple[str, str]] = {}
+        for sect, key, title in entries:
+            if sect != last_section:
+                last_section = sect
+                topics.insert("end", f"-- {sect} --")
+                topics.itemconfigure("end", foreground="#555555")
+            topics.insert("end", "  " + title)
+            index_of[topics.size() - 1] = (key, title)
+        page = tk.Text(window, wrap="word", state="disabled", padx=10, pady=8, font=("Segoe UI", 10))
+        page.grid(row=0, column=1, sticky="nsew", padx=(6, 12), pady=12)
+        page.tag_configure("title", font=("Segoe UI", 12, "bold"), spacing3=8)
+        page.tag_configure("line", spacing3=8)
+        page.tag_configure("warning", spacing3=8, foreground="#cc0000", font=("Segoe UI", 10, "bold"))
+
+        def show(key: str, title: str) -> None:
+            guide = how_to_use.guide(key, title)
+            page.configure(state="normal")
+            page.delete("1.0", "end")
+            page.insert("end", guide.title + "\n", "title")
+            if guide.warning:
+                page.insert("end", guide.warning + "\n", "warning")
+            for line in guide.lines:
+                page.insert("end", line + "\n", "line")
+            page.configure(state="disabled")
+
+        def picked(_event=None) -> None:
+            chosen = topics.curselection()
+            if chosen and chosen[0] in index_of:
+                show(*index_of[chosen[0]])
+
+        topics.bind("<<ListboxSelect>>", picked)
+        first = min(index_of)
+        topics.selection_set(first)
+        show(*index_of[first])
+        ttk.Button(window, text="Close", command=window.destroy).grid(row=1, column=0, columnspan=2, sticky="e",
+                                                                      padx=12, pady=(0, 12))
+        window.bind("<Escape>", lambda _event: window.destroy())
+        self._help_windows["*guide"] = window
+        window._vf1_topics = topics  # type: ignore[attr-defined]
+        window._vf1_page = page  # type: ignore[attr-defined]
         return window
 
     def _skin_tone_preview_folder(self) -> Path | None:
@@ -2204,44 +2275,47 @@ class VF1PatcherGUI:
                   justify="left").grid(row=0, column=0, sticky="w")
         links = ttk.Frame(box)
         links.grid(row=1, column=0, sticky="w", pady=(6, 0))
-        self._link(links, "Back Up Saves", self.back_up_saves).pack(side="left")
+        # The same links in the same places as the Virtual Families 2 patcher's Tools tab.
+        self._link(links, "Back Up Saves...", self.back_up_saves).pack(side="left")
         self._help_button(links, "back_up_saves").pack(side="left", padx=(3, 0))
         self._link(links, "Restore Saves...", self.restore_saves).pack(side="left", padx=(18, 0))
         self._help_button(links, "restore_saves").pack(side="left", padx=(3, 0))
-        self._link(links, "Rename Family...", self.rename_family).pack(side="left", padx=(18, 0))
-        self._help_button(links, "rename_family").pack(side="left", padx=(3, 0))
         self._link(links, "Copy Player Slot...", self.copy_player_slot).pack(side="left", padx=(18, 0))
         self._help_button(links, "copy_player_slot").pack(side="left", padx=(3, 0))
-        self._link(links, "Last Names...", self.last_names_window).pack(side="left", padx=(18, 0))
-        self._help_button(links, "last_names").pack(side="left", padx=(3, 0))
+        self._link(links, "Rename Family...", self.rename_family).pack(side="left", padx=(18, 0))
+        self._help_button(links, "rename_family").pack(side="left", padx=(3, 0))
         self._link(links, "Game Speed...", self.game_speed).pack(side="left", padx=(18, 0))
         self._help_button(links, "game_speed").pack(side="left", padx=(3, 0))
-        self._link(links, "Revive Backfill...", self.revive_backfill).pack(side="left", padx=(18, 0))
+        self._link(links, REVIVE_EARLIER_TITLE + "...", self.revive_backfill).pack(side="left", padx=(18, 0))
         self._help_button(links, "revive_backfill").pack(side="left", padx=(3, 0))
-        # The Virtual Families 2 patcher's Skin Tones... link, in the same place: last in the save tools' row.
-        self._link(links, "Skin Tones...", self.skin_tones).pack(side="left", padx=(18, 0))
-        self._help_button(links, "skin_tones_window").pack(side="left", padx=(3, 0))
         family = ttk.Frame(box)
         family.grid(row=2, column=0, sticky="w", pady=(6, 0))
         self._link(family, "Family Tree Maker...", self.open_family_tree).pack(side="left")
         self._help_button(family, "family_tree").pack(side="left", padx=(3, 0))
+        self._link(family, "Last Names...", self.last_names_window).pack(side="left", padx=(18, 0))
+        self._help_button(family, "last_names").pack(side="left", padx=(3, 0))
         self._link(family, "Game Mechanics...", self.game_mechanics).pack(side="left", padx=(18, 0))
         self._help_button(family, "game_mechanics").pack(side="left", padx=(3, 0))
-        self._link(family, "Picture Maker...", self.picture_maker).pack(side="left", padx=(18, 0))
+        self._link(family, "Picture Studio...", self.picture_maker).pack(side="left", padx=(18, 0))
         self._help_button(family, "picture_maker").pack(side="left", padx=(3, 0))
         self._link(family, "Game Text...", self.game_text).pack(side="left", padx=(18, 0))
         self._help_button(family, "game_text").pack(side="left", padx=(3, 0))
         self._link(family, "Unicode Font...", self.unicode_font).pack(side="left", padx=(18, 0))
         self._help_button(family, "unicode_font").pack(side="left", padx=(3, 0))
-        self._link(family, "Translations...", self.translations).pack(side="left", padx=(18, 0))
-        self._help_button(family, "translations").pack(side="left", padx=(3, 0))
+        language = ttk.Frame(box)
+        language.grid(row=3, column=0, sticky="w", pady=(6, 0))
+        self._link(language, "Translations...", self.translations).pack(side="left")
+        self._help_button(language, "translations").pack(side="left", padx=(3, 0))
+        # The Virtual Families 2 patcher's Skin Tones... link, in the same place: beside Translations.
+        self._link(language, "Skin Tones...", self.skin_tones).pack(side="left", padx=(18, 0))
+        self._help_button(language, "skin_tones_window").pack(side="left", padx=(3, 0))
 
         guide_box = ttk.LabelFrame(tab, text="How to Use", padding=10)
         guide_box.pack(fill="x", pady=(10, 0))
         row = ttk.Frame(guide_box)
         row.pack(anchor="w")
-        self._link(row, "Getting started", lambda: self._show_how_to_use("getting_started")).pack(side="left")
-        self._help_button(row, "getting_started").pack(side="left", padx=(3, 0))
+        self._link(row, "How to Use...", self.show_how_to_use_guide).pack(side="left")
+        self._help_button(row, "how_to_use").pack(side="left", padx=(3, 0))
         # The save folders found are read again whenever the tab is shown, as the Virtual Villagers patcher's
         # game line is always current (no Refresh link).
         self.sections.bind("<<NotebookTabChanged>>", lambda _event: self._refresh_saves_found(), add="+")
@@ -3714,38 +3788,100 @@ class VF1PatcherGUI:
         self._hold(dialog)
         return dialog
 
-    # ------------------------------------------------------------------ Revive Backfill
+    # ------------------------------------------------------------------ Add Earlier Deaths to Revive
 
-    def revive_backfill(self, ask=messagebox.askokcancel, tell=messagebox.showinfo) -> list[str] | None:
-        """Revive a Family Member's snapshots for people who died before the patch (vf1_revive_backfill), in every
-        save folder found and the backups in it. The live saves wait while the game runs; backups never do."""
-        import vf1_revive_backfill as backfill
+    def revive_backfill(self) -> tk.Toplevel | None:
+        """Add Earlier Deaths to Revive: pick save folders (as Back Up Saves, and as the Virtual Families 2 patcher's
+        tool), then record every family member who died before Revive a Family Member was on (vf1_revive_backfill),
+        in each folder and the backups in it. The live saves wait while the game runs; backups never do."""
         documents, folders = self._save_folders()
         if documents is None:
-            messagebox.showerror("Revive Backfill", "Windows did not report where your Documents folder is, so the "
-                                 "save folders cannot be found.")
+            messagebox.showerror(REVIVE_EARLIER_TITLE, "Windows did not report where your Documents folder is, so "
+                                 "the save folders cannot be found.")
             return None
         if not folders:
-            tell("Revive Backfill", f"No modded save folders were found in {documents / 'LDW'}.")
+            messagebox.showinfo(
+                REVIVE_EARLIER_TITLE,
+                f"No modded save folders were found for {TOOLS_GAME_TITLE} in {documents / 'LDW'}.\n\nA modded game "
+                "makes its save folder the first time it is played.")
             return None
-        if not ask("Revive Backfill",
-                   "Make Revive a Family Member's records for every family member who died before that patch was on, "
-                   "in these save folders and their backups?\n\n" + "\n".join(str(f) for f in folders) +
-                   "\n\nYour saves and logs are only read. A folder's saves wait while the game is running."):
-            return None
-        lines = []
+        dialog, frame = self._scrolling_dialog(REVIVE_EARLIER_TITLE)
+        ttk.Label(frame, text="Choose the save folders to record:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(
+            frame,
+            text=("Records each family member of the current generation who died before Revive a Family Member was "
+                  "on, so Revive can bring them back: who they were, their looks, likes, career and the age they "
+                  "would return at (20 if they died at 20 or older, else the age they died at). Your saves, backups, "
+                  "logs and names are only read. Your backups are recorded even while the game runs; a running "
+                  "game's own saves wait until you quit it."),
+            wraplength=640, justify="left",
+        ).pack(anchor="w", pady=(4, 10))
+        choices: list[tuple[Path, tk.BooleanVar]] = []
         for folder in folders:
-            running = save_backup.running_game_count(folder) > 0
-            try:
-                lines.append(backfill.report(backfill.backfill(folder, running)))
-            except (backfill.BackfillError, OSError) as exc:
-                lines.append(str(exc))
-        text = "\n\n".join(lines)
-        shown = text.splitlines()
-        if len(shown) > 40:
-            text = "\n".join(shown[:40] + [f"... and {len(shown) - 40} more lines."])
-        tell("Revive Backfill", text)
-        return lines
+            label = folder.name
+            if save_backup.running_game_count(folder):
+                label += "   (running: only its backups are recorded now)"
+            var = tk.BooleanVar(value=save_backup.is_patcher_save_folder(folder.name))
+            ttk.Checkbutton(frame, text=label, variable=var).pack(anchor="w", padx=(14, 0))
+            choices.append((folder, var))
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(14, 0))
+
+        def start() -> None:
+            chosen = [folder for folder, var in choices if var.get()]
+            if not chosen:
+                messagebox.showinfo(REVIVE_EARLIER_TITLE, "Tick at least one save folder.", parent=dialog)
+                return
+            dialog.destroy()
+            self._run_revive_backfill(chosen)
+
+        ttk.Button(buttons, text="Record Selected", command=start).pack(side="left")
+        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(8, 0))
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        dialog._vf1_choices = choices  # type: ignore[attr-defined]
+        dialog._vf1_start = start  # type: ignore[attr-defined]
+        self._hold(dialog)
+        return dialog
+
+    def _run_revive_backfill(self, folders: list[Path]) -> list:
+        """Record the chosen folders, then show what was recorded, laid out as the Virtual Families 2 patcher's."""
+        import vf1_revive_backfill as backfill
+
+        def work():
+            outcomes = []
+            for folder in folders:
+                running = save_backup.running_game_count(folder) > 0
+                try:
+                    outcomes.append((folder, backfill.backfill(folder, running), None))
+                except (backfill.BackfillError, OSError, ValueError) as exc:
+                    outcomes.append((folder, None, str(exc)))
+            return outcomes
+
+        outcomes = self._run_with_wait("Recording the family members who died…", work)
+        self.status_var.set(f"{REVIVE_EARLIER_TITLE}: {len(outcomes)} save folder(s) read.")
+        dialog, frame = self._scrolling_dialog(REVIVE_EARLIER_TITLE)
+        for folder, results, error in outcomes:
+            ttk.Label(frame, text=folder.name, font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(8, 0))
+            lines = [f"NOT recorded: {error}"] if error else []      # as VF2: earlier saves may be recorded already
+            for r in results or []:
+                where = f"{r.folder.name}: " if Path(r.folder) != Path(folder) else ""     # a backup's own name
+                if r.waiting:
+                    lines.append(f"{where}the saves wait until you quit the game (the running game uses them)")
+                for path, why in r.left:
+                    lines.append(f"{where}{path.name[:-len('.dat')]}: {why}")
+                for p in r.planned if r.written else []:
+                    lines.append(f"{where}{p.path.name[:-len('.dat')]}: recorded")
+                    lines += ["    " + backfill.summary(s) for s in p.added]
+            if not lines:
+                lines.append("No family member of the current generation is missing from Revive: every one who died "
+                             "is already recorded.")
+            ttk.Label(frame, text="\n".join(lines), wraplength=640, justify="left",
+                      **({"foreground": "#a01010"} if error else {})).pack(anchor="w", padx=(14, 0))
+        ttk.Button(frame, text="Close", command=dialog.destroy).pack(pady=(16, 0))
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        dialog._vf1_outcomes = outcomes  # type: ignore[attr-defined]
+        self._hold(dialog)
+        return outcomes
 
     # ------------------------------------------------------------------ Game Speed
 

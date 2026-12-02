@@ -487,7 +487,7 @@ def test_carrying_in_both_tabs(tk_root, game, tmp_path):
 
 def test_the_tools_tab_opens_it():
     source = (ROOT / "patcher" / "vf1_patcher_gui.py").read_text(encoding="utf-8")
-    assert 'self._link(family, "Picture Maker...", self.picture_maker)' in source
+    assert 'self._link(family, "Picture Studio...", self.picture_maker)' in source
     assert 'self._help_button(family, "picture_maker")' in source
 
 

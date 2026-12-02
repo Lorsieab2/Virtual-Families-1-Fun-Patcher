@@ -639,7 +639,7 @@ def read_record(game_dir) -> dict[str, dict]:
 
 def _write_record(game_dir, record: dict[str, dict]) -> None:
     rows = sorted(record.values(), key=lambda r: key(r["slot"]))
-    body = {"about": "Pictures the Picture Maker's My pictures tab put in this game folder. Each original is in "
+    body = {"about": "Pictures the Picture Studio's My pictures tab put in this game folder. Each original is in "
                      "Originals and goes back with Put the game's pictures back. While the patcher patches the "
                      "folder a picture is \"held\": the original is in the slot and the picture in Originals.",
             "installed": rows}

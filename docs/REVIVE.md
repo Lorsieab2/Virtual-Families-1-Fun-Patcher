@@ -75,7 +75,7 @@ A revival writes back only the fields marked known; an unknown one keeps the new
 whose age at death is unknown comes back at 20. The entry also keeps how they came back (+44), so the grown-up rule
 and the Family Tree screen still know them after a save and a load.
 
-## Backfill (Tools tab, Revive Backfill)
+## Backfill (Tools tab, Add Earlier Deaths to Revive...)
 
 `patcher/vf1_revive_backfill.py`: for every save file of every slot, in the save folder and in each
 `Backups\Backup ...` folder, a snapshot of each family member the save's Family Tree marks dead (slot -1) or the

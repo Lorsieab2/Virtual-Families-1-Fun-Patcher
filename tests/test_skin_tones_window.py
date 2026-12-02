@@ -79,14 +79,14 @@ def rows(dialog):
     return {member.name: box for member, box in dialog._vf1_state["rows"]}
 
 
-def test_the_link_and_its_guide_are_on_the_tools_tab_after_revive_backfill(app):
+def test_the_link_and_its_guide_are_on_the_tools_tab_beside_translations(app):
     assert "skin_tones_window" in app.help_keys
     tools = app.root.nametowidget(app.sections.tabs()[1])
     links = [w for w in walk(tools) if w.winfo_class() == "TLabel" and str(w.cget("style")) == "Link.TLabel"]
     texts = [str(w.cget("text")) for w in links]
     at = texts.index("Skin Tones...")
-    assert texts[at - 1] == "Revive Backfill..."
-    assert links[at].master is links[texts.index("Back Up Saves")].master       # the first row of links
+    assert texts[at - 1] == "Translations..."
+    assert links[at].master is links[texts.index("Translations...")].master     # beside Translations, as in VF2
 
 
 def test_the_window_lists_the_family_with_a_box_per_member(app):

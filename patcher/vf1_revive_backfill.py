@@ -641,6 +641,16 @@ def backfill(save_folder: Path, game_running: bool, now: datetime | None = None,
     return out
 
 
+def summary(s: Snapshot) -> str:
+    """One family member as the Tools tab lists them (as the Virtual Families 2 patcher's vf2_revive.summary): their
+    name, the age they would come back at, where they were found and what is not exact."""
+    years = s.revive_units() // UNITS_PER_YEAR
+    unsure = [f for f in FIELDS if s.mark(f) != EXACT]
+    return (f"{s.whole_name or s.name}: returns at {years} ({MARK_WORDS[s.mark('age at death')]}); "
+            f"from {SOURCES.get(s.source, '?')}"
+            + (f"; not exact: {', '.join(unsure)}" if unsure else "; every detail exact"))
+
+
 def report(results: list[FolderResult]) -> str:
     """What was done, in words: each person added, where from, and how each field is known."""
     lines = []
