@@ -3666,7 +3666,7 @@ class VF1PatcherGUI:
         dialog, frame = self._scrolling_dialog(REVIVE_EARLIER_TITLE)
         for folder, results, error in outcomes:
             ttk.Label(frame, text=folder.name, font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(8, 0))
-            lines = [f"NOT recorded: nothing was changed: {error}"] if error else []
+            lines = [f"NOT recorded: {error}"] if error else []      # as VF2: earlier saves may be recorded already
             for r in results or []:
                 where = f"{r.folder.name}: " if Path(r.folder) != Path(folder) else ""     # a backup's own name
                 if r.waiting:
