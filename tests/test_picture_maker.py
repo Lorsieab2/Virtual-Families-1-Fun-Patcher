@@ -615,6 +615,14 @@ def test_the_family_tree_and_skin_tones_from_a_save(tmp_path):
         things["Mama"].item.detail
     assert things["Grandma"].tone == 7 and things["Tot"].tone == 0          # 15: Game's own
     assert things["Papa"].tone == 0                                         # the entry is not his (another name)
+    # someone only in the tree whose entry keeps another place: the DLL's heir rule (TreePerson), the same person a
+    # generation over in the other kind of place, with the same head and body; a different head is someone else
+    _tones_file(folder, save, [(-1, 0, "Grandpa", 6, 20, 21, [(2, 2)])])
+    assert {t.item.label.split(" (")[0]: t.tone for t in pp.saved_things(folder, 1)}["Grandpa"] == 6
+    _tones_file(folder, save, [(-1, 0, "Grandpa", 6, 20, 99, [(2, 2)])])
+    assert {t.item.label.split(" (")[0]: t.tone for t in pp.saved_things(folder, 1)}["Grandpa"] == 0
+    _tones_file(folder, save, [(-1, 0, "Grandpa", 6, 20, 21, [(1, 0)])])
+    assert {t.item.label.split(" (")[0]: t.tone for t in pp.saved_things(folder, 1)}["Grandpa"] == 6
     (folder / pp.SKIN_FOLDER / f"{save.name}.dat").write_bytes(b"VF1SKIN\0 broken")
     assert {t.tone for t in pp.saved_things(folder, 1)} == {0}             # a file the DLL sets aside: none
 
@@ -663,7 +671,7 @@ def test_the_window_draws_every_way_and_tone(tk_root, game, tmp_path):
 
 def test_the_tools_tab_opens_it():
     source = (ROOT / "patcher" / "vf1_patcher_gui.py").read_text(encoding="utf-8")
-    assert 'self._link(family, "Picture Maker...", self.picture_maker)' in source
+    assert 'self._link(family, "Picture Studio...", self.picture_maker)' in source
     assert 'self._help_button(family, "picture_maker")' in source
 
 
@@ -1126,7 +1134,7 @@ def test_a_tree_child_and_a_small_event_picture_match_the_games_blitter(vanilla,
 def test_toned_pictures_are_the_skin_tones_recolour(vanilla):
     """A toned picture is the Skin Tones patch's own recolour: the Skin Tones preview (vf1_skin_art.preview, which
     tests/test_skin_tone_draw.py holds to vf1skin.dll pixel for pixel) is made again, pixel for pixel, from the
-    Picture Maker's pictures in each tone; every toned cell is cut from vf1_skin_art.toned_band's copy of its row of
+    Picture Studio's pictures in each tone; every toned cell is cut from vf1_skin_art.toned_band's copy of its row of
     cells; untoned parts (the shadow, what is carried) are the game's own."""
     import vf1_skin_art as skin
     art = pp.Art(vanilla)

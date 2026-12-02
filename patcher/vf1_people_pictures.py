@@ -1078,12 +1078,21 @@ def _slot_tone(kept: tones.TonesFile | None, slot: int, sex: int, raw_name: byte
     return 0
 
 
-def _place_tone(kept: tones.TonesFile | None, generation: int, place: int, sex: int, raw_name: bytes) -> int:
-    """The tone of whoever holds this family tree place (vf1skin.cpp TreePerson: the place and the stored name)."""
+def _place_tone(kept: tones.TonesFile | None, generation: int, place: int, sex: int, raw_name: bytes, head: int,
+                body: int) -> int:
+    """The tone of whoever holds this family tree place, as vf1skin.cpp TreePerson finds them for someone only in
+    the tree: the entry holding this place with this sex and stored name; else the same person one generation
+    over in the other kind of place (Next Generation's heir: a child of one record is a parent of the next), with the
+    same head and body."""
     if kept is None:
         return 0
-    for e in kept.people:
-        if (generation, place) in e.places and e.sex == sex and e.name == raw_name[:25]:
+    same = [e for e in kept.people if e.sex == sex and e.name == raw_name[:25]]
+    for e in same:
+        if (generation, place) in e.places:
+            return _kept(e.tone)
+    for e in same:
+        if e.head == head and e.body == body and any(
+                g in (generation - 1, generation + 1) and (p < 2) != (place < 2) for g, p in e.places):
             return _kept(e.tone)
     return 0
 
@@ -1162,7 +1171,7 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
             continue
         key = (name, peep.sex, peep.head, peep.body)
         view = "tree_parent" if place < 2 else "tree_child"
-        tone = _place_tone(kept, generation, place, peep.sex, name)
+        tone = _place_tone(kept, generation, place, peep.sex, name, peep.head, peep.body)
         if key in shown:                     # a child of one generation and a parent of the next: one person
             n = shown[key]
             old = out[n]

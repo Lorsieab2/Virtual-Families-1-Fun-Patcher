@@ -33,7 +33,7 @@ import vf1_game_art as ga
 import vf1_people_pictures as pp
 import vf1_picture_image as pi
 
-TITLE = "Picture Maker"
+TITLE = "Picture Studio"
 PREVIEW = 320                         # the preview's side, in pixels
 CHECK = "Not checked against the game"
 SAVE_LOCATIONS = ("The family", "Left home", "Store and tool tray")

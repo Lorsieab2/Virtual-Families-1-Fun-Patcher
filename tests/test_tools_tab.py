@@ -89,7 +89,7 @@ def test_the_tools_tab_has_both_tools_each_with_a_question_mark(app):
     assert [app.sections.tab(t, "text") for t in app.sections.tabs()] == ["Patches", "Tools"]
     tools = app.root.nametowidget(app.sections.tabs()[1])
     shown = text_of(tools)
-    for expected in ("Back Up Saves", "Restore Saves...", "Getting started"):
+    for expected in ("Back Up Saves...", "Restore Saves...", "How to Use..."):
         assert expected in shown
     assert {"back_up_saves", "restore_saves"} <= app.help_keys
     assert app.saves_found_var.get() == "Save folders found: Virtual Families - Modded"
@@ -703,9 +703,65 @@ def test_the_tools_tab_is_laid_out_as_the_virtual_villagers_patchers(app):
     the next, each link with its "?"; no Refresh link (the line is read again whenever the tab is shown)."""
     tools = app.root.nametowidget(app.sections.tabs()[1])
     links = [w.cget("text") for w in walk(tools) if w.winfo_class() == "TLabel" and str(w.cget("style")) == "Link.TLabel"]
-    assert links == ["Back Up Saves", "Restore Saves...", "Rename Family...", "Copy Player Slot...", "Last Names...", "Game Speed...", "Revive Backfill...",
-                     "Family Tree Maker...",
-                     "Game Mechanics...", "Picture Maker...", "Game Text...", "Unicode Font...", "Translations...", "Getting started"]
+    assert links == ["Back Up Saves...", "Restore Saves...", "Copy Player Slot...", "Rename Family...", "Game Speed...",
+                     "Add Earlier Deaths to Revive...",
+                     "Family Tree Maker...", "Last Names...", "Game Mechanics...", "Picture Studio...", "Game Text...",
+                     "Unicode Font...", "Translations...", "Skin Tones...", "How to Use..."]
     assert "Refresh" not in text_of(tools)
     boxes = [w.cget("text") for w in walk(tools) if w.winfo_class() == "TLabelframe"]
     assert boxes == [gui.TOOLS_GAME_TITLE, "How to Use"]
+
+
+# ------------------------------------------------------------------ How to Use... and Add Earlier Deaths to Revive
+
+
+def test_how_to_use_lists_every_topic_and_shows_the_one_chosen(app):
+    import vf1_how_to_use as how
+    window = app.show_how_to_use_guide()
+    listed = window._vf1_topics.get(0, "end")
+    for key in how.keys():
+        assert "  " + how.control_title(key) in listed
+    assert "-- Tools --" in listed and "-- Patching --" in listed
+    assert "  Skin Tones window" in listed                         # skin_tones_window
+    assert "Getting started" in window._vf1_page.get("1.0", "end")
+    assert app.show_how_to_use_guide() is window                 # one window
+    window.destroy()
+
+
+def test_add_earlier_deaths_to_revive_picks_folders_records_and_reads_the_saves_only(app, save):
+    import vf1_revive_backfill as rb
+    from test_revive_backfill import couple
+    from test_vf1_save import build_save, family_record, peep, villager_record
+    villagers = {
+        0: villager_record(name="Ann", sex=1, age=600, head=43, body=3),
+        1: villager_record(name="Bob", sex=0, age=620, head=12, body=19),
+        2: villager_record(name="Cal", sex=0, present=0, age=163, head=11, body=12, health=0, cause=0,
+                           p1="Joey", p2="Ann", fertility=91, wants=12),
+    }
+    kids = [peep("Cal", sex=0, head=11, body=12, slot=-1)]
+    (save / "Virtual Families1.ldw").write_bytes(build_save(villagers, [family_record(*couple(), kids)]))
+    before = (save / "Virtual Families1.ldw").read_bytes()
+    assert "revive_backfill" in app.help_keys
+    dialog = app.revive_backfill()
+    assert dialog.title() == "Add Earlier Deaths to Revive"
+    assert {f.name: v.get() for f, v in dialog._vf1_choices} == {"Virtual Families - Modded": True}
+    dialog._vf1_start()
+    assert (save / "Virtual Families1.ldw").read_bytes() == before
+    side = rb.read_sidecar(rb.sidecar_path(save, 1).read_bytes())
+    assert [rb.Snapshot(e).name for e in side.entries] == ["Cal"]
+    assert app.status_var.get() == "Add Earlier Deaths to Revive: 1 save folder(s) read."
+    results = [w for w in app.root.winfo_children() if isinstance(w, tk.Toplevel)
+               and w.title() == "Add Earlier Deaths to Revive"]
+    shown = "\n".join(text_of(results[-1]))
+    assert "Virtual Families1.ldw: recorded" in shown and "    Cal: returns at " in shown
+    for w in results:
+        w.destroy()
+
+
+def test_add_earlier_deaths_to_revive_needs_a_ticked_folder(app):
+    dialog = app.revive_backfill()
+    for _folder, var in dialog._vf1_choices:
+        var.set(False)
+    dialog._vf1_start()
+    assert app.shown[-1][1][1] == "Tick at least one save folder."
+    dialog.destroy()
