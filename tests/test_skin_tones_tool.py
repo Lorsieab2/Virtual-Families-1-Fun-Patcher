@@ -377,6 +377,22 @@ def test_the_folder_is_backed_up_first(f):
     assert (result.backup.backup_folder / DATA / "Skin Tones" / f.tones.name).read_bytes() == original
 
 
+def test_a_file_changed_during_the_backup_is_left_as_the_other_program_wrote_it(f):
+    real = sb.copy_save_folder
+    theirs = bytearray(f.tones.read_bytes())
+    theirs[-9] ^= 1                                                     # someone else's newer file
+
+    def copy(folder, when, suffix=""):
+        result = real(folder, when, suffix=suffix)
+        f.tones.write_bytes(bytes(theirs))
+        return result
+
+    with mock.patch.object(sb, "copy_save_folder", copy):
+        with pytest.raises(sk.SkinToneError, match="nothing was changed"):
+            f.set({0: 5})
+    assert f.tones.read_bytes() == bytes(theirs)                        # never overwritten with ours
+
+
 def test_a_failed_write_leaves_the_file_as_it_was(f):
     before = f.snapshot()
     real = os.replace

@@ -470,8 +470,14 @@ def set_tones(folder: Path, slot: int, wanted: dict[int, int], processes=None,
     _refuse_if_running(folder, controller)        # the backup took a moment
     path, original = family.path, family.data
     try:
-        if path.read_bytes() != original:
-            raise SkinToneError(f"{path.name} changed while the skin tones were being set.")
+        changed_meanwhile = path.read_bytes() != original
+    except OSError as exc:
+        raise SkinToneError(f"{path.name} could not be read again, so nothing was changed ({exc}).") from exc
+    if changed_meanwhile:
+        # Someone else changed it during the backup: leave their file as it is (never put ours back over it).
+        raise SkinToneError(f"{path.name} changed while the skin tones were being set, so nothing was changed. "
+                            f"A backup is in {backup.backup_folder}.")
+    try:
         _write_atomically(path, new_bytes)
         if read(path.read_bytes()) != expected:
             raise SkinToneError(f"{path.name} does not hold the new skin tones.")
