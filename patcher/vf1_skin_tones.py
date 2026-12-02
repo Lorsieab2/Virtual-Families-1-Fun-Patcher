@@ -16,11 +16,37 @@ One entry: the villager slot (-1 when they are not in the house), sex, the store
 (the Virtual Villagers patcher's value byte: 0 none, 1..10, 15 Game's own), the birth tone ("Reset to birth tone" puts it
 back), head and body as last seen, two Family Tree places (generation 0: none) and a person number (a copy the game
 makes of someone shares it).
+
+THE TOOLS TAB'S SKIN TONES WINDOW (the Virtual Families 2 patcher's src/vf2_skin_tones.py, the same tool): see and
+change each family member's tone in a closed game's saves.
+
+    Which file the game uses for save N (vf1skin.cpp AfterLoad), and so the one file changed here
+    1. the N file, when it names the hash and size of save N as it is on disk;
+    2. else the N+20 file (the game's previous save's), when it names save N;
+    3. else the N file, when it is valid and its generations, parent 1's slot and parent 1's sex are the save's
+       current Family Tree's (SameFamily).
+    None: the family has no skin tones yet (it is played once with Skin Tones on). A damaged N file: nothing is
+    changed (the DLL sets it aside itself).
+
+    A household member's entry: slot, sex and stored name all match. Changing a person changes the tone of every
+    entry with their person number (copies of one person); only those tone bytes and the checksum change (the save's
+    hash and size stay: the save is not changed).
+
+    Safety, as Rename Family (vf1_rename_family): refused while the game runs; the save folder is backed up first
+    ("(before skin tones)"); the file is written beside itself and swapped in, read back and checked, and put back on
+    any failure. One "Appearance changed" record per changed person is added to the slot's Family History log when
+    one exists ("How: Skin Tones window"; the game's own Change Appearance writes "How: Change Appearance"). The
+    window's code is in vf1_patcher_gui.py; nothing here touches Tk.
 """
 from __future__ import annotations
 
+import os
+import re
 import struct
-from dataclasses import dataclass
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
 
 TONE_NAMES = ("Porcelain", "Fair", "Light golden", "Light olive", "Copper", "Warm brown", "Medium brown", "Deep brown",
               "Dark", "Ebony")
@@ -38,6 +64,9 @@ TAG = b"VF1V101\x00"
 HEADER = 52
 ENTRY = 64
 MAX_ENTRIES = 400
+HOUSEHOLD = 30                  # villager slots 0..29 (SKIN_HOUSEHOLD_SLOTS)
+TREE_GENERATIONS = 30           # Family Tree places: generation 0 (none) .. 30 (SKIN_TREE_GENERATIONS)
+PLACES = 8                      # parent 1, parent 2, six children
 
 
 def tone_name(tone: int) -> str:
@@ -103,11 +132,368 @@ def read(data: bytes) -> TonesFile | None:
         name = e[8:34]
         tone, birth = e[34], e[35]
         head, body, g0, g1, p0, p1, person = struct.unpack_from("<iiiiiiI", e, 36)
-        if not (-1 <= slot < 30) or sex not in (0, 1) or name[25] != 0:
+        if not (-1 <= slot < HOUSEHOLD) or sex not in (0, 1) or name[25] != 0:
             return None
         if not (tone <= TONE_COUNT or tone == TONE_DEFAULT) or birth > TONE_COUNT:
+            return None
+        if not all(0 <= g <= TREE_GENERATIONS and 0 <= q < PLACES for g, q in ((g0, p0), (g1, p1))):
             return None
         places = tuple((g, p) for g, p in ((g0, p0), (g1, p1)) if g)
         people.append(Person(slot, sex, name.split(b"\0", 1)[0], tone, birth, head, body, places, person))
     save_hash, save_size, gens, pslot, psex = struct.unpack_from("<QIiii", data, 24)
     return TonesFile(save_hash, save_size, gens, pslot, psex, people)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# The Tools tab's Skin Tones window (see the module's notes)
+# ---------------------------------------------------------------------------------------------------------------------
+
+SLOTS = (1, 2, 3, 4, 5)
+PREVIOUS_SAVE_OFFSET = 20        # vf1skin_sites.h SKIN_SAVE_BACKUP_OFFSET: save N's previous save is N+20
+NONE = TONE_NONE
+GAME_OWN = TONE_DEFAULT
+GAME_OWN_LABEL = DEFAULT_NAME
+RESET_LABEL = "Reset to birth tone"
+NOT_SET_LABEL = "(not set yet)"
+NO_TONE_YET = "(no tone yet: play this family once)"
+PRESETS = (GAME_OWN_LABEL,) + tuple(f"S{k} {name}" for k, name in enumerate(TONE_NAMES, start=1))
+_TONE_AT = 34                    # an entry's tone byte
+
+
+class SkinToneError(Exception):
+    """A change that was refused or failed, with a reason a player can read."""
+
+
+class GameRunning(SkinToneError):
+    """The game that uses this save folder is running."""
+
+
+def sidecar_path(folder: Path, number: int) -> Path:
+    """The tones file of save file ``number`` (vf1skin.cpp SidecarPath)."""
+    import vf1_save
+    return Path(folder) / vf1_save.PATCHER_DATA / FOLDER / f"{vf1_save.SAVE_PREFIX}{number}.ldw.dat"
+
+
+def describes(tones: TonesFile, save: bytes) -> bool:
+    return tones.save_size == len(save) and tones.save_hash == fnv1a64(save)
+
+
+def tone_label(tone: int) -> str:
+    """The tone as the window's box shows it."""
+    if tone == NONE:
+        return NOT_SET_LABEL
+    return f"S{tone} {TONE_NAMES[tone - 1]}" if 1 <= tone <= TONE_COUNT else GAME_OWN_LABEL
+
+
+def choice_value(label: str, birth: int) -> int | None:
+    """The tone a box's choice stores, or None for a choice that changes nothing ("(not set yet)")."""
+    if label == GAME_OWN_LABEL:
+        return GAME_OWN
+    if label == RESET_LABEL:
+        return birth if 1 <= birth <= TONE_COUNT else None
+    if label in PRESETS:
+        return PRESETS.index(label)
+    return None
+
+
+def choices(member: "Member") -> list[str]:
+    """The box's values for one family member: the presets, and Reset to birth tone when they have one."""
+    out = list(PRESETS)
+    if 1 <= member.birth <= TONE_COUNT:
+        out.append(RESET_LABEL)
+    return out
+
+
+@dataclass
+class Member:
+    slot: int                 # the villager slot
+    gender: int               # 0 male, 1 female
+    name: str                 # the whole name
+    age_years: int
+    head: int
+    body: int
+    entry: int | None         # index into the file's entries, or None (no tone yet)
+    tone: int = NONE
+    birth: int = NONE
+
+    @property
+    def editable(self) -> bool:
+        return self.entry is not None
+
+    @property
+    def shown_tone(self) -> str:
+        return tone_label(self.tone) if self.editable else NO_TONE_YET
+
+
+@dataclass
+class Family:
+    folder: Path
+    slot: int
+    problem: str | None = None            # why nothing can be changed (no tones yet, a damaged file, ...)
+    path: Path | None = None              # the file the game uses for this save
+    data: bytes = b""                     # its bytes as read
+    tones: TonesFile | None = None
+    members: list[Member] = field(default_factory=list)
+    generations: int = 0
+
+
+def _stored_name(villager) -> bytes:
+    """The villager's name as the save stores it (bio +0x10, 25 bytes and a NUL), as the DLL compares it."""
+    raw = villager.raw[0x18:0x18 + 25]
+    end = raw.find(b"\0")
+    return bytes(raw if end < 0 else raw[:end])
+
+
+def _family_tree_key(save) -> tuple[int, int, int] | None:
+    cur = save.current_family
+    if cur is None:
+        return None
+    return save.generation, cur.parent1.slot, cur.parent1.sex
+
+
+def _read(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+    except OSError as exc:
+        raise SkinToneError(f"Could not read {path.name}: {exc}") from exc
+
+
+def choose_file(folder: Path, slot: int, save_bytes: bytes,
+                save) -> tuple[Path | None, bytes, TonesFile | None, str | None]:
+    """The file the game uses for save ``slot`` (path, bytes, parsed), or (None, b"", None, why)."""
+    own = sidecar_path(folder, slot)
+    own_bytes = _read(own)
+    own_file = read(own_bytes) if own_bytes is not None else None
+    if own_bytes is not None and own_file is None:
+        return None, b"", None, (f"The skin tones file {own.name} is damaged, so nothing can be changed. The game "
+                                 "sets it aside by itself the next time it loads this family.")
+    if own_file is not None and describes(own_file, save_bytes):
+        return own, own_bytes, own_file, None
+    previous = sidecar_path(folder, slot + PREVIOUS_SAVE_OFFSET)
+    previous_bytes = _read(previous)
+    previous_file = read(previous_bytes) if previous_bytes is not None else None
+    if previous_file is not None and describes(previous_file, save_bytes):
+        return previous, previous_bytes, previous_file, None
+    key = _family_tree_key(save)
+    if own_file is not None and key is not None and \
+            (own_file.generations, own_file.parent_slot, own_file.parent_sex) == key:
+        return own, own_bytes, own_file, None
+    return None, b"", None, ("This family has no skin tones yet. Play it once with the Skin Tones patch on: the "
+                             "game gives everybody a tone then.")
+
+
+def read_family(folder: Path, slot: int) -> Family:
+    """The family in ``slot`` and the tones the game uses for it. Only read."""
+    import vf1_names
+    import vf1_save
+    folder = Path(folder)
+    family = Family(folder, slot)
+    save_file = folder / f"{vf1_save.SAVE_PREFIX}{slot}.ldw"
+    try:
+        data = save_file.read_bytes()
+    except FileNotFoundError:
+        family.problem = "This slot has no family."
+        return family
+    except OSError as exc:
+        family.problem = f"The save could not be read: {exc}"
+        return family
+    try:
+        save = vf1_save.parse_save(data)
+    except (vf1_save.SaveFormatError, ValueError, struct.error):
+        family.problem = f"{save_file.name} is not a Virtual Families save the game can load."
+        return family
+    family.generations = save.generation
+    try:
+        path, raw, tones, problem = choose_file(folder, slot, data, save)
+    except SkinToneError as exc:
+        family.problem = str(exc)
+        return family
+    family.path, family.data, family.tones, family.problem = path, raw, tones, problem
+    book = vf1_names.Book(folder)
+    for v in save.household():
+        entry = None
+        if tones is not None:
+            stored = _stored_name(v)
+            entry = next((k for k, e in enumerate(tones.people)
+                          if e.slot == v.slot and e.sex == v.sex and e.name == stored), None)
+        member = Member(v.slot, v.sex, book.full(slot, v.name), v.years, v.head, v.body, entry)
+        if entry is not None:
+            member.tone, member.birth = tones.people[entry].tone, tones.people[entry].birth
+        family.members.append(member)
+    return family
+
+
+@dataclass
+class Change:
+    member: Member
+    old: int
+    new: int
+
+
+@dataclass
+class ToneResult:
+    folder: Path
+    slot: int
+    path: Path
+    backup: object                                       # vf1_save_backup.BackupResult
+    changes: list[Change] = field(default_factory=list)
+    notes: list[Path] = field(default_factory=list)      # the Family History files that noted the changes
+
+
+def edited(data: bytes, family: Family, wanted: dict[int, int]) -> tuple[bytes, list[Change]]:
+    """The file's bytes with each wanted tone (villager slot -> stored tone) set on every entry of that person: only
+    those tone bytes and the checksum change."""
+    tones = read(data)
+    if tones is None:
+        raise SkinToneError("The skin tones file is damaged, so nothing can be changed.")
+    out = bytearray(data)
+    changes: list[Change] = []
+    by_slot = {m.slot: m for m in family.members}
+    for slot, new in wanted.items():
+        member = by_slot.get(slot)
+        if member is None or member.entry is None:
+            raise SkinToneError("That family member has no skin tone yet: play this family once with Skin Tones on.")
+        if isinstance(new, bool) or not isinstance(new, int) or not (1 <= new <= TONE_COUNT or new == GAME_OWN):
+            raise SkinToneError(f"{new} is not a skin tone.")
+        old = out[HEADER + member.entry * ENTRY + _TONE_AT]
+        if new == old:
+            continue
+        person = tones.people[member.entry].person
+        for k, e in enumerate(tones.people):
+            if k == member.entry or (person and e.person == person):
+                out[HEADER + k * ENTRY + _TONE_AT] = new
+        changes.append(Change(member, old, new))
+    struct.pack_into("<Q", out, len(out) - 8, fnv1a64(bytes(out[:-8])))
+    return bytes(out), changes
+
+
+def _refuse_if_running(folder: Path, processes) -> None:
+    import vf1_save_backup as save_backup
+    exe = save_backup.game_exe_name(folder)
+    try:
+        running = processes.find(exe)
+    except (OSError, save_backup.BackupError) as exc:
+        raise SkinToneError(f"Could not check whether {exe} is running, so nothing was changed ({exc}).") from exc
+    if running:
+        raise GameRunning(
+            f"{exe} is running. Close the game first (quit it normally from its menu): it writes the skin tones "
+            "itself when it saves, which would put the old ones back. Nothing was changed."
+        )
+
+
+def _write_atomically(path: Path, data: bytes) -> None:
+    temporary = path.with_name(f"{path.name}.skin-{uuid.uuid4().hex[:12]}.tmp")
+    try:
+        with temporary.open("xb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+        raise
+    if path.read_bytes() != data:
+        raise SkinToneError(f"{path.name} did not read back as written.")
+
+
+_CHANGED = re.compile(r"^\[[^\]]*\] Appearance changed (\d+)\r?$", re.MULTILINE)
+
+
+def history_record(change: Change, generations: int, when: datetime, number: int) -> str:
+    """One "Appearance changed" record, in the Family History log's own layout (vf1logs.cpp EV_APPEARANCE: Self,
+    Field)."""
+    m = change.member
+    return (f"[{when:%Y-%m-%d %H:%M:%S}] Appearance changed {number}\r\n"
+            f"  Name: {m.name}\r\n"
+            f"  Age: {m.age_years}\r\n"
+            f"  Sex: {'Female' if m.gender == 1 else 'Male'}\r\n"
+            f"  Head: {m.head}\r\n"
+            f"  Body: {m.body}\r\n"
+            f"  Old {LOG_WORD}: {tone_name(change.old)}\r\n"
+            f"  New {LOG_WORD}: {tone_name(change.new)}\r\n"
+            f"  How: Skin Tones window\r\n"
+            f"  Generation: {generations}\r\n\r\n")
+
+
+def log_changes(folder: Path, slot: int, changes: list[Change], generations: int, when: datetime) -> Path | None:
+    """One "Appearance changed" record per change, added to the slot's newest Family History file and numbered after
+    every earlier one in all of its files, if the log exists; returns the file written. Old files are never
+    rewritten, and no log is ever started."""
+    import vf1_family_history as family_history
+    import vf1_text
+    files = family_history.files(folder, slot)
+    if not files or not changes:
+        return None
+    number = 1
+    for path in files:
+        text = vf1_text.decode_lines(path.read_bytes())
+        number = max([number] + [int(n) + 1 for n in _CHANGED.findall(text)])
+    newest = files[-1]
+    data = newest.read_bytes()
+    prefix = b"" if not data or data.endswith(b"\n") else b"\r\n"
+    text = "".join(history_record(c, generations, when, number + k) for k, c in enumerate(changes))
+    with open(newest, "ab") as out:
+        out.write(prefix + text.encode("utf-8"))
+    return newest
+
+
+def set_tones(folder: Path, slot: int, wanted: dict[int, int], processes=None,
+              now: datetime | None = None) -> ToneResult:
+    """Set the tones ``wanted`` (villager slot -> stored tone: 1..10, 15 Game's own) for the family in ``slot``.
+
+    Refused (SkinToneError, nothing changed) while the game runs, when the family has no tones file or a damaged one,
+    or when nothing would change. Otherwise the folder is backed up first, the file is replaced atomically and read
+    back, and any failure puts it back as it was."""
+    import vf1_save_backup as save_backup
+    folder = Path(folder)
+    if slot not in SLOTS:
+        raise SkinToneError(f"There is no family slot {slot}.")
+    controller = processes if processes is not None else save_backup.WindowsProcesses()
+    when = now or datetime.now()
+    _refuse_if_running(folder, controller)
+    family = read_family(folder, slot)
+    if family.problem is not None or family.tones is None or family.path is None:
+        raise SkinToneError(family.problem or "This family has no skin tones yet.")
+    new_bytes, changes = edited(family.data, family, wanted)
+    if not changes:
+        raise SkinToneError("Nothing to change: every family member already has the tone chosen.")
+    expected = read(new_bytes)
+    try:
+        backup = save_backup.copy_save_folder(folder, when, suffix=save_backup.BEFORE_SKIN_TONES)
+    except save_backup.BackupError as exc:
+        raise SkinToneError(f"The backup before changing the skin tones failed, so nothing was changed. {exc}") from exc
+    _refuse_if_running(folder, controller)        # the backup took a moment
+    path, original = family.path, family.data
+    try:
+        if path.read_bytes() != original:
+            raise SkinToneError(f"{path.name} changed while the skin tones were being set.")
+        _write_atomically(path, new_bytes)
+        if read(path.read_bytes()) != expected:
+            raise SkinToneError(f"{path.name} does not hold the new skin tones.")
+    except (OSError, SkinToneError) as exc:
+        problem = None
+        try:
+            if path.read_bytes() != original:
+                _write_atomically(path, original)
+        except (OSError, SkinToneError) as undo:
+            problem = undo
+        if problem is not None:
+            raise SkinToneError(
+                f"Setting the skin tones failed ({exc}) and {path.name} could not be put back ({problem}). "
+                f"Your backup is in {backup.backup_folder}.") from exc
+        raise SkinToneError(
+            f"Setting the skin tones failed ({exc}); the file was put back as it was. A backup is in "
+            f"{backup.backup_folder}.") from exc
+    notes: list[Path] = []
+    try:
+        noted = log_changes(folder, slot, changes, family.generations, when)
+        if noted is not None:
+            notes.append(noted)
+    except OSError:
+        pass            # the tones are set; a log the patcher cannot write is left as it is
+    return ToneResult(folder, slot, path, backup, changes, notes)

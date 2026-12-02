@@ -97,6 +97,8 @@ class History:
     heirs: list[tuple] = field(default_factory=list)       # (name, sex, years, how, generation)
     events: list[Event] = field(default_factory=list)
     renames: list[tuple[str, str]] = field(default_factory=list)
+    # Appearance changed: (name, sex, old skin tone, new skin tone, generation)
+    appearances: list[tuple[str, str, str, str, int]] = field(default_factory=list)
     backfilled: bool = False                               # the log began after the family did
     evictions: int = 0
     files: list[Path] = field(default_factory=list)
@@ -197,6 +199,9 @@ def _take(h: History, e: Entry) -> None:
                 h.events.append(Event(label, value, e.get("Choice"), e.when))
     elif e.kind in ("Family Renamed", "Family Copied"):     # a copy is a new name for the same family
         h.renames.append((e.get("Old name", ""), e.get("New name", "")))
+    elif e.kind == "Appearance changed":                 # Skin Tones: Change Appearance, or the Skin Tones window
+        h.appearances.append((e.get("Name", ""), e.get("Sex", ""), e.get("Old skin tone", ""),
+                              e.get("New skin tone", ""), g))
 
 
 def _whole_names(folder: Path, slot: int):
