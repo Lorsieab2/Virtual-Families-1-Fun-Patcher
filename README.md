@@ -489,6 +489,14 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     0-49, body 0-49, any of the 56 house poses (32 walking frames in 4 directions, 15 actions, 9 sitting or lying),
     12 head turns, the game's 24 animations, shadow, ghost, babies on the way and anything carried, or the big
     portrait of the Adoption, Dating and family member screens (3 expressions), or an outfit as the store shows it.
+    The game's other people draws are there too, run against the exe in Unicorn: the random event picture and the
+    house screen's picture of the selected family member (0x486D20: head turned at 100%, or facing you at 75%, full
+    size below 0.8 body scale) and the family tree (0x439040: a parent at 100%, a child at 60%, cut to the frame's
+    rounded window exactly as the clip 0x407F00 cuts it; no age). *From my save* offers each family member every way
+    the game draws them, the tree views where the tree has them, and lists everyone only in the family tree.
+    *Skin tone* and *Baby's skin tone* (both tabs, whether or not the patch is on): Game's own or the ten Skin Tones
+    tones, recoloured with vf1_skin_art's own recolour one row of cells at a time, as vf1skin.dll draws (only the
+    sheets its masks were made from; the held baby in its own tone); From my save starts at the Skin Tones file's.
     *Carrying* (both tabs) offers all 150 pictures a family member can be drawn holding (carrying.png's 78 and
     collectables_small.png's 72), named, grouped by kind and listed with the actions that carry them, read from
     the exe: every carry step (0x48CE70, 0x486A10) and where its number comes from (a constant, rand(n) + c, the

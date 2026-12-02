@@ -25,7 +25,8 @@ import vf1_people_pictures as pp
 import vf1_picture_image as pi
 import vf1_picture_maker as pm
 import vf1_save as vs
-from test_vf1_save import build_save, villager_record
+import vf1_skin_tones as tones
+from test_vf1_save import build_save, family_record, peep, villager_record
 
 ROOT = Path(__file__).resolve().parents[1]
 CELL = {}          # synthetic sheets: (cell w, cell h) per image id
@@ -485,6 +486,181 @@ def test_carrying_in_both_tabs(tk_root, game, tmp_path):
         maker.close()
 
 
+# ------------------------------------------------------------------ the random event picture, the house screen's, the tree
+def test_the_event_and_house_screen_pictures(art):
+    adult, child, old = (pp.Person(True, 600, 7, 9), pp.Person(False, 100, 3, 4), pp.Person(True, 950, 7, 9))
+    turned = pp.event_plan(art, adult, facing_you=False)
+    facing = pp.event_plan(art, adult, facing_you=True)
+    assert [d.what for d in turned] == ["shadow", "body", "head"] == [d.what for d in facing]
+    cw, _ch = CELL.get(0x9C, (6, 5))
+    assert turned[2].rect[0] == pp.EVENT_TURNED * cw and facing[2].rect[0] == pp.EVENT_FACING * cw
+    assert pp.event_plan(art, old, True)[2].file == "female_heads10.png"           # the older look from 45
+    assert turned[1].rect == pp.cell(art, 0x9E, 14, 9)[1]                          # standing, facing you
+    # the house screen's picture: 75%, the head at the head scale alone; a small child at full size
+    assert pp.event_scale(600, True) == pi.f32(0.75) and pp.event_scale(600, False) == 1.0
+    assert facing[1].scale == pi.f32(0.75) and facing[2].scale == 1.0
+    assert pp.event_scale(209, True) == 1.0 and pp.event_scale(210, True) == pi.f32(0.75)
+    assert pp.event_plan(art, child, True)[1].scale == pi.percent_scale(pp.body_scale(100))[1]
+
+
+def test_the_family_tree_pictures(art):
+    parent = pp.tree_plan(art, ADULT, child=False)
+    child = pp.tree_plan(art, ADULT, child=True)
+    assert {d.scale for d in parent} == {1.0} and {d.scale for d in child} == {pi.f32(0.6)}
+    assert len(pp.tree_clips(False)) == 13 and len(pp.tree_clips(True)) == 8
+    assert pp.tree_clips(False)[0] == pp.TREE_PARENT_RECT and pp.tree_clips(True)[0] == pp.TREE_CHILD_RECT
+    # the rows above and below narrow by the insets: rounded corners
+    widths = [r - l for l, _t, r, _b in pp.tree_clips(False)[1::2]]
+    assert widths == sorted(widths, reverse=True) and widths[-1] == 62 - 2 * sum(pp.TREE_PARENT_INSETS)
+    # the tree keeps no age: the same picture at any age
+    assert pp.tree_plan(art, pp.Person(True, 0, 7, 9), False) == parent
+    assert pp.tree_plan(art, pp.Person(True, 1500, 7, 9), False) == parent
+    assert {d.file for d in parent} == {"highrez_bodies_final2.png", "bigheads00.png"}
+
+
+def test_a_clipped_draw_is_cut_as_the_game_cuts_it():
+    d = pi.Draw("body", "x.png", (10, 20, 30, 40), -5, -5, 1.0)
+    assert pp.clip_draw(d, 100, (0, 0, 100, 100)) == pi.Draw("body", "x.png", (15, 25, 30, 40), 0, 0, 1.0)
+    assert pp.clip_draw(d, 100, (-50, -50, 10, 10)) == pi.Draw("body", "x.png", (10, 20, 25, 35), -5, -5, 1.0)
+    assert pp.clip_draw(d, 100, (16, 0, 20, 10)) is None               # ends left of the clip
+    assert pp.clip_draw(d, 100, (15, 0, 20, 10)).rect == (30, 25, 30, 35)   # ends at its edge: an empty draw (jl)
+    assert pp.clip_draw(d, 100, (-50, 15, 50, 20)) == pi.Draw("body", "x.png", (10, 40, 30, 40), -5, 15, 1.0)
+    s = pi.Draw("head", "x.png", (0, 0, 20, 20), -6, -6, pi.f32(0.6))   # 12 x 12 drawn
+    assert pp.clip_draw(s, 60, (0, 0, 3, 3)).rect == (10, 10, 15, 15)   # trunc(6 / 0.6 + 0.5), trunc(3 / 0.6 + 0.5)
+    assert pp.clip_draw(s, 60, (7, 0, 9, 9)) is None
+
+
+def test_every_view_draws(art):
+    for view, _label in pp.VIEWS:
+        spec = dict(pm.CUSTOM_DEFAULTS, view=view, picture=0)
+        assert pp.render(art, spec).bbox(), view
+        assert view in pm.USES
+
+
+def test_the_skin_tone_choices():
+    names = ["Game's own", "Porcelain", "Fair", "Light golden", "Light olive", "Copper", "Warm brown", "Medium brown",
+             "Deep brown", "Dark", "Ebony"]
+    assert [label for _v, label in pp.tone_choices()] == names
+    assert pp.tone_choices(saved=True)[0] == (pp.TONE_SAVED, "As the Skin Tones file has it")
+    assert pp.baby_tone_choices()[0] == (pp.TONE_SAME, "Same as the skin tone")
+    assert pp.baby_tone_choices(saved=True)[0] == (pp.TONE_SAVED, "As the game draws them")
+    fields = {k: (label, choices) for k, label, choices in pm.custom_fields()}
+    assert fields["tone"][0] == "Skin tone" and fields["baby_tone"][0] == "Baby's skin tone"
+    assert pp.spec_tones({"tone": 4}) == (4, 4) and pp.spec_tones({"tone": 4, "baby_tone": 0}) == (4, 0)
+    assert pp.spec_tones({"view": "outfit", "tone": 4}) == (0, 0)          # the store's outfit is never toned
+    assert pp.spec_tones({"tone": 15}) == (0, 0)                           # Game's own as the Skin Tones file keeps it
+
+
+def test_a_sheet_that_is_not_the_games_own_is_not_toned(art):
+    """Skin Tones tones only the very sheet its mask was made from: the synthetic sheets are drawn as they are."""
+    spec = dict(pm.CUSTOM_DEFAULTS, tone=5, babies=2)
+    assert pp.render(art, spec) == pp.render(art, dict(spec, tone=0))
+    assert "female_bodies00.png" not in pm.tone_note(art, spec) and "female_actions00.png" in pm.tone_note(art, spec)
+    assert pm.tone_note(art, dict(spec, tone=0, baby_tone=0)) == ""
+
+
+def _tones_file(folder: Path, save: Path, people: list[tuple]) -> None:
+    """A Skin Tones file (vf1_skin_tones.read's layout): people are (slot, sex, name, tone, head, body, places)."""
+    body = bytearray()
+    for slot, sex, name, tone, head, body_row, places in people:
+        e = bytearray(tones.ENTRY)
+        struct.pack_into("<ii", e, 0, slot, sex)
+        e[8:8 + len(name)] = name.encode("latin-1")
+        e[34], e[35] = tone, min(tone, tones.TONE_COUNT)
+        (g0, p0), (g1, p1) = (list(places) + [(0, 0), (0, 0)])[:2]
+        struct.pack_into("<iiiiiiI", e, 36, head, body_row, g0, g1, p0, p1, len(body) // tones.ENTRY)
+        body += e
+    size = tones.HEADER + len(body) + 8
+    head = tones.MAGIC + struct.pack("<I", 1) + tones.TAG + struct.pack("<I", size)
+    head += struct.pack("<QIiiiI", 0, 0, 2, 0, 1, len(people))
+    data = bytes(head + body)
+    out = folder / pp.SKIN_FOLDER / f"{save.name}.dat"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_bytes(data + struct.pack("<Q", tones.fnv1a64(data)))
+
+
+def _family_save(folder: Path) -> Path:
+    """Grandma and Grandpa (generation 1, only in the tree), their son Papa, who married Mama (generation 2, in the
+    house), Mama expecting (the baby in slot 6), and their daughter Tot."""
+    gen1 = family_record(peep("Grandpa", sex=0, head=20, body=21), peep("Grandma", sex=1, head=22, body=23),
+                         [peep("Papa", sex=0, head=8, body=10, slot=1)])
+    gen2 = family_record(peep("Papa", sex=0, head=8, body=10, slot=1), peep("Mama", sex=1, head=4, body=6, slot=0),
+                         [peep("Tot", sex=1, head=2, body=1, slot=2)])
+    data = build_save({0: villager_record(name="Mama", sex=1, age=640, head=4, body=6, preg=630, babies=1),
+                       1: villager_record(name="Papa", sex=0, age=700, head=8, body=10),
+                       2: villager_record(name="Tot", sex=1, age=45, head=2, body=1),
+                       6: villager_record(name="Bean", sex=0, age=0)}, [gen1, gen2], family="Picture",
+                      pending=(6, -1, -1))
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "Virtual Families1.ldw"
+    path.write_bytes(data)
+    return path
+
+
+def test_the_family_tree_and_skin_tones_from_a_save(tmp_path):
+    folder = tmp_path / "saves"
+    save = _family_save(folder)
+    things = {t.item.label.split(" (")[0]: t for t in pp.saved_things(folder, 1) if t.person is not None}
+    assert set(things) == {"Mama", "Papa", "Tot", "Grandpa", "Grandma"}
+    assert things["Papa"].views == ("house", "portrait", "event", "selected", "tree_child", "tree_parent")
+    assert things["Tot"].views[-1] == "tree_child" and "tree_parent" not in things["Tot"].views
+    assert things["Grandma"].views == ("tree_parent",) and things["Grandma"].item.location == pp.TREE_ONLY
+    assert things["Grandma"].tree_person == pp.Person(True, 360, 22, 23)
+    assert all(t.tone == 0 for t in things.values())                       # no Skin Tones file: the game's own
+    _tones_file(folder, save, [(0, 1, "Mama", 3, 4, 6, [(2, 1)]), (6, 0, "Bean", 9, 0, 0, []),
+                               (-1, 1, "Grandma", 7, 22, 23, [(1, 1)]), (2, 1, "Tot", 15, 2, 1, [(2, 2)]),
+                               (1, 0, "Somebody else", 5, 8, 10, [])])
+    things = {t.item.label.split(" (")[0]: t for t in pp.saved_things(folder, 1) if t.person is not None}
+    assert (things["Mama"].tone, things["Mama"].baby_tone) == (3, 9) and "skin tone Light golden" in \
+        things["Mama"].item.detail
+    assert things["Grandma"].tone == 7 and things["Tot"].tone == 0          # 15: Game's own
+    assert things["Papa"].tone == 0                                         # the entry is not his (another name)
+    (folder / pp.SKIN_FOLDER / f"{save.name}.dat").write_bytes(b"VF1SKIN\0 broken")
+    assert {t.tone for t in pp.saved_things(folder, 1)} == {0}             # a file the DLL sets aside: none
+
+
+def test_the_window_draws_every_way_and_tone(tk_root, game, tmp_path):
+    folder = tmp_path / "saves"
+    save = _family_save(folder)
+    _tones_file(folder, save, [(0, 1, "Mama", 3, 4, 6, [(2, 1)]), (6, 0, "Bean", 9, 0, 0, [])])
+    before = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    maker = pm.PictureMaker(tk_root, save_folders=[folder], game_folders=[game])
+    try:
+        maker.quiet = True
+        nodes = {t.item.label.split(" (")[0]: n for n, t in maker.thing_nodes.items()}
+        maker.save_tree.selection_set(nodes["Mama"])
+        maker._picked_saved()
+        spec = maker.saved_spec(maker.selected_thing())
+        assert (spec["tone"], spec["baby_tone"]) == (3, 9)                  # as the Skin Tones file has it
+        assert "Light golden" in maker.picture_name("save")
+        views = maker.saved_boxes["view"]
+        assert [c[0] for c in views["choices"]] == ["house", "portrait", "event", "selected", "tree_parent"]
+        for k in range(len(views["choices"])):
+            views["box"].current(k)
+            maker._show_saved()
+            assert maker.shown["save"].bbox(), views["choices"][k]
+        assert pm.TREE_NOTE in maker.save_preview["info"].cget("text")
+        maker.save_tree.selection_set(nodes["Grandma"])
+        maker._picked_saved()
+        assert [c[0] for c in views["choices"]] == ["tree_parent"] and maker.shown["save"].bbox()
+        assert str(maker.saved_boxes["pose"]["box"].cget("state")) == "disabled"
+        target = maker.save_all(str(tmp_path / "out"))
+        assert sorted(p.name for p in target.iterdir()) == ["Grandma (female, generation 1).png",
+                                                            "Grandpa (male, generation 1).png"]
+        for view, _label in pp.VIEWS:
+            maker.set_custom(view=view, tone=6)
+            assert maker.shown["custom"].bbox(), view
+            boxes = maker.custom_boxes
+            assert str(boxes["tone"]["box"].cget("state")) == ("disabled" if view == "outfit" else "readonly")
+            assert str(boxes["baby_tone"]["box"].cget("state")) == ("readonly" if view == "house" else "disabled")
+            assert str(boxes["age"]["box"].cget("state")) == ("disabled" if view in pp.TREE_VIEWS + ("outfit",) else "readonly")
+        maker.set_custom(view="tree_child", tone=0)
+        assert "Family tree, as a child" in maker.picture_name("custom")
+    finally:
+        maker.close()
+    assert {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()} == before     # saves only read
+
+
 def test_the_tools_tab_opens_it():
     source = (ROOT / "patcher" / "vf1_patcher_gui.py").read_text(encoding="utf-8")
     assert 'self._link(family, "Picture Maker...", self.picture_maker)' in source
@@ -816,3 +992,180 @@ def test_an_adults_png_matches_a_pillow_composite(vanilla, pillow, tmp_path):
         saved = pillow.open(path)
         assert saved.mode == "RGBA" and saved.size == expected.size
         assert saved.tobytes() == expected.tobytes(), (kind, female, age)
+
+
+def _f32_bits(value: float) -> int:
+    return struct.unpack("<I", struct.pack("<f", value))[0]
+
+
+def _relative(blits, x, y):
+    return [(b["file"], b["rect"], b["x"] - x, b["y"] - y, pi.f32(b["scale"]), pi.f32(b["alpha"])) for b in blits]
+
+
+def _plan(plan, dx=0, dy=0):
+    return [(d.file, d.rect, d.x + dx, d.y + dy, pi.f32(d.scale), pi.f32(d.alpha)) for d in plan]
+
+
+def test_the_event_and_house_screen_pictures_match_the_game(vanilla):
+    """0x486D20 run in Unicorn as the random event dialog calls it (0x419DB5: scale 1, head turned) and as the house
+    screen does for the selected family member (0x440B12: its scale, head facing you): every draw the same."""
+    import picture_emu
+    emu = picture_emu.Emu(vanilla)
+    art = pp.Art(vanilla)
+    rnd = random.Random(5)
+    for female in (True, False):
+        for age in (0, 10, 60, 150, 209, 210, 279, 280, 600, 899, 900, 1300):
+            head, body = rnd.randrange(50), rnd.randrange(50)
+            for facing in (False, True):
+                emu.villager(female=female, age=age, head=head, body=body, pose=46)
+                emu.blits = []
+                emu.call(0x486D20, (2000, 2000, 0, _f32_bits(pp.event_scale(age, facing)), int(facing)),
+                         ecx=picture_emu.VILLAGER0)
+                mine = pp.event_plan(art, pp.Person(female, age, head, body), facing)
+                assert _relative(emu.blits, 2000, 2000) == _plan(mine), (female, age, head, body, facing)
+
+
+def _tree_row(emu, record: bytes, x: int, y: int) -> list[dict]:
+    """The family tree's family row 0x439BA0 run for one record; the names' text draws and the frames stood in."""
+    import picture_emu
+    rec = emu.alloc(len(record))
+    emu.u.mem_write(rec, record)
+    holder = emu.alloc(16)
+    emu.w32(holder, emu.alloc(16))
+    for address, hook in ((0x481700, emu._ret_value(rec, 4)), (0x450530, emu._ret_value(holder, 0)),
+                          (0x409CC0, emu._ret_value(0, 0x14)), (0x409D20, emu._ret_value(0, 0x14)),
+                          (0x44F960, emu._ret_value(0, 0x14))):
+        if address not in emu._code_hooks:
+            emu.u.hook_add(picture_emu.UC_HOOK_CODE, emu._code, begin=address, end=address)
+        emu._code_hooks[address] = hook
+    scene = emu.alloc(0x200)
+    for k, v in enumerate((0, 0, picture_emu.SCREEN, picture_emu.SCREEN)):
+        emu.w32(scene + 8 + 4 * k, v)
+    emu.blits = []
+    emu.call(0x439BA0, (x, y, 1), ecx=scene)
+    return list(emu.blits)
+
+
+def test_the_family_tree_pictures_match_the_game(vanilla):
+    """The family row 0x439BA0 run in Unicorn on a record (the game's tree entry, from tests/test_vf1_save.py):
+    the first parent and the children at their places, each cut to its frame's rounded window, the same draws as
+    the renderer's; then 0x439790 and 0x439930 themselves for every sex, many heads and bodies."""
+    import picture_emu
+    emu = picture_emu.Emu(vanilla)
+    art = pp.Art(vanilla)
+    record = family_record(peep("Ann", sex=1, head=7, body=9, slot=0), peep("Bo", sex=0, head=3, body=40, slot=1),
+                           [peep("Cy", sex=1, head=49, body=0, slot=2)])
+    got = _relative(_tree_row(emu, record, 1000, 1000), 1000, 1000)
+    want = _plan(pp.tree_plan(art, pp.Person(True, 0, 7, 9), False), 0x37, 0x3C)       # 0x439C79..: the place
+    assert got[:len(want)] == want
+    child = _plan(pp.tree_plan(art, pp.Person(True, 0, 49, 0), True), 0x20, 0x22)       # 0x439F4E..
+    assert got[-len(child):] == child
+    scene = emu.alloc(0x200)
+    for k, v in enumerate((0, 0, picture_emu.SCREEN, picture_emu.SCREEN)):
+        emu.w32(scene + 8 + 4 * k, v)
+    rect = emu.alloc(16)
+    for is_child in (False, True):
+        for k, v in enumerate(pp.TREE_CHILD_RECT if is_child else pp.TREE_PARENT_RECT):
+            emu.w32(rect + 4 * k, 2000 + v)
+        for female in (True, False):
+            for head in range(0, 50, 7):
+                for body in range(0, 50, 6):
+                    emu.blits = []
+                    emu.call(0x439930 if is_child else 0x439790,
+                             (rect, 2000, 2000, int(female), head, body, _f32_bits(0.6 if is_child else 1.0)),
+                             ecx=scene)
+                    mine = pp.tree_plan(art, pp.Person(female, 0, head, body), is_child)
+                    assert _relative(emu.blits, 2000, 2000) == _plan(mine), (is_child, female, head, body)
+
+
+def test_a_tree_child_and_a_small_event_picture_match_the_games_blitter(vanilla, pillow):
+    """The family tree's children (60%, each strip of the rounded window a cut draw) and a small child's random event
+    picture, blitted by the game's own 0x404C30 over three colours, equal the renderer's layers to the last pixel."""
+    import picture_emu
+    sheets = {}
+
+    def pixels(name):
+        if name not in sheets:
+            im = pillow.open(vanilla / "Images" / name).convert("RGBA")
+            sheets[name] = (im.width, im.height, im.tobytes())
+        return sheets[name]
+    emu = picture_emu.Emu(vanilla, pixels=pixels)
+    art = pp.Art(vanilla)
+    scene = emu.alloc(0x200)
+    for k, v in enumerate((0, 0, picture_emu.SCREEN, picture_emu.SCREEN)):
+        emu.w32(scene + 8 + 4 * k, v)
+    rect = emu.alloc(16)
+    for k, v in enumerate(pp.TREE_CHILD_RECT):
+        emu.w32(rect + 4 * k, 2000 + v)
+    emu.villager(female=False, age=100, head=12, body=13, pose=46)
+    emu.blits = []                     # first: the tree's draws leave the window's clip at their last row
+    emu.call(0x486D20, (2000, 2000, 0, _f32_bits(1.0), 0), ecx=picture_emu.VILLAGER0)
+    scenes = [(list(emu.blits), pp.event_plan(art, pp.Person(False, 100, 12, 13), False))]
+    for female, head, body in ((True, 7, 9), (False, 30, 44)):
+        emu.blits = []
+        emu.call(0x439930, (rect, 2000, 2000, int(female), head, body, _f32_bits(0.6)), ecx=scene)
+        scenes.append((list(emu.blits), pp.tree_plan(art, pp.Person(female, 0, head, body), True)))
+    for blits, plan in scenes:
+        origin, size = (2000 - 100, 2000 - 120), 200
+        for colour in ((0, 0, 0), (255, 255, 255), (40, 160, 90)):
+            game = emu.blit_onto(colour, blits, size, size, origin)
+            screen = bytearray(bytes(colour) * (size * size))
+            for d in plan:
+                piece, touched = pi.game_layer_and_touched(art.image(d.file), d.rect, d.scale, d.alpha)
+                for j in range(piece.height):
+                    for i in range(piece.width):
+                        k = j * piece.width + i
+                        if touched[k]:
+                            r, g, b, a = piece.data[k * 4:k * 4 + 4]
+                            at = ((d.y + 2000 - origin[1] + j) * size + d.x + 2000 - origin[0] + i) * 3
+                            for c, v in enumerate((r, g, b)):
+                                screen[at + c] = (v * a + screen[at + c] * (255 - a) + 0x7F) >> 8
+            assert bytes(screen) == game, colour
+
+
+def test_toned_pictures_are_the_skin_tones_recolour(vanilla):
+    """A toned picture is the Skin Tones patch's own recolour: the Skin Tones preview (vf1_skin_art.preview, which
+    tests/test_skin_tone_draw.py holds to vf1skin.dll pixel for pixel) is made again, pixel for pixel, from the
+    Picture Maker's pictures in each tone; every toned cell is cut from vf1_skin_art.toned_band's copy of its row of
+    cells; untoned parts (the shadow, what is carried) are the game's own."""
+    import vf1_skin_art as skin
+    art = pp.Art(vanilla)
+    rows = []
+    for female, head, body in skin.PREVIEW_PEOPLE:
+        spec = {"view": "house", "female": female, "age": skin.PREVIEW_AGE, "head": head, "body": body,
+                "pose": pp.STANDING_POSE, "head_turn": pp.FRONT_HEAD, "shadow": False}
+        rows.append([pp.render(art, dict(spec, tone=t)).cropped(1) for t in range(1, tones.TONE_COUNT + 1)])
+    cell_w = max(p.width for row in rows for p in row)
+    cell_h = max(p.height for row in rows for p in row)
+    gap = skin.PREVIEW_GAP
+    made = pi.Image(tones.TONE_COUNT * (cell_w + gap) - gap, len(rows) * (cell_h + gap) - gap)
+    for r, row in enumerate(rows):
+        for k, p in enumerate(row):
+            made.draw(p, k * (cell_w + gap) + (cell_w - p.width) // 2, r * (cell_h + gap) + (cell_h - p.height))
+    assert made == skin.preview(vanilla)
+    # every view's toned cells, from toned_band; the store's outfit and the shadow never toned
+    for view, _label in pp.VIEWS:
+        spec = dict(pm.CUSTOM_DEFAULTS, view=view, head=11, body=17, age=500, babies=2, tone=10, baby_tone=4,
+                    picture=17)
+        plan = pp.plan_for(art, spec)
+        assert pm.tone_note(art, spec) == ""
+        toned = pp.render(art, spec)
+        if view == "outfit":
+            assert toned == pp.render(art, dict(spec, tone=0))
+            continue
+        assert toned != pp.render(art, dict(spec, tone=0)), view
+        for call in plan:
+            x0, y0, x1, y1 = call.rect
+            if x1 <= x0 or y1 <= y0:
+                continue
+            tone = 4 if pp.baby_draw(call) else 10
+            mask = pp.skin_mask(art, call.file)
+            if mask is None:
+                assert pp.layer(art, call, tone) == pi.game_layer(art.image(call.file), call.rect, call.scale)
+                continue
+            ch = art.size(call.file)[1] // pp._SHEET_ROWS[call.file.casefold()]
+            top = y0 // ch * ch
+            band = skin.toned_band(art.image(call.file), mask, top, ch, tone)
+            assert pp.layer(art, call, tone) == pi.game_layer(band, (x0, y0 - top, x1, y1 - top), call.scale), view
+    held = pp.render(art, dict(pm.CUSTOM_DEFAULTS, babies=1, tone=0, baby_tone=7))
+    assert held != pp.render(art, dict(pm.CUSTOM_DEFAULTS, babies=1, tone=0, baby_tone=0))   # the held baby alone

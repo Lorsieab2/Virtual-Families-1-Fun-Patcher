@@ -34,10 +34,16 @@ these functions in Unicorn and compares every draw and pixel):
   a big head, expression 12 + n % 3 (0x486C9C), the older look 6 columns on from 45 (0x486CD2).
 * An outfit in the store or the tool tray (0x496A10): the actions sheet's column 14 (standing, facing
   you) at the outfit's picture row, centred.
+* The random event picture and the house screen's picture of the selected family member (0x486D20, event_plan) and
+  the family tree (0x439040 through 0x439790 / 0x439930, tree_plan, cut to the frame's rounded window as the clip
+  0x407F00 cuts a draw): tests/test_picture_maker.py runs them in Unicorn too.
+* A skin tone (Skin Tones, vf1skin.dll): each toned cell cut from vf1_skin_art.toned_band's copy of its row of cells.
 """
 
 from __future__ import annotations
 
+import functools
+import hashlib
 import math
 import struct
 from dataclasses import dataclass
@@ -45,6 +51,8 @@ from pathlib import Path
 
 import vf1_picture_image as pi
 import vf1_save
+import vf1_skin_art as skin
+import vf1_skin_tones as tones
 
 GAME_TITLE = "Virtual Families"
 PATCHER_FOLDER = "Virtual Families 1 Patcher Files"
@@ -230,6 +238,8 @@ class Art:
         self._images: dict[str, pi.Image] = {}
         self._points: Points | None = None
         self._pieces: dict = {}
+        self._masks: dict = {}
+        self._bands: dict = {}
 
     def path(self, name: str) -> Path | None:
         if self.folder is None:
@@ -672,6 +682,150 @@ def portrait_plan(art: Art, person: Person, expression: int = 0) -> list[pi.Draw
     return plan
 
 
+# ------------------------------------------------------------------ the random event picture and the house screen's
+# 0x486D20 (the only other way the game draws a whole family member): called by the random event dialog's draw
+# 0x419D70 (0x419DB5: scale 1, head turned) and by the house screen 0x440A20 for the selected family member (0x440B12:
+# head facing you, scale 0.75, or 1 while the body is drawn below 0.8 of full size: 0x440ACA..0x440AF6).  The pose is
+# 46 (standing, facing you), the body at the body scale x the given scale, the head at the head scale alone (not x
+# the given scale), the shadow under them as in the house; the head turn is 5 (facing you) or 2 (turned)
+# (0x486D23..0x486D37), the older head pictures from 45.  Facing you, the neck is at the place and the head is drawn
+# from the place itself; turned, the feet are at the place (0x486E63..0x486EB3).
+EVENT_TURNED, EVENT_FACING = 2, 5
+SELECTED_SCALE, SELECTED_FULL_BELOW = 0.75, 0.800000011920929     # 0x4B27B8, 0x4B7028
+
+
+def event_scale(age: int, facing_you: bool) -> float:
+    """The scale 0x486D20 is given: 1 for the random event picture; the house screen's 0.75, or 1 while the body
+    scale is below 0.8 (0x440ADD..0x440AF6)."""
+    if not facing_you:
+        return 1.0
+    return 1.0 if body_scale(age) < SELECTED_FULL_BELOW else pi.f32(SELECTED_SCALE)
+
+
+def event_plan(art: Art, person: Person, facing_you: bool) -> list[pi.Draw]:
+    """The draws of 0x486D20 for one family member, its place at (0, 0): `facing_you` False is the random event
+    picture (0x419DB5), True the house screen's picture of the selected family member (0x440B12)."""
+    points = art.points()
+    female, age = person.female, person.age
+    s = pi.f32(body_scale(age) * event_scale(age, facing_you))
+    s_head = head_scale(age)
+    file, rect = whole(art, SHADOW)
+    plan = [pi.Draw("shadow", file, rect, -math.trunc(34.0 * s), -math.trunc(32.0 * s), pi.percent_scale(s)[1])]
+    neck, foot = points.body_points(STANDING_POSE, female, person.body)
+    image, column = pose_sheet(STANDING_POSE, female)
+    file, rect = cell(art, image, column, person.body)
+    nx, ny = _round_half(neck[0], s), _round_half(neck[1], s)
+    if facing_you:
+        bx, by, hx, hy = -nx, -ny, 0, 0
+    else:
+        bx, by = -_round_half(foot[0], s), -_round_half(foot[1], s)
+        hx, hy = bx + nx, by + ny
+    plan.append(pi.Draw("body", file, rect, bx, by, pi.percent_scale(s)[1]))
+    turn = EVENT_FACING if facing_you else EVENT_TURNED
+    hp = points.head_point(turn, female, person.head)
+    image, _column = head_sheet(turn, female)
+    file, rect = cell(art, image, turn + (12 if age >= OLD_FROM else 0), person.head)
+    plan.append(pi.Draw("head", file, rect, hx - _round_half(hp[0] + 6, s_head), hy - _round_half(hp[1] + 3, s_head),
+                        pi.percent_scale(s_head)[1]))
+    return plan
+
+
+# ------------------------------------------------------------------ the family tree
+# The family tree screen's family row 0x439BA0 draws each parent with 0x439790 (0x439CC6 / 0x439E01) and each child
+# with 0x439930 (0x439FA0); both draw the person with 0x439040: the portrait body (pose 56) with its neck at the
+# place and the big head of block 13 (the middle of the three, column 1 / 4) from the place itself, at 100% for a
+# parent and 60% for a child (0x4B6C94), from the tree entry's sex, head and body only (no age: never smaller, never
+# the older look).  Each is drawn inside its frame's window: once clipped to a rectangle, then once per row above
+# and below it, each row narrower by the insets 0x4F0E9C (parents) / 0x4F0EB4 (children), which rounds the corners.
+TREE_CHILD_SCALE = 0.6000000238418579                    # 0x4B6C94
+TREE_PARENT_RECT = (-0x1E, -0x2F, 0x20, 4)              # 0x439C79..0x439CBB: the window round the place
+TREE_CHILD_RECT = (-0x13, -0x1E, 0x13, 5)               # 0x439F4E..0x439F99
+TREE_PARENT_INSETS = (2, 3, 3, 3, 4, 7)                  # 0x4F0E9C
+TREE_CHILD_INSETS = (1, 3, 3, 3, 3, 5, 5, 0)             # 0x4F0EB4
+TREE_HEAD = 13
+
+
+def tree_clips(child: bool) -> list[tuple[int, int, int, int]]:
+    """The clip rectangles in the order 0x439790 / 0x439930 draw through them, relative to the place."""
+    left, top, right, bottom = TREE_CHILD_RECT if child else TREE_PARENT_RECT
+    out = [(left, top, right, bottom)]
+    x0, x1 = left, right
+    if not child:
+        for k, inset in enumerate(TREE_PARENT_INSETS):
+            x0, x1 = x0 + inset, x1 - inset
+            out += [(x0, top - k - 1, x1, top - k), (x0, bottom + k, x1, bottom + k + 1)]
+        return out
+    t = TREE_CHILD_INSETS
+    for e in range(0, 8, 2):
+        x0, x1 = x0 + t[e], x1 - t[e]
+        out.append((x0, top - (e >> 1) - 1, x1, top - (e >> 1)))
+        if t[e + 1]:
+            x0, x1 = x0 + t[e + 1] - t[e], x1 - t[e + 1] + t[e]
+            out.append((x0, bottom + (e >> 1), x1, bottom + (e >> 1) + 1))
+    return out
+
+
+def clip_draw(call: pi.Draw, percent: int, clip: tuple[int, int, int, int]) -> pi.Draw | None:
+    """A draw cut to `clip` as the draw wrappers cut it before the blit: 0x407E60 at 100%, else 0x407F00 (the
+    drawn size trunc(w x s + 0.5), each cut side's pixels back to the cell's by trunc(n / s + 0.5)); None when
+    the draw is refused (wholly right of or below the clip, or ending left of or above it)."""
+    cl, ct, cr, cb = clip
+    x0, y0, x1, y1 = call.rect
+    x, y = call.x, call.y
+    if percent == 100:
+        right, bottom = x + x1 - x0, y + y1 - y0
+        if x >= cr or y >= cb or right < cl or bottom < ct:
+            return None
+        if x < cl:
+            x0, x = x0 + cl - x, cl
+        if right > cr:
+            x1 += cr - right
+        if y < ct:
+            y0, y = y0 + ct - y, ct
+        if bottom > cb:
+            y1 += cb - bottom
+    else:
+        s = pi.f32(percent / 100.0)
+        if x >= cr or y >= cb:
+            return None
+        right, bottom = x + math.trunc((x1 - x0) * s + 0.5), y + math.trunc((y1 - y0) * s + 0.5)
+        if right < cl or bottom < ct:
+            return None
+        if x < cl:
+            x0, x = x0 + math.trunc((cl - x) / s + 0.5), cl
+        if right > cr:
+            x1 -= math.trunc((right - cr) / s + 0.5)
+        if y < ct:
+            y0, y = y0 + math.trunc((ct - y) / s + 0.5), ct
+        if bottom > cb:
+            y1 -= math.trunc((bottom - cb) / s + 0.5)
+    return pi.Draw(call.what, call.file, (x0, y0, x1, y1), x, y, call.scale, call.alpha)
+
+
+def tree_plan(art: Art, person: Person, child: bool) -> list[pi.Draw]:
+    """The draws of the family tree for one entry (0x439790 for a parent, 0x439930 for a child), its place at
+    (0, 0): the person drawn once per clip rectangle (tree_clips), body then head."""
+    points = art.points()
+    female = person.female
+    s = pi.f32(TREE_CHILD_SCALE) if child else 1.0
+    percent, scale = pi.percent_scale(s)
+    neck, _foot = points.body_points(PORTRAIT_POSE, female, person.body)
+    image, column = pose_sheet(PORTRAIT_POSE, female)
+    file, rect = cell(art, image, column, person.body)
+    body = pi.Draw("body", file, rect, -_round_half(neck[0], s), -_round_half(neck[1], s), scale)
+    hp = points.head_point(TREE_HEAD, female, person.head)
+    image, column = head_sheet(TREE_HEAD, female)
+    file, rect = cell(art, image, column, person.head)
+    head = pi.Draw("head", file, rect, -_round_half(hp[0] + 6, s), -_round_half(hp[1] + 3, s), scale)
+    plan = []
+    for clip in tree_clips(child):
+        for call in (body, head):
+            cut = clip_draw(call, percent, clip)
+            if cut is not None:
+                plan.append(cut)
+    return plan
+
+
 OUTFIT_PERCENT = 70          # 0x496B5A: the store and the tray draw an outfit at 70%
 
 
@@ -691,16 +845,123 @@ def outfit_plan(art: Art, female: bool, picture: int) -> list[pi.Draw]:
     return [pi.Draw("outfit", file, rect, -int(w / 2) + shift(w), -int(h / 2) + 2 + shift(h), scale)]
 
 
-def layer(art: Art, call: pi.Draw) -> pi.Image:
-    key = (art.look, call.file, call.rect, call.scale, call.alpha)
+# ------------------------------------------------------------------ skin tones (vf1skin.dll's recolour)
+# vf1skin.dll (the Skin Tones patch) draws a toned family member from a copy of the one row of cells being drawn (one
+# head, one outfit, in every pose) with the skin recoloured (vf1skin.cpp MakeRow; vf1_skin_art is the same recolour in
+# Python and tests/test_skin_tone_draw.py holds the two together), and only for a sheet that is the very file its
+# shipped mask was made from (any other sheet is drawn as the game draws it).  The house, the portrait, the random
+# event picture, the house screen's picture and the family tree are all toned (docs/SKIN_TONES.md, "How it draws");
+# in the carried-items draw only carrying.png's cell 3 (the babies on the way) is, in the baby's own tone (BabyTone:
+# the first reserved baby's kept tone, else the game's own).  The store's and the tool tray's outfits are never toned.
+GAMES_OWN = 0
+TONE_SAVED = "saved"            # From my save: as the Skin Tones file keeps it
+TONE_SAME = "same"              # the babies: the family member's own choice
+
+
+def tone_choices(saved: bool = False) -> list[tuple]:
+    """(value, label): "Game's own" and the ten tones (vf1_skin_tones), with "As the Skin Tones file has it"
+    first on From my save."""
+    out = [(GAMES_OWN, tones.DEFAULT_NAME)] + [(n, tones.tone_name(n)) for n in range(1, tones.TONE_COUNT + 1)]
+    return ([(TONE_SAVED, "As the Skin Tones file has it")] if saved else []) + out
+
+
+def baby_tone_choices(saved: bool = False) -> list[tuple]:
+    """(value, label) for the babies on the way: as the game draws them (From my save) or the same as the
+    family member (Make your own), then "Game's own" and the ten tones."""
+    first = (TONE_SAVED, "As the game draws them") if saved else (TONE_SAME, "Same as the skin tone")
+    return [first] + tone_choices()
+
+
+def tone_value(value) -> int:
+    """A picked tone as the draw uses it: 1..10, else 0 (the game's own)."""
+    try:
+        tone = int(value)
+    except (TypeError, ValueError):
+        return GAMES_OWN
+    return tone if 1 <= tone <= tones.TONE_COUNT else GAMES_OWN
+
+
+@functools.lru_cache(maxsize=1)
+def _mask_info() -> dict:
+    return skin.mask_info()
+
+
+_SHEET_ROWS = {name.casefold(): rows for image, (_stem, _cols, rows, _files) in IMAGES.items()
+               for name in image_files(image)}
+
+
+def skin_mask(art: Art, name: str) -> list[bytes] | None:
+    """The shipped skin mask of Images\\<name> (one byte a pixel), or None when the patch would draw that sheet as
+    it is: no mask for it, or the folder's file is not the one the mask was made from (vf1skin.cpp's size and
+    FNV-1a check; masks.json keeps the SHA-256 of the same file)."""
+    key = (art.look, name.casefold())
+    if key not in art._masks:
+        rows = None
+        entry = _mask_info().get(name)
+        path = art.path(name)
+        if entry is not None and path is not None and path.is_file():
+            data = path.read_bytes()
+            if hashlib.sha256(data).hexdigest() == entry["sheet_sha256"]:
+                w, h, mask = skin.read_mask((skin.MASKS / name).read_bytes())
+                if (w, h) == (entry["width"], entry["height"]):
+                    rows = mask
+        art._masks[key] = rows
+    return art._masks[key]
+
+
+def toned_row(art: Art, name: str, top: int, height: int, tone: int) -> pi.Image | None:
+    """Rows top..top+height of the sheet (one row of cells) with the skin in `tone`, as vf1skin.dll's copy of that
+    row (vf1_skin_art.toned_band, the patcher's own recolour); None when the sheet is drawn as it is."""
+    mask = skin_mask(art, name)
+    if mask is None:
+        return None
+    key = (art.look, name.casefold(), top, height, tone)
+    if key not in art._bands:
+        art._bands[key] = skin.toned_band(art.image(name), mask, top, height, tone)
+    return art._bands[key]
+
+
+def baby_draw(call: pi.Draw) -> bool:
+    """A draw of the carried-items draw 0x48A100 (the babies on the way, what is carried): toned in the baby's tone."""
+    return call.what.startswith(("baby", "carried"))
+
+
+def layer(art: Art, call: pi.Draw, tone: int = GAMES_OWN) -> pi.Image:
+    """One draw's pixels; in `tone` (1..10) from the toned copy of its row of cells, as the Skin Tones patch draws."""
+    x0, y0, x1, y1 = call.rect
+    rows = _SHEET_ROWS.get(call.file.casefold())
+    band = None
+    if tone and rows and x1 > x0 and y1 > y0:
+        cell_h = art.size(call.file)[1] // rows
+        top = (y0 // cell_h) * cell_h
+        band = toned_row(art, call.file, top, cell_h, tone)
+    if band is None:
+        tone = GAMES_OWN
+    key = (art.look, call.file, call.rect, call.scale, call.alpha, tone)
     if key not in art._pieces:
-        art._pieces[key] = pi.game_layer(art.image(call.file), call.rect, call.scale, call.alpha)
+        if x1 <= x0 or y1 <= y0:
+            art._pieces[key] = pi.Image(0, 0)
+        elif band is not None:
+            art._pieces[key] = pi.game_layer(band, (x0, y0 - top, x1, y1 - top), call.scale, call.alpha)
+        else:
+            art._pieces[key] = pi.game_layer(art.image(call.file), call.rect, call.scale, call.alpha)
     return art._pieces[key]
 
 
-def render_plan(art: Art, plan: list[pi.Draw]) -> pi.Image:
-    """The plan drawn in order on a transparent canvas just big enough for it."""
-    pieces = [(call, layer(art, call)) for call in plan]
+def untoned_sheets(art: Art, plan: list[pi.Draw]) -> list[str]:
+    """The people sheets of the plan the Skin Tones patch would draw as they are (not the file its mask was made
+    from), for the window's note."""
+    names = []
+    for call in plan:
+        if call.file in _mask_info() and skin_mask(art, call.file) is None and call.file not in names:
+            names.append(call.file)
+    return names
+
+
+def render_plan(art: Art, plan: list[pi.Draw], tone: int = GAMES_OWN, baby: int = GAMES_OWN) -> pi.Image:
+    """The plan drawn in order on a transparent canvas just big enough for it; the family member in `tone` and the
+    babies on the way in `baby` (0: the game's own)."""
+    pieces = [(call, layer(art, call, baby if baby_draw(call) else tone)) for call in plan]
     if not pieces:
         return pi.Image(1, 1)
     left = min(c.x for c, _p in pieces)
@@ -709,7 +970,8 @@ def render_plan(art: Art, plan: list[pi.Draw]) -> pi.Image:
     bottom = max(c.y + p.height for c, p in pieces)
     canvas = pi.Image(max(1, right - left), max(1, bottom - top))
     for call, piece in pieces:
-        canvas.draw(piece, call.x - left, call.y - top)
+        if piece.width and piece.height:
+            canvas.draw(piece, call.x - left, call.y - top)
     return canvas
 
 
@@ -782,16 +1044,84 @@ class SavedThing:
     person: Person | None = None
     outfit: tuple[bool, int] | None = None   # (female, picture)
     dead: bool = False
+    views: tuple = ()                        # the ways the game draws them (VIEWS keys)
+    tree_person: Person | None = None        # as their family tree entry has them (its sex, head and body)
+    tone: int = 0                            # the Skin Tones file's tone for them (1..10), 0: none (the game's own)
+    baby_tone: int = 0                       # the babies on the way's, as vf1skin.dll draws them (BabyTone)
+
+
+TREE_ONLY = "Only in the family tree"
+SKIN_FOLDER = Path(vf1_save.PATCHER_DATA) / tones.FOLDER
+
+
+def skin_file(folder: Path, save_path: Path) -> tones.TonesFile | None:
+    """The Skin Tones file of a save (vf1skin.cpp SidecarPath: "<save folder>\\Virtual Families 1 Patcher Data\\
+    Skin Tones\\<save file>.dat"), as the DLL reads it, or None.  Only read."""
+    try:
+        return tones.read((Path(folder) / SKIN_FOLDER / f"{save_path.name}.dat").read_bytes())
+    except OSError:
+        return None
+
+
+def _kept(tone: int) -> int:
+    """A kept tone as the DLL draws it (vf1skin.cpp Drawn): 1..10, else 0 (the game's own)."""
+    return tone if 1 <= tone <= tones.TONE_COUNT else 0
+
+
+def _slot_tone(kept: tones.TonesFile | None, slot: int, sex: int, raw_name: bytes) -> int:
+    """The tone of the one in villager slot `slot` (vf1skin.cpp SlotPerson: their slot, sex and stored name)."""
+    if kept is None:
+        return 0
+    for e in kept.people:
+        if e.slot == slot and e.sex == sex and e.name == raw_name[:25]:
+            return _kept(e.tone)
+    return 0
+
+
+def _place_tone(kept: tones.TonesFile | None, generation: int, place: int, sex: int, raw_name: bytes) -> int:
+    """The tone of whoever holds this family tree place (vf1skin.cpp TreePerson: the place and the stored name)."""
+    if kept is None:
+        return 0
+    for e in kept.people:
+        if (generation, place) in e.places and e.sex == sex and e.name == raw_name[:25]:
+            return _kept(e.tone)
+    return 0
+
+
+def _raw_name(payload: bytes, at: int, size: int = 0x1A) -> bytes:
+    """A name as the save stores it (the bytes before the NUL): a tree entry's at +0 (0x1A bytes)."""
+    return bytes(payload[at:at + size]).split(b"\0", 1)[0]
+
+
+def _villager_name(payload: bytes, slot: int) -> bytes:
+    """Villager `slot`'s stored name (its record's +0x18, 0x1C bytes: CVillager::SaveState 0x485640)."""
+    return _raw_name(payload, vf1_save.GS_VILLAGERS - vf1_save.GS_BASE + slot * vf1_save.VILLAGER_RECORD + 0x18, 0x1C)
 
 
 def saved_things(folder: Path, slot: int) -> list[SavedThing]:
     """Everything the save holds that the game draws: its family members (at home, then those who left
-    home), then the outfits in the store and the tool tray.  Read only."""
+    home), then everyone only in the family tree (earlier generations, those gone), then the outfits in the
+    store and the tool tray.  Each family member's Skin Tones tone when the patch keeps one.  Read only."""
     path = Path(folder) / f"{vf1_save.SAVE_PREFIX}{slot}.ldw"
     save = vf1_save.read_save(path)
+    payload = save.payload
+    kept = skin_file(Path(folder), path)
     out: list[SavedThing] = []
     unborn = {s for s in save.pending_babies if 0 <= s < vf1_save.VILLAGER_SLOTS}   # not drawn until born
     members = [v for v in save.household() if not v.is_empty and v.slot not in unborn]
+    tree_base = vf1_save.GS_FAMILY_TREE - vf1_save.GS_BASE
+    places = []                              # (generation, place, peep, raw name)
+    for record in save.family_records:
+        base = tree_base + (record.generation - 1) * vf1_save.FAMILY_RECORD
+        peeps = [(0, record.parent1, base + 4), (1, record.parent2, base + 0xDC)]
+        peeps += [(2 + k, child, base + 0x1B8 + k * vf1_save.PEEP_RECORD) for k, child in enumerate(record.children)]
+        for place, peep, at in peeps:
+            if peep.used:
+                places.append((record.generation, place, peep, _raw_name(payload, at)))
+    claimed: set[int] = set()
+    first_baby = save.pending_babies[0]
+    baby_name = _villager_name(payload, first_baby) \
+        if 0 <= first_baby < vf1_save.VILLAGER_SLOTS else b""
     for v in sorted(members, key=lambda v: (v.left_home, -v.age_units)):
         years = v.years
         stage = stage_name(v.age_units)
@@ -802,14 +1132,54 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
             state.append(f"expecting {'twins' if v.babies_carried == 2 else 'triplets' if v.babies_carried == 3 else 'a baby'}")
         sex = "female" if v.sex == 1 else "male"
         label = f"{v.name or 'Unnamed'} ({sex}, {stage.lower()}, {years} year{'s' if years != 1 else ''})"
+        raw = _villager_name(payload, v.slot)
+        tone = _slot_tone(kept, v.slot, v.sex, raw)
+        if tone:
+            state.append(f"skin tone {tones.tone_name(tone)}")
         detail = (f"{v.name}: {sex}, {years} years ({v.age_units} age units), hair and face {v.head}, outfit {v.body}"
                   + (f"; {', '.join(state)}" if state else "") + ".")
         location = "Left home" if v.left_home else "The family"
         person = Person(female=v.sex == 1, age=max(0, v.age_units), head=v.head, body=v.body,
                         babies=v.babies_carried if v.pregnant and not v.dead else 0)
+        views = ["house", "portrait", "event", "selected"]
+        tree_person = None
+        for k, (generation, place, peep, name) in enumerate(places):
+            if k in claimed or name != raw or peep.sex != v.sex or (peep.slot != v.slot and peep.head != v.head):
+                continue
+            claimed.add(k)
+            view = "tree_parent" if place < 2 else "tree_child"
+            if view not in views:
+                views.append(view)
+            tree_person = Person(female=peep.sex != 0, age=person.age, head=peep.head, body=peep.body)
+        baby = _slot_tone(kept, first_baby, save.villagers[first_baby].sex, baby_name) \
+            if person.babies and 0 <= first_baby < vf1_save.VILLAGER_SLOTS else 0
         out.append(SavedThing(pi.SavedItem(f"member:{v.slot}", label + (" (deceased)" if v.dead else ""), location,
-                                           "family member", detail), person=person, dead=v.dead))
-    payload = save.payload
+                                           "family member", detail), person=person, dead=v.dead,
+                              views=tuple(views), tree_person=tree_person, tone=tone, baby_tone=baby))
+    shown: dict[tuple, int] = {}
+    for k, (generation, place, peep, name) in enumerate(places):
+        if k in claimed:
+            continue
+        key = (name, peep.sex, peep.head, peep.body)
+        view = "tree_parent" if place < 2 else "tree_child"
+        tone = _place_tone(kept, generation, place, peep.sex, name)
+        if key in shown:                     # a child of one generation and a parent of the next: one person
+            n = shown[key]
+            old = out[n]
+            if view not in old.views:
+                out[n] = SavedThing(old.item, old.person, views=old.views + (view,), tree_person=old.tree_person,
+                                    tone=old.tone or tone)
+            continue
+        sex = "female" if peep.sex != 0 else "male"
+        where = "a parent" if place < 2 else "a child"
+        person = Person(female=peep.sex != 0, age=18 * AGE_UNITS_PER_YEAR, head=peep.head, body=peep.body)
+        detail = (f"{peep.name}: {sex}, in the family tree as {where} of generation {generation}; hair and face "
+                  f"{peep.head}, outfit {peep.body}" + (f"; skin tone {tones.tone_name(tone)}" if tone else "")
+                  + ". The game draws them only in the family tree (it keeps no age for them).")
+        shown[key] = len(out)
+        out.append(SavedThing(pi.SavedItem(f"tree:{generation}:{place}", f"{peep.name or 'Unnamed'} ({sex}, "
+                                           f"generation {generation})", TREE_ONLY, "family tree", detail),
+                              person=person, views=(view,), tree_person=person, tone=tone))
     fixed = outfit_sidecar(Path(folder), path, payload)
     store = [(False, _gs(payload, GS_INVENTORY + 0x108)), (True, _gs(payload, GS_INVENTORY + 0x10C))]
     for female, picture in store:
@@ -840,7 +1210,12 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
 # ------------------------------------------------------------------ for the window
 
 VIEWS = (("house", "In the house"), ("portrait", "Portrait (Adoption, Dating and family member screens)"),
+         ("event", "Random event picture (head turned)"),
+         ("selected", "House screen's picture of the selected family member (facing you)"),
+         ("tree_parent", "Family tree, as a parent"), ("tree_child", "Family tree, as a child"),
          ("outfit", "Outfit (as the store and the tool tray show it)"))
+TREE_VIEWS = ("tree_parent", "tree_child")
+PERSON_VIEWS = tuple(v for v, _label in VIEWS if v != "outfit")
 DIRECTIONS = tuple((d, f"Direction {d + 1}") for d in range(4))
 HEAD_TURN_CHOICES = tuple((t, f"Head turn {t + 1}" + (" (looking at you)" if t == FRONT_HEAD else ""))
                           for t in range(HEAD_TURNS))
@@ -866,22 +1241,40 @@ def carried_note(value: int) -> str:
     return "" if thing is None else thing.note()
 
 
-def render(art: Art, spec: dict) -> pi.Image:
-    """A picture from a spec: {"view": "house" | "portrait" | "outfit", "female", "age", "head", "body",
-    "babies", "pose", "direction", "head_turn", "shadow", "ghost", "carried", "animation", "expression",
-    "picture"}."""
+def plan_for(art: Art, spec: dict) -> list[pi.Draw]:
+    """The draws of a picture from a spec: {"view": one of VIEWS, "female", "age", "head", "body", "babies",
+    "pose", "direction", "head_turn", "shadow", "ghost", "carried", "animation", "expression", "picture"}."""
     view = spec.get("view", "house")
     female = bool(spec.get("female"))
     if view == "outfit":
-        return render_plan(art, outfit_plan(art, female, int(spec.get("picture", spec.get("body", 0)))))
+        return outfit_plan(art, female, int(spec.get("picture", spec.get("body", 0))))
     person = Person(female=female, age=int(spec.get("age", 600)), head=int(spec.get("head", 0)),
                     body=int(spec.get("body", 0)), babies=int(spec.get("babies", 0)))
     if not (0 <= person.head < 50 and 0 <= person.body < 50):
         raise pi.PictureError("Hair and face and outfit pictures are numbered 0 to 49.")
     if view == "portrait":
-        return render_plan(art, portrait_plan(art, person, int(spec.get("expression", 0))))
+        return portrait_plan(art, person, int(spec.get("expression", 0)))
+    if view in ("event", "selected"):
+        return event_plan(art, person, facing_you=view == "selected")
+    if view in TREE_VIEWS:
+        return tree_plan(art, person, child=view == "tree_child")
     house = HouseView(pose=int(spec.get("pose", STANDING_POSE)), direction=int(spec.get("direction", 0)),
                       head_turn=int(spec.get("head_turn", FRONT_HEAD)), shadow=bool(spec.get("shadow", True)),
                       ghost=bool(spec.get("ghost", False)), carried=int(spec.get("carried", -1)),
                       animation=int(spec.get("animation", NO_ANIMATION)))
-    return render_plan(art, house_plan(art, person, house))
+    return house_plan(art, person, house)
+
+
+def spec_tones(spec: dict) -> tuple[int, int]:
+    """(the family member's tone, the babies' tone), 0 for the game's own: "tone" and "baby_tone" (TONE_SAME:
+    the family member's).  The store's outfit is never toned."""
+    if spec.get("view", "house") == "outfit":
+        return GAMES_OWN, GAMES_OWN
+    tone = tone_value(spec.get("tone", GAMES_OWN))
+    baby = spec.get("baby_tone", TONE_SAME)
+    return tone, tone if baby == TONE_SAME else tone_value(baby)
+
+
+def render(art: Art, spec: dict) -> pi.Image:
+    """A picture from a spec (plan_for), in its tones (spec_tones)."""
+    return render_plan(art, plan_for(art, spec), *spec_tones(spec))
