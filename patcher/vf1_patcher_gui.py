@@ -38,6 +38,7 @@ import vf1_move_slot as move_slot  # noqa: E402
 import vf1_game_mechanics as game_mechanics  # noqa: E402
 import vf1_game_speed as game_speed  # noqa: E402
 import vf1_save_backup as save_backup  # noqa: E402
+import vf1_skin_tones as skin_tones  # noqa: E402
 import vf1_picture_image as pi  # noqa: E402
 import vf1_sliders as sliders  # noqa: E402
 import vf1_custom_events as custom_events  # noqa: E402
@@ -2305,6 +2306,9 @@ class VF1PatcherGUI:
         language.grid(row=3, column=0, sticky="w", pady=(6, 0))
         self._link(language, "Translations...", self.translations).pack(side="left")
         self._help_button(language, "translations").pack(side="left", padx=(3, 0))
+        # The Virtual Families 2 patcher's Skin Tones... link, in the same place: beside Translations.
+        self._link(language, "Skin Tones...", self.skin_tones).pack(side="left", padx=(18, 0))
+        self._help_button(language, "skin_tones_window").pack(side="left", padx=(3, 0))
 
         guide_box = ttk.LabelFrame(tab, text="How to Use", padding=10)
         guide_box.pack(fill="x", pady=(10, 0))
@@ -3591,6 +3595,198 @@ class VF1PatcherGUI:
             show_help=lambda: self._show_how_to_use("unicode_font"))
         window.window.transient(self.root)
         return window
+
+    # ------------------------------------------------------------------ Skin Tones
+
+    def skin_tones(self) -> tk.Toplevel | None:
+        """Pick a save folder and a family, then a tone for each family member (the Virtual Families 2 patcher's Skin
+        Tones window, laid out as Rename Family). The tones file is read and written by vf1_skin_tones; the change runs
+        off the main thread."""
+        documents, folders = self._save_folders()
+        if documents is None:
+            messagebox.showerror("Skin Tones", "Windows did not report where your Documents folder is, so the save "
+                                 "folders cannot be found.")
+            return None
+        folders = [folder for folder in folders
+                   if any(s.problem is None for s in rename_family.read_slots(folder))]
+        if not folders:
+            messagebox.showinfo(
+                "Skin Tones",
+                f"No modded family saves were found in {documents / 'LDW'}.\n\nStart a family in the modded game "
+                "first; it makes its save folder then.")
+            return None
+        return self._show_skin_tones_dialog(folders)
+
+    def _show_skin_tones_dialog(self, folders: list[Path]) -> tk.Toplevel:
+        dialog, frame = self._scrolling_dialog("Skin Tones")
+        ttk.Label(
+            frame,
+            text=(
+                "Choose each family member's skin tone, the one the Skin Tones patch draws in the game: S1 Porcelain "
+                "to S10 Ebony, or Game's own (the game's own skin). The game must be closed: it writes the tones "
+                "itself when it saves. The save folder is backed up first, into <save folder>\\Backups\\Backup <date "
+                "and time> (before skin tones), and the family's Family History log notes each change."
+            ),
+            wraplength=560, justify="left",
+        ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
+        folder_var = tk.StringVar()
+        problem_var = tk.StringVar()
+        state: dict = {"slots": [], "family": None, "rows": []}
+
+        ttk.Label(frame, text="Save folder:").grid(row=1, column=0, sticky="w")
+        folder_box = ttk.Combobox(frame, textvariable=folder_var, values=[folder.name for folder in folders],
+                                  state="readonly", width=48)
+        folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
+        ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
+        slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
+        slot_list.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        ttk.Label(frame, text="Skin tones:").grid(row=3, column=0, sticky="nw", pady=(8, 0))
+        people = ttk.Frame(frame)
+        people.grid(row=3, column=1, columnspan=2, sticky="we", pady=(8, 0))
+        ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=560, justify="left").grid(
+            row=4, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=5, column=0, columnspan=3, sticky="w", pady=(12, 0))
+        apply_button = ttk.Button(buttons, text="Apply")
+        apply_button.pack(side="left")
+        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
+
+        def folder() -> Path | None:
+            index = folder_box.current()
+            return folders[index] if 0 <= index < len(folders) else None
+
+        def chosen_slot():
+            picked = slot_list.curselection()
+            return state["slots"][picked[0]] if picked else None
+
+        def wanted() -> dict[int, int]:
+            out: dict[int, int] = {}
+            for member, box in state["rows"]:
+                if box is None:
+                    continue
+                value = skin_tones.choice_value(box.get(), member.birth)
+                if value is not None and value != member.tone:
+                    out[member.slot] = value
+            return out
+
+        def refresh_check(*_args) -> None:
+            family = state["family"]
+            problem = None
+            if folder() is None:
+                problem = "No save folder was found for this game."
+            elif chosen_slot() is None:
+                problem = "Choose a family."
+            elif family is not None and family.problem:
+                problem = family.problem
+            elif family is not None and not family.members:
+                problem = "Nobody lives in this family's house."
+            problem_var.set(problem or "")
+            apply_button.configure(state="normal" if problem is None and wanted() else "disabled")
+
+        def load_family(*_args) -> None:
+            for child in people.winfo_children():
+                child.destroy()
+            state["rows"] = []
+            state["family"] = None
+            info, where = chosen_slot(), folder()
+            if info is not None and where is not None and info.problem is None:
+                family = skin_tones.read_family(where, info.slot)
+                state["family"] = family
+                if family.problem is None:
+                    for row, member in enumerate(family.members):
+                        sex = "female" if member.gender == 1 else "male"
+                        ttk.Label(people, text=f"{member.name} ({sex}, {member.age_years})").grid(
+                            row=row, column=0, sticky="w", pady=1)
+                        box = None
+                        if member.editable:
+                            box = ttk.Combobox(people, values=skin_tones.choices(member), state="readonly", width=22)
+                            box.set(member.shown_tone)
+                            box.bind("<<ComboboxSelected>>", refresh_check)
+                            box.grid(row=row, column=1, sticky="w", padx=(8, 0), pady=1)
+                        else:
+                            ttk.Label(people, text=skin_tones.NO_TONE_YET).grid(
+                                row=row, column=1, sticky="w", padx=(8, 0), pady=1)
+                        state["rows"].append((member, box))
+            elif info is not None and info.problem:
+                state["family"] = skin_tones.Family(where, info.slot, info.problem)
+            refresh_check()
+
+        def load_slots(*_args) -> None:
+            slot_list.delete(0, "end")
+            state["slots"] = []
+            where = folder()
+            if where is not None:
+                state["slots"] = rename_family.read_slots(where)
+                for info in state["slots"]:
+                    slot_list.insert("end", info.label)
+                first = next((n for n, info in enumerate(state["slots"]) if not info.problem), None)
+                if first is not None:
+                    slot_list.selection_set(first)
+            load_family()
+
+        def start() -> None:
+            info, where, family = chosen_slot(), folder(), state["family"]
+            changes = wanted()
+            if info is None or where is None or family is None or family.problem or not changes:
+                return
+            by_slot = {member.slot: member for member, _box in state["rows"]}
+            lines = [f"{by_slot[slot].name}: {skin_tones.tone_label(by_slot[slot].tone)} -> "
+                     f"{skin_tones.tone_label(tone)}" for slot, tone in changes.items()]
+            if not messagebox.askyesno(
+                "Skin Tones",
+                f"Change these skin tones in Save {info.slot} ({where.name})?\n\n" + "\n".join(lines)
+                + "\n\nThe save folder is backed up first.",
+                parent=dialog,
+            ):
+                return
+            try:
+                result = self._run_with_wait(
+                    "Setting the skin tones…\n\nThe save folder is backed up first.",
+                    lambda: skin_tones.set_tones(where, info.slot, changes),
+                )
+            except (skin_tones.SkinToneError, save_backup.BackupError, OSError) as exc:
+                self.status_var.set("Skin Tones: nothing was changed.")
+                messagebox.showerror("Skin Tones", str(exc), parent=dialog)
+                load_family()
+                return
+            self.status_var.set(f"Skin Tones: {len(result.changes)} skin tone(s) changed in Save {result.slot}.")
+            messagebox.showinfo(
+                "Skin Tones",
+                f"{len(result.changes)} skin tone(s) changed (Save {result.slot}, {where.name}) and read back; "
+                f"{len(result.notes)} log(s) noted the change.\n\nBackup: {result.backup.backup_folder}",
+                parent=dialog,
+            )
+            load_family()
+
+        def choose(index: int) -> None:          # a click on a family (the tests)
+            slot_list.selection_clear(0, "end")
+            slot_list.selection_set(index)
+            load_family()
+
+        def pick(slot: int, label: str) -> None:     # a choice in a family member's box (the tests)
+            for member, box in state["rows"]:
+                if member.slot == slot and box is not None:
+                    box.set(label)
+            refresh_check()
+
+        apply_button.configure(command=start)
+        folder_box.bind("<<ComboboxSelected>>", load_slots)
+        slot_list.bind("<<ListboxSelect>>", load_family)
+        frame.columnconfigure(1, weight=1)
+        folder_box.current(0)
+        load_slots()
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        dialog._vf1_folder_box = folder_box  # type: ignore[attr-defined]
+        dialog._vf1_folder_var = folder_var  # type: ignore[attr-defined]   # kept: a dropped StringVar empties its box
+        dialog._vf1_slot_list = slot_list  # type: ignore[attr-defined]
+        dialog._vf1_state = state  # type: ignore[attr-defined]
+        dialog._vf1_problem_var = problem_var  # type: ignore[attr-defined]
+        dialog._vf1_apply_button = apply_button  # type: ignore[attr-defined]
+        dialog._vf1_start = start  # type: ignore[attr-defined]
+        dialog._vf1_choose = choose  # type: ignore[attr-defined]
+        dialog._vf1_pick = pick  # type: ignore[attr-defined]
+        self._hold(dialog)
+        return dialog
 
     # ------------------------------------------------------------------ Add Earlier Deaths to Revive
 

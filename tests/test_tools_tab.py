@@ -706,7 +706,7 @@ def test_the_tools_tab_is_laid_out_as_the_virtual_villagers_patchers(app):
     assert links == ["Back Up Saves...", "Restore Saves...", "Copy Player Slot...", "Rename Family...", "Game Speed...",
                      "Add Earlier Deaths to Revive...",
                      "Family Tree Maker...", "Last Names...", "Game Mechanics...", "Picture Studio...", "Game Text...",
-                     "Unicode Font...", "Translations...", "How to Use..."]
+                     "Unicode Font...", "Translations...", "Skin Tones...", "How to Use..."]
     assert "Refresh" not in text_of(tools)
     boxes = [w.cget("text") for w in walk(tools) if w.winfo_class() == "TLabelframe"]
     assert boxes == [gui.TOOLS_GAME_TITLE, "How to Use"]
@@ -722,6 +722,7 @@ def test_how_to_use_lists_every_topic_and_shows_the_one_chosen(app):
     for key in how.keys():
         assert "  " + how.control_title(key) in listed
     assert "-- Tools --" in listed and "-- Patching --" in listed
+    assert "  Skin Tones window" in listed                         # skin_tones_window
     assert "Getting started" in window._vf1_page.get("1.0", "end")
     assert app.show_how_to_use_guide() is window                 # one window
     window.destroy()

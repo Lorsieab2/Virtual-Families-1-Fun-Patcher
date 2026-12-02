@@ -54,6 +54,14 @@ The owner's decisions (2026-11-30), for the (PREVIEW) release:
 - Villager Cheats (with Cheat Upgrades on) > Change Appearance has a Skin tone row: Game's own (the game's own skin),
   S1 Porcelain ... S10 Ebony, and Reset to birth tone, for the picked villager or Everyone. Each change writes an
   "Appearance changed" record ("Old skin tone" / "New skin tone") to the Family History log when the log is on.
+- The Tools tab's Skin Tones... link (with its "?"), the Virtual Families 2 patcher's same tool, after Revive
+  Backfill: pick a save folder and a family, then a tone for each family member (Game's own, S1 Porcelain ... S10
+  Ebony, Reset to birth tone), then Apply. The game must be closed. It changes the one file the game uses for that
+  save (the save's own, else its previous save's N+20 file that names it, else its own file of the same family:
+  `AfterLoad`'s order), every entry of the chosen person, the tone bytes and the checksum only. The save folder is
+  backed up first ("(before skin tones)"), the file is swapped in, read back and put back on any failure, and each
+  change is an "Appearance changed" record ("How: Skin Tones window") when the family has a log
+  (`patcher/vf1_skin_tones.py`, `tests/test_skin_tones_tool.py`, `tests/test_skin_tones_window.py`).
 
 ## Who gets which tone
 
