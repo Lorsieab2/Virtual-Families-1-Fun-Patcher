@@ -64,6 +64,16 @@ def control_title(key: str) -> str:
     return _load()["controls"][key]["title"]
 
 
+def keys() -> list[str]:
+    """Every control's guide key, in the order the How to Use... window lists them."""
+    return list(_load()["controls"])
+
+
+def section(key: str) -> str:
+    """The heading a control is listed under in the How to Use... window ("Patching" or "Tools")."""
+    return _load()["controls"][key]["section"]
+
+
 def guide(key: str, title: str | None = None) -> Guide:
     """The guide for ``key``; KeyError when there is none.
 

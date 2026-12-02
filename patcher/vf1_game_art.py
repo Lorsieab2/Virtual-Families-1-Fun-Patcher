@@ -364,7 +364,7 @@ def decode(data: bytes, name: str = "") -> pi.Image:
     if data[:2] == b"BM":
         import vf1_small_formats
         return vf1_small_formats.decode_bmp(data)
-    raise pi.PictureError(f"{name or 'the file'} is not a picture the Picture Maker can read ({lower[-4:]})")
+    raise pi.PictureError(f"{name or 'the file'} is not a picture the Picture Studio can read ({lower[-4:]})")
 
 
 class GameFiles:

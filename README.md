@@ -481,7 +481,7 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     requests that add files to `translations/` directly are scanned and validated by
     `.github/workflows/translations-check.yml`; releases ship every accepted file except "(TEST)" ones. Every patch's own text (the Upgrades menu and its pages, messages, captions; `native/vf1fun/translate.inc`, `tools/vf1_patch_text.py`, `data/vf1_patch_strings.json`) is in the template too, with its room; the Family History log stays in English. Modules `patcher/vf1_translations*.py`,
     `patcher/translation_format.py`, `patcher/vf1_translation_strings.py`; see `docs/translations.md`.
-  - **Picture Maker...:** the Fish and Plant Tycoon patcher's Picture Studio for Virtual Families 1. *From my
+  - **Picture Studio...:** the Fish and Plant Tycoon patcher's Picture Studio for Virtual Families 1. *From my
     save* lists a save's family members (at home, then those who left home) and the outfits in the store and the
     tool tray, and draws each as the game would now: their age, hair and face (head row), outfit (body row) and the
     babies they are expecting; a tray outfit uses the outfit fix's own picture when its sidecar matches the save
@@ -587,7 +587,7 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     `tests/test_tree_living_namesakes.py`, `tests/test_tree_big_speed.py`.
   - Every button, patch and setting has a small **"?"** beside it that opens a brief How to Use guide, written
     in `patcher/how_to_use.json`; `tests/test_how_to_use.py` refuses a patch or button without one. The
-    Tools tab's *Getting started* link opens the overview.
+    Tools tab's *How to Use...* link opens the full guide: every topic in a list, the page of the one chosen.
 
 The save tools live in `patcher/vf1_save_backup.py` (no Tk; tested with temporary copies only, see
 `tests/test_save_backup.py` and `tests/test_tools_tab.py`) and the guides in `patcher/vf1_how_to_use.py`.

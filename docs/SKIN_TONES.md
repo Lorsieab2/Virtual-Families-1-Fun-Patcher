@@ -158,7 +158,7 @@ Giving is not logged.
 3. The kept-row limit's freeing (96 MB): designed to free only between blits; not reached in the tests.
 4. Two Family Tree people with the same name and sex in neighbouring generations who are NOT the same person and have
    the same head and body could share a tone (the heir rule).
-5. The patcher's own pictures (Family Tree Maker, Picture Maker, the Clothing and Hairstyles page's previews) still
+5. The patcher's own pictures (Family Tree Maker, Picture Studio, the Clothing and Hairstyles page's previews) still
    show the game's own skin: a later step. The Skin Tones "?" preview is the one picture the patcher tones.
 6. A first draw of a row now sorts the row's skin colours and shades each with the VV method (14-step searches): a
    little slower than before the first time a row is drawn in a tone; to be timed in the live game.
