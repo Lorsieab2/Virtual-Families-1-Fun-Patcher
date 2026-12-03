@@ -1535,6 +1535,10 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
     if (rate >= 1 && rate <= 11)
         gCheatInterestPercent = rate;
     ApplyEffectiveInterest();
+    // Sharp Full Screen Picture (4K Filter): vf1sharp.dll draws the game's finished picture itself. Started before
+    // vf1fsmouse.dll, which then asks it where the picture is in the window.
+    if (SettingOn(L"SharpPicture", false))
+        LoadFixCompanion(L"vf1sharp.dll", "VF1SharpPicture_Startup");
     if (SettingOn(L"FixVanillaGameBugs", true)) {
         LoadFixCompanion(L"vf1winrestore.dll", "VF1WindowRestore_Startup");
         LoadFixCompanion(L"vf1fsmouse.dll", "VF1FullscreenMouse_Startup");

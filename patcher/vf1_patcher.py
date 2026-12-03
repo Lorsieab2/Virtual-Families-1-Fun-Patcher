@@ -1034,6 +1034,32 @@ def with_skin_tone_preference(data: bytes, preference: int | None) -> bytes:
                               SKIN_TONE_PREFERENCE_COMMENT)
 
 
+# Sharp Full Screen Picture (4K Filter)'s one setting, as in the Virtual Villagers Fun Patcher (the owner, 2026-11-27:
+# "bars AND stretch, both as a choice"): how the picture fills a screen wider than the game. vf1sharp.dll reads
+# settings.ini [SharpPicture] Fit: "stretch" fills the whole screen, anything else keeps the shape with black bars.
+SHARP_PICTURE_SECTION = "SharpPicture"
+SHARP_PICTURE_FIT_KEY = "Fit"
+SHARP_PICTURE_FITS = ("bars", "stretch")
+SHARP_PICTURE_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: Sharp Full Screen Picture (4K Filter)'s fit "
+                         "(bars = black bars at the sides, the default; stretch = the whole screen).")
+
+
+def sharp_picture_fit(data: bytes | None) -> str:
+    """The fit a settings.ini holds: "stretch" only when it says so, else "bars" (as vf1sharp.dll reads it)."""
+    value = read_ini_section(data, SHARP_PICTURE_SECTION).get(SHARP_PICTURE_FIT_KEY, "bars")
+    return "stretch" if value.strip().casefold() == "stretch" else "bars"
+
+
+def with_sharp_picture_fit(data: bytes, fit: str | None) -> bytes:
+    """settings.ini with Sharp Full Screen Picture (4K Filter)'s fit written (None: kept as it is)."""
+    if fit is None:
+        return data
+    if fit not in SHARP_PICTURE_FITS:
+        raise PatchError(f"Sharp Full Screen Picture (4K Filter): the fit must be \"bars\" or \"stretch\", not {fit!r}. "
+                         "Nothing was written.")
+    return render_ini_section(data, SHARP_PICTURE_SECTION, {SHARP_PICTURE_FIT_KEY: fit}, SHARP_PICTURE_COMMENT)
+
+
 def read_ini_section(data: bytes | None, section: str) -> dict[str, str]:
     """The keys of one section, as GetPrivateProfileString would see them (first wins)."""
     if not data:
@@ -1346,11 +1372,12 @@ def apply_manifest(args: argparse.Namespace) -> int:
             old_ini = ini_path.read_bytes() if ini_path.is_file() else None
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
-            writes[SETTINGS_REL] = with_skin_tone_preference(render_ini_section(
+            writes[SETTINGS_REL] = with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
-                CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None))
+                CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None)),
+                getattr(args, "sharp_picture_fit", None))
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -1387,11 +1414,12 @@ def apply_manifest(args: argparse.Namespace) -> int:
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
-            writes[SETTINGS_REL] = with_skin_tone_preference(render_ini_section(
+            writes[SETTINGS_REL] = with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
-                CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None))
+                CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None)),
+                getattr(args, "sharp_picture_fit", None))
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -1969,6 +1997,10 @@ def build_parser() -> argparse.ArgumentParser:
     apply_cmd.add_argument("--skin-tone-preference", type=int, choices=range(0, 11), metavar="0-10",
                            help="Skin Tones' Preferred skin tone: 0 no preference (random tones), 1..10 S1 Porcelain .. "
                                 "S10 Ebony (about 4 in 5 randomly made family members get it). Default: kept as it is.")
+    apply_cmd.add_argument("--sharp-picture-fit", choices=SHARP_PICTURE_FITS,
+                           help="Sharp Full Screen Picture (4K Filter): the picture's shape kept with black bars at the "
+                                "sides (bars, the default) or stretched to the whole screen (stretch). Default: kept as "
+                                "it is.")
     # The Difficulty Sliders' numbers (vf1_sliders.py), used only while their rows are on (--enable <row>). A slider
     # not given keeps the number the modded folder's settings.ini already holds (else 1, the normal game).
     for slider in vf1_sliders.SLIDERS:

@@ -324,6 +324,28 @@ def save_content_filter_settings(ticked: set[str], settings_path: Path | None = 
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+# Sharp Full Screen Picture (4K Filter) (the Virtual Villagers Fun Patcher's, off by default; Owner's Defaults ticks
+# it): black bars or stretch, chosen in its Settings window and kept in the local settings file ("sharp_picture_fit").
+SHARP_PICTURE_ID = "SharpPicture"
+SHARP_PICTURE_SETTINGS_INTRO = "How the sharp picture fills a screen wider than the game. Patch again after a change."
+SHARP_PICTURE_BARS_LABEL = "Keep the picture's shape: black bars at the sides (a click on a bar does nothing)"
+SHARP_PICTURE_STRETCH_LABEL = "Stretch the picture to fill the whole screen"
+SHARP_PICTURE_SETTINGS_TEXTS = (SHARP_PICTURE_SETTINGS_INTRO, SHARP_PICTURE_BARS_LABEL, SHARP_PICTURE_STRETCH_LABEL)
+
+
+def load_sharp_picture_fit(settings_path: Path | None = None) -> str:
+    """The fit the local settings file keeps ("sharp_picture_fit"): "stretch" only when it says so, else "bars"."""
+    saved = _load_settings_file(settings_path or local_settings_path()).get("sharp_picture_fit")
+    return "stretch" if saved == "stretch" else "bars"
+
+
+def save_sharp_picture_fit(fit: str, settings_path: Path | None = None) -> None:
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data["sharp_picture_fit"] = "stretch" if fit == "stretch" else "bars"
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def build_apply_namespace(
     *,
     game_dir: str,
@@ -338,6 +360,7 @@ def build_apply_namespace(
     skin_tone_preference: int | None = None,
     slider_values: dict[str, int | float] | None = None,
     content_filters: set[str] | None = None,
+    sharp_picture_fit: str | None = None,
 ) -> Namespace:
     settings = settings or {}
     selected_settings = selected_settings or set()
@@ -374,6 +397,8 @@ def build_apply_namespace(
         dll=None,
         progress_callback=None,
         skin_tone_preference=skin_tone_preference,
+        # Sharp Full Screen Picture (4K Filter)'s fit: bars or stretch; None keeps what the folder already holds.
+        sharp_picture_fit=sharp_picture_fit,
     )
 
 
@@ -861,6 +886,7 @@ class VF1PatcherGUI:
 
         self._load_saved_paths()
         self._load_slider_values()
+        self.sharp_picture_fit_var = tk.StringVar(master=self.root, value=load_sharp_picture_fit())
         saved_filters = load_content_filter_settings()
         self.content_filter_vars = {f: tk.BooleanVar(master=self.root, value=f in saved_filters)
                                     for f in custom_events.FILTER_IDS}
@@ -1216,6 +1242,9 @@ class VF1PatcherGUI:
                     elif setting.id == "CustomEvents":
                         ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_custom_events_window).pack(
                             side="left", padx=(6, 0))
+                    elif setting.id == SHARP_PICTURE_ID:
+                        ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_sharp_picture_settings).pack(
+                            side="left", padx=(6, 0))
                     elif setting.id == SKIN_TONES_ID:
                         # Its Preferred skin tone is in its own Settings... window; the drop-down shows the modded
                         # folder's own tone from the start.
@@ -1376,6 +1405,12 @@ class VF1PatcherGUI:
         with self._bulk_setting_change():
             for setting_id, var in self.setting_vars.items():
                 var.set(self.settings[setting_id].default)
+        self._reset_sharp_picture_fit()
+
+    def _reset_sharp_picture_fit(self) -> None:
+        """Default Patches and Owner's Defaults put Sharp Full Screen Picture (4K Filter) back to black bars."""
+        self.sharp_picture_fit_var.set("bars")
+        self._save_sharp_picture_fit()
 
     def select_all_settings(self) -> None:
         """Select All Patches: every patch except the Experimental ones and the Difficulty Sliders (the old Enable
@@ -1397,6 +1432,7 @@ class VF1PatcherGUI:
         for slider in sliders.SLIDERS:
             self.slider_vars[slider.key].set(slider.owners_default)
         self._save_slider_values()
+        self._reset_sharp_picture_fit()
 
     def clear_all_settings(self) -> None:
         """Deselect All Patches: nothing ticked."""
@@ -1593,6 +1629,7 @@ class VF1PatcherGUI:
                                       else None),
                 slider_values=self.slider_values(),
                 content_filters=self.content_filters(),
+                sharp_picture_fit=self.sharp_picture_fit_var.get(),
             )
         except patcher.PatchError as exc:
             self._set_error(str(exc))
@@ -1912,6 +1949,37 @@ class VF1PatcherGUI:
             text = f"{fid}  {label}" + (f"  (keeps out: {', '.join(stock)})" if stock else "")
             ttk.Checkbutton(frame, text=text, variable=self.content_filter_vars[fid],
                             command=self._save_content_filters).pack(anchor="w")
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(14, 0))
+        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="right")
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.close = dialog.destroy
+        self._hold(dialog)
+        return dialog
+
+    def _save_sharp_picture_fit(self) -> None:
+        with contextlib.suppress(OSError, TypeError, ValueError):
+            save_sharp_picture_fit(self.sharp_picture_fit_var.get())
+
+    def open_sharp_picture_settings(self) -> tk.Toplevel:
+        """Sharp Full Screen Picture (4K Filter)'s Settings window: black bars (the default) or stretch, saved at
+        once."""
+        existing = getattr(self, "_sharp_picture_window", None)
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            existing.focus_set()
+            return existing
+        dialog, frame = self._scrolling_dialog(
+            f"Sharp Full Screen Picture (4K Filter) - {PATCH_SETTINGS_BUTTON.rstrip('.')}")
+        self._sharp_picture_window = dialog
+        head = ttk.Frame(frame)
+        head.pack(anchor="w", fill="x")
+        ttk.Label(head, text=SHARP_PICTURE_SETTINGS_INTRO, wraplength=520, justify="left").pack(side="left")
+        self._help_button(head, "sharp_picture_fit").pack(side="left", padx=(6, 0))
+        for value, text in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
+            ttk.Radiobutton(frame, text=text, value=value, variable=self.sharp_picture_fit_var,
+                            command=self._save_sharp_picture_fit).pack(anchor="w", pady=(6, 0))
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
         ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="right")

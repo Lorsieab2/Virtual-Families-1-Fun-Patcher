@@ -1,0 +1,29 @@
+@echo off
+rem Build vf1sharp.dll (32-bit, static CRT) into build\: Sharp Full Screen Picture (4K Filter). Its shaders
+rem (native\vf1sharp\sharp_picture.hlsl, the Virtual Villagers Fun Patcher's file byte for byte) are compiled first with
+rem the Windows SDK's fxc (shader model 3, optimised) into headers the DLL includes. With "harness" it also builds
+rem vf1sharp.test.dll (the same source with VF1_TEST, which adds three exports for the tests: the last picture drawn,
+rem the mapped copy of the game to look at, and the step-down) and sharp_picture_harness.exe, driven by
+rem tests\test_sharp_picture.py. The harness is linked at 0x30000000, clear of the game's own 0x400000.
+rem
+rem Set VF1_BUILD_DIR to build somewhere other than build\ (the tests give each run its own folder).
+setlocal
+set ROOT=%~dp0..
+set "BUILD=%ROOT%\build"
+if not "%VF1_BUILD_DIR%"=="" set "BUILD=%VF1_BUILD_DIR%"
+if not exist "%BUILD%" mkdir "%BUILD%"
+call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat" >nul || exit /b 1
+set "FXC=%WindowsSdkVerBinPath%x86\fxc.exe"
+if not exist "%FXC%" exit /b 1
+set "SHADERS=%BUILD%\vf1sharp_shaders"
+if not exist "%SHADERS%" mkdir "%SHADERS%"
+"%FXC%" /nologo /T vs_3_0 /E vs_quad /O3 /Vn g_sp_vs_quad /Fh "%SHADERS%\sharp_picture_vs_quad.h" "%ROOT%\native\vf1sharp\sharp_picture.hlsl" >nul || exit /b 1
+for %%E in (ed_step1 ed_step2 fit_rows fit_columns) do (
+    "%FXC%" /nologo /T ps_3_0 /E %%E /O3 /Vn g_sp_%%E /Fh "%SHADERS%\sharp_picture_%%E.h" "%ROOT%\native\vf1sharp\sharp_picture.hlsl" >nul || exit /b 1
+)
+cl /nologo /O2 /MT /W4 /WX /LD /GS /I "%SHADERS%" "%ROOT%\native\vf1sharp\vf1sharp.c" /Fo"%BUILD%\vf1sharp.obj" /Fe"%BUILD%\vf1sharp.dll" /link user32.lib kernel32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1
+if not exist "%BUILD%\vf1sharp.dll" exit /b 1
+if /i not "%~1"=="harness" exit /b 0
+cl /nologo /O2 /MT /W4 /WX /LD /GS /DVF1_TEST /I "%SHADERS%" "%ROOT%\native\vf1sharp\vf1sharp.c" /Fo"%BUILD%\vf1sharp_test.obj" /Fe"%BUILD%\vf1sharp.test.dll" /link user32.lib kernel32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1
+cl /nologo /O2 /MT /W4 /GS /D_CRT_SECURE_NO_WARNINGS "%ROOT%\native\vf1sharp\sharp_picture_harness.c" "%ROOT%\native\vf1sharp\vv4k_filters.c" /Fo"%BUILD%\\" /Fe"%BUILD%\sharp_picture_harness.exe" /link user32.lib gdi32.lib kernel32.lib /BASE:0x30000000 /DYNAMICBASE:NO || exit /b 1
+if not exist "%BUILD%\sharp_picture_harness.exe" exit /b 1

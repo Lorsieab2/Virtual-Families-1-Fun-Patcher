@@ -28,7 +28,7 @@ CONTROLS = {
     "restore_backup", "check_for_updates", "back_up_saves", "restore_saves",
     "rename_family", "copy_player_slot", "game_speed", "game_mechanics", "family_tree", "picture_maker",
     "game_text", "unicode_font", "translations", "revive_backfill", "last_names", "skin_tone_preference", "how_to_use",
-    "skin_tones_window",
+    "skin_tones_window", "sharp_picture_fit",
 }
 
 # Words a player never sees in the patcher or the game.
@@ -169,12 +169,15 @@ def labels(window):
 
 
 def test_every_control_guide_has_a_question_mark_in_the_window(app):
-    # Skin Tones' Preferred skin tone is in that patch's Settings... window: its "?" comes with the window
-    assert app.help_keys == CONTROLS - {"skin_tone_preference"}
+    # Skin Tones' Preferred skin tone is in that patch's Settings... window, and Sharp Full Screen Picture (4K Filter)'s
+    # Black bars or stretch in its Settings window: each "?" comes with its window
+    assert app.help_keys == CONTROLS - {"skin_tone_preference", "sharp_picture_fit"}
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
-    assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == CONTROLS - {"skin_tone_preference"}
+    assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == CONTROLS - {"skin_tone_preference",
+                                                                                                "sharp_picture_fit"}
     app.open_skin_tone_settings().close()
+    app.open_sharp_picture_settings().destroy()
     assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == CONTROLS
 
 
@@ -218,6 +221,6 @@ def test_escape_closes_a_guide(app):
 
 def test_clicking_the_question_mark_button_opens_its_guide(app):
     buttons = [w for w in walk(app.root) if w.winfo_class() == "TButton" and w.cget("text") == "?"]
-    assert len(buttons) >= len(CONTROLS) - 1
+    assert len(buttons) >= len(CONTROLS) - 2   # skin_tone_preference and sharp_picture_fit come later
     buttons[0].invoke()
     assert any(w.winfo_exists() for w in app._help_windows.values())
