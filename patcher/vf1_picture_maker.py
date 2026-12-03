@@ -593,8 +593,8 @@ class PictureMaker:
             spec["view"] = thing.views[0]
         if spec["ghost"] is None:
             spec["ghost"] = thing.dead          # the save keeps no ghost: the look of one rising
-        if spec["view"] in pp.TREE_VIEWS and thing.tree_person is not None:
-            p = thing.tree_person               # the tree draws its entry's own sex, head and body
+        if spec["view"] in pp.TREE_VIEWS and thing.tree_look(spec["view"]) is not None:
+            p = thing.tree_look(spec["view"])   # the tree draws that entry's own sex, head and body
         if spec["tone"] == pp.TONE_SAVED:
             spec["tone"] = thing.tone
         if spec["baby_tone"] == pp.TONE_SAVED:

@@ -605,7 +605,7 @@ def test_the_family_tree_and_skin_tones_from_a_save(tmp_path):
     assert things["Papa"].views == ("house", "portrait", "event", "selected", "tree_child", "tree_parent")
     assert things["Tot"].views[-1] == "tree_child" and "tree_parent" not in things["Tot"].views
     assert things["Grandma"].views == ("tree_parent",) and things["Grandma"].item.location == pp.TREE_ONLY
-    assert things["Grandma"].tree_person == pp.Person(True, 360, 22, 23)
+    assert things["Grandma"].tree_look("tree_parent") == pp.Person(True, 360, 22, 23)
     assert all(t.tone == 0 for t in things.values())                       # no Skin Tones file: the game's own
     _tones_file(folder, save, [(0, 1, "Mama", 3, 4, 6, [(2, 1)]), (6, 0, "Bean", 9, 0, 0, []),
                                (-1, 1, "Grandma", 7, 22, 23, [(1, 1)]), (2, 1, "Tot", 15, 2, 1, [(2, 2)]),
@@ -625,6 +625,52 @@ def test_the_family_tree_and_skin_tones_from_a_save(tmp_path):
     assert {t.item.label.split(" (")[0]: t.tone for t in pp.saved_things(folder, 1)}["Grandpa"] == 6
     (folder / pp.SKIN_FOLDER / f"{save.name}.dat").write_bytes(b"VF1SKIN\0 broken")
     assert {t.tone for t in pp.saved_things(folder, 1)} == {0}             # a file the DLL sets aside: none
+
+
+def test_each_tree_view_keeps_its_own_entrys_look(tmp_path, art):
+    """A child of one generation who is a parent of the next, in another outfit in each entry: "as a child" draws
+    the child entry's outfit and "as a parent" the parent entry's."""
+    folder = tmp_path / "saves"
+    gen1 = family_record(peep("Gramps", sex=0, head=20, body=21), peep("Gran", sex=1, head=22, body=23),
+                         [peep("Papa", sex=0, head=8, body=10, slot=1)])
+    gen2 = family_record(peep("Papa", sex=0, head=8, body=20, slot=1), peep("Mama", sex=1, head=4, body=6, slot=0), [])
+    folder.mkdir(parents=True)
+    (folder / "Virtual Families1.ldw").write_bytes(build_save(
+        {0: villager_record(name="Mama", sex=1, age=640, head=4, body=6),
+         1: villager_record(name="Papa", sex=0, age=700, head=8, body=20)}, [gen1, gen2], family="Picture"))
+    papa = next(t for t in pp.saved_things(folder, 1) if t.item.label.startswith("Papa"))
+    assert papa.tree_look("tree_child").body == 10 and papa.tree_look("tree_parent").body == 20
+    maker = pm.PictureMaker.__new__(pm.PictureMaker)
+    maker.saved_boxes = {}
+    specs = {}
+    for view in pp.TREE_VIEWS:
+        spec = dict(pm.CUSTOM_DEFAULTS, view=view)
+        maker._value = lambda b: b                  # the boxes' values are the spec itself
+        maker.saved_boxes = {k: spec[k] for k in pm.SAVED_FIELDS}
+        specs[view] = maker.saved_spec(papa)
+    assert specs["tree_child"]["body"] == 10 and specs["tree_parent"]["body"] == 20
+    assert pp.render(art, specs["tree_child"]) != pp.render(art, specs["tree_parent"])
+
+
+def test_only_linked_tree_entries_are_one_person(tmp_path):
+    """Two ancestors with the same name, sex and pictures in generations 1 and 3 are two people (each with their
+    own kept tone); a child of generation 1 who is a parent of generation 2 with the same pictures is one."""
+    folder = tmp_path / "saves"
+    ann = dict(sex=1, head=5, body=5)
+    gen1 = family_record(peep("Ann", **ann), peep("Bob", sex=0, head=6, body=6), [peep("Cid", sex=0, head=7, body=7)])
+    gen2 = family_record(peep("Cid", sex=0, head=7, body=7), peep("Dee", sex=1, head=8, body=8), [])
+    gen3 = family_record(peep("Ann", **ann), peep("Eli", sex=0, head=9, body=9), [])
+    gen4 = family_record(peep("Mama", sex=1, head=4, body=6, slot=0), peep("Fin", sex=0, head=3, body=3), [])
+    folder.mkdir(parents=True)
+    save = folder / "Virtual Families1.ldw"
+    save.write_bytes(build_save({0: villager_record(name="Mama", sex=1, age=640, head=4, body=6)},
+                                [gen1, gen2, gen3, gen4], family="Picture"))
+    _tones_file(folder, save, [(-1, 1, "Ann", 3, 5, 5, [(1, 0)]), (-1, 1, "Ann", 8, 5, 5, [(3, 0)])])
+    things = [t for t in pp.saved_things(folder, 1) if t.item.location == pp.TREE_ONLY]
+    anns = [(t.item.label, t.tone, t.places) for t in things if t.item.label.startswith("Ann")]
+    assert anns == [("Ann (female, generation 1)", 3, ((1, 0),)), ("Ann (female, generation 3)", 8, ((3, 0),))]
+    cid = [t for t in things if t.item.label.startswith("Cid")]
+    assert len(cid) == 1 and cid[0].places == ((1, 2), (2, 0)) and cid[0].views == ("tree_child", "tree_parent")
 
 
 def test_the_window_draws_every_way_and_tone(tk_root, game, tmp_path):

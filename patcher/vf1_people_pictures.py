@@ -1045,9 +1045,15 @@ class SavedThing:
     outfit: tuple[bool, int] | None = None   # (female, picture)
     dead: bool = False
     views: tuple = ()                        # the ways the game draws them (VIEWS keys)
-    tree_person: Person | None = None        # as their family tree entry has them (its sex, head and body)
+    tree_looks: tuple = ()                   # (tree view, Person): as each family tree entry has them (sex, head, body)
     tone: int = 0                            # the Skin Tones file's tone for them (1..10), 0: none (the game's own)
     baby_tone: int = 0                       # the babies on the way's, as vf1skin.dll draws them (BabyTone)
+    places: tuple = ()                       # (generation, place) of their family tree entries
+
+    def tree_look(self, view: str) -> Person | None:
+        """How the family tree draws them in `view` ("tree_parent" / "tree_child"): that entry's own sex, head and
+        body (a child of one generation and a parent of the next may wear another outfit in each)."""
+        return dict(self.tree_looks).get(view)
 
 
 TREE_ONLY = "Only in the family tree"
@@ -1151,7 +1157,7 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
         person = Person(female=v.sex == 1, age=max(0, v.age_units), head=v.head, body=v.body,
                         babies=v.babies_carried if v.pregnant and not v.dead else 0)
         views = ["house", "portrait", "event", "selected"]
-        tree_person = None
+        looks: dict[str, Person] = {}
         for k, (generation, place, peep, name) in enumerate(places):
             if k in claimed or name != raw or peep.sex != v.sex or (peep.slot != v.slot and peep.head != v.head):
                 continue
@@ -1159,25 +1165,28 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
             view = "tree_parent" if place < 2 else "tree_child"
             if view not in views:
                 views.append(view)
-            tree_person = Person(female=peep.sex != 0, age=person.age, head=peep.head, body=peep.body)
+            looks.setdefault(view, Person(female=peep.sex != 0, age=person.age, head=peep.head, body=peep.body))
         baby = _slot_tone(kept, first_baby, save.villagers[first_baby].sex, baby_name) \
             if person.babies and 0 <= first_baby < vf1_save.VILLAGER_SLOTS else 0
         out.append(SavedThing(pi.SavedItem(f"member:{v.slot}", label + (" (deceased)" if v.dead else ""), location,
                                            "family member", detail), person=person, dead=v.dead,
-                              views=tuple(views), tree_person=tree_person, tone=tone, baby_tone=baby))
-    shown: dict[tuple, int] = {}
+                              views=tuple(views), tree_looks=tuple(looks.items()), tone=tone, baby_tone=baby))
+    shown: dict[tuple, list[int]] = {}       # (name, sex, head, body): the items made for them
     for k, (generation, place, peep, name) in enumerate(places):
         if k in claimed:
             continue
         key = (name, peep.sex, peep.head, peep.body)
         view = "tree_parent" if place < 2 else "tree_child"
         tone = _place_tone(kept, generation, place, peep.sex, name, peep.head, peep.body)
-        if key in shown:                     # a child of one generation and a parent of the next: one person
-            n = shown[key]
-            old = out[n]
-            if view not in old.views:
-                out[n] = SavedThing(old.item, old.person, views=old.views + (view,), tree_person=old.tree_person,
-                                    tone=old.tone or tone)
+        # the same person only across the step vf1skin.cpp TreePerson links: a child of one generation who is a
+        # parent of the next (or the other way), with the same name, sex, head and body; anyone else is their own
+        same = next((n for n in shown.get(key, ()) if any(
+            g in (generation - 1, generation + 1) and (q < 2) != (place < 2) for g, q in out[n].places)), None)
+        if same is not None:
+            old = out[same]
+            out[same] = SavedThing(old.item, old.person, views=old.views + (() if view in old.views else (view,)),
+                                   tree_looks=old.tree_looks + (() if old.tree_look(view) else ((view, old.person),)),
+                                   tone=old.tone or tone, places=old.places + ((generation, place),))
             continue
         sex = "female" if peep.sex != 0 else "male"
         where = "a parent" if place < 2 else "a child"
@@ -1185,10 +1194,11 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
         detail = (f"{peep.name}: {sex}, in the family tree as {where} of generation {generation}; hair and face "
                   f"{peep.head}, outfit {peep.body}" + (f"; skin tone {tones.tone_name(tone)}" if tone else "")
                   + ". The game draws them only in the family tree (it keeps no age for them).")
-        shown[key] = len(out)
+        shown.setdefault(key, []).append(len(out))
         out.append(SavedThing(pi.SavedItem(f"tree:{generation}:{place}", f"{peep.name or 'Unnamed'} ({sex}, "
                                            f"generation {generation})", TREE_ONLY, "family tree", detail),
-                              person=person, views=(view,), tree_person=person, tone=tone))
+                              person=person, views=(view,), tree_looks=((view, person),), tone=tone,
+                              places=((generation, place),)))
     fixed = outfit_sidecar(Path(folder), path, payload)
     store = [(False, _gs(payload, GS_INVENTORY + 0x108)), (True, _gs(payload, GS_INVENTORY + 0x10C))]
     for female, picture in store:
