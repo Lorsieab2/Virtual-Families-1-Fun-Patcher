@@ -1900,7 +1900,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Experimental: not yet tested in a running game. Back up your saves before using it.",
         "- The cheats are off by default: Cheat Upgrades, Flea Market and Free and Guaranteed Cheats.",
         "- Skin Tones is off by default (everyone has the game's own skin); Select All Patches and Owner's",
-        "  Defaults tick it. Its Preferred skin tone (shown below it while it is ticked) is written to",
+        "  Defaults tick it. Its Preferred skin tone (in its Settings... window) is written to",
         "  settings.ini [SkinTones] PreferredTone (0 no preference, 1..10). Its \"?\" picture of the ten tones is",
         "  made from the chosen game folder's own pictures when it is shown; no game picture ships.",
         "- Presets in the patcher window: Select All Patches (every setting except the Experimental ones and the",
