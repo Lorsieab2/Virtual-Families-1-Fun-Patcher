@@ -17,7 +17,7 @@ import vf1_logs_sites as L  # noqa: E402
 from test_family_history import _env, need_toolchain, vanilla_exe  # noqa: E402
 
 INVALID = 0xFFFFFFFF
-HOW_BORN, HOW_SPOUSE, HOW_ARRIVED, HOW_FOUNDER = 1, 2, 3, 4
+HOW_BORN, HOW_SPOUSE, HOW_ADOPTED, HOW_FOUNDER = 1, 2, 3, 4
 
 
 @pytest.fixture(scope="module")
@@ -306,12 +306,61 @@ def test_a_spouse_typed_as_one_word_gets_a_random_one_at_the_wedding(built):
     assert w.name(1).startswith("Bob ") and w.name(1)[4:] in ln.POOL and w.tree_names()[1] == w.name(1)
 
 
-def test_the_little_visitor_arrives_with_a_random_name(built):
+# The owner, 2026-12-03: an adopted child takes the family's last name, as a baby of the current couple would.
+def test_the_little_visitor_takes_the_familys_last_name(built):
     w = family(built)
     w.visitor_names.append("Wren")
     assert w.pop_up(49) == [49]
     slot = next(s for s in range(30) if w.name(s).startswith("Wren"))
-    assert w.name(slot)[5:] in ln.POOL and w.name(slot) in w.tree_names()
+    assert w.name(slot) == "Wren Hunter" and w.name(slot) in w.tree_names(), "the father's, the family's rule"
+    assert w.status()["lastHow"] == HOW_ADOPTED
+
+
+def test_an_adopted_child_follows_the_familys_rule(built):
+    w = family(built, rules="VF1 LAST NAMES v1\nrule\tmother\n")
+    w.visitor_names.append("Wren")
+    assert w.pop_up(49) == [49]
+    slot = next(s for s in range(30) if w.name(s).startswith("Wren"))
+    assert w.name(slot) == "Wren Hopkins"
+
+
+def test_an_adopted_child_whose_rule_gives_none_takes_the_familys_name(built):
+    w = family(built, father="Bob")                     # From the father, and the father has no last name
+    w.set_family_name("Kent")
+    w.add_child(3, "Ida", 1, years=5)
+    assert w.give(3, HOW_ADOPTED) == 1 and w.name(3) == "Ida Kent" and "Ida Kent" in w.tree_names()
+
+
+def _two_women(built, rules=None):
+    w = world(built)
+    w.start_family(0, "Ann Hopkins", 1, 26)
+    w.set_villager(1, "Cy Ray", 1, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    if rules is not None:
+        w.write_rules(rules)
+    return w
+
+
+def test_a_same_sex_couples_adopted_child_uses_both_parents(built):
+    # Codex review of VF2 #573: both parents count, in the tree's order (the second woman stands as the father),
+    # and each one's own rule is found by their own sex
+    w = _two_women(built)
+    w.visitor_names.append("Wren")
+    assert w.pop_up(49) == [49]
+    slot = next(s for s in range(30) if w.name(s).startswith("Wren"))
+    assert w.name(slot) == "Wren Ray", "From the father: the second woman"
+    w = _two_women(built, rules="VF1 LAST NAMES v1\nperson\tCy Ray\t7\t8\tF\tmother\n")
+    w.add_child(3, "Ida", 1, years=5)
+    assert w.give(3, HOW_ADOPTED) == 1 and w.name(3) == "Ida Hopkins", "her own rule, by her own sex"
+
+
+def test_spawn_child_of_a_same_sex_couple_uses_both_parents(built):
+    w = _two_women(built)
+    w.add_child(2, "Gus", 0, years=5)
+    assert w.give(2, HOW_BORN, 0, 1) == 1 and w.name(2) == "Gus Ray"
+    w = _two_women(built, rules="VF1 LAST NAMES v1\nperson\tCy Ray\t7\t8\tF\tmother\n")
+    w.add_child(2, "Gus", 0, years=5)
+    assert w.give(2, HOW_BORN, 0, 1) == 1 and w.name(2) == "Gus Hopkins"
 
 
 def test_vf1funs_own_people(built):
@@ -319,7 +368,7 @@ def test_vf1funs_own_people(built):
     w.add_child(2, "Gus", 0, years=5)
     assert w.give(2, HOW_BORN, 0, 1) == 1 and w.name(2) == "Gus Hunter" and "Gus Hunter" in w.tree_names()
     w.add_child(3, "Ida", 1, years=5)
-    assert w.give(3, HOW_ARRIVED) == 1 and w.name(3)[4:] in ln.POOL
+    assert w.give(3, HOW_ADOPTED) == 1 and w.name(3) == "Ida Hunter", "Adopt Outside Child: the family's last name"
     w.set_villager(4, "Jo", 1, years=27)
     assert w.give(4, HOW_SPOUSE) == 1 and w.name(4)[3:] in ln.POOL
     w.set_villager(5, "Kim Lee", 1, years=27)

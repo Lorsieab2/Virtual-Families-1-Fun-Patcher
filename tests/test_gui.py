@@ -154,7 +154,7 @@ DEFAULTS = {
     "KeepGameLog": True,
     "AllowOlderPregnancies": True, "ClampMoneyAndFood": True,
     "SpecialUpgrades": True, "CheatUpgrades": False, "FleaMarket": False, "FreeAndGuaranteedCheats": False,
-    "StoreRefreshKey": True, "CopyPasteInTextBoxes": True, "RollTheDice": True, "PickAnEvent": True, "CustomEvents": True, "MoreEvents": False, "ContentFilters": False, "ContentNotes": False,
+    "StoreRefreshKey": True, "CopyPasteInTextBoxes": True, "RollTheDice": True, "PickAnEvent": True, "EveryEventCanHappen": False, "CustomEvents": True, "MoreEvents": False, "ContentFilters": False, "ContentNotes": False,
     "CustomMapImages": True, "VF2Songs": True,
     "GlowingCollectables": True, "BehaviorLabelVariants": True,
     # The Difficulty Sliders (the owner, 2026-11-29): off for players, ticked by Owner's Defaults.
@@ -362,9 +362,16 @@ def test_labels_that_are_not_laid_out_yet_do_not_freeze_the_window(app):
 
 
 # ------------------------------------------------------------------ Skin Tones' Preferred skin tone
-def test_the_preferred_skin_tone_shows_only_while_skin_tones_is_ticked(app, tmp_path):
-    """The owner (2026-11-28): one setting, shown and used only while the patch is on. Its first value is the modded
-    folder's own, so reconfiguring other patches never resets it."""
+def _widgets_under(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from _widgets_under(child)
+
+
+def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path):
+    """The owner (2026-11-28): one setting, used only while the patch is on. As in the Virtual Families 2 patcher (and
+    the Virtual Villagers patcher's rule, a patch's options behind a button on its row) it is in Skin Tones' own
+    Settings... window. Its first value is the modded folder's own, so reconfiguring other patches never resets it."""
     out = tmp_path / "Modded"
     (out / vp.SETTINGS_REL).parent.mkdir(parents=True)
     (out / vp.SETTINGS_REL).write_bytes(b"[Patches]\r\nSkinTones=1\r\n\r\n[SkinTones]\r\nPreferredTone=7\r\n")
@@ -373,18 +380,25 @@ def test_the_preferred_skin_tone_shows_only_while_skin_tones_is_ticked(app, tmp_
     assert app.load_manifest_settings()
     assert gui.SKIN_TONE_PREFERENCES[0] == "No preference" and len(gui.SKIN_TONE_PREFERENCES) == 11
     assert gui.SKIN_TONE_PREFERENCES[7] == "S7 Medium brown" and app.skin_tone_preference() == 7
-    row = app.skin_tone_preference_row
+    # each row with options has a Settings... button (the sliders, Content Filters, Custom Events and Skin Tones), and
+    # no row has a drop-down of its own any more
+    widgets = list(_widgets_under(app.settings_inner))
+    buttons = [w for w in widgets if w.winfo_class() == "TButton" and str(w.cget("text")) == gui.PATCH_SETTINGS_BUTTON]
+    assert len(buttons) == len(gui.sliders.SLIDERS) + 3
+    assert not [w for w in widgets if w.winfo_class() == "TCombobox"]
+    dialog = app.open_skin_tone_settings()
+    assert dialog.title() == "Skin Tones - Settings"
+    assert app.open_skin_tone_settings() is dialog                  # a second click brings the same window forward
     assert "skin_tone_preference" in app.help_keys
-    app.root.update_idletasks()
-    assert not app.setting_vars["SkinTones"].get() and not row.winfo_manager()       # off by default: hidden
-    app.setting_vars["SkinTones"].set(True)
-    assert row.winfo_manager() == "grid"
-    app.setting_vars["SkinTones"].set(False)
-    assert not row.winfo_manager()
-    app.select_owners_defaults()
-    assert row.winfo_manager() == "grid"
-    app.skin_tone_preference_var.set("S2 Fair")
+    box = dialog.preference_box
+    assert str(box.cget("state")) == "readonly" and box.get() == "S7 Medium brown"
+    box.set("S2 Fair")
     assert app.skin_tone_preference() == 2
+    dialog.close()
+    assert not dialog.winfo_exists()
+    assert app.skin_tone_preference() == 2                          # kept for Enable/Disable Patches to write
+    app.select_owners_defaults()
+    assert app.skin_tone_preference() == 2                          # the presets leave it as it is
 
 
 def test_the_preferred_skin_tone_follows_the_output_folder(app, tmp_path):
@@ -408,19 +422,17 @@ def test_the_preferred_skin_tone_follows_the_output_folder(app, tmp_path):
     assert app.skin_tone_preference() == 6
 
 
-def test_reloading_the_manifest_leaves_no_dead_preference_box_busy(app):
-    """Codex (PR #105): Load Manifest Settings rebuilds the patch rows; the old drop-down must not stay in the busy
-    list (configuring a destroyed widget raised TclError before an apply could start), and the drop-down goes back to
-    read-only, never typeable."""
+def test_reloading_the_manifest_leaves_no_dead_control_busy(app):
+    """Codex (PR #105): Load Manifest Settings rebuilds the patch rows; no destroyed widget may stay in the busy list
+    (configuring one raised TclError before an apply could start). The Preferred skin tone's drop-down is now in Skin
+    Tones' Settings window, held the Windows way while open, so it is not a busy control at all."""
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
     assert app.load_manifest_settings()
-    boxes = [c for c in app.busy_controls if isinstance(c, gui.ttk.Combobox)]
-    assert len(boxes) == 1 and all(c.winfo_exists() for c in app.busy_controls)
+    assert all(c.winfo_exists() for c in app.busy_controls)
+    assert not [c for c in app.busy_controls if isinstance(c, gui.ttk.Combobox)]
     app._set_busy(True)
-    assert str(boxes[0].cget("state")) == "disabled"
     app._set_busy(False)
-    assert str(boxes[0].cget("state")) == "readonly"
 
 
 def test_the_apply_namespace_carries_the_preferred_skin_tone():

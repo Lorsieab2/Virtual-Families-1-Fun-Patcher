@@ -18,8 +18,8 @@
 // Roll the Dice and the game's own Pick an Event entries are never replaced. Pick an Event lists these after the
 // game's 71 (events.inc); the Family History log writes each one as a Random Event (vf1logs.dll VF1Logs_RandomEvent).
 //
-// "Every Event Can Happen" (setting EveryEventCanHappen, when that patch exists): the person's age and the needs are
-// not asked, except a TV for Movie Night (its group activity needs one).
+// Every Random Event Can Happen (events.inc) changes nothing here: it lets the one game event the game never lets
+// happen come, and keeps every event's own rules, so every one of these keeps its person and needs, as the game's do.
 
 struct MeInfo {
     const wchar_t *title;
@@ -40,8 +40,6 @@ enum { ME_PICK_BASE = 1000 };       // Pick an Event's list data for More Events
 #include "more_events_data.inc"
 
 static int MoreEventCount() { return ME_COUNT; }
-
-static bool MeEveryEventCanHappen() { return SettingOn(L"EveryEventCanHappen", false); }
 
 // ---- the house
 static int MeMessCount(int low, int high) {   // live mess pieces of these types (the 30 slots SpawnMess fills)
@@ -149,17 +147,15 @@ static const wchar_t *MeToken(const wchar_t *p, int person, size_t *used, wchar_
 // ---- who and when
 static int MeAge(int i) { return *(int *)(Villager(i) + 0x2A34); }
 
-static bool MePersonFits(const MeInfo &e, int i, bool any) {
+static bool MePersonFits(const MeInfo &e, int i) {
     if (!VillagerPresent(i)) return false;
-    if (any) return true;
     int age = MeAge(i);
     return (e.ageLow < 0 || age >= e.ageLow) && (e.ageHigh < 0 || age < e.ageHigh);
 }
 
-static bool MeNeedsHold(const MeInfo &e, bool any) {
+static bool MeNeedsHold(const MeInfo &e) {
     unsigned char *gs = (unsigned char *)GameStateGet();
     if ((e.needs & (1u << ME_NEED_TV)) && !(gs && gs[0x17C] == 1)) return false;   // TV Night's own CanFire test
-    if (any) return true;
     if ((e.needs & (1u << ME_NEED_NIGHT)) && IsDayTime(Night)) return false;
     if (e.needs & (1u << ME_NEED_TWO)) {
         int home = 0;
@@ -188,10 +184,9 @@ static bool MeListed(int k) { return k >= 0 && k < ME_COUNT && MeFiltersAllow(gM
 // The person (or -1 when the event cannot happen now).
 static int MePickPerson(int k) {
     const MeInfo &e = gMoreEvents[k];
-    bool any = MeEveryEventCanHappen();
-    if (!MeListed(k) || !MeNeedsHold(e, any)) return -1;
+    if (!MeListed(k) || !MeNeedsHold(e)) return -1;
     int fits[VillagerSlots], n = 0;
-    for (int i = 0; i < VillagerSlots; ++i) if (MePersonFits(e, i, any)) fits[n++] = i;
+    for (int i = 0; i < VillagerSlots; ++i) if (MePersonFits(e, i)) fits[n++] = i;
     return n ? fits[CeRandom((unsigned)n)] : -1;
 }
 

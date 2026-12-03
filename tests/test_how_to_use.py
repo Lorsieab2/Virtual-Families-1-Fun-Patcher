@@ -169,10 +169,12 @@ def labels(window):
 
 
 def test_every_control_guide_has_a_question_mark_in_the_window(app):
-    # Skin Tones' Preferred skin tone is a row of the patch list: its "?" comes with the manifest's patches
+    # Skin Tones' Preferred skin tone is in that patch's Settings... window: its "?" comes with the window
     assert app.help_keys == CONTROLS - {"skin_tone_preference"}
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
+    assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == CONTROLS - {"skin_tone_preference"}
+    app.open_skin_tone_settings().close()
     assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == CONTROLS
 
 

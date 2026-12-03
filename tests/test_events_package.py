@@ -117,3 +117,44 @@ def test_every_events_title_and_email_flag_are_plain_returns():
         email = at(struct.unpack("<I", at(vtable + 0x14, 4))[0], 3)
         assert title[0] == 0xB8 and title[5] == 0xC3, row[0]          # mov eax, string id; ret
         assert email in (bytes.fromhex("b001c3"), bytes.fromhex("32c0c3")), row[0]
+
+
+# ===================================================================== Every Random Event Can Happen
+EVERY = code_only(EVENTS.split("Every Random Event Can Happen (EveryEventCanHappen)", 1)[1])
+
+
+def test_every_event_can_happen_is_off_by_default_and_changes_only_event_4():
+    # the owner, 2026-12-03: the spam e-mail "Funny" (#4) comes like 12 to 15 while the setting is on
+    assert 'gEveryEventOn = SettingOn(L"EveryEventCanHappen", false);' in EVERY
+    assert "SpamFunnyIndex = 4, SpamFunnySlots = 17;" in EVERY and "SpamFunnyVtable = 0x4B4714u;" in EVERY
+    assert "gSpamFunnyVtable[EventCanFireSlot] = (void *)0x417C30u;" in EVERY
+    assert "gSpamFunnyVtable[EventEmailSlot] = (void *)0x417FE0u;" in EVERY
+    assert "*(void ***)event = gSpamFunnyVtable;" in EVERY             # the event's own copy, never the exe's vtable
+    assert "VirtualProtect" not in EVERY and "WriteCode" not in EVERY
+    startup = MAIN.split("void __cdecl VF1Fun_Startup()", 1)[1].split("\n}", 1)[0]
+    tick = MAIN.split("void __cdecl VF1Fun_Tick()", 1)[1].split("\n}", 1)[0]
+    assert startup.index("ReadEveryEventCanHappen();") < startup.index("ApplyEveryEventCanHappen();")
+    assert "ApplyEveryEventCanHappen();" in tick
+    manifest = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
+    row = next(s for s in manifest["settings"] if s["id"] == "EveryEventCanHappen")
+    assert row["label"] == "Every Random Event Can Happen" and row["default"] is False
+    assert row["category"] == "optional"                                # Select All Patches and Owner's Defaults tick it
+    import vf1_patcher_gui as gui
+    assert "EveryEventCanHappen" not in gui.OWNERS_DEFAULT_OFF_SETTING_IDS
+
+
+def test_event_4_is_the_only_switched_off_event_and_its_new_slots_are_the_spam_e_mails():
+    at = _reader(_exe_or_skip())
+    rows = list(csv.reader(REGISTRY.open(encoding="utf-8"), delimiter="\t"))
+    slot = lambda vtable, k: struct.unpack("<I", at(vtable + 4 * k, 4))[0]
+    off = [int(row[0]) for row in rows if slot(int(row[1], 16), 1) == 0x417380]
+    assert off == [4], "the only CanFire that is the shared return false"
+    funny = 0x4B4714
+    assert slot(funny, 1) == slot(funny, 5) == 0x417380 and at(0x417380, 3) == bytes.fromhex("32c0c3")
+    assert not 0x401000 <= slot(funny, 17) < 0x4B0000, "17 slots: the next word is the next class's RTTI"
+    for spam in (12, 13, 14, 15):                                        # the spam e-mails' CanFire and e-mail flag
+        vtable = int(rows[spam - 1][1], 16)
+        assert (slot(vtable, 1), slot(vtable, 5)) == (0x417C30, 0x417FE0), spam
+    assert at(0x417C30, 16) == bytes.fromhex("e82bba000080b8cc010000010f95c0c3")   # GameState()->+0x1CC != 1
+    assert at(0x417FE0, 3) == bytes.fromhex("b001c3")
+    assert (slot(funny, 2), slot(funny, 3)) == (0x417650, 0x417660)       # its own title 0x515 and text 0x514

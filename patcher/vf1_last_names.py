@@ -13,8 +13,10 @@ native/vvfp_last_names), ported to Virtual Families 1 (docs/LAST_NAMES.md). The 
   gives the other parent's when the one the coin picked has none.
 * The founder of a family (a new family, a family after Evict Family, Adopt New Person) gets the family's name, the
   name typed for the family (Virtual Families 2 has no family name and gives its founder one from the list).
-* A married-in spouse, and anyone else who joins (a Random Event's arrival, Adopt Outside Child), arrives with a last
-  name drawn at random from the list: the owner's list and the Virtual Villagers games' own last names (POOL), every
+* An adopted child (The Little Visitor, Adopt Outside Child; the owner, 2026-12-03) takes the family's last name
+  (``adopted_last_name``): the one a baby of the current generation's couple would take by the same rules, or, when
+  that gives none (no couple yet, or the parent the rule names has none), the family's name.
+* A married-in spouse arrives with a last name drawn at random from the list: the owner's list and the Virtual Villagers games' own last names (POOL), every
   name that fits equally likely.
 * A name with more than one word is kept as it is (the player typed a last name), and so is a short form.
 * The last name is added only when the whole name fits: 18 bytes as stored (what the game keeps of a name typed in
@@ -190,6 +192,16 @@ def child_last_name(rule: str, father: str | None, mother: str | None, family: s
         names = list(dict.fromkeys(n for n in used if n))
         return pick(names) if names else pick(list(POOL))
     return ""
+
+
+def adopted_last_name(rule: str, father: str | None, mother: str | None, family: str, **kw) -> str:
+    """The last name an adopted child takes (the owner, 2026-12-03): the family's last name. ``father`` and
+    ``mother`` are the current generation's couple (the parents of the current record; None when not there), ``rule``
+    the rule ``decide`` chose for their children. A child of theirs would take ``child_last_name``; when that is none
+    (no couple yet, or the parent the rule names has no last name), the family's name, the name typed for the family
+    (whole, whatever its words), which its founder carries."""
+    last = child_last_name(rule, father, mother, family, **kw) if (father is not None or mother is not None) else ""
+    return last or family.strip()
 
 
 # ---------------------------------------------------------------------------------------------- the file

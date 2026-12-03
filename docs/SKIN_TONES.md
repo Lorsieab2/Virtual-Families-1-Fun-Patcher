@@ -16,7 +16,7 @@ The owner's decisions (2026-11-28):
 3. **Preferred skin tone:** No preference (random tones, as before) or one of the ten; with one, 80 in 100
    (`Random(100) < 80`) of the randomly made family members get it and the other 20 one of the OTHER nine tones
    (never the chosen one), so exactly 4 in 5 have it: the Virtual Villagers patcher's rule. Babies always inherit.
-   Shown right below the patch while it is ticked (VF1 has no per-patch settings window); written by Enable/Disable
+   In the patch's own Settings... window (as in the Virtual Families 2 patcher), used only while it is ticked; written by Enable/Disable
    Patches to `settings.ini` `[SkinTones] PreferredTone=0..10` (`--skin-tone-preference` on the command line; not
    given: kept as it is).
 4. **Description:** the owner's genetics note, word for word, in the patch's description.
