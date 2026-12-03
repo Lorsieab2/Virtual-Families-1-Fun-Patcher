@@ -271,6 +271,20 @@ pictures; the patcher ships none. Change anyone's tone in the game with
 Upgrades, Villager Cheats, Change Appearance (needs Cheat Upgrades). Not yet
 tested in a running game.
 
+Sharp Full Screen Picture (4K Filter) (off by default; Select All Patches and
+Owner's Defaults tick it): the game's picture is drawn sharp at your screen's
+own size, up to 4K (3840x2160), with the Virtual Villagers Fun Patcher's own
+filter (not an AI upscale; no art is replaced): smooth, crisp edges and text
+instead of blocky or blurred. The window opens at 1024x768 (the Virtual
+Villagers games' size) instead of 800x600; full screen uses the whole screen.
+The picture keeps its shape with black bars at the sides (a click on a bar does
+nothing), or fills the whole screen: choose in the patch's Settings... window.
+On slow graphics it switches to a lighter version by itself; if the graphics
+card cannot run it at all, the game draws as before. With Windows display
+scaling above 100%, Windows enlarges the finished picture a little, so it is
+sharpest at 100%. Keep Fix Vanilla Game Bugs on with it (its mouse fix puts the
+mouse on the right spot). Not yet seen in a running game.
+
 How to patch
 ------------
 1. Install the official Virtual Families PC version (1.01.00).
@@ -302,7 +316,8 @@ How to patch
                            the Difficulty Sliders.
      Default Patches       the defaults: every patch except Cheat Upgrades,
                            Flea Market, Free and Guaranteed Cheats, Skin
-                           Tones, Use Unicode Font, Up to 28 Children,
+                           Tones, Sharp Full Screen Picture (4K
+                           Filter), Use Unicode Font, Up to 28 Children,
                            Content Filters, Content Notes and
                            the Difficulty Sliders.
      Owner's Defaults      the patcher owner's own choice: every patch except

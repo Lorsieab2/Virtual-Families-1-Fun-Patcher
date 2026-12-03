@@ -134,7 +134,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
     assert not any(v.get() for v in app.setting_vars.values())
     app.select_category_settings("main")
     assert app.selected_settings() == {"FixVanillaGameBugs", "OlderVillagerMortalityCurve", "PrivateRomanticTime",
-                                      "FamilyHistory", "FamilyStatistics", "Revive", "LastNames", "SkinTones", "RenderUnicodeInGameFonts", "Translations",
+                                      "FamilyHistory", "FamilyStatistics", "Revive", "LastNames", "SkinTones", "SharpPicture", "RenderUnicodeInGameFonts", "Translations",
                                       "KeepGameLog", "AllowOlderPregnancies",
                                       "ClampMoneyAndFood", "SpecialUpgrades"}
     app.select_default_settings()
@@ -151,7 +151,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
 # that costs or adds content stays on; Up to 28 Children stays off (Experimental).
 DEFAULTS = {
     "FixVanillaGameBugs": True, "OlderVillagerMortalityCurve": True, "PrivateRomanticTime": True,
-    "UpTo28Children": False, "FamilyHistory": True, "FamilyStatistics": True, "Revive": True, "LastNames": True, "SkinTones": False, "RenderUnicodeInGameFonts": True, "UseUnicodeFont": False, "Translations": True,
+    "UpTo28Children": False, "FamilyHistory": True, "FamilyStatistics": True, "Revive": True, "LastNames": True, "SkinTones": False, "SharpPicture": False, "RenderUnicodeInGameFonts": True, "UseUnicodeFont": False, "Translations": True,
     "KeepGameLog": True,
     "AllowOlderPregnancies": True, "ClampMoneyAndFood": True,
     "SpecialUpgrades": True, "CheatUpgrades": False, "FleaMarket": False, "FreeAndGuaranteedCheats": False,
@@ -383,11 +383,11 @@ def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path)
     assert app.load_manifest_settings()
     assert gui.SKIN_TONE_PREFERENCES[0] == "No preference" and len(gui.SKIN_TONE_PREFERENCES) == 11
     assert gui.SKIN_TONE_PREFERENCES[7] == "S7 Medium brown" and app.skin_tone_preference() == 7
-    # each row with options has a Settings... button (the sliders, Content Filters, Custom Events and Skin Tones), and
+    # each row with options has a Settings... button (the sliders, Content Filters, Custom Events, Skin Tones and the 4K filter), and
     # no row has a drop-down of its own any more
     widgets = list(_widgets_under(app.settings_inner))
     buttons = [w for w in widgets if w.winfo_class() == "TButton" and str(w.cget("text")) == gui.PATCH_SETTINGS_BUTTON]
-    assert len(buttons) == len(gui.sliders.SLIDERS) + 3
+    assert len(buttons) == len(gui.sliders.SLIDERS) + 4
     assert not [w for w in widgets if w.winfo_class() == "TCombobox"]
     dialog = app.open_skin_tone_settings()
     assert dialog.title() == "Skin Tones - Settings"

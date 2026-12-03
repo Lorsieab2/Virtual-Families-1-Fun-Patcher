@@ -382,7 +382,7 @@ def test_one_x_installs_nothing_and_the_numbers_are_read_only_for_ticked_rows():
         if not s.percent:
             assert f'SliderTenths(L"{s.setting_id}", L"{s.ini_key}")' in INC, s
     assert "InstallDifficultySliders();      // sliders.inc" in CPP
-    assert CPP.index("InstallDifficultySliders();") < CPP.index("    ApplyEffectiveInterest();\n    if (SettingOn")
+    assert CPP.index("InstallDifficultySliders();") < CPP.index("    ApplyEffectiveInterest();\n")
 
 
 def test_the_cheat_food_buttons_and_every_upgrades_menu_price_go_through_the_sliders():
