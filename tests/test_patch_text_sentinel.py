@@ -80,6 +80,16 @@ extern "C" __declspec(dllexport) void __cdecl T_Upgrades(void *scene) { AddUpgra
 extern "C" __declspec(dllexport) void __cdecl T_FleaList() { FleaProc((HWND)0x77, WM_INITDIALOG, 0, 0); }
 extern "C" __declspec(dllexport) void __cdecl T_FleaBuy() { BuyItem((HWND)0x77, false); }
 extern "C" __declspec(dllexport) int __cdecl T_FreeRefused() { return FreeCheatsRefused((HWND)0x77); }
+extern "C" __declspec(dllexport) int __cdecl T_MoreCount() { return ME_COUNT; }
+// More Events' event k as MePlay shows it (MeAsk: its popup, choices; MeTell: every outcome's result popup)
+extern "C" __declspec(dllexport) void __cdecl T_MoreShow(int k, int person) {
+    const MeInfo &e = gMoreEvents[k];
+    gCeMore = true;
+    MeAsk(e, person);
+    for (int c = 0; c < e.page->choiceCount; ++c)
+        for (int o = 0; o < e.page->choices[c].outcomeCount; ++o) MeTell(e, e.page->choices[c].outcomes[o], person);
+    gCeMore = false;
+}
 '''
 
 
@@ -87,6 +97,8 @@ def sentinel(i: int, entry) -> str:
     """Line i's sentinel: its number and the English's own placeholders (a translation must keep them)."""
     source = tfmt.english_source(entry.english, entry.is_format)
     parts = [f"[[{i}]]"] + [c.text for c in source.conversions] + (["%%"] if source.double_percent else [])
+    # its {variables} too (More Events' {name}, {family}, {he}...): vf1tr.dll refuses a translation without them
+    parts += ["{" + v + "}" for v in sorted(tfmt.parse_template(entry.english).variables)]
     return " ".join(parts)
 
 
@@ -421,6 +433,50 @@ def test_the_flea_market_shows_the_games_own_item_names_as_text(emu, sentinels):
         shown[1] == bought + " " + GAME_ITEM_NAME, shown
 
 
+def more_events_popups(e, sentinels) -> list[tuple[str, str]]:
+    """Every More Events popup as MePlay shows it (T_MoreShow: MeAsk and MeTell), for a man and a woman: its title,
+    text and choice labels, read from the popup DialogBoxIndirectParamW is handed (CePopup)."""
+    shown: list[tuple[str, str]] = []
+
+    def popup(emu):                                        # (hInstance, template, owner, proc, CePopup *)
+        p = emu.arg(4)
+        shown.append(("title", emu.wstr(emu.r32(p))))
+        shown.append(("text", emu.wstr(emu.r32(p + 4))))
+        shown.extend(("label", emu.wstr(emu.r32(p + 12 + 4 * k))) for k in range(4) if emu.r32(p + 12 + 4 * k))
+        return 0, 20
+    e.imports["DialogBoxIndirectParamW"] = popup
+    e.imports.update({                                     # CeWithName's malloc / free (the CRT's heap)
+        "HeapAlloc": lambda emu: (emu.alloc(max(emu.arg(2), 4)), 12), "HeapFree": lambda emu: (1, 12),
+        "GetProcessHeap": lambda emu: (0x5000, 0),
+    })
+    e.seam(0x423660, lambda emu: (0, 0))                   # GameStateGet: no family name, so {family} is the name
+    v = villager(0)
+    e.write(v + 0x2A44, b"[[0]]\0")                       # the person's name: no English word
+    for female in (0, 1):
+        e.w32(v + 0x2A38, female)
+        for k in range(e.call(e.dll_export("T_MoreCount"))):
+            e.call(e.dll_export("T_MoreShow"), (k, 0))
+    return shown
+
+
+def test_more_events_popups_hold_only_sentinels(emu, sentinels):
+    """Every More Events title, text, choice and result (and each pronoun, for a man and a woman) reaches its popup
+    as its own sentinel, with the person's name put in: no English line, nothing cut."""
+    shown = more_events_popups(emu, sentinels)
+    assert sum(w == "title" for w, _ in shown) > 38 * 2
+    bad = [t for _, t in shown if untranslated(t.replace("\r\n", "\n"), sentinels)]
+    assert bad == [], bad[:5]
+    sys.path.insert(0, str(ROOT / "patcher"))
+    import vf1_more_events as me
+    words = {w for t in me.pronouns_used("VF1") for w in me.PRONOUNS[t]}
+    assert words and {sentinels[w] for w in words} <= set(_words_in(shown)), words   # every pronoun, both sexes
+
+
+def _words_in(shown):
+    """The sentinel words inside the shown texts (a pronoun's sentinel is part of a longer text)."""
+    return [m for _, t in shown for m in re.findall(r"\[\[\d+\]\]", t)]
+
+
 # ============================================================================ 3. every marked line is covered
 def test_every_marked_line_is_translated_where_it_is_shown(emu, sentinels):
     """TR / TR_A: the macro is the Tr / TrA call at the line itself. TR_N / TR_NA: asked for (and answered with its
@@ -437,6 +493,7 @@ def test_every_marked_line_is_translated_where_it_is_shown(emu, sentinels):
     e.call(e.dll_export("T_Achievements"))
     e.call(e.dll_export("T_SkinChoices"))
     e.call(e.dll_export("T_FreeRefused"))
+    more_events_popups(e, sentinels)
     for lit in pt.literals("vf1fun"):                   # a line handed to Message / Confirm as it is
         if lit.marker == "TR_N" and lit.call in ("Message", "Confirm") and lit.argument == 1:
             at = e.alloc(len(lit.text) * 2 + 4)

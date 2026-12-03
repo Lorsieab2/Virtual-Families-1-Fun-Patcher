@@ -759,8 +759,8 @@ def native_table(game: str = GAME) -> str:
     lines = [
         "// more_events_data.inc -- WRITTEN BY tools/gen_more_events.py FROM patcher/vf1_more_events.py: do not edit.",
         "// More Events' events, as Custom Events' own structures (custom_events.inc). Every text is marked (TR_N) for",
-        "// the patch-strings list and translated where it is shown. Placeholders: {name} {family} {he} {He} {his}",
-        "// {His} {him} {Him} {himself}.",
+        "// the patch-strings list and translated where it is shown. Placeholders: {name} {family} and the pronouns",
+        "// these events use (gMeWords, at the end).",
         f"enum {{ ME_COUNT = {len(events)}, ME_REPLACE_LOW = {REPLACE_PERCENT_LOW}, "
         f"ME_REPLACE_HIGH = {REPLACE_PERCENT_HIGH} }};",
     ]
@@ -805,4 +805,30 @@ def native_table(game: str = GAME) -> str:
     lines.append("static const MeInfo gMoreEvents[ME_COUNT] = {")
     lines.extend(infos)
     lines.append("};")
+    lines.append("// The pronouns these events use (MeToken): the man's word and the woman's, each translated where it is")
+    lines.append("// put in. Only the ones used, so every word here is shown; the list ends with an empty row.")
+    lines.append("static const MeWord gMeWords[] = {")
+    lines.extend(f'    {{ L"{t}", {_c(PRONOUNS[t][0])}, {_c(PRONOUNS[t][1])} }},' for t in pronouns_used(game))
+    lines.append("    { 0, 0, 0 },")
+    lines.append("};")
     return "\n".join(lines) + "\n"
+
+
+# The pronoun placeholders: the man's word and the woman's (MeToken puts the person's one in, translated).
+PRONOUNS = {
+    "{he}": ("he", "she"), "{He}": ("He", "She"), "{his}": ("his", "her"), "{His}": ("His", "Her"),
+    "{him}": ("him", "her"), "{Him}": ("Him", "Her"), "{himself}": ("himself", "herself"),
+}
+
+
+def pronouns_used(game: str = GAME) -> list[str]:
+    """The pronoun placeholders this game's events use, in PRONOUNS' order."""
+    texts = []
+    for ev in events_for(game):
+        for page in ev.pages:
+            texts.append(page.text)
+            for c in page.choices:
+                texts.append(c.label)
+                texts.extend(o.result for o in c.outcomes)
+    joined = "\n".join(with_placeholders(t) for t in texts)
+    return [t for t in PRONOUNS if t in joined]

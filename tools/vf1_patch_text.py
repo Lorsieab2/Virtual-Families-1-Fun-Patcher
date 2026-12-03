@@ -104,8 +104,8 @@ NOT_SHOWN_IN = {
     # the compiled file's first word and the placeholder the player types (custom_events.inc)
     "custom_events.inc": {"VF1CE", "{name}"},
     # More Events' placeholders (the words that replace them are marked) and its companions' exports
-    "more_events.inc": {"{he}", "{He}", "{his}", "{His}", "{him}", "{Him}", "{himself}", "{family}",
-                        "VF1Logs_RandomEvent", "VF1Last_LastOf"},
+    "more_events.inc": {"{family}", "VF1Logs_RandomEvent", "VF1Last_LastOf"},
+    "more_events_data.inc": {"{he}", "{He}", "{his}", "{His}", "{him}", "{Him}", "{himself}"},
     "features.inc": {"BrokerageAccount", "FoodClub", "HealthPlan", "LuckyRock", "Maid", "Gardener", "PriceMultiplier",
                      "FoodClubLastDelivery", "SameSexMarriage", "RerollMarriageCandidates", "NextPregnancy",
                      "PatcherAchievements", "BankInterestPercent", "MaidNextVisit", "GardenerNextVisit"},

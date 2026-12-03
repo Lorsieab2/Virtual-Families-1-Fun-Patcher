@@ -1,7 +1,7 @@
 // more_events_data.inc -- WRITTEN BY tools/gen_more_events.py FROM patcher/vf1_more_events.py: do not edit.
 // More Events' events, as Custom Events' own structures (custom_events.inc). Every text is marked (TR_N) for
-// the patch-strings list and translated where it is shown. Placeholders: {name} {family} {he} {He} {his}
-// {His} {him} {Him} {himself}.
+// the patch-strings list and translated where it is shown. Placeholders: {name} {family} and the pronouns
+// these events use (gMeWords, at the end).
 enum { ME_COUNT = 38, ME_REPLACE_LOW = 30, ME_REPLACE_HIGH = 50 };
 static CeEffect gMeX0_0_0[] = { { 1, 10, 10, 0 } };
 static CeOutcome gMeO0_0[] = { { 1, -1, 1, (wchar_t *)L"", gMeX0_0_0 }, { 1, -1, 0, (wchar_t *)TR_N(L"(no effect)"), 0 } };
@@ -218,4 +218,13 @@ static const MeInfo gMoreEvents[ME_COUNT] = {
     { TR_N(L"The Board Game Night"), 2, -1, -1, 0x8u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP35 },   // P18
     { TR_N(L"Lost Tooth"), 2, 100, 220, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP36 },   // P19
     { TR_N(L"Fix-It Afternoon"), 2, 380, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u }, { 0, 0, 0 }, 0, gMeP37 },   // P20
+};
+// The pronouns these events use (MeToken): the man's word and the woman's, each translated where it is
+// put in. Only the ones used, so every word here is shown; the list ends with an empty row.
+static const MeWord gMeWords[] = {
+    { L"{He}", TR_N(L"He"), TR_N(L"She") },
+    { L"{his}", TR_N(L"his"), TR_N(L"her") },
+    { L"{Him}", TR_N(L"Him"), TR_N(L"Her") },
+    { L"{himself}", TR_N(L"himself"), TR_N(L"herself") },
+    { 0, 0, 0 },
 };

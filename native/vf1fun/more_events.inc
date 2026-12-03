@@ -40,6 +40,8 @@ enum { ME_NEED_TV = 1, ME_NEED_NIGHT = 2, ME_NEED_TWO = 3 };   // 4..6 are Virtu
 enum { ME_IF_FEW_WEEDS = 1, ME_IF_MANY_WEEDS, ME_IF_TIDY, ME_IF_UNTIDY };
 enum { ME_PICK_BASE = 1000 };       // Pick an Event's list data for More Events' event k: ME_PICK_BASE + k
 
+struct MeWord { const wchar_t *token; const wchar_t *male; const wchar_t *female; };   // a pronoun: his / her
+
 #include "more_events_data.inc"
 
 static int MoreEventCount() { return ME_COUNT; }
@@ -132,17 +134,11 @@ static const wchar_t *MeFamily(int person, wchar_t *buf, int cap) {
 }
 
 static const wchar_t *MeToken(const wchar_t *p, int person, size_t *used, wchar_t *buf, int cap) {
-    static const struct { const wchar_t *token; const wchar_t *male; const wchar_t *female; } words[] = {
-        { L"{he}", TR_N(L"he"), TR_N(L"she") }, { L"{He}", TR_N(L"He"), TR_N(L"She") },
-        { L"{his}", TR_N(L"his"), TR_N(L"her") }, { L"{His}", TR_N(L"His"), TR_N(L"Her") },
-        { L"{him}", TR_N(L"him"), TR_N(L"her") }, { L"{Him}", TR_N(L"Him"), TR_N(L"Her") },
-        { L"{himself}", TR_N(L"himself"), TR_N(L"herself") },
-    };
     if (wcsncmp(p, L"{family}", 8) == 0) { *used = 8; return MeFamily(person, buf, cap); }
     bool female = person >= 0 && *(int *)(Villager(person) + 0x2A38) == 1;
-    for (const auto &w : words) {
-        size_t n = wcslen(w.token);
-        if (wcsncmp(p, w.token, n) == 0) { *used = n; return Tr(female ? w.female : w.male); }
+    for (const MeWord *w = gMeWords; w->token; ++w) {   // more_events_data.inc: the pronouns the events use
+        size_t n = wcslen(w->token);
+        if (wcsncmp(p, w->token, n) == 0) { *used = n; return Tr(female ? w->female : w->male); }
     }
     return 0;
 }
@@ -221,28 +217,40 @@ typedef void (__cdecl *MeLogFn)(int email, const char *title, int choice);   // 
 
 // The event, with its person: its page (with the Content Notes line when notes are on), the choice, the outcome, its
 // effects and its result, then its Family History record.
+// The event's popup (its text, after its Content Notes line when Notes are on, and its choices): the choice picked.
+// Its words are translated where they are shown (CeShowPopup: the title, the text and every label, each by its own
+// key); a noted text is the translated note and the translated text, put together here.
+static int MeAsk(const MeInfo &e, int person) {
+    wchar_t *noted = 0;
+    if (e.note && GetPrivateProfileIntW(L"ContentFilters", L"Notes", 0, SettingsPath) == 1) {
+        const wchar_t *note = Tr(e.note), *text = Tr(e.page->text);
+        size_t n = wcslen(note) + wcslen(text) + 3;
+        noted = (wchar_t *)malloc(n * sizeof(wchar_t));
+        if (noted) swprintf(noted, n, L"%ls\n\n%ls", note, text);
+    }
+    CePage shown = *e.page;
+    if (noted) shown.text = noted;
+    int pick = CeShowPopup(e.title, shown.text, person, &shown);
+    free(noted);
+    return pick < 0 || pick >= e.page->choiceCount ? 0 : pick;
+}
+
+// An outcome's result popup (translated in CeShowPopup), when it has one.
+static void MeTell(const MeInfo &e, const CeOutcome &out, int person) {
+    if (out.result[0]) CeShowPopup(e.title, out.result, person, 0);
+}
+
 static void MePlay(int k, int person) {
     const MeInfo &e = gMoreEvents[k];
     LeaveFullscreen windowed;   // its popups are this DLL's own windows
     gCeMore = true;
-    const wchar_t *text = Tr(e.page->text);
-    wchar_t *noted = 0;
-    if (e.note && GetPrivateProfileIntW(L"ContentFilters", L"Notes", 0, SettingsPath) == 1) {
-        size_t n = wcslen(Tr(e.note)) + wcslen(text) + 3;
-        noted = (wchar_t *)malloc(n * sizeof(wchar_t));
-        if (noted) swprintf(noted, n, L"%ls\n\n%ls", Tr(e.note), text);
-    }
-    CePage shown = *e.page;
-    shown.text = noted ? noted : (wchar_t *)text;
-    int pick = CeShowPopup(e.title, shown.text, person, &shown);
-    free(noted);
-    if (pick < 0 || pick >= e.page->choiceCount) pick = 0;
+    int pick = MeAsk(e, person);
     const CeChoice &c = e.page->choices[pick];
     int o = MeRollOutcome(e, pick);
     if (o >= 0) {
         const CeOutcome &out = c.outcomes[o];
         for (int x = 0; x < out.effectCount; ++x) CeApply(out.effects[x], person);
-        if (out.result[0]) CeShowPopup(e.title, out.result, person, 0);
+        MeTell(e, out, person);
     }
     gCeMore = false;
     MeLogFn log = LogsEvent ? (MeLogFn)MeCompanion(L"vf1logs.dll", "VF1Logs_RandomEvent") : 0;
