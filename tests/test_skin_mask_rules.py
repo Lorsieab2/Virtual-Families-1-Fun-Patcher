@@ -1,0 +1,132 @@
+"""tools/skin_mask_rules.py: the automatic rules the head masks follow (the Virtual Villagers patcher's, the owner
+2026-12-03): eye whites are never skin, and an old head's mask follows its young head's. Drawn heads, no game art."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+np = pytest.importorskip("numpy")
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+import skin_mask_rules as R  # noqa: E402
+
+SKIN, HAIR, GREY = (236, 190, 150, 255), (70, 45, 25, 255), (200, 200, 200, 255)
+WHITE, IRIS = (250, 250, 250, 255), (40, 25, 15, 255)
+ONE = {"male_heads00": (1, 1), "male_heads10": (1, 1)}     # a sheet of one cell
+
+
+def _head():
+    """A 56 x 56 head cell: hair over the top, a face below, two eyes (a 7 x 5 white, a 3 x 3 iris in it)."""
+    cell = np.zeros((56, 56, 4), np.uint8)
+    yy, xx = np.mgrid[0:56, 0:56]
+    cell[((yy - 30) / 22.0) ** 2 + ((xx - 28) / 18.0) ** 2 <= 1] = SKIN
+    cell[(yy < 18) & (cell[..., 3] > 0)] = HAIR
+    for x0 in (17, 32):
+        cell[29:34, x0:x0 + 7] = WHITE
+        cell[30:33, x0 + 2:x0 + 5] = IRIS
+    face = (cell[..., 3] > 0) & (yy >= 18)
+    return cell, face
+
+
+def _is(cell, colour):
+    return (cell[..., :3] == colour[:3]).all(-1)
+
+
+def test_eye_whites_are_never_skin():
+    cell, face = _head()
+    alpha = np.where(face, 255, 0).astype(np.uint8)            # a mask that painted the eyes too
+    out = R.apply_rules({"male_heads00": cell}, {"male_heads00": alpha}, ONE)["male_heads00"]
+    white = _is(cell, WHITE)
+    assert white.sum() == 2 * (35 - 9)
+    assert not out[white].any()                                  # every eye white beside an iris is out
+    assert (out[face & ~white] == 255).all()                     # the rest of the face, irises included, stays
+    assert not (out > alpha).any()                               # nothing is ever added
+
+
+def test_white_by_the_fringe_in_the_top_30_percent_is_not_an_eye():
+    cell, face = _head()
+    cell[18, 20:30] = WHITE                                      # white against the dark fringe: crown, not an eye
+    alpha = np.where(face, 255, 0).astype(np.uint8)
+    out = R.apply_rules({"male_heads00": cell}, {"male_heads00": alpha}, ONE)["male_heads00"]
+    assert (out[18, 20:30] == 255).all()
+    assert not out[_is(cell, WHITE) & (np.arange(56)[:, None] > 25)].any()     # the real eye whites still go
+
+
+def test_a_pale_cheek_under_an_eye_is_skin_but_the_white_rim_is_not():
+    cell, face = _head()
+    cell[34:37, 17:24] = (248, 232, 214, 255)                   # a pale highlight under the eye (chroma 0.03)
+    alpha = np.where(face, 255, 0).astype(np.uint8)
+    out = R.apply_rules({"male_heads00": cell}, {"male_heads00": alpha}, ONE)["male_heads00"]
+    assert not out[33, 17:24].any()                              # the eye white's bottom row goes
+    assert (out[34:37, 17:24] == 255).all()                      # the cheek on the skin's own path stays skin
+
+
+def test_an_old_heads_grey_hair_is_never_skin_and_its_face_follows_the_young_head():
+    young, face = _head()
+    old = young.copy()
+    old[_is(young, HAIR)] = GREY                                 # the hair turned grey
+    old[18:20, 20:36] = GREY                                     # and grey hair falls over the forehead
+    old[40:44, 22:34] = (236, 190, 134, 255)                     # a wrinkle: changed, still the face's colours
+    young_alpha = np.where(face, 255, 0).astype(np.uint8)
+    old_alpha = young_alpha.copy()
+    old_alpha[12:18, 20:36] = 255                                # the old mask painted the grey hair
+    old_alpha[47, 10:46] = 0                                     # and left a row of the face out
+    out = R.apply_rules({"male_heads00": young, "male_heads10": old},
+                        {"male_heads00": young_alpha, "male_heads10": old_alpha}, ONE)["male_heads10"]
+    grey = _is(old, GREY)
+    assert old_alpha[18:20, 20:36].all() and not out[18:20, 22:34].any()   # grey hair over the face is not skin
+    assert not out[:18][grey[:18]].any()                         # nor is the grey hair the old mask painted
+    assert (out[40:44, 22:34] == 255).all()                       # the aged skin joined to the face stays
+    assert not out[47, 10:46].any()                              # the young head's decision never adds skin
+    assert not out[_is(old, WHITE)].any()                        # the eye-white rule is run on the old head too
+    unchanged = face & ~grey & ~_is(old, WHITE) & (old_alpha > 0) & ~_is(old, IRIS)
+    unchanged[40:44, 22:34] = False
+    assert (out[unchanged] == 255).all()                         # the rest of the face as the young head has it
+    assert not (out > old_alpha).any()
+
+
+def test_dyed_hair_on_an_old_head_goes_even_when_the_mask_had_it():
+    young, face = _head()
+    old = young.copy()
+    old[49:52, 25:31] = (200, 110, 50, 255)                      # a dyed lock over the chin, off the face's colours
+    young_alpha = np.where(face, 255, 0).astype(np.uint8)
+    out = R.apply_rules({"male_heads00": young, "male_heads10": old},
+                        {"male_heads00": young_alpha, "male_heads10": young_alpha.copy()}, ONE)["male_heads10"]
+    assert not out[49:52, 25:31].any()
+
+
+def test_the_rules_are_deterministic():
+    cell, face = _head()
+    alpha = np.where(face, 255, 0).astype(np.uint8)
+    runs = [R.apply_rules({"male_heads00": cell}, {"male_heads00": alpha}, ONE)["male_heads00"] for _ in range(2)]
+    assert (runs[0] == runs[1]).all()
+
+
+def test_a_soft_edge_of_an_old_heads_face_keeps_its_share():
+    young, face = _head()
+    old = young.copy()
+    old[_is(young, HAIR)] = GREY
+    yy, xx = np.mgrid[0:56, 0:56]
+    edge = face & ~(((yy - 30) / 21.0) ** 2 + ((xx - 28) / 17.0) ** 2 <= 1) & (yy > 25)
+    old[edge] = (150, 90, 120, 255)                             # a rim blended with a collar, off the face
+    young_alpha = np.where(face, 255, 0).astype(np.uint8)
+    old_alpha = young_alpha.copy()
+    old_alpha[edge] = 90                                         # the mask gave the rim a soft share
+    out = R.apply_rules({"male_heads00": young, "male_heads10": old},
+                        {"male_heads00": young_alpha, "male_heads10": old_alpha}, ONE)["male_heads10"]
+    assert edge.sum() > 20 and (out[edge] == 90).all()           # kept at its share, never raised
+    assert not (out > old_alpha).any()
+
+
+def test_a_light_detail_the_young_head_leaves_out_stays_out_even_where_it_shines():
+    # Codex (#131): the shine passes must not bring back an unchanged pixel the young head's mask leaves out
+    young, face = _head()
+    young[37:39, 27:29] = (252, 222, 196, 255)                   # a light nose highlight, not skin on the young head
+    old = young.copy()
+    young_alpha = np.where(face, 255, 0).astype(np.uint8)
+    young_alpha[37:39, 27:29] = 0
+    old_alpha = np.where(face, 255, 0).astype(np.uint8)          # the old mask painted it
+    out = R.apply_rules({"male_heads00": young, "male_heads10": old},
+                        {"male_heads00": young_alpha, "male_heads10": old_alpha}, ONE)["male_heads10"]
+    assert not out[37:39, 27:29].any()

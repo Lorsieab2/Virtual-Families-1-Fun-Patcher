@@ -14,6 +14,10 @@ becomes an 8-bit greyscale picture (0 not skin .. 255 wholly skin) wherever it h
 vf1skin.dll gives such a pixel that share of the tone over the game's own colour (patcher/vf1_skin_art.py share()).
 Without it (the shipped masks, the owner, 2026-11-30) every pixel of alpha 128 or more is skin, the rest not.
 
+Last, the head sheets follow the automatic rules of tools/skin_mask_rules.py (the Virtual Villagers patcher's, the
+owner 2026-12-03): eye whites are never skin, and an old head's mask follows its young head's. They only remove skin,
+and are deterministic, so the check below still compares a fresh run byte for byte.
+
 The header (native/vf1skin/skin_masks.h) gives vf1skin.dll, for each sheet: the game's image id and which of its files
 (heads and big heads are grids of two files), the sheet's width and height, and the size and FNV-1a 64 of the vanilla
 sheet file the mask was made from. The DLL uses a mask only when the player's sheet file is that very file (same size,
@@ -33,6 +37,7 @@ import zlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 OUT = ROOT / "patcher" / "payload" / "SkinMasks"
 HEADER = ROOT / "native" / "vf1skin" / "skin_masks.h"
 GAME_TITLE = "VF1"
@@ -126,16 +131,24 @@ def read_mask_values(data: bytes) -> tuple[int, int, list[bytes]]:
 def build(workbench: Path, images: Path, soft: bool = False) -> dict[str, bytes]:
     import numpy as np
     from PIL import Image
+    import skin_mask_rules as R
     Image.MAX_IMAGE_PIXELS = None
     files: dict[str, bytes] = {}
     table = []
-    for name, image, part, rows in SHEETS:
-        sheet_bytes = (images / name).read_bytes()
-        sw, sh = png_size(sheet_bytes)
+    alphas, arts = {}, {}
+    for name, _image, _part, _rows in SHEETS:
+        sw, sh = png_size((images / name).read_bytes())
         mask = np.array(Image.open(workbench / "layers" / name[:-4] / "Skin mask.png").convert("RGBA"))
         if mask.shape[:2] != (sh, sw):
             raise SystemExit(f"{name}: the workbench mask is {mask.shape[1]} x {mask.shape[0]}, the sheet {sw} x {sh}")
-        values = mask[..., 3].copy() if soft else np.where(mask[..., 3] >= 128, 255, 0).astype(np.uint8)
+        alphas[name[:-4]] = mask[..., 3].copy() if soft else np.where(mask[..., 3] >= 128, 255, 0).astype(np.uint8)
+        if name[:-4] in R.HEAD_SHEETS:
+            arts[name[:-4]] = np.array(Image.open(images / name).convert("RGBA"))
+    alphas = R.apply_rules(arts, alphas)        # eye whites and old heads (tools/skin_mask_rules.py): only removes
+    for name, image, part, rows in SHEETS:
+        sheet_bytes = (images / name).read_bytes()
+        sw, sh = png_size(sheet_bytes)
+        values = alphas[name[:-4]]
         skin = values > 0
         if name == CARRYING:
             cell = sw // CARRYING_COLUMNS
