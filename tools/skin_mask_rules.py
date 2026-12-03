@@ -226,7 +226,7 @@ def old_head_cell(young, young_alpha, old, old_alpha, old_white):
         grown |= more
     neardark = dilate(oa & ~grown & (Lc < SHINE_DARK_L))
     for _ in range(SHINE_PASSES):
-        add = (oa & ~grown & (neighbours(grown) >= SHINE_NEIGHBOURS) & (Lc >= hi) & ~neardark & ~old_white
+        add = (oa & ~grown & (neighbours(grown) >= SHINE_NEIGHBOURS) & (Lc >= hi) & ~neardark & ~old_white & allowed
                & (dmin <= SHINE_DE))
         if not add.any():
             break

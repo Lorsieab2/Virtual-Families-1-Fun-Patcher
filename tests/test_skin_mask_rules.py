@@ -117,3 +117,16 @@ def test_a_soft_edge_of_an_old_heads_face_keeps_its_share():
                         {"male_heads00": young_alpha, "male_heads10": old_alpha}, ONE)["male_heads10"]
     assert edge.sum() > 20 and (out[edge] == 90).all()           # kept at its share, never raised
     assert not (out > old_alpha).any()
+
+
+def test_a_light_detail_the_young_head_leaves_out_stays_out_even_where_it_shines():
+    # Codex (#131): the shine passes must not bring back an unchanged pixel the young head's mask leaves out
+    young, face = _head()
+    young[37:39, 27:29] = (252, 222, 196, 255)                   # a light nose highlight, not skin on the young head
+    old = young.copy()
+    young_alpha = np.where(face, 255, 0).astype(np.uint8)
+    young_alpha[37:39, 27:29] = 0
+    old_alpha = np.where(face, 255, 0).astype(np.uint8)          # the old mask painted it
+    out = R.apply_rules({"male_heads00": young, "male_heads10": old},
+                        {"male_heads00": young_alpha, "male_heads10": old_alpha}, ONE)["male_heads10"]
+    assert not out[37:39, 27:29].any()
