@@ -113,9 +113,9 @@
    "format": false,
    "where": [
     "native/vf1fun/appearance_page.inc:241",
-    "native/vf1fun/custom_events.inc:337",
-    "native/vf1fun/custom_events.inc:451",
-    "native/vf1fun/events.inc:107",
+    "native/vf1fun/custom_events.inc:362",
+    "native/vf1fun/custom_events.inc:482",
+    "native/vf1fun/events.inc:124",
     "native/vf1fun/family_page.inc:153",
     "native/vf1fun/family_page.inc:286",
     "native/vf1fun/pages.inc:99",
@@ -138,7 +138,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:280"
+    "native/vf1fun/custom_events.inc:298"
    ]
   },
   {
@@ -148,7 +148,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:331"
+    "native/vf1fun/custom_events.inc:356"
    ]
   },
   {
@@ -158,7 +158,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:403"
+    "native/vf1fun/custom_events.inc:434"
    ]
   },
   {
@@ -168,7 +168,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:406"
+    "native/vf1fun/custom_events.inc:437"
    ]
   },
   {
@@ -178,7 +178,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:421"
+    "native/vf1fun/custom_events.inc:452"
    ]
   },
   {
@@ -188,7 +188,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:425"
+    "native/vf1fun/custom_events.inc:456"
    ]
   },
   {
@@ -198,7 +198,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:430"
+    "native/vf1fun/custom_events.inc:461"
    ]
   },
   {
@@ -208,7 +208,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:431",
+    "native/vf1fun/custom_events.inc:462",
     "native/vf1fun/vf1fun.cpp:276",
     "native/vf1fun/vf1fun.cpp:279"
    ]
@@ -220,7 +220,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:447"
+    "native/vf1fun/custom_events.inc:478"
    ]
   },
   {
@@ -230,7 +230,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:450"
+    "native/vf1fun/custom_events.inc:481"
    ]
   },
   {
@@ -240,7 +240,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/events.inc:48"
+    "native/vf1fun/events.inc:48",
+    "native/vf1fun/more_events.inc:284"
    ]
   },
   {
@@ -250,7 +251,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/events.inc:48"
+    "native/vf1fun/events.inc:48",
+    "native/vf1fun/more_events.inc:284"
    ]
   },
   {
@@ -260,7 +262,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/events.inc:66"
+    "native/vf1fun/events.inc:81"
    ]
   },
   {
@@ -270,7 +272,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/events.inc:82"
+    "native/vf1fun/events.inc:99"
    ]
   },
   {
@@ -280,7 +282,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/events.inc:86"
+    "native/vf1fun/events.inc:103"
    ]
   },
   {
@@ -290,7 +292,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/events.inc:103"
+    "native/vf1fun/events.inc:120"
    ]
   },
   {
@@ -300,7 +302,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/events.inc:106"
+    "native/vf1fun/events.inc:123"
    ]
   },
   {
@@ -310,7 +312,8 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/events.inc:134"
+    "native/vf1fun/events.inc:152",
+    "native/vf1fun/more_events.inc:294"
    ]
   },
   {
@@ -3640,6 +3643,1227 @@
    ]
   },
   {
+   "id": "vf1fun.he",
+   "english": "he",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events.inc:135"
+   ]
+  },
+  {
+   "id": "vf1fun.she",
+   "english": "she",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events.inc:135"
+   ]
+  },
+  {
+   "id": "vf1fun.he.2",
+   "english": "He",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events.inc:135"
+   ]
+  },
+  {
+   "id": "vf1fun.she.2",
+   "english": "She",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events.inc:135"
+   ]
+  },
+  {
+   "id": "vf1fun.his",
+   "english": "his",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events.inc:136"
+   ]
+  },
+  {
+   "id": "vf1fun.her",
+   "english": "her",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events.inc:136",
+    "native/vf1fun/more_events.inc:137"
+   ]
+  },
+  {
+   "id": "vf1fun.his.2",
+   "english": "His",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events.inc:136"
+   ]
+  },
+  {
+   "id": "vf1fun.her.2",
+   "english": "Her",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events.inc:136",
+    "native/vf1fun/more_events.inc:137"
+   ]
+  },
+  {
+   "id": "vf1fun.him",
+   "english": "him",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events.inc:137"
+   ]
+  },
+  {
+   "id": "vf1fun.him.2",
+   "english": "Him",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events.inc:137"
+   ]
+  },
+  {
+   "id": "vf1fun.himself",
+   "english": "himself",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events.inc:138"
+   ]
+  },
+  {
+   "id": "vf1fun.herself",
+   "english": "herself",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events.inc:138"
+   ]
+  },
+  {
+   "id": "vf1fun.no_effect",
+   "english": "(no effect)",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:7",
+    "native/vf1fun/more_events_data.inc:20",
+    "native/vf1fun/more_events_data.inc:52",
+    "native/vf1fun/more_events_data.inc:57",
+    "native/vf1fun/more_events_data.inc:68",
+    "native/vf1fun/more_events_data.inc:73",
+    "native/vf1fun/more_events_data.inc:82",
+    "native/vf1fun/more_events_data.inc:86",
+    "native/vf1fun/more_events_data.inc:89",
+    "native/vf1fun/more_events_data.inc:128"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_garden_club_newsletter_dear_family_family_this_month",
+   "english": "Subject: Garden Club Newsletter\n\nDear {family} family, this month's newsletter is mostly about tomatoes. Mrs. Pickering's tomatoes, to be exact, which she says are \"the size of a toddler's head.\" We have asked her to stop saying that. Members who weed their yard this week get a free packet of seeds at the meeting.",
+   "room": 600,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:9"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_thank_you_dear_family_family_our_cat_biscuit_was_fou",
+   "english": "Subject: Thank you!!!\n\nDear {family} family, our cat Biscuit was found sleeping in your flower box. She is home now and very proud of herself. Please accept a small thank-you. Biscuit says nothing, because she is a cat.",
+   "room": 600,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:13"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_delivery_mix_up_dear_customer_last_night_one_of_our",
+   "english": "Subject: Delivery Mix-Up\n\nDear customer, last night one of our drivers left a large pineapple-and-anchovy pizza at your door by mistake. We are very sorry. We will not ask what happened to it. A coupon is attached.",
+   "room": 600,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:17"
+   ]
+  },
+  {
+   "id": "vf1fun.sell_some_old_things",
+   "english": "Sell Some Old Things",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:21"
+   ]
+  },
+  {
+   "id": "vf1fun.stay_home",
+   "english": "Stay Home",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:21"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_yard_sale_saturday_neighbors_bring_your_old_things_a",
+   "english": "Subject: Yard Sale Saturday!\n\nNeighbors! Bring your old things and your loose change. Last year somebody sold a lamp shaped like a duck for $40, and we are still talking about it.",
+   "room": 537,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:22"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_book_club_this_thursday_hi_name_we_are_reading_the_o",
+   "english": "Subject: Book Club, This Thursday\n\nHi {name}! We are reading the one about the lighthouse keeper. Nobody has finished it. Come anyway, there will be cake, and we will mostly talk about the cake.",
+   "room": 582,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:26"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_hello_from_far_away_dear_name_my_name_is_ana_and_my",
+   "english": "Subject: Hello from far away!\n\nDear {name}, my name is Ana and my class picked your town on the map. Do you have a dog? We have three goats. One of them eats socks. Please write back!",
+   "room": 549,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:30"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_good_news_from_the_library_this_month_only_we_forgiv",
+   "english": "Subject: Good News from the Library\n\nThis month only, we forgive every late fee! Bring back that book about birds. We know it was you. We are not angry.",
+   "room": 456,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:34"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_oops_our_mistake_dear_shopper_our_coupon_printer_pri",
+   "english": "Subject: Oops! Our Mistake\n\nDear shopper, our coupon printer printed \"99% off\" instead of \"9% off.\" We have honoured it for exactly one customer before anyone noticed. That customer was you.",
+   "room": 570,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:38"
+   ]
+  },
+  {
+   "id": "vf1fun.a_whistling_act_nobody_expected",
+   "english": "a whistling act nobody expected",
+   "room": 93,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:41"
+   ]
+  },
+  {
+   "id": "vf1fun.go_and_cheer",
+   "english": "Go and Cheer",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:44"
+   ]
+  },
+  {
+   "id": "vf1fun.too_busy_tonight",
+   "english": "Too Busy Tonight",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:44"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_school_talent_show_dear_family_family_name_has_signe",
+   "english": "Subject: School Talent Show\n\nDear {family} family, {name} has signed up for the talent show. {He} has not told us what the talent is. {He} only said \"you'll see.\"",
+   "room": 486,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:45"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_grandma_rosa_s_soup_dear_neighbor_here_is_the_soup_r",
+   "english": "Subject: Grandma Rosa's Soup\n\nDear neighbor, here is the soup recipe you asked about. Do not skip the bay leaf. Grandma Rosa will know.",
+   "room": 405,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:49"
+   ]
+  },
+  {
+   "id": "vf1fun.give_a_fair_answer",
+   "english": "Give a Fair Answer",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:53"
+   ]
+  },
+  {
+   "id": "vf1fun.ignore_it",
+   "english": "Ignore It",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:53"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_tell_us_how_we_re_doing_please_rate_our_service_from",
+   "english": "Subject: Tell Us How We're Doing\n\nPlease rate our service from 1 to 10. Before you answer, please remember that we are the ones with the lights.",
+   "room": 432,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:54"
+   ]
+  },
+  {
+   "id": "vf1fun.run_it",
+   "english": "Run It",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:58"
+   ]
+  },
+  {
+   "id": "vf1fun.cheer_from_the_side",
+   "english": "Cheer From the Side",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:58"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_charity_fun_run_name_the_town_fun_run_is_this_weeken",
+   "english": "Subject: Charity Fun Run\n\n{name}, the town fun run is this weekend. Every runner gets a T-shirt in a colour we are calling \"bold.\"",
+   "room": 390,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:59"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_look_what_i_found_hi_name_i_was_cleaning_the_attic_a",
+   "english": "Subject: Look What I Found!\n\nHi {name}, I was cleaning the attic and found a photo of us at the lake, the summer you fell out of the canoe twice. I'm framing it. You're welcome.",
+   "room": 531,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:63"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_energy_saver_rebate_your_household_used_less_power_t",
+   "english": "Subject: Energy Saver Rebate\n\nYour household used less power this season. Thank you for turning off the lights. (We assume it was you and not a power cut.)",
+   "room": 465,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:67"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_did_it_work_dear_name_did_my_hiccup_cure_work_hold_y",
+   "english": "Subject: Did It Work?\n\nDear {name}, did my hiccup cure work? Hold your breath, drink water upside down, and think about a giraffe. If it did not work, try a different giraffe.",
+   "room": 525,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:70"
+   ]
+  },
+  {
+   "id": "vf1fun.volunteer",
+   "english": "Volunteer",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:74"
+   ]
+  },
+  {
+   "id": "vf1fun.decline_politely",
+   "english": "Decline Politely",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:74"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_judges_needed_we_need_one_more_judge_for_the_school",
+   "english": "Subject: Judges Needed\n\nWe need one more judge for the school science fair. Last year's winner made a volcano. The year before, also a volcano. Please come and be amazed by a volcano.",
+   "room": 549,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:75"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_about_the_box_hi_a_box_for_you_was_left_at_our_house",
+   "english": "Subject: About the Box\n\nHi, a box for you was left at our house. It was labelled \"fragile\" and also \"this side up\" on every side. We brought it over.",
+   "room": 447,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:79"
+   ]
+  },
+  {
+   "id": "vf1fun.give_some_food",
+   "english": "Give Some Food",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:83"
+   ]
+  },
+  {
+   "id": "vf1fun.not_this_time",
+   "english": "Not This Time",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:83"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_holiday_food_drive_the_food_bank_is_collecting_for_f",
+   "english": "Subject: Holiday Food Drive\n\nThe food bank is collecting for families this winter. Anything you can spare helps.",
+   "room": 336,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:84"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_tidy_town_award_the_town_thanks_every_household_that",
+   "english": "Subject: Tidy Town Award\n\nThe town thanks every household that kept its yard tidy this year. Yours was on the list. The list was short.",
+   "room": 405,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:88"
+   ]
+  },
+  {
+   "id": "vf1fun.subject_found_one_glove_someone_left_a_single_blue_glove_on",
+   "english": "Subject: Found: One Glove\n\nSomeone left a single blue glove on our fence. If it's yours, it is waiting there, waving at everybody who walks by.",
+   "room": 429,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:91"
+   ]
+  },
+  {
+   "id": "vf1fun.buy_ice_cream_for_everyone_15",
+   "english": "Buy Ice Cream for Everyone ($15)",
+   "room": 96,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:96"
+   ]
+  },
+  {
+   "id": "vf1fun.not_today",
+   "english": "Not Today",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:96"
+   ]
+  },
+  {
+   "id": "vf1fun.the_ice_cream_truck_is_playing_its_song_at_the_end_of_the_st",
+   "english": "The ice cream truck is playing its song at the end of the street. {name} is already at the window with both hands pressed to the glass.",
+   "room": 405,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:97"
+   ]
+  },
+  {
+   "id": "vf1fun.it_rained_all_morning_name_has_found_the_biggest_puddle_in_t",
+   "english": "It rained all morning. {name} has found the biggest puddle in the yard and is testing, very scientifically, how high a splash can go.",
+   "room": 399,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:101"
+   ]
+  },
+  {
+   "id": "vf1fun.a_squirrel_has_carried_off_a_bread_roll_from_the_kitchen_win",
+   "english": "A squirrel has carried off a bread roll from the kitchen window. It is now sitting on the fence eating it, and looking at the family as if they owe it butter.",
+   "room": 474,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:105"
+   ]
+  },
+  {
+   "id": "vf1fun.help_fix_it",
+   "english": "Help Fix It",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:110"
+   ]
+  },
+  {
+   "id": "vf1fun.enjoy_the_free_watering",
+   "english": "Enjoy the Free Watering",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:110"
+   ]
+  },
+  {
+   "id": "vf1fun.the_neighbors_sprinkler_is_stuck_and_is_watering_your_whole",
+   "english": "The neighbors' sprinkler is stuck and is watering your whole yard, the path and the mail carrier.",
+   "room": 291,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:111"
+   ]
+  },
+  {
+   "id": "vf1fun.somebody_found_an_old_family_movie_in_a_box_everyone_gathers",
+   "english": "Somebody found an old family movie in a box. Everyone gathers to watch, mostly to laugh at the haircuts.",
+   "room": 312,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:115"
+   ]
+  },
+  {
+   "id": "vf1fun.a_neighbor_drops_off_a_tray_of_leftover_cookies_from_the_sch",
+   "english": "A neighbor drops off a tray of leftover cookies from the school bake sale. \"We made too many,\" she says, which nobody has ever said about cookies before.",
+   "room": 459,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:119"
+   ]
+  },
+  {
+   "id": "vf1fun.let_them_play",
+   "english": "Let Them Play",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:124"
+   ]
+  },
+  {
+   "id": "vf1fun.ask_them_to_practise_elsewhere",
+   "english": "Ask Them to Practise Elsewhere",
+   "room": 90,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:124"
+   ]
+  },
+  {
+   "id": "vf1fun.name_and_some_friends_want_to_practise_their_band_in_the_gar",
+   "english": "{name} and some friends want to practise their band in the garage. They know three songs. Two of them are the same song.",
+   "room": 360,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:125"
+   ]
+  },
+  {
+   "id": "vf1fun.clean_everything",
+   "english": "Clean Everything",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:129"
+   ]
+  },
+  {
+   "id": "vf1fun.maybe_next_weekend",
+   "english": "Maybe Next Weekend",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:129"
+   ]
+  },
+  {
+   "id": "vf1fun.the_sun_is_out_and_the_windows_are_open_it_feels_like_the_ri",
+   "english": "The sun is out and the windows are open. It feels like the right day to clean the whole house.",
+   "room": 282,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:130"
+   ]
+  },
+  {
+   "id": "vf1fun.a_small_puppy_follows_name_all_the_way_home_and_sits_on_the",
+   "english": "A small puppy follows {name} all the way home and sits on the doorstep, wagging. After a long, happy afternoon, the owner arrives, very relieved, and takes the puppy home.",
+   "room": 513,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:134"
+   ]
+  },
+  {
+   "id": "vf1fun.name_sits_down_just_for_a_minute_and_wakes_up_an_hour_later",
+   "english": "{name} sits down \"just for a minute\" and wakes up an hour later with a cushion pattern on {his} face.",
+   "room": 303,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:138"
+   ]
+  },
+  {
+   "id": "vf1fun.help_set_it_up",
+   "english": "Help Set It Up",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:143"
+   ]
+  },
+  {
+   "id": "vf1fun.maybe_another_day",
+   "english": "Maybe Another Day",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:143"
+   ]
+  },
+  {
+   "id": "vf1fun.name_wants_to_set_up_a_lemonade_stand_in_front_of_the_house",
+   "english": "{name} wants to set up a lemonade stand in front of the house. {He} has already made a sign. It says \"LEMMONADE.\"",
+   "room": 339,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:144"
+   ]
+  },
+  {
+   "id": "vf1fun.the_yard_is_full_of_fireflies_tonight_everyone_goes_outside",
+   "english": "The yard is full of fireflies tonight. Everyone goes outside to watch them blink on and off over the grass.",
+   "room": 321,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:148"
+   ]
+  },
+  {
+   "id": "vf1fun.on_the_way_in_the_bottom_of_the_grocery_bag_gives_out_orange",
+   "english": "On the way in, the bottom of the grocery bag gives out. Oranges roll down the whole street. A few neighbors help chase them. One orange is never seen again.",
+   "room": 468,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:152"
+   ]
+  },
+  {
+   "id": "vf1fun.a_forgotten_sandwich_behind_the_fridge",
+   "english": "a forgotten sandwich behind the fridge",
+   "room": 114,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:155"
+   ]
+  },
+  {
+   "id": "vf1fun.it_was_coming_from_outside",
+   "english": "it was coming from outside",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:155"
+   ]
+  },
+  {
+   "id": "vf1fun.the_smell_goes_away_no_effect",
+   "english": "the smell goes away\n\n(no effect)",
+   "room": 96,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:157"
+   ]
+  },
+  {
+   "id": "vf1fun.search_the_kitchen",
+   "english": "Search the Kitchen",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:158"
+   ]
+  },
+  {
+   "id": "vf1fun.open_a_window_and_hope",
+   "english": "Open a Window and Hope",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:158"
+   ]
+  },
+  {
+   "id": "vf1fun.there_is_a_strange_smell_in_the_kitchen_nobody_knows_what_it",
+   "english": "There is a strange smell in the kitchen. Nobody knows what it is. Everyone has a theory. The dog, if there is one, has an alibi.",
+   "room": 384,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:159"
+   ]
+  },
+  {
+   "id": "vf1fun.the_trees_on_the_street_are_all_blooming_at_once_everything",
+   "english": "The trees on the street are all blooming at once. Everything is covered in yellow dust, including the cat.",
+   "room": 318,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:163"
+   ]
+  },
+  {
+   "id": "vf1fun.someone_dusts_off_an_old_board_game_nobody_remembers_the_rul",
+   "english": "Someone dusts off an old board game. Nobody remembers the rules, so everyone makes up their own. Nobody wins. It is the best night in weeks.",
+   "room": 420,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:167"
+   ]
+  },
+  {
+   "id": "vf1fun.name_has_lost_a_tooth_and_is_showing_everybody_the_gap_by_mo",
+   "english": "{name} has lost a tooth and is showing everybody the gap. By morning there is a coin under the pillow and a very small thank-you note.",
+   "room": 402,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:171"
+   ]
+  },
+  {
+   "id": "vf1fun.the_door_stops_squeaking",
+   "english": "the door stops squeaking",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:174"
+   ]
+  },
+  {
+   "id": "vf1fun.it_squeaks_louder",
+   "english": "it squeaks louder",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:174"
+   ]
+  },
+  {
+   "id": "vf1fun.let_him_try",
+   "english": "Let {Him} Try",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:177"
+   ]
+  },
+  {
+   "id": "vf1fun.call_somebody_20",
+   "english": "Call Somebody ($20)",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:177"
+   ]
+  },
+  {
+   "id": "vf1fun.name_has_decided_to_fix_the_squeaky_door_by_himself_he_has_w",
+   "english": "{name} has decided to fix the squeaky door by {himself}. {He} has watched one video about it and owns one screwdriver.",
+   "room": 354,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:178"
+   ]
+  },
+  {
+   "id": "vf1fun.the_garden_club_newsletter",
+   "english": "The Garden Club Newsletter",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:183"
+   ]
+  },
+  {
+   "id": "vf1fun.lost_cat_found",
+   "english": "Lost Cat Found",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:184"
+   ]
+  },
+  {
+   "id": "vf1fun.the_wrong_pizza",
+   "english": "The Wrong Pizza",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:185"
+   ]
+  },
+  {
+   "id": "vf1fun.neighborhood_yard_sale",
+   "english": "Neighborhood Yard Sale",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:186"
+   ]
+  },
+  {
+   "id": "vf1fun.the_book_club",
+   "english": "The Book Club",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:187"
+   ]
+  },
+  {
+   "id": "vf1fun.pen_pal",
+   "english": "Pen Pal",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:188"
+   ]
+  },
+  {
+   "id": "vf1fun.library_late_fee_amnesty",
+   "english": "Library Late Fee Amnesty",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:189"
+   ]
+  },
+  {
+   "id": "vf1fun.coupon_mix_up",
+   "english": "Coupon Mix-Up",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:190"
+   ]
+  },
+  {
+   "id": "vf1fun.the_talent_show",
+   "english": "The Talent Show",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:191"
+   ]
+  },
+  {
+   "id": "vf1fun.recipe_swap",
+   "english": "Recipe Swap",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:192"
+   ]
+  },
+  {
+   "id": "vf1fun.power_company_survey",
+   "english": "Power Company Survey",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:193"
+   ]
+  },
+  {
+   "id": "vf1fun.the_marathon",
+   "english": "The Marathon",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:194"
+   ]
+  },
+  {
+   "id": "vf1fun.old_photo_found",
+   "english": "Old Photo Found",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:195"
+   ]
+  },
+  {
+   "id": "vf1fun.utility_rebate",
+   "english": "Utility Rebate",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:196"
+   ]
+  },
+  {
+   "id": "vf1fun.the_hiccup_cure",
+   "english": "The Hiccup Cure",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:197"
+   ]
+  },
+  {
+   "id": "vf1fun.science_fair_volunteer",
+   "english": "Science Fair Volunteer",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:198"
+   ]
+  },
+  {
+   "id": "vf1fun.wrong_address_package",
+   "english": "Wrong Address Package",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:199"
+   ]
+  },
+  {
+   "id": "vf1fun.thank_you_from_the_food_bank",
+   "english": "Thank You From the Food Bank",
+   "room": 84,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:200"
+   ]
+  },
+  {
+   "id": "vf1fun.a_letter_from_the_mayor",
+   "english": "A Letter From the Mayor",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:201"
+   ]
+  },
+  {
+   "id": "vf1fun.lost_glove",
+   "english": "Lost Glove",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:202"
+   ]
+  },
+  {
+   "id": "vf1fun.the_ice_cream_truck",
+   "english": "The Ice Cream Truck",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:203"
+   ]
+  },
+  {
+   "id": "vf1fun.rainy_day_puddles",
+   "english": "Rainy Day Puddles",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:204"
+   ]
+  },
+  {
+   "id": "vf1fun.the_squirrel_thief",
+   "english": "The Squirrel Thief",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:205"
+   ]
+  },
+  {
+   "id": "vf1fun.the_broken_sprinkler",
+   "english": "The Broken Sprinkler",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:206"
+   ]
+  },
+  {
+   "id": "vf1fun.movie_night",
+   "english": "Movie Night",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:207"
+   ]
+  },
+  {
+   "id": "vf1fun.surprise_bake_sale_leftovers",
+   "english": "Surprise Bake Sale Leftovers",
+   "room": 84,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:208"
+   ]
+  },
+  {
+   "id": "vf1fun.the_garage_band",
+   "english": "The Garage Band",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:209"
+   ]
+  },
+  {
+   "id": "vf1fun.spring_cleaning",
+   "english": "Spring Cleaning",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:210"
+   ]
+  },
+  {
+   "id": "vf1fun.a_stray_puppy",
+   "english": "A Stray Puppy",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:211"
+   ]
+  },
+  {
+   "id": "vf1fun.power_nap",
+   "english": "Power Nap",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:212"
+   ]
+  },
+  {
+   "id": "vf1fun.the_lemonade_stand",
+   "english": "The Lemonade Stand",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:213"
+   ]
+  },
+  {
+   "id": "vf1fun.fireflies",
+   "english": "Fireflies",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:214"
+   ]
+  },
+  {
+   "id": "vf1fun.the_dropped_groceries",
+   "english": "The Dropped Groceries",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:215"
+   ]
+  },
+  {
+   "id": "vf1fun.the_mystery_smell",
+   "english": "The Mystery Smell",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:216"
+   ]
+  },
+  {
+   "id": "vf1fun.pollen_day",
+   "english": "Pollen Day",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:217"
+   ]
+  },
+  {
+   "id": "vf1fun.the_board_game_night",
+   "english": "The Board Game Night",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:218"
+   ]
+  },
+  {
+   "id": "vf1fun.lost_tooth",
+   "english": "Lost Tooth",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:219"
+   ]
+  },
+  {
+   "id": "vf1fun.fix_it_afternoon",
+   "english": "Fix-It Afternoon",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:220"
+   ]
+  },
+  {
    "id": "vf1fun.store_prices_original",
    "english": "Store prices: original",
    "room": 80,
@@ -6214,7 +7438,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1440"
+    "native/vf1fun/vf1fun.cpp:1441"
    ]
   },
   {
@@ -6224,7 +7448,7 @@
    "drawn_by_game": true,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1487"
+    "native/vf1fun/vf1fun.cpp:1488"
    ]
   },
   {

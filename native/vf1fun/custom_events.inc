@@ -74,6 +74,13 @@ struct CeEvent { wchar_t *title; bool risky; int pageCount; CePage *pages; };
 enum { CE_MAX_EVENTS = 200, CE_MAX_PAGES = 32, CE_MAX_CHOICES = 4, CE_MAX_OUTCOMES = 8, CE_MAX_EFFECTS = 16 };
 enum { CE_MONEY = 1, CE_FOOD, CE_FOOD_SET, CE_HAPPINESS, CE_HEALTH, CE_ENERGY, CE_FED, CE_SICK, CE_CURE, CE_PROMOTE,
        CE_HOUSE_MESS, CE_WEEDS, CE_CLEAN_HOUSE, CE_CLEAN_YARD };
+// More Events' own effects (more_events.inc; vf1_more_events.MORE_CODES). A player's Custom Events.dat can never hold
+// them: the reader stops at a code past CE_CLEAN_YARD.
+enum { CE_COLLECTIBLE = CE_CLEAN_YARD + 1, CE_TRAY_ITEM, CE_REMOVE_SOCK, CE_GROUP, CE_WEATHER };
+enum { CE_TARGET_PERSON = 0, CE_TARGET_EVERYONE = 1, CE_TARGET_OTHERS = 2 };
+static bool gCeMore;                          // a More Events event is playing (more_events.inc)
+struct CeEffect;
+static void MeApplyHouse(const CeEffect &x);   // more_events.inc
 static CeEvent gCustomEvents[CE_MAX_EVENTS];
 static int gCustomEventCount;
 static bool gCustomEventsLoaded;
@@ -264,29 +271,46 @@ static void CeApply(const CeEffect &x, int person) {
             if (!SpawnMess(type, counter, 7)) break;
         }
         return;
-    case CE_WEEDS: SpawnWeedsInYard(Collectables, x.a < 1 ? 1 : x.a > 15 ? 15 : x.a); return;
+    case CE_WEEDS: {   // "3 to 6" (More Events) is a random count; a custom event's is its one number
+        int n = x.b > x.a ? CeAmount(x) : x.a;
+        SpawnWeedsInYard(Collectables, n < 1 ? 1 : n > 15 ? 15 : n);
+        return;
+    }
     case CE_CLEAN_HOUSE: CleanHouse(); return;
     case CE_CLEAN_YARD: CleanGarden(); return;
+    case CE_COLLECTIBLE: case CE_TRAY_ITEM: case CE_REMOVE_SOCK: case CE_GROUP: case CE_WEATHER:
+        MeApplyHouse(x);   // more_events.inc
+        return;
     }
-    if (x.target == 1) {
-        for (int i = 0; i < VillagerSlots; ++i) if (VillagerPresent(i)) CeApplyToVillager(x, i);
+    if (x.target == CE_TARGET_EVERYONE || x.target == CE_TARGET_OTHERS) {
+        for (int i = 0; i < VillagerSlots; ++i)
+            if (VillagerPresent(i) && (x.target == CE_TARGET_EVERYONE || i != person)) CeApplyToVillager(x, i);
     } else if (person >= 0 && VillagerPresent(person)) {
         CeApplyToVillager(x, person);
     }
 }
 
-// "{name}" becomes the person's name (or "someone" with nobody at home); a new string the caller frees.
+static const wchar_t *MeToken(const wchar_t *p, int person, size_t *used, wchar_t *buf, int cap);   // more_events.inc
+
+// "{name}" becomes the person's name (or "someone" with nobody at home); a new string the caller frees. While a More
+// Events event plays, its other names too ({family}, {he}, {his}, {him}, {himself} and their capitals: MeToken).
 static wchar_t *CeWithName(const wchar_t *text, int person) {
     const wchar_t *name = person >= 0 ? NameW((const char *)(Villager(person) + 0x2A44), 0x19) : TR(L"someone");
     wchar_t who[128];
     wcscpy_s(who, 128, name ? name : L"");
     size_t n = wcslen(text), w = wcslen(who), count = 0;
-    for (const wchar_t *p = wcsstr(text, L"{name}"); p; p = wcsstr(p + 6, L"{name}")) ++count;
-    wchar_t *out = (wchar_t *)malloc((n + count * (w + 1) + 1) * sizeof(wchar_t));
+    for (const wchar_t *p = wcschr(text, L'{'); p; p = wcschr(p + 1, L'{')) ++count;
+    size_t room = 2 * n + count * 128 + 1;   // a More Events line break is shown as CR LF
+    wchar_t *out = (wchar_t *)malloc(room * sizeof(wchar_t));
     if (!out) return 0;
     wchar_t *o = out;
     for (const wchar_t *p = text; *p;) {
+        size_t used = 0;
+        wchar_t word[128];
+        const wchar_t *more = gCeMore && *p == L'{' ? MeToken(p, person, &used, word, 128) : 0;
         if (wcsncmp(p, L"{name}", 6) == 0) { wcscpy_s(o, w + 1, who); o += w; p += 6; }
+        else if (more) { size_t k = wcslen(more); wcscpy_s(o, room - (o - out), more); o += k; p += used; }
+        else if (gCeMore && *p == L'\n' && (p == text || p[-1] != L'\r')) { *o++ = L'\r'; *o++ = *p++; }
         else *o++ = *p++;
     }
     *o = 0;
@@ -296,7 +320,8 @@ static wchar_t *CeWithName(const wchar_t *text, int person) {
 // ---- the event's popup: the title, a scrolling text box, up to four choice buttons (or one OK)
 enum { ID_CE_TEXT = 860, ID_CE_CHOICE1, ID_CE_CHOICE2, ID_CE_CHOICE3, ID_CE_CHOICE4, ID_CE_LIST, ID_CE_PLAY,
        ID_CE_NOTE };
-struct CePopup { const wchar_t *title; const wchar_t *text; const CePage *page; };   // page 0: only OK
+struct CePopup { const wchar_t *title; const wchar_t *text; const CePage *page; const wchar_t *labels[4]; };
+// page 0: only OK; labels: the choices' words as shown (More Events: translated, with the person's names)
 
 static INT_PTR CALLBACK CePopupProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
@@ -308,7 +333,7 @@ static INT_PTR CALLBACK CePopupProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         bool labelled = choices > 0 && p->page->choices[0].label[0];
         for (int k = 0; k < 4; ++k) {
             HWND b = GetDlgItem(dlg, ID_CE_CHOICE1 + k);
-            if (labelled && k < choices) SetWindowTextW(b, p->page->choices[k].label);
+            if (labelled && k < choices) SetWindowTextW(b, p->labels[k] ? p->labels[k] : p->page->choices[k].label);
             else ShowWindow(b, SW_HIDE);
         }
         ShowWindow(GetDlgItem(dlg, IDOK), labelled ? SW_HIDE : SW_SHOW);
@@ -339,10 +364,16 @@ static Template &CustomEventPopupTemplate() {
 }
 
 static int CeShowPopup(const wchar_t *title, const wchar_t *text, int person, const CePage *page) {
+    // More Events' words are the patches' own text: translated here (TR_N marked them in more_events_data.inc)
+    if (gCeMore) { title = Tr(title); text = Tr(text); }
     wchar_t *shown = CeWithName(text, person);
-    CePopup p = { title, shown ? shown : text, page };
+    CePopup p = { title, shown ? shown : text, page, { 0, 0, 0, 0 } };
+    wchar_t *labels[4] = { 0, 0, 0, 0 };
+    for (int k = 0; gCeMore && page && k < page->choiceCount && k < 4; ++k)
+        p.labels[k] = labels[k] = CeWithName(Tr(page->choices[k].label), person);
     INT_PTR r = DialogBoxIndirectParamW(Module, CustomEventPopupTemplate().Get(), GameWindow(), CePopupProc, (LPARAM)&p);
     free(shown);
+    for (int k = 0; k < 4; ++k) free(labels[k]);
     return r < 0 ? 0 : (int)r;
 }
 

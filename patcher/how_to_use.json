@@ -134,6 +134,17 @@
       ]
     },
     {
+      "ids": ["MoreEvents"],
+      "guide": [
+        "Off by default; Owner's Defaults and Select All tick it.",
+        "Adds the owner's 38 new Random Events: 20 letters in the inbox and 18 popups, such as The Ice Cream Truck and Lost Tooth.",
+        "Each natural Random Event has a 30 to 50% chance to be one of these instead, of the same kind: a letter for a letter, a popup for a popup.",
+        "Each needs the right family member (an adult, a child, a teen); some need a TV, the night or two people at home.",
+        "Their effects are the game's own kinds: money, food, happiness, energy, a mild sickness, a collectible, a tray item, weeds.",
+        "Pick an Event lists them too. The Content Filters apply to them. Long text scrolls, never cut. Not yet tested in play."
+      ]
+    },
+    {
       "ids": ["ContentFilters"],
       "guide": [
         "Keeps kinds of content you choose out of the events: tick them in Settings... (28 filters, such as Fires or Serious disasters).",

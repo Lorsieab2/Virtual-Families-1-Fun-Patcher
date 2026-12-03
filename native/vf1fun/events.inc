@@ -50,6 +50,14 @@ static void EventLabel(int index, wchar_t *out, int cap) {
 
 enum { ID_PE_LIST = 760, ID_PE_GO, ID_PE_NOTE };
 
+// More Events (more_events.inc): listed after the game's 71, as list data ME_PICK_BASE + k.
+static bool gMoreEventsOn;
+static int MoreEventCount();
+static bool MeListed(int k);
+static void MeLabel(int k, wchar_t *out, int cap);
+static void MePlayPicked(int k);
+static const int kPickMoreBase = 1000;   // more_events.inc ME_PICK_BASE
+
 static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
     case WM_INITDIALOG: {
@@ -60,6 +68,13 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             if (!line[0]) continue;
             int row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
             if (row >= 0) SendMessageW(list, LB_SETITEMDATA, row, i);
+        }
+        for (int k = 0; gMoreEventsOn && k < MoreEventCount(); ++k) {
+            if (!MeListed(k)) continue;   // the Content Filters keep it out, as a filtered game event
+            wchar_t line[200];
+            MeLabel(k, line, 200);
+            int row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
+            if (row >= 0) SendMessageW(list, LB_SETITEMDATA, row, kPickMoreBase + k);
         }
         SendMessageW(list, LB_SETCURSEL, 0, 0);
         wchar_t s[300];
@@ -75,9 +90,11 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             int row = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
             if (row < 0) break;
             int index = (int)SendMessageW(list, LB_GETITEMDATA, row, 0);
-            if (index < 1 || index > kIslandEventCount) break;
+            bool more = index >= kPickMoreBase && index - kPickMoreBase < MoreEventCount();
+            if (!more && (index < 1 || index > kIslandEventCount)) break;
             wchar_t s[400], label[200];
-            EventLabel(index, label, 200);
+            if (more) MeLabel(index - kPickMoreBase, label, 200);
+            else EventLabel(index, label, 200);
             if (CurrentMoney() < PickAnEventCost()) {
                 swprintf(s, 400, TR(L"Pick an Event costs $%d, and you don't have enough money."), PickAnEventCost());
                 Message(dlg, s);
@@ -116,6 +133,7 @@ static bool ShowPickEvent(HWND owner) {
 // After the store's windows have closed: the picked event, through the game's own path, with every other entry of
 // the event list emptied for the one call and put back right after.
 static void FirePickedEvent(void *scene, int index) {
+    if (index >= kPickMoreBase) { MePlayPicked(index - kPickMoreBase); return; }   // More Events: its own popups
     if (index < 1 || index > kIslandEventCount || !IslandEventList[index]) return;
     int cost = PickAnEventCost();
     MoneyAdjust(Money, (float)-cost, false);

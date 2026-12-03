@@ -1404,6 +1404,7 @@ static const wchar_t *FamilyFullText() {
 #include "sliders.inc"
 #include "events.inc"
 #include "custom_events.inc"
+#include "more_events.inc"
 #include "outfits.inc"
 #include "store_keys.inc"
 #include "clipboard.inc"
@@ -1510,6 +1511,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
     ReadFreeCheatsSetting();
     InstallFeatureHooks();
     ReadContentFilters();         // custom_events.inc: the stock events the Content Filters keep out
+    InstallMoreEvents();          // more_events.inc: the natural events' two call sites (setting MoreEvents)
     ApplyStockContentFilters();
     InstallDifficultySliders();      // sliders.inc: before the bank's rate is applied below
     if (SettingOn(L"VF2Songs", true))

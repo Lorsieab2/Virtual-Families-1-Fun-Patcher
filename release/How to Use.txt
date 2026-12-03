@@ -76,6 +76,14 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    change. It happens as soon as the store closes; its text
                    scrolls, so it is never cut. Custom events never change
                    how often the game's own events come.
+  More Events      (patch More Events, off by default; Owner's Defaults
+                   ticks it) the owner's 38 new Random Events: 20 letters
+                   in the inbox and 18 popups. Each time a natural Random
+                   Event is due, there is a 30 to 50% chance that one of
+                   these comes instead, of the same kind (a letter for a
+                   letter, a popup for a popup). Each needs the right family
+                   member; some need a TV, the night or two people at home.
+                   Pick an Event lists them after the game's 71.
   Content Filters  (patch Content Filters, off by default; tick the filters
                    in its Settings... window) keep the ticked kinds of
                    content out of the game's own events and your custom

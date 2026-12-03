@@ -179,6 +179,7 @@ class Outcome:
     content: list[str] = field(default_factory=list)
     effects: list[Effect] = field(default_factory=list)
     line: int = 0
+    conditions: list[str] = field(default_factory=list)    # More Events' If: (vf1_more_events); never a custom one's
 
 
 @dataclass
@@ -206,6 +207,7 @@ class CustomEvent:
     content: list[str] = field(default_factory=list)
     pages: list[Page] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
+    more: object = None     # More Events' own lines (vf1_more_events.More); None for a custom event
 
     @property
     def ok(self) -> bool:
@@ -326,8 +328,12 @@ def _yes(value: str) -> bool | None:
     return True if v in ("yes", "y", "on", "true", "1") else False if v in ("no", "n", "off", "false", "0") else None
 
 
-def parse(text: str, file: str = "") -> list[CustomEvent]:
-    """Every event in one file's text, each with its problems (an event with problems is never compiled)."""
+def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
+    """Every event in one file's text, each with its problems (an event with problems is never compiled).
+
+    ``more`` is vf1_more_events.MoreSyntax for the built-in More Events list only: its extra lines (Kind:, Who:,
+    Needs:, If: and its effects) are never read in a player's custom event file."""
+    keywords = KEYWORDS + (tuple(k for k in more.KEYWORDS if k not in KEYWORDS) if more else ())
     events: list[CustomEvent] = []
     ev: CustomEvent | None = None
     page: Page | None = None
@@ -340,7 +346,7 @@ def parse(text: str, file: str = "") -> list[CustomEvent]:
             continue
         m = _KEY_LINE.match(line.strip())
         key = m.group(1).strip().lower() if m else ""
-        if m and key in KEYWORDS:
+        if m and key in keywords:
             value = m.group(2)
             target = None
             if key == "event":
@@ -357,7 +363,11 @@ def parse(text: str, file: str = "") -> list[CustomEvent]:
             if ev is None:
                 continue        # lines before the first Event: (notes, the file's own help) are skipped
             where = f"line {number}"
-            if key in ("enabled", "example"):
+            if more is not None and key in more.EVENT_KEYS:
+                why = more.event_key(ev, key, value)
+                if why:
+                    ev.problems.append(f"{where}: {why}")
+            elif key in ("enabled", "example"):
                 flag = _yes(value)
                 if flag is None:
                     ev.problems.append(f"{where}: {key.capitalize()}: write yes or no")
@@ -418,8 +428,14 @@ def parse(text: str, file: str = "") -> list[CustomEvent]:
                     if outcome.next:
                         ev.problems.append(f"{where}: this outcome already has a Next:")
                     outcome.next = value.strip()
+                elif more is not None and key == "if":
+                    condition, why = more.condition(value)
+                    if why:
+                        ev.problems.append(f"{where}: {why}")
+                    else:
+                        outcome.conditions.append(condition)
                 else:
-                    effect, why = _effect(key, value)
+                    effect, why = (more.effect if more is not None and key in more.OUTCOME_KEYS else _effect)(key, value)
                     if effect is None:
                         ev.problems.append(f"{where}: {why}")
                     else:

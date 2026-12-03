@@ -485,6 +485,13 @@
       "category": "optional"
     },
     {
+      "id": "MoreEvents",
+      "label": "More Events",
+      "description": "Adds the owner's 38 new Random Events to Virtual Families 1 (20 Email Events, letters in the inbox, and 18 Popup Events), such as The Garden Club Newsletter, The Ice Cream Truck, Lost Tooth and Fix-It Afternoon. Their effects are ones the game's own events already have: money, food, happiness and energy, a mild sickness, a collectible in the yard, a tray item, weeds, a tidier house and the family watching TV or running to the yard. When a natural Random Event is due, there is a 30 to 50% chance (drawn each time) that one of these comes instead, of the same kind (an e-mail for an e-mail, a popup for a popup); the game's own events keep their own odds among themselves, and the Event and Collectible Frequency slider changes how often both come. Each needs the right family member (an adult, a child, a teen) and some need a TV, the night or two people at home. Pick an Event lists them too, the Family History log writes each one, the Content Filters apply to them as to custom events, and their text scrolls, so it is never cut. Off by default; Owner's Defaults and Select All tick it. Not yet tested in a running game.",
+      "default": false,
+      "category": "optional"
+    },
+    {
       "id": "ContentFilters",
       "label": "Content Filters",
       "description": "Keeps chosen kinds of content out of the Random Events: the Virtual Villagers Fun Patcher's 28 content filters (for example Fires, Serious disasters, Abandonment and orphanhood), ticked in this patch's Settings window. A game event whose own words touch a ticked filter no longer happens: up to 7 of the 71 do (The Earthquake, Allergy Season, The Power Failure, both Little Visitors and two old friends' e-mails), and Roll the Dice and Pick an Event leave them out too. A custom event that touches a ticked filter is left out, and a random outcome that alone touches one is dropped while the others keep their shares. **For custom events it works with Custom Events.** Off by default. Not yet tested in a running game.",

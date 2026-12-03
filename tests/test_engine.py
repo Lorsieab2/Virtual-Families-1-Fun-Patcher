@@ -57,6 +57,8 @@ SPEC = {
         'On the Upgrades menu: pick any of the game\'s 71 Random Events (its Email Events and Popup Events, by the game\'s own titles, as the Family History log names them) and it happens as soon as the store closes, through the game\'s own event code, for $2,000, Roll the Dice\'s price. Free with Free and Guaranteed Cheats. An event that can\'t happen right now (for example The Little Visitor with no room for another child) does not happen, and the money is given back; no event is ever forced past the game\'s own rules for it. Written to the Family History log as a "Pick an Event" record when the Family History Log is on.'),
     'CustomEvents': ('Custom Events',
         'On the Upgrades menu: Custom Events... plays an event you wrote yourself, in a plain text file in the patcher\'s Custom Events folder (beside How to Use.txt; the example file there, which is off, shows how). An event has a title, its text, up to 4 choices, random outcomes, and pages that branch, with effects the game\'s own Random Events already have: money, food, happiness, health, energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning. The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why. The picked event happens as soon as the store closes, for $2,000, Pick an Event\'s price (free with Free and Guaranteed Cheats). Its popups\' text scrolls, so long text is never cut. A custom event happens only when you pick it: the game\'s own Random Events keep exactly their odds. An event that lowers health or sets the food to 0 asks "Do this at your own risk?" first, and health never goes below 1. Not yet tested in a running game.'),
+    'MoreEvents': ('More Events',
+        "Adds the owner's 38 new Random Events to Virtual Families 1 (20 Email Events, letters in the inbox, and 18 Popup Events), such as The Garden Club Newsletter, The Ice Cream Truck, Lost Tooth and Fix-It Afternoon. Their effects are ones the game's own events already have: money, food, happiness and energy, a mild sickness, a collectible in the yard, a tray item, weeds, a tidier house and the family watching TV or running to the yard. When a natural Random Event is due, there is a 30 to 50% chance (drawn each time) that one of these comes instead, of the same kind (an e-mail for an e-mail, a popup for a popup); the game's own events keep their own odds among themselves, and the Event and Collectible Frequency slider changes how often both come. Each needs the right family member (an adult, a child, a teen) and some need a TV, the night or two people at home. Pick an Event lists them too, the Family History log writes each one, the Content Filters apply to them as to custom events, and their text scrolls, so it is never cut. Off by default; Owner's Defaults and Select All tick it. Not yet tested in a running game."),
     'ContentFilters': ('Content Filters',
         "Keeps chosen kinds of content out of the Random Events: the Virtual Villagers Fun Patcher's 28 content filters (for example Fires, Serious disasters, Abandonment and orphanhood), ticked in this patch's Settings window. A game event whose own words touch a ticked filter no longer happens: up to 7 of the 71 do (The Earthquake, Allergy Season, The Power Failure, both Little Visitors and two old friends' e-mails), and Roll the Dice and Pick an Event leave them out too. A custom event that touches a ticked filter is left out, and a random outcome that alone touches one is dropped while the others keep their shares. **For custom events it works with Custom Events.** Off by default. Not yet tested in a running game."),
     'ContentNotes': ('Content Notes',
@@ -109,9 +111,12 @@ LOOKS_DEFAULT_OFF = frozenset({"SkinTones"})
 # Content Filters and Content Notes: the Virtual Villagers Fun Patcher's content filters are off everywhere and its
 # content notes on in Owner's Defaults only (both rows remove nothing a player sees by default).
 CONTENT_DEFAULT_OFF = frozenset({"ContentFilters", "ContentNotes"})
+# More Events: off by default, on in Select All Patches and Owner's Defaults (the Virtual Villagers patcher's More
+# Island Events row, 2026-12-03).
+EVENTS_DEFAULT_OFF = frozenset({"MoreEvents"})
 OWNER_APPROVED_DEFAULT_OFF = frozenset(row["id"] for row in MANIFEST_ROWS
                                        if row.get("category") == "experimental") | CHEATS_DEFAULT_OFF | \
-    OVERRIDES_DEFAULT_OFF | SLIDERS_DEFAULT_OFF | CONTENT_DEFAULT_OFF | LOOKS_DEFAULT_OFF
+    OVERRIDES_DEFAULT_OFF | SLIDERS_DEFAULT_OFF | CONTENT_DEFAULT_OFF | LOOKS_DEFAULT_OFF | EVENTS_DEFAULT_OFF
 
 
 def test_shipped_manifest_offers_every_setting_all_on():
@@ -125,14 +130,14 @@ def test_shipped_manifest_offers_every_setting_all_on():
     assert OWNER_APPROVED_DEFAULT_OFF - SLIDERS_DEFAULT_OFF == {"UpTo28Children", "CheatUpgrades",
                                                                 "FreeAndGuaranteedCheats", "FleaMarket", "UseUnicodeFont",
                                                                 "ContentFilters", "ContentNotes",
-                                                                "SkinTones"}
+                                                                "SkinTones", "MoreEvents"}
     assert len(SLIDERS_DEFAULT_OFF) == 10
     assert settings["UseUnicodeFont"].excludes == ("RenderUnicodeInGameFonts",)
     assert settings["RenderUnicodeInGameFonts"].excludes == ("UseUnicodeFont",)
     # Family History Log: a Main Patch, on by default (the owner, 2026-10-26: "don't put it under experimental")
     assert settings["FamilyHistory"].category == "main" and settings["FamilyHistory"].default is True
     assert all(settings[k].experimental for k in OWNER_APPROVED_DEFAULT_OFF - CHEATS_DEFAULT_OFF - OVERRIDES_DEFAULT_OFF
-               - CONTENT_DEFAULT_OFF - SLIDERS_DEFAULT_OFF - LOOKS_DEFAULT_OFF)
+               - CONTENT_DEFAULT_OFF - SLIDERS_DEFAULT_OFF - LOOKS_DEFAULT_OFF - EVENTS_DEFAULT_OFF)
     assert all(settings[k].category == "sliders" for k in SLIDERS_DEFAULT_OFF)
     assert settings["SkinTones"].category == "main"
     assert all(settings[k].category == "optional" for k in CHEATS_DEFAULT_OFF)
@@ -339,7 +344,7 @@ def test_build_writes_exactly_the_transparency_log_files(workdir, vanilla_unchan
         (vanilla_unchanged / vp.VANILLA_EXE).read_bytes())
     assert vp.read_ini_section(ini(out), "Patches") == {
         "FixVanillaGameBugs": "1", "OlderVillagerMortalityCurve": "1", "PrivateRomanticTime": "1", "UpTo28Children": "0", "FamilyHistory": "1", "FamilyStatistics": "1", "Revive": "1", "LastNames": "1", "SkinTones": "0", "RenderUnicodeInGameFonts": "1", "UseUnicodeFont": "0", "Translations": "1", "KeepGameLog": "1", "AllowOlderPregnancies": "1", "ClampMoneyAndFood": "1", "SpecialUpgrades": "1",
-        "CheatUpgrades": "0", "FleaMarket": "0", "FreeAndGuaranteedCheats": "0", "StoreRefreshKey": "1", "CopyPasteInTextBoxes": "1", "RollTheDice": "0", "PickAnEvent": "1", "CustomEvents": "1", "ContentFilters": "0", "ContentNotes": "0", "CustomMapImages": "1", "VF2Songs": "1", "GlowingCollectables": "1", "BehaviorLabelVariants": "1",
+        "CheatUpgrades": "0", "FleaMarket": "0", "FreeAndGuaranteedCheats": "0", "StoreRefreshKey": "1", "CopyPasteInTextBoxes": "1", "RollTheDice": "0", "PickAnEvent": "1", "CustomEvents": "1", "MoreEvents": "0", "ContentFilters": "0", "ContentNotes": "0", "CustomMapImages": "1", "VF2Songs": "1", "GlowingCollectables": "1", "BehaviorLabelVariants": "1",
         **{k: "0" for k in SLIDERS_DEFAULT_OFF}}
     text = vp.transparency_log_text(json.loads(MANIFEST.read_text(encoding="utf-8")))
     for rel in extra - originals:
@@ -368,7 +373,7 @@ def test_reconfigure_only_rewrites_settings_and_restore_puts_it_back(workdir, va
     assert exe.read_bytes() == exe_before
     assert vp.read_ini_section(ini(out), "Patches") == {
         "FixVanillaGameBugs": "1", "OlderVillagerMortalityCurve": "1", "PrivateRomanticTime": "1", "UpTo28Children": "0", "FamilyHistory": "1", "FamilyStatistics": "1", "Revive": "1", "LastNames": "1", "SkinTones": "0", "RenderUnicodeInGameFonts": "1", "UseUnicodeFont": "0", "Translations": "1", "KeepGameLog": "1", "AllowOlderPregnancies": "1", "ClampMoneyAndFood": "1", "SpecialUpgrades": "1",
-        "CheatUpgrades": "1", "FleaMarket": "1", "FreeAndGuaranteedCheats": "0", "StoreRefreshKey": "1", "CopyPasteInTextBoxes": "1", "RollTheDice": "1", "PickAnEvent": "1", "CustomEvents": "1", "ContentFilters": "0", "ContentNotes": "0", "CustomMapImages": "1", "VF2Songs": "1", "GlowingCollectables": "1", "BehaviorLabelVariants": "1",
+        "CheatUpgrades": "1", "FleaMarket": "1", "FreeAndGuaranteedCheats": "0", "StoreRefreshKey": "1", "CopyPasteInTextBoxes": "1", "RollTheDice": "1", "PickAnEvent": "1", "CustomEvents": "1", "MoreEvents": "0", "ContentFilters": "0", "ContentNotes": "0", "CustomMapImages": "1", "VF2Songs": "1", "GlowingCollectables": "1", "BehaviorLabelVariants": "1",
         **{k: "0" for k in SLIDERS_DEFAULT_OFF}}
     assert vp.read_ini_section(ini(out), "Cheats") == {"InterestRate": "9"}
     vp.restore_backup(ns(backup_dir=summary["backup_dir"], force_game_dir=False))
