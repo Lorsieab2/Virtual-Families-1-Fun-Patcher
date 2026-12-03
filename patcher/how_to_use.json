@@ -148,6 +148,7 @@
         "Lets the spam e-mail \"Funny\" (Random Event 4), which the game has but never sends, come like the other spam e-mails.",
         "It is chosen by the game's own draw, Roll the Dice and Pick an Event like any other e-mail, and stops once the Anti-spam Software is installed.",
         "Its text and its effect (nothing) are the game's own. Every other event and how often events come are unchanged.",
+        "With More Events on too, its added events skip their age limits and needs (anyone at home, day or night); TV Night still needs a TV.",
         "Off by default; Owner's Defaults and Select All Patches tick it."
       ]
     },
@@ -160,6 +161,18 @@
         "Settings... shows every event found and what the patcher will do with it. Click Enable/Disable Patches after writing or changing one.",
         "$2,000 each, like Pick an Event (free with Free and Guaranteed Cheats). Long text scrolls, never cut.",
         "The game's own Random Events keep their odds: a custom event happens only when you pick it."
+      ]
+    },
+    {
+      "ids": ["MoreEvents"],
+      "guide": [
+        "Off by default; Owner's Defaults and Select All tick it.",
+        "Adds the owner's 38 new Random Events: 20 letters in the inbox and 18 popups, such as The Ice Cream Truck and Lost Tooth.",
+        "Each natural Random Event has a 30 to 50% chance to be one of these instead, of the same kind: a letter for a letter, a popup for a popup.",
+        "Each needs the right family member (an adult, a child, a teen); some need a TV, the night or two people at home.",
+        "With Every Random Event Can Happen on, the ages and needs are skipped; TV Night still needs a TV.",
+        "Their effects are the game's own kinds: money, food, happiness, energy, a mild sickness, a collectible, a tray item, weeds.",
+        "Pick an Event lists them too. The Content Filters apply to them. Long text scrolls, never cut. Not yet tested in play."
       ]
     },
     {

@@ -213,7 +213,13 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
         if lit.marker == "TR_N":
             assert lit.call in ("Item", "Begin", "Message", "Confirm") or \
                 lit.path.rsplit("/", 1)[-1] in ("pages.inc", "services.inc", "patcher_achievements.inc",
-                                                "vf1fun.cpp", "story_page.inc"), lit
+                                                "vf1fun.cpp", "story_page.inc", "more_events.inc",
+                                                "more_events_data.inc"), lit
+    # More Events' table and its pronouns are translated where they are shown (more_events.inc, custom_events.inc)
+    more, engine = source("more_events.inc"), source("custom_events.inc")
+    assert "if (gCeMore) { title = Tr(title); text = Tr(text); }" in engine
+    assert "CeWithName(Tr(page->choices[k].label), person)" in engine
+    assert "Tr(female ? w.female : w.male)" in more and "Tr(gMoreEvents[k].title)" in more
     # Story / Cheat Upgrades' reasons and risks are translated where they are made (TR, not a TR_N table)
     story = source("story_page.inc")
     check = story[story.index("static int StoryCheck("):story.index("static long long StoryNumber(")]

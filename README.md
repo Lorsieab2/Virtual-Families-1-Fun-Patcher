@@ -117,6 +117,8 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   Can Happen: the spam e-mail "Funny" (Random Event 4), which the game has but
   never sends, comes like the other spam e-mails (and stops once the Anti-spam
   Software is installed). Its text and effect (nothing) are the game's own.
+  With More Events on too, the added events skip their age limits and needs
+  (anyone at home, day or night), except TV Night, which still needs a TV.
 - **Custom Events** (patch Custom Events, on by default): events you write
   yourself in plain text files in the patcher's **Custom Events** folder
   (beside How to Use.txt; the example file there is off and only shows the
@@ -135,6 +137,17 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   game's random draw, so the game's own events keep exactly their odds. An
   event that lowers health or sets the food to 0 asks "Do this at your own
   risk?" first (Cancel is the default); health never goes below 1.
+- **More Events** (patch More Events, off by default; Owner's Defaults and
+  Select All tick it): the owner's 38 new Random Events (20 Email Events, 18
+  Popup Events; `patcher/vf1_more_events.py`, the approved draft word for
+  word), played through Custom Events' own engine. When a natural Random
+  Event is due, a share from 30% to 50% is drawn each time and is the chance
+  that one of these of the same kind comes instead (the Virtual Villagers
+  patcher's rule); the game's own events keep their odds among themselves.
+  Every roll and draw uses the patcher's own random numbers. Pick an Event
+  lists them, the Family History log records them, and the Content Filters
+  apply to them. Every Random Event Can Happen skips their age limits and
+  needs (TV Night still needs a TV).
 - **Content Filters** (off by default; its **Settings...** window holds the
   Virtual Villagers Fun Patcher's 28 filters) keep the ticked kinds of
   content out: a game event whose own words touch one no longer happens (up

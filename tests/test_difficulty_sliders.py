@@ -418,6 +418,7 @@ def test_the_cheat_food_buttons_and_every_upgrades_menu_price_go_through_the_sli
         "MoneyAdjust(Money, (float)-price, false);",              # the Flea Market's Buy
         "MoneyAdjust(Money, (float)-cost, false);",               # Roll the Dice (cost = RollTheDiceCost())
         "MoneyAdjust(Money, (float)-cost, false);",               # Custom Events (cost = CustomEventCost())
+        "MoneyAdjust(Money, (float)-cost, false);",               # More Events picked (cost = PickAnEventCost())
     ]), charges
 
 

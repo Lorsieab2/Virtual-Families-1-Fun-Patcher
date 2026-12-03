@@ -138,6 +138,7 @@ PATCH_SETTINGS = {
     "AgeSpeedMultiplier": ("0.1-10x Age Timer Speed", False),
     "PracticeSuccessMultiplier": ("0.1-10x Skill/Career Practice Success", False),
     "EventFrequencyMultiplier": ("0.1-10x Event and Collectible Frequency", False),
+    "MoreEvents": ("More Events", False),
 }
 # The Upgrades menu's own page titles, as the patcher shows them (named on the page as they appear).
 UPGRADES_PAGES = ("Cheat Upgrades", "Villager Cheats", "Store, Achievement and Collection Cheats", "House and Yard",
@@ -1405,6 +1406,31 @@ def _events() -> list[Fact]:
                                                      "Families 2's price; free with Free and Guaranteed Cheats) and "
                                                      "brings a Popup Event at once, picked from those that can happen "
                                                      "as above; when none can, the $2,000 is given back."), C))
+    facts += _more_events()
+    return facts
+
+
+def _more_events() -> list[Fact]:
+    """More Events (patcher/vf1_more_events.py): the rule, then every event and what each choice does."""
+    import vf1_more_events as me
+    g, U = EVENTS, VERIFIED_C   # the patcher's own data and code (patcher/vf1_more_events.py)
+    events = me.events_for("VF1")
+    emails = sum(ev.more.kind == "email" for ev in events)
+    facts = [Fact(g, with_patcher("MoreEvents", f"{len(events)} more Random Events ({emails} Email Events, "
+                                                f"{len(events) - emails} Popup Events). When a natural event is "
+                                                f"due, a share from {me.REPLACE_PERCENT_LOW}% to "
+                                                f"{me.REPLACE_PERCENT_HIGH}% is drawn each time and that is the "
+                                                "chance that one of these comes instead, of the same kind (an "
+                                                "e-mail for the e-mail, a popup for the popup), each that can "
+                                                "happen now equally likely; when none can, the game's own event "
+                                                "comes. The game's own events keep their odds among themselves; "
+                                                "Roll the Dice is never replaced. Pick an Event lists these too. "
+                                                "Each event and what its choices do:"), U)]
+    facts += [Fact(g, me.describe(ev, "VF1") + ".", U, sub=True) for ev in events]
+    facts.append(Fact(g, with_patcher("EveryEventCanHappen", "With More Events on too, its added events skip "
+                                                             "their age limits and needs: anyone at home can be "
+                                                             "the one it happens to, day or night, alone or not. "
+                                                             "TV Night still needs a TV."), U))
     return facts
 
 

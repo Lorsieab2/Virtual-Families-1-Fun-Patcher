@@ -988,6 +988,19 @@ static void EventRecord(int slot, const char *kind, const char *title, int choic
     Write(slot, "Random Event", Body);
 }
 
+// ---- vf1fun's More Events (its own popups, not the game's dialog): each one is a Random Event record, as the game's
+// own events are, with its kind, its English title and the choice (0 A, 1 B; -1 for an event with no choices). It
+// also becomes the newest event, so a Pick an Event record written after it names it.
+extern "C" __declspec(dllexport) void __cdecl VF1Logs_RandomEvent(int email, const char *title, int choice) {
+    if (!VF1Logs_Status.installed || !title) return;
+    Text t;
+    t.Init(gEventTitle, sizeof(gEventTitle));
+    t.Name(title, sizeof(gEventTitle) - 1);
+    gEventKind = email ? "Email Event" : "Popup Event";
+    int slot = CurrentSlot();
+    if (slot && !gInLoad) EventRecord(slot, gEventKind, gEventTitle, choice);
+}
+
 // ---- vf1fun's own family changes (VF1Logs_Event)
 enum { EV_DIVORCE = 1, EV_EVICT = 2, EV_SPAWN_CHILD = 3, EV_ADOPT_CHILD = 4, EV_ROLL_DICE = 5, EV_BOARDING_SCHOOL = 6,
        EV_REVIVED = 7, EV_APPEARANCE = 8, EV_PICK_EVENT = 9 };
