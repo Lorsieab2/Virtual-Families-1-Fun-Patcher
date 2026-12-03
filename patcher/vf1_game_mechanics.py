@@ -1427,6 +1427,10 @@ def _more_events() -> list[Fact]:
                                                 "Roll the Dice is never replaced. Pick an Event lists these too. "
                                                 "Each event and what its choices do:"), U)]
     facts += [Fact(g, me.describe(ev, "VF1") + ".", U, sub=True) for ev in events]
+    facts.append(Fact(g, with_patcher("EveryEventCanHappen", "With More Events on too, its added events skip "
+                                                             "their age limits and needs: anyone at home can be "
+                                                             "the one it happens to, day or night, alone or not. "
+                                                             "TV Night still needs a TV."), U))
     return facts
 
 

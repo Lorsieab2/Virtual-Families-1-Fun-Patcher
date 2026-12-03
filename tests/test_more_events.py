@@ -121,3 +121,31 @@ def test_the_row():
     guides = json.loads((ROOT / "patcher" / "how_to_use.json").read_text(encoding="utf-8"))
     assert any("MoreEvents" in g["ids"] for g in guides["patches"])
     assert "More Events" in (ROOT / "release" / "How to Use.txt").read_text(encoding="utf-8")
+
+
+def _body(src: str, signature: str) -> str:
+    start = src.index(signature)
+    return src[start:src.index("\n}\n", start)]
+
+
+def test_every_random_event_can_happen_skips_ages_and_needs_but_the_tv():
+    # The owner's parity rule (2026-12-03): Every Random Event Can Happen (the [Patches] value EveryEventCanHappen,
+    # read into gEveryEventOn) covers More Events as Virtual Families 2's does: no age limits, no needs except the
+    # technically impossible one (TV Night's TV). The 30-50% replacement rule does not read it.
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    fits = _body(src, "static bool MePersonFits(")
+    assert fits.index("VillagerPresent(i)") < fits.index("if (gEveryEventOn) return true;") < fits.index("MeAge(i)")
+    needs = _body(src, "static bool MeNeedsHold(")
+    skip = needs.index("if (gEveryEventOn) return true;")
+    assert needs.index("ME_NEED_TV") < skip < needs.index("ME_NEED_NIGHT") < needs.index("ME_NEED_TWO")
+    assert "gEveryEventOn" not in _body(src, "static bool MeReplaceNatural(")
+    assert "gEveryEventOn" not in _body(src, "static bool MeFiltersAllow(")
+    events = (NATIVE / "events.inc").read_text(encoding="utf-8")
+    assert 'gEveryEventOn = SettingOn(L"EveryEventCanHappen", false);' in events
+    startup = _body((NATIVE / "vf1fun.cpp").read_text(encoding="utf-8").replace("\r\n", "\n"),
+                    "VF1Fun_Startup()")
+    assert startup.index("ReadEveryEventCanHappen();") < startup.index("InstallMoreEvents();")
+    manifest = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
+    row = next(s for s in manifest["settings"] if s["id"] == "EveryEventCanHappen")
+    assert "added events of More Events" in row["description"] and "TV Night still needs a TV" in row["description"]
+    assert "30 to 50% chance is unchanged" in row["description"]

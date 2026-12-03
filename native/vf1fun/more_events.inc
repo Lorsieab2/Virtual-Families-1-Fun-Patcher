@@ -18,8 +18,11 @@
 // Roll the Dice and the game's own Pick an Event entries are never replaced. Pick an Event lists these after the
 // game's 71 (events.inc); the Family History log writes each one as a Random Event (vf1logs.dll VF1Logs_RandomEvent).
 //
-// Every Random Event Can Happen (events.inc) changes nothing here: it lets the one game event the game never lets
-// happen come, and keeps every event's own rules, so every one of these keeps its person and needs, as the game's do.
+// Every Random Event Can Happen (events.inc, gEveryEventOn: the [Patches] value EveryEventCanHappen) covers these too,
+// as the Virtual Families 2 patcher's does: with it on, an event's age limits and needs are skipped (any family
+// member at home can be its person; the night and two people at home are not needed), except the needs that are
+// technically impossible without them: TV Night's TV (its group activity is watching it). Content Filters, each
+// outcome's If: and the 30-50% rule above are unchanged.
 
 struct MeInfo {
     const wchar_t *title;
@@ -149,6 +152,7 @@ static int MeAge(int i) { return *(int *)(Villager(i) + 0x2A34); }
 
 static bool MePersonFits(const MeInfo &e, int i) {
     if (!VillagerPresent(i)) return false;
+    if (gEveryEventOn) return true;                     // Every Random Event Can Happen: no age limits
     int age = MeAge(i);
     return (e.ageLow < 0 || age >= e.ageLow) && (e.ageHigh < 0 || age < e.ageHigh);
 }
@@ -156,6 +160,7 @@ static bool MePersonFits(const MeInfo &e, int i) {
 static bool MeNeedsHold(const MeInfo &e) {
     unsigned char *gs = (unsigned char *)GameStateGet();
     if ((e.needs & (1u << ME_NEED_TV)) && !(gs && gs[0x17C] == 1)) return false;   // TV Night's own CanFire test
+    if (gEveryEventOn) return true;   // Every Random Event Can Happen: only the TV (technically impossible without)
     if ((e.needs & (1u << ME_NEED_NIGHT)) && IsDayTime(Night)) return false;
     if (e.needs & (1u << ME_NEED_TWO)) {
         int home = 0;
