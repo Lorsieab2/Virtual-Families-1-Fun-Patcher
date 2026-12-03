@@ -13,9 +13,11 @@
 //   * the founder of a family (the new-family adoption, a family after Evict Family, Adopt New Person) gets the family
 //     name, the name typed for the family (Virtual Families 1 has one; Virtual Families 2, which has none, gives a
 //     founder a name from the list);
-//   * a married-in spouse, and anyone who joins another way (a Random Event's arrival, Adopt Outside Child), arrives
-//     with a last name drawn at random from the list (the owner's list and the Virtual Villagers games' last names,
-//     patcher/vf1_last_names.POOL), every name that fits equally likely;
+//   * an adopted child (The Little Visitor, Adopt Outside Child; the owner, 2026-12-03) takes the family's last name:
+//     the one a baby of the current generation's couple would take by the same rules, or, when that gives none (no
+//     couple yet, or the parent the rule names has none), the family's name, the name typed for the family;
+//   * a married-in spouse arrives with a last name drawn at random from the list (the owner's list and the Virtual
+//     Villagers games' last names, patcher/vf1_last_names.POOL), every name that fits equally likely;
 //   * a name that already has more than one word (a name the player typed with a last name), and a short form whose
 //     whole name is not known here, are kept as they are;
 //   * the last name is added only when the whole name fits: the 18 bytes the game keeps of a name typed in its own
@@ -49,8 +51,8 @@
 //             last name
 //   0x438337  the Marry button -> CFamilyTree::UpdateParents 0x4819C0: the spouse, a random last name again when the
 //             player typed one word (vf1fun's same-sex wedding calls VF1Last_Give itself)
-//   0x418812, 0x4188C2  The Little Visitor's adoption -> SpawnPeep (the only Random Events that bring someone): a
-//             random last name
+//   0x418812, 0x4188C2  The Little Visitor's adoption -> SpawnPeep (the only Random Events that bring someone): the
+//             family's last name (GiveAdopted)
 // vf1fun.dll loads this DLL (while the LastNames setting is on) after vf1kids.dll and BEFORE vf1logs.dll, vf1revive.dll
 // and vf1skin.dll, which chain the same calls around it.
 //
@@ -79,7 +81,7 @@ struct LastStatus {
 };
 extern "C" __declspec(dllexport) volatile LastStatus VF1Last_Status = { 0x4C4E3146u, 1u, 0, 0, 0, 0, 0, 0 };
 
-enum { HOW_BORN = 1, HOW_SPOUSE = 2, HOW_ARRIVED = 3, HOW_FOUNDER = 4 };
+enum { HOW_BORN = 1, HOW_SPOUSE = 2, HOW_ADOPTED = 3, HOW_FOUNDER = 4 };
 
 // ---------------------------------------------------------------- the game (VF1 1.01.00, no ASLR)
 static const unsigned GameStateInstance = 0x50025Cu;
@@ -643,7 +645,7 @@ static void Prepare() {
     LoadKnown();
 }
 
-// A person who joins with a last name drawn from the list (a spouse, an arrival).
+// A spouse, who joins with a last name drawn from the list.
 static bool GiveRandom(unsigned char *v, bool inTree, int how, bool record = true) {
     if (!v) return false;
     Prepare();
@@ -699,13 +701,11 @@ static int Decide(int fatherRule, int motherRule, int familyRule) {
     return fatherRule ? fatherRule : motherRule ? motherRule : familyRule;
 }
 
-// A baby (or Spawn Child's child) of `mother` and `father` (either may be 0: not known). fatherWhole / motherWhole
-// are their whole names; heads, bodies and sexes find their own rules.
-static bool GiveBorn(unsigned char *child, const char *fatherWhole, int fh, int fb, const char *motherWhole, int mh,
-                     int mb, bool inTree) {
-    if (!child) return false;
-    Whole((const char *)(child + VName), NameField, WholeBuf[0]);
-    if (!WholeBuf[0][0] || HasLastName(WholeBuf[0])) { ++VF1Last_Status.kept; VF1Last_Status.lastHow = HOW_BORN; return false; }
+// The last name a baby (or Spawn Child's child) of `mother` and `father` takes (either may be 0: not known), by the
+// parents' and the family's rules; "" for none. `whole` is the child's whole name; fatherWhole / motherWhole are the
+// parents' whole names; heads, bodies and sexes find their own rules.
+static const char *BornLast(const char *whole, int childSlot, const char *fatherWhole, int fh, int fb,
+                            const char *motherWhole, int mh, int mb) {
     int fr = fatherWhole ? OwnRule(fatherWhole, fh, fb, 0) : 0;
     int mr = motherWhole ? OwnRule(motherWhole, mh, mb, 1) : 0;
     int rule = Decide(fr, mr, FamilyRule());
@@ -727,17 +727,57 @@ static bool GiveBorn(unsigned char *child, const char *fatherWhole, int fh, int 
         else last = "";
         break;
     }
-    case 'l': last = FromPool(WholeBuf[0]); break;
-    case 'v': last = FromUsed(WholeBuf[0], fatherWhole, motherWhole, SlotOf(child)); break;
+    case 'l': last = FromPool(whole); break;
+    case 'v': last = FromUsed(whole, fatherWhole, motherWhole, childSlot); break;
     }
-    if (last && last != pickedBuf) {
-        unsigned n = Len(last);
-        if (n >= sizeof pickedBuf) n = sizeof pickedBuf - 1;
-        Copy(pickedBuf, last, n);
-        pickedBuf[n] = 0;
-        last = pickedBuf;
-    }
+    if (!last) last = "";
+    unsigned n = Len(last);
+    if (n >= sizeof pickedBuf) n = sizeof pickedBuf - 1;
+    Copy(pickedBuf, last, n);
+    pickedBuf[n] = 0;
+    return pickedBuf;
+}
+
+// A baby (or Spawn Child's child) of `mother` and `father` (either may be 0: not known).
+static bool GiveBorn(unsigned char *child, const char *fatherWhole, int fh, int fb, const char *motherWhole, int mh,
+                     int mb, bool inTree) {
+    if (!child) return false;
+    Whole((const char *)(child + VName), NameField, WholeBuf[0]);
+    if (!WholeBuf[0][0] || HasLastName(WholeBuf[0])) { ++VF1Last_Status.kept; VF1Last_Status.lastHow = HOW_BORN; return false; }
+    const char *last = BornLast(WholeBuf[0], SlotOf(child), fatherWhole, fh, fb, motherWhole, mh, mb);
     return Give(child, WholeBuf[0], last, inTree, HOW_BORN);
+}
+
+// An adopted child (The Little Visitor, Adopt Outside Child; the owner, 2026-12-03): the family's last name, the one
+// a baby of the current generation's couple (the current record's two parents, living or not: the founder or heir
+// and their spouse) would take by the same rules. When that gives none (no couple in the record yet, or the parent
+// the rule names has no last name), the family's name, the name typed for the family that its founder carries. The
+// child has no parents in the family of its own, so the couple who adopt it stand in for them.
+static char AdoptWhole[2][VF1_NAME_BOX_BYTES + 8];
+static bool GiveAdopted(unsigned char *v, bool inTree) {
+    if (!v) return false;
+    Prepare();
+    Whole((const char *)(v + VName), NameField, WholeBuf[0]);
+    if (!WholeBuf[0][0] || HasLastName(WholeBuf[0])) { ++VF1Last_Status.kept; VF1Last_Status.lastHow = HOW_ADOPTED; return false; }
+    const char *father = 0, *mother = 0;
+    int fh = 0, fb = 0, mh = 0, mb = 0;
+    unsigned char *rec = Record(Generations());
+    for (int k = 0; rec && k < 2; ++k) {
+        unsigned char *peep = Peep(rec, k);
+        if (!peep[PeepValid]) continue;
+        bool male = I32(peep, PeepGender) == 0;
+        if (male ? father != 0 : mother != 0) continue;     // a same-sex couple: the first of them, as VF1Last_Give
+        int i = male ? 0 : 1;
+        Whole((const char *)peep, NameField, AdoptWhole[i]);
+        if (male) { father = AdoptWhole[0]; fh = I32(peep, PeepHead); fb = I32(peep, PeepBody); }
+        else { mother = AdoptWhole[1]; mh = I32(peep, PeepHead); mb = I32(peep, PeepBody); }
+    }
+    const char *last = (father || mother) ? BornLast(WholeBuf[0], SlotOf(v), father, fh, fb, mother, mh, mb) : "";
+    if (!last[0]) {
+        FamilyNameOf(WholeBuf[1], sizeof WholeBuf[1]);
+        last = WholeBuf[1];
+    }
+    return Give(v, WholeBuf[0], last, inTree, HOW_ADOPTED);
 }
 
 // The father of `mother`'s babies: the current record's other parent whose head and body the try-for-a-baby step
@@ -842,17 +882,17 @@ static bool __fastcall MarryHook(void *tree, void *, void *a, void *b) {
 
 static int __fastcall Visitor1Hook(void *manager, void *, int voice, int gender, int age) {
     int slot = NextVisitor1(manager, voice, gender, age);
-    GiveRandom(Villager(slot), false, HOW_ARRIVED);
+    GiveAdopted(Villager(slot), false);
     return slot;
 }
 static int __fastcall Visitor2Hook(void *manager, void *, int voice, int gender, int age) {
     int slot = NextVisitor2(manager, voice, gender, age);
-    GiveRandom(Villager(slot), false, HOW_ARRIVED);
+    GiveAdopted(Villager(slot), false);
     return slot;
 }
 
 // For vf1fun.dll: Spawn Child (HOW_BORN: a and b the parents' slots, either -1), the same-sex wedding's spouse
-// (HOW_SPOUSE), Adopt Outside Child (HOW_ARRIVED), and a founder (HOW_FOUNDER). `slot` is the person. Returns 1 when a
+// (HOW_SPOUSE), Adopt Outside Child (HOW_ADOPTED: the family's last name), and a founder (HOW_FOUNDER). `slot` is the person. Returns 1 when a
 // last name was given.
 extern "C" __declspec(dllexport) int __cdecl VF1Last_Give(int slot, int how, int a, int b) {
     if (!VF1Last_Status.installed) return 0;
@@ -860,7 +900,7 @@ extern "C" __declspec(dllexport) int __cdecl VF1Last_Give(int slot, int how, int
     if (!v) return 0;
     switch (how) {
     case HOW_SPOUSE: { int r = GiveRandom(v, false, how) ? 1 : 0; if (!r) RecordLastOf(v); return r; }
-    case HOW_ARRIVED: return GiveRandom(v, true, how) ? 1 : 0;
+    case HOW_ADOPTED: return GiveAdopted(v, true) ? 1 : 0;
     case HOW_FOUNDER: return GiveFamilyName(v) ? 1 : 0;
     case HOW_BORN: {
         Prepare();

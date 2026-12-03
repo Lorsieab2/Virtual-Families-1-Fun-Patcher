@@ -125,6 +125,7 @@ PATCH_SETTINGS = {
     "RenderUnicodeInGameFonts": ("Render Unicode with In-Game Fonts", True),
     "UseUnicodeFont": ("Use Unicode Font (overrides in-game fonts)", False),
     "CopyPasteInTextBoxes": ("Copy and Paste in Text Boxes", True),
+    "EveryEventCanHappen": ("Every Random Event Can Happen", False),
     # The ten Difficulty Sliders (patcher/vf1_sliders.py; the owner, 2026-11-29): off by default, Owner's Defaults
     # ticks them.
     "PricesMultiplier": ("0.1-10x Prices", False),
@@ -1283,7 +1284,7 @@ def _marriage() -> list[Fact]:
 _EVENTS = (
     ("1 A Secret Admirer", "Email Event", "nothing seen", VERIFIED_E),
     ("2 / 3 Electric Bill Correction", "Email Event", "-$5 to $24 / +$5 to $24", VERIFIED_E),
-    ("4 Spam \"Funny\"", "", "never comes", VERIFIED_C),
+    ("4 Spam \"Funny\"", "", "never comes (the game switches it off; it would do nothing)", VERIFIED_C),
     ("5 / 6 Professional Association Fee / Rebate", "Email Event", "-$5 to $7 / +$5 to $14", VERIFIED_E),
     ("7 Professional Network", "Email Event", "20 pieces of unpaid career progress for a family member picked at "
      "random among those aged 14 or older with a career who are not pregnant (a Beginner with the room at level 1 "
@@ -1387,8 +1388,15 @@ def _events() -> list[Fact]:
         Fact(g, "Each event that can happen is equally likely, and events repeat.", C),
         Fact(g, "The 71 Random Events (what the first and second choices do, money as a range):", C),
     ]
-    facts += [Fact(g, f"{title}{f' ({kind})' if kind else ''}: {effect}.", label, sub=True)
+    events = [Fact(g, f"{title}{f' ({kind})' if kind else ''}: {effect}.", label, sub=True)
               for title, kind, effect, label in _EVENTS]
+    # the owner, 2026-12-03: with Every Random Event Can Happen, #4 comes like the other spam e-mails
+    funny = next(i for i, row in enumerate(_EVENTS) if row[0].startswith("4 "))
+    events.insert(funny + 1, Fact(g, with_patcher(
+        "EveryEventCanHappen", "Random Event 4, the spam e-mail \"Funny\", can come like the spam e-mails 12 to 15: "
+        "an Email Event, as likely as any other e-mail that can happen, and never once the Anti-spam Software is "
+        "installed. It does nothing (its award is $0)."), C, sub=True))
+    facts += events
     facts.append(Fact(g, "Virtual Families 2's own events (I Ate Soup and the other happiness e-mails, Oh So Clever, "
                          "the EPA Visit, the Chemical Manifest, the cupcake and magazine sellers, the diaper events, the "
                          "Bug Whisperer, the Collecting Contest, Adult-proof and the notes and letters): "

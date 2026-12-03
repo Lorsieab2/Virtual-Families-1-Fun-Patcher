@@ -107,6 +107,11 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   child) does not happen and the money is given back: the game's own rules for
   each event still apply, so no event is ever forced. With the Family History
   Log on it is written as a "Pick an Event" record after the event's own one.
+- **Every Random Event Can Happen** (off by default; Owner's Defaults and Select
+  All Patches tick it), the Virtual Villagers Fun Patcher's Every Island Event
+  Can Happen: the spam e-mail "Funny" (Random Event 4), which the game has but
+  never sends, comes like the other spam e-mails (and stops once the Anti-spam
+  Software is installed). Its text and effect (nothing) are the game's own.
 - **Custom Events** (patch Custom Events, on by default): events you write
   yourself in plain text files in the patcher's **Custom Events** folder
   (beside How to Use.txt; the example file there is off and only shows the
@@ -266,9 +271,10 @@ Six settings change the base game on their own (plus the optional ones below):
 - **Family Members Have Last Names** (a Main Patch, on by default), the Virtual Villagers Fun Patcher's last names:
   the founder takes the family's name; a baby takes the father's last name (the default), the mother's, either
   50:50, or one the family has ever used, by the family's rule, and a person's own rule for their children (also
-  "Random from the list") always wins, a coin for each child when the parents' own rules disagree; a married-in
-  spouse and anyone who joins (The Little Visitor, Adopt Outside Child) arrive with a random last name from the list
-  (the owner's 101 and the Virtual Villagers games' 50). A typed name with a last name in it is kept; a last name is
+  "Random from the list") always wins, a coin for each child when the parents' own rules disagree; an adopted child
+  (The Little Visitor, Adopt Outside Child) takes the family's last name, as a baby of the current couple would (the
+  family's name when that gives none); a married-in spouse arrives with a random last name from the list (the
+  owner's 101 and the Virtual Villagers games' 50). A typed name with a last name in it is kept; a last name is
   added only when the whole name fits (18 bytes, what the game keeps of a name, or 1,200 with a Unicode setting
   on). The rules live in
   `Virtual Families 1 Patcher Data\Last Names\Virtual Families<N>.ldw.dat`, set in the Tools tab's **Last Names...**

@@ -322,7 +322,7 @@ static const wchar_t *AdoptOutsideChild(int gender, int years, const wchar_t *na
     if (slot < 0) return TR(L"The house is full.");
     SetName(slot, name);   // SetName fits the name to its field, whole characters only
     AddOffspring(FamilyTree, Villager(slot));
-    GiveLastName(slot, LAST_ARRIVED);       // Family Members Have Last Names: a random one, as any arrival
+    GiveLastName(slot, LAST_ADOPTED);       // Family Members Have Last Names: the family's last name
     LogFamilyEvent(LOGS_ADOPT_CHILD, slot);
     IncrementProgress(Achievements, 0xC, 1);
     IncrementProgress(Achievements, 0xD, 1);

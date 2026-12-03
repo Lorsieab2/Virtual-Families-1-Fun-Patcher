@@ -1275,7 +1275,7 @@ static void LoadLogsCompanion() {
 // of them.
 typedef int (__cdecl *LastGiveFn)(int slot, int how, int a, int b);
 static LastGiveFn LastGive;
-enum { LAST_BORN = 1, LAST_SPOUSE = 2, LAST_ARRIVED = 3, LAST_FOUNDER = 4 };
+enum { LAST_BORN = 1, LAST_SPOUSE = 2, LAST_ADOPTED = 3, LAST_FOUNDER = 4 };
 
 static void GiveLastName(int slot, int how, int a = -1, int b = -1) {
     if (LastGive) LastGive(slot, how, a, b);
@@ -1494,6 +1494,7 @@ static void AddUpgradesButton(void *scene) {
 // real GameUpdate runs (ldwGame::Run 0x402CC0 calls GameUpdate then GameDraw
 // each pass of its main loop). Periodic features hang off this.
 extern "C" __declspec(dllexport) void __cdecl VF1Fun_Tick() {
+    ApplyEveryEventCanHappen();   // events.inc: once, as soon as the game's event list exists
     ApplyStockContentFilters();   // custom_events.inc: once, as soon as the game's event list exists
     FeaturesTick();
 }
@@ -1509,6 +1510,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         ApplyInterestRate(rate);
     ReadFreeCheatsSetting();
     InstallFeatureHooks();
+    ReadEveryEventCanHappen();    // events.inc: the Random Event the game switches off (#4)
+    ApplyEveryEventCanHappen();
     ReadContentFilters();         // custom_events.inc: the stock events the Content Filters keep out
     ApplyStockContentFilters();
     InstallDifficultySliders();      // sliders.inc: before the bank's rate is applied below

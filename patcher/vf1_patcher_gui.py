@@ -2922,8 +2922,8 @@ class VF1PatcherGUI:
             frame,
             text=("Family Members Have Last Names: the family's rule for its babies' last names, each person's own rule "
                   "for their children (it always wins over the family's), and each living person's last name. A "
-                  "baby takes its last name by the rule; the founder takes the family's name; a married-in spouse and "
-                  "anyone who joins arrives with a random one from the list. Changing a last name renames that person "
+                  "baby takes its last name by the rule; the founder takes the family's name; an adopted child takes "
+                  "the family's last name; a married-in spouse arrives with a random one from the list. Changing a last name renames that person "
                   "in the save and in every log. The game must be closed for a rename: the save folder is backed up "
                   "first, into <save folder>\\Backups\\Backup <date and time> (before last names)."),
             wraplength=640, justify="left",
