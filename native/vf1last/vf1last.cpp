@@ -704,10 +704,11 @@ static int Decide(int fatherRule, int motherRule, int familyRule) {
 // The last name a baby (or Spawn Child's child) of `mother` and `father` takes (either may be 0: not known), by the
 // parents' and the family's rules; "" for none. `whole` is the child's whole name; fatherWhole / motherWhole are the
 // parents' whole names; heads, bodies and sexes find their own rules.
-static const char *BornLast(const char *whole, int childSlot, const char *fatherWhole, int fh, int fb,
-                            const char *motherWhole, int mh, int mb) {
-    int fr = fatherWhole ? OwnRule(fatherWhole, fh, fb, 0) : 0;
-    int mr = motherWhole ? OwnRule(motherWhole, mh, mb, 1) : 0;
+// fs / ms are the parents' own sexes (a same-sex couple's "father" may be a woman): their own rules are found by them.
+static const char *BornLast(const char *whole, int childSlot, const char *fatherWhole, int fh, int fb, int fs,
+                            const char *motherWhole, int mh, int mb, int ms) {
+    int fr = fatherWhole ? OwnRule(fatherWhole, fh, fb, fs) : 0;
+    int mr = motherWhole ? OwnRule(motherWhole, mh, mb, ms) : 0;
     int rule = Decide(fr, mr, FamilyRule());
     static char fl[WholeCap], ml[WholeCap];
     fl[0] = ml[0] = 0;
@@ -740,11 +741,11 @@ static const char *BornLast(const char *whole, int childSlot, const char *father
 
 // A baby (or Spawn Child's child) of `mother` and `father` (either may be 0: not known).
 static bool GiveBorn(unsigned char *child, const char *fatherWhole, int fh, int fb, const char *motherWhole, int mh,
-                     int mb, bool inTree) {
+                     int mb, bool inTree, int fs = 0, int ms = 1) {
     if (!child) return false;
     Whole((const char *)(child + VName), NameField, WholeBuf[0]);
     if (!WholeBuf[0][0] || HasLastName(WholeBuf[0])) { ++VF1Last_Status.kept; VF1Last_Status.lastHow = HOW_BORN; return false; }
-    const char *last = BornLast(WholeBuf[0], SlotOf(child), fatherWhole, fh, fb, motherWhole, mh, mb);
+    const char *last = BornLast(WholeBuf[0], SlotOf(child), fatherWhole, fh, fb, fs, motherWhole, mh, mb, ms);
     return Give(child, WholeBuf[0], last, inTree, HOW_BORN);
 }
 
@@ -754,25 +755,34 @@ static bool GiveBorn(unsigned char *child, const char *fatherWhole, int fh, int 
 // the rule names has no last name), the family's name, the name typed for the family that its founder carries. The
 // child has no parents in the family of its own, so the couple who adopt it stand in for them.
 static char AdoptWhole[2][VF1_NAME_BOX_BYTES + 8];
+
+// Two parents as father and mother, in the order given (the Virtual Families 2 patcher's _parents_by_sex): a woman is
+// the mother and a man the father while that place is free; a same-sex couple (vf1fun's same-sex wedding) fills both.
+template <class T> static void PlaceParent(T p, bool female, T &father, T &mother) {
+    if (female && !mother) mother = p;
+    else if (!female && !father) father = p;
+    else if (!father) father = p;
+    else if (!mother) mother = p;
+}
+
 static bool GiveAdopted(unsigned char *v, bool inTree) {
     if (!v) return false;
     Prepare();
     Whole((const char *)(v + VName), NameField, WholeBuf[0]);
     if (!WholeBuf[0][0] || HasLastName(WholeBuf[0])) { ++VF1Last_Status.kept; VF1Last_Status.lastHow = HOW_ADOPTED; return false; }
-    const char *father = 0, *mother = 0;
-    int fh = 0, fb = 0, mh = 0, mb = 0;
-    unsigned char *rec = Record(Generations());
+    unsigned char *rec = Record(Generations()), *fp = 0, *mp = 0;
     for (int k = 0; rec && k < 2; ++k) {
         unsigned char *peep = Peep(rec, k);
-        if (!peep[PeepValid]) continue;
-        bool male = I32(peep, PeepGender) == 0;
-        if (male ? father != 0 : mother != 0) continue;     // a same-sex couple: the first of them, as VF1Last_Give
-        int i = male ? 0 : 1;
-        Whole((const char *)peep, NameField, AdoptWhole[i]);
-        if (male) { father = AdoptWhole[0]; fh = I32(peep, PeepHead); fb = I32(peep, PeepBody); }
-        else { mother = AdoptWhole[1]; mh = I32(peep, PeepHead); mb = I32(peep, PeepBody); }
+        if (peep[PeepValid]) PlaceParent(peep, I32(peep, PeepGender) != 0, fp, mp);
     }
-    const char *last = (father || mother) ? BornLast(WholeBuf[0], SlotOf(v), father, fh, fb, mother, mh, mb) : "";
+    const char *father = 0, *mother = 0;
+    if (fp) { Whole((const char *)fp, NameField, AdoptWhole[0]); father = AdoptWhole[0]; }
+    if (mp) { Whole((const char *)mp, NameField, AdoptWhole[1]); mother = AdoptWhole[1]; }
+    const char *last = (fp || mp) ? BornLast(WholeBuf[0], SlotOf(v), father, fp ? I32(fp, PeepHead) : 0,
+                                             fp ? I32(fp, PeepBody) : 0, fp ? I32(fp, PeepGender) : 0, mother,
+                                             mp ? I32(mp, PeepHead) : 0, mp ? I32(mp, PeepBody) : 0,
+                                             mp ? I32(mp, PeepGender) : 1)
+                                  : "";
     if (!last[0]) {
         FamilyNameOf(WholeBuf[1], sizeof WholeBuf[1]);
         last = WholeBuf[1];
@@ -907,13 +917,13 @@ extern "C" __declspec(dllexport) int __cdecl VF1Last_Give(int slot, int how, int
         unsigned char *pa = a == slot ? 0 : Villager(a), *pb = b == slot ? 0 : Villager(b);
         if (pa == pb) pb = 0;
         unsigned char *father = 0, *mother = 0;
-        if (pa && I32(pa, VGender) == 0) father = pa; else if (pa) mother = pa;
-        if (pb && I32(pb, VGender) == 0 && !father) father = pb; else if (pb && !mother) mother = pb;
+        if (pa) PlaceParent(pa, I32(pa, VGender) != 0, father, mother);
+        if (pb) PlaceParent(pb, I32(pb, VGender) != 0, father, mother);
         if (father) Whole((const char *)(father + VName), NameField, ParentWhole[0]);
         if (mother) Whole((const char *)(mother + VName), NameField, ParentWhole[1]);
         return GiveBorn(v, father ? ParentWhole[0] : 0, father ? I32(father, VHead) : 0, father ? I32(father, VBody) : 0,
                         mother ? ParentWhole[1] : 0, mother ? I32(mother, VHead) : 0, mother ? I32(mother, VBody) : 0,
-                        true) ? 1 : 0;
+                        true, father ? I32(father, VGender) : 0, mother ? I32(mother, VGender) : 1) ? 1 : 0;
     }
     }
     return 0;

@@ -331,6 +331,38 @@ def test_an_adopted_child_whose_rule_gives_none_takes_the_familys_name(built):
     assert w.give(3, HOW_ADOPTED) == 1 and w.name(3) == "Ida Kent" and "Ida Kent" in w.tree_names()
 
 
+def _two_women(built, rules=None):
+    w = world(built)
+    w.start_family(0, "Ann Hopkins", 1, 26)
+    w.set_villager(1, "Cy Ray", 1, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    if rules is not None:
+        w.write_rules(rules)
+    return w
+
+
+def test_a_same_sex_couples_adopted_child_uses_both_parents(built):
+    # Codex review of VF2 #573: both parents count, in the tree's order (the second woman stands as the father),
+    # and each one's own rule is found by their own sex
+    w = _two_women(built)
+    w.visitor_names.append("Wren")
+    assert w.pop_up(49) == [49]
+    slot = next(s for s in range(30) if w.name(s).startswith("Wren"))
+    assert w.name(slot) == "Wren Ray", "From the father: the second woman"
+    w = _two_women(built, rules="VF1 LAST NAMES v1\nperson\tCy Ray\t7\t8\tF\tmother\n")
+    w.add_child(3, "Ida", 1, years=5)
+    assert w.give(3, HOW_ADOPTED) == 1 and w.name(3) == "Ida Hopkins", "her own rule, by her own sex"
+
+
+def test_spawn_child_of_a_same_sex_couple_uses_both_parents(built):
+    w = _two_women(built)
+    w.add_child(2, "Gus", 0, years=5)
+    assert w.give(2, HOW_BORN, 0, 1) == 1 and w.name(2) == "Gus Ray"
+    w = _two_women(built, rules="VF1 LAST NAMES v1\nperson\tCy Ray\t7\t8\tF\tmother\n")
+    w.add_child(2, "Gus", 0, years=5)
+    assert w.give(2, HOW_BORN, 0, 1) == 1 and w.name(2) == "Gus Hopkins"
+
+
 def test_vf1funs_own_people(built):
     w = family(built)
     w.add_child(2, "Gus", 0, years=5)
