@@ -54,6 +54,7 @@ DLLS = {
     "vf1tr": False,      # Translations itself: its log only
     "vf1winrestore": False,  # Fix Vanilla Game Bugs' frozen-picture fix: a message hook, no text
     "vf1fsmouse": False,     # Fix Vanilla Game Bugs' full screen mouse fix: two import entries, no text
+    "vf1sharp": False,       # Sharp Full Screen Picture (4K Filter): draws the game's finished picture, no text
 }
 # Calls that would put text on the screen: a DLL marked False above must call none of them.
 SHOWS_TEXT = re.compile(r"\b(MessageBox[AW]?|DialogBox\w*|CreateDialog\w*|SetWindowText[AW]?|SetDlgItemText[AW]?|"
