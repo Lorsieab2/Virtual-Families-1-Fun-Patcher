@@ -255,6 +255,12 @@ static void MePlay(int k, int person) {
 
 // ---- the natural events
 typedef void (__thiscall *MeProgressFn)(void *achievements, int id, int amount);
+// FireEvent / FireEmailEvent's own two achievement counts, for every added event that happens (natural or picked).
+static void MeCountEvent() {
+    ((MeProgressFn)0x413210)(Achievements, 4, 1);
+    ((MeProgressFn)0x413210)(Achievements, 5, 1);
+}
+
 static bool MeReplaceNatural(int kind) {
     if (!gMoreEventsOn) return false;
     unsigned share = ME_REPLACE_LOW + CeRandom(ME_REPLACE_HIGH - ME_REPLACE_LOW + 1);   // drawn every time
@@ -267,8 +273,7 @@ static bool MeReplaceNatural(int kind) {
     }
     if (!n) return false;                       // none can happen now: the game's own event comes
     int pick = (int)CeRandom((unsigned)n);
-    ((MeProgressFn)0x413210)(Achievements, 4, 1);   // FireEvent / FireEmailEvent's own two counts
-    ((MeProgressFn)0x413210)(Achievements, 5, 1);
+    MeCountEvent();
     MePlay(can[pick], who[pick]);
     return true;
 }
@@ -299,6 +304,7 @@ static void MePlayPicked(int k) {
         return;
     }
     MoneyAdjust(Money, (float)-cost, false);
+    MeCountEvent();                              // as a picked game event counts, through FireEvent
     MePlay(k, person);
     LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);   // after the event's own record, as for the game's events
 }

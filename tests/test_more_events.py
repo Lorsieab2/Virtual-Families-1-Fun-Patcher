@@ -154,3 +154,14 @@ def test_every_random_event_can_happen_skips_ages_and_needs_but_the_tv():
     row = next(s for s in manifest["settings"] if s["id"] == "EveryEventCanHappen")
     assert "added events of More Events" in row["description"] and "except TV Night's TV" in row["description"]
     assert "30 to 50% chance is unchanged" in row["description"]
+
+
+def test_every_added_event_counts_toward_the_event_achievements():
+    # FireEvent / FireEmailEvent count ids 4 and 5 for every event, picked ones included (Codex): so do these
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    count = _body(src, "static void MeCountEvent(")
+    assert "(Achievements, 4, 1)" in count and "(Achievements, 5, 1)" in count
+    natural = _body(src, "static bool MeReplaceNatural(")
+    assert natural.index("MeCountEvent();") < natural.index("MePlay(")
+    picked = _body(src, "static void MePlayPicked(")
+    assert picked.index("return;") < picked.index("MeCountEvent();") < picked.index("MePlay(")
