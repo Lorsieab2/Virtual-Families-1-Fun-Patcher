@@ -250,6 +250,15 @@
       ]
     },
     {
+      "ids": ["SharpPicture"],
+      "guide": [
+        "Makes the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky or blurred. No art is replaced.",
+        "The window opens bigger (1024x768, the Virtual Villagers games' size); full screen uses the whole screen. Sharpest with Windows scaling at 100%.",
+        "Black bars keep the picture's shape; clicking a bar does nothing. Its Settings... button can stretch it instead. If the graphics card is too slow, a lighter version is used by itself.",
+        "Keep Fix Vanilla Game Bugs on with it: it puts the mouse in the right spot. Off by default; Select All Patches and Owner's Defaults tick it. Not yet seen in a running game."
+      ]
+    },
+    {
       "ids": ["RenderUnicodeInGameFonts"],
       "guide": [
         "Lets the game take and show any letter: accents, Turkish, Polish, Vietnamese, Greek, Cyrillic, Japanese, Chinese, Korean, emoji and more.",
@@ -455,7 +464,7 @@
       "title": "Default Patches",
       "guide": [
         "Ticks the recommended set: what a fresh install starts with.",
-        "Every patch except Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, the Difficulty Sliders and the Experimental Up to 28 Children.",
+        "Every patch except Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, Sharp Full Screen Picture (4K Filter), the Difficulty Sliders and the Experimental Up to 28 Children.",
         "Click Enable/Disable Patches afterwards to apply it."
       ]
     },
@@ -718,6 +727,16 @@
         "Babies always take their tone from their parents, whatever you pick here.",
         "It is saved when you click Enable/Disable Patches, and works from the next time the game starts.",
         "The picture shows the ten tones on a woman and a man, made from your own game's pictures."
+      ]
+    },
+    "sharp_picture_fit": {
+      "section": "Patching",
+      "title": "Black bars or stretch",
+      "guide": [
+        "Sharp Full Screen Picture (4K Filter): how the picture fills a screen wider than the game.",
+        "Black bars (the default) keep the picture's shape, with bars at the sides; a click on a bar does nothing.",
+        "Stretch fills the whole screen; everything looks a little wider.",
+        "Patch again after a change. Default Patches and Owner's Defaults put it back to black bars."
       ]
     },
     "how_to_use": {
