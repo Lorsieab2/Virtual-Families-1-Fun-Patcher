@@ -241,7 +241,7 @@
    "format": false,
    "where": [
     "native/vf1fun/events.inc:48",
-    "native/vf1fun/more_events.inc:292"
+    "native/vf1fun/more_events.inc:300"
    ]
   },
   {
@@ -252,7 +252,7 @@
    "format": false,
    "where": [
     "native/vf1fun/events.inc:48",
-    "native/vf1fun/more_events.inc:292"
+    "native/vf1fun/more_events.inc:300"
    ]
   },
   {
@@ -313,7 +313,7 @@
    "format": true,
    "where": [
     "native/vf1fun/events.inc:152",
-    "native/vf1fun/more_events.inc:302"
+    "native/vf1fun/more_events.inc:310"
    ]
   },
   {
@@ -3643,128 +3643,6 @@
    ]
   },
   {
-   "id": "vf1fun.he",
-   "english": "he",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/more_events.inc:136"
-   ]
-  },
-  {
-   "id": "vf1fun.she",
-   "english": "she",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/more_events.inc:136"
-   ]
-  },
-  {
-   "id": "vf1fun.he.2",
-   "english": "He",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/more_events.inc:136"
-   ]
-  },
-  {
-   "id": "vf1fun.she.2",
-   "english": "She",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/more_events.inc:136"
-   ]
-  },
-  {
-   "id": "vf1fun.his",
-   "english": "his",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/more_events.inc:137"
-   ]
-  },
-  {
-   "id": "vf1fun.her",
-   "english": "her",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/more_events.inc:137",
-    "native/vf1fun/more_events.inc:138"
-   ]
-  },
-  {
-   "id": "vf1fun.his.2",
-   "english": "His",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/more_events.inc:137"
-   ]
-  },
-  {
-   "id": "vf1fun.her.2",
-   "english": "Her",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/more_events.inc:137",
-    "native/vf1fun/more_events.inc:138"
-   ]
-  },
-  {
-   "id": "vf1fun.him",
-   "english": "him",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/more_events.inc:138"
-   ]
-  },
-  {
-   "id": "vf1fun.him.2",
-   "english": "Him",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/more_events.inc:138"
-   ]
-  },
-  {
-   "id": "vf1fun.himself",
-   "english": "himself",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/more_events.inc:139"
-   ]
-  },
-  {
-   "id": "vf1fun.herself",
-   "english": "herself",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/more_events.inc:139"
-   ]
-  },
-  {
    "id": "vf1fun.no_effect",
    "english": "(no effect)",
    "room": 80,
@@ -4861,6 +4739,86 @@
    "format": false,
    "where": [
     "native/vf1fun/more_events_data.inc:220"
+   ]
+  },
+  {
+   "id": "vf1fun.he",
+   "english": "He",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:225"
+   ]
+  },
+  {
+   "id": "vf1fun.she",
+   "english": "She",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:225"
+   ]
+  },
+  {
+   "id": "vf1fun.his",
+   "english": "his",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:226"
+   ]
+  },
+  {
+   "id": "vf1fun.her",
+   "english": "her",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:226"
+   ]
+  },
+  {
+   "id": "vf1fun.him",
+   "english": "Him",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:227"
+   ]
+  },
+  {
+   "id": "vf1fun.her.2",
+   "english": "Her",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:227"
+   ]
+  },
+  {
+   "id": "vf1fun.himself",
+   "english": "himself",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:228"
+   ]
+  },
+  {
+   "id": "vf1fun.herself",
+   "english": "herself",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/more_events_data.inc:228"
    ]
   },
   {
