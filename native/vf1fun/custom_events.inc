@@ -284,7 +284,8 @@ static void CeApply(const CeEffect &x, int person) {
     }
     if (x.target == CE_TARGET_EVERYONE || x.target == CE_TARGET_OTHERS) {
         for (int i = 0; i < VillagerSlots; ++i)
-            if (VillagerPresent(i) && (x.target == CE_TARGET_EVERYONE || i != person)) CeApplyToVillager(x, i);
+            if (VillagerPresent(i) && (x.target == CE_TARGET_EVERYONE || (i != person && !Villager(i)[0x13578])))
+                CeApplyToVillager(x, i);   // "others" (More Events): the rest of the family at home
     } else if (person >= 0 && VillagerPresent(person)) {
         CeApplyToVillager(x, person);
     }

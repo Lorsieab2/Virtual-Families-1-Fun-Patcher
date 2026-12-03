@@ -150,8 +150,11 @@ static const wchar_t *MeToken(const wchar_t *p, int person, size_t *used, wchar_
 // ---- who and when
 static int MeAge(int i) { return *(int *)(Villager(i) + 0x2A34); }
 
+// In the family and at home: not gone to college or boarding school (+0x13578, as services.inc checks).
+static bool MeAtHome(int i) { return VillagerPresent(i) && !Villager(i)[0x13578]; }
+
 static bool MePersonFits(const MeInfo &e, int i) {
-    if (!VillagerPresent(i)) return false;
+    if (!MeAtHome(i)) return false;
     if (gEveryEventOn) return true;                     // Every Random Event Can Happen: no age limits
     int age = MeAge(i);
     return (e.ageLow < 0 || age >= e.ageLow) && (e.ageHigh < 0 || age < e.ageHigh);
@@ -164,7 +167,7 @@ static bool MeNeedsHold(const MeInfo &e) {
     if ((e.needs & (1u << ME_NEED_NIGHT)) && IsDayTime(Night)) return false;
     if (e.needs & (1u << ME_NEED_TWO)) {
         int home = 0;
-        for (int i = 0; i < VillagerSlots; ++i) if (VillagerPresent(i)) ++home;
+        for (int i = 0; i < VillagerSlots; ++i) if (MeAtHome(i)) ++home;
         if (home < 2) return false;
     }
     return true;

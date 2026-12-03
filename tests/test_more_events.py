@@ -136,7 +136,10 @@ def test_every_random_event_can_happen_skips_ages_and_needs_but_the_tv():
     # technically impossible one (TV Night's TV). The 30-50% replacement rule does not read it.
     src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
     fits = _body(src, "static bool MePersonFits(")
-    assert fits.index("VillagerPresent(i)") < fits.index("if (gEveryEventOn) return true;") < fits.index("MeAge(i)")
+    assert fits.index("MeAtHome(i)") < fits.index("if (gEveryEventOn) return true;") < fits.index("MeAge(i)")
+    # someone gone to college or boarding school (+0x13578) is never the person nor counted at home (Codex)
+    assert "static bool MeAtHome(int i) { return VillagerPresent(i) && !Villager(i)[0x13578]; }" in src
+    assert "if (MeAtHome(i)) ++home;" in _body(src, "static bool MeNeedsHold(")
     needs = _body(src, "static bool MeNeedsHold(")
     skip = needs.index("if (gEveryEventOn) return true;")
     assert needs.index("ME_NEED_TV") < skip < needs.index("ME_NEED_NIGHT") < needs.index("ME_NEED_TWO")
