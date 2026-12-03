@@ -58,7 +58,8 @@ def test_the_row_ships_the_dll_off_by_default():
     assert r["label"] == "Sharp Full Screen Picture (4K Filter)"
     assert r["default"] is False and r["category"] == "main"
     assert r["files"] == [{"source": "vf1sharp.dll", "target": "Virtual Families 1 Patcher Files/vf1sharp.dll"}]
-    assert "**Use it with Fix Vanilla Game Bugs**" in r["description"]
+    assert "**Needs Fix Vanilla Game Bugs**" in r["description"]
+    assert r["requires"] == ["FixVanillaGameBugs"]     # its mouse fix (Codex, #127)
     assert "**Not yet seen in a running game**" in r["description"]
     assert "1024x768" in r["description"] and "3840x2160" in r["description"]
 

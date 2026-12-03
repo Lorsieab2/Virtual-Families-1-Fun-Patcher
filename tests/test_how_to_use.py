@@ -169,12 +169,14 @@ def labels(window):
 
 
 def test_every_control_guide_has_a_question_mark_in_the_window(app):
-    # Skin Tones' Preferred skin tone is a row of the patch list: its "?" comes with the manifest's patches
-    # Sharp Full Screen Picture (4K Filter)'s Black bars or stretch is in its Settings window: its "?" comes with it
+    # Skin Tones' Preferred skin tone is in that patch's Settings... window, and Sharp Full Screen Picture (4K Filter)'s
+    # Black bars or stretch in its Settings window: each "?" comes with its window
     assert app.help_keys == CONTROLS - {"skin_tone_preference", "sharp_picture_fit"}
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
-    assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == CONTROLS - {"sharp_picture_fit"}
+    assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == CONTROLS - {"skin_tone_preference",
+                                                                                                "sharp_picture_fit"}
+    app.open_skin_tone_settings().close()
     app.open_sharp_picture_settings().destroy()
     assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == CONTROLS
 
