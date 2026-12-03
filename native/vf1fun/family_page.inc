@@ -79,7 +79,8 @@ static void FillRevive(HWND dlg) {
     int rows = (int)SendMessageW(list, LB_GETCOUNT, 0, 0);
     if (rows <= 0) {
         SetDlgItemTextW(dlg, ID_RV_INFO, TR(L"Nobody of this family has died since Revive was turned on, and the "
-                                            L"Tools tab's backfill found nobody before that."));
+                                            L"Tools tab's Add Earlier Deaths to Revive... found nobody who died "
+                                            L"before that."));
         EnableWindow(GetDlgItem(dlg, ID_RV_REVIVE), FALSE);
         return;
     }

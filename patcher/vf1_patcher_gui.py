@@ -103,12 +103,23 @@ OWNERS_DEFAULT_OFF_SETTING_IDS = frozenset({"UpTo28Children", "UseUnicodeFont", 
 # Render Unicode with In-Game Fonts on, Use Unicode Font off).
 OWNERS_DEFAULT_PREFERRED_IDS = frozenset({"RenderUnicodeInGameFonts"})
 SETTING_CATEGORY_LOOKUP = {key: (label, color) for key, label, color in SETTING_CATEGORIES}
-# Skin Tones' one setting (the owner, 2026-11-28), shown under the patch only while it is ticked. VF1 has no per-patch
-# settings window, so it is a choice right below the patch, with its own "?".
+# Skin Tones' one setting (the owner, 2026-11-28), used only while the patch is ticked. It is in the patch's own
+# Settings... window, as the Virtual Families 2 patcher's is and as the Difficulty Sliders', Content Filters' and Custom
+# Events' are (the Virtual Villagers patcher's rule: a patch's options sit behind a button on its row), with its "?".
 SKIN_TONES_ID = "SkinTones"
 SKIN_TONE_PREFERENCES = ("No preference",) + tuple(
     f"S{k} {name}" for k, name in enumerate(("Porcelain", "Fair", "Light golden", "Light olive", "Copper", "Warm brown",
                                              "Medium brown", "Deep brown", "Dark", "Ebony"), start=1))
+# The Virtual Families 2 patcher's words for Skin Tones' Settings window (offline_vf2_patcher_gui.py), but for when the
+# choice is saved: here Enable/Disable Patches writes it into the modded folder's settings.ini.
+SKIN_TONE_SETTINGS_INTRO = ("Preferred skin tone: with one of the ten tones chosen, about 4 in 5 of the people the game "
+                            "makes at random (founders, arrivals, Adoption and proposal candidates, your family the "
+                            "first time) get it, and the rest one of the other nine. Babies always take their tone "
+                            "from their parents.")
+SKIN_TONE_SETTINGS_NOTE = ("No preference is the normal choice; the preset buttons leave it as it is. It is used only "
+                           "while Skin Tones is ticked, and saved in the modded folder when you click Enable/Disable "
+                           "Patches. The \"?\" shows the ten tones on a woman and a man, made from your own game's "
+                           "pictures.")
 # The "?" guides that show the ten tones on a woman and a man, made from the player's own game pictures.
 SKIN_PREVIEW_HELP_KEYS = frozenset({"patch:SkinTones", "skin_tone_preference"})
 
@@ -828,7 +839,7 @@ class VF1PatcherGUI:
         self.skin_tone_preference_var = tk.StringVar(value=SKIN_TONE_PREFERENCES[0])
         self._skin_tone_folder: str | None = None       # the output folder the drop-down's tone was read from
         self.output_dir_var.trace_add("write", self._load_skin_tone_preference)
-        self.skin_tone_preference_row: ttk.Frame | None = None
+        self._skin_tone_window: tk.Toplevel | None = None
         self._skin_preview: dict[str, object] = {}
 
         self.settings: dict[str, patcher.PatchSetting] = {}
@@ -1205,11 +1216,15 @@ class VF1PatcherGUI:
                     elif setting.id == "CustomEvents":
                         ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_custom_events_window).pack(
                             side="left", padx=(6, 0))
+                    elif setting.id == SKIN_TONES_ID:
+                        # Its Preferred skin tone is in its own Settings... window; the drop-down shows the modded
+                        # folder's own tone from the start.
+                        self._load_skin_tone_preference(force=True)
+                        ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_skin_tone_settings).pack(
+                            side="left", padx=(6, 0))
                     details = setting_description_text(
                         setting, settings, self.setting_prerequisites.get(setting.id, frozenset()))
                     self._markup_label(item, details).grid(row=1, column=0, sticky="ew", padx=(22, 0))
-                    if setting.id == SKIN_TONES_ID:
-                        self._skin_tone_preference_row(item, var)
                     row += 1
             for setting_id, var in self.setting_vars.items():
                 var.trace_add("write", lambda *_args, setting_id=setting_id: self._on_setting_toggled(setting_id))
@@ -1219,29 +1234,46 @@ class VF1PatcherGUI:
         self._auto_populate_output_dir()
         return True
 
-    def _skin_tone_preference_row(self, item: ttk.Frame, var: tk.BooleanVar) -> None:
-        """Skin Tones' Preferred skin tone, right below the patch, shown only while the patch is ticked. Its first value
-        is the modded folder's own (settings.ini [SkinTones]), so changing other patches never resets it."""
-        self._load_skin_tone_preference(force=True)
-        line = ttk.Frame(item)
+    def open_skin_tone_settings(self) -> tk.Toplevel:
+        """Skin Tones' Settings window (a second click brings it forward), held the Windows way while open: the
+        Preferred skin tone (No preference or S1..S10) and its "?", which shows the ten tones on a woman and a man. The
+        drop-down is the modded output folder's own choice (settings.ini [SkinTones]), written there by Enable/Disable
+        Patches."""
+        existing = self._skin_tone_window
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            existing.focus_set()
+            return existing
+        self._load_skin_tone_preference()
+        title = self.settings[SKIN_TONES_ID].label if SKIN_TONES_ID in self.settings else "Skin Tones"
+        dialog, frame = self._scrolling_dialog(f"{title} - {PATCH_SETTINGS_BUTTON.rstrip('.')}")
+        self._skin_tone_window = dialog
+        ttk.Label(frame, text=title, font=("Segoe UI", 10, "bold"), wraplength=560, justify="left").pack(anchor="w")
+        ttk.Label(frame, text=SKIN_TONE_SETTINGS_INTRO, wraplength=560, justify="left").pack(anchor="w", pady=(4, 8))
+        line = ttk.Frame(frame)
+        line.pack(fill="x", anchor="w")
         ttk.Label(line, text="Preferred skin tone:").pack(side="left")
         box = ttk.Combobox(line, textvariable=self.skin_tone_preference_var, values=SKIN_TONE_PREFERENCES,
                            state="readonly", width=18)
-        box.pack(side="left", padx=(6, 0))
-        self.busy_controls.append(box)
-        self._help_button(line, "skin_tone_preference").pack(side="left", padx=(3, 0))
-        self.skin_tone_preference_row = line
+        box.pack(side="left", padx=(8, 0))
+        self._help_button(line, "skin_tone_preference").pack(side="left", padx=(4, 0))
+        ttk.Label(frame, text=SKIN_TONE_SETTINGS_NOTE, wraplength=560, justify="left",
+                  foreground="#555555").pack(anchor="w", pady=(8, 0))
 
-        def show(*_args) -> None:
-            try:
-                if var.get():
-                    line.grid(row=2, column=0, sticky="w", padx=(22, 0), pady=(4, 0))
-                else:
-                    line.grid_remove()
-            except tk.TclError:
-                pass
-        var.trace_add("write", show)
-        show()
+        def close() -> None:
+            self._skin_tone_window = None
+            dialog.destroy()
+
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(14, 0))
+        ttk.Button(buttons, text="Close", command=close).pack(side="right")
+        dialog.protocol("WM_DELETE_WINDOW", close)
+        dialog.bind("<Escape>", lambda _event: close())
+        dialog.close = close
+        dialog.preference_box = box
+        self._hold(dialog)
+        return dialog
 
     def _load_skin_tone_preference(self, *_args, force: bool = False) -> None:
         """The drop-down shows the modded output folder's own Preferred skin tone (settings.ini [SkinTones]; No
