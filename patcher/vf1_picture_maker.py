@@ -7,9 +7,11 @@ Laid out as the Fish and Plant Tycoon patcher's Picture Studio (src/picture_stud
   left home, then the outfits in the store and the tool tray, each drawn as the game draws them now (their
   age, hair and face, outfit, a baby on the way); "Save PNG..." and "Save all in this group...".
 * "Make your own": a family member from parts (gender, age, hair and face 0-49, outfit 0-49), in the
-  house (every pose, direction and head turn, a shadow, as a ghost, carrying something) or as the
-  portrait, or an outfit as the store shows it; the pictures as this game folder has them, the stock
-  game's or the patcher's own.
+  house (every pose, direction and head turn, a shadow, as a ghost, carrying something), as the
+  portrait, the random event picture, the house screen's picture of the selected family member or in the family
+  tree (as a parent or a child), or an outfit as the store shows it; the pictures as this game folder has them, the
+  stock game's or the patcher's own; in any skin tone (Skin Tones' ten, whether or not the patch is on).
+* From my save also lists everyone only in the family tree, and starts at the tone the Skin Tones file keeps.
 * PNGs: transparent, cut to the drawn pixels with a small margin (or none), at the game's size, 2x or 4x
   (crisp), or any width and height (smooth).
 
@@ -137,22 +139,56 @@ def custom_fields() -> list[tuple[str, str, list]]:
         ("shadow", "Shadow", [(True, "Shadow"), (False, "No shadow")]),
         ("ghost", "Ghost", [(False, "Alive"), (True, "Ghost (as the game draws one rising)")]),
         ("look", "Pictures", list(pp.LOOKS)),
+        ("tone", "Skin tone", pp.tone_choices()),
+        ("baby_tone", "Baby's skin tone", pp.baby_tone_choices()),
     ]
 
 
 CUSTOM_DEFAULTS = {"view": "house", "female": True, "age": 18 * 20, "head": 0, "body": 0,
                    "pose": pp.STANDING_POSE, "direction": 0, "head_turn": pp.FRONT_HEAD, "expression": 0,
                    "babies": 0, "carried": -1, "shadow": True, "ghost": False, "look": "game",
-                   "animation": pp.NO_ANIMATION}
+                   "animation": pp.NO_ANIMATION, "tone": pp.GAMES_OWN, "baby_tone": pp.TONE_SAME}
 # Which fields each picture uses (the others are greyed out).
+_SCREEN = {"view", "female", "age", "head", "body", "look", "tone"}
 USES = {
     "house": {"view", "female", "age", "head", "body", "pose", "direction", "head_turn", "babies", "carried",
-              "animation", "shadow", "ghost", "look"},
-    "portrait": {"view", "female", "age", "head", "body", "expression", "look"},
+              "animation", "shadow", "ghost", "look", "tone", "baby_tone"},
+    "portrait": {"view", "female", "age", "head", "body", "expression", "look", "tone"},
+    "event": _SCREEN,
+    "selected": _SCREEN,
+    "tree_parent": _SCREEN - {"age"},          # the family tree keeps no age: never smaller, never older
+    "tree_child": _SCREEN - {"age"},
     "outfit": {"view", "female", "body", "look"},
 }
 # From my save: the drawing choices for a family member (the save keeps no pose and nothing carried).
-SAVED_FIELDS = ("view", "pose", "direction", "head_turn", "animation", "carried", "expression", "shadow", "ghost")
+SAVED_FIELDS = ("view", "pose", "direction", "head_turn", "animation", "carried", "expression", "shadow", "ghost",
+                "look", "tone", "baby_tone")
+TREE_NOTE = "The family tree's own frame round the picture is not drawn."
+
+
+def view_note(spec: dict) -> str:
+    """What the window says about the picked picture's view."""
+    view = spec.get("view", "house")
+    if view in pp.TREE_VIEWS:
+        return TREE_NOTE
+    if view == "selected" and pp.event_scale(int(spec.get("age", 0)), True) == 1.0:
+        return "The house screen draws a family member this small at full size, not at 75%."
+    return ""
+
+
+def tone_note(art: pp.Art, spec: dict) -> str:
+    """The skin tone's note: the sheets the Skin Tones patch would draw as they are (not its own masks' files)."""
+    tone, baby = pp.spec_tones(spec)
+    if not (tone or baby):
+        return ""
+    try:
+        untoned = pp.untoned_sheets(art, pp.plan_for(art, spec))
+    except (OSError, pi.PictureError):
+        return ""
+    if not untoned:
+        return ""
+    return ("Skin Tones draws " + ", ".join(f"Images\\{n}" for n in untoned) + " as it is (it is not the game's own "
+            "picture the patch's skin mask was made from), so the picture does too.")
 
 
 def animation_greys(spec: dict) -> set[str]:
@@ -379,7 +415,7 @@ class PictureMaker:
         self.save_tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         self.save_tree.pack(side="left", fill="both", expand=True)
-        self.save_tree.bind("<<TreeviewSelect>>", lambda _e: self._show_saved())
+        self.save_tree.bind("<<TreeviewSelect>>", lambda _e: self._picked_saved())
         right = ttk.Frame(tab)
         right.pack(side="left", fill="y")
         self.save_preview = self._preview_pane(right)
@@ -390,13 +426,19 @@ class PictureMaker:
         self.saved_boxes = {}
         for row, key in enumerate(SAVED_FIELDS):
             label, choices = fields[key]
+            default = CUSTOM_DEFAULTS[key]
             if key == "view":
                 choices = [c for c in choices if c[0] != "outfit"]
             if key == "ghost":
                 choices = [(None, "As the save has them (a deceased one as a ghost)"), (False, "Alive"),
                            (True, "Ghost")]
-            default = None if key == "ghost" else CUSTOM_DEFAULTS[key]
+                default = None
+            if key == "tone":
+                choices, default = pp.tone_choices(saved=True), pp.TONE_SAVED
+            if key == "baby_tone":
+                choices, default = pp.baby_tone_choices(saved=True), pp.TONE_SAVED
             self.saved_boxes[key] = self._combo(ways, row, key, label, choices, default, self._show_saved)
+        self.saved_views = list(self.saved_boxes["view"]["choices"])
         buttons = ttk.Frame(right, padding=(10, 6))
         buttons.pack(fill="x")
         ttk.Button(buttons, text="Save PNG...", command=lambda: self.save_png("save")).pack(anchor="w")
@@ -522,24 +564,47 @@ class PictureMaker:
         first = next((node for node, t in self.thing_nodes.items() if t.person is not None), None)
         if first is not None:
             tree.selection_set(first)
-            self._show_saved()
+            self._picked_saved()
 
     def selected_thing(self) -> pp.SavedThing | None:
         selection = self.save_tree.selection()
         return self.thing_nodes.get(selection[0]) if selection else None
+
+    def _picked_saved(self) -> None:
+        """A family member picked: the Picture choices are the ways the game draws them (everyone in the house in
+        every way, and in the family tree where the tree has them; someone only in the tree only there)."""
+        thing = self.selected_thing()
+        entry = self.saved_boxes["view"]
+        if thing is not None and thing.person is not None and thing.views:
+            current = self._value(entry)
+            choices = [c for c in self.saved_views if c[0] in thing.views]
+            entry["choices"] = choices
+            entry["box"].configure(values=[c[1] for c in choices])
+            keys = [c[0] for c in choices]
+            entry["box"].current(keys.index(current) if current in keys else 0)
+        self._show_saved()
 
     def saved_spec(self, thing: pp.SavedThing) -> dict:
         if thing.outfit is not None:
             return {"view": "outfit", "female": thing.outfit[0], "picture": thing.outfit[1]}
         p = thing.person
         spec = {k: self._value(b) for k, b in self.saved_boxes.items()}
+        if thing.views and spec["view"] not in thing.views:
+            spec["view"] = thing.views[0]
         if spec["ghost"] is None:
             spec["ghost"] = thing.dead          # the save keeps no ghost: the look of one rising
+        if spec["view"] in pp.TREE_VIEWS and thing.tree_look(spec["view"]) is not None:
+            p = thing.tree_look(spec["view"])   # the tree draws that entry's own sex, head and body
+        if spec["tone"] == pp.TONE_SAVED:
+            spec["tone"] = thing.tone
+        if spec["baby_tone"] == pp.TONE_SAVED:
+            spec["baby_tone"] = thing.baby_tone
         spec.update({"female": p.female, "age": p.age, "head": p.head, "body": p.body, "babies": p.babies})
         return spec
 
     def render_thing(self, thing: pp.SavedThing) -> pi.Image:
-        return pp.render(self.art(), self.saved_spec(thing))
+        spec = self.saved_spec(thing)
+        return pp.render(self.art(spec.get("look", "game")), spec)
 
     def _show_saved(self) -> None:
         thing = self.selected_thing()
@@ -547,16 +612,20 @@ class PictureMaker:
             return
         chosen = {k: self._value(b) for k, b in self.saved_boxes.items()}
         uses = (USES[chosen["view"]] | {"ghost"}) - animation_greys(chosen)
+        if chosen["view"] not in ("house",):
+            uses -= {"ghost"}
         for key, entry in self.saved_boxes.items():
             entry["box"].configure(state="readonly" if thing.person is not None and key in uses else "disabled")
         text = thing.item.detail
         if thing.person is not None:
-            extra = carried_text(chosen)
+            spec = self.saved_spec(thing)
+            extra = " ".join(w for w in (carried_text(spec), view_note(spec),
+                                         tone_note(self.art(spec.get("look", "game")), spec)) if w)
             text += f" {extra}" if extra else ""
-        if thing.dead:
+        if thing.dead and chosen["view"] == "house":
             text += (f" {CHECK}: how the game shows a deceased family member when this save is opened (shown "
                      "here as the ghost the game draws when one dies).")
-        if thing.person is not None:
+        if thing.person is not None and chosen["view"] == "house":
             text += " The save keeps no pose and nothing carried: pick them below."
         self._render_into("save", self.save_preview, lambda: self.render_thing(thing), text)
 
@@ -607,7 +676,13 @@ class PictureMaker:
                               "carried behind (1 and 4) or in front (2 and 3). An animation sets the pose and "
                               "direction the game gives it, and five of them draw what is carried (and the babies "
                               "on the way) 10 or 20 pixels lower. Carrying lists every picture a family member can "
-                              "be drawn holding: the ones the game shows first, then the ones it never shows."),
+                              "be drawn holding: the ones the game shows first, then the ones it never shows. "
+                              "The random event picture and the house screen's picture of the selected family "
+                              "member are the game's other whole-body draw (head turned, or facing you at 75%); "
+                              "the family tree draws a parent full size and a child at 60%, inside its frame's "
+                              "rounded window, from its sex, hair and face and outfit only. Skin tone recolours "
+                              "the skin as the Skin Tones patch does (offered whether or not the patch is on); "
+                              "Baby's skin tone is the babies on the way's, the one baby the game draws held."),
                   wraplength=480, justify="left", foreground="#555555").grid(
             row=len(self.custom_boxes), column=0, columnspan=2, sticky="w", pady=(10, 0))
         ttk.Label(left, text=(f"{CHECK}: whether the game itself ever shows a given pose with a given head turn "
@@ -645,7 +720,8 @@ class PictureMaker:
         note = "" if spec["look"] == "game" else (
             "Stock pictures (the patcher's backups of the ones it replaced)." if spec["look"] == "stock"
             else "The patcher's own pictures for what is carried.")
-        note = " ".join(w for w in (note, carried_text(spec)) if w)
+        note = " ".join(w for w in (note, carried_text(spec), view_note(spec), tone_note(self.art(spec["look"]), spec))
+                        if w)
         self._render_into("custom", self.custom_preview, lambda: pp.render(self.art(spec["look"]), spec), note)
 
     # ---------------------------------------------------------------- Every picture
@@ -909,15 +985,30 @@ class PictureMaker:
             if thing is not None and thing.person is not None and carried is not None \
                     and self._value(self.saved_boxes["view"]) == "house":
                 label += f" carrying {carried.name}"
+            if thing is not None and thing.person is not None:
+                spec = self.saved_spec(thing)
+                label += self._name_tail(spec)
             return pi.safe_file_name(label)
         names = []
+        spec = self.custom_spec()
         for key in ("female", "age", "head", "body", "pose", "carried"):
-            if key == "carried" and self.custom_spec()["carried"] == -1:
+            if key == "carried" and spec["carried"] == -1:
                 continue
-            if key in USES[self.custom_spec()["view"]]:
+            if key in USES[spec["view"]]:
                 entry = self.custom_boxes[key]
                 names.append(entry["choices"][max(0, entry["box"].current())][1])
-        return pi.safe_file_name(" - ".join(names) or "picture")
+        return pi.safe_file_name(" - ".join(names) + self._name_tail(spec) if names else "picture")
+
+    @staticmethod
+    def _name_tail(spec: dict) -> str:
+        """" - <the view>" for anything but the house, and " - <tone>" for a skin tone, for a file name."""
+        tail = ""
+        if spec.get("view", "house") not in ("house", "outfit"):
+            tail += " - " + dict(pp.VIEWS)[spec["view"]].split(" (")[0]
+        tone = pp.spec_tones(spec)[0]
+        if tone:
+            tail += f" - {pp.tones.tone_name(tone)}"
+        return tail
 
     def save_png(self, which: str, path: str | None = None) -> Path | None:
         image = self.shown.get(which)

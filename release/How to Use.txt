@@ -465,7 +465,14 @@ Next to the Patches tab is a Tools tab for your family saves.
                     hair and face 0-49, outfit 0-49, pose, direction, head
                     turn, babies on the way, something carried, shadow,
                     ghost, and the game folder's, the stock or the
-                    patcher's own pictures.
+                    patcher's own pictures. Both tabs also draw the random
+                    event picture, the house screen's picture of whoever
+                    is selected, and the family tree (as a parent or a
+                    child), and offer Skin tone and Baby's skin tone (the
+                    Skin Tones patch's ten tones, whether or not it is on;
+                    From my save starts at the tone the save keeps).
+                    From my save also lists everyone only in the family
+                    tree.
                     Every picture: every picture the game has, drawn as
                     the game draws it, sorted into categories (meters and
                     bars, buttons, dialogs, icons, fonts, house and yard,
