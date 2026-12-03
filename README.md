@@ -183,7 +183,7 @@ number box. The numbers go from 0.1x to 10x in tenths, 1x the normal game; as in
 label reads -10 to 10 (10 is 10 times, -2 half, -10 a tenth). The bank's rate is a whole percent, 1% to 11%.
 **Difficulty: Easy / Normal / Hard** (above the sliders, with its "?") sets all ten at once and ticks the ones it moves
 from 1x (or 10%); Normal is the normal game with every slider unticked; Owner's Defaults is separate. The numbers
-(`vf1_sliders.PRESETS`, the same as the Virtual Families 2 patcher's) are proposed and wait for the owner's approval:
+(`vf1_sliders.PRESETS`, the same as the Virtual Families 2 patcher's):
 Easy 0.5x prices, sickness and food eaten, 2x career progress, salary, food gained and practice success, 11% interest;
 Hard the other way (2x / 0.5x, 5% interest); age speed and event frequency 1x in both. Each slider multiplies on top of the game's own effects and the cheats and items (Health
 Plan, Food Club, the Store Cheats' prices, the Lucky Rock, the Brokerage Account): it never replaces or blocks them.

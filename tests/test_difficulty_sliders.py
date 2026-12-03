@@ -256,7 +256,7 @@ def test_the_presets(app):
 
 
 def test_the_difficulty_presets_data():
-    """Easy / Normal / Hard (the owner, 2026-12-03; the numbers are proposed, the same as the Virtual Families 2
+    """Easy / Normal / Hard (the owner, 2026-12-03; the numbers approved, the same as the Virtual Families 2
     patcher's): every preset gives all ten sliders a number in range; Normal is the normal game."""
     assert sl.PRESET_NAMES == ("Easy", "Normal", "Hard")
     for name in sl.PRESET_NAMES:
