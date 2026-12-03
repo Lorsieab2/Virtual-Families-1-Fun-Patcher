@@ -34,7 +34,7 @@ The "now" rows are the game's memory at the save. Each row counts exactly what i
 | Family members who left home | `Left Home` records, then one line per `What happened:` ("... is going to college!" as "Went to college") |
 | Deaths | `Death` records, then one line per `Cause of death:` (the game's own words) |
 | Oldest age at death | the greatest `Age at death:`, with the name |
-| Family members revived | `Revived` records (Revive a Family Member) |
+| Family members revived | `Revived` records (Revive a Family Member), and an `Arrived` record whose `How:` starts "Revived" (the Virtual Families 2 patcher's Revive wrote that before 2026-12-03; `family_stats.h` is shared word for word) |
 | Random Events / Email Events / Popup Events | `Random Event` records and their `Email Event:` / `Popup Event:` line |
 | Roll the Dice used / Pick an Event used | `Roll the Dice` and `Pick an Event` records |
 

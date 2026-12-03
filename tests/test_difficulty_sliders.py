@@ -255,6 +255,51 @@ def test_the_presets(app):
     assert args.prices_multiplier == 2 and args.salary_multiplier == 0.5 and args.interest_rate_percent == 1
 
 
+def test_the_difficulty_presets_data():
+    """Easy / Normal / Hard (the owner, 2026-12-03; the numbers are proposed, the same as the Virtual Families 2
+    patcher's): every preset gives all ten sliders a number in range; Normal is the normal game."""
+    assert sl.PRESET_NAMES == ("Easy", "Normal", "Hard")
+    for name in sl.PRESET_NAMES:
+        numbers = sl.preset_numbers(name)
+        assert set(numbers) == set(sl.BY_ID)
+        for setting_id, value in numbers.items():
+            assert value in sl.BY_ID[setting_id].range, (name, setting_id)
+    assert sl.preset_numbers("Normal") == {s.setting_id: s.default for s in sl.SLIDERS}
+    assert sl.preset_ticks("Normal") == set()
+    assert sl.preset_ticks("Easy") == sl.preset_ticks("Hard") == set(sl.BY_ID) - {"AgeSpeedMultiplier",
+                                                                                    "EventFrequencyMultiplier"}
+    assert sl.preset_numbers("Easy")["PricesMultiplier"] == 0.5 and sl.preset_numbers("Hard")["PricesMultiplier"] == 2
+    assert sl.preset_numbers("Easy")["BankInterestRate"] == 11 and sl.preset_numbers("Hard")["BankInterestRate"] == 5
+
+
+def test_the_difficulty_preset_buttons(app):
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    texts = [str(w.cget("text")) for w in _walk(app.settings_inner) if w.winfo_class() in ("TButton", "TLabel")]
+    assert "Difficulty:" in texts and {"Easy", "Normal", "Hard"} <= set(texts)
+    assert "difficulty_presets" in app.help_keys
+    app.setting_vars["CheatUpgrades"].set(True)
+    app.select_difficulty_preset("Hard")
+    assert {s.setting_id for s in sl.SLIDERS if app.setting_vars[s.setting_id].get()} == sl.preset_ticks("Hard")
+    assert app.slider_values() == {s.key: sl.preset_numbers("Hard")[s.setting_id] for s in sl.SLIDERS}
+    assert gui.load_slider_settings() == app.slider_values()                          # saved at once
+    assert app.setting_vars["CheatUpgrades"].get()                                    # other rows untouched
+    assert not app.setting_vars[sl.NEVER_FAILS_ID].get()
+    app.select_difficulty_preset("Easy")
+    assert app.slider_values()["salary_multiplier"] == 2 and app.slider_values()["interest_rate_percent"] == 11
+    app.select_difficulty_preset("Normal")
+    assert not any(app.setting_vars[s.setting_id].get() for s in sl.SLIDERS)
+    assert app.slider_values() == {s.key: s.default for s in sl.SLIDERS}
+    app.select_owners_defaults()                                                      # separate, unchanged
+    assert app.slider_values() == {s.key: OWNERS[s.setting_id] for s in sl.SLIDERS}
+
+
+def _walk(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from _walk(child)
+
+
 def test_the_settings_window_box_and_track(app):
     window = app.open_slider_settings("SalaryMultiplier")
     app.root.update_idletasks()
@@ -474,6 +519,7 @@ extern "C" __declspec(dllexport) void __cdecl T_Deliver() { FoodClubDeliver(); }
 extern "C" __declspec(dllexport) void __cdecl T_TopUp() { FoodClubTopUp(); }
 extern "C" __declspec(dllexport) unsigned __cdecl T_Detour() { return (unsigned)&SliderProgressDetour; }
 extern "C" __declspec(dllexport) void __cdecl T_Free(int on) { gFreeCheats = on != 0; }
+extern "C" __declspec(dllexport) void __cdecl T_NeverFails(int on) { gPracticeNeverFails = on != 0; }
 // Every price the Upgrades menu charges: 0 Roll the Dice, 1 Pick an Event, 2 Bring Back to Life, 3..8 the six Special
 // Upgrades, 9.. the Services (family-wide: who -1).
 extern "C" __declspec(dllexport) int __cdecl T_UpgradePrice(int which) {
@@ -656,6 +702,44 @@ def test_the_work_roll_calls_getrandom_once_and_passes_n_times_as_often(emu, ten
         passed += ok
     if tenths == 10:
         assert passed == 90
+
+
+@pytest.mark.parametrize("tenths", [1, 10, 20])
+def test_learning_skills_never_fails_passes_every_work_roll_and_wins_over_the_slider(emu, tenths):
+    """Learning Skills Never Fails (the owner, 2026-12-03): every work session succeeds at every level, whatever the
+    Skill/Career Practice Success slider says; the game's rand is still called once per roll."""
+    set_sliders(emu, practice=tenths)
+    emu.export("T_NeverFails", 1)
+    emu.export("T_Install")
+    villager = emu.alloc(0x2C00)
+    for level in (0, 3):
+        emu.w32(villager + 0x2B70, level)
+        for r in range(160):
+            emu.rolls.clear()
+            emu.next_roll = r
+            ok = emu.call(0x48F050, (villager,), ecx=villager + 0x2B6C) & 0xFF
+            assert emu.rolls == [160]
+            assert ok, (level, r)
+
+
+def test_learning_skills_never_fails_is_its_own_row_off_everywhere_but_its_own_tick(app):
+    row = ROWS[sl.NEVER_FAILS_ID]
+    assert row["label"] == "Learning Skills Never Fails" and row["default"] is False
+    assert row.get("category") == "optional" and "requires" not in row
+    assert 'gPracticeNeverFails = SettingOn(L"LearningSkillsNeverFails", false);' in INC
+    assert "if (gSliderPractice != kSliderOne || gPracticeNeverFails) {" in INC
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    app.select_all_settings()
+    assert not app.setting_vars[sl.NEVER_FAILS_ID].get()
+    app.select_owners_defaults()
+    assert not app.setting_vars[sl.NEVER_FAILS_ID].get()
+    app.select_default_settings()
+    assert not app.setting_vars[sl.NEVER_FAILS_ID].get()
+    settings = vp.manifest_settings(json.loads(MANIFEST.read_text(encoding="utf-8")))
+    every = vp.resolve_enabled_settings(settings, argparse.Namespace(enable_all=True, disable_all=False, enable=None,
+                                                                     disable=None))
+    assert sl.NEVER_FAILS_ID not in every and "TimeControls" in every
 
 
 def test_the_sickness_roll_is_reshaped_in_place(emu):

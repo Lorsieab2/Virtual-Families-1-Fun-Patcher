@@ -431,7 +431,7 @@
     {
       "id": "CheatUpgrades",
       "label": "Cheat Upgrades",
-      "description": "Adds the Upgrades button's cheat pages: money, food, interest rate, villager cheats (health, cures, happiness, energy, fed, Add Running Like, Set Age to 18, appearance), store price multipliers, achievements and collections, house and yard mess, time controls (pause; Slow, Normal and Fast as in Virtual Villagers, plus 5x and 10x), and the Family page (same-sex marriage, candidate reroll, divorce, pregnancy one-shots, spawn child in house, spawn outside child in house, Adopt New Person after a game over, Evict Family), and the Story / Cheat Upgrades page: buttons to the story pages (Pick an Event, Roll the Dice, Revive a Family Member, Family, Services, money and food, Villager Cheats) and one family member's exact age (0 to 100,000,000 years), health (1-100), happiness, energy (0-100) and Fed (0-99); a grown-up made a child, a child made older than 18 or an age past the game's oldest asks \"do this at your own risk\" first. **Force Successful Pregnancy, the Clothing and Hairstyles page and Anti-Spam Software Ownership also need Free and Guaranteed Cheats.**",
+      "description": "Adds the Upgrades button's cheat pages: money, food, interest rate, villager cheats (health, cures, happiness, energy, fed, Add Running Like, Set Age to 18, appearance), store price multipliers, achievements and collections, house and yard mess, and the Family page (same-sex marriage, candidate reroll, divorce, pregnancy one-shots, spawn child in house, spawn outside child in house, Adopt New Person after a game over, Evict Family), and the Story / Cheat Upgrades page: buttons to the story pages (Pick an Event, Roll the Dice, Revive a Family Member, Family, Services, money and food, Villager Cheats) and one family member's exact age (0 to 100,000,000 years), health (1-100), happiness, energy (0-100) and Fed (0-99); a grown-up made a child, a child made older than 18 or an age past the game's oldest asks \"do this at your own risk\" first. **Force Successful Pregnancy, the Clothing and Hairstyles page and Anti-Spam Software Ownership also need Free and Guaranteed Cheats.**",
       "default": false,
       "category": "optional"
     },
@@ -445,7 +445,14 @@
     {
       "id": "FreeAndGuaranteedCheats",
       "label": "Free and Guaranteed Cheats",
-      "description": "Cheats that give something for nothing or never fail: Force Successful Pregnancy (Family page), the Clothing and Hairstyles page (gives any outfit or hairstyle free), Anti-Spam Software Ownership (Store Cheats), the Flea Market's Get for free, and every paid item free: the Services page (Time Warp, Adoption Services, Boarding School, Systematic Desensitization, Psychotherapy, Higher Learning Classes, Advanced Career Training, Career Change), Roll the Dice and Pick an Event. While it is off their buttons are hidden and the paid items cost their prices. **Each one also needs its own page: Cheat Upgrades for Force Successful Pregnancy, Clothing and Hairstyles and Anti-Spam; Flea Market for Get for free; Add visible mobile version purchases for the Services page; Roll the Dice and Pick an Event for themselves.**",
+      "description": "Cheats that give something for nothing or never fail: Force Successful Pregnancy (Family page), the Clothing and Hairstyles page (gives any outfit or hairstyle free), Anti-Spam Software Ownership (Store Cheats), the Flea Market's Get for free, and every paid item free: the Services page (Time Warp, Adoption Services, Boarding School, Systematic Desensitization, Psychotherapy, Higher Learning Classes, Advanced Career Training, Career Change), Time Controls' Time Warp, Roll the Dice and Pick an Event. While it is off their buttons are hidden and the paid items cost their prices. **Each one also needs its own page: Cheat Upgrades for Force Successful Pregnancy, Clothing and Hairstyles and Anti-Spam; Flea Market for Get for free; Add visible mobile version purchases for the Services page; Time Controls for its Time Warp; Roll the Dice and Pick an Event for themselves.**",
+      "default": false,
+      "category": "optional"
+    },
+    {
+      "id": "LearningSkillsNeverFails",
+      "label": "Learning Skills Never Fails",
+      "description": "Every work session a family member does at their career succeeds, at every career level (the game's own chance is 56% for a Beginner up to 100% for a Master), so the career progress and the pay for a successful session come every time: the Virtual Villagers Fun Patcher's Learning Skills Never Fails, for Virtual Families 1's one skill, the career. How much a success brings stays the game's own; the Career Progress Speed and Salary sliders still apply. It wins over the 0.1-10x Skill/Career Practice Success slider: while it is ticked that slider's number is not used. Off by default; Select All Patches and Owner's Defaults leave it off, as in the Virtual Villagers Fun Patcher: tick it yourself. Nothing in a save is changed. Not yet tested in a running game. **Needs no other patch.**",
       "default": false,
       "category": "optional"
     },
@@ -453,6 +460,13 @@
       "id": "StoreRefreshKey",
       "label": "R Refreshes the Store",
       "description": "Pressing R (small r or capital R) in the store redraws its Flea Market, the six random items (the game's code calls them the specials), and the random Male Outfit and Female Outfit pictures, every time it is pressed. The original game has the same hidden key, a small r only, and only once more than 1 hour of real time has passed since the last draw. The game's own draw is used, so the items and clothes follow the game's own odds, and the wait for the next automatic draw starts over, as after the original key. Nothing else changes: the half-price grocery, the store's other items and prices, and every outfit already bought (it keeps its picture) stay as they are. R does nothing on any other screen, and nothing in the Upgrades menu's Flea Market page, which already lists every tray item at once.",
+      "default": true,
+      "category": "optional"
+    },
+    {
+      "id": "TimeControls",
+      "label": "Time Controls",
+      "description": "Adds Time Controls to the Upgrades button's menu in the store (Time Controls: pause, speed...): a window to pause and resume the game, choose Slow, Normal or Fast (the game's own speeds, the same three the Virtual Villagers games offer) or the extra 5x and 10x, and fast-forward everyone at home by three years with Time Warp (birthdays, leaving home and old age all still happen normally). Time Warp costs the same as the store's Time Warp on the Services page ($2,000, times the Prices slider; Virtual Families 2's price); a family that cannot afford it is told so and nothing changes. With Free and Guaranteed Cheats ticked it is free. The chosen speed is never saved: a saved family always comes back at normal speed, so a family saved at 10x does not age years while the game is closed. As in the Virtual Families 2 patcher it is a patch of its own, on by default, not a cheat (it was part of Cheat Upgrades before). Unticked, the menu's Time Controls button is greyed out. **Needs no other patch.**",
       "default": true,
       "category": "optional"
     },

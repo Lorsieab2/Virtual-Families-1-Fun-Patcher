@@ -98,7 +98,9 @@ EXPERIMENTAL_WARNING = patcher.EXPERIMENTAL_WARNING
 # The settings the Owner's Defaults button leaves OFF, by exact id. The owner (2026-11-01): "I usually enable
 # everything except the 28-child patch" -- every other setting is ticked, the cheats included.
 # Content Filters stays off there too: the Virtual Villagers Fun Patcher's filters are off everywhere.
-OWNERS_DEFAULT_OFF_SETTING_IDS = frozenset({"UpTo28Children", "UseUnicodeFont", "ContentFilters"})
+# Learning Skills Never Fails stays off there too, as in the Virtual Villagers Fun Patcher (the owner, 2026-12-03).
+OWNERS_DEFAULT_OFF_SETTING_IDS = frozenset({"UpTo28Children", "UseUnicodeFont", "ContentFilters",
+                                            sliders.NEVER_FAILS_ID})
 # Of two settings that cannot be on together, the one Owner's Defaults ticks (the owner, 2026-11-01, changing #55:
 # Render Unicode with In-Game Fonts on, Use Unicode Font off).
 OWNERS_DEFAULT_PREFERRED_IDS = frozenset({"RenderUnicodeInGameFonts"})
@@ -1194,6 +1196,11 @@ class VF1PatcherGUI:
                     self._markup_label(self.settings_inner, f"**{EXPERIMENTAL_WARNING}**").grid(
                         row=row, column=0, sticky="ew", pady=(0, 4))
                     row += 1
+                if _key == sliders.CATEGORY:
+                    # The Difficulty presets, under the Difficulty Sliders' heading, above the first slider row.
+                    self._difficulty_presets_line(self.settings_inner).grid(row=row, column=0, sticky="w",
+                                                                            pady=(0, 4))
+                    row += 1
                 for setting in category_settings:
                     var = tk.BooleanVar(value=setting.default)
                     self.setting_vars[setting.id] = var
@@ -1384,7 +1391,8 @@ class VF1PatcherGUI:
         # too, as in the Virtual Villagers Fun Patcher: Owner's Defaults or the player's own tick turns them on.
         with self._bulk_setting_change():
             for setting_id, var in self.setting_vars.items():
-                var.set(not self.settings[setting_id].experimental and setting_id not in sliders.BY_ID)
+                var.set(not self.settings[setting_id].experimental and setting_id not in sliders.BY_ID
+                        and setting_id != sliders.NEVER_FAILS_ID)
 
     def select_owners_defaults(self) -> None:
         """Owner's Defaults: the owner's own choice, every patch except OWNERS_DEFAULT_OFF_SETTING_IDS; of two patches
@@ -1397,6 +1405,33 @@ class VF1PatcherGUI:
         for slider in sliders.SLIDERS:
             self.slider_vars[slider.key].set(slider.owners_default)
         self._save_slider_values()
+
+    def select_difficulty_preset(self, name: str) -> None:
+        """Easy, Normal or Hard: all ten Difficulty Sliders set to the preset's numbers (saved at once, as the
+        Settings... windows save them); a slider at its normal number is unticked, any other ticked. Normal is the
+        normal game, with every slider unticked. Owner's Defaults is separate and is not changed."""
+        numbers = sliders.preset_numbers(name)
+        ticks = sliders.preset_ticks(name)
+        with self._bulk_setting_change():
+            for setting_id in sliders.BY_ID:
+                var = self.setting_vars.get(setting_id)
+                if var is not None:
+                    var.set(setting_id in ticks)
+        for setting_id, value in numbers.items():
+            self.slider_vars[sliders.BY_ID[setting_id].key].set(value)
+        self._save_slider_values()
+
+    def _difficulty_presets_line(self, parent: tk.Widget) -> ttk.Frame:
+        """"Difficulty:" with Easy, Normal and Hard buttons and their "?" (the Virtual Villagers games' three levels,
+        as the Virtual Families 2 patcher has them)."""
+        line = ttk.Frame(parent)
+        ttk.Label(line, text="Difficulty:").pack(side="left")
+        for name in sliders.PRESET_NAMES:
+            # Not a busy control: Load Manifest Settings rebuilds this line (as the rows' Settings... buttons).
+            ttk.Button(line, text=name, command=lambda name=name: self.select_difficulty_preset(name)).pack(
+                side="left", padx=(6, 0))
+        self._help_button(line, "difficulty_presets").pack(side="left", padx=(4, 0))
+        return line
 
     def clear_all_settings(self) -> None:
         """Deselect All Patches: nothing ticked."""

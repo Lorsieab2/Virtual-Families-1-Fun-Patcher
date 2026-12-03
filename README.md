@@ -27,7 +27,12 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   Ownership (also needs Free and Guaranteed Cheats).
 - **House and Yard** (Cheat Upgrades): fill the house with trash or the yard with weeds, Clean
   House, Clean Garden, trigger or fix all house malfunctions.
-- **Time Controls** (Cheat Upgrades): pause, resume, Slow, Normal, Fast, 5x and 10x speed.
+- **Time Controls** (its own patch, optional and on by default, as in the Virtual Families 2 patcher; it was part of
+  Cheat Upgrades before): pause, resume, Slow, Normal, Fast, 5x and 10x speed, and Time Warp at the store's Time Warp
+  price ($2,000 x the Prices slider; free with Free and Guaranteed Cheats). The speed is never saved.
+- **Learning Skills Never Fails** (optional, off by default; Select All Patches and Owner's Defaults leave it off, as in
+  the Virtual Villagers Fun Patcher): every career work session succeeds, at every level. It wins over the
+  Skill/Career Practice Success slider.
 - **Special Upgrades** (on by default): VF2-style purchases (Brokerage Account, Food Club,
   Health Plan, Lucky Rock) plus a Maid and a Gardener who keep the house and
   yard clean. Each asks for confirmation and shows a "Purchased" message;
@@ -142,12 +147,12 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 - **Counters** on the menu: Generation and Oldest Villager.
 
 **Presets** (as in the Virtual Villagers Fun Patcher, each with a "?" guide):
-**Select All Patches** ticks every setting except the Experimental ones and the
-Difficulty Sliders (as `--enable-all`);
+**Select All Patches** ticks every setting except the Experimental ones, the
+Difficulty Sliders and Learning Skills Never Fails (as `--enable-all`);
 **Default Patches** ticks the defaults (every setting except Cheat Upgrades,
 Flea Market, Free and Guaranteed Cheats, Up to 28 Children, Content Filters,
 Content Notes and the Difficulty Sliders); **Owner's Defaults** ticks every
-setting except Up to 28 Children, Content Filters,
+setting except Up to 28 Children, Content Filters, Learning Skills Never Fails,
 and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
 Patches** unticks everything. **Patch Selection Settings...** opens a window
 with a search box and one checkbox per patch: tick some and press **Tick
@@ -162,8 +167,12 @@ Creator of the Patcher"
 **Difficulty Sliders** (their own blue section of the patch list, as in the Virtual Villagers Fun Patcher): ten rows,
 each off by default, each with a **Settings...** button beside its "?" that opens its own window with a track and a
 number box. The numbers go from 0.1x to 10x in tenths, 1x the normal game; as in the Virtual Villagers patcher the
-label reads -10 to 10 (10 is 10 times, -2 half, -10 a tenth). The bank's rate is a whole percent, 1% to 11%. There is
-no Easy/Normal/Hard preset. Each slider multiplies on top of the game's own effects and the cheats and items (Health
+label reads -10 to 10 (10 is 10 times, -2 half, -10 a tenth). The bank's rate is a whole percent, 1% to 11%.
+**Difficulty: Easy / Normal / Hard** (above the sliders, with its "?") sets all ten at once and ticks the ones it moves
+from 1x (or 10%); Normal is the normal game with every slider unticked; Owner's Defaults is separate. The numbers
+(`vf1_sliders.PRESETS`, the same as the Virtual Families 2 patcher's) are proposed and wait for the owner's approval:
+Easy 0.5x prices, sickness and food eaten, 2x career progress, salary, food gained and practice success, 11% interest;
+Hard the other way (2x / 0.5x, 5% interest); age speed and event frequency 1x in both. Each slider multiplies on top of the game's own effects and the cheats and items (Health
 Plan, Food Club, the Store Cheats' prices, the Lucky Rock, the Brokerage Account): it never replaces or blocks them.
 The game's random numbers are drawn exactly as often as in the normal game (a slider's fractions come from
 `vf1fun.dll`'s own numbers), and at 1x a slider changes nothing. The numbers are written in

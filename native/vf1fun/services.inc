@@ -147,6 +147,10 @@ static const wchar_t *BuyService(int item, int who) {
     return 0;
 }
 
+// Time Controls' Time Warp (pages.inc): the same item at the same price, bought the same way.
+static int TimeControlsWarpPrice() { return ServicePrice(SV_TIME_WARP, -1); }
+static const wchar_t *TimeControlsWarp() { return BuyService(SV_TIME_WARP, -1); }
+
 // ---- the page
 enum { ID_SV_MONEY = 580, ID_SV_WHO, ID_SV_LIST, ID_SV_DESC, ID_SV_BUY };
 

@@ -692,8 +692,10 @@ def resolve_enabled_settings(settings: dict[str, PatchSetting], args: argparse.N
     if getattr(args, "enable_all", False):
         # Every setting except the experimental ones and the Difficulty Sliders (as Select All Patches, and the Virtual
         # Villagers Fun Patcher's Select All), which only --enable turns on.
+        # Learning Skills Never Fails too (the Virtual Villagers Fun Patcher's rule: tick it yourself).
         enabled = {setting_id for setting_id, setting in settings.items()
-                   if not setting.experimental and (setting.category or "").lower() != vf1_sliders.CATEGORY}
+                   if not setting.experimental and (setting.category or "").lower() != vf1_sliders.CATEGORY
+                   and setting_id != vf1_sliders.NEVER_FAILS_ID}
     enable = split_cli_ids(getattr(args, "enable", None), "--enable")
     disable = split_cli_ids(getattr(args, "disable", None), "--disable")
     unknown = sorted({s for s in enable + disable if s not in settings})
@@ -1903,11 +1905,13 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Defaults tick it. Its Preferred skin tone (in its Settings... window) is written to",
         "  settings.ini [SkinTones] PreferredTone (0 no preference, 1..10). Its \"?\" picture of the ten tones is",
         "  made from the chosen game folder's own pictures when it is shown; no game picture ships.",
-        "- Presets in the patcher window: Select All Patches (every setting except the Experimental ones and the",
-        "  Difficulty Sliders),",
-        "  Default Patches (the defaults below), Owner's Defaults (every setting except Up to 28 Children and",
-        "  Use Unicode Font; Render Unicode with In-Game Fonts is on) and Deselect All Patches (none). Patch",
-        "  Selection Settings ticks or unticks chosen settings by name.",
+        "- Presets in the patcher window: Select All Patches (every setting except the Experimental ones, the",
+        "  Difficulty Sliders and Learning Skills Never Fails),",
+        "  Default Patches (the defaults below), Owner's Defaults (every setting except Up to 28 Children,",
+        "  Use Unicode Font, Content Filters and Learning Skills Never Fails; Render Unicode with In-Game Fonts is",
+        "  on) and Deselect All Patches (none). Patch Selection Settings ticks or unticks chosen settings by name.",
+        "- Difficulty: Easy, Normal or Hard (above the Difficulty Sliders) sets all ten sliders at once and ticks",
+        "  the ones it moves from 1x (or 10%); Normal is the normal game, every slider unticked.",
         "- Difficulty Sliders (blue): one row per slider, off by default. Owner's Defaults ticks every one and sets",
         "  its number: " + "; ".join(f"{s.name} {vf1_sliders.plain_label(s, s.owners_default)}"
                                      for s in vf1_sliders.SLIDERS) + ".",
