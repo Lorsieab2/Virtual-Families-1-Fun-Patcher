@@ -149,5 +149,5 @@ def test_every_random_event_can_happen_skips_ages_and_needs_but_the_tv():
     assert startup.index("ReadEveryEventCanHappen();") < startup.index("InstallMoreEvents();")
     manifest = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
     row = next(s for s in manifest["settings"] if s["id"] == "EveryEventCanHappen")
-    assert "added events of More Events" in row["description"] and "TV Night still needs a TV" in row["description"]
+    assert "added events of More Events" in row["description"] and "except TV Night's TV" in row["description"]
     assert "30 to 50% chance is unchanged" in row["description"]
