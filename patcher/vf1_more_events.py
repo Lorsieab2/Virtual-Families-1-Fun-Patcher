@@ -553,6 +553,7 @@ Games: VF1, VF2
 Kind: Popup
 Who: anyone
 Needs: night
+Content: F26
 Text: The yard is full of fireflies tonight. Everyone goes outside to watch them blink on and off over the grass.
 Group: yard
 Happiness: +5 everyone

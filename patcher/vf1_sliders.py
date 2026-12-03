@@ -174,7 +174,7 @@ BY_KEY = {slider.key: slider for slider in SLIDERS}
 NEVER_FAILS_ID = "LearningSkillsNeverFails"
 
 # The Difficulty presets (the owner, 2026-12-03: Easy / Normal / Hard, the Virtual Villagers games' three levels; the
-# numbers are PROPOSED and the owner approves them before release; the same as the Virtual Families 2 patcher's). Each
+# owner approved these numbers on 2026-12-03; the same as the Virtual Families 2 patcher's). Each
 # sets all ten sliders at once: a slider at its normal number (1x, or the game's own 10%) is unticked, any other is
 # ticked. Normal is the normal game. Owner's Defaults is separate and unchanged.
 PRESET_NAMES = ("Easy", "Normal", "Hard")
