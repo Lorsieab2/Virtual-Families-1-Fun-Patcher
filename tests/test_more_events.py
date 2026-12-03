@@ -30,7 +30,9 @@ def test_every_event_parses_and_vf1_builds_38():
 
 
 def test_the_generated_table_is_fresh():
-    assert (NATIVE / "more_events_data.inc").read_bytes() == gen_more_events.render(), \
+    # line ends follow the checkout (core.autocrlf), so compare the text, not the bytes
+    assert (NATIVE / "more_events_data.inc").read_bytes().replace(b"\r\n", b"\n") == \
+        gen_more_events.render().replace(b"\r\n", b"\n"), \
         "run python tools/gen_more_events.py"
 
 

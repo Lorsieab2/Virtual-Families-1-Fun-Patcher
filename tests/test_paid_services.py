@@ -106,6 +106,13 @@ def test_the_service_cheats_are_gone_from_the_cheat_pages():
         assert gone not in CPP, gone
     assert "ID_TC_WARP, L\"Time Warp" not in PAGES and "TimeWarp();" not in PAGES
     assert "TimeWarp(); return 0;" in SERVICES
+    # Time Controls (its own patch since 2026-12-03, as in the Virtual Families 2 patcher) sells the same Time Warp at
+    # the same price, through the Services page's own purchase: never a free cheat.
+    assert "static int TimeControlsWarpPrice() { return ServicePrice(SV_TIME_WARP, -1); }" in SERVICES
+    assert "static const wchar_t *TimeControlsWarp() { return BuyService(SV_TIME_WARP, -1); }" in SERVICES
+    assert "case ID_TC_WARP: TimeControlsWarpClicked(dlg); break;" in PAGES
+    assert 'EnableWindow(GetDlgItem(dlg, ID_UP_TIME), SettingOn(L"TimeControls", true));' in CPP
+    assert 'EnableWindow(GetDlgItem(dlg, ID_UP_TIME), SettingOn(L"CheatUpgrades", true));' not in CPP
 
 
 def test_buttons_that_add_or_remove_a_person_say_how():

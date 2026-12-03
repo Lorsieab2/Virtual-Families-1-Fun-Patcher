@@ -117,7 +117,14 @@ static void __fastcall SliderSalaryPay(void *money, void *, float amount, bool e
 // UpdateDisease's "does a healthy villager fall ill" roll, GetRandom(1000) < 10 (25 with a sick housemate) at 0x490796.
 static int __cdecl SliderSicknessRoll(int n) { return SliderRollLow(GetRandom(n), gSliderSickness); }
 // The career work roll 0x48F050, GetRandom(160) < 10 x level + 90 (0x48F060).
-static int __cdecl SliderPracticeRoll(int n) { return SliderRollLow(GetRandom(n), gSliderPractice); }
+// Learning Skills Never Fails (its own patch, the Virtual Villagers patcher's name; the owner, 2026-12-03) wins over
+// the slider: the roll is still made (the game's rand is called as often as ever) and always passes (0 < 10 x level
+// + 90 at every level).
+static bool gPracticeNeverFails;
+static int __cdecl SliderPracticeRoll(int n) {
+    int roll = SliderRollLow(GetRandom(n), gSliderPractice);
+    return gPracticeNeverFails ? 0 : roll;
+}
 // CCollectableItem::Update's spawn roll, GetRandom(6600) < 3 (3300 with the Lucky Rock), every frame (0x414DF9).
 static int __cdecl SliderCollectibleRoll(int n) { return SliderRollLow(GetRandom(n), gSliderEvents); }
 // AllVillagersTimeflowUpkeep's age step (0x489E91): the units the real time gave, x the Age Timer Speed slider. The
@@ -200,6 +207,7 @@ static void ReadDifficultySliders() {
     gSliderFoodGain = SliderTenths(L"FoodGainMultiplier", L"FoodGain");
     gSliderAgeSpeed = SliderTenths(L"AgeSpeedMultiplier", L"AgeSpeed");
     gSliderPractice = SliderTenths(L"PracticeSuccessMultiplier", L"PracticeSuccess");
+    gPracticeNeverFails = SettingOn(L"LearningSkillsNeverFails", false);
     gSliderEvents = SliderTenths(L"EventFrequencyMultiplier", L"EventFrequency");
     gSliderInterest = 0;
     if (SettingOn(L"BankInterestRate", false)) {
@@ -228,7 +236,7 @@ static void InstallSliderSites() {
         static const SliderCall c[] = { { 0x48BDD4, 0xE8, 0x422740 }, { 0x48F657, 0xE8, 0x422740 } };
         SliderRetarget(c, 2, (void *)&SliderSalaryPay);
     }
-    if (gSliderPractice != kSliderOne) {
+    if (gSliderPractice != kSliderOne || gPracticeNeverFails) {
         static const SliderCall c[] = { { 0x48F060, 0xE8, 0x403650 } };
         SliderRetarget(c, 1, (void *)&SliderPracticeRoll);
     }

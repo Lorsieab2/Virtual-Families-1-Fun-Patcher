@@ -406,10 +406,17 @@ static void FsCountRecord(FsCounts &c, const char *kind, const char *when, const
     }
     if (FsEq(kind, "Divorce")) { ++c.divorces; return; }
     if (FsEq(kind, "Arrived")) {
-        ++c.arrived;
+        // Before 2026-12-03 Revive a Family Member wrote an "Arrived" record ("How: Revived (Revive a Family
+        // Member)"); it now writes "Revived", as Virtual Families 1 does. An old one is a revival, not one who joined.
         bool how = false;
-        while (FsLineAt(p, line, sizeof(line))) if (FsStarts(line, "  How: ")) { c.arrivedHow.Add(line + 7); how = true; break; }
-        if (!how) c.arrivedHow.Add("(not said)");
+        while (FsLineAt(p, line, sizeof(line))) if (FsStarts(line, "  How: ")) {
+            if (FsStarts(line + 7, "Revived")) { ++c.revived; return; }
+            ++c.arrived;
+            c.arrivedHow.Add(line + 7);
+            how = true;
+            break;
+        }
+        if (!how) { ++c.arrived; c.arrivedHow.Add("(not said)"); }
         return;
     }
     if (FsEq(kind, "Left Home")) {
@@ -596,7 +603,7 @@ static unsigned FsStatisticsText(char *buf, unsigned cap, const FsLive &live, co
     FsSubs(t, c.causes);
     if (c.deaths) t.S("Oldest age at death: ").U((unsigned)c.oldestDeath).S(" (").S(c.oldestDeathName).S(")").NL();
     else t.S("Oldest age at death: (no deaths)").NL();
-    if (live.game == 1) FsRow(t, "Family members revived", c.revived);
+    FsRow(t, "Family members revived", c.revived);         // Revive a Family Member: both games
     if (live.game == 2) FsRow(t, "Family members renamed", c.renamed);
     FsRow(t, "Random Events", c.events);
     FsSub(t, "Email Events", c.email);

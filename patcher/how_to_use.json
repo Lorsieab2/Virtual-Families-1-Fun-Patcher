@@ -60,7 +60,7 @@
     {
       "ids": ["CheatUpgrades"],
       "guide": [
-        "Adds cheat pages to the Upgrades button in the store: money, food, the bank's interest rate, villager cheats, store prices, achievements, house and yard mess, time controls and the Family page.",
+        "Adds cheat pages to the Upgrades button in the store: money, food, the bank's interest rate, villager cheats, store prices, achievements, house and yard mess and the Family page.",
         "Click Upgrades next to Done in the store, then pick a page. Every cheat button asks you to confirm.",
         "Force Successful Pregnancy, Clothing and Hairstyles and Anti-Spam also need Free and Guaranteed Cheats.",
         "Story / Cheat Upgrades sets one family member's exact age, health, happiness, energy and Fed.",
@@ -80,9 +80,19 @@
       "ids": ["FreeAndGuaranteedCheats"],
       "guide": [
         "The cheats that give something for nothing or never fail: Force Successful Pregnancy, the Clothing and Hairstyles page, Anti-Spam Software Ownership and the Flea Market's Get for free.",
-        "It also makes every paid item free: the Services page, Roll the Dice and Pick an Event.",
-        "Each button also needs its own page: Cheat Upgrades, Flea Market, Special Upgrades, Roll the Dice or Pick an Event.",
+        "It also makes every paid item free: the Services page, Time Controls' Time Warp, Roll the Dice and Pick an Event.",
+        "Each button also needs its own page: Cheat Upgrades, Flea Market, Special Upgrades, Time Controls, Roll the Dice or Pick an Event.",
         "Off by default: without it those buttons are hidden and the paid items cost their prices."
+      ]
+    },
+    {
+      "ids": ["LearningSkillsNeverFails"],
+      "guide": [
+        "Every time a family member works at their career, the work succeeds, so careers grow faster: the Virtual Villagers patcher's Learning Skills Never Fails.",
+        "Nothing to click: tick it, patch, and play as usual.",
+        "How much a success brings stays the game's own; the Career Progress Speed and Salary sliders still count.",
+        "It wins over the Skill/Career Practice Success slider: while it is ticked, that slider's number is not used.",
+        "Off in Default Patches, Select All Patches and Owner's Defaults: tick it yourself if you want it. Not yet tested in a running game."
       ]
     },
     {
@@ -92,6 +102,16 @@
         "It works every time you press it. The original game has the same key, but only once an hour.",
         "The half-price grocery, the other items and prices, and any outfit you already bought stay as they are.",
         "R does nothing anywhere else. On by default, with or without the Flea Market page."
+      ]
+    },
+    {
+      "ids": ["TimeControls"],
+      "guide": [
+        "In the store, click Upgrades, then Time Controls: pause and resume the game, or choose Slow, Normal or Fast (the game's own speeds), 5x or 10x.",
+        "Time Warp moves everyone at home three years on: birthdays, leaving home and old age still happen as usual.",
+        "Time Warp costs the store's Time Warp price ($2,000, times the Prices slider); a family that cannot afford it is told so. Free with Free and Guaranteed Cheats.",
+        "The speed you pick is never saved: a family always comes back at normal speed.",
+        "On by default, and not a cheat, as in the Virtual Families 2 patcher. Not yet tested in a running game."
       ]
     },
     {
@@ -476,7 +496,7 @@
       "section": "Patching",
       "title": "Select All Patches",
       "guide": [
-        "Ticks every patch except the Experimental ones and the Difficulty Sliders, which you tick yourself.",
+        "Ticks every patch except the Experimental ones, the Difficulty Sliders and Learning Skills Never Fails, which you tick yourself.",
         "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats.",
         "Click Enable/Disable Patches afterwards to apply it."
       ]
@@ -497,7 +517,7 @@
         "Get ready to backup saves and double-collect collectibles a lot. I hope you have a good understanding of the game's mechanics. You will need them to survive. -Lorsieab2, the Creator of the Patcher",
         "Ticks the patcher owner's own choice: every patch except Up to 28 Children and Use Unicode Font (Render Unicode with In-Game Fonts is ticked instead).",
         "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats, so every cheat is on and every paid item is free.",
-        "It ticks every Difficulty Slider too: 2x prices, sickness and food eaten, half salaries, a 1% bank rate, the rest 1x.",
+        "It ticks every Difficulty Slider too: 2x prices, sickness and food eaten, half salaries, a 1% bank rate, the rest 1x. Learning Skills Never Fails stays off.",
         "Click Enable/Disable Patches afterwards to apply it."
       ],
       "warning": "This setting modifies the game to be generally harder, more expanded and different from the vanilla games. AKA: the preferred way the patcher creator likes to play. Not recommended for new players!"
@@ -738,6 +758,17 @@
         "Export... saves each one picked; Delete... asks once (No does nothing) and moves them to the Recycle Bin.",
         "Download from GitHub... adds translations from GitHub.",
         "Share on GitHub... asks first (No does nothing) and needs a GitHub account and a credit name you type. Email addresses are never saved and are rejected from translation files."
+      ]
+    },
+    "difficulty_presets": {
+      "section": "Patching",
+      "title": "Difficulty: Easy, Normal, Hard",
+      "guide": [
+        "Sets all ten Difficulty Sliders at once. Easy: cheaper prices, less sickness, less food eaten, more pay and more food. Hard: the other way round.",
+        "Normal is the normal game: every slider back to 1 (the bank to the game's own 10%) and every slider row unticked.",
+        "A slider row is ticked when the level moves its number, and unticked when it leaves it at 1. Open a row's Settings... to see or change its number.",
+        "Owner's Defaults is separate: these buttons never change it, and it never changes them.",
+        "The numbers are saved at once and used the next time you click Enable/Disable Patches."
       ]
     },
     "skin_tone_preference": {

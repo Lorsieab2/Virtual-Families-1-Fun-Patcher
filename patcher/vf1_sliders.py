@@ -169,6 +169,38 @@ SLIDERS = (
 BY_ID = {slider.setting_id: slider for slider in SLIDERS}
 BY_KEY = {slider.key: slider for slider in SLIDERS}
 
+# Learning Skills Never Fails (the owner, 2026-12-03: its own row, the Virtual Villagers Fun Patcher's name; off by
+# default and in Select All Patches and Owner's Defaults). It wins over the Skill/Career Practice Success slider.
+NEVER_FAILS_ID = "LearningSkillsNeverFails"
+
+# The Difficulty presets (the owner, 2026-12-03: Easy / Normal / Hard, the Virtual Villagers games' three levels; the
+# numbers are PROPOSED and the owner approves them before release; the same as the Virtual Families 2 patcher's). Each
+# sets all ten sliders at once: a slider at its normal number (1x, or the game's own 10%) is unticked, any other is
+# ticked. Normal is the normal game. Owner's Defaults is separate and unchanged.
+PRESET_NAMES = ("Easy", "Normal", "Hard")
+PRESETS: dict[str, dict[str, int | float]] = {
+    "Easy": {"PricesMultiplier": 0.5, "SicknessMultiplier": 0.5, "FoodEatenMultiplier": 0.5,
+             "CareerProgressMultiplier": 2, "SalaryMultiplier": 2, "BankInterestRate": 11, "FoodGainMultiplier": 2,
+             "AgeSpeedMultiplier": 1, "PracticeSuccessMultiplier": 2, "EventFrequencyMultiplier": 1},
+    "Normal": {"PricesMultiplier": 1, "SicknessMultiplier": 1, "FoodEatenMultiplier": 1,
+               "CareerProgressMultiplier": 1, "SalaryMultiplier": 1, "BankInterestRate": 10, "FoodGainMultiplier": 1,
+               "AgeSpeedMultiplier": 1, "PracticeSuccessMultiplier": 1, "EventFrequencyMultiplier": 1},
+    "Hard": {"PricesMultiplier": 2, "SicknessMultiplier": 2, "FoodEatenMultiplier": 2,
+             "CareerProgressMultiplier": 0.5, "SalaryMultiplier": 0.5, "BankInterestRate": 5, "FoodGainMultiplier": 0.5,
+             "AgeSpeedMultiplier": 1, "PracticeSuccessMultiplier": 0.5, "EventFrequencyMultiplier": 1},
+}
+
+
+def preset_numbers(name: str) -> dict[str, int | float]:
+    """The ten numbers a preset gives, by setting id (KeyError for an unknown preset)."""
+    return dict(PRESETS[name])
+
+
+def preset_ticks(name: str) -> set[str]:
+    """The slider rows a preset ticks: those whose number is not the slider's normal one."""
+    numbers = PRESETS[name]
+    return {slider.setting_id for slider in SLIDERS if numbers[slider.setting_id] != slider.default}
+
 
 def slider_text(slider: Slider, value) -> str:
     """The number settings.ini holds for `slider` at `value` ("2", "0.5"; the bank's rate "1")."""

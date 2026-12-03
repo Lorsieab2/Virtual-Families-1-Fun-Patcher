@@ -28,6 +28,7 @@ CONTROLS = {
     "restore_backup", "check_for_updates", "back_up_saves", "restore_saves",
     "rename_family", "copy_player_slot", "game_speed", "game_mechanics", "family_tree", "picture_maker",
     "game_text", "unicode_font", "translations", "revive_backfill", "last_names", "skin_tone_preference", "how_to_use",
+    "difficulty_presets",
     "skin_tones_window", "sharp_picture_fit",
 }
 
@@ -170,8 +171,9 @@ def labels(window):
 
 def test_every_control_guide_has_a_question_mark_in_the_window(app):
     # Skin Tones' Preferred skin tone is in that patch's Settings... window, and Sharp Full Screen Picture (4K Filter)'s
-    # Black bars or stretch in its Settings window: each "?" comes with its window
-    assert app.help_keys == CONTROLS - {"skin_tone_preference", "sharp_picture_fit"}
+    # Black bars or stretch in its Settings window: each "?" comes with its window. The Difficulty presets' line is above
+    # the Difficulty Sliders' rows: its "?" comes with the manifest's patches.
+    assert app.help_keys == CONTROLS - {"skin_tone_preference", "sharp_picture_fit", "difficulty_presets"}
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
     assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == CONTROLS - {"skin_tone_preference",
