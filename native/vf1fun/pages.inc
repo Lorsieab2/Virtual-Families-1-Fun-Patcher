@@ -302,11 +302,41 @@ enum { ID_TC_STATUS = 560, ID_TC_PAUSE, ID_TC_RESUME, ID_TC_NORMAL, ID_TC_X2, ID
 // its own catch-up cap (0x5CF8 / 0x7918 / 0x9538 seconds). 5x and 10x stay as extra choices.
 static const int kSpeedSlow = 20;
 
+static int TimeControlsWarpPrice();                        // services.inc: the Services page's Time Warp price
+static const wchar_t *TimeControlsWarp();                  // services.inc: buys it (0 when done, else the reason)
+
 static void RefreshTime(HWND dlg) {
     wchar_t s[128];
     const wchar_t *speed = gWantedSpeed == kSpeedSlow ? TR(L"slow") : gWantedSpeed == 5 ? TR(L"fast (2x)") : gWantedSpeed == 2 ? L"5x" : gWantedSpeed == 1 ? L"10x" : TR(L"normal");
     swprintf(s, 128, TR(L"%s. Speed: %s."), GamePaused() ? TR(L"Paused") : TR(L"Running"), speed);
     SetDlgItemTextW(dlg, ID_TC_STATUS, s);
+    int price = TimeControlsWarpPrice();
+    wchar_t cost[32];
+    if (price) swprintf(cost, 32, L"$%d", price);
+    else swprintf(cost, 32, L"%s", TR(L"free"));
+    swprintf(s, 128, TR(L"Time Warp: +3 years (%s)"), cost);
+    SetDlgItemTextW(dlg, ID_TC_WARP, s);
+}
+
+// Time Warp, as the Virtual Families 2 patcher's Time Controls has it: the store's Time Warp at its price (the Services
+// page's: $2,000 x the Prices slider; free with Free and Guaranteed Cheats), asked first; a family that cannot afford
+// it is told so and nothing changes.
+static void TimeControlsWarpClicked(HWND dlg) {
+    int price = TimeControlsWarpPrice();
+    wchar_t s[300];
+    if (price && CurrentMoney() < price) {
+        swprintf(s, 300, TR(L"The Time Warp costs $%d, the same as the store's Time Warp. Your family has $%.0f, which "
+                            L"is not enough. Nothing was changed."), price, CurrentMoney());
+        Message(dlg, s);
+        return;
+    }
+    if (price) swprintf(s, 300, TR(L"Everyone at home ages at once, with every normal rule: birthdays, leaving home, and "
+                                   L"old age. It costs $%d, the store's Time Warp price. Continue?"), price);
+    else swprintf(s, 300, L"%s", TR(L"Everyone at home ages at once, with every normal rule: birthdays, leaving home, "
+                                    L"and old age. It is free: Free and Guaranteed Cheats is on. Continue?"));
+    if (!Confirm(dlg, s)) return;
+    const wchar_t *why = TimeControlsWarp();
+    Message(dlg, why ? why : TR(L"Time warp completed! It's 3 years later!"));
 }
 
 static INT_PTR CALLBACK TimeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
@@ -321,7 +351,8 @@ static INT_PTR CALLBACK TimeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         case ID_TC_X2: gWantedSpeed = 5; ApplyGameSpeed(); break;
         case ID_TC_X5: gWantedSpeed = 2; ApplyGameSpeed(); break;
         case ID_TC_X10: gWantedSpeed = 1; ApplyGameSpeed(); break;
-        // Time Warp is VF2's paid Special Upgrade now, on the Services page (SpecialUpgrades), not a cheat.
+        // Time Warp is also VF2's paid Special Upgrade, on the Services page (SpecialUpgrades), at the same price.
+        case ID_TC_WARP: TimeControlsWarpClicked(dlg); break;
         case IDOK: case IDCANCEL: EndDialog(dlg, 0); return TRUE;
         }
         RefreshTime(dlg);
@@ -333,7 +364,7 @@ static INT_PTR CALLBACK TimeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
 
 static Template &TimeTemplate() {
     static Template t;
-    t.Begin(TR_N(L"Time Controls"), 250, 124);
+    t.Begin(TR_N(L"Time Controls"), 250, 146);
     t.Item(STATIC, SS_LEFT, 10, 8, 230, 12, ID_TC_STATUS, L"");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 24, 112, 16, ID_TC_PAUSE, TR_N(L"Pause"));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 128, 24, 112, 16, ID_TC_RESUME, TR_N(L"Resume"));
@@ -342,7 +373,8 @@ static Template &TimeTemplate() {
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 167, 48, 73, 16, ID_TC_X2, TR_N(L"Fast"));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 70, 112, 16, ID_TC_X5, L"5x");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 128, 70, 112, 16, ID_TC_X10, L"10x");
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 165, 100, 75, 16, IDOK, TR_N(L"Close"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 94, 230, 16, ID_TC_WARP, L"");
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 165, 122, 75, 16, IDOK, TR_N(L"Close"));
     return t;
 }
 static void ShowTime(HWND owner) { DialogBoxIndirectParamW(Module, TimeTemplate().Get(), owner, TimeProc, 0); }
