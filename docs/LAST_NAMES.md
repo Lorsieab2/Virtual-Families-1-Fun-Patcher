@@ -9,7 +9,8 @@ checks are at the end.
 | Rule | Where |
 | --- | --- |
 | The family name is the last name of everyone born into the family; the founder takes the family's name (the name typed for the family; Virtual Families 2 has none, and gives its founder one from the list) | `vf1last.cpp` GiveFamilyName; the adoption scene's candidate and accept |
-| A married-in spouse arrives with their own random last name; so does anyone else who joins (The Little Visitor, Adopt Outside Child) | `vf1last.cpp` GiveRandom; the dating scene's candidate, the Marry button, The Little Visitor's two SpawnPeep calls, `VF1Last_Give` |
+| A married-in spouse arrives with their own random last name | `vf1last.cpp` GiveRandom; the dating scene's candidate, the Marry button, `VF1Last_Give` |
+| An adopted child (The Little Visitor, Adopt Outside Child) takes the family's last name (the owner, 2026-12-03): the one a baby of the current generation's couple (the current record's two parents) would take by the same rules; when that gives none (no couple yet, or the parent the rule names has no last name), the family's name, the name typed for the family that its founder carries | `vf1_last_names.adopted_last_name`; `vf1last.cpp` GiveAdopted, BornLast; The Little Visitor's two SpawnPeep calls, `VF1Last_Give` |
 | The family's rule: From the father (the default), From the mother, 50:50, Random from ever-used names | `vf1_last_names.FAMILY_RULES`, `decide`, `child_last_name`; `vf1last.cpp` FamilyRule, Decide, GiveBorn |
 | A person's own rule (the same, or Random from the list) always wins; parents whose own rules disagree: a fair coin for each child | `vf1_last_names.OWN_RULES`, `decide`; `vf1last.cpp` OwnRule, Decide |
 | From the father / From the mother never fall back to the other parent (a named parent who is known but has no last name gives none; a father the game does not know leaves the mother's, as the Virtual Families 2 patcher's); 50:50 gives the other parent's when the one the coin picked has none | `child_last_name`; `GiveBorn` |
@@ -61,10 +62,10 @@ outside the executable) is chained. All seven, or none.
 | 0x4368C5, the adoption scene's accept | StartFamilyTree 0x481E00 (vf1fun's AdoptStartFamilyTree) | the founder whose name was typed as one word: the family's name; a new family, a family after Evict Family and Adopt New Person all come through it |
 | 0x43845F, the dating scene's candidate | SpawnPeep (vf1fun's CandidateSpawnWrapper) | a random last name |
 | 0x438337, the Marry button | CFamilyTree::UpdateParents 0x4819C0 | the spouse (the one who is not the record's first parent): a random last name when the player typed one word; their last name joins the used names |
-| 0x418812, 0x4188C2, The Little Visitor 1 / 2 | SpawnPeep | a random last name (the only Random Events that bring someone into the family) |
+| 0x418812, 0x4188C2, The Little Visitor 1 / 2 | SpawnPeep | the family's last name, as an adopted child (the only Random Events that bring someone into the family) |
 
 vf1fun.dll calls `VF1Last_Give(slot, how, a, b)` for its own people: Spawn Child (the parents' rule), Adopt Outside
-Child (random), the same-sex wedding's spouse (random). The fourth SpawnPeep caller, 0x44CAE6, makes people who are
+Child (the family's last name, as The Little Visitor), the same-sex wedding's spouse (random). The fourth SpawnPeep caller, 0x44CAE6, makes people who are
 not the family's, and gets none.
 
 A baby is already in the Family Tree when it is named: its record's name is changed with its own (the record's name
@@ -121,8 +122,9 @@ refused.
    it. Type a one-word name for the spouse first: a last name is added at the wedding.
 3. A baby (and twins): each takes the father's last name; set From the mother in the Last Names window: the next baby
    takes the mother's. Give the mother her own rule "Random from the list": each baby a different name.
-4. The Little Visitor: the child joins with a last name. Spawn Child and Adopt Outside Child (the Upgrades menu): the
-   same rules.
+4. The Little Visitor: the child joins with the family's last name (the father's by default; set From the mother: the
+   mother's). Adopt Outside Child and Adoption Services (the Upgrades menu): the same. Spawn Child: the parents' rule. A
+   married-in spouse still arrives with a random one.
 5. The Last Names window: give a living child a last name; the Family Tree screen, the Details screen and the Family
    History log show it; Restore Saves lists the "(before last names)" backup.
 6. With Render Unicode with In-Game Fonts on: a long first name plus a last name shows whole; with both Unicode

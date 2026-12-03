@@ -126,6 +126,16 @@ def test_from_the_father_and_from_the_mother_never_fall_back_to_the_other_parent
     assert ln.child_last_name("mother", "Bob Hunter", None, "Hopkins") == "Hunter"
 
 
+def test_an_adopted_child_takes_the_familys_last_name():
+    # the owner, 2026-12-03: what a child of the current couple would take, else the family's name
+    assert ln.adopted_last_name("father", "Bob Hunter", "Ann Hopkins", "Hopkins") == "Hunter"
+    assert ln.adopted_last_name("mother", "Bob Hunter", "Ann Hopkins", "Hopkins") == "Hopkins"
+    assert ln.adopted_last_name("father", "Bob", "Ann Hopkins", "Kent") == "Kent", "none by the rule: the family's"
+    assert ln.adopted_last_name("father", None, None, " Van Dyke ") == "Van Dyke", "no couple yet: the family's, whole"
+    assert ln.adopted_last_name("father", None, "Ann Quinn", "Hopkins") == "Quinn"
+    assert ln.adopted_last_name("list", "Bob", "Ann", "Kent", draw=lambda names: names[0]) == ln.POOL[0]
+
+
 def test_fifty_fifty_takes_the_other_parent_when_the_coins_has_none():
     assert ln.child_last_name("random", "Bob Hunter", "Ann Hopkins", "X", coin=coin(True)) == "Hunter"
     assert ln.child_last_name("random", "Bob Hunter", "Ann Hopkins", "X", coin=coin(False)) == "Hopkins"
@@ -462,7 +472,7 @@ def test_vf1fun_loads_it_after_up_to_28_children_and_before_the_log():
     spawn = family[family.index("static const wchar_t *SpawnChild("):family.index("static const wchar_t *AdoptOutsideChild(")]
     assert spawn.index("AddOffspring(") < spawn.index("GiveLastName(slot, LAST_BORN, a, b);") < spawn.index("LogFamilyEvent(")
     adopt = family[family.index("static const wchar_t *AdoptOutsideChild("):]
-    assert adopt.index("AddOffspring(") < adopt.index("GiveLastName(slot, LAST_ARRIVED);") < adopt.index("LogFamilyEvent(")
+    assert adopt.index("AddOffspring(") < adopt.index("GiveLastName(slot, LAST_ADOPTED);") < adopt.index("LogFamilyEvent(")
     wedding = family[family.index("static void SameGenderWedding("):]
     assert wedding.index("GiveLastName(candidate, LAST_SPOUSE);") < wedding.index("UpdateParents(FamilyTree, a, b);")
 

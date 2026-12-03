@@ -376,7 +376,7 @@ $1,000, 500 food): `t_evfx.py` -> `events_emulated.txt`. Award ranges are exact 
 |---|---|---|---|---|
 | 1 | A Secret Admirer | e-mail | none (CanFire false in the test house) | VERIFIED-E |
 | 2 / 3 | Electric Bill Correction (error / gift) | e-mail | -$5..24 / +$5..24 | VERIFIED-E |
-| 4 | Spam "Funny" | (never) | CanFire is the shared `return false`: never fires | VERIFIED-C |
+| 4 | Spam "Funny" | (never) | CanFire is the shared `return false`: never fires (its e-mail flag is that `return false` too; its award 0x417670 is 0, its ImpactGame 0x418430 MoneyAdjust by it). With the patcher's Every Random Event Can Happen (off by default; the owner, 2026-12-03) it fires like 12-15: vf1fun gives the event a copy of its vtable with their CanFire 0x417C30 (not after the Anti-spam Software, gs+0x1CC) and e-mail flag 0x417FE0 | VERIFIED-C |
 | 5 / 6 | Professional Association Fee / Rebate | e-mail | -$5..7 / +$5..14 | VERIFIED-E |
 | 7, 8 | Professional Network, Professional Association Award | e-mail | career advances on a target | UNCONFIRMED |
 | 9 | Infringement Complaint | e-mail | none seen | UNCONFIRMED (target) |

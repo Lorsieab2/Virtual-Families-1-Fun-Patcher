@@ -137,3 +137,44 @@ static void FirePickedEvent(void *scene, int index) {
         LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);   // after the event it fired
     }
 }
+
+// ---------------------------------------------------------------- Every Random Event Can Happen (EveryEventCanHappen)
+// The Virtual Villagers Fun Patcher's "Every Island Event Can Happen" (off by default; Owner's Defaults and Select
+// All Patches tick it). Virtual Families 1 has no technology levels; the one Random Event its game switches off is #4,
+// the spam e-mail "Funny" (CEventTheSpam1, vtable 0x4B4714): its CanFire (vtable +4) and its e-mail flag (+0x14) are
+// both the shared `xor al, al; ret` 0x417380, so the chooser 0x41B1F0 never picks it (and it would not be an e-mail).
+// The owner (2026-12-03): with this on, it comes like the other spam e-mails (12 to 15). The event gets its own copy
+// of its vtable (17 slots, 0x4B4714..0x4B4754) with their CanFire 0x417C30 (not once the Anti-spam Software is
+// installed: game state +0x1CC == 1) and their e-mail flag 0x417FE0 (`mov al, 1; ret`). Its title (string 0x515),
+// text (0x514), award (0x417670: none) and ImpactGame (0x418430: MoneyAdjust by that award, $0) stay the game's own.
+// The executable is not changed, its vtable included: only the event's vtable pointer, in the event list the game
+// builds at start and never saves. Every address is checked first; anything unexpected leaves the event as it is.
+static const unsigned SpamFunnyVtable = 0x4B4714u;
+static const int SpamFunnyIndex = 4, SpamFunnySlots = 17;
+static const int EventCanFireSlot = 0x04 / 4;
+static void *gSpamFunnyVtable[SpamFunnySlots];
+static bool gEveryEventOn, gEveryEventDone;
+
+static void ReadEveryEventCanHappen() { gEveryEventOn = SettingOn(L"EveryEventCanHappen", false); }
+
+// Once the game has built its event list (at startup and, until it is done, every frame).
+static void ApplyEveryEventCanHappen() {
+    if (!gEveryEventOn || gEveryEventDone) return;
+    void *event = IslandEventList[SpamFunnyIndex];
+    if (!event) return;                         // not built yet
+    gEveryEventDone = true;
+    static const unsigned char returnFalse[] = { 0x32, 0xC0, 0xC3 };                            // xor al, al; ret
+    static const unsigned char returnTrue[] = { 0xB0, 0x01, 0xC3 };                             // mov al, 1; ret
+    static const unsigned char spamCanFire[] = { 0xE8, 0x2B, 0xBA, 0x00, 0x00, 0x80, 0xB8, 0xCC, 0x01, 0x00, 0x00,
+                                                 0x01, 0x0F, 0x95, 0xC0, 0xC3 };  // GameState()->+0x1CC != 1
+    void **vtable = *(void ***)event;
+    if ((unsigned)vtable != SpamFunnyVtable) return;
+    if ((unsigned)vtable[EventCanFireSlot] != 0x417380u || (unsigned)vtable[EventEmailSlot] != 0x417380u) return;
+    if (!BytesAre(0x417380u, returnFalse, sizeof returnFalse) || !BytesAre(0x417FE0u, returnTrue, sizeof returnTrue) ||
+        !BytesAre(0x417C30u, spamCanFire, sizeof spamCanFire))
+        return;
+    for (int k = 0; k < SpamFunnySlots; ++k) gSpamFunnyVtable[k] = vtable[k];
+    gSpamFunnyVtable[EventCanFireSlot] = (void *)0x417C30u;
+    gSpamFunnyVtable[EventEmailSlot] = (void *)0x417FE0u;
+    *(void ***)event = gSpamFunnyVtable;
+}

@@ -123,6 +123,15 @@
       ]
     },
     {
+      "ids": ["EveryEventCanHappen"],
+      "guide": [
+        "Lets the spam e-mail \"Funny\" (Random Event 4), which the game has but never sends, come like the other spam e-mails.",
+        "It is chosen by the game's own draw, Roll the Dice and Pick an Event like any other e-mail, and stops once the Anti-spam Software is installed.",
+        "Its text and its effect (nothing) are the game's own. Every other event and how often events come are unchanged.",
+        "Off by default; Owner's Defaults and Select All Patches tick it."
+      ]
+    },
+    {
       "ids": ["CustomEvents"],
       "guide": [
         "Adds Custom Events to the Upgrades button: events you write yourself, played when you pick one.",
@@ -229,7 +238,7 @@
     {
       "ids": ["LastNames"],
       "guide": [
-        "Family members get last names. The founder takes the family's name; a married-in spouse and anyone who joins get a random one from the list.",
+        "Family members get last names. The founder takes the family's name; an adopted child takes the family's last name; a married-in spouse gets a random one from the list.",
         "A baby takes the father's last name, or the mother's, 50:50, or one the family has used: the family's rule, set in the Tools tab's Last Names window.",
         "Each person can have their own rule for their children; it always wins. Parents whose rules disagree: a coin toss for each child.",
         "A name you type with a last name in it is kept. A last name is added only when the whole name fits (longer with a Unicode setting on).",
