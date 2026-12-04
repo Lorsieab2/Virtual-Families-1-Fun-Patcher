@@ -1599,7 +1599,17 @@ class VF1PatcherGUI:
         if what == "top":
             self.settings_canvas.yview_moveto(0)
         elif what == "bottom":
-            self.settings_canvas.yview_moveto(1)
+            canvas = self.settings_canvas
+            canvas.yview_moveto(1)
+            # A canvas squeezed smaller than its own border scrolls past the end; keep the last row in view.
+            height = self.settings_rows.content_height
+            if height > 0 and canvas.canvasy(0) >= height:
+                last = [row for row in self.settings_rows.rows if row.visible]
+                if last:
+                    # The view's top lands off by the canvas's border, so move once, measure, and correct.
+                    y = float(canvas.coords(last[-1].item)[1])
+                    canvas.yview_moveto(y / height)
+                    canvas.yview_moveto((2 * y - canvas.canvasy(0)) / height)
         else:
             self.settings_canvas.yview_scroll(amount, what)
         return "break"

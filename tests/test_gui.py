@@ -135,7 +135,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
     app.select_category_settings("main")
     assert app.selected_settings() == {"FixVanillaGameBugs", "OlderVillagerMortalityCurve", "PrivateRomanticTime",
                                       "FamilyHistory", "FamilyStatistics", "Revive", "LastNames", "SkinTones", "SharpPicture", "RenderUnicodeInGameFonts", "Translations",
-                                      "KeepGameLog", "AllowOlderPregnancies",
+                                      "KeepGameLog", "FullNamesOnDetailsScreen", "AllowOlderPregnancies",
                                       "ClampMoneyAndFood", "SpecialUpgrades"}
     app.select_default_settings()
     assert app.selected_settings() == {k for k, on in DEFAULTS.items() if on}
@@ -152,7 +152,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
 DEFAULTS = {
     "FixVanillaGameBugs": True, "OlderVillagerMortalityCurve": True, "PrivateRomanticTime": True,
     "UpTo28Children": False, "FamilyHistory": True, "FamilyStatistics": True, "Revive": True, "LastNames": True, "SkinTones": False, "SharpPicture": False, "RenderUnicodeInGameFonts": True, "UseUnicodeFont": False, "Translations": True,
-    "KeepGameLog": True,
+    "KeepGameLog": True, "FullNamesOnDetailsScreen": True,
     "AllowOlderPregnancies": True, "ClampMoneyAndFood": True,
     "SpecialUpgrades": True, "CheatUpgrades": False, "FleaMarket": False, "FreeAndGuaranteedCheats": False,
     "StoreRefreshKey": True, "ScrollableItemSlots": True, "TimeControls": True, "LearningSkillsNeverFails": False, "CopyPasteInTextBoxes": True, "RollTheDice": True, "PickAnEvent": True, "EveryEventCanHappen": False, "CustomEvents": True, "MoreEvents": False, "ContentFilters": False, "ContentNotes": False,
