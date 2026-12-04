@@ -374,6 +374,49 @@ def test_settings_page_has_no_height_limit(app):
                                                                 str(app.settings_rows.content_height)]
 
 
+def _rows_in_view(stack):
+    """The shown rows that overlap the canvas's visible area, from the canvas's own view and the rows' places."""
+    canvas = stack.canvas
+    top = canvas.canvasy(0)
+    bottom = top + max(1, canvas.winfo_height())
+    in_view = []
+    for row in stack.rows:
+        if not row.visible:
+            continue
+        y = float(canvas.coords(row.item)[1])
+        if y < bottom and y + row.widget.winfo_reqheight() > top:
+            in_view.append(row)
+    return in_view
+
+
+def test_only_the_rows_in_view_are_mapped(tk_root):
+    """On a canvas of known size: of 1,000 rows (a page past 32,767 px), Tk maps exactly the rows in view, and the
+    last row maps when the page is scrolled to the end."""
+    top = tk.Toplevel(tk_root)
+    try:
+        canvas = tk.Canvas(top, width=500, height=300, borderwidth=0, highlightthickness=0)
+        canvas.pack(fill="both", expand=True)
+        stack = gui.SettingsRowStack(canvas)
+        for number in range(1000):
+            stack.add(tk.Label(canvas, text=f"Row {number}", height=2), setting_id=f"Row{number}", category="fake")
+        stack.set_width(500)
+        _show_offscreen(top)
+        top.geometry("500x300+-20000+-20000")
+        top.update()
+        stack.layout()
+        top.update()
+        assert stack.content_height > 32767, stack.content_height
+        mapped = [row for row in stack.rows if row.widget.winfo_ismapped()]
+        assert mapped == _rows_in_view(stack) and 0 < len(mapped) < 30, len(mapped)
+        canvas.yview_moveto(1)
+        top.update()
+        mapped = [row for row in stack.rows if row.widget.winfo_ismapped()]
+        assert stack.rows[-1] in mapped and stack.rows[0] not in mapped
+        assert mapped == _rows_in_view(stack)
+    finally:
+        top.destroy()
+
+
 def test_five_hundred_patch_rows_scroll_wrap_and_filter(app):
     """A stress test: 500 extra patch rows make a page far past 32,767 px, yet every window on it stays one row tall,
     Tk maps only the rows in view, the last row can be scrolled to and shown, the rows wrap to a narrower window, and
@@ -396,37 +439,47 @@ def test_five_hundred_patch_rows_scroll_wrap_and_filter(app):
         assert stack.content_height > 40000, stack.content_height
         tallest = max(row.widget.winfo_reqheight() for row in stack.rows)
         assert tallest * 2 < gui.SETTINGS_ROW_MAX_HEIGHT, tallest
-        mapped = [row for row in stack.rows if row.widget.winfo_ismapped()]
-        assert 0 < len(mapped) < 60, len(mapped)
+        # (the runner's screen may squeeze the canvas to a few pixels, so the view is read from the canvas itself;
+        # Tk's mapping of only the rows in view is checked on a canvas of known size below)
+        in_view = _rows_in_view(stack)
+        assert 0 < len(in_view) < 60, len(in_view)
         # The keyboard's End and the last row shows, far past 32,767 px.
         app._key_scroll_settings(0, "bottom")
         app.root.update()
-        assert stack.rows[-1].widget.winfo_ismapped()
-        assert not stack.rows[0].widget.winfo_ismapped()
+        assert stack.rows[-1] in _rows_in_view(stack)
+        assert stack.rows[0] not in _rows_in_view(stack)
         assert float(app.settings_canvas.coords(stack.rows[-1].item)[1]) > 32767
         app._key_scroll_settings(0, "top")
         app.root.update()
-        assert stack.rows[0].widget.winfo_ismapped()
+        assert stack.rows[0] in _rows_in_view(stack)
         # The mouse wheel over a row scrolls the page.
         before = app.settings_canvas.yview()[0]
         stack.rows[-1].widget.event_generate("<MouseWheel>", delta=-120)
         app.root.update()
         assert app.settings_canvas.yview()[0] > before
         # A narrower window wraps the descriptions onto more lines, so the page grows taller.
+        # (rows out of view wrap to the page's width; it is pinned here, as the runner's screen may squeeze the page)
+        app.settings_canvas.winfo_width = lambda: 940
+        app._resize_all_markup_labels()
+        app.root.update()
+        stack.layout()
         wide = stack.content_height
         app.root.geometry("560x1400+-20000+-20000")
+        app.settings_canvas.winfo_width = lambda: 500
         app.root.update()
         app._resize_all_markup_labels()
         app.root.update()
         stack.layout()
-        assert stack.content_height > wide
+        del app.settings_canvas.winfo_width
+        assert stack.content_height > wide, (stack.content_height, wide)
         # A filter (the search box's hook) keeps only matching rows and keeps every tick.
         stack.set_filter(lambda row: row.setting_id in {"Fake7", "Fake400"})
         app.root.update()
         shown = [row.setting_id for row in stack.rows if row.visible]
         assert shown == ["Fake7", "Fake400"]
         assert stack.content_height < 1000
-        assert not stack.rows[0].widget.winfo_ismapped()  # a hidden row is unmapped
+        assert app.settings_canvas.itemcget(stack.rows[0].item, "state") == "hidden"
+        assert app.settings_canvas.itemcget(stack.rows[-1].item, "state") == "hidden"
         stack.set_filter(None)
         assert all(row.visible for row in stack.rows)
     finally:
