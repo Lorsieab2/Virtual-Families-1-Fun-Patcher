@@ -39,6 +39,7 @@ typedef int (__thiscall *ButtonGetWidthFn)(void *self);
 typedef void (__thiscall *AddControlFn)(void *scene, void *control);
 typedef const char *(__thiscall *GetStringFn)(void *strings, int id);
 typedef void (__thiscall *MoneyAdjustFn)(void *money, float amount, bool earned);
+typedef void (__thiscall *MoneySetFn)(void *money, float amount);
 typedef bool (__thiscall *TrayAddItemFn)(void *tray, int item, int uses);
 typedef int (__thiscall *GetUseCountFn)(void *inventory, int item);
 typedef bool (__thiscall *HandleMessageFn)(void *scene, int message, int param);
@@ -57,6 +58,7 @@ static const ButtonGetWidthFn ButtonGetWidth = (ButtonGetWidthFn)0x401440;
 static const AddControlFn AddControl = (AddControlFn)0x40C4B0;
 static const GetStringFn GetString = (GetStringFn)0x44FD90;
 static const MoneyAdjustFn MoneyAdjust = (MoneyAdjustFn)0x422740;
+static const MoneySetFn MoneySet = (MoneySetFn)0x422640;              // CMoney::Set: money = amount
 static const TrayAddItemFn TrayAddItem = (TrayAddItemFn)0x4973E0;
 static const GetUseCountFn GetUseCount = (GetUseCountFn)0x4968E0;
 static const FoodAdjustFn FoodAdjust = (FoodAdjustFn)0x4221B0;  // adds; clamps at 0 when lowering
@@ -325,6 +327,15 @@ static void AddFoodSaturating(int amount) {  // never wraps past the maximum
     FoodAdjust(Food, (int)(total - *Food));
 }
 
+// Setting money to an amount: the game's own CMoney::Set (0x422640, money = amount; the new family's start uses it),
+// never MoneyAdjust(target - money). Money is a float, so at a large balance the difference itself is rounded (its
+// step is 256 near 4,000,000,000): "Set money to 123456" from $4,000,000,000 gave $123,392. The typed amount is
+// rounded to a float once, here: exact up to 16,777,216, and the nearest float above that, as the game stores it.
+static void SetMoneyTo(double target) { MoneySet(Money, (float)target); }
+// The owner (2026-12-04): with Clamp Max Money and Food installed, a typed amount above the maximum is set to the
+// maximum (and says so) instead of being refused; without it, such an amount is refused as before.
+static bool ClampResourcesOn();  // features.inc
+
 static void RefreshCheats(HWND dlg) {
     wchar_t s[128];
     swprintf(s, 128, TR(L"Money now: $%.0f        Interest rate now: %.1f%%"), CurrentMoney(), gInterestPercent);
@@ -382,7 +393,7 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             (id == ID_FOOD0 && !Confirm(dlg, TR_N(L"Set your food to 0?"))))
             return TRUE;
         if (id == ID_MONEY0 || id == ID_ADDMAX) {
-            MoneyAdjust(Money, (id == ID_ADDMAX ? kMaxMoney : 0.f) - CurrentMoney(), false);
+            SetMoneyTo(id == ID_ADDMAX ? kMaxMoney : 0.f);
             RefreshCheats(dlg);
         } else if (id == ID_FOOD0 || id == ID_FOODMAX) {
             FoodAdjust(Food, (id == ID_FOODMAX ? kMaxFood : 0) - *Food);
@@ -397,10 +408,13 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         } else if (id == ID_SET) {
             wchar_t s[64];
             GetDlgItemTextW(dlg, ID_SET_EDIT, s, 64);
-            float target = (float)_wtof(s);
+            double target = _wtof(s);
+            bool capped = target > kMaxMoney && ClampResourcesOn();
+            if (capped) target = kMaxMoney;
             if (target < 0 || target > kMaxMoney) { Message(dlg, TR_N(L"Enter an amount from 0 to 4,000,000,000.")); break; }
-            MoneyAdjust(Money, target - CurrentMoney(), false);
+            SetMoneyTo(target);
             RefreshCheats(dlg);
+            if (capped) Message(dlg, TR_N(L"Your money was set to the maximum, $4,000,000,000 (capped at the maximum)."));
         } else if (id == ID_RATE) {
             wchar_t s[64];
             GetDlgItemTextW(dlg, ID_RATE_EDIT, s, 64);
@@ -411,10 +425,13 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         } else if (id == ID_FOOD_SET) {
             wchar_t s[64];
             GetDlgItemTextW(dlg, ID_FOOD_EDIT, s, 64);
-            long long target = _wtoi64(s);
+            long long target = _wtoi64(s);   // past the int64 range it gives the int64 maximum: still above
+            bool capped = target > kMaxFood && ClampResourcesOn();
+            if (capped) target = kMaxFood;
             if (target < 0 || target > kMaxFood) { Message(dlg, TR_N(L"Enter an amount of food from 0 to 2,147,483,647.")); break; }
             AddFoodSaturating((int)(target - *Food));
             RefreshCheats(dlg);
+            if (capped) Message(dlg, TR_N(L"Your food was set to the maximum, 2,147,483,647 (capped at the maximum)."));
         } else if (id == IDCANCEL || id == IDOK) {
             EndDialog(dlg, 0);
         }
@@ -598,6 +615,15 @@ static bool ConfirmVillagerCheat(HWND dlg, int id) {
     int sel = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
     int who = sel < 0 ? -1 : (int)SendMessageW(list, LB_GETITEMDATA, sel, 0);
     wchar_t text[VF1_NAME_BOX_BYTES + 300];
+    if (id == ID_VC_AGE18) {
+        // The owner (2026-12-03): Set Age to 18 always asks, for any age, naming the person and the change. With
+        // no one picked nothing is asked: the button then says to pick one villager, and changes no one.
+        if (who < 0 || who >= VillagerSlots) return true;
+        swprintf(text, VF1_NAME_BOX_BYTES + 300,
+                 WholeNameFormat(TR(L"Set %.40ls's age to 18? This changes their age from %d to 18.")),
+                 NameW((const char *)(Villager(who) + 0x2A44), 0x19), *(int *)(Villager(who) + 0x2A34) / 20);
+        return Confirm(dlg, text);
+    }
     if (who < 0) swprintf(text, VF1_NAME_BOX_BYTES + 300, TR(L"%s for EVERYONE in the house?"), action);
     else swprintf(text, VF1_NAME_BOX_BYTES + 300, WholeNameFormat(TR(L"%s for %.40ls?")), action,
                   NameW((const char *)(Villager(who) + 0x2A44), 0x19));

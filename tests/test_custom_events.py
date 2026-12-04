@@ -245,7 +245,8 @@ def test_the_stock_tags_name_real_events_and_never_a_note_label():
 
 def test_stock_filters_empty_the_list_once_and_never_add_to_it():
     body = INC.split("static void ApplyStockContentFilters() {", 1)[1].split("\n}\n", 1)[0]
-    assert "if (!IslandEventList[i]) return;      // not built yet" in body
+    assert "!IslandEventListReady()) return;" in body
+    assert "if (!IslandEventList[i]) return;      // not the list this DLL knows" in body
     assert "gFilteredEvents[i] = IslandEventList[i];\n            IslandEventList[i] = 0;" in body
     # nothing in the custom events writes a pointer into the game's list: they never enter the random draw
     assert INC.count("IslandEventList[i] = ") == 1

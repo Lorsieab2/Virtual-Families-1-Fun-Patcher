@@ -65,6 +65,7 @@
         "Force Successful Pregnancy, Clothing and Hairstyles and Anti-Spam also need Free and Guaranteed Cheats.",
         "Story / Cheat Upgrades sets one family member's exact age, health, happiness, energy and Fed.",
         "It also has buttons to the story pages (Pick an Event, Roll the Dice, Revive, Family, Services). A value the game never makes asks first: at your own risk.",
+        "Owned Upgrades... ticks every one-time upgrade you own (Home Improvements, Anti-spam, Special Upgrades). Change the ticks and Apply: it asks first. Turning one on is free.",
         "Off by default. Back up your saves first if you plan to experiment: use Back Up Saves on the Tools tab."
       ]
     },
@@ -875,7 +876,7 @@
         "In Skin Tones' Settings... window, used only while Skin Tones is ticked. No preference: a random tone, each of the eleven as likely.",
         "Pick a tone: 4 in 5 of the people the game makes at random (founders, newcomers, your family the first time) get it; the rest, one of the other ten.",
         "Babies take their tone from their parents. Random inheritance: the Chance of random skin tone (1 to 100) is the share of babies who get any tone instead.",
-        "Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random inheritance on at 100.",
+        "Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random inheritance on at 50.",
         "It is saved when you click Enable/Disable Patches, and works from the next time the game starts.",
         "The picture shows the ten tones on a woman and a man, made from your own game's pictures."
       ]

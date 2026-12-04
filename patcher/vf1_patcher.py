@@ -2061,7 +2061,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Defaults tick it. Its Preferred skin tone (in its Settings... window) is written to",
         "  settings.ini [SkinTones] PreferredTone (0 no preference, 1..10, 15 Default/Base Game), and its Random",
         "  inheritance to [SkinTones] RandomInheritance (0 off, else the chance of a random skin tone, 1..100;",
-        "  Owner's Defaults: on at 100). Its \"?\" picture of the ten tones is",
+        "  Owner's Defaults: on at 50). Its \"?\" picture of the ten tones is",
         "  made from the chosen game folder's own pictures when it is shown; no game picture ships.",
         "- Presets in the patcher window: Select All Patches (every setting except the Experimental ones, the",
         "  Difficulty Sliders and Learning Skills Never Fails),",

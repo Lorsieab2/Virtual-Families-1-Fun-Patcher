@@ -2039,6 +2039,10 @@ def _home() -> list[Fact]:
         like = f"+{extra} more for a family member who likes {likes}." if likes else "No like bonus."
         facts.append(Fact(g, item(n, f"{like} {more}".strip(), "bought once"), label))
     facts += [
+        Fact(g, with_patcher("CheatUpgrades", "the Story / Cheat Upgrades page's Owned Upgrades turns any of the "
+                             "15 on or off for free (see Patcher: the rest of the Upgrades menu); one turned on counts "
+                             "toward the trophies as a purchase does, and A Box of Tools and Parts turned off keeps "
+                             "the repairs it already made permanent."), C, sub=True),
         Fact(g, with_patcher("OlderVillagerMortalityCurve", "the Air Purifier and the Bathroom Upgrade no longer "
                              "change old age."), E, sub=True),
         Fact(g, "Virtual Families 2's Home Renovation rooms and remodels: " + NOT_IN_VF1 + "; the house's rooms are "
@@ -2209,6 +2213,17 @@ def _patcher_menu() -> list[Fact]:
         Fact(g, with_patcher("FleaMarket", "the patcher's Flea Market page: see Store rules."), C),
         Fact(g, with_patcher("RollTheDice", "Roll the Dice: $2,000 for a Popup Event at once (see Random Events)."),
              C),
+        Fact(g, cheat("Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the family "
+                      "can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible mobile version "
+                      "purchases, the six Special Upgrades); ticked means owned, and the boxes open showing what the "
+                      "family owns. Apply asks first (Yes / No, No the default), listing every change, then writes "
+                      "each one where the game keeps it: a Home Improvement's own byte (the one the store's purchase "
+                      "sets, and the trophies its purchase counts), the Anti-spam Software's installed byte, and each "
+                      "Special Upgrade as its page buys or removes it (the Brokerage Account +2% a purchase until it "
+                      "is above 10%, removed to 1%; the Food Club's delivery; the Maid's and Gardener's first visit "
+                      "a game hour later, game time). Turning one on there is free; No changes nothing (checked). Not listed: the "
+                      "career rooms (a level the game never lowers), the pets, the repairs A Box of Tools and Parts "
+                      "makes permanent, and services and consumables."), E),
         Fact(g, cheat("Patcher Achievements page: 12 milestones the patcher records per family (ages 70, 80, 90, "
                       "100 and over 122, four rare head pictures in the family tree, the most money, the most food, "
                       "and all of them). They are records only: they give nothing."), C),

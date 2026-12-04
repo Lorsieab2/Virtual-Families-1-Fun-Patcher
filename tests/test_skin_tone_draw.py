@@ -313,6 +313,38 @@ def test_every_tone_is_the_virtual_villagers_recolour(vanilla_dir, built, art, c
     assert MATCH["rows"] == 60 and MATCH["worst"] <= 1
 
 
+def test_the_dll_caps_ebonys_lit_skin_as_python_does(vanilla_dir, built, art):
+    """LIT_CAP (the owner, 2026-12-04, "B: medium cap"): Ebony drawn by the DLL is vf1_skin_art's capped recolour to
+    one colour level, and its lit skin is well off the uncapped recolour -- the DLL really caps (skin_tables.h
+    litCap, ShadeColours)."""
+    import vf1_skin_art as skin_art
+    np, recolour, sheet, mask = art
+    emu = _emu(vanilla_dir, built, art)
+    emu.villager(female=False, age=600, head=HEAD, body=BODY, pose=0)
+    emu.name(0, "Pat")
+    stock = emu.draw_house()
+    assert emu.install() == 1
+    assert emu.set_tone(0, 10) == 1                           # S10 Ebony
+    toned = emu.draw_house()
+    assert len(_compare(emu, art, stock, toned, SHEETS, 10)) == 2     # the capped recolour, to one level
+    old, worst = dict(skin_art.LIT_CAP), 0
+    try:
+        skin_art.LIT_CAP.clear()
+        for was, now in zip(stock, toned):
+            if was["file"] not in SHEETS:
+                continue
+            a, m = sheet(was["file"]), mask(was["file"])
+            w, h, data = emu.surface_pixels(now["surface"])
+            row = was["rect"][1] // h
+            made = np.frombuffer(data, np.uint8).reshape(h, w, 4).astype(int)
+            uncapped = recolour(a, m, row * h, h, 10).astype(int)
+            skin = (m[row * h:(row + 1) * h] > 0) & (a[row * h:(row + 1) * h][..., 3] > 0)
+            worst = max(worst, int(np.abs(made[skin][:, :3] - uncapped[skin][:, :3]).max()))
+    finally:
+        skin_art.LIT_CAP.update(old)
+    assert worst > 1, "the DLL's Ebony is the uncapped recolour"
+
+
 def test_vf1_skin_art_is_the_virtual_villagers_patchers_own_recolour(vanilla_dir, art, capsys):
     """patcher/vf1_skin_art.py against the Virtual Villagers patcher's own vv_skin_tone_art.py (VVFP_SKIN_SRC, only
     read) on real rows of VF1 sheets and masks: the same numbers, the same pixels."""
@@ -327,7 +359,7 @@ def test_vf1_skin_art_is_the_virtual_villagers_patchers_own_recolour(vanilla_dir
     for a, b in zip(mine.TONE_TABLE, vvt.TONE_TABLE):
         assert a[:2] == b[:2] and all(abs(x - y) < 1e-9 for x, y in zip(a[2:], b[2:]))
     for name in ("L_FLOOR", "L_CEIL", "GIVE", "SHADING", "CHROMA_FLOOR", "SHADOW_CHROMA", "SHEEN_MAX", "SHEEN_POWER",
-                 "SHEEN_CHROMA", "LIT_KEEP"):
+                 "SHEEN_CHROMA", "LIT_KEEP", "LIT_CAP"):
         assert getattr(mine, name) == getattr(vv, name), name
     worst = 0
     for name, row in (("male_heads00.png", HEAD), ("female_actions00.png", BODY), ("bigheads10.png", HEAD),

@@ -1024,7 +1024,8 @@ static double Percentile(unsigned pixels, unsigned q) {         // _percentile: 
 }
 
 // tone_scales and shade: every colour of the row in tone t, the row's middle skin `mid`, its reach `down` and `up`;
-// the sheen lifts the lit half (sheen_gain: SkinSheenMax on every tone); a tone keeps t.litKeep of its lit rise; a tinted
+// the sheen lifts the lit half (sheen_gain: SkinSheenMax on every tone); a tone keeps t.litKeep of its lit rise,
+// softly capped at t.litCap (LIT_CAP: t.litCap * tanh(rise / t.litCap), 0: no cap); a tinted
 // tone's shadows take the tint's chroma and hue (SHADOW_TINT: Porcelain's pink shadows, the owner, 2026-12-04).
 static void ShadeColours(const SkinTone &t, double mid, double down, double up) {
     const double upRaw = up;
@@ -1042,6 +1043,8 @@ static void ShadeColours(const SkinTone &t, double mid, double down, double up) 
         double light = Min(Max(t.L + (offset < 0 ? offset * sDown : offset * sUp) + lit * SkinSheenMax, SkinFloor),
                            SkinCeil);
         if (light > t.L) light = t.L + t.litKeep * (light - t.L);    // LIT_KEEP: Ebony keeps 85% of its lit rise
+        if (light > t.L && t.litCap > 0)    // LIT_CAP: Ebony's lit rise softly capped (the owner, 2026-12-04)
+            light = t.L + t.litCap * tanh((light - t.L) / t.litCap);
         const double depth = Min(Max(-offset / Max(down, 1e-6), 0.0), 1.0);
         SkinTone u = t;                     // SHADOW_TINT: the shadows blend toward the tint's chroma and hue
         if (t.tint && depth > 0) {
