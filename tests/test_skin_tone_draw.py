@@ -8,7 +8,8 @@ installed through its own VF1Skin_Startup (tests/skin_emu.py). The masks are the
 Needs, or the test skips (nothing of the game or of the workbench is in the repository):
   VF1_VANILLA_DIR      a copy of the vanilla game (only read);
   VF1_SKIN_WORKBENCH   (only for the masks' freshness) the Skin Tones workbench's VF1 folder (only read): its
-                       layers\\<sheet>\\Skin mask.png are what the shipped masks are made from.
+                       layers\\<sheet>\\Skin mask.png, fixed by tools/skin_masks_from_descriptions.py, are what the
+                       shipped masks are made from (docs/skin-tones/fixing-masks-from-descriptions.md).
   VVFP_SKIN_SRC        (optional) the Virtual Villagers Fun Patcher's src folder (only read): its vv_skin_tone_art.py
                        is the recolour patcher/vf1_skin_art.py copies; the two are compared on real VF1 rows.
   VF1_SKIN_PICTURES    (optional) a folder: a toned family drawn by the game's own blitter is saved there.
@@ -190,14 +191,18 @@ def test_the_pins_are_the_vanilla_bytes_and_the_header_is_fresh(vanilla_dir):
     assert S.render_header(S.validate(data)) == S.HEADER.read_text()
 
 
-def test_the_shipped_masks_are_shape_only_and_fresh(vanilla_dir, workbench):
+def test_the_shipped_masks_are_shape_only_and_fresh(vanilla_dir, workbench, tmp_path):
     """Each mask is a 1-bit black-and-white picture (no game pixel can be in it), made from the workbench's mask for
-    the vanilla sheet it names; the held baby is the only skin of carrying.png."""
+    the vanilla sheet it names after the owner's descriptions fix it (steps 2 and 3 of
+    docs/skin-tones/fixing-masks-from-descriptions.md); the held baby is the only skin of carrying.png."""
     pytest.importorskip("numpy")
     pytest.importorskip("PIL.Image")
     import json
+    import skin_masks_from_descriptions as D
     import vf1_skin_masks as M
-    files = M.build(workbench, vanilla_dir / "Images")
+    fixed = tmp_path / "fixed"
+    D.run("VF1", workbench, vanilla_dir / "Images", fixed)
+    files = M.build(fixed, vanilla_dir / "Images")
     for name, data in files.items():
         target = M.HEADER if name == "skin_masks.h" else M.OUT / name
         assert target.read_bytes() == data, f"{name}: run tools/vf1_skin_masks.py --write"
@@ -266,7 +271,7 @@ def test_the_house_default_is_the_games_own_and_a_tone_recolours_head_and_body(v
     emu.name(0, "Bob")
     stock = emu.draw_house()                             # before the DLL is installed: the game's own draw
     assert emu.install() == 1
-    assert 1 <= emu.get_tone(0)[0] <= 10                   # a newcomer: a random tone, which is also the birth tone
+    assert emu.get_tone(0)[0] in (15, *range(1, 11))       # a newcomer: a random tone of the eleven, also the birth tone
     assert emu.get_tone(0)[0] == emu.get_tone(0)[1]
     assert emu.set_tone(0, 15) == 1                       # Default: exactly the game's own draw
     plain = emu.draw_house()
@@ -308,6 +313,38 @@ def test_every_tone_is_the_virtual_villagers_recolour(vanilla_dir, built, art, c
     assert MATCH["rows"] == 60 and MATCH["worst"] <= 1
 
 
+def test_the_dll_caps_ebonys_lit_skin_as_python_does(vanilla_dir, built, art):
+    """LIT_CAP (the owner, 2026-12-04, "B: medium cap"): Ebony drawn by the DLL is vf1_skin_art's capped recolour to
+    one colour level, and its lit skin is well off the uncapped recolour -- the DLL really caps (skin_tables.h
+    litCap, ShadeColours)."""
+    import vf1_skin_art as skin_art
+    np, recolour, sheet, mask = art
+    emu = _emu(vanilla_dir, built, art)
+    emu.villager(female=False, age=600, head=HEAD, body=BODY, pose=0)
+    emu.name(0, "Pat")
+    stock = emu.draw_house()
+    assert emu.install() == 1
+    assert emu.set_tone(0, 10) == 1                           # S10 Ebony
+    toned = emu.draw_house()
+    assert len(_compare(emu, art, stock, toned, SHEETS, 10)) == 2     # the capped recolour, to one level
+    old, worst = dict(skin_art.LIT_CAP), 0
+    try:
+        skin_art.LIT_CAP.clear()
+        for was, now in zip(stock, toned):
+            if was["file"] not in SHEETS:
+                continue
+            a, m = sheet(was["file"]), mask(was["file"])
+            w, h, data = emu.surface_pixels(now["surface"])
+            row = was["rect"][1] // h
+            made = np.frombuffer(data, np.uint8).reshape(h, w, 4).astype(int)
+            uncapped = recolour(a, m, row * h, h, 10).astype(int)
+            skin = (m[row * h:(row + 1) * h] > 0) & (a[row * h:(row + 1) * h][..., 3] > 0)
+            worst = max(worst, int(np.abs(made[skin][:, :3] - uncapped[skin][:, :3]).max()))
+    finally:
+        skin_art.LIT_CAP.update(old)
+    assert worst > 1, "the DLL's Ebony is the uncapped recolour"
+
+
 def test_vf1_skin_art_is_the_virtual_villagers_patchers_own_recolour(vanilla_dir, art, capsys):
     """patcher/vf1_skin_art.py against the Virtual Villagers patcher's own vv_skin_tone_art.py (VVFP_SKIN_SRC, only
     read) on real rows of VF1 sheets and masks: the same numbers, the same pixels."""
@@ -322,7 +359,7 @@ def test_vf1_skin_art_is_the_virtual_villagers_patchers_own_recolour(vanilla_dir
     for a, b in zip(mine.TONE_TABLE, vvt.TONE_TABLE):
         assert a[:2] == b[:2] and all(abs(x - y) < 1e-9 for x, y in zip(a[2:], b[2:]))
     for name in ("L_FLOOR", "L_CEIL", "GIVE", "SHADING", "CHROMA_FLOOR", "SHADOW_CHROMA", "SHEEN_MAX", "SHEEN_POWER",
-                 "SHEEN_CHROMA", "LIT_KEEP"):
+                 "SHEEN_CHROMA", "LIT_KEEP", "LIT_CAP"):
         assert getattr(mine, name) == getattr(vv, name), name
     worst = 0
     for name, row in (("male_heads00.png", HEAD), ("female_actions00.png", BODY), ("bigheads10.png", HEAD),

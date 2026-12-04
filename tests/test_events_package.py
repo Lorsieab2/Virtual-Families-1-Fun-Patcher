@@ -5,7 +5,7 @@
   entry of the event list emptied for that one call and put back on every path;
 * with the vanilla executable (VF1_VANILLA_EXE / VF1_VANILLA_DIR): for all 71 events GetTitle is
   `mov eax, id; ret` and the e-mail flag `mov al, 0/1; ret` (so the list reads no state and rolls no rand()).
-The Event and collectible frequency slider belongs to the difficulty-sliders framework, not this package.
+The Event Frequency and Collectible Frequency sliders belong to the difficulty-sliders framework, not this package.
 
 Not here (needs the running game, see the PR): the picked event's dialog in the game.
 """

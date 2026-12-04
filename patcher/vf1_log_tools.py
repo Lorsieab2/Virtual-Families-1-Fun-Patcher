@@ -1,0 +1,1016 @@
+"""Check Saves & Logs and Repair Saves & Logs: the Virtual Villagers Fun Patcher's two log tools (its
+src/vv_log_tools.py and scripts/vvfp_consistency_check.py), for one family of Virtual Families 1.
+
+Check Saves & Logs only reads. It looks at everything the game and the patcher keep for one save slot and says,
+file by file, what agrees with the save and what does not:
+
+    OK          the file agrees with the save (and with the other files where they overlap)
+    WRONG       confirmed wrong; the line says whether Repair Saves & Logs can put it right
+    NOTE        a difference that is not proof of an error (a log is a lower bound: it began later, or a patch
+                was off for a while), or something left as it is on purpose
+    UNCHECKED   nothing to check it against, or it could not be read
+
+What is checked (the source of truth for each is the save, `Virtual Families<N>.ldw`):
+    * the save and its two older copies (N+20, N+40): readable, not cut short (docs/vf1-save-format.md);
+    * the slot menu's name in the options file (`Virtual Families0.ldw`) against the save's family name;
+    * every value the game keeps within a range (docs/vf1-save-format.md section 2.7: health 0..100, the six needs
+      and moods, fertility, "Wants kids?") for every family member in the save;
+    * the Family History log (docs/FAMILY_HISTORY.md): each file readable, not cut off in the middle of a record,
+      at most 2000 records, its "Family:" line; the family members at home against the records that name them, the
+      Death records of people alive in the save, the log's generation against the save's;
+    * the Names file (the whole names of long names, vf1_names): its header, damaged lines, and short forms in the
+      save that have no line, with the whole name the logs prove;
+    * the Up to 28 Children, Revive and Skin Tones files: readable as their DLLs read them, and describing the save
+      beside them (the FNV-1a 64 hash and size they carry);
+    * the Last Names file (vf1_last_names): readable, lines nothing reads, two lines for one person that disagree;
+    * the Family Statistics state file (docs/FAMILY_STATISTICS.md): its version line;
+    * the slot's `Slot <N>.ini` (vf1fun's per-save settings): readable;
+    * the game's own log, `ldwLog.txt` (every family shares it; Keep the Game's Own Log): readable, no NUL bytes.
+
+Repair Saves & Logs puts right only what can be put right safely, only what the player ticks, only while the game
+is closed, and only after the whole save folder is backed up with Back Up Saves' own copier ("Backup <date> (before
+repair)", listed by Restore Saves):
+    * End cut-off records: a Family History file that ends in the middle of a line (the game stopped while writing
+      it) gets its line ended, so the next record starts on a line of its own; a run of NUL bytes at its end (left
+      by a crash) is taken off first. Nothing already written is changed.
+    * Set damaged data files aside: an Up to 28 Children, Revive or Skin Tones file its DLL cannot read is moved
+      beside itself as "<name>.unreadable-<k>.dat", exactly as the DLL does at the next load; never deleted.
+    * Restore whole names from the logs: a long name the save keeps as its short form ("Alexandr...") whose line
+      the Names file lost gets it back, when the Family History log names exactly one whole name with that short
+      form. Lines are only added; nothing in the file is changed.
+    * Reset values the game cannot hold: a value outside the range the game's own setter keeps it in is set to the
+      nearest end of that range (a negative to 0, as the game clamps). Only the save the game loads, slot N, is
+      written; its Children, Revive and Skin Tones files are re-matched to it (vf1_genealogy.children_rekeys).
+Every file is written through a temporary file and read back; if anything fails, every file already changed is put
+back. A WRONG line that is not repairable (a save cut short, a Last Names file that is not one) says what to do.
+
+What older records lack (the Virtual Villagers patcher's retroactive additions, src/vv_log_additions.py): Check Saves
+& Logs lists it, and Repair Saves & Logs offers each kind under "Add what older records lack", ticked or not as the
+kind's default says, after the repairs:
+    * Give last names to everyone in the family tree (the owner, 2026-12-04; vf1_tree_last_names): unticked by
+      default. Never asked about by the close-time check (vf1_close_check), which asks only about what is wrong.
+
+The kinds are a registry (KINDS: id, label, check, default tick, addition): a new kind is one entry, its check
+adding its lines to the report and returning its row, whose changes repair() writes. Additions are planned again on
+the files the repairs leave, so a repair and an addition may change one file.
+
+Copied from the Virtual Villagers patcher: the four verdicts and the report's layout, the picker (save folder and
+family), the Check / Repair split, the game-closed rule, the backup first, a checklist of what to repair. Not copied
+(Virtual Villagers only): its heathens, masks, skills, totems, graves, Esteemed Elders, grave jobs, the "?" names of
+an older build, the first-load cross-check and its re-arm markers, and its questions to the player (ASK): nothing in
+Virtual Families 1 needs the player to settle a contradiction.
+"""
+from __future__ import annotations
+
+import configparser
+import os
+import re
+import struct
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+import vf1_family_history as history
+import vf1_genealogy as gen
+import vf1_last_names as last_names
+import vf1_names
+import vf1_rename_family as rename
+import vf1_save as save_format
+import vf1_save_backup as save_backup
+import vf1_text
+
+VERDICTS = ("OK", "WRONG", "NOTE", "UNCHECKED")
+SLOTS = (1, 2, 3, 4, 5)
+BACKUP_LABEL = save_backup.BEFORE_REPAIR
+RECORDS_PER_FILE = 2000                       # vf1logs.cpp kRecordsPerFile
+STATISTICS_HEADER = "VF FAMILY STATISTICS v1 game=1"   # docs/FAMILY_STATISTICS.md, the state file's first line
+LOGS = save_format.PATCHER_DATA.replace(" Data", "")   # "Virtual Families 1 Patcher" (each slot's own folder)
+
+# The ranges the game's own setters keep each value in (docs/vf1-save-format.md section 2.7, VERIFIED in the
+# vanilla exe): (offset in CVillagerState, what it is, lowest, highest). The six needs and moods have the same
+# setters as Virtual Families 2's (its names are used; VF1's own labels for them are not traced).
+STATE_AT = 0xA8                               # CVillagerState in a villager record
+RANGES = (
+    (0x0C, "health", 0, 100),
+    (0x34, "energy", 1, 100),
+    (0x38, "happiness", 1, 100),
+    (0x3C, "happiness trend", -500, 500),
+    (0x40, "hunger", 1, 100),
+    (0x44, "dirtiness", 1, 100),
+    (0x48, "bladder", 1, 100),
+    (0x4C, "fertility", 1, 100),
+    (0x50, "\"Wants kids?\"", 1, 99),
+)
+
+SIDECARS = (
+    (gen.CHILDREN_FOLDER, "Up to 28 Children file"),
+    (gen.REVIVE_FOLDER, "Revive file"),
+    (gen.SKIN_FOLDER, "Skin Tones file"),
+)
+# The fields of a record that name a family member (docs/FAMILY_HISTORY.md).
+NAME_LABELS = ("Name", "Child", "Mother", "Father", "Family member", "Married", "Divorced", "Parent",
+               "Parent (married in)", "Old name", "New name")
+
+
+class LogToolError(Exception):
+    """Nothing was done; the message says why."""
+
+
+class GameRunning(LogToolError):
+    """The game that saves in this folder is running."""
+
+
+# ---------------------------------------------------------------------------
+# The report
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Report:
+    lines: list[tuple[str, str, str]] = field(default_factory=list)   # (file, verdict, text)
+
+    def add(self, file: str, verdict: str, text: str) -> None:
+        self.lines.append((file, verdict, text))
+
+    def counts(self) -> dict[str, int]:
+        out = {verdict: 0 for verdict in VERDICTS}
+        for _file, verdict, _text in self.lines:
+            out[verdict] = out.get(verdict, 0) + 1
+        return out
+
+    def render(self) -> str:
+        out, current = [], None
+        for file, verdict, text in self.lines:
+            if file != current:
+                out.append("")
+                out.append(f"== {file}")
+                current = file
+            out.append(f"  {verdict:<9} {text}")
+        return "\n".join(out).lstrip("\n")
+
+
+@dataclass(frozen=True)
+class Change:
+    """One file a repair writes: its bytes before (None: not there) and after, or the place it is moved to."""
+    path: Path
+    original: bytes | None
+    updated: bytes | None = None
+    moved_to: Path | None = None
+
+
+@dataclass
+class Repair:
+    """One row of Repair Saves & Logs' checklist."""
+    id: str
+    title: str
+    lines: list[str] = field(default_factory=list)       # what it does, one line per thing
+    changes: list[Change] = field(default_factory=list)
+    default: bool = True          # ticked when the checklist opens (the kind's default, KINDS)
+    addition: bool = False        # adds what older records lack (not a repair of something wrong)
+
+
+@dataclass
+class CheckResult:
+    folder: Path
+    slot: int
+    family: str
+    text: str
+    counts: dict[str, int] = field(default_factory=dict)
+    repairs: list[Repair] = field(default_factory=list)
+
+    @property
+    def wrong(self) -> int:
+        return self.counts.get("WRONG", 0)
+
+    @property
+    def summary(self) -> str:
+        parts = ", ".join(f"{self.counts.get(v, 0)} {v}" for v in VERDICTS)
+        verdict = "nothing is confirmed wrong" if not self.wrong else f"{self.wrong} confirmed wrong"
+        if self.repairs:
+            verdict += f"; Repair Saves & Logs can do {len(self.repairs)} thing(s)"
+        return f"Save {self.slot}: {verdict} ({parts})."
+
+
+# ---------------------------------------------------------------------------
+# Small readers
+# ---------------------------------------------------------------------------
+
+
+def save_path(folder: Path, number: int) -> Path:
+    return Path(folder) / f"{save_format.SAVE_PREFIX}{number}.ldw"
+
+
+def _read(path: Path) -> bytes | None:
+    try:
+        return path.read_bytes()
+    except FileNotFoundError:
+        return None
+
+
+def _rel(folder: Path, path: Path) -> str:
+    try:
+        return str(path.relative_to(folder))
+    except ValueError:
+        return str(path)
+
+
+def _names(values, limit: int = 12) -> str:
+    values = list(values)
+    more = f" and {len(values) - limit} more" if len(values) > limit else ""
+    return ", ".join(values[:limit]) + more
+
+
+def _aside(path: Path) -> Path:
+    """Where a damaged file is set aside: "<name less .dat>.unreadable-<k>.dat", k the first free number (the DLLs'
+    own MoveAside)."""
+    stem = path.name[:-4] if path.name.lower().endswith(".dat") else path.name
+    k = 1
+    while (path.parent / f"{stem}.unreadable-{k}.dat").exists():
+        k += 1
+    return path.parent / f"{stem}.unreadable-{k}.dat"
+
+
+# ---------------------------------------------------------------------------
+# The checks, one per file
+# ---------------------------------------------------------------------------
+
+
+def _check_saves(report: Report, folder: Path, slot: int) -> dict[int, bytes]:
+    """The save and its older copies; returns the bytes of each one there (by save number)."""
+    found: dict[int, bytes] = {}
+    for number in (slot, slot + 20, slot + 40):
+        path = save_path(folder, number)
+        label = path.name
+        try:
+            data = _read(path)
+        except OSError as exc:
+            report.add(label, "UNCHECKED", f"could not be read ({exc})")
+            continue
+        if data is None:
+            if number == slot:
+                report.add(label, "WRONG", "is not there: this slot has no family. Not repairable here.")
+            continue
+        own = number == slot
+        what = ("the game cannot load it; Restore Saves can put back a backup of it (not repairable here)" if own
+                else "an older copy, which the game never loads")
+        if not data:
+            report.add(label, "WRONG" if own else "NOTE", f"is empty (0 bytes): {what}.")
+            continue
+        found[number] = data
+        if data[:4] == save_format.MAGIC:
+            for size, at in ((save_format.HEADER_SIZE, 0x10), (save_format.LEGACY_HEADER_SIZE, 8)):
+                if len(data) >= at + 4 and struct.unpack_from("<I", data, at)[0] == save_format.PAYLOAD_SIZE:
+                    if len(data) < size + save_format.PAYLOAD_SIZE:
+                        report.add(label, "WRONG" if own else "NOTE", f"is cut short: {len(data):,} of "
+                                   f"{size + save_format.PAYLOAD_SIZE:,} bytes: {what}.")
+                        data = b""
+                    break
+        if not data:
+            continue
+        try:
+            header = save_format.parse_header(data)
+        except save_format.SaveFormatError as exc:
+            report.add(label, "WRONG" if own else "NOTE", f"is not a save ({exc}): {what}.")
+            continue
+        expected = header.size + save_format.PAYLOAD_SIZE
+        if header.payload_size != save_format.PAYLOAD_SIZE:
+            report.add(label, "WRONG" if own else "NOTE",
+                       f"does not hold a family (its header says {header.payload_size:,} bytes): {what}.")
+            continue
+        if len(data) < expected:
+            report.add(label, "WRONG" if own else "NOTE",
+                       f"is cut short: {len(data):,} of {expected:,} bytes: {what}.")
+            continue
+        try:
+            save = save_format.parse_save(data)
+        except (save_format.SaveFormatError, struct.error, ValueError) as exc:
+            report.add(label, "WRONG" if own else "NOTE", f"cannot be read ({exc}): {what}.")
+            continue
+        if len(data) > expected:
+            report.add(label, "NOTE", f"has {len(data) - expected:,} byte(s) after the save, which the game never reads.")
+        if own:
+            home = [v for v in save.villagers if v.present and not v.dead and not v.left_home]
+            report.add(label, "OK", f"reads as a save: generation {save.generation}, {len(home)} family member(s) at "
+                                    "home.")
+        else:
+            report.add(label, "OK", "reads as a save (an older copy, which the game never loads).")
+    return found
+
+
+def _check_menu(report: Report, folder: Path, slot: int, data: bytes) -> None:
+    path = rename.options_path(folder)
+    try:
+        options = _read(path)
+    except OSError as exc:
+        report.add(path.name, "UNCHECKED", f"could not be read ({exc})")
+        return
+    if options is None:
+        report.add(path.name, "NOTE", "is not there; the game makes it again at its next start.")
+        return
+    menu, own = rename.menu_name(options, slot), rename.save_name(data)
+    if menu is None:
+        report.add(path.name, "NOTE", "is not an options file this tool can read; the game makes the slot menu "
+                                      "again from the saves at its next start.")
+    elif own is not None and menu != own:
+        report.add(path.name, "NOTE", f"the slot menu says \"{menu}\" for Save {slot}, the save \"{own}\"; the game "
+                                      "puts the slot menu right from the saves at its next start.")
+    else:
+        report.add(path.name, "OK", f"the slot menu's name for Save {slot} is the save's.")
+
+
+def out_of_range(data: bytes) -> list[tuple[int, int, int, str, str]]:
+    """(file offset, value, the value the game would keep, whose, what) of every value of a family member in the save
+    (a record the game holds: present) outside its range."""
+    header = save_format.parse_header(data)
+    save = save_format.parse_save(data)
+    out = []
+    for v in save.villagers:
+        if not v.present:
+            continue
+        base = header.size + save_format.GS_VILLAGERS - save_format.GS_BASE + v.slot * save_format.VILLAGER_RECORD
+        for off, what, low, high in RANGES:
+            at = base + STATE_AT + off
+            value = struct.unpack_from("<i", data, at)[0]
+            if value < low or value > high:
+                out.append((at, value, max(low, min(high, value)), v.name or f"(no name, slot {v.slot})", what))
+    return out
+
+
+def _check_ranges(report: Report, path: Path, data: bytes) -> Repair | None:
+    label = path.name
+    try:
+        bad = out_of_range(data)
+    except (save_format.SaveFormatError, struct.error, ValueError) as exc:
+        report.add(f"{label} (values)", "UNCHECKED", f"could not be read ({exc})")
+        return None
+    if not bad:
+        report.add(f"{label} (values)", "OK", "every family member's health, needs, moods, fertility and \"Wants "
+                                              "kids?\" are within the game's ranges.")
+        return None
+    updated = bytearray(data)
+    lines = []
+    for at, value, fixed, who, what in bad:
+        struct.pack_into("<i", updated, at, fixed)
+        line = f"{who}: {what} {value:,}, which the game keeps within its range; reset to {fixed:,}"
+        lines.append(line)
+        report.add(f"{label} (values)", "WRONG", f"{line} by Repair Saves & Logs (repairable).")
+    return Repair("reset_values", "Reset values the game cannot hold", lines, [Change(path, data, bytes(updated))])
+
+
+@dataclass
+class _Log:
+    entries: list = field(default_factory=list)          # every record of every file, in order
+    names: set = field(default_factory=set)              # every whole name the log writes
+    files: int = 0
+
+
+def _looks(e) -> list[tuple[str, str, str]]:
+    """(name, head, body) of each person a record names with their looks."""
+    out = []
+    if e.get("Name") is not None and e.get("Head") is not None and e.get("Body") is not None:
+        out.append((e.get("Name"), e.get("Head"), e.get("Body")))
+    for label, value, sub in e.fields:
+        if "Head" in sub and "Body" in sub:
+            out.append((value, sub["Head"], sub["Body"]))
+    return out
+
+
+def _check_history(report: Report, folder: Path, slot: int) -> tuple[_Log | None, Repair | None]:
+    paths = history.files(folder, slot)
+    label_root = f"{LOGS}\\Save {slot}\\Logs\\Family History"
+    if not paths:
+        report.add(label_root, "UNCHECKED", "there is no Family History log (the Family History Log patch was off, or "
+                                            "the family has not been played with it).")
+        return None, None
+    log = _Log()
+    repair = Repair("end_cut_records", "End cut-off records in the Family History log")
+    for path in paths:
+        label = _rel(folder, path)
+        try:
+            data = path.read_bytes()
+        except OSError as exc:
+            report.add(label, "UNCHECKED", f"could not be read ({exc})")
+            continue
+        log.files += 1
+        body = data.rstrip(b"\0")
+        trailing = len(data) - len(body)
+        inner = body.count(b"\0")
+        text = vf1_text.decode_lines(body)
+        records = history.entries(text)
+        log.entries.extend(records)
+        for e in records:
+            for label_, value, _sub in e.fields:
+                if label_ in NAME_LABELS and value and not value.endswith(vf1_names.MARK):
+                    log.names.add(value)
+        first = text.split("\n", 1)[0].rstrip("\r")
+        if first.startswith("Family: "):
+            m = re.match(r"^Family: (.*) \(Save \d+\)$", first)
+            if m and m.group(1) != "(no name)":
+                log.names.add(m.group(1))
+        else:
+            report.add(label, "NOTE", "does not open with its \"Family:\" line.")
+        if len(records) > RECORDS_PER_FILE:
+            report.add(label, "NOTE", f"holds {len(records):,} records; the game starts a new file after "
+                                      f"{RECORDS_PER_FILE:,}.")
+        if inner:
+            report.add(label, "NOTE", f"holds {inner:,} NUL byte(s) inside it; the lines around them are read as they "
+                                      "are.")
+        ending = None
+        if body and not body.endswith(b"\n"):
+            ending = b"\r\n\r\n" if records else b"\r\n"
+            report.add(label, "WRONG", "ends in the middle of a line (the game stopped while writing it), so the next "
+                                       "record would run into it: Repair Saves & Logs ends the line (repairable).")
+        elif records and not body.endswith(b"\n\n") and not body.endswith(b"\r\n\r\n"):
+            ending = b"\r\n"
+            report.add(label, "NOTE", "its last record has no blank line after it (the game stopped while writing "
+                                      "it): Repair Saves & Logs adds it.")
+        if trailing:
+            report.add(label, "WRONG", f"ends in {trailing:,} NUL byte(s) (left by a crash): Repair Saves & Logs takes "
+                                       "them off (repairable).")
+            ending = ending if ending is not None else b""
+        if ending is not None:
+            repair.lines.append(f"{label}: " + ("NUL bytes taken off; " if trailing else "")
+                                + ("line ended" if ending else "nothing else changed"))
+            repair.changes.append(Change(path, data, body + ending))
+        elif not inner:
+            report.add(label, "OK", f"{len(records):,} record(s), each whole.")
+    return log, (repair if repair.changes else None)
+
+
+def _family_part(entries: list) -> list:
+    """The records of the family in the save: those after the last Evict Family or Start Over."""
+    start = 0
+    for i, e in enumerate(entries):
+        if e.kind in ("Evict Family", "Start Over"):
+            start = i + 1
+    return entries[start:]
+
+
+def _check_history_against_save(report: Report, slot: int, log: _Log, save) -> None:
+    label = f"{LOGS}\\Save {slot}\\Logs\\Family History (against the save)"
+    part = _family_part(log.entries)
+    numbers: dict[tuple[str, int], int] = {}
+    for e in log.entries:
+        numbers[(e.kind, e.number)] = numbers.get((e.kind, e.number), 0) + 1
+    twice = sorted(f"{kind} {n}" for (kind, n), count in numbers.items() if count > 1)
+    if twice:
+        report.add(label, "NOTE", f"record numbers used more than once: {_names(twice)} (kept as they are; a repeat is "
+                                  "not a lost record).")
+    named = set()
+    for e in part:
+        for name, head, body in _looks(e):
+            named.add((name, head.strip(), body.strip()))
+    living = [v for v in save.villagers if v.present and not v.dead]
+    missing = [v.name for v in living if (v.name, str(v.head), str(v.body)) not in named]
+    if missing:
+        report.add(label, "NOTE", f"{len(missing)} family member(s) in the save have no record in the log (it began "
+                                  f"after they joined, or the patch was off then): {_names(missing)}.")
+    else:
+        report.add(label, "OK", f"every family member in the save ({len(living)}) has a record in the log.")
+    alive = {(v.name, str(v.head), str(v.body)) for v in living}
+    for i, e in enumerate(part):
+        if e.kind != "Death":
+            continue
+        key = (e.get("Name", ""), (e.get("Head") or "").strip(), (e.get("Body") or "").strip())
+        revived = any(later.kind == "Revived" and (later.get("Name", ""), (later.get("Head") or "").strip(),
+                                                    (later.get("Body") or "").strip()) == key for later in part[i + 1:])
+        if key in alive and not revived:
+            report.add(label, "NOTE", f"{key[0]} is recorded as dead (Death {e.number}) but is alive in the save (a "
+                                      "namesake with the same looks, or a backup restored).")
+    generations = [g for e in part if (g := e.generation()) is not None]
+    if generations and save.generation:
+        top = max(generations)
+        if top > save.generation:
+            report.add(label, "NOTE", f"the log reaches generation {top}, the save {save.generation} (the log is ahead "
+                                      "of the save: the game was closed without saving, or a backup was restored).")
+        elif top < save.generation:
+            report.add(label, "NOTE", f"the log reaches generation {top}, the save {save.generation} (the log began "
+                                      "later, or the patch was off for a generation).")
+        else:
+            report.add(label, "OK", f"the log and the save are both at generation {top}.")
+
+
+def short_form_of(full: str, short: str, room: int) -> bool:
+    """True when ``short`` is the short form the game makes of ``full`` for a field of ``room`` bytes (vf1_names.
+    short_form: the longest start that fits, trailing spaces dropped, then "..." or "<n>...")."""
+    mark = vf1_names.MARK
+    if full == short or not short.endswith(mark) or len(vf1_text.encode(full)) <= room:
+        return False
+    number = re.search(r"(\d*)" + re.escape(mark) + r"$", short)
+    tails = ([f"{number.group(1)}{mark}"] if number and number.group(1) else []) + [mark]
+    for tail in tails:
+        if len(tail) > room:
+            continue
+        if vf1_text.cut_to_bytes(full, room - len(tail)).rstrip(" ") + tail == short:
+            return True
+    return False
+
+
+def _short_forms(data: bytes) -> list[tuple[str, int]]:
+    """Every name the save stores as a short form, with the room of its field."""
+    save = save_format.parse_save(data)
+    out: dict[str, int] = {}
+    if save.family_name.endswith(vf1_names.MARK):
+        out[save.family_name] = vf1_names.FAMILY_ROOM
+    names = [v.name for v in save.villagers if v.present]
+    for record in save.family_records:
+        names += [p.name for p in [record.parent1, record.parent2] + list(record.children) if p.used]
+    for name in names:
+        if name.endswith(vf1_names.MARK):
+            out.setdefault(name, vf1_names.MEMBER_ROOM)
+    return list(out.items())
+
+
+def _check_names(report: Report, folder: Path, slot: int, data: bytes, log: _Log | None) -> Repair | None:
+    path = vf1_names.names_path(folder, slot)
+    label = _rel(folder, path)
+    try:
+        raw = _read(path)
+    except OSError as exc:
+        report.add(label, "UNCHECKED", f"could not be read ({exc})")
+        return None
+    entries: list = []
+    if raw is not None:
+        text = raw.decode("utf-8", errors="replace")
+        lines = [line for line in text.split("\n")]
+        if not lines or lines[0].rstrip("\r") not in (vf1_names.HEADER, vf1_names.HEADER_V1):
+            report.add(label, "WRONG", "is not a Names file (its first line is not the header), so no whole name in it "
+                                       "is read; Restore Saves can put back a backup of it (not repairable here).")
+            return None
+        entries = vf1_names.parse(raw)
+        records = [line for line in lines[1:] if line.rstrip("\r")]
+        damaged = len(records) - len(entries)
+        if damaged > 0:
+            report.add(label, "NOTE", f"{damaged} line(s) are damaged (cut short or run into another) or repeat a short "
+                                      "form, and are skipped; they are left as they are.")
+        else:
+            report.add(label, "OK", f"{len(entries)} whole name(s), every line whole.")
+    try:
+        shorts = _short_forms(data)
+    except (save_format.SaveFormatError, struct.error, ValueError):
+        return None
+    book = vf1_names.Book(folder)
+    lost = [(short, room) for short, room in shorts if book.full(slot, short) == short]
+    if not lost:
+        if raw is None and shorts:
+            report.add(label, "OK", "every short form in the save has its whole name.")
+        return None
+    repair = Repair("restore_whole_names", "Restore whole names from the logs")
+    added: list[vf1_names.Entry] = []
+    for short, room in lost:
+        candidates = sorted(n for n in (log.names if log else ()) if short_form_of(n, short, room))
+        if len(candidates) == 1:
+            added.append(vf1_names.Entry(short, room, candidates[0]))
+            repair.lines.append(f"\"{short}\" is \"{candidates[0]}\" (the Family History log)")
+            report.add(label, "NOTE", f"\"{short}\" is a short form with no line here, so the game shows it short; the "
+                                      f"Family History log names \"{candidates[0]}\": Repair Saves & Logs restores it.")
+        elif candidates:
+            report.add(label, "NOTE", f"\"{short}\" is a short form with no line here; the log names "
+                                      f"{len(candidates)} whole names it could be ({_names(candidates, 4)}), so it is "
+                                      "left as it is.")
+        else:
+            report.add(label, "NOTE", f"\"{short}\" is a short form with no line here, and no log holds its whole "
+                                      "name; the game shows it short.")
+    if not added:
+        return None
+    base = raw if raw is not None else (vf1_names.HEADER + "\n").encode("utf-8")
+    if not base.endswith(b"\n"):
+        base += b"\n"
+    if base.split(b"\n", 1)[0].rstrip(b"\r") == vf1_names.HEADER_V1.encode("utf-8"):
+        # an older file, kept as it is: its own records have no CRC, so the added ones have none either
+        lines = "".join(f"{e.short}\t{e.room}\t{e.full}\n" for e in added)
+    else:
+        lines = "".join(vf1_names.render_record(e) + "\n" for e in added)
+    updated = base + lines.encode("utf-8")
+    if vf1_names.parse(updated)[-len(added):] != added:
+        return None                               # the file would not read them back (a short form there already)
+    repair.changes.append(Change(path, raw, updated))
+    return repair
+
+
+def _check_sidecars(report: Report, folder: Path, slot: int, saves: dict[int, bytes]) -> Repair | None:
+    repair = Repair("set_aside", "Set damaged data files aside")
+    for sub, what in SIDECARS:
+        for number in (slot, slot + 20, slot + 40):
+            path = Path(folder) / sub / f"{save_format.SAVE_PREFIX}{number}.ldw.dat"
+            label = _rel(folder, path)
+            try:
+                data = _read(path)
+            except OSError as exc:
+                report.add(label, "UNCHECKED", f"could not be read ({exc})")
+                continue
+            if data is None:
+                continue
+            key = gen.sidecar_key(data)
+            if key is None:
+                report.add(label, "WRONG", f"the {what} is damaged, so the game cannot read it: Repair Saves & Logs sets "
+                                           "it aside, never deleted (repairable; the game does the same at its next "
+                                           "load).")
+                aside = _aside(path)
+                repair.lines.append(f"{label} -> {aside.name}")
+                repair.changes.append(Change(path, data, None, aside))
+                continue
+            save = saves.get(number)
+            if save is None:
+                report.add(label, "NOTE", f"the {what} belongs to {save_path(folder, number).name}, which is not there; "
+                                          "the game never reads it.")
+            elif key == (gen.fnv1a64(save), len(save)):
+                report.add(label, "OK", f"the {what} describes the save beside it.")
+            else:
+                report.add(label, "NOTE", f"the {what} describes another version of "
+                                          f"{save_path(folder, number).name} (one written before it, or a backup), so "
+                                          "the game does not use it for this save; it is left as it is.")
+        aside = sorted(p.name for p in (Path(folder) / sub).glob(f"{save_format.SAVE_PREFIX}{slot}.ldw.unreadable-*.dat"))
+        if aside:
+            report.add(_rel(folder, Path(folder) / sub), "NOTE", f"{len(aside)} damaged file(s) set aside earlier are "
+                                                                 f"kept, never deleted: {_names(aside, 4)}.")
+    return repair if repair.changes else None
+
+
+def _check_last_names(report: Report, folder: Path, slot: int) -> None:
+    path = last_names.record_path(folder, slot)
+    label = _rel(folder, path)
+    try:
+        raw = _read(path)
+    except OSError as exc:
+        report.add(label, "UNCHECKED", f"could not be read ({exc})")
+        return
+    if raw is None:
+        return
+    record = last_names.parse(raw)
+    if record is None:
+        report.add(label, "WRONG", "is not a Last Names file (its first line is not the header, or it is not UTF-8), so "
+                                   "the game and the patcher leave it alone and read no rules; Restore Saves can put "
+                                   "back a backup of it (not repairable here).")
+        return
+    seen: dict[tuple, set] = {}
+    for line in raw.decode("utf-8-sig").split("\n")[1:]:
+        parts = line.rstrip("\r").split("\t")
+        if parts[0] == "person" and len(parts) == 6:
+            seen.setdefault(tuple(parts[1:5]), set()).add(parts[5])
+    clash = sorted(key[0] for key, rules in seen.items() if len(rules) > 1)
+    if clash:
+        report.add(label, "NOTE", f"two lines for one person that disagree, so neither own rule is used: "
+                                  f"{_names(clash)}. Set it again in Last Names... to choose.")
+    if record.other:
+        report.add(label, "NOTE", f"{len(record.other)} line(s) nothing reads; they are kept as they are.")
+    if not clash and not record.other:
+        report.add(label, "OK", f"the family's rule ({last_names.FAMILY_RULES[record.family_rule]}), "
+                                f"{len(record.own)} own rule(s) and {len(record.used)} last name(s) used.")
+
+
+def _check_statistics(report: Report, folder: Path, slot: int) -> None:
+    root = gen.slot_root(folder, slot) / "Statistics"
+    state, table = root / "Family Statistics.dat", root / "Family Statistics.txt"
+    label = _rel(folder, state)
+    try:
+        raw = _read(state)
+    except OSError as exc:
+        report.add(label, "UNCHECKED", f"could not be read ({exc})")
+        return
+    if raw is None:
+        if table.is_file():
+            report.add(label, "NOTE", "is not there beside Family Statistics.txt; the game writes it again at its next "
+                                      "save.")
+        return
+    first = raw.split(b"\n", 1)[0].rstrip(b"\r").decode("utf-8", errors="replace")
+    if first != STATISTICS_HEADER:
+        report.add(label, "NOTE", "is not a Family Statistics state file the game reads; at its next save the game sets "
+                                  "it aside (never deleted) and starts the statistics again.")
+    else:
+        report.add(label, "OK", "the state file's version line is right.")
+    left = sorted(p.name for p in root.glob("*.tmp"))
+    if left:
+        report.add(_rel(folder, root), "NOTE", f"{len(left)} temporary file(s) left by a save that was cut off: "
+                                               f"{_names(left, 4)}; the game never reads them.")
+
+
+def _check_slot_ini(report: Report, folder: Path, slot: int) -> None:
+    path = Path(folder) / save_format.PATCHER_DATA / f"Slot {slot}.ini"
+    label = _rel(folder, path)
+    try:
+        raw = _read(path)
+    except OSError as exc:
+        report.add(label, "UNCHECKED", f"could not be read ({exc})")
+        return
+    if raw is None:
+        return
+    if b"\0" in raw:
+        report.add(label, "NOTE", "holds NUL bytes (left by a crash); the game reads what it can of it and writes it "
+                                  "again at its next save.")
+        return
+    parser = configparser.ConfigParser(strict=False, interpolation=None)
+    try:
+        parser.read_string(raw.decode("latin-1"))
+    except configparser.Error as exc:
+        report.add(label, "NOTE", f"is not a settings file Windows reads in full ({exc.__class__.__name__}); the game "
+                                  "writes it again at its next save.")
+        return
+    report.add(label, "OK", f"{len(parser.sections())} section(s).")
+
+
+def _check_game_log(report: Report, folder: Path) -> None:
+    path = Path(folder) / save_backup.ENGINE_LOG
+    label = f"{path.name} (the game's own log, every family)"
+    try:
+        raw = _read(path)
+    except OSError as exc:
+        report.add(label, "UNCHECKED", f"could not be read ({exc})")
+        return
+    rolled = sorted(Path(folder).glob("ldwLog *.txt"))
+    if raw is None:
+        report.add(label, "UNCHECKED", "is not there (the game has not written it yet).")
+        return
+    nul = raw.count(b"\0")
+    if nul:
+        report.add(label, "NOTE", f"holds {nul:,} NUL byte(s) (left by a crash); the lines around them are kept.")
+    else:
+        report.add(label, "OK", f"{save_backup.describe_size(len(raw))}"
+                                + (f", and {len(rolled)} older file(s) kept beside it" if rolled else "") + ".")
+
+
+# ---------------------------------------------------------------------------
+# Check Saves & Logs
+# ---------------------------------------------------------------------------
+
+
+# ---------------------------------------------------------------------------
+# The kinds of check: a registry, so a new kind drops in (the owner picks more from the Virtual Villagers patcher's
+# list later). Each kind checks (adding its lines to the report) and, when it can put something right or add what
+# older records lack, returns the Repair Saves & Logs row for it; its changes are written by repair().
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class Context:
+    """What the checks share for one slot (filled in as they run)."""
+    folder: Path
+    slot: int
+    report: Report
+    saves: dict[int, bytes] = field(default_factory=dict)
+    data: bytes | None = None          # the save the game loads
+    save: object = None                # it, parsed (None when it cannot be read)
+    log: object = None                 # the Family History log (_Log), when there is one
+
+
+@dataclass(frozen=True)
+class Kind:
+    id: str
+    label: str                         # the checklist's words
+    run: object                        # run(Context) -> Repair | None
+    default: bool = True               # ticked when the checklist opens
+    addition: bool = False             # adds what older records lack
+
+
+def _kind_ranges(ctx: Context) -> Repair | None:
+    if ctx.save is None:
+        return None
+    fix = _check_ranges(ctx.report, save_path(ctx.folder, ctx.slot), ctx.data)
+    if fix is not None:
+        fix.changes += [Change(path, now, rekeyed) for path, now, rekeyed
+                        in gen.children_rekeys(ctx.folder, ctx.slot, [(ctx.data, fix.changes[0].updated)])]
+    return fix
+
+
+def _kind_history(ctx: Context) -> Repair | None:
+    ctx.log, cut = _check_history(ctx.report, ctx.folder, ctx.slot)
+    if ctx.log is not None and ctx.save is not None:
+        book = vf1_names.Book(ctx.folder)
+        whole = save_format.with_whole_names(ctx.save, lambda s: book.full(ctx.slot, s))
+        _check_history_against_save(ctx.report, ctx.slot, ctx.log, whole)
+    return cut
+
+
+def _kind_names(ctx: Context) -> Repair | None:
+    return _check_names(ctx.report, ctx.folder, ctx.slot, ctx.data, ctx.log) if ctx.save is not None else None
+
+
+def _kind_sidecars(ctx: Context) -> Repair | None:
+    return _check_sidecars(ctx.report, ctx.folder, ctx.slot, ctx.saves)
+
+
+def _kind_tree_last_names(ctx: Context) -> Repair | None:
+    """Give last names to everyone in the family tree (vf1_tree_last_names): who has none, and the name each gets."""
+    import vf1_tree_last_names as tree_names
+    if ctx.save is None:
+        return None
+    label = "Family tree (last names)"
+    try:
+        found = tree_names.suggest(ctx.folder, ctx.slot)
+    except (gen.GenealogyError, OSError, ValueError) as exc:
+        ctx.report.add(label, "UNCHECKED", f"the family tree could not be read ({exc}).")
+        return None
+    for skipped in found.skipped:
+        ctx.report.add(label, "NOTE", f"left as they are: {skipped}.")
+    if not found.renamed:
+        ctx.report.add(label, "OK", f"everyone in the family tree has a last name ({found.kept}), or is listed above.")
+        return None
+    ctx.report.add(label, "NOTE", f"{len(found.renamed)} people in the family tree have no last name (records from "
+                                  f"before Last Names); Repair Saves & Logs can give them one "
+                                  f"(\"{tree_names.LABEL}\"): {_names(found.lines)}.")
+    try:
+        work = last_names.plan_everyone(ctx.folder, ctx.slot, found.renamed)
+    except last_names.NothingToDo:
+        return None
+    except (last_names.LastNamesError, OSError) as exc:
+        ctx.report.add(label, "NOTE", f"the last names cannot be given now ({exc}).")
+        return None
+    changes = [Change(c.path, c.original, c.updated) for c in work.changes]
+    if work.names:
+        path = vf1_names.names_path(ctx.folder, ctx.slot)
+        before = _read(path)
+        old = vf1_names.parse(before) if before is not None else []
+        changes.append(Change(path, before, vf1_names.render(vf1_names.merged(old, work.names))))
+    if work.record is not None:
+        path = last_names.record_path(ctx.folder, ctx.slot)
+        before = _read(path)
+        after = last_names.render(work.record)
+        if after != before:
+            changes.append(Change(path, before, after))
+    lines = list(found.lines) + [f"Left as they are: {s}." for s in found.skipped]
+    lines.append("The new names go into the save and its older copies, every data file, the Family History log, the "
+                 "Family Tree Maker's files, the Names file and the Last Names file, so the logs keep matching the save.")
+    return Repair(tree_names.KIND_ID, tree_names.LABEL, lines, changes)
+
+
+KINDS: tuple[Kind, ...] = (
+    Kind("reset_values", "Reset values the game cannot hold", _kind_ranges),
+    Kind("end_cut_records", "End cut-off records in the Family History log", _kind_history),
+    Kind("restore_whole_names", "Restore whole names from the logs", _kind_names),
+    Kind("set_aside", "Set damaged data files aside", _kind_sidecars),
+    # The owner (2026-12-04): "repair saves should retroactively give last names to everyone in the family tree".
+    # Unticked when the checklist opens: it renames people, which the player chooses.
+    Kind("tree_last_names", "Give last names to everyone in the family tree", _kind_tree_last_names,
+         default=False, addition=True),
+)
+
+
+def check(folder: Path, slot: int) -> CheckResult:
+    """Check one slot. Nothing is written."""
+    folder = Path(folder)
+    if slot not in SLOTS:
+        raise LogToolError(f"There is no save slot {slot}.")
+    if not save_path(folder, slot).is_file():
+        raise LogToolError(f"Save {slot} has no family in {folder.name} ({save_path(folder, slot).name} is not there).")
+    report = Report()
+    repairs: list[Repair] = []
+    ctx = Context(folder, slot, report)
+    try:
+        ctx.saves = _check_saves(report, folder, slot)
+        ctx.data = ctx.saves.get(slot)
+        family = ""
+        readable = ctx.data is not None and not any(v == "WRONG" for f, v, _t in report.lines
+                                                     if f == save_path(folder, slot).name)
+        if readable:
+            ctx.save = save_format.parse_save(ctx.data)
+            family = vf1_names.Book(folder).full(slot, ctx.save.family_name)
+            _check_menu(report, folder, slot, ctx.data)
+        for kind in KINDS:
+            fix = kind.run(ctx)
+            if fix is not None:
+                fix.default, fix.addition = kind.default, kind.addition
+                repairs.append(fix)
+        _check_last_names(report, folder, slot)
+        _check_statistics(report, folder, slot)
+        _check_slot_ini(report, folder, slot)
+        _check_game_log(report, folder)
+    except OSError as exc:
+        raise LogToolError(f"A file could not be read ({exc}). If the game is saving right now, try again in a moment. "
+                           "Nothing was changed.") from exc
+    return CheckResult(folder, slot, family, report.render(), report.counts(), repairs)
+
+
+# ---------------------------------------------------------------------------
+# Repair Saves & Logs
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class RepairResult:
+    folder: Path
+    slot: int
+    backup: save_backup.BackupResult
+    done: list[Repair] = field(default_factory=list)
+    changed: list[Path] = field(default_factory=list)
+
+
+def _refuse_if_running(folder: Path, processes: save_backup.ProcessController) -> None:
+    exe = save_backup.game_exe_name(folder)
+    try:
+        running = processes.find(exe)
+    except (OSError, save_backup.BackupError) as exc:
+        raise LogToolError(f"Could not check whether {exe} is running, so nothing was changed ({exc}).") from exc
+    if running:
+        raise GameRunning(f"{exe} is running.\n\nQuit the game first (from its own menu), then choose Repair Saves & "
+                          "Logs again. Repair Saves & Logs never pauses or closes a game. Nothing was changed.")
+
+
+def _write(path: Path, data: bytes) -> None:
+    """Replace ``path`` with ``data`` through a temporary file beside it, then read it back."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f"{path.name}.repair-{uuid.uuid4().hex[:12]}.tmp")
+    try:
+        with temporary.open("xb") as handle:
+            handle.write(data)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+    finally:
+        if temporary.exists():
+            temporary.unlink()
+    if path.read_bytes() != data:
+        raise LogToolError(f"{path.name} did not read back as written.")
+
+
+def _undo(done: list[Change]) -> list[str]:
+    problems = []
+    for change in reversed(done):
+        try:
+            if change.moved_to is not None:
+                if change.moved_to.exists() and not change.path.exists():
+                    os.replace(change.moved_to, change.path)
+            elif change.original is None:
+                change.path.unlink(missing_ok=True)
+            else:
+                _write(change.path, change.original)
+        except (OSError, LogToolError) as exc:
+            problems.append(f"{change.path.name}: {exc}")
+    return problems
+
+
+def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessController | None = None,
+           now: datetime | None = None) -> RepairResult:
+    """Do the repairs ``chosen`` (their ids) for one slot: the game closed, the folder backed up first, every file
+    written through a temporary file and read back, everything put back if anything fails."""
+    folder = Path(folder)
+    controller = processes if processes is not None else save_backup.WindowsProcesses()
+    when = now or datetime.now()
+    chosen = set(chosen)
+    _refuse_if_running(folder, controller)
+    planned = [r for r in check(folder, slot).repairs if r.id in chosen]
+    if not planned:
+        raise LogToolError("There is nothing to repair. Nothing was changed.")
+    try:
+        backup = save_backup.copy_save_folder(folder, when, suffix=BACKUP_LABEL)
+    except save_backup.BackupError as exc:
+        raise LogToolError(f"The backup before repairing failed, so nothing was changed. {exc}") from exc
+    # The backup took a moment; the game may have been started meanwhile, or saved.
+    _refuse_if_running(folder, controller)
+    again = [r for r in check(folder, slot).repairs if r.id in chosen]
+    if [(r.id, r.changes) for r in again] != [(r.id, r.changes) for r in planned]:
+        raise LogToolError("The files changed while the backup was made, so nothing was repaired. Choose Repair Saves "
+                           f"& Logs again. The backup is kept: {backup.backup_folder}")
+    done: list[Change] = []
+    try:
+        additions = {fix.id for fix in planned if fix.addition}
+        for fix in _ordered(planned, additions, folder, slot):
+            for change in fix.changes:
+                now_bytes = _read(change.path)
+                if now_bytes != change.original:
+                    raise LogToolError(f"{change.path.name} changed while it was being repaired.")
+                done.append(change)
+                if change.moved_to is not None:
+                    if change.moved_to.exists():
+                        raise LogToolError(f"{change.moved_to.name} is already there.")
+                    os.replace(change.path, change.moved_to)
+                    if change.moved_to.read_bytes() != change.original:
+                        raise LogToolError(f"{change.moved_to.name} did not read back as it was.")
+                else:
+                    _write(change.path, change.updated)
+        # Read the result back through the checker: what was repaired is not offered again.
+        left = {r.id for r in check(folder, slot).repairs}
+        still = [fix.title for fix in planned if fix.id in left]
+        if still:
+            raise LogToolError("After repairing, the check still finds: " + "; ".join(still) + ".")
+    except (OSError, LogToolError) as exc:
+        problems = _undo(done)
+        if problems:
+            raise LogToolError(f"The repair failed ({exc}), and some files could not be put back: "
+                               + "; ".join(problems) + f". Restore Saves can put back the backup: "
+                               f"{backup.backup_folder}") from exc
+        raise LogToolError(f"The repair failed ({exc}); every file was put back as it was. The backup is kept: "
+                           f"{backup.backup_folder}") from exc
+    return RepairResult(folder, slot, backup, planned, [c.path for c in done])
+
+
+def _ordered(planned: list[Repair], additions: set[str], folder: Path, slot: int):
+    """The repairs first; then each addition, planned again on the files as the repairs left them (an addition and a
+    repair may change one file)."""
+    yield from (fix for fix in planned if not fix.addition)
+    if additions:
+        for fix in check(folder, slot).repairs:
+            if fix.id in additions:
+                yield fix
+
+
+def describe(result: RepairResult) -> str:
+    """What Repair Saves & Logs did, for its result window."""
+    lines = [f"Save {result.slot} ({result.folder.name}): {len(result.done)} repair(s) done, "
+             f"{len(result.changed)} file(s) written and read back."]
+    for fix in result.done:
+        lines.append("")
+        lines.append(fix.title + ":")
+        lines += [f"  {line}" for line in fix.lines]
+    lines += ["", f"Backup: {result.backup.backup_folder}"]
+    return "\n".join(lines)

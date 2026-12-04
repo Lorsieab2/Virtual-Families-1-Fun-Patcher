@@ -1007,33 +1007,97 @@ def render_ini_section(existing: bytes | None, section: str, values: dict, comme
     return rendered.encode(encoding)
 
 
-# Skin Tones' one setting (the owner, 2026-11-28): "Preferred skin tone", No preference (0) or one of the ten tones.
-# vf1skin.dll reads it from settings.ini [SkinTones] PreferredTone; with a tone, about 4 in 5 randomly made family
-# members get it.
+# Check logs automatically (the Tools tab, beside Check Saves & Logs / Repair Saves & Logs; the Virtual Villagers Fun
+# Patcher's setting of that name): written into the game when it is patched. vf1logs.dll (StartCloseCheck) reads
+# settings.ini [CheckLogs] when the game starts: with Automatic=1 it starts <Patcher>\vf1_close_check.py with Python, and
+# that waits for the game to close, then checks the families played (vf1_close_check.py). On by default.
+CHECK_LOGS_SECTION = "CheckLogs"
+CHECK_LOGS_CHOICES = ("on", "off")
+CHECK_LOGS_SCRIPT = "vf1_close_check.py"
+CHECK_LOGS_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: Check logs automatically (Automatic=1 on, 0 "
+                      "off), and the Python and patcher folder that check the families played when the game closes.")
+
+
+def check_logs_automatically(data: bytes | None) -> bool:
+    """Whether a settings.ini has Check logs automatically on (a file that does not say: on, the default)."""
+    return read_ini_section(data, CHECK_LOGS_SECTION).get("Automatic", "1").strip() != "0"
+
+
+def close_check_python() -> str:
+    """The Python that runs the close-time check: this patcher's own, as pythonw.exe (no console window) when there."""
+    exe = Path(sys.executable)
+    windowless = exe.with_name("pythonw.exe")
+    return str(windowless if windowless.is_file() else exe)
+
+
+def with_check_logs(data: bytes, choice: str | None, python: str | None = None, patcher: str | None = None) -> bytes:
+    """settings.ini with Check logs automatically written: "on" / "off", or None to keep what the file says (on when
+    it says nothing). With it on, the Python and the patcher's folder that run the check are written too; a path the
+    file cannot hold (not Latin-1) is left out, and the game then starts no check."""
+    if choice is None:
+        choice = "on" if check_logs_automatically(data) else "off"
+    if choice not in CHECK_LOGS_CHOICES:
+        raise PatchError(f"Check logs automatically must be \"on\" or \"off\", not {choice!r}. Nothing was written.")
+    values: dict[str, str] = {"Automatic": "1" if choice == "on" else "0"}
+    if choice == "on":
+        for key, path in (("Python", python or close_check_python()),
+                          ("Patcher", patcher or str(Path(__file__).resolve().parent))):
+            try:
+                path.encode("latin-1")
+            except UnicodeEncodeError:
+                continue
+            values[key] = path
+    return render_ini_section(data, CHECK_LOGS_SECTION, values, CHECK_LOGS_COMMENT)
+
+
+# Skin Tones' settings, in its Settings... window. "Preferred skin tone" (the owner, 2026-11-28): No preference (0) or
+# one of the eleven tones (1..10, or 15 Default/Base Game); vf1skin.dll reads it from settings.ini [SkinTones]
+# PreferredTone, and with a tone about 4 in 5 randomly made family members get it. "Random inheritance" (the owner,
+# 2026-12-04, as in the Virtual Villagers patcher): [SkinTones] RandomInheritance, 0 off, else the "Chance of random
+# skin tone" 1..100: that share of babies get any of the eleven tones instead of the head rule.
 SKIN_TONES_SECTION = "SkinTones"
 SKIN_TONE_PREFERENCE_KEY = "PreferredTone"
-SKIN_TONE_PREFERENCE_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: Skin Tones' Preferred skin tone "
-                                "(0 = no preference, 1..10 = S1 Porcelain .. S10 Ebony).")
+SKIN_TONE_RANDOM_KEY = "RandomInheritance"
+SKIN_TONE_PREFERENCE_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: Skin Tones' settings (PreferredTone 0 = "
+                                "no preference, 1..10 = S1 Porcelain .. S10 Ebony, 15 = Default/Base Game; "
+                                "RandomInheritance 0 = off, 1..100 = the chance of a random skin tone).")
+SKIN_TONE_VALUES = (0, 15) + tuple(range(1, 11))   # no preference, then the scale: Default/Base Game first
 
 
 def skin_tone_preference(data: bytes | None) -> int:
-    """The Preferred skin tone a settings.ini holds: 0 (no preference) unless it names 1..10."""
+    """The Preferred skin tone a settings.ini holds: 0 (no preference) unless it names 1..10 or 15."""
     value = read_ini_section(data, SKIN_TONES_SECTION).get(SKIN_TONE_PREFERENCE_KEY, "0")
     try:
         tone = int(value)
     except ValueError:
         return 0
-    return tone if 1 <= tone <= 10 else 0
+    return tone if 1 <= tone <= 10 or tone == 15 else 0
 
 
-def with_skin_tone_preference(data: bytes, preference: int | None) -> bytes:
-    """settings.ini with Skin Tones' Preferred skin tone written (None: kept as it is)."""
-    if preference is None:
+def skin_tone_random(data: bytes | None) -> int:
+    """Random inheritance's chance a settings.ini holds: 0 (off) unless it names 1..100 (as vf1skin.dll reads it)."""
+    value = read_ini_section(data, SKIN_TONES_SECTION).get(SKIN_TONE_RANDOM_KEY, "0")
+    try:
+        percent = int(value)
+    except ValueError:
+        return 0
+    return percent if 1 <= percent <= 100 else 0
+
+
+def with_skin_tone_preference(data: bytes, preference: int | None, random_percent: int | None = None) -> bytes:
+    """settings.ini with Skin Tones' Preferred skin tone and Random inheritance written (None: kept as it is)."""
+    values: dict[str, int] = {}
+    if preference is not None:
+        if int(preference) not in SKIN_TONE_VALUES:
+            raise PatchError("The preferred skin tone must be 0 (no preference), 1 to 10, or 15 (Default/Base Game).")
+        values[SKIN_TONE_PREFERENCE_KEY] = int(preference)
+    if random_percent is not None:
+        if not 0 <= int(random_percent) <= 100:
+            raise PatchError("The chance of a random skin tone must be 0 (off) to 100.")
+        values[SKIN_TONE_RANDOM_KEY] = int(random_percent)
+    if not values:
         return data
-    if not 0 <= int(preference) <= 10:
-        raise PatchError("The preferred skin tone must be 0 (no preference) or 1 to 10.")
-    return render_ini_section(data, SKIN_TONES_SECTION, {SKIN_TONE_PREFERENCE_KEY: int(preference)},
-                              SKIN_TONE_PREFERENCE_COMMENT)
+    return render_ini_section(data, SKIN_TONES_SECTION, values, SKIN_TONE_PREFERENCE_COMMENT)
 
 
 # Sharp Full Screen Picture (4K Filter)'s one setting, as in the Virtual Villagers Fun Patcher (the owner, 2026-11-27:
@@ -1374,12 +1438,13 @@ def apply_manifest(args: argparse.Namespace) -> int:
             old_ini = ini_path.read_bytes() if ini_path.is_file() else None
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
-            writes[SETTINGS_REL] = with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
+            writes[SETTINGS_REL] = with_check_logs(with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
-                CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None)),
-                getattr(args, "sharp_picture_fit", None))
+                CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
+                getattr(args, "skin_tone_random_inheritance", None)),
+                getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None))
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -1416,12 +1481,13 @@ def apply_manifest(args: argparse.Namespace) -> int:
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
-            writes[SETTINGS_REL] = with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
+            writes[SETTINGS_REL] = with_check_logs(with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
-                CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None)),
-                getattr(args, "sharp_picture_fit", None))
+                CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
+                getattr(args, "skin_tone_random_inheritance", None)),
+                getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None))
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -1798,7 +1864,9 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         f"  Section [{vf1_sliders.SECTION}]: the Difficulty Sliders' numbers, one line per slider ("
         + ", ".join(f"{s.ini_key}=" for s in vf1_sliders.SLIDERS) + "),",
         "  0.1 to 10 (1 = the normal game; BankInterestRate a percent, 1 to 11, 10 = the normal game). The DLL",
-        "  reads a number only while that slider's row is on; at 1 (or 10%) it changes nothing.",
+        "  reads a number only while that slider's row is on; at 1 (or 10%) it changes nothing. A settings.ini",
+        "  from before Event and Collectible Frequency was split in two (no CollectibleFrequencyMultiplier line)",
+        "  keeps collectibles on the EventFrequencyMultiplier row and EventFrequency number, as before.",
         f"  Section [{vf1_custom_events.FILTERS_SECTION}]: the Content Filters, one line per filter (F01=1 ticked .. "
         "F28), and Notes (Content Notes);",
         "  the DLL reads the filters only while Content Filters is on.",
@@ -1826,6 +1894,13 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "- patcher_local_settings.json: the folders you chose in the window, so they are filled in next time.",
         "The patcher writes nothing else, and it never deletes a backup folder.",
         "",
+        "Backups window, Details... (Tools tab, only when you use it)",
+        "------------------------------------------------------------",
+        "- Opened from Restore Saves and from Back Up Saves' results. It lists the backups of a save folder and",
+        "  shows what each family save in one holds (name, family members, generation, money, food, game speed,",
+        "  game clock, the save's own times and the patcher logs kept for it). It only reads: no save, backup,",
+        "  log or setting is written.",
+        "",
         "Last Names (Tools tab, only when you use it)",
         "--------------------------------------------",
         "- Saving the rules writes Virtual Families 1 Patcher Data\\Last Names\\Virtual Families<N>.ldw.dat beside",
@@ -1838,6 +1913,27 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  the Children and Skin Tones files (the Children, Revive and Skin Tones files re-matched to the changed",
         "  save); every line of the slot's Family History files that names them; a long name's line in the Names",
         "  file. If anything fails, every file is put back.",
+        "",
+        "Check Saves & Logs / Repair Saves & Logs (Tools tab, only when you use them)",
+        "----------------------------------------------------------------------------",
+        "- Check Saves & Logs only reads: the family's save and its older copies, Virtual Families0.ldw, the Family",
+        "  History log, the Names, Last Names, Children, Revive and Skin Tones files, Family Statistics.dat, Slot <N>.ini",
+        "  and ldwLog.txt. It writes nothing.",
+        "- Repair Saves & Logs: only while the game is closed, and only what you tick. First copies the whole save folder",
+        "  into Backups\\Backup <date> (before repair). Then, each through a temporary file beside it and read back: ends",
+        "  a cut-off line at the end of a Family History file (NUL bytes at its end taken off); moves a damaged",
+        "  Children, Revive or Skin Tones file beside itself as <name>.unreadable-<k>.dat (never deleted); adds lines",
+        "  to the slot's Names file for long names the Family History log proves; sets values outside the game's own",
+        "  ranges in Virtual Families<N>.ldw to the nearest end of the range (the Children, Revive and Skin Tones files",
+        "  re-matched to the changed save). If anything fails, every file is put back.",
+        "- Check logs automatically (the box beside them, on by default; written into the game when it is patched):",
+        "  settings.ini [CheckLogs] Automatic=1, with the path of the Python that runs the patcher and of the",
+        "  patcher's own folder. When the game starts, vf1logs.dll (the Family History log's DLL) starts",
+        f"  {CHECK_LOGS_SCRIPT} from that folder with that Python, and nothing else; it waits for the game to close.",
+        "  Then it checks, as Check Saves & Logs does (only reading), each family whose save was written while the",
+        "  game ran, and only if Repair Saves & Logs can put something right it asks Repair or Not now. Repair does",
+        "  what Repair Saves & Logs does (the backup first); Not now writes nothing. Unticked: Automatic=0, and",
+        "  nothing is started. Nothing is sent anywhere.",
         "",
         "Copy Player Slot (Tools tab, only when you use it)",
         "--------------------------------------------------",
@@ -1931,14 +2027,16 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "- The cheats are off by default: Cheat Upgrades, Flea Market and Free and Guaranteed Cheats.",
         "- Skin Tones is off by default (everyone has the game's own skin); Select All Patches and Owner's",
         "  Defaults tick it. Its Preferred skin tone (in its Settings... window) is written to",
-        "  settings.ini [SkinTones] PreferredTone (0 no preference, 1..10). Its \"?\" picture of the ten tones is",
+        "  settings.ini [SkinTones] PreferredTone (0 no preference, 1..10, 15 Default/Base Game), and its Random",
+        "  inheritance to [SkinTones] RandomInheritance (0 off, else the chance of a random skin tone, 1..100;",
+        "  Owner's Defaults: on at 100). Its \"?\" picture of the ten tones is",
         "  made from the chosen game folder's own pictures when it is shown; no game picture ships.",
         "- Presets in the patcher window: Select All Patches (every setting except the Experimental ones, the",
         "  Difficulty Sliders and Learning Skills Never Fails),",
         "  Default Patches (the defaults below), Owner's Defaults (every setting except Up to 28 Children,",
         "  Use Unicode Font, Content Filters and Learning Skills Never Fails; Render Unicode with In-Game Fonts is",
         "  on) and Deselect All Patches (none). Patch Selection Settings ticks or unticks chosen settings by name.",
-        "- Difficulty: Easy, Normal or Hard (above the Difficulty Sliders) sets all ten sliders at once and ticks",
+        "- Difficulty: Easy, Normal or Hard (above the Difficulty Sliders) sets all eleven sliders at once and ticks",
         "  the ones it moves from 1x (or 10%); Normal is the normal game, every slider unticked.",
         "- Difficulty Sliders (blue): one row per slider, off by default. Owner's Defaults ticks every one and sets",
         "  its number: " + "; ".join(f"{s.name} {vf1_sliders.plain_label(s, s.owners_default)}"
@@ -1998,9 +2096,17 @@ def build_parser() -> argparse.ArgumentParser:
     apply_cmd.add_argument("--disable-all", action="store_true", help="Disable every setting before --enable/--disable.")
     apply_cmd.add_argument("--exe-name", help=f"Name of the modded executable (default from the manifest, \"{DEFAULT_MODDED_EXE}\"). Must not contain \"patch\".")
     apply_cmd.add_argument("--dll", help=f"Use this {DLL_NAME} instead of payload\\{DLL_NAME} (for development builds).")
-    apply_cmd.add_argument("--skin-tone-preference", type=int, choices=range(0, 11), metavar="0-10",
+    apply_cmd.add_argument("--skin-tone-preference", type=int, choices=SKIN_TONE_VALUES, metavar="0-10|15",
                            help="Skin Tones' Preferred skin tone: 0 no preference (random tones), 1..10 S1 Porcelain .. "
-                                "S10 Ebony (about 4 in 5 randomly made family members get it). Default: kept as it is.")
+                                "S10 Ebony, 15 Default/Base Game (about 4 in 5 randomly made family members get it). "
+                                "Default: kept as it is.")
+    apply_cmd.add_argument("--skin-tone-random-inheritance", type=int, choices=range(0, 101), metavar="0-100",
+                           help="Skin Tones' Random inheritance: 0 off (babies inherit by the head rule), 1..100 the "
+                                "chance of a random skin tone (any of the eleven) for each baby. Default: kept as it is.")
+    apply_cmd.add_argument("--check-logs-automatically", choices=CHECK_LOGS_CHOICES,
+                           help="Check logs automatically (on by default): when the game closes, check the families "
+                                "played and, only if Repair Saves & Logs can put something right, ask Repair or Not "
+                                "now. Default: kept as it is (on when never set).")
     apply_cmd.add_argument("--sharp-picture-fit", choices=SHARP_PICTURE_FITS,
                            help="Sharp Full Screen Picture (4K Filter): the picture's shape kept with black bars at the "
                                 "sides (bars, the default) or stretched to the whole screen (stretch). Default: kept as "

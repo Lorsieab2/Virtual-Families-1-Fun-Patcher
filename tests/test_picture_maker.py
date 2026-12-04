@@ -538,7 +538,7 @@ def test_every_view_draws(art):
 
 
 def test_the_skin_tone_choices():
-    names = ["Game's own", "Porcelain", "Fair", "Light golden", "Light olive", "Copper", "Warm brown", "Medium brown",
+    names = ["Default/Base Game", "Porcelain", "Fair", "Light golden", "Light olive", "Copper", "Warm brown", "Medium brown",
              "Deep brown", "Dark", "Ebony"]
     assert [label for _v, label in pp.tone_choices()] == names
     assert pp.tone_choices(saved=True)[0] == (pp.TONE_SAVED, "As the Skin Tones file has it")
@@ -548,7 +548,7 @@ def test_the_skin_tone_choices():
     assert fields["tone"][0] == "Skin tone" and fields["baby_tone"][0] == "Baby's skin tone"
     assert pp.spec_tones({"tone": 4}) == (4, 4) and pp.spec_tones({"tone": 4, "baby_tone": 0}) == (4, 0)
     assert pp.spec_tones({"view": "outfit", "tone": 4}) == (0, 0)          # the store's outfit is never toned
-    assert pp.spec_tones({"tone": 15}) == (0, 0)                           # Game's own as the Skin Tones file keeps it
+    assert pp.spec_tones({"tone": 15}) == (0, 0)                           # Default/Base Game as the Skin Tones file keeps it
 
 
 def test_a_sheet_that_is_not_the_games_own_is_not_toned(art):
@@ -613,7 +613,7 @@ def test_the_family_tree_and_skin_tones_from_a_save(tmp_path):
     things = {t.item.label.split(" (")[0]: t for t in pp.saved_things(folder, 1) if t.person is not None}
     assert (things["Mama"].tone, things["Mama"].baby_tone) == (3, 9) and "skin tone Light golden" in \
         things["Mama"].item.detail
-    assert things["Grandma"].tone == 7 and things["Tot"].tone == 0          # 15: Game's own
+    assert things["Grandma"].tone == 7 and things["Tot"].tone == 0          # 15: Default/Base Game
     assert things["Papa"].tone == 0                                         # the entry is not his (another name)
     # someone only in the tree whose entry keeps another place: the DLL's heir rule (TreePerson), the same person a
     # generation over in the other kind of place, with the same head and body; a different head is someone else

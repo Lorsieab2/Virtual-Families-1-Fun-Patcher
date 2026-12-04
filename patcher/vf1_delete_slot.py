@@ -8,7 +8,7 @@ player can put any of it back from there. No new backup is made (the owner: the 
 
 What goes (Move Player Slot's list, patcher/vf1_move_slot.py slot_everything, so the two never disagree)
     * The slot save "Virtual Families<S>.ldw" and the game's older copies "<S+20>.ldw" / "<S+40>.ldw";
-      "Slot <S>.ini" and the Children, Outfits and Names files of S, S+20 and S+40 in "Virtual Families 1 Patcher
+      "Slot <S>.ini" and the Children, Outfits, Item Slots and Names files of S, S+20 and S+40 in "Virtual Families 1 Patcher
       Data"; everything in "Virtual Families 1 Patcher\\Save <S>" (the Family History log, the Family Tree Maker's
       files and its Backups folder).
     * In every whole-folder backup in "Backups" (a "Backup <date> ..." folder, or a copy that stopped part-way):

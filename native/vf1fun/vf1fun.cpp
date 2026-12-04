@@ -508,9 +508,10 @@ static SkinGetFn SkinGet;
 static SkinSetFn SkinSet;
 static SkinResetFn SkinReset;
 enum { SKIN_DEFAULT = 15, SKIN_RESET = -1 };
-// The choices, in the combo box's order: Game's own (the game's own skin), the ten tones light to dark, the birth tone.
+// The choices, in the combo box's order (the scale): Default/Base Game (the game's own skin), the ten tones light to
+// dark, the birth tone. Every change is free (the owner, 2026-12-04).
 static const struct { int tone; const wchar_t *label; } kSkinChoices[] = {
-    { SKIN_DEFAULT, TR_N(L"Game's own (the game's own skin)") },
+    { SKIN_DEFAULT, TR_N(L"Default/Base Game") },
     { 1, TR_N(L"S1 Porcelain") }, { 2, TR_N(L"S2 Fair") }, { 3, TR_N(L"S3 Light golden") },
     { 4, TR_N(L"S4 Light olive") }, { 5, TR_N(L"S5 Copper") }, { 6, TR_N(L"S6 Warm brown") },
     { 7, TR_N(L"S7 Medium brown") }, { 8, TR_N(L"S8 Deep brown") }, { 9, TR_N(L"S9 Dark") },
@@ -1436,6 +1437,7 @@ static const wchar_t *FamilyFullText() {
 #include "outfits.inc"
 #include "store_keys.inc"
 #include "clipboard.inc"
+#include "details_names.inc"
 #include "pages.inc"
 #include "family.inc"
 #include "family_page.inc"
@@ -1579,6 +1581,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallPetTurtleOfferFix();
         InstallOutfitPictureFix();
     }
+    if (SettingOn(L"ScrollableItemSlots", false))  // after the outfit pictures: it borrows two of their functions
+        LoadSlotsCompanion();
     if (SettingOn(L"StoreRefreshKey", true))
         InstallStoreRefreshKey();
     if (SettingOn(L"UpTo28Children", false))
@@ -1597,6 +1601,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         LoadTextCompanion(L"vf1font.dll");
     if (SettingOn(L"CopyPasteInTextBoxes", true))   // after the text DLLs: a paste follows their rules when installed
         InstallClipboard();
+    if (SettingOn(L"FullNamesOnDetailsScreen", true))   // after the text DLLs: with one installed, only the wider box
+        InstallDetailsNames();
     if (SettingOn(L"Translations", false))   // last: after the text companions
         LoadTranslationsCompanion();
 }

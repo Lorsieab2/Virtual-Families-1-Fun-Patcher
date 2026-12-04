@@ -253,7 +253,7 @@ def test_every_named_setting_is_the_manifests_label_and_default():
 def test_every_patcher_line_names_its_setting_and_is_verified():
     named = [f"({gm.setting(k)}" for k in gm.PATCH_SETTINGS] + [f"; {gm.setting('SpecialUpgrades')})"]
     lines = patched()
-    assert len(lines) == 93                           # 80, the ten Difficulty Sliders, Every Random Event Can Happen, More Events (2)
+    assert len(lines) == 97                           # 80, the eleven Difficulty Sliders, Every Random Event Can Happen, More Events (2), Skin Tones, Scrollable Item Slots (2)
     for fact in lines:
         assert fact.text.startswith(gm.PATCHER_PREFIX), fact.text
         assert any(n in fact.text for n in named), fact.text
@@ -826,7 +826,7 @@ def test_the_free_cheats_need_their_setting():
 def test_the_difficulty_sliders_group_names_each_slider_once_in_plain_words():
     import vf1_sliders as sl
     lines = patched(gm.PATCHER_SLIDERS)
-    assert len(lines) == len(sl.SLIDERS) == 10
+    assert len(lines) == len(sl.SLIDERS) == 11
     for slider in sl.SLIDERS:
         assert gm.PATCH_SETTINGS[slider.setting_id] == (slider.name, False)
         hits = [f for f in lines if f.text.startswith(f"{gm.PATCHER_PREFIX} ({gm.setting(slider.setting_id)}):")]
