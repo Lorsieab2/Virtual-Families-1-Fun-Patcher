@@ -78,6 +78,14 @@ GROWN_UP = 360                      # 18 years: work, a try for a baby, marriage
 OLD = 1100                          # 55 years: IsNotOld 0x4897E0, the slower recovery and the birthday roll
 PREGNANCY_UNITS = 21                # delivered on the unit after conception + 20 (Pregnancy and babies)
 PROMOTION = 3000
+# The eating rules the food estimates are built from (Needs and upkeep; docs/game-mechanics/spec.md section 2,
+# AllVillagersRealtimePhysiologyAndProductivityUpkeep 0x48BC90): hunger +5 every 4 age units (0x48BD21); a family
+# member with hunger over 50 eats 3 food for 3 hunger (0x48BDFB); with 50 food or less a meal is missed half the
+# time (50.05%) and a missed meal is a 30.03% chance of -1 health; with 1,000 food or more a hungry member's meal
+# is a 76.05% chance of 3 more food used (0x48BE5A).
+HUNGER_RISE, HUNGER_EVERY, HUNGRY, MEAL = 5, 4, 50, 3
+LOW_FOOD, WASTE_FROM, WASTE_CHANCE = 50, 1000, 0.7605
+FOOD_HOURS = (8, 24)
 
 
 @dataclass(frozen=True)
@@ -380,6 +388,63 @@ def _person(save, short: vf1_save.Villager, v: vf1_save.Villager) -> list[gm.Fac
     return out
 
 
+def _num(x: float) -> str:
+    """A food amount: whole, or to one decimal place when it has a part (22.5, not 22)."""
+    return f"{x:,.1f}".removesuffix(".0")
+
+
+def _per_hour(per_unit: float, speed: int) -> float:
+    """Food an hour of real time at `speed`, for `per_unit` food an age unit."""
+    return per_unit * 3600 / gm.unit_seconds(1, speed)
+
+
+def food_estimates(save: vf1_save.VF1Save, home: list[vf1_save.Villager], unborn: int) -> list[gm.Fact]:
+    """The food needed lines: everyone at home and every baby on the way, counted as if all of them eat (the owner,
+    2026-12-04: "the food needed to sustain the village should be calculated as if all the villagers ate food"),
+    from the game's own eating rules (HUNGER_RISE ..).  Babies on the way are not in the house yet, so the game
+    does not feed them until they are born; the plan counts them all the same."""
+    out: list[gm.Fact] = []
+    add = lambda text, sub=True: out.append(gm.Fact(GROUP, text, C, sub))  # noqa: E731
+    eaters = len(home) + unborn
+    member_unit = HUNGER_RISE / HUNGER_EVERY            # hunger gained = hunger eaten = food eaten, an age unit
+    hour = {s: _per_hour(eaters * member_unit, s) for s in (gm.NORMAL, gm.SLOW, gm.FAST)}
+    # Anyone above 50 hunger eats a meal every age unit until they are back at 50 or less: the food owed now.
+    owed = sum(-(-(h - HUNGRY) // MEAL) * MEAL for h in (_i32(v.raw, HUNGER) for v in home) if h > HUNGRY)
+    stay = LOW_FOOD + 1
+    add("Food estimates (worked out from the game's eating rules, not figures the game shows), on Normal speed, the "
+        "speed the game saves, with Slow and Fast beside it:", sub=False)
+    add(f"Family for food: {eaters:,}, everyone at home ({len(home):,})"
+        + (f" and the babies on the way ({unborn:,})" if unborn else "")
+        + ", counted as if all of them eat. The game feeds every family member at home and alive, babies and "
+        "children included (see Needs and upkeep)"
+        + ("; a baby on the way eats once it is born." if unborn else "."))
+    add(f"Eating: hunger rises by {HUNGER_RISE} every {HUNGER_EVERY} age units and a hungry family member (hunger "
+        f"over {HUNGRY}) eats {MEAL} food for {MEAL} hunger, so each one eats {member_unit:g} food an age unit, "
+        f"{_per_hour(member_unit, gm.NORMAL):g} an hour of real time on Normal. The family eats about "
+        f"{_num(hour[gm.NORMAL])} an hour of real time on Normal, {_num(hour[gm.SLOW])} on Slow and "
+        f"{_num(hour[gm.FAST])} on Fast.")
+    if owed:
+        add(f"Hunger now: the family members above {HUNGRY} hunger eat about {owed:,} food first, {MEAL} at a meal, "
+            f"to come back down to {HUNGRY}.")
+    for hours in FOOD_HOURS:
+        need = {s: hour[s] * hours + owed + stay for s in hour}
+        n = need[gm.NORMAL]
+        add(f"Food needed over {hours} hours of real time on Normal, so that no meal is missed: about {_num(n)}; the "
+            f"house holds {save.food:,} ("
+            + ("enough" if save.food >= n else f"short by {_num(n - save.food)}")
+            + f"). On Slow about {_num(need[gm.SLOW])}, on Fast about {_num(need[gm.FAST])}. That is the eating"
+            + (f", the {owed:,} owed now" if owed else "")
+            + f" and staying above {LOW_FOOD} food: with {LOW_FOOD} or less a meal is missed half the time, and "
+            "a missed meal is a 30% chance of losing 1 health.")
+    waste_unit = eaters * member_unit / MEAL * WASTE_CHANCE * MEAL     # at most one chance at each meal
+    add(f"Waste, not counted above: while the house holds {WASTE_FROM:,} food or more, a hungry family member's meal "
+        f"has a {WASTE_CHANCE:.2%} chance of using {MEAL} more food, up to about "
+        f"{_num(_per_hour(waste_unit, gm.NORMAL))} more an hour of real time on Normal for this family.")
+    add("Also not counted: the patcher's Food Club (500 food each game day, 24 hours of game time, and its top-up before a meal) and its "
+        "0.1-10x Food Eaten slider (each meal takes that many times the food).")
+    return out
+
+
 def facts_for(save: vf1_save.VF1Save, short: vf1_save.VF1Save) -> list[gm.Fact]:
     """The group for one save (`short` is the same save read without the Names file, for the short forms)."""
     out: list[gm.Fact] = []
@@ -395,12 +460,13 @@ def facts_for(save: vf1_save.VF1Save, short: vf1_save.VF1Save) -> list[gm.Fact]:
         + ". Every value below is read from the save as it was written; the game moves them on from there. Ages count "
         "in age units (20 make a year; 1 age unit is 10 minutes of game time, 10 minutes real time on Normal); the "
         "times are real time."), C))
+    unborn = [s for s in save.pending_babies if 0 <= s < vf1_save.VILLAGER_SLOTS]
+    out += food_estimates(save, [p[1] for p in home], len(unborn))
     for title, group in (("At home", home), ("Left home", left), ("Died", dead)):
         if not group:
             continue
         for short_v, v in sorted(group, key=lambda p: (-p[1].age_units, p[1].slot)):
             out += _person(save, short_v, v)
-    unborn = [s for s in save.pending_babies if 0 <= s < vf1_save.VILLAGER_SLOTS]
     if unborn:
         out.append(gm.Fact(GROUP, f"Babies on the way: {len(unborn)}, kept hidden in the house until they are born "
                                   "(see Pregnancy and babies).", C))
