@@ -38,6 +38,7 @@ import vf1_delete_slot as delete_slot  # noqa: E402
 import vf1_move_slot as move_slot  # noqa: E402
 import vf1_game_mechanics as game_mechanics  # noqa: E402
 import vf1_game_speed as game_speed  # noqa: E402
+import vf1_log_tools as log_tools  # noqa: E402
 import vf1_save_backup as save_backup  # noqa: E402
 import vf1_skin_tones as skin_tones  # noqa: E402
 import vf1_picture_image as pi  # noqa: E402
@@ -405,6 +406,28 @@ def save_sharp_picture_fit(fit: str, settings_path: Path | None = None) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+# Check logs automatically (the Virtual Villagers Fun Patcher's setting of that name, beside Check Saves & Logs / Repair
+# Saves & Logs; on by default): remembered in the local settings file ("check_logs_automatically") and written into
+# the game every time it is patched (settings.ini [CheckLogs]; vf1_close_check.py does the check when the game closes).
+CHECK_LOGS_LABEL = "Check logs automatically (when the game closes; asks Repair / Not now only if something is wrong)"
+CHECK_LOGS_ON_STATUS = ("Check logs automatically: on. From the next time you patch, the game checks the families you "
+                        "play when it closes and, only if something is wrong, asks Repair or Not now.")
+CHECK_LOGS_OFF_STATUS = ("Check logs automatically: off. From the next time you patch, nothing is checked or asked when "
+                         "the game closes; use Check Saves & Logs and Repair Saves & Logs.")
+
+
+def load_check_logs_automatically(settings_path: Path | None = None) -> bool:
+    """Whether the local settings file keeps Check logs automatically on (on unless it says False)."""
+    return _load_settings_file(settings_path or local_settings_path()).get("check_logs_automatically") is not False
+
+
+def save_check_logs_automatically(on: bool, settings_path: Path | None = None) -> None:
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data["check_logs_automatically"] = bool(on)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def build_apply_namespace(
     *,
     game_dir: str,
@@ -421,6 +444,7 @@ def build_apply_namespace(
     slider_values: dict[str, int | float] | None = None,
     content_filters: set[str] | None = None,
     sharp_picture_fit: str | None = None,
+    check_logs_automatically: bool | None = None,
 ) -> Namespace:
     settings = settings or {}
     selected_settings = selected_settings or set()
@@ -460,6 +484,9 @@ def build_apply_namespace(
         skin_tone_random_inheritance=skin_tone_random_inheritance,
         # Sharp Full Screen Picture (4K Filter)'s fit: bars or stretch; None keeps what the folder already holds.
         sharp_picture_fit=sharp_picture_fit,
+        # Check logs automatically: "on" / "off"; None keeps what the folder already holds (on when it holds nothing).
+        check_logs_automatically=(None if check_logs_automatically is None
+                                  else "on" if check_logs_automatically else "off"),
     )
 
 
@@ -990,6 +1017,16 @@ def delete_final_text(plan: delete_slot.Plan) -> str:
             "backups, go to the Recycle Bin. Delete it?")
 
 
+def _who(info) -> str:
+    """A family's name for Check Saves & Logs / Repair Saves & Logs (a save this tool cannot read has none)."""
+    return info.name if info.name is not None else f"Save {info.slot}"
+
+
+def _has_save(folder: Path, info) -> bool:
+    """Check Saves & Logs / Repair Saves & Logs: the slot has a save file (whatever is wrong with it)."""
+    return rename_family.save_path(folder, info.slot).is_file()
+
+
 class VF1PatcherGUI:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
@@ -1042,6 +1079,7 @@ class VF1PatcherGUI:
         self._load_saved_paths()
         self._load_slider_values()
         self.sharp_picture_fit_var = tk.StringVar(master=self.root, value=load_sharp_picture_fit())
+        self.check_logs_var = tk.BooleanVar(master=self.root, value=load_check_logs_automatically())
         saved_filters = load_content_filter_settings()
         self.content_filter_vars = {f: tk.BooleanVar(master=self.root, value=f in saved_filters)
                                     for f in custom_events.FILTER_IDS}
@@ -1961,6 +1999,7 @@ class VF1PatcherGUI:
                 slider_values=self.slider_values(),
                 content_filters=self.content_filters(),
                 sharp_picture_fit=self.sharp_picture_fit_var.get(),
+                check_logs_automatically=self.check_logs_var.get(),
             )
         except patcher.PatchError as exc:
             self._set_error(str(exc))
@@ -2740,6 +2779,20 @@ class VF1PatcherGUI:
         # The Virtual Families 2 patcher's Skin Tones... link, in the same place: beside Translations.
         self._link(language, "Skin Tones...", self.skin_tones).pack(side="left", padx=(18, 0))
         self._help_button(language, "skin_tones_window").pack(side="left", padx=(3, 0))
+        # The Virtual Villagers patcher's Check Saves & Logs... and Repair Saves & Logs... links, on a row of their own
+        # (the save tools' row is full).
+        checks = ttk.Frame(box)
+        checks.grid(row=4, column=0, sticky="w", pady=(6, 0))
+        self._link(checks, "Check Saves & Logs...", self.check_saves_and_logs).pack(side="left")
+        self._help_button(checks, "check_logs").pack(side="left", padx=(3, 0))
+        self._link(checks, "Repair Saves & Logs...", self.repair_saves_and_logs).pack(side="left", padx=(18, 0))
+        self._help_button(checks, "repair_logs").pack(side="left", padx=(3, 0))
+        # The Virtual Villagers patcher's "Check logs automatically", under them (its src/vv_fun_patcher_gui.py).
+        check_logs_row = ttk.Frame(box)
+        check_logs_row.grid(row=5, column=0, sticky="w", pady=(4, 0))
+        ttk.Checkbutton(check_logs_row, text=CHECK_LOGS_LABEL, variable=self.check_logs_var,
+                        command=self._check_logs_changed).pack(side="left")
+        self._help_button(check_logs_row, "check_logs_automatically").pack(side="left", padx=(3, 0))
 
         guide_box = ttk.LabelFrame(tab, text="How to Use", padding=10)
         guide_box.pack(fill="x", pady=(10, 0))
@@ -3344,6 +3397,285 @@ class VF1PatcherGUI:
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
         self._hold(dialog, focus=name_entry)
         return dialog
+
+    # ------------------------------------------------------------------ Check Saves & Logs / Repair Saves & Logs
+    #
+    # The Virtual Villagers patcher's two log tools (its src/vv_fun_patcher_gui.py _log_tool): the same picker, the same
+    # report with its four verdicts, and Repair's checklist; vf1_log_tools does the work.
+
+    def check_saves_and_logs(self) -> tk.Toplevel | None:
+        """Check Saves & Logs: pick a save folder and a family, then read every file kept for it (nothing is written)."""
+        return self._log_tool(repair=False)
+
+    def repair_saves_and_logs(self) -> tk.Toplevel | None:
+        """Repair Saves & Logs: pick a save folder and a family; with the game closed, tick what to repair."""
+        return self._log_tool(repair=True)
+
+    def _log_tool(self, repair: bool) -> tk.Toplevel | None:
+        title = "Repair Saves & Logs" if repair else "Check Saves & Logs"
+        documents, folders = self._save_folders()
+        if documents is None:
+            messagebox.showerror(title, "Windows did not report where your Documents folder is, so the save folders "
+                                 "cannot be found.")
+            return None
+        # any family with a save file, even one this tool cannot read: Check reports what is wrong with it
+        folders = [folder for folder in folders
+                   if any(_has_save(folder, s) for s in rename_family.read_slots(folder))]
+        if not folders:
+            messagebox.showinfo(
+                title,
+                f"No modded family saves were found in {documents / 'LDW'}.\n\nStart a family in the modded game "
+                "first; it makes its save folder then.")
+            return None
+        return self._show_log_tool_dialog(folders, repair)
+
+    def _show_log_tool_dialog(self, folders: list[Path], repair: bool) -> tk.Toplevel:
+        title = "Repair Saves & Logs" if repair else "Check Saves & Logs"
+        dialog, frame = self._scrolling_dialog(title)
+        if repair:
+            intro = ("Puts right what is confirmed wrong in a family's save and the patcher's files for it, where that "
+                     "can be done safely: you tick what to repair. The game must be closed. The save folder is backed "
+                     "up first, into <save folder>\\Backups\\Backup <date and time> (before repair).")
+        else:
+            intro = ("Checks every log and data file the patcher keeps for one family against its save, and shows what "
+                     "agrees and what does not. It only reads: nothing is changed, so the game may be running.")
+        ttk.Label(frame, text=intro, wraplength=560, justify="left").grid(row=0, column=0, columnspan=3, sticky="w",
+                                                                         pady=(0, 10))
+        folder_var = tk.StringVar()
+        problem_var = tk.StringVar()
+        state: dict = {"slots": []}
+        ttk.Label(frame, text="Save folder:").grid(row=1, column=0, sticky="w")
+        folder_box = ttk.Combobox(frame, textvariable=folder_var, values=[folder.name for folder in folders],
+                                  state="readonly", width=48)
+        folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
+        ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
+        slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
+        slot_list.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=560, justify="left").grid(
+            row=3, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=4, column=0, columnspan=3, sticky="w", pady=(12, 0))
+        go_button = ttk.Button(buttons, text="Repair Saves & Logs..." if repair else "Check")
+        go_button.pack(side="left")
+        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
+
+        def folder() -> Path | None:
+            index = folder_box.current()
+            return folders[index] if 0 <= index < len(folders) else None
+
+        def chosen():
+            picked = slot_list.curselection()
+            info = state["slots"][picked[0]] if picked else None
+            where = folder()
+            return info if info is not None and where is not None and _has_save(where, info) else None
+
+        def refresh(*_args) -> None:
+            problem = None
+            if folder() is None:
+                problem = "No save folder was found for this game."
+            elif chosen() is None:
+                problem = "Choose a family."
+            problem_var.set(problem or "")
+            go_button.configure(state="normal" if problem is None else "disabled")
+
+        def load_slots(*_args) -> None:
+            slot_list.delete(0, "end")
+            state["slots"] = []
+            where = folder()
+            if where is not None:
+                state["slots"] = rename_family.read_slots(where)
+                for info in state["slots"]:
+                    slot_list.insert("end", info.label)
+                first = next((n for n, info in enumerate(state["slots"]) if info.name is not None), None)
+                if first is None:
+                    first = next((n for n, info in enumerate(state["slots"]) if _has_save(where, info)), None)
+                if first is not None:
+                    slot_list.selection_set(first)
+            refresh()
+
+        def start() -> None:
+            info, where = chosen(), folder()
+            if info is None or where is None:
+                return
+            if repair:
+                self._repair_logs(dialog, where, info)
+            else:
+                self._check_logs(dialog, where, info)
+
+        def choose(index: int) -> None:          # a click on a family (the tests)
+            slot_list.selection_clear(0, "end")
+            slot_list.selection_set(index)
+            refresh()
+
+        go_button.configure(command=start)
+        folder_box.bind("<<ComboboxSelected>>", load_slots)
+        slot_list.bind("<<ListboxSelect>>", refresh)
+        frame.columnconfigure(1, weight=1)
+        folder_box.current(0)
+        load_slots()
+        dialog._vf1_folder_box = folder_box  # type: ignore[attr-defined]
+        dialog._vf1_folder_var = folder_var  # type: ignore[attr-defined]   # kept: a dropped StringVar empties its box
+        dialog._vf1_slot_list = slot_list  # type: ignore[attr-defined]
+        dialog._vf1_problem_var = problem_var  # type: ignore[attr-defined]
+        dialog._vf1_go_button = go_button  # type: ignore[attr-defined]
+        dialog._vf1_start = start  # type: ignore[attr-defined]
+        dialog._vf1_choose = choose  # type: ignore[attr-defined]
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        self._hold(dialog)
+        return dialog
+
+    def _check_logs_changed(self) -> None:
+        """The "Check logs automatically" box: remembered, and written into the game the next time it is patched."""
+        on = bool(self.check_logs_var.get())
+        self.status_var.set(CHECK_LOGS_ON_STATUS if on else CHECK_LOGS_OFF_STATUS)
+        with contextlib.suppress(OSError):
+            save_check_logs_automatically(on)
+
+    def _regrab(self, window: tk.Misc) -> None:
+        """Give the grab back to a dialog after a window it opened closes (the patcher stays inert behind it)."""
+        with contextlib.suppress(tk.TclError):
+            if window.winfo_exists():
+                window.grab_set()
+
+    def _check_logs(self, parent: tk.Toplevel, folder: Path, info) -> tk.Toplevel | None:
+        """Run the read-only checker off the main thread and show its report."""
+        try:
+            result = self._run_with_wait("Checking the logs…\n\nNothing is changed.",
+                                         lambda: log_tools.check(folder, info.slot))
+        except (log_tools.LogToolError, OSError) as exc:
+            self._regrab(parent)
+            self.status_var.set("Check Saves & Logs: the logs could not be checked.")
+            messagebox.showerror("Check Saves & Logs", str(exc), parent=parent)
+            return None
+        self._regrab(parent)
+        self.status_var.set(f"Check Saves & Logs: {_who(info)}: {result.summary}")
+        return self._show_log_report(parent, folder, info, result)
+
+    def _show_log_report(self, parent: tk.Toplevel, folder: Path, info, result) -> tk.Toplevel:
+        """The checker's report, in a scrollable read-only window."""
+        window = tk.Toplevel(parent)
+        window.title(f"Check Saves & Logs - {_who(info)} (Save {info.slot})")
+        window.transient(parent)
+        frame = ttk.Frame(window, padding=12)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text=f"{folder.name}\n{_who(info)}: {result.summary}", font=("Segoe UI", 10, "bold"),
+                  wraplength=760, justify="left").pack(anchor="w")
+        ttk.Label(
+            frame,
+            text=("OK: agrees with the save.  WRONG: confirmed wrong (\"repairable\" says whether Repair Saves & Logs "
+                  "can put it right).  NOTE: a difference that is not proof of an error, or something left as it is on "
+                  "purpose.  UNCHECKED: nothing to check it against, or it could not be read."),
+            wraplength=760, justify="left",
+        ).pack(anchor="w", pady=(4, 8))
+        body = ttk.Frame(frame)
+        body.pack(fill="both", expand=True)
+        text = tk.Text(body, wrap="word", width=110, height=30)
+        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
+        text.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        text.pack(side="left", fill="both", expand=True)
+        text.tag_configure("WRONG", foreground="#a01010")
+        text.tag_configure("file", font=("Segoe UI", 9, "bold"))
+        for line in result.text.splitlines():
+            verdict = line.split(None, 1)[0] if line.strip() else ""
+            tag = "file" if line.startswith("== ") else ("WRONG" if verdict == "WRONG" else ())
+            text.insert("end", line + "\n", tag)
+        text.insert("end", f"\n{result.summary}\n", "file")
+        text.configure(state="disabled")
+
+        def close() -> None:
+            window.destroy()
+            self._regrab(parent)
+
+        ttk.Button(frame, text="Close", command=close).pack(anchor="e", pady=(8, 0))
+        window._vf1_text = text  # type: ignore[attr-defined]
+        window._vf1_close = close  # type: ignore[attr-defined]
+        window.protocol("WM_DELETE_WINDOW", close)
+        self._hold(window)
+        return window
+
+    def _repair_logs(self, parent: tk.Toplevel, folder: Path, info) -> tk.Toplevel | None:
+        """Repair one family's saves and logs, with the game closed: the checklist the player ticks."""
+        exe = save_backup.game_exe_name(folder)
+        if save_backup.running_game_count(folder):
+            messagebox.showerror(
+                "Repair Saves & Logs",
+                f"{exe} is running.\n\nQuit the game first (from its own menu), then choose Repair Saves & Logs again. "
+                "Repair Saves & Logs never pauses or closes a game. Nothing was changed.", parent=parent)
+            return None
+        try:
+            result = self._run_with_wait("Checking the logs…\n\nNothing is changed yet.",
+                                         lambda: log_tools.check(folder, info.slot))
+        except (log_tools.LogToolError, OSError) as exc:
+            self._regrab(parent)
+            self.status_var.set("Repair Saves & Logs: the logs could not be checked; nothing was changed.")
+            messagebox.showerror("Repair Saves & Logs", str(exc), parent=parent)
+            return None
+        self._regrab(parent)
+        if not result.repairs:
+            self.status_var.set(f"Repair Saves & Logs: {_who(info)}: nothing to repair.")
+            messagebox.showinfo(
+                "Repair Saves & Logs",
+                f"{_who(info)} (Save {info.slot}, {folder.name}): {result.summary}\n\nThere is nothing Repair Saves & "
+                "Logs can put right. Check Saves & Logs shows every line. Nothing was changed.", parent=parent)
+            return None
+        return self._show_repair_checklist(parent, folder, info, result)
+
+    def _show_repair_checklist(self, parent: tk.Toplevel, folder: Path, info, result) -> tk.Toplevel:
+        window, frame = self._scrolling_dialog("Repair Saves & Logs")
+        window.transient(parent)
+        ttk.Label(frame, text=f"{folder.name}\n{_who(info)}: {result.summary}", font=("Segoe UI", 10, "bold"),
+                  wraplength=640, justify="left").pack(anchor="w")
+        ttk.Label(frame, text=("Tick what to repair. The save folder is backed up first, into <save folder>\\Backups\\"
+                               "Backup <date and time> (before repair); if anything fails, every file is put back."),
+                  wraplength=640, justify="left").pack(anchor="w", pady=(4, 8))
+        ticks: list[tuple[str, tk.BooleanVar]] = []
+        # The repairs of what is wrong, ticked; then what older records lack (the Virtual Villagers patcher's
+        # retroactive additions), each kind ticked or not as its own default says (vf1_log_tools.KINDS).
+        heading = False
+        for fix in sorted(result.repairs, key=lambda f: f.addition):
+            if fix.addition and not heading:
+                heading = True
+                ttk.Label(frame, text="Add what older records lack:", font=("Segoe UI", 9, "bold")).pack(
+                    anchor="w", pady=(12, 0))
+            var = tk.BooleanVar(master=window, value=fix.default)
+            found = sum(1 for line in fix.lines if " -> " in line)
+            text = f"{fix.title}: {found} found" if fix.addition and found else fix.title
+            ttk.Checkbutton(frame, text=text, variable=var).pack(anchor="w", pady=(6, 0))
+            ttk.Label(frame, text="\n".join(fix.lines), wraplength=620, justify="left").pack(anchor="w", padx=(22, 0))
+            ticks.append((fix.id, var))
+        buttons = ttk.Frame(frame)
+        buttons.pack(anchor="w", pady=(14, 0))
+
+        def close() -> None:
+            window.destroy()
+            self._regrab(parent)
+
+        def start() -> None:
+            ids = [fix_id for fix_id, var in ticks if var.get()]
+            if not ids:
+                messagebox.showinfo("Repair Saves & Logs", "Tick at least one thing to repair.", parent=window)
+                return
+            try:
+                done = self._run_with_wait("Repairing…\n\nThe save folder is backed up first.",
+                                           lambda: log_tools.repair(folder, info.slot, ids))
+            except (log_tools.LogToolError, save_backup.BackupError, OSError) as exc:
+                self._regrab(window)
+                self.status_var.set("Repair Saves & Logs: nothing was repaired.")
+                messagebox.showerror("Repair Saves & Logs", str(exc), parent=window)
+                return
+            self.status_var.set(f"Repair Saves & Logs: {_who(info)}: {len(done.done)} repair(s) done.")
+            close()
+            messagebox.showinfo("Repair Saves & Logs", log_tools.describe(done), parent=parent)
+
+        ttk.Button(buttons, text="Repair", command=start).pack(side="left")
+        ttk.Button(buttons, text="Cancel", command=close).pack(side="left", padx=(8, 0))
+        window._vf1_ticks = ticks  # type: ignore[attr-defined]
+        window._vf1_start = start  # type: ignore[attr-defined]
+        window._vf1_close = close  # type: ignore[attr-defined]
+        window.protocol("WM_DELETE_WINDOW", close)
+        self._hold(window)
+        return window
 
     # ------------------------------------------------------------------ Last Names
 

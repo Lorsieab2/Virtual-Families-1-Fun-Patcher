@@ -585,6 +585,41 @@ Next to the Patches tab is a Tools tab for your family saves.
                     from the list or a font file. The preview shows the
                     game's four text sizes as the game will draw them.
                     Save; the game uses it from its next start.
+  Check Saves & Logs
+                    Pick a save folder and a family, then Check. Every log
+                    and data file the patcher keeps for that family (the
+                    Family History log, the Names and Last Names files, the
+                    extra children, Revive and Skin Tones files, Family
+                    Statistics, the game's own log) is checked against the
+                    save and marked OK, WRONG, NOTE or UNCHECKED. It only
+                    reads, so the game can stay open.
+  Repair Saves & Logs
+                    Quit the game first. Pick a save folder and a family;
+                    it is checked, then you tick what to repair: end a
+                    Family History record the game stopped writing, set a
+                    damaged data file aside (never deleted), give back a
+                    long name's whole name the logs prove, or put a value
+                    the game cannot hold back in its range. Only what can
+                    be put right safely is offered. Your saves are backed
+                    up first (as "Backup <date> (before repair)").
+                    Under "Add what older records lack", Give last names
+                    to everyone in the family tree (unticked until you
+                    tick it) gives everyone with no last name, alive or
+                    dead, the one the Last Names rules give: the founder
+                    the family's name, a child a parent's, an adopted
+                    child the family's, a married-in spouse one from the
+                    list. It goes into the save, the Family History log,
+                    the Family Tree and every data file. A name that
+                    already has a last name stays as it is.
+  Check logs automatically
+                    On by default, beside the two above. A game you patch
+                    while it is ticked checks the families you played each
+                    time it closes, and only if something is wrong that
+                    Repair Saves & Logs can put right it asks Repair or Not
+                    now (Not now asks again next time). It needs the Family
+                    History log patch, and Python and this patcher where
+                    they were when you patched. To turn it off, untick it
+                    and patch the game again.
 
 Every button and every patch has a small "?" beside it with a short guide.
 Back up your saves before trying the Experimental patch (Up to 28 Children).
