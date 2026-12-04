@@ -40,7 +40,7 @@ static const Page kPages[] = {
     { "Family", FamilyTemplate }, { "Clothing and Hairstyles", AppearanceTemplate },
     { "Services", ServicesTemplate }, { "Patcher Achievements", AchievementsTemplate },
     { "Revive a Family Member", ReviveTemplate }, { "Pick an Event", PickEventTemplate },
-    { "Story / Cheat Upgrades", StoryTemplate },
+    { "Story / Cheat Upgrades", StoryTemplate }, { "Owned Upgrades", OwnedUpgradesTemplate },
     { "Custom Events", CustomEventsTemplate }, { "Custom Event popup", CustomEventPopupTemplate },
 };
 
@@ -321,12 +321,114 @@ static int Story() {
     return gFail ? 1 : 0;
 }
 
+// Owned Upgrades: the list, the tick boxes' read, Apply's writes, and No writing nothing. The game's own calls
+// (trophies, the Food Club's delivery, the helpers' timers, the Lucky Rock's code bytes) are recorded, not made.
+static int gOwnedAnswer, gOwnedAsks;
+static wchar_t gOwnedAsked[8192];
+static int OwnedAskStub(HWND, const wchar_t *text) { ++gOwnedAsks; wcscpy_s(gOwnedAsked, 8192, text); return gOwnedAnswer; }
+static int gOwnedCalls[64][2], gOwnedCallCount;
+static void OwnedEffectStub(const OwnedRow *r, bool on) {
+    if (gOwnedCallCount < 64) { gOwnedCalls[gOwnedCallCount][0] = r ? (int)(r - kOwnedRows) : -1; gOwnedCalls[gOwnedCallCount++][1] = on; }
+}
+static int Owned() {
+    CHECK(kOwnedCount == 22, "%d rows, not 22", kOwnedCount);
+    for (int i = 0; i < 15; ++i)
+        CHECK(kOwnedRows[i].kind == OU_HOME && kOwnedRows[i].item == 66 + i, "row %d is not Home Improvement %d", i, 66 + i);
+    CHECK(kOwnedRows[15].kind == OU_ANTISPAM && kOwnedRows[15].item == 47, "row 15 is not the Anti-spam Software");
+    int VillageState::*specials[6] = { &VillageState::brokerage, &VillageState::foodClub, &VillageState::healthPlan,
+                                       &VillageState::luckyRock, &VillageState::maid, &VillageState::gardener };
+    for (int i = 0; i < 6; ++i)
+        CHECK(kOwnedRows[16 + i].kind == OU_SPECIAL && kOwnedRows[16 + i].field == specials[i], "special row %d", i);
+    CHECK(OwnedHomeOffset(66) == 0x2C && OwnedHomeOffset(68) == 0x4C && OwnedHomeOffset(72) == 0x8C &&
+          OwnedHomeOffset(80) == 0x10C, "the Home Improvement bytes are not gs+0x2C..0x10C");
+    static unsigned char gs[0x400], before[0x400];
+    memset(gs, 0, sizeof gs);
+    gs[0x4C] = 1; gs[0x1CC] = 1;                                   // Air Purifier, Anti-spam Software
+    VillageState v = {}; v.priceMultiplier = 1; v.healthPlan = 1; v.bankRate = 11;
+    gVillage = v;
+    bool have[22];
+    for (int i = 0; i < 22; ++i) have[i] = OwnedRead(kOwnedRows[i], gs);
+    for (int i = 0; i < 22; ++i) {
+        bool want = i == 2 || i == 15 || i == 16 || i == 18;   // Air Purifier, Anti-spam, Brokerage (11%), Health Plan
+        CHECK(have[i] == want, "row %d reads %d", i, have[i]);
+    }
+    gVillage.bankRate = 0;                                          // the game's 10%: not owned
+    CHECK(!OwnedRead(kOwnedRows[16], gs), "a 10%% rate reads as a Brokerage Account");
+    gVillage.bankRate = 11;
+    gOwnedEffect = OwnedEffectStub;
+    bool shown[22], want[22];
+    wchar_t names[22][128];
+    for (int i = 0; i < 22; ++i) { shown[i] = true; want[i] = have[i]; swprintf(names[i], 128, L"<row %d>", i); }
+    want[0] = true;   // Flat Screen TV on
+    want[2] = false;  // Air Purifier off
+    want[15] = false; // Anti-spam off
+    want[16] = false; // Brokerage off
+    want[17] = true;  // Food Club on
+    want[20] = true;  // Maid on
+    // No: nothing is written and nothing is called
+    memcpy(before, gs, sizeof gs);
+    VillageState kept = gVillage;
+    gOwnedAnswer = IDNO; gOwnedAsks = 0; gOwnedCallCount = 0;
+    CHECK(!OwnedApply(0, gs, want, shown, names, OwnedAskStub), "No still applied");
+    CHECK(gOwnedAsks == 1, "Apply asked %d times", gOwnedAsks);
+    CHECK(!memcmp(before, gs, sizeof gs) && !memcmp(&kept, &gVillage, sizeof kept) && gOwnedCallCount == 0,
+          "No wrote something");
+    CHECK(wcsstr(gOwnedAsked, L"Turn on (free):\n    <row 0>\n    <row 17>\n    <row 20>") != 0, "the question's Turn on list");
+    CHECK(wcsstr(gOwnedAsked, L"Turn off:\n    <row 2>\n    <row 15>\n    <row 16>") != 0, "the question's Turn off list");
+    CHECK(wcsstr(gOwnedAsked, L"Brokerage Account: each purchase adds 2%") && wcsstr(gOwnedAsked, L"Food Club: turning it on")
+          && wcsstr(gOwnedAsked, L"Home Improvements: one turned on") && !wcsstr(gOwnedAsked, L"A Box of Tools"),
+          "the question's notes");
+    CHECK(!wcsstr(gOwnedAsked, L"<row 1>") && !wcsstr(gOwnedAsked, L"<row 18>"), "an unchanged row is in the question");
+    // Yes: exactly the records the game keeps them in
+    gOwnedAnswer = IDYES; gOwnedCallCount = 0;
+    CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub), "Yes did not apply");
+    for (int i = 0; i < (int)sizeof gs; ++i) {
+        int expect = i == 0x2C ? 1 : i == 0x4C ? 0 : i == 0x1CC ? 0 : before[i];
+        CHECK(gs[i] == expect, "gs+0x%X is %d, not %d", i, gs[i], expect);
+    }
+    CHECK(gVillage.bankRate == 1 && gVillage.brokerage == 0, "Brokerage off: rate %d, not 1%%", gVillage.bankRate);
+    CHECK(gVillage.foodClub == 1 && gVillage.maid == 1 && gVillage.healthPlan == 1 && gVillage.luckyRock == 0 &&
+          gVillage.gardener == 0, "the Special Upgrades' records");
+    static const int calls[][2] = { { 0, 1 }, { 2, 0 }, { 15, 0 }, { 16, 0 }, { 17, 1 }, { 20, 1 }, { -1, 1 } };
+    CHECK(gOwnedCallCount == 7, "%d game calls, not 7", gOwnedCallCount);
+    for (int k = 0; k < 7 && k < gOwnedCallCount; ++k)
+        CHECK(gOwnedCalls[k][0] == calls[k][0] && gOwnedCalls[k][1] == calls[k][1], "game call %d: row %d on %d", k,
+              gOwnedCalls[k][0], gOwnedCalls[k][1]);
+    for (int i = 0; i < 22; ++i) CHECK(OwnedRead(kOwnedRows[i], gs) == want[i], "row %d does not read as applied", i);
+    // The Brokerage Account from 1%: bought as often as it takes (3, 5, 7, 9, 11%)
+    for (int i = 0; i < 22; ++i) want[i] = OwnedRead(kOwnedRows[i], gs);
+    want[16] = true;
+    CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub) && gVillage.bankRate == 11 && gVillage.brokerage == 1,
+          "Brokerage on from 1%%: rate %d", gVillage.bankRate);
+    // A row not shown (Special Upgrades off) is never changed; turning off A Box of Tools and Parts says so
+    for (int i = 0; i < 22; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = kOwnedRows[i].kind != OU_SPECIAL; }
+    gs[OwnedHomeOffset(69)] = 1;
+    want[3] = false; want[21] = true;                               // tools off, Gardener (hidden) on
+    gOwnedCallCount = 0;
+    CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub), "tools off did not apply");
+    CHECK(gs[OwnedHomeOffset(69)] == 0 && gVillage.gardener == 0, "a hidden row was changed");
+    CHECK(wcsstr(gOwnedAsked, L"A Box of Tools and Parts: the repairs") && !wcsstr(gOwnedAsked, L"<row 21>"), "tools note");
+    // The Anti-spam Software needs Free and Guaranteed Cheats (as the Store Cheats page's button): without it the row
+    // is not shown, so Apply never turns it on or off
+    CHECK(!OwnedRowShown(kOwnedRows[15], true, false) && OwnedRowShown(kOwnedRows[15], false, true),
+          "the Anti-spam row ignores Free and Guaranteed Cheats");
+    CHECK(OwnedRowShown(kOwnedRows[0], false, false) && !OwnedRowShown(kOwnedRows[16], false, true) &&
+          OwnedRowShown(kOwnedRows[16], true, false), "the Home Improvement / Special Upgrades rows' visibility");
+    for (int i = 0; i < 22; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = OwnedRowShown(kOwnedRows[i], true, false); }
+    gs[0x1CC] = 0; want[15] = true; want[0] = !want[0];          // Anti-spam (hidden) on, and one shown change
+    CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub) && gs[0x1CC] == 0 && !wcsstr(gOwnedAsked, L"<row 15>"),
+          "the Anti-spam Software was turned on without Free and Guaranteed Cheats");
+    printf("owned: %d rows\n", kOwnedCount);
+    return gFail ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "";
     if (!strcmp(mode, "layout")) return Layout();
     if (!strcmp(mode, "names")) return Names();
     if (!strcmp(mode, "namebox")) return NameBox();
     if (!strcmp(mode, "story")) return Story();
+    if (!strcmp(mode, "owned")) return Owned();
     return 2;
 }
 '''
@@ -440,6 +542,43 @@ def test_story_page_links_to_the_existing_pages_and_writes_only_the_villager_che
     assert "Recommended to make a backup of the save. May cause issues with gameplay. Continue at your own " in page
     assert "MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2" in page
 
+
+@SKIP_WITHOUT_TOOLCHAIN
+def test_owned_upgrades_reads_and_writes_the_games_own_records_and_no_writes_nothing(harness_exe):
+    """Owned Upgrades (the owner, 2026-12-03): every one-time upgrade with a tick box that reads what the family owns
+    (the 15 Home Improvements' bytes gs+0x2C..0x10C, the Anti-spam Software's gs+0x1CC, the six Special Upgrades in
+    Slot N.ini); Yes writes exactly those records (the Brokerage Account bought or removed as the Special Upgrades page
+    does), No writes nothing, and the question lists every change and what cannot be fully undone."""
+    assert "owned: 22 rows" in run_case(harness_exe, "owned")
+
+
+def test_owned_upgrades_is_a_button_on_the_story_page_and_its_text_is_translated():
+    """The window opens from the Story / Cheat Upgrades page, lives in its own file, and every line it shows is in
+    the translation template (data/vf1_patch_strings.json); its game calls are the store's and the Special Upgrades
+    page's own."""
+    import json
+    import re
+    story = (ROOT / "native" / "vf1fun" / "story_page.inc").read_text(encoding="utf-8")
+    owned = (ROOT / "native" / "vf1fun" / "owned_upgrades.inc").read_text(encoding="utf-8")
+    assert '#include "owned_upgrades.inc"' in story
+    assert 'ID_ST_OWNED, TR_N(L"Owned Upgrades..."));' in story and "ShowOwnedUpgrades(dlg);" in story
+    strings = {s["english"] for s in json.loads((ROOT / "data" / "vf1_patch_strings.json")
+                                                .read_text(encoding="utf-8"))["strings"]}
+    lines = re.findall(r'TR(?:_N)?\((L"(?:[^"\\]|\\.)*"(?:\s*L"(?:[^"\\]|\\.)*")*)\)', owned)
+    assert len(lines) >= 20
+    for line in lines + ['L"Owned Upgrades..."']:
+        english = "".join(re.findall(r'L"((?:[^"\\]|\\.)*)"', line)).replace("\\n", "\n")
+        assert english in strings, english
+    # the game's own records and calls: theStoreScene::Buy's byte and trophies, the Special Upgrades page's purchases
+    assert "case OU_HOME: return gs[OwnedHomeOffset(r.item)] != 0;" in owned
+    assert "case OU_ANTISPAM: gs[0x1CC] = on ? 1 : 0; return;" in owned
+    assert "IncrementProgress(Achievements, 0x2B, 1);" in owned
+    for call in ("BuyBrokerage();", "FoodClubJoin();", "HireHelper(&gVillage.maidNext);",
+                 "HireHelper(&gVillage.gardenerNext);", "ApplyVillageEffects();"):
+        assert call in owned, call
+    assert "MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2" in owned
+    for call in ("MoneyAdjust", "FireEvent", "LogFamilyEvent"):
+        assert call not in owned, call
 
 def test_story_health_zero_asks_yes_no_first_and_no_writes_nothing():
     """The owner (2026-12-03): health may be set to 0, after a Yes / No warning that death or unpredictable behaviour

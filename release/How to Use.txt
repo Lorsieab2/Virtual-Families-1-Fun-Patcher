@@ -32,6 +32,11 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
   House and Yard   Fill the house with trash or the yard with weeds, clean
                    them, trigger or fix all house malfunctions (leaks, clogs,
                    fires, power failure).
+  Owned Upgrades   (a button on the Story / Cheat Upgrades page) A tick box for
+                   every one-time upgrade the family can own: the Home
+                   Improvements, the Anti-spam Software and the Special
+                   Upgrades. Change the ticks and Apply: it asks first and
+                   lists the changes. Turning one on is free.
   Patcher          The Virtual Families 2 patcher's achievements that fit this
   Achievements     game, with the same names: Lucky 70's, Great 80's, Mighty
                    90's, Centenarian, Oldest Person in History, Return of the
