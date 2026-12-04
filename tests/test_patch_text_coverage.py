@@ -219,7 +219,7 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
     more, engine = source("more_events.inc"), source("custom_events.inc")
     assert "if (gCeMore) { title = Tr(title); text = Tr(text); }" in engine
     assert "CeWithName(Tr(page->choices[k].label), person)" in engine
-    assert "Tr(female ? w->female : w->male)" in more and "gMeWords" in more and "Tr(gMoreEvents[k].title)" in more
+    assert "Tr(female ? w->female : w->male)" in more and "gMeWords" in more and "Tr(MeTitle(k))" in more
     # Story / Cheat Upgrades' reasons and risks are translated where they are made (TR, not a TR_N table)
     story = source("story_page.inc")
     check = story[story.index("static int StoryCheck("):story.index("static long long StoryNumber(")]

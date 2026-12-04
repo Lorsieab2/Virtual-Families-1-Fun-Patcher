@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------- More Events (setting MoreEvents)
-// The Virtual Villagers patcher's "More Island Events" for Virtual Families: the owner's 38 new Random Events for
-// this game (patcher/vf1_more_events.py, the approved draft word for word; more_events_data.inc is written from it).
+// The Virtual Villagers patcher's "More Island Events" for Virtual Families: the owner's 68 new Random Events for
+// this game (patcher/vf1_more_events.py, the approved drafts word for word; more_events_data.inc is written from it):
+// 65 written events and More Events 2's three mixers, whose text is put together each time (MxPlay, below).
 // They are Custom Events' events (custom_events.inc): the same structures, popups (their text scrolls: nothing is
 // ever cut), outcomes, effects, Content Filters and Content Notes, and this DLL's own random numbers (CeRandom).
 //
@@ -42,9 +43,25 @@ enum { ME_PICK_BASE = 1000 };       // Pick an Event's list data for More Events
 
 struct MeWord { const wchar_t *token; const wchar_t *male; const wchar_t *female; };   // a pronoun: his / her
 
+// More Events 2's mixers (the draft's Part B; vf1_more_events.MIXERS): their pools' lines.
+struct MxInfo { const wchar_t *title; int kind; };
+struct MxLine { const wchar_t *text; int ageLow, ageHigh; unsigned filters; int flags; };
+struct MxPlace {
+    const wchar_t *name;
+    int cost;                       // dollars (the owner's TRIP COST)
+    int activityCount;
+    const MxLine *activities;
+    const wchar_t *funny, *souvenir;
+};
+#define MX_LEN(a) ((int)(sizeof(a) / sizeof((a)[0])))
+
 #include "more_events_data.inc"
 
-static int MoreEventCount() { return ME_COUNT; }
+// Pick an Event and the natural roll number the events 0..ME_COUNT-1, then the mixers ME_COUNT..+MX_COUNT-1.
+static int MoreEventCount() { return ME_COUNT + MX_COUNT; }
+static bool MeIsMixer(int k) { return k >= ME_COUNT && k < ME_COUNT + MX_COUNT; }
+static int MeKind(int k) { return MeIsMixer(k) ? gMixers[k - ME_COUNT].kind : gMoreEvents[k].kind; }
+static const wchar_t *MeTitle(int k) { return MeIsMixer(k) ? gMixers[k - ME_COUNT].title : gMoreEvents[k].title; }
 
 // ---- the house
 static int MeMessCount(int low, int high) {   // live mess pieces of these types (the 30 slots SpawnMess fills)
@@ -183,10 +200,14 @@ static bool MeFiltersAllow(const MeInfo &e) {
     return true;
 }
 
-static bool MeListed(int k) { return k >= 0 && k < ME_COUNT && MeFiltersAllow(gMoreEvents[k]); }
+// A mixer touches no filter itself: its lines that touch a ticked one are left out where they are drawn (MxFits).
+static bool MeListed(int k) { return MeIsMixer(k) || (k >= 0 && k < ME_COUNT && MeFiltersAllow(gMoreEvents[k])); }
+
+static int MxPickPerson(int m);
 
 // The person (or -1 when the event cannot happen now).
 static int MePickPerson(int k) {
+    if (MeIsMixer(k)) return MxPickPerson(k - ME_COUNT);
     const MeInfo &e = gMoreEvents[k];
     if (!MeListed(k) || !MeNeedsHold(e)) return -1;
     int fits[VillagerSlots], n = 0;
@@ -240,7 +261,20 @@ static void MeTell(const MeInfo &e, const CeOutcome &out, int person) {
     if (out.result[0]) CeShowPopup(e.title, out.result, person, 0);
 }
 
+// Its Family History record: its kind, its English title and the choice (-1: an event with no choices).
+static void MeLog(int kind, const wchar_t *english, int choice) {
+    MeLogFn log = LogsEvent ? (MeLogFn)MeCompanion(L"vf1logs.dll", "VF1Logs_RandomEvent") : 0;
+    if (log) {
+        char title[200];
+        if (!WideCharToMultiByte(CP_UTF8, 0, english, -1, title, (int)sizeof title, 0, 0)) title[0] = 0;
+        log(kind == ME_EMAIL, title, choice);
+    }
+}
+
+static void MxPlay(int m, int person);
+
 static void MePlay(int k, int person) {
+    if (MeIsMixer(k)) { MxPlay(k - ME_COUNT, person); return; }
     const MeInfo &e = gMoreEvents[k];
     LeaveFullscreen windowed;   // its popups are this DLL's own windows
     gCeMore = true;
@@ -253,12 +287,251 @@ static void MePlay(int k, int person) {
         MeTell(e, out, person);
     }
     gCeMore = false;
-    MeLogFn log = LogsEvent ? (MeLogFn)MeCompanion(L"vf1logs.dll", "VF1Logs_RandomEvent") : 0;
-    if (log) {
-        char title[200];
-        if (!WideCharToMultiByte(CP_UTF8, 0, e.title, -1, title, (int)sizeof title, 0, 0)) title[0] = 0;
-        log(e.kind == ME_EMAIL, title, c.label[0] ? pick : -1);
+    MeLog(e.kind, e.title, c.label[0] ? pick : -1);
+}
+
+// ---- More Events 2's mixers (the draft's Part B: The Family Trip, Milestone, Good News From School / Work)
+// Each time, the text is put together from its pools (more_events_data.inc gMx*), every draw by CeRandom, only as the
+// draft groups the lines: a trip's activities, funny line and souvenir are its own place's; a milestone or a piece of
+// news is one whose Who fits the person; a closing is BITTERSWEET 1 time in MX_BITTERSWEET_ONE_IN, else NICE. A line
+// that touches a ticked Content Filter is never drawn. Every line is translated as it is put in (Tr), and the names
+// ({name}, {family}, the pronouns) are filled as an event's (CeWithName).
+static int gMeHeld;   // Pick an Event's price, about to be paid: a trip is offered only where the rest pays for it
+
+// A pool line the ticked Content Filters leave, whose Who fits the person (person -1: any age).
+static bool MxFits(const MxLine &l, int person) {
+    if (l.filters & gContentFilters) return false;
+    if (person < 0) return true;
+    int age = MeAge(person);
+    return (l.ageLow < 0 || age >= l.ageLow) && (l.ageHigh < 0 || age < l.ageHigh);
+}
+
+// With Every Random Event Can Happen on, a person no line's Who fits may still have one (its age limits skipped,
+// as an event's are: MePersonFits).
+static bool MxAnyFits(const MxLine *pool, int n, int person) {
+    for (int i = 0; i < n; ++i) if (MxFits(pool[i], person)) return true;
+    return person >= 0 && gEveryEventOn && MxAnyFits(pool, n, -1);
+}
+
+// A line of the pool for the person, each that fits equally likely (-1: none).
+static int MxPick(const MxLine *pool, int n, int person) {
+    int fit[32], k = 0;
+    for (int i = 0; i < n && k < 32; ++i) if (MxFits(pool[i], person)) fit[k++] = i;
+    if (!k && person >= 0 && gEveryEventOn) return MxPick(pool, n, -1);
+    return k ? fit[CeRandom((unsigned)k)] : -1;
+}
+
+// A closing: BITTERSWEET now and then, NICE most of the time.
+static const MxLine &MxClosing(const MxLine *nice, int niceCount, const MxLine *bitter, int bitterCount) {
+    bool sad = CeRandom(MX_BITTERSWEET_ONE_IN) == 0;
+    int k = sad ? MxPick(bitter, bitterCount, -1) : MxPick(nice, niceCount, -1);
+    return sad ? bitter[k < 0 ? 0 : k] : nice[k < 0 ? 0 : k];
+}
+
+// A place the trip may offer: the family can pay its price (after Pick an Event's, when picked there), and the
+// filters leave it two activities. Every Random Event Can Happen never skips the price.
+static bool MxPlaceOpen(int p) {
+    const MxPlace &pl = gMxTripPlaces[p];
+    if ((float)pl.cost > CurrentMoney() - (float)gMeHeld) return false;
+    int kept = 0;
+    for (int a = 0; a < pl.activityCount; ++a) if (MxFits(pl.activities[a], -1)) ++kept;
+    return kept >= MX_TRIP_PICKED;
+}
+
+static int MxPickPlace() {
+    int open[MX_TRIP_PLACES], n = 0;
+    for (int p = 0; p < MX_TRIP_PLACES; ++p) if (MxPlaceOpen(p)) open[n++] = p;
+    return n ? open[CeRandom((unsigned)n)] : -1;
+}
+
+// The person (-1: the mixer cannot happen now): anyone at home; for a Milestone or Good News, someone a line fits.
+// A trip needs a place the family can afford.
+static int MxPickPerson(int m) {
+    if (m == MX_TRIP) {
+        bool any = false;
+        for (int p = 0; p < MX_TRIP_PLACES; ++p) if (MxPlaceOpen(p)) any = true;
+        if (!any) return -1;
     }
+    int fits[VillagerSlots], n = 0;
+    for (int i = 0; i < VillagerSlots; ++i) {
+        if (!MeAtHome(i)) continue;
+        if (m == MX_MILESTONE && !MxAnyFits(gMxMsLines, MX_LEN(gMxMsLines), i)) continue;
+        if (m == MX_NEWS && !MxAnyFits(gMxNewsLines, MX_LEN(gMxNewsLines), i)) continue;
+        fits[n++] = i;
+    }
+    return n ? fits[CeRandom((unsigned)n)] : -1;
+}
+
+// ---- the mixers' texts (each a new string the caller frees; 0 when out of memory)
+static wchar_t *MxCopy(const wchar_t *s) {
+    size_t n = wcslen(s) + 1;
+    wchar_t *out = (wchar_t *)malloc(n * sizeof(wchar_t));
+    if (out) memcpy(out, s, n * sizeof(wchar_t));
+    return out;
+}
+
+static wchar_t *MxCat(wchar_t *s, const wchar_t *add) {   // s (freed) and add, together
+    if (!s || !add) { free(s); return 0; }
+    size_t a = wcslen(s), b = wcslen(add);
+    wchar_t *out = (wchar_t *)malloc((a + b + 1) * sizeof(wchar_t));
+    if (out) { memcpy(out, s, a * sizeof(wchar_t)); memcpy(out + a, add, (b + 1) * sizeof(wchar_t)); }
+    free(s);
+    return out;
+}
+
+static wchar_t *MxReplace(const wchar_t *text, const wchar_t *token, const wchar_t *value) {
+    size_t t = wcslen(token), v = wcslen(value), n = 0;
+    for (const wchar_t *p = wcsstr(text, token); p; p = wcsstr(p + t, token)) ++n;
+    size_t room = wcslen(text) + n * v + 1;
+    wchar_t *out = (wchar_t *)malloc(room * sizeof(wchar_t));
+    if (!out) return 0;
+    wchar_t *o = out;
+    for (const wchar_t *p = text; *p;) {
+        if (wcsncmp(p, token, t) == 0) { memcpy(o, value, v * sizeof(wchar_t)); o += v; p += t; }
+        else *o++ = *p++;
+    }
+    *o = 0;
+    return out;
+}
+
+// The trip's story: an opening at the place, two of its activities, its funny line, a closing (with its souvenir).
+static wchar_t *MxTripStory(int place, int opening, int act1, int act2, const MxLine &closing) {
+    const MxPlace &pl = gMxTripPlaces[place];
+    wchar_t *s = MxReplace(Tr(gMxTripOpenings[opening].text), L"{DESTINATION}", Tr(pl.name));
+    s = MxCat(MxCat(s, L" "), Tr(pl.activities[act1].text));
+    s = MxCat(MxCat(s, L" "), Tr(pl.activities[act2].text));
+    s = MxCat(MxCat(MxCat(s, L"\n\n"), Tr(pl.funny)), L"\n\n");
+    wchar_t *end = MxReplace(Tr(closing.text), L"{SOUVENIR}", Tr(pl.souvenir));
+    s = MxCat(s, end);
+    free(end);
+    return s;
+}
+
+// The milestone: an opening (the person's name after one that ends without it), the milestone, a reaction, a closing.
+static wchar_t *MxMilestoneText(int opening, int line, int reaction, const MxLine &closing) {
+    const MxLine &o = gMxMsOpenings[opening];
+    wchar_t *s = MxCopy(Tr(o.text));
+    if (o.flags & MX_FLAG_NAME) s = MxCat(s, L" {name}");
+    s = MxCat(MxCat(MxCat(s, L" "), Tr(gMxMsLines[line].text)), L". ");
+    return MxCat(MxCat(MxCat(s, Tr(gMxMsReactions[reaction].text)), L" "), Tr(closing.text));
+}
+
+// The Good News e-mail: its subject, the person's news, its signature.
+static wchar_t *MxNewsText(int subject, int line, int signature) {
+    const wchar_t *form = TR(L"Subject: %ls\n\n{name} %ls.\n\n%ls");
+    const wchar_t *subj = Tr(gMxNewsSubjects[subject].text), *news = Tr(gMxNewsLines[line].text),
+                  *sign = Tr(gMxNewsSignatures[signature].text);
+    size_t n = wcslen(form) + wcslen(subj) + wcslen(news) + wcslen(sign) + 1;
+    wchar_t *s = (wchar_t *)malloc(n * sizeof(wchar_t));
+    if (s) swprintf(s, n, form, subj, news, sign);
+    return s;
+}
+
+// A mixer's popup: its title and text with the person's names; its choices when `page` has them (the pick, or -1).
+static int MxShow(const wchar_t *title, wchar_t *text, int person, const CePage *page) {
+    if (!text) return -1;
+    wchar_t *named = CeWithName(Tr(title), person);
+    int pick = CeShowPopup(named ? named : title, text, person, page);
+    free(named);
+    free(text);
+    return pick;
+}
+
+// The trip's offer: the place, "Go on the Trip ($X)" or "Maybe Next Year" (0: go; anything else: not now).
+static int MxTripOffer(int place, int person) {
+    const MxPlace &pl = gMxTripPlaces[place];
+    const wchar_t *form = TR(L"The family is thinking about a getaway: %ls."), *where = Tr(pl.name);
+    size_t n = wcslen(form) + wcslen(where) + 1;
+    wchar_t *text = (wchar_t *)malloc(n * sizeof(wchar_t));
+    if (text) swprintf(text, n, form, where);
+    wchar_t go[160];
+    swprintf(go, 160, TR(L"Go on the Trip ($%d)"), pl.cost);
+    CeChoice choices[2] = { { go, 1, 0 }, { (wchar_t *)TR_N(L"Maybe Next Year"), 1, 0 } };
+    CePage page = { text, 2, choices };
+    return MxShow(gMixers[MX_TRIP].title, text, person, &page);
+}
+
+static CeEffect MxEffect(int code, int a, int b, int target) {
+    CeEffect x = { code, a, b, target };
+    return x;
+}
+
+// The Family Trip: the offer, then (when the family goes) the price, the story, happiness and tiredness for all.
+static int MxTrip(int person) {
+    int place = MxPickPlace();
+    if (place < 0) return -1;
+    if (MxTripOffer(place, person) != 0) {
+        CeShowPopup(gMixers[MX_TRIP].title, TR_N(L"(no effect)"), person, 0);   // Maybe Next Year
+        return 1;
+    }
+    const MxPlace &pl = gMxTripPlaces[place];
+    CeApply(MxEffect(CE_MONEY, -pl.cost, -pl.cost, CE_TARGET_PERSON), person);
+    int acts[8], n = 0;
+    for (int a = 0; a < pl.activityCount && n < 8; ++a) if (MxFits(pl.activities[a], -1)) acts[n++] = a;
+    int first = (int)CeRandom((unsigned)n);
+    int second = (first + 1 + (int)CeRandom((unsigned)(n - 1))) % n;   // another one (MxPlaceOpen: n >= 2)
+    int title = MxPick(gMxTripTitles, MX_LEN(gMxTripTitles), -1);
+    int opening = MxPick(gMxTripOpenings, MX_LEN(gMxTripOpenings), -1);
+    const MxLine &closing = MxClosing(gMxTripNice, MX_LEN(gMxTripNice), gMxTripBitter, MX_LEN(gMxTripBitter));
+    MxShow(gMxTripTitles[title < 0 ? 0 : title].text,
+           MxTripStory(place, opening < 0 ? 0 : opening, acts[first], acts[second], closing), person, 0);
+    CeApply(MxEffect(CE_HAPPINESS, MX_TRIP_HAPPINESS, 0, CE_TARGET_EVERYONE), person);
+    CeApply(MxEffect(CE_ENERGY, MX_TRIP_ENERGY, 0, CE_TARGET_EVERYONE), person);
+    return 0;
+}
+
+// Milestone: a milestone that fits the person; happiness for the person and for everyone.
+static bool MxMilestone(int person) {
+    int line = MxPick(gMxMsLines, MX_LEN(gMxMsLines), person);
+    if (line < 0) return false;
+    int opening = MxPick(gMxMsOpenings, MX_LEN(gMxMsOpenings), -1);
+    int reaction = MxPick(gMxMsReactions, MX_LEN(gMxMsReactions), -1);
+    const MxLine &closing = MxClosing(gMxMsNice, MX_LEN(gMxMsNice), gMxMsBitter, MX_LEN(gMxMsBitter));
+    MxShow(gMixers[MX_MILESTONE].title,
+           MxMilestoneText(opening < 0 ? 0 : opening, line, reaction < 0 ? 0 : reaction, closing), person, 0);
+    CeApply(MxEffect(CE_HAPPINESS, MX_MILESTONE_PERSON, 0, CE_TARGET_PERSON), person);
+    CeApply(MxEffect(CE_HAPPINESS, MX_MILESTONE_EVERYONE, 0, CE_TARGET_EVERYONE), person);
+    return true;
+}
+
+// A signature of the news' own kind: the school's for school news, the office's for work news.
+static int MxPickSignature(int work) {
+    int fit[8], k = 0;
+    for (int i = 0; i < MX_LEN(gMxNewsSignatures) && k < 8; ++i)
+        if ((gMxNewsSignatures[i].flags & MX_FLAG_WORK) == work && MxFits(gMxNewsSignatures[i], -1)) fit[k++] = i;
+    return k ? fit[CeRandom((unsigned)k)] : 0;
+}
+
+// Good News From School / Work: school news for a child or teen, work news for an adult. "got a raise" also promotes
+// the person 1 time in MX_PROMOTE_ONE_IN (only someone with a career: CeApply's CE_PROMOTE).
+static bool MxNews(int person) {
+    int line = MxPick(gMxNewsLines, MX_LEN(gMxNewsLines), person);
+    if (line < 0) return false;
+    const MxLine &news = gMxNewsLines[line];
+    int subject = MxPick(gMxNewsSubjects, MX_LEN(gMxNewsSubjects), -1);
+    MxShow(gMixers[MX_NEWS].title,
+           MxNewsText(subject < 0 ? 0 : subject, line, MxPickSignature(news.flags & MX_FLAG_WORK)), person, 0);
+    if (news.flags & MX_FLAG_WORK) {
+        CeApply(MxEffect(CE_HAPPINESS, MX_WORK_HAPPINESS, 0, CE_TARGET_PERSON), person);
+        CeApply(MxEffect(CE_MONEY, MX_WORK_MONEY_LOW, MX_WORK_MONEY_HIGH, CE_TARGET_PERSON), person);
+        if ((news.flags & MX_FLAG_RAISE) && CeRandom(MX_PROMOTE_ONE_IN) == 0)
+            CeApply(MxEffect(CE_PROMOTE, 0, 0, CE_TARGET_PERSON), person);
+    } else {
+        CeApply(MxEffect(CE_HAPPINESS, MX_SCHOOL_HAPPINESS, 0, CE_TARGET_PERSON), person);
+    }
+    return true;
+}
+
+static void MxPlay(int m, int person) {
+    LeaveFullscreen windowed;   // its popups are this DLL's own windows
+    gCeMore = true;
+    int choice = -1;            // the Family History record's choice: the trip's (0 go, 1 not now)
+    bool shown;
+    if (m == MX_TRIP) { choice = MxTrip(person); shown = choice >= 0; }
+    else if (m == MX_MILESTONE) shown = MxMilestone(person);
+    else shown = MxNews(person);
+    gCeMore = false;
+    if (shown) MeLog(gMixers[m].kind, gMixers[m].title, choice);
 }
 
 // ---- the natural events
@@ -273,9 +546,9 @@ static bool MeReplaceNatural(int kind) {
     if (!gMoreEventsOn) return false;
     unsigned share = ME_REPLACE_LOW + CeRandom(ME_REPLACE_HIGH - ME_REPLACE_LOW + 1);   // drawn every time
     if (CeRandom(100) >= share) return false;
-    int can[ME_COUNT], who[ME_COUNT], n = 0;
-    for (int k = 0; k < ME_COUNT; ++k) {
-        if (gMoreEvents[k].kind != kind) continue;
+    int can[ME_COUNT + MX_COUNT], who[ME_COUNT + MX_COUNT], n = 0;
+    for (int k = 0; k < MoreEventCount(); ++k) {   // the events and the mixers: each one of its kind equally likely
+        if (MeKind(k) != kind) continue;
         int person = MePickPerson(k);
         if (person >= 0) { can[n] = k; who[n] = person; ++n; }
     }
@@ -297,14 +570,15 @@ static bool __fastcall MeNaturalEmail(void *events, void *, void *scene) {
 
 // ---- Pick an Event (events.inc)
 static void MeLabel(int k, wchar_t *out, int cap) {
-    swprintf(out, cap, L"%ls: %ls", gMoreEvents[k].kind == ME_EMAIL ? TR(L"Email Event") : TR(L"Popup Event"),
-             Tr(gMoreEvents[k].title));
+    swprintf(out, cap, L"%ls: %ls", MeKind(k) == ME_EMAIL ? TR(L"Email Event") : TR(L"Popup Event"), Tr(MeTitle(k)));
 }
 
 // After the store's windows have closed: the picked one, if it can happen now (else the money back, as the game's).
 static void MePlayPicked(int k) {
-    int person = MePickPerson(k);
     int cost = PickAnEventCost();
+    gMeHeld = cost;                              // a trip only to a place the family can pay for after this price
+    int person = MePickPerson(k);
+    gMeHeld = 0;
     if (person < 0) {
         wchar_t s[200];
         swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);

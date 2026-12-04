@@ -1415,9 +1415,12 @@ def _more_events() -> list[Fact]:
     import vf1_more_events as me
     g, U = EVENTS, VERIFIED_C   # the patcher's own data and code (patcher/vf1_more_events.py)
     events = me.events_for("VF1")
-    emails = sum(ev.more.kind == "email" for ev in events)
-    facts = [Fact(g, with_patcher("MoreEvents", f"{len(events)} more Random Events ({emails} Email Events, "
-                                                f"{len(events) - emails} Popup Events). When a natural event is "
+    mixers = me.mixers_for("VF1")
+    emails = sum(ev.more.kind == "email" for ev in events) + sum(m.kind == "email" for m in mixers)
+    total = len(events) + len(mixers)
+    facts = [Fact(g, with_patcher("MoreEvents", f"{total} more Random Events ({emails} Email Events, "
+                                                f"{total - emails} Popup Events; {len(mixers)} of them put "
+                                                "together from the owner's lines each time). When a natural event is "
                                                 f"due, a share from {me.REPLACE_PERCENT_LOW}% to "
                                                 f"{me.REPLACE_PERCENT_HIGH}% is drawn each time and that is the "
                                                 "chance that one of these comes instead, of the same kind (an "
@@ -1427,6 +1430,7 @@ def _more_events() -> list[Fact]:
                                                 "Roll the Dice is never replaced. Pick an Event lists these too. "
                                                 "Each event and what its choices do:"), U)]
     facts += [Fact(g, me.describe(ev, "VF1") + ".", U, sub=True) for ev in events]
+    facts += [Fact(g, me.describe_mixer(m) + ".", U, sub=True) for m in mixers]
     facts.append(Fact(g, with_patcher("EveryEventCanHappen", "With More Events on too, its added events skip "
                                                              "their age limits and needs: anyone at home can be "
                                                              "the one it happens to, day or night, alone or not. "

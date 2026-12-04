@@ -138,9 +138,14 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   event that lowers health or sets the food to 0 asks "Do this at your own
   risk?" first (Cancel is the default); health never goes below 1.
 - **More Events** (patch More Events, off by default; Owner's Defaults and
-  Select All tick it): the owner's 38 new Random Events (20 Email Events, 18
-  Popup Events; `patcher/vf1_more_events.py`, the approved draft word for
-  word), played through Custom Events' own engine. When a natural Random
+  Select All tick it): the owner's 68 new Random Events (29 Email Events, 39
+  Popup Events; `patcher/vf1_more_events.py`, the approved drafts word for
+  word), played through Custom Events' own engine. Three of them (The Family
+  Trip, Milestone, Good News From School / Work) are put together each time
+  from the owner's pools of lines, only as the draft groups them; a family
+  trip costs $100 to $500 by the place (the owner's prices, not scaled by
+  the Prices slider) and offers only places the family can pay for; "got a
+  raise" promotes someone with a career 1 time in 5. When a natural Random
   Event is due, a share from 30% to 50% is drawn each time and is the chance
   that one of these of the same kind comes instead (the Virtual Villagers
   patcher's rule); the game's own events keep their odds among themselves.
