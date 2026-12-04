@@ -706,7 +706,8 @@
         "Set damaged data files aside: a Children, Revive or Skin Tones file the game cannot read is moved beside itself, never deleted.",
         "Restore whole names from the logs: a long name the Names file lost comes back when the log proves it.",
         "Reset values the game cannot hold: health, needs, moods, fertility or \"Wants kids?\" outside the game's own range go to the nearest end of it.",
-        "Only what can be put right safely is offered; Check Saves & Logs lists everything else."
+        "Only what can be put right safely is offered; Check Saves & Logs lists everything else.",
+      "Give last names to everyone in the family tree (unticked until you tick it): everyone with no last name, alive or dead, gets one by the Last Names rules, in the save and every log."
       ]
     },
     "check_logs_automatically": {

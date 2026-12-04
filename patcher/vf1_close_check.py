@@ -95,11 +95,18 @@ def family_label(result: log_tools.CheckResult) -> str:
     return f"{result.family or '(no name)'} (Save {result.slot})"
 
 
+def fixes(result: log_tools.CheckResult) -> list:
+    """What the close-time check asks about: the repairs of something wrong. The additions of what older records lack
+    (Give last names to everyone in the family tree) are never asked about here: they are offered only in Repair Saves
+    & Logs, where the player ticks them."""
+    return [fix for fix in result.repairs if not fix.addition]
+
+
 def prompt_text(result: log_tools.CheckResult) -> str:
     """The question for one family: what Repair would do, and how to stop these checks."""
     lines = [f"The game has closed. The Fun Patcher checked the saves and logs of the family you just played, "
              f"{family_label(result)}, and found some it can put right:", ""]
-    for fix in result.repairs:
+    for fix in fixes(result):
         lines.append(f"- {fix.title}:")
         lines += [f"    {line}" for line in fix.lines]
     lines += ["", "Repair them now? Your saves are backed up first, as \"Backup <date> (before repair)\", so Restore "
@@ -192,14 +199,14 @@ def check_after_close(folder: Path, since: float, ask=ask, tell=tell,
         except (log_tools.LogToolError, OSError):
             outcomes.append((slot, "unreadable"))
             continue
-        if not result.repairs:
+        if not fixes(result):
             outcomes.append((slot, "ok"))
             continue
         if not ask(prompt_text(result)):
             outcomes.append((slot, "not now"))
             continue
         try:
-            done = log_tools.repair(folder, slot, [fix.id for fix in result.repairs], processes=processes)
+            done = log_tools.repair(folder, slot, [fix.id for fix in fixes(result)], processes=processes)
         except (log_tools.LogToolError, save_backup.BackupError, OSError) as exc:
             tell(f"{family_label(result)}: nothing was repaired.\n\n{exc}", error=True)
             outcomes.append((slot, "failed"))

@@ -426,6 +426,19 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Names line when the log proves the whole name, and set out-of-range values to the nearest end of the range
     (the sidecars re-matched to the changed save). Every file is written through a temporary file and read back;
     any failure puts every file back. The module is `patcher/vf1_log_tools.py`, tested in `tests/test_log_tools.py`.
+    Its kinds are a registry (`vf1_log_tools.KINDS`: id, label, check, default tick, addition), so a new kind of check
+    drops in. Under "Add what older records lack" (the Virtual Villagers patcher's retroactive additions; the owner,
+    2026-12-04) is **Give last names to everyone in the family tree**, unticked by default
+    (`patcher/vf1_tree_last_names.py`, `vf1_last_names.plan_everyone`; tests: `tests/test_tree_last_names.py`).
+    Everyone the family tree knows, alive or dead, whose name has one word gets the last name the Last Names rules
+    give: the founder (and Adopt New Person) the family's name; a child a parent's by the parents' own rules or the
+    family's (from the father by default); an adopted child the family's; a married-in spouse one drawn from the
+    list (seeded by the family and the person, so Check and Repair offer the same names). A name with a last name
+    stays. The new names go into the save and its older copies (records, Family Tree, parents' names), the Up to 28
+    Children (dead and gone too), Revive and Skin Tones files, the Family History log, the Family Tree Maker's tree
+    and edits files, the Names file (a long name's whole name; the save keeps its short form) and the Last Names file.
+    Anyone whose looks are not known (a spouse only the log names), whose family the save does not record, or whose
+    name would not fit is left as they are and listed. The close-time check never asks about it.
   - **Check logs automatically** (the box under them, on by default; the Virtual Villagers patcher's setting of that
     name): written into the game when it is patched (`settings.ini [CheckLogs]`: `Automatic`, and the Python and
     patcher folder that ran the patch; `vf1_patcher.with_check_logs`). When the game starts, `vf1logs.dll`

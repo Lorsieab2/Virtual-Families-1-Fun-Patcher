@@ -24,6 +24,13 @@ NOW = datetime(2026, 12, 3, 12, 0, 0)
 LONG = "Alexandrina Montgomery"
 
 
+@pytest.fixture(autouse=True)
+def _repairs_only(monkeypatch):
+    """These tests are about the repairs; the additions of what older records lack (Give last names to everyone in the
+    family tree) are tested in tests/test_tree_last_names.py."""
+    monkeypatch.setattr(lt, "KINDS", tuple(k for k in lt.KINDS if not k.addition))
+
+
 class Processes:
     def __init__(self, running=False):
         self.running = running

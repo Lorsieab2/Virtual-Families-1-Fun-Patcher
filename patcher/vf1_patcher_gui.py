@@ -3473,9 +3473,18 @@ class VF1PatcherGUI:
                                "Backup <date and time> (before repair); if anything fails, every file is put back."),
                   wraplength=640, justify="left").pack(anchor="w", pady=(4, 8))
         ticks: list[tuple[str, tk.BooleanVar]] = []
-        for fix in result.repairs:
-            var = tk.BooleanVar(master=window, value=True)
-            ttk.Checkbutton(frame, text=fix.title, variable=var).pack(anchor="w", pady=(6, 0))
+        # The repairs of what is wrong, ticked; then what older records lack (the Virtual Villagers patcher's
+        # retroactive additions), each kind ticked or not as its own default says (vf1_log_tools.KINDS).
+        heading = False
+        for fix in sorted(result.repairs, key=lambda f: f.addition):
+            if fix.addition and not heading:
+                heading = True
+                ttk.Label(frame, text="Add what older records lack:", font=("Segoe UI", 9, "bold")).pack(
+                    anchor="w", pady=(12, 0))
+            var = tk.BooleanVar(master=window, value=fix.default)
+            found = sum(1 for line in fix.lines if " -> " in line)
+            text = f"{fix.title}: {found} found" if fix.addition and found else fix.title
+            ttk.Checkbutton(frame, text=text, variable=var).pack(anchor="w", pady=(6, 0))
             ttk.Label(frame, text="\n".join(fix.lines), wraplength=620, justify="left").pack(anchor="w", padx=(22, 0))
             ticks.append((fix.id, var))
         buttons = ttk.Frame(frame)

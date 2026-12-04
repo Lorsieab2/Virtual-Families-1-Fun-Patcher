@@ -560,6 +560,15 @@ Next to the Patches tab is a Tools tab for your family saves.
                     the game cannot hold back in its range. Only what can
                     be put right safely is offered. Your saves are backed
                     up first (as "Backup <date> (before repair)").
+                    Under "Add what older records lack", Give last names
+                    to everyone in the family tree (unticked until you
+                    tick it) gives everyone with no last name, alive or
+                    dead, the one the Last Names rules give: the founder
+                    the family's name, a child a parent's, an adopted
+                    child the family's, a married-in spouse one from the
+                    list. It goes into the save, the Family History log,
+                    the Family Tree and every data file. A name that
+                    already has a last name stays as it is.
   Check logs automatically
                     On by default, beside the two above. A game you patch
                     while it is ticked checks the families you played each
