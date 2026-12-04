@@ -353,6 +353,10 @@ How to patch
      Deselect All Patches  nothing.
    Patch Selection Settings... opens a list of every patch with a search
    box: tick the ones you want and press Tick These or Untick These.
+   Search patch names (above the patch list): type part of a patch's name
+   to show only the patches whose names match (names only, not
+   descriptions). Clear the box to show every patch again. Searching never
+   ticks or unticks anything.
 
    Difficulty Sliders (their own blue section): eleven rows, each off unless
    ticked. Each has a Settings... button beside its "?": move the slider or
