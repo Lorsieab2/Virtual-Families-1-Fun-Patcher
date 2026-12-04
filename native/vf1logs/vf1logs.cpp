@@ -1553,6 +1553,73 @@ static void LoadStatistics() {
     if (stats) StatsAfterSave = (FsAfterSaveFn)GetProcAddress(stats, "VF1Stats_AfterSave");
 }
 
+// ================================================================ Check logs automatically
+// The Virtual Villagers Fun Patcher's setting of that name, for a family: when the game closes, the families played
+// are checked and, only if Repair Saves & Logs can put something right, the player is asked Repair or Not now. The
+// check is the patcher's own (patcher/vf1_close_check.py, with vf1_log_tools' very checks and repairs); all this DLL
+// does is start it once, as the game opens, while settings.ini says [CheckLogs] Automatic=1 and names the Python and
+// the patcher folder it was patched with (vf1_patcher.with_check_logs). That program only waits for this game to
+// end (its process id), so nothing is read, shown or written while the game runs, and the game's own quit is never
+// held up. Anything missing (the setting off, Python or the patcher moved): nothing is started.
+// VF1Logs_CloseCheck: 0 not asked for, 1 started, 2 asked for but could not be started.
+extern "C" __declspec(dllexport) volatile unsigned VF1Logs_CloseCheck = 0;
+
+static bool WideAdd(wchar_t *out, unsigned cap, unsigned &n, const wchar_t *s) {
+    for (unsigned i = 0; s[i]; ++i) {
+        if (n + 1 >= cap) return false;
+        out[n++] = s[i];
+    }
+    out[n] = 0;
+    return true;
+}
+
+static bool WideNumber(wchar_t *out, unsigned cap, unsigned &n, unsigned value) {
+    wchar_t digits[12];
+    unsigned k = 0;
+    do { digits[k++] = (wchar_t)(L'0' + value % 10); value /= 10; } while (value && k < 11);
+    wchar_t text[12];
+    for (unsigned i = 0; i < k; ++i) text[i] = digits[k - 1 - i];
+    text[k] = 0;
+    return WideAdd(out, cap, n, text);
+}
+
+static bool IsFile(const wchar_t *path) {
+    DWORD a = GetFileAttributesW(path);
+    return a != INVALID_FILE_ATTRIBUTES && !(a & FILE_ATTRIBUTE_DIRECTORY);
+}
+
+static void StartCloseCheck() {
+    wchar_t ini[MAX_PATH];
+    Beside(L"settings.ini", ini);
+    if (GetPrivateProfileIntW(L"CheckLogs", L"Automatic", 0, ini) != 1) return;
+    VF1Logs_CloseCheck = 2;
+    static wchar_t python[MAX_PATH], patcher[MAX_PATH], script[MAX_PATH], exe[MAX_PATH], line[4 * MAX_PATH + 64];
+    if (!GetPrivateProfileStringW(L"CheckLogs", L"Python", L"", python, MAX_PATH, ini) || !IsFile(python)) return;
+    if (!GetPrivateProfileStringW(L"CheckLogs", L"Patcher", L"", patcher, MAX_PATH, ini)) return;
+    unsigned n = 0;
+    if (!WideAdd(script, MAX_PATH, n, patcher)) return;
+    if (n && script[n - 1] != L'\\' && !WideAdd(script, MAX_PATH, n, L"\\")) return;
+    if (!WideAdd(script, MAX_PATH, n, L"vf1_close_check.py") || !IsFile(script)) return;
+    DWORD got = GetModuleFileNameW(0, exe, MAX_PATH);
+    if (got == 0 || got >= MAX_PATH) return;
+    unsigned cap = sizeof(line) / sizeof(line[0]);
+    n = 0;
+    if (!WideAdd(line, cap, n, L"\"") || !WideAdd(line, cap, n, python) || !WideAdd(line, cap, n, L"\" \"")
+        || !WideAdd(line, cap, n, script) || !WideAdd(line, cap, n, L"\" --pid ")
+        || !WideNumber(line, cap, n, GetCurrentProcessId()) || !WideAdd(line, cap, n, L" --exe \"")
+        || !WideAdd(line, cap, n, exe) || !WideAdd(line, cap, n, L"\"")) return;
+    STARTUPINFOW si;
+    PROCESS_INFORMATION pi;
+    Zero(&si, sizeof(si));
+    Zero(&pi, sizeof(pi));
+    si.cb = sizeof(si);
+    if (!CreateProcessW(python, line, 0, 0, FALSE, CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP, 0, patcher, &si, &pi))
+        return;
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    VF1Logs_CloseCheck = 1;
+}
+
 extern "C" __declspec(dllexport) int __cdecl VF1Logs_Startup() {
     static bool started = false;
     if (started) return (int)VF1Logs_Status.installed;
@@ -1570,7 +1637,10 @@ extern "C" __declspec(dllexport) int __cdecl VF1Logs_Startup() {
     static Plan plan;
     if (!PlanHooks(plan)) return 0;
     VF1Logs_Status.resolved = 1;
-    if (Apply(plan)) VF1Logs_Status.installed = 1;
+    if (Apply(plan)) {
+        VF1Logs_Status.installed = 1;
+        StartCloseCheck();   // Check logs automatically: only with the log installed (what it checks is mostly its own)
+    }
     return (int)VF1Logs_Status.installed;
 }
 

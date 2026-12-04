@@ -386,6 +386,28 @@ def save_sharp_picture_fit(fit: str, settings_path: Path | None = None) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+# Check logs automatically (the Virtual Villagers Fun Patcher's setting of that name, beside Check Saves & Logs / Repair
+# Saves & Logs; on by default): remembered in the local settings file ("check_logs_automatically") and written into
+# the game every time it is patched (settings.ini [CheckLogs]; vf1_close_check.py does the check when the game closes).
+CHECK_LOGS_LABEL = "Check logs automatically (when the game closes; asks Repair / Not now only if something is wrong)"
+CHECK_LOGS_ON_STATUS = ("Check logs automatically: on. From the next time you patch, the game checks the families you "
+                        "play when it closes and, only if something is wrong, asks Repair or Not now.")
+CHECK_LOGS_OFF_STATUS = ("Check logs automatically: off. From the next time you patch, nothing is checked or asked when "
+                         "the game closes; use Check Saves & Logs and Repair Saves & Logs.")
+
+
+def load_check_logs_automatically(settings_path: Path | None = None) -> bool:
+    """Whether the local settings file keeps Check logs automatically on (on unless it says False)."""
+    return _load_settings_file(settings_path or local_settings_path()).get("check_logs_automatically") is not False
+
+
+def save_check_logs_automatically(on: bool, settings_path: Path | None = None) -> None:
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data["check_logs_automatically"] = bool(on)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def build_apply_namespace(
     *,
     game_dir: str,
@@ -401,6 +423,7 @@ def build_apply_namespace(
     slider_values: dict[str, int | float] | None = None,
     content_filters: set[str] | None = None,
     sharp_picture_fit: str | None = None,
+    check_logs_automatically: bool | None = None,
 ) -> Namespace:
     settings = settings or {}
     selected_settings = selected_settings or set()
@@ -439,6 +462,9 @@ def build_apply_namespace(
         skin_tone_preference=skin_tone_preference,
         # Sharp Full Screen Picture (4K Filter)'s fit: bars or stretch; None keeps what the folder already holds.
         sharp_picture_fit=sharp_picture_fit,
+        # Check logs automatically: "on" / "off"; None keeps what the folder already holds (on when it holds nothing).
+        check_logs_automatically=(None if check_logs_automatically is None
+                                  else "on" if check_logs_automatically else "off"),
     )
 
 
@@ -1019,6 +1045,7 @@ class VF1PatcherGUI:
         self._load_saved_paths()
         self._load_slider_values()
         self.sharp_picture_fit_var = tk.StringVar(master=self.root, value=load_sharp_picture_fit())
+        self.check_logs_var = tk.BooleanVar(master=self.root, value=load_check_logs_automatically())
         saved_filters = load_content_filter_settings()
         self.content_filter_vars = {f: tk.BooleanVar(master=self.root, value=f in saved_filters)
                                     for f in custom_events.FILTER_IDS}
@@ -1838,6 +1865,7 @@ class VF1PatcherGUI:
                 slider_values=self.slider_values(),
                 content_filters=self.content_filters(),
                 sharp_picture_fit=self.sharp_picture_fit_var.get(),
+                check_logs_automatically=self.check_logs_var.get(),
             )
         except patcher.PatchError as exc:
             self._set_error(str(exc))
@@ -2625,6 +2653,12 @@ class VF1PatcherGUI:
         self._help_button(checks, "check_logs").pack(side="left", padx=(3, 0))
         self._link(checks, "Repair Saves & Logs...", self.repair_saves_and_logs).pack(side="left", padx=(18, 0))
         self._help_button(checks, "repair_logs").pack(side="left", padx=(3, 0))
+        # The Virtual Villagers patcher's "Check logs automatically", under them (its src/vv_fun_patcher_gui.py).
+        check_logs_row = ttk.Frame(box)
+        check_logs_row.grid(row=5, column=0, sticky="w", pady=(4, 0))
+        ttk.Checkbutton(check_logs_row, text=CHECK_LOGS_LABEL, variable=self.check_logs_var,
+                        command=self._check_logs_changed).pack(side="left")
+        self._help_button(check_logs_row, "check_logs_automatically").pack(side="left", padx=(3, 0))
 
         guide_box = ttk.LabelFrame(tab, text="How to Use", padding=10)
         guide_box.pack(fill="x", pady=(10, 0))
@@ -3332,6 +3366,13 @@ class VF1PatcherGUI:
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
         self._hold(dialog)
         return dialog
+
+    def _check_logs_changed(self) -> None:
+        """The "Check logs automatically" box: remembered, and written into the game the next time it is patched."""
+        on = bool(self.check_logs_var.get())
+        self.status_var.set(CHECK_LOGS_ON_STATUS if on else CHECK_LOGS_OFF_STATUS)
+        with contextlib.suppress(OSError):
+            save_check_logs_automatically(on)
 
     def _regrab(self, window: tk.Misc) -> None:
         """Give the grab back to a dialog after a window it opened closes (the patcher stays inert behind it)."""

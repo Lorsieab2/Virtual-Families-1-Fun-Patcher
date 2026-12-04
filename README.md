@@ -426,8 +426,16 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Names line when the log proves the whole name, and set out-of-range values to the nearest end of the range
     (the sidecars re-matched to the changed save). Every file is written through a temporary file and read back;
     any failure puts every file back. The module is `patcher/vf1_log_tools.py`, tested in `tests/test_log_tools.py`.
-    The Virtual Villagers patcher's automatic check when the game closes ("Check logs automatically") is not built
-    yet: it needs a native piece in the game.
+  - **Check logs automatically** (the box under them, on by default; the Virtual Villagers patcher's setting of that
+    name): written into the game when it is patched (`settings.ini [CheckLogs]`: `Automatic`, and the Python and
+    patcher folder that ran the patch; `vf1_patcher.with_check_logs`). When the game starts, `vf1logs.dll`
+    (`StartCloseCheck`, only with the Family History log installed) starts `patcher/vf1_close_check.py` with the
+    game's process id and does nothing else. That program waits for the game to close (a quit, the window's X or a
+    crash), then checks each family whose save was written meanwhile with `vf1_log_tools.check`, and only if Repair
+    Saves & Logs can put something right it asks Repair or Not now; Repair is `vf1_log_tools.repair` (the backup
+    first). Unlike the Virtual Villagers patcher's check, which runs inside the game after its quit save, nothing runs
+    in the game and its quit is never held up; the check is exactly the two tools'. Tested in
+    `tests/test_close_check.py` and, for the DLL under emulation, `tests/test_family_history.py`.
   - **Copy Player Slot...:** copies a family into another save slot under a new name, in a closed game's saves.
     Pick the family, any other slot and the new name (the Rename Family rule). A slot with no
     `Virtual Families<N>.ldw` is empty whatever `Virtual Families0.ldw` still says for it, and a slot whose save is

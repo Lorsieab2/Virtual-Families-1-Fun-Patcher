@@ -560,6 +560,15 @@ Next to the Patches tab is a Tools tab for your family saves.
                     the game cannot hold back in its range. Only what can
                     be put right safely is offered. Your saves are backed
                     up first (as "Backup <date> (before repair)").
+  Check logs automatically
+                    On by default, beside the two above. A game you patch
+                    while it is ticked checks the families you played each
+                    time it closes, and only if something is wrong that
+                    Repair Saves & Logs can put right it asks Repair or Not
+                    now (Not now asks again next time). It needs the Family
+                    History log patch, and Python and this patcher where
+                    they were when you patched. To turn it off, untick it
+                    and patch the game again.
 
 Every button and every patch has a small "?" beside it with a short guide.
 Back up your saves before trying the Experimental patch (Up to 28 Children).

@@ -709,6 +709,17 @@
         "Only what can be put right safely is offered; Check Saves & Logs lists everything else."
       ]
     },
+    "check_logs_automatically": {
+      "section": "Tools",
+      "title": "Check logs automatically",
+      "guide": [
+        "On by default. A game you patch while it is ticked checks the families you played each time it closes.",
+        "Only if something is wrong that Repair Saves & Logs can put right, you are asked Repair or Not now.",
+        "Repair fixes it (your saves are backed up first); Not now changes nothing and asks again next time.",
+        "It needs the Family History log patch, and Python and this patcher where they were when you patched.",
+        "To turn it off, untick this box and patch the game again; nothing is checked while the game runs."
+      ]
+    },
     "skin_tones_window": {
       "section": "Tools",
       "title": "Skin Tones window",

@@ -1007,6 +1007,49 @@ def render_ini_section(existing: bytes | None, section: str, values: dict, comme
     return rendered.encode(encoding)
 
 
+# Check logs automatically (the Tools tab, beside Check Saves & Logs / Repair Saves & Logs; the Virtual Villagers Fun
+# Patcher's setting of that name): written into the game when it is patched. vf1logs.dll (StartCloseCheck) reads
+# settings.ini [CheckLogs] when the game starts: with Automatic=1 it starts <Patcher>\vf1_close_check.py with Python, and
+# that waits for the game to close, then checks the families played (vf1_close_check.py). On by default.
+CHECK_LOGS_SECTION = "CheckLogs"
+CHECK_LOGS_CHOICES = ("on", "off")
+CHECK_LOGS_SCRIPT = "vf1_close_check.py"
+CHECK_LOGS_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: Check logs automatically (Automatic=1 on, 0 "
+                      "off), and the Python and patcher folder that check the families played when the game closes.")
+
+
+def check_logs_automatically(data: bytes | None) -> bool:
+    """Whether a settings.ini has Check logs automatically on (a file that does not say: on, the default)."""
+    return read_ini_section(data, CHECK_LOGS_SECTION).get("Automatic", "1").strip() != "0"
+
+
+def close_check_python() -> str:
+    """The Python that runs the close-time check: this patcher's own, as pythonw.exe (no console window) when there."""
+    exe = Path(sys.executable)
+    windowless = exe.with_name("pythonw.exe")
+    return str(windowless if windowless.is_file() else exe)
+
+
+def with_check_logs(data: bytes, choice: str | None, python: str | None = None, patcher: str | None = None) -> bytes:
+    """settings.ini with Check logs automatically written: "on" / "off", or None to keep what the file says (on when
+    it says nothing). With it on, the Python and the patcher's folder that run the check are written too; a path the
+    file cannot hold (not Latin-1) is left out, and the game then starts no check."""
+    if choice is None:
+        choice = "on" if check_logs_automatically(data) else "off"
+    if choice not in CHECK_LOGS_CHOICES:
+        raise PatchError(f"Check logs automatically must be \"on\" or \"off\", not {choice!r}. Nothing was written.")
+    values: dict[str, str] = {"Automatic": "1" if choice == "on" else "0"}
+    if choice == "on":
+        for key, path in (("Python", python or close_check_python()),
+                          ("Patcher", patcher or str(Path(__file__).resolve().parent))):
+            try:
+                path.encode("latin-1")
+            except UnicodeEncodeError:
+                continue
+            values[key] = path
+    return render_ini_section(data, CHECK_LOGS_SECTION, values, CHECK_LOGS_COMMENT)
+
+
 # Skin Tones' one setting (the owner, 2026-11-28): "Preferred skin tone", No preference (0) or one of the ten tones.
 # vf1skin.dll reads it from settings.ini [SkinTones] PreferredTone; with a tone, about 4 in 5 randomly made family
 # members get it.
@@ -1374,12 +1417,12 @@ def apply_manifest(args: argparse.Namespace) -> int:
             old_ini = ini_path.read_bytes() if ini_path.is_file() else None
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
-            writes[SETTINGS_REL] = with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
+            writes[SETTINGS_REL] = with_check_logs(with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None)),
-                getattr(args, "sharp_picture_fit", None))
+                getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None))
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -1416,12 +1459,12 @@ def apply_manifest(args: argparse.Namespace) -> int:
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
-            writes[SETTINGS_REL] = with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
+            writes[SETTINGS_REL] = with_check_logs(with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None)),
-                getattr(args, "sharp_picture_fit", None))
+                getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None))
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -1853,6 +1896,14 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  to the slot's Names file for long names the Family History log proves; sets values outside the game's own",
         "  ranges in Virtual Families<N>.ldw to the nearest end of the range (the Children, Revive and Skin Tones files",
         "  re-matched to the changed save). If anything fails, every file is put back.",
+        "- Check logs automatically (the box beside them, on by default; written into the game when it is patched):",
+        "  settings.ini [CheckLogs] Automatic=1, with the path of the Python that runs the patcher and of the",
+        "  patcher's own folder. When the game starts, vf1logs.dll (the Family History log's DLL) starts",
+        f"  {CHECK_LOGS_SCRIPT} from that folder with that Python, and nothing else; it waits for the game to close.",
+        "  Then it checks, as Check Saves & Logs does (only reading), each family whose save was written while the",
+        "  game ran, and only if Repair Saves & Logs can put something right it asks Repair or Not now. Repair does",
+        "  what Repair Saves & Logs does (the backup first); Not now writes nothing. Unticked: Automatic=0, and",
+        "  nothing is started. Nothing is sent anywhere.",
         "",
         "Copy Player Slot (Tools tab, only when you use it)",
         "--------------------------------------------------",
@@ -2016,6 +2067,10 @@ def build_parser() -> argparse.ArgumentParser:
     apply_cmd.add_argument("--skin-tone-preference", type=int, choices=range(0, 11), metavar="0-10",
                            help="Skin Tones' Preferred skin tone: 0 no preference (random tones), 1..10 S1 Porcelain .. "
                                 "S10 Ebony (about 4 in 5 randomly made family members get it). Default: kept as it is.")
+    apply_cmd.add_argument("--check-logs-automatically", choices=CHECK_LOGS_CHOICES,
+                           help="Check logs automatically (on by default): when the game closes, check the families "
+                                "played and, only if Repair Saves & Logs can put something right, ask Repair or Not "
+                                "now. Default: kept as it is (on when never set).")
     apply_cmd.add_argument("--sharp-picture-fit", choices=SHARP_PICTURE_FITS,
                            help="Sharp Full Screen Picture (4K Filter): the picture's shape kept with black bars at the "
                                 "sides (bars, the default) or stretched to the whole screen (stretch). Default: kept as "
