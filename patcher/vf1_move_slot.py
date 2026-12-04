@@ -10,9 +10,9 @@ What moves (source S, target T; Copy Player Slot's file list, and here nothing o
     * The game's files: "Virtual Families<S>.ldw" and its two older autosave copies "<S+20>.ldw" / "<S+40>.ldw",
       renamed "<T>", "<T+20>", "<T+40>". Their bytes do not change: a save holds no slot number (vf1_copy_slot).
     * The patcher's files in "Virtual Families 1 Patcher Data": "Slot <S>.ini" (as "Slot <T>.ini"), and the
-      Children, Outfits and Names files of S, S+20 and S+40 (renumbered). None of them names its slot inside:
-      the Children files name the save's hash and size, which do not change; the Outfits files the tray; the
-      Names files only the names.
+      Children, Outfits, Item Slots and Names files of S, S+20 and S+40 (renumbered). None of them names its slot
+      inside: the Children files name the save's hash and size, which do not change; the Outfits and Item Slots
+      files the tray; the Names files only the names.
     * Everything in "Virtual Families 1 Patcher\\Save <S>" -- its Family History log, the Family Tree Maker's
       files, the tree's page and pictures, and its Backups folder -- into "Save <T>", a " - Save <S>" in a file's
       name becoming " - Save <T>".

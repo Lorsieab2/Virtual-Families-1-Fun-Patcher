@@ -113,6 +113,7 @@ PATCH_SETTINGS = {
     "OlderVillagerMortalityCurve": ("Older Villager Mortality Curve", True),
     "PrivateRomanticTime": ("Private Adult Romantic Time", True),
     "UpTo28Children": ("Up to 28 Children", False),
+    "SkinTones": ("Skin Tones", False),
     "AllowOlderPregnancies": ("Allow Older Pregnancies", True),
     "ClampMoneyAndFood": ("Clamp Max Money and Food", True),
     "SpecialUpgrades": ("Add visible mobile version purchases", True),
@@ -122,6 +123,7 @@ PATCH_SETTINGS = {
     "FleaMarket": ("Flea Market", False),
     "FreeAndGuaranteedCheats": ("Free and Guaranteed Cheats", False),
     "StoreRefreshKey": ("R Refreshes the Store", True),
+    "ScrollableItemSlots": ("Scrollable Item Slots (like the Decorate tab)", True),
     "RenderUnicodeInGameFonts": ("Render Unicode with In-Game Fonts", True),
     "UseUnicodeFont": ("Use Unicode Font (overrides in-game fonts)", False),
     "CopyPasteInTextBoxes": ("Copy and Paste in Text Boxes", True),
@@ -606,6 +608,8 @@ def _keys() -> list[Fact]:
                 "to F10 are passed on but nothing in the game uses them, Backspace only edits a name box, and no "
                 "Ctrl, Shift or Alt combination does anything (Alt+F4 quits, the same as closing the window). Only "
                 "the left mouse button counts: the right and middle buttons and the wheel are ignored.", C),
+        Fact(g, with_patcher("ScrollableItemSlots", "the mouse wheel over the item tray scrolls it one place per "
+                             "notch (see Store). The wheel does nothing anywhere else."), C, sub=True),
         Fact(g, "The store's hidden key: typing a small r while the store page is open (the R key without Shift "
                 "and with Caps Lock off; a capital R does nothing) redraws all six Flea Market items at once, for free, and "
                 "also draws new Male Outfit and Female Outfit pictures. It works only when more than 1 hour of real "
@@ -1098,6 +1102,15 @@ def _babies() -> list[Fact]:
         Fact(g, f"Pregnancy lasts 21 age units: {units_span(21)}.", E),
         Fact(g, "A baby joins the family at age 2 (40 age units). While the family is 6 or fewer, the baby's sex "
                 "is chosen to balance the house.", C),
+        Fact(g, with_patcher("SkinTones", "every family member has one of eleven skin tones, Default/Base Game (the "
+                                          "game's own skin) then Porcelain to Ebony. A baby's tone is rolled once, at "
+                                          "the conception, like a head: 95 in 100 the parents' average place on that "
+                                          "scale, give or take one; 5 in 100 any of the eleven; twins and triplets "
+                                          "share it. With Random inheritance, that share of babies (1 to 100 in 100; "
+                                          "Owner's Defaults: 100) get any of the eleven instead. Founders, spouses, "
+                                          "adopted children and visitors get a random tone, or the Preferred skin "
+                                          "tone 4 times in 5. Changing a tone (Change Appearance, Reset to birth "
+                                          "tone) is free."), E, sub=True),
         Fact(g, "Wait before the next baby (real time, at any speed, also while paused and while the game is "
                 "closed): after a birth, 10 minutes to 4 hours 10 minutes, longer the less both parents want "
                 "children; after a try that fails, 20 minutes and a dip in the mother's happiness; marrying clears "
@@ -1665,6 +1678,19 @@ def _store() -> list[Fact]:
                 "upgrades.", C),
         Fact(g, "The price is paid when the purchase is confirmed; a purchase needs at least that much money "
                 "(the bank's interest is paid first).", C),
+        Fact(g, "The item tray (down the left of the house and the store) has eight places, the Praising and "
+                "Scolding Gloves included: a new family starts with them, and a save without them gets them back. "
+                "A purchase goes into the first empty place; with all eight full the store refuses it with a "
+                "message and the events that give an item come only while a place is free. The store "
+                "also refuses a second Male Outfit or Female Outfit while one is in the tray.", C),
+        Fact(g, with_patcher("ScrollableItemSlots", "the tray is a window onto a list of 512 places (the Virtual "
+                             "Families 2 Decorate tab's storage holds 512), plus the two gloves, which never move. "
+                             "Pressing on an empty place and dragging up or down, or the mouse wheel, scrolls it one "
+                             "place per 60 pixels or per notch, never while an item is in the hand. With the places "
+                             "shown full, a purchase or an event's item goes into the list's first empty place and "
+                             "the tray scrolls to it, so the tray is full only at 512. The outfit rule counts the "
+                             "whole list. The save holds the places shown; the rest is kept in a file beside it."),
+             E, sub=True),
         Fact(g, "An item goes into the item tray with its uses: one for every item, except the two gloves and the "
                 "Ball, which are never used up. It works when it is dropped where it is meant to go: on a family "
                 "member, in the kitchen, or on the object it is for. A repair item, the Weed Bomb or the Anti-spam "

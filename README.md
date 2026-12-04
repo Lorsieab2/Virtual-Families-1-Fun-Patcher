@@ -182,6 +182,11 @@ Patches** unticks everything. **Patch Selection Settings...** opens a window
 with a search box and one checkbox per patch: tick some and press **Tick
 These** or **Untick These**; a patch that needs another ticks it too.
 
+**Search patch names:** (above the patch list, as the Virtual Villagers Fun Patcher's search on each game's tab, with
+its "?" guide): typing shows only the patches whose names hold the text, in any case. Only names are searched, never
+descriptions; a heading with no matching patch is hidden with its note, and the list goes back to the top. Clearing
+the box shows every patch again. Searching never ticks or unticks anything.
+
 Owner's Defaults' "?" guide starts with the owner's own words, in red and bold: "This setting modifies the game to
 be generally harder, more expanded and different from the vanilla games. AKA: the preferred way the patcher creator
 likes to play. Not recommended for new players!", then: "Get ready to backup saves and double-collect collectibles a
@@ -236,6 +241,11 @@ Six settings change the base game on their own (plus the optional ones below):
   key, a small r only, once more than 1 hour of real time has passed since the last draw. The half-price
   grocery, the other items and prices, and outfits already bought (each keeps its picture) are unchanged; it works with the Flea Market page and Free and Guaranteed Cheats on or off; R
   does nothing on any other screen or in the Upgrades menu's Flea Market page, which lists every tray item at once.
+- **Scrollable Item Slots (like the Decorate tab)** (optional, on by default): the item tray scrolls like the VF2
+  Decorate tab and holds up to 512 items (the Decorate tab's number) plus the two gloves: drag it from an empty place or
+  turn the mouse wheel over it. A purchase with the shown places full goes into the list's first empty place. The
+  save stays the original game's (the eight places shown); the rest is kept in `vf1slots.dll`'s file beside the save
+  (Virtual Families 1 Patcher Data\Item Slots), which the slot tools carry.
 - **Behavior Label Variants** (optional): the caption under a villager varies, using the VF2 patcher's own captions,
   for TV, reading, the web, video games, board games, homework, the sandbox, the flower boxes, naps (with the
   sit-down captions), the pool, career work and private adult romantic time. At the computer, browsing the web
@@ -316,11 +326,14 @@ Six settings change the base game on their own (plus the optional ones below):
   DLL, `vf1last.dll`, never uses the game's random numbers. **Not live tested yet** -- see `docs/LAST_NAMES.md`.
 
 - **Skin Tones** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick it): every family member
-  drawn in one of ten skin tones, S1 Porcelain to S10 Ebony, or Game's own, looking exactly like the Virtual Villagers
-  Fun Patcher's tones (its recolour, number for number: `patcher/vf1_skin_art.py`). Random tones for founders,
-  newcomers and the family the first time; **Preferred skin tone** (in the patch's Settings... window) gives
-  one tone to about 4 in 5 of them instead. Babies inherit from their parents (about 1 in 20 is quite different from
-  both). The "?" shows the ten tones on a woman and a man, drawn from your own game's pictures. Its own DLL,
+  drawn in one of eleven skin tones, Default/Base Game (the game's own skin) then S1 Porcelain to S10 Ebony, looking
+  exactly like the Virtual Villagers Fun Patcher's tones (its recolour, number for number: `patcher/vf1_skin_art.py`).
+  Random tones (any of the eleven) for founders, newcomers and the family the first time; **Preferred skin tone** (in
+  the patch's Settings... window) gives one tone to about 4 in 5 of them instead. Babies inherit from their parents
+  by the head rule on the scale (about 1 in 20 is quite different from both); **Random inheritance** (a tick and a
+  Chance of random skin tone, 1 to 100, in the same window) gives that share of babies any tone instead. Default
+  Patches: No preference, Random inheritance off; Owner's Defaults: No preference, Random inheritance on at 100.
+  Changing a tone in the game is always free. The "?" shows the ten tones on a woman and a man, drawn from your own game's pictures. Its own DLL,
   `vf1skin.dll`. **Not live tested yet** -- see `docs/SKIN_TONES.md`.
 
 - **Sharp Full Screen Picture (4K Filter)** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick
@@ -381,6 +394,18 @@ Six settings change the base game on their own (plus the optional ones below):
   and at 4 MiB the file is kept as `ldwLog <n>.txt`. Another build of the game installs nothing. Its rules run in
   `native/vf1gamelog/game_log_harness.c` (`tests/test_game_log.py`). **Not live tested yet.**
 
+- **Full Names on the Details Screen** (a Main Patch, on by default; `native/vf1fun/details_names.inc`): the stock
+  Details screen's name box (made at 0x44A69E for 21 spaces: 105 pixels, centered on x = 128) is written back into
+  the member when the screen closes or another member is picked (GetText(local, 0x13) at 0x44BCE1 / 0x44BDDE, then
+  FamilyTree::ChangeName and strncpy 0x19), and its draw (0x40D140) deletes bytes from the end of an editable box's
+  own text until it fits, so just opening the screen cut a wide name ("Bartholomew Christopher" to "Bartholomew")
+  or a name of 19..24 bytes (Spawn Child, Adopt Outside Child) for good. vf1fun.dll widens the box to the name plate
+  (177 pixels, 40..217) and, with neither Unicode setting installed, draws a fitted copy (its start with the
+  Windows-1252 ellipsis, or the end being typed), gives the game "" at those two GetText calls while the box
+  holds the name it was given (the game then skips both copies), and stops typing at 18 bytes. With
+  vf1text.dll / vf1font.dll installed they already keep and fit the whole name (names.inc), so only the box is made
+  wider. `tests/test_details_names.py` runs the game's own code for it. **Not live tested yet.**
+
 Players: see [release/How to Use.txt](release/How to Use.txt).
 
 ## The patcher window: Patches and Tools
@@ -409,6 +434,17 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     The game must be closed. It shows exactly which files will be replaced, added and removed, **asks you to
     confirm**, and first backs up your current saves as `Backup <date> (before restore)`; if the restore fails
     part-way every file is put back. **Delete Backup...** removes a backup you no longer want (it asks first).
+  - **Details...** (in Restore Saves, for the backup chosen there, and under each backup Back Up Saves made): the
+    Backups window, as the Virtual Villagers Fun Patcher's. Pick the save folder; its backups are listed newest
+    first, each with its date and time, the family in each slot, its file count and size. Choose one to see its
+    folder, size, the save slots it holds and whether the game's own log is in it, and for each family save: the
+    family's name (the whole name, from the backup's Names file), the slot menu's name when it differs, the family
+    members (living, at home and left home; anyone who died whose body is still in the house; babies on the way),
+    the generation, money, food, the game speed (or Paused), the family's game clock, when the family began,
+    **last played** (the save's own time, when the game wrote it), **last saved** (the save file's own time) and
+    the patcher logs kept for that save. The values are read by the same code as Game Mechanics, Game Speed and
+    Restore Saves. A value that cannot be read says "unknown", never a guess, and a save that cannot be read says
+    why while the rest of the backup is still shown. The window only reads: no save, backup or setting is changed.
   - **Last Names...:** Family Members Have Last Names' rules (the family's, and each living person's own for their
     children) and each living person's last name, picked from the list or typed; a changed last name renames the
     person in the save, its older copies, the Up to 28 Children and Skin Tones files and every Family History file,
@@ -423,6 +459,42 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     The slot's Children files that matched the renamed saves are re-matched to them (as Copy Player Slot does),
     so the game keeps every extra child (7 to 28) on the next load; one that did not match is left as it is.
     The module is `patcher/vf1_rename_family.py`, tested in `tests/test_rename_family.py`.
+  - **Check Saves & Logs... / Repair Saves & Logs...:** the Virtual Villagers patcher's two log tools, for one
+    family (pick the save folder and the family). Check only reads, so the game may run: the save and its older
+    copies (readable, not cut short), the slot menu's name, every family member's health, needs, moods, fertility
+    and "Wants kids?" against the ranges the game's own setters keep (`docs/vf1-save-format.md` 2.7), the Family
+    History log (each file whole, the family members at home against its records, Death records of the living, its
+    generation against the save's), the Names file, the Up to 28 Children / Revive / Skin Tones files (readable,
+    describing the save beside them), the Last Names file, Family Statistics' state file, `Slot <N>.ini` and
+    `ldwLog.txt`; each line OK, WRONG, NOTE or UNCHECKED. Repair, only with the game closed and after a
+    `Backup <date> (before repair)`, offers what can be put right safely, as a checklist: end a cut-off Family
+    History record, set a damaged sidecar aside as `.unreadable-<k>.dat` (as its DLL does), add a long name's lost
+    Names line when the log proves the whole name, and set out-of-range values to the nearest end of the range
+    (the sidecars re-matched to the changed save). Every file is written through a temporary file and read back;
+    any failure puts every file back. The module is `patcher/vf1_log_tools.py`, tested in `tests/test_log_tools.py`.
+    Its kinds are a registry (`vf1_log_tools.KINDS`: id, label, check, default tick, addition), so a new kind of check
+    drops in. Under "Add what older records lack" (the Virtual Villagers patcher's retroactive additions; the owner,
+    2026-12-04) is **Give last names to everyone in the family tree**, unticked by default
+    (`patcher/vf1_tree_last_names.py`, `vf1_last_names.plan_everyone`; tests: `tests/test_tree_last_names.py`).
+    Everyone the family tree knows, alive or dead, whose name has one word gets the last name the Last Names rules
+    give: the founder (and Adopt New Person) the family's name; a child a parent's by the parents' own rules or the
+    family's (from the father by default); an adopted child the family's; a married-in spouse one drawn from the
+    list (seeded by the family and the person, so Check and Repair offer the same names). A name with a last name
+    stays. The new names go into the save and its older copies (records, Family Tree, parents' names), the Up to 28
+    Children (dead and gone too), Revive and Skin Tones files, the Family History log, the Family Tree Maker's tree
+    and edits files, the Names file (a long name's whole name; the save keeps its short form), the Last Names file and, once Original Looks (`vf1_looks_files`, PR #145) is in, its files (`carry_renames`).
+    Anyone whose looks are not known (a spouse only the log names), whose family the save does not record, or whose
+    name would not fit is left as they are and listed. The close-time check never asks about it.
+  - **Check logs automatically** (the box under them, on by default; the Virtual Villagers patcher's setting of that
+    name): written into the game when it is patched (`settings.ini [CheckLogs]`: `Automatic`, and the Python and
+    patcher folder that ran the patch; `vf1_patcher.with_check_logs`). When the game starts, `vf1logs.dll`
+    (`StartCloseCheck`, only with the Family History log installed) starts `patcher/vf1_close_check.py` with the
+    game's process id and does nothing else. That program waits for the game to close (a quit, the window's X or a
+    crash), then checks each family whose save was written meanwhile with `vf1_log_tools.check`, and only if Repair
+    Saves & Logs can put something right it asks Repair or Not now; Repair is `vf1_log_tools.repair` (the backup
+    first). Unlike the Virtual Villagers patcher's check, which runs inside the game after its quit save, nothing runs
+    in the game and its quit is never held up; the check is exactly the two tools'. Tested in
+    `tests/test_close_check.py` and, for the DLL under emulation, `tests/test_family_history.py`.
   - **Copy Player Slot...:** copies a family into another save slot under a new name, in a closed game's saves.
     Pick the family, any other slot and the new name (the Rename Family rule). A slot with no
     `Virtual Families<N>.ldw` is empty whatever `Virtual Families0.ldw` still says for it, and a slot whose save is
@@ -543,7 +615,7 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     size below 0.8 body scale) and the family tree (0x439040: a parent at 100%, a child at 60%, cut to the frame's
     rounded window exactly as the clip 0x407F00 cuts it; no age). *From my save* offers each family member every way
     the game draws them, the tree views where the tree has them, and lists everyone only in the family tree.
-    *Skin tone* and *Baby's skin tone* (both tabs, whether or not the patch is on): Game's own or the ten Skin Tones
+    *Skin tone* and *Baby's skin tone* (both tabs, whether or not the patch is on): Default/Base Game or the ten Skin Tones
     tones, recoloured with vf1_skin_art's own recolour one row of cells at a time, as vf1skin.dll draws (only the
     sheets its masks were made from; the held baby in its own tone); From my save starts at the Skin Tones file's.
     *Carrying* (both tabs) offers all 150 pictures a family member can be drawn holding (carrying.png's 78 and

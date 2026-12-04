@@ -183,6 +183,20 @@ screen, and nothing in the Upgrades menu's Flea Market page, which already
 lists every tray item at once. R works the same with the Flea Market page and
 Free and Guaranteed Cheats on or off.
 
+Scrollable Item Slots (like the Decorate tab) (on by default): the item tray
+on the left of the house and the store becomes a list of up to 512 items, like
+the Virtual Families 2 Decorate tab's storage. The Praising and Scolding
+Gloves stay where they are. To see the rest of the list, press on an empty
+place in the tray and drag up or down, or turn the mouse wheel over the tray;
+nothing scrolls while you hold an item. Click an item to pick it up and use it
+as usual. When the places you can see are full, a new purchase or an event's
+item goes into the first empty place and the tray scrolls to show it. The
+items you can't see are kept in their own file beside the save (Virtual
+Families 1 Patcher Data, Item Slots folder), which Copy, Move and Delete
+Player Slot and Back Up Saves carry with the save. The save itself still loads
+in the original game, with only the items the tray showed when it was saved.
+Not yet tested in a running game.
+
 Render Unicode with In-Game Fonts (on by default): the game takes and shows
 any letter: accents (French, German, Spanish, Turkish, Polish, Vietnamese...),
 Greek, Cyrillic, Japanese, Chinese, Korean, Cuneiform, emoji and more. Type
@@ -245,6 +259,16 @@ is written at once, so it survives a crash. A line repeated many times is
 written once a minute with its count, and a full log (4 MB) is kept as
 "ldwLog <n>.txt"; nothing is deleted. Not yet tested in a running game.
 
+Full Names on the Details Screen (on by default): in the original game just
+opening a family member's Details screen could cut their name for good (a
+name wider than the little name box lost its end, and a name longer than 18
+letters was cut to 18). Now the box is as wide as the name plate, a name that
+still does not fit shows its start with "…" (while you type, the end of what
+you typed), and a name you did not change is never written back. A name you
+type is kept as before, up to 18 letters. With a Unicode setting on, that
+setting already keeps the whole name; this one then only makes the box wider.
+Not yet tested in a running game.
+
 Family Statistics (on by default; needs the Family History Log): every time
 the game saves, a plain text file beside your saves, Virtual Families 1
 Patcher\Save N\Statistics\Family Statistics.txt, shows who is at home now,
@@ -270,20 +294,25 @@ can see files sent to it) and checked before the owner adds it to the public
 translations folder. docs/translations.md explains the file format.
 
 Skin Tones (off by default; Select All Patches and Owner's Defaults tick it):
-every family member is drawn in one of ten skin tones, S1 Porcelain to S10
-Ebony, or Game's own (the game's own skin). The tones look exactly like the
-Virtual Villagers Fun Patcher's: only the skin's colour changes, the art's
-shading stays. Founders, newcomers and your family the first time get a random
-tone. While the patch is ticked, "Preferred skin tone" shows right below it:
-No preference keeps the random tones; pick a tone and 4 in 5 of those
-people get it, the rest one of the other nine tones. Babies always take their tone from their parents. Now
-and then (about 1 baby in 20) a baby's skin tone is quite different from both
-parents' -- just as in real life, where a family may carry genes from an
-ancestor long ago. This is only for fun and variety; no real-life offense or
-controversy is intended. The "?" beside Skin Tones (and beside Preferred skin
-tone) shows the ten tones on a woman and a man, drawn from your own game's
-pictures; the patcher ships none. Change anyone's tone in the game with
-Upgrades, Villager Cheats, Change Appearance (needs Cheat Upgrades). Not yet
+every family member is drawn in one of eleven skin tones: Default/Base Game
+(the game's own skin), then S1 Porcelain to S10 Ebony. The tones look exactly
+like the Virtual Villagers Fun Patcher's: only the skin's colour changes, the
+art's shading stays. Founders, newcomers and your family the first time get a
+random tone, any of the eleven. Skin Tones' Settings... window has "Preferred
+skin tone": No preference keeps the random tones; pick a tone and 4 in 5 of
+those people get it, the rest one of the other ten tones. Babies take their
+tone from their parents, as their heads do. Now and then (about 1 baby in 20)
+a baby's skin tone is quite different from both parents' -- just as in real
+life, where a family may carry genes from an ancestor long ago. This is only
+for fun and variety; no real-life offense or controversy is intended. The same
+window has "Random inheritance": tick it and that share of babies (the "Chance
+of random skin tone", 1 to 100) get any of the eleven tones instead. Default
+Patches: No preference, Random inheritance off. Owner's Defaults: No
+preference, Random inheritance on at 100. The "?" beside Skin Tones (and beside
+Preferred skin tone) shows the ten tones on a woman and a man, drawn from your
+own game's pictures; the patcher ships none. Change anyone's tone in the game,
+free, with Upgrades, Villager Cheats, Change Appearance (needs Cheat
+Upgrades); Reset to birth tone puts back the tone they were born with. Not yet
 tested in a running game.
 
 Sharp Full Screen Picture (4K Filter) (off by default; Select All Patches and
@@ -358,6 +387,10 @@ How to patch
      Deselect All Patches  nothing.
    Patch Selection Settings... opens a list of every patch with a search
    box: tick the ones you want and press Tick These or Untick These.
+   Search patch names (above the patch list): type part of a patch's name
+   to show only the patches whose names match (names only, not
+   descriptions). Clear the box to show every patch again. Searching never
+   ticks or unticks anything.
 
    Difficulty Sliders (their own blue section): eleven rows, each off unless
    ticked. Each has a Settings... button beside its "?": move the slider or
@@ -435,6 +468,15 @@ Next to the Patches tab is a Tools tab for your family saves.
                     they are now are backed up first (as "Backup <date>
                     (before restore)"), so a restore can be undone.
                     Delete Backup removes a backup you no longer want.
+                    Details... (here, and under each backup Back Up Saves
+                    makes) opens the Backups window: every backup of a save
+                    folder, newest first, and for the one you choose, each
+                    family save in it: the name, the family members (at
+                    home, left home, babies on the way), generation, money,
+                    food, game speed, the family's game clock, when it
+                    began, was last played and last saved, and the patcher
+                    logs kept for it. A value it cannot read says "unknown".
+                    It only reads.
   Copy Player Slot  Quit the game first. Pick a family, a save slot and
                     a new name (1 to 300 characters), then Copy.
                     It asks first (Yes / No; Return or Escape mean No).
@@ -548,6 +590,41 @@ Next to the Patches tab is a Tools tab for your family saves.
                     from the list or a font file. The preview shows the
                     game's four text sizes as the game will draw them.
                     Save; the game uses it from its next start.
+  Check Saves & Logs
+                    Pick a save folder and a family, then Check. Every log
+                    and data file the patcher keeps for that family (the
+                    Family History log, the Names and Last Names files, the
+                    extra children, Revive and Skin Tones files, Family
+                    Statistics, the game's own log) is checked against the
+                    save and marked OK, WRONG, NOTE or UNCHECKED. It only
+                    reads, so the game can stay open.
+  Repair Saves & Logs
+                    Quit the game first. Pick a save folder and a family;
+                    it is checked, then you tick what to repair: end a
+                    Family History record the game stopped writing, set a
+                    damaged data file aside (never deleted), give back a
+                    long name's whole name the logs prove, or put a value
+                    the game cannot hold back in its range. Only what can
+                    be put right safely is offered. Your saves are backed
+                    up first (as "Backup <date> (before repair)").
+                    Under "Add what older records lack", Give last names
+                    to everyone in the family tree (unticked until you
+                    tick it) gives everyone with no last name, alive or
+                    dead, the one the Last Names rules give: the founder
+                    the family's name, a child a parent's, an adopted
+                    child the family's, a married-in spouse one from the
+                    list. It goes into the save, the Family History log,
+                    the Family Tree and every data file. A name that
+                    already has a last name stays as it is.
+  Check logs automatically
+                    On by default, beside the two above. A game you patch
+                    while it is ticked checks the families you played each
+                    time it closes, and only if something is wrong that
+                    Repair Saves & Logs can put right it asks Repair or Not
+                    now (Not now asks again next time). It needs the Family
+                    History log patch, and Python and this patcher where
+                    they were when you patched. To turn it off, untick it
+                    and patch the game again.
 
 Every button and every patch has a small "?" beside it with a short guide.
 Back up your saves before trying the Experimental patch (Up to 28 Children).

@@ -23,6 +23,7 @@ import tkinter as tk
 import traceback
 import webbrowser
 from argparse import Namespace
+from dataclasses import dataclass
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
@@ -37,6 +38,7 @@ import vf1_delete_slot as delete_slot  # noqa: E402
 import vf1_move_slot as move_slot  # noqa: E402
 import vf1_game_mechanics as game_mechanics  # noqa: E402
 import vf1_game_speed as game_speed  # noqa: E402
+import vf1_log_tools as log_tools  # noqa: E402
 import vf1_save_backup as save_backup  # noqa: E402
 import vf1_skin_tones as skin_tones  # noqa: E402
 import vf1_picture_image as pi  # noqa: E402
@@ -74,6 +76,7 @@ SETTING_CATEGORIES = [
 # 2026-11-19: "the patches should be the focus, any auxiliary settings go in separate button-hidden menus next to the
 # respective patches"): its button beside the row's "?", and the words in the window.
 PATCH_SETTINGS_BUTTON = "Settings..."
+PATCH_ROW_BUTTON_STYLE = "PatchRow.TButton"
 SLIDER_SETTINGS_INTRO = (
     "The slider reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. Drag "
     "it or type a number in the box (0.5 and -2 both mean half). It is used only while this patch is ticked. Click "
@@ -90,6 +93,36 @@ CUSTOM_EVENTS_INTRO = (
     "Write your own events in plain text files (.txt) in this folder: {folder}\n\nThe example file there (off) "
     "shows how. Every time you click Enable/Disable Patches the patcher checks each file and puts the events it "
     "accepts in the game: Upgrades button, Custom Events. Below is what it will do with each one.")
+# The owner (2026-12-04, for both Virtual Families patchers, as the Virtual Villagers Fun Patcher): every patch row with
+# a Settings... button starts its description with a red bold line saying what its settings do. The window adds it
+# (setting_description_text) and draws a bold part that starts with "IMPORTANT:" in red. Skin Tones' line is the
+# owner's own words (2026-12-04).
+SETTINGS_IMPORTANT_PREFIX = "IMPORTANT:"
+SETTINGS_IMPORTANT_COLOR = "#c00000"
+SETTINGS_IMPORTANT_TEXT = "IMPORTANT: Before patching, please check Settings beside this patch's name to {ending}."
+SETTINGS_IMPORTANT_ENDINGS = {
+    "PricesMultiplier": "set how much everything in the stores and the Upgrades menu costs",
+    "SicknessMultiplier": "set how often family members fall ill",
+    "FoodEatenMultiplier": "set how much food each meal takes",
+    "CareerProgressMultiplier": "set how fast careers progress",
+    "SalaryMultiplier": "set how much every salary pays",
+    "BankInterestRate": "set the bank's interest rate",
+    "FoodGainMultiplier": "set how much food each food source gives",
+    "AgeSpeedMultiplier": "set how fast family members age",
+    "PracticeSuccessMultiplier": "set how often skill and career practice succeeds",
+    "EventFrequencyMultiplier": "choose how often Random Events come",
+    "CollectibleFrequencyMultiplier": "choose how often yard collectibles come",
+    "ContentFilters": "choose which kinds of content to keep out",
+    "CustomEvents": "see which of your own events go in the game",
+    "SharpPicture": "choose black bars or a stretched picture on wide screens",
+    "SkinTones": "configure how skin tones work in-game",
+}
+
+
+def settings_important_line(setting_id: str) -> str:
+    """The bold IMPORTANT line at the start of a Settings... row's description ("" for any other row)."""
+    ending = SETTINGS_IMPORTANT_ENDINGS.get(setting_id)
+    return f"**{SETTINGS_IMPORTANT_TEXT.format(ending=ending)}**" if ending else ""
 
 
 # Shown under the Experimental heading. Experimental settings default off and Select All Patches leaves them off.
@@ -105,23 +138,34 @@ OWNERS_DEFAULT_OFF_SETTING_IDS = frozenset({"UpTo28Children", "UseUnicodeFont", 
 # Render Unicode with In-Game Fonts on, Use Unicode Font off).
 OWNERS_DEFAULT_PREFERRED_IDS = frozenset({"RenderUnicodeInGameFonts"})
 SETTING_CATEGORY_LOOKUP = {key: (label, color) for key, label, color in SETTING_CATEGORIES}
-# Skin Tones' one setting (the owner, 2026-11-28), used only while the patch is ticked. It is in the patch's own
-# Settings... window, as the Virtual Families 2 patcher's is and as the Difficulty Sliders', Content Filters' and Custom
-# Events' are (the Virtual Villagers patcher's rule: a patch's options sit behind a button on its row), with its "?".
+# Skin Tones' settings (the owner, 2026-11-28 and 2026-12-04), used only while the patch is ticked. They are in the
+# patch's own Settings... window, as the Virtual Families 2 patcher's are and as the Difficulty Sliders', Content Filters'
+# and Custom Events' are (the Virtual Villagers patcher's rule: a patch's options sit behind a button on its row), with
+# a "?". The Preferred skin tone lists the eleven tones in the scale's order: Default/Base Game first, then light to dark.
 SKIN_TONES_ID = "SkinTones"
-SKIN_TONE_PREFERENCES = ("No preference",) + tuple(
+SKIN_TONE_PREFERENCES = ("No preference", "Default/Base Game") + tuple(
     f"S{k} {name}" for k, name in enumerate(("Porcelain", "Fair", "Light golden", "Light olive", "Copper", "Warm brown",
                                              "Medium brown", "Deep brown", "Dark", "Ebony"), start=1))
-# The Virtual Families 2 patcher's words for Skin Tones' Settings window (offline_vf2_patcher_gui.py), but for when the
-# choice is saved: here Enable/Disable Patches writes it into the modded folder's settings.ini.
-SKIN_TONE_SETTINGS_INTRO = ("Preferred skin tone: with one of the ten tones chosen, about 4 in 5 of the people the game "
-                            "makes at random (founders, arrivals, Adoption and proposal candidates, your family the "
-                            "first time) get it, and the rest one of the other nine. Babies always take their tone "
-                            "from their parents.")
-SKIN_TONE_SETTINGS_NOTE = ("No preference is the normal choice; the preset buttons leave it as it is. It is used only "
-                           "while Skin Tones is ticked, and saved in the modded folder when you click Enable/Disable "
-                           "Patches. The \"?\" shows the ten tones on a woman and a man, made from your own game's "
-                           "pictures.")
+SKIN_TONE_PREFERENCE_VALUES = patcher.SKIN_TONE_VALUES      # the stored number of each choice above
+# Random inheritance (the owner, 2026-12-04, as in the Virtual Villagers patcher): a tick and a "Chance of random skin
+# tone" slider, 1 to 100. Players' defaults: No preference, off; Owner's Defaults: No preference, on at 100 ("my entire
+# village to roughly be equal across all skin tones including default").
+SKIN_TONE_RANDOM_LABEL = "Random inheritance"
+SKIN_TONE_RANDOM_CHANCE_LABEL = "Chance of random skin tone:"
+SKIN_TONE_RANDOM_START = 100            # the slider's number when the tick is first turned on
+SKIN_TONE_OWNERS_RANDOM = 100
+SKIN_TONE_SETTINGS_INTRO = ("Preferred skin tone: with one of the eleven tones chosen (Default/Base Game is the game's "
+                            "own skin), about 4 in 5 of the people the game makes at random (founders, arrivals, "
+                            "Adoption and proposal candidates, your family the first time) get it, and the rest one of "
+                            "the other ten. With No preference every tone is as likely. Babies take their tone from "
+                            "their parents, like their heads.")
+SKIN_TONE_RANDOM_INTRO = ("Random inheritance: instead of taking their tone from their parents, this share of babies get "
+                          "a random skin tone, any of the eleven, Default/Base Game included.")
+SKIN_TONE_SETTINGS_NOTE = ("No preference and Random inheritance off are the normal choices (Default Patches); Owner's "
+                           "Defaults turns Random inheritance on at 100. They are used only while Skin Tones is ticked, "
+                           "and saved in the modded folder when you click Enable/Disable Patches. Changing someone's "
+                           "skin tone in the game is always free. The \"?\" shows the ten tones on a woman and a man, "
+                           "made from your own game's pictures.")
 # The "?" guides that show the ten tones on a woman and a man, made from the player's own game pictures.
 SKIN_PREVIEW_HELP_KEYS = frozenset({"patch:SkinTones", "skin_tone_preference"})
 
@@ -252,6 +296,14 @@ def categorized_settings(
     return rows
 
 
+def patch_name_matches(label: str, term: str) -> bool:
+    """The patch searches (the main window's and Patch Selection Settings'), as the Virtual Villagers Fun Patcher's
+    per-game search: the patch's NAME holds the typed text, any case (its owner: "name only" -- never the
+    description). An empty box matches every patch."""
+    term = (term or "").strip().casefold()
+    return not term or term in (label or "").casefold()
+
+
 def setting_ids_for_category(settings: dict[str, patcher.PatchSetting], category: str) -> list[str]:
     normalized = category.lower()
     return [setting.id for setting in settings.values() if (setting.category or "main").lower() == normalized]
@@ -264,10 +316,13 @@ def manifest_version_label(manifest: dict[str, object]) -> str:
 
 def setting_description_text(setting: patcher.PatchSetting, settings: dict[str, patcher.PatchSetting],
                              prerequisites: frozenset[str]) -> str:
-    """The grey line under a checkbox: id, default, description, then the bold dependency note."""
+    """The grey line under a checkbox: a Settings... row's IMPORTANT line, then id, default, description, then the
+    bold dependency note."""
     state = "default on" if setting.default else "default off"
     details = f"{setting.id} - {state} - {setting.description}" if setting.description else f"{setting.id} - {state}"
-    return details + patcher.requires_note(prerequisites, settings) + patcher.excludes_note(setting, settings)
+    important = settings_important_line(setting.id)
+    return (important + " " if important else "") + details + patcher.requires_note(prerequisites, settings) + \
+        patcher.excludes_note(setting, settings)
 
 
 def estimate_wrapped_lines(text: str, pixel_width: int, measure_text: object) -> int:
@@ -351,6 +406,28 @@ def save_sharp_picture_fit(fit: str, settings_path: Path | None = None) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+# Check logs automatically (the Virtual Villagers Fun Patcher's setting of that name, beside Check Saves & Logs / Repair
+# Saves & Logs; on by default): remembered in the local settings file ("check_logs_automatically") and written into
+# the game every time it is patched (settings.ini [CheckLogs]; vf1_close_check.py does the check when the game closes).
+CHECK_LOGS_LABEL = "Check logs automatically (when the game closes; asks Repair / Not now only if something is wrong)"
+CHECK_LOGS_ON_STATUS = ("Check logs automatically: on. From the next time you patch, the game checks the families you "
+                        "play when it closes and, only if something is wrong, asks Repair or Not now.")
+CHECK_LOGS_OFF_STATUS = ("Check logs automatically: off. From the next time you patch, nothing is checked or asked when "
+                         "the game closes; use Check Saves & Logs and Repair Saves & Logs.")
+
+
+def load_check_logs_automatically(settings_path: Path | None = None) -> bool:
+    """Whether the local settings file keeps Check logs automatically on (on unless it says False)."""
+    return _load_settings_file(settings_path or local_settings_path()).get("check_logs_automatically") is not False
+
+
+def save_check_logs_automatically(on: bool, settings_path: Path | None = None) -> None:
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data["check_logs_automatically"] = bool(on)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def build_apply_namespace(
     *,
     game_dir: str,
@@ -363,9 +440,11 @@ def build_apply_namespace(
     settings: dict[str, patcher.PatchSetting] | None = None,
     selected_settings: set[str] | None = None,
     skin_tone_preference: int | None = None,
+    skin_tone_random_inheritance: int | None = None,
     slider_values: dict[str, int | float] | None = None,
     content_filters: set[str] | None = None,
     sharp_picture_fit: str | None = None,
+    check_logs_automatically: bool | None = None,
 ) -> Namespace:
     settings = settings or {}
     selected_settings = selected_settings or set()
@@ -402,8 +481,12 @@ def build_apply_namespace(
         dll=None,
         progress_callback=None,
         skin_tone_preference=skin_tone_preference,
+        skin_tone_random_inheritance=skin_tone_random_inheritance,
         # Sharp Full Screen Picture (4K Filter)'s fit: bars or stretch; None keeps what the folder already holds.
         sharp_picture_fit=sharp_picture_fit,
+        # Check logs automatically: "on" / "off"; None keeps what the folder already holds (on when it holds nothing).
+        check_logs_automatically=(None if check_logs_automatically is None
+                                  else "on" if check_logs_automatically else "off"),
     )
 
 
@@ -684,6 +767,98 @@ WAIT_POLL_SECONDS = 0.03
 GRAB_TIMEOUT_SECONDS = 2.0
 
 
+SETTINGS_ROW_MAX_HEIGHT = 4000  # px: the tallest one row may be, far below Windows' 32,767 px window limit
+
+
+@dataclass
+class SettingsRow:
+    """One row of the Patch Settings page: a category heading, a warning, the difficulty presets line or a patch
+    (``setting_id`` set). ``category`` is the category key, so a search box can filter rows by setting or category."""
+    widget: tk.Widget
+    item: int
+    kind: str
+    setting_id: str | None = None
+    category: str | None = None
+    pady: tuple[int, int] = (0, 0)
+    stretch: bool = True
+    visible: bool = True
+
+
+class SettingsRowStack:
+    """The Patch Settings page with no height limit: every row is its own small window on the canvas, stacked top to
+    bottom by its own height, instead of one frame holding every row. A Tk frame (a Windows window) taller than
+    32,767 px paints blank, so one frame for every row put a ceiling on how many patches the page could hold; the
+    canvas's own coordinates have no such ceiling, and Tk maps only the rows in view (each row is a few hundred px at
+    most), so any number of rows fits. ``set_filter`` hides rows that do not match without rebuilding them."""
+
+    def __init__(self, canvas: tk.Canvas) -> None:
+        self.canvas = canvas
+        self.rows: list[SettingsRow] = []
+        self.width = 1
+        self._pending: str | None = None
+        self.content_height = 0
+
+    def add(self, widget: tk.Widget, *, kind: str = "row", setting_id: str | None = None,
+            category: str | None = None, pady: tuple[int, int] = (0, 0), stretch: bool = True) -> SettingsRow:
+        item = self.canvas.create_window(0, 0, window=widget, anchor="nw")
+        if stretch:
+            self.canvas.itemconfigure(item, width=self.width)
+        row = SettingsRow(widget, item, kind, setting_id, category, pady, stretch)
+        self.rows.append(row)
+        widget.bind("<Configure>", lambda _event: self.schedule_layout(), add="+")
+        self.schedule_layout()
+        return row
+
+    def clear(self) -> None:
+        for row in self.rows:
+            self.canvas.delete(row.item)
+            with contextlib.suppress(tk.TclError):
+                row.widget.destroy()
+        self.rows = []
+        self.layout()
+        self.canvas.yview_moveto(0)
+
+    def set_width(self, width: int) -> None:
+        self.width = max(1, int(width))
+        for row in self.rows:
+            if row.stretch:
+                self.canvas.itemconfigure(row.item, width=self.width)
+        self.schedule_layout()
+
+    def set_filter(self, keep=None) -> None:
+        """Show only the rows ``keep(row)`` accepts (None shows every row)."""
+        for row in self.rows:
+            row.visible = True if keep is None else bool(keep(row))
+        self.layout()
+        self.canvas.yview_moveto(0)
+
+    def schedule_layout(self) -> None:
+        if self._pending is None:
+            with contextlib.suppress(tk.TclError):
+                self._pending = self.canvas.after_idle(self.layout)
+
+    def layout(self) -> None:
+        self._pending = None
+        try:
+            if not self.canvas.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        y = 0
+        for row in self.rows:
+            if not row.visible:
+                self.canvas.itemconfigure(row.item, state="hidden")
+                continue
+            y += row.pady[0]
+            self.canvas.itemconfigure(row.item, state="normal")
+            self.canvas.coords(row.item, 0, y)
+            with contextlib.suppress(tk.TclError):
+                y += row.widget.winfo_reqheight()
+            y += row.pady[1]
+        self.content_height = y
+        self.canvas.configure(scrollregion=(0, 0, self.width, max(1, y)))
+
+
 class WaitWindow(tk.Toplevel):
     """A modal wait popup with a moving progress bar.
 
@@ -842,6 +1017,16 @@ def delete_final_text(plan: delete_slot.Plan) -> str:
             "backups, go to the Recycle Bin. Delete it?")
 
 
+def _who(info) -> str:
+    """A family's name for Check Saves & Logs / Repair Saves & Logs (a save this tool cannot read has none)."""
+    return info.name if info.name is not None else f"Save {info.slot}"
+
+
+def _has_save(folder: Path, info) -> bool:
+    """Check Saves & Logs / Repair Saves & Logs: the slot has a save file (whatever is wrong with it)."""
+    return rename_family.save_path(folder, info.slot).is_file()
+
+
 class VF1PatcherGUI:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
@@ -867,6 +1052,8 @@ class VF1PatcherGUI:
         self._help_titles: dict[str, str] = {}          # a patch's guide key -> its name in the window
         # Skin Tones' Preferred skin tone (written to settings.ini [SkinTones] by Enable/Disable Patches)
         self.skin_tone_preference_var = tk.StringVar(value=SKIN_TONE_PREFERENCES[0])
+        self.skin_tone_random_on_var = tk.BooleanVar(value=False)       # [SkinTones] RandomInheritance, 0 = off
+        self.skin_tone_random_var = tk.IntVar(value=SKIN_TONE_RANDOM_START)
         self._skin_tone_folder: str | None = None       # the output folder the drop-down's tone was read from
         self.output_dir_var.trace_add("write", self._load_skin_tone_preference)
         self._skin_tone_window: tk.Toplevel | None = None
@@ -892,6 +1079,7 @@ class VF1PatcherGUI:
         self._load_saved_paths()
         self._load_slider_values()
         self.sharp_picture_fit_var = tk.StringVar(master=self.root, value=load_sharp_picture_fit())
+        self.check_logs_var = tk.BooleanVar(master=self.root, value=load_check_logs_automatically())
         saved_filters = load_content_filter_settings()
         self.content_filter_vars = {f: tk.BooleanVar(master=self.root, value=f in saved_filters)
                                     for f in custom_events.FILTER_IDS}
@@ -937,6 +1125,9 @@ class VF1PatcherGUI:
         style.configure("Section.TLabelframe.Label", font=("", 10, "bold"))
         style.configure("Muted.TLabel", foreground="#555555")
         style.configure("Status.TLabel", foreground="#333333")
+        # A patch row's "?" and Settings... buttons: no padding above or below the words, so the rows stay short
+        # (the settings page's height guard, with the Settings... rows' IMPORTANT lines).
+        style.configure(PATCH_ROW_BUTTON_STYLE, padding=(2, 0))
         # Underlined, because a blue label with no underline reads as static text.
         link_font = tkfont.nametofont("TkDefaultFont").copy()
         link_font.configure(underline=True)
@@ -1034,6 +1225,7 @@ class VF1PatcherGUI:
         self._with_help(controls, lambda p: self._button(p, "Patch Selection Settings...",
                                                          self.open_patch_selection_settings),
                         "patch_selection_settings").grid(row=1, column=2, padx=(0, 6), pady=(6, 0))
+        self._build_patch_search_row(controls).grid(row=2, column=0, columnspan=6, sticky="w", pady=(6, 0))
 
         outer = ttk.Frame(frame)
         outer.grid(row=1, column=0, sticky="nsew")
@@ -1046,16 +1238,58 @@ class VF1PatcherGUI:
         self.settings_canvas.grid(row=0, column=0, sticky="nsew")
         scrollbar.grid(row=0, column=1, sticky="ns")
 
-        self.settings_inner = ttk.Frame(self.settings_canvas)
-        self.settings_inner.columnconfigure(0, weight=1)
-        self.settings_window = self.settings_canvas.create_window((0, 0), window=self.settings_inner, anchor="nw")
-        self.settings_inner.bind(
-            "<Configure>",
-            lambda event: self.settings_canvas.configure(scrollregion=self.settings_canvas.bbox("all")),
-        )
+        # No single frame holds the rows (a frame taller than 32,767 px paints blank): each row is its own small
+        # window on the canvas, so the page holds any number of patches. The rows are the canvas's own children.
+        self.settings_inner = self.settings_canvas
+        self.settings_rows = SettingsRowStack(self.settings_canvas)
         self.settings_canvas.bind("<Configure>", self._on_settings_canvas_configure)
+        self.settings_canvas.configure(takefocus=1, yscrollincrement=20)
+        self.settings_canvas.bind("<MouseWheel>", self._scroll_settings_canvas)
+        self.settings_canvas.bind("<Button-1>", lambda _event: self.settings_canvas.focus_set(), add="+")
+        for key, amount, what in (("<Up>", -1, "units"), ("<Down>", 1, "units"), ("<Prior>", -1, "pages"),
+                                  ("<Next>", 1, "pages")):
+            self.settings_canvas.bind(key, lambda _event, n=amount, w=what: self._key_scroll_settings(n, w))
+        self.settings_canvas.bind("<Home>", lambda _event: self._key_scroll_settings(0, "top"))
+        self.settings_canvas.bind("<End>", lambda _event: self._key_scroll_settings(0, "bottom"))
         self._render_settings_placeholder("Load a manifest to see toggleable patch settings.")
         return frame
+
+    # ------------------------------------------------------------------ the patch search (main window)
+    def _build_patch_search_row(self, parent: tk.Widget) -> ttk.Frame:
+        """The Virtual Villagers Fun Patcher's per-game search box, above the patch list: typing shows only the
+        patches whose NAME holds the text (any case); clearing the box shows every patch again. The box never ticks
+        or unticks anything, and never takes the focus itself: click it (or Tab to it) to type."""
+        self.patch_search_var = tk.StringVar()
+        row = ttk.Frame(parent)
+        ttk.Label(row, text="Search patch names:").pack(side="left")
+        self.patch_search_entry = ttk.Entry(row, textvariable=self.patch_search_var, width=40)
+        self.patch_search_entry.pack(side="left", padx=(6, 0))
+        self._help_button(row, "patch_search").pack(side="left", padx=(4, 0))
+        self.patch_search_var.trace_add("write", self._filter_patch_settings)
+        return row
+
+    def _patch_search_keep(self, term: str):
+        """The rows the search box keeps: a patch row whose NAME matches, and a heading or note (the Experimental
+        warning, the Difficulty presets' line) only while a matching patch row of its category comes after it. None
+        (every row) for an empty box."""
+        if not (term or "").strip():
+            return None
+        kept: set[int] = set()
+        later: set[str | None] = set()            # categories with a matching patch row further down the page
+        for row in reversed(self.settings_rows.rows):
+            if row.setting_id is not None:
+                setting = self.settings.get(row.setting_id)
+                if setting is not None and patch_name_matches(setting.label, term):
+                    kept.add(id(row))
+                    later.add(row.category)
+            elif row.kind == "placeholder" or row.category in later:
+                kept.add(id(row))
+        return lambda row: id(row) in kept
+
+    def _filter_patch_settings(self, *_args) -> None:
+        """The search box changed: the page's rows are hidden or shown, never rebuilt, so the ticks (the patches' own
+        variables) are untouched. The list goes back to the top, as the Virtual Villagers patcher's does."""
+        self.settings_rows.set_filter(self._patch_search_keep(self.patch_search_var.get()))
 
     def _build_log_section(self, parent: tk.Widget) -> ttk.LabelFrame:
         frame = ttk.LabelFrame(parent, text="Run Log", style="Section.TLabelframe", padding=10)
@@ -1211,30 +1445,29 @@ class VF1PatcherGUI:
         self.setting_prerequisites = setting_closure_maps(settings)
         inner = str(self.settings_inner)
         self.busy_controls = [control for control in self.busy_controls if not str(control).startswith(inner + ".")]
-        for child in self.settings_inner.winfo_children():
-            child.destroy()
+        self._clear_settings_rows()
 
         if not settings:
             self._render_settings_placeholder("This manifest does not declare toggleable settings.")
         else:
             row = 0
             for _key, label, color, category_settings in categorized_settings(settings):
-                self._category_header(self.settings_inner, label, color).grid(row=row, column=0, sticky="ew", pady=(8 if row else 0, 4))
+                self._add_settings_row(self._category_header(self.settings_inner, label, color), kind="heading",
+                                       category=_key, pady=(8 if row else 0, 4))
                 row += 1
                 if _key == patcher.EXPERIMENTAL_CATEGORY:
-                    self._markup_label(self.settings_inner, f"**{EXPERIMENTAL_WARNING}**").grid(
-                        row=row, column=0, sticky="ew", pady=(0, 4))
+                    self._add_settings_row(self._markup_label(self.settings_inner, f"**{EXPERIMENTAL_WARNING}**"),
+                                           kind="warning", category=_key, pady=(0, 4))
                     row += 1
                 if _key == sliders.CATEGORY:
                     # The Difficulty presets, under the Difficulty Sliders' heading, above the first slider row.
-                    self._difficulty_presets_line(self.settings_inner).grid(row=row, column=0, sticky="w",
-                                                                            pady=(0, 4))
+                    self._add_settings_row(self._difficulty_presets_line(self.settings_inner), kind="presets",
+                                           category=_key, pady=(0, 4), stretch=False)
                     row += 1
                 for setting in category_settings:
                     var = tk.BooleanVar(value=setting.default)
                     self.setting_vars[setting.id] = var
-                    item = ttk.Frame(self.settings_inner, padding=(0, 4))
-                    item.grid(row=row, column=0, sticky="ew")
+                    item = ttk.Frame(self.settings_inner, padding=(0, 2))
                     item.columnconfigure(0, weight=1)
                     head = ttk.Frame(item)
                     head.grid(row=0, column=0, sticky="w")
@@ -1261,13 +1494,18 @@ class VF1PatcherGUI:
                         self._load_skin_tone_preference(force=True)
                         ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_skin_tone_settings).pack(
                             side="left", padx=(6, 0))
+                    for button in head.winfo_children():
+                        if isinstance(button, ttk.Button):
+                            button.configure(style=PATCH_ROW_BUTTON_STYLE)
                     details = setting_description_text(
                         setting, settings, self.setting_prerequisites.get(setting.id, frozenset()))
                     self._markup_label(item, details).grid(row=1, column=0, sticky="ew", padx=(22, 0))
+                    self._add_settings_row(item, kind="setting", setting_id=setting.id, category=_key)
                     row += 1
             for setting_id, var in self.setting_vars.items():
                 var.trace_add("write", lambda *_args, setting_id=setting_id: self._on_setting_toggled(setting_id))
             self._normalize_setting_selection()
+        self._filter_patch_settings()              # a reload keeps the search box's text and shows only its matches
         self.status_var.set(f"Loaded {len(settings)} setting(s) from {manifest_path.name}.")
         self._append_log(f"Loaded manifest settings: {manifest_path}\n")
         self._auto_populate_output_dir()
@@ -1275,9 +1513,9 @@ class VF1PatcherGUI:
 
     def open_skin_tone_settings(self) -> tk.Toplevel:
         """Skin Tones' Settings window (a second click brings it forward), held the Windows way while open: the
-        Preferred skin tone (No preference or S1..S10) and its "?", which shows the ten tones on a woman and a man. The
-        drop-down is the modded output folder's own choice (settings.ini [SkinTones]), written there by Enable/Disable
-        Patches."""
+        Preferred skin tone (No preference, Default/Base Game or S1..S10) and its "?", which shows the ten tones on a
+        woman and a man, and Random inheritance: a tick and its "Chance of random skin tone" slider (1..100). They are
+        the modded output folder's own choices (settings.ini [SkinTones]), written there by Enable/Disable Patches."""
         existing = self._skin_tone_window
         if existing is not None and existing.winfo_exists():
             existing.deiconify()
@@ -1297,11 +1535,37 @@ class VF1PatcherGUI:
                            state="readonly", width=18)
         box.pack(side="left", padx=(8, 0))
         self._help_button(line, "skin_tone_preference").pack(side="left", padx=(4, 0))
+        ttk.Label(frame, text=SKIN_TONE_RANDOM_INTRO, wraplength=560, justify="left").pack(anchor="w", pady=(10, 4))
+        tick = ttk.Checkbutton(frame, text=SKIN_TONE_RANDOM_LABEL, variable=self.skin_tone_random_on_var)
+        tick.pack(anchor="w")
+        chance = ttk.Frame(frame)
+        chance.pack(fill="x", anchor="w", pady=(4, 0))
+        ttk.Label(chance, text=SKIN_TONE_RANDOM_CHANCE_LABEL).pack(side="left")
+        shown = ttk.Label(chance, width=5)
+
+        def show_chance(*_args) -> None:
+            shown.configure(text=f"{self.skin_tone_random_var.get()}%")
+
+        slider = tk.Scale(chance, from_=1, to=100, orient="horizontal", showvalue=False, length=260,
+                          variable=self.skin_tone_random_var, command=lambda _value: show_chance())
+        slider.pack(side="left", padx=(8, 0))
+        shown.pack(side="left", padx=(6, 0))
+        show_chance()
+
+        def follow_tick(*_args) -> None:
+            slider.configure(state="normal" if self.skin_tone_random_on_var.get() else "disabled")
+
+        trace = self.skin_tone_random_on_var.trace_add("write", follow_tick)
+        follow_tick()
         ttk.Label(frame, text=SKIN_TONE_SETTINGS_NOTE, wraplength=560, justify="left",
                   foreground="#555555").pack(anchor="w", pady=(8, 0))
 
         def close() -> None:
             self._skin_tone_window = None
+            try:
+                self.skin_tone_random_on_var.trace_remove("write", trace)
+            except tk.TclError:
+                pass
             dialog.destroy()
 
         buttons = ttk.Frame(frame)
@@ -1311,6 +1575,8 @@ class VF1PatcherGUI:
         dialog.bind("<Escape>", lambda _event: close())
         dialog.close = close
         dialog.preference_box = box
+        dialog.random_tick = tick
+        dialog.random_slider = slider
         self._hold(dialog)
         return dialog
 
@@ -1325,18 +1591,69 @@ class VF1PatcherGUI:
         self._skin_tone_folder = output
         ini = Path(output) / patcher.SETTINGS_REL if output else None
         try:
-            current = patcher.skin_tone_preference(ini.read_bytes() if ini is not None and ini.is_file() else None)
+            data = ini.read_bytes() if ini is not None and ini.is_file() else None
         except OSError:
-            current = 0
-        self.skin_tone_preference_var.set(SKIN_TONE_PREFERENCES[current])
+            data = None
+        current = patcher.skin_tone_preference(data)
+        chance = patcher.skin_tone_random(data)
+        self.skin_tone_preference_var.set(SKIN_TONE_PREFERENCES[SKIN_TONE_PREFERENCE_VALUES.index(current)])
+        self.skin_tone_random_on_var.set(chance > 0)
+        self.skin_tone_random_var.set(chance or SKIN_TONE_RANDOM_START)
 
     def skin_tone_preference(self) -> int:
-        """0 for No preference, else the tone 1..10."""
+        """0 for No preference, else the tone: 1..10, or 15 for Default/Base Game."""
         value = self.skin_tone_preference_var.get()
-        return SKIN_TONE_PREFERENCES.index(value) if value in SKIN_TONE_PREFERENCES else 0
+        return SKIN_TONE_PREFERENCE_VALUES[SKIN_TONE_PREFERENCES.index(value)] if value in SKIN_TONE_PREFERENCES else 0
+
+    def skin_tone_random(self) -> int:
+        """Random inheritance: 0 when the tick is off, else the slider's chance, 1..100."""
+        if not self.skin_tone_random_on_var.get():
+            return 0
+        try:
+            return min(max(int(self.skin_tone_random_var.get()), 1), 100)
+        except (tk.TclError, ValueError):
+            return SKIN_TONE_RANDOM_START
+
+    def _set_skin_tone_settings(self, preference: int, random_percent: int) -> None:
+        """A preset's Skin Tones settings: the Preferred skin tone and Random inheritance (0 off)."""
+        self.skin_tone_preference_var.set(SKIN_TONE_PREFERENCES[SKIN_TONE_PREFERENCE_VALUES.index(preference)])
+        self.skin_tone_random_on_var.set(random_percent > 0)
+        self.skin_tone_random_var.set(random_percent or SKIN_TONE_RANDOM_START)
+
+    def _add_settings_row(self, widget: tk.Widget, *, kind: str = "row", setting_id: str | None = None,
+                          category: str | None = None, pady: tuple[int, int] = (0, 0),
+                          stretch: bool = True) -> SettingsRow:
+        """Put one row on the Patch Settings page; the mouse wheel over any part of it scrolls the page."""
+        pending = [widget]
+        while pending:
+            child = pending.pop()
+            if child.bind("<MouseWheel>") == "":
+                child.bind("<MouseWheel>", self._scroll_settings_canvas)
+            pending.extend(child.winfo_children())
+        return self.settings_rows.add(widget, kind=kind, setting_id=setting_id, category=category, pady=pady,
+                                      stretch=stretch)
+
+    def _key_scroll_settings(self, amount: int, what: str) -> str:
+        if what == "top":
+            self.settings_canvas.yview_moveto(0)
+        elif what == "bottom":
+            canvas = self.settings_canvas
+            canvas.yview_moveto(1)
+            # A canvas squeezed smaller than its own border scrolls past the end; keep the last row in view.
+            height = self.settings_rows.content_height
+            if height > 0 and canvas.canvasy(0) >= height:
+                last = [row for row in self.settings_rows.rows if row.visible]
+                if last:
+                    # The view's top lands off by the canvas's border, so move once, measure, and correct.
+                    y = float(canvas.coords(last[-1].item)[1])
+                    canvas.yview_moveto(y / height)
+                    canvas.yview_moveto((2 * y - canvas.canvasy(0)) / height)
+        else:
+            self.settings_canvas.yview_scroll(amount, what)
+        return "break"
 
     def _on_settings_canvas_configure(self, event: tk.Event) -> None:
-        self.settings_canvas.itemconfigure(self.settings_window, width=event.width)
+        self.settings_rows.set_width(event.width)
         self.root.after_idle(self._resize_all_markup_labels)
 
     def _markup_label(self, parent: tk.Widget, text: str) -> tk.Text:
@@ -1347,8 +1664,10 @@ class VF1PatcherGUI:
         bold_font.configure(weight="bold")
         widget.tag_configure("normal", font=normal_font, foreground="#555555")
         widget.tag_configure("bold", font=bold_font, foreground="#555555")
+        widget.tag_configure("important", font=bold_font, foreground=SETTINGS_IMPORTANT_COLOR)
         for segment, bold in markup_segments(text):
-            widget.insert("end", segment, "bold" if bold else "normal")
+            tag = ("important" if segment.startswith(SETTINGS_IMPORTANT_PREFIX) else "bold") if bold else "normal"
+            widget.insert("end", segment, tag)
         widget._vf1_description_text = text  # type: ignore[attr-defined]
         widget._vf1_normal_font = normal_font  # type: ignore[attr-defined]
         widget.configure(state="disabled", cursor="arrow")
@@ -1373,9 +1692,12 @@ class VF1PatcherGUI:
         text = getattr(widget, "_vf1_description_text", "")
         normal_font = getattr(widget, "_vf1_normal_font", tkfont.nametofont("TkDefaultFont"))
         width = widget.winfo_width() - 4
-        laid_out = width >= 80
+        # A row out of view is unmapped, so its width is stale: estimate it from the page width until it shows.
+        laid_out = width >= 80 and bool(widget.winfo_viewable())
         if not laid_out:
-            width = max(80, self.settings_canvas.winfo_width() - 60)
+            # (before the page is first shown it has no width yet: the description's own requested width)
+            page = self.settings_canvas.winfo_width()
+            width = max(80, page - 60 if page > 100 else widget.winfo_reqwidth())
         display_lines = estimate_wrapped_lines(text, width, normal_font.measure)
         if laid_out:
             # Asking Tk to count wrapped lines in a text that is not laid out yet (a 1-pixel-wide, hidden or
@@ -1390,7 +1712,7 @@ class VF1PatcherGUI:
         height = max(1, display_lines)
         if int(widget.cget("height")) != height:
             widget.configure(height=height)
-            self.settings_canvas.configure(scrollregion=self.settings_canvas.bbox("all"))
+            self.settings_rows.schedule_layout()
 
     def _resize_all_markup_labels(self) -> None:
         for widget in list(self.description_widgets):
@@ -1406,9 +1728,14 @@ class VF1PatcherGUI:
         return "break"
 
     def _render_settings_placeholder(self, text: str) -> None:
+        self._clear_settings_rows()
+        self._add_settings_row(ttk.Label(self.settings_inner, text=text, style="Muted.TLabel", padding=(0, 8)),
+                               kind="placeholder", stretch=False)
+
+    def _clear_settings_rows(self) -> None:
+        self.settings_rows.clear()
         for child in self.settings_inner.winfo_children():
             child.destroy()
-        ttk.Label(self.settings_inner, text=text, style="Muted.TLabel", padding=(0, 8)).grid(row=0, column=0, sticky="w")
 
     def select_default_settings(self) -> None:
         """Default Patches: exactly the manifest's defaults, what a fresh install starts with."""
@@ -1416,6 +1743,7 @@ class VF1PatcherGUI:
             for setting_id, var in self.setting_vars.items():
                 var.set(self.settings[setting_id].default)
         self._reset_sharp_picture_fit()
+        self._set_skin_tone_settings(0, 0)          # No preference, Random inheritance off
 
     def _reset_sharp_picture_fit(self) -> None:
         """Default Patches and Owner's Defaults put Sharp Full Screen Picture (4K Filter) back to black bars."""
@@ -1444,6 +1772,7 @@ class VF1PatcherGUI:
             self.slider_vars[slider.key].set(slider.owners_default)
         self._save_slider_values()
         self._reset_sharp_picture_fit()
+        self._set_skin_tone_settings(0, SKIN_TONE_OWNERS_RANDOM)   # No preference, Random inheritance on at 100
 
     def select_difficulty_preset(self, name: str) -> None:
         """Easy, Normal or Hard: all eleven Difficulty Sliders set to the preset's numbers (saved at once, as the
@@ -1527,11 +1856,11 @@ class VF1PatcherGUI:
         self._patch_selection_choices = choices
 
         def filter_rows(*_args) -> None:
-            term = search_var.get().strip().lower()
+            term = search_var.get()
             for _sid, label, _var, box in choices:
                 box.pack_forget()
             for _sid, label, _var, box in choices:
-                if not term or term in label.lower():
+                if patch_name_matches(label, term):
                     box.pack(anchor="w", padx=(6, 0))
         search_var.trace_add("write", filter_rows)
         self._patch_selection_search = search_var
@@ -1665,9 +1994,12 @@ class VF1PatcherGUI:
                 # only while Skin Tones is ticked: otherwise what the folder holds is kept as it is
                 skin_tone_preference=(self.skin_tone_preference() if SKIN_TONES_ID in self.selected_settings()
                                       else None),
+                skin_tone_random_inheritance=(self.skin_tone_random() if SKIN_TONES_ID in self.selected_settings()
+                                              else None),
                 slider_values=self.slider_values(),
                 content_filters=self.content_filters(),
                 sharp_picture_fit=self.sharp_picture_fit_var.get(),
+                check_logs_automatically=self.check_logs_var.get(),
             )
         except patcher.PatchError as exc:
             self._set_error(str(exc))
@@ -2447,6 +2779,20 @@ class VF1PatcherGUI:
         # The Virtual Families 2 patcher's Skin Tones... link, in the same place: beside Translations.
         self._link(language, "Skin Tones...", self.skin_tones).pack(side="left", padx=(18, 0))
         self._help_button(language, "skin_tones_window").pack(side="left", padx=(3, 0))
+        # The Virtual Villagers patcher's Check Saves & Logs... and Repair Saves & Logs... links, on a row of their own
+        # (the save tools' row is full).
+        checks = ttk.Frame(box)
+        checks.grid(row=4, column=0, sticky="w", pady=(6, 0))
+        self._link(checks, "Check Saves & Logs...", self.check_saves_and_logs).pack(side="left")
+        self._help_button(checks, "check_logs").pack(side="left", padx=(3, 0))
+        self._link(checks, "Repair Saves & Logs...", self.repair_saves_and_logs).pack(side="left", padx=(18, 0))
+        self._help_button(checks, "repair_logs").pack(side="left", padx=(3, 0))
+        # The Virtual Villagers patcher's "Check logs automatically", under them (its src/vv_fun_patcher_gui.py).
+        check_logs_row = ttk.Frame(box)
+        check_logs_row.grid(row=5, column=0, sticky="w", pady=(4, 0))
+        ttk.Checkbutton(check_logs_row, text=CHECK_LOGS_LABEL, variable=self.check_logs_var,
+                        command=self._check_logs_changed).pack(side="left")
+        self._help_button(check_logs_row, "check_logs_automatically").pack(side="left", padx=(3, 0))
 
         guide_box = ttk.LabelFrame(tab, text="How to Use", padding=10)
         guide_box.pack(fill="x", pady=(10, 0))
@@ -2669,10 +3015,19 @@ class VF1PatcherGUI:
             self._link(frame, "Open Backup Folder",
                        lambda path=result.backup_folder: self._open_folder(path)).pack(
                 anchor="w", padx=(14, 0), pady=(2, 0))
+            # Details...: what each family save in this backup holds (vf1_backup_details_window; read-only).
+            self._link(frame, "Details...",
+                       lambda f=folder, path=result.backup_folder: self._backup_details(dialog, f, path)).pack(
+                anchor="w", padx=(14, 0), pady=(2, 0))
         ttk.Button(frame, text="Close", command=dialog.destroy).pack(pady=(16, 0))
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
         self._hold(dialog)
         return dialog
+
+    def _backup_details(self, parent: tk.Toplevel, folder: Path, backup: Path) -> tk.Toplevel | None:
+        """The Backups window (Details...) at ``backup`` in ``folder``: what each family save in it holds."""
+        import vf1_backup_details_window
+        return vf1_backup_details_window.show_backup_details(parent, self._save_folders()[1], folder, backup)
 
     def _open_folder(self, path: Path) -> None:
         """Open a folder (a file's own folder) in Explorer, or say it is not there."""
@@ -2813,6 +3168,15 @@ class VF1PatcherGUI:
         buttons.pack(fill="x", pady=(14, 0))
         ttk.Button(buttons, text="Restore...", command=restore).pack(side="left")
         ttk.Button(buttons, text="Delete Backup...", command=delete).pack(side="left", padx=(8, 0))
+        # Details...: what each family save in the chosen backup holds (vf1_backup_details_window; read-only).
+        def show_details() -> None:
+            item = current()
+            if item is not None:
+                import vf1_backup_details_window
+                vf1_backup_details_window.show_backup_details(dialog, folders, item[0], item[1].path)
+
+        ttk.Button(buttons, text="Details...", command=show_details).pack(side="left", padx=(8, 0))
+        dialog._vf1_details = show_details  # type: ignore[attr-defined]
         ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
         dialog._vf1_listbox = listbox  # type: ignore[attr-defined]
         dialog._vf1_restore = restore  # type: ignore[attr-defined]
@@ -3033,6 +3397,285 @@ class VF1PatcherGUI:
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
         self._hold(dialog, focus=name_entry)
         return dialog
+
+    # ------------------------------------------------------------------ Check Saves & Logs / Repair Saves & Logs
+    #
+    # The Virtual Villagers patcher's two log tools (its src/vv_fun_patcher_gui.py _log_tool): the same picker, the same
+    # report with its four verdicts, and Repair's checklist; vf1_log_tools does the work.
+
+    def check_saves_and_logs(self) -> tk.Toplevel | None:
+        """Check Saves & Logs: pick a save folder and a family, then read every file kept for it (nothing is written)."""
+        return self._log_tool(repair=False)
+
+    def repair_saves_and_logs(self) -> tk.Toplevel | None:
+        """Repair Saves & Logs: pick a save folder and a family; with the game closed, tick what to repair."""
+        return self._log_tool(repair=True)
+
+    def _log_tool(self, repair: bool) -> tk.Toplevel | None:
+        title = "Repair Saves & Logs" if repair else "Check Saves & Logs"
+        documents, folders = self._save_folders()
+        if documents is None:
+            messagebox.showerror(title, "Windows did not report where your Documents folder is, so the save folders "
+                                 "cannot be found.")
+            return None
+        # any family with a save file, even one this tool cannot read: Check reports what is wrong with it
+        folders = [folder for folder in folders
+                   if any(_has_save(folder, s) for s in rename_family.read_slots(folder))]
+        if not folders:
+            messagebox.showinfo(
+                title,
+                f"No modded family saves were found in {documents / 'LDW'}.\n\nStart a family in the modded game "
+                "first; it makes its save folder then.")
+            return None
+        return self._show_log_tool_dialog(folders, repair)
+
+    def _show_log_tool_dialog(self, folders: list[Path], repair: bool) -> tk.Toplevel:
+        title = "Repair Saves & Logs" if repair else "Check Saves & Logs"
+        dialog, frame = self._scrolling_dialog(title)
+        if repair:
+            intro = ("Puts right what is confirmed wrong in a family's save and the patcher's files for it, where that "
+                     "can be done safely: you tick what to repair. The game must be closed. The save folder is backed "
+                     "up first, into <save folder>\\Backups\\Backup <date and time> (before repair).")
+        else:
+            intro = ("Checks every log and data file the patcher keeps for one family against its save, and shows what "
+                     "agrees and what does not. It only reads: nothing is changed, so the game may be running.")
+        ttk.Label(frame, text=intro, wraplength=560, justify="left").grid(row=0, column=0, columnspan=3, sticky="w",
+                                                                         pady=(0, 10))
+        folder_var = tk.StringVar()
+        problem_var = tk.StringVar()
+        state: dict = {"slots": []}
+        ttk.Label(frame, text="Save folder:").grid(row=1, column=0, sticky="w")
+        folder_box = ttk.Combobox(frame, textvariable=folder_var, values=[folder.name for folder in folders],
+                                  state="readonly", width=48)
+        folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
+        ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
+        slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
+        slot_list.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=560, justify="left").grid(
+            row=3, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        buttons = ttk.Frame(frame)
+        buttons.grid(row=4, column=0, columnspan=3, sticky="w", pady=(12, 0))
+        go_button = ttk.Button(buttons, text="Repair Saves & Logs..." if repair else "Check")
+        go_button.pack(side="left")
+        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
+
+        def folder() -> Path | None:
+            index = folder_box.current()
+            return folders[index] if 0 <= index < len(folders) else None
+
+        def chosen():
+            picked = slot_list.curselection()
+            info = state["slots"][picked[0]] if picked else None
+            where = folder()
+            return info if info is not None and where is not None and _has_save(where, info) else None
+
+        def refresh(*_args) -> None:
+            problem = None
+            if folder() is None:
+                problem = "No save folder was found for this game."
+            elif chosen() is None:
+                problem = "Choose a family."
+            problem_var.set(problem or "")
+            go_button.configure(state="normal" if problem is None else "disabled")
+
+        def load_slots(*_args) -> None:
+            slot_list.delete(0, "end")
+            state["slots"] = []
+            where = folder()
+            if where is not None:
+                state["slots"] = rename_family.read_slots(where)
+                for info in state["slots"]:
+                    slot_list.insert("end", info.label)
+                first = next((n for n, info in enumerate(state["slots"]) if info.name is not None), None)
+                if first is None:
+                    first = next((n for n, info in enumerate(state["slots"]) if _has_save(where, info)), None)
+                if first is not None:
+                    slot_list.selection_set(first)
+            refresh()
+
+        def start() -> None:
+            info, where = chosen(), folder()
+            if info is None or where is None:
+                return
+            if repair:
+                self._repair_logs(dialog, where, info)
+            else:
+                self._check_logs(dialog, where, info)
+
+        def choose(index: int) -> None:          # a click on a family (the tests)
+            slot_list.selection_clear(0, "end")
+            slot_list.selection_set(index)
+            refresh()
+
+        go_button.configure(command=start)
+        folder_box.bind("<<ComboboxSelected>>", load_slots)
+        slot_list.bind("<<ListboxSelect>>", refresh)
+        frame.columnconfigure(1, weight=1)
+        folder_box.current(0)
+        load_slots()
+        dialog._vf1_folder_box = folder_box  # type: ignore[attr-defined]
+        dialog._vf1_folder_var = folder_var  # type: ignore[attr-defined]   # kept: a dropped StringVar empties its box
+        dialog._vf1_slot_list = slot_list  # type: ignore[attr-defined]
+        dialog._vf1_problem_var = problem_var  # type: ignore[attr-defined]
+        dialog._vf1_go_button = go_button  # type: ignore[attr-defined]
+        dialog._vf1_start = start  # type: ignore[attr-defined]
+        dialog._vf1_choose = choose  # type: ignore[attr-defined]
+        dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
+        self._hold(dialog)
+        return dialog
+
+    def _check_logs_changed(self) -> None:
+        """The "Check logs automatically" box: remembered, and written into the game the next time it is patched."""
+        on = bool(self.check_logs_var.get())
+        self.status_var.set(CHECK_LOGS_ON_STATUS if on else CHECK_LOGS_OFF_STATUS)
+        with contextlib.suppress(OSError):
+            save_check_logs_automatically(on)
+
+    def _regrab(self, window: tk.Misc) -> None:
+        """Give the grab back to a dialog after a window it opened closes (the patcher stays inert behind it)."""
+        with contextlib.suppress(tk.TclError):
+            if window.winfo_exists():
+                window.grab_set()
+
+    def _check_logs(self, parent: tk.Toplevel, folder: Path, info) -> tk.Toplevel | None:
+        """Run the read-only checker off the main thread and show its report."""
+        try:
+            result = self._run_with_wait("Checking the logs…\n\nNothing is changed.",
+                                         lambda: log_tools.check(folder, info.slot))
+        except (log_tools.LogToolError, OSError) as exc:
+            self._regrab(parent)
+            self.status_var.set("Check Saves & Logs: the logs could not be checked.")
+            messagebox.showerror("Check Saves & Logs", str(exc), parent=parent)
+            return None
+        self._regrab(parent)
+        self.status_var.set(f"Check Saves & Logs: {_who(info)}: {result.summary}")
+        return self._show_log_report(parent, folder, info, result)
+
+    def _show_log_report(self, parent: tk.Toplevel, folder: Path, info, result) -> tk.Toplevel:
+        """The checker's report, in a scrollable read-only window."""
+        window = tk.Toplevel(parent)
+        window.title(f"Check Saves & Logs - {_who(info)} (Save {info.slot})")
+        window.transient(parent)
+        frame = ttk.Frame(window, padding=12)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text=f"{folder.name}\n{_who(info)}: {result.summary}", font=("Segoe UI", 10, "bold"),
+                  wraplength=760, justify="left").pack(anchor="w")
+        ttk.Label(
+            frame,
+            text=("OK: agrees with the save.  WRONG: confirmed wrong (\"repairable\" says whether Repair Saves & Logs "
+                  "can put it right).  NOTE: a difference that is not proof of an error, or something left as it is on "
+                  "purpose.  UNCHECKED: nothing to check it against, or it could not be read."),
+            wraplength=760, justify="left",
+        ).pack(anchor="w", pady=(4, 8))
+        body = ttk.Frame(frame)
+        body.pack(fill="both", expand=True)
+        text = tk.Text(body, wrap="word", width=110, height=30)
+        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
+        text.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        text.pack(side="left", fill="both", expand=True)
+        text.tag_configure("WRONG", foreground="#a01010")
+        text.tag_configure("file", font=("Segoe UI", 9, "bold"))
+        for line in result.text.splitlines():
+            verdict = line.split(None, 1)[0] if line.strip() else ""
+            tag = "file" if line.startswith("== ") else ("WRONG" if verdict == "WRONG" else ())
+            text.insert("end", line + "\n", tag)
+        text.insert("end", f"\n{result.summary}\n", "file")
+        text.configure(state="disabled")
+
+        def close() -> None:
+            window.destroy()
+            self._regrab(parent)
+
+        ttk.Button(frame, text="Close", command=close).pack(anchor="e", pady=(8, 0))
+        window._vf1_text = text  # type: ignore[attr-defined]
+        window._vf1_close = close  # type: ignore[attr-defined]
+        window.protocol("WM_DELETE_WINDOW", close)
+        self._hold(window)
+        return window
+
+    def _repair_logs(self, parent: tk.Toplevel, folder: Path, info) -> tk.Toplevel | None:
+        """Repair one family's saves and logs, with the game closed: the checklist the player ticks."""
+        exe = save_backup.game_exe_name(folder)
+        if save_backup.running_game_count(folder):
+            messagebox.showerror(
+                "Repair Saves & Logs",
+                f"{exe} is running.\n\nQuit the game first (from its own menu), then choose Repair Saves & Logs again. "
+                "Repair Saves & Logs never pauses or closes a game. Nothing was changed.", parent=parent)
+            return None
+        try:
+            result = self._run_with_wait("Checking the logs…\n\nNothing is changed yet.",
+                                         lambda: log_tools.check(folder, info.slot))
+        except (log_tools.LogToolError, OSError) as exc:
+            self._regrab(parent)
+            self.status_var.set("Repair Saves & Logs: the logs could not be checked; nothing was changed.")
+            messagebox.showerror("Repair Saves & Logs", str(exc), parent=parent)
+            return None
+        self._regrab(parent)
+        if not result.repairs:
+            self.status_var.set(f"Repair Saves & Logs: {_who(info)}: nothing to repair.")
+            messagebox.showinfo(
+                "Repair Saves & Logs",
+                f"{_who(info)} (Save {info.slot}, {folder.name}): {result.summary}\n\nThere is nothing Repair Saves & "
+                "Logs can put right. Check Saves & Logs shows every line. Nothing was changed.", parent=parent)
+            return None
+        return self._show_repair_checklist(parent, folder, info, result)
+
+    def _show_repair_checklist(self, parent: tk.Toplevel, folder: Path, info, result) -> tk.Toplevel:
+        window, frame = self._scrolling_dialog("Repair Saves & Logs")
+        window.transient(parent)
+        ttk.Label(frame, text=f"{folder.name}\n{_who(info)}: {result.summary}", font=("Segoe UI", 10, "bold"),
+                  wraplength=640, justify="left").pack(anchor="w")
+        ttk.Label(frame, text=("Tick what to repair. The save folder is backed up first, into <save folder>\\Backups\\"
+                               "Backup <date and time> (before repair); if anything fails, every file is put back."),
+                  wraplength=640, justify="left").pack(anchor="w", pady=(4, 8))
+        ticks: list[tuple[str, tk.BooleanVar]] = []
+        # The repairs of what is wrong, ticked; then what older records lack (the Virtual Villagers patcher's
+        # retroactive additions), each kind ticked or not as its own default says (vf1_log_tools.KINDS).
+        heading = False
+        for fix in sorted(result.repairs, key=lambda f: f.addition):
+            if fix.addition and not heading:
+                heading = True
+                ttk.Label(frame, text="Add what older records lack:", font=("Segoe UI", 9, "bold")).pack(
+                    anchor="w", pady=(12, 0))
+            var = tk.BooleanVar(master=window, value=fix.default)
+            found = sum(1 for line in fix.lines if " -> " in line)
+            text = f"{fix.title}: {found} found" if fix.addition and found else fix.title
+            ttk.Checkbutton(frame, text=text, variable=var).pack(anchor="w", pady=(6, 0))
+            ttk.Label(frame, text="\n".join(fix.lines), wraplength=620, justify="left").pack(anchor="w", padx=(22, 0))
+            ticks.append((fix.id, var))
+        buttons = ttk.Frame(frame)
+        buttons.pack(anchor="w", pady=(14, 0))
+
+        def close() -> None:
+            window.destroy()
+            self._regrab(parent)
+
+        def start() -> None:
+            ids = [fix_id for fix_id, var in ticks if var.get()]
+            if not ids:
+                messagebox.showinfo("Repair Saves & Logs", "Tick at least one thing to repair.", parent=window)
+                return
+            try:
+                done = self._run_with_wait("Repairing…\n\nThe save folder is backed up first.",
+                                           lambda: log_tools.repair(folder, info.slot, ids))
+            except (log_tools.LogToolError, save_backup.BackupError, OSError) as exc:
+                self._regrab(window)
+                self.status_var.set("Repair Saves & Logs: nothing was repaired.")
+                messagebox.showerror("Repair Saves & Logs", str(exc), parent=window)
+                return
+            self.status_var.set(f"Repair Saves & Logs: {_who(info)}: {len(done.done)} repair(s) done.")
+            close()
+            messagebox.showinfo("Repair Saves & Logs", log_tools.describe(done), parent=parent)
+
+        ttk.Button(buttons, text="Repair", command=start).pack(side="left")
+        ttk.Button(buttons, text="Cancel", command=close).pack(side="left", padx=(8, 0))
+        window._vf1_ticks = ticks  # type: ignore[attr-defined]
+        window._vf1_start = start  # type: ignore[attr-defined]
+        window._vf1_close = close  # type: ignore[attr-defined]
+        window.protocol("WM_DELETE_WINDOW", close)
+        self._hold(window)
+        return window
 
     # ------------------------------------------------------------------ Last Names
 
@@ -3761,7 +4404,7 @@ class VF1PatcherGUI:
             frame,
             text=(
                 "Choose each family member's skin tone, the one the Skin Tones patch draws in the game: S1 Porcelain "
-                "to S10 Ebony, or Game's own (the game's own skin). The game must be closed: it writes the tones "
+                "to S10 Ebony, or Default/Base Game (the game's own skin). The game must be closed: it writes the tones "
                 "itself when it saves. The save folder is backed up first, into <save folder>\\Backups\\Backup <date "
                 "and time> (before skin tones), and the family's Family History log notes each change."
             ),
