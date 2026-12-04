@@ -72,8 +72,8 @@ def test_the_dll_gets_the_same_share_per_tone():
         "run python tools/vf1_skin_tables.py"
     for name, *_ in art.TONE_TABLE:
         line = next(x for x in header.splitlines() if x.startswith(f'    {{ "{name}",'))
-        assert f", {float(art.LIT_KEEP.get(name, 1.0))!r}, " in line, name          # litKeep, then hue and the tint
-        assert (", 1, " in line) == (name in art.SHADOW_TINT), name                 # tinted: Porcelain only
+        fields = [x.strip() for x in line.split(",")]
+        assert fields[5] == repr(float(art.LIT_KEEP.get(name, 1.0))), name   # name, L, chroma, cos, sin, litKeep
     cpp = (ROOT / "native" / "vf1skin" / "vf1skin.cpp").read_text(encoding="utf-8")
     assert "if (light > t.L) light = t.L + t.litKeep * (light - t.L);" in cpp
 

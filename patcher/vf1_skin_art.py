@@ -50,9 +50,10 @@ SHEEN_MAX, SHEEN_POWER, SHEEN_CHROMA = 0.15, 0.9, 0.15
 # Less light on Ebony (the Virtual Villagers patcher, the owner, 2026-12-01, chose 85%): a tone named here keeps only
 # this share of how far its lit skin rises above the tone's own lightness.
 LIT_KEEP = {"Ebony": 0.85}
-# A tone whose SHADOWS take another colour's hue and chroma, more the deeper the shadow (the Virtual Villagers patcher's
-# SHADOW_TINT at 57c45ccb4; the owner, 2026-12-04, of Porcelain: lit skin #fbe3d7, "but the shading can stay pink" --
-# the pink of the earlier Porcelain #f2cfcf). Its lightness is shaded like every other tone's.
+# A tone whose SHADOWS take another colour's hue and chroma, more the deeper the shadow (the Virtual Villagers
+# patcher's SHADOW_TINT, the owner, 2026-12-04, of Porcelain: "mske porcelain more like this but the shading can stay
+# pink" -- its lit skin #fbe3d7, its shading the pink of the earlier Porcelain #f2cfcf).  Its lightness is shaded like
+# every other tone's.
 SHADOW_TINT = {"Porcelain": "#f2cfcf"}
 PERCENTILES = (2, 50, 98)
 # A soft-edged mask (an 8-bit mask picture, 0..255): a pixel's share of the tone, measured against the sprite's own

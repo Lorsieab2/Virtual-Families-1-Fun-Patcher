@@ -29,7 +29,7 @@ The owner's decisions (2026-11-28):
 The owner's decisions (2026-11-30), for the (PREVIEW) release:
 
 6. **VV's final look** (the Virtual Villagers patcher at b13c2a2f): the ten colours are now Porcelain `#f2cfcf` (`#fbe3d7`
-   with pink shadows since 2026-12-04, decision 12), Fair
+   with pink shadows since 2026-12-04, decision 8), Fair
    `#e1bd9c`, Light golden `#d4aa7f`, Light olive `#c19b6b`, Copper `#bf7e4e`, Warm brown `#a46d43`, Medium brown
    `#885834`, Deep brown `#69442a`, Dark `#4a2d1c`, Ebony `#2b1b12`; and **the sheen**: the lit half of each row's
    skin (a pixel's height above the row's middle, as a share of the reach above, to the power SHEEN_POWER 0.9) is
@@ -45,36 +45,40 @@ The owner's decisions (2026-11-30), for the (PREVIEW) release:
    none). `tools/vf1_skin_masks.py --soft` writes such a mask from a workbench mask's alpha. VV raised its sheet
    maker's version so patched games remake cached sheets; VF1 keeps no sheet on disk (its toned rows live in memory
    for the session), so there is nothing to remake.
+8. **Porcelain (owner, 2026-12-04, as the Virtual Villagers patcher's #910, commit 57c45ccb4):** Porcelain's lit
+   skin is `#fbe3d7`, shaded like every other tone, and its shadows take the pink of the earlier Porcelain `#f2cfcf`:
+   `SHADOW_TINT = {"Porcelain": "#f2cfcf"}` in `vf1_skin_art.py` blends the chroma and hue toward the tint's by the
+   pixel's shadow depth (0 on the lit half, 1 at the row's darkest); lightness is untouched. The DLL does the same
+   (`skin_tables.h` carries each tone's hue, a tint flag, the tint's chroma and the hue turn, from
+   `tools/vf1_skin_tables.py`).
+9. **The newest masks everywhere (owner, 2026-12-04: "Use the newest masks for everything even picture studio"):**
+   there is one mask set, `patcher/payload/SkinMasks`, and every toned picture reads it: the DLL (installed from the
+   payload), the Skin Tones preview, the house and Picture Studio people pictures (`vf1_people_pictures`). There are
+   no painted per-tone layers in VF1; every tone is made from the mask. The masks are fixed from the owner's
+   descriptions (`docs/skin-tones/fixing-masks-from-descriptions.md`).
 
 The owner's decisions (2026-12-04), the Virtual Villagers patcher's #910 (its `docs/skin-tones/tone-rules-2026-12-04.md`),
 the same in both Virtual Families patchers:
 
-8. **Eleven tones.** Default/Base Game (the game's own skin, stored as 15; it was "Game's own") is a tone like the
-   others and FIRST on the scale, then S1 Porcelain .. S10 Ebony. A RANK is a place on the scale (Default/Base Game
-   1, Porcelain 2 .. Ebony 11); the head rule and every random roll work on ranks (`vf1_skin_tones.rank` /
-   `tone_at` / `scale`, vf1skin.cpp `Rank` / `ToneAt`). Every picker lists Default/Base Game first. The stored numbers
-   never changed, so older files keep every tone (`test_an_older_file_keeps_every_tone`); a birth tone may now be 15.
-9. **Random people** (founders, married-in spouses, adopted children, visitors, Adoption and proposal candidates, the
-   family's first load): any of the eleven, or the Preferred skin tone 4 in 5 (the rest one of the other ten).
-10. **Random inheritance:** a tick and a "Chance of random skin tone" slider (1..100) in the Settings... window,
+10. **Eleven tones.** Default/Base Game (the game's own skin, stored as 15; it was "Game's own") is a tone like the
+    others and FIRST on the scale, then S1 Porcelain .. S10 Ebony. A RANK is a place on the scale (Default/Base Game
+    1, Porcelain 2 .. Ebony 11); the head rule and every random roll work on ranks (`vf1_skin_tones.rank` /
+    `tone_at` / `scale`, vf1skin.cpp `Rank` / `ToneAt`). Every picker lists Default/Base Game first. The stored numbers
+    never changed, so older files keep every tone (`test_an_older_file_keeps_every_tone`); a birth tone may now be 15.
+11. **Random people** (founders, married-in spouses, adopted children, visitors, Adoption and proposal candidates, the
+    family's first load): any of the eleven, or the Preferred skin tone 4 in 5 (the rest one of the other ten).
+12. **Random inheritance:** a tick and a "Chance of random skin tone" slider (1..100) in the Settings... window,
     `settings.ini [SkinTones] RandomInheritance` (0 off). That share of babies get any of the eleven; the rest the
     head rule; twins still copy the first (`Newborn`).
-11. **Defaults:** Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random
+13. **Defaults:** Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random
     inheritance on at 100 ("my entire village to roughly be equal across all skin tones including default").
-12. **Porcelain** is `#fbe3d7`, shaded like every other tone, its shadows taking the hue and chroma of the earlier
-    Porcelain `#f2cfcf`, more the deeper the shadow (VV's `SHADOW_TINT` at 57c45ccb4; the owner preferred it to the
-    Ebony-shaded try). `skin_tables.h` carries each tone's hue and tint for `ShadeColours`.
-13. **The red IMPORTANT line** starts the row's description: "IMPORTANT: Before patching, please check Settings
+14. **The red IMPORTANT line** starts the row's description: "IMPORTANT: Before patching, please check Settings
     beside this patch's name to configure how skin tones work in-game."
-14. **Free:** every skin tone change costs nothing, Reset to birth tone included (the owner: "Changing tone gender
+15. **Free:** every skin tone change costs nothing, Reset to birth tone included (the owner: "Changing tone gender
     appearance is free"). Change Appearance's tone row never charged.
-15. **Records:** a Birth record's child has a `Skin tone:` line (vf1logs.dll asks `VF1Skin_Get`); "Appearance
+16. **Records:** a Birth record's child has a `Skin tone:` line (vf1logs.dll asks `VF1Skin_Get`); "Appearance
     changed" has Old / New skin tone; Picture Studio's From my save names every kept tone, Default/Base Game too.
     The Virtual Villagers patcher's Family Tree and Repair record no tones, so neither does this one.
-16. **Newest masks everywhere** (the owner: "Use the newest masks for everything even picture studio"): the DLL, the
-    preview, Picture Studio and the Picture Maker all read the shipped `payload/SkinMasks` (installed as `Skin Masks`
-    beside the DLL); nothing reads a workbench or older painted layer (only `tools/vf1_skin_masks.py`, which makes
-    the masks, does). VF1 keeps no per-tone sheets on disk.
 
 ## What the player sees
 
