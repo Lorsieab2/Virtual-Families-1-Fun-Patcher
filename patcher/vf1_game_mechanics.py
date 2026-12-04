@@ -113,6 +113,7 @@ PATCH_SETTINGS = {
     "OlderVillagerMortalityCurve": ("Older Villager Mortality Curve", True),
     "PrivateRomanticTime": ("Private Adult Romantic Time", True),
     "UpTo28Children": ("Up to 28 Children", False),
+    "SkinTones": ("Skin Tones", False),
     "AllowOlderPregnancies": ("Allow Older Pregnancies", True),
     "ClampMoneyAndFood": ("Clamp Max Money and Food", True),
     "SpecialUpgrades": ("Add visible mobile version purchases", True),
@@ -1098,6 +1099,15 @@ def _babies() -> list[Fact]:
         Fact(g, f"Pregnancy lasts 21 age units: {units_span(21)}.", E),
         Fact(g, "A baby joins the family at age 2 (40 age units). While the family is 6 or fewer, the baby's sex "
                 "is chosen to balance the house.", C),
+        Fact(g, with_patcher("SkinTones", "every family member has one of eleven skin tones, Default/Base Game (the "
+                                          "game's own skin) then Porcelain to Ebony. A baby's tone is rolled once, at "
+                                          "the conception, like a head: 95 in 100 the parents' average place on that "
+                                          "scale, give or take one; 5 in 100 any of the eleven; twins and triplets "
+                                          "share it. With Random inheritance, that share of babies (1 to 100 in 100; "
+                                          "Owner's Defaults: 100) get any of the eleven instead. Founders, spouses, "
+                                          "adopted children and visitors get a random tone, or the Preferred skin "
+                                          "tone 4 times in 5. Changing a tone (Change Appearance, Reset to birth "
+                                          "tone) is free."), E, sub=True),
         Fact(g, "Wait before the next baby (real time, at any speed, also while paused and while the game is "
                 "closed): after a birth, 10 minutes to 4 hours 10 minutes, longer the less both parents want "
                 "children; after a try that fails, 20 minutes and a dip in the mother's happiness; marrying clears "

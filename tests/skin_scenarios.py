@@ -30,9 +30,10 @@ LOGS = 0x6D000000
 
 
 class SkinWorld(ReviveWorld):
-    def __init__(self, exe, dll, setting=1, logs=True, preferred=None, **kw):
+    def __init__(self, exe, dll, setting=1, logs=True, preferred=None, random=None, **kw):
         self.logged = []
         self.preferred = preferred
+        self.random = random
         self.logs = logs
         self.tree_tones = []
         super().__init__(exe, dll, setting=setting, **kw)
@@ -48,6 +49,8 @@ class SkinWorld(ReviveWorld):
                 return self.setting, 16
             if section == "SkinTones" and key == "PreferredTone" and self.preferred is not None:
                 return self.preferred, 16
+            if section == "SkinTones" and key == "RandomInheritance" and self.random is not None:
+                return self.random, 16
             return emu.arg(2), 16
 
         def module_handle(emu):
@@ -84,7 +87,7 @@ class SkinWorld(ReviveWorld):
     def status(self):
         st = self.e.dll_export("VF1Skin_Status")
         names = ("magic", "version", "requested", "resolved", "installed", "entries", "sheets", "refused", "rows",
-                 "bytes", "swapped", "made", "lastLoad", "lastSave", "babies", "preferred")
+                 "bytes", "swapped", "made", "lastLoad", "lastSave", "babies", "preferred", "randomPercent")
         return {n: self.e.r32(st + 4 * i) for i, n in enumerate(names)}
 
     # ------------------------------------------------------------------ the DLL's exports

@@ -99,7 +99,7 @@ def test_the_window_lists_the_family_with_a_box_per_member(app):
         r = rows(dialog)
         assert r["Bengor"].get() == "S3 Light golden"
         assert r["Input"].get() == "(not set yet)"
-        assert r["Dico"].get() == "Game's own"
+        assert r["Dico"].get() == "Default/Base Game"
         assert list(r["Bengor"].cget("values")) == list(sk.PRESETS) + ["Reset to birth tone"]
         assert list(r["Input"].cget("values")) == list(sk.PRESETS)                # no birth tone
         assert r["Tilde"] is None                                                  # no entry: not editable
@@ -135,14 +135,14 @@ def test_apply_backs_up_and_writes_every_changed_row(app, save, monkeypatch):
     dialog = app.skin_tones()
     dialog._vf1_pick(0, "S9 Dark")
     dialog._vf1_pick(2, "Reset to birth tone")
-    dialog._vf1_pick(1, "Game's own")
+    dialog._vf1_pick(1, "Default/Base Game")
     asked = []
     monkeypatch.setattr(gui.messagebox, "askyesno", lambda *a, **k: asked.append(a) or True)
     dialog._vf1_start()
     assert len(asked) == 1
     assert "Bengor: S3 Light golden -> S9 Dark" in asked[0][1]
-    assert "Dico: Game's own -> S7 Medium brown" in asked[0][1]
-    assert "Input: (not set yet) -> Game's own" in asked[0][1]
+    assert "Dico: Default/Base Game -> S7 Medium brown" in asked[0][1]
+    assert "Input: (not set yet) -> Default/Base Game" in asked[0][1]
     tones = sk.read(sk.sidecar_path(save, 1).read_bytes())
     assert [e.tone for e in tones.people] == [9, 15, 7, 9, 8]
     assert sb.list_backups(save)[0].before_skin_tones

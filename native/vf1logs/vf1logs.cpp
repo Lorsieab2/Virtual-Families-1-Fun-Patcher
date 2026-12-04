@@ -767,6 +767,18 @@ static bool Father(const Person &mother, Person &out) {
     return false;
 }
 
+// The baby's skin tone (Skin Tones, vf1skin.dll: rolled at the conception), for the Birth record's "Skin tone" line
+// (the Virtual Villagers patcher's BIRTH_LINE); 0 when Skin Tones is not in the game.
+typedef int (__cdecl *SkinGetFn)(int slot, int *tone, int *birth);
+static int BabySkinTone(int slot) {
+    HMODULE skin = GetModuleHandleW(L"vf1skin.dll");
+    SkinGetFn get = skin ? (SkinGetFn)GetProcAddress(skin, "VF1Skin_Get") : 0;
+    int tone = 0, birth = 0;
+    return get && get(slot, &tone, &birth) ? tone : 0;
+}
+
+static const char *SkinToneName(int tone);
+
 static void OnBirths(int mother) {
     int slot = CurrentSlot();
     const unsigned char *gs = GameState();
@@ -791,6 +803,7 @@ static void OnBirths(int mother) {
         t.Init(Body, sizeof(Body));
         t.S("  Child: ").Name(c.name, 25).NL();
         t.S("    Sex: ").S(SexWord(c.sex)).NL().S("    Head: ").I(c.head).NL().S("    Body: ").I(c.body).NL();
+        if (int tone = BabySkinTone(born[i])) Field(t, "    ", "Skin tone", SkinToneName(tone));
         t.S("  Mother: ").Name(m.name, 25).NL().S("    Head: ").I(m.head).NL().S("    Body: ").I(m.body).NL();
         if (known) t.S("  Father: ").Name(f.name, 25).NL().S("    Head: ").I(f.head).NL().S("    Body: ").I(f.body).NL();
         else Field(t, "  ", "Father", "(unknown)");
@@ -1005,11 +1018,11 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_RandomEvent(int email, con
 enum { EV_DIVORCE = 1, EV_EVICT = 2, EV_SPAWN_CHILD = 3, EV_ADOPT_CHILD = 4, EV_ROLL_DICE = 5, EV_BOARDING_SCHOOL = 6,
        EV_REVIVED = 7, EV_APPEARANCE = 8, EV_PICK_EVENT = 9 };
 
-// A skin tone as the log writes it (vf1skin.dll's names; 15, or none, is the game's own skin).
+// A skin tone as the log writes it (vf1skin.dll's names; 15, or none, is Default/Base Game: the game's own skin).
 static const char *SkinToneName(int tone) {
     static const char *const names[10] = { "Porcelain", "Fair", "Light golden", "Light olive", "Copper", "Warm brown",
                                            "Medium brown", "Deep brown", "Dark", "Ebony" };
-    return tone >= 1 && tone <= 10 ? names[tone - 1] : "Game's own";
+    return tone >= 1 && tone <= 10 ? names[tone - 1] : "Default/Base Game";
 }
 
 extern "C" __declspec(dllexport) void __cdecl VF1Logs_Event(int kind, int who, int a, int b) {
@@ -1088,7 +1101,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_Event(int kind, int who, i
     } else if (kind == EV_BOARDING_SCHOOL) {
         gBoardingSchool = who + 1;                   // SetLeftHome follows at once (villager_upgrades.inc)
     } else if (kind == EV_APPEARANCE && p.slot >= 0) {
-        // vf1skin.dll's Change Appearance (Skin Tones): `a` the skin tone before, `b` after (1..10, 15 Game's own). The
+        // vf1skin.dll's Change Appearance (Skin Tones): `a` the skin tone before, `b` after (1..10, 15 Default/Base Game). The
         // Virtual Villagers patcher's "Appearance changed" record, its "Old skin tone" / "New skin tone" lines.
         Self(t, p, "Age");
         Field(t, "  ", "Old skin tone", SkinToneName(a));
