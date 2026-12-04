@@ -268,7 +268,7 @@ static int Story() {
     StoryWho curve = { 30 * 20, true, false, false, true };
     struct Case { int field; long long value; const StoryWho *who; int want; const char *what; };
     const Case kCases[] = {
-        { SF_HEALTH, 0, &adult, STORY_REFUSE, "health 0 (the game's mark of a death)" },
+        { SF_HEALTH, 0, &adult, STORY_RISK, "health 0 (the game's mark of a death: asks Yes / No first)" },
         { SF_HEALTH, 1, &adult, STORY_OK, "health 1" }, { SF_HEALTH, 100, &adult, STORY_OK, "health 100" },
         { SF_HEALTH, 101, &adult, STORY_REFUSE, "health 101" }, { SF_HEALTH, -1, &adult, STORY_REFUSE, "health -1" },
         { SF_HAPPY, 0, &adult, STORY_OK, "happiness 0" }, { SF_HAPPY, 100, &adult, STORY_OK, "happiness 100" },
@@ -298,6 +298,13 @@ static int Story() {
         CHECK(c.field == SF_COUNT || (got == STORY_OK) == (why == 0),
               "StoryCheck, %s: a reason only when refused or risky", c.what);
     }
+    // health 0 asks with the owner's warning as it is (2026-12-03); health 101 is refused with the 0-100 range
+    StoryCheck(SF_HEALTH, 0, adult, &why);
+    CHECK(why && !wcscmp(why, L"A health of 0 is how the game marks someone who has died. Setting it may make this "
+                              L"family member die, or the game may behave unpredictably. Set health to 0 anyway?"),
+          "health 0's warning is not the owner's words");
+    StoryCheck(SF_HEALTH, 101, adult, &why);
+    CHECK(why && !wcscmp(why, L"Health is a number from 0 to 100."), "health 101's reason is not the 0-100 range");
     // the widest age, in age units plus a day's catch-up, stays inside the age field
     CHECK(kMaxAgeYears * 20 + 144 < 0x7FFFFFFFLL, "the widest age overflows the age field");
     CHECK(StoryNumber(L"") == -1 && StoryNumber(L"   ") == -1, "a blank box is not 'keep'");
@@ -493,7 +500,7 @@ def test_no_vf1fun_window_blocks_copy_and_paste():
 
 @SKIP_WITHOUT_TOOLCHAIN
 def test_story_cheat_upgrades_values_keep_the_games_ranges_and_ask_before_risks(harness_exe):
-    """Story / Cheat Upgrades' Set exact values: health 1-100 (0 is the game's mark of a death, refused), happiness
+    """Story / Cheat Upgrades' Set exact values: health 0-100 (0, the game's mark of a death, asks Yes / No first), happiness
     and energy 0-100, Fed 0-99 (hunger 1-100), age 0 to 100,000,000 years; a grown-up made a child, a child made
     older than 18 and an age past the game's oldest ask "at your own risk" first."""
     assert "story:" in run_case(harness_exe, "story")
@@ -516,7 +523,7 @@ def test_story_page_links_to_the_existing_pages_and_writes_only_the_villager_che
     writes = [line.strip() for line in page.splitlines() if line.strip().startswith("if (value[SF_")]
     assert writes == [
         "if (value[SF_AGE] >= 0) *(int *)(Villager(who) + 0x2A34) = (int)(value[SF_AGE] * 20);",
-        "if (value[SF_HEALTH] >= 0) *Stat(who, STAT_HEALTH) = (int)value[SF_HEALTH];",
+        "if (value[SF_HEALTH] >= 0) StorySetHealth(Stat(who, 0), (int)value[SF_HEALTH], kStoryCauseUnknown);",
         "if (value[SF_HAPPY] >= 0) *Stat(who, STAT_HAPPINESS) = (int)value[SF_HAPPY];",
         "if (value[SF_ENERGY] >= 0) *Stat(who, STAT_ENERGY) = (int)value[SF_ENERGY];",
         "if (value[SF_FED] >= 0) *Stat(who, STAT_HUNGER) = 100 - (int)value[SF_FED];",
@@ -562,3 +569,26 @@ def test_owned_upgrades_is_a_button_on_the_story_page_and_its_text_is_translated
     assert "MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2" in owned
     for call in ("MoneyAdjust", "FireEvent", "LogFamilyEvent"):
         assert call not in owned, call
+
+def test_story_health_zero_asks_yes_no_first_and_no_writes_nothing():
+    """The owner (2026-12-03): health may be set to 0, after a Yes / No warning that death or unpredictable behaviour
+    may follow. No (the default) returns before anything is written, the other boxes too; Yes writes health through
+    the game's own CVillagerState::SetHealth (0x48F820) and adds no death code of its own."""
+    page = (ROOT / "native" / "vf1fun" / "story_page.inc").read_text(encoding="utf-8")
+    assert "{ 0, 100 },            // health" in page
+    assert 'TR_N(L"Health (0-100):")' in page and "Health (1-100)" not in page
+    assert ('"A health of 0 is how the game marks someone who has died. Setting it may make this family "\n'
+            '                  L"member die, or the game may behave unpredictably. Set health to 0 anyway?"') in page
+    ask = page.split("static bool StoryHealthZero(", 1)[1].split("\n}\n", 1)[0]
+    assert "MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES" in ask
+    assert "(StorySetHealthFn)0x48F820" in page and "kStoryCauseUnknown = -1" in page
+    body = page.split("static void SetStoryValues(HWND dlg) {", 1)[1].split("\n}\n", 1)[0]
+    ask_line = ("if (verdict == STORY_RISK && !(f == SF_HEALTH ? StoryHealthZero(dlg, why) : StoryRisk(dlg, why))) "
+                "return;")
+    assert ask_line in body
+    # every question comes before the first write: No leaves every field as it was
+    first_write = body.index("if (value[SF_AGE] >= 0)")
+    assert body.index(ask_line) < body.index("if (!Confirm(dlg, ask)) return;") < first_write
+    # no death code of its own: only the game's setter writes health
+    for call in ("ReportDeath", "0x481CF0", "0x423E10", "STAT_HEALTH) ="):
+        assert call not in page, call

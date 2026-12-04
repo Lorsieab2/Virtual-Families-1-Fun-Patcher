@@ -223,7 +223,7 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
     # Story / Cheat Upgrades' reasons and risks are translated where they are made (TR, not a TR_N table)
     story = source("story_page.inc")
     check = story[story.index("static int StoryCheck("):story.index("static long long StoryNumber(")]
-    assert "TR_N(" not in check and check.count("*why = TR(L") == 9
+    assert "TR_N(" not in check and check.count("*why = TR(L") == 10   # health 0's warning (2026-12-03)
     assert "Message(dlg, why)" in story
     # Owned Upgrades: the Special Upgrades' names (a TR_N table) are translated where they are shown; the game's own
     # Home Improvement and Anti-spam Software names are the game's text

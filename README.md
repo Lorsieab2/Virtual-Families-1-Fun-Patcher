@@ -80,7 +80,8 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
     through the Upgrades menu's own button (same setting, price and questions;
     greyed out when that page is off). Free upgrades are Free and Guaranteed Cheats.
   - **Set exact values** for one family member: age (0 to 100,000,000 years),
-    health (1-100; 0 is how the game marks a death, so it is refused), happiness
+    health (0-100; 0 is how the game marks a death, so it asks Yes / No first:
+    the family member may die, or the game may behave unpredictably), happiness
     and energy (0-100) and Fed (0-99). A blank box keeps the value. A grown-up made
     a child, a child made older than 18 (Set Age to 18 makes them exactly 18) or an
     age past the game's oldest (75, or 150 with Older Villager Mortality Curve) asks
