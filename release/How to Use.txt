@@ -351,17 +351,19 @@ How to patch
 7. Review the patch checkboxes. Every patch says what it does under its
    name; a patch that needs another one says so in bold. The preset
    buttons tick a whole set at once:
-     Select All Patches    every patch except the Experimental ones and
-                           the Difficulty Sliders.
+     Select All Patches    every patch except the Experimental ones, the
+                           Difficulty Sliders and Learning Skills Never
+                           Fails.
      Default Patches       the defaults: every patch except Cheat Upgrades,
-                           Flea Market, Free and Guaranteed Cheats, Skin
-                           Tones, Sharp Full Screen Picture (4K
-                           Filter), Use Unicode Font, Up to 28 Children,
-                           Content Filters, Content Notes and
-                           the Difficulty Sliders.
+                           Flea Market, Free and Guaranteed Cheats,
+                           Learning Skills Never Fails, Skin Tones, Sharp
+                           Full Screen Picture (4K Filter), Use Unicode
+                           Font, Up to 28 Children, Every Random Event Can
+                           Happen, More Events, Content Filters, Content
+                           Notes and the eleven Difficulty Sliders.
      Owner's Defaults      the patcher owner's own choice: every patch except
-                           Up to 28 Children, Content Filters and Use
-                           Unicode Font
+                           Up to 28 Children, Content Filters, Learning
+                           Skills Never Fails and Use Unicode Font
                            (Render Unicode with In-Game Fonts is on), with
                            every Difficulty Slider ticked: 2x Prices, 2x
                            Sickness Speed, 2x Food Eaten, 0.5x Salary
