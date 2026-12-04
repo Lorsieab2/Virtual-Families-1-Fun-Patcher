@@ -538,6 +538,7 @@
       "guide": [
         "Ticks the recommended set: what a fresh install starts with.",
         "Every patch except Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, Sharp Full Screen Picture (4K Filter), the Difficulty Sliders and the Experimental Up to 28 Children.",
+        "Also off: Skin Tones, Use Unicode Font, Learning Skills Never Fails, Every Random Event Can Happen, More Events, Content Filters and Content Notes.",
         "Click Enable/Disable Patches afterwards to apply it."
       ]
     },
@@ -547,7 +548,7 @@
       "guide": [
         "Get ready to backup saves and double-collect collectibles a lot. I hope you have a good understanding of the game's mechanics. You will need them to survive. -Lorsieab2, the Creator of the Patcher",
         "Ticks the patcher owner's own choice: every patch except Up to 28 Children and Use Unicode Font (Render Unicode with In-Game Fonts is ticked instead).",
-        "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats, so every cheat is on and every paid item is free.",
+        "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats, so every cheat is on and every paid item is free. Content Filters stays off.",
         "It ticks every Difficulty Slider too: 2x prices, sickness and food eaten, half salaries, a 1% bank rate, Random Events 4x as often, the rest 1x. Learning Skills Never Fails stays off.",
         "Click Enable/Disable Patches afterwards to apply it."
       ],
