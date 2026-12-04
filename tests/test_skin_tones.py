@@ -517,3 +517,32 @@ def test_another_familys_file_is_not_used(built):
     w.fs.files[w.fs.key(st_save(w, 1))] = b"another save"
     assert w.load() == 1 and w.status()["lastLoad"] == 4      # foreign and another family: random tones afresh
     assert other is not None
+
+
+def test_every_tone_path_reads_the_newest_shipped_masks():
+    """The owner (2026-12-04): "Use the newest masks for everything even picture studio". The DLL reads only "Skin
+    Masks\\<sheet>" beside itself (the installed payload/SkinMasks); the preview, Picture Studio and the Picture Maker
+    read payload/SkinMasks through vf1_skin_art (MASKS, read_mask). No patcher module reads a workbench or an older
+    painted layer: only tools/vf1_skin_masks.py, which makes the masks, does."""
+    cpp = (ROOT / "native" / "vf1skin" / "vf1skin.cpp").read_text(encoding="utf-8")
+    assert 'Append(path, MAX_PATH, Folder, L"Skin Masks\\\\", info.file);' in cpp
+    import vf1_skin_art as art
+    assert art.MASKS == ROOT / "patcher" / "payload" / "SkinMasks"
+    for path in sorted((ROOT / "patcher").glob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        assert "Skin Tones Workbench" not in text and "SKIN_WORKBENCH" not in text and "Skin mask.png" not in text,             path.name
+        if path.name != "vf1_skin_art.py":
+            assert "SkinMasks" not in text and "read_mask(" not in text.replace("skin.read_mask(", ""), path.name
+
+
+def test_the_birth_record_names_the_babys_skin_tone():
+    """The Virtual Villagers patcher's Birth record line "Skin tone: <tone>" (its BIRTH_LINE): vf1logs.dll asks
+    vf1skin.dll (already loaded by vf1fun when Skin Tones is on; never loaded by vf1logs) for the newborn's tone,
+    rolled at the conception, and writes it under the child's Body line; nothing when Skin Tones is not in the game."""
+    logs = (ROOT / "native" / "vf1logs" / "vf1logs.cpp").read_text(encoding="utf-8")
+    assert 'GetModuleHandleW(L"vf1skin.dll")' in logs and '"VF1Skin_Get"' in logs and "LoadLibrary" not in logs
+    body = logs[logs.index("static void OnBirths(int mother) {"):]
+    assert body.index('.S("    Body: ").I(c.body).NL();') < body.index(
+        'if (int tone = BabySkinTone(born[i])) Field(t, "    ", "Skin tone", SkinToneName(tone));') < body.index(
+        't.S("  Mother: ")')
+    assert '"Default/Base Game"' in logs and "Game's own" not in logs
