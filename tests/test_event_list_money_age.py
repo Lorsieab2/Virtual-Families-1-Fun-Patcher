@@ -9,6 +9,9 @@ vf1fun.dll's) in unicorn (tests/kids_emu.py), before and after:
 * "SET MONEY" WAS INEXACT AT A LARGE BALANCE. Money is a float (CMoney +0 at 0x50C60C); the Set button did
   MoneyAdjust(target - money), and at $4,000,000,000 the difference itself is rounded (a float's step there is 256):
   "Set money to 123456" gave $123,392. It now writes the amount with the game's own CMoney::Set (0x422640).
+* WITH CLAMP MAX MONEY AND FOOD INSTALLED, A TYPED AMOUNT ABOVE THE MAXIMUM IS SET TO THE MAXIMUM and says so (the
+  owner, 2026-12-04); without it, it is refused as before. Custom Events' money and food never pass the maximum or
+  wrap with it.
 * "SET AGE TO 18" ASKS, naming the person and the change (the owner, 2026-12-03).
 
 A small harness DLL that includes native/vf1fun/vf1fun.cpp (native/build.bat's settings) exports the pieces; the
@@ -53,6 +56,10 @@ extern "C" __declspec(dllexport) int __cdecl T_IdMax() { return ID_ADDMAX; }
 extern "C" __declspec(dllexport) int __cdecl T_IdZero() { return ID_MONEY0; }
 extern "C" __declspec(dllexport) void __cdecl T_Villager(int id) { VillagerCheatsProc((HWND)0x77, WM_COMMAND, id, 0); }
 extern "C" __declspec(dllexport) int __cdecl T_IdAge18() { return ID_VC_AGE18; }
+extern "C" __declspec(dllexport) void __cdecl T_Clamp(int on) { gClampResources = on != 0; }
+extern "C" __declspec(dllexport) int __cdecl T_IdFoodSet() { return ID_FOOD_SET; }
+extern "C" __declspec(dllexport) void __cdecl T_Ce(int code, int amount) {
+    gCeSeed = 1; CeEffect x = { code, amount, amount, 0 }; CeApply(x, -1); }
 '''
 
 
@@ -343,3 +350,84 @@ def test_set_age_to_18_with_no_one_picked_asks_nothing_and_changes_no_one(emu):
     emu.call(emu.dll_export("T_Villager"), (emu.call(emu.dll_export("T_IdAge18")),))
     assert len(emu.boxes) == 1 and "Pick one villager" in emu.boxes[0]
     assert emu.r32(v + 0x2A34) == 41 * 20
+
+
+# ---- Clamp Max Money and Food: typed amounts above the maximum
+FOOD = 0x50C550
+
+
+def food(e):
+    return e.rs32(FOOD)
+
+
+def set_food(e, n):
+    e.w32(FOOD, n & 0xFFFFFFFF)
+
+
+def test_the_typed_amounts_clamp_only_with_the_patch():
+    assert "bool capped = target > kMaxMoney && ClampResourcesOn();" in CPP
+    assert "bool capped = target > kMaxFood && ClampResourcesOn();" in CPP
+    assert 'TR_N(L"Your money was set to the maximum, $4,000,000,000 (capped at the maximum).")' in CPP
+    assert 'TR_N(L"Your food was set to the maximum, 2,147,483,647 (capped at the maximum).")' in CPP
+
+
+@pytest.mark.parametrize("typed", ["9999999999", "4000000001", "1e30"])
+def test_set_money_above_the_maximum_is_the_maximum_with_the_patch(emu, typed):
+    emu.call(emu.dll_export("T_Clamp"), (1,))
+    set_money(emu, 5000)
+    emu.edit = typed
+    emu.call(emu.dll_export("T_Cheat"), (emu.call(emu.dll_export("T_IdSet")),))
+    assert money(emu) == 4_000_000_000.0                         # exactly: 4e9 is a float
+    assert emu.boxes == ["Your money was set to the maximum, $4,000,000,000 (capped at the maximum)."]
+
+
+@pytest.mark.parametrize("typed", ["2147483648", "99999999999", "999999999999999999"])   # past int64 the CRT sets errno: not emulated
+def test_set_food_above_the_maximum_is_the_maximum_with_the_patch(emu, typed):
+    emu.call(emu.dll_export("T_Clamp"), (1,))
+    set_food(emu, 50)
+    emu.edit = typed
+    emu.call(emu.dll_export("T_Cheat"), (emu.call(emu.dll_export("T_IdFoodSet")),))
+    assert food(emu) == 2_147_483_647
+    assert emu.boxes == ["Your food was set to the maximum, 2,147,483,647 (capped at the maximum)."]
+
+
+def test_without_the_patch_an_amount_above_the_maximum_is_refused(emu):
+    emu.call(emu.dll_export("T_Clamp"), (0,))
+    set_money(emu, 5000)
+    set_food(emu, 50)
+    emu.edit = "9999999999"
+    emu.call(emu.dll_export("T_Cheat"), (emu.call(emu.dll_export("T_IdSet")),))
+    emu.edit = "2147483648"
+    emu.call(emu.dll_export("T_Cheat"), (emu.call(emu.dll_export("T_IdFoodSet")),))
+    assert money(emu) == 5000.0 and food(emu) == 50
+    assert emu.boxes == ["Enter an amount from 0 to 4,000,000,000.", "Enter an amount of food from 0 to 2,147,483,647."]
+
+
+def test_the_maximum_itself_and_below_never_show_the_note(emu):
+    emu.call(emu.dll_export("T_Clamp"), (1,))
+    emu.edit = "4000000000"
+    emu.call(emu.dll_export("T_Cheat"), (emu.call(emu.dll_export("T_IdSet")),))
+    emu.edit = "2147483647"
+    emu.call(emu.dll_export("T_Cheat"), (emu.call(emu.dll_export("T_IdFoodSet")),))
+    assert money(emu) == 4e9 and food(emu) == 2_147_483_647 and emu.boxes == []
+
+
+def test_custom_events_money_and_food_stop_at_the_maximum_with_the_patch(emu):
+    emu.call(emu.dll_export("T_Clamp"), (1,))
+    set_money(emu, 3_999_999_744)
+    emu.call(emu.dll_export("T_Ce"), (1, 1_000_000))               # CE_MONEY +1,000,000
+    assert money(emu) == 4e9
+    set_food(emu, 2_147_400_000)
+    emu.call(emu.dll_export("T_Ce"), (2, 100_000))                 # CE_FOOD +100,000
+    assert food(emu) == 2_147_483_647
+
+
+def test_custom_events_food_still_wraps_without_the_patch(emu):
+    """Today's behaviour, kept without the patch: CFoodStore::Adjust only keeps food from going below 0."""
+    emu.call(emu.dll_export("T_Clamp"), (0,))
+    set_food(emu, 2_147_400_000)
+    emu.call(emu.dll_export("T_Ce"), (2, 100_000))
+    assert food(emu) < 0
+    set_money(emu, 3_999_999_744)
+    emu.call(emu.dll_export("T_Ce"), (1, 1_000_000))
+    assert money(emu) > 4e9

@@ -262,8 +262,9 @@ static void CeApplyToVillager(const CeEffect &x, int i) {
 
 static void CeApply(const CeEffect &x, int person) {
     switch (x.code) {
-    case CE_MONEY: MoneyAdjust(Money, (float)CeAmount(x), false); return;
-    case CE_FOOD: FoodAdjust(Food, CeAmount(x)); return;
+    // Clamp Max Money and Food (features.inc): never past the maximum, never wrapped (the owner, 2026-12-04)
+    case CE_MONEY: MoneyAdjust(Money, (float)CeAmount(x), false); if (gClampResources) ClampResources(); return;
+    case CE_FOOD: if (gClampResources) AddFoodSaturating(CeAmount(x)); else FoodAdjust(Food, CeAmount(x)); return;
     case CE_FOOD_SET: FoodAdjust(Food, x.a - *Food); return;
     case CE_HOUSE_MESS:
         for (int k = 0; k < x.a && k < 15; ++k) {

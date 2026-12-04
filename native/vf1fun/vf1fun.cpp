@@ -332,6 +332,9 @@ static void AddFoodSaturating(int amount) {  // never wraps past the maximum
 // step is 256 near 4,000,000,000): "Set money to 123456" from $4,000,000,000 gave $123,392. The typed amount is
 // rounded to a float once, here: exact up to 16,777,216, and the nearest float above that, as the game stores it.
 static void SetMoneyTo(double target) { MoneySet(Money, (float)target); }
+// The owner (2026-12-04): with Clamp Max Money and Food installed, a typed amount above the maximum is set to the
+// maximum (and says so) instead of being refused; without it, such an amount is refused as before.
+static bool ClampResourcesOn();  // features.inc
 
 static void RefreshCheats(HWND dlg) {
     wchar_t s[128];
@@ -406,9 +409,12 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             wchar_t s[64];
             GetDlgItemTextW(dlg, ID_SET_EDIT, s, 64);
             double target = _wtof(s);
+            bool capped = target > kMaxMoney && ClampResourcesOn();
+            if (capped) target = kMaxMoney;
             if (target < 0 || target > kMaxMoney) { Message(dlg, TR_N(L"Enter an amount from 0 to 4,000,000,000.")); break; }
             SetMoneyTo(target);
             RefreshCheats(dlg);
+            if (capped) Message(dlg, TR_N(L"Your money was set to the maximum, $4,000,000,000 (capped at the maximum)."));
         } else if (id == ID_RATE) {
             wchar_t s[64];
             GetDlgItemTextW(dlg, ID_RATE_EDIT, s, 64);
@@ -419,10 +425,13 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         } else if (id == ID_FOOD_SET) {
             wchar_t s[64];
             GetDlgItemTextW(dlg, ID_FOOD_EDIT, s, 64);
-            long long target = _wtoi64(s);
+            long long target = _wtoi64(s);   // past the int64 range it gives the int64 maximum: still above
+            bool capped = target > kMaxFood && ClampResourcesOn();
+            if (capped) target = kMaxFood;
             if (target < 0 || target > kMaxFood) { Message(dlg, TR_N(L"Enter an amount of food from 0 to 2,147,483,647.")); break; }
             AddFoodSaturating((int)(target - *Food));
             RefreshCheats(dlg);
+            if (capped) Message(dlg, TR_N(L"Your food was set to the maximum, 2,147,483,647 (capped at the maximum)."));
         } else if (id == IDCANCEL || id == IDOK) {
             EndDialog(dlg, 0);
         }
