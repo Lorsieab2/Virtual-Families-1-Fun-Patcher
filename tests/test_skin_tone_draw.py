@@ -8,7 +8,8 @@ installed through its own VF1Skin_Startup (tests/skin_emu.py). The masks are the
 Needs, or the test skips (nothing of the game or of the workbench is in the repository):
   VF1_VANILLA_DIR      a copy of the vanilla game (only read);
   VF1_SKIN_WORKBENCH   (only for the masks' freshness) the Skin Tones workbench's VF1 folder (only read): its
-                       layers\\<sheet>\\Skin mask.png are what the shipped masks are made from.
+                       layers\\<sheet>\\Skin mask.png, fixed by tools/skin_masks_from_descriptions.py, are what the
+                       shipped masks are made from (docs/skin-tones/fixing-masks-from-descriptions.md).
   VVFP_SKIN_SRC        (optional) the Virtual Villagers Fun Patcher's src folder (only read): its vv_skin_tone_art.py
                        is the recolour patcher/vf1_skin_art.py copies; the two are compared on real VF1 rows.
   VF1_SKIN_PICTURES    (optional) a folder: a toned family drawn by the game's own blitter is saved there.
@@ -190,14 +191,18 @@ def test_the_pins_are_the_vanilla_bytes_and_the_header_is_fresh(vanilla_dir):
     assert S.render_header(S.validate(data)) == S.HEADER.read_text()
 
 
-def test_the_shipped_masks_are_shape_only_and_fresh(vanilla_dir, workbench):
+def test_the_shipped_masks_are_shape_only_and_fresh(vanilla_dir, workbench, tmp_path):
     """Each mask is a 1-bit black-and-white picture (no game pixel can be in it), made from the workbench's mask for
-    the vanilla sheet it names; the held baby is the only skin of carrying.png."""
+    the vanilla sheet it names after the owner's descriptions fix it (steps 2 and 3 of
+    docs/skin-tones/fixing-masks-from-descriptions.md); the held baby is the only skin of carrying.png."""
     pytest.importorskip("numpy")
     pytest.importorskip("PIL.Image")
     import json
+    import skin_masks_from_descriptions as D
     import vf1_skin_masks as M
-    files = M.build(workbench, vanilla_dir / "Images")
+    fixed = tmp_path / "fixed"
+    D.run("VF1", workbench, vanilla_dir / "Images", fixed)
+    files = M.build(fixed, vanilla_dir / "Images")
     for name, data in files.items():
         target = M.HEADER if name == "skin_masks.h" else M.OUT / name
         assert target.read_bytes() == data, f"{name}: run tools/vf1_skin_masks.py --write"
@@ -266,7 +271,7 @@ def test_the_house_default_is_the_games_own_and_a_tone_recolours_head_and_body(v
     emu.name(0, "Bob")
     stock = emu.draw_house()                             # before the DLL is installed: the game's own draw
     assert emu.install() == 1
-    assert 1 <= emu.get_tone(0)[0] <= 10                   # a newcomer: a random tone, which is also the birth tone
+    assert emu.get_tone(0)[0] in (15, *range(1, 11))       # a newcomer: a random tone of the eleven, also the birth tone
     assert emu.get_tone(0)[0] == emu.get_tone(0)[1]
     assert emu.set_tone(0, 15) == 1                       # Default: exactly the game's own draw
     plain = emu.draw_house()

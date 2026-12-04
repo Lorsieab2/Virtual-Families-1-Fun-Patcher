@@ -1,0 +1,1357 @@
+#!/usr/bin/env python3
+r"""Skin Tones for Virtual Families 1 and 2: fix the workbench's skin masks from the owner's outfit and head
+descriptions (docs/skin-tones/outfit-and-head-descriptions.md), the same file in both VF patchers.
+
+    skin_masks_from_descriptions.py --game VF1 --workbench "<the workbench's VF1 folder>"
+        --images "<vanilla game>\Images" --out "<a new folder>"
+
+Reads, never writes: the workbench's layers\<sheet>\Skin mask.png (white; its ALPHA is the skin) and the game's
+sheets.  Writes a fixed copy of each mask, in the same form, to <out>\layers\<sheet>\Skin mask.png (every other
+layer file is copied as it is), so the patcher's own mask tool (VF1 tools/vf1_skin_masks.py, VF2
+runtime/tools/vf2_skin_masks_from_workbench.py) builds the shipped masks from <out> exactly as it does from the
+workbench.  Also writes <out>\changes.json (every changed cell) and <out>\review list.txt (pixels left alone for
+the owner to decide).
+
+THE RULES (docs/skin-tones/fixing-masks-from-descriptions.md has them in plain words; RULES below maps each outfit or
+head the owner described to them):
+  * Bodies (bodies00, actions00, sit00 and that sex's column of highrez_bodies_final2): an outfit is a row; a pose
+    is a column, and every outfit has the same body in the same pose.  ANATOMY: at each pixel of a pose, the share of
+    the OTHER outfits whose mask is skin there.  Hands and the neck are skin in nearly all of them; the torso is
+    cloth in nearly all of them (the owner: no one in VF is bare-chested).
+      - HANDS_NECK: the upper body's skin is only the hands and the neck (anatomy core grown into this outfit's own
+        skin colours); sleeves and shirt stop being skin.  ADD_HANDS: the same, only adding, for a mask that missed
+        the hands.
+      - TORSO_CLOTH: upper-body pixels almost never skin in other outfits are cloth.  PRINTS: small skin-coloured
+        pieces where other outfits are cloth are prints; larger pieces are listed.  SOCKS: skin below white socks is
+        a shoe.  SKIRT_CLOTH: lower-body skin that does not match the other outfits' skin there is cloth (sit sheets:
+        listed instead).  FLAG_TORSO: listed, unchanged.  KEEP: the mask already matches the description.
+      - Outfits the owner did not list: only tiny prints on the upper body are removed; larger pieces are listed.
+  * Heads (heads00/10 and that sex's columns of bigheads00/10, young and old the same row): GROW_FACE adds skin where
+    the owner named bare forehead, inside the face envelope of the other heads; GROW_SCALP adds a bald or shaved
+    scalp in the top of the head.  Both grow only into the head's own skin material, never into grey, white, dark,
+    or more coloured pixels (hair, eyes, brows, glasses, sticks).  The patcher's eye-white rule runs again after.
+  * The carried baby (carrying.png row 0, cell 3): GROW_FACE on the face only; the swaddling stays cloth.
+  Every change is only ADD or REMOVE of whole pixels; a pixel left alone keeps its mask value exactly (soft edges
+  too).  Nothing outside the sheets' own opaque pixels is ever added.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+import warnings
+from collections import deque
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import skin_mask_rules as R  # noqa: E402  (the patcher's own head rules, beside this script)
+
+Image.MAX_IMAGE_PIXELS = None
+
+ANCHOR_DE = 0.08        # a hand seed: within this OKLab distance of the other outfits' skin at that very spot
+NECK_SHARE = 0.2        # HANDS_NECK keeps the mask's own skin in the top fifth of the figure (the neck) ...
+NECK_KEEP = 0.3         # ... where at least this share of the other outfits is skin
+ADD_HANDS_HAS = 0.3     # ADD_HANDS only where the mask has under this share of the hands and neck
+HAND_STEPS = 8          # HANDS_NECK: growth steps from the hand seeds
+CORE_SHARE = 0.6        # hands and neck: skin in at least this share of the other outfits
+RARE_SHARE = 0.12       # the torso and other always-cloth places: skin in under this share of the other outfits
+PRINT_MAX = 12          # a rare-place piece of skin this small (pixels) is a print, larger ones are listed
+PRINT_MAX_LISTED = 400  # on an outfit whose cloth the owner described, pieces up to this size are prints
+TORSO_SHARE = 0.08      # TORSO_CLOTH: an upper-body pixel skin in under this share of the other outfits is cloth
+RARE_PART = 0.8         # a piece is a rare-place piece when this share of it is in rare places
+GROW_DE = 0.035         # GROW_FACE: OKLab distance to a skin colour of the head at about the same lightness
+GROW_LIGHTER = 0.14     # ... a highlight may be this much lighter than the head's skin, on the same hue
+GROW_HUE = 14.0         # ... within this many degrees of the head's skin hue
+GROW_MIN_C = 0.035      # ... and at least this chroma (grey and white hair, eye whites never)
+GROW_C_OVER = 0.01      # ... and no more chroma than the head's own skin (+ this): brows, orange and blond hair never
+GROW_MIN_L = 0.5        # ... and never darker than this (dark hair, brows, pupils)
+GROW_STEPS = 12         # ... reaching at most this many pixels from the skin it starts from
+SCALP_SHARE = 0.6       # GROW_SCALP: only in the top 60% of the head
+ENVELOPE = 0.3          # GROW_FACE: only where at least this share of the other heads (same sheet, same turn) is skin
+FACE_LIGHT = 0.8        # ... on a head whose forehead the owner named, light skin (this lightness) grows outside it too
+GARMENT_BIN = 0.025     # GARMENTS: an outfit's colours, binned by this OKLab step in L, a and b
+GARMENT_CLOTH = 0.7     # ... a colour this outfit leaves untoned in at least this share of its pixels is its cloth
+OWN_BIN = 0.015         # ... the outfit's own hand and neck colours, binned this finely (and one bin around)
+TORSO_CORE = 0.03       # ... the torso: upper-body places almost no other outfit shows as skin ...
+TORSO_AWAY = 4          # ... at least this many pixels from where 20% of the others are skin (arms, neck)
+GARMENT_SKIN = 0.6      # ... a colour this outfit tones in at least this share of its pixels is its skin
+FOOT_PIECE = 4          # ... a foot piece this small (pixels) must touch the skin
+FEET_SHARE = 0.15       # ... the feet: the lowest share of the figure
+GARMENT_ROUNDS = 8      # ... repeated until a round changes nothing (at most this many rounds)
+FEATURE_DARK = 0.3      # FEATURES: a head's skin pixel this much darker than its skin's median is a brow, lash or pupil
+LIP_HUE = 18.0          # ... lips: at least this many degrees redder than the skin's hue ...
+LIP_C = 1.4             # ... at least this many times its chroma, and darker than its median
+IRIS_C = 0.06           # ... irises: blue, green or violet (hue IRIS_HUE) and at least this chroma
+EYE_WHITE_L = 0.85      # ... an eye white beside a brown iris: lighter than this, chroma under RING_C
+EYE_DARK = 0.12         # ... a brown iris: this much darker than the skin's median lightness, touching the white
+IRIS_HUE = (180.0, 330.0)
+RING_L = 0.78           # EYE_RING: the pale skin around the eyes: lighter than this, on the skin's hue (RING_HUE) ...
+RING_C = 0.02           # ... with more than this chroma (the eye-white rule's PATH_WHITE_C: eye whites have less) and no
+                        # more than the skin's own
+RING_HUE = 15.0
+RING_STEPS = 3          # ... reaching at most this many pixels from the skin
+LIMB_SHARE = 0.3        # ... and the lit side where this share of the other outfits are skin, of that very colour
+SHADE_HUE = 8.0         # ... the shading of an arm or hand: within this many degrees of the skin's hue ...
+SHADE_RATIO = 0.02      # ... its chroma / lightness within this of the skin's (shading darkens and dulls together)
+SHADE_MIN_L = 0.4       # ... and not darker than this (outlines)
+LIMB_STEPS = 4          # LIMBS: growth steps along an arm or leg into the outfit's own skin colours
+FINGER_SHARE = 0.02     # FINGERS: at least this share of the other outfits are skin there (one in fifty)
+FINGER_NEAR = 3         # ... and within this many pixels of the skin (a crease in a sleeve far from any hand is cloth)
+HOLE_MAX = 12           # HOLES: an untoned piece this small, enclosed by skin, on the skin's hue, is skin (shading)
+HOLE_C_OVER = 1.6       # ... and no more than this many times the skin's chroma (a shadow is a little richer)
+FACE_HOLE_MAX = 40      # FACE_HOLES: an untoned piece of a face this small, enclosed, touching no feature, is skin
+SPECK_MAX = 3           # ... a toned speck is a piece of fewer pixels than this
+ISLAND_DE = 0.06        # CLOTH ISLANDS: an enclosed toned piece this close in colour to the cloth around it is cloth
+SWEEP_SIDES = 6         # SWEEP: a pixel whose 8 neighbours are this many the other way follows them (twice, as in VV)
+
+# sheet: (columns, rows, kind); kind "body" (pose columns), "head", "baby"
+LAYOUT = {
+    "male_bodies00": (32, 50, "body"), "female_bodies00": (32, 50, "body"),
+    "male_actions00": (15, 50, "body"), "female_actions00": (15, 50, "body"),
+    "male_sit00": (9, 50, "body"), "female_sit00": (9, 50, "body"),
+    "highrez_bodies_final2": (2, 50, "body"),
+    "male_heads00": (12, 50, "head"), "male_heads10": (12, 50, "head"),
+    "female_heads00": (12, 50, "head"), "female_heads10": (12, 50, "head"),
+    "bigheads00": (6, 50, "head"), "bigheads10": (6, 50, "head"),
+    "carrying": (13, 6, "baby"),       # square cells: VF1's sheet is 6 rows, VF2's 7 (cell() uses the width)
+}
+
+
+def sheet_columns(sheet: str, sex: str) -> list[int]:
+    """The columns of `sheet` that draw `sex` ("m" or "f")."""
+    cols = LAYOUT[sheet][0]
+    if sheet.startswith(("male_", "female_")):
+        return list(range(cols)) if sheet.startswith(sex == "m" and "male_" or "female_") else []
+    if sheet == "highrez_bodies_final2":
+        return [0] if sex == "m" else [1]
+    if sheet.startswith("bigheads"):
+        return [0, 1, 2] if sex == "m" else [3, 4, 5]
+    return []
+
+
+BODY_SHEETS = ("bodies00", "actions00", "sit00")
+HEAD_SHEETS = ("heads00", "heads10")
+
+
+def body_sheets(sex: str) -> list[str]:
+    s = "male_" if sex == "m" else "female_"
+    return [s + b for b in BODY_SHEETS] + ["highrez_bodies_final2"]
+
+
+def head_sheets(sex: str) -> list[str]:
+    s = "male_" if sex == "m" else "female_"
+    return [s + h for h in HEAD_SHEETS] + ["bigheads00", "bigheads10"]
+
+
+# ---- the rules: (sex, row) -> what the owner's description means.  Rows the owner did not list keep only the
+# global torso rule (PRINTS at the small size).
+RULES = {
+    "VF1": {
+        "bodies": {
+            ("m", 0): (("KEEP",), "brown overalls and shirt, no shoes: the bare feet are skin (the mask has them)"),
+            ("m", 18): (("HANDS_NECK",), "peach-pink shirt: cloth, per the no-bare-chest rule"),
+            ("m", 30): (("TORSO_CLOTH", "SOCKS"), "Hawaiian shirt, tan pants, white socks: leg, neck and arms skin; shirt prints are cloth"),
+            ("m", 39): (("HANDS_NECK",), "cream long-sleeved sweater with brown lines"),
+            ("m", 43): (("HANDS_NECK",), "pale yellow shirt, orange vest, long brown pants"),
+            ("m", 45): (("TORSO_CLOTH", "SOCKS"), "light camo shirt, cream pants, white socks: like man 30"),
+            ("f", 3): (("FLAG_TORSO",), "orange-yellow sleeveless dress: arms and legs skin; the peach above the dress is not settled"),
+            ("f", 10): (("FLAG_TORSO",), "orange shoulderless top (shoulders skin), green skirt: the shoulders' edge with the chest is not settled"),
+            ("f", 16): (("ADD_HANDS", "PRINTS", "TORSO_CLOTH", "SKIRT_CLOTH", "LONG_SKIRT"), "red bell-sleeved top, red and tan patterned long skirt, ballet flats"),
+            ("f", 24): (("PRINTS", "TORSO_CLOTH", "SKIRT_CLOTH"), "orange top, peach skirt (cloth), long boots"),
+            ("f", 28): (("FLAG_TORSO",), "sleeveless yellow top with an orange flower, orange bracelets, orange pants"),
+            ("f", 29): (("PRINTS", "SKIRT_CLOTH", "FLAG_TORSO"), "white and yellow floral dress"),
+            ("f", 48): (("PRINTS", "TORSO_CLOTH", "SOCKS"), "orange shirt, yellow shorts, short socks and shoes"),
+        },
+        "heads": {
+            ("m", 24): ("GROW_FACE", "short hair, a small bit of forehead shows (skin)"),
+            ("m", 27): ("GROW_FACE", "short hair, more forehead shows than man 24"),
+            ("m", 47): ("GROW_SCALP", "all bald (whole scalp is skin)"),
+            ("m", 48): ("GROW_SCALP", "mohawk with shaved sides (the shaved sides are skin)"),
+            ("f", 0): ("GROW_FACE", "hair pulled back into a bun; everything in front of the bun is forehead (skin)"),
+            ("f", 8): ("GROW_FACE", "bun, forehead skin, pink chopsticks keep their colour"),
+            ("f", 38): ("GROW_FACE", "short orange hair in a bun; below the sloping hairline is skin"),
+            ("f", 47): ("GROW_FACE", "as woman 38, bright yellow blonde"),
+        },
+        "baby": ("GROW_FACE", "the carried baby: only the face (and any bare hands) is skin"),
+    },
+    "VF2": {
+        "bodies": {
+            ("m", 2): (("KEEP",), "brown T-shirt, camo cargo shorts, sandals: lower legs and feet skin (the mask has them)"),
+            ("m", 24): (("KEEP",), "mustard hooded jacket, olive shorts, white socks: lower legs skin (the mask has them)"),
+            ("m", 34): (("KEEP",), "white T-shirt, the blue is a collar (cloth; the mask leaves it out)"),
+            ("m", 38): (("KEEP",), "white jumpsuit, open collar: some chest skin (the mask has it)"),
+            ("m", 49): (("HANDS_NECK",), "white suit, teal shirt: only neck and hands are skin"),
+            ("f", 42): (("PRINTS",), "yellow top with a daisy, blue pants, sandals: the belly is NOT skin; feet skin"),
+            ("f", 48): ((), "leopard print strapless dress, bracelets (keep colour): shoulders and upper chest skin; the "
+                        "bracelets stay cloth (no rule but the global ones; LIMBS does not grow past them)"),
+            ("f", 37): (("PRINTS", "SKIRT_CLOTH", "FLAG_TORSO"), "not listed (as seen): a dress with a peach and orange print; the print is cloth"),
+        },
+        "heads": {
+            ("m", 42): ("KEEP", "short spikes: continuous hair, no scalp skin between them"),
+            ("m", 46): ("GROW_SCALP", "bald, whole scalp skin"),
+            ("m", 47): ("GROW_SCALP", "bald with glasses, whole scalp skin"),
+            ("m", 48): ("GROW_FACE", "mohawk, shaved sides skin (the mask has the sides; the tan spikes are hair, so only the face envelope grows)"),
+            ("f", 0): ("KEEP", "black bun; forehead skin in front of the bun, close to the eyebrows (the mask has it)"),
+            ("f", 8): ("KEEP", "bun with red sticks: bun only, forehead skin (the mask has it)"),
+            ("f", 17): ("KEEP", "bun with green sticks: bun only, forehead skin (the mask has it)"),
+            ("f", 26): ("KEEP", "messy bun like woman 0 (forehead skin; the mask has it, and the fringe strands are hair), red earrings keep their colour"),
+        },
+        "baby": ("GROW_FACE", "the carried baby: only the face (and any bare hands) is skin"),
+    },
+}
+
+
+# Seen while checking the results, not decided by any rule above: listed for the owner, left as they are.
+NOTES = {
+    "VF1": [
+        ("male_bodies00", 18, 0, "the yellow-lit hands: in some frames a few pixels of a hand reaching far from the "
+         "usual place stay unpainted; left as they are"),
+        ("carrying", 0, 3, "the baby's pale yellow left cheek is not in the mask (too pale to tell from the swaddling's "
+         "edge); left as it is"),
+    ],
+    "VF2": [
+        ("male_heads00", 48, 0, "the light patches on the shaved side (side views) are outside the face envelope and "
+         "touch the tan mohawk; left as they are"),
+        ("male_heads10", 48, 0, "as male_heads00 row 48 (old head)"),
+    ],
+}
+
+
+# ---- colour ---------------------------------------------------------------------------------------------------------
+
+def oklab(rgb):
+    x = np.asarray(rgb, np.float64) / 255.0
+    lin = np.where(x <= 0.04045, x / 12.92, ((x + 0.055) / 1.055) ** 2.4)
+    m1 = np.array([[0.4122214708, 0.5363325363, 0.0514459929],
+                   [0.2119034982, 0.6806995451, 0.1073969566],
+                   [0.0883024619, 0.2817188376, 0.6299787005]])
+    m2 = np.array([[0.2104542553, 0.7936177850, -0.0040720468],
+                   [1.9779984951, -2.4285922050, 0.4505937099],
+                   [0.0259040371, 0.7827717662, -0.8086757660]])
+    return np.cbrt(lin @ m1.T) @ m2.T
+
+
+def components(mask: np.ndarray):
+    """8-connected pieces of a boolean cell: a label array and the count."""
+    lab = np.zeros(mask.shape, np.int32)
+    n = 0
+    h, w = mask.shape
+    for y0, x0 in zip(*np.nonzero(mask)):
+        if lab[y0, x0]:
+            continue
+        n += 1
+        lab[y0, x0] = n
+        q = deque([(y0, x0)])
+        while q:
+            y, x = q.popleft()
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    yy, xx = y + dy, x + dx
+                    if 0 <= yy < h and 0 <= xx < w and mask[yy, xx] and not lab[yy, xx]:
+                        lab[yy, xx] = n
+                        q.append((yy, xx))
+    return lab, n
+
+
+def dilate(m: np.ndarray, steps: int = 1) -> np.ndarray:
+    out = m.copy()
+    for _ in range(steps):
+        g = out.copy()
+        g[1:] |= out[:-1]
+        g[:-1] |= out[1:]
+        g[:, 1:] |= out[:, :-1]
+        g[:, :-1] |= out[:, 1:]
+        out = g
+    return out
+
+
+# ---- the operations (each on one cell: art RGBA, skin boolean; returns the new skin boolean) -----------------------
+
+def hands_neck(art, skin, share_others, other_lab=None):
+    """Skin is only the hands and neck: the anatomy core, seeded only where this outfit's colour is near the other
+    outfits' skin at that very spot (ANCHOR_DE), grown pixel by pixel into touching pixels of nearly the same colour
+    (GROW_DE from a neighbour already in), never more than 3 pixels outside the core; and the mask's
+    own skin at the neck (the top NECK_SHARE of the figure, where other outfits are skin too) is kept."""
+    opaque = art[..., 3] >= 128
+    core = (share_others >= CORE_SHARE) & opaque
+    lab = oklab(art[..., :3])
+    chroma = np.hypot(lab[..., 1], lab[..., 2])
+    seeds = core & (chroma >= GROW_MIN_C) & (lab[..., 0] > 0.35)
+    if other_lab is not None:
+        seeds &= np.linalg.norm(lab - other_lab, axis=2) <= ANCHOR_DE
+    ys = np.nonzero(opaque.any(1))[0]
+    neck = np.zeros(opaque.shape, bool)
+    if len(ys):
+        neck[: ys[0] + int(NECK_SHARE * (ys[-1] - ys[0])) + 1] = True
+    kept = skin & neck & (share_others >= NECK_KEEP)
+    if not seeds.any():
+        return kept, core
+    out = seeds.copy()
+    near = dilate(core, 3) & opaque
+    h, w = out.shape
+    for _ in range(HAND_STEPS):
+        cand = dilate(out, 1) & near & ~out
+        if not cand.any():
+            break
+        grown = np.zeros_like(out)
+        for y, x in zip(*np.nonzero(cand)):
+            y0, y1, x0, x1 = max(y - 1, 0), min(y + 2, h), max(x - 1, 0), min(x + 2, w)
+            nb = out[y0:y1, x0:x1]
+            if nb.any() and np.min(np.linalg.norm(lab[y0:y1, x0:x1][nb] - lab[y, x], axis=1)) <= GROW_DE:
+                grown[y, x] = True
+        if not grown.any():
+            break
+        out |= grown
+    return out | kept, core
+
+
+def other_skin_colour(art_sheet, skin_sheet, sheet, c, r):
+    """Per pixel of pose column c: the median OKLab colour of the OTHER outfits that are skin there (NaN where
+    none)."""
+    cols, rows, _ = LAYOUT[sheet]
+    h, w = art_sheet.shape[0] // rows, art_sheet.shape[1] // cols
+    a = art_sheet[:rows * h, c * w:(c + 1) * w].reshape(rows, h, w, 4)
+    k = skin_sheet[:rows * h, c * w:(c + 1) * w].reshape(rows, h, w).copy()
+    if r is not None:
+        k[r] = False
+    lab = oklab(a[..., :3])
+    lab[~k] = np.nan
+    with np.errstate(all="ignore"):
+        import warnings
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            return np.nanmedian(lab, axis=0)
+
+
+def grow_face(art, skin, allowed=None, more_ref=None, bridge=None):
+    """Add touching pixels of the head's own skin material (forehead, temples, scalp, shaved sides, highlights),
+    only inside `allowed` (the face envelope, or a bald or shaved head's scalp zone), and never into dark hair, grey
+    or white, or coloured things.  `more_ref`: more of this head's own skin colours (OKLab rows: its other turns), so
+    a forehead seen from above grows into the colours the same head's forehead has from the front.  `bridge`: pixels
+    the growth may pass through without taking them (the brows and eyes between a named forehead and the cheeks)."""
+    opaque = art[..., 3] >= 128
+    if allowed is not None:
+        opaque = opaque & (allowed | skin)
+    if not skin.any():
+        return skin
+    lab = oklab(art[..., :3])
+    L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
+    C = np.hypot(a, b)
+    hue = np.degrees(np.arctan2(b, a))
+    solid = skin & opaque & (C >= GROW_MIN_C)
+    if solid.sum() < 6:
+        return skin
+    ref = lab[solid]
+    if more_ref is not None and len(more_ref):
+        ref = np.unique(np.round(np.concatenate([ref, more_ref]), 3), axis=0)
+    hue0 = float(np.median(hue[solid]))
+    c0 = float(np.median(C[solid]))
+    lmax = float(np.percentile(L[solid], 98))
+    hue_hi = lit_hue(lab, solid)
+    cmax = float(np.percentile(C[solid], 98)) + GROW_C_OVER
+    out = skin.copy()
+    frontier = skin & opaque
+    passed = np.zeros_like(out)
+    for _ in range(GROW_STEPS):
+        cand = dilate(frontier, 1) & opaque & ~out & ~passed
+        if not cand.any():
+            break
+        ys, xs = np.nonzero(cand)
+        p = lab[ys, xs]
+        d = np.min(np.linalg.norm(p[:, None, :] - ref[None, :, :], axis=2), axis=1)
+        dh = np.abs((hue[ys, xs] - hue0 + 180) % 360 - 180)
+        dh_hi = np.abs((hue[ys, xs] - hue_hi + 180) % 360 - 180)
+        same = d <= GROW_DE
+        # a highlight: on the hue of the head's middle skin or of its lightest skin (faces turn yellow as they light)
+        highlight = ((L[ys, xs] > lmax - 0.02) & (L[ys, xs] <= lmax + GROW_LIGHTER) & (np.minimum(dh, dh_hi) <= GROW_HUE)
+                     & (C[ys, xs] >= 0.5 * c0))
+        # a colour the head's skin already has is skin at any hue (a face's hue runs from its orange shadows to its
+        # yellow highlights); any other must be on the skin's middle hue
+        ok = ((same | highlight) & (C[ys, xs] >= GROW_MIN_C) & (L[ys, xs] >= GROW_MIN_L)
+              & (C[ys, xs] <= cmax))
+        grown = np.zeros_like(out)
+        grown[ys[ok], xs[ok]] = True
+        out |= grown
+        frontier = grown
+        if bridge is not None:
+            crossed = cand & bridge & ~grown
+            passed |= crossed
+            frontier = grown | crossed
+    return out
+
+
+def scalp_zone(art):
+    """A bald or shaved head's scalp: the top SCALP_SHARE of the head (never the lower face, where an old head's beard
+    or stubble is facial hair)."""
+    opaque = art[..., 3] >= 128
+    ys = np.nonzero(opaque.any(1))[0]
+    zone = np.zeros(opaque.shape, bool)
+    if len(ys):
+        zone[: ys[0] + int(SCALP_SHARE * (ys[-1] - ys[0])) + 1] = True
+    return zone
+
+
+def prints(skin, share_others, max_size, zone=None):
+    """(skin without small rare-place pieces, list of larger rare-place pieces left as they are (size)); only pieces
+    wholly inside `zone` when given."""
+    rare = share_others < RARE_SHARE
+    if zone is not None:
+        rare = rare & zone
+    lab, n = components(skin)
+    out = skin.copy()
+    left = []
+    for k in range(1, n + 1):
+        piece = lab == k
+        size = int(piece.sum())
+        if (piece & rare).sum() < RARE_PART * size:
+            continue
+        if size <= max_size:
+            out &= ~piece
+        else:
+            left.append(size)
+    return out, left
+
+
+def torso_pieces(skin, share_others, upper):
+    """Skin pixels in rare places of the upper body (where the other outfits are almost never skin): the count."""
+    return int((skin & (share_others < RARE_SHARE) & upper).sum())
+
+
+def upper_body(art, share_others):
+    """The upper body of a pose: the rows above the hands' middle (the anatomy core below the top fifth of the
+    figure: the hands hang at the hips)."""
+    opaque = art[..., 3] >= 128
+    ys = np.nonzero(opaque.any(1))[0]
+    upper = np.zeros(opaque.shape, bool)
+    if not len(ys):
+        return upper
+    top, bottom = ys[0], ys[-1]
+    core = (share_others >= CORE_SHARE) & opaque
+    cy = np.nonzero(core)[0]
+    cy = cy[cy > top + 0.2 * (bottom - top)]
+    hip = int(np.median(cy)) if len(cy) else int(top + 0.45 * (bottom - top))
+    upper[:hip] = True
+    return upper
+
+
+def long_skirt(art, share_others):
+    """A long skirt (the owner names it): the lower body (below the hip line of upper_body) down to the lowest
+    FEET_SHARE of the figure, where only the feet below the hem show; the hands hanging beside it (within 3 pixels of
+    the anatomy core in the top third of that span) are not skirt."""
+    opaque = art[..., 3] >= 128
+    zone = np.zeros(opaque.shape, bool)
+    ys = np.nonzero(opaque.any(1))[0]
+    if not len(ys):
+        return zone
+    top, bottom = ys[0], ys[-1]
+    hip = int(np.argmin(upper_body(art, share_others).any(1))) if upper_body(art, share_others).any() else top
+    feet = bottom - int(FEET_SHARE * (bottom - top))
+    if feet <= hip:
+        return zone
+    zone[hip:feet] = True
+    hands = dilate((share_others >= CORE_SHARE) & opaque, 3)
+    hands[hip + int((feet - hip) / 3):] = False
+    return zone & ~hands
+
+
+def torso_cloth(skin, share_others, upper):
+    """An outfit whose torso the owner described as cloth: every upper-body skin pixel where the other outfits are
+    (almost) never skin is cloth."""
+    return skin & ~(upper & (share_others < TORSO_SHARE))
+
+
+def skirt_cloth(art, skin, upper, other_lab):
+    """A patterned or skin-coloured skirt: lower-body skin stays only where its colour is near the other outfits' skin
+    at that very spot (a leg showing through); the rest is the skirt's cloth."""
+    d = np.linalg.norm(oklab(art[..., :3]) - other_lab, axis=2)
+    near = d <= ANCHOR_DE        # NaN (no other outfit is skin there) compares False
+    return skin & (upper | near)
+
+
+def socks(art, skin):
+    """Feet below white socks are shoes: a piece of skin lying lower than the white sock pixels it touches is
+    removed."""
+    lab = oklab(art[..., :3])
+    C = np.hypot(lab[..., 1], lab[..., 2])
+    h = skin.shape[0]
+    white = (art[..., 3] >= 128) & (lab[..., 0] > 0.78) & (C < 0.04)
+    white[: h // 2] = False
+    lbl, n = components(skin)
+    out = skin.copy()
+    removed = 0
+    for k in range(1, n + 1):
+        piece = lbl == k
+        touch = dilate(piece, 2) & white
+        if not touch.any():
+            continue
+        if np.nonzero(piece)[0].mean() > np.nonzero(touch)[0].mean():
+            out &= ~piece
+            removed += int(piece.sum())
+    return out
+
+
+def skin_stats(lab, skin):
+    """(hue, median chroma, 98th-percentile chroma, median lightness) of a cell's skin pixels with chroma."""
+    C = np.hypot(lab[..., 1], lab[..., 2])
+    k = skin & (C >= GROW_MIN_C)
+    if k.sum() < 6:
+        k = skin
+    hue = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
+    return (float(np.median(hue[k])), float(np.median(C[k])), float(np.percentile(C[k], 98)),
+            float(np.median(lab[..., 0][k])))
+
+
+def lit_hue(lab, skin):
+    """The hue of a cell's lightest skin (its top tenth by lightness): a VF face runs from orange shadows to yellow
+    highlights."""
+    L = lab[..., 0]
+    k = skin & (np.hypot(lab[..., 1], lab[..., 2]) >= GROW_MIN_C)
+    if k.sum() < 6:
+        k = skin
+    top = k & (L >= np.percentile(L[k], 90))
+    return float(np.median(np.degrees(np.arctan2(lab[..., 2], lab[..., 1]))[top] % 360))
+
+
+def hue_off(lab, hue0):
+    """Each pixel's hue minus hue0, in degrees (-180..180)."""
+    return (np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) - hue0 + 180) % 360 - 180
+
+
+def head_features(art, toned, ref):
+    """THE OWNER'S RULE (2026-12-04): "Keep eyebrows lips and eye color normal. And eye whites."  The toned pixels of
+    one head cell that are features, not skin: (dark, lips, iris).  DARK: brows, lashes and pupils, much darker than
+    the head's skin (an outline pixel on the head's edge, beside the background, is the skin's own edge and stays);
+    LIPS: redder and richer than the skin and darker; IRIS: blue, green or violet eyes, and a brown or hazel iris
+    beside an eye white.  The eye whites are the
+    patcher's own eye-white rule, run again when the masks are built.  The head's skin colour is measured on `ref`
+    (the workbench's own mask of that cell), so the test is the same before and after."""
+    none = np.zeros(toned.shape, bool)
+    op = art[..., 3] > 0
+    solid = ref & (art[..., 3] >= 128)
+    if solid.sum() < 20:
+        return none, none, none
+    lab = oklab(art[..., :3])
+    L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
+    hue0, c0, _cmax, l0 = skin_stats(lab, solid)
+    dh = hue_off(lab, hue0)
+    hue = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
+    edge = dilate(art[..., 3] < 128)
+    dark = toned & op & (L < l0 - FEATURE_DARK) & ~edge
+    lips = toned & op & (dh <= -LIP_HUE) & (C >= LIP_C * c0) & (L < l0)
+    iris = toned & op & (C > IRIS_C) & (hue > IRIS_HUE[0]) & (hue < IRIS_HUE[1]) & ~dark & ~lips
+    # a brown or hazel iris is on the skin's hue, so it is found by its place: darker than the skin, beside an eye
+    # white (a near-white piece of at least 3 px inside the head, away from its edge), and the darker pixels it touches
+    whites = op & (L > EYE_WHITE_L) & (C < RING_C) & ~dilate(art[..., 3] < 128, 2)
+    lbl, n = components(whites)
+    for k in range(1, n + 1):
+        if (lbl == k).sum() < 3:
+            whites[lbl == k] = False
+    darker = toned & op & (L < l0 - EYE_DARK) & ~lips
+    brown = darker & dilate(whites, 2)
+    for _ in range(2):
+        brown = brown | (dilate(brown) & darker)
+    return dark, lips & ~dark, iris | (brown & ~dark)
+
+
+def eye_ring(art, skin, never):
+    """THE OWNER'S FIX (2026-12-04, VF2 woman head 7): the pale skin around the eyes is skin; only the eye whites stay
+    as they are.  Grows the head's skin, at most RING_STEPS pixels, into pale pixels on the skin's hue with some of its
+    chroma (eye whites, grey and white hair have less; blond hair has more than the skin)."""
+    op = art[..., 3] >= 128
+    solid = skin & op
+    if solid.sum() < 20:
+        return np.zeros(skin.shape, bool)
+    lab = oklab(art[..., :3])
+    L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
+    hue0, c0, _cmax, _l0 = skin_stats(lab, solid)
+    near_hue = np.minimum(np.abs(hue_off(lab, hue0)), np.abs(hue_off(lab, lit_hue(lab, solid))))
+    pale = op & ~never & (L > RING_L) & (near_hue <= RING_HUE) & (C > RING_C) & (C <= c0 + GROW_C_OVER)
+    out = skin.copy()
+    for _ in range(RING_STEPS):
+        grown = dilate(out) & pale & ~out
+        if not grown.any():
+            break
+        out |= grown
+    return out & ~skin
+
+
+def face_holes(art, skin, features):
+    """THE OWNER (2026-12-04, of a patchy face: it "reads like he has vitiligo"): every skin pixel of a face is toned,
+    highlights included; only the features stay out.  An untoned piece of at most FACE_HOLE_MAX pixels enclosed by the
+    face's skin and features, light enough (GROW_MIN_L) and on the skin's hue or nearly colourless (a shine), that
+    touches no feature (an eye white touches its iris or pupil, teeth their lips), is skin."""
+    op = art[..., 3] >= 128
+    out = np.zeros(skin.shape, bool)
+    if (skin & op).sum() < 20:
+        return out
+    lab = oklab(art[..., :3])
+    L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
+    hue0, _c0, _cmax, _l0 = skin_stats(lab, skin & op)
+    likes = op & (L >= GROW_MIN_L) & ((np.abs(hue_off(lab, hue0)) <= 2 * GROW_HUE) | (C < RING_C))
+    hole = R.fill_holes(skin | features) & ~skin & ~features
+    if not hole.any():
+        return out
+    near_feature = dilate(features)
+    lbl, n = components(hole)
+    for k in range(1, n + 1):
+        piece = lbl == k
+        if piece.sum() <= FACE_HOLE_MAX and not (piece & near_feature).any() and (piece & likes).sum() == piece.sum():
+            out |= piece
+    return out
+
+
+def limbs_and_holes(art, skin, never, bands, other_lab, ends=None, others=None):
+    """THE OWNER'S RULE (2026-12-04): "account for hands connected to arms and wrists. and legs and feet. if i didn't
+    specify any bracelets or anklets assume theyre connected."  One body cell: (limbs, holes) to add.
+    LIMBS: the cell's skin grows, at most LIMB_STEPS pixels, into touching pixels of its own skin colours (within
+    GROW_DE of one of them, on its hue, never richer than its skin: so never an orange or yellow cloth) and only where
+    the other outfits show skin of about that colour at that very spot in that pose (`other_lab`, within ANCHOR_DE:
+    the anatomy, so a skin-coloured skirt or shorts never), or, on the lit side of an arm or leg, of the very colour
+    (ANCHOR_DE / 2) of the skin at least LIMB_SHARE of the other outfits show there, or its shading there (the skin's
+    hue within SHADE_HUE, chroma falling with lightness as the skin's does, SHADE_RATIO); on an outfit with bracelets or
+    anklets (`bands`) it does not grow.  At the hands and feet (`ends`: within 3 pixels of the anatomy hands, and the lowest FEET_SHARE of the
+    figure) it also takes, at most 2 pixels out, a lighter shine of the skin (lighter than its median, on its hue,
+    with at least half its chroma and no more than its richest), as on a sandalled foot.  FINGERS: a piece of at
+    least 2 pixels apart from the skin (fingers showing under a folded arm) is skin when every pixel of it is one of
+    the cell's skin colours (within GROW_DE), on its hue, no richer than its skin, and matches the skin other outfits
+    show at that very spot (ANCHOR_DE) where at least FINGER_SHARE of them are skin (`others`).  HOLES: an untoned
+    piece of at most HOLE_MAX pixels enclosed by the skin, on its hue, is its shading.  Never in `never` (the
+    torso)."""
+    none = np.zeros(skin.shape, bool)
+    op = art[..., 3] >= 128
+    solid = skin & op
+    if solid.sum() < 6:
+        return none, none
+    lab = oklab(art[..., :3])
+    L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
+    hue0, _c0, cmax, _l0 = skin_stats(lab, solid)
+    dh = np.abs(hue_off(lab, hue0))
+    free = op & ~never & (dh <= 2 * GROW_HUE) & (C >= GROW_MIN_C) & (L >= GROW_MIN_L)
+    limbs = none.copy()
+    with np.errstate(invalid="ignore"):
+        d_other = np.linalg.norm(lab - other_lab, axis=2)
+        anchored = d_other <= ANCHOR_DE    # NaN (no other outfit is skin): False
+        # the lit side of an arm or leg is richer than the cell's toned skin: it is taken where it is the very colour
+        # (half the anchor distance) of the skin a good share of the other outfits show there
+        matches = (d_other <= ANCHOR_DE / 2) & (others >= LIMB_SHARE) if others is not None else np.zeros_like(skin)
+    # ... and its shading: the skin's own hue, darker, its chroma falling with its lightness as the skin's does
+    if others is not None:
+        ratio = _c0 / max(_l0, 1e-6)
+        matches = matches | ((dh <= SHADE_HUE) & (np.abs(C / np.maximum(L, 1e-6) - ratio) <= SHADE_RATIO)
+                             & (L >= SHADE_MIN_L) & (others >= LIMB_SHARE))
+    if not bands:
+        ref = np.unique(np.round(lab[solid & (C >= GROW_MIN_C)], 3), axis=0)
+        out = skin.copy()
+        for _ in range(LIMB_STEPS):
+            cand = dilate(out) & free & ~out & ((anchored & (C <= cmax + GROW_C_OVER)) | matches)
+            if not cand.any() or not len(ref):
+                break
+            ys, xs = np.nonzero(cand)
+            d = np.min(np.linalg.norm(lab[ys, xs][:, None, :] - ref[None, :, :], axis=2), axis=1)
+            ok = (d <= GROW_DE) | matches[ys, xs]
+            if not ok.any():
+                break
+            out[ys[ok], xs[ok]] = True
+        if ends is not None:
+            shine = (free & ends & (L >= _l0) & (C >= 0.5 * _c0) & (C <= cmax + GROW_C_OVER))
+            for _ in range(2):
+                grown = dilate(out) & shine & ~out
+                if not grown.any():
+                    break
+                out |= grown
+        if others is not None and len(ref):
+            cand = free & anchored & ~out & (C <= cmax + GROW_C_OVER) & (others >= FINGER_SHARE)
+            if cand.any():
+                ys, xs = np.nonzero(cand)
+                d = np.min(np.linalg.norm(lab[ys, xs][:, None, :] - ref[None, :, :], axis=2), axis=1)
+                cand[ys[d > GROW_DE], xs[d > GROW_DE]] = False
+                lbl, n = components(cand)
+                near = dilate(out, FINGER_NEAR)
+                for k in range(1, n + 1):
+                    piece = lbl == k
+                    if piece.sum() >= 2 and (piece & near).any():
+                        out |= piece
+        limbs = out & ~skin
+    have = skin | limbs
+    holes = none.copy()
+    hole = R.fill_holes(have) & ~have
+    if hole.any():
+        lbl, n = components(hole)
+        for k in range(1, n + 1):
+            piece = lbl == k
+            if piece.sum() <= HOLE_MAX and (piece & free & (C <= HOLE_C_OVER * (cmax + GROW_C_OVER))).sum() == piece.sum():
+                holes |= piece
+    return limbs, holes
+
+
+def sweep(art, skin, never, keep):
+    """As VV's sheets do (skin_tone_sheets.py): a free pixel whose 8 neighbours are at least SWEEP_SIDES the other way
+    follows them, twice.  A toned speck on cloth goes (never in `keep`, the hands and neck every outfit shows); an
+    untoned speck in skin comes on only when it is on the skin's hue and no richer than its shading (never in
+    `never`).  Returns (skin, removed, added)."""
+    op = art[..., 3] >= 128
+    out = skin.copy()
+    if (skin & op).sum() < 6:
+        return out, np.zeros_like(skin), np.zeros_like(skin)
+    lab = oklab(art[..., :3])
+    C = np.hypot(lab[..., 1], lab[..., 2])
+    hue0, _c0, cmax, _l0 = skin_stats(lab, skin & op)
+    likes = op & ~never & (np.abs(hue_off(lab, hue0)) <= 2 * GROW_HUE) & (C >= GROW_MIN_C) & (C <= HOLE_C_OVER * (cmax + GROW_C_OVER))
+    for _ in range(2):
+        on = np.pad(out & op, 1)
+        off = np.pad(~out & op, 1)
+        n_on = sum(np.roll(np.roll(on, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx)[1:-1, 1:-1]
+        n_off = sum(np.roll(np.roll(off, dy, 0), dx, 1) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx)[1:-1, 1:-1]
+        lbl, n = components(out & op)
+        size = np.bincount(lbl.ravel(), minlength=n + 1)[lbl]
+        gone = out & op & (n_off >= SWEEP_SIDES) & ~keep & (size < SPECK_MAX)    # a thin finger is no speck
+        come = ~out & likes & (n_on >= SWEEP_SIDES)
+        if not gone.any() and not come.any():
+            break
+        out = (out & ~gone) | come
+    return out, skin & ~out, out & ~skin
+
+
+def colour_bins(lab, step):
+    """Each pixel's OKLab colour as one bin number (`step` in L, a and b), and the bins per axis."""
+    n = int(round(0.8 / step)) + 1
+    q = lambda v, lo: np.clip(np.round((v - lo) / step), 0, n - 1).astype(np.int64)
+    return (q(lab[..., 0], 0.0) * n + q(lab[..., 1], -0.4)) * n + q(lab[..., 2], -0.4), n
+
+
+def grow_bins(present: np.ndarray, n: int) -> np.ndarray:
+    """A set of colour bins (boolean, n**3) and every bin next to one (one step in L, a or b, or diagonally)."""
+    g = present.reshape(n, n, n)
+    out = g.copy()
+    for dz in (-1, 0, 1):
+        for dy in (-1, 0, 1):
+            for dx in (-1, 0, 1):
+                out |= np.roll(np.roll(np.roll(g, dz, 0), dy, 1), dx, 2)
+    return out.reshape(-1)
+
+
+def cloth_islands(art, skin, others):
+    """THE OWNER'S CHECK (2026-12-04, "Check all masks for problems"): a toned piece of at least 3 px that touches no
+    anatomy hand or neck (CORE_SHARE) and does not reach the feet (FEET_SHARE), is enclosed by untoned pixels (at least 90% of the 2 px ring around it) and has
+    the colour of that ring (OKLab ISLAND_DE between their medians) is a patch of the garment around it, not skin: a
+    khaki knee inside khaki trousers, a print piece of a sweater or a dress."""
+    op = art[..., 3] >= 128
+    out = np.zeros(skin.shape, bool)
+    toned = skin & op
+    if not toned.any():
+        return out
+    lab = oklab(art[..., :3])
+    core = dilate(others >= CORE_SHARE, 1)
+    ys = np.nonzero(op.any(1))[0]
+    feet = np.zeros(op.shape, bool)
+    feet[ys[-1] - int(FEET_SHARE * (ys[-1] - ys[0])):] = True   # the feet are the hands-and-feet rule's
+    lbl, n = components(toned)
+    for k in range(1, n + 1):
+        piece = lbl == k
+        if piece.sum() < 3 or (piece & (core | feet)).any():
+            continue
+        ring = dilate(piece, 2) & ~piece & op
+        un = ring & ~skin
+        if not ring.any() or un.sum() < 0.9 * ring.sum():
+            continue
+        if np.linalg.norm(np.median(lab[piece], 0) - np.median(lab[un], 0)) <= ISLAND_DE:
+            out |= piece
+    return out
+
+
+def consistency(sheets, new_skin, soft_on, rounds=None, long_rows=()):
+    """THE OWNER'S RULES (2026-12-03), on every outfit row of every body sheet (bodies, actions, sit, highrez), after
+    the description rules, round after round until a round changes nothing.  An outfit's OWN SKIN colours are the
+    colours it tones at its anatomy hands and neck (other outfits >= CORE_SHARE skin there), over all its frames,
+    that it tones in at least 1 - GARMENT_CLOTH of its pixels.
+      * Clothes are never toned, and no torso is ever skin:
+          - TORSO: a toned pixel of the upper body where almost no other outfit is skin (< TORSO_CORE) and at least
+            TORSO_AWAY pixels from where a fifth of them are (so never an arm or the neck);
+          - GARMENT: a toned pixel whose colour this outfit leaves untoned in most of its pixels over all its frames
+            (>= GARMENT_CLOTH), that is not one of its own skin colours, and that is far from the other outfits' skin
+            at that very spot (> ANCHOR_DE; where no other outfit is skin there, nothing tells, so it is left).
+      * Bare hands and feet are toned in every frame of every animation (an untoned pixel, never in the torso,
+        whose colour is one of the outfit's own skin colours and is toned in most of the outfit's pixels,
+        >= GARMENT_SKIN):
+          - HANDS: within 3 pixels of the anatomy hands and neck, and near the other outfits' skin there;
+          - FEET: in the lowest FEET_SHARE of the figure (bare feet and sandals; shoes and socks are not the
+            outfit's skin colours), in pieces of at least FOOT_PIECE pixels or touching the skin.
+    "Toned" is any pixel the tone reaches: solid skin and VF2's soft edge (alpha 1..127).  A soft edge left without
+    skin beside it once its skin was removed goes too.  Returns {(sheet, r, c): [torso, garment, hands, feet]}."""
+    rounds = GARMENT_ROUNDS if rounds is None else rounds
+    changed: dict = {}
+    labs, coarse, fine = {}, {}, {}
+    for sex in ("m", "f"):
+        for sheet in body_sheets(sex):
+            if sheet not in labs:
+                labs[sheet] = oklab(sheets[sheet][0][..., :3]).astype(np.float32)
+                coarse[sheet], nc = colour_bins(labs[sheet], GARMENT_BIN)
+                fine[sheet], nf = colour_bins(labs[sheet], OWN_BIN)
+
+    def columns(sex):
+        """(sheet, c, others(r), strip of OKLab, strip of the original skin) for every pose of that sex."""
+        for sheet in body_sheets(sex):
+            art, _mask, skin = sheets[sheet]
+            cols, rows, _ = LAYOUT[sheet]
+            h, w = art.shape[0] // rows, art.shape[1] // cols
+            for c in sheet_columns(sheet, sex):
+                s, o = share_of_others(skin, art, sheet, c)
+                tot_s, tot_o = s.sum(0), o.sum(0)
+                yield (sheet, c, lambda r, s=s, o=o, ts=tot_s, to=tot_o: (ts - s[r]) / np.maximum(to - o[r], 1),
+                       labs[sheet][:rows * h, c * w:(c + 1) * w].reshape(rows, h, w, 3),
+                       skin[:rows * h, c * w:(c + 1) * w].reshape(rows, h, w))
+
+    for _round in range(rounds):
+        found = 0
+        for sex in ("m", "f"):
+            stats: dict = {}
+            own: dict = {}
+            for sheet, c, others_of, _strip, _k in columns(sex):
+                art = sheets[sheet][0]
+                toned = new_skin[sheet] | soft_on[sheet]
+                for r in range(LAYOUT[sheet][1]):
+                    sl = cell(art, sheet, r, c)
+                    op = art[sl][..., 3] >= 128
+                    st = stats.setdefault(r, np.zeros((2, nc ** 3), np.int64))
+                    st[0] += np.bincount(coarse[sheet][sl][op & toned[sl]], minlength=nc ** 3)
+                    st[1] += np.bincount(coarse[sheet][sl][op & ~toned[sl]], minlength=nc ** 3)
+                    core = op & toned[sl] & (others_of(r) >= CORE_SHARE)
+                    own.setdefault(r, []).append((fine[sheet][sl][core], coarse[sheet][sl][core]))
+            frac = {r: st[0] / np.maximum(st[0] + st[1], 1) for r, st in stats.items()}   # toned share per colour
+            for r, parts in own.items():
+                # a hand or neck colour the outfit leaves untoned almost everywhere (shorts behind a hand) is not
+                # its skin
+                ob = np.zeros(nf ** 3, bool)
+                for fb, cb in parts:
+                    ob[fb[frac[r][cb] >= 1 - GARMENT_CLOTH]] = True
+                own[r] = grow_bins(ob, nf)
+            for sheet, c, others_of, strip, kstrip in columns(sex):
+                art = sheets[sheet][0]
+
+                def near_others(r, m, lab):
+                    """(pixels of m within ANCHOR_DE of the median of the OTHER outfits' skin there, pixels of m
+                    where any other outfit is skin)."""
+                    ys, xs = np.nonzero(m)
+                    v = strip[:, ys, xs].copy()
+                    k = kstrip[:, ys, xs].copy()
+                    k[r] = False
+                    v[~k] = np.nan
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("ignore")
+                        med = np.nanmedian(v, axis=0)
+                    near, known = np.zeros_like(m), np.zeros_like(m)
+                    near[ys, xs] = np.linalg.norm(lab[ys, xs] - med, axis=1) <= ANCHOR_DE
+                    known[ys, xs] = k.any(0)
+                    return near, known
+
+                for r in range(LAYOUT[sheet][1]):
+                    sl = cell(art, sheet, r, c)
+                    a = art[sl]
+                    op = a[..., 3] >= 128
+                    if not op.any():
+                        continue
+                    lab = labs[sheet][sl]
+                    f = frac[r][coarse[sheet][sl]]
+                    ownskin = own[r][fine[sheet][sl]]
+                    others = others_of(r)
+                    toned = (new_skin[sheet][sl] | soft_on[sheet][sl]) & (a[..., 3] > 0)
+                    zone = upper_body(a, others) & (others < TORSO_CORE) & ~dilate(others >= 0.2, TORSO_AWAY)
+                    if (sex, r) in long_rows:
+                        zone |= long_skirt(a, others)       # a long skirt is cloth like the torso
+                    # removals: torso and garments
+                    torso = toned & zone
+                    cand = toned & ~torso & (1 - f >= GARMENT_CLOTH) & ~ownskin
+                    garment = np.zeros_like(cand)
+                    if cand.any():
+                        near, known = near_others(r, cand, lab)
+                        garment = cand & known & ~near
+                    # additions: bare hands and feet
+                    chroma = np.hypot(lab[..., 1], lab[..., 2])
+                    skinlike = op & ~toned & ~zone & ownskin & (f >= GARMENT_SKIN) & (chroma >= GROW_MIN_C)
+                    hz = skinlike & dilate((others >= CORE_SHARE) & op, 3)
+                    hands = hz & near_others(r, hz, lab)[0] if hz.any() else np.zeros_like(hz)
+                    ys = np.nonzero(op.any(1))[0]
+                    fz = np.zeros_like(op)
+                    fz[ys[-1] - int(FEET_SHARE * (ys[-1] - ys[0])):] = True
+                    feet = skinlike & fz & ~hands
+                    if feet.any():
+                        # a foot is a piece: specks on a shoe that only happen to match are not (SWEEP)
+                        lbl, n = components(feet)
+                        touch = dilate(toned & op)
+                        for k in range(1, n + 1):
+                            piece = lbl == k
+                            if piece.sum() < FOOT_PIECE and not (piece & touch).any():
+                                feet &= ~piece
+                    off = torso | garment
+                    on = hands | feet
+                    if off.any() or on.any():
+                        new_skin[sheet][sl] = (new_skin[sheet][sl] & ~off) | on
+                        soft_on[sheet][sl] &= ~(off | on)
+                        t = changed.setdefault((sheet, r, c), [0, 0, 0, 0])
+                        for i, m in enumerate((torso, garment, hands, feet)):
+                            t[i] += int(m.sum())
+                        found += int(off.sum() + on.sum())
+        if not found:
+            break
+    # a soft edge whose skin was removed (by any rule) and has no skin beside it any more
+    for sheet, (art, _mask, skin) in sheets.items():
+        gone = skin & ~new_skin[sheet]
+        if gone.any():
+            halo = soft_on[sheet] & dilate(gone, 2) & ~dilate(new_skin[sheet], 1)
+            soft_on[sheet] &= ~halo
+    return changed
+
+
+def consistency_check(sheets, new_skin, soft_on, long_rows=()) -> list[int]:
+    """The same tests, one round, on the final masks, changing nothing: [torso, garment, hands, feet] pixels still
+    wrong (all must be 0)."""
+    left = consistency(sheets, {s: v.copy() for s, v in new_skin.items()},
+                       {s: v.copy() for s, v in soft_on.items()}, rounds=1, long_rows=long_rows)
+    return [sum(v[i] for v in left.values()) for i in range(4)]
+
+
+def audit_cell(art, toned, ref, kind, others, olab=None, head_ref=None):
+    """THE OWNER'S CHECK (2026-12-04: "Check all masks for problems, uncolored arms hands feet etc"), on one finished
+    cell: (missed, hair) pixels.  MISSED: an untoned pixel touching the skin or enclosed by it whose colour is one of
+    the cell's own toned skin colours (within GROW_DE), light and coloured enough (GROW_MIN_L, GROW_MIN_C), and not a
+    feature; on a body only where the other outfits show skin of that colour there (ANCHOR_DE: so never a
+    skin-coloured cloth) and never in the torso; on a head only inside the face envelope.  HAIR: a toned head pixel
+    where under RARE_SHARE of the other heads are skin, of no colour this head's skin has in any turn (`head_ref`)."""
+    op = art[..., 3] >= 128
+    solid = toned & op
+    none = np.zeros(toned.shape, bool)
+    if solid.sum() < 6:
+        return none, none
+    lab = oklab(art[..., :3])
+    L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
+    cand = op & ~toned & (dilate(solid) | R.fill_holes(solid)) & (L >= GROW_MIN_L) & (C >= GROW_MIN_C)
+    hair = none
+    if kind == "head":
+        cand &= others >= ENVELOPE
+        cand &= ~np.logical_or.reduce(head_features(art, cand, ref))
+        hair = solid & (others < RARE_SHARE)
+        if hair.any() and head_ref is not None and len(head_ref):
+            ys, xs = np.nonzero(hair)
+            d = np.min(np.linalg.norm(lab[ys, xs][:, None, :] - head_ref[None, :, :], axis=2), axis=1)
+            hair[ys[d <= GROW_DE], xs[d <= GROW_DE]] = False
+    else:
+        with np.errstate(invalid="ignore"):
+            cand &= np.linalg.norm(lab - olab, axis=2) <= ANCHOR_DE
+        cand &= ~(upper_body(art, others) & (others < TORSO_CORE) & ~dilate(others >= 0.2, TORSO_AWAY))
+    if not cand.any():
+        return none, hair
+    ref_c = np.unique(np.round(lab[solid & (C >= GROW_MIN_C)], 3), axis=0)
+    if not len(ref_c):
+        return none, hair
+    ys, xs = np.nonzero(cand)
+    d = np.min(np.linalg.norm(lab[ys, xs][:, None, :] - ref_c[None, :, :], axis=2), axis=1)
+    missed = none.copy()
+    missed[ys[d <= GROW_DE], xs[d <= GROW_DE]] = True
+    return missed, hair
+
+
+# ---- the run --------------------------------------------------------------------------------------------------------
+
+def load(workbench: Path, images: Path, sheet: str):
+    art = np.array(Image.open(images / f"{sheet}.png").convert("RGBA"))
+    mpath = workbench / "layers" / sheet / "Skin mask.png"
+    mask = np.array(Image.open(mpath).convert("RGBA"))
+    if mask.shape[:2] != art.shape[:2]:
+        raise SystemExit(f"{sheet}: the mask is not the sheet's size")
+    return art, mask
+
+
+def cell(a, sheet, r, c):
+    cols, rows, _ = LAYOUT[sheet]
+    h, w = a.shape[0] // rows, a.shape[1] // cols
+    if sheet == "carrying":           # square cells; VF1's sheet is 6 rows, VF2's 7
+        h = w
+    return (slice(r * h, (r + 1) * h), slice(c * w, (c + 1) * w))
+
+
+def share_of_others(skin_sheet, art, sheet, c):
+    """Per pixel of pose column c: the share of the other outfits' masks that are skin (and how many are opaque)."""
+    cols, rows, _ = LAYOUT[sheet]
+    h, w = skin_sheet.shape[0] // rows, skin_sheet.shape[1] // cols
+    s = skin_sheet[:rows * h, c * w:(c + 1) * w].reshape(rows, h, w).astype(np.int32)
+    o = (art[:rows * h, c * w:(c + 1) * w, 3] >= 128).reshape(rows, h, w).astype(np.int32)
+    return s, o
+
+
+def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
+    rules = RULES[game]
+    record = {"game": game, "changes": [], "review": []}
+    sheets = {}
+    for sheet in LAYOUT:
+        art, mask = load(workbench, images, sheet)
+        sheets[sheet] = (art, mask, mask[..., 3] >= 128)
+    new_skin = {s: v[2].copy() for s, v in sheets.items()}
+
+    def review(sheet, r, c, text):
+        record["review"].append((sheet, r, c, text))
+
+    # bodies
+    for sex in ("m", "f"):
+        for sheet in body_sheets(sex):
+            art, _mask, skin = sheets[sheet]
+            cols, rows, _ = LAYOUT[sheet]
+            for c in sheet_columns(sheet, sex):
+                s, o = share_of_others(skin, art, sheet, c)
+                tot_s, tot_o = s.sum(0), o.sum(0)
+                for r in range(rows):
+                    others = (tot_s - s[r]) / np.maximum(tot_o - o[r], 1)
+                    sl = cell(art, sheet, r, c)
+                    a, k = art[sl], skin[sl]
+                    ops = rules["bodies"].get((sex, r), ((), ""))[0]
+                    upper = upper_body(a, others)
+                    nk = k
+                    if "HANDS_NECK" in ops or "ADD_HANDS" in ops:
+                        olab = other_skin_colour(art, skin, sheet, c, r)
+                    if "HANDS_NECK" in ops:
+                        nk = (hands_neck(a, nk, others, olab)[0] & upper) | (nk & ~upper)
+                    if "SKIRT_CLOTH" in ops:
+                        olab = other_skin_colour(art, skin, sheet, c, r)
+                        if "sit" in sheet:
+                            # seen from above, a lap is not below the hands, and arms and legs vary too much from
+                            # outfit to outfit to tell from the skirt: left as it is, listed
+                            d = np.linalg.norm(oklab(a[..., :3]) - olab, axis=2)
+                            n = int((nk & ~(d <= ANCHOR_DE)).sum())
+                            if n:
+                                review(sheet, r, c, f"{n} skin pixels on the skirt or lap that do not match the "
+                                       "other outfits' skin (seen from above, not decided); left as they are")
+                        else:
+                            nk = skirt_cloth(a, nk, upper, olab)
+                    if "ADD_HANDS" in ops:
+                        core = (others >= CORE_SHARE) & (a[..., 3] >= 128)
+                        if (nk & core).sum() < ADD_HANDS_HAS * max(core.sum(), 1):
+                            nk = nk | hands_neck(a, nk, others, olab)[0]
+                    if "TORSO_CLOTH" in ops:
+                        nk = torso_cloth(nk, others, upper)
+                    if "PRINTS" in ops:
+                        nk, left = prints(nk, others, PRINT_MAX_LISTED, None if sex == "f" else upper)
+                        for size in left:
+                            review(sheet, r, c, f"a {size}-pixel piece of skin where other outfits are cloth; "
+                                   "left as it is")
+                    if "SOCKS" in ops:
+                        nk = socks(a, nk)
+                    if "LONG_SKIRT" in ops:
+                        nk = nk & ~long_skirt(a, others)
+                    if "FLAG_TORSO" in ops:
+                        n = torso_pieces(nk, others, upper)
+                        if n:
+                            review(sheet, r, c, f"{n} skin pixels on the upper body above the top or at the "
+                                   "shoulders (not settled by the description); left as they are")
+                    if not ops:
+                        nk, left = prints(nk, others, PRINT_MAX, upper)
+                        for size in left:
+                            if size > PRINT_MAX_LISTED:
+                                continue
+                            review(sheet, r, c, f"a {size}-pixel piece of upper-body skin where other outfits are "
+                                   "cloth (an outfit the owner did not list); left as it is")
+                    nk = nk & (a[..., 3] > 0)
+                    new_skin[sheet][sl] = nk
+    # heads (young and old, the same row)
+    for sex in ("m", "f"):
+        for sheet in head_sheets(sex):
+            art, _mask, skin = sheets[sheet]
+            for c in sheet_columns(sheet, sex):
+                s_, o_ = share_of_others(skin, art, sheet, c)
+                tot_s, tot_o = s_.sum(0), o_.sum(0)
+                for (rsex, r), (rule, _text) in rules["heads"].items():
+                    if rsex != sex or rule not in ("GROW_FACE", "GROW_SCALP"):
+                        continue
+                    sl = cell(art, sheet, r, c)
+                    envelope = (tot_s - s_[r]) / np.maximum(tot_o - o_[r], 1) >= ENVELOPE
+                    if rule == "GROW_SCALP":
+                        envelope = scalp_zone(art[sl])
+                    new_skin[sheet][sl] = grow_face(art[sl], skin[sl], envelope)
+    # the carried baby
+    art, _mask, skin = sheets["carrying"]
+    sl = cell(art, "carrying", 0, 3)
+    new_skin["carrying"][sl] = grow_face(art[sl], skin[sl])
+
+    soft_on = {s: (v[1][..., 3] > 0) & (v[1][..., 3] < 128) for s, v in sheets.items()}
+    soft_before = {s: v.copy() for s, v in soft_on.items()}
+
+    def each_cell(kind):
+        """(sex, sheet, r, c, others, cell slice) of every cell of that kind, with the other rows' skin share."""
+        for sex in ("m", "f"):
+            for sheet in (body_sheets(sex) if kind == "body" else head_sheets(sex)):
+                art, _mask, skin = sheets[sheet]
+                for c in sheet_columns(sheet, sex):
+                    s_, o_ = share_of_others(new_skin[sheet], art, sheet, c)
+                    tot_s, tot_o = s_.sum(0), o_.sum(0)
+                    for r in range(LAYOUT[sheet][1]):
+                        yield sex, sheet, r, c, (tot_s - s_[r]) / np.maximum(tot_o - o_[r], 1), cell(art, sheet, r, c)
+
+    def torso_zone(a, others, sex=None, r=None):
+        """The torso (never skin), and on an outfit with a long skirt the skirt below the hands."""
+        up = upper_body(a, others)
+        z = up & (others < TORSO_CORE) & ~dilate(others >= 0.2, TORSO_AWAY)
+        ops = rules["bodies"].get((sex, r), ((), ""))[0]
+        if "TORSO_CLOTH" in ops:
+            # the owner named this torso cloth: nothing grows where under a fifth of the others show skin, away from
+            # the arms and neck (a skin-coloured waistband or print is the garment's)
+            z = z | (up & (others < 0.2) & ~dilate(others >= 0.2, 2))
+        if "LONG_SKIRT" in ops:
+            z = z | long_skirt(a, others)
+        return z
+
+    # the owner's rules for faces: brows, lips, eye colour and eye whites stay as they are; the pale skin around the
+    # eyes is skin
+    feats = {"dark (brows, lashes, pupils)": 0, "lips": 0, "irises": 0, "eye ring and face holes added": 0}
+    head_ref: dict = {}
+    for sex, sheet, r, c, _others, sl in each_cell("head"):
+        a = sheets[sheet][0][sl]
+        if (sheet, sex, r) not in head_ref:
+            # this head's own skin colours in every turn (the workbench mask, without its features)
+            parts = []
+            for c2 in sheet_columns(sheet, sex):
+                sl2 = cell(sheets[sheet][0], sheet, r, c2)
+                a2, k2 = sheets[sheet][0][sl2], sheets[sheet][2][sl2] & (sheets[sheet][0][sl2][..., 3] >= 128)
+                k2 = k2 & ~np.logical_or.reduce(head_features(a2, k2, k2))
+                lab2 = oklab(a2[..., :3])
+                parts.append(lab2[k2 & (np.hypot(lab2[..., 1], lab2[..., 2]) >= GROW_MIN_C)])
+            head_ref[(sheet, sex, r)] = np.unique(np.round(np.concatenate(parts), 3), axis=0)
+        s_, o_ = share_of_others(sheets[sheet][2], sheets[sheet][0], sheet, c)
+        envelope = (s_.sum(0) - s_[r]) / np.maximum(o_.sum(0) - o_[r], 1) >= ENVELOPE
+        head_rule = rules["heads"].get((sex, r), ("", ""))
+        named_forehead = head_rule[0] == "GROW_FACE" and "forehead" in head_rule[1]
+        if named_forehead:
+            # a forehead the owner named: where this head's face sits higher than the others' (its brow and the lit
+            # skin around its eye where most heads have hair), its light skin grows too
+            envelope = envelope | (oklab(a[..., :3])[..., 0] >= FACE_LIGHT)
+        dark, lips, iris = head_features(a, new_skin[sheet][sl] | soft_on[sheet][sl], sheets[sheet][2][sl])
+        off = dark | lips | iris
+        ring = eye_ring(a, new_skin[sheet][sl] & ~off, off)
+        # every skin pixel of a face, highlights and shadows: GROW_FACE on every head, inside the face envelope
+        bridge = None
+        if named_forehead:
+            # the growth crosses the brows and eyes (never taking them) to reach the forehead above them
+            lab_a = oklab(a[..., :3])
+            bridge = dilate(off | ((lab_a[..., 0] > EYE_WHITE_L) & (np.hypot(lab_a[..., 1], lab_a[..., 2]) < RING_C)), 2)
+        ring |= grow_face(a, (new_skin[sheet][sl] & ~off) | ring, envelope & ~off,
+                          head_ref[(sheet, sex, r)], bridge) & ~new_skin[sheet][sl]
+        ring |= face_holes(a, (new_skin[sheet][sl] & ~off) | ring, off)
+        ring &= ~np.logical_or.reduce(head_features(a, ring, sheets[sheet][2][sl]))   # never a feature
+        new_skin[sheet][sl] = (new_skin[sheet][sl] & ~off) | ring
+        soft_on[sheet][sl] &= ~(off | ring)
+        for k, m in zip(feats, (dark, lips, iris, ring)):
+            feats[k] += int(m.sum())
+    record["features"] = feats
+    # the owner's rule for arms and legs: hands join the arms, feet the legs, unless bracelets or anklets were named
+    limb_counts = {"limb pixels added": 0, "hole pixels added": 0}
+    olabs: dict = {}
+    for sex, sheet, r, c, others, sl in each_cell("body"):
+        a = sheets[sheet][0][sl]
+        bands = any(w in rules["bodies"].get((sex, r), ((), ""))[1] for w in ("bracelet", "anklet"))
+        if (sheet, c) not in olabs:
+            # every outfit's skin in this pose (a candidate pixel is never this outfit's own skin, so its own row
+            # adds nothing there)
+            olabs[(sheet, c)] = other_skin_colour(sheets[sheet][0], new_skin[sheet], sheet, c, None)
+        op = a[..., 3] >= 128
+        ends = dilate((others >= CORE_SHARE) & op, 3)
+        ys = np.nonzero(op.any(1))[0]
+        if len(ys):
+            ends[ys[-1] - int(FEET_SHARE * (ys[-1] - ys[0])):] = True
+        limbs, holes = limbs_and_holes(a, new_skin[sheet][sl], torso_zone(a, others, sex, r), bands, olabs[(sheet, c)],
+                                       ends, others)
+        new_skin[sheet][sl] |= limbs | holes
+        soft_on[sheet][sl] &= ~(limbs | holes)
+        limb_counts["limb pixels added"] += int(limbs.sum())
+        limb_counts["hole pixels added"] += int(holes.sum())
+    record["limbs"] = limb_counts
+
+    # the owner's rule: clothes are never toned, no torso is ever skin (every outfit, every frame)
+    long_rows = {k for k, (ops, _t) in rules["bodies"].items() if "LONG_SKIRT" in ops}
+    fixed_up = consistency(sheets, new_skin, soft_on, long_rows=long_rows)
+    # stray pixels on the clothes are swept, as in VV
+    swept = {"specks removed": 0, "specks added": 0}
+    for _sex, sheet, r, c, others, sl in each_cell("body"):
+        a = sheets[sheet][0][sl]
+        ns, gone, come = sweep(a, new_skin[sheet][sl], torso_zone(a, others, _sex, r), others >= CORE_SHARE)
+        new_skin[sheet][sl] = ns
+        soft_on[sheet][sl] &= ~come
+        swept["specks removed"] += int(gone.sum())
+        swept["specks added"] += int(come.sum())
+    record["sweep"] = swept
+    # garment patches inside the clothes (before the last clothes, hands and feet round, which has the final word)
+    islands, island_cells = 0, []
+    for _sex, sheet, r, c, others, sl in each_cell("body"):
+        gone = cloth_islands(sheets[sheet][0][sl], new_skin[sheet][sl], others)
+        if gone.any():
+            new_skin[sheet][sl] &= ~gone
+            soft_on[sheet][sl] &= ~gone
+            islands += int(gone.sum())
+            island_cells.append([sheet, r, c, int(gone.sum())])
+    record["cloth islands removed"] = islands
+    record["cloth islands"] = island_cells
+    fixed_after = consistency(sheets, new_skin, soft_on, long_rows=long_rows)
+    for k, v in fixed_after.items():
+        t = fixed_up.setdefault(k, [0, 0, 0, 0])
+        for i in range(4):
+            t[i] += v[i]
+    left = consistency_check(sheets, new_skin, soft_on, long_rows)
+    names = ("torso", "garment", "hands", "feet")
+    record["consistency"] = {
+        **{f"{n} pixels {'removed' if i < 2 else 'added'}": sum(v[i] for v in fixed_up.values())
+           for i, n in enumerate(names)},
+        "soft edge pixels removed": int(sum((soft_before[s] & ~soft_on[s] & ~new_skin[s]).sum() for s in sheets)),
+        "cells": [(s, r, c, *v) for (s, r, c), v in sorted(fixed_up.items())],
+        "left after (all must be 0)": dict(zip(names, left))}
+    feats_left = 0
+    for _sex, sheet, r, c, _others, sl in each_cell("head"):
+        feats_left += int(sum(m.sum() for m in head_features(sheets[sheet][0][sl],
+                                                               new_skin[sheet][sl] | soft_on[sheet][sl],
+                                                               sheets[sheet][2][sl])))
+    record["features"]["left after (must be 0)"] = feats_left
+    # the body findings listed for review, counted again on the final masks (the owner's rule removed some)
+    body_review = [e for e in record["review"] if LAYOUT[e[0]][2] == "body"]
+    record["review"] = [e for e in record["review"] if LAYOUT[e[0]][2] != "body"]
+    for sheet, r, c in sorted({(s, r, c) for s, r, c, _t in body_review}):
+        art, _mask, skin = sheets[sheet]
+        s, o = share_of_others(skin, art, sheet, c)
+        others = (s.sum(0) - s[r]) / np.maximum(o.sum(0) - o[r], 1)
+        sl = cell(art, sheet, r, c)
+        a, nk = art[sl], new_skin[sheet][sl]
+        texts = {t for s_, r_, c_, t in body_review if (s_, r_, c_) == (sheet, r, c)}
+        if any("upper" in t or "where other outfits are cloth" in t for t in texts):
+            n = int((nk & upper_body(a, others) & (others < RARE_SHARE)).sum())
+            if n:
+                review(sheet, r, c, f"{n} skin pixels on the upper body where few other outfits are skin (shoulders, "
+                       "arms or a neckline the description does not settle; the torso itself is cloth); left as "
+                       "they are")
+        if any("lap" in t for t in texts):
+            d = np.linalg.norm(oklab(a[..., :3]) - other_skin_colour(art, skin, sheet, c, r), axis=2)
+            n = int((nk & ~(d <= ANCHOR_DE)).sum())
+            if n:
+                review(sheet, r, c, f"{n} skin pixels on the skirt or lap that do not match the other outfits' skin "
+                       "(seen from above, not decided); left as they are")
+
+    # the owner's check of every sheet and frame: what is left for the owner to see (listed, not changed)
+    aud = {"untoned skin-coloured pixels touching skin (bodies)": 0, "untoned skin-coloured pixels touching skin "
+           "(faces)": 0, "toned head pixels where other heads are hair or background": 0}
+    olabs = {}
+    for sex, sheet, r, c, others, sl in list(each_cell("head")) + list(each_cell("body")):
+        kind = LAYOUT[sheet][2]
+        olab = None
+        if kind == "body":
+            if (sheet, c) not in olabs:
+                olabs[(sheet, c)] = other_skin_colour(sheets[sheet][0], new_skin[sheet], sheet, c, None)
+            olab = olabs[(sheet, c)]
+        missed, hair = audit_cell(sheets[sheet][0][sl], new_skin[sheet][sl], sheets[sheet][2][sl], kind, others,
+                                  olab, head_ref.get((sheet, sex, r)))
+        n, h = int(missed.sum()), int(hair.sum())
+        if kind == "body":
+            aud["untoned skin-coloured pixels touching skin (bodies)"] += n
+        else:
+            aud["untoned skin-coloured pixels touching skin (faces)"] += n
+        aud["toned head pixels where other heads are hair or background"] += h
+        if n >= 10:
+            review(sheet, r, c, f"{n} skin pixels: untoned skin-coloured pixels touching the skin (the owner's check; "
+                   "not settled by the rules); left as they are")
+        if h >= 10:
+            review(sheet, r, c, f"{h} skin pixels: toned where other heads are hair or background (the owner's "
+                   "check); left as they are")
+    record["audit"] = aud
+
+    # every other layer (VF2's Holiday outfits) and the workbench's locked game art the patchers' mask tools read: as
+    # they are
+    for folder in sorted((workbench / "layers").iterdir()):
+        if not folder.is_dir():
+            continue
+        target = out / "layers" / folder.name
+        for name in ("Skin mask.png", "Game art (locked).png"):
+            if (folder / name).is_file() and (folder.name not in sheets or name != "Skin mask.png"):
+                target.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(folder / name, target / name)
+    # write
+    for sheet, (art, mask, skin) in sheets.items():
+        target = out / "layers" / sheet
+        target.mkdir(parents=True, exist_ok=True)
+        ns = new_skin[sheet]
+        added, removed = ns & ~skin, skin & ~ns
+        soft_off = soft_before[sheet] & ~soft_on[sheet] & ~ns
+        if not added.any() and not removed.any() and not soft_off.any():
+            shutil.copyfile(workbench / "layers" / sheet / "Skin mask.png", target / "Skin mask.png")
+            continue
+        fixed = mask.copy()
+        fixed[added] = (255, 255, 255, 255)
+        fixed[removed | soft_off, 3] = 0
+        removed = removed | soft_off
+        # a removed pixel's soft neighbours outside the old solid skin stay as they were (alpha < 128 is not skin)
+        Image.fromarray(fixed).save(target / "Skin mask.png")
+        cols, rows, _ = LAYOUT[sheet]
+        h, w = art.shape[0] // rows, art.shape[1] // cols
+        if sheet == "carrying":
+            h = w
+            rows = art.shape[0] // h
+        for r in range(rows):
+            for c in range(cols):
+                sl = (slice(r * h, (r + 1) * h), slice(c * w, (c + 1) * w))
+                na, nr = int(added[sl].sum()), int(removed[sl].sum())
+                if na or nr:
+                    record["changes"].append((sheet, r, c, na, nr))
+    for note in NOTES.get(game, []):
+        record["review"].append(note)
+    return record
+
+
+def write_review(rec: dict, path: Path) -> None:
+    """The review list in plain words: one line per sheet, row and kind of finding, with its frames (columns) and how
+    many pixels in all."""
+    import re
+    groups: dict = {}
+    for sheet, r, c, text in rec["review"]:
+        m = re.match(r"(?:a )?(\d+)(-pixel piece of| skin pixels)(.*)", text)
+        kind, n = (m.group(2) + m.group(3), int(m.group(1))) if m else (text, 0)
+        g = groups.setdefault((sheet, r, kind), [set(), 0])
+        g[0].add(c)
+        g[1] += n
+    lines = [f"{rec['game']} skin masks: pixels left as they are for the owner to decide",
+             "(sheet, row = outfit or head number, frames = columns counted from 0; nothing listed here was changed)",
+             ""]
+    for (sheet, r, kind), (cols, n) in sorted(groups.items()):
+        frames = ", ".join(map(str, sorted(cols)))
+        if kind.startswith("-pixel piece of"):
+            text = f"{n} pixels in all: pieces of{kind[len('-pixel piece of'):]}"
+        elif kind.startswith(" skin pixels"):
+            text = f"{n} skin pixels in all{kind[len(' skin pixels'):]}"
+        else:
+            text = kind
+        lines.append(f"{sheet} row {r}, frames {frames}: {text}")
+    path.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--game", required=True, choices=sorted(RULES))
+    ap.add_argument("--workbench", required=True, type=Path, help="the workbench's game folder (holds layers\\)")
+    ap.add_argument("--images", required=True, type=Path, help="the vanilla game's Images folder")
+    ap.add_argument("--out", required=True, type=Path, help="a new folder for the fixed layers\\<sheet>\\Skin mask.png")
+    args = ap.parse_args(argv)
+    if args.out.resolve() == args.workbench.resolve():
+        raise SystemExit("--out must be a new folder, never the workbench")
+    rec = run(args.game, args.workbench, args.images, args.out)
+    (args.out / "changes.json").write_text(json.dumps(rec, indent=1) + "\n", encoding="utf-8", newline="\n")
+    write_review(rec, args.out / "review list.txt")
+    g = rec["consistency"]
+    left = g["left after (all must be 0)"]
+    print(f"{len(rec['changes'])} cells changed, {len(rec['review'])} left for review; the owner's clothes, hands and "
+          f"feet rules: {g['torso pixels removed']} torso and {g['garment pixels removed']} garment pixels no longer "
+          f"toned, {g['hands pixels added']} hand and {g['feet pixels added']} foot pixels toned, "
+          f"{g['soft edge pixels removed']} soft edge pixels removed; left: {left} (all must be 0)")
+    print(f"faces: {rec['features']}; arms and legs: {rec['limbs']}; sweep: {rec['sweep']}; cloth islands removed: "
+          f"{rec['cloth islands removed']}; the owner's check: "
+          f"{rec['audit']}")
+    if any(left.values()) or rec["features"]["left after (must be 0)"]:
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

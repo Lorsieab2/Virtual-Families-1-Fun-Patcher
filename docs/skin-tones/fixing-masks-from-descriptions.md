@@ -1,0 +1,380 @@
+# Fixing the skin masks from the owner's descriptions (Virtual Families 1)
+
+This is how the shipped skin masks in `patcher/payload/SkinMasks/` were fixed on 2026-12-03 and 2026-12-04, from the
+owner's outfit and head descriptions (`docs/skin-tones/outfit-and-head-descriptions.md`) and the owner's later rules.
+Anyone can repeat it from this repository, the Skin Tones workbench and a vanilla copy of the game. The same
+scripts are in the VF2 patcher (`runtime/tools/`).
+
+## Inputs
+
+| Input | What it is | Committed here? |
+|---|---|---|
+| `docs/skin-tones/outfit-and-head-descriptions.md` | the owner's descriptions of the VF1 outfits and heads, word for word | yes |
+| the workbench's `VF1` folder | `layers\<sheet>\Skin mask.png` for each sheet: white, the skin is its ALPHA (the 11-26 colour masks the patcher shipped before this fix) | no (the owner's workbench) |
+| the vanilla game's `Images` folder | the game's own sheets (`male_bodies00.png`, ...), read only | no (game art is never committed) |
+| `tools/skin_masks_from_descriptions.py` | turns the descriptions into fixed masks | yes |
+| `tools/vf1_skin_masks.py`, `tools/skin_mask_rules.py` | the patcher's own tool that builds the shipped masks from a workbench (1-bit; eye whites and old heads) | yes (unchanged) |
+| `tools/skin_mask_previews.py` | before/after pictures, difference maps and the containment check | yes |
+| `patcher/vf1_skin_art.py` | the patcher's recolour (`Band`, `share`), used by the previews | yes (unchanged) |
+
+No script reads or writes a path of its own: every folder is a command-line argument. Nothing is written to the
+workbench, the game or any GIMP (.xcf) file.
+
+## The sheets
+
+Every VF sheet has 50 rows; a row is one outfit (bodies) or one head.
+
+| Sheet | Columns | Cell | Notes |
+|---|---|---|---|
+| `male_bodies00`, `female_bodies00` | 32 poses | 91 px | walking, standing, ... |
+| `male_actions00`, `female_actions00` | 15 poses | 91 px | |
+| `male_sit00`, `female_sit00` | 9 poses | 91 px | |
+| `highrez_bodies_final2` | 2 | 164 px | column 0 men, column 1 women |
+| `male_heads00/10`, `female_heads00/10` | 12 turns | 56 px | 00 young, 10 old (same row = same person) |
+| `bigheads00/10` | 6 | 99 x 94 px | columns 0-2 men, 3-5 women |
+| `carrying` | 13 | 56 px square | 6 rows; the carried baby is row 0, cell 3 |
+
+## The idea: anatomy and the description, never colour alone
+
+The old masks were made by a colour rule, so they paint anything skin-coloured: peach shirts, tan trousers, dress
+prints, and they miss skin that is lit yellow or very pale. The owner described what each problem outfit and head
+really is. The script turns each description into region rules, and every rule is held by **anatomy**:
+
+- **Bodies.** In one pose, every outfit has the same body in the same place. At each pixel of a pose, the *share of
+  the other outfits* (never the outfit being decided) whose mask is skin there tells what the place is: hands and
+  the neck are skin in nearly all outfits (share >= 0.6, the "core"); the torso is cloth in nearly all of them
+  (share < 0.08 to 0.12). The owner's rule "no one in VF is bare-chested" makes the torso cloth.
+- **The anchor test.** A pixel looks like skin only if its colour (OKLab) is close to the colour the other outfits'
+  skin has at that very spot (distance < 0.08). This is what tells a bare hand from a cuff, or a leg from a peach
+  skirt.
+- **Heads.** Faces differ between rows, so a head grows only from its own skin, into touching pixels of the same
+  material, inside the *face envelope* (spots where at least 30% of the other heads, same sheet and same turn, are
+  skin).
+- **When the description does not settle a pixel, it is left exactly as it was and listed** in `review list.txt`.
+
+Every change adds or removes whole pixels. A pixel no rule touches keeps its mask value exactly. Nothing is added
+outside the sheet's own opaque pixels.
+
+## The region rules
+
+The script's `RULES` table maps every outfit and head the owner described to one or more of these rules. Bodies
+rules apply to that row on bodies00, actions00, sit00 and that sex's column of highrez_bodies_final2. Head rules
+apply to heads00, heads10 and that sex's columns of bigheads00 and bigheads10.
+
+**Bodies**
+
+- **KEEP**: the mask already matches the description (for example, man 0's bare feet).
+- **HANDS_NECK** (a shirt the owner called cloth, long sleeves): on the upper body, skin is only the hands and the
+  neck. Seeds are core pixels (other outfits >= 60% skin) that pass the anchor test and are skin-coloured (chroma
+  >= 0.035, lightness > 0.35). They grow pixel by pixel into neighbours within OKLab 0.035, at most 8 steps and
+  never more than 3 px from the core. The mask's own neck skin (top 20% of the figure, where >= 30% of the others
+  are skin) is kept. Everything else on the upper body stops being skin. Below the hip line (the median height of
+  the core below the top fifth of the figure) nothing changes, so bare feet stay.
+- **ADD_HANDS**: the same hand and neck growth, only adding, and only where the mask has under 30% of the core (a
+  mask that missed the hands).
+- **TORSO_CLOTH**: upper-body pixels where under 8% of the other outfits are skin are cloth (shirt prints, camo
+  spots touching an arm).
+- **PRINTS**: a skin piece lying where the other outfits are almost never skin (80% of it where under 12% are skin)
+  is a print. On an outfit the owner described, pieces up to 400 px are removed (women: anywhere; men: the upper
+  body); larger ones are listed.
+- **SOCKS**: a skin piece below the white sock pixels it touches is a shoe, not skin.
+- **SKIRT_CLOTH**: below the hip line, skin is kept only if it passes the anchor test (legs yes, a peach skirt no).
+  On sit sheets the lap is seen from above and nothing is removed; the pixels are listed instead.
+- **LONG_SKIRT** (a long skirt the owner named): from the hip line to the lowest 15% of the figure (but not the
+  hands hanging beside it) is skirt, never skin; only the feet below the hem show. The later rules treat it like
+  the torso.
+- **FLAG_TORSO**: upper-body skin where under 12% of the others are skin is listed, unchanged (for example, the
+  peach above a sleeveless dress: the description does not say whether it is skin).
+- **Outfits the owner did not list**: only pieces of up to 12 px on the upper body where other outfits are cloth are
+  removed; pieces of 13 to 400 px are listed.
+
+**Heads**
+
+- **GROW_FACE** (a forehead the owner named): grows the head's own skin into touching pixels inside the face
+  envelope, within OKLab 0.035 of a skin colour of that head at about the same lightness, or a highlight up to 0.14
+  lighter on the same hue (within 14 degrees). It never grows into grey or white (chroma < 0.035), more colourful
+  pixels (more chroma than the head's own skin, 98th percentile + 0.01: brows, orange or blond hair) or dark pixels
+  (lightness < 0.5). It grows at most 12 px.
+- **GROW_SCALP** (bald or shaved): the same growth without the face envelope, but only in the top 60% of the head
+  (so it never reaches a beard).
+- **KEEP**: the mask already matches the description.
+- The patcher's eye-white and old-head rules (`tools/skin_mask_rules.py`) run again afterwards, in step 2.
+
+**The carried baby**: GROW_FACE on `carrying` row 0, cell 3. The swaddling stays cloth. (On VF1 this changed
+nothing.)
+
+**VF1's rows** (the description in brackets):
+
+| Row | Rule | Description |
+|---|---|---|
+| man 0 | KEEP | brown overalls, bare feet |
+| man 18 | HANDS_NECK | peach-pink shirt |
+| man 30 | TORSO_CLOTH, SOCKS | Hawaiian shirt, tan pants, white socks |
+| man 39 | HANDS_NECK | cream long-sleeved sweater |
+| man 43 | HANDS_NECK | pale yellow shirt, orange vest |
+| man 45 | TORSO_CLOTH, SOCKS | light camo shirt, white socks |
+| woman 3 | FLAG_TORSO | sleeveless dress |
+| woman 10 | FLAG_TORSO | shoulderless top |
+| woman 16 | ADD_HANDS, PRINTS, TORSO_CLOTH, SKIRT_CLOTH, LONG_SKIRT | bell-sleeved top, patterned long skirt |
+| woman 24 | PRINTS, TORSO_CLOTH, SKIRT_CLOTH | orange top, peach skirt |
+| woman 28 | FLAG_TORSO | sleeveless top |
+| woman 29 | PRINTS, SKIRT_CLOTH, FLAG_TORSO | floral dress |
+| woman 48 | PRINTS, TORSO_CLOTH, SOCKS | orange shirt, yellow shorts, short socks |
+| head man 24, man 27 | GROW_FACE | forehead shows |
+| head man 47, man 48 | GROW_SCALP | bald; shaved sides |
+| head woman 0, 8, 38, 47 | GROW_FACE | forehead in front of a bun or below the hairline |
+
+## The owner's rules for every outfit and head (2026-12-03 and 2026-12-04)
+
+After the description rules, the script applies the owner's later rules to **every** outfit and head, not only the
+described ones. Each is held by anatomy (the other outfits or heads in the same pose or turn) or by the cell's own skin
+colours, never by colour alone.
+
+**Faces** (every head sheet, young and old; the owner: "Keep eyebrows lips and eye color normal. And eye whites.";
+and of a patchy face, it "reads like he has vitiligo": every skin pixel of a face is toned, highlights included):
+
+- **FEATURES** (removed): measured against the workbench mask's own skin of that cell. DARK: more than 0.30 darker
+  than the skin's median lightness (brows, lashes, pupils; an outline pixel beside the background is the skin's own
+  edge and stays). LIPS: at least 18 degrees redder than the skin's hue, at least 1.4 times its chroma, and darker
+  than its median. IRIS: blue, green or violet (hue 180 to 330) with chroma above 0.06; a brown or hazel iris is on
+  the skin's hue, so it is found by its place: 0.12 darker than the skin's median, within 2 px of an eye white (a
+  near-white piece of at least 3 px inside the head), and the darker pixels it touches.
+- **EYE RING** (added): the pale skin around the eyes. A pixel lighter than 0.78, within 15 degrees of the skin's
+  middle hue or of its lightest tenth's hue, with chroma above 0.02 (the eye-white rule's own PATH_WHITE_C: eye whites
+  have less) and no more than the skin's median + 0.01, up to 3 px from the skin.
+- **GROW_FACE on every head**: as above, inside the face envelope, with the head's skin colours from all its turns
+  (a forehead seen from above grows into the colours the same head's forehead has from the front), and highlights on
+  the hue of the middle skin or of the lightest skin (VF faces run from orange shadows to yellow highlights). On a
+  head whose forehead the owner named (GROW_FACE with "forehead" in its description), light pixels (lightness 0.8
+  or more) grow outside the envelope too: VF1 man 24's face sits higher than the other heads', so the lit skin over
+  his eye in the side and top views lies where most heads have hair. On such a head the growth may also pass
+  through the brows and eyes (2 px around the features and eye whites) without taking them, so the forehead above
+  them is reached (VF1 woman 0's forehead in front of her bun).
+- **FACE HOLES** (added): an untoned piece of up to 40 px enclosed by the face's skin and features, light enough
+  (0.5), on the skin's hue or nearly colourless (a shine), touching no feature (an eye white touches its iris, teeth
+  touch the lips).
+- No added pixel is ever a feature, and the check after the run finds no toned feature (must be 0).
+
+**Bodies** (every outfit row of every body sheet):
+
+- **LIMBS** (the owner: "account for hands connected to arms and wrists. and legs and feet. if i didn't specify any
+  bracelets or anklets assume theyre connected."): the skin grows up to 4 px into touching pixels of its own skin
+  colours (OKLab 0.035), on its hue, never richer than its skin, and only where the other outfits' skin at that spot
+  has that colour (the anchor test). At the hands and feet it also takes, up to 2 px out, a lighter shine of the
+  skin; on the lit side of an arm or leg it also takes pixels of the very colour (OKLab 0.04) of the skin at least
+  30% of the other outfits show there, or its shading (within 8 degrees of its hue, chroma falling with lightness as
+  the skin's does, within 0.02 of its chroma-to-lightness ratio, lightness at least 0.4). FINGERS: a piece of at
+  least 2 px apart from the skin but within 3 px of it (fingers under a folded arm) whose every pixel passes the
+  same colour and anchor tests is skin (a crease of a sleeve far from any hand is cloth). An outfit with bracelets or anklets in its description (VF1 woman 28, VF2 woman 48) does not grow.
+  On an outfit whose torso the owner named cloth (TORSO_CLOTH), nothing grows in the upper body where under a fifth
+  of the other outfits show skin, away from the arms and neck (VF1 woman 16's tan waistband is the skirt's).
+- **HOLES**: an untoned piece of up to 12 px enclosed by skin, on its hue and at most 1.6 times its chroma, is its
+  shading (VF2 man 12, "mustard hoodie, jeans": the dots on his throat sit between skin pixels on the skin's hue;
+  the description names no drawstrings, so they are the throat's shadow).
+- **CLOTHES** (the owner: "make sure the clothes are consistently unshaded by skin"; no torso is ever skin): round
+  after round until nothing changes, per sex and outfit, over all its frames: TORSO (a toned upper-body pixel where
+  under 3% of the other outfits are skin, 4 px away from where 20% are); GARMENT (a toned pixel of a colour the
+  outfit leaves untoned in 70% of its pixels, not one of its own skin colours, far from the other outfits' skin
+  there; where the others' skin there has that very colour, nothing tells, so it is left). An outfit's own skin
+  colours are those it tones at its anatomy hands and neck, and that it tones in at least 30% of its pixels.
+- **HANDS AND FEET** (the owner: "color hands and feet when walking or doing other animations"): an untoned pixel of
+  the outfit's own skin colours (toned in 60% of its pixels) within 3 px of the anatomy hands and neck, near the
+  others' skin; or in the lowest 15% of the figure, in pieces of at least 4 px or touching the skin (so no specks on
+  a shoe).
+- **SWEEP** (as VV's sheets do): a pixel whose 8 neighbours are at least 6 the other way follows them, twice. A toned
+  speck on cloth goes (never in the hands and neck every outfit shows); an untoned speck in skin comes on only when it
+  is on the skin's hue and no richer than its shading. A toned piece of 3 px or more is never a speck (a thin line
+  of fingers under a folded arm).
+- **CLOTH ISLANDS** (found by the owner's check): a toned piece of at least 3 px that touches no anatomy hand or neck
+  and does not reach the feet (the lowest 15% of the figure, which is the hands-and-feet rule's), is
+  enclosed by untoned pixels (90% of the 2 px ring around it) and has the colour of that ring (OKLab 0.06 between
+  their medians) is a patch of the garment around it: a khaki knee inside khaki trousers (VF2 men 36 and 37), a print
+  piece of a sweater (VF2 man 48) or of a dress (VF2 woman 37). It runs before the last clothes and hands-and-feet
+  round, which has the final word.
+- The clothes and hands-and-feet tests run once more on the final masks: what is left must be 0.
+
+**The owner's check** ("Check all masks for problems, uncolored arms hands feet etc"): after everything, every cell
+is checked and what is found is counted and listed in `review list.txt`, unchanged: untoned skin-coloured pixels
+touching or enclosed by the skin (on bodies only where the other outfits' skin there matches and never the torso; on
+faces only inside the envelope and never a feature), and toned head pixels where under 12% of the other heads are
+skin and of no colour that head's skin has in any turn (hair or background). Most of what it lists on faces is the
+edge of blond hair and brows against the skin, which the rules rightly leave alone.
+
+## Steps and commands, in order
+
+Run from the repository's root. `<WB>` is the workbench's `VF1` folder, `<IMAGES>` the vanilla game's `Images`
+folder, and `<WORK>` an empty scratch folder outside the repository.
+
+1. Keep the masks shipped before the change, for the previews:
+
+       mkdir "<WORK>/before"
+       cp patcher/payload/SkinMasks/*.png "<WORK>/before/"
+
+2. Fix the masks from the descriptions (writes `<WORK>/fixed/layers/<sheet>/Skin mask.png`, `changes.json` and
+   `review list.txt`; it prints the counts under Outputs, and exits 1 if any clothes, hands-and-feet or feature check
+   is left over):
+
+       python tools/skin_masks_from_descriptions.py --game VF1 --workbench "<WB>" --images "<IMAGES>" --out "<WORK>/fixed"
+
+3. Build the shipped masks from the fixed copy with the patcher's own tool (1-bit masks, eye whites and old heads;
+   writes `patcher/payload/SkinMasks/*.png` and `masks.json`):
+
+       python tools/vf1_skin_masks.py --workbench "<WORK>/fixed" --images "<IMAGES>" --write
+
+4. Make the before/after pictures and run the containment check (it exits 1 if any check fails):
+
+       python tools/skin_mask_previews.py --art-module patcher/vf1_skin_art.py --images "<IMAGES>" --before "<WORK>/before" --after patcher/payload/SkinMasks --changes "<WORK>/fixed/changes.json" --out "<WORK>/previews"
+
+5. Look at every `before and after` picture and difference map (below), then read `review list.txt`.
+
+6. Run the patcher's skin tests:
+
+       python -m pytest tests -q -k skin
+
+## Validation
+
+- **Containment** (`validation.txt`, step 4): for every changed sheet, the new mask is the art's size; every pixel
+  that became skin is on the sprite (opaque in the art); and for every changed row, in S1, S5 and S10, the patcher's
+  recolour changed no pixel outside the new mask and no alpha. The 2026-12-03 run: "all checks passed".
+- **The pictures** (step 5): `<sheet> - difference map.png` shows the whole sheet in grey, green = skin before and
+  after, red = newly skin, blue = no longer skin. `<sheet> - before and after.png` shows each changed row, up to six
+  frames, each as the game's art and in the lightest (S1), middle (S5) and darkest (S10) tone, the old mask's line
+  above the new one. They were looked at frame by frame: shirts, sleeves and prints are no longer toned, hands and
+  necks are, bald scalps and foreheads take the tone, and hair, eye whites, brows and glasses do not.
+- **Tests** (step 6).
+
+## Outputs
+
+- `patcher/payload/SkinMasks/*.png` and `masks.json`: the shipped masks. 13 sheets changed (bodies, actions, sit,
+  highrez, heads and bigheads); `carrying` did not change.
+- The 2026-12-04 run (`changes.json`) changed 8,056 cells and left 473 for review:
+  - descriptions and clothes: 4,785 torso and 28,524 garment pixels no longer toned; 3,569 hand and 2,888 foot
+    pixels toned; 17,112 soft edge pixels removed; cloth islands: 5,426 pixels in 260 cells no longer toned;
+  - faces: 18,821 brow, lash and pupil pixels, 1,630 lip pixels and 6,773 iris pixels no longer toned; 63,796 eye
+    ring, face and face-hole pixels toned;
+  - arms and legs: 24,284 limb and 1,158 hole pixels toned; sweep: 963 specks removed, 2,749 added;
+  - left after the run (all 0): torso, garment, hands, feet and features.
+- The owner's check, listed in `review list.txt` and changed by nothing: 4,473 untoned skin-coloured body pixels
+  touching the skin, 5,967 on faces (most are the edges of blond hair and brows) and 250 toned head pixels where the
+  other heads are hair or background.
+- Known leftovers, for the owner: man 13's khaki shorts beside his swinging hand stay partly toned (the khaki is the
+  colour of the other outfits' hand there); woman 19's pink top keeps a few toned patches at the shoulders in the
+  actions sheet; man 24's lit skin just over his eye in the side and top views is untoned (dark lashes wall it off).
+
+## Appendix: the earlier segmentation pilot (METHOD.md, 2026-12-03)
+
+The pilot came first and showed which ideas hold. Its scripts live in the workbench, not here, and were not used to
+make the shipped masks; this fix uses its findings (the anatomy share for bodies, the face envelope for heads,
+leaving undecided pixels unchanged). Its METHOD.md follows word for word, except that the three absolute folder
+paths are written as descriptions (the vanilla VF1 folder, the vanilla VF2 runtime payload, the shared heavy-run
+lock file).
+
+> # VF skin segmentation pilot, 2026-12-03: method
+>
+> The same file is in the VF1 and VF2 pilot folders. The numbers are in each game's `PILOT REPORT.txt`.
+>
+> ## What was read, and what was not
+>
+> - **Read:** the game art and the current mask in `layers\<sheet>\` ("Game art (locked).png" and "Skin mask.png").
+> - **Not read:** the .xcf files. No GIMP was used, as the owner directed.
+> - **No owner paint:**
+>   - VF has no exported owner paint: there is no `edited\<sheet>.npz` and no `kept_mask.png` anywhere in the workbench.
+>   - So nothing could be scored against the owner's own cut. Accuracy was measured by a stratified visual audit instead (below).
+> - **What "current" means:**
+>   - "Current" means `layers\<sheet>\Skin mask.png`, the 11-26 colour-rule mask.
+>   - The .xcf colour layers may differ from it: the 11-28 orange cut, and any owner paint since.
+> - **Material info in the game files:** searched first (Directive 3). Neither game has any:
+>   - the vanilla VF1 folder (543 files) and the vanilla VF2 runtime payload (1,835 files) hold no masks, palettes, colourisation maps or alternate skins for the people.
+>   - The character sheets are baked PNGs.
+>   - The `.fmap` files are furniture footprints, and the `LightSourceMask*.png` files are light glows.
+>   - VF has only heads00/10, bodies00, actions00, sit00, bigheads00/10 and highrez_bodies_final2. There are no bodies01-12 as in VV.
+>
+> ## Step 0: measure the anatomy idea before building on it
+>
+> `scripts\measure_invariance.py` measures the anatomy idea; results are in `00 measure_invariance.txt`.
+>
+> - **Bodies.** The same pose across 50 outfits has the same silhouette (median IoU 0.93 to 1.00).
+>   - 55-62% of skin pixels have exactly the same RGB as the most common skin colour at that spot.
+>   - Only 8.5-11.6% of non-skin pixels do.
+>   - So exposed anatomy repeats, and clothing does not. The idea holds for bodies.
+> - **Heads.** Silhouette IoU is 0.73-0.87, and only 30-33% of face pixels repeat.
+>   - The rows are DIFFERENT faces.
+>   - The sheet also repeats hairstyles in several colours, so blond hair recurs across rows.
+>   - The idea is weak for heads.
+>
+> ## Methods tried, and why each failed (rule 18)
+>
+> | Version | What it did | Result | Why |
+> |---|---|---|---|
+> | A, v1-v2 (bodies) | Cross-outfit anchors (2+ other outfits show the same colour, OKLab < 0.015, at that spot of that pose), seeded growing inside the pose envelope, a per-spot reference-colour check | REJECTED | The audit found 17% of skin missed (current: 9%). Skin beside clothing gets outfit-specific baked shading, so it never repeats: necklines, rims and a midriff shown by one outfit. VF1 is worse (only about 55% of skin kept): VF1 renders repeat less exactly. |
+> | Heads v1 | Exact recurrence on heads | REJECTED | Blond hair recurs across rows, so whole blond heads became "skin" (row 44). |
+> | Heads v2 | Per-spot face colour consensus | REJECTED | Faces differ between rows, so foreheads and cheeks were missed. |
+> | Heads v3 | Face core plus the person's own palette | REJECTED | In back views the "core" is hair, so the palette became blond and hair was painted. |
+> | Heads v4 | Colour mask inside the face envelope; outside it, uncertain | REJECTED | The audit found 88-100% of the flagged pixels were real high foreheads and bald scalps. Hairlines differ by row. |
+> | Scalp "smoothness" | Tested before use (`00 measure_scalp.txt`) | NOT USED | It does not separate scalp from hair: the bald rows score 0.10 lightness spread, more than many hair pieces at 0.05-0.07. |
+>
+> ## The pilot method (v5b bodies, v4b heads): colour evidence AND anatomy, never colour alone
+>
+> **Bodies** (`*_bodies00`, `*_actions00`, `*_sit00`, `highrez_bodies_final2`, and the VF2 Holiday sheets):
+>
+> 1. **Anchors.** A pixel is an anchor where 2 or more OTHER outfit rows show the same colour (OKLab < 0.015) at the same spot of the same pose, and the colour is skin-like (hue 30-112, chroma 0.02-0.17, L 0.30-0.995).
+>    - Only other rows vote, so nothing is learned from the outfit being decided.
+>    - The material range is a prior and was never widened.
+> 2. **Colour pieces need anatomy.** A connected piece of the colour mask with at least one anchor is skin; its rims and feet come with it. A piece with NO anchor is UNCERTAIN, left unchanged and flagged. That covers a dress print, a beige sash, or a midriff only one outfit shows.
+> 3. **Anatomy additions must join skin.** An anchor the colour mask missed is added only if its piece joins confirmed skin. Otherwise it is uncertain: several outfits SHARE khaki trousers and socks.
+> 4. **Holiday sheets (held out).** The anchors come from the matching pose of the game's own sheets:
+>    - frames 0-31 from bodies00, 32-46 from actions00, 47-55 from sit00;
+>    - the portrait from the women's column of highrez_bodies_final2.
+>    - No Holiday pixel helps decide a Holiday pixel.
+>
+> **Heads** (`*_heads00/10`, `bigheads00/10`; each age is segmented on its own):
+>
+> - The face envelope is the spots where 25% or more of the OTHER rows have skin.
+> - Skin is the colour mask inside the envelope, plus colour pieces that JOIN the face skin (forehead, scalp, ear).
+> - Colour pieces that do not touch the face are uncertain.
+> - Skin-like pixels next to skin that the colour rule left out are flagged, not added.
+> - Result: on heads the pilot mask is almost exactly the current mask. **Anatomy only flags; it adds and removes nothing.**
+>
+> **Four classes** (`four classes (native).png`): definite skin, definite non-skin, mixed boundary, and uncertain.
+> - Mixed boundary is a skin pixel with part alpha, or beside non-skin. It takes the tone at its alpha share.
+> - Uncertain pixels are NEVER recoloured. Every `diff check.txt` proves 0 of them changed.
+>
+> **Young and old heads** (`scripts\age_pairs.py`, `age pairs <game>.txt`, `age pairs\`):
+> - Each pair is classified first: same geometry with a hair colour change, local age changes, altered hair, altered face, or a mix.
+> - Transitions are listed as candidates only: hair to skin, skin to hair, hair to transparent, changed skin, recoloured hair.
+> - Old heads are segmented on their own sheet, never copied from the young mask.
+>
+> ## Owner rule 2026-12-03: eye whites beside a pupil are protected
+>
+> - Every head and portrait sheet is covered (`scripts\eyes.py`, run inside `segment.py`): heads00/10, bigheads00/10, highrez_bodies_final2 and the Holiday portraits.
+> - **Iris or pupil:** a pixel that is dark (L < 0.50) or coloured off the skin hue range, and is not hair.
+> - **Eye white:**
+>   - light (L > 0.72) and low chroma (C < 0.045);
+>   - within 2 px of an iris, grown only through light, low-chroma pixels and at most 5 px from the iris;
+>   - pieces are 3 px up to 2% of a cell.
+> - Eye whites become the red protected class (facial detail). They are never skin, and they never change.
+> - **Edge pixels:** a skin pixel touching an eye white takes the tone only at its skin share.
+>   - The share is where its chroma sits between the eye white and the nearby skin.
+>   - It is stored as `_share.npy`.
+> - `diff check.txt` reports "protected eye whites changed 0 (must be 0)".
+> - Nothing is widened: the rule only removes pixels from skin, or scales their recolour down.
+>
+> ## Validation (mask and recolour separately)
+>
+> - **Containment (rule 15):** per look, dimensions and alpha are identical, nothing changes outside the mask, and no uncertain pixel changes. See `diff check.txt` and the diff maps.
+> - **Mask accuracy:**
+>   - `scripts\audit.py` splits each audited sheet into disjoint strata: A both masks skin; B new only; C/C2 current only; D neither but new-uncertain; E neither but skin-coloured (hard negatives).
+>   - It draws 8 random pixels per stratum, which were judged by eye at 9x with context: S skin, C clothing, H hair, F facial detail, ? cannot tell.
+>   - From those come the estimated clothes, hair and facial-detail painted and the skin missed, as % of opaque pixels with a 95% interval. VV's denominators are given too: wrong % of painted, missed % of skin.
+>   - The intervals are WIDE (8 samples a stratum). The sharpest part is the disagreement strata B and C2, where the two masks differ and the audit says which is right.
+>   - The judging is the pilot's, not the owner's.
+> - **Recolour accuracy:**
+>   - Between neighbouring skin pixels whose lightness differs (> 0.01 OKLab): the share whose order flips, and the share flattened (< 0.002).
+>   - The recoloured skin's chroma, hue and lightness spread.
+> - **Look:** Replace (the approved recolour: VV shade(), sheen, Ebony LIT_KEEP 0.85), in S10 Ebony and S2 Fair. Filter A (tint) was shown on 2026-12-03, and the owner chose Replace.
+>
+> ## Reproduce
+>
+> Run `sh scripts\run_pilot.sh VF1` (or `VF2`). It waits for the shared heavy-run lock file. It is read only: no .xcf, no GIMP, no game files.
+>
+> The audits: `python scripts\audit.py make <bench> <pilot> <sheet> --seed 7`, judge the picture into `audit <sheet> - labels.json`, then `audit.py score`.

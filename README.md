@@ -172,6 +172,11 @@ Patches** unticks everything. **Patch Selection Settings...** opens a window
 with a search box and one checkbox per patch: tick some and press **Tick
 These** or **Untick These**; a patch that needs another ticks it too.
 
+**Search patch names:** (above the patch list, as the Virtual Villagers Fun Patcher's search on each game's tab, with
+its "?" guide): typing shows only the patches whose names hold the text, in any case. Only names are searched, never
+descriptions; a heading with no matching patch is hidden with its note, and the list goes back to the top. Clearing
+the box shows every patch again. Searching never ticks or unticks anything.
+
 Owner's Defaults' "?" guide starts with the owner's own words, in red and bold: "This setting modifies the game to
 be generally harder, more expanded and different from the vanilla games. AKA: the preferred way the patcher creator
 likes to play. Not recommended for new players!", then: "Get ready to backup saves and double-collect collectibles a
@@ -306,11 +311,14 @@ Six settings change the base game on their own (plus the optional ones below):
   DLL, `vf1last.dll`, never uses the game's random numbers. **Not live tested yet** -- see `docs/LAST_NAMES.md`.
 
 - **Skin Tones** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick it): every family member
-  drawn in one of ten skin tones, S1 Porcelain to S10 Ebony, or Game's own, looking exactly like the Virtual Villagers
-  Fun Patcher's tones (its recolour, number for number: `patcher/vf1_skin_art.py`). Random tones for founders,
-  newcomers and the family the first time; **Preferred skin tone** (in the patch's Settings... window) gives
-  one tone to about 4 in 5 of them instead. Babies inherit from their parents (about 1 in 20 is quite different from
-  both). The "?" shows the ten tones on a woman and a man, drawn from your own game's pictures. Its own DLL,
+  drawn in one of eleven skin tones, Default/Base Game (the game's own skin) then S1 Porcelain to S10 Ebony, looking
+  exactly like the Virtual Villagers Fun Patcher's tones (its recolour, number for number: `patcher/vf1_skin_art.py`).
+  Random tones (any of the eleven) for founders, newcomers and the family the first time; **Preferred skin tone** (in
+  the patch's Settings... window) gives one tone to about 4 in 5 of them instead. Babies inherit from their parents
+  by the head rule on the scale (about 1 in 20 is quite different from both); **Random inheritance** (a tick and a
+  Chance of random skin tone, 1 to 100, in the same window) gives that share of babies any tone instead. Default
+  Patches: No preference, Random inheritance off; Owner's Defaults: No preference, Random inheritance on at 100.
+  Changing a tone in the game is always free. The "?" shows the ten tones on a woman and a man, drawn from your own game's pictures. Its own DLL,
   `vf1skin.dll`. **Not live tested yet** -- see `docs/SKIN_TONES.md`.
 
 - **Sharp Full Screen Picture (4K Filter)** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick
@@ -399,6 +407,17 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     The game must be closed. It shows exactly which files will be replaced, added and removed, **asks you to
     confirm**, and first backs up your current saves as `Backup <date> (before restore)`; if the restore fails
     part-way every file is put back. **Delete Backup...** removes a backup you no longer want (it asks first).
+  - **Details...** (in Restore Saves, for the backup chosen there, and under each backup Back Up Saves made): the
+    Backups window, as the Virtual Villagers Fun Patcher's. Pick the save folder; its backups are listed newest
+    first, each with its date and time, the family in each slot, its file count and size. Choose one to see its
+    folder, size, the save slots it holds and whether the game's own log is in it, and for each family save: the
+    family's name (the whole name, from the backup's Names file), the slot menu's name when it differs, the family
+    members (living, at home and left home; anyone who died whose body is still in the house; babies on the way),
+    the generation, money, food, the game speed (or Paused), the family's game clock, when the family began,
+    **last played** (the save's own time, when the game wrote it), **last saved** (the save file's own time) and
+    the patcher logs kept for that save. The values are read by the same code as Game Mechanics, Game Speed and
+    Restore Saves. A value that cannot be read says "unknown", never a guess, and a save that cannot be read says
+    why while the rest of the backup is still shown. The window only reads: no save, backup or setting is changed.
   - **Last Names...:** Family Members Have Last Names' rules (the family's, and each living person's own for their
     children) and each living person's last name, picked from the list or typed; a changed last name renames the
     person in the save, its older copies, the Up to 28 Children and Skin Tones files and every Family History file,
@@ -569,7 +588,7 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     size below 0.8 body scale) and the family tree (0x439040: a parent at 100%, a child at 60%, cut to the frame's
     rounded window exactly as the clip 0x407F00 cuts it; no age). *From my save* offers each family member every way
     the game draws them, the tree views where the tree has them, and lists everyone only in the family tree.
-    *Skin tone* and *Baby's skin tone* (both tabs, whether or not the patch is on): Game's own or the ten Skin Tones
+    *Skin tone* and *Baby's skin tone* (both tabs, whether or not the patch is on): Default/Base Game or the ten Skin Tones
     tones, recoloured with vf1_skin_art's own recolour one row of cells at a time, as vf1skin.dll draws (only the
     sheets its masks were made from; the held baby in its own tone); From my save starts at the Skin Tones file's.
     *Carrying* (both tabs) offers all 150 pictures a family member can be drawn holding (carrying.png's 78 and
