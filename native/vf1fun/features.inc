@@ -666,6 +666,7 @@ static void CheckAchievements();  // patcher_achievements.inc
 // Food is never legitimately negative (CFoodStore::Adjust floors it at 0), so a negative
 // value can only be an overflow past 2^31 and is put back to the maximum.
 static bool gClampResources;
+static bool ClampResourcesOn() { return gClampResources; }   // vf1fun.cpp: the typed amounts of Cheat Upgrades
 static void ClampResources() {
     float *money = (float *)Money;
     if (*money > 4000000000.f) *money = 4000000000.f;
