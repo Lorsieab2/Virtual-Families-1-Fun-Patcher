@@ -223,7 +223,7 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
     # Story / Cheat Upgrades' reasons and risks are translated where they are made (TR, not a TR_N table)
     story = source("story_page.inc")
     check = story[story.index("static int StoryCheck("):story.index("static long long StoryNumber(")]
-    assert "TR_N(" not in check and check.count("*why = TR(L") == 9
+    assert "TR_N(" not in check and check.count("*why = TR(L") == 10   # health 0's warning (2026-12-03)
     assert "Message(dlg, why)" in story
     cpp = source("vf1fun.cpp")
     assert "title = Tr(title);" in cpp and "text = Tr(text);" in cpp

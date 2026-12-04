@@ -124,7 +124,7 @@
     "native/vf1fun/pages.inc:377",
     "native/vf1fun/patcher_achievements.inc:128",
     "native/vf1fun/services.inc:247",
-    "native/vf1fun/story_page.inc:293",
+    "native/vf1fun/story_page.inc:313",
     "native/vf1fun/vf1fun.cpp:452",
     "native/vf1fun/vf1fun.cpp:744",
     "native/vf1fun/vf1fun.cpp:839",
@@ -6188,17 +6188,17 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:63"
+    "native/vf1fun/story_page.inc:66"
    ]
   },
   {
-   "id": "vf1fun.health_is_a_number_from_1_to_100_a_health_of_0_is_how_the_ga",
-   "english": "Health is a number from 1 to 100. A health of 0 is how the game marks someone who has died, so only the game's own death may set it.",
-   "room": 396,
+   "id": "vf1fun.health_is_a_number_from_0_to_100",
+   "english": "Health is a number from 0 to 100.",
+   "room": 99,
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:65"
+    "native/vf1fun/story_page.inc:68"
    ]
   },
   {
@@ -6208,7 +6208,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:68"
+    "native/vf1fun/story_page.inc:70"
    ]
   },
   {
@@ -6218,7 +6218,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:69"
+    "native/vf1fun/story_page.inc:71"
    ]
   },
   {
@@ -6228,7 +6228,17 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:70"
+    "native/vf1fun/story_page.inc:72"
+   ]
+  },
+  {
+   "id": "vf1fun.a_health_of_0_is_how_the_game_marks_someone_who_has_died_set",
+   "english": "A health of 0 is how the game marks someone who has died. Setting it may make this family member die, or the game may behave unpredictably. Set health to 0 anyway?",
+   "room": 489,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:77"
    ]
   },
   {
@@ -6238,7 +6248,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:78"
+    "native/vf1fun/story_page.inc:85"
    ]
   },
   {
@@ -6248,7 +6258,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:84"
+    "native/vf1fun/story_page.inc:91"
    ]
   },
   {
@@ -6258,7 +6268,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:90"
+    "native/vf1fun/story_page.inc:97"
    ]
   },
   {
@@ -6268,7 +6278,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:95"
+    "native/vf1fun/story_page.inc:102"
    ]
   },
   {
@@ -6278,7 +6288,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:123"
+    "native/vf1fun/story_page.inc:130"
    ]
   },
   {
@@ -6288,7 +6298,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:125"
+    "native/vf1fun/story_page.inc:132",
+    "native/vf1fun/story_page.inc:139"
    ]
   },
   {
@@ -6298,7 +6309,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/story_page.inc:168"
+    "native/vf1fun/story_page.inc:188"
    ]
   },
   {
@@ -6308,7 +6319,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:190"
+    "native/vf1fun/story_page.inc:210"
    ]
   },
   {
@@ -6318,7 +6329,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:207"
+    "native/vf1fun/story_page.inc:227"
    ]
   },
   {
@@ -6328,7 +6339,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/story_page.inc:209"
+    "native/vf1fun/story_page.inc:229"
    ]
   },
   {
@@ -6338,7 +6349,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:230",
+    "native/vf1fun/story_page.inc:250",
     "native/vf1fun/vf1fun.cpp:891"
    ]
   },
@@ -6349,7 +6360,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:231"
+    "native/vf1fun/story_page.inc:251"
    ]
   },
   {
@@ -6359,7 +6370,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:267"
+    "native/vf1fun/story_page.inc:287"
    ]
   },
   {
@@ -6369,7 +6380,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:268"
+    "native/vf1fun/story_page.inc:288"
    ]
   },
   {
@@ -6379,7 +6390,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:269"
+    "native/vf1fun/story_page.inc:289"
    ]
   },
   {
@@ -6389,7 +6400,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:270"
+    "native/vf1fun/story_page.inc:290"
    ]
   },
   {
@@ -6399,7 +6410,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:271"
+    "native/vf1fun/story_page.inc:291"
    ]
   },
   {
@@ -6409,7 +6420,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:272"
+    "native/vf1fun/story_page.inc:292"
    ]
   },
   {
@@ -6419,7 +6430,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:273"
+    "native/vf1fun/story_page.inc:293"
    ]
   },
   {
@@ -6429,7 +6440,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:274"
+    "native/vf1fun/story_page.inc:294"
    ]
   },
   {
@@ -6439,7 +6450,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:275"
+    "native/vf1fun/story_page.inc:295"
    ]
   },
   {
@@ -6449,7 +6460,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:277"
+    "native/vf1fun/story_page.inc:297"
    ]
   },
   {
@@ -6459,17 +6470,17 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:279"
+    "native/vf1fun/story_page.inc:299"
    ]
   },
   {
-   "id": "vf1fun.health_1_100",
-   "english": "Health (1-100):",
+   "id": "vf1fun.health_0_100",
+   "english": "Health (0-100):",
    "room": 80,
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:281"
+    "native/vf1fun/story_page.inc:301"
    ]
   },
   {
@@ -6479,7 +6490,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:283"
+    "native/vf1fun/story_page.inc:303"
    ]
   },
   {
@@ -6489,7 +6500,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:285"
+    "native/vf1fun/story_page.inc:305"
    ]
   },
   {
@@ -6499,7 +6510,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:287"
+    "native/vf1fun/story_page.inc:307"
    ]
   },
   {
@@ -6509,7 +6520,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:289"
+    "native/vf1fun/story_page.inc:309"
    ]
   },
   {
@@ -6519,7 +6530,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:291"
+    "native/vf1fun/story_page.inc:311"
    ]
   },
   {
