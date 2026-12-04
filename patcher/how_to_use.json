@@ -856,7 +856,7 @@
         "In Skin Tones' Settings... window, used only while Skin Tones is ticked. No preference: a random tone, each of the eleven as likely.",
         "Pick a tone: 4 in 5 of the people the game makes at random (founders, newcomers, your family the first time) get it; the rest, one of the other ten.",
         "Babies take their tone from their parents. Random inheritance: the Chance of random skin tone (1 to 100) is the share of babies who get any tone instead.",
-        "Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random inheritance on at 100.",
+        "Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random inheritance on at 50.",
         "It is saved when you click Enable/Disable Patches, and works from the next time the game starts.",
         "The picture shows the ten tones on a woman and a man, made from your own game's pictures."
       ]

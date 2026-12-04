@@ -71,7 +71,7 @@ the same in both Virtual Families patchers:
     `settings.ini [SkinTones] RandomInheritance` (0 off). That share of babies get any of the eleven; the rest the
     head rule; twins still copy the first (`Newborn`).
 13. **Defaults:** Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random
-    inheritance on at 100 ("my entire village to roughly be equal across all skin tones including default").
+    inheritance on at 50 (the owner, 2026-12-04, first at 100: "my entire village to roughly be equal across all skin tones including default"; then: "maybe for owners defaults there should be a 50:50 random:head inheritance chance.").
 14. **The red IMPORTANT line** starts the row's description: "IMPORTANT: Before patching, please check Settings
     beside this patch's name to configure how skin tones work in-game."
 15. **Free:** every skin tone change costs nothing, Reset to birth tone included (the owner: "Changing tone gender
