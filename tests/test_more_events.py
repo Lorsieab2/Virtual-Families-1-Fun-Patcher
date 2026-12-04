@@ -211,6 +211,9 @@ def test_tags_are_custom_events_tags():
     assert by_id["P15"].tags() == {"F08"}                 # a sickness effect carries F08, as a custom event's
     assert by_id["P14"].tags() == {"F08"}
     assert all(not ce.note_labels(ev) for ev in by_id.values())
+    # Science Fair Ribbon's ant project: the creepy-crawlies filter keeps it out, as it does Fireflies (Codex on #135)
+    assert by_id["E24"].tags() == {"F26"}
+    assert not _native_keeps(by_id["E24"], {"F26"}) and _native_keeps(by_id["E24"], set())
 
 
 def _native_keeps(ev, ticked: set[str]) -> bool:
