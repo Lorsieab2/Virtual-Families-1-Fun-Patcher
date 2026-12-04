@@ -543,6 +543,23 @@ Next to the Patches tab is a Tools tab for your family saves.
                     from the list or a font file. The preview shows the
                     game's four text sizes as the game will draw them.
                     Save; the game uses it from its next start.
+  Check Saves & Logs
+                    Pick a save folder and a family, then Check. Every log
+                    and data file the patcher keeps for that family (the
+                    Family History log, the Names and Last Names files, the
+                    extra children, Revive and Skin Tones files, Family
+                    Statistics, the game's own log) is checked against the
+                    save and marked OK, WRONG, NOTE or UNCHECKED. It only
+                    reads, so the game can stay open.
+  Repair Saves & Logs
+                    Quit the game first. Pick a save folder and a family;
+                    it is checked, then you tick what to repair: end a
+                    Family History record the game stopped writing, set a
+                    damaged data file aside (never deleted), give back a
+                    long name's whole name the logs prove, or put a value
+                    the game cannot hold back in its range. Only what can
+                    be put right safely is offered. Your saves are backed
+                    up first (as "Backup <date> (before repair)").
 
 Every button and every patch has a small "?" beside it with a short guide.
 Back up your saves before trying the Experimental patch (Up to 28 Children).

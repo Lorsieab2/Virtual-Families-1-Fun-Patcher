@@ -413,6 +413,21 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     The slot's Children files that matched the renamed saves are re-matched to them (as Copy Player Slot does),
     so the game keeps every extra child (7 to 28) on the next load; one that did not match is left as it is.
     The module is `patcher/vf1_rename_family.py`, tested in `tests/test_rename_family.py`.
+  - **Check Saves & Logs... / Repair Saves & Logs...:** the Virtual Villagers patcher's two log tools, for one
+    family (pick the save folder and the family). Check only reads, so the game may run: the save and its older
+    copies (readable, not cut short), the slot menu's name, every family member's health, needs, moods, fertility
+    and "Wants kids?" against the ranges the game's own setters keep (`docs/vf1-save-format.md` 2.7), the Family
+    History log (each file whole, the family members at home against its records, Death records of the living, its
+    generation against the save's), the Names file, the Up to 28 Children / Revive / Skin Tones files (readable,
+    describing the save beside them), the Last Names file, Family Statistics' state file, `Slot <N>.ini` and
+    `ldwLog.txt`; each line OK, WRONG, NOTE or UNCHECKED. Repair, only with the game closed and after a
+    `Backup <date> (before repair)`, offers what can be put right safely, as a checklist: end a cut-off Family
+    History record, set a damaged sidecar aside as `.unreadable-<k>.dat` (as its DLL does), add a long name's lost
+    Names line when the log proves the whole name, and set out-of-range values to the nearest end of the range
+    (the sidecars re-matched to the changed save). Every file is written through a temporary file and read back;
+    any failure puts every file back. The module is `patcher/vf1_log_tools.py`, tested in `tests/test_log_tools.py`.
+    The Virtual Villagers patcher's automatic check when the game closes ("Check logs automatically") is not built
+    yet: it needs a native piece in the game.
   - **Copy Player Slot...:** copies a family into another save slot under a new name, in a closed game's saves.
     Pick the family, any other slot and the new name (the Rename Family rule). A slot with no
     `Virtual Families<N>.ldw` is empty whatever `Virtual Families0.ldw` still says for it, and a slot whose save is

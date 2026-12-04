@@ -685,6 +685,30 @@
         "Running it again changes nothing. Anyone who already has a record keeps it."
       ]
     },
+    "check_logs": {
+      "section": "Tools",
+      "title": "Check Saves & Logs",
+      "guide": [
+        "Checks whether the patcher's logs and data files for a family agree with its save.",
+        "That includes the Family History log, the Names file, the Last Names file, the Up to 28 Children, Revive and Skin Tones files, Family Statistics and the game's own log.",
+        "Pick the save folder and the family, then click Check.",
+        "Each file is marked OK, WRONG, NOTE or UNCHECKED; a WRONG line says whether Repair Saves & Logs can put it right.",
+        "It only reads, so the game may stay open."
+      ]
+    },
+    "repair_logs": {
+      "section": "Tools",
+      "title": "Repair Saves & Logs",
+      "guide": [
+        "Quit the game first, then pick the save folder and the family; the logs are checked.",
+        "Tick what to do, then Repair. Your saves are backed up first, as \"Backup <date> (before repair)\", so it can be undone with Restore Saves.",
+        "End cut-off records: a Family History record the game stopped writing gets its line ended, so the next one starts on its own line.",
+        "Set damaged data files aside: a Children, Revive or Skin Tones file the game cannot read is moved beside itself, never deleted.",
+        "Restore whole names from the logs: a long name the Names file lost comes back when the log proves it.",
+        "Reset values the game cannot hold: health, needs, moods, fertility or \"Wants kids?\" outside the game's own range go to the nearest end of it.",
+        "Only what can be put right safely is offered; Check Saves & Logs lists everything else."
+      ]
+    },
     "skin_tones_window": {
       "section": "Tools",
       "title": "Skin Tones window",
