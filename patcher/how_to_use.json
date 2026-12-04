@@ -282,11 +282,11 @@
     {
       "ids": ["SkinTones"],
       "guide": [
-        "Gives everyone in the family a skin tone, drawn in the game: S1 Porcelain to S10 Ebony, or Game's own. They look exactly like the Virtual Villagers patcher's tones.",
-        "All bare skin is toned, in the house, portraits, Random Event pictures and the Family Tree; a carried baby shows its own tone. Hair, eyes and clothes never change.",
-        "Founders, newcomers and your family the first time get a random tone, or mostly your Preferred skin tone (in Skin Tones' Settings... window).",
-        "A baby's tone comes from its parents at the conception; about 1 baby in 20 is quite different from both, as in real life.",
-        "To change someone's tone: Upgrades, Villager Cheats, Change Appearance, Skin tone (needs Cheat Upgrades). Reset to birth tone puts back the tone they were born with.",
+        "Gives everyone one of eleven skin tones in the game: Default/Base Game (the game's own skin), then S1 Porcelain to S10 Ebony, as in the Virtual Villagers patcher.",
+        "All bare skin is toned, everywhere people are drawn; a carried baby shows its own tone. Hair, eyes and clothes never change.",
+        "Newcomers and your family the first time get a random tone, or mostly your Preferred skin tone (Settings... window).",
+        "A baby's tone comes from its parents, like its head; about 1 in 20 is quite different from both. Random inheritance (Settings...) gives that share of babies any tone instead.",
+        "Change a tone, free: Upgrades, Villager Cheats, Change Appearance (needs Cheat Upgrades). Reset to birth tone puts theirs back.",
         "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game; your save file itself is never changed.",
         "The picture shows the ten tones on a woman and a man, made from your own game's pictures."
       ]
@@ -689,7 +689,7 @@
       "section": "Tools",
       "title": "Skin Tones window",
       "guide": [
-        "Changes a family member's skin tone, the one the Skin Tones patch draws in the game: S1 Porcelain to S10 Ebony, or Game's own (the game's own skin).",
+        "Changes a family member's skin tone, the one the Skin Tones patch draws in the game: Default/Base Game (the game's own skin), or S1 Porcelain to S10 Ebony. It is free.",
         "Quit the game first, from its own menu. Click Skin Tones..., pick the save folder and the family, choose a tone for each person, then Apply.",
         "Reset to birth tone gives someone back the tone they were born with or first given.",
         "A family gets its tones the first time it is played with Skin Tones on; until then there is nothing to change here. Someone new to the house shows \"no tone yet\" until the game gives them one.",
@@ -784,9 +784,10 @@
       "section": "Patching",
       "title": "Preferred skin tone",
       "guide": [
-        "In Skin Tones' Settings... window, used only while Skin Tones is ticked. No preference: everyone the game makes at random gets a random tone.",
-        "Pick one of the ten tones: 4 in 5 of the people the game makes at random (founders, newcomers, Adoption and proposal candidates, your family the first time) get it; the rest, one of the other nine.",
-        "Babies always take their tone from their parents, whatever you pick here.",
+        "In Skin Tones' Settings... window, used only while Skin Tones is ticked. No preference: a random tone, each of the eleven as likely.",
+        "Pick a tone: 4 in 5 of the people the game makes at random (founders, newcomers, your family the first time) get it; the rest, one of the other ten.",
+        "Babies take their tone from their parents. Random inheritance: the Chance of random skin tone (1 to 100) is the share of babies who get any tone instead.",
+        "Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random inheritance on at 100.",
         "It is saved when you click Enable/Disable Patches, and works from the next time the game starts.",
         "The picture shows the ten tones on a woman and a man, made from your own game's pictures."
       ]

@@ -266,7 +266,7 @@ def test_the_house_default_is_the_games_own_and_a_tone_recolours_head_and_body(v
     emu.name(0, "Bob")
     stock = emu.draw_house()                             # before the DLL is installed: the game's own draw
     assert emu.install() == 1
-    assert 1 <= emu.get_tone(0)[0] <= 10                   # a newcomer: a random tone, which is also the birth tone
+    assert emu.get_tone(0)[0] in (15, *range(1, 11))       # a newcomer: a random tone of the eleven, also the birth tone
     assert emu.get_tone(0)[0] == emu.get_tone(0)[1]
     assert emu.set_tone(0, 15) == 1                       # Default: exactly the game's own draw
     plain = emu.draw_house()

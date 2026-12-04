@@ -100,8 +100,8 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
 [...] Appearance changed 1     (Skin Tones' Change Appearance, with vf1skin.dll: docs/SKIN_TONES.md)
   Name: Ola
   Age: 18                        (Sex, Head and Body follow)
-  Old skin tone: Copper          (Porcelain, Fair, Light golden, Light olive, Copper, Warm brown, Medium brown,
-  New skin tone: Game's own       Deep brown, Dark, Ebony; Game's own is the game's own skin)
+  Old skin tone: Copper          (Default/Base Game -- the game's own skin --, Porcelain, Fair, Light golden,
+  New skin tone: Default/Base Game  Light olive, Copper, Warm brown, Medium brown, Deep brown, Dark, Ebony)
   How: Change Appearance
   Generation: 1
 
@@ -127,6 +127,9 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
   Generation: 1
   Note: Recorded afterwards (from the save's Family Tree: no dates, ages, causes, twins or earlier spouses)
 ```
+
+With Skin Tones in the game (vf1skin.dll), a Birth record's child also has a `    Skin tone: <tone>` line under its
+`    Body:` line: the tone rolled at the conception (the Virtual Villagers patcher's Birth record line).
 
 The two mails that are not one of the 71 events are Email Events too: `Email Event: A marriage proposal (the dating
 e-mail)` and `Email Event: A letter from a child who left home`.

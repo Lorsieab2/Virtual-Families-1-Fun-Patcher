@@ -6,7 +6,9 @@ the real Impregnate for a conception, the real ChangeName for a rename, the real
 drawing is tests/test_skin_tone_draw.py's. The owner's decisions (2026-11-26) are each a test below."""
 from __future__ import annotations
 
+import os
 import subprocess
+import sys
 
 import pytest
 
@@ -27,12 +29,78 @@ def test_the_tables_agree():
     tables = (ROOT / "native" / "vf1skin" / "skin_tables.h").read_text(encoding="utf-8")
     for name in st.TONE_NAMES:
         assert f'{{ "{name}",' in tables
-    assert '{ "Game\'s own",' in tables and st.DEFAULT_NAME == "Game's own"
+    assert '{ "Default/Base Game",' in tables and st.DEFAULT_NAME == "Default/Base Game"
     assert "kEntry = 64, kMaxEntries = 400" in cpp and st.ENTRY == 64 and st.MAX_ENTRIES == 400
     assert '"VF1SKIN\\0"' in cpp and st.MAGIC == b"VF1SKIN\x00"
     assert "Virtual Families 1 Patcher Data\\\\Skin Tones\\\\" in cpp and st.FOLDER == "Skin Tones"
-    assert st.inherit(3, 5, 50, 1, 0) == 4 and st.inherit(3, 5, 4, 1, 6) == 7 and st.inherit(0, 9, 50, 2, 0) == 10
-    assert st.inherit(1, 1, 50, 0, 0) == 1 and st.inherit(10, 10, 99, 2, 0) == 10 and st.inherit(0, 0, 99, 1, 2) == 3
+    # the head rule on RANKS (Default/Base Game 1, Porcelain 2 .. Ebony 11; the owner, 2026-12-04)
+    assert st.inherit(3, 5, 50, 1, 0) == 4 and st.inherit(3, 5, 4, 1, 6) == 6 and st.inherit(0, 9, 50, 2, 0) == 10
+    assert st.inherit(1, 1, 50, 0, 0) == 15 and st.inherit(10, 10, 99, 2, 0) == 10 and st.inherit(0, 0, 99, 1, 2) == 2
+    assert st.inherit(15, 15, 50, 1, 0) == 15 and st.inherit(15, 2, 50, 1, 0) == 1 and st.inherit(15, 15, 50, 2, 0) == 1
+    assert st.scale() == [15, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10] and st.SCALE == 11
+    assert [st.rank(t) for t in (15, 1, 10, 0, 11, 14)] == [1, 2, 11, 0, 0, 0]
+    assert st.newborn(1, 1, 100, 99, 50, 1, 7) == st.tone_at(8) and st.newborn(1, 1, 0, 0, 50, 1, 7) == 1
+    assert st.TONE_COLOURS[0] == "#fbe3d7"
+
+
+def test_the_rules_are_the_virtual_villagers_patchers():
+    """vf1_skin_tones' scale, head rule, random tone and Random inheritance against the Virtual Villagers patcher's own
+    vv_skin_tones.py (VVFP_SKIN_SRC, only read), on every parent pair and roll; and the DLL's C has the same shape."""
+    cpp = (ROOT / "native" / "vf1skin" / "vf1skin.cpp").read_text(encoding="utf-8")
+    assert "enum { SKIN_SCALE = SKIN_TONE_COUNT + 1 };" in cpp
+    assert "return rank == 1 ? TONE_DEFAULT : rank - 1;" in cpp
+    assert "if (RandomPercent && Random(100) < RandomPercent) return ToneAt((int)Random(SKIN_SCALE) + 1);" in cpp
+    src = os.environ.get("VVFP_SKIN_SRC")
+    if not src:
+        pytest.skip("set VVFP_SKIN_SRC to the Virtual Villagers Fun Patcher's src folder")
+    sys.path.insert(0, src)
+    try:
+        import vv_skin_tones as vv
+    finally:
+        sys.path.remove(src)
+    assert vv.scale(1) == st.scale() and vv.GAMES_OWN_NAME == st.DEFAULT_NAME
+    assert [n for n, _c in vv.TONE_COLOURS] == list(st.TONE_NAMES)
+    assert [c for _n, c in vv.TONE_COLOURS] == list(st.TONE_COLOURS)
+    parents = [0, 15] + list(range(1, 11))
+    for f in parents:
+        for m in parents:
+            for r100 in (0, 4, 5, 50, 99):
+                for r3 in range(3):
+                    for rn in range(11):
+                        assert st.inherit(f, m, r100, r3, rn) == vv.inherit(1, f, m, r100, r3, rn)
+                        for pct, rr in ((0, 0), (100, 99), (50, 49), (50, 50)):
+                            assert st.newborn(f, m, pct, rr, r100, r3, rn) == vv.newborn(1, f, m, pct, rr, r100, r3,
+                                                                                          rn)
+    for preferred in parents:
+        for r100 in (0, 79, 80, 99):
+            for rn in range(11):
+                assert st.random_tone(preferred, r100, rn) == vv.random_tone(1, preferred, r100, rn)
+
+
+def test_an_older_file_keeps_every_tone():
+    """Old saves keep their tones (the owner, 2026-12-04): the numbers never changed (0 none, 1..10, 15 the game's own
+    skin, now named Default/Base Game), so a file written before the scale reads back entry for entry, and a birth
+    tone of 15 (Default/Base Game, born with it now) is accepted where it was refused before."""
+    import struct as _s
+
+    def file(entries):
+        body = b""
+        for slot, tone, birth in entries:
+            body += _s.pack("<ii", slot, 0) + b"Ann".ljust(26, b"\0") + bytes([tone, birth]) + \
+                _s.pack("<iiiiiiI", 3, 4, 1, 0, 0, 0, slot + 1)
+        head = st.MAGIC + _s.pack("<I", 1) + st.TAG
+        size = st.HEADER + len(body) + 8
+        head += _s.pack("<I", size) + _s.pack("<QIiii", 1234, 5678, 1, 0, 1) + _s.pack("<I", len(entries))
+        data = head + body
+        return data + _s.pack("<Q", st.fnv1a64(data))
+
+    old = [(k, t, b) for k, (t, b) in enumerate([(1, 1), (5, 3), (10, 10), (15, 7), (0, 0), (15, 0)])]
+    got = st.read(file(old))
+    assert got is not None and [(p.slot, p.tone, p.birth) for p in got.people] == old
+    assert [st.tone_name(p.tone) for p in got.people] == ["Porcelain", "Copper", "Ebony", "Default/Base Game",
+                                                          "Default/Base Game", "Default/Base Game"]
+    assert st.read(file([(0, 15, 15)])).people[0].birth == 15          # new: born Default/Base Game
+    assert st.read(file([(0, 3, 14)])) is None and st.read(file([(0, 3, 11)])) is None
 
 
 def test_vf1fun_loads_it_after_revive():
@@ -127,7 +195,7 @@ def test_a_family_with_no_file_gets_random_tones_once_and_keeps_them(built):
     w = family(built)
     assert w.load() == 1 and w.status()["lastLoad"] == 4
     tones = {s: w.tone(s) for s in range(4)}
-    assert all(1 <= t <= 10 and b == t for t, b in tones.values()), tones
+    assert all(st.is_tone(t) and b == t for t, b in tones.values()), tones
     assert len({t for t, _b in tones.values()}) > 1               # random, not one tone for everybody
     assert w.save_game() == 1 and w.status()["lastSave"] == 1
     data = st.read(w.sidecar())
@@ -154,13 +222,14 @@ def fresh_pregnancy(w):
 
 
 def test_a_baby_inherits_the_parents_average_and_twins_copy_the_first(built):
-    """95%: (father + mother) / 2 + rand(3) - 1, held to 1..10; 5%: any tone. Rolled once at the conception, the
-    babies hidden until the birth; twins and triplets copy the first baby. Nothing depends on sex."""
+    """95%: the parents' average RANK + rand(3) - 1, held to the scale (Default/Base Game 1 .. Ebony 11); 5%: any of
+    the eleven. Rolled once at the conception, the babies hidden until the birth; twins and triplets copy the first
+    baby. Nothing depends on sex."""
     w = family(built)
     w.load()
     near = far = 0
     for trial in range(60):
-        mother, father = 1 + trial % 10, 1 + (trial * 7) % 10
+        mother, father = st.tone_at(1 + trial % 11), st.tone_at(1 + (trial * 7) % 11)
         w.set_tone(0, mother)
         w.set_tone(1, father)
         fresh_pregnancy(w)
@@ -171,7 +240,7 @@ def test_a_baby_inherits_the_parents_average_and_twins_copy_the_first(built):
         assert len(babies) == (2 if twins else 1)
         tones = [w.tone(s) for s in babies]
         assert all(t == tones[0] for t in tones) and tones[0][0] == tones[0][1]
-        if abs(tones[0][0] - (mother + father) // 2) <= 1:
+        if abs(st.rank(tones[0][0]) - (st.rank(mother) + st.rank(father)) // 2) <= 1:
             near += 1
         else:
             far += 1
@@ -179,17 +248,42 @@ def test_a_baby_inherits_the_parents_average_and_twins_copy_the_first(built):
     del far
 
 
-def test_a_parent_with_no_tone_counts_as_the_other(built):
+def test_a_default_base_game_parent_is_rank_one(built):
+    """Default/Base Game is a tone like the others (the owner, 2026-12-04), first on the scale: Dark (rank 10) and
+    Default/Base Game (rank 1) average rank 5, so their babies are Light golden, Light olive or Copper (5% any)."""
     w = family(built)
     w.load()
     w.set_tone(0, 9)
-    w.set_tone(1, 15)                                   # Default: no tone to inherit
+    w.set_tone(1, 15)
     got = []
     for trial in range(12):
         fresh_pregnancy(w)
         assert w.conceive(rolls=[99, 99, 0], names=["Kit"]) == 1
         got.append(w.tone(w.e.r32(w.state + 0x1B120))[0])
-    assert sum(1 for t in got if 8 <= t <= 10) >= 10, got
+    assert sum(1 for t in got if 3 <= t <= 5) >= 10, got
+
+
+def test_random_inheritance_at_100_gives_babies_every_tone(built):
+    """settings.ini [SkinTones] RandomInheritance 100 (Owner's Defaults): every baby gets any of the eleven, whatever
+    the parents; twins still share one tone."""
+    w = family(built, random=100)
+    assert w.status()["randomPercent"] == 100 and w.status()["version"] == 4
+    w.load()
+    w.set_tone(0, 10)
+    w.set_tone(1, 10)
+    got = []
+    for trial in range(60):
+        fresh_pregnancy(w)
+        assert w.conceive(rolls=[99, 99, 0], names=["Kit"]) == 1
+        got.append(w.tone(w.e.r32(w.state + 0x1B120))[0])
+    assert all(st.is_tone(t) for t in got) and len(set(got)) >= 8, got
+    assert sum(1 for t in got if t in (9, 10)) <= 30, got          # two Ebony parents: not the head rule
+
+
+@pytest.mark.parametrize("value,kept", [(0, 0), (101, 0), (40, 40), (100, 100)])
+def test_the_random_inheritance_setting_is_read_and_held_to_100(built, value, kept):
+    w = world(built, random=value)
+    assert w.installed == 1 and w.status()["randomPercent"] == kept
 
 
 def test_an_arrival_is_random_and_a_copy_of_someone_keeps_their_tone(built):
@@ -198,7 +292,7 @@ def test_an_arrival_is_random_and_a_copy_of_someone_keeps_their_tone(built):
     w.set_tone(2, 6)
     w.set_villager(9, "Visitor", 1, years=30, head=40, body=41)       # someone new in the house
     t = w.tone(9)
-    assert t is not None and 1 <= t[0] <= 10 and t[0] == t[1]
+    assert t is not None and st.is_tone(t[0]) and t[0] == t[1]
     # the game's copy of Cal (the death behaviour's copy, Next Generation's adult heir): the same person
     w.e.write(w.villager(12), w.e.read(w.villager(2), 0x145FC))
     w.e.w32(w.villager(12) + 0x13538, 12)
@@ -210,13 +304,13 @@ def test_an_arrival_is_random_and_a_copy_of_someone_keeps_their_tone(built):
 # ----------------------------------------------------------------- the Preferred skin tone (the owner, 2026-11-28)
 def test_a_preferred_tone_goes_to_about_four_in_five_randomly_made_people_never_to_babies(built):
     """settings.ini [SkinTones] PreferredTone (the Virtual Villagers patcher's rule): 80 in 100 of the people given a
-    random tone (the family on the first load, every newcomer) get it, the other 20 one of the OTHER nine tones, so
+    random tone (the family on the first load, every newcomer) get it, the other 20 one of the OTHER ten tones, so
     exactly 4 in 5 have it; a baby still inherits."""
     cpp = (ROOT / "native" / "vf1skin" / "vf1skin.cpp").read_text(encoding="utf-8")
     rule = cpp[cpp.index("static int RandomTone() {"):cpp.index("}", cpp.index("static int RandomTone() {"))]
     assert "enum { PREFERRED_IN = 80, PREFERRED_OF = 100 };" in cpp
     assert "Random(PREFERRED_OF) < PREFERRED_IN) return PreferredTone;" in rule
-    assert "Random(SKIN_TONE_COUNT - 1) + 1;" in rule and "tone >= PreferredTone ? tone + 1 : tone" in rule
+    assert "Random(SKIN_SCALE - 1) + 1;" in rule and "ToneAt(other >= want ? other + 1 : other)" in rule
     w = family(built, preferred=6)
     assert w.status()["preferred"] == 6
     w.load()
@@ -226,10 +320,11 @@ def test_a_preferred_tone_goes_to_about_four_in_five_randomly_made_people_never_
         t = w.tone(slot)
         assert t[0] == t[1]                                       # a newcomer's tone is also their birth tone
         people.append(t[0])
-    assert all(1 <= t <= 10 for t in people)
+    assert all(st.is_tone(t) for t in people)
     sixes = people.count(6)
     assert 0.6 * len(people) <= sixes < len(people), people     # about 4 in 5, never everybody by force
-    # babies: the parents' rule only (here both parents Porcelain: Porcelain or Fair, 5% any)
+    # babies: the parents' rule only (here both parents Porcelain, rank 2: Default/Base Game, Porcelain or Fair,
+    # 5% any)
     w.set_tone(0, 1)
     w.set_tone(1, 1)
     got = []
@@ -237,11 +332,11 @@ def test_a_preferred_tone_goes_to_about_four_in_five_randomly_made_people_never_
         fresh_pregnancy(w)
         assert w.conceive(rolls=[99, 99, 0], names=["Kit"]) == 1
         got.append(w.tone(w.e.r32(w.state + 0x1B120))[0])
-    assert sum(1 for t in got if t <= 2) >= 17 and got.count(6) <= 2, got
+    assert sum(1 for t in got if t in (15, 1, 2)) >= 17 and got.count(6) <= 2, got
 
 
-@pytest.mark.parametrize("value,kept", [(0, 0), (11, 0), (10, 10)])
-def test_the_preferred_tone_setting_is_read_and_held_to_the_ten(built, value, kept):
+@pytest.mark.parametrize("value,kept", [(0, 0), (11, 0), (10, 10), (15, 15), (14, 0)])
+def test_the_preferred_tone_setting_is_read_and_held_to_the_eleven(built, value, kept):
     w = world(built, preferred=value)
     assert w.installed == 1 and w.status()["preferred"] == kept
 
@@ -304,7 +399,7 @@ def test_an_earlier_generation_is_toned_on_the_first_load(built):
     assert w.generations() == 2
     w.load()
     t = [w.draw_tree_person(k, g=1) for k in (0, 1, 2, 3)]
-    assert all(1 <= x <= 10 for x in t)
+    assert all(st.is_tone(x) for x in t)
     assert w.draw_tree_person(0, g=2) == w.draw_tree_person(2, g=1)       # the heir, the same person
 
 
@@ -323,7 +418,7 @@ def test_change_appearance_sets_resets_and_logs(built):
     n = len(w.logged)
     assert w.set_tone(2, born) == 1 and len(w.logged) == n     # no change, no record
     assert w.set_tone(2, 11) == 0 and w.set_tone(2, 0) == 0 and w.set_tone(25, 3) == 0
-    assert [w.tone_name(t) for t in (1, 5, 10, 15, 0)] == ["Porcelain", "Copper", "Ebony", "Game's own", "Game's own"]
+    assert [w.tone_name(t) for t in (1, 5, 10, 15, 0)] == ["Porcelain", "Copper", "Ebony", "Default/Base Game", "Default/Base Game"]
 
 
 def test_without_the_log_a_change_still_happens(built):
@@ -338,7 +433,7 @@ def test_revive_keeps_the_two_bytes_and_gives_them_back(built):
     w.load()
     w.set_tone(3, 8)
     tone, birth = w.tone_of(3)
-    assert tone == 8 and 1 <= birth <= 10
+    assert tone == 8 and st.is_tone(birth)
     w.die(3)
     w.e.write(w.villager(3) + 0x13574, b"\0")
     w.set_villager(7, "Dee", 1, years=18, head=13, body=14)   # Revive brings her back in another slot
@@ -393,7 +488,7 @@ def test_a_damaged_file_is_set_aside_never_deleted(built):
     w.fs.write(path, bytes(damaged))
     assert w.load() == 1 and w.status()["lastLoad"] == 5
     assert w.fs.read(f"{SKIN_DIR}\\Virtual Families1.ldw.unreadable-1.dat") == bytes(damaged)
-    assert all(1 <= w.tone(s)[0] <= 10 for s in range(4))
+    assert all(st.is_tone(w.tone(s)[0]) for s in range(4))
 
 
 def test_a_file_another_program_holds_is_left_as_it_is(built):

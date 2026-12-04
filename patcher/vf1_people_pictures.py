@@ -859,7 +859,7 @@ TONE_SAME = "same"              # the babies: the family member's own choice
 
 
 def tone_choices(saved: bool = False) -> list[tuple]:
-    """(value, label): "Game's own" and the ten tones (vf1_skin_tones), with "As the Skin Tones file has it"
+    """(value, label): "Default/Base Game" and the ten tones (vf1_skin_tones), with "As the Skin Tones file has it"
     first on From my save."""
     out = [(GAMES_OWN, tones.DEFAULT_NAME)] + [(n, tones.tone_name(n)) for n in range(1, tones.TONE_COUNT + 1)]
     return ([(TONE_SAVED, "As the Skin Tones file has it")] if saved else []) + out
@@ -867,7 +867,7 @@ def tone_choices(saved: bool = False) -> list[tuple]:
 
 def baby_tone_choices(saved: bool = False) -> list[tuple]:
     """(value, label) for the babies on the way: as the game draws them (From my save) or the same as the
-    family member (Make your own), then "Game's own" and the ten tones."""
+    family member (Make your own), then "Default/Base Game" and the ten tones."""
     first = (TONE_SAVED, "As the game draws them") if saved else (TONE_SAME, "Same as the skin tone")
     return [first] + tone_choices()
 
@@ -1074,18 +1074,19 @@ def _kept(tone: int) -> int:
     return tone if 1 <= tone <= tones.TONE_COUNT else 0
 
 
-def _slot_tone(kept: tones.TonesFile | None, slot: int, sex: int, raw_name: bytes) -> int:
-    """The tone of the one in villager slot `slot` (vf1skin.cpp SlotPerson: their slot, sex and stored name)."""
+def _slot_tone(kept: tones.TonesFile | None, slot: int, sex: int, raw_name: bytes, as_kept: bool = False) -> int:
+    """The tone of the one in villager slot `slot` (vf1skin.cpp SlotPerson: their slot, sex and stored name), as the
+    DLL draws it; `as_kept`: as the file keeps it (15 for Default/Base Game), for the words."""
     if kept is None:
         return 0
     for e in kept.people:
         if e.slot == slot and e.sex == sex and e.name == raw_name[:25]:
-            return _kept(e.tone)
+            return e.tone if as_kept else _kept(e.tone)
     return 0
 
 
 def _place_tone(kept: tones.TonesFile | None, generation: int, place: int, sex: int, raw_name: bytes, head: int,
-                body: int) -> int:
+                body: int, as_kept: bool = False) -> int:
     """The tone of whoever holds this family tree place, as vf1skin.cpp TreePerson finds them for someone only in
     the tree: the entry holding this place with this sex and stored name; else the same person one generation
     over in the other kind of place (Next Generation's heir: a child of one record is a parent of the next), with the
@@ -1095,11 +1096,11 @@ def _place_tone(kept: tones.TonesFile | None, generation: int, place: int, sex: 
     same = [e for e in kept.people if e.sex == sex and e.name == raw_name[:25]]
     for e in same:
         if (generation, place) in e.places:
-            return _kept(e.tone)
+            return e.tone if as_kept else _kept(e.tone)
     for e in same:
         if e.head == head and e.body == body and any(
                 g in (generation - 1, generation + 1) and (p < 2) != (place < 2) for g, p in e.places):
-            return _kept(e.tone)
+            return e.tone if as_kept else _kept(e.tone)
     return 0
 
 
@@ -1149,7 +1150,7 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
         label = f"{v.name or 'Unnamed'} ({sex}, {stage.lower()}, {years} year{'s' if years != 1 else ''})"
         raw = _villager_name(payload, v.slot)
         tone = _slot_tone(kept, v.slot, v.sex, raw)
-        if tone:
+        if _slot_tone(kept, v.slot, v.sex, raw, as_kept=True):      # Default/Base Game named too, as VV does
             state.append(f"skin tone {tones.tone_name(tone)}")
         detail = (f"{v.name}: {sex}, {years} years ({v.age_units} age units), hair and face {v.head}, outfit {v.body}"
                   + (f"; {', '.join(state)}" if state else "") + ".")
@@ -1178,6 +1179,7 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
         key = (name, peep.sex, peep.head, peep.body)
         view = "tree_parent" if place < 2 else "tree_child"
         tone = _place_tone(kept, generation, place, peep.sex, name, peep.head, peep.body)
+        named = _place_tone(kept, generation, place, peep.sex, name, peep.head, peep.body, as_kept=True)
         # the same person only across the step vf1skin.cpp TreePerson links: a child of one generation who is a
         # parent of the next (or the other way), with the same name, sex, head and body; anyone else is their own
         same = next((n for n in shown.get(key, ()) if any(
@@ -1192,7 +1194,7 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
         where = "a parent" if place < 2 else "a child"
         person = Person(female=peep.sex != 0, age=18 * AGE_UNITS_PER_YEAR, head=peep.head, body=peep.body)
         detail = (f"{peep.name}: {sex}, in the family tree as {where} of generation {generation}; hair and face "
-                  f"{peep.head}, outfit {peep.body}" + (f"; skin tone {tones.tone_name(tone)}" if tone else "")
+                  f"{peep.head}, outfit {peep.body}" + (f"; skin tone {tones.tone_name(tone)}" if named else "")
                   + ". The game draws them only in the family tree (it keeps no age for them).")
         shown.setdefault(key, []).append(len(out))
         out.append(SavedThing(pi.SavedItem(f"tree:{generation}:{place}", f"{peep.name or 'Unnamed'} ({sex}, "

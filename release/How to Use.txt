@@ -265,20 +265,25 @@ can see files sent to it) and checked before the owner adds it to the public
 translations folder. docs/translations.md explains the file format.
 
 Skin Tones (off by default; Select All Patches and Owner's Defaults tick it):
-every family member is drawn in one of ten skin tones, S1 Porcelain to S10
-Ebony, or Game's own (the game's own skin). The tones look exactly like the
-Virtual Villagers Fun Patcher's: only the skin's colour changes, the art's
-shading stays. Founders, newcomers and your family the first time get a random
-tone. While the patch is ticked, "Preferred skin tone" shows right below it:
-No preference keeps the random tones; pick a tone and 4 in 5 of those
-people get it, the rest one of the other nine tones. Babies always take their tone from their parents. Now
-and then (about 1 baby in 20) a baby's skin tone is quite different from both
-parents' -- just as in real life, where a family may carry genes from an
-ancestor long ago. This is only for fun and variety; no real-life offense or
-controversy is intended. The "?" beside Skin Tones (and beside Preferred skin
-tone) shows the ten tones on a woman and a man, drawn from your own game's
-pictures; the patcher ships none. Change anyone's tone in the game with
-Upgrades, Villager Cheats, Change Appearance (needs Cheat Upgrades). Not yet
+every family member is drawn in one of eleven skin tones: Default/Base Game
+(the game's own skin), then S1 Porcelain to S10 Ebony. The tones look exactly
+like the Virtual Villagers Fun Patcher's: only the skin's colour changes, the
+art's shading stays. Founders, newcomers and your family the first time get a
+random tone, any of the eleven. Skin Tones' Settings... window has "Preferred
+skin tone": No preference keeps the random tones; pick a tone and 4 in 5 of
+those people get it, the rest one of the other ten tones. Babies take their
+tone from their parents, as their heads do. Now and then (about 1 baby in 20)
+a baby's skin tone is quite different from both parents' -- just as in real
+life, where a family may carry genes from an ancestor long ago. This is only
+for fun and variety; no real-life offense or controversy is intended. The same
+window has "Random inheritance": tick it and that share of babies (the "Chance
+of random skin tone", 1 to 100) get any of the eleven tones instead. Default
+Patches: No preference, Random inheritance off. Owner's Defaults: No
+preference, Random inheritance on at 100. The "?" beside Skin Tones (and beside
+Preferred skin tone) shows the ten tones on a woman and a man, drawn from your
+own game's pictures; the patcher ships none. Change anyone's tone in the game,
+free, with Upgrades, Villager Cheats, Change Appearance (needs Cheat
+Upgrades); Reset to birth tone puts back the tone they were born with. Not yet
 tested in a running game.
 
 Sharp Full Screen Picture (4K Filter) (off by default; Select All Patches and

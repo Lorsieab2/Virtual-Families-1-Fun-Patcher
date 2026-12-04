@@ -43,13 +43,18 @@ def table() -> str:
            f"SkinSheenChroma = {d(art.SHEEN_CHROMA)};",
            f"static const unsigned SkinSolidShare = {art.SOLID_SHARE};",
            f"static const unsigned SkinPercentiles[3] = {{ {', '.join(str(q) for q in art.PERCENTILES)} }};", "",
-           "// lightness, chroma, cos(hue), sin(hue) of each tone's lit mid-skin; litKeep: LIT_KEEP, the lit rise kept",
-           "struct SkinTone { const char *name; double L, chroma, cosHue, sinHue, litKeep; };",
-           "static const SkinTone SkinTones[SKIN_TONE_COUNT + 1] = {", '    { "Game\'s own", 0, 0, 0, 0, 1 },']
+           "// lightness, chroma, cos(hue), sin(hue) of each tone's lit mid-skin; litKeep: LIT_KEEP, the lit rise kept;",
+           "// hue in degrees; tinted: SHADOW_TINT, the shadows move toward tintChroma and tintHue (degrees)",
+           "struct SkinTone { const char *name; double L, chroma, cosHue, sinHue, litKeep, hue; int tinted; "
+           "double tintChroma, tintHue; };",
+           "static const SkinTone SkinTones[SKIN_TONE_COUNT + 1] = {",
+           '    { "Default/Base Game", 0, 0, 0, 0, 1, 0, 0, 0, 0 },']
     for name, _hex, L, c, hue in art.TONE_TABLE:
         h = math.radians(hue)
+        tint = art.SHADOW_TINT.get(name)
+        _tl, tc, th = art.oklch(tint) if tint else (0.0, 0.0, 0.0)
         out.append(f'    {{ "{name}", {d(L)}, {d(c)}, {d(math.cos(h))}, {d(math.sin(h))}, '
-                   f'{d(art.LIT_KEEP.get(name, 1.0))} }},')
+                   f'{d(art.LIT_KEEP.get(name, 1.0))}, {d(hue)}, {1 if tint else 0}, {d(tc)}, {d(th)} }},')
     out.append("};")
     for name, m in (("SkinToLms", TO_LMS), ("SkinToLab", TO_LAB), ("SkinLabToLms", LAB_TO_LMS),
                     ("SkinLmsToLinear", LMS_TO_LINEAR)):

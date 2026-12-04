@@ -488,8 +488,8 @@ def test_five_hundred_patch_rows_scroll_wrap_and_filter(app):
 
 def test_every_settings_row_starts_with_the_red_important_line(app):
     """The owner (2026-12-04, both Virtual Families patchers, as the Virtual Villagers Fun Patcher): every patch row
-    with a Settings... button starts its description with a red bold IMPORTANT line saying what its settings do.
-    Skin Tones' row is left to the skin tone work."""
+    with a Settings... button starts its description with a red bold IMPORTANT line saying what its settings do;
+    Skin Tones' is the owner's own words."""
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
     with_button = set()
@@ -506,7 +506,7 @@ def test_every_settings_row_starts_with_the_red_important_line(app):
                          for b in frames[0].winfo_children())
         if has_button:
             with_button.add(setting_id)
-        if has_button and setting_id != gui.SKIN_TONES_ID:
+        if has_button:
             ending = gui.SETTINGS_IMPORTANT_ENDINGS[setting_id]
             line = f"IMPORTANT: Before patching, please check Settings beside this patch's name to {ending}."
             assert description.startswith(line + f" {setting_id} - "), description
@@ -515,8 +515,11 @@ def test_every_settings_row_starts_with_the_red_important_line(app):
             assert texts[0].tag_names(f"1.0 + {len(line) + 1} chars") == ("normal",)
         else:
             assert not description.startswith("IMPORTANT:"), description
-    assert with_button - {gui.SKIN_TONES_ID} == set(gui.SETTINGS_IMPORTANT_ENDINGS)
-    assert len(with_button) >= 14
+    assert with_button == set(gui.SETTINGS_IMPORTANT_ENDINGS)
+    assert len(with_button) >= 15
+    assert gui.settings_important_line(gui.SKIN_TONES_ID) == (
+        "**IMPORTANT: Before patching, please check Settings beside this patch's name to configure how skin tones work "
+        "in-game.**")
 
 
 def test_labels_that_are_not_laid_out_yet_do_not_freeze_the_window(app):
@@ -541,12 +544,15 @@ def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path)
     Settings... window. Its first value is the modded folder's own, so reconfiguring other patches never resets it."""
     out = tmp_path / "Modded"
     (out / vp.SETTINGS_REL).parent.mkdir(parents=True)
-    (out / vp.SETTINGS_REL).write_bytes(b"[Patches]\r\nSkinTones=1\r\n\r\n[SkinTones]\r\nPreferredTone=7\r\n")
+    (out / vp.SETTINGS_REL).write_bytes(b"[Patches]\r\nSkinTones=1\r\n\r\n[SkinTones]\r\nPreferredTone=7\r\n"
+                                        b"RandomInheritance=35\r\n")
     app.output_dir_var.set(str(out))
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
-    assert gui.SKIN_TONE_PREFERENCES[0] == "No preference" and len(gui.SKIN_TONE_PREFERENCES) == 11
-    assert gui.SKIN_TONE_PREFERENCES[7] == "S7 Medium brown" and app.skin_tone_preference() == 7
+    # No preference, then the scale: Default/Base Game first, then light to dark (the owner, 2026-12-04)
+    assert gui.SKIN_TONE_PREFERENCES[:3] == ("No preference", "Default/Base Game", "S1 Porcelain")
+    assert len(gui.SKIN_TONE_PREFERENCES) == 12 and gui.SKIN_TONE_PREFERENCES[-1] == "S10 Ebony"
+    assert app.skin_tone_preference() == 7 and app.skin_tone_random() == 35
     # each row with options has a Settings... button (the sliders, Content Filters, Custom Events, Skin Tones and the 4K filter), and
     # no row has a drop-down of its own any more
     widgets = list(_widgets_under(app.settings_inner))
@@ -559,13 +565,30 @@ def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path)
     assert "skin_tone_preference" in app.help_keys
     box = dialog.preference_box
     assert str(box.cget("state")) == "readonly" and box.get() == "S7 Medium brown"
+    assert len(box.cget("values")) == 12
     box.set("S2 Fair")
     assert app.skin_tone_preference() == 2
+    box.set("Default/Base Game")
+    assert app.skin_tone_preference() == 15
+    # Random inheritance: a tick and its "Chance of random skin tone" slider, 1 to 100, live only while ticked
+    assert str(dialog.random_tick.cget("text")) == "Random inheritance" and app.skin_tone_random_on_var.get()
+    assert int(dialog.random_slider.cget("from")) == 1 and int(dialog.random_slider.cget("to")) == 100
+    assert str(dialog.random_slider.cget("state")) == "normal"
+    app.skin_tone_random_on_var.set(False)
+    assert str(dialog.random_slider.cget("state")) == "disabled" and app.skin_tone_random() == 0
+    app.skin_tone_random_on_var.set(True)
+    app.skin_tone_random_var.set(60)
+    assert app.skin_tone_random() == 60
     dialog.close()
     assert not dialog.winfo_exists()
-    assert app.skin_tone_preference() == 2                          # kept for Enable/Disable Patches to write
+    assert app.skin_tone_preference() == 15                         # kept for Enable/Disable Patches to write
+    assert app.skin_tone_random() == 60
+    # the presets (the owner, 2026-12-04): Owner's Defaults No preference with Random inheritance on at 100; Default
+    # Patches No preference with it off
     app.select_owners_defaults()
-    assert app.skin_tone_preference() == 2                          # the presets leave it as it is
+    assert app.skin_tone_preference() == 0 and app.skin_tone_random() == 100
+    app.select_default_settings()
+    assert app.skin_tone_preference() == 0 and app.skin_tone_random() == 0
 
 
 def test_the_preferred_skin_tone_follows_the_output_folder(app, tmp_path):
@@ -605,8 +628,9 @@ def test_reloading_the_manifest_leaves_no_dead_control_busy(app):
 def test_the_apply_namespace_carries_the_preferred_skin_tone():
     settings = vp.manifest_settings(json.loads(MANIFEST.read_text(encoding="utf-8")))
     args = gui.build_apply_namespace(game_dir="x", manifest=str(MANIFEST), settings=settings,
-                                     selected_settings={"SkinTones"}, skin_tone_preference=4)
-    assert args.skin_tone_preference == 4
+                                     selected_settings={"SkinTones"}, skin_tone_preference=4,
+                                     skin_tone_random_inheritance=100)
+    assert args.skin_tone_preference == 4 and args.skin_tone_random_inheritance == 100
     assert gui.build_apply_namespace(game_dir="x", manifest=str(MANIFEST), settings=settings).skin_tone_preference \
         is None
 
