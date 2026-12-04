@@ -14,6 +14,8 @@
 //     Pool 0x27, Pinball Machine 0x28, Radio and MP3 Player 0x29, Outdoor Barbecue Grill 0x2A), so turning one on
 //     here counts them too; the everyone-celebrates walk after a purchase is not played;
 //   * the Anti-spam Software (store item 47): the byte theGameState + 0x1CC (pages.inc AntiSpamOwned / SetAntiSpam);
+//     only while Free and Guaranteed Cheats is on, as the Store Cheats page's Anti-Spam Software Ownership button
+//     (pages.inc hides it and refuses it without that cheat, and the manifest says so);
 //   * the patcher's Special Upgrades (only while "Add visible mobile version purchases" is on): the Brokerage
 //     Account, Food Club, Health Plan, Lucky Rock, Maid and Gardener, in Slot N.ini (features.inc VillageState),
 //     each turned on or off exactly as the Special Upgrades page buys or removes it (pages.inc).
@@ -52,6 +54,15 @@ static const int kOwnedHomeFirst = 66, kOwnedHomeLast = 80, kOwnedAntiSpamItem =
 static int OwnedHomeOffset(int item) { return 0x0C + 16 * (item - 64); }
 
 // ---------------------------------------------------------------- the records (pure: the tests run them)
+// Whether row r is in the window: the Special Upgrades only while their page is on, the Anti-spam Software only
+// while Free and Guaranteed Cheats is on. A row not shown is never read into Apply's question or written.
+static bool OwnedRowShown(const OwnedRow &r, bool specials, bool freeCheats) {
+    if (r.kind == OU_SPECIAL) return specials;
+    if (r.kind == OU_ANTISPAM) return freeCheats;
+    return true;
+}
+
+
 // Whether the family owns row r now. `gs` is theGameState.
 static bool OwnedRead(const OwnedRow &r, const unsigned char *gs) {
     switch (r.kind) {
@@ -219,7 +230,7 @@ static INT_PTR CALLBACK OwnedProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     case WM_INITDIALOG: {
         bool specials = SettingOn(L"SpecialUpgrades", true);
         for (int i = 0; i < kOwnedCount; ++i) {
-            gOwnedShown[i] = kOwnedRows[i].kind != OU_SPECIAL || specials;
+            gOwnedShown[i] = OwnedRowShown(kOwnedRows[i], specials, gFreeCheats);
             OwnedName(kOwnedRows[i], gOwnedNames[i], 128);
             SetDlgItemTextW(dlg, ID_OU_FIRST + i, gOwnedNames[i]);
             ShowWindow(GetDlgItem(dlg, ID_OU_FIRST + i), gOwnedShown[i] ? SW_SHOW : SW_HIDE);

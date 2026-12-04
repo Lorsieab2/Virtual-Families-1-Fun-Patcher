@@ -408,6 +408,16 @@ static int Owned() {
     CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub), "tools off did not apply");
     CHECK(gs[OwnedHomeOffset(69)] == 0 && gVillage.gardener == 0, "a hidden row was changed");
     CHECK(wcsstr(gOwnedAsked, L"A Box of Tools and Parts: the repairs") && !wcsstr(gOwnedAsked, L"<row 21>"), "tools note");
+    // The Anti-spam Software needs Free and Guaranteed Cheats (as the Store Cheats page's button): without it the row
+    // is not shown, so Apply never turns it on or off
+    CHECK(!OwnedRowShown(kOwnedRows[15], true, false) && OwnedRowShown(kOwnedRows[15], false, true),
+          "the Anti-spam row ignores Free and Guaranteed Cheats");
+    CHECK(OwnedRowShown(kOwnedRows[0], false, false) && !OwnedRowShown(kOwnedRows[16], false, true) &&
+          OwnedRowShown(kOwnedRows[16], true, false), "the Home Improvement / Special Upgrades rows' visibility");
+    for (int i = 0; i < 22; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = OwnedRowShown(kOwnedRows[i], true, false); }
+    gs[0x1CC] = 0; want[15] = true; want[0] = !want[0];          // Anti-spam (hidden) on, and one shown change
+    CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub) && gs[0x1CC] == 0 && !wcsstr(gOwnedAsked, L"<row 15>"),
+          "the Anti-spam Software was turned on without Free and Guaranteed Cheats");
     printf("owned: %d rows\n", kOwnedCount);
     return gFail ? 1 : 0;
 }

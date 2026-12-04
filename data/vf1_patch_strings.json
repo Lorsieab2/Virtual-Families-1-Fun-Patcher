@@ -118,7 +118,7 @@
     "native/vf1fun/events.inc:124",
     "native/vf1fun/family_page.inc:154",
     "native/vf1fun/family_page.inc:287",
-    "native/vf1fun/owned_upgrades.inc:264",
+    "native/vf1fun/owned_upgrades.inc:275",
     "native/vf1fun/pages.inc:99",
     "native/vf1fun/pages.inc:171",
     "native/vf1fun/pages.inc:292",
@@ -4829,7 +4829,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:41",
+    "native/vf1fun/owned_upgrades.inc:43",
     "native/vf1fun/pages.inc:204"
    ]
   },
@@ -4840,7 +4840,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:42",
+    "native/vf1fun/owned_upgrades.inc:44",
     "native/vf1fun/pages.inc:205"
    ]
   },
@@ -4851,7 +4851,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:43",
+    "native/vf1fun/owned_upgrades.inc:45",
     "native/vf1fun/pages.inc:206"
    ]
   },
@@ -4862,7 +4862,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:44",
+    "native/vf1fun/owned_upgrades.inc:46",
     "native/vf1fun/pages.inc:207"
    ]
   },
@@ -4873,7 +4873,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:45",
+    "native/vf1fun/owned_upgrades.inc:47",
     "native/vf1fun/pages.inc:208"
    ]
   },
@@ -4884,7 +4884,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:46",
+    "native/vf1fun/owned_upgrades.inc:48",
     "native/vf1fun/pages.inc:209"
    ]
   },
@@ -4895,7 +4895,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:130"
+    "native/vf1fun/owned_upgrades.inc:141"
    ]
   },
   {
@@ -4905,7 +4905,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:137"
+    "native/vf1fun/owned_upgrades.inc:148"
    ]
   },
   {
@@ -4915,7 +4915,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:137"
+    "native/vf1fun/owned_upgrades.inc:148"
    ]
   },
   {
@@ -4925,7 +4925,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:155"
+    "native/vf1fun/owned_upgrades.inc:166"
    ]
   },
   {
@@ -4935,7 +4935,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:159"
+    "native/vf1fun/owned_upgrades.inc:170"
    ]
   },
   {
@@ -4945,7 +4945,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:165"
+    "native/vf1fun/owned_upgrades.inc:176"
    ]
   },
   {
@@ -4955,7 +4955,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:170"
+    "native/vf1fun/owned_upgrades.inc:181"
    ]
   },
   {
@@ -4965,7 +4965,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:175"
+    "native/vf1fun/owned_upgrades.inc:186"
    ]
   },
   {
@@ -4975,7 +4975,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:178"
+    "native/vf1fun/owned_upgrades.inc:189"
    ]
   },
   {
@@ -4985,8 +4985,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:182",
-    "native/vf1fun/owned_upgrades.inc:251"
+    "native/vf1fun/owned_upgrades.inc:193",
+    "native/vf1fun/owned_upgrades.inc:262"
    ]
   },
   {
@@ -4996,7 +4996,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:194"
+    "native/vf1fun/owned_upgrades.inc:205"
    ]
   },
   {
@@ -5006,7 +5006,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:252"
+    "native/vf1fun/owned_upgrades.inc:263"
    ]
   },
   {
@@ -5016,7 +5016,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:255"
+    "native/vf1fun/owned_upgrades.inc:266"
    ]
   },
   {
@@ -5026,7 +5026,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:261"
+    "native/vf1fun/owned_upgrades.inc:272"
    ]
   },
   {
@@ -5036,7 +5036,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/owned_upgrades.inc:263"
+    "native/vf1fun/owned_upgrades.inc:274"
    ]
   },
   {
