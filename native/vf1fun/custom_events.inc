@@ -50,12 +50,14 @@ static void ReadContentFilters() {
     }
 }
 
-// Once the game has built its event list (its CRT initializer 0x419EE0 runs before theGame::Init): a filtered event's
-// entry is emptied. Called at startup and, until it has run, every frame.
+// A filtered event's entry is emptied, once. The game builds its event list only on the first CIslandEvents::Get
+// (0x41B170, which runs the constructor 0x419EE0), not at startup, so the list is built here first
+// (IslandEventListReady, events.inc): the filters hold from the very first Random Event. Called at startup and,
+// until it has run, every frame.
 static void ApplyStockContentFilters() {
-    if (gStockFiltersApplied || !gContentFilters) return;
+    if (gStockFiltersApplied || !gContentFilters || !IslandEventListReady()) return;
     for (int i = 1; i <= kIslandEventCount; ++i)
-        if (!IslandEventList[i]) return;      // not built yet
+        if (!IslandEventList[i]) return;      // not the list this DLL knows
     gStockFiltersApplied = true;
     for (int i = 1; i <= kIslandEventCount; ++i) {
         if (StockEventFilters(i) & gContentFilters) {
