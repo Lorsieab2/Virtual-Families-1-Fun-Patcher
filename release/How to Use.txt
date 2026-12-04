@@ -430,6 +430,15 @@ Next to the Patches tab is a Tools tab for your family saves.
                     they are now are backed up first (as "Backup <date>
                     (before restore)"), so a restore can be undone.
                     Delete Backup removes a backup you no longer want.
+                    Details... (here, and under each backup Back Up Saves
+                    makes) opens the Backups window: every backup of a save
+                    folder, newest first, and for the one you choose, each
+                    family save in it: the name, the family members (at
+                    home, left home, babies on the way), generation, money,
+                    food, game speed, the family's game clock, when it
+                    began, was last played and last saved, and the patcher
+                    logs kept for it. A value it cannot read says "unknown".
+                    It only reads.
   Copy Player Slot  Quit the game first. Pick a family, a save slot and
                     a new name (1 to 300 characters), then Copy.
                     It asks first (Yes / No; Return or Escape mean No).

@@ -166,7 +166,7 @@ def read_slot(folder: Path, slot: int, now: float | None = None) -> SlotDetails:
 def read_backup(info: vf1_save_backup.BackupInfo, now: float | None = None) -> BackupDetails:
     """Every family save in one backup (vf1_save_backup.list_backups' BackupInfo)."""
     folder = Path(info.path)
-    slots = [slot for slot in SLOTS if slot in info.slots or save_path(folder, slot).is_file()]
+    slots = [slot for slot in SLOTS if save_path(folder, slot).is_file()]   # its own save (not an older copy alone)
     engine = (folder / vf1_save_backup.ENGINE_LOG).is_file()
     return BackupDetails(info, [read_slot(folder, slot, now) for slot in slots], engine)
 

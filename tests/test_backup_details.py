@@ -132,6 +132,16 @@ def test_a_missing_save_says_it_could_not_be_read():
     assert "Save 4: unknown" in bd.slot_lines(got)
 
 
+def test_a_slot_with_only_an_older_copy_is_not_shown_as_a_family_save(save_folder):
+    # The game's older copy of slot 2 (Virtual Families22.ldw) without slot 2's own save: Restore Saves lists the
+    # slot, but Details shows only the saves the backup itself holds (as the Virtual Families 2 patcher does).
+    backup = make_backup(save_folder, "2026-11-01 10-00-00", {1: fixture("parents_died_old_age")})
+    (backup / f"{vs.SAVE_PREFIX}22.ldw").write_bytes(fixture("parents_died_old_age"))
+    [info] = sb.list_backups(save_folder)
+    assert 2 in info.slots
+    assert [s.slot for s in bd.read_backup(info).slots] == [1]
+
+
 def test_an_impossible_time_is_unknown():
     now = time.time()
     assert bd._plausible(12, now) is None
