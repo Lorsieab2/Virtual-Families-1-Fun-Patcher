@@ -265,6 +265,25 @@ def test_a_relative_only_the_tree_remembers_gets_a_last_name_and_the_tree_stays_
     assert not [f for f in lt.check(folder, 1).repairs if f.id == "tree_last_names"], "not offered again"
 
 
+def test_the_looks_files_follow_the_renames_when_that_module_is_there(folder, monkeypatch):
+    """vf1_looks_files.carry_renames (Original Looks, PR #145) gets the save before and after; its changes are written
+    with the save."""
+    import sys
+    import types
+    looks = folder / "looks.dat"
+    looks.write_bytes(b"old")
+    seen = []
+
+    def carry_renames(where, slot, before, after):
+        seen.append((where, slot, before, after))
+        return [(looks, b"old", b"new")]
+    monkeypatch.setitem(sys.modules, "vf1_looks_files", types.SimpleNamespace(carry_renames=carry_renames))
+    before = (folder / "Virtual Families1.ldw").read_bytes()
+    lt.repair(folder, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    assert looks.read_bytes() == b"new"
+    assert seen[-1][:3] == (folder, 1, before) and seen[-1][3] == (folder / "Virtual Families1.ldw").read_bytes()
+
+
 def test_kinds_are_a_registry_a_new_kind_drops_in(folder, monkeypatch):
     assert [k.id for k in lt.KINDS] == ["reset_values", "end_cut_records", "restore_whole_names", "set_aside",
                                         "tree_last_names"]

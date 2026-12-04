@@ -455,7 +455,7 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     list (seeded by the family and the person, so Check and Repair offer the same names). A name with a last name
     stays. The new names go into the save and its older copies (records, Family Tree, parents' names), the Up to 28
     Children (dead and gone too), Revive and Skin Tones files, the Family History log, the Family Tree Maker's tree
-    and edits files, the Names file (a long name's whole name; the save keeps its short form) and the Last Names file.
+    and edits files, the Names file (a long name's whole name; the save keeps its short form), the Last Names file and, once Original Looks (`vf1_looks_files`, PR #145) is in, its files (`carry_renames`).
     Anyone whose looks are not known (a spouse only the log names), whose family the save does not record, or whose
     name would not fit is left as they are and listed. The close-time check never asks about it.
   - **Check logs automatically** (the box under them, on by default; the Virtual Villagers patcher's setting of that

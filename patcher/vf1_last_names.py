@@ -813,10 +813,20 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
         import vf1_tree_memory
         main = None
         own_save = rename.save_path(folder, slot)
-        for change in out.changes:
+        for change in list(out.changes):
             if change.path == own_save:
                 main = (vf1_tree_memory.family_id(save_format.parse_save(change.original)),
                         vf1_tree_memory.family_id(save_format.parse_save(change.updated)))
+                # Original Looks / Gender presentation files (vf1_looks_files, PR #145) follow the renames; until
+                # that module is on main there are no such files to carry
+                try:
+                    import vf1_looks_files
+                except ImportError:
+                    vf1_looks_files = None
+                if vf1_looks_files is not None:
+                    for path, data, updated in vf1_looks_files.carry_renames(folder, slot, change.original,
+                                                                             change.updated):
+                        out.changes.append(rename.FileChange(path, data, updated))
         tree = vf1_tree_memory.tree_file(folder, slot)
         for path, edits_only in ((tree, False), (tree.parent / f"Virtual Families 1 Family Tree Edits - Save {slot}.json",
                                                  True)):
