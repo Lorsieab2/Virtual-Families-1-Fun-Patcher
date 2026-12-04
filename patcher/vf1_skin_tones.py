@@ -80,7 +80,7 @@ SCALE = TONE_COUNT + 1          # the eleven: Default/Base Game, then the ten
 PREFERRED_PERCENT = 80          # 4 in 5 of the randomly made get the Preferred skin tone
 NO_PREFERENCE = 0
 RANDOM_DEFAULT = 0              # Random inheritance, players' default: off
-RANDOM_OWNERS_DEFAULT = 100     # Owner's Defaults: on, at 100 ("my entire village to roughly be equal across all skin
+RANDOM_OWNERS_DEFAULT = 50      # Owner's Defaults: on, at 50 (half random, half from the parents) ("my entire village to roughly be equal across all skin
                                 # tones including default", the owner, 2026-12-04)
 
 
