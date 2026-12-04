@@ -15,7 +15,7 @@ SC_REPLACE_PERCENT): when a natural Random Event is due, a chance rolled each ti
 REPLACE_PERCENT_HIGH in 100: the share itself is drawn every time, then the roll) gives one of these instead, of the
 same kind (an Email Event for an e-mail, a Popup Event for a popup: Q4), drawn equally among the ones that can happen
 now.  When none can, the game's own event comes as always.  The game's own events keep exactly their own odds among
-themselves, and the Event and Collectible Frequency slider changes how often any event comes, these included.  Every
+themselves, and the Event Frequency slider changes how often any event comes, these included.  Every
 roll and draw is vf1fun.dll's own random numbers (custom_events.inc CeRandom): the game's rand() is never called for
 them.  Pick an Event lists them too (after the game's 71), and the Family History log writes each one as a
 Random Event, as it writes the game's own.

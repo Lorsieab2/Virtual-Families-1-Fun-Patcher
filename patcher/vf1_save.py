@@ -515,4 +515,14 @@ def file_owner(relative) -> tuple[int, str] | None:
                 kind = "unreadable outfits sidecar" if ".unreadable-" in name.lower() else "outfits sidecar"
                 return owner[0], f"{kind} ({owner[1]})"
         return None
+    if parts == [PATCHER_DATA.casefold(), "item slots"]:  # vf1slots: Scrollable Item Slots' list beyond the tray
+        m = re.match(r"^Virtual Families(\d+)\.ldw(\.(?:unreadable|earlier)-\d+)?\.dat$", name, re.IGNORECASE)
+        if m:
+            owner = slot_of_save_number(int(m.group(1)))
+            if owner and owner[0] >= 1:
+                low = name.lower()
+                kind = ("unreadable item slots file" if ".unreadable-" in low
+                        else "earlier item slots file" if ".earlier-" in low else "item slots file")
+                return owner[0], f"{kind} ({owner[1]})"
+        return None
     return None

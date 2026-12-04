@@ -15,7 +15,7 @@
 // the game's own call is made unchanged, so the game's events keep exactly their own odds among themselves. Every roll
 // and draw is CeRandom: the game's rand() is never called for them. The game's two event achievements count it, as
 // FireEvent / FireEmailEvent count every event (0x413210 ids 4 and 5). How often the check comes is the game's timer,
-// so the Event and Collectible Frequency slider (sliders.inc) changes these as it changes the game's own.
+// so the Event Frequency slider (sliders.inc) changes these as it changes the game's own.
 // Roll the Dice and the game's own Pick an Event entries are never replaced. Pick an Event lists these after the
 // game's 71 (events.inc); the Family History log writes each one as a Random Event (vf1logs.dll VF1Logs_RandomEvent).
 //

@@ -47,6 +47,7 @@ DLLS = {
     "vf1stats": False,   # Family Statistics: its own text file beside the save (English, as the log it counts)
     "vf1gamelog": False, # Keep the Game's Own Log: the game's own ldwLog.txt lines and one "---- Game started ----" mark
     "vf1revive": False,  # Revive a Family Member: a sidecar file and its own log only (vf1fun shows its page)
+    "vf1slots": False,   # Scrollable Item Slots: moves the game's own tray items, a sidecar file only
     "vf1last": False,    # Family Members Have Last Names: names people as the game makes them, a sidecar file only
     "vf1skin": False,    # Skin Tones: draws the game's own people, a sidecar file and its own log only (vf1fun shows
                          # Change Appearance's row; the log record's words are vf1logs.dll's)

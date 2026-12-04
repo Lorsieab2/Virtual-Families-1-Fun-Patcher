@@ -46,6 +46,7 @@ LABEL = 0x13594
 PAGES = ["UpgradesTemplate", "CheatsTemplate", "VillagerCheatsTemplate", "FleaMarketTemplate",
          "StoreCheatsTemplate", "HouseTemplate", "PurchasesTemplate", "TimeTemplate", "FamilyTemplate",
          "AppearanceTemplate", "ServicesTemplate", "AchievementsTemplate", "ReviveTemplate", "PickEventTemplate", "StoryTemplate",
+         "OwnedUpgradesTemplate",
          "CustomEventsTemplate", "CustomEventPopupTemplate"]
 
 

@@ -135,7 +135,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
     app.select_category_settings("main")
     assert app.selected_settings() == {"FixVanillaGameBugs", "OlderVillagerMortalityCurve", "PrivateRomanticTime",
                                       "FamilyHistory", "FamilyStatistics", "Revive", "LastNames", "SkinTones", "SharpPicture", "RenderUnicodeInGameFonts", "Translations",
-                                      "KeepGameLog", "AllowOlderPregnancies",
+                                      "KeepGameLog", "FullNamesOnDetailsScreen", "AllowOlderPregnancies",
                                       "ClampMoneyAndFood", "SpecialUpgrades"}
     app.select_default_settings()
     assert app.selected_settings() == {k for k, on in DEFAULTS.items() if on}
@@ -152,17 +152,17 @@ def test_settings_load_under_their_category_with_descriptions(app):
 DEFAULTS = {
     "FixVanillaGameBugs": True, "OlderVillagerMortalityCurve": True, "PrivateRomanticTime": True,
     "UpTo28Children": False, "FamilyHistory": True, "FamilyStatistics": True, "Revive": True, "LastNames": True, "SkinTones": False, "SharpPicture": False, "RenderUnicodeInGameFonts": True, "UseUnicodeFont": False, "Translations": True,
-    "KeepGameLog": True,
+    "KeepGameLog": True, "FullNamesOnDetailsScreen": True,
     "AllowOlderPregnancies": True, "ClampMoneyAndFood": True,
     "SpecialUpgrades": True, "CheatUpgrades": False, "FleaMarket": False, "FreeAndGuaranteedCheats": False,
-    "StoreRefreshKey": True, "TimeControls": True, "LearningSkillsNeverFails": False, "CopyPasteInTextBoxes": True, "RollTheDice": True, "PickAnEvent": True, "EveryEventCanHappen": False, "CustomEvents": True, "MoreEvents": False, "ContentFilters": False, "ContentNotes": False,
+    "StoreRefreshKey": True, "ScrollableItemSlots": True, "TimeControls": True, "LearningSkillsNeverFails": False, "CopyPasteInTextBoxes": True, "RollTheDice": True, "PickAnEvent": True, "EveryEventCanHappen": False, "CustomEvents": True, "MoreEvents": False, "ContentFilters": False, "ContentNotes": False,
     "CustomMapImages": True, "VF2Songs": True,
     "GlowingCollectables": True, "BehaviorLabelVariants": True,
     # The Difficulty Sliders (the owner, 2026-11-29): off for players, ticked by Owner's Defaults.
     "PricesMultiplier": False, "SicknessMultiplier": False, "FoodEatenMultiplier": False,
     "CareerProgressMultiplier": False, "SalaryMultiplier": False, "BankInterestRate": False,
     "FoodGainMultiplier": False, "AgeSpeedMultiplier": False, "PracticeSuccessMultiplier": False,
-    "EventFrequencyMultiplier": False}
+    "EventFrequencyMultiplier": False, "CollectibleFrequencyMultiplier": False}
 SLIDER_ROWS = {k for k in DEFAULTS if k.endswith("Multiplier")} | {"BankInterestRate"}
 
 
@@ -346,13 +346,183 @@ def test_output_folder_is_filled_in_from_the_vanilla_folder(app, tmp_path):
     assert Path(app.output_dir_var.get()) == (tmp_path / "Virtual Families - Modded").resolve()
 
 
-def test_settings_page_stays_far_below_the_windows_coordinate_limit(app):
-    """The scrolled settings page must stay well under Windows' signed 16-bit coordinate limit (32,767 px),
-    past which the Virtual Villagers patcher's window painted blank, even at 200% display scaling."""
+def _show_offscreen(window):
+    """Map a window far off every screen (and see-through), so the test never takes the player's screen."""
+    window.geometry("1000x1400+-20000+-20000")
+    window.attributes("-alpha", 0.0)
+    window.deiconify()
+    window.update()
+
+
+def test_settings_page_has_no_height_limit(app):
+    """A Tk frame (a Windows window) taller than 32,767 px paints blank, which once blanked the Virtual Villagers
+    patcher's window. The page used to be one frame holding every row (7,979 px of an 8,000 px guard, 2026-12-04);
+    now each row is its own small window on the canvas, so no window on the page is ever taller than one row."""
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
     app.root.update_idletasks()
-    assert app.settings_inner.winfo_reqheight() * 2 < 16000, app.settings_inner.winfo_reqheight()
+    app.settings_rows.layout()
+    rows = app.settings_rows.rows
+    assert all(row.widget.master is app.settings_canvas for row in rows)
+    tallest = max(row.widget.winfo_reqheight() for row in rows)
+    print(f"settings page {app.settings_rows.content_height} px in {len(rows)} rows, tallest row {tallest} px")
+    assert tallest * 2 < gui.SETTINGS_ROW_MAX_HEIGHT, tallest
+    # The row model: one row per patch, each with its category, in the page's order, ready for a search box.
+    assert [row.setting_id for row in rows if row.kind == "setting"] == list(app.setting_vars)
+    assert all(row.category for row in rows if row.kind != "placeholder")
+    assert app.settings_canvas.cget("scrollregion").split() == ["0", "0", str(app.settings_rows.width),
+                                                                str(app.settings_rows.content_height)]
+
+
+def _rows_in_view(stack):
+    """The shown rows that overlap the canvas's visible area, from the canvas's own view and the rows' places."""
+    canvas = stack.canvas
+    # A runner's screen can squeeze the canvas to 1 px, thinner than its own border: scrolled to the end, Tk then
+    # puts the view a few px past the scroll region (seen in CI and with a 760 px window), so nothing overlaps it.
+    # The view's top is held inside the page, as a canvas of any real height has it.
+    top = min(canvas.canvasy(0), max(0, stack.content_height - 1))
+    bottom = top + max(1, canvas.winfo_height())
+    in_view = []
+    for row in stack.rows:
+        if not row.visible:
+            continue
+        y = float(canvas.coords(row.item)[1])
+        if y < bottom and y + row.widget.winfo_reqheight() > top:
+            in_view.append(row)
+    return in_view
+
+
+def test_only_the_rows_in_view_are_mapped(tk_root):
+    """On a canvas of known size: of 1,000 rows (a page past 32,767 px), Tk maps exactly the rows in view, and the
+    last row maps when the page is scrolled to the end."""
+    top = tk.Toplevel(tk_root)
+    try:
+        canvas = tk.Canvas(top, width=500, height=300, borderwidth=0, highlightthickness=0)
+        canvas.pack(fill="both", expand=True)
+        stack = gui.SettingsRowStack(canvas)
+        for number in range(1000):
+            stack.add(tk.Label(canvas, text=f"Row {number}", height=2), setting_id=f"Row{number}", category="fake")
+        stack.set_width(500)
+        _show_offscreen(top)
+        top.geometry("500x300+-20000+-20000")
+        top.update()
+        stack.layout()
+        top.update()
+        assert stack.content_height > 32767, stack.content_height
+        mapped = [row for row in stack.rows if row.widget.winfo_ismapped()]
+        assert mapped == _rows_in_view(stack) and 0 < len(mapped) < 30, len(mapped)
+        canvas.yview_moveto(1)
+        top.update()
+        mapped = [row for row in stack.rows if row.widget.winfo_ismapped()]
+        assert stack.rows[-1] in mapped and stack.rows[0] not in mapped
+        assert mapped == _rows_in_view(stack)
+    finally:
+        top.destroy()
+
+
+def test_five_hundred_patch_rows_scroll_wrap_and_filter(app):
+    """A stress test: 500 extra patch rows make a page far past 32,767 px, yet every window on it stays one row tall,
+    Tk maps only the rows in view, the last row can be scrolled to and shown, the rows wrap to a narrower window, and
+    a filter hides rows without rebuilding them."""
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    long_text = "IMPORTANT: a long description that wraps over several lines. " * 6
+    for number in range(500):
+        item = tk.Frame(app.settings_inner)
+        tk.Checkbutton(item, text=f"Fake patch {number}").grid(row=0, column=0, sticky="w")
+        app._markup_label(item, f"**{long_text}** Fake{number} - default off").grid(row=1, column=0, sticky="ew")
+        item.columnconfigure(0, weight=1)
+        app._add_settings_row(item, kind="setting", setting_id=f"Fake{number}", category="fake")
+    _show_offscreen(app.root)
+    try:
+        app._resize_all_markup_labels()
+        app.root.update()
+        app.settings_rows.layout()
+        stack = app.settings_rows
+        assert stack.content_height > 40000, stack.content_height
+        tallest = max(row.widget.winfo_reqheight() for row in stack.rows)
+        assert tallest * 2 < gui.SETTINGS_ROW_MAX_HEIGHT, tallest
+        # (the runner's screen may squeeze the canvas to a few pixels, so the view is read from the canvas itself;
+        # Tk's mapping of only the rows in view is checked on a canvas of known size below)
+        in_view = _rows_in_view(stack)
+        assert 0 < len(in_view) < 60, len(in_view)
+        # The keyboard's End and the last row shows, far past 32,767 px.
+        app._key_scroll_settings(0, "bottom")
+        app.root.update()
+        assert stack.rows[-1] in _rows_in_view(stack)
+        assert stack.rows[0] not in _rows_in_view(stack)
+        assert float(app.settings_canvas.coords(stack.rows[-1].item)[1]) > 32767
+        app._key_scroll_settings(0, "top")
+        app.root.update()
+        assert stack.rows[0] in _rows_in_view(stack)
+        # The mouse wheel over a row scrolls the page.
+        before = app.settings_canvas.yview()[0]
+        stack.rows[-1].widget.event_generate("<MouseWheel>", delta=-120)
+        app.root.update()
+        assert app.settings_canvas.yview()[0] > before
+        # A narrower window wraps the descriptions onto more lines, so the page grows taller.
+        # (rows out of view wrap to the page's width; it is pinned here, as the runner's screen may squeeze the page)
+        app.settings_canvas.winfo_width = lambda: 940
+        app._resize_all_markup_labels()
+        app.root.update()
+        stack.layout()
+        wide = stack.content_height
+        app.root.geometry("560x1400+-20000+-20000")
+        app.settings_canvas.winfo_width = lambda: 500
+        app.root.update()
+        app._resize_all_markup_labels()
+        app.root.update()
+        stack.layout()
+        del app.settings_canvas.winfo_width
+        assert stack.content_height > wide, (stack.content_height, wide)
+        # A filter (the search box's hook) keeps only matching rows and keeps every tick.
+        stack.set_filter(lambda row: row.setting_id in {"Fake7", "Fake400"})
+        app.root.update()
+        shown = [row.setting_id for row in stack.rows if row.visible]
+        assert shown == ["Fake7", "Fake400"]
+        assert stack.content_height < 1000
+        assert app.settings_canvas.itemcget(stack.rows[0].item, "state") == "hidden"
+        assert app.settings_canvas.itemcget(stack.rows[-1].item, "state") == "hidden"
+        stack.set_filter(None)
+        assert all(row.visible for row in stack.rows)
+    finally:
+        app.root.withdraw()
+
+
+def test_every_settings_row_starts_with_the_red_important_line(app):
+    """The owner (2026-12-04, both Virtual Families patchers, as the Virtual Villagers Fun Patcher): every patch row
+    with a Settings... button starts its description with a red bold IMPORTANT line saying what its settings do;
+    Skin Tones' is the owner's own words."""
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    with_button = set()
+    for item in app.settings_inner.winfo_children():
+        frames = [child for child in item.winfo_children() if child.winfo_class() == "TFrame"]
+        texts = [child for child in item.winfo_children() if isinstance(child, tk.Text)]
+        checks = [b.cget("text") for b in (frames[0].winfo_children() if frames else ())
+                  if b.winfo_class() == "TCheckbutton"]
+        if not checks or not texts:
+            continue
+        description = texts[0].get("1.0", "end-1c")
+        setting_id = next(s.id for s in app.settings.values() if s.label == checks[0])
+        has_button = any(b.winfo_class() == "TButton" and b.cget("text") == gui.PATCH_SETTINGS_BUTTON
+                         for b in frames[0].winfo_children())
+        if has_button:
+            with_button.add(setting_id)
+        if has_button:
+            ending = gui.SETTINGS_IMPORTANT_ENDINGS[setting_id]
+            line = f"IMPORTANT: Before patching, please check Settings beside this patch's name to {ending}."
+            assert description.startswith(line + f" {setting_id} - "), description
+            assert texts[0].tag_names("1.0") == ("important",)
+            assert texts[0].tag_cget("important", "foreground") == "#c00000"
+            assert texts[0].tag_names(f"1.0 + {len(line) + 1} chars") == ("normal",)
+        else:
+            assert not description.startswith("IMPORTANT:"), description
+    assert with_button == set(gui.SETTINGS_IMPORTANT_ENDINGS)
+    assert len(with_button) >= 15
+    assert gui.settings_important_line(gui.SKIN_TONES_ID) == (
+        "**IMPORTANT: Before patching, please check Settings beside this patch's name to configure how skin tones work "
+        "in-game.**")
 
 
 def test_labels_that_are_not_laid_out_yet_do_not_freeze_the_window(app):
@@ -362,6 +532,113 @@ def test_labels_that_are_not_laid_out_yet_do_not_freeze_the_window(app):
     assert app.load_manifest_settings()
     app._resize_all_markup_labels()
     assert time.time() - start < 20
+
+
+# ------------------------------------------------------------------ the main window's patch search
+def _search_state(app):
+    """(names of the patch rows shown, texts of the headings shown) on the main window's patch page."""
+    rows = [app.settings[row.setting_id].label for row in app.settings_rows.rows if row.visible and row.setting_id]
+    headings = [row.widget.cget("text") for row in app.settings_rows.rows if row.visible and row.kind == "heading"]
+    return rows, headings
+
+
+def _search(app, term):
+    app.patch_search_var.set(term)
+    app.root.update_idletasks()
+    return _search_state(app)
+
+
+def _loaded(app):
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    app.root.update_idletasks()
+    return [setting.label for setting in app.settings.values()]
+
+
+def test_patch_search_matches_names_only_any_case():
+    assert gui.patch_name_matches("Free and Guaranteed Cheats", "GUARANTEED")
+    assert gui.patch_name_matches("Free and Guaranteed Cheats", "  and guar ")
+    assert not gui.patch_name_matches("Free and Guaranteed Cheats", "guaranteed free")   # the typed text, as VV
+    assert gui.patch_name_matches("Anything", "") and gui.patch_name_matches("Anything", "   ")
+
+
+def test_patch_search_filters_the_main_list_by_name_and_hides_empty_headings(app):
+    every = _loaded(app)
+    rows, headings = _search_state(app)
+    assert sorted(rows) == sorted(every) and len(headings) >= 3
+    assert app.patch_search_entry.master.winfo_children()[0].cget("text") == "Search patch names:"
+    assert _search(app, "fLeA") == (["Flea Market"], ["Optional Patches"])            # any case
+    # the Experimental heading comes with its warning
+    warning = [row for row in app.settings_rows.rows if row.kind == "warning"]
+    assert _search(app, "28 children") == (["Up to 28 Children"], ["Experimental"])
+    assert warning and all(row.visible for row in warning)
+    assert set(_search(app, "cheat")[0]) == {"Cheat Upgrades", "Free and Guaranteed Cheats"}
+    assert not any(row.visible for row in warning)                                    # hidden with its heading
+    # The Difficulty presets' line under the Difficulty Sliders' heading comes and goes with it.
+    presets = [row for row in app.settings_rows.rows if row.kind == "presets"]
+    assert len(presets) == 1 and not presets[0].visible
+    assert _search(app, "sickness")[0] == ["0.1-10x Sickness Speed"]
+    assert presets[0].visible
+    # Only names: a word from a description that no patch name holds shows nothing.
+    names = " ".join(every).casefold()
+    term = next(word for setting in app.settings.values() for word in
+                (w.strip(".,()*\"'") for w in (setting.description or "").split())
+                if len(word) >= 6 and word.isalpha() and word.casefold() not in names)
+    assert _search(app, term) == ([], [])
+    assert not any(row.visible for row in app.settings_rows.rows)
+
+
+def test_clearing_the_patch_search_restores_every_row_and_the_scroll_length(app):
+    every = _loaded(app)
+    stack = app.settings_rows
+    stack.layout()
+    full = stack.content_height
+    everything = _search_state(app)
+    _search(app, "flea")
+    narrowed = stack.content_height
+    assert 0 < narrowed < full / 4
+    region = app.settings_canvas.cget("scrollregion").split()
+    assert int(float(region[3])) == narrowed                                    # the scroll length follows the list
+    assert app.settings_canvas.yview()[0] == 0.0                                # back at the top
+    assert _search(app, "") == everything and sorted(everything[0]) == sorted(every)
+    assert stack.content_height == full and all(row.visible for row in stack.rows)
+    # A reload keeps the box's text and shows only its matches.
+    app.patch_search_var.set("flea")
+    assert app.load_manifest_settings()
+    assert _search_state(app) == (["Flea Market"], ["Optional Patches"])
+
+
+def test_patch_search_never_ticks_or_unticks(app):
+    _loaded(app)
+    app.setting_vars["FleaMarket"].set(True)
+    app.setting_vars["CheatUpgrades"].set(False)
+    before = {sid: var.get() for sid, var in app.setting_vars.items()}
+    widgets = [row.widget for row in app.settings_rows.rows]
+    for term in ("cheat", "flea", "zzz no such patch", "", "0.1-10x", ""):
+        _search(app, term)
+        assert {sid: var.get() for sid, var in app.setting_vars.items()} == before, term
+    assert [row.widget for row in app.settings_rows.rows] == widgets             # hidden, never rebuilt
+
+
+def test_patch_search_focus(app, monkeypatch):
+    """As the Virtual Villagers patcher: the box never takes the focus itself (not when the window opens, not when a
+    manifest loads), it is in the Tab order, and filtering moves the focus nowhere, so it stays in the box while
+    typing. (A withdrawn test window has no real keyboard focus, so the focus calls themselves are watched.)"""
+    moved = []
+    for name in ("focus_set", "focus_force", "focus"):
+        monkeypatch.setattr(tk.Misc, name, lambda self, *a, _n=name: moved.append((_n, str(self))))
+    import inspect
+    for method in (gui.VF1PatcherGUI._build_patch_search_row, gui.VF1PatcherGUI._patch_search_keep,
+                   gui.VF1PatcherGUI._filter_patch_settings, gui.SettingsRowStack.set_filter):
+        assert "focus" not in inspect.getsource(method).split('"""')[-1], method.__name__
+    _loaded(app)
+    assert str(app.patch_search_entry) not in {widget for _n, widget in moved}
+    assert str(app.patch_search_entry.cget("takefocus")) not in ("0", "")      # Tab reaches it (ttk's own rule)
+    moved.clear()
+    for term in ("f", "fl", "fle", "flea", "zzz", ""):
+        app.patch_search_var.set(term)
+        app.root.update()
+    assert moved == []
 
 
 # ------------------------------------------------------------------ Skin Tones' Preferred skin tone
@@ -377,12 +654,15 @@ def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path)
     Settings... window. Its first value is the modded folder's own, so reconfiguring other patches never resets it."""
     out = tmp_path / "Modded"
     (out / vp.SETTINGS_REL).parent.mkdir(parents=True)
-    (out / vp.SETTINGS_REL).write_bytes(b"[Patches]\r\nSkinTones=1\r\n\r\n[SkinTones]\r\nPreferredTone=7\r\n")
+    (out / vp.SETTINGS_REL).write_bytes(b"[Patches]\r\nSkinTones=1\r\n\r\n[SkinTones]\r\nPreferredTone=7\r\n"
+                                        b"RandomInheritance=35\r\n")
     app.output_dir_var.set(str(out))
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
-    assert gui.SKIN_TONE_PREFERENCES[0] == "No preference" and len(gui.SKIN_TONE_PREFERENCES) == 11
-    assert gui.SKIN_TONE_PREFERENCES[7] == "S7 Medium brown" and app.skin_tone_preference() == 7
+    # No preference, then the scale: Default/Base Game first, then light to dark (the owner, 2026-12-04)
+    assert gui.SKIN_TONE_PREFERENCES[:3] == ("No preference", "Default/Base Game", "S1 Porcelain")
+    assert len(gui.SKIN_TONE_PREFERENCES) == 12 and gui.SKIN_TONE_PREFERENCES[-1] == "S10 Ebony"
+    assert app.skin_tone_preference() == 7 and app.skin_tone_random() == 35
     # each row with options has a Settings... button (the sliders, Content Filters, Custom Events, Skin Tones and the 4K filter), and
     # no row has a drop-down of its own any more
     widgets = list(_widgets_under(app.settings_inner))
@@ -395,13 +675,31 @@ def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path)
     assert "skin_tone_preference" in app.help_keys
     box = dialog.preference_box
     assert str(box.cget("state")) == "readonly" and box.get() == "S7 Medium brown"
+    assert len(box.cget("values")) == 12
     box.set("S2 Fair")
     assert app.skin_tone_preference() == 2
+    box.set("Default/Base Game")
+    assert app.skin_tone_preference() == 15
+    # Random inheritance: a tick and its "Chance of random skin tone" slider, 1 to 100, live only while ticked
+    assert str(dialog.random_tick.cget("text")) == "Random inheritance" and app.skin_tone_random_on_var.get()
+    assert int(dialog.random_slider.cget("from")) == 1 and int(dialog.random_slider.cget("to")) == 100
+    assert str(dialog.random_slider.cget("state")) == "normal"
+    app.skin_tone_random_on_var.set(False)
+    assert str(dialog.random_slider.cget("state")) == "disabled" and app.skin_tone_random() == 0
+    app.skin_tone_random_on_var.set(True)
+    app.skin_tone_random_var.set(60)
+    assert app.skin_tone_random() == 60
     dialog.close()
     assert not dialog.winfo_exists()
-    assert app.skin_tone_preference() == 2                          # kept for Enable/Disable Patches to write
+    assert app.skin_tone_preference() == 15                         # kept for Enable/Disable Patches to write
+    assert app.skin_tone_random() == 60
+    # the presets (the owner, 2026-12-04): Owner's Defaults No preference with Random inheritance on at 50 ("maybe for owners
+    # defaults there should be a 50:50 random:head inheritance chance."); Default
+    # Patches No preference with it off
     app.select_owners_defaults()
-    assert app.skin_tone_preference() == 2                          # the presets leave it as it is
+    assert app.skin_tone_preference() == 0 and app.skin_tone_random() == 50
+    app.select_default_settings()
+    assert app.skin_tone_preference() == 0 and app.skin_tone_random() == 0
 
 
 def test_the_preferred_skin_tone_follows_the_output_folder(app, tmp_path):
@@ -441,8 +739,9 @@ def test_reloading_the_manifest_leaves_no_dead_control_busy(app):
 def test_the_apply_namespace_carries_the_preferred_skin_tone():
     settings = vp.manifest_settings(json.loads(MANIFEST.read_text(encoding="utf-8")))
     args = gui.build_apply_namespace(game_dir="x", manifest=str(MANIFEST), settings=settings,
-                                     selected_settings={"SkinTones"}, skin_tone_preference=4)
-    assert args.skin_tone_preference == 4
+                                     selected_settings={"SkinTones"}, skin_tone_preference=4,
+                                     skin_tone_random_inheritance=100)
+    assert args.skin_tone_preference == 4 and args.skin_tone_random_inheritance == 100
     assert gui.build_apply_namespace(game_dir="x", manifest=str(MANIFEST), settings=settings).skin_tone_preference \
         is None
 
