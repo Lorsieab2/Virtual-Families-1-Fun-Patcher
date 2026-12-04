@@ -602,6 +602,10 @@ static void __cdecl TrayReset(void *tray) {
     Rebase();
     gListSlot = -1;                                      // a new family: a file in its slot is an earlier family's
     gListHasFile = false;
+    // A file that could not be read at load (another program held it) was the earlier family's: the new family's
+    // first save sets it aside (.earlier-<k>, never deleted) and writes its own list. If it is still held, that
+    // move fails and the slot is shut again; the file is never replaced.
+    for (unsigned s = 0; s < sizeof(gShut) / sizeof(gShut[0]); ++s) gShut[s] = false;
 }
 
 // ---------------------------------------------------------------- the entry thunks

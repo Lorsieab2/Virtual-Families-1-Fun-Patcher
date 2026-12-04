@@ -532,6 +532,54 @@ def test_a_file_another_program_holds_is_never_replaced(built):
     assert w.status()["lastSave"] == 4
 
 
+def test_a_start_over_after_an_unreadable_file_writes_a_new_one(built):
+    """Review (PR #144): a file that could not be read at load marks its slot shut; a start over is another family,
+    so its first save sets the old file aside (.earlier-<k>, never deleted) and writes its own list, or the items
+    beyond the eight would be lost at quit."""
+    w = world(built)
+    w.new_family()
+    for item in range(20, 34):
+        w.add(item)
+    w.save_game(1)
+    first = w.sidecar(1)
+    key = w.fs.key(SIDECAR.format(n=1, rest=""))
+    w.fs.locked.add(key)
+    w.new_family()
+    w.load_game(1)
+    assert w.status()["lastLoad"] == 5                  # there, but another program held it
+    w.fs.locked.discard(key)                            # that program let it go
+    w.new_family()                                      # start over in the same slot
+    for item in range(40, 52):
+        w.add(item)
+    w.save_game(1)
+    assert w.status()["lastSave"] == 1
+    assert w.sidecar(1, ".earlier-1") == first
+    assert w.sidecar(1) not in (None, first)
+    w.new_family()
+    w.load_game(1)
+    assert w.status()["lastLoad"] == 1 and w.has(45) == 1
+
+
+def test_a_start_over_never_replaces_a_file_still_held(built):
+    w = world(built)
+    w.new_family()
+    for item in range(20, 34):
+        w.add(item)
+    w.save_game(1)
+    first = w.sidecar(1)
+    w.fs.locked.add(w.fs.key(SIDECAR.format(n=1, rest="")))
+    w.new_family()
+    w.load_game(1)
+    w.new_family()                                      # start over while the file is still held
+    for item in range(40, 52):
+        w.add(item)
+    w.save_game(1)
+    assert w.status()["lastSave"] == 4
+    assert w.sidecar(1, ".earlier-1") is None
+    w.fs.locked.clear()
+    assert w.sidecar(1) == first
+
+
 def test_without_sdl_the_drag_still_works(built):
     w = world(built, sdl=False)
     assert w.installed == 1 and w.watch is None
