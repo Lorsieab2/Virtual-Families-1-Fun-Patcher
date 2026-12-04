@@ -2838,10 +2838,19 @@ class VF1PatcherGUI:
             self._link(frame, "Open Backup Folder",
                        lambda path=result.backup_folder: self._open_folder(path)).pack(
                 anchor="w", padx=(14, 0), pady=(2, 0))
+            # Details...: what each family save in this backup holds (vf1_backup_details_window; read-only).
+            self._link(frame, "Details...",
+                       lambda f=folder, path=result.backup_folder: self._backup_details(dialog, f, path)).pack(
+                anchor="w", padx=(14, 0), pady=(2, 0))
         ttk.Button(frame, text="Close", command=dialog.destroy).pack(pady=(16, 0))
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
         self._hold(dialog)
         return dialog
+
+    def _backup_details(self, parent: tk.Toplevel, folder: Path, backup: Path) -> tk.Toplevel | None:
+        """The Backups window (Details...) at ``backup`` in ``folder``: what each family save in it holds."""
+        import vf1_backup_details_window
+        return vf1_backup_details_window.show_backup_details(parent, self._save_folders()[1], folder, backup)
 
     def _open_folder(self, path: Path) -> None:
         """Open a folder (a file's own folder) in Explorer, or say it is not there."""
@@ -2982,6 +2991,15 @@ class VF1PatcherGUI:
         buttons.pack(fill="x", pady=(14, 0))
         ttk.Button(buttons, text="Restore...", command=restore).pack(side="left")
         ttk.Button(buttons, text="Delete Backup...", command=delete).pack(side="left", padx=(8, 0))
+        # Details...: what each family save in the chosen backup holds (vf1_backup_details_window; read-only).
+        def show_details() -> None:
+            item = current()
+            if item is not None:
+                import vf1_backup_details_window
+                vf1_backup_details_window.show_backup_details(dialog, folders, item[0], item[1].path)
+
+        ttk.Button(buttons, text="Details...", command=show_details).pack(side="left", padx=(8, 0))
+        dialog._vf1_details = show_details  # type: ignore[attr-defined]
         ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
         dialog._vf1_listbox = listbox  # type: ignore[attr-defined]
         dialog._vf1_restore = restore  # type: ignore[attr-defined]

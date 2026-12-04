@@ -399,6 +399,17 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     The game must be closed. It shows exactly which files will be replaced, added and removed, **asks you to
     confirm**, and first backs up your current saves as `Backup <date> (before restore)`; if the restore fails
     part-way every file is put back. **Delete Backup...** removes a backup you no longer want (it asks first).
+  - **Details...** (in Restore Saves, for the backup chosen there, and under each backup Back Up Saves made): the
+    Backups window, as the Virtual Villagers Fun Patcher's. Pick the save folder; its backups are listed newest
+    first, each with its date and time, the family in each slot, its file count and size. Choose one to see its
+    folder, size, the save slots it holds and whether the game's own log is in it, and for each family save: the
+    family's name (the whole name, from the backup's Names file), the slot menu's name when it differs, the family
+    members (living, at home and left home; anyone who died whose body is still in the house; babies on the way),
+    the generation, money, food, the game speed (or Paused), the family's game clock, when the family began,
+    **last played** (the save's own time, when the game wrote it), **last saved** (the save file's own time) and
+    the patcher logs kept for that save. The values are read by the same code as Game Mechanics, Game Speed and
+    Restore Saves. A value that cannot be read says "unknown", never a guess, and a save that cannot be read says
+    why while the rest of the backup is still shown. The window only reads: no save, backup or setting is changed.
   - **Last Names...:** Family Members Have Last Names' rules (the family's, and each living person's own for their
     children) and each living person's last name, picked from the list or typed; a changed last name renames the
     person in the save, its older copies, the Up to 28 Children and Skin Tones files and every Family History file,
