@@ -553,12 +553,15 @@ static void AfterSave(void *state, int slot) {
     CountHidden();
     bool there = GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
     bool ours = there && gListSlot == slot && gListHasFile;
+    // A file that is not this list's (an earlier family's after a start over, or one that did not match the loaded
+    // save) is moved aside at every save, even one with nothing beyond the eight places: left in place it could
+    // match a later save of the same eight places and bring that other list back (Codex, PR #144).
+    if (there && !ours && !MoveAside(path, "earlier")) { gShut[slot] = true; VF1Slots_Status.lastSave = 4; return; }
     if (!VF1Slots_Status.hidden && !ours) {
-        VF1Slots_Status.lastSave = 2;                    // nothing beyond the eight places; another file stays as it is
+        VF1Slots_Status.lastSave = 2;                    // nothing beyond the eight places: no file is needed
         gListSlot = slot;
         return;
     }
-    if (there && !ours && !MoveAside(path, "earlier")) { gShut[slot] = true; VF1Slots_Status.lastSave = 4; return; }
     static unsigned char file[kFileSize];
     Encode(file);
     CreateDirectoryA(data, 0);

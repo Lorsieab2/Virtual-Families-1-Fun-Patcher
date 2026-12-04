@@ -473,12 +473,32 @@ def test_a_save_changed_in_the_original_game_sets_the_file_aside(built):
     w.add(51)
     w.save_game(1)
     assert w.status()["lastSave"] == 2                  # nothing outside the eight: no new file ...
-    assert w.sidecar(1) == first                        # ... and the earlier one is never deleted
+    # ... and the earlier one is set aside, never deleted: left in place it could match a later save of the same
+    # eight places and bring the other list back (Codex, PR #144)
+    assert w.sidecar(1) is None and w.sidecar(1, ".earlier-1") == first
     for item in range(60, 66):
         w.add(item)
     w.save_game(1)
     assert w.status()["lastSave"] == 1
-    assert w.sidecar(1, ".earlier-1") == first and w.sidecar(1) != first
+    assert w.sidecar(1, ".earlier-1") == first and w.sidecar(1) not in (None, first)
+
+
+def test_a_start_over_sets_the_earlier_familys_file_aside_without_hidden_items(built):
+    """Codex (PR #144): a new family in an occupied slot with nothing beyond the eight places still moves the earlier
+    family's file aside, so a later save of the same eight places can never bring that family's list back."""
+    w = world(built)
+    w.new_family()
+    for item in range(20, 34):
+        w.add(item)
+    w.save_game(1)
+    first = w.sidecar(1)
+    w.new_family()                                      # start over in the same slot
+    w.save_game(1)
+    assert w.status()["lastSave"] == 2
+    assert w.sidecar(1) is None and w.sidecar(1, ".earlier-1") == first
+    w.new_family()
+    w.load_game(1)
+    assert w.status()["hidden"] == 0 and w.has(25) == 0
 
 
 def test_a_damaged_file_is_moved_aside(built):
