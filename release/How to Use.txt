@@ -308,7 +308,7 @@ for fun and variety; no real-life offense or controversy is intended. The same
 window has "Random inheritance": tick it and that share of babies (the "Chance
 of random skin tone", 1 to 100) get any of the eleven tones instead. Default
 Patches: No preference, Random inheritance off. Owner's Defaults: No
-preference, Random inheritance on at 100. The "?" beside Skin Tones (and beside
+preference, Random inheritance on at 50. The "?" beside Skin Tones (and beside
 Preferred skin tone) shows the ten tones on a woman and a man, drawn from your
 own game's pictures; the patcher ships none. Change anyone's tone in the game,
 free, with Upgrades, Villager Cheats, Change Appearance (needs Cheat

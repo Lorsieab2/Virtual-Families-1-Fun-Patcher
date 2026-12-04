@@ -332,7 +332,7 @@ Six settings change the base game on their own (plus the optional ones below):
   the patch's Settings... window) gives one tone to about 4 in 5 of them instead. Babies inherit from their parents
   by the head rule on the scale (about 1 in 20 is quite different from both); **Random inheritance** (a tick and a
   Chance of random skin tone, 1 to 100, in the same window) gives that share of babies any tone instead. Default
-  Patches: No preference, Random inheritance off; Owner's Defaults: No preference, Random inheritance on at 100.
+  Patches: No preference, Random inheritance off; Owner's Defaults: No preference, Random inheritance on at 50.
   Changing a tone in the game is always free. The "?" shows the ten tones on a woman and a man, drawn from your own game's pictures. Its own DLL,
   `vf1skin.dll`. **Not live tested yet** -- see `docs/SKIN_TONES.md`.
 

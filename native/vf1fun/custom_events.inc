@@ -50,12 +50,14 @@ static void ReadContentFilters() {
     }
 }
 
-// Once the game has built its event list (its CRT initializer 0x419EE0 runs before theGame::Init): a filtered event's
-// entry is emptied. Called at startup and, until it has run, every frame.
+// A filtered event's entry is emptied, once. The game builds its event list only on the first CIslandEvents::Get
+// (0x41B170, which runs the constructor 0x419EE0), not at startup, so the list is built here first
+// (IslandEventListReady, events.inc): the filters hold from the very first Random Event. Called at startup and,
+// until it has run, every frame.
 static void ApplyStockContentFilters() {
-    if (gStockFiltersApplied || !gContentFilters) return;
+    if (gStockFiltersApplied || !gContentFilters || !IslandEventListReady()) return;
     for (int i = 1; i <= kIslandEventCount; ++i)
-        if (!IslandEventList[i]) return;      // not built yet
+        if (!IslandEventList[i]) return;      // not the list this DLL knows
     gStockFiltersApplied = true;
     for (int i = 1; i <= kIslandEventCount; ++i) {
         if (StockEventFilters(i) & gContentFilters) {
@@ -260,8 +262,9 @@ static void CeApplyToVillager(const CeEffect &x, int i) {
 
 static void CeApply(const CeEffect &x, int person) {
     switch (x.code) {
-    case CE_MONEY: MoneyAdjust(Money, (float)CeAmount(x), false); return;
-    case CE_FOOD: FoodAdjust(Food, CeAmount(x)); return;
+    // Clamp Max Money and Food (features.inc): never past the maximum, never wrapped (the owner, 2026-12-04)
+    case CE_MONEY: MoneyAdjust(Money, (float)CeAmount(x), false); if (gClampResources) ClampResources(); return;
+    case CE_FOOD: if (gClampResources) AddFoodSaturating(CeAmount(x)); else FoodAdjust(Food, CeAmount(x)); return;
     case CE_FOOD_SET: FoodAdjust(Food, x.a - *Food); return;
     case CE_HOUSE_MESS:
         for (int k = 0; k < x.a && k < 15; ++k) {

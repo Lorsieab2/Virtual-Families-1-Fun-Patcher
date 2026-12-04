@@ -693,10 +693,11 @@ def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path)
     assert not dialog.winfo_exists()
     assert app.skin_tone_preference() == 15                         # kept for Enable/Disable Patches to write
     assert app.skin_tone_random() == 60
-    # the presets (the owner, 2026-12-04): Owner's Defaults No preference with Random inheritance on at 100; Default
+    # the presets (the owner, 2026-12-04): Owner's Defaults No preference with Random inheritance on at 50 ("maybe for owners
+    # defaults there should be a 50:50 random:head inheritance chance."); Default
     # Patches No preference with it off
     app.select_owners_defaults()
-    assert app.skin_tone_preference() == 0 and app.skin_tone_random() == 100
+    assert app.skin_tone_preference() == 0 and app.skin_tone_random() == 50
     app.select_default_settings()
     assert app.skin_tone_preference() == 0 and app.skin_tone_random() == 0
 
