@@ -302,6 +302,29 @@ def test_restore_whole_names_only_adds_lines(folder):
     assert lt.check(folder, 1).repairs == []
 
 
+def test_restore_whole_names_keeps_an_older_names_files_own_format(folder):
+    """A Names file with the older header ("VF1 Names 1", records without a CRC) gets records it can read back."""
+    short = vf1_names.short_form(LONG, vf1_names.MEMBER_ROOM, {})
+    (folder / "Virtual Families1.ldw").write_bytes(with_name(fixture_save(), 3, short))
+    history_file(folder).write_bytes(history_text(BIRTH.format(name=LONG)))
+    names = vf1_names.names_path(folder, 1)
+    names.parent.mkdir(parents=True)
+    old = f"{vf1_names.HEADER_V1}\nBartholomew Fit...\t18\tBartholomew Fitzgerald\n".encode("utf-8")
+    names.write_bytes(old)
+    assert [r.id for r in lt.check(folder, 1).repairs] == ["restore_whole_names"]
+    lt.repair(folder, 1, {"restore_whole_names"}, processes=Processes(), now=NOW)
+    assert names.read_bytes() == old + f"{short}\t{vf1_names.MEMBER_ROOM}\t{LONG}\n".encode("utf-8")
+    assert vf1_names.Book(folder).full(1, short) == LONG
+    assert lt.check(folder, 1).repairs == []
+
+
+def test_an_empty_save_is_reported_not_a_crash(folder):
+    (folder / "Virtual Families1.ldw").write_bytes(b"")
+    result = lt.check(folder, 1)
+    assert any("is empty (0 bytes)" in line for line in lines(result, "WRONG"))
+    assert "== Virtual Families1.ldw" in result.text
+
+
 def test_a_failed_backup_changes_nothing(folder, monkeypatch):
     history_file(folder).write_bytes(history_text(BIRTH.format(name="Pennella"))[:-30])
     before = tree(folder)

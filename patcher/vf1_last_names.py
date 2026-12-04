@@ -579,10 +579,13 @@ def _rename_keys(value, keys: dict[str, str]):
     return value
 
 
-def rename_tree_file(data: bytes, whole_renames: dict[tuple, str], edits_only: bool = False) -> bytes:
+def rename_tree_file(data: bytes, whole_renames: dict[tuple, str], edits_only: bool = False,
+                     family: tuple[dict, dict] | None = None) -> bytes:
     """The Family Tree Maker's tree file (vf1_tree_memory) with each renamed member's remembered name changed (by name,
     sex, head and body) and its edits' keys ("name|head|body...") following them; the edits file
-    (``edits_only``) has only the keys. The same bytes when nothing is renamed or it cannot be read."""
+    (``edits_only``) has only the keys. ``family`` (the save's vf1_tree_memory.family_id before and after the renames):
+    a memory of that family is kept as the renamed family's, so the next opening does not start a fresh tree. The same
+    bytes when nothing is renamed or it cannot be read."""
     import json
     try:
         tree = json.loads(data.decode("utf-8"))
@@ -607,6 +610,8 @@ def rename_tree_file(data: bytes, whole_renames: dict[tuple, str], edits_only: b
                         m = dict(m, name=new)
                 listed.append(m)
             members["list"] = listed
+            if family is not None and family[0] and members.get("family") == family[0]:
+                members["family"] = family[1]
             out["members"] = members
         if "edits" in out:
             out["edits"] = _rename_keys(out["edits"], keys)
@@ -806,6 +811,12 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
     if everyone:
         # the Family Tree Maker's tree file (its memory of every member, and its edits) and its edits file
         import vf1_tree_memory
+        main = None
+        own_save = rename.save_path(folder, slot)
+        for change in out.changes:
+            if change.path == own_save:
+                main = (vf1_tree_memory.family_id(save_format.parse_save(change.original)),
+                        vf1_tree_memory.family_id(save_format.parse_save(change.updated)))
         tree = vf1_tree_memory.tree_file(folder, slot)
         for path, edits_only in ((tree, False), (tree.parent / f"Virtual Families 1 Family Tree Edits - Save {slot}.json",
                                                  True)):
@@ -813,7 +824,7 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
                 data = path.read_bytes()
             except OSError:
                 continue
-            updated = rename_tree_file(data, whole_renames, edits_only)
+            updated = rename_tree_file(data, whole_renames, edits_only, family=main)
             if updated != data:
                 out.changes.append(rename.FileChange(path, data, updated))
     # the Last Names file: own rules follow the person; their new last names join the used ones (the family's own

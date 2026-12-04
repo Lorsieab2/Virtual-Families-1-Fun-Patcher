@@ -54,7 +54,8 @@ def suggest(folder: Path, slot: int) -> Suggestion:
     """Who in the family tree has no last name, and the one each would get. Nothing is written (the Family Tree
     Maker's memory is read, never updated)."""
     folder = Path(folder)
-    village = gen.load_village(folder, slot=slot)
+    # with the relatives only the Family Tree Maker remembers (an earlier spouse the save no longer holds), read only
+    village = gen.load_village(folder, slot=slot, remember=True, write_memory=False)
     try:
         rec = ln.read(folder, slot)
     except ln.RecordError:

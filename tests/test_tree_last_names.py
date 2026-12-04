@@ -230,6 +230,41 @@ def test_a_repair_and_the_addition_together_change_one_save_in_turn(folder):
         (folder / "Virtual Families1.ldw").read_bytes()) == []
 
 
+def remembered_spouse(folder):
+    """The Family Tree Maker's real memory of the family (written by opening the tree), plus Eve: Cid's first wife,
+    whom the save no longer holds (she died childless), so only the tree file remembers her."""
+    path = tm.tree_file(folder, 1)
+    path.unlink()
+    gen.load_village(folder, slot=1, remember=True)
+    data = json.loads(path.read_text("utf-8"))
+    members = data["members"]
+    fay = next(m for m in members["list"] if m["name"] == "Fay")
+    eve = dict(fay, mid=members["next"], name="Eve", head=31, body=32, state="died", displaced=True,
+               seat=fay["seat"].split(".")[0] + ".p2#1", left="Died (the game takes a parent who dies with no children "
+                                                            "out of its Family Tree).", left_seen=fay["last_seen"])
+    members["next"] += 1
+    members["list"].append(eve)
+    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    return path
+
+
+def test_a_relative_only_the_tree_remembers_gets_a_last_name_and_the_tree_stays_this_familys(folder):
+    path = remembered_spouse(folder)
+    before = path.read_bytes()
+    found = ln_suggest(folder)
+    new = {k[0]: v for k, v in found.renamed.items()}
+    assert last(new["Eve"]) in ln.POOL, "a remembered spouse: married in, a last name from the list"
+    assert path.read_bytes() == before, "Check only reads the tree file"
+    assert next(f for f in lt.check(folder, 1).repairs if f.id == "tree_last_names")
+    assert path.read_bytes() == before
+    lt.repair(folder, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    village = gen.load_village(folder, slot=1, remember=True)
+    assert not list(path.parent.glob("*earlier family*")), "the renamed save is still this tree's family"
+    names = {p.name for p in village.people.values()}
+    assert new["Eve"] in names and new["Ann"] in names and "Eve" not in names
+    assert not [f for f in lt.check(folder, 1).repairs if f.id == "tree_last_names"], "not offered again"
+
+
 def test_kinds_are_a_registry_a_new_kind_drops_in(folder, monkeypatch):
     assert [k.id for k in lt.KINDS] == ["reset_values", "end_cut_records", "restore_whole_names", "set_aside",
                                         "tree_last_names"]

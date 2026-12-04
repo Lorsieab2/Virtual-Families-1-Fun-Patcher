@@ -251,10 +251,13 @@ def _check_saves(report: Report, folder: Path, slot: int) -> dict[int, bytes]:
             if number == slot:
                 report.add(label, "WRONG", "is not there: this slot has no family. Not repairable here.")
             continue
-        found[number] = data
         own = number == slot
         what = ("the game cannot load it; Restore Saves can put back a backup of it (not repairable here)" if own
                 else "an older copy, which the game never loads")
+        if not data:
+            report.add(label, "WRONG" if own else "NOTE", f"is empty (0 bytes): {what}.")
+            continue
+        found[number] = data
         if data[:4] == save_format.MAGIC:
             for size, at in ((save_format.HEADER_SIZE, 0x10), (save_format.LEGACY_HEADER_SIZE, 8)):
                 if len(data) >= at + 4 and struct.unpack_from("<I", data, at)[0] == save_format.PAYLOAD_SIZE:
@@ -574,7 +577,12 @@ def _check_names(report: Report, folder: Path, slot: int, data: bytes, log: _Log
     base = raw if raw is not None else (vf1_names.HEADER + "\n").encode("utf-8")
     if not base.endswith(b"\n"):
         base += b"\n"
-    updated = base + "".join(vf1_names.render_record(e) + "\n" for e in added).encode("utf-8")
+    if base.split(b"\n", 1)[0].rstrip(b"\r") == vf1_names.HEADER_V1.encode("utf-8"):
+        # an older file, kept as it is: its own records have no CRC, so the added ones have none either
+        lines = "".join(f"{e.short}\t{e.room}\t{e.full}\n" for e in added)
+    else:
+        lines = "".join(vf1_names.render_record(e) + "\n" for e in added)
+    updated = base + lines.encode("utf-8")
     if vf1_names.parse(updated)[-len(added):] != added:
         return None                               # the file would not read them back (a short form there already)
     repair.changes.append(Change(path, raw, updated))
