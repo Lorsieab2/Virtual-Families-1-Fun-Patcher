@@ -1215,20 +1215,22 @@ class VF1PatcherGUI:
         return row
 
     def _patch_search_keep(self, term: str):
-        """The rows the search box keeps: a patch row whose NAME matches, and a category's heading and notes (its
-        Experimental warning, the Difficulty presets' line) only while one of its patch rows matches. None (every
-        row) for an empty box."""
+        """The rows the search box keeps: a patch row whose NAME matches, and a heading or note (the Experimental
+        warning, the Difficulty presets' line) only while a matching patch row of its category comes after it. None
+        (every row) for an empty box."""
         if not (term or "").strip():
             return None
-        matched = {row.setting_id for row in self.settings_rows.rows
-                   if row.setting_id in self.settings and patch_name_matches(self.settings[row.setting_id].label, term)}
-        categories = {row.category for row in self.settings_rows.rows if row.setting_id in matched}
-
-        def keep(row: SettingsRow) -> bool:
+        kept: set[int] = set()
+        later: set[str | None] = set()            # categories with a matching patch row further down the page
+        for row in reversed(self.settings_rows.rows):
             if row.setting_id is not None:
-                return row.setting_id in matched
-            return row.kind == "placeholder" or row.category in categories
-        return keep
+                setting = self.settings.get(row.setting_id)
+                if setting is not None and patch_name_matches(setting.label, term):
+                    kept.add(id(row))
+                    later.add(row.category)
+            elif row.kind == "placeholder" or row.category in later:
+                kept.add(id(row))
+        return lambda row: id(row) in kept
 
     def _filter_patch_settings(self, *_args) -> None:
         """The search box changed: the page's rows are hidden or shown, never rebuilt, so the ticks (the patches' own
