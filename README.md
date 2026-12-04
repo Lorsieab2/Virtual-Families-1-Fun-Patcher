@@ -371,6 +371,18 @@ Six settings change the base game on their own (plus the optional ones below):
   and at 4 MiB the file is kept as `ldwLog <n>.txt`. Another build of the game installs nothing. Its rules run in
   `native/vf1gamelog/game_log_harness.c` (`tests/test_game_log.py`). **Not live tested yet.**
 
+- **Full Names on the Details Screen** (a Main Patch, on by default; `native/vf1fun/details_names.inc`): the stock
+  Details screen's name box (made at 0x44A69E for 21 spaces: 105 pixels, centered on x = 128) is written back into
+  the member when the screen closes or another member is picked (GetText(local, 0x13) at 0x44BCE1 / 0x44BDDE, then
+  FamilyTree::ChangeName and strncpy 0x19), and its draw (0x40D140) deletes bytes from the end of an editable box's
+  own text until it fits, so just opening the screen cut a wide name ("Bartholomew Christopher" to "Bartholomew")
+  or a name of 19..24 bytes (Spawn Child, Adopt Outside Child) for good. vf1fun.dll widens the box to the name plate
+  (177 pixels, 40..217) and, with neither Unicode setting installed, draws a fitted copy (its start with the
+  Windows-1252 ellipsis, or the end being typed), gives the game "" at those two GetText calls while the box
+  holds the name it was given (the game then skips both copies), and stops typing at 18 bytes. With
+  vf1text.dll / vf1font.dll installed they already keep and fit the whole name (names.inc), so only the box is made
+  wider. `tests/test_details_names.py` runs the game's own code for it. **Not live tested yet.**
+
 Players: see [release/How to Use.txt](release/How to Use.txt).
 
 ## The patcher window: Patches and Tools

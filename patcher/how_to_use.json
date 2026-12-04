@@ -444,6 +444,17 @@
         "A repeated line is written once a minute with its count; a full log (4 MB) is kept as \"ldwLog <n>.txt\". Nothing is deleted.",
         "On by default. Not yet tested in a running game; your saves are never changed."
       ]
+    },
+    {
+      "ids": [
+        "FullNamesOnDetailsScreen"
+      ],
+      "guide": [
+        "Keeps each family member's whole name on the Details screen: in the original game just opening the screen could cut a long name for good.",
+        "The name box is as wide as the name plate. A name that still does not fit shows its start with \"…\"; while you type, the end of what you typed shows.",
+        "A name you did not change is never written back. A name you type is kept as before, up to 18 letters.",
+        "With a Unicode setting on, the Unicode setting keeps the whole name and this only makes the box wider. On by default. Not yet tested in a running game."
+      ]
     }
   ],
   "controls": {
