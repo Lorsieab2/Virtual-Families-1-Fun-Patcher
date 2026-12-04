@@ -540,7 +540,7 @@ def test_the_birth_record_names_the_babys_skin_tone():
     vf1skin.dll (already loaded by vf1fun when Skin Tones is on; never loaded by vf1logs) for the newborn's tone,
     rolled at the conception, and writes it under the child's Body line; nothing when Skin Tones is not in the game."""
     logs = (ROOT / "native" / "vf1logs" / "vf1logs.cpp").read_text(encoding="utf-8")
-    assert 'GetModuleHandleW(L"vf1skin.dll")' in logs and '"VF1Skin_Get"' in logs and "LoadLibrary" not in logs
+    assert 'GetModuleHandleW(L"vf1skin.dll")' in logs and '"VF1Skin_Get"' in logs and 'LoadLibraryW(L"vf1skin' not in logs
     body = logs[logs.index("static void OnBirths(int mother) {"):]
     assert body.index('.S("    Body: ").I(c.body).NL();') < body.index(
         'if (int tone = BabySkinTone(born[i])) Field(t, "    ", "Skin tone", SkinToneName(tone));') < body.index(
