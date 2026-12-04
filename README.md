@@ -404,6 +404,18 @@ Six settings change the base game on their own (plus the optional ones below):
   and at 4 MiB the file is kept as `ldwLog <n>.txt`. Another build of the game installs nothing. Its rules run in
   `native/vf1gamelog/game_log_harness.c` (`tests/test_game_log.py`). **Not live tested yet.**
 
+- **Full Names on the Details Screen** (a Main Patch, on by default; `native/vf1fun/details_names.inc`): the stock
+  Details screen's name box (made at 0x44A69E for 21 spaces: 105 pixels, centered on x = 128) is written back into
+  the member when the screen closes or another member is picked (GetText(local, 0x13) at 0x44BCE1 / 0x44BDDE, then
+  FamilyTree::ChangeName and strncpy 0x19), and its draw (0x40D140) deletes bytes from the end of an editable box's
+  own text until it fits, so just opening the screen cut a wide name ("Bartholomew Christopher" to "Bartholomew")
+  or a name of 19..24 bytes (Spawn Child, Adopt Outside Child) for good. vf1fun.dll widens the box to the name plate
+  (177 pixels, 40..217) and, with neither Unicode setting installed, draws a fitted copy (its start with the
+  Windows-1252 ellipsis, or the end being typed), gives the game "" at those two GetText calls while the box
+  holds the name it was given (the game then skips both copies), and stops typing at 18 bytes. With
+  vf1text.dll / vf1font.dll installed they already keep and fit the whole name (names.inc), so only the box is made
+  wider. `tests/test_details_names.py` runs the game's own code for it. **Not live tested yet.**
+
 Players: see [release/How to Use.txt](release/How to Use.txt).
 
 ## The patcher window: Patches and Tools
@@ -457,6 +469,42 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     The slot's Children files that matched the renamed saves are re-matched to them (as Copy Player Slot does),
     so the game keeps every extra child (7 to 28) on the next load; one that did not match is left as it is.
     The module is `patcher/vf1_rename_family.py`, tested in `tests/test_rename_family.py`.
+  - **Check Saves & Logs... / Repair Saves & Logs...:** the Virtual Villagers patcher's two log tools, for one
+    family (pick the save folder and the family). Check only reads, so the game may run: the save and its older
+    copies (readable, not cut short), the slot menu's name, every family member's health, needs, moods, fertility
+    and "Wants kids?" against the ranges the game's own setters keep (`docs/vf1-save-format.md` 2.7), the Family
+    History log (each file whole, the family members at home against its records, Death records of the living, its
+    generation against the save's), the Names file, the Up to 28 Children / Revive / Skin Tones files (readable,
+    describing the save beside them), the Last Names file, Family Statistics' state file, `Slot <N>.ini` and
+    `ldwLog.txt`; each line OK, WRONG, NOTE or UNCHECKED. Repair, only with the game closed and after a
+    `Backup <date> (before repair)`, offers what can be put right safely, as a checklist: end a cut-off Family
+    History record, set a damaged sidecar aside as `.unreadable-<k>.dat` (as its DLL does), add a long name's lost
+    Names line when the log proves the whole name, and set out-of-range values to the nearest end of the range
+    (the sidecars re-matched to the changed save). Every file is written through a temporary file and read back;
+    any failure puts every file back. The module is `patcher/vf1_log_tools.py`, tested in `tests/test_log_tools.py`.
+    Its kinds are a registry (`vf1_log_tools.KINDS`: id, label, check, default tick, addition), so a new kind of check
+    drops in. Under "Add what older records lack" (the Virtual Villagers patcher's retroactive additions; the owner,
+    2026-12-04) is **Give last names to everyone in the family tree**, unticked by default
+    (`patcher/vf1_tree_last_names.py`, `vf1_last_names.plan_everyone`; tests: `tests/test_tree_last_names.py`).
+    Everyone the family tree knows, alive or dead, whose name has one word gets the last name the Last Names rules
+    give: the founder (and Adopt New Person) the family's name; a child a parent's by the parents' own rules or the
+    family's (from the father by default); an adopted child the family's; a married-in spouse one drawn from the
+    list (seeded by the family and the person, so Check and Repair offer the same names). A name with a last name
+    stays. The new names go into the save and its older copies (records, Family Tree, parents' names), the Up to 28
+    Children (dead and gone too), Revive and Skin Tones files, the Family History log, the Family Tree Maker's tree
+    and edits files, the Names file (a long name's whole name; the save keeps its short form), the Last Names file and, once Original Looks (`vf1_looks_files`, PR #145) is in, its files (`carry_renames`).
+    Anyone whose looks are not known (a spouse only the log names), whose family the save does not record, or whose
+    name would not fit is left as they are and listed. The close-time check never asks about it.
+  - **Check logs automatically** (the box under them, on by default; the Virtual Villagers patcher's setting of that
+    name): written into the game when it is patched (`settings.ini [CheckLogs]`: `Automatic`, and the Python and
+    patcher folder that ran the patch; `vf1_patcher.with_check_logs`). When the game starts, `vf1logs.dll`
+    (`StartCloseCheck`, only with the Family History log installed) starts `patcher/vf1_close_check.py` with the
+    game's process id and does nothing else. That program waits for the game to close (a quit, the window's X or a
+    crash), then checks each family whose save was written meanwhile with `vf1_log_tools.check`, and only if Repair
+    Saves & Logs can put something right it asks Repair or Not now; Repair is `vf1_log_tools.repair` (the backup
+    first). Unlike the Virtual Villagers patcher's check, which runs inside the game after its quit save, nothing runs
+    in the game and its quit is never held up; the check is exactly the two tools'. Tested in
+    `tests/test_close_check.py` and, for the DLL under emulation, `tests/test_family_history.py`.
   - **Copy Player Slot...:** copies a family into another save slot under a new name, in a closed game's saves.
     Pick the family, any other slot and the new name (the Rename Family rule). A slot with no
     `Virtual Families<N>.ldw` is empty whatever `Virtual Families0.ldw` still says for it, and a slot whose save is

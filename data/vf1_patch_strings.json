@@ -7696,7 +7696,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1456"
+    "native/vf1fun/vf1fun.cpp:1457"
    ]
   },
   {
@@ -7706,7 +7706,7 @@
    "drawn_by_game": true,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1503"
+    "native/vf1fun/vf1fun.cpp:1504"
    ]
   },
   {

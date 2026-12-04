@@ -423,7 +423,7 @@ def _apply_villager(p: Person, v: vf1_save.Villager, unborn: set[int]) -> None:
 
 def load_village(folder: Path, game: int = GAME, slot: int = 1, full_names: bool = True,
                  rename_answers: dict | None = None, identity_answers: dict | None = None,
-                 save_file: Path | None = None, remember: bool = False) -> Village:
+                 save_file: Path | None = None, remember: bool = False, write_memory: bool = True) -> Village:
     """The slot's family: every person the save's Family Tree and the Children sidecar name, filled in from the
     Family History log when the Family History patch wrote one (vf1_family_history), and -- with `remember` -- from
     and into the Family Tree Maker's own tree file, which keeps every member it has seen in this save
@@ -453,7 +453,7 @@ def load_village(folder: Path, game: int = GAME, slot: int = 1, full_names: bool
             p.name = book.full(slot, p.name)
             p.former = [book.full(slot, n) for n in p.former]
     if remember:
-        vf1_tree_memory.remember(folder, slot, save, family)
+        vf1_tree_memory.remember(folder, slot, save, family, write=write_memory)
     history = vf1_family_history.read(folder, slot)
     if history is not None:
         vf1_family_history.apply(family, history)

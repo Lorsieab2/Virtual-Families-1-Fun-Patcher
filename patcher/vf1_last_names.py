@@ -322,7 +322,6 @@ import struct  # noqa: E402
 from datetime import datetime  # noqa: E402
 
 import vf1_genealogy as gen  # noqa: E402
-import vf1_looks_files as looks_files  # noqa: E402
 import vf1_names  # noqa: E402
 import vf1_rename_family as rename  # noqa: E402
 import vf1_save as save_format  # noqa: E402
@@ -460,15 +459,16 @@ def rename_save(data: bytes, renames: dict[tuple, str], whole) -> tuple[bytes, i
     return bytes(buf), changed
 
 
-def rename_children_file(data: bytes, renames: dict[tuple, str], whole) -> bytes:
+def rename_children_file(data: bytes, renames: dict[tuple, str], whole, every_state: bool = False) -> bytes:
     """An Up to 28 Children file (vf1kids) with the living extra children of ``renames`` renamed (their entry's name),
-    its checksum made again; the same bytes when nobody in it is renamed or it is not one vf1kids reads."""
+    its checksum made again; the same bytes when nobody in it is renamed or it is not one vf1kids reads. With
+    ``every_state`` the dead and gone extra children are renamed too (Give last names to everyone in the family tree)."""
     side = gen.read_children_sidecar(data)
     if side is None:
         return data
     buf = bytearray(data)
     for i, child in enumerate(side.children):
-        if child.state != "alive":
+        if child.state != "alive" and not every_state:
             continue
         new = renames.get((whole(child.name), child.head, child.body, child.sex))
         if new is None:
@@ -502,6 +502,122 @@ def rename_skin_file(data: bytes, renames: dict[tuple, str], whole) -> bytes:
         return data
     struct.pack_into("<Q", buf, len(buf) - 8, gen.fnv1a64(bytes(buf[:-8])))
     return bytes(buf)
+
+
+# The Revive file (vf1revive, vf1_revive_backfill): each snapshot keeps the person's bio (their name, and their parents'
+# names and looks), their own Family Tree entry, the current generation's two parents' entries and their whole name.
+_REV_BIO, _REV_PEEP, _REV_PARENT1, _REV_PARENT2, _REV_WHOLE, _REV_WHOLE_SIZE = 48, 400, 616, 832, 1048, 1204
+_REV_HEADER, _REV_ENTRY = 52, gen.REVIVE_ENTRY
+
+
+def rename_revive_file(data: bytes, renames: dict[tuple, str], whole_renames: dict[tuple, str], whole) -> bytes:
+    """A Revive file with every snapshot of a renamed person given the new name (stored form in the bio and the Family
+    Tree entries, the whole name in its whole-name field) and the renamed parents' names in each bio, so vf1revive
+    still knows them by name, sex, head and body; its checksum made again. The same bytes when nobody is renamed or it
+    is not a Revive file."""
+    if gen.sidecar_key(data) is None or data[:8] != gen.REVIVE_MAGIC:
+        return data
+    count = struct.unpack_from("<I", data, 48)[0]
+    buf = bytearray(data)
+    by_looks = {(name, head, body): new for (name, head, body, _sex), new in renames.items()}
+    for i in range(count):
+        e = _REV_HEADER + i * _REV_ENTRY
+        bio = e + _REV_BIO
+        sex = struct.unpack_from("<i", buf, bio + 4)[0]
+        head, body = struct.unpack_from("<ii", buf, bio + 0x2C)
+        key = (whole(_cstr(buf, bio + 0x10, _NAME_FIELD)), head, body, sex)
+        new = renames.get(key)
+        if new is not None:
+            _put(buf, bio + 0x10, _NAME_FIELD, new)
+            if _cstr(buf, e + _REV_WHOLE, _REV_WHOLE_SIZE) or whole_renames[key] != new:
+                _put(buf, e + _REV_WHOLE, _REV_WHOLE_SIZE, whole_renames[key])
+        for at, looks in ((0x34, 0x68), (0x4E, 0x70)):
+            ph, pb = struct.unpack_from("<ii", buf, bio + looks)
+            new = by_looks.get((whole(_cstr(buf, bio + at, _PARENT_FIELD)), ph, pb))
+            if new is not None:
+                _put(buf, bio + at, _PARENT_FIELD, new)
+        for peep in (e + _REV_PEEP, e + _REV_PARENT1, e + _REV_PARENT2):
+            if not buf[peep]:
+                continue
+            psex, phead, pbody = struct.unpack_from("<iii", buf, peep + 0x1C)
+            new = renames.get((whole(_cstr(buf, peep, _PEEP_FIELD)), phead, pbody, psex))
+            if new is not None:
+                _put(buf, peep, _PEEP_FIELD, new)
+    if buf == bytearray(data):
+        return data
+    struct.pack_into("<Q", buf, len(buf) - 8, gen.fnv1a64(bytes(buf[:-8])))
+    return bytes(buf)
+
+
+def _key_renames(whole_renames: dict[tuple, str]) -> dict[str, str]:
+    """The Family Tree Maker's keys of the renamed ("name|head|body"), only where one person has that name and look."""
+    out: dict[str, str] = {}
+    seen: dict[str, int] = {}
+    for (name, head, body, _sex), new in whole_renames.items():
+        old = f"{name}|{head}|{body}"
+        seen[old] = seen.get(old, 0) + 1
+        out[old] = f"{new}|{head}|{body}"
+    return {old: new for old, new in out.items() if seen[old] == 1}
+
+
+def _renamed_key(key: str, keys: dict[str, str]) -> str:
+    for prefix in ("", "upcoming|"):
+        if not key.startswith(prefix):
+            continue
+        rest = key[len(prefix):]
+        for old, new in keys.items():
+            if rest == old or rest.startswith(old + "|"):
+                return prefix + new + rest[len(old):]
+    return key
+
+
+def _rename_keys(value, keys: dict[str, str]):
+    if isinstance(value, dict):
+        return {(_renamed_key(k, keys) if isinstance(k, str) else k): _rename_keys(v, keys) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_rename_keys(v, keys) for v in value]
+    return value
+
+
+def rename_tree_file(data: bytes, whole_renames: dict[tuple, str], edits_only: bool = False,
+                     family: tuple[dict, dict] | None = None) -> bytes:
+    """The Family Tree Maker's tree file (vf1_tree_memory) with each renamed member's remembered name changed (by name,
+    sex, head and body) and its edits' keys ("name|head|body...") following them; the edits file
+    (``edits_only``) has only the keys. ``family`` (the save's vf1_tree_memory.family_id before and after the renames):
+    a memory of that family is kept as the renamed family's, so the next opening does not start a fresh tree. The same
+    bytes when nothing is renamed or it cannot be read."""
+    import json
+    try:
+        tree = json.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, ValueError):
+        return data
+    if not isinstance(tree, dict):
+        return data
+    keys = _key_renames(whole_renames)
+    if edits_only:
+        out = _rename_keys(tree, keys)
+    else:
+        out = dict(tree)
+        members = out.get("members")
+        if isinstance(members, dict) and isinstance(members.get("list"), list):
+            members = dict(members)
+            listed = []
+            for m in members["list"]:
+                if isinstance(m, dict):
+                    sex = {"Male": 0, "Female": 1}.get(m.get("sex"))
+                    new = whole_renames.get((m.get("name"), m.get("head"), m.get("body"), sex))
+                    if new is not None:
+                        m = dict(m, name=new)
+                listed.append(m)
+            members["list"] = listed
+            if family is not None and family[0] and members.get("family") == family[0]:
+                members["family"] = family[1]
+            out["members"] = members
+        if "edits" in out:
+            out["edits"] = _rename_keys(out["edits"], keys)
+    if out == tree:
+        return data
+    return json.dumps(out, indent=1).encode("utf-8")
 
 
 # The Family History log: a person's line, with their looks on the lines after it (one step further in) or, for a
@@ -617,6 +733,19 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
         raise LastNamesError("Two living family members share a name, head, body and sex, so they cannot be told "
                              "apart: " + ", ".join(k[0] for k in clash) + ". Nothing was changed.")
 
+    seen: dict[str, set] = {}
+    for m in members.values():
+        seen.setdefault(m.name, set()).add((m.head, m.body))
+    _plan_files(folder, slot, out, renames, book, seen)
+    return out
+
+
+def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], book, seen: dict[str, set],
+                everyone: bool = False) -> None:
+    """The file changes of giving ``renames`` (key -> new stored name; ``out.renamed``: key -> new whole name): the
+    save and its older copies, the sidecars, the Family History log and the Last Names file. With ``everyone`` (the
+    whole family tree, alive or dead), the dead and gone extra children, the Revive file's snapshots and the Family
+    Tree Maker's files too."""
     def whole(stored: str) -> str:
         return book.full(slot, stored)
     saves: list[tuple[bytes, bytes]] = []
@@ -638,10 +767,17 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
             saves.append((data, updated))
             if not extra:
                 own_save = (data, updated)
-    if not out.changes:
+    if not out.changes and not everyone:
         raise LastNamesError(f"Save {slot} could not be changed, so nothing was changed.")
     # the sidecars: Up to 28 Children's extra children and Skin Tones' entries by name; every sidecar re-matched
-    for sub, fix in ((gen.CHILDREN_FOLDER, rename_children_file), (gen.REVIVE_FOLDER, None),
+    whole_renames = {key: out.renamed[key] for key in renames}
+
+    def children(data: bytes, renames: dict, whole) -> bytes:
+        return rename_children_file(data, renames, whole, every_state=everyone)
+
+    def revive(data: bytes, renames: dict, whole) -> bytes:
+        return rename_revive_file(data, renames, whole_renames, whole)
+    for sub, fix in ((gen.CHILDREN_FOLDER, children), (gen.REVIVE_FOLDER, revive if everyone else None),
                      (gen.SKIN_FOLDER, rename_skin_file)):
         for extra in GENERATIONS:
             path = folder / sub / f"{save_format.SAVE_PREFIX}{slot + extra}.ldw.dat"
@@ -656,12 +792,10 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
                 out.changes.append(rename.FileChange(path, data, final))
     # Original Looks and Gender Presentation (vf1origlook / vf1gender): the renamed people's entries and the founder key
     if own_save:
-        for path, data, final in looks_files.carry_renames(folder, slot, *own_save):
+        import vf1_looks_files      # looked up at the call (the tree-repair test stands one in)
+        for path, data, final in vf1_looks_files.carry_renames(folder, slot, *own_save):
             out.changes.append(rename.FileChange(path, data, final))
     # the logs: every file of the slot's Family History
-    seen: dict[str, set] = {}
-    for m in members.values():
-        seen.setdefault(m.name, set()).add((m.head, m.body))
     texts = []
     for path in _history_files(folder, slot):
         data = path.read_bytes()
@@ -678,11 +812,30 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
         looks = {(str(h), str(b)) for h, b in seen.get(key[0], set())}
         if len(looks) <= 1:
             unique[key[0]] = new
-    whole_renames = {key: out.renamed[key] for key in renames}
     for path, data, text in texts:
         updated = rename_log(text, whole_renames, whole, unique)
         if updated != text:
             out.changes.append(rename.FileChange(path, data, updated.encode("utf-8")))
+    if everyone:
+        # the Family Tree Maker's tree file (its memory of every member, and its edits) and its edits file
+        import vf1_tree_memory
+        main = None
+        own_save = rename.save_path(folder, slot)
+        for change in list(out.changes):
+            if change.path == own_save:
+                main = (vf1_tree_memory.family_id(save_format.parse_save(change.original)),
+                        vf1_tree_memory.family_id(save_format.parse_save(change.updated)))
+                # (the Original Looks / Gender Presentation files follow the renames above, for every rename)
+        tree = vf1_tree_memory.tree_file(folder, slot)
+        for path, edits_only in ((tree, False), (tree.parent / f"Virtual Families 1 Family Tree Edits - Save {slot}.json",
+                                                 True)):
+            try:
+                data = path.read_bytes()
+            except OSError:
+                continue
+            updated = rename_tree_file(data, whole_renames, edits_only, family=main)
+            if updated != data:
+                out.changes.append(rename.FileChange(path, data, updated))
     # the Last Names file: own rules follow the person; their new last names join the used ones (the family's own
     # name is known whole, whatever its words)
     rec = read(folder, slot)
@@ -697,6 +850,37 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
         if last and last not in rec.used:
             rec.used.append(last)
     out.record = rec
+
+
+def plan_everyone(folder: Path, slot: int, renamed: dict[tuple, str]) -> Plan:
+    """What giving everyone of ``renamed`` ((whole name, head, body, sex 0/1) -> new whole name), anyone in the family
+    tree, alive or dead, changes: the save and its older copies (their records, the Family Tree, the parents' names),
+    every sidecar, the Family History log, the Family Tree Maker's files, the Names file (a long name's whole name) and
+    the Last Names file. Nothing is written. NothingToDo when nobody is left to rename."""
+    folder = Path(folder)
+    book = vf1_names.Book(folder)
+    out = Plan()
+    renames: dict[tuple, str] = {}
+    taken = book.taken()
+    for key, new in renamed.items():
+        new = " ".join(words(new))
+        if new == key[0]:
+            continue
+        problem = name_problem(new)
+        if problem:
+            raise LastNamesError(f"{new}: {problem}")
+        stored = vf1_names.short_form(new, ROOM, taken)
+        if stored != new:
+            taken[stored] = new
+            out.names.append(vf1_names.Entry(stored, ROOM, new))
+        renames[key] = stored
+        out.renamed[key] = new
+    if not renames:
+        raise NothingToDo("Everyone in the family tree already has a last name; nothing was changed.")
+    seen: dict[str, set] = {}
+    for name, head, body, _sex in renamed:
+        seen.setdefault(name, set()).add((head, body))
+    _plan_files(folder, slot, out, renames, book, seen, everyone=True)
     return out
 
 

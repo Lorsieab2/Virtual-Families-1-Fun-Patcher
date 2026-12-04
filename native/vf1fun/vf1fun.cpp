@@ -1422,6 +1422,7 @@ static const wchar_t *FamilyFullText() {
 #include "outfits.inc"
 #include "store_keys.inc"
 #include "clipboard.inc"
+#include "details_names.inc"
 #include "pages.inc"
 #include "family.inc"
 #include "family_page.inc"
@@ -1588,6 +1589,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         LoadTextCompanion(L"vf1font.dll");
     if (SettingOn(L"CopyPasteInTextBoxes", true))   // after the text DLLs: a paste follows their rules when installed
         InstallClipboard();
+    if (SettingOn(L"FullNamesOnDetailsScreen", true))   // after the text DLLs: with one installed, only the wider box
+        InstallDetailsNames();
     if (SettingOn(L"Translations", false))   // last: after the text companions
         LoadTranslationsCompanion();
 }
