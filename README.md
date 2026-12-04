@@ -172,6 +172,11 @@ Patches** unticks everything. **Patch Selection Settings...** opens a window
 with a search box and one checkbox per patch: tick some and press **Tick
 These** or **Untick These**; a patch that needs another ticks it too.
 
+**Search patch names:** (above the patch list, as the Virtual Villagers Fun Patcher's search on each game's tab, with
+its "?" guide): typing shows only the patches whose names hold the text, in any case. Only names are searched, never
+descriptions; a heading with no matching patch is hidden with its note, and the list goes back to the top. Clearing
+the box shows every patch again. Searching never ticks or unticks anything.
+
 Owner's Defaults' "?" guide starts with the owner's own words, in red and bold: "This setting modifies the game to
 be generally harder, more expanded and different from the vanilla games. AKA: the preferred way the patcher creator
 likes to play. Not recommended for new players!", then: "Get ready to backup saves and double-collect collectibles a

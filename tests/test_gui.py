@@ -531,6 +531,113 @@ def test_labels_that_are_not_laid_out_yet_do_not_freeze_the_window(app):
     assert time.time() - start < 20
 
 
+# ------------------------------------------------------------------ the main window's patch search
+def _search_state(app):
+    """(names of the patch rows shown, texts of the headings shown) on the main window's patch page."""
+    rows = [app.settings[row.setting_id].label for row in app.settings_rows.rows if row.visible and row.setting_id]
+    headings = [row.widget.cget("text") for row in app.settings_rows.rows if row.visible and row.kind == "heading"]
+    return rows, headings
+
+
+def _search(app, term):
+    app.patch_search_var.set(term)
+    app.root.update_idletasks()
+    return _search_state(app)
+
+
+def _loaded(app):
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    app.root.update_idletasks()
+    return [setting.label for setting in app.settings.values()]
+
+
+def test_patch_search_matches_names_only_any_case():
+    assert gui.patch_name_matches("Free and Guaranteed Cheats", "GUARANTEED")
+    assert gui.patch_name_matches("Free and Guaranteed Cheats", "  and guar ")
+    assert not gui.patch_name_matches("Free and Guaranteed Cheats", "guaranteed free")   # the typed text, as VV
+    assert gui.patch_name_matches("Anything", "") and gui.patch_name_matches("Anything", "   ")
+
+
+def test_patch_search_filters_the_main_list_by_name_and_hides_empty_headings(app):
+    every = _loaded(app)
+    rows, headings = _search_state(app)
+    assert sorted(rows) == sorted(every) and len(headings) >= 3
+    assert app.patch_search_entry.master.winfo_children()[0].cget("text") == "Search patch names:"
+    assert _search(app, "fLeA") == (["Flea Market"], ["Optional Patches"])            # any case
+    # the Experimental heading comes with its warning
+    warning = [row for row in app.settings_rows.rows if row.kind == "warning"]
+    assert _search(app, "28 children") == (["Up to 28 Children"], ["Experimental"])
+    assert warning and all(row.visible for row in warning)
+    assert set(_search(app, "cheat")[0]) == {"Cheat Upgrades", "Free and Guaranteed Cheats"}
+    assert not any(row.visible for row in warning)                                    # hidden with its heading
+    # The Difficulty presets' line under the Difficulty Sliders' heading comes and goes with it.
+    presets = [row for row in app.settings_rows.rows if row.kind == "presets"]
+    assert len(presets) == 1 and not presets[0].visible
+    assert _search(app, "sickness")[0] == ["0.1-10x Sickness Speed"]
+    assert presets[0].visible
+    # Only names: a word from a description that no patch name holds shows nothing.
+    names = " ".join(every).casefold()
+    term = next(word for setting in app.settings.values() for word in
+                (w.strip(".,()*\"'") for w in (setting.description or "").split())
+                if len(word) >= 6 and word.isalpha() and word.casefold() not in names)
+    assert _search(app, term) == ([], [])
+    assert not any(row.visible for row in app.settings_rows.rows)
+
+
+def test_clearing_the_patch_search_restores_every_row_and_the_scroll_length(app):
+    every = _loaded(app)
+    stack = app.settings_rows
+    stack.layout()
+    full = stack.content_height
+    everything = _search_state(app)
+    _search(app, "flea")
+    narrowed = stack.content_height
+    assert 0 < narrowed < full / 4
+    region = app.settings_canvas.cget("scrollregion").split()
+    assert int(float(region[3])) == narrowed                                    # the scroll length follows the list
+    assert app.settings_canvas.yview()[0] == 0.0                                # back at the top
+    assert _search(app, "") == everything and sorted(everything[0]) == sorted(every)
+    assert stack.content_height == full and all(row.visible for row in stack.rows)
+    # A reload keeps the box's text and shows only its matches.
+    app.patch_search_var.set("flea")
+    assert app.load_manifest_settings()
+    assert _search_state(app) == (["Flea Market"], ["Optional Patches"])
+
+
+def test_patch_search_never_ticks_or_unticks(app):
+    _loaded(app)
+    app.setting_vars["FleaMarket"].set(True)
+    app.setting_vars["CheatUpgrades"].set(False)
+    before = {sid: var.get() for sid, var in app.setting_vars.items()}
+    widgets = [row.widget for row in app.settings_rows.rows]
+    for term in ("cheat", "flea", "zzz no such patch", "", "0.1-10x", ""):
+        _search(app, term)
+        assert {sid: var.get() for sid, var in app.setting_vars.items()} == before, term
+    assert [row.widget for row in app.settings_rows.rows] == widgets             # hidden, never rebuilt
+
+
+def test_patch_search_focus(app, monkeypatch):
+    """As the Virtual Villagers patcher: the box never takes the focus itself (not when the window opens, not when a
+    manifest loads), it is in the Tab order, and filtering moves the focus nowhere, so it stays in the box while
+    typing. (A withdrawn test window has no real keyboard focus, so the focus calls themselves are watched.)"""
+    moved = []
+    for name in ("focus_set", "focus_force", "focus"):
+        monkeypatch.setattr(tk.Misc, name, lambda self, *a, _n=name: moved.append((_n, str(self))))
+    import inspect
+    for method in (gui.VF1PatcherGUI._build_patch_search_row, gui.VF1PatcherGUI._patch_search_keep,
+                   gui.VF1PatcherGUI._filter_patch_settings, gui.SettingsRowStack.set_filter):
+        assert "focus" not in inspect.getsource(method).split('"""')[-1], method.__name__
+    _loaded(app)
+    assert str(app.patch_search_entry) not in {widget for _n, widget in moved}
+    assert str(app.patch_search_entry.cget("takefocus")) not in ("0", "")      # Tab reaches it (ttk's own rule)
+    moved.clear()
+    for term in ("f", "fl", "fle", "flea", "zzz", ""):
+        app.patch_search_var.set(term)
+        app.root.update()
+    assert moved == []
+
+
 # ------------------------------------------------------------------ Skin Tones' Preferred skin tone
 def _widgets_under(widget):
     for child in widget.winfo_children():

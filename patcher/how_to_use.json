@@ -565,6 +565,16 @@
         "Click Enable/Disable Patches afterwards to apply it."
       ]
     },
+    "patch_search": {
+      "section": "Patching",
+      "title": "Search patch names",
+      "guide": [
+        "Type part of a patch's name to show only the patches in the list whose names match.",
+        "Only names are searched, not descriptions. A heading with no matching patch is hidden.",
+        "Clear the box to show every patch again.",
+        "Searching never ticks or unticks anything."
+      ]
+    },
     "dry_run": {
       "section": "Patching",
       "title": "Dry Run (Validate Only)",

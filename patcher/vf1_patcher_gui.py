@@ -295,6 +295,14 @@ def categorized_settings(
     return rows
 
 
+def patch_name_matches(label: str, term: str) -> bool:
+    """The patch searches (the main window's and Patch Selection Settings'), as the Virtual Villagers Fun Patcher's
+    per-game search: the patch's NAME holds the typed text, any case (its owner: "name only" -- never the
+    description). An empty box matches every patch."""
+    term = (term or "").strip().casefold()
+    return not term or term in (label or "").casefold()
+
+
 def setting_ids_for_category(settings: dict[str, patcher.PatchSetting], category: str) -> list[str]:
     normalized = category.lower()
     return [setting.id for setting in settings.values() if (setting.category or "main").lower() == normalized]
@@ -1179,6 +1187,7 @@ class VF1PatcherGUI:
         self._with_help(controls, lambda p: self._button(p, "Patch Selection Settings...",
                                                          self.open_patch_selection_settings),
                         "patch_selection_settings").grid(row=1, column=2, padx=(0, 6), pady=(6, 0))
+        self._build_patch_search_row(controls).grid(row=2, column=0, columnspan=6, sticky="w", pady=(6, 0))
 
         outer = ttk.Frame(frame)
         outer.grid(row=1, column=0, sticky="nsew")
@@ -1206,6 +1215,43 @@ class VF1PatcherGUI:
         self.settings_canvas.bind("<End>", lambda _event: self._key_scroll_settings(0, "bottom"))
         self._render_settings_placeholder("Load a manifest to see toggleable patch settings.")
         return frame
+
+    # ------------------------------------------------------------------ the patch search (main window)
+    def _build_patch_search_row(self, parent: tk.Widget) -> ttk.Frame:
+        """The Virtual Villagers Fun Patcher's per-game search box, above the patch list: typing shows only the
+        patches whose NAME holds the text (any case); clearing the box shows every patch again. The box never ticks
+        or unticks anything, and never takes the focus itself: click it (or Tab to it) to type."""
+        self.patch_search_var = tk.StringVar()
+        row = ttk.Frame(parent)
+        ttk.Label(row, text="Search patch names:").pack(side="left")
+        self.patch_search_entry = ttk.Entry(row, textvariable=self.patch_search_var, width=40)
+        self.patch_search_entry.pack(side="left", padx=(6, 0))
+        self._help_button(row, "patch_search").pack(side="left", padx=(4, 0))
+        self.patch_search_var.trace_add("write", self._filter_patch_settings)
+        return row
+
+    def _patch_search_keep(self, term: str):
+        """The rows the search box keeps: a patch row whose NAME matches, and a heading or note (the Experimental
+        warning, the Difficulty presets' line) only while a matching patch row of its category comes after it. None
+        (every row) for an empty box."""
+        if not (term or "").strip():
+            return None
+        kept: set[int] = set()
+        later: set[str | None] = set()            # categories with a matching patch row further down the page
+        for row in reversed(self.settings_rows.rows):
+            if row.setting_id is not None:
+                setting = self.settings.get(row.setting_id)
+                if setting is not None and patch_name_matches(setting.label, term):
+                    kept.add(id(row))
+                    later.add(row.category)
+            elif row.kind == "placeholder" or row.category in later:
+                kept.add(id(row))
+        return lambda row: id(row) in kept
+
+    def _filter_patch_settings(self, *_args) -> None:
+        """The search box changed: the page's rows are hidden or shown, never rebuilt, so the ticks (the patches' own
+        variables) are untouched. The list goes back to the top, as the Virtual Villagers patcher's does."""
+        self.settings_rows.set_filter(self._patch_search_keep(self.patch_search_var.get()))
 
     def _build_log_section(self, parent: tk.Widget) -> ttk.LabelFrame:
         frame = ttk.LabelFrame(parent, text="Run Log", style="Section.TLabelframe", padding=10)
@@ -1421,6 +1467,7 @@ class VF1PatcherGUI:
             for setting_id, var in self.setting_vars.items():
                 var.trace_add("write", lambda *_args, setting_id=setting_id: self._on_setting_toggled(setting_id))
             self._normalize_setting_selection()
+        self._filter_patch_settings()              # a reload keeps the search box's text and shows only its matches
         self.status_var.set(f"Loaded {len(settings)} setting(s) from {manifest_path.name}.")
         self._append_log(f"Loaded manifest settings: {manifest_path}\n")
         self._auto_populate_output_dir()
@@ -1761,11 +1808,11 @@ class VF1PatcherGUI:
         self._patch_selection_choices = choices
 
         def filter_rows(*_args) -> None:
-            term = search_var.get().strip().lower()
+            term = search_var.get()
             for _sid, label, _var, box in choices:
                 box.pack_forget()
             for _sid, label, _var, box in choices:
-                if not term or term in label.lower():
+                if patch_name_matches(label, term):
                     box.pack(anchor="w", padx=(6, 0))
         search_var.trace_add("write", filter_rows)
         self._patch_selection_search = search_var
