@@ -346,13 +346,91 @@ def test_output_folder_is_filled_in_from_the_vanilla_folder(app, tmp_path):
     assert Path(app.output_dir_var.get()) == (tmp_path / "Virtual Families - Modded").resolve()
 
 
-def test_settings_page_stays_far_below_the_windows_coordinate_limit(app):
-    """The scrolled settings page must stay well under Windows' signed 16-bit coordinate limit (32,767 px),
-    past which the Virtual Villagers patcher's window painted blank, even at 200% display scaling."""
+def _show_offscreen(window):
+    """Map a window far off every screen (and see-through), so the test never takes the player's screen."""
+    window.geometry("1000x1400+-20000+-20000")
+    window.attributes("-alpha", 0.0)
+    window.deiconify()
+    window.update()
+
+
+def test_settings_page_has_no_height_limit(app):
+    """A Tk frame (a Windows window) taller than 32,767 px paints blank, which once blanked the Virtual Villagers
+    patcher's window. The page used to be one frame holding every row (7,979 px of an 8,000 px guard, 2026-12-04);
+    now each row is its own small window on the canvas, so no window on the page is ever taller than one row."""
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
     app.root.update_idletasks()
-    assert app.settings_inner.winfo_reqheight() * 2 < 16000, app.settings_inner.winfo_reqheight()
+    app.settings_rows.layout()
+    rows = app.settings_rows.rows
+    assert all(row.widget.master is app.settings_canvas for row in rows)
+    tallest = max(row.widget.winfo_reqheight() for row in rows)
+    print(f"settings page {app.settings_rows.content_height} px in {len(rows)} rows, tallest row {tallest} px")
+    assert tallest * 2 < gui.SETTINGS_ROW_MAX_HEIGHT, tallest
+    # The row model: one row per patch, each with its category, in the page's order, ready for a search box.
+    assert [row.setting_id for row in rows if row.kind == "setting"] == list(app.setting_vars)
+    assert all(row.category for row in rows if row.kind != "placeholder")
+    assert app.settings_canvas.cget("scrollregion").split() == ["0", "0", str(app.settings_rows.width),
+                                                                str(app.settings_rows.content_height)]
+
+
+def test_five_hundred_patch_rows_scroll_wrap_and_filter(app):
+    """A stress test: 500 extra patch rows make a page far past 32,767 px, yet every window on it stays one row tall,
+    Tk maps only the rows in view, the last row can be scrolled to and shown, the rows wrap to a narrower window, and
+    a filter hides rows without rebuilding them."""
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    long_text = "IMPORTANT: a long description that wraps over several lines. " * 6
+    for number in range(500):
+        item = tk.Frame(app.settings_inner)
+        tk.Checkbutton(item, text=f"Fake patch {number}").grid(row=0, column=0, sticky="w")
+        app._markup_label(item, f"**{long_text}** Fake{number} - default off").grid(row=1, column=0, sticky="ew")
+        item.columnconfigure(0, weight=1)
+        app._add_settings_row(item, kind="setting", setting_id=f"Fake{number}", category="fake")
+    _show_offscreen(app.root)
+    try:
+        app._resize_all_markup_labels()
+        app.root.update()
+        app.settings_rows.layout()
+        stack = app.settings_rows
+        assert stack.content_height > 40000, stack.content_height
+        tallest = max(row.widget.winfo_reqheight() for row in stack.rows)
+        assert tallest * 2 < gui.SETTINGS_ROW_MAX_HEIGHT, tallest
+        mapped = [row for row in stack.rows if row.widget.winfo_ismapped()]
+        assert 0 < len(mapped) < 60, len(mapped)
+        # The keyboard's End and the last row shows, far past 32,767 px.
+        app._key_scroll_settings(0, "bottom")
+        app.root.update()
+        assert stack.rows[-1].widget.winfo_ismapped()
+        assert not stack.rows[0].widget.winfo_ismapped()
+        assert float(app.settings_canvas.coords(stack.rows[-1].item)[1]) > 32767
+        app._key_scroll_settings(0, "top")
+        app.root.update()
+        assert stack.rows[0].widget.winfo_ismapped()
+        # The mouse wheel over a row scrolls the page.
+        before = app.settings_canvas.yview()[0]
+        stack.rows[-1].widget.event_generate("<MouseWheel>", delta=-120)
+        app.root.update()
+        assert app.settings_canvas.yview()[0] > before
+        # A narrower window wraps the descriptions onto more lines, so the page grows taller.
+        wide = stack.content_height
+        app.root.geometry("560x1400+-20000+-20000")
+        app.root.update()
+        app._resize_all_markup_labels()
+        app.root.update()
+        stack.layout()
+        assert stack.content_height > wide
+        # A filter (the search box's hook) keeps only matching rows and keeps every tick.
+        stack.set_filter(lambda row: row.setting_id in {"Fake7", "Fake400"})
+        app.root.update()
+        shown = [row.setting_id for row in stack.rows if row.visible]
+        assert shown == ["Fake7", "Fake400"]
+        assert stack.content_height < 1000
+        assert not stack.rows[0].widget.winfo_ismapped()  # a hidden row is unmapped
+        stack.set_filter(None)
+        assert all(row.visible for row in stack.rows)
+    finally:
+        app.root.withdraw()
 
 
 def test_every_settings_row_starts_with_the_red_important_line(app):
