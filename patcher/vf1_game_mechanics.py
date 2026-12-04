@@ -126,8 +126,8 @@ PATCH_SETTINGS = {
     "UseUnicodeFont": ("Use Unicode Font (overrides in-game fonts)", False),
     "CopyPasteInTextBoxes": ("Copy and Paste in Text Boxes", True),
     "EveryEventCanHappen": ("Every Random Event Can Happen", False),
-    # The ten Difficulty Sliders (patcher/vf1_sliders.py; the owner, 2026-11-29): off by default, Owner's Defaults
-    # ticks them.
+    # The eleven Difficulty Sliders (patcher/vf1_sliders.py; the owner, 2026-11-29, and 2026-12-03 for Event and
+    # Collectible Frequency's split): off by default, Owner's Defaults ticks them.
     "PricesMultiplier": ("0.1-10x Prices", False),
     "SicknessMultiplier": ("0.1-10x Sickness Speed", False),
     "FoodEatenMultiplier": ("0.1-10x Food Eaten", False),
@@ -137,7 +137,8 @@ PATCH_SETTINGS = {
     "FoodGainMultiplier": ("0.1-10x Food Gained per Food Source", False),
     "AgeSpeedMultiplier": ("0.1-10x Age Timer Speed", False),
     "PracticeSuccessMultiplier": ("0.1-10x Skill/Career Practice Success", False),
-    "EventFrequencyMultiplier": ("0.1-10x Event and Collectible Frequency", False),
+    "EventFrequencyMultiplier": ("0.1-10x Event Frequency", False),
+    "CollectibleFrequencyMultiplier": ("0.1-10x Collectible Frequency", False),
     "MoreEvents": ("More Events", False),
 }
 # The Upgrades menu's own page titles, as the patcher shows them (named on the page as they appear).
@@ -2201,11 +2202,11 @@ def _patcher_sliders() -> list[Fact]:
     g, E, C = PATCHER_SLIDERS, VERIFIED_E, VERIFIED_C
     n = "the slider's number"
     return [
-        Fact(g, "The ten Difficulty Sliders are patch rows of their own, each set with its Settings... button: a "
+        Fact(g, "The eleven Difficulty Sliders are patch rows of their own, each set with its Settings... button: a "
                 "number from 0.1 to 10 (the slider reads -10 to 10, so -2 is half and -10 a tenth). 1 is the normal "
                 "game, and at 1 a slider changes nothing at all. They work on top of the game's own rules, the "
                 "Special Upgrades and the cheats, never instead of them, and the game's own dice are rolled exactly "
-                "as often as without them. Owner's Defaults ticks all ten at the numbers given below.", C),
+                "as often as without them. Owner's Defaults ticks all eleven at the numbers given below.", C),
         Fact(g, with_patcher("PricesMultiplier", f"every price you pay is {n} times as much: everything in the store "
                              "(after the Health Plan, the Food Club and the Store Cheats' prices) and every price in "
                              "the Upgrades menu (Roll the Dice, Pick an Event, the patcher's Flea Market page, the "
@@ -2243,9 +2244,10 @@ def _patcher_sliders() -> list[Fact]:
                              "than every time. Virtual Families 1 has no other skills to practice. Owner's Defaults: "
                              "1."), E),
         Fact(g, with_patcher("EventFrequencyMultiplier", f"Random Events come {n} times as often (the wait between "
-                             "the checks, 1 hour of game time, and 15 minutes of game time for a new family, is divided by it) and "
-                             "yard collectibles appear that many times as often, on top of the Lucky Rock. Roll the "
-                             "Dice and the house's messes do not change. Owner's Defaults: 1."), C),
+                             "the checks, 1 hour of game time, and 15 minutes of game time for a new family, is divided by it). "
+                             "Roll the Dice and the house's messes do not change. Owner's Defaults: 4."), C),
+        Fact(g, with_patcher("CollectibleFrequencyMultiplier", f"yard collectibles appear {n} times as often, on top "
+                             "of the Lucky Rock. Owner's Defaults: 1."), E),
     ]
 
 

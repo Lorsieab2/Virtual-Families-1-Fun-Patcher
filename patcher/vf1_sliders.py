@@ -162,12 +162,34 @@ SLIDERS = (
            "times as fast"),
     Slider("PracticeSuccessMultiplier", "PracticeSuccess", "skill_success_multiplier",
            "0.1-10x Skill/Career Practice Success", 1, "each work session succeeds this many times as often"),
+    # Event Frequency and Collectible Frequency (the owner, 2026-12-03: the one "Event and Collectible Frequency"
+    # slider split in two, as the Virtual Villagers Fun Patcher's More Frequent Island Events and Collectible and
+    # Mushroom Frequency; Owner's Defaults ticks both, Random Events at 4x and collectibles at 1x). The Event
+    # Frequency row keeps the old slider's id and keys, so a saved number still reaches it; Collectible Frequency
+    # takes the old number too when it has none of its own (collectible_migrated).
     Slider("EventFrequencyMultiplier", "EventFrequency", "event_frequency_multiplier",
-           "0.1-10x Event and Collectible Frequency", 1,
-           "Random Events (e-mail and popup) and yard collectibles come this many times as often"),
+           "0.1-10x Event Frequency", 4,
+           "Random Events (e-mail and popup) come this many times as often"),
+    Slider("CollectibleFrequencyMultiplier", "CollectibleFrequency", "collectible_frequency_multiplier",
+           "0.1-10x Collectible Frequency", 1,
+           "yard collectibles come this many times as often"),
 )
 BY_ID = {slider.setting_id: slider for slider in SLIDERS}
 BY_KEY = {slider.key: slider for slider in SLIDERS}
+EVENT_FREQUENCY = BY_ID["EventFrequencyMultiplier"]
+COLLECTIBLE_FREQUENCY = BY_ID["CollectibleFrequencyMultiplier"]
+
+
+def collectible_migrated(values: dict, event_key: str, collectible_key: str) -> dict:
+    """`values` (a saved settings group or a settings.ini [Sliders] section) with Collectible Frequency's number
+    carried over from Event Frequency's when only the old single slider's number is there (a file written before
+    the owner split "Event and Collectible Frequency" in two, 2026-12-03): nothing changes for that player. Keys are
+    matched without regard to case, as settings.ini reads them."""
+    folded = {str(key).casefold() for key in values}
+    if collectible_key.casefold() in folded or event_key.casefold() not in folded:
+        return values
+    event = next(value for key, value in values.items() if str(key).casefold() == event_key.casefold())
+    return {**values, collectible_key: event}
 
 # Learning Skills Never Fails (the owner, 2026-12-03: its own row, the Virtual Villagers Fun Patcher's name; off by
 # default and in Select All Patches and Owner's Defaults). It wins over the Skill/Career Practice Success slider.
@@ -175,24 +197,27 @@ NEVER_FAILS_ID = "LearningSkillsNeverFails"
 
 # The Difficulty presets (the owner, 2026-12-03: Easy / Normal / Hard, the Virtual Villagers games' three levels; the
 # owner approved these numbers on 2026-12-03; the same as the Virtual Families 2 patcher's). Each
-# sets all ten sliders at once: a slider at its normal number (1x, or the game's own 10%) is unticked, any other is
+# sets all eleven sliders at once: a slider at its normal number (1x, or the game's own 10%) is unticked, any other is
 # ticked. Normal is the normal game. Owner's Defaults is separate and unchanged.
 PRESET_NAMES = ("Easy", "Normal", "Hard")
 PRESETS: dict[str, dict[str, int | float]] = {
     "Easy": {"PricesMultiplier": 0.5, "SicknessMultiplier": 0.5, "FoodEatenMultiplier": 0.5,
              "CareerProgressMultiplier": 2, "SalaryMultiplier": 2, "BankInterestRate": 11, "FoodGainMultiplier": 2,
-             "AgeSpeedMultiplier": 1, "PracticeSuccessMultiplier": 2, "EventFrequencyMultiplier": 1},
+             "AgeSpeedMultiplier": 1, "PracticeSuccessMultiplier": 2, "EventFrequencyMultiplier": 1,
+             "CollectibleFrequencyMultiplier": 1},
     "Normal": {"PricesMultiplier": 1, "SicknessMultiplier": 1, "FoodEatenMultiplier": 1,
                "CareerProgressMultiplier": 1, "SalaryMultiplier": 1, "BankInterestRate": 10, "FoodGainMultiplier": 1,
-               "AgeSpeedMultiplier": 1, "PracticeSuccessMultiplier": 1, "EventFrequencyMultiplier": 1},
+               "AgeSpeedMultiplier": 1, "PracticeSuccessMultiplier": 1, "EventFrequencyMultiplier": 1,
+               "CollectibleFrequencyMultiplier": 1},
     "Hard": {"PricesMultiplier": 2, "SicknessMultiplier": 2, "FoodEatenMultiplier": 2,
              "CareerProgressMultiplier": 0.5, "SalaryMultiplier": 0.5, "BankInterestRate": 5, "FoodGainMultiplier": 0.5,
-             "AgeSpeedMultiplier": 1, "PracticeSuccessMultiplier": 0.5, "EventFrequencyMultiplier": 1},
+             "AgeSpeedMultiplier": 1, "PracticeSuccessMultiplier": 0.5, "EventFrequencyMultiplier": 1,
+             "CollectibleFrequencyMultiplier": 1},
 }
 
 
 def preset_numbers(name: str) -> dict[str, int | float]:
-    """The ten numbers a preset gives, by setting id (KeyError for an unknown preset)."""
+    """The eleven numbers a preset gives, by setting id (KeyError for an unknown preset)."""
     return dict(PRESETS[name])
 
 
@@ -220,7 +245,9 @@ def ini_values(values: dict[str, object]) -> dict[str, str]:
 
 
 def read_ini_values(section: dict[str, str]) -> dict[str, int | float]:
-    """The numbers a settings.ini [Sliders] section holds, by key (missing or unreadable: the default)."""
+    """The numbers a settings.ini [Sliders] section holds, by key (missing or unreadable: the default). A section
+    from before the split keeps its EventFrequency number for Collectible Frequency too."""
+    section = collectible_migrated(section, EVENT_FREQUENCY.ini_key, COLLECTIBLE_FREQUENCY.ini_key)
     out = {}
     for s in SLIDERS:
         value = None

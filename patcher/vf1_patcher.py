@@ -1798,7 +1798,9 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         f"  Section [{vf1_sliders.SECTION}]: the Difficulty Sliders' numbers, one line per slider ("
         + ", ".join(f"{s.ini_key}=" for s in vf1_sliders.SLIDERS) + "),",
         "  0.1 to 10 (1 = the normal game; BankInterestRate a percent, 1 to 11, 10 = the normal game). The DLL",
-        "  reads a number only while that slider's row is on; at 1 (or 10%) it changes nothing.",
+        "  reads a number only while that slider's row is on; at 1 (or 10%) it changes nothing. A settings.ini",
+        "  from before Event and Collectible Frequency was split in two (no CollectibleFrequencyMultiplier line)",
+        "  keeps collectibles on the EventFrequencyMultiplier row and EventFrequency number, as before.",
         f"  Section [{vf1_custom_events.FILTERS_SECTION}]: the Content Filters, one line per filter (F01=1 ticked .. "
         "F28), and Notes (Content Notes);",
         "  the DLL reads the filters only while Content Filters is on.",
@@ -1938,7 +1940,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Default Patches (the defaults below), Owner's Defaults (every setting except Up to 28 Children,",
         "  Use Unicode Font, Content Filters and Learning Skills Never Fails; Render Unicode with In-Game Fonts is",
         "  on) and Deselect All Patches (none). Patch Selection Settings ticks or unticks chosen settings by name.",
-        "- Difficulty: Easy, Normal or Hard (above the Difficulty Sliders) sets all ten sliders at once and ticks",
+        "- Difficulty: Easy, Normal or Hard (above the Difficulty Sliders) sets all eleven sliders at once and ticks",
         "  the ones it moves from 1x (or 10%); Normal is the normal game, every slider unticked.",
         "- Difficulty Sliders (blue): one row per slider, off by default. Owner's Defaults ticks every one and sets",
         "  its number: " + "; ".join(f"{s.name} {vf1_sliders.plain_label(s, s.owners_default)}"

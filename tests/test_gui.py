@@ -162,7 +162,7 @@ DEFAULTS = {
     "PricesMultiplier": False, "SicknessMultiplier": False, "FoodEatenMultiplier": False,
     "CareerProgressMultiplier": False, "SalaryMultiplier": False, "BankInterestRate": False,
     "FoodGainMultiplier": False, "AgeSpeedMultiplier": False, "PracticeSuccessMultiplier": False,
-    "EventFrequencyMultiplier": False}
+    "EventFrequencyMultiplier": False, "CollectibleFrequencyMultiplier": False}
 SLIDER_ROWS = {k for k in DEFAULTS if k.endswith("Multiplier")} | {"BankInterestRate"}
 
 

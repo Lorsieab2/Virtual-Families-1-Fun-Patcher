@@ -300,9 +300,12 @@ def estimate_wrapped_lines(text: str, pixel_width: int, measure_text: object) ->
 
 def load_slider_settings(settings_path: Path | None = None) -> dict[str, int | float]:
     """The Difficulty Sliders' numbers the local settings file keeps ("difficulty_sliders": {key: number}), each kept
-    within its slider's range; a missing or unreadable one is its default (1x, 10%)."""
+    within its slider's range; a missing or unreadable one is its default (1x, 10%). A file from before Event and
+    Collectible Frequency was split in two (the owner, 2026-12-03) has only event_frequency_multiplier: Collectible
+    Frequency takes that number too, so nothing changes for that player."""
     saved = _load_settings_file(settings_path or local_settings_path()).get("difficulty_sliders")
     saved = saved if isinstance(saved, dict) else {}
+    saved = sliders.collectible_migrated(saved, sliders.EVENT_FREQUENCY.key, sliders.COLLECTIBLE_FREQUENCY.key)
     return {s.key: sliders.saved_value(s, saved.get(s.key)) for s in sliders.SLIDERS}
 
 
@@ -1433,7 +1436,7 @@ class VF1PatcherGUI:
         """Owner's Defaults: the owner's own choice, every patch except OWNERS_DEFAULT_OFF_SETTING_IDS; of two patches
         that cannot be on together, the one in OWNERS_DEFAULT_PREFERRED_IDS. Every Difficulty Slider is ticked and
         set to the owner's number (the owner, 2026-11-29: 2x prices, sickness and food eaten, 0.5x salaries, 1%
-        interest, the rest 1x)."""
+        interest; 2026-12-03: Random Events 4x; the rest 1x)."""
         with self._bulk_setting_change(prefer=OWNERS_DEFAULT_PREFERRED_IDS):
             for setting_id, var in self.setting_vars.items():
                 var.set(setting_id not in OWNERS_DEFAULT_OFF_SETTING_IDS)
@@ -1443,7 +1446,7 @@ class VF1PatcherGUI:
         self._reset_sharp_picture_fit()
 
     def select_difficulty_preset(self, name: str) -> None:
-        """Easy, Normal or Hard: all ten Difficulty Sliders set to the preset's numbers (saved at once, as the
+        """Easy, Normal or Hard: all eleven Difficulty Sliders set to the preset's numbers (saved at once, as the
         Settings... windows save them); a slider at its normal number is unticked, any other ticked. Normal is the
         normal game, with every slider unticked. Owner's Defaults is separate and is not changed."""
         numbers = sliders.preset_numbers(name)
