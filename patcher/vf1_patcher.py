@@ -1007,33 +1007,54 @@ def render_ini_section(existing: bytes | None, section: str, values: dict, comme
     return rendered.encode(encoding)
 
 
-# Skin Tones' one setting (the owner, 2026-11-28): "Preferred skin tone", No preference (0) or one of the ten tones.
-# vf1skin.dll reads it from settings.ini [SkinTones] PreferredTone; with a tone, about 4 in 5 randomly made family
-# members get it.
+# Skin Tones' settings, in its Settings... window. "Preferred skin tone" (the owner, 2026-11-28): No preference (0) or
+# one of the eleven tones (1..10, or 15 Default/Base Game); vf1skin.dll reads it from settings.ini [SkinTones]
+# PreferredTone, and with a tone about 4 in 5 randomly made family members get it. "Random inheritance" (the owner,
+# 2026-12-04, as in the Virtual Villagers patcher): [SkinTones] RandomInheritance, 0 off, else the "Chance of random
+# skin tone" 1..100: that share of babies get any of the eleven tones instead of the head rule.
 SKIN_TONES_SECTION = "SkinTones"
 SKIN_TONE_PREFERENCE_KEY = "PreferredTone"
-SKIN_TONE_PREFERENCE_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: Skin Tones' Preferred skin tone "
-                                "(0 = no preference, 1..10 = S1 Porcelain .. S10 Ebony).")
+SKIN_TONE_RANDOM_KEY = "RandomInheritance"
+SKIN_TONE_PREFERENCE_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: Skin Tones' settings (PreferredTone 0 = "
+                                "no preference, 1..10 = S1 Porcelain .. S10 Ebony, 15 = Default/Base Game; "
+                                "RandomInheritance 0 = off, 1..100 = the chance of a random skin tone).")
+SKIN_TONE_VALUES = (0, 15) + tuple(range(1, 11))   # no preference, then the scale: Default/Base Game first
 
 
 def skin_tone_preference(data: bytes | None) -> int:
-    """The Preferred skin tone a settings.ini holds: 0 (no preference) unless it names 1..10."""
+    """The Preferred skin tone a settings.ini holds: 0 (no preference) unless it names 1..10 or 15."""
     value = read_ini_section(data, SKIN_TONES_SECTION).get(SKIN_TONE_PREFERENCE_KEY, "0")
     try:
         tone = int(value)
     except ValueError:
         return 0
-    return tone if 1 <= tone <= 10 else 0
+    return tone if 1 <= tone <= 10 or tone == 15 else 0
 
 
-def with_skin_tone_preference(data: bytes, preference: int | None) -> bytes:
-    """settings.ini with Skin Tones' Preferred skin tone written (None: kept as it is)."""
-    if preference is None:
+def skin_tone_random(data: bytes | None) -> int:
+    """Random inheritance's chance a settings.ini holds: 0 (off) unless it names 1..100 (as vf1skin.dll reads it)."""
+    value = read_ini_section(data, SKIN_TONES_SECTION).get(SKIN_TONE_RANDOM_KEY, "0")
+    try:
+        percent = int(value)
+    except ValueError:
+        return 0
+    return percent if 1 <= percent <= 100 else 0
+
+
+def with_skin_tone_preference(data: bytes, preference: int | None, random_percent: int | None = None) -> bytes:
+    """settings.ini with Skin Tones' Preferred skin tone and Random inheritance written (None: kept as it is)."""
+    values: dict[str, int] = {}
+    if preference is not None:
+        if int(preference) not in SKIN_TONE_VALUES:
+            raise PatchError("The preferred skin tone must be 0 (no preference), 1 to 10, or 15 (Default/Base Game).")
+        values[SKIN_TONE_PREFERENCE_KEY] = int(preference)
+    if random_percent is not None:
+        if not 0 <= int(random_percent) <= 100:
+            raise PatchError("The chance of a random skin tone must be 0 (off) to 100.")
+        values[SKIN_TONE_RANDOM_KEY] = int(random_percent)
+    if not values:
         return data
-    if not 0 <= int(preference) <= 10:
-        raise PatchError("The preferred skin tone must be 0 (no preference) or 1 to 10.")
-    return render_ini_section(data, SKIN_TONES_SECTION, {SKIN_TONE_PREFERENCE_KEY: int(preference)},
-                              SKIN_TONE_PREFERENCE_COMMENT)
+    return render_ini_section(data, SKIN_TONES_SECTION, values, SKIN_TONE_PREFERENCE_COMMENT)
 
 
 # Sharp Full Screen Picture (4K Filter)'s one setting, as in the Virtual Villagers Fun Patcher (the owner, 2026-11-27:
@@ -1378,7 +1399,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
-                CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None)),
+                CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
+                getattr(args, "skin_tone_random_inheritance", None)),
                 getattr(args, "sharp_picture_fit", None))
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
@@ -1420,7 +1442,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
-                CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None)),
+                CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
+                getattr(args, "skin_tone_random_inheritance", None)),
                 getattr(args, "sharp_picture_fit", None))
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
@@ -1828,6 +1851,13 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "- patcher_local_settings.json: the folders you chose in the window, so they are filled in next time.",
         "The patcher writes nothing else, and it never deletes a backup folder.",
         "",
+        "Backups window, Details... (Tools tab, only when you use it)",
+        "------------------------------------------------------------",
+        "- Opened from Restore Saves and from Back Up Saves' results. It lists the backups of a save folder and",
+        "  shows what each family save in one holds (name, family members, generation, money, food, game speed,",
+        "  game clock, the save's own times and the patcher logs kept for it). It only reads: no save, backup,",
+        "  log or setting is written.",
+        "",
         "Last Names (Tools tab, only when you use it)",
         "--------------------------------------------",
         "- Saving the rules writes Virtual Families 1 Patcher Data\\Last Names\\Virtual Families<N>.ldw.dat beside",
@@ -1904,6 +1934,13 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
             "  moved aside as \"... .other-<k>.dat\", never deleted. Reset to original writes the person's head and body,",
             "  and their own entries in the current generation's Family Tree, in the running game only.",
         ]
+    if "OriginalLooks" in settings or "ChangeSexAndGender" in settings:
+        lines += [
+            "- A rename on the Details screen: vf1origlook.dll and vf1gender.dll retarget the running game's two calls of",
+            "  the Family Tree's ChangeName (in memory; the exe file is not changed) so each file's entry and founder",
+            "  key follow the new name. Each file names its family by the founder's name and the look their Family Tree",
+            "  entry records, so a new family whose founder has the same name is still another family.",
+        ]
     if "ChangeSexAndGender" in settings:
         lines += [
             f"- Only while {settings['ChangeSexAndGender'].label} is on (vf1gender.dll), beside the saves:",
@@ -1953,7 +1990,9 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "- The cheats are off by default: Cheat Upgrades, Flea Market and Free and Guaranteed Cheats.",
         "- Skin Tones is off by default (everyone has the game's own skin); Select All Patches and Owner's",
         "  Defaults tick it. Its Preferred skin tone (in its Settings... window) is written to",
-        "  settings.ini [SkinTones] PreferredTone (0 no preference, 1..10). Its \"?\" picture of the ten tones is",
+        "  settings.ini [SkinTones] PreferredTone (0 no preference, 1..10, 15 Default/Base Game), and its Random",
+        "  inheritance to [SkinTones] RandomInheritance (0 off, else the chance of a random skin tone, 1..100;",
+        "  Owner's Defaults: on at 100). Its \"?\" picture of the ten tones is",
         "  made from the chosen game folder's own pictures when it is shown; no game picture ships.",
         "- Presets in the patcher window: Select All Patches (every setting except the Experimental ones, the",
         "  Difficulty Sliders and Learning Skills Never Fails),",
@@ -2020,9 +2059,13 @@ def build_parser() -> argparse.ArgumentParser:
     apply_cmd.add_argument("--disable-all", action="store_true", help="Disable every setting before --enable/--disable.")
     apply_cmd.add_argument("--exe-name", help=f"Name of the modded executable (default from the manifest, \"{DEFAULT_MODDED_EXE}\"). Must not contain \"patch\".")
     apply_cmd.add_argument("--dll", help=f"Use this {DLL_NAME} instead of payload\\{DLL_NAME} (for development builds).")
-    apply_cmd.add_argument("--skin-tone-preference", type=int, choices=range(0, 11), metavar="0-10",
+    apply_cmd.add_argument("--skin-tone-preference", type=int, choices=SKIN_TONE_VALUES, metavar="0-10|15",
                            help="Skin Tones' Preferred skin tone: 0 no preference (random tones), 1..10 S1 Porcelain .. "
-                                "S10 Ebony (about 4 in 5 randomly made family members get it). Default: kept as it is.")
+                                "S10 Ebony, 15 Default/Base Game (about 4 in 5 randomly made family members get it). "
+                                "Default: kept as it is.")
+    apply_cmd.add_argument("--skin-tone-random-inheritance", type=int, choices=range(0, 101), metavar="0-100",
+                           help="Skin Tones' Random inheritance: 0 off (babies inherit by the head rule), 1..100 the "
+                                "chance of a random skin tone (any of the eleven) for each baby. Default: kept as it is.")
     apply_cmd.add_argument("--sharp-picture-fit", choices=SHARP_PICTURE_FITS,
                            help="Sharp Full Screen Picture (4K Filter): the picture's shape kept with black bars at the "
                                 "sides (bars, the default) or stretched to the whole screen (stretch). Default: kept as "

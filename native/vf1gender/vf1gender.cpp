@@ -147,6 +147,7 @@ static bool InstallSplices() {
 
 // ================================================================ the store
 static void Observe() {
+    if (gInstalled) CarryRename(gStore);
     if (!gInstalled || !Bind(gStore)) { RebuildFlips(); return; }
     Live live[LOOKS_HOUSEHOLD_SLOTS];
     ReadLive(live);
@@ -241,7 +242,7 @@ static int Change(int slot, int to, bool presentationOff, const char *how) {
 // ---------------------------------------------------------------- exports
 extern "C" __declspec(dllexport) int __cdecl VF1Gender_Startup() {
     if (gInstalled) return 1;
-    if (!LooksResolve() || !LooksPinsMatch() || !InstallSplices()) return 0;
+    if (!LooksResolve() || !LooksPinsMatch() || !InstallSplices() || !InstallRenameHooks()) return 0;
     gInstalled = true;
     StartTick();
     return 1;

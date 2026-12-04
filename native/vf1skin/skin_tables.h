@@ -13,7 +13,7 @@ static const unsigned SkinPercentiles[3] = { 2, 50, 98 };
 struct SkinTone { const char *name; double L, chroma, cosHue, sinHue, litKeep, hue; int tint;
                   double tintChroma, tintTurn; };
 static const SkinTone SkinTones[SKIN_TONE_COUNT + 1] = {
-    { "Game's own", 0, 0, 0, 0, 1, 0, 0, 0, 0 },
+    { "Default/Base Game", 0, 0, 0, 0, 1, 0, 0, 0, 0 },
     { "Porcelain", 0.9320840890256129, 0.03103429494138484, 0.6643244898566417, 0.7474442936946625, 1.0, 0.8442066320350768, 1, 0.03944036886050958, -0.5313982810712191 },
     { "Fair", 0.8214176770219261, 0.060651848778449695, 0.433053870771091, 0.9013680408191624, 1.0, 1.1229182565945188, 0, 0.0, 0.0 },
     { "Light golden", 0.7658148021208364, 0.07570460486028288, 0.39138689567694385, 0.9202262210415247, 1.0, 1.1686580915405789, 0, 0.0, 0.0 },

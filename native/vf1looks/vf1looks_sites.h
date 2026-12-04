@@ -49,6 +49,22 @@ static const unsigned char kLooksPinPortrait[] = { 0x33, 0xFF, 0x33, 0xC9, 0x39,
 static const unsigned char kLooksPinEvent[] = { 0x33, 0xED, 0x33, 0xC0, 0x39, 0xAE, 0x38, 0x2A, 0x00, 0x00, 0x89, 0x54,
                                                 0x24, 0x24, 0x0F, 0x95 };
 enum { LOOKS_PIN_DV_SEX, LOOKS_PIN_PORTRAIT_SEX, LOOKS_PIN_EVENT_SEX, LOOKS_PIN_COUNT };
+
+// A rename on the Details screen: theVillagerScene's two calls of CFamilyTree::ChangeName (0x481C20; thiscall, the
+// villager and the typed text), the calls Skin Tones (vf1skin_sites.h change_name_1 / _2) retargets too. Each run is
+// `lea r,[esp+8] / push r / push edi / mov ecx, 5AB908h / call ChangeName`; its call's displacement is not checked
+// (another companion may have retargeted it), the call's target is (the stock function, or a handler outside the
+// executable).
+#define LOOKS_FN_CHANGE_NAME 0x481C20u
+struct LooksCall { unsigned va; unsigned len; const unsigned char *bytes; unsigned call_offset; };
+static const unsigned char kLooksPinRename1[] = { 0x8D, 0x44, 0x24, 0x08, 0x50, 0x57, 0xB9, 0x08, 0xB9, 0x5A, 0x00,
+                                                  0xE8 };
+static const unsigned char kLooksPinRename2[] = { 0x8D, 0x54, 0x24, 0x08, 0x52, 0x57, 0xB9, 0x08, 0xB9, 0x5A, 0x00,
+                                                  0xE8 };
+static const LooksCall kLooksRenameCalls[2] = {
+    { 0x44BCEDu, 12u, kLooksPinRename1, 11u },        // the call at 0x44BCF8
+    { 0x44BDEAu, 12u, kLooksPinRename2, 11u },        // the call at 0x44BDF5
+};
 static const LooksPin kLooksPins[LOOKS_PIN_COUNT] = {
     { "dv_sex", 0x48B58Bu, 16u, kLooksPinDv, 4u, 6u },
     { "portrait_sex", 0x486BD3u, 16u, kLooksPinPortrait, 4u, 6u },

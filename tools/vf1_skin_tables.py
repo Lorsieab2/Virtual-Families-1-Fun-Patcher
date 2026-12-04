@@ -47,7 +47,7 @@ def table() -> str:
            "// hue in radians; tint: SHADOW_TINT, its shadows' chroma and hue turn (radians) toward which they blend",
            "struct SkinTone { const char *name; double L, chroma, cosHue, sinHue, litKeep, hue; int tint;",
            "                  double tintChroma, tintTurn; };",
-           "static const SkinTone SkinTones[SKIN_TONE_COUNT + 1] = {", '    { "Game\'s own", 0, 0, 0, 0, 1, 0, 0, 0, 0 },']
+           "static const SkinTone SkinTones[SKIN_TONE_COUNT + 1] = {", '    { "Default/Base Game", 0, 0, 0, 0, 1, 0, 0, 0, 0 },']
     for name, _hex, L, c, hue in art.TONE_TABLE:
         h = math.radians(hue)
         tint, tint_c, turn = 0, 0.0, 0.0

@@ -32,6 +32,7 @@ static bool MakeOriginal(const Live &w, int *v) {
 
 // One look at the family: entries follow the people, newcomers get their original, the game's own changes are folded.
 static void Observe() {
+    if (gInstalled) CarryRename(gStore);
     if (!gInstalled || !Bind(gStore)) return;
     Live live[LOOKS_HOUSEHOLD_SLOTS];
     ReadLive(live);
@@ -74,7 +75,7 @@ static int EntryOf(int slot) {
 // ---------------------------------------------------------------- exports
 extern "C" __declspec(dllexport) int __cdecl VF1OrigLook_Startup() {
     if (gInstalled) return 1;
-    if (!LooksResolve()) return 0;
+    if (!LooksResolve() || !InstallRenameHooks()) return 0;
     gInstalled = true;
     StartTick();
     return 1;

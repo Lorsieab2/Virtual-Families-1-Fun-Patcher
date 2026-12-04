@@ -97,8 +97,7 @@ static void SexParagraphs(wchar_t *out, int cap, const wchar_t *name, bool pregn
     wchar_t part[1200];
     out[0] = 0;
     if (pregnant) {
-        swprintf(part, 1200, WholeNameFormat(TR(L"%.40ls is pregnant. %.40ls stays pregnant, and the baby is born as "
-                                                L"before.")), name, name);
+        swprintf(part, 1200, WholeNameFormat(TR(L"%.40ls is pregnant. %.40ls stays pregnant, and the baby is born as before.")), name, name);
         LooksCat(out, cap, part);
         LooksCat(out, cap, L"\n\n");
     }
@@ -108,13 +107,10 @@ static void SexParagraphs(wchar_t *out, int cap, const wchar_t *name, bool pregn
     LooksCat(out, cap, L"\n\n");
     LooksCat(out, cap, TR(L"It is done at once. Press Change sex again to change it back."));
     LooksCat(out, cap, L"\n\n");
-    swprintf(part, 1200, WholeNameFormat(TR(L"These stay as they are: the name, the head and body numbers, the "
-                                            L"skills, the career, the marriage and every parent record. Children keep "
-                                            L"%.40ls as the parent recorded at their birth.")), name);
+    swprintf(part, 1200, WholeNameFormat(TR(L"These stay as they are: the name, the head and body numbers, the skills, the career, the marriage and every parent record. Children keep %.40ls as the parent recorded at their birth.")), name);
     LooksCat(out, cap, part);
     LooksCat(out, cap, L"\n\n");
-    swprintf(part, 1200, WholeNameFormat(TR(L"The patcher's own records follow %.40ls: the Family Tree, the logs, the "
-                                            L"skin tone and the original look.")), name);
+    swprintf(part, 1200, WholeNameFormat(TR(L"The patcher's own records follow %.40ls: the Family Tree, the logs, the skin tone and the original look.")), name);
     LooksCat(out, cap, part);
 }
 
@@ -130,9 +126,7 @@ static void ChangeSexClicked(HWND dlg) {
     const wchar_t *to = SexWordLower(sex == 1 ? 0 : 1);
     swprintf(text, 6000, WholeNameFormat(TR(L"Change %.40ls's sex to %ls?")), name, to);
     LooksCat(text, 6000, L"\n\n");
-    swprintf(part, 1200, WholeNameFormat(TR(L"This changes the sex the game keeps for %.40ls. The game then draws "
-                                            L"%.40ls with the %ls hairstyles and outfits (the same head and body "
-                                            L"numbers).")), name, name, to);
+    swprintf(part, 1200, WholeNameFormat(TR(L"This changes the sex the game keeps for %.40ls. The game then draws %.40ls with the %ls hairstyles and outfits (the same head and body numbers).")), name, name, to);
     LooksCat(text, 6000, part);
     LooksCat(text, 6000, L"\n\n");
     SexParagraphs(rest, 4000, name, LooksPregnant(who));
@@ -166,19 +160,17 @@ static void ResetClicked(HWND dlg) {
     wcscpy_s(name, VF1_NAME_BOX_BYTES + 8, LooksName(who));
     swprintf(text, 6000, WholeNameFormat(TR(L"Reset %.40ls to their original look?")), name);
     LooksCat(text, 6000, L"\n\n");
-    if (sexChanges)
-        swprintf(part, 1200, WholeNameFormat(skin ? TR(L"Head %d, body %d, and sex %ls -- the look %.40ls had when the "
-                                                       L"patcher first saw them. Gender presentation is turned off, "
-                                                       L"and the skin tone goes back to the birth tone.")
-                                                  : TR(L"Head %d, body %d, and sex %ls -- the look %.40ls had when the "
-                                                       L"patcher first saw them. Gender presentation is turned off.")),
+    if (sexChanges && skin)
+        swprintf(part, 1200, WholeNameFormat(TR(L"Head %d, body %d, and sex %ls -- the look %.40ls had when the patcher first saw them. Gender presentation is turned off, and the skin tone goes back to the birth tone.")),
                  ohead, obody, SexWordLower(osex), name);
+    else if (sexChanges)
+        swprintf(part, 1200, WholeNameFormat(TR(L"Head %d, body %d, and sex %ls -- the look %.40ls had when the patcher first saw them. Gender presentation is turned off.")),
+                 ohead, obody, SexWordLower(osex), name);
+    else if (skin)
+        swprintf(part, 1200, WholeNameFormat(TR(L"Head %d, body %d -- the look %.40ls had when the patcher first saw them. Gender presentation is turned off, and the skin tone goes back to the birth tone.")),
+                 ohead, obody, name);
     else
-        swprintf(part, 1200, WholeNameFormat(skin ? TR(L"Head %d, body %d -- the look %.40ls had when the patcher first "
-                                                       L"saw them. Gender presentation is turned off, and the skin "
-                                                       L"tone goes back to the birth tone.")
-                                                  : TR(L"Head %d, body %d -- the look %.40ls had when the patcher first "
-                                                       L"saw them. Gender presentation is turned off.")),
+        swprintf(part, 1200, WholeNameFormat(TR(L"Head %d, body %d -- the look %.40ls had when the patcher first saw them. Gender presentation is turned off.")),
                  ohead, obody, name);
     LooksCat(text, 6000, part);
     if (sexChanges) {

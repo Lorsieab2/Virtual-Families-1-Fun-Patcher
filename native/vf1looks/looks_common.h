@@ -11,7 +11,13 @@
 //   VFP ORIGINAL LOOKS 1 | VFP GENDER PRESENTATION 1
 //   Game: VF1
 //   Founder: <hex of generation 1 parent 1's stored name bytes>
+//   Founder look: <sex> <head> <body>  (that Family Tree entry's, as recorded)
 //   P <slot -1..29> <hex name> <value> <value> [<value>]
+// The family is the founder's stored name AND the look their Family Tree entry records: a new family whose founder has
+// the same name is still another family. The game writes that entry's look only when the person joins; a patcher
+// writer (Change sex, Reset to original, Change Appearance) may change it while generation 1 is the current one, which
+// the tick follows (the key takes the new look), unless the slot was seen with no family since (Evict Family, Start
+// Over): then a founder of the same name with another look is a new family.
 // A missing file is empty. A file that does not read, or whose Founder is another family's, is renamed aside to
 // "<name>.other-<k>.dat" (never deleted, never overwritten) and a new one is started. No family yet: nothing is
 // written. At 400 entries no new one is added; nothing valid is ever dropped.
@@ -21,6 +27,9 @@
 // newcomer is matched: a living person in another slot with the same name and the same head and body who has an
 // entry (Next Generation's copy) -> a copy of that entry; else ONE slot -1 entry of that name (Revive) -> that entry;
 // two or more -> a new one (never a guess).
+//
+// RENAMES on the Details screen (CFamilyTree::ChangeName): see "renames" below. The entry keeps its values under the
+// new name, and the founder key follows generation 1's first parent's stored name.
 //
 // THE TICK. Neither DLL hooks a game routine for it: Startup (on the game's thread, from vf1fun.dll's VF1Fun_Startup)
 // sets a WH_GETMESSAGE hook on that thread only, which Windows calls each time the game takes a message from its
@@ -288,6 +297,8 @@ struct Store {
     unsigned count;
     int slot;              // the save slot it is bound to, 0 none
     Name founder;
+    int founderLook[3];    // the founder's Family Tree entry: sex, head, body
+    bool sawNoFamily;      // the bound slot was seen with no family since the key was last confirmed
     bool bound, dirty, failed;
     DWORD lastWrite;
 };
@@ -334,8 +345,8 @@ static const char *Line(const char *s, const char *want) {
     return s + 2;
 }
 
-// The file's text into the store; false when it does not read as this kind's file for `founder`.
-static bool ParseStore(Store &st, const char *text, const Name &founder) {
+// The file's text into the store; false when it does not read as this kind's file for `founder` with `look`.
+static bool ParseStore(Store &st, const char *text, const Name &founder, const int *look) {
     const char *s = Line(text, st.magic);
     if (!s) return false;
     s = Line(s, "Game: VF1");
@@ -346,6 +357,17 @@ static bool ParseStore(Store &st, const char *text, const Name &founder) {
     Name f;
     s = ParseHex(s + 9, f);
     if (!s || s[0] != '\r' || s[1] != '\n' || !SameName(f, founder)) return false;
+    s += 2;
+    static const char kLook[] = "Founder look: ";
+    for (unsigned i = 0; i + 1 < sizeof(kLook); ++i) if (s[i] != kLook[i]) return false;
+    s += sizeof(kLook) - 1;
+    for (int k = 0; k < 3; ++k) {
+        int v = 0;
+        if (k && *s++ != ' ') return false;
+        s = ParseInt(s, &v);
+        if (!s || v != look[k]) return false;
+    }
+    if (s[0] != '\r' || s[1] != '\n') return false;
     s += 2;
     st.count = 0;
     while (*s) {
@@ -373,7 +395,8 @@ static char gFileText[kMaxEntries * 96 + 512];
 static unsigned RenderStore(const Store &st) {
     Text t;
     t.Init(gFileText, sizeof(gFileText));
-    t.S(st.magic).S("\r\nGame: VF1\r\nFounder: ").Hex(st.founder.b, st.founder.n).S("\r\n");
+    t.S(st.magic).S("\r\nGame: VF1\r\nFounder: ").Hex(st.founder.b, st.founder.n).S("\r\nFounder look: ")
+     .I(st.founderLook[0]).C(' ').I(st.founderLook[1]).C(' ').I(st.founderLook[2]).S("\r\n");
     for (unsigned i = 0; i < st.count; ++i) {
         const Entry &e = st.e[i];
         t.S("P ").I(e.slot).C(' ').Hex(e.name.b, e.name.n);
@@ -406,6 +429,16 @@ static bool Founder(Name &out) {
     return out.n != 0;
 }
 
+// The look the founder's Family Tree entry records (call after Founder() found one).
+static void FounderLook(int *look) {
+    const unsigned char *peep = Peep(Record(1), 0);
+    look[0] = I32(peep, LOOKS_PEEP_GENDER);
+    look[1] = I32(peep, LOOKS_PEEP_HEAD);
+    look[2] = I32(peep, LOOKS_PEEP_BODY);
+}
+
+static bool SameLook(const int *a, const int *b) { return a[0] == b[0] && a[1] == b[1] && a[2] == b[2]; }
+
 static char gReadText[kMaxEntries * 96 + 4096];
 
 // Bound to the save slot and family now playing; true when bound. A change of slot or family writes what the old one
@@ -413,20 +446,38 @@ static char gReadText[kMaxEntries * 96 + 4096];
 static bool Bind(Store &st) {
     int slot = CurrentSlot();
     Name founder;
-    if (!slot || !Founder(founder)) return st.bound && st.slot == slot;   // no family yet: keep what is bound
-    if (st.bound && st.slot == slot && SameName(st.founder, founder)) return true;
+    if (!slot || !Founder(founder)) {                    // no family (yet): keep what is bound
+        if (st.bound && st.slot == slot) st.sawNoFamily = true;
+        return st.bound && st.slot == slot;
+    }
+    int look[3];
+    FounderLook(look);
+    if (st.bound && st.slot == slot && SameName(st.founder, founder)) {
+        if (SameLook(st.founderLook, look)) {
+            st.sawNoFamily = false;
+            return true;
+        }
+        if (!st.sawNoFamily) {                           // the founder's own entry changed (a patcher writer)
+            for (int k = 0; k < 3; ++k) st.founderLook[k] = look[k];
+            st.dirty = true;
+            return true;
+        }
+        // else a new family whose founder has the same name: the old family's file is set aside below
+    }
     if (st.bound && st.dirty) Flush(st);
     st.bound = false;
     st.count = 0;
     st.dirty = st.failed = false;
     st.slot = slot;
     st.founder = founder;
+    for (int k = 0; k < 3; ++k) st.founderLook[k] = look[k];
+    st.sawNoFamily = false;
     char path[MAX_PATH + 80];
     if (!DataPath(slot, st.kind, ".dat", path, sizeof(path))) return false;
     unsigned got = 0;
     if (Exists(path)) {
         bool read = ReadAll(path, gReadText, sizeof(gReadText), &got);
-        if (!read || !ParseStore(st, gReadText, founder)) {
+        if (!read || !ParseStore(st, gReadText, founder, look)) {
             st.count = 0;
             if (!RenameAside(path)) return false;    // never overwritten: the store stays unbound
         }
@@ -505,8 +556,102 @@ static void Follow(Store &st, const Live *live, MakeFn make) {
     }
 }
 
-// ================================================================ the tick
+// ================================================================ renames
+// theVillagerScene's two calls of CFamilyTree::ChangeName (the name typed in the Details box, vf1looks_sites.h) are
+// retargeted at Startup to a handler that brings the file up to date under the old name, notes who is renamed and
+// calls what the call called before: the stock ChangeName, or another companion's handler outside the executable
+// (Skin Tones), which is chained to. The game copies the new name into the villager after ChangeName returns, so the
+// next Observe (CarryRename, before Bind) moves that person's entry (slot, old name) to the name now stored, and the
+// founder key when generation 1's first parent's stored name changed with it; the file is written at once.
 static void LooksTick();          // each DLL's own
+typedef void (__thiscall *ChangeNameFn)(void *tree, void *villager, const char *name);
+static unsigned gRenameNext[2];
+static struct { bool on; int slot; Name old; } gRename;
+
+static bool InExe(unsigned va) {
+    const unsigned char *exe = (const unsigned char *)GetModuleHandleW(0);
+    if (!exe) return false;
+    const IMAGE_NT_HEADERS32 *nt = (const IMAGE_NT_HEADERS32 *)(exe + ((const IMAGE_DOS_HEADER *)exe)->e_lfanew);
+    return va >= (unsigned)exe && va - (unsigned)exe < nt->OptionalHeader.SizeOfImage;
+}
+
+static void BeforeRename(void *villager) {
+    LooksTick();                                   // bound, with every entry under the old names
+    int slot = SlotOf(villager);
+    gRename.on = false;
+    if (slot < 0) return;
+    NameOf((const unsigned char *)villager + LOOKS_VILLAGER_NAME, gRename.old);
+    gRename.slot = slot;
+    gRename.on = gRename.old.n != 0;
+}
+static void __fastcall RenameHook0(void *tree, void *, void *villager, const char *name) {
+    BeforeRename(villager);
+    ((ChangeNameFn)gRenameNext[0])(tree, villager, name);
+}
+static void __fastcall RenameHook1(void *tree, void *, void *villager, const char *name) {
+    BeforeRename(villager);
+    ((ChangeNameFn)gRenameNext[1])(tree, villager, name);
+}
+
+// Both calls retargeted, or neither (nothing written): each run as pinned, each call's target the stock ChangeName or
+// a handler outside the executable.
+static bool InstallRenameHooks() {
+    void *handler[2] = { (void *)RenameHook0, (void *)RenameHook1 };
+    unsigned site[2], next[2];
+    for (int k = 0; k < 2; ++k) {
+        const LooksCall &c = kLooksRenameCalls[k];
+        for (unsigned i = 0; i < c.len; ++i)
+            if (((const unsigned char *)c.va)[i] != c.bytes[i]) return false;
+        site[k] = c.va + c.call_offset;
+        next[k] = site[k] + 5 + *(const unsigned *)(site[k] + 1);
+        if (next[k] != LOOKS_FN_CHANGE_NAME && (!next[k] || InExe(next[k]))) return false;
+    }
+    DWORD old[2] = { 0, 0 };
+    if (!VirtualProtect((void *)site[0], 5, PAGE_EXECUTE_READWRITE, &old[0])) return false;
+    if (!VirtualProtect((void *)site[1], 5, PAGE_EXECUTE_READWRITE, &old[1])) {
+        VirtualProtect((void *)site[0], 5, old[0], &old[0]);
+        return false;
+    }
+    for (int k = 0; k < 2; ++k) {
+        gRenameNext[k] = next[k];
+        unsigned char call[5];
+        call[0] = 0xE8;
+        *(unsigned *)(call + 1) = (unsigned)handler[k] - (site[k] + 5);
+        for (int i = 0; i < 5; ++i) ((volatile unsigned char *)site[k])[i] = call[i];
+    }
+    for (int k = 1; k >= 0; --k) {
+        DWORD ignored = 0;
+        VirtualProtect((void *)site[k], 5, old[k], &ignored);
+        FlushInstructionCache(GetCurrentProcess(), (void *)site[k], 5);
+    }
+    return true;
+}
+
+// The rename noted by the handler, carried in `st` (bound to the family it was made in); written at once.
+static void CarryRename(Store &st) {
+    if (!gRename.on) return;
+    gRename.on = false;
+    if (!st.bound || st.slot != CurrentSlot()) return;
+    const unsigned char *v = Villager(gRename.slot);
+    if (!Active(v)) return;
+    Name now;
+    NameOf(v + LOOKS_VILLAGER_NAME, now);
+    if (!now.n || SameName(now, gRename.old)) return;
+    bool changed = false;
+    int i = FindEntry(st, gRename.slot, gRename.old);
+    if (i >= 0 && FindEntry(st, gRename.slot, now) < 0) { st.e[i].name = now; changed = true; }
+    Name founder;
+    if (SameName(st.founder, gRename.old) && Founder(founder) && SameName(founder, now)) {
+        st.founder = founder;
+        changed = true;
+    }
+    if (changed) {
+        st.dirty = true;
+        Flush(st);
+    }
+}
+
+// ================================================================ the tick
 static HHOOK gMessageHook;
 static DWORD gLastTick;
 

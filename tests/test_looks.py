@@ -84,6 +84,19 @@ def test_every_pin_is_the_vanilla_exes():
         assert exe[at:at + len(data)] == data, name
     # the setne (0F 95) that reads each compare's flags: inside the DV and event pins, a little later in the portrait
     assert exe[_file_offset(exe, 0x486BD7) + 6:][:40].find(b"\x0F\x95") > 0
+    # the two rename calls: each run as pinned, its call to CFamilyTree::ChangeName
+    text = SITES.read_text(encoding="utf-8")
+    arrays = {m.group(1): bytes(int(b, 16) for b in re.findall(r"0x([0-9A-F]{2})", m.group(2)))
+              for m in re.finditer(r"static const unsigned char (\w+)\[\] = \{([^}]*)\};", text)}
+    calls = re.findall(r"\{ 0x([0-9A-F]+)u, (\d+)u, (kLooksPinRename\d), (\d+)u \}", text)
+    assert len(calls) == 2 and "#define LOOKS_FN_CHANGE_NAME 0x481C20u" in text
+    for va, n, arr, off in calls:
+        va, n, off = int(va, 16), int(n), int(off)
+        at = _file_offset(exe, va)
+        assert exe[at:at + n] == arrays[arr] and len(arrays[arr]) == n, arr
+        site = va + off
+        assert exe[at + off] == 0xE8
+        assert (site + 5 + struct.unpack_from("<i", exe, at + off + 1)[0]) & 0xFFFFFFFF == 0x481C20
 
 
 # ===================================================================== the patcher side
@@ -300,7 +313,7 @@ int main(int, char **argv) {
     CHECK(gStore.count == 2);
     CHECK(Flush(gStore));
     CHECK(!strcmp(FileText("Original Looks", ".dat"),
-                  "VFP ORIGINAL LOOKS 1\r\nGame: VF1\r\nFounder: 416E6E\r\nP 0 416E6E 1 3 4\r\nP 1 426F62 0 7 8\r\n"));
+                  "VFP ORIGINAL LOOKS 1\r\nGame: VF1\r\nFounder: 416E6E\r\nFounder look: 1 3 4\r\nP 0 416E6E 1 3 4\r\nP 1 426F62 0 7 8\r\n"));
     // the game's own change (an outfit) is folded into the original
     *(int *)(Vill(1) + LOOKS_VILLAGER_BODY) = 9;
     Observe();
@@ -348,6 +361,29 @@ int main(int, char **argv) {
     *(int *)(Vill(5) + LOOKS_VILLAGER_BODY) = 44;
     Observe();
     CHECK(gStore.count == 4 && gStore.e[3].v[2] == 2);
+    // a rename on the Details screen (ChangeName, then the game copies the name in): the entry and the founder key
+    // follow, written at once; nothing new is made and no file is set aside
+    CHECK(Flush(gStore));
+    unsigned before = gStore.count;
+    BeforeRename(Vill(0));
+    SetName(PeepAt(0), "Ann Lee");
+    SetName(Vill(0) + LOOKS_VILLAGER_NAME, "Ann Lee");
+    Observe();
+    CHECK(gStore.count == before && gStore.founder.n == 7);
+    CHECK(strstr(FileText("Original Looks", ".dat"), "Founder: 416E6E204C6565\r\nFounder look: 1 3 4\r\nP 0 416E6E204C6565 1 3 4\r\n"));
+    char renamedAside[MAX_PATH + 80];
+    DataPath(1, "Original Looks", ".other-1.dat", renamedAside, sizeof(renamedAside));
+    CHECK(!Exists(renamedAside));
+    BeforeRename(Vill(0));                          // a rename noted but not made: nothing changes
+    Observe();
+    CHECK(gStore.count == before && gStore.founder.n == 7);
+    // a patcher writer changes the founder's own Family Tree entry: the key follows, nothing is set aside
+    *(int *)(PeepAt(0) + LOOKS_PEEP_HEAD) = 6;
+    Observe();
+    CHECK(gStore.bound && gStore.founderLook[1] == 6 && gStore.count == before && !Exists(renamedAside));
+    *(int *)(PeepAt(0) + LOOKS_PEEP_HEAD) = 3;
+    Observe();
+    CHECK(gStore.founderLook[1] == 3);
     // another family in the slot: the file is renamed aside, a new one started
     CHECK(Flush(gStore));
     SetPeep(0, "Cyd", 0, 1, 3, 4);
@@ -366,6 +402,25 @@ int main(int, char **argv) {
     Observe();
     DataPath(1, "Original Looks", ".other-2.dat", aside, sizeof(aside));
     CHECK(Exists(aside));
+    // the slot with no family (Start Over), then a founder of the same name with another look: another family
+    Person(4, "Cyd", 1, 3, 4);
+    Observe();
+    CHECK(Flush(gStore));
+    *(int *)gTreeBase = 0;
+    Observe();
+    *(int *)gTreeBase = 1;
+    SetPeep(0, "Cyd", 0, 0, 9, 9);
+    Observe();
+    DataPath(1, "Original Looks", ".other-3.dat", aside, sizeof(aside));
+    CHECK(Exists(aside) && gStore.founderLook[0] == 0 && gStore.founderLook[1] == 9);
+    // ... and the same family back after a moment with no family (the same look): kept
+    CHECK(Flush(gStore));
+    *(int *)gTreeBase = 0;
+    Observe();
+    *(int *)gTreeBase = 1;
+    Observe();
+    DataPath(1, "Original Looks", ".other-4.dat", aside, sizeof(aside));
+    CHECK(!Exists(aside));
     // nobody there: refused
     CHECK(VF1OrigLook_Reset(8) == -2);
     printf("origlook: ok\n");
@@ -485,7 +540,7 @@ int main(int, char **argv) {
     CHECK(*(int *)(Vill(1) + LOOKS_VILLAGER_HEAD) == 7 && *(int *)(Vill(1) + LOOKS_VILLAGER_BODY) == 8);
     CHECK(!strcmp(FileText("Sex Changes", ".txt"), "M\tF\tBob\r\n"));
     CHECK(!strcmp(FileText("Gender Presentation", ".dat"),
-                  "VFP GENDER PRESENTATION 1\r\nGame: VF1\r\nFounder: 416E6E\r\nP 0 416E6E 1 -1\r\nP 1 426F62 0 0\r\n"));
+                  "VFP GENDER PRESENTATION 1\r\nGame: VF1\r\nFounder: 416E6E\r\nFounder look: 1 3 4\r\nP 0 416E6E 1 -1\r\nP 1 426F62 0 0\r\n"));
     // pressing again changes it back; the birth sex stays the first one
     CHECK(VF1Gender_ChangeSex(1) == 1 && *(int *)(Vill(1) + LOOKS_VILLAGER_GENDER) == 0);
     CHECK(!strcmp(FileText("Sex Changes", ".txt"), "M\tF\tBob\r\nF\tM\tBob\r\n"));
@@ -536,10 +591,13 @@ def test_original_looks_keeps_follows_folds_and_resets(tmp_path):
     saves = _run(tmp_path, ORIG_TEST, NATIVE / "vf1origlook" / "vf1origlook.cpp", "orig", "origlook: ok")
     data = saves / "Virtual Families 1 Patcher" / "Save 1" / "Data" / "Original Looks"
     assert sorted(p.name for p in data.iterdir()) == [
-        "Original Looks - Save 1.other-1.dat", "Original Looks - Save 1.other-2.dat"]
+        "Original Looks - Save 1.dat", "Original Looks - Save 1.other-1.dat", "Original Looks - Save 1.other-2.dat",
+        "Original Looks - Save 1.other-3.dat"]
+    assert (data / "Original Looks - Save 1.dat").read_bytes().startswith(
+        b"VFP ORIGINAL LOOKS 1\r\nGame: VF1\r\nFounder: 437964\r\nFounder look: 0 9 9\r\n")    # the new Cyd's
     assert (data / "Original Looks - Save 1.other-2.dat").read_bytes() == b"nonsense\r\n"
     assert (data / "Original Looks - Save 1.other-1.dat").read_bytes().startswith(
-        b"VFP ORIGINAL LOOKS 1\r\nGame: VF1\r\nFounder: 416E6E\r\n")
+        b"VFP ORIGINAL LOOKS 1\r\nGame: VF1\r\nFounder: 416E6E204C6565\r\nFounder look: 1 3 4\r\n")   # renamed first
 
 
 def test_change_sex_and_gender_presentation(tmp_path):
