@@ -174,10 +174,13 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 **Select All Patches** ticks every setting except the Experimental ones, the
 Difficulty Sliders and Learning Skills Never Fails (as `--enable-all`);
 **Default Patches** ticks the defaults (every setting except Cheat Upgrades,
-Flea Market, Free and Guaranteed Cheats, Up to 28 Children, Content Filters,
-Content Notes and the Difficulty Sliders); **Owner's Defaults** ticks every
-setting except Up to 28 Children, Content Filters, Learning Skills Never Fails,
-and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
+Flea Market, Free and Guaranteed Cheats, Learning Skills Never Fails, Skin Tones,
+Sharp Full Screen Picture (4K Filter), Use Unicode Font, Up to 28 Children,
+Every Random Event Can Happen, More Events, Content Filters, Content Notes and
+the eleven Difficulty Sliders: of the 48 settings, 25 are on and 23 off); **Owner's Defaults**
+ticks every setting except Up to 28 Children, Use Unicode Font (Render Unicode
+with In-Game Fonts is ticked instead), Content Filters and Learning Skills Never
+Fails, and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
 Patches** unticks everything. **Patch Selection Settings...** opens a window
 with a search box and one checkbox per patch: tick some and press **Tick
 These** or **Untick These**; a patch that needs another ticks it too.
