@@ -85,7 +85,8 @@ def test_shade_is_the_virtual_villagers_patchers_own():
     sys.path.insert(0, src)
     import vv_skin_tone_art as vv
     import vv_skin_tones as vvt
-    assert art.LIT_KEEP == vv.LIT_KEEP
+    assert art.LIT_KEEP == vv.LIT_KEEP and art.SHADOW_TINT == vv.SHADOW_TINT
+    assert not getattr(vv, "SHADING_LIKE", None)     # 57c45ccb4: Porcelain shaded like every other tone
     for mine, theirs in zip(art.TONE_TABLE, vvt.TONE_TABLE):
         for k in range(101):
             offset = -0.25 + k * 0.005

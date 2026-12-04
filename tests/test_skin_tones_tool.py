@@ -196,21 +196,21 @@ def test_every_rule_refuses_a_bad_file():
 
 
 def test_the_presets_and_their_stored_values():
-    assert sk.PRESETS == ("Game's own", "S1 Porcelain", "S2 Fair", "S3 Light golden", "S4 Light olive", "S5 Copper",
+    assert sk.PRESETS == ("Default/Base Game", "S1 Porcelain", "S2 Fair", "S3 Light golden", "S4 Light olive", "S5 Copper",
                           "S6 Warm brown", "S7 Medium brown", "S8 Deep brown", "S9 Dark", "S10 Ebony")
-    assert sk.choice_value("Game's own", 0) == 15
+    assert sk.choice_value("Default/Base Game", 0) == 15
     for k in range(1, 11):
         assert sk.choice_value(sk.PRESETS[k], 0) == k
     assert sk.choice_value(sk.RESET_LABEL, 6) == 6
     assert sk.choice_value(sk.RESET_LABEL, 0) is None
     assert sk.choice_value(sk.NOT_SET_LABEL, 4) is None
-    assert [sk.tone_name(t) for t in (0, 1, 10, 15)] == ["Game's own", "Porcelain", "Ebony", "Game's own"]
-    assert [sk.tone_label(t) for t in (0, 3, 15)] == ["(not set yet)", "S3 Light golden", "Game's own"]
+    assert [sk.tone_name(t) for t in (0, 1, 10, 15)] == ["Default/Base Game", "Porcelain", "Ebony", "Default/Base Game"]
+    assert [sk.tone_label(t) for t in (0, 3, 15)] == ["(not set yet)", "S3 Light golden", "Default/Base Game"]
     with_birth = sk.Member(0, 0, "Bengor", 41, 29, 26, 0, tone=3, birth=3)
     no_birth = sk.Member(1, 0, "Input", 19, 26, 40, 1, tone=0, birth=0)
     assert sk.choices(with_birth) == list(sk.PRESETS) + ["Reset to birth tone"]
     assert sk.choices(no_birth) == list(sk.PRESETS)
-    assert "Default" not in " ".join(sk.PRESETS + (sk.RESET_LABEL, sk.NOT_SET_LABEL, sk.NO_TONE_YET))
+    assert sk.PRESETS[0] == "Default/Base Game" and "Game's own" not in " ".join(sk.PRESETS)   # the scale's first
 
 
 # ---------------------------------------------------------------------------------------------- the chosen file
@@ -266,7 +266,7 @@ def test_household_members_with_an_entry_are_editable_the_rest_are_not(f):
     shown = {m.name: (m.editable, m.shown_tone) for m in family.members}
     assert shown["Bengor"] == (True, "S3 Light golden")
     assert shown["Input"] == (True, "(not set yet)")
-    assert shown["Dico"] == (True, "Game's own")
+    assert shown["Dico"] == (True, "Default/Base Game")
     assert shown["Pennella"] == (True, "S8 Deep brown")
     for name in ("Tilde", "Fabiana", "Francone", "Vesta"):
         assert shown[name] == (False, "(no tone yet: play this family once)")
@@ -478,15 +478,15 @@ def test_several_changes_are_numbered_after_every_earlier_one_in_the_newest_file
     assert text.startswith("Family: Lorsieab2 (Save 1)\r\n[x] Birth 1\r\n[2026-11-27 09:30:05] "
                            "Appearance changed 3\r\n  Name: Bengor\r\n")
     assert "Appearance changed 4\r\n  Name: Input\r\n" in text
-    assert "  Old skin tone: Game's own\r\n  New skin tone: Ebony\r\n" in text          # 0 -> 10
+    assert "  Old skin tone: Default/Base Game\r\n  New skin tone: Ebony\r\n" in text          # 0 -> 10
     assert "Appearance changed 5\r\n  Name: Dico\r\n" in text
-    assert "  Old skin tone: Game's own\r\n  New skin tone: Porcelain\r\n" in text      # 15 -> 1
-    assert "  Old skin tone: Light golden\r\n  New skin tone: Game's own\r\n" in text
+    assert "  Old skin tone: Default/Base Game\r\n  New skin tone: Porcelain\r\n" in text      # 15 -> 1
+    assert "  Old skin tone: Light golden\r\n  New skin tone: Default/Base Game\r\n" in text
     assert text.count("Appearance changed") == 3
     history = fh.read(f.folder, 1)
     assert history.appearances == [
-        ("X", "", "", "", 0), ("Bengor", "Male", "Light golden", "Game's own", 6),
-        ("Input", "Male", "Game's own", "Ebony", 6), ("Dico", "Male", "Game's own", "Porcelain", 6)]
+        ("X", "", "", "", 0), ("Bengor", "Male", "Light golden", "Default/Base Game", 6),
+        ("Input", "Male", "Default/Base Game", "Ebony", 6), ("Dico", "Male", "Default/Base Game", "Porcelain", 6)]
 
 
 def test_a_log_that_cannot_be_written_leaves_the_change_done(f):

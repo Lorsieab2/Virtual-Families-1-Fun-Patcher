@@ -306,11 +306,14 @@ Six settings change the base game on their own (plus the optional ones below):
   DLL, `vf1last.dll`, never uses the game's random numbers. **Not live tested yet** -- see `docs/LAST_NAMES.md`.
 
 - **Skin Tones** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick it): every family member
-  drawn in one of ten skin tones, S1 Porcelain to S10 Ebony, or Game's own, looking exactly like the Virtual Villagers
-  Fun Patcher's tones (its recolour, number for number: `patcher/vf1_skin_art.py`). Random tones for founders,
-  newcomers and the family the first time; **Preferred skin tone** (in the patch's Settings... window) gives
-  one tone to about 4 in 5 of them instead. Babies inherit from their parents (about 1 in 20 is quite different from
-  both). The "?" shows the ten tones on a woman and a man, drawn from your own game's pictures. Its own DLL,
+  drawn in one of eleven skin tones, Default/Base Game (the game's own skin) then S1 Porcelain to S10 Ebony, looking
+  exactly like the Virtual Villagers Fun Patcher's tones (its recolour, number for number: `patcher/vf1_skin_art.py`).
+  Random tones (any of the eleven) for founders, newcomers and the family the first time; **Preferred skin tone** (in
+  the patch's Settings... window) gives one tone to about 4 in 5 of them instead. Babies inherit from their parents
+  by the head rule on the scale (about 1 in 20 is quite different from both); **Random inheritance** (a tick and a
+  Chance of random skin tone, 1 to 100, in the same window) gives that share of babies any tone instead. Default
+  Patches: No preference, Random inheritance off; Owner's Defaults: No preference, Random inheritance on at 100.
+  Changing a tone in the game is always free. The "?" shows the ten tones on a woman and a man, drawn from your own game's pictures. Its own DLL,
   `vf1skin.dll`. **Not live tested yet** -- see `docs/SKIN_TONES.md`.
 
 - **Sharp Full Screen Picture (4K Filter)** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick
@@ -533,7 +536,7 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     size below 0.8 body scale) and the family tree (0x439040: a parent at 100%, a child at 60%, cut to the frame's
     rounded window exactly as the clip 0x407F00 cuts it; no age). *From my save* offers each family member every way
     the game draws them, the tree views where the tree has them, and lists everyone only in the family tree.
-    *Skin tone* and *Baby's skin tone* (both tabs, whether or not the patch is on): Game's own or the ten Skin Tones
+    *Skin tone* and *Baby's skin tone* (both tabs, whether or not the patch is on): Default/Base Game or the ten Skin Tones
     tones, recoloured with vf1_skin_art's own recolour one row of cells at a time, as vf1skin.dll draws (only the
     sheets its masks were made from; the held baby in its own tone); From my save starts at the Skin Tones file's.
     *Carrying* (both tabs) offers all 150 pictures a family member can be drawn holding (carrying.png's 78 and

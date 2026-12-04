@@ -14,7 +14,8 @@ MakeRow) and tests/test_skin_tone_draw.py holds the DLL's pixels to this file's,
     THE SHEEN: the lit half of the row's skin (above the middle, as a share of the reach above, to the power
     SHEEN_POWER) is lifted by up to SHEEN_MAX lightness and SHEEN_CHROMA more chroma, the same on every tone.
     LIT_KEEP: a tone named there keeps only that share of how far its lit skin rises above the tone's own lightness
-    (Ebony 85%); its shadows, chroma and hue are unchanged.
+    (Ebony 85%); its shadows, chroma and hue are unchanged.  SHADOW_TINT: a tone named there (Porcelain) moves its
+    shadows' chroma and hue toward that colour's, as far as the shadow is deep (pink shadows on Porcelain).
     Outside sRGB the hue always stays; chroma gives way first, never below CHROMA_FLOOR of the tone's own, and then
     lightness moves toward the tone's.
   * A SOFT-EDGED MASK (an 8-bit mask picture; the shipped masks are 1-bit, every skin pixel wholly skin): a pixel's
