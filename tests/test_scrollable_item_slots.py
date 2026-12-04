@@ -201,10 +201,12 @@ class SlotsWorld:
 
         e.imports.update({"GetModuleFileNameW": module_name, "GetPrivateProfileIntW": profile_int,
                           "VirtualProtect": protect, "FlushInstructionCache": lambda emu: (1, 12),
-                          "GetCurrentProcess": lambda emu: (INVALID, 0)})
+                          "GetCurrentProcess": lambda emu: (INVALID, 0),
+                          # the left button, from Windows (never SDL: only vf1fsmouse.dll asks SDL for the mouse)
+                          "GetSystemMetrics": lambda emu: (0, 4),
+                          "GetAsyncKeyState": lambda emu: (0x8000 if self.button & 1 else 0, 4)})
         e.sdl_module = SDL if sdl else 0
-        e.dyn_procs.update({"SDL_AddEventWatch": add_watch,
-                            "SDL_GetMouseState": lambda emu: (self.button, 0)})
+        e.dyn_procs.update({"SDL_AddEventWatch": add_watch})
 
     def _seams(self):
         e = self.e

@@ -292,8 +292,12 @@ static bool __cdecl ItemInTray(int item) {
 static volatile long gWheel;                             // notches turned since the last frame (+ = away from you)
 static bool gDrag;
 static int gDragY, gDragRest;
-typedef unsigned (__cdecl *MouseStateFn)(int *x, int *y);
-static MouseStateFn MouseState;                          // SDL2.dll's own, for the left button only
+// The button is read from Windows (GetAsyncKeyState), never from SDL: only vf1fsmouse.dll asks SDL for the mouse,
+// so nothing is converted twice (tests/test_fullscreen_mouse.py).
+static bool LeftButtonDown() {
+    int button = GetSystemMetrics(SM_SWAPBUTTON) ? VK_RBUTTON : VK_LBUTTON;
+    return (GetAsyncKeyState(button) & 0x8000) != 0;
+}
 
 static int __cdecl WheelWatch(void *, void *event) {     // SDL_AddEventWatch: every event as SDL queues it
     const int *e = (const int *)event;
@@ -318,7 +322,7 @@ static void Scroll() {
     ldwPoint p = { 0, 0 };
     bool where = (gDrag || notches) && Cursor(p);
     if (gDrag) {
-        bool down = !MouseState || (MouseState(0, 0) & 1u);
+        bool down = LeftButtonDown();
         if (!down || Holding() || !where) {
             gDrag = false;
         } else {
@@ -819,7 +823,6 @@ static void WatchTheWheel() {
     if (!sdl) return;
     typedef void (__cdecl *AddWatchFn)(int (__cdecl *)(void *, void *), void *);
     AddWatchFn add = (AddWatchFn)GetProcAddress(sdl, "SDL_AddEventWatch");
-    MouseState = (MouseStateFn)GetProcAddress(sdl, "SDL_GetMouseState");
     if (add) add(&WheelWatch, 0);
 }
 

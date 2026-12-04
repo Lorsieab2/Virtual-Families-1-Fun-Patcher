@@ -488,8 +488,8 @@ def test_five_hundred_patch_rows_scroll_wrap_and_filter(app):
 
 def test_every_settings_row_starts_with_the_red_important_line(app):
     """The owner (2026-12-04, both Virtual Families patchers, as the Virtual Villagers Fun Patcher): every patch row
-    with a Settings... button starts its description with a red bold IMPORTANT line saying what its settings do.
-    Skin Tones' row is left to the skin tone work."""
+    with a Settings... button starts its description with a red bold IMPORTANT line saying what its settings do;
+    Skin Tones' is the owner's own words."""
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
     with_button = set()
@@ -506,7 +506,7 @@ def test_every_settings_row_starts_with_the_red_important_line(app):
                          for b in frames[0].winfo_children())
         if has_button:
             with_button.add(setting_id)
-        if has_button and setting_id != gui.SKIN_TONES_ID:
+        if has_button:
             ending = gui.SETTINGS_IMPORTANT_ENDINGS[setting_id]
             line = f"IMPORTANT: Before patching, please check Settings beside this patch's name to {ending}."
             assert description.startswith(line + f" {setting_id} - "), description
@@ -515,8 +515,11 @@ def test_every_settings_row_starts_with_the_red_important_line(app):
             assert texts[0].tag_names(f"1.0 + {len(line) + 1} chars") == ("normal",)
         else:
             assert not description.startswith("IMPORTANT:"), description
-    assert with_button - {gui.SKIN_TONES_ID} == set(gui.SETTINGS_IMPORTANT_ENDINGS)
-    assert len(with_button) >= 14
+    assert with_button == set(gui.SETTINGS_IMPORTANT_ENDINGS)
+    assert len(with_button) >= 15
+    assert gui.settings_important_line(gui.SKIN_TONES_ID) == (
+        "**IMPORTANT: Before patching, please check Settings beside this patch's name to configure how skin tones work "
+        "in-game.**")
 
 
 def test_labels_that_are_not_laid_out_yet_do_not_freeze_the_window(app):
@@ -526,6 +529,113 @@ def test_labels_that_are_not_laid_out_yet_do_not_freeze_the_window(app):
     assert app.load_manifest_settings()
     app._resize_all_markup_labels()
     assert time.time() - start < 20
+
+
+# ------------------------------------------------------------------ the main window's patch search
+def _search_state(app):
+    """(names of the patch rows shown, texts of the headings shown) on the main window's patch page."""
+    rows = [app.settings[row.setting_id].label for row in app.settings_rows.rows if row.visible and row.setting_id]
+    headings = [row.widget.cget("text") for row in app.settings_rows.rows if row.visible and row.kind == "heading"]
+    return rows, headings
+
+
+def _search(app, term):
+    app.patch_search_var.set(term)
+    app.root.update_idletasks()
+    return _search_state(app)
+
+
+def _loaded(app):
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    app.root.update_idletasks()
+    return [setting.label for setting in app.settings.values()]
+
+
+def test_patch_search_matches_names_only_any_case():
+    assert gui.patch_name_matches("Free and Guaranteed Cheats", "GUARANTEED")
+    assert gui.patch_name_matches("Free and Guaranteed Cheats", "  and guar ")
+    assert not gui.patch_name_matches("Free and Guaranteed Cheats", "guaranteed free")   # the typed text, as VV
+    assert gui.patch_name_matches("Anything", "") and gui.patch_name_matches("Anything", "   ")
+
+
+def test_patch_search_filters_the_main_list_by_name_and_hides_empty_headings(app):
+    every = _loaded(app)
+    rows, headings = _search_state(app)
+    assert sorted(rows) == sorted(every) and len(headings) >= 3
+    assert app.patch_search_entry.master.winfo_children()[0].cget("text") == "Search patch names:"
+    assert _search(app, "fLeA") == (["Flea Market"], ["Optional Patches"])            # any case
+    # the Experimental heading comes with its warning
+    warning = [row for row in app.settings_rows.rows if row.kind == "warning"]
+    assert _search(app, "28 children") == (["Up to 28 Children"], ["Experimental"])
+    assert warning and all(row.visible for row in warning)
+    assert set(_search(app, "cheat")[0]) == {"Cheat Upgrades", "Free and Guaranteed Cheats"}
+    assert not any(row.visible for row in warning)                                    # hidden with its heading
+    # The Difficulty presets' line under the Difficulty Sliders' heading comes and goes with it.
+    presets = [row for row in app.settings_rows.rows if row.kind == "presets"]
+    assert len(presets) == 1 and not presets[0].visible
+    assert _search(app, "sickness")[0] == ["0.1-10x Sickness Speed"]
+    assert presets[0].visible
+    # Only names: a word from a description that no patch name holds shows nothing.
+    names = " ".join(every).casefold()
+    term = next(word for setting in app.settings.values() for word in
+                (w.strip(".,()*\"'") for w in (setting.description or "").split())
+                if len(word) >= 6 and word.isalpha() and word.casefold() not in names)
+    assert _search(app, term) == ([], [])
+    assert not any(row.visible for row in app.settings_rows.rows)
+
+
+def test_clearing_the_patch_search_restores_every_row_and_the_scroll_length(app):
+    every = _loaded(app)
+    stack = app.settings_rows
+    stack.layout()
+    full = stack.content_height
+    everything = _search_state(app)
+    _search(app, "flea")
+    narrowed = stack.content_height
+    assert 0 < narrowed < full / 4
+    region = app.settings_canvas.cget("scrollregion").split()
+    assert int(float(region[3])) == narrowed                                    # the scroll length follows the list
+    assert app.settings_canvas.yview()[0] == 0.0                                # back at the top
+    assert _search(app, "") == everything and sorted(everything[0]) == sorted(every)
+    assert stack.content_height == full and all(row.visible for row in stack.rows)
+    # A reload keeps the box's text and shows only its matches.
+    app.patch_search_var.set("flea")
+    assert app.load_manifest_settings()
+    assert _search_state(app) == (["Flea Market"], ["Optional Patches"])
+
+
+def test_patch_search_never_ticks_or_unticks(app):
+    _loaded(app)
+    app.setting_vars["FleaMarket"].set(True)
+    app.setting_vars["CheatUpgrades"].set(False)
+    before = {sid: var.get() for sid, var in app.setting_vars.items()}
+    widgets = [row.widget for row in app.settings_rows.rows]
+    for term in ("cheat", "flea", "zzz no such patch", "", "0.1-10x", ""):
+        _search(app, term)
+        assert {sid: var.get() for sid, var in app.setting_vars.items()} == before, term
+    assert [row.widget for row in app.settings_rows.rows] == widgets             # hidden, never rebuilt
+
+
+def test_patch_search_focus(app, monkeypatch):
+    """As the Virtual Villagers patcher: the box never takes the focus itself (not when the window opens, not when a
+    manifest loads), it is in the Tab order, and filtering moves the focus nowhere, so it stays in the box while
+    typing. (A withdrawn test window has no real keyboard focus, so the focus calls themselves are watched.)"""
+    moved = []
+    for name in ("focus_set", "focus_force", "focus"):
+        monkeypatch.setattr(tk.Misc, name, lambda self, *a, _n=name: moved.append((_n, str(self))))
+    import inspect
+    for method in (gui.VF1PatcherGUI._build_patch_search_row, gui.VF1PatcherGUI._patch_search_keep,
+                   gui.VF1PatcherGUI._filter_patch_settings, gui.SettingsRowStack.set_filter):
+        assert "focus" not in inspect.getsource(method).split('"""')[-1], method.__name__
+    _loaded(app)
+    assert str(app.patch_search_entry) not in {widget for _n, widget in moved}
+    assert str(app.patch_search_entry.cget("takefocus")) not in ("0", "")      # Tab reaches it (ttk's own rule)
+    moved.clear()
+    for term in ("f", "fl", "fle", "flea", "zzz", ""):
+        app.patch_search_var.set(term)
+        app.root.update()
+    assert moved == []
 
 
 # ------------------------------------------------------------------ Skin Tones' Preferred skin tone
@@ -541,12 +651,15 @@ def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path)
     Settings... window. Its first value is the modded folder's own, so reconfiguring other patches never resets it."""
     out = tmp_path / "Modded"
     (out / vp.SETTINGS_REL).parent.mkdir(parents=True)
-    (out / vp.SETTINGS_REL).write_bytes(b"[Patches]\r\nSkinTones=1\r\n\r\n[SkinTones]\r\nPreferredTone=7\r\n")
+    (out / vp.SETTINGS_REL).write_bytes(b"[Patches]\r\nSkinTones=1\r\n\r\n[SkinTones]\r\nPreferredTone=7\r\n"
+                                        b"RandomInheritance=35\r\n")
     app.output_dir_var.set(str(out))
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
-    assert gui.SKIN_TONE_PREFERENCES[0] == "No preference" and len(gui.SKIN_TONE_PREFERENCES) == 11
-    assert gui.SKIN_TONE_PREFERENCES[7] == "S7 Medium brown" and app.skin_tone_preference() == 7
+    # No preference, then the scale: Default/Base Game first, then light to dark (the owner, 2026-12-04)
+    assert gui.SKIN_TONE_PREFERENCES[:3] == ("No preference", "Default/Base Game", "S1 Porcelain")
+    assert len(gui.SKIN_TONE_PREFERENCES) == 12 and gui.SKIN_TONE_PREFERENCES[-1] == "S10 Ebony"
+    assert app.skin_tone_preference() == 7 and app.skin_tone_random() == 35
     # each row with options has a Settings... button (the sliders, Content Filters, Custom Events, Skin Tones and the 4K filter), and
     # no row has a drop-down of its own any more
     widgets = list(_widgets_under(app.settings_inner))
@@ -559,13 +672,30 @@ def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path)
     assert "skin_tone_preference" in app.help_keys
     box = dialog.preference_box
     assert str(box.cget("state")) == "readonly" and box.get() == "S7 Medium brown"
+    assert len(box.cget("values")) == 12
     box.set("S2 Fair")
     assert app.skin_tone_preference() == 2
+    box.set("Default/Base Game")
+    assert app.skin_tone_preference() == 15
+    # Random inheritance: a tick and its "Chance of random skin tone" slider, 1 to 100, live only while ticked
+    assert str(dialog.random_tick.cget("text")) == "Random inheritance" and app.skin_tone_random_on_var.get()
+    assert int(dialog.random_slider.cget("from")) == 1 and int(dialog.random_slider.cget("to")) == 100
+    assert str(dialog.random_slider.cget("state")) == "normal"
+    app.skin_tone_random_on_var.set(False)
+    assert str(dialog.random_slider.cget("state")) == "disabled" and app.skin_tone_random() == 0
+    app.skin_tone_random_on_var.set(True)
+    app.skin_tone_random_var.set(60)
+    assert app.skin_tone_random() == 60
     dialog.close()
     assert not dialog.winfo_exists()
-    assert app.skin_tone_preference() == 2                          # kept for Enable/Disable Patches to write
+    assert app.skin_tone_preference() == 15                         # kept for Enable/Disable Patches to write
+    assert app.skin_tone_random() == 60
+    # the presets (the owner, 2026-12-04): Owner's Defaults No preference with Random inheritance on at 100; Default
+    # Patches No preference with it off
     app.select_owners_defaults()
-    assert app.skin_tone_preference() == 2                          # the presets leave it as it is
+    assert app.skin_tone_preference() == 0 and app.skin_tone_random() == 100
+    app.select_default_settings()
+    assert app.skin_tone_preference() == 0 and app.skin_tone_random() == 0
 
 
 def test_the_preferred_skin_tone_follows_the_output_folder(app, tmp_path):
@@ -605,8 +735,9 @@ def test_reloading_the_manifest_leaves_no_dead_control_busy(app):
 def test_the_apply_namespace_carries_the_preferred_skin_tone():
     settings = vp.manifest_settings(json.loads(MANIFEST.read_text(encoding="utf-8")))
     args = gui.build_apply_namespace(game_dir="x", manifest=str(MANIFEST), settings=settings,
-                                     selected_settings={"SkinTones"}, skin_tone_preference=4)
-    assert args.skin_tone_preference == 4
+                                     selected_settings={"SkinTones"}, skin_tone_preference=4,
+                                     skin_tone_random_inheritance=100)
+    assert args.skin_tone_preference == 4 and args.skin_tone_random_inheritance == 100
     assert gui.build_apply_namespace(game_dir="x", manifest=str(MANIFEST), settings=settings).skin_tone_preference \
         is None
 

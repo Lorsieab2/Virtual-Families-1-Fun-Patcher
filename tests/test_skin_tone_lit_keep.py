@@ -72,7 +72,8 @@ def test_the_dll_gets_the_same_share_per_tone():
         "run python tools/vf1_skin_tables.py"
     for name, *_ in art.TONE_TABLE:
         line = next(x for x in header.splitlines() if x.startswith(f'    {{ "{name}",'))
-        assert line.endswith(f", {float(art.LIT_KEEP.get(name, 1.0))!r} }},"), name
+        fields = [x.strip() for x in line.split(",")]
+        assert fields[5] == repr(float(art.LIT_KEEP.get(name, 1.0))), name   # name, L, chroma, cos, sin, litKeep
     cpp = (ROOT / "native" / "vf1skin" / "vf1skin.cpp").read_text(encoding="utf-8")
     assert "if (light > t.L) light = t.L + t.litKeep * (light - t.L);" in cpp
 
@@ -84,7 +85,8 @@ def test_shade_is_the_virtual_villagers_patchers_own():
     sys.path.insert(0, src)
     import vv_skin_tone_art as vv
     import vv_skin_tones as vvt
-    assert art.LIT_KEEP == vv.LIT_KEEP
+    assert art.LIT_KEEP == vv.LIT_KEEP and art.SHADOW_TINT == vv.SHADOW_TINT
+    assert not getattr(vv, "SHADING_LIKE", None)     # 57c45ccb4: Porcelain shaded like every other tone
     for mine, theirs in zip(art.TONE_TABLE, vvt.TONE_TABLE):
         for k in range(101):
             offset = -0.25 + k * 0.005
