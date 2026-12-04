@@ -1017,6 +1017,16 @@ def delete_final_text(plan: delete_slot.Plan) -> str:
             "backups, go to the Recycle Bin. Delete it?")
 
 
+def _who(info) -> str:
+    """A family's name for Check Saves & Logs / Repair Saves & Logs (a save this tool cannot read has none)."""
+    return info.name if info.name is not None else f"Save {info.slot}"
+
+
+def _has_save(folder: Path, info) -> bool:
+    """Check Saves & Logs / Repair Saves & Logs: the slot has a save file (whatever is wrong with it)."""
+    return rename_family.save_path(folder, info.slot).is_file()
+
+
 class VF1PatcherGUI:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
@@ -3398,7 +3408,9 @@ class VF1PatcherGUI:
             messagebox.showerror(title, "Windows did not report where your Documents folder is, so the save folders "
                                  "cannot be found.")
             return None
-        folders = [folder for folder in folders if any(s.name is not None for s in rename_family.read_slots(folder))]
+        # any family with a save file, even one this tool cannot read: Check reports what is wrong with it
+        folders = [folder for folder in folders
+                   if any(_has_save(folder, s) for s in rename_family.read_slots(folder))]
         if not folders:
             messagebox.showinfo(
                 title,
@@ -3444,7 +3456,8 @@ class VF1PatcherGUI:
         def chosen():
             picked = slot_list.curselection()
             info = state["slots"][picked[0]] if picked else None
-            return info if info is not None and info.name is not None else None
+            where = folder()
+            return info if info is not None and where is not None and _has_save(where, info) else None
 
         def refresh(*_args) -> None:
             problem = None
@@ -3464,6 +3477,8 @@ class VF1PatcherGUI:
                 for info in state["slots"]:
                     slot_list.insert("end", info.label)
                 first = next((n for n, info in enumerate(state["slots"]) if info.name is not None), None)
+                if first is None:
+                    first = next((n for n, info in enumerate(state["slots"]) if _has_save(where, info)), None)
                 if first is not None:
                     slot_list.selection_set(first)
             refresh()
@@ -3523,17 +3538,17 @@ class VF1PatcherGUI:
             messagebox.showerror("Check Saves & Logs", str(exc), parent=parent)
             return None
         self._regrab(parent)
-        self.status_var.set(f"Check Saves & Logs: {info.name}: {result.summary}")
+        self.status_var.set(f"Check Saves & Logs: {_who(info)}: {result.summary}")
         return self._show_log_report(parent, folder, info, result)
 
     def _show_log_report(self, parent: tk.Toplevel, folder: Path, info, result) -> tk.Toplevel:
         """The checker's report, in a scrollable read-only window."""
         window = tk.Toplevel(parent)
-        window.title(f"Check Saves & Logs - {info.name} (Save {info.slot})")
+        window.title(f"Check Saves & Logs - {_who(info)} (Save {info.slot})")
         window.transient(parent)
         frame = ttk.Frame(window, padding=12)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text=f"{folder.name}\n{info.name}: {result.summary}", font=("Segoe UI", 10, "bold"),
+        ttk.Label(frame, text=f"{folder.name}\n{_who(info)}: {result.summary}", font=("Segoe UI", 10, "bold"),
                   wraplength=760, justify="left").pack(anchor="w")
         ttk.Label(
             frame,
@@ -3588,10 +3603,10 @@ class VF1PatcherGUI:
             return None
         self._regrab(parent)
         if not result.repairs:
-            self.status_var.set(f"Repair Saves & Logs: {info.name}: nothing to repair.")
+            self.status_var.set(f"Repair Saves & Logs: {_who(info)}: nothing to repair.")
             messagebox.showinfo(
                 "Repair Saves & Logs",
-                f"{info.name} (Save {info.slot}, {folder.name}): {result.summary}\n\nThere is nothing Repair Saves & "
+                f"{_who(info)} (Save {info.slot}, {folder.name}): {result.summary}\n\nThere is nothing Repair Saves & "
                 "Logs can put right. Check Saves & Logs shows every line. Nothing was changed.", parent=parent)
             return None
         return self._show_repair_checklist(parent, folder, info, result)
@@ -3599,7 +3614,7 @@ class VF1PatcherGUI:
     def _show_repair_checklist(self, parent: tk.Toplevel, folder: Path, info, result) -> tk.Toplevel:
         window, frame = self._scrolling_dialog("Repair Saves & Logs")
         window.transient(parent)
-        ttk.Label(frame, text=f"{folder.name}\n{info.name}: {result.summary}", font=("Segoe UI", 10, "bold"),
+        ttk.Label(frame, text=f"{folder.name}\n{_who(info)}: {result.summary}", font=("Segoe UI", 10, "bold"),
                   wraplength=640, justify="left").pack(anchor="w")
         ttk.Label(frame, text=("Tick what to repair. The save folder is backed up first, into <save folder>\\Backups\\"
                                "Backup <date and time> (before repair); if anything fails, every file is put back."),
@@ -3639,7 +3654,7 @@ class VF1PatcherGUI:
                 self.status_var.set("Repair Saves & Logs: nothing was repaired.")
                 messagebox.showerror("Repair Saves & Logs", str(exc), parent=window)
                 return
-            self.status_var.set(f"Repair Saves & Logs: {info.name}: {len(done.done)} repair(s) done.")
+            self.status_var.set(f"Repair Saves & Logs: {_who(info)}: {len(done.done)} repair(s) done.")
             close()
             messagebox.showinfo("Repair Saves & Logs", log_tools.describe(done), parent=parent)
 

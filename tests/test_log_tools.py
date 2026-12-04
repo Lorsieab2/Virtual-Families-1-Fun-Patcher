@@ -445,6 +445,20 @@ def test_repair_ticks_repairs_and_reports(app, folder):
     dialog.destroy()
 
 
+def test_a_save_this_tool_cannot_read_can_still_be_checked(app, folder):
+    """Check Saves & Logs offers any family with a save file: one cut short is chosen and reported, not hidden."""
+    save = folder / "Virtual Families1.ldw"
+    save.write_bytes(save.read_bytes()[:100])
+    dialog = app.check_saves_and_logs()
+    assert dialog is not None and dialog._vf1_slot_list.curselection() == (0,)
+    assert str(dialog._vf1_go_button.cget("state")) == "normal"
+    dialog._vf1_start()
+    text = next(w._vf1_text for w in walk(app.root) if hasattr(w, "_vf1_text"))
+    assert "WRONG" in text.get("1.0", "end")
+    assert app.status_var.get().startswith("Check Saves & Logs: Save 1: ")
+    dialog.destroy()
+
+
 def test_repair_with_nothing_to_do_says_so(app, folder):
     dialog = app.repair_saves_and_logs()
     dialog._vf1_start()
