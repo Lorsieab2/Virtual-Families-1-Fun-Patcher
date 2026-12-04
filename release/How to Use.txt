@@ -178,6 +178,20 @@ screen, and nothing in the Upgrades menu's Flea Market page, which already
 lists every tray item at once. R works the same with the Flea Market page and
 Free and Guaranteed Cheats on or off.
 
+Scrollable Item Slots (like the Decorate tab) (on by default): the item tray
+on the left of the house and the store becomes a list of up to 512 items, like
+the Virtual Families 2 Decorate tab's storage. The Praising and Scolding
+Gloves stay where they are. To see the rest of the list, press on an empty
+place in the tray and drag up or down, or turn the mouse wheel over the tray;
+nothing scrolls while you hold an item. Click an item to pick it up and use it
+as usual. When the places you can see are full, a new purchase or an event's
+item goes into the first empty place and the tray scrolls to show it. The
+items you can't see are kept in their own file beside the save (Virtual
+Families 1 Patcher Data, Item Slots folder), which Copy, Move and Delete
+Player Slot and Back Up Saves carry with the save. The save itself still loads
+in the original game, with only the items the tray showed when it was saved.
+Not yet tested in a running game.
+
 Render Unicode with In-Game Fonts (on by default): the game takes and shows
 any letter: accents (French, German, Spanish, Turkish, Polish, Vietnamese...),
 Greek, Cyrillic, Japanese, Chinese, Korean, Cuneiform, emoji and more. Type

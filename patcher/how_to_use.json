@@ -105,6 +105,16 @@
       ]
     },
     {
+      "ids": ["ScrollableItemSlots"],
+      "guide": [
+        "The item tray on the left of the house and the store becomes a list of up to 512 items, like the Virtual Families 2 Decorate tab. The two gloves stay where they are.",
+        "To scroll, press on an empty place in the tray and drag up or down, or turn the mouse wheel over the tray. Nothing scrolls while you hold an item.",
+        "Click an item to pick it up and use it as usual. When the places you can see are full, a new purchase goes into the first empty place and the tray scrolls to show it.",
+        "The items you can't see are kept in a file beside the save. The save itself still loads in the original game, with only the items the tray showed.",
+        "On by default. Not yet tested in a running game."
+      ]
+    },
+    {
       "ids": ["TimeControls"],
       "guide": [
         "In the store, click Upgrades, then Time Controls: pause and resume the game, or choose Slow, Normal or Fast (the game's own speeds), 5x or 10x.",

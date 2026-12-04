@@ -1233,7 +1233,7 @@ class VF1PatcherGUI:
                 for setting in category_settings:
                     var = tk.BooleanVar(value=setting.default)
                     self.setting_vars[setting.id] = var
-                    item = ttk.Frame(self.settings_inner, padding=(0, 4))
+                    item = ttk.Frame(self.settings_inner, padding=(0, 2))  # (0, 2): the page stays under the height guard
                     item.grid(row=row, column=0, sticky="ew")
                     item.columnconfigure(0, weight=1)
                     head = ttk.Frame(item)

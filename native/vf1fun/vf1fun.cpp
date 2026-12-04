@@ -1553,6 +1553,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallPetTurtleOfferFix();
         InstallOutfitPictureFix();
     }
+    if (SettingOn(L"ScrollableItemSlots", false))  // after the outfit pictures: it borrows two of their functions
+        LoadSlotsCompanion();
     if (SettingOn(L"StoreRefreshKey", true))
         InstallStoreRefreshKey();
     if (SettingOn(L"UpTo28Children", false))
