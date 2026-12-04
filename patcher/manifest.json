@@ -424,6 +424,13 @@
       ]
     },
     {
+      "id": "FullNamesOnDetailsScreen",
+      "label": "Full Names on the Details Screen",
+      "description": "The family member Details screen keeps each member's whole name. In the original game its name box is only as wide as 21 spaces, and the screen writes the box back into the member when it closes or another member is picked, so just opening it cut a name for good: a name wider than the box lost its end (\"Bartholomew Christopher\" became \"Bartholomew\"), and a name longer than 18 letters (Spawn Child and Adopt Outside Child give up to 24) was cut to 18. Now the box is as wide as the name plate under the mirror, a name that still does not fit is shown from its start with \"…\" (while you type, the end of what you typed), and a name you did not change is never written back, so it stays whole in the save and on the Family Tree. A name you type is stored as before, up to the 18 letters the game keeps. With Render Unicode with In-Game Fonts or Use Unicode Font on, those settings already keep and fit the whole name; this setting then only makes the box wider. Not yet tested in a running game. Part of vf1fun.dll: no other file is installed. **Needs no other patch.**",
+      "default": true,
+      "category": "main"
+    },
+    {
       "id": "AllowOlderPregnancies",
       "label": "Allow Older Pregnancies",
       "description": "Optional patch: preserves normal fertility behavior below age 50, then allows a small pregnancy chance when either parent is 50 or older. The older parent caps the chance from 10.0% at age 50 down to a permanent 0.1% floor at age 69+. Failed attempts involving an age-50+ parent do not start the stock try-for-baby cooldown. The stock Next Generation flow also becomes available when the oldest living person reaches age 60, provided there is a surviving child.",
