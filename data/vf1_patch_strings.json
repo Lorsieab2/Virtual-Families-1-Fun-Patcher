@@ -118,13 +118,14 @@
     "native/vf1fun/events.inc:124",
     "native/vf1fun/family_page.inc:154",
     "native/vf1fun/family_page.inc:287",
+    "native/vf1fun/owned_upgrades.inc:264",
     "native/vf1fun/pages.inc:99",
     "native/vf1fun/pages.inc:171",
     "native/vf1fun/pages.inc:292",
     "native/vf1fun/pages.inc:377",
     "native/vf1fun/patcher_achievements.inc:128",
     "native/vf1fun/services.inc:247",
-    "native/vf1fun/story_page.inc:293",
+    "native/vf1fun/story_page.inc:299",
     "native/vf1fun/vf1fun.cpp:452",
     "native/vf1fun/vf1fun.cpp:744",
     "native/vf1fun/vf1fun.cpp:839",
@@ -4822,6 +4823,223 @@
    ]
   },
   {
+   "id": "vf1fun.brokerage_account",
+   "english": "Brokerage Account",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:41",
+    "native/vf1fun/pages.inc:204"
+   ]
+  },
+  {
+   "id": "vf1fun.food_club",
+   "english": "Food Club",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:42",
+    "native/vf1fun/pages.inc:205"
+   ]
+  },
+  {
+   "id": "vf1fun.health_plan",
+   "english": "Health Plan",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:43",
+    "native/vf1fun/pages.inc:206"
+   ]
+  },
+  {
+   "id": "vf1fun.lucky_rock",
+   "english": "Lucky Rock",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:44",
+    "native/vf1fun/pages.inc:207"
+   ]
+  },
+  {
+   "id": "vf1fun.maid",
+   "english": "Maid",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:45",
+    "native/vf1fun/pages.inc:208"
+   ]
+  },
+  {
+   "id": "vf1fun.gardener",
+   "english": "Gardener",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:46",
+    "native/vf1fun/pages.inc:209"
+   ]
+  },
+  {
+   "id": "vf1fun.change_the_upgrades_your_family_owns",
+   "english": "Change the upgrades your family owns?",
+   "room": 111,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:130"
+   ]
+  },
+  {
+   "id": "vf1fun.turn_on_free",
+   "english": "Turn on (free):",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:137"
+   ]
+  },
+  {
+   "id": "vf1fun.turn_off",
+   "english": "Turn off:",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:137"
+   ]
+  },
+  {
+   "id": "vf1fun.not_fully_undone_by_turning_it_back",
+   "english": "Not fully undone by turning it back:",
+   "room": 108,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:155"
+   ]
+  },
+  {
+   "id": "vf1fun.brokerage_account_each_purchase_adds_2_to_the_bank_s_interes",
+   "english": "Brokerage Account: each purchase adds 2% to the bank's interest rate, at most 11%, and it counts as owned above 10%. Turning it on buys it as often as that takes; turning it off drops the rate to 1%, not back to what it was.",
+   "room": 600,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:159"
+   ]
+  },
+  {
+   "id": "vf1fun.food_club_turning_it_on_brings_a_delivery_at_once_500_food_a",
+   "english": "Food Club: turning it on brings a delivery at once (500 food and all four food groups), which stays if it is turned off again.",
+   "room": 378,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:165"
+   ]
+  },
+  {
+   "id": "vf1fun.home_improvements_one_turned_on_counts_toward_the_trophies_a",
+   "english": "Home Improvements: one turned on counts toward the trophies, as buying it in the store does, and the count stays if it is turned off again.",
+   "room": 417,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:170"
+   ]
+  },
+  {
+   "id": "vf1fun.a_box_of_tools_and_parts_the_repairs_it_already_made_permane",
+   "english": "A Box of Tools and Parts: the repairs it already made permanent stay permanent.",
+   "room": 237,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:175"
+   ]
+  },
+  {
+   "id": "vf1fun.yes_changes_them_now_no_changes_nothing",
+   "english": "Yes changes them now. No changes nothing.",
+   "room": 123,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:178"
+   ]
+  },
+  {
+   "id": "vf1fun.owned_upgrades",
+   "english": "Owned Upgrades",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:182",
+    "native/vf1fun/owned_upgrades.inc:251"
+   ]
+  },
+  {
+   "id": "vf1fun.nothing_to_change_every_box_already_shows_what_your_family_o",
+   "english": "Nothing to change: every box already shows what your family owns.",
+   "room": 195,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:194"
+   ]
+  },
+  {
+   "id": "vf1fun.home_improvements",
+   "english": "Home Improvements",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:252"
+   ]
+  },
+  {
+   "id": "vf1fun.store_and_special_upgrades",
+   "english": "Store and Special Upgrades",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:255"
+   ]
+  },
+  {
+   "id": "vf1fun.ticked_means_your_family_owns_it_apply_asks_first_listing_ev",
+   "english": "Ticked means your family owns it. Apply asks first, listing every change; turning one on here is free. An upgrade bought more than once (a career room's level) is not listed.",
+   "room": 522,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:261"
+   ]
+  },
+  {
+   "id": "vf1fun.apply",
+   "english": "Apply...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/owned_upgrades.inc:263"
+   ]
+  },
+  {
    "id": "vf1fun.store_prices_original",
    "english": "Store prices: original",
    "room": 80,
@@ -5164,16 +5382,6 @@
    ]
   },
   {
-   "id": "vf1fun.brokerage_account",
-   "english": "Brokerage Account",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/pages.inc:204"
-   ]
-  },
-  {
    "id": "vf1fun.upgrade_your_broker_a_permanent_2_boost_to_your_family_s_ban",
    "english": "Upgrade your broker: a permanent 2% boost to your family's banking interest rate, up to 11%. Buy again to remove it: the rate then drops to 1%, as in the Virtual Families 2 patcher.",
    "room": 543,
@@ -5181,16 +5389,6 @@
    "format": false,
    "where": [
     "native/vf1fun/pages.inc:204"
-   ]
-  },
-  {
-   "id": "vf1fun.food_club",
-   "english": "Food Club",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/pages.inc:205"
    ]
   },
   {
@@ -5204,16 +5402,6 @@
    ]
   },
   {
-   "id": "vf1fun.health_plan",
-   "english": "Health Plan",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/pages.inc:206"
-   ]
-  },
-  {
    "id": "vf1fun.a_permanent_75_discount_on_all_health_care_and_medicines_buy",
    "english": "A permanent 75% discount on all health care and medicines. Buy again to remove it.",
    "room": 246,
@@ -5221,16 +5409,6 @@
    "format": false,
    "where": [
     "native/vf1fun/pages.inc:206"
-   ]
-  },
-  {
-   "id": "vf1fun.lucky_rock",
-   "english": "Lucky Rock",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/pages.inc:207"
    ]
   },
   {
@@ -5244,16 +5422,6 @@
    ]
   },
   {
-   "id": "vf1fun.maid",
-   "english": "Maid",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/pages.inc:208"
-   ]
-  },
-  {
    "id": "vf1fun.no_more_stray_wrappers_and_socks_ever_a_maid_comes_every_gam",
    "english": "No more stray wrappers and socks, ever! A maid comes every game hour during the day. Buy again to let her go.",
    "room": 327,
@@ -5261,16 +5429,6 @@
    "format": false,
    "where": [
     "native/vf1fun/pages.inc:208"
-   ]
-  },
-  {
-   "id": "vf1fun.gardener",
-   "english": "Gardener",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/pages.inc:209"
    ]
   },
   {
@@ -6188,7 +6346,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:63"
+    "native/vf1fun/story_page.inc:66"
    ]
   },
   {
@@ -6198,7 +6356,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:65"
+    "native/vf1fun/story_page.inc:68"
    ]
   },
   {
@@ -6208,7 +6366,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:68"
+    "native/vf1fun/story_page.inc:71"
    ]
   },
   {
@@ -6218,7 +6376,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:69"
+    "native/vf1fun/story_page.inc:72"
    ]
   },
   {
@@ -6228,7 +6386,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:70"
+    "native/vf1fun/story_page.inc:73"
    ]
   },
   {
@@ -6238,7 +6396,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:78"
+    "native/vf1fun/story_page.inc:81"
    ]
   },
   {
@@ -6248,7 +6406,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:84"
+    "native/vf1fun/story_page.inc:87"
    ]
   },
   {
@@ -6258,7 +6416,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:90"
+    "native/vf1fun/story_page.inc:93"
    ]
   },
   {
@@ -6268,7 +6426,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:95"
+    "native/vf1fun/story_page.inc:98"
    ]
   },
   {
@@ -6278,7 +6436,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:123"
+    "native/vf1fun/story_page.inc:126"
    ]
   },
   {
@@ -6288,7 +6446,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:125"
+    "native/vf1fun/story_page.inc:128"
    ]
   },
   {
@@ -6298,7 +6456,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/story_page.inc:168"
+    "native/vf1fun/story_page.inc:171"
    ]
   },
   {
@@ -6308,7 +6466,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:190"
+    "native/vf1fun/story_page.inc:193"
    ]
   },
   {
@@ -6318,7 +6476,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:207"
+    "native/vf1fun/story_page.inc:210"
    ]
   },
   {
@@ -6328,7 +6486,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/story_page.inc:209"
+    "native/vf1fun/story_page.inc:212"
    ]
   },
   {
@@ -6338,7 +6496,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:230",
+    "native/vf1fun/story_page.inc:233",
     "native/vf1fun/vf1fun.cpp:891"
    ]
   },
@@ -6349,7 +6507,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:231"
+    "native/vf1fun/story_page.inc:234"
    ]
   },
   {
@@ -6359,7 +6517,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:267"
+    "native/vf1fun/story_page.inc:272"
    ]
   },
   {
@@ -6369,7 +6527,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:268"
+    "native/vf1fun/story_page.inc:273"
    ]
   },
   {
@@ -6379,7 +6537,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:269"
+    "native/vf1fun/story_page.inc:274"
    ]
   },
   {
@@ -6389,7 +6547,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:270"
+    "native/vf1fun/story_page.inc:275"
    ]
   },
   {
@@ -6399,7 +6557,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:271"
+    "native/vf1fun/story_page.inc:276"
    ]
   },
   {
@@ -6409,7 +6567,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:272"
+    "native/vf1fun/story_page.inc:277"
    ]
   },
   {
@@ -6419,7 +6577,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:273"
+    "native/vf1fun/story_page.inc:278"
    ]
   },
   {
@@ -6429,7 +6587,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:274"
+    "native/vf1fun/story_page.inc:279"
    ]
   },
   {
@@ -6439,7 +6597,17 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:275"
+    "native/vf1fun/story_page.inc:280"
+   ]
+  },
+  {
+   "id": "vf1fun.owned_upgrades.2",
+   "english": "Owned Upgrades...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:281"
    ]
   },
   {
@@ -6449,7 +6617,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:277"
+    "native/vf1fun/story_page.inc:283"
    ]
   },
   {
@@ -6459,7 +6627,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:279"
+    "native/vf1fun/story_page.inc:285"
    ]
   },
   {
@@ -6469,7 +6637,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:281"
+    "native/vf1fun/story_page.inc:287"
    ]
   },
   {
@@ -6479,7 +6647,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:283"
+    "native/vf1fun/story_page.inc:289"
    ]
   },
   {
@@ -6489,7 +6657,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:285"
+    "native/vf1fun/story_page.inc:291"
    ]
   },
   {
@@ -6499,7 +6667,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:287"
+    "native/vf1fun/story_page.inc:293"
    ]
   },
   {
@@ -6509,7 +6677,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:289"
+    "native/vf1fun/story_page.inc:295"
    ]
   },
   {
@@ -6519,7 +6687,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:291"
+    "native/vf1fun/story_page.inc:297"
    ]
   },
   {

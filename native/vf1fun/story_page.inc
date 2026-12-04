@@ -13,10 +13,13 @@
 //     value the game's own fields hold (StoryCheck). A blank box keeps the value. A value that would break the
 //     family's records is refused with the reason; a risky one asks first, with the owner's VV words, Cancel the
 //     default.
+//   * Owned Upgrades... (owned_upgrades.inc): a tick box for every one-time upgrade the family can own.
 //
 // The fields are the Villager Cheats' own (vf1fun.cpp, confirmed live against the Detail screen): age in age units
 // at villager +0x2A34 (20 a year; Set Age to 18 writes it the same way), health +0x0C, energy +0x34, happiness +0x38
 // (0-100, 100 best) and hunger +0x40 (1-100, 100 starving; Fed = 100 - hunger) in the villager state.
+
+#include "owned_upgrades.inc"   // the Owned Upgrades... window (its button is ID_ST_OWNED)
 
 enum { ID_ST_PICK = 800, ID_ST_DICE, ID_ST_REVIVE, ID_ST_FAMILY, ID_ST_SERVICES, ID_ST_CHEATS, ID_ST_VILLAGERS,
        ID_ST_LIST, ID_ST_AGE, ID_ST_HEALTH, ID_ST_HAPPY, ID_ST_ENERGY, ID_ST_FED, ID_ST_SET, ID_ST_NOTE };
@@ -247,6 +250,8 @@ static INT_PTR CALLBACK StoryProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
             if (ReviveCount) ShowRevive(dlg);
             FillStoryList(dlg);
             ShowStoryValues(dlg);
+        } else if (id == ID_ST_OWNED) {
+            ShowOwnedUpgrades(dlg);
         } else if (id == ID_ST_SET) {
             SetStoryValues(dlg);
         } else if (id == IDOK || id == IDCANCEL) {
@@ -273,6 +278,7 @@ static Template &StoryTemplate() {
     t.Item(BUTTON, push, 14, 58, 134, 16, ID_ST_SERVICES, TR_N(L"Services: Time Warp..."));
     t.Item(BUTTON, push, 152, 58, 134, 16, ID_ST_CHEATS, TR_N(L"Money and food..."));
     t.Item(BUTTON, push, 14, 78, 134, 16, ID_ST_VILLAGERS, TR_N(L"Villager Cheats..."));
+    t.Item(BUTTON, push, 152, 78, 134, 16, ID_ST_OWNED, TR_N(L"Owned Upgrades..."));
     t.Item(BUTTON, BS_GROUPBOX, 6, 112, 288, 190, -1,
            TR_N(L"Set exact values for one family member (a blank box keeps the value)"));
     t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 14, 126, 272, 78, ID_ST_LIST, L"");

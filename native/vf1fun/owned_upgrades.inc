@@ -1,0 +1,270 @@
+// owned_upgrades.inc -- Story / Cheat Upgrades' "Owned Upgrades..." window. Included by story_page.inc.
+//
+// The owner (2026-12-03, both Virtual Families patchers): "i want an option to enable and disable anti-spam in the
+// game and any other upgrades". One tick box for every one-time upgrade the family can own: ticked = owned. The
+// boxes open showing what the family owns now; Apply asks first (Yes / No, No the default), listing every change,
+// then writes each one the game's own way. Turning one on here is free.
+//
+// The upgrades and their records:
+//   * the 15 Home Improvements (store items 66..80): the byte theGameState + 0x0C + 16 x (item - 64) (0x2C .. 0x10C),
+//     the one theStoreScene::Buy (0x449A70) sets at 0x449B77 from the store table's index (0x4F1308 + 20 x row,
+//     +0x0C = item - 64). The game draws, rewards and offers each one from that byte alone (the happiness update
+//     0x48FF30, the action records' "owned improvement", the events that give one). Buying one also counts toward
+//     the trophies (0x413210: Retail therapy 0x2B for each; Fish Tank 0x24, Collection of Paintings 0x26, Swimming
+//     Pool 0x27, Pinball Machine 0x28, Radio and MP3 Player 0x29, Outdoor Barbecue Grill 0x2A), so turning one on
+//     here counts them too; the everyone-celebrates walk after a purchase is not played;
+//   * the Anti-spam Software (store item 47): the byte theGameState + 0x1CC (pages.inc AntiSpamOwned / SetAntiSpam);
+//   * the patcher's Special Upgrades (only while "Add visible mobile version purchases" is on): the Brokerage
+//     Account, Food Club, Health Plan, Lucky Rock, Maid and Gardener, in Slot N.ini (features.inc VillageState),
+//     each turned on or off exactly as the Special Upgrades page buys or removes it (pages.inc).
+// Left out: the career rooms (levels 1-3, CTech 0x50C620; the game never lowers a level), the pets (an animal the
+// game places in the house, not a record), the repairs A Box of Tools and Parts makes permanent (gs + 0x20C..0x27C:
+// a malfunction fixed, not something bought), and the services and consumables (groceries, medicines, Time Warp...).
+
+enum { ID_ST_OWNED = 830 };   // the Story / Cheat Upgrades page's button that opens this window
+enum { ID_OU_FIRST = 840, ID_OU_APPLY = 880, ID_OU_NOTE };
+enum { OU_HOME, OU_ANTISPAM, OU_SPECIAL };
+
+struct OwnedRow {
+    int kind;
+    int item;                       // OU_HOME / OU_ANTISPAM: the store item (its name is the game's own)
+    const wchar_t *name;            // OU_SPECIAL: the Special Upgrades page's name
+    int VillageState::*field;       // OU_SPECIAL: its record in Slot N.ini
+};
+
+static const OwnedRow kOwnedRows[] = {
+    { OU_HOME, 66, 0, 0 }, { OU_HOME, 67, 0, 0 }, { OU_HOME, 68, 0, 0 }, { OU_HOME, 69, 0, 0 },
+    { OU_HOME, 70, 0, 0 }, { OU_HOME, 71, 0, 0 }, { OU_HOME, 72, 0, 0 }, { OU_HOME, 73, 0, 0 },
+    { OU_HOME, 74, 0, 0 }, { OU_HOME, 75, 0, 0 }, { OU_HOME, 76, 0, 0 }, { OU_HOME, 77, 0, 0 },
+    { OU_HOME, 78, 0, 0 }, { OU_HOME, 79, 0, 0 }, { OU_HOME, 80, 0, 0 },
+    { OU_ANTISPAM, 47, 0, 0 },
+    { OU_SPECIAL, 0, TR_N(L"Brokerage Account"), &VillageState::brokerage },
+    { OU_SPECIAL, 0, TR_N(L"Food Club"), &VillageState::foodClub },
+    { OU_SPECIAL, 0, TR_N(L"Health Plan"), &VillageState::healthPlan },
+    { OU_SPECIAL, 0, TR_N(L"Lucky Rock"), &VillageState::luckyRock },
+    { OU_SPECIAL, 0, TR_N(L"Maid"), &VillageState::maid },
+    { OU_SPECIAL, 0, TR_N(L"Gardener"), &VillageState::gardener },
+};
+static const int kOwnedCount = (int)(sizeof kOwnedRows / sizeof kOwnedRows[0]);
+static const int kOwnedHomeFirst = 66, kOwnedHomeLast = 80, kOwnedAntiSpamItem = 47, kOwnedToolsItem = 69;
+
+// The byte that says a Home Improvement is owned (theStoreScene::Buy's index: item - 64).
+static int OwnedHomeOffset(int item) { return 0x0C + 16 * (item - 64); }
+
+// ---------------------------------------------------------------- the records (pure: the tests run them)
+// Whether the family owns row r now. `gs` is theGameState.
+static bool OwnedRead(const OwnedRow &r, const unsigned char *gs) {
+    switch (r.kind) {
+    case OU_HOME: return gs[OwnedHomeOffset(r.item)] != 0;
+    case OU_ANTISPAM: return gs[0x1CC] != 0;
+    }
+    if (r.field == &VillageState::brokerage) return BankRate() > 10;   // as the Special Upgrades page reads it
+    return gVillage.*r.field != 0;
+}
+
+// Writes row r's own record: owned (on) or not. The Brokerage Account is bought as the Special Upgrades page buys it
+// (BuyBrokerage: +2% a purchase, at most 11%, owned above 10%) as often as it takes to own it (at most 6 times, from
+// 1%), and removed as that page removes it (the rate drops to 1%).
+static void OwnedWrite(const OwnedRow &r, unsigned char *gs, bool on) {
+    switch (r.kind) {
+    case OU_HOME: gs[OwnedHomeOffset(r.item)] = on ? 1 : 0; return;
+    case OU_ANTISPAM: gs[0x1CC] = on ? 1 : 0; return;
+    }
+    if (r.field == &VillageState::brokerage) {
+        if (on) {
+            for (int i = 0; i < 6 && BankRate() <= 10; ++i) BuyBrokerage();
+        } else if (BankRate() > 10) {
+            BuyBrokerage();
+        }
+        return;
+    }
+    gVillage.*r.field = on ? 1 : 0;
+}
+
+// The trophy theStoreScene::Buy counts for a Home Improvement besides Retail therapy (0x2B), or 0.
+static int OwnedHomeTrophy(int item) {
+    switch (item) {
+    case 71: return 0x24;   // Fish Tank
+    case 67: return 0x26;   // Collection of Paintings
+    case 77: return 0x27;   // Swimming Pool
+    case 75: return 0x28;   // Pinball Machine
+    case 74: return 0x29;   // Radio and MP3 Player
+    case 79: return 0x2A;   // Outdoor Barbecue Grill
+    }
+    return 0;
+}
+
+// What the game (or the Special Upgrades page) does besides the record when it is bought; r == 0 once after every
+// change (the Lucky Rock's code bytes and the bank's rate). The tests point gOwnedEffect at their own recorder.
+static void OwnedGameEffect(const OwnedRow *r, bool on) {
+    if (!r) { ApplyVillageEffects(); return; }
+    if (!on) return;
+    if (r->kind == OU_HOME) {
+        IncrementProgress(Achievements, 0x2B, 1);
+        if (int trophy = OwnedHomeTrophy(r->item)) IncrementProgress(Achievements, trophy, 1);
+    } else if (r->field == &VillageState::foodClub) {
+        FoodClubJoin();                                   // today's delivery, and the next one in a day
+    } else if (r->field == &VillageState::maid) {
+        HireHelper(&gVillage.maidNext);                   // the first visit in a game hour
+    } else if (r->field == &VillageState::gardener) {
+        HireHelper(&gVillage.gardenerNext);
+    }
+}
+static void (*gOwnedEffect)(const OwnedRow *r, bool on) = OwnedGameEffect;
+
+// ---------------------------------------------------------------- the question
+static void OwnedAppend(wchar_t *out, int cap, const wchar_t *text) { wcscat_s(out, cap, text); }
+
+// The row's name as the window shows it.
+static const wchar_t *OwnedName(const OwnedRow &r, wchar_t *out, int cap) {
+    if (r.kind == OU_SPECIAL) { wcscpy_s(out, cap, Tr(r.name)); return out; }
+    const char *name = GetString(StringsGet(), Item(r.item)->shortDesc);
+    wcscpy_s(out, cap, name ? GameTextW(name, 120) : L"?");
+    return out;
+}
+
+// The Yes / No question: every change, then what cannot be fully undone among them. `names` holds each row's name.
+static void OwnedQuestion(wchar_t *out, int cap, const bool *want, const bool *have, const bool *shown,
+                          const wchar_t (*names)[128]) {
+    out[0] = 0;
+    OwnedAppend(out, cap, TR(L"Change the upgrades your family owns?"));
+    for (int pass = 0; pass < 2; ++pass) {
+        bool on = pass == 0, any = false;
+        for (int i = 0; i < kOwnedCount; ++i) {
+            if (!shown[i] || want[i] == have[i] || want[i] != on) continue;
+            if (!any) {
+                OwnedAppend(out, cap, L"\n\n");
+                OwnedAppend(out, cap, on ? TR(L"Turn on (free):") : TR(L"Turn off:"));
+                any = true;
+            }
+            OwnedAppend(out, cap, L"\n    ");
+            OwnedAppend(out, cap, names[i]);
+        }
+    }
+    bool homeOn = false, toolsOff = false, brokerage = false, foodOn = false;
+    for (int i = 0; i < kOwnedCount; ++i) {
+        if (!shown[i] || want[i] == have[i]) continue;
+        const OwnedRow &r = kOwnedRows[i];
+        if (r.kind == OU_HOME && want[i]) homeOn = true;
+        if (r.kind == OU_HOME && r.item == kOwnedToolsItem && !want[i]) toolsOff = true;
+        if (r.kind == OU_SPECIAL && r.field == &VillageState::brokerage) brokerage = true;
+        if (r.kind == OU_SPECIAL && r.field == &VillageState::foodClub && want[i]) foodOn = true;
+    }
+    if (homeOn || toolsOff || brokerage || foodOn) {
+        OwnedAppend(out, cap, L"\n\n");
+        OwnedAppend(out, cap, TR(L"Not fully undone by turning it back:"));
+    }
+    if (brokerage) {
+        OwnedAppend(out, cap, L"\n    ");
+        OwnedAppend(out, cap, TR(L"Brokerage Account: each purchase adds 2% to the bank's interest rate, at most 11%, "
+                                 L"and it counts as owned above 10%. Turning it on buys it as often as that takes; "
+                                 L"turning it off drops the rate to 1%, not back to what it was."));
+    }
+    if (foodOn) {
+        OwnedAppend(out, cap, L"\n    ");
+        OwnedAppend(out, cap, TR(L"Food Club: turning it on brings a delivery at once (500 food and all four food "
+                                 L"groups), which stays if it is turned off again."));
+    }
+    if (homeOn) {
+        OwnedAppend(out, cap, L"\n    ");
+        OwnedAppend(out, cap, TR(L"Home Improvements: one turned on counts toward the trophies, as buying it in the "
+                                 L"store does, and the count stays if it is turned off again."));
+    }
+    if (toolsOff) {
+        OwnedAppend(out, cap, L"\n    ");
+        OwnedAppend(out, cap, TR(L"A Box of Tools and Parts: the repairs it already made permanent stay permanent."));
+    }
+    OwnedAppend(out, cap, L"\n\n");
+    OwnedAppend(out, cap, TR(L"Yes changes them now. No changes nothing."));
+}
+
+static int OwnedAskBox(HWND owner, const wchar_t *text) {
+    return MessageBoxW(owner, text, TR(L"Owned Upgrades"), MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2);
+}
+
+// Apply: nothing is written unless the player answers Yes. True when something was written.
+static bool OwnedApply(HWND dlg, unsigned char *gs, const bool *want, const bool *shown,
+                       const wchar_t (*names)[128], int (*ask)(HWND, const wchar_t *)) {
+    bool have[kOwnedCount];
+    bool any = false;
+    for (int i = 0; i < kOwnedCount; ++i) {
+        have[i] = OwnedRead(kOwnedRows[i], gs);
+        if (shown[i] && want[i] != have[i]) any = true;
+    }
+    if (!any) { Message(dlg, TR_N(L"Nothing to change: every box already shows what your family owns.")); return false; }
+    static wchar_t text[8192];
+    OwnedQuestion(text, 8192, want, have, shown, names);
+    if (ask(dlg, text) != IDYES) return false;
+    for (int i = 0; i < kOwnedCount; ++i) {
+        if (!shown[i] || want[i] == OwnedRead(kOwnedRows[i], gs)) continue;
+        OwnedWrite(kOwnedRows[i], gs, want[i]);
+        gOwnedEffect(&kOwnedRows[i], want[i]);
+    }
+    gOwnedEffect(0, true);
+    return true;
+}
+
+// ---------------------------------------------------------------- the window
+static bool gOwnedShown[kOwnedCount];
+static wchar_t gOwnedNames[kOwnedCount][128];
+
+static void OwnedShowTicks(HWND dlg) {
+    const unsigned char *gs = (const unsigned char *)GameStateGet();
+    for (int i = 0; i < kOwnedCount; ++i)
+        CheckDlgButton(dlg, ID_OU_FIRST + i, gOwnedShown[i] && OwnedRead(kOwnedRows[i], gs) ? BST_CHECKED : BST_UNCHECKED);
+}
+
+static INT_PTR CALLBACK OwnedProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
+    switch (msg) {
+    case WM_INITDIALOG: {
+        bool specials = SettingOn(L"SpecialUpgrades", true);
+        for (int i = 0; i < kOwnedCount; ++i) {
+            gOwnedShown[i] = kOwnedRows[i].kind != OU_SPECIAL || specials;
+            OwnedName(kOwnedRows[i], gOwnedNames[i], 128);
+            SetDlgItemTextW(dlg, ID_OU_FIRST + i, gOwnedNames[i]);
+            ShowWindow(GetDlgItem(dlg, ID_OU_FIRST + i), gOwnedShown[i] ? SW_SHOW : SW_HIDE);
+        }
+        OwnedShowTicks(dlg);
+        return TRUE;
+    }
+    case WM_COMMAND:
+        if (HIWORD(wp) != BN_CLICKED) return TRUE;
+        if (LOWORD(wp) == ID_OU_APPLY) {
+            bool want[kOwnedCount];
+            for (int i = 0; i < kOwnedCount; ++i) want[i] = IsDlgButtonChecked(dlg, ID_OU_FIRST + i) == BST_CHECKED;
+            OwnedApply(dlg, (unsigned char *)GameStateGet(), want, gOwnedShown, gOwnedNames, OwnedAskBox);
+            OwnedShowTicks(dlg);                          // what the family owns now
+        } else if (LOWORD(wp) == IDOK || LOWORD(wp) == IDCANCEL) {
+            EndDialog(dlg, 0);
+        }
+        return TRUE;
+    case WM_CLOSE:
+        EndDialog(dlg, 0);
+        return TRUE;
+    }
+    return FALSE;
+}
+
+static Template &OwnedUpgradesTemplate() {
+    static Template t;
+    const DWORD check = BS_AUTOCHECKBOX | WS_TABSTOP;
+    t.Begin(TR_N(L"Owned Upgrades"), 300, 252);
+    t.Item(BUTTON, BS_GROUPBOX, 6, 4, 288, 112, -1, TR_N(L"Home Improvements"));
+    for (int i = 0; i < 15; ++i)
+        t.Item(BUTTON, check, i < 8 ? 14 : 152, 18 + 12 * (i % 8), 134, 10, ID_OU_FIRST + i, L"");
+    t.Item(BUTTON, BS_GROUPBOX, 6, 120, 288, 64, -1, TR_N(L"Store and Special Upgrades"));
+    for (int i = 15; i < kOwnedCount; ++i) {
+        int k = i - 15;
+        t.Item(BUTTON, check, k < 4 ? 14 : 152, 134 + 12 * (k % 4), 134, 10, ID_OU_FIRST + i, L"");
+    }
+    t.Item(STATIC, SS_LEFT, 8, 190, 284, 34, ID_OU_NOTE,
+           TR_N(L"Ticked means your family owns it. Apply asks first, listing every change; turning one on here is "
+                L"free. An upgrade bought more than once (a career room's level) is not listed."));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 140, 230, 75, 16, ID_OU_APPLY, TR_N(L"Apply..."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 219, 230, 75, 16, IDOK, TR_N(L"Close"));
+    return t;
+}
+
+static void ShowOwnedUpgrades(HWND owner) {
+    DialogBoxIndirectParamW(Module, OwnedUpgradesTemplate().Get(), owner, OwnedProc, 0);
+}
