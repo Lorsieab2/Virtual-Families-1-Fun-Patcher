@@ -161,7 +161,7 @@ static void ResetClicked(HWND dlg) {
         return;
     }
     bool sexChanges = osex != sex && (osex == 0 || osex == 1) && LooksProc(kGenderDll, "VF1Gender_ResetSex") != 0;
-    bool skin = LooksProc(L"vf1skin.dll", "VvfpSkinToneResetToBirth") != 0 || LooksProc(L"vf1skin.dll", "VF1Skin_Reset") != 0;
+    bool skin = LooksProc(L"vf1skin.dll", "VF1Skin_ToneReset") != 0 || LooksProc(L"vf1skin.dll", "VF1Skin_Reset") != 0;
     wchar_t name[VF1_NAME_BOX_BYTES + 8], text[6000], part[1200];
     wcscpy_s(name, VF1_NAME_BOX_BYTES + 8, LooksName(who));
     swprintf(text, 6000, WholeNameFormat(TR(L"Reset %.40ls to their original look?")), name);

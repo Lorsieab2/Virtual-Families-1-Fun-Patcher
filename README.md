@@ -333,7 +333,7 @@ Six settings change the base game on their own (plus the optional ones below):
   member's first-seen sex, head and body (not the skin tone) in `Virtual Families 1 Patcher\Save N\Data\Original
   Looks\Original Looks - Save N.dat` (a look the game itself gives is folded in; the patcher's own changes are not)
   for Villager Cheats' "Reset to original", free: the original head and body, gender presentation off and the sex
-  back through Change sex, then Skin Tones' reset to the birth tone (`VvfpSkinToneResetToBirth` when Skin Tones has
+  back through Change sex, then Skin Tones' reset to the birth tone (`VF1Skin_ToneReset` when Skin Tones has
   it, else its own `VF1Skin_Reset`); one "Appearance changed" record (How: Reset to original). Copy, Move and Delete
   Player Slot and Back Up Saves carry the files with the slot's own folder. Its own DLL, `vf1origlook.dll`.
   **Not live tested yet.**

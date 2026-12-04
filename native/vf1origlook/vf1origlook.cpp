@@ -136,9 +136,9 @@ extern "C" __declspec(dllexport) int __cdecl VF1OrigLook_Reset(int slot) {
         *(int *)(peep + LOOKS_PEEP_HEAD) = head;
         *(int *)(peep + LOOKS_PEEP_BODY) = body;
     });
-    // Skin Tones' reset to the birth tone: the Virtual Villagers name first (its esp kept whatever its calling
-    // convention), else its own VF1Skin_Reset; neither there (Skin Tones off): skipped quietly.
-    if (void *skin = Export(L"vf1skin.dll", "VvfpSkinToneResetToBirth")) CallSafe(skin, 1, slot, 0, 0);
+    // Skin Tones' reset to the birth tone: VF1Skin_ToneReset(slot) (free; it writes its own "Appearance changed"
+    // record), else the older VF1Skin_Reset; neither there (Skin Tones off): skipped quietly.
+    if (void *skin = Export(L"vf1skin.dll", "VF1Skin_ToneReset")) ((int (__cdecl *)(int))skin)(slot);
     else if (void *own = Export(L"vf1skin.dll", "VF1Skin_Reset")) ((int (__cdecl *)(int))own)(slot);
     typedef void (__cdecl *ChangedFn)(int, int, int, int, int, int, int, const char *);
     if (ChangedFn changed = (ChangedFn)Export(L"vf1logs.dll", "VF1Logs_AppearanceChanged"))

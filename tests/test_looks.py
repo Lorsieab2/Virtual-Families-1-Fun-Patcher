@@ -135,7 +135,7 @@ def test_the_companions_follow_a_sex_change():
         assert f'L"{dll}"' in gender
     assert '"VF1Skin_ToneOf"' in gender and '"VF1Skin_ToneGive"' in gender
     orig = (NATIVE / "vf1origlook" / "vf1origlook.cpp").read_text(encoding="utf-8")
-    assert '"VvfpSkinToneResetToBirth"' in orig and '"VF1Skin_Reset"' in orig
+    assert '"VF1Skin_ToneReset"' in orig and '"VF1Skin_Reset"' in orig
 
 
 WORDS = [
