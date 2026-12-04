@@ -610,7 +610,8 @@
         "The game can stay open: it is paused for the copy, but the backup holds the family as of its last save.",
         "Game speed is set to Paused in the backup's family saves (your own saves are unchanged), so a restored backup opens paused and never catches up on the time since it was made.",
         "Only a family at Normal is paused. A save at another speed, or one that cannot be read, is copied exactly as it is.",
-        "Old backups are never replaced or deleted. Every copy is checked against the original."
+        "Old backups are never replaced or deleted. Every copy is checked against the original.",
+        "Details... under each backup made shows what each family save in it holds."
       ]
     },
     "restore_saves": {
@@ -622,7 +623,8 @@
         "Quit the game first, from its own menu.",
         "Choose a backup, choose whole folder or one slot, then Restore...; you are shown what will change and asked to confirm first.",
         "Your saves as they are now are backed up first, so a restore can be undone.",
-        "Delete Backup... removes a backup you no longer want (it asks first)."
+        "Delete Backup... removes a backup you no longer want (it asks first).",
+        "Details... shows what each family save in the chosen backup holds: the family, its members, money, food, game speed and patcher logs, and when it was last played and saved. It only reads."
       ]
     },
     "rename_family": {
