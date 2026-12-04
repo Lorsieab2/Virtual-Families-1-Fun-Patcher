@@ -146,6 +146,20 @@ def test_an_own_rule_is_the_persons_by_name_head_body_and_sex(built):
     assert born(w) == ["Cid Hunter"], "another sex: not her line"
 
 
+def test_an_own_rule_follows_a_sex_change(built):
+    """Change Sex and Gender Presentation tells vf1last.dll (VvfpFamilyMemberSexChanged, game 1): the person's own
+    "person" line takes the new sex, so their rule keeps applying (Codex, #145); nobody else's line changes."""
+    rules = ("VF1 LAST NAMES v1\nrule\tfather\nperson\tAnn Hopkins\t3\t4\tF\tmother\n"
+             "person\tAnn Hopkins\t3\t5\tF\tlist\n")
+    w = family(built, rules=rules)
+    told = w.e.dll_export("VvfpFamilyMemberSexChanged")
+    assert w.e.call(told, (2, 0, 1, 0)) == 0, "another game: refused"
+    assert w.e.call(told, (1, 0, 1, 0)) == 1
+    assert w.rules_text() == rules.replace("\t3\t4\tF\t", "\t3\t4\tM\t").replace("\n", "\n")
+    assert w.e.call(told, (1, 0, 0, 1)) == 1
+    assert w.rules_text() == rules, "changed back"
+
+
 def test_disagreeing_own_rules_toss_a_coin_for_each_child(built):
     rules = ("VF1 LAST NAMES v1\nrule\tvillage\nperson\tAnn Hopkins\t3\t4\tF\tmother\n"
              "person\tBob Hunter\t7\t8\tM\tfather\n")

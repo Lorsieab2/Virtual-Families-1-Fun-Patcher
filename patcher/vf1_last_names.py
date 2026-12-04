@@ -322,6 +322,7 @@ import struct  # noqa: E402
 from datetime import datetime  # noqa: E402
 
 import vf1_genealogy as gen  # noqa: E402
+import vf1_looks_files as looks_files  # noqa: E402
 import vf1_names  # noqa: E402
 import vf1_rename_family as rename  # noqa: E402
 import vf1_save as save_format  # noqa: E402
@@ -619,6 +620,7 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
     def whole(stored: str) -> str:
         return book.full(slot, stored)
     saves: list[tuple[bytes, bytes]] = []
+    own_save = None
     for extra in GENERATIONS:
         path = rename.save_path(folder, slot + extra)
         try:
@@ -634,6 +636,8 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
         if n:
             out.changes.append(rename.FileChange(path, data, updated))
             saves.append((data, updated))
+            if not extra:
+                own_save = (data, updated)
     if not out.changes:
         raise LastNamesError(f"Save {slot} could not be changed, so nothing was changed.")
     # the sidecars: Up to 28 Children's extra children and Skin Tones' entries by name; every sidecar re-matched
@@ -650,6 +654,10 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
             final = rekeyed if rekeyed is not None else named
             if final != data:
                 out.changes.append(rename.FileChange(path, data, final))
+    # Original Looks and Gender Presentation (vf1origlook / vf1gender): the renamed people's entries and the founder key
+    if own_save:
+        for path, data, final in looks_files.carry_renames(folder, slot, *own_save):
+            out.changes.append(rename.FileChange(path, data, final))
     # the logs: every file of the slot's Family History
     seen: dict[str, set] = {}
     for m in members.values():

@@ -528,3 +528,23 @@ def test_the_window_sets_the_rules_and_renames_after_asking(app, save, monkeypat
     dialog._vf1_rows["rows"][0][1].set("X" * 1300)
     assert "too long" in dialog._vf1_problem_var.get() and str(dialog._vf1_save_button.cget("state")) == "disabled"
     dialog.destroy()
+
+def test_a_rename_carries_the_original_looks_and_gender_presentation_files(folder):
+    """vf1origlook / vf1gender key each person by villager slot and stored name, the file by the founder's name: a
+    rename keeps both (Codex, #145)."""
+    data = folder / "Virtual Families 1 Patcher" / "Save 1" / "Data"
+    files = {}
+    for kind, magic, rows in (("Original Looks", "VFP ORIGINAL LOOKS 1", ["P 0 416E6E 1 3 4", "P 1 426F62 0 7 8",
+                                                                          "P -1 416E6E 1 9 9"]),
+                              ("Gender Presentation", "VFP GENDER PRESENTATION 1", ["P 0 416E6E 1 0"])):
+        p = data / kind / f"{kind} - Save 1.dat"
+        p.parent.mkdir(parents=True)
+        p.write_bytes(("\r\n".join([magic, "Game: VF1", "Founder: 416E6E", *rows]) + "\r\n").encode("ascii"))
+        files[kind] = p
+    ln.give_last_names(folder, 1, {key("Ann", 3, 4, 1): "Ann Hopkins"}, processes=Processes(), now=NOW)
+    new = "Ann Hopkins".encode("ascii").hex().upper()
+    assert files["Original Looks"].read_bytes().decode("ascii") == (
+        f"VFP ORIGINAL LOOKS 1\r\nGame: VF1\r\nFounder: {new}\r\nP 0 {new} 1 3 4\r\nP 1 426F62 0 7 8\r\n"
+        "P -1 416E6E 1 9 9\r\n"), "her entry and the founder key follow her; Bob and a dead namesake stay"
+    assert files["Gender Presentation"].read_bytes().decode("ascii") == (
+        f"VFP GENDER PRESENTATION 1\r\nGame: VF1\r\nFounder: {new}\r\nP 0 {new} 1 0\r\n")
