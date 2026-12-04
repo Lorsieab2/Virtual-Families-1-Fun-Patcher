@@ -12,7 +12,7 @@
 //   Game: VF1
 //   Founder: <hex of generation 1 parent 1's stored name bytes>
 //   Founder look: <sex> <head> <body>  (that Family Tree entry's, as recorded)
-//   P <slot -1..29> <hex name> <value> <value> [<value>]
+//   P <slot -1..29> <hex name> <value> <value> [<value>] [L <sex> <head> <body>]
 // The family is the founder's stored name AND the look their Family Tree entry records: a new family whose founder has
 // the same name is still another family. The game writes that entry's look only when the person joins; a patcher
 // writer (Change sex, Reset to original, Change Appearance) may change it while generation 1 is the current one, which
@@ -25,8 +25,9 @@
 // THE PEOPLE. Key = (slot, stored name); the sex is not part of it (it can change). Each tick (at most every 250 ms,
 // on the game's thread): an entry whose slot now holds nobody, or someone of another name, gets slot -1 (kept); a
 // newcomer is matched: a living person in another slot with the same name and the same head and body who has an
-// entry (Next Generation's copy) -> a copy of that entry; else ONE slot -1 entry of that name (Revive) -> that entry;
-// two or more -> a new one (never a guess).
+// entry (Next Generation's copy) -> a copy of that entry; else ONE slot -1 entry of that name whose last-seen look
+// (" L sex head body", kept while they are in a slot) is theirs (Revive brings them back as they were) -> that entry;
+// none, or two or more -> a new one (never a guess: a baby named after a dead grandmother is not her).
 //
 // RENAMES on the Details screen (CFamilyTree::ChangeName): see "renames" below. The entry keeps its values under the
 // new name, and the founder key follows generation 1's first parent's stored name.
@@ -284,6 +285,8 @@ struct Entry {
     int slot;              // -1..29
     Name name;
     int v[3];              // Original Looks: sex, head, body (the original). Gender Presentation: on, birth sex.
+    int look[3];           // saved (" L sex head body"): their look when last seen in the slot (who a slot -1 entry was)
+    bool hasLook;
     // not saved: what this session last saw of them (Original Looks), whether it saw them yet
     int last[3];
     bool seen;
@@ -382,6 +385,16 @@ static bool ParseStore(Store &st, const char *text, const Name &founder, const i
             s = ParseInt(s, &e.v[k]);
             if (!s) return false;
         }
+        e.hasLook = false;
+        if (s[0] == ' ' && s[1] == 'L' && s[2] == ' ') {             // their last-seen look (older files: none)
+            s += 2;
+            for (int k = 0; k < 3; ++k) {
+                if (*s++ != ' ') return false;
+                s = ParseInt(s, &e.look[k]);
+                if (!s) return false;
+            }
+            e.hasLook = true;
+        }
         if (s[0] != '\r' || s[1] != '\n') return false;
         s += 2;
         e.seen = false;
@@ -401,6 +414,7 @@ static unsigned RenderStore(const Store &st) {
         const Entry &e = st.e[i];
         t.S("P ").I(e.slot).C(' ').Hex(e.name.b, e.name.n);
         for (unsigned k = 0; k < st.values; ++k) t.C(' ').I(e.v[k]);
+        if (e.hasLook) t.S(" L ").I(e.look[0]).C(' ').I(e.look[1]).C(' ').I(e.look[2]);
         t.S("\r\n");
     }
     return t.Full() ? 0 : t.n;
@@ -501,6 +515,15 @@ static int AddEntry(Store &st, int slot, const Name &name, const int *v) {
     e.name = name;
     for (unsigned k = 0; k < 3; ++k) e.v[k] = k < st.values ? v[k] : 0;
     e.seen = false;
+    e.hasLook = false;
+    if (const unsigned char *who = Villager(slot)) {          // the look they have now
+        if (Active(who)) {
+            e.look[0] = I32(who, LOOKS_VILLAGER_GENDER);
+            e.look[1] = I32(who, LOOKS_VILLAGER_HEAD);
+            e.look[2] = I32(who, LOOKS_VILLAGER_BODY);
+            e.hasLook = true;
+        }
+    }
     st.dirty = true;
     return (int)st.count++;
 }
@@ -527,7 +550,13 @@ static void Follow(Store &st, const Live *live, MakeFn make) {
     for (unsigned i = 0; i < st.count; ++i) {
         Entry &e = st.e[i];
         if (e.slot < 0) continue;
-        if (!live[e.slot].here || !SameName(live[e.slot].name, e.name)) { e.slot = -1; e.seen = false; st.dirty = true; }
+        const Live &w = live[e.slot];
+        if (!w.here || !SameName(w.name, e.name)) { e.slot = -1; e.seen = false; st.dirty = true; continue; }
+        if (!e.hasLook || e.look[0] != w.sex || e.look[1] != w.head || e.look[2] != w.body) {
+            e.look[0] = w.sex; e.look[1] = w.head; e.look[2] = w.body;     // who they are, kept for a Revive
+            e.hasLook = true;
+            st.dirty = true;
+        }
     }
     for (int s = 0; s < (int)LOOKS_HOUSEHOLD_SLOTS; ++s) {
         const Live &w = live[s];
@@ -542,9 +571,14 @@ static void Follow(Store &st, const Live *live, MakeFn make) {
             AddEntry(st, s, w.name, v);
             continue;
         }
+        // a Revive: the departed of this name AND the very look they had when last seen (a baby named after them is
+        // someone else: another look, or no look kept, gives a new entry)
         int one = -1, many = 0;
-        for (unsigned i = 0; i < st.count; ++i)
-            if (st.e[i].slot == -1 && SameName(st.e[i].name, w.name)) { one = (int)i; ++many; }
+        for (unsigned i = 0; i < st.count; ++i) {
+            const Entry &d = st.e[i];
+            if (d.slot == -1 && SameName(d.name, w.name) && d.hasLook && d.look[0] == w.sex && d.look[1] == w.head
+                && d.look[2] == w.body) { one = (int)i; ++many; }
+        }
         if (many == 1) {
             st.e[one].slot = s;
             st.e[one].seen = false;

@@ -274,7 +274,7 @@ def test_the_looks_files_follow_the_renames_when_that_module_is_there(folder, mo
     looks.write_bytes(b"old")
     seen = []
 
-    def carry_renames(where, slot, before, after):
+    def carry_renames(where, slot, before, after, *departed):
         seen.append((where, slot, before, after))
         return [(looks, b"old", b"new")]
     monkeypatch.setitem(sys.modules, "vf1_looks_files", types.SimpleNamespace(carry_renames=carry_renames))
@@ -286,20 +286,39 @@ def test_the_looks_files_follow_the_renames_when_that_module_is_there(folder, mo
 
 def test_the_real_looks_files_follow_the_renames(folder):
     """The real vf1_looks_files (Original Looks and Gender Presentation, PR #145): the founder key and each renamed
-    person's entry take the new stored name; a person not renamed keeps theirs."""
+    person's entry take the new stored name; a person not renamed keeps theirs. The dead renamed in the tree (slot -1
+    entries) follow too: by their kept look, or, with none kept, when they are the file's one slot -1 entry of that
+    name; another look stays."""
     import vf1_looks_files as lf
     hx = lambda s: s.encode().hex().upper()                                  # noqa: E731
     for kind, magic in lf.KINDS:
         p = lf.path(folder, 1, kind)
         p.parent.mkdir(parents=True)
         p.write_bytes(f"{magic}\r\nGame: VF1\r\nFounder: {hx('Ann')}\r\nFounder look: 1 3 4\r\n"
-                      f"P 0 {hx('Cid')} 0 11 12\r\nP 5 {hx('Kit Lyons')} 1 25 26\r\n".encode("ascii"))
+                      f"P 0 {hx('Cid')} 0 11 12 L 0 11 12\r\nP 5 {hx('Kit Lyons')} 1 25 26\r\n"
+                      f"P -1 {hx('Bob')} 0 7 8 L 0 7 8\r\nP -1 {hx('Bob')} 0 9 9 L 0 9 9\r\n"
+                      f"P -1 {hx('Ann')} 1 3 4\r\n".encode("ascii"))
     bob = last({k[0]: v for k, v in ln_suggest(folder).renamed.items()}["Bob"])
     lt.repair(folder, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
     for kind, magic in lf.KINDS:
         text = lf.path(folder, 1, kind).read_bytes().decode("ascii")
         assert f"Founder: {hx('Ann Hopkins')}\r\nFounder look: 1 3 4\r\n" in text
-        assert f"P 0 {hx('Cid ' + bob)} 0 11 12\r\n" in text and f"P 5 {hx('Kit Lyons')} 1 25 26\r\n" in text
+        assert f"P 0 {hx('Cid ' + bob)} 0 11 12 L 0 11 12\r\n" in text and f"P 5 {hx('Kit Lyons')} 1 25 26\r\n" in text
+        assert f"P -1 {hx('Bob ' + bob)} 0 7 8 L 0 7 8\r\nP -1 {hx('Bob')} 0 9 9 L 0 9 9\r\n" in text
+        assert f"P -1 {hx('Ann Hopkins')} 1 3 4\r\n" in text
+
+
+def test_a_departed_entry_with_no_look_and_a_namesake_is_left(tmp_path):
+    """Two slot -1 entries of one name with no look kept cannot be told apart: neither is renamed."""
+    import vf1_looks_files as lf
+    hx = lambda s: s.encode().hex().upper()                                  # noqa: E731
+    text = (f"VFP ORIGINAL LOOKS 1\r\nGame: VF1\r\nFounder: {hx('Ann')}\r\nFounder look: 1 3 4\r\n"
+            f"P -1 {hx('Bob')} 0 7 8\r\nP -1 {hx('Bob')} 0 9 9\r\n").encode("ascii")
+    departed = {("Bob", 7, 8, 0): b"Bob Lee"}
+    assert lf.rename_file(text, "VFP ORIGINAL LOOKS 1", {}, None, departed) == text
+    one = text.replace(f"P -1 {hx('Bob')} 0 9 9\r\n".encode(), b"")
+    assert lf.rename_file(one, "VFP ORIGINAL LOOKS 1", {}, None, departed) == one.replace(
+        hx("Bob").encode() + b" 0 7 8", hx("Bob Lee").encode() + b" 0 7 8")
 
 
 def test_kinds_are_a_registry_a_new_kind_drops_in(folder, monkeypatch):

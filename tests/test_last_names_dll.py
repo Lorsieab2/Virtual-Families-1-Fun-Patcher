@@ -160,6 +160,27 @@ def test_an_own_rule_follows_a_sex_change(built):
     assert w.rules_text() == rules, "changed back"
 
 
+def test_an_own_rule_follows_a_reset_to_original(built):
+    """Reset to original (vf1origlook.dll) and Change Appearance (vf1fun.dll) tell vf1last.dll (VF1Last_LookChanged)
+    after a head or body change: the person's own "person" line (the old head and body, their sex) takes the new
+    ones, so their rule keeps applying; nobody else's line changes."""
+    rules = ("VF1 LAST NAMES v1\nrule\tfather\nperson\tAnn Hopkins\t3\t4\tF\tmother\n"
+             "person\tAnn Hopkins\t3\t5\tF\tlist\nperson\tAnn Hopkins\t3\t4\tM\tvillage\n")
+    w = family(built, rules=rules)
+    v = w.villager(0)
+    w.e.w32(v + 0x2A60, 12)
+    w.e.w32(v + 0x2A64, 40)
+    w.e.write(w.record() + L.RECORD_PARENT1 + L.PEEP_HEAD, struct.pack("<ii", 12, 40))   # as SyncTreeLook does
+    told = w.e.dll_export("VF1Last_LookChanged")
+    assert w.e.call(told, (0, 3, 4)) == 1
+    assert w.rules_text() == rules.replace("\t3\t4\tF\t", "\t12\t40\tF\t")
+    assert born(w) == ["Cid Hopkins"], "her own rule (from the mother) still applies"
+    now = w.rules_text()
+    assert w.e.call(told, (0, 3, 4)) == 1 and w.rules_text() == now, "told again: no line of the old look left"
+    for src in ("vf1origlook/vf1origlook.cpp", "vf1fun/family.inc"):
+        assert '"VF1Last_LookChanged"' in (ROOT / "native" / src).read_text(encoding="utf-8"), src
+
+
 def test_disagreeing_own_rules_toss_a_coin_for_each_child(built):
     rules = ("VF1 LAST NAMES v1\nrule\tvillage\nperson\tAnn Hopkins\t3\t4\tF\tmother\n"
              "person\tBob Hunter\t7\t8\tM\tfather\n")

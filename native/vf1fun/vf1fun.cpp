@@ -527,6 +527,7 @@ static const int AppearanceRows = 50;
 static int *Head(int i) { return (int *)(Villager(i) + 0x2A60); }
 static int *Body(int i) { return (int *)(Villager(i) + 0x2A64); }
 static void SyncTreeLook(int slot);  // family.inc
+static void LastNamesLook(int slot, int oldHead, int oldBody);  // family.inc
 static void LooksPatcherChange(int slot);  // looks_page.inc
 static void ShowLooks(HWND dlg);
 static bool LooksCommand(HWND dlg, int id);
@@ -678,9 +679,11 @@ static INT_PTR CALLBACK VillagerCheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM
                 if (!VillagerPresent(i) || (who >= 0 && who != i))
                     continue;
                 LooksPatcherChange(i);   // Original Looks: the patcher's change, not the game's
+                int oldHead = *Head(i), oldBody = *Body(i);
                 *Head(i) = id == ID_VC_LOOKS ? head : GetRandom(AppearanceRows);
                 *Body(i) = id == ID_VC_LOOKS ? body : GetRandom(AppearanceRows);
                 SyncTreeLook(i);
+                LastNamesLook(i, oldHead, oldBody);
             }
             FillVillagerList(dlg);
             if (sel > 0) SendMessageW(list, LB_SETCURSEL, sel, 0);

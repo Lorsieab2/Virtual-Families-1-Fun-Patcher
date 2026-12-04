@@ -313,7 +313,7 @@ int main(int, char **argv) {
     CHECK(gStore.count == 2);
     CHECK(Flush(gStore));
     CHECK(!strcmp(FileText("Original Looks", ".dat"),
-                  "VFP ORIGINAL LOOKS 1\r\nGame: VF1\r\nFounder: 416E6E\r\nFounder look: 1 3 4\r\nP 0 416E6E 1 3 4\r\nP 1 426F62 0 7 8\r\n"));
+                  "VFP ORIGINAL LOOKS 1\r\nGame: VF1\r\nFounder: 416E6E\r\nFounder look: 1 3 4\r\nP 0 416E6E 1 3 4 L 1 3 4\r\nP 1 426F62 0 7 8 L 0 7 8\r\n"));
     // the game's own change (an outfit) is folded into the original
     *(int *)(Vill(1) + LOOKS_VILLAGER_BODY) = 9;
     Observe();
@@ -330,24 +330,42 @@ int main(int, char **argv) {
     CHECK(*(int *)(PeepAt(1) + LOOKS_PEEP_HEAD) == 7 && *(int *)(PeepAt(1) + LOOKS_PEEP_BODY) == 9);
     Observe();
     CHECK(VF1OrigLook_Get(1, &sex, &head, &body) == 1 && head == 7);
-    // death keeps the entry (slot -1), Revive takes it back
+    // death keeps the entry (slot -1) with the look they had
     Gone(1);
     Observe();
-    CHECK(gStore.count == 2 && gStore.e[1].slot == -1);
+    CHECK(gStore.count == 2 && gStore.e[1].slot == -1 && gStore.e[1].hasLook && gStore.e[1].look[1] == 7);
     CHECK(VF1OrigLook_Get(1, &sex, &head, &body) == 0);
-    Person(1, "Bob", 0, 30, 31);
+    // a baby named after them (another look) is someone else: a new entry; the departed's stays theirs
+    Person(3, "Bob", 0, 30, 31);
     Observe();
-    CHECK(gStore.count == 2 && gStore.e[1].slot == 1 && gStore.e[1].v[1] == 7);
+    CHECK(gStore.count == 3 && gStore.e[1].slot == -1 && gStore.e[2].slot == 3 && gStore.e[2].v[1] == 30);
+    Gone(3);
+    Observe();
+    // Revive brings them back as they were (the same look): that entry, of the two departed of the name
+    Person(1, "Bob", 0, 7, 9);
+    Observe();
+    CHECK(gStore.count == 3 && gStore.e[1].slot == 1 && gStore.e[1].v[1] == 7 && gStore.e[2].slot == -1);
     // Next Generation's copy: same name, head and body in another slot shares the data
-    Person(2, "Bob", 0, 30, 31);
+    Person(2, "Bob", 0, 7, 9);
     Observe();
-    CHECK(gStore.count == 3 && gStore.e[2].slot == 2 && gStore.e[2].v[1] == 7);
-    // two slot -1 entries of a name: a newcomer of that name gets a new entry (never a guess)
+    CHECK(gStore.count == 4 && gStore.e[3].slot == 2 && gStore.e[3].v[1] == 7);
+    // two slot -1 entries of a name and look: a newcomer of that name gets a new entry (never a guess)
     Gone(1); Gone(2);
     Observe();
     Person(5, "Bob", 0, 1, 2);
     Observe();
-    CHECK(gStore.count == 4 && gStore.e[3].slot == 5 && gStore.e[3].v[1] == 1);
+    CHECK(gStore.count == 5 && gStore.e[4].slot == 5 && gStore.e[4].v[1] == 1);
+    Person(6, "Bob", 0, 7, 9);
+    Observe();
+    CHECK(gStore.count == 6 && gStore.e[5].slot == 6 && gStore.e[1].slot == -1 && gStore.e[3].slot == -1);
+    Gone(6);
+    Observe();
+    // the last-seen look is kept in the file, and read back
+    CHECK(Flush(gStore));
+    CHECK(strstr(FileText("Original Looks", ".dat"), "P -1 426F62 0 7 9 L 0 7 9\r\nP -1 426F62 0 30 31 L 0 30 31\r\n"));
+    gStore.bound = false; gStore.count = 0;
+    Observe();
+    CHECK(gStore.count == 6 && gStore.e[1].hasLook && gStore.e[1].look[2] == 9 && gStore.e[4].slot == 5);
     // a sex change told by Change Sex and Gender Presentation is not folded
     CHECK(VvfpFamilyMemberSexChanged(1, 5, 0, 1) == 1);
     *(int *)(Vill(5) + LOOKS_VILLAGER_GENDER) = 1;
@@ -360,7 +378,7 @@ int main(int, char **argv) {
     gStore.bound = false; gStore.count = 0;
     *(int *)(Vill(5) + LOOKS_VILLAGER_BODY) = 44;
     Observe();
-    CHECK(gStore.count == 4 && gStore.e[3].v[2] == 2);
+    CHECK(gStore.count == 6 && gStore.e[4].v[2] == 2);
     // a rename on the Details screen (ChangeName, then the game copies the name in): the entry and the founder key
     // follow, written at once; nothing new is made and no file is set aside
     CHECK(Flush(gStore));
@@ -370,7 +388,7 @@ int main(int, char **argv) {
     SetName(Vill(0) + LOOKS_VILLAGER_NAME, "Ann Lee");
     Observe();
     CHECK(gStore.count == before && gStore.founder.n == 7);
-    CHECK(strstr(FileText("Original Looks", ".dat"), "Founder: 416E6E204C6565\r\nFounder look: 1 3 4\r\nP 0 416E6E204C6565 1 3 4\r\n"));
+    CHECK(strstr(FileText("Original Looks", ".dat"), "Founder: 416E6E204C6565\r\nFounder look: 1 3 4\r\nP 0 416E6E204C6565 1 3 4 L 1 3 4\r\n"));
     char renamedAside[MAX_PATH + 80];
     DataPath(1, "Original Looks", ".other-1.dat", renamedAside, sizeof(renamedAside));
     CHECK(!Exists(renamedAside));
@@ -540,7 +558,7 @@ int main(int, char **argv) {
     CHECK(*(int *)(Vill(1) + LOOKS_VILLAGER_HEAD) == 7 && *(int *)(Vill(1) + LOOKS_VILLAGER_BODY) == 8);
     CHECK(!strcmp(FileText("Sex Changes", ".txt"), "M\tF\tBob\r\n"));
     CHECK(!strcmp(FileText("Gender Presentation", ".dat"),
-                  "VFP GENDER PRESENTATION 1\r\nGame: VF1\r\nFounder: 416E6E\r\nFounder look: 1 3 4\r\nP 0 416E6E 1 -1\r\nP 1 426F62 0 0\r\n"));
+                  "VFP GENDER PRESENTATION 1\r\nGame: VF1\r\nFounder: 416E6E\r\nFounder look: 1 3 4\r\nP 0 416E6E 1 -1 L 1 3 4\r\nP 1 426F62 0 0 L 0 7 8\r\n"));
     // pressing again changes it back; the birth sex stays the first one
     CHECK(VF1Gender_ChangeSex(1) == 1 && *(int *)(Vill(1) + LOOKS_VILLAGER_GENDER) == 0);
     CHECK(!strcmp(FileText("Sex Changes", ".txt"), "M\tF\tBob\r\nF\tM\tBob\r\n"));

@@ -2004,6 +2004,11 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
             "  the Family Tree's ChangeName (in memory; the exe file is not changed) so each file's entry and founder",
             "  key follow the new name. Each file names its family by the founder's name and the look their Family Tree",
             "  entry records, so a new family whose founder has the same name is still another family.",
+            "- Each person's entry also keeps the look they had when last seen (\" L <sex> <head> <body>\"): a revived",
+            "  person (back as they were) takes their old entry again; a baby named after someone dead gets their own.",
+            "  Repair's \"give last names to everyone\" renames the dead's entries too (by that look). Reset to original",
+            "  tells vf1last.dll (VF1Last_LookChanged), as Change Appearance does, so a person's own last-name rule",
+            "  follows their new look; Change sex tells vf1revive.dll, so the current generation's dead stay revivable.",
         ]
     if "ChangeSexAndGender" in settings:
         lines += [

@@ -137,6 +137,9 @@ extern "C" __declspec(dllexport) int __cdecl VF1OrigLook_Reset(int slot) {
         *(int *)(peep + LOOKS_PEEP_HEAD) = head;
         *(int *)(peep + LOOKS_PEEP_BODY) = body;
     });
+    // Last Names keeps a person's own rule by name, head, body and sex: int __cdecl VF1Last_LookChanged(int slot,
+    // int oldHead, int oldBody) moves their lines to the new look (Last Names off, or an older DLL: skipped quietly).
+    if (void *last = Export(L"vf1last.dll", "VF1Last_LookChanged")) CallSafe(last, slot, oldHead, oldBody, 0);
     // Skin Tones' reset to the birth tone: VF1Skin_ToneReset(slot) (free; it writes its own "Appearance changed"
     // record), else the older VF1Skin_Reset; neither there (Skin Tones off): skipped quietly.
     if (void *skin = Export(L"vf1skin.dll", "VF1Skin_ToneReset")) ((int (__cdecl *)(int))skin)(slot);

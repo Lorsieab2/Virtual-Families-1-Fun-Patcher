@@ -791,9 +791,12 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
             if final != data:
                 out.changes.append(rename.FileChange(path, data, final))
     # Original Looks and Gender Presentation (vf1origlook / vf1gender): the renamed people's entries and the founder key
-    if own_save:
+    # (with everyone: the renamed dead's slot -1 entries too, by their kept look)
+    if own_save or everyone:
         import vf1_looks_files      # looked up at the call (the tree-repair test stands one in)
-        for path, data, final in vf1_looks_files.carry_renames(folder, slot, *own_save):
+        departed = {key: vf1_text.encode(stored) for key, stored in renames.items()} if everyone else None
+        before, after = own_save or (None, None)
+        for path, data, final in vf1_looks_files.carry_renames(folder, slot, before, after, departed, whole):
             out.changes.append(rename.FileChange(path, data, final))
     # the logs: every file of the slot's Family History
     texts = []

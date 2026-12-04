@@ -1091,6 +1091,56 @@ extern "C" __declspec(dllexport) int __cdecl VvfpFamilyMemberSexChanged(int game
     return 1;
 }
 
+static unsigned PutInt(char *out, int v) {
+    char d[12];
+    unsigned k = 0, n = 0;
+    unsigned u = v < 0 ? 0u - (unsigned)v : (unsigned)v;
+    do { d[k++] = (char)('0' + u % 10); u /= 10; } while (u);
+    if (v < 0) out[n++] = '-';
+    while (k) out[n++] = d[--k];
+    return n;
+}
+
+// Reset to original (vf1origlook.dll) set the head and body of the family member in `slot` back (they now hold the new
+// ones; the sex is theirs now). A person's own rule is found by their whole name, head, body and sex, so each of their
+// "person" lines with the old head and body takes the new ones: their rule keeps following them. Nothing else in the
+// file changes; a file that is not a Last Names file, or one that could not be read, is never touched. 1 done (or
+// nothing to change), 0 refused.
+extern "C" __declspec(dllexport) int __cdecl VF1Last_LookChanged(int slot, int oldHead, int oldBody) {
+    unsigned char *v = Villager(slot);
+    int save = CurrentSlot();
+    if (!v || !save) return 0;
+    int head = I32(v, VHead), body = I32(v, VBody), sex = I32(v, VGender);
+    if (head == oldHead && body == oldBody) return 1;
+    static char whole[WholeCap], u[4 * WholeCap];
+    Whole((const char *)(v + VName), NameField, whole);
+    if (!whole[0] || StoredToUtf8(whole, u, sizeof u) <= 0) return 0;
+    unsigned un = Len(u);
+    ReadFileFor(save);
+    if (!FileGood) return 1;
+    static char out[sizeof FileBuf + 4096];
+    unsigned m = 0, copied = 0, changed = 0;
+    const char own = sex == 1 ? 'F' : 'M';
+    EachLine([&](const char **f, unsigned *fl, unsigned c) {
+        if (c != 6 || !FieldIs(f[0], fl[0], "person") || fl[1] != un || !Same(f[1], u, un)) return;
+        int h, b;
+        if (!ToInt(f[2], fl[2], &h) || !ToInt(f[3], fl[3], &b) || h != oldHead || b != oldBody) return;
+        if (fl[4] != 1 || f[4][0] != own || m + (unsigned)(f[2] - FileBuf) - copied + 32 > sizeof out) return;
+        unsigned at = (unsigned)(f[2] - FileBuf);
+        Copy(out + m, FileBuf + copied, at - copied); m += at - copied;
+        m += PutInt(out + m, head);
+        out[m++] = '\t';
+        m += PutInt(out + m, body);
+        copied = (unsigned)(f[3] - FileBuf) + fl[3];
+        ++changed;
+    });
+    if (!changed || m + FileLen - copied > sizeof out) return 1;
+    Copy(out + m, FileBuf + copied, FileLen - copied);
+    m += FileLen - copied;
+    WriteOut(save, out, m);
+    return 1;
+}
+
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         ThisModule = instance;
