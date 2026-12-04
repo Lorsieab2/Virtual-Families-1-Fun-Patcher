@@ -377,7 +377,10 @@ def test_settings_page_has_no_height_limit(app):
 def _rows_in_view(stack):
     """The shown rows that overlap the canvas's visible area, from the canvas's own view and the rows' places."""
     canvas = stack.canvas
-    top = canvas.canvasy(0)
+    # A runner's screen can squeeze the canvas to 1 px, thinner than its own border: scrolled to the end, Tk then
+    # puts the view a few px past the scroll region (seen in CI and with a 760 px window), so nothing overlaps it.
+    # The view's top is held inside the page, as a canvas of any real height has it.
+    top = min(canvas.canvasy(0), max(0, stack.content_height - 1))
     bottom = top + max(1, canvas.winfo_height())
     in_view = []
     for row in stack.rows:
