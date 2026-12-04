@@ -231,6 +231,11 @@ Six settings change the base game on their own (plus the optional ones below):
   key, a small r only, once more than 1 hour of real time has passed since the last draw. The half-price
   grocery, the other items and prices, and outfits already bought (each keeps its picture) are unchanged; it works with the Flea Market page and Free and Guaranteed Cheats on or off; R
   does nothing on any other screen or in the Upgrades menu's Flea Market page, which lists every tray item at once.
+- **Scrollable Item Slots (like the Decorate tab)** (optional, on by default): the item tray scrolls like the VF2
+  Decorate tab and holds up to 512 items (the Decorate tab's number) plus the two gloves: drag it from an empty place or
+  turn the mouse wheel over it. A purchase with the shown places full goes into the list's first empty place. The
+  save stays the original game's (the eight places shown); the rest is kept in `vf1slots.dll`'s file beside the save
+  (Virtual Families 1 Patcher Data\Item Slots), which the slot tools carry.
 - **Behavior Label Variants** (optional): the caption under a villager varies, using the VF2 patcher's own captions,
   for TV, reading, the web, video games, board games, homework, the sandbox, the flower boxes, naps (with the
   sit-down captions), the pool, career work and private adult romantic time. At the computer, browsing the web

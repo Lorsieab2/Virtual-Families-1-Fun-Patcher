@@ -339,3 +339,40 @@ static void OutfitsAfterSave(void *state, int slot) {
 static void OutfitsReset() {
     ForgetOutfits();
 }
+
+// ---------------------------------------------------------------- Scrollable Item Slots (vf1slots.dll)
+// The owner (2026-12-04): "Add a scrollable items list (the item slots on the left) that acts like the vf2 decorate
+// tab!!! For both vf1 and 2" / "should have the same amount of slots as the decorate tab. Items are remembered in a
+// dll" / "use dlls and outside files unless necessary!!!". The feature is its own DLL, vf1slots.dll, installed beside
+// this one only while the ScrollableItemSlots setting is on (patcher/manifest.json). When it scrolls the tray it
+// moves items in and out of the eight places, so each outfit's own picture (above) must move with it: these two
+// functions are lent to it (VF1Slots_LinkOutfits). Without Fix Vanilla Game Bugs there are no pictures to move.
+static int __cdecl SlotsPictureOf(int place) {
+    if (!gOutfitFixOn || place < 0 || place >= (int)kOutfitPlaces) return -1;
+    return OutfitPicture(place, TrayPlace((unsigned)place)[0]);
+}
+
+static void __cdecl SlotsSetPicture(int place, int picture) {
+    if (!gOutfitFixOn || place < 0 || place >= (int)kOutfitPlaces) return;
+    OutfitPlace &o = gOutfits[place];
+    o.item = TrayPlace((unsigned)place)[0];
+    o.uses = TrayPlace((unsigned)place)[1];
+    o.picture = (picture >= 0 && picture < kOutfitPictures) ? picture : -1;
+}
+
+static void LoadSlotsCompanion() {
+    wchar_t path[MAX_PATH];
+    InitSettingsPath();
+    wcscpy_s(path, MAX_PATH, SettingsPath);
+    wchar_t *slash = wcsrchr(path, L'\\');
+    if (!slash) return;
+    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"vf1slots.dll");
+    HMODULE slots = LoadLibraryW(path);
+    if (!slots) return;
+    typedef int (__cdecl *StartupFn)();
+    typedef void (__cdecl *LinkFn)(int (__cdecl *)(int), void (__cdecl *)(int, int));
+    StartupFn startup = (StartupFn)GetProcAddress(slots, "VF1Slots_Startup");
+    if (!startup || !startup()) return;   // not installed: the tray is the game's own eight places
+    LinkFn link = (LinkFn)GetProcAddress(slots, "VF1Slots_LinkOutfits");
+    if (link) link(&SlotsPictureOf, &SlotsSetPicture);
+}

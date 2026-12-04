@@ -487,6 +487,19 @@
       "category": "optional"
     },
     {
+      "id": "ScrollableItemSlots",
+      "label": "Scrollable Item Slots (like the Decorate tab)",
+      "description": "The item tray on the left of the house and the store scrolls like the Virtual Families 2 Decorate tab and holds up to 512 items (the Decorate tab's number) plus the two gloves: drag it from an empty place, or turn the mouse wheel over it; nothing scrolls while an item is in the hand. With the places shown full, a purchase or an event's item goes into the list's first empty place. The save stays the original game's (it holds the places shown and still loads in the original game); the rest is kept in a file beside it, which the slot tools and Back Up Saves carry.",
+      "default": true,
+      "category": "optional",
+      "files": [
+        {
+          "source": "vf1slots.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1slots.dll"
+        }
+      ]
+    },
+    {
       "id": "TimeControls",
       "label": "Time Controls",
       "description": "Adds Time Controls to the Upgrades button's menu in the store (Time Controls: pause, speed...): a window to pause and resume the game, choose Slow, Normal or Fast (the game's own speeds, the same three the Virtual Villagers games offer) or the extra 5x and 10x, and fast-forward everyone at home by three years with Time Warp (birthdays, leaving home and old age all still happen normally). Time Warp costs the same as the store's Time Warp on the Services page ($2,000, times the Prices slider; Virtual Families 2's price); a family that cannot afford it is told so and nothing changes. With Free and Guaranteed Cheats ticked it is free. The chosen speed is never saved: a saved family always comes back at normal speed, so a family saved at 10x does not age years while the game is closed. As in the Virtual Families 2 patcher it is a patch of its own, on by default, not a cheat (it was part of Cheat Upgrades before). Unticked, the menu's Time Controls button is greyed out. **Needs no other patch.**",
