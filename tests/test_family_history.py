@@ -935,3 +935,88 @@ def test_a_short_form_is_logged_as_the_whole_name(built):
     plain = world(built)
     plain.start_family(0, "Annabella Rosa...", 1, 26)
     assert "  Name: Annabella Rosa...\r\n" in plain.history()
+
+
+# ===================================================================== Check logs automatically (vf1_close_check.py)
+PYTHON = "C:\\Python\\pythonw.exe"
+PATCHER = "C:\\Patcher\\Virtual Families 1 Fun Patcher Files"
+
+
+def close_check_world(built, automatic=1, files=(PYTHON, PATCHER + "\\vf1_close_check.py")):
+    started = []
+
+    def wire(w):
+        profile_int = w.e.imports["GetPrivateProfileIntW"]
+
+        def int_value(emu):
+            if emu.wstr(emu.arg(0)) == "CheckLogs" and emu.wstr(emu.arg(1)) == "Automatic":
+                return automatic, 16
+            return profile_int(emu)
+
+        def text_value(emu):
+            value = {"Python": PYTHON, "Patcher": PATCHER}.get(emu.wstr(emu.arg(1)), "")
+            emu.write(emu.arg(3), (value + "\0").encode("utf-16-le"))
+            return len(value), 24
+
+        def attributes(emu):
+            return (0x20 if emu.wstr(emu.arg(0)) in files else 0xFFFFFFFF), 4
+
+        def create_process(emu):
+            started.append((emu.wstr(emu.arg(0)), emu.wstr(emu.arg(1)), emu.arg(5), emu.wstr(emu.arg(7))))
+            info = emu.arg(9)
+            emu.w32(info, 0x111)
+            emu.w32(info + 4, 0x222)
+            return 1, 40
+
+        close = w.e.imports["CloseHandle"]
+        closed = []
+
+        def close_handle(emu):
+            if emu.arg(0) in (0x111, 0x222):
+                closed.append(emu.arg(0))
+                return 1, 4
+            return close(emu)
+
+        w.closed = closed
+        w.e.imports.update({
+            "CloseHandle": close_handle,
+            "GetPrivateProfileIntW": int_value, "GetPrivateProfileStringW": text_value,
+            "GetFileAttributesW": attributes, "GetCurrentProcessId": lambda emu: (4321, 0),
+            "CreateProcessW": create_process,
+        })
+    w = world(built, before_install=wire)
+    return w, started, w.e.r32(w.e.dll_export("VF1Logs_CloseCheck"))
+
+
+def test_check_logs_automatically_starts_the_close_check_once_with_the_games_process(built):
+    w, started, state = close_check_world(built)
+    assert w.installed == 1 and state == 1
+    assert len(started) == 1
+    python, line, flags, folder = started[0]
+    assert python == PYTHON and folder == PATCHER
+    assert line == (f'"{PYTHON}" "{PATCHER}\\vf1_close_check.py" --pid 4321 --exe "{L_DLL_PATH()}"')
+    assert flags == 0x08000000 | 0x00000200                 # CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
+    assert sorted(w.closed) == [0x111, 0x222]               # both handles let go: the game never waits on it
+    assert w.startup() == 1 and len(started) == 1           # a second start starts nothing
+
+
+def L_DLL_PATH():
+    from history_scenarios import DLL_PATH
+    return DLL_PATH          # the harness answers every GetModuleFileNameW with the DLL's path
+
+
+def test_check_logs_off_or_missing_python_starts_nothing(built):
+    w, started, state = close_check_world(built, automatic=0)
+    assert w.installed == 1 and not started and state == 0
+    w, started, state = close_check_world(built, files=(PATCHER + "\\vf1_close_check.py",))
+    assert w.installed == 1 and not started and state == 2
+    w, started, state = close_check_world(built, files=(PYTHON,))
+    assert w.installed == 1 and not started and state == 2
+
+
+def test_the_close_check_needs_the_log_installed(built):
+    started = []
+    from history_scenarios import HistoryWorld
+    w = HistoryWorld(built["exe"], built["dll"], setting=0,
+                     before_install=lambda w: w.e.imports.update({"CreateProcessW": lambda e: started.append(1)}))
+    assert w.installed == 0 and not started
