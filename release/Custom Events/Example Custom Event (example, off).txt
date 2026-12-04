@@ -8,6 +8,10 @@
 # Any other line (indented, or blank) carries on the Text: or Result: above it.
 #
 # Event: <title>               starts an event (at most 60 characters)
+# Kind: Popup | Email          Popup (if left out): it shows when you pick it. Email: it lands in the
+#                              family's inbox and plays when you open it.
+# Subject: / To: / From:       an e-mail's own lines (any words). Left out: the title, the family
+#                              ("The <family name> Family") and "Your Neighbors".
 # Enabled: yes | no            (yes if left out)
 # Content: F07, F23            the content filters your event touches (the patcher's Content Filters lists them)
 # Text: ...                    the first popup's words. {name} is the event's person's first name.

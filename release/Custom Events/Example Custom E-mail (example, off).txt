@@ -1,0 +1,17 @@
+# EXAMPLE FILE - an example of a custom e-mail only, and OFF ("Enabled: no").
+# The Example Custom Event file explains every line. Kind: Email puts the event in the family's inbox; it
+# plays when the e-mail is opened. Subject:, To: and From: are yours to write (any words, any language).
+
+Event: Example E-mail
+Kind: Email
+Subject: A Note From the Town Library
+From: The Town Library
+Example: yes
+Enabled: no
+Text: Hello! The library has a new reading corner, with comfy chairs and a basket of free bookmarks.
+    Everyone in the family is welcome.
+Choice: Visit the Library
+    Result: The family spends a quiet afternoon reading.
+    Happiness: +10 everyone
+Choice: Maybe Later
+    Result: (no effect)

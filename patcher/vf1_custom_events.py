@@ -23,6 +23,11 @@ with "#" is a note and is skipped.  A line that starts (indented or not) with on
 keyword line; every other line continues the text of the Text: or Result: above it (a blank line is a paragraph).
 
     Event: <title>                 starts an event (the popup's title; at most 60 characters)
+    Kind: Popup | Email            (default Popup) a popup when picked, or an e-mail that lands in the family's
+                                   inbox and plays when it is opened
+    Subject: <words>               an e-mail's subject (default: the event's title)
+    To: <words>                    who an e-mail is to (default: "The <family name> Family")
+    From: <words>                  who an e-mail is from (default: "Your Neighbors")
     Enabled: yes | no              (default yes)
     Example: yes                   marks the shipped example; it is never compiled while Enabled: no
     Content: F07, F23              the content filters the event touches (F01..F28); see FILTERS
@@ -66,7 +71,7 @@ from pathlib import Path
 FOLDER_NAME = "Custom Events"
 COMPILED_NAME = "Custom Events.dat"
 FILTERS_SECTION = "ContentFilters"
-FORMAT_LINE = "VF1CE\t1"
+FORMAT_LINE = "VF1CE\t2"
 
 # The Virtual Villagers Fun Patcher's content filters, word for word (src/vv_event_content.py FILTERS).
 FILTERS: dict[str, str] = {
@@ -141,6 +146,11 @@ SYMPTOMS = {"upset stomach": 2, "allergies": 6}   # the Power Failure's and Alle
 EFFECT_FILTERS = {"sick": ("F08",)}
 
 MAX_TITLE = 60
+MAX_HEADER = 200          # an e-mail's Subject:, To: and From: (the popup scrolls; never cut)
+KIND_POPUP, KIND_EMAIL = 1, 2   # the numbers the .dat carries (as More Events' ME_EMAIL 1 / ME_POPUP 2 are not)
+KINDS = {"popup": KIND_POPUP, "popup event": KIND_POPUP, "email": KIND_EMAIL, "e-mail": KIND_EMAIL,
+         "email event": KIND_EMAIL, "e-mail event": KIND_EMAIL}
+EMAIL_KEYS = ("subject", "to", "from")
 MAX_CHOICE = 60
 MAX_TEXT = 20000
 MAX_CHOICES = 4
@@ -153,7 +163,7 @@ MAX_FOOD = 100_000
 MAX_WEIGHT = 1000
 MAX_MESS = 15
 
-KEYWORDS = ("event", "enabled", "example", "content", "text", "page", "choice", "outcome", "result", "next", "money",
+KEYWORDS = ("event", "kind", "subject", "to", "from", "enabled", "example", "content", "text", "page", "choice", "outcome", "result", "next", "money",
             "food", "happiness", "health", "energy", "fed", "sick", "cure", "promote", "house mess", "weeds",
             "clean house", "clean yard")
 _KEY_LINE = re.compile(r"^([A-Za-z][A-Za-z ]*?)\s*:\s?(.*)$")
@@ -204,6 +214,10 @@ class CustomEvent:
     line: int = 0
     enabled: bool = True
     example: bool = False
+    kind: int = KIND_POPUP           # Kind: Popup (1) or Email (2)
+    subject: str = ""                # an e-mail's own lines (empty: the defaults)
+    to: str = ""
+    sender: str = ""
     content: list[str] = field(default_factory=list)
     pages: list[Page] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
@@ -367,6 +381,17 @@ def parse(text: str, file: str = "", more=None) -> list[CustomEvent]:
                 why = more.event_key(ev, key, value)
                 if why:
                     ev.problems.append(f"{where}: {why}")
+            elif key == "kind":
+                kind = KINDS.get(" ".join(value.lower().split()))
+                if kind is None:
+                    ev.problems.append(f"{where}: Kind: write Popup or Email")
+                else:
+                    ev.kind = kind
+            elif key in EMAIL_KEYS:
+                words = " ".join(value.split())
+                if len(words) > MAX_HEADER:
+                    ev.problems.append(f"{where}: {key.capitalize()}: is longer than {MAX_HEADER} characters")
+                setattr(ev, "sender" if key == "from" else key, words)
             elif key in ("enabled", "example"):
                 flag = _yes(value)
                 if flag is None:
@@ -481,6 +506,8 @@ def _check(ev: CustomEvent) -> None:
             for o in c.outcomes:
                 o.result = o.result.strip("\n")
     names = {p.name.lower(): i for i, p in enumerate(ev.pages)}
+    if ev.more is None and ev.kind != KIND_EMAIL and (ev.subject or ev.to or ev.sender):
+        ev.problems.append("Subject:, To: and From: are an e-mail's: add Kind: Email")
     if len(ev.pages) > MAX_PAGES:
         ev.problems.append(f"more than {MAX_PAGES} pages")
     for page in ev.pages:
@@ -633,8 +660,8 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
     """The .dat vf1fun.dll reads, and one line per event saying what happened to it.
 
     Lines (UTF-8, tab-separated, "\\n" "\\t" "\\\\" escaped):
-        VF1CE 1
-        E <title> <risky 0/1> <page count>                       an event
+        VF1CE 2
+        E <title> <risky 0/1> <page count> <kind 1 popup / 2 email> <subject> <to> <from>   an event
         P <text>                                                 its pages, in order (page 0 first)
         C <label> <outcome count>                                the page's choices ("" = one OK button)
         O <weight> <next page or -1> <effect count> <result>     a choice's outcomes
@@ -660,7 +687,8 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
             continue
         e = prepared.event
         index = {p.name.lower(): i for i, p in enumerate(e.pages)}
-        lines.append("\t".join(("E", _esc(e.title), "1" if e.risky else "0", str(len(e.pages)))))
+        lines.append("\t".join(("E", _esc(e.title), "1" if e.risky else "0", str(len(e.pages)), str(e.kind),
+                                 _esc(e.subject), _esc(e.to), _esc(e.sender))))
         labels = note_labels(e) if notes else []
         for i, p in enumerate(e.pages):
             text = p.text
@@ -675,7 +703,8 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
                     for x in o.effects:
                         lines.append("\t".join(("X", str(EFFECT_CODES[x.kind]), str(x.a), str(x.b), str(x.target))))
         count += 1
-        report.append(f"{label}: ready" + (" (asks 'at your own risk' first)" if e.risky else ""))
+        report.append(f"{label}: ready" + (" (an e-mail)" if e.kind == KIND_EMAIL else "")
+                      + (" (asks 'at your own risk' first)" if e.risky else ""))
     return ("\r\n".join(lines) + "\r\n").encode("utf-8"), report
 
 

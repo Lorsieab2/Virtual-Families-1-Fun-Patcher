@@ -70,7 +70,9 @@ struct CeEffect { int code, a, b, target; };
 struct CeOutcome { int weight, next, effectCount; wchar_t *result; CeEffect *effects; };
 struct CeChoice { wchar_t *label; int outcomeCount; CeOutcome *outcomes; };
 struct CePage { wchar_t *text; int choiceCount; CeChoice *choices; };
-struct CeEvent { wchar_t *title; bool risky; int pageCount; CePage *pages; };
+// kind: CE_KIND_POPUP, or CE_KIND_EMAIL (an e-mail in the family's inbox; its Subject/To/From, 0 or "": the defaults)
+struct CeEvent { wchar_t *title; bool risky; int pageCount; CePage *pages; int kind; wchar_t *subject, *to, *from; };
+enum { CE_KIND_POPUP = 1, CE_KIND_EMAIL = 2 };
 enum { CE_MAX_EVENTS = 200, CE_MAX_PAGES = 32, CE_MAX_CHOICES = 4, CE_MAX_OUTCOMES = 8, CE_MAX_EFFECTS = 16 };
 enum { CE_MONEY = 1, CE_FOOD, CE_FOOD_SET, CE_HAPPINESS, CE_HEALTH, CE_ENERGY, CE_FED, CE_SICK, CE_CURE, CE_PROMOTE,
        CE_HOUSE_MESS, CE_WEEDS, CE_CLEAN_HOUSE, CE_CLEAN_YARD };
@@ -85,6 +87,7 @@ static CeEvent gCustomEvents[CE_MAX_EVENTS];
 static int gCustomEventCount;
 static bool gCustomEventsLoaded;
 static int gCustomPending;                    // the custom event (1-based) to play once the store's windows close
+static int gCeEmailWaiting;                   // a custom e-mail (1-based) in the inbox, played when it is opened
 
 // A field of a compiled line, unescaped ("\n" becomes a line break the text box shows), as a new wide string.
 static wchar_t *CeText(const char *s, int n) {
@@ -141,9 +144,10 @@ static void LoadCustomEvents() {
     CloseHandle(f);
     if (!read) { free(data); return; }
     data[size] = 0;
-    char *line = data, *field[6];
-    int len[6];
+    char *line = data, *field[8];
+    int len[8];
     bool header = false;
+    int version = 0;
     CeEvent *ev = 0;
     CePage *page = 0;
     CeChoice *choice = 0;
@@ -154,12 +158,14 @@ static void LoadCustomEvents() {
         char *end = strchr(line, '\n');
         char *next = end ? end + 1 : line + strlen(line);
         if (end) { *end = 0; if (end > line && end[-1] == '\r') end[-1] = 0; }
-        int n = CeFields(line, field, len, 6);
+        int n = CeFields(line, field, len, 8);
         char kind = len[0] == 1 ? field[0][0] : 0;
         if (!header) {
-            header = n == 2 && len[0] == 5 && strncmp(field[0], "VF1CE", 5) == 0 && atoi(field[1]) == 1;
+            // version 2 (Kind: Email and its Subject / To / From); a version 1 file is read as popups
+            version = n == 2 && len[0] == 5 && strncmp(field[0], "VF1CE", 5) == 0 ? atoi(field[1]) : 0;
+            header = version == 1 || version == 2;
             if (!header) bad = true;
-        } else if (kind == 'E' && n == 4 && !pages && !choices && !outcomes && !effects
+        } else if (kind == 'E' && n == (version == 2 ? 8 : 4) && !pages && !choices && !outcomes && !effects
                    && gCustomEventCount < CE_MAX_EVENTS) {
             int count = atoi(field[3]);
             if (count < 1 || count > CE_MAX_PAGES) { bad = true; break; }
@@ -168,8 +174,12 @@ static void LoadCustomEvents() {
             ev->risky = field[2][0] == '1';
             ev->pageCount = 0;
             ev->pages = (CePage *)calloc(count, sizeof(CePage));
+            ev->kind = version == 2 && atoi(field[4]) == CE_KIND_EMAIL ? CE_KIND_EMAIL : CE_KIND_POPUP;
+            ev->subject = version == 2 ? CeText(field[5], len[5]) : 0;
+            ev->to = version == 2 ? CeText(field[6], len[6]) : 0;
+            ev->from = version == 2 ? CeText(field[7], len[7]) : 0;
             pages = count;
-            if (!ev->title || !ev->pages) bad = true;
+            if (!ev->title || !ev->pages || (version == 2 && (!ev->subject || !ev->to || !ev->from))) bad = true;
         } else if (kind == 'P' && n == 3 && ev && pages && !choices && !outcomes && !effects) {
             int count = atoi(field[2]);
             if (count < 0 || count > CE_MAX_CHOICES) { bad = true; break; }
@@ -399,25 +409,80 @@ static int CePickPerson() {
 // Pick an Event's price: free with Free and Guaranteed Cheats, else x the Prices slider (PickAnEventCost).
 static int CustomEventCost() { return PickAnEventCost(); }
 
-// After the store's windows have closed (with the game out of fullscreen): the event, page by page.
-static void PlayCustomEvent(int index) {
-    if (index < 0 || index >= gCustomEventCount) return;
-    const CeEvent &ev = gCustomEvents[index];
-    int cost = CustomEventCost();
-    MoneyAdjust(Money, (float)-cost, false);
+// A custom e-mail's head: "From:", "To:" and "Subject:" lines above its first page (a new string, or 0). Left blank,
+// To: is the family ("The <family name> Family"), From: "Your Neighbors" and the subject the event's title.
+static wchar_t *CeEmailText(const CeEvent &ev, const wchar_t *text, int person) {
+    const wchar_t *from = ev.from && ev.from[0] ? ev.from : TR(L"Your Neighbors");
+    const wchar_t *to = ev.to && ev.to[0] ? ev.to : TR(L"The {family} Family");
+    const wchar_t *subject = ev.subject && ev.subject[0] ? ev.subject : ev.title;
+    bool more = gCeMore;
+    gCeMore = true;                              // the default To:'s {family} (MeToken); the page's text is left as is
+    wchar_t *named = CeWithName(to, person);
+    gCeMore = more;
+    if (named) to = named;
+    size_t n = wcslen(TR(L"From: %ls\r\nTo: %ls\r\nSubject: %ls\r\n\r\n%ls")) + wcslen(from) + wcslen(to)
+               + wcslen(subject) + wcslen(text) + 1;
+    wchar_t *head = (wchar_t *)malloc(n * sizeof(wchar_t));
+    if (head) swprintf(head, n, TR(L"From: %ls\r\nTo: %ls\r\nSubject: %ls\r\n\r\n%ls"), from, to, subject, text);
+    free(named);
+    return head;
+}
+
+// The event, page by page (an e-mail's first page with its head, its subject as the title).
+static void PlayCustomPages(const CeEvent &ev) {
     int person = CePickPerson();
+    bool email = ev.kind == CE_KIND_EMAIL;
+    const wchar_t *title = email && ev.subject && ev.subject[0] ? ev.subject : ev.title;
     int page = 0;
     for (int steps = 0; page >= 0 && page < ev.pageCount && steps < CE_MAX_PAGES; ++steps) {
         const CePage &p = ev.pages[page];
-        int pick = CeShowPopup(ev.title, p.text, person, &p);
+        wchar_t *head = email && steps == 0 ? CeEmailText(ev, p.text, person) : 0;
+        int pick = CeShowPopup(title, head ? head : p.text, person, &p);
+        free(head);
         page = -1;
         if (pick < 0 || pick >= p.choiceCount) break;
         const CeChoice &c = p.choices[pick];
         const CeOutcome &o = c.outcomes[CeRollOutcome(c)];
         for (int k = 0; k < o.effectCount; ++k) CeApply(o.effects[k], person);
-        if (o.result[0]) CeShowPopup(ev.title, o.result, person, 0);
+        if (o.result[0]) CeShowPopup(title, o.result, person, 0);
         page = o.next;
     }
+}
+
+// The game's own e-mail queue (theGameState; family.inc has the same two): an island-event e-mail is type 1 (the
+// main scene queues it with 1 at 0x44531D and opens it through FireEmailEvent at 0x44507D, where the type is 1).
+typedef void (__thiscall *CeQueueMailFn)(void *state, int type);
+typedef bool (__thiscall *CeMailQueuedFn)(void *state, int type);
+static const CeQueueMailFn CeQueueMail = (CeQueueMailFn)0x424500;
+static const CeMailQueuedFn CeMailQueued = (CeMailQueuedFn)0x424030;
+enum { CE_EVENT_MAIL = 1 };
+
+// After the store's windows have closed (with the game out of fullscreen): a popup event plays now; an e-mail is
+// put in the family's inbox (the game's own event e-mail) and plays when the player opens it (CeOpenWaitingEmail).
+static void PlayCustomEvent(int index) {
+    if (index < 0 || index >= gCustomEventCount) return;
+    const CeEvent &ev = gCustomEvents[index];
+    int cost = CustomEventCost();
+    MoneyAdjust(Money, (float)-cost, false);
+    if (ev.kind == CE_KIND_EMAIL) {
+        gCeEmailWaiting = index + 1;
+        void *state = GameStateGet();
+        if (state && !CeMailQueued(state, CE_EVENT_MAIL)) CeQueueMail(state, CE_EVENT_MAIL);
+        Message(GameWindow(), TR(L"The e-mail is in the family's inbox. Open it to read it."));
+        return;
+    }
+    PlayCustomPages(ev);
+}
+
+// The main scene opens an event e-mail (more_events.inc's FireEmailEvent hook): true when it was the waiting custom
+// e-mail, played now; false lets the game (or More Events) choose as always.
+static bool CeOpenWaitingEmail() {
+    int index = gCeEmailWaiting - 1;
+    gCeEmailWaiting = 0;
+    if (index < 0 || index >= gCustomEventCount) return false;
+    LeaveFullscreen windowed;   // its popups are this DLL's own windows
+    PlayCustomPages(gCustomEvents[index]);
+    return true;
 }
 
 // ---- the list on the Upgrades menu
@@ -426,7 +491,11 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
     case WM_INITDIALOG: {
         HWND list = GetDlgItem(dlg, ID_CE_LIST);
         for (int i = 0; i < gCustomEventCount; ++i) {
-            int row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)gCustomEvents[i].title);
+            wchar_t label[200];       // "Email Event: <title>" / "Popup Event: <title>", as Pick an Event's lines
+            swprintf(label, 200, L"%ls: %ls", gCustomEvents[i].kind == CE_KIND_EMAIL ? TR(L"Email Event")
+                                                                                    : TR(L"Popup Event"),
+                     gCustomEvents[i].title);
+            int row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)label);
             if (row >= 0) SendMessageW(list, LB_SETITEMDATA, row, i);
         }
         SendMessageW(list, LB_SETCURSEL, 0, 0);

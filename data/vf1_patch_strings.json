@@ -113,8 +113,8 @@
    "format": false,
    "where": [
     "native/vf1fun/appearance_page.inc:241",
-    "native/vf1fun/custom_events.inc:363",
-    "native/vf1fun/custom_events.inc:483",
+    "native/vf1fun/custom_events.inc:373",
+    "native/vf1fun/custom_events.inc:552",
     "native/vf1fun/events.inc:124",
     "native/vf1fun/family_page.inc:154",
     "native/vf1fun/family_page.inc:287",
@@ -138,7 +138,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:299"
+    "native/vf1fun/custom_events.inc:309"
    ]
   },
   {
@@ -148,7 +148,72 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:357"
+    "native/vf1fun/custom_events.inc:367"
+   ]
+  },
+  {
+   "id": "vf1fun.your_neighbors",
+   "english": "Your Neighbors",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:415"
+   ]
+  },
+  {
+   "id": "vf1fun.the_family_family",
+   "english": "The {family} Family",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:416"
+   ]
+  },
+  {
+   "id": "vf1fun.from_ls_to_ls_subject_ls_ls",
+   "english": "From: %ls\r\nTo: %ls\r\nSubject: %ls\r\n\r\n%ls",
+   "room": 117,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/custom_events.inc:423",
+    "native/vf1fun/custom_events.inc:426"
+   ]
+  },
+  {
+   "id": "vf1fun.the_e_mail_is_in_the_family_s_inbox_open_it_to_read_it",
+   "english": "The e-mail is in the family's inbox. Open it to read it.",
+   "room": 168,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:471"
+   ]
+  },
+  {
+   "id": "vf1fun.email_event",
+   "english": "Email Event",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:495",
+    "native/vf1fun/events.inc:48",
+    "native/vf1fun/more_events.inc:301"
+   ]
+  },
+  {
+   "id": "vf1fun.popup_event",
+   "english": "Popup Event",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:496",
+    "native/vf1fun/events.inc:48",
+    "native/vf1fun/more_events.inc:301"
    ]
   },
   {
@@ -158,7 +223,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:435"
+    "native/vf1fun/custom_events.inc:504"
    ]
   },
   {
@@ -168,7 +233,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:438"
+    "native/vf1fun/custom_events.inc:507"
    ]
   },
   {
@@ -178,7 +243,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:453"
+    "native/vf1fun/custom_events.inc:522"
    ]
   },
   {
@@ -188,7 +253,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:457"
+    "native/vf1fun/custom_events.inc:526"
    ]
   },
   {
@@ -198,7 +263,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:462"
+    "native/vf1fun/custom_events.inc:531"
    ]
   },
   {
@@ -208,7 +273,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:463",
+    "native/vf1fun/custom_events.inc:532",
     "native/vf1fun/vf1fun.cpp:276",
     "native/vf1fun/vf1fun.cpp:279"
    ]
@@ -220,7 +285,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:479"
+    "native/vf1fun/custom_events.inc:548"
    ]
   },
   {
@@ -230,29 +295,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:482"
-   ]
-  },
-  {
-   "id": "vf1fun.email_event",
-   "english": "Email Event",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/events.inc:48",
-    "native/vf1fun/more_events.inc:300"
-   ]
-  },
-  {
-   "id": "vf1fun.popup_event",
-   "english": "Popup Event",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/events.inc:48",
-    "native/vf1fun/more_events.inc:300"
+    "native/vf1fun/custom_events.inc:551"
    ]
   },
   {
@@ -313,7 +356,7 @@
    "format": true,
    "where": [
     "native/vf1fun/events.inc:152",
-    "native/vf1fun/more_events.inc:310"
+    "native/vf1fun/more_events.inc:311"
    ]
   },
   {

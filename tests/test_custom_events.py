@@ -140,20 +140,24 @@ def test_text_is_any_language_and_escaped():
     ev = one("Event: Été\nText: Zoë\ttab \\ back\n    日本語\n")
     data, _ = ce.compile_events([ev])
     lines = data.decode("utf-8").splitlines()
-    assert lines[1] == "E\tÉté\t0\t1"
+    assert lines[1] == "E\tÉté\t0\t1\t1\t\t\t"                   # a popup: no Subject, To or From
     assert lines[2] == "P\tZoë\\ttab \\\\ back 日本語\t0"           # no Choice: and no effect
 
 
 # ===================================================================== the shipped example
 def test_the_example_file_is_an_example_and_off():
     files = sorted(EXAMPLE_DIR.glob("*.txt"))
-    assert [f.name for f in files] == ["Example Custom Event (example, off).txt"]
-    text = files[0].read_text(encoding="utf-8")
-    assert text.startswith("# EXAMPLE FILE")
+    assert [f.name for f in files] == ["Example Custom E-mail (example, off).txt",
+                                       "Example Custom Event (example, off).txt"]
+    for f in files:
+        assert f.read_text(encoding="utf-8").startswith("# EXAMPLE FILE")
     events = ce.load_folder(EXAMPLE_DIR)
-    assert len(events) == 1 and events[0].ok and events[0].example and not events[0].enabled
+    assert len(events) == 2 and all(ev.ok and ev.example and not ev.enabled for ev in events)
+    assert [ev.kind for ev in events] == [ce.KIND_EMAIL, ce.KIND_POPUP]
+    assert events[0].subject == "A Note From the Town Library" and events[0].sender == "The Town Library"
     data, report = ce.compile_events(events)
     assert data.decode().strip() == ce.FORMAT_LINE and report == [
+        "Example Custom E-mail (example, off).txt: Example E-mail: off (Enabled: no)",
         "Example Custom Event (example, off).txt: Example Event: off (Enabled: no)"]
     assert ce.default_folder() == EXAMPLE_DIR
 
@@ -291,7 +295,9 @@ int wmain(int argc, wchar_t **argv) {
     printf("%d\n", gCustomEventCount);
     for (int e = 0; e < gCustomEventCount; ++e) {
         CeEvent &v = gCustomEvents[e];
-        printf("E|"); Put(v.title); printf("|%d|%d\n", v.risky ? 1 : 0, v.pageCount);
+        printf("E|"); Put(v.title); printf("|%d|%d|%d|", v.risky ? 1 : 0, v.pageCount, v.kind);
+        Put(v.subject ? v.subject : L"-"); printf("|"); Put(v.to ? v.to : L"-"); printf("|");
+        Put(v.from ? v.from : L"-"); printf("\n");
         for (int p = 0; p < v.pageCount; ++p) {
             printf("P|"); Put(v.pages[p].text); printf("|%d\n", v.pages[p].choiceCount);
             for (int c = 0; c < v.pages[p].choiceCount; ++c) {
@@ -318,7 +324,7 @@ int wmain(int argc, wchar_t **argv) {
 def expected_dump(events: list[ce.CustomEvent]) -> str:
     out = [str(len(events))]
     for e in events:
-        out.append(f"E|{e.title}|{int(e.risky)}|{len(e.pages)}")
+        out.append(f"E|{e.title}|{int(e.risky)}|{len(e.pages)}|{e.kind}|{e.subject}|{e.to}|{e.sender}")
         index = {p.name.lower(): i for i, p in enumerate(e.pages)}
         for p in e.pages:
             out.append(f"P|{p.text.replace(chr(10), chr(13) + chr(10))}|{len(p.choices)}")
@@ -347,7 +353,10 @@ def test_the_dlls_loader_reads_back_exactly_what_the_patcher_compiled(tmp_path):
     build = subprocess.run(["cmd", "/c", str(script)], capture_output=True, text=True,
                            env=dict(os.environ, PATH=f"{installer};{os.environ.get('PATH', '')}"))
     assert build.returncode == 0, build.stdout + build.stderr
-    events = ce.parse(BRANCHING + "\nEvent: Zoë 日本語\nText: second \\ one\nChoice: Only\n", "t.txt")
+    events = ce.parse(BRANCHING + "\nEvent: Zoë 日本語\nText: second \\ one\nChoice: Only\n"
+                      "\nEvent: Mail\nKind: Email\nSubject: Ünïcode: ok\nTo: Everyone\nFrom: Me\tand you\n"
+                      "Text: hi\n", "t.txt")
+    assert [ev.kind for ev in events] == [ce.KIND_POPUP, ce.KIND_POPUP, ce.KIND_EMAIL] and all(ev.ok for ev in events)
     data, _ = ce.compile_events(events)
     (tmp_path / ce.COMPILED_NAME).write_bytes(data)
     run = subprocess.run([str(exe), str(tmp_path / "settings.ini")], capture_output=True, timeout=60)
@@ -415,3 +424,71 @@ def test_build_and_reconfigure_write_and_remove_the_compiled_file(workdir, vanil
     assert not dat.exists()
     section = vp.read_ini_section((out / vp.SETTINGS_REL).read_bytes(), "ContentFilters")
     assert section["F21"] == "1"                        # kept from the folder's own settings.ini
+
+
+# ===================================================================== Email Events (the VV maker's parity)
+def test_kind_email_and_its_own_lines():
+    ev = ce.parse("Event: A\nKind: Email\nSubject: Hello\nTo: Grandma\nFrom: The Bakery\nText: x\n", "t.txt")[0]
+    assert ev.ok and ev.kind == ce.KIND_EMAIL and (ev.subject, ev.to, ev.sender) == ("Hello", "Grandma", "The Bakery")
+    assert ce.parse("Event: A\nKind: popup event\nText: x\n", "t")[0].kind == ce.KIND_POPUP
+    assert ce.parse("Event: A\nText: x\n", "t")[0].kind == ce.KIND_POPUP              # the default
+    bad = ce.parse("Event: A\nKind: letter\nText: x\n", "t")[0]
+    assert "line 2: Kind: write Popup or Email" in bad.problems
+    popup = ce.parse("Event: A\nSubject: Hi\nText: x\n", "t")[0]
+    assert "Subject:, To: and From: are an e-mail's: add Kind: Email" in popup.problems
+    long = ce.parse("Event: A\nKind: Email\nFrom: " + "x" * 201 + "\nText: x\n", "t")[0]
+    assert any("From: is longer than 200" in p for p in long.problems)
+    data, report = ce.compile_events([ev])
+    assert data.decode().splitlines()[1] == "E\tA\t0\t1\t2\tHello\tGrandma\tThe Bakery"
+    assert report == ["t.txt: A: ready (an e-mail)"]
+
+
+def test_an_email_lands_in_the_inbox_and_plays_when_opened():
+    play = INC.split("static void PlayCustomEvent(int index) {", 1)[1].split("\n}\n", 1)[0]
+    assert "gCeEmailWaiting = index + 1;" in play
+    assert "if (state && !CeMailQueued(state, CE_EVENT_MAIL)) CeQueueMail(state, CE_EVENT_MAIL);" in play
+    assert "static const CeQueueMailFn CeQueueMail = (CeQueueMailFn)0x424500;" in INC
+    assert "static const CeMailQueuedFn CeMailQueued = (CeMailQueuedFn)0x424030;" in INC
+    assert "enum { CE_EVENT_MAIL = 1 };" in INC
+    more = (ROOT / "native" / "vf1fun" / "more_events.inc").read_text(encoding="utf-8")
+    email = more.split("static bool __fastcall MeNaturalEmail(", 1)[1].split("\n}\n", 1)[0]
+    assert email.index("CeOpenWaitingEmail()") < email.index("MeReplaceNatural(ME_EMAIL)") < email.index("FireEmailEvent(")
+    install = more.split("static void InstallMoreEvents() {", 1)[1].split("\n}\n", 1)[0]
+    assert 'if (gMoreEventsOn || SettingOn(L"CustomEvents", true)) SliderRetarget(email, 1, (void *)&MeNaturalEmail);' \
+        in install
+    assert install.index("SliderRetarget(email") < install.index("if (!gMoreEventsOn) return;") < install.index(
+        "SliderRetarget(popup")
+    head = INC.split("static wchar_t *CeEmailText(", 1)[1].split("\n}\n", 1)[0]
+    assert 'TR(L"Your Neighbors")' in head and 'TR(L"The {family} Family")' in head
+    assert 'swprintf(head, n, TR(L"From: %ls\\r\\nTo: %ls\\r\\nSubject: %ls\\r\\n\\r\\n%ls")' in head
+
+
+def test_the_vanilla_main_scene_queues_and_opens_event_mail_as_type_1():
+    """0x44531D queues the island-event e-mail with ebp (1, set at 0x444DCC); 0x44503A opens type ebp through
+    FireEmailEvent at 0x44507D: the type the DLL queues."""
+    exe = Path(os.environ.get("VF1_VANILLA_DIR", "")) / "Virtual Families.exe"
+    if not exe.is_file():
+        pytest.skip("needs VF1_VANILLA_DIR")
+    data = exe.read_bytes()
+    import struct
+    def at(va: int, n: int) -> bytes:
+        pe = struct.unpack_from("<I", data, 0x3C)[0]
+        sections = struct.unpack_from("<H", data, pe + 6)[0]
+        opt = struct.unpack_from("<H", data, pe + 20)[0]
+        base = struct.unpack_from("<I", data, pe + 52)[0]
+        for k in range(sections):
+            sec = pe + 24 + opt + 40 * k
+            vsize, vaddr, _raw_size, raw = struct.unpack_from("<IIII", data, sec + 8)
+            if vaddr <= va - base < vaddr + vsize:
+                off = raw + va - base - vaddr
+                return data[off:off + n]
+        raise AssertionError(hex(va))
+    assert at(0x444DCC, 5) == b"\xBD\x01\x00\x00\x00"              # mov ebp, 1
+    assert at(0x44531C, 6) == b"\x55\xE8" + struct.pack("<i", 0x424500 - 0x445322)   # push ebp; call QueueMail
+    assert at(0x44503A, 2) == b"\x3B\xC5"                              # cmp eax, ebp
+    assert at(0x44507D, 1) == b"\xE8"
+
+
+def test_the_in_game_list_names_each_kind():
+    proc = INC.split("static INT_PTR CALLBACK CustomEventsProc(", 1)[1].split("\n}\n", 1)[0]
+    assert 'TR(L"Email Event")' in proc and 'TR(L"Popup Event")' in proc

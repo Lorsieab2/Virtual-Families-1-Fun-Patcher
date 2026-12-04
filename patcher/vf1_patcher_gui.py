@@ -87,8 +87,10 @@ CONTENT_FILTERS_INTRO = (
     "that alone touches one is dropped. Used only while the Content Filters patch is ticked. Click Enable/Disable "
     "Patches again after changing them.")
 CUSTOM_EVENTS_INTRO = (
-    "Write your own events in plain text files (.txt) in this folder: {folder}\n\nThe example file there (off) "
-    "shows how. Every time you click Enable/Disable Patches the patcher checks each file and puts the events it "
+    "Make your own events in the Custom Events Library (below), or write them in plain text files (.txt) in "
+    "this folder: {folder}\n\nThe Library's examples and the example file there (off) show how. An event is a "
+    "Popup Event, or an Email Event that lands in the family's inbox (with your own Subject, To and From). "
+    "Every time you click Enable/Disable Patches the patcher checks each file and puts the events it "
     "accepts in the game: Upgrades button, Custom Events. Below is what it will do with each one.")
 
 
@@ -2058,10 +2060,35 @@ class VF1PatcherGUI:
                 folder.mkdir(parents=True, exist_ok=True)
                 os.startfile(str(folder))  # type: ignore[attr-defined]
 
+        def open_library() -> None:
+            """The Custom Events Library (vf1_custom_events_maker): it holds the patcher while it is open; this
+            report is checked again when it closes."""
+            import vf1_custom_events_maker as maker
+            ticked = lambda: (self.content_filters() if self.setting_vars.get("ContentFilters") is not None
+                              and self.setting_vars["ContentFilters"].get() else set())
+            notes = lambda: bool(self.setting_vars.get("ContentNotes") is not None
+                                 and self.setting_vars["ContentNotes"].get())
+            with contextlib.suppress(tk.TclError):
+                dialog.grab_release()
+            library = maker.open_library(dialog, folder, ticked, notes)
+            dialog.library = library
+
+            def closed(_event=None) -> None:
+                if _event is not None and _event.widget is not library.win:
+                    return
+                check()
+                with contextlib.suppress(tk.TclError):
+                    dialog.grab_set()
+            library.win.bind("<Destroy>", closed, add="+")
+            with contextlib.suppress(tk.TclError):
+                library.win.grab_set()
+
         check()
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
-        ttk.Button(buttons, text="Open the Custom Events Folder", command=open_folder).pack(side="left")
+        ttk.Button(buttons, text="Custom Events Library...", command=open_library).pack(side="left")
+        ttk.Button(buttons, text="Open the Custom Events Folder", command=open_folder).pack(side="left",
+                                                                                           padx=(6, 0))
         ttk.Button(buttons, text="Check Again", command=check).pack(side="left", padx=(6, 0))
         ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="right")
         dialog.bind("<Escape>", lambda _event: dialog.destroy())

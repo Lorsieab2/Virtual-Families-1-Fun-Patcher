@@ -291,7 +291,8 @@ static bool __fastcall MeNaturalPopup(void *events, void *, void *scene) {
     return FireEvent(events, scene);
 }
 static bool __fastcall MeNaturalEmail(void *events, void *, void *scene) {
-    if (MeReplaceNatural(ME_EMAIL)) return true;
+    if (CeOpenWaitingEmail()) return true;      // a custom e-mail the player put in the inbox (custom_events.inc)
+    if (gMoreEventsOn && MeReplaceNatural(ME_EMAIL)) return true;
     return FireEmailEvent(events, scene);
 }
 
@@ -320,9 +321,10 @@ static void MePlayPicked(int k) {
 // ---- install (VF1Fun_Startup, setting MoreEvents)
 static void InstallMoreEvents() {
     gMoreEventsOn = SettingOn(L"MoreEvents", false);
-    if (!gMoreEventsOn) return;
     static const SliderCall popup[] = { { 0x445353, 0xE8, 0x41B360 } };
     static const SliderCall email[] = { { 0x44507D, 0xE8, 0x41B3A0 } };
+    // the opened event e-mail: More Events' roll, and Custom Events' own e-mails (each needs the hook alone)
+    if (gMoreEventsOn || SettingOn(L"CustomEvents", true)) SliderRetarget(email, 1, (void *)&MeNaturalEmail);
+    if (!gMoreEventsOn) return;
     SliderRetarget(popup, 1, (void *)&MeNaturalPopup);
-    SliderRetarget(email, 1, (void *)&MeNaturalEmail);
 }
