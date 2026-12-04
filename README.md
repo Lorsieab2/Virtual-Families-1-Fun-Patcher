@@ -177,15 +177,15 @@ likes to play. Not recommended for new players!", then: "Get ready to backup sav
 lot. I hope you have a good understanding of the game's mechanics. You will need them to survive. -Lorsieab2, the
 Creator of the Patcher"
 
-**Difficulty Sliders** (their own blue section of the patch list, as in the Virtual Villagers Fun Patcher): ten rows,
+**Difficulty Sliders** (their own blue section of the patch list, as in the Virtual Villagers Fun Patcher): eleven rows,
 each off by default, each with a **Settings...** button beside its "?" that opens its own window with a track and a
 number box. The numbers go from 0.1x to 10x in tenths, 1x the normal game; as in the Virtual Villagers patcher the
 label reads -10 to 10 (10 is 10 times, -2 half, -10 a tenth). The bank's rate is a whole percent, 1% to 11%.
-**Difficulty: Easy / Normal / Hard** (above the sliders, with its "?") sets all ten at once and ticks the ones it moves
+**Difficulty: Easy / Normal / Hard** (above the sliders, with its "?") sets all eleven at once and ticks the ones it moves
 from 1x (or 10%); Normal is the normal game with every slider unticked; Owner's Defaults is separate. The numbers
 (`vf1_sliders.PRESETS`, the same as the Virtual Families 2 patcher's):
 Easy 0.5x prices, sickness and food eaten, 2x career progress, salary, food gained and practice success, 11% interest;
-Hard the other way (2x / 0.5x, 5% interest); age speed and event frequency 1x in both. Each slider multiplies on top of the game's own effects and the cheats and items (Health
+Hard the other way (2x / 0.5x, 5% interest); age speed, event frequency and collectible frequency 1x in all three. Each slider multiplies on top of the game's own effects and the cheats and items (Health
 Plan, Food Club, the Store Cheats' prices, the Lucky Rock, the Brokerage Account): it never replaces or blocks them.
 The game's random numbers are drawn exactly as often as in the normal game (a slider's fractions come from
 `vf1fun.dll`'s own numbers), and at 1x a slider changes nothing. The numbers are written in
@@ -203,7 +203,8 @@ The game's random numbers are drawn exactly as often as in the normal game (a sl
 | 0.1-10x Food Gained per Food Source (`FoodGainMultiplier`) | groceries (150), organics (250), the School Fund-raiser (100), the Food Club's 500 a day and its 60 top-up, the cheats' + 100 and + 10,000 food buttons (No Food, Max and Set food to stay exact) | 1x |
 | 0.1-10x Age Timer Speed (`AgeSpeedMultiplier`) | the age clock (VF1 counts growing up, pregnancy, old age, hunger, pay and the sickness checks in the same age units, so all of them follow it; time away too) | 1x |
 | 0.1-10x Skill/Career Practice Success (`PracticeSuccessMultiplier`) | each work session's success chance (56% Beginner .. 100% Master), never past always; VF1 has no other skills | 1x |
-| 0.1-10x Event and Collectible Frequency (`EventFrequencyMultiplier`) | Random Events (the wait between checks is divided) and yard collectibles (the spawn chance, on top of the Lucky Rock) | 1x |
+| 0.1-10x Event Frequency (`EventFrequencyMultiplier`) | Random Events, e-mail and popup (the wait between checks is divided) | 4x |
+| 0.1-10x Collectible Frequency (`CollectibleFrequencyMultiplier`) | yard collectibles (the spawn chance, on top of the Lucky Rock) | 1x |
 
 **Not live tested yet** -- every site is checked against the vanilla game's bytes before it is changed, and the
 arithmetic and the game's own routines with the sliders are run in the emulator (`tests/test_difficulty_sliders.py`).

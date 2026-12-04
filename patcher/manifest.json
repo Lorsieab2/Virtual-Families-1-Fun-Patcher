@@ -524,7 +524,7 @@
     {
       "id": "MoreEvents",
       "label": "More Events",
-      "description": "Adds the owner's 38 new Random Events to Virtual Families 1 (20 Email Events, letters in the inbox, and 18 Popup Events), such as The Ice Cream Truck and Lost Tooth. Their effects are kinds the game's own events have: money, food, happiness, energy, a mild sickness, a collectible, a tray item, weeds, a tidier house, the family watching TV or running to the yard. Each natural Random Event has a 30 to 50% chance (drawn each time) to be one of these instead, of the same kind; the game's own events keep their odds among themselves, and the Event and Collectible Frequency slider changes how often both come. Each needs the right family member (an adult, a child, a teen) and some need a TV, the night or two people at home; with Every Random Event Can Happen on, only TV Night's TV is still needed. Pick an Event lists them, the Family History log writes them, the Content Filters apply, and their text scrolls, never cut. Off by default; Owner's Defaults and Select All tick it. Not yet tested in a running game.",
+      "description": "Adds the owner's 38 new Random Events to Virtual Families 1 (20 Email Events, letters in the inbox, and 18 Popup Events), such as The Ice Cream Truck and Lost Tooth. Their effects are kinds the game's own events have: money, food, happiness, energy, a mild sickness, a collectible, a tray item, weeds, a tidier house, the family watching TV or running to the yard. Each natural Random Event has a 30 to 50% chance (drawn each time) to be one of these instead, of the same kind; the game's own events keep their odds among themselves, and the Event Frequency slider changes how often both come. Each needs the right family member (an adult, a child, a teen) and some need a TV, the night or two people at home; with Every Random Event Can Happen on, only TV Night's TV is still needed. Pick an Event lists them, the Family History log writes them, the Content Filters apply, and their text scrolls, never cut. Off by default; Owner's Defaults and Select All tick it. Not yet tested in a running game.",
       "default": false,
       "category": "optional"
     },
@@ -797,7 +797,7 @@
     {
       "id": "BehaviorLabelVariants",
       "label": "Behavior Label Variants",
-      "description": "Varies the caption shown for a villager's action, using the Virtual Families 2 patcher's own captions: Watching TV, Reading, Browsing the web, Playing video games, Playing a board game, Doing homework and taking an online test, the sandbox, watering the flower boxes, Taking a nap (dreams), Needs to sit down, Enjoying the patio, the pool, Taking a shower, Getting a drink, Looking for snacks, Preparing a meal, Heating up some food, Making coffee and lattes, washing and grooming at the bathroom sink, stargazing, career work at the computer, kitchen and workshop, and \"Having private adult romantic time\" for a couple that cannot conceive. Age-appropriate, as in VF2: online shopping from 13, social media, teen games and teen homework from 14, child pool games and homework for younger villagers, bath toys for children and spa days from 14, jewelry for girls and women from 14. At the computer, browsing the web and playing video games are chosen 50:50, as in VF2: a villager dropped on the computer flips a coin, and a villager choosing by itself picks the two equally often while using the computer as often as in the original game (nothing in the save is changed). Apart from that, the behaviors, their chances and career progression are not changed.",
+      "description": "Varies the caption shown for a villager's action, using the Virtual Families 2 patcher's own captions: Watching TV, Reading, Browsing the web, Playing video games, Playing a board game, Doing homework and taking an online test, the sandbox, watering the flower boxes, Taking a nap (dreams), Needs to sit down, Enjoying the patio, the pool, Taking a shower, Getting a drink, Looking for snacks, Preparing a meal, Heating up some food, Making coffee and lattes, washing and grooming at the bathroom sink, stargazing, career work at the computer, kitchen and workshop, and \"Having private adult romantic time\" for a couple that cannot conceive. Age-appropriate, as in VF2: online shopping from 13, social media, teen games and teen homework from 14, child pool games and homework for younger villagers, bath toys for children and spa days from 14, jewelry for girls and women from 14. At the computer, browsing the web and playing video games are chosen 50:50, as in VF2: a villager dropped on the computer flips a coin, and one choosing by itself picks the two equally often while using the computer as often as in the original game (nothing in the save is changed). Otherwise the behaviors, their chances and career progression are unchanged.",
       "default": true,
       "category": "optional"
     },
@@ -866,8 +866,15 @@
     },
     {
       "id": "EventFrequencyMultiplier",
-      "label": "0.1-10x Event and Collectible Frequency",
-      "description": "Random Events (e-mail and popup) and yard collectibles come this many times as often, 0.1x to 10x: the wait between Random Events (1 game hour, the first 15 game minutes after a new family) is divided by it, and the chance of a collectible appearing is multiplied by it (on top of the Lucky Rock's double). Set its number with its Settings... button; at 1x it changes nothing. Roll the Dice and the house's messes are unchanged. Owner's Defaults: 1x.",
+      "label": "0.1-10x Event Frequency",
+      "description": "Random Events (e-mail and popup) come this many times as often, 0.1x to 10x: the wait between them (1 game hour; 15 game minutes for a new family) is divided by it. Set it with its Settings... button; 1x changes nothing. Collectibles have their own slider; Roll the Dice and messes are unchanged. Owner's Defaults: 4x.",
+      "default": false,
+      "category": "sliders"
+    },
+    {
+      "id": "CollectibleFrequencyMultiplier",
+      "label": "0.1-10x Collectible Frequency",
+      "description": "Yard collectibles come this many times as often, 0.1x to 10x, on top of the Lucky Rock. Set it with Settings...; 1x changes nothing. Random Events have their own slider. Owner's Defaults: 1x.",
       "default": false,
       "category": "sliders"
     }

@@ -721,7 +721,8 @@ Scripts (kept outside the repo with the others): `t_beh.py`, `t_recs.py`, `t_rep
 
 ## 25. The Difficulty Sliders (2026-11-29)
 
-Ten patch rows, off by default and ticked by Owner's Defaults (`patcher/vf1_sliders.py`, `native/vf1fun/sliders.inc`;
+Eleven patch rows (Event and Collectible Frequency split in two by the owner, 2026-12-03), off by default and ticked by
+Owner's Defaults (`patcher/vf1_sliders.py`, `native/vf1fun/sliders.inc`;
 the page's group "Patcher: Difficulty Sliders"). Each is a number from 0.1x to 10x in tenths (the bank's rate 1% to
 11%), written to `settings.ini [Sliders]` and read by vf1fun.dll at start; at 1x a slider installs nothing. Every slider
 multiplies after the game's rules and the patcher's items and cheats (the owner: "preexisting in-game cheats should
@@ -739,7 +740,8 @@ called exactly as often as without it.
 | Food Gained per Food Source | CFoodStore::Adjust from the kitchen drop 0x446E70 and the School Fund-raiser 0x419C8A; the Food Club's 500 and its 60; the Cheat Upgrades page's + 100 and + 10,000 | VERIFIED-E |
 | Age Timer Speed | AddAge from 0x489E91 (the time used stays the game's) | VERIFIED-E |
 | Skill/Career Practice Success | the work roll at 0x48F060 (GetRandom(160)) | VERIFIED-E |
-| Event and Collectible Frequency | the collectible roll at 0x414DF9 and the four event waits (0x424362, 0x44530F, 0x445341, 0x445062) | VERIFIED-E (roll) / VERIFIED-C (waits) |
+| Event Frequency | the four event waits (0x424362, 0x44530F, 0x445341, 0x445062) | VERIFIED-C |
+| Collectible Frequency | the collectible roll at 0x414DF9 | VERIFIED-E |
 
 Food that is set, not gained, is not scaled: No Food, Max and Set food to (Cheat Upgrades), The Power Failure's choice
 A (`CFoodStore::Init` 0x422160: 50 + GetRandom(50)), the new family's food (the same Init) and loading a save. The only
