@@ -358,7 +358,7 @@ static const MeInfo gMoreEvents[ME_COUNT] = {
     { TR_N(L"Growing Out of It"), 2, 120, 280, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP53 },   // P34
     { TR_N(L"Report Card Day"), 1, -1, 380, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP54 },   // E23
     { TR_N(L"The Spelling Bee"), 2, 120, 280, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP55 },   // P35
-    { TR_N(L"Science Fair Ribbon"), 1, -1, 380, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP56 },   // E24
+    { TR_N(L"Science Fair Ribbon"), 1, -1, 380, 0x0u, 0x02000000u, { 0x00000000u }, { 0 }, 0, gMeP56 },   // E24
     { TR_N(L"The Big Game"), 2, -1, 380, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP57 },   // P36
     { TR_N(L"The School Play"), 2, 100, 280, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP58 },   // P37
     { TR_N(L"Honor Roll"), 1, 280, 380, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP59 },   // E25

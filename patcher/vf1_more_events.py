@@ -879,6 +879,7 @@ Id: E24
 Games: VF1, VF2
 Kind: Email
 Who: child or teen
+Content: F26
 Text: Subject: Science Fair Results
 
     Congratulations! (Name)'s project, "Which Snack Do Ants Like Best?", won a ribbon. The judges were impressed by

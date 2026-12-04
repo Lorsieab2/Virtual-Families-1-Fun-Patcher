@@ -3647,9 +3647,10 @@
    "english": "Subject: %ls\n\n{name} %ls.\n\n%ls",
    "room": 90,
    "drawn_by_game": false,
-   "format": false,
+   "format": true,
    "where": [
-    "native/vf1fun/more_events.inc:421"
+    "native/vf1fun/more_events.inc:424",
+    "native/vf1fun/more_events.inc:426"
    ]
   },
   {
@@ -3657,9 +3658,10 @@
    "english": "The family is thinking about a getaway: %ls.",
    "room": 132,
    "drawn_by_game": false,
-   "format": false,
+   "format": true,
    "where": [
-    "native/vf1fun/more_events.inc:443"
+    "native/vf1fun/more_events.inc:444",
+    "native/vf1fun/more_events.inc:446"
    ]
   },
   {

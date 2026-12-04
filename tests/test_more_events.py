@@ -90,6 +90,11 @@ def test_every_mixer_line_is_in_the_patch_strings():
     for glue in (me.TRIP_OFFER, me.TRIP_GO, me.TRIP_NOT_NOW):   # the code's own words are the Python's
         assert glue in src, glue
     assert 'TR(L"Subject: %ls\\n\\n{name} %ls.\\n\\n%ls")' in src
+    # the printf templates are listed as formats, so a translation's plain '%' is escaped (Codex on #135)
+    strings = json.loads((ROOT / "data" / "vf1_patch_strings.json").read_text(encoding="utf-8"))["strings"]
+    fmt = {s["english"]: s["format"] for s in strings}
+    for form in (me.TRIP_OFFER, me.TRIP_GO, me.NEWS_EMAIL):
+        assert fmt[form] is True, form
 
 
 def test_the_trip_costs_are_the_owners_table():

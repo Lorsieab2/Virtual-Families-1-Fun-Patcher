@@ -418,12 +418,12 @@ static wchar_t *MxMilestoneText(int opening, int line, int reaction, const MxLin
 
 // The Good News e-mail: its subject, the person's news, its signature.
 static wchar_t *MxNewsText(int subject, int line, int signature) {
-    const wchar_t *form = TR(L"Subject: %ls\n\n{name} %ls.\n\n%ls");
     const wchar_t *subj = Tr(gMxNewsSubjects[subject].text), *news = Tr(gMxNewsLines[line].text),
                   *sign = Tr(gMxNewsSignatures[signature].text);
-    size_t n = wcslen(form) + wcslen(subj) + wcslen(news) + wcslen(sign) + 1;
+    // the translated template goes straight to swprintf, so it is listed as a printf format (its '%' escaped)
+    size_t n = wcslen(TR(L"Subject: %ls\n\n{name} %ls.\n\n%ls")) + wcslen(subj) + wcslen(news) + wcslen(sign) + 1;
     wchar_t *s = (wchar_t *)malloc(n * sizeof(wchar_t));
-    if (s) swprintf(s, n, form, subj, news, sign);
+    if (s) swprintf(s, n, TR(L"Subject: %ls\n\n{name} %ls.\n\n%ls"), subj, news, sign);
     return s;
 }
 
@@ -440,10 +440,10 @@ static int MxShow(const wchar_t *title, wchar_t *text, int person, const CePage 
 // The trip's offer: the place, "Go on the Trip ($X)" or "Maybe Next Year" (0: go; anything else: not now).
 static int MxTripOffer(int place, int person) {
     const MxPlace &pl = gMxTripPlaces[place];
-    const wchar_t *form = TR(L"The family is thinking about a getaway: %ls."), *where = Tr(pl.name);
-    size_t n = wcslen(form) + wcslen(where) + 1;
+    const wchar_t *where = Tr(pl.name);
+    size_t n = wcslen(TR(L"The family is thinking about a getaway: %ls.")) + wcslen(where) + 1;
     wchar_t *text = (wchar_t *)malloc(n * sizeof(wchar_t));
-    if (text) swprintf(text, n, form, where);
+    if (text) swprintf(text, n, TR(L"The family is thinking about a getaway: %ls."), where);
     wchar_t go[160];
     swprintf(go, 160, TR(L"Go on the Trip ($%d)"), pl.cost);
     CeChoice choices[2] = { { go, 1, 0 }, { (wchar_t *)TR_N(L"Maybe Next Year"), 1, 0 } };
