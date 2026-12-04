@@ -355,6 +355,39 @@ def test_settings_page_stays_far_below_the_windows_coordinate_limit(app):
     assert app.settings_inner.winfo_reqheight() * 2 < 16000, app.settings_inner.winfo_reqheight()
 
 
+def test_every_settings_row_starts_with_the_red_important_line(app):
+    """The owner (2026-12-04, both Virtual Families patchers, as the Virtual Villagers Fun Patcher): every patch row
+    with a Settings... button starts its description with a red bold IMPORTANT line saying what its settings do.
+    Skin Tones' row is left to the skin tone work."""
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    with_button = set()
+    for item in app.settings_inner.winfo_children():
+        frames = [child for child in item.winfo_children() if child.winfo_class() == "TFrame"]
+        texts = [child for child in item.winfo_children() if isinstance(child, tk.Text)]
+        checks = [b.cget("text") for b in (frames[0].winfo_children() if frames else ())
+                  if b.winfo_class() == "TCheckbutton"]
+        if not checks or not texts:
+            continue
+        description = texts[0].get("1.0", "end-1c")
+        setting_id = next(s.id for s in app.settings.values() if s.label == checks[0])
+        has_button = any(b.winfo_class() == "TButton" and b.cget("text") == gui.PATCH_SETTINGS_BUTTON
+                         for b in frames[0].winfo_children())
+        if has_button:
+            with_button.add(setting_id)
+        if has_button and setting_id != gui.SKIN_TONES_ID:
+            ending = gui.SETTINGS_IMPORTANT_ENDINGS[setting_id]
+            line = f"IMPORTANT: Before patching, please check Settings beside this patch's name to {ending}."
+            assert description.startswith(line + f" {setting_id} - "), description
+            assert texts[0].tag_names("1.0") == ("important",)
+            assert texts[0].tag_cget("important", "foreground") == "#c00000"
+            assert texts[0].tag_names(f"1.0 + {len(line) + 1} chars") == ("normal",)
+        else:
+            assert not description.startswith("IMPORTANT:"), description
+    assert with_button - {gui.SKIN_TONES_ID} == set(gui.SETTINGS_IMPORTANT_ENDINGS)
+    assert len(with_button) >= 14
+
+
 def test_labels_that_are_not_laid_out_yet_do_not_freeze_the_window(app):
     """Counting wrapped lines in a text widget that has no width yet (hidden window) can take minutes."""
     app.manifest_var.set(str(MANIFEST))

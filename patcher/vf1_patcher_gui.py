@@ -74,6 +74,7 @@ SETTING_CATEGORIES = [
 # 2026-11-19: "the patches should be the focus, any auxiliary settings go in separate button-hidden menus next to the
 # respective patches"): its button beside the row's "?", and the words in the window.
 PATCH_SETTINGS_BUTTON = "Settings..."
+PATCH_ROW_BUTTON_STYLE = "PatchRow.TButton"
 SLIDER_SETTINGS_INTRO = (
     "The slider reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. Drag "
     "it or type a number in the box (0.5 and -2 both mean half). It is used only while this patch is ticked. Click "
@@ -90,6 +91,35 @@ CUSTOM_EVENTS_INTRO = (
     "Write your own events in plain text files (.txt) in this folder: {folder}\n\nThe example file there (off) "
     "shows how. Every time you click Enable/Disable Patches the patcher checks each file and puts the events it "
     "accepts in the game: Upgrades button, Custom Events. Below is what it will do with each one.")
+# The owner (2026-12-04, for both Virtual Families patchers, as the Virtual Villagers Fun Patcher): every patch row with
+# a Settings... button starts its description with a red bold line saying what its settings do. The window adds it
+# (setting_description_text) and draws a bold part that starts with "IMPORTANT:" in red. Skin Tones' row is left to the
+# skin tone work.
+SETTINGS_IMPORTANT_PREFIX = "IMPORTANT:"
+SETTINGS_IMPORTANT_COLOR = "#c00000"
+SETTINGS_IMPORTANT_TEXT = "IMPORTANT: Before patching, please check Settings beside this patch's name to {ending}."
+SETTINGS_IMPORTANT_ENDINGS = {
+    "PricesMultiplier": "set how much everything in the stores and the Upgrades menu costs",
+    "SicknessMultiplier": "set how often family members fall ill",
+    "FoodEatenMultiplier": "set how much food each meal takes",
+    "CareerProgressMultiplier": "set how fast careers progress",
+    "SalaryMultiplier": "set how much every salary pays",
+    "BankInterestRate": "set the bank's interest rate",
+    "FoodGainMultiplier": "set how much food each food source gives",
+    "AgeSpeedMultiplier": "set how fast family members age",
+    "PracticeSuccessMultiplier": "set how often skill and career practice succeeds",
+    "EventFrequencyMultiplier": "choose how often Random Events come",
+    "CollectibleFrequencyMultiplier": "choose how often yard collectibles come",
+    "ContentFilters": "choose which kinds of content to keep out",
+    "CustomEvents": "see which of your own events go in the game",
+    "SharpPicture": "choose black bars or a stretched picture on wide screens",
+}
+
+
+def settings_important_line(setting_id: str) -> str:
+    """The bold IMPORTANT line at the start of a Settings... row's description ("" for any other row)."""
+    ending = SETTINGS_IMPORTANT_ENDINGS.get(setting_id)
+    return f"**{SETTINGS_IMPORTANT_TEXT.format(ending=ending)}**" if ending else ""
 
 
 # Shown under the Experimental heading. Experimental settings default off and Select All Patches leaves them off.
@@ -264,10 +294,13 @@ def manifest_version_label(manifest: dict[str, object]) -> str:
 
 def setting_description_text(setting: patcher.PatchSetting, settings: dict[str, patcher.PatchSetting],
                              prerequisites: frozenset[str]) -> str:
-    """The grey line under a checkbox: id, default, description, then the bold dependency note."""
+    """The grey line under a checkbox: a Settings... row's IMPORTANT line, then id, default, description, then the
+    bold dependency note."""
     state = "default on" if setting.default else "default off"
     details = f"{setting.id} - {state} - {setting.description}" if setting.description else f"{setting.id} - {state}"
-    return details + patcher.requires_note(prerequisites, settings) + patcher.excludes_note(setting, settings)
+    important = settings_important_line(setting.id)
+    return (important + " " if important else "") + details + patcher.requires_note(prerequisites, settings) + \
+        patcher.excludes_note(setting, settings)
 
 
 def estimate_wrapped_lines(text: str, pixel_width: int, measure_text: object) -> int:
@@ -937,6 +970,9 @@ class VF1PatcherGUI:
         style.configure("Section.TLabelframe.Label", font=("", 10, "bold"))
         style.configure("Muted.TLabel", foreground="#555555")
         style.configure("Status.TLabel", foreground="#333333")
+        # A patch row's "?" and Settings... buttons: no padding above or below the words, so the rows stay short
+        # (the settings page's height guard, with the Settings... rows' IMPORTANT lines).
+        style.configure(PATCH_ROW_BUTTON_STYLE, padding=(2, 0))
         # Underlined, because a blue label with no underline reads as static text.
         link_font = tkfont.nametofont("TkDefaultFont").copy()
         link_font.configure(underline=True)
@@ -1233,7 +1269,7 @@ class VF1PatcherGUI:
                 for setting in category_settings:
                     var = tk.BooleanVar(value=setting.default)
                     self.setting_vars[setting.id] = var
-                    item = ttk.Frame(self.settings_inner, padding=(0, 4))
+                    item = ttk.Frame(self.settings_inner, padding=(0, 2))
                     item.grid(row=row, column=0, sticky="ew")
                     item.columnconfigure(0, weight=1)
                     head = ttk.Frame(item)
@@ -1261,6 +1297,9 @@ class VF1PatcherGUI:
                         self._load_skin_tone_preference(force=True)
                         ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_skin_tone_settings).pack(
                             side="left", padx=(6, 0))
+                    for button in head.winfo_children():
+                        if isinstance(button, ttk.Button):
+                            button.configure(style=PATCH_ROW_BUTTON_STYLE)
                     details = setting_description_text(
                         setting, settings, self.setting_prerequisites.get(setting.id, frozenset()))
                     self._markup_label(item, details).grid(row=1, column=0, sticky="ew", padx=(22, 0))
@@ -1347,8 +1386,10 @@ class VF1PatcherGUI:
         bold_font.configure(weight="bold")
         widget.tag_configure("normal", font=normal_font, foreground="#555555")
         widget.tag_configure("bold", font=bold_font, foreground="#555555")
+        widget.tag_configure("important", font=bold_font, foreground=SETTINGS_IMPORTANT_COLOR)
         for segment, bold in markup_segments(text):
-            widget.insert("end", segment, "bold" if bold else "normal")
+            tag = ("important" if segment.startswith(SETTINGS_IMPORTANT_PREFIX) else "bold") if bold else "normal"
+            widget.insert("end", segment, tag)
         widget._vf1_description_text = text  # type: ignore[attr-defined]
         widget._vf1_normal_font = normal_font  # type: ignore[attr-defined]
         widget.configure(state="disabled", cursor="arrow")
