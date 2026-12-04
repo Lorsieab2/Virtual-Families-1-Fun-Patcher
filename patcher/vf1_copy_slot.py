@@ -20,6 +20,8 @@ What a slot is (source S, target T; every file is copied with S's numbers change
       * "Last Names\\Virtual Families<n>.ldw.dat" (vf1last / vf1_last_names, Family Members Have Last Names: the
         family's rule, each person's own rule and the last names the family has used; copied as it is), and any
         "...ldw.earlier-<k>.dat" (an earlier family's, moved aside by vf1last.dll when a new family began);
+      * "Item Slots\\Virtual Families<n>.ldw.dat" and any "...ldw.unreadable-<k>.dat" / "...ldw.earlier-<k>.dat"
+        (vf1slots, Scrollable Item Slots (like the Decorate tab): the tray's list beyond the places the save holds);
     and the slot's own folder "Virtual Families 1 Patcher\\Save <S>":
       * "Logs\\Family History\\Family History <k>.txt" (vf1logs, the Family History log),
       * "Data\\Family Tree\\..." (the Family Tree Maker's .tree file and edits).
@@ -46,6 +48,8 @@ What changes in the copy, and why each copied file still matches the copied save
       else). One that described no source save is copied as it is, exactly as the source has it.
     * The Outfits files are tied to the tray and the inventory's outfit fields, not to the save's bytes or
       name (outfits.inc DecodeOutfits), and the copy keeps those fields, so they are copied as they are.
+    * The Item Slots files are tied to the tray the same way (vf1slots.cpp Decode: the eight places they were
+      written with), not to the save's bytes or name, so they are copied as they are.
     * "Slot <S>.ini" holds nothing about its slot or name; it is copied as it is.
     * The Family Tree Maker's files are named after their slot ("... - Save <S>.tree", "... Edits - Save
       <S>.json"), so they are renamed for T, and the tree file's own "slot" (and, for the family's current
@@ -116,6 +120,8 @@ _SIDECAR = re.compile(r"^Virtual Families(\d+)\.ldw(\.unreadable-\d+)?\.dat$", r
 _NAMES = re.compile(r"^Virtual Families(\d+)\.ldw\.txt$", re.IGNORECASE)    # vf1_names: the whole names
 LAST_NAMES = "Last Names"                # vf1_last_names: the family's last-name rules (Virtual Families<N>.ldw.dat)
 _LAST_NAMES = re.compile(r"^Virtual Families(\d+)\.ldw(\.earlier-\d+)?\.dat$", re.IGNORECASE)   # and earlier families
+ITEM_SLOTS = "Item Slots"               # vf1slots: Scrollable Item Slots' list (Virtual Families<N>.ldw.dat)
+_ITEM_SLOTS = re.compile(r"^Virtual Families(\d+)\.ldw(\.(?:unreadable|earlier)-\d+)?\.dat$", re.IGNORECASE)
 _COPIED = re.compile(r"^\[[^\]]*\] Family Copied (\d+)\r?$", re.MULTILINE)
 
 
@@ -235,14 +241,16 @@ def slot_files(folder: Path, slot: int) -> list[Path]:
     ini = Path(DATA) / f"Slot {slot}.ini"
     if (folder / ini).is_file():
         out.append(ini)
-    for sub in ("Children", "Revive", "Skin Tones", "Outfits", vf1_names.FOLDER, LAST_NAMES):
+    for sub in ("Children", "Revive", "Skin Tones", "Outfits", vf1_names.FOLDER, LAST_NAMES, ITEM_SLOTS):
         where = folder / DATA / sub
         try:
             entries = sorted(where.iterdir(), key=lambda p: p.name.casefold())
         except OSError:
             entries = []
         for entry in entries:
-            match = (_NAMES if sub == vf1_names.FOLDER else _LAST_NAMES if sub == LAST_NAMES else _SIDECAR).match(entry.name)
+            pattern = (_NAMES if sub == vf1_names.FOLDER else _LAST_NAMES if sub == LAST_NAMES
+                       else _ITEM_SLOTS if sub == ITEM_SLOTS else _SIDECAR)
+            match = pattern.match(entry.name)
             if match and entry.is_file() and int(match.group(1)) in _numbers(slot):
                 out.append(Path(DATA) / sub / entry.name)
     root = slot_root(folder, slot)

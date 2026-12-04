@@ -253,7 +253,7 @@ def test_every_named_setting_is_the_manifests_label_and_default():
 def test_every_patcher_line_names_its_setting_and_is_verified():
     named = [f"({gm.setting(k)}" for k in gm.PATCH_SETTINGS] + [f"; {gm.setting('SpecialUpgrades')})"]
     lines = patched()
-    assert len(lines) == 97                           # 80, the eleven Difficulty Sliders, Every Random Event Can Happen, More Events (2), Skin Tones,
+    assert len(lines) == 99                           # 80, the eleven Difficulty Sliders, Every Random Event Can Happen, More Events (2), Skin Tones, Scrollable Item Slots (2),
                                                       # Change Sex and Gender Presentation, Original Looks
     for fact in lines:
         assert fact.text.startswith(gm.PATCHER_PREFIX), fact.text
