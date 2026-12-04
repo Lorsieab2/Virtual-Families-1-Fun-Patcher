@@ -419,9 +419,18 @@
     {
       "ids": ["EventFrequencyMultiplier"],
       "guide": [
-        "Makes Random Events (e-mails and popups) and yard collectibles come more often (or less often).",
+        "Makes Random Events (e-mails and popups) come more often (or less often).",
         "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
-        "It works on top of the Lucky Rock. Roll the Dice and the house's messes stay the same.",
+        "Yard collectibles have their own slider, Collectible Frequency. Roll the Dice and the house's messes stay the same.",
+        "Off unless ticked. Owner's Defaults ticks it at 4."
+      ]
+    },
+    {
+      "ids": ["CollectibleFrequencyMultiplier"],
+      "guide": [
+        "Makes yard collectibles appear more often (or less often).",
+        "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
+        "It works on top of the Lucky Rock. Random Events have their own slider, Event Frequency.",
         "Off unless ticked. Owner's Defaults ticks it at 1, the normal game."
       ]
     },
@@ -517,7 +526,7 @@
         "Get ready to backup saves and double-collect collectibles a lot. I hope you have a good understanding of the game's mechanics. You will need them to survive. -Lorsieab2, the Creator of the Patcher",
         "Ticks the patcher owner's own choice: every patch except Up to 28 Children and Use Unicode Font (Render Unicode with In-Game Fonts is ticked instead).",
         "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats, so every cheat is on and every paid item is free.",
-        "It ticks every Difficulty Slider too: 2x prices, sickness and food eaten, half salaries, a 1% bank rate, the rest 1x. Learning Skills Never Fails stays off.",
+        "It ticks every Difficulty Slider too: 2x prices, sickness and food eaten, half salaries, a 1% bank rate, Random Events 4x as often, the rest 1x. Learning Skills Never Fails stays off.",
         "Click Enable/Disable Patches afterwards to apply it."
       ],
       "warning": "This setting modifies the game to be generally harder, more expanded and different from the vanilla games. AKA: the preferred way the patcher creator likes to play. Not recommended for new players!"
@@ -764,7 +773,7 @@
       "section": "Patching",
       "title": "Difficulty: Easy, Normal, Hard",
       "guide": [
-        "Sets all ten Difficulty Sliders at once. Easy: cheaper prices, less sickness, less food eaten, more pay and more food. Hard: the other way round.",
+        "Sets all eleven Difficulty Sliders at once. Easy: cheaper prices, less sickness, less food eaten, more pay and more food. Hard: the other way round.",
         "Normal is the normal game: every slider back to 1 (the bank to the game's own 10%) and every slider row unticked.",
         "A slider row is ticked when the level moves its number, and unticked when it leaves it at 1. Open a row's Settings... to see or change its number.",
         "Owner's Defaults is separate: these buttons never change it, and it never changes them.",

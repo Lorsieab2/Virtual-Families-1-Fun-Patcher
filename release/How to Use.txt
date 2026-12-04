@@ -336,7 +336,8 @@ How to patch
                            (Render Unicode with In-Game Fonts is on), with
                            every Difficulty Slider ticked: 2x Prices, 2x
                            Sickness Speed, 2x Food Eaten, 0.5x Salary
-                           Payouts, a 1% Bank Interest Rate, the rest 1x.
+                           Payouts, a 1% Bank Interest Rate, 4x Event
+                           Frequency, the rest 1x.
                            In the patcher window its "?" says, in red and
                            bold:
                            This setting modifies the game to be generally
@@ -353,7 +354,7 @@ How to patch
    Patch Selection Settings... opens a list of every patch with a search
    box: tick the ones you want and press Tick These or Untick These.
 
-   Difficulty Sliders (their own blue section): ten rows, each off unless
+   Difficulty Sliders (their own blue section): eleven rows, each off unless
    ticked. Each has a Settings... button beside its "?": move the slider or
    type a number in the box. The label reads -10 to 10: 10 is 10 times, -2
    half, -10 a tenth, 1 the normal game (0.1x to 10x). The bank's rate is
@@ -373,8 +374,8 @@ How to patch
      0.1-10x Age Timer Speed              the age clock (and all it drives)
      0.1-10x Skill/Career Practice        how often a day at work succeeds
        Success
-     0.1-10x Event and Collectible        Random Events and yard
-       Frequency                          collectibles
+     0.1-10x Event Frequency              Random Events (e-mail and popup)
+     0.1-10x Collectible Frequency        yard collectibles
 
 8. Optional but recommended: click Dry Run (Validate Only).
    Dry Run validates that the patcher's working. It does not actually
