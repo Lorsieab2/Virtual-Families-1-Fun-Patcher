@@ -44,6 +44,17 @@ The owner's decisions (2026-11-30), for the (PREVIEW) release:
    none). `tools/vf1_skin_masks.py --soft` writes such a mask from a workbench mask's alpha. VV raised its sheet
    maker's version so patched games remake cached sheets; VF1 keeps no sheet on disk (its toned rows live in memory
    for the session), so there is nothing to remake.
+8. **Porcelain (owner, 2026-12-04, as the Virtual Villagers patcher's #910, commit 57c45ccb4):** Porcelain's lit
+   skin is `#fbe3d7`, shaded like every other tone, and its shadows take the pink of the earlier Porcelain `#f2cfcf`:
+   `SHADOW_TINT = {"Porcelain": "#f2cfcf"}` in `vf1_skin_art.py` blends the chroma and hue toward the tint's by the
+   pixel's shadow depth (0 on the lit half, 1 at the row's darkest); lightness is untouched. The DLL does the same
+   (`skin_tables.h` carries each tone's hue, a tint flag, the tint's chroma and the hue turn, from
+   `tools/vf1_skin_tables.py`).
+9. **The newest masks everywhere (owner, 2026-12-04: "Use the newest masks for everything even picture studio"):**
+   there is one mask set, `patcher/payload/SkinMasks`, and every toned picture reads it: the DLL (installed from the
+   payload), the Skin Tones preview, the house and Picture Studio people pictures (`vf1_people_pictures`). There are
+   no painted per-tone layers in VF1; every tone is made from the mask. The masks are fixed from the owner's
+   descriptions (`docs/skin-tones/fixing-masks-from-descriptions.md`).
 
 ## What the player sees
 
