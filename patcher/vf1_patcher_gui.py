@@ -23,6 +23,7 @@ import tkinter as tk
 import traceback
 import webbrowser
 from argparse import Namespace
+from dataclasses import dataclass
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 from tkinter import font as tkfont
@@ -717,6 +718,98 @@ WAIT_POLL_SECONDS = 0.03
 GRAB_TIMEOUT_SECONDS = 2.0
 
 
+SETTINGS_ROW_MAX_HEIGHT = 4000  # px: the tallest one row may be, far below Windows' 32,767 px window limit
+
+
+@dataclass
+class SettingsRow:
+    """One row of the Patch Settings page: a category heading, a warning, the difficulty presets line or a patch
+    (``setting_id`` set). ``category`` is the category key, so a search box can filter rows by setting or category."""
+    widget: tk.Widget
+    item: int
+    kind: str
+    setting_id: str | None = None
+    category: str | None = None
+    pady: tuple[int, int] = (0, 0)
+    stretch: bool = True
+    visible: bool = True
+
+
+class SettingsRowStack:
+    """The Patch Settings page with no height limit: every row is its own small window on the canvas, stacked top to
+    bottom by its own height, instead of one frame holding every row. A Tk frame (a Windows window) taller than
+    32,767 px paints blank, so one frame for every row put a ceiling on how many patches the page could hold; the
+    canvas's own coordinates have no such ceiling, and Tk maps only the rows in view (each row is a few hundred px at
+    most), so any number of rows fits. ``set_filter`` hides rows that do not match without rebuilding them."""
+
+    def __init__(self, canvas: tk.Canvas) -> None:
+        self.canvas = canvas
+        self.rows: list[SettingsRow] = []
+        self.width = 1
+        self._pending: str | None = None
+        self.content_height = 0
+
+    def add(self, widget: tk.Widget, *, kind: str = "row", setting_id: str | None = None,
+            category: str | None = None, pady: tuple[int, int] = (0, 0), stretch: bool = True) -> SettingsRow:
+        item = self.canvas.create_window(0, 0, window=widget, anchor="nw")
+        if stretch:
+            self.canvas.itemconfigure(item, width=self.width)
+        row = SettingsRow(widget, item, kind, setting_id, category, pady, stretch)
+        self.rows.append(row)
+        widget.bind("<Configure>", lambda _event: self.schedule_layout(), add="+")
+        self.schedule_layout()
+        return row
+
+    def clear(self) -> None:
+        for row in self.rows:
+            self.canvas.delete(row.item)
+            with contextlib.suppress(tk.TclError):
+                row.widget.destroy()
+        self.rows = []
+        self.layout()
+        self.canvas.yview_moveto(0)
+
+    def set_width(self, width: int) -> None:
+        self.width = max(1, int(width))
+        for row in self.rows:
+            if row.stretch:
+                self.canvas.itemconfigure(row.item, width=self.width)
+        self.schedule_layout()
+
+    def set_filter(self, keep=None) -> None:
+        """Show only the rows ``keep(row)`` accepts (None shows every row)."""
+        for row in self.rows:
+            row.visible = True if keep is None else bool(keep(row))
+        self.layout()
+        self.canvas.yview_moveto(0)
+
+    def schedule_layout(self) -> None:
+        if self._pending is None:
+            with contextlib.suppress(tk.TclError):
+                self._pending = self.canvas.after_idle(self.layout)
+
+    def layout(self) -> None:
+        self._pending = None
+        try:
+            if not self.canvas.winfo_exists():
+                return
+        except tk.TclError:
+            return
+        y = 0
+        for row in self.rows:
+            if not row.visible:
+                self.canvas.itemconfigure(row.item, state="hidden")
+                continue
+            y += row.pady[0]
+            self.canvas.itemconfigure(row.item, state="normal")
+            self.canvas.coords(row.item, 0, y)
+            with contextlib.suppress(tk.TclError):
+                y += row.widget.winfo_reqheight()
+            y += row.pady[1]
+        self.content_height = y
+        self.canvas.configure(scrollregion=(0, 0, self.width, max(1, y)))
+
+
 class WaitWindow(tk.Toplevel):
     """A modal wait popup with a moving progress bar.
 
@@ -1082,14 +1175,19 @@ class VF1PatcherGUI:
         self.settings_canvas.grid(row=0, column=0, sticky="nsew")
         scrollbar.grid(row=0, column=1, sticky="ns")
 
-        self.settings_inner = ttk.Frame(self.settings_canvas)
-        self.settings_inner.columnconfigure(0, weight=1)
-        self.settings_window = self.settings_canvas.create_window((0, 0), window=self.settings_inner, anchor="nw")
-        self.settings_inner.bind(
-            "<Configure>",
-            lambda event: self.settings_canvas.configure(scrollregion=self.settings_canvas.bbox("all")),
-        )
+        # No single frame holds the rows (a frame taller than 32,767 px paints blank): each row is its own small
+        # window on the canvas, so the page holds any number of patches. The rows are the canvas's own children.
+        self.settings_inner = self.settings_canvas
+        self.settings_rows = SettingsRowStack(self.settings_canvas)
         self.settings_canvas.bind("<Configure>", self._on_settings_canvas_configure)
+        self.settings_canvas.configure(takefocus=1, yscrollincrement=20)
+        self.settings_canvas.bind("<MouseWheel>", self._scroll_settings_canvas)
+        self.settings_canvas.bind("<Button-1>", lambda _event: self.settings_canvas.focus_set(), add="+")
+        for key, amount, what in (("<Up>", -1, "units"), ("<Down>", 1, "units"), ("<Prior>", -1, "pages"),
+                                  ("<Next>", 1, "pages")):
+            self.settings_canvas.bind(key, lambda _event, n=amount, w=what: self._key_scroll_settings(n, w))
+        self.settings_canvas.bind("<Home>", lambda _event: self._key_scroll_settings(0, "top"))
+        self.settings_canvas.bind("<End>", lambda _event: self._key_scroll_settings(0, "bottom"))
         self._render_settings_placeholder("Load a manifest to see toggleable patch settings.")
         return frame
 
@@ -1247,30 +1345,29 @@ class VF1PatcherGUI:
         self.setting_prerequisites = setting_closure_maps(settings)
         inner = str(self.settings_inner)
         self.busy_controls = [control for control in self.busy_controls if not str(control).startswith(inner + ".")]
-        for child in self.settings_inner.winfo_children():
-            child.destroy()
+        self._clear_settings_rows()
 
         if not settings:
             self._render_settings_placeholder("This manifest does not declare toggleable settings.")
         else:
             row = 0
             for _key, label, color, category_settings in categorized_settings(settings):
-                self._category_header(self.settings_inner, label, color).grid(row=row, column=0, sticky="ew", pady=(8 if row else 0, 4))
+                self._add_settings_row(self._category_header(self.settings_inner, label, color), kind="heading",
+                                       category=_key, pady=(8 if row else 0, 4))
                 row += 1
                 if _key == patcher.EXPERIMENTAL_CATEGORY:
-                    self._markup_label(self.settings_inner, f"**{EXPERIMENTAL_WARNING}**").grid(
-                        row=row, column=0, sticky="ew", pady=(0, 4))
+                    self._add_settings_row(self._markup_label(self.settings_inner, f"**{EXPERIMENTAL_WARNING}**"),
+                                           kind="warning", category=_key, pady=(0, 4))
                     row += 1
                 if _key == sliders.CATEGORY:
                     # The Difficulty presets, under the Difficulty Sliders' heading, above the first slider row.
-                    self._difficulty_presets_line(self.settings_inner).grid(row=row, column=0, sticky="w",
-                                                                            pady=(0, 4))
+                    self._add_settings_row(self._difficulty_presets_line(self.settings_inner), kind="presets",
+                                           category=_key, pady=(0, 4), stretch=False)
                     row += 1
                 for setting in category_settings:
                     var = tk.BooleanVar(value=setting.default)
                     self.setting_vars[setting.id] = var
                     item = ttk.Frame(self.settings_inner, padding=(0, 2))
-                    item.grid(row=row, column=0, sticky="ew")
                     item.columnconfigure(0, weight=1)
                     head = ttk.Frame(item)
                     head.grid(row=0, column=0, sticky="w")
@@ -1303,6 +1400,7 @@ class VF1PatcherGUI:
                     details = setting_description_text(
                         setting, settings, self.setting_prerequisites.get(setting.id, frozenset()))
                     self._markup_label(item, details).grid(row=1, column=0, sticky="ew", padx=(22, 0))
+                    self._add_settings_row(item, kind="setting", setting_id=setting.id, category=_key)
                     row += 1
             for setting_id, var in self.setting_vars.items():
                 var.trace_add("write", lambda *_args, setting_id=setting_id: self._on_setting_toggled(setting_id))
@@ -1374,8 +1472,30 @@ class VF1PatcherGUI:
         value = self.skin_tone_preference_var.get()
         return SKIN_TONE_PREFERENCES.index(value) if value in SKIN_TONE_PREFERENCES else 0
 
+    def _add_settings_row(self, widget: tk.Widget, *, kind: str = "row", setting_id: str | None = None,
+                          category: str | None = None, pady: tuple[int, int] = (0, 0),
+                          stretch: bool = True) -> SettingsRow:
+        """Put one row on the Patch Settings page; the mouse wheel over any part of it scrolls the page."""
+        pending = [widget]
+        while pending:
+            child = pending.pop()
+            if child.bind("<MouseWheel>") == "":
+                child.bind("<MouseWheel>", self._scroll_settings_canvas)
+            pending.extend(child.winfo_children())
+        return self.settings_rows.add(widget, kind=kind, setting_id=setting_id, category=category, pady=pady,
+                                      stretch=stretch)
+
+    def _key_scroll_settings(self, amount: int, what: str) -> str:
+        if what == "top":
+            self.settings_canvas.yview_moveto(0)
+        elif what == "bottom":
+            self.settings_canvas.yview_moveto(1)
+        else:
+            self.settings_canvas.yview_scroll(amount, what)
+        return "break"
+
     def _on_settings_canvas_configure(self, event: tk.Event) -> None:
-        self.settings_canvas.itemconfigure(self.settings_window, width=event.width)
+        self.settings_rows.set_width(event.width)
         self.root.after_idle(self._resize_all_markup_labels)
 
     def _markup_label(self, parent: tk.Widget, text: str) -> tk.Text:
@@ -1414,9 +1534,12 @@ class VF1PatcherGUI:
         text = getattr(widget, "_vf1_description_text", "")
         normal_font = getattr(widget, "_vf1_normal_font", tkfont.nametofont("TkDefaultFont"))
         width = widget.winfo_width() - 4
-        laid_out = width >= 80
+        # A row out of view is unmapped, so its width is stale: estimate it from the page width until it shows.
+        laid_out = width >= 80 and bool(widget.winfo_viewable())
         if not laid_out:
-            width = max(80, self.settings_canvas.winfo_width() - 60)
+            # (before the page is first shown it has no width yet: the description's own requested width)
+            page = self.settings_canvas.winfo_width()
+            width = max(80, page - 60 if page > 100 else widget.winfo_reqwidth())
         display_lines = estimate_wrapped_lines(text, width, normal_font.measure)
         if laid_out:
             # Asking Tk to count wrapped lines in a text that is not laid out yet (a 1-pixel-wide, hidden or
@@ -1431,7 +1554,7 @@ class VF1PatcherGUI:
         height = max(1, display_lines)
         if int(widget.cget("height")) != height:
             widget.configure(height=height)
-            self.settings_canvas.configure(scrollregion=self.settings_canvas.bbox("all"))
+            self.settings_rows.schedule_layout()
 
     def _resize_all_markup_labels(self) -> None:
         for widget in list(self.description_widgets):
@@ -1447,9 +1570,14 @@ class VF1PatcherGUI:
         return "break"
 
     def _render_settings_placeholder(self, text: str) -> None:
+        self._clear_settings_rows()
+        self._add_settings_row(ttk.Label(self.settings_inner, text=text, style="Muted.TLabel", padding=(0, 8)),
+                               kind="placeholder", stretch=False)
+
+    def _clear_settings_rows(self) -> None:
+        self.settings_rows.clear()
         for child in self.settings_inner.winfo_children():
             child.destroy()
-        ttk.Label(self.settings_inner, text=text, style="Muted.TLabel", padding=(0, 8)).grid(row=0, column=0, sticky="w")
 
     def select_default_settings(self) -> None:
         """Default Patches: exactly the manifest's defaults, what a fresh install starts with."""
