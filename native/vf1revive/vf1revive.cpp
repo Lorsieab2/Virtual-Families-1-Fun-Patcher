@@ -1096,6 +1096,24 @@ static int Revive(unsigned i, int *how) {
     return slot;
 }
 
+// ---- for Change Sex and Gender Presentation (vf1gender.dll): the family member in `slot` changed sex (game 1 = Virtual
+// Families 1). A grown-up they came back as (STATE_REVIVED in that slot, the same name and the old sex) keeps being
+// told apart as revived (RevivedGrownUp matches the sex): their snapshot takes the new sex. The entries changed.
+extern "C" __declspec(dllexport) int __cdecl VvfpFamilyMemberSexChanged(int game, int slot, int oldSex, int newSex) {
+    const unsigned char *v = Villager(slot);
+    if (game != 1 || !v) return 0;
+    int changed = 0;
+    for (unsigned i = 0; i < EntryCount; ++i) {
+        unsigned char *e = Entries[i];
+        if (I32(e, E_STATE) != STATE_REVIVED || I32(e, E_REVIVED_SLOT) != slot || I32(e, E_BIO + BIO_SEX) != oldSex
+            || !NameEquals((const char *)(v + REV_VILLAGER_NAME), (const char *)(e + E_BIO + BIO_NAME)))
+            continue;
+        W32(e, E_BIO + BIO_SEX, newSex);
+        ++changed;
+    }
+    return changed;
+}
+
 // ---- for vf1fun's Family page
 extern "C" __declspec(dllexport) int __cdecl VF1Revive_Count() { return (int)EntryCount; }
 

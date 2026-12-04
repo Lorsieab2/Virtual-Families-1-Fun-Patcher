@@ -1099,6 +1099,33 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_Event(int kind, int who, i
     }
 }
 
+// ---- for Change Sex and Gender Presentation (vf1gender.dll) and Original Looks (vf1origlook.dll): a family member's
+// look or sex was changed by Change sex or Reset to original ("Appearance changed", the Virtual Villagers patcher's
+// record with its "Old sex" / "New sex" lines; the Virtual Families 2 patcher's B200History_AppearanceChanged writes
+// the same lines). `how` is "Change sex" or "Reset to original".
+extern "C" __declspec(dllexport) void __cdecl VF1Logs_AppearanceChanged(int who, int oldHead, int oldBody, int newHead,
+                                                                        int newBody, int oldSex, int newSex,
+                                                                        const char *how) {
+    if (!VF1Logs_Status.installed || gInLoad || !how) return;
+    int slot = CurrentSlot();
+    if (!slot) return;
+    Person p;
+    Capture(Villager(who), p);
+    if (p.slot < 0) return;
+    Text t;
+    t.Init(Body, sizeof(Body));
+    t.S("  Name: ").Name(p.name, LOGS_VILLAGER_NAME_LEN).NL();
+    t.S("  Old head: ").I(oldHead).NL();
+    t.S("  Old body: ").I(oldBody).NL();
+    t.S("  New head: ").I(newHead).NL();
+    t.S("  New body: ").I(newBody).NL();
+    t.S("  Old sex: ").S(SexWord(oldSex)).NL();
+    t.S("  New sex: ").S(SexWord(newSex)).NL();
+    Field(t, "  ", "How", how);
+    Generation(t, Generations());
+    Write(slot, "Appearance changed", Body);
+}
+
 // ================================================================ an existing family's first log
 // What the save's Family Tree holds, once, when the slot's log has no records yet: one record per generation, its
 // parents, its children (a slot of -1: "Died: yes") and the newest generation's current spouse. Nothing the tree

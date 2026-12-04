@@ -1894,6 +1894,24 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
             "  Family Statistics.dat (which family they belong to). A new family's old files are kept there as",
             "  \"Family Statistics.previous-family-<n>...\" (or \".unreadable-<n>...\" for a state file it could not read).",
         ]
+    if "OriginalLooks" in settings:
+        lines += [
+            f"- Only while {settings['OriginalLooks'].label} is on (vf1origlook.dll), beside the saves:",
+            "  Virtual Families 1 Patcher\\Save <N>\\Data\\Original Looks\\Original Looks - Save <N>.dat (each family",
+            "  member's first-seen sex, head and body; plain text, through a temporary file). A file of another family is",
+            "  moved aside as \"... .other-<k>.dat\", never deleted. Reset to original writes the person's head and body,",
+            "  and their own entries in the current generation's Family Tree, in the running game only.",
+        ]
+    if "ChangeSexAndGender" in settings:
+        lines += [
+            f"- Only while {settings['ChangeSexAndGender'].label} is on (vf1gender.dll), beside the saves:",
+            "  Virtual Families 1 Patcher\\Save <N>\\Data\\Gender Presentation\\Gender Presentation - Save <N>.dat (the",
+            "  birth sex and the presentation of each family member who has either) and ...\\Data\\Sex Changes\\Sex Changes",
+            "  - Save <N>.txt (one line per change, only ever added to). Change sex writes the person's sex and their own",
+            "  entries in the current generation's Family Tree, in the running game only; the game saves them as usual.",
+            "  Gender presentation changes three compares in the running game's drawing code (the exe file is not",
+            "  changed).",
+        ]
     lines += [
         "",
         "Shipped beside the patcher, never copied into the game",

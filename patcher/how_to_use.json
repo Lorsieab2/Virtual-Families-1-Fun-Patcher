@@ -292,6 +292,25 @@
       ]
     },
     {
+      "ids": ["ChangeSexAndGender"],
+      "guide": [
+        "Adds Change sex... and Gender presentation: use the other sex's look to Upgrades, Villager Cheats, for the family member picked there (needs Cheat Upgrades). Free.",
+        "Change sex asks Yes / No first, then changes the sex the game keeps; press it again to change it back. They are drawn with the other sex's hairstyles and outfits.",
+        "The name, skills, career, marriage and parents stay. A pregnant family member stays pregnant. Babies follow the game's own rule: one female and one male.",
+        "Gender presentation only changes how they are drawn; the sex the game keeps stays as it is.",
+        "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game, so back up your saves first."
+      ]
+    },
+    {
+      "ids": ["OriginalLooks"],
+      "guide": [
+        "Keeps each family member's original look (sex, head and body; not the skin tone) from the first time the patcher sees them.",
+        "Reset to original in Upgrades, Villager Cheats (needs Cheat Upgrades) puts them back to it, turns gender presentation off and changes the sex back if needed. It asks Yes / No first. Free.",
+        "With Skin Tones on, the skin tone goes back to the birth tone too. A look the game itself gives them counts as their own and is kept.",
+        "The originals are kept in a small file in the save slot's own folder, which Copy, Move and Delete Player Slot and Back Up Saves carry. On by default. Not yet tested in a running game."
+      ]
+    },
+    {
       "ids": ["SharpPicture"],
       "guide": [
         "Makes the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky or blurred. No art is replaced.",

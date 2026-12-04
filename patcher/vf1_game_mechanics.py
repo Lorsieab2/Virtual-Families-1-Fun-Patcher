@@ -140,6 +140,8 @@ PATCH_SETTINGS = {
     "EventFrequencyMultiplier": ("0.1-10x Event Frequency", False),
     "CollectibleFrequencyMultiplier": ("0.1-10x Collectible Frequency", False),
     "MoreEvents": ("More Events", False),
+    "ChangeSexAndGender": ("Change Sex and Gender Presentation", False),
+    "OriginalLooks": ("Original Looks", True),
 }
 # The Upgrades menu's own page titles, as the patcher shows them (named on the page as they appear).
 UPGRADES_PAGES = ("Cheat Upgrades", "Villager Cheats", "Store, Achievement and Collection Cheats", "House and Yard",
@@ -1096,6 +1098,13 @@ def _babies() -> list[Fact]:
         Fact(g, with_patcher("UpTo28Children", "experimental: 28 child places per generation instead of 6, as long "
                                                "as the house has a free place among its 30."), E, sub=True),
         Fact(g, f"Pregnancy lasts 21 age units: {units_span(21)}.", E),
+        Fact(g, with_patcher("ChangeSexAndGender", "Change sex (Villager Cheats, free) changes the sex the game "
+                             "keeps. Babies still follow the game's own rule, which reads it: the Matriarch is a woman "
+                             "and the Patriarch a man, each with a career, and a couple gets a baby only when one of "
+                             "them is female and the other male. A pregnant family member who changes sex stays "
+                             "pregnant, and the baby is born as before: the birth reads the mother's own pregnancy "
+                             "fields, never her sex. Gender presentation changes only how someone is drawn."), C,
+             sub=True),
         Fact(g, "A baby joins the family at age 2 (40 age units). While the family is 6 or fewer, the baby's sex "
                 "is chosen to balance the house.", C),
         Fact(g, "Wait before the next baby (real time, at any speed, also while paused and while the game is "
@@ -2452,6 +2461,10 @@ def _clothing() -> list[Fact]:
                                                         "Free and Guaranteed Cheats it is greyed and refused "
                                                         "(checked). The Villager Cheats page sets them by number or "
                                                         "at random (see Patcher: Upgrades menu)."), E, sub=True),
+        Fact(g, with_patcher("OriginalLooks", "Villager Cheats' Reset to original (free) puts back the head and "
+                             "body the patcher first saw; a picture the game itself gives (an outfit) counts as their "
+                             "own. With Change Sex and Gender Presentation, Gender presentation draws someone with "
+                             "the other sex's hairstyles and outfits (the same numbers)."), C, sub=True),
         Fact(g, "Virtual Families 2's Clothing tab (Discount, Department Store and Designer outfits with their "
                 "price tiers and generation locks) and its patcher's Outfit store of bodies and hairstyles: "
                 + NOT_IN_VF1 + ".", C),
