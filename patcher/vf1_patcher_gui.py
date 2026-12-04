@@ -1644,8 +1644,10 @@ class VF1PatcherGUI:
             if height > 0 and canvas.canvasy(0) >= height:
                 last = [row for row in self.settings_rows.rows if row.visible]
                 if last:
-                    # The view's top lands off by the canvas's border, so move once, measure, and correct.
+                    # The view's top lands off by the canvas's border, so move once, measure, and correct; aimed
+                    # inside the last row, not at its top edge, so a pixel of rounding never shows the row before.
                     y = float(canvas.coords(last[-1].item)[1])
+                    y += max(1, last[-1].widget.winfo_reqheight() // 2)
                     canvas.yview_moveto(y / height)
                     canvas.yview_moveto((2 * y - canvas.canvasy(0)) / height)
         else:
