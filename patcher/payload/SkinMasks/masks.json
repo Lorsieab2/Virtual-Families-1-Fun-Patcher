@@ -11,8 +11,8 @@
    "sheet_size": 1343149,
    "sheet_fnv1a64": "8b87183e298bf0e0",
    "sheet_sha256": "37e739b157cecd05015fb0cd27c921e1d8601505a9cc5196e2ae3def36abba47",
-   "mask_sha256": "c4ded5901fc0f350f4dba8138d4893a7d5731aa33a037d7b1d85784c72dd1ec9",
-   "skin_pixels": 77864
+   "mask_sha256": "1cd78e4ff475de38cbd458cd0201670fda79e2e5c56c58c5c9e398ac40b402ad",
+   "skin_pixels": 79873
   },
   {
    "sheet": "female_heads10.png",
@@ -24,8 +24,8 @@
    "sheet_size": 1465380,
    "sheet_fnv1a64": "76fd02719dc090bc",
    "sheet_sha256": "3d37a4dbd2d22674ece1230b2c410dc96874c1c24a7cbeff3e22b8aa0d5544fd",
-   "mask_sha256": "d2512d49a84410ad06e8d1ebf6f0d7f6740d528d81f3107d061a622e6a9eacd7",
-   "skin_pixels": 81862
+   "mask_sha256": "e56afd2e83e1124d0d30e829a68f2aea95a343c585510215ade72b2498e4160a",
+   "skin_pixels": 87537
   },
   {
    "sheet": "female_bodies00.png",
@@ -37,8 +37,8 @@
    "sheet_size": 5800372,
    "sheet_fnv1a64": "338449bdbd7f1cf6",
    "sheet_sha256": "3dc7e82467841a73c9d3778a7e61e39df8e1ac84b10fb787450572062b06b115",
-   "mask_sha256": "aa7fc1fbb2870bf9774c3f2d5ad3cdc58e79c9ccd39c297f368027c6663c07a3",
-   "skin_pixels": 443965
+   "mask_sha256": "54d24c9cb7935f8a8a01c45074c683b1215c9fc0dee9c4ffa0cbc82daefae4ce",
+   "skin_pixels": 450306
   },
   {
    "sheet": "female_actions00.png",
@@ -50,8 +50,8 @@
    "sheet_size": 2775392,
    "sheet_fnv1a64": "dc5a57a02c528e06",
    "sheet_sha256": "0e3b7a4690ac8026fa400dcd0f4fd53dc797084af7e0482ffdb6aaaf7f45052d",
-   "mask_sha256": "1f1bc454928b8f3ffdd6f741a0b1c6ad1017bd7c40a0facee01608fa0745ec78",
-   "skin_pixels": 174765
+   "mask_sha256": "cec227f3a65c2ede982f54540c81247f896296c01cbe8b5ae86f9de125f19bb0",
+   "skin_pixels": 174792
   },
   {
    "sheet": "female_sit00.png",
@@ -63,8 +63,8 @@
    "sheet_size": 1714465,
    "sheet_fnv1a64": "e56556cc3b59dc37",
    "sheet_sha256": "34c571578e3f0f60d50185493c2af85f4de5bb8a811b0a62c9b4225ee9fcd155",
-   "mask_sha256": "4462e03a6f03953ebc4b28a25bc3312be18e7e196e74315e4c292025c1aaf4db",
-   "skin_pixels": 119473
+   "mask_sha256": "8eb3086f4bf365afc2d0058aa7099deff9b4cce6c347d1ef0f215c995b448b98",
+   "skin_pixels": 118476
   },
   {
    "sheet": "male_heads00.png",
@@ -76,8 +76,8 @@
    "sheet_size": 1136526,
    "sheet_fnv1a64": "8ed3d3ef78978641",
    "sheet_sha256": "34cfc49b5b2cff468a0e23ccb1ef9bae344de1c0d80da0ed7edec6553d94f9a5",
-   "mask_sha256": "8b86e5aeff82d54eebab9bf9610604240d1f6129b4a0517e69acbef90f15fc30",
-   "skin_pixels": 110024
+   "mask_sha256": "95875a871a83c43bf3a7440820a4ab9b088553dec6b507eb6825df4b17d9a142",
+   "skin_pixels": 113908
   },
   {
    "sheet": "male_heads10.png",
@@ -89,8 +89,8 @@
    "sheet_size": 1240767,
    "sheet_fnv1a64": "d9a44f8a11d7aaef",
    "sheet_sha256": "93e67f3625141515ba536eab3acc248f9b47d94f8563e557afa9f7b3247a0f4e",
-   "mask_sha256": "7fb42890b3b21a40b7235734da6accf36218622e43555b7f133b3a0a11e9c197",
-   "skin_pixels": 116271
+   "mask_sha256": "2b3f3a580f0d86cfd875041bea3ef50a1e5e519b8e360bdfe940480aac14988e",
+   "skin_pixels": 125543
   },
   {
    "sheet": "male_bodies00.png",
@@ -102,8 +102,8 @@
    "sheet_size": 5460398,
    "sheet_fnv1a64": "7dedcb6253e56d41",
    "sheet_sha256": "7839e1c08f9ffb0b301d782ef75c0726e916b385147909a0799d269da2fae2a8",
-   "mask_sha256": "a72c4c902cd6c918239a2f94817d1b3d3ec121bbfc1d5f2df319c21f6e21d598",
-   "skin_pixels": 185362
+   "mask_sha256": "54541b61a70a1cacff4166989add01496a28ad6a43a1e38e28e004baffa269d6",
+   "skin_pixels": 189363
   },
   {
    "sheet": "male_actions00.png",
@@ -115,8 +115,8 @@
    "sheet_size": 2883961,
    "sheet_fnv1a64": "3cf60b98b64a040e",
    "sheet_sha256": "1f5e8880450dc0a41967a8496eacddf84bc7155bb3c32e956ea2e470d6e1b1f8",
-   "mask_sha256": "f392efaa4f75dd649257022d13c394025923af60ac5698b1ecfc6bc78ac867c1",
-   "skin_pixels": 68043
+   "mask_sha256": "37a41d145ba3d7e3c8d4b9481b89e8e82d77fb7f9280d75fb589b67617271574",
+   "skin_pixels": 68074
   },
   {
    "sheet": "male_sit00.png",
@@ -128,8 +128,8 @@
    "sheet_size": 1719415,
    "sheet_fnv1a64": "becb7bb98afdc400",
    "sheet_sha256": "2ccabb9c4ede8bb6cb0940001f4eba9cf20f98133abec3fa46b6506bc8238199",
-   "mask_sha256": "f91020c348c97e3f5616f41ecbefc92d9b911eca745364edbc790cb181bb4af2",
-   "skin_pixels": 44443
+   "mask_sha256": "f355fb4d19c8983f9a77a0134bd37f12233803c209e3ba2373e16bb2ee3fe501",
+   "skin_pixels": 44486
   },
   {
    "sheet": "bigheads00.png",
@@ -141,8 +141,8 @@
    "sheet_size": 1820897,
    "sheet_fnv1a64": "0dd59db9a1233679",
    "sheet_sha256": "1fd4314722dce0cb77f7b6ffb28dade0376e018af7951e4bb0b316db553904b8",
-   "mask_sha256": "5d92b7a04e8ad90cdaf96104d291a6c337380473c2a7215c7daf669014759a7d",
-   "skin_pixels": 147980
+   "mask_sha256": "6dff666c36f0b8285477d52ce24ff1a16e62234fe63a0fbb0f766428b0f7a88f",
+   "skin_pixels": 148797
   },
   {
    "sheet": "bigheads10.png",
@@ -154,8 +154,8 @@
    "sheet_size": 2130976,
    "sheet_fnv1a64": "0f5f31b912742d96",
    "sheet_sha256": "a3db25b4d4f92816565556d6385e92f26035b2568c30bb53c45fa785a8e437b9",
-   "mask_sha256": "6447387fc3bf88f7073dd36d6fa4d986473c92f0eea3b5118cc6ea31e5a1eaa3",
-   "skin_pixels": 158265
+   "mask_sha256": "d39f4b5f17d26c167073a2c49959522e46750a81217b20ddb2234697e5512491",
+   "skin_pixels": 166418
   },
   {
    "sheet": "highrez_bodies_final2.png",
@@ -167,8 +167,8 @@
    "sheet_size": 1062499,
    "sheet_fnv1a64": "c953dbc0fa5724f6",
    "sheet_sha256": "9120026ef469798d6c743eba625290c1005daf21f91805734b4fb004b6ce2168",
-   "mask_sha256": "36bfe915773e2109b16e000ad58dfebf82d54948c65b08bab1ccd8c8b0ca6d61",
-   "skin_pixels": 75231
+   "mask_sha256": "eea7a417ef99b52388d6a406293490ba8b7b715b2118e82a2949ca8f0b4f3303",
+   "skin_pixels": 75436
   },
   {
    "sheet": "carrying.png",

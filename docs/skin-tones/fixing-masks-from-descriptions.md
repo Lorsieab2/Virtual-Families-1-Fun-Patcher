@@ -1,9 +1,9 @@
 # Fixing the skin masks from the owner's descriptions (Virtual Families 1)
 
-This is how the shipped skin masks in `patcher/payload/SkinMasks/` were fixed on 2026-12-03, from the owner's outfit
-and head descriptions (`docs/skin-tones/outfit-and-head-descriptions.md`). Anyone can repeat it from this repository,
-the Skin Tones workbench and a vanilla copy of the game. The same two scripts are in the VF2 patcher
-(`runtime/tools/`).
+This is how the shipped skin masks in `patcher/payload/SkinMasks/` were fixed on 2026-12-03 and 2026-12-04, from the
+owner's outfit and head descriptions (`docs/skin-tones/outfit-and-head-descriptions.md`) and the owner's later rules.
+Anyone can repeat it from this repository, the Skin Tones workbench and a vanilla copy of the game. The same
+scripts are in the VF2 patcher (`runtime/tools/`).
 
 ## Inputs
 
@@ -80,6 +80,9 @@ apply to heads00, heads10 and that sex's columns of bigheads00 and bigheads10.
 - **SOCKS**: a skin piece below the white sock pixels it touches is a shoe, not skin.
 - **SKIRT_CLOTH**: below the hip line, skin is kept only if it passes the anchor test (legs yes, a peach skirt no).
   On sit sheets the lap is seen from above and nothing is removed; the pixels are listed instead.
+- **LONG_SKIRT** (a long skirt the owner named): from the hip line to the lowest 15% of the figure (but not the
+  hands hanging beside it) is skirt, never skin; only the feet below the hem show. The later rules treat it like
+  the torso.
 - **FLAG_TORSO**: upper-body skin where under 12% of the others are skin is listed, unchanged (for example, the
   peach above a sleeveless dress: the description does not say whether it is skin).
 - **Outfits the owner did not list**: only pieces of up to 12 px on the upper body where other outfits are cloth are
@@ -112,7 +115,7 @@ nothing.)
 | man 45 | TORSO_CLOTH, SOCKS | light camo shirt, white socks |
 | woman 3 | FLAG_TORSO | sleeveless dress |
 | woman 10 | FLAG_TORSO | shoulderless top |
-| woman 16 | ADD_HANDS, PRINTS, TORSO_CLOTH, SKIRT_CLOTH | bell-sleeved top, patterned long skirt |
+| woman 16 | ADD_HANDS, PRINTS, TORSO_CLOTH, SKIRT_CLOTH, LONG_SKIRT | bell-sleeved top, patterned long skirt |
 | woman 24 | PRINTS, TORSO_CLOTH, SKIRT_CLOTH | orange top, peach skirt |
 | woman 28 | FLAG_TORSO | sleeveless top |
 | woman 29 | PRINTS, SKIRT_CLOTH, FLAG_TORSO | floral dress |
@@ -120,6 +123,82 @@ nothing.)
 | head man 24, man 27 | GROW_FACE | forehead shows |
 | head man 47, man 48 | GROW_SCALP | bald; shaved sides |
 | head woman 0, 8, 38, 47 | GROW_FACE | forehead in front of a bun or below the hairline |
+
+## The owner's rules for every outfit and head (2026-12-03 and 2026-12-04)
+
+After the description rules, the script applies the owner's later rules to **every** outfit and head, not only the
+described ones. Each is held by anatomy (the other outfits or heads in the same pose or turn) or by the cell's own skin
+colours, never by colour alone.
+
+**Faces** (every head sheet, young and old; the owner: "Keep eyebrows lips and eye color normal. And eye whites.";
+and of a patchy face, it "reads like he has vitiligo": every skin pixel of a face is toned, highlights included):
+
+- **FEATURES** (removed): measured against the workbench mask's own skin of that cell. DARK: more than 0.30 darker
+  than the skin's median lightness (brows, lashes, pupils; an outline pixel beside the background is the skin's own
+  edge and stays). LIPS: at least 18 degrees redder than the skin's hue, at least 1.4 times its chroma, and darker
+  than its median. IRIS: blue, green or violet (hue 180 to 330) with chroma above 0.06; a brown or hazel iris is on
+  the skin's hue, so it is found by its place: 0.12 darker than the skin's median, within 2 px of an eye white (a
+  near-white piece of at least 3 px inside the head), and the darker pixels it touches.
+- **EYE RING** (added): the pale skin around the eyes. A pixel lighter than 0.78, within 15 degrees of the skin's
+  middle hue or of its lightest tenth's hue, with chroma above 0.02 (the eye-white rule's own PATH_WHITE_C: eye whites
+  have less) and no more than the skin's median + 0.01, up to 3 px from the skin.
+- **GROW_FACE on every head**: as above, inside the face envelope, with the head's skin colours from all its turns
+  (a forehead seen from above grows into the colours the same head's forehead has from the front), and highlights on
+  the hue of the middle skin or of the lightest skin (VF faces run from orange shadows to yellow highlights). On a
+  head whose forehead the owner named (GROW_FACE with "forehead" in its description), light pixels (lightness 0.8
+  or more) grow outside the envelope too: VF1 man 24's face sits higher than the other heads', so the lit skin over
+  his eye in the side and top views lies where most heads have hair. On such a head the growth may also pass
+  through the brows and eyes (2 px around the features and eye whites) without taking them, so the forehead above
+  them is reached (VF1 woman 0's forehead in front of her bun).
+- **FACE HOLES** (added): an untoned piece of up to 40 px enclosed by the face's skin and features, light enough
+  (0.5), on the skin's hue or nearly colourless (a shine), touching no feature (an eye white touches its iris, teeth
+  touch the lips).
+- No added pixel is ever a feature, and the check after the run finds no toned feature (must be 0).
+
+**Bodies** (every outfit row of every body sheet):
+
+- **LIMBS** (the owner: "account for hands connected to arms and wrists. and legs and feet. if i didn't specify any
+  bracelets or anklets assume theyre connected."): the skin grows up to 4 px into touching pixels of its own skin
+  colours (OKLab 0.035), on its hue, never richer than its skin, and only where the other outfits' skin at that spot
+  has that colour (the anchor test). At the hands and feet it also takes, up to 2 px out, a lighter shine of the
+  skin; on the lit side of an arm or leg it also takes pixels of the very colour (OKLab 0.04) of the skin at least
+  30% of the other outfits show there, or its shading (within 8 degrees of its hue, chroma falling with lightness as
+  the skin's does, within 0.02 of its chroma-to-lightness ratio, lightness at least 0.4). FINGERS: a piece of at
+  least 2 px apart from the skin but within 3 px of it (fingers under a folded arm) whose every pixel passes the
+  same colour and anchor tests is skin (a crease of a sleeve far from any hand is cloth). An outfit with bracelets or anklets in its description (VF1 woman 28, VF2 woman 48) does not grow.
+  On an outfit whose torso the owner named cloth (TORSO_CLOTH), nothing grows in the upper body where under a fifth
+  of the other outfits show skin, away from the arms and neck (VF1 woman 16's tan waistband is the skirt's).
+- **HOLES**: an untoned piece of up to 12 px enclosed by skin, on its hue and at most 1.6 times its chroma, is its
+  shading (VF2 man 12, "mustard hoodie, jeans": the dots on his throat sit between skin pixels on the skin's hue;
+  the description names no drawstrings, so they are the throat's shadow).
+- **CLOTHES** (the owner: "make sure the clothes are consistently unshaded by skin"; no torso is ever skin): round
+  after round until nothing changes, per sex and outfit, over all its frames: TORSO (a toned upper-body pixel where
+  under 3% of the other outfits are skin, 4 px away from where 20% are); GARMENT (a toned pixel of a colour the
+  outfit leaves untoned in 70% of its pixels, not one of its own skin colours, far from the other outfits' skin
+  there; where the others' skin there has that very colour, nothing tells, so it is left). An outfit's own skin
+  colours are those it tones at its anatomy hands and neck, and that it tones in at least 30% of its pixels.
+- **HANDS AND FEET** (the owner: "color hands and feet when walking or doing other animations"): an untoned pixel of
+  the outfit's own skin colours (toned in 60% of its pixels) within 3 px of the anatomy hands and neck, near the
+  others' skin; or in the lowest 15% of the figure, in pieces of at least 4 px or touching the skin (so no specks on
+  a shoe).
+- **SWEEP** (as VV's sheets do): a pixel whose 8 neighbours are at least 6 the other way follows them, twice. A toned
+  speck on cloth goes (never in the hands and neck every outfit shows); an untoned speck in skin comes on only when it
+  is on the skin's hue and no richer than its shading. A toned piece of 3 px or more is never a speck (a thin line
+  of fingers under a folded arm).
+- **CLOTH ISLANDS** (found by the owner's check): a toned piece of at least 3 px that touches no anatomy hand or neck
+  and does not reach the feet (the lowest 15% of the figure, which is the hands-and-feet rule's), is
+  enclosed by untoned pixels (90% of the 2 px ring around it) and has the colour of that ring (OKLab 0.06 between
+  their medians) is a patch of the garment around it: a khaki knee inside khaki trousers (VF2 men 36 and 37), a print
+  piece of a sweater (VF2 man 48) or of a dress (VF2 woman 37). It runs before the last clothes and hands-and-feet
+  round, which has the final word.
+- The clothes and hands-and-feet tests run once more on the final masks: what is left must be 0.
+
+**The owner's check** ("Check all masks for problems, uncolored arms hands feet etc"): after everything, every cell
+is checked and what is found is counted and listed in `review list.txt`, unchanged: untoned skin-coloured pixels
+touching or enclosed by the skin (on bodies only where the other outfits' skin there matches and never the torso; on
+faces only inside the envelope and never a feature), and toned head pixels where under 12% of the other heads are
+skin and of no colour that head's skin has in any turn (hair or background). Most of what it lists on faces is the
+edge of blond hair and brows against the skin, which the rules rightly leave alone.
 
 ## Steps and commands, in order
 
@@ -132,7 +211,8 @@ folder, and `<WORK>` an empty scratch folder outside the repository.
        cp patcher/payload/SkinMasks/*.png "<WORK>/before/"
 
 2. Fix the masks from the descriptions (writes `<WORK>/fixed/layers/<sheet>/Skin mask.png`, `changes.json` and
-   `review list.txt`; it prints "734 cells changed, 324 left for review"):
+   `review list.txt`; it prints the counts under Outputs, and exits 1 if any clothes, hands-and-feet or feature check
+   is left over):
 
        python tools/skin_masks_from_descriptions.py --game VF1 --workbench "<WB>" --images "<IMAGES>" --out "<WORK>/fixed"
 
@@ -167,13 +247,19 @@ folder, and `<WORK>` an empty scratch folder outside the repository.
 
 - `patcher/payload/SkinMasks/*.png` and `masks.json`: the shipped masks. 13 sheets changed (bodies, actions, sit,
   highrez, heads and bigheads); `carrying` did not change.
-- The 2026-12-03 run changed 734 cells. Pixels: men's bodies 383 added and 7,741 removed; women's bodies 3,097
-  added and 4,523 removed; men's actions 261 / 5,902; women's actions 7 / 5,282; men's sit 78 / 3,646; women's sit
-  0 / 625; highrez 50 / 2,666; heads and bigheads 1,949 added, none removed.
-- `review list.txt`: 324 cells, grouped as 47 lines by sheet, row and finding. Nothing on it was changed. The main
-  ones: women 3, 10, 28 and 29 above the top or at the shoulders; women 16, 24 and 29 on the lap of the sit sheet;
-  rare-place pieces on outfits the owner did not list (men 2, 5, 19, 47, 48; women 39, 43, 45, 46, 49); a few far
-  hand pixels of man 18; the baby's pale left cheek.
+- The 2026-12-04 run (`changes.json`) changed 8,056 cells and left 473 for review:
+  - descriptions and clothes: 4,785 torso and 28,524 garment pixels no longer toned; 3,569 hand and 2,888 foot
+    pixels toned; 17,112 soft edge pixels removed; cloth islands: 5,426 pixels in 260 cells no longer toned;
+  - faces: 18,821 brow, lash and pupil pixels, 1,630 lip pixels and 6,773 iris pixels no longer toned; 63,796 eye
+    ring, face and face-hole pixels toned;
+  - arms and legs: 24,284 limb and 1,158 hole pixels toned; sweep: 963 specks removed, 2,749 added;
+  - left after the run (all 0): torso, garment, hands, feet and features.
+- The owner's check, listed in `review list.txt` and changed by nothing: 4,473 untoned skin-coloured body pixels
+  touching the skin, 5,967 on faces (most are the edges of blond hair and brows) and 250 toned head pixels where the
+  other heads are hair or background.
+- Known leftovers, for the owner: man 13's khaki shorts beside his swinging hand stay partly toned (the khaki is the
+  colour of the other outfits' hand there); woman 19's pink top keeps a few toned patches at the shoulders in the
+  actions sheet; man 24's lit skin just over his eye in the side and top views is untoned (dark lashes wall it off).
 
 ## Appendix: the earlier segmentation pilot (METHOD.md, 2026-12-03)
 
