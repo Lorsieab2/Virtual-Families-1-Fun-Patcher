@@ -105,13 +105,15 @@ def test_the_more_lines_are_never_read_in_a_custom_event():
 
 def test_the_engine_is_wired():
     src = (NATIVE / "more_events.inc").read_text(encoding="utf-8")
-    assert "{ 0x445353, 0xE8, 0x41B360 }" in src and "{ 0x44507D, 0xE8, 0x41B3A0 }" in src
+    assert "{ 0x445353, 0xE8, 0x41B360 }" in src
+    mail = (NATIVE / "event_mail.inc").read_text(encoding="utf-8")   # the e-mail's call: picked e-mails first
+    assert "{ 0x44507D, 0xE8, 0x41B3A0 }" in mail and "return MeNaturalEmail(events, 0, scene);" in mail
     assert "ME_REPLACE_LOW + CeRandom(ME_REPLACE_HIGH - ME_REPLACE_LOW + 1)" in src
     assert "GetRandom" not in src                              # never the game's rand() for a roll or a draw
     fun = (NATIVE / "vf1fun.cpp").read_text(encoding="utf-8")
     assert '#include "more_events.inc"' in fun and "InstallMoreEvents();" in fun
     events = (NATIVE / "events.inc").read_text(encoding="utf-8")
-    assert "MePlayPicked(index - kPickMoreBase)" in events
+    assert "MePlayPicked(index - kPickMoreBase, scene)" in events
     logs = (ROOT / "native" / "vf1logs" / "vf1logs.cpp").read_text(encoding="utf-8")
     assert "VF1Logs_RandomEvent" in logs
 

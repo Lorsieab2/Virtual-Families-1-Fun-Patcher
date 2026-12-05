@@ -113,9 +113,8 @@
    "format": false,
    "where": [
     "native/vf1fun/appearance_page.inc:241",
-    "native/vf1fun/custom_events.inc:363",
-    "native/vf1fun/custom_events.inc:483",
-    "native/vf1fun/events.inc:124",
+    "native/vf1fun/custom_events.inc:535",
+    "native/vf1fun/events.inc:129",
     "native/vf1fun/family_page.inc:154",
     "native/vf1fun/family_page.inc:287",
     "native/vf1fun/pages.inc:99",
@@ -142,13 +141,17 @@
    ]
   },
   {
-   "id": "vf1fun.custom_event",
-   "english": "Custom Event",
-   "room": 80,
+   "id": "vf1fun.that_event_can_t_happen_right_now_so_nothing_happened_your_d",
+   "english": "That event can't happen right now, so nothing happened. Your $%d was given back.",
+   "room": 240,
    "drawn_by_game": false,
-   "format": false,
+   "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:357"
+    "native/vf1fun/custom_events.inc:455",
+    "native/vf1fun/custom_events.inc:470",
+    "native/vf1fun/events.inc:167",
+    "native/vf1fun/events.inc:184",
+    "native/vf1fun/more_events.inc:334"
    ]
   },
   {
@@ -158,7 +161,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:435"
+    "native/vf1fun/custom_events.inc:487"
    ]
   },
   {
@@ -168,7 +171,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:438"
+    "native/vf1fun/custom_events.inc:490"
    ]
   },
   {
@@ -178,7 +181,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:453"
+    "native/vf1fun/custom_events.inc:505"
    ]
   },
   {
@@ -188,7 +191,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:457"
+    "native/vf1fun/custom_events.inc:509"
    ]
   },
   {
@@ -198,7 +201,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:462"
+    "native/vf1fun/custom_events.inc:514"
    ]
   },
   {
@@ -208,7 +211,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:463",
+    "native/vf1fun/custom_events.inc:515",
     "native/vf1fun/vf1fun.cpp:276",
     "native/vf1fun/vf1fun.cpp:279"
    ]
@@ -220,7 +223,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:479"
+    "native/vf1fun/custom_events.inc:531"
    ]
   },
   {
@@ -230,7 +233,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:482"
+    "native/vf1fun/custom_events.inc:534"
    ]
   },
   {
@@ -240,8 +243,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/events.inc:48",
-    "native/vf1fun/more_events.inc:300"
+    "native/vf1fun/events.inc:49",
+    "native/vf1fun/more_events.inc:328"
    ]
   },
   {
@@ -251,8 +254,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/events.inc:48",
-    "native/vf1fun/more_events.inc:300"
+    "native/vf1fun/events.inc:49",
+    "native/vf1fun/more_events.inc:328"
    ]
   },
   {
@@ -262,7 +265,17 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/events.inc:81"
+    "native/vf1fun/events.inc:84"
+   ]
+  },
+  {
+   "id": "vf1fun.an_email_event_arrives_on_the_computer_drop_a_family_member",
+   "english": "An Email Event arrives on the computer: drop a family member on it to read it.",
+   "room": 234,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/events.inc:88"
    ]
   },
   {
@@ -272,7 +285,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/events.inc:99"
+    "native/vf1fun/events.inc:104"
    ]
   },
   {
@@ -282,7 +295,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/events.inc:103"
+    "native/vf1fun/events.inc:108"
    ]
   },
   {
@@ -292,7 +305,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/events.inc:120"
+    "native/vf1fun/events.inc:125"
    ]
   },
   {
@@ -302,18 +315,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/events.inc:123"
-   ]
-  },
-  {
-   "id": "vf1fun.that_event_can_t_happen_right_now_so_nothing_happened_your_d",
-   "english": "That event can't happen right now, so nothing happened. Your $%d was given back.",
-   "room": 240,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/events.inc:152",
-    "native/vf1fun/more_events.inc:310"
+    "native/vf1fun/events.inc:128"
    ]
   },
   {
@@ -7447,7 +7449,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1443"
+    "native/vf1fun/vf1fun.cpp:1445"
    ]
   },
   {
@@ -7457,7 +7459,7 @@
    "drawn_by_game": true,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1490"
+    "native/vf1fun/vf1fun.cpp:1491"
    ]
   },
   {
