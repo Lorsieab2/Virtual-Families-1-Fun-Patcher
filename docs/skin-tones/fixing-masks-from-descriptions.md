@@ -200,6 +200,64 @@ faces only inside the envelope and never a feature), and toned head pixels where
 skin and of no colour that head's skin has in any turn (hair or background). Most of what it lists on faces is the
 edge of blond hair and brows against the skin, which the rules rightly leave alone.
 
+## The owner's eye sweep (2026-12-04)
+
+The owner: "Theres heads where the skin isnt totaly colored in esp close to the hairline / Why in the heck are the tan
+clothes still colored?" Every row and frame of every sheet (VF2's Holiday outfits included) was looked at in the
+darkest tone, and what was found is fixed by these rules (the descriptions above still win over them):
+
+- **Faces up to the hairline** (every head): inside the face outline every pixel is skin except the eyes (whites,
+  iris, pupil), the brows, the lips and the hair; cheeks in full, blush and cheekbone highlights included; there are
+  no teeth. GROW_FACE runs on every head, reaching FACE_REACH (4) px past the face envelope and bridging the brows
+  and eyes (2 px) without taking them; on young heads a near-white shine (lightness 0.9 or more) above the brows is
+  skin. FACE EDGES then take, twice, an untoned pixel touching the face that is no feature or eye white, within OKLab
+  0.2 of the inner skin and nearer it than the hair (or enclosed by the face outline).
+- **Face edges again, last**: once the faces are whole, FACE EDGES runs once more on every head (the hair filter
+  and, for VF1's old women, the young face still hold): a lit forehead patch under the hair (woman 10's big head)
+  is reached only then.
+- **Empty turns**: a head turn the workbench left with no skin at all (the top-down turns of VF1 women 6, 8, 14, 18,
+  38, 39, 46 and 47, young and old) is seeded where at least 60% of the other heads are skin, in this head's own skin
+  colours; the face rules then fill it.
+- **Whole skin on heads** (the Virtual Villagers patcher's full_marks): after the face rules, every head pixel the
+  mask has any share of is written whole (255). A part share (a soft workbench edge, as low as 16 of 255) let the
+  game's own light colour through in VF2's blend and was dropped by VF1's 1-bit build: either way a bright speck on
+  the face. The face rules have already taken the features and the hair out of the soft pixels.
+- **Eye whites are never toned** (VF1 and VF2): last on every head cell, a pixel is an eye white when it is
+  near-white (OKLab lightness 0.80 or more, chroma under 0.05) and touches a pupil (a dark patch, lightness under
+  0.45, of 16 px or less) or an iris (a blue, green or purple pixel), or touches such a pixel; it is taken out of the
+  mask. `tests/test_skin_tone_draw.py::test_no_eye_white_is_toned` fails if one comes back.
+- **Hair is never skin** (tan, straw, blond and grey included): a toned head pixel where under 12% of the other heads
+  are skin is the hair's when its colour is nearer the head's untoned hair than its face (both palettes are that
+  head's own, over all its turns; the hair's is taken 3 px or more from the skin, so a thin untoned forehead strip
+  never counts as hair). The face growth, edges and holes never take a pixel nearer the head's hair than
+  its face either (the owner: an edge pixel between skin and hair is toned only if it looks more like skin; VF1 man
+  24's tan fringe). An old woman's head is her young head's drawing with greyer hair (same row and
+  turn), so in VF1 she is toned only inside her young face, filled and one pixel wider (OLD_FROM_YOUNG): pale-blond
+  and grey hair beside pale skin cannot be told by colour. Old men are not bound, because their scalps recede (old
+  man 46).
+- **Tan clothes** (PANTS_CLOTH, named per outfit in RULES): a toned pixel below the waist (45% down the figure) is
+  the garment's when its colour is nearer the outfit's own lower-body cloth (untoned where under 12% of the other
+  outfits are skin) than its own arm skin (toned above the waist where at least 60% of them are). A removed pixel
+  with at least 5 of its 8 neighbours still toned is inside the arm and comes back (a pale arm over cream shorts).
+  The feet (the lowest 15% of the figure) are never the trousers', unless the outfit's shoes are named (SHOES_CLOTH);
+  a foot raised in a stride reaches above them, so afterwards (RAISED FEET) the toned feet grow, in the lowest 30%
+  of the figure, into touching untoned pixels within OKLab 0.035 of their own vivid colours (chroma 0.09 or more;
+  tan, khaki and cream cloth is duller), until none is left (feet join legs: VF1 man 2's lit front foot).
+  UPPER_CLOTH is the same on the upper body for collars, cuffs, hoods, vests and sleeves, with the anatomy hands and
+  neck as the skin. What these passes take out is never put back by the hands-and-feet rule, and they alternate with
+  it until neither changes anything.
+- **GARMENT** also removes a toned pixel where at least 85% of the outfit's own pixels of that colour (40 or more)
+  are untoned.
+- **MIDRIFF** (named per outfit): untoned pixels in the band 30-55% down the figure, where under a fifth of the other
+  outfits are skin, within OKLab 0.035 of the outfit's arm skin, in pieces of 4 px or more, are a bare belly; the
+  clothes rules, the sweep and the cloth islands never take them out.
+- **The carried baby** was checked against the face rule and needed nothing: its whole face is toned, highlights
+  included, and only the eyes and the swaddling are not.
+
+VF1 rows named by the sweep (RULES): PANTS_CLOTH for men 2, 4, 5, 13, 15, 18, 30, 33, 34, 37, 38 and 45 and women
+16 and 29; SHOES_CLOTH for woman 17 (cream shoes); UPPER_CLOTH for man 43 (cream cuffs) and women 19 (pink shirt)
+and 29; TORSO_CLOTH for woman 19.
+
 ## Steps and commands, in order
 
 Run from the repository's root. `<WB>` is the workbench's `VF1` folder, `<IMAGES>` the vanilla game's `Images`
@@ -247,19 +305,30 @@ folder, and `<WORK>` an empty scratch folder outside the repository.
 
 - `patcher/payload/SkinMasks/*.png` and `masks.json`: the shipped masks. 13 sheets changed (bodies, actions, sit,
   highrez, heads and bigheads); `carrying` did not change.
-- The 2026-12-04 run (`changes.json`) changed 8,056 cells and left 473 for review:
-  - descriptions and clothes: 4,785 torso and 28,524 garment pixels no longer toned; 3,569 hand and 2,888 foot
-    pixels toned; 17,112 soft edge pixels removed; cloth islands: 5,426 pixels in 260 cells no longer toned;
-  - faces: 18,821 brow, lash and pupil pixels, 1,630 lip pixels and 6,773 iris pixels no longer toned; 63,796 eye
-    ring, face and face-hole pixels toned;
-  - arms and legs: 24,284 limb and 1,158 hole pixels toned; sweep: 963 specks removed, 2,749 added;
+- The 2026-12-04 eye-sweep run (`changes.json`) changed 8,088 cells and left 918 for review:
+  - descriptions and clothes: 5,218 torso and 32,316 garment pixels no longer toned (the tan clothes'
+    PANTS_CLOTH and UPPER_CLOTH passes: 44,301); 3,583 hand and 2,881 foot pixels toned; 2,712 raised-foot pixels
+    joined; 18,973 soft edge pixels removed; cloth islands: 4,888 pixels in 244 cells no longer toned;
+  - faces: 18,721 brow, lash and pupil pixels, 1,628 lip pixels and 6,770 iris pixels no longer toned; 113,390 eye
+    ring, face, face-hole and face-edge pixels toned (97,817 more the growth reached were the hair's and stayed
+    out); 2,041 hair pixels no longer toned; 22 empty turns seeded; 15,556 old women's hair pixels outside the young
+    face no longer toned; 15,373 soft face pixels made whole; 5,410 face-edge pixels reached last; 13,515
+    eye-white pixels no longer toned;
+  - arms and legs: 24,289 limb and 1,159 hole pixels toned; sweep: 1,070 specks removed, 2,628 added;
   - left after the run (all 0): torso, garment, hands, feet and features.
-- The owner's check, listed in `review list.txt` and changed by nothing: 4,473 untoned skin-coloured body pixels
-  touching the skin, 5,967 on faces (most are the edges of blond hair and brows) and 250 toned head pixels where the
-  other heads are hair or background.
-- Known leftovers, for the owner: man 13's khaki shorts beside his swinging hand stay partly toned (the khaki is the
-  colour of the other outfits' hand there); woman 19's pink top keeps a few toned patches at the shoulders in the
-  actions sheet; man 24's lit skin just over his eye in the side and top views is untoned (dark lashes wall it off).
+- Against the masks shipped before the sweep: the six head sheets changed in every row (VF1 eye whites toned:
+  3,888 before, 0 after); the body sheets mostly lost toned cloth, with a few hundred foot and hand pixels added
+  (bodies 26 men's and 24 women's rows, actions 25 and 18, sit 23 and 11, highrez 23); `carrying` did not change.
+- The owner's check, listed in `review list.txt` and changed by nothing: 7,479 untoned skin-coloured body pixels
+  touching the skin, 14,266 on faces (most are the edges of hair and brows, which the hair rule now leaves alone)
+  and 1,787 toned head pixels where the other heads are hair or background.
+- Known leftovers, for the owner: woman 10's big head keeps a small pale-yellow forehead highlight under her hair
+  in the side views (the late face edges did not reach it); men 4 and 5 (and the knees of men 13, 15, 30 and 45) have cream lower legs between
+  the shorts and the socks, patchily toned: are they skin or knee socks? Women 43, 45, 46 and 49's tan midriffs are
+  kept toned as bare skin. Woman 10's bare shoulders above her shoulderless top stay untoned (her top's orange is
+  too near her skin for a colour rule; the description settles them as skin, so they need a hand-made mask). Old man
+  46's near-white scalp highlight stays untoned. Man 24's lit skin just over his eye in the side and top views is
+  untoned (dark lashes wall it off).
 
 ## Appendix: the earlier segmentation pilot (METHOD.md, 2026-12-03)
 
