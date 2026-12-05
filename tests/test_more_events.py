@@ -452,3 +452,83 @@ def test_deep_water_tagged_events_and_lines_are_filtered():
     src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
     open_ = _body(src, "static bool MxPlaceOpen(")
     assert "if (pl.filters & gContentFilters) return false;" in open_
+
+
+# ---------------------------------------------------------------- what the words take for granted (fix/more-events-needs-child)
+# An event whose words take a child, a job or a spouse of its person for granted needs them (Every Random Event Can
+# Happen skips these, as it skips the ages); one whose choice or outcome takes money needs the family to have it.
+PERSON_NEEDS = {
+    "E21": ("their child 5+",),                  # The Handmade Card: "a card your child made you at school"
+    "E26": ("a job",),                           # Employee of the Month: "the wall by the break room"
+    "E27": ("a job",),                           # Retirement Party at Work: "She trained half the office, including you"
+    "E28": ("a job",),                           # A Thank-You From a Customer: "I told your manager"
+    "P38": ("a job", "their child 5+"),          # The Big Presentation: "at work tomorrow ... The kids can now give it too"
+    "P33": ("two people", "a spouse at home"),   # Anniversary Dinner: "It's an anniversary!"
+}
+TAKEN_FOR_GRANTED = {
+    "their child 5+": re.compile(r"(?i)\byour child\b|\bthe kids\b"),
+    "a job": re.compile(r"(?i)\bat work\b|\byour manager\b|\bthe office\b|\bbreak room\b"),
+    "a spouse at home": re.compile(r"(?i)\banniversary\b"),
+}
+
+
+def _native_needs() -> dict[str, int]:
+    inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
+    rows = re.findall(r'^    \{ TR_N\(L"[^"]*"\), \d, -?\d+, -?\d+, 0x([0-9A-F]+)u, .*// (\w\d\d)$', inc, re.M)
+    return {eid: int(mask, 16) for mask, eid in rows}
+
+
+def test_an_event_needs_what_its_words_take_for_granted():
+    by_id = {ev.more.id: ev for ev in me.all_events()}
+    assert {eid: by_id[eid].more.needs for eid in PERSON_NEEDS} == PERSON_NEEDS
+    for ev in me.all_events():
+        page = ev.pages[0]
+        words = " ".join([ev.title, page.text] + [c.label for c in page.choices])
+        for need, pattern in TAKEN_FOR_GRANTED.items():
+            assert bool(pattern.search(words)) == (need in ev.more.needs), (ev.more.id, need)
+    native = _native_needs()
+    for eid, needs in PERSON_NEEDS.items():
+        for need in needs:
+            assert native[eid] >> me.NEEDS[need] & 1, (eid, need)
+    assert not any(native[eid] >> 7 for eid in native if eid not in PERSON_NEEDS)
+    # the DLL: the person's own needs after the ages (and skipped with Every Random Event Can Happen)
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert "enum { ME_NEED_CHILD = 7, ME_NEED_JOB = 8, ME_NEED_SPOUSE = 9 };" in src
+    assert [me.NEEDS[n] for n in ("their child 5+", "a job", "a spouse at home")] == [7, 8, 9]
+    fits = _body(src, "static bool MePersonFits(")
+    skip, age = fits.index("if (gEveryEventOn) return true;"), fits.index("MeAge(i)")
+    for check in ("(e.needs & (1u << ME_NEED_JOB)) && !HasCareer(i)",
+                  "(e.needs & (1u << ME_NEED_CHILD)) && !MeHasOwnChild(i)",
+                  "(e.needs & (1u << ME_NEED_SPOUSE)) && !MeMarriedAtHome(i)"):
+        assert skip < age < fits.index(check), check
+    child = _body(src, "static bool MeHasOwnChild(")
+    assert "age >= 100 && age < 380 && MeChildOf(c, p)" in child and "MeAtHome(c)" in child
+    of = _body(src, "static bool MeChildOf(")
+    assert "MeSameName(child + 0x2A68, name) || MeSameName(child + 0x2A82, name)" in of   # either parent's name
+    assert '"Joey"' in of and "child + 0x2A9C" in of and "MeSameName(child + 0x2A82, Villager(other) + 0x2A44)" in of
+    married = _body(src, "static bool MeMarriedAtHome(")
+    assert "(i == a || i == b) && MeAtHome(a) && MeAtHome(b)" in married
+
+
+def test_work_news_needs_a_job():
+    work = [x.text for x in me.NEWS_LINES if x.flag & me.MX_FLAG_WORK]
+    assert len(work) == 5
+    assert [x.text for x in me.NEWS_LINES if me.fits(x, 30, job=False)] == []      # an adult with no job: no news
+    assert [x.text for x in me.NEWS_LINES if me.fits(x, 30)] == work
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    fits = _body(src, "static bool MxFits(")
+    assert fits.index("if (person < 0) return true;") < \
+        fits.index("if ((l.flags & MX_FLAG_WORK) && !HasCareer(person)) return false;")
+
+
+def test_an_event_that_takes_money_needs_the_family_to_have_it():
+    by_id = {ev.more.id: ev for ev in me.all_events()}
+    costs = {eid: me.money_needed(ev) for eid, ev in by_id.items() if me.money_needed(ev)}
+    assert costs == {"P01": 15, "P20": 20, "P27": 1, "P33": 40, "P36": 10}
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    cost = _body(src, "static int MeCost(")
+    assert "f.code == CE_MONEY && -least > cost" in cost
+    needs = _body(src, "static bool MeNeedsHold(")
+    assert needs.index("(float)cost > CurrentMoney() - (float)gMeHeld") < needs.index("if (gEveryEventOn)")
+    picked = _body(src, "static void MePlayPicked(")
+    assert picked.index("gMeHeld = cost;") < picked.index("MePickPerson(k)")
