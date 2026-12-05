@@ -48,6 +48,11 @@ typedef bool (*IgAnswerFn)(int k, IgContent *next);   // the answer's outcome: f
 enum { IG_TEXT_BYTES = 65536, IG_LABEL_BYTES = 512, IG_TITLE_BYTES = 512, IG_MAX_CHOICES = 4, IG_MAX_LINES = 8192,
        IG_MAX_HINTS = 40, IG_DLG_BYTES = 0x900 };
 enum { IG_ID_OK = 1, IG_ID_CHOICE = 2, IG_ID_UP = 6, IG_ID_DOWN = 7 };
+// An answer's label: as many lines as it needs (never cut); its room from the button's sides; the answer button's
+// width before the dialog is made (ultra_wide_button.png; the real width is read from the button when laid out).
+enum { IG_LABEL_LINES = 32, IG_LABEL_PAD = 12, IG_ANSWER_WIDTH = 405 };
+
+#include "ingame_wrap.h"
 
 struct IgContent {
     char text[IG_TEXT_BYTES];                     // the game's bytes (the patcher's one text rule), '\n' a new line
@@ -125,7 +130,7 @@ static bool IgReady() {
 }
 
 // ---- the popup's state
-struct IgHint { int lines, choices; };
+struct IgHint { int lines, choices; int labelLines[IG_MAX_CHOICES]; };
 static struct {
     bool active;
     void *dlg, *scene;
@@ -140,6 +145,11 @@ static struct {
     // the layout
     void *impl, *font;
     unsigned colour;
+    void *labelFont;                         // the answers' font (the game's buttons') and its line height
+    int labelHeight;
+    // the answers whose labels take more than one line: drawn by this file over their buttons (IgDialogOver)
+    int labelLines[IG_MAX_CHOICES], labelX[IG_MAX_CHOICES], labelY[IG_MAX_CHOICES], labelW[IG_MAX_CHOICES];
+    int labelStart[IG_MAX_CHOICES][IG_LABEL_LINES], labelBytes[IG_MAX_CHOICES][IG_LABEL_LINES];
     int lineHeight, wrapFull, textX, textTop, textWidth, boxHeight;
     int lineStart[IG_MAX_LINES], lineBytes[IG_MAX_LINES], lineCount, firstLine, visibleLines;
     void *extra[IG_MAX_CHOICES];             // answers this file made (3 and 4; all four when the game made none)
@@ -194,56 +204,26 @@ static int IgBytes(const wchar_t *w, char *out, int cap) {
     return bytes;
 }
 
-// The bytes of one character at s (n left): a whole UTF-8 sequence, else one byte.
-static int IgCharBytes(const char *s, int n) {
-    unsigned cp;
-    int w = Utf8At((const unsigned char *)s, n, &cp);
-    return w ? w : 1;
+static int IgMeasureIn(void *font, const char *s, int n) {
+    return n > 0 ? IgDrawN(gIg.impl, s, n, 0, 0, 1, gIg.colour, font) : 0;
 }
 
-static int IgWidth(const char *s, int n) {
-    return n > 0 ? IgDrawN(gIg.impl, s, n, 0, 0, 1, gIg.colour, gIg.font) : 0;
-}
+static int IgWidth(const char *s, int n) { return IgMeasureIn(gIg.font, s, n); }
 
-// Wraps `text` at `width` into gIg's lines (at spaces; a word wider than the line is broken between characters).
-// Returns the line count. `store` false: only counts.
+// Wraps `text` at `width` into gIg's lines (ingame_wrap.h: at spaces; a word wider than the line is broken between
+// characters). Returns the line count. `store` false: only counts.
 static int IgWrap(const char *text, int width, bool store) {
-    int count = 0, n = (int)strlen(text);
-    if (width < 16) width = 16;
-    for (int p = 0; p <= n;) {
-        int end = p;
-        while (end < n && text[end] != '\n') ++end;         // a paragraph: p..end
-        int q = p;
-        if (q == end) {                                       // an empty line
-            if (store && count < IG_MAX_LINES) { gIg.lineStart[count] = q; gIg.lineBytes[count] = 0; }
-            ++count;
-        }
-        while (q < end) {
-            int best = -1;                                    // the longest fit ending at a space (or the end)
-            for (int s = q; s <= end; ++s) {
-                if (s < end && text[s] != ' ') continue;
-                if (IgWidth(text + q, s - q) <= width) best = s; else break;
-            }
-            int len;
-            if (best > q) {
-                len = best - q;
-            } else {                                          // the first word does not fit: break it
-                len = 0;
-                while (q + len < end && text[q + len] != ' ') {
-                    int c = IgCharBytes(text + q + len, end - q - len);
-                    if (len > 0 && IgWidth(text + q, len + c) > width) break;
-                    len += c;
-                }
-                if (len == 0) len = 1;
-            }
-            if (store && count < IG_MAX_LINES) { gIg.lineStart[count] = q; gIg.lineBytes[count] = len; }
-            ++count;
-            q += len;
-            while (q < end && text[q] == ' ') ++q;           // the spaces a line break takes
-        }
-        p = end + 1;
-    }
-    return count < IG_MAX_LINES ? count : IG_MAX_LINES;
+    return IgWrapText(text, width, &IgMeasureIn, gIg.font, store ? gIg.lineStart : 0, store ? gIg.lineBytes : 0,
+                      IG_MAX_LINES);
+}
+
+// An answer's label wrapped at the room its button gives (in the buttons' own font): its line count; the lines go to
+// answer k's (k < 0: only counted).
+static int IgLabelWrap(const char *label, int buttonWidth, int k) {
+    int room = buttonWidth - 2 * IG_LABEL_PAD;
+    if (!label[0]) return 1;
+    return IgWrapText(label, room, &IgMeasureIn, gIg.labelFont, k >= 0 ? gIg.labelStart[k] : 0,
+                      k >= 0 ? gIg.labelBytes[k] : 0, IG_LABEL_LINES);
 }
 
 // ---- the event object the dialog asks
@@ -260,10 +240,12 @@ static void *__fastcall IgEvPerson(void *, void *) { return gIg.person >= 0 ? (v
 // this file makes every answer itself.
 static bool __fastcall IgEvChoices(void *, void *) { return gIg.person >= 0; }
 
-// The room each layout takes below the text (the constructor's own: two answers 4 button heights, OK twice its
-// height and 0x14), and the panel each hint needs.
-static int IgBottom(int choices, int bh, int okh) {
-    return choices > 0 ? (3 * choices + 2) * bh / 2 : 2 * okh + 0x14;
+// The room a hint takes below its text (ingame_wrap.h IgAnswersRoom: each answer as tall as its label needs).
+static int IgHintBottom(const IgHint &hint, int bh, int okh) {
+    int slots[IG_MAX_CHOICES];
+    for (int k = 0; k < hint.choices && k < IG_MAX_CHOICES; ++k)
+        slots[k] = IgAnswerSlot(hint.labelLines[k], gIg.labelHeight, bh);
+    return IgAnswersRoom(slots, hint.choices, bh, okh);
 }
 
 // +0x0C, asked by the constructor after it made its buttons and put the text's top at +0x858: the borrowed id, whose
@@ -278,7 +260,7 @@ static int __fastcall IgEvTextId(void *, void *) {
     int screen = IgWindowHeight(IgWindow());
     int need = 0;
     for (int k = 0; k < gIg.hintCount; ++k) {
-        int h = top + gIg.hints[k].lines * gIg.lineHeight + IgBottom(gIg.hints[k].choices, bh, okh);
+        int h = top + gIg.hints[k].lines * gIg.lineHeight + IgHintBottom(gIg.hints[k], bh, okh);
         if (h > need) need = h;
     }
     int cap = screen - 24;
@@ -371,14 +353,31 @@ static void IgLayout() {
     if (bh <= 0) bh = 37;
     void *font = *(void **)StringsGet();
     unsigned colour = *IgLabelColour;
+    int slots[IG_MAX_CHOICES], tops[IG_MAX_CHOICES];
+    for (int k = 0; k < IG_MAX_CHOICES; ++k) gIg.labelLines[k] = 0;
     if (n > 0) {
+        void *buttons[IG_MAX_CHOICES];
         for (int k = 0; k < n; ++k) {
             void *b = IgAnswerButton(k);
             if (!b) b = gIg.extra[k] = IgMakeButton(IG_ID_CHOICE + k, IgAnswerImage);
+            buttons[k] = b;
+            int bw = b ? IgButtonWidth(b) : IG_ANSWER_WIDTH;
+            int lines = IgLabelWrap(gIg.shown.labels[k], bw > 0 ? bw : IG_ANSWER_WIDTH, k);
+            slots[k] = IgAnswerSlot(lines, gIg.labelHeight, bh);
+            if (lines > 1) gIg.labelLines[k] = lines;   // drawn over the button by IgDialogOver, every line
+        }
+        IgAnswerTops(slots, n, bh, h, tops);
+        for (int k = 0; k < n; ++k) {
+            void *b = buttons[k];
             if (!b) continue;
-            ButtonSetText(b, gIg.shown.labels[k], colour, colour, colour, font);
-            int y = h - (3 * (n - k) + 1) * bh / 2;           // two answers: the constructor's -3.5 and -2 heights
-            IgButtonPos(b, (w - IgButtonWidth(b)) / 2, y);
+            // a one-line label is the button's own (the game draws it); a longer one is drawn over the button
+            ButtonSetText(b, gIg.labelLines[k] ? "" : gIg.shown.labels[k], colour, colour, colour, font);
+            int y = tops[k] + (slots[k] - bh) / 2;            // two one-line answers: the constructor's -3.5 and -2
+            int x = (w - IgButtonWidth(b)) / 2;
+            IgButtonPos(b, x, y);
+            gIg.labelX[k] = x;
+            gIg.labelY[k] = y;
+            gIg.labelW[k] = IgButtonWidth(b);
             AddControl(gIg.dlg, b);
         }
         gIg.choicesOn = true;
@@ -388,7 +387,7 @@ static void IgLayout() {
         gIg.okOn = true;
     }
     // the text's box: from its top to the room the buttons keep
-    int boxBottom = IgPanelTop() + h - IgBottom(n, bh, okh);
+    int boxBottom = IgPanelTop() + h - IgAnswersRoom(slots, n, bh, okh);
     gIg.boxHeight = boxBottom - gIg.textTop;
     if (gIg.boxHeight < gIg.lineHeight) gIg.boxHeight = gIg.lineHeight;
     gIg.visibleLines = gIg.lineHeight > 0 ? gIg.boxHeight / gIg.lineHeight : 1;
@@ -482,6 +481,28 @@ static void __fastcall IgDialogDraw(void *dlg, void *) {
     }
 }
 
+// The dialog's +0x1C (the game's own does nothing: 0x44CDA0 ret), which the game's window draw 0x40C760 calls after
+// the dialog's controls are drawn (+0x18 the panel and body, then each control, then +0x1C): every line of an answer
+// label that takes more than one line, centered on its button.
+static void __fastcall IgDialogOver(void *dlg, void *) {
+    if (dlg != gIg.dlg || !gIg.choicesOn) return;
+    unsigned colour = *IgLabelColour;
+    int bh = IgButtonHeight(IgAnswerButton(0));
+    if (bh <= 0) bh = 37;
+    for (int k = 0; k < gIg.shown.choices && k < IG_MAX_CHOICES; ++k) {
+        int lines = gIg.labelLines[k];
+        if (lines < 2) continue;
+        int y = IgPanelTop() + gIg.labelY[k] + (bh - lines * gIg.labelHeight) / 2;
+        for (int i = 0; i < lines; ++i) {
+            const char *s = gIg.shown.labels[k] + gIg.labelStart[k][i];
+            int n = gIg.labelBytes[k][i];
+            if (n <= 0) continue;
+            int x = IgPanelLeft() + gIg.labelX[k] + (gIg.labelW[k] - IgMeasureIn(gIg.labelFont, s, n)) / 2;
+            IgDrawN(gIg.impl, s, n, x, y + i * gIg.labelHeight, 0, colour, gIg.labelFont);
+        }
+    }
+}
+
 // ---- the mouse wheel (SDL2's event watch while a popup is up: the game never reads the wheel)
 typedef int (__cdecl *IgWatchFn)(void *userdata, void *event);
 typedef void (__cdecl *IgAddWatchFn)(IgWatchFn filter, void *userdata);
@@ -514,14 +535,18 @@ static bool IgMeasureReady() {
     gIg.font = *(void **)StringsGet();
     gIg.lineHeight = IgFontHeight(gIg.font, 0);
     if (gIg.lineHeight <= 0) gIg.lineHeight = 16;
+    gIg.labelFont = gIg.font;                // the game's buttons label in the strings' font (IgLayout's ButtonSetText)
+    gIg.labelHeight = gIg.lineHeight;
     gIg.wrapFull = 0x1B0;                    // the constructor's box (checked: IgSites)
     return gIg.impl && gIg.font;
 }
 
-static void IgHintAdd(const char *text, int choices) {
+static void IgHintAdd(const IgContent &c) {
     if (gIg.hintCount >= IG_MAX_HINTS) return;
-    gIg.hints[gIg.hintCount].lines = IgWrap(text, gIg.wrapFull, false);
-    gIg.hints[gIg.hintCount].choices = choices;
+    IgHint &hint = gIg.hints[gIg.hintCount];
+    hint.lines = IgWrap(c.text, gIg.wrapFull, false);
+    hint.choices = c.choices < IG_MAX_CHOICES ? c.choices : IG_MAX_CHOICES;
+    for (int k = 0; k < hint.choices; ++k) hint.labelLines[k] = IgLabelWrap(c.labels[k], IG_ANSWER_WIDTH, -1);
     ++gIg.hintCount;
 }
 
@@ -602,6 +627,7 @@ static bool IgRun(void *scene, const char *title, const IgContent *first, int pe
         if (gIg.textTop < *(int *)(d + 0x850) + 2 * gIg.lineHeight) gIg.textTop = *(int *)(d + 0x850) + 2 * gIg.lineHeight;
         for (int k = 0; k < IgDialogSlots; ++k) gIgDialogVtable[k] = ((void **)IgDialogVtable)[k];
         gIgDialogVtable[3] = (void *)&IgDialogMessage;
+        gIgDialogVtable[7] = (void *)&IgDialogOver;
         gIgDialogVtable[12] = (void *)&IgDialogDraw;
         *(void ***)d = gIgDialogVtable;
         IgTakeButtonsOff();

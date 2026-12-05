@@ -22,6 +22,7 @@ import pytest
 from conftest import ROOT
 
 NATIVE = ROOT / "native" / "vf1fun"
+WRAP = (NATIVE / "ingame_wrap.h").read_text(encoding="utf-8")
 POPUP = (NATIVE / "ingame_popup.inc").read_text(encoding="utf-8")
 MAIL = (NATIVE / "event_mail.inc").read_text(encoding="utf-8")
 MORE = (NATIVE / "more_events.inc").read_text(encoding="utf-8")
@@ -216,7 +217,7 @@ def test_the_popup_is_the_games_own_and_runs_modally_like_the_games():
     draw = POPUP.split("static void __fastcall IgDialogDraw(", 1)[1].split("\n}\n", 1)[0]
     assert draw.index("IgTakeButtonsOff();") < draw.index("IgLayout();")
     # a word wider than the box is broken between characters (the game's own wrapper would loop for ever)
-    assert "the first word does not fit: break it" in POPUP and "0x409D70" not in POPUP.split("// ---- text", 1)[1]
+    assert "the first word does not fit: break it" in WRAP and "0x409D70" not in POPUP.split("// ---- text", 1)[1]
 
 
 def test_up_to_four_answers_and_the_text_scrolls_never_cut():
@@ -259,10 +260,10 @@ def _fnv(data: bytes) -> int:
     return h
 
 
-def mail_file(save_sum: int, natural: int, items) -> bytes:
+def mail_file(save_sum: int, natural: int, items, save_size: int = 0) -> bytes:
     """The file event_mail.inc writes (EvMailEncode)."""
     body = b"VF1EMAIL" + struct.pack("<II", 1, 36 + 12 * len(items) + 8) + struct.pack("<Q", save_sum)
-    body += struct.pack("<III", natural, len(items), 0)
+    body += struct.pack("<III", natural, len(items), save_size)
     for kind, index, cost in items:
         body += struct.pack("<iii", kind, index, cost)
     return body + struct.pack("<Q", _fnv(body))
@@ -274,7 +275,7 @@ def test_the_mail_file_layout_is_the_one_the_dll_writes():
     enc = MAIL.split("static unsigned EvMailEncode(", 1)[1].split("\n}\n", 1)[0]
     for line in ("OutfitPut32(out + 8, kMailFileVersion);", "OutfitPut32(out + 12, size);",
                  "OutfitPut32(out + 16, (unsigned)saveSum);", "OutfitPut32(out + 24, gMailNatural ? 1u : 0u);",
-                 "OutfitPut32(out + 28, (unsigned)gMailCount);"):
+                 "OutfitPut32(out + 28, (unsigned)gMailCount);", "OutfitPut32(out + 32, saveSize);"):
         assert line in enc
     f = mail_file(0x1122334455667788, 1, [(1, 12, 2000), (2, 3, 0)])
     assert len(f) == 36 + 24 + 8 and f[:8] == b"VF1EMAIL"
@@ -292,6 +293,46 @@ def test_the_patchers_slot_tools_know_the_mail_files(tmp_path):
     mail.mkdir(parents=True)
     (mail / "Virtual Families2.ldw.dat").write_bytes(mail_file(1, 0, [(1, 5, 2000)]))
     assert Path(vs.PATCHER_DATA) / "Event Mail" / "Virtual Families2.ldw.dat" in cs.slot_files(folder, 2)
+
+
+
+def test_rename_family_and_game_speed_carry_the_mail_file_along(tmp_path):
+    """Our own tools that rewrite a save (Rename Family, Game Speed, Repair Saves & Logs, a paused backup: every one
+    goes through vf1_genealogy.children_rekeys) give the Event Mail file the new save's hash and size, as they do the
+    Children, Revive and Skin Tones files, so a paid e-mail waiting on the computer is still there after them."""
+    import sys
+    sys.path.insert(0, str(ROOT / "patcher"))
+    import vf1_genealogy as gen
+    import vf1_save as vs
+    before, after = b"save before" * 50, b"save after!" * 51
+    folder = tmp_path
+    mail = folder / vs.PATCHER_DATA / "Event Mail"
+    mail.mkdir(parents=True)
+    path = mail / "Virtual Families3.ldw.dat"
+    data = mail_file(_fnv(before), 1, [(1, 12, 2000), (2, 70, 2000)], len(before))
+    path.write_bytes(data)
+    assert gen.sidecar_key(data) == (_fnv(before), len(before))
+    found = gen.children_rekeys(folder, 3, [(before, after)])
+    assert [(p, old) for p, old, _new in found] == [(path, data)]
+    new = found[0][2]
+    assert gen.sidecar_key(new) == (_fnv(after), len(after))
+    assert new[:16] == data[:16] and new[24:32] == data[24:32] and new[36:-8] == data[36:-8]   # the e-mails unchanged
+    # another slot's file, or a file for a save the tool did not rewrite, is left alone
+    assert gen.children_rekeys(folder, 2, [(before, after)]) == []
+    assert gen.children_rekeys(folder, 3, [(b"other", after)]) == []
+    for tool in ("vf1_rename_family.py", "vf1_game_speed.py", "vf1_save_backup.py", "vf1_log_tools.py"):
+        assert "children_rekeys(" in (ROOT / "patcher" / tool).read_text(encoding="utf-8"), tool
+
+
+def test_a_mail_file_for_another_save_is_given_back_never_dropped():
+    load = MAIL.split("static void EventMailAfterLoad(void *state, int slot) {", 1)[1].split("\n}\n", 1)[0]
+    assert "if (r == 0) {" in load and "EvMailGiveBackUnmatched(mail, count, path, slot);" in load
+    back = MAIL.split("static void EvMailGiveBackUnmatched(", 1)[1].split("\n}\n", 1)[0]
+    assert back.index("OutfitMoveAside(path)") < back.index("MoneyAdjust(Money, (float)total, false);")
+    assert "Message(GameWindow(), s);" in back                     # the player is told
+    dec = MAIL.split("static int EvMailDecode(", 1)[1].split("\n}\n", 1)[0]
+    assert "OutfitGet32(in + 32) == saveSize" in dec               # bound to the save's hash and size
+    assert "index < MoreEventCount()" in dec                       # More Events' mixers can wait too (Good News)
 
 
 # ===================================================================== the owner's font rule
@@ -322,8 +363,12 @@ def test_no_event_text_is_ever_drawn_with_a_windows_font():
     assert "IgDrawN(gIg.impl," in draw and "gIg.font)" in draw
     assert "gIg.font = *(void **)(d + 0x82C);" in POPUP                       # the dialog's own font
     assert "IgDrawN = (IgDrawNFn)0x409450;" in POPUP                           # the game's own counted text draw
-    assert "ButtonSetText(b, gIg.shown.labels[k], colour, colour, colour, font);" in POPUP
+    assert 'ButtonSetText(b, gIg.labelLines[k] ? "" : gIg.shown.labels[k], colour, colour, colour, font);' in POPUP
     assert "void *font = *(void **)StringsGet();" in POPUP                    # the game's font for the answers
+    # a label of more lines: drawn by the game's own text draw, in the same font the button's own label uses
+    over = POPUP.split("static void __fastcall IgDialogOver(", 1)[1].split("\n}\n", 1)[0]
+    assert "IgDrawN(gIg.impl, s, n, x, y + i * gIg.labelHeight, 0, colour, gIg.labelFont);" in over
+    assert "gIg.labelFont = gIg.font;" in POPUP and "gIg.font = *(void **)StringsGet();" in POPUP
     # the patcher's own Windows pages (settings and lists) are no event popup
     pages = set()
     for f in NATIVE.glob("*.*"):
@@ -334,13 +379,173 @@ def test_no_event_text_is_ever_drawn_with_a_windows_font():
 
 def test_letters_the_game_fonts_lack_come_from_render_unicode_with_in_game_fonts():
     """vf1text.dll (Render Unicode with In-Game Fonts) hooks the same text draw 0x409450 and draws a letter the
-    game's font lacks with glyphs made to match it: More Events and Custom Events require it (a bold Requires: line
+    game's font lacks with glyphs made to match it: More Events, Custom Events and Pick an Event require it (a bold Requires: line
     in their descriptions, ticked automatically)."""
     manifest = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
     rows = {s["id"]: s for s in manifest["settings"]}
-    for sid in ("MoreEvents", "CustomEvents"):
+    for sid in ("MoreEvents", "CustomEvents", "PickAnEvent"):   # the owner (2026-12-05): a hard requirement
         assert "RenderUnicodeInGameFonts" in rows[sid].get("requires", []), sid
     text = (ROOT / "native" / "vf1text" / "vf1text.cpp").read_text(encoding="utf-8")
     assert "{ 0x409450, { 0x83, 0xEC, 0x4C, 0x8B, 0x44, 0x24, 0x68 }, 7, (void *)&DrawStringN }" in text
     # ingame_popup.inc accepts vf1text's jump at the text draw (its DrawStringN is the text draw)
     assert "s.address == 0x409450 && !IgSiteBytes(s) && *(const unsigned char *)s.address == 0xE9" in POPUP
+
+
+# ===================================================================== long answers: never cut
+HARNESS = ROOT / "tests" / "native_harness" / "ingame_wrap_harness.cpp"
+VCVARS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat")
+
+
+@pytest.fixture(scope="module")
+def wrap_harness(tmp_path_factory):
+    import os
+    import subprocess
+    if os.name != "nt" or not VCVARS.is_file():
+        pytest.skip("needs the MSVC toolchain (vcvars32.bat) on Windows")
+    out = tmp_path_factory.mktemp("ingame_wrap")
+    exe = out / "ingame_wrap_harness.exe"
+    bat = out / "build.bat"           # a batch file: cmd.exe /c with quoted arguments mangles the quotes
+    bat.write_text(f'@echo off\ncall "{VCVARS}" >nul || exit /b 1\n'
+                   f'cl /nologo /O2 /W4 /WX /EHsc "{HARNESS}" /Fo"{out}\\\\" /Fe"{exe}" || exit /b 1\n')
+    r = subprocess.run(["cmd.exe", "/c", str(bat)], capture_output=True, text=True, timeout=300)
+    assert r.returncode == 0 and exe.is_file(), r.stdout + r.stderr
+    return exe
+
+
+def _wrap(exe: Path, width: int, label: str) -> dict:
+    import subprocess
+    r = subprocess.run([str(exe)], input=f"{width}\n".encode() + label.encode("utf-8"), capture_output=True,
+                       timeout=60)
+    assert r.returncode == 0, r.stderr
+    out = {"lines": []}
+    for row in r.stdout.decode().splitlines():
+        parts = row.split()
+        if parts[0] == "line":
+            out["lines"].append(tuple(int(v) for v in parts[1:]))
+        elif parts[0] == "tops":
+            out["tops"] = (int(parts[1]), int(parts[2]))
+        else:
+            out[parts[0]] = int(parts[1])
+    return out
+
+
+# A long translated answer (German, with letters outside ASCII), as a Tr / TR_N translation file could give it for
+# More Events' "Go on the Trip ($X)": far wider than the answer button's 405 px.
+LONG_ANSWER = ("Wir packen sofort die Koffer, fahren mit der ganzen Familie für eine Woche ans Meer, essen jeden Abend "
+               "Fischbrötchen und schicken der Großmutter eine Postkarte (1.500 $)")
+
+
+def test_a_long_translated_answer_wraps_and_its_answer_grows_never_cut(wrap_harness):
+    room = 405 - 2 * 12                                   # IG_ANSWER_WIDTH - 2 * IG_LABEL_PAD
+    got = _wrap(wrap_harness, room, LONG_ANSWER)
+    data = LONG_ANSWER.encode("utf-8")
+    assert got["lines"] and got["lines"][0][0] == 0
+    assert len(got["lines"]) == got["count"] >= 3
+    pieces = []
+    for start, n, width in got["lines"]:
+        assert width <= room, (start, n, width)
+        piece = data[start:start + n]
+        piece.decode("utf-8")                              # no line splits a letter
+        pieces.append(piece)
+    assert b" ".join(pieces) == data                         # every byte is on a line: nothing is cut
+    lines = len(got["lines"])
+    assert got["slot"] >= lines * 18 > 37                   # the answer grows to hold every line
+    assert got["room"] == got["slot"] + 37 + (2 + 2) * 37 // 2   # and the text box above makes room for it
+    # laid out from the bottom: the long answer above the short one, half a button apart, none overlapping
+    assert got["tops"][0] + got["slot"] + 37 // 2 == got["tops"][1]
+    assert got["tops"][1] + 37 == 500 - 37
+
+
+def test_one_line_answers_keep_the_games_own_layout(wrap_harness):
+    got = _wrap(wrap_harness, 381, "Maybe Next Year")
+    assert len(got["lines"]) == 1 and got["slot"] == 37
+    assert got["room"] == (3 * 2 + 2) * 37 // 2              # the constructor's own two answers
+    assert got["tops"] == (500 - (3 * 2 + 1) * 37 // 2, 500 - (3 * 1 + 1) * 37 // 2)
+
+
+def test_a_word_wider_than_the_answer_is_broken_between_letters(wrap_harness):
+    word = "Lebensversicherungsgesellschaftsangestelltenausweisprüfungsstelle" * 3
+    got = _wrap(wrap_harness, 200, word)
+    data = word.encode("utf-8")
+    assert len(got["lines"]) > 1
+    assert b"".join(data[s:s + n] for s, n, _w in got["lines"]) == data
+    for s, n, w in got["lines"]:
+        assert w <= 200
+        data[s:s + n].decode("utf-8")
+
+
+def test_long_labels_are_measured_for_the_panel_and_drawn_over_the_buttons():
+    """The panel is sized for every answer's lines (IgHintAdd), the layout uses the same wrap (ingame_wrap.h), and the
+    lines are drawn after the game draws the buttons: the dialog's +0x1C, which the game's window draw 0x40C760 calls
+    after its controls (+0x18 = 0x40E2F0 the panel and body, then each control's +0x18, then +0x1C)."""
+    assert '#include "ingame_wrap.h"' in POPUP
+    hint = POPUP.split("static void IgHintAdd(const IgContent &c) {", 1)[1].split("\n}\n", 1)[0]
+    assert "IgLabelWrap(c.labels[k], IG_ANSWER_WIDTH, -1)" in hint
+    layout = POPUP.split("static void IgLayout() {", 1)[1].split("\n}\n", 1)[0]
+    assert "IgAnswerSlot(lines, gIg.labelHeight, bh)" in layout and "IgAnswerTops(slots, n, bh, h, tops);" in layout
+    assert "IgAnswersRoom(slots, n, bh, okh)" in layout
+    assert "gIgDialogVtable[7] = (void *)&IgDialogOver;" in POPUP
+    assert "0x44CDA0" in POPUP and "0x40C760" in POPUP
+
+
+def test_the_window_draw_calls_plus_1c_after_the_controls(image):
+    """0x40C760 (the window draw the modal run's +0x14 calls): +0x18, then each control's +0x18, then +0x1C."""
+    code = image(0x40C760, 0x30)
+    # mov eax,[esi]; mov edx,[eax+18h]; call edx; mov ecx,esi; call 0x40C5C0; mov eax,[esi]; mov edx,[eax+1Ch]
+    assert bytes.fromhex("8B068B5018FFD2") in code
+    assert bytes.fromhex("8B068B501C") in code
+    assert code.index(bytes.fromhex("8B068B5018FFD2")) < code.index(bytes.fromhex("8B068B501C"))
+    # the stock dialog's +0x1C is a bare ret
+    assert image(0x44CDA0, 1) == b"\xc3"
+
+
+def test_the_answers_use_the_font_the_games_own_answer_buttons_use(image):
+    """VF1's event dialog has one font for its title, its text and its answer buttons: theStringManager's first font
+    (0x450530, then [eax]); its answers' labels (0x41AC16, 0x41AC47) and OK's (0x41AA9E) take that font and the
+    colour at 0x4EAE5C. This file's answers (all four) take the same (IgLayout's ButtonSetText), and the text the
+    dialog's +0x82C, which the constructor sets from the same font (0x41AA44)."""
+    import struct as _s
+    for at in (0x41AC16, 0x41AC47, 0x41AA9E):
+        code = image(at, 5)
+        assert code[0] == 0xE8 and at + 5 + _s.unpack("<i", code[1:])[0] == 0x450530, hex(at)
+    assert image(0x41AC1B, 7) == bytes.fromhex("8B08A15CAE4E00")              # mov ecx,[eax]; mov eax,[0x4EAE5C]
+    assert image(0x41AC4C, 7) == bytes.fromhex("8B08A15CAE4E00")
+    assert image(0x41AA44, 6) == bytes.fromhex("898E2C080000")                # mov [esi+0x82C], ecx (the same font)
+    layout = POPUP.split("static void IgLayout() {", 1)[1].split("\n}\n", 1)[0]
+    assert "void *font = *(void **)StringsGet();" in layout and "unsigned colour = *IgLabelColour;" in layout
+    assert "IgLabelColour = (unsigned *)0x4EAE5C;" in POPUP
+
+FONT_CTORS = {0x422060: b"SegoeUiBold18", 0x421FF0: b"SegoeUiBold17", 0x4220F0: b"SegoeUiBold24", 0x421F80: b"SegoeUi33"}
+
+
+def test_the_event_dialog_draws_everything_in_segoe_ui_bold_18(image, emu_class):
+    """Which of the game's four fonts an event uses, read from the stock exe.
+
+    theStringManager (0x450530, [0x570218]) is given the four fonts at 0x422B14..0x422B1B (call 0x450530; mov ecx,
+    eax; call 0x44FC90): +0 SegoeUiBold18 (0x422060), +4 SegoeUiBold17 (0x421FF0), +8 SegoeUiBold24 (0x4220F0, also
+    made the window's default font through 0x4083F0), +0xC SegoeUi33 (0x421F80). CIslandEventDlg takes +0 for its
+    title and text (+0x82C, 0x41AA44) and for its answers' and OK's labels (0x41AC16, 0x41AC47, 0x41AA9E): so an event
+    is SegoeUiBold18, not the window's default SegoeUiBold24. Run in Unicorn, the constructor gives the title / text
+    and every button the very same font object, the labels the color at 0x4EAE5C (white) in all three states, and the
+    text white for a Popup Event and 0xFF804C05 for an Email Event (the e-mail look's only difference here)."""
+    assert image(0x422B14, 12) == bytes.fromhex("e817da0200" "8bc8" "e870d10200")
+    for at, ctor, offset in ((0x44FD0F, 0x422060, "8906"), (0x44FCE3, 0x421FF0, "894604"),
+                             (0x44FD3A, 0x4220F0, "894608"), (0x44FD60, 0x421F80, "89460c")):
+        assert image(at, len(offset) // 2) == bytes.fromhex(offset), hex(at)
+    for ctor, name in FONT_CTORS.items():
+        push = image(ctor + 0x34, 5)                                   # push "<font name>"
+        assert push[0] == 0x68 and image(struct.unpack("<I", push[1:])[0], len(name) + 1) == name + b"\0", name
+    assert image(0x4EAE5C, 4) == b"\xff\xff\xff\xff"
+    for email in (False, True):
+        emu, _ev, d = _construct(emu_class, email, True)
+        font = emu.r32(d + 0x82C)
+        assert font
+        for f in (0x860, 0x864, 0x868):
+            label = emu.r32(emu.r32(d + f) + 0x10)
+            assert emu.r32(label + 0x50) == font, hex(f)               # the same font as the title and the text
+            assert {emu.r32(label + k) & 0xFFFFFFFF for k in (0x54, 0x58, 0x5C)} == {0xFFFFFFFF}
+        assert emu.r32(d + 0x834) & 0xFFFFFFFF == (0xFF804C05 if email else 0xFFFFFFFF)
+    # this file's answers 3 and 4 and the wrapped labels: the same font and color; the text and every outcome: +0x82C
+    # and +0x834 as the game set them; the scroll arrows are pictures with no text
+    assert "gIg.font = *(void **)(d + 0x82C);" in POPUP and "gIg.colour = *(unsigned *)(d + 0x834);" in POPUP
+    assert "IgMakeButton(IG_ID_UP, IgArrowUpImage)" in POPUP and "ButtonSetText(gIg.arrows" not in POPUP

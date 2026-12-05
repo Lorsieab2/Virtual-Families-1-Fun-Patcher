@@ -435,13 +435,13 @@ static void CeHints(const CeEvent &ev, int person) {
     for (int g = 0; g < ev.pageCount; ++g) {
         const CePage &p = ev.pages[g];
         CePageContent(ev, 0, g, person, &gCeHint);
-        IgHintAdd(gCeHint.text, gCeHint.choices);
+        IgHintAdd(gCeHint);
         for (int c = 0; c < p.choiceCount; ++c)
             for (int o = 0; o < p.choices[c].outcomeCount; ++o) {
                 const CeOutcome &out = p.choices[c].outcomes[o];
                 if (!out.result[0]) continue;
                 CePageContent(ev, out.result, out.next, person, &gCeHint);
-                IgHintAdd(gCeHint.text, gCeHint.choices);
+                IgHintAdd(gCeHint);
             }
     }
 }

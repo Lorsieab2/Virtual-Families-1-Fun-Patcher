@@ -388,13 +388,13 @@ static bool MePlay(int k, int person, void *scene) {
             if (!MeTell(e, e.page->choices[c].outcomes[o], person, p)) continue;
             CeContent(p, &gMeHint);
             CeComposeFree(p);
-            IgHintAdd(gMeHint.text, gMeHint.choices);
+            IgHintAdd(gMeHint);
         }
     MeAsk(e, person, p);
     CeContent(p, &gMeFirst);
     IgBytes(p.title, gMeTitle, IG_TITLE_BYTES);
     CeComposeFree(p);
-    IgHintAdd(gMeFirst.text, gMeFirst.choices);
+    IgHintAdd(gMeFirst);
     bool shown = IgRun(scene, gMeTitle, &gMeFirst, person, e.kind == ME_EMAIL, MeAnswer);
     gCeMore = false;
     if (!shown) return false;
@@ -547,40 +547,68 @@ static wchar_t *MxNewsText(int subject, int line, int signature) {
 }
 
 // ---- the mixers' popups: the game's own popup (ingame_popup.inc), as an event's
+// A mixer's page as composed (CePopup: wide, translated, with the person's names; CeComposeFree frees it): `title`
+// (an English key, translated here), `text` (already put together and translated; freed here) and its answers
+// (already translated), if any.
+static bool MxCompose(CePopup &p, const wchar_t *title, wchar_t *text, int person, const wchar_t *const *labels,
+                      int n) {
+    memset(&p, 0, sizeof p);
+    if (!text) return false;
+    p.owned[0] = CeWithName(text, person);
+    free(text);
+    p.owned[1] = CeWithName(Tr(title), person);
+    p.text = p.owned[0] ? p.owned[0] : L"";
+    p.title = p.owned[1] ? p.owned[1] : Tr(title);
+    for (int k = 0; k < n && k < 2; ++k) {
+        p.owned[2 + k] = CeWithName(labels[k], person);
+        p.labels[k] = p.owned[2 + k] ? p.owned[2 + k] : labels[k];
+    }
+    return true;
+}
+
+static wchar_t *MxCopy(const wchar_t *s);
+
+// The trip's offer: the place, "Go on the Trip ($X)" or "Maybe Next Year".
+static bool MxOfferPage(CePopup &p, int place, int person) {
+    const MxPlace &pl = gMxTripPlaces[place];
+    const wchar_t *where = Tr(pl.name);
+    size_t n = wcslen(TR(L"The family is thinking about a getaway: %ls.")) + wcslen(where) + 1;
+    wchar_t *text = (wchar_t *)malloc(n * sizeof(wchar_t));
+    if (text) swprintf(text, n, TR(L"The family is thinking about a getaway: %ls."), where);
+    wchar_t go[160];
+    swprintf(go, 160, TR(L"Go on the Trip ($%d)"), pl.cost);
+    const wchar_t *labels[2] = { go, TR(L"Maybe Next Year") };
+    return MxCompose(p, gMixers[MX_TRIP].title, text, person, labels, 2);
+}
+
+// Maybe Next Year's page: "(no effect)".
+static bool MxNoEffectPage(CePopup &p, int person) {
+    return MxCompose(p, gMixers[MX_TRIP].title, MxCopy(TR(L"(no effect)")), person, 0, 0);
+}
+
 static IgContent gMxFirst, gMxHint;
 static char gMxTitle[IG_TITLE_BYTES];
 static struct { int person; bool go; } gMxTrip;
 
-// A page: `text` (already translated) with the person's names, and its answers (already translated), if any.
-static void MxContent(const wchar_t *text, int person, const wchar_t *const *labels, int n, IgContent *out) {
-    wchar_t *named = CeWithName(text, person);
-    IgBytes(named ? named : text, out->text, IG_TEXT_BYTES);
-    free(named);
-    out->choices = n;
+// A composed page as the popup shows it (the game's bytes); its title to gMxTitle when `title`.
+static void MxContent(const CePopup &p, IgContent *out, bool title) {
+    IgBytes(p.text, out->text, IG_TEXT_BYTES);
+    out->choices = 0;
     out->okAnswers = false;
-    for (int k = 0; k < n; ++k) {
-        wchar_t *label = CeWithName(labels[k], person);
-        IgBytes(label ? label : labels[k], out->labels[k], IG_LABEL_BYTES);
-        free(label);
-    }
-}
-
-static void MxTitle(const wchar_t *title, int person) {   // translated, with the person's names
-    wchar_t *named = CeWithName(Tr(title), person);
-    IgBytes(named ? named : Tr(title), gMxTitle, IG_TITLE_BYTES);
-    free(named);
+    for (int k = 0; k < 4 && p.labels[k]; ++k) IgBytes(p.labels[k], out->labels[out->choices++], IG_LABEL_BYTES);
+    if (title) IgBytes(p.title, gMxTitle, IG_TITLE_BYTES);
 }
 
 static bool MxNoAnswer(int, IgContent *) { return false; }
 
 // A mixer's popup: its title and text (freed here) with the person's names, OK to close. False when not shown.
 static bool MxShow(void *scene, const wchar_t *title, wchar_t *text, int person, bool email) {
-    if (!text) return false;
-    MxTitle(title, person);
-    MxContent(text, person, 0, 0, &gMxFirst);
-    free(text);
+    CePopup p;
+    if (!MxCompose(p, title, text, person, 0, 0)) return false;
+    MxContent(p, &gMxFirst, true);
+    CeComposeFree(p);
     IgHintsBegin();
-    IgHintAdd(gMxFirst.text, 0);
+    IgHintAdd(gMxFirst);
     return IgRun(scene, gMxTitle, &gMxFirst, person, email, MxNoAnswer);
 }
 
@@ -589,28 +617,22 @@ static bool MxShow(void *scene, const wchar_t *title, wchar_t *text, int person,
 static bool MxTripAnswer(int pick, IgContent *next) {
     gMxTrip.go = pick == 0;
     if (gMxTrip.go) return false;
-    MxContent(TR(L"(no effect)"), gMxTrip.person, 0, 0, next);
+    memcpy(next, &gMxHint, sizeof gMxHint);
     return true;
 }
 
-// The trip's offer: the place, "Go on the Trip ($X)" or "Maybe Next Year" (-1: not shown; 0: go; 1: not now).
+// The trip's offer in the game's popup (-1: not shown; 0: go; 1: not now).
 static int MxTripOffer(void *scene, int place, int person) {
-    const MxPlace &pl = gMxTripPlaces[place];
-    const wchar_t *where = Tr(pl.name);
-    size_t n = wcslen(TR(L"The family is thinking about a getaway: %ls.")) + wcslen(where) + 1;
-    wchar_t *text = (wchar_t *)malloc(n * sizeof(wchar_t));
-    if (!text) return -1;
-    swprintf(text, n, TR(L"The family is thinking about a getaway: %ls."), where);
-    wchar_t go[160];
-    swprintf(go, 160, TR(L"Go on the Trip ($%d)"), pl.cost);
-    const wchar_t *labels[2] = { go, TR(L"Maybe Next Year") };
-    MxTitle(gMixers[MX_TRIP].title, person);
-    MxContent(text, person, labels, 2, &gMxFirst);
-    free(text);
+    CePopup p;
+    if (!MxOfferPage(p, place, person)) return -1;
+    MxContent(p, &gMxFirst, true);
+    CeComposeFree(p);
+    if (!MxNoEffectPage(p, person)) return -1;
+    MxContent(p, &gMxHint, false);
+    CeComposeFree(p);
     IgHintsBegin();                                 // the panel holds the offer and its "(no effect)"
-    IgHintAdd(gMxFirst.text, 2);
-    MxContent(TR(L"(no effect)"), person, 0, 0, &gMxHint);
-    IgHintAdd(gMxHint.text, 0);
+    IgHintAdd(gMxFirst);
+    IgHintAdd(gMxHint);
     gMxTrip.person = person;
     gMxTrip.go = false;
     if (!IgRun(scene, gMxTitle, &gMxFirst, person, false, MxTripAnswer)) return -1;

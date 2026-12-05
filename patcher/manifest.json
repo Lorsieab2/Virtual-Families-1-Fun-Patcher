@@ -549,7 +549,10 @@
     {
       "id": "PickAnEvent",
       "label": "Pick an Event",
-      "description": "On the Upgrades menu: pick any of the game's 71 Random Events, Email Events and Popup Events, by the game's own titles, and it happens through the game's own event code, for $2,000, Roll the Dice's price: a Popup Event as soon as the store closes, an Email Event when you drop a family member on the computer. Free with Free and Guaranteed Cheats. An event that can't happen right now (for example The Little Visitor with no room for another child) does not happen, and the money is given back; no event is ever forced past the game's own rules for it. Written to the Family History log as a \"Pick an Event\" record when the Family History Log is on.",
+      "requires": [
+        "RenderUnicodeInGameFonts"
+      ],
+      "description": "On the Upgrades menu: pick any of the game's 71 Random Events (its Email Events and Popup Events, by the game's own titles, as the Family History log names them) and it happens through the game's own event code, for $2,000, Roll the Dice's price: a Popup Event as soon as the store closes, an Email Event when you drop a family member on the computer, as the game's own event e-mails come. Free with Free and Guaranteed Cheats. An event that can't happen right now (for example The Little Visitor with no room for another child) does not happen, and the money is given back; no event is ever forced past the game's own rules for it. Written to the Family History log as a \"Pick an Event\" record when the Family History Log is on.",
       "default": true,
       "category": "optional"
     },

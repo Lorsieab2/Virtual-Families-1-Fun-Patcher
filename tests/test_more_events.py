@@ -126,8 +126,10 @@ def test_the_trip_is_offered_only_where_the_family_can_pay():
     picked = _body(src, "static void MePlayPicked(")
     assert picked.index("gMeHeld = cost;") < picked.index("MePickPerson(k)") < picked.index("gMeHeld = 0;")
     trip = _body(src, "static int MxTrip(")
-    assert trip.index("MxTripOffer(place, person) != 0") < trip.index("CE_MONEY, -pl.cost, -pl.cost")
-    assert 'TR_N(L"(no effect)")' in trip                     # Maybe Next Year: (no effect)
+    assert trip.index("MxTripOffer(scene, place, person)") < trip.index("if (offer != 0) return offer;") \
+        < trip.index("CE_MONEY, -pl.cost, -pl.cost")             # the price only when the family goes
+    assert 'TR(L"(no effect)")' in _body(src, "static bool MxNoEffectPage(")   # Maybe Next Year: (no effect)
+    assert "memcpy(next, &gMxHint, sizeof gMxHint);" in _body(src, "static bool MxTripAnswer(")
     assert "MX_TRIP_HAPPINESS, 0, CE_TARGET_EVERYONE" in trip and "MX_TRIP_ENERGY, 0, CE_TARGET_EVERYONE" in trip
     assert "MX_TRIP_HAPPINESS = 20, MX_TRIP_ENERGY = -10" in (NATIVE / "more_events_data.inc").read_text("utf-8")
 
@@ -169,12 +171,12 @@ def test_the_mixers_join_the_roll_pick_an_event_the_log_and_the_filters():
     assert "for (int k = 0; k < MoreEventCount(); ++k)" in natural and "MeKind(k) != kind" in natural
     assert [m.kind for m in me.MIXERS] == ["popup", "popup", "email"]
     assert "if (MeIsMixer(k)) return MxPickPerson(k - ME_COUNT);" in _body(src, "static int MePickPerson(")
-    assert "MxPlay(k - ME_COUNT, person)" in _body(src, "static void MePlay(")
-    play = _body(src, "static void MxPlay(int m, int person) {")
+    assert "if (MeIsMixer(k)) return MxPlay(k - ME_COUNT, person, scene);" in _body(src, "static bool MePlay(")
+    play = _body(src, "static bool MxPlay(int m, int person, void *scene) {")
     assert "if (shown) MeLog(gMixers[m].kind, gMixers[m].title, choice);" in play
     assert "Tr(MeTitle(k))" in _body(src, "static void MeLabel(")
     # every draw is this DLL's own random numbers
-    mixers = src[src.index("// ---- More Events 2's mixers"):src.index("static void MxPlay(int m, int person) {")]
+    mixers = src[src.index("// ---- More Events 2's mixers"):src.index("static bool MxPlay(int m, int person, void *scene) {")]
     assert "CeRandom(" in mixers and "rand()" not in mixers and "GetRandom" not in mixers
     # the filtered activities: the lake cabin's fishing (F25) and the aquarium's sharks swimming (F22); ticked, never
     # drawn (the places by the water carry F22 themselves: test_deep_water_filter_covers_every_water_line)
