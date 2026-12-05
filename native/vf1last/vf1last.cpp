@@ -537,9 +537,17 @@ static void WriteOut(int slot, const char *out, unsigned m) {
 // ---------------------------------------------------------------- giving a name
 static bool LongNames() { return TextFunction("VF1Text_StoreName") != 0; }
 
+// A name's length without its trailing spaces: a stored name can end in one ("Brunolo "), and the last name is
+// appended after it with ONE space ("Brunolo Milano", never "Brunolo  Milano"; patcher/vf1_last_names.appended).
+static unsigned TrimmedLen(const char *s) {
+    unsigned n = Len(s);
+    while (n && s[n - 1] == ' ') --n;
+    return n;
+}
+
 // Whether `whole` + " " + `last` fits: the 18 bytes the game keeps (FieldRoom), or the one name limit with long names.
 static bool Fits(const char *whole, const char *last) {
-    unsigned n = Len(whole) + 1 + Len(last);
+    unsigned n = TrimmedLen(whole) + 1 + Len(last);
     return n <= (LongNames() ? (unsigned)VF1_NAME_BOX_BYTES : FieldRoom);
 }
 
@@ -624,7 +632,7 @@ static bool Give(unsigned char *v, const char *whole, const char *last, bool inT
     VF1Last_Status.lastHow = (unsigned)how;
     if (!last || !last[0] || !Fits(whole, last)) { ++VF1Last_Status.kept; return false; }
     static char named[VF1_NAME_BOX_BYTES + 8];
-    unsigned wn = Len(whole), ln = Len(last);
+    unsigned wn = TrimmedLen(whole), ln = Len(last);
     Copy(named, whole, wn);
     named[wn] = ' ';
     Copy(named + wn + 1, last, ln);
