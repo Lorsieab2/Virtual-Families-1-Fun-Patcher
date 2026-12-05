@@ -45,6 +45,7 @@ import vf1_member_info
 import vf1_save
 import vf1_save_backup as save_backup
 import vf1_tree_memory
+import vf1_tree_editor_tools
 from vf1_tree_editor_tools import BOLD_ROLES, CanvasTools, ScrollingTab, picture_scene, panel_colour, scrollable_frame, tool_text
 
 SELECT = "#1f6fd1"
@@ -820,7 +821,7 @@ def _identity_face(editor, master, p: gen.Person):
         row = ft.look_of(editor.edits, editor.village, p)[0]
         if path is None or row is None or row < 0:
             return None
-        source = tk.PhotoImage(master=master, file=str(path))
+        source = vf1_tree_editor_tools.load_photo(master, path)
         if (row + 1) * ft.HEAD_H > source.height():
             return None
         cell = tk.PhotoImage(master=master)
@@ -2593,7 +2594,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             try:
                 ok = vf1_gdiplus.save_scene(ft.Scene(span * 2, item.size * 4, "#ffffff", [local]), {}, path,
                                            scale=self.z, transparent=True)
-                cache[key] = tk.PhotoImage(master=self, file=str(path)) if ok else None
+                cache[key] = vf1_tree_editor_tools.load_photo(self, path) if ok else None
             except (OSError, ValueError, tk.TclError):
                 cache[key] = None
         photo = cache[key]
@@ -3629,7 +3630,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if key not in self.photos:
             source = self.photos.get(sheet)
             if source is None:
-                source = self.photos[sheet] = tk.PhotoImage(master=self, file=str(self.present[sheet]))
+                source = self.photos[sheet] = vf1_tree_editor_tools.load_photo(self, self.present[sheet])
             ratio = (Fraction(*ZOOMS[self.z]) * Fraction(scale).limit_denominator(8)).limit_denominator(8)
             up, down = ratio.numerator, ratio.denominator
             cell = tk.PhotoImage(master=self)
@@ -3713,7 +3714,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             return
         try:
             if done.get("ok") and key == self.backdrop_key:
-                self.photos["backdrop"] = tk.PhotoImage(master=self, file=str(temp))
+                self.photos["backdrop"] = vf1_tree_editor_tools.load_photo(self, temp)
                 self._same_scene = True         # see-through marks fade into it (_colour_under)
                 self._draw_tree()
         except tk.TclError:
@@ -5833,7 +5834,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         try:
             # A PNG keeps what is see-through; a JPG has none, so it is shown on its own colour.
             ok = vf1_gdiplus.save_scene(sc, self.present, temp, scale=fit)
-            photo = tk.PhotoImage(master=self, file=str(temp)) if ok else None
+            photo = vf1_tree_editor_tools.load_photo(self, temp) if ok else None
         except (OSError, tk.TclError):
             photo = None
         finally:

@@ -16,6 +16,7 @@ from tkinter import ttk
 import vf1_family_tree as ft
 import vf1_genealogy as gen
 import vf1_relationships
+import vf1_tree_editor_tools
 
 # Coloured by sex (not bold: the owner found bold pink and blue hard on the eyes), readable on the
 # panel's light grey (contrast 5:1 or better on #f0f0f0).
@@ -262,7 +263,7 @@ class VillagerInfoTab:
         try:
             source = self.sheets.get(str(path))
             if source is None:
-                source = self.sheets[str(path)] = tk.PhotoImage(master=self.text, file=str(path))
+                source = self.sheets[str(path)] = vf1_tree_editor_tools.load_photo(self.text, path)
             if (row + 1) * ft.HEAD_H > source.height():
                 return None
             cell = tk.PhotoImage(master=self.text)
