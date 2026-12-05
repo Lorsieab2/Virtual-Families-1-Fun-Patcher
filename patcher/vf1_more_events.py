@@ -11,8 +11,9 @@ The draft's names are kept: (Name) is the event's family member, (he/she), (his/
 follow that person (capitalised as written), and (Family) is the family's last name.
 
 HOW THEY COME (the owner's answer to Q2, the Virtual Villagers patcher's rule, story_collection.inc
-SC_REPLACE_PERCENT): when a natural Random Event is due, a chance rolled each time (REPLACE_PERCENT_LOW to
-REPLACE_PERCENT_HIGH in 100: the share itself is drawn every time, then the roll) gives one of these instead, of the
+SC_REPLACE_PERCENT): when a natural Random Event is due, a roll against the replacement chance (the slider in More
+Events' Settings... window, 0 to 100% in steps of 5: REPLACE_PERCENT_DEFAULT 30, Owner's Defaults
+REPLACE_PERCENT_OWNERS_DEFAULT 50) gives one of these instead, of the
 same kind (an Email Event for an e-mail, a Popup Event for a popup: Q4), drawn equally among the ones that can happen
 now.  When none can, the game's own event comes as always.  The game's own events keep exactly their own odds among
 themselves, and the Event and Collectible Frequency slider changes how often any event comes, these included.  Every
@@ -36,9 +37,34 @@ import vf1_custom_events as ce
 
 GAME = "VF1"
 
-# Q2 (the owner, 2026-12-03): "a 30-50% chance, rolled each time". Change these two numbers to change the share.
-REPLACE_PERCENT_LOW = 30
-REPLACE_PERCENT_HIGH = 50
+# The replacement chance (the owner, 2026-12-05: "Raise the island event replacement chance to 50%, same rules all
+# games even vf", "In owners defaults only", "Slider, 50% in OD"; it was a 30-50% share drawn each time, Q2 of
+# 2026-12-03). One number, 0 to 100% in steps of 5, set with the slider in More Events' Settings... window: 30 by
+# default (Default Patches and Select All Patches), 50 in Owner's Defaults. The patcher writes it into settings.ini
+# [MoreEvents] ReplacePercent; vf1fun.dll reads it at start (more_events.inc), REPLACE_PERCENT_DEFAULT when missing.
+# Only the natural draw is replaced: Pick an Event, Roll the Dice and Custom Events never read it.
+REPLACE_PERCENT_DEFAULT = 30
+REPLACE_PERCENT_OWNERS_DEFAULT = 50
+REPLACE_PERCENT_STEP = 5
+REPLACE_PERCENT_MAX = 100
+REPLACE_SECTION = "MoreEvents"
+REPLACE_KEY = "ReplacePercent"
+
+
+def replace_percent(value) -> int:
+    """A replacement chance kept to 0..100 on a step of 5 (a typed "42" is 40, "43" 45); REPLACE_PERCENT_DEFAULT when
+    `value` is not a number (a bool, text, NaN or nothing)."""
+    if isinstance(value, str):
+        text = value.strip().rstrip("%").strip()
+        try:
+            value = float(text)
+        except ValueError:
+            return REPLACE_PERCENT_DEFAULT
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or value != value:
+        return REPLACE_PERCENT_DEFAULT
+    value = max(0.0, min(float(REPLACE_PERCENT_MAX), float(value)))
+    steps = int(value / REPLACE_PERCENT_STEP + 0.5)          # half a step rounds up (42.5 is 45)
+    return min(REPLACE_PERCENT_MAX, steps * REPLACE_PERCENT_STEP)
 
 # ---------------------------------------------------------------- the More Events lines (MoreSyntax)
 KINDS = {"email": 1, "popup": 2}
@@ -761,8 +787,7 @@ def native_table(game: str = GAME) -> str:
         "// More Events' events, as Custom Events' own structures (custom_events.inc). Every text is marked (TR_N) for",
         "// the patch-strings list and translated where it is shown. Placeholders: {name} {family} and the pronouns",
         "// these events use (gMeWords, at the end).",
-        f"enum {{ ME_COUNT = {len(events)}, ME_REPLACE_LOW = {REPLACE_PERCENT_LOW}, "
-        f"ME_REPLACE_HIGH = {REPLACE_PERCENT_HIGH} }};",
+        f"enum {{ ME_COUNT = {len(events)}, ME_REPLACE_DEFAULT = {REPLACE_PERCENT_DEFAULT} }};",
     ]
     infos = []
     for e_i, ev in enumerate(events):

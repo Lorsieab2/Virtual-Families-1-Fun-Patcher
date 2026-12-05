@@ -36,10 +36,36 @@ def test_the_generated_table_is_fresh():
         "run python tools/gen_more_events.py"
 
 
-def test_the_table_holds_the_share_and_count():
+def test_the_table_holds_the_default_chance_and_count():
     inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
-    assert "ME_COUNT = 38, ME_REPLACE_LOW = 30, ME_REPLACE_HIGH = 50" in inc
-    assert (me.REPLACE_PERCENT_LOW, me.REPLACE_PERCENT_HIGH) == (30, 50)
+    assert "ME_COUNT = 38, ME_REPLACE_DEFAULT = 30 }" in inc
+    assert "ME_REPLACE_LOW" not in inc and "ME_REPLACE_HIGH" not in inc      # no share drawn each time any more
+    # the owner, 2026-12-05: "Slider, 50% in OD" -- 30 by default, 50 in Owner's Defaults, 0..100 in steps of 5
+    assert (me.REPLACE_PERCENT_DEFAULT, me.REPLACE_PERCENT_OWNERS_DEFAULT) == (30, 50)
+    assert (me.REPLACE_PERCENT_STEP, me.REPLACE_PERCENT_MAX) == (5, 100)
+    assert (me.REPLACE_SECTION, me.REPLACE_KEY) == ("MoreEvents", "ReplacePercent")
+    assert not hasattr(me, "REPLACE_PERCENT_LOW") and not hasattr(me, "REPLACE_PERCENT_HIGH")
+
+
+def test_the_replacement_chance_is_kept_on_its_steps():
+    rp = me.replace_percent
+    assert [rp(v) for v in (0, 5, 30, 50, 100)] == [0, 5, 30, 50, 100]
+    assert [rp(v) for v in (-10, 101, 1e9, float("inf"), float("-inf"))] == [0, 100, 100, 100, 0]
+    assert [rp(v) for v in (42, 42.5, 43, 2, 2.5, 97.5)] == [40, 45, 45, 0, 5, 100]
+    assert [rp(v) for v in ("50", " 50% ", "35", "abc", "", None, True, float("nan"))] == [50, 50, 35, 30, 30, 30, 30,
+                                                                                           30]
+
+
+def _roll_replaces(percent: int, roll: int) -> bool:
+    """more_events.inc MeReplaceNatural's roll, emulated: CeRandom(100) is 0..99; it passes below the chance."""
+    return not roll >= percent
+
+
+def test_the_roll_passes_exactly_percent_of_the_hundred():
+    for percent in range(0, 101, 5):
+        assert sum(_roll_replaces(percent, roll) for roll in range(100)) == percent
+    assert not any(_roll_replaces(0, roll) for roll in range(100))      # 0%: never
+    assert all(_roll_replaces(100, roll) for roll in range(100))        # 100%: every time one can happen
 
 
 def test_every_draft_name_is_a_placeholder_and_every_text_is_marked():
@@ -106,8 +132,21 @@ def test_the_more_lines_are_never_read_in_a_custom_event():
 def test_the_engine_is_wired():
     src = (NATIVE / "more_events.inc").read_text(encoding="utf-8")
     assert "{ 0x445353, 0xE8, 0x41B360 }" in src and "{ 0x44507D, 0xE8, 0x41B3A0 }" in src
-    assert "ME_REPLACE_LOW + CeRandom(ME_REPLACE_HIGH - ME_REPLACE_LOW + 1)" in src
-    assert "GetRandom" not in src                              # never the game's rand() for a roll or a draw
+    src_lf = src.replace("\r\n", "\n")
+    roll = _body(src_lf, "static bool MeReplaceNatural(")
+    assert "if (CeRandom(100) >= gMeReplacePercent) return false;" in roll
+    assert roll.index("if (!gMoreEventsOn) return false;") < roll.index("CeRandom(100) >= gMeReplacePercent")
+    assert "ME_REPLACE_LOW" not in src and "ME_REPLACE_HIGH" not in src
+    assert "static unsigned gMeReplacePercent = ME_REPLACE_DEFAULT;" in src
+    install = _body(src_lf, "static void InstallMoreEvents(")
+    assert ('GetPrivateProfileIntW(L"MoreEvents", L"ReplacePercent", ME_REPLACE_DEFAULT, SettingsPath)'
+            in install)
+    assert "gMeReplacePercent = (unsigned)(percent < 0 ? 0 : percent > 100 ? 100 : percent);" in install
+    # only the natural draw reads the chance: a picked event (Pick an Event, Roll the Dice, Custom Events) never does
+    assert "gMeReplacePercent" not in _body(src_lf, "static void MePlayPicked(")
+    for other in ("events.inc", "custom_events.inc"):
+        assert "gMeReplacePercent" not in (NATIVE / other).read_text(encoding="utf-8")
+    assert "GetRandom" not in src                             # never the game's rand() for a roll or a draw
     fun = (NATIVE / "vf1fun.cpp").read_text(encoding="utf-8")
     assert '#include "more_events.inc"' in fun and "InstallMoreEvents();" in fun
     events = (NATIVE / "events.inc").read_text(encoding="utf-8")
@@ -133,7 +172,7 @@ def _body(src: str, signature: str) -> str:
 def test_every_random_event_can_happen_skips_ages_and_needs_but_the_tv():
     # The owner's parity rule (2026-12-03): Every Random Event Can Happen (the [Patches] value EveryEventCanHappen,
     # read into gEveryEventOn) covers More Events as Virtual Families 2's does: no age limits, no needs except the
-    # technically impossible one (TV Night's TV). The 30-50% replacement rule does not read it.
+    # technically impossible one (TV Night's TV). The replacement chance does not read it.
     src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
     fits = _body(src, "static bool MePersonFits(")
     assert fits.index("MeAtHome(i)") < fits.index("if (gEveryEventOn) return true;") < fits.index("MeAge(i)")
@@ -153,7 +192,7 @@ def test_every_random_event_can_happen_skips_ages_and_needs_but_the_tv():
     manifest = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
     row = next(s for s in manifest["settings"] if s["id"] == "EveryEventCanHappen")
     assert "added events of More Events" in row["description"] and "except TV Night's TV" in row["description"]
-    assert "30 to 50% chance is unchanged" in row["description"]
+    assert "More Events' replacement chance is unchanged" in row["description"]
 
 
 def test_every_added_event_counts_toward_the_event_achievements():

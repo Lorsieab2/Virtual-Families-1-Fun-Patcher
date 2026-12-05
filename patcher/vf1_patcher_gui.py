@@ -42,6 +42,7 @@ import vf1_skin_tones as skin_tones  # noqa: E402
 import vf1_picture_image as pi  # noqa: E402
 import vf1_sliders as sliders  # noqa: E402
 import vf1_custom_events as custom_events  # noqa: E402
+import vf1_more_events as more_events  # noqa: E402
 from vf1_tree_editor_tools import scrollable_frame  # noqa: E402
 
 APP_DISPLAY_NAME = "Virtual Families 1 Fun Patcher"
@@ -348,6 +349,34 @@ def save_sharp_picture_fit(fit: str, settings_path: Path | None = None) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+# More Events' replacement chance (the owner, 2026-12-05: "Slider, 50% in OD"; the same rule as the Virtual Villagers
+# patchers'): how often a natural Random Event is one of the added events instead, 0 to 100% in steps of 5, set in
+# More Events' Settings... window and kept in the local settings file ("more_events_replace_percent"). Default
+# Patches puts it back to 30 (Select All Patches leaves it as it is), Owner's Defaults sets 50.
+MORE_EVENTS_ID = "MoreEvents"
+MORE_EVENTS_REPLACE_LABEL = "Replacement chance"
+MORE_EVENTS_SETTINGS_INTRO = (
+    "How often a natural Random Event is one of the added events instead, of the same kind (a letter for a letter, a "
+    "popup for a popup). 0% never, 100% every time one can happen. Events you pick (Pick an Event, Roll the Dice, "
+    "Custom Events) are never replaced. Patch again after a change.")
+MORE_EVENTS_SETTINGS_NOTE = (f"Default {more_events.REPLACE_PERCENT_DEFAULT}%; Owner's Defaults "
+                             f"{more_events.REPLACE_PERCENT_OWNERS_DEFAULT}%.")
+
+
+def load_more_events_replace_percent(settings_path: Path | None = None) -> int:
+    """The replacement chance the local settings file keeps ("more_events_replace_percent"), kept to 0..100 on a step
+    of 5; the default (30) when missing or not a number."""
+    saved = _load_settings_file(settings_path or local_settings_path()).get("more_events_replace_percent")
+    return more_events.replace_percent(saved)
+
+
+def save_more_events_replace_percent(percent: int, settings_path: Path | None = None) -> None:
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data["more_events_replace_percent"] = more_events.replace_percent(percent)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def build_apply_namespace(
     *,
     game_dir: str,
@@ -363,6 +392,7 @@ def build_apply_namespace(
     slider_values: dict[str, int | float] | None = None,
     content_filters: set[str] | None = None,
     sharp_picture_fit: str | None = None,
+    more_events_replace_percent: int | None = None,
 ) -> Namespace:
     settings = settings or {}
     selected_settings = selected_settings or set()
@@ -401,6 +431,9 @@ def build_apply_namespace(
         skin_tone_preference=skin_tone_preference,
         # Sharp Full Screen Picture (4K Filter)'s fit: bars or stretch; None keeps what the folder already holds.
         sharp_picture_fit=sharp_picture_fit,
+        # More Events' replacement chance (0..100, steps of 5); None keeps what the folder already holds.
+        more_events_replace_percent=None if more_events_replace_percent is None
+        else more_events.replace_percent(more_events_replace_percent),
     )
 
 
@@ -889,6 +922,8 @@ class VF1PatcherGUI:
         self._load_saved_paths()
         self._load_slider_values()
         self.sharp_picture_fit_var = tk.StringVar(master=self.root, value=load_sharp_picture_fit())
+        # More Events' replacement chance (0..100, steps of 5), kept in the local settings file.
+        self.more_events_replace_var = tk.IntVar(master=self.root, value=load_more_events_replace_percent())
         saved_filters = load_content_filter_settings()
         self.content_filter_vars = {f: tk.BooleanVar(master=self.root, value=f in saved_filters)
                                     for f in custom_events.FILTER_IDS}
@@ -1252,6 +1287,9 @@ class VF1PatcherGUI:
                     elif setting.id == SHARP_PICTURE_ID:
                         ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_sharp_picture_settings).pack(
                             side="left", padx=(6, 0))
+                    elif setting.id == MORE_EVENTS_ID:
+                        ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_more_events_settings).pack(
+                            side="left", padx=(6, 0))
                     elif setting.id == SKIN_TONES_ID:
                         # Its Preferred skin tone is in its own Settings... window; the drop-down shows the modded
                         # folder's own tone from the start.
@@ -1413,6 +1451,7 @@ class VF1PatcherGUI:
             for setting_id, var in self.setting_vars.items():
                 var.set(self.settings[setting_id].default)
         self._reset_sharp_picture_fit()
+        self._set_more_events_replace(more_events.REPLACE_PERCENT_DEFAULT)
 
     def _reset_sharp_picture_fit(self) -> None:
         """Default Patches and Owner's Defaults put Sharp Full Screen Picture (4K Filter) back to black bars."""
@@ -1441,6 +1480,8 @@ class VF1PatcherGUI:
             self.slider_vars[slider.key].set(slider.owners_default)
         self._save_slider_values()
         self._reset_sharp_picture_fit()
+        # More Events' replacement chance at 50 (the owner, 2026-12-05: "Slider, 50% in OD").
+        self._set_more_events_replace(more_events.REPLACE_PERCENT_OWNERS_DEFAULT)
 
     def select_difficulty_preset(self, name: str) -> None:
         """Easy, Normal or Hard: all ten Difficulty Sliders set to the preset's numbers (saved at once, as the
@@ -1665,6 +1706,7 @@ class VF1PatcherGUI:
                 slider_values=self.slider_values(),
                 content_filters=self.content_filters(),
                 sharp_picture_fit=self.sharp_picture_fit_var.get(),
+                more_events_replace_percent=self.more_events_replace_percent(),
             )
         except patcher.PatchError as exc:
             self._set_error(str(exc))
@@ -2020,6 +2062,104 @@ class VF1PatcherGUI:
         ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="right")
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         dialog.close = dialog.destroy
+        self._hold(dialog)
+        return dialog
+
+    def more_events_replace_percent(self) -> int:
+        """More Events' replacement chance now: 0..100 on a step of 5 (the default when the variable holds nothing
+        readable)."""
+        try:
+            value = self.more_events_replace_var.get()
+        except (tk.TclError, ValueError, TypeError):
+            value = None
+        return more_events.replace_percent(value)
+
+    def _set_more_events_replace(self, percent: int) -> None:
+        """Set and save the replacement chance (Default Patches, Owner's Defaults, the slider and its box)."""
+        self.more_events_replace_var.set(more_events.replace_percent(percent))
+        with contextlib.suppress(OSError, TypeError, ValueError):
+            save_more_events_replace_percent(self.more_events_replace_percent())
+
+    def open_more_events_settings(self) -> tk.Toplevel:
+        """More Events' Settings window (a second click brings it forward), held the Windows way while open: the
+        replacement chance slider (label, track, number box and "?"), 0 to 100% in steps of 5, saved at once."""
+        existing = getattr(self, "_more_events_window", None)
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            existing.focus_set()
+            return existing
+        title = self.settings[MORE_EVENTS_ID].label if MORE_EVENTS_ID in self.settings else "More Events"
+        dialog, frame = self._scrolling_dialog(f"{title} - {PATCH_SETTINGS_BUTTON.rstrip('.')}")
+        self._more_events_window = dialog
+        ttk.Label(frame, text=title, font=("Segoe UI", 10, "bold"), wraplength=560, justify="left").pack(anchor="w")
+        ttk.Label(frame, text=MORE_EVENTS_SETTINGS_INTRO, wraplength=560, justify="left").pack(anchor="w", pady=(4, 8))
+        line = ttk.Frame(frame)
+        line.pack(fill="x", anchor="w")
+        ttk.Label(line, text=MORE_EVENTS_REPLACE_LABEL + ":").pack(side="left", padx=(0, 4))
+        ttk.Label(line, text="0%").pack(side="left")
+        position = tk.IntVar(master=line, value=self.more_events_replace_percent())
+
+        def moved(_value) -> None:
+            value = more_events.replace_percent(position.get())
+            if value != self.more_events_replace_percent():
+                self._set_more_events_replace(value)
+
+        scale = tk.Scale(line, variable=position, orient="horizontal", from_=0, to=more_events.REPLACE_PERCENT_MAX,
+                         resolution=more_events.REPLACE_PERCENT_STEP, length=200, showvalue=False, command=moved)
+        scale.pack(side="left")
+        ttk.Label(line, text=f"{more_events.REPLACE_PERCENT_MAX}%").pack(side="left")
+        text = tk.StringVar(master=line)
+        box = ttk.Entry(line, textvariable=text, width=5, justify="right")
+        box.pack(side="left", padx=(6, 0))
+
+        def show(*_args) -> None:
+            value = self.more_events_replace_percent()
+            text.set(f"{value}%")
+            if position.get() != value:
+                position.set(value)
+
+        def commit(_event=None) -> None:
+            try:
+                typed = text.get().strip().rstrip("%").strip().replace(",", ".")
+            except tk.TclError:
+                return       # the window is closing
+            try:
+                number = float(typed)
+            except ValueError:
+                show()       # nothing like a number: the slider's number again
+                return
+            self._set_more_events_replace(more_events.replace_percent(number))
+            show()
+
+        show()
+        trace = self.more_events_replace_var.trace_add("write", show)
+        box.bind("<Return>", commit)
+        box.bind("<KP_Enter>", commit)
+        box.bind("<FocusOut>", commit)
+        self._help_button(line, "more_events_replace_percent").pack(side="left", padx=(4, 0))
+        ttk.Label(frame, text=MORE_EVENTS_SETTINGS_NOTE, wraplength=560, justify="left",
+                  foreground="#555555").pack(anchor="w", pady=(8, 0))
+
+        def forget(event) -> None:
+            # The window closed: the track and box stop following the number (the number itself stays).
+            if event.widget is line:
+                with contextlib.suppress(tk.TclError, ValueError):
+                    self.more_events_replace_var.trace_remove("write", trace)
+
+        line.bind("<Destroy>", forget, add="+")
+
+        def close() -> None:
+            self._more_events_window = None
+            dialog.destroy()
+
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(14, 0))
+        ttk.Button(buttons, text="Close", command=close).pack(side="right")
+        dialog.protocol("WM_DELETE_WINDOW", close)
+        dialog.bind("<Escape>", lambda _event: close())
+        dialog.close = close
+        dialog.scale, dialog.box, dialog.commit = scale, box, commit
         self._hold(dialog)
         return dialog
 
