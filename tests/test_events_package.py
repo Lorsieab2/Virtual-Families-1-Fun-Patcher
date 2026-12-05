@@ -54,8 +54,11 @@ def test_the_picked_event_fires_through_the_games_own_path_and_the_list_is_alway
     assert empty < fire < restore
     assert "return" not in body[empty:restore]                    # no path leaves the list emptied
     assert body.index("MoneyAdjust(Money, (float)-cost, false);") < empty
-    refund = body.index("MoneyAdjust(Money, (float)cost, false);")
+    refund = body.rindex("MoneyAdjust(Money, (float)cost, false);")   # the popup's (an e-mail waits: event_mail.inc)
     assert refund > restore and "if (!fired)" in body[restore:refund]
+    # a picked e-mail is not fired here: it waits on the computer, the money back only if it cannot be put there
+    mail = body.index("if (EventIsEmail(IslandEventList[index])) {")
+    assert mail < empty and "EvMailQueue(EV_MAIL_GAME, index, cost)" in body[mail:empty]
     assert "LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);" in body
     # nothing forces an event past its own CanFire: the chooser still asks it (no vtable write, no override)
     assert "VirtualProtect" not in EVENTS and "WriteCode" not in EVENTS

@@ -1,13 +1,17 @@
 // ---------------------------------------------------------------- More Events (setting MoreEvents)
 // The Virtual Villagers patcher's "More Island Events" for Virtual Families: the owner's 38 new Random Events for
 // this game (patcher/vf1_more_events.py, the approved draft word for word; more_events_data.inc is written from it).
-// They are Custom Events' events (custom_events.inc): the same structures, popups (their text scrolls: nothing is
-// ever cut), outcomes, effects, Content Filters and Content Notes, and this DLL's own random numbers (CeRandom).
+// They are Custom Events' events (custom_events.inc): the same structures, outcomes, effects, Content Filters and
+// Content Notes, and this DLL's own random numbers (CeRandom). They show in the GAME'S OWN Random Event popup, in its
+// own fonts and art (ingame_popup.inc; an Email Event in the game's e-mail look): their text scrolls, nothing is ever
+// cut. An Email Event comes only when a family member is dropped on the computer: a natural one replaces the game's
+// own e-mail there, a picked one waits on the computer until then (event_mail.inc).
 //
 // WHEN THEY COME (the owner's rule, Q2 of the draft; the Virtual Villagers patcher's story_collection.inc): the two
 // places the game delivers a natural Random Event call this DLL instead of the game's own fire --
 //   0x445353 `call FireEvent 0x41B360`      (the island-event check's Popup Event, UpdateScene)
-//   0x44507D `call FireEmailEvent 0x41B3A0` (the queued event e-mail being opened)
+//   0x44507D `call FireEmailEvent 0x41B3A0` (the queued event e-mail being opened; event_mail.inc's call, which
+//                                             opens a waiting picked e-mail first)
 // -- and there a share is drawn (ME_REPLACE_LOW..ME_REPLACE_HIGH in 100, every time), then the roll: on a pass one of
 // these events of the SAME kind (an Email Event for the e-mail, a Popup Event for the popup) that can happen now comes
 // instead, each equally likely, and the game's own event does not happen that time. When none can, or the roll fails,
@@ -215,50 +219,74 @@ static int MeRollOutcome(const MeInfo &e, int c) {
 
 typedef void (__cdecl *MeLogFn)(int email, const char *title, int choice);   // vf1logs.dll's VF1Logs_RandomEvent
 
-// The event, with its person: its page (with the Content Notes line when notes are on), the choice, the outcome, its
-// effects and its result, then its Family History record.
-// The event's popup (its text, after its Content Notes line when Notes are on, and its choices): the choice picked.
-// Its words are translated where they are shown (CeShowPopup: the title, the text and every label, each by its own
-// key); a noted text is the translated note and the translated text, put together here.
-static int MeAsk(const MeInfo &e, int person) {
-    wchar_t *noted = 0;
-    if (e.note && GetPrivateProfileIntW(L"ContentFilters", L"Notes", 0, SettingsPath) == 1) {
-        const wchar_t *note = Tr(e.note), *text = Tr(e.page->text);
-        size_t n = wcslen(note) + wcslen(text) + 3;
-        noted = (wchar_t *)malloc(n * sizeof(wchar_t));
-        if (noted) swprintf(noted, n, L"%ls\n\n%ls", note, text);
-    }
-    CePage shown = *e.page;
-    if (noted) shown.text = noted;
-    int pick = CeShowPopup(e.title, shown.text, person, &shown);
-    free(noted);
-    return pick < 0 || pick >= e.page->choiceCount ? 0 : pick;
+// The event's page as shown (its text, after its Content Notes line when Notes are on, and its choices). Its words
+// are translated where they are composed (CeCompose: the title, the note, the text and every label, each by its own
+// key).
+static void MeAsk(const MeInfo &e, int person, CePopup &p) {
+    bool notes = e.note && GetPrivateProfileIntW(L"ContentFilters", L"Notes", 0, SettingsPath) == 1;
+    CeCompose(p, e.title, notes ? e.note : 0, e.page->text, person, e.page);
 }
 
-// An outcome's result popup (translated in CeShowPopup), when it has one.
-static void MeTell(const MeInfo &e, const CeOutcome &out, int person) {
-    if (out.result[0]) CeShowPopup(e.title, out.result, person, 0);
+// An outcome's result (translated in CeCompose), when it has one.
+static bool MeTell(const MeInfo &e, const CeOutcome &out, int person, CePopup &p) {
+    if (!out.result[0]) return false;
+    CeCompose(p, e.title, 0, out.result, person, 0);
+    return true;
 }
 
-static void MePlay(int k, int person) {
-    const MeInfo &e = gMoreEvents[k];
-    LeaveFullscreen windowed;   // its popups are this DLL's own windows
-    gCeMore = true;
-    int pick = MeAsk(e, person);
-    const CeChoice &c = e.page->choices[pick];
+static IgContent gMeFirst, gMeHint;
+static char gMeTitle[IG_TITLE_BYTES];
+static struct { int k, person, pick; } gMePlay;
+
+// The answer: its outcome (among those its filters and If: leave), its effects, then its result in the same popup.
+static bool MeAnswer(int pick, IgContent *next) {
+    const MeInfo &e = gMoreEvents[gMePlay.k];
+    if (pick < 0 || pick >= e.page->choiceCount) pick = 0;
+    gMePlay.pick = pick;
     int o = MeRollOutcome(e, pick);
-    if (o >= 0) {
-        const CeOutcome &out = c.outcomes[o];
-        for (int x = 0; x < out.effectCount; ++x) CeApply(out.effects[x], person);
-        MeTell(e, out, person);
-    }
+    if (o < 0) return false;
+    const CeOutcome &out = e.page->choices[pick].outcomes[o];
+    for (int x = 0; x < out.effectCount; ++x) CeApply(out.effects[x], gMePlay.person);
+    CePopup p;
+    if (!MeTell(e, out, gMePlay.person, p)) return false;
+    CeContent(p, next);
+    CeComposeFree(p);
+    return true;
+}
+
+// The event, with its person, in the game's own popup over the scene (the e-mail look for an Email Event): its page,
+// the choice, the outcome, its effects and its result, then its Family History record. False when the popup could
+// not be shown (nothing happened).
+static bool MePlay(int k, int person, void *scene) {
+    const MeInfo &e = gMoreEvents[k];
+    gCeMore = true;
+    gMePlay.k = k;
+    gMePlay.person = person;
+    gMePlay.pick = 0;
+    CePopup p;
+    IgHintsBegin();                                 // the panel holds the question and every result
+    for (int c = 0; c < e.page->choiceCount; ++c)
+        for (int o = 0; o < e.page->choices[c].outcomeCount; ++o) {
+            if (!MeTell(e, e.page->choices[c].outcomes[o], person, p)) continue;
+            CeContent(p, &gMeHint);
+            CeComposeFree(p);
+            IgHintAdd(gMeHint.text, gMeHint.choices);
+        }
+    MeAsk(e, person, p);
+    CeContent(p, &gMeFirst);
+    IgBytes(p.title, gMeTitle, IG_TITLE_BYTES);
+    CeComposeFree(p);
+    IgHintAdd(gMeFirst.text, gMeFirst.choices);
+    bool shown = IgRun(scene, gMeTitle, &gMeFirst, person, e.kind == ME_EMAIL, MeAnswer);
     gCeMore = false;
+    if (!shown) return false;
     MeLogFn log = LogsEvent ? (MeLogFn)MeCompanion(L"vf1logs.dll", "VF1Logs_RandomEvent") : 0;
     if (log) {
         char title[200];
         if (!WideCharToMultiByte(CP_UTF8, 0, e.title, -1, title, (int)sizeof title, 0, 0)) title[0] = 0;
-        log(e.kind == ME_EMAIL, title, c.label[0] ? pick : -1);
+        log(e.kind == ME_EMAIL, title, e.page->choices[gMePlay.pick].label[0] ? gMePlay.pick : -1);
     }
+    return true;
 }
 
 // ---- the natural events
@@ -269,7 +297,7 @@ static void MeCountEvent() {
     ((MeProgressFn)0x413210)(Achievements, 5, 1);
 }
 
-static bool MeReplaceNatural(int kind) {
+static bool MeReplaceNatural(int kind, void *scene) {
     if (!gMoreEventsOn) return false;
     unsigned share = ME_REPLACE_LOW + CeRandom(ME_REPLACE_HIGH - ME_REPLACE_LOW + 1);   // drawn every time
     if (CeRandom(100) >= share) return false;
@@ -281,17 +309,17 @@ static bool MeReplaceNatural(int kind) {
     }
     if (!n) return false;                       // none can happen now: the game's own event comes
     int pick = (int)CeRandom((unsigned)n);
+    if (!IgCanShow(scene, who[pick])) return false;   // the popup cannot be shown: the game's own event comes
     MeCountEvent();
-    MePlay(can[pick], who[pick]);
-    return true;
+    return MePlay(can[pick], who[pick], scene);
 }
 
 static bool __fastcall MeNaturalPopup(void *events, void *, void *scene) {
-    if (MeReplaceNatural(ME_POPUP)) return true;
+    if (MeReplaceNatural(ME_POPUP, scene)) return true;
     return FireEvent(events, scene);
 }
 static bool __fastcall MeNaturalEmail(void *events, void *, void *scene) {
-    if (MeReplaceNatural(ME_EMAIL)) return true;
+    if (MeReplaceNatural(ME_EMAIL, scene)) return true;
     return FireEmailEvent(events, scene);
 }
 
@@ -301,20 +329,48 @@ static void MeLabel(int k, wchar_t *out, int cap) {
              Tr(gMoreEvents[k].title));
 }
 
+static void MeGiveBack(int cost) {
+    wchar_t s[200];
+    swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
+    Message(GameWindow(), s);
+}
+
 // After the store's windows have closed: the picked one, if it can happen now (else the money back, as the game's).
-static void MePlayPicked(int k) {
+// A Popup Event shows at once, in the game's popup; an Email Event waits on the computer (event_mail.inc) until a
+// family member is dropped on it.
+static void MePlayPicked(int k, void *scene) {
     int person = MePickPerson(k);
     int cost = PickAnEventCost();
-    if (person < 0) {
-        wchar_t s[200];
-        swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
-        Message(GameWindow(), s);
+    bool email = gMoreEvents[k].kind == ME_EMAIL;
+    if (person < 0 || (!email && !IgCanShow(scene, person))) {
+        MeGiveBack(cost);
         return;
     }
     MoneyAdjust(Money, (float)-cost, false);
+    if (email) {
+        if (!EvMailQueue(EV_MAIL_MORE, k, cost)) {
+            MoneyAdjust(Money, (float)cost, false);
+            MeGiveBack(cost);
+        }
+        return;
+    }
     MeCountEvent();                              // as a picked game event counts, through FireEvent
-    MePlay(k, person);
+    if (!MePlay(k, person, scene)) {
+        MoneyAdjust(Money, (float)cost, false);
+        MeGiveBack(cost);
+        return;
+    }
     LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);   // after the event's own record, as for the game's events
+}
+
+// A picked More Events e-mail, opened on the computer (event_mail.inc): it happens now, if it still can.
+static bool MeDeliverPicked(int k, int cost, void *scene) {
+    int person = k >= 0 && k < ME_COUNT ? MePickPerson(k) : -1;
+    if (person < 0 || !IgCanShow(scene, person)) return false;
+    MeCountEvent();
+    if (!MePlay(k, person, scene)) return false;
+    LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);
+    return true;
 }
 
 // ---- install (VF1Fun_Startup, setting MoreEvents)
@@ -322,7 +378,6 @@ static void InstallMoreEvents() {
     gMoreEventsOn = SettingOn(L"MoreEvents", false);
     if (!gMoreEventsOn) return;
     static const SliderCall popup[] = { { 0x445353, 0xE8, 0x41B360 } };
-    static const SliderCall email[] = { { 0x44507D, 0xE8, 0x41B3A0 } };
     SliderRetarget(popup, 1, (void *)&MeNaturalPopup);
-    SliderRetarget(email, 1, (void *)&MeNaturalEmail);
+    // the e-mail's call (0x44507D) is event_mail.inc's: it opens a waiting picked e-mail first, else MeNaturalEmail
 }
