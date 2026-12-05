@@ -280,6 +280,12 @@ static void Message(HWND owner, const wchar_t *text) {
 static bool Confirm(HWND owner, const wchar_t *text) {
     return MessageBoxW(owner, Tr(text), TR(L"Virtual Families 1 Fun Patcher"), MB_YESNO | MB_ICONQUESTION) == IDYES;
 }
+// A risky change's question: Yes / No with No the default, as every other risky confirm (Change sex, health 0, Owned
+// Upgrades), so Enter never makes the change (live v1.13: Set Age to 18 defaulted to Yes).
+static bool ConfirmRisky(HWND owner, const wchar_t *text) {
+    return MessageBoxW(owner, Tr(text), TR(L"Virtual Families 1 Fun Patcher"),
+                       MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
+}
 
 // ---- Free and Guaranteed Cheats (setting FreeAndGuaranteedCheats, off by default; the owner, 2026-11-01)
 // The cheats that give something for nothing or never fail are behind their own setting: Force Successful
@@ -622,7 +628,7 @@ static bool ConfirmVillagerCheat(HWND dlg, int id) {
         swprintf(text, VF1_NAME_BOX_BYTES + 300,
                  WholeNameFormat(TR(L"Set %.40ls's age to 18? This changes their age from %d to 18.")),
                  NameW((const char *)(Villager(who) + 0x2A44), 0x19), *(int *)(Villager(who) + 0x2A34) / 20);
-        return Confirm(dlg, text);
+        return ConfirmRisky(dlg, text);           // No is the default (the owner's rule for risky confirms)
     }
     if (who < 0) swprintf(text, VF1_NAME_BOX_BYTES + 300, TR(L"%s for EVERYONE in the house?"), action);
     else swprintf(text, VF1_NAME_BOX_BYTES + 300, WholeNameFormat(TR(L"%s for %.40ls?")), action,

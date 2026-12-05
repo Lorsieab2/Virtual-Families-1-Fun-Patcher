@@ -120,7 +120,7 @@ def suggest(folder: Path, slot: int) -> Suggestion:
             return p.name, "no last name to give (the parent the rule names has none)"
         new = ln.appended(p.name, last, True)
         if new is None or ln.name_problem(new):
-            return p.name, f"{p.name} {last} does not fit, even as a long name"
+            return p.name, f"{p.name.rstrip(' ')} {last} does not fit, even as a long name"
         return new, reason
 
     def _rule(father: int | None, mother: int | None) -> str:
@@ -158,5 +158,6 @@ def suggest(folder: Path, slot: int) -> Suggestion:
             continue
         if k not in out.renamed:
             out.renamed[k] = new
-            out.lines.append(f"{p.name} -> {new} ({why[p.id]})")
+            # shown trimmed: a stored name can end in a space ("Brunolo "), never shown as "Brunolo  -> ..."
+            out.lines.append(f"{p.name.rstrip(' ')} -> {new} ({why[p.id]})")
     return out

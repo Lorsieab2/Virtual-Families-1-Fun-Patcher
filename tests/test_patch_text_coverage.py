@@ -232,7 +232,8 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
     assert owned.count("TR_N(L\"") - owned.count("t.Item(") - owned.count("t.Begin(") <= 6
     cpp = source("vf1fun.cpp")
     assert "title = Tr(title);" in cpp and "text = Tr(text);" in cpp
-    assert cpp.count("MessageBoxW(owner, Tr(text), TR(L\"Virtual Families 1 Fun Patcher\")") == 2
+    # Message, Confirm and ConfirmRisky (Yes / No with No the default) translate the text they are given
+    assert cpp.count("MessageBoxW(owner, Tr(text), TR(L\"Virtual Families 1 Fun Patcher\")") == 3
 
 
 def test_the_runtime_has_what_vf1fun_and_vf1logs_ask_for():
