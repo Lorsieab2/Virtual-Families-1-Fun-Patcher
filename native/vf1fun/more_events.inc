@@ -171,18 +171,35 @@ static bool MeAtHome(int i) { return VillagerPresent(i) && !Villager(i)[0x13578]
 
 static int FounderSlot();   // family.inc: the current couple
 static int SpouseSlot();
+static unsigned char *CurrentFamily();   // family.inc: the current generation's Family Tree record
 
 static bool MeSameName(const unsigned char *a, const unsigned char *b) {
     return a[0] && strncmp((const char *)a, (const char *)b, 0x19) == 0;
 }
 
-// A child of the person's own: one of the child's two parents' names (bio +0x34, +0x4E) is the person's. A born
-// child's first parent is written as the constant "Joey" (the try-for-a-baby step's name): the father is then the
-// one whose head and body the step passed (bio +0x68, +0x6C; as vf1logs.dll and vf1skin.dll find him), or the mother's
-// spouse in the current couple.
+// The child is in the current generation's Family Tree record (children at +0x1B8, 0xD8 apart, up to 6; SPeepRecord
+// +0x1A used, +0x28 villager slot) and the person is one of its two parents. An adopted child (AdoptOutsideChild:
+// SpawnPeep with no parent names, then AddOffspring) is the couple's only this way.
+static bool MeInParentsRecord(int c, int p) {
+    if (p != FounderSlot() && p != SpouseSlot()) return false;
+    unsigned char *r = CurrentFamily();
+    if (!r) return false;
+    int children = *(int *)(r + 0x1B4);
+    for (int k = 0; k < children && k < 6; ++k) {
+        const unsigned char *peep = r + 0x1B8 + k * 0xD8;
+        if (peep[0x1A] && *(const int *)(peep + 0x28) == c && MeSameName(peep, Villager(c) + 0x2A44)) return true;
+    }
+    return false;
+}
+
+// A child of the person's own: the Family Tree lists the child under the person (adopted children too), or one of the
+// child's two parents' names (bio +0x34, +0x4E) is the person's. A born child's first parent is written as the
+// constant "Joey" (the try-for-a-baby step's name): the father is then the one whose head and body the step passed
+// (bio +0x68, +0x6C; as vf1logs.dll and vf1skin.dll find him), or the mother's spouse in the current couple.
 static bool MeChildOf(int c, int p) {
     const unsigned char *child = Villager(c), *parent = Villager(p);
     const unsigned char *name = parent + 0x2A44;
+    if (MeInParentsRecord(c, p)) return true;
     if (MeSameName(child + 0x2A68, name) || MeSameName(child + 0x2A82, name)) return true;
     if (strcmp((const char *)(child + 0x2A68), "Joey") != 0) return false;   // the field is 0x1A, nul-ended
     if (*(const int *)(child + 0x2A9C) == *(const int *)(parent + 0x2A60) &&

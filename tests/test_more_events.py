@@ -506,6 +506,11 @@ def test_an_event_needs_what_its_words_take_for_granted():
     of = _body(src, "static bool MeChildOf(")
     assert "MeSameName(child + 0x2A68, name) || MeSameName(child + 0x2A82, name)" in of   # either parent's name
     assert '"Joey"' in of and "child + 0x2A9C" in of and "MeSameName(child + 0x2A82, Villager(other) + 0x2A44)" in of
+    # an adopted child has no parent names: the current Family Tree record lists it under the couple
+    assert of.index("if (MeInParentsRecord(c, p)) return true;") < of.index('"Joey"')
+    record = _body(src, "static bool MeInParentsRecord(")
+    assert "p != FounderSlot() && p != SpouseSlot()" in record and "r + 0x1B8 + k * 0xD8" in record
+    assert "peep[0x1A] && *(const int *)(peep + 0x28) == c" in record
     married = _body(src, "static bool MeMarriedAtHome(")
     assert "(i == a || i == b) && MeAtHome(a) && MeAtHome(b)" in married
 
