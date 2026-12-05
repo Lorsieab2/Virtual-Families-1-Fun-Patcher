@@ -47,7 +47,7 @@ PAGES = ["UpgradesTemplate", "CheatsTemplate", "VillagerCheatsTemplate", "FleaMa
          "StoreCheatsTemplate", "HouseTemplate", "PurchasesTemplate", "TimeTemplate", "FamilyTemplate",
          "AppearanceTemplate", "ServicesTemplate", "AchievementsTemplate", "ReviveTemplate", "PickEventTemplate", "StoryTemplate",
          "OwnedUpgradesTemplate",
-         "CustomEventsTemplate", "CustomEventPopupTemplate"]
+         "CustomEventsTemplate"]
 
 
 def test_every_page_template_is_in_the_list():
@@ -82,13 +82,18 @@ extern "C" __declspec(dllexport) void __cdecl T_FleaList() { FleaProc((HWND)0x77
 extern "C" __declspec(dllexport) void __cdecl T_FleaBuy() { BuyItem((HWND)0x77, false); }
 extern "C" __declspec(dllexport) int __cdecl T_FreeRefused() { return FreeCheatsRefused((HWND)0x77); }
 extern "C" __declspec(dllexport) int __cdecl T_MoreCount() { return ME_COUNT; }
-// More Events' event k as MePlay shows it (MeAsk: its popup, choices; MeTell: every outcome's result popup)
+// More Events' event k as MePlay composes it for the game's popup (MeAsk: its page and choices; MeTell: every
+// outcome's result), each handed to the test as a CePopup (through the import the test watches)
+static void T_Hand(CePopup &p) { DialogBoxIndirectParamW(0, 0, 0, 0, (LPARAM)&p); CeComposeFree(p); }
 extern "C" __declspec(dllexport) void __cdecl T_MoreShow(int k, int person) {
     const MeInfo &e = gMoreEvents[k];
     gCeMore = true;
-    MeAsk(e, person);
+    CePopup p;
+    MeAsk(e, person, p);
+    T_Hand(p);
     for (int c = 0; c < e.page->choiceCount; ++c)
-        for (int o = 0; o < e.page->choices[c].outcomeCount; ++o) MeTell(e, e.page->choices[c].outcomes[o], person);
+        for (int o = 0; o < e.page->choices[c].outcomeCount; ++o)
+            if (MeTell(e, e.page->choices[c].outcomes[o], person, p)) T_Hand(p);
     gCeMore = false;
 }
 // More Events 2's mixers as MxPlay shows them, every pool line at least once (MxTripOffer, MxShow and the texts)

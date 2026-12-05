@@ -148,7 +148,8 @@
       ],
       "guide": [
         "Adds Pick an Event to the Upgrades button: a list of all 71 of the game's Random Events, its Email Events and Popup Events by their own titles.",
-        "Pick one and it happens as soon as the store closes, through the game's own event, for $2,000, Roll the Dice's price (free with Free and Guaranteed Cheats).",
+        "Pick one and it happens through the game's own event, for $2,000, Roll the Dice's price (free with Free and Guaranteed Cheats).",
+        "A Popup Event shows as soon as the store closes. An Email Event arrives on the computer: drop a family member on the computer to read it.",
         "If it can't happen right now (for example The Little Visitor with no room for another child), nothing happens and the money is given back.",
         "Its choices and effects are the game's own, good or bad. Back up your saves first if you care about the family."
       ]
@@ -170,7 +171,7 @@
         "Write them in plain text files in the Custom Events folder beside How to Use.txt. The example file there is off and shows how.",
         "An event has its text, up to 4 choices, random outcomes and pages that branch, with money, food, happiness, health, sickness and the other effects the game's own events have.",
         "Settings... shows every event found and what the patcher will do with it. Click Enable/Disable Patches after writing or changing one.",
-        "$2,000 each, like Pick an Event (free with Free and Guaranteed Cheats). Long text scrolls, never cut.",
+        "$2,000 each, like Pick an Event (free with Free and Guaranteed Cheats). It shows in the game's own popup, in the game's own fonts; long text scrolls, never cut.",
         "The game's own Random Events keep their odds: a custom event happens only when you pick it."
       ]
     },
@@ -184,6 +185,7 @@
         "Each needs the right family member (an adult, a child, a teen); some need a TV, the night or two people at home.",
         "With Every Random Event Can Happen on, the ages and needs are skipped; TV Night still needs a TV.",
         "Their effects are the game's own kinds: money, food, happiness, energy, a mild sickness, a collectible, a tray item, weeds.",
+        "They show in the game's own popups and e-mails, in the game's own fonts; a letter is read by dropping a family member on the computer.",
         "Pick an Event lists them too. The Content Filters apply to them. Long text scrolls, never cut. Not yet tested in play."
       ]
     },

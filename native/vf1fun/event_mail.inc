@@ -1,0 +1,271 @@
+// ---------------------------------------------------------------- Event e-mails waiting on the computer (event_mail.inc)
+// The owner (2026-12-05): "Email events appear as actual emails that need a person dropped on the computer to see."
+// A picked Email Event (Pick an Event: the game's own, and More Events') is not shown when the store closes: it waits
+// on the computer as the game's own event e-mails do, and happens -- its choices too -- only when a family member is
+// dropped on the computer. (The Virtual Villagers patcher's queue of picked events, VVFP-ref origin/main
+// native/vvfp_story_upgrades/story_queue.inc and story_collection.inc, kept beside the save as native/shared/
+// sidecar_io.h keeps its files.)
+//
+// THE GAME'S COMPUTER MAIL (every address read from the stock executable; tests/test_ingame_popup.py pins them):
+//   theGameState +0x1B808 holds up to 10 waiting mails, each a type (1 a Random Event e-mail, 2 a dating site
+//   answer, 3 a letter). 0x424500 thiscall(gs; type) ret 4 adds one (not when one of that type already waits:
+//   0x424030), 0x424070 lights the computer's mail icon while any waits, and dropping a family member on the
+//   computer (0x444FEC) takes the first off (0x423FA0); a type 1 sets the next Random Event time and opens the
+//   game's e-mail event: 0x44507D `call FireEmailEvent 0x41B3A0`. The island-event check queues the game's own
+//   e-mail at 0x44531D `call 0x424500` (66 of 100 checks; the other 34 show a Popup Event at once).
+//
+// HOW THIS DLL USES IT (two calls pointed at this file, both or neither; the executable's bytes are otherwise stock):
+//   * a picked e-mail is put in this file's queue and a type 1 on the computer (the game's own mail, its own icon);
+//   * 0x44507D: when a type 1 is opened and a picked e-mail waits, the first one happens -- a game event through the
+//     game's own path with only it in the event list (events.inc FireOnlyEvent), a More Events one in the game's
+//     own popup in the e-mail look (more_events.inc) -- and another type 1 is put on the computer while more wait
+//     (the game's own e-mail too, when it was waiting behind them). With none waiting the call is the game's own
+//     (or More Events' natural e-mail). One that cannot happen when it is opened gives its money back.
+//   * 0x44531D: the game's own e-mail, queued while a picked one waits, is not lost (the game keeps one type 1):
+//     it is opened after the picked ones.
+//   * the game does not save its waiting mails (+0x1B808 is past the part of theGameState the save writes), so the
+//     picked e-mails are kept per save in this patcher's own file, never in the save:
+//       "<save folder>\Virtual Families 1 Patcher Data\Event Mail\<save file>.dat"
+//     written after each save of slots 1-5 and read after each load: used only when the save file is exactly the
+//     one it was written with (its FNV-1a 64), so another save, or an older or a newer one, never gets them.
+
+struct EvMail { int kind, index, cost; };    // EV_MAIL_GAME: the game's event 1..71; EV_MAIL_MORE: More Events' k
+enum { EV_MAIL_MAX = 32 };
+static EvMail gMail[EV_MAIL_MAX];
+static int gMailCount;
+static bool gMailNatural;                   // the game's own event e-mail waits behind the picked ones
+static bool gMailOn;
+static bool gMailShut[6];                   // a slot's file was there but could not be read: never replaced
+
+typedef void (__thiscall *EvMailPushFn)(void *gs, int type);
+typedef bool (__thiscall *EvMailHasFn)(void *gs, int type);
+static const EvMailPushFn EvMailPush = (EvMailPushFn)0x424500;
+static const EvMailHasFn EvMailHas = (EvMailHasFn)0x424030;
+static const int kMailEvent = 1;            // the game's Random Event e-mail
+
+static bool EvMailStock() {
+    static const unsigned char push[] = { 0x56, 0x57, 0x8B, 0x7C, 0x24, 0x0C, 0x57, 0x8B, 0xF1, 0xE8 };
+    static const unsigned char has[] = { 0x56, 0x8B, 0x74, 0x24, 0x08, 0x33, 0xC0, 0x81, 0xC1, 0x08, 0xB8, 0x01, 0x00 };
+    static const unsigned char pop[] = { 0x8B, 0x81, 0x08, 0xB8, 0x01, 0x00, 0x85, 0xC0 };
+    return memcmp((const void *)0x424500, push, sizeof push) == 0 && memcmp((const void *)0x424030, has, sizeof has) == 0
+        && memcmp((const void *)0x423FA0, pop, sizeof pop) == 0;
+}
+
+// A picked e-mail onto the computer. False (nothing waits, the caller gives the money back) when it cannot be.
+static bool EvMailQueue(int kind, int index, int cost) {
+    void *gs = GameStateGet();
+    if (!gMailOn || !gs || gMailCount >= EV_MAIL_MAX) return false;
+    if (gMailCount == 0 && EvMailHas(gs, kMailEvent)) gMailNatural = true;   // the game's own waits: after ours
+    EvMailPush(gs, kMailEvent);
+    if (!EvMailHas(gs, kMailEvent)) return false;                            // the computer's ten places are full
+    gMail[gMailCount].kind = kind;
+    gMail[gMailCount].index = index;
+    gMail[gMailCount].cost = cost;
+    ++gMailCount;
+    return true;
+}
+
+static bool MeDeliverPicked(int k, int cost, void *scene);   // more_events.inc
+static void MeGiveBack(int cost);
+static bool FireOnlyEvent(void *scene, int index);           // events.inc
+
+// 0x44507D: a family member was dropped on the computer and a Random Event e-mail is opened.
+static bool __fastcall EvMailOpen(void *events, void *, void *scene) {
+    if (gMailCount <= 0) {
+        gMailNatural = false;
+        return MeNaturalEmail(events, 0, scene);              // the game's own (More Events: maybe one of these)
+    }
+    EvMail m = gMail[0];
+    for (int i = 1; i < gMailCount; ++i) gMail[i - 1] = gMail[i];
+    --gMailCount;
+    void *gs = GameStateGet();
+    if (gs && (gMailCount > 0 || gMailNatural)) EvMailPush(gs, kMailEvent);   // the next stays on the computer
+    bool done = false;
+    if (m.kind == EV_MAIL_GAME) {
+        done = FireOnlyEvent(scene, m.index);
+        if (done) LogFamilyEvent(LOGS_PICK_EVENT, -1, m.cost);   // after the event's own record
+    } else if (m.kind == EV_MAIL_MORE) {
+        done = MeDeliverPicked(m.index, m.cost, scene);
+    }
+    if (!done) {
+        MoneyAdjust(Money, (float)m.cost, false);
+        MeGiveBack(m.cost);
+    }
+    return done;
+}
+
+// 0x44531D: the island-event check queues the game's own e-mail (type 1, or any type the call is given).
+static void __fastcall EvMailNaturalQueue(void *gs, void *, int type) {
+    if (type == kMailEvent && gMailCount > 0) gMailNatural = true;
+    EvMailPush(gs, type);
+}
+
+// VF1Fun_Startup: with Pick an Event or More Events on. The queue needs both calls and the mail functions stock, or
+// it stays off (a picked e-mail is then refused and its money given back, as an event that cannot happen); the
+// opening call alone still brings More Events' natural e-mails.
+static void InstallEventMail() {
+    if (!SettingOn(L"PickAnEvent", true) && !gMoreEventsOn) return;
+    static const SliderCall open[] = { { 0x44507D, 0xE8, 0x41B3A0 } };
+    static const SliderCall queue[] = { { 0x44531D, 0xE8, 0x424500 } };
+    bool stock = EvMailStock() && SliderCallHolds(queue[0], (void *)&EvMailNaturalQueue);
+    if (!SliderRetarget(open, 1, (void *)&EvMailOpen)) return;
+    if (stock && SliderRetarget(queue, 1, (void *)&EvMailNaturalQueue)) gMailOn = true;
+}
+
+// ---------------------------------------------------------------- the file
+// Little-endian: "VF1EMAIL", version 1, the file's size; the save file's FNV-1a 64 it belongs to; the game's own
+// e-mail waiting behind (0 / 1); the count; each e-mail (kind, index, price paid); the FNV-1a 64 of all before it.
+static const unsigned kMailFileVersion = 1;
+static const unsigned kMailHead = 36;
+
+static unsigned EvMailFileSize(int count) { return kMailHead + (unsigned)count * 12 + 8; }
+
+// The FNV-1a 64 of the save file at `path` (false when it cannot be read).
+static bool EvMailSaveSum(const char *path, unsigned long long *sum) {
+    DWORD error = 0;
+    HANDLE h = OutfitOpen(path, &error);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    unsigned long long hash = 0xCBF29CE484222325ull;
+    static unsigned char buf[65536];
+    bool ok = true;
+    for (;;) {
+        DWORD got = 0;
+        if (!ReadFile(h, buf, sizeof buf, &got, 0)) { ok = false; break; }
+        if (!got) break;
+        for (DWORD i = 0; i < got; ++i) { hash ^= buf[i]; hash *= 0x100000001B3ull; }
+    }
+    CloseHandle(h);
+    *sum = hash;
+    return ok;
+}
+
+// The save file and this file: "<save folder>\Virtual Families 1 Patcher Data\Event Mail\<save>.dat".
+static bool EvMailPaths(void *state, int slot, char *save, char *folder, char *file) {
+    const char *s = ((SavePathFn)(*(void ***)state)[3])(state, slot);
+    if (!s) return false;
+    size_t n = strlen(s), cut = n;
+    if (n == 0 || n + 1 >= MAX_PATH) return false;
+    while (cut > 0 && s[cut - 1] != '\\' && s[cut - 1] != '/') --cut;
+    if (cut == 0 || cut == n) return false;
+    static const char middle[] = "Virtual Families 1 Patcher Data\\Event Mail";
+    memcpy(save, s, n + 1);
+    memcpy(folder, s, cut);
+    memcpy(folder + cut, middle, sizeof middle);
+    return snprintf(file, kOutfitPathCap, "%s\\%s.dat", folder, s + cut) < (int)kOutfitPathCap;
+}
+
+static unsigned EvMailEncode(unsigned char *out, unsigned long long saveSum) {
+    unsigned size = EvMailFileSize(gMailCount);
+    memset(out, 0, size);
+    memcpy(out, "VF1EMAIL", 8);
+    OutfitPut32(out + 8, kMailFileVersion);
+    OutfitPut32(out + 12, size);
+    OutfitPut32(out + 16, (unsigned)saveSum);
+    OutfitPut32(out + 20, (unsigned)(saveSum >> 32));
+    OutfitPut32(out + 24, gMailNatural ? 1u : 0u);
+    OutfitPut32(out + 28, (unsigned)gMailCount);
+    OutfitPut32(out + 32, 0);
+    for (int i = 0; i < gMailCount; ++i) {
+        OutfitPut32(out + kMailHead + i * 12, (unsigned)gMail[i].kind);
+        OutfitPut32(out + kMailHead + i * 12 + 4, (unsigned)gMail[i].index);
+        OutfitPut32(out + kMailHead + i * 12 + 8, (unsigned)gMail[i].cost);
+    }
+    unsigned long long sum = OutfitFnv(out, size - 8);
+    OutfitPut32(out + size - 8, (unsigned)sum);
+    OutfitPut32(out + size - 4, (unsigned)(sum >> 32));
+    return size;
+}
+
+// 1: valid and for this save (the e-mails wait again); 0: valid, for another save; -1: damaged.
+static int EvMailDecode(const unsigned char *in, unsigned n, unsigned long long saveSum) {
+    if (n < EvMailFileSize(0) || memcmp(in, "VF1EMAIL", 8) != 0 || OutfitGet32(in + 8) != kMailFileVersion
+        || OutfitGet32(in + 12) != n)
+        return -1;
+    unsigned count = OutfitGet32(in + 28);
+    if (count > EV_MAIL_MAX || n != EvMailFileSize((int)count)) return -1;
+    unsigned long long sum = OutfitFnv(in, n - 8);
+    if (OutfitGet32(in + n - 8) != (unsigned)sum || OutfitGet32(in + n - 4) != (unsigned)(sum >> 32)) return -1;
+    for (unsigned i = 0; i < count; ++i) {
+        int kind = (int)OutfitGet32(in + kMailHead + i * 12), index = (int)OutfitGet32(in + kMailHead + i * 12 + 4);
+        int cost = (int)OutfitGet32(in + kMailHead + i * 12 + 8);
+        bool known = (kind == EV_MAIL_GAME && index >= 1 && index <= kIslandEventCount)
+                  || (kind == EV_MAIL_MORE && index >= 0 && index < ME_COUNT);
+        if (!known || cost < 0) return -1;
+    }
+    if (OutfitGet32(in + 16) != (unsigned)saveSum || OutfitGet32(in + 20) != (unsigned)(saveSum >> 32)) return 0;
+    gMailCount = (int)count;
+    for (unsigned i = 0; i < count; ++i) {
+        gMail[i].kind = (int)OutfitGet32(in + kMailHead + i * 12);
+        gMail[i].index = (int)OutfitGet32(in + kMailHead + i * 12 + 4);
+        gMail[i].cost = (int)OutfitGet32(in + kMailHead + i * 12 + 8);
+    }
+    gMailNatural = OutfitGet32(in + 24) == 1;
+    return 1;
+}
+
+// After theGameState::Load(slot) succeeded: the save's waiting picked e-mails come back onto the computer.
+static void EventMailAfterLoad(void *state, int slot) {
+    gMailCount = 0;
+    gMailNatural = false;
+    if (!gMailOn || slot < 1 || slot > 5) return;
+    gMailShut[slot] = false;
+    char save[MAX_PATH], folder[MAX_PATH + 64], path[kOutfitPathCap];
+    if (!EvMailPaths(state, slot, save, folder, path)) return;
+    DWORD error = 0;
+    HANDLE h = OutfitOpen(path, &error);
+    if (h == INVALID_HANDLE_VALUE) {
+        if (error != ERROR_FILE_NOT_FOUND && error != ERROR_PATH_NOT_FOUND) gMailShut[slot] = true;
+        return;
+    }
+    static unsigned char file[kMailHead + EV_MAIL_MAX * 12 + 8 + 1];
+    DWORD got = 0;
+    BOOL ok = ReadFile(h, file, sizeof file, &got, 0);
+    CloseHandle(h);
+    if (!ok) { gMailShut[slot] = true; return; }
+    unsigned long long saveSum = 0;
+    if (!EvMailSaveSum(save, &saveSum)) return;
+    int r = EvMailDecode(file, got, saveSum);
+    if (r < 0) {
+        gMailCount = 0;
+        if (!OutfitMoveAside(path)) gMailShut[slot] = true;   // a damaged file is kept aside, never deleted
+        return;
+    }
+    if (r == 1 && gMailCount > 0) {
+        void *gs = GameStateGet();
+        if (gs) {
+            if (EvMailHas(gs, kMailEvent)) gMailNatural = true;
+            EvMailPush(gs, kMailEvent);
+        }
+    }
+}
+
+// After theGameState::Save(slot) succeeded: the file holds the picked e-mails waiting now, for the save just written.
+static void EventMailAfterSave(void *state, int slot) {
+    if (!gMailOn || slot < 1 || slot > 5 || gMailShut[slot]) return;
+    char save[MAX_PATH], folder[MAX_PATH + 64], path[kOutfitPathCap], temp[kOutfitPathCap + 8];
+    if (!EvMailPaths(state, slot, save, folder, path)) return;
+    if (gMailCount == 0 && GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return;   // nothing to keep
+    unsigned long long saveSum = 0;
+    if (!EvMailSaveSum(save, &saveSum)) return;
+    static unsigned char file[kMailHead + EV_MAIL_MAX * 12 + 8];
+    unsigned size = EvMailEncode(file, saveSum);
+    char parent[MAX_PATH + 64];
+    snprintf(parent, sizeof parent, "%s", folder);
+    char *cut = strrchr(parent, '\\');
+    if (cut) { *cut = 0; CreateDirectoryA(parent, 0); }
+    CreateDirectoryA(folder, 0);
+    snprintf(temp, sizeof temp, "%s.tmp", path);
+    HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) return;
+    DWORD written = 0;
+    BOOL ok = WriteFile(h, file, size, &written, 0) && written == size;
+    if (ok) ok = FlushFileBuffers(h);
+    CloseHandle(h);
+    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) DeleteFileA(temp);
+}
+
+// theGameState::Init (a new family): nothing waits.
+static void EventMailReset() {
+    gMailCount = 0;
+    gMailNatural = false;
+}
