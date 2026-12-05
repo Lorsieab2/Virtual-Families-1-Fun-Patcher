@@ -218,7 +218,7 @@ Use Unicode Font (overrides in-game fonts) (off by default; Owner's Defaults
 leaves it off): the game's text is drawn in a font you choose instead of its own
 letters, in any language. Pick the font with Unicode Font... on the Tools
 tab (any installed font or a .ttf/.otf file; Segoe UI if you pick none).
-Each text size keeps its height and colour and is sized so a line is as wide
+Each text size keeps its height and color and is sized so a line is as wide
 as before. It cannot be on with Render Unicode with In-Game Fonts: ticking
 one unticks the other. Typing and names work the same with either.
 
@@ -234,7 +234,7 @@ Font any language shows. The Family History log keeps its English words.
 To make a translation, choose a language under "Make a translation" and press
 Make a translation...: the editor shows the English on the left and your
 translation on the right, with a preview in the game's own font, and saves by
-itself. Keep the placeholders such as {name} and %d (they are coloured). In a
+itself. Keep the placeholders such as {name} and %d (they are colored). In a
 line about a person, {he/she} is that person's sex: write it in your language,
 for example {il/elle}. Add translation file... (or drag a .txt file onto the
 window) adds a translation you were sent. Lines whose English changed after a
@@ -300,7 +300,7 @@ translations folder. docs/translations.md explains the file format.
 Skin Tones (off by default; Select All Patches and Owner's Defaults tick it):
 every family member is drawn in one of eleven skin tones: Default/Base Game
 (the game's own skin), then S1 Porcelain to S10 Ebony. The tones look exactly
-like the Virtual Villagers Fun Patcher's: only the skin's colour changes, the
+like the Virtual Villagers Fun Patcher's: only the skin's color changes, the
 art's shading stays. Founders, newcomers and your family the first time get a
 random tone, any of the eleven. Skin Tones' Settings... window has "Preferred
 skin tone": No preference keeps the random tones; pick a tone and 4 in 5 of
@@ -600,7 +600,7 @@ Next to the Patches tab is a Tools tab for your family saves.
                     pictures back puts those back. Patching the folder
                     again keeps your pictures in.
   Game Text         Type anything and see it exactly as the game draws its
-                    text, in any of the game's fonts and any colour, then
+                    text, in any of the game's fonts and any color, then
                     save it as a PNG with a clear background (the game's
                     size, 2x, 4x or your own). Pick accents and any other
                     character from the list: search by name ("e acute") or

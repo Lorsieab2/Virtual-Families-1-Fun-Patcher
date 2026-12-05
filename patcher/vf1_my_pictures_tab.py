@@ -114,7 +114,7 @@ class MyPicturesTab:
         self.font_box.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
         colours = ttk.Frame(text_options)
         colours.pack(anchor="w", pady=(4, 0))
-        ttk.Button(colours, text="Colour...", command=self.pick_colour).pack(side="left")
+        ttk.Button(colours, text="Color...", command=self.pick_colour).pack(side="left")
         self.swatch = tk.Label(colours, width=3, background="#ffffff", relief="solid", borderwidth=1)
         self.swatch.pack(side="left", padx=(6, 0))
         ttk.Label(make, text="Other tab:").grid(row=3, column=0, sticky="w", pady=(4, 0))
@@ -346,7 +346,7 @@ class MyPicturesTab:
                 return
             self.maker._show(self.yours_preview, None, {
                 "file": "Choose a picture file.",
-                "text": "Type the text, and pick the font and colour.",
+                "text": "Type the text, and pick the font and color.",
                 "tab": "Show a picture on that tab first."}[self.source_var.get()])
             return
         self.window.configure(cursor="watch")

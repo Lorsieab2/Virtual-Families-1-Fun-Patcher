@@ -234,7 +234,7 @@ def load_glyph_file(name: str, folder: Path = GLYPH_DIR) -> GlyphFile | None:
 class Glyph:
     image: pi.Image          # white letter, alpha = coverage, the font's height high (a colour emoji: its colours)
     width: int               # the box's width (the game moves on by width + spacing)
-    kind: str                # "game", "patcher-made", "drawn by Windows", "colour emoji", "missing"
+    kind: str                # "game", "patcher-made", "drawn by Windows", "color emoji", "missing"
     face: str = ""
     colour: bool = False     # a picture in its own colours: the game's tint leaves it alone (vf1_glyph_color)
 
@@ -389,7 +389,7 @@ class GameFont:
         image = vf1_glyph_color.draw(letter, vf1_glyph_color.EMOJI_WEIGHT, em, s.baseline, self.height, face)
         if image is None or image.width == 0:
             return None
-        return Glyph(image, image.width, "colour emoji", face, colour=True)
+        return Glyph(image, image.width, "color emoji", face, colour=True)
 
     def _runtime(self, letter: str) -> Glyph:
         import vf1_glyph_gdi

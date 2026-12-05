@@ -90,11 +90,11 @@ FONTS = {
             "0c0c0c0c0c0b0c0c0c0c0c0a0a0a0909090909090d0809090909050505050a0a0a0a0a0a0a0b0a0a0a0a0a090a09"),
         0x4ED538, 0x422060, 0, True,
         "The game's text font: loaded when the game starts (0x44FD00) and drawn by the text drawer 0x409660, "
-        "e.g. the centred words at 0x448C8B.",
+        "e.g. the centered words at 0x448C8B.",
         (
-            (WHITE, "white", "Drawn in white, e.g. at 0x448C8B (colour 0x4F1740) and on every button made by "
+            (WHITE, "white", "Drawn in white, e.g. at 0x448C8B (color 0x4F1740) and on every button made by "
                              "0x4015D0 with white (e.g. 0x416DD4)."),
-            (BLACK, "black", "Drawn in black at 0x43AC99 / 0x43ACBA / 0x43BE9A (colour 0x4F100C; the font stored "
+            (BLACK, "black", "Drawn in black at 0x43AC99 / 0x43ACBA / 0x43BE9A (color 0x4F100C; the font stored "
                              "at 0x43DDDB)."),
             (0xFF804C05, "dark blue", "Drawn in dark blue (5, 76, 128) as the text of the first dialog style "
                                       "(0x44F627, kept at 0x41AEFC, drawn at 0x419DEA)."),
@@ -109,13 +109,13 @@ FONTS = {
         "The window's default font (0x44FD63): loaded when the game starts (0x44FD2B) and drawn whenever text "
         "names no font, e.g. at 0x41DA62 and on the buttons made at 0x43DE49.",
         (
-            (WHITE, "white", "Drawn in white at 0x41DA62 and the other draws of 0x41D9C0 (colour 0x5021C4, which "
+            (WHITE, "white", "Drawn in white at 0x41DA62 and the other draws of 0x41D9C0 (color 0x5021C4, which "
                              "nothing writes, so 0: the default white)."),
-            (BLACK, "black", "Drawn in black on the buttons made at 0x43DE49 (their first colour, 0x4F1028)."),
-            (0xFF555555, "dark grey", "Drawn in dark grey (85, 85, 85) on the buttons made at 0x43DE49 (their "
-                                      "second colour, 0x4F102C)."),
-            (0xFFEFEFEF, "light grey", "Drawn in light grey (239, 239, 239) on the buttons made at 0x43DE49 (their "
-                                       "third colour, 0x4F1030)."),
+            (BLACK, "black", "Drawn in black on the buttons made at 0x43DE49 (their first color, 0x4F1028)."),
+            (0xFF555555, "dark gray", "Drawn in dark gray (85, 85, 85) on the buttons made at 0x43DE49 (their "
+                                      "second color, 0x4F102C)."),
+            (0xFFEFEFEF, "light gray", "Drawn in light gray (239, 239, 239) on the buttons made at 0x43DE49 (their "
+                                       "third color, 0x4F1030)."),
         )),
     "SegoeUiBold17": GameFont(
         "SegoeUiBold17", "Segoe UI Bold 17", 17, _w(
@@ -126,12 +126,12 @@ FONTS = {
         0x4EC610, 0x421FF0, 4, True,
         "The achievements' description font: loaded when the game starts (0x44FCD1), fetched from the font list "
         "(+4) only by 0x4173A0, which the achievement row 0x412D00 calls at 0x412EF8, and drawn there as the "
-        "achievement's description (centred, 0x409D20 at 0x412F23).",
+        "achievement's description (centered, 0x409D20 at 0x412F23).",
         (
             (WHITE, "white", "Drawn in white on the achievements screen (0x435360 calls 0x412D00 at 0x4353EA; the "
-                             "colour 0x5008D0, which nothing writes, so 0: the default white)."),
+                             "color 0x5008D0, which nothing writes, so 0: the default white)."),
             (0xFF804C05, "dark blue", "Drawn in dark blue (5, 76, 128) on the banner for a new achievement (0x413250 "
-                                      "calls 0x412D00 at 0x4133A9; colour made at 0x412E6A..0x412EB0), opaque "
+                                      "calls 0x412D00 at 0x4133A9; color made at 0x412E6A..0x412EB0), opaque "
                                       "until it fades out."),
         )),
     "SegoeUi33": GameFont(

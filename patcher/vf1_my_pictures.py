@@ -63,7 +63,7 @@ FITS = (
     ("fit", "Fit inside (clear edges)"),
     ("stretch", "Stretch to fill"),
     ("fill", "Fill and cut the edges"),
-    ("centre", "Its own size, centred"),
+    ("centre", "Its own size, centered"),
 )
 MAP_TILE = re.compile(r"^mapx\dy\d\.jpg$", re.IGNORECASE)
 
