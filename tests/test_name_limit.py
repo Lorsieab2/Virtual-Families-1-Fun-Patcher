@@ -782,6 +782,58 @@ def test_a_long_name_scrolls_in_its_box_and_is_never_cut(world):
     assert w.guards_intact()
 
 
+@pytest.mark.parametrize("arrows", [False, True])
+def test_a_long_details_name_reopened_shows_its_start_with_the_caret(dll, vanilla_dir, arrows):
+    """Live v1.13 (vf1text.dll installed): "Pennella wwwwwwwww" typed and saved with Done, then the Details screen
+    reopened (or that member stepped to with the arrows) showed the END of the name ("la wwwwwwwww") with the caret.
+    The screen gives its box the caret when it makes it (0x44A6E9), so the caret alone is not typing: a name the box
+    was given and the player has not changed is drawn from its start with the ellipsis; typing into it shows its end."""
+    import kids_emu as K
+    w = make_world(dll, vanilla_dir, gdi=True)
+    name = b"Pennella wwwwwwwww"
+    members = []
+    for stored in (b"Ann", name):
+        v = w.e.alloc(0x14000, fill=0xCC)          # 0x44BD55 marks the member at +0x13575
+        w.e.write(v + 0x2A44, stored + b"\0" * (0x19 - len(stored)))
+        members.append(v)
+    picked = [members[1]]
+    w.e.seam(0x423660, lambda em: (w.gs, 0))
+    w.e.seam(0x489900, lambda em: (picked[0], 4))
+    ctl, impl = details_box(w)
+    w.e.w32(impl + 8, 0)
+    w.e.w32(impl + 0x40, 0)                         # left aligned, 4-pixel inset
+    w.e.w32(impl + 0x44, 4)
+    w.e.write(impl + 0x25, b"\x01")                # the caret, as the screen gives it
+    w.e.write(impl + 0x26, b"\x00")                # its blink off: its line is not text
+    dlg = w.e.alloc(0x200)
+    w.e.w32(dlg + 0x128, ctl)
+    if arrows:                                     # opened on another member, then stepped to: SetText at 0x44BD68
+        picked[0] = members[0]
+        w.run_window(0x44BC56, 0x44BC7D, {K.UC_X86_REG_ESI: dlg}, esp=w.frame())
+        picked[0] = members[1]
+        w.run_window(0x44BD3F, 0x44BD6D, {K.UC_X86_REG_ESI: dlg}, esp=w.frame())
+    else:                                          # the screen opened again: SetText at 0x44BC78
+        w.run_window(0x44BC56, 0x44BC7D, {K.UC_X86_REG_ESI: dlg}, esp=w.frame())
+    assert w.box_bytes(impl) == name
+    assert w.width(name) + 4 > w.e.r32(impl + 0x10), "wider than the box"
+    head = ""
+    for ch in name.decode():
+        if w.width((head + ch).rstrip(" ").encode() + "…".encode()) + 4 > w.e.r32(impl + 0x10):
+            break
+        head += ch
+    assert w.draw_box(impl) == w.draw((head.rstrip(" ") + "…").encode(), x=4), "its start, with the ellipsis"
+    assert w.box_bytes(impl) == name
+    w.type_text(impl, "x")                         # now typed into: the end that fits
+    w.e.write(impl + 0x26, b"\x00")
+    typed = w.box_bytes(impl)
+    assert typed != name and len(typed) == len(name) + 1
+    tail = typed
+    while w.width(tail) + 4 > w.e.r32(impl + 0x10):
+        tail = tail[1:]
+    assert w.draw_box(impl) == w.draw(tail, x=4)
+    assert w.guards_intact()
+
+
 def test_the_names_file_is_read_again_after_a_restart(dll, vanilla_dir):
     import kids_emu as K
     w = make_world(dll, vanilla_dir)

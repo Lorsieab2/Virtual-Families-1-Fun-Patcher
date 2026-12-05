@@ -159,6 +159,7 @@ def emu(harness_dll):
     e.rows = []                        # (text, item data) of the dialog's list
     e.sel = -1
     e.boxes = []
+    e.box_types = []                   # each MessageBoxW's uType
     e.edit = ""
     gs = e.alloc(0x1B400)
     title = e.alloc(0x40)
@@ -194,6 +195,7 @@ def emu(harness_dll):
 
     def message(emu):
         emu.boxes.append(emu.wstr(emu.arg(1)))
+        emu.box_types.append(emu.arg(3))
         return emu.messagebox_answer, 16
 
     def get_text(emu):
@@ -340,6 +342,25 @@ def test_set_age_to_18_asks_every_time_and_no_changes_nothing(emu, years, units)
     emu.messagebox_answer = IDYES
     emu.call(emu.dll_export("T_Villager"), (emu.call(emu.dll_export("T_IdAge18")),))
     assert len(emu.boxes) == 2 and emu.r32(v + 0x2A34) == 360    # Yes: 18 years
+
+
+def test_set_age_to_18_defaults_to_no(emu):
+    """Live v1.13: its question defaulted to Yes, so Enter set the age; every other risky confirm (Change sex, health
+    0, Owned Upgrades) defaults to No. Yes / No (MB_YESNO 4), No the default (MB_DEFBUTTON2 0x100)."""
+    put(emu, 3, b"Bengor", 41 * 20)
+    pick(emu, 3)
+    emu.messagebox_answer = IDNO
+    emu.call(emu.dll_export("T_Villager"), (emu.call(emu.dll_export("T_IdAge18")),))
+    assert len(emu.box_types) == 1
+    assert emu.box_types[0] & 0xF == 4 and emu.box_types[0] & 0xF00 == 0x100
+
+
+def test_set_age_to_18_uses_the_no_default_question():
+    body = CPP.split("static bool ConfirmVillagerCheat(HWND dlg, int id) {", 1)[1].split("\n}\n", 1)[0]
+    age = body.split("if (id == ID_VC_AGE18) {", 1)[1].split("\n    }\n", 1)[0]
+    assert "return ConfirmRisky(dlg, text);" in age
+    risky = CPP.split("static bool ConfirmRisky(HWND owner, const wchar_t *text) {", 1)[1].split("\n}\n", 1)[0]
+    assert "MB_YESNO" in risky and "MB_DEFBUTTON2" in risky
 
 
 def test_set_age_to_18_with_no_one_picked_asks_nothing_and_changes_no_one(emu):

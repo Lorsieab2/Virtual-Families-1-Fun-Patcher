@@ -345,6 +345,34 @@ def test_a_changed_name_is_stored_as_before(patched, close):
     assert d.e.read(v + NAME, 0x19) == b"Bartholomew Chrisy" + b"\0" * 7
 
 
+@pytest.mark.parametrize("close", CLOSES)
+def test_a_long_name_typed_saved_and_reopened_shows_its_start(patched, close):
+    """Live v1.13: "Pennella wwwwwwwww" typed and saved, then the screen reopened, must show the name's start with the
+    ellipsis even though the box has the caret; only typing into it again shows its end."""
+    d = patched
+    v = d.member(b"Pennella")
+    d.open()
+    d.caret(True)
+    for ch in b" wwwwwwwww":
+        d.w.press(d.impl, ch)
+    name = b"Pennella wwwwwwwww"
+    assert d.text() == name and d.width(name) > 177
+    d.drawn()
+    d.close(*close)
+    assert d.e.read(v + NAME, 0x19) == name + b"\0" * 7
+    d.open()                                               # reopened (or stepped to): the stored name again
+    d.caret(True)
+    head = name
+    while d.width(head.rstrip(b" ") + b"\x85") > 177:
+        head = head[:-1]
+    assert d.drawn() == d.glyphs(head.rstrip(b" ") + b"\x85")
+    d.w.press(d.impl, 8)                                   # Backspace: now typed into, the end that fits
+    tail = name[:-1]
+    while d.width(tail) > 177:
+        tail = tail[1:]
+    assert d.drawn() == d.glyphs(tail)
+
+
 def test_another_member_is_kept_too(patched):
     d = patched
     first = d.member(LONG)

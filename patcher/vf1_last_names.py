@@ -149,10 +149,12 @@ def fits(name: str, long_names: bool) -> bool:
 
 
 def appended(name: str, last: str, long_names: bool) -> str | None:
-    """``name`` + " " + ``last`` when it fits, else None (the name is kept)."""
+    """``name`` + " " + ``last`` when it fits, else None (the name is kept). A stored name can end in a space (live
+    v1.13: "Brunolo "): it is trimmed first, so the new name never holds two spaces ("Brunolo Milano")."""
+    last = last.strip(" ")
     if not last:
         return None
-    whole = f"{name} {last}"
+    whole = f"{name.rstrip(' ')} {last}"
     return whole if fits(whole, long_names) else None
 
 
