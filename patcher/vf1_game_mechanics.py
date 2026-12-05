@@ -1418,8 +1418,10 @@ def _more_events() -> list[Fact]:
     emails = sum(ev.more.kind == "email" for ev in events)
     facts = [Fact(g, with_patcher("MoreEvents", f"{len(events)} more Random Events ({emails} Email Events, "
                                                 f"{len(events) - emails} Popup Events). When a natural event is "
-                                                f"due, a share from {me.REPLACE_PERCENT_LOW}% to "
-                                                f"{me.REPLACE_PERCENT_HIGH}% is drawn each time and that is the "
+                                                "due, the replacement chance (the slider in More Events' "
+                                                f"Settings... window, 0 to 100%: {me.REPLACE_PERCENT_DEFAULT}% by "
+                                                "default, "
+                                                f"{me.REPLACE_PERCENT_OWNERS_DEFAULT}% in Owner's Defaults) is the "
                                                 "chance that one of these comes instead, of the same kind (an "
                                                 "e-mail for the e-mail, a popup for the popup), each that can "
                                                 "happen now equally likely; when none can, the game's own event "

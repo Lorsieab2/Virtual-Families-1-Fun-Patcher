@@ -8,7 +8,9 @@
 // places the game delivers a natural Random Event call this DLL instead of the game's own fire --
 //   0x445353 `call FireEvent 0x41B360`      (the island-event check's Popup Event, UpdateScene)
 //   0x44507D `call FireEmailEvent 0x41B3A0` (the queued event e-mail being opened)
-// -- and there a share is drawn (ME_REPLACE_LOW..ME_REPLACE_HIGH in 100, every time), then the roll: on a pass one of
+// -- and there the roll against the replacement chance (gMeReplacePercent in 100: settings.ini [MoreEvents]
+// ReplacePercent, 0..100 from the slider in More Events' Settings... window, ME_REPLACE_DEFAULT 30 when missing;
+// Owner's Defaults 50): on a pass one of
 // these events of the SAME kind (an Email Event for the e-mail, a Popup Event for the popup) that can happen now comes
 // instead, each equally likely, and the game's own event does not happen that time. When none can, or the roll fails,
 // the game's own call is made unchanged, so the game's events keep exactly their own odds among themselves. Every roll
@@ -22,7 +24,7 @@
 // as the Virtual Families 2 patcher's does: with it on, an event's age limits and needs are skipped (any family
 // member at home can be its person; the night and two people at home are not needed), except the needs that are
 // technically impossible without them: TV Night's TV (its group activity is watching it). Content Filters, each
-// outcome's If: and the 30-50% rule above are unchanged.
+// outcome's If: and the replacement chance above are unchanged.
 
 struct MeInfo {
     const wchar_t *title;
@@ -269,10 +271,12 @@ static void MeCountEvent() {
     ((MeProgressFn)0x413210)(Achievements, 5, 1);
 }
 
+// The replacement chance in 100 (InstallMoreEvents reads it): 0 never replaces, 100 always tries.
+static unsigned gMeReplacePercent = ME_REPLACE_DEFAULT;
+
 static bool MeReplaceNatural(int kind) {
     if (!gMoreEventsOn) return false;
-    unsigned share = ME_REPLACE_LOW + CeRandom(ME_REPLACE_HIGH - ME_REPLACE_LOW + 1);   // drawn every time
-    if (CeRandom(100) >= share) return false;
+    if (CeRandom(100) >= gMeReplacePercent) return false;
     int can[ME_COUNT], who[ME_COUNT], n = 0;
     for (int k = 0; k < ME_COUNT; ++k) {
         if (gMoreEvents[k].kind != kind) continue;
@@ -321,6 +325,9 @@ static void MePlayPicked(int k) {
 static void InstallMoreEvents() {
     gMoreEventsOn = SettingOn(L"MoreEvents", false);
     if (!gMoreEventsOn) return;
+    // The replacement chance (settings.ini [MoreEvents] ReplacePercent), kept to 0..100.
+    int percent = (int)GetPrivateProfileIntW(L"MoreEvents", L"ReplacePercent", ME_REPLACE_DEFAULT, SettingsPath);
+    gMeReplacePercent = (unsigned)(percent < 0 ? 0 : percent > 100 ? 100 : percent);
     static const SliderCall popup[] = { { 0x445353, 0xE8, 0x41B360 } };
     static const SliderCall email[] = { { 0x44507D, 0xE8, 0x41B3A0 } };
     SliderRetarget(popup, 1, (void *)&MeNaturalPopup);

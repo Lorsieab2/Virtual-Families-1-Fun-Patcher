@@ -241,7 +241,7 @@
    "format": false,
    "where": [
     "native/vf1fun/events.inc:48",
-    "native/vf1fun/more_events.inc:300"
+    "native/vf1fun/more_events.inc:304"
    ]
   },
   {
@@ -252,7 +252,7 @@
    "format": false,
    "where": [
     "native/vf1fun/events.inc:48",
-    "native/vf1fun/more_events.inc:300"
+    "native/vf1fun/more_events.inc:304"
    ]
   },
   {
@@ -313,7 +313,7 @@
    "format": true,
    "where": [
     "native/vf1fun/events.inc:152",
-    "native/vf1fun/more_events.inc:310"
+    "native/vf1fun/more_events.inc:314"
    ]
   },
   {

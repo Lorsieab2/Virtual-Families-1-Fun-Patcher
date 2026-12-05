@@ -383,11 +383,11 @@ def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path)
     assert app.load_manifest_settings()
     assert gui.SKIN_TONE_PREFERENCES[0] == "No preference" and len(gui.SKIN_TONE_PREFERENCES) == 11
     assert gui.SKIN_TONE_PREFERENCES[7] == "S7 Medium brown" and app.skin_tone_preference() == 7
-    # each row with options has a Settings... button (the sliders, Content Filters, Custom Events, Skin Tones and the 4K filter), and
-    # no row has a drop-down of its own any more
+    # each row with options has a Settings... button (the sliders, Content Filters, Custom Events, Skin Tones, the 4K
+    # filter and More Events' replacement chance), and no row has a drop-down of its own any more
     widgets = list(_widgets_under(app.settings_inner))
     buttons = [w for w in widgets if w.winfo_class() == "TButton" and str(w.cget("text")) == gui.PATCH_SETTINGS_BUTTON]
-    assert len(buttons) == len(gui.sliders.SLIDERS) + 4
+    assert len(buttons) == len(gui.sliders.SLIDERS) + 5
     assert not [w for w in widgets if w.winfo_class() == "TCombobox"]
     dialog = app.open_skin_tone_settings()
     assert dialog.title() == "Skin Tones - Settings"

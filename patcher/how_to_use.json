@@ -168,7 +168,7 @@
       "guide": [
         "Off by default; Owner's Defaults and Select All tick it.",
         "Adds the owner's 38 new Random Events: 20 letters in the inbox and 18 popups, such as The Ice Cream Truck and Lost Tooth.",
-        "Each natural Random Event has a 30 to 50% chance to be one of these instead, of the same kind: a letter for a letter, a popup for a popup.",
+        "Each natural Random Event has a 30% chance (50% in Owner's Defaults; set it in Settings...) to be one of these instead, of the same kind: a letter for a letter, a popup for a popup.",
         "Each needs the right family member (an adult, a child, a teen); some need a TV, the night or two people at home.",
         "With Every Random Event Can Happen on, the ages and needs are skipped; TV Night still needs a TV.",
         "Their effects are the game's own kinds: money, food, happiness, energy, a mild sickness, a collectible, a tray item, weeds.",
@@ -790,6 +790,17 @@
         "Black bars (the default) keep the picture's shape, with bars at the sides; a click on a bar does nothing.",
         "Stretch fills the whole screen; everything looks a little wider.",
         "Patch again after a change. Default Patches and Owner's Defaults put it back to black bars."
+      ]
+    },
+    "more_events_replace_percent": {
+      "section": "Patching",
+      "title": "Replacement chance",
+      "guide": [
+        "More Events: how often a natural Random Event is one of the added events instead, of the same kind (a letter for a letter, a popup for a popup).",
+        "0 to 100% in steps of 5: 0% never, 100% every time one of them can happen now. Drag the slider or type a number in the box.",
+        "Events you pick (Pick an Event, Roll the Dice, Custom Events) are never replaced.",
+        "Default 30%. Owner's Defaults sets 50%, Default Patches puts it back to 30%; Select All Patches leaves it as it is.",
+        "Patch again after a change."
       ]
     },
     "how_to_use": {
