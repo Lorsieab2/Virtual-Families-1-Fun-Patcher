@@ -2,7 +2,7 @@
 // More Events' events, as Custom Events' own structures (custom_events.inc). Every text is marked (TR_N) for
 // the patch-strings list and translated where it is shown. Placeholders: {name} {family} and the pronouns
 // these events use (gMeWords, at the end).
-enum { ME_COUNT = 38, ME_REPLACE_DEFAULT = 30 };
+enum { ME_COUNT = 65, ME_REPLACE_DEFAULT = 30 };
 static CeEffect gMeX0_0_0[] = { { 1, 10, 10, 0 } };
 static CeOutcome gMeO0_0[] = { { 1, -1, 1, (wchar_t *)L"", gMeX0_0_0 }, { 1, -1, 0, (wchar_t *)TR_N(L"(no effect)"), 0 } };
 static CeChoice gMeC0[] = { { (wchar_t *)L"", 2, gMeO0_0 } };
@@ -176,6 +176,128 @@ static CeEffect gMeX37_1_0[] = { { 1, -20, -20, 0 } };
 static CeOutcome gMeO37_1[] = { { 1, -1, 1, (wchar_t *)L"", gMeX37_1_0 } };
 static CeChoice gMeC37[] = { { (wchar_t *)TR_N(L"Let {Him} Try"), 2, gMeO37_0 }, { (wchar_t *)TR_N(L"Call Somebody ($20)"), 1, gMeO37_1 } };
 static CePage gMeP37[] = { { (wchar_t *)TR_N(L"{name} has decided to fix the squeaky door by {himself}. {He} has watched one video about it and owns one screwdriver."), 2, gMeC37 } };
+static CeEffect gMeX38_0_0[] = { { 4, 10, 0, 1 }, { 2, -10, -10, 0 } };
+static CeOutcome gMeO38_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX38_0_0 } };
+static CeChoice gMeC38[] = { { (wchar_t *)L"", 1, gMeO38_0 } };
+static CePage gMeP38[] = { { (wchar_t *)TR_N(L"{name} got up early and made pancakes for everyone. Some were round. Most were shaped like states nobody could name. The family voted the lumpiest one \"the best pancake ever made,\" and {name} has not stopped smiling."), 1, gMeC38 } };
+static CeEffect gMeX39_0_0[] = { { 4, 15, 0, 0 }, { 4, 5, 0, 1 } };
+static CeOutcome gMeO39_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX39_0_0 } };
+static CeEffect gMeX39_1_0[] = { { 4, -5, 0, 0 } };
+static CeOutcome gMeO39_1[] = { { 1, -1, 1, (wchar_t *)L"", gMeX39_1_0 } };
+static CeChoice gMeC39[] = { { (wchar_t *)TR_N(L"Pay the Hug"), 1, gMeO39_0 }, { (wchar_t *)TR_N(L"Ask for a Tour Later"), 1, gMeO39_1 } };
+static CePage gMeP39[] = { { (wchar_t *)TR_N(L"{name} built a blanket fort in the living room out of every pillow in the house. Admission is one hug. The line goes all the way to the kitchen."), 2, gMeC39 } };
+static CeEffect gMeX40_0_0[] = { { 4, 10, 0, 1 }, { 6, 5, 0, 1 } };
+static CeOutcome gMeO40_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX40_0_0 } };
+static CeChoice gMeC40[] = { { (wchar_t *)L"", 1, gMeO40_0 } };
+static CePage gMeP40[] = { { (wchar_t *)TR_N(L"The family lay out in the yard and looked at the stars. {name} found the Big Dipper, then a \"Medium Dipper,\" then a constellation {he} named after the family dog the {family}s don't have yet."), 1, gMeC40 } };
+static CeEffect gMeX41_0_0[] = { { 4, 10, 0, 1 } };
+static CeOutcome gMeO41_0[] = { { 1, -1, 1, (wchar_t *)L"", gMeX41_0_0 } };
+static CeChoice gMeC41[] = { { (wchar_t *)L"", 1, gMeO41_0 } };
+static CePage gMeP41[] = { { (wchar_t *)TR_N(L"Time for the yearly family photo. It took eleven tries. In one, everyone is blinking. In another, {name} is sneezing. The one that goes on the fridge is the one where everybody is laughing."), 1, gMeC41 } };
+static CeEffect gMeX42_0_0[] = { { 2, 20, 20, 0 }, { 4, 5, 0, 1 } };
+static CeOutcome gMeO42_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX42_0_0 } };
+static CeChoice gMeC42[] = { { (wchar_t *)L"", 1, gMeO42_0 } };
+static CePage gMeP42[] = { { (wchar_t *)TR_N(L"While cleaning a drawer, {name} found Grandma's old recipe card for apple pie, in her curly handwriting, with a note in the corner: \"more cinnamon than you think.\" {name} baked it that night. It wasn't quite the same. It was close enough to make everyone quiet for a minute, and then ask for seconds."), 1, gMeC42 } };
+static CeEffect gMeX43_0_0[] = { { 4, 10, 0, 1 }, { 6, -5, 0, 1 } };
+static CeOutcome gMeO43_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX43_0_0 } };
+static CeChoice gMeC43[] = { { (wchar_t *)L"", 1, gMeO43_0 } };
+static CePage gMeP43[] = { { (wchar_t *)TR_N(L"A good song came on the radio while {name} was doing the dishes. The dishes did not get finished. Nobody minded."), 1, gMeC43 } };
+static CeEffect gMeX44_0_0[] = { { 4, 15, 0, 0 } };
+static CeOutcome gMeO44_0[] = { { 1, -1, 1, (wchar_t *)L"", gMeX44_0_0 } };
+static CeChoice gMeC44[] = { { (wchar_t *)L"", 1, gMeO44_0 } };
+static CePage gMeP44[] = { { (wchar_t *)TR_N(L"Subject: (scanned from the fridge)\n\n{name}, this is a card your child made you at school. The teacher asked us to send a copy \"for safekeeping.\" It says: \"YOU ARE THE BEST AT EVERYTHING EXCEPT SINGING.\" There is a drawing of you. You are taller than the house."), 1, gMeC44 } };
+static CeEffect gMeX45_0_0[] = { { 1, -1, -1, 0 }, { 4, 15, 0, 0 } };
+static CeOutcome gMeO45_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX45_0_0 } };
+static CeEffect gMeX45_1_0[] = { { 4, 10, 0, 0 } };
+static CeOutcome gMeO45_1[] = { { 1, -1, 1, (wchar_t *)L"", gMeX45_1_0 } };
+static CeChoice gMeC45[] = { { (wchar_t *)TR_N(L"Leave a Dollar Under the Pillow"), 1, gMeO45_0 }, { (wchar_t *)TR_N(L"Leave a Shiny Coin"), 1, gMeO45_1 } };
+static CePage gMeP45[] = { { (wchar_t *)TR_N(L"{name} lost {his} first tooth! {He} has shown it to every member of the family, twice, and has asked what the going rate is these days."), 2, gMeC45 } };
+static CeEffect gMeX46_0_0[] = { { 4, 20, 0, 0 }, { 6, -10, 0, 0 } };
+static CeOutcome gMeO46_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX46_0_0 } };
+static CeChoice gMeC46[] = { { (wchar_t *)L"", 1, gMeO46_0 } };
+static CePage gMeP46[] = { { (wchar_t *)TR_N(L"{name} rode a bike all the way to the end of the street without anyone holding on. {He} didn't know nobody was holding on until {he} turned around. Then {he} fell over. Then {he} got right back on."), 1, gMeC46 } };
+static CeEffect gMeX47_0_0[] = { { 4, 10, 0, 0 }, { 4, 5, 0, 1 } };
+static CeOutcome gMeO47_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX47_0_0 } };
+static CeChoice gMeC47[] = { { (wchar_t *)L"", 1, gMeO47_0 } };
+static CePage gMeP47[] = { { (wchar_t *)TR_N(L"First day of school. {name} marched in without looking back, which was wonderful, and also a little hard to watch. The family waved anyway. {name} waved back from the window at the very last second."), 1, gMeC47 } };
+static CeEffect gMeX48_0_0[] = { { 4, 20, 0, 0 }, { 2, -15, -15, 0 } };
+static CeOutcome gMeO48_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX48_0_0 } };
+static CeChoice gMeC48[] = { { (wchar_t *)L"", 1, gMeO48_0 } };
+static CePage gMeP48[] = { { (wchar_t *)TR_N(L"{name} turned sixteen this week. The cake had sixteen candles and one \"for luck,\" and it took three breaths to blow them all out. {name} says {he} feels \"basically the same.\" {He} is standing a little taller."), 1, gMeC48 } };
+static CeEffect gMeX49_0_0[] = { { 4, 25, 0, 0 } };
+static CeEffect gMeX49_0_1[] = { { 4, -5, 0, 0 } };
+static CeOutcome gMeO49_0[] = { { 3, -1, 1, (wchar_t *)TR_N(L"passed!"), gMeX49_0_0 }, { 1, -1, 1, (wchar_t *)TR_N(L"not this time, but the examiner said \"very close\""), gMeX49_0_1 } };
+static CeChoice gMeC49[] = { { (wchar_t *)L"", 2, gMeO49_0 } };
+static CePage gMeP49[] = { { (wchar_t *)TR_N(L"Subject: Driving Test Results\n\nDear {name}, thank you for taking your driving test today. The examiner has asked us to pass on that you signalled at every turn, and also at two places where there was no turn."), 1, gMeC49 } };
+static CeEffect gMeX50_0_0[] = { { 4, 20, 0, 0 }, { 4, 10, 0, 1 } };
+static CeOutcome gMeO50_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX50_0_0 } };
+static CeChoice gMeC50[] = { { (wchar_t *)L"", 1, gMeO50_0 } };
+static CePage gMeP50[] = { { (wchar_t *)TR_N(L"{name} graduated! {His} name was read out, a little wrong, and the family cheered anyway, loud enough that the people in front turned around. Afterward {name} said {he} can't believe it's over. Neither can anyone else."), 1, gMeC50 } };
+static CeEffect gMeX51_0_0[] = { { 2, -15, -15, 0 }, { 4, 10, 0, 1 } };
+static CeOutcome gMeO51_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX51_0_0 } };
+static CeChoice gMeC51[] = { { (wchar_t *)L"", 1, gMeO51_0 } };
+static CePage gMeP51[] = { { (wchar_t *)TR_N(L"{name} has started talking about \"someday getting my own place.\" Someday is far away. Still, the family made {his} favourite dinner tonight, just because."), 1, gMeC51 } };
+static CeEffect gMeX52_0_0[] = { { 1, -40, -40, 0 }, { 4, 20, 0, 1 } };
+static CeOutcome gMeO52_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX52_0_0 } };
+static CeEffect gMeX52_1_0[] = { { 2, -25, -25, 0 }, { 4, 15, 0, 1 } };
+static CeOutcome gMeO52_1[] = { { 1, -1, 2, (wchar_t *)L"", gMeX52_1_0 } };
+static CeChoice gMeC52[] = { { (wchar_t *)TR_N(L"Go Out to Dinner"), 1, gMeO52_0 }, { (wchar_t *)TR_N(L"Cook Something Special at Home"), 1, gMeO52_1 } };
+static CePage gMeP52[] = { { (wchar_t *)TR_N(L"It's an anniversary! {name} found the old photo album, and the family spent the evening laughing at the haircuts. Some of the haircuts were {name}'s."), 2, gMeC52 } };
+static CeEffect gMeX53_0_0[] = { { 4, 5, 0, 0 }, { 4, 5, 0, 1 } };
+static CeOutcome gMeO53_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX53_0_0 } };
+static CeChoice gMeC53[] = { { (wchar_t *)L"", 1, gMeO53_0 } };
+static CePage gMeP53[] = { { (wchar_t *)TR_N(L"{name} packed up {his} old stuffed animals for younger kids at the shelter. All except one, the one with one ear, who \"just stays.\""), 1, gMeC53 } };
+static CeEffect gMeX54_0_0[] = { { 4, 20, 0, 0 } };
+static CeEffect gMeX54_0_1[] = { { 4, 10, 0, 0 } };
+static CeOutcome gMeO54_0[] = { { 2, -1, 1, (wchar_t *)TR_N(L"straight A's!"), gMeX54_0_0 }, { 2, -1, 1, (wchar_t *)TR_N(L"good grades, and a big jump in maths"), gMeX54_0_1 } };
+static CeChoice gMeC54[] = { { (wchar_t *)L"", 2, gMeO54_0 } };
+static CePage gMeP54[] = { { (wchar_t *)TR_N(L"Subject: Report Card\n\nDear {family} family, {name}'s report card is attached. The teacher's note says: \"a joy to have in class, asks excellent questions, sometimes several at once.\""), 1, gMeC54 } };
+static CeEffect gMeX55_0_0[] = { { 4, 25, 0, 0 }, { 4, 5, 0, 1 } };
+static CeEffect gMeX55_0_1[] = { { 4, 10, 0, 0 } };
+static CeOutcome gMeO55_0[] = { { 1, -1, 2, (wchar_t *)TR_N(L"spelled it right and won!"), gMeX55_0_0 }, { 1, -1, 1, (wchar_t *)TR_N(L"second place, and a very shiny ribbon"), gMeX55_0_1 } };
+static CeChoice gMeC55[] = { { (wchar_t *)L"", 2, gMeO55_0 } };
+static CePage gMeP55[] = { { (wchar_t *)TR_N(L"{name} made it to the final round of the school spelling bee. The last word was \"rhythm.\""), 1, gMeC55 } };
+static CeEffect gMeX56_0_0[] = { { 4, 20, 0, 0 } };
+static CeOutcome gMeO56_0[] = { { 1, -1, 1, (wchar_t *)L"", gMeX56_0_0 } };
+static CeChoice gMeC56[] = { { (wchar_t *)L"", 1, gMeO56_0 } };
+static CePage gMeP56[] = { { (wchar_t *)TR_N(L"Subject: Science Fair Results\n\nCongratulations! {name}'s project, \"Which Snack Do Ants Like Best?\", won a ribbon. The judges were impressed by the research. The ants were impressed by the snacks. It was, for once, not a volcano."), 1, gMeC56 } };
+static CeEffect gMeX57_0_0[] = { { 4, 20, 0, 0 }, { 4, 10, 0, 1 } };
+static CeEffect gMeX57_0_1[] = { { 4, 5, 0, 1 }, { 1, -10, -10, 0 } };
+static CeOutcome gMeO57_0[] = { { 1, -1, 2, (wchar_t *)TR_N(L"they won!"), gMeX57_0_0 }, { 1, -1, 2, (wchar_t *)TR_N(L"they lost by one point, and went out for ice cream anyway"), gMeX57_0_1 } };
+static CeChoice gMeC57[] = { { (wchar_t *)L"", 2, gMeO57_0 } };
+static CePage gMeP57[] = { { (wchar_t *)TR_N(L"{name}'s team played in the big game today. The whole family came and brought a sign. The sign had a typo."), 1, gMeC57 } };
+static CeEffect gMeX58_0_0[] = { { 4, 15, 0, 0 }, { 4, 5, 0, 1 } };
+static CeOutcome gMeO58_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX58_0_0 } };
+static CeChoice gMeC58[] = { { (wchar_t *)L"", 1, gMeO58_0 } };
+static CePage gMeP58[] = { { (wchar_t *)TR_N(L"{name} played \"Tree Number Three\" in the school play. {He} had no lines. {He} swayed with more feeling than any tree has ever swayed. The family gave a standing ovation, which was confusing, because it was during the first act."), 1, gMeC58 } };
+static CeEffect gMeX59_0_0[] = { { 4, 20, 0, 0 } };
+static CeOutcome gMeO59_0[] = { { 1, -1, 1, (wchar_t *)L"", gMeX59_0_0 } };
+static CeChoice gMeC59[] = { { (wchar_t *)L"", 1, gMeO59_0 } };
+static CePage gMeP59[] = { { (wchar_t *)TR_N(L"Subject: Honor Roll\n\nDear {family} family, we're proud to tell you that {name} made the honor roll. {His} favourite teacher, Mr. Alvarez, is retiring at the end of the year, and he asked us to say this was \"the best way to send me off.\""), 1, gMeC59 } };
+static CeEffect gMeX60_0_0[] = { { 1, 50, 50, 0 }, { 4, 15, 0, 0 } };
+static CeOutcome gMeO60_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX60_0_0 } };
+static CeChoice gMeC60[] = { { (wchar_t *)L"", 1, gMeO60_0 } };
+static CePage gMeP60[] = { { (wchar_t *)TR_N(L"Subject: Employee of the Month!\n\nCongratulations, {name}! You are this month's Employee of the Month. Your photo is now on the wall by the break room, next to the sign about cleaning the microwave."), 1, gMeC60 } };
+static CeEffect gMeX61_0_0[] = { { 4, 15, 0, 0 }, { 1, 25, 25, 0 } };
+static CeEffect gMeX61_0_1[] = { { 10, 0, 0, 0 }, { 4, 20, 0, 0 } };
+static CeOutcome gMeO61_0[] = { { 2, -1, 2, (wchar_t *)TR_N(L"the presentation went great"), gMeX61_0_0 }, { 1, -1, 2, (wchar_t *)TR_N(L"the boss loved it so much there's talk of a promotion"), gMeX61_0_1 } };
+static CeEffect gMeX61_1_0[] = { { 6, 15, 0, 0 } };
+static CeOutcome gMeO61_1[] = { { 1, -1, 1, (wchar_t *)L"", gMeX61_1_0 } };
+static CeChoice gMeC61[] = { { (wchar_t *)TR_N(L"Cheer {Him} On"), 2, gMeO61_0 }, { (wchar_t *)TR_N(L"Let {Him} Rest Instead"), 1, gMeO61_1 } };
+static CePage gMeP61[] = { { (wchar_t *)TR_N(L"{name} has a big presentation at work tomorrow and practised it on the family at dinner. Twice. The kids can now give it too."), 2, gMeC61 } };
+static CeEffect gMeX62_0_0[] = { { 4, 10, 0, 0 }, { 6, -5, 0, 0 } };
+static CeOutcome gMeO62_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX62_0_0 } };
+static CeOutcome gMeO62_1[] = { { 1, -1, 0, (wchar_t *)TR_N(L"(no effect)"), 0 } };
+static CeChoice gMeC62[] = { { (wchar_t *)TR_N(L"Go and Say Goodbye"), 1, gMeO62_0 }, { (wchar_t *)TR_N(L"Sign the Card Only"), 1, gMeO62_1 } };
+static CePage gMeP62[] = { { (wchar_t *)TR_N(L"Subject: Farewell for Dot\n\nHi {name}, Dot from accounting retires on Friday after thirty-one years. She trained half the office, including you. There will be cake, a card everyone signs, and probably some crying near the copier."), 2, gMeC62 } };
+static CeEffect gMeX63_0_0[] = { { 2, 20, 20, 0 }, { 4, 15, 0, 1 } };
+static CeOutcome gMeO63_0[] = { { 1, -1, 2, (wchar_t *)L"", gMeX63_0_0 } };
+static CeChoice gMeC63[] = { { (wchar_t *)L"", 1, gMeO63_0 } };
+static CePage gMeP63[] = { { (wchar_t *)TR_N(L"{name} got {his} first paycheck from a summer job and spent part of it taking the whole family out for burgers. {He} insisted on paying. {He} also insisted everyone notice {he} was paying."), 1, gMeC63 } };
+static CeEffect gMeX64_0_0[] = { { 4, 15, 0, 0 } };
+static CeOutcome gMeO64_0[] = { { 1, -1, 1, (wchar_t *)L"", gMeX64_0_0 } };
+static CeChoice gMeC64[] = { { (wchar_t *)L"", 1, gMeO64_0 } };
+static CePage gMeP64[] = { { (wchar_t *)TR_N(L"Subject: You Made My Week\n\nDear {name}, I just wanted to say thank you for your help last Tuesday. You were patient and kind, and you didn't laugh when I called the stapler \"the clicker.\" I told your manager."), 1, gMeC64 } };
 // title, kind (1 Email Event, 2 Popup Event), the person's age [low, high) in age units (-1: none),
 // needs (bit k: NEEDS k), the event's own filters, each outcome's filters and If: (in choice order),
 // its content note, its page.
@@ -185,46 +307,294 @@ static const MeInfo gMoreEvents[ME_COUNT] = {
     { TR_N(L"The Wrong Pizza"), 1, -1, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP2 },   // E03
     { TR_N(L"Neighborhood Yard Sale"), 1, -1, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP3 },   // E04
     { TR_N(L"The Book Club"), 1, 380, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP4 },   // E05
-    { TR_N(L"Pen Pal"), 1, -1, 380, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP5 },   // E06
+    { TR_N(L"Pen Pal"), 1, 120, 380, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP5 },   // E06
     { TR_N(L"Library Late Fee Amnesty"), 1, -1, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP6 },   // E07
     { TR_N(L"Coupon Mix-Up"), 1, -1, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP7 },   // E08
     { TR_N(L"The Talent Show"), 1, 100, 280, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u }, { 0, 0, 0 }, 0, gMeP8 },   // E09
     { TR_N(L"Recipe Swap"), 1, -1, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP9 },   // E10
     { TR_N(L"Power Company Survey"), 1, -1, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP10 },   // E11
     { TR_N(L"The Marathon"), 1, 380, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP11 },   // E12
-    { TR_N(L"Old Photo Found"), 1, 380, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP12 },   // E13
+    { TR_N(L"Old Photo Found"), 1, 380, -1, 0x0u, 0x00200000u, { 0x00000000u }, { 0 }, 0, gMeP12 },   // E13
     { TR_N(L"Utility Rebate"), 1, -1, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP13 },   // E14
-    { TR_N(L"The Hiccup Cure"), 1, -1, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP14 },   // E15
+    { TR_N(L"The Hiccup Cure"), 1, 100, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP14 },   // E15
     { TR_N(L"Science Fair Volunteer"), 1, 380, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP15 },   // E16
     { TR_N(L"Wrong Address Package"), 1, -1, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP16 },   // E17
     { TR_N(L"Thank You From the Food Bank"), 1, -1, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP17 },   // E18
     { TR_N(L"A Letter From the Mayor"), 1, -1, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 3, 4 }, 0, gMeP18 },   // E19
     { TR_N(L"Lost Glove"), 1, -1, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP19 },   // E20
-    { TR_N(L"The Ice Cream Truck"), 2, -1, 280, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP20 },   // P01
-    { TR_N(L"Rainy Day Puddles"), 2, -1, 280, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP21 },   // P02
+    { TR_N(L"The Ice Cream Truck"), 2, 100, 280, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP20 },   // P01
+    { TR_N(L"Rainy Day Puddles"), 2, 100, 280, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP21 },   // P02
     { TR_N(L"The Squirrel Thief"), 2, -1, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP22 },   // P03
     { TR_N(L"The Broken Sprinkler"), 2, -1, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP23 },   // P04
     { TR_N(L"Movie Night"), 2, -1, -1, 0x2u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP24 },   // P05
     { TR_N(L"Surprise Bake Sale Leftovers"), 2, -1, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP25 },   // P06
     { TR_N(L"The Garage Band"), 2, 280, 380, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP26 },   // P07
     { TR_N(L"Spring Cleaning"), 2, -1, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP27 },   // P08
-    { TR_N(L"A Stray Puppy"), 2, -1, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP28 },   // P09
+    { TR_N(L"A Stray Puppy"), 2, 100, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP28 },   // P09
     { TR_N(L"Power Nap"), 2, 380, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP29 },   // P10
     { TR_N(L"The Lemonade Stand"), 2, 120, 280, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP30 },   // P11
-    { TR_N(L"Fireflies"), 2, -1, -1, 0x4u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP31 },   // P12
+    { TR_N(L"Fireflies"), 2, -1, -1, 0x4u, 0x02000000u, { 0x00000000u }, { 0 }, 0, gMeP31 },   // P12
     { TR_N(L"The Dropped Groceries"), 2, 380, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP32 },   // P13
     { TR_N(L"The Mystery Smell"), 2, -1, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u, 0x00000080u }, { 0, 0, 0, 0 }, 0, gMeP33 },   // P14
     { TR_N(L"Pollen Day"), 2, -1, -1, 0x0u, 0x00000000u, { 0x00000080u }, { 0 }, 0, gMeP34 },   // P15
     { TR_N(L"The Board Game Night"), 2, -1, -1, 0x8u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP35 },   // P18
     { TR_N(L"Lost Tooth"), 2, 100, 220, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP36 },   // P19
     { TR_N(L"Fix-It Afternoon"), 2, 380, -1, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u }, { 0, 0, 0 }, 0, gMeP37 },   // P20
+    { TR_N(L"Pancake Sunday"), 2, 280, -1, 0x8u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP38 },   // P21
+    { TR_N(L"The Blanket Fort"), 2, 100, 280, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP39 },   // P22
+    { TR_N(L"Stargazing"), 2, 100, -1, 0x4u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP40 },   // P23
+    { TR_N(L"The Family Photo"), 2, -1, -1, 0x8u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP41 },   // P24
+    { TR_N(L"Grandma's Recipe Card"), 2, 380, -1, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP42 },   // P25
+    { TR_N(L"Dance Party in the Kitchen"), 2, 200, -1, 0x8u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP43 },   // P26
+    { TR_N(L"The Handmade Card"), 1, 380, -1, 0x80u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP44 },   // E21
+    { TR_N(L"The Lost Tooth"), 2, 100, 220, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP45 },   // P27
+    { TR_N(L"Learning to Ride a Bike"), 2, 100, 280, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP46 },   // P28
+    { TR_N(L"The First Day of School"), 2, 100, 220, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP47 },   // P29
+    { TR_N(L"Sweet Sixteen"), 2, 320, 340, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP48 },   // P30
+    { TR_N(L"The Driving Test"), 1, 320, 380, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP49 },   // E22
+    { TR_N(L"Graduation Day"), 2, 340, 380, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP50 },   // P31
+    { TR_N(L"The Moving-Out Talk"), 2, 280, 380, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP51 },   // P32
+    { TR_N(L"Anniversary Dinner"), 2, 380, -1, 0x208u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP52 },   // P33
+    { TR_N(L"Growing Out of It"), 2, 120, 280, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP53 },   // P34
+    { TR_N(L"Report Card Day"), 1, 100, 380, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP54 },   // E23
+    { TR_N(L"The Spelling Bee"), 2, 120, 280, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP55 },   // P35
+    { TR_N(L"Science Fair Ribbon"), 1, 120, 380, 0x0u, 0x02000000u, { 0x00000000u }, { 0 }, 0, gMeP56 },   // E24
+    { TR_N(L"The Big Game"), 2, 100, 380, 0x0u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP57 },   // P36
+    { TR_N(L"The School Play"), 2, 100, 280, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP58 },   // P37
+    { TR_N(L"Honor Roll"), 1, 280, 380, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP59 },   // E25
+    { TR_N(L"Employee of the Month"), 1, 380, -1, 0x100u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP60 },   // E26
+    { TR_N(L"The Big Presentation"), 2, 380, -1, 0x180u, 0x00000000u, { 0x00000000u, 0x00000000u, 0x00000000u }, { 0, 0, 0 }, 0, gMeP61 },   // P38
+    { TR_N(L"Retirement Party at Work"), 1, 380, -1, 0x100u, 0x00000000u, { 0x00000000u, 0x00000000u }, { 0, 0 }, 0, gMeP62 },   // E27
+    { TR_N(L"First Paycheck"), 2, 280, 380, 0x0u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP63 },   // P39
+    { TR_N(L"A Thank-You From a Customer"), 1, 380, -1, 0x100u, 0x00000000u, { 0x00000000u }, { 0 }, 0, gMeP64 },   // E28
 };
 // The pronouns these events use (MeToken): the man's word and the woman's, each translated where it is
 // put in. Only the ones used, so every word here is shown; the list ends with an empty row.
 static const MeWord gMeWords[] = {
+    { L"{he}", TR_N(L"he"), TR_N(L"she") },
     { L"{He}", TR_N(L"He"), TR_N(L"She") },
     { L"{his}", TR_N(L"his"), TR_N(L"her") },
+    { L"{His}", TR_N(L"His"), TR_N(L"Her") },
     { L"{Him}", TR_N(L"Him"), TR_N(L"Her") },
     { L"{himself}", TR_N(L"himself"), TR_N(L"herself") },
     { 0, 0, 0 },
+};
+// ---- More Events 2's mixers (the draft's Part B): each one's text is put together from these pools.
+enum { MX_COUNT = 3, MX_TRIP = 0, MX_MILESTONE = 1, MX_NEWS = 2, MX_TRIP_PLACES = 16, MX_TRIP_PICKED = 2,
+       MX_BITTERSWEET_ONE_IN = 4, MX_PROMOTE_ONE_IN = 5, MX_TRIP_HAPPINESS = 20, MX_TRIP_ENERGY = -10,
+       MX_MILESTONE_PERSON = 15, MX_MILESTONE_EVERYONE = 5, MX_SCHOOL_HAPPINESS = 15, MX_WORK_HAPPINESS = 10,
+       MX_WORK_MONEY_LOW = 25, MX_WORK_MONEY_HIGH = 75 };
+enum { MX_FLAG_NAME = 1, MX_FLAG_WORK = 2, MX_FLAG_RAISE = 4 };
+// title, kind (1 Email Event, 2 Popup Event)
+static const MxInfo gMixers[MX_COUNT] = {
+    { TR_N(L"The Family Trip"), 2 },   // M01
+    { TR_N(L"Milestone"), 2 },   // M02
+    { TR_N(L"Good News From School / Work"), 1 },   // M03
+};
+// each line: its text, the Who's ages [low, high) in age units (-1: none), its filters, its flags
+static const MxLine gMxTripTitles[] = {
+    { TR_N(L"The Family Trip"), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"Back From Vacation"), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"Postcards From the {family}s"), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"Home Again"), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripOpenings[] = {
+    { TR_N(L"The {family}s just got back from a long weekend at {DESTINATION}."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"The suitcases are finally unpacked after the family's trip to {DESTINATION}."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"{name} is still telling everyone about the family's trip to {DESTINATION}."), 100, -1, 0x00000000u, 0 },
+    { TR_N(L"Somebody brought half of {DESTINATION} home in their shoes, which is how you know it was a good trip."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs0[] = {
+    { TR_N(L"They snorkelled over a reef full of fish the colour of crayons."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They swung in hammocks until nobody remembered what day it was."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They took a little boat out and saw dolphins jumping right beside it."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They learned to crack a coconut, eventually."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs1[] = {
+    { TR_N(L"They went down the tallest slide three times, and screamed every time."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They floated around the lazy river until their fingers wrinkled."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They got splashed by the giant tipping bucket on purpose."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs2[] = {
+    { TR_N(L"They skied down the bunny hill, then the next hill, then the bunny hill again."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They had a snowball fight that ended in a truce and hot chocolate."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They rode the chair lift and watched the whole valley go white."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs3[] = {
+    { TR_N(L"They built a sandcastle with a moat, a drawbridge and a seagull guard."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They chased the waves and let the waves chase them back."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They found a crab that was clearly the boss of the whole beach."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs4[] = {
+    { TR_N(L"They rode the roller coaster with their arms up the whole way."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They won a giant stuffed banana at the ring toss."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They watched the fireworks from the top of the Ferris wheel."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs5[] = {
+    { TR_N(L"They watched the penguins waddle in a very serious line."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They fed a giraffe, who had a very long, very purple tongue."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They saw the lion yawn, which was the most exciting thing all day."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs6[] = {
+    { TR_N(L"They went fishing and caught one fish, which they named and let go."), -1, -1, 0x01000000u, 0 },
+    { TR_N(L"They paddled a canoe in a circle for a while before they worked out the steering."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They roasted marshmallows until the stars came out."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs7[] = {
+    { TR_N(L"They saw a show with real singing and real dancing."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They rode to the top of a tall building and looked down at the tiny cars."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They ate at a tiny restaurant with a very big menu."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs8[] = {
+    { TR_N(L"They hiked to a waterfall and felt the spray."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They saw a herd of deer at sunrise."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They camped in a tent and listened to the rain on the roof."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs9[] = {
+    { TR_N(L"They collected eggs from the hens and only dropped one."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They rode in the back of the hay wagon."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They picked strawberries and ate about as many as they picked."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs10[] = {
+    { TR_N(L"They pitched a tent by a creek and listened to it all night."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They told stories around the campfire until the fire was just glowing."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They made s'mores, and some of the marshmallows survived."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs11[] = {
+    { TR_N(L"They walked through a glass tunnel with sharks swimming overhead."), -1, -1, 0x00200000u, 0 },
+    { TR_N(L"They touched a starfish in the touch pool, very gently."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They watched the jellyfish glow in the dark room for a long, quiet time."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs12[] = {
+    { TR_N(L"They sang every song on the radio, including the ads."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They stopped at the world's second-largest ball of yarn."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They ate at a diner with pie the size of a hubcap."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs13[] = {
+    { TR_N(L"They climbed a spiral staircase all the way to the top of a tower."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They walked along the old stone walls and looked out over the hills."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They watched knights in armour put on a show."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs14[] = {
+    { TR_N(L"They watched the sun set over the ocean from the top deck."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They swam in a pool in the middle of the sea."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They ate at a buffet so long you could not see the end of it."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripActs15[] = {
+    { TR_N(L"They hiked along a red rock trail and saw a lizard doing push-ups."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They watched the sunset turn the whole canyon orange."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They saw more stars than they knew existed."), -1, -1, 0x00000000u, 0 },
+};
+// the place, its price in dollars, its own filters, its activities, its funny line (with its Who's ages),
+// its souvenir
+static const MxPlace gMxTripPlaces[MX_TRIP_PLACES] = {
+    { TR_N(L"a tropical island"), 500, 0x00200000u, 4, gMxTripActs0,
+      { TR_N(L"{name} tried to bring a coconut home in a carry-on bag. Airport security had questions."), 100, -1, 0x00000000u, 0 },
+      TR_N(L"seashell that still smells like the sea") },
+    { TR_N(L"a water park"), 150, 0x00200000u, 3, gMxTripActs1,
+      { TR_N(L"{name} lost a flip-flop on the wave pool. The wave pool kept it."), 100, -1, 0x00000000u, 0 },
+      TR_N(L"photo of everyone mid-scream on the big slide") },
+    { TR_N(L"a mountain ski resort"), 400, 0x00000000u, 3, gMxTripActs2,
+      { TR_N(L"{name} spent the first hour sitting down in the snow more than skiing. By the last day, {he} was the one teaching."), 100, -1, 0x00000000u, 0 },
+      TR_N(L"little wooden skier for the windowsill") },
+    { TR_N(L"the beach"), 150, 0x00200000u, 3, gMxTripActs3,
+      { TR_N(L"A seagull stole {name}'s sandwich and did not say sorry."), -1, -1, 0x00000000u, 0 },
+      TR_N(L"jar of sand with one very small shell in it") },
+    { TR_N(L"an amusement park"), 200, 0x00000000u, 3, gMxTripActs4,
+      { TR_N(L"{name} went on the spinning teacups four times and walked in a curve for the rest of the afternoon."), 100, -1, 0x00000000u, 0 },
+      TR_N(L"giant stuffed banana, which now has its own chair") },
+    { TR_N(L"the zoo"), 100, 0x00000000u, 3, gMxTripActs5,
+      { TR_N(L"A goat at the petting zoo ate the corner of the map. They found the exit anyway."), -1, -1, 0x00000000u, 0 },
+      TR_N(L"plush penguin named \"Sir Waddles\"") },
+    { TR_N(L"a lake cabin"), 200, 0x00200000u, 3, gMxTripActs6,
+      { TR_N(L"{name} swears {he} saw a moose. Nobody else did. The moose has been getting bigger in every retelling."), 100, -1, 0x00000000u, 0 },
+      TR_N(L"smooth flat stone for skipping \"next time\"") },
+    { TR_N(L"the big city"), 300, 0x00000000u, 3, gMxTripActs7,
+      { TR_N(L"{name} waved at a statue for a full minute before realising it was a statue."), 100, -1, 0x00000000u, 0 },
+      TR_N(L"snow globe of a city where it never snows") },
+    { TR_N(L"a national park"), 150, 0x00000000u, 3, gMxTripActs8,
+      { TR_N(L"{name} put the tent up backwards. It still worked."), 200, -1, 0x00000000u, 0 },
+      TR_N(L"patch for {name}'s backpack") },
+    { TR_N(L"Grandma and Grandpa's farm"), 100, 0x00000000u, 3, gMxTripActs9,
+      { TR_N(L"The rooster woke everyone at five every morning. {name} has opinions about the rooster."), 100, -1, 0x00000000u, 0 },
+      TR_N(L"jar of Grandma's strawberry jam") },
+    { TR_N(L"a camping trip"), 100, 0x00000000u, 3, gMxTripActs10,
+      { TR_N(L"{name} heard \"a bear\" outside the tent. It was a raccoon. It was a very confident raccoon."), 100, -1, 0x00000000u, 0 },
+      TR_N(L"pine cone that now lives on the kitchen table") },
+    { TR_N(L"the aquarium"), 100, 0x00000000u, 3, gMxTripActs11,
+      { TR_N(L"An octopus stared at {name} for five whole minutes. {name} blinked first."), -1, -1, 0x00000000u, 0 },
+      TR_N(L"little plush octopus") },
+    { TR_N(L"a road trip"), 200, 0x00000000u, 3, gMxTripActs12,
+      { TR_N(L"{name} asked \"are we there yet?\" forty-one times. Someone counted."), 100, -1, 0x00000000u, 0 },
+      TR_N(L"fridge magnet from every town they drove through") },
+    { TR_N(L"a castle tour"), 350, 0x00000000u, 3, gMxTripActs13,
+      { TR_N(L"{name} tried on a knight's helmet and could not see where {he} was going for a while."), 100, -1, 0x00000000u, 0 },
+      TR_N(L"tiny wooden shield with the family's initial on it") },
+    { TR_N(L"a cruise"), 500, 0x00200000u, 3, gMxTripActs14,
+      { TR_N(L"{name} got lost on the ship twice. It is a very big ship."), 100, -1, 0x00000000u, 0 },
+      TR_N(L"photo with the captain, who was very patient") },
+    { TR_N(L"the desert canyon"), 250, 0x00000000u, 3, gMxTripActs15,
+      { TR_N(L"{name} shouted into the canyon. The canyon shouted back. {name} shouted back at the canyon for a while."), 100, -1, 0x00000000u, 0 },
+      TR_N(L"little bottle of coloured sand") },
+};
+static const MxLine gMxTripNice[] = {
+    { TR_N(L"Everyone agrees it was the best trip ever, at least until the next one."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"The photos are on the fridge, and the {SOUVENIR} is on the shelf."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"Now the family is planning where to go next year."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxTripBitter[] = {
+    { TR_N(L"On the last night, {name} said {he} wished they could stay forever. The {SOUVENIR} will have to do."), 100, -1, 0x00000000u, 0 },
+    { TR_N(L"It went by too fast, the way the best trips do."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"{name} fell asleep in the car on the way home, smiling.  Ordinary life was waiting, and that's all right too."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxMsLines[] = {
+    { TR_N(L"tied {his} shoes all by {himself}"), 100, 220, 0x00000000u, 0 },
+    { TR_N(L"read a whole chapter book out loud"), 100, 220, 0x00000000u, 0 },
+    { TR_N(L"learned to swim without the floaties"), 100, 280, 0x00200000u, 0 },
+    { TR_N(L"wrote {his} first poem (it rhymes \"cat\" with \"cat\")"), 120, 280, 0x00000000u, 0 },
+    { TR_N(L"got {his} first job interview"), 280, 380, 0x00000000u, 0 },
+    { TR_N(L"cooked the whole family dinner, start to finish"), 280, 380, 0x00000000u, 0 },
+    { TR_N(L"finished a marathon"), 380, -1, 0x00000000u, 0 },
+    { TR_N(L"finally finished the puzzle that has been on the table since spring"), 380, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxMsOpenings[] = {
+    { TR_N(L"Big news in the {family} house:"), -1, -1, 0x00000000u, 1 },
+    { TR_N(L"Today, {name}"), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"Everyone stop what you're doing:"), -1, -1, 0x00000000u, 1 },
+};
+static const MxLine gMxMsReactions[] = {
+    { TR_N(L"The family cheered loud enough to scare the neighbour's cat."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"There was a small parade down the hallway."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"{name} has been asked to show everyone how {he} did it, three times."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxMsNice[] = {
+    { TR_N(L"It went on the calendar in red."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"Tonight's dessert is in {name}'s honour."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxMsBitter[] = {
+    { TR_N(L"It feels like yesterday {he} couldn't do it at all."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"Everybody is growing up a little too fast around here."), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxNewsSubjects[] = {
+    { TR_N(L"Good News!"), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"Congratulations"), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"We Wanted You to Know"), -1, -1, 0x00000000u, 0 },
+};
+static const MxLine gMxNewsLines[] = {
+    { TR_N(L"got a gold star for kindness"), 100, 380, 0x00000000u, 0 },
+    { TR_N(L"won the class art contest"), 100, 380, 0x00000000u, 0 },
+    { TR_N(L"read the most books in the class this month"), 100, 380, 0x00000000u, 0 },
+    { TR_N(L"helped a new student find {his} way around all week"), 100, 380, 0x00000000u, 0 },
+    { TR_N(L"was chosen to read the morning announcements"), 100, 380, 0x00000000u, 0 },
+    { TR_N(L"finished a big project early"), 380, -1, 0x00000000u, 2 },
+    { TR_N(L"trained the new hire, who says {name} is \"the best\""), 380, -1, 0x00000000u, 2 },
+    { TR_N(L"was thanked by the boss in front of everyone"), 380, -1, 0x00000000u, 2 },
+    { TR_N(L"fixed something nobody else could fix"), 380, -1, 0x00000000u, 2 },
+    { TR_N(L"got a raise"), 380, -1, 0x00000000u, 6 },
+};
+static const MxLine gMxNewsSignatures[] = {
+    { TR_N(L"- {name}'s teacher"), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"- the Principal's office"), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"- your manager"), -1, -1, 0x00000000u, 2 },
+    { TR_N(L"- everyone at the office"), -1, -1, 0x00000000u, 2 },
 };

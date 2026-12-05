@@ -581,7 +581,7 @@ def test_recycle_uses_shfileoperation_with_allow_undo(tmp_path):
     assert "unlink" not in source and "remove" not in source and "rmtree" not in source   # never a hard delete
 
 
-@pytest.mark.parametrize("result, aborted, message", [(2, 0, "error 0x2"), (0, 1, "cancelled")])
+@pytest.mark.parametrize("result, aborted, message", [(2, 0, "error 0x2"), (0, 1, "canceled")])
 def test_recycle_reports_a_failure(tmp_path, result, aborted, message):
     path = tmp_path / "t.txt"
     path.write_bytes(b"x")

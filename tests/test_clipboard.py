@@ -445,6 +445,19 @@ def test_paste_with_unicode_off_at_the_limit_and_one_past(plain):
     assert g.guard_ok(box)
 
 
+@pytest.mark.parametrize("unicode", [True, False])
+def test_paste_leaves_a_name_already_past_the_limit_whole(harness_dll, unicode):
+    """Full Names on the Details Screen: the box shows a 24-byte name whole while its limit is 18. A paste has no
+    room then, and must not cut the name to 18 bytes (Done would write the cut name back)."""
+    g = Game(harness_dll, unicode=unicode)
+    name = b"Bartholomew Montgomery"                   # 22 bytes, past the 18-byte limit (the test's buffer is longer)
+    box = g.box(0x12, name)
+    g.paste(box, "x")
+    # read past the limit: text() stops at limit + 1 bytes, and the bug was a NUL written at the limit
+    assert g.e.read(g.e.r32(box + 0x30), len(name) + 1) == name + b"\0"
+    assert g.changed == []
+
+
 @pytest.mark.parametrize("mod", [SHIFT, 0x0002])
 def test_shift_insert_pastes(uni, mod):
     g = uni

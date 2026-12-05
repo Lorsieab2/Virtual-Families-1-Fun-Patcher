@@ -204,6 +204,72 @@ def test_pregnancy_father_and_the_unborn_child(tmp_path):
     assert facts[-1].text.startswith("Babies on the way: 1,")
 
 
+def food_lines(facts) -> list[str]:
+    start = next(i for i, f in enumerate(facts) if f.text.startswith("Food estimates"))
+    out = [facts[start].text]
+    for f in facts[start + 1:]:
+        if not f.sub:
+            break
+        out.append(f.text)
+    return out
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_food_needed_counts_everyone_at_home_and_every_baby_on_the_way(tmp_path, name):
+    """The owner, 2026-12-04: the food needed is worked out as if the whole family ate, babies on the way included.
+    Checked from the save's own bytes and the eating rules (hunger +5 every 4 units, 3 food a meal over 50 hunger,
+    more than 50 food for no missed meal; age unit 600 s on Normal, 1,200 on Slow, 300 on Fast)."""
+    data = fixture(name)
+    facts = fam.facts(put(tmp_path / "save", data))
+    lines = food_lines(facts)
+    assert facts[1].text == lines[0] and all(f.label == fam.C for f in facts[1:1 + len(lines)])
+    home = [k for k in present_slots(data) if not data[record_at(data, k) + 1]
+            and i32(data, record_at(data, k) + 0xB4) > 0]
+    gs = header_size(data) - vf1_save.GS_BASE
+    unborn = [s for s in struct.unpack_from("<3i", data, gs + vf1_save.GS_PENDING_BABIES)
+              if 0 <= s < vf1_save.VILLAGER_SLOTS]
+    food = i32(data, gs + vf1_save.GS_FOOD)
+    eaters = len(home) + len(unborn)
+    text = "\n".join(lines)
+    assert f"Family for food: {eaters:,}, everyone at home ({len(home):,})" in text
+    assert (f" and the babies on the way ({len(unborn)})" in text) == bool(unborn)
+    assert "counted as if all of them eat" in text
+    owed = 0
+    for k in home:
+        h = i32(data, record_at(data, k) + 0xE8)
+        while h > 50:
+            h, owed = h - 3, owed + 3
+    assert ("Hunger now:" in text) == bool(owed)
+    for hours in (8, 24):
+        for speed, seconds in (("Normal", 600), ("Slow", 1200), ("Fast", 300)):
+            need = eaters * 1.25 * 3600 / seconds * hours + owed + 51
+            shown = f"{need:,.1f}".removesuffix(".0")
+            if speed == "Normal":
+                assert (f"Food needed over {hours} hours of real time on Normal, so that no meal is missed: about "
+                        f"{shown}; the house holds {food:,} (" + ("enough" if food >= need else "short by")) in text
+            else:
+                assert f"On {speed} about {shown}" in text or f"on {speed} about {shown}" in text
+
+
+def test_food_needed_when_short_and_with_a_baby_on_the_way(tmp_path):
+    data = bytearray(fixture("pregnant_unborn_baby"))
+    gs = header_size(bytes(data)) - vf1_save.GS_BASE
+    struct.pack_into("<i", data, gs + vf1_save.GS_FOOD, 100)
+    for k in present_slots(bytes(data)):
+        struct.pack_into("<i", data, record_at(bytes(data), k) + 0xE8, 50)       # nobody hungry now
+    lines = food_lines(fam.facts(put(tmp_path / "save", bytes(data))))
+    # 2 at home and 1 on the way: 3 x 1.25 food an age unit, 22.5 an hour on Normal; 8 hours 180 + 51.
+    assert lines[1] == ("Family for food: 3, everyone at home (2) and the babies on the way (1), counted as if all of "
+                        "them eat. The game feeds every family member at home and alive, babies and children "
+                        "included (see Needs and upkeep); a baby on the way eats once it is born.")
+    assert "The family eats about 22.5 an hour of real time on Normal, 11.2 on Slow and 45 on Fast." in lines[2]
+    assert not any(line.startswith("Hunger now") for line in lines)
+    assert lines[3].startswith("Food needed over 8 hours of real time on Normal, so that no meal is missed: about "
+                               "231; the house holds 100 (short by 131). On Slow about 141, on Fast about 411.")
+    assert "about 591; the house holds 100 (short by 491)" in lines[4]
+    assert "up to about 17.1 more an hour of real time on Normal" in lines[5]
+
+
 def test_spouse_heir_parents_and_children(tmp_path):
     facts = fam.facts(put(tmp_path / "save", fixture("generation6_left_home")))
     vesta = "\n".join(lines_of(facts, "Vesta"))

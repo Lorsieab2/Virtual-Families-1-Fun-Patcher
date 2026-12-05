@@ -109,7 +109,7 @@ def describe(font: gf.GameFont, cp: int) -> str:
     name = unicodedata.name(ch, "(no name)")
     glyph = font.glyph(ch)
     kind = glyph.kind
-    if kind in ("drawn by Windows", "colour emoji"):
+    if kind in ("drawn by Windows", "color emoji"):
         kind = f"{kind}: {glyph.face}"
     shown = ch if unicodedata.category(ch)[0] not in "CZ" else " "
     return f"U+{cp:04X}  {shown}  {name.title()}  ({kind})"
@@ -272,11 +272,11 @@ class GameTextWindow:
         self.font_box = ttk.Combobox(top, textvariable=self.font_var, state="readonly", width=60)
         self.font_box.grid(row=1, column=1, columnspan=3, sticky="w", padx=4, pady=(6, 0))
         self.font_box.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
-        ttk.Label(top, text="Colour:").grid(row=2, column=0, sticky="w", pady=(6, 0))
+        ttk.Label(top, text="Color:").grid(row=2, column=0, sticky="w", pady=(6, 0))
         self.colour_box = ttk.Combobox(top, textvariable=self.colour_var, state="readonly", width=34)
         self.colour_box.grid(row=2, column=1, sticky="w", padx=4, pady=(6, 0))
         self.colour_box.bind("<<ComboboxSelected>>", lambda _e: self._colour_chosen())
-        ttk.Button(top, text="Pick a colour...", command=self.pick_colour).grid(row=2, column=2, sticky="w", pady=(6, 0))
+        ttk.Button(top, text="Pick a color...", command=self.pick_colour).grid(row=2, column=2, sticky="w", pady=(6, 0))
         alpha = ttk.Frame(top)
         alpha.grid(row=2, column=3, sticky="w", padx=(10, 0), pady=(6, 0))
         ttk.Label(alpha, text="Solid (255) to see-through (1):").pack(side="left")
@@ -316,7 +316,7 @@ class GameTextWindow:
         faces.pack(side="left", padx=4)
         faces.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
         faces.bind("<Return>", lambda _e: self.refresh())
-        ttk.Checkbutton(override, text="Colour emoji (Segoe UI Emoji; off: black and white, as with ColourEmoji=0)",
+        ttk.Checkbutton(override, text="Color emoji (Segoe UI Emoji; off: black and white, as with ColourEmoji=0)",
                         variable=self.colour_emoji_var, command=self._colour_emoji_changed).pack(side="left", padx=(12, 0))
         holder = ttk.Frame(left)
         holder.pack(fill="both", expand=True, pady=(6, 0))
@@ -464,7 +464,7 @@ class GameTextWindow:
 
     def pick_colour(self) -> None:
         r, g, b = self.colour & 0xFF, (self.colour >> 8) & 0xFF, (self.colour >> 16) & 0xFF
-        chosen = colorchooser.askcolor(color=f"#{r:02x}{g:02x}{b:02x}", parent=self.window, title="Text colour")
+        chosen = colorchooser.askcolor(color=f"#{r:02x}{g:02x}{b:02x}", parent=self.window, title="Text color")
         if chosen and chosen[0]:
             r, g, b = (int(v) for v in chosen[0])
             self.colour = 0xFF000000 | r | g << 8 | b << 16

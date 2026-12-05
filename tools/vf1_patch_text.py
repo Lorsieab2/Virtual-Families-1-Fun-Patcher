@@ -47,6 +47,7 @@ DLLS = {
     "vf1stats": False,   # Family Statistics: its own text file beside the save (English, as the log it counts)
     "vf1gamelog": False, # Keep the Game's Own Log: the game's own ldwLog.txt lines and one "---- Game started ----" mark
     "vf1revive": False,  # Revive a Family Member: a sidecar file and its own log only (vf1fun shows its page)
+    "vf1slots": False,   # Scrollable Item Slots: moves the game's own tray items, a sidecar file only
     "vf1last": False,    # Family Members Have Last Names: names people as the game makes them, a sidecar file only
     "vf1skin": False,    # Skin Tones: draws the game's own people, a sidecar file and its own log only (vf1fun shows
                          # Change Appearance's row; the log record's words are vf1logs.dll's)
@@ -55,6 +56,10 @@ DLLS = {
     "vf1winrestore": False,  # Fix Vanilla Game Bugs' frozen-picture fix: a message hook, no text
     "vf1fsmouse": False,     # Fix Vanilla Game Bugs' full screen mouse fix: two import entries, no text
     "vf1sharp": False,       # Sharp Full Screen Picture (4K Filter): draws the game's finished picture, no text
+    "vf1gender": False,      # Change Sex and Gender Presentation: draws the game's own people, small files only
+                             # (vf1fun shows Villager Cheats' Looks area; the log record's words are vf1logs.dll's)
+    "vf1origlook": False,    # Original Looks: a small file only (vf1fun shows Reset to original)
+    "vf1looks": False,       # no DLL: the header vf1gender and vf1origlook share (the game's addresses, files, people)
 }
 # Calls that would put text on the screen: a DLL marked False above must call none of them.
 SHOWS_TEXT = re.compile(r"\b(MessageBox[AW]?|DialogBox\w*|CreateDialog\w*|SetWindowText[AW]?|SetDlgItemText[AW]?|"
@@ -84,6 +89,7 @@ UNSEEN_CALLS = (
     "GiveLike",             # a like by its English name in the game's list (villager_upgrades.inc)
     "CreateWindowExW",      # a window class name
     "SliderTenths",         # a Difficulty Slider's settings.ini keys (sliders.inc)
+    "LooksProc", "LoadLooksCompanion",   # looks_page.inc: a companion DLL's exports and its startup export
 )
 
 # Exact texts that are not shown although they are not in a call above; the reason is in the comment.
@@ -91,6 +97,7 @@ NOT_SHOWN = {
     "Segoe UI", "Segoe UI Historic",                      # font names
     "SDL2.dll", "SDL_GetKeyboardFocus", "SDL_GL_GetCurrentWindow", "SDL_GetWindowFlags", "SDL_SetWindowFullscreen",
     "vf1tr.dll", "vf1kids.dll", "vf1logs.dll", "vf1revive.dll", "vf1last.dll", "vf1skin.dll", "vf1text.dll", "vf1font.dll", "vf1fun.dll", "kernel32.dll",
+    "vf1gender.dll", "vf1origlook.dll",
     "user32.dll", "gdiplus.dll", "shell32.dll",
     "VF1Tr_TextW", "VF1Tr_TextA", "VF1Tr_English",       # vf1tr.dll's functions (translate.inc)
     # file and folder names
@@ -104,7 +111,9 @@ NOT_SHOWN_IN = {
     # the compiled file's first word and the placeholder the player types (custom_events.inc)
     "custom_events.inc": {"VF1CE", "{name}"},
     # More Events' placeholders (the words that replace them are marked) and its companions' exports
-    "more_events.inc": {"{family}", "VF1Logs_RandomEvent", "VF1Last_LastOf"},
+    # and the mixers' slots, filled with marked lines ({name}: the person's name, put in by CeWithName)
+    "more_events.inc": {"{family}", "VF1Logs_RandomEvent", "VF1Last_LastOf", "{DESTINATION}", "{SOUVENIR}",
+                        " {name}"},
     "more_events_data.inc": {"{he}", "{He}", "{his}", "{His}", "{him}", "{Him}", "{himself}"},
     "features.inc": {"BrokerageAccount", "FoodClub", "HealthPlan", "LuckyRock", "Maid", "Gardener", "PriceMultiplier",
                      "FoodClubLastDelivery", "SameSexMarriage", "RerollMarriageCandidates", "NextPregnancy",

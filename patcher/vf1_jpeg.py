@@ -454,7 +454,7 @@ class _Decoder:
                 if len(body) >= 12 and body[:5] == b"Adobe":
                     self.adobe = body[11]
             elif marker == 0xF8:
-                raise PictureError("This JPEG picture uses a colour transform this reader does not "
+                raise PictureError("This JPEG picture uses a color transform this reader does not "
                                    "support.")
             elif 0xE1 <= marker <= 0xEF or marker in (0xFE, 0xDC):
                 pass                             # other APPn, comments, DNL: skipped
@@ -552,7 +552,7 @@ class _Decoder:
             h_in = c.h * c.dcols // 8
             v_in = c.v * c.drows // 8
             if self.max_h % h_in or self.max_v % v_in:
-                raise PictureError("This JPEG picture's colour sampling is one libjpeg cannot "
+                raise PictureError("This JPEG picture's color sampling is one libjpeg cannot "
                                    "read (fractional sampling).")
 
     # -------------------------------------------------------------- scans
@@ -942,7 +942,7 @@ class _Decoder:
             space = "gray"
         else:
             raise PictureError(f"This JPEG picture has {n} colour channels; Virtual Families reads "
-                               "only colour (3) or grey (1) ones.")
+                               "only color (3) or gray (1) ones.")
         full = [self._full_size(c, width, height) for c in comps]
         count = width * height
         out = bytearray(4 * count)

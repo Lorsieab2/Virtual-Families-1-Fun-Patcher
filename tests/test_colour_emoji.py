@@ -171,8 +171,8 @@ def test_the_patchers_fonts_draw_emoji_in_colour_untinted(vanilla_dir):
             if letter == EMOJI[3]:      # a country flag: its two letters, by GDI, tinted as any letter
                 assert glyph.kind == "drawn by Windows" and not glyph.colour, (font, letter)
                 continue
-            assert glyph.kind == "colour emoji" and glyph.colour and glyph.face == gc.EMOJI_FACE, (font, letter)
-        assert f.glyph("❤").kind != "colour emoji"
+            assert glyph.kind == "color emoji" and glyph.colour and glyph.face == gc.EMOJI_FACE, (font, letter)
+        assert f.glyph("❤").kind != "color emoji"
         # the tint leaves the picture's colours alone; a see-through colour still thins it
         text = "Mia " + EMOJI[0]
         white = f.render(text, 0xFFFFFFFF)
@@ -293,7 +293,7 @@ def test_any_letter_from_a_colour_font_is_in_colour(dll, vanilla_dir, font):
     assert w.installed == 1
     f = gf.Fonts(vanilla_dir).font(font).with_unicode_font(gc.EMOJI_FACE)
     glyph = f.glyph(letter)
-    assert glyph.kind == "colour emoji" and glyph.colour and glyph.face == gc.EMOJI_FACE
+    assert glyph.kind == "color emoji" and glyph.colour and glyph.face == gc.EMOJI_FACE
     for colour in (0xFFFFFFFF, 0xFF2040C0):
         same_pixels(w, w.draw(vf1_text.encode(letter), font, colour=colour), f.layout(letter))
     assert any(c[5] == letter for c in w.colour_calls)
@@ -408,5 +408,5 @@ def test_the_game_text_tool_labels_colour_emoji(vanilla_dir):
     need_colour()
     import vf1_game_text as gt
     f = gf.Fonts(vanilla_dir).font("SegoeUiBold18")
-    assert "(colour emoji: Segoe UI Emoji)" in gt.describe(f, 0x1F600)
-    assert "colour emoji" not in gt.describe(f, 0x2764)
+    assert "(color emoji: Segoe UI Emoji)" in gt.describe(f, 0x1F600)
+    assert "color emoji" not in gt.describe(f, 0x2764)

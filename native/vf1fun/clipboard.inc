@@ -159,6 +159,7 @@ static int PasteInto(unsigned char *box, const wchar_t *clip) {
     if (box[0x2F] || limit <= 0 || limit > VF1_NAME_BOX_BYTES) return 0;   // a box in its other mode: as typing
     int len = 0;
     while (len < limit && buf[len]) ++len;
+    if (buf[len]) return 0;      // text already past the limit (a long name the Details box shows whole): no room, keep it
     // CR, LF and Tab -> a space; numbers-only boxes keep digits (and a first '-')
     static wchar_t clean[ClipMax + 1];
     size_t cn = wcslen(clip);

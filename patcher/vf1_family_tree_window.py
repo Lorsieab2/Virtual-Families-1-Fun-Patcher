@@ -45,6 +45,7 @@ import vf1_member_info
 import vf1_save
 import vf1_save_backup as save_backup
 import vf1_tree_memory
+import vf1_tree_editor_tools
 from vf1_tree_editor_tools import BOLD_ROLES, CanvasTools, ScrollingTab, picture_scene, panel_colour, scrollable_frame, tool_text
 
 SELECT = "#1f6fd1"
@@ -327,7 +328,7 @@ EVERYONE = "Everyone"                   # the "Settings for:" pickers: every por
 TREE_SUFFIX = ft.TREE_SUFFIX
 TREE_FORMAT = ft.TREE_FORMAT
 PRESET_MARKS = {"Founder": "#2e8b57", "Heir": "#d4a017", "Married in": "#7b68ee", "Adopted": "#1e90ff",
-                "Twins": "#ffb000", "Favourite": "#ff1493", "Left home": "#8b5a2b"}
+                "Twins": "#ffb000", "Favorite": "#ff1493", "Left home": "#8b5a2b"}
 # Every special status the tree marks by itself (ft.STATUS_COLOURS) is a ready-made mark too, in its colour.
 PRESET_MARKS.update({label: colour for label, colour in ft.STATUS_COLOURS.items() if label not in PRESET_MARKS})
 CONTROLS = """\
@@ -348,11 +349,11 @@ MOVING AND ZOOMING
   Shift+wheel / Alt+wheel         scroll sideways / up and down
   Fit                             the whole tree's width in the window
 
-COLOURS
-  Right-click anything            change its colour: a family member (and their full brothers and
+COLORS
+  Right-click anything            change its color: a family member (and their full brothers and
                                   sisters), a family's lines, a mark, any words, the background
                                   -- or put it back in its own place
-  Right-click one of several      the colour of every selected family member at once
+  Right-click one of several      the color of every selected family member at once
   selected family members
 
 GENERATIONS AND ORDER (Selected tab)
@@ -368,8 +369,8 @@ LINING THINGS UP (the toolbar)
                                   every line stays square)
   Alt while dragging              no snapping; a line let go with Alt held stays exactly there (without
                                   Alt it is nudged to keep a pixel from any line it would lie on)
-  Align                           line up the selected family members (lefts, centres, rights, tops,
-                                  middles, bottoms), centre them on the tree, or space them evenly
+  Align                           line up the selected family members (lefts, centers, rights, tops,
+                                  middles, bottoms), center them on the tree, or space them evenly
 
 LINES
   Drag a piece of a line          move it (the pieces joined to it follow and it stays on the
@@ -386,25 +387,25 @@ PORTRAITS
                                   steps of 15 degrees)
   Selected tab, "Their  shape, border, and the size of every selected family member (Keep
   portrait shape..."              aspect ratio ticked: the other side follows); Reset size and turn;
-                                  their inside and detail colours; flip and turn
+                                  their inside and detail colors; flip and turn
   Selected tab, "Their  their own face size and text size, and their words
   face and words"
   Shapes tab, Flip and   every portrait of a group flipped or turned at once (Ctrl+Z undoes;
   turn (by group)                 Reset puts them back); each family member can still be changed alone
   Shapes tab             each group's shape, border and size (Keep aspect ratio as above;
-                                  a group's size resizes everyone in it); the inside colour;
-                                  rainbow or alternating colours for borders, insides, detail lines,
-                                  family lines and marks; detail lines; rope and vine colours
-  Faces & Text tab                text left / centre / right, the face and text at the top /
+                                  a group's size resizes everyone in it); the inside color;
+                                  rainbow or alternating colors for borders, insides, detail lines,
+                                  family lines and marks; detail lines; rope and vine colors
+  Faces & Text tab                text left / center / right, the face and text at the top /
                                   middle / bottom; the text area; picture and text size; ages in
-                                  units / years; twins and triplets; "Founder"; the text colour;
+                                  units / years; twins and triplets; "Founder"; the text color;
                                   numbered names; a box behind the words and its border (any
                                   portrait border, the rope and vines too; weight 0: none)
   "Settings for:"                 Everyone, or one group (Males, Females, Babies on the way) to give
-                                  its own faces, words, detail lines and inside colour; "Same as
+                                  its own faces, words, detail lines and inside color; "Same as
                                   everyone" / "Make every group the same" clear them (Ctrl+Z undoes)
   Layout tab                      the title; the order and layout (Packed families / Packed
-                                  generations, and how tightly packed), rows to the left / centre /
+                                  generations, and how tightly packed), rows to the left / center /
                                   right, portraits lined up by their tops / middles / bottoms; the
                                   most portraits in a row (a long generation wraps into more rows);
                                   Other Members in columns, on the left or right;
@@ -446,7 +447,7 @@ PICTURES AND TEXT BOXES (Pictures tab)
   Right-click any words           bold, italic, underline, strikethrough, superscript, subscript
                                   (every word of that kind: every name, every label...)
   Selected tab, "Their  select some words (a line, a word, part of a word), then the
-  face and words"                 B I U S x² x₂ Colour buttons, a right click on them, or Ctrl+B /
+  face and words"                 B I U S x² x₂ Color buttons, a right click on them, or Ctrl+B /
                                   Ctrl+I / Ctrl+U format just those words (Plain takes it off);
                                   Save text puts them on the tree, Reset text the patcher's own
   Right-click it                  cut, copy, duplicate, delete, bring forward / to the front, send
@@ -479,9 +480,9 @@ ZOOMS = {0.25: (1, 3), 0.5: (2, 3), 0.75: (1, 1), 1.0: (4, 3), 1.25: (5, 3), 1.5
 TEXT_FORMATS = (("bold", "B", ("Segoe UI", 9, "bold")), ("italic", "I", ("Segoe UI", 9, "italic")),
                 ("underline", "U", ("Segoe UI", 9, "underline")), ("strike", "S", ("Segoe UI", 9, "overstrike")),
                 ("super", "x²", ("Segoe UI", 9)), ("sub", "x₂", ("Segoe UI", 9)),
-                ("colour", "Colour", ("Segoe UI", 9)), ("plain", "Plain", ("Segoe UI", 9)))
+                ("colour", "Color", ("Segoe UI", 9)), ("plain", "Plain", ("Segoe UI", 9)))
 FORMAT_NAMES = {"bold": "Bold", "italic": "Italic", "underline": "Underline", "strike": "Strikethrough",
-                "super": "Superscript", "sub": "Subscript", "colour": "Colour...", "plain": "Remove formatting"}
+                "super": "Superscript", "sub": "Subscript", "colour": "Color...", "plain": "Remove formatting"}
 FX = "fx:"                              # a Portrait text tag holding one setting: "fx:bold:1", "fx:colour:#..."
 LOOK = "look:"                          # a Portrait text tag drawing the words as their settings say
 
@@ -724,14 +725,14 @@ class ColourField(ttk.Frame):
             return
         colour = ft.parse_colour(text)
         if colour is None:
-            messagebox.showerror("Colour", "Type a colour as #rrggbb (for example #d4a017) or as red, green "
+            messagebox.showerror("Color", "Type a color as #rrggbb (for example #d4a017) or as red, green "
                                            "and blue from 0 to 255 (for example 212, 160, 23).", parent=self)
             self._show()
             return
         self._set(colour)
 
     def _pick(self) -> None:
-        chosen = colorchooser.askcolor(color=tk_colour(self.value) or None, parent=self, title="Choose a colour")
+        chosen = colorchooser.askcolor(color=tk_colour(self.value) or None, parent=self, title="Choose a color")
         if chosen and chosen[1]:
             self._set(chosen[1].lower())
 
@@ -820,7 +821,7 @@ def _identity_face(editor, master, p: gen.Person):
         row = ft.look_of(editor.edits, editor.village, p)[0]
         if path is None or row is None or row < 0:
             return None
-        source = tk.PhotoImage(master=master, file=str(path))
+        source = vf1_tree_editor_tools.load_photo(master, path)
         if (row + 1) * ft.HEAD_H > source.height():
             return None
         cell = tk.PhotoImage(master=master)
@@ -1105,9 +1106,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                         ).pack(side="left", padx=(6, 0))
         align = ttk.Menubutton(bar, text="Align")
         menu = tk.Menu(align, tearoff=0)
-        for words, how in (("Lefts", "left"), ("Centres", "centre"), ("Rights", "right"), (None, None),
+        for words, how in (("Lefts", "left"), ("Centers", "centre"), ("Rights", "right"), (None, None),
                            ("Tops", "top"), ("Middles", "middle"), ("Bottoms", "bottom"), (None, None),
-                           ("Centre on the tree, across", "page_x"), ("Centre on the tree, up and down", "page_y"),
+                           ("Center on the tree, across", "page_x"), ("Center on the tree, up and down", "page_y"),
                            (None, None), ("Space evenly across", "spread_x"), ("Space evenly up and down", "spread_y")):
             if words is None:
                 menu.add_separator()
@@ -1118,7 +1119,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         flow_row(bar, natural=False)
         self._build_find(bar)           # the row under it, with Help, Full screen and Hide panel at its right end
         self.status = tk.StringVar(value="Click to select, drag anything to move it, right-click anything to "
-                                         "change its colour.  F1 lists every control.")
+                                         "change its color.  F1 lists every control.")
         ttk.Label(self, textvariable=self.status, anchor="w", padding=(8, 2)).pack(side="bottom", fill="x")
         body = self.body = ttk.Panedwindow(self, orient="horizontal")
         body.pack(fill="both", expand=True)
@@ -1254,14 +1255,14 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.mark_checks.pack(fill="x", pady=(4, 0))
         self.mark_check_vars: dict[str, tk.BooleanVar] = {}
 
-        box = ttk.LabelFrame(tab, text="Their family colour", padding=6)
+        box = ttk.LabelFrame(tab, text="Their family color", padding=6)
         box.pack(fill="x", pady=(8, 0))
         ttk.Label(box, text="Shared with full brothers and sisters, and their family's lines.",
                   wraplength=300).pack(anchor="w")
         self.family_field = ColourField(box, "", self._own_colour)
         self.family_field.pack(anchor="w", pady=(2, 0))
 
-        box = ttk.LabelFrame(tab, text="Their portrait shape: border, size, turn and colours", padding=6)
+        box = ttk.LabelFrame(tab, text="Their portrait shape: border, size, turn and colors", padding=6)
         box.pack(fill="x", pady=(8, 0))
         self.own_vars: dict[str, tk.StringVar] = {}
         for row_no, (attr, label, choices) in enumerate((("shape", "Shape:", ft.PORTRAIT_SHAPES),
@@ -1309,13 +1310,13 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # A row each, wrapping in a narrow panel (side by side they ran past the panel's edge).
         row = ttk.Frame(box)
         row.grid(row=7, column=0, columnspan=3, sticky="ew", pady=(6, 0))
-        ttk.Label(row, text="Inside colour:").pack(side="left")
+        ttk.Label(row, text="Inside color:").pack(side="left")
         self.own_fill = ColourField(row, "", self._own_fill)
         self.own_fill.pack(side="left", padx=(4, 0))
         flow_row(row, natural=False)
         row = ttk.Frame(box)
         row.grid(row=8, column=0, columnspan=3, sticky="ew", pady=(4, 0))
-        ttk.Label(row, text="Detail colour:").pack(side="left")       # the lines inside it
+        ttk.Label(row, text="Detail color:").pack(side="left")       # the lines inside it
         self.own_detail = ColourField(row, "", self._own_detail)
         self.own_detail.pack(side="left", padx=(4, 0))
         flow_row(row, natural=False)
@@ -1370,8 +1371,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # Scrolls when its controls are taller than the window (the owner, 2026-10-08: "please have a
         # scroll bar for the side panel options! it's cut off!"), like the other tabs.
         tab = ScrollingTab(self.notebook, "Marks")      # the owner, 2026-10-09
-        ttk.Label(tab, text="A special mark is a coloured border or glow around a family member, named in the Key "
-                            "under the title.  Add your own (Founder, Heir, Favourite...) and give it to the family members you "
+        ttk.Label(tab, text="A special mark is a colored border or glow around a family member, named in the Key "
+                            "under the title.  Add your own (Founder, Heir, Favorite...) and give it to the family members you "
                             "choose on the Selected tab.",
                   wraplength=320, justify="left").pack(anchor="w")
         box = ttk.LabelFrame(tab, text="How every mark looks", padding=6)
@@ -1396,12 +1397,12 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             scale.bind(event, lambda _e: self.edits.mark_opacity != int(scale.get())
                        and self._change(mark_opacity=int(scale.get())))
         box.columnconfigure(2, weight=1)
-        ttk.Label(box, text="Each mark's colour: Change colour... below.", wraplength=300).grid(
+        ttk.Label(box, text="Each mark's color: Change color... below.", wraplength=300).grid(
             row=3, column=0, columnspan=3, sticky="w", pady=(4, 0))
         # The owner, 2026-10-08: "please allow me to delete the key for marks" (right-click it >
         # Delete does the same; Deleted items on the Layout tab brings it back).
         self.key_var = tk.BooleanVar(value="word:key" not in self._hidden_now())
-        ttk.Checkbutton(box, text="Show the Key (each mark's name and colour, under the title)",
+        ttk.Checkbutton(box, text="Show the Key (each mark's name and color, under the title)",
                         variable=self.key_var, command=self._show_key).grid(
             row=4, column=0, columnspan=3, sticky="w", pady=(4, 0))
         ttk.Label(tab, text="1. Pick or type a mark.\n2. Select family members on the tree.\n3. Click Add.",
@@ -1423,7 +1424,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.marks_list = tk.Listbox(tab, height=8, exportselection=False)
         self.marks_list.pack(fill="both", expand=True, pady=(2, 4))
         for text, command in (("New mark...", self._add_mark), ("Rename...", self._rename_mark),
-                              ("Change colour...", self._recolour_mark), ("Delete", self._remove_mark),
+                              ("Change color...", self._recolour_mark), ("Delete", self._remove_mark),
                               ("Move up", lambda: self._move_mark(-1)), ("Move down", lambda: self._move_mark(1))):
             ttk.Button(tab, text=text, command=command).pack(anchor="w", pady=1)
         self._refresh_marks()
@@ -1444,9 +1445,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             frame.pack(fill="x", pady=(10, 0) if title else 0)
             return frame
         p_shape, p_size, p_colour, p_schemes, p_details, p_special = (
-            slot(portraits_tab), slot(portraits_tab), slot(portraits_tab, "Colours"), slot(portraits_tab),
+            slot(portraits_tab), slot(portraits_tab), slot(portraits_tab, "Colors"), slot(portraits_tab),
             slot(portraits_tab), slot(portraits_tab))
-        t_words, t_colour, t_numbers, t_box = (slot(text_tab), slot(text_tab, "Text colour"),
+        t_words, t_colour, t_numbers, t_box = (slot(text_tab), slot(text_tab, "Text color"),
                                                slot(text_tab, "Numbered names"), slot(text_tab, "Text box background"))
         l_title, l_arrange, l_spacing, l_lines, l_labels, l_label_line, l_opacity, l_page_size, l_pages, l_deleted = (
             slot(layout_tab, "Title"), slot(layout_tab, "Arrangement"), slot(layout_tab), slot(layout_tab),
@@ -1712,7 +1713,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         ttk.Button(words, text="Add status labels (Deceased, No longer in the house) to the portraits",
                    command=self._add_status_labels).pack(anchor="w", pady=(4, 0))
         tab = t_colour
-        ttk.Label(tab, text="Every word on the tree (a part's own colour: Fonts tab):").pack(anchor="w", pady=(0, 1))
+        ttk.Label(tab, text="Every word on the tree (a part's own color: Fonts tab):").pack(anchor="w", pady=(0, 1))
         self.ink_field = ColourField(tab, e.ink, lambda c: self._change(ink=c))
         self.ink_field.pack(anchor="w")
         # The owner, 2026-10-23: a box behind each portrait's name and age words -- its colour, how solid
@@ -1722,7 +1723,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # Each row wraps in a narrow panel (flow_row) rather than cutting its last buttons off.
         row = ttk.Frame(tab)
         row.pack(anchor="w", fill="x")
-        ttk.Label(row, text="Colour:").pack(side="left")
+        ttk.Label(row, text="Color:").pack(side="left")
         self.text_box_field = ColourField(row, e.text_box_colour, lambda c: self._change(text_box_colour=c or "#ffffff"))
         self.text_box_field.pack(side="left", padx=(6, 0))
         self._reset_button(row, "text_box_colour").pack(side="left", padx=(6, 0))
@@ -1766,13 +1767,13 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         flow_row(row, natural=False)
         row = ttk.Frame(box)
         row.pack(anchor="w", fill="x", pady=(4, 0))
-        ttk.Label(row, text="Colour (Automatic: the portrait's):").pack(side="left")
+        ttk.Label(row, text="Color (Automatic: the portrait's):").pack(side="left")
         self.text_box_border_field = ColourField(row, e.text_box_border_colour,
                                                  lambda c: self._change(text_box_border_colour=c or ""))
         self.text_box_border_field.pack(side="left", padx=(6, 0))
         self._reset_button(row, "text_box_border_colour").pack(side="left", padx=(6, 0))
         flow_row(row, natural=False)
-        ttk.Label(box, text="Special borders take the rope and vine colours (Shapes tab).", foreground="#555555",
+        ttk.Label(box, text="Special borders take the rope and vine colors (Shapes tab).", foreground="#555555",
                   wraplength=360, justify="left").pack(anchor="w", pady=(4, 0))
         tab = p_colour
         self._scope_picker(tab).pack(anchor="w", fill="x", pady=(0, 6))
@@ -1845,7 +1846,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                         command=lambda: self._change(detail_lines=bool(self.detail_var.get()))).pack(anchor="w")
         row = ttk.Frame(box)
         row.pack(anchor="w", fill="x", pady=(4, 0))
-        ttk.Label(row, text="Colour (Automatic: the border's):").pack(side="left")
+        ttk.Label(row, text="Color (Automatic: the border's):").pack(side="left")
         self.detail_field = ColourField(row, e.detail_colour, lambda c: self._change(detail_colour=c or ""))
         self.detail_field.pack(side="left", padx=(6, 0))
         flow_row(row, natural=False)
@@ -1867,7 +1868,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # The owner, 2026-10-09: the special borders' colours -- natural, rainbow flowers, picked for each
         # part, or 2-7 colours by turns or as a gradient.
         tab = p_special
-        box = ttk.LabelFrame(tab, text="Rope and vine colours (special borders)", padding=6)
+        box = ttk.LabelFrame(tab, text="Rope and vine colors (special borders)", padding=6)
         box.pack(fill="x", pady=(12, 0))
         self.special_mode_var = tk.StringVar(value=ft.SPECIAL_COLOUR_MODES[e.special_mode])
         mode = ttk.Combobox(box, textvariable=self.special_mode_var, values=ft.alphabetical(ft.SPECIAL_COLOUR_MODES.values()),
@@ -1883,7 +1884,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         flower.grid(row=0, column=3, sticky="w")
         flower.bind("<<ComboboxSelected>>", lambda _e: self._change(
             hibiscus=next(k for k, v in ft.HIBISCUS_CHOICES.items() if v == self.hibiscus_var.get())))
-        ttk.Label(box, text="Pick colours (each part):").grid(row=1, column=0, columnspan=4, sticky="w", pady=(6, 0))
+        ttk.Label(box, text="Pick colors (each part):").grid(row=1, column=0, columnspan=4, sticky="w", pady=(6, 0))
         # Side by side when there is room, else one under another (two to a row ran past the panel's edge).
         self.special_pick_fields = {}
         picks = ttk.Frame(box)
@@ -1900,7 +1901,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         box.columnconfigure(3, weight=1)
         row = ttk.Frame(box)
         row.grid(row=4, column=0, columnspan=4, sticky="w", pady=(6, 0))
-        ttk.Label(row, text="Alternating or gradient colours, how many (2-7):").pack(side="left")
+        ttk.Label(row, text="Alternating or gradient colors, how many (2-7):").pack(side="left")
         self.special_count_var = tk.StringVar(value=str(e.special_count))
         self._live(ttk.Spinbox(row, textvariable=self.special_count_var, from_=2, to=7, width=3),
                    self._special_count).pack(side="left", padx=(4, 0))
@@ -1931,7 +1932,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # The owner, 2026-10-09: rainbow and alternating colours for the special marks, plain portrait
         # borders, portrait insides, family lines and detail lines too.
         tab = p_schemes
-        box = ttk.LabelFrame(tab, text="Rainbow and alternating colours", padding=6)
+        box = ttk.LabelFrame(tab, text="Rainbow and alternating colors", padding=6)
         box.pack(fill="x", pady=(12, 0))
         self.scheme_vars: dict[str, tk.StringVar] = {}
         # Two to a line when there is room, else one (side by side they ran past a narrow panel's edge).
@@ -1949,8 +1950,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             pick.bind("<<ComboboxSelected>>", lambda _e, part=part: self._scheme(part))
             self.scheme_vars[part] = var
         flow_row(pairs, natural=False)
-        note = ttk.Label(box, text="The rainbow strength and the alternating colours are set below, under Rope and vine "
-                                   "colours.  A family member's own inside or detail colour still wins.",
+        note = ttk.Label(box, text="The rainbow strength and the alternating colors are set below, under Rope and vine "
+                                   "colors.  A family member's own inside or detail color still wins.",
                          foreground="#555555", justify="left")
         note.pack(anchor="w", fill="x", pady=(4, 0))
         note.bind("<Configure>", lambda ev: note.configure(wraplength=max(120, ev.width - 4)))
@@ -2008,18 +2009,18 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         row.pack(fill="x", pady=(4, 0))
         # Line colours: Default / Auto / Rainbow / Gradient / Range (the owner, 2026-10-10), the order the
         # colours run across the tree, the Gradient's two ends and the Range's base colours.
-        ttk.Label(row, text="Line colours:").pack(side="left")
+        ttk.Label(row, text="Line colors:").pack(side="left")
         self.line_mode_var = tk.StringVar(value=ft.LINE_MODES[e.line_mode])
         mode = ttk.Combobox(row, textvariable=self.line_mode_var, values=list(ft.LINE_MODES.values()),
                             state="readonly", width=26)
         mode.pack(side="left", padx=(4, 0))
         mode.bind("<<ComboboxSelected>>", lambda _e: self._line_mode_picked())
-        ttk.Button(row, text="Reset to family colours", command=self._reset_line_colours).pack(side="left",
+        ttk.Button(row, text="Reset to family colors", command=self._reset_line_colours).pack(side="left",
                                                                                               padx=(6, 0))
         self.line_opts = ttk.Frame(tab)
         self.line_opts.pack(fill="x", pady=(4, 0))
         self.line_order_row = ttk.Frame(self.line_opts)
-        ttk.Label(self.line_order_row, text="Order colours by:").pack(side="left")
+        ttk.Label(self.line_order_row, text="Order colors by:").pack(side="left")
         self.line_order_var = tk.StringVar(value=ft.LINE_ORDERS[e.line_order])
         order = ttk.Combobox(self.line_order_row, textvariable=self.line_order_var,
                              values=list(ft.LINE_ORDERS.values()), state="readonly", width=16)
@@ -2038,10 +2039,10 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.gradient_end_btn = tk.Button(self.gradient_row, width=4, command=lambda: self._gradient_end("end"))
         self.gradient_end_btn.pack(side="left", padx=(4, 0))
         self.range_row = ttk.Frame(self.line_opts)
-        ttk.Label(self.range_row, text="Base colours (click to pick or drop):").pack(anchor="w")
+        ttk.Label(self.range_row, text="Base colors (click to pick or drop):").pack(anchor="w")
         self.range_swatches = tk.Frame(self.range_row)
         self.range_swatches.pack(anchor="w", pady=(2, 0))
-        ttk.Button(self.range_row, text="Add a colour...", command=self._range_add).pack(anchor="w", pady=(2, 0))
+        ttk.Button(self.range_row, text="Add a color...", command=self._range_add).pack(anchor="w", pady=(2, 0))
         self._show_line_options()
         # A thin dark or white outline under lines whose own colour would blend into the background (the
         # owner, 2026-10-10: "make it an optional toggle default off").
@@ -2115,10 +2116,10 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if len(self.presets) < len(ft.PRESETS):
             ttk.Label(tab, text="Set each game's folder on the All 5 Games tab to see its pictures here.",
                       wraplength=320, justify="left").pack(anchor="w", pady=(2, 0))
-        ttk.Label(tab, text="Colour:").pack(anchor="w", pady=(10, 1))
+        ttk.Label(tab, text="Color:").pack(anchor="w", pady=(10, 1))
         self.bg_field = ColourField(tab, e.background, lambda c: self._change(background=c))
         self.bg_field.pack(anchor="w")
-        ttk.Label(tab, text="Second colour (fades top to bottom):").pack(anchor="w", pady=(10, 1))
+        ttk.Label(tab, text="Second color (fades top to bottom):").pack(anchor="w", pady=(10, 1))
         self.bg2_field = ColourField(tab, e.background2, lambda c: self._change(background2=c, rainbow=""),
                                      default_text="None")
         self.bg2_field.pack(anchor="w")
@@ -2167,7 +2168,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
     def _canvas_controls(self, tab) -> None:
         """Canvas size: Automatic (the page as large as the tree), a ready-made size, or a width and
         height typed; the tree shrinks to fit a smaller canvas and is centred on a larger one."""
-        ttk.Label(tab, text="Canvas size (every page; the tree shrinks to fit or is centred):",
+        ttk.Label(tab, text="Canvas size (every page; the tree shrinks to fit or is centered):",
                   wraplength=320, justify="left").pack(anchor="w", pady=(10, 1))
         row = ttk.Frame(tab)
         row.pack(anchor="w")
@@ -2593,7 +2594,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             try:
                 ok = vf1_gdiplus.save_scene(ft.Scene(span * 2, item.size * 4, "#ffffff", [local]), {}, path,
                                            scale=self.z, transparent=True)
-                cache[key] = tk.PhotoImage(master=self, file=str(path)) if ok else None
+                cache[key] = vf1_tree_editor_tools.load_photo(self, path) if ok else None
             except (OSError, ValueError, tk.TclError):
                 cache[key] = None
         photo = cache[key]
@@ -2735,7 +2736,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             menu.add_command(label=f"Change the colour of {words}...",
                              command=lambda: self._recolour(words, current, setter))
             if target[0] in ("person", "family", "role", "ink", "background", "plate"):
-                menu.add_command(label="Reset colour", command=lambda: (setter(""), None))
+                menu.add_command(label="Reset color", command=lambda: (setter(""), None))
             if target[0] == "person":
                 fill_words, fill_now, fill_set = self._colour_of(("person_fill",))
                 menu.add_command(label=f"Change the colour of {fill_words}...",
@@ -3014,7 +3015,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         """This tree deleted -- its tree file and its edits -- and drawn as the patcher first draws it
         (the pictures already exported stay; Ctrl+Z brings the edits back while the editor is open, and
         Ctrl+S saves them again)."""
-        if not self._sure("Delete this family tree's look -- every mark, colour, move, picture, text box and page -- "
+        if not self._sure("Delete this family tree's look -- every mark, color, move, picture, text box and page -- "
                           "and start again from the save?  (Exported pictures, and the family members the tree "
                           "remembers, are kept.)"):
             return
@@ -3407,7 +3408,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
     def _reset_everything(self) -> None:
         """The tree as the patcher first draws it: every edit, mark, colour, font, background,
         picture, text box and move gone."""
-        if not self._sure("Reset the whole tree to its default settings?  Every mark, colour, font, background, "
+        if not self._sure("Reset the whole tree to its default settings?  Every mark, color, font, background, "
                           "picture, text box and move goes."):
             return
         self.edits = ft.Edits()
@@ -3572,7 +3573,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         else:
             boxes = {q: self.sc.boxes[q] for q in self.selected if q in self.sc.boxes}
         if not boxes or (len(boxes) < 2 and how not in ("page_x", "page_y")):
-            self.status.set("Select two or more family members to line them up (one to centre it on the tree).")
+            self.status.set("Select two or more family members to line them up (one to center it on the tree).")
             return
         if how.startswith("spread") and len(boxes) < 3:
             self.status.set("Select three or more family members to space them evenly.")
@@ -3629,7 +3630,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if key not in self.photos:
             source = self.photos.get(sheet)
             if source is None:
-                source = self.photos[sheet] = tk.PhotoImage(master=self, file=str(self.present[sheet]))
+                source = self.photos[sheet] = vf1_tree_editor_tools.load_photo(self, self.present[sheet])
             ratio = (Fraction(*ZOOMS[self.z]) * Fraction(scale).limit_denominator(8)).limit_denominator(8)
             up, down = ratio.numerator, ratio.denominator
             cell = tk.PhotoImage(master=self)
@@ -3713,7 +3714,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             return
         try:
             if done.get("ok") and key == self.backdrop_key:
-                self.photos["backdrop"] = tk.PhotoImage(master=self, file=str(temp))
+                self.photos["backdrop"] = vf1_tree_editor_tools.load_photo(self, temp)
                 self._same_scene = True         # see-through marks fade into it (_colour_under)
                 self._draw_tree()
         except tk.TclError:
@@ -4554,7 +4555,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         before = json.dumps([self.edits.family_lines, self.edits.line_mode, self.edits.to_data()], sort_keys=True)
         for name, value in settings.items():
             setattr(self.edits, name, value)
-        self.status.set("Choosing the family lines' colours...")
+        self.status.set("Choosing the family lines' colors...")
         self.configure(cursor="watch")
         self.update_idletasks()
         try:
@@ -4565,13 +4566,13 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         finally:
             self.configure(cursor="")
         if not result.colours:
-            self.status.set("There are no family lines to colour.")
+            self.status.set("There are no family lines to color.")
             return
         self.edits.line_mode = mode
         vf1_line_colours.apply(self.edits, result.colours)
         if json.dumps([self.edits.family_lines, self.edits.line_mode, self.edits.to_data()], sort_keys=True) != before:
             self._saved()
-        words = f"{len(result.colours)} families' lines coloured" + (", each its own colour." if mode == "auto" else ".")
+        words = f"{len(result.colours)} families' lines coloured" + (", each its own color." if mode == "auto" else ".")
         if result.cased and self.edits.outline_lines:
             words += (f"  {len(result.cased)} would blend into the background in places, so they have a thin "
                       "outline.")
@@ -4600,13 +4601,13 @@ class TreeEditor(CanvasTools, tk.Toplevel):
 
     def _gradient_end(self, which: str) -> None:
         name = "gradient_" + which
-        colour = ask_colour(self, "Gradient " + ("start" if which == "start" else "end") + " colour",
+        colour = ask_colour(self, "Gradient " + ("start" if which == "start" else "end") + " color",
                             getattr(self.edits, name))
         if colour and colour != getattr(self.edits, name):
             self._line_option(**{name: colour})
 
     def _range_add(self) -> None:
-        colour = ask_colour(self, "Add a base colour", "")
+        colour = ask_colour(self, "Add a base color", "")
         if colour and colour not in self.edits.range_colours and len(self.edits.range_colours) < ft.RANGE_MAX:
             self._line_option(range_colours=self.edits.range_colours + [colour])
 
@@ -4650,9 +4651,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             self._refresh_panels()
             self.line_mode_var.set(ft.LINE_MODES["default"])
             self._show_line_options()
-            self.status.set("The family lines are in their families' colours again.")
+            self.status.set("The family lines are in their families' colors again.")
         else:
-            self.status.set("The family lines are already in their families' colours.")
+            self.status.set("The family lines are already in their families' colors.")
 
     def _set_opacity(self, part: str, percent: int) -> None:
         if self.edits.opacity.get(part, ft.OPACITY[part][1]) != percent:
@@ -5154,7 +5155,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             return "break"
         colour = ""
         if what == "colour":
-            chosen = ask_colour(self, "The colour of the selected words")
+            chosen = ask_colour(self, "The color of the selected words")
             if chosen is None:
                 return "break"
             colour = chosen
@@ -5544,7 +5545,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         """A ready-made mark (or the name typed in its box), given to the selected family members."""
         label = self.preset_mark.get().strip()
         if not label or label == CUSTOM_MARK:
-            label = (simpledialog.askstring("Special mark", "Name the mark (for example: Favourite):",
+            label = (simpledialog.askstring("Special mark", "Name the mark (for example: Favorite):",
                                             parent=self) or "").strip()
             if not label:
                 return
@@ -5561,7 +5562,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                         else f"{label} added.  Select family members, then click Give mark on the Family Members tab.")
 
     def _add_mark(self) -> None:
-        label = simpledialog.askstring("New mark", "What is the mark for?  (for example: Favourite)", parent=self)
+        label = simpledialog.askstring("New mark", "What is the mark for?  (for example: Favorite)", parent=self)
         if not label or not label.strip():
             return
         label = label.strip()
@@ -5833,7 +5834,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         try:
             # A PNG keeps what is see-through; a JPG has none, so it is shown on its own colour.
             ok = vf1_gdiplus.save_scene(sc, self.present, temp, scale=fit)
-            photo = tk.PhotoImage(master=self, file=str(temp)) if ok else None
+            photo = vf1_tree_editor_tools.load_photo(self, temp) if ok else None
         except (OSError, tk.TclError):
             photo = None
         finally:

@@ -12,11 +12,17 @@
 //   * Set exact values: what is new. One family member's age (in years), health, happiness, energy and Fed, each any
 //     value the game's own fields hold (StoryCheck). A blank box keeps the value. A value that would break the
 //     family's records is refused with the reason; a risky one asks first, with the owner's VV words, Cancel the
-//     default.
+//     default. Health 0 (the owner, 2026-12-03) asks Yes / No first, No the default: it is how the game marks
+//     someone who has died, so the game may let them die or behave unpredictably. Yes writes it through the game's
+//     own CVillagerState::SetHealth (cause -1, "Unknown", the cause the game's own health damage passes) and nothing
+//     more: the game does whatever it does with a health of 0 (its own old-age death is that same call, cause 2).
+//   * Owned Upgrades... (owned_upgrades.inc): a tick box for every one-time upgrade the family can own.
 //
 // The fields are the Villager Cheats' own (vf1fun.cpp, confirmed live against the Detail screen): age in age units
 // at villager +0x2A34 (20 a year; Set Age to 18 writes it the same way), health +0x0C, energy +0x34, happiness +0x38
 // (0-100, 100 best) and hunger +0x40 (1-100, 100 starving; Fed = 100 - hunger) in the villager state.
+
+#include "owned_upgrades.inc"   // the Owned Upgrades... window (its button is ID_ST_OWNED)
 
 enum { ID_ST_PICK = 800, ID_ST_DICE, ID_ST_REVIVE, ID_ST_FAMILY, ID_ST_SERVICES, ID_ST_CHEATS, ID_ST_VILLAGERS,
        ID_ST_LIST, ID_ST_AGE, ID_ST_HEALTH, ID_ST_HAPPY, ID_ST_ENERGY, ID_ST_FED, ID_ST_SET, ID_ST_NOTE };
@@ -37,7 +43,7 @@ static const int kOldestRecordYears = 150;          // above it the Oldest Villa
 static const long long kMaxAgeYears = 100000000;
 static const struct { long long low, high; } kStoryRange[SF_COUNT] = {
     { 0, kMaxAgeYears },   // age, years
-    { 1, 100 },            // health: 0 is how the game marks someone who has died (CVillagerManager::Population)
+    { 0, 100 },            // health: 0 is how the game marks someone who has died (Population): it asks first
     { 0, 100 },            // happiness
     { 0, 100 },            // energy
     { 0, 99 },             // Fed: hunger 1-100 (SetHunger's minimum is 1)
@@ -62,14 +68,18 @@ static int StoryCheck(int field, long long value, const StoryWho &who, const wch
         switch (field) {
         case SF_AGE: *why = TR(L"Age is a number of years from 0 to 100,000,000."); break;
         case SF_HEALTH:
-            *why = TR(L"Health is a number from 1 to 100. A health of 0 is how the game marks someone who has died, "
-                      L"so only the game's own death may set it.");
+            *why = TR(L"Health is a number from 0 to 100.");
             break;
         case SF_HAPPY: *why = TR(L"Happiness is a number from 0 to 100."); break;
         case SF_ENERGY: *why = TR(L"Energy is a number from 0 to 100."); break;
         default: *why = TR(L"Fed is a number from 0 (starving) to 99 (the game's fullest)."); break;
         }
         return STORY_REFUSE;
+    }
+    if (field == SF_HEALTH && value == 0) {
+        *why = TR(L"A health of 0 is how the game marks someone who has died. Setting it may make this family "
+                  L"member die, or the game may behave unpredictably. Set health to 0 anyway?");
+        return STORY_RISK;
     }
     if (field != SF_AGE) return STORY_OK;
     long long units = value * 20;
@@ -125,6 +135,19 @@ static bool StoryRisk(HWND owner, const wchar_t *risk) {
     return MessageBoxW(owner, text, TR(L"Story / Cheat Upgrades: do at your own risk"),
                        MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) == IDOK;
 }
+
+// Health 0's own question (the owner, 2026-12-03): StoryCheck's words as they are, Yes / No with No the default.
+// True when the player chose Yes.
+static bool StoryHealthZero(HWND owner, const wchar_t *warning) {
+    return MessageBoxW(owner, warning, TR(L"Story / Cheat Upgrades: do at your own risk"),
+                       MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
+}
+
+// CVillagerState::SetHealth 0x48F820 (health, cause): above 0 it keeps health at most 100 and the cause -1; at 0 it
+// stores 0 and the cause (docs/vf1-save-format.md, section 2). The game's old-age death is SetHealth(0, 2).
+typedef void (__thiscall *StorySetHealthFn)(void *state, int health, int cause);
+static const StorySetHealthFn StorySetHealth = (StorySetHealthFn)0x48F820;
+static const int kStoryCauseUnknown = -1;
 
 // ---------------------------------------------------------------- the page
 static const int kStoryBoxes[SF_COUNT] = { ID_ST_AGE, ID_ST_HEALTH, ID_ST_HAPPY, ID_ST_ENERGY, ID_ST_FED };
@@ -201,7 +224,7 @@ static void SetStoryValues(HWND dlg) {
         // not a whole number: refused with the box's range (-1 is outside every range)
         int verdict = StoryCheck(f, value[f] == -2 ? -1 : value[f], w, &why);
         if (verdict == STORY_REFUSE) { Message(dlg, why); return; }
-        if (verdict == STORY_RISK && !StoryRisk(dlg, why)) return;
+        if (verdict == STORY_RISK && !(f == SF_HEALTH ? StoryHealthZero(dlg, why) : StoryRisk(dlg, why))) return;
         any = true;
     }
     if (!any) { Message(dlg, TR_N(L"Nothing to change: every box holds the value they already have.")); return; }
@@ -210,7 +233,7 @@ static void SetStoryValues(HWND dlg) {
              NameW(VillagerName(who), 0x19));
     if (!Confirm(dlg, ask)) return;
     if (value[SF_AGE] >= 0) *(int *)(Villager(who) + 0x2A34) = (int)(value[SF_AGE] * 20);
-    if (value[SF_HEALTH] >= 0) *Stat(who, STAT_HEALTH) = (int)value[SF_HEALTH];
+    if (value[SF_HEALTH] >= 0) StorySetHealth(Stat(who, 0), (int)value[SF_HEALTH], kStoryCauseUnknown);
     if (value[SF_HAPPY] >= 0) *Stat(who, STAT_HAPPINESS) = (int)value[SF_HAPPY];
     if (value[SF_ENERGY] >= 0) *Stat(who, STAT_ENERGY) = (int)value[SF_ENERGY];
     if (value[SF_FED] >= 0) *Stat(who, STAT_HUNGER) = 100 - (int)value[SF_FED];
@@ -247,6 +270,8 @@ static INT_PTR CALLBACK StoryProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
             if (ReviveCount) ShowRevive(dlg);
             FillStoryList(dlg);
             ShowStoryValues(dlg);
+        } else if (id == ID_ST_OWNED) {
+            ShowOwnedUpgrades(dlg);
         } else if (id == ID_ST_SET) {
             SetStoryValues(dlg);
         } else if (id == IDOK || id == IDCANCEL) {
@@ -273,12 +298,13 @@ static Template &StoryTemplate() {
     t.Item(BUTTON, push, 14, 58, 134, 16, ID_ST_SERVICES, TR_N(L"Services: Time Warp..."));
     t.Item(BUTTON, push, 152, 58, 134, 16, ID_ST_CHEATS, TR_N(L"Money and food..."));
     t.Item(BUTTON, push, 14, 78, 134, 16, ID_ST_VILLAGERS, TR_N(L"Villager Cheats..."));
+    t.Item(BUTTON, push, 152, 78, 134, 16, ID_ST_OWNED, TR_N(L"Owned Upgrades..."));
     t.Item(BUTTON, BS_GROUPBOX, 6, 112, 288, 190, -1,
            TR_N(L"Set exact values for one family member (a blank box keeps the value)"));
     t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 14, 126, 272, 78, ID_ST_LIST, L"");
     t.Item(STATIC, SS_LEFT, 14, 212, 72, 12, -1, TR_N(L"Age (years):"));
     t.Item(EDIT, number, 88, 210, 54, 14, ID_ST_AGE, L"");
-    t.Item(STATIC, SS_LEFT, 150, 212, 76, 12, -1, TR_N(L"Health (1-100):"));
+    t.Item(STATIC, SS_LEFT, 150, 212, 76, 12, -1, TR_N(L"Health (0-100):"));
     t.Item(EDIT, number, 228, 210, 54, 14, ID_ST_HEALTH, L"");
     t.Item(STATIC, SS_LEFT, 14, 230, 72, 12, -1, TR_N(L"Happiness (0-100):"));
     t.Item(EDIT, number, 88, 228, 54, 14, ID_ST_HAPPY, L"");

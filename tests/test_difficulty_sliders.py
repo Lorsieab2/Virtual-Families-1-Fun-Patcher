@@ -1,4 +1,4 @@
-"""The Difficulty Sliders (patcher/vf1_sliders.py, native/vf1fun/sliders.inc): ten rows, each off for players and ticked
+"""The Difficulty Sliders (patcher/vf1_sliders.py, native/vf1fun/sliders.inc): eleven rows, each off for players and ticked
 by Owner's Defaults, each with a 0.1x-10x number (the bank's rate 1% to 11%) in its own Settings window.
 
 Always: the rows, their numbers, the defaults and the Owner's Defaults values, clamping and rounding, the command line,
@@ -34,10 +34,12 @@ ROWS = {s["id"]: s for s in json.loads(MANIFEST.read_text(encoding="utf-8"))["se
 VCVARS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat")
 
 # The owner's numbers (2026-11-29): Prices 2x, Sickness 2x, Food eaten 2x, Career progress 1x, Salary 0.5x, Interest
-# 1%, Food gained 1x, Age timer 1x, Practice success 1x, Event and collectible frequency 1x.
+# 1%, Food gained 1x, Age timer 1x, Practice success 1x. 2026-12-03: Event and Collectible Frequency split in two, as
+# the Virtual Villagers patcher's More Frequent Island Events (4x in Owner's Defaults) and Collectible and Mushroom
+# Frequency (1x): Event Frequency 4x, Collectible Frequency 1x.
 OWNERS = {"PricesMultiplier": 2, "SicknessMultiplier": 2, "FoodEatenMultiplier": 2, "CareerProgressMultiplier": 1,
           "SalaryMultiplier": 0.5, "BankInterestRate": 1, "FoodGainMultiplier": 1, "AgeSpeedMultiplier": 1,
-          "PracticeSuccessMultiplier": 1, "EventFrequencyMultiplier": 1}
+          "PracticeSuccessMultiplier": 1, "EventFrequencyMultiplier": 4, "CollectibleFrequencyMultiplier": 1}
 KEYS = {"PricesMultiplier": ("prices_multiplier", "Prices"), "SicknessMultiplier": ("sickness_multiplier", "Sickness"),
         "FoodEatenMultiplier": ("food_eaten_multiplier", "FoodEaten"),
         "CareerProgressMultiplier": ("career_progress_multiplier", "CareerProgress"),
@@ -46,11 +48,12 @@ KEYS = {"PricesMultiplier": ("prices_multiplier", "Prices"), "SicknessMultiplier
         "FoodGainMultiplier": ("food_gain_multiplier", "FoodGain"),
         "AgeSpeedMultiplier": ("age_speed_multiplier", "AgeSpeed"),
         "PracticeSuccessMultiplier": ("skill_success_multiplier", "PracticeSuccess"),
-        "EventFrequencyMultiplier": ("event_frequency_multiplier", "EventFrequency")}
+        "EventFrequencyMultiplier": ("event_frequency_multiplier", "EventFrequency"),
+        "CollectibleFrequencyMultiplier": ("collectible_frequency_multiplier", "CollectibleFrequency")}
 
 
 # ===================================================================== the rows and the numbers
-def test_ten_rows_off_for_players_in_their_own_section():
+def test_eleven_rows_off_for_players_in_their_own_section():
     rows = [r for r in ROWS.values() if r.get("category") == "sliders"]
     assert [r["id"] for r in rows] == list(OWNERS) == [s.setting_id for s in sl.SLIDERS]
     for row in rows:
@@ -256,8 +259,8 @@ def test_the_presets(app):
 
 
 def test_the_difficulty_presets_data():
-    """Easy / Normal / Hard (the owner, 2026-12-03; the numbers are proposed, the same as the Virtual Families 2
-    patcher's): every preset gives all ten sliders a number in range; Normal is the normal game."""
+    """Easy / Normal / Hard (the owner, 2026-12-03; the numbers approved, the same as the Virtual Families 2
+    patcher's): every preset gives all eleven sliders a number in range; Normal is the normal game."""
     assert sl.PRESET_NAMES == ("Easy", "Normal", "Hard")
     for name in sl.PRESET_NAMES:
         numbers = sl.preset_numbers(name)
@@ -266,8 +269,11 @@ def test_the_difficulty_presets_data():
             assert value in sl.BY_ID[setting_id].range, (name, setting_id)
     assert sl.preset_numbers("Normal") == {s.setting_id: s.default for s in sl.SLIDERS}
     assert sl.preset_ticks("Normal") == set()
-    assert sl.preset_ticks("Easy") == sl.preset_ticks("Hard") == set(sl.BY_ID) - {"AgeSpeedMultiplier",
-                                                                                    "EventFrequencyMultiplier"}
+    assert sl.preset_ticks("Easy") == sl.preset_ticks("Hard") == set(sl.BY_ID) - {
+        "AgeSpeedMultiplier", "EventFrequencyMultiplier", "CollectibleFrequencyMultiplier"}
+    for name in sl.PRESET_NAMES:          # the owner, 2026-12-03: both new sliders at 1x, unticked, in every level
+        numbers = sl.preset_numbers(name)
+        assert numbers["EventFrequencyMultiplier"] == numbers["CollectibleFrequencyMultiplier"] == 1, name
     assert sl.preset_numbers("Easy")["PricesMultiplier"] == 0.5 and sl.preset_numbers("Hard")["PricesMultiplier"] == 2
     assert sl.preset_numbers("Easy")["BankInterestRate"] == 11 and sl.preset_numbers("Hard")["BankInterestRate"] == 5
 
@@ -339,6 +345,99 @@ def test_a_saved_number_out_of_range_is_kept_in_range(tmp_path):
     assert saved["prices_multiplier"] == 10 and saved["salary_multiplier"] == 1 and saved["interest_rate_percent"] == 1
 
 
+# ===================================================================== Event and Collectible Frequency, split in two
+def test_event_and_collectible_frequency_are_two_sliders_named_as_the_owner_asked():
+    """The owner, 2026-12-03: "0.1-10x Event Frequency" (Random Events, e-mail and pop-up) and "0.1-10x Collectible
+    Frequency" (collectibles), each its own row, Settings... window and settings.ini number."""
+    event, collectible = sl.BY_ID["EventFrequencyMultiplier"], sl.BY_ID["CollectibleFrequencyMultiplier"]
+    assert (event.name, collectible.name) == ("0.1-10x Event Frequency", "0.1-10x Collectible Frequency")
+    assert "Random Events" in event.meaning and "collectible" not in event.meaning
+    assert "collectibles" in collectible.meaning and "Random Events" not in collectible.meaning
+    assert [s.setting_id for s in sl.SLIDERS][-2:] == ["EventFrequencyMultiplier", "CollectibleFrequencyMultiplier"]
+    assert len(sl.SLIDERS) == 11 and not any("Event and Collectible" in s.name for s in sl.SLIDERS)
+    assert ROWS["EventFrequencyMultiplier"]["label"] == event.name
+    assert ROWS["CollectibleFrequencyMultiplier"]["label"] == collectible.name
+    assert ROWS["CollectibleFrequencyMultiplier"]["category"] == "sliders"
+
+
+def test_owners_defaults_ticks_event_frequency_at_four_and_collectible_frequency_at_one(app):
+    """As the Virtual Villagers patcher's Owner's Defaults: More Frequent Island Events ticked at 4x, Collectible and
+    Mushroom Frequency at 1x."""
+    assert (sl.EVENT_FREQUENCY.owners_default, sl.COLLECTIBLE_FREQUENCY.owners_default) == (4, 1)
+    app.select_default_settings()
+    app.select_owners_defaults()
+    assert app.setting_vars["EventFrequencyMultiplier"].get() and app.setting_vars["CollectibleFrequencyMultiplier"].get()
+    assert app.slider_number("event_frequency_multiplier") == 4
+    assert app.slider_number("collectible_frequency_multiplier") == 1
+    assert ROWS["EventFrequencyMultiplier"]["description"].endswith("Owner's Defaults: 4x.")
+    assert ROWS["CollectibleFrequencyMultiplier"]["description"].endswith("Owner's Defaults: 1x.")
+
+
+@pytest.mark.parametrize("name", sl.PRESET_NAMES)
+def test_every_difficulty_level_leaves_both_frequencies_at_one_and_unticked(app, name):
+    app.select_owners_defaults()                       # both ticked, Event Frequency at 4x
+    app.select_difficulty_preset(name)
+    for setting_id in ("EventFrequencyMultiplier", "CollectibleFrequencyMultiplier"):
+        assert not app.setting_vars[setting_id].get(), (name, setting_id)
+        assert app.slider_number(sl.BY_ID[setting_id].key) == 1, (name, setting_id)
+
+
+def test_a_saved_settings_file_from_before_the_split_keeps_its_number_for_both(tmp_path):
+    """A local settings file written before the split has only event_frequency_multiplier: both new sliders take it,
+    so nothing changes for that player. A file that has both keeps each its own."""
+    path = tmp_path / "local.json"
+    path.write_text(json.dumps({"difficulty_sliders": {"prices_multiplier": 2, "event_frequency_multiplier": 3.5}}))
+    saved = gui.load_slider_settings(path)
+    assert saved["event_frequency_multiplier"] == 3.5 and saved["collectible_frequency_multiplier"] == 3.5
+    gui.save_slider_settings(saved, path)                                       # saved again: both keys now
+    assert json.loads(path.read_text())["difficulty_sliders"]["collectible_frequency_multiplier"] == 3.5
+    path.write_text(json.dumps({"difficulty_sliders": {"event_frequency_multiplier": 3.5,
+                                                       "collectible_frequency_multiplier": 0.5}}))
+    saved = gui.load_slider_settings(path)
+    assert saved["event_frequency_multiplier"] == 3.5 and saved["collectible_frequency_multiplier"] == 0.5
+    path.write_text(json.dumps({"difficulty_sliders": {"prices_multiplier": 2}}))
+    assert gui.load_slider_settings(path)["collectible_frequency_multiplier"] == 1
+    path.write_text(json.dumps({"difficulty_sliders": {"event_frequency_multiplier": 50}}))  # kept in range
+    assert gui.load_slider_settings(path)["collectible_frequency_multiplier"] == 10
+
+
+def test_a_settings_ini_from_before_the_split_keeps_its_number_for_both():
+    """A modded folder's settings.ini [Sliders] with only EventFrequency= (any case): a run that names no slider
+    writes that number for CollectibleFrequency= too."""
+    old = b"[Patches]\r\nEventFrequencyMultiplier=1\r\n[Sliders]\r\nPrices=2\r\neventfrequency=2.5\r\n"
+    assert sl.read_ini_values(vp.read_ini_section(old, "Sliders"))["collectible_frequency_multiplier"] == 2.5
+    chosen = vp.slider_choices(argparse.Namespace(), old)
+    assert chosen["event_frequency_multiplier"] == chosen["collectible_frequency_multiplier"] == 2.5
+    assert sl.ini_values(chosen)["CollectibleFrequency"] == "2.5"
+    both = b"[Sliders]\r\nEventFrequency=2.5\r\nCollectibleFrequency=0.3\r\n"
+    assert vp.slider_choices(argparse.Namespace(), both)["collectible_frequency_multiplier"] == 0.3
+    given = vp.slider_choices(argparse.Namespace(collectible_frequency_multiplier=0.2), old)
+    assert given["collectible_frequency_multiplier"] == 0.2 and given["event_frequency_multiplier"] == 2.5
+
+
+def test_the_command_line_takes_each_frequency_on_its_own():
+    args = vp.build_parser().parse_args(["apply", "--output-dir", "x", "--event-frequency-multiplier", "4",
+                                         "--collectible-frequency-multiplier", "0.5"])
+    assert (args.event_frequency_multiplier, args.collectible_frequency_multiplier) == (4, 0.5)
+
+
+def test_the_dll_reads_a_settings_ini_from_before_the_split_as_before():
+    """vf1fun.dll with an old settings.ini (no CollectibleFrequencyMultiplier line in [Patches]): collectibles keep
+    the old single slider's row and number, as they did; with the line, Collectible Frequency's own."""
+    body = INC[INC.index("static unsigned CollectibleTenths() {"):INC.index("// The numbers, from settings.ini")]
+    assert 'GetPrivateProfileStringW(L"Patches", L"CollectibleFrequencyMultiplier", L"?", s, 8, SettingsPath);' in body
+    assert "if (s[0] == L'?' && s[1] == 0) return SliderTenths(L\"EventFrequencyMultiplier\", L\"EventFrequency\");" \
+        in body
+    assert 'return SliderTenths(L"CollectibleFrequencyMultiplier", L"CollectibleFrequency");' in body
+    assert "gSliderCollectibles = CollectibleTenths();" in INC
+    roll = INC[INC.index("static int __cdecl SliderCollectibleRoll"):]
+    assert roll.splitlines()[0].endswith("{ return SliderRollLow(GetRandom(n), gSliderCollectibles); }")
+    install = INC[INC.index("static void InstallSliderSites() {"):]
+    events = install[install.index("if (gSliderEvents != kSliderOne"):install.index("if (gSliderCollectibles")]
+    assert "WriteEventWaits(gSliderEvents)" in events and "SliderCollectibleRoll" not in events
+    assert "gSliderEvents" not in install[install.index("if (gSliderCollectibles"):]
+
+
 # ===================================================================== the DLL source
 SITES = ("0x490796", "0x48BE28", "0x48BE85", "0x48E7C7", "0x446E70", "0x419C8A", "0x48BDD4", "0x48F657", "0x48F060",
          "0x489E91", "0x48F600", "0x414DF9", "0x424362", "0x44530F", "0x445341", "0x445062")
@@ -366,16 +465,17 @@ def test_the_game_rand_is_called_only_where_the_game_called_it():
 
 
 def test_every_site_is_checked_before_anything_is_written():
-    body = INC[INC.index("static bool SliderRetarget("):INC.index("// The island-event timer")]
+    body = INC[INC.index("static bool SliderRetarget("):INC.index("// The Random Event timer")]
     check, write = body.split("for (int i = 0; i < n; ++i) {")
     assert "if (!SliderCallHolds(calls[i], replacement)) return false;" in check and "WriteCode" not in check
-    assert "EventWaitsHold() && SliderRetarget(c, 1, (void *)&SliderCollectibleRoll)" in INC
+    assert "if (gSliderEvents != kSliderOne && EventWaitsHold())\n        WriteEventWaits(gSliderEvents);" in INC
+    assert "SliderRetarget(c, 1, (void *)&SliderCollectibleRoll);" in INC
     assert "InstallJump(0x48F600, progress, 6, (void *)&SliderProgressDetour)" in INC
 
 
 def test_one_x_installs_nothing_and_the_numbers_are_read_only_for_ticked_rows():
     install = INC[INC.index("static void InstallSliderSites() {"):]
-    assert install.count("!= kSliderOne") == 8
+    assert install.count("!= kSliderOne") == 9
     assert 'if (!SettingOn(row, false)) return kSliderOne;' in INC
     assert 'if (SettingOn(L"BankInterestRate", false))' in INC
     for s in sl.SLIDERS:
@@ -500,7 +600,8 @@ def test_event_waits_are_divided_and_never_below_one_second():
 HARNESS = r'''
 #include "@SOURCE@"
 static unsigned *const kSl[] = { &gSliderPrices, &gSliderSickness, &gSliderFoodEaten, &gSliderCareerProgress,
-                                 &gSliderSalary, &gSliderFoodGain, &gSliderAgeSpeed, &gSliderPractice, &gSliderEvents };
+                                 &gSliderSalary, &gSliderFoodGain, &gSliderAgeSpeed, &gSliderPractice, &gSliderEvents,
+                                 &gSliderCollectibles };
 extern "C" __declspec(dllexport) void __cdecl T_Set(int which, unsigned tenths) { *kSl[which] = tenths; }
 extern "C" __declspec(dllexport) void __cdecl T_SetInterest(int rate) { gSliderInterest = rate; }
 extern "C" __declspec(dllexport) void __cdecl T_Seed(unsigned seed) { gSliderSeed = seed; }
@@ -543,7 +644,8 @@ STOCK = {  # every changed site, as the vanilla game has it
     0x48F060: "e8eb45f7ff", 0x489E91: "e85af9ffff", 0x48F600: "0fafc3014608", 0x414DF9: "e852e8feff",
     0x424361: "0584030000", 0x44530E: "05100e0000", 0x445340: "05100e0000", 0x44505C: "81804cb10100100e0000",
 }
-ORDER = ["prices", "sickness", "food_eaten", "career", "salary", "food_gain", "age", "practice", "events"]
+ORDER = ["prices", "sickness", "food_eaten", "career", "salary", "food_gain", "age", "practice", "events",
+         "collectibles"]
 
 
 def _vanilla_exe() -> Path:
@@ -642,7 +744,8 @@ def test_at_one_x_nothing_is_written(emu):
 
 
 def test_every_slider_points_its_sites_at_the_dll(emu):
-    set_sliders(emu, sickness=20, food_eaten=20, career=20, salary=5, food_gain=20, age=20, practice=20, events=20)
+    set_sliders(emu, sickness=20, food_eaten=20, career=20, salary=5, food_gain=20, age=20, practice=20, events=20,
+                collectibles=20)
     emu.export("T_Install")
     for va, code in STOCK.items():
         if va in (0x424361, 0x44530E, 0x445340, 0x44505C, 0x48F600):
@@ -664,10 +767,41 @@ def kids_emu_dll_base():
 def test_a_slider_whose_sites_were_changed_installs_nothing(emu):
     emu.write(0x48BE85, b"\xE8\x00\x00\x00\x00")         # another program owns one of Food Eaten's three sites
     emu.write(0x445062, struct.pack("<I", 1234))          # ... and one of the event waits
-    set_sliders(emu, food_eaten=20, events=20)
+    set_sliders(emu, food_eaten=20, events=20, collectibles=20)
     emu.export("T_Install")
     assert emu.read(0x48BE28, 5).hex() == STOCK[0x48BE28] and emu.read(0x48E7C7, 5).hex() == STOCK[0x48E7C7]
-    assert emu.read(0x414DF9, 5).hex() == STOCK[0x414DF9] and emu.r32(0x44530F) == 3600
+    assert emu.r32(0x44530F) == 3600 and emu.r32(0x424362) == 900      # Event Frequency: none of its waits
+    assert emu.read(0x414DF9, 5).hex() != STOCK[0x414DF9]              # Collectible Frequency has its own site
+
+
+def test_a_changed_collectible_site_leaves_the_event_waits_to_their_slider(emu):
+    emu.write(0x414DF9, b"\xE8\x00\x00\x00\x00")         # another program owns the collectible roll
+    set_sliders(emu, events=20, collectibles=20)
+    emu.export("T_Install")
+    assert emu.read(0x414DF9, 5) == b"\xE8\x00\x00\x00\x00"
+    assert [emu.r32(a) for a in (0x424362, 0x44530F, 0x445341, 0x445062)] == [450, 1800, 1800, 1800]
+
+
+# The owner, 2026-12-03: "Event and Collectible Frequency" is two sliders. Each timer follows its own slider only.
+@pytest.mark.parametrize("events, collectibles", [(20, 10), (10, 20), (40, 10), (5, 30)])
+def test_each_timer_is_scaled_by_its_own_slider(emu, events, collectibles):
+    set_sliders(emu, events=events, collectibles=collectibles)
+    emu.export("T_Install")
+    waits = [emu.r32(a) for a in (0x424362, 0x44530F, 0x445341, 0x445062)]
+    stock = [900, 3600, 3600, 3600]
+    assert waits == [max(1, (s * 10 + events // 2) // events) for s in stock]
+    roll_site = emu.read(0x414DF9, 5).hex()
+    if collectibles == 10:
+        assert roll_site == STOCK[0x414DF9]                                  # 1x: the game's own roll
+        return
+    assert roll_site != STOCK[0x414DF9]
+    emu.export("T_Seed", 3)
+    model = Model(3)
+    for r in (0, 1, 2, 3, 5, 14, 6599):
+        emu.rolls.clear()
+        emu.next_roll = r
+        got = run_between(emu, 0x414DF4, 0x414E01)
+        assert emu.rolls == [6600] and got == model.roll_low(r, collectibles), r
 
 
 def test_the_dll_numbers_are_the_models(emu):
@@ -758,7 +892,7 @@ def test_the_sickness_roll_is_reshaped_in_place(emu):
 
 
 def test_the_collectible_roll_stacks_on_the_lucky_rock(emu):
-    set_sliders(emu, events=20)
+    set_sliders(emu, collectibles=20)
     emu.export("T_Install")
     emu.write(0x414DF5, struct.pack("<I", 3300))          # the Lucky Rock's push, as ApplyLuckyRock writes it
     emu.export("T_Seed", 5)

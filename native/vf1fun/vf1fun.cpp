@@ -39,6 +39,7 @@ typedef int (__thiscall *ButtonGetWidthFn)(void *self);
 typedef void (__thiscall *AddControlFn)(void *scene, void *control);
 typedef const char *(__thiscall *GetStringFn)(void *strings, int id);
 typedef void (__thiscall *MoneyAdjustFn)(void *money, float amount, bool earned);
+typedef void (__thiscall *MoneySetFn)(void *money, float amount);
 typedef bool (__thiscall *TrayAddItemFn)(void *tray, int item, int uses);
 typedef int (__thiscall *GetUseCountFn)(void *inventory, int item);
 typedef bool (__thiscall *HandleMessageFn)(void *scene, int message, int param);
@@ -57,6 +58,7 @@ static const ButtonGetWidthFn ButtonGetWidth = (ButtonGetWidthFn)0x401440;
 static const AddControlFn AddControl = (AddControlFn)0x40C4B0;
 static const GetStringFn GetString = (GetStringFn)0x44FD90;
 static const MoneyAdjustFn MoneyAdjust = (MoneyAdjustFn)0x422740;
+static const MoneySetFn MoneySet = (MoneySetFn)0x422640;              // CMoney::Set: money = amount
 static const TrayAddItemFn TrayAddItem = (TrayAddItemFn)0x4973E0;
 static const GetUseCountFn GetUseCount = (GetUseCountFn)0x4968E0;
 static const FoodAdjustFn FoodAdjust = (FoodAdjustFn)0x4221B0;  // adds; clamps at 0 when lowering
@@ -325,6 +327,15 @@ static void AddFoodSaturating(int amount) {  // never wraps past the maximum
     FoodAdjust(Food, (int)(total - *Food));
 }
 
+// Setting money to an amount: the game's own CMoney::Set (0x422640, money = amount; the new family's start uses it),
+// never MoneyAdjust(target - money). Money is a float, so at a large balance the difference itself is rounded (its
+// step is 256 near 4,000,000,000): "Set money to 123456" from $4,000,000,000 gave $123,392. The typed amount is
+// rounded to a float once, here: exact up to 16,777,216, and the nearest float above that, as the game stores it.
+static void SetMoneyTo(double target) { MoneySet(Money, (float)target); }
+// The owner (2026-12-04): with Clamp Max Money and Food installed, a typed amount above the maximum is set to the
+// maximum (and says so) instead of being refused; without it, such an amount is refused as before.
+static bool ClampResourcesOn();  // features.inc
+
 static void RefreshCheats(HWND dlg) {
     wchar_t s[128];
     swprintf(s, 128, TR(L"Money now: $%.0f        Interest rate now: %.1f%%"), CurrentMoney(), gInterestPercent);
@@ -382,7 +393,7 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             (id == ID_FOOD0 && !Confirm(dlg, TR_N(L"Set your food to 0?"))))
             return TRUE;
         if (id == ID_MONEY0 || id == ID_ADDMAX) {
-            MoneyAdjust(Money, (id == ID_ADDMAX ? kMaxMoney : 0.f) - CurrentMoney(), false);
+            SetMoneyTo(id == ID_ADDMAX ? kMaxMoney : 0.f);
             RefreshCheats(dlg);
         } else if (id == ID_FOOD0 || id == ID_FOODMAX) {
             FoodAdjust(Food, (id == ID_FOODMAX ? kMaxFood : 0) - *Food);
@@ -397,10 +408,13 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         } else if (id == ID_SET) {
             wchar_t s[64];
             GetDlgItemTextW(dlg, ID_SET_EDIT, s, 64);
-            float target = (float)_wtof(s);
+            double target = _wtof(s);
+            bool capped = target > kMaxMoney && ClampResourcesOn();
+            if (capped) target = kMaxMoney;
             if (target < 0 || target > kMaxMoney) { Message(dlg, TR_N(L"Enter an amount from 0 to 4,000,000,000.")); break; }
-            MoneyAdjust(Money, target - CurrentMoney(), false);
+            SetMoneyTo(target);
             RefreshCheats(dlg);
+            if (capped) Message(dlg, TR_N(L"Your money was set to the maximum, $4,000,000,000 (capped at the maximum)."));
         } else if (id == ID_RATE) {
             wchar_t s[64];
             GetDlgItemTextW(dlg, ID_RATE_EDIT, s, 64);
@@ -411,10 +425,13 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         } else if (id == ID_FOOD_SET) {
             wchar_t s[64];
             GetDlgItemTextW(dlg, ID_FOOD_EDIT, s, 64);
-            long long target = _wtoi64(s);
+            long long target = _wtoi64(s);   // past the int64 range it gives the int64 maximum: still above
+            bool capped = target > kMaxFood && ClampResourcesOn();
+            if (capped) target = kMaxFood;
             if (target < 0 || target > kMaxFood) { Message(dlg, TR_N(L"Enter an amount of food from 0 to 2,147,483,647.")); break; }
             AddFoodSaturating((int)(target - *Food));
             RefreshCheats(dlg);
+            if (capped) Message(dlg, TR_N(L"Your food was set to the maximum, 2,147,483,647 (capped at the maximum)."));
         } else if (id == IDCANCEL || id == IDOK) {
             EndDialog(dlg, 0);
         }
@@ -479,7 +496,8 @@ enum { STAT_HEALTH = 0x0C, STAT_ENERGY = 0x34, STAT_HAPPINESS = 0x38, STAT_HUNGE
 static int Fed(int i) { return 100 - *Stat(i, STAT_HUNGER); }
 enum { ID_VC_LIST = 400, ID_VC_HEALTH, ID_VC_CURE, ID_VC_HAPPY, ID_VC_ENERGY, ID_VC_FED, ID_VC_ALL,
        ID_VC_HEAD, ID_VC_BODY, ID_VC_LOOKS, ID_VC_RANDOM_LOOKS, ID_VC_PROMOTE, ID_VC_CAREER,
-       ID_VC_BOARD, ID_VC_DESENS, ID_VC_LEARN, ID_VC_PSYCHO, ID_VC_RUNNING, ID_VC_AGE18, ID_VC_SKIN, ID_VC_SKIN_SET };
+       ID_VC_BOARD, ID_VC_DESENS, ID_VC_LEARN, ID_VC_PSYCHO, ID_VC_RUNNING, ID_VC_AGE18, ID_VC_SKIN, ID_VC_SKIN_SET,
+       ID_VC_SEXNOW, ID_VC_CHANGESEX, ID_VC_PRESENT, ID_VC_RESET };   // the Looks area: looks_page.inc
 static const wchar_t *ApplyVillagerUpgrade(int id, int slot);  // villager_upgrades.inc
 
 // Skin Tones (vf1skin.dll, loaded below while the SkinTones setting is on): Change Appearance's skin tone row. The
@@ -491,9 +509,10 @@ static SkinGetFn SkinGet;
 static SkinSetFn SkinSet;
 static SkinResetFn SkinReset;
 enum { SKIN_DEFAULT = 15, SKIN_RESET = -1 };
-// The choices, in the combo box's order: Game's own (the game's own skin), the ten tones light to dark, the birth tone.
+// The choices, in the combo box's order (the scale): Default/Base Game (the game's own skin), the ten tones light to
+// dark, the birth tone. Every change is free (the owner, 2026-12-04).
 static const struct { int tone; const wchar_t *label; } kSkinChoices[] = {
-    { SKIN_DEFAULT, TR_N(L"Game's own (the game's own skin)") },
+    { SKIN_DEFAULT, TR_N(L"Default/Base Game") },
     { 1, TR_N(L"S1 Porcelain") }, { 2, TR_N(L"S2 Fair") }, { 3, TR_N(L"S3 Light golden") },
     { 4, TR_N(L"S4 Light olive") }, { 5, TR_N(L"S5 Copper") }, { 6, TR_N(L"S6 Warm brown") },
     { 7, TR_N(L"S7 Medium brown") }, { 8, TR_N(L"S8 Deep brown") }, { 9, TR_N(L"S9 Dark") },
@@ -525,6 +544,10 @@ static const int AppearanceRows = 50;
 static int *Head(int i) { return (int *)(Villager(i) + 0x2A60); }
 static int *Body(int i) { return (int *)(Villager(i) + 0x2A64); }
 static void SyncTreeLook(int slot);  // family.inc
+static void LastNamesLook(int slot, int oldHead, int oldBody);  // family.inc
+static void LooksPatcherChange(int slot);  // looks_page.inc
+static void ShowLooks(HWND dlg);
+static bool LooksCommand(HWND dlg, int id);
 typedef int (__cdecl *RandomFn)(int n);
 static const RandomFn GetRandom = (RandomFn)0x403650;  // ldwGameState::GetRandom
 
@@ -592,6 +615,15 @@ static bool ConfirmVillagerCheat(HWND dlg, int id) {
     int sel = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
     int who = sel < 0 ? -1 : (int)SendMessageW(list, LB_GETITEMDATA, sel, 0);
     wchar_t text[VF1_NAME_BOX_BYTES + 300];
+    if (id == ID_VC_AGE18) {
+        // The owner (2026-12-03): Set Age to 18 always asks, for any age, naming the person and the change. With
+        // no one picked nothing is asked: the button then says to pick one villager, and changes no one.
+        if (who < 0 || who >= VillagerSlots) return true;
+        swprintf(text, VF1_NAME_BOX_BYTES + 300,
+                 WholeNameFormat(TR(L"Set %.40ls's age to 18? This changes their age from %d to 18.")),
+                 NameW((const char *)(Villager(who) + 0x2A44), 0x19), *(int *)(Villager(who) + 0x2A34) / 20);
+        return Confirm(dlg, text);
+    }
     if (who < 0) swprintf(text, VF1_NAME_BOX_BYTES + 300, TR(L"%s for EVERYONE in the house?"), action);
     else swprintf(text, VF1_NAME_BOX_BYTES + 300, WholeNameFormat(TR(L"%s for %.40ls?")), action,
                   NameW((const char *)(Villager(who) + 0x2A44), 0x19));
@@ -620,13 +652,17 @@ static INT_PTR CALLBACK VillagerCheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM
             EnableWindow(skin, FALSE);
             EnableWindow(GetDlgItem(dlg, ID_VC_SKIN_SET), FALSE);
         }
+        ShowLooks(dlg);
         return TRUE;
     }
     case WM_COMMAND: {
         int id = LOWORD(wp);
         if (id != ID_VC_LIST && HIWORD(wp) == BN_CLICKED && !ConfirmVillagerCheat(dlg, id))
             return TRUE;
+        if (LooksCommand(dlg, id))
+            return TRUE;
         if (id == ID_VC_LIST && HIWORD(wp) == LBN_SELCHANGE) {
+            ShowLooks(dlg);
             HWND list = GetDlgItem(dlg, ID_VC_LIST);
             int who = (int)SendMessageW(list, LB_GETITEMDATA, SendMessageW(list, LB_GETCURSEL, 0, 0), 0);
             if (who >= 0 && who < VillagerSlots) {
@@ -668,9 +704,12 @@ static INT_PTR CALLBACK VillagerCheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM
             for (int i = 0; i < VillagerSlots; ++i) {
                 if (!VillagerPresent(i) || (who >= 0 && who != i))
                     continue;
+                LooksPatcherChange(i);   // Original Looks: the patcher's change, not the game's
+                int oldHead = *Head(i), oldBody = *Body(i);
                 *Head(i) = id == ID_VC_LOOKS ? head : GetRandom(AppearanceRows);
                 *Body(i) = id == ID_VC_LOOKS ? body : GetRandom(AppearanceRows);
                 SyncTreeLook(i);
+                LastNamesLook(i, oldHead, oldBody);
             }
             FillVillagerList(dlg);
             if (sel > 0) SendMessageW(list, LB_SETCURSEL, sel, 0);
@@ -714,11 +753,12 @@ static INT_PTR CALLBACK VillagerCheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM
     return FALSE;
 }
 
+static void LooksTemplate(Template &t, int y);  // looks_page.inc
 static Template &VillagerCheatsTemplate() {
     static Template t;
     // Instant job promotion, Career Change, Boarding School, Systematic Desensitization, Higher Learning and
     // Psychotherapy are VF2's paid services now, on the Services page (SpecialUpgrades), not cheats.
-    t.Begin(TR_N(L"Villager Cheats"), 340, 296);
+    t.Begin(TR_N(L"Villager Cheats"), 340, 366);
     t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 10, 10, 320, 110, ID_VC_LIST, L"");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 128, 90, 18, ID_VC_HEALTH, TR_N(L"Max health"));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 105, 128, 90, 18, ID_VC_CURE, TR_N(L"Cure illnesses"));
@@ -740,8 +780,9 @@ static Template &VillagerCheatsTemplate() {
     // a drop-down list: comctl32 6 sizes the open list itself, so the control is one row high here
     t.Item(COMBOBOX, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 66, 238, 160, 14, ID_VC_SKIN, L"");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 232, 237, 94, 16, ID_VC_SKIN_SET, TR_N(L"Set skin tone"));
-    t.Item(STATIC, SS_LEFT, 10, 274, 220, 12, -1, TR_N(L"Pick Everyone to change everybody at once."));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 255, 270, 75, 16, IDOK, TR_N(L"Close"));
+    LooksTemplate(t, 268);
+    t.Item(STATIC, SS_LEFT, 10, 344, 220, 12, -1, TR_N(L"Pick Everyone to change everybody at once."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 255, 340, 75, 16, IDOK, TR_N(L"Close"));
     return t;
 }
 static void ShowVillagerCheats(HWND owner) {
@@ -1410,6 +1451,7 @@ static const wchar_t *FamilyFullText() {
 #include "outfits.inc"
 #include "store_keys.inc"
 #include "clipboard.inc"
+#include "details_names.inc"
 #include "pages.inc"
 #include "family.inc"
 #include "family_page.inc"
@@ -1419,6 +1461,7 @@ static const wchar_t *FamilyFullText() {
 #include "labels.inc"
 #include "computer.inc"
 #include "appearance_page.inc"
+#include "looks_page.inc"
 #include "services.inc"
 #include "patcher_achievements.inc"
 
@@ -1553,6 +1596,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallPetTurtleOfferFix();
         InstallOutfitPictureFix();
     }
+    if (SettingOn(L"ScrollableItemSlots", false))  // after the outfit pictures: it borrows two of their functions
+        LoadSlotsCompanion();
     if (SettingOn(L"StoreRefreshKey", true))
         InstallStoreRefreshKey();
     if (SettingOn(L"UpTo28Children", false))
@@ -1565,12 +1610,18 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         LoadReviveCompanion();
     if (SettingOn(L"SkinTones", false))       // after vf1revive.dll: it chains the same vtable slots
         LoadSkinCompanion();
+    if (SettingOn(L"OriginalLooks", true))      // after the companions it tells: it looks them up when it needs them
+        LoadLooksCompanion(L"vf1origlook.dll", "VF1OrigLook_Startup");
+    if (SettingOn(L"ChangeSexAndGender", false))
+        LoadLooksCompanion(L"vf1gender.dll", "VF1Gender_Startup");
     if (SettingOn(L"RenderUnicodeInGameFonts", false))
         LoadTextCompanion(L"vf1text.dll");
     else if (SettingOn(L"UseUnicodeFont", false))
         LoadTextCompanion(L"vf1font.dll");
     if (SettingOn(L"CopyPasteInTextBoxes", true))   // after the text DLLs: a paste follows their rules when installed
         InstallClipboard();
+    if (SettingOn(L"FullNamesOnDetailsScreen", true))   // after the text DLLs: with one installed, only the wider box
+        InstallDetailsNames();
     if (SettingOn(L"Translations", false))   // last: after the text companions
         LoadTranslationsCompanion();
 }

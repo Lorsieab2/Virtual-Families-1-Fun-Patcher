@@ -495,6 +495,7 @@ static void EnsureFolder(const char *path) { CreateDirectoryA(path, 0); }
 
 // Adds "used<TAB><last>" to the slot's file when it is not there (a new file starts with the header). Never touches a
 // file whose first line is not the header, or one that could not be read.
+static void WriteOut(int slot, const char *out, unsigned m);
 static void AddUsed(int slot, const char *lastStored) {
     ReadFileFor(slot);
     if (!FilePath[0] || (!FileGood && !FileMissing)) return;
@@ -510,6 +511,11 @@ static void AddUsed(int slot, const char *lastStored) {
     Copy(out + m, "used\t", 5); m += 5;
     Copy(out + m, u, un); m += un;
     out[m++] = '\n';
+    WriteOut(slot, out, m);
+}
+
+// The slot's file replaced by `out` (m bytes), through a temporary file moved over the old one.
+static void WriteOut(int slot, const char *out, unsigned m) {
     char data[MAX_PATH + 64], folder[MAX_PATH + 64], path[MAX_PATH + 64];
     if (!LastNamesPath(slot, path, sizeof path, data, folder)) return;
     EnsureFolder(data);
@@ -1049,6 +1055,89 @@ extern "C" __declspec(dllexport) int __cdecl VF1Last_Startup() {
     VF1Last_Status.requested = on ? 1u : 0u;
     if (!on || !PinsMatch() || !Install()) return 0;
     VF1Last_Status.installed = 1;
+    return 1;
+}
+
+// Change Sex and Gender Presentation (vf1gender.dll) tells every companion when a family member's sex changes
+// (game 1 = Virtual Families 1). A person's own rule is found by their
+// whole name, head, body AND sex, so each of their "person" lines takes the new sex: their rule keeps following them
+// (their next baby's last name included). Nothing else in the file changes; a file that is not a Last Names file, or
+// one that could not be read, is never touched. 1 done (or nothing to change), 0 refused.
+extern "C" __declspec(dllexport) int __cdecl VvfpFamilyMemberSexChanged(int game, int slot, int oldSex, int newSex) {
+    if (game != 1 || oldSex == newSex || (oldSex != 0 && oldSex != 1) || (newSex != 0 && newSex != 1)) return 0;
+    unsigned char *v = Villager(slot);
+    int save = CurrentSlot();
+    if (!v || !save) return 0;
+    static char whole[WholeCap], u[4 * WholeCap];
+    Whole((const char *)(v + VName), NameField, whole);
+    if (!whole[0] || StoredToUtf8(whole, u, sizeof u) <= 0) return 0;
+    unsigned un = Len(u);
+    int head = I32(v, VHead), body = I32(v, VBody);
+    ReadFileFor(save);
+    if (!FileGood) return 1;
+    static char out[sizeof FileBuf + 8];
+    Copy(out, FileBuf, FileLen);
+    unsigned changed = 0;
+    const char from = oldSex == 1 ? 'F' : 'M', to = newSex == 1 ? 'F' : 'M';
+    EachLine([&](const char **f, unsigned *fl, unsigned c) {
+        if (c != 6 || !FieldIs(f[0], fl[0], "person") || fl[1] != un || !Same(f[1], u, un)) return;
+        int h, b;
+        if (!ToInt(f[2], fl[2], &h) || !ToInt(f[3], fl[3], &b) || h != head || b != body) return;
+        if (fl[4] != 1 || f[4][0] != from) return;
+        out[f[4] - FileBuf] = to;
+        ++changed;
+    });
+    if (changed) WriteOut(save, out, FileLen);
+    return 1;
+}
+
+static unsigned PutInt(char *out, int v) {
+    char d[12];
+    unsigned k = 0, n = 0;
+    unsigned u = v < 0 ? 0u - (unsigned)v : (unsigned)v;
+    do { d[k++] = (char)('0' + u % 10); u /= 10; } while (u);
+    if (v < 0) out[n++] = '-';
+    while (k) out[n++] = d[--k];
+    return n;
+}
+
+// Reset to original (vf1origlook.dll) set the head and body of the family member in `slot` back (they now hold the new
+// ones; the sex is theirs now). A person's own rule is found by their whole name, head, body and sex, so each of their
+// "person" lines with the old head and body takes the new ones: their rule keeps following them. Nothing else in the
+// file changes; a file that is not a Last Names file, or one that could not be read, is never touched. 1 done (or
+// nothing to change), 0 refused.
+extern "C" __declspec(dllexport) int __cdecl VF1Last_LookChanged(int slot, int oldHead, int oldBody) {
+    unsigned char *v = Villager(slot);
+    int save = CurrentSlot();
+    if (!v || !save) return 0;
+    int head = I32(v, VHead), body = I32(v, VBody), sex = I32(v, VGender);
+    if (head == oldHead && body == oldBody) return 1;
+    static char whole[WholeCap], u[4 * WholeCap];
+    Whole((const char *)(v + VName), NameField, whole);
+    if (!whole[0] || StoredToUtf8(whole, u, sizeof u) <= 0) return 0;
+    unsigned un = Len(u);
+    ReadFileFor(save);
+    if (!FileGood) return 1;
+    static char out[sizeof FileBuf + 4096];
+    unsigned m = 0, copied = 0, changed = 0;
+    const char own = sex == 1 ? 'F' : 'M';
+    EachLine([&](const char **f, unsigned *fl, unsigned c) {
+        if (c != 6 || !FieldIs(f[0], fl[0], "person") || fl[1] != un || !Same(f[1], u, un)) return;
+        int h, b;
+        if (!ToInt(f[2], fl[2], &h) || !ToInt(f[3], fl[3], &b) || h != oldHead || b != oldBody) return;
+        if (fl[4] != 1 || f[4][0] != own || m + (unsigned)(f[2] - FileBuf) - copied + 32 > sizeof out) return;
+        unsigned at = (unsigned)(f[2] - FileBuf);
+        Copy(out + m, FileBuf + copied, at - copied); m += at - copied;
+        m += PutInt(out + m, head);
+        out[m++] = '\t';
+        m += PutInt(out + m, body);
+        copied = (unsigned)(f[3] - FileBuf) + fl[3];
+        ++changed;
+    });
+    if (!changed || m + FileLen - copied > sizeof out) return 1;
+    Copy(out + m, FileBuf + copied, FileLen - copied);
+    m += FileLen - copied;
+    WriteOut(save, out, m);
     return 1;
 }
 

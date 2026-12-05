@@ -68,12 +68,12 @@ TRANSPARENT = "transparent"             # a colour that shows nothing (the owner
 LINE_WIDTH = 2.2                        # a family line's weight unless the player says
 GAP_X = 22
 GAP_MIN, GAP_MAX = 0.0, 400.0           # the player's gap between portraits
-TEXT_ALIGNS = {"left": "Left", "centre": "Centre", "right": "Right"}
+TEXT_ALIGNS = {"left": "Left", "centre": "Center", "right": "Right"}
 # The special borders' colours: natural (rope-coloured rope, green vines and leaves, red hibiscus), the
 # flowers in a rainbow round the border, the player's own colour for each part, or the player's 2-7
 # colours by turns or blending round the border -- always shaded and outlined from each colour.
-SPECIAL_COLOUR_MODES = {"natural": "Natural", "rainbow": "Rainbow flowers", "pick": "Pick colours",
-                        "alternate": "Alternating colours", "gradient": "Gradient"}
+SPECIAL_COLOUR_MODES = {"natural": "Natural", "rainbow": "Rainbow flowers", "pick": "Pick colors",
+                        "alternate": "Alternating colors", "gradient": "Gradient"}
 SPECIAL_PARTS = {"rope": "Rope", "vine": "Vine", "leaf": "Leaves", "flower": "Flowers"}
 NATURAL = {"rope": "#c9a06a", "vine": "#5b8a35", "leaf": "#6aa83e", "flower": "#e8335a"}
 RAINBOW = ("#e53935", "#fb8c00", "#fdd835", "#43a047", "#1e88e5", "#3949ab", "#8e24aa", "#ec407a")
@@ -86,7 +86,7 @@ RAINBOW_STRENGTHS = {"bright": ("Bright", 1.0), "medium": ("Medium", 0.85), "dee
 # (at the Rainbow strength), or the special borders' 2-7 colours by turns.  Borders and marks run round
 # each outline; insides across the tree, villager by villager; family lines family by family; detail
 # lines line by line.
-COLOUR_SCHEMES = {"own": "Normal", "rainbow": "Rainbow", "alternate": "Alternating colours"}
+COLOUR_SCHEMES = {"own": "Normal", "rainbow": "Rainbow", "alternate": "Alternating colors"}
 SCHEME_PARTS = {"borders": "Portrait borders", "marks": "Special marks", "insides": "Portrait insides",
                 "details": "Detail lines", "lines": "Family lines"}
 # Natural hibiscus colours (the owner, 2026-10-09): each its petals and its darker "eye" in the middle,
@@ -95,8 +95,8 @@ SCHEME_PARTS = {"borders": "Portrait borders", "marks": "Special marks", "inside
 HIBISCUS = {"red": ("Red", "#e8335a", "#8c1030"), "pink": ("Pink", "#f48fb6", "#b0124f"),
             "yellow": ("Yellow", "#f7cf3a", "#b3122e"), "orange": ("Orange", "#f5892c", "#a3121f"),
             "white": ("White", "#f8f4ec", "#c2185b"), "purple": ("Purple", "#a86ad0", "#4a1466")}
-HIBISCUS_CHOICES = {**{k: v[0] for k, v in HIBISCUS.items()}, "alternate": "Alternating natural colours",
-                    "gradient": "Gradient natural colours"}
+HIBISCUS_CHOICES = {**{k: v[0] for k, v in HIBISCUS.items()}, "alternate": "Alternating natural colors",
+                    "gradient": "Gradient natural colors"}
 HIBISCUS_ORDER = ("red", "orange", "yellow", "white", "pink", "purple")
 
 
@@ -148,7 +148,7 @@ PICTURE_SCALE_MIN, PICTURE_SCALE_MAX = 25.0, 400.0
 # Each generation's row on the tree (the owner, 2026-10-09: "justify portraits ... top middle bottom ...
 # left right center"; then: "Line up each row"): the row across the tree, and the portraits in it, of
 # different sizes, lined up by their tops, middles or bottoms.
-ROW_ALIGNS = {"arranged": "As arranged", "left": "Left", "centre": "Centre", "right": "Right"}
+ROW_ALIGNS = {"arranged": "As arranged", "left": "Left", "centre": "Center", "right": "Right"}
 ROW_VALIGNS = {"middle": "Middles", "top": "Tops", "bottom": "Bottoms"}
 # The most portraits side by side in a generation's row before it wraps into another row (the owner,
 # 2026-10-09: "can I define a max # of portraits per row? ... want to stack portraits to make the tree more
@@ -327,7 +327,7 @@ class Family:
 
 
 # How the family lines may be coloured (vf1_line_colours): the Lines tab's "Line colours" and "Order colours by".
-LINE_MODES = {"default": "Default (the families' colours)", "auto": "Auto", "rainbow": "Rainbow", "gradient": "Gradient",
+LINE_MODES = {"default": "Default (the families' colors)", "auto": "Auto", "rainbow": "Rainbow", "gradient": "Gradient",
               "range": "Range"}
 LINE_ORDERS = {"x": "Left to right", "x_rev": "Right to left", "y": "Top to bottom", "y_rev": "Bottom to top",
                "row": "Per row", "generation": "Per generation"}
@@ -987,7 +987,7 @@ ROLES = {
     "footer": "Footer",
     "onward": "Continued on page words",
 }
-ALIGNS = {"left": "Left", "centre": "Centre", "right": "Right"}
+ALIGNS = {"left": "Left", "centre": "Center", "right": "Right"}
 # A portrait's shape and border (the owner's lists).
 PORTRAIT_SHAPES = {"rectangle": "Rectangle", "rounded_rect": "Rounded rectangle", "rect": "Square",
                    "rounded": "Rounded square", "circle": "Circle", "ellipse": "Oval",
@@ -5204,7 +5204,7 @@ def words(lay: Layout, key: str) -> str:
     return lay.edits.words.get(key) or (footer(lay) if key == "footer" else WORDS[key])
 
 
-FOOTER = ("Each unrelated family member has a colour of their own and full brothers and sisters share one; each "
+FOOTER = ("Each unrelated family member has a color of their own and full brothers and sisters share one; each "
           "couple has its own connector; a triangle joins twins and triplets.  Generation I is the founder and the "
           "one who married them; each generation's heir and the one who married them stand with their brothers and "
           "sisters.  Made by the Virtual Families 1 Patcher's Family Tree Maker from the save.")

@@ -15,6 +15,16 @@
 // The price is Roll the Dice's, $2,000 (free with Free and Guaranteed Cheats), times the Prices slider (sliders.inc).
 static void **const IslandEventList = (void **)0x502090;
 static const int kIslandEventCount = 71;
+// The game builds its event list lazily: CIslandEvents::Get (0x41B170) constructs the one CIslandEvents (0x419EE0,
+// which only allocates the 71 events and fills mEventList) on its first call and keeps it at 0x502040. Nothing calls
+// it before the first Random Event is drawn, so until then the list is all zeros: Pick an Event listed none of the
+// game's events, and the Content Filters and Every Random Event Can Happen were not applied to the first draw. Every
+// reader here calls Get first, which builds the list if it is not built yet (the game's own path, once).
+static void *const *const IslandEventsInstance = (void *const *)0x502040;
+static bool IslandEventListReady() {
+    IslandEventsGet();
+    return *IslandEventsInstance != 0;
+}
 static const FireEventFn FireEmailEvent = (FireEventFn)0x41B3A0;
 typedef int (__thiscall *EventIntFn)(void *event);
 typedef bool (__thiscall *EventBoolFn)(void *event);
@@ -62,6 +72,7 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
     case WM_INITDIALOG: {
         HWND list = GetDlgItem(dlg, ID_PE_LIST);
+        IslandEventListReady();   // the game's 71 events, even before its first Random Event
         for (int i = 1; i <= kIslandEventCount; ++i) {
             wchar_t line[200];
             EventLabel(i, line, 200);
@@ -134,7 +145,7 @@ static bool ShowPickEvent(HWND owner) {
 // the event list emptied for the one call and put back right after.
 static void FirePickedEvent(void *scene, int index) {
     if (index >= kPickMoreBase) { MePlayPicked(index - kPickMoreBase); return; }   // More Events: its own popups
-    if (index < 1 || index > kIslandEventCount || !IslandEventList[index]) return;
+    if (index < 1 || index > kIslandEventCount || !IslandEventListReady() || !IslandEventList[index]) return;
     int cost = PickAnEventCost();
     MoneyAdjust(Money, (float)-cost, false);
     void *kept[kIslandEventCount + 1];
@@ -166,7 +177,7 @@ static void FirePickedEvent(void *scene, int index) {
 // installed: game state +0x1CC == 1) and their e-mail flag 0x417FE0 (`mov al, 1; ret`). Its title (string 0x515),
 // text (0x514), award (0x417670: none) and ImpactGame (0x418430: MoneyAdjust by that award, $0) stay the game's own.
 // The executable is not changed, its vtable included: only the event's vtable pointer, in the event list the game
-// builds at start and never saves. Every address is checked first; anything unexpected leaves the event as it is.
+// builds (IslandEventListReady) and never saves. Every address is checked first; anything unexpected leaves the event as it is.
 static const unsigned SpamFunnyVtable = 0x4B4714u;
 static const int SpamFunnyIndex = 4, SpamFunnySlots = 17;
 static const int EventCanFireSlot = 0x04 / 4;
@@ -175,11 +186,11 @@ static bool gEveryEventOn, gEveryEventDone;
 
 static void ReadEveryEventCanHappen() { gEveryEventOn = SettingOn(L"EveryEventCanHappen", false); }
 
-// Once the game has built its event list (at startup and, until it is done, every frame).
+// At startup (and, until it is done, every frame), with the game's event list built first.
 static void ApplyEveryEventCanHappen() {
-    if (!gEveryEventOn || gEveryEventDone) return;
+    if (!gEveryEventOn || gEveryEventDone || !IslandEventListReady()) return;
     void *event = IslandEventList[SpamFunnyIndex];
-    if (!event) return;                         // not built yet
+    if (!event) return;                         // not the list this DLL knows
     gEveryEventDone = true;
     static const unsigned char returnFalse[] = { 0x32, 0xC0, 0xC3 };                            // xor al, al; ret
     static const unsigned char returnTrue[] = { 0xB0, 0x01, 0xC3 };                             // mov al, 1; ret

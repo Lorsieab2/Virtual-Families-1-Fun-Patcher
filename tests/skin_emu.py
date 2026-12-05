@@ -309,7 +309,7 @@ class SkinEmu(pe.Emu):
 
     def status(self) -> dict:
         names = ("magic", "version", "requested", "resolved", "installed", "entries", "sheets", "refused", "rows",
-                 "bytes", "swapped", "made", "lastLoad", "lastSave", "babies", "preferred")
+                 "bytes", "swapped", "made", "lastLoad", "lastSave", "babies", "preferred", "randomPercent")
         return dict(zip(names, struct.unpack(f"<{len(names)}I",
                                              self.u.mem_read(self.exports["VF1Skin_Status"], 4 * len(names)))))
 

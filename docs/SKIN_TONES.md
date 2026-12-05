@@ -1,7 +1,7 @@
 # Skin Tones (vf1skin.dll): design, pins and evidence (emulated, no live test)
 
 The owner's decisions (2026-11-26): ten tones, S1 Porcelain to S10 Ebony (the Virtual Villagers patcher's table and
-look), plus Game's own (the game's own skin). All bare skin is toned, and of the baby art only the held baby. One file per
+look), plus Default/Base Game (the game's own skin). All bare skin is toned, and of the baby art only the held baby. One file per
 save, never a save field. Random tones for founders, arrivals and everybody already in a family when the setting is
 first on; babies inherit by the Virtual Villagers rule. The picker is a Skin tone row in Villager Cheats > Change
 Appearance; each change is an "Appearance changed" record. The masks ship as shape-only pictures.
@@ -28,7 +28,8 @@ The owner's decisions (2026-11-28):
 
 The owner's decisions (2026-11-30), for the (PREVIEW) release:
 
-6. **VV's final look** (the Virtual Villagers patcher at b13c2a2f): the ten colours are now Porcelain `#f2cfcf`, Fair
+6. **VV's final look** (the Virtual Villagers patcher at b13c2a2f): the ten colours are now Porcelain `#f2cfcf` (`#fbe3d7`
+   with pink shadows since 2026-12-04, decision 8), Fair
    `#e1bd9c`, Light golden `#d4aa7f`, Light olive `#c19b6b`, Copper `#bf7e4e`, Warm brown `#a46d43`, Medium brown
    `#885834`, Deep brown `#69442a`, Dark `#4a2d1c`, Ebony `#2b1b12`; and **the sheen**: the lit half of each row's
    skin (a pixel's height above the row's middle, as a share of the reach above, to the power SHEEN_POWER 0.9) is
@@ -44,6 +45,40 @@ The owner's decisions (2026-11-30), for the (PREVIEW) release:
    none). `tools/vf1_skin_masks.py --soft` writes such a mask from a workbench mask's alpha. VV raised its sheet
    maker's version so patched games remake cached sheets; VF1 keeps no sheet on disk (its toned rows live in memory
    for the session), so there is nothing to remake.
+8. **Porcelain (owner, 2026-12-04, as the Virtual Villagers patcher's #910, commit 57c45ccb4):** Porcelain's lit
+   skin is `#fbe3d7`, shaded like every other tone, and its shadows take the pink of the earlier Porcelain `#f2cfcf`:
+   `SHADOW_TINT = {"Porcelain": "#f2cfcf"}` in `vf1_skin_art.py` blends the chroma and hue toward the tint's by the
+   pixel's shadow depth (0 on the lit half, 1 at the row's darkest); lightness is untouched. The DLL does the same
+   (`skin_tables.h` carries each tone's hue, a tint flag, the tint's chroma and the hue turn, from
+   `tools/vf1_skin_tables.py`).
+9. **The newest masks everywhere (owner, 2026-12-04: "Use the newest masks for everything even picture studio"):**
+   there is one mask set, `patcher/payload/SkinMasks`, and every toned picture reads it: the DLL (installed from the
+   payload), the Skin Tones preview, the house and Picture Studio people pictures (`vf1_people_pictures`). There are
+   no painted per-tone layers in VF1; every tone is made from the mask. The masks are fixed from the owner's
+   descriptions (`docs/skin-tones/fixing-masks-from-descriptions.md`).
+
+The owner's decisions (2026-12-04), the Virtual Villagers patcher's #910 (its `docs/skin-tones/tone-rules-2026-12-04.md`),
+the same in both Virtual Families patchers:
+
+10. **Eleven tones.** Default/Base Game (the game's own skin, stored as 15; it was "Game's own") is a tone like the
+    others and FIRST on the scale, then S1 Porcelain .. S10 Ebony. A RANK is a place on the scale (Default/Base Game
+    1, Porcelain 2 .. Ebony 11); the head rule and every random roll work on ranks (`vf1_skin_tones.rank` /
+    `tone_at` / `scale`, vf1skin.cpp `Rank` / `ToneAt`). Every picker lists Default/Base Game first. The stored numbers
+    never changed, so older files keep every tone (`test_an_older_file_keeps_every_tone`); a birth tone may now be 15.
+11. **Random people** (founders, married-in spouses, adopted children, visitors, Adoption and proposal candidates, the
+    family's first load): any of the eleven, or the Preferred skin tone 4 in 5 (the rest one of the other ten).
+12. **Random inheritance:** a tick and a "Chance of random skin tone" slider (1..100) in the Settings... window,
+    `settings.ini [SkinTones] RandomInheritance` (0 off). That share of babies get any of the eleven; the rest the
+    head rule; twins still copy the first (`Newborn`).
+13. **Defaults:** Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random
+    inheritance on at 50 (the owner, 2026-12-04, first at 100: "my entire village to roughly be equal across all skin tones including default"; then: "maybe for owners defaults there should be a 50:50 random:head inheritance chance.").
+14. **The red IMPORTANT line** starts the row's description: "IMPORTANT: Before patching, please check Settings
+    beside this patch's name to configure how skin tones work in-game."
+15. **Free:** every skin tone change costs nothing, Reset to birth tone included (the owner: "Changing tone gender
+    appearance is free"). Change Appearance's tone row never charged.
+16. **Records:** a Birth record's child has a `Skin tone:` line (vf1logs.dll asks `VF1Skin_Get`); "Appearance
+    changed" has Old / New skin tone; Picture Studio's From my save names every kept tone, Default/Base Game too.
+    The Virtual Villagers patcher's Family Tree and Repair record no tones, so neither does this one.
 
 ## What the player sees
 
@@ -51,11 +86,11 @@ The owner's decisions (2026-11-30), for the (PREVIEW) release:
   marriage proposal portraits (the big heads and big bodies), a Random Event's picture, the Family Tree (the dead and
   those who left too) and the menu's background family. The baby a mother carries (carrying.png cell 3) is drawn in
   the baby's own tone. Hair, eyes, lips and clothes stay the game's own.
-- Villager Cheats (with Cheat Upgrades on) > Change Appearance has a Skin tone row: Game's own (the game's own skin),
+- Villager Cheats (with Cheat Upgrades on) > Change Appearance has a Skin tone row: Default/Base Game (the game's own skin),
   S1 Porcelain ... S10 Ebony, and Reset to birth tone, for the picked villager or Everyone. Each change writes an
   "Appearance changed" record ("Old skin tone" / "New skin tone") to the Family History log when the log is on.
 - The Tools tab's Skin Tones... link (with its "?"), the Virtual Families 2 patcher's same tool, after Revive
-  Backfill: pick a save folder and a family, then a tone for each family member (Game's own, S1 Porcelain ... S10
+  Backfill: pick a save folder and a family, then a tone for each family member (Default/Base Game, S1 Porcelain ... S10
   Ebony, Reset to birth tone), then Apply. The game must be closed. It changes the one file the game uses for that
   save (the save's own, else its previous save's N+20 file that names it, else its own file of the same family:
   `AfterLoad`'s order), every entry of the chosen person, the tone bytes and the checksum only. The save folder is
@@ -68,8 +103,8 @@ The owner's decisions (2026-11-30), for the (PREVIEW) release:
 | Who | Tone | Where in the code |
 |---|---|---|
 | A family with no tones file (the patch is new, or the file was lost) | everybody in the house and every Family Tree entry of every generation: a random tone, which is also their birth tone | `AfterLoad` -> `Reconcile(true)` |
-| Founders, adopted children, spouses, visitors, Adoption and proposal candidates (real villager records in the house, so the portrait already shows the tone they arrive with) | random; with a Preferred skin tone, that tone about 4 times in 5 (the family's first load too) | `Newcomer`, `RandomTone` |
-| A baby | rolled once, at the conception (CVillager::Impregnate spawns the babies hidden in theGameState +0x1B120/24/28): 95% `(father + mother) / 2 + rand(3) - 1` held to 1..10, 5% any tone; a parent with no tone (or Game's own) counts as the other parent; twins and triplets copy the first baby | `BabiesMade` (the conception call 0x48EBB2, chained) |
+| Founders, adopted children, spouses, visitors, Adoption and proposal candidates (real villager records in the house, so the portrait already shows the tone they arrive with) | random, any of the eleven; with a Preferred skin tone, that tone about 4 times in 5 (the family's first load too) | `Newcomer`, `RandomTone` |
+| A baby | rolled once, at the conception (CVillager::Impregnate spawns the babies hidden in theGameState +0x1B120/24/28): with Random inheritance, that share any of the eleven; otherwise 95% `ToneAt((rank(father) + rank(mother)) / 2 + rand(3) - 1)` held to the scale, 5% any of the eleven; a parent with no tone yet counts as the other parent (Default/Base Game is rank 1); twins and triplets copy the first baby | `BabiesMade` (the conception call 0x48EBB2, chained), `Newborn` |
 | vf1fun's Spawn Child (a child whose two parents are the current couple) | inherited, the same rule | `CoupleTones` |
 | A copy the game makes of someone (the death behaviour's copy, Next Generation's adult heir) | theirs (one person: a change to either changes both) | `Newcomer`, `person` |
 
@@ -119,7 +154,7 @@ checks) and uses a mask only when the game's sheet file is the very file it was 
 
 `<save folder>\Virtual Families 1 Patcher Data\Skin Tones\<save file>.dat`, the Children file's header (tag
 `VF1SKIN`), up to 400 entries of 64 bytes: slot (-1 when not in the house), sex, the stored name, the tone (0 none,
-1..10, 15 Game's own), the birth tone, head and body as last seen, two Family Tree places and a person number. Written
+1..10, 15 Default/Base Game), the birth tone, head and body as last seen, two Family Tree places and a person number. Written
 after theGameState::Save of every save file (temp file, then replace), rotated with the save; after a load, the file
 naming the loaded save's FNV-1a 64 and size is used, else the backup's (slot + 20), else another save of the same
 family's; an unreadable file is renamed `.unreadable-<k>.dat`, never deleted; a file another program holds is left as
@@ -131,6 +166,15 @@ it (vf1_genealogy.sidecar_key / children_rekeys, vf1_copy_slot.slot_files, vf1_s
 
     int VF1Skin_ToneOf(int slot, int *birth);            // at the death: the tone (0 none, 1..10, 15) and *birth
     int VF1Skin_ToneGive(int slot, int tone, int birth); // after the revival, in the new slot: 1 when given
+
+## Reset to birth tone, for other helpers
+
+    int __cdecl VF1Skin_ToneReset(int slot);             // the VV name (VvfpSkinToneReset); VF1Skin_Reset the same
+
+`GetModuleHandleW(L"vf1skin.dll")` + `GetProcAddress(.., "VF1Skin_ToneReset")`: the person in villager slot `slot`
+gets their birth tone back (Default/Base Game too), every copy of them, logged as "Appearance changed" like any change,
+and free. 1 when they have it now; 0 when Skin Tones is off or suspended, the slot holds nobody, or no birth tone is
+kept. Change Appearance's "Reset to Original" (feat/change-sex-original-looks) calls it.
 
 `GetModuleHandleW(L"vf1skin.dll")` + `GetProcAddress`; with Skin Tones off both give 0 and do nothing. ToneOf with
 nothing held gives 0, and Give(slot, 0, ...) is refused: the revived villager is then a newcomer (a random tone).

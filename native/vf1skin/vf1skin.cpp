@@ -2,17 +2,19 @@
 // docs/SKIN_TONES.md is the whole design; tools/vf1_skin_sites.py proves every address used here.
 //
 // WHAT IT DOES (the owner's decisions, 2026-11-26). Every family member has a skin tone: one of ten, light to dark
-// (Porcelain ... Ebony), or Game's own (the game's own skin). All bare skin is drawn in it -- the house (walking,
+// (Porcelain ... Ebony), or Default/Base Game (the game's own skin). All bare skin is drawn in it -- the house (walking,
 // actions, sitting), the portraits (Details, Adoption, the marriage proposal: the big heads and big bodies), the event
 // pop-up's portrait, the Family Tree -- and the baby a mother carries is drawn in the baby's own tone.
 //
 // WHO GETS WHICH TONE. Founders, arrivals and everybody already in a family when the setting is first on get a random
-// tone, from this DLL's own generator (never the game's rand(), so the game's own events never shift); with the
-// patcher's Preferred skin tone (settings.ini [SkinTones] PreferredTone 1..10, the owner, 2026-11-28) about 4 in 5 of
-// them get that tone instead. A baby's tone is
+// tone of the eleven (Default/Base Game included), from this DLL's own generator (never the game's rand(), so the
+// game's own events never shift); with the patcher's Preferred skin tone (settings.ini [SkinTones] PreferredTone 1..10
+// or 15, the owner, 2026-11-28) about 4 in 5 of them get that tone instead. A baby's tone is
 // rolled ONCE, when the game makes the baby's record (at the conception: CVillager::Impregnate spawns the babies at
-// once): 95% the parents' average tone + rand(3) - 1, held to 1..10; 5% any tone (the Virtual Villagers patcher's
-// rule, the game's own head rule on the tone number). A parent with no tone counts as the other parent's; twins and
+// once): with Random inheritance on (settings.ini [SkinTones] RandomInheritance 1..100) that share of babies get any of
+// the eleven; otherwise 95% the parents' average RANK + rand(3) - 1, held to the scale; 5% any of the eleven (the
+// Virtual Villagers patcher's rule, the game's own head rule on the place on the scale: Default/Base Game first, then
+// Porcelain .. Ebony). A parent with no tone counts as the other parent's; twins and
 // triplets copy the first baby. Nothing depends on sex. A copy the game makes of someone (the death behaviour's copy,
 // Next Generation's adult heir) has their tone.
 //
@@ -22,7 +24,7 @@
 //
 //   <save folder>\Virtual Families 1 Patcher Data\Skin Tones\<save file>.dat
 //
-// One entry per person, the Virtual Villagers patcher's two bytes (value: 0 none, 1..10 the tone, 15 Game's own chosen;
+// One entry per person, the Virtual Villagers patcher's two bytes (value: 0 none, 1..10 the tone, 15 Default/Base Game;
 // birth: the tone they were born with or first given), keyed by the villager slot + sex + name (a rename follows the
 // game's CFamilyTree::ChangeName), with up to two Family Tree places (generation, place), so the tree keeps drawing the
 // dead and those who left in their tone. A file that does not validate is set aside (".unreadable-<k>.dat"), never
@@ -75,10 +77,11 @@ struct SkinStatus {
                          // (everybody given a tone), 5 moved aside, 6 shut (left as it is), 7 damaged, not moved
     unsigned lastSave;   // 0 none, 1 written, 2 nothing to write, 3 write failed, 4 shut or not movable: nothing
     unsigned babies;     // babies given a tone this session
-    unsigned preferred;  // the Preferred skin tone setting: 0 none, 1..10
+    unsigned preferred;  // the Preferred skin tone setting: 0 none, 1..10, 15 Default/Base Game
+    unsigned randomPercent;  // Random inheritance: 0 off, else the chance 1..100 (version 4)
 };
-extern "C" __declspec(dllexport) volatile SkinStatus VF1Skin_Status = { 0x4E4B5356u, 3u, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                                                                         0, 0, 0, 0, 0 };
+extern "C" __declspec(dllexport) volatile SkinStatus VF1Skin_Status = { 0x4E4B5356u, 4u, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                                                                         0, 0, 0, 0, 0, 0 };
 
 static HMODULE ThisModule;
 static wchar_t Folder[MAX_PATH];      // this DLL's folder, with the closing backslash
@@ -238,32 +241,52 @@ static unsigned Random(unsigned n) {        // xorshift32, 0..n-1
     return (unsigned)(((unsigned long long)x * n) >> 32);
 }
 
-// The patcher's "Preferred skin tone" (settings.ini [SkinTones] PreferredTone, the owner, 2026-11-28): 0 no preference,
-// else 1..10. With one, 4 in 5 randomly made family members get it and the rest one of the other nine; babies always
-// inherit (Inherit, below), whatever the preference.
-static int PreferredTone;
-enum { PREFERRED_IN = 80, PREFERRED_OF = 100 };
-
-// The Virtual Villagers patcher's rule: 80 in 100 get the preferred tone, the other 20 one of the OTHER nine (never the
-// preferred one), so exactly 4 in 5 have it.
-static int RandomTone() {
-    if (PreferredTone < 1 || PreferredTone > SKIN_TONE_COUNT) return (int)Random(SKIN_TONE_COUNT) + 1;
-    if (Random(PREFERRED_OF) < PREFERRED_IN) return PreferredTone;
-    const int tone = (int)Random(SKIN_TONE_COUNT - 1) + 1;
-    return tone >= PreferredTone ? tone + 1 : tone;
+// THE SCALE (the Virtual Villagers patcher's skin_tone_rules.h; the owner, 2026-12-04): Default/Base Game (15, the
+// game's own skin) is a tone like the others and FIRST on the scale, then Porcelain .. Ebony. A RANK is a place on it,
+// 1..SKIN_SCALE; the head rule and every random roll work on ranks. The tone numbers themselves never changed.
+enum { SKIN_SCALE = SKIN_TONE_COUNT + 1 };
+static bool IsTone(int tone) { return (tone >= 1 && tone <= SKIN_TONE_COUNT) || tone == TONE_DEFAULT; }
+static int Rank(int tone) { return tone == TONE_DEFAULT ? 1 : IsTone(tone) ? tone + 1 : 0; }
+static int ToneAt(int rank) {
+    rank = rank < 1 ? 1 : rank > SKIN_SCALE ? SKIN_SCALE : rank;
+    return rank == 1 ? TONE_DEFAULT : rank - 1;
 }
 
-// The Virtual Villagers patcher's rule (skin_tone_rules.h vvfp_skin_tone_inherit): `father`, `mother` 1..10, anything
-// else for not known.
+// The patcher's "Preferred skin tone" (settings.ini [SkinTones] PreferredTone, the owner, 2026-11-28): 0 no preference,
+// else a tone (1..10, or 15 Default/Base Game). With one, 4 in 5 randomly made family members get it and the rest one of
+// the other ten; babies always inherit (Newborn, below), whatever the preference.
+static int PreferredTone;
+enum { PREFERRED_IN = 80, PREFERRED_OF = 100 };
+// Random inheritance (settings.ini [SkinTones] RandomInheritance, the owner, 2026-12-04): 0 off, else the chance 1..100
+// that a baby gets any of the eleven instead of the head rule.
+static unsigned RandomPercent;
+
+// The Virtual Villagers patcher's vvfp_skin_tone_random: with no preference each of the eleven alike; with one, 80 in
+// 100 get it and the other 20 one of the OTHER ten (never the preferred one), so exactly 4 in 5 have it.
+static int RandomTone() {
+    const int want = Rank(PreferredTone);
+    if (!want) return ToneAt((int)Random(SKIN_SCALE) + 1);
+    if (Random(PREFERRED_OF) < PREFERRED_IN) return PreferredTone;
+    const int other = (int)Random(SKIN_SCALE - 1) + 1;
+    return ToneAt(other >= want ? other + 1 : other);
+}
+
+// The Virtual Villagers patcher's rule (skin_tone_rules.h vvfp_skin_tone_inherit, on ranks): `father`, `mother` tones,
+// anything else for not known.
 static int Inherit(int father, int mother) {
-    if (father < 1 || father > SKIN_TONE_COUNT) father = 0;
-    if (mother < 1 || mother > SKIN_TONE_COUNT) mother = 0;
-    unsigned r100 = Random(100), r3 = Random(3), rn = Random(SKIN_TONE_COUNT);
-    if (r100 < 5 || (!father && !mother)) return (int)rn + 1;
+    father = Rank(father);
+    mother = Rank(mother);
+    unsigned r100 = Random(100), r3 = Random(3), rn = Random(SKIN_SCALE);
+    if (r100 < 5 || (!father && !mother)) return ToneAt((int)rn + 1);
     if (!father) father = mother;
     if (!mother) mother = father;
-    int tone = (father + mother) / 2 + (int)r3 - 1;
-    return tone < 1 ? 1 : tone > SKIN_TONE_COUNT ? SKIN_TONE_COUNT : tone;
+    return ToneAt((father + mother) / 2 + (int)r3 - 1);
+}
+
+// vvfp_skin_tone_newborn: Random inheritance's share of babies get any of the eleven; the rest the head rule.
+static int Newborn(int father, int mother) {
+    if (RandomPercent && Random(100) < RandomPercent) return ToneAt((int)Random(SKIN_SCALE) + 1);
+    return Inherit(father, mother);
 }
 
 // ================================================================ the people
@@ -272,7 +295,7 @@ struct Entry {
     int slot;              // the villager slot while they are in the house, else -1
     int gender;            // 0 male, 1 female
     char name[26];         // the stored name (25 bytes) and a NUL
-    unsigned char tone;    // 0 none, 1..10, 15 Game's own chosen
+    unsigned char tone;    // 0 none, 1..10, 15 Default/Base Game
     unsigned char birth;   // the tone they were born with or first given (0 none)
     int head, body;        // as last seen
     int gen[2], place[2];  // their Family Tree places (generation 0: none)
@@ -379,7 +402,8 @@ static Entry *Bind(int slot, int tone, int birth, unsigned person) {
     return e;
 }
 
-static int NumericTone(const Entry *e) { return e && e->tone >= 1 && e->tone <= SKIN_TONE_COUNT ? e->tone : 0; }
+// A parent's tone for the head rule: 1..10 or 15 (Default/Base Game, rank 1); 0 when none is kept yet.
+static int NumericTone(const Entry *e) { return e && IsTone(e->tone) ? e->tone : 0; }
 
 // The current generation's two parents, when a new villager's own parents are exactly them (vf1fun's Spawn Child):
 // their tones; otherwise 0.
@@ -413,7 +437,7 @@ static Entry *Newcomer(int slot) {
         }
     }
     int a = 0, b = 0;
-    int tone = CoupleTones(v, &a, &b) ? Inherit(a, b) : RandomTone();
+    int tone = CoupleTones(v, &a, &b) ? Newborn(a, b) : RandomTone();
     return Bind(slot, tone, tone, 0);
 }
 
@@ -1000,7 +1024,9 @@ static double Percentile(unsigned pixels, unsigned q) {         // _percentile: 
 }
 
 // tone_scales and shade: every colour of the row in tone t, the row's middle skin `mid`, its reach `down` and `up`;
-// the sheen lifts the lit half (sheen_gain: SkinSheenMax on every tone); a tone keeps t.litKeep of its lit rise.
+// the sheen lifts the lit half (sheen_gain: SkinSheenMax on every tone); a tone keeps t.litKeep of its lit rise,
+// softly capped at t.litCap (LIT_CAP: t.litCap * tanh(rise / t.litCap), 0: no cap); a tinted
+// tone's shadows take the tint's chroma and hue (SHADOW_TINT: Porcelain's pink shadows, the owner, 2026-12-04).
 static void ShadeColours(const SkinTone &t, double mid, double down, double up) {
     const double upRaw = up;
     down *= SkinShading;
@@ -1017,9 +1043,18 @@ static void ShadeColours(const SkinTone &t, double mid, double down, double up) 
         double light = Min(Max(t.L + (offset < 0 ? offset * sDown : offset * sUp) + lit * SkinSheenMax, SkinFloor),
                            SkinCeil);
         if (light > t.L) light = t.L + t.litKeep * (light - t.L);    // LIT_KEEP: Ebony keeps 85% of its lit rise
+        if (light > t.L && t.litCap > 0)    // LIT_CAP: Ebony's lit rise softly capped (the owner, 2026-12-04)
+            light = t.L + t.litCap * tanh((light - t.L) / t.litCap);
         const double depth = Min(Max(-offset / Max(down, 1e-6), 0.0), 1.0);
-        c.value = ToRgb(light, t.chroma * (1 + SkinShadowChroma * depth) * (1 + SkinSheenChroma * lit), t,
-                        SkinChromaFloor * t.chroma, t.L);
+        SkinTone u = t;                     // SHADOW_TINT: the shadows blend toward the tint's chroma and hue
+        if (t.tint && depth > 0) {
+            u.chroma = t.chroma + (t.tintChroma - t.chroma) * depth;
+            const double h = t.hue + t.tintTurn * depth;
+            u.cosHue = cos(h);
+            u.sinHue = sin(h);
+        }
+        c.value = ToRgb(light, u.chroma * (1 + SkinShadowChroma * depth) * (1 + SkinSheenChroma * lit), u,
+                        SkinChromaFloor * u.chroma, t.L);
     }
 }
 
@@ -1336,7 +1371,7 @@ static void BabiesMade(const unsigned char *mother, int head, int body) {
         // a baby of this conception: a record made and hidden until the birth (a slot still reserved from an earlier
         // pregnancy holds someone in the house, or nobody)
         if (!v || slot == motherSlot || !v[SKIN_VILLAGER_NAME] || v[SKIN_VILLAGER_PRESENT]) continue;
-        if (!first) first = Inherit(f, m);           // the first baby's roll; twins and triplets copy it
+        if (!first) first = Newborn(f, m);           // the first baby's roll; twins and triplets copy it
         Bind(slot, first, first, 0);
         ++VF1Skin_Status.babies;
     }
@@ -1473,7 +1508,7 @@ static void EnsureFolders(const char *tones) {
 static bool EntryValid(const Entry &e) {
     if (e.slot < -1 || e.slot >= (int)SKIN_HOUSEHOLD_SLOTS || (e.gender != 0 && e.gender != 1) || e.name[25] != 0) return false;
     if (!((e.tone >= 1 && e.tone <= SKIN_TONE_COUNT) || e.tone == TONE_DEFAULT || e.tone == TONE_NONE)) return false;
-    if (e.birth > SKIN_TONE_COUNT) return false;
+    if (!(e.birth <= SKIN_TONE_COUNT || e.birth == TONE_DEFAULT)) return false;
     for (int k = 0; k < 2; ++k)
         if (e.gen[k] < 0 || e.gen[k] > (int)SKIN_TREE_GENERATIONS || e.place[k] < 0 || e.place[k] >= PLACES) return false;
     return true;
@@ -1718,7 +1753,7 @@ static void SetTone(Entry *e, unsigned char tone, int slot, bool logged) {
     if (event) event(LOGS_APPEARANCE, slot, ShownTone(before), ShownTone(tone));
 }
 
-// A family member's tone: *tone 1..10 or 15 (Game's own), *birth 0..10. 0 when the feature is not installed or the slot
+// A family member's tone: *tone 1..10 or 15 (Default/Base Game), *birth 0 (none), 1..10 or 15. 0 when the feature is not installed or the slot
 // holds nobody.
 extern "C" __declspec(dllexport) int __cdecl VF1Skin_Get(int slot, int *tone, int *birth) {
     if (!VF1Skin_Status.installed || Suspended) return 0;
@@ -1729,7 +1764,8 @@ extern "C" __declspec(dllexport) int __cdecl VF1Skin_Get(int slot, int *tone, in
     return 1;
 }
 
-// Change Appearance: `tone` 1..10, or 15 for Game's own (the game's own skin). An "Appearance changed" record is written
+// Change Appearance: `tone` 1..10, or 15 for Default/Base Game (the game's own skin). Free: a tone change never costs
+// anything (the owner, 2026-12-04). An "Appearance changed" record is written
 // to the Family History log (vf1logs.dll, when it is there) when the tone shown changes.
 extern "C" __declspec(dllexport) int __cdecl VF1Skin_Set(int slot, int tone) {
     if (!VF1Skin_Status.installed || Suspended || !((tone >= 1 && tone <= SKIN_TONE_COUNT) || tone == TONE_DEFAULT)) return 0;
@@ -1739,22 +1775,33 @@ extern "C" __declspec(dllexport) int __cdecl VF1Skin_Set(int slot, int tone) {
     return 1;
 }
 
-// "Reset to birth tone": the tone they were born with or first given, logged like any change. 0 when there is none.
+// "Reset to birth tone": the tone they were born with or first given (Default/Base Game too), logged like any change,
+// and free. 1 when they have it now; 0 when skin tones are off, the slot holds nobody or no birth tone is kept.
 extern "C" __declspec(dllexport) int __cdecl VF1Skin_Reset(int slot) {
     if (!VF1Skin_Status.installed || Suspended) return 0;
     Entry *e = Person(slot);
-    if (!e || e->birth < 1 || e->birth > SKIN_TONE_COUNT) return 0;
+    if (!e || !IsTone(e->birth)) return 0;
     SetTone(e, e->birth, slot, true);
     return 1;
 }
 
-// A tone's name as the menus and the log write it: "Copper", "Game's own" (15 or 0).
+// The same, under the Virtual Villagers patcher's name (its VvfpSkinToneReset), for other helpers that reset someone's
+// looks (Change Appearance's "Reset to Original"): GetModuleHandleW(L"vf1skin.dll") + GetProcAddress
+// "VF1Skin_ToneReset", int __cdecl (int slot).
+extern "C" __declspec(dllexport) int __cdecl VF1Skin_ToneReset(int slot) { return VF1Skin_Reset(slot); }
+
+// The settings this DLL read at start: the Preferred skin tone (0 none, 1..10, 15) and Random inheritance's chance (0
+// off .. 100), for the tests.
+extern "C" __declspec(dllexport) int __cdecl VF1Skin_Preferred() { return PreferredTone; }
+extern "C" __declspec(dllexport) int __cdecl VF1Skin_RandomPercent() { return (int)RandomPercent; }
+
+// A tone's name as the menus and the log write it: "Copper", "Default/Base Game" (15 or 0).
 extern "C" __declspec(dllexport) const char *__cdecl VF1Skin_ToneName(int tone) {
     return tone >= 1 && tone <= SKIN_TONE_COUNT ? SkinTones[tone].name : SkinTones[0].name;
 }
 
 // For Revive a Family Member (vf1revive.dll): the two bytes to keep in its snapshot at a death. Returns the tone (0
-// none, 1..10, 15 Game's own) and puts the birth tone in *birth; 0 and 0 when skin tones are off.
+// none, 1..10, 15 Default/Base Game) and puts the birth tone in *birth; 0 and 0 when skin tones are off.
 extern "C" __declspec(dllexport) int __cdecl VF1Skin_ToneOf(int slot, int *birth) {
     if (birth) *birth = 0;
     if (!VF1Skin_Status.installed || Suspended) return 0;
@@ -1769,9 +1816,9 @@ extern "C" __declspec(dllexport) int __cdecl VF1Skin_ToneOf(int slot, int *birth
 extern "C" __declspec(dllexport) int __cdecl VF1Skin_ToneGive(int slot, int tone, int birth) {
     if (!VF1Skin_Status.installed || Suspended || !Exists(slot)) return 0;
     if (!((tone >= 1 && tone <= SKIN_TONE_COUNT) || tone == TONE_DEFAULT || tone == TONE_NONE)) return 0;
-    if (birth < 0 || birth > SKIN_TONE_COUNT) return 0;
+    if (birth < 0 || !(birth <= SKIN_TONE_COUNT || birth == TONE_DEFAULT)) return 0;
     if (tone == TONE_NONE) return 0;                 // they had none: the revived villager is a newcomer
-    return Bind(slot, tone, birth ? birth : (tone <= SKIN_TONE_COUNT ? tone : 0), 0) != 0;
+    return Bind(slot, tone, birth ? birth : tone, 0) != 0;
 }
 
 // ================================================================ verify, plan and install
@@ -1893,7 +1940,14 @@ static int PreferredSetting() {
     wchar_t path[MAX_PATH];
     Append(path, MAX_PATH, Folder, L"settings.ini");
     const unsigned tone = GetPrivateProfileIntW(L"SkinTones", L"PreferredTone", 0, path);
-    return tone >= 1 && tone <= SKIN_TONE_COUNT ? (int)tone : 0;
+    return IsTone((int)tone) ? (int)tone : 0;
+}
+
+static unsigned RandomSetting() {
+    wchar_t path[MAX_PATH];
+    Append(path, MAX_PATH, Folder, L"settings.ini");
+    const unsigned percent = GetPrivateProfileIntW(L"SkinTones", L"RandomInheritance", 0, path);
+    return percent <= 100 ? percent : 0;
 }
 
 extern "C" __declspec(dllexport) int __cdecl VF1Skin_Startup() {
@@ -1919,6 +1973,8 @@ extern "C" __declspec(dllexport) int __cdecl VF1Skin_Startup() {
     if (!on) return 0;
     PreferredTone = PreferredSetting();
     VF1Skin_Status.preferred = (unsigned)PreferredTone;
+    RandomPercent = RandomSetting();
+    VF1Skin_Status.randomPercent = RandomPercent;
     if (!PinsMatch()) { Log("the executable could not be proved: installing nothing"); return 0; }
     HMODULE sdl = GetModuleHandleW(L"SDL2.dll");
     if (sdl) {

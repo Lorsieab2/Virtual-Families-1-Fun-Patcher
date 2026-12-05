@@ -24,12 +24,14 @@ SETTINGS = json.loads(MANIFEST.read_text(encoding="utf-8"))["settings"]
 CONTROLS = {
     "getting_started", "game_folder", "patch_manifest", "output_location", "backup_folder", "load_manifest",
     "select_all", "default_patches", "owners_defaults", "deselect_all", "enable_main", "enable_optional",
-    "patch_selection_settings", "dry_run", "enable_disable",
+    "patch_selection_settings", "patch_search", "dry_run", "enable_disable",
     "restore_backup", "check_for_updates", "back_up_saves", "restore_saves",
     "rename_family", "copy_player_slot", "game_speed", "game_mechanics", "family_tree", "picture_maker",
     "game_text", "unicode_font", "translations", "revive_backfill", "last_names", "skin_tone_preference", "how_to_use",
     "difficulty_presets",
-    "skin_tones_window", "sharp_picture_fit", "more_events_replace_percent",
+    "skin_tones_window", "sharp_picture_fit",
+    "check_logs", "repair_logs", "check_logs_automatically",
+    "more_events_replace_percent",
 }
 
 # Words a player never sees in the patcher or the game.

@@ -16,7 +16,6 @@ typedef bool (__thiscall *NextGenerationFn)(void *self, void *villager, int chil
 typedef void (__thiscall *LifeEventFn)(void *state, int id, int a, int b);
 typedef void (__thiscall *IntArgFn)(void *self, int value);
 typedef void (__thiscall *ForgetPlansFn)(void *villager, void *self);
-typedef void (__thiscall *MoneySetFn)(void *money, float amount);
 typedef bool (__thiscall *ChanceFn)(void *state, int a, int b, int c);
 typedef bool (__thiscall *ImpregnateFn)(void *villager, int one, const char *father, int head, int body, int flag);
 typedef int (__thiscall *Spawn3Fn)(void *manager, int voice, int gender, int age);
@@ -51,7 +50,6 @@ static const IntArgFn AddHappiness = (IntArgFn)0x48F9F0;                 // CVil
 static const IntArgFn AddHappinessTrend = (IntArgFn)0x48F990;            // CVillagerState (Marry: 10)
 typedef void (__thiscall *ProgressFn)(void *self, int id, int amount);
 static const ProgressFn IncrementProgress = (ProgressFn)0x413210;
-static const MoneySetFn MoneySet = (MoneySetFn)0x422640;
 static const ChanceFn ChanceOfPregnancy = (ChanceFn)0x48FC10;
 static const ImpregnateFn Impregnate = (ImpregnateFn)0x4864D0;
 static const Spawn3Fn SpawnPeep = (Spawn3Fn)0x48BC60;
@@ -104,6 +102,15 @@ static void SyncTreeLook(int slot) {
             *(int *)(p + 0x24) = *(int *)(Villager(slot) + 0x2A64);
         }
     }
+}
+
+// Last Names (vf1last.dll, when loaded) keeps a person's own rule by name, head, body and sex: after a head or body
+// change its VF1Last_LookChanged(slot, old head, old body) moves their "person" lines to the new look.
+static void LastNamesLook(int slot, int oldHead, int oldBody) {
+    HMODULE last = GetModuleHandleW(L"vf1last.dll");
+    typedef int (__cdecl *LookChangedFn)(int, int, int);
+    LookChangedFn changed = last ? (LookChangedFn)GetProcAddress(last, "VF1Last_LookChanged") : 0;
+    if (changed) changed(slot, oldHead, oldBody);
 }
 
 // ---------------------------------------------------------------- pregnancy one-shots

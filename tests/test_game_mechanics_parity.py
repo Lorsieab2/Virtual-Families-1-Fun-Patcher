@@ -82,7 +82,7 @@ def test_the_flea_market_is_the_owners_name_and_specials_is_said_once():
 def test_weather_uses_the_owners_names_and_the_codes_lengths():
     assert gm.WEATHER_NAMES == ("Normal", "Sunny", "Raining", "Stormy")
     names = find(r"^The sky has four states", gm.WEATHER)[0].text
-    for words in ("Normal (the code's sky 0: the plain sky", "Sunny (sky 1: the sun-beam effect, a grey tint with sun "
+    for words in ("Normal (the code's sky 0: the plain sky", "Sunny (sky 1: the sun-beam effect, a gray tint with sun "
                   "beams)", "Raining (sky 2: rain)", "Stormy (sky 3: rain with lightning)"):
         assert words in names, words
     lengths = find(r"^Normal lasts 900 to 2,399 game seconds", gm.WEATHER)[0].text

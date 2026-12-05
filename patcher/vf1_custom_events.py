@@ -6,8 +6,8 @@ Use.txt).  The patcher checks them and compiles every enabled one into "Virtual 
 Events.dat" in the modded game; vf1fun.dll lists them on the Upgrades menu ("Custom Events...") and plays the one
 picked as soon as the store closes, in a popup whose text scrolls (it is never cut).  As in the Virtual Villagers
 Fun Patcher's Custom Island Events, a custom event happens only when the player picks it: it is never part of the
-game's own random draw, so the 71 stock Random Events keep exactly their own odds (only the Event and Collectible
-Frequency slider changes how often those come).
+game's own random draw, so the 71 stock Random Events keep exactly their own odds (only the Event Frequency slider
+changes how often those come).
 
 Every effect is one the game's own Random Events (or the patcher's proven cheats) already make: money (Tax Audit,
 Photo Contest ...), food (School Fund-raiser, Tiny White Box, The Trainer's "set to 0"), happiness, health, energy

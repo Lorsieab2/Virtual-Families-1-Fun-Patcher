@@ -25,7 +25,7 @@
 static const unsigned kSliderOne = 10u, kSliderMinimum = 1u, kSliderMaximum = 100u;
 static unsigned gSliderPrices = 10, gSliderSickness = 10, gSliderFoodEaten = 10, gSliderCareerProgress = 10,
                 gSliderSalary = 10, gSliderFoodGain = 10, gSliderAgeSpeed = 10, gSliderPractice = 10,
-                gSliderEvents = 10;
+                gSliderEvents = 10, gSliderCollectibles = 10;
 static int gSliderInterest = 0;                 // the bank's starting rate in percent, 1..11; 0 = the game's 10%
 static unsigned gSliderSeed = 0x9E3779B9u;
 
@@ -125,8 +125,9 @@ static int __cdecl SliderPracticeRoll(int n) {
     int roll = SliderRollLow(GetRandom(n), gSliderPractice);
     return gPracticeNeverFails ? 0 : roll;
 }
-// CCollectableItem::Update's spawn roll, GetRandom(6600) < 3 (3300 with the Lucky Rock), every frame (0x414DF9).
-static int __cdecl SliderCollectibleRoll(int n) { return SliderRollLow(GetRandom(n), gSliderEvents); }
+// CCollectableItem::Update's spawn roll, GetRandom(6600) < 3 (3300 with the Lucky Rock), every frame (0x414DF9): the
+// Collectible Frequency slider (the owner, 2026-12-03: its own slider, no longer the Event Frequency slider's).
+static int __cdecl SliderCollectibleRoll(int n) { return SliderRollLow(GetRandom(n), gSliderCollectibles); }
 // AllVillagersTimeflowUpkeep's age step (0x489E91): the units the real time gave, x the Age Timer Speed slider. The
 // time used up (the bank, 0x489F0D) stays the game's, so each real second counts once.
 static void __fastcall SliderAddAge(void *age, void *, int units) {
@@ -170,7 +171,7 @@ static bool SliderRetarget(const SliderCall *calls, int n, void *replacement) {
     return true;
 }
 
-// The island-event timer: the first check 900 game seconds after a new family (0x424361 `add eax, 0x384`), then
+// The Random Event timer (the Event Frequency slider): the first check 900 game seconds after a new family (0x424361 `add eax, 0x384`), then
 // 3,600 after each (0x44530E and 0x445340 `add eax, 0xE10`; 0x44505C `add [eax+0x1B14C], 0xE10`). Each wait is
 // divided by the slider, rounded, never below 1 game second.
 struct SliderImmediate { unsigned at; unsigned stock; };
@@ -197,6 +198,18 @@ static void WriteEventWaits(unsigned tenths) {
     }
 }
 
+// Collectible Frequency's tenths (the owner, 2026-12-03: "Event and Collectible Frequency" split in two). A
+// settings.ini from before the split has no CollectibleFrequencyMultiplier line in [Patches]: the collectibles then
+// keep following the old single slider (EventFrequencyMultiplier's row and EventFrequency's number), as they did, so
+// nothing changes until the patcher writes the new line.
+static unsigned CollectibleTenths() {
+    wchar_t s[8];
+    InitSettingsPath();
+    GetPrivateProfileStringW(L"Patches", L"CollectibleFrequencyMultiplier", L"?", s, 8, SettingsPath);
+    if (s[0] == L'?' && s[1] == 0) return SliderTenths(L"EventFrequencyMultiplier", L"EventFrequency");
+    return SliderTenths(L"CollectibleFrequencyMultiplier", L"CollectibleFrequency");
+}
+
 // The numbers, from settings.ini (a row that is off is 1x; the bank's rate 0, the game's 10%).
 static void ReadDifficultySliders() {
     gSliderPrices = SliderTenths(L"PricesMultiplier", L"Prices");             // ItemPrice / TechPrice (features.inc)
@@ -209,6 +222,7 @@ static void ReadDifficultySliders() {
     gSliderPractice = SliderTenths(L"PracticeSuccessMultiplier", L"PracticeSuccess");
     gPracticeNeverFails = SettingOn(L"LearningSkillsNeverFails", false);
     gSliderEvents = SliderTenths(L"EventFrequencyMultiplier", L"EventFrequency");
+    gSliderCollectibles = CollectibleTenths();
     gSliderInterest = 0;
     if (SettingOn(L"BankInterestRate", false)) {
         int rate = GetPrivateProfileIntW(L"Sliders", L"BankInterestRate", 0, SettingsPath);
@@ -248,10 +262,11 @@ static void InstallSliderSites() {
         static const unsigned char progress[] = { 0x0F, 0xAF, 0xC3, 0x01, 0x46, 0x08 };   // imul eax, ebx; add [esi+8], eax
         InstallJump(0x48F600, progress, 6, (void *)&SliderProgressDetour);
     }
-    if (gSliderEvents != kSliderOne) {
+    if (gSliderEvents != kSliderOne && EventWaitsHold())
+        WriteEventWaits(gSliderEvents);
+    if (gSliderCollectibles != kSliderOne) {
         static const SliderCall c[] = { { 0x414DF9, 0xE8, 0x403650 } };
-        if (EventWaitsHold() && SliderRetarget(c, 1, (void *)&SliderCollectibleRoll))
-            WriteEventWaits(gSliderEvents);
+        SliderRetarget(c, 1, (void *)&SliderCollectibleRoll);
     }
 }
 

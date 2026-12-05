@@ -1096,6 +1096,46 @@ static int Revive(unsigned i, int *how) {
     return slot;
 }
 
+// ---- for Change Sex and Gender Presentation (vf1gender.dll): the family member in `slot` changed sex (game 1 = Virtual
+// Families 1). A grown-up they came back as (STATE_REVIVED in that slot, the same name and the old sex) keeps being
+// told apart as revived (RevivedGrownUp matches the sex): their snapshot takes the new sex. When they are one of the
+// current generation's parents, the snapshots of that generation recording them as a parent at the death take the new
+// sex too (CurrentGeneration matches the recorded parent's sex), so that generation's dead stay revivable. The
+// entries changed.
+extern "C" __declspec(dllexport) int __cdecl VvfpFamilyMemberSexChanged(int game, int slot, int oldSex, int newSex) {
+    const unsigned char *v = Villager(slot);
+    if (game != 1 || !v) return 0;
+    int changed = 0;
+    const char *name = (const char *)(v + REV_VILLAGER_NAME);
+    bool parent = false;
+    if (unsigned char *rec = CurrentFamily())
+        for (int which = 0; which < 2; ++which) {
+            const unsigned char *p = Peep(rec, which);
+            parent |= p[REV_PEEP_VALID] && I32(p, REV_PEEP_SLOT) == slot && NameEquals((const char *)p, name);
+        }
+    for (unsigned i = 0; parent && oldSex != newSex && i < EntryCount; ++i) {
+        unsigned char *e = Entries[i];
+        if (I32(e, E_GENERATION) != Generations()) continue;
+        bool moved = false;
+        for (unsigned off = E_PARENT1; off <= E_PARENT2; off += E_PARENT2 - E_PARENT1) {
+            unsigned char *was = e + off;
+            if (!PeepIs(was, name, oldSex)) continue;
+            W32(was, REV_PEEP_GENDER, newSex);
+            moved = true;
+        }
+        changed += moved;
+    }
+    for (unsigned i = 0; i < EntryCount; ++i) {
+        unsigned char *e = Entries[i];
+        if (I32(e, E_STATE) != STATE_REVIVED || I32(e, E_REVIVED_SLOT) != slot || I32(e, E_BIO + BIO_SEX) != oldSex
+            || !NameEquals((const char *)(v + REV_VILLAGER_NAME), (const char *)(e + E_BIO + BIO_NAME)))
+            continue;
+        W32(e, E_BIO + BIO_SEX, newSex);
+        ++changed;
+    }
+    return changed;
+}
+
 // ---- for vf1fun's Family page
 extern "C" __declspec(dllexport) int __cdecl VF1Revive_Count() { return (int)EntryCount; }
 

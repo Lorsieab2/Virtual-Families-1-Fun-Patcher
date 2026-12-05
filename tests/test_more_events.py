@@ -18,15 +18,29 @@ import vf1_more_events as me  # noqa: E402
 NATIVE = ROOT / "native" / "vf1fun"
 
 
-def test_every_event_parses_and_vf1_builds_38():
+def test_every_event_parses_and_vf1_builds_65():
     events = me.all_events()
-    assert len(events) == 40
+    assert len(events) == 67                                 # the approved 40 and More Events 2's 27 (Part A)
     assert [ev.problems for ev in events if ev.problems] == []
     vf1 = me.events_for("VF1")
-    assert len(vf1) == 38
-    assert sum(ev.more.kind == "email" for ev in vf1) == 20
+    assert len(vf1) == 65
+    assert sum(ev.more.kind == "email" for ev in vf1) == 28
     assert {ev.more.id for ev in events} - {ev.more.id for ev in vf1} == {"P16", "P17"}   # Virtual Families 2 only
-    assert len({ev.title for ev in events}) == 40
+    assert len({ev.title for ev in events}) == 67
+    assert len({ev.more.id for ev in events}) == 67
+
+
+def test_more_events_2_part_a_is_the_draft():
+    # The owner's answer of 2026-12-03: keep all 27 (19 Popups, 8 Emails), ids E21..E28 and P21..P39, both games.
+    two = [ev for ev in me.all_events() if int(ev.more.id[1:]) >= (21 if ev.more.id[0] == "E" else 21)]
+    assert sorted(ev.more.id for ev in two) == [f"E{i}" for i in range(21, 29)] + [f"P{i}" for i in range(21, 40)]
+    assert all(ev.more.games == ("VF1", "VF2") for ev in two)
+    by_id = {ev.more.id: ev for ev in two}
+    assert by_id["P23"].more.needs == ("night",) and by_id["P21"].more.needs == ("two people",)
+    assert by_id["E23"].more.who == "child 5+ or teen" and by_id["P27"].more.who == "child 5 to 10"
+    assert [x.kind for x in by_id["P38"].pages[0].choices[0].outcomes[1].effects] == ["promote", "happiness"]
+    assert by_id["E27"].pages[0].choices[1].outcomes[0].result == me.NO_EFFECT
+    assert not any("bittersweet" in ev.title for ev in two)   # the draft's "(bittersweet)" notes are not titles
 
 
 def test_the_generated_table_is_fresh():
@@ -38,7 +52,8 @@ def test_the_generated_table_is_fresh():
 
 def test_the_table_holds_the_default_chance_and_count():
     inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
-    assert "ME_COUNT = 38, ME_REPLACE_DEFAULT = 30 }" in inc
+    assert "ME_COUNT = 65, ME_REPLACE_DEFAULT = 30 }" in inc
+    assert "MX_COUNT = 3, MX_TRIP = 0, MX_MILESTONE = 1, MX_NEWS = 2, MX_TRIP_PLACES = 16" in inc
     assert "ME_REPLACE_LOW" not in inc and "ME_REPLACE_HIGH" not in inc      # no share drawn each time any more
     # the owner, 2026-12-05: "Slider, 50% in OD" -- 30 by default, 50 in Owner's Defaults, 0..100 in steps of 5
     assert (me.REPLACE_PERCENT_DEFAULT, me.REPLACE_PERCENT_OWNERS_DEFAULT) == (30, 50)
@@ -73,7 +88,7 @@ def test_every_draft_name_is_a_placeholder_and_every_text_is_marked():
     for draft in me.PLACEHOLDERS:
         assert draft not in inc
     tokens = set(re.findall(r"\{[A-Za-z]+\}", inc)) - {"{ 1, 2 }"}
-    assert tokens <= set(me.PLACEHOLDERS.values())
+    assert tokens <= set(me.PLACEHOLDERS.values()) | {"{DESTINATION}", "{SOUVENIR}"}
     strings = json.loads((ROOT / "data" / "vf1_patch_strings.json").read_text(encoding="utf-8"))["strings"]
     english = {s["english"] for s in strings}
     for ev in me.events_for("VF1"):
@@ -81,6 +96,137 @@ def test_every_draft_name_is_a_placeholder_and_every_text_is_marked():
         assert me.with_placeholders(ev.pages[0].text) in english
         for c in ev.pages[0].choices:
             assert not c.label or me.with_placeholders(c.label) in english
+
+
+# ---------------------------------------------------------------- More Events 2's mixers (Part B)
+def _english() -> set[str]:
+    strings = json.loads((ROOT / "data" / "vf1_patch_strings.json").read_text(encoding="utf-8"))["strings"]
+    return {s["english"] for s in strings}
+
+
+def test_every_mixer_line_is_in_the_patch_strings():
+    english = _english()
+    lines = me.mixer_lines()
+    assert len(lines) == 4 + 4 + 16 * 6 + 1 + 6 + 8 + 3 + 3 + 4 + 3 + 10 + 4 + 3   # every pool, every place
+    missing = [t for t in lines if me.with_placeholders(t) not in english]
+    assert missing == []
+    for glue in (me.TRIP_OFFER, me.TRIP_GO, me.TRIP_NOT_NOW, me.NEWS_EMAIL, me.NO_EFFECT):
+        assert glue in english, glue
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8")
+    for glue in (me.TRIP_OFFER, me.TRIP_GO, me.TRIP_NOT_NOW):   # the code's own words are the Python's
+        assert glue in src, glue
+    assert 'TR(L"Subject: %ls\\n\\n{name} %ls.\\n\\n%ls")' in src
+    # the printf templates are listed as formats, so a translation's plain '%' is escaped (Codex on #135)
+    strings = json.loads((ROOT / "data" / "vf1_patch_strings.json").read_text(encoding="utf-8"))["strings"]
+    fmt = {s["english"]: s["format"] for s in strings}
+    for form in (me.TRIP_OFFER, me.TRIP_GO, me.NEWS_EMAIL):
+        assert fmt[form] is True, form
+
+
+def test_the_trip_costs_are_the_owners_table():
+    for p in me.TRIP_PLACES:       # the owner's TRIP COST table (2026-12-03)
+        assert not p.souvenir.startswith(("a ", "the "))   # the closing's own "the {SOUVENIR}" takes its place
+        assert p.cost in (100, 150, 200, 250, 300, 350, 400, 500)
+    costs = {p.name: p.cost for p in me.TRIP_PLACES}
+    assert costs["the zoo"] == 100 and costs["a tropical island"] == 500 and costs["a cruise"] == 500
+    assert costs["the big city"] == 300 and costs["a castle tour"] == 350 and costs["a mountain ski resort"] == 400
+    assert sorted(costs.values()) == [100] * 4 + [150] * 3 + [200] * 3 + [250, 300, 350, 400, 500, 500]
+
+
+def test_the_trip_is_offered_only_where_the_family_can_pay():
+    assert me.trip_places_offered(99) == []                  # nothing affordable: the trip cannot happen now
+    cheap = me.trip_places_offered(100)
+    assert sorted(p.name for p in cheap) == sorted(["the zoo", "the aquarium", "a camping trip",
+                                                   "Grandma and Grandpa's farm"])
+    assert len(me.trip_places_offered(250)) == 11 and len(me.trip_places_offered(500)) == 16
+    # the Content Filters leave every place at least two activities (the lake cabin's fishing carries F25)
+    assert len(me.trip_places_offered(500, {"F25"})) == 16
+    lake = next(p for p in me.TRIP_PLACES if p.name == "a lake cabin")
+    assert len(me.lines_kept(lake.activities, {"F25"})) == 2
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    open_ = _body(src, "static bool MxPlaceOpen(")
+    assert "(float)pl.cost > CurrentMoney() - (float)gMeHeld" in open_ and "kept >= MX_TRIP_PICKED" in open_
+    assert "gEveryEventOn" not in open_                       # Every Random Event Can Happen never skips the price
+    person = _body(src, "static int MxPickPerson(int m) {")
+    assert "MxPlaceFor(p, i)" in person and "MxPlaceOpen(p)" in _body(src, "static bool MxPlaceFor(")
+    picked = _body(src, "static void MePlayPicked(")
+    assert picked.index("gMeHeld = cost;") < picked.index("MePickPerson(k)") < picked.index("gMeHeld = 0;")
+    trip = _body(src, "static int MxTrip(")
+    assert trip.index("MxTripOffer(place, person) != 0") < trip.index("CE_MONEY, -pl.cost, -pl.cost")
+    assert 'TR_N(L"(no effect)")' in trip                     # Maybe Next Year: (no effect)
+    assert "MX_TRIP_HAPPINESS, 0, CE_TARGET_EVERYONE" in trip and "MX_TRIP_ENERGY, 0, CE_TARGET_EVERYONE" in trip
+    assert "MX_TRIP_HAPPINESS = 20, MX_TRIP_ENERGY = -10" in (NATIVE / "more_events_data.inc").read_text("utf-8")
+
+
+def test_milestone_and_good_news_pick_a_line_that_fits_the_person():
+    def fitting(pool, years):
+        return [x.text for x in pool if me.fits(x, years)]
+    assert fitting(me.MILESTONE_LINES, 3) == []               # a toddler: no milestone, so never its person
+    assert fitting(me.MILESTONE_LINES, 5) == ["tied (his/her) shoes all by (himself/herself)",
+                                              "read a whole chapter book out loud",
+                                              "learned to swim without the floaties"]
+    assert len(fitting(me.MILESTONE_LINES, 12)) == 2         # 5+ and 6+
+    assert fitting(me.MILESTONE_LINES, 15) == ["got (his/her) first job interview",
+                                               "cooked the whole family dinner, start to finish"]
+    assert len(fitting(me.MILESTONE_LINES, 30)) == 2
+    assert all(not x.flag & me.MX_FLAG_WORK for x in me.NEWS_LINES if me.fits(x, 10))
+    assert all(x.flag & me.MX_FLAG_WORK for x in me.NEWS_LINES if me.fits(x, 30))
+    assert [x.text for x in me.NEWS_LINES if x.flag & me.MX_FLAG_RAISE] == ["got a raise"]
+    assert me.PROMOTE_ONE_IN == 5 and me.BITTERSWEET_ONE_IN == 4
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    fits = _body(src, "static bool MxFits(")
+    assert "l.filters & gContentFilters" in fits and "MeAge(person)" in fits
+    assert "MxPick(gMxMsLines, MX_LEN(gMxMsLines), person)" in _body(src, "static bool MxMilestone(")
+    news = _body(src, "static bool MxNews(")
+    assert "MxPick(gMxNewsLines, MX_LEN(gMxNewsLines), person)" in news
+    assert "(news.flags & MX_FLAG_RAISE) && CeRandom(MX_PROMOTE_ONE_IN) == 0" in news
+    assert "MX_WORK_MONEY_LOW, MX_WORK_MONEY_HIGH" in news
+    person = _body(src, "static int MxPickPerson(int m) {")
+    assert "MxAnyFits(gMxMsLines" in person and "MxAnyFits(gMxNewsLines" in person
+    # a signature of the news' own kind (school or office), never the other's
+    assert "(gMxNewsSignatures[i].flags & MX_FLAG_WORK) == work" in _body(src, "static int MxPickSignature(")
+    assert [x.flag for x in me.NEWS_SIGNATURES] == [0, 0, me.MX_FLAG_WORK, me.MX_FLAG_WORK]
+
+
+def test_the_mixers_join_the_roll_pick_an_event_the_log_and_the_filters():
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert "static int MoreEventCount() { return ME_COUNT + MX_COUNT; }" in src
+    natural = _body(src, "static bool MeReplaceNatural(")
+    assert "for (int k = 0; k < MoreEventCount(); ++k)" in natural and "MeKind(k) != kind" in natural
+    assert [m.kind for m in me.MIXERS] == ["popup", "popup", "email"]
+    assert "if (MeIsMixer(k)) return MxPickPerson(k - ME_COUNT);" in _body(src, "static int MePickPerson(")
+    assert "MxPlay(k - ME_COUNT, person)" in _body(src, "static void MePlay(")
+    play = _body(src, "static void MxPlay(int m, int person) {")
+    assert "if (shown) MeLog(gMixers[m].kind, gMixers[m].title, choice);" in play
+    assert "Tr(MeTitle(k))" in _body(src, "static void MeLabel(")
+    # every draw is this DLL's own random numbers
+    mixers = src[src.index("// ---- More Events 2's mixers"):src.index("static void MxPlay(int m, int person) {")]
+    assert "CeRandom(" in mixers and "rand()" not in mixers and "GetRandom" not in mixers
+    # the filtered activities: the lake cabin's fishing (F25) and the aquarium's sharks swimming (F22); ticked, never
+    # drawn (the places by the water carry F22 themselves: test_deep_water_filter_covers_every_water_line)
+    tagged = [x for p in me.TRIP_PLACES for x in p.activities if x.content]
+    assert [(x.text, x.content) for x in tagged] == [
+        ("They went fishing and caught one fish, which they named and let go.", ("F25",)),
+        ("They walked through a glass tunnel with sharks swimming overhead.", ("F22",))]
+    inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
+    assert f"0x{ce.filters_mask({'F25'}):08X}u" in inc
+    # no closing, title, opening or reaction is ever filtered out, and each pool has a line for any age (MxPick
+    # always finds one, for the youngest person too)
+    for pool in (me.TRIP_TITLES, me.TRIP_OPENINGS, me.TRIP_CLOSINGS_NICE, me.TRIP_CLOSINGS_BITTERSWEET,
+                 me.MILESTONE_OPENINGS, me.MILESTONE_REACTIONS, me.MILESTONE_CLOSINGS_NICE,
+                 me.MILESTONE_CLOSINGS_BITTERSWEET, me.NEWS_SUBJECTS, me.NEWS_SIGNATURES):
+        assert all(not (isinstance(x, me.Line) and x.content) for x in pool)
+        assert any(me.fits(x, 0) for x in pool)
+    events = (NATIVE / "events.inc").read_text(encoding="utf-8")
+    assert "k < MoreEventCount()" in events and "index - kPickMoreBase < MoreEventCount()" in events
+
+
+def test_the_mixers_on_the_game_mechanics_page():
+    import vf1_game_mechanics as gm
+    texts = [f.text for f in gm._more_events()]
+    assert any("68 more Random Events (29 Email Events, 39 Popup Events; 3 of them" in t for t in texts)
+    assert any(t.startswith("Popup Event: The Family Trip (") and "a tropical island $500" in t for t in texts)
+    assert any(t.startswith("Email Event: Good News From School / Work (") and "1 time in 5" in t for t in texts)
 
 
 def test_every_outcome_that_changes_nothing_says_no_effect():
@@ -96,6 +242,9 @@ def test_tags_are_custom_events_tags():
     assert by_id["P15"].tags() == {"F08"}                 # a sickness effect carries F08, as a custom event's
     assert by_id["P14"].tags() == {"F08"}
     assert all(not ce.note_labels(ev) for ev in by_id.values())
+    # Science Fair Ribbon's ant project: the creepy-crawlies filter keeps it out, as it does Fireflies (Codex on #135)
+    assert by_id["E24"].tags() == {"F26"}
+    assert not _native_keeps(by_id["E24"], {"F26"}) and _native_keeps(by_id["E24"], set())
 
 
 def _native_keeps(ev, ticked: set[str]) -> bool:
@@ -204,3 +353,226 @@ def test_every_added_event_counts_toward_the_event_achievements():
     assert natural.index("MeCountEvent();") < natural.index("MePlay(")
     picked = _body(src, "static void MePlayPicked(")
     assert picked.index("return;") < picked.index("MeCountEvent();") < picked.index("MePlay(")
+
+
+# ---------------------------------------------------------------- ages and deep water (fix/more-events-age-and-water)
+# The owner's age rule (the Virtual Villagers patcher's): nobody does or says what their age doesn't normally let them.
+# Under 5 years (100 age units) a child is still a baby (Virtual Families 2's diaper events; both games make a newborn
+# at 2 years), so a line where the person talks, wanders off or does something by themselves needs 5 or more.
+AGE_FIXES = {
+    "E06": "child 6+ or teen", "E15": "anyone 5+", "E22": "teen 16+", "E23": "child 5+ or teen",
+    "E24": "child 6+ or teen", "P01": "child 5+", "P02": "child 5+", "P09": "anyone 5+", "P16": "child 5+",
+    "P21": "teen or adult", "P22": "child 5+", "P23": "anyone 5+", "P26": "anyone 10+", "P30": "age 16",
+    "P31": "teen 17+", "P36": "child 5+ or teen",
+}
+BABY_AGES = (0, 40, 60, 99)   # age units: the youngest a family member can be, up to 4 years 19 units
+
+
+def _native_events() -> dict[str, tuple[int, int, int]]:
+    """more_events_data.inc gMoreEvents: id -> (ageLow, ageHigh, filters) as the DLL reads them."""
+    inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
+    rows = re.findall(r'^    \{ TR_N\(L"[^"]*"\), \d, (-?\d+), (-?\d+), 0x[0-9A-F]+u, 0x([0-9A-F]{8})u, .*// (\w\d\d)$',
+                      inc, re.M)
+    return {eid: (int(lo), int(hi), int(f, 16)) for lo, hi, f, eid in rows}
+
+
+def _native_person_fits(row, age: int) -> bool:
+    """more_events.inc MePersonFits' age test (Every Random Event Can Happen off)."""
+    low, high, _ = row
+    return (low < 0 or age >= low) and (high < 0 or age < high)
+
+
+def test_an_age_limited_event_never_picks_a_baby():
+    by_id = {ev.more.id: ev for ev in me.all_events()}
+    assert {eid: by_id[eid].more.who for eid in AGE_FIXES} == AGE_FIXES
+    native = _native_events()
+    assert len(native) == 65
+    for eid in AGE_FIXES:
+        if eid in native:   # P16 is Virtual Families 2 only
+            assert not any(_native_person_fits(native[eid], age) for age in BABY_AGES), eid
+    # a family of a baby and two adults: the baby is never the person of these, an adult may be
+    for eid in ("E15", "P09", "P21", "P23", "P26"):
+        assert not _native_person_fits(native[eid], 60) and _native_person_fits(native[eid], 30 * 20), eid
+    # the years each one needs, in age units
+    assert native["P30"][:2] == (320, 340)          # Sweet Sixteen: 16 exactly
+    assert native["E22"][:2] == (320, 380)          # The Driving Test: 16 to 18
+    assert native["P31"][:2] == (340, 380)          # Graduation Day: 17 to 18
+    assert native["P21"][:2] == (280, -1)           # Pancake Sunday: a teen or an adult cooks
+    assert native["P26"][:2] == (200, -1)           # Dance Party in the Kitchen: 10 or more do the dishes
+    assert native["E06"][:2] == (120, 380) and native["E23"][:2] == (100, 380)
+    # no event that names the person is left for anyone, a baby included, unless its words fit any age
+    any_age = {"P24"}   # The Family Photo: "(Name) is sneezing" in one of the tries
+    for ev in me.events_for("VF1"):
+        named = "(Name)" in ev.pages[0].text or any("(Name)" in c.label for c in ev.pages[0].choices)
+        if named and ev.more.who == "anyone":
+            assert ev.more.id in any_age, ev.more.id
+
+
+def test_an_age_limited_mixer_line_never_picks_a_baby():
+    # The trip names its person in its funny line, one opening and one closing: each that has them talk or do
+    # something needs 5 or more (the tent 10); the person is someone a place's funny line fits (MxPlaceFor).
+    any_age = {"A seagull stole (Name)'s sandwich and did not say sorry.",
+               "A goat at the petting zoo ate the corner of the map. They found the exit anyway.",
+               "An octopus stared at (Name) for five whole minutes. (Name) blinked first."}
+    for p in me.TRIP_PLACES:
+        assert (p.funny.who == "anyone") == (p.funny.text in any_age), p.name
+    road = next(p for p in me.TRIP_PLACES if p.name == "a road trip")
+    assert road.funny.text.startswith("(Name) asked \"are we there yet?\"") and road.funny.who == "anyone 5+"
+    for years in (0, 2, 4):
+        offered = me.trip_places_offered(500, age_years=years)
+        assert sorted(p.name for p in offered) == ["the aquarium", "the beach", "the zoo"], years
+        assert all(me.fits(x, years) == ("(Name)" not in me._texts([x])[0] or x == me.TRIP_CLOSINGS_BITTERSWEET[2])
+                   for x in me.TRIP_OPENINGS + me.TRIP_CLOSINGS_BITTERSWEET)
+    assert len(me.trip_places_offered(500, age_years=5)) == 15 and len(me.trip_places_offered(500, age_years=10)) == 16
+    # the generated table holds each funny line's ages: "are we there yet?" needs 100 age units (5 years)
+    inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
+    assert re.search(r'are we there yet\?\\" forty-one times\. Someone counted\."\), 100, -1, ', inc)
+    assert re.search(r'put the tent up backwards\. It still worked\."\), 200, -1, ', inc)
+    # and the DLL picks so: the person, the place, the opening and the closing all by the person's age
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    place_for = _body(src, "static bool MxPlaceFor(")
+    assert "MxPlaceOpen(p) && (MxFits(gMxTripPlaces[p].funny, person) || gEveryEventOn)" in place_for
+    person = _body(src, "static int MxPickPerson(int m) {")
+    assert "any = MxPlaceFor(p, i);" in person and person.index("MeAtHome(i)") < person.index("MxPlaceFor(p, i)")
+    trip = _body(src, "static int MxTrip(")
+    assert "MxPickPlace(person)" in trip and "MxPick(gMxTripOpenings, MX_LEN(gMxTripOpenings), person)" in trip
+    assert "MX_LEN(gMxTripBitter), person)" in trip
+    assert "MxPlaceFor(p, person)" in _body(src, "static int MxPickPlace(")
+    assert "MxPick(bitter, bitterCount, person)" in _body(src, "static const MxLine &MxClosing(")
+
+
+WATER = re.compile(r"(?i)\b(lake|sea|ocean|swim\w*|swam|snorkel\w*|boat|canoe|cruise|ship|wave pool|lazy river|"
+                   r"water park|beach|waves|floaties)\b")
+
+
+def test_deep_water_filter_covers_every_water_line():
+    # Content Filter F22 (Deep water and drowning) covers every event and mixer line about swimming, the sea, a lake,
+    # boats or canoes: an event by its own tag, a pool line by its own, a trip's place by the place's.
+    for ev in me.all_events():
+        page = ev.pages[0]
+        words = " ".join([page.text] + [c.label for c in page.choices] + [o.result for c in page.choices
+                                                                          for o in c.outcomes])
+        assert bool(WATER.search(words)) == ("F22" in ev.content), ev.title
+    assert [ev.more.id for ev in me.all_events() if "F22" in ev.content] == ["E13"]   # the lake and the canoe
+    for p in me.TRIP_PLACES:
+        place_words = " ".join([p.name, p.funny.text, p.souvenir] + [a.text for a in p.activities])
+        if "F22" in p.content:
+            assert WATER.search(place_words), p.name
+            continue
+        for x in p.activities + (p.funny,):
+            assert bool(WATER.search(x.text)) == ("F22" in x.content), x.text
+    assert sorted(p.name for p in me.TRIP_PLACES if "F22" in p.content) == [
+        "a cruise", "a lake cabin", "a tropical island", "a water park", "the beach"]
+    for pool in (me.TRIP_OPENINGS, me.TRIP_CLOSINGS_NICE, me.TRIP_CLOSINGS_BITTERSWEET, me.MILESTONE_LINES,
+                 me.MILESTONE_REACTIONS, me.NEWS_LINES):
+        for x in pool:
+            text = me._texts([x])[0]
+            assert bool(WATER.search(text)) == (isinstance(x, me.Line) and "F22" in x.content), text
+
+
+def test_deep_water_tagged_events_and_lines_are_filtered():
+    by_id = {ev.more.id: ev for ev in me.all_events()}
+    assert by_id["E13"].tags() == {"F22"}
+    assert not _native_keeps(by_id["E13"], {"F22"}) and _native_keeps(by_id["E13"], set())
+    f22 = ce.filters_mask({"F22"})
+    assert _native_events()["E13"][2] == f22                          # the DLL's table holds the tag
+    # a ticked F22 leaves out the five places by the water, and the swimming milestone
+    offered = {p.name for p in me.trip_places_offered(500, {"F22"})}
+    assert len(offered) == 11 and not offered & {"a cruise", "a lake cabin", "a tropical island", "a water park",
+                                                 "the beach"}
+    aquarium = next(p for p in me.TRIP_PLACES if p.name == "the aquarium")
+    assert len(me.lines_kept(aquarium.activities, {"F22"})) == 2 and "the aquarium" in offered
+    assert [x.text for x in me.lines_kept(me.MILESTONE_LINES, {"F22"}) if me.fits(x, 7)] == [
+        "tied (his/her) shoes all by (himself/herself)", "read a whole chapter book out loud",
+        "wrote (his/her) first poem (it rhymes \"cat\" with \"cat\")"]
+    inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
+    assert len(re.findall(rf"^    \{{ TR_N\(L\"[^\"]*\"\), \d+, 0x{f22:08X}u, ", inc, re.M)) == 5
+    assert re.search(rf'learned to swim without the floaties"\), 100, 280, 0x{f22:08X}u, ', inc)
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    open_ = _body(src, "static bool MxPlaceOpen(")
+    assert "if (pl.filters & gContentFilters) return false;" in open_
+
+
+# ---------------------------------------------------------------- what the words take for granted (fix/more-events-needs-child)
+# An event whose words take a child, a job or a spouse of its person for granted needs them (Every Random Event Can
+# Happen skips these, as it skips the ages); one whose choice or outcome takes money needs the family to have it.
+PERSON_NEEDS = {
+    "E21": ("their child 5+",),                  # The Handmade Card: "a card your child made you at school"
+    "E26": ("a job",),                           # Employee of the Month: "the wall by the break room"
+    "E27": ("a job",),                           # Retirement Party at Work: "She trained half the office, including you"
+    "E28": ("a job",),                           # A Thank-You From a Customer: "I told your manager"
+    "P38": ("a job", "their child 5+"),          # The Big Presentation: "at work tomorrow ... The kids can now give it too"
+    "P33": ("two people", "a spouse at home"),   # Anniversary Dinner: "It's an anniversary!"
+}
+TAKEN_FOR_GRANTED = {
+    "their child 5+": re.compile(r"(?i)\byour child\b|\bthe kids\b"),
+    "a job": re.compile(r"(?i)\bat work\b|\byour manager\b|\bthe office\b|\bbreak room\b"),
+    "a spouse at home": re.compile(r"(?i)\banniversary\b"),
+}
+
+
+def _native_needs() -> dict[str, int]:
+    inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
+    rows = re.findall(r'^    \{ TR_N\(L"[^"]*"\), \d, -?\d+, -?\d+, 0x([0-9A-F]+)u, .*// (\w\d\d)$', inc, re.M)
+    return {eid: int(mask, 16) for mask, eid in rows}
+
+
+def test_an_event_needs_what_its_words_take_for_granted():
+    by_id = {ev.more.id: ev for ev in me.all_events()}
+    assert {eid: by_id[eid].more.needs for eid in PERSON_NEEDS} == PERSON_NEEDS
+    for ev in me.all_events():
+        page = ev.pages[0]
+        words = " ".join([ev.title, page.text] + [c.label for c in page.choices])
+        for need, pattern in TAKEN_FOR_GRANTED.items():
+            assert bool(pattern.search(words)) == (need in ev.more.needs), (ev.more.id, need)
+    native = _native_needs()
+    for eid, needs in PERSON_NEEDS.items():
+        for need in needs:
+            assert native[eid] >> me.NEEDS[need] & 1, (eid, need)
+    assert not any(native[eid] >> 7 for eid in native if eid not in PERSON_NEEDS)
+    # the DLL: the person's own needs after the ages (and skipped with Every Random Event Can Happen)
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert "enum { ME_NEED_CHILD = 7, ME_NEED_JOB = 8, ME_NEED_SPOUSE = 9 };" in src
+    assert [me.NEEDS[n] for n in ("their child 5+", "a job", "a spouse at home")] == [7, 8, 9]
+    fits = _body(src, "static bool MePersonFits(")
+    skip, age = fits.index("if (gEveryEventOn) return true;"), fits.index("MeAge(i)")
+    for check in ("(e.needs & (1u << ME_NEED_JOB)) && !HasCareer(i)",
+                  "(e.needs & (1u << ME_NEED_CHILD)) && !MeHasOwnChild(i)",
+                  "(e.needs & (1u << ME_NEED_SPOUSE)) && !MeMarriedAtHome(i)"):
+        assert skip < age < fits.index(check), check
+    child = _body(src, "static bool MeHasOwnChild(")
+    assert "age >= 100 && age < 380 && MeChildOf(c, p)" in child and "MeAtHome(c)" in child
+    of = _body(src, "static bool MeChildOf(")
+    assert "MeSameName(child + 0x2A68, name) || MeSameName(child + 0x2A82, name)" in of   # either parent's name
+    assert '"Joey"' in of and "child + 0x2A9C" in of and "MeSameName(child + 0x2A82, Villager(other) + 0x2A44)" in of
+    # an adopted child has no parent names: the current Family Tree record lists it under the couple
+    assert of.index("if (MeInParentsRecord(c, p)) return true;") < of.index('"Joey"')
+    record = _body(src, "static bool MeInParentsRecord(")
+    assert "p != FounderSlot() && p != SpouseSlot()" in record and "r + 0x1B8 + k * 0xD8" in record
+    assert "peep[0x1A] && *(const int *)(peep + 0x28) == c" in record
+    married = _body(src, "static bool MeMarriedAtHome(")
+    assert "(i == a || i == b) && MeAtHome(a) && MeAtHome(b)" in married
+
+
+def test_work_news_needs_a_job():
+    work = [x.text for x in me.NEWS_LINES if x.flag & me.MX_FLAG_WORK]
+    assert len(work) == 5
+    assert [x.text for x in me.NEWS_LINES if me.fits(x, 30, job=False)] == []      # an adult with no job: no news
+    assert [x.text for x in me.NEWS_LINES if me.fits(x, 30)] == work
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    fits = _body(src, "static bool MxFits(")
+    assert fits.index("if (person < 0) return true;") < \
+        fits.index("if ((l.flags & MX_FLAG_WORK) && !HasCareer(person)) return false;")
+
+
+def test_an_event_that_takes_money_needs_the_family_to_have_it():
+    by_id = {ev.more.id: ev for ev in me.all_events()}
+    costs = {eid: me.money_needed(ev) for eid, ev in by_id.items() if me.money_needed(ev)}
+    assert costs == {"P01": 15, "P20": 20, "P27": 1, "P33": 40, "P36": 10}
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    cost = _body(src, "static int MeCost(")
+    assert "f.code == CE_MONEY && -least > cost" in cost
+    needs = _body(src, "static bool MeNeedsHold(")
+    assert needs.index("(float)cost > CurrentMoney() - (float)gMeHeld") < needs.index("if (gEveryEventOn)")
+    picked = _body(src, "static void MePlayPicked(")
+    assert picked.index("gMeHeld = cost;") < picked.index("MePickPerson(k)")

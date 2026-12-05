@@ -304,6 +304,25 @@ extern "C" __declspec(dllexport) int __cdecl VF1Kids_Revived(int oldSlot, int ge
     return 0;
 }
 
+// Change Sex and Gender Presentation (vf1gender.dll) changed the sex of the family member in `slot` (game 1 = Virtual
+// Families 1): an extra child of that slot and name keeps their entry with the new sex (an entry is matched by slot,
+// sex and name, so without this the child would count as gone). The number of entries changed.
+extern "C" __declspec(dllexport) int __cdecl VvfpFamilyMemberSexChanged(int game, int slot, int oldSex, int newSex) {
+    if (game != 1) return 0;
+    const unsigned char *v = Villager(slot);
+    if (!v) return 0;
+    const char *name = (const char *)(v + KIDS_VILLAGER_NAME);
+    int changed = 0;
+    for (unsigned i = 0; i < ExtraCount; ++i) {
+        Extra &e = Extras[i];
+        if (e.slot != slot || e.gender != oldSex || e.state != STATE_ALIVE) continue;
+        if (!NameEquals(name, e.name) && !(e.previous[0] && NameEquals(name, e.previous))) continue;
+        e.gender = newSex;
+        ++changed;
+    }
+    return changed;
+}
+
 // ================================================================ hooks: the Family Tree
 static int __fastcall EmptyOffspringSlots(void *, void *) {
     Sweep();
