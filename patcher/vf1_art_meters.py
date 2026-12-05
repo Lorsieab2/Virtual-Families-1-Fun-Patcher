@@ -364,7 +364,7 @@ def _unused_arts() -> list[Art]:
             (ga.whole("StatusBarSliceB.png"),), False, USAGE[0x38][1]),
         Art("meters/unused/status-slice-red", f"{CAT}/Unused bar pieces", "Red status bar slice",
             (ga.whole("StatusBarSliceR.png"),), False, USAGE[0x39][1]),
-        Art("meters/unused/load-colour", f"{CAT}/Unused bar pieces", "Loading bar colour slice",
+        Art("meters/unused/load-colour", f"{CAT}/Unused bar pieces", "Loading bar color slice",
             (ga.whole("LoadColor.png"),), False, USAGE[0x3A][1]),
     ]
 

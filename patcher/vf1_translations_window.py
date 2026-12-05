@@ -43,7 +43,7 @@ HELP = (
         "every English line of the game, and opens it in the built-in editor: "
         "the English on the left, your translation on the right, search, \"show untranslated only\", how much "
         "is done, and a preview in the game's own font that warns when a line is too long. Placeholders such "
-        "as %d and {name} must stay; the editor shows them in colour and says when one is missing. It "
+        "as %d and {name} must stay; the editor shows them in color and says when one is missing. It "
         "saves by itself. The file is plain UTF-8 text, so Notepad or a spreadsheet (as tab-separated text) "
         "work too.",
         "People: in a line the game fills with a name, {he/she} is the person's sex; write it in your "

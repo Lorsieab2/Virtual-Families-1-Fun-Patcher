@@ -732,7 +732,7 @@ class CanvasTools:
                             variable=self.box_flags[name],
                             command=lambda n=name: self._set_obj(**{n: bool(self.box_flags[n].get())})
                             ).pack(side="left", padx=(0, 6))
-        ttk.Label(t, text="Text colour:").grid(row=5, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        ttk.Label(t, text="Text color:").grid(row=5, column=0, columnspan=2, sticky="w", pady=(4, 0))
         self.box_colour = self.ColourField(t, ft.INK, lambda c: self._set_obj(colour=c or ft.INK), allow_default=False)
         self.box_colour.grid(row=6, column=0, columnspan=4, sticky="w")
         ttk.Label(t, text="Align:").grid(row=7, column=0, sticky="w", pady=(4, 0))
@@ -1073,7 +1073,7 @@ class CanvasTools:
                                            ("strike", "Strikethrough"))):
             ttk.Checkbutton(frame, text=words, variable=self.role_flags[name], command=self._set_role
                             ).grid(row=3 + k // 2, column=k % 2, sticky="w")
-        ttk.Label(frame, text="Colour:").grid(row=5, column=0, columnspan=2, sticky="w",
+        ttk.Label(frame, text="Color:").grid(row=5, column=0, columnspan=2, sticky="w",
                                                                          pady=(4, 0))
         self.role_colour = self.ColourField(frame, "", lambda _c: self._set_role())
         self.role_colour.grid(row=6, column=0, columnspan=2, sticky="w")

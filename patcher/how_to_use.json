@@ -347,7 +347,7 @@
       "guide": [
         "Draws all of the game's text in a font you choose instead of the game's own letters, in any language.",
         "Pick the font with Unicode Font... on the Tools tab: any installed font or a font file. Segoe UI if you pick none.",
-        "Each of the game's text sizes keeps its height and colour, and is sized so a line is as wide as before, so screens still fit.",
+        "Each of the game's text sizes keeps its height and color, and is sized so a line is as wide as before, so screens still fit.",
         "It cannot be on with Render Unicode with In-Game Fonts: ticking one unticks the other. Typing and names work the same with either.",
         "With it off, or in the original game, the save still works, but an accented letter shows as two or three odd letters.",
         "Off by default, and Owner's Defaults leaves it off (it ticks Render Unicode with In-Game Fonts). Not yet tested in a running game."
@@ -804,7 +804,7 @@
       "guide": [
         "Draws a family's tree from its save: every generation's parents and children, with each face from the game.",
         "Click Family Tree Maker..., choose the save folder and the family, then Open. Pick the game folder too, or each face shows a letter.",
-        "Click a portrait to edit its words, shape, colour and marks. Save keeps your tree for next time; Export as Picture saves a PNG or JPG.",
+        "Click a portrait to edit its words, shape, color and marks. Save keeps your tree for next time; Export as Picture saves a PNG or JPG.",
         "Family Member Info's Relationships list shows every relative of one kind (cousins, in-laws...), the dead marked; click a name to select them.",
         "Labels under each portrait (each can be unticked): Husband 1 or Wife 2, Remarried, Divorced, Deceased, Adopted, the Random Event, the career.",
         "With the Family History Log patch on, the tree shows what the save forgets: lost spouses, twins, causes of death. Without it, it says what is not known.",
@@ -829,7 +829,7 @@
       "section": "Tools",
       "title": "Game Text",
       "guide": [
-        "Type anything and see it drawn exactly as the game draws its text, in any of the game's fonts, in any colour.",
+        "Type anything and see it drawn exactly as the game draws its text, in any of the game's fonts, in any color.",
         "Pick accents and any other character from the list: search by name, like \"e acute\", or by code, like U+00E9.",
         "Each character says if the font has it, if the patcher made it in the font's style, or if Windows draws it. (patcher-made) letters show in the game too.",
         "Fonts marked unused are in the game folder but never shown by the game; their letter spacing was worked out from the picture.",
@@ -853,7 +853,7 @@
       "guide": [
         "Plays the game in another language, or makes a translation: Language in the game (each language by its own name) applies from the next game start; Translations must be ticked and patched once.",
         "Make a translation... opens the built-in editor: the English on the left, your translation on the right, a preview in the game's own font, and it saves by itself.",
-        "Keep the placeholders ({name}, %d): the editor colours them and says when one is missing. {he/she} is the person's sex: write it in your language, for example {il/elle}.",
+        "Keep the placeholders ({name}, %d): the editor colors them and says when one is missing. {he/she} is the person's sex: write it in your language, for example {il/elle}.",
         "Add translation file... (or drag a .txt file onto the window) adds one you were sent. Ctrl+click, Shift+click or Select All picks several.",
         "Export... saves each one picked; Delete... asks once (No does nothing) and moves them to the Recycle Bin.",
         "Download from GitHub... adds translations from GitHub.",

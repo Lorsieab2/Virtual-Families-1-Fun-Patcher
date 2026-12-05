@@ -682,7 +682,7 @@ def _keys() -> list[Fact]:
                 "game drops any typed text longer than one byte, and a box refuses every byte from 128 up. The "
                 "family name box takes 20 characters and keeps 19 (the 20th is cut when you press OK).", C,
              sub=True),
-        Fact(g, "How the game draws text: four fonts (pictures of white letters it tints to the colour wanted), "
+        Fact(g, "How the game draws text: four fonts (pictures of white letters it tints to the color wanted), "
                 "each with the same 190 letters: the space, A to Z, a to z, digits, ASCII punctuation and the "
                 "Latin-1 accented letters and signs from ¢ to ÿ. A byte it has no letter for is drawn as "
                 "“!”. Ten more font pictures (and four copies of the used ones, laid out 512 pixels wide) "
@@ -2366,7 +2366,7 @@ def _weather() -> list[Fact]:
     g, C = WEATHER, VERIFIED_C
     return [
         Fact(g, "The sky has four states, named as the owner names them: Normal (the code's sky 0: the plain sky, "
-                "nothing drawn over the house), Sunny (sky 1: the sun-beam effect, a grey tint with sun beams), "
+                "nothing drawn over the house), Sunny (sky 1: the sun-beam effect, a gray tint with sun beams), "
                 "Raining (sky 2: rain) and Stormy (sky 3: rain with lightning).", C),
         Fact(g, f"Normal lasts 900 to 2,399 game seconds ({game_range(900, 2_399)}); Sunny, Raining and Stormy 360 "
                 f"to 719 ({game_range(360, 719)}), each length drawn evenly. All of it is game time: paused, the sky "
@@ -2503,7 +2503,7 @@ def _clothing() -> list[Fact]:
                 "and not sold anywhere in the game; from age 45 (900 age units) the game draws its older heads.", C),
         Fact(g, with_patcher("FreeAndGuaranteedCheats", "with Cheat Upgrades too, the Clothing and Hairstyles "
                                                         "page sets either picture by clicking it (0 to 49); without "
-                                                        "Free and Guaranteed Cheats it is greyed and refused "
+                                                        "Free and Guaranteed Cheats it is grayed and refused "
                                                         "(checked). The Villager Cheats page sets them by number or "
                                                         "at random (see Patcher: Upgrades menu)."), E, sub=True),
         Fact(g, with_patcher("OriginalLooks", "Villager Cheats' Reset to original (free) puts back the head and "
