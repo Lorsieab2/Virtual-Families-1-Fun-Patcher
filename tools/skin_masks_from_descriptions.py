@@ -93,6 +93,7 @@ PUPIL_L = 0.45            # ... a pupil: a dark piece under this lightness ...
 PUPIL_MAX = 16            # ... of at most this many pixels
 HOLIDAY_BARE_FEET = {("f", 53), ("m", 53)}  # VF2 Holiday outfits with bare feet (as seen: the pyjamas)
 HOLIDAY_ANCHOR = 0.85   # a Holiday piece is kept only if it reaches where this share of the stock outfits is skin
+HOLIDAY_OWN = 0.8       # ... or reaches CORE_SHARE with this share of its pixels in the outfit's own sure skin colours
 OLD_FROM_YOUNG = ("VF1",)  # games whose old women's heads are their young heads' drawings (the face no wider)
 PANTS_GAP = 5
 RAISED_FOOT = 0.3       # a foot raised in a stride reaches this far up the figure (raised_feet)
@@ -1411,6 +1412,26 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
         soft_on[s][:] = False
         whole += int(promote.sum())
     feats["soft face pixels made whole"] = whole
+    # FACE EDGES once more on the finished heads: a lit forehead patch under the hair (VF1 woman 10's big head) is
+    # reached only once the face around it is whole.  The hair filter and, for VF1's old women, the young face hold.
+    n_late = 0
+    for sex_o, sheet, r, c, _others, sl in each_cell("head"):
+        a = sheets[sheet][0][sl]
+        off = np.logical_or.reduce(head_features(a, new_skin[sheet][sl], sheets[sheet][2][sl]))
+        late = face_edges(a, new_skin[sheet][sl] & ~off, off) & ~new_skin[sheet][sl]
+        late &= ~np.logical_or.reduce(head_features(a, late, sheets[sheet][2][sl]))
+        pal = head_ref.get((sheet, sex_o, r, "pal"))
+        if late.any() and pal is not None and len(pal[0]) and len(pal[1]):
+            ys, xs = np.nonzero(late)
+            p = oklab(a[..., :3])[ys, xs]
+            df = np.min(np.linalg.norm(p[:, None, :] - pal[0][None, :, :], axis=2), axis=1)
+            dh_ = np.min(np.linalg.norm(p[:, None, :] - pal[1][None, :, :], axis=2), axis=1)
+            late[ys[dh_ + HAIR_MARGIN < df], xs[dh_ + HAIR_MARGIN < df]] = False
+        if game in OLD_FROM_YOUNG and sex_o == "f" and sheet.endswith("10"):
+            late &= dilate(R.fill_holes(new_skin[sheet[:-2] + "00"][sl]), 1)
+        new_skin[sheet][sl] |= late
+        n_late += int(late.sum())
+    feats["face edges reached last"] = n_late
     # eye whites are never toned, last of all (eye_whites)
     n_white = 0
     for _sex, sheet, r, c, _others, sl in each_cell("head"):
@@ -1904,24 +1925,43 @@ def holiday_outfits(workbench: Path, sheets, new_skin, out: Path, record) -> set
             # every Holiday outfit covers all but the hands and neck (and the pyjamas' bare feet, HOLIDAY_BARE_FEET):
             # a toned piece that reaches neither the anatomy hands and neck (CORE_SHARE of the stock outfits in the
             # pose are skin there) nor those feet is a stocking stripe, a snowflake or a dress patch
+            # the hands and neck are skin in nearly every stock outfit; bare shins only in most of the women's (0.7
+            # where they sit), so a piece is sure at HOLIDAY_ANCHOR.  A piece reaching only CORE_SHARE (a hand where
+            # the stock women lie with bare legs) is kept when it is this outfit's own skin: at least HOLIDAY_OWN of
+            # its pixels within GROW_DE of the sure pieces' colours (a stocking stripe or a snowflake is not).
+            plan = []
+            own = []
             for layer, art, _mask, cells in parts:
+                lab_l = labs[layer]
                 for sl, sheet, c in cells:
                     share, _olab = anat[(sheet, c)]
                     k = skins[layer][sl]
                     if share.shape != k.shape or not k.any():
                         continue
-                    # the hands and neck are skin in nearly every stock outfit; bare shins only in most of the
-                    # women's (0.7 where they sit), so the anchor is HOLIDAY_ANCHOR, not CORE_SHARE
-                    anchor = share >= HOLIDAY_ANCHOR
+                    sure = share >= HOLIDAY_ANCHOR
                     if (sex, num) in HOLIDAY_BARE_FEET:
                         ys = np.nonzero((art[sl][..., 3] >= 128).any(1))[0]
-                        anchor = anchor.copy()
-                        anchor[ys[-1] - int(FEET_SHARE * (ys[-1] - ys[0])):] = True
+                        sure = sure.copy()
+                        sure[ys[-1] - int(FEET_SHARE * (ys[-1] - ys[0])):] = True
                     lbl, n = components(k)
                     keep = np.zeros(n + 1, bool)
-                    keep[np.unique(lbl[k & anchor])] = True
+                    keep[np.unique(lbl[k & sure])] = True
                     keep[0] = False
-                    skins[layer][sl] = keep[lbl]
+                    maybe = np.zeros(n + 1, bool)
+                    maybe[np.unique(lbl[k & (share >= CORE_SHARE)])] = True
+                    maybe[0] = False
+                    own.append(lab_l[sl][keep[lbl]])
+                    plan.append((layer, sl, lbl, keep, maybe & ~keep))
+            own_p = np.unique(np.round(np.concatenate(own), 3), axis=0) if own else np.zeros((0, 3))
+            for layer, sl, lbl, keep, maybe in plan:
+                if len(own_p):
+                    lab_c = labs[layer][sl]
+                    for i in np.nonzero(maybe)[0]:
+                        p = lab_c[lbl == i]
+                        d = np.min(np.linalg.norm(p[:, None, :] - own_p[None, :, :], axis=2), axis=1)
+                        if (d < GROW_DE).mean() >= HOLIDAY_OWN:
+                            keep[i] = True
+                skins[layer][sl] = keep[lbl]
             for layer, art, mask, cells in parts:
                 before = mask[..., 3] >= 128
                 removed = before & ~skins[layer]

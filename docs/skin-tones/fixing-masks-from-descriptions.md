@@ -212,6 +212,9 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
   and eyes (2 px) without taking them; on young heads a near-white shine (lightness 0.9 or more) above the brows is
   skin. FACE EDGES then take, twice, an untoned pixel touching the face that is no feature or eye white, within OKLab
   0.2 of the inner skin and nearer it than the hair (or enclosed by the face outline).
+- **Face edges again, last**: once the faces are whole, FACE EDGES runs once more on every head (the hair filter
+  and, for VF1's old women, the young face still hold): a lit forehead patch under the hair (woman 10's big head)
+  is reached only then.
 - **Empty turns**: a head turn the workbench left with no skin at all (the top-down turns of VF1 women 6, 8, 14, 18,
   38, 39, 46 and 47, young and old) is seeded where at least 60% of the other heads are skin, in this head's own skin
   colours; the face rules then fill it.
@@ -302,23 +305,25 @@ folder, and `<WORK>` an empty scratch folder outside the repository.
 
 - `patcher/payload/SkinMasks/*.png` and `masks.json`: the shipped masks. 13 sheets changed (bodies, actions, sit,
   highrez, heads and bigheads); `carrying` did not change.
-- The 2026-12-04 eye-sweep run (`changes.json`) changed 8,088 cells and left 912 for review:
+- The 2026-12-04 eye-sweep run (`changes.json`) changed 8,088 cells and left 918 for review:
   - descriptions and clothes: 5,218 torso and 32,316 garment pixels no longer toned (the tan clothes'
     PANTS_CLOTH and UPPER_CLOTH passes: 44,301); 3,583 hand and 2,881 foot pixels toned; 2,712 raised-foot pixels
     joined; 18,973 soft edge pixels removed; cloth islands: 4,888 pixels in 244 cells no longer toned;
   - faces: 18,721 brow, lash and pupil pixels, 1,628 lip pixels and 6,770 iris pixels no longer toned; 113,390 eye
     ring, face, face-hole and face-edge pixels toned (97,817 more the growth reached were the hair's and stayed
     out); 2,041 hair pixels no longer toned; 22 empty turns seeded; 15,556 old women's hair pixels outside the young
-    face no longer toned; 15,373 soft face pixels made whole; 12,534 eye-white pixels no longer toned;
+    face no longer toned; 15,373 soft face pixels made whole; 5,410 face-edge pixels reached last; 13,515
+    eye-white pixels no longer toned;
   - arms and legs: 24,289 limb and 1,159 hole pixels toned; sweep: 1,070 specks removed, 2,628 added;
   - left after the run (all 0): torso, garment, hands, feet and features.
 - Against the masks shipped before the sweep: the six head sheets changed in every row (VF1 eye whites toned:
   3,888 before, 0 after); the body sheets mostly lost toned cloth, with a few hundred foot and hand pixels added
   (bodies 26 men's and 24 women's rows, actions 25 and 18, sit 23 and 11, highrez 23); `carrying` did not change.
 - The owner's check, listed in `review list.txt` and changed by nothing: 7,479 untoned skin-coloured body pixels
-  touching the skin, 14,471 on faces (most are the edges of hair and brows, which the hair rule now leaves alone)
-  and 1,558 toned head pixels where the other heads are hair or background.
-- Known leftovers, for the owner: men 4 and 5 (and the knees of men 13, 15, 30 and 45) have cream lower legs between
+  touching the skin, 14,266 on faces (most are the edges of hair and brows, which the hair rule now leaves alone)
+  and 1,787 toned head pixels where the other heads are hair or background.
+- Known leftovers, for the owner: woman 10's big head keeps a small pale-yellow forehead highlight under her hair
+  in the side views (the late face edges did not reach it); men 4 and 5 (and the knees of men 13, 15, 30 and 45) have cream lower legs between
   the shorts and the socks, patchily toned: are they skin or knee socks? Women 43, 45, 46 and 49's tan midriffs are
   kept toned as bare skin. Woman 10's bare shoulders above her shoulderless top stay untoned (her top's orange is
   too near her skin for a colour rule; the description settles them as skin, so they need a hand-made mask). Old man
