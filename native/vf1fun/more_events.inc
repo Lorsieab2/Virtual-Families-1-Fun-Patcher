@@ -49,9 +49,11 @@ struct MxLine { const wchar_t *text; int ageLow, ageHigh; unsigned filters; int 
 struct MxPlace {
     const wchar_t *name;
     int cost;                       // dollars (the owner's TRIP COST)
+    unsigned filters;               // the place's own Content Filters (by the sea, a lake or a pool: F22)
     int activityCount;
     const MxLine *activities;
-    const wchar_t *funny, *souvenir;
+    MxLine funny;                   // its Who: the trip's person (the line names them)
+    const wchar_t *souvenir;
 };
 #define MX_LEN(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
@@ -321,40 +323,47 @@ static int MxPick(const MxLine *pool, int n, int person) {
     return k ? fit[CeRandom((unsigned)k)] : -1;
 }
 
-// A closing: BITTERSWEET now and then, NICE most of the time.
-static const MxLine &MxClosing(const MxLine *nice, int niceCount, const MxLine *bitter, int bitterCount) {
+// A closing for the person: BITTERSWEET now and then, NICE most of the time (each pool always has a line for any age).
+static const MxLine &MxClosing(const MxLine *nice, int niceCount, const MxLine *bitter, int bitterCount, int person) {
     bool sad = CeRandom(MX_BITTERSWEET_ONE_IN) == 0;
-    int k = sad ? MxPick(bitter, bitterCount, -1) : MxPick(nice, niceCount, -1);
+    int k = sad ? MxPick(bitter, bitterCount, person) : MxPick(nice, niceCount, person);
     return sad ? bitter[k < 0 ? 0 : k] : nice[k < 0 ? 0 : k];
 }
 
 // A place the trip may offer: the family can pay its price (after Pick an Event's, when picked there), and the
-// filters leave it two activities. Every Random Event Can Happen never skips the price.
+// filters leave the place itself and two of its activities. Every Random Event Can Happen never skips the price.
 static bool MxPlaceOpen(int p) {
     const MxPlace &pl = gMxTripPlaces[p];
+    if (pl.filters & gContentFilters) return false;
     if ((float)pl.cost > CurrentMoney() - (float)gMeHeld) return false;
     int kept = 0;
     for (int a = 0; a < pl.activityCount; ++a) if (MxFits(pl.activities[a], -1)) ++kept;
     return kept >= MX_TRIP_PICKED;
 }
 
-static int MxPickPlace() {
+// An open place whose funny line (it names the person) fits the person's age (the owner's age rule; Every Random
+// Event Can Happen skips it, as it skips an event's ages).
+static bool MxPlaceFor(int p, int person) {
+    return MxPlaceOpen(p) && (MxFits(gMxTripPlaces[p].funny, person) || gEveryEventOn);
+}
+
+static int MxPickPlace(int person) {
     int open[MX_TRIP_PLACES], n = 0;
-    for (int p = 0; p < MX_TRIP_PLACES; ++p) if (MxPlaceOpen(p)) open[n++] = p;
+    for (int p = 0; p < MX_TRIP_PLACES; ++p) if (MxPlaceFor(p, person)) open[n++] = p;
     return n ? open[CeRandom((unsigned)n)] : -1;
 }
 
-// The person (-1: the mixer cannot happen now): anyone at home; for a Milestone or Good News, someone a line fits.
-// A trip needs a place the family can afford.
+// The person (-1: the mixer cannot happen now): for a trip, someone at home a place the family can afford fits; for
+// a Milestone or Good News, someone a line fits.
 static int MxPickPerson(int m) {
-    if (m == MX_TRIP) {
-        bool any = false;
-        for (int p = 0; p < MX_TRIP_PLACES; ++p) if (MxPlaceOpen(p)) any = true;
-        if (!any) return -1;
-    }
     int fits[VillagerSlots], n = 0;
     for (int i = 0; i < VillagerSlots; ++i) {
         if (!MeAtHome(i)) continue;
+        if (m == MX_TRIP) {
+            bool any = false;
+            for (int p = 0; p < MX_TRIP_PLACES && !any; ++p) any = MxPlaceFor(p, i);
+            if (!any) continue;
+        }
         if (m == MX_MILESTONE && !MxAnyFits(gMxMsLines, MX_LEN(gMxMsLines), i)) continue;
         if (m == MX_NEWS && !MxAnyFits(gMxNewsLines, MX_LEN(gMxNewsLines), i)) continue;
         fits[n++] = i;
@@ -400,7 +409,7 @@ static wchar_t *MxTripStory(int place, int opening, int act1, int act2, const Mx
     wchar_t *s = MxReplace(Tr(gMxTripOpenings[opening].text), L"{DESTINATION}", Tr(pl.name));
     s = MxCat(MxCat(s, L" "), Tr(pl.activities[act1].text));
     s = MxCat(MxCat(s, L" "), Tr(pl.activities[act2].text));
-    s = MxCat(MxCat(MxCat(s, L"\n\n"), Tr(pl.funny)), L"\n\n");
+    s = MxCat(MxCat(MxCat(s, L"\n\n"), Tr(pl.funny.text)), L"\n\n");
     wchar_t *end = MxReplace(Tr(closing.text), L"{SOUVENIR}", Tr(pl.souvenir));
     s = MxCat(s, end);
     free(end);
@@ -458,7 +467,7 @@ static CeEffect MxEffect(int code, int a, int b, int target) {
 
 // The Family Trip: the offer, then (when the family goes) the price, the story, happiness and tiredness for all.
 static int MxTrip(int person) {
-    int place = MxPickPlace();
+    int place = MxPickPlace(person);
     if (place < 0) return -1;
     if (MxTripOffer(place, person) != 0) {
         CeShowPopup(gMixers[MX_TRIP].title, TR_N(L"(no effect)"), person, 0);   // Maybe Next Year
@@ -471,8 +480,8 @@ static int MxTrip(int person) {
     int first = (int)CeRandom((unsigned)n);
     int second = (first + 1 + (int)CeRandom((unsigned)(n - 1))) % n;   // another one (MxPlaceOpen: n >= 2)
     int title = MxPick(gMxTripTitles, MX_LEN(gMxTripTitles), -1);
-    int opening = MxPick(gMxTripOpenings, MX_LEN(gMxTripOpenings), -1);
-    const MxLine &closing = MxClosing(gMxTripNice, MX_LEN(gMxTripNice), gMxTripBitter, MX_LEN(gMxTripBitter));
+    int opening = MxPick(gMxTripOpenings, MX_LEN(gMxTripOpenings), person);
+    const MxLine &closing = MxClosing(gMxTripNice, MX_LEN(gMxTripNice), gMxTripBitter, MX_LEN(gMxTripBitter), person);
     MxShow(gMxTripTitles[title < 0 ? 0 : title].text,
            MxTripStory(place, opening < 0 ? 0 : opening, acts[first], acts[second], closing), person, 0);
     CeApply(MxEffect(CE_HAPPINESS, MX_TRIP_HAPPINESS, 0, CE_TARGET_EVERYONE), person);
@@ -486,7 +495,7 @@ static bool MxMilestone(int person) {
     if (line < 0) return false;
     int opening = MxPick(gMxMsOpenings, MX_LEN(gMxMsOpenings), -1);
     int reaction = MxPick(gMxMsReactions, MX_LEN(gMxMsReactions), -1);
-    const MxLine &closing = MxClosing(gMxMsNice, MX_LEN(gMxMsNice), gMxMsBitter, MX_LEN(gMxMsBitter));
+    const MxLine &closing = MxClosing(gMxMsNice, MX_LEN(gMxMsNice), gMxMsBitter, MX_LEN(gMxMsBitter), person);
     MxShow(gMixers[MX_MILESTONE].title,
            MxMilestoneText(opening < 0 ? 0 : opening, line, reaction < 0 ? 0 : reaction, closing), person, 0);
     CeApply(MxEffect(CE_HAPPINESS, MX_MILESTONE_PERSON, 0, CE_TARGET_PERSON), person);

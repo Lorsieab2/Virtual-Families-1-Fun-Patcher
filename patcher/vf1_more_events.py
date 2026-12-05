@@ -52,6 +52,18 @@ WHO = {
     "child 5+": (5, "teen"),
     "child 6+": (6, "teen"),
     "child 5 to 10": (5, 11),
+    # The owner's age rule (the Virtual Villagers patcher's "actions follow the game's age rules": nobody does or
+    # says what their age doesn't normally let them do). The game's own line under which a child is still a baby is
+    # 5 years (Virtual Families 2's diaper events: age < 100 units; both games make a newborn at 2 years), so a line
+    # where the person talks, walks off on their own or does something by themselves needs 5 or more.
+    "anyone 5+": (5, None),
+    "anyone 10+": (10, None),            # putting up a tent, doing the dishes
+    "teen or adult": ("teen", None),     # cooking for the whole family
+    "child 5+ or teen": (5, "adult"),    # school news, school games
+    "child 6+ or teen": (6, "adult"),    # writing letters, a science project
+    "teen 16+": (16, "adult"),           # a driving test
+    "teen 17+": (17, "adult"),           # graduating
+    "age 16": (16, 17),                  # turning sixteen
 }
 NEEDS = {
     "tv": 1,               # a TV in the house (TV Night's own requirement)
@@ -246,7 +258,7 @@ Event: Pen Pal
 Id: E06
 Games: VF1, VF2
 Kind: Email
-Who: child or teen
+Who: child 6+ or teen
 Text: Subject: Hello from far away!
 
     Dear (Name), my name is Ana and my class picked your town on the map. Do you have a dog? We have three goats.
@@ -335,6 +347,7 @@ Id: E13
 Games: VF1, VF2
 Kind: Email
 Who: adult
+Content: F22
 Text: Subject: Look What I Found!
 
     Hi (Name), I was cleaning the attic and found a photo of us at the lake, the summer you fell out of the canoe twice.
@@ -356,7 +369,7 @@ Event: The Hiccup Cure
 Id: E15
 Games: VF1, VF2
 Kind: Email
-Who: anyone
+Who: anyone 5+
 Text: Subject: Did It Work?
 
     Dear (Name), did my hiccup cure work? Hold your breath, drink water upside down, and think about a giraffe. If it did
@@ -433,7 +446,7 @@ Event: The Ice Cream Truck
 Id: P01
 Games: VF1, VF2
 Kind: Popup
-Who: child
+Who: child 5+
 Text: The ice cream truck is playing its song at the end of the street. (Name) is already at the window with both hands
     pressed to the glass.
 Choice: Buy Ice Cream for Everyone ($15)
@@ -446,7 +459,7 @@ Event: Rainy Day Puddles
 Id: P02
 Games: VF1, VF2
 Kind: Popup
-Who: child
+Who: child 5+
 Needs: rain or storm
 Text: It rained all morning. (Name) has found the biggest puddle in the yard and is testing, very scientifically, how
     high a splash can go.
@@ -520,7 +533,7 @@ Event: A Stray Puppy
 Id: P09
 Games: VF1, VF2
 Kind: Popup
-Who: anyone
+Who: anyone 5+
 Text: A small puppy follows (Name) all the way home and sits on the doorstep, wagging. After a long, happy afternoon,
     the owner arrives, very relieved, and takes the puppy home.
 Happiness: +10 everyone
@@ -601,7 +614,7 @@ Event: Snow Day
 Id: P16
 Games: VF2
 Kind: Popup
-Who: child
+Who: child 5+
 Needs: snow
 Text: School is closed because of the snow! (Name) is outside before breakfast, building something that is either a
     snowman or a very short dragon.
@@ -663,7 +676,7 @@ Event: Pancake Sunday
 Id: P21
 Games: VF1, VF2
 Kind: Popup
-Who: anyone
+Who: teen or adult
 Needs: two people
 Text: (Name) got up early and made pancakes for everyone. Some were round. Most were shaped like states nobody could
     name. The family voted the lumpiest one "the best pancake ever made," and (Name) has not stopped smiling.
@@ -674,7 +687,7 @@ Event: The Blanket Fort
 Id: P22
 Games: VF1, VF2
 Kind: Popup
-Who: child
+Who: child 5+
 Text: (Name) built a blanket fort in the living room out of every pillow in the house. Admission is one hug. The
     line goes all the way to the kitchen.
 Choice: Pay the Hug
@@ -687,7 +700,7 @@ Event: Stargazing
 Id: P23
 Games: VF1, VF2
 Kind: Popup
-Who: anyone
+Who: anyone 5+
 Needs: night
 Text: The family lay out in the yard and looked at the stars. (Name) found the Big Dipper, then a "Medium Dipper,"
     then a constellation (he/she) named after the family dog the (Family)s don't have yet.
@@ -719,7 +732,7 @@ Event: Dance Party in the Kitchen
 Id: P26
 Games: VF1, VF2
 Kind: Popup
-Who: anyone
+Who: anyone 10+
 Needs: two people
 Text: A good song came on the radio while (Name) was doing the dishes. The dishes did not get finished. Nobody minded.
 Happiness: +10 everyone
@@ -775,7 +788,7 @@ Event: Sweet Sixteen
 Id: P30
 Games: VF1, VF2
 Kind: Popup
-Who: teen
+Who: age 16
 Text: (Name) turned sixteen this week. The cake had sixteen candles and one "for luck," and it took three breaths
     to blow them all out. (Name) says (he/she) feels "basically the same." (He/She) is standing a little taller.
 Happiness: +20 person
@@ -785,7 +798,7 @@ Event: The Driving Test
 Id: E22
 Games: VF1, VF2
 Kind: Email
-Who: teen
+Who: teen 16+
 Text: Subject: Driving Test Results
 
     Dear (Name), thank you for taking your driving test today. The examiner has asked us to pass on that you
@@ -801,7 +814,7 @@ Event: Graduation Day
 Id: P31
 Games: VF1, VF2
 Kind: Popup
-Who: teen
+Who: teen 17+
 Text: (Name) graduated! (His/Her) name was read out, a little wrong, and the family cheered anyway, loud enough that
     the people in front turned around. Afterward (Name) said (he/she) can't believe it's over. Neither can anyone else.
 Happiness: +20 person
@@ -848,7 +861,7 @@ Event: Report Card Day
 Id: E23
 Games: VF1, VF2
 Kind: Email
-Who: child or teen
+Who: child 5+ or teen
 Text: Subject: Report Card
 
     Dear (Family) family, (Name)'s report card is attached. The teacher's note says: "a joy to have in class,
@@ -878,7 +891,7 @@ Event: Science Fair Ribbon
 Id: E24
 Games: VF1, VF2
 Kind: Email
-Who: child or teen
+Who: child 6+ or teen
 Content: F26
 Text: Subject: Science Fair Results
 
@@ -890,7 +903,7 @@ Event: The Big Game
 Id: P36
 Games: VF1, VF2
 Kind: Popup
-Who: child or teen
+Who: child 5+ or teen
 Text: (Name)'s team played in the big game today. The whole family came and brought a sign. The sign had a typo.
 Outcome: 1
 Result: they won!
@@ -1018,8 +1031,9 @@ class Place:
     name: str
     cost: int
     activities: tuple[Line, ...]
-    funny: str
+    funny: Line                     # its Who: the person the trip picks (the line names them)
     souvenir: str                   # without its "a" / "the": the closing's own "the {SOUVENIR}" takes its place
+    content: tuple[str, ...] = ()   # the place's own Content Filters: it is never offered when one is ticked
 
 
 @dataclass(frozen=True)
@@ -1061,53 +1075,57 @@ TRIP_NOT_NOW = "Maybe Next Year"
 NEWS_EMAIL = "Subject: %ls\n\n{name} %ls.\n\n%ls"   # the Good News e-mail: its subject, the news, its signature
 
 TRIP_TITLES = ("The Family Trip", "Back From Vacation", "Postcards From the (Family)s", "Home Again")
+# A line that names the person (Line(..., "anyone 5+")) needs someone its Who: fits: the trip's person is picked so.
 TRIP_OPENINGS = (
     "The (Family)s just got back from a long weekend at {DESTINATION}.",
     "The suitcases are finally unpacked after the family's trip to {DESTINATION}.",
-    "(Name) is still telling everyone about the family's trip to {DESTINATION}.",
+    Line("(Name) is still telling everyone about the family's trip to {DESTINATION}.", "anyone 5+"),
     "Somebody brought half of {DESTINATION} home in their shoes, which is how you know it was a good trip.",
 )
 
 
-def _place(name: str, cost: int, activities: tuple, funny: str, souvenir: str) -> Place:
+def _place(name: str, cost: int, activities: tuple, funny: str | Line, souvenir: str, content=()) -> Place:
     acts = tuple(a if isinstance(a, Line) else Line(a) for a in activities)
-    return Place(name, cost, acts, funny, souvenir)
+    return Place(name, cost, acts, funny if isinstance(funny, Line) else Line(funny), souvenir, tuple(content))
 
 
 # The draft's 16 places, in its order, each with the owner's TRIP COST. A souvenir is written without the draft's
-# leading "a" / "the", which the closing's own "the {SOUVENIR}" replaces.
+# leading "a" / "the", which the closing's own "the {SOUVENIR}" replaces. A place by the sea, a lake or a pool
+# carries the deep-water filter (F22) itself, as does every other line with swimming in it; each funny line that has
+# the person do or say something has the ages it needs (the owner's age rule).
 TRIP_PLACES = (
     _place("a tropical island", 500, (
         "They snorkelled over a reef full of fish the colour of crayons.",
         "They swung in hammocks until nobody remembered what day it was.",
         "They took a little boat out and saw dolphins jumping right beside it.",
         "They learned to crack a coconut, eventually."),
-        "(Name) tried to bring a coconut home in a carry-on bag. Airport security had questions.",
-        "seashell that still smells like the sea"),
+        Line("(Name) tried to bring a coconut home in a carry-on bag. Airport security had questions.", "anyone 5+"),
+        "seashell that still smells like the sea", content=("F22",)),
     _place("a water park", 150, (
         "They went down the tallest slide three times, and screamed every time.",
         "They floated around the lazy river until their fingers wrinkled.",
         "They got splashed by the giant tipping bucket on purpose."),
-        "(Name) lost a flip-flop on the wave pool. The wave pool kept it.",
-        "photo of everyone mid-scream on the big slide"),
+        Line("(Name) lost a flip-flop on the wave pool. The wave pool kept it.", "anyone 5+"),
+        "photo of everyone mid-scream on the big slide", content=("F22",)),
     _place("a mountain ski resort", 400, (
         "They skied down the bunny hill, then the next hill, then the bunny hill again.",
         "They had a snowball fight that ended in a truce and hot chocolate.",
         "They rode the chair lift and watched the whole valley go white."),
-        "(Name) spent the first hour sitting down in the snow more than skiing. By the last day, (he/she) was the one "
-        "teaching.",
+        Line("(Name) spent the first hour sitting down in the snow more than skiing. By the last day, (he/she) was the "
+             "one teaching.", "anyone 5+"),
         "little wooden skier for the windowsill"),
     _place("the beach", 150, (
         "They built a sandcastle with a moat, a drawbridge and a seagull guard.",
         "They chased the waves and let the waves chase them back.",
         "They found a crab that was clearly the boss of the whole beach."),
         "A seagull stole (Name)'s sandwich and did not say sorry.",
-        "jar of sand with one very small shell in it"),
+        "jar of sand with one very small shell in it", content=("F22",)),
     _place("an amusement park", 200, (
         "They rode the roller coaster with their arms up the whole way.",
         "They won a giant stuffed banana at the ring toss.",
         "They watched the fireworks from the top of the Ferris wheel."),
-        "(Name) went on the spinning teacups four times and walked in a curve for the rest of the afternoon.",
+        Line("(Name) went on the spinning teacups four times and walked in a curve for the rest of the afternoon.",
+             "anyone 5+"),
         "giant stuffed banana, which now has its own chair"),
     _place("the zoo", 100, (
         "They watched the penguins waddle in a very serious line.",
@@ -1119,34 +1137,36 @@ TRIP_PLACES = (
         Line("They went fishing and caught one fish, which they named and let go.", content=("F25",)),
         "They paddled a canoe in a circle for a while before they worked out the steering.",
         "They roasted marshmallows until the stars came out."),
-        "(Name) swears (he/she) saw a moose. Nobody else did. The moose has been getting bigger in every retelling.",
-        "smooth flat stone for skipping \"next time\""),
+        Line("(Name) swears (he/she) saw a moose. Nobody else did. The moose has been getting bigger in every "
+             "retelling.", "anyone 5+"),
+        "smooth flat stone for skipping \"next time\"", content=("F22",)),
     _place("the big city", 300, (
         "They saw a show with real singing and real dancing.",
         "They rode to the top of a tall building and looked down at the tiny cars.",
         "They ate at a tiny restaurant with a very big menu."),
-        "(Name) waved at a statue for a full minute before realising it was a statue.",
+        Line("(Name) waved at a statue for a full minute before realising it was a statue.", "anyone 5+"),
         "snow globe of a city where it never snows"),
     _place("a national park", 150, (
         "They hiked to a waterfall and felt the spray.",
         "They saw a herd of deer at sunrise.",
         "They camped in a tent and listened to the rain on the roof."),
-        "(Name) put the tent up backwards. It still worked.",
+        Line("(Name) put the tent up backwards. It still worked.", "anyone 10+"),
         "patch for (Name)'s backpack"),
     _place("Grandma and Grandpa's farm", 100, (
         "They collected eggs from the hens and only dropped one.",
         "They rode in the back of the hay wagon.",
         "They picked strawberries and ate about as many as they picked."),
-        "The rooster woke everyone at five every morning. (Name) has opinions about the rooster.",
+        Line("The rooster woke everyone at five every morning. (Name) has opinions about the rooster.", "anyone 5+"),
         "jar of Grandma's strawberry jam"),
     _place("a camping trip", 100, (
         "They pitched a tent by a creek and listened to it all night.",
         "They told stories around the campfire until the fire was just glowing.",
         "They made s'mores, and some of the marshmallows survived."),
-        "(Name) heard \"a bear\" outside the tent. It was a raccoon. It was a very confident raccoon.",
+        Line("(Name) heard \"a bear\" outside the tent. It was a raccoon. It was a very confident raccoon.",
+             "anyone 5+"),
         "pine cone that now lives on the kitchen table"),
     _place("the aquarium", 100, (
-        "They walked through a glass tunnel with sharks swimming overhead.",
+        Line("They walked through a glass tunnel with sharks swimming overhead.", content=("F22",)),
         "They touched a starfish in the touch pool, very gently.",
         "They watched the jellyfish glow in the dark room for a long, quiet time."),
         "An octopus stared at (Name) for five whole minutes. (Name) blinked first.",
@@ -1155,25 +1175,27 @@ TRIP_PLACES = (
         "They sang every song on the radio, including the ads.",
         "They stopped at the world's second-largest ball of yarn.",
         "They ate at a diner with pie the size of a hubcap."),
-        "(Name) asked \"are we there yet?\" forty-one times. Someone counted.",
+        Line("(Name) asked \"are we there yet?\" forty-one times. Someone counted.", "anyone 5+"),
         "fridge magnet from every town they drove through"),
     _place("a castle tour", 350, (
         "They climbed a spiral staircase all the way to the top of a tower.",
         "They walked along the old stone walls and looked out over the hills.",
         "They watched knights in armour put on a show."),
-        "(Name) tried on a knight's helmet and could not see where (he/she) was going for a while.",
+        Line("(Name) tried on a knight's helmet and could not see where (he/she) was going for a while.",
+             "anyone 5+"),
         "tiny wooden shield with the family's initial on it"),
     _place("a cruise", 500, (
         "They watched the sun set over the ocean from the top deck.",
         "They swam in a pool in the middle of the sea.",
         "They ate at a buffet so long you could not see the end of it."),
-        "(Name) got lost on the ship twice. It is a very big ship.",
-        "photo with the captain, who was very patient"),
+        Line("(Name) got lost on the ship twice. It is a very big ship.", "anyone 5+"),
+        "photo with the captain, who was very patient", content=("F22",)),
     _place("the desert canyon", 250, (
         "They hiked along a red rock trail and saw a lizard doing push-ups.",
         "They watched the sunset turn the whole canyon orange.",
         "They saw more stars than they knew existed."),
-        "(Name) shouted into the canyon. The canyon shouted back. (Name) shouted back at the canyon for a while.",
+        Line("(Name) shouted into the canyon. The canyon shouted back. (Name) shouted back at the canyon for a while.",
+             "anyone 5+"),
         "little bottle of coloured sand"),
 )
 TRIP_ACTIVITIES_PICKED = 2
@@ -1184,7 +1206,8 @@ TRIP_CLOSINGS_NICE = (
     "Now the family is planning where to go next year.",
 )
 TRIP_CLOSINGS_BITTERSWEET = (
-    "On the last night, (Name) said (he/she) wished they could stay forever. The {SOUVENIR} will have to do.",
+    Line("On the last night, (Name) said (he/she) wished they could stay forever. The {SOUVENIR} will have to do.",
+         "anyone 5+"),
     "It went by too fast, the way the best trips do.",
     "(Name) fell asleep in the car on the way home, smiling.  Ordinary life was waiting, and that's all right too.",
 )
@@ -1193,7 +1216,7 @@ TRIP_CLOSINGS_BITTERSWEET = (
 MILESTONE_LINES = (
     Line("tied (his/her) shoes all by (himself/herself)", "child 5 to 10"),
     Line("read a whole chapter book out loud", "child 5 to 10"),
-    Line("learned to swim without the floaties", "child 5+"),
+    Line("learned to swim without the floaties", "child 5+", content=("F22",)),
     Line("wrote (his/her) first poem (it rhymes \"cat\" with \"cat\")", "child 6+"),
     Line("got (his/her) first job interview", "teen"),
     Line("cooked the whole family dinner, start to finish", "teen"),
@@ -1217,11 +1240,11 @@ MILESTONE_CLOSINGS_BITTERSWEET = ("It feels like yesterday (he/she) couldn't do 
 # MIXER 3: "GOOD NEWS FROM SCHOOL / WORK" (an Email Event).
 NEWS_SUBJECTS = ("Good News!", "Congratulations", "We Wanted You to Know")
 NEWS_LINES = (
-    Line("got a gold star for kindness", "child or teen"),
-    Line("won the class art contest", "child or teen"),
-    Line("read the most books in the class this month", "child or teen"),
-    Line("helped a new student find (his/her) way around all week", "child or teen"),
-    Line("was chosen to read the morning announcements", "child or teen"),
+    Line("got a gold star for kindness", "child 5+ or teen"),          # school age (The First Day of School: 5)
+    Line("won the class art contest", "child 5+ or teen"),
+    Line("read the most books in the class this month", "child 5+ or teen"),
+    Line("helped a new student find (his/her) way around all week", "child 5+ or teen"),
+    Line("was chosen to read the morning announcements", "child 5+ or teen"),
     Line("finished a big project early", "adult", flag=MX_FLAG_WORK),
     Line("trained the new hire, who says (Name) is \"the best\"", "adult", flag=MX_FLAG_WORK),
     Line("was thanked by the boss in front of everyone", "adult", flag=MX_FLAG_WORK),
@@ -1243,19 +1266,23 @@ def mixers_for(game: str = GAME) -> list[Mixer]:
 
 def mixer_lines() -> list[str]:
     """Every line the mixers can show, as written here (before its names are put in)."""
-    out = list(TRIP_TITLES) + list(TRIP_OPENINGS)
+    out = list(TRIP_TITLES) + _texts(TRIP_OPENINGS)
     for p in TRIP_PLACES:
-        out += [p.name] + [a.text for a in p.activities] + [p.funny, p.souvenir]
-    out += list(TRIP_CLOSINGS_NICE) + list(TRIP_CLOSINGS_BITTERSWEET)
+        out += [p.name] + [a.text for a in p.activities] + [p.funny.text, p.souvenir]
+    out += _texts(TRIP_CLOSINGS_NICE) + _texts(TRIP_CLOSINGS_BITTERSWEET)
     out += [x.text for x in MILESTONE_LINES + MILESTONE_OPENINGS] + list(MILESTONE_REACTIONS)
     out += list(MILESTONE_CLOSINGS_NICE) + list(MILESTONE_CLOSINGS_BITTERSWEET)
     out += list(NEWS_SUBJECTS) + [x.text for x in NEWS_LINES + NEWS_SIGNATURES]
     return out + [m.title for m in MIXERS]
 
 
-def fits(line: Line, age_years: float) -> bool:
+def _texts(pool) -> list[str]:
+    return [x.text if isinstance(x, Line) else x for x in pool]
+
+
+def fits(line: Line | str, age_years: float) -> bool:
     """A pool line whose Who: fits a person of this age (the native MxFits, in years)."""
-    low, high = age_bounds(line.who)
+    low, high = age_bounds(line.who) if isinstance(line, Line) else (None, None)
     return (low is None or age_years >= low) and (high is None or age_years < high)
 
 
@@ -1264,11 +1291,14 @@ def lines_kept(lines, ticked) -> list:
     return [x for x in lines if not (isinstance(x, Line) and set(x.content) & set(ticked))]
 
 
-def trip_places_offered(money: float, ticked=frozenset()) -> list[Place]:
-    """The places a trip may offer: the family can pay the place's price, and the Content Filters leave it at least
-    two activities (the native MxPlaceOpen). None: the trip cannot happen now."""
+def trip_places_offered(money: float, ticked=frozenset(), age_years: float | None = None) -> list[Place]:
+    """The places a trip may offer: the family can pay the place's price, the Content Filters leave the place itself
+    and at least two of its activities (the native MxPlaceOpen), and, for a person of this age, its funny line fits
+    them (MxPlaceFor; None: anyone). None: the trip cannot happen now (for them)."""
     return [p for p in TRIP_PLACES
-            if p.cost <= money and len(lines_kept(p.activities, ticked)) >= TRIP_ACTIVITIES_PICKED]
+            if p.cost <= money and not set(p.content) & set(ticked)
+            and len(lines_kept(p.activities, ticked)) >= TRIP_ACTIVITIES_PICKED
+            and (age_years is None or fits(p.funny, age_years))]
 
 
 def describe_mixer(m: Mixer) -> str:
@@ -1276,17 +1306,19 @@ def describe_mixer(m: Mixer) -> str:
     head = ("Email Event: " if m.kind == "email" else "Popup Event: ") + m.title
     if m.id == "M01":
         prices = ", ".join(f"{p.name} ${p.cost}" for p in TRIP_PLACES)
-        return (f"{head} (for anyone at home; put together each time from the draft's lines: one of the "
+        return (f"{head} (for anyone at home whose age fits the lines that name them: 5 or more to talk or wander "
+                f"off, 10 or more to put up the tent; put together each time from the draft's lines: one of the "
                 f"{len(TRIP_PLACES)} places that the family can afford, {TRIP_ACTIVITIES_PICKED} of its activities, "
                 f"its funny line and its souvenir; the closing is bittersweet 1 time in {BITTERSWEET_ONE_IN}): "
                 f"“Go on the Trip ($price)”: money -$price, happiness {TRIP_HAPPINESS:+d} for everyone, energy "
                 f"{TRIP_ENERGY:+d} for everyone / “{TRIP_NOT_NOW}”: nothing. Prices: {prices}; when the family can "
-                f"afford none, it cannot happen now")
+                f"afford none, it cannot happen now; the deep-water filter leaves out "
+                f"{', '.join(p.name for p in TRIP_PLACES if 'F22' in p.content)}")
     if m.id == "M02":
         return (f"{head} (for a child of 5 or more, a teen or an adult; a milestone that fits the person's age, put "
                 f"together each time; the closing is bittersweet 1 time in {BITTERSWEET_ONE_IN}): happiness "
                 f"{MILESTONE_PERSON:+d} for the person, happiness {MILESTONE_EVERYONE:+d} for everyone")
-    return (f"{head} (for anyone at home; school news for a child or teen, work news for an adult, put together each "
+    return (f"{head} (school news for a child of 5 or more or a teen, work news for an adult, put together each "
             f"time): school: happiness {SCHOOL_HAPPINESS:+d} for the person / work: happiness {WORK_HAPPINESS:+d} "
             f"for the person, money +${WORK_MONEY[0]} to +${WORK_MONEY[1]}; “got a raise” also promotes the person "
             f"(someone with a career) 1 time in {PROMOTE_ONE_IN}")
@@ -1338,7 +1370,11 @@ def describe(ev: ce.CustomEvent, game: str = GAME) -> str:
     """One plain line for the Game Mechanics page: what each choice does."""
     who = {"anyone": "anyone at home", "adult": "an adult", "teen": "a teen", "child": "a child",
            "child 5+": "a child of 5 or more", "child 6+": "a child of 6 or more",
-           "child 5 to 10": "a child of 5 to 10", "child or teen": "a child or teen"}[ev.more.who]
+           "child 5 to 10": "a child of 5 to 10", "child or teen": "a child or teen",
+           "anyone 5+": "anyone of 5 or more", "anyone 10+": "anyone of 10 or more",
+           "teen or adult": "a teen or an adult", "child 5+ or teen": "a child of 5 or more or a teen",
+           "child 6+ or teen": "a child of 6 or more or a teen", "teen 16+": "a teen of 16 or more",
+           "teen 17+": "a teen of 17 or more", "age 16": "someone who is 16"}[ev.more.who]
     needs = {"tv": "a TV in the house", "night": "night", "two people": "two or more at home",
              "rain or storm": "rain or a storm", "snow": "snow", "normal or sunny": "Normal or Sunny weather"}
     parts = [f"for {who}"] + [f"needs {needs[n]}" for n in needs_for(ev, game)]
@@ -1481,10 +1517,12 @@ def mixer_table(game: str = GAME) -> list[str]:
     lines += _mx_pool("gMxTripTitles", TRIP_TITLES) + _mx_pool("gMxTripOpenings", TRIP_OPENINGS)
     for i, p in enumerate(TRIP_PLACES):
         lines += _mx_pool(f"gMxTripActs{i}", p.activities)
-    lines.append("// the place, its price in dollars, its activities, its funny line, its souvenir")
+    lines.append("// the place, its price in dollars, its own filters, its activities, its funny line (with its Who's ages),")
+    lines.append("// its souvenir")
     lines.append("static const MxPlace gMxTripPlaces[MX_TRIP_PLACES] = {")
-    lines += [f"    {{ {_c(p.name)}, {p.cost}, {len(p.activities)}, gMxTripActs{i}, {_c(with_placeholders(p.funny))}, "
-              f"{_c(with_placeholders(p.souvenir))} }}," for i, p in enumerate(TRIP_PLACES)]
+    lines += [f"    {{ {_c(p.name)}, {p.cost}, 0x{ce.filters_mask(set(p.content)):08X}u, {len(p.activities)}, "
+              f"gMxTripActs{i},\n      {_mx_line(p.funny)},\n      {_c(with_placeholders(p.souvenir))} }},"
+              for i, p in enumerate(TRIP_PLACES)]
     lines.append("};")
     lines += _mx_pool("gMxTripNice", TRIP_CLOSINGS_NICE) + _mx_pool("gMxTripBitter", TRIP_CLOSINGS_BITTERSWEET)
     lines += _mx_pool("gMxMsLines", MILESTONE_LINES) + _mx_pool("gMxMsOpenings", MILESTONE_OPENINGS)
