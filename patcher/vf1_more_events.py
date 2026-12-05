@@ -72,7 +72,14 @@ NEEDS = {
     "rain or storm": 4,    # Virtual Families 2's weather (Virtual Families 1 has none: the need is left out there)
     "snow": 5,             # Virtual Families 2's weather
     "normal or sunny": 6,  # Virtual Families 2's weather
+    # What the event's words take for granted about its person (the person must have it; Every Random Event Can
+    # Happen skips these, as it skips the ages):
+    "their child 5+": 7,   # a child of the person's own (5 or more, under 19) at home: "a card your child made you"
+    "a job": 8,            # the person has a career: "at work", "your manager"
+    "a spouse at home": 9,  # the person is married and the spouse is at home: "It's an anniversary!"
 }
+# An event whose choice or outcome takes money is offered only when the family can pay the dearest of them, as a
+# trip is (money_needed; the native MeCost). Every Random Event Can Happen never skips the price.
 WEATHER_NEEDS = {4, 5, 6}
 CONDITIONS = {             # an outcome's If:, checked when the outcome is drawn (an outcome whose If: fails is left out)
     "at most 5 weeds": 1,
@@ -743,6 +750,7 @@ Id: E21
 Games: VF1, VF2
 Kind: Email
 Who: adult
+Needs: their child 5+
 Text: Subject: (scanned from the fridge)
 
     (Name), this is a card your child made you at school. The teacher asked us to send a copy "for safekeeping."
@@ -836,6 +844,7 @@ Games: VF1, VF2
 Kind: Popup
 Who: adult
 Needs: two people
+Needs: a spouse at home
 Text: It's an anniversary! (Name) found the old photo album, and the family spent the evening laughing at the
     haircuts. Some of the haircuts were (Name)'s.
 Choice: Go Out to Dinner
@@ -943,6 +952,7 @@ Id: E26
 Games: VF1, VF2
 Kind: Email
 Who: adult
+Needs: a job
 Text: Subject: Employee of the Month!
 
     Congratulations, (Name)! You are this month's Employee of the Month. Your photo is now on the wall by the
@@ -955,6 +965,8 @@ Id: P38
 Games: VF1, VF2
 Kind: Popup
 Who: adult
+Needs: a job
+Needs: their child 5+
 Text: (Name) has a big presentation at work tomorrow and practised it on the family at dinner. Twice. The kids can
     now give it too.
 Choice: Cheer (Him/Her) On
@@ -974,6 +986,7 @@ Id: E27
 Games: VF1, VF2
 Kind: Email
 Who: adult
+Needs: a job
 Text: Subject: Farewell for Dot
 
     Hi (Name), Dot from accounting retires on Friday after thirty-one years. She trained half the office, including
@@ -999,6 +1012,7 @@ Id: E28
 Games: VF1, VF2
 Kind: Email
 Who: adult
+Needs: a job
 Text: Subject: You Made My Week
 
     Dear (Name), I just wanted to say thank you for your help last Tuesday. You were patient and kind, and you didn't
@@ -1045,7 +1059,7 @@ class Mixer:
 
 
 MX_FLAG_NAME = 1    # a Milestone opening the person's name follows ("Big news in the (Family) house: (Name) ...")
-MX_FLAG_WORK = 2    # a Good News line about work (the work effects)
+MX_FLAG_WORK = 2    # a Good News line about work (the work effects); only for someone with a job (MxFits)
 MX_FLAG_RAISE = 4   # "got a raise": the small chance of a promotion
 
 MIXERS = (
@@ -1280,8 +1294,10 @@ def _texts(pool) -> list[str]:
     return [x.text if isinstance(x, Line) else x for x in pool]
 
 
-def fits(line: Line | str, age_years: float) -> bool:
-    """A pool line whose Who: fits a person of this age (the native MxFits, in years)."""
+def fits(line: Line | str, age_years: float, job: bool = True) -> bool:
+    """A pool line whose Who: fits a person of this age (the native MxFits, in years); a work line needs a job."""
+    if isinstance(line, Line) and line.flag & MX_FLAG_WORK and not job:
+        return False
     low, high = age_bounds(line.who) if isinstance(line, Line) else (None, None)
     return (low is None or age_years >= low) and (high is None or age_years < high)
 
@@ -1318,7 +1334,8 @@ def describe_mixer(m: Mixer) -> str:
         return (f"{head} (for a child of 5 or more, a teen or an adult; a milestone that fits the person's age, put "
                 f"together each time; the closing is bittersweet 1 time in {BITTERSWEET_ONE_IN}): happiness "
                 f"{MILESTONE_PERSON:+d} for the person, happiness {MILESTONE_EVERYONE:+d} for everyone")
-    return (f"{head} (school news for a child of 5 or more or a teen, work news for an adult, put together each "
+    return (f"{head} (school news for a child of 5 or more or a teen, work news for an adult with a job, put "
+            f"together each "
             f"time): school: happiness {SCHOOL_HAPPINESS:+d} for the person / work: happiness {WORK_HAPPINESS:+d} "
             f"for the person, money +${WORK_MONEY[0]} to +${WORK_MONEY[1]}; “got a raise” also promotes the person "
             f"(someone with a career) 1 time in {PROMOTE_ONE_IN}")
@@ -1354,6 +1371,13 @@ def needs_for(ev: ce.CustomEvent, game: str = GAME) -> tuple[str, ...]:
     return ev.more.needs
 
 
+def money_needed(ev: ce.CustomEvent) -> int:
+    """The dollars the event's dearest choice or outcome takes (0: none): the family must have them (MeCost)."""
+    costs = [-min(x.a, x.b if x.b else x.a) for page in ev.pages for c in page.choices for o in c.outcomes
+             for x in o.effects if x.kind == "money" and min(x.a, x.b if x.b else x.a) < 0]
+    return max(costs, default=0)
+
+
 def age_bounds(who: str, teen_years: int = 14, adult_years: int = 19) -> tuple[int | None, int | None]:
     """Who:'s ages as [low, high) in years (None: no bound)."""
     low, high = WHO[who]
@@ -1376,8 +1400,12 @@ def describe(ev: ce.CustomEvent, game: str = GAME) -> str:
            "child 6+ or teen": "a child of 6 or more or a teen", "teen 16+": "a teen of 16 or more",
            "teen 17+": "a teen of 17 or more", "age 16": "someone who is 16"}[ev.more.who]
     needs = {"tv": "a TV in the house", "night": "night", "two people": "two or more at home",
-             "rain or storm": "rain or a storm", "snow": "snow", "normal or sunny": "Normal or Sunny weather"}
+             "rain or storm": "rain or a storm", "snow": "snow", "normal or sunny": "Normal or Sunny weather",
+             "their child 5+": "a child of theirs of 5 or more at home", "a job": "a job",
+             "a spouse at home": "their spouse at home"}
     parts = [f"for {who}"] + [f"needs {needs[n]}" for n in needs_for(ev, game)]
+    if money_needed(ev):
+        parts.append(f"needs ${money_needed(ev)} to pay for it")
     choices = []
     page = ev.pages[0]
     for c in page.choices:

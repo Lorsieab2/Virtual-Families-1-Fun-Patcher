@@ -23,7 +23,7 @@
 // as the Virtual Families 2 patcher's does: with it on, an event's age limits and needs are skipped (any family
 // member at home can be its person; the night and two people at home are not needed), except the needs that are
 // technically impossible without them: TV Night's TV (its group activity is watching it). Content Filters, each
-// outcome's If: and the 30-50% rule above are unchanged.
+// outcome's If:, the 30-50% rule above and the money an event's choice may take (MeCost) are unchanged.
 
 struct MeInfo {
     const wchar_t *title;
@@ -38,6 +38,7 @@ struct MeInfo {
 };
 enum { ME_EMAIL = 1, ME_POPUP = 2 };
 enum { ME_NEED_TV = 1, ME_NEED_NIGHT = 2, ME_NEED_TWO = 3 };   // 4..6 are Virtual Families 2's weather: none here
+enum { ME_NEED_CHILD = 7, ME_NEED_JOB = 8, ME_NEED_SPOUSE = 9 };   // the person's own: MePersonFits
 enum { ME_IF_FEW_WEEDS = 1, ME_IF_MANY_WEEDS, ME_IF_TIDY, ME_IF_UNTIDY };
 enum { ME_PICK_BASE = 1000 };       // Pick an Event's list data for More Events' event k: ME_PICK_BASE + k
 
@@ -168,16 +169,97 @@ static int MeAge(int i) { return *(int *)(Villager(i) + 0x2A34); }
 // In the family and at home: not gone to college or boarding school (+0x13578, as services.inc checks).
 static bool MeAtHome(int i) { return VillagerPresent(i) && !Villager(i)[0x13578]; }
 
+static int FounderSlot();   // family.inc: the current couple
+static int SpouseSlot();
+static unsigned char *CurrentFamily();   // family.inc: the current generation's Family Tree record
+
+static bool MeSameName(const unsigned char *a, const unsigned char *b) {
+    return a[0] && strncmp((const char *)a, (const char *)b, 0x19) == 0;
+}
+
+// The child is in the current generation's Family Tree record (children at +0x1B8, 0xD8 apart, up to 6; SPeepRecord
+// +0x1A used, +0x28 villager slot) and the person is one of its two parents. An adopted child (AdoptOutsideChild:
+// SpawnPeep with no parent names, then AddOffspring) is the couple's only this way.
+static bool MeInParentsRecord(int c, int p) {
+    if (p != FounderSlot() && p != SpouseSlot()) return false;
+    unsigned char *r = CurrentFamily();
+    if (!r) return false;
+    int children = *(int *)(r + 0x1B4);
+    for (int k = 0; k < children && k < 6; ++k) {
+        const unsigned char *peep = r + 0x1B8 + k * 0xD8;
+        if (peep[0x1A] && *(const int *)(peep + 0x28) == c && MeSameName(peep, Villager(c) + 0x2A44)) return true;
+    }
+    return false;
+}
+
+// A child of the person's own: the Family Tree lists the child under the person (adopted children too), or one of the
+// child's two parents' names (bio +0x34, +0x4E) is the person's. A born child's first parent is written as the
+// constant "Joey" (the try-for-a-baby step's name): the father is then the one whose head and body the step passed
+// (bio +0x68, +0x6C; as vf1logs.dll and vf1skin.dll find him), or the mother's spouse in the current couple.
+static bool MeChildOf(int c, int p) {
+    const unsigned char *child = Villager(c), *parent = Villager(p);
+    const unsigned char *name = parent + 0x2A44;
+    if (MeInParentsRecord(c, p)) return true;
+    if (MeSameName(child + 0x2A68, name) || MeSameName(child + 0x2A82, name)) return true;
+    if (strcmp((const char *)(child + 0x2A68), "Joey") != 0) return false;   // the field is 0x1A, nul-ended
+    if (*(const int *)(child + 0x2A9C) == *(const int *)(parent + 0x2A60) &&
+        *(const int *)(child + 0x2AA0) == *(const int *)(parent + 0x2A64)) return true;
+    int a = FounderSlot(), b = SpouseSlot();
+    int other = p == a ? b : p == b ? a : -1;
+    return other >= 0 && other != p && MeSameName(child + 0x2A82, Villager(other) + 0x2A44);
+}
+
+// A child of the person's own at home, 5 or more (old enough to make a card) and under 19 (a child or teen).
+static bool MeHasOwnChild(int p) {
+    for (int c = 0; c < VillagerSlots; ++c) {
+        if (c == p || !MeAtHome(c)) continue;
+        int age = MeAge(c);
+        if (age >= 100 && age < 380 && MeChildOf(c, p)) return true;
+    }
+    return false;
+}
+
+// The person is one of the current couple, and both are at home.
+static bool MeMarriedAtHome(int i) {
+    int a = FounderSlot(), b = SpouseSlot();
+    return a >= 0 && b >= 0 && a != b && (i == a || i == b) && MeAtHome(a) && MeAtHome(b);
+}
+
 static bool MePersonFits(const MeInfo &e, int i) {
     if (!MeAtHome(i)) return false;
-    if (gEveryEventOn) return true;                     // Every Random Event Can Happen: no age limits
+    if (gEveryEventOn) return true;                     // Every Random Event Can Happen: no age limits or own needs
     int age = MeAge(i);
-    return (e.ageLow < 0 || age >= e.ageLow) && (e.ageHigh < 0 || age < e.ageHigh);
+    if (!((e.ageLow < 0 || age >= e.ageLow) && (e.ageHigh < 0 || age < e.ageHigh))) return false;
+    // what the event's words take for granted about the person (vf1_more_events.NEEDS 7..9)
+    if ((e.needs & (1u << ME_NEED_JOB)) && !HasCareer(i)) return false;
+    if ((e.needs & (1u << ME_NEED_CHILD)) && !MeHasOwnChild(i)) return false;
+    if ((e.needs & (1u << ME_NEED_SPOUSE)) && !MeMarriedAtHome(i)) return false;
+    return true;
+}
+
+static int gMeHeld;   // Pick an Event's price, about to be paid: an event or trip is offered only where the rest pays
+
+// The dollars the event's dearest choice or outcome takes (0: none; vf1_more_events.money_needed).
+static int MeCost(const MeInfo &e) {
+    int cost = 0;
+    for (int c = 0; c < e.page->choiceCount; ++c)
+        for (int o = 0; o < e.page->choices[c].outcomeCount; ++o) {
+            const CeOutcome &out = e.page->choices[c].outcomes[o];
+            for (int x = 0; x < out.effectCount; ++x) {
+                const CeEffect &f = out.effects[x];
+                int least = f.b < f.a ? f.b : f.a;
+                if (f.code == CE_MONEY && -least > cost) cost = -least;
+            }
+        }
+    return cost;
 }
 
 static bool MeNeedsHold(const MeInfo &e) {
     unsigned char *gs = (unsigned char *)GameStateGet();
     if ((e.needs & (1u << ME_NEED_TV)) && !(gs && gs[0x17C] == 1)) return false;   // TV Night's own CanFire test
+    // the family can pay what the event may take (after Pick an Event's price): never skipped, as a trip's price
+    int cost = MeCost(e);
+    if (cost > 0 && (float)cost > CurrentMoney() - (float)gMeHeld) return false;
     if (gEveryEventOn) return true;   // Every Random Event Can Happen: only the TV (technically impossible without)
     if ((e.needs & (1u << ME_NEED_NIGHT)) && IsDayTime(Night)) return false;
     if (e.needs & (1u << ME_NEED_TWO)) {
@@ -298,12 +380,12 @@ static void MePlay(int k, int person) {
 // news is one whose Who fits the person; a closing is BITTERSWEET 1 time in MX_BITTERSWEET_ONE_IN, else NICE. A line
 // that touches a ticked Content Filter is never drawn. Every line is translated as it is put in (Tr), and the names
 // ({name}, {family}, the pronouns) are filled as an event's (CeWithName).
-static int gMeHeld;   // Pick an Event's price, about to be paid: a trip is offered only where the rest pays for it
 
 // A pool line the ticked Content Filters leave, whose Who fits the person (person -1: any age).
 static bool MxFits(const MxLine &l, int person) {
     if (l.filters & gContentFilters) return false;
     if (person < 0) return true;
+    if ((l.flags & MX_FLAG_WORK) && !HasCareer(person)) return false;   // work news: only someone with a job
     int age = MeAge(person);
     return (l.ageLow < 0 || age >= l.ageLow) && (l.ageHigh < 0 || age < l.ageHigh);
 }
