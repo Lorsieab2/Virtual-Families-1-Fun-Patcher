@@ -496,7 +496,8 @@ enum { STAT_HEALTH = 0x0C, STAT_ENERGY = 0x34, STAT_HAPPINESS = 0x38, STAT_HUNGE
 static int Fed(int i) { return 100 - *Stat(i, STAT_HUNGER); }
 enum { ID_VC_LIST = 400, ID_VC_HEALTH, ID_VC_CURE, ID_VC_HAPPY, ID_VC_ENERGY, ID_VC_FED, ID_VC_ALL,
        ID_VC_HEAD, ID_VC_BODY, ID_VC_LOOKS, ID_VC_RANDOM_LOOKS, ID_VC_PROMOTE, ID_VC_CAREER,
-       ID_VC_BOARD, ID_VC_DESENS, ID_VC_LEARN, ID_VC_PSYCHO, ID_VC_RUNNING, ID_VC_AGE18, ID_VC_SKIN, ID_VC_SKIN_SET };
+       ID_VC_BOARD, ID_VC_DESENS, ID_VC_LEARN, ID_VC_PSYCHO, ID_VC_RUNNING, ID_VC_AGE18, ID_VC_SKIN, ID_VC_SKIN_SET,
+       ID_VC_SEXNOW, ID_VC_CHANGESEX, ID_VC_PRESENT, ID_VC_RESET };   // the Looks area: looks_page.inc
 static const wchar_t *ApplyVillagerUpgrade(int id, int slot);  // villager_upgrades.inc
 
 // Skin Tones (vf1skin.dll, loaded below while the SkinTones setting is on): Change Appearance's skin tone row. The
@@ -543,6 +544,10 @@ static const int AppearanceRows = 50;
 static int *Head(int i) { return (int *)(Villager(i) + 0x2A60); }
 static int *Body(int i) { return (int *)(Villager(i) + 0x2A64); }
 static void SyncTreeLook(int slot);  // family.inc
+static void LastNamesLook(int slot, int oldHead, int oldBody);  // family.inc
+static void LooksPatcherChange(int slot);  // looks_page.inc
+static void ShowLooks(HWND dlg);
+static bool LooksCommand(HWND dlg, int id);
 typedef int (__cdecl *RandomFn)(int n);
 static const RandomFn GetRandom = (RandomFn)0x403650;  // ldwGameState::GetRandom
 
@@ -647,13 +652,17 @@ static INT_PTR CALLBACK VillagerCheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM
             EnableWindow(skin, FALSE);
             EnableWindow(GetDlgItem(dlg, ID_VC_SKIN_SET), FALSE);
         }
+        ShowLooks(dlg);
         return TRUE;
     }
     case WM_COMMAND: {
         int id = LOWORD(wp);
         if (id != ID_VC_LIST && HIWORD(wp) == BN_CLICKED && !ConfirmVillagerCheat(dlg, id))
             return TRUE;
+        if (LooksCommand(dlg, id))
+            return TRUE;
         if (id == ID_VC_LIST && HIWORD(wp) == LBN_SELCHANGE) {
+            ShowLooks(dlg);
             HWND list = GetDlgItem(dlg, ID_VC_LIST);
             int who = (int)SendMessageW(list, LB_GETITEMDATA, SendMessageW(list, LB_GETCURSEL, 0, 0), 0);
             if (who >= 0 && who < VillagerSlots) {
@@ -695,9 +704,12 @@ static INT_PTR CALLBACK VillagerCheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM
             for (int i = 0; i < VillagerSlots; ++i) {
                 if (!VillagerPresent(i) || (who >= 0 && who != i))
                     continue;
+                LooksPatcherChange(i);   // Original Looks: the patcher's change, not the game's
+                int oldHead = *Head(i), oldBody = *Body(i);
                 *Head(i) = id == ID_VC_LOOKS ? head : GetRandom(AppearanceRows);
                 *Body(i) = id == ID_VC_LOOKS ? body : GetRandom(AppearanceRows);
                 SyncTreeLook(i);
+                LastNamesLook(i, oldHead, oldBody);
             }
             FillVillagerList(dlg);
             if (sel > 0) SendMessageW(list, LB_SETCURSEL, sel, 0);
@@ -741,11 +753,12 @@ static INT_PTR CALLBACK VillagerCheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM
     return FALSE;
 }
 
+static void LooksTemplate(Template &t, int y);  // looks_page.inc
 static Template &VillagerCheatsTemplate() {
     static Template t;
     // Instant job promotion, Career Change, Boarding School, Systematic Desensitization, Higher Learning and
     // Psychotherapy are VF2's paid services now, on the Services page (SpecialUpgrades), not cheats.
-    t.Begin(TR_N(L"Villager Cheats"), 340, 296);
+    t.Begin(TR_N(L"Villager Cheats"), 340, 366);
     t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 10, 10, 320, 110, ID_VC_LIST, L"");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 128, 90, 18, ID_VC_HEALTH, TR_N(L"Max health"));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 105, 128, 90, 18, ID_VC_CURE, TR_N(L"Cure illnesses"));
@@ -767,8 +780,9 @@ static Template &VillagerCheatsTemplate() {
     // a drop-down list: comctl32 6 sizes the open list itself, so the control is one row high here
     t.Item(COMBOBOX, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 66, 238, 160, 14, ID_VC_SKIN, L"");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 232, 237, 94, 16, ID_VC_SKIN_SET, TR_N(L"Set skin tone"));
-    t.Item(STATIC, SS_LEFT, 10, 274, 220, 12, -1, TR_N(L"Pick Everyone to change everybody at once."));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 255, 270, 75, 16, IDOK, TR_N(L"Close"));
+    LooksTemplate(t, 268);
+    t.Item(STATIC, SS_LEFT, 10, 344, 220, 12, -1, TR_N(L"Pick Everyone to change everybody at once."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 255, 340, 75, 16, IDOK, TR_N(L"Close"));
     return t;
 }
 static void ShowVillagerCheats(HWND owner) {
@@ -1447,6 +1461,7 @@ static const wchar_t *FamilyFullText() {
 #include "labels.inc"
 #include "computer.inc"
 #include "appearance_page.inc"
+#include "looks_page.inc"
 #include "services.inc"
 #include "patcher_achievements.inc"
 
@@ -1595,6 +1610,10 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         LoadReviveCompanion();
     if (SettingOn(L"SkinTones", false))       // after vf1revive.dll: it chains the same vtable slots
         LoadSkinCompanion();
+    if (SettingOn(L"OriginalLooks", true))      // after the companions it tells: it looks them up when it needs them
+        LoadLooksCompanion(L"vf1origlook.dll", "VF1OrigLook_Startup");
+    if (SettingOn(L"ChangeSexAndGender", false))
+        LoadLooksCompanion(L"vf1gender.dll", "VF1Gender_Startup");
     if (SettingOn(L"RenderUnicodeInGameFonts", false))
         LoadTextCompanion(L"vf1text.dll");
     else if (SettingOn(L"UseUnicodeFont", false))

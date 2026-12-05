@@ -177,6 +177,32 @@
       ]
     },
     {
+      "id": "ChangeSexAndGender",
+      "label": "Change Sex and Gender Presentation",
+      "description": "Adds Change sex... and Gender presentation: use the other sex's look to the Upgrades button's Villager Cheats (with Cheat Upgrades on), as the Virtual Villagers Fun Patcher has them. Free. Change sex asks Yes / No first, then changes the sex the game keeps (press it again to change it back); the name, history, skills, career, marriage and parents stay, a pregnant family member stays pregnant, and babies follow the game's own rule (one female and one male). Gender presentation only changes how someone is drawn. Kept in small files in the save slot's own folder. Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game. Installs its own small DLL, vf1gender.dll; unticking the setting removes it.",
+      "default": false,
+      "category": "main",
+      "files": [
+        {
+          "source": "vf1gender.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1gender.dll"
+        }
+      ]
+    },
+    {
+      "id": "OriginalLooks",
+      "label": "Original Looks",
+      "description": "Keeps each family member's original look (sex, head and body; not the skin tone) from the first time the patcher sees them, for Reset to original in the Upgrades button's Villager Cheats (with Cheat Upgrades on). Free. Reset to original asks Yes / No first, then puts the head and body back, turns gender presentation off, changes the sex back and, with Skin Tones on, the birth tone. A look the game itself gives counts as their own. Kept in a small file in the save slot's own folder; the save file is not changed. On by default. Not yet tested in a running game. Installs its own small DLL, vf1origlook.dll; unticking the setting removes it.",
+      "default": true,
+      "category": "main",
+      "files": [
+        {
+          "source": "vf1origlook.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1origlook.dll"
+        }
+      ]
+    },
+    {
       "id": "SharpPicture",
       "label": "Sharp Full Screen Picture (4K Filter)",
       "description": "Draws the game's picture sharp at your screen's own size -- up to 4K (3840x2160) -- with a filter made for these games (the Virtual Villagers Fun Patcher's own; not an AI upscale, and no art is replaced): edges and text come out smooth and crisp instead of blocky or blurred. The game's window opens at 1024x768 (the same size as the Virtual Villagers games' windows) instead of 800x600, and full screen uses the whole screen. The picture keeps its shape with black bars at the sides (a click on a bar does nothing), or fills the whole screen if you choose stretch in this patch's Settings window. When the picture is shown at more than twice its size the filter runs twice (4x); when the computer's graphics cannot keep up, it switches to the lighter 2x by itself. With Windows display scaling above 100%, Windows itself enlarges the finished picture a little (the game is not made aware of the scaling), so it is sharpest at 100%. **Needs Fix Vanilla Game Bugs** (its mouse fix puts the mouse on the right spot of the sharp picture). **If the graphics card cannot run it, the game draws its picture as before.** **Not yet seen in a running game** (checked with the game's own drawing code and its own SDL2.dll). Game files, art and saves are untouched. Off by default; Select All Patches and Owner's Defaults tick it. Installs its own small DLL, vf1sharp.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",

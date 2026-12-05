@@ -1911,7 +1911,9 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  and read back: the person's name in Virtual Families<N>.ldw (and <N+20>, <N+40>): their own name, their",
         "  Family Tree entries and their name in their children's and a pregnant mother's records; their entry in",
         "  the Children and Skin Tones files (the Children, Revive and Skin Tones files re-matched to the changed",
-        "  save); every line of the slot's Family History files that names them; a long name's line in the Names",
+        "  save); their entries in the Original Looks and Gender Presentation files (and those files' founder key",
+        "  when the founder is renamed); every line of the slot's Family History files that names them; a long name's",
+        "  line in the Names",
         "  file. If anything fails, every file is put back.",
         "",
         "Check Saves & Logs / Repair Saves & Logs (Tools tab, only when you use them)",
@@ -1987,6 +1989,36 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
             "  Virtual Families 1 Patcher\\Save <N>\\Statistics\\Family Statistics.txt (the statistics, plain text) and",
             "  Family Statistics.dat (which family they belong to). A new family's old files are kept there as",
             "  \"Family Statistics.previous-family-<n>...\" (or \".unreadable-<n>...\" for a state file it could not read).",
+        ]
+    if "OriginalLooks" in settings:
+        lines += [
+            f"- Only while {settings['OriginalLooks'].label} is on (vf1origlook.dll), beside the saves:",
+            "  Virtual Families 1 Patcher\\Save <N>\\Data\\Original Looks\\Original Looks - Save <N>.dat (each family",
+            "  member's first-seen sex, head and body; plain text, through a temporary file). A file of another family is",
+            "  moved aside as \"... .other-<k>.dat\", never deleted. Reset to original writes the person's head and body,",
+            "  and their own entries in the current generation's Family Tree, in the running game only.",
+        ]
+    if "OriginalLooks" in settings or "ChangeSexAndGender" in settings:
+        lines += [
+            "- A rename on the Details screen: vf1origlook.dll and vf1gender.dll retarget the running game's two calls of",
+            "  the Family Tree's ChangeName (in memory; the exe file is not changed) so each file's entry and founder",
+            "  key follow the new name. Each file names its family by the founder's name and the look their Family Tree",
+            "  entry records, so a new family whose founder has the same name is still another family.",
+            "- Each person's entry also keeps the look they had when last seen (\" L <sex> <head> <body>\"): a revived",
+            "  person (back as they were) takes their old entry again; a baby named after someone dead gets their own.",
+            "  Repair's \"give last names to everyone\" renames the dead's entries too (by that look). Reset to original",
+            "  tells vf1last.dll (VF1Last_LookChanged), as Change Appearance does, so a person's own last-name rule",
+            "  follows their new look; Change sex tells vf1revive.dll, so the current generation's dead stay revivable.",
+        ]
+    if "ChangeSexAndGender" in settings:
+        lines += [
+            f"- Only while {settings['ChangeSexAndGender'].label} is on (vf1gender.dll), beside the saves:",
+            "  Virtual Families 1 Patcher\\Save <N>\\Data\\Gender Presentation\\Gender Presentation - Save <N>.dat (the",
+            "  birth sex and the presentation of each family member who has either) and ...\\Data\\Sex Changes\\Sex Changes",
+            "  - Save <N>.txt (one line per change, only ever added to). Change sex writes the person's sex and their own",
+            "  entries in the current generation's Family Tree, in the running game only; the game saves them as usual.",
+            "  Gender presentation changes three compares in the running game's drawing code (the exe file is not",
+            "  changed).",
         ]
     lines += [
         "",

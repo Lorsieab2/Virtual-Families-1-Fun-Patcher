@@ -441,6 +441,24 @@ def test_refused_when_they_are_alive(built):
     assert w.revive(0)[0] == -3
 
 
+@pytest.mark.parametrize("parent", [0, 1])
+def test_the_dead_stay_revivable_after_a_parent_of_their_generation_changes_sex(built, parent):
+    # Change Sex and Gender Presentation (vf1gender.dll) writes the villager's and the current generation's own Family
+    # Tree entry's sex, then tells the companions: the snapshots recording that parent at the death follow.
+    w = family(built)
+    w.die(2)
+    old = s32(w.e.r32(w.peep(parent) + 0x1C))
+    w.e.w32(w.villager(parent) + 0x2A38, 1 - old)
+    w.e.w32(w.peep(parent) + 0x1C, 1 - old)
+    assert s32(w.e.call(w.e.dll_export("VvfpFamilyMemberSexChanged"), (1, parent, old, 1 - old))) == 1
+    assert w.info(0)["why"] == 0
+    assert w.revive(0)[0] >= 0
+    # another person's sex change moves nothing
+    w2 = family(built)
+    w2.die(3)
+    assert s32(w2.e.call(w2.e.dll_export("VvfpFamilyMemberSexChanged"), (1, 2, 0, 1))) == 0
+
+
 def test_refused_a_second_time(built):
     w = family(built)
     w.die(2)

@@ -148,8 +148,11 @@ static void Apply(HWND dlg, int n) {
              gOutfits ? TR(L"outfit") : TR(L"hairstyle"), n);
     if (!Confirm(dlg, text)) return;
     // The head and body rows are the same 0-49 numbers for both genders (each gender draws them from its own sheet).
+    LooksPatcherChange(who);   // Original Looks: the patcher's change, not the game's
+    int oldHead = *Head(who), oldBody = *Body(who);
     if (gOutfits) *Body(who) = n; else *Head(who) = n;
     SyncTreeLook(who);
+    LastNamesLook(who, oldHead, oldBody);
     FillList(dlg, who);
     InvalidateRect(GetDlgItem(dlg, ID_AP_CANVAS), 0, TRUE);
 }

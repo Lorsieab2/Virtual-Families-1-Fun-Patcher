@@ -104,6 +104,15 @@ static void SyncTreeLook(int slot) {
     }
 }
 
+// Last Names (vf1last.dll, when loaded) keeps a person's own rule by name, head, body and sex: after a head or body
+// change its VF1Last_LookChanged(slot, old head, old body) moves their "person" lines to the new look.
+static void LastNamesLook(int slot, int oldHead, int oldBody) {
+    HMODULE last = GetModuleHandleW(L"vf1last.dll");
+    typedef int (__cdecl *LookChangedFn)(int, int, int);
+    LookChangedFn changed = last ? (LookChangedFn)GetProcAddress(last, "VF1Last_LookChanged") : 0;
+    if (changed) changed(slot, oldHead, oldBody);
+}
+
 // ---------------------------------------------------------------- pregnancy one-shots
 // gVillage.armed: the next successful pregnancy (VF1 creates the babies at
 // conception, CVillager::Impregnate 0x4864D0). Cleared when Impregnate succeeds.
