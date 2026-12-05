@@ -82,8 +82,12 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    scrolls, so it is never cut. Custom events never change
                    how often the game's own events come.
   More Events      (patch More Events, off by default; Owner's Defaults
-                   ticks it) the owner's 38 new Random Events: 20 letters
-                   in the inbox and 18 popups. Each time a natural Random
+                   ticks it) the owner's 68 new Random Events: 29 letters
+                   in the inbox and 39 popups. The Family Trip, Milestone
+                   and Good News From School / Work are put together from
+                   the owner's lines each time. A family trip costs $100
+                   to $500 by the place, and only places the family can
+                   pay for are offered. Each time a natural Random
                    Event is due, there is a 30 to 50% chance that one of
                    these comes instead, of the same kind (a letter for a
                    letter, a popup for a popup). Each needs the right family

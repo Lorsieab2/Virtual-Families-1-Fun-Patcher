@@ -60,6 +60,7 @@ def test_every_group_has_lines_and_they_come_in_order():
 
 def test_family_words_and_no_virtual_villagers_systems():
     lowered = PAGE.lower().replace("my weather machine", "")       # a VF1 e-mail's own title
+    lowered = lowered.replace("a tropical island", "")             # a More Events 2 trip's place (the owner's)
     for quote in ("that villager is dead!", "these villagers are both the same gender."):   # the game's own words
         lowered = lowered.replace(quote, "")
     for label, _on in gm.PATCH_SETTINGS.values():                  # the patcher's own setting names, as it shows them

@@ -15,7 +15,7 @@ SC_REPLACE_PERCENT): when a natural Random Event is due, a chance rolled each ti
 REPLACE_PERCENT_HIGH in 100: the share itself is drawn every time, then the roll) gives one of these instead, of the
 same kind (an Email Event for an e-mail, a Popup Event for a popup: Q4), drawn equally among the ones that can happen
 now.  When none can, the game's own event comes as always.  The game's own events keep exactly their own odds among
-themselves, and the Event and Collectible Frequency slider changes how often any event comes, these included.  Every
+themselves, and the Event Frequency slider changes how often any event comes, these included.  Every
 roll and draw is vf1fun.dll's own random numbers (custom_events.inc CeRandom): the game's rand() is never called for
 them.  Pick an Event lists them too (after the game's 71), and the Family History log writes each one as a
 Random Event, as it writes the game's own.
@@ -656,10 +656,640 @@ Result: it squeaks louder
 Happiness: -5 person
 Choice: Call Somebody ($20)
 Money: -20
+
+# ================================================================ MORE EVENTS 2: SWEET FAMILY MOMENTS
+
+Event: Pancake Sunday
+Id: P21
+Games: VF1, VF2
+Kind: Popup
+Who: anyone
+Needs: two people
+Text: (Name) got up early and made pancakes for everyone. Some were round. Most were shaped like states nobody could
+    name. The family voted the lumpiest one "the best pancake ever made," and (Name) has not stopped smiling.
+Happiness: +10 everyone
+Food: -10
+
+Event: The Blanket Fort
+Id: P22
+Games: VF1, VF2
+Kind: Popup
+Who: child
+Text: (Name) built a blanket fort in the living room out of every pillow in the house. Admission is one hug. The
+    line goes all the way to the kitchen.
+Choice: Pay the Hug
+Happiness: +15 person
+Happiness: +5 everyone
+Choice: Ask for a Tour Later
+Happiness: -5 person
+
+Event: Stargazing
+Id: P23
+Games: VF1, VF2
+Kind: Popup
+Who: anyone
+Needs: night
+Text: The family lay out in the yard and looked at the stars. (Name) found the Big Dipper, then a "Medium Dipper,"
+    then a constellation (he/she) named after the family dog the (Family)s don't have yet.
+Happiness: +10 everyone
+Energy: +5 everyone
+
+Event: The Family Photo
+Id: P24
+Games: VF1, VF2
+Kind: Popup
+Who: anyone
+Needs: two people
+Text: Time for the yearly family photo. It took eleven tries. In one, everyone is blinking. In another, (Name) is
+    sneezing. The one that goes on the fridge is the one where everybody is laughing.
+Happiness: +10 everyone
+
+Event: Grandma's Recipe Card
+Id: P25
+Games: VF1, VF2
+Kind: Popup
+Who: adult
+Text: While cleaning a drawer, (Name) found Grandma's old recipe card for apple pie, in her curly handwriting, with
+    a note in the corner: "more cinnamon than you think." (Name) baked it that night. It wasn't quite the same. It
+    was close enough to make everyone quiet for a minute, and then ask for seconds.
+Food: +20
+Happiness: +5 everyone
+
+Event: Dance Party in the Kitchen
+Id: P26
+Games: VF1, VF2
+Kind: Popup
+Who: anyone
+Needs: two people
+Text: A good song came on the radio while (Name) was doing the dishes. The dishes did not get finished. Nobody minded.
+Happiness: +10 everyone
+Energy: -5 everyone
+
+Event: The Handmade Card
+Id: E21
+Games: VF1, VF2
+Kind: Email
+Who: adult
+Text: Subject: (scanned from the fridge)
+
+    (Name), this is a card your child made you at school. The teacher asked us to send a copy "for safekeeping."
+    It says: "YOU ARE THE BEST AT EVERYTHING EXCEPT SINGING." There is a drawing of you. You are taller than the house.
+Happiness: +15 person
+
+# ================================================================ MORE EVENTS 2: MILESTONES
+
+Event: The Lost Tooth
+Id: P27
+Games: VF1, VF2
+Kind: Popup
+Who: child 5 to 10
+Text: (Name) lost (his/her) first tooth! (He/She) has shown it to every member of the family, twice, and has asked
+    what the going rate is these days.
+Choice: Leave a Dollar Under the Pillow
+Money: -1
+Happiness: +15 person
+Choice: Leave a Shiny Coin
+Happiness: +10 person
+
+Event: Learning to Ride a Bike
+Id: P28
+Games: VF1, VF2
+Kind: Popup
+Who: child 5+
+Text: (Name) rode a bike all the way to the end of the street without anyone holding on. (He/She) didn't know nobody
+    was holding on until (he/she) turned around. Then (he/she) fell over. Then (he/she) got right back on.
+Happiness: +20 person
+Energy: -10 person
+
+Event: The First Day of School
+Id: P29
+Games: VF1, VF2
+Kind: Popup
+Who: child 5 to 10
+Text: First day of school. (Name) marched in without looking back, which was wonderful, and also a little hard to
+    watch. The family waved anyway. (Name) waved back from the window at the very last second.
+Happiness: +10 person
+Happiness: +5 everyone
+
+Event: Sweet Sixteen
+Id: P30
+Games: VF1, VF2
+Kind: Popup
+Who: teen
+Text: (Name) turned sixteen this week. The cake had sixteen candles and one "for luck," and it took three breaths
+    to blow them all out. (Name) says (he/she) feels "basically the same." (He/She) is standing a little taller.
+Happiness: +20 person
+Food: -15
+
+Event: The Driving Test
+Id: E22
+Games: VF1, VF2
+Kind: Email
+Who: teen
+Text: Subject: Driving Test Results
+
+    Dear (Name), thank you for taking your driving test today. The examiner has asked us to pass on that you
+    signalled at every turn, and also at two places where there was no turn.
+Outcome: 3
+Result: passed!
+Happiness: +25 person
+Outcome: 1
+Result: not this time, but the examiner said "very close"
+Happiness: -5 person
+
+Event: Graduation Day
+Id: P31
+Games: VF1, VF2
+Kind: Popup
+Who: teen
+Text: (Name) graduated! (His/Her) name was read out, a little wrong, and the family cheered anyway, loud enough that
+    the people in front turned around. Afterward (Name) said (he/she) can't believe it's over. Neither can anyone else.
+Happiness: +20 person
+Happiness: +10 everyone
+
+Event: The Moving-Out Talk
+Id: P32
+Games: VF1, VF2
+Kind: Popup
+Who: teen
+Text: (Name) has started talking about "someday getting my own place." Someday is far away. Still, the family made
+    (his/her) favourite dinner tonight, just because.
+Food: -15
+Happiness: +10 everyone
+
+Event: Anniversary Dinner
+Id: P33
+Games: VF1, VF2
+Kind: Popup
+Who: adult
+Needs: two people
+Text: It's an anniversary! (Name) found the old photo album, and the family spent the evening laughing at the
+    haircuts. Some of the haircuts were (Name)'s.
+Choice: Go Out to Dinner
+Money: -40
+Happiness: +20 everyone
+Choice: Cook Something Special at Home
+Food: -25
+Happiness: +15 everyone
+
+Event: Growing Out of It
+Id: P34
+Games: VF1, VF2
+Kind: Popup
+Who: child 6+
+Text: (Name) packed up (his/her) old stuffed animals for younger kids at the shelter. All except one, the one with
+    one ear, who "just stays."
+Happiness: +5 person
+Happiness: +5 everyone
+
+# ================================================================ MORE EVENTS 2: SCHOOL ACHIEVEMENTS
+
+Event: Report Card Day
+Id: E23
+Games: VF1, VF2
+Kind: Email
+Who: child or teen
+Text: Subject: Report Card
+
+    Dear (Family) family, (Name)'s report card is attached. The teacher's note says: "a joy to have in class,
+    asks excellent questions, sometimes several at once."
+Outcome: 2
+Result: straight A's!
+Happiness: +20 person
+Outcome: 2
+Result: good grades, and a big jump in maths
+Happiness: +10 person
+
+Event: The Spelling Bee
+Id: P35
+Games: VF1, VF2
+Kind: Popup
+Who: child 6+
+Text: (Name) made it to the final round of the school spelling bee. The last word was "rhythm."
+Outcome: 1
+Result: spelled it right and won!
+Happiness: +25 person
+Happiness: +5 everyone
+Outcome: 1
+Result: second place, and a very shiny ribbon
+Happiness: +10 person
+
+Event: Science Fair Ribbon
+Id: E24
+Games: VF1, VF2
+Kind: Email
+Who: child or teen
+Content: F26
+Text: Subject: Science Fair Results
+
+    Congratulations! (Name)'s project, "Which Snack Do Ants Like Best?", won a ribbon. The judges were impressed by
+    the research. The ants were impressed by the snacks. It was, for once, not a volcano.
+Happiness: +20 person
+
+Event: The Big Game
+Id: P36
+Games: VF1, VF2
+Kind: Popup
+Who: child or teen
+Text: (Name)'s team played in the big game today. The whole family came and brought a sign. The sign had a typo.
+Outcome: 1
+Result: they won!
+Happiness: +20 person
+Happiness: +10 everyone
+Outcome: 1
+Result: they lost by one point, and went out for ice cream anyway
+Happiness: +5 everyone
+Money: -10
+
+Event: The School Play
+Id: P37
+Games: VF1, VF2
+Kind: Popup
+Who: child 5+
+Text: (Name) played "Tree Number Three" in the school play. (He/She) had no lines. (He/She) swayed with more feeling
+    than any tree has ever swayed. The family gave a standing ovation, which was confusing, because it was during
+    the first act.
+Happiness: +15 person
+Happiness: +5 everyone
+
+Event: Honor Roll
+Id: E25
+Games: VF1, VF2
+Kind: Email
+Who: teen
+Text: Subject: Honor Roll
+
+    Dear (Family) family, we're proud to tell you that (Name) made the honor roll. (His/Her) favourite teacher, Mr.
+    Alvarez, is retiring at the end of the year, and he asked us to say this was "the best way to send me off."
+Happiness: +20 person
+
+# ================================================================ MORE EVENTS 2: WORK ACHIEVEMENTS
+
+Event: Employee of the Month
+Id: E26
+Games: VF1, VF2
+Kind: Email
+Who: adult
+Text: Subject: Employee of the Month!
+
+    Congratulations, (Name)! You are this month's Employee of the Month. Your photo is now on the wall by the
+    break room, next to the sign about cleaning the microwave.
+Money: +50
+Happiness: +15 person
+
+Event: The Big Presentation
+Id: P38
+Games: VF1, VF2
+Kind: Popup
+Who: adult
+Text: (Name) has a big presentation at work tomorrow and practised it on the family at dinner. Twice. The kids can
+    now give it too.
+Choice: Cheer (Him/Her) On
+Outcome: 2
+Result: the presentation went great
+Happiness: +15 person
+Money: +25
+Outcome: 1
+Result: the boss loved it so much there's talk of a promotion
+Promote: person
+Happiness: +20 person
+Choice: Let (Him/Her) Rest Instead
+Energy: +15 person
+
+Event: Retirement Party at Work
+Id: E27
+Games: VF1, VF2
+Kind: Email
+Who: adult
+Text: Subject: Farewell for Dot
+
+    Hi (Name), Dot from accounting retires on Friday after thirty-one years. She trained half the office, including
+    you. There will be cake, a card everyone signs, and probably some crying near the copier.
+Choice: Go and Say Goodbye
+Happiness: +10 person
+Energy: -5 person
+Choice: Sign the Card Only
+Result: (no effect)
+
+Event: First Paycheck
+Id: P39
+Games: VF1, VF2
+Kind: Popup
+Who: teen
+Text: (Name) got (his/her) first paycheck from a summer job and spent part of it taking the whole family out for
+    burgers. (He/She) insisted on paying. (He/She) also insisted everyone notice (he/she) was paying.
+Food: +20
+Happiness: +15 everyone
+
+Event: A Thank-You From a Customer
+Id: E28
+Games: VF1, VF2
+Kind: Email
+Who: adult
+Text: Subject: You Made My Week
+
+    Dear (Name), I just wanted to say thank you for your help last Tuesday. You were patient and kind, and you didn't
+    laugh when I called the stapler "the clicker." I told your manager.
+Happiness: +15 person
 """
 
 # Who: "child or teen" (E06, "a child or teen") is every family member younger than an adult.
 WHO["child or teen"] = (None, "adult")
+
+
+# ---------------------------------------------------------------- More Events 2, Part B: the mixers
+# The owner's answers of 2026-12-03 ("VF More Events 2 - Family Moments, Milestones and Vacations"): build the mixer in
+# both games. A mixer is an event whose text is put together each time from pools of lines, at random by vf1fun.dll's
+# own random numbers (CeRandom), only as the draft groups them: a trip's activities, funny line and souvenir are its
+# own place's; a Milestone or Good News line is one whose Who fits the event's person. Every line is the draft's own
+# words (a pool line is translated as one line, so every one is in the patch-strings list). They join the same
+# 30-50% roll as the events above, as more events of their kind (Family Trip and Milestone are Popup Events, Good
+# News an Email Event), and Pick an Event lists them after the events above.
+@dataclass(frozen=True)
+class Line:
+    text: str
+    who: str = "anyone"
+    content: tuple[str, ...] = ()   # the Content Filters this line touches: it is left out when one is ticked
+    flag: int = 0                   # MX_FLAG_*
+
+
+@dataclass(frozen=True)
+class Place:
+    name: str
+    cost: int
+    activities: tuple[Line, ...]
+    funny: str
+    souvenir: str                   # without its "a" / "the": the closing's own "the {SOUVENIR}" takes its place
+
+
+@dataclass(frozen=True)
+class Mixer:
+    id: str
+    title: str
+    kind: str
+    games: tuple[str, ...] = ("VF1", "VF2")
+
+
+MX_FLAG_NAME = 1    # a Milestone opening the person's name follows ("Big news in the (Family) house: (Name) ...")
+MX_FLAG_WORK = 2    # a Good News line about work (the work effects)
+MX_FLAG_RAISE = 4   # "got a raise": the small chance of a promotion
+
+MIXERS = (
+    Mixer("M01", "The Family Trip", "popup"),
+    Mixer("M02", "Milestone", "popup"),
+    Mixer("M03", "Good News From School / Work", "email"),
+)
+
+# The effects (the draft's Part B, and the owner's TRIP COST of 2026-12-03). A trip's price is the place's own
+# dollars, paid as every other More Events amount is (Money: -15 for The Ice Cream Truck): exactly, not scaled by
+# the Prices slider (which scales the store's and the Upgrades menu's prices, never an event's own amount).
+TRIP_HAPPINESS = 20          # everyone
+TRIP_ENERGY = -10            # everyone (tired from the trip)
+MILESTONE_PERSON = 15        # the person's happiness
+MILESTONE_EVERYONE = 5       # everyone's happiness (the person's too)
+SCHOOL_HAPPINESS = 15        # the person
+WORK_HAPPINESS = 10          # the person
+WORK_MONEY = (25, 75)        # dollars, drawn each time
+PROMOTE_ONE_IN = 5           # "got a raise": 1 in 5 also promotes the person (only someone with a career)
+BITTERSWEET_ONE_IN = 4       # a closing is BITTERSWEET 1 time in 4, NICE the other 3
+
+# The trip's offer (the draft: the popup offers the trip, "Go on the Trip ($X)" / "Maybe Next Year"). The offer's
+# one sentence is the only line the draft did not write (it names the place before the family goes).
+TRIP_OFFER = "The family is thinking about a getaway: %ls."
+TRIP_GO = "Go on the Trip ($%d)"
+TRIP_NOT_NOW = "Maybe Next Year"
+NEWS_EMAIL = "Subject: %ls\n\n{name} %ls.\n\n%ls"   # the Good News e-mail: its subject, the news, its signature
+
+TRIP_TITLES = ("The Family Trip", "Back From Vacation", "Postcards From the (Family)s", "Home Again")
+TRIP_OPENINGS = (
+    "The (Family)s just got back from a long weekend at {DESTINATION}.",
+    "The suitcases are finally unpacked after the family's trip to {DESTINATION}.",
+    "(Name) is still telling everyone about the family's trip to {DESTINATION}.",
+    "Somebody brought half of {DESTINATION} home in their shoes, which is how you know it was a good trip.",
+)
+
+
+def _place(name: str, cost: int, activities: tuple, funny: str, souvenir: str) -> Place:
+    acts = tuple(a if isinstance(a, Line) else Line(a) for a in activities)
+    return Place(name, cost, acts, funny, souvenir)
+
+
+# The draft's 16 places, in its order, each with the owner's TRIP COST. A souvenir is written without the draft's
+# leading "a" / "the", which the closing's own "the {SOUVENIR}" replaces.
+TRIP_PLACES = (
+    _place("a tropical island", 500, (
+        "They snorkelled over a reef full of fish the colour of crayons.",
+        "They swung in hammocks until nobody remembered what day it was.",
+        "They took a little boat out and saw dolphins jumping right beside it.",
+        "They learned to crack a coconut, eventually."),
+        "(Name) tried to bring a coconut home in a carry-on bag. Airport security had questions.",
+        "seashell that still smells like the sea"),
+    _place("a water park", 150, (
+        "They went down the tallest slide three times, and screamed every time.",
+        "They floated around the lazy river until their fingers wrinkled.",
+        "They got splashed by the giant tipping bucket on purpose."),
+        "(Name) lost a flip-flop on the wave pool. The wave pool kept it.",
+        "photo of everyone mid-scream on the big slide"),
+    _place("a mountain ski resort", 400, (
+        "They skied down the bunny hill, then the next hill, then the bunny hill again.",
+        "They had a snowball fight that ended in a truce and hot chocolate.",
+        "They rode the chair lift and watched the whole valley go white."),
+        "(Name) spent the first hour sitting down in the snow more than skiing. By the last day, (he/she) was the one "
+        "teaching.",
+        "little wooden skier for the windowsill"),
+    _place("the beach", 150, (
+        "They built a sandcastle with a moat, a drawbridge and a seagull guard.",
+        "They chased the waves and let the waves chase them back.",
+        "They found a crab that was clearly the boss of the whole beach."),
+        "A seagull stole (Name)'s sandwich and did not say sorry.",
+        "jar of sand with one very small shell in it"),
+    _place("an amusement park", 200, (
+        "They rode the roller coaster with their arms up the whole way.",
+        "They won a giant stuffed banana at the ring toss.",
+        "They watched the fireworks from the top of the Ferris wheel."),
+        "(Name) went on the spinning teacups four times and walked in a curve for the rest of the afternoon.",
+        "giant stuffed banana, which now has its own chair"),
+    _place("the zoo", 100, (
+        "They watched the penguins waddle in a very serious line.",
+        "They fed a giraffe, who had a very long, very purple tongue.",
+        "They saw the lion yawn, which was the most exciting thing all day."),
+        "A goat at the petting zoo ate the corner of the map. They found the exit anyway.",
+        "plush penguin named \"Sir Waddles\""),
+    _place("a lake cabin", 200, (
+        Line("They went fishing and caught one fish, which they named and let go.", content=("F25",)),
+        "They paddled a canoe in a circle for a while before they worked out the steering.",
+        "They roasted marshmallows until the stars came out."),
+        "(Name) swears (he/she) saw a moose. Nobody else did. The moose has been getting bigger in every retelling.",
+        "smooth flat stone for skipping \"next time\""),
+    _place("the big city", 300, (
+        "They saw a show with real singing and real dancing.",
+        "They rode to the top of a tall building and looked down at the tiny cars.",
+        "They ate at a tiny restaurant with a very big menu."),
+        "(Name) waved at a statue for a full minute before realising it was a statue.",
+        "snow globe of a city where it never snows"),
+    _place("a national park", 150, (
+        "They hiked to a waterfall and felt the spray.",
+        "They saw a herd of deer at sunrise.",
+        "They camped in a tent and listened to the rain on the roof."),
+        "(Name) put the tent up backwards. It still worked.",
+        "patch for (Name)'s backpack"),
+    _place("Grandma and Grandpa's farm", 100, (
+        "They collected eggs from the hens and only dropped one.",
+        "They rode in the back of the hay wagon.",
+        "They picked strawberries and ate about as many as they picked."),
+        "The rooster woke everyone at five every morning. (Name) has opinions about the rooster.",
+        "jar of Grandma's strawberry jam"),
+    _place("a camping trip", 100, (
+        "They pitched a tent by a creek and listened to it all night.",
+        "They told stories around the campfire until the fire was just glowing.",
+        "They made s'mores, and some of the marshmallows survived."),
+        "(Name) heard \"a bear\" outside the tent. It was a raccoon. It was a very confident raccoon.",
+        "pine cone that now lives on the kitchen table"),
+    _place("the aquarium", 100, (
+        "They walked through a glass tunnel with sharks swimming overhead.",
+        "They touched a starfish in the touch pool, very gently.",
+        "They watched the jellyfish glow in the dark room for a long, quiet time."),
+        "An octopus stared at (Name) for five whole minutes. (Name) blinked first.",
+        "little plush octopus"),
+    _place("a road trip", 200, (
+        "They sang every song on the radio, including the ads.",
+        "They stopped at the world's second-largest ball of yarn.",
+        "They ate at a diner with pie the size of a hubcap."),
+        "(Name) asked \"are we there yet?\" forty-one times. Someone counted.",
+        "fridge magnet from every town they drove through"),
+    _place("a castle tour", 350, (
+        "They climbed a spiral staircase all the way to the top of a tower.",
+        "They walked along the old stone walls and looked out over the hills.",
+        "They watched knights in armour put on a show."),
+        "(Name) tried on a knight's helmet and could not see where (he/she) was going for a while.",
+        "tiny wooden shield with the family's initial on it"),
+    _place("a cruise", 500, (
+        "They watched the sun set over the ocean from the top deck.",
+        "They swam in a pool in the middle of the sea.",
+        "They ate at a buffet so long you could not see the end of it."),
+        "(Name) got lost on the ship twice. It is a very big ship.",
+        "photo with the captain, who was very patient"),
+    _place("the desert canyon", 250, (
+        "They hiked along a red rock trail and saw a lizard doing push-ups.",
+        "They watched the sunset turn the whole canyon orange.",
+        "They saw more stars than they knew existed."),
+        "(Name) shouted into the canyon. The canyon shouted back. (Name) shouted back at the canyon for a while.",
+        "little bottle of coloured sand"),
+)
+TRIP_ACTIVITIES_PICKED = 2
+
+TRIP_CLOSINGS_NICE = (
+    "Everyone agrees it was the best trip ever, at least until the next one.",
+    "The photos are on the fridge, and the {SOUVENIR} is on the shelf.",
+    "Now the family is planning where to go next year.",
+)
+TRIP_CLOSINGS_BITTERSWEET = (
+    "On the last night, (Name) said (he/she) wished they could stay forever. The {SOUVENIR} will have to do.",
+    "It went by too fast, the way the best trips do.",
+    "(Name) fell asleep in the car on the way home, smiling.  Ordinary life was waiting, and that's all right too.",
+)
+
+# MIXER 2: "MILESTONE". Template: {OPENING} {MILESTONE} {REACTION} {CLOSING}.
+MILESTONE_LINES = (
+    Line("tied (his/her) shoes all by (himself/herself)", "child 5 to 10"),
+    Line("read a whole chapter book out loud", "child 5 to 10"),
+    Line("learned to swim without the floaties", "child 5+"),
+    Line("wrote (his/her) first poem (it rhymes \"cat\" with \"cat\")", "child 6+"),
+    Line("got (his/her) first job interview", "teen"),
+    Line("cooked the whole family dinner, start to finish", "teen"),
+    Line("finished a marathon", "adult"),
+    Line("finally finished the puzzle that has been on the table since spring", "adult"),
+)
+MILESTONE_OPENINGS = (
+    Line("Big news in the (Family) house:", flag=MX_FLAG_NAME),
+    Line("Today, (Name)"),
+    Line("Everyone stop what you're doing:", flag=MX_FLAG_NAME),
+)
+MILESTONE_REACTIONS = (
+    "The family cheered loud enough to scare the neighbour's cat.",
+    "There was a small parade down the hallway.",
+    "(Name) has been asked to show everyone how (he/she) did it, three times.",
+)
+MILESTONE_CLOSINGS_NICE = ("It went on the calendar in red.", "Tonight's dessert is in (Name)'s honour.")
+MILESTONE_CLOSINGS_BITTERSWEET = ("It feels like yesterday (he/she) couldn't do it at all.",
+                                  "Everybody is growing up a little too fast around here.")
+
+# MIXER 3: "GOOD NEWS FROM SCHOOL / WORK" (an Email Event).
+NEWS_SUBJECTS = ("Good News!", "Congratulations", "We Wanted You to Know")
+NEWS_LINES = (
+    Line("got a gold star for kindness", "child or teen"),
+    Line("won the class art contest", "child or teen"),
+    Line("read the most books in the class this month", "child or teen"),
+    Line("helped a new student find (his/her) way around all week", "child or teen"),
+    Line("was chosen to read the morning announcements", "child or teen"),
+    Line("finished a big project early", "adult", flag=MX_FLAG_WORK),
+    Line("trained the new hire, who says (Name) is \"the best\"", "adult", flag=MX_FLAG_WORK),
+    Line("was thanked by the boss in front of everyone", "adult", flag=MX_FLAG_WORK),
+    Line("fixed something nobody else could fix", "adult", flag=MX_FLAG_WORK),
+    Line("got a raise", "adult", flag=MX_FLAG_WORK | MX_FLAG_RAISE),
+)
+# The signatures as the draft pairs them: the school's for school news, the office's (MX_FLAG_WORK) for work news.
+NEWS_SIGNATURES = (
+    Line("- (Name)'s teacher"),
+    Line("- the Principal's office"),
+    Line("- your manager", flag=MX_FLAG_WORK),
+    Line("- everyone at the office", flag=MX_FLAG_WORK),
+)
+
+
+def mixers_for(game: str = GAME) -> list[Mixer]:
+    return [m for m in MIXERS if game in m.games]
+
+
+def mixer_lines() -> list[str]:
+    """Every line the mixers can show, as written here (before its names are put in)."""
+    out = list(TRIP_TITLES) + list(TRIP_OPENINGS)
+    for p in TRIP_PLACES:
+        out += [p.name] + [a.text for a in p.activities] + [p.funny, p.souvenir]
+    out += list(TRIP_CLOSINGS_NICE) + list(TRIP_CLOSINGS_BITTERSWEET)
+    out += [x.text for x in MILESTONE_LINES + MILESTONE_OPENINGS] + list(MILESTONE_REACTIONS)
+    out += list(MILESTONE_CLOSINGS_NICE) + list(MILESTONE_CLOSINGS_BITTERSWEET)
+    out += list(NEWS_SUBJECTS) + [x.text for x in NEWS_LINES + NEWS_SIGNATURES]
+    return out + [m.title for m in MIXERS]
+
+
+def fits(line: Line, age_years: float) -> bool:
+    """A pool line whose Who: fits a person of this age (the native MxFits, in years)."""
+    low, high = age_bounds(line.who)
+    return (low is None or age_years >= low) and (high is None or age_years < high)
+
+
+def lines_kept(lines, ticked) -> list:
+    """The pool lines the ticked Content Filters leave (the native MxFits' filter test)."""
+    return [x for x in lines if not (isinstance(x, Line) and set(x.content) & set(ticked))]
+
+
+def trip_places_offered(money: float, ticked=frozenset()) -> list[Place]:
+    """The places a trip may offer: the family can pay the place's price, and the Content Filters leave it at least
+    two activities (the native MxPlaceOpen). None: the trip cannot happen now."""
+    return [p for p in TRIP_PLACES
+            if p.cost <= money and len(lines_kept(p.activities, ticked)) >= TRIP_ACTIVITIES_PICKED]
+
+
+def describe_mixer(m: Mixer) -> str:
+    """One plain line for the Game Mechanics page."""
+    head = ("Email Event: " if m.kind == "email" else "Popup Event: ") + m.title
+    if m.id == "M01":
+        prices = ", ".join(f"{p.name} ${p.cost}" for p in TRIP_PLACES)
+        return (f"{head} (for anyone at home; put together each time from the draft's lines: one of the "
+                f"{len(TRIP_PLACES)} places that the family can afford, {TRIP_ACTIVITIES_PICKED} of its activities, "
+                f"its funny line and its souvenir; the closing is bittersweet 1 time in {BITTERSWEET_ONE_IN}): "
+                f"“Go on the Trip ($price)”: money -$price, happiness {TRIP_HAPPINESS:+d} for everyone, energy "
+                f"{TRIP_ENERGY:+d} for everyone / “{TRIP_NOT_NOW}”: nothing. Prices: {prices}; when the family can "
+                f"afford none, it cannot happen now")
+    if m.id == "M02":
+        return (f"{head} (for a child of 5 or more, a teen or an adult; a milestone that fits the person's age, put "
+                f"together each time; the closing is bittersweet 1 time in {BITTERSWEET_ONE_IN}): happiness "
+                f"{MILESTONE_PERSON:+d} for the person, happiness {MILESTONE_EVERYONE:+d} for everyone")
+    return (f"{head} (for anyone at home; school news for a child or teen, work news for an adult, put together each "
+            f"time): school: happiness {SCHOOL_HAPPINESS:+d} for the person / work: happiness {WORK_HAPPINESS:+d} "
+            f"for the person, money +${WORK_MONEY[0]} to +${WORK_MONEY[1]}; “got a raise” also promotes the person "
+            f"(someone with a career) 1 time in {PROMOTE_ONE_IN}")
 
 # The draft's names, in the game's own {name} form (custom_events.inc CeWithName fills them).
 PLACEHOLDERS = {
@@ -812,7 +1442,57 @@ def native_table(game: str = GAME) -> str:
     lines.extend(f'    {{ L"{t}", {_c(PRONOUNS[t][0])}, {_c(PRONOUNS[t][1])} }},' for t in pronouns_used(game))
     lines.append("    { 0, 0, 0 },")
     lines.append("};")
+    lines.extend(mixer_table(game))
     return "\n".join(lines) + "\n"
+
+
+def _mx_line(x: Line | str) -> str:
+    """One MxLine: its text (marked), the Who's ages [low, high) in age units (-1: none), its filters, its flags."""
+    x = x if isinstance(x, Line) else Line(x)
+    low, high = age_bounds(x.who)
+    return (f"{{ {_c(with_placeholders(x.text))}, {-1 if low is None else low * 20}, "
+            f"{-1 if high is None else high * 20}, 0x{ce.filters_mask(set(x.content)):08X}u, {x.flag} }}")
+
+
+def _mx_pool(name: str, pool) -> list[str]:
+    return [f"static const MxLine {name}[] = {{"] + [f"    {_mx_line(x)}," for x in pool] + ["};"]
+
+
+def mixer_table(game: str = GAME) -> list[str]:
+    """More Events 2's mixers (Part B) as more_events.inc's MxInfo / MxLine / MxPlace tables."""
+    mixers = mixers_for(game)
+    assert [m.id for m in mixers] == ["M01", "M02", "M03"], mixers   # more_events.inc MX_TRIP, MX_MILESTONE, MX_NEWS
+    lines = [
+        "// ---- More Events 2's mixers (the draft's Part B): each one's text is put together from these pools.",
+        f"enum {{ MX_COUNT = {len(mixers)}, MX_TRIP = 0, MX_MILESTONE = 1, MX_NEWS = 2, "
+        f"MX_TRIP_PLACES = {len(TRIP_PLACES)}, MX_TRIP_PICKED = {TRIP_ACTIVITIES_PICKED},",
+        f"       MX_BITTERSWEET_ONE_IN = {BITTERSWEET_ONE_IN}, MX_PROMOTE_ONE_IN = {PROMOTE_ONE_IN}, "
+        f"MX_TRIP_HAPPINESS = {TRIP_HAPPINESS}, MX_TRIP_ENERGY = {TRIP_ENERGY},",
+        f"       MX_MILESTONE_PERSON = {MILESTONE_PERSON}, MX_MILESTONE_EVERYONE = {MILESTONE_EVERYONE}, "
+        f"MX_SCHOOL_HAPPINESS = {SCHOOL_HAPPINESS}, MX_WORK_HAPPINESS = {WORK_HAPPINESS},",
+        f"       MX_WORK_MONEY_LOW = {WORK_MONEY[0]}, MX_WORK_MONEY_HIGH = {WORK_MONEY[1]} }};",
+        f"enum {{ MX_FLAG_NAME = {MX_FLAG_NAME}, MX_FLAG_WORK = {MX_FLAG_WORK}, MX_FLAG_RAISE = {MX_FLAG_RAISE} }};",
+        "// title, kind (1 Email Event, 2 Popup Event)",
+        "static const MxInfo gMixers[MX_COUNT] = {",
+    ]
+    lines += [f"    {{ {_c(m.title)}, {KINDS[m.kind]} }},   // {m.id}" for m in mixers]
+    lines.append("};")
+    lines.append("// each line: its text, the Who's ages [low, high) in age units (-1: none), its filters, its flags")
+    lines += _mx_pool("gMxTripTitles", TRIP_TITLES) + _mx_pool("gMxTripOpenings", TRIP_OPENINGS)
+    for i, p in enumerate(TRIP_PLACES):
+        lines += _mx_pool(f"gMxTripActs{i}", p.activities)
+    lines.append("// the place, its price in dollars, its activities, its funny line, its souvenir")
+    lines.append("static const MxPlace gMxTripPlaces[MX_TRIP_PLACES] = {")
+    lines += [f"    {{ {_c(p.name)}, {p.cost}, {len(p.activities)}, gMxTripActs{i}, {_c(with_placeholders(p.funny))}, "
+              f"{_c(with_placeholders(p.souvenir))} }}," for i, p in enumerate(TRIP_PLACES)]
+    lines.append("};")
+    lines += _mx_pool("gMxTripNice", TRIP_CLOSINGS_NICE) + _mx_pool("gMxTripBitter", TRIP_CLOSINGS_BITTERSWEET)
+    lines += _mx_pool("gMxMsLines", MILESTONE_LINES) + _mx_pool("gMxMsOpenings", MILESTONE_OPENINGS)
+    lines += _mx_pool("gMxMsReactions", MILESTONE_REACTIONS) + _mx_pool("gMxMsNice", MILESTONE_CLOSINGS_NICE)
+    lines += _mx_pool("gMxMsBitter", MILESTONE_CLOSINGS_BITTERSWEET)
+    lines += _mx_pool("gMxNewsSubjects", NEWS_SUBJECTS) + _mx_pool("gMxNewsLines", NEWS_LINES)
+    lines += _mx_pool("gMxNewsSignatures", NEWS_SIGNATURES)
+    return lines
 
 
 # The pronoun placeholders: the man's word and the woman's (MeToken puts the person's one in, translated).
@@ -831,5 +1511,7 @@ def pronouns_used(game: str = GAME) -> list[str]:
             for c in page.choices:
                 texts.append(c.label)
                 texts.extend(o.result for o in c.outcomes)
+    if mixers_for(game):
+        texts.extend(mixer_lines())
     joined = "\n".join(with_placeholders(t) for t in texts)
     return [t for t in PRONOUNS if t in joined]
