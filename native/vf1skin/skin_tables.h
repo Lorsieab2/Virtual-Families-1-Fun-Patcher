@@ -7,12 +7,12 @@ static const double SkinShading = 0.65, SkinChromaFloor = 0.78, SkinShadowChroma
 static const double SkinSheenMax = 0.15, SkinSheenPower = 0.9, SkinSheenChroma = 0.15;
 static const unsigned SkinSolidShare = 128;
 static const unsigned SkinPercentiles[3] = { 2, 50, 98 };
-static const unsigned SkinAnchorSteps = 24;
+static const unsigned SkinAnchorSteps = 24, SkinFrameFull = 10;
 
 // lightness, chroma, cos(hue), sin(hue) of each tone's lit mid-skin; litKeep: LIT_KEEP, the lit rise kept;
 // litCap: LIT_CAP, the soft cap on the lit rise (CAP * tanh(rise / CAP); 0: no cap);
 // hue in radians; tint: SHADOW_TINT, its shadows' chroma and hue turn (radians) toward which they blend;
-// meanAbove: MEAN_ABOVE, how far above L each cell's toned skin averages (the middle, Middle)
+// meanAbove: MEAN_ABOVE, how far above L each person's toned frames average (the middle, Middle)
 struct SkinTone { const char *name; double L, chroma, cosHue, sinHue, litKeep, litCap, hue; int tint;
                   double tintChroma, tintTurn, meanAbove; };
 static const SkinTone SkinTones[SKIN_TONE_COUNT + 1] = {

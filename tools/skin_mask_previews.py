@@ -61,9 +61,9 @@ def cell_size(sheet: str, art: np.ndarray):
     return h, w
 
 
-def toned_band(mod, band: np.ndarray, values: np.ndarray, tone: int, cell: int) -> np.ndarray:
-    """The patcher's recolour of one row of cells (RGBA band, mask values 0..255 of the same size), each cell of
-    `cell` pixels across shaded on its own skin as the patcher does."""
+def toned_band(mod, band: np.ndarray, values: np.ndarray, tone: int, cell: int, people: int) -> np.ndarray:
+    """The patcher's recolour of one row of cells (RGBA band, mask values 0..255 of the same size; cells `cell` pixels
+    across, `people` people side by side), each person shaded once for all their frames as the patcher does."""
     data = band.tobytes()
     flat_v = values.reshape(-1)
     alpha = band[..., 3].reshape(-1)
@@ -71,11 +71,11 @@ def toned_band(mod, band: np.ndarray, values: np.ndarray, tone: int, cell: int) 
     shares = {int(i): mod.share(int(flat_v[i]), int(alpha[i])) for i in idx}
     shares = {i: s for i, s in shares.items() if s}
     try:
-        skin = mod.Band(data, shares, band.shape[1], cell)         # VF2: {pixel: share}
+        skin = mod.Band(data, shares, band.shape[1], cell, people)  # VF2: {pixel: share}
         _ = skin.shares
     except (TypeError, AttributeError):
         skin = mod.Band(data, list(shares), {i: s for i, s in shares.items() if s < 255},   # VF1
-                        band.shape[1], cell)
+                        band.shape[1], cell, people)
     out = band.copy().reshape(-1, 4)
     for i, rgb in skin.toned(tone).items():
         out[i, :3] = rgb
@@ -141,7 +141,7 @@ def main(argv=None) -> int:
                 v = vals[r * h:(r + 1) * h]
                 toned = {}
                 for t in TONES:
-                    tb = toned_band(mod, band, v, t, w)
+                    tb = toned_band(mod, band, v, t, w, mod.PEOPLE_ACROSS[f"{sheet}.png"])
                     diff = (tb != band).any(2)
                     outside = int((diff & ~(v > 0)).sum())
                     alpha = int((tb[..., 3] != band[..., 3]).sum())

@@ -6,21 +6,22 @@ src/vv_skin_tones.py TONE_TABLE), copied number for number; vf1skin.dll does the
 MakeRow) and tests/test_skin_tone_draw.py holds the DLL's pixels to this file's, on the real sheets and masks:
 
   * A ROW is one row of cells of a sheet (one head's views, one outfit's frames; a big-head or portrait row holds
-    two people); the DLL makes a toned copy of a whole row, but shades each CELL of it (one picture) on its own
-    skin. A head's and a body's skin are spread differently, a side view or a frame can be much lighter than the
+    two people); the DLL makes a toned copy of a whole row, but shades each PERSON in it once, on their own skin,
+    with one mapping for all their frames (so nothing flickers as they walk or turn). A head's and a body's skin are spread differently, a side view or a frame can be much lighter than the
     rest of its row, and a big-head row mixes two people, so a picture shaded from its row's skin came out lighter
-    or darker than the same person's body (the owner, 2026-12-06: a face must be the same tone as the body).  Of a cell's skin pixels (the mask, and not fully
+    or darker than the same person's body (the owner, 2026-12-06: a face must be the same tone as the body).  Of a person's skin pixels (the mask, and not fully
     transparent), the OKLab lightness of each, counted once per pixel, gives how far its skin reaches (the 2nd and
     98th percentiles).
-  * THE MIDDLE (middle()): the lightness of the cell's skin that takes the tone's own lightness is set so that the
-    cell's toned skin, on average, is MEAN_ABOVE the tone's own lightness -- the same for every cell, so a head, a
+  * THE MIDDLE (middle()): the lightness of the person's skin that takes the tone's own lightness is set so that
+    their frames' toned skin, on average, is MEAN_ABOVE the tone's own lightness -- the same for every person (each
+    frame counting alike, a frame of fewer than FRAME_FULL counted pixels in proportion), so a head, a
     body and a portrait come out the same tone whatever the share of lit skin or sheen in its art.  It is found by
     halving the reach ANCHOR_STEPS times; MEAN_ABOVE is where the portrait bodies' skin sat with the row's median as
     the middle (the Virtual Villagers patcher's way), so the portrait looks as it did and everything else matches it.
   * A skin pixel takes the tone's hue and chroma in OKLCh; its lightness is the tone's plus the pixel's own offset from
     the cell's middle, at SHADING strength, so the art's shading shows (tone_scales: less where the floor L_FLOOR or the
     ceiling L_CEIL is in the way, and GIVE more on the other side).  Shadows get up to SHADOW_CHROMA more chroma.
-    THE SHEEN: the lit half of the cell's skin (above the middle, as a share of the reach above, to the power
+    THE SHEEN: the lit half of the person's skin (above the middle, as a share of the reach above, to the power
     SHEEN_POWER) is lifted by up to SHEEN_MAX lightness and SHEEN_CHROMA more chroma, the same on every tone.
     LIT_KEEP: a tone named there keeps only that share of how far its lit skin rises above the tone's own lightness
     (Ebony 85%), and LIT_CAP softly caps that rise at CAP * tanh(rise / CAP) (Ebony 0.12); its shadows, chroma and
@@ -77,18 +78,29 @@ PERCENTILES = (2, 50, 98)
 # colour; the row's percentiles count only pixels with a share of SOLID_SHARE or more (every pixel when none has).
 SOLID_SHARE = 128
 # THE MIDDLE (the owner, 2026-12-06: a face must come out the same tone as the body): how far above the tone's own
-# lightness each cell's toned skin sits on average.  Measured 2026-12-06 on both Virtual Families games' portrait
+# lightness each person's toned skin sits on average.  Measured 2026-12-06 on both Virtual Families games' portrait
 # bodies (highrez_bodies_final2), shaded the old way from their row's median: VF1 and VF2 agree within 0.006, and
 # this is their mean, so the portrait body looks as it did and every head, body and pose now matches it.  The same
 # numbers are in the Virtual Families 2 patcher (src/vf2_skin_art.py).
 MEAN_ABOVE = {"Porcelain": -0.017, "Fair": 0.014, "Light golden": 0.018, "Light olive": 0.019, "Copper": 0.019,
               "Warm brown": 0.019, "Medium brown": 0.019, "Deep brown": 0.020, "Dark": 0.027, "Ebony": 0.019}
 ANCHOR_STEPS = 24                   # middle(): the reach halved this many times (to about 1/16,000,000 of it)
+# middle(): every frame of a person counts alike, but a frame with fewer than FRAME_FULL counted skin pixels counts
+# in proportion (a hand at a frame's edge weighs less than a whole face).
+FRAME_FULL = 10
 # How many cells across each sheet of people has (vf1skin.cpp SkinColumns): a cell is one picture of one person.
 COLUMNS = {"female_heads00.png": 12, "female_heads10.png": 12, "female_bodies00.png": 32, "female_actions00.png": 15,
            "female_sit00.png": 9, "male_heads00.png": 12, "male_heads10.png": 12, "male_bodies00.png": 32,
            "male_actions00.png": 15, "male_sit00.png": 9, "bigheads00.png": 6, "bigheads10.png": 6,
            "highrez_bodies_final2.png": 2, "carrying.png": 13}
+# How many people's pictures sit side by side in a row of each sheet of people (vf1skin.cpp SkinPeopleAcross): a
+# head row is one head's views, a body, action or sitting row one outfit's frames; a big-head row holds two people
+# (three views each) and a portrait row two bodies; carrying.png's cells are each their own.  Each person is shaded
+# once for all their frames, so a frame never differs from the next in how a colour is toned.
+PEOPLE_ACROSS = {"female_heads00.png": 1, "female_heads10.png": 1, "female_bodies00.png": 1, "female_actions00.png": 1,
+                 "female_sit00.png": 1, "male_heads00.png": 1, "male_heads10.png": 1, "male_bodies00.png": 1,
+                 "male_actions00.png": 1, "male_sit00.png": 1, "bigheads00.png": 2, "bigheads10.png": 2,
+                 "highrez_bodies_final2.png": 2, "carrying.png": 13}
 
 
 def sheen_gain(L):
@@ -210,7 +222,7 @@ def toned_light(offset, tone, up, s_down, s_up):
 
 
 def shade(offset, tone, down, up):
-    """The 8-bit colour of tone `tone` (a TONE_TABLE row) at lightness `offset` from a cell's middle skin, the cell's
+    """The 8-bit colour of tone `tone` (a TONE_TABLE row) at lightness `offset` from a person's middle skin, the person's
     skin reaching `down` below and `up` above it."""
     _name, _hex, L, c, hue = tone
     s_down, s_up = tone_scales(L, down * SHADING, up * SHADING)
@@ -237,16 +249,16 @@ def blend(toned, original, part: int):
     return tuple(int(round((t * part + o * (255 - part)) / 255)) for t, o in zip(toned, original))
 
 
-def middle(counted, lo: float, hi: float, tone) -> float:
-    """THE MIDDLE: the lightness, from `lo` to `hi`, at which a cell's skin takes tone `tone`'s (a TONE_TABLE row)
-    own lightness, so that its toned skin averages MEAN_ABOVE above it.  `counted`: (lightness, pixels) of each of the
-    cell's colours, darkest first (equal ones in the order of r + 256 g + 65536 b).  The reach is halved ANCHOR_STEPS
-    times: the toned skin is darker the higher the middle (vf1skin.cpp Middle, step for step)."""
+def middle(counted, lo: float, hi: float, tone, frames: int) -> float:
+    """THE MIDDLE: the lightness, from `lo` to `hi`, at which a person's skin takes tone `tone`'s (a TONE_TABLE row)
+    own lightness, so that their frames' toned skin averages MEAN_ABOVE above it, every frame counting alike.
+    `counted`: (lightness, weight) of each of the person's colours, darkest first (equal ones in the order of
+    r + 256 g + 65536 b), a colour's weight being the sum over its counted pixels of 1 / max(the counted pixels of
+    the pixel's frame, FRAME_FULL); `frames`: the sum over the frames of min(counted pixels, FRAME_FULL).  The reach is halved ANCHOR_STEPS times: the toned
+    skin is darker the higher the middle (vf1skin.cpp Middle, step for step)."""
     L = tone[2]
     target = L + MEAN_ABOVE[tone[0]]
-    pixels = 0.0
-    for _light, n in counted:
-        pixels += n
+    pixels = frames / FRAME_FULL
     a, b = lo, hi
     for _ in range(ANCHOR_STEPS):
         mid = (a + b) / 2
@@ -263,36 +275,43 @@ def middle(counted, lo: float, hi: float, tone) -> float:
 
 
 class Band:
-    """One cell's skin, or each cell's of a row of cells (`width`: the row's width in pixels, `cell`: a cell's): each
-    skin pixel's colour, each colour's lightness, and each cell's reach (the 2nd and 98th percentiles, every wholly or
+    """One picture's skin, or each person's of a row of cells (`width`: the row's width in pixels, `cell`: a cell's,
+    `people`: people side by side): each skin pixel's colour, each colour's lightness, and each person's reach (the 2nd and 98th percentiles, every wholly or
     mostly skin pixel counted) and the pixels of each colour that set its middle (middle()). `weights`: {pixel: share
     1..254} for the part-skin pixels of a soft-edged mask; a member not listed is wholly skin."""
 
-    def __init__(self, data: bytes, members, weights=None, width: int = 0, cell: int = 0) -> None:
+    def __init__(self, data: bytes, members, weights=None, width: int = 0, cell: int = 0, people: int = 1) -> None:
         self.colours = {i: bytes(data[4 * i:4 * i + 3]) for i in members}
         self.weights = dict(weights or {})
         self.light = {rgb: lightness(*rgb) for rgb in set(self.colours.values())}
+        part = width // max(people, 1) if width else 0
         groups: dict[int, list] = {}
-        for i in self.colours:
-            groups.setdefault((i % width) // cell if width and cell else 0, []).append(i)
-        self.cells = []                  # (pixels, lo, hi, counted) of each cell with skin
+        for i in sorted(self.colours):  # each person's pixels row by row, left to right, as MakeRow walks them
+            groups.setdefault((i % width) // part if part else 0, []).append(i)
+        self.cells = []                  # (pixels, lo, hi, counted, frames) of each person with skin
         for pixels in groups.values():
             solid = [i for i in pixels if self.weights.get(i, 255) >= SOLID_SHARE] or pixels
             ordered = sorted(self.light[self.colours[i]] for i in solid)
-            counts: dict[bytes, int] = {}
+            per_frame: dict[int, int] = {}
             for i in solid:
-                counts[self.colours[i]] = counts.get(self.colours[i], 0) + 1
-            counted = [(self.light[rgb], n) for rgb, n in
-                       sorted(counts.items(), key=lambda kv: (self.light[kv[0]], kv[0][0] | kv[0][1] << 8 | kv[0][2] << 16))]
+                f = (i % width) // cell if width and cell else 0
+                per_frame[f] = per_frame.get(f, 0) + 1
+            weight: dict[bytes, float] = {}
+            for i in solid:          # every frame counts alike: a pixel weighs 1 / its frame's counted pixels
+                f = (i % width) // cell if width and cell else 0
+                weight[self.colours[i]] = weight.get(self.colours[i], 0.0) + 1.0 / max(per_frame[f], FRAME_FULL)
+            counted = [(self.light[rgb], w) for rgb, w in
+                       sorted(weight.items(),
+                              key=lambda kv: (self.light[kv[0]], kv[0][0] | kv[0][1] << 8 | kv[0][2] << 16))]
             self.cells.append((pixels, percentile(ordered, PERCENTILES[0]), percentile(ordered, PERCENTILES[2]),
-                               counted))
+                               counted, sum(min(n, FRAME_FULL) for n in per_frame.values())))
 
     def toned(self, tone: int) -> dict:
         """{pixel number: (r, g, b)} of every skin pixel in tone `tone` (1..10)."""
         row = TONE_TABLE[tone - 1]
         out = {}
-        for pixels, lo, hi, counted in self.cells:
-            mid = middle(counted, lo, hi, row)
+        for pixels, lo, hi, counted, frames in self.cells:
+            mid = middle(counted, lo, hi, row, frames)
             made = {}
             for i in pixels:
                 rgb = self.colours[i]
@@ -303,11 +322,12 @@ class Band:
         return out
 
 
-def recolour_band(data: bytes, members, tone: int, weights=None, width: int = 0, cell: int = 0) -> dict:
-    """{pixel number: (r, g, b)} for the skin pixels `members` (pixel numbers into RGBA `data`, one cell, or a row of
-    cells `width` pixels wide with cells `cell` pixels wide) in tone `tone` (1..10), as vf1skin.dll tones them
-    (`weights`: as Band's)."""
-    return Band(data, members, weights, width, cell).toned(tone)
+def recolour_band(data: bytes, members, tone: int, weights=None, width: int = 0, cell: int = 0,
+                  people: int = 1) -> dict:
+    """{pixel number: (r, g, b)} for the skin pixels `members` (pixel numbers into RGBA `data`, one picture, or a row
+    of cells `width` pixels wide with cells `cell` pixels wide and `people` people side by side) in tone `tone`
+    (1..10), as vf1skin.dll tones them (`weights`: as Band's)."""
+    return Band(data, members, weights, width, cell, people).toned(tone)
 
 
 # ---- the masks the patcher ships -------------------------------------------------------------------------------------
@@ -346,10 +366,11 @@ def mask_info() -> dict[str, dict]:
     return {m["sheet"]: m for m in data["masks"]}
 
 
-def band_of(sheet: pi.Image, mask_rows: list[bytes], top: int, height: int, columns: int, left: int = 0,
-            width: int | None = None) -> tuple[pi.Image, Band]:
+def band_of(sheet: pi.Image, mask_rows: list[bytes], top: int, height: int, columns: int, people: int,
+            left: int = 0, width: int | None = None) -> tuple[pi.Image, Band]:
     """Rows top..top+height of `sheet` (one row of cells; `columns` cells across the sheet, COLUMNS) and their skin,
-    each cell's shaded on its own; or only its columns left..left+width, whole cells of it."""
+    each of its `people` people (PEOPLE_ACROSS) shaded on their own skin; or only its columns left..left+width, a
+    whole person's cells (then `people` is 1)."""
     w = sheet.width - left if width is None else width
     band = sheet.sub(left, top, w, height)
     members, weights = [], {}
@@ -363,7 +384,7 @@ def band_of(sheet: pi.Image, mask_rows: list[bytes], top: int, height: int, colu
                     members.append(i)
                     if part < 255:
                         weights[i] = part
-    return band, Band(band.data, members, weights, w, sheet.width // columns)
+    return band, Band(band.data, members, weights, w, sheet.width // columns, people)
 
 
 def tone_band(band: pi.Image, skin: Band, tone: int) -> pi.Image:
@@ -374,10 +395,11 @@ def tone_band(band: pi.Image, skin: Band, tone: int) -> pi.Image:
     return out
 
 
-def toned_band(sheet: pi.Image, mask_rows: list[bytes], top: int, height: int, tone: int, columns: int) -> pi.Image:
-    """Rows top..top+height of `sheet` (one row of cells, `columns` cells across) with the skin in `tone`, everything
-    else as it is: vf1skin.dll's copy of that row."""
-    return tone_band(*band_of(sheet, mask_rows, top, height, columns), tone)
+def toned_band(sheet: pi.Image, mask_rows: list[bytes], top: int, height: int, tone: int, columns: int,
+               people: int) -> pi.Image:
+    """Rows top..top+height of `sheet` (one row of cells, `columns` cells across, `people` people side by side) with
+    the skin in `tone`, everything else as it is: vf1skin.dll's copy of that row."""
+    return tone_band(*band_of(sheet, mask_rows, top, height, columns, people), tone)
 
 
 # ---- the preview ----------------------------------------------------------------------------------------------------
@@ -422,15 +444,14 @@ def preview(folder: Path) -> pi.Image:
         person = pp.Person(female=female, age=PREVIEW_AGE, head=head, body=body)
         view = pp.HouseView(pose=pp.STANDING_POSE, head_turn=pp.FRONT_HEAD, shadow=False)
         plan = pp.house_plan(art, person, view)
-        # each cell is shaded on its own skin, as in the game: only the cells drawn are needed
+        # each person is shaded on their own skin (all their frames), as in the game: only that person is needed
         bands = []
         for call in plan:
             sheet = art.image(call.file)
-            cell = sheet.width // COLUMNS[call.file]
-            left = call.rect[0] // cell * cell
-            right = min(sheet.width, -(-call.rect[2] // cell) * cell)
+            person = sheet.width // PEOPLE_ACROSS[call.file]
+            left = call.rect[0] // person * person
             bands.append((left, *band_of(sheet, mask(call.file), call.rect[1], call.rect[3] - call.rect[1],
-                                         COLUMNS[call.file], left, right - left)))
+                                         COLUMNS[call.file], 1, left, min(person, sheet.width - left))))
         row_pictures = []
         for tone in range(1, tones.TONE_COUNT + 1):
             drawn = []

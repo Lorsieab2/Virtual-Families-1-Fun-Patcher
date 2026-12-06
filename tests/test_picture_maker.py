@@ -1,4 +1,4 @@
-﻿"""The Picture Maker (patcher/vf1_picture_maker.py, vf1_people_pictures.py, vf1_picture_image.py).
+"""The Picture Maker (patcher/vf1_picture_maker.py, vf1_people_pictures.py, vf1_picture_image.py).
 
 Everywhere: a synthetic game folder (small sheets whose every cell has its own colour, a synthetic
 Assets\\animpts.dat) and synthetic saves check the part selection, the life stages, the layer order, every
@@ -1219,7 +1219,8 @@ def test_toned_pictures_are_the_skin_tones_recolour(vanilla):
                 continue
             ch = art.size(call.file)[1] // pp._SHEET_ROWS[call.file.casefold()]
             top = y0 // ch * ch
-            band = skin.toned_band(art.image(call.file), mask, top, ch, tone, skin.COLUMNS[call.file])
+            band = skin.toned_band(art.image(call.file), mask, top, ch, tone, skin.COLUMNS[call.file],
+                                   skin.PEOPLE_ACROSS[call.file])
             assert pp.layer(art, call, tone) == pi.game_layer(band, (x0, y0 - top, x1, y1 - top), call.scale), view
     held = pp.render(art, dict(pm.CUSTOM_DEFAULTS, babies=1, tone=0, baby_tone=7))
     assert held != pp.render(art, dict(pm.CUSTOM_DEFAULTS, babies=1, tone=0, baby_tone=0))   # the held baby alone
