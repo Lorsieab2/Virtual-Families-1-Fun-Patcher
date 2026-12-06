@@ -107,8 +107,7 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             int row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
             if (row >= 0) SendMessageW(list, LB_SETITEMDATA, row, kPickMoreBase + k);
         }
-        SendMessageW(list, WM_SETREDRAW, TRUE, 0);
-        InvalidateRect(list, 0, TRUE);
+        SendMessageW(list, WM_SETREDRAW, TRUE, 0);   // the dialog is not shown yet: its first show paints the list
         SendMessageW(list, LB_SETCURSEL, 0, 0);
         wchar_t s[600];
         swprintf(s, 600, TR(L"The picked event pops up as soon as the Upgrades menu is closed, if it can happen now. "
