@@ -239,7 +239,7 @@ def test_no_eye_white_is_toned(vanilla_dir):
         for r in range(rows):
             for c in range(cols):
                 sl = D.cell(art, sheet, r, c)
-                n += int((D.eye_whites(art[sl]) & mask[sl]).sum())
+                n += int((D.eye_whites(art[sl], mask[sl]) & mask[sl]).sum())
         if n:
             found[sheet] = n
     assert not found, f"toned eye-white pixels: {found}"

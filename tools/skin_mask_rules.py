@@ -145,6 +145,30 @@ def cell_size(shape, cols, rows):
 
 
 # ------------------------------------------------------------------------------------------------------ rule 1
+def skin_path(lab, skin):
+    """The lit side of the skin's own hue path (bool, `lab`'s shape): within PATH_HUE degrees (or PATH_MAD times the
+    skin's hue spread) of the median hue of the `skin` pixels, at least PATH_C of their median chroma and at least
+    their median lightness.  Nothing when `skin` has fewer than MIN_ROW_SKIN pixels."""
+    if skin.sum() < MIN_ROW_SKIN:
+        return np.zeros(skin.shape, bool)
+    L = lab[..., 0]
+    hue = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
+    chroma = np.hypot(lab[..., 1], lab[..., 2])
+    hmed = np.median(hue[skin])
+    hmad = np.median(np.abs(hue[skin] - hmed))
+    cmed, lmed = np.median(chroma[skin]), np.median(L[skin])
+    return (np.abs(hue - hmed) <= max(PATH_HUE, PATH_MAD * hmad)) & (chroma >= PATH_C * cmed) & (L >= lmed)
+
+
+def pale_skin(lab, skin, on_path=None):
+    """A near-white pixel that is skin, never an eye white: on the skin's path (skin_path) with more chroma than
+    PATH_WHITE_C (a pale cheek highlight under an eye; an eye white has less).  Every eye-white rule leaves these
+    out (this one and the description tool's)."""
+    if on_path is None:
+        on_path = skin_path(lab, skin)
+    return on_path & (np.hypot(lab[..., 1], lab[..., 2]) > PATH_WHITE_C)
+
+
 def eye_whites(art, alpha, cols, rows):
     """Every eye-white pixel of a head sheet (bool, the sheet's size); `alpha` is its mask (skin: 128 or more)."""
     cw, ch = cell_size(alpha.shape, cols, rows)
@@ -157,16 +181,9 @@ def eye_whites(art, alpha, cols, rows):
     on_path = np.zeros(op.shape, bool)
     for r in range(rows):
         sl = slice(r * ch, (r + 1) * ch)
-        sk = skin[sl]
-        if sk.sum() < MIN_ROW_SKIN:
-            continue
-        hmed = np.median(hue[sl][sk])
-        hmad = np.median(np.abs(hue[sl][sk] - hmed))
-        cmed, lmed = np.median(chroma[sl][sk]), np.median(L[sl][sk])
-        on_path[sl] = ((np.abs(hue[sl] - hmed) <= max(PATH_HUE, PATH_MAD * hmad)) & (chroma[sl] >= PATH_C * cmed)
-                       & (L[sl] >= lmed))
+        on_path[sl] = skin_path(lab[sl], skin[sl])
     pupil = op & ((L < PUPIL_L) | ((chroma > PUPIL_C) & ~on_path & (hue > PUPIL_HUE[0]) & (hue < PUPIL_HUE[1])))
-    whiteish = op & (chroma < WHITE_C) & (L > WHITE_L) & ~(on_path & (chroma > PATH_WHITE_C))
+    whiteish = op & (chroma < WHITE_C) & (L > WHITE_L) & ~pale_skin(lab, skin, on_path)
     white = whiteish & dilate(pupil)
     white |= whiteish & dilate(white)
     face = np.zeros(op.shape, bool)

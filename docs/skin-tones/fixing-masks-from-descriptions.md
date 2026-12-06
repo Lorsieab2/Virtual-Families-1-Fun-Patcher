@@ -234,7 +234,26 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
 - **Eye whites are never toned** (VF1 and VF2): last on every head cell, a pixel is an eye white when it is
   near-white (OKLab lightness 0.80 or more, chroma under 0.05) and touches a pupil (a dark patch, lightness under
   0.45, of 16 px or less) or an iris (a blue, green or purple pixel), or touches such a pixel; it is taken out of the
-  mask. `tests/test_skin_tone_draw.py::test_no_eye_white_is_toned` fails if one comes back.
+  mask. `tests/test_skin_tone_draw.py::test_no_eye_white_is_toned` fails if one comes back. A pale cheek highlight
+  beside an eye is skin, not an eye white (Codex on the 2026-12-05 release check; the patcher's own eye-white rule,
+  `skin_mask_rules.pale_skin`): a near-white pixel on the skin's own path (its hue, more chroma than 0.02, at least
+  the skin's median lightness; the path measured on the cell's skin that is not near-white) is left toned when it is
+  outside its eye's box (the bounding box of a pupil or iris and the true white, chroma under 0.02, touching it).
+  Inside the box it stays an eye white: VF's whites are cream at their corners and edges (lightness about 0.99,
+  chroma 0.03 to 0.05, on the skin's hue). The eyes are found from the anatomy: a pupil or iris piece is an eye's
+  only when under half of the pixels around it are skin (an eye's pupil sits in its iris, white and lashes), so the
+  near-white highlight beside a nostril, a mouth corner or a freckle (dark pieces that sit in the skin) is skin
+  (the owner: only eyes, brows, lips and hair stay untoned). The pass runs after the hairline and repeats, looking
+  at the skin both as it is and as the patcher's rules will leave it, until it takes nothing more.
+  `tests/test_skin_mask_rules.py::test_the_description_tools_eye_whites_leave_a_pale_cheek_under_an_eye_toned` and
+  `::test_the_description_tools_eye_whites_leave_a_highlight_by_a_nostril_or_a_freckle_toned`.
+- **Up to the hairline** (HAIRLINE; the owner, 2026-12-06, every head in VF1 and VF2: "its better to go up to the
+  hairline and paint instead of trying to avoid it."): after STRICT HAIR, the finished face reaches 2 px further
+  into the edge of light hair (FACE_EDGES without the comparison with the hair: a pixel or two of the hair's edge
+  toned is better than an untoned pale band at the forehead, temples, sideburns, ears, nape or a scalp under thin
+  hair). It grows only from the face (toned pieces of 40 px or more, never a stray speck in the hair), never inside
+  the face, never within 2 px of an eye, a brow or the lips, never into dark hair (more than 0.30 darker than the
+  skin) and never further than OKLab 0.2 from the skin (an earring, a hat).
 - **Hair is never skin** (tan, straw, blond and grey included): a toned head pixel where under 12% of the other heads
   are skin is the hair's when its colour is nearer the head's untoned hair than its face (both palettes are that
   head's own, over all its turns; the hair's is taken 3 px or more from the skin, so a thin untoned forehead strip

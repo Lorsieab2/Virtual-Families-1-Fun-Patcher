@@ -93,6 +93,7 @@ EYE_WHITE_MIN_L = 0.8     # EYE WHITES (eye_whites): near-white, at least this l
 EYE_WHITE_MAX_C = 0.05    # ... and under this chroma, touching a pupil or iris (or such a pixel)
 PUPIL_L = 0.45            # ... a pupil: a dark piece under this lightness ...
 PUPIL_MAX = 16            # ... of at most this many pixels
+EYE_RING_SKIN = 0.5       # ... and a pupil or iris is an eye's only when under this share of its surroundings is skin
 HOLIDAY_BARE_FEET = {("f", 53), ("m", 53)}  # VF2 Holiday outfits with bare feet (as seen: the pyjamas)
 HOLIDAY_ANCHOR = 0.85   # a Holiday piece is kept only if it reaches where this share of the stock outfits is skin
 HOLIDAY_OWN = 0.8       # ... or reaches CORE_SHARE with this share of its pixels in the outfit's own sure skin colours
@@ -138,6 +139,7 @@ STRICT_HAIR_SHARE = 0.3  # RULES strict_hair heads: a toned pixel where under th
 HAIR_MARGIN = 0.01     # HAIR: a toned pixel where other heads are hair, this much nearer the head's hair than its face
 EDGE_ROUNDS = 2        # FACE_EDGES: rings of edge pixels taken from the skin outwards
 EDGE_DE = 0.2           # ... never further than this (OKLab) from the face's inner skin (an earring, a hat)
+HAIRLINE_STEPS = 2      # HAIRLINE: the finished face reaches this many pixels into a light hair edge
 FACE_HOLE_MAX = 40     # FACE_HOLES: an untoned piece of a face this small, enclosed, touching no feature, is skin
 SPECK_MAX = 3           # ... a toned speck is a piece of fewer pixels than this
 ISLAND_DE = 0.06        # CLOTH ISLANDS: an enclosed toned piece this close in colour to the cloth around it is cloth
@@ -663,12 +665,17 @@ def head_features(art, toned, ref):
     return dark, lips & ~dark, iris | (brown & ~dark)
 
 
-def eye_whites(art) -> np.ndarray:
+def eye_whites(art, skin) -> np.ndarray:
     """THE OWNER'S RULE: eye whites are never toned (the Virtual Villagers patcher's head sweep, 2026-12-04: the
     slightly off-white corner and edge pixels of the whites were toned, which makes eyes look smaller in Ebony).  An
     eye white is near-white (OKLab lightness EYE_WHITE_MIN_L or more, chroma under EYE_WHITE_MAX_C) and touches a
     pupil or an iris, or touches such a pixel.  A pupil is a dark piece (lightness under PUPIL_L) of at most PUPIL_MAX
-    pixels; an iris a blue, green or purple pixel (hue IRIS_HUE, chroma above IRIS_C).  Of one head cell's art."""
+    pixels; an iris a blue, green or purple pixel (hue IRIS_HUE, chroma above IRIS_C).  Of one head cell's art;
+    `skin` is the cell's skin.  A pale cheek highlight beside an eye is skin, never an eye white: a near-white pixel
+    on the skin's own path (the patcher's eye-white rule, R.pale_skin: on the skin's hue, more chroma than
+    PATH_WHITE_C) outside the eye's own box (the bounding box of a pupil or iris and the true white, chroma under
+    PATH_WHITE_C, touching it) is left out.  Inside the box it stays eye white: VF's whites are cream at their corners
+    and edges (OKLab L about 0.99, chroma 0.03 to 0.05, on the skin's hue), and those are never toned."""
     op = art[..., 3] > 0
     lab = oklab(art[..., :3])
     L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
@@ -682,6 +689,32 @@ def eye_whites(art) -> np.ndarray:
     else:
         pupil = dark
     iris = op & (C > IRIS_C) & (hue > IRIS_HUE[0]) & (hue < IRIS_HUE[1])
+    # THE EYES, from the anatomy: a pupil or iris piece is an eye's only when under EYE_RING_SKIN of what surrounds it
+    # is skin (an eye's pupil sits in its iris, its white and its lashes).  A nostril, a mouth corner or a freckle sits
+    # in the skin, so the near-white highlight beside it is skin and keeps its tone.
+    centre = np.zeros(op.shape, bool)
+    face = skin & op & ~near_white & ~(pupil | iris)
+    lbl, n = components(pupil | iris)
+    for k in range(1, n + 1):
+        piece = lbl == k
+        ring = dilate(piece) & ~piece & op
+        if (ring & face).sum() < EYE_RING_SKIN * max(1, ring.sum()):
+            centre |= piece
+    pupil, iris = pupil & centre, iris & centre
+    # the path is measured on the skin that is not near-white, so it does not move as near-white pixels come and go
+    pale = R.pale_skin(lab, skin & op & ~near_white) & near_white
+    if pale.any():
+        # each eye's box: a pupil or iris and the true white touching it
+        true_white = near_white & ~pale
+        eye = centre | (true_white & dilate(centre))
+        eye |= true_white & dilate(eye)
+        box = np.zeros(op.shape, bool)
+        lbl, n = components(eye)
+        for k in range(1, n + 1):
+            ys, xs = np.nonzero(lbl == k)
+            if (true_white & (lbl == k)).any():
+                box[ys.min():ys.max() + 1, xs.min():xs.max() + 1] = True
+        near_white &= ~(pale & ~box)
     first = near_white & dilate(pupil | iris)
     return first | (near_white & dilate(first))
 
@@ -733,7 +766,7 @@ def face_holes(art, skin, features):
     return out
 
 
-def face_edges(art, skin, features):
+def face_edges(art, skin, features, rounds=EDGE_ROUNDS, hairline=False):
     """THE OWNER (2026-12-04): "Heads still ahve lots of bright pixels. Both male and esp Female": a pixel inside the
     face outline is skin unless it is an eye, a brow, the lips or teeth, or hair, even when it is a near-white highlight
     or a blend at the edge; an edge pixel between the skin and the background is skin; one between the skin and the
@@ -742,7 +775,8 @@ def face_edges(art, skin, features):
     no darker than FEATURE_DARK under the skin, is skin when its OKLab colour is nearer this cell's inner skin (toned
     pixels whose 4 neighbours are toned) than its hair (untoned pixels at least 3 px from the skin), or when it is
     enclosed by the face and its features (inside the outline).  Never more than EDGE_DE from the inner skin (a red
-    earring, a hat)."""
+    earring, a hat).  `hairline` (HAIRLINE, the owner 2026-12-06): the comparison with the hair is dropped, so the
+    skin reaches `rounds` pixels into a pale or light hair edge instead of leaving an untoned band."""
     op = art[..., 3] >= 128
     out = np.zeros(skin.shape, bool)
     solid = skin & op
@@ -753,8 +787,12 @@ def face_edges(art, skin, features):
     _h, _c, _cm, l0 = skin_stats(lab, solid)
     eye = dilate(features, 2) & (L > RING_L) & (C < GROW_MIN_C)
     blocked = features | eye | ~op | (L < l0 - FEATURE_DARK)
+    if hairline:
+        # the hairline only: nothing within 2 px of an eye, a brow or the lips (cream eye-white corners, a lip's pale
+        # middle), and nothing the face encloses (the rules above have decided the inside of the face)
+        blocked = blocked | dilate(features, 2) | R.fill_holes(solid | features)
     have = solid.copy()
-    for _ in range(EDGE_ROUNDS):
+    for _ in range(rounds):
         inner = have & ~dilate(~have, 1)
         hair = op & ~dilate(have, 3) & ~features
         ref_s = np.unique(np.round(lab[inner if inner.sum() >= 6 else have], 3), axis=0)
@@ -768,7 +806,7 @@ def face_edges(art, skin, features):
         ds = np.min(np.linalg.norm(p[:, None, :] - ref_s[None, :, :], axis=2), axis=1)
         dh = (np.min(np.linalg.norm(p[:, None, :] - ref_h[None, :, :], axis=2), axis=1) if len(ref_h)
               else np.full(len(p), np.inf))
-        ok = (ds <= EDGE_DE) & ((ds < dh) | inside[ys, xs])
+        ok = (ds <= EDGE_DE) & ((ds < dh) | inside[ys, xs] | hairline)   # hairline: never inside (blocked)
         if not ok.any():
             break
         have[ys[ok], xs[ok]] = True
@@ -1488,13 +1526,6 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
         new_skin[sheet][sl] |= late
         n_late += int(late.sum())
     feats["face edges reached last"] = n_late
-    # eye whites are never toned, last of all (eye_whites)
-    n_white = 0
-    for _sex, sheet, r, c, _others, sl in each_cell("head"):
-        w = eye_whites(sheets[sheet][0][sl]) & new_skin[sheet][sl]
-        new_skin[sheet][sl] &= ~w
-        n_white += int(w.sum())
-    feats["eye-white pixels no longer toned"] = n_white
     # STRICT HAIR (RULES "strict_hair"; the release check, 2026-12-05): hair toned beside the face, where the other
     # heads' cheeks and ears are skin, so the hair tests above (only where under RARE_SHARE of the others are skin)
     # never looked there.  On a named head a toned pixel where under STRICT_HAIR_SHARE of the other heads (same turn)
@@ -1521,6 +1552,53 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
         new_skin[sheet][sl] &= ~hairy
         n_strict += int(hairy.sum())
     feats["hair taken out on STRICT HAIR heads"] = n_strict
+    # HAIRLINE, last of all on the heads.  THE OWNER (2026-12-06, every head mask in VF1 and VF2): "its better to go
+    # up to the hairline and paint instead of trying to avoid it."  The face reaches the hairline: a pixel or two of
+    # the hair's edge toned is better than an untoned pale band at the forehead, temples, sideburns, ears, nape or a
+    # scalp under thin hair.  FACE_EDGES without the hair comparison, HAIRLINE_STEPS rounds from the finished skin;
+    # the eyes (whites too), brows and lips stay out (features of the skin and of the pixels it could reach), and so
+    # does dark hair (darker than FEATURE_DARK under the skin) and anything further than EDGE_DE from the skin.
+    n_line = 0
+    for _sex, sheet, r, c, _others, sl in each_cell("head"):
+        a = sheets[sheet][0][sl]
+        skin = new_skin[sheet][sl]
+        reach = skin | (dilate(skin, HAIRLINE_STEPS) & (a[..., 3] >= 128))
+        off = np.logical_or.reduce(head_features(a, reach, sheets[sheet][2][sl])) | eye_whites(a, skin)
+        # from the face, never from a stray toned speck in the hair (a hair highlight beside it is hair)
+        seed = skin & ~off
+        lbl, n = components(seed)
+        if n:
+            sizes = np.bincount(lbl.ravel(), minlength=n + 1)
+            sizes[0] = 0
+            seed = sizes[lbl] >= FACE_HOLE_MAX
+        line = face_edges(a, seed, off, HAIRLINE_STEPS, hairline=True) & ~skin & ~off
+        new_skin[sheet][sl] |= line
+        n_line += int(line.sum())
+    feats["hairline pixels toned"] = n_line
+    # eye whites are never toned, last of all (eye_whites), on every cell as the shipped masks have it.  The pale-cheek
+    # test measures the skin's path on the cell's skin, and the patcher's own rules (R.apply_rules, run when the masks
+    # are built) still take an old head's hair out, which moves that path a little; so each round looks at the skin
+    # both as it is here and as the patcher will leave it, and the pass repeats until it takes nothing more.
+    n_white = 0
+    heads = [s for s in sheets if LAYOUT[s][2] == "head"]
+    for _round in range(8):
+        n_round = 0
+        built = R.apply_rules({s: sheets[s][0] for s in heads},
+                              {s: np.where(new_skin[s], 255, 0).astype(np.uint8) for s in heads})
+        for sheet in heads:
+            art_s = sheets[sheet][0]
+            cols, rows = LAYOUT[sheet][:2]
+            for r in range(rows):
+                for c in range(cols):
+                    sl = cell(art_s, sheet, r, c)
+                    a, skin = art_s[sl], new_skin[sheet][sl]
+                    w = (eye_whites(a, skin) | eye_whites(a, built[sheet][sl] >= 128)) & skin
+                    new_skin[sheet][sl] &= ~w
+                    n_round += int(w.sum())
+        n_white += n_round
+        if not n_round:
+            break
+    feats["eye-white pixels no longer toned"] = n_white
     record["features"] = feats
     # the owner's rule for arms and legs: hands join the arms, feet the legs, unless bracelets or anklets were named
     limb_counts = {"limb pixels added": 0, "hole pixels added": 0}
