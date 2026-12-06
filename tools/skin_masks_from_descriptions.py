@@ -94,6 +94,14 @@ EYE_WHITE_MAX_C = 0.05    # ... and under this chroma, touching a pupil or iris 
 PUPIL_L = 0.45            # ... a pupil: a dark piece under this lightness ...
 PUPIL_MAX = 16            # ... of at most this many pixels
 EYE_RING_SKIN = 0.5       # ... and a pupil or iris is an eye's only when under this share of its surroundings is skin
+EYE_RIM_DARK = 0.1        # ... a gray or brown iris around a pupil: this much darker than the lit face around it
+EYE_WHITE_NEAR = 3        # ... a gray eye has at least this many hueless whites within 3 px of its pupil
+EYE_NEAR = 6              # ... the skin within this many px of a pupil or iris sets the lightness its iris is darker than
+EYE_LIT_Q = 75            # ... the lit face around it: this percentile of that skin's lightness
+EYE_RIM_C = 1.25          # ... and its iris has under this many times that skin's median chroma (hair has more)
+EYE_PUPIL_SPAN = 4        # ... and its pupil spans at most this many pixels each way
+EYE_GRAY_WHITE = 8       # ... in a white (near-white or gray) of at least this many pixels
+EYE_GRAY_L = 0.7          # ... a gray white: at least this light with no hue, joined to the eye within EYE_NEAR px
 HOLIDAY_BARE_FEET = {("f", 53), ("m", 53)}  # VF2 Holiday outfits with bare feet (as seen: the pyjamas)
 HOLIDAY_ANCHOR = 0.85   # a Holiday piece is kept only if it reaches where this share of the stock outfits is skin
 HOLIDAY_OWN = 0.8       # ... or reaches CORE_SHARE with this share of its pixels in the outfit's own sure skin colours
@@ -675,7 +683,10 @@ def eye_whites(art, skin) -> np.ndarray:
     on the skin's own path (the patcher's eye-white rule, R.pale_skin: on the skin's hue, more chroma than
     PATH_WHITE_C) outside the eye's own box (the bounding box of a pupil or iris and the true white, chroma under
     PATH_WHITE_C, touching it) is left out.  Inside the box it stays eye white: VF's whites are cream at their corners
-    and edges (OKLab L about 0.99, chroma 0.03 to 0.05, on the skin's hue), and those are never toned."""
+    and edges (OKLab L about 0.99, chroma 0.03 to 0.05, on the skin's hue), and those are never toned.  A gray or
+    brown iris that was toned (a gray eye, below) is returned too, and its white is every near-white or gray
+    (EYE_GRAY_L, no hue) pixel joined to it within EYE_NEAR px: the eye keeps its own colour (VF2 women 35 and 36,
+    2026-12-06)."""
     op = art[..., 3] > 0
     lab = oklab(art[..., :3])
     L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
@@ -692,15 +703,43 @@ def eye_whites(art, skin) -> np.ndarray:
     # THE EYES, from the anatomy: a pupil or iris piece is an eye's only when under EYE_RING_SKIN of what surrounds it
     # is skin (an eye's pupil sits in its iris, its white and its lashes).  A nostril, a mouth corner or a freckle sits
     # in the skin, so the near-white highlight beside it is skin and keeps its tone.
+    base = skin & op & ~near_white & ~(pupil | iris)
+    true_gray = op & (L >= EYE_WHITE_MIN_L) & (C < R.PATH_WHITE_C)
+    gray_lbl, gn = components(near_white | (op & (L >= EYE_GRAY_L) & (C < R.PATH_WHITE_C)))
+    gray_sizes = np.bincount(gray_lbl.ravel(), minlength=gn + 1)
+    gray_sizes[0] = 0
     centre = np.zeros(op.shape, bool)
-    face = skin & op & ~near_white & ~(pupil | iris)
+    gray_eye = np.zeros(op.shape, bool)
+    rim = np.zeros(op.shape, bool)
     lbl, n = components(pupil | iris)
     for k in range(1, n + 1):
         piece = lbl == k
         ring = dilate(piece) & ~piece & op
-        if (ring & face).sum() < EYE_RING_SKIN * max(1, ring.sum()):
+        if (ring & base).sum() < EYE_RING_SKIN * max(1, ring.sum()):
             centre |= piece
-    pupil, iris = pupil & centre, iris & centre
+            continue
+        # A GRAY EYE (VF2 women 35 and 36, front views, 2026-12-06): the pupil sits in a gray or brown iris that was
+        # toned, so its ring looks like skin.  It is an eye's when under EYE_RING_SKIN of its ring is skin as light as
+        # the face (the lit face within EYE_NEAR px less EYE_RIM_DARK) and at least EYE_WHITE_NEAR pixels within 3 px
+        # are a white with no hue (a hair strand by a pale forehead has none).  Its iris is the darker pixels within
+        # 2 px that are no more colourful than that face (hair is).
+        near = dilate(piece, EYE_NEAR) & base
+        if near.sum() < 6 or (dilate(piece, 3) & true_gray).sum() < EYE_WHITE_NEAR:
+            continue
+        # a pupil is round: at most EYE_PUPIL_SPAN px each way (a strand of hair over the forehead is long)
+        ys, xs = np.nonzero(piece)
+        if ys.max() - ys.min() >= EYE_PUPIL_SPAN or xs.max() - xs.min() >= EYE_PUPIL_SPAN:
+            continue
+        # and that white is an eye's white, a piece of at least EYE_GRAY_WHITE pixels (a glint on glasses is not)
+        if not (gray_sizes[gray_lbl[dilate(piece, 3) & true_gray]] >= EYE_GRAY_WHITE).any():
+            continue
+        shade =op & ~near_white & (L < np.percentile(L[near], EYE_LIT_Q) - EYE_RIM_DARK)
+        if (ring & base & ~shade).sum() < EYE_RING_SKIN * ring.sum():
+            gray_eye |= piece
+            # the iris keeps its own colour
+            rim |= dilate(piece, 2) & shade & (C < EYE_RIM_C * np.median(C[near])) & ~(pupil | iris)
+    gray_eye |= rim
+    centre |= gray_eye
     # the path is measured on the skin that is not near-white, so it does not move as near-white pixels come and go
     pale = R.pale_skin(lab, skin & op & ~near_white) & near_white
     if pale.any():
@@ -715,8 +754,28 @@ def eye_whites(art, skin) -> np.ndarray:
             if (true_white & (lbl == k)).any():
                 box[ys.min():ys.max() + 1, xs.min():xs.max() + 1] = True
         near_white &= ~(pale & ~box)
-    first = near_white & dilate(pupil | iris)
-    return first | (near_white & dilate(first))
+    first = near_white & dilate(centre)
+    out = first | (near_white & dilate(first))
+    if centre.any():
+        # the rest of the white, joined within EYE_NEAR px to the pupil and the untoned iris around it (a
+        # three-quarter view's gray white lies past its brown iris): gray with no hue (at least EYE_GRAY_L, chroma
+        # under PATH_WHITE_C, so never a pale cheek on the skin's path, nor a cream scalp by a dark crest of hair); a
+        # gray eye's white is any near-white pixel too
+        hueless = op & (L >= EYE_GRAY_L) & (C < R.PATH_WHITE_C)
+        # for an eye found as before, only a gray white: darker than the lit face (a hueless shine on the bridge of the
+        # nose or a pale jewel is lighter, and stays as it is)
+        lit = np.percentile(L[base], EYE_LIT_Q) if base.sum() >= 6 else 0.0
+        for seed, white in ((centre, hueless & (L < lit)), (gray_eye, hueless | near_white)):
+            reach = dilate(seed, EYE_NEAR)
+            eye = seed | (dilate(seed, 2) & op & ~skin & ~white)
+            while True:
+                grow = white & dilate(eye) & reach & ~eye
+                if not grow.any():
+                    break
+                eye |= grow
+            out |= eye & white
+        out |= rim
+    return out
 
 
 def eye_ring(art, skin, never):

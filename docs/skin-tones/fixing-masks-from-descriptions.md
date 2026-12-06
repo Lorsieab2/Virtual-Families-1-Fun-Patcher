@@ -247,6 +247,21 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
   at the skin both as it is and as the patcher's rules will leave it, until it takes nothing more.
   `tests/test_skin_mask_rules.py::test_the_description_tools_eye_whites_leave_a_pale_cheek_under_an_eye_toned` and
   `::test_the_description_tools_eye_whites_leave_a_highlight_by_a_nostril_or_a_freckle_toned`.
+  Gray eyes (2026-12-06, found on VF2 women 35 and 36; the owner's rule that eyes keep their own color): some eyes
+  have gray whites and a gray or brown iris that was toned, so the pupil's ring looked like skin. Such a pupil is a
+  gray eye when it is round (at most 4 px each way; a strand of hair over the forehead is long), at least 3 pixels
+  within 3 px are a white with no hue (lightness 0.8 or more, chroma under 0.02; a hair strand by a pale forehead has
+  none) in a white of at least 8 pixels (a glint on a pair of glasses is not), and under half of the pixels around it
+  are skin as light as the face (the 75th percentile of the lightness of the skin within 6 px, less 0.1). Those
+  darker pixels within 2 px of the pupil that are no more colorful than that skin (1.25 times its median chroma; hair
+  is more) are the gray iris, and the white is every near-white pixel or gray one (lightness 0.7 or more with no hue:
+  chroma under 0.02, never a pale cheek on the skin's path) joined to the eye within 6 px. Every other eye also keeps
+  the gray, hueless part of its white (darker than the lit face; a hueless shine on the bridge of the nose or a pale
+  jewel is lighter and stays toned) within 6 px of its pupil and the untoned iris around it (a three-quarter view's
+  gray white lies past its brown iris); a cream pixel there is left to the rules above (a cream scalp by a dark crest
+  of hair is skin). The lightness threshold is not lowered anywhere else. VF1's heads have the same gray eyes
+  (gray-white sockets around brown irises).
+  `tests/test_skin_mask_rules.py::test_the_description_tools_eye_whites_find_a_gray_white_eye_with_a_gray_iris`.
 - **Up to the hairline** (HAIRLINE; the owner, 2026-12-06, every head in VF1 and VF2: "its better to go up to the
   hairline and paint instead of trying to avoid it."): after STRICT HAIR, the finished face reaches 2 px further
   into the edge of light hair (FACE_EDGES without the comparison with the hair: a pixel or two of the hair's edge

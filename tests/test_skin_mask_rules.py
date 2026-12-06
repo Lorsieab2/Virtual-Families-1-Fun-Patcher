@@ -94,6 +94,27 @@ def test_the_description_tools_eye_whites_leave_a_highlight_by_a_nostril_or_a_fr
     assert white[_is(cell, WHITE)].sum() >= 2 * 20                # and the eye whites are still found
 
 
+def test_the_description_tools_eye_whites_find_a_gray_white_eye_with_a_gray_iris():
+    """VF2 women 35 and 36 (front view, 2026-12-06): a wide eye of gray whites (not near-white at the corners) and a gray
+    iris around a small pupil.  Found from the anatomy, the pupil in its iris and white, every gray white and the iris
+    go; the pale cheek under it and the rest of the face stay skin.  The same tool runs on VF1's heads."""
+    import skin_masks_from_descriptions as D
+    cell, face = _head()
+    gray, corner, rim, pupil = (205, 205, 205, 255), (185, 185, 185, 255), (150, 140, 130, 255), (50, 40, 35, 255)
+    cheek = (248, 232, 214, 255)
+    cell[28:34, 14:27] = gray                                    # a wide gray white, 13 x 6
+    cell[28:34, 14:16] = corner                                  # its far corner darker still (OKLab L about 0.78)
+    cell[29:33, 18:22] = rim                                     # a gray iris
+    cell[30:32, 19:21] = pupil                                   # around a small pupil
+    cell[34:37, 14:27] = cheek                                   # a pale highlight right under it
+    white = D.eye_whites(cell, face)
+    eye = _is(cell, gray) | _is(cell, corner) | _is(cell, rim)
+    assert white[eye].all()                                      # every gray white and the gray iris
+    assert not white[_is(cell, cheek)].any()                     # the cheek is skin
+    assert not white[_is(cell, SKIN)].any()                      # and so is the rest of the face
+    assert white[_is(cell, WHITE)].sum() >= 20                   # the other eye is still found
+
+
 def test_an_old_heads_grey_hair_is_never_skin_and_its_face_follows_the_young_head():
     young, face = _head()
     old = young.copy()
