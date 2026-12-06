@@ -17,8 +17,11 @@ static int IgCharBytesAt(const char *s, int n) {
 
 // Wraps `text` at `width` (at spaces; a word wider than the line is broken between characters; '\n' a new line).
 // Each line's first byte and byte count go to starts / lens (when given; at most `max`). Returns the line count
-// (at most `max`). Nothing is ever dropped: every non-space byte is on a line.
+// (at most `max`). Nothing is ever dropped: every non-space byte is on a line. It stops at the `max`-th line: what
+// follows changes neither the count nor any stored line (a panel's size is measured with a cap, IgHintAdd: a long
+// event's text is never measured past what the screen can show).
 static int IgWrapText(const char *text, int width, IgMeasureFn measure, void *ctx, int *starts, int *lens, int max) {
+    if (max < 1) return 0;
     int count = 0, n = 0;
     while (text[n]) ++n;
     if (width < 16) width = 16;
@@ -28,7 +31,7 @@ static int IgWrapText(const char *text, int width, IgMeasureFn measure, void *ct
         int q = p;
         if (q == end) {                                       // an empty line
             if (starts && count < max) { starts[count] = q; lens[count] = 0; }
-            ++count;
+            if (++count >= max) return max;
         }
         while (q < end) {
             int best = -1;                                    // the longest fit ending at a space (or the end)
@@ -49,7 +52,7 @@ static int IgWrapText(const char *text, int width, IgMeasureFn measure, void *ct
                 if (len == 0) len = 1;
             }
             if (starts && count < max) { starts[count] = q; lens[count] = len; }
-            ++count;
+            if (++count >= max) return max;
             q += len;
             while (q < end && text[q] == ' ') ++q;           // the spaces a line break takes
         }

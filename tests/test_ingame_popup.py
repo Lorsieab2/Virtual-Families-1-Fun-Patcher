@@ -422,7 +422,7 @@ def _wrap(exe: Path, width: int, label: str) -> dict:
         parts = row.split()
         if parts[0] == "line":
             out["lines"].append(tuple(int(v) for v in parts[1:]))
-        elif parts[0] in ("tops", "topsgap", "art"):
+        elif parts[0] in ("tops", "topsgap", "art", "counted", "capped"):
             out[parts[0]] = tuple(int(v) for v in parts[1:])
         else:
             out[parts[0]] = int(parts[1])
@@ -618,3 +618,83 @@ def test_the_event_dialog_draws_everything_in_segoe_ui_bold_18(image, emu_class)
     # and +0x834 as the game set them; the scroll arrows are pictures with no text
     assert "gIg.font = *(void **)(d + 0x82C);" in POPUP and "gIg.colour = *(unsigned *)(d + 0x834);" in POPUP
     assert "IgMakeButton(IG_ID_UP, IgArrowUpImage)" in POPUP and "ButtonSetText(gIg.arrows" not in POPUP
+
+
+# ===================================================================== nothing measured, read or laid out again
+# The owner (2026-12-05, relayed for Virtual Villagers and both Virtual Families games): "when loading all the added
+# events + the override toggle in vv the games freeze or get slow". Measured with every added event and 200 custom
+# events (500 written, the biggest the format allows): nothing ran per frame, but a long custom event's popup measured
+# every page and result to its end, up to 40 times, before it showed (5.6 MB of text measured for one event), and
+# Pick an Event read the game's string table 2,556 times to fill its list. These keep each to what is needed.
+def _func(text: str, head: str) -> str:
+    return text.split(head, 1)[1].split("\n}\n", 1)[0]
+
+
+def test_a_panels_lines_are_counted_only_as_far_as_the_screen_needs(wrap_harness):
+    """IgWrapText stops at its `max`-th line (the count and every stored line are the same), and a hint (IgHintAdd)
+    counts at most twice the screen's lines: a hint that tall already gives the panel the screen's height."""
+    long_text = "\n".join(LONG_ANSWER for _ in range(40))
+    got = _wrap(wrap_harness, 381, long_text)
+    lines, measures = got["counted"]
+    capped, capped_measures = got["capped"]
+    assert lines > 40 and capped == 3
+    assert capped_measures * 10 < measures                     # the rest of the text is never measured
+    assert got["count"] == 64                                  # stored lines: the first 64, as before
+    short = _wrap(wrap_harness, 381, "Maybe Next Year")
+    assert short["counted"][0] == short["capped"][0] == 1      # under the cap: the same count
+    assert "if (++count >= max) return max;" in WRAP
+    ready = _func(POPUP, "static bool IgMeasureReady() {")
+    assert "int screen = IgWindowHeight(window);" in ready
+    assert "gIg.hintLineCap = screen > 0 ? 2 * (screen / gIg.lineHeight) + 2 : IG_MAX_LINES;" in ready
+    hint = _func(POPUP, "static void IgHintAdd(const IgContent &c) {")
+    assert "gIg.hintLineCap > 0 ? gIg.hintLineCap : IG_MAX_LINES" in hint
+    # the cap never changes the panel: IgEvTextId caps the panel at the screen (cap = screen - 24) before anything
+    text_id = _func(POPUP, "static int __fastcall IgEvTextId(")
+    assert "int cap = screen - 24;" in text_id and "if (need > cap) need = cap;" in text_id
+
+
+def test_a_custom_events_popup_puts_together_only_the_hints_it_can_hold():
+    hints = _func(CUSTOM, "static void CeHints(const CeEvent &ev, int person) {")
+    assert hints.count("gIg.hintCount < IG_MAX_HINTS") == 3   # pages, choices, outcomes: none past the 40 it holds
+    assert "if (gIg.hintCount >= IG_MAX_HINTS) return;" in _func(POPUP, "static void IgHintAdd(const IgContent &c) {")
+
+
+def test_pick_an_event_reads_each_title_once_for_its_list():
+    label = _func(EVENTS, "static void EventLabel(int index, wchar_t *out, int cap) {")
+    assert "GetString" not in label and "GameTextW" not in label   # the titles EventTitlesRead read
+    titles = _func(EVENTS, "static void EventTitlesRead() {")
+    assert titles.count("GetString(StringsGet(), gEventTitleId[i])") == 1
+    proc = _func(EVENTS, "static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {")
+    init = proc.split("case WM_INITDIALOG: {", 1)[1].split("case WM_COMMAND:", 1)[0]
+    assert init.index("EventTitlesRead();") < init.index("EventLabel(i, line, 200);")
+    assert "else { EventTitlesRead(); EventLabel(index, label, 200); }" in proc
+    # both lists filled in one go, then drawn once (200 lines: 19 ms one by one, 2 ms so)
+    for body in (init, _func(CUSTOM, "static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {")):
+        assert body.index("WM_SETREDRAW, FALSE") < body.index("LB_ADDSTRING") < body.index("WM_SETREDRAW, TRUE")
+
+
+def test_every_frame_does_no_event_work_once_its_one_time_work_is_done():
+    """VF1Fun_Tick (theGame::GameUpdate, every frame): Every Random Event Can Happen and the Content Filters are done
+    once and then return at their first line; no file is read there. Custom Events.dat is read once; the popup draws
+    only its visible lines and lays its text out only when an answer brings a new page."""
+    tick = _func(CPP, 'extern "C" __declspec(dllexport) void __cdecl VF1Fun_Tick() {')
+    assert [line.strip() for line in tick.strip().splitlines()] == [
+        "ApplyEveryEventCanHappen();   // events.inc: once, as soon as the game's event list exists",
+        "ApplyStockContentFilters();   // custom_events.inc: once, as soon as the game's event list exists",
+        "FeaturesTick();"]
+    every = _func(EVENTS, "static void ApplyEveryEventCanHappen() {")
+    assert every.strip().startswith("if (!gEveryEventOn || gEveryEventDone ||")
+    filters = _func(CUSTOM, "static void ApplyStockContentFilters() {")
+    assert filters.strip().startswith("if (gStockFiltersApplied || !gContentFilters ||")
+    load = _func(CUSTOM, "static void LoadCustomEvents() {")
+    assert load.strip().startswith("if (gCustomEventsLoaded) return;")
+    assert CUSTOM.count("CreateFileW(") == 1 and "CreateFile" not in MORE
+    for name in ("static bool MeReplaceNatural(int kind, void *scene) {", "static int MePickPerson(int k) {",
+                 "static bool MeNeedsHold(const MeInfo &e) {", "static bool MePersonFits(const MeInfo &e, int i) {"):
+        body = _func(MORE, name)
+        assert "GetPrivateProfile" not in body and "LoadCustomEvents" not in body and "CreateFile" not in body, name
+    draw = _func(POPUP, "static void __fastcall IgDialogDraw(void *dlg, void *) {")
+    answer = draw.split("if (gIg.pendingAnswer >= 0) {", 1)[1].split("\n    }\n", 1)[0]
+    assert "IgLayout();" in answer and draw.count("IgLayout();") == 1   # only when an answer brings a new page
+    assert "IgWrap" not in draw
+    assert "for (int i = 0; i < gIg.visibleLines && gIg.firstLine + i < gIg.lineCount; ++i) {" in draw

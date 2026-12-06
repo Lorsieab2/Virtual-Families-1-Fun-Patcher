@@ -587,15 +587,16 @@ static bool CeAnswer(int k, IgContent *next) {
     return true;
 }
 
-// What the panel must hold: every page with its answers, every result with the page it leads to.
+// What the panel must hold: every page with its answers, every result with the page it leads to (as many as the
+// panel is sized for, IG_MAX_HINTS: past them none is put together, as IgHintAdd would take none of them).
 static void CeHints(const CeEvent &ev, int person) {
     IgHintsBegin();
-    for (int g = 0; g < ev.pageCount; ++g) {
+    for (int g = 0; g < ev.pageCount && gIg.hintCount < IG_MAX_HINTS; ++g) {
         const CePage &p = ev.pages[g];
         CePageContent(ev, 0, g, person, &gCeHint);
         IgHintAdd(gCeHint);
-        for (int c = 0; c < p.choiceCount; ++c)
-            for (int o = 0; o < p.choices[c].outcomeCount; ++o) {
+        for (int c = 0; c < p.choiceCount && gIg.hintCount < IG_MAX_HINTS; ++c)
+            for (int o = 0; o < p.choices[c].outcomeCount && gIg.hintCount < IG_MAX_HINTS; ++o) {
                 const CeOutcome &out = p.choices[c].outcomes[o];
                 wchar_t *result = CeResultText(out, person, false, out.next < 0);   // its lines at the largest amounts
                 if (!result) continue;
@@ -640,10 +641,12 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
     switch (msg) {
     case WM_INITDIALOG: {
         HWND list = GetDlgItem(dlg, ID_CE_LIST);
+        SendMessageW(list, WM_SETREDRAW, FALSE, 0);   // filled in one go (200 lines: 19 ms one by one, 2 ms so)
         for (int i = 0; i < gCustomEventCount; ++i) {
             int row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)gCustomEvents[i].title);
             if (row >= 0) SendMessageW(list, LB_SETITEMDATA, row, i);
         }
+        SendMessageW(list, WM_SETREDRAW, TRUE, 0);   // the dialog is not shown yet: its first show paints the list
         SendMessageW(list, LB_SETCURSEL, 0, 0);
         wchar_t s[400];
         if (gCustomEventCount)

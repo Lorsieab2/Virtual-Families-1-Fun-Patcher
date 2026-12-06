@@ -9,7 +9,10 @@
 #include <string.h>
 #include "../../native/vf1fun/ingame_wrap.h"
 
+static long gMeasures;   // how many times the text was measured
+
 static int Measure(void *, const char *s, int n) {
+    ++gMeasures;
     int w = 0;
     for (int i = 0; i < n;) {
         int c = IgCharBytesAt(s + i, n - i);
@@ -45,5 +48,13 @@ int main() {
     int top = 0, mid = 0, bottom = 0;
     IgArtSlices(37, slots[0], &top, &mid, &bottom);
     printf("art %d %d %d\n", top, mid, bottom);
+    // the lines only counted (a panel's hint, IgHintAdd): all of them, then up to 3, with the measures each took
+    gMeasures = 0;
+    int all = IgWrapText(buf, width, &Measure, 0, 0, 0, 100000);
+    long allMeasures = gMeasures;
+    gMeasures = 0;
+    int capped = IgWrapText(buf, width, &Measure, 0, 0, 0, 3);
+    printf("counted %d %ld\n", all, allMeasures);
+    printf("capped %d %ld\n", capped, gMeasures);
     return 0;
 }
