@@ -115,6 +115,25 @@ def test_the_description_tools_eye_whites_find_a_gray_white_eye_with_a_gray_iris
     assert white[_is(cell, WHITE)].sum() >= 20                   # the other eye is still found
 
 
+def test_the_description_tools_face_fill_tones_a_forehead_under_bangs_and_a_brows_blended_edge():
+    """VF2 big heads (the owner, 2026-12-06: "splotchy and inconsistently colored at the forehead and cheeks"): a
+    cream forehead under black bangs is skin, and so is the ring of pixels that blends the skin with a black brow; the
+    bangs, the brow's core, brown hair, the eye whites and the irises stay as they are."""
+    import skin_masks_from_descriptions as D
+    cell, face = _head()
+    black, cream, blend = (30, 30, 30, 255), (240, 200, 165, 255), (150, 115, 90, 255)
+    cell[14:22, 8:25] = black                                    # black bangs over the forehead
+    cell[18:22, 13:22] = cream                                   # a cream forehead under them, the mask left out
+    cell[21:25, 31:41] = blend                                   # a brow's blended edge ...
+    cell[22:24, 32:40] = black                                   # ... round its black core
+    mask = face & _is(cell, SKIN)
+    add = D.face_fill(cell, mask, mask)
+    assert add[_is(cell, cream)].all()                           # the forehead under the bangs
+    assert add[_is(cell, blend)].all()                           # the brow's blended edge
+    for kept in (black, HAIR, WHITE, IRIS):
+        assert not add[_is(cell, kept)].any()                    # never the bangs, the brow, hair or the eyes
+
+
 def test_an_old_heads_grey_hair_is_never_skin_and_its_face_follows_the_young_head():
     young, face = _head()
     old = young.copy()

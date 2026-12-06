@@ -269,6 +269,21 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
   hair). It grows only from the face (toned pieces of 40 px or more, never a stray speck in the hair), never inside
   the face, never within 2 px of an eye, a brow or the lips, never into dark hair (more than 0.30 darker than the
   skin) and never further than OKLab 0.2 from the skin (an earring, a hat).
+- **Big heads: forehead, shade and blended edges** (FACE FILL; the owner, 2026-12-06, VF2's big heads and VF1's:
+  "why does the bigheads vf portrait look splotchy and inconsistently colored at the forehead and cheeks"): after the
+  hairline, on the big heads only. FILL: from the face, as far as it reaches, every opaque pixel of the face's own
+  colors (within OKLab 0.05 of its inner skin, with chroma, no more than 0.30 darker than the skin) that the face,
+  its features and gray or black hair enclose: the cream forehead and eyelids under dark bangs, which the workbench
+  left out (a large untoned patch is not reached by FACE_EDGES, which takes it for hair). Never under blond, brown or
+  red hair, whose colors can be the face's own. BLEND: then one ring of the pixels that blend the skin with a darker
+  core (a brow, a lash, dark hair): at least 0.1 darker than the skin and no more than 0.5, beside a core at least 0.1
+  darker again, gray or on the skin's hue and no richer than 1.5 times its chroma (orange or red hair never); and one
+  ring of the face's soft outline (alpha under 128). Before this, those pixels kept the game's own light skin, a thin
+  bright line along every brow, lash line, hairline and the face's outline on the darker tones. Eye whites, irises,
+  lips, the pale gray beside an eye and the cores of the brows, lashes and pupils stay untoned; old women keep to the
+  young face. The final features check counts these blend pixels on their own ("big-head blend pixels toned on
+  purpose") and still fails on any other toned brow, lash, pupil, lip or iris pixel.
+  `tests/test_skin_mask_rules.py::test_the_description_tools_face_fill_tones_a_forehead_under_bangs_and_a_brows_blended_edge`.
 - **Hair is never skin** (tan, straw, blond and grey included): a toned head pixel where under 12% of the other heads
   are skin is the hair's when its colour is nearer the head's untoned hair than its face (both palettes are that
   head's own, over all its turns; the hair's is taken 3 px or more from the skin, so a thin untoned forehead strip

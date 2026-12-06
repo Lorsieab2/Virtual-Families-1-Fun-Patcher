@@ -148,6 +148,11 @@ HAIR_MARGIN = 0.01     # HAIR: a toned pixel where other heads are hair, this mu
 EDGE_ROUNDS = 2        # FACE_EDGES: rings of edge pixels taken from the skin outwards
 EDGE_DE = 0.2           # ... never further than this (OKLab) from the face's inner skin (an earring, a hat)
 HAIRLINE_STEPS = 2      # HAIRLINE: the finished face reaches this many pixels into a light hair edge
+FILL_DE = 0.05          # FACE FILL (big heads): one of the face's own colours, this near (OKLab) its inner skin ...
+FILL_HUE = 2 * GROW_HUE  # ... a blend on the skin's hue within this many degrees ...
+FILL_RICH = 1.5         # ... and no richer than this times the skin's median chroma (orange or red hair never)
+FILL_BLEND = 0.5        # ... a blend at a feature's edge no darker than this under the skin's median
+FILL_STEP = 0.1         # ... a blend is this much darker than the skin, and its dark core this much darker again
 FACE_HOLE_MAX = 40     # FACE_HOLES: an untoned piece of a face this small, enclosed, touching no feature, is skin
 SPECK_MAX = 3           # ... a toned speck is a piece of fewer pixels than this
 ISLAND_DE = 0.06        # CLOTH ISLANDS: an enclosed toned piece this close in colour to the cloth around it is cloth
@@ -871,6 +876,77 @@ def face_edges(art, skin, features, rounds=EDGE_ROUNDS, hairline=False):
         have[ys[ok], xs[ok]] = True
         out[ys[ok], xs[ok]] = True
     return out
+
+
+def face_fill(art, skin, ref):
+    """THE OWNER (2026-12-06, VF big heads, "splotchy and inconsistently colored at the forehead and cheeks"): the
+    forehead and eyelid skin under bangs and in shadow is skin, and an edge pixel that blends the skin with a brow, a
+    lash, dark hair or the background takes the tone, so no line of the game's own light skin is left at a boundary.
+    One finished big-head cell: what to add.  FILL: from the skin, as far as it reaches (4-connected), every opaque
+    pixel of the face's own colours (within FILL_DE of its inner skin), no darker than FEATURE_DARK under it and with
+    chroma (GROW_MIN_C: grey and white never), where the face, its features and grey or black hair enclose it (a
+    forehead under dark bangs; never hair beside the face, nor any pixel under blond, brown or red hair, whose colours
+    can be the face's own).  BLEND: then one ring of pixels between the skin and a darker core (a brow, a lash, dark
+    hair): at least FILL_STEP darker than the skin, no darker than FILL_BLEND under it, beside a core at least
+    FILL_STEP darker again, grey or on the skin's hue (FILL_HUE) and no richer than FILL_RICH times its chroma (orange
+    or red hair never); and one ring of the face's soft outline (alpha under 128).  Never an eye white, an iris, the
+    lips, or a pale grey pixel beside an eye."""
+    none = np.zeros(skin.shape, bool)
+    alpha = art[..., 3]
+    op = alpha >= 128
+    solid = skin & op
+    if solid.sum() < 20:
+        return none
+    lab = oklab(art[..., :3])
+    L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
+    hue0, c0, _cm, l0 = skin_stats(lab, solid)
+    skin_like = (C < GROW_MIN_C) | ((np.abs(hue_off(lab, hue0)) <= FILL_HUE) & (C <= FILL_RICH * c0))
+    reach = R.fill_holes(skin) | dilate(skin, 2)
+    dark, lips, iris = head_features(art, reach & (alpha > 0), ref)
+    whites = eye_whites(art, skin)
+    never = lips | iris | whites | (dilate(dark | iris | whites, 2) & (L > RING_L) & (C < GROW_MIN_C))
+    inner = solid & ~dilate(~solid, 1)
+    refs = np.unique(np.round(lab[inner if inner.sum() >= 6 else solid], 3), axis=0)
+    ds = np.full(skin.shape, np.inf)
+    look = (alpha > 0) & ~skin & ~never
+    ys, xs = np.nonzero(look)
+    if len(ys):
+        ds[ys, xs] = np.min(np.linalg.norm(lab[ys, xs][:, None, :] - refs[None, :, :], axis=2), axis=1)
+    fill = look & op & (ds <= FILL_DE) & (L >= l0 - FEATURE_DARK) & (C >= GROW_MIN_C)
+    shade = op & (L < l0 - FEATURE_DARK) & (C < GROW_MIN_C)
+    have = skin.copy()
+    while True:
+        inside = R.fill_holes(have | dark | lips | iris | whites | shade)
+        step = four(have) & fill & ~have & inside
+        if not step.any():
+            break
+        have |= step
+    # one ring: a pixel between the skin and a darker core (a brow, a lash, dark hair) that is no lighter than the
+    # skin less FILL_STEP and at least FILL_STEP darker than the pixel; or the face's soft outline
+    core = op & ~have & ~never & (L < l0 - FEATURE_DARK)
+    near_core = np.zeros(skin.shape, bool)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            q = np.zeros(skin.shape, bool)
+            qL = np.full(skin.shape, np.inf)
+            ys0, ys1 = max(dy, 0), skin.shape[0] + min(dy, 0)
+            xs0, xs1 = max(dx, 0), skin.shape[1] + min(dx, 0)
+            q[ys0 - dy:ys1 - dy, xs0 - dx:xs1 - dx] = core[ys0:ys1, xs0:xs1]
+            qL[ys0 - dy:ys1 - dy, xs0 - dx:xs1 - dx] = L[ys0:ys1, xs0:xs1]
+            near_core |= q & (qL <= L - FILL_STEP)
+    blend = look & (L >= l0 - FILL_BLEND) & skin_like & (((L <= l0 - FILL_STEP) & near_core) | (alpha < 128))
+    have |= four(have) & blend
+    return have & ~skin
+
+
+def four(m):
+    """m grown by one pixel, 4-connected."""
+    g = m.copy()
+    g[1:] |= m[:-1]
+    g[:-1] |= m[1:]
+    g[:, 1:] |= m[:, :-1]
+    g[:, :-1] |= m[:, 1:]
+    return g
 
 
 def limbs_and_holes(art, skin, never, bands, other_lab, ends=None, others=None):
@@ -1634,6 +1710,21 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
         new_skin[sheet][sl] |= line
         n_line += int(line.sum())
     feats["hairline pixels toned"] = n_line
+    # FACE FILL on the big heads (face_fill; the owner 2026-12-06): the forehead and eyelids under dark bangs and in
+    # shadow, and the blended ring at the brows, lashes, dark hair and the soft outline.  VF1's old women keep to the
+    # young face.
+    n_fill = 0
+    filled = {s: np.zeros(new_skin[s].shape, bool) for s in new_skin}
+    for sex_o, sheet, r, c, _others, sl in each_cell("head"):
+        if not sheet.startswith("bigheads"):
+            continue
+        add = face_fill(sheets[sheet][0][sl], new_skin[sheet][sl], sheets[sheet][2][sl])
+        if game in OLD_FROM_YOUNG and sex_o == "f" and sheet.endswith("10"):
+            add &= dilate(R.fill_holes(new_skin[sheet[:-2] + "00"][sl]), 1)
+        new_skin[sheet][sl] |= add
+        filled[sheet][sl] |= add
+        n_fill += int(add.sum())
+    feats["big-head forehead, shade and blend pixels toned"] = n_fill
     # eye whites are never toned, last of all (eye_whites), on every cell as the shipped masks have it.  The pale-cheek
     # test measures the skin's path on the cell's skin, and the patcher's own rules (R.apply_rules, run when the masks
     # are built) still take an old head's hair out, which moves that path a little; so each round looks at the skin
@@ -1765,11 +1856,16 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
         "soft edge pixels removed": int(sum((soft_before[s] & ~soft_on[s] & ~new_skin[s]).sum() for s in sheets)),
         "cells": [(s, r, c, *v) for (s, r, c), v in sorted(fixed_up.items())],
         "left after (all must be 0)": dict(zip(names, left))}
-    feats_left = 0
+    # the big heads' blended ring (FACE FILL) is toned on purpose (the owner 2026-12-06: no light outline at the brows
+    # and lashes): it is counted on its own, and every other feature pixel must be untoned
+    feats_left = feats_blend = 0
     for _sex, sheet, r, c, _others, sl in each_cell("head"):
-        feats_left += int(sum(m.sum() for m in head_features(sheets[sheet][0][sl],
-                                                               new_skin[sheet][sl] | soft_on[sheet][sl],
-                                                               sheets[sheet][2][sl])))
+        toned = new_skin[sheet][sl] | soft_on[sheet][sl]
+        art, ref, ring = sheets[sheet][0][sl], sheets[sheet][2][sl], filled[sheet][sl]
+        feats_blend += int((np.logical_or.reduce(head_features(art, toned, ref)) & ring).sum())
+        # without the ring, so a brown iris's search does not walk through it into the eyelid
+        feats_left += int(np.logical_or.reduce(head_features(art, toned & ~ring, ref)).sum())
+    record["features"]["big-head blend pixels toned on purpose"] = feats_blend
     record["features"]["left after (must be 0)"] = feats_left
     # the body findings listed for review, counted again on the final masks (the owner's rule removed some)
     body_review = [e for e in record["review"] if LAYOUT[e[0]][2] == "body"]
