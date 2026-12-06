@@ -5,7 +5,7 @@
    (feat/4k-filter): the same steps and checks, for Virtual Families 1.
 
    usage: sharp_picture_harness.exe <SDL2.dll folder> <game exe> <companion test DLL> <frame.argb> <out prefix>
-                                    fixed|refused [stretch] [<vf1fsmouse test DLL>]
+                                    fixed|refused [stretch] [<vf1fsmouse test DLL> [<vf1bigwindow test DLL>]]
 
    The game's executable (a copy of the vanilla "Virtual Families.exe") is mapped at its own base, 0x400000; its
    SDL2.dll imports are bound to the real SDL2.dll.  A window is made as ldwGame's constructor makes it (0x408552..
@@ -17,12 +17,14 @@
    SDL_UpdateTexture, SDL_RenderClear, SDL_RenderCopy and SDL_RenderPresent are the game's own calls through its
    imports.
 
-     fixed    installed; the window becomes 1024x768; the picture the companion drew (its test build keeps a copy) is
-              compared with the CPU reference of the same filter (vv4k_filters.c) in that window, in a screen-size
-              window and, after the step-down, at 2x; the picture's rectangle; a click on a black bar is dropped and
-              one on the picture is not; the game putting its window back to 800x600 gets 1024x768.  With the
-              vf1fsmouse test DLL (copied as vf1sharp.dll's neighbour), the mouse maps onto the sharp picture.  The
-              pictures are written to <out prefix>.<state>.<w>x<h>.argb.
+     fixed    installed; the picture the companion drew (its test build keeps a copy) is compared with the CPU
+              reference of the same filter (vv4k_filters.c) in the window, in a screen-size window and, after the
+              step-down, at 2x; the picture's rectangle; a click on a black bar is dropped and one on the picture is
+              not.  With the vf1fsmouse test DLL (copied as vf1sharp.dll's neighbour), the mouse maps onto the sharp
+              picture.  The window's size is not this companion's: alone it keeps the game's 800x600 (and the game
+              putting its window back to 800x600 gets 800x600); with the vf1bigwindow test DLL too (Big Game Window,
+              started after vf1fsmouse.dll as vf1fun.dll starts it) the window becomes 1024x768 and the game putting
+              it back to 800x600 gets 1024x768.  The pictures are written to <out prefix>.<state>.<w>x<h>.argb.
      refused  the frame routine of the mapped copy changed by one byte: nothing installed.
    With "stretch", settings.ini beside the companion says [SharpPicture] Fit=stretch first (else it is removed).
 
@@ -331,7 +333,7 @@ static void mouse_checks(const char *label, convert_fn convert, rect_fn rect, in
 
 static int run(int argc, char **argv) {
     char path[MAX_PATH * 2];
-    int fixed, stretch, installed;
+    int fixed, stretch, installed, big_window = 0;
     HMODULE fix, mouse = NULL;
     startup_fn startup;
     installed_fn is_installed;
@@ -491,12 +493,32 @@ static int run(int argc, char **argv) {
               "vf1fsmouse.dll installed beside it");
         convert = (convert_fn)GetProcAddress(mouse, "VF1FullscreenMouse_TestConvert");
     }
+    if (argc > 9) {
+        /* Big Game Window (1024x768), started after the mouse fix as vf1fun.dll starts it */
+        HMODULE big = LoadLibraryA(argv[9]);
+        if (big == NULL || GetProcAddress(big, "VF1BigWindow_TestUseModule") == NULL) {
+            printf("FAIL load the vf1bigwindow test DLL\n");
+            return 9;
+        }
+        ((use_module_fn)GetProcAddress(big, "VF1BigWindow_TestUseModule"))((HMODULE)g_image);
+        check(((startup_fn)GetProcAddress(big, "VF1BigWindow_Startup"))() == 1,
+              "vf1bigwindow.dll (Big Game Window) installed beside it");
+        big_window = 1;
+    }
+    drain();
     {
         RECT client;
         char name[160];
         GetClientRect(g_hwnd, &client);
-        sprintf_s(name, sizeof name, "the window is 1024x768 (the Virtual Villagers games' size): %ldx%ld", client.right, client.bottom);
-        check(client.right == 1024 && client.bottom == 768, name);
+        if (big_window) {
+            sprintf_s(name, sizeof name, "the window is 1024x768 (the Virtual Villagers games' size): %ldx%ld",
+                      client.right, client.bottom);
+            check(client.right == 1024 && client.bottom == 768, name);
+        } else {
+            sprintf_s(name, sizeof name, "without Big Game Window the filter keeps the game's window size: %ldx%ld",
+                      client.right, client.bottom);
+            check(client.right == GAME_W && client.bottom == GAME_H, name);
+        }
     }
     /* the game's window object and picture surface, as far as the frame routine reads them */
     *(void **)(g_object + 0x34) = renderer;
@@ -564,14 +586,21 @@ static int run(int argc, char **argv) {
         ((window_xy_fn)*game_import("SDL_SetWindowPosition"))(window, 400, 300);
         drain();
         GetClientRect(g_hwnd, &client);
-        check(client.right == 1024 && client.bottom == 768,
-              "the game putting its window back to 800x600 gets 1024x768");
         ((get_xy_fn)GetProcAddress(g_sdl, "SDL_GetWindowPosition"))(window, &x, &y);
-        {
+        if (big_window) {
             char name[160];
+            check(client.right == 1024 && client.bottom == 768,
+                  "the game putting its window back to 800x600 gets 1024x768");
             sprintf_s(name, sizeof name, "its place keeps the 800x600 window's middle (400,300 -> %d,%d)", x, y);
             check(x == 400 - 112 && y == 300 - 84, name);
+        } else {
+            char name[160];
+            check(client.right == GAME_W && client.bottom == GAME_H,
+                  "without Big Game Window the game putting its window back to 800x600 gets 800x600");
+            sprintf_s(name, sizeof name, "and its own place (400,300 -> %d,%d)", x, y);
+            check(x == 400 && y == 300, name);
         }
+        compare("back", picture, &frame, argv[5], stretch, 1);
         ((window_xy_fn)*game_import("SDL_SetWindowSize"))(window, 900, 700);
         drain();
         GetClientRect(g_hwnd, &client);

@@ -1,0 +1,49 @@
+// tests/test_ingame_popup.py: native/vf1fun/ingame_wrap.h (the in-game popup's line breaking and answer room) with a
+// stand-in for the game's text measure: every character 7 px wide, a space 4 px.
+// stdin: the room's width on the first line, then the answer's bytes (UTF-8) to the end.
+// stdout: "count N", each line as "line START BYTES WIDTH", then "slot S" (line height 18, button 37) and
+// "room R" (two answers: this one and a one-line one; OK 36), "tops A B" (a 500 px panel), then "roomgap R" and
+// "topsgap A B" with the answers 8 px apart, and "art TOP MID BOTTOM" (the 37 px button art drawn as tall as the slot).
+#define _CRT_SECURE_NO_WARNINGS
+#include <stdio.h>
+#include <string.h>
+#include "../../native/vf1fun/ingame_wrap.h"
+
+static int Measure(void *, const char *s, int n) {
+    int w = 0;
+    for (int i = 0; i < n;) {
+        int c = IgCharBytesAt(s + i, n - i);
+        w += s[i] == ' ' ? 4 : 7;
+        i += c;
+    }
+    return w;
+}
+
+int main() {
+    static char buf[65536];
+    int width = 0;
+    if (scanf("%d", &width) != 1) return 2;
+    int ch = getchar();                       // the end of the first line
+    while (ch == '\r') ch = getchar();
+    size_t n = fread(buf, 1, sizeof buf - 1, stdin);
+    buf[n] = 0;
+    static int starts[64], lens[64];
+    int lines = IgWrapText(buf, width, &Measure, 0, starts, lens, 64);
+    printf("count %d\n", lines);
+    for (int i = 0; i < lines; ++i) printf("line %d %d %d\n", starts[i], lens[i], Measure(0, buf + starts[i], lens[i]));
+    int slots[2] = { IgAnswerSlot(lines, 18, 37), IgAnswerSlot(1, 18, 37) };
+    printf("slot %d\n", slots[0]);
+    printf("room %d\n", IgAnswersRoom(slots, 2, 37, 36));
+    int tops[2];
+    IgAnswerTops(slots, 2, 37, 500, tops);
+    printf("tops %d %d\n", tops[0], tops[1]);
+    // the tighter spacing (IgLayout, when the text's box would be too short): 8 px apart
+    printf("roomgap %d\n", IgAnswersRoomGap(slots, 2, 37, 36, 8));
+    IgAnswerTopsGap(slots, 2, 37, 500, tops, 8);
+    printf("topsgap %d %d\n", tops[0], tops[1]);
+    // the button's art (37 px) drawn as tall as this answer
+    int top = 0, mid = 0, bottom = 0;
+    IgArtSlices(37, slots[0], &top, &mid, &bottom);
+    printf("art %d %d %d\n", top, mid, bottom);
+    return 0;
+}

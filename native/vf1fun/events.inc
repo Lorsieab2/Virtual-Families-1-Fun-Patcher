@@ -1,10 +1,11 @@
 // ---------------------------------------------------------------- Pick an Event (setting PickAnEvent)
 // The Virtual Villagers patcher's "Pick Island Event", for Virtual Families' Random Events: the Upgrades menu's
 // "Pick an Event..." lists all 71 of the game's events (Email Events and Popup Events, each by the game's own title,
-// as the Family History log names them). The picked one happens as soon as the store's windows close, through the
-// game's own path: FireEvent 0x41B360 for a Popup Event, FireEmailEvent 0x41B3A0 for an Email Event (what opening
-// the e-mail calls), so its dialog, its choices, its effects, the game's two event achievements and the Family
-// History record are exactly a natural event's.
+// as the Family History log names them). A picked Popup Event happens as soon as the store's windows close, through
+// the game's own path, FireEvent 0x41B360; a picked Email Event arrives on the computer, as the game's own event
+// e-mails do, and happens when a family member is dropped on it, through FireEmailEvent 0x41B3A0 (what opening the
+// e-mail calls; event_mail.inc). So its dialog, its choices, its effects, the game's two event achievements and the
+// Family History record are exactly a natural event's.
 //
 // How only that one can be chosen: the chooser 0x41B1F0 scans CIslandEvents::mEventList (0x502090, events 1..71)
 // and skips an empty entry. For the call every other entry is emptied, then each is put back, so the chooser's own
@@ -65,7 +66,9 @@ static bool gMoreEventsOn;
 static int MoreEventCount();
 static bool MeListed(int k);
 static void MeLabel(int k, wchar_t *out, int cap);
-static void MePlayPicked(int k);
+static void MePlayPicked(int k, void *scene);
+static bool EvMailQueue(int kind, int index, int cost);   // event_mail.inc: an e-mail waiting on the computer
+enum { EV_MAIL_GAME = 1, EV_MAIL_MORE = 2 };
 static const int kPickMoreBase = 1000;   // more_events.inc ME_PICK_BASE
 
 static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
@@ -88,10 +91,12 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             if (row >= 0) SendMessageW(list, LB_SETITEMDATA, row, kPickMoreBase + k);
         }
         SendMessageW(list, LB_SETCURSEL, 0, 0);
-        wchar_t s[300];
-        swprintf(s, 300, TR(L"The picked event happens as soon as the store closes, if it can happen now. Price: $%d. "
-                            L"If it can't happen now, nothing happens and your money is given back."),
+        wchar_t s[600];
+        swprintf(s, 600, TR(L"The picked event pops up as soon as the Upgrades menu is closed, if it can happen now. "
+                            L"Price: $%d. If it can't happen now, nothing happens and your money is given back."),
                  PickAnEventCost());
+        wcscat_s(s, 600, L" ");
+        wcscat_s(s, 600, TR(L"An Email Event arrives on the computer: drop a family member on it to read it."));
         SetDlgItemTextW(dlg, ID_PE_NOTE, s);
         return TRUE;
     }
@@ -111,8 +116,8 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                 Message(dlg, s);
                 break;
             }
-            swprintf(s, 400, TR(L"%s\n\nPick this event for $%d? It happens as soon as the store closes."), label,
-                     PickAnEventCost());
+            swprintf(s, 400, TR(L"%s\n\nPick this event for $%d? It pops up as soon as the Upgrades menu is closed; "
+                                L"an Email Event arrives on the computer."), label, PickAnEventCost());
             if (!Confirm(dlg, s))
                 break;
             gPickPending = index;
@@ -128,11 +133,11 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
 
 static Template &PickEventTemplate() {
     static Template t;
-    t.Begin(TR_N(L"Pick an Event"), 300, 222);
+    t.Begin(TR_N(L"Pick an Event"), 300, 246);
     t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 10, 10, 280, 150, ID_PE_LIST, L"");
-    t.Item(STATIC, SS_LEFT, 10, 164, 280, 32, ID_PE_NOTE, L"");
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 10, 200, 90, 16, ID_PE_GO, TR_N(L"Pick This Event"));
-    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 215, 200, 75, 16, IDOK, TR_N(L"Close"));
+    t.Item(STATIC, SS_LEFT, 10, 164, 280, 56, ID_PE_NOTE, L"");
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 10, 224, 90, 16, ID_PE_GO, TR_N(L"Pick This Event"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 215, 224, 75, 16, IDOK, TR_N(L"Close"));
     return t;
 }
 
@@ -141,13 +146,40 @@ static bool ShowPickEvent(HWND owner) {
     return DialogBoxIndirectParamW(Module, PickEventTemplate().Get(), owner, PickEventProc, 0) == 1;
 }
 
-// After the store's windows have closed: the picked event, through the game's own path, with every other entry of
-// the event list emptied for the one call and put back right after.
+// The game's event `index` alone, through the game's own path (FirePickedEvent's way): a picked e-mail opened on the
+// computer (event_mail.inc). False when it cannot happen now.
+static bool FireOnlyEvent(void *scene, int index) {
+    if (index < 1 || index > kIslandEventCount || !IslandEventListReady() || !IslandEventList[index]) return false;
+    void *kept[kIslandEventCount + 1];
+    for (int i = 1; i <= kIslandEventCount; ++i) {
+        kept[i] = IslandEventList[i];
+        if (i != index) IslandEventList[i] = 0;
+    }
+    bool email = EventIsEmail(kept[index]);
+    bool fired = (email ? FireEmailEvent : FireEvent)(IslandEventsGet(), scene);
+    for (int i = 1; i <= kIslandEventCount; ++i)
+        IslandEventList[i] = kept[i];
+    return fired;
+}
+
+// After the store's windows have closed: the picked event. A Popup Event happens at once, through the game's own
+// path, with every other entry of the event list emptied for the one call and put back right after. An Email Event
+// waits on the computer, as the game's own event e-mails do (event_mail.inc): it happens, through the same path,
+// when a family member is dropped on the computer.
 static void FirePickedEvent(void *scene, int index) {
-    if (index >= kPickMoreBase) { MePlayPicked(index - kPickMoreBase); return; }   // More Events: its own popups
+    if (index >= kPickMoreBase) { MePlayPicked(index - kPickMoreBase, scene); return; }   // More Events
     if (index < 1 || index > kIslandEventCount || !IslandEventListReady() || !IslandEventList[index]) return;
     int cost = PickAnEventCost();
     MoneyAdjust(Money, (float)-cost, false);
+    if (EventIsEmail(IslandEventList[index])) {
+        if (!EvMailQueue(EV_MAIL_GAME, index, cost)) {
+            MoneyAdjust(Money, (float)cost, false);
+            wchar_t s[200];
+            swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
+            Message(GameWindow(), s);
+        }
+        return;
+    }
     void *kept[kIslandEventCount + 1];
     for (int i = 1; i <= kIslandEventCount; ++i) {
         kept[i] = IslandEventList[i];

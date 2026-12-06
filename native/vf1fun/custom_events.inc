@@ -321,64 +321,60 @@ static wchar_t *CeWithName(const wchar_t *text, int person) {
     return out;
 }
 
-// ---- the event's popup: the title, a scrolling text box, up to four choice buttons (or one OK)
-enum { ID_CE_TEXT = 860, ID_CE_CHOICE1, ID_CE_CHOICE2, ID_CE_CHOICE3, ID_CE_CHOICE4, ID_CE_LIST, ID_CE_PLAY,
-       ID_CE_NOTE };
-struct CePopup { const wchar_t *title; const wchar_t *text; const CePage *page; const wchar_t *labels[4]; };
-// page 0: only OK; labels: the choices' words as shown (More Events: translated, with the person's names)
+// ---- the event's popup: the GAME'S OWN Random Event popup (ingame_popup.inc), as the Virtual Villagers patcher shows
+// its island events in each game's own dialog (VVFP-ref origin/main native/shared/one_popup.h): one popup per event,
+// in the game's own fonts and art; each answer's outcome replaces the text in it, a next page brings its answers
+// again, and the game's own OK ends the event. The text scrolls (nothing is ever cut); up to four answers.
+enum { ID_CE_LIST = 865, ID_CE_PLAY, ID_CE_NOTE };
 
-static INT_PTR CALLBACK CePopupProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
-    switch (msg) {
-    case WM_INITDIALOG: {
-        const CePopup *p = (const CePopup *)lp;
-        SetWindowTextW(dlg, p->title);
-        SetDlgItemTextW(dlg, ID_CE_TEXT, p->text);
-        int choices = p->page ? p->page->choiceCount : 0;
-        bool labelled = choices > 0 && p->page->choices[0].label[0];
-        for (int k = 0; k < 4; ++k) {
-            HWND b = GetDlgItem(dlg, ID_CE_CHOICE1 + k);
-            if (labelled && k < choices) SetWindowTextW(b, p->labels[k] ? p->labels[k] : p->page->choices[k].label);
-            else ShowWindow(b, SW_HIDE);
-        }
-        ShowWindow(GetDlgItem(dlg, IDOK), labelled ? SW_HIDE : SW_SHOW);
-        SetFocus(GetDlgItem(dlg, labelled ? ID_CE_CHOICE1 : IDOK));
-        return FALSE;
-    }
-    case WM_COMMAND:
-        if (LOWORD(wp) >= ID_CE_CHOICE1 && LOWORD(wp) <= ID_CE_CHOICE4) EndDialog(dlg, LOWORD(wp) - ID_CE_CHOICE1);
-        else if (LOWORD(wp) == IDOK && IsWindowVisible(GetDlgItem(dlg, IDOK))) EndDialog(dlg, 0);
-        return TRUE;
-    case WM_CLOSE:
-        if (IsWindowVisible(GetDlgItem(dlg, IDOK))) EndDialog(dlg, 0);   // a question waits for its answer
-        return TRUE;
-    }
-    return FALSE;
+// A page as it is shown, its words still wide: the title, the text with the person's names put in (a result before
+// it when an answer leads on to another page), the page (its choices), and each choice's words (More Events:
+// translated, with the person's names). CeComposeFree frees what CeCompose made.
+struct CePopup { const wchar_t *title; const wchar_t *text; const CePage *page; const wchar_t *labels[4]; wchar_t *owned[5]; };
+
+static void CeComposeFree(CePopup &p) {
+    for (int k = 0; k < 5; ++k) { free(p.owned[k]); p.owned[k] = 0; }
 }
 
-static Template &CustomEventPopupTemplate() {
-    static Template t;
-    t.Begin(TR_N(L"Custom Event"), 320, 250);
-    // The text box scrolls (Scrolling Popups): any amount of text, never cut.
-    t.Item(EDIT, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 10, 10, 300, 150,
-           ID_CE_TEXT, L"");
-    for (int k = 0; k < 4; ++k)
-        t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 166 + 18 * k, 300, 16, ID_CE_CHOICE1 + k, L"");
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 235, 228, 75, 16, IDOK, TR_N(L"Close"));
-    return t;
-}
-
-static int CeShowPopup(const wchar_t *title, const wchar_t *text, int person, const CePage *page) {
+static void CeCompose(CePopup &p, const wchar_t *title, const wchar_t *before, const wchar_t *text, int person,
+                      const CePage *page) {
+    memset(&p, 0, sizeof p);
     // More Events' words are the patches' own text: translated here (TR_N marked them in more_events_data.inc)
-    if (gCeMore) { title = Tr(title); text = Tr(text); }
-    wchar_t *shown = CeWithName(text, person);
-    CePopup p = { title, shown ? shown : text, page, { 0, 0, 0, 0 } };
-    wchar_t *labels[4] = { 0, 0, 0, 0 };
-    for (int k = 0; gCeMore && page && k < page->choiceCount && k < 4; ++k)
-        p.labels[k] = labels[k] = CeWithName(Tr(page->choices[k].label), person);
-    INT_PTR r = DialogBoxIndirectParamW(Module, CustomEventPopupTemplate().Get(), GameWindow(), CePopupProc, (LPARAM)&p);
-    free(shown);
-    for (int k = 0; k < 4; ++k) free(labels[k]);
-    return r < 0 ? 0 : (int)r;
+    if (gCeMore) {
+        title = Tr(title);
+        if (before && before[0]) before = Tr(before);
+        if (text && text[0]) text = Tr(text);
+    }
+    p.title = title;
+    p.page = page;
+    wchar_t *a = before && before[0] ? CeWithName(before, person) : 0;
+    wchar_t *b = text && text[0] ? CeWithName(text, person) : 0;
+    if (a && b) {
+        size_t n = wcslen(a) + wcslen(b) + 5;
+        wchar_t *both = (wchar_t *)malloc(n * sizeof(wchar_t));
+        if (both) swprintf(both, n, L"%ls\n\n%ls", a, b);
+        free(a);
+        free(b);
+        a = both;
+        b = 0;
+    }
+    p.owned[0] = a ? a : b;
+    p.text = p.owned[0] ? p.owned[0] : L"";
+    for (int k = 0; page && k < page->choiceCount && k < 4; ++k) {
+        if (gCeMore) p.labels[k] = p.owned[1 + k] = CeWithName(Tr(page->choices[k].label), person);
+        else p.labels[k] = page->choices[k].label;
+    }
+}
+
+// The page as the popup shows it (the game's bytes): a page whose choices have no words shows OK, which answers it.
+static void CeContent(const CePopup &p, IgContent *c) {
+    IgBytes(p.text, c->text, IG_TEXT_BYTES);
+    int n = p.page ? p.page->choiceCount : 0;
+    if (n > IG_MAX_CHOICES) n = IG_MAX_CHOICES;
+    bool labelled = n > 0 && p.page->choices[0].label[0];
+    c->choices = labelled ? n : 0;
+    c->okAnswers = !labelled && n > 0;
+    for (int k = 0; k < c->choices; ++k) IgBytes(p.labels[k] ? p.labels[k] : L"", c->labels[k], IG_LABEL_BYTES);
 }
 
 static int CeRollOutcome(const CeChoice &c) {
@@ -402,24 +398,80 @@ static int CePickPerson() {
 // Pick an Event's price: free with Free and Guaranteed Cheats, else x the Prices slider (PickAnEventCost).
 static int CustomEventCost() { return PickAnEventCost(); }
 
-// After the store's windows have closed (with the game out of fullscreen): the event, page by page.
-static void PlayCustomEvent(int index) {
+static IgContent gCeFirst, gCeHint;                  // the first page shown; a page measured for the panel's size
+static char gCeTitle[IG_TITLE_BYTES];
+static struct { int event, page, person, steps; } gCePlay;
+
+// Page `page` (or none: -1) of the event, after `before` (a result, or 0), as the popup shows it.
+static void CePageContent(const CeEvent &ev, const wchar_t *before, int page, int person, IgContent *out) {
+    CePopup p;
+    bool has = page >= 0 && page < ev.pageCount;
+    CeCompose(p, ev.title, before, has ? ev.pages[page].text : 0, person, has ? &ev.pages[page] : 0);
+    CeContent(p, out);
+    CeComposeFree(p);
+}
+
+// The answer to the page now: its outcome (by weight), its effects, then its result and the next page in the same
+// popup. False (the popup closes) when there is nothing more to show.
+static bool CeAnswer(int k, IgContent *next) {
+    const CeEvent &ev = gCustomEvents[gCePlay.event];
+    if (gCePlay.page < 0 || gCePlay.page >= ev.pageCount) return false;
+    const CePage &p = ev.pages[gCePlay.page];
+    if (k < 0 || k >= p.choiceCount) return false;
+    const CeChoice &c = p.choices[k];
+    const CeOutcome &o = c.outcomes[CeRollOutcome(c)];
+    for (int x = 0; x < o.effectCount; ++x) CeApply(o.effects[x], gCePlay.person);
+    int page = o.next;
+    if (page < 0 || page >= ev.pageCount || ++gCePlay.steps >= CE_MAX_PAGES) page = -1;
+    gCePlay.page = page;
+    if (!o.result[0] && page < 0) return false;
+    CePageContent(ev, o.result, page, gCePlay.person, next);
+    return true;
+}
+
+// What the panel must hold: every page with its answers, every result with the page it leads to.
+static void CeHints(const CeEvent &ev, int person) {
+    IgHintsBegin();
+    for (int g = 0; g < ev.pageCount; ++g) {
+        const CePage &p = ev.pages[g];
+        CePageContent(ev, 0, g, person, &gCeHint);
+        IgHintAdd(gCeHint);
+        for (int c = 0; c < p.choiceCount; ++c)
+            for (int o = 0; o < p.choices[c].outcomeCount; ++o) {
+                const CeOutcome &out = p.choices[c].outcomes[o];
+                if (!out.result[0]) continue;
+                CePageContent(ev, out.result, out.next, person, &gCeHint);
+                IgHintAdd(gCeHint);
+            }
+    }
+}
+
+// After the store's windows have closed: the event, in the game's own popup over the scene (the game waits while it
+// is up, as for any Random Event). When the popup cannot be shown nothing happens and nothing is charged.
+static void PlayCustomEvent(void *scene, int index) {
     if (index < 0 || index >= gCustomEventCount) return;
     const CeEvent &ev = gCustomEvents[index];
     int cost = CustomEventCost();
-    MoneyAdjust(Money, (float)-cost, false);
     int person = CePickPerson();
-    int page = 0;
-    for (int steps = 0; page >= 0 && page < ev.pageCount && steps < CE_MAX_PAGES; ++steps) {
-        const CePage &p = ev.pages[page];
-        int pick = CeShowPopup(ev.title, p.text, person, &p);
-        page = -1;
-        if (pick < 0 || pick >= p.choiceCount) break;
-        const CeChoice &c = p.choices[pick];
-        const CeOutcome &o = c.outcomes[CeRollOutcome(c)];
-        for (int k = 0; k < o.effectCount; ++k) CeApply(o.effects[k], person);
-        if (o.result[0]) CeShowPopup(ev.title, o.result, person, 0);
-        page = o.next;
+    if (!IgCanShow(scene, person)) {
+        wchar_t s[200];
+        swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
+        Message(GameWindow(), s);
+        return;
+    }
+    MoneyAdjust(Money, (float)-cost, false);
+    gCePlay.event = index;
+    gCePlay.page = 0;
+    gCePlay.person = person;
+    gCePlay.steps = 0;
+    CeHints(ev, person);
+    CePageContent(ev, 0, 0, person, &gCeFirst);
+    IgBytes(ev.title, gCeTitle, IG_TITLE_BYTES);
+    if (!IgRun(scene, gCeTitle, &gCeFirst, person, false, CeAnswer)) {
+        MoneyAdjust(Money, (float)cost, false);
+        wchar_t s[200];
+        swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
+        Message(GameWindow(), s);
     }
 }
 
@@ -435,8 +487,8 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
         SendMessageW(list, LB_SETCURSEL, 0, 0);
         wchar_t s[400];
         if (gCustomEventCount)
-            swprintf(s, 400, TR(L"Your own events, from the patcher's Custom Events folder. The picked one happens as "
-                                L"soon as the store closes. Price: $%d."), CustomEventCost());
+            swprintf(s, 400, TR(L"Your own events, from the patcher's Custom Events folder. The picked one pops up as "
+                                L"soon as the Upgrades menu is closed. Price: $%d."), CustomEventCost());
         else
             wcscpy_s(s, 400, TR(L"No custom events yet. Write them in the patcher's Custom Events folder (see the "
                                 L"example file there), then click Enable/Disable Patches."));
@@ -457,7 +509,8 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
                 Message(dlg, s);
                 break;
             }
-            swprintf(s, 400, TR(L"%.80ls\n\nPlay this event for $%d? It happens as soon as the store closes."),
+            swprintf(s, 400, TR(L"%.80ls\n\nPlay this event for $%d? It pops up as soon as the Upgrades menu is "
+                                L"closed."),
                      gCustomEvents[index].title, CustomEventCost());
             if (!Confirm(dlg, s)) break;
             // The Virtual Villagers patcher's rule for risky (never crashing) effects: allowed, at the player's own risk.

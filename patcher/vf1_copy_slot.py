@@ -17,6 +17,10 @@ What a slot is (source S, target T; every file is copied with S's numbers change
         family member's tone; the same header as a Children file, re-matched the same way),
       * "Outfits\\Virtual Families<n>.ldw.dat" and any "...ldw.unreadable-<k>.dat" (vf1fun, each outfit's
         picture);
+      * "Event Mail\\Virtual Families<n>.ldw.dat" and any "...ldw.unreadable-<k>.dat" (vf1fun event_mail.inc,
+        the picked Email Events waiting on the computer, already paid for): moved and deleted with the slot, but
+        never copied (a copy would be a second, unpaid set of the same e-mails; the copy's renamed save would
+        not match it anyway);
       * "Last Names\\Virtual Families<n>.ldw.dat" (vf1last / vf1_last_names, Family Members Have Last Names: the
         family's rule, each person's own rule and the last names the family has used; copied as it is), and any
         "...ldw.earlier-<k>.dat" (an earlier family's, moved aside by vf1last.dll when a new family began);
@@ -118,6 +122,7 @@ NOT_COPIED = ("Backups", "Family Tree")  # in Save <S>: its backups, and the tre
 REPLACED = "Replaced by copy"            # Backups\Replaced by copy <date>: what was in the target slot
 _SIDECAR = re.compile(r"^Virtual Families(\d+)\.ldw(\.unreadable-\d+)?\.dat$", re.IGNORECASE)
 _NAMES = re.compile(r"^Virtual Families(\d+)\.ldw\.txt$", re.IGNORECASE)    # vf1_names: the whole names
+EVENT_MAIL = "Event Mail"                # vf1fun event_mail.inc: picked e-mails waiting on the computer
 LAST_NAMES = "Last Names"                # vf1_last_names: the family's last-name rules (Virtual Families<N>.ldw.dat)
 _LAST_NAMES = re.compile(r"^Virtual Families(\d+)\.ldw(\.earlier-\d+)?\.dat$", re.IGNORECASE)   # and earlier families
 ITEM_SLOTS = "Item Slots"               # vf1slots: Scrollable Item Slots' list (Virtual Families<N>.ldw.dat)
@@ -241,7 +246,7 @@ def slot_files(folder: Path, slot: int) -> list[Path]:
     ini = Path(DATA) / f"Slot {slot}.ini"
     if (folder / ini).is_file():
         out.append(ini)
-    for sub in ("Children", "Revive", "Skin Tones", "Outfits", vf1_names.FOLDER, LAST_NAMES, ITEM_SLOTS):
+    for sub in ("Children", "Revive", "Skin Tones", "Outfits", EVENT_MAIL, vf1_names.FOLDER, LAST_NAMES, ITEM_SLOTS):
         where = folder / DATA / sub
         try:
             entries = sorted(where.iterdir(), key=lambda p: p.name.casefold())
@@ -438,6 +443,9 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
                 continue
             renamed = Path(*[_slot_name(p, source, target) for p in inner.parts])
             dest = Path(LOGS_ROOT) / f"Save {target}" / renamed
+        elif len(parts) == 3 and parts[0].casefold() == DATA.casefold() and parts[1].casefold() == EVENT_MAIL.casefold():
+            plan.left_out.append(relative)                          # paid-for e-mails: never doubled by a copy
+            continue
         elif len(parts) == 2:                                       # Virtual Families 1 Patcher Data\Slot <S>.ini
             dest = relative.with_name(f"Slot {target}.ini")
         else:                                                       # a game file, or a Children / Outfits file
