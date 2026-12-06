@@ -215,6 +215,25 @@ def test_the_question_mark_opens_the_guide_and_not_twice(app):
     assert labels(again)[0] == "Back Up Saves" and labels(again)[1:] == list(all_guides()["back_up_saves"])
 
 
+def test_a_long_guide_scrolls_and_is_never_cut(app, monkeypatch):
+    """The owner's rule "Never drop text for length; popups scroll": the guide window holds every line of a guide,
+    and once the guide is taller than the screen allows it scrolls (a scroll bar and the wheel) instead."""
+    assert how.MAX_GUIDE_CHARS == 1500                                  # as the Virtual Families 2 patcher's
+    monkeypatch.setattr(tk.Toplevel, "winfo_screenheight", lambda self: 400)   # a small screen
+    key = how.patch_key("MoreEvents")
+    window = app._show_how_to_use(key, "More Events")
+    app.root.update()
+    assert labels(window)[1:] == list(how.guide(key, "x").lines)        # every line, none cut
+    canvas = next(w for w in walk(window) if isinstance(w, tk.Canvas))
+    assert any(w.winfo_class() == "TScrollbar" for w in walk(window))
+    frame = canvas.nametowidget(canvas.itemcget(canvas.find_all()[0], "window"))
+    assert int(canvas.cget("height")) == 400 - 160 < frame.winfo_reqheight()
+    assert canvas.yview() != (0.0, 1.0)                                  # there is more below to scroll to
+    canvas.yview_moveto(1.0)
+    assert canvas.yview()[1] == 1.0
+    window.destroy()
+
+
 def test_escape_closes_a_guide(app):
     window = app._show_how_to_use("restore_saves")
     app.root.update()

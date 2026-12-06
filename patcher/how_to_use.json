@@ -181,11 +181,11 @@
         "Off by default; Owner's Defaults and Select All tick it.",
         "Adds the owner's 68 new Random Events: 29 letters in the inbox and 39 popups, such as The Ice Cream Truck, Pancake Sunday and Lost Tooth.",
         "The Family Trip, Milestone and Good News From School / Work are put together from the owner's lines each time; a trip costs $100 to $500 and is offered only when the family can pay.",
-        "A natural Random Event has a 30% chance (50% in Owner's Defaults; see Settings...) to be one of these, of the same kind: a letter for a letter, a popup for a popup.",
-        "Each needs the right person (an adult, a child, a teen); some need a TV, the night or two at home.",
+        "Each natural Random Event has a 30% chance (50% in Owner's Defaults; set it in Settings...) to be one of these instead, of the same kind: a letter for a letter, a popup for a popup.",
+        "Each needs the right family member (an adult, a child, a teen); some need a TV, the night or two people at home.",
         "With Every Random Event Can Happen on, the ages and needs are skipped; TV Night still needs a TV.",
-        "Effects are the game's own kinds: money, food, happiness, energy, a mild sickness, a collectible, a tray item, weeds.",
-        "Pick an Event lists them; the Content Filters apply. Shown in the game's popups and e-mails. Long text scrolls, never cut. Not yet tested in play."
+        "Their effects are the game's own kinds: money, food, happiness, energy, a mild sickness, a collectible, a tray item, weeds.",
+        "Pick an Event lists them too. The Content Filters apply to them. In the game's popups and e-mails. Long text scrolls, never cut. Not yet tested in play."
       ]
     },
     {
