@@ -88,9 +88,12 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    the owner's lines each time. A family trip costs $100
                    to $500 by the place, and only places the family can
                    pay for are offered. Each time a natural Random
-                   Event is due, there is a 30 to 50% chance that one of
-                   these comes instead, of the same kind (a letter for a
-                   letter, a popup for a popup). Each needs the right family
+                   Event is due, there is a 30% chance (50% in Owner's
+                   Defaults) that one of these comes instead, of the same
+                   kind (a letter for a letter, a popup for a popup). Set
+                   the chance, 0 to 100%, with the slider in its
+                   Settings... window. Events you pick are never replaced.
+                   Each needs the right family
                    member; some need a TV, the night or two people at home.
                    With Every Random Event Can Happen on, the ages and
                    needs are skipped (TV Night still needs a TV).

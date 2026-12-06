@@ -51,6 +51,7 @@ from typing import Any, Callable
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vf1_sliders  # noqa: E402
 import vf1_custom_events  # noqa: E402
+import vf1_more_events  # noqa: E402
 
 
 VANILLA_EXE = "Virtual Families.exe"
@@ -1126,6 +1127,31 @@ def with_sharp_picture_fit(data: bytes, fit: str | None) -> bytes:
     return render_ini_section(data, SHARP_PICTURE_SECTION, {SHARP_PICTURE_FIT_KEY: fit}, SHARP_PICTURE_COMMENT)
 
 
+# More Events' replacement chance (the owner, 2026-12-05: a slider, 30% by default and 50% in Owner's Defaults):
+# vf1fun.dll reads settings.ini [MoreEvents] ReplacePercent, 0..100 (vf1_more_events.REPLACE_PERCENT_DEFAULT when
+# missing).
+MORE_EVENTS_REPLACE_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: More Events' replacement chance, the "
+                               "percent of natural Random Events that become one of the added events (0..100, "
+                               "steps of 5).")
+
+
+def more_events_replace_percent(data: bytes | None) -> int:
+    """The replacement chance a settings.ini holds (the default when it holds none or something unreadable)."""
+    value = read_ini_section(data, vf1_more_events.REPLACE_SECTION).get(vf1_more_events.REPLACE_KEY)
+    return vf1_more_events.replace_percent(value)
+
+
+def with_more_events_replace_percent(data: bytes, percent: int | None) -> bytes:
+    """settings.ini with More Events' replacement chance written (None: kept as it is)."""
+    if percent is None:
+        return data
+    if isinstance(percent, bool) or not isinstance(percent, int) or not 0 <= percent <= 100 \
+            or percent % vf1_more_events.REPLACE_PERCENT_STEP:
+        raise PatchError("More Events: the replacement chance must be 0 to 100 in steps of 5. Nothing was written.")
+    return render_ini_section(data, vf1_more_events.REPLACE_SECTION, {vf1_more_events.REPLACE_KEY: percent},
+                              MORE_EVENTS_REPLACE_COMMENT)
+
+
 def read_ini_section(data: bytes | None, section: str) -> dict[str, str]:
     """The keys of one section, as GetPrivateProfileString would see them (first wins)."""
     if not data:
@@ -1438,13 +1464,14 @@ def apply_manifest(args: argparse.Namespace) -> int:
             old_ini = ini_path.read_bytes() if ini_path.is_file() else None
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
-            writes[SETTINGS_REL] = with_check_logs(with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
+            writes[SETTINGS_REL] = with_more_events_replace_percent(
+                with_check_logs(with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
                 getattr(args, "skin_tone_random_inheritance", None)),
-                getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None))
+                getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -1481,13 +1508,14 @@ def apply_manifest(args: argparse.Namespace) -> int:
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
-            writes[SETTINGS_REL] = with_check_logs(with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
+            writes[SETTINGS_REL] = with_more_events_replace_percent(
+                with_check_logs(with_sharp_picture_fit(with_skin_tone_preference(render_ini_section(
                 render_patcher_settings_ini(old_ini, ini_values, vf1_sliders.ini_values(slider_numbers)),
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
                 getattr(args, "skin_tone_random_inheritance", None)),
-                getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None))
+                getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -2109,6 +2137,14 @@ def slider_argument(slider: "vf1_sliders.Slider"):
     return parse
 
 
+def _replace_percent_argument(text: str) -> int:
+    """An argparse type for More Events' replacement chance: a whole percent 0 to 100 in steps of 5 ("50", "50%")."""
+    cleaned = str(text).strip().rstrip("%").strip()
+    if not cleaned.isdigit() or int(cleaned) > 100 or int(cleaned) % vf1_more_events.REPLACE_PERCENT_STEP:
+        raise argparse.ArgumentTypeError(f"must be 0 to 100 in steps of 5, not {text!r}")
+    return int(cleaned)
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -2143,6 +2179,13 @@ def build_parser() -> argparse.ArgumentParser:
                            help="Sharp Full Screen Picture (4K Filter): the picture's shape kept with black bars at the "
                                 "sides (bars, the default) or stretched to the whole screen (stretch). Default: kept as "
                                 "it is.")
+    apply_cmd.add_argument("--more-events-replace-percent", type=_replace_percent_argument, default=None,
+                           metavar="PERCENT",
+                           help="More Events: the chance, 0 to 100 in steps of 5, that a natural Random Event is one of "
+                                "the added events instead (default "
+                                f"{vf1_more_events.REPLACE_PERCENT_DEFAULT}; Owner's Defaults "
+                                f"{vf1_more_events.REPLACE_PERCENT_OWNERS_DEFAULT}). Picked events never change. "
+                                "Default: kept as it is.")
     # The Difficulty Sliders' numbers (vf1_sliders.py), used only while their rows are on (--enable <row>). A slider
     # not given keeps the number the modded folder's settings.ini already holds (else 1, the normal game).
     for slider in vf1_sliders.SLIDERS:
