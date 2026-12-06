@@ -31,6 +31,7 @@ CONTROLS = {
     "difficulty_presets",
     "skin_tones_window", "sharp_picture_fit",
     "check_logs", "repair_logs", "check_logs_automatically",
+    "more_events_replace_percent",
 }
 
 # Words a player never sees in the patcher or the game.
@@ -173,14 +174,16 @@ def labels(window):
 def test_every_control_guide_has_a_question_mark_in_the_window(app):
     # Skin Tones' Preferred skin tone is in that patch's Settings... window, and Sharp Full Screen Picture (4K Filter)'s
     # Black bars or stretch in its Settings window: each "?" comes with its window. The Difficulty presets' line is above
-    # the Difficulty Sliders' rows: its "?" comes with the manifest's patches.
-    assert app.help_keys == CONTROLS - {"skin_tone_preference", "sharp_picture_fit", "difficulty_presets"}
+    # the Difficulty Sliders' rows: its "?" comes with the manifest's patches. More Events' Replacement chance is in its
+    # Settings window too.
+    in_windows = {"skin_tone_preference", "sharp_picture_fit", "more_events_replace_percent"}
+    assert app.help_keys == CONTROLS - in_windows - {"difficulty_presets"}
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
-    assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == CONTROLS - {"skin_tone_preference",
-                                                                                                "sharp_picture_fit"}
+    assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == CONTROLS - in_windows
     app.open_skin_tone_settings().close()
     app.open_sharp_picture_settings().destroy()
+    app.open_more_events_settings().close()
     assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == CONTROLS
 
 
@@ -210,6 +213,25 @@ def test_the_question_mark_opens_the_guide_and_not_twice(app):
     again = app._show_how_to_use("back_up_saves")
     assert again.title() == "How to use: Back Up Saves"
     assert labels(again)[0] == "Back Up Saves" and labels(again)[1:] == list(all_guides()["back_up_saves"])
+
+
+def test_a_long_guide_scrolls_and_is_never_cut(app, monkeypatch):
+    """The owner's rule "Never drop text for length; popups scroll": the guide window holds every line of a guide,
+    and once the guide is taller than the screen allows it scrolls (a scroll bar and the wheel) instead."""
+    assert how.MAX_GUIDE_CHARS == 1500                                  # as the Virtual Families 2 patcher's
+    monkeypatch.setattr(tk.Toplevel, "winfo_screenheight", lambda self: 400)   # a small screen
+    key = how.patch_key("MoreEvents")
+    window = app._show_how_to_use(key, "More Events")
+    app.root.update()
+    assert labels(window)[1:] == list(how.guide(key, "x").lines)        # every line, none cut
+    canvas = next(w for w in walk(window) if isinstance(w, tk.Canvas))
+    assert any(w.winfo_class() == "TScrollbar" for w in walk(window))
+    frame = canvas.nametowidget(canvas.itemcget(canvas.find_all()[0], "window"))
+    assert int(canvas.cget("height")) == 400 - 160 < frame.winfo_reqheight()
+    assert canvas.yview() != (0.0, 1.0)                                  # there is more below to scroll to
+    canvas.yview_moveto(1.0)
+    assert canvas.yview()[1] == 1.0
+    window.destroy()
 
 
 def test_escape_closes_a_guide(app):

@@ -17,10 +17,12 @@ from pathlib import Path
 
 GUIDES_PATH = Path(__file__).resolve().parent / "how_to_use.json"
 
-# Guides stay short: "brief, simple to understand".
+# Guides stay short: "brief, simple to understand". The guide window scrolls once a guide is taller than the
+# screen allows (vf1_tree_editor_tools.scrollable_frame), so a guide's words are never cut to fit; the owner's rule
+# "Never drop text for length; popups scroll". 1,500 as the Virtual Families 2 patcher's (#602).
 MAX_LINES = 8
 MAX_LINE_CHARS = 200
-MAX_GUIDE_CHARS = 1000
+MAX_GUIDE_CHARS = 1500
 
 
 @dataclass(frozen=True)

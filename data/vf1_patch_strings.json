@@ -632,7 +632,7 @@
    "where": [
     "native/vf1fun/custom_events.inc:417",
     "native/vf1fun/custom_events.inc:441",
-    "native/vf1fun/more_events.inc:588",
+    "native/vf1fun/more_events.inc:590",
     "native/vf1fun/more_events_data.inc:7",
     "native/vf1fun/more_events_data.inc:20",
     "native/vf1fun/more_events_data.inc:52",
@@ -667,7 +667,7 @@
     "native/vf1fun/custom_events.inc:633",
     "native/vf1fun/events.inc:178",
     "native/vf1fun/events.inc:195",
-    "native/vf1fun/more_events.inc:786"
+    "native/vf1fun/more_events.inc:790"
    ]
   },
   {
@@ -771,7 +771,7 @@
    "format": false,
    "where": [
     "native/vf1fun/events.inc:59",
-    "native/vf1fun/more_events.inc:781"
+    "native/vf1fun/more_events.inc:785"
    ]
   },
   {
@@ -782,7 +782,7 @@
    "format": false,
    "where": [
     "native/vf1fun/events.inc:59",
-    "native/vf1fun/more_events.inc:781"
+    "native/vf1fun/more_events.inc:785"
    ]
   },
   {
@@ -4414,8 +4414,8 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/more_events.inc:545",
-    "native/vf1fun/more_events.inc:547"
+    "native/vf1fun/more_events.inc:547",
+    "native/vf1fun/more_events.inc:549"
    ]
   },
   {
@@ -4425,8 +4425,8 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/more_events.inc:577",
-    "native/vf1fun/more_events.inc:579"
+    "native/vf1fun/more_events.inc:579",
+    "native/vf1fun/more_events.inc:581"
    ]
   },
   {
@@ -4436,7 +4436,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/more_events.inc:581"
+    "native/vf1fun/more_events.inc:583"
    ]
   },
   {
@@ -4446,7 +4446,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/more_events.inc:582"
+    "native/vf1fun/more_events.inc:584"
    ]
   },
   {
@@ -10675,7 +10675,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1448"
+    "native/vf1fun/vf1fun.cpp:1525"
    ]
   },
   {
@@ -10685,7 +10685,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1449"
+    "native/vf1fun/vf1fun.cpp:1526"
    ]
   },
   {
@@ -10695,7 +10695,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1494"
+    "native/vf1fun/vf1fun.cpp:1571"
    ]
   },
   {
@@ -10705,7 +10705,7 @@
    "drawn_by_game": true,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1540"
+    "native/vf1fun/vf1fun.cpp:1617"
    ]
   },
   {

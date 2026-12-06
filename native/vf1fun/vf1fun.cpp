@@ -1117,6 +1117,83 @@ static void InstallPetTurtleOfferFix() {
     if (BytesAre(0x4495D6, stock, sizeof stock))
         WriteCode(0x4495DC, &turtle, 1);
 }
+// FIX: "DRAG {HIM/HER} TO THE COMPUTER TO READ MESSAGE!" IS SHOWN WITH ITS PLACEHOLDER.
+// Clicking the computer with nobody under the mouse (the house's mouse-down, 0x4470BC: the computer, object 0x20,
+// under the click) shows the hint eString_DropPeepForEmail (id 0x3CD) through the hint line's setter 0x44E8C0
+// (ecx 0x56B6F0: its 255-byte text first), which copies the string as it is: the player reads "{him/her}". The
+// fix fills every "{a/b}" in the hint the setter made with the person's own word, a for a man and b for a woman (so
+// a translation's "{le/la}" is filled the same way): the family member selected before the click ([gs +0x1B30C],
+// which the click then clears at 0x4470CE; the detour at 0x4470C8 keeps it first), else the one family member at
+// home; with no one to name, "him/her" without its braces. Only this one call (0x447100) goes through the fill.
+static bool RedirectCall(unsigned site, unsigned stock, void *to);   // details_names.inc
+typedef void (__thiscall *HintSetFn)(void *hint, int id, int arg);
+static const HintSetFn HintSet = (HintSetFn)0x44E8C0;
+static unsigned char *const HintLine = (unsigned char *)0x56B6F0;
+static const int HintLineBytes = 0x100;
+static int gDropHintPerson = -1;
+
+// Each "{a/b}" in text (0-ended, cap bytes with its 0) becomes a (female 0), b (female 1) or "a/b" (female < 0).
+// Any other brace ("{name}", or one never closed) is kept as it is.
+static void FillSexChoices(char *text, int cap, int female) {
+    char out[512];
+    int n = 0;
+    for (const char *p = text; *p && n < (int)sizeof out - 1;) {
+        const char *close = *p == '{' ? strchr(p, '}') : 0;
+        const char *slash = close ? (const char *)memchr(p, '/', (size_t)(close - p)) : 0;
+        bool choice = slash && !memchr(slash + 1, '/', (size_t)(close - slash - 1)) &&
+                      !memchr(p + 1, '{', (size_t)(close - p - 1));
+        if (choice) {
+            const char *from = female > 0 ? slash + 1 : p + 1;   // the woman's word, or the man's (or both)
+            const char *to = female == 0 ? slash : close;
+            while (from < to && n < (int)sizeof out - 1) out[n++] = *from++;
+            p = close + 1;
+            continue;
+        }
+        out[n++] = *p++;
+    }
+    if (n > cap - 1) n = cap - 1;
+    memcpy(text, out, (size_t)n);
+    text[n] = 0;
+}
+
+// The person the hint means: 0 a man, 1 a woman, -1 no one to name.
+static int DropHintSex() {
+    int who = gDropHintPerson;
+    if (who < 0 || who >= VillagerSlots || !VillagerPresent(who) || Villager(who)[0x13578]) {
+        who = -1;
+        for (int i = 0; i < VillagerSlots; ++i) {
+            if (!VillagerPresent(i) || Villager(i)[0x13578]) continue;   // gone to college or boarding school
+            if (who >= 0) return -1;                                        // more than one: no one to name
+            who = i;
+        }
+        if (who < 0) return -1;
+    }
+    return *(int *)(Villager(who) + 0x2A38) == 1 ? 1 : 0;
+}
+
+static void __fastcall DropHintShow(void *hint, void *, int id, int arg) {
+    HintSet(hint, id, arg);
+    if (hint == HintLine) FillSexChoices((char *)HintLine, HintLineBytes, DropHintSex());
+}
+
+__declspec(naked) static void DropHintPersonDetour() {
+    __asm {
+        mov ecx, dword ptr [eax + 0x1B30C]   // the family member selected before this click (eax: the game state)
+        mov gDropHintPerson, ecx
+        mov ecx, dword ptr [eax + 0x1B308]   // the stock instruction
+        push 0x4470CE
+        ret
+    }
+}
+
+static void InstallDropHintFix() {
+    static const unsigned char stock[] = { 0x8B, 0x88, 0x08, 0xB3, 0x01, 0x00 };   // mov ecx, [eax + 0x1B308]
+    static const unsigned char call[] = { 0x68, 0xCD, 0x03, 0x00, 0x00,              // push 0x3CD
+                                          0xB9, 0xF0, 0xB6, 0x56, 0x00 };            // mov ecx, 0x56B6F0
+    if (!BytesAre(0x4470F6, call, sizeof call)) return;
+    if (RedirectCall(0x447100, 0x44E8C0, (void *)&DropHintShow))
+        InstallJump(0x4470C8, stock, sizeof stock, (void *)&DropHintPersonDetour);
+}
 // FIX: A NEW FAMILY IS LOST IF THE GAME IS CLOSED WITHOUT QUITTING.
 // The stock game saves when the intro story starts (CStoryScene::Activate
 // calls theGameState::SaveCurrentGame), which is BEFORE anyone is adopted, and
@@ -1604,6 +1681,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallBankChartFix();
         InstallPetTurtleOfferFix();
         InstallOutfitPictureFix();
+        InstallDropHintFix();
     }
     // Big Game Window (1024x768): vf1bigwindow.dll opens the game's window at 1024x768 and gives it back that size
     // after full screen, with Sharp Full Screen Picture on or off. After vf1fsmouse.dll: it installs nothing unless
