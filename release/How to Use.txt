@@ -71,15 +71,15 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                        Beginner.
   Roll the Dice    $2,000: a Popup Event happens right away.
   Pick an Event    $2,000: pick any of the game's 71 Random Events; it
-                   happens as soon as the store closes, if it can happen
-                   then (if not, nothing happens and the money is given
-                   back).
+                   pops up as soon as the Upgrades menu is closed, if it
+                   can happen then (if not, nothing happens and the money
+                   is given back). An Email Event arrives on the computer.
   Custom Events    $2,000: an event you wrote yourself (patch Custom
                    Events). Write it in a .txt file in the Custom Events
                    folder beside this file; the example file there (off)
                    shows how. Click Enable/Disable Patches after each
-                   change. It happens as soon as the store closes; its text
-                   scrolls, so it is never cut. Custom events never change
+                   change. It pops up as soon as the Upgrades menu is
+                   closed; its text scrolls, so it is never cut. Custom events never change
                    how often the game's own events come.
   More Events      (patch More Events, off by default; Owner's Defaults
                    ticks it) the owner's 68 new Random Events: 29 letters
@@ -340,12 +340,22 @@ back to the birth tone. Free. The files are in the save slot's own Virtual
 Families 1 Patcher\Save N\Data folder; Copy, Move and Delete Player Slot and
 Back Up Saves carry them. Not yet tested in a running game.
 
+Big Game Window (1024x768) (on by default): the game's window opens at
+1024x768 (the Virtual Villagers games' size) instead of 800x600, about the
+same middle of the screen, and comes back at 1024x768 after full screen,
+with Sharp Full Screen Picture (4K Filter) on or off. Windows enlarges it by
+its display scaling too. With the filter off the picture is stretched to the
+window as in full screen (a little blocky); with it on it is drawn sharp. Any
+size you give the window yourself is kept. Keep Fix Vanilla Game Bugs on with
+it (its mouse fix puts the mouse on the right spot; without it the window
+stays 800x600). Not yet seen in a running game with the filter off.
+
 Sharp Full Screen Picture (4K Filter) (off by default; Select All Patches and
 Owner's Defaults tick it): the game's picture is drawn sharp at your screen's
 own size, up to 4K (3840x2160), with the Virtual Villagers Fun Patcher's own
 filter (not an AI upscale; no art is replaced): smooth, crisp edges and text
-instead of blocky or blurred. The window opens at 1024x768 (the Virtual
-Villagers games' size) instead of 800x600; full screen uses the whole screen.
+instead of blocky or blurred. With Big Game Window (1024x768) on, it draws in
+that bigger window; full screen uses the whole screen.
 The picture keeps its shape with black bars at the sides (a click on a bar does
 nothing), or fills the whole screen: choose in the patch's Settings... window.
 On slow graphics it switches to a lighter version by itself; if the graphics

@@ -6,14 +6,16 @@ in Owner's Defaults).
 * The row, its defaults, its Settings window (bars or stretch, settings.ini [SharpPicture] Fit), its guides and
   vf1fun.dll's loader.
 * The DLL's source: the filter files are the Virtual Villagers Fun Patcher's byte for byte (their SHA-256 pinned), and
-  it changes only six import entries.
+  it changes only four import entries (the window's size is Big Game Window's, vf1bigwindow.dll, since 2026-12-05).
 * The harness native/vf1sharp/sharp_picture_harness.c maps the vanilla executable into its process, makes the game's
   window, renderer and texture through the game's own imports (hidden), starts the companion's test build as vf1fun.dll
   starts it, runs the game's OWN frame routine (0x404670) as machine code with the real SDL2.dll, and compares the
   picture the companion drew on the GPU with the CPU reference (native/vf1sharp/vv4k_filters.c) in the window, at the
   screen's size and after the step-down; it checks the clicks on a bar and on the picture, vf1fsmouse.dll's mapping
-  through the picture's rectangle, the 1024x768 window and that a changed frame routine installs nothing. The game's
-  files are never part of the repository: these use VF1_VANILLA_DIR's and skip without it.
+  through the picture's rectangle, that a changed frame routine installs nothing, and the window's size: the game's
+  800x600 with the filter alone, 1024x768 (and back to it after full screen) with Big Game Window's test build started
+  after the mouse fix, as vf1fun.dll starts it. The game's files are never part of the repository: these use
+  VF1_VANILLA_DIR's and skip without it.
 """
 from __future__ import annotations
 
@@ -62,6 +64,7 @@ def test_the_row_ships_the_dll_off_by_default():
     assert r["requires"] == ["FixVanillaGameBugs"]     # its mouse fix (Codex, #127)
     assert "**Not yet seen in a running game**" in r["description"]
     assert "1024x768" in r["description"] and "3840x2160" in r["description"]
+    assert "With Big Game Window (1024x768) on (the default) it draws in that 1024x768 window" in r["description"]
 
 
 def test_owners_defaults_and_select_all_tick_it_default_patches_does_not():
@@ -195,17 +198,19 @@ def test_the_filter_files_are_the_virtual_villagers_patchers(name):
     assert hashlib.sha256(data).hexdigest().upper() == VV_FILES[name]
 
 
-def test_it_changes_only_six_import_entries():
+def test_it_changes_only_four_import_entries():
     for never in ("WriteProcessMemory", "VirtualAlloc(", "CreateFile", "WriteFile", "OutputDebugString", "printf",
                   "MessageBox", "SetWindowsHookEx", "LoadLibrary", "SetProcessDpiAware"):
         assert never not in SOURCE, never
     assert "#define SP_FRAME 0x404670u" in SOURCE
     assert "#define SP_FRAME_W 800" in SOURCE and "#define SP_FRAME_H 600" in SOURCE
-    assert "#define SP_WINDOW_W 1024" in SOURCE and "#define SP_WINDOW_H 768" in SOURCE
     assert "version.major == 2 && version.minor == 0 && version.patch == 3 ? sdl : NULL" in SOURCE
-    for name in ("SDL_UpdateTexture", "SDL_RenderClear", "SDL_RenderCopy", "SDL_RenderPresent", "SDL_SetWindowSize",
-                 "SDL_SetWindowPosition"):
+    for name in ("SDL_UpdateTexture", "SDL_RenderClear", "SDL_RenderCopy", "SDL_RenderPresent"):
         assert f'"{name}"' in SOURCE, name
+    # the window's size moved to Big Game Window (vf1bigwindow.dll): this companion no longer sizes or moves it
+    for gone in ("SDL_SetWindowSize", "SDL_SetWindowPosition", "SP_WINDOW_W", "1024, 768"):
+        assert gone not in SOURCE.split("*/", 1)[1], gone
+    assert SOURCE.count("sp_set(frame_slots[") == 4 and SOURCE.count("sp_set(") == 5   # four calls and the function
     assert 'L"SharpPicture"' in SOURCE and 'L"Fit"' in SOURCE
 
 
@@ -232,7 +237,7 @@ def harness(tmp_path_factory):
     if not sdl.is_file() or hashlib.sha256(sdl.read_bytes()).hexdigest().upper() != SDL_SHA256:
         pytest.skip("the game's SDL2.dll (2.0.3) is not in VF1_VANILLA_DIR")
     out = tmp_path_factory.mktemp("sharp_picture")
-    for bat in ("build_sharp.bat", "build_fsmouse.bat"):
+    for bat in ("build_sharp.bat", "build_fsmouse.bat", "build_bigwindow.bat"):
         r = subprocess.run(["cmd.exe", "/c", str(ROOT / "native" / bat), "harness"], capture_output=True, text=True,
                            env=_env(out))
         assert r.returncode == 0, bat + "\n" + r.stdout + r.stderr
@@ -244,6 +249,7 @@ def harness(tmp_path_factory):
     co.mkdir()
     shutil.copy2(out / "vf1sharp.test.dll", co / "vf1sharp.dll")
     shutil.copy2(out / "vf1fsmouse.test.dll", co / "vf1fsmouse.dll")
+    shutil.copy2(out / "vf1bigwindow.test.dll", co / "vf1bigwindow.dll")
     # one of the game's own 800x600 pictures as the frame (its help page), 0xAARRGGBB
     with image.open(game_dir / "Images" / "help1.jpg") as picture:
         frame = picture.convert("RGBA")
@@ -252,11 +258,13 @@ def harness(tmp_path_factory):
     return out
 
 
-def run(out: Path, mode: str, fit: str = "bars", mouse: bool = True) -> str:
+def run(out: Path, mode: str, fit: str = "bars", mouse: bool = True, big: bool = True) -> str:
     args = [str(out / "sharp_picture_harness.exe"), str(out / "sdl"), str(out / "game.exe"),
-            str(out / "co" / "vf1sharp.dll"), str(out / "frame.argb"), str(out / f"vf1.{mode}.{fit}"), mode, fit]
+            str(out / "co" / "vf1sharp.dll"), str(out / "frame.argb"), str(out / f"vf1.{mode}.{fit}.{big}"), mode, fit]
     if mouse:
         args.append(str(out / "co" / "vf1fsmouse.dll"))
+        if big:
+            args.append(str(out / "co" / "vf1bigwindow.dll"))
     r = subprocess.run(args, capture_output=True, text=True, timeout=300)
     assert r.returncode == 0, r.stdout + r.stderr
     assert "\nFAIL " not in "\n" + r.stdout
@@ -276,10 +284,19 @@ def test_the_shipped_dll_exports_and_imports(harness):
         assert {e.dll.decode().upper() for e in pe.DIRECTORY_ENTRY_IMPORT} <= {"KERNEL32.DLL", "USER32.DLL"}, name
 
 
-def _common(text: str) -> None:
+def _common(text: str, big: bool = True) -> None:
     assert "ok installed with the stock SDL 2.0.3 and game" in text
     assert "ok vf1fsmouse.dll installed beside it" in text
-    assert "ok the window is 1024x768 (the Virtual Villagers games' size): 1024x768" in text
+    if big:
+        assert "ok vf1bigwindow.dll (Big Game Window) installed beside it" in text
+        assert "ok the window is 1024x768 (the Virtual Villagers games' size): 1024x768" in text
+        assert "ok the game putting its window back to 800x600 gets 1024x768" in text
+        assert "ok its place keeps the 800x600 window's middle (400,300 -> 288,216)" in text
+    else:
+        assert "ok without Big Game Window the filter keeps the game's window size: 800x600" in text
+        assert "ok without Big Game Window the game putting its window back to 800x600 gets 800x600" in text
+        assert "ok and its own place (400,300 -> 400,300)" in text
+    assert "ok back: the picture is the filter's (largest difference" in text
     for label in ("window", "screen", "screen-2x"):
         assert re.search(rf"ok {re.escape(label)}: the picture is the window's size .*, [24]x\n", text), label
         assert f"ok {label}: the picture is the filter's (largest difference" in text, label
@@ -291,8 +308,6 @@ def _common(text: str) -> None:
         assert f"ok {where}: the picture's last pixel is the game's last (799,599)" in text
         assert f"ok {where}: the picture's first pixel is the game's first (0,0)" in text
         assert f"ok {where}: the pointer warp lands on the same picture pixel (123,456 -> " in text
-    assert "ok the game putting its window back to 800x600 gets 1024x768" in text
-    assert "ok its place keeps the 800x600 window's middle (400,300 -> 288,216)" in text
     assert "ok any other size the game asks for is the game's" in text
 
 
@@ -311,6 +326,14 @@ def test_stretch(harness):
     _common(text)
     assert "ok window: the picture fills the window (stretch)" in text
     assert "black bar" not in text
+    assert re.search(r"== (\d+) check\(s\), 0 failure\(s\) ==", text)
+
+
+def test_without_big_game_window_the_filter_keeps_the_games_window(harness):
+    """The filter no longer sizes the window: alone it draws in the game's own 800x600 window."""
+    text = run(harness, "fixed", "bars", big=False)
+    _common(text, big=False)
+    assert "ok window: the picture is the window's size (800x600, the window 800x600)" in text
     assert re.search(r"== (\d+) check\(s\), 0 failure\(s\) ==", text)
 
 

@@ -152,8 +152,10 @@ def test_the_trip_is_offered_only_where_the_family_can_pay():
     picked = _body(src, "static void MePlayPicked(")
     assert picked.index("gMeHeld = cost;") < picked.index("MePickPerson(k)") < picked.index("gMeHeld = 0;")
     trip = _body(src, "static int MxTrip(")
-    assert trip.index("MxTripOffer(place, person) != 0") < trip.index("CE_MONEY, -pl.cost, -pl.cost")
-    assert 'TR_N(L"(no effect)")' in trip                     # Maybe Next Year: (no effect)
+    assert trip.index("MxTripOffer(scene, place, person)") < trip.index("if (offer != 0) return offer;") \
+        < trip.index("CE_MONEY, -pl.cost, -pl.cost")             # the price only when the family goes
+    assert 'TR(L"(no effect)")' in _body(src, "static bool MxNoEffectPage(")   # Maybe Next Year: (no effect)
+    assert "memcpy(next, &gMxHint, sizeof gMxHint);" in _body(src, "static bool MxTripAnswer(")
     assert "MX_TRIP_HAPPINESS, 0, CE_TARGET_EVERYONE" in trip and "MX_TRIP_ENERGY, 0, CE_TARGET_EVERYONE" in trip
     assert "MX_TRIP_HAPPINESS = 20, MX_TRIP_ENERGY = -10" in (NATIVE / "more_events_data.inc").read_text("utf-8")
 
@@ -195,12 +197,12 @@ def test_the_mixers_join_the_roll_pick_an_event_the_log_and_the_filters():
     assert "for (int k = 0; k < MoreEventCount(); ++k)" in natural and "MeKind(k) != kind" in natural
     assert [m.kind for m in me.MIXERS] == ["popup", "popup", "email"]
     assert "if (MeIsMixer(k)) return MxPickPerson(k - ME_COUNT);" in _body(src, "static int MePickPerson(")
-    assert "MxPlay(k - ME_COUNT, person)" in _body(src, "static void MePlay(")
-    play = _body(src, "static void MxPlay(int m, int person) {")
+    assert "if (MeIsMixer(k)) return MxPlay(k - ME_COUNT, person, scene);" in _body(src, "static bool MePlay(")
+    play = _body(src, "static bool MxPlay(int m, int person, void *scene) {")
     assert "if (shown) MeLog(gMixers[m].kind, gMixers[m].title, choice);" in play
     assert "Tr(MeTitle(k))" in _body(src, "static void MeLabel(")
     # every draw is this DLL's own random numbers
-    mixers = src[src.index("// ---- More Events 2's mixers"):src.index("static void MxPlay(int m, int person) {")]
+    mixers = src[src.index("// ---- More Events 2's mixers"):src.index("static bool MxPlay(int m, int person, void *scene) {")]
     assert "CeRandom(" in mixers and "rand()" not in mixers and "GetRandom" not in mixers
     # the filtered activities: the lake cabin's fishing (F25) and the aquarium's sharks swimming (F22); ticked, never
     # drawn (the places by the water carry F22 themselves: test_deep_water_filter_covers_every_water_line)
@@ -280,7 +282,9 @@ def test_the_more_lines_are_never_read_in_a_custom_event():
 
 def test_the_engine_is_wired():
     src = (NATIVE / "more_events.inc").read_text(encoding="utf-8")
-    assert "{ 0x445353, 0xE8, 0x41B360 }" in src and "{ 0x44507D, 0xE8, 0x41B3A0 }" in src
+    assert "{ 0x445353, 0xE8, 0x41B360 }" in src
+    mail = (NATIVE / "event_mail.inc").read_text(encoding="utf-8")   # the e-mail's call: picked e-mails first
+    assert "{ 0x44507D, 0xE8, 0x41B3A0 }" in mail and "return MeNaturalEmail(events, 0, scene);" in mail
     src_lf = src.replace("\r\n", "\n")
     roll = _body(src_lf, "static bool MeReplaceNatural(")
     assert "if (CeRandom(100) >= gMeReplacePercent) return false;" in roll
@@ -293,13 +297,13 @@ def test_the_engine_is_wired():
     assert "gMeReplacePercent = (unsigned)(percent < 0 ? 0 : percent > 100 ? 100 : percent);" in install
     # only the natural draw reads the chance: a picked event (Pick an Event, Roll the Dice, Custom Events) never does
     assert "gMeReplacePercent" not in _body(src_lf, "static void MePlayPicked(")
-    for other in ("events.inc", "custom_events.inc"):
+    for other in ("events.inc", "custom_events.inc", "event_mail.inc"):
         assert "gMeReplacePercent" not in (NATIVE / other).read_text(encoding="utf-8")
     assert "GetRandom" not in src                             # never the game's rand() for a roll or a draw
     fun = (NATIVE / "vf1fun.cpp").read_text(encoding="utf-8")
     assert '#include "more_events.inc"' in fun and "InstallMoreEvents();" in fun
     events = (NATIVE / "events.inc").read_text(encoding="utf-8")
-    assert "MePlayPicked(index - kPickMoreBase)" in events
+    assert "MePlayPicked(index - kPickMoreBase, scene)" in events
     logs = (ROOT / "native" / "vf1logs" / "vf1logs.cpp").read_text(encoding="utf-8")
     assert "VF1Logs_RandomEvent" in logs
 

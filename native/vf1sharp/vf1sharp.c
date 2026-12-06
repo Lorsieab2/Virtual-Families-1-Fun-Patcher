@@ -23,11 +23,11 @@
        more than twice its size), then a Catmull-Rom fit to the window -- black bars at the sides (the default), or
        stretched to fill (settings.ini [SharpPicture] Fit=stretch).  The GPU time of each frame is measured; when
        frames run late (over 20 ms on average over 60 frames) it steps down to 2x for the rest of the session.
-     * The window opens at New Believers' size, 1024x768 (every game's, the owner, 2026-11-27): the game's 800x600
-       window is made 1024x768 about the same middle when this companion starts, and its SDL_SetWindowSize import
-       gives 1024x768 whenever the game puts its window back to 800x600 after full screen (SDL_SetWindowPosition then
-       keeps that middle too).  The game is not DPI aware, so Windows shows it at 1024x768 times its scaling: as big
-       on the screen as New Believers' window with the Virtual Villagers filter.
+     * The window's size is not this companion's: it draws at whatever size the window is.  The 1024x768 window
+       (New Believers' size, every game's, the owner, 2026-11-27) that this companion used to give the game is
+       vf1bigwindow.dll's now, "Big Game Window (1024x768)", a patch of its own, on by default, so the window is big
+       with this filter off too (the owner, 2026-12-05: "Always big").  With both on, the filter draws in that
+       1024x768 window and, in full screen, at the screen's size.
      * A click on a black bar does nothing (SDL's event filter drops the press and its release; a filter already
        set is still called for everything else).  Where the mouse is in the game's picture is vf1fsmouse.dll's work
        (Fix Vanilla Game Bugs): it asks this companion for the picture's rectangle (VF1SharpPicture_Rect) while the
@@ -43,11 +43,11 @@
    picture by its scaling, as it does the stock game's.
 
    ALL OR NONE.  Installed only when SDL2.dll is loaded and reports 2.0.3; the game's frame routine calls its
-   SDL_UpdateTexture, SDL_RenderClear, SDL_RenderCopy and SDL_RenderPresent imports in that order; those imports and
-   SDL_SetWindowSize and SDL_SetWindowPosition still hold SDL2.dll's own addresses; SDL has exactly one window, with
-   a renderer whose logical size is the game's 800x600; and it draws only when Direct3D 9Ex is there (the d3d9.dll
-   SDL's own Direct3D renderer loaded -- this companion loads no DLL).  No byte of the game's code or of SDL2.dll is
-   written: six entries of the game's import table.  Started by vf1fun.dll only while the setting is on, on the
+   SDL_UpdateTexture, SDL_RenderClear, SDL_RenderCopy and SDL_RenderPresent imports in that order; those imports
+   still hold SDL2.dll's own addresses; SDL has exactly one window, with a renderer whose logical size is the game's
+   800x600; and it draws only when Direct3D 9Ex is there (the d3d9.dll SDL's own Direct3D renderer loaded -- this
+   companion loads no DLL).  No byte of the game's code or of SDL2.dll is written: four entries of the game's import
+   table.  Started by vf1fun.dll only while the setting is on, on the
    game's own thread.  Game files, art and saves are untouched; it reads settings.ini and writes nothing.  No text,
    no debug output. */
 #define COBJMACROS
@@ -66,12 +66,9 @@
 #define SP_FRAME 0x404670u       /* Virtual Families 1.01.00's frame routine */
 #define SP_FRAME_W 800           /* its picture */
 #define SP_FRAME_H 600
-#define SP_WINDOW_W 1024         /* New Believers' window, for every game */
-#define SP_WINDOW_H 768
 #define SP_LATE_MS 20.0          /* average GPU time per frame that counts as late (the frame is 33 ms) */
 #define SP_LATE_FRAMES 60        /* frames measured before deciding */
 #define SP_QUERIES 4             /* frames of timestamp queries in flight */
-#define SP_WINDOWPOS_SPECIAL 0x1FFF0000u   /* SDL_WINDOWPOS_UNDEFINED / CENTERED, any display */
 
 typedef struct {
     unsigned char major, minor, patch;
@@ -81,9 +78,6 @@ typedef int(__cdecl *sp_update_texture_fn)(void *, const void *, const void *, i
 typedef int(__cdecl *sp_renderer_fn)(void *);
 typedef int(__cdecl *sp_copy_fn)(void *, void *, const void *, const void *);
 typedef void(__cdecl *sp_present_fn)(void *);
-typedef void(__cdecl *sp_window_xy_fn)(void *, int, int);
-typedef void(__cdecl *sp_get_xy_fn)(void *, int *, int *);
-typedef unsigned int(__cdecl *sp_window_flags_fn)(void *);
 typedef void *(__cdecl *sp_window_from_id_fn)(unsigned int);
 typedef void *(__cdecl *sp_get_renderer_fn)(void *);
 typedef void(__cdecl *sp_logical_size_fn)(void *, int *, int *);
@@ -98,8 +92,6 @@ static sp_update_texture_fn g_update_texture;
 static sp_renderer_fn g_render_clear;
 static sp_copy_fn g_render_copy;
 static sp_present_fn g_render_present;
-static sp_window_xy_fn g_set_window_size;
-static sp_window_xy_fn g_set_window_position;
 static sp_create9ex_fn g_create9ex;
 static sp_event_filter_fn g_next_filter;   /* a filter someone set before this one: still called */
 static void *g_next_filter_data;
@@ -107,7 +99,6 @@ static void *g_next_filter_data;
 static int g_installed;
 static int g_frame_w = SP_FRAME_W, g_frame_h = SP_FRAME_H;
 static int g_stretch;           /* 0 = black bars (default), 1 = stretch to fill */
-static int g_grew;              /* the last SDL_SetWindowSize was the game's 800x600, given 1024x768 */
 static HWND g_hwnd;
 static volatile LONG g_active;  /* 1 while our device draws the game's picture */
 static int g_failed;            /* our device failed: SDL draws, for the rest of the session */
@@ -659,49 +650,6 @@ static void __cdecl sp_render_present(void *renderer) {
     g_render_present(renderer);
 }
 
-/* The game puts its window back to its own 800x600 (leaving full screen, 0x404789 / 0x409427): New Believers'
-   1024x768 instead.  Any other size is the game's. */
-static void __cdecl sp_set_window_size(void *window, int w, int h) {
-    g_grew = w == g_frame_w && h == g_frame_h;
-    if (g_grew) {
-        w = SP_WINDOW_W;
-        h = SP_WINDOW_H;
-    }
-    g_set_window_size(window, w, h);
-}
-
-/* The window's place the game kept for its 800x600 window, right after that size was given 1024x768: the same
-   middle, kept below the top of the screen's work area so the title bar can still be reached. */
-static void sp_same_middle(void *window, int *x, int *y) {
-    HMONITOR monitor;
-    MONITORINFO info;
-    (void)window;
-    if (((unsigned int)*x & 0xFFFF0000u) == SP_WINDOWPOS_SPECIAL || ((unsigned int)*y & 0xFFFF0000u) == SP_WINDOWPOS_SPECIAL) {
-        return;   /* SDL's own "centred" / "undefined": SDL places it */
-    }
-    *x -= (SP_WINDOW_W - g_frame_w) / 2;
-    *y -= (SP_WINDOW_H - g_frame_h) / 2;
-    monitor = g_hwnd != NULL ? MonitorFromWindow(g_hwnd, MONITOR_DEFAULTTONEAREST) : NULL;
-    info.cbSize = sizeof info;
-    if (monitor != NULL && GetMonitorInfoW(monitor, &info)) {
-        int top = info.rcWork.top + GetSystemMetrics(SM_CYCAPTION) + GetSystemMetrics(SM_CYSIZEFRAME);
-        if (*x < info.rcWork.left) {
-            *x = info.rcWork.left;
-        }
-        if (*y < top) {
-            *y = top;
-        }
-    }
-}
-
-static void __cdecl sp_set_window_position(void *window, int x, int y) {
-    if (g_grew) {
-        g_grew = 0;
-        sp_same_middle(window, &x, &y);
-    }
-    g_set_window_position(window, x, y);
-}
-
 /* ---- start -------------------------------------------------------------------------------------------------------- */
 
 /* settings.ini beside this DLL, [SharpPicture] Fit: "stretch", or black bars (anything else, or none). */
@@ -753,13 +701,11 @@ __declspec(dllexport) int __cdecl VF1SharpPicture_Startup(void) {
     static const char *const FRAME_NAMES[4] = {"SDL_UpdateTexture", "SDL_RenderClear", "SDL_RenderCopy",
                                                "SDL_RenderPresent"};
     HMODULE sdl, module;
-    void **size_slot, **position_slot, **frame_slots[4], *window;
+    void **frame_slots[4], *window;
     sp_wm_info_fn wm_info;
     sp_set_filter_fn set_filter;
     sp_get_filter_fn get_filter;
     sp_logical_size_fn logical_size;
-    sp_get_xy_fn get_size, get_position;
-    sp_window_flags_fn window_flags;
     unsigned char info[64];
     int i, lw = 0, lh = 0;
     if (g_installed) {
@@ -775,16 +721,10 @@ __declspec(dllexport) int __cdecl VF1SharpPicture_Startup(void) {
         module = g_test_module;
     }
 #endif
-    size_slot = sp_import(module, "SDL_SetWindowSize");
-    position_slot = sp_import(module, "SDL_SetWindowPosition");
-    if (size_slot == NULL || *size_slot != (void *)GetProcAddress(sdl, "SDL_SetWindowSize") ||
-        position_slot == NULL || *position_slot != (void *)GetProcAddress(sdl, "SDL_SetWindowPosition")) {
-        return 0;   /* not SDL2.dll's own any more: someone else's hook */
-    }
     for (i = 0; i < 4; ++i) {
         frame_slots[i] = sp_import(module, FRAME_NAMES[i]);
         if (frame_slots[i] == NULL || *frame_slots[i] != (void *)GetProcAddress(sdl, FRAME_NAMES[i])) {
-            return 0;
+            return 0;   /* not SDL2.dll's own any more: someone else's hook */
         }
     }
     if (!sp_frame_calls(SP_FRAME, frame_slots)) {
@@ -794,11 +734,7 @@ __declspec(dllexport) int __cdecl VF1SharpPicture_Startup(void) {
     set_filter = (sp_set_filter_fn)GetProcAddress(sdl, "SDL_SetEventFilter");
     get_filter = (sp_get_filter_fn)GetProcAddress(sdl, "SDL_GetEventFilter");
     logical_size = (sp_logical_size_fn)GetProcAddress(sdl, "SDL_RenderGetLogicalSize");
-    get_size = (sp_get_xy_fn)GetProcAddress(sdl, "SDL_GetWindowSize");
-    get_position = (sp_get_xy_fn)GetProcAddress(sdl, "SDL_GetWindowPosition");
-    window_flags = (sp_window_flags_fn)GetProcAddress(sdl, "SDL_GetWindowFlags");
-    if (wm_info == NULL || set_filter == NULL || get_filter == NULL || logical_size == NULL || get_size == NULL ||
-        get_position == NULL || window_flags == NULL) {
+    if (wm_info == NULL || set_filter == NULL || get_filter == NULL || logical_size == NULL) {
         return 0;
     }
     window = sp_game_window(sdl);
@@ -821,8 +757,6 @@ __declspec(dllexport) int __cdecl VF1SharpPicture_Startup(void) {
     g_render_clear = (sp_renderer_fn)*frame_slots[1];
     g_render_copy = (sp_copy_fn)*frame_slots[2];
     g_render_present = (sp_present_fn)*frame_slots[3];
-    g_set_window_size = (sp_window_xy_fn)*size_slot;
-    g_set_window_position = (sp_window_xy_fn)*position_slot;
     if (!get_filter(&g_next_filter, &g_next_filter_data)) {
         g_next_filter = NULL;
         g_next_filter_data = NULL;
@@ -832,20 +766,8 @@ __declspec(dllexport) int __cdecl VF1SharpPicture_Startup(void) {
     sp_set(frame_slots[1], (void *)sp_render_clear);
     sp_set(frame_slots[2], (void *)sp_render_copy);
     sp_set(frame_slots[3], (void *)sp_render_present);
-    sp_set(size_slot, (void *)sp_set_window_size);
-    sp_set(position_slot, (void *)sp_set_window_position);
     InterlockedExchange(&g_active, 1);
     g_installed = 1;
-    /* A window of the game's own 800x600 (not full screen, not maximized): New Believers' 1024x768, same middle. */
-    if ((window_flags(window) & (0x1u | 0x80u)) == 0) {   /* SDL_WINDOW_FULLSCREEN, SDL_WINDOW_MAXIMIZED */
-        int w = 0, h = 0, x = 0, y = 0;
-        get_size(window, &w, &h);
-        get_position(window, &x, &y);
-        if (w == SP_FRAME_W && h == SP_FRAME_H) {
-            sp_set_window_size(window, w, h);
-            sp_set_window_position(window, x, y);
-        }
-    }
     return 1;
 }
 

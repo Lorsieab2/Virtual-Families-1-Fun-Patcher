@@ -269,11 +269,14 @@ def test_the_effect_numbers_and_the_symptoms_agree_with_the_dll():
 def test_the_upgrades_menu_plays_a_picked_event_after_the_store_closes():
     handler = CPP.split("static bool __fastcall StoreHandleMessage(", 1)[1].split("\n}\n", 1)[0]
     assert handler.index("gCustomPending = 0;") < handler.index("ShowUpgrades();") < handler.index(
-        "PlayCustomEvent(picked);")
+        "PlayCustomEvent(scene, picked);")
     assert 'EnableWindow(GetDlgItem(dlg, ID_UP_CUSTOM), SettingOn(L"CustomEvents", true));' in CPP
     assert "static int CustomEventCost() { return PickAnEventCost(); }" in INC      # free cheats, Prices slider
     assert "MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING" in INC         # at your own risk, Cancel by default
-    assert "ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL" in INC   # the text scrolls
+    # the event itself is the game's own popup (ingame_popup.inc), whose text scrolls; never a window of the DLL's
+    assert "IgRun(scene, gCeTitle, &gCeFirst, person, false, CeAnswer)" in INC
+    assert handler.count("LeaveFullscreen") == 1                          # the Upgrades menu's own windows only
+    assert "DialogBoxIndirectParamW" not in INC.split("// ---- the list on")[0]
 
 
 # ===================================================================== the DLL reads what the patcher wrote

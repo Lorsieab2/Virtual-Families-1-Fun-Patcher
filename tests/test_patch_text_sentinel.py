@@ -47,7 +47,7 @@ PAGES = ["UpgradesTemplate", "CheatsTemplate", "VillagerCheatsTemplate", "FleaMa
          "StoreCheatsTemplate", "HouseTemplate", "PurchasesTemplate", "TimeTemplate", "FamilyTemplate",
          "AppearanceTemplate", "ServicesTemplate", "AchievementsTemplate", "ReviveTemplate", "PickEventTemplate", "StoryTemplate",
          "OwnedUpgradesTemplate",
-         "CustomEventsTemplate", "CustomEventPopupTemplate"]
+         "CustomEventsTemplate"]
 
 
 def test_every_page_template_is_in_the_list():
@@ -82,46 +82,56 @@ extern "C" __declspec(dllexport) void __cdecl T_FleaList() { FleaProc((HWND)0x77
 extern "C" __declspec(dllexport) void __cdecl T_FleaBuy() { BuyItem((HWND)0x77, false); }
 extern "C" __declspec(dllexport) int __cdecl T_FreeRefused() { return FreeCheatsRefused((HWND)0x77); }
 extern "C" __declspec(dllexport) int __cdecl T_MoreCount() { return ME_COUNT; }
-// More Events' event k as MePlay shows it (MeAsk: its popup, choices; MeTell: every outcome's result popup)
+// More Events' event k as MePlay composes it for the game's popup (MeAsk: its page and choices; MeTell: every
+// outcome's result), each handed to the test as a CePopup (through the import the test watches)
+static void T_Hand(CePopup &p) { DialogBoxIndirectParamW(0, 0, 0, 0, (LPARAM)&p); CeComposeFree(p); }
 extern "C" __declspec(dllexport) void __cdecl T_MoreShow(int k, int person) {
     const MeInfo &e = gMoreEvents[k];
     gCeMore = true;
-    MeAsk(e, person);
+    CePopup p;
+    MeAsk(e, person, p);
+    T_Hand(p);
     for (int c = 0; c < e.page->choiceCount; ++c)
-        for (int o = 0; o < e.page->choices[c].outcomeCount; ++o) MeTell(e, e.page->choices[c].outcomes[o], person);
+        for (int o = 0; o < e.page->choices[c].outcomeCount; ++o)
+            if (MeTell(e, e.page->choices[c].outcomes[o], person, p)) T_Hand(p);
     gCeMore = false;
 }
-// More Events 2's mixers as MxPlay shows them, every pool line at least once (MxTripOffer, MxShow and the texts)
+// More Events 2's mixers as MxPlay composes them for the game's popup (MxOfferPage, MxNoEffectPage and MxCompose
+// with the texts), every pool line at least once, each handed to the test as a CePopup
+static void T_Mix(const wchar_t *title, wchar_t *text, int person) {
+    CePopup p;
+    if (MxCompose(p, title, text, person, 0, 0)) T_Hand(p);
+}
 extern "C" __declspec(dllexport) void __cdecl T_MixShow(int person) {
     gCeMore = true;
     const MxLine &nice = gMxTripNice[0];
+    CePopup page;
     for (int p = 0; p < MX_TRIP_PLACES; ++p) {
         const MxPlace &pl = gMxTripPlaces[p];
-        MxTripOffer(p, person);
+        if (MxOfferPage(page, p, person)) T_Hand(page);
         for (int a = 0; a < pl.activityCount; ++a)
-            MxShow(gMxTripTitles[0].text, MxTripStory(p, 0, a, (a + 1) % pl.activityCount, nice), person, 0);
+            T_Mix(gMxTripTitles[0].text, MxTripStory(p, 0, a, (a + 1) % pl.activityCount, nice), person);
     }
     for (int t = 0; t < MX_LEN(gMxTripTitles); ++t)
-        MxShow(gMxTripTitles[t].text, MxTripStory(0, 0, 0, 1, nice), person, 0);
+        T_Mix(gMxTripTitles[t].text, MxTripStory(0, 0, 0, 1, nice), person);
     for (int o = 0; o < MX_LEN(gMxTripOpenings); ++o) {
         for (int c = 0; c < MX_LEN(gMxTripNice); ++c)
-            MxShow(gMxTripTitles[0].text, MxTripStory(0, o, 0, 1, gMxTripNice[c]), person, 0);
+            T_Mix(gMxTripTitles[0].text, MxTripStory(0, o, 0, 1, gMxTripNice[c]), person);
         for (int c = 0; c < MX_LEN(gMxTripBitter); ++c)
-            MxShow(gMxTripTitles[0].text, MxTripStory(0, o, 0, 1, gMxTripBitter[c]), person, 0);
+            T_Mix(gMxTripTitles[0].text, MxTripStory(0, o, 0, 1, gMxTripBitter[c]), person);
     }
-    CeShowPopup(gMixers[MX_TRIP].title, TR_N(L"(no effect)"), person, 0);
+    if (MxNoEffectPage(page, person)) T_Hand(page);
     for (int l = 0; l < MX_LEN(gMxMsLines); ++l)
         for (int o = 0; o < MX_LEN(gMxMsOpenings); ++o)
             for (int r = 0; r < MX_LEN(gMxMsReactions); ++r) {
-                MxShow(gMixers[MX_MILESTONE].title, MxMilestoneText(o, l, r, gMxMsNice[r % MX_LEN(gMxMsNice)]),
-                       person, 0);
-                MxShow(gMixers[MX_MILESTONE].title, MxMilestoneText(o, l, r, gMxMsBitter[r % MX_LEN(gMxMsBitter)]),
-                       person, 0);
+                T_Mix(gMixers[MX_MILESTONE].title, MxMilestoneText(o, l, r, gMxMsNice[r % MX_LEN(gMxMsNice)]), person);
+                T_Mix(gMixers[MX_MILESTONE].title, MxMilestoneText(o, l, r, gMxMsBitter[r % MX_LEN(gMxMsBitter)]),
+                      person);
             }
     for (int s = 0; s < MX_LEN(gMxNewsSubjects); ++s)
         for (int l = 0; l < MX_LEN(gMxNewsLines); ++l)
             for (int g = 0; g < MX_LEN(gMxNewsSignatures); ++g)
-                MxShow(gMixers[MX_NEWS].title, MxNewsText(s, l, g), person, 0);
+                T_Mix(gMixers[MX_NEWS].title, MxNewsText(s, l, g), person);
     gCeMore = false;
 }
 // The mixers' rules on the real code: the places a trip may offer (bit p), and the pool lines that fit a person.

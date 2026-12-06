@@ -40,6 +40,7 @@ PATCHER_FOLDER = "Virtual Families 1 Patcher"                 # the patcher's fo
 CHILDREN_FOLDER = vf1_save.PATCHER_DATA + "\\Children"        # vf1kids.cpp SidecarPath
 REVIVE_FOLDER = vf1_save.PATCHER_DATA + "\\Revive"            # vf1revive.cpp SidecarPath (the same header)
 SKIN_FOLDER = vf1_save.PATCHER_DATA + "\\Skin Tones"         # vf1skin.cpp SidecarPath (the same header)
+EVENT_MAIL_FOLDER = vf1_save.PATCHER_DATA + "\\Event Mail"   # vf1fun event_mail.inc EvMailPaths (bound the same way)
 
 SEX_WORDS = {0: "Male", 1: "Female"}      # bio+4: 0 male, 1 female (VERIFIED)
 
@@ -254,11 +255,36 @@ SKIN_MAX = 400
 _SAME_HEADER = {REVIVE_MAGIC: (REVIVE_ENTRY, REVIVE_MAX), SKIN_MAGIC: (SKIN_ENTRY, SKIN_MAX)}
 
 
+EVENT_MAIL_MAGIC = b"VF1EMAIL"           # vf1fun event_mail.inc (picked e-mails waiting on the computer)
+EVENT_MAIL_HEAD = 36
+EVENT_MAIL_ENTRY = 12
+EVENT_MAIL_MAX = 32
+
+
+def event_mail_key(data: bytes) -> tuple[int, int] | None:
+    """(save hash, save size) of an Event Mail file vf1fun would read (event_mail.inc EvMailDecode: "VF1EMAIL",
+    version 1, the file's size, the save's FNV-1a 64 at +16, the save's size at +32, the count at +28, 12 bytes per
+    e-mail, the checksum at the end)."""
+    import struct
+    if len(data) < EVENT_MAIL_HEAD + 8 or data[:8] != EVENT_MAIL_MAGIC:
+        return None
+    if struct.unpack_from("<I", data, 8)[0] != 1 or struct.unpack_from("<I", data, 12)[0] != len(data):
+        return None
+    count = struct.unpack_from("<I", data, 28)[0]
+    if count > EVENT_MAIL_MAX or len(data) != EVENT_MAIL_HEAD + count * EVENT_MAIL_ENTRY + 8:
+        return None
+    if struct.unpack_from("<Q", data, len(data) - 8)[0] != fnv1a64(data[:-8]):
+        return None
+    return struct.unpack_from("<Q", data, 16)[0], struct.unpack_from("<I", data, 32)[0]
+
+
 def sidecar_key(data: bytes) -> tuple[int, int] | None:
     """(save hash, save size) of a Children, Revive or Skin Tones file that its DLL would accept (all three have the
     same header: tags, version 1, size, the save's FNV-1a 64 hash and size, the entry count at +48, the checksum at
-    the end)."""
+    the end), or of an Event Mail file (event_mail_key: bound to its save the same way)."""
     import struct
+    if data[:8] == EVENT_MAIL_MAGIC:
+        return event_mail_key(data)
     if data[:8] == KIDS_MAGIC:
         return (s.save_hash, s.save_size) if (s := read_children_sidecar(data)) else None
     if len(data) < KIDS_HEADER + 8 or data[:8] not in _SAME_HEADER or data[12:20] != KIDS_TAG:
@@ -291,12 +317,17 @@ def rekey_children_sidecar(data: bytes, saves) -> bytes | None:
     if key is None:
         return None
     save_hash, save_size = key
+    mail = data[:8] == EVENT_MAIL_MAGIC
     for before, after in saves:
         if save_size == len(before) and save_hash == fnv1a64(before):
             if after == before:
                 return None
             out = bytearray(data)
-            struct.pack_into("<QI", out, 24, fnv1a64(after), len(after))
+            if mail:                         # an Event Mail file: the hash at +16, the size at +32
+                struct.pack_into("<Q", out, 16, fnv1a64(after))
+                struct.pack_into("<I", out, 32, len(after))
+            else:
+                struct.pack_into("<QI", out, 24, fnv1a64(after), len(after))
             struct.pack_into("<Q", out, len(out) - 8, fnv1a64(bytes(out[:-8])))
             rekeyed = bytes(out)
             if sidecar_key(rekeyed) != (fnv1a64(after), len(after)):
@@ -306,13 +337,14 @@ def rekey_children_sidecar(data: bytes, saves) -> bytes | None:
 
 
 def children_rekeys(folder: Path, slot: int, saves, prefix: str = vf1_save.SAVE_PREFIX) -> list[tuple[Path, bytes, bytes]]:
-    """(path, bytes now, re-matched bytes) for each of ``slot``'s Children, Revive and Skin Tones files (save numbers
-    N, N+20, N+40: vf1kids, vf1revive and vf1skin also read the N+20 file for save N) that described one of ``saves`` (see
+    """(path, bytes now, re-matched bytes) for each of ``slot``'s Children, Revive, Skin Tones and Event Mail files (save
+    numbers N, N+20, N+40: vf1kids, vf1revive and vf1skin also read the N+20 file for save N) that described one of
+    ``saves`` (see
     rekey_children_sidecar) before a tool rewrote it. Only this slot's files are looked at; nothing is written
     here. ``prefix`` is the save files' name before their number (each file is named after its save)."""
     saves = list(saves)
     out: list[tuple[Path, bytes, bytes]] = []
-    for sub in (CHILDREN_FOLDER, REVIVE_FOLDER, SKIN_FOLDER):
+    for sub in (CHILDREN_FOLDER, REVIVE_FOLDER, SKIN_FOLDER, EVENT_MAIL_FOLDER):
         for number in (slot, slot + 20, slot + 40):
             path = Path(folder) / sub / f"{prefix}{number}.ldw.dat"
             try:

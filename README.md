@@ -116,9 +116,10 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 - **Roll the Dice:** costs $2,000 (VF2's price), and a Popup Event happens right away,
   through the game's own event system.
 - **Pick an Event:** a list of all 71 of the game's Random Events (its Email
-  Events and Popup Events, by their own titles). The picked one happens as soon
-  as the store closes, through the game's own event code, for $2,000 (Roll the
-  Dice's price; free with Free and Guaranteed Cheats). An event that can't
+  Events and Popup Events, by their own titles). The picked one pops up as soon
+  as the Upgrades menu is closed (an Email Event arrives on the computer),
+  through the game's own event code, for $2,000 (Roll the Dice's price; free
+  with Free and Guaranteed Cheats). An event that can't
   happen right now (for example The Little Visitor with no room for another
   child) does not happen and the money is given back: the game's own rules for
   each event still apply, so no event is ever forced. With the Family History
@@ -140,10 +141,10 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   or an upset stomach, a cure, a career promotion, house mess, weeds,
   cleaning). The patcher checks every file at Enable/Disable Patches (the
   row's **Settings...** window lists each event and why one is not used) and
-  compiles the accepted ones into the game. The picked one happens as soon as
-  the store closes, for $2,000 (Pick an Event's price; free with Free and
-  Guaranteed Cheats). Its popups are the patcher's own windows whose text
-  **scrolls**, so long text is never cut. As in the Virtual Villagers patcher,
+  compiles the accepted ones into the game. The picked one pops up as soon as
+  the Upgrades menu is closed, for $2,000 (Pick an Event's price; free with
+  Free and Guaranteed Cheats). Its popups are the game's own event popups whose
+  text **scrolls**, so long text is never cut. As in the Virtual Villagers patcher,
   a custom event happens only when you pick it and is never part of the
   game's random draw, so the game's own events keep exactly their odds. An
   event that lowers health or sets the food to 0 asks "Do this at your own
@@ -182,7 +183,7 @@ Difficulty Sliders and Learning Skills Never Fails (as `--enable-all`);
 Flea Market, Free and Guaranteed Cheats, Learning Skills Never Fails, Skin Tones,
 Sharp Full Screen Picture (4K Filter), Use Unicode Font, Up to 28 Children,
 Every Random Event Can Happen, More Events, Content Filters, Content Notes and
-the eleven Difficulty Sliders: of the 48 settings, 25 are on and 23 off); **Owner's Defaults**
+the eleven Difficulty Sliders: of the 51 settings, 27 are on and 24 off); **Owner's Defaults**
 ticks every setting except Up to 28 Children, Use Unicode Font (Render Unicode
 with In-Game Fonts is ticked instead), Content Filters and Learning Skills Never
 Fails, and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
@@ -372,11 +373,22 @@ Six settings change the base game on their own (plus the optional ones below):
 - **Sharp Full Screen Picture (4K Filter)** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick
   it): the Virtual Villagers Fun Patcher's own filter (an edge-directed 2x step, run twice for 4x when the picture is
   shown at more than twice its size, then a Catmull-Rom fit; no art upscaling) draws the game's 800x600 picture at the
-  window's own size, up to 3840x2160, on its own Direct3D 9Ex device. The window opens at 1024x768 (the Virtual
-  Villagers games' size); black bars (the default) or stretch, chosen in its Settings window (`settings.ini`
-  `[SharpPicture] Fit`). Over 20 ms of GPU time per frame it steps down to 2x for the session. The game is not DPI
-  aware, so above 100% Windows scaling Windows enlarges the finished picture. Its own DLL, `vf1sharp.dll`; the full
-  screen mouse fix (`vf1fsmouse.dll`) asks it where the picture is. **Not live tested yet.**
+  window's own size, up to 3840x2160, on its own Direct3D 9Ex device. It does not size the window itself: with Big
+  Game Window (1024x768) on (the default) it draws in that 1024x768 window; black bars (the default) or stretch,
+  chosen in its Settings window (`settings.ini` `[SharpPicture] Fit`). Over 20 ms of GPU time per frame it steps
+  down to 2x for the session. The game is not DPI aware, so above 100% Windows scaling Windows enlarges the finished
+  picture. Its own DLL, `vf1sharp.dll`; the full screen mouse fix (`vf1fsmouse.dll`) asks it where the picture is.
+  **Not live tested yet.**
+
+- **Big Game Window (1024x768)** (a Main Patch, on by default; needs Fix Vanilla Game Bugs): the game's window opens
+  at 1024x768 (the Virtual Villagers games' size) instead of 800x600, about the same middle, and comes back at
+  1024x768 after full screen, with Sharp Full Screen Picture on or off (the owner, 2026-12-05: "Always big"). The game
+  is not DPI aware, so Windows shows it at 1024x768 times the display scaling. SDL's logical size still fits the
+  800x600 picture to the window, and Fix Vanilla Game Bugs' mouse fix (`vf1fsmouse.dll`) puts the mouse on the right
+  pixel; without that fix installed the companion changes nothing. Its own DLL, `vf1bigwindow.dll` (the window-size
+  part that was in `vf1sharp.dll`): two import entries, `SDL_SetWindowSize` and `SDL_SetWindowPosition`.
+  `tests/test_big_window.py` drives a real window with the game's own `SDL2.dll` and event pump on a private desktop.
+  **Not live tested yet** with the filter off.
 
 - **Render Unicode with In-Game Fonts** (a Main Patch, on by default): the game types, keeps and shows any
   Unicode text with its own fonts. Typing in the game's own name boxes takes every character the keyboard gives
@@ -819,6 +831,7 @@ copies as arguments.
   made by `tools\vf1_skin_masks.py`) and
   `native\build_sharp.bat` builds `build\vf1sharp.dll` (Sharp Full Screen Picture (4K Filter); its shaders are
   compiled with the Windows SDK's `fxc`) and
+  `native\build_bigwindow.bat` builds `build\vf1bigwindow.dll` (Big Game Window (1024x768)) and
   `native\build_gamelog.bat` builds `build\vf1gamelog.dll` (Keep the Game's Own Log) and
   `native\build_stats.bat` builds `build\vf1stats.dll` (Family Statistics) and
   `native\build_text.bat` builds `build\vf1text.dll` (Render Unicode with In-Game Fonts) and

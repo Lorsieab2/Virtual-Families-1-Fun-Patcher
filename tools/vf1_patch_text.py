@@ -56,6 +56,7 @@ DLLS = {
     "vf1winrestore": False,  # Fix Vanilla Game Bugs' frozen-picture fix: a message hook, no text
     "vf1fsmouse": False,     # Fix Vanilla Game Bugs' full screen mouse fix: two import entries, no text
     "vf1sharp": False,       # Sharp Full Screen Picture (4K Filter): draws the game's finished picture, no text
+    "vf1bigwindow": False,   # Big Game Window (1024x768): two import entries (the window's size), no text
     "vf1gender": False,      # Change Sex and Gender Presentation: draws the game's own people, small files only
                              # (vf1fun shows Villager Cheats' Looks area; the log record's words are vf1logs.dll's)
     "vf1origlook": False,    # Original Looks: a small file only (vf1fun shows Reset to original)
@@ -114,6 +115,8 @@ NOT_SHOWN_IN = {
     # and the mixers' slots, filled with marked lines ({name}: the person's name, put in by CeWithName)
     "more_events.inc": {"{family}", "VF1Logs_RandomEvent", "VF1Last_LastOf", "{DESTINATION}", "{SOUVENIR}",
                         " {name}"},
+    # the picked e-mails' file: its folder and its first word (event_mail.inc)
+    "event_mail.inc": {"Virtual Families 1 Patcher Data\\Event Mail", "VF1EMAIL"},
     "more_events_data.inc": {"{he}", "{He}", "{his}", "{His}", "{him}", "{Him}", "{himself}"},
     "features.inc": {"BrokerageAccount", "FoodClub", "HealthPlan", "LuckyRock", "Maid", "Gardener", "PriceMultiplier",
                      "FoodClubLastDelivery", "SameSexMarriage", "RerollMarriageCandidates", "NextPregnancy",

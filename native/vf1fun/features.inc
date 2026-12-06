@@ -128,6 +128,9 @@ static void HelpersAfterLoad();
 static void OutfitsAfterLoad(void *state, int slot);  // outfits.inc (Fix Vanilla Game Bugs)
 static void OutfitsAfterSave(void *state, int slot);
 static void OutfitsReset();
+static void EventMailAfterLoad(void *state, int slot);  // event_mail.inc (picked e-mails on the computer)
+static void EventMailAfterSave(void *state, int slot);
+static void EventMailReset();
 
 typedef bool (__thiscall *SlotFn)(void *state, int slot);
 static SlotFn OriginalGameStateLoad, OriginalGameStateSave;
@@ -152,6 +155,7 @@ static bool __fastcall GameStateLoad(void *state, void *, int slot) {
         ApplyVillageEffects();
         HelpersAfterLoad();
         OutfitsAfterLoad(state, slot);
+        EventMailAfterLoad(state, slot);
     }
     return ok;
 }
@@ -169,6 +173,7 @@ static bool __fastcall GameStateSave(void *state, void *, int slot) {
     if (ok && slot >= 1 && slot <= 5) {
         SaveVillageState(slot);
         OutfitsAfterSave(state, slot);
+        EventMailAfterSave(state, slot);
         if (TextFlushNames) TextFlushNames();   // a name stored just before the save is in its Names file too
     }
     return ok;
@@ -184,6 +189,7 @@ static void __fastcall GameStateInitWrapper(void *state, void *) {
     gVillage.priceMultiplier = 1;
     gAdoptionMode = 0;
     ApplyVillageEffects();
+    EventMailReset();
     OutfitsReset();
     GameStateInit(state);
 }

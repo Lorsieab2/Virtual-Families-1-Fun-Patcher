@@ -203,9 +203,25 @@
       ]
     },
     {
+      "id": "BigGameWindow",
+      "label": "Big Game Window (1024x768)",
+      "description": "The game's window opens at 1024x768 (the same size as the Virtual Villagers games' windows) instead of 800x600, about the same middle of the screen, and comes back at 1024x768 after full screen, whether Sharp Full Screen Picture (4K Filter) is on or off. The game is not made aware of Windows display scaling, so above 100% Windows enlarges the window by its scaling too. The picture keeps its shape and fills the window: with Sharp Full Screen Picture off the game stretches it as it does in full screen (a little blocky); with it on it is drawn sharp. Full screen is unchanged, and any other size you give the window (dragging its edge, maximizing it) is kept. **Needs Fix Vanilla Game Bugs** (its mouse fix puts the mouse on the right spot in a window bigger than the game's 800x600 picture; without it the window stays 800x600). **Not yet seen in a running game with Sharp Full Screen Picture off** (checked with the game's own event pump and its own SDL2.dll). Game files, art and saves are untouched. On by default. Installs its own small DLL, vf1bigwindow.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
+      "default": true,
+      "category": "main",
+      "requires": [
+        "FixVanillaGameBugs"
+      ],
+      "files": [
+        {
+          "source": "vf1bigwindow.dll",
+          "target": "Virtual Families 1 Patcher Files/vf1bigwindow.dll"
+        }
+      ]
+    },
+    {
       "id": "SharpPicture",
       "label": "Sharp Full Screen Picture (4K Filter)",
-      "description": "Draws the game's picture sharp at your screen's own size -- up to 4K (3840x2160) -- with a filter made for these games (the Virtual Villagers Fun Patcher's own; not an AI upscale, and no art is replaced): edges and text come out smooth and crisp instead of blocky or blurred. The game's window opens at 1024x768 (the same size as the Virtual Villagers games' windows) instead of 800x600, and full screen uses the whole screen. The picture keeps its shape with black bars at the sides (a click on a bar does nothing), or fills the whole screen if you choose stretch in this patch's Settings window. When the picture is shown at more than twice its size the filter runs twice (4x); when the computer's graphics cannot keep up, it switches to the lighter 2x by itself. With Windows display scaling above 100%, Windows itself enlarges the finished picture a little (the game is not made aware of the scaling), so it is sharpest at 100%. **Needs Fix Vanilla Game Bugs** (its mouse fix puts the mouse on the right spot of the sharp picture). **If the graphics card cannot run it, the game draws its picture as before.** **Not yet seen in a running game** (checked with the game's own drawing code and its own SDL2.dll). Game files, art and saves are untouched. Off by default; Select All Patches and Owner's Defaults tick it. Installs its own small DLL, vf1sharp.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
+      "description": "Draws the game's picture sharp at your screen's own size -- up to 4K (3840x2160) -- with a filter made for these games (the Virtual Villagers Fun Patcher's own; not an AI upscale, and no art is replaced): edges and text come out smooth and crisp instead of blocky or blurred. With Big Game Window (1024x768) on (the default) it draws in that 1024x768 window; full screen uses the whole screen. The picture keeps its shape with black bars at the sides (a click on a bar does nothing), or fills the whole screen if you choose stretch in this patch's Settings window. When the picture is shown at more than twice its size the filter runs twice (4x); when the computer's graphics cannot keep up, it switches to the lighter 2x by itself. With Windows display scaling above 100%, Windows itself enlarges the finished picture a little (the game is not made aware of the scaling), so it is sharpest at 100%. **Needs Fix Vanilla Game Bugs** (its mouse fix puts the mouse on the right spot of the sharp picture). **If the graphics card cannot run it, the game draws its picture as before.** **Not yet seen in a running game** (checked with the game's own drawing code and its own SDL2.dll). Game files, art and saves are untouched. Off by default; Select All Patches and Owner's Defaults tick it. Installs its own small DLL, vf1sharp.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
       "default": false,
       "category": "main",
       "requires": [
@@ -549,7 +565,10 @@
     {
       "id": "PickAnEvent",
       "label": "Pick an Event",
-      "description": "On the Upgrades menu: pick any of the game's 71 Random Events (its Email Events and Popup Events, by the game's own titles, as the Family History log names them) and it happens as soon as the store closes, through the game's own event code, for $2,000, Roll the Dice's price. Free with Free and Guaranteed Cheats. An event that can't happen right now (for example The Little Visitor with no room for another child) does not happen, and the money is given back; no event is ever forced past the game's own rules for it. Written to the Family History log as a \"Pick an Event\" record when the Family History Log is on.",
+      "requires": [
+        "RenderUnicodeInGameFonts"
+      ],
+      "description": "On the Upgrades menu: pick any of the game's 71 Random Events (its Email Events and Popup Events, by the game's own titles, as the Family History log names them) and it happens through the game's own event code, for $2,000, Roll the Dice's price: a Popup Event pops up as soon as the Upgrades menu is closed, an Email Event arrives on the computer and is read when you drop a family member on the computer, as the game's own event e-mails are. Free with Free and Guaranteed Cheats. An event that can't happen right now (for example The Little Visitor with no room for another child) does not happen, and the money is given back; no event is ever forced past the game's own rules for it. Written to the Family History log as a \"Pick an Event\" record when the Family History Log is on.",
       "default": true,
       "category": "optional"
     },
@@ -563,13 +582,19 @@
     {
       "id": "CustomEvents",
       "label": "Custom Events",
-      "description": "On the Upgrades menu: Custom Events... plays an event you wrote yourself, in a plain text file in the patcher's Custom Events folder (beside How to Use.txt; the example file there, which is off, shows how). An event has a title, its text, up to 4 choices, random outcomes, and pages that branch, with effects the game's own Random Events already have: money, food, happiness, health, energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning. The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why. The picked event happens as soon as the store closes, for $2,000, Pick an Event's price (free with Free and Guaranteed Cheats). Its popups' text scrolls, so long text is never cut. A custom event happens only when you pick it: the game's own Random Events keep exactly their odds. An event that lowers health or sets the food to 0 asks \"Do this at your own risk?\" first, and health never goes below 1. Not yet tested in a running game.",
+      "requires": [
+        "RenderUnicodeInGameFonts"
+      ],
+      "description": "On the Upgrades menu: Custom Events... plays an event you wrote yourself, in a plain text file in the patcher's Custom Events folder (beside How to Use.txt; the example file there, which is off, shows how). An event has a title, its text, up to 4 choices, random outcomes, and pages that branch, with effects the game's own Random Events already have: money, food, happiness, health, energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning. The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why. The picked event pops up as soon as the Upgrades menu is closed, for $2,000, Pick an Event's price (free with Free and Guaranteed Cheats). Its popups' text scrolls, so long text is never cut. A custom event happens only when you pick it: the game's own Random Events keep exactly their odds. An event that lowers health or sets the food to 0 asks \"Do this at your own risk?\" first, and health never goes below 1. Not yet tested in a running game.",
       "default": true,
       "category": "optional"
     },
     {
       "id": "MoreEvents",
       "label": "More Events",
+      "requires": [
+        "RenderUnicodeInGameFonts"
+      ],
       "description": "Adds the owner's 68 new Random Events to Virtual Families 1 (29 Email Events, letters in the inbox, and 39 Popup Events), such as The Ice Cream Truck, Pancake Sunday and Lost Tooth. Three of them, The Family Trip, Milestone and Good News From School / Work, are put together from the owner's lines each time; a family trip costs $100 to $500 by the place and is offered only when the family can pay for it. Their effects are kinds the game's own events have: money, food, happiness, energy, a mild sickness, a career promotion, a collectible, a tray item, weeds, a tidier house, the family watching TV or running to the yard. Each natural Random Event has a 30% chance (50% in Owner's Defaults; 0 to 100% in steps of 5 with the slider in its Settings... window) to be one of these instead, of the same kind; events you pick are never replaced; the game's own events keep their odds among themselves, and the Event Frequency slider changes how often both come. Each needs the right family member (an adult, a child, a teen) and some need a TV, the night or two people at home; with Every Random Event Can Happen on, only TV Night's TV is still needed. Pick an Event lists them, the Family History log writes them, the Content Filters apply, and their text scrolls, never cut. Off by default; Owner's Defaults and Select All tick it. Not yet tested in a running game.",
       "default": false,
       "category": "optional"

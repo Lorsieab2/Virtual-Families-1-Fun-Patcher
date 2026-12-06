@@ -861,7 +861,10 @@ static void __fastcall BoxDrawHook(TextControl *c, void *) {
             starts[count] = at;
         }
         copy[0] = 0;
-        if (starts && TC_B(c, 0x25)) {                // typed into: the end that fits
+        // typed into: the box has the caret AND its text is no longer what it opened with. The Details screen gives
+        // its box the caret when it makes it (0x44A6E9), so the caret alone is not typing: a long name reopened, or
+        // stepped to with the arrows, is shown from its start (live v1.13: "Pennella wwwwwwwww" showed its end).
+        if (starts && TC_B(c, 0x25) && !StillAsOpened(c)) {   // the end that fits
             for (int k = count - 1; k >= 0; --k) {
                 char *tail = (char *)shown + starts[k];
                 if (!BoxFits(c, font, tail)) break;

@@ -217,7 +217,8 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
                                                 "more_events_data.inc", "owned_upgrades.inc"), lit
     # More Events' table and its pronouns are translated where they are shown (more_events.inc, custom_events.inc)
     more, engine = source("more_events.inc"), source("custom_events.inc")
-    assert "if (gCeMore) { title = Tr(title); text = Tr(text); }" in engine
+    assert "title = Tr(title);" in engine and "if (text && text[0]) text = Tr(text);" in engine
+    assert "if (before && before[0]) before = Tr(before);" in engine
     assert "CeWithName(Tr(page->choices[k].label), person)" in engine
     assert "Tr(female ? w->female : w->male)" in more and "gMeWords" in more and "Tr(MeTitle(k))" in more
     # Story / Cheat Upgrades' reasons and risks are translated where they are made (TR, not a TR_N table)
@@ -232,7 +233,8 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
     assert owned.count("TR_N(L\"") - owned.count("t.Item(") - owned.count("t.Begin(") <= 6
     cpp = source("vf1fun.cpp")
     assert "title = Tr(title);" in cpp and "text = Tr(text);" in cpp
-    assert cpp.count("MessageBoxW(owner, Tr(text), TR(L\"Virtual Families 1 Fun Patcher\")") == 2
+    # Message, Confirm and ConfirmRisky (Yes / No with No the default) translate the text they are given
+    assert cpp.count("MessageBoxW(owner, Tr(text), TR(L\"Virtual Families 1 Fun Patcher\")") == 3
 
 
 def test_the_runtime_has_what_vf1fun_and_vf1logs_ask_for():

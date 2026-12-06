@@ -341,6 +341,20 @@ def test_a_spouse_typed_as_one_word_gets_a_random_one_at_the_wedding(built):
     assert w.name(1).startswith("Bob ") and w.name(1)[4:] in ln.POOL and w.tree_names()[1] == w.name(1)
 
 
+def test_a_name_ending_in_a_space_gets_its_last_name_after_one_space(built):
+    """Live v1.13 ("Brunolo  Milano" in the repair list): a stored name can end in a space; the last name goes after
+    ONE space, and the fit is measured without the trailing space."""
+    w = world(built)
+    w.start_family(0, "Ann Hopkins", 1, 26)
+    w.set_villager(1, "Bob ", 0, years=27, head=7, body=8)
+    w.marry_button(0, 1)
+    assert w.name(1).startswith("Bob ") and w.name(1)[4:] in ln.POOL and "  " not in w.name(1)
+    w = family(built)
+    assert born(w, names=("Cid ",)) == ["Cid Hunter"]
+    w = family(built, father="Bob Featherstoneh")
+    assert born(w, names=("Cid ",)) == ["Cid Featherstoneh"], "18 bytes once the trailing space is trimmed: fits"
+
+
 # The owner, 2026-12-03: an adopted child takes the family's last name, as a baby of the current couple would.
 def test_the_little_visitor_takes_the_familys_last_name(built):
     w = family(built)

@@ -2,13 +2,17 @@
 // The Virtual Villagers patcher's "More Island Events" for Virtual Families: the owner's 68 new Random Events for
 // this game (patcher/vf1_more_events.py, the approved drafts word for word; more_events_data.inc is written from it):
 // 65 written events and More Events 2's three mixers, whose text is put together each time (MxPlay, below).
-// They are Custom Events' events (custom_events.inc): the same structures, popups (their text scrolls: nothing is
-// ever cut), outcomes, effects, Content Filters and Content Notes, and this DLL's own random numbers (CeRandom).
+// They are Custom Events' events (custom_events.inc): the same structures, outcomes, effects, Content Filters and
+// Content Notes, and this DLL's own random numbers (CeRandom). They show in the GAME'S OWN Random Event popup, in its
+// own fonts and art (ingame_popup.inc; an Email Event in the game's e-mail look): their text scrolls, nothing is ever
+// cut. An Email Event comes only when a family member is dropped on the computer: a natural one replaces the game's
+// own e-mail there, a picked one waits on the computer until then (event_mail.inc).
 //
 // WHEN THEY COME (the owner's rule, Q2 of the draft; the Virtual Villagers patcher's story_collection.inc): the two
 // places the game delivers a natural Random Event call this DLL instead of the game's own fire --
 //   0x445353 `call FireEvent 0x41B360`      (the island-event check's Popup Event, UpdateScene)
-//   0x44507D `call FireEmailEvent 0x41B3A0` (the queued event e-mail being opened)
+//   0x44507D `call FireEmailEvent 0x41B3A0` (the queued event e-mail being opened; event_mail.inc's call, which
+//                                             opens a waiting picked e-mail first)
 // -- and there the roll against the replacement chance (gMeReplacePercent in 100: settings.ini [MoreEvents]
 // ReplacePercent, 0..100 from the slider in More Events' Settings... window, ME_REPLACE_DEFAULT 30 when missing;
 // Owner's Defaults 50): on a pass one of
@@ -322,29 +326,19 @@ static int MeRollOutcome(const MeInfo &e, int c) {
 
 typedef void (__cdecl *MeLogFn)(int email, const char *title, int choice);   // vf1logs.dll's VF1Logs_RandomEvent
 
-// The event, with its person: its page (with the Content Notes line when notes are on), the choice, the outcome, its
-// effects and its result, then its Family History record.
-// The event's popup (its text, after its Content Notes line when Notes are on, and its choices): the choice picked.
-// Its words are translated where they are shown (CeShowPopup: the title, the text and every label, each by its own
-// key); a noted text is the translated note and the translated text, put together here.
-static int MeAsk(const MeInfo &e, int person) {
-    wchar_t *noted = 0;
-    if (e.note && GetPrivateProfileIntW(L"ContentFilters", L"Notes", 0, SettingsPath) == 1) {
-        const wchar_t *note = Tr(e.note), *text = Tr(e.page->text);
-        size_t n = wcslen(note) + wcslen(text) + 3;
-        noted = (wchar_t *)malloc(n * sizeof(wchar_t));
-        if (noted) swprintf(noted, n, L"%ls\n\n%ls", note, text);
-    }
-    CePage shown = *e.page;
-    if (noted) shown.text = noted;
-    int pick = CeShowPopup(e.title, shown.text, person, &shown);
-    free(noted);
-    return pick < 0 || pick >= e.page->choiceCount ? 0 : pick;
+// The event's page as shown (its text, after its Content Notes line when Notes are on, and its choices). Its words
+// are translated where they are composed (CeCompose: the title, the note, the text and every label, each by its own
+// key).
+static void MeAsk(const MeInfo &e, int person, CePopup &p) {
+    bool notes = e.note && GetPrivateProfileIntW(L"ContentFilters", L"Notes", 0, SettingsPath) == 1;
+    CeCompose(p, e.title, notes ? e.note : 0, e.page->text, person, e.page);
 }
 
-// An outcome's result popup (translated in CeShowPopup), when it has one.
-static void MeTell(const MeInfo &e, const CeOutcome &out, int person) {
-    if (out.result[0]) CeShowPopup(e.title, out.result, person, 0);
+// An outcome's result (translated in CeCompose), when it has one.
+static bool MeTell(const MeInfo &e, const CeOutcome &out, int person, CePopup &p) {
+    if (!out.result[0]) return false;
+    CeCompose(p, e.title, 0, out.result, person, 0);
+    return true;
 }
 
 // Its Family History record: its kind, its English title and the choice (-1: an event with no choices).
@@ -357,23 +351,57 @@ static void MeLog(int kind, const wchar_t *english, int choice) {
     }
 }
 
-static void MxPlay(int m, int person);
+static bool MxPlay(int m, int person, void *scene);
 
-static void MePlay(int k, int person) {
-    if (MeIsMixer(k)) { MxPlay(k - ME_COUNT, person); return; }
-    const MeInfo &e = gMoreEvents[k];
-    LeaveFullscreen windowed;   // its popups are this DLL's own windows
-    gCeMore = true;
-    int pick = MeAsk(e, person);
-    const CeChoice &c = e.page->choices[pick];
+static IgContent gMeFirst, gMeHint;
+static char gMeTitle[IG_TITLE_BYTES];
+static struct { int k, person, pick; } gMePlay;
+
+// The answer: its outcome (among those its filters and If: leave), its effects, then its result in the same popup.
+static bool MeAnswer(int pick, IgContent *next) {
+    const MeInfo &e = gMoreEvents[gMePlay.k];
+    if (pick < 0 || pick >= e.page->choiceCount) pick = 0;
+    gMePlay.pick = pick;
     int o = MeRollOutcome(e, pick);
-    if (o >= 0) {
-        const CeOutcome &out = c.outcomes[o];
-        for (int x = 0; x < out.effectCount; ++x) CeApply(out.effects[x], person);
-        MeTell(e, out, person);
-    }
+    if (o < 0) return false;
+    const CeOutcome &out = e.page->choices[pick].outcomes[o];
+    for (int x = 0; x < out.effectCount; ++x) CeApply(out.effects[x], gMePlay.person);
+    CePopup p;
+    if (!MeTell(e, out, gMePlay.person, p)) return false;
+    CeContent(p, next);
+    CeComposeFree(p);
+    return true;
+}
+
+// The event, with its person, in the game's own popup over the scene (the e-mail look for an Email Event): its page,
+// the choice, the outcome, its effects and its result, then its Family History record. False when the popup could
+// not be shown (nothing happened).
+static bool MePlay(int k, int person, void *scene) {
+    if (MeIsMixer(k)) return MxPlay(k - ME_COUNT, person, scene);
+    const MeInfo &e = gMoreEvents[k];
+    gCeMore = true;
+    gMePlay.k = k;
+    gMePlay.person = person;
+    gMePlay.pick = 0;
+    CePopup p;
+    IgHintsBegin();                                 // the panel holds the question and every result
+    for (int c = 0; c < e.page->choiceCount; ++c)
+        for (int o = 0; o < e.page->choices[c].outcomeCount; ++o) {
+            if (!MeTell(e, e.page->choices[c].outcomes[o], person, p)) continue;
+            CeContent(p, &gMeHint);
+            CeComposeFree(p);
+            IgHintAdd(gMeHint);
+        }
+    MeAsk(e, person, p);
+    CeContent(p, &gMeFirst);
+    IgBytes(p.title, gMeTitle, IG_TITLE_BYTES);
+    CeComposeFree(p);
+    IgHintAdd(gMeFirst);
+    bool shown = IgRun(scene, gMeTitle, &gMeFirst, person, e.kind == ME_EMAIL, MeAnswer);
     gCeMore = false;
-    MeLog(e.kind, e.title, c.label[0] ? pick : -1);
+    if (!shown) return false;
+    MeLog(e.kind, e.title, e.page->choices[gMePlay.pick].label[0] ? gMePlay.pick : -1);
+    return true;
 }
 
 // ---- More Events 2's mixers (the draft's Part B: The Family Trip, Milestone, Good News From School / Work)
@@ -520,18 +548,30 @@ static wchar_t *MxNewsText(int subject, int line, int signature) {
     return s;
 }
 
-// A mixer's popup: its title and text with the person's names; its choices when `page` has them (the pick, or -1).
-static int MxShow(const wchar_t *title, wchar_t *text, int person, const CePage *page) {
-    if (!text) return -1;
-    wchar_t *named = CeWithName(Tr(title), person);
-    int pick = CeShowPopup(named ? named : title, text, person, page);
-    free(named);
+// ---- the mixers' popups: the game's own popup (ingame_popup.inc), as an event's
+// A mixer's page as composed (CePopup: wide, translated, with the person's names; CeComposeFree frees it): `title`
+// (an English key, translated here), `text` (already put together and translated; freed here) and its answers
+// (already translated), if any.
+static bool MxCompose(CePopup &p, const wchar_t *title, wchar_t *text, int person, const wchar_t *const *labels,
+                      int n) {
+    memset(&p, 0, sizeof p);
+    if (!text) return false;
+    p.owned[0] = CeWithName(text, person);
     free(text);
-    return pick;
+    p.owned[1] = CeWithName(Tr(title), person);
+    p.text = p.owned[0] ? p.owned[0] : L"";
+    p.title = p.owned[1] ? p.owned[1] : Tr(title);
+    for (int k = 0; k < n && k < 2; ++k) {
+        p.owned[2 + k] = CeWithName(labels[k], person);
+        p.labels[k] = p.owned[2 + k] ? p.owned[2 + k] : labels[k];
+    }
+    return true;
 }
 
-// The trip's offer: the place, "Go on the Trip ($X)" or "Maybe Next Year" (0: go; anything else: not now).
-static int MxTripOffer(int place, int person) {
+static wchar_t *MxCopy(const wchar_t *s);
+
+// The trip's offer: the place, "Go on the Trip ($X)" or "Maybe Next Year".
+static bool MxOfferPage(CePopup &p, int place, int person) {
     const MxPlace &pl = gMxTripPlaces[place];
     const wchar_t *where = Tr(pl.name);
     size_t n = wcslen(TR(L"The family is thinking about a getaway: %ls.")) + wcslen(where) + 1;
@@ -539,9 +579,66 @@ static int MxTripOffer(int place, int person) {
     if (text) swprintf(text, n, TR(L"The family is thinking about a getaway: %ls."), where);
     wchar_t go[160];
     swprintf(go, 160, TR(L"Go on the Trip ($%d)"), pl.cost);
-    CeChoice choices[2] = { { go, 1, 0 }, { (wchar_t *)TR_N(L"Maybe Next Year"), 1, 0 } };
-    CePage page = { text, 2, choices };
-    return MxShow(gMixers[MX_TRIP].title, text, person, &page);
+    const wchar_t *labels[2] = { go, TR(L"Maybe Next Year") };
+    return MxCompose(p, gMixers[MX_TRIP].title, text, person, labels, 2);
+}
+
+// Maybe Next Year's page: "(no effect)".
+static bool MxNoEffectPage(CePopup &p, int person) {
+    return MxCompose(p, gMixers[MX_TRIP].title, MxCopy(TR(L"(no effect)")), person, 0, 0);
+}
+
+static IgContent gMxFirst, gMxHint;
+static char gMxTitle[IG_TITLE_BYTES];
+static struct { int person; bool go; } gMxTrip;
+
+// A composed page as the popup shows it (the game's bytes); its title to gMxTitle when `title`.
+static void MxContent(const CePopup &p, IgContent *out, bool title) {
+    IgBytes(p.text, out->text, IG_TEXT_BYTES);
+    out->choices = 0;
+    out->okAnswers = false;
+    for (int k = 0; k < 4 && p.labels[k]; ++k) IgBytes(p.labels[k], out->labels[out->choices++], IG_LABEL_BYTES);
+    if (title) IgBytes(p.title, gMxTitle, IG_TITLE_BYTES);
+}
+
+static bool MxNoAnswer(int, IgContent *) { return false; }
+
+// A mixer's popup: its title and text (freed here) with the person's names, OK to close. False when not shown.
+static bool MxShow(void *scene, const wchar_t *title, wchar_t *text, int person, bool email) {
+    CePopup p;
+    if (!MxCompose(p, title, text, person, 0, 0)) return false;
+    MxContent(p, &gMxFirst, true);
+    CeComposeFree(p);
+    IgHintsBegin();
+    IgHintAdd(gMxFirst);
+    return IgRun(scene, gMxTitle, &gMxFirst, person, email, MxNoAnswer);
+}
+
+// Maybe Next Year: "(no effect)" in the same popup. Go on the Trip: the popup closes; the trip's story follows in its
+// own popup, under the trip's own title (MxTrip).
+static bool MxTripAnswer(int pick, IgContent *next) {
+    gMxTrip.go = pick == 0;
+    if (gMxTrip.go) return false;
+    memcpy(next, &gMxHint, sizeof gMxHint);
+    return true;
+}
+
+// The trip's offer in the game's popup (-1: not shown; 0: go; 1: not now).
+static int MxTripOffer(void *scene, int place, int person) {
+    CePopup p;
+    if (!MxOfferPage(p, place, person)) return -1;
+    MxContent(p, &gMxFirst, true);
+    CeComposeFree(p);
+    if (!MxNoEffectPage(p, person)) return -1;
+    MxContent(p, &gMxHint, false);
+    CeComposeFree(p);
+    IgHintsBegin();                                 // the panel holds the offer and its "(no effect)"
+    IgHintAdd(gMxFirst);
+    IgHintAdd(gMxHint);
+    gMxTrip.person = person;
+    gMxTrip.go = false;
+    if (!IgRun(scene, gMxTitle, &gMxFirst, person, false, MxTripAnswer)) return -1;
+    return gMxTrip.go ? 0 : 1;
 }
 
 static CeEffect MxEffect(int code, int a, int b, int target) {
@@ -550,13 +647,11 @@ static CeEffect MxEffect(int code, int a, int b, int target) {
 }
 
 // The Family Trip: the offer, then (when the family goes) the price, the story, happiness and tiredness for all.
-static int MxTrip(int person) {
+static int MxTrip(int person, void *scene) {
     int place = MxPickPlace(person);
     if (place < 0) return -1;
-    if (MxTripOffer(place, person) != 0) {
-        CeShowPopup(gMixers[MX_TRIP].title, TR_N(L"(no effect)"), person, 0);   // Maybe Next Year
-        return 1;
-    }
+    int offer = MxTripOffer(scene, place, person);
+    if (offer != 0) return offer;                   // not shown (-1), or Maybe Next Year (1)
     const MxPlace &pl = gMxTripPlaces[place];
     CeApply(MxEffect(CE_MONEY, -pl.cost, -pl.cost, CE_TARGET_PERSON), person);
     int acts[8], n = 0;
@@ -566,22 +661,23 @@ static int MxTrip(int person) {
     int title = MxPick(gMxTripTitles, MX_LEN(gMxTripTitles), -1);
     int opening = MxPick(gMxTripOpenings, MX_LEN(gMxTripOpenings), person);
     const MxLine &closing = MxClosing(gMxTripNice, MX_LEN(gMxTripNice), gMxTripBitter, MX_LEN(gMxTripBitter), person);
-    MxShow(gMxTripTitles[title < 0 ? 0 : title].text,
-           MxTripStory(place, opening < 0 ? 0 : opening, acts[first], acts[second], closing), person, 0);
+    MxShow(scene, gMxTripTitles[title < 0 ? 0 : title].text,
+           MxTripStory(place, opening < 0 ? 0 : opening, acts[first], acts[second], closing), person, false);
     CeApply(MxEffect(CE_HAPPINESS, MX_TRIP_HAPPINESS, 0, CE_TARGET_EVERYONE), person);
     CeApply(MxEffect(CE_ENERGY, MX_TRIP_ENERGY, 0, CE_TARGET_EVERYONE), person);
     return 0;
 }
 
 // Milestone: a milestone that fits the person; happiness for the person and for everyone.
-static bool MxMilestone(int person) {
+static bool MxMilestone(int person, void *scene) {
     int line = MxPick(gMxMsLines, MX_LEN(gMxMsLines), person);
     if (line < 0) return false;
     int opening = MxPick(gMxMsOpenings, MX_LEN(gMxMsOpenings), -1);
     int reaction = MxPick(gMxMsReactions, MX_LEN(gMxMsReactions), -1);
     const MxLine &closing = MxClosing(gMxMsNice, MX_LEN(gMxMsNice), gMxMsBitter, MX_LEN(gMxMsBitter), person);
-    MxShow(gMixers[MX_MILESTONE].title,
-           MxMilestoneText(opening < 0 ? 0 : opening, line, reaction < 0 ? 0 : reaction, closing), person, 0);
+    if (!MxShow(scene, gMixers[MX_MILESTONE].title,
+                MxMilestoneText(opening < 0 ? 0 : opening, line, reaction < 0 ? 0 : reaction, closing), person, false))
+        return false;
     CeApply(MxEffect(CE_HAPPINESS, MX_MILESTONE_PERSON, 0, CE_TARGET_PERSON), person);
     CeApply(MxEffect(CE_HAPPINESS, MX_MILESTONE_EVERYONE, 0, CE_TARGET_EVERYONE), person);
     return true;
@@ -595,15 +691,18 @@ static int MxPickSignature(int work) {
     return k ? fit[CeRandom((unsigned)k)] : 0;
 }
 
-// Good News From School / Work: school news for a child or teen, work news for an adult. "got a raise" also promotes
-// the person 1 time in MX_PROMOTE_ONE_IN (only someone with a career: CeApply's CE_PROMOTE).
-static bool MxNews(int person) {
+// Good News From School / Work (an Email Event: the game's e-mail look): school news for a child or teen, work news
+// for an adult. "got a raise" also promotes the person 1 time in MX_PROMOTE_ONE_IN (only someone with a career:
+// CeApply's CE_PROMOTE).
+static bool MxNews(int person, void *scene) {
     int line = MxPick(gMxNewsLines, MX_LEN(gMxNewsLines), person);
     if (line < 0) return false;
     const MxLine &news = gMxNewsLines[line];
     int subject = MxPick(gMxNewsSubjects, MX_LEN(gMxNewsSubjects), -1);
-    MxShow(gMixers[MX_NEWS].title,
-           MxNewsText(subject < 0 ? 0 : subject, line, MxPickSignature(news.flags & MX_FLAG_WORK)), person, 0);
+    if (!MxShow(scene, gMixers[MX_NEWS].title,
+                MxNewsText(subject < 0 ? 0 : subject, line, MxPickSignature(news.flags & MX_FLAG_WORK)), person,
+                gMixers[MX_NEWS].kind == ME_EMAIL))
+        return false;
     if (news.flags & MX_FLAG_WORK) {
         CeApply(MxEffect(CE_HAPPINESS, MX_WORK_HAPPINESS, 0, CE_TARGET_PERSON), person);
         CeApply(MxEffect(CE_MONEY, MX_WORK_MONEY_LOW, MX_WORK_MONEY_HIGH, CE_TARGET_PERSON), person);
@@ -615,16 +714,17 @@ static bool MxNews(int person) {
     return true;
 }
 
-static void MxPlay(int m, int person) {
-    LeaveFullscreen windowed;   // its popups are this DLL's own windows
+// A mixer, in the game's own popup. False when its popup could not be shown (nothing happened).
+static bool MxPlay(int m, int person, void *scene) {
     gCeMore = true;
     int choice = -1;            // the Family History record's choice: the trip's (0 go, 1 not now)
     bool shown;
-    if (m == MX_TRIP) { choice = MxTrip(person); shown = choice >= 0; }
-    else if (m == MX_MILESTONE) shown = MxMilestone(person);
-    else shown = MxNews(person);
+    if (m == MX_TRIP) { choice = MxTrip(person, scene); shown = choice >= 0; }
+    else if (m == MX_MILESTONE) shown = MxMilestone(person, scene);
+    else shown = MxNews(person, scene);
     gCeMore = false;
     if (shown) MeLog(gMixers[m].kind, gMixers[m].title, choice);
+    return shown;
 }
 
 // ---- the natural events
@@ -638,7 +738,7 @@ static void MeCountEvent() {
 // The replacement chance in 100 (InstallMoreEvents reads it): 0 never replaces, 100 always tries.
 static unsigned gMeReplacePercent = ME_REPLACE_DEFAULT;
 
-static bool MeReplaceNatural(int kind) {
+static bool MeReplaceNatural(int kind, void *scene) {
     if (!gMoreEventsOn) return false;
     if (CeRandom(100) >= gMeReplacePercent) return false;
     int can[ME_COUNT + MX_COUNT], who[ME_COUNT + MX_COUNT], n = 0;
@@ -649,17 +749,17 @@ static bool MeReplaceNatural(int kind) {
     }
     if (!n) return false;                       // none can happen now: the game's own event comes
     int pick = (int)CeRandom((unsigned)n);
+    if (!IgCanShow(scene, who[pick])) return false;   // the popup cannot be shown: the game's own event comes
     MeCountEvent();
-    MePlay(can[pick], who[pick]);
-    return true;
+    return MePlay(can[pick], who[pick], scene);
 }
 
 static bool __fastcall MeNaturalPopup(void *events, void *, void *scene) {
-    if (MeReplaceNatural(ME_POPUP)) return true;
+    if (MeReplaceNatural(ME_POPUP, scene)) return true;
     return FireEvent(events, scene);
 }
 static bool __fastcall MeNaturalEmail(void *events, void *, void *scene) {
-    if (MeReplaceNatural(ME_EMAIL)) return true;
+    if (MeReplaceNatural(ME_EMAIL, scene)) return true;
     return FireEmailEvent(events, scene);
 }
 
@@ -668,22 +768,50 @@ static void MeLabel(int k, wchar_t *out, int cap) {
     swprintf(out, cap, L"%ls: %ls", MeKind(k) == ME_EMAIL ? TR(L"Email Event") : TR(L"Popup Event"), Tr(MeTitle(k)));
 }
 
+static void MeGiveBack(int cost) {
+    wchar_t s[200];
+    swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
+    Message(GameWindow(), s);
+}
+
 // After the store's windows have closed: the picked one, if it can happen now (else the money back, as the game's).
-static void MePlayPicked(int k) {
+// A Popup Event shows at once, in the game's popup; an Email Event waits on the computer (event_mail.inc) until a
+// family member is dropped on it.
+static void MePlayPicked(int k, void *scene) {
     int cost = PickAnEventCost();
     gMeHeld = cost;                              // a trip only to a place the family can pay for after this price
     int person = MePickPerson(k);
     gMeHeld = 0;
-    if (person < 0) {
-        wchar_t s[200];
-        swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
-        Message(GameWindow(), s);
+    bool email = MeKind(k) == ME_EMAIL;
+    if (person < 0 || (!email && !IgCanShow(scene, person))) {
+        MeGiveBack(cost);
         return;
     }
     MoneyAdjust(Money, (float)-cost, false);
+    if (email) {
+        if (!EvMailQueue(EV_MAIL_MORE, k, cost)) {
+            MoneyAdjust(Money, (float)cost, false);
+            MeGiveBack(cost);
+        }
+        return;
+    }
     MeCountEvent();                              // as a picked game event counts, through FireEvent
-    MePlay(k, person);
+    if (!MePlay(k, person, scene)) {
+        MoneyAdjust(Money, (float)cost, false);
+        MeGiveBack(cost);
+        return;
+    }
     LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);   // after the event's own record, as for the game's events
+}
+
+// A picked More Events e-mail, opened on the computer (event_mail.inc): it happens now, if it still can.
+static bool MeDeliverPicked(int k, int cost, void *scene) {
+    int person = k >= 0 && k < MoreEventCount() ? MePickPerson(k) : -1;
+    if (person < 0 || !IgCanShow(scene, person)) return false;
+    MeCountEvent();
+    if (!MePlay(k, person, scene)) return false;
+    LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);
+    return true;
 }
 
 // ---- install (VF1Fun_Startup, setting MoreEvents)
@@ -694,7 +822,6 @@ static void InstallMoreEvents() {
     int percent = (int)GetPrivateProfileIntW(L"MoreEvents", L"ReplacePercent", ME_REPLACE_DEFAULT, SettingsPath);
     gMeReplacePercent = (unsigned)(percent < 0 ? 0 : percent > 100 ? 100 : percent);
     static const SliderCall popup[] = { { 0x445353, 0xE8, 0x41B360 } };
-    static const SliderCall email[] = { { 0x44507D, 0xE8, 0x41B3A0 } };
     SliderRetarget(popup, 1, (void *)&MeNaturalPopup);
-    SliderRetarget(email, 1, (void *)&MeNaturalEmail);
+    // the e-mail's call (0x44507D) is event_mail.inc's: it opens a waiting picked e-mail first, else MeNaturalEmail
 }
