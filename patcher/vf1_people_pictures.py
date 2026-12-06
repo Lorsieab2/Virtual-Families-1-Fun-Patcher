@@ -917,7 +917,7 @@ def toned_row(art: Art, name: str, top: int, height: int, tone: int) -> pi.Image
         return None
     key = (art.look, name.casefold(), top, height, tone)
     if key not in art._bands:
-        art._bands[key] = skin.toned_band(art.image(name), mask, top, height, tone)
+        art._bands[key] = skin.toned_band(art.image(name), mask, top, height, tone, skin.COLUMNS[name])
     return art._bands[key]
 
 

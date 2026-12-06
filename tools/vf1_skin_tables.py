@@ -1,8 +1,9 @@
 """Writes native/vf1skin/skin_tables.h: the numbers of the skin tone recolour, for vf1skin.dll.
 
 The method is the Virtual Villagers Fun Patcher's (the owner, 2026-11-28: VF1's tones look exactly like VV's), as
-patcher/vf1_skin_art.py has it: per row of cells, the skin's middle and reach (2nd, 50th and 98th percentiles of its
-OKLab lightness), the tone's hue and chroma in OKLCh, the art's own shading kept as lightness offsets at SHADING
+patcher/vf1_skin_art.py has it: per cell, the skin's reach (2nd and 98th percentiles of its OKLab lightness) and its
+middle (the owner, 2026-12-06: set so the toned skin averages MEAN_ABOVE above the tone, so a face is the body's tone),
+the tone's hue and chroma in OKLCh, the art's own shading kept as lightness offsets at SHADING
 strength, never ashy, with the sheen on the lit half; and a soft-edged mask's share rule. This file turns that module's tone table and constants into C; it needs no game file.
 Run it again after changing a tone:  python tools/vf1_skin_tables.py   (--check: only compare with the header)
 """
@@ -42,13 +43,15 @@ def table() -> str:
            f"static const double SkinSheenMax = {d(art.SHEEN_MAX)}, SkinSheenPower = {d(art.SHEEN_POWER)}, "
            f"SkinSheenChroma = {d(art.SHEEN_CHROMA)};",
            f"static const unsigned SkinSolidShare = {art.SOLID_SHARE};",
-           f"static const unsigned SkinPercentiles[3] = {{ {', '.join(str(q) for q in art.PERCENTILES)} }};", "",
+           f"static const unsigned SkinPercentiles[3] = {{ {', '.join(str(q) for q in art.PERCENTILES)} }};",
+           f"static const unsigned SkinAnchorSteps = {art.ANCHOR_STEPS};", "",
            "// lightness, chroma, cos(hue), sin(hue) of each tone's lit mid-skin; litKeep: LIT_KEEP, the lit rise kept;",
            "// litCap: LIT_CAP, the soft cap on the lit rise (CAP * tanh(rise / CAP); 0: no cap);",
-           "// hue in radians; tint: SHADOW_TINT, its shadows' chroma and hue turn (radians) toward which they blend",
+           "// hue in radians; tint: SHADOW_TINT, its shadows' chroma and hue turn (radians) toward which they blend;",
+           "// meanAbove: MEAN_ABOVE, how far above L each cell's toned skin averages (the middle, Middle)",
            "struct SkinTone { const char *name; double L, chroma, cosHue, sinHue, litKeep, litCap, hue; int tint;",
-           "                  double tintChroma, tintTurn; };",
-           "static const SkinTone SkinTones[SKIN_TONE_COUNT + 1] = {", '    { "Default/Base Game", 0, 0, 0, 0, 1, 0, 0, 0, 0, 0 },']
+           "                  double tintChroma, tintTurn, meanAbove; };",
+           "static const SkinTone SkinTones[SKIN_TONE_COUNT + 1] = {", '    { "Default/Base Game", 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0 },']
     for name, _hex, L, c, hue in art.TONE_TABLE:
         h = math.radians(hue)
         tint, tint_c, turn = 0, 0.0, 0.0
@@ -56,7 +59,8 @@ def table() -> str:
             _tl, tint_c, tint_h = art.oklch(art.SHADOW_TINT[name])
             tint, turn = 1, math.radians((tint_h - hue + 180) % 360 - 180)
         out.append(f'    {{ "{name}", {d(L)}, {d(c)}, {d(math.cos(h))}, {d(math.sin(h))}, '
-                   f'{d(art.LIT_KEEP.get(name, 1.0))}, {d(art.LIT_CAP.get(name, 0.0))}, {d(h)}, {tint}, {d(tint_c)}, {d(turn)} }},')
+                   f'{d(art.LIT_KEEP.get(name, 1.0))}, {d(art.LIT_CAP.get(name, 0.0))}, {d(h)}, {tint}, {d(tint_c)}, {d(turn)}, '
+                   f'{d(art.MEAN_ABOVE[name])} }},')
     out.append("};")
     for name, m in (("SkinToLms", TO_LMS), ("SkinToLab", TO_LAB), ("SkinLabToLms", LAB_TO_LMS),
                     ("SkinLmsToLinear", LMS_TO_LINEAR)):

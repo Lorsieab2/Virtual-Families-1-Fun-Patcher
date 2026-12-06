@@ -9,9 +9,21 @@ Appearance; each change is an "Appearance changed" record. The masks ship as sha
 The owner's decisions (2026-11-28):
 
 1. **Look:** the recolour is the Virtual Villagers Fun Patcher's, number for number (its `vv_skin_tone_art.py`
-   `shade` / `recolour` / `tone_scales` / `oklch_to_rgb` and `vv_skin_tones.py` `TONE_TABLE`): per row of cells, the
-   2nd, 50th and 98th percentiles of the skin's OKLab lightness; SHADING 0.65, L_FLOOR 0.14, L_CEIL 0.985, GIVE 0.3,
-   CHROMA_FLOOR 0.78, SHADOW_CHROMA 0.22. `patcher/vf1_skin_art.py` is the Python copy, `MakeRow` in vf1skin.cpp the C.
+   `shade` / `tone_scales` / `oklch_to_rgb` and `vv_skin_tones.py` `TONE_TABLE`; SHADING 0.65, L_FLOOR 0.14,
+   L_CEIL 0.985, GIVE 0.3, CHROMA_FLOOR 0.78, SHADOW_CHROMA 0.22), with one change (2026-12-06, below): each CELL (one
+   head, one outfit frame) is shaded on its own skin, not each row of cells. `patcher/vf1_skin_art.py` is the Python
+   copy, `MakeRow` in vf1skin.cpp the C.
+   **A face is the same tone as the body (2026-12-06).** VV takes the 2nd, 50th and 98th percentiles of a whole row
+   of cells' skin lightness; a row holds several people, so a person whose own skin is lighter than the row's median
+   came out lighter than their body (Virtual Families 2's Rosella Fischer: face 0.887 against a row median of 0.859,
+   about 0.04 lighter than her neck, arms and legs). Now each cell's 2nd and 98th percentiles are its own, and its
+   middle (the lightness that maps to the tone's colour) is found by a 24-step search (`middle`, `SkinAnchorSteps`)
+   so the average toned lightness of the cell's solid skin (shares of 128 or more; all when none) is the tone's
+   lightness plus `MEAN_ABOVE[tone]`, the same in both Virtual Families games (from -0.017 for Porcelain to +0.027 for
+   Dark: the portrait body's own average under the old row median). Every head, body, action, sitting, carrying and
+   portrait cell therefore averages the same lightness in a tone, whatever its art; the shading and sheen within a
+   cell are as before. The sheet's columns per file are `COLUMNS` in `vf1_skin_art.py` and `SkinColumns` in
+   vf1skin.cpp (heads 12, bodies 32, actions 15, sitting 9, big heads 6, big bodies 2, carrying 13).
 2. **Default:** off for players (everyone has the game's own skin); on in Select All Patches and Owner's Defaults.
 3. **Preferred skin tone:** No preference (random tones, as before) or one of the ten; with one, 80 in 100
    (`Random(100) < 80`) of the randomly made family members get it and the other 20 one of the OTHER nine tones
@@ -116,8 +128,8 @@ the constant "Joey"), as vf1logs.dll finds him.
 
 Each sheet of people is one SDL surface shared by everybody; every cell draw ends in BlitRectWithAlpha 0x404C30. While
 a toned person is drawn, a blit from a sheet of people gets a kept copy of that one row of the sheet (one head, one
-outfit) with the skin recoloured by the Virtual Villagers patcher's method (`MakeRow`: the row's skin colours counted
-per pixel, sorted by lightness for the three percentiles, each colour shaded once; `skin_tables.h` from
+outfit) with the skin recoloured by the Virtual Villagers patcher's method (`MakeRow`: cell by cell, the cell's skin
+colours counted per pixel, sorted by lightness for its percentiles, its middle searched for, each colour shaded once; `skin_tables.h` from
 tools/vf1_skin_tables.py, which reads `patcher/vf1_skin_art.py`), and the rectangle moves to the copy's row. At most 96 MB of copies are kept, least recently used first. The DLL reads each
 sheet from the image table's grid (+0x2C), so it never loads a picture the game has not loaded.
 
@@ -213,7 +225,8 @@ Giving is not logged.
 5. The patcher's own pictures (Family Tree Maker, the Clothing and Hairstyles page's previews) still show the game's
    own skin: a later step. Picture Studio draws every family-member picture in any tone (Skin tone, Baby's skin
    tone) with this recolour (vf1_skin_art.toned_band), and From my save starts at the tone this file keeps.
-6. A first draw of a row now sorts the row's skin colours and shades each with the VV method (14-step searches): a
-   little slower than before the first time a row is drawn in a tone; to be timed in the live game.
+6. A first draw of a row now sorts each cell's skin colours, searches for its middle (24 steps over its colours) and
+   shades each colour with the VV method (14-step searches): a little slower than before the first time a row is
+   drawn in a tone; to be timed in the live game.
 7. The look of the sheen and the new colours on real displays, every tone, especially the lightest (Porcelain's
    highlights can reach near white) and the darkest faces.

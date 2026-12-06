@@ -1219,7 +1219,7 @@ def test_toned_pictures_are_the_skin_tones_recolour(vanilla):
                 continue
             ch = art.size(call.file)[1] // pp._SHEET_ROWS[call.file.casefold()]
             top = y0 // ch * ch
-            band = skin.toned_band(art.image(call.file), mask, top, ch, tone)
+            band = skin.toned_band(art.image(call.file), mask, top, ch, tone, skin.COLUMNS[call.file])
             assert pp.layer(art, call, tone) == pi.game_layer(band, (x0, y0 - top, x1, y1 - top), call.scale), view
     held = pp.render(art, dict(pm.CUSTOM_DEFAULTS, babies=1, tone=0, baby_tone=7))
     assert held != pp.render(art, dict(pm.CUSTOM_DEFAULTS, babies=1, tone=0, baby_tone=0))   # the held baby alone
