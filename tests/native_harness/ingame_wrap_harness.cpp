@@ -3,7 +3,7 @@
 // stdin: the room's width on the first line, then the answer's bytes (UTF-8) to the end.
 // stdout: "count N", each line as "line START BYTES WIDTH", then "slot S" (line height 18, button 37) and
 // "room R" (two answers: this one and a one-line one; OK 36), "tops A B" (a 500 px panel), then "roomgap R" and
-// "topsgap A B" with the answers 8 px apart.
+// "topsgap A B" with the answers 8 px apart, and "art TOP MID BOTTOM" (the 37 px button art drawn as tall as the slot).
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <string.h>
@@ -41,5 +41,9 @@ int main() {
     printf("roomgap %d\n", IgAnswersRoomGap(slots, 2, 37, 36, 8));
     IgAnswerTopsGap(slots, 2, 37, 500, tops, 8);
     printf("topsgap %d %d\n", tops[0], tops[1]);
+    // the button's art (37 px) drawn as tall as this answer
+    int top = 0, mid = 0, bottom = 0;
+    IgArtSlices(37, slots[0], &top, &mid, &bottom);
+    printf("art %d %d %d\n", top, mid, bottom);
     return 0;
 }

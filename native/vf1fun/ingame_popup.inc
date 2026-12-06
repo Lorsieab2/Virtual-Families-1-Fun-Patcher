@@ -153,6 +153,9 @@ static struct {
     // the answers whose labels take more than one line: drawn by this file over their buttons (IgDialogOver)
     int labelLines[IG_MAX_CHOICES], labelX[IG_MAX_CHOICES], labelY[IG_MAX_CHOICES], labelW[IG_MAX_CHOICES];
     int labelStart[IG_MAX_CHOICES][IG_LABEL_LINES], labelBytes[IG_MAX_CHOICES][IG_LABEL_LINES];
+    // their art: as tall as the answer (artH), drawn by IgDialogOver from the image the button gave up (tallGrid)
+    int artH[IG_MAX_CHOICES];
+    void *tallGrid[IG_MAX_CHOICES];
     int lineHeight, wrapFull, textX, textTop, textWidth, boxHeight;
     int lineStart[IG_MAX_LINES], lineBytes[IG_MAX_LINES], lineCount, firstLine, visibleLines;
     void *extra[IG_MAX_CHOICES];             // answers this file made (3 and 4; all four when the game made none)
@@ -335,8 +338,69 @@ static int IgPanelHeight() { return *(int *)((unsigned char *)gIg.dlg + 0x20) - 
 static int IgPanelTop() { return *(int *)((unsigned char *)gIg.dlg + 0x18); }
 static int IgPanelLeft() { return *(int *)((unsigned char *)gIg.dlg + 0x14); }
 
+// ---- a wrapped answer's art ("Text must fit": every line of an answer sits inside the game's own button image)
+// A button (0x4019F0) keeps its look in its object at +0x10: the box +0x10..+0x1C (left, top, right, bottom, from the
+// panel; the click and hover test 0x401710 reads it, the image's pixels untested: the dialog's buttons are made
+// without that), the state +0x30 (0 up, 1 over, 2 down: the image's frame, 0x401510), the image grid +0x3C. With no
+// grid the button draws no image (0x4011D0) and measures its box (0x401440, 0x401480). A wrapped answer's button is
+// made the whole answer tall and gives its grid to IgDialogOver, which draws the image that tall (IgArtSlices).
+typedef void (__thiscall *IgCellRectFn)(void *grid, int frame, int *rect);
+static const IgCellRectFn IgCellRect = (IgCellRectFn)0x40B120;            // a frame's rectangle in the grid's image
+struct IgSdlRect { int x, y, w, h; };
+typedef int (__cdecl *IgBlitFn)(void *src, const IgSdlRect *srcRect, void *dst, IgSdlRect *dstRect);
+
+static unsigned char *IgButtonLook(void *b) { return b ? *(unsigned char **)((unsigned char *)b + 0x10) : 0; }
+
+// Gives every wrapped answer's button its image back: before it is moved (0x401060 sizes a button with no image by
+// its text), measured, taken off or deleted.
+static void IgArtRestore() {
+    for (int k = 0; k < IG_MAX_CHOICES; ++k) {
+        if (!gIg.tallGrid[k]) continue;
+        unsigned char *look = IgButtonLook(IgAnswerButton(k));
+        if (look && !*(void **)(look + 0x3C)) *(void **)(look + 0x3C) = gIg.tallGrid[k];
+        gIg.tallGrid[k] = 0;
+    }
+}
+
+// Answer k's button image, gIg.artH[k] tall at (x, y) on the screen, in the button's frame now (up, over or down):
+// its rounded top, its middle row repeated, its rounded bottom, with the game's own blit (SDL_UpperBlit, as 0x4045C0)
+// onto the screen the game draws to (the draw object's +0x30).
+static void IgDrawTallArt(int k, int x, int y) {
+    void *grid = gIg.tallGrid[k];
+    unsigned char *look = IgButtonLook(IgAnswerButton(k));
+    if (!grid || !look || !gIg.impl) return;
+    static IgBlitFn blit = 0;
+    if (!blit) {
+        HMODULE sdl = GetModuleHandleW(L"SDL2.dll");
+        if (sdl) blit = (IgBlitFn)GetProcAddress(sdl, "SDL_UpperBlit");
+    }
+    void *image = *(void **)((unsigned char *)grid + 4);
+    void *src = image ? *(void **)image : 0;                                  // 0x40B6C0
+    void *dst = *(void **)((unsigned char *)gIg.impl + 0x30);
+    if (!blit || !src || !dst) return;
+    int frame = *(int *)(look + 0x30);
+    if (frame < 0 || frame > 2) frame = 0;
+    int cell[4] = { 0, 0, 0, 0 };
+    IgCellRect(grid, frame, cell);
+    int cw = cell[2] - cell[0], ch = cell[3] - cell[1];
+    if (cw <= 0 || ch <= 0) return;
+    int top = 0, mid = 0, bottom = 0;
+    IgArtSlices(ch, gIg.artH[k], &top, &mid, &bottom);
+    IgSdlRect s = { cell[0], cell[1], cw, top }, d = { x, y, cw, top };
+    blit(src, &s, dst, &d);
+    for (int i = 0; i < mid; ++i) {
+        IgSdlRect ms = { cell[0], cell[1] + top, cw, 1 }, md = { x, y + top + i, cw, 1 };
+        blit(src, &ms, dst, &md);
+    }
+    if (bottom > 0) {
+        IgSdlRect bs = { cell[0], cell[1] + top + 1, cw, bottom }, bd = { x, y + top + mid, cw, bottom };
+        blit(src, &bs, dst, &bd);
+    }
+}
+
 // Takes every answer and OK off the panel (never inside a click: called from the draw and after the constructor).
 static void IgTakeButtonsOff() {
+    IgArtRestore();
     for (int k = 0; k < IG_MAX_CHOICES; ++k) {
         void *b = IgAnswerButton(k);
         if (b) IgRemoveControl(gIg.dlg, b);
@@ -349,6 +413,7 @@ static void IgTakeButtonsOff() {
 // Lays out gIg.shown: its answers (or OK) at the panel's bottom as the constructor places them, the text's box above,
 // its lines, and the arrows when it scrolls.
 static void IgLayout() {
+    IgArtRestore();                          // every button its own image and size before any is measured or moved
     unsigned char *d = (unsigned char *)gIg.dlg;
     void *ok = *(void **)(d + 0x868);
     int n = gIg.shown.choices;
@@ -392,10 +457,25 @@ static void IgLayout() {
             ButtonSetText(b, gIg.labelLines[k] ? "" : gIg.shown.labels[k], colour, colour, colour, font);
             int y = tops[k] + (slots[k] - bh) / 2;            // two one-line answers: the constructor's -3.5 and -2
             int x = (w - IgButtonWidth(b)) / 2;
-            IgButtonPos(b, x, y);
+            gIg.labelW[k] = IgButtonWidth(b);
+            gIg.artH[k] = bh;
+            if (gIg.labelLines[k]) {
+                // a wrapped answer: its button is the whole answer (every line clicks and lights it), its image drawn
+                // that tall by IgDialogOver ("Text must fit": no line outside the button's art)
+                y = tops[k];
+                IgButtonPos(b, x, y);
+                unsigned char *look = IgButtonLook(b);
+                if (look && *(void **)(look + 0x3C)) {
+                    *(int *)(look + 0x1C) = *(int *)(look + 0x14) + slots[k];
+                    gIg.tallGrid[k] = *(void **)(look + 0x3C);
+                    *(void **)(look + 0x3C) = 0;
+                    gIg.artH[k] = slots[k];
+                }
+            } else {
+                IgButtonPos(b, x, y);
+            }
             gIg.labelX[k] = x;
             gIg.labelY[k] = y;
-            gIg.labelW[k] = IgButtonWidth(b);
             AddControl(gIg.dlg, b);
         }
         gIg.choicesOn = true;
@@ -502,17 +582,16 @@ static void __fastcall IgDialogDraw(void *dlg, void *) {
 }
 
 // The dialog's +0x1C (the game's own does nothing: 0x44CDA0 ret), which the game's window draw 0x40C760 calls after
-// the dialog's controls are drawn (+0x18 the panel and body, then each control, then +0x1C): every line of an answer
-// label that takes more than one line, centered on its button.
+// the dialog's controls are drawn (+0x18 the panel and body, then each control, then +0x1C): each answer whose label
+// takes more than one line, its button's image as tall as the answer (IgDrawTallArt) and every line centered on it.
 static void __fastcall IgDialogOver(void *dlg, void *) {
     if (dlg != gIg.dlg || !gIg.choicesOn) return;
     unsigned colour = *IgLabelColour;
-    int bh = IgButtonHeight(IgAnswerButton(0));
-    if (bh <= 0) bh = 37;
     for (int k = 0; k < gIg.shown.choices && k < IG_MAX_CHOICES; ++k) {
         int lines = gIg.labelLines[k];
         if (lines < 2) continue;
-        int y = IgPanelTop() + gIg.labelY[k] + (bh - lines * gIg.labelHeight) / 2;
+        IgDrawTallArt(k, IgPanelLeft() + gIg.labelX[k], IgPanelTop() + gIg.labelY[k]);
+        int y = IgPanelTop() + gIg.labelY[k] + (gIg.artH[k] - lines * gIg.labelHeight) / 2;
         for (int i = 0; i < lines; ++i) {
             const char *s = gIg.shown.labels[k] + gIg.labelStart[k][i];
             int n = gIg.labelBytes[k][i];
@@ -620,7 +699,7 @@ static bool IgRun(void *scene, const char *title, const IgContent *first, int pe
     gIg.answer = answer;
     lstrcpynA(gIg.title, title ? title : "", IG_TITLE_BYTES);
     memcpy(&gIg.shown, first, sizeof gIg.shown);
-    for (int k = 0; k < IG_MAX_CHOICES; ++k) gIg.extra[k] = 0;
+    for (int k = 0; k < IG_MAX_CHOICES; ++k) gIg.extra[k] = gIg.tallGrid[k] = 0;
     gIg.arrows[0] = gIg.arrows[1] = 0;
     gIg.arrowsOn = gIg.choicesOn = gIg.okOn = gIg.closeNow = false;
     gIg.pendingAnswer = -1;
@@ -673,6 +752,7 @@ static bool IgRun(void *scene, const char *title, const IgContent *first, int pe
         IgWheel(true);
         IgModal();
         IgWheel(false);
+        IgArtRestore();                      // every button as it was made, its image back
         // our buttons first (the game's three are its destructor's), then the game's destructor
         for (int k = 0; k < IG_MAX_CHOICES; ++k) IgDeleteButton(gIg.extra[k]);
         IgDeleteButton(gIg.arrows[0]);

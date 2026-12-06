@@ -115,7 +115,7 @@
    "format": false,
    "where": [
     "native/vf1fun/appearance_page.inc:244",
-    "native/vf1fun/custom_events.inc:538",
+    "native/vf1fun/custom_events.inc:539",
     "native/vf1fun/events.inc:140",
     "native/vf1fun/family_page.inc:154",
     "native/vf1fun/family_page.inc:287",
@@ -159,8 +159,8 @@
   },
   {
    "id": "vf1fun.your_own_events_from_the_patcher_s_custom_events_folder_the",
-   "english": "Your own events, from the patcher's Custom Events folder. The picked one happens as soon as the store closes. Price: $%d.",
-   "room": 363,
+   "english": "Your own events, from the patcher's Custom Events folder. The picked one pops up as soon as the Upgrades menu is closed. Price: $%d.",
+   "room": 396,
    "drawn_by_game": false,
    "format": true,
    "where": [
@@ -188,9 +188,9 @@
    ]
   },
   {
-   "id": "vf1fun.80ls_play_this_event_for_d_it_happens_as_soon_as_the_store_c",
-   "english": "%.80ls\n\nPlay this event for $%d? It happens as soon as the store closes.",
-   "room": 216,
+   "id": "vf1fun.80ls_play_this_event_for_d_it_pops_up_as_soon_as_the_upgrade",
+   "english": "%.80ls\n\nPlay this event for $%d? It pops up as soon as the Upgrades menu is closed.",
+   "room": 249,
    "drawn_by_game": false,
    "format": true,
    "where": [
@@ -204,7 +204,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:517"
+    "native/vf1fun/custom_events.inc:518"
    ]
   },
   {
@@ -214,7 +214,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:518",
+    "native/vf1fun/custom_events.inc:519",
     "native/vf1fun/vf1fun.cpp:278",
     "native/vf1fun/vf1fun.cpp:281",
     "native/vf1fun/vf1fun.cpp:286"
@@ -227,7 +227,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:534"
+    "native/vf1fun/custom_events.inc:535"
    ]
   },
   {
@@ -237,7 +237,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:537"
+    "native/vf1fun/custom_events.inc:538"
    ]
   },
   {
@@ -273,9 +273,9 @@
    ]
   },
   {
-   "id": "vf1fun.the_picked_event_happens_as_soon_as_the_store_closes_if_it_c",
-   "english": "The picked event happens as soon as the store closes, if it can happen now. Price: $%d. If it can't happen now, nothing happens and your money is given back.",
-   "room": 471,
+   "id": "vf1fun.the_picked_event_pops_up_as_soon_as_the_upgrades_menu_is_clo",
+   "english": "The picked event pops up as soon as the Upgrades menu is closed, if it can happen now. Price: $%d. If it can't happen now, nothing happens and your money is given back.",
+   "room": 504,
    "drawn_by_game": false,
    "format": true,
    "where": [
@@ -303,9 +303,9 @@
    ]
   },
   {
-   "id": "vf1fun.s_pick_this_event_for_d_it_happens_as_soon_as_the_store_clos",
-   "english": "%s\n\nPick this event for $%d? It happens as soon as the store closes.",
-   "room": 204,
+   "id": "vf1fun.s_pick_this_event_for_d_it_pops_up_as_soon_as_the_upgrades_m",
+   "english": "%s\n\nPick this event for $%d? It pops up as soon as the Upgrades menu is closed; an Email Event arrives on the computer.",
+   "room": 357,
    "drawn_by_game": false,
    "format": true,
    "where": [

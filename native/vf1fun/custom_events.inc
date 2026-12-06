@@ -487,8 +487,8 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
         SendMessageW(list, LB_SETCURSEL, 0, 0);
         wchar_t s[400];
         if (gCustomEventCount)
-            swprintf(s, 400, TR(L"Your own events, from the patcher's Custom Events folder. The picked one happens as "
-                                L"soon as the store closes. Price: $%d."), CustomEventCost());
+            swprintf(s, 400, TR(L"Your own events, from the patcher's Custom Events folder. The picked one pops up as "
+                                L"soon as the Upgrades menu is closed. Price: $%d."), CustomEventCost());
         else
             wcscpy_s(s, 400, TR(L"No custom events yet. Write them in the patcher's Custom Events folder (see the "
                                 L"example file there), then click Enable/Disable Patches."));
@@ -509,7 +509,8 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
                 Message(dlg, s);
                 break;
             }
-            swprintf(s, 400, TR(L"%.80ls\n\nPlay this event for $%d? It happens as soon as the store closes."),
+            swprintf(s, 400, TR(L"%.80ls\n\nPlay this event for $%d? It pops up as soon as the Upgrades menu is "
+                                L"closed."),
                      gCustomEvents[index].title, CustomEventCost());
             if (!Confirm(dlg, s)) break;
             // The Virtual Villagers patcher's rule for risky (never crashing) effects: allowed, at the player's own risk.

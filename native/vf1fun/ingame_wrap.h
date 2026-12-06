@@ -59,10 +59,25 @@ static int IgWrapText(const char *text, int width, IgMeasureFn measure, void *ct
 }
 
 // An answer's height on the panel: the game's button (bh) for a one-line label, which the button draws itself; a
-// label of more lines is drawn by the popup over the button, and its answer grows to hold every line.
+// label of more lines is drawn by the popup, on the button's own art made as tall as the answer (IgArtSlices), with
+// the room above and below its lines that a one-line button keeps around its line.
 static int IgAnswerSlot(int lines, int lineHeight, int bh) {
-    int need = lines * lineHeight + 4;
+    int need = lines * lineHeight + (bh > lineHeight ? bh - lineHeight : 4);
     return lines <= 1 || need <= bh ? bh : need;
+}
+
+// The game's button image (cellH tall) drawn artH tall: its top `top` rows as they are, its middle row repeated `mid`
+// times, then its last `bottom` rows, so the rounded ends and the edges keep their look and only the straight middle
+// grows. No taller than the image: drawn as it is (mid and bottom 0).
+static void IgArtSlices(int cellH, int artH, int *top, int *mid, int *bottom) {
+    if (cellH <= 2 || artH <= cellH) {
+        *top = cellH > 0 ? cellH : 0;
+        *mid = *bottom = 0;
+        return;
+    }
+    *top = cellH / 2;                 // the middle row is the top part's next row
+    *bottom = cellH - *top - 1;
+    *mid = artH - *top - *bottom;
 }
 
 // The room below the text: the answers (the constructor's own spacing: half a button between them, a button and a

@@ -1,8 +1,8 @@
 // ---------------------------------------------------------------- Event e-mails waiting on the computer (event_mail.inc)
 // The owner (2026-12-05): "Email events appear as actual emails that need a person dropped on the computer to see."
-// A picked Email Event (Pick an Event: the game's own, and More Events') is not shown when the store closes: it waits
-// on the computer as the game's own event e-mails do, and happens -- its choices too -- only when a family member is
-// dropped on the computer. (The Virtual Villagers patcher's queue of picked events, VVFP-ref origin/main
+// A picked Email Event (Pick an Event: the game's own, and More Events') does not pop up when the Upgrades menu
+// closes: it waits on the computer as the game's own event e-mails do, and happens -- its choices too -- only when a
+// family member is dropped on the computer. (The Virtual Villagers patcher's queue of picked events, VVFP-ref origin/main
 // native/vvfp_story_upgrades/story_queue.inc and story_collection.inc, kept beside the save as native/shared/
 // sidecar_io.h keeps its files.)
 //

@@ -92,8 +92,8 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         }
         SendMessageW(list, LB_SETCURSEL, 0, 0);
         wchar_t s[600];
-        swprintf(s, 600, TR(L"The picked event happens as soon as the store closes, if it can happen now. Price: $%d. "
-                            L"If it can't happen now, nothing happens and your money is given back."),
+        swprintf(s, 600, TR(L"The picked event pops up as soon as the Upgrades menu is closed, if it can happen now. "
+                            L"Price: $%d. If it can't happen now, nothing happens and your money is given back."),
                  PickAnEventCost());
         wcscat_s(s, 600, L" ");
         wcscat_s(s, 600, TR(L"An Email Event arrives on the computer: drop a family member on it to read it."));
@@ -116,8 +116,8 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                 Message(dlg, s);
                 break;
             }
-            swprintf(s, 400, TR(L"%s\n\nPick this event for $%d? It happens as soon as the store closes."), label,
-                     PickAnEventCost());
+            swprintf(s, 400, TR(L"%s\n\nPick this event for $%d? It pops up as soon as the Upgrades menu is closed; "
+                                L"an Email Event arrives on the computer."), label, PickAnEventCost());
             if (!Confirm(dlg, s))
                 break;
             gPickPending = index;

@@ -422,8 +422,8 @@ def _wrap(exe: Path, width: int, label: str) -> dict:
         parts = row.split()
         if parts[0] == "line":
             out["lines"].append(tuple(int(v) for v in parts[1:]))
-        elif parts[0] in ("tops", "topsgap"):
-            out[parts[0]] = (int(parts[1]), int(parts[2]))
+        elif parts[0] in ("tops", "topsgap", "art"):
+            out[parts[0]] = tuple(int(v) for v in parts[1:])
         else:
             out[parts[0]] = int(parts[1])
     return out
@@ -478,6 +478,35 @@ def test_when_the_text_would_be_squeezed_the_answers_come_closer(wrap_harness):
     assert "IgAnswerTopsGap(slots, n, bh, h, tops, gap);" in layout and "int boxBottom = IgPanelTop() + h - room;" in layout
     assert "IgButtonPos(gIg.arrows[1], x, downY > upBottom ? downY : upBottom);" in layout   # never on the up arrow
     assert "IG_MIN_BOX = 76" in POPUP
+
+
+def test_a_wrapped_answer_sits_inside_its_buttons_own_art(wrap_harness):
+    """"Text must fit": a two-line answer is drawn on the game's own button image made as tall as the answer (its
+    rounded top and bottom as they are, its middle row repeated), with the room a one-line button keeps around its
+    line; the button itself is that tall too, so every line clicks and lights it."""
+    two = "Wir packen sofort die Koffer und fahren mit der ganzen Familie ans Meer"
+    got = _wrap(wrap_harness, 381, two)
+    assert got["count"] == 2
+    assert got["slot"] == 2 * 18 + (37 - 18)                   # each line, and a one-line button's room around it
+    top, mid, bottom = got["art"]
+    assert (top, bottom) == (18, 18) and top + mid + bottom == got["slot"] and mid == got["slot"] - 36
+    one = _wrap(wrap_harness, 381, "Maybe Next Year")
+    assert one["art"] == (37, 0, 0)                            # a one-line answer: the game's button as it is
+    layout = POPUP.split("static void IgLayout() {", 1)[1].split("\n}\n", 1)[0]
+    assert layout.lstrip().startswith("IgArtRestore();")
+    assert "*(int *)(look + 0x1C) = *(int *)(look + 0x14) + slots[k];" in layout   # the whole answer clicks
+    assert "gIg.tallGrid[k] = *(void **)(look + 0x3C);" in layout and "*(void **)(look + 0x3C) = 0;" in layout
+    over = POPUP.split("static void __fastcall IgDialogOver(", 1)[1].split("\n}\n", 1)[0]
+    assert "IgDrawTallArt(k, IgPanelLeft() + gIg.labelX[k], IgPanelTop() + gIg.labelY[k]);" in over
+    assert "(gIg.artH[k] - lines * gIg.labelHeight) / 2" in over
+    art = POPUP.split("static void IgDrawTallArt(int k, int x, int y) {", 1)[1].split("\n}\n", 1)[0]
+    assert '"SDL_UpperBlit"' in art and "IgCellRect(grid, frame, cell);" in art
+    assert "int frame = *(int *)(look + 0x30);" in art                   # up, over or down, as the game draws it
+    # the image is given back before the button is moved, measured, taken off or deleted
+    off = POPUP.split("static void IgTakeButtonsOff() {", 1)[1].split("\n}\n", 1)[0]
+    assert off.lstrip().startswith("IgArtRestore();")
+    run = POPUP.split("static bool IgRun(", 1)[1].split("\n}\n", 1)[0]
+    assert run.index("IgArtRestore();") < run.index("IgDeleteButton(gIg.extra[k]);")
 
 
 def test_a_word_wider_than_the_answer_is_broken_between_letters(wrap_harness):

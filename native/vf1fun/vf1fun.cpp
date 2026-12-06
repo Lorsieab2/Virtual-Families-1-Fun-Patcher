@@ -964,7 +964,7 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             // Story / Cheat Upgrades: its Story buttons are this menu's own, clicked here once the page closes
             if (int next = ShowStory(dlg)) SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(next, BN_CLICKED), 0);
             break;
-        case ID_UP_CUSTOM: if (ShowCustomEvents(dlg)) EndDialog(dlg, 0); break;   // it plays when the store closes
+        case ID_UP_CUSTOM: if (ShowCustomEvents(dlg)) EndDialog(dlg, 0); break;   // it pops up when the Upgrades menu closes
         case ID_UP_APPEARANCE: if (!FreeCheatsRefused(dlg)) ShowAppearance(dlg); break;
         case ID_UP_FAMILY:
             ShowFamily(dlg);
