@@ -116,9 +116,10 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 - **Roll the Dice:** costs $2,000 (VF2's price), and a Popup Event happens right away,
   through the game's own event system.
 - **Pick an Event:** a list of all 71 of the game's Random Events (its Email
-  Events and Popup Events, by their own titles). The picked one happens as soon
-  as the store closes, through the game's own event code, for $2,000 (Roll the
-  Dice's price; free with Free and Guaranteed Cheats). An event that can't
+  Events and Popup Events, by their own titles). The picked one pops up as soon
+  as the Upgrades menu is closed (an Email Event arrives on the computer),
+  through the game's own event code, for $2,000 (Roll the Dice's price; free
+  with Free and Guaranteed Cheats). An event that can't
   happen right now (for example The Little Visitor with no room for another
   child) does not happen and the money is given back: the game's own rules for
   each event still apply, so no event is ever forced. With the Family History
@@ -140,10 +141,10 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   or an upset stomach, a cure, a career promotion, house mess, weeds,
   cleaning). The patcher checks every file at Enable/Disable Patches (the
   row's **Settings...** window lists each event and why one is not used) and
-  compiles the accepted ones into the game. The picked one happens as soon as
-  the store closes, for $2,000 (Pick an Event's price; free with Free and
-  Guaranteed Cheats). Its popups are the patcher's own windows whose text
-  **scrolls**, so long text is never cut. As in the Virtual Villagers patcher,
+  compiles the accepted ones into the game. The picked one pops up as soon as
+  the Upgrades menu is closed, for $2,000 (Pick an Event's price; free with
+  Free and Guaranteed Cheats). Its popups are the game's own event popups whose
+  text **scrolls**, so long text is never cut. As in the Virtual Villagers patcher,
   a custom event happens only when you pick it and is never part of the
   game's random draw, so the game's own events keep exactly their odds. An
   event that lowers health or sets the food to 0 asks "Do this at your own

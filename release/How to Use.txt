@@ -71,15 +71,15 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                        Beginner.
   Roll the Dice    $2,000: a Popup Event happens right away.
   Pick an Event    $2,000: pick any of the game's 71 Random Events; it
-                   happens as soon as the store closes, if it can happen
-                   then (if not, nothing happens and the money is given
-                   back).
+                   pops up as soon as the Upgrades menu is closed, if it
+                   can happen then (if not, nothing happens and the money
+                   is given back). An Email Event arrives on the computer.
   Custom Events    $2,000: an event you wrote yourself (patch Custom
                    Events). Write it in a .txt file in the Custom Events
                    folder beside this file; the example file there (off)
                    shows how. Click Enable/Disable Patches after each
-                   change. It happens as soon as the store closes; its text
-                   scrolls, so it is never cut. Custom events never change
+                   change. It pops up as soon as the Upgrades menu is
+                   closed; its text scrolls, so it is never cut. Custom events never change
                    how often the game's own events come.
   More Events      (patch More Events, off by default; Owner's Defaults
                    ticks it) the owner's 68 new Random Events: 29 letters

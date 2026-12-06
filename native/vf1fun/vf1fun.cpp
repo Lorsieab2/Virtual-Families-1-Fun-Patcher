@@ -964,7 +964,7 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             // Story / Cheat Upgrades: its Story buttons are this menu's own, clicked here once the page closes
             if (int next = ShowStory(dlg)) SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(next, BN_CLICKED), 0);
             break;
-        case ID_UP_CUSTOM: if (ShowCustomEvents(dlg)) EndDialog(dlg, 0); break;   // it plays when the store closes
+        case ID_UP_CUSTOM: if (ShowCustomEvents(dlg)) EndDialog(dlg, 0); break;   // it pops up when the Upgrades menu closes
         case ID_UP_APPEARANCE: if (!FreeCheatsRefused(dlg)) ShowAppearance(dlg); break;
         case ID_UP_FAMILY:
             ShowFamily(dlg);
@@ -1452,9 +1452,11 @@ static const wchar_t *FamilyFullText() {
 #include "features.inc"
 #include "sliders.inc"
 #include "events.inc"
+#include "ingame_popup.inc"
 #include "custom_events.inc"
 #include "more_events.inc"
 #include "outfits.inc"
+#include "event_mail.inc"
 #include "store_keys.inc"
 #include "clipboard.inc"
 #include "details_names.inc"
@@ -1503,8 +1505,7 @@ static bool __fastcall StoreHandleMessage(void *scene, void *, int message, int 
         if (gCustomPending) {
             int picked = gCustomPending - 1;
             gCustomPending = 0;
-            LeaveFullscreen windowed;   // its popups are this DLL's own windows
-            PlayCustomEvent(picked);
+            PlayCustomEvent(scene, picked);   // in the game's own popup (ingame_popup.inc)
         }
         if (gFamilyAction) {
             OpenNewFamilyAdoption(scene, gFamilyAction);
@@ -1566,6 +1567,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
     ApplyEveryEventCanHappen();
     ReadContentFilters();         // custom_events.inc: the stock events the Content Filters keep out
     InstallMoreEvents();          // more_events.inc: the natural events' two call sites (setting MoreEvents)
+    InstallEventMail();           // event_mail.inc: picked e-mails wait on the computer (after InstallMoreEvents)
     ApplyStockContentFilters();
     InstallDifficultySliders();      // sliders.inc: before the bank's rate is applied below
     if (SettingOn(L"VF2Songs", true))

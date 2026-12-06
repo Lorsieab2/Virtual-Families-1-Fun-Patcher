@@ -262,3 +262,19 @@ def test_the_game_text_tool_previews_use_unicode_font(app, vanilla_dir):
         assert "drawn by Windows" in window.info_var.get()
     finally:
         window.close()
+
+
+def test_owners_defaults_and_select_all_keep_the_events_and_their_fonts(app):
+    """The owner (2026-12-05): More Events, Custom Events and Pick an Event require Render Unicode with In-Game Fonts.
+    Neither Owner's Defaults nor Select All may end with Use Unicode Font on, or with an event patch dropped because
+    its fonts were unticked."""
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    events = ("MoreEvents", "CustomEvents", "PickAnEvent")
+    for pick in (app.select_owners_defaults, app.select_all_settings):
+        app.clear_all_settings()
+        app.setting_vars["UseUnicodeFont"].set(True)          # even after the player chose the other font
+        pick()
+        ticked = app.selected_settings()
+        assert "RenderUnicodeInGameFonts" in ticked and "UseUnicodeFont" not in ticked, pick.__name__
+        assert set(events) <= ticked, (pick.__name__, set(events) - ticked)

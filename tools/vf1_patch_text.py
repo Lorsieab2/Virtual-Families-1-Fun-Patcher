@@ -114,6 +114,8 @@ NOT_SHOWN_IN = {
     # and the mixers' slots, filled with marked lines ({name}: the person's name, put in by CeWithName)
     "more_events.inc": {"{family}", "VF1Logs_RandomEvent", "VF1Last_LastOf", "{DESTINATION}", "{SOUVENIR}",
                         " {name}"},
+    # the picked e-mails' file: its folder and its first word (event_mail.inc)
+    "event_mail.inc": {"Virtual Families 1 Patcher Data\\Event Mail", "VF1EMAIL"},
     "more_events_data.inc": {"{he}", "{He}", "{his}", "{His}", "{him}", "{Him}", "{himself}"},
     "features.inc": {"BrokerageAccount", "FoodClub", "HealthPlan", "LuckyRock", "Maid", "Gardener", "PriceMultiplier",
                      "FoodClubLastDelivery", "SameSexMarriage", "RerollMarriageCandidates", "NextPregnancy",
