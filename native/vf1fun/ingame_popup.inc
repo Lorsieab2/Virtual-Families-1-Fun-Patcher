@@ -51,6 +51,9 @@ enum { IG_ID_OK = 1, IG_ID_CHOICE = 2, IG_ID_UP = 6, IG_ID_DOWN = 7 };
 // An answer's label: as many lines as it needs (never cut); its room from the button's sides; the answer button's
 // width before the dialog is made (ultra_wide_button.png; the real width is read from the button when laid out).
 enum { IG_LABEL_LINES = 32, IG_LABEL_PAD = 12, IG_ANSWER_WIDTH = 405 };
+// The text's box is never laid out shorter than this (both scroll arrows, 34 px each, and a little between) or three
+// lines, whichever is taller.
+enum { IG_MIN_BOX = 76 };
 
 #include "ingame_wrap.h"
 
@@ -160,6 +163,7 @@ static struct {
     volatile LONG wheel;                     // notches (SDL), up positive
     bool closeNow;
     int borrowedId;
+    int shrink;                              // px the room is cut by: the panel came out past the screen's bottom
     struct { int id, unused; const char *text, *override; } entry;   // the borrowed id's entry (the table's layout)
     char placeholder[2048];
 } gIg;
@@ -265,6 +269,7 @@ static int __fastcall IgEvTextId(void *, void *) {
     }
     int cap = screen - 24;
     if (need > cap) need = cap;
+    need -= gIg.shrink;                      // the second build (IgRun): the game measures its lines a little taller
     // the constructor adds 4 button heights to the text it measures (two answers), or 2 OK heights and 0x14 (OK alone)
     int room = need - top - (gIg.person >= 0 ? 4 * bh : 2 * okh + 0x14);
     int lines = room > 0 && gIg.lineHeight > 0 ? room / gIg.lineHeight : 0;
@@ -355,6 +360,11 @@ static void IgLayout() {
     unsigned colour = *IgLabelColour;
     int slots[IG_MAX_CHOICES], tops[IG_MAX_CHOICES];
     for (int k = 0; k < IG_MAX_CHOICES; ++k) gIg.labelLines[k] = 0;
+    // the answers' spacing: the game's (half a button) unless the panel, capped to the screen, would leave the text's
+    // box too short to read and scroll (live #163: four answers, one of two lines, under a tall portrait left one
+    // line, the arrows on each other); then the answers come closer, never under 4 px apart
+    int gap = bh / 2;
+    int room = IgAnswersRoom(slots, 0, bh, okh);
     if (n > 0) {
         void *buttons[IG_MAX_CHOICES];
         for (int k = 0; k < n; ++k) {
@@ -366,7 +376,15 @@ static void IgLayout() {
             slots[k] = IgAnswerSlot(lines, gIg.labelHeight, bh);
             if (lines > 1) gIg.labelLines[k] = lines;   // drawn over the button by IgDialogOver, every line
         }
-        IgAnswerTops(slots, n, bh, h, tops);
+        room = IgAnswersRoom(slots, n, bh, okh);
+        int minBox = 3 * gIg.lineHeight > IG_MIN_BOX ? 3 * gIg.lineHeight : IG_MIN_BOX;
+        int box = IgPanelTop() + h - room - gIg.textTop;
+        if (box < minBox) {
+            gap = bh / 2 - (minBox - box + n - 1) / n;
+            if (gap < 4) gap = 4;
+            room = IgAnswersRoomGap(slots, n, bh, okh, gap);
+        }
+        IgAnswerTopsGap(slots, n, bh, h, tops, gap);
         for (int k = 0; k < n; ++k) {
             void *b = buttons[k];
             if (!b) continue;
@@ -387,7 +405,7 @@ static void IgLayout() {
         gIg.okOn = true;
     }
     // the text's box: from its top to the room the buttons keep
-    int boxBottom = IgPanelTop() + h - IgAnswersRoom(slots, n, bh, okh);
+    int boxBottom = IgPanelTop() + h - room;
     gIg.boxHeight = boxBottom - gIg.textTop;
     if (gIg.boxHeight < gIg.lineHeight) gIg.boxHeight = gIg.lineHeight;
     gIg.visibleLines = gIg.lineHeight > 0 ? gIg.boxHeight / gIg.lineHeight : 1;
@@ -404,7 +422,9 @@ static void IgLayout() {
         gIg.lineCount = IgWrap(gIg.shown.text, gIg.textWidth, true);
         int x = gIg.textX - IgPanelLeft() + gIg.wrapFull - aw;
         IgButtonPos(gIg.arrows[0], x, gIg.textTop - IgPanelTop());
-        IgButtonPos(gIg.arrows[1], x, boxBottom - IgPanelTop() - (ah > 0 ? ah : 34));
+        int downY = boxBottom - IgPanelTop() - (ah > 0 ? ah : 34);
+        int upBottom = gIg.textTop - IgPanelTop() + (ah > 0 ? ah : 34);
+        IgButtonPos(gIg.arrows[1], x, downY > upBottom ? downY : upBottom);   // never on the up arrow
         if (!gIg.arrowsOn) {
             if (gIg.arrows[0]) AddControl(gIg.dlg, gIg.arrows[0]);
             if (gIg.arrows[1]) AddControl(gIg.dlg, gIg.arrows[1]);
@@ -611,9 +631,23 @@ static bool IgRun(void *scene, const char *title, const IgContent *first, int pe
     gIg.entry.unused = 0;
     gIg.entry.text = gIg.placeholder;
     gIg.entry.override = 0;
-    memset(gIgDialog, 0, sizeof gIgDialog);
-    IgStringSlots[gIg.borrowedId] = &gIg.entry;
-    bool shown = IgConstruct() && gIgDialog[0x4C] == 1;
+    gIg.shrink = 0;
+    bool shown = false;
+    for (int build = 0; build < 2; ++build) {
+        memset(gIgDialog, 0, sizeof gIgDialog);
+        IgStringSlots[gIg.borrowedId] = &gIg.entry;
+        shown = IgConstruct() && gIgDialog[0x4C] == 1;
+        // live #163: the game measures the room's blank lines a little taller than this file's line height, so a
+        // panel sized to the screen came out past its bottom (its art is made at that size). Built once more with
+        // the room cut by what went past, the panel then fits; the text scrolls, nothing is cut.
+        int over = shown ? *(int *)(gIgDialog + 0x20) - (IgWindowHeight(IgWindow()) - 4) : 0;
+        if (build > 0 || over <= 0) break;
+        __try {
+            IgDialogDtor(gIgDialog);
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+        }
+        gIg.shrink = over;
+    }
     if (shown) {
         unsigned char *d = gIgDialog;
         *(const char **)(d + 0x54) = gIg.title;          // the title the game draws (a pointer: never copied)
@@ -625,6 +659,10 @@ static bool IgRun(void *scene, const char *title, const IgContent *first, int pe
         // line (tests/test_ingame_popup.py runs the constructor), so it is never above two lines below the title
         gIg.textTop = *(int *)(d + 0x858);
         if (gIg.textTop < *(int *)(d + 0x850) + 2 * gIg.lineHeight) gIg.textTop = *(int *)(d + 0x850) + 2 * gIg.lineHeight;
+        // and should it still reach past the screen's bottom, the answers, OK and the text's box are laid out in what
+        // the screen shows (the text scrolls; nothing is cut)
+        int screenBottom = IgWindowHeight(IgWindow()) - 4;
+        if (screenBottom > IgPanelTop() + 0x100 && *(int *)(d + 0x20) > screenBottom) *(int *)(d + 0x20) = screenBottom;
         for (int k = 0; k < IgDialogSlots; ++k) gIgDialogVtable[k] = ((void **)IgDialogVtable)[k];
         gIgDialogVtable[3] = (void *)&IgDialogMessage;
         gIgDialogVtable[7] = (void *)&IgDialogOver;

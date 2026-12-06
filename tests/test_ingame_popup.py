@@ -207,7 +207,7 @@ def test_the_popup_is_the_games_own_and_runs_modally_like_the_games():
     assert run.index("IgStringSlots[gIg.borrowedId] = &gIg.entry;") < run.index("IgConstruct()")
     assert "IgStringSlots[gIg.borrowedId] = 0;" in POPUP.split("static bool IgConstruct()", 1)[1].split("\n}\n", 1)[0]
     assert run.index("gIgDialogVtable[3] = (void *)&IgDialogMessage;") < run.index("IgModal();")
-    assert run.index("IgModal();") < run.index("IgDialogDtor(gIgDialog);")
+    assert run.index("IgModal();") < run.rindex("IgDialogDtor(gIgDialog);")   # (the first is a too-tall first build's)
     # all sites or none: nothing is shown unless every stock byte holds
     assert "!IgReady()" in run
     # answers are never added or taken inside a click (VV's rule): the click only notes it
@@ -422,8 +422,8 @@ def _wrap(exe: Path, width: int, label: str) -> dict:
         parts = row.split()
         if parts[0] == "line":
             out["lines"].append(tuple(int(v) for v in parts[1:]))
-        elif parts[0] == "tops":
-            out["tops"] = (int(parts[1]), int(parts[2]))
+        elif parts[0] in ("tops", "topsgap"):
+            out[parts[0]] = (int(parts[1]), int(parts[2]))
         else:
             out[parts[0]] = int(parts[1])
     return out
@@ -463,6 +463,23 @@ def test_one_line_answers_keep_the_games_own_layout(wrap_harness):
     assert got["tops"] == (500 - (3 * 2 + 1) * 37 // 2, 500 - (3 * 1 + 1) * 37 // 2)
 
 
+def test_when_the_text_would_be_squeezed_the_answers_come_closer(wrap_harness):
+    """Live #163: four answers (one of two lines) under a tall portrait, the panel capped to the screen, left the text
+    one line with the arrows on each other. IgLayout then brings the answers closer (never under 4 px) until the box
+    holds three lines or both arrows (IG_MIN_BOX); the last answer keeps the game's button below it."""
+    got = _wrap(wrap_harness, 381, "Maybe Next Year")
+    assert got["roomgap"] == 2 * 37 + 2 * 8 + 37
+    assert got["topsgap"] == (500 - 37 - 37 - 8 - 37, 500 - 37 - 37)
+    assert got["topsgap"][1] == got["tops"][1]                # the last answer stays where the game puts it
+    layout = POPUP.split("static void IgLayout() {", 1)[1].split("\n}\n", 1)[0]
+    assert "int minBox = 3 * gIg.lineHeight > IG_MIN_BOX ? 3 * gIg.lineHeight : IG_MIN_BOX;" in layout
+    assert "gap = bh / 2 - (minBox - box + n - 1) / n;" in layout and "if (gap < 4) gap = 4;" in layout
+    assert "room = IgAnswersRoomGap(slots, n, bh, okh, gap);" in layout
+    assert "IgAnswerTopsGap(slots, n, bh, h, tops, gap);" in layout and "int boxBottom = IgPanelTop() + h - room;" in layout
+    assert "IgButtonPos(gIg.arrows[1], x, downY > upBottom ? downY : upBottom);" in layout   # never on the up arrow
+    assert "IG_MIN_BOX = 76" in POPUP
+
+
 def test_a_word_wider_than_the_answer_is_broken_between_letters(wrap_harness):
     word = "Lebensversicherungsgesellschaftsangestelltenausweisprüfungsstelle" * 3
     got = _wrap(wrap_harness, 200, word)
@@ -482,10 +499,33 @@ def test_long_labels_are_measured_for_the_panel_and_drawn_over_the_buttons():
     hint = POPUP.split("static void IgHintAdd(const IgContent &c) {", 1)[1].split("\n}\n", 1)[0]
     assert "IgLabelWrap(c.labels[k], IG_ANSWER_WIDTH, -1)" in hint
     layout = POPUP.split("static void IgLayout() {", 1)[1].split("\n}\n", 1)[0]
-    assert "IgAnswerSlot(lines, gIg.labelHeight, bh)" in layout and "IgAnswerTops(slots, n, bh, h, tops);" in layout
+    assert "IgAnswerSlot(lines, gIg.labelHeight, bh)" in layout and "IgAnswerTopsGap(slots, n, bh, h, tops, gap);" in layout
     assert "IgAnswersRoom(slots, n, bh, okh)" in layout
     assert "gIgDialogVtable[7] = (void *)&IgDialogOver;" in POPUP
     assert "0x44CDA0" in POPUP and "0x40C760" in POPUP
+
+
+def test_the_panel_never_runs_past_the_screens_bottom():
+    """Live #163: the panel's bottom edge went a little past the screen (the game measures the room's blank lines a
+    little taller; its panel art, [+0x3C], is made at that size by 0x40E140). The panel is then built once more with
+    the room cut by what went past (IgEvTextId's need -= gIg.shrink), the first build destroyed by the game's own
+    destructor; and should it still reach past, its bottom (+0x20) comes up to the screen's before anything is laid
+    out (IgLayout reads the height from it), so the answers, OK and the text's box always sit on the screen."""
+    run = POPUP.split("static bool IgRun(", 1)[1].split("\n}\n", 1)[0]
+    assert "for (int build = 0; build < 2; ++build) {" in run
+    assert "int over = shown ? *(int *)(gIgDialog + 0x20) - (IgWindowHeight(IgWindow()) - 4) : 0;" in run
+    assert "if (build > 0 || over <= 0) break;" in run and "gIg.shrink = over;" in run
+    loop = run.split("for (int build = 0; build < 2; ++build) {", 1)[1].split("\n    }\n", 1)[0]
+    assert loop.index("IgStringSlots[gIg.borrowedId] = &gIg.entry;") < loop.index("IgConstruct()") \
+        < loop.index("IgDialogDtor(gIgDialog);") < loop.index("gIg.shrink = over;")
+    assert run.index("gIg.shrink = 0;") < run.index("for (int build = 0;")
+    text_id = POPUP.split("static int __fastcall IgEvTextId(", 1)[1].split("\n}\n", 1)[0]
+    assert text_id.index("if (need > cap) need = cap;") < text_id.index("need -= gIg.shrink;") \
+        < text_id.index("int room = need - top")
+    clamp = "if (screenBottom > IgPanelTop() + 0x100 && *(int *)(d + 0x20) > screenBottom) *(int *)(d + 0x20) = screenBottom;"
+    assert "int screenBottom = IgWindowHeight(IgWindow()) - 4;" in run and clamp in run
+    assert run.index("IgConstruct()") < run.index(clamp) < run.index("IgLayout();")
+    assert "static int IgPanelHeight() { return *(int *)((unsigned char *)gIg.dlg + 0x20) - " in POPUP
 
 
 def test_the_window_draw_calls_plus_1c_after_the_controls(image):

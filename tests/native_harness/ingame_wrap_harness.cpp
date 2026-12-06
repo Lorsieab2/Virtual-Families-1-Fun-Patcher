@@ -2,7 +2,8 @@
 // stand-in for the game's text measure: every character 7 px wide, a space 4 px.
 // stdin: the room's width on the first line, then the answer's bytes (UTF-8) to the end.
 // stdout: "count N", each line as "line START BYTES WIDTH", then "slot S" (line height 18, button 37) and
-// "room R" (two answers: this one and a one-line one; OK 36).
+// "room R" (two answers: this one and a one-line one; OK 36), "tops A B" (a 500 px panel), then "roomgap R" and
+// "topsgap A B" with the answers 8 px apart.
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <string.h>
@@ -36,5 +37,9 @@ int main() {
     int tops[2];
     IgAnswerTops(slots, 2, 37, 500, tops);
     printf("tops %d %d\n", tops[0], tops[1]);
+    // the tighter spacing (IgLayout, when the text's box would be too short): 8 px apart
+    printf("roomgap %d\n", IgAnswersRoomGap(slots, 2, 37, 36, 8));
+    IgAnswerTopsGap(slots, 2, 37, 500, tops, 8);
+    printf("topsgap %d %d\n", tops[0], tops[1]);
     return 0;
 }

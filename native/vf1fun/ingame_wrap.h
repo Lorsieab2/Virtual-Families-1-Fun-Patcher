@@ -75,11 +75,25 @@ static int IgAnswersRoom(const int *slots, int n, int bh, int okh) {
     return sum + (n + 2) * bh / 2;                            // one-line answers: (3n + 2) * bh / 2, the game's
 }
 
-// Each answer's top (from the panel's top), laid out from the bottom up as the constructor places two.
-static void IgAnswerTops(const int *slots, int n, int bh, int panelHeight, int *tops) {
+// The same with `gap` above each answer instead of half a button (a button stays below the last). Used only when the
+// panel, capped to the screen, would leave the text's box too short to read or scroll (IgLayout).
+static int IgAnswersRoomGap(const int *slots, int n, int bh, int okh, int gap) {
+    if (n <= 0) return 2 * okh + 0x14;
+    int sum = 0;
+    for (int k = 0; k < n; ++k) sum += slots[k] + gap;
+    return sum + bh;
+}
+
+// Each answer's top (from the panel's top), laid out from the bottom up as the constructor places two, `gap` apart.
+static void IgAnswerTopsGap(const int *slots, int n, int bh, int panelHeight, int *tops, int gap) {
     int cursor = panelHeight - bh;
     for (int k = n - 1; k >= 0; --k) {
         tops[k] = cursor - slots[k];
-        cursor = tops[k] - bh / 2;
+        cursor = tops[k] - gap;
     }
+}
+
+// The game's own spacing: half a button apart.
+static void IgAnswerTops(const int *slots, int n, int bh, int panelHeight, int *tops) {
+    IgAnswerTopsGap(slots, n, bh, panelHeight, tops, bh / 2);
 }
