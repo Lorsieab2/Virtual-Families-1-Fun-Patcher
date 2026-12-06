@@ -123,6 +123,7 @@ nothing.)
 | head man 24, man 27 | GROW_FACE | forehead shows |
 | head man 47, man 48 | GROW_SCALP | bald; shaved sides |
 | head woman 0, 8, 38, 47 | GROW_FACE | forehead in front of a bun or below the hairline |
+| head woman 10 | GROW_FACE | the lit forehead under her dark hair (the owner, 2026-12-04: faces are filled up to the hairline) |
 
 ## The owner's rules for every outfit and head (2026-12-03 and 2026-12-04)
 
@@ -136,7 +137,8 @@ and of a patchy face, it "reads like he has vitiligo": every skin pixel of a fac
 - **FEATURES** (removed): measured against the workbench mask's own skin of that cell. DARK: more than 0.30 darker
   than the skin's median lightness (brows, lashes, pupils; an outline pixel beside the background is the skin's own
   edge and stays). LIPS: at least 18 degrees redder than the skin's hue, at least 1.4 times its chroma, and darker
-  than its median. IRIS: blue, green or violet (hue 180 to 330) with chroma above 0.06; a brown or hazel iris is on
+  than its median; above the middle of the face (where there are no lips) at least 36 degrees redder, so an orange
+  forehead shadow under the hair (VF1 woman 10's big head, 12 to 19 degrees) is skin and a pink brow is not. IRIS: blue, green or violet (hue 180 to 330) with chroma above 0.06; a brown or hazel iris is on
   the skin's hue, so it is found by its place: 0.12 darker than the skin's median, within 2 px of an eye white (a
   near-white piece of at least 3 px inside the head), and the darker pixels it touches.
 - **EYE RING** (added): the pale skin around the eyes. A pixel lighter than 0.78, within 15 degrees of the skin's
@@ -214,7 +216,14 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
   0.2 of the inner skin and nearer it than the hair (or enclosed by the face outline).
 - **Face edges again, last**: once the faces are whole, FACE EDGES runs once more on every head (the hair filter
   and, for VF1's old women, the young face still hold): a lit forehead patch under the hair (woman 10's big head)
-  is reached only then.
+  is reached only then. On a head whose forehead the owner named, this pass's hair palette leaves out the colours
+  within OKLab 0.035 of the head's own face colours (the lit forehead lay untoned where other heads have hair, so its
+  colours were in that palette); a light-brown fringe is farther than that and is still held back.
+- **A lit forehead** (the release check, 2026-12-05; VF1 woman 10, whose rule names her "lit forehead"): her bright
+  yellow forehead highlight (OKLab lightness 0.85 to 0.93, chroma 0.13 to 0.15) was still in her hair palette, so
+  every hair test, not only the last pass, took it back out. Her hair palette now leaves out colours at least 0.8
+  light, at least 0.9 times her face's median chroma and within 21 degrees of her face's hue; her dark maroon hair
+  and red band are nowhere near that, and no other head is named this way.
 - **Empty turns**: a head turn the workbench left with no skin at all (the top-down turns of VF1 women 6, 8, 14, 18,
   38, 39, 46 and 47, young and old) is seeded where at least 60% of the other heads are skin, in this head's own skin
   colours; the face rules then fill it.
@@ -253,6 +262,29 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
   clothes rules, the sweep and the cloth islands never take them out.
 - **The carried baby** was checked against the face rule and needed nothing: its whole face is toned, highlights
   included, and only the eyes and the swaddling are not.
+
+- **Lone specks** (2026-12-05, the release check; every body sheet, both games): a toned piece of at most 4 px
+  (LONE_SPECK_MAX; its own constant, apart from the sweep's SPECK_MAX) with no other toned pixel within 2 px is cloth when its colour is nearer the untoned pixels around it
+  than the cell's own skin (VF2 man 36's shorts hem above the sock). A lone bit of bare skin differs from the cloth
+  around it and stays. The clothes, hands and feet tests run once more after it.
+- **Inner prints** (INNER_PRINTS, named per outfit; the release check, 2026-12-05; VF2 woman 37): a toned piece of
+  at most 30 px that touches no background, where on average under half of the other outfits are skin, is the
+  print's: the peach tulips inside her skirt were toned beside her bare legs.
+- **Strict hair** (RULES `strict_hair`, named per head; the release check, 2026-12-05): hair was toned beside the
+  cheeks and ears, where the other heads are skin, so the hair tests (only where under 12% of the others are skin)
+  never looked there. On a named head, after the eye whites, a toned pixel where under 30% of the other heads (same
+  turn) are skin (STRICT_HAIR_SHARE) is hair:
+  - **SHARE** (VF2 women 25, 38, 41, 43 and men 25, 38, 39, 43, 45): every such pixel. Their tan, golden and blond
+    hair is the same color as their face highlights, so color cannot part them; their faces are drawn to the same
+    outline as every other head.
+  - **COLOR** (VF1 man 24): only such a pixel nearer the head's own hair than its face. His big heads are drawn to
+    their own outlines (their eyes and ears sit where few other big heads have skin), but his tan hair is far from
+    his face's color; streaks across his big head's hair were toned.
+  - Big heads are drawn to their own outlines in both games, so on a big head a SHARE head is a COLOR head (taking
+    every such pixel untoned VF2 woman 25's big forehead and cheeks).
+- **A whole bare Holiday foot** (the release check, 2026-12-05; VF2 man's pajamas, frame 55): a bare-foot piece that
+  touches the background and holds enough skin to be a sole is toned whole even when it is not the lowest one (the
+  raised upper foot was left untoned).
 
 VF1 rows named by the sweep (RULES): PANTS_CLOTH for men 2, 4, 5, 13, 15, 18, 30, 33, 34, 37, 38 and 45 and women
 16 and 29; SHOES_CLOTH for woman 17 (cream shoes); UPPER_CLOTH for man 43 (cream cuffs) and women 19 (pink shirt)
