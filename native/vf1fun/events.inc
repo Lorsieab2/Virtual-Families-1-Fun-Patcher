@@ -37,21 +37,36 @@ static int PickAnEventCost() { return gFreeCheats ? 0 : SliderPrice(PickAnEventP
 
 static bool EventIsEmail(void *event) { return ((EventBoolFn)(*(void ***)event)[EventEmailSlot])(event); }
 
+// Every event's title and its string id, read once for a whole list (EventTitlesRead): the chooser's lines compare
+// each title with every earlier one, which read the game's string table 2,556 times for one list (71 each now).
+static wchar_t gEventTitle[kIslandEventCount + 1][128];
+static int gEventTitleId[kIslandEventCount + 1];
+
+static void EventTitlesRead() {
+    for (int i = 1; i <= kIslandEventCount; ++i) {
+        void *event = IslandEventList[i];
+        gEventTitle[i][0] = 0;
+        gEventTitleId[i] = 0;
+        if (!event) continue;
+        gEventTitleId[i] = ((EventIntFn)(*(void ***)event)[EventTitleSlot])(event);
+        // GameTextW's result lives only until four more are read
+        wcscpy_s(gEventTitle[i], 128, GameTextW(GetString(StringsGet(), gEventTitleId[i]), 120));
+    }
+}
+
 // "Popup Event: The Earthquake", "Email Event: Subject: Tax Audit"; a title that an earlier event already has gets
-// " (2)" (the game has two Electric Bill Corrections, two Tax Audits, two Little Visitors...).
+// " (2)" (the game has two Electric Bill Corrections, two Tax Audits, two Little Visitors...). The titles as
+// EventTitlesRead read them last.
 static void EventLabel(int index, wchar_t *out, int cap) {
     void *event = IslandEventList[index];
     out[0] = 0;
     if (!event) return;
-    int id = ((EventIntFn)(*(void ***)event)[EventTitleSlot])(event);
-    wchar_t title[128];   // GameTextW's result lives only until four more are read
-    wcscpy_s(title, 128, GameTextW(GetString(StringsGet(), id), 120));
+    int id = gEventTitleId[index];
+    const wchar_t *title = gEventTitle[index];
     int same = 1;
     for (int j = 1; j < index; ++j) {
-        void *other = IslandEventList[j];
-        if (!other) continue;
-        int otherId = ((EventIntFn)(*(void ***)other)[EventTitleSlot])(other);
-        if (otherId == id || wcscmp(GameTextW(GetString(StringsGet(), otherId), 120), title) == 0)
+        if (!IslandEventList[j]) continue;
+        if (gEventTitleId[j] == id || wcscmp(gEventTitle[j], title) == 0)
             ++same;
     }
     wchar_t number[16] = L"";
@@ -76,6 +91,8 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     case WM_INITDIALOG: {
         HWND list = GetDlgItem(dlg, ID_PE_LIST);
         IslandEventListReady();   // the game's 71 events, even before its first Random Event
+        EventTitlesRead();        // once for the whole list
+        SendMessageW(list, WM_SETREDRAW, FALSE, 0);   // filled in one go, then drawn once
         for (int i = 1; i <= kIslandEventCount; ++i) {
             wchar_t line[200];
             EventLabel(i, line, 200);
@@ -90,6 +107,8 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             int row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
             if (row >= 0) SendMessageW(list, LB_SETITEMDATA, row, kPickMoreBase + k);
         }
+        SendMessageW(list, WM_SETREDRAW, TRUE, 0);
+        InvalidateRect(list, 0, TRUE);
         SendMessageW(list, LB_SETCURSEL, 0, 0);
         wchar_t s[600];
         swprintf(s, 600, TR(L"The picked event pops up as soon as the Upgrades menu is closed, if it can happen now. "
@@ -110,7 +129,7 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             if (!more && (index < 1 || index > kIslandEventCount)) break;
             wchar_t s[400], label[200];
             if (more) MeLabel(index - kPickMoreBase, label, 200);
-            else EventLabel(index, label, 200);
+            else { EventTitlesRead(); EventLabel(index, label, 200); }
             if (CurrentMoney() < PickAnEventCost()) {
                 swprintf(s, 400, TR(L"Pick an Event costs $%d, and you don't have enough money."), PickAnEventCost());
                 Message(dlg, s);

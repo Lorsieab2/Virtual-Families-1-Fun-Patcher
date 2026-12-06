@@ -145,6 +145,7 @@ static struct {
     IgAnswerFn answer;
     IgHint hints[IG_MAX_HINTS];              // the event's texts (each with its answers) the panel is sized for
     int hintCount;
+    int hintLineCap;                         // a hint's lines are counted up to this: past it, the panel is the screen's
     // the layout
     void *impl, *font;
     unsigned colour;
@@ -637,13 +638,20 @@ static bool IgMeasureReady() {
     gIg.labelFont = gIg.font;                // the game's buttons label in the strings' font (IgLayout's ButtonSetText)
     gIg.labelHeight = gIg.lineHeight;
     gIg.wrapFull = 0x1B0;                    // the constructor's box (checked: IgSites)
+    // A hint taller than the screen gives the panel the screen's height (IgEvTextId caps it there), however much
+    // taller it is: its lines are counted only up to twice the screen's (a 20,000-letter page is never measured to its
+    // end, 40 times, before its popup shows: the owner's "the games freeze or get slow", 2026-12-05).
+    int screen = IgWindowHeight(window);
+    gIg.hintLineCap = screen > 0 ? 2 * (screen / gIg.lineHeight) + 2 : IG_MAX_LINES;
+    if (gIg.hintLineCap > IG_MAX_LINES) gIg.hintLineCap = IG_MAX_LINES;
     return gIg.impl && gIg.font;
 }
 
 static void IgHintAdd(const IgContent &c) {
     if (gIg.hintCount >= IG_MAX_HINTS) return;
     IgHint &hint = gIg.hints[gIg.hintCount];
-    hint.lines = IgWrap(c.text, gIg.wrapFull, false);
+    hint.lines = IgWrapText(c.text, gIg.wrapFull, &IgMeasureIn, gIg.font, 0, 0,
+                            gIg.hintLineCap > 0 ? gIg.hintLineCap : IG_MAX_LINES);
     hint.choices = c.choices < IG_MAX_CHOICES ? c.choices : IG_MAX_CHOICES;
     for (int k = 0; k < hint.choices; ++k) hint.labelLines[k] = IgLabelWrap(c.labels[k], IG_ANSWER_WIDTH, -1);
     ++gIg.hintCount;
