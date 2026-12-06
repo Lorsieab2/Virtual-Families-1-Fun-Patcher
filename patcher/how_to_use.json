@@ -323,10 +323,19 @@
       ]
     },
     {
+      "ids": ["BigGameWindow"],
+      "guide": [
+        "The game's window opens at 1024x768 (the Virtual Villagers games' size) instead of 800x600, and comes back at that size after full screen.",
+        "It works with Sharp Full Screen Picture (4K Filter) on or off. With the filter off the picture is stretched as in full screen, a little blocky; with it on it is sharp.",
+        "Windows enlarges the window by its display scaling too. Any size you give the window yourself is kept.",
+        "Keep Fix Vanilla Game Bugs on with it: it puts the mouse in the right spot (without it the window stays 800x600). On by default. Not yet seen in a running game with the filter off."
+      ]
+    },
+    {
       "ids": ["SharpPicture"],
       "guide": [
         "Makes the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky or blurred. No art is replaced.",
-        "The window opens bigger (1024x768, the Virtual Villagers games' size); full screen uses the whole screen. Sharpest with Windows scaling at 100%.",
+        "With Big Game Window (1024x768) on, it draws in that bigger window; full screen uses the whole screen. Sharpest with Windows scaling at 100%.",
         "Black bars keep the picture's shape; clicking a bar does nothing. Its Settings... button can stretch it instead. If the graphics card is too slow, a lighter version is used by itself.",
         "Keep Fix Vanilla Game Bugs on with it: it puts the mouse in the right spot. Off by default; Select All Patches and Owner's Defaults tick it. Not yet seen in a running game."
       ]

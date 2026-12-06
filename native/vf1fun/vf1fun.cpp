@@ -1588,8 +1588,9 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
     if (rate >= 1 && rate <= 11)
         gCheatInterestPercent = rate;
     ApplyEffectiveInterest();
-    // Sharp Full Screen Picture (4K Filter): vf1sharp.dll draws the game's finished picture itself. Started before
-    // vf1fsmouse.dll, which then asks it where the picture is in the window.
+    // Sharp Full Screen Picture (4K Filter): vf1sharp.dll draws the game's finished picture itself, at whatever size
+    // the window is (Big Game Window's 1024x768 below, or the game's 800x600). Started before vf1fsmouse.dll, which
+    // then asks it where the picture is in the window.
     if (SettingOn(L"SharpPicture", false))
         LoadFixCompanion(L"vf1sharp.dll", "VF1SharpPicture_Startup");
     if (SettingOn(L"FixVanillaGameBugs", true)) {
@@ -1602,6 +1603,11 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallPetTurtleOfferFix();
         InstallOutfitPictureFix();
     }
+    // Big Game Window (1024x768): vf1bigwindow.dll opens the game's window at 1024x768 and gives it back that size
+    // after full screen, with Sharp Full Screen Picture on or off. After vf1fsmouse.dll: it installs nothing unless
+    // that mouse fix is installed (the mouse would be off in a window bigger than the game's 800x600 picture).
+    if (SettingOn(L"BigGameWindow", true))
+        LoadFixCompanion(L"vf1bigwindow.dll", "VF1BigWindow_Startup");
     if (SettingOn(L"ScrollableItemSlots", false))  // after the outfit pictures: it borrows two of their functions
         LoadSlotsCompanion();
     if (SettingOn(L"StoreRefreshKey", true))
