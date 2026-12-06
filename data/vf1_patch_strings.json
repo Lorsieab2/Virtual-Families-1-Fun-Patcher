@@ -115,7 +115,7 @@
    "format": false,
    "where": [
     "native/vf1fun/appearance_page.inc:244",
-    "native/vf1fun/custom_events.inc:539",
+    "native/vf1fun/custom_events.inc:686",
     "native/vf1fun/events.inc:140",
     "native/vf1fun/family_page.inc:154",
     "native/vf1fun/family_page.inc:287",
@@ -134,13 +134,526 @@
    ]
   },
   {
+   "id": "vf1fun.name_gains_d_happiness",
+   "english": "{name} gains %d happiness.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:306"
+   ]
+  },
+  {
+   "id": "vf1fun.name_loses_d_happiness",
+   "english": "{name} loses %d happiness.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:306"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_gains_d_happiness",
+   "english": "Everyone gains %d happiness.",
+   "room": 84,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:307"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_loses_d_happiness",
+   "english": "Everyone loses %d happiness.",
+   "room": 84,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:307"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_else_gains_d_happiness",
+   "english": "Everyone else gains %d happiness.",
+   "room": 99,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:308"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_else_loses_d_happiness",
+   "english": "Everyone else loses %d happiness.",
+   "room": 99,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:308"
+   ]
+  },
+  {
+   "id": "vf1fun.name_gains_d_health",
+   "english": "{name} gains %d health.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:309"
+   ]
+  },
+  {
+   "id": "vf1fun.name_loses_d_health",
+   "english": "{name} loses %d health.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:309"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_gains_d_health",
+   "english": "Everyone gains %d health.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:310"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_loses_d_health",
+   "english": "Everyone loses %d health.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:310"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_else_gains_d_health",
+   "english": "Everyone else gains %d health.",
+   "room": 90,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:311"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_else_loses_d_health",
+   "english": "Everyone else loses %d health.",
+   "room": 90,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:311"
+   ]
+  },
+  {
+   "id": "vf1fun.name_gains_d_energy",
+   "english": "{name} gains %d energy.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:312"
+   ]
+  },
+  {
+   "id": "vf1fun.name_loses_d_energy",
+   "english": "{name} loses %d energy.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:312"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_gains_d_energy",
+   "english": "Everyone gains %d energy.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:313"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_loses_d_energy",
+   "english": "Everyone loses %d energy.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:313"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_else_gains_d_energy",
+   "english": "Everyone else gains %d energy.",
+   "room": 90,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:314"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_else_loses_d_energy",
+   "english": "Everyone else loses %d energy.",
+   "room": 90,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:314"
+   ]
+  },
+  {
+   "id": "vf1fun.name_s_fed_rises_by_d",
+   "english": "{name}'s Fed rises by %d.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:315"
+   ]
+  },
+  {
+   "id": "vf1fun.name_s_fed_falls_by_d",
+   "english": "{name}'s Fed falls by %d.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:315"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_s_fed_rises_by_d",
+   "english": "Everyone's Fed rises by %d.",
+   "room": 81,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:316"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_s_fed_falls_by_d",
+   "english": "Everyone's Fed falls by %d.",
+   "room": 81,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:316"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_else_s_fed_rises_by_d",
+   "english": "Everyone else's Fed rises by %d.",
+   "room": 96,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:317"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_else_s_fed_falls_by_d",
+   "english": "Everyone else's Fed falls by %d.",
+   "room": 96,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:317"
+   ]
+  },
+  {
+   "id": "vf1fun.name_becomes_sick",
+   "english": "{name} becomes sick.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:320"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_becomes_sick",
+   "english": "Everyone becomes sick.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:320"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_else_becomes_sick",
+   "english": "Everyone else becomes sick.",
+   "room": 81,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:320"
+   ]
+  },
+  {
+   "id": "vf1fun.name_is_cured",
+   "english": "{name} is cured.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:321"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_is_cured",
+   "english": "Everyone is cured.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:321"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_else_is_cured",
+   "english": "Everyone else is cured.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:321"
+   ]
+  },
+  {
+   "id": "vf1fun.name_is_promoted",
+   "english": "{name} is promoted.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:322"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_with_a_career_is_promoted",
+   "english": "Everyone with a career is promoted.",
+   "room": 105,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:322"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_else_with_a_career_is_promoted",
+   "english": "Everyone else with a career is promoted.",
+   "room": 120,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:323"
+   ]
+  },
+  {
+   "id": "vf1fun.the_family_gains_d",
+   "english": "The family gains $%d.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/custom_events.inc:346"
+   ]
+  },
+  {
+   "id": "vf1fun.the_family_loses_d",
+   "english": "The family loses $%d.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/custom_events.inc:346"
+   ]
+  },
+  {
+   "id": "vf1fun.the_family_gains_d_food",
+   "english": "The family gains %d food.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/custom_events.inc:349"
+   ]
+  },
+  {
+   "id": "vf1fun.the_family_loses_d_food",
+   "english": "The family loses %d food.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/custom_events.inc:349"
+   ]
+  },
+  {
+   "id": "vf1fun.the_family_s_food_is_now_d",
+   "english": "The family's food is now %d.",
+   "room": 84,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/custom_events.inc:351"
+   ]
+  },
+  {
+   "id": "vf1fun.the_house_gets_messier",
+   "english": "The house gets messier.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:363"
+   ]
+  },
+  {
+   "id": "vf1fun.1_weed_grows_in_the_yard",
+   "english": "1 weed grows in the yard.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:366"
+   ]
+  },
+  {
+   "id": "vf1fun.d_weeds_grow_in_the_yard",
+   "english": "%d weeds grow in the yard.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/custom_events.inc:367"
+   ]
+  },
+  {
+   "id": "vf1fun.the_house_is_cleaned",
+   "english": "The house is cleaned.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:370"
+   ]
+  },
+  {
+   "id": "vf1fun.the_yard_is_cleaned",
+   "english": "The yard is cleaned.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:371"
+   ]
+  },
+  {
+   "id": "vf1fun.a_collectible_appears_in_the_yard",
+   "english": "A collectible appears in the yard.",
+   "room": 102,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:372"
+   ]
+  },
+  {
+   "id": "vf1fun.an_item_is_put_in_the_tray",
+   "english": "An item is put in the tray.",
+   "room": 81,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:373"
+   ]
+  },
+  {
+   "id": "vf1fun.1_sock_is_picked_up",
+   "english": "1 sock is picked up.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:375"
+   ]
+  },
+  {
+   "id": "vf1fun.d_socks_are_picked_up",
+   "english": "%d socks are picked up.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/custom_events.inc:376"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_watches_tv",
+   "english": "Everyone watches TV.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:379"
+   ]
+  },
+  {
+   "id": "vf1fun.everyone_goes_out_to_the_yard",
+   "english": "Everyone goes out to the yard.",
+   "room": 90,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:379"
+   ]
+  },
+  {
+   "id": "vf1fun.no_effect",
+   "english": "(no effect)",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/custom_events.inc:408",
+    "native/vf1fun/custom_events.inc:437",
+    "native/vf1fun/more_events.inc:588",
+    "native/vf1fun/more_events_data.inc:7",
+    "native/vf1fun/more_events_data.inc:20",
+    "native/vf1fun/more_events_data.inc:52",
+    "native/vf1fun/more_events_data.inc:57",
+    "native/vf1fun/more_events_data.inc:68",
+    "native/vf1fun/more_events_data.inc:73",
+    "native/vf1fun/more_events_data.inc:82",
+    "native/vf1fun/more_events_data.inc:86",
+    "native/vf1fun/more_events_data.inc:89",
+    "native/vf1fun/more_events_data.inc:128",
+    "native/vf1fun/more_events_data.inc:290"
+   ]
+  },
+  {
    "id": "vf1fun.someone",
    "english": "someone",
    "room": 80,
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:302"
+    "native/vf1fun/custom_events.inc:446"
    ]
   },
   {
@@ -150,11 +663,11 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:458",
-    "native/vf1fun/custom_events.inc:473",
+    "native/vf1fun/custom_events.inc:605",
+    "native/vf1fun/custom_events.inc:620",
     "native/vf1fun/events.inc:178",
     "native/vf1fun/events.inc:195",
-    "native/vf1fun/more_events.inc:769"
+    "native/vf1fun/more_events.inc:786"
    ]
   },
   {
@@ -164,7 +677,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:490"
+    "native/vf1fun/custom_events.inc:637"
    ]
   },
   {
@@ -174,7 +687,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:493"
+    "native/vf1fun/custom_events.inc:640"
    ]
   },
   {
@@ -184,7 +697,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:508"
+    "native/vf1fun/custom_events.inc:655"
    ]
   },
   {
@@ -194,7 +707,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:512"
+    "native/vf1fun/custom_events.inc:659"
    ]
   },
   {
@@ -204,7 +717,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:518"
+    "native/vf1fun/custom_events.inc:665"
    ]
   },
   {
@@ -214,7 +727,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:519",
+    "native/vf1fun/custom_events.inc:666",
     "native/vf1fun/vf1fun.cpp:278",
     "native/vf1fun/vf1fun.cpp:281",
     "native/vf1fun/vf1fun.cpp:286"
@@ -227,7 +740,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:535"
+    "native/vf1fun/custom_events.inc:682"
    ]
   },
   {
@@ -237,7 +750,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:538"
+    "native/vf1fun/custom_events.inc:685"
    ]
   },
   {
@@ -258,7 +771,7 @@
    "format": false,
    "where": [
     "native/vf1fun/events.inc:59",
-    "native/vf1fun/more_events.inc:764"
+    "native/vf1fun/more_events.inc:781"
    ]
   },
   {
@@ -269,7 +782,7 @@
    "format": false,
    "where": [
     "native/vf1fun/events.inc:59",
-    "native/vf1fun/more_events.inc:764"
+    "native/vf1fun/more_events.inc:781"
    ]
   },
   {
@@ -3901,8 +4414,8 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/more_events.inc:543",
-    "native/vf1fun/more_events.inc:545"
+    "native/vf1fun/more_events.inc:545",
+    "native/vf1fun/more_events.inc:547"
    ]
   },
   {
@@ -3912,8 +4425,8 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/more_events.inc:575",
-    "native/vf1fun/more_events.inc:577"
+    "native/vf1fun/more_events.inc:577",
+    "native/vf1fun/more_events.inc:579"
    ]
   },
   {
@@ -3923,7 +4436,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/more_events.inc:579"
+    "native/vf1fun/more_events.inc:581"
    ]
   },
   {
@@ -3933,28 +4446,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/more_events.inc:580"
-   ]
-  },
-  {
-   "id": "vf1fun.no_effect",
-   "english": "(no effect)",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/more_events.inc:586",
-    "native/vf1fun/more_events_data.inc:7",
-    "native/vf1fun/more_events_data.inc:20",
-    "native/vf1fun/more_events_data.inc:52",
-    "native/vf1fun/more_events_data.inc:57",
-    "native/vf1fun/more_events_data.inc:68",
-    "native/vf1fun/more_events_data.inc:73",
-    "native/vf1fun/more_events_data.inc:82",
-    "native/vf1fun/more_events_data.inc:86",
-    "native/vf1fun/more_events_data.inc:89",
-    "native/vf1fun/more_events_data.inc:128",
-    "native/vf1fun/more_events_data.inc:290"
+    "native/vf1fun/more_events.inc:582"
    ]
   },
   {

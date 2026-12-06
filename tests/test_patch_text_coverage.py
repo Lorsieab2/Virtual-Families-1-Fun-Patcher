@@ -214,7 +214,8 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
             assert lit.call in ("Item", "Begin", "Message", "Confirm") or \
                 lit.path.rsplit("/", 1)[-1] in ("pages.inc", "services.inc", "patcher_achievements.inc",
                                                 "vf1fun.cpp", "story_page.inc", "more_events.inc",
-                                                "more_events_data.inc", "owned_upgrades.inc"), lit
+                                                "more_events_data.inc", "owned_upgrades.inc",
+                                                "custom_events.inc"), lit   # CeEffectLine: Tr(gCeStatLines/gCeWhoLines)
     # More Events' table and its pronouns are translated where they are shown (more_events.inc, custom_events.inc)
     more, engine = source("more_events.inc"), source("custom_events.inc")
     assert "title = Tr(title);" in engine and "if (text && text[0]) text = Tr(text);" in engine

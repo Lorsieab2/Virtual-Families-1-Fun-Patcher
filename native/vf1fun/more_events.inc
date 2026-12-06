@@ -332,10 +332,13 @@ static void MeAsk(const MeInfo &e, int person, CePopup &p) {
     CeCompose(p, e.title, notes ? e.note : 0, e.page->text, person, e.page);
 }
 
-// An outcome's result (translated in CeCompose), when it has one.
-static bool MeTell(const MeInfo &e, const CeOutcome &out, int person, CePopup &p) {
-    if (!out.result[0]) return false;
-    CeCompose(p, e.title, 0, out.result, person, 0);
+// An outcome's result page (CeResultText: its Result text, translated, then a line for each effect, or "(no
+// effect)"; every More Events outcome ends the event). With `apply` its effects are made, each as its line says.
+static bool MeTell(const MeInfo &e, const CeOutcome &out, int person, bool apply, CePopup &p) {
+    static wchar_t text[8192];
+    CeResultText(out, person, apply, true, text, 8192);
+    if (!text[0]) return false;
+    CeCompose(p, e.title, 0, text, person, 0);
     return true;
 }
 
@@ -363,9 +366,8 @@ static bool MeAnswer(int pick, IgContent *next) {
     int o = MeRollOutcome(e, pick);
     if (o < 0) return false;
     const CeOutcome &out = e.page->choices[pick].outcomes[o];
-    for (int x = 0; x < out.effectCount; ++x) CeApply(out.effects[x], gMePlay.person);
     CePopup p;
-    if (!MeTell(e, out, gMePlay.person, p)) return false;
+    if (!MeTell(e, out, gMePlay.person, true, p)) return false;   // its effects are made here
     CeContent(p, next);
     CeComposeFree(p);
     return true;
@@ -385,7 +387,7 @@ static bool MePlay(int k, int person, void *scene) {
     IgHintsBegin();                                 // the panel holds the question and every result
     for (int c = 0; c < e.page->choiceCount; ++c)
         for (int o = 0; o < e.page->choices[c].outcomeCount; ++o) {
-            if (!MeTell(e, e.page->choices[c].outcomes[o], person, p)) continue;
+            if (!MeTell(e, e.page->choices[c].outcomes[o], person, false, p)) continue;   // the largest amounts
             CeContent(p, &gMeHint);
             CeComposeFree(p);
             IgHintAdd(gMeHint);
@@ -644,6 +646,15 @@ static CeEffect MxEffect(int code, int a, int b, int target) {
     return x;
 }
 
+// A mixer's text (freed here) with its effects' lines under it (CeLinesFor: each amount drawn now, so the lines say
+// exactly what CeApplyAll then makes), as every event outcome shows them.
+static wchar_t *MxWithLines(wchar_t *text, CeEffect *fx, int n, int person) {
+    static wchar_t lines[2048];
+    CeLinesFor(fx, n, person, true, lines, 2048);
+    if (!text || !lines[0]) return text;
+    return MxCat(MxCat(text, L"\n\n"), lines);
+}
+
 // The Family Trip: the offer, then (when the family goes) the price, the story, happiness and tiredness for all.
 static int MxTrip(int person, void *scene) {
     int place = MxPickPlace(person);
@@ -651,7 +662,9 @@ static int MxTrip(int person, void *scene) {
     int offer = MxTripOffer(scene, place, person);
     if (offer != 0) return offer;                   // not shown (-1), or Maybe Next Year (1)
     const MxPlace &pl = gMxTripPlaces[place];
-    CeApply(MxEffect(CE_MONEY, -pl.cost, -pl.cost, CE_TARGET_PERSON), person);
+    CeEffect fx[3] = { MxEffect(CE_MONEY, -pl.cost, -pl.cost, CE_TARGET_PERSON),
+                       MxEffect(CE_HAPPINESS, MX_TRIP_HAPPINESS, 0, CE_TARGET_EVERYONE),
+                       MxEffect(CE_ENERGY, MX_TRIP_ENERGY, 0, CE_TARGET_EVERYONE) };
     int acts[8], n = 0;
     for (int a = 0; a < pl.activityCount && n < 8; ++a) if (MxFits(pl.activities[a], -1)) acts[n++] = a;
     int first = (int)CeRandom((unsigned)n);
@@ -659,10 +672,11 @@ static int MxTrip(int person, void *scene) {
     int title = MxPick(gMxTripTitles, MX_LEN(gMxTripTitles), -1);
     int opening = MxPick(gMxTripOpenings, MX_LEN(gMxTripOpenings), person);
     const MxLine &closing = MxClosing(gMxTripNice, MX_LEN(gMxTripNice), gMxTripBitter, MX_LEN(gMxTripBitter), person);
-    MxShow(scene, gMxTripTitles[title < 0 ? 0 : title].text,
-           MxTripStory(place, opening < 0 ? 0 : opening, acts[first], acts[second], closing), person, false);
-    CeApply(MxEffect(CE_HAPPINESS, MX_TRIP_HAPPINESS, 0, CE_TARGET_EVERYONE), person);
-    CeApply(MxEffect(CE_ENERGY, MX_TRIP_ENERGY, 0, CE_TARGET_EVERYONE), person);
+    wchar_t *story = MxWithLines(MxTripStory(place, opening < 0 ? 0 : opening, acts[first], acts[second], closing),
+                                 fx, 3, person);
+    CeApply(fx[0], person);                         // the price, paid as the family goes (before the story)
+    MxShow(scene, gMxTripTitles[title < 0 ? 0 : title].text, story, person, false);
+    CeApplyAll(fx + 1, 2, person);
     return 0;
 }
 
@@ -673,11 +687,12 @@ static bool MxMilestone(int person, void *scene) {
     int opening = MxPick(gMxMsOpenings, MX_LEN(gMxMsOpenings), -1);
     int reaction = MxPick(gMxMsReactions, MX_LEN(gMxMsReactions), -1);
     const MxLine &closing = MxClosing(gMxMsNice, MX_LEN(gMxMsNice), gMxMsBitter, MX_LEN(gMxMsBitter), person);
-    if (!MxShow(scene, gMixers[MX_MILESTONE].title,
-                MxMilestoneText(opening < 0 ? 0 : opening, line, reaction < 0 ? 0 : reaction, closing), person, false))
-        return false;
-    CeApply(MxEffect(CE_HAPPINESS, MX_MILESTONE_PERSON, 0, CE_TARGET_PERSON), person);
-    CeApply(MxEffect(CE_HAPPINESS, MX_MILESTONE_EVERYONE, 0, CE_TARGET_EVERYONE), person);
+    CeEffect fx[2] = { MxEffect(CE_HAPPINESS, MX_MILESTONE_PERSON, 0, CE_TARGET_PERSON),
+                       MxEffect(CE_HAPPINESS, MX_MILESTONE_EVERYONE, 0, CE_TARGET_EVERYONE) };
+    wchar_t *text = MxWithLines(MxMilestoneText(opening < 0 ? 0 : opening, line, reaction < 0 ? 0 : reaction, closing),
+                                fx, 2, person);
+    if (!MxShow(scene, gMixers[MX_MILESTONE].title, text, person, false)) return false;
+    CeApplyAll(fx, 2, person);
     return true;
 }
 
@@ -697,18 +712,20 @@ static bool MxNews(int person, void *scene) {
     if (line < 0) return false;
     const MxLine &news = gMxNewsLines[line];
     int subject = MxPick(gMxNewsSubjects, MX_LEN(gMxNewsSubjects), -1);
-    if (!MxShow(scene, gMixers[MX_NEWS].title,
-                MxNewsText(subject < 0 ? 0 : subject, line, MxPickSignature(news.flags & MX_FLAG_WORK)), person,
-                gMixers[MX_NEWS].kind == ME_EMAIL))
-        return false;
+    CeEffect fx[3];
+    int n = 0;
     if (news.flags & MX_FLAG_WORK) {
-        CeApply(MxEffect(CE_HAPPINESS, MX_WORK_HAPPINESS, 0, CE_TARGET_PERSON), person);
-        CeApply(MxEffect(CE_MONEY, MX_WORK_MONEY_LOW, MX_WORK_MONEY_HIGH, CE_TARGET_PERSON), person);
+        fx[n++] = MxEffect(CE_HAPPINESS, MX_WORK_HAPPINESS, 0, CE_TARGET_PERSON);
+        fx[n++] = MxEffect(CE_MONEY, MX_WORK_MONEY_LOW, MX_WORK_MONEY_HIGH, CE_TARGET_PERSON);
         if ((news.flags & MX_FLAG_RAISE) && CeRandom(MX_PROMOTE_ONE_IN) == 0)
-            CeApply(MxEffect(CE_PROMOTE, 0, 0, CE_TARGET_PERSON), person);
+            fx[n++] = MxEffect(CE_PROMOTE, 0, 0, CE_TARGET_PERSON);
     } else {
-        CeApply(MxEffect(CE_HAPPINESS, MX_SCHOOL_HAPPINESS, 0, CE_TARGET_PERSON), person);
+        fx[n++] = MxEffect(CE_HAPPINESS, MX_SCHOOL_HAPPINESS, 0, CE_TARGET_PERSON);
     }
+    wchar_t *text = MxWithLines(MxNewsText(subject < 0 ? 0 : subject, line, MxPickSignature(news.flags & MX_FLAG_WORK)),
+                                fx, n, person);
+    if (!MxShow(scene, gMixers[MX_NEWS].title, text, person, gMixers[MX_NEWS].kind == ME_EMAIL)) return false;
+    CeApplyAll(fx, n, person);
     return true;
 }
 

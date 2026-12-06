@@ -93,8 +93,26 @@ extern "C" __declspec(dllexport) void __cdecl T_MoreShow(int k, int person) {
     T_Hand(p);
     for (int c = 0; c < e.page->choiceCount; ++c)
         for (int o = 0; o < e.page->choices[c].outcomeCount; ++o)
-            if (MeTell(e, e.page->choices[c].outcomes[o], person, p)) T_Hand(p);
+            if (MeTell(e, e.page->choices[c].outcomes[o], person, false, p)) T_Hand(p);
     gCeMore = false;
+}
+// Every effect line (CeEffectLine: each stat, gain and loss, for the person, everyone and everyone else; sick, cured,
+// promoted), as a result page lists it: the lines tables are translated where they are written
+extern "C" __declspec(dllexport) void __cdecl T_EffectLines(int person) {
+    wchar_t out[200];
+    const int stats[4] = { CE_HAPPINESS, CE_HEALTH, CE_ENERGY, CE_FED };
+    for (int t = CE_TARGET_PERSON; t <= CE_TARGET_OTHERS; ++t) {
+        for (int s = 0; s < 4; ++s)
+            for (int a = -5; a <= 5; a += 10) {
+                CeEffect x = { stats[s], a, a, t };
+                CeEffectLine(x, person, out, 200);
+            }
+        const int who[3][2] = { { CE_SICK, 2 }, { CE_CURE, 0 }, { CE_PROMOTE, 0 } };
+        for (int w = 0; w < 3; ++w) {
+            CeEffect x = { who[w][0], who[w][1], who[w][1], t };
+            CeEffectLine(x, person, out, 200);
+        }
+    }
 }
 // More Events 2's mixers as MxPlay composes them for the game's popup (MxOfferPage, MxNoEffectPage and MxCompose
 // with the texts), every pool line at least once, each handed to the test as a CePopup
@@ -591,6 +609,13 @@ def test_every_marked_line_is_translated_where_it_is_shown(emu, sentinels):
     e.call(e.dll_export("T_SkinChoices"))
     e.call(e.dll_export("T_FreeRefused"))
     more_events_popups(e, sentinels)
+    for slot in (0, 1):                                 # two at home, each with a career: every effect line is made
+        v = villager(slot)
+        e.write(v + 0x13574, b"\x01")
+        e.write(v + 0x13578, b"\x00")
+        e.w32(v + 0x2AE0, 80)
+        e.w32(v + 0x2B6C, 3)
+    e.call(e.dll_export("T_EffectLines"), (0,))
     for lit in pt.literals("vf1fun"):                   # a line handed to Message / Confirm as it is
         if lit.marker == "TR_N" and lit.call in ("Message", "Confirm") and lit.argument == 1:
             at = e.alloc(len(lit.text) * 2 + 4)
