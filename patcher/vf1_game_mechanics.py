@@ -443,7 +443,7 @@ CAREER_LIST: tuple[Career, ...] = tuple(
 # The page
 # ---------------------------------------------------------------------------
 
-# Hidden keys, clicks and cheats (research 2026-10-27, C:\vf1\gm_research t_keys.py / keymap.py / cmap.py):
+# Hidden keys, clicks and cheats (research 2026-10-27, from the game's key, click and cheat handlers):
 # The engine's event pump 0x4047B0 (ldwGame::Run 0x402CC0 -> 0x40A0D0 -> 0x4092D0, every frame) polls SDL and posts
 # through ldwEventManager 0x401E80 to every active scene (ldwScene::SetActive 0x40C700 registers it):
 #   SDL_TEXTINPUT, one byte  -> (5, 0, the typed character)      0x4049C4  (so 'r' and 'R' differ)
@@ -2353,8 +2353,7 @@ def _index() -> list[Fact]:
 
 
 # ---------------------------------------------------------------------------
-# The groups Virtual Families 2's page has (research 2026-10-27 in C:\vf1\gm_research and the session's p_*.py
-# scripts; every address is VF1's own).
+# The groups Virtual Families 2's page has (research 2026-10-27; every address is VF1's own).
 # ---------------------------------------------------------------------------
 
 # The sky: CWeather at 0x8352A4 (no RTTI; the engine's CWeather / CSunBeam 0x834D98 / CRain 0x831D90 / CLightning

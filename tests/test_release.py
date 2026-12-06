@@ -208,3 +208,14 @@ def test_test_translations_never_ship(bundle, tmp_path):
     with zipfile.ZipFile(zip_path) as z:
         shipped = sorted(n.rsplit("/", 1)[1] for n in z.namelist() if "/translations/vf1/" in n)
     assert shipped == ["Virtual Families - Deutsch.txt", "de.tsv"]       # an accepted one ships, no (TEST) one
+
+
+def test_no_shipped_file_names_a_folder_on_the_developers_pc(bundle):
+    """No file the release ships names a folder of the machine it was made on (a research folder named in a comment
+    shipped in v1.13's first build): no drive-letter path into Users, vf1 or repos."""
+    import re
+    folder, _names = bundle
+    outside = re.compile(rb"(?i)\b[a-z]:[\\/]+(?:users|vf1|repos)[\\/]")
+    hits = [f"{p.relative_to(folder.parent)}: {m.group(0)!r}" for p in sorted(folder.parent.rglob("*")) if p.is_file()
+            for m in outside.finditer(p.read_bytes())]
+    assert not hits, hits
