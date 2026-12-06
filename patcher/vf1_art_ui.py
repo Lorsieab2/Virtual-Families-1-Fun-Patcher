@@ -265,7 +265,7 @@ def arts(files: ga.GameFiles) -> list:
             why = (f"Drawn as a button on {where} in its {words.lower()} state: the button draw 0x4011D0 uses "
                    f"cell {state} ({sites}).")
             if state == 0:
-                why += " There is no greyed-out look: a hidden button is not drawn (0x4011DA)."
+                why += " There is no grayed-out look: a hidden button is not drawn (0x4011DA)."
             add(f"buttons/{image:02x}/{slug}", BTN, f"{label}, {words.lower()}",
                 [pi.Draw("button", name, rect, 0, 0)], True, why,
                 f"{EMU} 0x4018E0 / 0x4011D0 run in Unicorn.")
@@ -379,7 +379,7 @@ def arts(files: ga.GameFiles) -> list:
             f"When that {who} is no longer in the house (their number is -1: 0x481CF0 clears it) the family row "
             f"0x439BA0 draws the frame and then the frame again in grey (colour 0x80808080, alpha 0.3: the tinted "
             f"blit 0x409A80 -> 0x408EC0).{cut}",
-            tree_check + "; the grey's pixels match the game's own tinted blit 0x408EC0 run in Unicorn.")
+            tree_check + "; the gray's pixels match the game's own tinted blit 0x408EC0 run in Unicorn.")
 
     # mouse pointers: SetCursor 0x408340 with the hot spot (21, 24) from 0x4F11FC / 0x4F1200; 0x409358 draws it
     for image, words, why in (

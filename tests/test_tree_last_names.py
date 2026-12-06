@@ -41,7 +41,7 @@ def peep_index(buf, record, which, index):
     struct.pack_into("<i", buf, at + 0x2C, index)
 
 
-def two_generations(family="Hopkins") -> bytes:
+def two_generations(family="Hopkins", ann="Ann") -> bytes:
     """Generation 1: Ann (the founder) and Bob (married in), both dead; their children Cid (the heir) and Dee.
     Generation 2: Cid and Fay (married in); their son Gus and Hal (adopted: no parents in his bio); Kit Lyons (already
     has a last name)."""
@@ -49,14 +49,14 @@ def two_generations(family="Hopkins") -> bytes:
                     + bytes(vs.PAYLOAD_SIZE))
     fam = payload_offset(vs.GS_FAMILY_NAME)
     buf[fam:fam + 0x1C] = family.encode().ljust(0x1C, b"\0")
-    put_villager(buf, 0, "Cid", 0, 11, 12, 40, parents=(b"Bob", 7, 8, b"Ann", 3, 4))
+    put_villager(buf, 0, "Cid", 0, 11, 12, 40, parents=(b"Bob", 7, 8, ann.encode(), 3, 4))
     put_villager(buf, 1, "Fay", 1, 15, 16, 38)
     put_villager(buf, 2, "Gus", 0, 21, 22, 8, parents=(b"Cid", 11, 12, b"Fay", 15, 16))
     put_villager(buf, 3, "Hal", 0, 23, 24, 6)
-    put_villager(buf, 4, "Dee", 1, 13, 14, 36, parents=(b"Bob", 7, 8, b"Ann", 3, 4))
+    put_villager(buf, 4, "Dee", 1, 13, 14, 36, parents=(b"Bob", 7, 8, ann.encode(), 3, 4))
     put_villager(buf, 5, "Kit Lyons", 1, 25, 26, 4, parents=(b"Cid", 11, 12, b"Fay", 15, 16))
-    put_villager(buf, 6, "Ann", 1, 3, 4, 80, health=0)
-    put_peep(buf, 0, 0, "Ann", 1, 3, 4, -1)
+    put_villager(buf, 6, ann, 1, 3, 4, 80, health=0)
+    put_peep(buf, 0, 0, ann, 1, 3, 4, -1)
     peep_index(buf, 0, 0, -1)
     put_peep(buf, 0, 1, "Bob", 0, 7, 8, -1)
     put_peep(buf, 0, 2, "Cid", 0, 11, 12, 0)
@@ -210,6 +210,35 @@ def test_a_long_name_goes_in_the_names_file_as_the_save_keeps_its_short_form(tmp
     assert "Ann Featherstonehaughs" in [e.full for e in vf1_names.read_slot(where, 1)]
 
 
+def test_a_stored_name_ending_in_a_space_gets_one_space(tmp_path):
+    """Live v1.13: the repair list showed "Brunolo  -> Brunolo  Milano": the stored first name ends in a space and the
+    last name was appended without trimming it. Both the line shown and the name written have one space."""
+    where = tmp_path / "LDW" / "Virtual Families - Modded"
+    where.mkdir(parents=True)
+    (where / "Virtual Families1.ldw").write_bytes(two_generations("Milano", ann="Brunolo "))
+    found = ln_suggest(where)
+    new = {k[0]: v for k, v in found.renamed.items()}
+    assert new["Brunolo "] == "Brunolo Milano", "the key keeps the stored name; the new name has one space"
+    line = next(x for x in found.lines if x.startswith("Brunolo"))
+    assert line.startswith("Brunolo -> Brunolo Milano (")
+    assert not [x for x in found.lines if "  " in x], found.lines
+    fix = next(f for f in lt.check(where, 1).repairs if f.id == "tree_last_names")
+    assert any(x.startswith("Brunolo -> Brunolo Milano (") for x in fix.lines)
+    assert not [x for x in fix.lines if "  " in x]
+    lt.repair(where, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    save = vs.read_save(where / "Virtual Families1.ldw")
+    assert save.family_records[0].parent1.name == "Brunolo Milano"
+    assert save.villagers[6].name == "Brunolo Milano" and save.villagers[0].parent2_name == "Brunolo Milano"
+    assert not [v.name for v in save.villagers[:7] if "  " in v.name or v.name.endswith(" ")]
+
+
+def test_appended_trims_the_stored_names_trailing_space():
+    assert ln.appended("Brunolo ", "Milano", long_names=False) == "Brunolo Milano"
+    assert ln.appended("Brunolo   ", " Milano ", long_names=True) == "Brunolo Milano"
+    assert ln.appended("W" * 14 + " ", "Lee", long_names=False) == "W" * 14 + " Lee", "the trimmed name fits 18"
+    assert ln.appended("Ann ", " ", long_names=True) is None
+
+
 def test_refused_while_the_game_runs_and_nothing_changes(folder):
     before = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
     with pytest.raises(lt.GameRunning):
@@ -274,7 +303,7 @@ def test_the_looks_files_follow_the_renames_when_that_module_is_there(folder, mo
     looks.write_bytes(b"old")
     seen = []
 
-    def carry_renames(where, slot, before, after):
+    def carry_renames(where, slot, before, after, *departed):
         seen.append((where, slot, before, after))
         return [(looks, b"old", b"new")]
     monkeypatch.setitem(sys.modules, "vf1_looks_files", types.SimpleNamespace(carry_renames=carry_renames))
@@ -282,6 +311,43 @@ def test_the_looks_files_follow_the_renames_when_that_module_is_there(folder, mo
     lt.repair(folder, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
     assert looks.read_bytes() == b"new"
     assert seen[-1][:3] == (folder, 1, before) and seen[-1][3] == (folder / "Virtual Families1.ldw").read_bytes()
+
+
+def test_the_real_looks_files_follow_the_renames(folder):
+    """The real vf1_looks_files (Original Looks and Gender Presentation, PR #145): the founder key and each renamed
+    person's entry take the new stored name; a person not renamed keeps theirs. The dead renamed in the tree (slot -1
+    entries) follow too: by their kept look, or, with none kept, when they are the file's one slot -1 entry of that
+    name; another look stays."""
+    import vf1_looks_files as lf
+    hx = lambda s: s.encode().hex().upper()                                  # noqa: E731
+    for kind, magic in lf.KINDS:
+        p = lf.path(folder, 1, kind)
+        p.parent.mkdir(parents=True)
+        p.write_bytes(f"{magic}\r\nGame: VF1\r\nFounder: {hx('Ann')}\r\nFounder look: 1 3 4\r\n"
+                      f"P 0 {hx('Cid')} 0 11 12 L 0 11 12\r\nP 5 {hx('Kit Lyons')} 1 25 26\r\n"
+                      f"P -1 {hx('Bob')} 0 7 8 L 0 7 8\r\nP -1 {hx('Bob')} 0 9 9 L 0 9 9\r\n"
+                      f"P -1 {hx('Ann')} 1 3 4\r\n".encode("ascii"))
+    bob = last({k[0]: v for k, v in ln_suggest(folder).renamed.items()}["Bob"])
+    lt.repair(folder, 1, {"tree_last_names"}, processes=Processes(), now=NOW)
+    for kind, magic in lf.KINDS:
+        text = lf.path(folder, 1, kind).read_bytes().decode("ascii")
+        assert f"Founder: {hx('Ann Hopkins')}\r\nFounder look: 1 3 4\r\n" in text
+        assert f"P 0 {hx('Cid ' + bob)} 0 11 12 L 0 11 12\r\n" in text and f"P 5 {hx('Kit Lyons')} 1 25 26\r\n" in text
+        assert f"P -1 {hx('Bob ' + bob)} 0 7 8 L 0 7 8\r\nP -1 {hx('Bob')} 0 9 9 L 0 9 9\r\n" in text
+        assert f"P -1 {hx('Ann Hopkins')} 1 3 4\r\n" in text
+
+
+def test_a_departed_entry_with_no_look_and_a_namesake_is_left(tmp_path):
+    """Two slot -1 entries of one name with no look kept cannot be told apart: neither is renamed."""
+    import vf1_looks_files as lf
+    hx = lambda s: s.encode().hex().upper()                                  # noqa: E731
+    text = (f"VFP ORIGINAL LOOKS 1\r\nGame: VF1\r\nFounder: {hx('Ann')}\r\nFounder look: 1 3 4\r\n"
+            f"P -1 {hx('Bob')} 0 7 8\r\nP -1 {hx('Bob')} 0 9 9\r\n").encode("ascii")
+    departed = {("Bob", 7, 8, 0): b"Bob Lee"}
+    assert lf.rename_file(text, "VFP ORIGINAL LOOKS 1", {}, None, departed) == text
+    one = text.replace(f"P -1 {hx('Bob')} 0 9 9\r\n".encode(), b"")
+    assert lf.rename_file(one, "VFP ORIGINAL LOOKS 1", {}, None, departed) == one.replace(
+        hx("Bob").encode() + b" 0 7 8", hx("Bob Lee").encode() + b" 0 7 8")
 
 
 def test_kinds_are_a_registry_a_new_kind_drops_in(folder, monkeypatch):

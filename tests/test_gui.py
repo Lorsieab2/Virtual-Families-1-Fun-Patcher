@@ -134,7 +134,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
     assert not any(v.get() for v in app.setting_vars.values())
     app.select_category_settings("main")
     assert app.selected_settings() == {"FixVanillaGameBugs", "OlderVillagerMortalityCurve", "PrivateRomanticTime",
-                                      "FamilyHistory", "FamilyStatistics", "Revive", "LastNames", "SkinTones", "SharpPicture", "RenderUnicodeInGameFonts", "Translations",
+                                      "FamilyHistory", "FamilyStatistics", "Revive", "LastNames", "SkinTones", "ChangeSexAndGender", "OriginalLooks", "SharpPicture", "RenderUnicodeInGameFonts", "Translations",
                                       "KeepGameLog", "FullNamesOnDetailsScreen", "AllowOlderPregnancies",
                                       "ClampMoneyAndFood", "SpecialUpgrades"}
     app.select_default_settings()
@@ -151,7 +151,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
 # that costs or adds content stays on; Up to 28 Children stays off (Experimental).
 DEFAULTS = {
     "FixVanillaGameBugs": True, "OlderVillagerMortalityCurve": True, "PrivateRomanticTime": True,
-    "UpTo28Children": False, "FamilyHistory": True, "FamilyStatistics": True, "Revive": True, "LastNames": True, "SkinTones": False, "SharpPicture": False, "RenderUnicodeInGameFonts": True, "UseUnicodeFont": False, "Translations": True,
+    "UpTo28Children": False, "FamilyHistory": True, "FamilyStatistics": True, "Revive": True, "LastNames": True, "SkinTones": False, "ChangeSexAndGender": False, "OriginalLooks": True, "SharpPicture": False, "RenderUnicodeInGameFonts": True, "UseUnicodeFont": False, "Translations": True,
     "KeepGameLog": True, "FullNamesOnDetailsScreen": True,
     "AllowOlderPregnancies": True, "ClampMoneyAndFood": True,
     "SpecialUpgrades": True, "CheatUpgrades": False, "FleaMarket": False, "FreeAndGuaranteedCheats": False,
@@ -693,10 +693,11 @@ def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path)
     assert not dialog.winfo_exists()
     assert app.skin_tone_preference() == 15                         # kept for Enable/Disable Patches to write
     assert app.skin_tone_random() == 60
-    # the presets (the owner, 2026-12-04): Owner's Defaults No preference with Random inheritance on at 100; Default
+    # the presets (the owner, 2026-12-04): Owner's Defaults No preference with Random inheritance on at 50 ("maybe for owners
+    # defaults there should be a 50:50 random:head inheritance chance."); Default
     # Patches No preference with it off
     app.select_owners_defaults()
-    assert app.skin_tone_preference() == 0 and app.skin_tone_random() == 100
+    assert app.skin_tone_preference() == 0 and app.skin_tone_random() == 50
     app.select_default_settings()
     assert app.skin_tone_preference() == 0 and app.skin_tone_random() == 0
 

@@ -146,6 +146,41 @@ def test_an_own_rule_is_the_persons_by_name_head_body_and_sex(built):
     assert born(w) == ["Cid Hunter"], "another sex: not her line"
 
 
+def test_an_own_rule_follows_a_sex_change(built):
+    """Change Sex and Gender Presentation tells vf1last.dll (VvfpFamilyMemberSexChanged, game 1): the person's own
+    "person" line takes the new sex, so their rule keeps applying (Codex, #145); nobody else's line changes."""
+    rules = ("VF1 LAST NAMES v1\nrule\tfather\nperson\tAnn Hopkins\t3\t4\tF\tmother\n"
+             "person\tAnn Hopkins\t3\t5\tF\tlist\n")
+    w = family(built, rules=rules)
+    told = w.e.dll_export("VvfpFamilyMemberSexChanged")
+    assert w.e.call(told, (2, 0, 1, 0)) == 0, "another game: refused"
+    assert w.e.call(told, (1, 0, 1, 0)) == 1
+    assert w.rules_text() == rules.replace("\t3\t4\tF\t", "\t3\t4\tM\t").replace("\n", "\n")
+    assert w.e.call(told, (1, 0, 0, 1)) == 1
+    assert w.rules_text() == rules, "changed back"
+
+
+def test_an_own_rule_follows_a_reset_to_original(built):
+    """Reset to original (vf1origlook.dll) and Change Appearance (vf1fun.dll) tell vf1last.dll (VF1Last_LookChanged)
+    after a head or body change: the person's own "person" line (the old head and body, their sex) takes the new
+    ones, so their rule keeps applying; nobody else's line changes."""
+    rules = ("VF1 LAST NAMES v1\nrule\tfather\nperson\tAnn Hopkins\t3\t4\tF\tmother\n"
+             "person\tAnn Hopkins\t3\t5\tF\tlist\nperson\tAnn Hopkins\t3\t4\tM\tvillage\n")
+    w = family(built, rules=rules)
+    v = w.villager(0)
+    w.e.w32(v + 0x2A60, 12)
+    w.e.w32(v + 0x2A64, 40)
+    w.e.write(w.record() + L.RECORD_PARENT1 + L.PEEP_HEAD, struct.pack("<ii", 12, 40))   # as SyncTreeLook does
+    told = w.e.dll_export("VF1Last_LookChanged")
+    assert w.e.call(told, (0, 3, 4)) == 1
+    assert w.rules_text() == rules.replace("\t3\t4\tF\t", "\t12\t40\tF\t")
+    assert born(w) == ["Cid Hopkins"], "her own rule (from the mother) still applies"
+    now = w.rules_text()
+    assert w.e.call(told, (0, 3, 4)) == 1 and w.rules_text() == now, "told again: no line of the old look left"
+    for src in ("vf1origlook/vf1origlook.cpp", "vf1fun/family.inc"):
+        assert '"VF1Last_LookChanged"' in (ROOT / "native" / src).read_text(encoding="utf-8"), src
+
+
 def test_disagreeing_own_rules_toss_a_coin_for_each_child(built):
     rules = ("VF1 LAST NAMES v1\nrule\tvillage\nperson\tAnn Hopkins\t3\t4\tF\tmother\n"
              "person\tBob Hunter\t7\t8\tM\tfather\n")
@@ -304,6 +339,20 @@ def test_a_spouse_typed_as_one_word_gets_a_random_one_at_the_wedding(built):
     w.set_villager(1, "Bob", 0, years=27, head=7, body=8)
     w.marry_button(0, 1)
     assert w.name(1).startswith("Bob ") and w.name(1)[4:] in ln.POOL and w.tree_names()[1] == w.name(1)
+
+
+def test_a_name_ending_in_a_space_gets_its_last_name_after_one_space(built):
+    """Live v1.13 ("Brunolo  Milano" in the repair list): a stored name can end in a space; the last name goes after
+    ONE space, and the fit is measured without the trailing space."""
+    w = world(built)
+    w.start_family(0, "Ann Hopkins", 1, 26)
+    w.set_villager(1, "Bob ", 0, years=27, head=7, body=8)
+    w.marry_button(0, 1)
+    assert w.name(1).startswith("Bob ") and w.name(1)[4:] in ln.POOL and "  " not in w.name(1)
+    w = family(built)
+    assert born(w, names=("Cid ",)) == ["Cid Hunter"]
+    w = family(built, father="Bob Featherstoneh")
+    assert born(w, names=("Cid ",)) == ["Cid Featherstoneh"], "18 bytes once the trailing space is trimmed: fits"
 
 
 # The owner, 2026-12-03: an adopted child takes the family's last name, as a baby of the current couple would.

@@ -369,7 +369,7 @@ def recycle(paths: list[Path], operation=None, query=None) -> None:
     if result != 0:
         raise OSError(f"Windows could not move the files to the Recycle Bin (error {result:#x}).")
     if op.fAnyOperationsAborted:
-        raise OSError("Moving the files to the Recycle Bin was cancelled.")
+        raise OSError("Moving the files to the Recycle Bin was canceled.")
     left = [p.name for p in paths if p.exists()]
     if left:
         raise OSError("Windows did not move these to the Recycle Bin: " + ", ".join(left))

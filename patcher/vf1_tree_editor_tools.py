@@ -48,6 +48,21 @@ BOLD_ROLES = {"title", "names"}
 HANDLE_LINE = "#5f6368"                 # PowerPoint's grey
 
 
+def load_photo(master, path) -> tk.PhotoImage:
+    """A picture file as a Tk photo, its bytes read by Python and given to Tk as data.
+
+    Tk's own file reader (`image create photo -file`) now and then failed on Windows with an empty TclError on a
+    file that was there and whole, and loaded it on the next try: the Virtual Families 2 patcher's family tree
+    editor test failed about one run in eight, and 0 of 40 runs once the bytes went in as data (this code is the
+    same in both patchers). A file that cannot be read is still a TclError, as it was."""
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except OSError as exc:
+        raise tk.TclError(f'couldn\'t open "{path}": {exc.strerror or exc}') from exc
+    return tk.PhotoImage(master=master, data=data)
+
+
 def png_from_dib(dib: bytes) -> bytes | None:
     """A copied picture (Windows' clipboard bitmap, 24 or 32 bits a pixel) as PNG bytes; None for
     any other kind.  A 32-bit bitmap whose every pixel says it is see-through is taken as solid --
@@ -354,7 +369,7 @@ class CanvasTools:
         if key not in cache:
             path = self._scratch() / f"thumb{len(cache)}.png"
             try:
-                cache[key] = (tk.PhotoImage(master=self, file=str(path))
+                cache[key] = (load_photo(self, path)
                               if vf1_gdiplus.save_scene(scene, {}, path) else None)
             except (OSError, ValueError, tk.TclError):
                 cache[key] = None
@@ -464,7 +479,7 @@ class CanvasTools:
                 where = vf1_gdiplus.render_sticker(st, path, self.z)
                 if where is None:
                     return None
-                self.sticker_photos[key] = (tk.PhotoImage(master=self, file=str(path)), where)
+                self.sticker_photos[key] = (load_photo(self, path), where)
             except (OSError, tk.TclError):
                 return None
         return self.sticker_photos[key]
@@ -717,7 +732,7 @@ class CanvasTools:
                             variable=self.box_flags[name],
                             command=lambda n=name: self._set_obj(**{n: bool(self.box_flags[n].get())})
                             ).pack(side="left", padx=(0, 6))
-        ttk.Label(t, text="Text colour:").grid(row=5, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        ttk.Label(t, text="Text color:").grid(row=5, column=0, columnspan=2, sticky="w", pady=(4, 0))
         self.box_colour = self.ColourField(t, ft.INK, lambda c: self._set_obj(colour=c or ft.INK), allow_default=False)
         self.box_colour.grid(row=6, column=0, columnspan=4, sticky="w")
         ttk.Label(t, text="Align:").grid(row=7, column=0, sticky="w", pady=(4, 0))
@@ -1058,7 +1073,7 @@ class CanvasTools:
                                            ("strike", "Strikethrough"))):
             ttk.Checkbutton(frame, text=words, variable=self.role_flags[name], command=self._set_role
                             ).grid(row=3 + k // 2, column=k % 2, sticky="w")
-        ttk.Label(frame, text="Colour:").grid(row=5, column=0, columnspan=2, sticky="w",
+        ttk.Label(frame, text="Color:").grid(row=5, column=0, columnspan=2, sticky="w",
                                                                          pady=(4, 0))
         self.role_colour = self.ColourField(frame, "", lambda _c: self._set_role())
         self.role_colour.grid(row=6, column=0, columnspan=2, sticky="w")

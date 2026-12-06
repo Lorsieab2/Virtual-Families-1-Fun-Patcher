@@ -142,6 +142,8 @@ PATCH_SETTINGS = {
     "EventFrequencyMultiplier": ("0.1-10x Event Frequency", False),
     "CollectibleFrequencyMultiplier": ("0.1-10x Collectible Frequency", False),
     "MoreEvents": ("More Events", False),
+    "ChangeSexAndGender": ("Change Sex and Gender Presentation", False),
+    "OriginalLooks": ("Original Looks", True),
 }
 # The Upgrades menu's own page titles, as the patcher shows them (named on the page as they appear).
 UPGRADES_PAGES = ("Cheat Upgrades", "Villager Cheats", "Store, Achievement and Collection Cheats", "House and Yard",
@@ -680,7 +682,7 @@ def _keys() -> list[Fact]:
                 "game drops any typed text longer than one byte, and a box refuses every byte from 128 up. The "
                 "family name box takes 20 characters and keeps 19 (the 20th is cut when you press OK).", C,
              sub=True),
-        Fact(g, "How the game draws text: four fonts (pictures of white letters it tints to the colour wanted), "
+        Fact(g, "How the game draws text: four fonts (pictures of white letters it tints to the color wanted), "
                 "each with the same 190 letters: the space, A to Z, a to z, digits, ASCII punctuation and the "
                 "Latin-1 accented letters and signs from ¢ to ÿ. A byte it has no letter for is drawn as "
                 "“!”. Ten more font pictures (and four copies of the used ones, laid out 512 pixels wide) "
@@ -1100,6 +1102,13 @@ def _babies() -> list[Fact]:
         Fact(g, with_patcher("UpTo28Children", "experimental: 28 child places per generation instead of 6, as long "
                                                "as the house has a free place among its 30."), E, sub=True),
         Fact(g, f"Pregnancy lasts 21 age units: {units_span(21)}.", E),
+        Fact(g, with_patcher("ChangeSexAndGender", "Change sex (Villager Cheats, free) changes the sex the game "
+                             "keeps. Babies still follow the game's own rule, which reads it: the Matriarch is a woman "
+                             "and the Patriarch a man, each with a career, and a couple gets a baby only when one of "
+                             "them is female and the other male. A pregnant family member who changes sex stays "
+                             "pregnant, and the baby is born as before: the birth reads the mother's own pregnancy "
+                             "fields, never her sex. Gender presentation changes only how someone is drawn."), C,
+             sub=True),
         Fact(g, "A baby joins the family at age 2 (40 age units). While the family is 6 or fewer, the baby's sex "
                 "is chosen to balance the house.", C),
         Fact(g, with_patcher("SkinTones", "every family member has one of eleven skin tones, Default/Base Game (the "
@@ -1429,9 +1438,12 @@ def _more_events() -> list[Fact]:
     import vf1_more_events as me
     g, U = EVENTS, VERIFIED_C   # the patcher's own data and code (patcher/vf1_more_events.py)
     events = me.events_for("VF1")
-    emails = sum(ev.more.kind == "email" for ev in events)
-    facts = [Fact(g, with_patcher("MoreEvents", f"{len(events)} more Random Events ({emails} Email Events, "
-                                                f"{len(events) - emails} Popup Events). When a natural event is "
+    mixers = me.mixers_for("VF1")
+    emails = sum(ev.more.kind == "email" for ev in events) + sum(m.kind == "email" for m in mixers)
+    total = len(events) + len(mixers)
+    facts = [Fact(g, with_patcher("MoreEvents", f"{total} more Random Events ({emails} Email Events, "
+                                                f"{total - emails} Popup Events; {len(mixers)} of them put "
+                                                "together from the owner's lines each time). When a natural event is "
                                                 f"due, a share from {me.REPLACE_PERCENT_LOW}% to "
                                                 f"{me.REPLACE_PERCENT_HIGH}% is drawn each time and that is the "
                                                 "chance that one of these comes instead, of the same kind (an "
@@ -1441,6 +1453,7 @@ def _more_events() -> list[Fact]:
                                                 "Roll the Dice is never replaced. Pick an Event lists these too. "
                                                 "Each event and what its choices do:"), U)]
     facts += [Fact(g, me.describe(ev, "VF1") + ".", U, sub=True) for ev in events]
+    facts += [Fact(g, me.describe_mixer(m) + ".", U, sub=True) for m in mixers]
     facts.append(Fact(g, with_patcher("EveryEventCanHappen", "With More Events on too, its added events skip "
                                                              "their age limits and needs: anyone at home can be "
                                                              "the one it happens to, day or night, alone or not. "
@@ -2030,6 +2043,10 @@ def _home() -> list[Fact]:
         like = f"+{extra} more for a family member who likes {likes}." if likes else "No like bonus."
         facts.append(Fact(g, item(n, f"{like} {more}".strip(), "bought once"), label))
     facts += [
+        Fact(g, with_patcher("CheatUpgrades", "the Story / Cheat Upgrades page's Owned Upgrades turns any of the "
+                             "15 on or off for free (see Patcher: the rest of the Upgrades menu); one turned on counts "
+                             "toward the trophies as a purchase does, and A Box of Tools and Parts turned off keeps "
+                             "the repairs it already made permanent."), C, sub=True),
         Fact(g, with_patcher("OlderVillagerMortalityCurve", "the Air Purifier and the Bathroom Upgrade no longer "
                              "change old age."), E, sub=True),
         Fact(g, "Virtual Families 2's Home Renovation rooms and remodels: " + NOT_IN_VF1 + "; the house's rooms are "
@@ -2200,6 +2217,17 @@ def _patcher_menu() -> list[Fact]:
         Fact(g, with_patcher("FleaMarket", "the patcher's Flea Market page: see Store rules."), C),
         Fact(g, with_patcher("RollTheDice", "Roll the Dice: $2,000 for a Popup Event at once (see Random Events)."),
              C),
+        Fact(g, cheat("Story / Cheat Upgrades page, Owned Upgrades: a tick box for every one-time upgrade the family "
+                      "can own (the 15 Home Improvements, the Anti-spam Software and, with Add visible mobile version "
+                      "purchases, the six Special Upgrades); ticked means owned, and the boxes open showing what the "
+                      "family owns. Apply asks first (Yes / No, No the default), listing every change, then writes "
+                      "each one where the game keeps it: a Home Improvement's own byte (the one the store's purchase "
+                      "sets, and the trophies its purchase counts), the Anti-spam Software's installed byte, and each "
+                      "Special Upgrade as its page buys or removes it (the Brokerage Account +2% a purchase until it "
+                      "is above 10%, removed to 1%; the Food Club's delivery; the Maid's and Gardener's first visit "
+                      "a game hour later, game time). Turning one on there is free; No changes nothing (checked). Not listed: the "
+                      "career rooms (a level the game never lowers), the pets, the repairs A Box of Tools and Parts "
+                      "makes permanent, and services and consumables."), E),
         Fact(g, cheat("Patcher Achievements page: 12 milestones the patcher records per family (ages 70, 80, 90, "
                       "100 and over 122, four rare head pictures in the family tree, the most money, the most food, "
                       "and all of them). They are records only: they give nothing."), C),
@@ -2338,7 +2366,7 @@ def _weather() -> list[Fact]:
     g, C = WEATHER, VERIFIED_C
     return [
         Fact(g, "The sky has four states, named as the owner names them: Normal (the code's sky 0: the plain sky, "
-                "nothing drawn over the house), Sunny (sky 1: the sun-beam effect, a grey tint with sun beams), "
+                "nothing drawn over the house), Sunny (sky 1: the sun-beam effect, a gray tint with sun beams), "
                 "Raining (sky 2: rain) and Stormy (sky 3: rain with lightning).", C),
         Fact(g, f"Normal lasts 900 to 2,399 game seconds ({game_range(900, 2_399)}); Sunny, Raining and Stormy 360 "
                 f"to 719 ({game_range(360, 719)}), each length drawn evenly. All of it is game time: paused, the sky "
@@ -2475,9 +2503,13 @@ def _clothing() -> list[Fact]:
                 "and not sold anywhere in the game; from age 45 (900 age units) the game draws its older heads.", C),
         Fact(g, with_patcher("FreeAndGuaranteedCheats", "with Cheat Upgrades too, the Clothing and Hairstyles "
                                                         "page sets either picture by clicking it (0 to 49); without "
-                                                        "Free and Guaranteed Cheats it is greyed and refused "
+                                                        "Free and Guaranteed Cheats it is grayed and refused "
                                                         "(checked). The Villager Cheats page sets them by number or "
                                                         "at random (see Patcher: Upgrades menu)."), E, sub=True),
+        Fact(g, with_patcher("OriginalLooks", "Villager Cheats' Reset to original (free) puts back the head and "
+                             "body the patcher first saw; a picture the game itself gives (an outfit) counts as their "
+                             "own. With Change Sex and Gender Presentation, Gender presentation draws someone with "
+                             "the other sex's hairstyles and outfits (the same numbers)."), C, sub=True),
         Fact(g, "Virtual Families 2's Clothing tab (Discount, Department Store and Designer outfits with their "
                 "price tiers and generation locks) and its patcher's Outfit store of bodies and hairstyles: "
                 + NOT_IN_VF1 + ".", C),

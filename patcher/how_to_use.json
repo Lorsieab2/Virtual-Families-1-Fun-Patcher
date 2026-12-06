@@ -65,6 +65,7 @@
         "Force Successful Pregnancy, Clothing and Hairstyles and Anti-Spam also need Free and Guaranteed Cheats.",
         "Story / Cheat Upgrades sets one family member's exact age, health, happiness, energy and Fed.",
         "It also has buttons to the story pages (Pick an Event, Roll the Dice, Revive, Family, Services). A value the game never makes asks first: at your own risk.",
+        "Owned Upgrades... ticks every one-time upgrade you own (Home Improvements, Anti-spam, Special Upgrades). Change the ticks and Apply: it asks first. Turning one on is free.",
         "Off by default. Back up your saves first if you plan to experiment: use Back Up Saves on the Tools tab."
       ]
     },
@@ -177,7 +178,8 @@
       "ids": ["MoreEvents"],
       "guide": [
         "Off by default; Owner's Defaults and Select All tick it.",
-        "Adds the owner's 38 new Random Events: 20 letters in the inbox and 18 popups, such as The Ice Cream Truck and Lost Tooth.",
+        "Adds the owner's 68 new Random Events: 29 letters in the inbox and 39 popups, such as The Ice Cream Truck, Pancake Sunday and Lost Tooth.",
+        "The Family Trip, Milestone and Good News From School / Work are put together from the owner's lines each time; a trip costs $100 to $500 and is offered only when the family can pay.",
         "Each natural Random Event has a 30 to 50% chance to be one of these instead, of the same kind: a letter for a letter, a popup for a popup.",
         "Each needs the right family member (an adult, a child, a teen); some need a TV, the night or two people at home.",
         "With Every Random Event Can Happen on, the ages and needs are skipped; TV Night still needs a TV.",
@@ -302,6 +304,25 @@
       ]
     },
     {
+      "ids": ["ChangeSexAndGender"],
+      "guide": [
+        "Adds Change sex... and Gender presentation: use the other sex's look to Upgrades, Villager Cheats, for the family member picked there (needs Cheat Upgrades). Free.",
+        "Change sex asks Yes / No first, then changes the sex the game keeps; press it again to change it back. They are drawn with the other sex's hairstyles and outfits.",
+        "The name, skills, career, marriage and parents stay. A pregnant family member stays pregnant. Babies follow the game's own rule: one female and one male.",
+        "Gender presentation only changes how they are drawn; the sex the game keeps stays as it is.",
+        "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game, so back up your saves first."
+      ]
+    },
+    {
+      "ids": ["OriginalLooks"],
+      "guide": [
+        "Keeps each family member's original look (sex, head and body; not the skin tone) from the first time the patcher sees them.",
+        "Reset to original in Upgrades, Villager Cheats (needs Cheat Upgrades) puts them back to it, turns gender presentation off and changes the sex back if needed. It asks Yes / No first. Free.",
+        "With Skin Tones on, the skin tone goes back to the birth tone too. A look the game itself gives them counts as their own and is kept.",
+        "The originals are kept in a small file in the save slot's own folder, which Copy, Move and Delete Player Slot and Back Up Saves carry. On by default. Not yet tested in a running game."
+      ]
+    },
+    {
       "ids": ["SharpPicture"],
       "guide": [
         "Makes the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky or blurred. No art is replaced.",
@@ -326,7 +347,7 @@
       "guide": [
         "Draws all of the game's text in a font you choose instead of the game's own letters, in any language.",
         "Pick the font with Unicode Font... on the Tools tab: any installed font or a font file. Segoe UI if you pick none.",
-        "Each of the game's text sizes keeps its height and colour, and is sized so a line is as wide as before, so screens still fit.",
+        "Each of the game's text sizes keeps its height and color, and is sized so a line is as wide as before, so screens still fit.",
         "It cannot be on with Render Unicode with In-Game Fonts: ticking one unticks the other. Typing and names work the same with either.",
         "With it off, or in the original game, the save still works, but an accented letter shows as two or three odd letters.",
         "Off by default, and Owner's Defaults leaves it off (it ticks Render Unicode with In-Game Fonts). Not yet tested in a running game."
@@ -537,6 +558,7 @@
       "guide": [
         "Ticks the recommended set: what a fresh install starts with.",
         "Every patch except Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, Sharp Full Screen Picture (4K Filter), the Difficulty Sliders and the Experimental Up to 28 Children.",
+        "Also off: Skin Tones, Use Unicode Font, Learning Skills Never Fails, Every Random Event Can Happen, More Events, Content Filters and Content Notes.",
         "Click Enable/Disable Patches afterwards to apply it."
       ]
     },
@@ -546,7 +568,7 @@
       "guide": [
         "Get ready to backup saves and double-collect collectibles a lot. I hope you have a good understanding of the game's mechanics. You will need them to survive. -Lorsieab2, the Creator of the Patcher",
         "Ticks the patcher owner's own choice: every patch except Up to 28 Children and Use Unicode Font (Render Unicode with In-Game Fonts is ticked instead).",
-        "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats, so every cheat is on and every paid item is free.",
+        "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats, so every cheat is on and every paid item is free. Content Filters stays off.",
         "It ticks every Difficulty Slider too: 2x prices, sickness and food eaten, half salaries, a 1% bank rate, Random Events 4x as often, the rest 1x. Learning Skills Never Fails stays off.",
         "Click Enable/Disable Patches afterwards to apply it."
       ],
@@ -782,7 +804,7 @@
       "guide": [
         "Draws a family's tree from its save: every generation's parents and children, with each face from the game.",
         "Click Family Tree Maker..., choose the save folder and the family, then Open. Pick the game folder too, or each face shows a letter.",
-        "Click a portrait to edit its words, shape, colour and marks. Save keeps your tree for next time; Export as Picture saves a PNG or JPG.",
+        "Click a portrait to edit its words, shape, color and marks. Save keeps your tree for next time; Export as Picture saves a PNG or JPG.",
         "Family Member Info's Relationships list shows every relative of one kind (cousins, in-laws...), the dead marked; click a name to select them.",
         "Labels under each portrait (each can be unticked): Husband 1 or Wife 2, Remarried, Divorced, Deceased, Adopted, the Random Event, the career.",
         "With the Family History Log patch on, the tree shows what the save forgets: lost spouses, twins, causes of death. Without it, it says what is not known.",
@@ -807,7 +829,7 @@
       "section": "Tools",
       "title": "Game Text",
       "guide": [
-        "Type anything and see it drawn exactly as the game draws its text, in any of the game's fonts, in any colour.",
+        "Type anything and see it drawn exactly as the game draws its text, in any of the game's fonts, in any color.",
         "Pick accents and any other character from the list: search by name, like \"e acute\", or by code, like U+00E9.",
         "Each character says if the font has it, if the patcher made it in the font's style, or if Windows draws it. (patcher-made) letters show in the game too.",
         "Fonts marked unused are in the game folder but never shown by the game; their letter spacing was worked out from the picture.",
@@ -831,7 +853,7 @@
       "guide": [
         "Plays the game in another language, or makes a translation: Language in the game (each language by its own name) applies from the next game start; Translations must be ticked and patched once.",
         "Make a translation... opens the built-in editor: the English on the left, your translation on the right, a preview in the game's own font, and it saves by itself.",
-        "Keep the placeholders ({name}, %d): the editor colours them and says when one is missing. {he/she} is the person's sex: write it in your language, for example {il/elle}.",
+        "Keep the placeholders ({name}, %d): the editor colors them and says when one is missing. {he/she} is the person's sex: write it in your language, for example {il/elle}.",
         "Add translation file... (or drag a .txt file onto the window) adds one you were sent. Ctrl+click, Shift+click or Select All picks several.",
         "Export... saves each one picked; Delete... asks once (No does nothing) and moves them to the Recycle Bin.",
         "Download from GitHub... adds translations from GitHub.",
@@ -856,7 +878,7 @@
         "In Skin Tones' Settings... window, used only while Skin Tones is ticked. No preference: a random tone, each of the eleven as likely.",
         "Pick a tone: 4 in 5 of the people the game makes at random (founders, newcomers, your family the first time) get it; the rest, one of the other ten.",
         "Babies take their tone from their parents. Random inheritance: the Chance of random skin tone (1 to 100) is the share of babies who get any tone instead.",
-        "Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random inheritance on at 100.",
+        "Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random inheritance on at 50.",
         "It is saved when you click Enable/Disable Patches, and works from the next time the game starts.",
         "The picture shows the ten tones on a woman and a man, made from your own game's pictures."
       ]

@@ -762,13 +762,13 @@ def arts(files: ga.GameFiles) -> list[ga.Art]:
                     f"Raindrop splash, frame {n + 1} of {len(frames)}", [frame], True,
                     "In rain, splashes land at random spots of the yard's ground (0x491CB8..0x491CF3: its material 2; "
                     "on water a ripple is drawn instead); each plays its 3 frames once, one frame per effect-clock "
-                    "step, centred on the spot (here at 0, 0).",
+                    "step, centered on the spot (here at 0, 0).",
                     CHECKED.format(code="AddEffect 0x421810, the clock 0x421B50 and the draw 0x421A30"))
             else:
                 add(f"house/weather/rainbow/{n}", "Weather, day and night/Rainbow",
                     f"Rainbow over a villager, frame {n + 1} of {len(frames)}", [frame], True,
                     "Rises over a villager the player clicks, in the branch of 0x4422E0 that raises a need by 10 "
-                    "(0x442704): centred on the villager's middle (here at 0, 0), its 10 frames play once, one per "
+                    "(0x442704): centered on the villager's middle (here at 0, 0), its 10 frames play once, one per "
                     "effect-clock step, 2 pixels higher each frame.",
                     CHECKED.format(code="AddEffect 0x421810, the clock 0x421B50 and the draw 0x421A30"))
 
@@ -779,11 +779,11 @@ def arts(files: ga.GameFiles) -> list[ga.Art]:
 
         add("house/weather/haze/1", "Weather, day and night/Weather", "Daytime haze in sunbeam weather (over the map)",
             [computed("haze", "haze/1", hazed(1))], True,
-            "By day the screen is filled with grey 76, 76, 76 at the weather's haze, which fades to 0.2 in sunbeam "
+            "By day the screen is filled with gray 76, 76, 76 at the weather's haze, which fades to 0.2 in sunbeam "
             "weather (0x4922B8 -> 0x492160 -> 0x408190 -> 0x403B40, with the fill's own blend).", weather_check)
         add("house/weather/haze/2", "Weather, day and night/Weather", "Daytime haze in rain or storm (over the map)",
             [computed("haze", "haze/2", hazed(2))], True,
-            "By day the screen is filled with grey 76, 76, 76 at the weather's haze, which fades to 0.3 in rain "
+            "By day the screen is filled with gray 76, 76, 76 at the weather's haze, which fades to 0.3 in rain "
             "and storms (0x4922CC -> 0x492160 -> 0x408190 -> 0x403B40, with the fill's own blend).", weather_check)
         add("house/weather/lightning", "Weather, day and night/Weather", "Lightning flash in a daytime storm (over the map)",
             [computed("flash", "lightning",

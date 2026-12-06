@@ -149,10 +149,12 @@ def fits(name: str, long_names: bool) -> bool:
 
 
 def appended(name: str, last: str, long_names: bool) -> str | None:
-    """``name`` + " " + ``last`` when it fits, else None (the name is kept)."""
+    """``name`` + " " + ``last`` when it fits, else None (the name is kept). A stored name can end in a space (live
+    v1.13: "Brunolo "): it is trimmed first, so the new name never holds two spaces ("Brunolo Milano")."""
+    last = last.strip(" ")
     if not last:
         return None
-    whole = f"{name} {last}"
+    whole = f"{name.rstrip(' ')} {last}"
     return whole if fits(whole, long_names) else None
 
 
@@ -749,6 +751,7 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
     def whole(stored: str) -> str:
         return book.full(slot, stored)
     saves: list[tuple[bytes, bytes]] = []
+    own_save = None
     for extra in GENERATIONS:
         path = rename.save_path(folder, slot + extra)
         try:
@@ -764,6 +767,8 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
         if n:
             out.changes.append(rename.FileChange(path, data, updated))
             saves.append((data, updated))
+            if not extra:
+                own_save = (data, updated)
     if not out.changes and not everyone:
         raise LastNamesError(f"Save {slot} could not be changed, so nothing was changed.")
     # the sidecars: Up to 28 Children's extra children and Skin Tones' entries by name; every sidecar re-matched
@@ -787,6 +792,14 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
             final = rekeyed if rekeyed is not None else named
             if final != data:
                 out.changes.append(rename.FileChange(path, data, final))
+    # Original Looks and Gender Presentation (vf1origlook / vf1gender): the renamed people's entries and the founder key
+    # (with everyone: the renamed dead's slot -1 entries too, by their kept look)
+    if own_save or everyone:
+        import vf1_looks_files      # looked up at the call (the tree-repair test stands one in)
+        departed = {key: vf1_text.encode(stored) for key, stored in renames.items()} if everyone else None
+        before, after = own_save or (None, None)
+        for path, data, final in vf1_looks_files.carry_renames(folder, slot, before, after, departed, whole):
+            out.changes.append(rename.FileChange(path, data, final))
     # the logs: every file of the slot's Family History
     texts = []
     for path in _history_files(folder, slot):
@@ -817,16 +830,7 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
             if change.path == own_save:
                 main = (vf1_tree_memory.family_id(save_format.parse_save(change.original)),
                         vf1_tree_memory.family_id(save_format.parse_save(change.updated)))
-                # Original Looks / Gender presentation files (vf1_looks_files, PR #145) follow the renames; until
-                # that module is on main there are no such files to carry
-                try:
-                    import vf1_looks_files
-                except ImportError:
-                    vf1_looks_files = None
-                if vf1_looks_files is not None:
-                    for path, data, updated in vf1_looks_files.carry_renames(folder, slot, change.original,
-                                                                             change.updated):
-                        out.changes.append(rename.FileChange(path, data, updated))
+                # (the Original Looks / Gender Presentation files follow the renames above, for every rename)
         tree = vf1_tree_memory.tree_file(folder, slot)
         for path, edits_only in ((tree, False), (tree.parent / f"Virtual Families 1 Family Tree Edits - Save {slot}.json",
                                                  True)):

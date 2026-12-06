@@ -60,6 +60,7 @@ def test_every_group_has_lines_and_they_come_in_order():
 
 def test_family_words_and_no_virtual_villagers_systems():
     lowered = PAGE.lower().replace("my weather machine", "")       # a VF1 e-mail's own title
+    lowered = lowered.replace("a tropical island", "")             # a More Events 2 trip's place (the owner's)
     for quote in ("that villager is dead!", "these villagers are both the same gender."):   # the game's own words
         lowered = lowered.replace(quote, "")
     for label, _on in gm.PATCH_SETTINGS.values():                  # the patcher's own setting names, as it shows them
@@ -253,7 +254,8 @@ def test_every_named_setting_is_the_manifests_label_and_default():
 def test_every_patcher_line_names_its_setting_and_is_verified():
     named = [f"({gm.setting(k)}" for k in gm.PATCH_SETTINGS] + [f"; {gm.setting('SpecialUpgrades')})"]
     lines = patched()
-    assert len(lines) == 97                           # 80, the eleven Difficulty Sliders, Every Random Event Can Happen, More Events (2), Skin Tones, Scrollable Item Slots (2)
+    assert len(lines) == 101                          # 80, the eleven Difficulty Sliders, Every Random Event Can Happen, More Events (2), Owned Upgrades (2), Skin Tones, Scrollable Item Slots (2),
+                                                      # Change Sex and Gender Presentation, Original Looks
     for fact in lines:
         assert fact.text.startswith(gm.PATCHER_PREFIX), fact.text
         assert any(n in fact.text for n in named), fact.text

@@ -148,12 +148,12 @@ SKIN_TONE_PREFERENCES = ("No preference", "Default/Base Game") + tuple(
                                              "Medium brown", "Deep brown", "Dark", "Ebony"), start=1))
 SKIN_TONE_PREFERENCE_VALUES = patcher.SKIN_TONE_VALUES      # the stored number of each choice above
 # Random inheritance (the owner, 2026-12-04, as in the Virtual Villagers patcher): a tick and a "Chance of random skin
-# tone" slider, 1 to 100. Players' defaults: No preference, off; Owner's Defaults: No preference, on at 100 ("my entire
+# tone" slider, 1 to 100. Players' defaults: No preference, off; Owner's Defaults: No preference, on at 50 ("maybe for owners defaults there should be a 50:50 random:head inheritance chance."; first at 100: "my entire
 # village to roughly be equal across all skin tones including default").
 SKIN_TONE_RANDOM_LABEL = "Random inheritance"
 SKIN_TONE_RANDOM_CHANCE_LABEL = "Chance of random skin tone:"
 SKIN_TONE_RANDOM_START = 100            # the slider's number when the tick is first turned on
-SKIN_TONE_OWNERS_RANDOM = 100
+SKIN_TONE_OWNERS_RANDOM = 50 
 SKIN_TONE_SETTINGS_INTRO = ("Preferred skin tone: with one of the eleven tones chosen (Default/Base Game is the game's "
                             "own skin), about 4 in 5 of the people the game makes at random (founders, arrivals, "
                             "Adoption and proposal candidates, your family the first time) get it, and the rest one of "
@@ -162,7 +162,7 @@ SKIN_TONE_SETTINGS_INTRO = ("Preferred skin tone: with one of the eleven tones c
 SKIN_TONE_RANDOM_INTRO = ("Random inheritance: instead of taking their tone from their parents, this share of babies get "
                           "a random skin tone, any of the eleven, Default/Base Game included.")
 SKIN_TONE_SETTINGS_NOTE = ("No preference and Random inheritance off are the normal choices (Default Patches); Owner's "
-                           "Defaults turns Random inheritance on at 100. They are used only while Skin Tones is ticked, "
+                           "Defaults turns Random inheritance on at 50. They are used only while Skin Tones is ticked, "
                            "and saved in the modded folder when you click Enable/Disable Patches. Changing someone's "
                            "skin tone in the game is always free. The \"?\" shows the ten tones on a woman and a man, "
                            "made from your own game's pictures.")
@@ -1644,8 +1644,10 @@ class VF1PatcherGUI:
             if height > 0 and canvas.canvasy(0) >= height:
                 last = [row for row in self.settings_rows.rows if row.visible]
                 if last:
-                    # The view's top lands off by the canvas's border, so move once, measure, and correct.
+                    # The view's top lands off by the canvas's border, so move once, measure, and correct; aimed
+                    # inside the last row, not at its top edge, so a pixel of rounding never shows the row before.
                     y = float(canvas.coords(last[-1].item)[1])
+                    y += max(1, last[-1].widget.winfo_reqheight() // 2)
                     canvas.yview_moveto(y / height)
                     canvas.yview_moveto((2 * y - canvas.canvasy(0)) / height)
         else:
@@ -1772,7 +1774,7 @@ class VF1PatcherGUI:
             self.slider_vars[slider.key].set(slider.owners_default)
         self._save_slider_values()
         self._reset_sharp_picture_fit()
-        self._set_skin_tone_settings(0, SKIN_TONE_OWNERS_RANDOM)   # No preference, Random inheritance on at 100
+        self._set_skin_tone_settings(0, SKIN_TONE_OWNERS_RANDOM)   # No preference, Random inheritance on at 50
 
     def select_difficulty_preset(self, name: str) -> None:
         """Easy, Normal or Hard: all eleven Difficulty Sliders set to the preset's numbers (saved at once, as the

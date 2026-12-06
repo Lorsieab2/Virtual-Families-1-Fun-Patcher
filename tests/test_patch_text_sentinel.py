@@ -46,6 +46,7 @@ LABEL = 0x13594
 PAGES = ["UpgradesTemplate", "CheatsTemplate", "VillagerCheatsTemplate", "FleaMarketTemplate",
          "StoreCheatsTemplate", "HouseTemplate", "PurchasesTemplate", "TimeTemplate", "FamilyTemplate",
          "AppearanceTemplate", "ServicesTemplate", "AchievementsTemplate", "ReviveTemplate", "PickEventTemplate", "StoryTemplate",
+         "OwnedUpgradesTemplate",
          "CustomEventsTemplate", "CustomEventPopupTemplate"]
 
 
@@ -89,6 +90,58 @@ extern "C" __declspec(dllexport) void __cdecl T_MoreShow(int k, int person) {
     for (int c = 0; c < e.page->choiceCount; ++c)
         for (int o = 0; o < e.page->choices[c].outcomeCount; ++o) MeTell(e, e.page->choices[c].outcomes[o], person);
     gCeMore = false;
+}
+// More Events 2's mixers as MxPlay shows them, every pool line at least once (MxTripOffer, MxShow and the texts)
+extern "C" __declspec(dllexport) void __cdecl T_MixShow(int person) {
+    gCeMore = true;
+    const MxLine &nice = gMxTripNice[0];
+    for (int p = 0; p < MX_TRIP_PLACES; ++p) {
+        const MxPlace &pl = gMxTripPlaces[p];
+        MxTripOffer(p, person);
+        for (int a = 0; a < pl.activityCount; ++a)
+            MxShow(gMxTripTitles[0].text, MxTripStory(p, 0, a, (a + 1) % pl.activityCount, nice), person, 0);
+    }
+    for (int t = 0; t < MX_LEN(gMxTripTitles); ++t)
+        MxShow(gMxTripTitles[t].text, MxTripStory(0, 0, 0, 1, nice), person, 0);
+    for (int o = 0; o < MX_LEN(gMxTripOpenings); ++o) {
+        for (int c = 0; c < MX_LEN(gMxTripNice); ++c)
+            MxShow(gMxTripTitles[0].text, MxTripStory(0, o, 0, 1, gMxTripNice[c]), person, 0);
+        for (int c = 0; c < MX_LEN(gMxTripBitter); ++c)
+            MxShow(gMxTripTitles[0].text, MxTripStory(0, o, 0, 1, gMxTripBitter[c]), person, 0);
+    }
+    CeShowPopup(gMixers[MX_TRIP].title, TR_N(L"(no effect)"), person, 0);
+    for (int l = 0; l < MX_LEN(gMxMsLines); ++l)
+        for (int o = 0; o < MX_LEN(gMxMsOpenings); ++o)
+            for (int r = 0; r < MX_LEN(gMxMsReactions); ++r) {
+                MxShow(gMixers[MX_MILESTONE].title, MxMilestoneText(o, l, r, gMxMsNice[r % MX_LEN(gMxMsNice)]),
+                       person, 0);
+                MxShow(gMixers[MX_MILESTONE].title, MxMilestoneText(o, l, r, gMxMsBitter[r % MX_LEN(gMxMsBitter)]),
+                       person, 0);
+            }
+    for (int s = 0; s < MX_LEN(gMxNewsSubjects); ++s)
+        for (int l = 0; l < MX_LEN(gMxNewsLines); ++l)
+            for (int g = 0; g < MX_LEN(gMxNewsSignatures); ++g)
+                MxShow(gMixers[MX_NEWS].title, MxNewsText(s, l, g), person, 0);
+    gCeMore = false;
+}
+// The mixers' rules on the real code: the places a trip may offer (bit p), and the pool lines that fit a person.
+extern "C" __declspec(dllexport) unsigned __cdecl T_MixPlaces(unsigned filters, int held) {
+    gContentFilters = filters;
+    gMeHeld = held;
+    unsigned open = 0;
+    for (int p = 0; p < MX_TRIP_PLACES; ++p) if (MxPlaceOpen(p)) open |= 1u << p;
+    gMeHeld = 0;
+    gContentFilters = 0;
+    return open;
+}
+extern "C" __declspec(dllexport) unsigned __cdecl T_MixFits(int pool, int person, int everyEvent) {
+    gEveryEventOn = everyEvent != 0;
+    const MxLine *lines = pool ? gMxNewsLines : gMxMsLines;
+    int n = pool ? MX_LEN(gMxNewsLines) : MX_LEN(gMxMsLines);
+    unsigned fit = 0;
+    for (int i = 0; i < 400; ++i) { int k = MxPick(lines, n, person); if (k >= 0) fit |= 1u << k; }
+    gEveryEventOn = false;
+    return fit;
 }
 '''
 
@@ -456,6 +509,7 @@ def more_events_popups(e, sentinels) -> list[tuple[str, str]]:
         e.w32(v + 0x2A38, female)
         for k in range(e.call(e.dll_export("T_MoreCount"))):
             e.call(e.dll_export("T_MoreShow"), (k, 0))
+        e.call(e.dll_export("T_MixShow"), (0,))          # More Events 2's mixers: every pool line
     return shown
 
 
@@ -470,6 +524,39 @@ def test_more_events_popups_hold_only_sentinels(emu, sentinels):
     import vf1_more_events as me
     words = {w for t in me.pronouns_used("VF1") for w in me.PRONOUNS[t]}
     assert words and {sentinels[w] for w in words} <= set(_words_in(shown)), words   # every pronoun, both sexes
+
+
+def test_more_events_2_trip_and_who_fit_on_the_real_code(emu):
+    """More Events 2's mixers in vf1fun.dll's own code: a trip offers only the places the family can pay for (after
+    Pick an Event's price, when picked there) and that the Content Filters leave two activities; a Milestone or Good
+    News line is one whose Who fits the person (Every Random Event Can Happen: any line for a person none fits)."""
+    sys.path.insert(0, str(ROOT / "patcher"))
+    import vf1_custom_events as ce
+    import vf1_more_events as me
+    e = emu
+    e.imports.update({"QueryPerformanceCounter": lambda emu: (1, 4),   # CeRandom's first seed
+                      "GetTickCount": lambda emu: (0x1234567, 0)})
+    costs = [p.cost for p in me.TRIP_PLACES]
+
+    def places(money, filters=0, held=0):
+        e.write(0x50C60C, struct.pack("<f", money))
+        got = e.call(e.dll_export("T_MixPlaces"), (filters, held))
+        return {i for i in range(len(costs)) if got >> i & 1}
+    assert places(99) == set()                                   # none affordable: the trip cannot happen now
+    assert places(150) == {i for i, c in enumerate(costs) if c <= 150}
+    assert places(500) == set(range(16))
+    assert places(2150, held=2000) == {i for i, c in enumerate(costs) if c <= 150}   # after Pick an Event's $2,000
+    assert places(500, filters=ce.filters_mask({"F25"})) == set(range(16))           # the lake cabin keeps two
+
+    def fits(pool, years, every=0):
+        e.w32(villager(0) + 0x2A34, int(years * 20))
+        got = e.call(e.dll_export("T_MixFits"), (pool, 0, every))
+        lines = me.NEWS_LINES if pool else me.MILESTONE_LINES
+        return {lines[i].text for i in range(len(lines)) if got >> i & 1}
+    for years in (3, 5, 7, 12, 15, 30):
+        assert fits(0, years) == {x.text for x in me.MILESTONE_LINES if me.fits(x, years)}, years
+        assert fits(1, years) == {x.text for x in me.NEWS_LINES if me.fits(x, years)}, years
+    assert fits(0, 3) == set() and fits(0, 3, every=1) == {x.text for x in me.MILESTONE_LINES}
 
 
 def _words_in(shown):

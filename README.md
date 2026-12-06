@@ -87,6 +87,16 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
     age past the game's oldest (75, or 150 with Older Villager Mortality Curve) asks
     first: "Recommended to make a backup of the save. May cause issues with gameplay.
     Continue at your own risk!" (OK / Cancel, Cancel the default).
+  - **Owned Upgrades...**: a tick box for every one-time upgrade the family can
+    own: the 15 Home Improvements, the Anti-spam Software and (with Add visible
+    mobile version purchases) the Brokerage Account, Food Club, Health Plan, Lucky
+    Rock, Maid and Gardener. Ticked means owned; the boxes open showing what the
+    family owns now. Apply asks first (Yes / No, No the default), listing every
+    change and what turning it back does not undo (the Brokerage Account's rate
+    goes to 1% when removed; the Food Club's first delivery and the trophies a
+    Home Improvement counts stay), then writes each one the game's own way.
+    Turning one on is free. Not listed: the career rooms (levels), the pets, the
+    repairs A Box of Tools and Parts makes permanent, services and consumables.
 - **Patcher Achievements:** the Virtual Families 2 patcher's achievements that
   fit this game, with the same names (Lucky 70's, Great 80's, Mighty 90's,
   Centenarian, Oldest Person in History, Return of the Rainbow, Spiky!,
@@ -139,9 +149,14 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   event that lowers health or sets the food to 0 asks "Do this at your own
   risk?" first (Cancel is the default); health never goes below 1.
 - **More Events** (patch More Events, off by default; Owner's Defaults and
-  Select All tick it): the owner's 38 new Random Events (20 Email Events, 18
-  Popup Events; `patcher/vf1_more_events.py`, the approved draft word for
-  word), played through Custom Events' own engine. When a natural Random
+  Select All tick it): the owner's 68 new Random Events (29 Email Events, 39
+  Popup Events; `patcher/vf1_more_events.py`, the approved drafts word for
+  word), played through Custom Events' own engine. Three of them (The Family
+  Trip, Milestone, Good News From School / Work) are put together each time
+  from the owner's pools of lines, only as the draft groups them; a family
+  trip costs $100 to $500 by the place (the owner's prices, not scaled by
+  the Prices slider) and offers only places the family can pay for; "got a
+  raise" promotes someone with a career 1 time in 5. When a natural Random
   Event is due, a share from 30% to 50% is drawn each time and is the chance
   that one of these of the same kind comes instead (the Virtual Villagers
   patcher's rule); the game's own events keep their odds among themselves.
@@ -164,10 +179,13 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 **Select All Patches** ticks every setting except the Experimental ones, the
 Difficulty Sliders and Learning Skills Never Fails (as `--enable-all`);
 **Default Patches** ticks the defaults (every setting except Cheat Upgrades,
-Flea Market, Free and Guaranteed Cheats, Up to 28 Children, Content Filters,
-Content Notes and the Difficulty Sliders); **Owner's Defaults** ticks every
-setting except Up to 28 Children, Content Filters, Learning Skills Never Fails,
-and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
+Flea Market, Free and Guaranteed Cheats, Learning Skills Never Fails, Skin Tones,
+Sharp Full Screen Picture (4K Filter), Use Unicode Font, Up to 28 Children,
+Every Random Event Can Happen, More Events, Content Filters, Content Notes and
+the eleven Difficulty Sliders: of the 48 settings, 25 are on and 23 off); **Owner's Defaults**
+ticks every setting except Up to 28 Children, Use Unicode Font (Render Unicode
+with In-Game Fonts is ticked instead), Content Filters and Learning Skills Never
+Fails, and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
 Patches** unticks everything. **Patch Selection Settings...** opens a window
 with a search box and one checkbox per patch: tick some and press **Tick
 These** or **Untick These**; a patch that needs another ticks it too.
@@ -322,9 +340,34 @@ Six settings change the base game on their own (plus the optional ones below):
   the patch's Settings... window) gives one tone to about 4 in 5 of them instead. Babies inherit from their parents
   by the head rule on the scale (about 1 in 20 is quite different from both); **Random inheritance** (a tick and a
   Chance of random skin tone, 1 to 100, in the same window) gives that share of babies any tone instead. Default
-  Patches: No preference, Random inheritance off; Owner's Defaults: No preference, Random inheritance on at 100.
+  Patches: No preference, Random inheritance off; Owner's Defaults: No preference, Random inheritance on at 50.
   Changing a tone in the game is always free. The "?" shows the ten tones on a woman and a man, drawn from your own game's pictures. Its own DLL,
   `vf1skin.dll`. **Not live tested yet** -- see `docs/SKIN_TONES.md`.
+
+- **Change Sex and Gender Presentation** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick
+  it; its controls need Cheat Upgrades): the Virtual Villagers Fun Patcher's Change sex and Gender presentation, in a
+  Looks area of the Upgrades button's Villager Cheats, free. Change sex (Yes / No, No the default) writes the sex
+  field (`CVillager +2A38h`) and the current generation's own Family Tree entries (valid, slot, name); the head and
+  body numbers, name, skills, career, marriage and parent records stay; a pregnant family member stays pregnant (the
+  delivery reads no sex); babies follow the game's own rule (the Matriarch and Patriarch are found by the field; no
+  gate added or removed). The birth sex and the presentation flag are kept in `Virtual Families 1 Patcher\Save
+  N\Data\Gender Presentation\Gender Presentation - Save N.dat`, each change in `...\Data\Sex Changes\Sex Changes - Save
+  N.txt`, and an "Appearance changed" record (How: Change sex) with the Family History Log on; Up to 28 Children,
+  Revive a Family Member and Original Looks follow through `VvfpFamilyMemberSexChanged`, Skin Tones through its own
+  `VF1Skin_ToneOf` / `VF1Skin_ToneGive`. Gender presentation splices the three draws that read the sex (DrawVillager
+  0x48B58F, the portrait 0x486BD7, the Random Event picture 0x486DE4) to read the drawn sex; each site is pinned
+  (`native/vf1looks/vf1looks_sites.h`, checked against the vanilla exe by `tests/test_looks.py`) and nothing is
+  spliced unless all three still hold the stock bytes. Its own DLL, `vf1gender.dll`; the exe file is not changed.
+  **Not live tested yet.**
+
+- **Original Looks** (a Main Patch, on by default; Reset to original needs Cheat Upgrades): keeps each family
+  member's first-seen sex, head and body (not the skin tone) in `Virtual Families 1 Patcher\Save N\Data\Original
+  Looks\Original Looks - Save N.dat` (a look the game itself gives is folded in; the patcher's own changes are not)
+  for Villager Cheats' "Reset to original", free: the original head and body, gender presentation off and the sex
+  back through Change sex, then Skin Tones' reset to the birth tone (`VF1Skin_ToneReset` when Skin Tones has
+  it, else its own `VF1Skin_Reset`); one "Appearance changed" record (How: Reset to original). Copy, Move and Delete
+  Player Slot and Back Up Saves carry the files with the slot's own folder. Its own DLL, `vf1origlook.dll`.
+  **Not live tested yet.**
 
 - **Sharp Full Screen Picture (4K Filter)** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick
   it): the Virtual Villagers Fun Patcher's own filter (an edge-directed 2x step, run twice for 4x when the picture is
@@ -770,6 +813,8 @@ copies as arguments.
   `native\build_logs.bat` builds `build\vf1logs.dll` (the Family History Log) and
   `native\build_revive.bat` builds `build\vf1revive.dll` (Revive a Family Member) and
   `native\build_last.bat` builds `build\vf1last.dll` (Family Members Have Last Names) and
+  `native\build_gender.bat` builds `build\vf1gender.dll` (Change Sex and Gender Presentation) and
+  `native\build_origlook.bat` builds `build\vf1origlook.dll` (Original Looks) and
   `native\build_skin.bat` builds `build\vf1skin.dll` (Skin Tones; its masks are `patcher\payload\SkinMasks`,
   made by `tools\vf1_skin_masks.py`) and
   `native\build_sharp.bat` builds `build\vf1sharp.dll` (Sharp Full Screen Picture (4K Filter); its shaders are

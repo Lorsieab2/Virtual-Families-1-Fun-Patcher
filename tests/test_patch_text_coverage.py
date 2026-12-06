@@ -214,20 +214,26 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
             assert lit.call in ("Item", "Begin", "Message", "Confirm") or \
                 lit.path.rsplit("/", 1)[-1] in ("pages.inc", "services.inc", "patcher_achievements.inc",
                                                 "vf1fun.cpp", "story_page.inc", "more_events.inc",
-                                                "more_events_data.inc"), lit
+                                                "more_events_data.inc", "owned_upgrades.inc"), lit
     # More Events' table and its pronouns are translated where they are shown (more_events.inc, custom_events.inc)
     more, engine = source("more_events.inc"), source("custom_events.inc")
     assert "if (gCeMore) { title = Tr(title); text = Tr(text); }" in engine
     assert "CeWithName(Tr(page->choices[k].label), person)" in engine
-    assert "Tr(female ? w->female : w->male)" in more and "gMeWords" in more and "Tr(gMoreEvents[k].title)" in more
+    assert "Tr(female ? w->female : w->male)" in more and "gMeWords" in more and "Tr(MeTitle(k))" in more
     # Story / Cheat Upgrades' reasons and risks are translated where they are made (TR, not a TR_N table)
     story = source("story_page.inc")
     check = story[story.index("static int StoryCheck("):story.index("static long long StoryNumber(")]
     assert "TR_N(" not in check and check.count("*why = TR(L") == 10   # health 0's warning (2026-12-03)
     assert "Message(dlg, why)" in story
+    # Owned Upgrades: the Special Upgrades' names (a TR_N table) are translated where they are shown; the game's own
+    # Home Improvement and Anti-spam Software names are the game's text
+    owned = source("owned_upgrades.inc")
+    assert "wcscpy_s(out, cap, Tr(r.name))" in owned and "GameTextW(name, 120)" in owned
+    assert owned.count("TR_N(L\"") - owned.count("t.Item(") - owned.count("t.Begin(") <= 6
     cpp = source("vf1fun.cpp")
     assert "title = Tr(title);" in cpp and "text = Tr(text);" in cpp
-    assert cpp.count("MessageBoxW(owner, Tr(text), TR(L\"Virtual Families 1 Fun Patcher\")") == 2
+    # Message, Confirm and ConfirmRisky (Yes / No with No the default) translate the text they are given
+    assert cpp.count("MessageBoxW(owner, Tr(text), TR(L\"Virtual Families 1 Fun Patcher\")") == 3
 
 
 def test_the_runtime_has_what_vf1fun_and_vf1logs_ask_for():

@@ -380,7 +380,7 @@ def arts(files: ga.GameFiles) -> list[ga.Art]:
             w, h = rect[2] - rect[0], rect[3] - rect[1]
             add(f"misc/item/{item}", "Store/Items", f"{item_name(item)} (in the store and the item tray)",
                 [pi.Draw("item", name, rect, -(w // 2), -(h // 2))], True,
-                "Drawn centred on its place in the store and the item tray (0x496A10 -> 0x409960).",
+                "Drawn centered on its place in the store and the item tray (0x496A10 -> 0x409960).",
                 CHECKED.format(code="the item picture draw 0x496A10"))
     for item in (61, 62, 63):
         image, k = item_picture(item)
@@ -448,7 +448,7 @@ USAGE = {
     0x7A: (True, "Smoke. " + _effect_why(0x15)),
     0x7F: (False, "A bubble strip. " + _never(0x1A)),
     0xA5: (True, "Ripples round a family member standing in water (map ground 5, 0x48B65E..0x48B67E), drawn at "
-                 "alpha 0.4 with the cell the game's seconds clock picks (its count & 3), centred on the feet "
+                 "alpha 0.4 with the cell the game's seconds clock picks (its count & 3), centered on the feet "
                  "(0x48B815..0x48B842 -> 0x409970), but not while sitting or lying (+0x13576) or in pose 0x36; "
                  "loaded at 0x4898EF."),
     0xD2: (True, "The ball's shadow in the yard, drawn by the ball's draw 0x41F4E0 (0x41F530 -> 0x44EC30)."),

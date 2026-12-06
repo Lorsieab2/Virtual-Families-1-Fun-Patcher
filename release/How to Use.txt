@@ -32,6 +32,11 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
   House and Yard   Fill the house with trash or the yard with weeds, clean
                    them, trigger or fix all house malfunctions (leaks, clogs,
                    fires, power failure).
+  Owned Upgrades   (a button on the Story / Cheat Upgrades page) A tick box for
+                   every one-time upgrade the family can own: the Home
+                   Improvements, the Anti-spam Software and the Special
+                   Upgrades. Change the ticks and Apply: it asks first and
+                   lists the changes. Turning one on is free.
   Patcher          The Virtual Families 2 patcher's achievements that fit this
   Achievements     game, with the same names: Lucky 70's, Great 80's, Mighty
                    90's, Centenarian, Oldest Person in History, Return of the
@@ -77,8 +82,12 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    scrolls, so it is never cut. Custom events never change
                    how often the game's own events come.
   More Events      (patch More Events, off by default; Owner's Defaults
-                   ticks it) the owner's 38 new Random Events: 20 letters
-                   in the inbox and 18 popups. Each time a natural Random
+                   ticks it) the owner's 68 new Random Events: 29 letters
+                   in the inbox and 39 popups. The Family Trip, Milestone
+                   and Good News From School / Work are put together from
+                   the owner's lines each time. A family trip costs $100
+                   to $500 by the place, and only places the family can
+                   pay for are offered. Each time a natural Random
                    Event is due, there is a 30 to 50% chance that one of
                    these comes instead, of the same kind (a letter for a
                    letter, a popup for a popup). Each needs the right family
@@ -209,7 +218,7 @@ Use Unicode Font (overrides in-game fonts) (off by default; Owner's Defaults
 leaves it off): the game's text is drawn in a font you choose instead of its own
 letters, in any language. Pick the font with Unicode Font... on the Tools
 tab (any installed font or a .ttf/.otf file; Segoe UI if you pick none).
-Each text size keeps its height and colour and is sized so a line is as wide
+Each text size keeps its height and color and is sized so a line is as wide
 as before. It cannot be on with Render Unicode with In-Game Fonts: ticking
 one unticks the other. Typing and names work the same with either.
 
@@ -225,7 +234,7 @@ Font any language shows. The Family History log keeps its English words.
 To make a translation, choose a language under "Make a translation" and press
 Make a translation...: the editor shows the English on the left and your
 translation on the right, with a preview in the game's own font, and saves by
-itself. Keep the placeholders such as {name} and %d (they are coloured). In a
+itself. Keep the placeholders such as {name} and %d (they are colored). In a
 line about a person, {he/she} is that person's sex: write it in your language,
 for example {il/elle}. Add translation file... (or drag a .txt file onto the
 window) adds a translation you were sent. Lines whose English changed after a
@@ -291,7 +300,7 @@ translations folder. docs/translations.md explains the file format.
 Skin Tones (off by default; Select All Patches and Owner's Defaults tick it):
 every family member is drawn in one of eleven skin tones: Default/Base Game
 (the game's own skin), then S1 Porcelain to S10 Ebony. The tones look exactly
-like the Virtual Villagers Fun Patcher's: only the skin's colour changes, the
+like the Virtual Villagers Fun Patcher's: only the skin's color changes, the
 art's shading stays. Founders, newcomers and your family the first time get a
 random tone, any of the eleven. Skin Tones' Settings... window has "Preferred
 skin tone": No preference keeps the random tones; pick a tone and 4 in 5 of
@@ -303,12 +312,30 @@ for fun and variety; no real-life offense or controversy is intended. The same
 window has "Random inheritance": tick it and that share of babies (the "Chance
 of random skin tone", 1 to 100) get any of the eleven tones instead. Default
 Patches: No preference, Random inheritance off. Owner's Defaults: No
-preference, Random inheritance on at 100. The "?" beside Skin Tones (and beside
+preference, Random inheritance on at 50. The "?" beside Skin Tones (and beside
 Preferred skin tone) shows the ten tones on a woman and a man, drawn from your
 own game's pictures; the patcher ships none. Change anyone's tone in the game,
 free, with Upgrades, Villager Cheats, Change Appearance (needs Cheat
 Upgrades); Reset to birth tone puts back the tone they were born with. Not yet
 tested in a running game.
+
+Change Sex and Gender Presentation (off by default; Select All Patches and
+Owner's Defaults tick it): Upgrades, Villager Cheats (needs Cheat Upgrades)
+gets a Looks area for the family member picked there. Change sex... asks Yes /
+No first (No is the default), then changes the sex the game keeps; press it
+again to change it back. Gender presentation: use the other sex's look only
+changes how they are drawn. The name, skills, career, marriage and parents
+never change, a pregnant family member stays pregnant, and babies follow the
+game's own rule (one female and one male). Free. Not yet tested in a running
+game.
+
+Original Looks (on by default): keeps each family member's original look (sex,
+head and body; not the skin tone) from the first time the patcher sees them.
+Reset to original, in the same Looks area, puts it back, turns gender
+presentation off and changes the sex back too; with Skin Tones on the tone goes
+back to the birth tone. Free. The files are in the save slot's own Virtual
+Families 1 Patcher\Save N\Data folder; Copy, Move and Delete Player Slot and
+Back Up Saves carry them. Not yet tested in a running game.
 
 Sharp Full Screen Picture (4K Filter) (off by default; Select All Patches and
 Owner's Defaults tick it): the game's picture is drawn sharp at your screen's
@@ -351,17 +378,19 @@ How to patch
 7. Review the patch checkboxes. Every patch says what it does under its
    name; a patch that needs another one says so in bold. The preset
    buttons tick a whole set at once:
-     Select All Patches    every patch except the Experimental ones and
-                           the Difficulty Sliders.
+     Select All Patches    every patch except the Experimental ones, the
+                           Difficulty Sliders and Learning Skills Never
+                           Fails.
      Default Patches       the defaults: every patch except Cheat Upgrades,
-                           Flea Market, Free and Guaranteed Cheats, Skin
-                           Tones, Sharp Full Screen Picture (4K
-                           Filter), Use Unicode Font, Up to 28 Children,
-                           Content Filters, Content Notes and
-                           the Difficulty Sliders.
+                           Flea Market, Free and Guaranteed Cheats,
+                           Learning Skills Never Fails, Skin Tones, Sharp
+                           Full Screen Picture (4K Filter), Use Unicode
+                           Font, Up to 28 Children, Every Random Event Can
+                           Happen, More Events, Content Filters, Content
+                           Notes and the eleven Difficulty Sliders.
      Owner's Defaults      the patcher owner's own choice: every patch except
-                           Up to 28 Children, Content Filters and Use
-                           Unicode Font
+                           Up to 28 Children, Content Filters, Learning
+                           Skills Never Fails and Use Unicode Font
                            (Render Unicode with In-Game Fonts is on), with
                            every Difficulty Slider ticked: 2x Prices, 2x
                            Sickness Speed, 2x Food Eaten, 0.5x Salary
@@ -571,7 +600,7 @@ Next to the Patches tab is a Tools tab for your family saves.
                     pictures back puts those back. Patching the folder
                     again keeps your pictures in.
   Game Text         Type anything and see it exactly as the game draws its
-                    text, in any of the game's fonts and any colour, then
+                    text, in any of the game's fonts and any color, then
                     save it as a PNG with a clear background (the game's
                     size, 2x, 4x or your own). Pick accents and any other
                     character from the list: search by name ("e acute") or
