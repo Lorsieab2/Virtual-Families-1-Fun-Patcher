@@ -221,6 +221,30 @@ def test_the_shipped_masks_are_shape_only_and_fresh(vanilla_dir, workbench, tmp_
                 assert y < h // 6 and M.BABY_CELL * cell <= x < (M.BABY_CELL + 1) * cell
 
 
+def test_no_eye_white_is_toned(vanilla_dir):
+    """The owner's rule: eye whites are never toned (the 2026-12-04 head sweep found their slightly off-white corner
+    and edge pixels toned, which makes eyes look smaller in Ebony).  No shipped head mask has a pixel that
+    tools/skin_masks_from_descriptions.py's eye_whites() finds: near-white and touching a pupil or an iris (or such a
+    pixel).  The original masks had 3,888."""
+    np = pytest.importorskip("numpy")
+    Image = pytest.importorskip("PIL.Image")
+    import skin_masks_from_descriptions as D
+    import vf1_skin_masks as M
+    found = {}
+    for sheet in ("female_heads00", "female_heads10", "male_heads00", "male_heads10", "bigheads00", "bigheads10"):
+        art = np.array(Image.open(vanilla_dir / "Images" / f"{sheet}.png").convert("RGBA"))
+        mask = np.array(Image.open(M.OUT / f"{sheet}.png").convert("L"))[:art.shape[0], :art.shape[1]] > 0
+        cols, rows, _kind = D.LAYOUT[sheet]
+        n = 0
+        for r in range(rows):
+            for c in range(cols):
+                sl = D.cell(art, sheet, r, c)
+                n += int((D.eye_whites(art[sl], mask[sl]) & mask[sl]).sum())
+        if n:
+            found[sheet] = n
+    assert not found, f"toned eye-white pixels: {found}"
+
+
 # ------------------------------------------------------------------------------------------------ installing
 def test_installing_opens_every_hook_and_trampoline_executable(vanilla_dir, built, art):
     import vf1_skin_sites as S

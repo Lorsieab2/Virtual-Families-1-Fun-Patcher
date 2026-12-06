@@ -62,6 +62,38 @@ def test_a_pale_cheek_under_an_eye_is_skin_but_the_white_rim_is_not():
     assert (out[34:37, 17:24] == 255).all()                      # the cheek on the skin's own path stays skin
 
 
+def test_the_description_tools_eye_whites_leave_a_pale_cheek_under_an_eye_toned():
+    """The same pale cheek through tools/skin_masks_from_descriptions.py's eye_whites(), which runs last of all on
+    every head: the cheek highlight two pixels from the iris stays skin; the eye whites (bottom row included) go."""
+    import skin_masks_from_descriptions as D
+    plain, face = _head()
+    cell = plain.copy()
+    cell[34:37, 17:24] = (248, 232, 214, 255)
+    white = D.eye_whites(cell, face)
+    assert not white[34:37, 17:24].any()                          # the cheek is skin
+    assert white[33, 18:23].all()                                  # the eye white's bottom row is not
+    assert (white == D.eye_whites(plain, face)).all()              # the same eye whites as without the cheek
+    assert not (white & ~_is(cell, WHITE)).any()                   # and nothing but eye white
+
+
+def test_the_description_tools_eye_whites_leave_a_highlight_by_a_nostril_or_a_freckle_toned():
+    """The owner: only eyes, brows, lips and hair stay untoned; cheeks and highlights are skin.  A near-white highlight
+    beside a nostril or a freckle (a small dark piece, as dark as a pupil, but sitting in the skin) is no eye white."""
+    import skin_masks_from_descriptions as D
+    plain, face = _head()
+    cell = plain.copy()
+    nostril, freckle, shine = (60, 35, 25, 255), (70, 40, 30, 255), (252, 250, 248, 255)
+    cell[40, 26:28] = nostril
+    cell[40, 28:30] = shine                                      # a white shine on the nose, beside the nostril
+    cell[39, 27:29] = shine
+    cell[24, 40] = freckle
+    cell[24, 41:43] = shine                                      # a highlight beside a freckle on the forehead
+    white = D.eye_whites(cell, face)
+    assert not white[_is(cell, shine)].any()                     # both highlights stay skin
+    assert (white == D.eye_whites(plain, face)).all()            # the eyes exactly as without them
+    assert white[_is(cell, WHITE)].sum() >= 2 * 20                # and the eye whites are still found
+
+
 def test_an_old_heads_grey_hair_is_never_skin_and_its_face_follows_the_young_head():
     young, face = _head()
     old = young.copy()
