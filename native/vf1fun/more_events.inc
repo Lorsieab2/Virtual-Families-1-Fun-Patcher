@@ -335,10 +335,10 @@ static void MeAsk(const MeInfo &e, int person, CePopup &p) {
 // An outcome's result page (CeResultText: its Result text, translated, then a line for each effect, or "(no
 // effect)"; every More Events outcome ends the event). With `apply` its effects are made, each as its line says.
 static bool MeTell(const MeInfo &e, const CeOutcome &out, int person, bool apply, CePopup &p) {
-    static wchar_t text[8192];
-    CeResultText(out, person, apply, true, text, 8192);
-    if (!text[0]) return false;
+    wchar_t *text = CeResultText(out, person, apply, true);
+    if (!text) return false;
     CeCompose(p, e.title, 0, text, person, 0);
+    free(text);
     return true;
 }
 
@@ -649,8 +649,8 @@ static CeEffect MxEffect(int code, int a, int b, int target) {
 // A mixer's text (freed here) with its effects' lines under it (CeLinesFor: each amount drawn now, so the lines say
 // exactly what CeApplyAll then makes), as every event outcome shows them.
 static wchar_t *MxWithLines(wchar_t *text, CeEffect *fx, int n, int person) {
-    static wchar_t lines[2048];
-    CeLinesFor(fx, n, person, true, lines, 2048);
+    static wchar_t lines[CE_LINES_CAP];
+    CeLinesFor(fx, n, person, true, lines, CE_LINES_CAP);
     if (!text || !lines[0]) return text;
     return MxCat(MxCat(text, L"\n\n"), lines);
 }

@@ -302,6 +302,11 @@ static void CeApply(const CeEffect &x, int person) {
 // Virtual Families events have no "(award)". These are the same lines for a family: generated, never new event text.
 // Each is translated by its own key; {name} (and More Events' pronouns) are filled as the event's words are.
 enum { CE_LINE_GAIN = 0, CE_LINE_LOSE = 1 };
+// One line holds at most CE_LINE_CAP characters (a longer translation is cut there, never written past); an outcome's
+// lines (CE_MAX_EFFECTS of them, each with its new line) always fit in CE_LINES_CAP.
+enum { CE_LINE_CAP = 1024, CE_LINES_CAP = CE_MAX_EFFECTS * (CE_LINE_CAP + 1) + 1 };
+// The table lines are printf formats (tools/vf1_patch_text.py FORMAT_TABLES: vf1tr.dll writes a plain '%' of their
+// translation as "%%").
 static const wchar_t *const gCeStatLines[4][3][2] = {   // [happiness, health, energy, fed][person, everyone, others]
     { { TR_N(L"{name} gains %d happiness."), TR_N(L"{name} loses %d happiness.") },
       { TR_N(L"Everyone gains %d happiness."), TR_N(L"Everyone loses %d happiness.") },
@@ -335,6 +340,10 @@ static bool CeReachesAnyone(const CeEffect &x, int person) {
     return false;
 }
 
+// A line made from `format` and its amount, or copied: cut at `cap`, never written past it.
+static void CeLinef(wchar_t *out, int cap, const wchar_t *format, int n) { _snwprintf_s(out, cap, _TRUNCATE, format, n); }
+static void CeLineCopy(wchar_t *out, int cap, const wchar_t *s) { wcsncpy_s(out, cap, s, _TRUNCATE); }
+
 // The line for effect `x` with its amount already drawn (x.a), in `out` (empty: the effect changes nothing now).
 static void CeEffectLine(const CeEffect &x, int person, wchar_t *out, int cap) {
     out[0] = 0;
@@ -343,40 +352,40 @@ static void CeEffectLine(const CeEffect &x, int person, wchar_t *out, int cap) {
     int sign = n < 0 ? CE_LINE_LOSE : CE_LINE_GAIN;
     switch (x.code) {
     case CE_MONEY:
-        if (n) swprintf(out, cap, n > 0 ? TR(L"The family gains $%d.") : TR(L"The family loses $%d."), size);
+        if (n) CeLinef(out, cap, n > 0 ? TR(L"The family gains $%d.") : TR(L"The family loses $%d."), size);
         return;
     case CE_FOOD:
-        if (n) swprintf(out, cap, n > 0 ? TR(L"The family gains %d food.") : TR(L"The family loses %d food."), size);
+        if (n) CeLinef(out, cap, n > 0 ? TR(L"The family gains %d food.") : TR(L"The family loses %d food."), size);
         return;
-    case CE_FOOD_SET: swprintf(out, cap, TR(L"The family's food is now %d."), n); return;
+    case CE_FOOD_SET: CeLinef(out, cap, TR(L"The family's food is now %d."), n); return;
     case CE_HAPPINESS: case CE_HEALTH: case CE_ENERGY: case CE_FED: {
         if (!n || !CeReachesAnyone(x, person)) return;
         int stat = x.code == CE_HAPPINESS ? 0 : x.code == CE_HEALTH ? 1 : x.code == CE_ENERGY ? 2 : 3;
-        swprintf(out, cap, Tr(gCeStatLines[stat][who][sign]), size);
+        CeLinef(out, cap, Tr(gCeStatLines[stat][who][sign]), size);
         return;
     }
     case CE_SICK: case CE_CURE: case CE_PROMOTE:
         if (x.code == CE_SICK && x.a != 2 && x.a != 6) return;   // CeApplyToVillager's two symptoms only
         if (!CeReachesAnyone(x, person)) return;
-        wcscpy_s(out, cap, Tr(gCeWhoLines[x.code == CE_SICK ? 0 : x.code == CE_CURE ? 1 : 2][who]));
+        CeLineCopy(out, cap, Tr(gCeWhoLines[x.code == CE_SICK ? 0 : x.code == CE_CURE ? 1 : 2][who]));
         return;
-    case CE_HOUSE_MESS: if (n > 0) wcscpy_s(out, cap, TR(L"The house gets messier.")); return;
+    case CE_HOUSE_MESS: if (n > 0) CeLineCopy(out, cap, TR(L"The house gets messier.")); return;
     case CE_WEEDS: {
         int w = n < 1 ? 1 : n > 15 ? 15 : n;                     // CeApply's own bounds
-        if (w == 1) wcscpy_s(out, cap, TR(L"1 weed grows in the yard."));
-        else swprintf(out, cap, TR(L"%d weeds grow in the yard."), w);
+        if (w == 1) CeLineCopy(out, cap, TR(L"1 weed grows in the yard."));
+        else CeLinef(out, cap, TR(L"%d weeds grow in the yard."), w);
         return;
     }
-    case CE_CLEAN_HOUSE: wcscpy_s(out, cap, TR(L"The house is cleaned.")); return;
-    case CE_CLEAN_YARD: wcscpy_s(out, cap, TR(L"The yard is cleaned.")); return;
-    case CE_COLLECTIBLE: wcscpy_s(out, cap, TR(L"A collectible appears in the yard.")); return;
-    case CE_TRAY_ITEM: wcscpy_s(out, cap, TR(L"An item is put in the tray.")); return;
+    case CE_CLEAN_HOUSE: CeLineCopy(out, cap, TR(L"The house is cleaned.")); return;
+    case CE_CLEAN_YARD: CeLineCopy(out, cap, TR(L"The yard is cleaned.")); return;
+    case CE_COLLECTIBLE: CeLineCopy(out, cap, TR(L"A collectible appears in the yard.")); return;
+    case CE_TRAY_ITEM: CeLineCopy(out, cap, TR(L"An item is put in the tray.")); return;
     case CE_REMOVE_SOCK:
-        if (n == 1) wcscpy_s(out, cap, TR(L"1 sock is picked up."));
-        else if (n > 1) swprintf(out, cap, TR(L"%d socks are picked up."), n);
+        if (n == 1) CeLineCopy(out, cap, TR(L"1 sock is picked up."));
+        else if (n > 1) CeLinef(out, cap, TR(L"%d socks are picked up."), n);
         return;
     case CE_GROUP:
-        wcscpy_s(out, cap, x.a == 1 ? TR(L"Everyone watches TV.") : TR(L"Everyone goes out to the yard."));
+        CeLineCopy(out, cap, x.a == 1 ? TR(L"Everyone watches TV.") : TR(L"Everyone goes out to the yard."));
         return;
     }
     // CE_WEATHER: Virtual Families 1 has no weather (MeApplyHouse): no line
@@ -384,7 +393,7 @@ static void CeEffectLine(const CeEffect &x, int person, wchar_t *out, int cap) {
 
 // The lines of effects `fx` (n of them, changed in place): each ranged amount (money, food, weeds) drawn once when
 // `draw` (else its largest, for the panel's size), so the line says exactly what CeApplyAll then makes. `text` gets
-// one line per effect that changes something, or stays empty.
+// one line per effect that changes something, or stays empty (cut at `cap`: CE_LINES_CAP always holds them all).
 static void CeLinesFor(CeEffect *fx, int n, int person, bool draw, wchar_t *text, int cap) {
     text[0] = 0;
     for (int k = 0; k < n; ++k) {
@@ -392,11 +401,11 @@ static void CeLinesFor(CeEffect *fx, int n, int person, bool draw, wchar_t *text
         bool ranged = x.code == CE_MONEY || x.code == CE_FOOD || x.code == CE_WEEDS;
         if (ranged && x.b != x.a) x.a = draw ? CeAmount(x) : (x.b < 0 ? x.a : x.b);
         if (ranged) x.b = x.a;
-        wchar_t line[200];
-        CeEffectLine(x, person, line, 200);                        // before anything is made: who it reaches now
+        wchar_t line[CE_LINE_CAP];
+        CeEffectLine(x, person, line, CE_LINE_CAP);                // before anything is made: who it reaches now
         if (!line[0]) continue;
-        if (text[0]) wcscat_s(text, cap, L"\n");
-        wcscat_s(text, cap, line);
+        if (text[0]) wcsncat_s(text, cap, L"\n", _TRUNCATE);
+        wcsncat_s(text, cap, line, _TRUNCATE);
     }
 }
 
@@ -419,23 +428,27 @@ static bool CeEndsNoEffect(const wchar_t *s) {
 // Outcome `o`'s result as shown: its Result text (translated for More Events), then a line for each effect, or
 // "(no effect)" when it changes nothing and ends the event (`ends`). With `apply`, its effects are made, each with
 // the amount its line says; without, nothing is made and the largest amounts are written (the panel's size).
-// Empty: nothing to show (no Result text, no effect, and the event goes on to its next page).
-static void CeResultText(const CeOutcome &o, int person, bool apply, bool ends, wchar_t *text, int cap) {
+// A new string, sized to hold all of it (a Result may be MAX_TEXT long), that the caller frees; 0: nothing to show
+// (no Result text, no effect, and the event goes on to its next page).
+static wchar_t *CeResultText(const CeOutcome &o, int person, bool apply, bool ends) {
     CeEffect fx[CE_MAX_EFFECTS];
     int n = o.effectCount < CE_MAX_EFFECTS ? o.effectCount : CE_MAX_EFFECTS;
     for (int k = 0; k < n; ++k) fx[k] = o.effects[k];
-    static wchar_t lines[4096];
-    CeLinesFor(fx, n, person, apply, lines, 4096);
+    static wchar_t lines[CE_LINES_CAP];
+    CeLinesFor(fx, n, person, apply, lines, CE_LINES_CAP);
     if (apply) CeApplyAll(fx, n, person);
     const wchar_t *words = o.result && o.result[0] ? (gCeMore ? Tr(o.result) : o.result) : L"";
-    wcscpy_s(text, cap, words);
-    if (lines[0]) {
-        if (text[0]) wcscat_s(text, cap, L"\n\n");
-        wcscat_s(text, cap, lines);
-    } else if (ends && !CeEndsNoEffect(text)) {
-        if (text[0]) wcscat_s(text, cap, L"\n\n");
-        wcscat_s(text, cap, TR(L"(no effect)"));
+    const wchar_t *tail = lines[0] ? lines : ends && !CeEndsNoEffect(words) ? TR(L"(no effect)") : L"";
+    if (!words[0] && !tail[0]) return 0;
+    size_t size = wcslen(words) + 2 + wcslen(tail) + 1;
+    wchar_t *text = (wchar_t *)malloc(size * sizeof(wchar_t));
+    if (!text) return 0;
+    wcscpy_s(text, size, words);
+    if (tail[0]) {
+        if (words[0]) wcscat_s(text, size, L"\n\n");
+        wcscat_s(text, size, tail);
     }
+    return text;
 }
 
 static const wchar_t *MeToken(const wchar_t *p, int person, size_t *used, wchar_t *buf, int cap);   // more_events.inc
@@ -567,10 +580,10 @@ static bool CeAnswer(int k, IgContent *next) {
     int page = o.next;
     if (page < 0 || page >= ev.pageCount || ++gCePlay.steps >= CE_MAX_PAGES) page = -1;
     gCePlay.page = page;
-    static wchar_t result[8192];
-    CeResultText(o, gCePlay.person, true, page < 0, result, 8192);   // its effects made here, each line as made
-    if (!result[0] && page < 0) return false;
+    wchar_t *result = CeResultText(o, gCePlay.person, true, page < 0);   // its effects made here, each line as made
+    if (!result && page < 0) return false;
     CePageContent(ev, result, page, gCePlay.person, next);
+    free(result);
     return true;
 }
 
@@ -584,10 +597,10 @@ static void CeHints(const CeEvent &ev, int person) {
         for (int c = 0; c < p.choiceCount; ++c)
             for (int o = 0; o < p.choices[c].outcomeCount; ++o) {
                 const CeOutcome &out = p.choices[c].outcomes[o];
-                static wchar_t result[8192];
-                CeResultText(out, person, false, out.next < 0, result, 8192);   // its lines at the largest amounts
-                if (!result[0]) continue;
+                wchar_t *result = CeResultText(out, person, false, out.next < 0);   // its lines at the largest amounts
+                if (!result) continue;
                 CePageContent(ev, result, out.next, person, &gCeHint);
+                free(result);
                 IgHintAdd(gCeHint);
             }
     }

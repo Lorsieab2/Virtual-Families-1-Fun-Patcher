@@ -92,6 +92,33 @@ def test_the_printf_formats_are_the_tr_lines_handed_to_swprintf_as_the_format():
     assert f"0x{tfmt.key_hash('Store prices: %dx')}u" in h and f"0x{tfmt.key_hash('Interest rate %')}u" not in h
 
 
+def test_a_table_handed_to_printf_as_its_format_is_registered():
+    """A printf call whose format is a translated table line (swprintf(..., Tr(table[i]), ...)) makes every line of
+    that table a format: the table must be in FORMAT_TABLES, so each line is "format": true and in
+    vf1tr_patch_formats.h (a translation keeps its %d; a plain '%' is written as "%%")."""
+    used = set()
+    for path in sorted(FUN.glob("*")):
+        if path.suffix not in (".c", ".cpp", ".h", ".inc"):
+            continue
+        text = code(path)
+        for name, at in pt.FORMAT_ARGUMENT.items():
+            for args in _calls(text, name):
+                if len(args) > at:
+                    m = re.match(r"Tr\(\s*([A-Za-z_]\w*)\s*\[", args[at])
+                    if m:
+                        used.add(m.group(1))
+    assert "gCeStatLines" in used                          # CeEffectLine's happiness / health / energy / Fed lines
+    assert used <= pt.FORMAT_TABLES, used - pt.FORMAT_TABLES
+    rows = {r["english"]: r for r in json.loads(pt.OUTPUT.read_text(encoding="utf-8"))["strings"]}
+    h = pt.FORMATS_H.read_text(encoding="utf-8")
+    lines = [lit for lit in pt.literals("vf1fun") if lit.table in pt.FORMAT_TABLES]
+    assert len(lines) == 24
+    for lit in lines:
+        assert lit.is_format and rows[lit.text]["format"], lit.text
+        assert f"0x{tfmt.key_hash(lit.text)}u" in h, lit.text
+    assert not rows["{name} becomes sick."]["format"]      # gCeWhoLines: copied as they are, not formats
+
+
 # ---------------------------------------------------------------------------------------------- the template
 
 

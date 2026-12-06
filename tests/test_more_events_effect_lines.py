@@ -41,12 +41,19 @@ extern "C" __declspec(dllexport) const wchar_t *__cdecl T_Line(int code, int a, 
 }
 extern "C" __declspec(dllexport) const wchar_t *__cdecl T_Result(const int *fx, int n, const wchar_t *result,
                                                                 int person, int apply, int ends) {
-    static wchar_t buf[8192];
+    static wchar_t buf[65536];
     static CeEffect effects[16];
     for (int k = 0; k < n && k < 16; ++k) { effects[k].code = fx[4 * k]; effects[k].a = fx[4 * k + 1];
                                             effects[k].b = fx[4 * k + 2]; effects[k].target = fx[4 * k + 3]; }
     CeOutcome out = { 1, -1, n, (wchar_t *)result, effects };
-    CeResultText(out, person, apply != 0, ends != 0, buf, 8192);
+    wchar_t *text = CeResultText(out, person, apply != 0, ends != 0);   // a new string, sized for all of it
+    wcscpy_s(buf, 65536, text ? text : L"");
+    free(text);
+    return buf;
+}
+extern "C" __declspec(dllexport) const wchar_t *__cdecl T_Linef(const wchar_t *format, int n) {
+    static wchar_t buf[CE_LINE_CAP];
+    CeLinef(buf, CE_LINE_CAP, format, n);
     return buf;
 }
 extern "C" __declspec(dllexport) int __cdecl T_StatOffset() { return (int)((unsigned char *)Stat(0, STAT_HAPPINESS) - Villager(0)); }
@@ -80,16 +87,17 @@ def test_every_effect_only_outcome_gets_its_lines():
 
 def test_every_outcome_goes_through_the_one_result_page():
     tell = MORE.split("static bool MeTell(", 1)[1].split("\n}\n", 1)[0]
-    assert "CeResultText(out, person, apply, true, text, 8192);" in tell
+    assert "wchar_t *text = CeResultText(out, person, apply, true);" in tell and "free(text);" in tell
     answer = MORE.split("static bool MeAnswer(int pick, IgContent *next) {", 1)[1].split("\n}\n", 1)[0]
     assert "if (!MeTell(e, out, gMePlay.person, true, p)) return false;" in answer
     assert "CeApply(" not in answer                               # made once, inside CeResultText
     play = MORE.split("static bool MePlay(int k, int person, void *scene) {", 1)[1].split("\n}\n", 1)[0]
     assert "MeTell(e, e.page->choices[c].outcomes[o], person, false, p)" in play   # the panel is sized for them
     custom = CUSTOM.split("static bool CeAnswer(int k, IgContent *next) {", 1)[1].split("\n}\n", 1)[0]
-    assert "CeResultText(o, gCePlay.person, true, page < 0, result, 8192);" in custom and "CeApply(" not in custom
+    assert "wchar_t *result = CeResultText(o, gCePlay.person, true, page < 0);" in custom and "CeApply(" not in custom
+    assert "free(result);" in custom
     hints = CUSTOM.split("static void CeHints(", 1)[1].split("\n}\n", 1)[0]
-    assert "CeResultText(out, person, false, out.next < 0, result, 8192);" in hints
+    assert "wchar_t *result = CeResultText(out, person, false, out.next < 0);" in hints and "free(result);" in hints
     # the mixers: their lines under their text, then the same effects made
     for name in ("MxTrip", "MxMilestone", "MxNews"):
         body = MORE.split(f"static {'int' if name == 'MxTrip' else 'bool'} {name}(int person, void *scene) {{",
@@ -140,6 +148,9 @@ def emu(harness_dll):
     e.imports.update({
         "QueryPerformanceCounter": lambda emu: (emu.w32(emu.arg(0), 12345) or 1, 4),
         "GetTickCount": lambda emu: (777, 0),
+        # CeResultText's malloc / free (the CRT's heap)
+        "HeapAlloc": lambda emu: (emu.alloc(max(emu.arg(2), 4)), 12), "HeapFree": lambda emu: (1, 12),
+        "GetProcessHeap": lambda emu: (0x5000, 0),
     })
     return e
 
@@ -229,3 +240,29 @@ def test_the_panel_is_sized_for_the_largest_amount(emu):
     _villager(emu, 0)
     assert _page(emu, [("money", 10, 60, 0)]) == "The family gains $60."
     assert _page(emu, [("weeds", 3, 6, 0)]) == "6 weeds grow in the yard."
+
+
+def test_a_result_as_long_as_the_parser_allows_keeps_all_of_it_and_every_line(emu):
+    """Codex on #166: a Result over 8,191 characters overflowed a fixed buffer (wcscpy_s: the game closes). The parser
+    allows MAX_TEXT (20,000); CeResultText now makes a string the size of all of it, with every effect's line."""
+    _villager(emu, 0)
+    _villager(emu, 1)
+    words = ("The family talks it over. " * 800)[:20000].rstrip()
+    many = [("happiness", 5, 5, 0), ("health", -3, -3, 1), ("energy", 7, 7, 2), ("fed", 4, 4, 0),
+            ("money", 25, 25, 0), ("food", -10, -10, 0), ("food_set", 50, 50, 0), ("house_mess", 1, 1, 0),
+            ("weeds", 4, 4, 0), ("clean_house", 0, 0, 0), ("clean_yard", 0, 0, 0), ("collectible", 0, 0, 0),
+            ("tray_item", 0, 0, 0), ("remove_sock", 3, 3, 0), ("happiness", -2, -2, 1), ("health", 9, 9, 0)]
+    assert len(many) == 16                                   # CE_MAX_EFFECTS
+    text = _page(emu, many, result=words)
+    assert text.startswith(words + "\n\n")
+    lines = text[len(words) + 2:].split("\n")
+    assert len(lines) == 16 and lines[0] == "{name} gains 5 happiness." and lines[-1] == "{name} gains 9 health."
+    assert _page(emu, [], result=words) == words + "\n\n(no effect)"
+
+
+def test_a_line_longer_than_its_buffer_is_cut_never_written_past(emu):
+    """A translated effect line is cut at CE_LINE_CAP (_snwprintf_s with _TRUNCATE), never an overflow."""
+    fmt = emu.alloc(2 * 3002)
+    emu.write(fmt, ("x" * 2990 + " %d").encode("utf-16-le") + b"\0\0")
+    got = emu.wstr(emu.call(emu.dll_export("T_Linef"), (fmt, 7)))
+    assert got == "x" * 1023

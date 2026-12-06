@@ -37,7 +37,13 @@ FORMATS_H = ROOT / "native" / "vf1tr" / "vf1tr_patch_formats.h"
 FORMAT_ARGUMENT = {"swprintf": 2, "_snwprintf": 2, "snprintf": 2, "_snprintf": 2, "swprintf_s": 2,
                    "sprintf": 1, "wsprintfW": 1, "wsprintfA": 1,
                    # text_names.inc: a translated format whose "%.40ls" is read as "%ls", then given to swprintf
-                   "WholeNameFormat": 0}
+                   "WholeNameFormat": 0,
+                   # custom_events.inc: an effect line, cut at its buffer (_snwprintf_s with _TRUNCATE)
+                   "CeLinef": 2}
+# Tables of TR_N lines that are handed to a printf call as its format where they are used
+# (swprintf(..., Tr(table[i]), ...)): every line of them is a format. tests/test_patch_text_coverage.py fails when a
+# printf call's format is a Tr() of a table not listed here.
+FORMAT_TABLES = {"gCeStatLines"}
 
 # The DLLs, and whether each one shows text to the player (Windows dialogs or the game's own drawing).
 DLLS = {
@@ -136,11 +142,14 @@ class Literal:
     call: str = ""          # the function the literal is an argument of, if any
     argument: int = -1      # its position among that call's arguments (0 = the first)
     raw_context: str = field(default="", repr=False)
+    table: str = ""         # the array whose initializer holds it, if any
 
     @property
     def is_format(self) -> bool:
-        """The format argument of a printf call (marked TR: translated where it is used)."""
-        return self.marker == "TR" and FORMAT_ARGUMENT.get(self.call, -2) == self.argument
+        """The format argument of a printf call (marked TR: translated where it is used), or a line of a table that
+        is handed to one as its format (FORMAT_TABLES, marked TR_N)."""
+        return (self.marker == "TR" and FORMAT_ARGUMENT.get(self.call, -2) == self.argument) or \
+            (self.marker == "TR_N" and self.table in FORMAT_TABLES)
 
 
 _ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", "'": "'", '"': '"', "0": "\0", "a": "\a", "?": "?"}
@@ -257,6 +266,30 @@ def _call_and_argument(code: str, start: int) -> tuple[str, int]:
     return "", -1
 
 
+def _enclosing_table(code: str, start: int) -> str:
+    """The name of the array whose initializer ("name[...] = { ... }", nested lists too) holds position `start`."""
+    depth = 0
+    i = start - 1
+    while i >= 0:
+        c = code[i]
+        if c == "}":
+            depth += 1
+        elif c == "{":
+            if depth:
+                depth -= 1
+            else:
+                head = code[max(0, i - 200):i]
+                m = re.search(r"([A-Za-z_][A-Za-z0-9_]*)\s*(?:\[[^\]]*\]\s*)+=\s*$", head)
+                if m:
+                    return m.group(1)
+                if not re.search(r"[{,]\s*$", head):
+                    return ""                              # a function's or a struct's body
+        elif c == ";" and depth == 0:
+            return ""
+        i -= 1
+    return ""
+
+
 def literals(dll: str) -> list[Literal]:
     out: list[Literal] = []
     for path in sorted((NATIVE / dll).glob("*")):
@@ -276,7 +309,8 @@ def literals(dll: str) -> list[Literal]:
                 room = int(m.group(3) or 0)
             call, argument = _call_and_argument(code, start)
             out.append(Literal(dll, path.relative_to(ROOT).as_posix(), source.count("\n", 0, start) + 1, text,
-                               kind == "wstr", marker, room, call, argument, code[line_start:end]))
+                               kind == "wstr", marker, room, call, argument, code[line_start:end],
+                               _enclosing_table(code, start) if marker == "TR_N" else ""))
     return out
 
 
