@@ -5,10 +5,11 @@ patcher's method (its src/vv_skin_tone_art.py shade(), recolour(), tone_scales()
 src/vv_skin_tones.py TONE_TABLE), copied number for number; vf1skin.dll does the same in C (native/vf1skin/vf1skin.cpp
 MakeRow) and tests/test_skin_tone_draw.py holds the DLL's pixels to this file's, on the real sheets and masks:
 
-  * A ROW is one row of cells of a sheet (one head, one outfit in every pose); the DLL makes a toned copy of a whole
-    row, but shades each CELL of it (one picture of one person) on its own skin: a row holds several people's
-    pictures, and a face shaded from its row's skin came out lighter or darker than the same person's body (the
-    owner, 2026-12-06: a face must be the same tone as the body).  Of a cell's skin pixels (the mask, and not fully
+  * A ROW is one row of cells of a sheet (one head's views, one outfit's frames; a big-head or portrait row holds
+    two people); the DLL makes a toned copy of a whole row, but shades each CELL of it (one picture) on its own
+    skin. A head's and a body's skin are spread differently, a side view or a frame can be much lighter than the
+    rest of its row, and a big-head row mixes two people, so a picture shaded from its row's skin came out lighter
+    or darker than the same person's body (the owner, 2026-12-06: a face must be the same tone as the body).  Of a cell's skin pixels (the mask, and not fully
     transparent), the OKLab lightness of each, counted once per pixel, gives how far its skin reaches (the 2nd and
     98th percentiles).
   * THE MIDDLE (middle()): the lightness of the cell's skin that takes the tone's own lightness is set so that the

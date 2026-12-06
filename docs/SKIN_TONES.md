@@ -14,9 +14,11 @@ The owner's decisions (2026-11-28):
    head, one outfit frame) is shaded on its own skin, not each row of cells. `patcher/vf1_skin_art.py` is the Python
    copy, `MakeRow` in vf1skin.cpp the C.
    **A face is the same tone as the body (2026-12-06).** VV takes the 2nd, 50th and 98th percentiles of a whole row
-   of cells' skin lightness; a row holds several people, so a person whose own skin is lighter than the row's median
-   came out lighter than their body (Virtual Families 2's Rosella Fischer: face 0.887 against a row median of 0.859,
-   about 0.04 lighter than her neck, arms and legs). Now each cell's 2nd and 98th percentiles are its own, and its
+   of cells' skin lightness. A head's skin and a body's are spread differently, so the same tone came out lighter on
+   heads (small heads about 0.025 lighter than the portrait body at tones 4 to 9); a side view can be far lighter
+   than the rest of its head row (up to 0.24); and a big-head row holds two people, so one was shaded from the
+   other's skin (Virtual Families 2's Rosella Fischer: face 0.887 against a row median of 0.859, about 0.04 lighter
+   than her neck, arms and legs). Now each cell's 2nd and 98th percentiles are its own, and its
    middle (the lightness that maps to the tone's colour) is found by a 24-step search (`middle`, `SkinAnchorSteps`)
    so the average toned lightness of the cell's solid skin (shares of 128 or more; all when none) is the tone's
    lightness plus `MEAN_ABOVE[tone]`, the same in both Virtual Families games (from -0.017 for Porcelain to +0.027 for
@@ -230,3 +232,8 @@ Giving is not logged.
    drawn in a tone; to be timed in the live game.
 7. The look of the sheen and the new colours on real displays, every tone, especially the lightest (Porcelain's
    highlights can reach near white) and the darkest faces.
+8. Walking and turning with each cell shaded on its own (2026-12-06): every frame and view now averages the same
+   lightness, so one art colour can come out a little lighter in one frame than in the next (in the same row, a
+   median 0.04 OKLab L, at most about 0.25, at Medium brown); shading each person's whole row together instead keeps
+   every frame's colours the same but leaves heads about 0.024 lighter than bodies. To be watched in the live game
+   for any shimmer.
