@@ -438,7 +438,14 @@ static Entry *Newcomer(int slot) {
     }
     int a = 0, b = 0;
     int tone = CoupleTones(v, &a, &b) ? Newborn(a, b) : RandomTone();
-    return Bind(slot, tone, tone, 0);
+    Entry *e = Bind(slot, tone, tone, 0);
+    // The Family History log (vf1logs.dll, when it is there): their first tone, once per person ("Appearance changed",
+    // Old skin tone "(none)", How "First seen"). The kept entry means it is never given, nor written, twice.
+    typedef void (__cdecl *LogsEventFn)(int kind, int who, int a, int b);
+    HMODULE logs = e ? GetModuleHandleW(L"vf1logs.dll") : 0;
+    LogsEventFn event = logs ? (LogsEventFn)GetProcAddress(logs, "VF1Logs_Event") : 0;
+    if (event) event(10, slot, 0, tone);   // vf1logs.cpp EV_FIRST_TONE
+    return e;
 }
 
 static Entry *Person(int slot) {
@@ -1444,11 +1451,20 @@ static void __fastcall Carried2Hook(void *manager, void *, void *villager, int x
 
 // The father: the conception step passes the patriarch's head and body (0x48EB99..0x48EBB2; its name argument is the
 // constant "Joey"), so he is the father when they are his (as vf1logs.dll finds him).
+// When the patriarch is not him (a revived father with no career, whom GetPatriarch does not name), the Family History
+// log (vf1logs.dll, when it is there) is asked: the father it found at this conception (VF1Logs_ConceptionFather),
+// still with the head and body the step passed.
 typedef unsigned char *(__thiscall *ManagerFn)(void *manager);
-static Entry *FatherOf(int head, int body) {
+typedef int (__cdecl *LogsFatherFn)(int mother);
+static Entry *FatherOf(int motherSlot, int head, int body) {
     const unsigned char *p = ((ManagerFn)SKIN_FN_GET_PATRIARCH)(Manager());
     int slot = SlotOf(p);
-    if (slot < 0 || I32(p, SKIN_VILLAGER_HEAD) != head || I32(p, SKIN_VILLAGER_BODY) != body) return 0;
+    if (slot >= 0 && I32(p, SKIN_VILLAGER_HEAD) == head && I32(p, SKIN_VILLAGER_BODY) == body) return Person(slot);
+    HMODULE logs = GetModuleHandleW(L"vf1logs.dll");
+    LogsFatherFn father = logs ? (LogsFatherFn)GetProcAddress(logs, "VF1Logs_ConceptionFather") : 0;
+    slot = father && motherSlot >= 0 ? father(motherSlot) : -1;
+    const unsigned char *f = Villager(slot);
+    if (!f || slot == motherSlot || I32(f, SKIN_VILLAGER_HEAD) != head || I32(f, SKIN_VILLAGER_BODY) != body) return 0;
     return Person(slot);
 }
 
@@ -1457,7 +1473,7 @@ static void BabiesMade(const unsigned char *mother, int head, int body) {
     if (!gs || Suspended) return;
     int motherSlot = SlotOf(mother);
     int m = NumericTone(motherSlot >= 0 ? Person(motherSlot) : 0);
-    int f = NumericTone(FatherOf(head, body));
+    int f = NumericTone(FatherOf(motherSlot, head, body));
     int first = 0;
     for (int k = 0; k < 3; ++k) {
         int slot = I32(gs, SKIN_GAME_STATE_RESERVED_BABY + 4u * (unsigned)k);

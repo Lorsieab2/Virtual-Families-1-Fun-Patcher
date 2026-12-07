@@ -105,6 +105,48 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
   How: Change Appearance
   Generation: 1
 
+[...] Appearance changed 2     (Skin Tones' first tone for someone already in the house, once per person)
+  Name: Bob                      (Age, Sex, Head and Body follow)
+  Old skin tone: (none)
+  New skin tone: Light olive
+  How: First seen
+  Generation: 1
+
+[...] Appearance changed 3     (vf1fun's Change Appearance, Gender Presentation; vf1gender's Change sex)
+  Name: Bob
+  Old head: 7                    Old body: 8   New head: 9   New body: 8
+  Old sex: Male                  New sex: Male
+  How: Change Appearance | Change Appearance (random look) | Gender presentation on | Gender presentation off
+     | Change sex | Reset to original
+  Generation: 1
+
+[...] Career changed 1         (the game changed a career: work, an item, an event)
+  Name: Bob                      (Age, Sex, Head and Body follow)
+  Old career: Soup Taster, Beginner
+  New career: Soup Taster, Novice
+  How: Popup Event: Professional Career Training     (only when an event did it)
+  Generation: 1
+
+[...] Values changed 1         (one of vf1fun's actions on a family member: only the values it changed)
+  Name: Ann
+  Age: 26 -> 30                  (also Health, Happiness, Energy, Fed: "<old> -> <new>")
+  Old career: Soup Taster, Beginner    (when the same action changed the career)
+  New career: Soup Taster, Practiced
+  Likes: running -> running, cooking   (Dislikes, Illnesses: cured, Cost: $750: what the action did)
+  How: Set exact values | Set Age to 18 | Add Running Like | <a villager cheat> | <a paid service>
+  Generation: 1
+
+[...] Cheat 1                  (vf1fun's cheats and stores: one record per button, what it changed)
+  Cheat: Money and Food Cheats | Flea Market | Store, Achievement and Collection Cheats | House and Yard
+     | Special Upgrades | Owned Upgrades
+  Money: $1000 -> $11000         (each change on its own line: "Bought: Cola for $5", "Turned on: ...")
+  Generation: 1
+
+[...] Time Warp 1              [...] Achievement unlocked 1
+  Cost: $5000                    Patcher achievement: Big Family
+  Age units added: 61 (3 years)  Generation: 1
+  Generation: 1
+
 [...] Family Renamed 1         (written by Rename Family on the Tools tab)
   Old name: Smith
   New name: Brand New
@@ -130,6 +172,14 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
 
 With Skin Tones in the game (vf1skin.dll), a Birth record's child also has a `    Skin tone: <tone>` line under its
 `    Body:` line: the tone rolled at the conception (the Virtual Villagers patcher's Birth record line).
+
+A Random Event record also has what the event changed, one `  Effect: ` line each: `Effect: Money: $1000 -> $975`,
+`Effect: Food: 0 -> 100` and `Effect: Ann: Happiness 40 -> 55` (age, health, happiness, energy, fed of each family
+member at home before and after). vf1fun's own events (More Events and Custom Events, a `Custom Event: <title>`) add
+`  Family member: <who>`, `  Choice: A, then B` (every answer), each effect line as the popup showed it (in English;
+`(no effect)` when an ending did nothing) and `  Cost: $<price>` when one was paid. A Conception made by Force
+Successful Pregnancy has `  How: Force Successful Pregnancy`; a Death after vf1fun set the health to 0 has
+`  How: <what set it>` under its cause. Nothing is written when nothing changed, and nothing per tick.
 
 The two mails that are not one of the 71 events are Email Events too: `Email Event: A marriage proposal (the dating
 e-mail)` and `Email Event: A letter from a child who left home`.
@@ -173,6 +223,9 @@ from a live caller (tests/history_scenarios.py lists what runs for real and ever
 | Start Over | 0x448426, the only call of theGameState::Restart 0x4243C0 | call retarget | emulated: the slot folder is emptied, Backups kept, and the next family's log says so |
 | After a load | theGameState vtable Load slot 0x4B5E68 | vtable (chains vf1fun) | emulated, also over a vf1fun-style handler; the backfill on copies of real saves |
 | Divorce, Evict Family, Arrived (Spawn Child, Adopt Outside Child), Roll the Dice, Pick an Event, Boarding School, Revived | vf1fun.dll calls `VF1Logs_Event(kind, who, a, b)` (Appearance changed: vf1skin.dll calls it, kind 8, `a` / `b` the old and new tone; Pick an Event is kind 9, `a` the price paid) | export | vf1fun's own functions, before they change anything (Divorce before the spouse leaves, Evict before the tree is reset, Boarding School before SetLeftHome); Roll the Dice and Pick an Event after the event they fired |
+| Values changed, Cheat, Time Warp, Achievement unlocked, Appearance changed (looks), More Events / Custom Events, Force Successful Pregnancy | vf1fun.dll calls `VF1Logs_ValuesEx`, `VF1Logs_Cheat`, `VF1Logs_TimeWarp`, `VF1Logs_Record`, `VF1Logs_AppearanceChanged`, `VF1Logs_RandomEventEx`, `VF1Logs_ConceptionHow` | export | after the action, with what it read before it; English words in UTF-8. Emulated: each record's lines, and nothing when nothing changed |
+| Career changed; a Random Event's Effect lines | no hook of their own: careers (villager +0x2B6C id, +0x2B70 level) are compared after the physiology pass, around the event dialog and after vf1fun's actions; the event's money (0x50C60C), food (0x50C550) and values are read before and after DoModal | snapshot | AdvanceCareer 0x48F590 runs up to 20 times for one change (0x4178EE, 0x443705) and ResetCareer 0x48F020 is a jmp thunk, so neither is hooked. Emulated with the real ImpactGame of The School Fund-raiser and Professional Career Training |
+| (read back) | `VF1Logs_ConceptionFather(mother)` and `VF1Logs_IsParentOf(child, parent)`: vf1skin.dll and vf1last.dll ask the father when the Family Tree does not say; vf1fun's More Events asks for a parent the tree does not hold (Birth and Arrived records) | export | emulated |
 
 Found while tracing (stock game, not changed): **Landscaping Service (60) and Housekeeping Services (61) are never
 shown.** Each has choices and a CanFire that returns true without choosing a villager (0x417FE0), so GetTarget

@@ -97,6 +97,7 @@ UNSEEN_CALLS = (
     "CreateWindowExW",      # a window class name
     "SliderTenths",         # a Difficulty Slider's settings.ini keys (sliders.inc)
     "LooksProc", "LoadLooksCompanion",   # looks_page.inc: a companion DLL's exports and its startup export
+    "LOG_EN",               # the Family History log's own words (vf1logs.dll writes the log in English)
 )
 
 # Exact texts that are not shown although they are not in a call above; the reason is in the comment.
@@ -119,8 +120,8 @@ NOT_SHOWN_IN = {
     "custom_events.inc": {"VF1CE", "{name}"},
     # More Events' placeholders (the words that replace them are marked) and its companions' exports
     # and the mixers' slots, filled with marked lines ({name}: the person's name, put in by CeWithName)
-    "more_events.inc": {"{family}", "VF1Logs_RandomEvent", "VF1Last_LastOf", "{DESTINATION}", "{SOUVENIR}",
-                        " {name}"},
+    "more_events.inc": {"{family}", "VF1Logs_RandomEvent", "VF1Logs_RandomEventEx", "VF1Logs_IsParentOf",
+                        "VF1Last_LastOf", "{DESTINATION}", "{SOUVENIR}", " {name}"},
     # the picked e-mails' file: its folder and its first word (event_mail.inc)
     "event_mail.inc": {"Virtual Families 1 Patcher Data\\Event Mail", "VF1EMAIL"},
     "more_events_data.inc": {"{he}", "{He}", "{his}", "{His}", "{him}", "{Him}", "{himself}"},

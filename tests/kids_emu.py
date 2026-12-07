@@ -153,7 +153,8 @@ class Emu:
         if emu.wstr(name).lower() == "kernel32.dll":
             return 0x7FFF0000, 4
         if emu.wstr(name).lower() in ("vf1text.dll", "vf1font.dll", "vf1tr.dll", "vf1kids.dll",
-                                      "vf1skin.dll"):  # whole names; English words; Revive; Revive's skin tone
+                                      "vf1skin.dll",   # whole names; English words; Revive; Revive's skin tone
+                                      "vf1logs.dll"):  # the Family History log's conception father (vf1last.dll)
             return self.modules.get(emu.wstr(name).lower(), 0), 4
         raise EmuError("GetModuleHandleW of an unexpected module")
 

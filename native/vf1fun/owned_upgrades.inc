@@ -134,6 +134,14 @@ static const wchar_t *OwnedName(const OwnedRow &r, wchar_t *out, int cap) {
     return out;
 }
 
+// The row's name in English, for the Family History log (the game's own English name of an item).
+static const wchar_t *OwnedEnglishName(const OwnedRow &r) {
+    if (r.kind == OU_SPECIAL) return r.name;
+    const char *name = GameEnglish(Item(r.item)->shortDesc);
+    if (!name) name = GetString(StringsGet(), Item(r.item)->shortDesc);
+    return name ? GameTextW(name, 120) : LOG_EN(L"?");
+}
+
 // The Yes / No question: every change, then what cannot be fully undone among them. `names` holds each row's name.
 static void OwnedQuestion(wchar_t *out, int cap, const bool *want, const bool *have, const bool *shown,
                           const wchar_t (*names)[128]) {
@@ -206,12 +214,21 @@ static bool OwnedApply(HWND dlg, unsigned char *gs, const bool *want, const bool
     static wchar_t text[8192];
     OwnedQuestion(text, 8192, want, have, shown, names);
     if (ask(dlg, text) != IDYES) return false;
+    static wchar_t log[4096];          // the Family History log's lines: each upgrade turned on or off, in English
+    log[0] = 0;
     for (int i = 0; i < kOwnedCount; ++i) {
         if (!shown[i] || want[i] == OwnedRead(kOwnedRows[i], gs)) continue;
         OwnedWrite(kOwnedRows[i], gs, want[i]);
         gOwnedEffect(&kOwnedRows[i], want[i]);
+        if (LogOn()) {
+            wchar_t line[200];
+            swprintf(line, 200, want[i] ? LOG_EN(L"Turned on: %ls\n") : LOG_EN(L"Turned off: %ls\n"),
+                     OwnedEnglishName(kOwnedRows[i]));
+            wcscat_s(log, 4096, line);
+        }
     }
     gOwnedEffect(0, true);
+    LogCheat(-1, LOG_EN(L"Owned Upgrades"), log);
     return true;
 }
 

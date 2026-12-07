@@ -391,6 +391,39 @@ static void CeEffectLine(const CeEffect &x, int person, wchar_t *out, int cap) {
     // CE_WEATHER: Virtual Families 1 has no weather (MeApplyHouse): no line
 }
 
+// ---- the Family History log of the event playing (vf1logs.dll's VF1Logs_RandomEventEx): every answer and every effect
+// line the popup showed, in English (the log is), each name put in. Begun when an event starts; written once it ends.
+typedef void (__cdecl *CeLogFn)(int kind, const wchar_t *title, const wchar_t *choices, int who, const wchar_t *effects,
+                                int cost);
+enum { CE_LOG_POPUP = 0, CE_LOG_EMAIL = 1, CE_LOG_CUSTOM = 2 };
+static wchar_t gCeLogChoices[96];
+static wchar_t gCeLogEffects[4096];
+static wchar_t *CeWithName(const wchar_t *text, int person);
+
+static void CeLogBegin() { gCeLogChoices[0] = gCeLogEffects[0] = 0; }
+
+static void CeLogChoice(int k) {
+    wchar_t letter[16];
+    swprintf(letter, 16, gCeLogChoices[0] ? LOG_EN(L", then %c") : LOG_EN(L"%c"), (wchar_t)(L'A' + k));
+    wcsncat_s(gCeLogChoices, 96, letter, _TRUNCATE);
+}
+
+static void CeLogEffect(const wchar_t *english, int person) {
+    if (!LogOn() || !english || !english[0]) return;
+    bool was = gTrEnglish;
+    gTrEnglish = true;
+    wchar_t *named = CeWithName(english, person);
+    gTrEnglish = was;
+    wcsncat_s(gCeLogEffects, 4096, named ? named : english, _TRUNCATE);
+    wcsncat_s(gCeLogEffects, 4096, LOG_EN(L"\n"), _TRUNCATE);
+    free(named);
+}
+
+static void CeLogEvent(int kind, const wchar_t *title, int person, int cost) {
+    CeLogFn log = LogsEvent ? (CeLogFn)GetProcAddress(GetModuleHandleW(L"vf1logs.dll"), "VF1Logs_RandomEventEx") : 0;
+    if (log) log(kind, title, gCeLogChoices[0] ? gCeLogChoices : 0, person, gCeLogEffects, cost);
+}
+
 // The lines of effects `fx` (n of them, changed in place): each ranged amount (money, food, weeds) drawn once when
 // `draw` (else its largest, for the panel's size), so the line says exactly what CeApplyAll then makes. `text` gets
 // one line per effect that changes something, or stays empty (cut at `cap`: CE_LINES_CAP always holds them all).
@@ -404,6 +437,13 @@ static void CeLinesFor(CeEffect *fx, int n, int person, bool draw, wchar_t *text
         wchar_t line[CE_LINE_CAP];
         CeEffectLine(x, person, line, CE_LINE_CAP);                // before anything is made: who it reaches now
         if (!line[0]) continue;
+        if (draw && LogOn()) {                                     // the Family History log: the same line in English
+            static wchar_t english[CE_LINE_CAP];
+            gTrEnglish = true;
+            CeEffectLine(x, person, english, CE_LINE_CAP);
+            gTrEnglish = false;
+            CeLogEffect(english, person);
+        }
         if (text[0]) wcsncat_s(text, cap, L"\n", _TRUNCATE);
         wcsncat_s(text, cap, line, _TRUNCATE);
     }
@@ -439,6 +479,7 @@ static wchar_t *CeResultText(const CeOutcome &o, int person, bool apply, bool en
     if (apply) CeApplyAll(fx, n, person);
     const wchar_t *words = o.result && o.result[0] ? (gCeMore ? Tr(o.result) : o.result) : L"";
     const wchar_t *tail = lines[0] ? lines : ends && !CeEndsNoEffect(words) ? TR(L"(no effect)") : L"";
+    if (apply && !lines[0] && ends) CeLogEffect(LOG_EN(L"(no effect)"), person);
     if (!words[0] && !tail[0]) return 0;
     size_t size = wcslen(words) + 2 + wcslen(tail) + 1;
     wchar_t *text = (wchar_t *)malloc(size * sizeof(wchar_t));
@@ -576,6 +617,7 @@ static bool CeAnswer(int k, IgContent *next) {
     const CePage &p = ev.pages[gCePlay.page];
     if (k < 0 || k >= p.choiceCount) return false;
     const CeChoice &c = p.choices[k];
+    if (c.label && c.label[0]) CeLogChoice(k);         // an answer the player picked (a page with OK only: none)
     const CeOutcome &o = c.outcomes[CeRollOutcome(c)];
     int page = o.next;
     if (page < 0 || page >= ev.pageCount || ++gCePlay.steps >= CE_MAX_PAGES) page = -1;
@@ -628,12 +670,15 @@ static void PlayCustomEvent(void *scene, int index) {
     CeHints(ev, person);
     CePageContent(ev, 0, 0, person, &gCeFirst);
     IgBytes(ev.title, gCeTitle, IG_TITLE_BYTES);
+    CeLogBegin();
     if (!IgRun(scene, gCeTitle, &gCeFirst, person, false, CeAnswer)) {
         MoneyAdjust(Money, (float)cost, false);
         wchar_t s[200];
         swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
         Message(GameWindow(), s);
+        return;
     }
+    CeLogEvent(CE_LOG_CUSTOM, ev.title, person, cost);   // the Family History log: what happened, and the price
 }
 
 // ---- the list on the Upgrades menu

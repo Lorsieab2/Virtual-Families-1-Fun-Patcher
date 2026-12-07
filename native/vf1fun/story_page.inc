@@ -232,11 +232,13 @@ static void SetStoryValues(HWND dlg) {
     swprintf(ask, VF1_NAME_BOX_BYTES + 300, WholeNameFormat(TR(L"Set these values for %.40ls?")),
              NameW(VillagerName(who), 0x19));
     if (!Confirm(dlg, ask)) return;
+    LogSnap before = LogSnapOf(who);
     if (value[SF_AGE] >= 0) *(int *)(Villager(who) + 0x2A34) = (int)(value[SF_AGE] * 20);
     if (value[SF_HEALTH] >= 0) StorySetHealth(Stat(who, 0), (int)value[SF_HEALTH], kStoryCauseUnknown);
     if (value[SF_HAPPY] >= 0) *Stat(who, STAT_HAPPINESS) = (int)value[SF_HAPPY];
     if (value[SF_ENERGY] >= 0) *Stat(who, STAT_ENERGY) = (int)value[SF_ENERGY];
     if (value[SF_FED] >= 0) *Stat(who, STAT_HUNGER) = 100 - (int)value[SF_FED];
+    LogValues(who, LOG_EN(L"Set exact values"), before);   // the Family History log (a health of 0: the death says so)
     FillStoryList(dlg);
     ShowStoryValues(dlg);
 }

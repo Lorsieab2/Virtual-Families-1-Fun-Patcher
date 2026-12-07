@@ -42,7 +42,10 @@ static INT_PTR CALLBACK StoreCheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         HideWithoutFreeCheats(dlg, ID_SC_ANTISPAM);
         RefreshStoreCheats(dlg);
         return TRUE;
-    case WM_COMMAND:
+    case WM_COMMAND: {
+        int pricesBefore = gVillage.priceMultiplier;
+        bool spamBefore = AntiSpamOwned();
+        const wchar_t *done = 0;          // the Family History log's line for a done achievement or collection cheat
         switch (LOWORD(wp)) {
         // VF2: buying the price mode you already have takes it away again.
         case ID_SC_X2: gVillage.priceMultiplier = gVillage.priceMultiplier == 2 ? 1 : 2; break;
@@ -55,27 +58,44 @@ static INT_PTR CALLBACK StoreCheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         case ID_SC_ACH_ALL:
             if (Confirm(dlg, TR_N(L"Complete every achievement? Reset Achievements is the only way back."))) {
                 CompleteAllAchievements();
+                done = LOG_EN(L"Achievements: every achievement completed\n");
                 Message(dlg, TR_N(L"Every achievement is complete."));
             }
             break;
         case ID_SC_ACH_RESET:
-            if (MessageBoxW(dlg, TR(L"Reset all goals and progress?"), TR(L"Reset Achievements"), MB_YESNO | MB_ICONQUESTION) == IDYES)
+            if (MessageBoxW(dlg, TR(L"Reset all goals and progress?"), TR(L"Reset Achievements"), MB_YESNO | MB_ICONQUESTION) == IDYES) {
                 ResetAllAchievements(Achievements);
+                done = LOG_EN(L"Achievements: every goal and its progress reset\n");
+            }
             break;
         case ID_SC_COL_ALL:
             if (Confirm(dlg, TR_N(L"Complete every collection?"))) {
                 CompleteCollections();
+                done = LOG_EN(L"Collections: every collection completed\n");
                 Message(dlg, TR_N(L"Every collection is complete."));
             }
             break;
         case ID_SC_COL_RESET:
-            if (MessageBoxW(dlg, TR(L"Remove every collected item and reset collection progress?"), TR(L"Reset all collections"), MB_YESNO | MB_ICONQUESTION) == IDYES)
+            if (MessageBoxW(dlg, TR(L"Remove every collected item and reset collection progress?"), TR(L"Reset all collections"), MB_YESNO | MB_ICONQUESTION) == IDYES) {
                 ResetCollections();
+                done = LOG_EN(L"Collections: every collected item removed and the progress reset\n");
+            }
             break;
         case IDOK: case IDCANCEL: EndDialog(dlg, 0); return TRUE;
         }
+        if (LogOn()) {
+            wchar_t lines[300];
+            lines[0] = 0;
+            LogChangeLine(lines, 300, LOG_EN(L"Store prices: %lldx -> %lldx\n"), pricesBefore, gVillage.priceMultiplier);
+            if (spamBefore != AntiSpamOwned())
+                wcscat_s(lines, 300, spamBefore ? LOG_EN(L"Anti-spam: installed -> not installed\n")
+                                                : LOG_EN(L"Anti-spam: not installed -> installed\n"));
+            if (done) wcscat_s(lines, 300, done);
+            LogCheat(-1, LOG_EN(L"Store, Achievement and Collection Cheats"), lines);
+        }
         RefreshStoreCheats(dlg);
         return TRUE;
+    }
     case WM_CLOSE: EndDialog(dlg, 0); return TRUE;
     }
     return FALSE;
@@ -128,29 +148,39 @@ static INT_PTR CALLBACK HouseProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
     case WM_INITDIALOG: return TRUE;
     case WM_COMMAND: {
-        wchar_t s[96];
+        wchar_t s[96], log[160];      // log: the Family History log's line (English), when something was done
+        log[0] = 0;
+        int n;
         switch (LOWORD(wp)) {
         case ID_HY_TRASH:
-            swprintf(s, 96, TR(L"Spawned %d pieces of mess."), FillHouseWithTrash());
+            n = FillHouseWithTrash();
+            swprintf(s, 96, TR(L"Spawned %d pieces of mess."), n);
+            if (n) swprintf(log, 160, LOG_EN(L"House: %d pieces of mess spawned\n"), n);
             Message(dlg, s);
             break;
-        case ID_HY_CLEAN: CleanHouse(); Message(dlg, TR_N(L"The house is clean.")); break;
+        case ID_HY_CLEAN: CleanHouse(); wcscpy_s(log, 160, LOG_EN(L"House: cleaned\n")); Message(dlg, TR_N(L"The house is clean.")); break;
         case ID_HY_WEEDS:
-            swprintf(s, 96, TR(L"Spawned %d weeds."), FillYardWithWeeds());
+            n = FillYardWithWeeds();
+            swprintf(s, 96, TR(L"Spawned %d weeds."), n);
+            if (n) swprintf(log, 160, LOG_EN(L"Yard: %d weeds spawned\n"), n);
             Message(dlg, s);
             break;
-        case ID_HY_GARDEN: CleanGarden(); Message(dlg, TR_N(L"The garden is weeded.")); break;
+        case ID_HY_GARDEN: CleanGarden(); wcscpy_s(log, 160, LOG_EN(L"Garden: weeded\n")); Message(dlg, TR_N(L"The garden is weeded.")); break;
         case ID_HY_BREAK:
-            SetAllMalfunctions(true);  // some may already have been active
+            n = SetAllMalfunctions(true);  // some may already have been active
             swprintf(s, 96, TR(L"All %d house malfunctions are now active."), (int)(sizeof kMalfunctionProps / sizeof kMalfunctionProps[0]));
+            if (n) swprintf(log, 160, LOG_EN(L"House malfunctions: %d started (all are active)\n"), n);
             Message(dlg, s);
             break;
         case ID_HY_FIX:
-            swprintf(s, 96, TR(L"Fixed %d malfunctions."), SetAllMalfunctions(false));
+            n = SetAllMalfunctions(false);
+            swprintf(s, 96, TR(L"Fixed %d malfunctions."), n);
+            if (n) swprintf(log, 160, LOG_EN(L"House malfunctions: %d fixed\n"), n);
             Message(dlg, s);
             break;
         case IDOK: case IDCANCEL: EndDialog(dlg, 0); break;
         }
+        LogCheat(-1, LOG_EN(L"House and Yard"), log);
         return TRUE;
     }
     case WM_CLOSE: EndDialog(dlg, 0); return TRUE;
@@ -223,6 +253,18 @@ static void FillPurchases(HWND dlg) {
     SetDlgItemTextW(dlg, ID_SU_DESC, Tr(kPurchases[sel].what));
 }
 
+// The Family History log: a Special Upgrade bought (its price, the money) or removed; the Brokerage Account's rate.
+static void LogPurchase(const Purchase &p, bool bought, long long moneyBefore, int rateBefore) {
+    if (!LogOn()) return;
+    wchar_t lines[400];
+    if (bought) swprintf(lines, 400, LOG_EN(L"Bought: %ls for $%d\n"), p.name, PurchasePrice(p));
+    else swprintf(lines, 400, LOG_EN(L"Removed: %ls\n"), p.name);
+    if (bought) LogChangeLine(lines, 400, LOG_EN(L"Money: $%lld -> $%lld\n"), moneyBefore, (long long)CurrentMoney());
+    if (p.owned == &VillageState::brokerage)
+        LogChangeLine(lines, 400, LOG_EN(L"Bank interest rate: %lld%% -> %lld%%\n"), rateBefore, BankRate());
+    LogCheat(-1, LOG_EN(L"Special Upgrades"), lines);
+}
+
 static INT_PTR CALLBACK PurchasesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
     case WM_INITDIALOG: {
@@ -243,8 +285,10 @@ static INT_PTR CALLBACK PurchasesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                 // As in the Virtual Families 2 patcher: buying an upgrade again removes it (no refund).
                 swprintf(text, 300, TR(L"Remove %s? It is not refunded, and you can buy it again later."), Tr(p.name));
                 if (Confirm(dlg, text)) {
+                    int rate = BankRate();
                     if (p.owned == &VillageState::brokerage) BuyBrokerage();
                     else gVillage.*p.owned = 0;
+                    LogPurchase(p, false, 0, rate);
                     swprintf(text, 300, TR(L"%s removed."), Tr(p.name));
                     Message(dlg, text);
                 }
@@ -253,6 +297,8 @@ static INT_PTR CALLBACK PurchasesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             } else {
                 swprintf(text, 300, TR(L"Buy %s for $%d?"), Tr(p.name), PurchasePrice(p));
                 if (Confirm(dlg, text)) {
+                    int rate = BankRate();
+                    long long moneyBefore = (long long)CurrentMoney();
                     MoneyAdjust(Money, (float)-PurchasePrice(p), false);
                     swprintf(text, 300, TR(L"Purchased: %s."), Tr(p.name));
                     // VF2's purchase popups.
@@ -268,6 +314,7 @@ static INT_PTR CALLBACK PurchasesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                         gVillage.gardener = 1; HireHelper(&gVillage.gardenerNext);
                         swprintf(text, 300, TR(L"You have a gardener! No more pesky weeds."));
                     } else gVillage.*p.owned = 1;
+                    LogPurchase(p, true, moneyBefore, rate);
                     Message(dlg, text);
                 }
             }

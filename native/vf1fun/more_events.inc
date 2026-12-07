@@ -202,17 +202,26 @@ static bool MeInParentsRecord(int c, int p) {
 // child's two parents' names (bio +0x34, +0x4E) is the person's. A born child's first parent is written as the
 // constant "Joey" (the try-for-a-baby step's name): the father is then the one whose head and body the step passed
 // (bio +0x68, +0x6C; as vf1logs.dll and vf1skin.dll find him), or the mother's spouse in the current couple.
+// Last, the Family History log (vf1logs.dll): a Birth record of the child, or Spawn Child's Arrived record, naming the
+// person as a parent (a child whose own fields no longer say it, after a Next Generation or a remarriage).
+static bool MeLogSaysParent(int c, int p) {
+    typedef int (__cdecl *ParentFn)(int child, int parent);
+    ParentFn said = LogsEvent ? (ParentFn)MeCompanion(L"vf1logs.dll", "VF1Logs_IsParentOf") : 0;
+    return said && said(c, p) == 1;
+}
+
 static bool MeChildOf(int c, int p) {
     const unsigned char *child = Villager(c), *parent = Villager(p);
     const unsigned char *name = parent + 0x2A44;
     if (MeInParentsRecord(c, p)) return true;
     if (MeSameName(child + 0x2A68, name) || MeSameName(child + 0x2A82, name)) return true;
-    if (strcmp((const char *)(child + 0x2A68), "Joey") != 0) return false;   // the field is 0x1A, nul-ended
+    if (strcmp((const char *)(child + 0x2A68), "Joey") != 0) return MeLogSaysParent(c, p);   // the field is 0x1A
     if (*(const int *)(child + 0x2A9C) == *(const int *)(parent + 0x2A60) &&
         *(const int *)(child + 0x2AA0) == *(const int *)(parent + 0x2A64)) return true;
     int a = FounderSlot(), b = SpouseSlot();
     int other = p == a ? b : p == b ? a : -1;
-    return other >= 0 && other != p && MeSameName(child + 0x2A82, Villager(other) + 0x2A44);
+    if (other >= 0 && other != p && MeSameName(child + 0x2A82, Villager(other) + 0x2A44)) return true;
+    return MeLogSaysParent(c, p);
 }
 
 // A child of the person's own at home, 5 or more (old enough to make a card) and under 19 (a child or teen).
@@ -344,9 +353,16 @@ static bool MeTell(const MeInfo &e, const CeOutcome &out, int person, bool apply
     return true;
 }
 
-// Its Family History record: its kind, its English title and the choice (-1: an event with no choices).
-static void MeLog(int kind, const wchar_t *english, int choice) {
-    MeLogFn log = LogsEvent ? (MeLogFn)MeCompanion(L"vf1logs.dll", "VF1Logs_RandomEvent") : 0;
+// Its Family History record: its kind, its English title, the person, the answer and every effect line the popup
+// showed (CeLogChoice / CeLogEffect, begun with CeLogBegin when it started). A log without VF1Logs_RandomEventEx
+// gets the record VF1Logs_RandomEvent writes (the choice: -1 for an event with no choices).
+static void MeLog(int kind, const wchar_t *english, int choice, int person) {
+    if (!LogsEvent) return;
+    if (MeCompanion(L"vf1logs.dll", "VF1Logs_RandomEventEx")) {
+        CeLogEvent(kind == ME_EMAIL ? CE_LOG_EMAIL : CE_LOG_POPUP, english, person, -1);
+        return;
+    }
+    MeLogFn log = (MeLogFn)MeCompanion(L"vf1logs.dll", "VF1Logs_RandomEvent");
     if (log) {
         char title[200];
         if (!WideCharToMultiByte(CP_UTF8, 0, english, -1, title, (int)sizeof title, 0, 0)) title[0] = 0;
@@ -365,6 +381,7 @@ static bool MeAnswer(int pick, IgContent *next) {
     const MeInfo &e = gMoreEvents[gMePlay.k];
     if (pick < 0 || pick >= e.page->choiceCount) pick = 0;
     gMePlay.pick = pick;
+    if (e.page->choices[pick].label[0]) CeLogChoice(pick);
     int o = MeRollOutcome(e, pick);
     if (o < 0) return false;
     const CeOutcome &out = e.page->choices[pick].outcomes[o];
@@ -399,10 +416,11 @@ static bool MePlay(int k, int person, void *scene) {
     IgBytes(p.title, gMeTitle, IG_TITLE_BYTES);
     CeComposeFree(p);
     IgHintAdd(gMeFirst);
+    CeLogBegin();
     bool shown = IgRun(scene, gMeTitle, &gMeFirst, person, e.kind == ME_EMAIL, MeAnswer);
     gCeMore = false;
     if (!shown) return false;
-    MeLog(e.kind, e.title, e.page->choices[gMePlay.pick].label[0] ? gMePlay.pick : -1);
+    MeLog(e.kind, e.title, e.page->choices[gMePlay.pick].label[0] ? gMePlay.pick : -1, person);
     return true;
 }
 
@@ -734,13 +752,19 @@ static bool MxNews(int person, void *scene) {
 // A mixer, in the game's own popup. False when its popup could not be shown (nothing happened).
 static bool MxPlay(int m, int person, void *scene) {
     gCeMore = true;
+    CeLogBegin();
     int choice = -1;            // the Family History record's choice: the trip's (0 go, 1 not now)
     bool shown;
-    if (m == MX_TRIP) { choice = MxTrip(person, scene); shown = choice >= 0; }
+    if (m == MX_TRIP) {
+        choice = MxTrip(person, scene);
+        shown = choice >= 0;
+        if (shown) CeLogChoice(choice);
+        if (choice == 1) CeLogEffect(LOG_EN(L"(no effect)"), person);   // Maybe Next Year
+    }
     else if (m == MX_MILESTONE) shown = MxMilestone(person, scene);
     else shown = MxNews(person, scene);
     gCeMore = false;
-    if (shown) MeLog(gMixers[m].kind, gMixers[m].title, choice);
+    if (shown) MeLog(gMixers[m].kind, gMixers[m].title, choice, person);
     return shown;
 }
 

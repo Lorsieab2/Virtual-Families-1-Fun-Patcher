@@ -27,8 +27,12 @@ static FARPROC TrFunction(const char *name) {
     return tr ? GetProcAddress(tr, name) : 0;
 }
 
+// While set, every line is its English (the Family History log takes an event's effect lines in English: the log is).
+static bool gTrEnglish;
+
 static const wchar_t *Tr(const wchar_t *english) {
     static TrTextWFn fn;
+    if (gTrEnglish) return english;
     if (!fn) fn = (TrTextWFn)TrFunction("VF1Tr_TextW");
     return fn && english ? fn(english) : english;
 }

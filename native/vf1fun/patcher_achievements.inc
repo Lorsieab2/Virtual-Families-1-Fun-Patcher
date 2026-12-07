@@ -48,6 +48,11 @@ static void UnlockAchievement(int bit) {
     if (bit < 0 || bit >= ACH_COUNT || (gVillage.achievements & (1u << bit)))
         return;
     gVillage.achievements |= 1u << bit;
+    if (LogsRecord) {      // the Family History log: once, as it is unlocked (its English name)
+        wchar_t lines[200];
+        swprintf(lines, 200, LOG_EN(L"Patcher achievement: %ls\n"), kAchievements[bit].name);
+        LogsRecord(LOG_EN(L"Achievement unlocked"), -1, lines);
+    }
 }
 
 // CFamilyTree records (0x5AB908 + 4 + i * 0x6C8): +4 parent-1 and +0xDC
