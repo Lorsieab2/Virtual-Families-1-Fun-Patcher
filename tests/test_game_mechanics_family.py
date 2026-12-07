@@ -337,6 +337,56 @@ def test_the_end_to_end_checks_wording(tmp_path):
     assert "The game counts" not in "\n".join(f.text for f in facts)
 
 
+FAMILY_LOG = (
+    "Family: Lorsieab2 (Save 1)\r\n"
+    "[2026-10-01 10:00:00] Marriage 1\r\n  Family member: Vesta\r\n    Age: 20\r\n    Sex: Female\r\n    Head: 24\r\n"
+    "    Body: 47\r\n  Married: Rollo\r\n    Age: 22\r\n    Sex: Male\r\n    Head: 1\r\n    Body: 1\r\n"
+    "  Current spouse of Vesta: Rollo\r\n  Generation: 6\r\n\r\n"
+    "[2026-10-02 10:00:00] Death 1\r\n  Name: Rollo\r\n  Age at death: 80\r\n  Sex: Male\r\n  Cause of death: Old age\r\n"
+    "  Head: 1\r\n  Body: 1\r\n  Family role: Parent (married in)\r\n  Generation: 6\r\n\r\n"
+    "[2026-10-03 10:00:00] Marriage 2\r\n  Family member: Vesta\r\n    Age: 21\r\n    Sex: Female\r\n    Head: 24\r\n"
+    "    Body: 47\r\n  Married: Bengor\r\n    Age: 21\r\n    Sex: Male\r\n    Head: 29\r\n    Body: 26\r\n"
+    "  Remarried: yes\r\n  Earlier spouse: Rollo (died)\r\n  Current spouse of Vesta: Bengor\r\n  Generation: 6\r\n\r\n"
+    "[2026-10-04 10:00:00] Birth 1\r\n  Child: Tilde\r\n    Sex: Female\r\n    Head: 25\r\n    Body: 20\r\n"
+    "  Mother: Vesta\r\n    Head: 24\r\n    Body: 47\r\n  Father: Bengor\r\n    Head: 29\r\n    Body: 26\r\n"
+    "  Born as: Twin\r\n  Generation: 6\r\n\r\n"
+    "[2026-10-05 10:00:00] Left Home 1\r\n  Name: Dico\r\n  Age: 19\r\n  Sex: Male\r\n  Head: 26\r\n  Body: 8\r\n"
+    "  What happened: Dico is going to college!\r\n  Generation: 6\r\n\r\n"
+    "[2026-10-06 10:00:00] Death 2\r\n  Name: Tilde\r\n  Age at death: 8\r\n  Sex: Female\r\n  Cause of death: Disease\r\n"
+    "  Head: 25\r\n  Body: 20\r\n  Family role: Child\r\n  Generation: 6\r\n\r\n"
+)
+
+
+def test_the_family_history_log_adds_births_marriages_leaving_and_deaths(tmp_path):
+    """The owner (2026-12-06): the logs are read wherever they say more than the save. Only records that name the
+    family member by name, sex, head and body; nothing is guessed."""
+    data = bytearray(fixture("generation6_left_home"))
+    s = vf1_save.parse_save(bytes(data))
+    by = {v.name: v for v in s.household()}
+    struct.pack_into("<ii", data, record_at(bytes(data), by["Tilde"].slot) + 0xB4, 0, 0)     # Tilde has died
+    path = put(tmp_path / "save", bytes(data))
+    log = tmp_path / "save" / "Virtual Families 1 Patcher" / "Save 1" / "Logs" / "Family History" / "Family History 1.txt"
+    log.parent.mkdir(parents=True)
+    log.write_bytes(FAMILY_LOG.encode("utf-8"))
+    facts = fam.facts(path)
+    text = [f.text for f in facts]
+    assert "The Family History log holds 2 Death records; the oldest at death: Rollo (Old age), at 80 years." in text
+    vesta = lines_of(facts, "Vesta")
+    assert ("Marriages (the Family History log): Rollo (Marriage 1, generation 6); then Bengor (Marriage 2, generation "
+            "6; earlier spouse Rollo (died)).") in vesta
+    tilde = lines_of(facts, "Tilde")
+    assert "Born (the Family History log, Birth 1): mother Vesta, father Bengor; twin." in tilde
+    assert ("Death (the Family History log, Death 2): cause Disease, at 8, family role Child (the game's own words, "
+            "written when it happened).") in tilde
+    assert "Left home (the Family History log, Left Home 1): Dico is going to college!" in lines_of(facts, "Dico")
+    fabiana = "\n".join(lines_of(facts, "Fabiana"))
+    assert "Family History log" not in fabiana, "Tilde's records (same looks, another name) are not hers"
+    assert not any("Family History log" in line for line in lines_of(facts, "Input")), "no record names him"
+    # Without a log the page is as before.
+    log.unlink()
+    assert not any("Family History log" in f.text for f in fam.facts(path))
+
+
 def test_every_time_names_its_clock_and_nothing_names_a_sex_rule(tmp_path):
     for name in NAMES:
         for f in fam.facts(put(tmp_path / name, fixture(name))):

@@ -119,6 +119,36 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
   Moved to: Save 4
   Family: Smith
 
+[...] Last names given 1       (the Last Names window; "Last name rules changed" when only a rule changed)
+  Family member: Ann Smith
+    Old name: Ann                (and "Old own rule: ..." / "New own rule: ..." when their own rule changed)
+    Age: 26                      (Sex, Head and Body follow)
+  Old family rule: From the father   (when the family's rule changed)
+  New family rule: 50:50
+  How: Last Names window
+  Generation: 1
+
+[...] Repaired 1               (Repair Saves & Logs, once everything is written and checked again)
+  Repair: Reset values the game cannot hold
+    Changed: Ann: health -5, which the game keeps within its range; reset to 0
+  How: Repair Saves & Logs
+  Backup: Backup 2026-12-06 10-00-00 (before repair)
+  Generation: 1
+
+[...] Backup restored 1        (Restore Saves: at the end of each changed slot's log as restored)
+  Restored from: Backup 2026-12-01 09-00-00 (before rename)
+  Restored: Save 1               (or "the whole save folder")
+  The saves before the restore: Backup 2026-12-06 10-00-00 (before restore)
+  How: Restore Saves
+  Generation: 1
+
+[...] Game speed changed 1     (the Game Speed window)
+  Old speed: Normal
+  New speed: Paused
+  How: Game Speed window
+  Backup: Backup 2026-12-06 10-00-00 (before speed change)
+  Generation: 1
+
 [backfilled, no date] Family Tree 1      (an existing family's first load, once: what the save's tree holds)
   Parent: Ann                    (Sex, Head, Body one step in; "    Died: yes" for a slot of -1)
   Parent (married in): Bob

@@ -43,6 +43,8 @@ repair)", listed by Restore Saves):
       written; its Children, Revive and Skin Tones files are re-matched to it (vf1_genealogy.children_rekeys).
 Every file is written through a temporary file and read back; if anything fails, every file already changed is put
 back. A WRONG line that is not repairable (a save cut short, a Last Names file that is not one) says what to do.
+Once everything is written and checked again, one "Repaired" record goes at the end of the slot's Family History log,
+when it has one (vf1_history_notes): each repair done, every value reset or line changed, and the backup's name.
 
 What older records lack (the Virtual Villagers patcher's retroactive additions, src/vv_log_additions.py): Check Saves
 & Logs lists it, and Repair Saves & Logs offers each kind under "Add what older records lack", ticked or not as the
@@ -73,6 +75,7 @@ from pathlib import Path
 
 import vf1_family_history as history
 import vf1_genealogy as gen
+import vf1_history_notes as history_notes
 import vf1_last_names as last_names
 import vf1_names
 import vf1_rename_family as rename
@@ -991,7 +994,28 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
                                f"{backup.backup_folder}") from exc
         raise LogToolError(f"The repair failed ({exc}); every file was put back as it was. The backup is kept: "
                            f"{backup.backup_folder}") from exc
+    try:
+        history_notes.append(folder, slot, REPAIRED, repaired_lines(planned, backup), when,
+                             history_notes.save_generation(folder, slot))
+    except OSError:
+        pass            # the repairs are done; a log the patcher cannot write is left as it is
     return RepairResult(folder, slot, backup, planned, [c.path for c in done])
+
+
+REPAIRED = "Repaired"
+
+
+def repaired_lines(done: list[Repair], backup: save_backup.BackupResult) -> list[str]:
+    """The Family History log's "Repaired" record of one run of Repair Saves & Logs (the owner, 2026-12-06:
+    "everything is important and must be logged"): each repair done ("Repair: <title>") with each of its lines one step
+    in ("Changed: <line>"), how, and the backup made first."""
+    lines: list[str] = []
+    for fix in done:
+        lines.append(f"  Repair: {fix.title}")
+        lines += [f"    Changed: {line}" for line in fix.lines]
+    lines.append("  How: Repair Saves & Logs")
+    lines.append(f"  Backup: {backup.backup_folder.name}")
+    return lines
 
 
 def _ordered(planned: list[Repair], additions: set[str], folder: Path, slot: int):

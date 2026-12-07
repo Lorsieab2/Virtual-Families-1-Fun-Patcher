@@ -84,7 +84,8 @@ def test_repair_backs_up_first_and_says_what_it_did(folder):
     messages, tell = told()
     assert cc.check_after_close(folder, STARTED - 60, ask=asked_and(True)[1], tell=tell, processes=Processes()) == \
         [(1, "repaired")]
-    assert log.read_bytes() == cut + b"\r\n\r\n"
+    assert log.read_bytes().startswith(cut + b"\r\n\r\n[") and b"] Repaired 1\r\n" in log.read_bytes(), \
+        "the line ended, then the repair's own record"
     backups = sb.list_backups(folder)
     assert len(backups) == 1 and backups[0].before_repair
     assert messages and messages[0][0] is False and "(before repair)" in messages[0][1]

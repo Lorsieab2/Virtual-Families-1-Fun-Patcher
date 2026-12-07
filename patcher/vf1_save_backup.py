@@ -45,7 +45,9 @@ Restore
     while the game is closed, and only after the current saves have been
     backed up as "Backup <date> (before restore)". Nothing is ever replaced
     without that safety copy, and a restore that fails part-way puts every
-    file back.
+    file back. Each slot the restore changed gets one "Backup restored"
+    record at the end of its Family History log (the log as restored), so
+    the log says the family went back to the backup (note_restore).
 
 Nothing here touches Tk, so the GUI runs it on a worker thread, and the tests
 drive it with a fake Documents folder and a fake process controller.
@@ -1111,7 +1113,37 @@ def restore_backup(
         raise BackupError(
             f"The restore failed ({exc}). Every file was put back as it was; nothing changed."
         ) from exc
+    note_restore(plan, before, now or datetime.now())
     return RestoreResult(plan, before)
+
+
+RESTORED = "Backup restored"
+
+
+def note_restore(plan: RestorePlan, before: BackupResult | None, when: datetime) -> list[Path]:
+    """One "Backup restored" record in the Family History log of each slot the restore changed (the owner, 2026-12-06:
+    "everything is important and must be logged"), at the end of the log as it is after the restore (the backup's own,
+    when the backup holds one), so the log says the family went back. A slot with no log gets none (no log is ever
+    started); a log that cannot be written is left as it is. Returns the files written."""
+    import vf1_history_notes as notes
+    changed = plan.replace + plan.add + plan.remove
+    slots = [plan.slot] if plan.slot is not None else sorted(
+        {owner for owner in (file_slot(p) for p in changed) if isinstance(owner, int) and 1 <= owner <= 5})
+    written: list[Path] = []
+    for slot in slots:
+        lines = [f"  Restored from: {plan.backup.name}",
+                 f"  Restored: {f'Save {slot}' if plan.slot is not None else 'the whole save folder'}"]
+        if before is not None:
+            lines.append(f"  The saves before the restore: {before.backup_folder.name}")
+        lines.append("  How: Restore Saves")
+        try:
+            path = notes.append(plan.save_folder, slot, RESTORED, lines, when,
+                                notes.save_generation(plan.save_folder, slot))
+        except OSError:
+            continue
+        if path is not None:
+            written.append(path)
+    return written
 
 
 def _roll_back(save_folder: Path, before: BackupResult | None, done: list[Path]) -> list[str]:

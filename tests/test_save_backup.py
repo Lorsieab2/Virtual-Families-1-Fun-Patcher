@@ -189,7 +189,40 @@ def test_other_files_beside_the_saves_are_backed_up_and_restored(save):
     backup = made
     log.unlink()
     sb.restore_backup(save, backup, None, FakeProcesses(), NOW + timedelta(minutes=5))
-    assert tree(save) == original
+    key = log.relative_to(save).as_posix()
+    restored = tree(save)
+    assert {k: v for k, v in restored.items() if k != key} == {k: v for k, v in original.items() if k != key}
+    assert restored[key] == original[key] + (
+        b"[2026-10-24 12:05:00] Backup restored 1\r\n"
+        b"  Restored from: Backup 2026-10-24 12-00-00\r\n"
+        b"  Restored: the whole save folder\r\n"
+        b"  The saves before the restore: Backup 2026-10-24 12-05-00 (before restore)\r\n"
+        b"  How: Restore Saves\r\n\r\n"), "the log as restored, then the restore's own record"
+
+
+def test_a_restore_notes_only_the_slots_it_changed_and_never_starts_a_log(save):
+    logs = {}
+    for slot in (1, 2):
+        logs[slot] = save / "Virtual Families 1 Patcher" / f"Save {slot}" / "Logs" / "Family History" / \
+            "Family History 1.txt"
+        logs[slot].parent.mkdir(parents=True)
+        logs[slot].write_bytes(b"Family: Smith (Save %d)\r\n" % slot)
+    backup = sb.back_up_save_folder(save, FakeProcesses(), NOW).backup_folder
+    sb.restore_backup(save, backup, None, FakeProcesses(), NOW + timedelta(minutes=1))
+    assert b"Backup restored" not in logs[1].read_bytes(), "nothing changed: nothing noted"
+    (save / "Virtual Families - Modded1.ldw").write_bytes(b"played on")
+    (save / "Virtual Families - Modded3.ldw").write_bytes(b"played on")      # slot 3 has no log: none is started
+    sb.restore_backup(save, backup, None, FakeProcesses(), NOW + timedelta(minutes=5))
+    assert b"] Backup restored 1\r\n" in logs[1].read_bytes()
+    assert logs[2].read_bytes() == b"Family: Smith (Save 2)\r\n", "slot 2 did not change: nothing to note"
+    assert not (save / "Virtual Families 1 Patcher" / "Save 3").exists()
+    # one slot
+    (save / "Virtual Families - Modded2.ldw").write_bytes(b"played on")
+    sb.restore_backup(save, backup, 2, FakeProcesses(), NOW + timedelta(minutes=9))
+    text = logs[2].read_bytes()
+    assert b"[2026-10-24 12:09:00] Backup restored 1\r\n  Restored from: Backup 2026-10-24 12-00-00\r\n" \
+           b"  Restored: Save 2\r\n" in text
+    assert logs[1].read_bytes().count(b"] Backup restored ") == 1, "slot 1 was not restored again"
 
 
 def test_files_belong_to_slots_by_name(save):

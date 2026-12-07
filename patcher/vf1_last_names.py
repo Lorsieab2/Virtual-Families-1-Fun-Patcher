@@ -35,6 +35,10 @@ own rule: father, mother, random, list, village), keyed by the person's identity
 ``used<TAB><last name>``, every last name the family has ever used (only ever added to: vf1last.dll adds the ones it
 gives). A line this reader does not know is kept as it is. A new family in the slot (the DLL: the Family Tree is
 empty when its founder is adopted) moves the earlier family's file aside to ``Virtual Families<N>.ldw.earlier-<k>.dat``.
+
+Each use of the Last Names window that changes something adds one record to the slot's Family History log, when it has
+one (vf1_history_notes): "Last names given" (who got which name, and any rule changed with it) or "Last name rules
+changed" (history_record_lines). Repair Saves & Logs' retroactive last names are listed in its own "Repaired" record.
 """
 from __future__ import annotations
 
@@ -917,6 +921,11 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
         raise LastNamesError(str(exc)) from exc
     work = plan(folder, slot, chosen) if chosen else None
     rec = work.record if work else read(folder, slot)
+    try:
+        rules_then = read(folder, slot)            # the rules as they were, for the Family History record
+    except RecordError:
+        rules_then = Record()
+    members_before = {m.key: m for m in family_members(folder, slot)}
     if rule is not None:
         rec.rule = rule if rule in FAMILY_RULES else None
     if own is not None:
@@ -981,4 +990,41 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
         changed = [c.path for c in work.changes] + ([names_path] if work.names else []) + [rules_path]
     else:
         changed.append(write(folder, slot, rec))
+    kind, lines = history_record_lines(work.renamed if work else {}, members_before, rules_then, rec)
+    if kind is not None:
+        import vf1_history_notes as notes
+        try:
+            notes.append(folder, slot, kind, lines, when, notes.save_generation(folder, slot))
+        except OSError:
+            pass            # the names and rules are kept; a log the patcher cannot write is left as it is
     return Result(folder, slot, dict(work.renamed) if work else {}, backup, changed)
+
+
+def history_record_lines(renamed: dict[tuple, str], members: dict[tuple, Member], before: Record,
+                         after: Record) -> tuple[str | None, list[str]]:
+    """The Family History record of one use of the Last Names window (the owner, 2026-12-06: "everything is important
+    and must be logged"): "Last names given" when anyone was renamed, else "Last name rules changed" when a rule
+    changed, else (None, []). One "Family member" per person (their new name; "Old name", an own rule's change, and
+    their sex, head and body one step in), then the family's rule when it changed, then "How: Last Names window"."""
+    import vf1_history_notes as notes
+    people: dict[tuple, tuple[tuple, list[str]]] = {}         # new key -> (key before, lines one step in)
+    for key, new in renamed.items():
+        people[(new, key[1], key[2], key[3])] = (key, [f"Old name: {key[0]}"])
+    old_own = {(renamed.get(k, k[0]), k[1], k[2], k[3]): r for k, r in before.own.items()}
+    for key in list(old_own) + [k for k in after.own if k not in old_own]:
+        was, now = old_own.get(key, ""), after.own.get(key, "")
+        if was != now:
+            people.setdefault(key, (key, []))[1].extend([f"Old own rule: {OWN_RULES.get(was, was)}",
+                                                         f"New own rule: {OWN_RULES.get(now, now)}"])
+    lines: list[str] = []
+    for (name, head, body, sex), (old_key, extra) in people.items():
+        member = members.get(old_key)
+        lines += notes.person_lines("Family member", name, sex, head, body,
+                                    extra + ([f"Age: {member.years}"] if member is not None else []))
+    if before.family_rule != after.family_rule:
+        lines += [f"  Old family rule: {FAMILY_RULES[before.family_rule]}",
+                  f"  New family rule: {FAMILY_RULES[after.family_rule]}"]
+    if not lines:
+        return None, []
+    lines.append("  How: Last Names window")
+    return ("Last names given" if renamed else "Last name rules changed"), lines

@@ -4619,7 +4619,8 @@ class VF1PatcherGUI:
                 if family.problem is None:
                     for row, member in enumerate(family.members):
                         sex = "female" if member.gender == 1 else "male"
-                        ttk.Label(people, text=f"{member.name} ({sex}, {member.age_years})").grid(
+                        parents = f"; {member.parents_text}" if member.parents_text else ""
+                        ttk.Label(people, text=f"{member.name} ({sex}, {member.age_years}{parents})").grid(
                             row=row, column=0, sticky="w", pady=1)
                         box = None
                         if member.editable:
