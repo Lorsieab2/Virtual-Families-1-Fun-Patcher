@@ -112,6 +112,7 @@ SPEED_NOTE = ("A game-time length is shown with the real time it takes on Normal
 PATCH_SETTINGS = {
     "OlderVillagerMortalityCurve": ("Older Villager Mortality Curve", True),
     "PrivateRomanticTime": ("Private Adult Romantic Time", True),
+    "AllChildrenCollectTogether": ("All Children Collect Together", False),
     "UpTo28Children": ("Up to 28 Children", False),
     "SkinTones": ("Skin Tones", False),
     "AllowOlderPregnancies": ("Allow Older Pregnancies", True),
@@ -1516,6 +1517,17 @@ def _collectibles() -> list[Fact]:
                 "while paused and counts the time the game is closed, so a collectible on the ground when the game "
                 "is closed is gone when it is loaded more than 2 minutes later. A family member dropped on it "
                 "starts Found a new item and carries it to the collection.", C),
+        Fact(g, "A second family member dropped on an item someone has just picked up (the first one's claim lasts "
+                "about a second) picks it too, and the pickup removes the nearest item of that kind up to 1,000 "
+                "pixels away, not the one dropped on. The game puts out at most one of each item at a time, so this "
+                "is rarely seen.", C, sub=True),
+        Fact(g, with_patcher("FixVanillaGameBugs", "a pickup removes only an item within the drop's own 30 pixels: "
+                             "the one dropped on (a single pickup is unchanged)."), E, sub=True),
+        Fact(g, with_patcher("AllChildrenCollectTogether", "a child (under 14) dropped on a collectible gives one "
+                             "to every other child at home who could be dragged, at once, through the game's own "
+                             "collecting (new in the collection, or sold online); then they run over and pick it up "
+                             "for show only. Teens, grown-ups and messes are left out; the dropped child's own "
+                             "pickup is unchanged."), E, sub=True),
         Fact(g, "Collecting: the first of each item goes into its collection and counts toward that collection's "
                 "trophy (12 needed). A second one of an item already collected is sold online at once: $5 common, "
                 "$15 uncommon, $50 rare, counted as earnings and toward the Recycler, Monetizer and Seller "
