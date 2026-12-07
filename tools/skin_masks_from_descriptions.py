@@ -1245,7 +1245,7 @@ def cloth_islands(art, skin, others):
     return out
 
 
-def consistency(sheets, new_skin, soft_on, rounds=None, long_rows=(), never_add=None, exempt=None):
+def consistency(sheets, new_skin, soft_on, rounds=None, long_rows=(), never_add=None, exempt=None, keep=None):
     """THE OWNER'S RULES (2026-12-03), on every outfit row of every body sheet (bodies, actions, sit, highrez), after
     the description rules, round after round until a round changes nothing.  An outfit's OWN SKIN colours are the
     colours it tones at its anatomy hands and neck (other outfits >= CORE_SHARE skin there), over all its frames,
@@ -1377,6 +1377,8 @@ def consistency(sheets, new_skin, soft_on, rounds=None, long_rows=(), never_add=
                             if piece.sum() < FOOT_PIECE and not (piece & touch).any():
                                 feet &= ~piece
                     off = torso | garment
+                    if keep is not None:
+                        off &= ~keep[sheet][sl]             # the long socks' strip (LONG_SOCKS) is skin
                     if never_add is not None:
                         # what PANTS_CLOTH / UPPER_CLOTH took out (the outfit's own cloth) never comes back
                         hands &= ~never_add[sheet][sl]
@@ -1400,11 +1402,11 @@ def consistency(sheets, new_skin, soft_on, rounds=None, long_rows=(), never_add=
     return changed
 
 
-def consistency_check(sheets, new_skin, soft_on, long_rows=(), never_add=None, exempt=None) -> list[int]:
+def consistency_check(sheets, new_skin, soft_on, long_rows=(), never_add=None, exempt=None, keep=None) -> list[int]:
     """The same tests, one round, on the final masks, changing nothing: [torso, garment, hands, feet] pixels still
     wrong (all must be 0)."""
     left = consistency(sheets, {s: v.copy() for s, v in new_skin.items()},
-                       {s: v.copy() for s, v in soft_on.items()}, rounds=1, long_rows=long_rows, never_add=never_add, exempt=exempt)
+                       {s: v.copy() for s, v in soft_on.items()}, rounds=1, long_rows=long_rows, never_add=never_add, exempt=exempt, keep=keep)
     return [sum(v[i] for v in left.values()) for i in range(4)]
 
 
@@ -2013,7 +2015,7 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
         sheets, new_skin, soft_on, {k for k, (ops, _t) in rules["bodies"].items() if "INNER_PRINTS" in ops})
     record["lone cloth specks removed"] = lone_specks(sheets, new_skin, soft_on)
     # the long socks (LONG_SOCKS) are cloth and the strip above them is skin; the socks never come back as feet
-    s_add, s_rem, socks_px = long_socks(sheets, new_skin, soft_on,
+    s_add, s_rem, socks_px, strips = long_socks(sheets, new_skin, soft_on,
                                         {k for k, (ops, _t) in rules["bodies"].items() if "LONG_SOCKS" in ops})
     record["long socks"] = {"strip pixels toned": s_add, "sock pixels no longer toned": s_rem}
     for s in sheets:
@@ -2025,7 +2027,8 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
     for s in sheets:
         never_add[s] |= socks_px[s]
     # the joined feet change the other outfits' share at those spots: one more round of the tests settles them
-    for k, v in consistency(sheets, new_skin, soft_on, long_rows=long_rows, never_add=never_add, exempt=belly).items():
+    for k, v in consistency(sheets, new_skin, soft_on, long_rows=long_rows, never_add=never_add, exempt=belly,
+                            keep=strips).items():
         t = fixed_after.setdefault(k, [0, 0, 0, 0])
         for i in range(4):
             t[i] += v[i]
@@ -2033,7 +2036,7 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
         t = fixed_up.setdefault(k, [0, 0, 0, 0])
         for i in range(4):
             t[i] += v[i]
-    left = consistency_check(sheets, new_skin, soft_on, long_rows, never_add, belly)
+    left = consistency_check(sheets, new_skin, soft_on, long_rows, never_add, belly, strips)
     names = ("torso", "garment", "hands", "feet")
     record["consistency"] = {
         **{f"{n} pixels {'removed' if i < 2 else 'added'}": sum(v[i] for v in fixed_up.values())
@@ -2280,7 +2283,7 @@ def raised_feet(sheets, new_skin, soft_on, rows_with) -> int:
     return added
 
 
-def long_socks(sheets, new_skin, soft_on, rows_with) -> tuple[int, int, dict]:
+def long_socks(sheets, new_skin, soft_on, rows_with) -> tuple[int, int, dict, dict]:
     """THE OWNER (2026-12-06, VF1 man 4, the yellow shirt, and man 5, the same shorts): "Yellow-shirt is wearing long
     socks with a thin skin strip between it and the shorts".  The long socks are clothing and are never toned; the
     thin strip of bare skin between the shorts' hem and the sock's top is skin, in every frame and turn.  Found by
@@ -2289,9 +2292,10 @@ def long_socks(sheets, new_skin, soft_on, rows_with) -> tuple[int, int, dict]:
     half (a separate darker piece) reaches walking up the leg until SOCK_PAST pixels past the strip.  The strip is
     the leg's pixels next to the body (the largest darker piece: the shorts, shirt and belt), one pixel deep per
     SOCK_STRIP_PER of the figure's height (at least one: one on the small sprites, two on the portrait), and on its
-    sock (a light trim up the shorts' side is no strip); the rest of the leg is the sock.  Returns (strip pixels toned, sock pixels no longer toned, the socks per sheet: never toned again)."""
+    sock (a light trim up the shorts' side is no strip); the rest of the leg is the sock.  Returns (strip pixels toned, sock pixels no longer toned, the socks per sheet: never toned again, the strips per`r`n    sheet: never taken out again; the sock's cream is cloth almost everywhere, so the GARMENT test would)."""
     added = removed = 0
     socks_out = {s: np.zeros(v[2].shape, bool) for s, v in sheets.items()}
+    strips_out = {s: np.zeros(v[2].shape, bool) for s, v in sheets.items()}
     for sex, r in sorted(rows_with):
         for sheet in body_sheets(sex):
             if sheet not in sheets:
@@ -2313,7 +2317,8 @@ def long_socks(sheets, new_skin, soft_on, rows_with) -> tuple[int, int, dict]:
                 new_skin[sheet][sl] = (new_skin[sheet][sl] & ~sock) | strip
                 soft_on[sheet][sl] &= ~(strip | (dilate(sock) & ~dilate(strip)))
                 socks_out[sheet][sl] |= sock
-    return added, removed, socks_out
+                strips_out[sheet][sl] |= strip
+    return added, removed, socks_out, strips_out
 
 
 def short_socks(sheets, new_skin, soft_on, rows_with) -> tuple[int, dict]:

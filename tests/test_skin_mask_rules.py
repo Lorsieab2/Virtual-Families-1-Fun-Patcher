@@ -209,7 +209,7 @@ def test_the_description_tools_long_socks_leave_the_sock_cloth_and_tone_the_stri
     D.LAYOUT.clear()
     D.LAYOUT["male_bodies00"] = (1, 1, "body")
     try:
-        _add, removed, socks = D.long_socks(sheets, new_skin, soft, {("m", 0)})
+        _add, removed, socks, strips = D.long_socks(sheets, new_skin, soft, {("m", 0)})
     finally:
         D.LAYOUT.clear()
         D.LAYOUT.update(layout)
@@ -218,6 +218,7 @@ def test_the_description_tools_long_socks_leave_the_sock_cloth_and_tone_the_stri
     assert not out[41:58, 12:18].any()                           # the sock is cloth
     assert not out[_is(cell, shoe) | _is(cell, khaki)].any()     # the shoe and the shorts never
     assert socks["male_bodies00"][45, 14] and removed > 0
+    assert strips["male_bodies00"][40, 12:18].all() and not strips["male_bodies00"][41:].any()   # kept from later rounds
 
 
 def test_the_description_tools_short_socks_stay_cloth_and_a_bent_knee_keeps_its_mask():

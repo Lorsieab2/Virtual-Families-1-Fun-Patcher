@@ -304,7 +304,8 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
   leg is the light pixels (OKLab L at least 0.66, with the sock's shaded edge within 2 px) that a shoe in the
   figure's lower half reaches walking up the leg; the strip is the leg's pixels next to the shorts, one pixel deep per
   50 px of the figure's height (one on the small sprites, two on the portrait), and only where it sits on its sock;
-  the rest of the leg is the sock, which no later step tones again. The crouched action frames 1 and 2 show no lower
+  the rest of the leg is the sock, which no later step tones again, and the strip is never taken out again (its
+  cream would otherwise read as GARMENT in the last consistency round). The crouched action frames 1 and 2 show no lower
   leg and are left as they are.
   `tests/test_skin_mask_rules.py::test_the_description_tools_long_socks_leave_the_sock_cloth_and_tone_the_strip_above_it`.
   SHORT_SOCKS (VF2's knee-shorts outfits; the same script): pale socks low on the figure are cloth and never toned;
