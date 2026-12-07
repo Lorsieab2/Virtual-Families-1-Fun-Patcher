@@ -4,14 +4,25 @@
     {
       "ids": ["FixVanillaGameBugs"],
       "guide": [
-        "Fixes eight bugs of the original game.",
+        "Fixes bugs of the original game.",
         "A brand-new family is kept even if the game is closed without Quit (a crash, say). Power Failure now tells the truth about the food. A cheat-set age no longer counts as the Oldest Villager record.",
         "A family with a dog is now offered the Pet Turtle (the game looked for a dog, not a turtle).",
         "Each outfit you buy keeps its own picture in the tray and puts on that outfit (the game used the last one bought for all of them).",
         "The Bank no longer closes the game for a family with almost no money ($0.42 or less) whose members earn no pay.",
         "A maximized or full screen game no longer freezes its picture after you alt-tab away and back. In full screen, or in a window bigger than the game, the mouse clicks exactly where the pointer is.",
-        "Nothing to click: tick it, patch, and play as usual.",
-        "On by default."
+        "A collectible picked up by a second family member no longer makes another one of the same kind vanish from elsewhere in the yard.",
+        "Nothing to click: tick it, patch, and play as usual. On by default."
+      ]
+    },
+    {
+      "ids": ["AllChildrenCollectTogether"],
+      "guide": [
+        "Drop one child on a collectible in the yard and every child at home gets it too, one each.",
+        "The first of an item goes into its collection; one the family already has is sold online, as usual.",
+        "The other children then run over and pick it up just for show: it already counts, even if they are interrupted.",
+        "Only children under 14 who are at home take part. Messes such as socks and weeds are not shared.",
+        "Each such drop is written to the Family History log.",
+        "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game."
       ]
     },
     {

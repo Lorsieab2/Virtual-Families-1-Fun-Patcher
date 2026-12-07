@@ -242,6 +242,9 @@ Six settings change the base game on their own (plus the optional ones below):
 - **Private Adult Romantic Time:** a married opposite-sex couple at six children
   can still have private romantic time (the game refused with "They have enough
   kids already!"), with the stock cooldown, as in the VF2 patcher.
+- **All Children Collect Together** (optional, off by default; Owner's Defaults ticks it): dropping one child
+  on a collectible in the yard gives every other child at home one copy at once (a new item goes into the
+  collection, a duplicate is sold online), and they all walk over for show. Each drop is a Family History record.
 - **Clamp Max Money and Food:** coins stay at or under 4,000,000,000 and food at or under
   2,147,483,647 (the VF2 maximums); the original game has no limit and food wraps negative.
 - **R Refreshes the Store** (optional, on by default): pressing R (small or capital) in the store redraws its

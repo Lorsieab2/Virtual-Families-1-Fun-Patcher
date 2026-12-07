@@ -133,7 +133,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
     app.clear_all_settings()
     assert not any(v.get() for v in app.setting_vars.values())
     app.select_category_settings("main")
-    assert app.selected_settings() == {"FixVanillaGameBugs", "OlderVillagerMortalityCurve", "PrivateRomanticTime",
+    assert app.selected_settings() == {"FixVanillaGameBugs", "OlderVillagerMortalityCurve", "PrivateRomanticTime", "AllChildrenCollectTogether",
                                       "FamilyHistory", "FamilyStatistics", "Revive", "LastNames", "SkinTones", "ChangeSexAndGender", "OriginalLooks", "BigGameWindow", "SharpPicture", "RenderUnicodeInGameFonts", "Translations",
                                       "KeepGameLog", "FullNamesOnDetailsScreen", "AllowOlderPregnancies",
                                       "ClampMoneyAndFood", "SpecialUpgrades"}
@@ -150,7 +150,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
 # default (Cheat Upgrades, Free and Guaranteed Cheats, and the Flea Market page that shows every item); everything
 # that costs or adds content stays on; Up to 28 Children stays off (Experimental).
 DEFAULTS = {
-    "FixVanillaGameBugs": True, "OlderVillagerMortalityCurve": True, "PrivateRomanticTime": True,
+    "FixVanillaGameBugs": True, "OlderVillagerMortalityCurve": True, "PrivateRomanticTime": True, "AllChildrenCollectTogether": False,
     "UpTo28Children": False, "FamilyHistory": True, "FamilyStatistics": True, "Revive": True, "LastNames": True, "SkinTones": False, "ChangeSexAndGender": False, "OriginalLooks": True, "BigGameWindow": True, "SharpPicture": False, "RenderUnicodeInGameFonts": True, "UseUnicodeFont": False, "Translations": True,
     "KeepGameLog": True, "FullNamesOnDetailsScreen": True,
     "AllowOlderPregnancies": True, "ClampMoneyAndFood": True,

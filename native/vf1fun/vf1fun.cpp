@@ -1714,6 +1714,7 @@ static const wchar_t *FamilyFullText() {
 #include "looks_page.inc"
 #include "services.inc"
 #include "patcher_achievements.inc"
+#include "pickups.inc"
 
 // ---------------------------------------------------------------- hooks
 static bool __fastcall StoreHandleMessage(void *scene, void *, int message, int param) {
@@ -1847,7 +1848,10 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallPetTurtleOfferFix();
         InstallOutfitPictureFix();
         InstallDropHintFix();
+        InstallExactPickups();        // pickups.inc
     }
+    if (SettingOn(L"AllChildrenCollectTogether", false))   // pickups.inc
+        InstallCollectTogether();
     // Big Game Window (1024x768): vf1bigwindow.dll opens the game's window at 1024x768 and gives it back that size
     // after full screen, with Sharp Full Screen Picture on or off. After vf1fsmouse.dll: it installs nothing unless
     // that mouse fix is installed (the mouse would be off in a window bigger than the game's 800x600 picture).
