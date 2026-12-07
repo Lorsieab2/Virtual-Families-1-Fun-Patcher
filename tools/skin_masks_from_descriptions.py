@@ -126,6 +126,7 @@ SOCK_SHOE_MIN = 20      # ... a shoe is a darker piece of at least this many pix
 SOCK_SHOE_L = 0.45      # ... a smaller or lighter piece (a shading speck on the sock, or on a hand or arm) starts a leg
 SOCK_LEG_TOP = 0.6      # ... only if the leg it finds stays in the figure's lowest 40% (an arm reaches higher)
 SOCK_SKIN_A = 0.008     # ... the walk crosses no skin-hued pixel (OKLab a above this: a hand on the knee) except at the strip
+SOCK_HAND_SHARE = 0.3   # ... a sock pixel where this share of the other outfits are skin is a hand on the knee (a leg: 0-0.2)
 SOCK_FEET = 0.85        # ... and where the shoes touch the shorts, the darker body below this share of the figure is the shoes
 LEG_BAND = 0.45         # BARE_LEGS: the lowest share of the figure where a dress's bare legs are grown
 INNER_PRINT_MAX = 30    # INNER_PRINTS: a toned piece this small, away from the figure's edge ...
@@ -2298,7 +2299,8 @@ def long_socks(sheets, new_skin, soft_on, rows_with) -> tuple[int, int, dict, di
     half (a separate darker piece) reaches walking up the leg until SOCK_PAST pixels past the strip.  The strip is
     the leg's pixels next to the body (the largest darker piece: the shorts, shirt and belt), one pixel deep per
     SOCK_STRIP_PER of the figure's height (at least one: one on the small sprites, two on the portrait), and on its
-    sock (a light trim up the shorts' side is no strip); the rest of the leg is the sock.  Returns (strip pixels toned, sock pixels no longer toned, the socks per sheet: never toned again, the strips per`r`n    sheet: never taken out again; the sock's cream is cloth almost everywhere, so the GARMENT test would)."""
+    sock (a light trim up the shorts' side is no strip); the rest of the leg is the sock.  Returns (strip pixels toned, sock pixels no longer toned, the socks per sheet: never toned
+    again, the strips per sheet: never taken out again; the sock's cream is cloth almost everywhere, so the GARMENT test would)."""
     added = removed = 0
     socks_out = {s: np.zeros(v[2].shape, bool) for s, v in sheets.items()}
     strips_out = {s: np.zeros(v[2].shape, bool) for s, v in sheets.items()}
@@ -2318,6 +2320,12 @@ def long_socks(sheets, new_skin, soft_on, rows_with) -> tuple[int, int, dict, di
                 leg = strip | sock
                 # the shaded side of the sock (darker than SOCK_LEG_L) where the mask has it
                 sock |= new_skin[sheet][sl] & dilate(sock, SOCK_SHADE) & ~dilate(strip, 1) & ~strip
+                # a hand resting on the knee is where nearly every other outfit is skin (a leg is not): it stays
+                skin = sheets[sheet][2]
+                rows = LAYOUT[sheet][1]
+                if rows > 1:
+                    share = sum(skin[cell(art, sheet, r2, c)].astype(float) for r2 in range(rows) if r2 != r) / (rows - 1)
+                    sock &= share < SOCK_HAND_SHARE
                 added += int((strip & ~new_skin[sheet][sl]).sum())
                 removed += int((sock & (new_skin[sheet][sl] | soft_on[sheet][sl])).sum())
                 new_skin[sheet][sl] = (new_skin[sheet][sl] & ~sock) | strip

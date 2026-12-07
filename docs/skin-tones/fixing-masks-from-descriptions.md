@@ -311,6 +311,8 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
   0.008) except at the strip. (Without these the walk climbed from a hand's shading speck up the whole arm, and the
   first build left arms untoned; the full per-frame check, 2026-12-06, found it.) Sitting with the feet raised, a shoe
   in the upper half counts; where the shoes touch the shorts, the darker body below 85% of the figure is the shoes.
+  A sock pixel where at least 30% of the other outfits are skin is a hand resting on the knee (sitting, frames 0 and 2)
+  and stays toned; on every real sock pixel that share is 0-20%.
   The crouched action frames show no lower leg and are left as they are.
   `tests/test_skin_mask_rules.py::test_the_description_tools_long_socks_leave_the_sock_cloth_and_tone_the_strip_above_it`.
   SHORT_SOCKS (VF2's knee-shorts outfits; the same script): pale socks low on the figure are cloth and never toned;
