@@ -162,6 +162,7 @@ LEFT_ROUNDS = 3         # ... taken this many times over, from a line's ends in
 EAR_MAX = 80            # EARS (big heads): an untoned piece of skin colour beside the face this big at most ...
 EAR_RING = 0.7          # ... with at least this share of the pixels around it the face or the background ...
 EAR_LOW = 0.75          # ... its middle in the top EAR_LOW of the face (a strand of hair under the chin never)
+MIDRIFF_DE = 0.08       # MIDRIFF: the belly's lit middle, this near (OKLab) the belly's own toned colours, joined to it
 FACE_HOLE_MAX = 40     # FACE_HOLES: an untoned piece of a face this small, enclosed, touching no feature, is skin
 SPECK_MAX = 3           # ... a toned speck is a piece of fewer pixels than this
 ISLAND_DE = 0.06        # CLOTH ISLANDS: an enclosed toned piece this close in colour to the cloth around it is cloth
@@ -2395,7 +2396,7 @@ def midriff(sheets, new_skin, soft_on, rows_with) -> dict:
     PANTS_TOP of the figure), in pieces of at least FOOT_PIECE pixels.  Returns {sheet: boolean pixels added}."""
     added = {s: np.zeros(v[2].shape, bool) for s, v in sheets.items()}
     for sex, r in sorted(rows_with):
-        arm, cells = [], []
+        arm, cells, band_of = [], [], {}
         for sheet in body_sheets(sex):
             art = sheets[sheet][0]
             for c in sheet_columns(sheet, sex):
@@ -2415,6 +2416,7 @@ def midriff(sheets, new_skin, soft_on, rows_with) -> dict:
                 band[ys_[0] + int(MIDRIFF_BAND[0] * span): ys_[0] + int(MIDRIFF_BAND[1] * span)] = True
                 arm.append(lab[new_skin[sheet][sl] & op & top & (others >= LIMB_SHARE)])
                 cells.append((sheet, sl, op & band & (others < 0.2) & ~new_skin[sheet][sl], lab))
+                band_of[sheet, sl[0].start, sl[1].start] = op & band
         ref = np.unique(np.round(np.concatenate(arm), 3), axis=0) if arm else np.zeros((0, 3))
         if not len(ref):
             continue
@@ -2429,6 +2431,26 @@ def midriff(sheets, new_skin, soft_on, rows_with) -> dict:
             for k in range(1, n + 1):
                 if (lbl == k).sum() < FOOT_PIECE:
                     m[lbl == k] = False
+            # the belly's lit middle (the full audit, 2026-12-06: a pale patch of VF2 woman 21's belly stayed
+            # untoned) is lighter than any arm skin: from the belly's toned skin in the band, the band's untoned
+            # pixels within MIDRIFF_DE of the belly's own toned colours, on its hue (GROW_HUE) and no richer than it
+            # (the gold sash and the red top never)
+            belly = (m | new_skin[sheet][sl]) & band_of[sheet, sl[0].start, sl[1].start]
+            if belly.sum() >= FOOT_PIECE:
+                hue0, _c0, cmax, _l0 = skin_stats(lab, belly)
+                own = np.unique(np.round(lab[belly], 3), axis=0)
+                d2 = np.min(np.linalg.norm(lab[ys, xs][:, None, :] - own[None, :, :], axis=2), axis=1)
+                lit = np.zeros(cand.shape, bool)
+                lit[ys[d2 <= MIDRIFF_DE], xs[d2 <= MIDRIFF_DE]] = True
+                chroma = np.hypot(lab[..., 1], lab[..., 2])
+                lit &= (np.abs(hue_off(lab, hue0)) <= GROW_HUE) & (chroma <= cmax)
+                grown = belly.copy()
+                while True:
+                    step = dilate(grown) & lit & ~grown
+                    if not step.any():
+                        break
+                    grown |= step
+                m |= grown & cand
             new_skin[sheet][sl] |= m
             soft_on[sheet][sl] &= ~m
             added[sheet][sl] |= m
