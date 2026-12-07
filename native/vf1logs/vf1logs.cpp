@@ -1036,6 +1036,36 @@ static void OnEvent() {
     }
 }
 
+// The stock events and choices whose own code, every branch of it, changes nothing the log does not compare: what the
+// dialog calls for them (the result text +0x2C, the choice +0x38, ImpactGame +0x30 / +0x34) is a plain ret, or changes
+// only the money (AdjustMoney 0x422740: the money, its sound, and the money-earned counters only when it rises), the
+// food (0x4221B0, 0x422160) or the event's own amount (+8). Read in the vanilla disassembly; docs/FAMILY_HISTORY.md
+// has the table. Bit 1 is choice A (or an event with no choices), bit 2 choice B. Any other event or choice (an
+// item, the yard, an illness, a villager's animation, a later event's flag, career progress...) never says
+// "(no effect)": its own record, or nothing, is what the log knows.
+static const unsigned char kNoEffect[72] = {
+    /*  0 */ 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    /* 10 */ 0, 0, 1, 1, 1, 1, 1, 1, 1, 0,       // 12..18: ImpactGame is a plain ret
+    /* 20 */ 0, 0, 1, 1, 1, 0, 0, 1, 1, 1,       // 22, 23, 24, 27, 34, 45: + the amount; 28, 29, 30, 36, 46: - it
+    /* 30 */ 1, 0, 0, 0, 1, 0, 1, 0, 0, 0,
+    /* 40 */ 0, 0, 0, 0, 0, 1, 1, 0, 0, 2,
+    /* 50 */ 2, 2, 2, 2, 3, 3, 2, 0, 2, 3,       // 54 A food, 55 and 59 money; the B choices are a plain ret
+    /* 60 */ 0, 0, 2, 0, 1, 2, 3, 2, 0, 2,       // 64 A a plain ret (B is not); 66 A money and food
+    /* 70 */ 2, 3,                               // 71 A money and food
+};
+
+// The event's number (1..71) in the game's own list, 0 when it is none of them.
+static int EventNumber(const void *event) {
+    for (int n = 1; event && n <= (int)LOGS_EVENT_COUNT; ++n)
+        if (*(void *const *)(LOGS_ISLAND_EVENTS + 4u * (unsigned)n) == event) return n;
+    return 0;
+}
+
+static bool NoEffectProven(int number, int choice) {
+    if (number < 1 || number > (int)LOGS_EVENT_COUNT) return false;
+    return (kNoEffect[number] & (choice == 1 ? 2 : choice <= 0 ? 1 : 0)) != 0;
+}
+
 // Whether OnEvent will write a record: somebody came into the house or left it since SnapshotHousehold.
 static bool HouseholdChanged() {
     for (int s = 0; s < (int)LOGS_HOUSEHOLD_SLOTS; ++s)
@@ -1714,11 +1744,14 @@ static void __fastcall EventDialogHook(void *dialog, void *, void *parent, int u
     Text x;
     x.Init(effects, sizeof(effects));
     EffectLines(x, EventBefore);
-    // "(no effect)" (the owner's rule for every outcome that did nothing): no Effect line, and no record of its own
-    // either -- none written during the dialog (Left Home), no arrival or departure, no career changed.
-    if (!x.n && VF1Logs_Status.records == recordsBefore && !HouseholdChanged() && !CareersChanged())
+    // "(no effect)" (the owner's rule for every outcome that did nothing): only for an event and choice whose code can
+    // change nothing but the money and the food (NoEffectProven), and then only when they did not change, no record
+    // was written during the dialog (Left Home), nobody came or left and no career changed.
+    int choice = choices ? I32(d, LOGS_EVENT_DIALOG_CHOICE) : -1;
+    if (!x.n && VF1Logs_Status.records == recordsBefore && !HouseholdChanged() && !CareersChanged() &&
+        NoEffectProven(EventNumber(event), choice))
         x.S("  Effect: (no effect)").NL();
-    EventRecord(slot, gEventKind, gEventTitle, choices ? I32(d, LOGS_EVENT_DIALOG_CHOICE) : -1, effects);
+    EventRecord(slot, gEventKind, gEventTitle, choice, effects);
     OnEvent();
     char how[300];
     Text h;

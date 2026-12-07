@@ -601,6 +601,7 @@ class HistoryWorld:
         jz = len(code) - 1
         code += b"\x6A\x02\x6A\x08\x89\xF1\xE8\0\0\0\0"     # push 2 / push 8 / mov ecx, esi / call handler
         call_a = len(code) - 4
+        self._choice_byte = len(code) - 10                  # the 2 of push 2: 2 choice A, 3 choice B
         code[jz] = len(code) - (jz + 1)
         code += b"\x6A\x01\x6A\x08\x89\xF1\xE8\0\0\0\0"     # ok: push 1 / push 8 / mov ecx, esi / call handler
         call_ok = len(code) - 4
@@ -609,6 +610,7 @@ class HistoryWorld:
         struct.pack_into("<i", code, call_a, handler - (stand_in + call_a + 4))
         struct.pack_into("<i", code, call_ok, handler - (stand_in + call_ok + 4))
         e.write(stand_in, bytes(code))
+        self._choice_byte += stand_in
 
         def modal(uc, address, size, user):
             dialog = e.reg(UC_X86_REG_ECX)
@@ -616,6 +618,10 @@ class HistoryWorld:
             self.shown.append((self.event_number(e.r32(dialog + L.EVENT_DIALOG_EVENT)), dialog))
             e.setreg(UC_X86_REG_EIP, stand_in)
         e.uc.hook_add(UC_HOOK_CODE, modal, begin=L.FUNCTIONS["DLG_DO_MODAL"], end=L.FUNCTIONS["DLG_DO_MODAL"])
+
+    def choose(self, choice):
+        """The choice the player takes in the next event dialogs: "A" or "B" (the handler's buttons 2 and 3)."""
+        self.e.write(self._choice_byte, bytes([2 if choice == "A" else 3]))
 
     def title_id(self, event):
         """The string id the event's GetTitle returns (each is `mov eax, imm32 / ret`)."""

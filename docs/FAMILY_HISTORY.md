@@ -205,13 +205,49 @@ With Skin Tones in the game (vf1skin.dll), a Birth record's child also has a `  
 
 A Random Event record also has what the event changed, one `  Effect: ` line each: `Effect: Money: $1000 -> $975`,
 `Effect: Food: 0 -> 100` and `Effect: Ann: Happiness 40 -> 55` (age, health, happiness, energy, fed of each family
-member at home before and after). An event that changed none of these, no career (a `Career changed` record) and
-nobody in the house (an `Arrived` or `Left Home` record) says `  Effect: (no effect)`; when one of those records was
-written, it is the event's effect and the line is left out. vf1fun's own events (More Events and Custom Events, a `Custom Event: <title>`) add
+member at home before and after). `  Effect: (no effect)` is written only for a stock event and choice whose own
+code (every branch of the result text +0x2C, the choice +0x38 and ImpactGame +0x30 / +0x34, read in the vanilla
+disassembly) can change nothing but the money, the food or the event's own amount, and then only when those did not
+change, no career changed and nobody came or left (see the table below). Any other event leaves the line out: an
+item, the yard, an illness, the weather, a villager's animation, a house flag or career progress is a change the log
+does not compare.
+
+vf1fun's own events (More Events and Custom Events, a `Custom Event: <title>`) add
 `  Family member: <who>`, `  Choice: A, then B` (every answer), each effect line as the popup showed it (in English;
 `(no effect)` when an ending did nothing) and `  Cost: $<price>` when one was paid. A Conception made by Force
 Successful Pregnancy has `  How: Force Successful Pregnancy`; a Death after vf1fun set the health to 0 has
 `  How: <what set it>` under its cause. Nothing is written when nothing changed, and nothing per tick.
+
+The stock events and choices that the test house shows with no money, food, value, career or household change (the
+chooser also sets the event's own "shown" flag, 0x502048 + number, after every event; that is not the choice's doing).
+"Said" is whether the record says `(no effect)` (tests/test_family_history.py pins this table: the DLL's `kNoEffect`,
+the functions read, and every byte each one changed under emulation). "A" is also an event with no choices.
+
+| Event | Choice | What its code writes | Said |
+|---|---|---|---|
+| 3, 6, 10, 11, 31, 32, 33, 35 (e-mails) | A | a chosen villager's animation and thought (0x48C910, 0x48DDA0, 0x48DE50; 3, 6, 11, 31, 32 also 0x48CAF0), then the money | no (unproven) |
+| 5 Professional Association Fee | A | the same, and the event's own amount | no |
+| 7 Professional Network | A | a villager's animation and AdvanceCareer 0x48F590 (career progress +0x2B74, not only the level) | no |
+| 9 Infringement Complaint | A | a villager's career progress (+0x2B74 = 0) and animation | no |
+| 12-18 (e-mails) | A | nothing (ImpactGame is a plain ret) | yes |
+| 19 Oh! A collectible! | A | a collectible (0x414A20) | no |
+| 20 My Weather Machine | A | the weather (0x4921B0, 0x492280) | no |
+| 21 An extra hammock | A | a hammock (house +0xEC) and every villager's animation | no |
+| 22, 23, 24, 27, 34, 45 | A | the money only (AdjustMoney + the event's amount) | yes, when it did not change |
+| 28, 29, 30, 36, 46 | A | the money only (AdjustMoney - the event's amount) | yes, when it did not change |
+| 40 Allergy Season | A | an illness for each family member (+0x2B36) | no |
+| 41 Adoption Day | A | every villager's animation 0x76 (0x48AB50, villager +0x13590) | no |
+| 47 The Blowing Trash, 48 The Free Lawn Service | A | the yard (0x413D40 / 0x413DC0) | no |
+| 51, 52, 53 (packages) | A | an item (0x4973E0 on 0x8958E8) | no |
+| 54 A Tiny White Box | A | the food only (food - food / 3) | yes, when it did not change |
+| 57 The Delivery Truck | A | a house flag (+0x3C) and the money | no |
+| 64 The Water Pressure Surge | A / B | nothing (a plain ret) / five house things through 0x4938C0 | yes / no |
+| 67 The Cooking Class | A / B | three house things through 0x4938C0 / nothing | no / yes |
+| 68 The Power Failure | B | 0x4938C0 and an illness (+0x2B32) | no |
+| 58 The Talent Scout, 70 The Rare Bird | B | the event's own amount only | yes |
+| 49, 50, 51, 52, 53, 54, 55, 56, 59, 62, 65, 66, 69, 71 | B | nothing (a plain ret) | yes |
+
+55, 59, 66 and 71 choice A change only the money and the food too, but always change them (an Effect line).
 
 The two mails that are not one of the 71 events are Email Events too: `Email Event: A marriage proposal (the dating
 e-mail)` and `Email Event: A letter from a child who left home`.
