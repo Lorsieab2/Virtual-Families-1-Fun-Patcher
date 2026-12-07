@@ -18,6 +18,7 @@ struct LogsEntryHook { unsigned va; unsigned steal; };
 #define LOGS_FAMILY_RECORD_BASE 0x6C4u
 #define LOGS_FAMILY_RECORD_SIZE 0x6C8u
 #define LOGS_FAMILY_TREE 0x5AB908u
+#define LOGS_FOOD 0x50C550u
 #define LOGS_GAME_STATE_FAMILY_NAME 0x1B12Cu
 #define LOGS_GAME_STATE_FAMILY_NAME_LEN 0x1Cu
 #define LOGS_GAME_STATE_INSTANCE 0x50025Cu
@@ -28,6 +29,7 @@ struct LogsEntryHook { unsigned va; unsigned steal; };
 #define LOGS_HOUSEHOLD_SLOTS 0x1Eu
 #define LOGS_ISLAND_EVENTS 0x502090u
 #define LOGS_LDW_PATH_VSLOT 0xCu
+#define LOGS_MONEY 0x50C60Cu
 #define LOGS_PEEP_BODY 0x24u
 #define LOGS_PEEP_GENDER 0x1Cu
 #define LOGS_PEEP_HEAD 0x20u
@@ -51,6 +53,7 @@ struct LogsEntryHook { unsigned va; unsigned steal; };
 #define LOGS_VILLAGER_AGE 0x2A34u
 #define LOGS_VILLAGER_ARRAY_OFFSET 0x14640u
 #define LOGS_VILLAGER_BODY 0x2A64u
+#define LOGS_VILLAGER_CAREER 0x2B6Cu
 #define LOGS_VILLAGER_CARRIED 0x2AFCu
 #define LOGS_VILLAGER_CAUSE 0x2AE4u
 #define LOGS_VILLAGER_FATHER_BODY 0x2ACCu

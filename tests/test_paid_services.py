@@ -130,7 +130,7 @@ def test_every_free_cheat_is_gated():
     assert 'gFreeCheats = SettingOn(L"FreeAndGuaranteedCheats", false);' in CPP
     assert "ReadFreeCheatsSetting();\n    InstallFeatureHooks();" in CPP
     assert "static bool ForceArmed() { return gFreeCheats && (gVillage.armed & ARM_FORCE) != 0; }" in FAMILY
-    assert FAMILY.count("ForceArmed()") == 3 and "gVillage.armed & ARM_FORCE) return" not in FAMILY
+    assert FAMILY.count("ForceArmed()") == 4 and "gVillage.armed & ARM_FORCE) return" not in FAMILY
     assert "HideWithoutFreeCheats(dlg, ID_FA_FORCE);" in FAMILY_PAGE
     assert "if (gFreeCheats && IsDlgButtonChecked(dlg, ID_FA_FORCE)) m |= ARM_FORCE;" in FAMILY_PAGE
     assert "HideWithoutFreeCheats(dlg, ID_SC_ANTISPAM);" in PAGES

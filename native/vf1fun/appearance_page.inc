@@ -153,6 +153,7 @@ static void Apply(HWND dlg, int n) {
     if (gOutfits) *Body(who) = n; else *Head(who) = n;
     SyncTreeLook(who);
     LastNamesLook(who, oldHead, oldBody);
+    LogLook(who, oldHead, oldBody, LOG_EN("Change Appearance"));
     FillList(dlg, who);
     InvalidateRect(GetDlgItem(dlg, ID_AP_CANVAS), 0, TRUE);
 }

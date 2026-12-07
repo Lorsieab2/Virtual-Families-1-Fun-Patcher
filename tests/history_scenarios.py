@@ -330,7 +330,18 @@ class HistoryWorld:
             emu.w32(emu.arg(3), 0x20)
             return 1, 16
 
+        def wide_to_utf8(emu):                              # WideCharToMultiByte(CP_UTF8, 0, src, n, dst, size, 0, 0)
+            src, n, dst, size = emu.arg(2), s32(emu.arg(3)), emu.arg(4), emu.arg(5)
+            text = emu.wstr(src) if n < 0 else emu.read(src, 2 * n).decode("utf-16-le", "surrogatepass")
+            data = text.encode("utf-8", "surrogatepass") + (b"\0" if n < 0 else b"")
+            if dst and size:
+                if len(data) > size:
+                    return 0, 32
+                emu.write(dst, data)
+            return len(data), 32
+
         self.e.imports.update({
+            "WideCharToMultiByte": wide_to_utf8,
             "GetModuleFileNameW": module_file, "GetPrivateProfileIntW": profile_int, "VirtualProtect": protect,
             "FlushInstructionCache": lambda emu: (1, 12), "GetCurrentProcess": lambda emu: (INVALID, 0),
             "DisableThreadLibraryCalls": lambda emu: (1, 4),
@@ -739,6 +750,65 @@ class HistoryWorld:
     def event(self, kind, who=-1, parent_a=-1, parent_b=-1):
         self.e.call(self.e.dll_export("VF1Logs_Event"),
                     (kind, who & 0xFFFFFFFF, parent_a & 0xFFFFFFFF, parent_b & 0xFFFFFFFF))
+
+    # ------------------------------------------------------------------ vf1fun's own records (its exports' callers)
+    def wide(self, text):
+        if text is None:
+            return 0
+        p = self.e.alloc(2 * len(text) + 4)
+        self.e.write(p, text.encode("utf-16-le") + b"\0\0")
+        return p
+
+    def ints(self, values):
+        p = self.e.alloc(4 * len(values) + 4)
+        self.e.write(p, struct.pack(f"<{len(values)}i", *values))
+        return p
+
+    def export(self, name, *args):
+        return s32(self.e.call(self.e.dll_export(name), tuple(a & 0xFFFFFFFF for a in args)))
+
+    def set_values(self, slot, health=None, happiness=None, energy=None, fed=None, units=None):
+        """A family member's values where vf1fun reads them (CVillagerState +0x0C, +0x38, +0x34, 100 - +0x40)."""
+        state = self.villager(slot) + L.VILLAGER_STATE
+        for off, v in ((0x0C, health), (0x38, happiness), (0x34, energy), (0x40, None if fed is None else 100 - fed)):
+            if v is not None:
+                self.e.w32(state + off, v & 0xFFFFFFFF)
+        if units is not None:
+            self.e.w32(self.villager(slot) + L.VILLAGER_AGE, units)
+
+    def values_of(self, slot):
+        """[age units, health, happiness, energy, fed], vf1fun's LogSnap order."""
+        v = self.villager(slot)
+        state = v + L.VILLAGER_STATE
+        return [s32(self.e.r32(v + L.VILLAGER_AGE)), s32(self.e.r32(state + 0x0C)), s32(self.e.r32(state + 0x38)),
+                s32(self.e.r32(state + 0x34)), 100 - s32(self.e.r32(state + 0x40))]
+
+    def set_career(self, slot, career, level=0):
+        self.e.write(self.villager(slot) + L.VILLAGER_CAREER, struct.pack("<2i", career, level))
+
+    def values(self, who, how, old, new, more=None):
+        self.export("VF1Logs_ValuesEx", who, self.wide(how), self.ints(old), self.ints(new), self.wide(more))
+
+    def cheat(self, who, what, detail):
+        self.export("VF1Logs_Cheat", who, self.wide(what), self.wide(detail))
+
+    def time_warp(self, cost, units=61):
+        self.export("VF1Logs_TimeWarp", cost, units)
+
+    def patcher_record(self, kind, who, lines):
+        self.export("VF1Logs_Record", self.wide(kind), who, self.wide(lines))
+
+    def random_event_ex(self, kind, title, choices=None, who=-1, effects=None, cost=-1):
+        self.export("VF1Logs_RandomEventEx", kind, self.wide(title), self.wide(choices), who, self.wide(effects), cost)
+
+    def conception_how(self, how):
+        self.export("VF1Logs_ConceptionHow", self.wide(how))
+
+    def conception_father(self, mother):
+        return self.export("VF1Logs_ConceptionFather", mother)
+
+    def is_parent_of(self, child, parent):
+        return self.export("VF1Logs_IsParentOf", child, parent)
 
     def reset_tree(self):
         self.e.write(L.FAMILY_TREE, b"\0" * (4 + 30 * L.FAMILY_RECORD_SIZE))

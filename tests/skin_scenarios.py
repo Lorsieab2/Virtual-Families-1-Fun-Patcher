@@ -79,7 +79,10 @@ class SkinWorld(ReviveWorld):
                           "GetModuleHandleExW": module_ex, "QueryPerformanceCounter": counter,
                           "GetTickCount": lambda emu: (0x51515151, 0), "GetCurrentProcessId": lambda emu: (77, 0)})
         e.dyn_procs.update({"SDL_CreateRGBSurface": lambda emu: (0, 0), "SDL_FreeSurface": lambda emu: (0, 0),
-                            "VF1Logs_Event": log_event})
+                            "VF1Logs_Event": log_event,
+                            # the log's father of a conception: none known (-1) unless a test sets one
+                            "VF1Logs_ConceptionFather": lambda emu: (self.log_father & 0xFFFFFFFF, 0)})
+        self.log_father = -1
 
     def startup(self):
         return s32(self.e.call(self.e.dll_export("VF1Skin_Startup"), ()))

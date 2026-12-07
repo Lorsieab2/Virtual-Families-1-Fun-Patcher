@@ -64,6 +64,8 @@ VANILLA_EXE_SHA256 = "5db828c3f53c68696c18719aec0eb114be3fd4458ae2cbf185d8d4ef7e
 FAMILY_TREE = 0x5AB908
 VILLAGER_MANAGER = 0x5B8898
 GAME_STATE_INSTANCE = 0x50025C
+MONEY = 0x50C60C                 # CMoney +0, a float (what a Random Event's effect changes)
+FOOD = 0x50C550                  # the food in the fridge (an int)
 FAMILY_RECORD_SIZE = 0x6C8
 FAMILY_RECORD_BASE = 0x6C4       # record of generation g = tree + g * 0x6C8 - 0x6C4
 TREE_GENERATIONS = 30
@@ -97,6 +99,7 @@ VILLAGER_HEALTH = 0x2AE0
 VILLAGER_CAUSE = 0x2AE4
 VILLAGER_PREGNANT = 0x2AF8
 VILLAGER_CARRIED = 0x2AFC
+VILLAGER_CAREER = 0x2B6C         # CVillagerSkills: the career id (-1 none), then its level 0..7
 GAME_STATE_RESERVED_BABY = 0x1B120
 GAME_STATE_FAMILY_NAME = 0x1B12C
 GAME_STATE_FAMILY_NAME_LEN = 0x1C

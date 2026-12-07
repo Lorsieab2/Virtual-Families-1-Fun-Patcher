@@ -150,6 +150,34 @@ struct Text {
     }
     Text &Two(unsigned v) { if (v < 10) S("0"); return U(v); }
     Text &NL() { return S("\r\n"); }
+    // A wide text (the Fun Patcher's own words, vf1fun.dll), in UTF-8, up to its end or a line end; tabs dropped.
+    // Returns where it stopped (the line end, or the text's end).
+    const wchar_t *W(const wchar_t *s) {
+        while (s && *s && *s != L'\n' && *s != L'\r') {
+            const wchar_t *e = s;
+            while (*e && *e != L'\n' && *e != L'\r' && *e != L'\t' && e - s < 256) ++e;
+            if (e > s) {
+                char seq[256 * 3 + 4];
+                int m = WideCharToMultiByte(CP_UTF8, 0, s, (int)(e - s), seq, (int)sizeof(seq), 0, 0);
+                for (int j = 0; j < m && n + 1 < cap; ++j) buf[n++] = seq[j];
+                buf[n] = 0;
+            }
+            s = e;
+            if (*s == L'\t') ++s;
+        }
+        return s;
+    }
+    // Each line of a wide text ("a\nb"), as "<indent><line>" lines; empty lines are left out.
+    Text &Lines(const char *indent, const wchar_t *s) {
+        while (s && *s) {
+            while (*s == L'\n' || *s == L'\r') ++s;
+            if (!*s) break;
+            S(indent);
+            s = W(s);
+            NL();
+        }
+        return *this;
+    }
 };
 
 // ================================================================ the game
@@ -699,6 +727,13 @@ static const char *gEventKind = "Popup Event";
 // body the step passes (0x48EB99..0x48EBA8). Kept per mother for her births this session.
 struct Conceived { int valid; char mother[28]; Person father; };
 static Conceived Fathers[LOGS_HOUSEHOLD_SLOTS];
+// How the conception came about, when a cheat made it (vf1fun.dll's Force Successful Pregnancy tells it, through
+// VF1Logs_ConceptionHow, just before the game's Impregnate): written as the next Conception record's "How" line.
+static char gConceptionHow[64];
+// The father this DLL found for the conception in progress (from the step itself, before Impregnate runs), so the
+// companions inside the same call (vf1last.dll) can ask for him: the mother's slot + 1 (0 none) and his villager.
+static int gConceivingMother;
+static const unsigned char *gConceivingFather;
 
 static void OnConception(const unsigned char *mother, const unsigned char *father) {
     int slot = CurrentSlot();
@@ -718,6 +753,7 @@ static void OnConception(const unsigned char *mother, const unsigned char *fathe
     if (father) Member(t, "  ", "Father", f, "Age at conception");
     else Field(t, "  ", "Father", "(unknown)");
     t.S("  Babies ").S(Word(LOGS_STR_NURSING)).S(": ").I(I32(mother, LOGS_VILLAGER_CARRIED)).NL();
+    if (gConceptionHow[0]) Field(t, "  ", "How", gConceptionHow);
     Generation(t, Generations());
     Write(slot, "Conception", Body);
 }
@@ -814,6 +850,11 @@ static void OnBirths(int mother) {
 }
 
 // ---- deaths (each caller sets the villager's present byte to 0 right after, so each death is reported once)
+// A family member whose health the Fun Patcher set to 0 (the Story page's Set exact values, VF1Logs_Values): their
+// death, when the game reports it, says how ("How: Set exact values"). Per slot, checked with the name.
+struct DeathCause { char name[28]; char how[64]; };
+static DeathCause DeathHow[LOGS_HOUSEHOLD_SLOTS];
+
 static void ReportDeathHook(ReportDeathFn next, void *tree, void *villager) {
     const unsigned char *v = (const unsigned char *)villager;
     Person p;
@@ -841,6 +882,9 @@ static void ReportDeathHook(ReportDeathFn next, void *tree, void *villager) {
     t.S("  Age at death: ").U(Years(p.age)).NL();
     t.S("  Sex: ").S(SexWord(p.sex)).NL();
     Field(t, "  ", "Cause of death", CauseWord(cause));
+    DeathCause &why = DeathHow[p.slot];
+    if (why.how[0] && SameText(why.name, p.name, 28)) Field(t, "  ", "How", why.how);
+    why.how[0] = why.name[0] = 0;
     t.S("  Head: ").I(p.head).NL().S("  Body: ").I(p.body).NL();
     Field(t, "  ", "Family role", RoleText(role));
     Generation(t, gen);
@@ -992,11 +1036,130 @@ static void OnEvent() {
     }
 }
 
-static void EventRecord(int slot, const char *kind, const char *title, int choice) {
+// ---- what a Random Event changed: the money, the food and each family member's age, health, happiness, energy and
+// fed, before its dialog and after it (the game is held while the dialog is up: DoModal runs with "update the
+// parent" 0, so only the event's own ImpactGame changes them). The same five values VF1Logs_Values writes.
+// Money is CMoney+0 (a float) at 0x50C60C and food the int at 0x50C550, as vf1fun.dll reads them (vf1fun.cpp);
+// happiness, energy and hunger are CVillagerState +0x38, +0x34 and +0x40 (fed is 100 - hunger, the Detail screen's bar).
+static float *const kMoney = (float *)LOGS_MONEY;
+static int *const kFood = (int *)LOGS_FOOD;
+enum { VAL_AGE, VAL_HEALTH, VAL_HAPPINESS, VAL_ENERGY, VAL_FED, VAL_COUNT };
+static const char *const kValueNames[VAL_COUNT] = { "Age", "Health", "Happiness", "Energy", "Fed" };
+
+static void ValuesOf(const unsigned char *v, int out[VAL_COUNT]) {
+    const unsigned char *state = v + LOGS_VILLAGER_STATE;
+    out[VAL_AGE] = I32(v, LOGS_VILLAGER_AGE);
+    out[VAL_HEALTH] = I32(state, 0x0C);
+    out[VAL_HAPPINESS] = I32(state, 0x38);
+    out[VAL_ENERGY] = I32(state, 0x34);
+    out[VAL_FED] = 100 - I32(state, 0x40);
+}
+
+// A value as the log writes it: the age in years (as the Details screen shows it), the rest as they are.
+static int Shown(int field, int value) { return field == VAL_AGE ? (int)Years(value) : value; }
+
+struct EventSnap {
+    int money, food;
+    struct { unsigned char present; char name[28]; int v[VAL_COUNT]; } p[LOGS_HOUSEHOLD_SLOTS];
+};
+static EventSnap EventBefore;
+
+static void SnapshotEvent(EventSnap &s) {
+    s.money = (int)*kMoney;
+    s.food = *kFood;
+    for (int i = 0; i < (int)LOGS_HOUSEHOLD_SLOTS; ++i) {
+        const unsigned char *v = Villager(i);
+        s.p[i].present = v[LOGS_VILLAGER_PRESENT];
+        Copy(s.p[i].name, v + LOGS_VILLAGER_NAME, LOGS_VILLAGER_NAME_LEN);
+        s.p[i].name[LOGS_VILLAGER_NAME_LEN] = 0;
+        ValuesOf(v, s.p[i].v);
+    }
+}
+
+// "  Effect: ..." lines for what changed since `before` (a family member who came or went is their own record).
+static void EffectLines(Text &t, const EventSnap &before) {
+    int money = (int)*kMoney;
+    if (money != before.money) t.S("  Effect: Money: $").I(before.money).S(" -> $").I(money).NL();
+    if (*kFood != before.food) t.S("  Effect: Food: ").I(before.food).S(" -> ").I(*kFood).NL();
+    for (int i = 0; i < (int)LOGS_HOUSEHOLD_SLOTS; ++i) {
+        const unsigned char *v = Villager(i);
+        if (!before.p[i].present || !v[LOGS_VILLAGER_PRESENT] ||
+            !SameText(before.p[i].name, (const char *)(v + LOGS_VILLAGER_NAME), 25)) continue;
+        int now[VAL_COUNT];
+        ValuesOf(v, now);
+        for (int f = 0; f < VAL_COUNT; ++f) {
+            int a = Shown(f, before.p[i].v[f]), b = Shown(f, now[f]);
+            if (a == b) continue;
+            t.S("  Effect: ").Name(before.p[i].name, 25).S(": ").S(kValueNames[f]).S(" ").I(a).S(" -> ").I(b).NL();
+        }
+    }
+}
+
+// ---- careers: CVillagerSkills at villager +0x2B6C (id, -1 for none; level 0 Beginner .. 7 Master), as vf1fun.dll
+// reads them (vf1fun.cpp, services.inc). A career's name is the executable's string 0x112 + id and its level's
+// 0x1C1 + level (patcher/vf1_family_tree.py writes them the same way).
+// The game changes a career from many places (work, items, events, coming of age), and AdvanceCareer is called up to
+// 20 times for one of them (0x4178EE, 0x443705), so the log does not hook it: it keeps what each family member's
+// career was and writes one "Career changed" record when it is different -- after the physiology pass, around a
+// Random Event's dialog (How: the event) and after the Fun Patcher's own changes (How: what it did).
+static const unsigned kVillagerCareer = LOGS_VILLAGER_CAREER;
+static const int kStrCareer = 0x112, kStrCareerLevel = 0x1C1, kCareers = 108, kCareerLevels = 8;
+struct CareerSeen { int valid; char name[28]; int id, level; };
+static CareerSeen Careers[LOGS_HOUSEHOLD_SLOTS];
+
+static void CareerText(Text &t, int id, int level) {
+    if (id < 0) { t.S("(none)"); return; }
+    if (id < kCareers) t.S(Word(kStrCareer + id)); else t.S("Career ").I(id);
+    t.S(", ");
+    if (level >= 0 && level < kCareerLevels) t.S(Word(kStrCareerLevel + level)); else t.S("Level ").I(level);
+}
+
+// Compares every family member at home (only `who`, when it is 0..29) with what was seen, and writes a record for
+// each one whose career changed (when `log`), with "How: <how>" when `how` is given. Somebody new in a slot (a birth,
+// a load, an arrival) is only seen.
+static void SeeCareers(int who, bool log, const char *how) {
+    int slot = CurrentSlot();
+    for (int s = 0; s < (int)LOGS_HOUSEHOLD_SLOTS; ++s) {
+        if (who >= 0 && s != who) continue;
+        const unsigned char *v = Villager(s);
+        CareerSeen &c = Careers[s];
+        if (!v[LOGS_VILLAGER_PRESENT] || I32(v, LOGS_VILLAGER_HEALTH) <= 0) { c.valid = 0; continue; }
+        int id = I32(v, kVillagerCareer), level = I32(v, kVillagerCareer + 4);
+        if (!c.valid || !SameText(c.name, (const char *)(v + LOGS_VILLAGER_NAME), 25)) {
+            c.valid = 1;
+            Copy(c.name, v + LOGS_VILLAGER_NAME, LOGS_VILLAGER_NAME_LEN);
+            c.name[LOGS_VILLAGER_NAME_LEN] = 0;
+            c.id = id;
+            c.level = level;
+            continue;
+        }
+        if (c.id == id && (id < 0 || c.level == level)) continue;
+        if (log && slot && !gInLoad) {
+            Person p;
+            Capture(v, p);
+            Text t;
+            t.Init(Body, sizeof(Body));
+            Self(t, p, "Age");
+            t.S("  Old career: "); CareerText(t, c.id, c.level); t.NL();
+            t.S("  New career: "); CareerText(t, id, level); t.NL();
+            if (how && how[0]) Field(t, "  ", "How", how);
+            Generation(t, Generations());
+            Write(slot, "Career changed", Body);
+        }
+        c.id = id;
+        c.level = level;
+    }
+}
+
+static void ForgetCareers() { Zero(Careers, sizeof(Careers)); }
+
+// A Random Event record: its kind and title, the choice (-1 none), then any further lines (`extra`, already laid out).
+static void EventRecord(int slot, const char *kind, const char *title, int choice, const char *extra = 0) {
     Text t;
     t.Init(Body, sizeof(Body));
     t.S("  ").S(kind).S(": ").Name(title, 200).NL();
     if (choice >= 0) t.S("  Choice: ").S(choice ? "B" : "A").NL();
+    if (extra) t.S(extra);
     Generation(t, Generations());
     Write(slot, "Random Event", Body);
 }
@@ -1016,7 +1179,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_RandomEvent(int email, con
 
 // ---- vf1fun's own family changes (VF1Logs_Event)
 enum { EV_DIVORCE = 1, EV_EVICT = 2, EV_SPAWN_CHILD = 3, EV_ADOPT_CHILD = 4, EV_ROLL_DICE = 5, EV_BOARDING_SCHOOL = 6,
-       EV_REVIVED = 7, EV_APPEARANCE = 8, EV_PICK_EVENT = 9 };
+       EV_REVIVED = 7, EV_APPEARANCE = 8, EV_PICK_EVENT = 9, EV_FIRST_TONE = 10 };
 
 // A skin tone as the log writes it (vf1skin.dll's names; 15, or none, is Default/Base Game: the game's own skin).
 static const char *SkinToneName(int tone) {
@@ -1109,6 +1272,16 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_Event(int kind, int who, i
         Field(t, "  ", "How", "Change Appearance");
         Generation(t, Generations());
         Write(slot, "Appearance changed", Body);
+    } else if (kind == EV_FIRST_TONE && p.slot >= 0 && !gInLoad) {
+        // vf1skin.dll gave a family member already in the house their first skin tone (`b`), once per person: the
+        // first time Skin Tones saw them (a family played before Skin Tones was on, a spouse, an adopted child).
+        // Babies are not told here: their tone is rolled at the conception and is on their Birth record.
+        Self(t, p, "Age");
+        Field(t, "  ", "Old skin tone", "(none)");
+        Field(t, "  ", "New skin tone", SkinToneName(b));
+        Field(t, "  ", "How", "First seen");
+        Generation(t, Generations());
+        Write(slot, "Appearance changed", Body);
     }
 }
 
@@ -1137,6 +1310,250 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_AppearanceChanged(int who,
     Field(t, "  ", "How", how);
     Generation(t, Generations());
     Write(slot, "Appearance changed", Body);
+}
+
+// ---- the Fun Patcher's own changes (vf1fun.dll): one record for each thing the player does, written after it is
+// done, with what it changed; nothing when nothing changed. Its words are English (the log is), in UTF-8.
+
+// A wide text, in UTF-8, cut at `cap` (for a "How" line and the like).
+static void Narrow(const wchar_t *s, char *out, unsigned cap) {
+    Text t;
+    t.Init(out, cap);
+    if (s) t.W(s);
+}
+
+// "Values changed": a family member's age, health, happiness, energy and fed (`oldv` before, `newv` after, the age in
+// age units, fed 0..100), only the ones that changed, as "  <Value>: <old> -> <new>"; then `more` ("Label: ..." lines
+// the Fun Patcher made, one per "\n": likes, dislikes, the price paid), "How: <how>" and the generation. A career
+// the same action changed is in the same record ("Old career" / "New career"). A family member whose health this sets
+// to 0 is remembered: their Death record says how.
+extern "C" __declspec(dllexport) void __cdecl VF1Logs_ValuesEx(int who, const wchar_t *how, const int *oldv,
+                                                               const int *newv, const wchar_t *more) {
+    if (!VF1Logs_Status.installed || gInLoad || !how || !oldv || !newv) return;
+    int slot = CurrentSlot();
+    Person p;
+    Capture(Villager(who), p);
+    if (!slot || p.slot < 0) return;
+    char howText[64];
+    Narrow(how, howText, sizeof(howText));
+    Text t;
+    t.Init(Body, sizeof(Body));
+    t.S("  Name: ").Name(p.name, LOGS_VILLAGER_NAME_LEN).NL();
+    bool any = false;
+    for (int f = 0; f < VAL_COUNT; ++f) {
+        int a = Shown(f, oldv[f]), b = Shown(f, newv[f]);
+        if (a == b) continue;
+        t.S("  ").S(kValueNames[f]).S(": ").I(a).S(" -> ").I(b).NL();
+        any = true;
+    }
+    // a career the same action changed (Advanced Career Training, Career Change): in this record, not one of its own
+    const unsigned char *v = Villager(p.slot);
+    const CareerSeen &c = Careers[p.slot];
+    int id = I32(v, kVillagerCareer), level = I32(v, kVillagerCareer + 4);
+    if (c.valid && SameText(c.name, p.name, 25) && !(c.id == id && (id < 0 || c.level == level))) {
+        t.S("  Old career: "); CareerText(t, c.id, c.level); t.NL();
+        t.S("  New career: "); CareerText(t, id, level); t.NL();
+        any = true;
+    }
+    SeeCareers(p.slot, false, 0);
+    if (more && more[0]) { t.Lines("  ", more); any = true; }
+    if (any) {
+        Field(t, "  ", "How", howText);
+        Generation(t, Generations());
+        Write(slot, "Values changed", Body);
+    }
+    if (oldv[VAL_HEALTH] > 0 && newv[VAL_HEALTH] <= 0) {
+        DeathCause &d = DeathHow[p.slot];
+        Copy(d.name, p.name, 28);
+        Copy(d.how, howText, sizeof(d.how));
+    }
+}
+
+extern "C" __declspec(dllexport) void __cdecl VF1Logs_Values(int who, const wchar_t *how, const int *oldv,
+                                                             const int *newv) {
+    VF1Logs_ValuesEx(who, how, oldv, newv, 0);
+}
+
+// A record of `kind` from the Fun Patcher: "  Name: <who>" when `who` is a family member (-1: the whole family),
+// `lines` ("Label: value" lines, one per "\n"), and the generation. Nothing when there are no lines.
+static void PatcherRecord(const char *kind, int who, const char *first, const wchar_t *lines) {
+    if (!VF1Logs_Status.installed || gInLoad || !lines || !lines[0]) return;
+    int slot = CurrentSlot();
+    if (!slot) return;
+    Text t;
+    t.Init(Body, sizeof(Body));
+    if (who >= 0) {
+        Person p;
+        Capture(Villager(who), p);
+        if (p.slot >= 0) t.S("  Name: ").Name(p.name, LOGS_VILLAGER_NAME_LEN).NL();
+    }
+    if (first) t.S(first);
+    t.Lines("  ", lines);
+    Generation(t, Generations());
+    Write(slot, kind, Body);
+}
+
+// "Cheat": a cheat, a store purchase or a free item of the Fun Patcher's: "  Cheat: <what>" and its `detail` lines
+// ("Money: $100 -> $10100", "Bought: Cola for $5", one per "\n"). `who` -1 for the whole family.
+extern "C" __declspec(dllexport) void __cdecl VF1Logs_Cheat(int who, const wchar_t *what, const wchar_t *detail) {
+    if (!what) return;
+    char first[200];
+    Text t;
+    t.Init(first, sizeof(first));
+    t.S("  Cheat: ");
+    t.W(what);
+    t.NL();
+    PatcherRecord("Cheat", who, first, detail);
+}
+
+// "Time Warp": the price paid and the age units everyone at home lived at once (the births, deaths and departures
+// it brings are their own records, written as they happen).
+extern "C" __declspec(dllexport) void __cdecl VF1Logs_TimeWarp(int cost, int units) {
+    if (!VF1Logs_Status.installed || gInLoad) return;
+    int slot = CurrentSlot();
+    if (!slot) return;
+    Text t;
+    t.Init(Body, sizeof(Body));
+    t.S("  Cost: $").I(cost).NL();
+    t.S("  Age units added: ").I(units).S(" (").U(Years(units)).S(Years(units) == 1 ? " year)" : " years)").NL();
+    Generation(t, Generations());
+    Write(slot, "Time Warp", Body);
+}
+
+// Any other record the Fun Patcher writes whole (a patcher achievement): its kind and its "Label: value" lines.
+extern "C" __declspec(dllexport) void __cdecl VF1Logs_Record(const wchar_t *kind, int who, const wchar_t *lines) {
+    if (!kind || !kind[0]) return;
+    char k[48];
+    Narrow(kind, k, sizeof(k));
+    PatcherRecord(k, who, 0, lines);
+}
+
+// vf1fun's More Events and Custom Events (its own popups): a Random Event record as VF1Logs_RandomEvent writes it,
+// with the family member it happened to, every answer (`choices`: "A", "A, then B"; 0 for none), each effect line
+// as the popup showed it (`effects`, one per "\n", in English) and the price paid (`cost` < 0: none). `kind` 0 Popup
+// Event, 1 Email Event, 2 Custom Event. It becomes the newest event, as VF1Logs_RandomEvent's does.
+extern "C" __declspec(dllexport) void __cdecl VF1Logs_RandomEventEx(int kind, const wchar_t *title, const wchar_t *choices,
+                                                                    int who, const wchar_t *effects, int cost) {
+    if (!VF1Logs_Status.installed || !title) return;
+    Text t;
+    t.Init(gEventTitle, sizeof(gEventTitle));
+    t.W(title);
+    gEventKind = kind == 1 ? "Email Event" : kind == 2 ? "Custom Event" : "Popup Event";
+    int slot = CurrentSlot();
+    if (!slot || gInLoad) return;
+    static char extra[0x3000];
+    Text x;
+    x.Init(extra, sizeof(extra));
+    Person p;
+    Capture(Villager(who), p);
+    if (p.slot >= 0) x.S("  Family member: ").Name(p.name, LOGS_VILLAGER_NAME_LEN).NL();
+    if (choices && choices[0]) { x.S("  Choice: "); x.W(choices); x.NL(); }
+    x.Lines("  Effect: ", effects);
+    if (cost >= 0) x.S("  Cost: $").I(cost).NL();
+    // gEventTitle is UTF-8 already: written as it is (Name reads it per sequence, the same text)
+    EventRecord(slot, gEventKind, gEventTitle, -1, extra);
+    SeeCareers(-1, true, gEventTitle);
+}
+
+// vf1fun's Force Successful Pregnancy, just before the game's Impregnate runs: the next Conception record says how
+// (0 or "" forgets it). Only for the conception in progress: ConceptionHook forgets it after the call.
+extern "C" __declspec(dllexport) void __cdecl VF1Logs_ConceptionHow(const wchar_t *how) {
+    gConceptionHow[0] = 0;
+    if (how) Narrow(how, gConceptionHow, sizeof(gConceptionHow));
+}
+
+// ---- reading the log back, for the other companions
+// The father of the babies of the mother in `mother` (a villager slot): the man this DLL found at the conception --
+// the one in progress (inside the game's Impregnate) or her last one this session. His villager slot, or -1 when
+// none is known (vf1skin.dll and vf1last.dll use it when the Family Tree does not tell them).
+extern "C" __declspec(dllexport) int __cdecl VF1Logs_ConceptionFather(int mother) {
+    if (!VF1Logs_Status.installed || mother < 0 || mother >= (int)LOGS_HOUSEHOLD_SLOTS) return -1;
+    if (gConceivingMother == mother + 1) return gConceivingFather ? SlotOf(gConceivingFather) : -1;
+    const Conceived &c = Fathers[mother];
+    const unsigned char *m = Villager(mother);
+    if (!c.valid || !SameText(c.mother, (const char *)(m + LOGS_VILLAGER_NAME), 28) || c.father.slot < 0) return -1;
+    const unsigned char *f = Villager(c.father.slot);
+    // still him: the same name, head and body
+    if (!SameText(c.father.name, (const char *)(f + LOGS_VILLAGER_NAME), 25) ||
+        I32(f, LOGS_VILLAGER_HEAD) != c.father.head || I32(f, LOGS_VILLAGER_BODY) != c.father.body) return -1;
+    return c.father.slot;
+}
+
+// Whether this slot's log says the family member in `parent` is a parent of the one in `child`: a Birth record of
+// the child naming them as Mother or Father, or an Arrived record (Spawn Child) naming them under Parents. Read by
+// name (a namesake is the same name); 1 yes, 0 no or not known. The log is read once and kept until a record is
+// written or another slot is played.
+static const unsigned kMaxBirths = 1024;
+struct BirthLine { unsigned child, mother, father; };
+static BirthLine Births[kMaxBirths];
+static unsigned BirthCount, BirthsRecords = 0xFFFFFFFFu;
+static int BirthsSlot;
+
+static unsigned Hash(const char *s) {          // FNV-1a of a name as the log writes it
+    unsigned h = 2166136261u;
+    for (; s && *s; ++s) h = (h ^ (unsigned char)*s) * 16777619u;
+    return h;
+}
+
+static void ReadBirths(int slot) {
+    char path[MAX_PATH + 64];
+    BirthCount = 0;
+    BirthsSlot = slot;
+    BirthsRecords = VF1Logs_Status.records;
+    static char kind[16], child[kNameBytes], mother[kNameBytes], father[kNameBytes];
+    kind[0] = child[0] = mother[0] = father[0] = 0;
+    for (unsigned k = 1; k <= kMaxFiles && HistoryFile(slot, k, path, sizeof(path)) && Exists(path); ++k) {
+        unsigned got = 0;
+        if (!ReadWhole(path, &got)) continue;
+        for (const char *p = ReadBuffer;; ) {
+            bool heading = *p == '[' || *p == 0;
+            if (heading && kind[0]) {
+                if ((SameText(kind, "Birth", 16) || SameText(kind, "Arrived", 16)) && child[0] && BirthCount < kMaxBirths) {
+                    BirthLine &b = Births[BirthCount++];
+                    b.child = Hash(child);
+                    b.mother = mother[0] ? Hash(mother) : 0;
+                    b.father = father[0] ? Hash(father) : 0;
+                }
+                kind[0] = child[0] = mother[0] = father[0] = 0;
+            }
+            if (!*p) break;
+            if (*p == '[') {
+                const char *q = p;
+                while (*q && *q != ']') ++q;
+                if (*q) q += 2;
+                unsigned n = 0;
+                while (*q && *q != '\r' && *q != '\n' && !(*q == ' ' && q[1] >= '0' && q[1] <= '9') && n < 15) kind[n++] = *q++;
+                kind[n] = 0;
+            } else if (SameText(kind, "Birth", 16)) {
+                Value(p, "  Child: ", child, kNameBytes) || Value(p, "  Mother: ", mother, kNameBytes) ||
+                    Value(p, "  Father: ", father, kNameBytes);
+            } else if (SameText(kind, "Arrived", 16)) {
+                Value(p, "  Name: ", child, kNameBytes) || Value(p, "    Mother: ", mother, kNameBytes) ||
+                    Value(p, "    Father: ", father, kNameBytes);
+            }
+            while (*p && *p != '\n') ++p;
+            if (*p) ++p;
+        }
+    }
+}
+
+extern "C" __declspec(dllexport) int __cdecl VF1Logs_IsParentOf(int child, int parent) {
+    if (!VF1Logs_Status.installed) return 0;
+    int slot = CurrentSlot();
+    const unsigned char *c = Villager(child), *p = Villager(parent);
+    if (!slot || !c || !p || child == parent) return 0;
+    if (slot != BirthsSlot || BirthsRecords != VF1Logs_Status.records) ReadBirths(slot);
+    static char name[kNameBytes];
+    Text t;
+    t.Init(name, kNameBytes);
+    t.Name((const char *)(c + LOGS_VILLAGER_NAME), LOGS_VILLAGER_NAME_LEN);
+    unsigned ch = Hash(name);
+    t.Init(name, kNameBytes);
+    t.Name((const char *)(p + LOGS_VILLAGER_NAME), LOGS_VILLAGER_NAME_LEN);
+    unsigned pa = Hash(name);
+    for (unsigned i = 0; i < BirthCount; ++i)
+        if (Births[i].child == ch && (Births[i].mother == pa || Births[i].father == pa)) return 1;
+    return 0;
 }
 
 // ================================================================ an existing family's first log
@@ -1174,6 +1591,10 @@ static void Backfill(int slot) {
 }
 
 static void OnLoaded(int slot) {
+    Zero(DeathHow, sizeof(DeathHow));
+    gConceptionHow[0] = 0;
+    ForgetCareers();
+    SeeCareers(-1, false, 0);              // what the save holds is where the careers start
     if (Generations() <= 0) return;        // no family: the new family's adoption starts the log
     Zero(Fathers, sizeof(Fathers));
     CreateLog(slot);
@@ -1213,8 +1634,14 @@ static bool __fastcall ConceptionHook(void *mother, void *, int one, const char 
     if (patriarch && (I32(patriarch, LOGS_VILLAGER_HEAD) != head || I32(patriarch, LOGS_VILLAGER_BODY) != body))
         patriarch = 0;
     if (!patriarch) patriarch = TreeFather(mother, head, body);   // a revived father with no career
+    int m = SlotOf(mother);
+    gConceivingMother = m + 1;                                    // for VF1Logs_ConceptionFather, during the call
+    gConceivingFather = patriarch;
     bool ok = NextImpregnate(mother, one, father, head, body, flag);
+    gConceivingMother = 0;
+    gConceivingFather = 0;
     if (ok && !gInLoad) OnConception((const unsigned char *)mother, patriarch);
+    gConceptionHow[0] = 0;
     return ok;
 }
 
@@ -1223,6 +1650,7 @@ static void __fastcall PhysiologyHook(void *manager, void *) {
     NextPhysiology(manager);
     for (int i = 0; i < (int)LOGS_HOUSEHOLD_SLOTS; ++i)
         if (Before.pregnant[i] && !I32(Villager(i), LOGS_VILLAGER_PREGNANT)) OnBirths(i);
+    SeeCareers(-1, true, 0);          // a career the game changed (work, an item, growing up)
 }
 
 static void __fastcall DeathEndHook(void *tree, void *, void *villager) { ReportDeathHook(NextReportDeathEnd, tree, villager); }
@@ -1254,13 +1682,24 @@ static void __fastcall EventDialogHook(void *dialog, void *, void *parent, int u
     bool choices = event && ((ThisBoolFn)(*(void ***)event)[LOGS_EVENT_VSLOT_HAS_CHOICES / 4])(event);
     gEventKind = email ? "Email Event" : "Popup Event";
     SnapshotHousehold(Household);
+    SeeCareers(-1, true, 0);          // anything before the event is not the event's
+    SnapshotEvent(EventBefore);
     ++gInEvent;
     NextDoModal(dialog, parent, updateParent);
     --gInEvent;
     int slot = CurrentSlot();
     if (!slot || gInLoad) return;
-    EventRecord(slot, gEventKind, gEventTitle, choices ? I32(d, LOGS_EVENT_DIALOG_CHOICE) : -1);
+    static char effects[0x2000];
+    Text x;
+    x.Init(effects, sizeof(effects));
+    EffectLines(x, EventBefore);
+    EventRecord(slot, gEventKind, gEventTitle, choices ? I32(d, LOGS_EVENT_DIALOG_CHOICE) : -1, effects);
     OnEvent();
+    char how[300];
+    Text h;
+    h.Init(how, sizeof(how));
+    h.S(gEventKind).S(": ").Name(gEventTitle, 200);
+    SeeCareers(-1, true, how);
 }
 
 // The main scene opens a mail: type 2 is the dating e-mail (it opens the dating scene), type 3 a letter from a

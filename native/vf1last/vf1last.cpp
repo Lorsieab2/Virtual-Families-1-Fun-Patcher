@@ -807,18 +807,32 @@ static bool GiveAdopted(unsigned char *v, bool inTree) {
 // The father of `mother`'s babies: the current record's other parent whose head and body the try-for-a-baby step
 // passes (it passes the patriarch's, 0x48EB99..0x48EBA8; the name it passes is the constant "Joey"), as the Family
 // History log and Skin Tones find him. False when no such parent is in the record.
+// When the record does not name him, the Family History log (vf1logs.dll, when it is there) is asked: the father it
+// found for this conception from the step itself (VF1Logs_ConceptionFather: a revived father, a mother who is not in
+// the current record), when he has the head and body the step passed.
 static char ParentWhole[2][VF1_NAME_BOX_BYTES + 8];
+static bool FatherFromLog(unsigned char *mother, int head, int body) {
+    typedef int (__cdecl *LogsFatherFn)(int mother);
+    HMODULE logs = GetModuleHandleW(L"vf1logs.dll");
+    LogsFatherFn father = logs ? (LogsFatherFn)GetProcAddress(logs, "VF1Logs_ConceptionFather") : 0;
+    int slot = father ? father(SlotOf(mother)) : -1;
+    unsigned char *f = slot >= 0 && slot < (int)Households ? Villager(slot) : 0;
+    if (!f || f == mother || I32(f, VHead) != head || I32(f, VBody) != body) return false;
+    Whole((const char *)(f + VName), NameField, ParentWhole[0]);
+    return true;
+}
+
 static bool FindFather(unsigned char *mother, int head, int body) {
     unsigned char *rec = Record(Generations());
     if (!rec || !mother) return false;
     for (int k = 0; k < 2; ++k) {
         unsigned char *peep = Peep(rec, k), *other = Peep(rec, 1 - k);
         if (!peep[PeepValid] || !other[PeepValid] || I32(peep, PeepSlot) != SlotOf(mother)) continue;
-        if (I32(other, PeepHead) != head || I32(other, PeepBody) != body) return false;
+        if (I32(other, PeepHead) != head || I32(other, PeepBody) != body) return FatherFromLog(mother, head, body);
         Whole((const char *)other, NameField, ParentWhole[0]);
         return true;
     }
-    return false;
+    return FatherFromLog(mother, head, body);
 }
 
 // ---------------------------------------------------------------- the hooks

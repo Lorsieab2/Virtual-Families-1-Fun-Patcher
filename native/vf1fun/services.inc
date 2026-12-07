@@ -131,6 +131,21 @@ static const wchar_t *DoService(int item, int who) {
     return TR(L"There is no such service.");
 }
 
+// The Family History log, after a service is done (Boarding School and Adoption Services are the log's own Left Home
+// and Arrived records): Time Warp's own record; for a family member, what changed and the price paid.
+static void LogService(int item, int who, int price, const LogSnap &before) {
+    if (!LogOn()) return;
+    if (item == SV_TIME_WARP) {
+        if (LogsTimeWarp) LogsTimeWarp(price, 61);   // TimeWarp: 61 age units (features.inc)
+        return;
+    }
+    if (who < 0 || item == SV_BOARDING) return;
+    wchar_t cost[64];
+    cost[0] = 0;
+    if (price) swprintf(cost, 64, LOG_EN(L"Cost: $%d\n"), price);
+    LogValues(who, LOG_EN(kServices[item].name), before, cost);
+}
+
 // Buys one service: refused (0 charged, nothing changed) when it is not for this family member or the family
 // cannot afford it; otherwise the service is done and its price is paid. Returns 0 when bought, or the reason.
 static const wchar_t *BuyService(int item, int who) {
@@ -141,9 +156,12 @@ static const wchar_t *BuyService(int item, int who) {
     int price = ServicePrice(item, who);
     if (price < 0) return TR(L"That is not sold to this family member.");
     if (CurrentMoney() < price) return TR(L"You don't have enough money for that.");
+    LogSnap before = {};
+    if (who >= 0) before = LogSnapOf(who);
     why = DoService(item, who);
     if (why) return why;
     if (price) MoneyAdjust(Money, (float)-price, false);
+    LogService(item, who, price, before);
     return 0;
 }
 

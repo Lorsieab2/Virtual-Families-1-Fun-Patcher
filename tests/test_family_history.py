@@ -827,6 +827,229 @@ def test_every_event_that_can_fire_is_logged_by_its_own_title(built):
     assert never == {60, 61} and len(fired) >= 59, sorted(set(events) - fired)
 
 
+# ------------------------------------------------------------------ what a Random Event changed, and careers
+FOOD = L.FOOD
+
+
+def s32(v):
+    return v - (1 << 32) if v & 0x80000000 else v
+
+
+def test_a_random_events_effects_are_its_records_effect_lines(built):
+    # The School Fund-raiser's own ImpactGame (the REAL code) takes money and fills the fridge: both are on its record.
+    w = house(built)
+    money, food = int(w.money()), s32(w.e.r32(FOOD))
+    assert w.pop_up(71) == [71]
+    money2, food2 = int(w.money()), s32(w.e.r32(FOOD))
+    assert money2 != money and food2 != food
+    assert find(w, "Random Event 1") == body(
+        STAMP + "Random Event 1", "  Popup Event: The School Fund-raiser", "  Choice: A",
+        f"  Effect: Money: ${money} -> ${money2}", f"  Effect: Food: {food} -> {food2}", "  Generation: 1")
+
+
+def test_a_family_members_values_an_event_changed_are_effect_lines(built):
+    from unicorn import UC_HOOK_CODE
+    w = house(built)
+    w.set_values(0, happiness=40)
+
+    def happier(uc, address, size, user):                    # the event's ImpactGame raises Ann's happiness
+        w.set_values(0, happiness=55)
+    w.e.uc.hook_add(UC_HOOK_CODE, happier, begin=L.FUNCTIONS["IE_DIALOG_HANDLER"], end=L.FUNCTIONS["IE_DIALOG_HANDLER"])
+    assert w.pop_up(55) == [55]
+    assert "  Effect: Ann: Happiness 40 -> 55\n" in find(w, "Random Event 1")
+
+
+def test_a_career_an_event_changed_is_a_career_changed_record_naming_the_event(built):
+    w = house(built)
+    w.physiology()                                            # the careers as they are
+    assert w.pop_up(65) == [65]                               # Professional Career Training: Bob's next level
+    assert "career:" not in find(w, "Random Event 1"), "the career is its own record"
+    assert find(w, "Career changed 1") == body(
+        STAMP + "Career changed 1", "  Name: Bob", "  Age: 27", "  Sex: Male", "  Head: 7", "  Body: 8",
+        "  Old career: Soup Taster, Beginner", "  New career: Soup Taster, Novice",
+        "  How: Popup Event: Professional Career Training", "  Generation: 1")
+
+
+def test_a_career_the_game_changed_is_one_record_after_the_physiology_pass(built):
+    w = family(built)
+    w.set_career(1, 5, 2)
+    w.physiology()                                            # first seen: nothing written
+    assert not [h for h in w.headings() if "Career" in h]
+    w.physiology()
+    assert not [h for h in w.headings() if "Career" in h], "nothing changed: nothing written"
+    w.set_career(1, 5, 3)
+    w.physiology()
+    w.physiology()
+    assert find(w, "Career changed 1") == body(
+        STAMP + "Career changed 1", "  Name: Bob", "  Age: 27", "  Sex: Male", "  Head: 7", "  Body: 8",
+        "  Old career: Soup Taster, Apprentice", "  New career: Soup Taster, Licensed", "  Generation: 1")
+    assert sum("Career changed" in h for h in w.headings()) == 1
+
+
+def test_a_career_is_not_logged_when_a_save_is_loaded(built):
+    w = family(built)
+    w.physiology()
+    w.set_career(1, 9, 4)
+    w.load()                                                  # what the save holds is where the careers start
+    w.physiology()
+    assert not [h for h in w.headings() if "Career" in h]
+
+
+# ------------------------------------------------------------------ vf1fun's own records
+ANN_VALUES = [26 * 20, 90, 50, 60, 70]
+
+
+def test_values_changed_lists_only_what_changed(built):
+    w = family(built)
+    w.values(0, "Set exact values", ANN_VALUES, [30 * 20 + 7, 90, 80, 60, 20])
+    assert find(w, "Values changed 1") == body(
+        STAMP + "Values changed 1", "  Name: Ann", "  Age: 26 -> 30", "  Happiness: 50 -> 80", "  Fed: 70 -> 20",
+        "  How: Set exact values", "  Generation: 1")
+    w.values(0, "Set exact values", ANN_VALUES, list(ANN_VALUES))
+    w.values(0, "Set exact values", ANN_VALUES, [26 * 20 + 19] + ANN_VALUES[1:])     # the same age in years
+    assert sum("Values changed" in h for h in w.headings()) == 1, "nothing changed: nothing written"
+
+
+def test_a_paid_service_has_its_price_and_the_career_it_changed(built):
+    w = family(built)
+    w.physiology()                                            # the careers as they are
+    w.set_career(1, 5, 4)                                     # Advanced Career Training
+    w.values(1, "Advanced Career Training", ANN_VALUES, ANN_VALUES, "Cost: $750\n")
+    assert find(w, "Values changed 1") == body(
+        STAMP + "Values changed 1", "  Name: Bob", "  Old career: Soup Taster, Beginner",
+        "  New career: Soup Taster, Practiced", "  Cost: $750", "  How: Advanced Career Training", "  Generation: 1")
+    w.physiology()
+    assert not [h for h in w.headings() if "Career changed" in h], "the career is on the service's record only"
+
+
+def test_a_health_of_zero_set_by_the_patcher_says_how_on_the_death(built):
+    w = family(built)
+    w.set_values(0, health=0)
+    w.values(0, "Set exact values", ANN_VALUES, [ANN_VALUES[0], 0] + ANN_VALUES[2:])
+    w.die(0, cause=2)
+    assert "  Health: 90 -> 0\n" in find(w, "Values changed 1")
+    assert "  Cause of death: Old age\n  How: Set exact values\n" in find(w, "Death 1")
+    w.set_villager(5, "Ola", 1, years=18)
+    w.die(5, cause=2)
+    assert "How:" not in find(w, "Death 2"), "only the death the patcher set"
+
+
+def test_a_cheat_is_one_record_with_what_it_changed(built):
+    w = family(built)
+    w.cheat(-1, "Money and Food Cheats", "Money: $1000 -> $11000\nFood: 0 -> 100\n")
+    assert find(w, "Cheat 1") == body(STAMP + "Cheat 1", "  Cheat: Money and Food Cheats", "  Money: $1000 -> $11000",
+                                      "  Food: 0 -> 100", "  Generation: 1")
+    w.cheat(-1, "Flea Market", "")
+    w.cheat(-1, "Flea Market", None)
+    assert sum("Cheat" in h for h in w.headings()) == 1, "nothing changed: nothing written"
+    w.cheat(1, "Change Appearance", "Bought: Cola for $5\n")
+    assert find(w, "Cheat 2") == body(STAMP + "Cheat 2", "  Name: Bob", "  Cheat: Change Appearance",
+                                      "  Bought: Cola for $5", "  Generation: 1")
+
+
+def test_time_warp_and_a_patcher_achievement(built):
+    w = family(built)
+    w.time_warp(5000)
+    assert find(w, "Time Warp 1") == body(STAMP + "Time Warp 1", "  Cost: $5000", "  Age units added: 61 (3 years)",
+                                          "  Generation: 1")
+    w.patcher_record("Achievement unlocked", -1, "Patcher achievement: Big Family\n")
+    assert find(w, "Achievement unlocked 1") == body(STAMP + "Achievement unlocked 1",
+                                                     "  Patcher achievement: Big Family", "  Generation: 1")
+
+
+def test_a_patcher_event_has_its_person_choices_effects_and_cost(built):
+    w = family(built)
+    w.random_event_ex(2, "A Day at the Fair", "A, then B", 1, "Bob is happier. (+10 happiness)\n(no effect)\n", 200)
+    assert find(w, "Random Event 1") == body(
+        STAMP + "Random Event 1", "  Custom Event: A Day at the Fair", "  Family member: Bob", "  Choice: A, then B",
+        "  Effect: Bob is happier. (+10 happiness)", "  Effect: (no effect)", "  Cost: $200", "  Generation: 1")
+    cafe = "Café Letter".encode("utf-8").decode("latin-1")    # the log is UTF-8 (the test reads it byte for byte)
+    w.random_event_ex(1, "Café Letter", None, -1, None, -1)
+    assert find(w, "Random Event 2") == body(STAMP + "Random Event 2", f"  Email Event: {cafe}", "  Generation: 1")
+    w.event(9, -1, 2000)                                      # Pick an Event names the newest event
+    assert f"  Email Event: {cafe}\n" in find(w, "Pick an Event 1")
+
+
+def test_a_patcher_events_career_change_names_the_event(built):
+    w = family(built)
+    w.physiology()
+    w.set_career(0, 9, 0)
+    w.random_event_ex(0, "The Job Fair", "B", 0, "Ann found a new career.\n", -1)
+    assert find(w, "Career changed 1").endswith("  How: The Job Fair\n  Generation: 1")
+
+
+def test_force_successful_pregnancy_says_how_on_that_conception_only(built):
+    w = family(built)
+    w.conception_how("Force Successful Pregnancy")
+    w.conceive(rolls=[99, 99], names=["Cid"])
+    assert find(w, "Conception 1").endswith("  Babies Nursing: 1\n  How: Force Successful Pregnancy\n  Generation: 1")
+    w.physiology()
+    w.conceive(rolls=[99, 99], names=["Dee"])
+    assert "How:" not in find(w, "Conception 2")
+
+
+def test_the_father_and_the_parents_are_read_back_for_the_other_companions(built):
+    w = family(built)
+    assert w.conception_father(0) == -1, "no conception yet"
+    w.conceive(rolls=[99, 99], names=["Cid"])
+    assert w.conception_father(0) == 1 and w.conception_father(1) == -1
+    w.physiology()
+    cid = w.spawned[0]
+    assert w.is_parent_of(cid, 0) == 1 and w.is_parent_of(cid, 1) == 1
+    assert w.is_parent_of(0, cid) == 0 and w.is_parent_of(1, 0) == 0 and w.is_parent_of(cid, cid) == 0
+    w.e.w32(w.villager(1) + L.VILLAGER_HEAD, 9)               # not him any more (Change Appearance or a new man)
+    assert w.conception_father(0) == -1
+    w.set_villager(6, "Max", 0, years=7, career=-1)
+    w.event(3, 6, 0, 1)                                       # Spawn Child: an Arrived record names the parents
+    assert w.is_parent_of(6, 0) == 1
+
+
+def test_a_first_skin_tone_is_an_appearance_changed_record(built):
+    w = family(built)
+    w.event(10, 1, 0, 4)
+    assert find(w, "Appearance changed 1") == body(
+        STAMP + "Appearance changed 1", "  Name: Bob", "  Age: 27", "  Sex: Male", "  Head: 7", "  Body: 8",
+        "  Old skin tone: (none)", "  New skin tone: Light olive", "  How: First seen", "  Generation: 1")
+
+
+def test_vf1fun_tells_the_log_what_each_player_action_changed():
+    fun = ROOT / "native" / "vf1fun"
+    src = {p.name: p.read_text(encoding="utf-8") for p in fun.glob("*.inc")}
+    src["vf1fun.cpp"] = (fun / "vf1fun.cpp").read_text(encoding="utf-8")
+    calls = {
+        "vf1fun.cpp": ('LogCheat(-1, LOG_EN(L"Money and Food Cheats"), lines);', 'LOG_EN("Change Appearance")',
+                       'LOG_EN(L"Set Age to 18")', 'LogCheat(-1, LOG_EN(L"Flea Market"), lines);',
+                       '"VF1Logs_ValuesEx"', '"VF1Logs_Cheat"', '"VF1Logs_TimeWarp"', '"VF1Logs_Record"',
+                       '"VF1Logs_ConceptionHow"', '"VF1Logs_AppearanceChanged"'),
+        "story_page.inc": ('LogValues(who, LOG_EN(L"Set exact values"), before);',),
+        "services.inc": ("LogsTimeWarp(price, 61);", "LogValues(who, LOG_EN(kServices[item].name), before, cost);"),
+        "pages.inc": ('LOG_EN(L"Store, Achievement and Collection Cheats")', 'LOG_EN(L"House and Yard")',
+                      'LOG_EN(L"Special Upgrades")'),
+        "owned_upgrades.inc": ('LogCheat(-1, LOG_EN(L"Owned Upgrades"), log);',),
+        "patcher_achievements.inc": ('LogsRecord(LOG_EN(L"Achievement unlocked"), -1, lines);',),
+        "family.inc": ('LogsConceptionHow(LOG_EN(L"Force Successful Pregnancy"));',),
+        "appearance_page.inc": ('LogLook(who, oldHead, oldBody, LOG_EN("Change Appearance"));',),
+        "looks_page.inc": ('LOG_EN("Gender presentation on")',),
+        "custom_events.inc": ('"VF1Logs_RandomEventEx"', "CeLogEvent(CE_LOG_CUSTOM, ev.title, person, cost);"),
+        "more_events.inc": ('"VF1Logs_IsParentOf"',),
+    }
+    for name, wanted in calls.items():
+        for call in wanted:
+            assert call in src[name], (name, call)
+    # the set values are read before they are written, so the record has the old and the new
+    story = src["story_page.inc"]
+    assert story.index("LogSnapOf(") < story.index('LogValues(who, LOG_EN(L"Set exact values")')
+    # Force Successful Pregnancy is said just before the game's own Impregnate runs (the log writes the Conception
+    # record after that call returns, so either companion may be the outer one)
+    fam = src["family.inc"]
+    said = fam.index('LogsConceptionHow(LOG_EN(L"Force Successful Pregnancy"))')
+    assert said < fam.index("bool ok = Impregnate(v, one, father, head, body, flag);", said)
+    skin = (ROOT / "native" / "vf1skin" / "vf1skin.cpp").read_text(encoding="utf-8")
+    last = (ROOT / "native" / "vf1last" / "vf1last.cpp").read_text(encoding="utf-8")
+    assert '"VF1Logs_ConceptionFather"' in skin and '"VF1Logs_ConceptionFather"' in last
+    assert "VF1Logs_Event" in skin
+
+
 # ------------------------------------------------------------------ chaining with the other companions
 def test_chains_over_another_companions_entry_jmp_and_vtable(built):
     """vf1kids.dll hooks StartNextGeneration at its entry with a 5-byte jmp; vf1fun.dll replaces the Load vtable

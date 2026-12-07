@@ -350,6 +350,18 @@ static void RefreshCheats(HWND dlg) {
     SetDlgItemTextW(dlg, ID_FOOD_NOW, s);
 }
 
+// The Family History log (vf1logs.dll; its loader is below): what this DLL's own windows change, one record for each
+// thing the player does, after it is done, in English. Every one does nothing when the log is not installed.
+// LOG_EN marks the log's own words: never shown, never translated (the Family Tree Maker reads the log in English).
+#define LOG_EN(s) s
+struct LogSnap { int v[5]; int likes[3], dislikes[3]; };   // age (units), health, happiness, energy, fed; the lists
+static LogSnap LogSnapOf(int i);
+static void LogValues(int who, const wchar_t *how, const LogSnap &before, const wchar_t *more = 0);
+static void LogCheat(int who, const wchar_t *what, const wchar_t *detail);
+static void LogLook(int who, int oldHead, int oldBody, const char *how);
+static void LogChangeLine(wchar_t *out, int cap, const wchar_t *format, long long before, long long now);
+static bool LogOn();
+
 // ---- settings.ini beside this DLL (the game does not save these)
 static wchar_t SettingsPath[MAX_PATH];
 
@@ -394,6 +406,8 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         return TRUE;
     case WM_COMMAND: {
         int id = LOWORD(wp);
+        long long moneyBefore = (long long)CurrentMoney(), foodBefore = *Food;
+        double rateBefore = gInterestPercent;
         float add = id == ID_ADD100 ? 100.f : id == ID_ADD10K ? 10000.f : 0.f;
         if ((id == ID_MONEY0 && !Confirm(dlg, TR_N(L"Set your money to $0?"))) ||
             (id == ID_FOOD0 && !Confirm(dlg, TR_N(L"Set your food to 0?"))))
@@ -440,6 +454,18 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             if (capped) Message(dlg, TR_N(L"Your food was set to the maximum, 2,147,483,647 (capped at the maximum)."));
         } else if (id == IDCANCEL || id == IDOK) {
             EndDialog(dlg, 0);
+        }
+        if (LogOn()) {      // the Family History log: what the button changed
+            wchar_t lines[400];
+            lines[0] = 0;
+            LogChangeLine(lines, 400, LOG_EN(L"Money: $%lld -> $%lld\n"), moneyBefore, (long long)CurrentMoney());
+            LogChangeLine(lines, 400, LOG_EN(L"Food: %lld -> %lld\n"), foodBefore, *Food);
+            if (gInterestPercent != rateBefore) {
+                wchar_t line[96];
+                swprintf(line, 96, LOG_EN(L"Interest rate: %.1f%% -> %.1f%%\n"), rateBefore, (double)gInterestPercent);
+                wcscat_s(lines, 400, line);
+            }
+            LogCheat(-1, LOG_EN(L"Money and Food Cheats"), lines);
         }
         return TRUE;
     }
@@ -576,6 +602,25 @@ static void ApplyVillagerCheat(int i, int id) {
     if (id == ID_VC_HAPPY || id == ID_VC_ALL) *Stat(i, STAT_HAPPINESS) = 100;
     if (id == ID_VC_ENERGY || id == ID_VC_ALL) *Stat(i, STAT_ENERGY) = 100;
     if (id == ID_VC_FED || id == ID_VC_ALL) *Stat(i, STAT_HUNGER) = 1;  // fully fed (SetHunger's minimum)
+}
+
+// Any symptom or infection CureVillager clears (the Family History log says the illnesses were cured).
+static bool Ill(int i) {
+    const unsigned char *state = Villager(i) + 0x2AD4;
+    for (int s = 0; s < 7; ++s) if (state[0x5C + s]) return true;
+    return state[0x80] || state[0x81];
+}
+
+// The Villager Cheats button, as the Family History log's "How" says it (English, as the log is).
+static const wchar_t *VillagerCheatHow(int id) {
+    switch (id) {
+    case ID_VC_HEALTH: return LOG_EN(L"Max health");
+    case ID_VC_CURE: return LOG_EN(L"Cure illnesses");
+    case ID_VC_HAPPY: return LOG_EN(L"Max happiness");
+    case ID_VC_ENERGY: return LOG_EN(L"Max energy");
+    case ID_VC_FED: return LOG_EN(L"Fill up (Fed)");
+    }
+    return LOG_EN(L"All of these (max health, cure illnesses, max happiness, energy and fed)");
 }
 
 static void FillVillagerList(HWND dlg) {
@@ -716,6 +761,7 @@ static INT_PTR CALLBACK VillagerCheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM
                 *Body(i) = id == ID_VC_LOOKS ? body : GetRandom(AppearanceRows);
                 SyncTreeLook(i);
                 LastNamesLook(i, oldHead, oldBody);
+                LogLook(i, oldHead, oldBody, id == ID_VC_LOOKS ? LOG_EN("Change Appearance") : LOG_EN("Change Appearance (random look)"));
             }
             FillVillagerList(dlg);
             if (sel > 0) SendMessageW(list, LB_SETCURSEL, sel, 0);
@@ -732,8 +778,10 @@ static INT_PTR CALLBACK VillagerCheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM
             for (int i = 0; i < VillagerSlots; ++i) {
                 if (!VillagerPresent(i) || (who >= 0 && who != i))
                     continue;
+                LogSnap before = LogSnapOf(i);
                 const wchar_t *reason = ApplyVillagerUpgrade(id, i);
                 if (reason) why = reason; else ++done;
+                if (!reason) LogValues(i, id == ID_VC_AGE18 ? LOG_EN(L"Set Age to 18") : LOG_EN(L"Add Running Like"), before);
             }
             if (!done && why) Message(dlg, why);
             FillVillagerList(dlg);
@@ -742,9 +790,13 @@ static INT_PTR CALLBACK VillagerCheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM
             HWND list = GetDlgItem(dlg, ID_VC_LIST);
             int sel = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
             int who = sel < 0 ? -1 : (int)SendMessageW(list, LB_GETITEMDATA, sel, 0);
-            for (int i = 0; i < VillagerSlots; ++i)
-                if (VillagerPresent(i) && (who < 0 || who == i))
-                    ApplyVillagerCheat(i, id);
+            for (int i = 0; i < VillagerSlots; ++i) {
+                if (!VillagerPresent(i) || (who >= 0 && who != i)) continue;
+                LogSnap before = LogSnapOf(i);
+                bool sick = (id == ID_VC_CURE || id == ID_VC_ALL) && Ill(i);
+                ApplyVillagerCheat(i, id);
+                LogValues(i, VillagerCheatHow(id), before, sick ? LOG_EN(L"Illnesses: cured\n") : 0);
+            }
             FillVillagerList(dlg);
             if (sel > 0) SendMessageW(list, LB_SETCURSEL, sel, 0);
         } else if (id == IDOK || id == IDCANCEL) {
@@ -832,10 +884,21 @@ static void BuyItem(HWND dlg, bool free) {
         Message(dlg, TR_N(L"Your item tray is full. Use or sell something first."));
         return;
     }
+    long long moneyBefore = (long long)CurrentMoney();
     if (!free) {
         MoneyAdjust(Money, (float)-price, false);
         swprintf(text, 200, TR(L"Purchased: %ls."), itemName ? GameTextW(itemName) : TR(L"item"));
         Message(dlg, text);
+    }
+    if (LogOn()) {     // the Family History log, in English (the game's own English name of the item)
+        const char *english = GameEnglish(Item(id)->shortDesc);
+        if (!english) english = itemName;
+        wchar_t lines[400], name[160];
+        swprintf(name, 160, LOG_EN(L"%ls"), english ? GameTextW(english, 120) : LOG_EN(L"(an item)"));
+        if (free) swprintf(lines, 400, LOG_EN(L"Got for free: %ls\n"), name);
+        else swprintf(lines, 400, LOG_EN(L"Bought: %ls for $%d\n"), name, price);
+        LogChangeLine(lines, 400, LOG_EN(L"Money: $%lld -> $%lld\n"), moneyBefore, (long long)CurrentMoney());
+        LogCheat(-1, LOG_EN(L"Flea Market"), lines);
     }
     RefreshFleaMoney(dlg);
 }
@@ -1378,6 +1441,102 @@ static void LogFamilyEvent(int kind, int who, int parentA = -1, int parentB = -1
     if (LogsEvent) LogsEvent(kind, who, parentA, parentB);
 }
 
+// The log's records of this DLL's own changes (vf1logs.cpp: Values changed, Cheat, Time Warp, Appearance changed,
+// Conception's How, and a record of any other kind).
+typedef void (__cdecl *LogsValuesFn)(int who, const wchar_t *how, const int *oldv, const int *newv, const wchar_t *more);
+typedef void (__cdecl *LogsCheatFn)(int who, const wchar_t *what, const wchar_t *detail);
+typedef void (__cdecl *LogsTimeWarpFn)(int cost, int units);
+typedef void (__cdecl *LogsRecordFn)(const wchar_t *kind, int who, const wchar_t *lines);
+typedef void (__cdecl *LogsLookFn)(int who, int oldHead, int oldBody, int newHead, int newBody, int oldSex, int newSex,
+                                   const char *how);
+typedef void (__cdecl *LogsHowFn)(const wchar_t *how);
+static LogsValuesFn LogsValues;
+static LogsCheatFn LogsCheat;
+static LogsTimeWarpFn LogsTimeWarp;
+static LogsRecordFn LogsRecord;
+static LogsLookFn LogsLook;
+static LogsHowFn LogsConceptionHow;
+
+static bool LogOn() { return LogsEvent != 0; }
+
+static const char *LikeNames();      // villager_upgrades.inc: the likes and dislikes lists, in English
+static const char *DislikeNames();
+static bool NameAt(const char *list, int index, char *out, int cap);
+
+static LogSnap LogSnapOf(int i) {
+    LogSnap s;
+    s.v[0] = *(int *)(Villager(i) + 0x2A34);
+    s.v[1] = *Stat(i, STAT_HEALTH);
+    s.v[2] = *Stat(i, STAT_HAPPINESS);
+    s.v[3] = *Stat(i, STAT_ENERGY);
+    s.v[4] = Fed(i);
+    for (int k = 0; k < 3; ++k) {
+        s.likes[k] = ((int *)(Villager(i) + 0x13620))[k];
+        s.dislikes[k] = ((int *)(Villager(i) + 0x1362C))[k];
+    }
+    return s;
+}
+
+// "running, dancing" (the game's English names), or "(none)".
+static void LogListText(wchar_t *out, int cap, const int *list, const char *names) {
+    out[0] = 0;
+    for (int k = 0; k < 3; ++k) {
+        char name[48];
+        if (list[k] < 0 || !NameAt(names, list[k], name, sizeof name)) continue;
+        wchar_t w[48];
+        int n = 0;
+        for (; name[n] && n < 47; ++n) w[n] = (wchar_t)(unsigned char)name[n];
+        w[n] = 0;
+        if (out[0]) wcscat_s(out, cap, LOG_EN(L", "));
+        wcscat_s(out, cap, w);
+    }
+    if (!out[0]) wcscpy_s(out, cap, LOG_EN(L"(none)"));
+}
+
+static void LogListChange(wchar_t *out, int cap, const wchar_t *label, const int *before, const int *now,
+                          const char *names) {
+    if (before[0] == now[0] && before[1] == now[1] && before[2] == now[2]) return;
+    wchar_t a[200], b[200], line[460];
+    LogListText(a, 200, before, names);
+    LogListText(b, 200, now, names);
+    swprintf(line, 460, LOG_EN(L"%ls: %ls -> %ls\n"), label, a, b);
+    wcscat_s(out, cap, line);
+}
+
+// A family member's values, likes and dislikes now against `before` ("Values changed"; nothing when nothing changed),
+// with `more` lines ("Cost: $1750") and how it was done.
+static void LogValues(int who, const wchar_t *how, const LogSnap &before, const wchar_t *more) {
+    if (!LogsValues || who < 0 || who >= VillagerSlots) return;
+    LogSnap now = LogSnapOf(who);
+    wchar_t extra[1200];
+    extra[0] = 0;
+    LogListChange(extra, 1200, LOG_EN(L"Likes"), before.likes, now.likes, LikeNames());
+    LogListChange(extra, 1200, LOG_EN(L"Dislikes"), before.dislikes, now.dislikes, DislikeNames());
+    if (more) wcscat_s(extra, 1200, more);
+    LogsValues(who, how, before.v, now.v, extra);
+}
+
+static void LogCheat(int who, const wchar_t *what, const wchar_t *detail) {
+    if (LogsCheat && detail && detail[0]) LogsCheat(who, what, detail);
+}
+
+// Change Appearance's new head or body ("Appearance changed"), when either changed.
+static void LogLook(int who, int oldHead, int oldBody, const char *how) {
+    if (!LogsLook || who < 0 || who >= VillagerSlots) return;
+    int head = *(int *)(Villager(who) + 0x2A60), body = *(int *)(Villager(who) + 0x2A64);
+    if (head == oldHead && body == oldBody) return;
+    int sex = *(int *)(Villager(who) + 0x2A38);
+    LogsLook(who, oldHead, oldBody, head, body, sex, sex, how);
+}
+
+// "Money: $100 -> $10100" (and the same for food and the rest) when it changed, onto `out`.
+static void LogChangeLine(wchar_t *out, int cap, const wchar_t *format, long long before, long long now) {
+    if (before == now) return;
+    wchar_t line[160];
+    swprintf(line, 160, format, before, now);
+    wcscat_s(out, cap, line);
+}
+
 static void LoadLogsCompanion() {
     wchar_t path[MAX_PATH];
     InitSettingsPath();
@@ -1391,6 +1550,12 @@ static void LoadLogsCompanion() {
     StartupFn startup = (StartupFn)GetProcAddress(logs, "VF1Logs_Startup");
     if (!startup || !startup()) return;   // not installed: no log, the game is unchanged
     LogsEvent = (LogsEventFn)GetProcAddress(logs, "VF1Logs_Event");
+    LogsValues = (LogsValuesFn)GetProcAddress(logs, "VF1Logs_ValuesEx");
+    LogsCheat = (LogsCheatFn)GetProcAddress(logs, "VF1Logs_Cheat");
+    LogsTimeWarp = (LogsTimeWarpFn)GetProcAddress(logs, "VF1Logs_TimeWarp");
+    LogsRecord = (LogsRecordFn)GetProcAddress(logs, "VF1Logs_Record");
+    LogsLook = (LogsLookFn)GetProcAddress(logs, "VF1Logs_AppearanceChanged");
+    LogsConceptionHow = (LogsHowFn)GetProcAddress(logs, "VF1Logs_ConceptionHow");
 }
 
 // ---------------------------------------------------------------- Family Members Have Last Names

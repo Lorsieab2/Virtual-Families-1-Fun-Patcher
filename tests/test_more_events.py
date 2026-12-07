@@ -199,7 +199,7 @@ def test_the_mixers_join_the_roll_pick_an_event_the_log_and_the_filters():
     assert "if (MeIsMixer(k)) return MxPickPerson(k - ME_COUNT);" in _body(src, "static int MePickPerson(")
     assert "if (MeIsMixer(k)) return MxPlay(k - ME_COUNT, person, scene);" in _body(src, "static bool MePlay(")
     play = _body(src, "static bool MxPlay(int m, int person, void *scene) {")
-    assert "if (shown) MeLog(gMixers[m].kind, gMixers[m].title, choice);" in play
+    assert "if (shown) MeLog(gMixers[m].kind, gMixers[m].title, choice, person);" in play
     assert "Tr(MeTitle(k))" in _body(src, "static void MeLabel(")
     # every draw is this DLL's own random numbers
     mixers = src[src.index("// ---- More Events 2's mixers"):src.index("static bool MxPlay(int m, int person, void *scene) {")]

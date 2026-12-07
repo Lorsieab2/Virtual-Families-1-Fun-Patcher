@@ -140,7 +140,13 @@ static void PresentationClicked(HWND dlg) {
     LooksSlot2Fn set = (LooksSlot2Fn)LooksProc(kGenderDll, "VF1Gender_SetPresentation");
     if (who < 0 || !set) return;
     int on = IsDlgButtonChecked(dlg, ID_VC_PRESENT) == BST_CHECKED ? 1 : 0;
-    if (set(who, on) == 0) LooksRefused(dlg, TR(L"Gender presentation"));
+    LooksSlotFn now = (LooksSlotFn)LooksProc(kGenderDll, "VF1Gender_Presentation");
+    int before = now ? now(who) : -1;
+    if (set(who, on) == 0) { LooksRefused(dlg, TR(L"Gender presentation")); return; }
+    // the Family History log ("Appearance changed"): the look drawn changed, the head, body and sex kept are the same
+    int sex = 0, head = 0, body = 0;
+    if (LogsLook && before >= 0 && before != on && LooksNow(who, &sex, &head, &body))
+        LogsLook(who, head, body, head, body, sex, sex, on ? LOG_EN("Gender presentation on") : LOG_EN("Gender presentation off"));
 }
 
 static void ResetClicked(HWND dlg) {

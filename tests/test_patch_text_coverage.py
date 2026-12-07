@@ -227,9 +227,12 @@ def test_the_dialog_templates_hold_every_text_at_its_room():
 def test_tables_and_captions_are_translated_where_they_are_shown():
     pages, services, achievements, labels = (source(n) for n in ("pages.inc", "services.inc",
                                                                  "patcher_achievements.inc", "labels.inc"))
-    assert not re.search(r"(?<!Tr\()\bp\.name\b", pages.split("static void FillPurchases")[1])
+    shown = "\n".join(line for line in pages.split("static void FillPurchases")[1].splitlines()
+                      if "LOG_EN(" not in line)        # the Family History log is English (vf1logs.dll)
+    assert not re.search(r"(?<!Tr\()\bp\.name\b", shown)
     assert not re.search(r"(?<!Tr\()kPurchases\[sel\]\.what", pages)
-    assert not re.search(r"(?<!Tr\()kServices\[\w+\]\.(name|what)", services)
+    assert not re.search(r"(?<!Tr\()kServices\[\w+\]\.(name|what)",
+                         "\n".join(line for line in services.splitlines() if "LOG_EN(" not in line))
     assert "Tr(kAchievements[i].name), Tr(kAchievements[i].how)" in achievements
     assert "src = TrA(c.v[0], 39)" in labels and "src = TrA(c.v[r - 1], 39)" in labels
     for lit in pt.literals("vf1fun"):

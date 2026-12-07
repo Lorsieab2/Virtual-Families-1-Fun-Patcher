@@ -152,6 +152,8 @@ static bool __fastcall ChanceWrapper(void *state, void *, int a, int b, int c) {
 }
 // 0x48EBB2: the same step's Impregnate call.
 static bool __fastcall ImpregnateWrapper(void *v, void *, int one, const char *father, int head, int body, int flag) {
+    // the Family History log's Conception record says the cheat made it (vf1logs.dll forgets it after this call)
+    if (LogsConceptionHow && ForceArmed()) LogsConceptionHow(LOG_EN(L"Force Successful Pregnancy"));
     bool ok = Impregnate(v, one, father, head, body, flag);
     if (ok) gVillage.armed = 0;
     return ok;
