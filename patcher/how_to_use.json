@@ -11,8 +11,7 @@
         "The Bank no longer closes the game for a family with almost no money ($0.42 or less) whose members earn no pay.",
         "A maximized or full screen game no longer freezes its picture after you alt-tab away and back. In full screen, or in a window bigger than the game, the mouse clicks exactly where the pointer is.",
         "A collectible picked up by a second family member no longer makes another one of the same kind vanish from elsewhere in the yard.",
-        "Nothing to click: tick it, patch, and play as usual.",
-        "On by default."
+        "Nothing to click: tick it, patch, and play as usual. On by default."
       ]
     },
     {

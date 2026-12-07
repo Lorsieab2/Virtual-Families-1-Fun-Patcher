@@ -603,6 +603,8 @@ changed runs in the image) and each was matched to the page; Up to 28 Children w
 | Older Villager Mortality Curve (on) | the birthday roll (section 4) | `t_oldage2.py`, `t_oldage3.py`, `t_getrandom.py` | VERIFIED-E |
 | Allow Older Pregnancies (on) | conception with a parent 50+, no failed-try wait at 50+, Next Generation at 60 (sections 6, 10) | `t_preg.py`, `t_family.py` | VERIFIED-E |
 | Private Adult Romantic Time (on) | no failed-try wait for a couple that cannot conceive (section 6) | `t_family.py` | VERIFIED-E |
+| Fix Vanilla Game Bugs (on): exact pickups | a pickup removes only the item it was dropped on, Carry's reach 0x384 (section 15) | `test_collectible_pickups.py` | VERIFIED-E |
+| All Children Collect Together (off) | every other child at home gets one copy of a dropped child's yard collectible, then walks over for show (section 15) | `test_collectible_pickups.py` | VERIFIED-E |
 | Up to 28 Children (off, experimental) | 28 child places (sections 6, 10) | `t_kids.py`, `t_kids2.py` | VERIFIED-E |
 | Roll the Dice (on) | $500 pop-up event, refunded when none (section 11) | `t_dice.py` | VERIFIED-C |
 
