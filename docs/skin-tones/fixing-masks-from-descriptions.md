@@ -297,6 +297,11 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
   line's ends in; then a toned piece apart from the cell's biggest one with at least half of the pixels around it
   hair is hair.
   `tests/test_skin_mask_rules.py::test_the_description_tools_hair_leftovers_take_a_curls_line_and_a_fringe_speck_but_never_the_face`.
+- **Ears** (big heads; the full audit, 2026-12-06: big head 5,1 had both ears cream): an untoned piece of skin color
+  (within OKLab 0.2 of the inner skin, no more than 0.30 darker, on the skin's hue and no richer than 1.5 times its
+  chroma) of at most 80 pixels that touches the face, has at least 70% of the pixels around it the face or the
+  background, sits in the top 75% of the face and holds no hair and no eye, brow or lip is an ear and is skin.
+  `tests/test_skin_mask_rules.py::test_the_description_tools_ears_tone_an_ear_beside_the_face_but_never_hair`.
 - **Hair is never skin** (tan, straw, blond and grey included): a toned head pixel where under 12% of the other heads
   are skin is the hair's when its colour is nearer the head's untoned hair than its face (both palettes are that
   head's own, over all its turns; the hair's is taken 3 px or more from the skin, so a thin untoned forehead strip

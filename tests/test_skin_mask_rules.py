@@ -174,6 +174,20 @@ def test_the_description_tools_hair_leftovers_take_a_curls_line_and_a_fringe_spe
     assert not D.hair_leftovers(skin, np.zeros(hair.shape, bool)).any()
 
 
+def test_the_description_tools_ears_tone_an_ear_beside_the_face_but_never_hair():
+    """The full audit (2026-12-06: VF1 big head 5,1 had both ears cream): a small piece of skin colour beside the face,
+    between it and the background, is an ear and is skin.  The same piece is never toned when it is hair."""
+    import skin_masks_from_descriptions as D
+    cell, face = _head()
+    ear = (225, 178, 140, 255)
+    cell[30:36, 7:10] = ear                                      # an ear on the face's left edge
+    mask = face & _is(cell, SKIN)
+    add = D.ears(cell, mask, mask, np.zeros(mask.shape, bool))
+    assert add[_is(cell, ear)].all()                             # the ear is skin
+    assert not (add & ~_is(cell, ear)).any()                     # and nothing else is added
+    assert not D.ears(cell, mask, mask, _is(cell, ear)).any()    # hair (HAIR PAIR) is never an ear
+
+
 def test_an_old_heads_grey_hair_is_never_skin_and_its_face_follows_the_young_head():
     young, face = _head()
     old = young.copy()

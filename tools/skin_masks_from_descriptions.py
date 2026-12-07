@@ -159,6 +159,9 @@ PAIR_IOU = 0.95         # ... where the young and old outlines overlap this much
 LEFT_HAIR = 4           # HAIR LEFTOVERS: a toned pixel with this many hair neighbours (of eight) ...
 LEFT_SKIN = 2           # ... and at most this many toned neighbours (a one-pixel line; a face's corner has 3) is hair ...
 LEFT_ROUNDS = 3         # ... taken this many times over, from a line's ends in
+EAR_MAX = 80            # EARS (big heads): an untoned piece of skin colour beside the face this big at most ...
+EAR_RING = 0.7          # ... with at least this share of the pixels around it the face or the background ...
+EAR_LOW = 0.75          # ... its middle in the top EAR_LOW of the face (a strand of hair under the chin never)
 FACE_HOLE_MAX = 40     # FACE_HOLES: an untoned piece of a face this small, enclosed, touching no feature, is skin
 SPECK_MAX = 3           # ... a toned speck is a piece of fewer pixels than this
 ISLAND_DE = 0.06        # CLOTH ISLANDS: an enclosed toned piece this close in colour to the cloth around it is cloth
@@ -1020,6 +1023,50 @@ def hair_leftovers(skin, hair):
     return out
 
 
+def ears(art, skin, ref, hair):
+    """THE OWNER: ears are skin (the full audit, 2026-12-06: VF1 big head 5,1 had both ears cream, VF2's old men 46,
+    48 their ear edges).  An ear is drawn beside the face, between the face and the background: one big-head cell's
+    untoned pieces of opaque pixels within EDGE_DE of its inner skin, no darker than FEATURE_DARK under it, with the
+    skin's chroma on its hue (FILL_HUE, no richer than FILL_RICH: a gold earring never) that touch the face, are at
+    most EAR_MAX pixels, hold no hair (`hair`, HAIR PAIR) and no eye, brow or lip, and have at least EAR_RING of the
+    pixels around them the face or the background (hair beside the face has hair around it), their middle in the top
+    EAR_LOW of the face (strands of hair under the chin are not ears)."""
+    none = np.zeros(skin.shape, bool)
+    alpha = art[..., 3]
+    op = alpha >= 128
+    solid = skin & op
+    if solid.sum() < 20:
+        return none
+    lab = oklab(art[..., :3])
+    L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
+    hue0, c0, _cm, l0 = skin_stats(lab, solid)
+    dark, lips, iris = head_features(art, (R.fill_holes(skin) | dilate(skin, 2)) & (alpha > 0), ref)
+    feats = dark | lips | iris | eye_whites(art, skin)
+    cand = (op & ~skin & ~hair & ~feats & (L >= l0 - FEATURE_DARK) & (C >= GROW_MIN_C) & (C <= FILL_RICH * c0)
+            & (np.abs(hue_off(lab, hue0)) <= FILL_HUE))
+    if not cand.any():
+        return none
+    inner = solid & ~dilate(~solid, 1)
+    refs = np.unique(np.round(lab[inner if inner.sum() >= 6 else solid], 3), axis=0)
+    ys, xs = np.nonzero(cand)
+    ds = np.min(np.linalg.norm(lab[ys, xs][:, None, :] - refs[None, :, :], axis=2), axis=1)
+    cand[ys[ds > EDGE_DE], xs[ds > EDGE_DE]] = False
+    out = none.copy()
+    lbl, n = components(cand)
+    touch = dilate(solid)
+    face_ys = np.nonzero(solid.any(1))[0]
+    ear_low = face_ys[0] + EAR_LOW * (face_ys[-1] - face_ys[0])      # ears are beside the face, never under the chin
+    for k in range(1, n + 1):
+        piece = lbl == k
+        if piece.sum() > EAR_MAX or not (piece & touch).any() or np.nonzero(piece)[0].mean() > ear_low:
+            continue
+        ring = dilate(piece) & ~piece
+        if ((ring & (skin | ~op)).sum()) >= EAR_RING * ring.sum():
+            out |= piece
+    if out.any():
+        # never a pixel the features check would call a brow, lip or iris once it is toned
+        out &= ~np.logical_or.reduce(head_features(art, skin | out, ref))
+    return out
 
 
 def limbs_and_holes(art, skin, never, bands, other_lab, ends=None, others=None):
@@ -1824,6 +1871,16 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
                 pair_hair[(base, r, c)] = h
     feats["hair of the young and old drawings taken out"] = n_pair
     feats["toned lines and specks left inside the hair taken out"] = n_left
+    # EARS on the big heads (ears; the full audit 2026-12-06)
+    n_ear = 0
+    for _sex, sheet, r, c, _others, sl in each_cell("head"):
+        if not sheet.startswith("bigheads"):
+            continue
+        h = pair_hair.get(("bigheads", r, c), np.zeros(new_skin[sheet][sl].shape, bool))
+        add = ears(sheets[sheet][0][sl], new_skin[sheet][sl], sheets[sheet][2][sl], h)
+        new_skin[sheet][sl] |= add
+        n_ear += int(add.sum())
+    feats["ear pixels toned"] = n_ear
     # eye whites are never toned, last of all (eye_whites), on every cell as the shipped masks have it.  The pale-cheek
     # test measures the skin's path on the cell's skin, and the patcher's own rules (R.apply_rules, run when the masks
     # are built) still take an old head's hair out, which moves that path a little; so each round looks at the skin
