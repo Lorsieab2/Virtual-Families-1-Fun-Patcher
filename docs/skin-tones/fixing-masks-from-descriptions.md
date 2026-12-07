@@ -284,6 +284,19 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
   young face. The final features check counts these blend pixels on their own ("big-head blend pixels toned on
   purpose") and still fails on any other toned brow, lash, pupil, lip or iris pixel.
   `tests/test_skin_mask_rules.py::test_the_description_tools_face_fill_tones_a_forehead_under_bangs_and_a_brows_blended_edge`.
+- **Hair pair** (the full audit, 2026-12-06: hair toned on the heads, blond and light brown hair as light as the
+  skin): every head sheet has a young drawing (00) and an old one (10) that are the same drawing, outline for outline,
+  and the old head's hair is gray. A pixel opaque in both that has no hue in one (chroma under 0.035) and a color in
+  the other (at least twice that) is hair that grayed, whatever its color, in pieces of at least 6 pixels; it is taken
+  out of both drawings. A man's old head also grows a gray beard and stubble, so on a man only the top 55% of the
+  head counts. The pair is used only where the outlines overlap at least 95%.
+  `tests/test_skin_mask_rules.py::test_the_description_tools_hair_pair_finds_blond_hair_that_greys_and_never_the_face_or_a_beard`.
+  HAIR LEFTOVERS, then, in both drawings: a curl's thin highlight that kept its hue in both stayed a toned line
+  through blond hair, and a lock's tips toned specks along a long fringe. A toned pixel with at least 4 of its 8
+  neighbors hair and at most 2 toned (a one-pixel line; a face's corner has 3) is hair, three times over from a
+  line's ends in; then a toned piece apart from the cell's biggest one with at least half of the pixels around it
+  hair is hair.
+  `tests/test_skin_mask_rules.py::test_the_description_tools_hair_leftovers_take_a_curls_line_and_a_fringe_speck_but_never_the_face`.
 - **Hair is never skin** (tan, straw, blond and grey included): a toned head pixel where under 12% of the other heads
   are skin is the hair's when its colour is nearer the head's untoned hair than its face (both palettes are that
   head's own, over all its turns; the hair's is taken 3 px or more from the skin, so a thin untoned forehead strip

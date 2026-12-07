@@ -153,6 +153,12 @@ FILL_HUE = 2 * GROW_HUE  # ... a blend on the skin's hue within this many degree
 FILL_RICH = 1.5         # ... and no richer than this times the skin's median chroma (orange or red hair never)
 FILL_BLEND = 0.5        # ... a blend at a feature's edge no darker than this under the skin's median
 FILL_STEP = 0.1         # ... a blend is this much darker than the skin, and its dark core this much darker again
+PAIR_MIN = 6            # HAIR PAIR: a piece of hair (grey in one of a head's young and old drawings) at least this big ...
+PAIR_MEN_TOP = 0.55     # ... and on a man's head only in this top share of the head (his old head grows a grey beard)
+PAIR_IOU = 0.95         # ... where the young and old outlines overlap this much (intersection over union)
+LEFT_HAIR = 4           # HAIR LEFTOVERS: a toned pixel with this many hair neighbours (of eight) ...
+LEFT_SKIN = 2           # ... and at most this many toned neighbours (a one-pixel line; a face's corner has 3) is hair ...
+LEFT_ROUNDS = 3         # ... taken this many times over, from a line's ends in
 FACE_HOLE_MAX = 40     # FACE_HOLES: an untoned piece of a face this small, enclosed, touching no feature, is skin
 SPECK_MAX = 3           # ... a toned speck is a piece of fewer pixels than this
 ISLAND_DE = 0.06        # CLOTH ISLANDS: an enclosed toned piece this close in colour to the cloth around it is cloth
@@ -947,6 +953,73 @@ def four(m):
     g[:, 1:] |= m[:, :-1]
     g[:, :-1] |= m[:, 1:]
     return g
+def hair_pair(young, old, man):
+    """THE OWNER: hair is never skin (blond, light-brown, ginger and light-grey hair included; the full audit,
+    2026-12-06, found whole long hair toned on VF2's big heads).  A head's young and old drawings (sheets 00 and 10,
+    same row and turn) are the same drawing, outline for outline, and the old head's hair is grey: a pixel opaque in
+    both that has no hue in one (chroma under GROW_MIN_C) and a colour in the other (at least twice that) is hair that
+    greyed, whatever its colour, in pieces of at least PAIR_MIN pixels.  Skin keeps its hue in both, and the eyes,
+    teeth and glasses are alike in both.  A man's old head also grows a grey beard and stubble over his young face, so
+    on a man only the top PAIR_MEN_TOP of the head counts.  The pair is used only where the two outlines match
+    (PAIR_IOU)."""
+    none = np.zeros(young.shape[:2], bool)
+    o0, o1 = young[..., 3] >= 128, old[..., 3] >= 128
+    union = (o0 | o1).sum()
+    if not union or (o0 & o1).sum() / union < PAIR_IOU:
+        return none
+    l0, l1 = oklab(young[..., :3]), oklab(old[..., :3])
+    c0, c1 = np.hypot(l0[..., 1], l0[..., 2]), np.hypot(l1[..., 1], l1[..., 2])
+    g = GROW_MIN_C
+    hair = o0 & o1 & (((c1 < g) & (c0 >= 2 * g)) | ((c0 < g) & (c1 >= 2 * g)))
+    if man:
+        ys = np.nonzero((o0 & o1).any(1))[0]
+        hair[ys[0] + int(PAIR_MEN_TOP * (ys[-1] - ys[0] + 1)):] = False
+    lbl, n = components(hair)
+    if n:
+        sizes = np.bincount(lbl.ravel(), minlength=n + 1)
+        sizes[0] = 0
+        hair = sizes[lbl] >= PAIR_MIN
+    return hair
+
+
+def hair_leftovers(skin, hair):
+    """What HAIR PAIR leaves inside the hair: a curl's thin highlight that kept its hue in both drawings stays a toned
+    line through the hair, and a lock's tips stay toned specks along the fringe.  A toned pixel with at least
+    LEFT_HAIR of its eight neighbours hair and at most LEFT_SKIN of them toned is hair (LEFT_ROUNDS times, so a line
+    goes from its ends in); then a toned piece apart from the cell's biggest toned piece with at least half of the
+    pixels around it hair is hair.  Returns the pixels taken out."""
+    out = np.zeros(skin.shape, bool)
+    if not hair.any() or not skin.any():
+        return out
+    s, h = skin.copy(), hair.copy()
+
+    def around(m):
+        p = np.pad(m, 1).astype(np.int8)
+        return sum(p[1 + dy:p.shape[0] - 1 + dy, 1 + dx:p.shape[1] - 1 + dx]
+                   for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx)
+
+    for _round in range(LEFT_ROUNDS):
+        drop = s & (around(h) >= LEFT_HAIR) & (around(s) <= LEFT_SKIN)
+        if not drop.any():
+            break
+        s &= ~drop
+        h |= drop
+        out |= drop
+    lbl, n = components(s)
+    if n > 1:
+        sizes = np.bincount(lbl.ravel(), minlength=n + 1)
+        sizes[0] = 0
+        big = int(sizes.argmax())
+        for k in range(1, n + 1):
+            if k == big:
+                continue
+            piece = lbl == k
+            ring = dilate(piece) & ~piece
+            if ring.any() and (ring & h).sum() * 2 >= ring.sum():
+                out |= piece
+    return out
+
+
 
 
 def limbs_and_holes(art, skin, never, bands, other_lab, ends=None, others=None):
@@ -1725,6 +1798,32 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
         filled[sheet][sl] |= add
         n_fill += int(add.sum())
     feats["big-head forehead, shade and blend pixels toned"] = n_fill
+    # HAIR PAIR (hair_pair; the full audit 2026-12-06): hair is found from the head's own young and old drawings and
+    # taken out of both, on every head sheet pair
+    n_pair = n_left = 0
+    pair_hair: dict = {}
+    for base in ("male_heads", "female_heads", "bigheads"):
+        young, old = base + "00", base + "10"
+        if young not in sheets or old not in sheets:
+            continue
+        cols, rows = LAYOUT[young][:2]
+        for r in range(rows):
+            for c in range(cols):
+                sl = cell(sheets[young][0], young, r, c)
+                man = base == "male_heads" or (base == "bigheads" and c < cols // 2)
+                h = hair_pair(sheets[young][0][sl], sheets[old][0][sl], man)
+                if not h.any():
+                    continue
+                for s in (young, old):
+                    n_pair += int((new_skin[s][sl] & h).sum())
+                    new_skin[s][sl] &= ~h
+                    left = hair_leftovers(new_skin[s][sl], h)
+                    n_left += int(left.sum())
+                    new_skin[s][sl] &= ~left
+                    h = h | left
+                pair_hair[(base, r, c)] = h
+    feats["hair of the young and old drawings taken out"] = n_pair
+    feats["toned lines and specks left inside the hair taken out"] = n_left
     # eye whites are never toned, last of all (eye_whites), on every cell as the shipped masks have it.  The pale-cheek
     # test measures the skin's path on the cell's skin, and the patcher's own rules (R.apply_rules, run when the masks
     # are built) still take an old head's hair out, which moves that path a little; so each round looks at the skin

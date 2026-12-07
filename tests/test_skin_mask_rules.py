@@ -134,6 +134,46 @@ def test_the_description_tools_face_fill_tones_a_forehead_under_bangs_and_a_brow
         assert not add[_is(cell, kept)].any()                    # never the bangs, the brow, hair or the eyes
 
 
+def test_the_description_tools_hair_pair_finds_blond_hair_that_greys_and_never_the_face_or_a_beard():
+    """The full audit (2026-12-06: whole long hair toned on VF2's big heads): a head's young and old drawings are the
+    same drawing, and the old head's hair is gray.  Blond hair as light as the skin is found that way; the face, the
+    eyes and an old man's gray beard (below the top of his head) are not hair."""
+    import skin_masks_from_descriptions as D
+    young, face = _head()
+    blond = (230, 200, 120, 255)
+    young[_is(young, HAIR)] = blond
+    old = young.copy()
+    old[_is(old, blond)] = GREY                                  # the old head's hair is gray
+    old[46:52, 20:36] = GREY                                     # and an old man grows a gray beard on his chin
+    for man in (False, True):
+        hair = D.hair_pair(young, old, man)
+        assert hair[_is(young, blond)].all()                     # every blond hair pixel
+        assert not hair[face].any() if man else not hair[face & ~_is(old, GREY)].any()
+    assert not D.hair_pair(young, young, True).any()             # a drawing that does not change has no such hair
+    shifted = np.roll(old, 12, axis=1)
+    assert not D.hair_pair(young, shifted, False).any()          # nor does a pair whose outlines differ
+
+
+def test_the_description_tools_hair_leftovers_take_a_curls_line_and_a_fringe_speck_but_never_the_face():
+    """The hair crops (2026-12-06): a curl's thin highlight that kept its hue in both drawings stayed a toned line
+    through blond hair, and a lock's tips stayed toned specks along a long fringe.  They are hair; the face's own
+    edge along the hairline is not."""
+    import skin_masks_from_descriptions as D
+    hair = np.zeros((40, 40), bool)
+    hair[:14] = True                                             # the hair over the top
+    skin = np.zeros((40, 40), bool)
+    skin[14:36, 6:34] = True                                     # the face below it
+    hair[5, 4:30] = False
+    skin[5, 4:30] = True                                         # a one-pixel toned line through the hair
+    hair[10:12, 36:38] = False
+    skin[10:12, 36:38] = True                                    # a speck at the fringe, apart from the face
+    hair[14:30, 34:38] = True                                    # (a lock down the face's side)
+    out = D.hair_leftovers(skin, hair)
+    assert out[5, 4:30].all() and out[10:12, 36:38].all()
+    assert not out[14:36, 6:34].any()                            # the face, hairline and all, stays
+    assert not D.hair_leftovers(skin, np.zeros(hair.shape, bool)).any()
+
+
 def test_an_old_heads_grey_hair_is_never_skin_and_its_face_follows_the_young_head():
     young, face = _head()
     old = young.copy()
