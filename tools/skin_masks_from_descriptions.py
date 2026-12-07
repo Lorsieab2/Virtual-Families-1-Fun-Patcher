@@ -2387,7 +2387,11 @@ def sock_legs(a):
     sizes = np.bincount(lbl.ravel(), minlength=n + 1)
     sizes[0] = 0
     big = int(np.argmax(sizes))
+    # the body is the largest darker piece, and any other big piece as light as it (shorts cut in two by a hand)
     body = lbl == big
+    for j in range(1, n + 1):
+        if j != big and sizes[j] >= SOCK_SHOE_MIN and np.median(L[lbl == j]) > SOCK_SHOE_L:
+            body |= lbl == j
     fy = np.nonzero(op.any(1))[0]
     k = max(1, int(round((fy[-1] - fy[0]) / SOCK_STRIP_PER)))
     mid = (fy[0] + fy[-1]) / 2
@@ -2415,12 +2419,12 @@ def sock_legs(a):
     shoes = []
     for j in range(1, n + 1):
         shoe = lbl == j
-        if j != big and np.nonzero(shoe.any(1))[0].mean() >= mid:
+        if not (body & shoe).any() and np.nonzero(shoe.any(1))[0].mean() >= mid:
             shoes.append((shoe, shoe.sum() < SOCK_SHOE_MIN or np.median(L[shoe]) > SOCK_SHOE_L))
     leg = walk(body, shoes)
     if not leg.any():
         # sitting, the feet are raised: a shoe (not a speck) in the upper half too
-        leg = walk(body, [((lbl == j), False) for j in range(1, n + 1) if j != big and sizes[j] >= SOCK_SHOE_MIN
+        leg = walk(body, [((lbl == j), False) for j in range(1, n + 1) if not (body & (lbl == j)).any() and sizes[j] >= SOCK_SHOE_MIN
                           and np.median(L[lbl == j]) <= SOCK_SHOE_L])
     if not leg.any():
         # the shoes touch the shorts (one darker piece): the body's lowest part (SOCK_FEET) is the shoes
