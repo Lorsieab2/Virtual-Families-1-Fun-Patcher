@@ -237,6 +237,24 @@ def test_set_speed_backs_up_writes_only_the_slot_save_and_reads_it_back(folder):
     assert again.after == "Paused" and gs.read_state((folder / "Virtual Families2.ldw").read_bytes()).kind == "paused"
 
 
+def test_a_speed_change_adds_one_record_to_the_slots_log_and_never_starts_one(folder):
+    """The owner (2026-12-06): "everything is important and must be logged"."""
+    log = folder / "Virtual Families 1 Patcher" / "Save 2" / "Logs" / "Family History" / "Family History 1.txt"
+    log.parent.mkdir(parents=True)
+    log.write_bytes(b"Family: Smith (Save 2)\r\n")
+    generation = vs.parse_save(fixture(NORMAL_SAVE)).generation
+    gs.set_speed(folder, 2, gs.PAUSED, Processes(), NOW)
+    assert log.read_bytes().decode("utf-8") == (
+        "Family: Smith (Save 2)\r\n[2026-10-25 09:00:00] Game speed changed 1\r\n  Old speed: Normal\r\n"
+        "  New speed: Paused\r\n  How: Game Speed window\r\n  Backup: Backup 2026-10-25 09-00-00 (before speed change)\r\n"
+        f"  Generation: {generation}\r\n\r\n")
+    gs.set_speed(folder, 1, gs.NORMAL_NAME, Processes(), NOW, unix_after(fixture(PAUSED_SAVE), 60))
+    assert not (folder / "Virtual Families 1 Patcher" / "Save 1").exists(), "slot 1 has no log: none is started"
+    with pytest.raises(gs.SpeedError):
+        gs.set_speed(folder, 2, gs.PAUSED, Processes(), NOW)                 # already paused: refused
+    assert log.read_bytes().count(b"] Game speed changed ") == 1, "nothing changed, nothing logged"
+
+
 def test_a_running_game_refuses_before_and_after_the_backup(folder):
     before = tree(folder)
     with pytest.raises(gs.GameRunning, match="Close the game first"):

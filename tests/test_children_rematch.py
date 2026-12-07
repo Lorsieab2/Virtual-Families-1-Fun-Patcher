@@ -280,7 +280,9 @@ def test_a_one_slot_restore_restores_the_slots_logs_and_outfits_and_nothing_of_a
     (logs2 / "Family History 1.txt").write_bytes(b"old 2\r\nnew 2\r\n")
     (outfits / "Virtual Families1.ldw.dat").write_bytes(b"outfits 1 new")
     result = sb.restore_backup(folder, backup, 1, processes=Processes(), now=datetime(2026, 10, 31, 11, 0, 0))
-    assert (logs1 / "Family History 1.txt").read_bytes() == b"old 1\r\n"
+    restored = (logs1 / "Family History 1.txt").read_bytes()
+    assert restored.startswith(b"old 1\r\n[2026-10-31 11:00:00] Backup restored 1\r\n"), "then the restore's record"
+    assert b"new 1" not in restored
     assert (outfits / "Virtual Families1.ldw.dat").read_bytes() == b"outfits 1 old"
     assert (logs2 / "Family History 1.txt").read_bytes() == b"old 2\r\nnew 2\r\n"     # another slot: untouched
     assert result.before_restore is not None

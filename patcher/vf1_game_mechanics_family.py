@@ -8,7 +8,11 @@ dislikes, "Wants kids?" and fertility, their place in the save's Family Tree (sp
 and the whole name from the patcher's Names file.  Family members at home come first (oldest first), then those who
 left home, then anyone who died whose body is still in the house.  Nothing is guessed: every value is a field of the
 save, read with the patcher's own reader (vf1_save; the whole names through its Names file, vf1_names), and the
-rules each value means are the ones the page's other groups state.
+rules each value means are the ones the page's other groups state.  When the slot has a Family History log (the
+Family History Log patch; vf1_family_history), each family member also gets what its records say of them and the save
+forgets -- how they were born (the mother and the father the game named, twins or triplets), joined or left home, every
+marriage with its earlier spouse, divorces, and a death's cause and age in the game's own words -- and the group says
+who was oldest at death.  Only records that name the family member by name, sex, head and body are used.
 
 Where each value is in a villager record (gs+0xE790 + slot x 0x6B8; docs/vf1-save-format.md 2.4 and
 docs/game-mechanics/spec.md section 19).  The record copies CVillagerState (villager +0x2AD4, 0x26 dwords, 0x48F760)
@@ -304,7 +308,92 @@ def _pregnancy_line(save, v) -> str | None:
             f"{_plural(left, 'age unit')} to go ({gm.units_text(left)}); {father}{name}.")
 
 
-def _person(save, short: vf1_save.Villager, v: vf1_save.Villager) -> list[gm.Fact]:
+LOG = "the Family History log"
+
+
+def _is(e, label: str | None, v: vf1_save.Villager) -> bool:
+    """Whether record ``e`` names ``v`` (by name, sex, head and body): its own Name/Sex/Head/Body lines (``label``
+    None) or the person under ``label`` with their lines one step in."""
+    if label is None:
+        name, sex, head, body = e.get("Name"), e.get("Sex"), e.get("Head"), e.get("Body")
+    else:
+        sub = e.sub(label)
+        name, sex, head, body = e.get(label), sub.get("Sex"), sub.get("Head"), sub.get("Body")
+    return (name == v.name and sex == {0: "Male", 1: "Female"}.get(v.sex)
+            and (head or "").strip() == str(v.head) and (body or "").strip() == str(v.body))
+
+
+def _one_record(log, kind: str, label: str | None, v: vf1_save.Villager):
+    """The one ``kind`` record of the family that names ``v``; None when none or more than one (never a guess)."""
+    hits = [e for e in log.entries if e.kind == kind and _is(e, label, v)]
+    return hits[0] if len(hits) == 1 else None
+
+
+def log_lines(log, v: vf1_save.Villager) -> list[str]:
+    """What the slot's Family History log (vf1_family_history.read: the family in the save, after any Evict Family)
+    says of ``v`` that the save does not keep: how they were born (the mother, the father the game named, twins or
+    triplets), how they joined or left home, every earlier spouse and divorce, and the cause and age of a death. Only
+    the records that name them by name, sex, head and body; nothing is guessed."""
+    if log is None:
+        return []
+    out: list[str] = []
+    birth = _one_record(log, "Birth", "Child", v)
+    if birth is not None:
+        father = birth.get("Father")
+        out.append(f"Born ({LOG}, Birth {birth.number}): mother {birth.get('Mother') or '(not named)'}, "
+                   + ("the game kept no father it could name" if father in (None, "", "(unknown)") else
+                      f"father {father}")
+                   + (f"; {birth.get('Born as').lower()}" if birth.get("Born as") not in (None, "", "Single birth")
+                      else "") + ".")
+    arrived = _one_record(log, "Arrived", None, v)
+    if arrived is not None and arrived.get("How"):
+        out.append(f"Joined the family ({LOG}, Arrived {arrived.number}): {arrived.get('How')}"
+                   + (f", at {arrived.get('Age at arrival')}" if arrived.get("Age at arrival") else "") + ".")
+    left = _one_record(log, "Left Home", None, v)
+    if left is not None and left.get("What happened"):
+        what = left.get("What happened")
+        out.append(f"Left home ({LOG}, Left Home {left.number}): {what}" + ("" if what.endswith((".", "!", "?"))
+                                                                              else "."))
+    marriages = [e for e in log.entries if e.kind == "Marriage" and _is(e, "Family member", v)]
+    if marriages:
+        out.append(f"Marriages ({LOG}): " + "; then ".join(
+            f"{e.get('Married')} (Marriage {e.number}" + (f", generation {e.get('Generation')}" if e.get("Generation")
+                                                           else "")
+            + (f"; earlier spouse {e.get('Earlier spouse')}" if e.get("Earlier spouse") else "") + ")"
+            for e in marriages) + ".")
+    divorces = [e for e in log.entries if e.kind == "Divorce" and _is(e, "Family member", v)]
+    if divorces:
+        out.append(f"Divorced ({LOG}): " + ", ".join(f"{e.get('Divorced')} (Divorce {e.number})" for e in divorces)
+                   + ".")
+    if v.dead:
+        death = _one_record(log, "Death", None, v)
+        if death is not None:
+            out.append(f"Death ({LOG}, Death {death.number}): " + ", ".join(
+                part for part in (f"cause {death.get('Cause of death')}" if death.get("Cause of death") else "",
+                                  f"at {death.get('Age at death')}" if death.get("Age at death") else "",
+                                  f"family role {death.get('Family role')}" if death.get("Family role") else "")
+                if part) + " (the game's own words, written when it happened).")
+    return out
+
+
+def oldest_at_death(log) -> str | None:
+    """The longevity line: how many Death records the family's log holds and who was oldest at death (every one of
+    that age), with their causes; None when no Death record gives an age."""
+    if log is None:
+        return None
+    deaths = [e for e in log.entries if e.kind == "Death"]
+    aged = [(int(e.get("Age at death")), e) for e in deaths if (e.get("Age at death") or "").isdigit()]
+    if not aged:
+        return None
+    top = max(a for a, _e in aged)
+    who = [e for a, e in aged if a == top]
+    return (f"{LOG[0].upper()}{LOG[1:]} holds {_plural(len(deaths), 'Death record')}; the oldest at death: "
+            + ", ".join(f"{e.get('Name')}" + (f" ({e.get('Cause of death')})" if e.get("Cause of death") else "")
+                        for e in who)
+            + f", at {_plural(top, 'year')}.")
+
+
+def _person(save, short: vf1_save.Villager, v: vf1_save.Villager, log=None) -> list[gm.Fact]:
     out: list[gm.Fact] = []
 
     def add(text: str, label: str = C, sub: bool = True) -> None:
@@ -324,6 +413,8 @@ def _person(save, short: vf1_save.Villager, v: vf1_save.Villager) -> list[gm.Fac
         else:
             add(f"The cause the save keeps: {v.death_cause}, probably {cause} (the order of the game's cause words; "
                 "the code that turns a cause into its word was not found).", U)
+        for line in log_lines(log, v):
+            add(line)
         return out
     head = f"{v.name}: {sex}, {ages(v.age_units)}; health {v.health} of 100"
     sick = sick_words(save, v)
@@ -385,6 +476,8 @@ def _person(save, short: vf1_save.Villager, v: vf1_save.Villager) -> list[gm.Fac
     pregnancy = _pregnancy_line(save, v)
     if pregnancy:
         add(pregnancy)
+    for line in log_lines(log, v):
+        add(line)
     return out
 
 
@@ -445,8 +538,9 @@ def food_estimates(save: vf1_save.VF1Save, home: list[vf1_save.Villager], unborn
     return out
 
 
-def facts_for(save: vf1_save.VF1Save, short: vf1_save.VF1Save) -> list[gm.Fact]:
-    """The group for one save (`short` is the same save read without the Names file, for the short forms)."""
+def facts_for(save: vf1_save.VF1Save, short: vf1_save.VF1Save, log=None) -> list[gm.Fact]:
+    """The group for one save (`short` is the same save read without the Names file, for the short forms; `log` the
+    slot's Family History log as vf1_family_history.read gives it, or None)."""
     out: list[gm.Fact] = []
     people = [(short.villagers[v.slot], v) for v in save.household()]
     home = [p for p in people if not p[1].dead and not p[1].left_home]
@@ -460,13 +554,21 @@ def facts_for(save: vf1_save.VF1Save, short: vf1_save.VF1Save) -> list[gm.Fact]:
         + ". Every value below is read from the save as it was written; the game moves them on from there. Ages count "
         "in age units (20 make a year; 1 age unit is 10 minutes of game time, 10 minutes real time on Normal); the "
         "times are real time."), C))
+    if log is not None:
+        out.append(gm.Fact(GROUP, (
+            "The slot's Family History log (the Family History Log patch) adds what the save does not keep: how each "
+            "family member was born, joined or left, earlier spouses and divorces, and causes of death, in the game's "
+            "own words; only records that name the family member by name, sex, head and body are used."), C))
+        oldest = oldest_at_death(log)
+        if oldest:
+            out.append(gm.Fact(GROUP, oldest, C, True))
     unborn = [s for s in save.pending_babies if 0 <= s < vf1_save.VILLAGER_SLOTS]
     out += food_estimates(save, [p[1] for p in home], len(unborn))
     for title, group in (("At home", home), ("Left home", left), ("Died", dead)):
         if not group:
             continue
         for short_v, v in sorted(group, key=lambda p: (-p[1].age_units, p[1].slot)):
-            out += _person(save, short_v, v)
+            out += _person(save, short_v, v, log)
     if unborn:
         out.append(gm.Fact(GROUP, f"Babies on the way: {len(unborn)}, kept hidden in the house until they are born "
                                   "(see Pregnancy and babies).", C))
@@ -481,4 +583,17 @@ def facts(path) -> list[gm.Fact]:
         save = vf1_save.read_save(path)
     except (OSError, ValueError, struct.error) as exc:
         return [gm.Fact(GROUP, f"This save could not be read: {exc}.", C)]
-    return facts_for(save, short)
+    return facts_for(save, short, family_log(path))
+
+
+def family_log(path):
+    """The Family History log of the slot whose save is `path` (Virtual Families<N>.ldw, N 1..5), or None."""
+    import re
+    import vf1_family_history
+    m = re.fullmatch(rf"{re.escape(vf1_save.SAVE_PREFIX)}([1-5])\.ldw", Path(path).name, re.IGNORECASE)
+    if m is None:
+        return None
+    try:
+        return vf1_family_history.read(Path(path).parent, int(m.group(1)))
+    except (OSError, ValueError):
+        return None

@@ -497,6 +497,27 @@ def test_a_log_that_cannot_be_written_leaves_the_change_done(f):
     assert sk.read(f.tones.read_bytes()).people[0].tone == 5
 
 
+def test_each_member_shows_the_parents_the_save_and_the_log_name(f):
+    """The Skin Tones window shows each member's parents as vf1_genealogy merges the save and the Family History log;
+    a parent no record names is not shown (never guessed)."""
+    family = sk.read_family(f.folder, 1)
+    by_name = {m.name: m for m in family.members}
+    assert (by_name["Input"].mother, by_name["Input"].father) == ("Vesta", "Bengor"), "the save's Family Tree"
+    assert by_name["Input"].parents_text == "mother Vesta, father Bengor"
+    assert by_name["Vesta"].parents_text == "mother Lucila, father Brunolo", "a stored trailing space is not shown"
+    assert (by_name["Bengor"].mother, by_name["Bengor"].father, by_name["Bengor"].parents_text) == (None, None, "")
+    # The log names another father for Input (Vesta's earlier husband, whom the save no longer holds).
+    f.put(f"{LOGS}/Family History 1.txt", (
+        "Family: Lorsieab2 (Save 1)\r\n"
+        "[2026-11-01 10:00:00] Marriage 1\r\n  Family member: Vesta\r\n    Sex: Female\r\n    Head: 24\r\n"
+        "    Body: 47\r\n  Married: Rollo\r\n    Sex: Male\r\n    Head: 1\r\n    Body: 1\r\n  Generation: 6\r\n\r\n"
+        "[2026-11-02 10:00:00] Birth 1\r\n  Child: Input\r\n    Sex: Male\r\n    Head: 26\r\n    Body: 40\r\n"
+        "  Mother: Vesta\r\n  Father: Rollo\r\n  Born as: Single birth\r\n  Generation: 6\r\n\r\n").encode("utf-8"))
+    by_name = {m.name: m for m in sk.read_family(f.folder, 1).members}
+    assert by_name["Input"].parents_text == "mother Vesta, father Rollo", "the log's Birth record"
+    assert by_name["Dico"].parents_text == "mother Vesta, father Bengor"
+
+
 def test_appearance_changed_is_a_known_record():
     text = ("Family: A (Save 1)\r\n[2026-11-27 09:30:05] Appearance changed 1\r\n  Name: Bengor\r\n  Age: 41\r\n"
             "  Sex: Male\r\n  Head: 29\r\n  Body: 26\r\n  Old skin tone: Light golden\r\n"

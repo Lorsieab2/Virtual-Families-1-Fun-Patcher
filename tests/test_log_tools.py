@@ -247,7 +247,9 @@ def test_repair_backs_up_first_and_does_only_what_was_ticked(folder, monkeypatch
     monkeypatch.setattr(sb, "copy_save_folder", spy)
     result = lt.repair(folder, 1, {"end_cut_records"}, processes=Processes(), now=NOW)
     assert seen["at backup"] == cut                                     # the backup was made before the write
-    assert log.read_bytes() == cut + b"\r\n\r\n"                        # the line ended, nothing else changed
+    ended, record = log.read_bytes().split(b"\r\n\r\n", 1)              # the line ended, nothing else changed
+    assert ended + b"\r\n\r\n" == cut + b"\r\n\r\n"
+    assert record.startswith(b"[2026-12-03 12:00:00] Repaired 1\r\n"), "then the repair's own record"
     assert (folder / "Virtual Families1.ldw").read_bytes() == data      # not ticked: left as it is
     backups = sb.list_backups(folder)
     assert len(backups) == 1 and backups[0].before_repair and backups[0].label.endswith("(before repair)")
@@ -275,6 +277,43 @@ def test_reset_values_clamps_and_rematches_the_sidecars(folder):
     assert save.villagers[0].health == 100 and save.villagers[4].stats[2] == -500
     assert gen.sidecar_key(kids.read_bytes()) == (gen.fnv1a64(fixed), len(fixed))
     assert lt.check(folder, 1).wrong == 0
+
+
+def test_a_repair_adds_one_repaired_record_listing_each_value_reset(folder):
+    """The owner (2026-12-06): "everything is important and must be logged". One record per repair run."""
+    data = with_value(with_value(fixture_save(), 0, 0x0C, 150), 4, 0x3C, -900)
+    (folder / "Virtual Families1.ldw").write_bytes(data)
+    log = history_file(folder)
+    log.write_bytes(history_text(BIRTH.format(name="Pennella")))
+    save = vs.read_save(folder / "Virtual Families1.ldw")
+    who0, who4 = save.villagers[0].name, save.villagers[4].name
+    lt.repair(folder, 1, {"reset_values"}, processes=Processes(), now=NOW)
+    added = log.read_bytes()[len(history_text(BIRTH.format(name="Pennella"))):].decode("utf-8")
+    assert added == (
+        "[2026-12-03 12:00:00] Repaired 1\r\n"
+        "  Repair: Reset values the game cannot hold\r\n"
+        f"    Changed: {who0}: health 150, which the game keeps within its range; reset to 100\r\n"
+        f"    Changed: {who4}: happiness trend -900, which the game keeps within its range; reset to -500\r\n"
+        "  How: Repair Saves & Logs\r\n"
+        "  Backup: Backup 2026-12-03 12-00-00 (before repair)\r\n"
+        "  Generation: 6\r\n\r\n")
+    assert lt.check(folder, 1).wrong == 0, "the record itself is whole"
+    with pytest.raises(lt.LogToolError, match="nothing to repair"):
+        lt.repair(folder, 1, {"reset_values"}, processes=Processes(), now=NOW)
+    assert log.read_bytes().count(b"] Repaired ") == 1, "nothing changed, nothing logged"
+
+
+def test_a_repair_numbers_its_record_after_the_earlier_ones_and_never_starts_a_log(folder):
+    data = with_value(fixture_save(), 0, 0x0C, 150)
+    (folder / "Virtual Families1.ldw").write_bytes(data)
+    lt.repair(folder, 1, {"reset_values"}, processes=Processes(), now=NOW)
+    assert not gen.slot_root(folder, 1).exists(), "no log: none is started"
+    (folder / "Virtual Families1.ldw").write_bytes(data)
+    history_file(folder, 1).write_bytes(history_text("[2026-12-01 09:00:00] Repaired 4\r\n  How: x\r\n\r\n"))
+    history_file(folder, 2).write_bytes(history_text(BIRTH.format(name="Pennella")))
+    lt.repair(folder, 1, {"reset_values"}, processes=Processes(), now=NOW)
+    assert b"[2026-12-03 12:00:00] Repaired 5\r\n" in history_file(folder, 2).read_bytes()
+    assert b"Repaired 5" not in history_file(folder, 1).read_bytes(), "only the newest file is added to"
 
 
 def test_set_aside_never_deletes(folder):
@@ -439,7 +478,7 @@ def test_repair_ticks_repairs_and_reports(app, folder):
     checklist = next(w for w in walk(app.root) if hasattr(w, "_vf1_ticks"))
     assert [fix_id for fix_id, var in checklist._vf1_ticks if var.get()] == ["end_cut_records"]
     checklist._vf1_start()
-    assert log.read_bytes() == cut + b"\r\n\r\n"
+    assert log.read_bytes().startswith(cut + b"\r\n\r\n[") and b"] Repaired 1\r\n" in log.read_bytes()
     assert app.shown[-1][0] == "showinfo" and "(before repair)" in app.shown[-1][1][1]
     assert app.status_var.get() == "Repair Saves & Logs: Lorsieab2: 1 repair(s) done."
     dialog.destroy()

@@ -48,7 +48,8 @@ What this tool writes, in the slot save "Virtual Families<N>.ldw" only (the game
       time after this change counts, as with any family the game saved at normal speed. Refused when a dead body
       would have been removed in that time (the game does more there than this tool may write), and when this
       PC's clock is earlier than the save.
-    Nothing else changes: not the header, not the options file. Any other combination (another speed, or a speed
+    Nothing else changes: not the header, not the options file. The slot's Family History log, when it has one, gets
+    one "Game speed changed" record at its end (the old and new speed; vf1_history_notes). Any other combination (another speed, or a speed
     option and a clock that disagree) is shown with its raw values and refused.
 
 The patcher's own Time Controls speeds, and why they are not offered here (VERIFIED)
@@ -457,5 +458,17 @@ def set_speed(
         raise SpeedError(
             f"The speed change failed ({exc}); the save was put back as it was. A backup is in {backup.backup_folder}."
         ) from exc
+    import vf1_history_notes as notes
+    try:
+        # The owner (2026-12-06): "everything is important and must be logged".
+        notes.append(folder, slot, SPEED_CHANGED,
+                     [f"  Old speed: {before.label if before else '(not known)'}", f"  New speed: {target}",
+                      "  How: Game Speed window", f"  Backup: {backup.backup_folder.name}"],
+                     when, notes.save_generation(folder, slot))
+    except OSError:
+        pass            # the speed is set; a log the patcher cannot write is left as it is
     return SpeedResult(folder, slot, before.label if before else "?", target, backup, path,
                        [sidecar for sidecar, _old, _new in children])
+
+
+SPEED_CHANGED = "Game speed changed"     # its Family History record (vf1_history_notes)

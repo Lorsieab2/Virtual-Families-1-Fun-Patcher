@@ -186,7 +186,10 @@ def test_repair_renames_everyone_in_the_save_the_logs_and_every_file(folder):
     log = (folder / "Virtual Families 1 Patcher" / "Save 1" / "Logs" / "Family History" / "Family History 1.txt")
     text = log.read_bytes().decode("utf-8")
     assert "  Name: Ann Hopkins\r\n" in text and f"  Father: Bob {bob}\r\n" in text and f"  Child: Cid {bob}\r\n" in text
-    assert text.count("\r\n\r\n") == HISTORY.count("\r\n\r\n"), "no record dropped"
+    assert text.count("\r\n\r\n") == HISTORY.count("\r\n\r\n") + 1, "no record dropped; the repair's own added"
+    repaired = text[text.index("] Repaired 1\r\n"):]
+    assert "  Repair: Give last names to everyone in the family tree\r\n" in repaired
+    assert "    Changed: Ann -> Ann Hopkins (" in repaired and repaired.endswith("\r\n\r\n")
     side = rb.read_sidecar(rb.sidecar_path(folder, 1).read_bytes())
     assert side is not None and side.entries[0][rb.E_BIO + 0x10:rb.E_BIO + 0x1B] == b"Ann Hopkins"
     assert side.entries[0][rb.E_PEEP:rb.E_PEEP + 11] == b"Ann Hopkins"

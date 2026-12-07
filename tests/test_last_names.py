@@ -365,6 +365,55 @@ def test_giving_last_names_renames_the_living_in_the_save_and_every_log(folder):
     assert set(result.renamed.values()) == {"Ann Hopkins", "Cid Hopkins"}
 
 
+def test_giving_last_names_adds_one_record_saying_who_got_which_name(folder):
+    """The owner (2026-12-06): "everything is important and must be logged". One record per use of the window."""
+    log = folder / "Virtual Families 1 Patcher" / "Save 1" / "Logs" / "Family History" / "Family History 1.txt"
+    ln.give_last_names(folder, 1, {key("Ann", 3, 4, 1): "Ann Hopkins", key("Cid", 11, 12, 0): "Cid Hopkins"},
+                       rule="mother", own={key("Ann", 3, 4, 1): "list"}, processes=Processes(), now=NOW)
+    text = log.read_bytes().decode("utf-8")
+    generation = vs.read_save(folder / "Virtual Families1.ldw").generation
+    assert text.endswith(
+        "  Family role: Grandparent\r\n  Generation: 1\r\n\r\n"
+        "[2026-11-29 12:30:05] Last names given 1\r\n"
+        "  Family member: Ann Hopkins\r\n    Old name: Ann\r\n    Old own rule: Use the family's rule\r\n"
+        "    New own rule: Random from the list\r\n    Age: 30\r\n    Sex: Female\r\n    Head: 3\r\n    Body: 4\r\n"
+        "  Family member: Cid Hopkins\r\n    Old name: Cid\r\n    Age: 8\r\n    Sex: Male\r\n    Head: 11\r\n"
+        "    Body: 12\r\n"
+        "  Old family rule: From the father\r\n  New family rule: From the mother\r\n"
+        f"  How: Last Names window\r\n  Generation: {generation}\r\n\r\n")
+    # A later rename follows the person into this record too (it names them with their looks).
+    ln.give_last_names(folder, 1, {key("Ann Hopkins", 3, 4, 1): "Ann Lyons"}, processes=Processes(), now=NOW)
+    text = log.read_bytes().decode("utf-8")
+    assert "  Family member: Ann Lyons\r\n    Old name: Ann\r\n" in text
+    assert text.endswith("[2026-11-29 12:30:05] Last names given 2\r\n  Family member: Ann Lyons\r\n"
+                         "    Old name: Ann Hopkins\r\n    Age: 30\r\n    Sex: Female\r\n    Head: 3\r\n    Body: 4\r\n"
+                         f"  How: Last Names window\r\n  Generation: {generation}\r\n\r\n")
+
+
+def test_a_rule_change_alone_is_logged_and_nothing_changed_is_not(folder):
+    log = folder / "Virtual Families 1 Patcher" / "Save 1" / "Logs" / "Family History" / "Family History 1.txt"
+    before = log.read_bytes()
+    ln.give_last_names(folder, 1, {}, rule="random", own={key("Bob", 7, 8, 0): "village"}, processes=Processes(),
+                       now=NOW)
+    added = log.read_bytes()[len(before):].decode("utf-8")
+    assert added.startswith("[2026-11-29 12:30:05] Last name rules changed 1\r\n  Family member: Bob\r\n"
+                            "    Old own rule: Use the family's rule\r\n    New own rule: Random from ever-used names\r\n"
+                            "    Age: 31\r\n    Sex: Male\r\n    Head: 7\r\n    Body: 8\r\n"
+                            "  Old family rule: From the father\r\n  New family rule: 50:50\r\n"
+                            "  How: Last Names window\r\n")
+    now = log.read_bytes()
+    ln.give_last_names(folder, 1, {}, rule="random", own={key("Bob", 7, 8, 0): "village"}, processes=Processes(),
+                       now=NOW)
+    assert log.read_bytes() == now, "the same rules again: nothing changed, nothing logged"
+
+
+def test_no_log_is_started_by_the_last_names_window(folder):
+    hist = folder / "Virtual Families 1 Patcher" / "Save 1" / "Logs" / "Family History"
+    (hist / "Family History 1.txt").unlink()
+    ln.give_last_names(folder, 1, {key("Ann", 3, 4, 1): "Ann Hopkins"}, processes=Processes(), now=NOW)
+    assert list(hist.iterdir()) == []
+
+
 def test_only_rules_need_no_backup_and_change_no_save(folder):
     before = (folder / "Virtual Families1.ldw").read_bytes()
     ln.give_last_names(folder, 1, {}, rule="random", own={key("Bob", 7, 8, 0): "village"}, processes=Processes(),

@@ -44,6 +44,10 @@ change each family member's tone in a closed game's saves.
     any failure. One "Appearance changed" record per changed person is added to the slot's Family History log when
     one exists ("How: Skin Tones window"; the game's own Change Appearance writes "How: Change Appearance"). The
     window's code is in vf1_patcher_gui.py; nothing here touches Tk.
+
+    Each family member is shown with the mother and father the records name, as the Family Tree Maker reads them
+    (vf1_genealogy: the save's Family Tree merged with the Family History log's Birth records); a parent no record
+    names is not shown.
 """
 from __future__ import annotations
 
@@ -274,10 +278,18 @@ class Member:
     entry: int | None         # index into the file's entries, or None (no tone yet)
     tone: int = NONE
     birth: int = NONE
+    mother: str | None = None   # as the Family Tree Maker reads the family (the save, merged with the Family History
+    father: str | None = None   # log by vf1_genealogy); None when no record names them (never guessed)
 
     @property
     def editable(self) -> bool:
         return self.entry is not None
+
+    @property
+    def parents_text(self) -> str:
+        """"mother Ann, father Bob" (only the parents a record names), or ""."""
+        return ", ".join(f"{word} {name.rstrip(' ')}" for word, name in (("mother", self.mother),
+                                                                          ("father", self.father)) if name)
 
     @property
     def shown_tone(self) -> str:
@@ -381,7 +393,31 @@ def read_family(folder: Path, slot: int) -> Family:
         if entry is not None:
             member.tone, member.birth = tones.people[entry].tone, tones.people[entry].birth
         family.members.append(member)
+    _add_parents(folder, slot, family.members)
     return family
+
+
+def _add_parents(folder: Path, slot: int, members: list[Member]) -> None:
+    """Each member's mother and father as vf1_genealogy reads the family: the save's Family Tree with the Family History
+    log's Birth records merged in (an earlier spouse's children, a father the tree no longer holds). Only what a record
+    names; a family the genealogy cannot read leaves every parent unknown."""
+    import vf1_genealogy as gen
+    try:
+        village = gen.load_village(folder, slot=slot)
+    except (gen.GenealogyError, OSError, ValueError, IndexError, struct.error):
+        return
+    people = village.people
+    by_slot: dict[int, list] = {}
+    for p in people.values():
+        if p.slot is not None and p.alive and not p.upcoming:
+            by_slot.setdefault(p.slot, []).append(p)
+    for m in members:
+        hits = [p for p in by_slot.get(m.slot, []) if p.name == m.name]
+        if len(hits) != 1:
+            continue                       # nobody, or two: never a guess
+        p = hits[0]
+        m.mother = people[p.mother].name if p.mother in people else None
+        m.father = people[p.father].name if p.father in people else None
 
 
 @dataclass
