@@ -122,9 +122,15 @@ SOCK_PAST = 1           # ... and a leg is walked from its shoe this many pixels
 SHORT_SOCK_C = 0.03     # SHORT_SOCKS: a knee-shorts sock is pale (OKLab L at least SOCK_LEG_L) with at most this chroma ...
 SHORT_SOCK_LOW = 0.6    # ... in the figure below this share of its height
 SOCK_SHADE = 2          # ... and the sock's shaded edge, toned pixels this near the light sock (not the strip), is sock too
+SOCK_SHOE_MIN = 20      # ... a shoe is a darker piece of at least this many pixels and this dark (OKLab L, median);
+SOCK_SHOE_L = 0.45      # ... a smaller or lighter piece (a shading speck on the sock, or on a hand or arm) starts a leg
+SOCK_LEG_TOP = 0.6      # ... only if the leg it finds stays in the figure's lowest 40% (an arm reaches higher)
+SOCK_SKIN_A = 0.008     # ... the walk crosses no skin-hued pixel (OKLab a above this: a hand on the knee) except at the strip
+SOCK_FEET = 0.85        # ... and where the shoes touch the shorts, the darker body below this share of the figure is the shoes
 LEG_BAND = 0.45         # BARE_LEGS: the lowest share of the figure where a dress's bare legs are grown
 INNER_PRINT_MAX = 30    # INNER_PRINTS: a toned piece this small, away from the figure's edge ...
-INNER_PRINT_SHARE = 0.5  # ... where under this share of the other outfits are skin, is the dress's print
+INNER_PRINT_SHARE = 0.5  # ... where under this share of the other outfits are skin, is the dress's print ...
+INNER_PRINT_NECK = 0.15  # ... unless it reaches the figure's top part (the neck, seen from behind inside the collar)
 LONE_SPECK_MAX = 4     # lone_specks: a toned body piece this small, alone, the colour of the cloth around it
 RAISED_FOOT = 0.3       # a foot raised in a stride reaches this far up the figure (raised_feet)
 FOOT_C = 0.09           # ... and a bare foot is this vivid (OKLab chroma); tan, khaki and cream cloth is duller        # PANTS_CLOTH: a removed pixel with this many of its 8 neighbours toned is inside the arm
@@ -2358,36 +2364,59 @@ def sock_legs(a):
     none = np.zeros(op.shape, bool)
     if not op.any():
         return none, np.full(op.shape, 99), 0
-    L = oklab(a[..., :3])[..., 0]
+    lab = oklab(a[..., :3])
+    L = lab[..., 0]
     light = op & (L >= SOCK_LEG_L)
+    sockish = lab[..., 1] <= SOCK_SKIN_A
     rest = op & ~light
     lbl, n = components(rest)
     if not n:
         return none, np.full(op.shape, 99), 0
     sizes = np.bincount(lbl.ravel(), minlength=n + 1)
     sizes[0] = 0
-    body = lbl == int(np.argmax(sizes))
+    big = int(np.argmax(sizes))
+    body = lbl == big
     fy = np.nonzero(op.any(1))[0]
     k = max(1, int(round((fy[-1] - fy[0]) / SOCK_STRIP_PER)))
     mid = (fy[0] + fy[-1]) / 2
-    leg = none.copy()
+    top = fy[0] + SOCK_LEG_TOP * (fy[-1] - fy[0])
+
+    def walk(body, shoes):
+        leg = none.copy()
+        walkable = light & (sockish | dilate(body, k + 1))
+        for shoe, speck in shoes:
+            cur = dilate(shoe) & walkable & ~leg
+            seen = cur.copy()
+            d, d0 = 1, None
+            while cur.any() and d < 80:
+                if d0 is None and (dilate(cur) & body).any():
+                    d0 = d
+                if d0 is not None and d >= d0 + k + SOCK_PAST:
+                    break
+                cur = dilate(cur) & walkable & ~seen
+                seen |= cur
+                d += 1
+            if d0 is not None and not (speck and np.nonzero(seen.any(1))[0][0] < top):
+                leg |= seen
+        return leg
+
+    shoes = []
     for j in range(1, n + 1):
         shoe = lbl == j
-        if j == int(np.argmax(sizes)) or np.nonzero(shoe.any(1))[0].mean() < mid:
-            continue
-        cur = dilate(shoe) & light & ~leg
-        seen = cur.copy()
-        d, d0 = 1, None
-        while cur.any() and d < 80:
-            if d0 is None and (dilate(cur) & body).any():
-                d0 = d
-            if d0 is not None and d >= d0 + k + SOCK_PAST:
-                break
-            cur = dilate(cur) & light & ~seen
-            seen |= cur
-            d += 1
-        if d0 is not None:
-            leg |= seen
+        if j != big and np.nonzero(shoe.any(1))[0].mean() >= mid:
+            shoes.append((shoe, shoe.sum() < SOCK_SHOE_MIN or np.median(L[shoe]) > SOCK_SHOE_L))
+    leg = walk(body, shoes)
+    if not leg.any():
+        # sitting, the feet are raised: a shoe (not a speck) in the upper half too
+        leg = walk(body, [((lbl == j), False) for j in range(1, n + 1) if j != big and sizes[j] >= SOCK_SHOE_MIN
+                          and np.median(L[lbl == j]) <= SOCK_SHOE_L])
+    if not leg.any():
+        # the shoes touch the shorts (one darker piece): the body's lowest part (SOCK_FEET) is the shoes
+        low = np.zeros(op.shape, bool)
+        low[fy[0] + int(round(SOCK_FEET * (fy[-1] - fy[0]))):] = True
+        if (body & low).any():
+            body = body & ~low
+            leg = walk(body, [((lbl == big) & low, False)])
     dist = np.full(op.shape, 99)
     cur = leg & dilate(body)
     d = 1
@@ -2452,8 +2481,8 @@ def bare_legs(sheets, new_skin, soft_on, rows_with) -> int:
 def inner_prints(sheets, new_skin, soft_on, rows_with) -> int:
     """A dress whose print is cloth (RULES: INNER_PRINTS, VF2 woman 37: peach tulips on a grey-blue dress, toned in
     pieces where her hands swing): a toned piece that never reaches the figure's edge, of at most INNER_PRINT_MAX px,
-    where under INNER_PRINT_SHARE of the other outfits (same sheet and frame) are skin, is cloth.  Her hands over the
-    skirt are where nearly all the others' hands are (87% and more), her legs reach the edge below the hem.  Returns
+    where under INNER_PRINT_SHARE of the other outfits (same sheet and frame) are skin, is cloth; a piece reaching the figure's top INNER_PRINT_NECK is the neck (seen from behind, inside the collar) and
+    stays.  Her hands over the skirt are where nearly all the others' hands are (87% and more), her legs reach the edge below the hem.  Returns
     pixels removed."""
     removed = 0
     for sex, r in sorted(rows_with):
@@ -2473,10 +2502,14 @@ def inner_prints(sheets, new_skin, soft_on, rows_with) -> int:
                         share += new_skin[sheet][cell(art, sheet, r2, c)]
                 share /= max(rows - 1, 1)
                 edge = dilate(~op, 1)
+                fy = np.nonzero(op.any(1))[0]
+                neck = np.zeros(k.shape, bool)
+                neck[:fy[0] + int(round(INNER_PRINT_NECK * (fy[-1] - fy[0]))) + 1] = True
                 lbl, n = components(k)
                 for i in range(1, n + 1):
                     p = lbl == i
-                    if p.sum() <= INNER_PRINT_MAX and not (p & edge).any() and share[p].mean() < INNER_PRINT_SHARE:
+                    if (p.sum() <= INNER_PRINT_MAX and not (p & edge).any() and not (p & neck).any()
+                            and share[p].mean() < INNER_PRINT_SHARE):
                         new_skin[sheet][sl] &= ~p
                         soft_on[sheet][sl] &= ~p
                         removed += int(p.sum())

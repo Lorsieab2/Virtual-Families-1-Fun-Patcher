@@ -221,6 +221,22 @@ def test_the_description_tools_long_socks_leave_the_sock_cloth_and_tone_the_stri
     assert strips["male_bodies00"][40, 12:18].all() and not strips["male_bodies00"][41:].any()   # kept from later rounds
 
 
+def test_the_description_tools_long_socks_never_walk_up_an_arm_from_a_shading_speck():
+    """The full per-frame check (2026-12-06): a hand's dark shading speck beside the shorts started a "leg" that
+    walked up the whole arm, and the arm lost its tone.  A speck starts a leg only low on the figure, and the walk
+    never crosses skin-hued pixels; the real sock below is still found."""
+    import skin_masks_from_descriptions as D
+    cell = np.zeros((70, 50, 4), np.uint8)
+    khaki, cream, shoe, peach = (140, 120, 60, 255), (255, 250, 200, 255), (70, 50, 30, 255), (240, 190, 150, 255)
+    cell[5:40, 12:36] = khaki                                    # shirt and shorts: the body
+    cell[8:38, 6:12] = peach                                     # an arm hanging beside it, touching the shirt
+    cell[38, 8] = shoe                                           # a shading speck at the hand
+    cell[40:58, 16:22] = cream                                   # a long sock up to the shorts' hem
+    cell[58:63, 14:24] = shoe                                    # its shoe
+    leg, _dist, _k = D.sock_legs(cell)
+    assert leg[_is(cell, cream)].all()                           # the sock is found
+    assert not leg[_is(cell, peach)].any()                       # the arm never is
+
 def test_the_description_tools_short_socks_stay_cloth_and_a_bent_knee_keeps_its_mask():
     """The owner (2026-12-06, VF2's knee shorts): "the pale pink-white between the shorts and the shoes is SOCKS".  The
     pale socks low on the figure are never toned; a warm knee between the shorts and the sock keeps its mask."""

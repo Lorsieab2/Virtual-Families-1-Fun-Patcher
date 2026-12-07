@@ -305,15 +305,21 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
   figure's lower half reaches walking up the leg; the strip is the leg's pixels next to the shorts, one pixel deep per
   50 px of the figure's height (one on the small sprites, two on the portrait), and only where it sits on its sock;
   the rest of the leg is the sock, which no later step tones again, and the strip is never taken out again (its
-  cream would otherwise read as GARMENT in the last consistency round). The crouched action frames 1 and 2 show no lower
-  leg and are left as they are.
+  cream would otherwise read as GARMENT in the last consistency round). A shoe is a darker piece of at least 20 px
+  with median OKLab L at most 0.45; a smaller or lighter piece (a shading speck on the sock, a hand or an arm) starts a
+  leg only if the leg stays in the figure's lowest 40%, and the walk never crosses a skin-hued pixel (OKLab a above
+  0.008) except at the strip. (Without these the walk climbed from a hand's shading speck up the whole arm, and the
+  first build left arms untoned; the full per-frame check, 2026-12-06, found it.) Sitting with the feet raised, a shoe
+  in the upper half counts; where the shoes touch the shorts, the darker body below 85% of the figure is the shoes.
+  The crouched action frames show no lower leg and are left as they are.
   `tests/test_skin_mask_rules.py::test_the_description_tools_long_socks_leave_the_sock_cloth_and_tone_the_strip_above_it`.
   SHORT_SOCKS (VF2's knee-shorts outfits; the same script): pale socks low on the figure are cloth and never toned;
   no VF1 row uses it.
   `tests/test_skin_mask_rules.py::test_the_description_tools_short_socks_stay_cloth_and_a_bent_knee_keeps_its_mask`.
 - **Clothing specks** (INNER_PRINTS on men 4 and 5; the full audit, 2026-12-06: dots on the khaki shorts beside the
   hand, male_bodies00 4,23): a toned piece of at most 30 px that touches no background, where under half of the other
-  outfits are skin, is the cloth's.
+  outfits are skin, is the cloth's. A piece reaching the figure's top 15% is the neck (seen from behind, inside the
+  collar) and stays.
 - **Ears** (big heads; the full audit, 2026-12-06: big head 5,1 had both ears cream): an untoned piece of skin color
   (within OKLab 0.2 of the inner skin, no more than 0.30 darker, on the skin's hue and no richer than 1.5 times its
   chroma) of at most 80 pixels that touches the face, has at least 70% of the pixels around it the face or the
