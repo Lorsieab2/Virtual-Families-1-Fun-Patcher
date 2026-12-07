@@ -2300,7 +2300,7 @@ def long_socks(sheets, new_skin, soft_on, rows_with) -> tuple[int, int, dict, di
     the leg's pixels next to the body (the largest darker piece: the shorts, shirt and belt), one pixel deep per
     SOCK_STRIP_PER of the figure's height (at least one: one on the small sprites, two on the portrait), and on its
     sock (a light trim up the shorts' side is no strip); the rest of the leg is the sock.  Returns (strip pixels toned, sock pixels no longer toned, the socks per sheet: never toned
-    again, the strips per sheet: never taken out again; the sock's cream is cloth almost everywhere, so the GARMENT test would)."""
+    again, the strips (and a hand resting on the knee) per sheet: never taken out again; the sock's cream is cloth almost everywhere, so the GARMENT test would)."""
     added = removed = 0
     socks_out = {s: np.zeros(v[2].shape, bool) for s, v in sheets.items()}
     strips_out = {s: np.zeros(v[2].shape, bool) for s, v in sheets.items()}
@@ -2323,15 +2323,19 @@ def long_socks(sheets, new_skin, soft_on, rows_with) -> tuple[int, int, dict, di
                 # a hand resting on the knee is where nearly every other outfit is skin (a leg is not): it stays
                 skin = sheets[sheet][2]
                 rows = LAYOUT[sheet][1]
+                hand = np.zeros(sock.shape, bool)
                 if rows > 1:
                     share = sum(skin[cell(art, sheet, r2, c)].astype(float) for r2 in range(rows) if r2 != r) / (rows - 1)
                     sock &= share < SOCK_HAND_SHARE
+                    # and the hand stays toned: with the socks untoned, the GARMENT test would read its light
+                    # cream-coloured pixels as the sock's cloth
+                    hand = new_skin[sheet][sl] & (share >= SOCK_HAND_SHARE) & dilate(leg, 4)
                 added += int((strip & ~new_skin[sheet][sl]).sum())
                 removed += int((sock & (new_skin[sheet][sl] | soft_on[sheet][sl])).sum())
                 new_skin[sheet][sl] = (new_skin[sheet][sl] & ~sock) | strip
                 soft_on[sheet][sl] &= ~(strip | (dilate(sock) & ~dilate(strip)))
                 socks_out[sheet][sl] |= sock
-                strips_out[sheet][sl] |= strip
+                strips_out[sheet][sl] |= strip | hand
     return added, removed, socks_out, strips_out
 
 
