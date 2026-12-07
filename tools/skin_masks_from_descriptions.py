@@ -2318,8 +2318,10 @@ def long_socks(sheets, new_skin, soft_on, rows_with) -> tuple[int, int, dict, di
                 # the strip sits on its sock (a light trim up the shorts' side is reached, but is no strip)
                 strip = leg & (dist <= k) & dilate(sock, k + 1)
                 leg = strip | sock
-                # the shaded side of the sock (darker than SOCK_LEG_L) where the mask has it
-                sock |= new_skin[sheet][sl] & dilate(sock, SOCK_SHADE) & ~dilate(strip, 1) & ~strip
+                # the shaded side of the sock (darker than SOCK_LEG_L) where the mask has it, in the sock's own hue (the
+                # edge of a hand resting beside it is skin-hued)
+                sockhue = oklab(art[sl][..., :3])[..., 1] <= SOCK_SKIN_A
+                sock |= new_skin[sheet][sl] & dilate(sock, SOCK_SHADE) & ~dilate(strip, 1) & ~strip & sockhue
                 # a hand resting on the knee is where nearly every other outfit is skin (a leg is not): it stays
                 skin = sheets[sheet][2]
                 rows = LAYOUT[sheet][1]
