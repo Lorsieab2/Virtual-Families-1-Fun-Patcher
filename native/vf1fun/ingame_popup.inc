@@ -216,8 +216,6 @@ static int IgMeasureIn(void *font, const char *s, int n) {
     return n > 0 ? IgDrawN(gIg.impl, s, n, 0, 0, 1, gIg.colour, font) : 0;
 }
 
-static int IgWidth(const char *s, int n) { return IgMeasureIn(gIg.font, s, n); }
-
 // Wraps `text` at `width` into gIg's lines (ingame_wrap.h: at spaces; a word wider than the line is broken between
 // characters). Returns the line count. `store` false: only counts.
 static int IgWrap(const char *text, int width, bool store) {
@@ -240,7 +238,6 @@ static int __fastcall IgEvZeroArg(void *, void *, int) { return 0; }
 static void __fastcall IgEvNothing(void *, void *) {}
 static void __fastcall IgEvNothingArg(void *, void *, int) {}
 static void *__fastcall IgEvDelete(void *self, void *, int) { return self; }   // this DLL's object: never freed
-static bool __fastcall IgEvTrue(void *, void *) { return true; }
 static bool __fastcall IgEvFalse(void *, void *) { return false; }
 static bool __fastcall IgEvEmail(void *, void *) { return gIg.email; }
 static void *__fastcall IgEvPerson(void *, void *) { return gIg.person >= 0 ? (void *)Villager(gIg.person) : 0; }
