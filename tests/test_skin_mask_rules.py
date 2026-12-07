@@ -94,6 +94,177 @@ def test_the_description_tools_eye_whites_leave_a_highlight_by_a_nostril_or_a_fr
     assert white[_is(cell, WHITE)].sum() >= 2 * 20                # and the eye whites are still found
 
 
+def test_the_description_tools_eye_whites_find_a_gray_white_eye_with_a_gray_iris():
+    """VF2 women 35 and 36 (front view, 2026-12-06): a wide eye of gray whites (not near-white at the corners) and a gray
+    iris around a small pupil.  Found from the anatomy, the pupil in its iris and white, every gray white and the iris
+    go; the pale cheek under it and the rest of the face stay skin.  The same tool runs on VF1's heads."""
+    import skin_masks_from_descriptions as D
+    cell, face = _head()
+    gray, corner, rim, pupil = (205, 205, 205, 255), (185, 185, 185, 255), (150, 140, 130, 255), (50, 40, 35, 255)
+    cheek = (248, 232, 214, 255)
+    cell[28:34, 14:27] = gray                                    # a wide gray white, 13 x 6
+    cell[28:34, 14:16] = corner                                  # its far corner darker still (OKLab L about 0.78)
+    cell[29:33, 18:22] = rim                                     # a gray iris
+    cell[30:32, 19:21] = pupil                                   # around a small pupil
+    cell[34:37, 14:27] = cheek                                   # a pale highlight right under it
+    white = D.eye_whites(cell, face)
+    eye = _is(cell, gray) | _is(cell, corner) | _is(cell, rim)
+    assert white[eye].all()                                      # every gray white and the gray iris
+    assert not white[_is(cell, cheek)].any()                     # the cheek is skin
+    assert not white[_is(cell, SKIN)].any()                      # and so is the rest of the face
+    assert white[_is(cell, WHITE)].sum() >= 20                   # the other eye is still found
+
+
+def test_the_description_tools_face_fill_tones_a_forehead_under_bangs_and_a_brows_blended_edge():
+    """VF2 big heads (the owner, 2026-12-06: "splotchy and inconsistently colored at the forehead and cheeks"): a
+    cream forehead under black bangs is skin, and so is the ring of pixels that blends the skin with a black brow; the
+    bangs, the brow's core, brown hair, the eye whites and the irises stay as they are."""
+    import skin_masks_from_descriptions as D
+    cell, face = _head()
+    black, cream, blend = (30, 30, 30, 255), (240, 200, 165, 255), (150, 115, 90, 255)
+    cell[14:22, 8:25] = black                                    # black bangs over the forehead
+    cell[18:22, 13:22] = cream                                   # a cream forehead under them, the mask left out
+    cell[21:25, 31:41] = blend                                   # a brow's blended edge ...
+    cell[22:24, 32:40] = black                                   # ... round its black core
+    mask = face & _is(cell, SKIN)
+    add = D.face_fill(cell, mask, mask)
+    assert add[_is(cell, cream)].all()                           # the forehead under the bangs
+    assert add[_is(cell, blend)].all()                           # the brow's blended edge
+    for kept in (black, HAIR, WHITE, IRIS):
+        assert not add[_is(cell, kept)].any()                    # never the bangs, the brow, hair or the eyes
+
+
+def test_the_description_tools_hair_pair_finds_blond_hair_that_greys_and_never_the_face_or_a_beard():
+    """The full audit (2026-12-06: whole long hair toned on VF2's big heads): a head's young and old drawings are the
+    same drawing, and the old head's hair is gray.  Blond hair as light as the skin is found that way; the face, the
+    eyes and an old man's gray beard (below the top of his head) are not hair."""
+    import skin_masks_from_descriptions as D
+    young, face = _head()
+    blond = (230, 200, 120, 255)
+    young[_is(young, HAIR)] = blond
+    old = young.copy()
+    old[_is(old, blond)] = GREY                                  # the old head's hair is gray
+    old[46:52, 20:36] = GREY                                     # and an old man grows a gray beard on his chin
+    for man in (False, True):
+        hair = D.hair_pair(young, old, man)
+        assert hair[_is(young, blond)].all()                     # every blond hair pixel
+        assert not hair[face].any() if man else not hair[face & ~_is(old, GREY)].any()
+    assert not D.hair_pair(young, young, True).any()             # a drawing that does not change has no such hair
+    shifted = np.roll(old, 12, axis=1)
+    assert not D.hair_pair(young, shifted, False).any()          # nor does a pair whose outlines differ
+
+
+def test_the_description_tools_hair_leftovers_take_a_curls_line_and_a_fringe_speck_but_never_the_face():
+    """The hair crops (2026-12-06): a curl's thin highlight that kept its hue in both drawings stayed a toned line
+    through blond hair, and a lock's tips stayed toned specks along a long fringe.  They are hair; the face's own
+    edge along the hairline is not."""
+    import skin_masks_from_descriptions as D
+    hair = np.zeros((40, 40), bool)
+    hair[:14] = True                                             # the hair over the top
+    skin = np.zeros((40, 40), bool)
+    skin[14:36, 6:34] = True                                     # the face below it
+    hair[5, 4:30] = False
+    skin[5, 4:30] = True                                         # a one-pixel toned line through the hair
+    hair[10:12, 36:38] = False
+    skin[10:12, 36:38] = True                                    # a speck at the fringe, apart from the face
+    hair[14:30, 34:38] = True                                    # (a lock down the face's side)
+    out = D.hair_leftovers(skin, hair)
+    assert out[5, 4:30].all() and out[10:12, 36:38].all()
+    assert not out[14:36, 6:34].any()                            # the face, hairline and all, stays
+    assert not D.hair_leftovers(skin, np.zeros(hair.shape, bool)).any()
+
+
+def test_the_description_tools_ears_tone_an_ear_beside_the_face_but_never_hair():
+    """The full audit (2026-12-06: VF1 big head 5,1 had both ears cream): a small piece of skin colour beside the face,
+    between it and the background, is an ear and is skin.  The same piece is never toned when it is hair."""
+    import skin_masks_from_descriptions as D
+    cell, face = _head()
+    ear = (225, 178, 140, 255)
+    cell[30:36, 7:10] = ear                                      # an ear on the face's left edge
+    mask = face & _is(cell, SKIN)
+    add = D.ears(cell, mask, mask, np.zeros(mask.shape, bool))
+    assert add[_is(cell, ear)].all()                             # the ear is skin
+    assert not (add & ~_is(cell, ear)).any()                     # and nothing else is added
+    assert not D.ears(cell, mask, mask, _is(cell, ear)).any()    # hair (HAIR PAIR) is never an ear
+
+
+def test_the_description_tools_long_socks_leave_the_sock_cloth_and_tone_the_strip_above_it():
+    """The owner (2026-12-06, VF1 man 4): "Yellow-shirt is wearing long socks with a thin skin strip between it and the
+    shorts".  Found by position: a leg walked up from its shoe to the shorts; the strip next to the shorts is skin,
+    the sock below it is cloth, whatever the mask had; the shoe and the shorts are never touched."""
+    import skin_masks_from_descriptions as D
+    cell = np.zeros((70, 40, 4), np.uint8)
+    khaki, cream, shoe = (140, 120, 60, 255), (255, 250, 200, 255), (70, 50, 30, 255)
+    cell[5:40, 8:32] = khaki                                     # shirt and shorts: the body
+    cell[40:58, 12:18] = cream                                   # a long sock up to the shorts' hem
+    cell[58:63, 10:20] = shoe                                    # its shoe
+    mask = _is(cell, cream)                                      # the mask had the whole sock toned
+    leg, dist, k = D.sock_legs(cell)
+    assert k == 1 and leg[_is(cell, cream)].all()                # the whole leg is found, the strip one pixel
+    assert not leg[_is(cell, shoe) | _is(cell, khaki)].any()
+    sheets = {"male_bodies00": (cell, mask, mask)}
+    new_skin = {"male_bodies00": mask.copy()}
+    soft = {"male_bodies00": np.zeros(mask.shape, bool)}
+    layout = dict(D.LAYOUT)
+    D.LAYOUT.clear()
+    D.LAYOUT["male_bodies00"] = (1, 1, "body")
+    try:
+        _add, removed, socks, strips = D.long_socks(sheets, new_skin, soft, {("m", 0)})
+    finally:
+        D.LAYOUT.clear()
+        D.LAYOUT.update(layout)
+    out = new_skin["male_bodies00"]
+    assert out[40, 12:18].all()                                  # the strip under the hem is skin
+    assert not out[41:58, 12:18].any()                           # the sock is cloth
+    assert not out[_is(cell, shoe) | _is(cell, khaki)].any()     # the shoe and the shorts never
+    assert socks["male_bodies00"][45, 14] and removed > 0
+    assert strips["male_bodies00"][40, 12:18].all() and not strips["male_bodies00"][41:].any()   # kept from later rounds
+
+
+def test_the_description_tools_long_socks_never_walk_up_an_arm_from_a_shading_speck():
+    """The full per-frame check (2026-12-06): a hand's dark shading speck beside the shorts started a "leg" that
+    walked up the whole arm, and the arm lost its tone.  A speck starts a leg only low on the figure, and the walk
+    never crosses skin-hued pixels; the real sock below is still found."""
+    import skin_masks_from_descriptions as D
+    cell = np.zeros((70, 50, 4), np.uint8)
+    khaki, cream, shoe, peach = (140, 120, 60, 255), (255, 250, 200, 255), (70, 50, 30, 255), (240, 190, 150, 255)
+    cell[5:40, 12:36] = khaki                                    # shirt and shorts: the body
+    cell[8:38, 6:12] = peach                                     # an arm hanging beside it, touching the shirt
+    cell[38, 8] = shoe                                           # a shading speck at the hand
+    cell[40:58, 16:22] = cream                                   # a long sock up to the shorts' hem
+    cell[58:63, 14:24] = shoe                                    # its shoe
+    leg, _dist, _k = D.sock_legs(cell)
+    assert leg[_is(cell, cream)].all()                           # the sock is found
+    assert not leg[_is(cell, peach)].any()                       # the arm never is
+
+def test_the_description_tools_short_socks_stay_cloth_and_a_bent_knee_keeps_its_mask():
+    """The owner (2026-12-06, VF2's knee shorts): "the pale pink-white between the shorts and the shoes is SOCKS".  The
+    pale socks low on the figure are never toned; a warm knee between the shorts and the sock keeps its mask."""
+    import skin_masks_from_descriptions as D
+    cell = np.zeros((70, 40, 4), np.uint8)
+    khaki, sock, knee, shoe = (190, 175, 130, 255), (250, 240, 240, 255), (225, 170, 130, 255), (70, 50, 30, 255)
+    cell[5:40, 8:32] = khaki                                     # shirt and knee shorts
+    cell[40:42, 12:18] = knee                                    # a bent knee's skin under the hem
+    cell[42:58, 12:18] = sock                                    # the pale sock
+    cell[58:63, 10:20] = shoe
+    mask = _is(cell, sock) | _is(cell, knee)                     # a mask that had the sock toned
+    sheets = {"male_bodies00": (cell, mask, mask)}
+    new_skin = {"male_bodies00": mask.copy()}
+    soft = {"male_bodies00": np.zeros(mask.shape, bool)}
+    layout = dict(D.LAYOUT)
+    D.LAYOUT.clear()
+    D.LAYOUT["male_bodies00"] = (1, 1, "body")
+    try:
+        removed, socks = D.short_socks(sheets, new_skin, soft, {("m", 0)})
+    finally:
+        D.LAYOUT.clear()
+        D.LAYOUT.update(layout)
+    out = new_skin["male_bodies00"]
+    assert not out[_is(cell, sock)].any() and removed == int(_is(cell, sock).sum())
+    assert socks["male_bodies00"][_is(cell, sock)].all()        # never toned again
+    assert out[_is(cell, knee)].all()                            # the knee keeps its mask
+
+
 def test_an_old_heads_grey_hair_is_never_skin_and_its_face_follows_the_young_head():
     young, face = _head()
     old = young.copy()

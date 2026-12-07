@@ -247,6 +247,21 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
   at the skin both as it is and as the patcher's rules will leave it, until it takes nothing more.
   `tests/test_skin_mask_rules.py::test_the_description_tools_eye_whites_leave_a_pale_cheek_under_an_eye_toned` and
   `::test_the_description_tools_eye_whites_leave_a_highlight_by_a_nostril_or_a_freckle_toned`.
+  Gray eyes (2026-12-06, found on VF2 women 35 and 36; the owner's rule that eyes keep their own color): some eyes
+  have gray whites and a gray or brown iris that was toned, so the pupil's ring looked like skin. Such a pupil is a
+  gray eye when it is round (at most 4 px each way; a strand of hair over the forehead is long), at least 3 pixels
+  within 3 px are a white with no hue (lightness 0.8 or more, chroma under 0.02; a hair strand by a pale forehead has
+  none) in a white of at least 8 pixels (a glint on a pair of glasses is not), and under half of the pixels around it
+  are skin as light as the face (the 75th percentile of the lightness of the skin within 6 px, less 0.1). Those
+  darker pixels within 2 px of the pupil that are no more colorful than that skin (1.25 times its median chroma; hair
+  is more) are the gray iris, and the white is every near-white pixel or gray one (lightness 0.7 or more with no hue:
+  chroma under 0.02, never a pale cheek on the skin's path) joined to the eye within 6 px. Every other eye also keeps
+  the gray, hueless part of its white (darker than the lit face; a hueless shine on the bridge of the nose or a pale
+  jewel is lighter and stays toned) within 6 px of its pupil and the untoned iris around it (a three-quarter view's
+  gray white lies past its brown iris); a cream pixel there is left to the rules above (a cream scalp by a dark crest
+  of hair is skin). The lightness threshold is not lowered anywhere else. VF1's heads have the same gray eyes
+  (gray-white sockets around brown irises).
+  `tests/test_skin_mask_rules.py::test_the_description_tools_eye_whites_find_a_gray_white_eye_with_a_gray_iris`.
 - **Up to the hairline** (HAIRLINE; the owner, 2026-12-06, every head in VF1 and VF2: "its better to go up to the
   hairline and paint instead of trying to avoid it."): after STRICT HAIR, the finished face reaches 2 px further
   into the edge of light hair (FACE_EDGES without the comparison with the hair: a pixel or two of the hair's edge
@@ -254,6 +269,64 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
   hair). It grows only from the face (toned pieces of 40 px or more, never a stray speck in the hair), never inside
   the face, never within 2 px of an eye, a brow or the lips, never into dark hair (more than 0.30 darker than the
   skin) and never further than OKLab 0.2 from the skin (an earring, a hat).
+- **Big heads: forehead, shade and blended edges** (FACE FILL; the owner, 2026-12-06, VF2's big heads and VF1's:
+  "why does the bigheads vf portrait look splotchy and inconsistently colored at the forehead and cheeks"): after the
+  hairline, on the big heads only. FILL: from the face, as far as it reaches, every opaque pixel of the face's own
+  colors (within OKLab 0.05 of its inner skin, with chroma, no more than 0.30 darker than the skin) that the face,
+  its features and gray or black hair enclose: the cream forehead and eyelids under dark bangs, which the workbench
+  left out (a large untoned patch is not reached by FACE_EDGES, which takes it for hair). Never under blond, brown or
+  red hair, whose colors can be the face's own. BLEND: then one ring of the pixels that blend the skin with a darker
+  core (a brow, a lash, dark hair): at least 0.1 darker than the skin and no more than 0.5, beside a core at least 0.1
+  darker again, gray or on the skin's hue and no richer than 1.5 times its chroma (orange or red hair never); and one
+  ring of the face's soft outline (alpha under 128). Before this, those pixels kept the game's own light skin, a thin
+  bright line along every brow, lash line, hairline and the face's outline on the darker tones. Eye whites, irises,
+  lips, the pale gray beside an eye and the cores of the brows, lashes and pupils stay untoned; old women keep to the
+  young face. The final features check counts these blend pixels on their own ("big-head blend pixels toned on
+  purpose") and still fails on any other toned brow, lash, pupil, lip or iris pixel.
+  `tests/test_skin_mask_rules.py::test_the_description_tools_face_fill_tones_a_forehead_under_bangs_and_a_brows_blended_edge`.
+- **Hair pair** (the full audit, 2026-12-06: hair toned on the heads, blond and light brown hair as light as the
+  skin): every head sheet has a young drawing (00) and an old one (10) that are the same drawing, outline for outline,
+  and the old head's hair is gray. A pixel opaque in both that has no hue in one (chroma under 0.035) and a color in
+  the other (at least twice that) is hair that grayed, whatever its color, in pieces of at least 6 pixels; it is taken
+  out of both drawings. A man's old head also grows a gray beard and stubble, so on a man only the top 55% of the
+  head counts. The pair is used only where the outlines overlap at least 95%.
+  `tests/test_skin_mask_rules.py::test_the_description_tools_hair_pair_finds_blond_hair_that_greys_and_never_the_face_or_a_beard`.
+  HAIR LEFTOVERS, then, in both drawings: a curl's thin highlight that kept its hue in both stayed a toned line
+  through blond hair, and a lock's tips toned specks along a long fringe. A toned pixel with at least 4 of its 8
+  neighbors hair and at most 2 toned (a one-pixel line; a face's corner has 3) is hair, three times over from a
+  line's ends in; then a toned piece apart from the cell's biggest one with at least half of the pixels around it
+  hair is hair.
+  `tests/test_skin_mask_rules.py::test_the_description_tools_hair_leftovers_take_a_curls_line_and_a_fringe_speck_but_never_the_face`.
+- **Long socks** (LONG_SOCKS, men 4 and 5; the owner, 2026-12-06: "Yellow-shirt is wearing long socks with a thin
+  skin strip between it and the shorts"): the long cream socks are cloth and never toned; the thin strip of bare skin
+  between the shorts' hem and the socks' tops is skin, in every frame and turn of male_bodies00, male_actions00,
+  male_sit00 and the portrait. Found by position, not color (the strip and the sock are nearly one color): each lower
+  leg is the light pixels (OKLab L at least 0.66, with the sock's shaded edge within 2 px) that a shoe in the
+  figure's lower half reaches walking up the leg; the strip is the leg's pixels next to the shorts, one pixel deep per
+  50 px of the figure's height (one on the small sprites, two on the portrait), and only where it sits on its sock;
+  the rest of the leg is the sock, which no later step tones again, and the strip is never taken out again (its
+  cream would otherwise read as GARMENT in the last consistency round). A shoe is a darker piece of at least 20 px
+  with median OKLab L at most 0.45; a smaller or lighter piece (a shading speck on the sock, a hand or an arm) starts a
+  leg only if the leg stays in the figure's lowest 40%, and the walk never crosses a skin-hued pixel (OKLab a above
+  0.008) except at the strip. (Without these the walk climbed from a hand's shading speck up the whole arm, and the
+  first build left arms untoned; the full per-frame check, 2026-12-06, found it.) Sitting with the feet raised, a shoe
+  in the upper half counts; where the shoes touch the shorts, the darker body below 85% of the figure is the shoes.
+  A sock pixel where at least 30% of the other outfits are skin is a hand resting on the knee (sitting, frames 0 and 2)
+  and stays toned; on every real sock pixel that share is 0-20%.
+  The crouched action frames show no lower leg and are left as they are.
+  `tests/test_skin_mask_rules.py::test_the_description_tools_long_socks_leave_the_sock_cloth_and_tone_the_strip_above_it`.
+  SHORT_SOCKS (VF2's knee-shorts outfits; the same script): pale socks low on the figure are cloth and never toned;
+  no VF1 row uses it.
+  `tests/test_skin_mask_rules.py::test_the_description_tools_short_socks_stay_cloth_and_a_bent_knee_keeps_its_mask`.
+- **Clothing specks** (INNER_PRINTS on men 4 and 5; the full audit, 2026-12-06: dots on the khaki shorts beside the
+  hand, male_bodies00 4,23): a toned piece of at most 30 px that touches no background, where under half of the other
+  outfits are skin, is the cloth's. A piece reaching the figure's top 15% is the neck (seen from behind, inside the
+  collar) and stays.
+- **Ears** (big heads; the full audit, 2026-12-06: big head 5,1 had both ears cream): an untoned piece of skin color
+  (within OKLab 0.2 of the inner skin, no more than 0.30 darker, on the skin's hue and no richer than 1.5 times its
+  chroma) of at most 80 pixels that touches the face, has at least 70% of the pixels around it the face or the
+  background, sits in the top 75% of the face and holds no hair and no eye, brow or lip is an ear and is skin.
+  `tests/test_skin_mask_rules.py::test_the_description_tools_ears_tone_an_ear_beside_the_face_but_never_hair`.
 - **Hair is never skin** (tan, straw, blond and grey included): a toned head pixel where under 12% of the other heads
   are skin is the hair's when its colour is nearer the head's untoned hair than its face (both palettes are that
   head's own, over all its turns; the hair's is taken 3 px or more from the skin, so a thin untoned forehead strip

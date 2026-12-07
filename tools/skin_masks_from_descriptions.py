@@ -22,8 +22,9 @@ head the owner described to them):
         skin colours); sleeves and shirt stop being skin.  ADD_HANDS: the same, only adding, for a mask that missed
         the hands.
       - TORSO_CLOTH: upper-body pixels almost never skin in other outfits are cloth.  PRINTS: small skin-coloured
-        pieces where other outfits are cloth are prints; larger pieces are listed.  SOCKS: skin below white socks is
-        a shoe.  SKIRT_CLOTH: lower-body skin that does not match the other outfits' skin there is cloth (sit sheets:
+        pieces where other outfits are cloth are prints; larger pieces are listed.  LONG_SOCKS: long socks are cloth and
+        the thin strip of skin between them and the shorts is skin (long_socks).  SHORT_SOCKS: the pale socks under
+        knee shorts are cloth, shorts to shoes (short_socks).  SOCKS: skin below white socks is a shoe.  SKIRT_CLOTH: lower-body skin that does not match the other outfits' skin there is cloth (sit sheets:
         listed instead).  FLAG_TORSO: listed, unchanged.  KEEP: the mask already matches the description.
       - Outfits the owner did not list: only tiny prints on the upper body are removed; larger pieces are listed.
   * Heads (heads00/10 and that sex's columns of bigheads00/10, young and old the same row): GROW_FACE adds skin where
@@ -94,18 +95,43 @@ EYE_WHITE_MAX_C = 0.05    # ... and under this chroma, touching a pupil or iris 
 PUPIL_L = 0.45            # ... a pupil: a dark piece under this lightness ...
 PUPIL_MAX = 16            # ... of at most this many pixels
 EYE_RING_SKIN = 0.5       # ... and a pupil or iris is an eye's only when under this share of its surroundings is skin
+EYE_RIM_DARK = 0.1        # ... a gray or brown iris around a pupil: this much darker than the lit face around it
+EYE_WHITE_NEAR = 3        # ... a gray eye has at least this many hueless whites within 3 px of its pupil
+EYE_NEAR = 6              # ... the skin within this many px of a pupil or iris sets the lightness its iris is darker than
+EYE_LIT_Q = 75            # ... the lit face around it: this percentile of that skin's lightness
+EYE_RIM_C = 1.25          # ... and its iris has under this many times that skin's median chroma (hair has more)
+EYE_PUPIL_SPAN = 4        # ... and its pupil spans at most this many pixels each way
+EYE_GRAY_WHITE = 8       # ... in a white (near-white or gray) of at least this many pixels
+EYE_GRAY_L = 0.7          # ... a gray white: at least this light with no hue, joined to the eye within EYE_NEAR px
 HOLIDAY_BARE_FEET = {("f", 53), ("m", 53)}  # VF2 Holiday outfits with bare feet (as seen: the pyjamas)
 HOLIDAY_ANCHOR = 0.85   # a Holiday piece is kept only if it reaches where this share of the stock outfits is skin
 HOLIDAY_OWN = 0.8       # ... or reaches CORE_SHARE with this share of its pixels in the outfit's own sure skin colours
 HOLIDAY_SKIN_H = 30     # OKLab hue (degrees): VF skin is peach, above this; a pinker Holiday pixel is cloth (snowflakes)
 HOLIDAY_SOLE_C = 0.07   # the pyjamas' bare soles are grey-pink: chroma under this, lighter than HOLIDAY_SOLE_L
 HOLIDAY_SOLE_L = 0.45
+HOLIDAY_MIRROR_PX = 3      # ... within this many pixels (a knee bends a little higher on one side)
+HOLIDAY_MIRROR = 0.5     # a portrait piece mirroring a kept piece this much is weighed by its colour (MIRROR)
+HOLIDAY_FOOT_PEACH = 0.6  # ... with at least this share of its pixels peach skin
+HOLIDAY_RAISED_FOOT = 0.5  # a pyjamas' raised bare foot lies below this share of the figure (ANCHOR)
 HOLIDAY_SOLE_MIN = 20   # a sole-only foot: a grey piece this big past a green cuff (snowflakes are at most 13 px)
 OLD_FROM_YOUNG = ("VF1",)  # games whose old women's heads are their young heads' drawings (the face no wider)
 PANTS_GAP = 5
+SOCK_LEG_L = 0.66       # LONG_SOCKS: a lower leg's light pixels (the sock and the strip; shoes and shorts are darker) ...
+SOCK_STRIP_PER = 50     # ... the bare strip is one pixel per this many of the figure's height (at least one) ...
+SOCK_PAST = 1           # ... and a leg is walked from its shoe this many pixels past the strip (never into an arm or trim)
+SHORT_SOCK_C = 0.03     # SHORT_SOCKS: a knee-shorts sock is pale (OKLab L at least SOCK_LEG_L) with at most this chroma ...
+SHORT_SOCK_LOW = 0.6    # ... in the figure below this share of its height
+SOCK_SHADE = 2          # ... and the sock's shaded edge, toned pixels this near the light sock (not the strip), is sock too
+SOCK_SHOE_MIN = 20      # ... a shoe is a darker piece of at least this many pixels and this dark (OKLab L, median);
+SOCK_SHOE_L = 0.45      # ... a smaller or lighter piece (a shading speck on the sock, or on a hand or arm) starts a leg
+SOCK_LEG_TOP = 0.6      # ... only if the leg it finds stays in the figure's lowest 40% (an arm reaches higher)
+SOCK_SKIN_A = 0.008     # ... the walk crosses no skin-hued pixel (OKLab a above this: a hand on the knee) except at the strip
+SOCK_HAND_SHARE = 0.3   # ... a sock pixel where this share of the other outfits are skin is a hand on the knee (a leg: 0-0.2)
+SOCK_FEET = 0.85        # ... and where the shoes touch the shorts, the darker body below this share of the figure is the shoes
 LEG_BAND = 0.45         # BARE_LEGS: the lowest share of the figure where a dress's bare legs are grown
 INNER_PRINT_MAX = 30    # INNER_PRINTS: a toned piece this small, away from the figure's edge ...
-INNER_PRINT_SHARE = 0.5  # ... where under this share of the other outfits are skin, is the dress's print
+INNER_PRINT_SHARE = 0.5  # ... where under this share of the other outfits are skin, is the dress's print ...
+INNER_PRINT_NECK = 0.15  # ... unless it reaches the figure's top part (the neck, seen from behind inside the collar)
 LONE_SPECK_MAX = 4     # lone_specks: a toned body piece this small, alone, the colour of the cloth around it
 RAISED_FOOT = 0.3       # a foot raised in a stride reaches this far up the figure (raised_feet)
 FOOT_C = 0.09           # ... and a bare foot is this vivid (OKLab chroma); tan, khaki and cream cloth is duller        # PANTS_CLOTH: a removed pixel with this many of its 8 neighbours toned is inside the arm
@@ -140,6 +166,21 @@ HAIR_MARGIN = 0.01     # HAIR: a toned pixel where other heads are hair, this mu
 EDGE_ROUNDS = 2        # FACE_EDGES: rings of edge pixels taken from the skin outwards
 EDGE_DE = 0.2           # ... never further than this (OKLab) from the face's inner skin (an earring, a hat)
 HAIRLINE_STEPS = 2      # HAIRLINE: the finished face reaches this many pixels into a light hair edge
+FILL_DE = 0.05          # FACE FILL (big heads): one of the face's own colours, this near (OKLab) its inner skin ...
+FILL_HUE = 2 * GROW_HUE  # ... a blend on the skin's hue within this many degrees ...
+FILL_RICH = 1.5         # ... and no richer than this times the skin's median chroma (orange or red hair never)
+FILL_BLEND = 0.5        # ... a blend at a feature's edge no darker than this under the skin's median
+FILL_STEP = 0.1         # ... a blend is this much darker than the skin, and its dark core this much darker again
+PAIR_MIN = 6            # HAIR PAIR: a piece of hair (grey in one of a head's young and old drawings) at least this big ...
+PAIR_MEN_TOP = 0.55     # ... and on a man's head only in this top share of the head (his old head grows a grey beard)
+PAIR_IOU = 0.95         # ... where the young and old outlines overlap this much (intersection over union)
+LEFT_HAIR = 4           # HAIR LEFTOVERS: a toned pixel with this many hair neighbours (of eight) ...
+LEFT_SKIN = 2           # ... and at most this many toned neighbours (a one-pixel line; a face's corner has 3) is hair ...
+LEFT_ROUNDS = 3         # ... taken this many times over, from a line's ends in
+EAR_MAX = 80            # EARS (big heads): an untoned piece of skin colour beside the face this big at most ...
+EAR_RING = 0.7          # ... with at least this share of the pixels around it the face or the background ...
+EAR_LOW = 0.75          # ... its middle in the top EAR_LOW of the face (a strand of hair under the chin never)
+MIDRIFF_DE = 0.08       # MIDRIFF: the belly's lit middle, this near (OKLab) the belly's own toned colours, joined to it
 FACE_HOLE_MAX = 40     # FACE_HOLES: an untoned piece of a face this small, enclosed, touching no feature, is skin
 SPECK_MAX = 3           # ... a toned speck is a piece of fewer pixels than this
 ISLAND_DE = 0.06        # CLOTH ISLANDS: an enclosed toned piece this close in colour to the cloth around it is cloth
@@ -187,14 +228,16 @@ def head_sheets(sex: str) -> list[str]:
 
 # ---- the rules: (sex, row) -> what the owner's description means.  Rows the owner did not list keep only the
 # global torso rule (PRINTS at the small size).
+SHORT_SOCKS_SAY = ("the owner 2026-12-06: \"the pale pink-white between the shorts and the shoes is SOCKS\"; they stay "
+                   "untoned, shorts to shoes (SHORT_SOCKS)")
 RULES = {
     "VF1": {
         "bodies": {
             ("m", 0): (("KEEP",), "brown overalls and shirt, no shoes: the bare feet are skin (the mask has them)"),
             # the eye sweep (2026-12-04): trousers and shorts toned beside the hand (not described: cloth as seen)
             ("m", 2): (("PANTS_CLOTH",), "not listed (as seen): tan pants toned beside the hand"),
-            ("m", 4): (("PANTS_CLOTH", "SHOES_CLOTH"), "not listed (as seen): khaki shorts toned beside the hand; brown shoes were toned (the release check); the cream lower legs are left as they are"),
-            ("m", 5): (("PANTS_CLOTH", "SHOES_CLOTH"), "not listed (as seen): khaki shorts toned beside the hand; brown shoes were toned (the release check); the cream lower legs are left as they are"),
+            ("m", 4): (("PANTS_CLOTH", "SHOES_CLOTH", "LONG_SOCKS", "INNER_PRINTS"), "yellow shirt, khaki shorts, long cream socks (the owner 2026-12-06: \"long socks with a thin skin strip between it and the shorts\"): the socks are cloth, the strip is skin; khaki shorts toned beside the hand; brown shoes were toned (the release check)"),
+            ("m", 5): (("PANTS_CLOTH", "SHOES_CLOTH", "LONG_SOCKS", "INNER_PRINTS"), "blue shirt, the same khaki shorts and long cream socks as man 4: the socks are cloth, the strip is skin; khaki shorts toned beside the hand; brown shoes were toned (the release check)"),
             ("m", 13): (("PANTS_CLOTH",), "not listed (as seen): khaki shorts toned beside the hand"),
             ("m", 15): (("PANTS_CLOTH",), "not listed (as seen): grey-tan shorts toned beside the hand"),
             ("m", 33): (("PANTS_CLOTH",), "not listed (as seen): mustard pants toned beside the hand"),
@@ -239,7 +282,8 @@ RULES = {
         "bodies": {
             ("m", 2): (("KEEP", "UPPER_CLOTH"),"brown T-shirt, camo cargo shorts, sandals: lower legs and feet skin (the mask has them); the shirt's back stripe was toned (the eye sweep)"),
             # the eye sweep (2026-12-04): cloth toned beside a hand, the neck or on the shoes (not described: as seen)
-            ("m", 5): (("PANTS_CLOTH",), "green T-shirt, tan knee shorts: the shorts were toned"),
+            ("m", 3): (("SHORT_SOCKS",), "light blue T-shirt, olive knee shorts, pale socks: " + SHORT_SOCKS_SAY),
+            ("m", 5): (("PANTS_CLOTH", "SHORT_SOCKS"), "green T-shirt, tan knee shorts, pale socks: the shorts were toned; " + SHORT_SOCKS_SAY),
             ("m", 6): (("SHOES_CLOTH",), "white T-shirt, green knee shorts: the tan shoes were toned"),
             ("m", 7): (("SHOES_CLOTH",), "red T-shirt, grey knee shorts: the tan shoes were toned"),
             ("m", 9): (("UPPER_CLOTH",), "pink plaid rolled sleeves, khaki pants: the collar was toned"),
@@ -247,15 +291,15 @@ RULES = {
             ("m", 12): (("UPPER_CLOTH", "PANTS_CLOTH"), "mustard hoodie, jeans: the hood's edges were toned"),
             ("m", 16): (("UPPER_CLOTH",), "orange T-shirt, jeans: collar and sleeve edges were toned"),
             ("m", 20): (("PANTS_CLOTH",), "navy patterned long sleeves, khakis: the khakis were toned beside the hand"),
-            ("m", 21): (("PANTS_CLOTH",), "red T-shirt white stripe, camo pants: the camo was toned"),
+            ("m", 21): (("PANTS_CLOTH", "INNER_PRINTS"), "red T-shirt white stripe, camo pants: the camo was toned (the full audit 2026-12-06: camo spots by the boots and where he lies, INNER_PRINTS)"),
             ("m", 27): (("UPPER_CLOTH",), "orange vest over pale yellow shirt, brown pants: the vest and collar were toned"),
             ("m", 29): (("PANTS_CLOTH",), "mustard hoodie, rust pants: the pockets were toned beside the hand"),
-            ("m", 36): (("PANTS_CLOTH",), "green Hawaiian shirt, tan knee shorts: the shorts were toned"),
-            ("m", 37): (("PANTS_CLOTH",), "pale green Hawaiian shirt, tan knee shorts: the shorts were toned"),
-            ("m", 41): (("PANTS_CLOTH", "UPPER_CLOTH"), "yellow polo, khaki knee shorts: the shorts and the collar were toned"),
+            ("m", 36): (("PANTS_CLOTH", "SHORT_SOCKS"), "green Hawaiian shirt, tan knee shorts, pale socks: the shorts were toned; " + SHORT_SOCKS_SAY),
+            ("m", 37): (("PANTS_CLOTH", "SHORT_SOCKS"), "pale green Hawaiian shirt, tan knee shorts, pale socks: the shorts were toned; " + SHORT_SOCKS_SAY),
+            ("m", 41): (("PANTS_CLOTH", "UPPER_CLOTH", "SHORT_SOCKS"), "yellow polo, khaki knee shorts, pale socks: the shorts and the collar were toned; " + SHORT_SOCKS_SAY),
             ("m", 44): (("UPPER_CLOTH",), "red/black jacket, grey pants: the collar was toned"),
-            ("m", 48): (("UPPER_CLOTH", "PANTS_CLOTH"), "brown/tan patterned sweater, navy pants: the sweater's pattern was toned"),
-            ("m", 24): (("KEEP",), "mustard hooded jacket, olive shorts, white socks: lower legs skin (the mask has them)"),
+            ("m", 48): (("UPPER_CLOTH", "PANTS_CLOTH", "INNER_PRINTS"), "brown/tan patterned sweater, navy pants: the sweater's pattern was toned (the full audit 2026-12-06: flecks on the sleeves, INNER_PRINTS)"),
+            ("m", 24): (("KEEP", "SHORT_SOCKS"), "mustard hooded jacket, olive shorts, white socks up to the shorts: " + SHORT_SOCKS_SAY),
             ("m", 34): (("KEEP",), "white T-shirt, the blue is a collar (cloth; the mask leaves it out)"),
             ("m", 38): (("KEEP",), "white jumpsuit, open collar: some chest skin (the mask has it)"),
             ("m", 49): (("HANDS_NECK",), "white suit, teal shirt: only neck and hands are skin"),
@@ -675,7 +719,10 @@ def eye_whites(art, skin) -> np.ndarray:
     on the skin's own path (the patcher's eye-white rule, R.pale_skin: on the skin's hue, more chroma than
     PATH_WHITE_C) outside the eye's own box (the bounding box of a pupil or iris and the true white, chroma under
     PATH_WHITE_C, touching it) is left out.  Inside the box it stays eye white: VF's whites are cream at their corners
-    and edges (OKLab L about 0.99, chroma 0.03 to 0.05, on the skin's hue), and those are never toned."""
+    and edges (OKLab L about 0.99, chroma 0.03 to 0.05, on the skin's hue), and those are never toned.  A gray or
+    brown iris that was toned (a gray eye, below) is returned too, and its white is every near-white or gray
+    (EYE_GRAY_L, no hue) pixel joined to it within EYE_NEAR px: the eye keeps its own colour (VF2 women 35 and 36,
+    2026-12-06)."""
     op = art[..., 3] > 0
     lab = oklab(art[..., :3])
     L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
@@ -692,15 +739,43 @@ def eye_whites(art, skin) -> np.ndarray:
     # THE EYES, from the anatomy: a pupil or iris piece is an eye's only when under EYE_RING_SKIN of what surrounds it
     # is skin (an eye's pupil sits in its iris, its white and its lashes).  A nostril, a mouth corner or a freckle sits
     # in the skin, so the near-white highlight beside it is skin and keeps its tone.
+    base = skin & op & ~near_white & ~(pupil | iris)
+    true_gray = op & (L >= EYE_WHITE_MIN_L) & (C < R.PATH_WHITE_C)
+    gray_lbl, gn = components(near_white | (op & (L >= EYE_GRAY_L) & (C < R.PATH_WHITE_C)))
+    gray_sizes = np.bincount(gray_lbl.ravel(), minlength=gn + 1)
+    gray_sizes[0] = 0
     centre = np.zeros(op.shape, bool)
-    face = skin & op & ~near_white & ~(pupil | iris)
+    gray_eye = np.zeros(op.shape, bool)
+    rim = np.zeros(op.shape, bool)
     lbl, n = components(pupil | iris)
     for k in range(1, n + 1):
         piece = lbl == k
         ring = dilate(piece) & ~piece & op
-        if (ring & face).sum() < EYE_RING_SKIN * max(1, ring.sum()):
+        if (ring & base).sum() < EYE_RING_SKIN * max(1, ring.sum()):
             centre |= piece
-    pupil, iris = pupil & centre, iris & centre
+            continue
+        # A GRAY EYE (VF2 women 35 and 36, front views, 2026-12-06): the pupil sits in a gray or brown iris that was
+        # toned, so its ring looks like skin.  It is an eye's when under EYE_RING_SKIN of its ring is skin as light as
+        # the face (the lit face within EYE_NEAR px less EYE_RIM_DARK) and at least EYE_WHITE_NEAR pixels within 3 px
+        # are a white with no hue (a hair strand by a pale forehead has none).  Its iris is the darker pixels within
+        # 2 px that are no more colourful than that face (hair is).
+        near = dilate(piece, EYE_NEAR) & base
+        if near.sum() < 6 or (dilate(piece, 3) & true_gray).sum() < EYE_WHITE_NEAR:
+            continue
+        # a pupil is round: at most EYE_PUPIL_SPAN px each way (a strand of hair over the forehead is long)
+        ys, xs = np.nonzero(piece)
+        if ys.max() - ys.min() >= EYE_PUPIL_SPAN or xs.max() - xs.min() >= EYE_PUPIL_SPAN:
+            continue
+        # and that white is an eye's white, a piece of at least EYE_GRAY_WHITE pixels (a glint on glasses is not)
+        if not (gray_sizes[gray_lbl[dilate(piece, 3) & true_gray]] >= EYE_GRAY_WHITE).any():
+            continue
+        shade =op & ~near_white & (L < np.percentile(L[near], EYE_LIT_Q) - EYE_RIM_DARK)
+        if (ring & base & ~shade).sum() < EYE_RING_SKIN * ring.sum():
+            gray_eye |= piece
+            # the iris keeps its own colour
+            rim |= dilate(piece, 2) & shade & (C < EYE_RIM_C * np.median(C[near])) & ~(pupil | iris)
+    gray_eye |= rim
+    centre |= gray_eye
     # the path is measured on the skin that is not near-white, so it does not move as near-white pixels come and go
     pale = R.pale_skin(lab, skin & op & ~near_white) & near_white
     if pale.any():
@@ -715,8 +790,28 @@ def eye_whites(art, skin) -> np.ndarray:
             if (true_white & (lbl == k)).any():
                 box[ys.min():ys.max() + 1, xs.min():xs.max() + 1] = True
         near_white &= ~(pale & ~box)
-    first = near_white & dilate(pupil | iris)
-    return first | (near_white & dilate(first))
+    first = near_white & dilate(centre)
+    out = first | (near_white & dilate(first))
+    if centre.any():
+        # the rest of the white, joined within EYE_NEAR px to the pupil and the untoned iris around it (a
+        # three-quarter view's gray white lies past its brown iris): gray with no hue (at least EYE_GRAY_L, chroma
+        # under PATH_WHITE_C, so never a pale cheek on the skin's path, nor a cream scalp by a dark crest of hair); a
+        # gray eye's white is any near-white pixel too
+        hueless = op & (L >= EYE_GRAY_L) & (C < R.PATH_WHITE_C)
+        # for an eye found as before, only a gray white: darker than the lit face (a hueless shine on the bridge of the
+        # nose or a pale jewel is lighter, and stays as it is)
+        lit = np.percentile(L[base], EYE_LIT_Q) if base.sum() >= 6 else 0.0
+        for seed, white in ((centre, hueless & (L < lit)), (gray_eye, hueless | near_white)):
+            reach = dilate(seed, EYE_NEAR)
+            eye = seed | (dilate(seed, 2) & op & ~skin & ~white)
+            while True:
+                grow = white & dilate(eye) & reach & ~eye
+                if not grow.any():
+                    break
+                eye |= grow
+            out |= eye & white
+        out |= rim
+    return out
 
 
 def eye_ring(art, skin, never):
@@ -811,6 +906,190 @@ def face_edges(art, skin, features, rounds=EDGE_ROUNDS, hairline=False):
             break
         have[ys[ok], xs[ok]] = True
         out[ys[ok], xs[ok]] = True
+    return out
+
+
+def face_fill(art, skin, ref):
+    """THE OWNER (2026-12-06, VF big heads, "splotchy and inconsistently colored at the forehead and cheeks"): the
+    forehead and eyelid skin under bangs and in shadow is skin, and an edge pixel that blends the skin with a brow, a
+    lash, dark hair or the background takes the tone, so no line of the game's own light skin is left at a boundary.
+    One finished big-head cell: what to add.  FILL: from the skin, as far as it reaches (4-connected), every opaque
+    pixel of the face's own colours (within FILL_DE of its inner skin), no darker than FEATURE_DARK under it and with
+    chroma (GROW_MIN_C: grey and white never), where the face, its features and grey or black hair enclose it (a
+    forehead under dark bangs; never hair beside the face, nor any pixel under blond, brown or red hair, whose colours
+    can be the face's own).  BLEND: then one ring of pixels between the skin and a darker core (a brow, a lash, dark
+    hair): at least FILL_STEP darker than the skin, no darker than FILL_BLEND under it, beside a core at least
+    FILL_STEP darker again, grey or on the skin's hue (FILL_HUE) and no richer than FILL_RICH times its chroma (orange
+    or red hair never); and one ring of the face's soft outline (alpha under 128).  Never an eye white, an iris, the
+    lips, or a pale grey pixel beside an eye."""
+    none = np.zeros(skin.shape, bool)
+    alpha = art[..., 3]
+    op = alpha >= 128
+    solid = skin & op
+    if solid.sum() < 20:
+        return none
+    lab = oklab(art[..., :3])
+    L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
+    hue0, c0, _cm, l0 = skin_stats(lab, solid)
+    skin_like = (C < GROW_MIN_C) | ((np.abs(hue_off(lab, hue0)) <= FILL_HUE) & (C <= FILL_RICH * c0))
+    reach = R.fill_holes(skin) | dilate(skin, 2)
+    dark, lips, iris = head_features(art, reach & (alpha > 0), ref)
+    whites = eye_whites(art, skin)
+    never = lips | iris | whites | (dilate(dark | iris | whites, 2) & (L > RING_L) & (C < GROW_MIN_C))
+    inner = solid & ~dilate(~solid, 1)
+    refs = np.unique(np.round(lab[inner if inner.sum() >= 6 else solid], 3), axis=0)
+    ds = np.full(skin.shape, np.inf)
+    look = (alpha > 0) & ~skin & ~never
+    ys, xs = np.nonzero(look)
+    if len(ys):
+        ds[ys, xs] = np.min(np.linalg.norm(lab[ys, xs][:, None, :] - refs[None, :, :], axis=2), axis=1)
+    fill = look & op & (ds <= FILL_DE) & (L >= l0 - FEATURE_DARK) & (C >= GROW_MIN_C)
+    shade = op & (L < l0 - FEATURE_DARK) & (C < GROW_MIN_C)
+    have = skin.copy()
+    while True:
+        inside = R.fill_holes(have | dark | lips | iris | whites | shade)
+        step = four(have) & fill & ~have & inside
+        if not step.any():
+            break
+        have |= step
+    # one ring: a pixel between the skin and a darker core (a brow, a lash, dark hair) that is no lighter than the
+    # skin less FILL_STEP and at least FILL_STEP darker than the pixel; or the face's soft outline
+    core = op & ~have & ~never & (L < l0 - FEATURE_DARK)
+    near_core = np.zeros(skin.shape, bool)
+    for dy in (-1, 0, 1):
+        for dx in (-1, 0, 1):
+            q = np.zeros(skin.shape, bool)
+            qL = np.full(skin.shape, np.inf)
+            ys0, ys1 = max(dy, 0), skin.shape[0] + min(dy, 0)
+            xs0, xs1 = max(dx, 0), skin.shape[1] + min(dx, 0)
+            q[ys0 - dy:ys1 - dy, xs0 - dx:xs1 - dx] = core[ys0:ys1, xs0:xs1]
+            qL[ys0 - dy:ys1 - dy, xs0 - dx:xs1 - dx] = L[ys0:ys1, xs0:xs1]
+            near_core |= q & (qL <= L - FILL_STEP)
+    blend = look & (L >= l0 - FILL_BLEND) & skin_like & (((L <= l0 - FILL_STEP) & near_core) | (alpha < 128))
+    have |= four(have) & blend
+    return have & ~skin
+
+
+def four(m):
+    """m grown by one pixel, 4-connected."""
+    g = m.copy()
+    g[1:] |= m[:-1]
+    g[:-1] |= m[1:]
+    g[:, 1:] |= m[:, :-1]
+    g[:, :-1] |= m[:, 1:]
+    return g
+
+
+def hair_pair(young, old, man):
+    """THE OWNER: hair is never skin (blond, light-brown, ginger and light-grey hair included; the full audit,
+    2026-12-06, found whole long hair toned on VF2's big heads).  A head's young and old drawings (sheets 00 and 10,
+    same row and turn) are the same drawing, outline for outline, and the old head's hair is grey: a pixel opaque in
+    both that has no hue in one (chroma under GROW_MIN_C) and a colour in the other (at least twice that) is hair that
+    greyed, whatever its colour, in pieces of at least PAIR_MIN pixels.  Skin keeps its hue in both, and the eyes,
+    teeth and glasses are alike in both.  A man's old head also grows a grey beard and stubble over his young face, so
+    on a man only the top PAIR_MEN_TOP of the head counts.  The pair is used only where the two outlines match
+    (PAIR_IOU)."""
+    none = np.zeros(young.shape[:2], bool)
+    o0, o1 = young[..., 3] >= 128, old[..., 3] >= 128
+    union = (o0 | o1).sum()
+    if not union or (o0 & o1).sum() / union < PAIR_IOU:
+        return none
+    l0, l1 = oklab(young[..., :3]), oklab(old[..., :3])
+    c0, c1 = np.hypot(l0[..., 1], l0[..., 2]), np.hypot(l1[..., 1], l1[..., 2])
+    g = GROW_MIN_C
+    hair = o0 & o1 & (((c1 < g) & (c0 >= 2 * g)) | ((c0 < g) & (c1 >= 2 * g)))
+    if man:
+        ys = np.nonzero((o0 & o1).any(1))[0]
+        hair[ys[0] + int(PAIR_MEN_TOP * (ys[-1] - ys[0] + 1)):] = False
+    lbl, n = components(hair)
+    if n:
+        sizes = np.bincount(lbl.ravel(), minlength=n + 1)
+        sizes[0] = 0
+        hair = sizes[lbl] >= PAIR_MIN
+    return hair
+
+
+def hair_leftovers(skin, hair):
+    """What HAIR PAIR leaves inside the hair: a curl's thin highlight that kept its hue in both drawings stays a toned
+    line through the hair, and a lock's tips stay toned specks along the fringe.  A toned pixel with at least
+    LEFT_HAIR of its eight neighbours hair and at most LEFT_SKIN of them toned is hair (LEFT_ROUNDS times, so a line
+    goes from its ends in); then a toned piece apart from the cell's biggest toned piece with at least half of the
+    pixels around it hair is hair.  Returns the pixels taken out."""
+    out = np.zeros(skin.shape, bool)
+    if not hair.any() or not skin.any():
+        return out
+    s, h = skin.copy(), hair.copy()
+
+    def around(m):
+        p = np.pad(m, 1).astype(np.int8)
+        return sum(p[1 + dy:p.shape[0] - 1 + dy, 1 + dx:p.shape[1] - 1 + dx]
+                   for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dy or dx)
+
+    for _round in range(LEFT_ROUNDS):
+        drop = s & (around(h) >= LEFT_HAIR) & (around(s) <= LEFT_SKIN)
+        if not drop.any():
+            break
+        s &= ~drop
+        h |= drop
+        out |= drop
+    lbl, n = components(s)
+    if n > 1:
+        sizes = np.bincount(lbl.ravel(), minlength=n + 1)
+        sizes[0] = 0
+        big = int(sizes.argmax())
+        for k in range(1, n + 1):
+            if k == big:
+                continue
+            piece = lbl == k
+            ring = dilate(piece) & ~piece
+            if ring.any() and (ring & h).sum() * 2 >= ring.sum():
+                out |= piece
+    return out
+
+
+def ears(art, skin, ref, hair):
+    """THE OWNER: ears are skin (the full audit, 2026-12-06: VF1 big head 5,1 had both ears cream, VF2's old men 46,
+    48 their ear edges).  An ear is drawn beside the face, between the face and the background: one big-head cell's
+    untoned pieces of opaque pixels within EDGE_DE of its inner skin, no darker than FEATURE_DARK under it, with the
+    skin's chroma on its hue (FILL_HUE, no richer than FILL_RICH: a gold earring never) that touch the face, are at
+    most EAR_MAX pixels, hold no hair (`hair`, HAIR PAIR) and no eye, brow or lip, and have at least EAR_RING of the
+    pixels around them the face or the background (hair beside the face has hair around it), their middle in the top
+    EAR_LOW of the face (strands of hair under the chin are not ears)."""
+    none = np.zeros(skin.shape, bool)
+    alpha = art[..., 3]
+    op = alpha >= 128
+    solid = skin & op
+    if solid.sum() < 20:
+        return none
+    lab = oklab(art[..., :3])
+    L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
+    hue0, c0, _cm, l0 = skin_stats(lab, solid)
+    dark, lips, iris = head_features(art, (R.fill_holes(skin) | dilate(skin, 2)) & (alpha > 0), ref)
+    feats = dark | lips | iris | eye_whites(art, skin)
+    cand = (op & ~skin & ~hair & ~feats & (L >= l0 - FEATURE_DARK) & (C >= GROW_MIN_C) & (C <= FILL_RICH * c0)
+            & (np.abs(hue_off(lab, hue0)) <= FILL_HUE))
+    if not cand.any():
+        return none
+    inner = solid & ~dilate(~solid, 1)
+    refs = np.unique(np.round(lab[inner if inner.sum() >= 6 else solid], 3), axis=0)
+    ys, xs = np.nonzero(cand)
+    ds = np.min(np.linalg.norm(lab[ys, xs][:, None, :] - refs[None, :, :], axis=2), axis=1)
+    cand[ys[ds > EDGE_DE], xs[ds > EDGE_DE]] = False
+    out = none.copy()
+    lbl, n = components(cand)
+    touch = dilate(solid)
+    face_ys = np.nonzero(solid.any(1))[0]
+    ear_low = face_ys[0] + EAR_LOW * (face_ys[-1] - face_ys[0])      # ears are beside the face, never under the chin
+    for k in range(1, n + 1):
+        piece = lbl == k
+        if piece.sum() > EAR_MAX or not (piece & touch).any() or np.nonzero(piece)[0].mean() > ear_low:
+            continue
+        ring = dilate(piece) & ~piece
+        if ((ring & (skin | ~op)).sum()) >= EAR_RING * ring.sum():
+            out |= piece
+    if out.any():
+        # never a pixel the features check would call a brow, lip or iris once it is toned
+        out &= ~np.logical_or.reduce(head_features(art, skin | out, ref))
     return out
 
 
@@ -973,7 +1252,7 @@ def cloth_islands(art, skin, others):
     return out
 
 
-def consistency(sheets, new_skin, soft_on, rounds=None, long_rows=(), never_add=None, exempt=None):
+def consistency(sheets, new_skin, soft_on, rounds=None, long_rows=(), never_add=None, exempt=None, keep=None):
     """THE OWNER'S RULES (2026-12-03), on every outfit row of every body sheet (bodies, actions, sit, highrez), after
     the description rules, round after round until a round changes nothing.  An outfit's OWN SKIN colours are the
     colours it tones at its anatomy hands and neck (other outfits >= CORE_SHARE skin there), over all its frames,
@@ -1105,6 +1384,8 @@ def consistency(sheets, new_skin, soft_on, rounds=None, long_rows=(), never_add=
                             if piece.sum() < FOOT_PIECE and not (piece & touch).any():
                                 feet &= ~piece
                     off = torso | garment
+                    if keep is not None:
+                        off &= ~keep[sheet][sl]             # the long socks' strip (LONG_SOCKS) is skin
                     if never_add is not None:
                         # what PANTS_CLOTH / UPPER_CLOTH took out (the outfit's own cloth) never comes back
                         hands &= ~never_add[sheet][sl]
@@ -1128,11 +1409,11 @@ def consistency(sheets, new_skin, soft_on, rounds=None, long_rows=(), never_add=
     return changed
 
 
-def consistency_check(sheets, new_skin, soft_on, long_rows=(), never_add=None, exempt=None) -> list[int]:
+def consistency_check(sheets, new_skin, soft_on, long_rows=(), never_add=None, exempt=None, keep=None) -> list[int]:
     """The same tests, one round, on the final masks, changing nothing: [torso, garment, hands, feet] pixels still
     wrong (all must be 0)."""
     left = consistency(sheets, {s: v.copy() for s, v in new_skin.items()},
-                       {s: v.copy() for s, v in soft_on.items()}, rounds=1, long_rows=long_rows, never_add=never_add, exempt=exempt)
+                       {s: v.copy() for s, v in soft_on.items()}, rounds=1, long_rows=long_rows, never_add=never_add, exempt=exempt, keep=keep)
     return [sum(v[i] for v in left.values()) for i in range(4)]
 
 
@@ -1575,6 +1856,57 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
         new_skin[sheet][sl] |= line
         n_line += int(line.sum())
     feats["hairline pixels toned"] = n_line
+    # FACE FILL on the big heads (face_fill; the owner 2026-12-06): the forehead and eyelids under dark bangs and in
+    # shadow, and the blended ring at the brows, lashes, dark hair and the soft outline.  VF1's old women keep to the
+    # young face.
+    n_fill = 0
+    filled = {s: np.zeros(new_skin[s].shape, bool) for s in new_skin}
+    for sex_o, sheet, r, c, _others, sl in each_cell("head"):
+        if not sheet.startswith("bigheads"):
+            continue
+        add = face_fill(sheets[sheet][0][sl], new_skin[sheet][sl], sheets[sheet][2][sl])
+        if game in OLD_FROM_YOUNG and sex_o == "f" and sheet.endswith("10"):
+            add &= dilate(R.fill_holes(new_skin[sheet[:-2] + "00"][sl]), 1)
+        new_skin[sheet][sl] |= add
+        filled[sheet][sl] |= add
+        n_fill += int(add.sum())
+    feats["big-head forehead, shade and blend pixels toned"] = n_fill
+    # HAIR PAIR (hair_pair; the full audit 2026-12-06): hair is found from the head's own young and old drawings and
+    # taken out of both, on every head sheet pair
+    n_pair = n_left = 0
+    pair_hair: dict = {}
+    for base in ("male_heads", "female_heads", "bigheads"):
+        young, old = base + "00", base + "10"
+        if young not in sheets or old not in sheets:
+            continue
+        cols, rows = LAYOUT[young][:2]
+        for r in range(rows):
+            for c in range(cols):
+                sl = cell(sheets[young][0], young, r, c)
+                man = base == "male_heads" or (base == "bigheads" and c < cols // 2)
+                h = hair_pair(sheets[young][0][sl], sheets[old][0][sl], man)
+                if not h.any():
+                    continue
+                for s in (young, old):
+                    n_pair += int((new_skin[s][sl] & h).sum())
+                    new_skin[s][sl] &= ~h
+                    left = hair_leftovers(new_skin[s][sl], h)
+                    n_left += int(left.sum())
+                    new_skin[s][sl] &= ~left
+                    h = h | left
+                pair_hair[(base, r, c)] = h
+    feats["hair of the young and old drawings taken out"] = n_pair
+    feats["toned lines and specks left inside the hair taken out"] = n_left
+    # EARS on the big heads (ears; the full audit 2026-12-06)
+    n_ear = 0
+    for _sex, sheet, r, c, _others, sl in each_cell("head"):
+        if not sheet.startswith("bigheads"):
+            continue
+        h = pair_hair.get(("bigheads", r, c), np.zeros(new_skin[sheet][sl].shape, bool))
+        add = ears(sheets[sheet][0][sl], new_skin[sheet][sl], sheets[sheet][2][sl], h)
+        new_skin[sheet][sl] |= add
+        n_ear += int(add.sum())
+    feats["ear pixels toned"] = n_ear
     # eye whites are never toned, last of all (eye_whites), on every cell as the shipped masks have it.  The pale-cheek
     # test measures the skin's path on the cell's skin, and the patcher's own rules (R.apply_rules, run when the masks
     # are built) still take an old head's hair out, which moves that path a little; so each round looks at the skin
@@ -1689,8 +2021,21 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
     record["inner print pixels removed"] = inner_prints(
         sheets, new_skin, soft_on, {k for k, (ops, _t) in rules["bodies"].items() if "INNER_PRINTS" in ops})
     record["lone cloth specks removed"] = lone_specks(sheets, new_skin, soft_on)
+    # the long socks (LONG_SOCKS) are cloth and the strip above them is skin; the socks never come back as feet
+    s_add, s_rem, socks_px, strips = long_socks(sheets, new_skin, soft_on,
+                                        {k for k, (ops, _t) in rules["bodies"].items() if "LONG_SOCKS" in ops})
+    record["long socks"] = {"strip pixels toned": s_add, "sock pixels no longer toned": s_rem}
+    for s in sheets:
+        never_add[s] |= socks_px[s]
+    # the knee shorts' socks (SHORT_SOCKS) are cloth from the shorts to the shoes, with no strip
+    s_rem, socks_px = short_socks(sheets, new_skin, soft_on,
+                                  {k for k, (ops, _t) in rules["bodies"].items() if "SHORT_SOCKS" in ops})
+    record["short socks"] = {"sock pixels no longer toned": s_rem}
+    for s in sheets:
+        never_add[s] |= socks_px[s]
     # the joined feet change the other outfits' share at those spots: one more round of the tests settles them
-    for k, v in consistency(sheets, new_skin, soft_on, long_rows=long_rows, never_add=never_add, exempt=belly).items():
+    for k, v in consistency(sheets, new_skin, soft_on, long_rows=long_rows, never_add=never_add, exempt=belly,
+                            keep=strips).items():
         t = fixed_after.setdefault(k, [0, 0, 0, 0])
         for i in range(4):
             t[i] += v[i]
@@ -1698,7 +2043,7 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
         t = fixed_up.setdefault(k, [0, 0, 0, 0])
         for i in range(4):
             t[i] += v[i]
-    left = consistency_check(sheets, new_skin, soft_on, long_rows, never_add, belly)
+    left = consistency_check(sheets, new_skin, soft_on, long_rows, never_add, belly, strips)
     names = ("torso", "garment", "hands", "feet")
     record["consistency"] = {
         **{f"{n} pixels {'removed' if i < 2 else 'added'}": sum(v[i] for v in fixed_up.values())
@@ -1706,11 +2051,16 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
         "soft edge pixels removed": int(sum((soft_before[s] & ~soft_on[s] & ~new_skin[s]).sum() for s in sheets)),
         "cells": [(s, r, c, *v) for (s, r, c), v in sorted(fixed_up.items())],
         "left after (all must be 0)": dict(zip(names, left))}
-    feats_left = 0
+    # the big heads' blended ring (FACE FILL) is toned on purpose (the owner 2026-12-06: no light outline at the brows
+    # and lashes): it is counted on its own, and every other feature pixel must be untoned
+    feats_left = feats_blend = 0
     for _sex, sheet, r, c, _others, sl in each_cell("head"):
-        feats_left += int(sum(m.sum() for m in head_features(sheets[sheet][0][sl],
-                                                               new_skin[sheet][sl] | soft_on[sheet][sl],
-                                                               sheets[sheet][2][sl])))
+        toned = new_skin[sheet][sl] | soft_on[sheet][sl]
+        art, ref, ring = sheets[sheet][0][sl], sheets[sheet][2][sl], filled[sheet][sl]
+        feats_blend += int((np.logical_or.reduce(head_features(art, toned, ref)) & ring).sum())
+        # without the ring, so a brown iris's search does not walk through it into the eyelid
+        feats_left += int(np.logical_or.reduce(head_features(art, toned & ~ring, ref)).sum())
+    record["features"]["big-head blend pixels toned on purpose"] = feats_blend
     record["features"]["left after (must be 0)"] = feats_left
     # the body findings listed for review, counted again on the final masks (the owner's rule removed some)
     body_review = [e for e in record["review"] if LAYOUT[e[0]][2] == "body"]
@@ -1940,6 +2290,160 @@ def raised_feet(sheets, new_skin, soft_on, rows_with) -> int:
     return added
 
 
+def long_socks(sheets, new_skin, soft_on, rows_with) -> tuple[int, int, dict, dict]:
+    """THE OWNER (2026-12-06, VF1 man 4, the yellow shirt, and man 5, the same shorts): "Yellow-shirt is wearing long
+    socks with a thin skin strip between it and the shorts".  The long socks are clothing and are never toned; the
+    thin strip of bare skin between the shorts' hem and the sock's top is skin, in every frame and turn.  Found by
+    position, not colour (the strip and the cream sock are nearly one colour): each lower leg is the light pixels
+    (OKLab L at least SOCK_LEG_L; its shaded edge, SOCK_SHADE, is the sock's too) that a shoe in the figure's lower
+    half (a separate darker piece) reaches walking up the leg until SOCK_PAST pixels past the strip.  The strip is
+    the leg's pixels next to the body (the largest darker piece: the shorts, shirt and belt), one pixel deep per
+    SOCK_STRIP_PER of the figure's height (at least one: one on the small sprites, two on the portrait), and on its
+    sock (a light trim up the shorts' side is no strip); the rest of the leg is the sock.  Returns (strip pixels toned, sock pixels no longer toned, the socks per sheet: never toned
+    again, the strips (and a hand resting on the knee) per sheet: never taken out again; the sock's cream is cloth almost everywhere, so the GARMENT test would)."""
+    added = removed = 0
+    socks_out = {s: np.zeros(v[2].shape, bool) for s, v in sheets.items()}
+    strips_out = {s: np.zeros(v[2].shape, bool) for s, v in sheets.items()}
+    for sex, r in sorted(rows_with):
+        for sheet in body_sheets(sex):
+            if sheet not in sheets:
+                continue
+            art = sheets[sheet][0]
+            for c in sheet_columns(sheet, sex):
+                sl = cell(art, sheet, r, c)
+                leg, dist, k = sock_legs(art[sl])
+                if not leg.any():
+                    continue
+                sock = leg & (dist > k)
+                # the strip sits on its sock (a light trim up the shorts' side is reached, but is no strip)
+                strip = leg & (dist <= k) & dilate(sock, k + 1)
+                leg = strip | sock
+                # the shaded side of the sock (darker than SOCK_LEG_L) where the mask has it, in the sock's own hue (the
+                # edge of a hand resting beside it is skin-hued)
+                sockhue = oklab(art[sl][..., :3])[..., 1] <= SOCK_SKIN_A
+                sock |= new_skin[sheet][sl] & dilate(sock, SOCK_SHADE) & ~dilate(strip, 1) & ~strip & sockhue
+                # a hand resting on the knee is where nearly every other outfit is skin (a leg is not): it stays
+                skin = sheets[sheet][2]
+                rows = LAYOUT[sheet][1]
+                hand = np.zeros(sock.shape, bool)
+                if rows > 1:
+                    share = sum(skin[cell(art, sheet, r2, c)].astype(float) for r2 in range(rows) if r2 != r) / (rows - 1)
+                    sock &= share < SOCK_HAND_SHARE
+                    # and the hand stays toned: with the socks untoned, the GARMENT test would read its light
+                    # cream-coloured pixels as the sock's cloth
+                    hand = new_skin[sheet][sl] & (share >= SOCK_HAND_SHARE) & dilate(leg, 4)
+                added += int((strip & ~new_skin[sheet][sl]).sum())
+                removed += int((sock & (new_skin[sheet][sl] | soft_on[sheet][sl])).sum())
+                new_skin[sheet][sl] = (new_skin[sheet][sl] & ~sock) | strip
+                soft_on[sheet][sl] &= ~(strip | (dilate(sock) & ~dilate(strip)))
+                socks_out[sheet][sl] |= sock
+                strips_out[sheet][sl] |= strip | hand
+    return added, removed, socks_out, strips_out
+
+
+def short_socks(sheets, new_skin, soft_on, rows_with) -> tuple[int, dict]:
+    """THE OWNER (2026-12-06, VF2's knee shorts, men 3, 5, 24, 36, 37 and 41, every sheet): "the pale pink-white
+    between the shorts and the shoes is SOCKS".  They stay untoned.  A sock is the figure's pale pixels (OKLab L at
+    least SOCK_LEG_L, chroma at most SHORT_SOCK_C: the shorts and the skin have colour) below SHORT_SOCK_LOW of its
+    height.  The shipped masks already leave them out; this keeps every later step (the halos, the feet, the
+    consistency rounds) from toning them.  A bent knee's warm skin between the shorts and the sock is not pale and
+    keeps its own mask.  Returns (sock pixels no longer toned, the socks per sheet: never toned again)."""
+    removed = 0
+    socks_out = {s: np.zeros(v[2].shape, bool) for s, v in sheets.items()}
+    for sex, r in sorted(rows_with):
+        for sheet in body_sheets(sex):
+            if sheet not in sheets:
+                continue
+            art = sheets[sheet][0]
+            for c in sheet_columns(sheet, sex):
+                sl = cell(art, sheet, r, c)
+                a = art[sl]
+                op = a[..., 3] >= 128
+                fy = np.nonzero(op.any(1))[0]
+                if not len(fy):
+                    continue
+                lab = oklab(a[..., :3])
+                sock = op & (lab[..., 0] >= SOCK_LEG_L) & (np.hypot(lab[..., 1], lab[..., 2]) <= SHORT_SOCK_C)
+                sock[:fy[0] + int(SHORT_SOCK_LOW * (fy[-1] - fy[0] + 1))] = False
+                removed += int((sock & (new_skin[sheet][sl] | soft_on[sheet][sl])).sum())
+                new_skin[sheet][sl] &= ~sock
+                soft_on[sheet][sl] &= ~sock
+                socks_out[sheet][sl] |= sock
+    return removed, socks_out
+
+
+def sock_legs(a):
+    """LONG_SOCKS: (leg, distance from the body inside the leg, strip width) of one body cell."""
+    op = a[..., 3] >= 128
+    none = np.zeros(op.shape, bool)
+    if not op.any():
+        return none, np.full(op.shape, 99), 0
+    lab = oklab(a[..., :3])
+    L = lab[..., 0]
+    light = op & (L >= SOCK_LEG_L)
+    sockish = lab[..., 1] <= SOCK_SKIN_A
+    rest = op & ~light
+    lbl, n = components(rest)
+    if not n:
+        return none, np.full(op.shape, 99), 0
+    sizes = np.bincount(lbl.ravel(), minlength=n + 1)
+    sizes[0] = 0
+    big = int(np.argmax(sizes))
+    # the body is the largest darker piece, and any other big piece as light as it (shorts cut in two by a hand)
+    body = lbl == big
+    for j in range(1, n + 1):
+        if j != big and sizes[j] >= SOCK_SHOE_MIN and np.median(L[lbl == j]) > SOCK_SHOE_L:
+            body |= lbl == j
+    fy = np.nonzero(op.any(1))[0]
+    k = max(1, int(round((fy[-1] - fy[0]) / SOCK_STRIP_PER)))
+    mid = (fy[0] + fy[-1]) / 2
+    top = fy[0] + SOCK_LEG_TOP * (fy[-1] - fy[0])
+
+    def walk(body, shoes):
+        leg = none.copy()
+        walkable = light & (sockish | dilate(body, k + 1))
+        for shoe, speck in shoes:
+            cur = dilate(shoe) & walkable & ~leg
+            seen = cur.copy()
+            d, d0 = 1, None
+            while cur.any() and d < 80:
+                if d0 is None and (dilate(cur) & body).any():
+                    d0 = d
+                if d0 is not None and d >= d0 + k + SOCK_PAST:
+                    break
+                cur = dilate(cur) & walkable & ~seen
+                seen |= cur
+                d += 1
+            if d0 is not None and not (speck and np.nonzero(seen.any(1))[0][0] < top):
+                leg |= seen
+        return leg
+
+    shoes = []
+    for j in range(1, n + 1):
+        shoe = lbl == j
+        if not (body & shoe).any() and np.nonzero(shoe.any(1))[0].mean() >= mid:
+            shoes.append((shoe, shoe.sum() < SOCK_SHOE_MIN or np.median(L[shoe]) > SOCK_SHOE_L))
+    leg = walk(body, shoes)
+    if not leg.any():
+        # sitting, the feet are raised: a shoe (not a speck) in the upper half too
+        leg = walk(body, [((lbl == j), False) for j in range(1, n + 1) if not (body & (lbl == j)).any() and sizes[j] >= SOCK_SHOE_MIN
+                          and np.median(L[lbl == j]) <= SOCK_SHOE_L])
+    if not leg.any():
+        # the shoes touch the shorts (one darker piece): the body's lowest part (SOCK_FEET) is the shoes
+        low = np.zeros(op.shape, bool)
+        low[fy[0] + int(round(SOCK_FEET * (fy[-1] - fy[0]))):] = True
+        if (body & low).any():
+            body = body & ~low
+            leg = walk(body, [((lbl == big) & low, False)])
+    dist = np.full(op.shape, 99)
+    cur = leg & dilate(body)
+    d = 1
+    while cur.any() and d <= k:
+        dist[cur] = d
+        cur = dilate(cur) & leg & (dist == 99)
+        d += 1
+    return leg, dist, k
+
 def bare_legs(sheets, new_skin, soft_on, rows_with) -> int:
     """Legs below a dress are skin (the owner: feet join legs; RULES: BARE_LEGS, VF2 woman 37, whose SKIRT_CLOTH also
     took the shaded far leg, since most other outfits wear trousers there).  In the lowest LEG_BAND of the figure, an
@@ -1995,8 +2499,8 @@ def bare_legs(sheets, new_skin, soft_on, rows_with) -> int:
 def inner_prints(sheets, new_skin, soft_on, rows_with) -> int:
     """A dress whose print is cloth (RULES: INNER_PRINTS, VF2 woman 37: peach tulips on a grey-blue dress, toned in
     pieces where her hands swing): a toned piece that never reaches the figure's edge, of at most INNER_PRINT_MAX px,
-    where under INNER_PRINT_SHARE of the other outfits (same sheet and frame) are skin, is cloth.  Her hands over the
-    skirt are where nearly all the others' hands are (87% and more), her legs reach the edge below the hem.  Returns
+    where under INNER_PRINT_SHARE of the other outfits (same sheet and frame) are skin, is cloth; a piece reaching the figure's top INNER_PRINT_NECK is the neck (seen from behind, inside the collar) and
+    stays.  Her hands over the skirt are where nearly all the others' hands are (87% and more), her legs reach the edge below the hem.  Returns
     pixels removed."""
     removed = 0
     for sex, r in sorted(rows_with):
@@ -2016,10 +2520,14 @@ def inner_prints(sheets, new_skin, soft_on, rows_with) -> int:
                         share += new_skin[sheet][cell(art, sheet, r2, c)]
                 share /= max(rows - 1, 1)
                 edge = dilate(~op, 1)
+                fy = np.nonzero(op.any(1))[0]
+                neck = np.zeros(k.shape, bool)
+                neck[:fy[0] + int(round(INNER_PRINT_NECK * (fy[-1] - fy[0]))) + 1] = True
                 lbl, n = components(k)
                 for i in range(1, n + 1):
                     p = lbl == i
-                    if p.sum() <= INNER_PRINT_MAX and not (p & edge).any() and share[p].mean() < INNER_PRINT_SHARE:
+                    if (p.sum() <= INNER_PRINT_MAX and not (p & edge).any() and not (p & neck).any()
+                            and share[p].mean() < INNER_PRINT_SHARE):
                         new_skin[sheet][sl] &= ~p
                         soft_on[sheet][sl] &= ~p
                         removed += int(p.sum())
@@ -2084,7 +2592,7 @@ def midriff(sheets, new_skin, soft_on, rows_with) -> dict:
     PANTS_TOP of the figure), in pieces of at least FOOT_PIECE pixels.  Returns {sheet: boolean pixels added}."""
     added = {s: np.zeros(v[2].shape, bool) for s, v in sheets.items()}
     for sex, r in sorted(rows_with):
-        arm, cells = [], []
+        arm, cells, band_of = [], [], {}
         for sheet in body_sheets(sex):
             art = sheets[sheet][0]
             for c in sheet_columns(sheet, sex):
@@ -2104,6 +2612,7 @@ def midriff(sheets, new_skin, soft_on, rows_with) -> dict:
                 band[ys_[0] + int(MIDRIFF_BAND[0] * span): ys_[0] + int(MIDRIFF_BAND[1] * span)] = True
                 arm.append(lab[new_skin[sheet][sl] & op & top & (others >= LIMB_SHARE)])
                 cells.append((sheet, sl, op & band & (others < 0.2) & ~new_skin[sheet][sl], lab))
+                band_of[sheet, sl[0].start, sl[1].start] = op & band
         ref = np.unique(np.round(np.concatenate(arm), 3), axis=0) if arm else np.zeros((0, 3))
         if not len(ref):
             continue
@@ -2118,6 +2627,26 @@ def midriff(sheets, new_skin, soft_on, rows_with) -> dict:
             for k in range(1, n + 1):
                 if (lbl == k).sum() < FOOT_PIECE:
                     m[lbl == k] = False
+            # the belly's lit middle (the full audit, 2026-12-06: a pale patch of VF2 woman 21's belly stayed
+            # untoned) is lighter than any arm skin: from the belly's toned skin in the band, the band's untoned
+            # pixels within MIDRIFF_DE of the belly's own toned colours, on its hue (GROW_HUE) and no richer than it
+            # (the gold sash and the red top never)
+            belly = (m | new_skin[sheet][sl]) & band_of[sheet, sl[0].start, sl[1].start]
+            if belly.sum() >= FOOT_PIECE:
+                hue0, _c0, cmax, _l0 = skin_stats(lab, belly)
+                own = np.unique(np.round(lab[belly], 3), axis=0)
+                d2 = np.min(np.linalg.norm(lab[ys, xs][:, None, :] - own[None, :, :], axis=2), axis=1)
+                lit = np.zeros(cand.shape, bool)
+                lit[ys[d2 <= MIDRIFF_DE], xs[d2 <= MIDRIFF_DE]] = True
+                chroma = np.hypot(lab[..., 1], lab[..., 2])
+                lit &= (np.abs(hue_off(lab, hue0)) <= GROW_HUE) & (chroma <= cmax)
+                grown = belly.copy()
+                while True:
+                    step = dilate(grown) & lit & ~grown
+                    if not step.any():
+                        break
+                    grown |= step
+                m |= grown & cand
             new_skin[sheet][sl] |= m
             soft_on[sheet][sl] &= ~m
             added[sheet][sl] |= m
@@ -2251,6 +2780,22 @@ def holiday_outfits(workbench: Path, sheets, new_skin, out: Path, record) -> set
                     keep = np.zeros(n + 1, bool)
                     keep[np.unique(lbl[k & sure])] = True
                     keep[0] = False
+                    if (sex, num) in HOLIDAY_BARE_FEET:
+                        # a raised bare foot (the back foot mid-stride, man 53's frames 8, 9 and 24; the full audit
+                        # 2026-12-06): a toned piece below HOLIDAY_RAISED_FOOT of the figure on its edge whose pixels
+                        # are at least HOLIDAY_FOOT_PEACH peach skin.  A snowflake sits inside the red and is pink or white
+                        a_ = art[sl]
+                        lab_s = lab_l[sl]
+                        C_ = np.hypot(lab_s[..., 1], lab_s[..., 2])
+                        H_ = np.degrees(np.arctan2(lab_s[..., 2], lab_s[..., 1]))
+                        peach = (H_ >= HOLIDAY_SKIN_H + 10) & (H_ <= 90) & (C_ >= GROW_MIN_C + 0.025)
+                        bg = dilate(a_[..., 3] < 128, 1)
+                        half = ys[0] + int(HOLIDAY_RAISED_FOOT * (ys[-1] - ys[0]))
+                        for i in range(1, n + 1):
+                            p = lbl == i
+                            if (not keep[i] and np.nonzero(p.any(1))[0][0] >= half and (p & bg).any()
+                                    and peach[p].mean() >= HOLIDAY_FOOT_PEACH):
+                                keep[i] = True
                     maybe = np.zeros(n + 1, bool)
                     maybe[np.unique(lbl[k & (share >= CORE_SHARE)])] = True
                     maybe[0] = False
@@ -2263,6 +2808,26 @@ def holiday_outfits(workbench: Path, sheets, new_skin, out: Path, record) -> set
                     for i in np.nonzero(maybe)[0]:
                         p = lab_c[lbl == i]
                         d = np.min(np.linalg.norm(p[:, None, :] - own_p[None, :, :], axis=2), axis=1)
+                        if (d < GROW_DE).mean() >= HOLIDAY_OWN:
+                            keep[i] = True
+                if layer.endswith("_portrait") and len(own_p):
+                    # MIRROR (the full audit 2026-12-06: woman 50's portrait had one knee toned, the other not): the
+                    # portrait stands facing us, so a piece lying where the other side's kept piece mirrors (at least
+                    # HOLIDAY_MIRROR of it, within HOLIDAY_MIRROR_PX) is kept too when it is this outfit's own skin
+                    # colour (HOLIDAY_OWN of its pixels within GROW_DE of the sure pieces' colours)
+                    art_p = next(a_ for l_, a_, _m, _c in parts if l_ == layer)
+                    xs_ = np.nonzero((art_p[sl][..., 3] >= 128).any(0))[0]
+                    kept_ = dilate(keep[lbl], HOLIDAY_MIRROR_PX)
+                    lab_c = labs[layer][sl]
+                    for i in range(1, len(keep)):
+                        if keep[i]:
+                            continue
+                        py, px = np.nonzero(lbl == i)
+                        mx = xs_[0] + xs_[-1] - px
+                        ok = (mx >= 0) & (mx < lbl.shape[1])
+                        if not ok.any() or kept_[py[ok], mx[ok]].sum() < HOLIDAY_MIRROR * len(px):
+                            continue
+                        d = np.min(np.linalg.norm(lab_c[py, px][:, None, :] - own_p[None, :, :], axis=2), axis=1)
                         if (d < GROW_DE).mean() >= HOLIDAY_OWN:
                             keep[i] = True
                 skins[layer][sl] = keep[lbl]
