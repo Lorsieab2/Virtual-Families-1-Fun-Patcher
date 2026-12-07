@@ -870,6 +870,179 @@ def test_a_career_an_event_changed_is_a_career_changed_record_naming_the_event(b
         "  How: Popup Event: Professional Career Training", "  Generation: 1")
 
 
+def test_an_event_that_changed_nothing_says_no_effect(built):
+    # The Water Pressure Surge's choice A, through its REAL ImpactGame in this house: no money, food, value, career
+    # or household change, so the record says "(no effect)" (the owner's rule for every outcome that did nothing).
+    w = house(built)
+    w.physiology()                                            # the careers as they are
+    before = len(w.headings())
+    assert w.pop_up(64) == [64]
+    assert find(w, "Random Event 1") == body(STAMP + "Random Event 1", "  Popup Event: The Water Pressure Surge",
+                                             "  Choice: A", "  Effect: (no effect)", "  Generation: 1")
+    assert len(w.headings()) == before + 1, "nothing else written"
+
+
+def test_an_event_whose_only_change_is_a_career_or_a_newcomer_has_no_no_effect_line(built):
+    w = house(built)
+    w.physiology()
+    assert w.pop_up(69) == [69]                               # The Career Change Counselor: only Ann's career changes
+    assert find(w, "Random Event 1") == body(STAMP + "Random Event 1", "  Popup Event: The Career Change Counselor",
+                                             "  Choice: A", "  Generation: 1"), "the Career changed record is the effect"
+    assert "  How: Popup Event: The Career Change Counselor\n" in find(w, "Career changed 1")
+    w2 = house(built)
+    w2.visitor_names.append("Wren")
+    assert w2.pop_up(49) == [49]                              # The Little Visitor: the Arrived record is the effect
+    assert "(no effect)" not in find(w2, "Random Event 1")
+
+
+# What each stock event's dialog code can write, for every event and choice that the test house can show with no
+# money, food, value, career or household change (vanilla disassembly of the result text +0x2C, the choice +0x38 and
+# ImpactGame +0x30 / +0x34; "A" is also an event with no choices). "(no effect)" is written only for the NO_EFFECT
+# ones: their code can change nothing but the money, the food or the event's own amount (+8).
+WRITES = {
+    (3, "A"): "a chosen villager's animation and thought (0x48C910, 0x48DDA0, 0x48DE50, 0x48CAF0), then the money "
+              "(unproven: excluded)",
+    (5, "A"): "as 3, and the event's own amount (excluded)",
+    (6, "A"): "as 3 (excluded)",
+    (7, "A"): "a villager's animation and AdvanceCareer 0x48F590: career progress (+0x2B74), not only the level (excluded)",
+    (9, "A"): "a villager's career progress +0x2B74 = 0, animation (excluded)",
+    (10, "A"): "as 3, without 0x48CAF0 (excluded)", (11, "A"): "as 3 (excluded)",
+    **{(n, "A"): "nothing: ImpactGame is a plain ret" for n in range(12, 19)},
+    (19, "A"): "a collectible (0x414A20) (excluded)",
+    (20, "A"): "the weather (0x4921B0, 0x492280) (excluded)",
+    (21, "A"): "a hammock for the house (0x423660 +0xEC) and every villager's animation (excluded)",
+    **{(n, "A"): "the money: AdjustMoney(+amount)" for n in (22, 23, 24, 27, 34, 45)},
+    **{(n, "A"): "the money: AdjustMoney(-amount)" for n in (28, 29, 30, 36, 46)},
+    (31, "A"): "as 3 (excluded)", (32, "A"): "as 3 (excluded)", (33, "A"): "as 3, without 0x48CAF0 (excluded)",
+    (35, "A"): "as 3, without 0x48CAF0 (excluded)",
+    (40, "A"): "an illness for each family member (+0x2B36, 0x48FD80) (excluded)",
+    (41, "A"): "every villager's animation 0x76 (0x48AB50, villager +0x13590) (excluded)",
+    (47, "A"): "trash in the yard (0x413D40, 0x501858 table) (excluded)",
+    (48, "A"): "the lawn (0x413DC0, 0x501858 table) (excluded)",
+    (49, "B"): "nothing: a plain ret", (50, "B"): "nothing: a plain ret",
+    (51, "A"): "an item (0x4973E0 on 0x8958E8) (excluded)", (51, "B"): "nothing: a plain ret",
+    (52, "A"): "an item (0x4973E0 on 0x8958E8) (excluded)", (52, "B"): "nothing: a plain ret",
+    (53, "A"): "an item (0x4973E0 on 0x8958E8) (excluded)", (53, "B"): "nothing: a plain ret",
+    (54, "A"): "the food: food -= food / 3", (54, "B"): "nothing: a plain ret",
+    (55, "B"): "nothing: a plain ret",
+    (56, "B"): "nothing: a plain ret",
+    (57, "A"): "a house flag (0x423660 +0x3C) and the money (excluded)",
+    (58, "B"): "the event's own amount (the result text): nothing else",
+    (59, "B"): "nothing: a plain ret",
+    (62, "B"): "nothing: a plain ret",
+    (64, "A"): "nothing: a plain ret", (64, "B"): "five house things through 0x4938C0 on 0x8752F0 (excluded)",
+    (65, "B"): "nothing: a plain ret",
+    (66, "B"): "nothing: a plain ret",
+    (67, "A"): "three house things through 0x4938C0 on 0x8752F0 (excluded)", (67, "B"): "nothing: a plain ret",
+    (68, "B"): "0x4938C0 on 0x8752F0 and an illness (+0x2B32, 0x48FD80) (excluded)",
+    (69, "B"): "nothing: a plain ret",
+    (70, "B"): "the event's own amount (the choice +0x38): nothing else",
+    (71, "B"): "nothing: a plain ret",
+}
+# Every event and choice whose code can change only the money, the food or its own amount, whether or not this
+# house shows it (55 A, 59 A, 66 A, 71 A always change the money: they never say it, but they could).
+NO_EFFECT = {(n, "A") for n in (*range(12, 19), 22, 23, 24, 27, 28, 29, 30, 34, 36, 45, 46, 54, 55, 59, 64, 66, 71)} | \
+            {(n, "B") for n in (49, 50, 51, 52, 53, 54, 55, 56, 58, 59, 62, 65, 66, 67, 69, 70, 71)}
+
+
+def test_the_no_effect_table_is_the_dlls():
+    src = (SRC / "vf1logs.cpp").read_text(encoding="utf-8")
+    table = src[src.index("kNoEffect[72] = {"):]
+    table = re.sub(r"//[^\n]*|/\*.*?\*/", "", table[table.index("{") + 1:table.index("};")], flags=re.S)
+    bits = [int(x) for x in table.replace("\n", " ").split(",") if x.strip()]
+    assert len(bits) == 72
+    dll = {(n, c) for n, b in enumerate(bits) for c, bit in (("A", 1), ("B", 2)) if b & bit}
+    assert dll == NO_EFFECT
+    assert {k for k, v in WRITES.items() if "excluded" not in v} <= NO_EFFECT
+    assert not {k for k, v in WRITES.items() if "excluded" in v} & NO_EFFECT
+
+
+def test_the_dialog_code_of_each_no_effect_event_is_what_was_read():
+    """Each NO_EFFECT event's result text, choice and ImpactGame are the functions read in the disassembly."""
+    exe = L.Exe(vanilla_exe().read_bytes())
+
+    def u32(va):
+        return struct.unpack("<I", exe.read(va, 4))[0]
+    rows = list(csv.reader(REGISTRY.read_text(encoding="utf-8").splitlines(), delimiter="\t"))
+    vtables = {int(r[0]): int(r[1], 16) for r in rows}
+    ret4, ret, money_up, money_down, no_text = 0x4355C0, 0x44CDA0, 0x418430, 0x4180B0, 0x4173B0
+    want = {n: (ret, ret4) for n in range(12, 19)}
+    want.update({n: (money_up, ret4) for n in (22, 23, 24, 27, 34, 45)})
+    want.update({n: (money_down, ret4) for n in (28, 29, 30, 36, 46)})
+    for n, (impact, choice_fn) in want.items():
+        vt = vtables[n]
+        assert (u32(vt + 0x34), u32(vt + 0x38), u32(vt + 0x2C)) == (impact, choice_fn, no_text), n
+    # event: (ImpactGame(choice), the result text); the choice +0x38 is a plain ret but for 70 (its own amount)
+    impact_choice = {49: (0x418800, 0x4187E0), 50: (0x4188B0, 0x418890), 51: (0x418990, 0x418970),
+                     52: (0x418A30, 0x418A10), 53: (0x418AD0, 0x418AB0), 54: (0x418B70, 0x418B50),
+                     55: (0x418CA0, 0x418C30), 56: (0x418D90, 0x418D70), 58: (0x418F30, 0x418F10),
+                     59: (0x419030, 0x418FE0), 62: (0x419230, 0x419210), 64: (0x419510, 0x4194F0),
+                     65: (0x419650, 0x419630), 66: (0x419780, 0x419760), 67: (0x419840, 0x419820),
+                     69: (0x419A20, 0x419A00), 70: (0x419B00, 0x419AB0), 71: (0x419C60, 0x419C40)}
+    for n, (impact, text) in impact_choice.items():
+        vt = vtables[n]
+        assert (u32(vt + 0x30), u32(vt + 0x2C), u32(vt + 0x38)) == (impact, text, 0x419AD0 if n == 70 else ret4), n
+    # the plain rets: each "nothing" choice's branch is a ret at once (cmp [esp+4], 0 / jne <ret 4>, or ret 4)
+    assert exe.read(ret4, 3) == b"\xC2\x04\x00" and exe.read(ret, 1) == b"\xC3"
+
+
+def test_no_effect_is_only_said_for_an_event_whose_code_changes_nothing_else(built):
+    """Every stock event and choice the test house can show, through its REAL code: "(no effect)" only for NO_EFFECT,
+    and for each of those, no byte outside the money, the food, the event's own amount and the chooser's "shown"
+    flag changed while its dialog was up."""
+    from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_WRITE
+    import kids_emu
+    said, ran = set(), set()
+    for n, (title, email) in sorted(registry().items()):
+        for choice in "AB":
+            w = house(built)
+            w.physiology()
+            ev = w.event_object(n)
+            if choice == "B" and not w.has_choices(ev):
+                continue
+            w.choose(choice)
+            e, state = w.e, {"on": False, "dialog": 0, "old": {}}
+            dll = (kids_emu.DLL_BASE, kids_emu.DLL_BASE + e.dll.OPTIONAL_HEADER.SizeOfImage)
+
+            def on(uc, address, size, user, state=state, e=e):
+                state["on"], state["dialog"] = True, e.reg(kids_emu.UC_X86_REG_ECX)
+
+            def off(uc, address, size, user, state=state):
+                state["on"] = False
+
+            def write(uc, access, address, size, value, user, state=state, e=e, dll=dll):
+                d = state["dialog"]
+                if state["on"] and not kids_emu.STACK_BASE <= address < kids_emu.STACK_BASE + kids_emu.STACK_SIZE and \
+                        not kids_emu.TEB_BASE <= address < kids_emu.TEB_BASE + 0x1000 and \
+                        not dll[0] <= address < dll[1] and not d <= address < d + 0x86C:
+                    for k in range(size):
+                        state["old"].setdefault(address + k, e.read(address + k, 1)[0])
+            e.uc.hook_add(UC_HOOK_CODE, on, begin=L.FUNCTIONS["IE_DIALOG_HANDLER"], end=L.FUNCTIONS["IE_DIALOG_HANDLER"])
+            e.uc.hook_add(UC_HOOK_CODE, off, begin=0x41B2CA, end=0x41B2CA)      # DoModal has returned to the chooser
+            e.uc.hook_add(UC_HOOK_MEM_WRITE, write)
+            try:
+                shown = w.email(n) if email else w.pop_up(n)
+            except Exception as exc:                                       # CanFire false in this house
+                assert "cannot fire here" in str(exc), (n, exc)
+                continue
+            if not shown:
+                continue
+            ran.add((n, choice))
+            record = find(w, "Random Event 1")
+            if "(no effect)" in record:
+                said.add((n, choice))
+            if (n, choice) in NO_EFFECT:
+                allowed = {*range(L.MONEY, L.MONEY + 4), *range(L.FOOD, L.FOOD + 4), *range(ev + 8, ev + 12)}
+                changed = {a for a, old in state["old"].items() if e.read(a, 1)[0] != old and a not in allowed}
+                assert not changed, (n, choice, sorted(hex(a) for a in changed))
+    assert said <= NO_EFFECT, sorted(said - NO_EFFECT)
+    # every table row ran here and changed none of the compared things: "(no effect)" exactly for the NO_EFFECT ones
+    assert set(WRITES) <= ran, sorted(set(WRITES) - ran)
+    assert {k for k in WRITES if k in NO_EFFECT} == said & set(WRITES)
+    assert said <= set(WRITES), sorted(said - set(WRITES))
+    assert (36, "A") in said and (41, "A") not in said
+
+
 def test_a_career_the_game_changed_is_one_record_after_the_physiology_pass(built):
     w = family(built)
     w.set_career(1, 5, 2)
