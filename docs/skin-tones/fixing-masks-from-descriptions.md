@@ -310,6 +310,9 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
   SHORT_SOCKS (VF2's knee-shorts outfits; the same script): pale socks low on the figure are cloth and never toned;
   no VF1 row uses it.
   `tests/test_skin_mask_rules.py::test_the_description_tools_short_socks_stay_cloth_and_a_bent_knee_keeps_its_mask`.
+- **Clothing specks** (INNER_PRINTS on men 4 and 5; the full audit, 2026-12-06: dots on the khaki shorts beside the
+  hand, male_bodies00 4,23): a toned piece of at most 30 px that touches no background, where under half of the other
+  outfits are skin, is the cloth's.
 - **Ears** (big heads; the full audit, 2026-12-06: big head 5,1 had both ears cream): an untoned piece of skin color
   (within OKLab 0.2 of the inner skin, no more than 0.30 darker, on the skin's hue and no richer than 1.5 times its
   chroma) of at most 80 pixels that touches the face, has at least 70% of the pixels around it the face or the
