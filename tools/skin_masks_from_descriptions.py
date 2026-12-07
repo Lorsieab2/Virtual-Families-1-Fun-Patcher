@@ -109,6 +109,10 @@ HOLIDAY_OWN = 0.8       # ... or reaches CORE_SHARE with this share of its pixel
 HOLIDAY_SKIN_H = 30     # OKLab hue (degrees): VF skin is peach, above this; a pinker Holiday pixel is cloth (snowflakes)
 HOLIDAY_SOLE_C = 0.07   # the pyjamas' bare soles are grey-pink: chroma under this, lighter than HOLIDAY_SOLE_L
 HOLIDAY_SOLE_L = 0.45
+HOLIDAY_MIRROR_PX = 3      # ... within this many pixels (a knee bends a little higher on one side)
+HOLIDAY_MIRROR = 0.5     # a portrait piece mirroring a kept piece this much is weighed by its colour (MIRROR)
+HOLIDAY_FOOT_PEACH = 0.6  # ... with at least this share of its pixels peach skin
+HOLIDAY_RAISED_FOOT = 0.5  # a pyjamas' raised bare foot lies below this share of the figure (ANCHOR)
 HOLIDAY_SOLE_MIN = 20   # a sole-only foot: a grey piece this big past a green cuff (snowflakes are at most 13 px)
 OLD_FROM_YOUNG = ("VF1",)  # games whose old women's heads are their young heads' drawings (the face no wider)
 PANTS_GAP = 5
@@ -2720,6 +2724,22 @@ def holiday_outfits(workbench: Path, sheets, new_skin, out: Path, record) -> set
                     keep = np.zeros(n + 1, bool)
                     keep[np.unique(lbl[k & sure])] = True
                     keep[0] = False
+                    if (sex, num) in HOLIDAY_BARE_FEET:
+                        # a raised bare foot (the back foot mid-stride, man 53's frames 8, 9 and 24; the full audit
+                        # 2026-12-06): a toned piece below HOLIDAY_RAISED_FOOT of the figure on its edge whose pixels
+                        # are at least HOLIDAY_FOOT_PEACH peach skin.  A snowflake sits inside the red and is pink or white
+                        a_ = art[sl]
+                        lab_s = lab_l[sl]
+                        C_ = np.hypot(lab_s[..., 1], lab_s[..., 2])
+                        H_ = np.degrees(np.arctan2(lab_s[..., 2], lab_s[..., 1]))
+                        peach = (H_ >= HOLIDAY_SKIN_H + 10) & (H_ <= 90) & (C_ >= GROW_MIN_C + 0.025)
+                        bg = dilate(a_[..., 3] < 128, 1)
+                        half = ys[0] + int(HOLIDAY_RAISED_FOOT * (ys[-1] - ys[0]))
+                        for i in range(1, n + 1):
+                            p = lbl == i
+                            if (not keep[i] and np.nonzero(p.any(1))[0][0] >= half and (p & bg).any()
+                                    and peach[p].mean() >= HOLIDAY_FOOT_PEACH):
+                                keep[i] = True
                     maybe = np.zeros(n + 1, bool)
                     maybe[np.unique(lbl[k & (share >= CORE_SHARE)])] = True
                     maybe[0] = False
@@ -2732,6 +2752,26 @@ def holiday_outfits(workbench: Path, sheets, new_skin, out: Path, record) -> set
                     for i in np.nonzero(maybe)[0]:
                         p = lab_c[lbl == i]
                         d = np.min(np.linalg.norm(p[:, None, :] - own_p[None, :, :], axis=2), axis=1)
+                        if (d < GROW_DE).mean() >= HOLIDAY_OWN:
+                            keep[i] = True
+                if layer.endswith("_portrait") and len(own_p):
+                    # MIRROR (the full audit 2026-12-06: woman 50's portrait had one knee toned, the other not): the
+                    # portrait stands facing us, so a piece lying where the other side's kept piece mirrors (at least
+                    # HOLIDAY_MIRROR of it, within HOLIDAY_MIRROR_PX) is kept too when it is this outfit's own skin
+                    # colour (HOLIDAY_OWN of its pixels within GROW_DE of the sure pieces' colours)
+                    art_p = next(a_ for l_, a_, _m, _c in parts if l_ == layer)
+                    xs_ = np.nonzero((art_p[sl][..., 3] >= 128).any(0))[0]
+                    kept_ = dilate(keep[lbl], HOLIDAY_MIRROR_PX)
+                    lab_c = labs[layer][sl]
+                    for i in range(1, len(keep)):
+                        if keep[i]:
+                            continue
+                        py, px = np.nonzero(lbl == i)
+                        mx = xs_[0] + xs_[-1] - px
+                        ok = (mx >= 0) & (mx < lbl.shape[1])
+                        if not ok.any() or kept_[py[ok], mx[ok]].sum() < HOLIDAY_MIRROR * len(px):
+                            continue
+                        d = np.min(np.linalg.norm(lab_c[py, px][:, None, :] - own_p[None, :, :], axis=2), axis=1)
                         if (d < GROW_DE).mean() >= HOLIDAY_OWN:
                             keep[i] = True
                 skins[layer][sl] = keep[lbl]
