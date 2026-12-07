@@ -22,8 +22,9 @@ head the owner described to them):
         skin colours); sleeves and shirt stop being skin.  ADD_HANDS: the same, only adding, for a mask that missed
         the hands.
       - TORSO_CLOTH: upper-body pixels almost never skin in other outfits are cloth.  PRINTS: small skin-coloured
-        pieces where other outfits are cloth are prints; larger pieces are listed.  SOCKS: skin below white socks is
-        a shoe.  SKIRT_CLOTH: lower-body skin that does not match the other outfits' skin there is cloth (sit sheets:
+        pieces where other outfits are cloth are prints; larger pieces are listed.  LONG_SOCKS: long socks are cloth and
+        the thin strip of skin between them and the shorts is skin (long_socks).  SHORT_SOCKS: the pale socks under
+        knee shorts are cloth, shorts to shoes (short_socks).  SOCKS: skin below white socks is a shoe.  SKIRT_CLOTH: lower-body skin that does not match the other outfits' skin there is cloth (sit sheets:
         listed instead).  FLAG_TORSO: listed, unchanged.  KEEP: the mask already matches the description.
       - Outfits the owner did not list: only tiny prints on the upper body are removed; larger pieces are listed.
   * Heads (heads00/10 and that sex's columns of bigheads00/10, young and old the same row): GROW_FACE adds skin where
@@ -111,6 +112,12 @@ HOLIDAY_SOLE_L = 0.45
 HOLIDAY_SOLE_MIN = 20   # a sole-only foot: a grey piece this big past a green cuff (snowflakes are at most 13 px)
 OLD_FROM_YOUNG = ("VF1",)  # games whose old women's heads are their young heads' drawings (the face no wider)
 PANTS_GAP = 5
+SOCK_LEG_L = 0.66       # LONG_SOCKS: a lower leg's light pixels (the sock and the strip; shoes and shorts are darker) ...
+SOCK_STRIP_PER = 50     # ... the bare strip is one pixel per this many of the figure's height (at least one) ...
+SOCK_PAST = 1           # ... and a leg is walked from its shoe this many pixels past the strip (never into an arm or trim)
+SHORT_SOCK_C = 0.03     # SHORT_SOCKS: a knee-shorts sock is pale (OKLab L at least SOCK_LEG_L) with at most this chroma ...
+SHORT_SOCK_LOW = 0.6    # ... in the figure below this share of its height
+SOCK_SHADE = 2          # ... and the sock's shaded edge, toned pixels this near the light sock (not the strip), is sock too
 LEG_BAND = 0.45         # BARE_LEGS: the lowest share of the figure where a dress's bare legs are grown
 INNER_PRINT_MAX = 30    # INNER_PRINTS: a toned piece this small, away from the figure's edge ...
 INNER_PRINT_SHARE = 0.5  # ... where under this share of the other outfits are skin, is the dress's print
@@ -210,14 +217,16 @@ def head_sheets(sex: str) -> list[str]:
 
 # ---- the rules: (sex, row) -> what the owner's description means.  Rows the owner did not list keep only the
 # global torso rule (PRINTS at the small size).
+SHORT_SOCKS_SAY = ("the owner 2026-12-06: \"the pale pink-white between the shorts and the shoes is SOCKS\"; they stay "
+                   "untoned, shorts to shoes (SHORT_SOCKS)")
 RULES = {
     "VF1": {
         "bodies": {
             ("m", 0): (("KEEP",), "brown overalls and shirt, no shoes: the bare feet are skin (the mask has them)"),
             # the eye sweep (2026-12-04): trousers and shorts toned beside the hand (not described: cloth as seen)
             ("m", 2): (("PANTS_CLOTH",), "not listed (as seen): tan pants toned beside the hand"),
-            ("m", 4): (("PANTS_CLOTH", "SHOES_CLOTH"), "not listed (as seen): khaki shorts toned beside the hand; brown shoes were toned (the release check); the cream lower legs are left as they are"),
-            ("m", 5): (("PANTS_CLOTH", "SHOES_CLOTH"), "not listed (as seen): khaki shorts toned beside the hand; brown shoes were toned (the release check); the cream lower legs are left as they are"),
+            ("m", 4): (("PANTS_CLOTH", "SHOES_CLOTH", "LONG_SOCKS"), "yellow shirt, khaki shorts, long cream socks (the owner 2026-12-06: \"long socks with a thin skin strip between it and the shorts\"): the socks are cloth, the strip is skin; khaki shorts toned beside the hand; brown shoes were toned (the release check)"),
+            ("m", 5): (("PANTS_CLOTH", "SHOES_CLOTH", "LONG_SOCKS"), "blue shirt, the same khaki shorts and long cream socks as man 4: the socks are cloth, the strip is skin; khaki shorts toned beside the hand; brown shoes were toned (the release check)"),
             ("m", 13): (("PANTS_CLOTH",), "not listed (as seen): khaki shorts toned beside the hand"),
             ("m", 15): (("PANTS_CLOTH",), "not listed (as seen): grey-tan shorts toned beside the hand"),
             ("m", 33): (("PANTS_CLOTH",), "not listed (as seen): mustard pants toned beside the hand"),
@@ -262,7 +271,8 @@ RULES = {
         "bodies": {
             ("m", 2): (("KEEP", "UPPER_CLOTH"),"brown T-shirt, camo cargo shorts, sandals: lower legs and feet skin (the mask has them); the shirt's back stripe was toned (the eye sweep)"),
             # the eye sweep (2026-12-04): cloth toned beside a hand, the neck or on the shoes (not described: as seen)
-            ("m", 5): (("PANTS_CLOTH",), "green T-shirt, tan knee shorts: the shorts were toned"),
+            ("m", 3): (("SHORT_SOCKS",), "light blue T-shirt, olive knee shorts, pale socks: " + SHORT_SOCKS_SAY),
+            ("m", 5): (("PANTS_CLOTH", "SHORT_SOCKS"), "green T-shirt, tan knee shorts, pale socks: the shorts were toned; " + SHORT_SOCKS_SAY),
             ("m", 6): (("SHOES_CLOTH",), "white T-shirt, green knee shorts: the tan shoes were toned"),
             ("m", 7): (("SHOES_CLOTH",), "red T-shirt, grey knee shorts: the tan shoes were toned"),
             ("m", 9): (("UPPER_CLOTH",), "pink plaid rolled sleeves, khaki pants: the collar was toned"),
@@ -273,12 +283,12 @@ RULES = {
             ("m", 21): (("PANTS_CLOTH",), "red T-shirt white stripe, camo pants: the camo was toned"),
             ("m", 27): (("UPPER_CLOTH",), "orange vest over pale yellow shirt, brown pants: the vest and collar were toned"),
             ("m", 29): (("PANTS_CLOTH",), "mustard hoodie, rust pants: the pockets were toned beside the hand"),
-            ("m", 36): (("PANTS_CLOTH",), "green Hawaiian shirt, tan knee shorts: the shorts were toned"),
-            ("m", 37): (("PANTS_CLOTH",), "pale green Hawaiian shirt, tan knee shorts: the shorts were toned"),
-            ("m", 41): (("PANTS_CLOTH", "UPPER_CLOTH"), "yellow polo, khaki knee shorts: the shorts and the collar were toned"),
+            ("m", 36): (("PANTS_CLOTH", "SHORT_SOCKS"), "green Hawaiian shirt, tan knee shorts, pale socks: the shorts were toned; " + SHORT_SOCKS_SAY),
+            ("m", 37): (("PANTS_CLOTH", "SHORT_SOCKS"), "pale green Hawaiian shirt, tan knee shorts, pale socks: the shorts were toned; " + SHORT_SOCKS_SAY),
+            ("m", 41): (("PANTS_CLOTH", "UPPER_CLOTH", "SHORT_SOCKS"), "yellow polo, khaki knee shorts, pale socks: the shorts and the collar were toned; " + SHORT_SOCKS_SAY),
             ("m", 44): (("UPPER_CLOTH",), "red/black jacket, grey pants: the collar was toned"),
             ("m", 48): (("UPPER_CLOTH", "PANTS_CLOTH"), "brown/tan patterned sweater, navy pants: the sweater's pattern was toned"),
-            ("m", 24): (("KEEP",), "mustard hooded jacket, olive shorts, white socks: lower legs skin (the mask has them)"),
+            ("m", 24): (("KEEP", "SHORT_SOCKS"), "mustard hooded jacket, olive shorts, white socks up to the shorts: " + SHORT_SOCKS_SAY),
             ("m", 34): (("KEEP",), "white T-shirt, the blue is a collar (cloth; the mask leaves it out)"),
             ("m", 38): (("KEEP",), "white jumpsuit, open collar: some chest skin (the mask has it)"),
             ("m", 49): (("HANDS_NECK",), "white suit, teal shirt: only neck and hands are skin"),
@@ -957,6 +967,8 @@ def four(m):
     g[:, 1:] |= m[:, :-1]
     g[:, :-1] |= m[:, 1:]
     return g
+
+
 def hair_pair(young, old, man):
     """THE OWNER: hair is never skin (blond, light-brown, ginger and light-grey hair included; the full audit,
     2026-12-06, found whole long hair toned on VF2's big heads).  A head's young and old drawings (sheets 00 and 10,
@@ -1996,6 +2008,18 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
     record["inner print pixels removed"] = inner_prints(
         sheets, new_skin, soft_on, {k for k, (ops, _t) in rules["bodies"].items() if "INNER_PRINTS" in ops})
     record["lone cloth specks removed"] = lone_specks(sheets, new_skin, soft_on)
+    # the long socks (LONG_SOCKS) are cloth and the strip above them is skin; the socks never come back as feet
+    s_add, s_rem, socks_px = long_socks(sheets, new_skin, soft_on,
+                                        {k for k, (ops, _t) in rules["bodies"].items() if "LONG_SOCKS" in ops})
+    record["long socks"] = {"strip pixels toned": s_add, "sock pixels no longer toned": s_rem}
+    for s in sheets:
+        never_add[s] |= socks_px[s]
+    # the knee shorts' socks (SHORT_SOCKS) are cloth from the shorts to the shoes, with no strip
+    s_rem, socks_px = short_socks(sheets, new_skin, soft_on,
+                                  {k for k, (ops, _t) in rules["bodies"].items() if "SHORT_SOCKS" in ops})
+    record["short socks"] = {"sock pixels no longer toned": s_rem}
+    for s in sheets:
+        never_add[s] |= socks_px[s]
     # the joined feet change the other outfits' share at those spots: one more round of the tests settles them
     for k, v in consistency(sheets, new_skin, soft_on, long_rows=long_rows, never_add=never_add, exempt=belly).items():
         t = fixed_after.setdefault(k, [0, 0, 0, 0])
@@ -2251,6 +2275,118 @@ def raised_feet(sheets, new_skin, soft_on, rows_with) -> int:
                     added += int(new.sum())
     return added
 
+
+def long_socks(sheets, new_skin, soft_on, rows_with) -> tuple[int, int, dict]:
+    """THE OWNER (2026-12-06, VF1 man 4, the yellow shirt, and man 5, the same shorts): "Yellow-shirt is wearing long
+    socks with a thin skin strip between it and the shorts".  The long socks are clothing and are never toned; the
+    thin strip of bare skin between the shorts' hem and the sock's top is skin, in every frame and turn.  Found by
+    position, not colour (the strip and the cream sock are nearly one colour): each lower leg is the light pixels
+    (OKLab L at least SOCK_LEG_L; its shaded edge, SOCK_SHADE, is the sock's too) that a shoe in the figure's lower
+    half (a separate darker piece) reaches walking up the leg until SOCK_PAST pixels past the strip.  The strip is
+    the leg's pixels next to the body (the largest darker piece: the shorts, shirt and belt), one pixel deep per
+    SOCK_STRIP_PER of the figure's height (at least one: one on the small sprites, two on the portrait), and on its
+    sock (a light trim up the shorts' side is no strip); the rest of the leg is the sock.  Returns (strip pixels toned, sock pixels no longer toned, the socks per sheet: never toned again)."""
+    added = removed = 0
+    socks_out = {s: np.zeros(v[2].shape, bool) for s, v in sheets.items()}
+    for sex, r in sorted(rows_with):
+        for sheet in body_sheets(sex):
+            if sheet not in sheets:
+                continue
+            art = sheets[sheet][0]
+            for c in sheet_columns(sheet, sex):
+                sl = cell(art, sheet, r, c)
+                leg, dist, k = sock_legs(art[sl])
+                if not leg.any():
+                    continue
+                sock = leg & (dist > k)
+                # the strip sits on its sock (a light trim up the shorts' side is reached, but is no strip)
+                strip = leg & (dist <= k) & dilate(sock, k + 1)
+                leg = strip | sock
+                # the shaded side of the sock (darker than SOCK_LEG_L) where the mask has it
+                sock |= new_skin[sheet][sl] & dilate(sock, SOCK_SHADE) & ~dilate(strip, 1) & ~strip
+                added += int((strip & ~new_skin[sheet][sl]).sum())
+                removed += int((sock & (new_skin[sheet][sl] | soft_on[sheet][sl])).sum())
+                new_skin[sheet][sl] = (new_skin[sheet][sl] & ~sock) | strip
+                soft_on[sheet][sl] &= ~(strip | (dilate(sock) & ~dilate(strip)))
+                socks_out[sheet][sl] |= sock
+    return added, removed, socks_out
+
+
+def short_socks(sheets, new_skin, soft_on, rows_with) -> tuple[int, dict]:
+    """THE OWNER (2026-12-06, VF2's knee shorts, men 3, 5, 24, 36, 37 and 41, every sheet): "the pale pink-white
+    between the shorts and the shoes is SOCKS".  They stay untoned.  A sock is the figure's pale pixels (OKLab L at
+    least SOCK_LEG_L, chroma at most SHORT_SOCK_C: the shorts and the skin have colour) below SHORT_SOCK_LOW of its
+    height.  The shipped masks already leave them out; this keeps every later step (the halos, the feet, the
+    consistency rounds) from toning them.  A bent knee's warm skin between the shorts and the sock is not pale and
+    keeps its own mask.  Returns (sock pixels no longer toned, the socks per sheet: never toned again)."""
+    removed = 0
+    socks_out = {s: np.zeros(v[2].shape, bool) for s, v in sheets.items()}
+    for sex, r in sorted(rows_with):
+        for sheet in body_sheets(sex):
+            if sheet not in sheets:
+                continue
+            art = sheets[sheet][0]
+            for c in sheet_columns(sheet, sex):
+                sl = cell(art, sheet, r, c)
+                a = art[sl]
+                op = a[..., 3] >= 128
+                fy = np.nonzero(op.any(1))[0]
+                if not len(fy):
+                    continue
+                lab = oklab(a[..., :3])
+                sock = op & (lab[..., 0] >= SOCK_LEG_L) & (np.hypot(lab[..., 1], lab[..., 2]) <= SHORT_SOCK_C)
+                sock[:fy[0] + int(SHORT_SOCK_LOW * (fy[-1] - fy[0] + 1))] = False
+                removed += int((sock & (new_skin[sheet][sl] | soft_on[sheet][sl])).sum())
+                new_skin[sheet][sl] &= ~sock
+                soft_on[sheet][sl] &= ~sock
+                socks_out[sheet][sl] |= sock
+    return removed, socks_out
+
+
+def sock_legs(a):
+    """LONG_SOCKS: (leg, distance from the body inside the leg, strip width) of one body cell."""
+    op = a[..., 3] >= 128
+    none = np.zeros(op.shape, bool)
+    if not op.any():
+        return none, np.full(op.shape, 99), 0
+    L = oklab(a[..., :3])[..., 0]
+    light = op & (L >= SOCK_LEG_L)
+    rest = op & ~light
+    lbl, n = components(rest)
+    if not n:
+        return none, np.full(op.shape, 99), 0
+    sizes = np.bincount(lbl.ravel(), minlength=n + 1)
+    sizes[0] = 0
+    body = lbl == int(np.argmax(sizes))
+    fy = np.nonzero(op.any(1))[0]
+    k = max(1, int(round((fy[-1] - fy[0]) / SOCK_STRIP_PER)))
+    mid = (fy[0] + fy[-1]) / 2
+    leg = none.copy()
+    for j in range(1, n + 1):
+        shoe = lbl == j
+        if j == int(np.argmax(sizes)) or np.nonzero(shoe.any(1))[0].mean() < mid:
+            continue
+        cur = dilate(shoe) & light & ~leg
+        seen = cur.copy()
+        d, d0 = 1, None
+        while cur.any() and d < 80:
+            if d0 is None and (dilate(cur) & body).any():
+                d0 = d
+            if d0 is not None and d >= d0 + k + SOCK_PAST:
+                break
+            cur = dilate(cur) & light & ~seen
+            seen |= cur
+            d += 1
+        if d0 is not None:
+            leg |= seen
+    dist = np.full(op.shape, 99)
+    cur = leg & dilate(body)
+    d = 1
+    while cur.any() and d <= k:
+        dist[cur] = d
+        cur = dilate(cur) & leg & (dist == 99)
+        d += 1
+    return leg, dist, k
 
 def bare_legs(sheets, new_skin, soft_on, rows_with) -> int:
     """Legs below a dress are skin (the owner: feet join legs; RULES: BARE_LEGS, VF2 woman 37, whose SKIRT_CLOTH also

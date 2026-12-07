@@ -297,6 +297,19 @@ darkest tone, and what was found is fixed by these rules (the descriptions above
   line's ends in; then a toned piece apart from the cell's biggest one with at least half of the pixels around it
   hair is hair.
   `tests/test_skin_mask_rules.py::test_the_description_tools_hair_leftovers_take_a_curls_line_and_a_fringe_speck_but_never_the_face`.
+- **Long socks** (LONG_SOCKS, men 4 and 5; the owner, 2026-12-06: "Yellow-shirt is wearing long socks with a thin
+  skin strip between it and the shorts"): the long cream socks are cloth and never toned; the thin strip of bare skin
+  between the shorts' hem and the socks' tops is skin, in every frame and turn of male_bodies00, male_actions00,
+  male_sit00 and the portrait. Found by position, not color (the strip and the sock are nearly one color): each lower
+  leg is the light pixels (OKLab L at least 0.66, with the sock's shaded edge within 2 px) that a shoe in the
+  figure's lower half reaches walking up the leg; the strip is the leg's pixels next to the shorts, one pixel deep per
+  50 px of the figure's height (one on the small sprites, two on the portrait), and only where it sits on its sock;
+  the rest of the leg is the sock, which no later step tones again. The crouched action frames 1 and 2 show no lower
+  leg and are left as they are.
+  `tests/test_skin_mask_rules.py::test_the_description_tools_long_socks_leave_the_sock_cloth_and_tone_the_strip_above_it`.
+  SHORT_SOCKS (VF2's knee-shorts outfits; the same script): pale socks low on the figure are cloth and never toned;
+  no VF1 row uses it.
+  `tests/test_skin_mask_rules.py::test_the_description_tools_short_socks_stay_cloth_and_a_bent_knee_keeps_its_mask`.
 - **Ears** (big heads; the full audit, 2026-12-06: big head 5,1 had both ears cream): an untoned piece of skin color
   (within OKLab 0.2 of the inner skin, no more than 0.30 darker, on the skin's hue and no richer than 1.5 times its
   chroma) of at most 80 pixels that touches the face, has at least 70% of the pixels around it the face or the

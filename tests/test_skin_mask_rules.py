@@ -188,6 +188,66 @@ def test_the_description_tools_ears_tone_an_ear_beside_the_face_but_never_hair()
     assert not D.ears(cell, mask, mask, _is(cell, ear)).any()    # hair (HAIR PAIR) is never an ear
 
 
+def test_the_description_tools_long_socks_leave_the_sock_cloth_and_tone_the_strip_above_it():
+    """The owner (2026-12-06, VF1 man 4): "Yellow-shirt is wearing long socks with a thin skin strip between it and the
+    shorts".  Found by position: a leg walked up from its shoe to the shorts; the strip next to the shorts is skin,
+    the sock below it is cloth, whatever the mask had; the shoe and the shorts are never touched."""
+    import skin_masks_from_descriptions as D
+    cell = np.zeros((70, 40, 4), np.uint8)
+    khaki, cream, shoe = (140, 120, 60, 255), (255, 250, 200, 255), (70, 50, 30, 255)
+    cell[5:40, 8:32] = khaki                                     # shirt and shorts: the body
+    cell[40:58, 12:18] = cream                                   # a long sock up to the shorts' hem
+    cell[58:63, 10:20] = shoe                                    # its shoe
+    mask = _is(cell, cream)                                      # the mask had the whole sock toned
+    leg, dist, k = D.sock_legs(cell)
+    assert k == 1 and leg[_is(cell, cream)].all()                # the whole leg is found, the strip one pixel
+    assert not leg[_is(cell, shoe) | _is(cell, khaki)].any()
+    sheets = {"male_bodies00": (cell, mask, mask)}
+    new_skin = {"male_bodies00": mask.copy()}
+    soft = {"male_bodies00": np.zeros(mask.shape, bool)}
+    layout = dict(D.LAYOUT)
+    D.LAYOUT.clear()
+    D.LAYOUT["male_bodies00"] = (1, 1, "body")
+    try:
+        _add, removed, socks = D.long_socks(sheets, new_skin, soft, {("m", 0)})
+    finally:
+        D.LAYOUT.clear()
+        D.LAYOUT.update(layout)
+    out = new_skin["male_bodies00"]
+    assert out[40, 12:18].all()                                  # the strip under the hem is skin
+    assert not out[41:58, 12:18].any()                           # the sock is cloth
+    assert not out[_is(cell, shoe) | _is(cell, khaki)].any()     # the shoe and the shorts never
+    assert socks["male_bodies00"][45, 14] and removed > 0
+
+
+def test_the_description_tools_short_socks_stay_cloth_and_a_bent_knee_keeps_its_mask():
+    """The owner (2026-12-06, VF2's knee shorts): "the pale pink-white between the shorts and the shoes is SOCKS".  The
+    pale socks low on the figure are never toned; a warm knee between the shorts and the sock keeps its mask."""
+    import skin_masks_from_descriptions as D
+    cell = np.zeros((70, 40, 4), np.uint8)
+    khaki, sock, knee, shoe = (190, 175, 130, 255), (250, 240, 240, 255), (225, 170, 130, 255), (70, 50, 30, 255)
+    cell[5:40, 8:32] = khaki                                     # shirt and knee shorts
+    cell[40:42, 12:18] = knee                                    # a bent knee's skin under the hem
+    cell[42:58, 12:18] = sock                                    # the pale sock
+    cell[58:63, 10:20] = shoe
+    mask = _is(cell, sock) | _is(cell, knee)                     # a mask that had the sock toned
+    sheets = {"male_bodies00": (cell, mask, mask)}
+    new_skin = {"male_bodies00": mask.copy()}
+    soft = {"male_bodies00": np.zeros(mask.shape, bool)}
+    layout = dict(D.LAYOUT)
+    D.LAYOUT.clear()
+    D.LAYOUT["male_bodies00"] = (1, 1, "body")
+    try:
+        removed, socks = D.short_socks(sheets, new_skin, soft, {("m", 0)})
+    finally:
+        D.LAYOUT.clear()
+        D.LAYOUT.update(layout)
+    out = new_skin["male_bodies00"]
+    assert not out[_is(cell, sock)].any() and removed == int(_is(cell, sock).sum())
+    assert socks["male_bodies00"][_is(cell, sock)].all()        # never toned again
+    assert out[_is(cell, knee)].all()                            # the knee keeps its mask
+
+
 def test_an_old_heads_grey_hair_is_never_skin_and_its_face_follows_the_young_head():
     young, face = _head()
     old = young.copy()
