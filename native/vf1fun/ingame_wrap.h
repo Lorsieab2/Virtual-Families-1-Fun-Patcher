@@ -110,8 +110,3 @@ static void IgAnswerTopsGap(const int *slots, int n, int bh, int panelHeight, in
         cursor = tops[k] - gap;
     }
 }
-
-// The game's own spacing: half a button apart.
-static void IgAnswerTops(const int *slots, int n, int bh, int panelHeight, int *tops) {
-    IgAnswerTopsGap(slots, n, bh, panelHeight, tops, bh / 2);
-}

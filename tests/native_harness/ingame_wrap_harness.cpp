@@ -38,7 +38,7 @@ int main() {
     printf("slot %d\n", slots[0]);
     printf("room %d\n", IgAnswersRoom(slots, 2, 37, 36));
     int tops[2];
-    IgAnswerTops(slots, 2, 37, 500, tops);
+    IgAnswerTopsGap(slots, 2, 37, 500, tops, 37 / 2);   // the game's own spacing: half a button apart (IgLayout)
     printf("tops %d %d\n", tops[0], tops[1]);
     // the tighter spacing (IgLayout, when the text's box would be too short): 8 px apart
     printf("roomgap %d\n", IgAnswersRoomGap(slots, 2, 37, 36, 8));

@@ -7,7 +7,10 @@
 // generated from vf1_text.py). The stock game shows such a name as Latin-1 letters where it must (the characters
 // outside Windows-1252); Render Unicode with In-Game Fonts or Use Unicode Font show it as typed.
 #include "../vf1text/extenders.inc"
+#pragma warning(push)
+#pragma warning(disable: 4505)   // text_rule.inc is shared with vf1text: its IsUtf8 and Decode are not used here
 #include "../vf1text/text_rule.inc"
+#pragma warning(pop)
 
 static bool NameExtender(unsigned cp) {
     int lo = 0, hi = (int)(sizeof ExtenderRanges / sizeof ExtenderRanges[0]) - 1;
