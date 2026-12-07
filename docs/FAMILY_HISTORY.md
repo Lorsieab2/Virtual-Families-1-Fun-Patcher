@@ -205,7 +205,9 @@ With Skin Tones in the game (vf1skin.dll), a Birth record's child also has a `  
 
 A Random Event record also has what the event changed, one `  Effect: ` line each: `Effect: Money: $1000 -> $975`,
 `Effect: Food: 0 -> 100` and `Effect: Ann: Happiness 40 -> 55` (age, health, happiness, energy, fed of each family
-member at home before and after). vf1fun's own events (More Events and Custom Events, a `Custom Event: <title>`) add
+member at home before and after). An event that changed none of these, no career (a `Career changed` record) and
+nobody in the house (an `Arrived` or `Left Home` record) says `  Effect: (no effect)`; when one of those records was
+written, it is the event's effect and the line is left out. vf1fun's own events (More Events and Custom Events, a `Custom Event: <title>`) add
 `  Family member: <who>`, `  Choice: A, then B` (every answer), each effect line as the popup showed it (in English;
 `(no effect)` when an ending did nothing) and `  Cost: $<price>` when one was paid. A Conception made by Force
 Successful Pregnancy has `  How: Force Successful Pregnancy`; a Death after vf1fun set the health to 0 has

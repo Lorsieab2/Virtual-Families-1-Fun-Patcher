@@ -1036,6 +1036,13 @@ static void OnEvent() {
     }
 }
 
+// Whether OnEvent will write a record: somebody came into the house or left it since SnapshotHousehold.
+static bool HouseholdChanged() {
+    for (int s = 0; s < (int)LOGS_HOUSEHOLD_SLOTS; ++s)
+        if ((Household[s].present != 0) != (Villager(s)[LOGS_VILLAGER_PRESENT] != 0)) return true;
+    return false;
+}
+
 // ---- what a Random Event changed: the money, the food and each family member's age, health, happiness, energy and
 // fed, before its dialog and after it (the game is held while the dialog is up: DoModal runs with "update the
 // parent" 0, so only the event's own ImpactGame changes them). The same five values VF1Logs_Values writes.
@@ -1152,6 +1159,19 @@ static void SeeCareers(int who, bool log, const char *how) {
 }
 
 static void ForgetCareers() { Zero(Careers, sizeof(Careers)); }
+
+// Whether SeeCareers would write a "Career changed" record now (the same test, nothing written or kept).
+static bool CareersChanged() {
+    for (int s = 0; s < (int)LOGS_HOUSEHOLD_SLOTS; ++s) {
+        const unsigned char *v = Villager(s);
+        const CareerSeen &c = Careers[s];
+        if (!v[LOGS_VILLAGER_PRESENT] || I32(v, LOGS_VILLAGER_HEALTH) <= 0) continue;
+        if (!c.valid || !SameText(c.name, (const char *)(v + LOGS_VILLAGER_NAME), 25)) continue;
+        int id = I32(v, kVillagerCareer), level = I32(v, kVillagerCareer + 4);
+        if (!(c.id == id && (id < 0 || c.level == level))) return true;
+    }
+    return false;
+}
 
 // A Random Event record: its kind and title, the choice (-1 none), then any further lines (`extra`, already laid out).
 static void EventRecord(int slot, const char *kind, const char *title, int choice, const char *extra = 0) {
@@ -1684,6 +1704,7 @@ static void __fastcall EventDialogHook(void *dialog, void *, void *parent, int u
     SnapshotHousehold(Household);
     SeeCareers(-1, true, 0);          // anything before the event is not the event's
     SnapshotEvent(EventBefore);
+    unsigned recordsBefore = VF1Logs_Status.records;
     ++gInEvent;
     NextDoModal(dialog, parent, updateParent);
     --gInEvent;
@@ -1693,6 +1714,10 @@ static void __fastcall EventDialogHook(void *dialog, void *, void *parent, int u
     Text x;
     x.Init(effects, sizeof(effects));
     EffectLines(x, EventBefore);
+    // "(no effect)" (the owner's rule for every outcome that did nothing): no Effect line, and no record of its own
+    // either -- none written during the dialog (Left Home), no arrival or departure, no career changed.
+    if (!x.n && VF1Logs_Status.records == recordsBefore && !HouseholdChanged() && !CareersChanged())
+        x.S("  Effect: (no effect)").NL();
     EventRecord(slot, gEventKind, gEventTitle, choices ? I32(d, LOGS_EVENT_DIALOG_CHOICE) : -1, effects);
     OnEvent();
     char how[300];

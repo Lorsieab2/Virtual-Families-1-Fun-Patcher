@@ -870,6 +870,31 @@ def test_a_career_an_event_changed_is_a_career_changed_record_naming_the_event(b
         "  How: Popup Event: Professional Career Training", "  Generation: 1")
 
 
+def test_an_event_that_changed_nothing_says_no_effect(built):
+    # The Water Pressure Surge's choice A, through its REAL ImpactGame in this house: no money, food, value, career
+    # or household change, so the record says "(no effect)" (the owner's rule for every outcome that did nothing).
+    w = house(built)
+    w.physiology()                                            # the careers as they are
+    before = len(w.headings())
+    assert w.pop_up(64) == [64]
+    assert find(w, "Random Event 1") == body(STAMP + "Random Event 1", "  Popup Event: The Water Pressure Surge",
+                                             "  Choice: A", "  Effect: (no effect)", "  Generation: 1")
+    assert len(w.headings()) == before + 1, "nothing else written"
+
+
+def test_an_event_whose_only_change_is_a_career_or_a_newcomer_has_no_no_effect_line(built):
+    w = house(built)
+    w.physiology()
+    assert w.pop_up(69) == [69]                               # The Career Change Counselor: only Ann's career changes
+    assert find(w, "Random Event 1") == body(STAMP + "Random Event 1", "  Popup Event: The Career Change Counselor",
+                                             "  Choice: A", "  Generation: 1"), "the Career changed record is the effect"
+    assert "  How: Popup Event: The Career Change Counselor\n" in find(w, "Career changed 1")
+    w2 = house(built)
+    w2.visitor_names.append("Wren")
+    assert w2.pop_up(49) == [49]                              # The Little Visitor: the Arrived record is the effect
+    assert "(no effect)" not in find(w2, "Random Event 1")
+
+
 def test_a_career_the_game_changed_is_one_record_after_the_physiology_pass(built):
     w = family(built)
     w.set_career(1, 5, 2)
