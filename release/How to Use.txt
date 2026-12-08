@@ -154,6 +154,13 @@ family had a dog instead of a turtle, so a family with a dog was never offered
 the turtle (and a family with a turtle still was). Now the turtle is offered
 whenever the family has no turtle.
 
+It also makes sure a new pet never takes away the family's pets without
+asking. The original game asked "Replace your current pet?" only when its
+first pet was there, and then replaced every pet, so a save with more than one
+pet (from All Three Pets at Once) could lose them all without a word. Now any
+pet asks first: one pet, the game's own question; two or more, a Yes / No
+window that says all of them will go. No keeps them all.
+
 And it fixes the outfits in the item tray: in the original game every Male
 Outfit in the tray (and every Female Outfit) showed the picture of the last
 one bought, and putting any of them on gave that last one. Now each outfit
@@ -217,8 +224,8 @@ all of them, asking first; each removal is written to the Family History log.
 The save stays the original game's (the game already keeps room for 30 pets
 in every save), so no file is added. A save with more than one pet still
 loads with this patch off, but the original game then keeps one pet at a
-time: buying a new pet replaces all of them. Not yet tested in a running
-game.
+time: buying a new pet replaces all of them (with Fix Vanilla Game Bugs on,
+only after asking first). Not yet tested in a running game.
 
 Render Unicode with In-Game Fonts (on by default): the game takes and shows
 any letter: accents (French, German, Spanish, Turkish, Polish, Vietnamese...),

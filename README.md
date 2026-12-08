@@ -257,7 +257,7 @@ Six settings change the base game on their own (plus the optional ones below):
   up (VF2's way); it lands on the nearest walkable spot. With Cheat Upgrades, its window removes one pet or all of them,
   asking first, each written to the Family History log. The save stays the original game's: the game already saves 30
   pet places. With the patch off, such a save still loads; buying a new pet then replaces all of them (the game's own
-  one-pet rule). Its own DLL, `vf1pets.dll`.
+  one-pet rule; Fix Vanilla Game Bugs asks first). Its own DLL, `vf1pets.dll`.
 - **Clamp Max Money and Food:** coins stay at or under 4,000,000,000 and food at or under
   2,147,483,647 (the VF2 maximums); the original game has no limit and food wraps negative.
 - **R Refreshes the Store** (optional, on by default): pressing R (small or capital) in the store redraws its

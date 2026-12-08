@@ -1263,6 +1263,70 @@ static void InstallPetTurtleOfferFix() {
     if (BytesAre(0x4495D6, stock, sizeof stock))
         WriteCode(0x4495DC, &turtle, 1);
 }
+// FIX: A NEW PET SILENTLY REPLACES EVERY PET OF A SAVE THAT HOLDS MORE THAN ONE.
+// The game's pet manager (0x513CC0) saves 30 pets, and All Three Pets at Once (vf1pets.dll) fills up to three of
+// them. With that patch off, the original drop of a Pet Cat, Pet Dog or Pet Turtle (the drop handler 0x443DB4) asks
+// "Replace your current pet?" (string 16, the question 0x41D1F0) only when pet 0 is there (PetExists(0), 0x443DBA),
+// and then empties ALL thirty (CPetManager::Reset 0x434260) before the new pet: with pet 0 gone and others left, they
+// all vanished without a word. Now any pet asks first: one pet asks the game's own question as before (it is exactly
+// what happens); two or more ask in a Yes / No window (No the default) that says every one of them will go. No keeps
+// them all, as the game's own No. Installed only while vf1pets.dll is not (it handles the drop itself, one kind at a
+// time); a 1-pet family in pet 0 sees the original game exactly.
+static const unsigned kPetManager = 0x513CC0, kPetFirst = 0x2BE4, kPetBytes = 0x2BD8;
+static const int kPetPlaces = 30;
+static int StockPets(int *kinds, int cap) {
+    int n = 0;
+    for (int s = 0; s < kPetPlaces; ++s) {
+        const unsigned char *pet = (const unsigned char *)(kPetManager + kPetFirst + (unsigned)s * kPetBytes);
+        if (!pet[0x1BE4]) continue;
+        if (n < cap) kinds[n] = *(const int *)(pet + 0x1BE0);
+        ++n;
+    }
+    return n;
+}
+// Replaces PetExists(0) (thiscall, ret 4): is there any pet at all?
+static char __fastcall GuardAnyPet(void *, void *, int) {
+    int kinds[1];
+    return StockPets(kinds, 0) > 0 ? 1 : 0;
+}
+typedef int (__cdecl *QuestionFn)(void *owner, int text, int a, int b);
+// Replaces the drop's question (cdecl): 0 goes on (empties every pet, then the new one), anything else keeps them.
+static int __cdecl GuardReplaceQuestion(void *owner, int text, int a, int b) {
+    int kinds[kPetPlaces];
+    int n = StockPets(kinds, kPetPlaces);
+    if (n > kPetPlaces) n = kPetPlaces;
+    if (n <= 1) return ((QuestionFn)0x41D1F0)(owner, text, a, b);   // one pet: the game's own question
+    wchar_t names[160];
+    names[0] = 0;
+    for (int i = 0; i < n; ++i) {
+        if (i && i == n - 1) {
+            wcscat_s(names, 160, L" ");
+            wcscat_s(names, 160, TR(L"and"));
+            wcscat_s(names, 160, L" ");
+        } else if (i) {
+            wcscat_s(names, 160, L", ");
+        }
+        wcscat_s(names, 160, PetName(kinds[i]));
+    }
+    wchar_t q[400];
+    swprintf(q, 400, TR(L"Your family has %d pets (%ls). A new pet replaces ALL of them: every one of these %d pets "
+                        L"will be gone. (All Three Pets at Once keeps them.)\n\nReplace all %d pets with the new one?"),
+             n, names, n, n);
+    LeaveFullscreen windowed;
+    return ConfirmRisky(GameWindow(), q) ? 0 : 1;
+}
+static bool RedirectCall(unsigned site, unsigned stock, void *to);   // details_names.inc
+static bool InstallPetReplaceGuard() {
+    static const unsigned char drop[] = { 0x53, 0xB9, 0xC0, 0x3C, 0x51, 0x00 };   // push ebx (0); mov ecx, PetManager
+    static const unsigned char ask[] = { 0x6A, 0x01, 0x53, 0x6A, 0x10, 0x57 };    // push 1; push ebx; push 16; push edi
+    if (!BytesAre(0x443DB4, drop, sizeof drop) || !BytesAre(0x443DC3, ask, sizeof ask)) return false;
+    unsigned char before[5];
+    for (int i = 0; i < 5; ++i) before[i] = ((const unsigned char *)0x443DBA)[i];
+    if (!RedirectCall(0x443DBA, 0x434720, (void *)&GuardAnyPet)) return false;
+    if (RedirectCall(0x443DC9, 0x41D1F0, (void *)&GuardReplaceQuestion)) return true;
+    WriteCode(0x443DBA, before, 5);                                   // both, or neither
+    return false;
+}
 // FIX: "DRAG {HIM/HER} TO THE COMPUTER TO READ MESSAGE!" IS SHOWN WITH ITS PLACEHOLDER.
 // Clicking the computer with nobody under the mouse (the house's mouse-down, 0x4470BC: the computer, object 0x20,
 // under the click) shows the hint eString_DropPeepForEmail (id 0x3CD) through the hint line's setter 0x44E8C0
@@ -1961,6 +2025,10 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallCollectTogether();
     if (SettingOn(L"AllThreePets", false))   // after the pet turtle fix: it replaces the store checks that fix touches
         LoadPetsCompanion();
+    // Fix Vanilla Game Bugs: a new pet never empties a save's pets without asking. Not with vf1pets.dll installed (it
+    // owns the same two calls and replaces one kind only).
+    if (SettingOn(L"FixVanillaGameBugs", true) && !PetsList)
+        InstallPetReplaceGuard();
     // Big Game Window (1024x768): vf1bigwindow.dll opens the game's window at 1024x768 and gives it back that size
     // after full screen, with Sharp Full Screen Picture on or off. After vf1fsmouse.dll: it installs nothing unless
     // that mouse fix is installed (the mouse would be off in a window bigger than the game's 800x600 picture).

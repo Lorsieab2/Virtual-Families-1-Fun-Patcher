@@ -1163,7 +1163,7 @@
    "format": false,
    "where": [
     "native/vf1fun/details_upgrades.inc:793",
-    "native/vf1fun/vf1fun.cpp:1890"
+    "native/vf1fun/vf1fun.cpp:1954"
    ]
   },
   {
@@ -11104,13 +11104,33 @@
    ]
   },
   {
+   "id": "vf1fun.and.2",
+   "english": "and",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:1304"
+   ]
+  },
+  {
+   "id": "vf1fun.your_family_has_d_pets_ls_a_new_pet_replaces_all_of_them_eve",
+   "english": "Your family has %d pets (%ls). A new pet replaces ALL of them: every one of these %d pets will be gone. (All Three Pets at Once keeps them.)\n\nReplace all %d pets with the new one?",
+   "room": 537,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:1312"
+   ]
+  },
+  {
    "id": "vf1fun.this_family_has_no_room_for_another_child_28_at_most",
    "english": "This family has no room for another child (28 at most).",
    "room": 165,
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1795"
+    "native/vf1fun/vf1fun.cpp:1859"
    ]
   },
   {
@@ -11120,7 +11140,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1796"
+    "native/vf1fun/vf1fun.cpp:1860"
    ]
   },
   {
@@ -11130,7 +11150,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1844"
+    "native/vf1fun/vf1fun.cpp:1908"
    ]
   },
   {
