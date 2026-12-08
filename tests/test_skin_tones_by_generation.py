@@ -21,6 +21,7 @@ import vf1_patcher_gui as gui
 import vf1_save
 import vf1_save_backup as sb
 import vf1_skin_tones as sk
+import vf1_tree_last_names as tree_names
 import test_skin_tones_tool as tst
 from test_skin_tones_window import app, snapshot, tk_root, walk  # noqa: F401
 from test_rename_family import options_bytes
@@ -317,6 +318,99 @@ def test_close_writes_nothing(app, save):
     dialog._vf1_random_generation()
     dialog.destroy()
     assert snapshot(save) == before
+
+
+def adopt_francone(monkeypatch):
+    """Francone (generation 7, at home) made an adopted child: the fixture save has none."""
+    real_load = tree_names.load
+
+    def adopted_load(folder, slot):
+        tree = real_load(folder, slot)
+        for p in tree.people:
+            if p.name == "Francone":
+                p.adopted = True
+        return tree
+
+    monkeypatch.setattr(tree_names, "load", adopted_load)
+
+
+def test_every_generation_set_reaches_everyone_in_it_and_the_dll_finds_them_all(app, save, monkeypatch):
+    """The owner's requirement: a whole-generation Set reaches EVERYONE in that generation. Each of the fixture's
+    generations is Set to its own tone; afterwards every person the family tree knows, generation by generation, has an
+    entry in the file with that tone, and the DLL's own lookups find it: the dead and gone (Soonie, Franco, Akone), the
+    married-in spouses (Gregor, Katiana, Akone, Bingur, Brunolo, Bengor), an heir with two Family Tree places (Marcetto),
+    the living with no tone yet (Vesta, Tilde), the twins (Tilde and Fabiana) and an adopted child (Francone, made
+    adopted here: the fixture has none)."""
+    adopt_francone(monkeypatch)
+    _family, tree, rows = sk.tree_tones(save, 1)
+    named = by_name(rows)
+    assert all(r.problem is None for r in rows), [(r.person.name, r.problem) for r in rows if r.problem]
+    kinds = {
+        "dead": [r for r in rows if not r.person.alive],
+        "married in": [r for r in rows if r.person.married_in],
+        "adopted": [r for r in rows if r.person.adopted],
+        "no tone yet": [r for r in rows if r.entry is None],
+        "at home": [r for r in rows if r.household],
+    }
+    assert all(kinds.values()), {k: len(v) for k, v in kinds.items()}
+    tilde, fabiana = named["Tilde"].person, named["Fabiana"].person
+    assert (tilde.father, tilde.mother, tilde.years) == (fabiana.father, fabiana.mother, fabiana.years), "twins"
+    assert named["Francone"].person.adopted and named["Francone"].household
+    generations = sorted({r.person.generation for r in rows})
+    assert generations == list(range(1, 8))
+    tone_for = {n: sk.scale()[n % len(sk.scale())] for n in generations}
+    asked = []
+    monkeypatch.setattr(gui.messagebox, "askyesno", lambda *a, **k: asked.append(a) or True)
+    monkeypatch.setattr(gui.messagebox, "showinfo", lambda *a, **k: None)
+    dialog = app.skin_tones()
+    try:
+        for n in generations:
+            dialog._vf1_generation_var.set(str(n))
+            dialog._vf1_show_generation()
+            dialog._vf1_whole_var.set(sk.tone_label(tone_for[n]))
+            dialog._vf1_set_generation()
+            t = tone_texts(dialog)
+            assert {r.person.name: t[r.person.name] for r in dialog._vf1_generation_rows()} == {
+                r.person.name: sk.tone_label(tone_for[n]) for r in rows if r.person.generation == n}, n
+        dialog._vf1_start()
+        assert asked, "Apply asked for the changes"
+    finally:
+        dialog.destroy()
+    _family, _tree, after = sk.tree_tones(save, 1)
+    assert len(after) == len(rows) == len(tree.people)
+    for row in after:
+        want = tone_for[row.person.generation]
+        assert row.problem is None and row.entry is not None, row.person.name
+        assert row.tone == want, (row.person.name, row.tone, want)
+        assert dll_finds(save, row) == want, row.person.name
+    people = sk.read(sk.sidecar_path(save, 1).read_bytes()).people
+    numbers = [people[r.entry].person or -1 - r.entry for r in after]
+    assert len(set(numbers)) == len(numbers), "everyone is their own person in the file, nobody twice"
+
+
+def test_a_generation_set_reaches_an_adopted_child_but_autofill_does_not(app, save, monkeypatch):
+    """An adopted child is in the generation: Set reaches them. The inheritance rule passes only to born children, so
+    their adoptive parents' tone does not flow to them."""
+    adopt_francone(monkeypatch)
+    dialog = app.skin_tones()
+    try:
+        before = tone_texts(dialog)["Francone"]
+        dialog._vf1_generation_var.set("6")
+        dialog._vf1_show_generation()
+        dialog._vf1_whole_var.set("S10 Ebony")
+        dialog._vf1_set_generation()
+        t = tone_texts(dialog)
+        assert t["Dico"] == sk.tone_label(sk.inherited_tone(10, 10)), "a born child follows"
+        assert t["Francone"] == before, "an adopted child does not inherit"
+        dialog._vf1_generation_var.set("7")
+        dialog._vf1_show_generation()
+        dialog._vf1_whole_var.set("S2 Fair")
+        dialog._vf1_set_generation()
+        t = tone_texts(dialog)
+        assert t["Francone"] == "S2 Fair" and t["Tilde"] == "S2 Fair" and t["Fabiana"] == "S2 Fair", \
+            "the adopted child and both twins are in generation 7"
+    finally:
+        dialog.destroy()
 
 
 def test_pack_person_is_the_inverse_of_read():
