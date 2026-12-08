@@ -1,4 +1,5 @@
-"""Give last names to everyone in the family tree: Repair Saves & Logs' retroactive addition of last names.
+"""Give last names to everyone in the family tree: Repair Saves & Logs' retroactive addition of last names, and the
+Last Names window's Random last names, autofill and By generation.
 
 The owner (2026-12-04): "repair saves should retroactively give last names to everyone in the family tree". This is
 the Virtual Villagers patcher's retroactive additions (its src/vv_log_additions.py; Check Saves & Logs lists what
@@ -21,6 +22,17 @@ so Check Saves & Logs and Repair Saves & Logs offer the same names every time an
 The renames go into the save and its older copies, every sidecar, the Family History log, the Family Tree Maker's
 files, the Names file and the Last Names file (vf1_last_names.plan_everyone), so the logs keep matching the save.
 Family Statistics is written again by its DLL from the save and the log at the next save.
+
+Random last names (the owner, 2026-12-07: "add a button to automatically give a random last name to everyone in the
+house and previous generations (follows the set rules) and retroactively give the entire family tree last names
+too"; the Virtual Villagers patcher's random_last_names): ``assign`` with ``mode="random"`` gives everyone the family
+tree knows, or only those with no last name (``who``), a last name from the list, each their own
+(``families=False``) or one a family shares (``families=True``: founders and married-in spouses draw from the list;
+children follow their parents' NEW names by decide + child_last_name; adopted children by adopted_last_name). The
+same ``seed`` always gives the same names. The Last Names window's autofill ("if i set one last name. everyone
+else's autofills") is ``assign`` with ``mode="rule"`` for a person's descendants. ``generations`` numbers the
+generations for the window's By generation (1 the founders; a child one below the later of their parents; a
+married-in spouse beside their spouse).
 """
 from __future__ import annotations
 
@@ -31,10 +43,14 @@ from pathlib import Path
 
 import vf1_genealogy as gen
 import vf1_last_names as ln
+import vf1_text
 
 KIND_ID = "tree_last_names"
 LABEL = "Give last names to everyone in the family tree"
 SEX = {"Male": 0, "Female": 1}
+WHO = ("missing", "everyone")
+MAX_GENERATION = 30
+ROOTS = ("Founder", "Adopt New Person")
 
 
 @dataclass
@@ -45,119 +61,343 @@ class Suggestion:
     kept: int = 0                                             # people who already have a last name
 
 
-def _rng(family: str, key: tuple, what: str) -> random.Random:
-    seed = hashlib.sha256(f"{family}\t{key}\t{what}".encode("utf-8")).digest()[:8]
-    return random.Random(int.from_bytes(seed, "little"))
+@dataclass
+class TreePerson:
+    """Someone the family tree knows, alive or dead, as the Last Names window lists them."""
+    pid: int
+    name: str                          # their whole name now
+    key: tuple | None                  # (whole name, head, body, sex 0/1); None: their looks are not known
+    how: str = ""
+    father: int | None = None
+    mother: int | None = None
+    adopted: bool = False
+    alive: bool = False
+    gone: str = ""
+    years: int | None = None
+    partners: tuple = ()               # whom they had children with, or married (the tree's partner)
+    generation: int = 1
+    former: tuple = ()                 # names they had before
+
+    @property
+    def root(self) -> bool:
+        return self.father is None and self.mother is None
+
+    @property
+    def married_in(self) -> bool:
+        return self.how == "Married in" and self.root
+
+    def age_words(self) -> str:
+        if self.years is None:
+            return "age unknown"
+        return f"died at {self.years}" if self.gone == "died" else (
+            f"{self.years}, left" if self.gone == "left" else str(self.years))
+
+    def label(self) -> str:
+        return f"{self.name.rstrip(' ')} ({self.age_words()}, generation {self.generation})"
 
 
-def suggest(folder: Path, slot: int) -> Suggestion:
-    """Who in the family tree has no last name, and the one each would get. Nothing is written (the Family Tree
-    Maker's memory is read, never updated)."""
+@dataclass
+class Tree:
+    family: str
+    record: ln.Record
+    people: list[TreePerson]           # oldest generation first
+    by_id: dict[int, TreePerson] = field(default_factory=dict)
+
+    def __post_init__(self):
+        self.by_id = {p.pid: p for p in self.people}
+
+    @property
+    def known(self) -> list[str]:
+        return list(self.record.used) + ([self.family] if self.family else [])
+
+    def last_now(self, p: TreePerson) -> str:
+        return ln.last_of(p.name, self.known)
+
+    def problem(self, p: TreePerson) -> str | None:
+        """Why this person cannot be renamed (None: they can)."""
+        if p.key is None:
+            return "their looks are not known (the save no longer holds them), so the logs cannot be matched"
+        if p.name.endswith(vf1_text.NAME_MARK):
+            return "only the short form of their name is known"
+        return None
+
+    def descendants(self, pid: int) -> list[int]:
+        """Their children (born or adopted), their children's children, and so on, oldest generation first."""
+        found: list[int] = []
+        todo = [pid]
+        while todo:
+            at = todo.pop(0)
+            for q in self.people:
+                if at in (q.father, q.mother) and q.pid not in found and q.pid != pid:
+                    found.append(q.pid)
+                    todo.append(q.pid)
+        order = {p.pid: n for n, p in enumerate(self.people)}
+        return sorted(found, key=lambda q: order[q])
+
+    def in_generation(self, number: int) -> list[TreePerson]:
+        return [p for p in self.people if p.generation == number]
+
+    def new_name(self, p: TreePerson, last: str) -> str:
+        """Their whole name with ``last`` (one with no last name now gets it after their name, as Repair does)."""
+        if not ln.has_last_name(p.name) and last.strip():
+            return ln.appended(p.name, last, True) or f"{p.name.rstrip(' ')} {last.strip()}"
+        return ln.with_last(p.name, last, self.known + ([last] if last else []))
+
+    def fits(self, p: TreePerson, last: str) -> bool:
+        new = self.new_name(p, last)
+        return ln.fits(new, True) and not ln.name_problem(new)
+
+
+def generations(people: list[TreePerson]) -> dict[int, int]:
+    """pid -> generation (1 the founders: no recorded parents). A child is one below the LATER (higher) of their
+    parents' generations; a married-in spouse (no recorded parents) takes their spouse's generation; anyone still
+    unplaced is generation 1."""
+    by_id = {p.pid: p for p in people}
+    out: dict[int, int] = {}
+    while len(out) < len(people):
+        moved = False
+        for p in people:
+            if p.pid in out:
+                continue
+            parents = [q for q in (p.father, p.mother) if q is not None and q in by_id]
+            if parents:
+                if all(q in out for q in parents):
+                    out[p.pid] = 1 + max(out[q] for q in parents)
+                    moved = True
+                continue
+            placed = [out[q] for q in p.partners if q in out]
+            if p.how in ROOTS or not [q for q in p.partners if q in by_id]:
+                out[p.pid] = 1
+                moved = True
+            elif placed:
+                out[p.pid] = max(placed)
+                moved = True
+        if not moved:
+            # spouses waiting for each other (neither recorded as the founder), or a loop in the records:
+            # the first one left starts at generation 1 and the rest follow from them
+            first = next(p for p in people if p.pid not in out)
+            out[first.pid] = 1
+    return out
+
+
+def load(folder: Path, slot: int) -> Tree:
+    """Everyone the family tree knows (the Family Tree Maker's memory is read, never updated), oldest generation first,
+    with the family's name and the Last Names file."""
     folder = Path(folder)
-    # with the relatives only the Family Tree Maker remembers (an earlier spouse the save no longer holds), read only
     village = gen.load_village(folder, slot=slot, remember=True, write_memory=False)
     try:
         rec = ln.read(folder, slot)
     except ln.RecordError:
         rec = ln.Record()
-    family = village.tribe.strip()
-    known = list(rec.used) + ([family] if family else [])
-    people = {p.id: p for p in village.known()}
-    out = Suggestion()
-    new_name: dict[int, str | None] = {}
-    why: dict[int, str] = {}
+    known = village.known()
+    ids = {p.id for p in known}
+    partners: dict[int, set] = {p.id: set() for p in known}
+    for p in known:
+        if p.father in ids and p.mother in ids:
+            partners[p.father].add(p.mother)
+            partners[p.mother].add(p.father)
+        if p.partner in ids:
+            partners[p.id].add(p.partner)
+            partners[p.partner].add(p.id)
+    people = []
+    for p in sorted(known, key=lambda q: (q.generation, q.order_key())):
+        key = None
+        if p.head is not None and p.body is not None and SEX.get(p.sex or "") is not None:
+            key = (p.name, p.head, p.body, SEX[p.sex])
+        people.append(TreePerson(
+            p.id, p.name, key, p.how, p.father if p.father in ids else None, p.mother if p.mother in ids else None,
+            p.adopted, p.alive, p.gone, p.years, tuple(sorted(partners[p.id])), 1, tuple(p.former)))
+    numbers = generations(people)
+    for p in people:
+        p.generation = numbers[p.pid]
+    order = {p.pid: n for n, p in enumerate(people)}
+    people.sort(key=lambda q: (q.generation, order[q.pid]))
+    return Tree(village.tribe.strip(), rec, people)
+
+
+def _rng(family: str, key: tuple, what: str) -> random.Random:
+    seed = hashlib.sha256(f"{family}\t{key}\t{what}".encode("utf-8")).digest()[:8]
+    return random.Random(int.from_bytes(seed, "little"))
+
+
+def random_seed() -> int:
+    """A fresh seed for Random last names (Reroll)."""
+    return random.SystemRandom().randrange(1, 1_000_000)
+
+
+@dataclass
+class Assigned:
+    lasts: dict[int, str] = field(default_factory=dict)       # pid -> the last name given (changed or not)
+    why: dict[int, str] = field(default_factory=dict)         # pid -> why that one
+    unfit: dict[int, str] = field(default_factory=dict)       # pid -> why none could be given
+
+
+def assign(tree: Tree, targets, *, boxes: dict[int, str] | None = None, mode: str = "rule", families: bool = True,
+           seed: int | None = None) -> Assigned:
+    """The last names of the people ``targets`` (pids) get, everyone else keeping the last name in their box
+    (``boxes``: pid -> last name, "" none; default the one their name carries). Nothing is written.
+
+    ``mode="rule"`` (Repair Saves & Logs, the window's autofill): a founder gets the family's name; a married-in
+    spouse a name drawn from the list; a child their parents' (new) last name by ``decide`` + ``child_last``; an
+    adopted child ``adopted_last``. ``mode="random"`` (Random last names): with ``families`` the same, except that a
+    founder (anyone with no recorded parents) draws from the list too, a name no one else has preferred; without, every
+    target draws their own. The draws are seeded by ``seed`` (None: by the family alone, Repair's fixed draws)."""
+    targets = set(targets)
+    boxes = dict(boxes) if boxes is not None else {p.pid: tree.last_now(p) for p in tree.people}
+    for p in tree.people:
+        boxes.setdefault(p.pid, tree.last_now(p))
+    base = tree.family if seed is None else f"{seed}\t{tree.family}"
+    rec = tree.record
+    out = Assigned()
     busy: set[int] = set()
+    taken = {boxes[p.pid] for p in tree.people if p.pid not in targets} - {""}
 
-    def key_of(p: gen.Person) -> tuple | None:
-        if p.head is None or p.body is None or SEX.get(p.sex or "") is None:
-            return None
-        return (p.name, p.head, p.body, SEX[p.sex])
+    def drawn(p: TreePerson, what: str = "draw") -> str:
+        options = [n for n in ln.POOL if tree.fits(p, n)]
+        if not options:
+            return ""
+        rng = _rng(base, p.key, what)
+        if mode == "rule":
+            return rng.choice(options)
+        options = [n for n in options if n != boxes[p.pid]] or options
+        pick = rng.choice([n for n in options if n not in taken] or options)
+        taken.add(pick)
+        return pick
 
-    def resolve(pid: int | None) -> str | None:
-        """The person's name after the addition (their name now when they keep it); None: not known."""
-        if pid is None or pid not in people:
+    def own(pid: int | None) -> str | None:
+        q = tree.by_id.get(pid) if pid is not None else None
+        return rec.own.get(q.key) if q is not None and q.key is not None else None
+
+    def last_of_parent(pid: int | None) -> str | None:
+        if pid is None or pid not in tree.by_id:
             return None
-        if pid in new_name:
-            return new_name[pid]
-        p = people[pid]
-        if pid in busy:
-            return p.name
+        return resolve(pid)
+
+    def resolve(pid: int) -> str:
+        if pid not in targets or pid in busy:
+            return boxes[pid]
+        if pid in out.lasts or pid in out.unfit:
+            return out.lasts.get(pid, boxes[pid])
+        p = tree.by_id[pid]
         busy.add(pid)
         try:
-            new_name[pid], why[pid] = _decide(p)
+            last, why = decide(p)
         finally:
             busy.discard(pid)
-        return new_name[pid]
+        if not last:
+            out.unfit[pid] = why
+            return boxes[pid]
+        if not tree.fits(p, last):
+            out.unfit[pid] = f"{p.name.rstrip(' ')} {last} does not fit, even as a long name"
+            return boxes[pid]
+        out.lasts[pid], out.why[pid] = last, why
+        return last
 
-    def _decide(p: gen.Person) -> tuple[str | None, str]:
-        key = key_of(p)
-        if ln.has_last_name(p.name):
-            return p.name, "kept"
-        if key is None:
-            return p.name, "their looks are not known (the save no longer holds them), so the logs cannot be matched"
-        coin_rng = _rng(family, key, "coin")
-        draw_rng = _rng(family, key, "draw")
+    def decide(p: TreePerson) -> tuple[str, str]:
+        problem = tree.problem(p)
+        if problem:
+            return "", problem
+        if mode == "random" and not families:
+            last = drawn(p)
+            return last, ("a random last name from the list" if last else
+                          "no last name from the list fits, even as a long name")
+        coin_rng = _rng(base, p.key, "coin")
+        draw_rng = _rng(base, p.key, "draw")
         coin = lambda: coin_rng.random() < 0.5            # noqa: E731
         draw = lambda names: draw_rng.choice(names) if names else ""   # noqa: E731
-        if p.how in ("Founder", "Adopt New Person"):
-            last, reason = family, "the founder: the family's name"
-        elif p.how == "Married in" and p.father is None and p.mother is None:
-            fitting = [n for n in ln.POOL if ln.appended(p.name, n, True)]
-            last, reason = (draw(fitting), "married in: a last name from the list") if fitting else ("", "")
-        elif p.adopted:
-            father, mother = resolve(p.father), resolve(p.mother)
-            rule = _rule(p.father, p.mother)
-            last = ln.adopted_last_name(rule, father, mother, family, known=known, coin=coin, draw=draw, used=rec.used)
-            reason = "adopted: the family's last name"
-        elif p.father is not None or p.mother is not None:
-            father, mother = resolve(p.father), resolve(p.mother)
-            rule = _rule(p.father, p.mother)
-            last = ln.child_last_name(rule, father, mother, family, known=known, coin=coin, draw=draw, used=rec.used)
-            reason = f"born into the family: {ln.OWN_RULES.get(rule, ln.FAMILY_RULES.get(rule, rule)).lower()}"
-        else:
-            return p.name, "the save does not record their family"
+        if mode == "rule" and p.how in ROOTS:
+            if not tree.family:
+                return "", "the family has no name to give its founder"
+            return tree.family, "the founder: the family's name"
+        if p.root and not p.adopted and (mode == "random" or p.married_in):
+            last = drawn(p)
+            if not last:
+                return "", "no last name from the list fits, even as a long name"
+            return last, ("married in: a last name from the list" if p.married_in
+                          else "a random last name from the list for the family")
+        father, mother = last_of_parent(p.father), last_of_parent(p.mother)
+        rule_rng = _rng(base, (p.father, p.mother), "parents")
+        rule = ln.decide(own(p.father), own(p.mother), rec.rule, coin=lambda: rule_rng.random() < 0.5)
+        if p.adopted:
+            last = ln.adopted_last(rule, father, mother, tree.family, coin=coin, draw=draw, used=rec.used)
+            return last, ("adopted: the family's last name" if last else "adopted, and the family has no name")
+        if p.root:
+            return "", "the save does not record their family"
+        last = ln.child_last(rule, father, mother, coin=coin, draw=draw, used=rec.used)
         if not last:
-            return p.name, "no last name to give (the parent the rule names has none)"
-        new = ln.appended(p.name, last, True)
-        if new is None or ln.name_problem(new):
-            return p.name, f"{p.name.rstrip(' ')} {last} does not fit, even as a long name"
-        return new, reason
+            return "", "no last name to give (the parent the rule names has none)"
+        return last, f"born into the family: {ln.OWN_RULES.get(rule, ln.FAMILY_RULES.get(rule, rule)).lower()}"
 
-    def _rule(father: int | None, mother: int | None) -> str:
-        def own(pid):
-            q = people.get(pid) if pid is not None else None
-            k = key_of(q) if q is not None else None
-            return rec.own.get(k) if k is not None else None
-        # one decision per family: the coin for disagreeing parents is the family's own draw
-        coin_rng = _rng(family, (father, mother), "parents")
-        return ln.decide(own(father), own(mother), rec.rule, coin=lambda: coin_rng.random() < 0.5)
+    for p in tree.people:
+        if p.pid in targets:
+            resolve(p.pid)
+    return out
 
-    order = sorted(people.values(), key=lambda q: (q.generation, q.order_key()))
+
+def random_targets(tree: Tree, who: str, boxes: dict[int, str] | None = None) -> set[int]:
+    """Random last names' "Who": everyone ("everyone") or only those whose box has no last name ("missing")."""
+    boxes = boxes or {}
+    return {p.pid for p in tree.people
+            if who == "everyone" or not boxes.get(p.pid, tree.last_now(p)).strip()}
+
+
+def earlier_last_names(tree: Tree) -> dict[int, list[str]]:
+    """pid -> the last names an earlier record gives a living person with no last name now (their former names, or a
+    dead or departed record of their first name and looks): the contradiction rule, the player is asked, never
+    overridden (the Virtual Villagers patcher's random_conflicts)."""
+    out: dict[int, list[str]] = {}
+    for p in tree.people:
+        if not p.alive or p.key is None or tree.last_now(p):
+            continue
+        first = ln.first_of(p.name, tree.known)
+        names = {ln.last_of(f, tree.known) for f in p.former}
+        for q in tree.people:
+            if q is p or q.alive or q.key is None or q.key[1:3] != p.key[1:3]:
+                continue
+            if ln.first_of(q.name, tree.known) == first:
+                names.add(ln.last_of(q.name, tree.known))
+        names.discard("")
+        if names:
+            out[p.pid] = sorted(names)
+    return out
+
+
+def suggest(folder: Path, slot: int, who: str = "missing", seed: int | None = None, mode: str = "rule",
+            families: bool = True) -> Suggestion:
+    """Who in the family tree has no last name (``who="everyone"``: everyone, replacing theirs), and the one each
+    would get. Nothing is written (the Family Tree Maker's memory is read, never updated)."""
+    tree = load(folder, slot)
+    out = Suggestion()
+    if who == "everyone":
+        targets = {p.pid for p in tree.people}
+    else:
+        targets = {p.pid for p in tree.people if not ln.has_last_name(p.name)}
+    out.kept = len(tree.people) - len(targets)
+    found = assign(tree, targets, mode=mode, families=families, seed=seed)
     proposals: dict[tuple, set] = {}
-    for p in order:
-        resolve(p.id)
-    for p in order:
-        new, reason = new_name.get(p.id), why.get(p.id, "")
-        if reason == "kept":
-            out.kept += 1
+    for p in tree.people:
+        if p.pid not in targets:
             continue
-        if new == p.name or new is None:
-            out.skipped.append(f"{p.name}: {reason}")
+        if p.pid in found.unfit:
+            out.skipped.append(f"{p.name}: {found.unfit[p.pid]}")
             continue
-        proposals.setdefault(key_of(p), set()).add(new)
+        new = tree.new_name(p, found.lasts[p.pid])
+        if new != p.name:
+            proposals.setdefault(p.key, set()).add(new)
     clashes = {k for k, names in proposals.items() if len(names) > 1}
-    for p in order:
-        k = key_of(p)
-        new = new_name.get(p.id)
-        if k is None or new is None or new == p.name or why.get(p.id) == "kept":
+    for p in tree.people:
+        if p.pid not in found.lasts:
             continue
-        if k in clashes:
+        new = tree.new_name(p, found.lasts[p.pid])
+        if new == p.name:
+            continue
+        if p.key in clashes:
             if f"{p.name}: two people of this name and look" not in " ".join(out.skipped):
                 out.skipped.append(f"{p.name}: two people of this name and look would get different last names, so "
                                    "they cannot be told apart in the logs")
             continue
-        if k not in out.renamed:
-            out.renamed[k] = new
+        if p.key not in out.renamed:
+            out.renamed[p.key] = new
             # shown trimmed: a stored name can end in a space ("Brunolo "), never shown as "Brunolo  -> ..."
-            out.lines.append(f"{p.name.rstrip(' ')} -> {new} ({why[p.id]})")
+            out.lines.append(f"{p.name.rstrip(' ')} -> {new} ({found.why[p.pid]})")
     return out

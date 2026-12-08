@@ -743,11 +743,14 @@
       "section": "Tools",
       "title": "Last Names",
       "guide": [
-        "The family's rule for its babies' last names, each person's own rule for their children, and each living person's last name.",
+        "The family's rule for its babies' last names, each living person's own rule for their children, and the last name of everyone in the family tree, living and dead.",
         "Pick the save folder and the family. Choose the rule, pick a last name from the list or type one for anyone, then Save.",
-        "A changed last name renames that person in the save and in every Family History log. Quit the game first.",
-        "Your saves are backed up first, as \"Backup <date> (before last names)\", so it can be undone with Restore Saves.",
-        "Only the living are renamed; anyone who died keeps the name they had."
+        "Set one person's last name and their children's and grandchildren's boxes fill in by the rules. A box you typed yourself is never changed.",
+        "Random last names: for those with no last name or for everyone, each their own or one per family (children follow their parents by the rules). The same Seed gives the same names; Reroll draws others.",
+        "By generation: pick a generation (1 is the founders) and set a last name for all of it, or for each person in it, or press Random. The later generations follow.",
+        "Changed names show in red bold. Anyone who cannot be given a name is listed. Nothing is written until you press Save.",
+        "A changed last name renames that person in the save, in every Family History log and in the family tree. Quit the game first.",
+        "Your saves are backed up first, as \"Backup <date> (before last names)\", so it can be undone with Restore Saves."
       ]
     },
     "revive_backfill": {

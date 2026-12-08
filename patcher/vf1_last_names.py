@@ -179,10 +179,17 @@ def child_last_name(rule: str, father: str | None, mother: str | None, family: s
     parents' whole names, None when that parent is not known. ``family`` is the family's name. ``draw(names)`` picks
     one of a list (every one as likely); ``used`` are the family's ever-used last names. ``family`` is not used by
     the rules any more (kept so callers need not change)."""
+    return child_last(rule, last_of(father, known) if father is not None else None,
+                      last_of(mother, known) if mother is not None else None, coin=coin, draw=draw, used=used)
+
+
+def child_last(rule: str, father_last: str | None, mother_last: str | None, *, coin=None, draw=None, used=()) -> str:
+    """``child_last_name`` from the parents' last names themselves ("" a parent with none, None a parent who is not
+    known): Random last names and the window's autofill give a child the last name of their parents' NEW names."""
     pick = draw or (lambda names: random.choice(names) if names else "")
     flip = coin or (lambda: random.random() < 0.5)
-    fl = last_of(father, known) if father is not None else ""
-    ml = last_of(mother, known) if mother is not None else ""
+    father, mother = father_last, mother_last
+    fl, ml = father_last or "", mother_last or ""
     if rule == "father":
         return fl if father is not None else ml          # a father the game does not know: the mother's
     if rule == "mother":
@@ -207,6 +214,14 @@ def adopted_last_name(rule: str, father: str | None, mother: str | None, family:
     (no couple yet, or the parent the rule names has no last name), the family's name, the name typed for the family
     (whole, whatever its words), which its founder carries."""
     last = child_last_name(rule, father, mother, family, **kw) if (father is not None or mother is not None) else ""
+    return last or family.strip()
+
+
+def adopted_last(rule: str, father_last: str | None, mother_last: str | None, family: str, *, coin=None, draw=None,
+                 used=()) -> str:
+    """``adopted_last_name`` from the couple's last names themselves (as ``child_last``)."""
+    last = child_last(rule, father_last, mother_last, coin=coin, draw=draw, used=used) \
+        if (father_last is not None or mother_last is not None) else ""
     return last or family.strip()
 
 
@@ -904,9 +919,15 @@ class Result:
 
 def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str | None = None,
                     own: dict[tuple, str] | None = None, processes: save_backup.ProcessController | None = None,
-                    now: datetime | None = None) -> Result:
+                    now: datetime | None = None, everyone: bool = False, how: str | None = None) -> Result:
     """Rename living family members (``chosen``: Member.key -> new whole name) in the save and every log, and keep the
     family's ``rule`` and the people's ``own`` rules (key -> rule, "" for none) in the Last Names file.
+
+    With ``everyone`` (the Last Names window's rows for the whole family tree, Random last names), ``chosen`` may name
+    anyone the family tree knows, alive or dead: the renames are planned by ``plan_everyone``, Repair Saves & Logs'
+    "Give last names to everyone in the family tree", so the save, its older copies, every sidecar, the Family History
+    log, the Family Tree Maker's files, the Names file and the Last Names file stay consistent. ``how`` is the Family
+    History record's "How" (default "Last Names window").
 
     As Rename Family (vf1_rename_family): the game must be closed; the save folder is backed up first
     ("(before last names)"); the whole name of a long name goes in the Names file first; every file is written through a
@@ -919,7 +940,7 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
         rename._refuse_if_running(folder, controller)
     except rename.RenameError as exc:
         raise LastNamesError(str(exc)) from exc
-    work = plan(folder, slot, chosen) if chosen else None
+    work = (plan_everyone(folder, slot, chosen) if everyone else plan(folder, slot, chosen)) if chosen else None
     rec = work.record if work else read(folder, slot)
     try:
         rules_then = read(folder, slot)            # the rules as they were, for the Family History record
@@ -962,6 +983,8 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
                 rename._write_atomically(change.path, change.updated)
             book = vf1_names.Book(folder)
             for key, new in work.renamed.items():
+                if everyone and key not in members_before:
+                    continue                          # the dead and gone: renamed in the save's Family Tree
                 if new not in {book.full(slot, m.stored) for m in family_members(folder, slot)}:
                     raise LastNamesError(f"Save {slot} does not hold {new}.")
             write(folder, slot, rec)                  # the rules last: a person's own rule follows their new name
@@ -990,7 +1013,7 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
         changed = [c.path for c in work.changes] + ([names_path] if work.names else []) + [rules_path]
     else:
         changed.append(write(folder, slot, rec))
-    kind, lines = history_record_lines(work.renamed if work else {}, members_before, rules_then, rec)
+    kind, lines = history_record_lines(work.renamed if work else {}, members_before, rules_then, rec, how)
     if kind is not None:
         import vf1_history_notes as notes
         try:
@@ -1001,7 +1024,7 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
 
 
 def history_record_lines(renamed: dict[tuple, str], members: dict[tuple, Member], before: Record,
-                         after: Record) -> tuple[str | None, list[str]]:
+                         after: Record, how: str | None = None) -> tuple[str | None, list[str]]:
     """The Family History record of one use of the Last Names window (the owner, 2026-12-06: "everything is important
     and must be logged"): "Last names given" when anyone was renamed, else "Last name rules changed" when a rule
     changed, else (None, []). One "Family member" per person (their new name; "Old name", an own rule's change, and
@@ -1026,5 +1049,5 @@ def history_record_lines(renamed: dict[tuple, str], members: dict[tuple, Member]
                   f"  New family rule: {FAMILY_RULES[after.family_rule]}"]
     if not lines:
         return None, []
-    lines.append("  How: Last Names window")
+    lines.append(f"  How: {how or 'Last Names window'}")
     return ("Last names given" if renamed else "Last name rules changed"), lines
