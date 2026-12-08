@@ -7565,7 +7565,7 @@ def scene(lay: Layout, game_title: str, present: dict, images: Path | None = Non
     key_text = words(lay, "footer")
     # The footer goes onto as many lines as keep it inside the page -- with Shrink to fit, inside that width
     # rather than widening the page again (Codex, #575) -- so no word of it is ever cut off at the page's
-    # left edge (centred on a narrow tree's page, one long line went past it).
+    # left edge (centered on a narrow tree's page, one long line went past it).
     room = (lay.edits.fit_width or lay.width) - 80
     footer_lines = _wrap(key_text, max(20, int(room / 6.8))) if len(key_text) * 6.8 > room else [key_text]
     longest = max(len(line) for line in footer_lines)

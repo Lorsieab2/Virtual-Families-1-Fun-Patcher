@@ -2744,13 +2744,13 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             menu.add_command(label="Reset to default", command=self._reset_sticker)
             menu.add_separator()
         if setter is not None:
-            menu.add_command(label=f"Change the colour of {words}...",
+            menu.add_command(label=f"Change the color of {words}...",
                              command=lambda: self._recolour(words, current, setter))
             if target[0] in ("person", "family", "role", "ink", "background", "plate"):
                 menu.add_command(label="Reset color", command=lambda: (setter(""), None))
             if target[0] == "person":
                 fill_words, fill_now, fill_set = self._colour_of(("person_fill",))
-                menu.add_command(label=f"Change the colour of {fill_words}...",
+                menu.add_command(label=f"Change the color of {fill_words}...",
                                  command=lambda: self._recolour(fill_words, fill_now, fill_set))
         iid = self._under(event) if st is None else None
         tags = self.canvas.gettags(iid) if iid is not None else ()
@@ -2851,7 +2851,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         return "it", "", None
 
     def _recolour(self, words: str, current: str, setter) -> None:
-        colour = ask_colour(self, f"The colour of {words}", current)
+        colour = ask_colour(self, f"The color of {words}", current)
         if colour:
             setter(colour)
 
@@ -4615,7 +4615,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         vf1_line_colours.apply(self.edits, result.colours)
         if json.dumps([self.edits.family_lines, self.edits.line_mode, self.edits.to_data()], sort_keys=True) != before:
             self._saved()
-        words = f"{len(result.colours)} families' lines coloured" + (", each its own color." if mode == "auto" else ".")
+        words = f"{len(result.colours)} families' lines colored" + (", each its own color." if mode == "auto" else ".")
         if result.cased and self.edits.outline_lines:
             words += (f"  {len(result.cased)} would blend into the background in places, so they have a thin "
                       "outline.")
@@ -5609,7 +5609,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                                             parent=self) or "").strip()
             if not label:
                 return
-        self.edits.marks.setdefault(label, PRESET_MARKS.get(label) or ask_colour(self, f"The colour for {label}")
+        self.edits.marks.setdefault(label, PRESET_MARKS.get(label) or ask_colour(self, f"The color for {label}")
                                     or "#d4a017")
         if label in self.edits.marks_off:      # removed from everyone before, wanted again: given by the tree again
             self.edits.marks_off.remove(label)
@@ -5626,7 +5626,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if not label or not label.strip():
             return
         label = label.strip()
-        colour = ask_colour(self, f"The colour for {label}") or "#d4a017"
+        colour = ask_colour(self, f"The color for {label}") or "#d4a017"
         self.edits.marks[label] = colour
         self._refresh_marks()
         self._saved()
@@ -5665,7 +5665,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         label = self._mark_at()
         if label is None:
             return
-        colour = ask_colour(self, f"The colour for {label}", self.edits.marks[label])
+        colour = ask_colour(self, f"The color for {label}", self.edits.marks[label])
         if colour:
             self.edits.marks[label] = colour
             self._refresh_marks()

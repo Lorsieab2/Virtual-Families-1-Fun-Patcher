@@ -2,7 +2,7 @@
 
 Two flaws seen on small made-up trees (2026-12-08), each in every game:
 
-* The footer was one long line centred on the page; on a narrow tree it reached past the page's left edge and
+* The footer was one long line centered on the page; on a narrow tree it reached past the page's left edge and
   was cut off there.  It now goes onto as many lines as keep it inside the page.
 * A child moved up to their parents' generation has their family's line in the gap above the first row --
   which was where the title, subtitle and Key are.  The first row now goes down by the room those lines need.
