@@ -383,3 +383,16 @@ def test_a_single_byte_name_is_fitted_with_the_windows_1252_ellipsis(world):
             break
         head = name[:k + 1]
     assert blits == centred(w, head.rstrip(b" ") + b"\x85", blits[0][3][1])
+
+
+def test_labels_made_again_and_again_are_still_fitted(world):
+    """The DLL keeps the 16 labels set most recently from a spot (a label is never told it was freed): a bar made
+    many times over still has its status line fitted, not left to the stock draw."""
+    w = world
+    for _ in range(40):
+        status_line(w, b"Emma sees Jack.")
+    line = WS + " sees " + WS + "."
+    shown = fit(w, line, 603 - 187)
+    assert shown != line
+    blits = status_line(w, vf1_text.encode(line))
+    assert blits == centred(w, shown.encode(), blits[0][3][1])

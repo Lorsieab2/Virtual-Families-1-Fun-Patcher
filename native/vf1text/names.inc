@@ -534,9 +534,11 @@ static const NameSpot LabelSpots[] = {
     { 0x44586B, RoomIsBox },                             // SetText(the message) at 0x445866
 };
 
-// The label rooms in force: a label whose text was last set from a LabelSpot.
+// The label rooms in force: a label whose text was last set from a LabelSpot. A label is never told it was freed,
+// so when every entry is taken the oldest one gives way: the labels set most recently are the ones on screen.
 struct LabelRoom { void *impl; int room; };
 static LabelRoom LabelRooms[16];
+static int LabelRoomNext;                              // the oldest entry, given up when none is free
 
 static void NoteLabel(void *impl, unsigned ret) {
     int room = 0;
@@ -548,7 +550,10 @@ static void NoteLabel(void *impl, unsigned ret) {
         if (LabelRooms[i].impl == impl) { LabelRooms[i].impl = 0; if (free < 0) free = i; }
         else if (!LabelRooms[i].impl && free < 0) free = i;
     }
-    if (spot && free >= 0) { LabelRooms[free].impl = impl; LabelRooms[free].room = room; }
+    if (!spot) return;
+    if (free < 0) { free = LabelRoomNext; LabelRoomNext = (LabelRoomNext + 1) % 16; }
+    LabelRooms[free].impl = impl;
+    LabelRooms[free].room = room;
 }
 
 static bool LabelSpotRoom(void *impl, int *room) {
