@@ -3845,6 +3845,17 @@ class VF1PatcherGUI:
         dialog.bind("<Destroy>", lambda event: self._regrab(parent) if event.widget is dialog else None, add="+")
         return dialog
 
+    def _repair_last_names(self, parent: tk.Toplevel, folder: Path, info) -> tk.Toplevel:
+        """Choose... on Repair Saves & Logs' "Give last names" row (the Virtual Villagers patcher's Choose... on its
+        "Give villagers last names" row, which opens its last names window): the Last Names window, at this save
+        folder and family."""
+        dialog = self._show_last_names_dialog([folder])
+        index = next((n for n, s in enumerate(rename_family.read_slots(folder)) if s.slot == info.slot), None)
+        if index is not None:
+            dialog._vf1_choose(index)  # type: ignore[attr-defined]
+        dialog.bind("<Destroy>", lambda event: self._regrab(parent) if event.widget is dialog else None, add="+")
+        return dialog
+
     def _show_repair_checklist(self, parent: tk.Toplevel, folder: Path, info, result) -> tk.Toplevel:
         window, frame = self._scrolling_dialog("Repair Saves & Logs")
         window.transient(parent)
@@ -3872,6 +3883,12 @@ class VF1PatcherGUI:
             tick = ttk.Checkbutton(line, text=row.text, variable=var)
             tick.pack(side="left")
             shown_rows.append((row.id, tick))
+            if row.id == "tree_last_names":
+                # Choose... (the Virtual Villagers patcher's "Give villagers last names" row): the Last Names
+                # window at this family, to choose each one's last name -- there even when nobody lacks one.
+                choose_names = lambda: self._repair_last_names(window, folder, info)  # noqa: E731
+                ttk.Button(line, text="Choose…", command=choose_names).pack(side="left", padx=(8, 0))
+                window._vf1_choose_names = choose_names  # type: ignore[attr-defined]
             if fix is None:
                 tick.state(["disabled"])
                 ttk.Label(frame, text=f"{row.label}: {row.note}", wraplength=620, justify="left",

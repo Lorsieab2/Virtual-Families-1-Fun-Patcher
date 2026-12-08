@@ -1,7 +1,8 @@
 """The Family Tree Maker's family tree picture (vf1_genealogy's family, drawn).
 
 A port of the Virtual Villagers Fun Patcher's renderer (src/vv_family_tree.py, Lorsieab2/Virtual-Villagers-Fun-
-Patcher main ede00e7e), kept as close to it as Virtual Families 1 allows, so its shapes, borders, marks,
+Patcher main ede00e7e; caught up with its main 9e709a80 on 2026-12-08, every later tree change that applies), kept
+as close to it as Virtual Families 1 allows, so its shapes, borders, marks,
 descriptors, text boxes, colour schemes, per-group settings, pages and picture export work the same.  What
 differs for Virtual Families 1:
 
@@ -443,6 +444,10 @@ class Edits:
     canvas_w: int = 0
     canvas_h: int = 0
     page_generations: int = 6           # the most generations on one page (the owner: 6, up to 10)
+    # A page's own view (page_view): the tree's pages, worked out from the tree's own edits before the page's
+    # were laid over them, so a family member hidden on one page never moves the pages (Codex, VV PR #844).
+    # Never saved.
+    tree_spans: list | None = field(default=None, compare=False, repr=False)
     diagonal_lines: bool = False        # a dragged line piece may move any way (else only across itself)
     show_units: bool = False            # "<age> game units" in the portraits (Virtual Families shows years)
     show_years: bool = True             # "<years> years old" in the portraits
@@ -717,6 +722,9 @@ class Edits:
                 item["border"] = entry["border"]
             if isinstance(entry.get("generation"), int) and 1 <= entry["generation"] <= 99:
                 item["generation"] = entry["generation"]
+            if str(key).startswith(UPCOMING) and isinstance(entry.get(BORN_AFTER), int) \
+                    and not isinstance(entry[BORN_AFTER], bool):
+                item[BORN_AFTER] = entry[BORN_AFTER]    # which birth will be this baby's (carry_born_babies)
             for axis in ("dx", "dy"):
                 shift = _number(entry.get(axis), -STICKER_MAX, STICKER_MAX, 0.0)
                 if shift:
@@ -743,7 +751,7 @@ class Edits:
             look = entry.get("look")
             if isinstance(look, list) and len(look) == 2 and all(isinstance(v, int) for v in look):
                 item["look"] = look             # the look the player chose to show
-            if item:
+            if set(item) - {BORN_AFTER}:
                 out.entries[str(key)] = item
         for piece, shift in dict(data.get("line_moves", {})).items():
             if isinstance(shift, list) and len(shift) == 2:
@@ -1211,6 +1219,8 @@ def _clean_entry_field(name: str, value):
             and all(isinstance(v, int) and not isinstance(v, bool) for v in value) else (False, None)
     if name in ("marks", "unmarked"):
         return (True, _clean_labels(value) or None) if isinstance(value, list) else (False, None)
+    if name == BORN_AFTER:
+        return (True, value) if isinstance(value, int) and not isinstance(value, bool) else (False, None)
     return True, value
 
 
@@ -1386,6 +1396,7 @@ def page_view(edits: Edits, village: gen.Village, page: int) -> Edits:
     if not part:
         return edits
     view = replace(edits)
+    view.tree_spans = page_spans(edits, village)     # the tree's pages, before this page's own hides
     entries = {k: dict(v) for k, v in edits.entries.items()}
     for ekey, fields in part.get("entries", {}).items():
         merged = entries.setdefault(ekey, {})
@@ -1430,20 +1441,18 @@ def page_village(edits: Edits, village: gen.Village, page: int) -> gen.Village:
     spans = page_spans(edits, village)
     lo, hi = spans[max(0, min(page, len(spans) - 1))]
     entries = page_view(edits, village, page).entries
-    changed: dict[int, int] = {}
-    for pid, p in village.people.items():
-        if not lo <= p.generation <= hi:
-            continue
-        g = entries.get(entry_key(village, p), {}).get("generation") or village.base_generation.get(pid, p.generation)
-        if g != p.generation and lo <= g <= hi:
-            changed[pid] = g
+    people = village.people
+    # Children follow a parent moved on this page (followed_generations), within the page's span too.
+    shown = followed_generations(village, own_generations(village, entries),
+                                 allow=lambda pid, g: lo <= people[pid].generation <= hi and lo <= g <= hi)
+    changed = {pid: g for pid, g in shown.items() if g != people[pid].generation}
     if not changed:
         return village
     out = _copy(village)
     out.people = {pid: _copy(p) for pid, p in village.people.items()}
     for pid, g in changed.items():
         out.people[pid].generation = g
-    out.span_generations = sorted({p.generation for p in village.people.values()}) or [1]
+    out.span_generations = shown_generations(edits, village) or [1]
     _renumber(out, replace(edits, entries=entries))
     return out
 
@@ -1685,6 +1694,101 @@ def entry_key(village: gen.Village, p: gen.Person) -> str:
     # Patcher v1.35.85; settle_namesakes).  A family member with no living namesake: "name|head|body", as always.
     suffix = getattr(p, "edit_suffix", "") if getattr(p, "namesake_rank", 0) else ""
     return f"{p.name}|{p.head}|{p.body}" + suffix
+
+
+UPCOMING = "upcoming|"
+BORN_AFTER = "born_after"       # a baby on the way's edits: how many children its mother had then
+# What a baby on the way's edits give the child once born (the owner, 2026-11-25: "Let me move the baby by
+# hand" -- the choice kept when the baby is born): their generation and how their portrait is drawn; never
+# words written for the baby on the way, its place on the page, a look, or being deleted from the tree.
+CARRIED = ("generation", "marks", "mark", "unmarked", "shape", "border", "fill", "detail", "flip_h", "flip_v",
+           "text_scale", "picture_scale", "w", "h", "angle")
+
+
+def _born_children(village: gen.Village, mother: int) -> list[gen.Person]:
+    """A mother's children born so far, in the order the family's records hold them (an adopted child is no
+    birth of hers)."""
+    return sorted((c for c in village.people.values() if c.mother == mother and not c.upcoming
+                   and not getattr(c, "adopted", False)),
+                  key=lambda c: (c.birth_record if c.birth_record is not None else -1, c.id))
+
+
+def born_after(village: gen.Village, p: gen.Person) -> int:
+    """For a baby on the way: how many children its mother has had so far, so the child born of this
+    pregnancy is told apart later -- the first born after them (carry_born_babies).  (The Virtual Villagers
+    patcher counts by its Births log; a Virtual Families save keeps each mother's children in the order they
+    came, which tells the same.)"""
+    return len(_born_children(village, p.mother)) if p.mother is not None else 0
+
+
+def _carry_entries(entries: dict, village: gen.Village, fallback: dict) -> bool:
+    """carry_born_babies for one set of entries (the tree's, or one page's; `fallback`: the tree's, whose
+    BORN_AFTER a page's entry may share).  True when any changed."""
+    people = village.people
+    pending = {entry_key(village, p) for p in people.values() if p.upcoming}
+    groups: dict[tuple, tuple[list, list]] = {}
+    changed = False
+    for key in [k for k in entries if k.startswith(UPCOMING)]:
+        after = entries[key].get(BORN_AFTER, fallback.get(key, {}).get(BORN_AFTER))
+        if not isinstance(after, int):          # kept before births were told apart: left as it was
+            continue
+        try:
+            name, head, body, _index = key[len(UPCOMING):].rsplit("|", 3)
+        except ValueError:
+            continue
+        mothers = [m for m in people.values() if not m.upcoming
+                   and m.name == name and str(m.head) == head and str(m.body) == body]
+        if len(mothers) != 1:                   # namesakes: which mother's it was cannot be told
+            continue
+        mother = mothers[0]
+        born = _born_children(village, mother.id)[after:]
+        if not born:
+            if key not in pending:              # lost, or born where no record shows it: parked, never deleted
+                _park_entry(entries, key)
+                changed = True
+            continue
+        first = born[0]                         # this pregnancy: the first birth since, with its twins
+        litter = [c for c in born if c is first or (first.litter is not None and c.litter == first.litter)]
+        groups.setdefault((mother.id, after), ([], litter))[0].append(key)
+    for keys, litter in groups.values():
+        # A page's None is its own choice too (it takes back the tree's edit there, page_view): carried as well
+        # (Codex, VV #869).
+        given = [{f: entries[k][f] for f in CARRIED if f in entries[k]} for k in keys]
+        # One baby, one child; twins only when every one of them was given the same (which is which cannot be
+        # told): never a guess.
+        if len(keys) == len(litter) and all(g == given[0] for g in given):
+            for child in litter:
+                target = entries.setdefault(entry_key(village, child), {})
+                for f, v in given[0].items():
+                    target.setdefault(f, v)     # the child's own edits stay theirs
+            for k in keys:
+                del entries[k]
+        else:                                   # which child's cannot be told: parked, never deleted
+            for k in keys:
+                _park_entry(entries, k)
+        changed = True
+    return changed
+
+
+def _park_entry(entries: dict, key: str) -> None:
+    """A baby on the way's edits that cannot be given to a child: kept under "parked|<key>" (as
+    settle_namesakes parks), applied to nobody -- the player's edits are never deleted."""
+    target, n = PARKED + key, 2
+    while target in entries:
+        target, n = f"{PARKED}{key}#{n}", n + 1
+    entries[target] = entries.pop(key)
+
+
+def carry_born_babies(edits: Edits, village: gen.Village) -> bool:
+    """A baby on the way's edits (its generation, marks, portrait) to the child once born, the tree's and every
+    page's own; a lost one's parked.  The child is the first born to the mother after the edit was made
+    (BORN_AFTER), with its twins; edits on twins that differ go to none of them.  True when any changed."""
+    tree = {k: dict(v) for k, v in edits.entries.items()}
+    changed = _carry_entries(edits.entries, village, {})
+    for part in edits.page_edits.values():
+        if isinstance(part, dict) and isinstance(part.get("entries"), dict):
+            changed |= _carry_entries(part["entries"], village, tree)
+    return changed
 
 
 PARKED = "parked|"
@@ -1955,10 +2059,60 @@ def arrange(village: gen.Village, edits: Edits) -> None:
     or in the player's own order of a generation, left to right.  A family member deleted from the
     tree has no number, so the others' run on without a gap."""
     settle_namesakes(village, edits)            # each living namesake's edits with that family member
+    shown = followed_generations(village, own_generations(village, edits.entries))
     for pid, p in village.people.items():
-        own = edits.entries.get(entry_key(village, p), {}).get("generation")
-        p.generation = own or village.base_generation.get(pid, p.generation)
+        p.generation = shown[pid]
     _renumber(village, edits)
+
+
+def own_generations(village: gen.Village, entries: dict) -> dict[int, int]:
+    """The family members the player put in a generation themselves ("generation" in their edits): id -> it."""
+    out = {}
+    for pid, p in village.people.items():
+        g = entries.get(entry_key(village, p), {}).get("generation")
+        if isinstance(g, int) and 1 <= g <= 99:
+            out[pid] = g
+    return out
+
+
+def _parents(people: dict, p: gen.Person) -> list[int]:
+    """The parents the records give a family member (Virtual Families has no default fathers)."""
+    return [q for q in (p.father, p.mother) if q is not None and q in people]
+
+
+def followed_generations(village: gen.Village, own: dict[int, int], allow=None) -> dict[int, int]:
+    """Each family member's generation as the tree shows it: their own when the player gave them one (`own`),
+    else the records' -- moved along with their parents when the player moved those (the owner, 2026-11-25:
+    "his upcoming child I can't change from gen 3 to gen 2"): a child stays as far below their parents as the
+    records put them, so children, babies on the way and grandchildren follow a moved family member, unless the
+    player moved that child themselves.  Display alone: who descends from whom keeps the records' generations.
+    `allow(pid, g)` False keeps that member where the family already shows them (a page moves members only
+    within its own span)."""
+    people, base = village.people, village.base_generation
+    out: dict[int, int] = {}
+    # Record-generation order: a parent's record generation is always below their child's, so is done first.
+    for pid in sorted(people, key=lambda q: (base.get(q, people[q].generation), q)):
+        p = people[pid]
+        record = base.get(pid, p.generation)
+        g = own.get(pid)
+        if not g:
+            g = record
+            parents = [q for q in _parents(people, p) if q in out]
+            if parents:
+                shift = max(out[q] for q in parents) - max(base.get(q, people[q].generation) for q in parents)
+                g = max(1, min(99, record + shift))
+        if allow is not None and not allow(pid, g):
+            g = p.generation
+        out[pid] = g
+    return out
+
+
+def generation_without_own(edits: Edits, village: gen.Village, page: int, p: gen.Person) -> int:
+    """The generation a family member would have on that page with no generation of their own: the records',
+    or where their moved parents take them -- what a generation edit equal to it would change nothing from."""
+    own = own_generations(village, page_view(edits, village, page).entries)
+    own.pop(p.id, None)
+    return followed_generations(village, own)[p.id]
 
 
 def _renumber(village: gen.Village, edits: Edits) -> None:
@@ -2124,21 +2278,97 @@ def page_spans(edits: Edits, village: gen.Village) -> list[tuple[int, int]]:
     with the generation the next one starts at, and that page shows it again as its founders (the
     owner: "page 1 has generations 1-6.  The second page should have generations 6-12, with the 6th
     generation on the second page being treated as "founders" on the second page")."""
+    if edits.tree_spans is not None:            # a page's view keeps the tree's pages (page_view)
+        return list(edits.tree_spans)
     # (a page laid out with generations of its own keeps the tree's pages: page_village)
-    gens = getattr(village, "span_generations", None) or sorted({p.generation for p in village.people.values()}) or [1]
+    gens = getattr(village, "span_generations", None) or shown_generations(edits, village) or [1]
     starts = [gens[0]] + sorted({g for g in edits.pages if g in gens and g > gens[0]})   # Codex, #557
     spans = [(lo, starts[k + 1] if k + 1 < len(starts) else gens[-1]) for k, lo in enumerate(starts)]
     # No page holds more than the player's number of generations (the owner, 2026-10-08: 6 until they
     # say, 10 at most, so every page stays legible): a longer span goes on over the next pages, each
-    # starting with the generation the one before ends with.
+    # starting with the generation the one before ends with.  Counted in the generations someone is in,
+    # never in generation numbers: a tree whose numbers jump made a page for every six numbers between, each
+    # one blank (the owner, 2026-11-22: "why are there 9 pages with blank ones").
     most = edits.page_generations
     out = []
     for lo, hi in spans:
-        while hi - lo + 1 > most:
-            out.append((lo, lo + most - 1))
-            lo += most - 1
-        out.append((lo, hi))
-    return out
+        run = [g for g in gens if lo <= g <= hi]
+        while len(run) > most:
+            out.append((run[0], run[most - 1]))
+            run = run[most - 1:]
+        out.append((run[0], run[-1]))
+    # A page of nobody the tree shows -- its family members all hidden on the tree (a generation hidden on the
+    # tree and restored only on another page) -- is no page at all: the owner never wants a blank page.  A page
+    # the player emptied on that page alone (Delete there) stays, so Deleted items -> Restore can bring them back.
+    kept = [(lo, hi) for lo, hi in out if _page_keeps_someone(edits, village, lo, hi)]
+    return kept or out[:1]
+
+
+def _page_keeps_someone(edits: Edits, village: gen.Village, lo: int, hi: int) -> bool:
+    """Whether the page from `lo` to `hi` (its name in page_edits: `lo`, page_key) has anyone: someone there
+    the tree does not hide, or whom the page itself shows or hides (the player's doing on that page)."""
+    part = edits.page_edits.get(str(lo))
+    own = part.get("entries", {}) if isinstance(part, dict) else {}
+    if not own and not any(isinstance(f, dict) and f.get("hidden") for f in edits.entries.values()):
+        return any(lo <= p.generation <= hi for p in village.people.values())
+    for p in village.people.values():
+        if lo <= p.generation <= hi:
+            key = entry_key(village, p)
+            here = own.get(key)
+            if not (edits.entries.get(key) or {}).get("hidden") or isinstance(here, dict) and "hidden" in here:
+                return True
+    return False
+
+
+def _merge_page_part(into: dict, part: dict) -> None:
+    """One page's own edits added to another's; what the page already keeps wins (nothing is overwritten)."""
+    for name, value in part.items():
+        if isinstance(value, dict):
+            have = into.setdefault(name, {})
+            for k, v in value.items():
+                if isinstance(v, dict) and isinstance(have.get(k), dict):
+                    for f, x in v.items():
+                        have[k].setdefault(f, x)
+                else:
+                    have.setdefault(k, v)
+        elif isinstance(value, list):
+            have = into.setdefault(name, [])
+            have.extend(x for x in value if x not in have)
+        else:
+            into.setdefault(name, value)
+
+
+def rekey_pages(edits: Edits, village: gen.Village) -> bool:
+    """A page's own edits are kept under its first generation (page_key).  When the pages are cut differently
+    (a tree that once had a page for every six generation numbers now has pages of the generations someone is
+    in), each page's edits a page no longer starts at go to the page that now holds that generation (the first
+    or last page past either end), added to what it keeps, so nothing the player placed disappears.  True when
+    the edits changed (to be saved)."""
+    spans = page_spans(edits, village)
+    starts = {lo for lo, _hi in spans}
+    orphans = sorted(int(k) for k in edits.page_edits if str(k).isdigit() and int(k) not in starts)
+    if not orphans:
+        return False
+    for g in orphans:
+        part = edits.page_edits.pop(str(g))
+        to = next((lo for lo, hi in spans if lo <= g <= hi), spans[0][0] if g < spans[0][0] else spans[-1][0])
+        _merge_page_part(edits.page_edits.setdefault(str(to), {}), part)
+    edits.page_edits = clean_page_edits(edits.page_edits)
+    return True
+
+
+def shown_generations(edits: Edits, village: gen.Village) -> list[int]:
+    """The generations the tree shows someone in (a family member the player hid shows nowhere), lowest first --
+    the generations its pages are made of, so no page is ever blank."""
+    hidden = {k for k, f in edits.entries.items() if isinstance(f, dict) and f.get("hidden")}
+    # A family member hidden on the tree but brought back on a page (Deleted items -> Restore on that page) is
+    # shown there, so the generation keeps its place in the pages (Codex, VV PR #844).
+    for part in edits.page_edits.values():
+        for k, f in (part.get("entries", {}) if isinstance(part, dict) else {}).items():
+            if isinstance(f, dict) and "hidden" in f and not f["hidden"]:
+                hidden.discard(k)
+    return sorted({p.generation for p in village.people.values()
+                   if not hidden or entry_key(village, p) not in hidden})
 
 
 def layout(village: gen.Village, edits: Edits | None = None, page: int = 0) -> Layout:
@@ -8866,6 +9096,7 @@ def build(folder: Path, game: int, slot: int, edits: Edits | None = None) -> tup
     edits = full_name_edits(edits, village)
     apply_auto_marks(edits, village)            # every special villager marked, as the editor shows them
     arrange(village, edits)
+    rekey_pages(edits, village)                 # each page's own edits on the page that holds them now
     return village, edits, layout(village, edits)
 
 

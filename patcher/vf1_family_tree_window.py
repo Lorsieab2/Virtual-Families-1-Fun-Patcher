@@ -1,6 +1,7 @@
 """The Family Tree Maker (the interactive family tree editor) for Virtual Families 1.
 
-A port of the Virtual Villagers Fun Patcher's editor (src/vv_genealogy_window.py, main ede00e7e): the same canvas,
+A port of the Virtual Villagers Fun Patcher's editor (src/vv_genealogy_window.py, main ede00e7e; caught up with its
+main 9e709a80 on 2026-12-08, every later tree change that applies): the same canvas,
 panels, toolbar, shortcuts, hover tips, marks, descriptors, text boxes, per-group settings, pages, export and
 .tree files.  Not ported: the Village Matchmaker, numbering names in the save, the Heathens and "started over"
 filters and the renamed-villager questions (Virtual Villagers only).  Nothing here writes the save: the tree's
@@ -47,6 +48,7 @@ import vf1_save_backup as save_backup
 import vf1_tree_memory
 import vf1_tree_editor_tools
 from vf1_tree_editor_tools import BOLD_ROLES, CanvasTools, ScrollingTab, picture_scene, panel_colour, scrollable_frame, tool_text
+from vf1_scrollbars import horizontal_bar, scrolled_listbox
 
 SELECT = "#1f6fd1"
 OUTSIDE = "#9a9a9a"                     # the canvas around the page
@@ -577,8 +579,8 @@ def pick_village(app, build, title: str, intro: str, go_text: str, on_go, ask_ga
 
     ttk.Button(frame, text="Other...", command=browse_saves).grid(row=1, column=2, padx=(6, 0))
     ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
-    slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
-    slot_list.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
+    slot_box, slot_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
+    slot_box.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
     row = 3
     if ask_game_folder:
         ttk.Label(frame, text="Game folder (for the faces):").grid(row=row, column=0, sticky="w")
@@ -773,6 +775,12 @@ def open_family_tree(app, build=None, folders: list[Path] | None = None):
         "Open Family Tree Maker", lambda dialog, folder, game, info, title, images:
         _open_editor(app, dialog, folder, game, info, title, images),
         ask_game_folder=True, folders=folders)
+
+
+def look_choice(which: str, look) -> str:
+    """A look in the Appearance changed question: head AND body -- a change of the body alone (another
+    outfit) left "New look (head 22)" and "Old look (head 22)" that could not be told apart."""
+    return f"{which} look (head {look[0]}, body {look[1]})"
 
 
 def _saved_renames(folder: Path, game: int, slot: int) -> dict:
@@ -1421,8 +1429,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         marks.bind("<<ComboboxSelected>>", custom)
         ttk.Button(row, text="Add", command=self._add_preset_mark).pack(side="left", padx=(6, 0))
         ttk.Label(tab, text="Your marks (in Key order):").pack(anchor="w", pady=(10, 0))
-        self.marks_list = tk.Listbox(tab, height=8, exportselection=False)
-        self.marks_list.pack(fill="both", expand=True, pady=(2, 4))
+        marks_box, self.marks_list = scrolled_listbox(tab, height=8, exportselection=False)
+        marks_box.pack(fill="both", expand=True, pady=(2, 4))
         for text, command in (("New mark...", self._add_mark), ("Rename...", self._rename_mark),
                               ("Change color...", self._recolour_mark), ("Delete", self._remove_mark),
                               ("Move up", lambda: self._move_mark(-1)), ("Move down", lambda: self._move_mark(1))):
@@ -2055,8 +2063,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         box.pack(fill="x", pady=(12, 0))
         ttk.Label(box, text="Right-click anything on the tree to delete it.  Restore it here:",
                   wraplength=300, justify="left").pack(anchor="w")
-        self.hidden_list = tk.Listbox(box, height=5, exportselection=False, selectmode="extended")
-        self.hidden_list.pack(fill="x", pady=(4, 4))
+        hidden_box, self.hidden_list = scrolled_listbox(box, height=5, exportselection=False, selectmode="extended")
+        hidden_box.pack(fill="x", pady=(4, 4))
         row = ttk.Frame(box)
         row.pack(anchor="w")
         ttk.Button(row, text="Restore", command=self._restore_hidden).pack(side="left")
@@ -2318,6 +2326,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if not gens or not gens[0] < g <= gens[-1]:
             self.status.set(f"A new page can start at generation {gens[0] + 1} to {gens[-1]}." if len(gens) > 1
                             else "This tree has one generation: it fits one page.")
+            return
+        if g not in ft.shown_generations(self.edits, self.village):    # a page of nobody would be blank
+            self.status.set(f"Nobody is in generation {gen.roman(g)}: a new page starts at a generation the tree shows.")
             return
         if g in self.edits.pages:
             return
@@ -3072,6 +3083,21 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             self.history.clear()
             self.future.clear()
             self.last_state = self._state()
+        # A baby on the way the player moved or marked, born since: their edits go to the child (the owner,
+        # 2026-11-25: "Let me move the baby by hand"); a lost one's are parked.  Saved, with no undo step back.
+        if ft.carry_born_babies(self.edits, getattr(self, "full_village", self.village)):
+            self.dirty = True
+            self.history.clear()
+            self.future.clear()
+            self.last_state = self._state()
+        # A page's own edits kept under a page the tree no longer has (its pages cut differently now) go to
+        # the page that holds that generation, once, and are saved (ft.rekey_pages).
+        ft.arrange(self.village, self.edits)
+        if ft.rekey_pages(self.edits, self.village):
+            self.dirty = True
+            self.history.clear()
+            self.future.clear()
+            self.last_state = self._state()
         self._auto_marks()                      # under the keys the villagers have now
         changed = [p for p in self.village.known() if p.old_looks and "look" not in self._entry(p)]
         if changed:
@@ -3095,6 +3121,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         canvas.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         canvas.pack(side="left", fill="both", expand=True)
+        horizontal_bar(canvas)
         rows = ttk.Frame(canvas)
         canvas.create_window(0, 0, window=rows, anchor="nw")
         rows.bind("<Configure>", lambda _e: canvas.configure(scrollregion=canvas.bbox("all")))
@@ -3108,9 +3135,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             row = ttk.Frame(rows)
             row.pack(anchor="w", pady=2)
             ttk.Label(row, text=gen.numbered(p), width=24).pack(side="left")
-            ttk.Radiobutton(row, text=f"New look (head {p.head})", value="new", variable=var).pack(side="left")
-            ttk.Radiobutton(row, text=f"Old look (head {old[0]})", value="old", variable=var).pack(side="left",
-                                                                                                  padx=(8, 0))
+            ttk.Radiobutton(row, text=look_choice("New", (p.head, p.body)), value="new", variable=var).pack(side="left")
+            ttk.Radiobutton(row, text=look_choice("Old", old), value="old", variable=var).pack(side="left",
+                                                                                               padx=(8, 0))
 
         def done() -> None:
             for pid, (var, old) in choices.items():
@@ -3324,12 +3351,22 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # Row by row of each generation, left to right in each (ft.tidy_rows): a wrapped generation's rows
         # are not interleaved (self-review, #578).
         gen_of, orders = ft.tidy_rows(lay)
+        into: dict[int, int] = {}               # those left in another generation's band than they were in
         for q in lay.x:
             if q in lay.others:
                 self._set_entry(v.people[q], dx=None, dy=None)
                 continue
             g, p = gen_of[q], v.people[q]
-            self._set_entry(p, dx=None, dy=None, generation=None if g == v.base_generation.get(q, p.generation) else g)
+            if g != lay.village.people[q].generation:
+                into[q] = g
+                self._set_entry(p, dx=None, dy=None, generation=g)
+            else:                               # their generation as it was: their own edit, or following parents
+                self._set_entry(p, dx=None, dy=None)
+        # A generation they would have anyway (the records', or where their moved parents now take them) is no
+        # edit of their own, so they go on following their parents (the owner, 2026-11-25).
+        for q, g in into.items():
+            if g == ft.generation_without_own(self.edits, v, self.page, v.people[q]):
+                self._set_entry(v.people[q], generation=None)
         self.edits.orders.update(orders)
         self._clear_line_moves()
         self._saved()
@@ -4298,8 +4335,14 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         style = f"List{str(combo).replace('.', '_')}.TCombobox"
 
         def post() -> None:
-            if before:
-                combo.tk.eval(before) if isinstance(before, str) else before()
+            # cget gives the box's own postcommand back as a Tcl object, not a str, on newer Pythons
+            # (3.14: "'_tkinter.Tcl_Obj' object is not callable" each time a list opened): run it as
+            # the Tcl command it is.
+            command = "" if callable(before) else str(before or "")
+            if callable(before):
+                before()
+            elif command:
+                combo.tk.eval(command)
             try:
                 font = tkfont.nametofont("TkDefaultFont")
                 need = max((font.measure(str(v)) for v in combo.cget("values") or ()), default=0) + 30
@@ -4835,9 +4878,10 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         return ft.family_key(self.village, fam)
 
     def _set_entry(self, p: gen.Person, **values) -> None:
-        self._set_entry_key(ft.entry_key(self.village, p), self._entry(p), **values)
+        after = ft.born_after(self.village, p) if p.upcoming else None
+        self._set_entry_key(ft.entry_key(self.village, p), self._entry(p), _born_after=after, **values)
 
-    def _set_entry_key(self, key: str, current: dict, **values) -> None:
+    def _set_entry_key(self, key: str, current: dict, _born_after: int | None = None, **values) -> None:
         """Changes to one family member's edits, kept for the shown page alone: what differs from the tree's own
         (None: not set on this page).  Their generation and chosen look too."""
         entry = dict(current)
@@ -4846,6 +4890,14 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                 entry[name] = value
             else:
                 entry.pop(name, None)
+        if key.startswith(ft.UPCOMING):
+            # A baby on the way's edits go to the child once born (ft.carry_born_babies): which birth that
+            # will be is kept with them -- the first after the mother's children now.
+            if set(entry) - {ft.BORN_AFTER}:
+                if _born_after is not None:
+                    entry.setdefault(ft.BORN_AFTER, _born_after)
+            else:
+                entry.pop(ft.BORN_AFTER, None)
         base = dict(self.edits.entries.get(key, {}))
         over = {n: v for n, v in entry.items() if base.get(n) != v}
         over.update({n: None for n in base if n not in entry})
@@ -5315,12 +5367,20 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if g is not None and not 1 <= g <= 99:
             self.bell()
             return
-        for q in self.selected:
-            p = self.village.people[q]
-            if p.upcoming:
-                continue
-            same = g == self.village.base_generation.get(q)
-            self._set_entry(p, generation=None if back or same else g)
+        # A baby on the way too (the owner, 2026-11-25: "Let me move the baby by hand"): kept for the child
+        # once born (ft.carry_born_babies).
+        chosen = [self.village.people[q] for q in self.selected]
+        for p in chosen:
+            self._set_entry(p, generation=None if back else g)
+        if not back:
+            # A generation the family member would have anyway -- the records', or where their moved parents
+            # take them -- is no edit; any other is their own, and stays when their parents move (the owner,
+            # 2026-11-25).  Decided once every selected member has the generation chosen, parents first, so
+            # the order they were selected in never matters (Codex, #869).
+            base = self.village.base_generation
+            for p in sorted(chosen, key=lambda p: (base.get(p.id, p.generation), p.id)):
+                if g == ft.generation_without_own(self.edits, self.village, self.page, p):
+                    self._set_entry(p, generation=None)
         self._saved()
 
     def _row_keys(self, g: int) -> list[str]:
@@ -5977,10 +6037,17 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         window.title("Family Tree Maker: the controls")
         window.transient(self)
         frame = scrollable_frame(window, padding=8)
-        box = tk.Text(frame, width=96, height=44, wrap="none", font=("Consolas", 10))
+        # The controls' lines do not wrap: the box scrolls both ways.
+        holder = ttk.Frame(frame)
+        holder.pack(fill="both", expand=True, padx=8, pady=8)
+        box = tk.Text(holder, width=96, height=44, wrap="none", font=("Consolas", 10))
         box.insert("1.0", CONTROLS)
         box.configure(state="disabled")
-        box.pack(fill="both", expand=True, padx=8, pady=8)
+        box_bar = ttk.Scrollbar(holder, orient="vertical", command=box.yview)
+        box.configure(yscrollcommand=box_bar.set)
+        box_bar.pack(side="right", fill="y")
+        box.pack(side="left", fill="both", expand=True)
+        horizontal_bar(box)
         ttk.Button(frame, text="Close", command=window.destroy).pack(pady=(0, 8))
 
     def _close(self) -> None:
