@@ -34,6 +34,8 @@ static TextActiveFn TextActive;      // VF1Text_UnicodeTextActive: nonzero only 
 static TextStoreNameFn TextStoreName;
 typedef void (__cdecl *TextFlushNamesFn)();
 static TextFlushNamesFn TextFlushNames;   // VF1Text_FlushNames: writes every Names record not in its file yet
+typedef void (__cdecl *TextWholeNameFn)(void *impl);
+static TextWholeNameFn TextDrawWholeName; // VF1Text_DrawWholeName: draw this name box's text whole (details_names.inc)
 
 // `bytes` (n bytes of stored text) as UTF-16 by the per-sequence rule into out (at most cap units; a NUL follows).
 // Returns the units written.

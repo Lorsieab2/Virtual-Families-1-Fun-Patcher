@@ -1664,6 +1664,8 @@ static void LoadTextCompanion(const wchar_t *name) {
     TextStoreName = (TextStoreNameFn)GetProcAddress(text, "VF1Text_StoreName");
     TextActive = (TextActiveFn)GetProcAddress(text, "VF1Text_UnicodeTextActive");
     TextFlushNames = (TextFlushNamesFn)GetProcAddress(text, "VF1Text_FlushNames");
+    // Full Names on the Details Screen: the Details box's name drawn whole (details_names.inc)
+    TextDrawWholeName = (TextWholeNameFn)GetProcAddress(text, "VF1Text_DrawWholeName");
 }
 
 // ---------------------------------------------------------------- Translations
@@ -1704,6 +1706,7 @@ static const wchar_t *FamilyFullText() {
 #include "details_names.inc"
 #include "pages.inc"
 #include "family.inc"
+#include "tree_names.inc"
 #include "family_page.inc"
 #include "villager_upgrades.inc"
 #include "story_page.inc"
@@ -1888,6 +1891,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         InstallClipboard();
     if (SettingOn(L"FullNamesOnDetailsScreen", true))   // after the text DLLs: with one installed, only the wider box
         InstallDetailsNames();
+    InstallTreeNames();                      // the Family Tree's last names on a second line (owner, 2026-12-08)
     if (SettingOn(L"Translations", false))   // last: after the text companions
         LoadTranslationsCompanion();
 }

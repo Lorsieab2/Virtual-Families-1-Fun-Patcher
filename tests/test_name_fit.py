@@ -15,7 +15,8 @@ Japanese have their real widths:
   GetWidth first), so the DLL sees the game's real return addresses;
 * the house screen's bottom bar: the name label, the "Age" caption and the status line are made by the game's own
   constructor calls (0x4446B1.., 0x444744.., 0x444BBE..), given their text by the game's own SetText calls (0x445710,
-  0x445866) and drawn by the game's text box draw 0x40D140.
+  0x445866) and drawn by the game's text box draw 0x40D140. The name label is drawn whole, never fitted (the owner,
+  2026-12-07); the status line is fitted to its box.
 Ordinary names are drawn exactly as before; the old DLL draws the wide names past their room (the test fails on it).
 """
 import os
@@ -275,17 +276,35 @@ def test_bottom_bar_layout(world):
 
 
 @pytest.mark.parametrize("name", WIDE + ORDINARY)
-def test_bottom_bar_name_stops_before_the_age_column(world, name):
+def test_bottom_bar_name_is_drawn_whole(world, name):
+    """Owner, 2026-12-07: "make sure the text runs over the button for the person's name age career etc". The name is
+    drawn whole from x = 61, running past the "Age" column at 202 when it is wider; never with "…"."""
     w = world
     ctl, impl = made_label(w, 0x4446B1, 0x4446D8, {})
     set_text_at(w, 0x445710, ctl, vf1_text.encode(name))
     blits = w.draw_box(impl)
-    shown = fit(w, name, 141)
-    assert blits == w.draw(shown.encode(), x=61, y=538)
-    assert 61 <= extent(blits)[0] and extent(blits)[1] <= 202
+    assert blits == w.draw(vf1_text.encode(name), x=61, y=538)
+    assert not any(b[2] == g[2] for b in blits for g in w.draw(ELLIPSIS.encode(), x=0, y=0))
     assert w.box_bytes(impl) == vf1_text.encode(name), "the label keeps its text"
-    assert (shown == name) == (w.width(vf1_text.encode(name)) <= 141)
-    assert (shown == name) == (name != WS)          # 5 Cuneiform signs and 8 Japanese letters fit here; 24 W do not
+    if name == WS:
+        assert extent(blits)[1] > 202, "24 W run past the Age column"
+
+
+def test_a_long_name_and_the_age_are_both_drawn_whole(world):
+    """The bottom bar with a long name and an age: the name label and the "Age" caption are drawn by their own labels,
+    each whole; the name runs on under the caption, which is drawn after it, as the bar draws its labels in order."""
+    w = world
+    name = "Bartholomew Christopher Fitzgerald"
+    nctl, nimpl = made_label(w, 0x4446B1, 0x4446D8, {})
+    _actl, aimpl = made_label(w, 0x444744, 0x444777, {})
+    set_text_at(w, 0x445710, nctl, name.encode())
+    caption = w.box_bytes(aimpl)
+    assert w.draw_box(nimpl) == w.draw(name.encode(), x=61, y=538)
+    assert w.width(name.encode()) > 141
+    ax, ay = rect(w, aimpl)[:2]
+    drawn = w.draw_box(aimpl)
+    assert caption and drawn and drawn[0][3][0] >= ax
+    assert [b[2] for b in drawn] == [b[2] for b in w.draw(caption, x=0, y=0)], "the caption whole as well"
 
 
 def test_a_label_set_elsewhere_is_drawn_as_before(world):
@@ -326,18 +345,28 @@ def test_status_line_fits_its_box(world, pair):
 
 
 # --------------------------------------------------------------------------- the rule itself
+def status_line(w, text: bytes):
+    """The bottom bar's status line (a FitToRoom spot whose room is its box, 187 .. 603) given `text`: its blits."""
+    ctl, impl = made_label(w, 0x444BBE, 0x444BE4, {})
+    set_text_at(w, 0x445866, ctl, text)
+    return w.draw_box(impl)
+
+
+def centred(w, text: bytes, y: int):
+    return w.draw(text, x=(603 - w.width(text) - 187) // 2 + 187, y=y)
+
+
 def test_fit_keeps_whole_characters_and_drops_trailing_spaces(world):
     w = world
     for unit in ("Abcdefghij Klmno ", "Zoe\u0301 ", "\U0001F44D\U0001F3FD", "\U0001F1EF\U0001F1F5",
                  "\U0001F468\u200D\U0001F469\u200D\U0001F467"):
         name = unit
-        while w.width(name.encode()) <= 141:          # wider than the bottom bar's room
+        while w.width(name.encode()) <= 603 - 187:   # wider than the status line's room
             name += unit
-        ctl, impl = made_label(w, 0x4446B1, 0x4446D8, {})
-        set_text_at(w, 0x445710, ctl, name.encode())
-        shown = fit(w, name, 141)
+        blits = status_line(w, name.encode())
+        shown = fit(w, name, 603 - 187)
         assert shown.endswith(ELLIPSIS), name
-        assert w.draw_box(impl) == w.draw(shown.encode(), x=61, y=538)
+        assert blits == centred(w, shown.encode(), blits[0][3][1])
         head = shown[:-1]
         assert not head.endswith(" ") and name.startswith(head)
         assert vf1_text.clusters(head) == vf1_text.clusters(name)[:len(vf1_text.clusters(head))]
@@ -346,12 +375,24 @@ def test_fit_keeps_whole_characters_and_drops_trailing_spaces(world):
 def test_a_single_byte_name_is_fitted_with_the_windows_1252_ellipsis(world):
     """A name that is not UTF-8 is read one byte per character (Windows-1252): its "…" is the byte 0x85."""
     w = world
-    name = b"Ren\xe9e " * 6
-    ctl, impl = made_label(w, 0x4446B1, 0x4446D8, {})
-    set_text_at(w, 0x445710, ctl, name)
+    name = b"Ren\xe9e " * 20
+    blits = status_line(w, name)
     head = b""
     for k in range(len(name)):
-        if name[k:k + 1] != b" " and w.width(name[:k + 1] + b"\x85") > 141:
+        if name[k:k + 1] != b" " and w.width(name[:k + 1] + b"\x85") > 603 - 187:
             break
         head = name[:k + 1]
-    assert w.draw_box(impl) == w.draw(head.rstrip(b" ") + b"\x85", x=61, y=538)
+    assert blits == centred(w, head.rstrip(b" ") + b"\x85", blits[0][3][1])
+
+
+def test_labels_made_again_and_again_are_still_fitted(world):
+    """The DLL keeps the 16 labels set most recently from a spot (a label is never told it was freed): a bar made
+    many times over still has its status line fitted, not left to the stock draw."""
+    w = world
+    for _ in range(40):
+        status_line(w, b"Emma sees Jack.")
+    line = WS + " sees " + WS + "."
+    shown = fit(w, line, 603 - 187)
+    assert shown != line
+    blits = status_line(w, vf1_text.encode(line))
+    assert blits == centred(w, shown.encode(), blits[0][3][1])

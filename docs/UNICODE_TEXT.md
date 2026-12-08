@@ -531,9 +531,9 @@ fitted name. A label's spot is the SetText call that put the name in it (ldwText
 | Family Tree screen, first parent | DrawString 0x439C74, left-aligned, record +4 | 127 | the family row 0x439BA0 draws the name at the portrait's right + 4 (x = 147, 0x439C65) inside the parent frame familytree_parentframe.png (248 x 91) drawn at x - 8 = 26 (0x439C2E): its right edge is 274 |
 | Family Tree screen, second parent | DrawString 0x439DB3, record +0xDC | 127 | the same (0x439DA5, 0x439D7F) |
 | Family Tree screen, each child | centred draw 0x439F49 (0x409D20), record +0x1B8 + 0xD8 k | 93 | centred 46 pixels right of its frame's left (frame 0x439F01, centre 0x439F3B), familytree_childframe.png 94 x 74: x = centre - width / 2, so 93 pixels lie inside the frame |
-| House screen, bottom bar: the selected person's name | label +0xC4, SetText 0x445710 | 141 | a left-aligned label at (61, 538) made for "Joey Joerson" (0x4446D3); not editable, so the stock draw never cuts it (the cut at 0x40D2B7 is for editable boxes only); the "Age" column's caption starts at x = 202 (0x444772) |
+| House screen, bottom bar: the selected person's name | label +0xC4, SetText 0x445710 | whole (was 141; 2026-12-07 below) | a left-aligned label at (61, 538) made for "Joey Joerson" (0x4446D3); not editable, so the stock draw never cuts it (the cut at 0x40D2B7 is for editable boxes only); the "Age" column's caption starts at x = 202 (0x444772) |
 | House screen, bottom bar: the status line ("{name} sees {name2}.", 0x44E9B0) | label +0xE0, SetText 0x445866 | its box, 416 | a label centred in the box made for 26 "W" (0x444BDF: 187 .. 603), never cut by the stock draw |
-| Every name box: the slot menu's five and New Player, the first family, adoption, a new baby, the Details screen's rename box (0x44A69E, made for 21 spaces) | the box's draw 0x40D140 | the box | as before (previous part): the end that fits while it is typed into, else its start with "…" |
+| Every name box: the slot menu's five and New Player, the first family, adoption, a new baby, the Details screen's rename box (0x44A69E, made for 21 spaces) | the box's draw 0x40D140 | the box | as before (previous part): the end that fits while it is typed into, else its start with "…"; the Details screen's box is drawn whole (2026-12-07 below) |
 
 Looked at and left as they are:
 * The main menu's current player (label +0x138, SetText 0x447535): centred on x = 418 with no box or neighbour to
@@ -551,6 +551,25 @@ Looked at and left as they are:
   Every read of a name field (villager +0x2A44, the family name gs+0x1B12C, the slot names gs+0x1B192 + 0x15 k,
   the Family Tree's records) was followed to its use: the tree, the labels and boxes above, sprintf into sentences
   ("{name}" through 0x44FDD0, 0x44E9B0, "Approx. daily income from %s: $" 0x415932), the save and the log.
+
+### Whole names on the Details screen and the bottom bar; the tree's last names on a second line (2026-12-07/08)
+
+The owner, 2026-12-07: "put the whole name in the details screen. i dont care if it overflows visually" and "make
+sure the text runs over the button for the person's name age career etc"; 2026-12-08: "Can you put the last names on
+a new line below the last name in family trees?" (below the first name). So:
+* the Details screen's rename box (Full Names on the Details Screen, vf1fun.dll, which tells this DLL its box through
+  `VF1Text_DrawWholeName`): a name that fits is centred as before; a wider one is drawn whole from the box's left
+  edge, past its right edge (the stock draw with its cut test off for that one draw), never with "…", typed into or
+  not; the caret follows its last character. A short form there is its whole name, never fitted (`WithNames(...,
+  unfitted)`). The box's own text, the 18-byte typing limit and the copy back are unchanged.
+* the house's bottom bar: the selected person's name (LabelSpot 0x445715) is drawn whole from x = 61, running on
+  under the "Age" column when it is wider than 141 pixels (the age and the career are labels of their own, never cut
+  by the stock draw, and drawn after the name). The status line stays fitted to its box.
+* the Family Tree screen (vf1fun.dll, `native/vf1fun/tree_names.inc`): the three name calls (0x439C74, 0x439DB3,
+  0x439F49) go to vf1fun.dll, which draws the first word on one line and the rest of the name on the next, each with
+  the same stock draw, half a line above and below where the one line was; a name with no space is one line, as
+  before. These draws come from vf1fun.dll, so this DLL's `DrawSpots` fitting (by the game's return address) does not
+  apply to them: they are whole.
 
 ### Proved (tests)
 
@@ -570,7 +589,8 @@ other SetText call draws it whole, as the stock game does, and the bottom bar's 
 
 1. A family member named with five U+1208D (or 𒂍𒂍𒂍𒂍𒂍), a child named 山田花子太郎次郎 and one named with 24 "W": the
    Family Tree screen shows each child's name inside its frame, ending in "…"; the parents' names stay inside the
-   parent frame; select each in the house: the bottom bar's name stops before "Age".
+   parent frame (without vf1fun.dll's tree names); select each in the house: the bottom bar shows the whole name,
+   running on under "Age".
 2. The status line with two long names ("WWW… sees WWW….") stays inside its box.
 3. An ordinary family (names like Emma, Christopher): the Family Tree screen and the bottom bar look exactly as in
    the stock game.
