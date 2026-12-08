@@ -677,6 +677,28 @@ def test_game_speed_shows_each_speed_asks_then_sets_it(app, save, monkeypatch):
     dialog.destroy()
 
 
+def test_the_tool_windows_lists_have_scroll_bars(app, save):
+    """The owner, 2026-11-11: scroll bars everywhere (the Virtual Villagers patcher's scrolled_listbox)."""
+    import vf1_scrollbars as bars
+    speed_saves(save)
+    sb.back_up_save_folder(save, NoProcesses(), datetime(2026, 10, 24, 9, 0, 0))
+    folders = app._save_folders()[1]
+    windows = [app._show_restore_window(folders), app._show_speed_dialog(folders), app._show_rename_dialog(folders),
+               app._show_log_tool_dialog(folders, repair=False), app._show_copy_dialog(folders),
+               app.show_how_to_use_guide()]
+    try:
+        for window in windows:
+            lists = [w for w in walk(window) if isinstance(w, tk.Listbox)]
+            assert lists, window.title()
+            for listbox in lists:
+                orients = sorted(str(w.cget("orient")) for w in listbox.master.winfo_children()
+                                 if isinstance(w, bars.AutoScrollbar))
+                assert orients == ["horizontal", "vertical"], window.title()
+    finally:
+        for window in windows:
+            window.destroy()
+
+
 def test_game_speed_with_the_game_running_changes_nothing(app, save, monkeypatch):
     speed_saves(save)
     before = snapshot(save)
@@ -707,7 +729,7 @@ def test_the_tools_tab_is_laid_out_as_the_virtual_villagers_patchers(app):
                      "Add Earlier Deaths to Revive...",
                      "Family Tree Maker...", "Last Names...", "Game Mechanics...", "Picture Studio...", "Game Text...",
                      "Unicode Font...", "Translations...", "Skin Tones...",
-                     "Check Saves & Logs...", "Repair Saves & Logs...", "How to Use..."]
+                     "Backups...", "Check Saves & Logs...", "Repair Saves & Logs...", "How to Use..."]
     assert "Refresh" not in text_of(tools)
     boxes = [w.cget("text") for w in walk(tools) if w.winfo_class() == "TLabelframe"]
     assert boxes == [gui.TOOLS_GAME_TITLE, "How to Use"]

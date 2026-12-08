@@ -292,3 +292,99 @@ def test_details_in_restore_saves_and_back_up_saves_open_the_backup(tk_root, tmp
         for pending in tk_root.tk.splitlist(tk_root.tk.call("after", "info")):
             tk_root.tk.call("after", "cancel", pending)
         top.destroy()
+
+
+# ------------------------------------------------------------------ Real hours played (VV's Real Hours Played)
+
+
+def test_real_hours_played_run_from_family_began_to_last_played(save_folder):
+    """The Virtual Villagers patcher's Real Hours Played (real time since the village was founded, time the game was
+    closed included), as it stood when the save was written: whole hours from the save's start stamp to its own time."""
+    data = fixture("generation6_left_home")
+    make_backup(save_folder, "2026-11-01 10-00-00", {2: data})
+    [slot] = bd.read_backup(sb.list_backups(save_folder)[0]).slots
+    save = vs.parse_save(data)
+    assert slot.began is not None and slot.last_played is not None
+    assert slot.hours_played == (save.time.saved_at - save.stats.village_started) // 3600 == 43_896
+    lines = bd.slot_lines(slot)
+    assert "  Real hours played: 43,896 (real time since the family began, to when the save was written)" in lines
+    assert lines.index("  Real hours played: 43,896 (real time since the family began, to when the save was "
+                       "written)") == next(n for n, line in enumerate(lines) if line.startswith("  Last saved:")) + 1
+
+
+def test_real_hours_played_under_an_hour_are_zero(save_folder):
+    make_backup(save_folder, "2026-11-01 10-00-00", {1: fixture("pregnant_unborn_baby")})
+    [slot] = bd.read_backup(sb.list_backups(save_folder)[0]).slots
+    assert slot.hours_played == 0
+    assert any(line.startswith("  Real hours played: 0 ") for line in bd.slot_lines(slot))
+
+
+def test_real_hours_played_are_left_out_when_the_start_is_unknown(save_folder, monkeypatch):
+    make_backup(save_folder, "2026-11-01 10-00-00", {1: fixture("generation6_left_home")})
+    monkeypatch.setattr(vs.GameStats, "village_started", property(lambda self: 0))      # no start stamp
+    [slot] = bd.read_backup(sb.list_backups(save_folder)[0]).slots
+    assert slot.began is None and slot.last_played is not None and slot.hours_played is None
+    assert not any("Real hours played" in line for line in bd.slot_lines(slot))
+
+
+def test_real_hours_played_are_left_out_when_a_time_is_unknown(save_folder):
+    """Nothing is shown (never a guess) when the save cannot be read or either time is unknown."""
+    make_backup(save_folder, "2026-11-01 10-00-00", {3: b"ldwg" + b"\0" * 64})
+    [bad] = bd.read_backup(sb.list_backups(save_folder)[0]).slots
+    assert bad.hours_played is None
+    assert not any("Real hours played" in line for line in bd.slot_lines(bad))
+
+
+# ------------------------------------------------------------------ Backups... on the Tools tab
+
+
+def test_backups_on_the_tools_tab_opens_the_window_at_the_first_folder_and_newest_backup(tk_root, tmp_path,
+                                                                                         save_folder, monkeypatch):
+    """The Virtual Villagers patcher's Backups... button: vv_backup_details_window.show_backup_details(app, None)."""
+    import vf1_patcher_gui as gui
+
+    documents = tmp_path / "Documents"
+    monkeypatch.setattr(gui, "local_settings_path", lambda base_dir=None: tmp_path / "local.json")
+    monkeypatch.setattr(gui, "guess_game_dir", lambda: "")
+    monkeypatch.setattr(sb, "documents_folder", lambda: documents)
+    (save_folder / "Virtual Families1.ldw").write_bytes(fixture("generation6_left_home"))
+    make_backup(save_folder, "2026-11-01 10-00-00", {1: fixture("generation6_left_home")})
+    make_backup(save_folder, "2026-11-02 10-00-00", {2: fixture("pregnant_unborn_baby")})
+    before = snapshot(save_folder)
+    top = tk.Toplevel(tk_root)
+    top.withdraw()
+    try:
+        app = gui.VF1PatcherGUI(top)
+        assert "backups" in app.help_keys
+        window = app.backups()
+        window.withdraw()
+        assert window.title() == "Backups"
+        assert window.backups_folder.get() == str(save_folder)
+        assert window.backups_list.size() == 2 and window.backups_list.curselection() == (0,)
+        assert "Backup: 2 November 2026, 10:00:00 AM" in window.backups_text.get("1.0", "end")
+        window.backups_close()
+        assert snapshot(save_folder) == before                      # it only reads
+    finally:
+        for pending in tk_root.tk.splitlist(tk_root.tk.call("after", "info")):
+            tk_root.tk.call("after", "cancel", pending)
+        top.destroy()
+
+
+def test_backups_with_no_save_folder_says_so(tk_root, tmp_path, monkeypatch):
+    import vf1_patcher_gui as gui
+
+    monkeypatch.setattr(gui, "local_settings_path", lambda base_dir=None: tmp_path / "local.json")
+    monkeypatch.setattr(gui, "guess_game_dir", lambda: "")
+    monkeypatch.setattr(sb, "documents_folder", lambda: tmp_path / "Empty Documents")
+    top = tk.Toplevel(tk_root)
+    top.withdraw()
+    try:
+        window = gui.VF1PatcherGUI(top).backups()
+        window.withdraw()
+        assert window.backups_list.size() == 0
+        assert "No save folder of this game was found" in window.backups_text.get("1.0", "end")
+        window.backups_close()
+    finally:
+        for pending in tk_root.tk.splitlist(tk_root.tk.call("after", "info")):
+            tk_root.tk.call("after", "cancel", pending)
+        top.destroy()

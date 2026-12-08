@@ -462,7 +462,9 @@ Players: see [release/How to Use.txt](release/How to Use.txt).
 The window has two tabs, as in the Virtual Villagers Fun Patcher:
 - **Patches:** the patch selection (Patch Input, Patch Settings, Dry Run, Enable/Disable
   Patches, Restore Backup) exactly as before, with Check for updates in the header.
-- **Tools:** things that are not patches. For now:
+- **Tools:** things that are not patches. Every list in the tools' windows (backups, families, slots, the How to Use
+  topics) has a vertical and a sideways scroll bar, each shown only while the list is taller or wider than its box
+  (the Virtual Villagers Fun Patcher's lists; the owner, 2026-11-11: scroll bars everywhere). For now:
   - **Back Up Saves:** copies the modded game's save folder
     (`Documents\LDW\Virtual Families - Modded`: the `Virtual Families<N>.ldw` slot saves, plus the patcher's own
     `Virtual Families 1 Patcher Data` folder with each save's Slot files and the Children
@@ -483,15 +485,19 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     The game must be closed. It shows exactly which files will be replaced, added and removed, **asks you to
     confirm**, and first backs up your current saves as `Backup <date> (before restore)`; if the restore fails
     part-way every file is put back. **Delete Backup...** removes a backup you no longer want (it asks first).
-  - **Details...** (in Restore Saves, for the backup chosen there, and under each backup Back Up Saves made): the
-    Backups window, as the Virtual Villagers Fun Patcher's. Pick the save folder; its backups are listed newest
+  - **Backups...** (Tools tab, beside Check Saves & Logs, as the Virtual Villagers Fun Patcher's Backups... button)
+    and **Details...** (in Restore Saves, for the backup chosen there, and under each backup Back Up Saves made): the
+    Backups window, as the Virtual Villagers Fun Patcher's. Backups... opens at the first save folder found and its
+    newest backup. Pick the save folder; its backups are listed newest
     first, each with its date and time, the family in each slot, its file count and size. Choose one to see its
     folder, size, the save slots it holds and whether the game's own log is in it, and for each family save: the
     family's name (the whole name, from the backup's Names file), the slot menu's name when it differs, the family
     members (living, at home and left home; anyone who died whose body is still in the house; babies on the way),
     the generation, money, food, the game speed (or Paused), the family's game clock, when the family began,
-    **last played** (the save's own time, when the game wrote it), **last saved** (the save file's own time) and
-    the patcher logs kept for that save. The values are read by the same code as Game Mechanics, Game Speed and
+    **last played** (the save's own time, when the game wrote it), **last saved** (the save file's own time),
+    **real hours played** (the Virtual Villagers patcher's Real Hours Played: the real time from when the family began
+    to when the save was written, time the game was closed included; read from the save, as Family Statistics has
+    no such row, and left out when either time is unknown) and the patcher logs kept for that save. The values are read by the same code as Game Mechanics, Game Speed and
     Restore Saves. A value that cannot be read says "unknown", never a guess, and a save that cannot be read says
     why while the rest of the backup is still shown. The window only reads: no save, backup or setting is changed.
   - **Last Names...:** Family Members Have Last Names' rules (the family's, and each living person's own for their

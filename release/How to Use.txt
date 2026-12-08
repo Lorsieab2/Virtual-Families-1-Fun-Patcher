@@ -484,7 +484,8 @@ modded folder back the way it was before that run.
 
 Tools tab: Back Up Saves / Restore Saves
 ----------------------------------------
-Next to the Patches tab is a Tools tab for your family saves.
+Next to the Patches tab is a Tools tab for your family saves. Every list in
+its windows has scroll bars, shown while it needs them.
 
   Back Up Saves     Tick the save folders (the modded game's own one is ticked
                     for you) and click Back Up Selected. Everything in the
@@ -511,9 +512,13 @@ Next to the Patches tab is a Tools tab for your family saves.
                     family save in it: the name, the family members (at
                     home, left home, babies on the way), generation, money,
                     food, game speed, the family's game clock, when it
-                    began, was last played and last saved, and the patcher
-                    logs kept for it. A value it cannot read says "unknown".
-                    It only reads.
+                    began, was last played and last saved, the real hours
+                    played (since the family began, to when the save was
+                    written), and the patcher logs kept for it. A value it
+                    cannot read says "unknown". It only reads.
+  Backups...        The same Backups window, straight from the Tools tab
+                    (beside Check Saves & Logs), at the first save folder
+                    and its newest backup.
   Copy Player Slot  Quit the game first. Pick a family, a save slot and
                     a new name (1 to 300 characters), then Copy.
                     It asks first (Yes / No; Return or Escape mean No).

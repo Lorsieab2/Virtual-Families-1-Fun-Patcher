@@ -701,6 +701,19 @@
         "Details... shows what each family save in the chosen backup holds: the family, its members, money, food, game speed and patcher logs, and when it was last played and saved. It only reads."
       ]
     },
+    "backups": {
+      "section": "Tools",
+      "title": "Backups",
+      "guide": [
+        "Shows every backup of one save folder, newest first, with its date and time, size and the save slots it holds.",
+        "Choose a backup to see each family in it: its family members, generation, money, food, game speed and the patcher logs kept with it.",
+        "Last saved is the save file's own time; last played is the save's own time, when the game last wrote it.",
+        "Real hours played is the real time since the family began, up to when the save was written, time the game was closed included.",
+        "Family members counts the living (at home and left home); babies on the way and anyone who died in the house are shown apart.",
+        "A value that cannot be read says unknown. It only reads: nothing is changed.",
+        "Restore Saves has Details... for the chosen backup, and Back Up Saves' results Details... for the backup just made."
+      ]
+    },
     "rename_family": {
       "section": "Tools",
       "title": "Rename Family",
