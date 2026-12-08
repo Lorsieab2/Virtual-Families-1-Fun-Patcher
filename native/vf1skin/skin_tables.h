@@ -5,6 +5,7 @@
 static const double SkinFloor = 0.14, SkinCeil = 0.985, SkinGive = 0.3;
 static const double SkinShading = 0.65, SkinChromaFloor = 0.78, SkinShadowChroma = 0.22;
 static const double SkinSheenMax = 0.15, SkinSheenPower = 0.9, SkinSheenChroma = 0.15;
+static const double SkinShadowShading = 1.0, SkinShadowFloor = 0.06, SkinFeatureGive = 0.6;
 static const unsigned SkinSolidShare = 128;
 static const unsigned SkinPercentiles[3] = { 2, 50, 98 };
 static const unsigned SkinAnchorSteps = 24, SkinFrameFull = 10;

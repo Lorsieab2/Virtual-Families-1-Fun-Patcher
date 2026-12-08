@@ -29,6 +29,11 @@ MakeRow) and tests/test_skin_tone_draw.py holds the DLL's pixels to this file's,
     shadows' chroma and hue toward that colour's, as far as the shadow is deep (pink shadows on Porcelain).
     Outside sRGB the hue always stays; chroma gives way first, never below CHROMA_FLOOR of the tone's own, and then
     lightness moves toward the tone's.
+    THE FEATURES (the owner, 2026-12-07: "make sure the facial features are apparent"; shadow_light(), the Virtual
+    Villagers patcher's): below the person's middle skin every tone keeps the art's whole shading (SHADOW_SHADING)
+    down to SHADOW_FLOOR, a tone with less room scaled into it, a light tone the ceiling stops FEATURE_GIVE of its
+    lost lit reach deeper; the chroma floor is scaled by the toned lightness against the tone's.  The middle and the
+    lit side are as before.
   * A SOFT-EDGED MASK (an 8-bit mask picture; the shipped masks are 1-bit, every skin pixel wholly skin): a pixel's
     share of the tone is its mask value against the sprite's own alpha (share()); a part-shared pixel is that share
     of the tone over the game's own colour (blend()), and the cell's percentiles and average count only pixels with a
@@ -73,6 +78,19 @@ LIT_CAP = {"Ebony": 0.12}
 # every other tone's.
 SHADOW_TINT = {"Porcelain": "#f2cfcf"}
 PERCENTILES = (2, 50, 98)
+# FACIAL FEATURES STAY CLEAR ON EVERY TONE (the Virtual Villagers patcher's, the owner, 2026-12-07: "For porcelain +
+# all tones make sure the facial features are apparent. The mouths and eyes disappear"): the mouth line, lip corners,
+# lash line, eye outline, nose shadow and jaw shading are skin-shade pixels darker than the person's middle skin.  At
+# SHADING strength a light tone lifted them toward its own colour, and a dark tone squeezed them into the little room
+# above L_FLOOR.  So below the middle skin every tone keeps the art's whole shading (SHADOW_SHADING: each pixel as far
+# below the tone as it lay below the art's middle skin, in OKLab lightness), down to SHADOW_FLOOR; a tone with less
+# room than that (Dark, Ebony) is squeezed into what it has, the order of light and dark kept.  The middle skin and the
+# lit side are made exactly as before (SHADING, L_FLOOR), so every tone keeps its own lightness and its highlights.
+SHADOW_SHADING, SHADOW_FLOOR = 1.0, 0.06
+# A light tone whose lit skin the ceiling (L_CEIL) stops (Porcelain, a little Fair) cannot lift a cheek above its
+# mouth as the art does, so its shadows go deeper by FEATURE_GIVE of what the lit side lost (the owner, 2026-12-07: a
+# mouth as visible against the cheek as in the art).
+FEATURE_GIVE = 0.6
 # A soft-edged mask (an 8-bit mask picture, 0..255): a pixel's share of the tone, measured against the sprite's own
 # alpha, is min(255, ceil(mask * 255 / alpha)); a part-shared pixel is that share of the tone over the game's own
 # colour; the row's percentiles count only pixels with a share of SOLID_SHARE or more (every pixel when none has).
@@ -197,13 +215,16 @@ def percentile(ordered, q):
     return ordered[lo] + (ordered[hi] - ordered[lo]) * (at - lo)
 
 
-def tone_scales(L, down, up):
+def tone_scales(L, down, up, floor=None, give=None):
     """How much of the art's shading below and above a row's middle skin a tone of lightness L keeps: 1, or less where
-    the floor or the ceiling is in the way -- and then a little more on the other side."""
-    s_down = max(min(1.0, (L - L_FLOOR) / max(down, 1e-6)), 0.0)
+    the floor (L_FLOOR, or `floor`) or the ceiling is in the way -- and then a little more (GIVE, or `give`) on the
+    other side."""
+    floor = L_FLOOR if floor is None else floor
+    give = GIVE if give is None else give
+    s_down = max(min(1.0, (L - floor) / max(down, 1e-6)), 0.0)
     s_up = max(min(1.0, (L_CEIL - L) / max(up, 1e-6)), 0.0)
-    more_up = min(1 + GIVE * (1 - s_down), (L_CEIL - L) / max(up, 1e-6))
-    more_down = min(1 + GIVE * (1 - s_up), (L - L_FLOOR) / max(down, 1e-6))
+    more_up = min(1 + give * (1 - s_down), (L_CEIL - L) / max(up, 1e-6))
+    more_down = min(1 + give * (1 - s_up), (L - floor) / max(down, 1e-6))
     return (more_down if s_up < 1 else s_down), (more_up if s_down < 1 else s_up)
 
 
@@ -221,19 +242,33 @@ def toned_light(offset, tone, up, s_down, s_up):
     return out_L, lit
 
 
+def shadow_light(offset, tone, down, up):
+    """FACIAL FEATURES STAY CLEAR: the lightness of skin `offset` (below 0) under the person's middle skin, the skin
+    reaching `down` below and `up` above it: the art's whole shading (SHADOW_SHADING) down to SHADOW_FLOOR, a tone with
+    less room scaled into it, a light tone the ceiling stops FEATURE_GIVE deeper (the Virtual Villagers patcher's
+    shade(), number for number)."""
+    L = tone[2]
+    s_down, _s = tone_scales(L, down * SHADOW_SHADING, up * SHADING + sheen_gain(L), SHADOW_FLOOR, FEATURE_GIVE)
+    return min(max(L + offset * SHADOW_SHADING * s_down, SHADOW_FLOOR), L_CEIL)
+
+
 def shade(offset, tone, down, up):
     """The 8-bit colour of tone `tone` (a TONE_TABLE row) at lightness `offset` from a person's middle skin, the person's
-    skin reaching `down` below and `up` above it."""
+    skin reaching `down` below and `up` above it.  Below the middle the art's whole shading is kept down to SHADOW_FLOOR
+    (the facial features, shadow_light()); the middle and the lit side as before (toned_light())."""
     _name, _hex, L, c, hue = tone
-    s_down, s_up = tone_scales(L, down * SHADING, up * SHADING)
-    out_L, lit = toned_light(offset, tone, up, s_down, s_up)
+    if offset < 0:
+        out_L, lit = shadow_light(offset, tone, down, up), 0.0
+    else:
+        out_L, lit = toned_light(offset, tone, up, *tone_scales(L, down * SHADING, up * SHADING))
     offset, down = offset * SHADING, down * SHADING
     depth = min(max(-offset / max(down, 1e-6), 0.0), 1.0)
     if _name in SHADOW_TINT and depth > 0:
         _tl, tint_c, tint_h = oklch(SHADOW_TINT[_name])
         c = c + (tint_c - c) * depth
         hue = hue + ((tint_h - hue + 180) % 360 - 180) * depth
-    return oklch_to_rgb(out_L, c * (1 + SHADOW_CHROMA * depth) * (1 + SHEEN_CHROMA * lit), hue, CHROMA_FLOOR * c, L)
+    return oklch_to_rgb(out_L, c * (1 + SHADOW_CHROMA * depth) * (1 + SHEEN_CHROMA * lit), hue,
+                        CHROMA_FLOOR * c * min(1.0, out_L / L), L)
 
 
 def share(mask_value: int, alpha: int) -> int:

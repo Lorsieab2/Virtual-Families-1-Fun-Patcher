@@ -382,6 +382,54 @@ VF1 rows named by the sweep (RULES): PANTS_CLOTH for men 2, 4, 5, 13, 15, 18, 30
 16 and 29; SHOES_CLOTH for woman 17 (cream shoes); UPPER_CLOTH for man 43 (cream cuffs) and women 19 (pink shirt)
 and 29; TORSO_CLOTH for woman 19.
 
+## Face finish and feature contrast (2026-12-07)
+
+The owner, word for word: "For porcelain + all tones make sure the facial features are apparent. The mouths and eyes
+disappear." / "and beware of light patches in the hairline" / "fix the light pixels in the hairlines".
+
+**The recolour** (`patcher/vf1_skin_art.py` `shadow_light`, `native/vf1skin/vf1skin.cpp` `ShadowLight`, the same
+numbers in `skin_tables.h`): the Virtual Villagers patcher's rule (its `src/vv_skin_tone_art.py` `shade()`, PR #965),
+number for number. Porcelain's ceiling and the dark tones' floor pressed a face's lines (mouth line, lash line, nose
+shadow, outline) into the skin around them. Below the person's middle skin (`offset` < 0) every tone now keeps the
+art's whole shading:
+
+    s_down = tone_scales(L_tone, down * 1.0, up * 0.65 + SHEEN_MAX, floor 0.06, give 0.6)[0]
+             (min(1, (L_tone - 0.06) / down); where the ceiling stops the lit side, 1 + 0.6 * (1 - s_up))
+    L_out  = clamp(L_tone + offset * 1.0 * s_down, 0.06, 0.985)
+    chroma floor = CHROMA_FLOOR * c * min(1, L_out / L_tone)
+
+The middle (MEAN_ABOVE, `middle()`: a face is the body's tone) and the lit side (SHADING 0.65) are made exactly as
+before, so every tone keeps its own lightness and highlights. (Averaging the deeper shadows in `middle()` was tried:
+it lifts Porcelain's lit skin into the ceiling and loses half of a bald man's mouth and eye contrast.)
+
+**FACE FINISH** (`face_finish`, last on every head cell, after the eye whites):
+
+- **Brown pupils**: an eye whose pupil is brown (lighter than PUPIL_L, but FEATURE_DARK under the face) had its white
+  toned (VF1 bald man 47's left eye). Its white is found as a black pupil's is, and is no longer toned.
+- **Under the hair**: the strip directly under the hair or bangs, down to the eyes, that HAIRLINE leaves: hair within
+  3 px above, touching the face, 15 to 60 degrees redder than the skin (the bangs' orange shadow; blond hair is on the
+  skin's own hue). With no eye white above it in its column it is taken even where the brown-iris or pink-brow test
+  sees it; the final features check leaves those pixels out, as it does the big heads' blended ring (VF1 woman 7's
+  pale orange forehead band).
+- **Forehead** (the owner, 2026-12-07: every forehead and temple pixel between the hair edge and the brows is skin,
+  however light, highlight bands and cream specks included): above the eye whites, and beside them at the temples,
+  the face grows up and out to the hair (8 steps) through anything no darker than FEATURE_DARK under it, within 60
+  degrees of its hue and no richer than FILL_RICH times it, that the face and the hair enclose; a hueless pixel only
+  in a speck of at most 2 px (a white streak of hair is longer). Hair and every feature (brows, lashes, pupils,
+  irises, lips, whites) stop it: a light-brown brow stays the game's own.
+- **Face gaps**: the face's own colors (within OKLab 0.05 of its inner skin) that the face, its features and dark
+  hair enclose, reached in 6 steps (around the eyes and between the bangs' strands). Blond hair reaches the head's
+  outline and is never enclosed.
+- **Hair edge**: an anti-aliased pixel between the face and a dark piece of hair (at least 12 px, reaching the head's
+  outline: never a brow or a lash) whose color lies on the OKLab line between the two (within 0.06, at most 85% of
+  the way to the hair). The recolour shades it by its own lightness, so it stays the blend of toned skin and hair;
+  its alpha is the art's.
+- **Side ears**: an ear apart from the face (a sideburn or a glasses' arm between them; VF1 man 5): a piece of at
+  most 12 px of the face's own colors within 6 steps of the face, on the head's outline, beside the face.
+
+Never an eye white, iris, pupil, brow, lash or lip, and never hair found by the hair pair. VF1's old women keep to
+the young face. Tests: `tests/test_skin_face_features.py`.
+
 ## Steps and commands, in order
 
 Run from the repository's root. `<WB>` is the workbench's `VF1` folder, `<IMAGES>` the vanilla game's `Images`
