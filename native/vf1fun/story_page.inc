@@ -291,7 +291,7 @@ static INT_PTR CALLBACK StoryProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
 static Template &StoryTemplate() {
     static Template t;
     const DWORD push = BS_PUSHBUTTON | WS_TABSTOP, number = ES_LEFT | ES_NUMBER | WS_BORDER | WS_TABSTOP;
-    t.Begin(TR_N(L"Story / Cheat Upgrades"), 300, 330);
+    t.Begin(TR_N(L"Story / Cheat Upgrades"), 300, 352);
     t.Item(BUTTON, BS_GROUPBOX, 6, 4, 288, 104, -1, TR_N(L"Story: the patcher's pages for events and family moments"));
     t.Item(BUTTON, push, 14, 18, 134, 16, ID_ST_PICK, TR_N(L"Pick an Event..."));
     t.Item(BUTTON, push, 152, 18, 134, 16, ID_ST_DICE, TR_N(L"Roll the Dice..."));
@@ -301,7 +301,7 @@ static Template &StoryTemplate() {
     t.Item(BUTTON, push, 152, 58, 134, 16, ID_ST_CHEATS, TR_N(L"Money and food..."));
     t.Item(BUTTON, push, 14, 78, 134, 16, ID_ST_VILLAGERS, TR_N(L"Villager Cheats..."));
     t.Item(BUTTON, push, 152, 78, 134, 16, ID_ST_OWNED, TR_N(L"Owned Upgrades..."));
-    t.Item(BUTTON, BS_GROUPBOX, 6, 112, 288, 190, -1,
+    t.Item(BUTTON, BS_GROUPBOX, 6, 112, 288, 212, -1,
            TR_N(L"Set exact values for one family member (a blank box keeps the value)"));
     t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 14, 126, 272, 78, ID_ST_LIST, L"");
     t.Item(STATIC, SS_LEFT, 14, 212, 72, 12, -1, TR_N(L"Age (years):"));
@@ -318,7 +318,11 @@ static Template &StoryTemplate() {
     t.Item(STATIC, SS_LEFT, 14, 266, 272, 32, ID_ST_NOTE,
            TR_N(L"Age is 0 to 100,000,000 years. A value the game itself never makes (a grown-up made a child, a "
                 L"child made older than 18, an age past the game's oldest) asks first: do this at your own risk."));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 219, 308, 75, 16, IDOK, TR_N(L"Close"));
+    // VV's line under the boxes (VVFP-ref story_custom_ui.inc UI_HEALTH_WARNING), with this game's own rule
+    t.Item(STATIC, SS_LEFT, 14, 300, 272, 20, -1,
+           TR_N(L"Warning: health 0 is how the game marks a death, so setting it asks Yes / No first. Every value may "
+                L"be 0; any other risky value asks first too."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 219, 330, 75, 16, IDOK, TR_N(L"Close"));
     return t;
 }
 

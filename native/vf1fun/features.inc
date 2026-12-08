@@ -61,7 +61,9 @@ typedef unsigned (__thiscall *SecondsFn)(void *time);
 static const SecondsFn GameSeconds = (SecondsFn)0x422320;  // CGameTime::Seconds
 static void *const GameTime = (void *)0x50C5D0;
 
-static bool SidecarPath(int slot, wchar_t *out, int cap) {
+// "Documents\LDW\<exe name>\Virtual Families 1 Patcher Data" (made first when `make`): beside the game's own saves,
+// never in the patcher's own folder (which a full patch replaces).
+static bool PatcherDataFolder(wchar_t *out, int cap, bool make) {
     wchar_t docs[MAX_PATH], exe[MAX_PATH];
     if (FAILED(SHGetFolderPathW(0, CSIDL_PERSONAL, 0, 0, docs)))
         return false;
@@ -71,7 +73,13 @@ static bool SidecarPath(int slot, wchar_t *out, int cap) {
     wchar_t *dot = wcsrchr(name, L'.');
     if (dot) *dot = 0;
     swprintf(out, cap, L"%s\\LDW\\%s\\Virtual Families 1 Patcher Data", docs, name);
-    CreateDirectoryW(out, 0);
+    if (make) CreateDirectoryW(out, 0);
+    return true;
+}
+
+static bool SidecarPath(int slot, wchar_t *out, int cap) {
+    if (!PatcherDataFolder(out, cap, true))
+        return false;
     size_t len = wcslen(out);
     swprintf(out + len, cap - len, L"\\Slot %d.ini", slot);
     return true;

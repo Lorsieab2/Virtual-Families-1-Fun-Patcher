@@ -95,7 +95,8 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
     a child, a child made older than 18 (Set Age to 18 makes them exactly 18) or an
     age past the game's oldest (75, or 150 with Older Villager Mortality Curve) asks
     first: "Recommended to make a backup of the save. May cause issues with gameplay.
-    Continue at your own risk!" (OK / Cancel, Cancel the default).
+    Continue at your own risk!" (OK / Cancel, Cancel the default). As in VV's
+    window, a warning line under the boxes says so (every value may be 0).
   - **Owned Upgrades...**: a tick box for every one-time upgrade the family can
     own: the 15 Home Improvements, the Anti-spam Software and (with Add visible
     mobile version purchases) the Brokerage Account, Food Club, Health Plan, Lucky
@@ -133,6 +134,11 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   child) does not happen and the money is given back: the game's own rules for
   each event still apply, so no event is ever forced. With the Family History
   Log on it is written as a "Pick an Event" record after the event's own one.
+  The window is the Virtual Villagers patcher's Pick Island Event: the list on
+  the left (typing a letter jumps to the titles that start with it), the
+  picked event described on the right (its kind, where it shows, its price; a
+  More Events event's first words), **Pick This Event** and **Cancel** (Esc and
+  the X too: nothing picked, nothing charged).
 - **Every Random Event Can Happen** (off by default; Owner's Defaults and Select
   All Patches tick it), the Virtual Villagers Fun Patcher's Every Island Event
   Can Happen: the spam e-mail "Funny" (Random Event 4), which the game has but
@@ -158,6 +164,24 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   game's random draw, so the game's own events keep exactly their odds. An
   event that lowers health or sets the food to 0 asks "Do this at your own
   risk?" first (Cancel is the default); health never goes below 1.
+  - **Write an event in the game** (the Virtual Villagers patcher's Custom
+    Island Event window): Custom Events..., **Write a New Event...** opens a
+    window with the title (a character counter, at most 60), the text
+    (`{name}` is the event's family member), and up to 4 answers. Each answer
+    has its button words and 1 to 8 outcomes with their chances (1 to 1,000);
+    each outcome has its result words and up to 16 effects, the same effects,
+    ranges and refusals as a file's (0 is refused where it changes nothing).
+    With no answers, **What happens...** sets the OK button's outcome. Every
+    window has OK and Cancel; a value out of range is refused with a message
+    naming the range. With Content Filter F08 ticked the sickness effect is
+    refused (and an event that has one is not played). Events written in the
+    game are listed "(written in the game)" with **Edit...** and **Delete**, and
+    are saved in `Documents\LDW\<game>\Virtual Families 1 Patcher Data\Written
+    Custom Events.dat` (in the same format the patcher compiles), so patching
+    again keeps them. They have one page: pages that branch are written in the
+    folder. The window describes the picked event beside the list (its words,
+    answers, chances and effects, and whether it is risky); **Cancel** closes
+    it without playing or paying.
 - **More Events** (patch More Events, off by default; Owner's Defaults and
   Select All tick it): the owner's 68 new Random Events (29 Email Events, 39
   Popup Events; `patcher/vf1_more_events.py`, the approved drafts word for

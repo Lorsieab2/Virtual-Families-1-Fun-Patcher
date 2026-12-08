@@ -47,7 +47,8 @@ PAGES = ["UpgradesTemplate", "CheatsTemplate", "VillagerCheatsTemplate", "FleaMa
          "StoreCheatsTemplate", "HouseTemplate", "PurchasesTemplate", "TimeTemplate", "FamilyTemplate",
          "AppearanceTemplate", "ServicesTemplate", "AchievementsTemplate", "ReviveTemplate", "PickEventTemplate", "StoryTemplate",
          "OwnedUpgradesTemplate",
-         "CustomEventsTemplate", "DuTemplate", "DuPickTemplate", "TimeSkipTemplate"]
+         "CustomEventsTemplate", "CeWriterTemplate", "CeAnswerTemplate", "CeOutcomeTemplate", "DuTemplate",
+         "DuPickTemplate", "TimeSkipTemplate"]
 
 
 def test_every_page_template_is_in_the_list():
@@ -380,6 +381,7 @@ def page_texts(e, i: int) -> list[str]:
 def untranslated(text: str, sentinels: dict) -> bool:
     """Text that still holds a patch line's English, or words that are no sentinel."""
     rest = re.sub(r"\[\[\d+\]\]", "", text)
+    rest = re.sub(r"\{name\}", "", rest)      # the event's placeholder, which a sentinel keeps as its line does
     return text in sentinels or pt.looks_shown(rest)
 
 

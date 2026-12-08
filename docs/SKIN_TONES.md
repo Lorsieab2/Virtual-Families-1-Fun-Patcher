@@ -147,13 +147,22 @@ the same in both Virtual Families patchers:
   with their own box and their own Random. The children born to a person whose tone changes, and then theirs, follow
   by the head rule's middle (`vf1_skin_tones.inherited_tone`: `Inherit` with no +-1 and no 5 in 100 random roll; one
   parent with no tone counts as the other; neither known: left as they are and listed); adopted children do not
-  inherit, and a child whose tone does not change, or whom the file keeps no tone for, passes nothing on. A tone set
-  by hand is never changed by it. It covers everyone the file keeps a tone for: the household, and the dead and gone
-  by their slot -1 entries (matched by sex, head, body and whole name, `tree_tones`); anyone the file keeps no tone
-  for (the game gives tones only to people it has seen with Skin Tones on), or two entries could be, is grayed out
-  with the reason on their row. Changes show in red bold; nothing is written until Apply, through `set_tones`
-  (`entries=` for the departed): the same backup, swap, read-back and one "Appearance changed" record per person
-  ("How: Skin Tones window, By generation") (`tests/test_skin_tones_by_generation.py`).
+  inherit, and a child whose tone does not change passes nothing on. A tone set by hand is never changed by it.
+  Everyone is found exactly as the DLL finds them (`tree_tones`): someone living at home by villager slot, sex and
+  stored name (`slot_entry`, SlotPerson); anyone else by their Family Tree places, sex and stored name (`tree_entry`,
+  TreePerson, the heir's entry one generation over included), every copy with its person number following; someone at
+  home whose looks changed after the tree noted them is found through the villager slot their tree entry names. A
+  whole generation covers EVERYONE in it (the VF chat for the owner, 2026-12-08, as last names do): someone the file
+  keeps no tone for gets the entry the DLL would find (`new_slot_entry`: slot, sex, stored name, head, body;
+  `new_tree_entry`: slot -1, the sex, stored name, head and body of their Family Tree entry and its places, at most
+  two), with the tone as their birth tone and a new person number. Anyone who cannot be matched safely (not in the
+  save's Family Tree, two file entries for one person, two people with the same name and looks, unknown looks, more
+  than two places, no stored name) is grayed out with the reason on their row. Changes show in red bold; nothing is
+  written until Apply, through `set_tones` (`entries=` for the departed the file keeps, `created=` for the new
+  entries; refused when the file meanwhile got an entry for them, or is full): the same backup, swap, read-back and one
+  "Appearance changed" record per person ("How: Skin Tones window, By generation"; a first tone says "Old skin tone:
+  (none)", as vf1logs' own first-tone record) (`tests/test_skin_tones_by_generation.py`; the real DLL finding the
+  added entries under emulation: `tests/test_skin_tones.py::test_by_generations_new_entries_are_found_by_the_dll`).
 
 ## Who gets which tone
 
