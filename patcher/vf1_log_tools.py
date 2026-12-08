@@ -49,6 +49,12 @@ when it has one (vf1_history_notes): each repair done, every value reset or line
 What older records lack (the Virtual Villagers patcher's retroactive additions, src/vv_log_additions.py): Check Saves
 & Logs lists it, and Repair Saves & Logs offers each kind under "Add what older records lack", ticked or not as the
 kind's default says, after the repairs:
+    * Renamed records for family members renamed between two saves with none written (the Virtual Villagers
+      patcher's src/vv_log_retro_records.py plan_renames; the owner, 2026-12-06: "retroactively fill old logs when you
+      can too"): ticked when found. A family member an older copy of the save (N+20, N+40) or a backup holds under
+      another whole name, with the same sex, head, body, voice and parents' looks and nobody else who could be them,
+      was renamed with no record: a "[backfilled, no date] Renamed <n>" record is added, marked recorded afterwards
+      and naming the two copies (vf1_retro_renames, docs/FAMILY_HISTORY.md). Never guessed; never twice.
     * Give last names to everyone in the family tree (the owner, 2026-12-04; vf1_tree_last_names): unticked by
       default. Never asked about by the close-time check (vf1_close_check), which asks only about what is wrong.
     * Death records of family members the Family Tree shows dead with none written (the Virtual Villagers patcher's
@@ -793,6 +799,7 @@ class Context:
     save: object = None                # it, parsed (None when it cannot be read)
     log: object = None                 # the Family History log (_Log), when there is one
     notes: dict[str, str] = field(default_factory=dict)    # kind id -> why it has nothing to do (its gray note)
+    renamed_now: frozenset = frozenset()   # (old, new) names this repair gave, its record not yet written
 
 
 @dataclass(frozen=True)
@@ -1029,6 +1036,50 @@ def _kind_revive(ctx: Context) -> Repair | None:
                   count=len(people) if people else sum(len(p.added) for p in planned.planned))
 
 
+# ---------------------------------------------------------------------------
+# Renamed records (the Virtual Villagers patcher's src/vv_log_retro_records.py plan_renames): a rename the save's older
+# copies and backups prove, with none written (vf1_retro_renames)
+# ---------------------------------------------------------------------------
+
+RENAMED_ID = "logged_renames"
+RENAMED_LABEL = "Renamed records for family members renamed between two saves with none written"
+
+
+def _kind_renamed(ctx: Context) -> Repair | None:
+    import vf1_retro_renames as retro
+    label = f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History (Renamed records)"
+    if ctx.save is None:
+        ctx.notes[RENAMED_ID] = "not checked: the save could not be read."
+        return None
+    if ctx.log is None:
+        ctx.notes[RENAMED_ID] = "there is no Family History log to add them to."
+        return None
+    try:
+        found, all_copies = retro.find(ctx.folder, ctx.slot, ctx.log.entries, ctx.renamed_now)
+    except (OSError, ValueError, struct.error) as exc:
+        ctx.report.add(label, "UNCHECKED", f"the older copies of the save could not be read ({exc}).")
+        ctx.notes[RENAMED_ID] = f"not checked: a file could not be read ({exc})."
+        return None
+    if not found:
+        ctx.report.add(label, "OK", "every rename the save's older copies and backups prove has a record (or there is "
+                                    "none).")
+        return None
+    ctx.report.add(label, "NOTE", f"{len(found)} rename(s) the save's older copies and backups prove have no record: "
+                                  f"{_names(f'{c.before.name} -> {c.after.name}' for c in found)}. Repair Saves & Logs "
+                                  "can add them, marked as recorded afterwards.")
+    paths = history.files(ctx.folder, ctx.slot)
+    try:
+        data = paths[-1].read_bytes()
+        number = history_notes.next_number(paths, retro.RENAMED)
+    except OSError as exc:
+        ctx.notes[RENAMED_ID] = f"not added: the log could not be read ({exc})."
+        return None
+    prefix = b"" if not data or data.endswith(b"\n") else b"\r\n"
+    updated = data + prefix + retro.records(number, found, all_copies).encode("utf-8")
+    return Repair(RENAMED_ID, RENAMED_LABEL, [retro.describe(c, all_copies) for c in found],
+                  [Change(paths[-1], data, updated)], count=len(found))
+
+
 KINDS: tuple[Kind, ...] = (
     Kind("reset_values", "Reset values the game cannot hold", _kind_ranges,
          none="every family member's values are within the game's ranges."),
@@ -1038,6 +1089,10 @@ KINDS: tuple[Kind, ...] = (
          none="no short name in the save lost a whole name the logs prove."),
     Kind("set_aside", "Set damaged data files aside", _kind_sidecars,
          none="every Up to 28 Children, Revive and Skin Tones file can be read."),
+    # The owner (2026-12-06): "retroactively fill old logs when you can too". Ticked when found, as the Virtual
+    # Villagers patcher's kinds; before the last names, so it reads the names as they were before this repair.
+    Kind(RENAMED_ID, RENAMED_LABEL, _kind_renamed, addition=True, noun=True,
+         none="every rename the save's older copies and backups prove has a record."),
     # The owner (2026-12-04): "repair saves should retroactively give last names to everyone in the family tree".
     # Unticked when the checklist opens: it renames people, which the player chooses.
     Kind("tree_last_names", "Give last names to everyone in the family tree", _kind_tree_last_names,
@@ -1051,8 +1106,9 @@ KINDS: tuple[Kind, ...] = (
 )
 
 
-def check(folder: Path, slot: int) -> CheckResult:
-    """Check one slot. Nothing is written."""
+def check(folder: Path, slot: int, renamed_now=frozenset()) -> CheckResult:
+    """Check one slot. Nothing is written. ``renamed_now``: (old, new) names Repair Saves & Logs has just given, whose
+    record it writes after this check."""
     folder = Path(folder)
     if slot not in SLOTS:
         raise LogToolError(f"There is no save slot {slot}.")
@@ -1060,7 +1116,7 @@ def check(folder: Path, slot: int) -> CheckResult:
         raise LogToolError(f"Save {slot} has no family in {folder.name} ({save_path(folder, slot).name} is not there).")
     report = Report()
     repairs: list[Repair] = []
-    ctx = Context(folder, slot, report)
+    ctx = Context(folder, slot, report, renamed_now=frozenset(renamed_now))
     try:
         ctx.saves = _check_saves(report, folder, slot)
         ctx.data = ctx.saves.get(slot)
@@ -1185,8 +1241,9 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
                         raise LogToolError(f"{change.moved_to.name} did not read back as it was.")
                 else:
                     _write(change.path, change.updated)
-        # Read the result back through the checker: what was repaired is not offered again.
-        left = {r.id for r in check(folder, slot).repairs}
+        # Read the result back through the checker: what was repaired is not offered again. The last names given here
+        # are in the "Repaired" record written below, so the older copies' names are not a rename with no record.
+        left = {r.id for r in check(folder, slot, _given(planned)).repairs}
         still = [fix.title for fix in planned if fix.id in left]
         if still:
             raise LogToolError("After repairing, the check still finds: " + "; ".join(still) + ".")
@@ -1207,6 +1264,13 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
 
 
 REPAIRED = "Repaired"
+
+
+def _given(done: list[Repair]) -> set[tuple[str, str]]:
+    """(old, new) of each last name a repair gave ("Old -> New (why)", vf1_tree_last_names), as the "Repaired" record
+    will say it."""
+    import vf1_retro_renames as retro
+    return retro.given(line for fix in done if fix.id == "tree_last_names" for line in fix.lines)
 
 
 def repaired_lines(done: list[Repair], backup: save_backup.BackupResult) -> list[str]:
