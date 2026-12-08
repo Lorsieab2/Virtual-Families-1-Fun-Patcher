@@ -1,0 +1,666 @@
+// details_upgrades.inc -- the Details screen's Upgrades button (setting DetailsUpgrades, on by default; the owner,
+// 2026-12-07: "put the upgrades button that vv has in its details screen ... change appearance / set age to 18 / the
+// upgrade that makes people up to 35 years younger / grant running"). Included after story_page.inc and
+// appearance_page.inc.
+//
+// The Virtual Villagers Fun Patcher's Villager Details "Upgrades" button and its "Villager Upgrades" window
+// (VVFP native/vv1_origins_icons: dialog 202, ShowOriginsPermanentChangeConfirm, ShowOriginsRowMessage, the
+// Change Appearance picker ShowOriginsAppearancePicker; scripts/build_vv1_origins_feature.py: the rows' rules),
+// for the family member the Details screen shows. VV's rows, costs and words, in Virtual Families 1's money:
+//   Grant Youth (-35 years, min age 5)   $50,000   VV1: age - 700 units, at least 100 units (5 years)
+//   Grant Running                        $40,000   VV1: the Running like into a free like place, its dislike removed
+//   Set Age to 18                        $50,000   VV1: the age becomes 360 units
+//   Change Appearance                    $5,000    VV1: charged once, only on an OK that changes something
+// (VV's fifth row, Grant Full Mastery, was not asked for.) Every price goes through the Prices slider, and Free and
+// Guaranteed Cheats makes it free, as every other Upgrades menu price.
+//
+// Virtual Families 1's own rules where VV's do not fit:
+//   * a grown-up (18 or older, or with a career, a marriage or a baby on the way: story_page.inc's StoryWho) is never
+//     made younger than 18 (the game never makes a grown-up young again); a child's floor is VV's 5 years. Grant Youth
+//     never makes anyone older (VV1 would make a child under 5 five): such a child is "already full of youth".
+//   * the age is MOVED, as VV1 moves it: a pregnancy's age at conception (+2AF8h) moves by the same amount, so the
+//     pregnancy stays as far along.
+//   * Running: Virtual Families 1 has three like places (VV1 four). Liking running is what makes a family member run
+//     (the walk speed 0x48734F..0x4873C9: the "running" like, index 29, gives the running speed 15Eh).
+//   * Change Appearance: Virtual Families 1 has no mask; its head look (Auto / Young / Old) is vf1headlook.dll's, the
+//     skin tone vf1skin.dll's (free, as Villager Cheats', the owner 2026-12-04). The preview is drawn from the game's own
+//     sprite sheets; nothing is written to the game before OK.
+// Every upgrade bought is written to the Family History log (vf1logs.dll) with its price.
+
+enum { DU_YOUTH, DU_RUNNING, DU_AGE18, DU_LOOKS, DU_ROWS };
+struct DuRow { const wchar_t *name; const wchar_t *label; int cost; };
+static const DuRow kDuRows[DU_ROWS] = {
+    { TR_N(L"Grant Youth"), TR_N(L"Grant Youth (-35 years, min age 5; grown-ups min 18)"), 50000 },
+    { TR_N(L"Grant Running"), TR_N(L"Grant Running"), 40000 },
+    { TR_N(L"Set Age to 18"), TR_N(L"Set Age to 18"), 50000 },
+    { TR_N(L"Change Appearance"), TR_N(L"Change Appearance"), 5000 },
+};
+static const int kDuYearsOff = 35 * 20;      // VV1: 700 age units
+static const int kDuChildFloor = 5 * 20;     // VV1: 100 age units
+static const int kDuGrownFloor = 18 * 20;
+static const int kDuAge18 = 18 * 20;         // VV1: 360 age units
+static const int kDuOldUnits = 900;          // the game's old head from 45 years (vf1headlook_sites.h)
+static const wchar_t kDuTitle[] = TR_N(L"Villager Upgrades");
+
+// The results (VV1's ShowOriginsRowMessage statuses).
+enum { DU_GO, DU_DONE, DU_NO_CHANGE, DU_NO_SLOT, DU_NO_SLOT_DISLIKE_REMOVED, DU_NOT_LIVING, DU_POOR, DU_ASKED_NO };
+
+// What a row needs to know of the family member: their record and whether the game counts them grown up.
+struct DuWho { unsigned char *v; int slot; bool living; bool grown; };
+
+static int DuPrice(int row) { return gFreeCheats ? 0 : SliderPrice(kDuRows[row].cost); }
+
+// "$50,000"
+static void DuMoney(wchar_t *out, int cap, long long amount) {
+    wchar_t digits[32];
+    swprintf(digits, 32, L"%lld", amount < 0 ? -amount : amount);
+    int n = (int)wcslen(digits), k = 0;
+    wchar_t buf[48];
+    if (amount < 0) buf[k++] = L'-';
+    buf[k++] = L'$';
+    for (int i = 0; i < n; ++i) {
+        buf[k++] = digits[i];
+        if ((n - 1 - i) % 3 == 0 && i < n - 1) buf[k++] = L',';
+    }
+    buf[k] = 0;
+    wcscpy_s(out, cap, buf);
+}
+
+// ---------------------------------------------------------------- the rules (pure: tests/test_details_upgrades.py)
+static int *DuAge(unsigned char *v) { return (int *)(v + 0x2A34); }
+static int *DuLikes(unsigned char *v) { return (int *)(v + 0x13620); }
+static int *DuDislikes(unsigned char *v) { return (int *)(v + 0x1362C); }
+
+// Grant Youth's new age: 35 years younger, never below the floor, never older than now.
+static int DuYouthTarget(int age, bool grown) {
+    int floor = grown ? kDuGrownFloor : kDuChildFloor;
+    int target = age - kDuYearsOff;
+    if (target < floor) target = floor;
+    return target < age ? target : age;
+}
+
+// Whether the row would change anything (DU_GO), or why not. `like` / `dislike`: the Running entry's index in the
+// likes and dislikes lists (-1: the game has none).
+static int DuPreflight(int row, const DuWho &who, int like, int dislike) {
+    if (!who.v || !who.living) return DU_NOT_LIVING;
+    int age = *DuAge(who.v);
+    switch (row) {
+    case DU_YOUTH: return DuYouthTarget(age, who.grown) == age ? DU_NO_CHANGE : DU_GO;
+    case DU_AGE18: return age == kDuAge18 ? DU_NO_CHANGE : DU_GO;
+    case DU_RUNNING: {
+        const int *l = DuLikes(who.v), *d = DuDislikes(who.v);
+        if (like < 0) return DU_NO_SLOT;
+        for (int s = 0; s < 3; ++s) if (l[s] == like) return DU_NO_CHANGE;
+        for (int s = 0; s < 3; ++s) if (l[s] == -1) return DU_GO;
+        for (int s = 0; s < 3; ++s) if (dislike >= 0 && d[s] == dislike) return DU_NO_SLOT_DISLIKE_REMOVED;
+        return DU_NO_SLOT;
+    }
+    }
+    return DU_NO_CHANGE;
+}
+
+// The age moved to `target` (VV1's detail_shift_age): a pregnancy's age at conception moves with it.
+static void DuMoveAge(unsigned char *v, int target) {
+    int *age = DuAge(v);
+    long long delta = (long long)target - *age;
+    *age = target;
+    int *conceived = (int *)(v + 0x2AF8);
+    if (*conceived) {
+        long long c = *conceived + delta;
+        *conceived = c < 1 ? 1 : c > 0x7FFFFFFF ? 0x7FFFFFFF : (int)c;
+    }
+}
+
+static void DuClearDislike(unsigned char *v, int dislike) {
+    int *d = DuDislikes(v);
+    for (int s = 0; s < 3; ++s) if (dislike >= 0 && d[s] == dislike) d[s] = -1;
+}
+
+// The row's change (after DuPreflight said DU_GO).
+static void DuApply(int row, const DuWho &who, int like, int dislike) {
+    unsigned char *v = who.v;
+    switch (row) {
+    case DU_YOUTH: DuMoveAge(v, DuYouthTarget(*DuAge(v), who.grown)); break;
+    case DU_AGE18: DuMoveAge(v, kDuAge18); break;
+    case DU_RUNNING: {
+        int *l = DuLikes(v);
+        for (int s = 0; s < 3; ++s) if (l[s] == -1) { l[s] = like; break; }
+        DuClearDislike(v, dislike);
+        break;
+    }
+    }
+}
+
+// ---------------------------------------------------------------- the game's side (stood in for by the tests)
+static float DuMoneyNowGame() { return CurrentMoney(); }
+static void DuChargeGame(int price) { if (price) MoneyAdjust(Money, (float)-price, false); }
+static int DuAskGame(HWND owner, const wchar_t *text, UINT flags) {
+    return MessageBoxW(owner, text, TR(kDuTitle), flags | MB_TOPMOST | MB_SETFOREGROUND);
+}
+static float (*gDuMoneyNow)() = DuMoneyNowGame;
+static void (*gDuCharge)(int price) = DuChargeGame;
+static int (*gDuAsk)(HWND owner, const wchar_t *text, UINT flags) = DuAskGame;
+
+static int DuRunningLike() { return NameIndex(LikeNames(), "running"); }
+static int DuRunningDislike() { return NameIndex(DislikeNames(), "running"); }
+
+// The Family History log: what the row changed, how, and the price paid.
+static void DuLog(int slot, int row, const LogSnap &before, int price, const wchar_t *extra) {
+    if (!LogOn() || slot < 0) return;
+    wchar_t more[300], cost[64];
+    more[0] = 0;
+    if (extra) wcscat_s(more, 300, extra);
+    if (price) { swprintf(cost, 64, LOG_EN(L"Cost: $%d\n"), price); wcscat_s(more, 300, cost); }
+    LogValues(slot, LOG_EN(kDuRows[row].name), before, more);
+}
+
+// The result words (VV1's, with money for tech points).
+static void DuResult(HWND owner, int row, int status) {
+    wchar_t text[400];
+    switch (status) {
+    case DU_NO_CHANGE:
+        if (row == DU_YOUTH) wcscpy_s(text, 400, TR(L"This family member is already full of youth. No money has been charged."));
+        else if (row == DU_RUNNING) wcscpy_s(text, 400, TR(L"This family member already likes Running. No money has been charged."));
+        else if (row == DU_LOOKS) wcscpy_s(text, 400, TR(L"The appearance is unchanged. No money has been charged."));
+        else wcscpy_s(text, 400, TR(L"No changes were needed. No money has been charged."));
+        break;
+    case DU_NO_SLOT:
+        wcscpy_s(text, 400, TR(L"This family member already has full Likes slots. Running can not be added."));
+        break;
+    case DU_NO_SLOT_DISLIKE_REMOVED:
+        wcscpy_s(text, 400, TR(L"This family member's Likes are full, so Running could not be added, but their Running "
+                               L"dislike was removed. No money has been charged."));
+        break;
+    case DU_NOT_LIVING:
+        wcscpy_s(text, 400, TR(L"No valid living family member is selected. No money has been charged."));
+        break;
+    case DU_POOR:
+        wcscpy_s(text, 400, TR(L"Not enough money."));
+        break;
+    default:
+        swprintf(text, 400, TR(L"%ls completed."), Tr(kDuRows[row].name));
+        break;
+    }
+    gDuAsk(owner, text, MB_OK | MB_ICONINFORMATION);
+}
+
+// One of the first three rows, from start to finish (VV1: check, confirm, afford, change, one charge, result). Nothing
+// is charged or written unless the player pressed OK, could afford it and the row changed something; a Running
+// dislike is removed for free when the likes are full (VV1's own case). `like` / `dislike`: the Running entry's index
+// in the game's lists (DuBuyRow reads them). Returns the status shown.
+static int DuBuyRowWith(HWND owner, int row, const DuWho &who, int like, int dislike) {
+    int status = DuPreflight(row, who, like, dislike);
+    if (status == DU_NO_SLOT_DISLIKE_REMOVED) {
+        LogSnap before = {};
+        if (LogOn()) before = LogSnapOf(who.slot);
+        DuClearDislike(who.v, dislike);
+        DuLog(who.slot, row, before, 0, 0);
+    }
+    if (status != DU_GO) { DuResult(owner, row, status); return status; }
+    int price = DuPrice(row);
+    wchar_t cost[48], text[600];
+    DuMoney(cost, 48, price);
+    swprintf(text, 600, TR(L"Do you want to buy %ls for %ls?\nPress OK to confirm, or Cancel."), Tr(kDuRows[row].name),
+             cost);
+    if (gDuAsk(owner, text, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return DU_ASKED_NO;
+    if (gDuMoneyNow() < (float)price) { DuResult(owner, row, DU_POOR); return DU_POOR; }
+    // asked again after the question: the game did not run while it was open, but nothing is written unchecked
+    status = DuPreflight(row, who, like, dislike);
+    if (status != DU_GO) { DuResult(owner, row, status); return status; }
+    LogSnap before = {};
+    if (LogOn()) before = LogSnapOf(who.slot);
+    DuApply(row, who, like, dislike);
+    gDuCharge(price);
+    DuLog(who.slot, row, before, price, 0);
+    DuResult(owner, row, DU_DONE);
+    return DU_DONE;
+}
+
+static int DuBuyRow(HWND owner, int row, const DuWho &who) {
+    return DuBuyRowWith(owner, row, who, DuRunningLike(), DuRunningDislike());
+}
+
+// ---------------------------------------------------------------- Change Appearance
+// The working look lives here until OK: the game's record is not written by a preview, so Cancel (or closing the
+// window) changes nothing and charges nothing.
+enum { DU_LOOK_AUTO, DU_LOOK_YOUNG, DU_LOOK_OLD };
+struct DuPick {
+    DuWho who;
+    bool male;                       // the drawn sex (Gender Presentation shows the other sex's look)
+    int age;
+    int head0, body0, look0, tone0;  // as the window opened
+    int head, body, look, tone;      // chosen
+    bool headWarned;
+    bool lookOffered, toneOffered;
+};
+
+// The other DLLs' parts (stood in for by the tests).
+typedef int (__cdecl *DuHeadGetFn)(int slot);
+typedef int (__cdecl *DuHeadSetFn)(int slot, int look);
+static DuHeadGetFn DuHeadGet() { return (DuHeadGetFn)LooksProc(L"vf1headlook.dll", "VF1HeadLook_Get"); }
+static int DuHeadSetGame(int slot, int look) {
+    DuHeadSetFn set = (DuHeadSetFn)LooksProc(L"vf1headlook.dll", "VF1HeadLook_Set");
+    return set ? set(slot, look) : 0;
+}
+static void DuLookWrittenGame(int slot, int oldHead, int oldBody) {
+    SyncTreeLook(slot);
+    LastNamesLook(slot, oldHead, oldBody);
+    LogLook(slot, oldHead, oldBody, LOG_EN("Change Appearance"));
+}
+static int DuToneSetGame(int slot, int tone) { return SkinSet ? SkinSet(slot, tone) : 0; }
+static int (*gDuHeadSet)(int slot, int look) = DuHeadSetGame;
+static void (*gDuLookWritten)(int slot, int oldHead, int oldBody) = DuLookWrittenGame;
+static int (*gDuToneSet)(int slot, int tone) = DuToneSetGame;
+
+static bool DuPickChanged(const DuPick &p) { return p.head != p.head0 || p.body != p.body0 || p.look != p.look0; }
+static bool DuToneChanged(const DuPick &p) { return p.toneOffered && p.tone != p.tone0; }
+
+// "Warning: This will change the villager's head genetics." (VV1), once a window, before the head first changes. False:
+// the change is not made.
+static bool DuHeadWarn(HWND owner, DuPick &p, int newHead) {
+    if (newHead == p.head || p.headWarned) return true;
+    if (gDuAsk(owner, TR(L"Warning: This will change the family member's head genetics."),
+               MB_OKCANCEL | MB_ICONWARNING) != IDOK)
+        return false;
+    p.headWarned = true;
+    return true;
+}
+
+// OK: the head, body and head look are written and charged once when any changed; the skin tone (free) when it changed.
+// Returns DU_DONE (written and charged), DU_NO_CHANGE (nothing to write), DU_POOR (not enough money: nothing written,
+// the window stays open) or DU_NOT_LIVING.
+static int DuPickCommit(DuPick &p) {
+    if (!p.who.v || !p.who.living) return DU_NOT_LIVING;
+    bool looks = DuPickChanged(p), tone = DuToneChanged(p);
+    if (!looks && !tone) return DU_NO_CHANGE;
+    int price = looks ? DuPrice(DU_LOOKS) : 0;
+    if (looks && gDuMoneyNow() < (float)price) return DU_POOR;
+    LogSnap before = {};
+    if (LogOn()) before = LogSnapOf(p.who.slot);
+    wchar_t extra[160];
+    extra[0] = 0;
+    if (looks) {
+        if (p.look != p.look0) {
+            if (gDuHeadSet(p.who.slot, p.look) != 1) {
+                p.look = p.look0;                  // could not be kept: nothing of it is charged
+                looks = DuPickChanged(p);
+                price = looks ? price : 0;
+            } else {
+                static const wchar_t *const kLook[] = { LOG_EN(L"Auto"), LOG_EN(L"Young"), LOG_EN(L"Old") };
+                swprintf(extra, 160, LOG_EN(L"Head look: %ls -> %ls\n"), kLook[p.look0], kLook[p.look]);
+            }
+        }
+        if (p.head != p.head0 || p.body != p.body0) {
+            LooksPatcherChange(p.who.slot);   // Original Looks: the patcher's change, not the game's
+            int *head = (int *)(p.who.v + 0x2A60), *body = (int *)(p.who.v + 0x2A64);
+            int oldHead = *head, oldBody = *body;
+            *head = p.head;
+            *body = p.body;
+            gDuLookWritten(p.who.slot, oldHead, oldBody);
+        }
+        if (looks) gDuCharge(price);
+    }
+    if (tone) gDuToneSet(p.who.slot, p.tone);   // Skin Tones writes its own "Appearance changed" record
+    if (looks) DuLog(p.who.slot, DU_LOOKS, before, price, extra);
+    return looks || tone ? DU_DONE : DU_NO_CHANGE;
+}
+
+namespace du_pick {
+using namespace Gdiplus;
+enum { ID_HEAD_BOX = 2000, ID_HEAD_PREV, ID_HEAD_NEXT, ID_HEAD_NUM, ID_BODY_BOX = 2010, ID_BODY_PREV, ID_BODY_NEXT,
+       ID_BODY_NUM, ID_LOOK_AUTO = 2030, ID_LOOK_YOUNG, ID_LOOK_OLD, ID_UNDO = 3500, ID_RESET, ID_RANDOM_HEAD,
+       ID_RANDOM_BODY, ID_TONE_LABEL = 3508, ID_TONE, ID_PRICE = 3520 };
+static DuPick gPick;
+static Bitmap *gSheets[5];   // female young heads, male young heads, female old heads, male old heads, the big bodies
+
+static Bitmap *Sheet(int k) {
+    static const wchar_t *const kFiles[5] = { L"\\Images\\female_heads00.png", L"\\Images\\male_heads00.png",
+                                              L"\\Images\\female_heads10.png", L"\\Images\\male_heads10.png",
+                                              L"\\Images\\highrez_bodies_final2.png" };
+    if (!gSheets[k]) {
+        wchar_t path[MAX_PATH];
+        GetModuleFileNameW(0, path, MAX_PATH);
+        wchar_t *slash = wcsrchr(path, L'\\');
+        if (slash) *slash = 0;
+        wcscat_s(path, MAX_PATH, kFiles[k]);
+        gSheets[k] = new Bitmap(path);
+        if (gSheets[k]->GetLastStatus() != Ok) { delete gSheets[k]; gSheets[k] = 0; }
+    }
+    return gSheets[k];
+}
+
+static bool ShowsOld() {
+    return gPick.look == DU_LOOK_OLD || (gPick.look == DU_LOOK_AUTO && gPick.age >= kDuOldUnits);
+}
+
+// The preview: the game's own sheets (heads: 12 frames of 56 x 56 a row, the front-facing face is frame 5; the old
+// heads are the "10" sheets; bodies: the big bodies, 164 x 164, male left, female right), drawn off-screen first.
+static void Draw(DRAWITEMSTRUCT *d, bool headBox) {
+    int w = d->rcItem.right - d->rcItem.left, h = d->rcItem.bottom - d->rcItem.top;
+    if (w <= 0 || h <= 0) return;
+    HDC mem = CreateCompatibleDC(d->hDC);
+    HBITMAP bmp = CreateCompatibleBitmap(d->hDC, w, h);
+    HGDIOBJ oldBmp = SelectObject(mem, bmp);
+    RECT all = { 0, 0, w, h };
+    FillRect(mem, &all, (HBRUSH)GetStockObject(WHITE_BRUSH));
+    FrameRect(mem, &all, (HBRUSH)GetStockObject(GRAY_BRUSH));
+    {
+        Graphics g(mem);
+        g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
+        int side = w < h ? w - 8 : h - 8;
+        int x = (w - side) / 2, y = (h - side) / 2;
+        if (headBox) {
+            Bitmap *sheet = Sheet((ShowsOld() ? 2 : 0) + (gPick.male ? 1 : 0));
+            if (sheet) g.DrawImage(sheet, Rect(x, y, side, side), 5 * 56, gPick.head * 56, 56, 56, UnitPixel);
+        } else if (Bitmap *sheet = Sheet(4)) {
+            g.DrawImage(sheet, Rect(x, y, side, side), (gPick.male ? 0 : 1) * 164, gPick.body * 164, 164, 164, UnitPixel);
+        }
+    }
+    BitBlt(d->hDC, d->rcItem.left, d->rcItem.top, w, h, mem, 0, 0, SRCCOPY);
+    SelectObject(mem, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+}
+
+static void Refresh(HWND dlg) {
+    wchar_t s[96];
+    swprintf(s, 96, TR(L"Hairstyle %d"), gPick.head);
+    SetDlgItemTextW(dlg, ID_HEAD_NUM, s);
+    swprintf(s, 96, TR(L"Outfit %d"), gPick.body);
+    SetDlgItemTextW(dlg, ID_BODY_NUM, s);
+    CheckRadioButton(dlg, ID_LOOK_AUTO, ID_LOOK_OLD, ID_LOOK_AUTO + gPick.look);
+    wchar_t cost[48], text[200];
+    DuMoney(cost, 48, DuPrice(DU_LOOKS));
+    swprintf(text, 200, TR(L"OK charges %ls. Cancel changes nothing."), cost);
+    SetDlgItemTextW(dlg, ID_PRICE, text);
+    if (gPick.toneOffered) {
+        HWND box = GetDlgItem(dlg, ID_TONE);
+        int n = (int)SendMessageW(box, CB_GETCOUNT, 0, 0);
+        for (int i = 0; i < n; ++i)
+            if ((int)SendMessageW(box, CB_GETITEMDATA, i, 0) == gPick.tone) SendMessageW(box, CB_SETCURSEL, i, 0);
+    }
+    InvalidateRect(GetDlgItem(dlg, ID_HEAD_BOX), 0, FALSE);
+    InvalidateRect(GetDlgItem(dlg, ID_BODY_BOX), 0, FALSE);
+}
+
+static void SetHead(HWND dlg, int head) {
+    head = (head % AppearanceRows + AppearanceRows) % AppearanceRows;
+    if (!DuHeadWarn(dlg, gPick, head)) return;
+    gPick.head = head;
+    Refresh(dlg);
+}
+
+static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
+    switch (msg) {
+    case WM_INITDIALOG: {
+        appearance::Start();
+        for (int id = ID_LOOK_AUTO; id <= ID_LOOK_OLD; ++id) EnableWindow(GetDlgItem(dlg, id), gPick.lookOffered);
+        HWND tone = GetDlgItem(dlg, ID_TONE);
+        if (gPick.toneOffered) {
+            for (const auto &c : kSkinChoices) {
+                if (c.tone == SKIN_RESET) continue;
+                int row = (int)SendMessageW(tone, CB_ADDSTRING, 0, (LPARAM)Tr(c.label));
+                SendMessageW(tone, CB_SETITEMDATA, row, c.tone);
+            }
+        } else {
+            ShowWindow(tone, SW_HIDE);
+            ShowWindow(GetDlgItem(dlg, ID_TONE_LABEL), SW_HIDE);
+        }
+        EnableWindow(GetDlgItem(dlg, ID_RESET), LooksProc(kOrigLookDll, "VF1OrigLook_Get") != 0);
+        Refresh(dlg);
+        return TRUE;
+    }
+    case WM_DRAWITEM:
+        if (wp == ID_HEAD_BOX || wp == ID_BODY_BOX) { Draw((DRAWITEMSTRUCT *)lp, wp == ID_HEAD_BOX); return TRUE; }
+        return FALSE;
+    case WM_COMMAND: {
+        int id = LOWORD(wp);
+        switch (id) {
+        case ID_HEAD_PREV: SetHead(dlg, gPick.head - 1); break;
+        case ID_HEAD_NEXT: SetHead(dlg, gPick.head + 1); break;
+        case ID_RANDOM_HEAD: SetHead(dlg, GetRandom(AppearanceRows)); break;
+        case ID_BODY_PREV: gPick.body = (gPick.body + AppearanceRows - 1) % AppearanceRows; Refresh(dlg); break;
+        case ID_BODY_NEXT: gPick.body = (gPick.body + 1) % AppearanceRows; Refresh(dlg); break;
+        case ID_RANDOM_BODY: gPick.body = GetRandom(AppearanceRows); Refresh(dlg); break;
+        case ID_LOOK_AUTO: case ID_LOOK_YOUNG: case ID_LOOK_OLD:
+            if (HIWORD(wp) == BN_CLICKED) { gPick.look = id - ID_LOOK_AUTO; Refresh(dlg); }
+            break;
+        case ID_TONE:
+            if (HIWORD(wp) == CBN_SELCHANGE) {
+                HWND box = GetDlgItem(dlg, ID_TONE);
+                int sel = (int)SendMessageW(box, CB_GETCURSEL, 0, 0);
+                if (sel >= 0) gPick.tone = (int)SendMessageW(box, CB_GETITEMDATA, sel, 0);
+            }
+            break;
+        case ID_UNDO:
+            gPick.head = gPick.head0; gPick.body = gPick.body0; gPick.look = gPick.look0; gPick.tone = gPick.tone0;
+            Refresh(dlg);
+            break;
+        case ID_RESET: {   // Original Looks' head and body, the Auto head look and the birth tone
+            typedef int (__cdecl *OrigGetFn)(int, int *, int *, int *);
+            OrigGetFn get = (OrigGetFn)LooksProc(kOrigLookDll, "VF1OrigLook_Get");
+            int sex = 0, head = gPick.head, body = gPick.body;
+            if (!get || get(gPick.who.slot, &sex, &head, &body) != 1) {
+                Message(dlg, TR_N(L"Original Looks has not kept this family member's original look."));
+                break;
+            }
+            if (head < 0 || head >= AppearanceRows || body < 0 || body >= AppearanceRows) break;
+            if (!DuHeadWarn(dlg, gPick, head)) break;
+            gPick.head = head; gPick.body = body; gPick.look = DU_LOOK_AUTO;
+            int tone = 0, birth = 0;
+            if (gPick.toneOffered && SkinGet && SkinGet(gPick.who.slot, &tone, &birth) == 1 && birth > 0)
+                gPick.tone = birth;
+            Refresh(dlg);
+            break;
+        }
+        case IDOK: {
+            int status = DuPickCommit(gPick);
+            if (status == DU_POOR) { DuResult(dlg, DU_LOOKS, DU_POOR); break; }
+            EndDialog(dlg, IDOK);
+            DuResult(GetParent(dlg), DU_LOOKS, status);
+            break;
+        }
+        case IDCANCEL: EndDialog(dlg, IDCANCEL); break;
+        }
+        return TRUE;
+    }
+    case WM_CLOSE: EndDialog(dlg, IDCANCEL); return TRUE;
+    }
+    return FALSE;
+}
+}  // namespace du_pick
+
+static Template &DuPickTemplate() {
+    static Template t;
+    using namespace du_pick;
+    t.Begin(TR_N(L"Change Appearance"), 262, 270);
+    t.Item(STATIC, SS_CENTER, 30, 8, 70, 9, -1, TR_N(L"Body"));
+    t.Item(STATIC, SS_OWNERDRAW, 30, 20, 70, 90, ID_BODY_BOX, L"");
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 58, 16, 16, ID_BODY_PREV, L"<");
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 104, 58, 16, 16, ID_BODY_NEXT, L">");
+    t.Item(STATIC, SS_CENTER, 20, 114, 90, 10, ID_BODY_NUM, L"");
+    t.Item(STATIC, SS_CENTER, 162, 8, 70, 9, -1, TR_N(L"Head"));
+    t.Item(STATIC, SS_OWNERDRAW, 162, 20, 70, 90, ID_HEAD_BOX, L"");
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 142, 58, 16, 16, ID_HEAD_PREV, L"<");
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 236, 58, 16, 16, ID_HEAD_NEXT, L">");
+    t.Item(STATIC, SS_CENTER, 152, 114, 90, 10, ID_HEAD_NUM, L"");
+    t.Item(BUTTON, BS_GROUPBOX, 10, 130, 242, 28, -1, TR_N(L"Head look"));
+    t.Item(BUTTON, BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 18, 142, 100, 10, ID_LOOK_AUTO, TR_N(L"Auto (old from 45)"));
+    t.Item(BUTTON, BS_AUTORADIOBUTTON, 128, 142, 56, 10, ID_LOOK_YOUNG, TR_N(L"Young"));
+    t.Item(BUTTON, BS_AUTORADIOBUTTON, 192, 142, 52, 10, ID_LOOK_OLD, TR_N(L"Old"));
+    t.Item(BUTTON, BS_GROUPBOX, 10, 162, 242, 28, -1, TR_N(L"Randomize"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 18, 172, 72, 13, ID_RANDOM_HEAD, TR_N(L"Random head"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 96, 172, 72, 13, ID_RANDOM_BODY, TR_N(L"Random body"));
+    t.Item(STATIC, SS_LEFT, 12, 198, 46, 9, ID_TONE_LABEL, TR_N(L"Skin tone:"));
+    t.Item(COMBOBOX, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 60, 196, 120, 70, ID_TONE, L"");
+    t.Item(STATIC, SS_CENTER, 6, 218, 250, 20, ID_PRICE, L"");
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 8, 246, 58, 16, ID_UNDO, TR_N(L"Undo changes"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 70, 246, 70, 16, ID_RESET, TR_N(L"Reset to original"));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 146, 246, 52, 16, IDOK, TR_N(L"OK"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 202, 246, 52, 16, IDCANCEL, TR_N(L"Cancel"));
+    return t;
+}
+
+static void DuShowPicker(HWND owner, const DuWho &who) {
+    if (!who.v || !who.living) { DuResult(owner, DU_LOOKS, DU_NOT_LIVING); return; }
+    DuPick &p = du_pick::gPick;
+    p = DuPick();
+    p.who = who;
+    int sex = *(int *)(who.v + 0x2A38);
+    typedef int (__cdecl *PresentationFn)(int);
+    PresentationFn shown = (PresentationFn)LooksProc(kGenderDll, "VF1Gender_Presentation");
+    bool other = shown && shown(who.slot) == 1;
+    p.male = (sex != 1) != other;
+    p.age = *DuAge(who.v);
+    p.head = p.head0 = *(int *)(who.v + 0x2A60);
+    p.body = p.body0 = *(int *)(who.v + 0x2A64);
+    if (p.head < 0 || p.head >= AppearanceRows || p.body < 0 || p.body >= AppearanceRows) {
+        DuResult(owner, DU_LOOKS, DU_NOT_LIVING);
+        return;
+    }
+    DuHeadGetFn get = DuHeadGet();
+    int look = get ? get(who.slot) : -1;
+    p.lookOffered = look >= 0;
+    p.look = p.look0 = look >= 0 ? look : DU_LOOK_AUTO;
+    int tone = 0, birth = 0;
+    p.toneOffered = SkinSet && SkinGet && SkinGet(who.slot, &tone, &birth) == 1;
+    p.tone = p.tone0 = p.toneOffered ? tone : 0;
+    DialogBoxIndirectParamW(Module, DuPickTemplate().Get(), owner, du_pick::Proc, 0);
+}
+
+// ---------------------------------------------------------------- the Villager Upgrades window (VV1's dialog 202)
+enum { ID_DU_BUY = 3600, ID_DU_COST = 3610, ID_DU_WHO = 3620 };
+static DuWho gDuWho;
+
+static INT_PTR CALLBACK DuProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
+    switch (msg) {
+    case WM_INITDIALOG: {
+        UseNameFont(dlg, ID_DU_WHO);
+        wchar_t s[VF1_NAME_BOX_BYTES + 32];
+        swprintf(s, VF1_NAME_BOX_BYTES + 32, L"%ls", gDuWho.v ? NameW((const char *)(gDuWho.v + 0x2A44), 0x19) : L"");
+        SetDlgItemTextW(dlg, ID_DU_WHO, s);
+        for (int row = 0; row < DU_ROWS; ++row) {
+            wchar_t cost[48];
+            DuMoney(cost, 48, DuPrice(row));
+            SetDlgItemTextW(dlg, ID_DU_COST + row, cost);
+        }
+        return TRUE;
+    }
+    case WM_COMMAND: {
+        int id = LOWORD(wp);
+        if (id >= ID_DU_BUY && id < ID_DU_BUY + DU_ROWS) {
+            int row = id - ID_DU_BUY;
+            if (row == DU_LOOKS) DuShowPicker(dlg, gDuWho);
+            else DuBuyRow(dlg, row, gDuWho);
+        } else if (id == IDCANCEL || id == IDOK) {
+            EndDialog(dlg, 0);
+        }
+        return TRUE;
+    }
+    case WM_CLOSE: EndDialog(dlg, 0); return TRUE;
+    }
+    return FALSE;
+}
+
+static Template &DuTemplate() {
+    static Template t;
+    t.Begin(kDuTitle, 310, 176);
+    t.Item(STATIC, SS_LEFT | SS_NOPREFIX, 10, 6, 290, 10, ID_DU_WHO, L"");
+    for (int row = 0; row < DU_ROWS; ++row) {
+        int y = 22 + row * 32;
+        t.Item(STATIC, SS_LEFT, 10, y, 225, 10, -1, kDuRows[row].label);
+        t.Item(STATIC, SS_LEFT, 10, y + 12, 150, 9, ID_DU_COST + row, L"");
+        t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 240, y + 1, 55, 18, ID_DU_BUY + row, TR_N(L"Buy"));
+    }
+    t.Item(STATIC, SS_CENTER, 20, 144, 270, 9, -1, TR_N(L"Press ESC to exit this menu."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 120, 156, 70, 14, IDCANCEL, TR_N(L"Cancel"));
+    return t;
+}
+
+// The family member the Details screen shows: theGameState +1B308h, the villager id the screen passes to
+// CVillagerManager::GetVillager (0x44BC56..0x44BC67).
+typedef unsigned char *(__thiscall *GetVillagerFn)(void *manager, int id);
+static DuWho DuDetailsWho() {
+    DuWho w = { 0, -1, false, false };
+    unsigned char *gs = (unsigned char *)GameStateGet();
+    if (!gs) return w;
+    unsigned char *v = ((GetVillagerFn)0x489900)(VillagerManager, *(int *)(gs + 0x1B308));
+    unsigned off = (unsigned)(v - Villager(0));
+    if (!v || off % 0x145FC || off / 0x145FC >= (unsigned)VillagerSlots) return w;
+    w.slot = (int)(off / 0x145FC);
+    w.v = v;
+    w.living = VillagerPresent(w.slot);
+    w.grown = w.living && [&] {
+        StoryWho s = StoryWhoOf(w.slot);
+        return s.ageUnits >= kGrownUpUnits || s.career || s.partner || s.pregnant;
+    }();
+    return w;
+}
+
+static void ShowDetailsUpgrades() {
+    gDuWho = DuDetailsWho();
+    DialogBoxIndirectParamW(Module, DuTemplate().Get(), GameWindow(), DuProc, 0);
+}
+
+// ---------------------------------------------------------------- the button on the Details screen
+// theVillagerScene (vtable 0x4B7288, made once when the game starts, 0x4231A2): its Done button is the game's button
+// art 26h at (8, 235h), id 1 (0x44A4E5..0x44A54A). The Upgrades button is the same art, beside Done, as the store's
+// Upgrades button beside the store's Done. It is added the first time the screen is shown (Activate, slot 9) and its
+// click (HandleMessage, slot 3: message 8, the button's id) opens the Villager Upgrades window; every other message
+// goes to the game's own handler.
+static unsigned *const DetailsVtable = (unsigned *)0x4B7288;
+static const int DetailsActivateSlot = 9;
+static const int DetailsDoneX = 8, DetailsDoneY = 0x235;
+static const int DetailsUpgradesButtonId = 0x5647;   // 'VG', not used by the screen (its buttons are 1, 3 and 4)
+typedef void (__thiscall *ActivateFn)(void *scene, bool on);
+static HandleMessageFn OriginalDetailsHandleMessage;
+static ActivateFn OriginalDetailsActivate;
+static void *gDetailsButtonScene;
+
+static void AddDetailsUpgradesButton(void *scene) {
+    void *button = GameNew(0x14);
+    if (!button) return;
+    void *grid = GetImageGrid(GraphicsGet(), DoneButtonImage);
+    ldwPoint pos = { DetailsDoneX, DetailsDoneY };
+    ButtonCtor(button, DetailsUpgradesButtonId, grid, pos, scene, false);
+    void *font = *(void **)StringsGet();
+    unsigned colour = *ButtonTextColour;
+    ButtonSetText(button, TR_A(60, "Upgrades"), colour, colour, colour, font);
+    int width = ButtonGetWidth(button);
+    ButtonSetPos(button, DetailsDoneX + width + 12, DetailsDoneY);
+    AddControl(scene, button);
+}
+
+static void __fastcall DetailsActivate(void *scene, void *, bool on) {
+    if (on && scene != gDetailsButtonScene) {
+        AddDetailsUpgradesButton(scene);
+        gDetailsButtonScene = scene;
+    }
+    OriginalDetailsActivate(scene, on);
+}
+
+static bool __fastcall DetailsHandleMessage(void *scene, void *, int message, int param) {
+    if (message == MessageButtonClicked && param == DetailsUpgradesButtonId) {
+        LeaveFullscreen windowed;
+        ShowDetailsUpgrades();
+        return false;
+    }
+    return OriginalDetailsHandleMessage(scene, message, param);
+}
+
+// Both slots, or neither.
+static void InstallDetailsUpgrades() {
+    unsigned activate = 0, handle = 0;
+    if (!HookVtableSlot(DetailsVtable + DetailsActivateSlot, (void *)&DetailsActivate, &activate)) return;
+    OriginalDetailsActivate = (ActivateFn)activate;
+    if (!HookVtableSlot(DetailsVtable + StoreHandleMessageSlot, (void *)&DetailsHandleMessage, &handle)) {
+        DWORD old;
+        unsigned *slot = DetailsVtable + DetailsActivateSlot;
+        if (VirtualProtect(slot, 4, PAGE_READWRITE, &old)) { *slot = activate; VirtualProtect(slot, 4, old, &old); }
+        return;
+    }
+    OriginalDetailsHandleMessage = (HandleMessageFn)handle;
+}
+
+// Head Look (vf1headlook.dll), installed with this setting: Change Appearance's head look.
+static void LoadHeadLookCompanion() { LoadLooksCompanion(L"vf1headlook.dll", "VF1HeadLook_Startup"); }

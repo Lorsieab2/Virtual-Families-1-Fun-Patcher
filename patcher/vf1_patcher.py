@@ -2048,6 +2048,15 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
             "  Gender presentation changes three compares in the running game's drawing code (the exe file is not",
             "  changed).",
         ]
+    if "DetailsUpgrades" in settings:
+        lines += [
+            f"- Only while {settings['DetailsUpgrades'].label} is on (vf1fun.dll, vf1headlook.dll): the Details screen's",
+            "  Upgrades button writes the chosen family member's age (and their pregnancy's start, moved with it), a",
+            "  Running like (and its dislike removed), head and body, in the running game only; the game saves them as",
+            "  usual. Change Appearance's head look (Auto, Young or Old) is kept beside the saves in Virtual Families 1",
+            "  Patcher\\Save <N>\\Data\\Head Look\\Head Look - Save <N>.dat (plain text, through a temporary file), and",
+            "  vf1headlook.dll changes three compares in the running game's drawing code (the exe file is not changed).",
+        ]
     lines += [
         "",
         "Shipped beside the patcher, never copied into the game",

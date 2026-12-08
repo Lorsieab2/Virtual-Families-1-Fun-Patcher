@@ -1715,6 +1715,7 @@ static const wchar_t *FamilyFullText() {
 #include "services.inc"
 #include "patcher_achievements.inc"
 #include "pickups.inc"
+#include "details_upgrades.inc"
 
 // ---------------------------------------------------------------- hooks
 static bool __fastcall StoreHandleMessage(void *scene, void *, int message, int param) {
@@ -1875,6 +1876,10 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         LoadLooksCompanion(L"vf1origlook.dll", "VF1OrigLook_Startup");
     if (SettingOn(L"ChangeSexAndGender", false))
         LoadLooksCompanion(L"vf1gender.dll", "VF1Gender_Startup");
+    if (SettingOn(L"DetailsUpgrades", true)) {   // details_upgrades.inc: the Details screen's Upgrades button
+        InstallDetailsUpgrades();
+        LoadHeadLookCompanion();
+    }
     if (SettingOn(L"RenderUnicodeInGameFonts", false))
         LoadTextCompanion(L"vf1text.dll");
     else if (SettingOn(L"UseUnicodeFont", false))
