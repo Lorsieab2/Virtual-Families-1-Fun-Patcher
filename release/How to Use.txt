@@ -205,6 +205,21 @@ Player Slot and Back Up Saves carry with the save. The save itself still loads
 in the original game, with only the items the tray showed when it was saved.
 Not yet tested in a running game.
 
+All Three Pets at Once (off by default; Select All Patches and Owner's
+Defaults tick it): the family can have a cat, a dog and a turtle at the same
+time, like in Virtual Families 2. The store offers each pet the family does
+not have yet. Dropping a pet the family already has asks "Replace your current
+pet?" and replaces only that one. To move a pet, hold the mouse button on it
+and move the mouse: it hangs from the pointer until you let go, then lands on
+the nearest spot it can walk. A plain click still makes it react. With Cheat
+Upgrades on, the Cheat Upgrades window can remove one pet (you pick which) or
+all of them, asking first; each removal is written to the Family History log.
+The save stays the original game's (the game already keeps room for 30 pets
+in every save), so no file is added. A save with more than one pet still
+loads with this patch off, but the original game then keeps one pet at a
+time: buying a new pet replaces all of them. Not yet tested in a running
+game.
+
 Render Unicode with In-Game Fonts (on by default): the game takes and shows
 any letter: accents (French, German, Spanish, Turkish, Polish, Vietnamese...),
 Greek, Cyrillic, Japanese, Chinese, Korean, Cuneiform, emoji and more. Type
@@ -404,7 +419,8 @@ How to patch
                            Flea Market, Free and Guaranteed Cheats,
                            Learning Skills Never Fails, Skin Tones, Change
                            Sex and Gender Presentation, Revive a Family
-                           Member, All Children Collect Together, Sharp
+                           Member, All Children Collect Together, All
+                           Three Pets at Once, Sharp
                            Full Screen Picture (4K Filter), Use Unicode
                            Font, Up to 28 Children, Every Random Event Can
                            Happen, More Events, Content Filters, Content

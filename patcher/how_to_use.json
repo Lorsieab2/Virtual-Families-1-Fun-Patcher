@@ -26,6 +26,17 @@
       ]
     },
     {
+      "ids": ["AllThreePets"],
+      "guide": [
+        "The family can have a cat, a dog and a turtle at the same time, like in Virtual Families 2.",
+        "The store offers each pet the family does not have yet. Dropping a pet the family already has asks before it replaces that one.",
+        "Pick a pet up: hold the mouse button on it and move the mouse. Let go and it lands on the nearest spot it can walk. A plain click still makes it react.",
+        "With Cheat Upgrades on, its Cheat Upgrades window can remove one pet (you pick which) or all of them, asking first.",
+        "Saves stay the original game's. A save with more than one pet still loads with this patch off, but buying a new pet then replaces all of them.",
+        "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game."
+      ]
+    },
+    {
       "ids": ["OlderVillagerMortalityCurve"],
       "guide": [
         "Changes only the yearly roll for dying of old age, using the curve from Virtual Families 2.",

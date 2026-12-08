@@ -128,6 +128,7 @@ PATCH_SETTINGS = {
     "OlderVillagerMortalityCurve": ("Older Villager Mortality Curve", True),
     "PrivateRomanticTime": ("Private Adult Romantic Time", True),
     "AllChildrenCollectTogether": ("All Children Collect Together", False),
+    "AllThreePets": ("All Three Pets at Once", False),
     "UpTo28Children": ("Up to 28 Children", False),
     "SkinTones": ("Skin Tones", False),
     "AllowOlderPregnancies": ("Allow Older Pregnancies", True),
@@ -2506,12 +2507,19 @@ def _pets() -> list[Fact]:
     return [
         Fact(g, "Three pets: Pet Cat, Pet Dog and Pet Turtle, $500 each, sold in the store's Flea Market (one use "
                 "each).", C),
-        Fact(g, "Dropped in the house the item becomes the family's pet; the family has at most one, and with a pet "
-                "already a question asks before the new one replaces it.", E, sub=True),
+        Fact(g, "Dropped in the house the item becomes the family's pet; the stock family has at most one, and with "
+                "a pet already a question asks before the new one replaces it.", E, sub=True),
         Fact(g, "When the Flea Market offers each: the cat unless the pet is a cat, the dog unless the pet is a dog; "
                 "the turtle's check tests for the dog, so with a dog the turtle is not offered and with a turtle it "
                 "is.", E, sub=True),
         Fact(g, with_patcher("FixVanillaGameBugs", "the turtle's check tests for the turtle."), E, sub=True),
+        Fact(g, "The save already keeps room for 30 pets, and the game loads, moves and draws every one; only the "
+                "store and the drop look at the first.", C, sub=True),
+        Fact(g, with_patcher("AllThreePets", "the family can have a cat, a dog and a turtle at once; the store "
+                             "offers each pet the family does not have, and dropping one it has asks before replacing "
+                             "only that one. A pet can be picked up with the mouse (hold the button on it and move) "
+                             "and lands on the nearest spot it can walk; a click without moving makes it react. Cheat "
+                             "Upgrades can remove one pet or all of them."), E, sub=True),
         Fact(g, "What a pet does for the family: nothing to any need, skill or stat; its own code walks it, plays "
                 "its animations and has it follow a family member, and nothing in a family member's code reads it. "
                 "Dropping something on the pet only changes what the pet does; dropping a family member on it "

@@ -134,7 +134,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
     assert not any(v.get() for v in app.setting_vars.values())
     app.select_category_settings("main")
     assert app.selected_settings() == {"FixVanillaGameBugs", "OlderVillagerMortalityCurve", "PrivateRomanticTime", "AllChildrenCollectTogether",
-                                      "FamilyHistory", "FamilyStatistics", "Revive", "LastNames", "SkinTones", "ChangeSexAndGender", "DetailsUpgrades", "OriginalLooks", "BigGameWindow", "SharpPicture", "RenderUnicodeInGameFonts", "Translations",
+                                      "AllThreePets", "FamilyHistory", "FamilyStatistics", "Revive", "LastNames", "SkinTones", "ChangeSexAndGender", "DetailsUpgrades", "OriginalLooks", "BigGameWindow", "SharpPicture", "RenderUnicodeInGameFonts", "Translations",
                                       "KeepGameLog", "FullNamesOnDetailsScreen", "AllowOlderPregnancies",
                                       "ClampMoneyAndFood", "SpecialUpgrades"}
     app.select_default_settings()
@@ -150,7 +150,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
 # that costs or adds content stays on; Up to 28 Children stays off (Experimental).
 DEFAULTS = {
     "FixVanillaGameBugs": True, "OlderVillagerMortalityCurve": True, "PrivateRomanticTime": True, "AllChildrenCollectTogether": False,
-    "UpTo28Children": False, "FamilyHistory": True, "FamilyStatistics": True, "Revive": False, "LastNames": True, "SkinTones": False, "ChangeSexAndGender": False, "DetailsUpgrades": True, "OriginalLooks": True, "BigGameWindow": True, "SharpPicture": False, "RenderUnicodeInGameFonts": True, "UseUnicodeFont": False, "Translations": True,
+    "AllThreePets": False, "UpTo28Children": False, "FamilyHistory": True, "FamilyStatistics": True, "Revive": False, "LastNames": True, "SkinTones": False, "ChangeSexAndGender": False, "DetailsUpgrades": True, "OriginalLooks": True, "BigGameWindow": True, "SharpPicture": False, "RenderUnicodeInGameFonts": True, "UseUnicodeFont": False, "Translations": True,
     "KeepGameLog": True, "FullNamesOnDetailsScreen": True,
     "AllowOlderPregnancies": True, "ClampMoneyAndFood": True,
     "SpecialUpgrades": True, "CheatUpgrades": False, "FleaMarket": False, "FreeAndGuaranteedCheats": False,
