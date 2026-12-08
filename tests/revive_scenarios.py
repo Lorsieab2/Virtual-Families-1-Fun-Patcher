@@ -100,6 +100,8 @@ class ReviveWorld(HistoryWorld):
 
         def spawn(emu):
             voice, gender, age = s32(emu.arg(0)), emu.arg(1), emu.arg(2)
+            if gender not in (0, 1):
+                gender = 1              # -1: the game picks one (Impregnate's first baby); a stored -1 is never a sex
             reserved = {s32(e.r32(self.state + L.GAME_STATE_RESERVED_BABY + 4 * k)) for k in range(3)}
             for slot in range(30):
                 v = self.villager(slot)

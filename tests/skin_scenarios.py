@@ -29,11 +29,23 @@ SDL = 0x6E000000
 LOGS = 0x6D000000
 
 
+SPAWN_PEEP = 0x48BC60          # SpawnSpecificPeep's three-argument wrapper: every random new person (skin_spawn.h)
+CALLS = {"adopt_candidate": 0x4365A7, "date_candidate": 0x43845F, "intro": 0x44CAE6}
+TWINS_KEYS = ("TwinsSame", "TwinsInherit", "TwinsRandom")
+
+
 class SkinWorld(ReviveWorld):
-    def __init__(self, exe, dll, setting=1, logs=True, preferred=None, random=None, **kw):
+    """`twins`: settings.ini [SkinTones] TwinsSame / TwinsInherit / TwinsRandom (None: not written).
+
+    The Family History harness's SpawnPeep stand-in is not installed here: the REAL wrapper 0x48BC60 runs (through the
+    DLL's hook once it is in) and calls the twelve-argument SpawnSpecificPeep, Revive's stand-in (a "Fresh" villager,
+    head 40, body 41, in the first free slot: every candidate has the same name and looks)."""
+
+    def __init__(self, exe, dll, setting=1, logs=True, preferred=None, random=None, twins=None, **kw):
         self.logged = []
         self.preferred = preferred
         self.random = random
+        self.twins = twins
         self.logs = logs
         self.tree_tones = []
         super().__init__(exe, dll, setting=setting, **kw)
@@ -51,6 +63,8 @@ class SkinWorld(ReviveWorld):
                 return self.preferred, 16
             if section == "SkinTones" and key == "RandomInheritance" and self.random is not None:
                 return self.random, 16
+            if section == "SkinTones" and key in TWINS_KEYS and self.twins is not None:
+                return self.twins[TWINS_KEYS.index(key)] & 0xFFFFFFFF, 16
             return emu.arg(2), 16
 
         def module_handle(emu):
@@ -84,13 +98,59 @@ class SkinWorld(ReviveWorld):
                             "VF1Logs_ConceptionFather": lambda emu: (self.log_father & 0xFFFFFFFF, 0)})
         self.log_father = -1
 
+    def _seams(self):
+        e = self.e
+        plain = e.seam_live
+        e.seam_live = lambda addr, fn: None if addr == SPAWN_PEEP else plain(addr, fn)
+        try:
+            super()._seams()
+        finally:
+            e.seam_live = plain
+
     def startup(self):
         return s32(self.e.call(self.e.dll_export("VF1Skin_Startup"), ()))
+
+    # ------------------------------------------------------------------ random new people
+    def through(self, site, args, ecx):
+        """What the `call` at `site` reaches now (the DLL's hook once installed), called as that instruction calls it."""
+        target = (site + 5 + struct.unpack("<i", self.e.read(site + 1, 4))[0]) & 0xFFFFFFFF
+        return s32(self.e.call(target, args, ecx=ecx))
+
+    def candidate(self, route, gender=1, years=26, previous=None):
+        """A candidate as the adoption scene (0x4365A7), the dating scene (0x43845F) or the title screen (0x44CAE6)
+        makes one: the scene first hides the one it showed before (0x436572 / 0x4383FB: present = 0, as Try Again and
+        Reject do), then calls SpawnPeep(-1, gender, age) through its own call."""
+        if previous is not None:
+            self.e.write(self.villager(previous) + L.VILLAGER_PRESENT, b"\0")
+        return self.through(CALLS[route], (INVALID, gender, years * 20), L.VILLAGER_MANAGER)
+
+    def spawn_peep(self, gender=0, years=3):
+        """vf1fun's own call of SpawnPeep (Adopt Outside Child, Spawn outside child in house, Adoption Services):
+        SpawnPeep(1, gender, years * 20) on the villager manager."""
+        return s32(self.e.call(SPAWN_PEEP, (1, gender, years * 20), ecx=L.VILLAGER_MANAGER))
+
+    def little_visitor(self, which=1):
+        """The Little Visitor 1 or 2's REAL ImpactGame (0x418800 / 0x4188B0) with choice A, "Adopt ... into your
+        family" (its argument 0): SpawnPeep(1, 0, 60) through its own call (0x418812 / 0x4188C2), GetVillager, the
+        REAL AddOffspring and the two achievements' progress. The slot it made, or -1."""
+        before = {s for s in range(30) if self.e.read(self.villager(s) + L.VILLAGER_PRESENT, 1)[0]}
+        self.e.call(0x418800 if which == 1 else 0x4188B0, (0,), ecx=0)
+        made = [s for s in range(30) if self.e.read(self.villager(s) + L.VILLAGER_PRESENT, 1)[0] and s not in before]
+        return made[0] if len(made) == 1 else -1
+
+    def type_name(self, slot, name):
+        """The Adoption certificate's Adopt (0x436837..0x436845) and the Marry button (0x4382A9..0x4382B7): the typed
+        name strncpy'd straight into the villager, 0x19 bytes, no ChangeName."""
+        self.e.write(self.villager(slot) + L.VILLAGER_NAME, name.encode("latin-1")[:24].ljust(25, b"\0"))
+
+    def twins_outcome(self, slot):
+        return s32(self.e.call(self.e.dll_export("VF1Skin_TwinsOutcome"), (slot,)))
 
     def status(self):
         st = self.e.dll_export("VF1Skin_Status")
         names = ("magic", "version", "requested", "resolved", "installed", "entries", "sheets", "refused", "rows",
-                 "bytes", "swapped", "made", "lastLoad", "lastSave", "babies", "preferred", "randomPercent")
+                 "bytes", "swapped", "made", "lastLoad", "lastSave", "babies", "preferred", "randomPercent",
+                 "twinsSame", "twinsInherit", "twinsRandom", "spawnHooked", "newPeople", "multiples")
         return {n: self.e.r32(st + 4 * i) for i, n in enumerate(names)}
 
     # ------------------------------------------------------------------ the DLL's exports

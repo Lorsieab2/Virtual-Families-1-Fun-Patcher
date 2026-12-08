@@ -88,10 +88,31 @@ the same in both Virtual Families patchers:
     never changed, so older files keep every tone (`test_an_older_file_keeps_every_tone`); a birth tone may now be 15.
 11. **Random people** (founders, married-in spouses, adopted children, visitors, Adoption and proposal candidates, the
     family's first load): any of the eleven, or the Preferred skin tone 4 in 5 (the rest one of the other ten).
+    Since 2026-12-08 (the owner: "when rolling random villagers, skin tones should be randomly picked too", adoptions
+    "all ways, events, buying it in the cheat menu", "and marriage propsals too") each random new person gets the tone
+    **the moment the game makes them**, through a hook on SpawnSpecificPeep's three-argument wrapper 0x48BC60
+    (`skin_spawn.h`, `SpawnHook`, `NewPerson`), so every Try Again and Reject rolls a NEW tone and the certificate
+    and proposal portraits show it at once. Before, a re-rolled candidate with the same name in the same slot kept
+    the tone of the one before, and an accepted candidate whose typed name the game wrote straight in (Adopt
+    0x436845, Marry 0x4382B7) was given a second, different tone. See "Random new people" below.
 12. **Random inheritance:** a tick and a "Chance of random skin tone" slider (1..100) in the Settings... window,
     `settings.ini [SkinTones] RandomInheritance` (0 off). That share of babies get any of the eleven; the rest the
-    head rule; twins still copy the first (`Newborn`).
-13. **Defaults:** Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random
+    head rule (`Newborn`).
+12a. **Twins and triplets** (the owner, 2026-12-08: "twins and triplets can get either the same skin tone, inherit
+    from parents or random skin tone!!! (PUT A SETTING IN SKIN TONE SETTINGS!!!!!!!!) FOR OWNERS DEFAULTS EQUAL
+    CHANCE OF ALL 3 OUTCOMES"; "OH AND PUT A SLIDER SO WE CAN ADJUST THE CHANCE OF EACH OUTCOME!!!!! 0-100"; "use
+    the same defaults as vv!!!!!!!"): three sliders in the Settings... window, 0..100 in steps of 5, labeled "Same
+    tone", "Each inherits from the parents" and "Each random", each with its live share of the three;
+    `settings.ini [SkinTones] TwinsSame / TwinsInherit / TwinsRandom` (`--skin-tone-twins SAME INHERIT RANDOM`).
+    Each multiple birth picks ONE outcome for all its babies at the conception, chance = slider / sum (`BabiesMade`,
+    `TwinsOutcome`): Same tone (the first baby by the usual rule, the others copy it), Each inherits from the parents
+    (each baby its own `Newborn` roll), Each random (each baby any of the eleven). All three 0: Same tone, with a
+    note under the sliders. A single baby rolls nothing more than before. The Birth record of each twin or triplet
+    says which ("Twins and triplets skin tone: ..."), even when the babies were conceived in an earlier session: until
+    the birth, the tones file keeps the outcome in the top bits of each unborn baby's birth byte
+    (`test_the_outcome_outlives_a_save_and_load_until_the_birth`).
+13. **Defaults:** Default Patches: No preference, Random inheritance off, twins and triplets 100 / 0 / 0 (as before:
+    twins copy the first). Owner's Defaults: No preference, twins and triplets 100 / 100 / 100 (each a third), Random
     inheritance on at 50 (the owner, 2026-12-04, first at 100: "my entire village to roughly be equal across all skin tones including default"; then: "maybe for owners defaults there should be a 50:50 random:head inheritance chance.").
 14. **The red IMPORTANT line** starts the row's description: "IMPORTANT: Before patching, please check Settings
     beside this patch's name to configure how skin tones work in-game."
@@ -139,14 +160,41 @@ the same in both Virtual Families patchers:
 | Who | Tone | Where in the code |
 |---|---|---|
 | A family with no tones file (the patch is new, or the file was lost) | everybody in the house and every Family Tree entry of every generation: a random tone, which is also their birth tone | `AfterLoad` -> `Reconcile(true)` |
-| Founders, adopted children, spouses, visitors, Adoption and proposal candidates (real villager records in the house, so the portrait already shows the tone they arrive with) | random, any of the eleven; with a Preferred skin tone, that tone about 4 times in 5 (the family's first load too) | `Newcomer`, `RandomTone` |
-| A baby | rolled once, at the conception (CVillager::Impregnate spawns the babies hidden in theGameState +0x1B120/24/28): with Random inheritance, that share any of the eleven; otherwise 95% `ToneAt((rank(father) + rank(mother)) / 2 + rand(3) - 1)` held to the scale, 5% any of the eleven; a parent with no tone yet counts as the other parent (Default/Base Game is rank 1); twins and triplets copy the first baby | `BabiesMade` (the conception call 0x48EBB2, chained), `Newborn` |
+| Every random new person the game makes: the Adoption certificate's candidate (and each Try Again), the proposal's suitor (and each Reject with Allow Reroll), The Little Visitor 1 and 2's adopted child, vf1fun's Adopt Outside Child / "Spawn outside child in house" / the store's Adoption Services, the title screen's family | a NEW random tone the moment SpawnSpecificPeep's wrapper 0x48BC60 returns, also their birth tone: any of the eleven, or the Preferred skin tone 4 times in 5; the typed name or last name written straight into them afterwards keeps it (same slot, sex, head and body) | `SpawnHook`, `NewPerson`, `Fresh` in `Newcomer` |
+| Founders and spouses already in the house, visitors, anyone else first seen (real villager records in the house) | random, any of the eleven; with a Preferred skin tone, that tone about 4 times in 5 (the family's first load too) | `Newcomer`, `RandomTone` |
+| A baby | rolled once, at the conception (CVillager::Impregnate spawns the babies hidden in theGameState +0x1B120/24/28): with Random inheritance, that share any of the eleven; otherwise 95% `ToneAt((rank(father) + rank(mother)) / 2 + rand(3) - 1)` held to the scale, 5% any of the eleven; a parent with no tone yet counts as the other parent (Default/Base Game is rank 1); twins and triplets: one Twins and triplets outcome per birth (12a) | `BabiesMade` (the conception call 0x48EBB2, chained), `Newborn`, `TwinsOutcome` |
 | vf1fun's Spawn Child (a child whose two parents are the current couple) | inherited, the same rule | `CoupleTones` |
 | A copy the game makes of someone (the death behaviour's copy, Next Generation's adult heir) | theirs (one person: a change to either changes both) | `Newcomer`, `person` |
 
 The random numbers are the DLL's own (xorshift32 seeded from the clock), never the game's rand(), so the game's own
 events never shift. The father is the patriarch whose head and body the conception step passes (its name argument is
 the constant "Joey"), as vf1logs.dll finds him.
+
+## Random new people (2026-12-08)
+
+Every random new person of Virtual Families 1 is made by CVillagerManager::SpawnSpecificPeep's three-argument wrapper
+0x48BC60 (nine zeros pushed: no parents, no looks to copy), which calls the twelve-argument 0x48B2E0. Its entry is
+hooked (`skin_spawn.h`: 41 bytes compared, all but its call's displacement, which must reach 0x48B2E0 or a
+companion's wrapper outside the executable; the pattern occurs exactly once; the first 8 bytes, two whole
+instructions, run from a trampoline). The hook is optional: when the wrapper is not as pinned, Skin Tones installs as
+before and newcomers get their tone when first seen. Every route, each proved (`tests/test_skin_random_people.py`):
+
+| Route | Where | Proof |
+|---|---|---|
+| Adoption certificate's candidate; Try Again; Adopt New Person; a new family | CAdoptionScene::GeneratePeepCandidate's call 0x4365A7 | emulated through its own call instruction: a tone at once; 44 re-rolls of the same name in the same slot roll again |
+| Marriage proposal's suitor; Reject with Allow Reroll; Same-Sex Marriage | CDatingScene::GeneratePeepCandidate's call 0x43845F (vf1fun's CandidateSpawnWrapper there calls the wrapper too) | emulated, the same |
+| The Little Visitor 1 and 2 (Random Events 49 and 50), choice A | ImpactGame's calls 0x418812, 0x4188C2 | the REAL ImpactGame emulated; the tone is saved with the child |
+| vf1fun: Adopt Outside Child, the Family page's "Spawn outside child in house", the store's Adoption Services (the cheat menu's adoption) | family.inc `AdoptOutsideChild` calls 0x48BC60 itself; services.inc `SV_ADOPTION` and family_page.inc call it | emulated through the wrapper; the source calls checked |
+| The title screen's background family | CIntroPage2::Enter's call 0x44CAE6 | emulated |
+
+The wrapper's callers in the executable are exactly those five (`test_the_wrapper_is_pinned_exactly_once_and_its_
+callers_are_every_route`). Babies (CVillager::Impregnate 0x486627) and vf1fun's Spawn Child (with the couple's names)
+call the twelve-argument function directly and inherit, as before. Revive gives back the person's own two bytes.
+
+The Family History log names the tone in the record that tells of each new person (vf1logs.dll asks `VF1Skin_Get`):
+"Skin tone:" under the spouse in a Marriage record, in an Arrived record (adoptions, Spawn Child, The Little Visitor)
+and in a founder's or Adopt New Person's Generation record. A rejected candidate is never logged. A first tone told
+while the log itself is asking (`gAskingSkin`) is not written again as "First seen".
 
 ## How it draws (section 2 of C:\vf1\skin-tone-runtime-design.md)
 
@@ -190,7 +238,8 @@ checks) and uses a mask only when the game's sheet file is the very file it was 
 
 `<save folder>\Virtual Families 1 Patcher Data\Skin Tones\<save file>.dat`, the Children file's header (tag
 `VF1SKIN`), up to 400 entries of 64 bytes: slot (-1 when not in the house), sex, the stored name, the tone (0 none,
-1..10, 15 Default/Base Game), the birth tone, head and body as last seen, two Family Tree places and a person number. Written
+1..10, 15 Default/Base Game), the birth tone (low four bits; the top bits hold an unborn twin's or triplet's Twins
+and triplets outcome, 1..3, 0 for everyone else), head and body as last seen, two Family Tree places and a person number. Written
 after theGameState::Save of every save file (temp file, then replace), rotated with the save; after a load, the file
 naming the loaded save's FNV-1a 64 and size is used, else the backup's (slot + 20), else another save of the same
 family's; an unreadable file is renamed `.unreadable-<k>.dat`, never deleted; a file another program holds is left as
@@ -246,8 +295,14 @@ Giving is not logged.
 3. The kept-row limit's freeing (96 MB): designed to free only between blits; not reached in the tests.
 4. Two Family Tree people with the same name and sex in neighbouring generations who are NOT the same person and have
    the same head and body could share a tone (the heir rule).
-5. The patcher's own pictures (Family Tree Maker, the Clothing and Hairstyles page's previews) still show the game's
-   own skin: a later step. Picture Studio draws every family-member picture in any tone (Skin tone, Baby's skin
+5. The Clothing and Hairstyles page's previews still show the game's own skin: a later step. The Family Tree Maker
+   draws each portrait in the person's kept tone (the Virtual Villagers patcher's "Family Tree portraits show the
+   person's skin tone"): the tone is read from the file the game uses (`choose_file`), each person found as the DLL
+   finds them (`vf1_genealogy.read_skin_tones`: SlotPerson for the living, TreePerson's place rule for everyone else),
+   and the head from a copy of the sheet whose faces are toned by `vf1_people_pictures.toned_row` -- only while Skin
+   Tones is on in the game folder and only from the game's own sheet; Default/Base Game, no tone kept, or a changed
+   sheet draws the head as before. The hover text names the tone (`tests/test_tree_portrait_skin_tones.py`, which also
+   holds the tree's face to `VF1Skin_TonePicture` on the same row). Picture Studio draws every family-member picture in any tone (Skin tone, Baby's skin
    tone) with this recolour (vf1_skin_art.toned_band), and From my save starts at the tone this file keeps.
 6. A first draw of a row now sorts each person's skin colours, searches for its middle (24 steps over its colours) and
    shades each colour with the VV method (14-step searches): a little slower than before the first time a row is

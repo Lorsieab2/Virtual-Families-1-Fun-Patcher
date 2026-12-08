@@ -162,17 +162,30 @@ SKIN_TONE_RANDOM_CHANCE_LABEL = "Chance of random skin tone:"
 SKIN_TONE_RANDOM_START = 20             # the slider's number when the tick is first turned on (VV's and VF2's 20)
 SKIN_TONE_OWNERS_RANDOM = 50 
 SKIN_TONE_SETTINGS_INTRO = ("Preferred skin tone: with one of the eleven tones chosen (Default/Base Game is the game's "
-                            "own skin), about 4 in 5 of the people the game makes at random (founders, arrivals, "
-                            "Adoption and proposal candidates, your family the first time) get it, and the rest one of "
+                            "own skin), about 4 in 5 of the people the game makes at random (founders, adoptions by "
+                            "every route, Adoption and proposal candidates, each Try Again or Reject too, your family "
+                            "the first time) get it, and the rest one of "
                             "the other ten. With No preference every tone is as likely. Babies take their tone from "
                             "their parents, like their heads.")
 SKIN_TONE_RANDOM_INTRO = ("Random inheritance: instead of taking their tone from their parents, this share of babies get "
                           "a random skin tone, any of the eleven, Default/Base Game included.")
-SKIN_TONE_SETTINGS_NOTE = ("No preference and Random inheritance off are the normal choices (Default Patches); Owner's "
-                           "Defaults turns Random inheritance on at 50. They are used only while Skin Tones is ticked, "
+SKIN_TONE_SETTINGS_NOTE = ("No preference, Random inheritance off and twins and triplets 100 / 0 / 0 are the normal "
+                           "choices (Default Patches); Owner's Defaults turns Random inheritance on at 50 and sets twins "
+                           "and triplets to 100 / 100 / 100. They are used only while Skin Tones is ticked, "
                            "and saved in the modded folder when you click Enable/Disable Patches. Changing someone's "
                            "skin tone in the game is always free. The \"?\" shows the ten tones on a woman and a man, "
                            "made from your own game's pictures.")
+# Twins and triplets (the owner, 2026-12-08: "twins and triplets can get either the same skin tone, inherit from parents
+# or random skin tone!!! (PUT A SETTING IN SKIN TONE SETTINGS!!!!!!!!) FOR OWNERS DEFAULTS EQUAL CHANCE OF ALL 3
+# OUTCOMES"; "OH AND PUT A SLIDER SO WE CAN ADJUST THE CHANCE OF EACH OUTCOME!!!!! 0-100"; "use the same defaults as
+# vv"): three sliders, 0..100 in steps of 5, each with its live share of the three; all three 0 is Same tone.
+SKIN_TONE_TWINS_LABELS = ("Same tone", "Each inherits from the parents", "Each random")
+SKIN_TONE_TWINS_INTRO = ("Twins and triplets: each multiple birth picks one of these for all its babies, with the chance "
+                         "shown beside each slider. Same tone: the others copy the first baby's tone. Each inherits from "
+                         "the parents: each baby takes its own tone from the parents. Each random: each baby gets any of "
+                         "the eleven tones.")
+SKIN_TONE_TWINS_ZERO_NOTE = "All three are 0, so twins and triplets get the same tone."
+SKIN_TONE_TWINS_STEP = 5
 # The "?" guides that show the ten tones on a woman and a man, made from the player's own game pictures.
 SKIN_PREVIEW_HELP_KEYS = frozenset({"patch:SkinTones", "skin_tone_preference"})
 
@@ -492,6 +505,7 @@ def build_apply_namespace(
     selected_settings: set[str] | None = None,
     skin_tone_preference: int | None = None,
     skin_tone_random_inheritance: int | None = None,
+    skin_tone_twins: tuple[int, int, int] | None = None,
     slider_values: dict[str, int | float] | None = None,
     content_filters: set[str] | None = None,
     sharp_picture_fit: str | None = None,
@@ -534,6 +548,8 @@ def build_apply_namespace(
         progress_callback=None,
         skin_tone_preference=skin_tone_preference,
         skin_tone_random_inheritance=skin_tone_random_inheritance,
+        # Twins and triplets' three weights (Same tone, Each inherits, Each random); None keeps what the folder holds.
+        skin_tone_twins=None if skin_tone_twins is None else tuple(int(v) for v in skin_tone_twins),
         # Sharp Full Screen Picture (4K Filter)'s fit: bars or stretch; None keeps what the folder already holds.
         sharp_picture_fit=sharp_picture_fit,
         # Check logs automatically: "on" / "off"; None keeps what the folder already holds (on when it holds nothing).
@@ -1118,6 +1134,8 @@ class VF1PatcherGUI:
         self.skin_tone_preference_var = tk.StringVar(value=SKIN_TONE_PREFERENCES[0])
         self.skin_tone_random_on_var = tk.BooleanVar(value=False)       # [SkinTones] RandomInheritance, 0 = off
         self.skin_tone_random_var = tk.IntVar(value=SKIN_TONE_RANDOM_START)
+        # [SkinTones] TwinsSame / TwinsInherit / TwinsRandom, 0..100 each
+        self.skin_tone_twins_vars = [tk.IntVar(value=v) for v in patcher.SKIN_TONE_TWINS_DEFAULT]
         self._skin_tone_folder: str | None = None       # the output folder the drop-down's tone was read from
         self.output_dir_var.trace_add("write", self._load_skin_tone_preference)
         self._skin_tone_window: tk.Toplevel | None = None
@@ -1626,6 +1644,35 @@ class VF1PatcherGUI:
 
         trace = self.skin_tone_random_on_var.trace_add("write", follow_tick)
         follow_tick()
+        # Twins and triplets: three sliders, 0..100 in steps of 5, each with its live share of the three
+        ttk.Label(frame, text=SKIN_TONE_TWINS_INTRO, wraplength=560, justify="left").pack(anchor="w", pady=(10, 4))
+        twins_grid = ttk.Frame(frame)
+        twins_grid.pack(fill="x", anchor="w")
+        twins_shown: list[ttk.Label] = []
+        twins_sliders: list[tk.Scale] = []
+        zero_note = ttk.Label(frame, text="", wraplength=560, justify="left", foreground="#B00000")
+
+        def show_twins(*_args) -> None:
+            weights = self.skin_tone_twins()
+            total = sum(weights)
+            for k, label in enumerate(twins_shown):
+                share = (weights[k] * 100 + total // 2) // total if total else (100 if k == 0 else 0)
+                label.configure(text=f"{weights[k]} ({share}%)")
+            zero_note.configure(text="" if total else SKIN_TONE_TWINS_ZERO_NOTE)
+
+        for k, text in enumerate(SKIN_TONE_TWINS_LABELS):
+            ttk.Label(twins_grid, text=text + ":").grid(row=k, column=0, sticky="w")
+            slider_k = tk.Scale(twins_grid, from_=0, to=100, resolution=SKIN_TONE_TWINS_STEP, orient="horizontal",
+                                showvalue=False, length=220, variable=self.skin_tone_twins_vars[k],
+                                command=lambda _value: show_twins())
+            slider_k.grid(row=k, column=1, sticky="w", padx=(8, 0))
+            shown_k = ttk.Label(twins_grid, width=10)
+            shown_k.grid(row=k, column=2, sticky="w", padx=(6, 0))
+            twins_sliders.append(slider_k)
+            twins_shown.append(shown_k)
+        zero_note.pack(anchor="w")
+        twins_traces = [var.trace_add("write", show_twins) for var in self.skin_tone_twins_vars]
+        show_twins()
         ttk.Label(frame, text=SKIN_TONE_SETTINGS_NOTE, wraplength=560, justify="left",
                   foreground="#555555").pack(anchor="w", pady=(8, 0))
 
@@ -1633,6 +1680,8 @@ class VF1PatcherGUI:
             self._skin_tone_window = None
             try:
                 self.skin_tone_random_on_var.trace_remove("write", trace)
+                for var, name in zip(self.skin_tone_twins_vars, twins_traces):
+                    var.trace_remove("write", name)
             except tk.TclError:
                 pass
             dialog.destroy()
@@ -1646,6 +1695,9 @@ class VF1PatcherGUI:
         dialog.preference_box = box
         dialog.random_tick = tick
         dialog.random_slider = slider
+        dialog.twins_sliders = twins_sliders
+        dialog.twins_shown = twins_shown
+        dialog.twins_zero_note = zero_note
         self._hold(dialog)
         return dialog
 
@@ -1668,6 +1720,21 @@ class VF1PatcherGUI:
         self.skin_tone_preference_var.set(SKIN_TONE_PREFERENCES[SKIN_TONE_PREFERENCE_VALUES.index(current)])
         self.skin_tone_random_on_var.set(chance > 0)
         self.skin_tone_random_var.set(chance or SKIN_TONE_RANDOM_START)
+        for var, value in zip(self.skin_tone_twins_vars, patcher.skin_tone_twins(data)):
+            var.set(value)
+
+    def skin_tone_twins(self) -> tuple[int, int, int]:
+        """Twins and triplets' three weights (Same tone, Each inherits from the parents, Each random), 0..100 each, on
+        the slider's steps of 5."""
+        out = []
+        for var, default in zip(self.skin_tone_twins_vars, patcher.SKIN_TONE_TWINS_DEFAULT):
+            try:
+                value = int(var.get())
+            except (tk.TclError, ValueError):
+                value = default
+            value = min(max(value, 0), 100)
+            out.append(value - value % SKIN_TONE_TWINS_STEP)
+        return tuple(out)  # type: ignore[return-value]
 
     def skin_tone_preference(self) -> int:
         """0 for No preference, else the tone: 1..10, or 15 for Default/Base Game."""
@@ -1683,11 +1750,15 @@ class VF1PatcherGUI:
         except (tk.TclError, ValueError):
             return SKIN_TONE_RANDOM_START
 
-    def _set_skin_tone_settings(self, preference: int, random_percent: int) -> None:
-        """A preset's Skin Tones settings: the Preferred skin tone and Random inheritance (0 off)."""
+    def _set_skin_tone_settings(self, preference: int, random_percent: int,
+                                twins: tuple[int, int, int] = patcher.SKIN_TONE_TWINS_DEFAULT) -> None:
+        """A preset's Skin Tones settings: the Preferred skin tone, Random inheritance (0 off) and Twins and triplets'
+        three weights."""
         self.skin_tone_preference_var.set(SKIN_TONE_PREFERENCES[SKIN_TONE_PREFERENCE_VALUES.index(preference)])
         self.skin_tone_random_on_var.set(random_percent > 0)
         self.skin_tone_random_var.set(random_percent or SKIN_TONE_RANDOM_START)
+        for var, value in zip(self.skin_tone_twins_vars, twins):
+            var.set(value)
 
     def _add_settings_row(self, widget: tk.Widget, *, kind: str = "row", setting_id: str | None = None,
                           category: str | None = None, pady: tuple[int, int] = (0, 0),
@@ -1820,7 +1891,7 @@ class VF1PatcherGUI:
             self.slider_vars[slider.key].set(slider.default)
         self._save_slider_values()
         self._reset_sharp_picture_fit()
-        self._set_skin_tone_settings(0, 0)          # No preference, Random inheritance off
+        self._set_skin_tone_settings(0, 0, patcher.SKIN_TONE_TWINS_DEFAULT)   # No preference, off, 100 / 0 / 0
         self._set_more_events_replace(more_events.REPLACE_PERCENT_DEFAULT)
 
     def _reset_sharp_picture_fit(self) -> None:
@@ -1850,7 +1921,8 @@ class VF1PatcherGUI:
             self.slider_vars[slider.key].set(slider.owners_default)
         self._save_slider_values()
         self._reset_sharp_picture_fit()
-        self._set_skin_tone_settings(0, SKIN_TONE_OWNERS_RANDOM)   # No preference, Random inheritance on at 50
+        # No preference, Random inheritance on at 50, Twins and triplets each a third (100 / 100 / 100)
+        self._set_skin_tone_settings(0, SKIN_TONE_OWNERS_RANDOM, patcher.SKIN_TONE_TWINS_OWNERS_DEFAULT)
         # More Events' replacement chance at 50 (the owner, 2026-12-05: "Slider, 50% in OD").
         self._set_more_events_replace(more_events.REPLACE_PERCENT_OWNERS_DEFAULT)
 
@@ -2076,6 +2148,7 @@ class VF1PatcherGUI:
                                       else None),
                 skin_tone_random_inheritance=(self.skin_tone_random() if SKIN_TONES_ID in self.selected_settings()
                                               else None),
+                skin_tone_twins=(self.skin_tone_twins() if SKIN_TONES_ID in self.selected_settings() else None),
                 slider_values=self.slider_values(),
                 content_filters=self.content_filters(),
                 sharp_picture_fit=self.sharp_picture_fit_var.get(),
@@ -3845,6 +3918,17 @@ class VF1PatcherGUI:
         dialog.bind("<Destroy>", lambda event: self._regrab(parent) if event.widget is dialog else None, add="+")
         return dialog
 
+    def _repair_last_names(self, parent: tk.Toplevel, folder: Path, info) -> tk.Toplevel:
+        """Choose... on Repair Saves & Logs' "Give last names" row (the Virtual Villagers patcher's Choose... on its
+        "Give villagers last names" row, which opens its last names window): the Last Names window, at this save
+        folder and family."""
+        dialog = self._show_last_names_dialog([folder])
+        index = next((n for n, s in enumerate(rename_family.read_slots(folder)) if s.slot == info.slot), None)
+        if index is not None:
+            dialog._vf1_choose(index)  # type: ignore[attr-defined]
+        dialog.bind("<Destroy>", lambda event: self._regrab(parent) if event.widget is dialog else None, add="+")
+        return dialog
+
     def _show_repair_checklist(self, parent: tk.Toplevel, folder: Path, info, result) -> tk.Toplevel:
         window, frame = self._scrolling_dialog("Repair Saves & Logs")
         window.transient(parent)
@@ -3872,6 +3956,12 @@ class VF1PatcherGUI:
             tick = ttk.Checkbutton(line, text=row.text, variable=var)
             tick.pack(side="left")
             shown_rows.append((row.id, tick))
+            if row.id == "tree_last_names":
+                # Choose... (the Virtual Villagers patcher's "Give villagers last names" row): the Last Names
+                # window at this family, to choose each one's last name -- there even when nobody lacks one.
+                choose_names = lambda: self._repair_last_names(window, folder, info)  # noqa: E731
+                ttk.Button(line, text="Choose…", command=choose_names).pack(side="left", padx=(8, 0))
+                window._vf1_choose_names = choose_names  # type: ignore[attr-defined]
             if fix is None:
                 tick.state(["disabled"])
                 ttk.Label(frame, text=f"{row.label}: {row.note}", wraplength=620, justify="left",

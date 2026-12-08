@@ -362,6 +362,79 @@ static void LogLook(int who, int oldHead, int oldBody, const char *how);
 static void LogChangeLine(wchar_t *out, int cap, const wchar_t *format, long long before, long long now);
 static bool LogOn();
 
+// ---- Pets (All Three Pets at Once, vf1pets.dll; the owner, 2026-12-07: "in the cheats menu allow us to remove 1 or
+// all pets!!"). The pets are listed and emptied by that DLL (its loader is below); this window only asks first and
+// writes the Family History log. Without the DLL the rows are grayed out and say what they need.
+typedef int (__cdecl *PetsListFn)(int *slots, int *kinds, int cap);
+typedef int (__cdecl *PetsRemoveFn)(int slot);
+typedef int (__cdecl *PetsRemoveAllFn)();
+static PetsListFn PetsList;
+static PetsRemoveFn PetsRemove;
+static PetsRemoveAllFn PetsRemoveAll;
+enum { ID_PET_LIST = 140, ID_PET_REMOVE, ID_PET_REMOVE_ALL, ID_PET_NOW };
+static const int kPetSlots = 30;
+
+static const wchar_t *PetName(int kind) {        // the store's own names: Pet Cat, Pet Dog, Pet Turtle (translated)
+    return kind == 0 ? TR(L"Cat") : kind == 1 ? TR(L"Dog") : kind == 2 ? TR(L"Turtle") : TR(L"Pet");
+}
+static const wchar_t *PetLogName(int kind) {
+    return kind == 0 ? LOG_EN(L"Cat") : kind == 1 ? LOG_EN(L"Dog") : kind == 2 ? LOG_EN(L"Turtle") : LOG_EN(L"Pet");
+}
+
+static void FillPets(HWND dlg) {
+    HWND list = GetDlgItem(dlg, ID_PET_LIST);
+    SendMessageW(list, CB_RESETCONTENT, 0, 0);
+    int slots[kPetSlots], kinds[kPetSlots];
+    int n = PetsList ? PetsList(slots, kinds, kPetSlots) : 0;
+    if (n > kPetSlots) n = kPetSlots;
+    for (int i = 0; i < n; ++i) {
+        int row = (int)SendMessageW(list, CB_ADDSTRING, 0, (LPARAM)PetName(kinds[i]));
+        if (row >= 0) SendMessageW(list, CB_SETITEMDATA, row, (LPARAM)(slots[i] * 16 + (kinds[i] & 15)));
+    }
+    if (n > 0) SendMessageW(list, CB_SETCURSEL, 0, 0);
+    wchar_t s[96];
+    if (!PetsList) wcscpy_s(s, 96, TR(L"Pets: needs the All Three Pets at Once patch"));
+    else swprintf(s, 96, TR(L"Pets now: %d"), n);
+    SetDlgItemTextW(dlg, ID_PET_NOW, s);
+    EnableWindow(list, n > 0);
+    EnableWindow(GetDlgItem(dlg, ID_PET_REMOVE), n > 0);
+    EnableWindow(GetDlgItem(dlg, ID_PET_REMOVE_ALL), n > 0);
+}
+
+// Remove This Pet (one, the one picked) or Remove All Pets: asks first (No is the default), then the Family History
+// log's "Cheat" record names each pet removed.
+static void RemovePets(HWND dlg, bool all) {
+    if (!PetsList || !PetsRemove || !PetsRemoveAll) return;
+    wchar_t lines[400];
+    lines[0] = 0;
+    if (all) {
+        if (!ConfirmRisky(dlg, TR(L"Remove all of the family's pets? They can't be brought back, but you can buy new ones in the store.")))
+            return;
+        int slots[kPetSlots], kinds[kPetSlots];
+        int n = PetsList(slots, kinds, kPetSlots);
+        if (n > kPetSlots) n = kPetSlots;
+        PetsRemoveAll();
+        for (int i = 0; i < n; ++i) {
+            wchar_t line[64];
+            swprintf(line, 64, LOG_EN(L"Removed: %ls\n"), PetLogName(kinds[i]));
+            wcscat_s(lines, 400, line);
+        }
+    } else {
+        HWND list = GetDlgItem(dlg, ID_PET_LIST);
+        int row = (int)SendMessageW(list, CB_GETCURSEL, 0, 0);
+        if (row < 0) return;
+        int data = (int)SendMessageW(list, CB_GETITEMDATA, row, 0);
+        int slot = data / 16, kind = data % 16;
+        wchar_t q[200];
+        swprintf(q, 200, TR(L"Remove the %ls? It can't be brought back, but you can buy a new one in the store."),
+                 PetName(kind));
+        if (!ConfirmRisky(dlg, q)) return;
+        if (PetsRemove(slot)) swprintf(lines, 400, LOG_EN(L"Removed: %ls\n"), PetLogName(kind));
+    }
+    FillPets(dlg);
+    LogCheat(-1, LOG_EN(L"Pet Cheats"), lines);
+}
+
 // ---- settings.ini beside this DLL (the game does not save these)
 static wchar_t SettingsPath[MAX_PATH];
 
@@ -403,9 +476,15 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
     case WM_INITDIALOG:
         RefreshCheats(dlg);
+        FillPets(dlg);
         return TRUE;
     case WM_COMMAND: {
         int id = LOWORD(wp);
+        if (id == ID_PET_REMOVE || id == ID_PET_REMOVE_ALL) {
+            if (HIWORD(wp) == BN_CLICKED) RemovePets(dlg, id == ID_PET_REMOVE_ALL);
+            return TRUE;
+        }
+        if (id == ID_PET_LIST) return TRUE;
         long long moneyBefore = (long long)CurrentMoney(), foodBefore = *Food;
         double rateBefore = gInterestPercent;
         float add = id == ID_ADD100 ? 100.f : id == ID_ADD10K ? 10000.f : 0.f;
@@ -478,7 +557,7 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
 
 static Template &CheatsTemplate() {
     static Template t;
-    t.Begin(TR_N(L"Cheat Upgrades"), 260, 200);
+    t.Begin(TR_N(L"Cheat Upgrades"), 260, 256);
     t.Item(STATIC, SS_LEFT, 10, 8, 240, 12, ID_MONEY_NOW, L"");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 26, 56, 16, ID_MONEY0, TR_N(L"No Money"));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 70, 26, 56, 16, ID_ADD100, L"+ 100");
@@ -498,7 +577,11 @@ static Template &CheatsTemplate() {
     t.Item(STATIC, SS_LEFT, 10, 146, 80, 12, -1, TR_N(L"Set food to"));
     t.Item(EDIT, ES_LEFT | ES_AUTOHSCROLL | ES_NUMBER | WS_BORDER | WS_TABSTOP, 92, 144, 75, 14, ID_FOOD_EDIT, L"");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 174, 143, 75, 16, ID_FOOD_SET, TR_N(L"Set"));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 174, 176, 75, 16, IDOK, TR_N(L"Close"));
+    t.Item(STATIC, SS_LEFT, 10, 172, 240, 12, ID_PET_NOW, L"");
+    t.Item(COMBOBOX, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 10, 188, 72, 14, ID_PET_LIST, L"");
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 88, 187, 78, 16, ID_PET_REMOVE, TR_N(L"Remove This Pet"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 171, 187, 78, 16, ID_PET_REMOVE_ALL, TR_N(L"Remove All Pets"));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 174, 232, 75, 16, IDOK, TR_N(L"Close"));
     return t;
 }
 static void ShowCheats(HWND owner) { DialogBoxIndirectParamW(Module, CheatsTemplate().Get(), owner, CheatsProc, 0); }
@@ -1180,6 +1263,70 @@ static void InstallPetTurtleOfferFix() {
     if (BytesAre(0x4495D6, stock, sizeof stock))
         WriteCode(0x4495DC, &turtle, 1);
 }
+// FIX: A NEW PET SILENTLY REPLACES EVERY PET OF A SAVE THAT HOLDS MORE THAN ONE.
+// The game's pet manager (0x513CC0) saves 30 pets, and All Three Pets at Once (vf1pets.dll) fills up to three of
+// them. With that patch off, the original drop of a Pet Cat, Pet Dog or Pet Turtle (the drop handler 0x443DB4) asks
+// "Replace your current pet?" (string 16, the question 0x41D1F0) only when pet 0 is there (PetExists(0), 0x443DBA),
+// and then empties ALL thirty (CPetManager::Reset 0x434260) before the new pet: with pet 0 gone and others left, they
+// all vanished without a word. Now any pet asks first: one pet asks the game's own question as before (it is exactly
+// what happens); two or more ask in a Yes / No window (No the default) that says every one of them will go. No keeps
+// them all, as the game's own No. Installed only while vf1pets.dll is not (it handles the drop itself, one kind at a
+// time); a 1-pet family in pet 0 sees the original game exactly.
+static const unsigned kPetManager = 0x513CC0, kPetFirst = 0x2BE4, kPetBytes = 0x2BD8;
+static const int kPetPlaces = 30;
+static int StockPets(int *kinds, int cap) {
+    int n = 0;
+    for (int s = 0; s < kPetPlaces; ++s) {
+        const unsigned char *pet = (const unsigned char *)(kPetManager + kPetFirst + (unsigned)s * kPetBytes);
+        if (!pet[0x1BE4]) continue;
+        if (n < cap) kinds[n] = *(const int *)(pet + 0x1BE0);
+        ++n;
+    }
+    return n;
+}
+// Replaces PetExists(0) (thiscall, ret 4): is there any pet at all?
+static char __fastcall GuardAnyPet(void *, void *, int) {
+    int kinds[1];
+    return StockPets(kinds, 0) > 0 ? 1 : 0;
+}
+typedef int (__cdecl *QuestionFn)(void *owner, int text, int a, int b);
+// Replaces the drop's question (cdecl): 0 goes on (empties every pet, then the new one), anything else keeps them.
+static int __cdecl GuardReplaceQuestion(void *owner, int text, int a, int b) {
+    int kinds[kPetPlaces];
+    int n = StockPets(kinds, kPetPlaces);
+    if (n > kPetPlaces) n = kPetPlaces;
+    if (n <= 1) return ((QuestionFn)0x41D1F0)(owner, text, a, b);   // one pet: the game's own question
+    wchar_t names[160];
+    names[0] = 0;
+    for (int i = 0; i < n; ++i) {
+        if (i && i == n - 1) {
+            wcscat_s(names, 160, L" ");
+            wcscat_s(names, 160, TR(L"and"));
+            wcscat_s(names, 160, L" ");
+        } else if (i) {
+            wcscat_s(names, 160, L", ");
+        }
+        wcscat_s(names, 160, PetName(kinds[i]));
+    }
+    wchar_t q[400];
+    swprintf(q, 400, TR(L"Your family has %d pets (%ls). A new pet replaces ALL of them: every one of these %d pets "
+                        L"will be gone. (All Three Pets at Once keeps them.)\n\nReplace all %d pets with the new one?"),
+             n, names, n, n);
+    LeaveFullscreen windowed;
+    return ConfirmRisky(GameWindow(), q) ? 0 : 1;
+}
+static bool RedirectCall(unsigned site, unsigned stock, void *to);   // details_names.inc
+static bool InstallPetReplaceGuard() {
+    static const unsigned char drop[] = { 0x53, 0xB9, 0xC0, 0x3C, 0x51, 0x00 };   // push ebx (0); mov ecx, PetManager
+    static const unsigned char ask[] = { 0x6A, 0x01, 0x53, 0x6A, 0x10, 0x57 };    // push 1; push ebx; push 16; push edi
+    if (!BytesAre(0x443DB4, drop, sizeof drop) || !BytesAre(0x443DC3, ask, sizeof ask)) return false;
+    unsigned char before[5];
+    for (int i = 0; i < 5; ++i) before[i] = ((const unsigned char *)0x443DBA)[i];
+    if (!RedirectCall(0x443DBA, 0x434720, (void *)&GuardAnyPet)) return false;
+    if (RedirectCall(0x443DC9, 0x41D1F0, (void *)&GuardReplaceQuestion)) return true;
+    WriteCode(0x443DBA, before, 5);                                   // both, or neither
+    return false;
+}
 // FIX: "DRAG {HIM/HER} TO THE COMPUTER TO READ MESSAGE!" IS SHOWN WITH ITS PLACEHOLDER.
 // Clicking the computer with nobody under the mouse (the house's mouse-down, 0x4470BC: the computer, object 0x20,
 // under the click) shows the hint eString_DropPeepForEmail (id 0x3CD) through the hint line's setter 0x44E8C0
@@ -1425,6 +1572,26 @@ static void LoadKidsCompanion() {
     if (!startup || !startup()) return;   // not installed: the game keeps its own six-child limit
     KidsChildren = (KidsIntFn)GetProcAddress(kids, "VF1Kids_Children");
     KidsLimit = (KidsIntFn)GetProcAddress(kids, "VF1Kids_Limit");
+}
+
+// All Three Pets at Once (setting AllThreePets): vf1pets.dll, beside this one. Its List / Remove / RemoveAll are kept
+// only when it installed, so the Cheat Upgrades window's pet rows work only then (FillPets grays them out otherwise).
+static void LoadPetsCompanion() {
+    wchar_t path[MAX_PATH];
+    InitSettingsPath();
+    wcscpy_s(path, MAX_PATH, SettingsPath);
+    wchar_t *slash = wcsrchr(path, L'\\');
+    if (!slash) return;
+    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"vf1pets.dll");
+    HMODULE pets = LoadLibraryW(path);
+    if (!pets) return;
+    typedef int (__cdecl *StartupFn)();
+    StartupFn startup = (StartupFn)GetProcAddress(pets, "VF1Pets_Startup");
+    if (!startup || !startup()) return;   // not installed: the game's own one pet
+    PetsList = (PetsListFn)GetProcAddress(pets, "VF1Pets_List");
+    PetsRemove = (PetsRemoveFn)GetProcAddress(pets, "VF1Pets_Remove");
+    PetsRemoveAll = (PetsRemoveAllFn)GetProcAddress(pets, "VF1Pets_RemoveAll");
+    if (!PetsList || !PetsRemove || !PetsRemoveAll) PetsList = 0, PetsRemove = 0, PetsRemoveAll = 0;
 }
 
 // ---------------------------------------------------------------- Family History log
@@ -1857,6 +2024,12 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
     }
     if (SettingOn(L"AllChildrenCollectTogether", false))   // pickups.inc
         InstallCollectTogether();
+    if (SettingOn(L"AllThreePets", false))   // after the pet turtle fix: it replaces the store checks that fix touches
+        LoadPetsCompanion();
+    // Fix Vanilla Game Bugs: a new pet never empties a save's pets without asking. Not with vf1pets.dll installed (it
+    // owns the same two calls and replaces one kind only).
+    if (SettingOn(L"FixVanillaGameBugs", true) && !PetsList)
+        InstallPetReplaceGuard();
     // Big Game Window (1024x768): vf1bigwindow.dll opens the game's window at 1024x768 and gives it back that size
     // after full screen, with Sharp Full Screen Picture on or off. After vf1fsmouse.dll: it installs nothing unless
     // that mouse fix is installed (the mouse would be off in a window bigger than the game's 800x600 picture).

@@ -193,7 +193,10 @@ def read(data: bytes) -> TonesFile | None:
         e = data[HEADER + i * ENTRY:HEADER + (i + 1) * ENTRY]
         slot, sex = struct.unpack_from("<ii", e, 0)
         name = e[8:34]
-        tone, birth = e[34], e[35]
+        # the birth byte's top bits: an unborn twin's or triplet's Twins and triplets outcome (1..3), for its Birth record
+        tone, birth, twins = e[34], e[35] & 0x0F, e[35] >> 4
+        if twins > 3:
+            return None
         head, body, g0, g1, p0, p1, person = struct.unpack_from("<iiiiiiI", e, 36)
         if not (-1 <= slot < HOUSEHOLD) or sex not in (0, 1) or name[25] != 0:
             return None

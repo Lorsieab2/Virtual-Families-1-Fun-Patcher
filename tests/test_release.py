@@ -219,3 +219,40 @@ def test_no_shipped_file_names_a_folder_on_the_developers_pc(bundle):
     hits = [f"{p.relative_to(folder.parent)}: {m.group(0)!r}" for p in sorted(folder.parent.rglob("*")) if p.is_file()
             for m in outside.finditer(p.read_bytes())]
     assert not hits, hits
+
+
+# All Three Pets at Once (PR #198, the VF chat): its companion DLL ships, the build stops without it, and every DLL
+# a manifest row installs has a native\build*.bat that makes it.
+def test_the_pets_dll_ships_in_the_payload(bundle):
+    folder, names = bundle
+    assert f"{TOP}/{FILES}/payload/vf1pets.dll" in names
+    manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["payload"]["vf1pets.dll"]["size"] == (folder / "payload" / "vf1pets.dll").stat().st_size
+
+
+def test_the_build_stops_when_the_pets_dll_is_missing(tmp_path, monkeypatch):
+    dll = tmp_path / "vf1fun.dll"
+    dll.write_bytes(b"MZ stand-in")
+    payload = tmp_path / "payload"
+    for setting in package_release.load_manifest()["settings"]:
+        for row in setting.get("files", []):
+            if row["source"] == "vf1pets.dll":
+                continue
+            (payload / row["source"]).parent.mkdir(parents=True, exist_ok=True)
+            (payload / row["source"]).write_bytes(b"stand-in")
+    real = Path.is_file
+    built = ROOT / "build" / "vf1pets.dll"                  # a developer's own build must not hide the gap
+    monkeypatch.setattr(Path, "is_file", lambda p: False if p == built else real(p))
+    with pytest.raises(SystemExit, match="vf1pets.dll"):
+        package_release.build(VERSION, dll, tmp_path / "zip", payload)
+
+
+def test_every_installed_dll_has_a_build_script():
+    scripts = {p.name: p.read_text(encoding="utf-8", errors="replace") for p in (ROOT / "native").glob("build*.bat")}
+    assert "build_pets.bat" in scripts
+    for setting in package_release.load_manifest()["settings"]:
+        for row in setting.get("files", []):
+            if row["source"].lower().endswith(".dll") and "/" not in row["source"]:
+                stem = row["source"][:-4]
+                assert any(f'\\{stem}.dll"' in s or f"set OUT={stem}\n" in s.replace("\r\n", "\n")
+                           for s in scripts.values()), row["source"]

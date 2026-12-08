@@ -6,7 +6,7 @@
       "guide": [
         "Fixes bugs of the original game.",
         "A brand-new family is kept even if the game is closed without Quit (a crash, say). Power Failure now tells the truth about the food. A cheat-set age no longer counts as the Oldest Villager record.",
-        "A family with a dog is now offered the Pet Turtle (the game looked for a dog, not a turtle).",
+        "A family with a dog is now offered the Pet Turtle (the game looked for a dog, not a turtle). Buying a new pet never takes away the family's pets without asking first.",
         "Each outfit you buy keeps its own picture in the tray and puts on that outfit (the game used the last one bought for all of them).",
         "The Bank no longer closes the game for a family with almost no money ($0.42 or less) whose members earn no pay.",
         "A maximized or full screen game no longer freezes its picture after you alt-tab away and back. In full screen, or in a window bigger than the game, the mouse clicks exactly where the pointer is.",
@@ -22,6 +22,17 @@
         "The other children then run over and pick it up just for show: it already counts, even if they are interrupted.",
         "Only children under 14 who are at home take part. Messes such as socks and weeds are not shared.",
         "Each such drop is written to the Family History log.",
+        "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game."
+      ]
+    },
+    {
+      "ids": ["AllThreePets"],
+      "guide": [
+        "The family can have a cat, a dog and a turtle at the same time, like in Virtual Families 2.",
+        "The store offers each pet the family does not have yet. Dropping a pet the family already has asks before it replaces that one.",
+        "Pick a pet up: hold the mouse button on it and move the mouse. Let go and it lands on the nearest spot it can walk. A plain click still makes it react.",
+        "With Cheat Upgrades on, its Cheat Upgrades window can remove one pet (you pick which) or all of them, asking first.",
+        "Saves stay the original game's. A save with more than one pet still loads with this patch off, but buying a new pet then replaces all of them (Fix Vanilla Game Bugs asks first).",
         "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game."
       ]
     },
@@ -934,8 +945,10 @@
       "guide": [
         "In Skin Tones' Settings... window, used only while Skin Tones is ticked. No preference: a random tone, each of the eleven as likely.",
         "Pick a tone: 4 in 5 of the people the game makes at random (founders, newcomers, your family the first time) get it; the rest, one of the other ten.",
+        "Every adoption (the Adoption certificate, The Little Visitor, Adoption Services, Spawn outside child) and every marriage proposal gets a random tone at once; Try Again or Reject rolls a new one.",
         "Babies take their tone from their parents. Random inheritance: the Chance of random skin tone (1 to 100) is the share of babies who get any tone instead.",
-        "Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random inheritance on at 50.",
+        "Twins and triplets: three sliders (Same tone, Each inherits from the parents, Each random), 0 to 100 each. Each multiple birth picks one, at the chance shown beside it; all three at 0 means Same tone.",
+        "Default Patches: No preference, Random inheritance off, twins and triplets 100 / 0 / 0. Owner's Defaults: No preference, Random inheritance on at 50, twins and triplets 100 / 100 / 100.",
         "It is saved when you click Enable/Disable Patches, and works from the next time the game starts.",
         "The picture shows the ten tones on a woman and a man, made from your own game's pictures."
       ]

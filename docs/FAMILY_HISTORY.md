@@ -338,9 +338,9 @@ then returns false and nothing happens (VERIFIED-C; VERIFIED-E with the construc
 37, 38, 39, 42, 43 and 63 could not fire in the test house (their CanFire was false there); their titles are
 checked, not their run.
 
-The death behaviour's second removal (0x48E217..0x48E22D) is **not a family member** (VERIFIED-C): the dying
-villager's +0x1353C is the slot of a copy of them that 0x48B380, called at 0x48E1CA, makes for the death behaviour (it
-copies the whole 0x145FC-byte villager into a free slot and marks the copy present); the behaviour's end takes the
+The death behavior's second removal (0x48E217..0x48E22D) is **not a family member** (VERIFIED-C): the dying
+villager's +0x1353C is the slot of a copy of them that 0x48B380, called at 0x48E1CA, makes for the death behavior (it
+copies the whole 0x145FC-byte villager into a free slot and marks the copy present); the behavior's end takes the
 copy away again. Nothing is logged for it.
 
 ## UNCONFIRMED
@@ -354,4 +354,4 @@ copy away again. Nothing is logged for it.
 - Every record above written in the right slot folder in a running game, with the game's own words.
 - theGameState+0x1B188 holding the new slot when a brand-new family is adopted (the wipe uses it).
 - The start-up's loads of slots 1..5 backfilling each slot from its own save.
-- Windows file behaviour (a log held open by another program; long paths).
+- Windows file behavior (a log held open by another program; long paths).
