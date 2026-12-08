@@ -16,6 +16,11 @@ from a reader the patcher already has -- no offset of its own:
   family began        the save's Family Tree statistics' start stamp (real time)
   last played         the save's own time: when the game wrote it (real time, the header's clock)
   saved               the save file's own modified time (a backup keeps each file's time)
+  real hours played   the whole real hours from family began to last played (the save's statistics' start
+                      stamp to the save's own time): the Virtual Villagers patcher's Real Hours Played (the
+                      owner, 2026-09-29: real-world hours since the village was founded, time the game was closed
+                      included) as it stood when the save was written. Family Statistics has no such row, so it
+                      is read from the save. Shown only when both times are known.
   patcher logs        the files in the backup's "Virtual Families 1 Patcher\\Save <N>\\Logs" folder
   the backup          vf1_save_backup.list_backups: its date and time, label, files and size
 
@@ -64,6 +69,7 @@ class SlotDetails:
     began: float | None = None          # the family's start (real time)
     last_played: float | None = None    # when the game wrote the save (real time)
     saved: float | None = None          # the save file's own modified time
+    hours_played: int | None = None     # real hours from family began to last played (None: not shown)
     logs: dict[str, int] | None = None  # each patcher log folder and its file count
     notes: list[str] = field(default_factory=list)
 
@@ -160,6 +166,8 @@ def read_slot(folder: Path, slot: int, now: float | None = None) -> SlotDetails:
     epoch = save.header.epoch
     out.began = _plausible(epoch + save.stats.village_started, now) if save.stats.village_started else None
     out.last_played = _plausible(epoch + save.time.saved_at, now)
+    if out.began is not None and out.last_played is not None and out.last_played >= out.began:
+        out.hours_played = int(out.last_played - out.began) // 3600
     return out
 
 
@@ -253,6 +261,9 @@ def slot_lines(slot: SlotDetails) -> list[str]:
     lines.append(f"  Family began: {when(slot.began)} (real time)")
     lines.append(f"  Last played: {when(slot.last_played)} (the save's own time, when the game wrote it)")
     lines.append(f"  Last saved: {when(slot.saved)} (the save file's own time)")
+    if slot.hours_played is not None:
+        lines.append(f"  Real hours played: {slot.hours_played:,} (real time since the family began, to when "
+                     "the save was written)")
     logs = slot.logs or {}
     lines.append("  Patcher logs: " + (", ".join(f"{name} ({count:,} file{'s' if count != 1 else ''})"
                                                  for name, count in logs.items()) or "none"))

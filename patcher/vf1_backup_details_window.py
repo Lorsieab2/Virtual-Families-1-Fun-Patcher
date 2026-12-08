@@ -1,7 +1,8 @@
 """The Backups window (Details..., the owner, 2026-12-03): every backup of a save folder, newest first, and for the
 backup chosen what each family save in it holds (patcher/vf1_backup_details.py).  Ported from the Virtual Villagers
-Fun Patcher's Backups window (src/vv_backup_details_window.py).  Opened from Restore Saves (Details..., for the backup
-chosen there) and from Back Up Saves' results (Details..., for the backup just made).
+Fun Patcher's Backups window (src/vv_backup_details_window.py).  Opened from the Tools tab's Backups... link (as the
+Virtual Villagers patcher's Backups... button), from Restore Saves (Details..., for the backup chosen there) and from
+Back Up Saves' results (Details..., for the backup just made).
 
 It only reads: no save, backup, log or setting is written, so it may be open while the game runs.  The window is
 resizable; the picker and buttons keep their height and the list and the details scroll on their own, so nothing is
@@ -23,9 +24,9 @@ WIDTH, HEIGHT = 900, 640
 MIN_WIDTH, MIN_HEIGHT = 600, 460
 INTRO = ("Every backup of the save folder, newest first (Back Up Saves' and the ones each tool makes first, such as "
          "\"(before restore)\" and \"(before rename)\"). Choose one to see, for each family save in it, the family's "
-         "name, its family members, generation, money, food, game speed, the patcher logs kept with it, and when it "
-         "was last played and last saved. A value that cannot be read says \"unknown\". This window only reads: "
-         "nothing is changed.")
+         "name, its family members, generation, money, food, game speed, the patcher logs kept with it, when it "
+         "was last played and last saved, and the real hours played. A value that cannot be read says \"unknown\". "
+         "This window only reads: nothing is changed.")
 
 
 def show_backup_details(parent, folders: list[Path], save_folder: Path | None = None,

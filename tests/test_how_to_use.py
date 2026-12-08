@@ -25,7 +25,7 @@ CONTROLS = {
     "getting_started", "game_folder", "patch_manifest", "output_location", "backup_folder", "load_manifest",
     "select_all", "default_patches", "owners_defaults", "deselect_all", "enable_main", "enable_optional",
     "patch_selection_settings", "patch_search", "dry_run", "enable_disable",
-    "restore_backup", "check_for_updates", "back_up_saves", "restore_saves",
+    "restore_backup", "check_for_updates", "back_up_saves", "restore_saves", "backups",
     "rename_family", "copy_player_slot", "game_speed", "game_mechanics", "family_tree", "picture_maker",
     "game_text", "unicode_font", "translations", "revive_backfill", "last_names", "skin_tone_preference", "how_to_use",
     "difficulty_presets",

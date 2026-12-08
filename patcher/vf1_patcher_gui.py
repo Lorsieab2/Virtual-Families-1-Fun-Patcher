@@ -45,6 +45,7 @@ import vf1_picture_image as pi  # noqa: E402
 import vf1_sliders as sliders  # noqa: E402
 import vf1_custom_events as custom_events  # noqa: E402
 import vf1_more_events as more_events  # noqa: E402
+from vf1_scrollbars import scrolled_listbox  # noqa: E402
 from vf1_tree_editor_tools import scrollable_frame  # noqa: E402
 
 APP_DISPLAY_NAME = "Virtual Families 1 Fun Patcher"
@@ -2750,8 +2751,8 @@ class VF1PatcherGUI:
         window.geometry("820x520")
         window.columnconfigure(1, weight=1)
         window.rowconfigure(0, weight=1)
-        topics = tk.Listbox(window, width=30, exportselection=False)
-        topics.grid(row=0, column=0, sticky="ns", padx=(12, 6), pady=12)
+        topics_box, topics = scrolled_listbox(window, width=30, exportselection=False)
+        topics_box.grid(row=0, column=0, sticky="ns", padx=(12, 6), pady=12)
         entries = [(how_to_use.section(key), key, how_to_use.control_title(key)) for key in how_to_use.keys()]
         entries += [("Patches", key, title) for key, title in sorted(self._help_titles.items(), key=lambda kv: kv[1])
                     if key.startswith("patch:")]
@@ -2935,11 +2936,13 @@ class VF1PatcherGUI:
         # The Virtual Families 2 patcher's Skin Tones... link, in the same place: beside Translations.
         self._link(language, "Skin Tones...", self.skin_tones).pack(side="left", padx=(18, 0))
         self._help_button(language, "skin_tones_window").pack(side="left", padx=(3, 0))
-        # The Virtual Villagers patcher's Check Saves & Logs... and Repair Saves & Logs... links, on a row of their own
-        # (the save tools' row is full).
+        # The Virtual Villagers patcher's Backups..., Check Saves & Logs... and Repair Saves & Logs..., in its order, on
+        # a row of their own (the save tools' row is full).
         checks = ttk.Frame(box)
         checks.grid(row=4, column=0, sticky="w", pady=(6, 0))
-        self._link(checks, "Check Saves & Logs...", self.check_saves_and_logs).pack(side="left")
+        self._link(checks, "Backups...", self.backups).pack(side="left")
+        self._help_button(checks, "backups").pack(side="left", padx=(3, 0))
+        self._link(checks, "Check Saves & Logs...", self.check_saves_and_logs).pack(side="left", padx=(18, 0))
         self._help_button(checks, "check_logs").pack(side="left", padx=(3, 0))
         self._link(checks, "Repair Saves & Logs...", self.repair_saves_and_logs).pack(side="left", padx=(18, 0))
         self._help_button(checks, "repair_logs").pack(side="left", padx=(3, 0))
@@ -3185,6 +3188,13 @@ class VF1PatcherGUI:
         import vf1_backup_details_window
         return vf1_backup_details_window.show_backup_details(parent, self._save_folders()[1], folder, backup)
 
+    def backups(self) -> tk.Toplevel | None:
+        """Backups... (the Tools tab; the Virtual Villagers patcher's Backups... button,
+        vv_backup_details_window.show_backup_details(app, None)): every backup of the save folders found, at the first
+        folder and its newest backup.  Read-only."""
+        import vf1_backup_details_window
+        return vf1_backup_details_window.show_backup_details(self.root, self._save_folders()[1])
+
     def _open_folder(self, path: Path) -> None:
         """Open a folder (a file's own folder) in Explorer, or say it is not there."""
         target = Path(path).expanduser()
@@ -3225,8 +3235,8 @@ class VF1PatcherGUI:
                   "undone."),
             wraplength=700, justify="left",
         ).pack(anchor="w", pady=(4, 8))
-        listbox = tk.Listbox(frame, width=110, height=12, exportselection=False)
-        listbox.pack(fill="both", expand=True)
+        backups_box, listbox = scrolled_listbox(frame, width=110, height=12, exportselection=False)
+        backups_box.pack(fill="both", expand=True)
         details = ttk.Label(frame, text="", wraplength=700, justify="left")
         details.pack(anchor="w", pady=(6, 0))
         scope = tk.StringVar(value="whole")
@@ -3437,8 +3447,8 @@ class VF1PatcherGUI:
                                   state="readonly", width=48)
         folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
         ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
-        slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
-        slot_list.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        slot_box, slot_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
+        slot_box.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
         ttk.Label(frame, text="New name:").grid(row=3, column=0, sticky="w", pady=(8, 0))
         name_entry = ttk.Entry(frame, textvariable=name_var, width=36)
         name_entry.grid(row=3, column=1, sticky="w", pady=(8, 0))
@@ -3605,8 +3615,8 @@ class VF1PatcherGUI:
                                   state="readonly", width=48)
         folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
         ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
-        slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
-        slot_list.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        slot_box, slot_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
+        slot_box.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
         ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=560, justify="left").grid(
             row=3, column=0, columnspan=3, sticky="w", pady=(4, 0))
         buttons = ttk.Frame(frame)
@@ -4711,12 +4721,12 @@ class VF1PatcherGUI:
             ttk.Radiobutton(modes, text=words, value=value, variable=mode_var).pack(anchor="w")
         from_label = ttk.Label(frame, text="Copy family:")
         from_label.grid(row=3, column=0, sticky="nw", pady=(4, 0))
-        source_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
-        source_list.grid(row=3, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        source_box, source_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
+        source_box.grid(row=3, column=1, columnspan=2, sticky="we", pady=(4, 2))
         to_label = ttk.Label(frame, text="Into slot:")
         to_label.grid(row=4, column=0, sticky="nw", pady=(4, 0))
-        target_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
-        target_list.grid(row=4, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        target_box, target_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
+        target_box.grid(row=4, column=1, columnspan=2, sticky="we", pady=(4, 2))
         ttk.Label(frame, text="New name:").grid(row=5, column=0, sticky="w", pady=(8, 0))
         name_entry = ttk.Entry(frame, textvariable=name_var, width=36)
         name_entry.grid(row=5, column=1, sticky="w", pady=(8, 0))
@@ -5616,8 +5626,8 @@ class VF1PatcherGUI:
                                   state="readonly", width=48)
         folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
         ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
-        slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
-        slot_list.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        slot_box, slot_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
+        slot_box.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
         ttk.Label(frame, text="New speed:").grid(row=3, column=0, sticky="w", pady=(8, 0))
         targets = ttk.Frame(frame)
         targets.grid(row=3, column=1, columnspan=2, sticky="w", pady=(8, 0))
