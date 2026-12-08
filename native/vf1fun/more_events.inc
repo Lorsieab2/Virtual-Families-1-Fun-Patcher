@@ -797,8 +797,27 @@ static bool __fastcall MeNaturalEmail(void *events, void *, void *scene) {
 }
 
 // ---- Pick an Event (events.inc)
-static void MeLabel(int k, wchar_t *out, int cap) {
-    swprintf(out, cap, L"%ls: %ls", MeKind(k) == ME_EMAIL ? TR(L"Email Event") : TR(L"Popup Event"), Tr(MeTitle(k)));
+static void MeLabel(int k, wchar_t *out, int cap) {   // the title first, as EventLabel's (typing a letter jumps)
+    swprintf(out, cap, L"%ls  (%ls)", Tr(MeTitle(k)), MeKind(k) == ME_EMAIL ? TR(L"Email Event") : TR(L"Popup Event"));
+}
+
+static bool MeIsEmailPick(int k) { return MeKind(k) == ME_EMAIL; }
+
+// Pick an Event's description of event k: its first page's words, the names as "someone" and the family's (no one is
+// picked yet); a mixer's words are put together only when it happens.
+static void MeDescribe(int k, wchar_t *out, int cap) {
+    out[0] = 0;
+    if (MeIsMixer(k)) {
+        wcsncpy_s(out, cap, TR(L"Its words are put together from the owner's lines each time it happens."), _TRUNCATE);
+        return;
+    }
+    if (k < 0 || k >= ME_COUNT || !gMoreEvents[k].page || !gMoreEvents[k].page->text) return;
+    bool was = gCeMore;
+    gCeMore = true;                                        // its own names ({family}, {he}...) and line breaks
+    wchar_t *words = CeWithName(Tr(gMoreEvents[k].page->text), -1);
+    gCeMore = was;
+    if (words) wcsncpy_s(out, cap, words, _TRUNCATE);
+    free(words);
 }
 
 static void MeGiveBack(int cost) {

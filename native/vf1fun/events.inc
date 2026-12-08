@@ -54,8 +54,9 @@ static void EventTitlesRead() {
     }
 }
 
-// "Popup Event: The Earthquake", "Email Event: Subject: Tax Audit"; a title that an earlier event already has gets
-// " (2)" (the game has two Electric Bill Corrections, two Tax Audits, two Little Visitors...). The titles as
+// "The Earthquake  (Popup Event)", "Subject: Tax Audit  (Email Event)": the title first, so typing a letter in the
+// list jumps to the events that start with it (the list box's own way); a title that an earlier event already has
+// gets " (2)" (the game has two Electric Bill Corrections, two Tax Audits, two Little Visitors...). The titles as
 // EventTitlesRead read them last.
 static void EventLabel(int index, wchar_t *out, int cap) {
     void *event = IslandEventList[index];
@@ -71,10 +72,10 @@ static void EventLabel(int index, wchar_t *out, int cap) {
     }
     wchar_t number[16] = L"";
     if (same > 1) swprintf(number, 16, L" (%d)", same);
-    swprintf(out, cap, L"%s: %s%s", EventIsEmail(event) ? TR(L"Email Event") : TR(L"Popup Event"), title, number);
+    swprintf(out, cap, L"%s%s  (%s)", title, number, EventIsEmail(event) ? TR(L"Email Event") : TR(L"Popup Event"));
 }
 
-enum { ID_PE_LIST = 760, ID_PE_GO, ID_PE_NOTE };
+enum { ID_PE_LIST = 760, ID_PE_GO, ID_PE_NOTE, ID_PE_DESC };
 
 // More Events (more_events.inc): listed after the game's 71, as list data ME_PICK_BASE + k.
 static bool gMoreEventsOn;
@@ -82,9 +83,53 @@ static int MoreEventCount();
 static bool MeListed(int k);
 static void MeLabel(int k, wchar_t *out, int cap);
 static void MePlayPicked(int k, void *scene);
+static bool MeIsEmailPick(int k);
+static void MeDescribe(int k, wchar_t *out, int cap);
 static bool EvMailQueue(int kind, int index, int cost);   // event_mail.inc: an e-mail waiting on the computer
 enum { EV_MAIL_GAME = 1, EV_MAIL_MORE = 2 };
 static const int kPickMoreBase = 1000;   // more_events.inc ME_PICK_BASE
+
+// The Virtual Villagers patcher's Pick Island Event (VVFP-ref origin/main native/vvfp_story_upgrades/
+// vvfp_story_upgrades.rc, dialog 301): the list on the left, the picked entry described on the right (what it is,
+// where it shows, its price; a More Events event's first words), Pick This Event and Cancel.
+static void PickEventDescribe(HWND dlg) {
+    HWND list = GetDlgItem(dlg, ID_PE_LIST);
+    int row = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
+    int index = row < 0 ? -1 : (int)SendMessageW(list, LB_GETITEMDATA, row, 0);
+    bool more = index >= kPickMoreBase && index - kPickMoreBase < MoreEventCount();
+    static wchar_t text[8192];
+    text[0] = 0;
+    if (more || (index >= 1 && index <= kIslandEventCount && IslandEventList[index])) {
+        wchar_t line[600];
+        if (more) MeLabel(index - kPickMoreBase, line, 600);
+        else EventLabel(index, line, 600);
+        wcsncat_s(text, 8192, line, _TRUNCATE);
+        wcsncat_s(text, 8192, L"\r\n\r\n", _TRUNCATE);
+        bool email = more ? MeIsEmailPick(index - kPickMoreBase) : EventIsEmail(IslandEventList[index]);
+        wcsncat_s(text, 8192,
+                  email ? TR(L"Where: an Email Event arrives on the family computer. Drop a family member on it to "
+                             L"read it.")
+                        : TR(L"Where: it pops up in the game's own Random Event popup as soon as the Upgrades menu is "
+                             L"closed."),
+                  _TRUNCATE);
+        wcsncat_s(text, 8192, L"\r\n", _TRUNCATE);
+        swprintf(line, 600, TR(L"Price: $%d. If it can't happen now, nothing happens and your money is given back."),
+                 PickAnEventCost());
+        wcsncat_s(text, 8192, line, _TRUNCATE);
+        wcsncat_s(text, 8192, L"\r\n\r\n", _TRUNCATE);
+        if (more) {
+            wcsncat_s(text, 8192, TR(L"From More Events."), _TRUNCATE);
+            wcsncat_s(text, 8192, L"\r\n\r\n", _TRUNCATE);
+            static wchar_t words[4096];
+            MeDescribe(index - kPickMoreBase, words, 4096);
+            wcsncat_s(text, 8192, words, _TRUNCATE);
+        } else {
+            wcsncat_s(text, 8192, TR(L"One of the game's own Random Events: its words, answers and effects are the "
+                                     L"game's own."), _TRUNCATE);
+        }
+    }
+    SetDlgItemTextW(dlg, ID_PE_DESC, text);   // nothing picked: Pick This Event does nothing (its own check)
+}
 
 static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
@@ -116,10 +161,13 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         wcscat_s(s, 600, L" ");
         wcscat_s(s, 600, TR(L"An Email Event arrives on the computer: drop a family member on it to read it."));
         SetDlgItemTextW(dlg, ID_PE_NOTE, s);
+        PickEventDescribe(dlg);
         return TRUE;
     }
     case WM_COMMAND:
-        if (LOWORD(wp) == ID_PE_GO || (LOWORD(wp) == ID_PE_LIST && HIWORD(wp) == LBN_DBLCLK)) {
+        if (LOWORD(wp) == ID_PE_LIST && HIWORD(wp) == LBN_SELCHANGE) {
+            PickEventDescribe(dlg);
+        } else if (LOWORD(wp) == ID_PE_GO || (LOWORD(wp) == ID_PE_LIST && HIWORD(wp) == LBN_DBLCLK)) {
             HWND list = GetDlgItem(dlg, ID_PE_LIST);
             int row = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
             if (row < 0) break;
@@ -140,22 +188,25 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                 break;
             gPickPending = index;
             EndDialog(dlg, 1);   // the Upgrades menu closes too: the event shows the game's own dialog
-        } else if (LOWORD(wp) == IDOK || LOWORD(wp) == IDCANCEL) {
-            EndDialog(dlg, 0);
+        } else if (LOWORD(wp) == IDCANCEL) {
+            EndDialog(dlg, 0);   // Cancel, Esc: nothing picked, nothing charged
         }
         return TRUE;
-    case WM_CLOSE: EndDialog(dlg, 0); return TRUE;
+    case WM_CLOSE: EndDialog(dlg, 0); return TRUE;   // the X: the same as Cancel
     }
     return FALSE;
 }
 
 static Template &PickEventTemplate() {
     static Template t;
-    t.Begin(TR_N(L"Pick an Event"), 300, 246);
-    t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 10, 10, 280, 150, ID_PE_LIST, L"");
-    t.Item(STATIC, SS_LEFT, 10, 164, 280, 56, ID_PE_NOTE, L"");
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 10, 224, 90, 16, ID_PE_GO, TR_N(L"Pick This Event"));
-    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 215, 224, 75, 16, IDOK, TR_N(L"Close"));
+    const DWORD box = ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP;
+    t.Begin(TR_N(L"Pick an Event"), 440, 262);
+    t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 8, 8, 206,
+           196, ID_PE_LIST, L"");
+    t.Item(EDIT, box, 220, 8, 212, 196, ID_PE_DESC, L"");
+    t.Item(STATIC, SS_LEFT, 8, 208, 424, 26, ID_PE_NOTE, L"");
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 282, 240, 86, 16, ID_PE_GO, TR_N(L"Pick This Event"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 372, 240, 60, 16, IDCANCEL, TR_N(L"Cancel"));
     return t;
 }
 
