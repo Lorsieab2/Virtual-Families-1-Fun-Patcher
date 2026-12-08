@@ -764,9 +764,10 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
 def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], book, seen: dict[str, set],
                 everyone: bool = False) -> None:
     """The file changes of giving ``renames`` (key -> new stored name; ``out.renamed``: key -> new whole name): the
-    save and its older copies, the sidecars, the Family History log and the Last Names file. With ``everyone`` (the
-    whole family tree, alive or dead), the dead and gone extra children, the Revive file's snapshots and the Family
-    Tree Maker's files too."""
+    save and its older copies, the sidecars (the Revive file's snapshots too: a living parent's name is in their dead
+    child's snapshot), the Family History log, the Family Tree Maker's tree and edits files (its memory holds the
+    living as well as the dead, so a living-only rename changes them too) and the Last Names file. With ``everyone``
+    (the whole family tree, alive or dead), the dead and gone extra children too."""
     def whole(stored: str) -> str:
         return book.full(slot, stored)
     saves: list[tuple[bytes, bytes]] = []
@@ -798,7 +799,7 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
 
     def revive(data: bytes, renames: dict, whole) -> bytes:
         return rename_revive_file(data, renames, whole_renames, whole)
-    for sub, fix in ((gen.CHILDREN_FOLDER, children), (gen.REVIVE_FOLDER, revive if everyone else None),
+    for sub, fix in ((gen.CHILDREN_FOLDER, children), (gen.REVIVE_FOLDER, revive),
                      (gen.SKIN_FOLDER, rename_skin_file)):
         for extra in GENERATIONS:
             path = folder / sub / f"{save_format.SAVE_PREFIX}{slot + extra}.ldw.dat"
@@ -840,26 +841,26 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
         updated = rename_log(text, whole_renames, whole, unique)
         if updated != text:
             out.changes.append(rename.FileChange(path, data, updated.encode("utf-8")))
-    if everyone:
-        # the Family Tree Maker's tree file (its memory of every member, and its edits) and its edits file
-        import vf1_tree_memory
-        main = None
-        own_save = rename.save_path(folder, slot)
-        for change in list(out.changes):
-            if change.path == own_save:
-                main = (vf1_tree_memory.family_id(save_format.parse_save(change.original)),
-                        vf1_tree_memory.family_id(save_format.parse_save(change.updated)))
-                # (the Original Looks / Gender Presentation files follow the renames above, for every rename)
-        tree = vf1_tree_memory.tree_file(folder, slot)
-        for path, edits_only in ((tree, False), (tree.parent / f"Virtual Families 1 Family Tree Edits - Save {slot}.json",
-                                                 True)):
-            try:
-                data = path.read_bytes()
-            except OSError:
-                continue
-            updated = rename_tree_file(data, whole_renames, edits_only, family=main)
-            if updated != data:
-                out.changes.append(rename.FileChange(path, data, updated))
+    # the Family Tree Maker's tree file (its memory of every member, living and dead, and its edits) and its edits
+    # file: for every rename, so the tree never disagrees with the save
+    import vf1_tree_memory
+    main = None
+    own_save = rename.save_path(folder, slot)
+    for change in list(out.changes):
+        if change.path == own_save:
+            main = (vf1_tree_memory.family_id(save_format.parse_save(change.original)),
+                    vf1_tree_memory.family_id(save_format.parse_save(change.updated)))
+            # (the Original Looks / Gender Presentation files follow the renames above, for every rename)
+    tree = vf1_tree_memory.tree_file(folder, slot)
+    for path, edits_only in ((tree, False), (tree.parent / f"Virtual Families 1 Family Tree Edits - Save {slot}.json",
+                                             True)):
+        try:
+            data = path.read_bytes()
+        except OSError:
+            continue
+        updated = rename_tree_file(data, whole_renames, edits_only, family=main)
+        if updated != data:
+            out.changes.append(rename.FileChange(path, data, updated))
     # the Last Names file: own rules follow the person; their new last names join the used ones (the family's own
     # name is known whole, whatever its words)
     rec = read(folder, slot)

@@ -129,6 +129,9 @@ names)", listed by Restore Saves):
 * every Family History file of the slot: each line that names the person with their head and body (and sex, when the
   line has one); the lines that name a person without looks ("Current spouse of ...", "Earlier spouse: ...",
   "Family members: ...") only when no one else in the save or the logs has that name;
+* the Family Tree Maker's tree and edits files (its memory of every member, living and dead, and the edits' keys) and
+  the Revive file's snapshots (a living parent's name in their dead child's snapshot), for every rename, so the
+  family tree never disagrees with the save;
 * the Last Names file: the person's own rule follows their new name, and the new last name joins the used ones.
 
 The Last Names file is written last, inside the same all-or-nothing: if it cannot be written, every file already

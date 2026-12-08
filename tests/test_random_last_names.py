@@ -232,6 +232,34 @@ def test_repair_then_the_check_finds_nothing_in_a_many_generation_family(tmp_pat
     assert again.renamed == {} and again.kept == len(tln.load(where, 1).people)
 
 
+def test_a_living_only_rename_updates_the_family_tree_makers_files(folder):
+    """The Last Names window's living-only rename (vf1_last_names.plan, not plan_everyone) changes the Family Tree
+    Maker's tree and edits files too: its memory holds the living as well as the dead, so they never disagree."""
+    import json
+    import vf1_genealogy as gen
+    import vf1_tree_memory as tm
+    from test_tree_last_names import NOW, Processes
+    path = tm.tree_file(folder, 1)
+    path.unlink()
+    gen.load_village(folder, slot=1, remember=True)            # the real memory: every member, living and dead
+    data = json.loads(path.read_text("utf-8"))
+    assert any(m["name"] == "Fay" for m in data["members"]["list"])
+    data["edits"] = {"entries": {"Fay|15|16": {"colour": "blue"}}}
+    path.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    edits = path.parent / "Virtual Families 1 Family Tree Edits - Save 1.json"
+    edits.write_text(json.dumps({"entries": {"Fay|15|16": {"x": 1}}}), encoding="utf-8")
+    ln.give_last_names(folder, 1, {("Fay", 15, 16, 1): "Fay Quinn"}, processes=Processes(), now=NOW)
+    after = json.loads(path.read_text("utf-8"))
+    names = [m["name"] for m in after["members"]["list"]]
+    assert "Fay Quinn" in names and "Fay" not in names
+    assert set(after["edits"]["entries"]) == {"Fay Quinn|15|16"}
+    assert set(json.loads(edits.read_text("utf-8"))["entries"]) == {"Fay Quinn|15|16"}
+    village = gen.load_village(folder, slot=1, remember=True)
+    assert not list(path.parent.glob("*earlier family*")), "still this family's tree"
+    assert "Fay Quinn" in {p.name for p in village.people.values()} and "Fay" not in {
+        p.name for p in village.people.values()}
+
+
 # ---------------------------------------------------------------------------------------------- the window
 from test_tools_tab import NoProcesses, app, documents, save, tk_root  # noqa: E402,F401
 
