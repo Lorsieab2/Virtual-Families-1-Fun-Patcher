@@ -824,8 +824,9 @@ IDENTITY_DONT_KNOW = "Don't know"
 def _identity_face(editor, master, p: gen.Person):
     """The face a family member's head shows (the game's own art), or None: as the Family Member Info tab draws it."""
     try:
-        sheet = ft.sheet_name(editor.game, p)
-        path = (getattr(editor, "present", None) or {}).get(sheet) if sheet else None
+        present = getattr(editor, "present", None) or {}
+        sheet = ft.sheet_name(editor.game, p, present)
+        path = present.get(sheet) if sheet else None
         row = ft.look_of(editor.edits, editor.village, p)[0]
         if path is None or row is None or row < 0:
             return None
@@ -922,7 +923,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # remembered for every new tree).
         self.opened_edits = json.dumps(edits.to_data())
         self.opened_from_file = ft.Edits.path(self.folder, game, slot).is_file()
-        self.present = ft.sheets_present(game, images)
+        self.present = ft.sheets_present(game, images, village, edits)     # with each member's skin tone
         self.library = game_libraries(app)
         self.selected: list[int] = []
         self.dirty = False                      # changes not saved yet (the owner's Yes / No / Cancel on closing)
@@ -3192,6 +3193,10 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         before = len(self.village.known())
         self.full_village = village
         self.village = village = self._shown_village(village)
+        present = ft.sheets_present(self.game, self.images, self.full_village, self.edits)   # skin tones read again
+        if present != self.present:
+            self.present = present
+            self.photos = {k: v for k, v in self.photos.items() if k == "backdrop"}     # the heads drawn again
         self.selected = []
         self._follow_looks()
         self.redraw()

@@ -255,8 +255,9 @@ class VillagerInfoTab:
     def _face(self, p: gen.Person):
         """The face the portrait shows, at ICON_ZOOM, or None (no sprite for them)."""
         ed = self.editor
-        sheet = ft.sheet_name(ed.game, p)
-        path = (getattr(ed, "present", None) or {}).get(sheet) if sheet else None
+        present = getattr(ed, "present", None) or {}
+        sheet = ft.sheet_name(ed.game, p, present)
+        path = present.get(sheet) if sheet else None
         row = ft.look_of(ed.edits, ed.village, p)[0]
         if path is None or row is None or row < 0:      # head 0 is a real head
             return None

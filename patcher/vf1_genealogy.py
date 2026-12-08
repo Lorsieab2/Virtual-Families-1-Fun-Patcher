@@ -103,6 +103,9 @@ class Person:
     namesake_rank: int = 0
     marker: str = ""
     edit_suffix: str = ""
+    # Their skin tone as the Skin Tones patch keeps it (vf1_skin_tones): 1..10, 15 Default/Base Game, 0 none kept.
+    # Read from the save's Skin Tones file as vf1skin.dll finds them (read_skin_tones); never guessed.
+    skin_tone: int = 0
 
     @property
     def key(self) -> Key:
@@ -490,7 +493,46 @@ def load_village(folder: Path, game: int = GAME, slot: int = 1, full_names: bool
     if history is not None:
         vf1_family_history.apply(family, history)
     finish(family)
+    read_skin_tones(folder, slot, data, save, family)
     return family
+
+
+def read_skin_tones(folder: Path, slot: int, data: bytes, save: vf1_save.VF1Save, village: Village) -> None:
+    """Each member's skin tone (Person.skin_tone), from the Skin Tones file the game uses for this save
+    (vf1_skin_tones.choose_file), found as vf1skin.dll finds the person it draws: someone living in the house by their
+    villager slot, sex and stored name (SlotPerson); anyone else by their place in the save's Family Tree (TreePerson).
+    No file, or no entry: none (0).  Only read."""
+    import vf1_people_pictures as pp
+    import vf1_skin_tones as tones
+    try:
+        kept = tones.choose_file(Path(folder), slot, data, save)[2]
+    except (tones.SkinToneError, OSError):
+        return
+    if kept is None:
+        return
+    payload = save.payload
+    tree = vf1_save.GS_FAMILY_TREE - vf1_save.GS_BASE
+    for p in village.people.values():
+        if p.upcoming or p.sex not in ("Male", "Female"):
+            continue
+        sex = 1 if p.sex == "Female" else 0
+        tone = 0
+        if p.alive and p.slot is not None and 0 <= p.slot < vf1_save.VILLAGER_SLOTS:
+            tone = pp._slot_tone(kept, p.slot, sex, pp._villager_name(payload, p.slot), as_kept=True)
+        seat = re.fullmatch(r"g(\d+)\.(p1|p2|c(\d+))", p.seat or "")
+        if not tone and seat and 1 <= int(seat[1]) <= len(save.family_records):
+            g = int(seat[1])
+            at = tree + (g - 1) * vf1_save.FAMILY_RECORD
+            if seat[2] == "p1":
+                place, at = 0, at + 4
+            elif seat[2] == "p2":
+                place, at = 1, at + 0xDC
+            else:
+                child = int(seat[3])
+                place, at = 2 + child, at + 0x1B8 + child * vf1_save.PEEP_RECORD
+            if place < tones.PLACES:            # children 7 to 28 have no place in the save's Family Tree
+                tone = pp._place_tone(kept, g, place, sex, pp._raw_name(payload, at), p.head, p.body, as_kept=True)
+        p.skin_tone = tone
 
 
 def _sidecar(folder: Path, slot: int, data: bytes) -> ChildrenSidecar | None:
@@ -904,6 +946,9 @@ def describe_person(village: Village, p: Person) -> str:
         bits.append("left home")
     if p.how and p.how != "Founder":
         bits.append(p.how.lower() if p.how != "Adopt New Person" else "adopted (Adopt New Person)")
+    if p.skin_tone:
+        import vf1_skin_tones
+        bits.append(f"skin tone: {vf1_skin_tones.tone_name(p.skin_tone)}")
     return ", ".join(bits)
 
 
