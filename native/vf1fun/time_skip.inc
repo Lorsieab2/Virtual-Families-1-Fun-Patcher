@@ -13,9 +13,22 @@
 //   * it costs what the Time Warp costs (Virtual Families 1: the store's $2,000 x the Prices slider; free with Free
 //     and Guaranteed Cheats), charged once, with the first step. Cancel, or a family that cannot afford it, charges
 //     nothing;
-//   * a step waits while the game is paused, while a popup of this patcher's is up and until the game has run on its
-//     own for a moment after the last step (kTimeSkipSettleMs of running main-scene time, counted only between two
-//     frames at most kTimeSkipFrameGapMs apart: a menu, the store, a modal box or a minimized game stops the count);
+//   * it is refused while the game is paused, with VV's words ("... is unavailable while the game is paused. No tech
+//     points have been deducted.", money here), and no step ever lands while the game is paused, the first included:
+//     every step, the first too, is made by the tick below, never by the button;
+//   * a step waits while the game is paused, while one of the game's own dialogs or a popup of this patcher's is up,
+//     and until the game has run unpaused on its own for kTimeSkipSettleMs since then (and since the last step),
+//     counted only between two main-scene frames at most kTimeSkipFrameGapMs apart; a longer gap, a pause or a popup
+//     starts the count again from 0;
+//   * the game's own dialogs (VF1 1.0's ldwDialog::DoModal 0x401B10, its own loop): every e-mail and pop-up event
+//     (the chooser 0x41B1F0, 0x41B2C5), every question and message box (Start Over, quit, the house, the family
+//     tree's person, the job and store boxes...) is run with "update the parent" 0, so its loop never runs the scene
+//     behind it (0x401C60 calls the parent's update only when +0xC is set): theGame::GameUpdate, and the tick with
+//     it, does not run at all while one is up, and the frame after it comes more than kTimeSkipFrameGapMs late. The
+//     one dialog run with "update the parent" 1 is the tutorial tip (CTutorialTip 0x56B0A8, 0x44E650 -> 0x44E744),
+//     which marks itself showing in its +0x630 byte (set at 0x44E6A7 before DoModal, cleared at 0x44E632 after it;
+//     the game's own reader 0x44E2C0): the tick holds while it is set. The store, the computer, the family tree and
+//     the menus are other scenes (theGameState +0x1B300 not 0), where the tick is not called;
 //   * loading a save, Start Over or a new family drops the rest, and so does a family with no one left at home; then
 //     no closing message is shown (a cut-short skip is not "N years have passed");
 //   * when the last step is made a message says "N years have passed."
@@ -41,9 +54,27 @@ static struct {
     int total;          // the years asked for
     int remaining;      // years still to go
     int done;           // years lived so far
-    DWORD settleMs;     // running time since the last step
+    bool charged;       // the first step (and its price) is made
+    DWORD settleMs;     // running time since the last step, the last pause or the last dialog
     DWORD lastFrame;    // the last frame's tick, 0 = none counted
 } gTimeSkip;
+
+// The tutorial tip is up (see above): its showing byte, read only when the game's own code still is VF1 1.0's (the
+// reader 0x44E2C0 "mov al,[ecx+0x630]; ret" and the tip's address in the caller 0x445469 "mov ecx,0x56B0A8").
+static const unsigned kTutorialTip = 0x56B0A8;
+static bool TimeSkipTipShowing() {
+    static int known = -1;
+    if (known < 0) {
+        static const unsigned char reader[] = { 0x8A, 0x81, 0x30, 0x06, 0x00, 0x00, 0xC3 };
+        static const unsigned char caller[] = { 0xB9, 0xA8, 0xB0, 0x56, 0x00, 0xE8 };
+        known = memcmp((const void *)0x44E2C0, reader, sizeof reader) == 0 &&
+                memcmp((const void *)0x445469, caller, sizeof caller) == 0;
+    }
+    return known && *(const unsigned char *)(kTutorialTip + 0x630) != 0;
+}
+
+// Why a step may not land now: the game paused, a tutorial tip up, or this patcher's own popup up.
+static bool TimeSkipHeld() { return GamePaused() || TimeSkipTipShowing() || gIg.active; }
 
 // The years of the next step: at most kTimeSkipStepYears, the last step what is left. Pure.
 static int TimeSkipStepYears(int remaining) {
@@ -136,15 +167,32 @@ static void TimeSkipTick() {
         return;
     }
     DWORD now = GetTickCount();
-    if (GamePaused() || gIg.active) {               // paused, or this patcher's popup is up: nothing counts
+    if (TimeSkipHeld()) {                           // paused, or a dialog is up: the count starts again after it
+        gTimeSkip.settleMs = 0;
         gTimeSkip.lastFrame = 0;
         return;
     }
     if (gTimeSkip.lastFrame && now - gTimeSkip.lastFrame <= kTimeSkipFrameGapMs)
         gTimeSkip.settleMs += now - gTimeSkip.lastFrame;
+    else
+        gTimeSkip.settleMs = 0;                     // the first frame, or one after a gap (a game dialog, a menu)
     gTimeSkip.lastFrame = now ? now : 1;
     if (gTimeSkip.settleMs < kTimeSkipSettleMs) return;
-    TimeSkipStep(0);
+    int cost = 0;
+    if (!gTimeSkip.charged) {                       // the first step: the price, if the family still has it
+        cost = TimeSkipPrice();
+        if (CurrentMoney() < cost) {
+            TimeSkipStop(LOG_EN(L"stopped before the first step: not enough money, nothing was charged"));
+            wchar_t s[300];
+            swprintf(s, 300, TR(L"Choose Time Skip Amount costs $%d, the same as the Time Warp. Your family no longer "
+                                L"has enough money, so the time skip did not start. Nothing was charged."), cost);
+            LeaveFullscreen windowed;
+            Message(GameWindow(), s);
+            return;
+        }
+        gTimeSkip.charged = true;
+    }
+    TimeSkipStep(cost);
     if (gTimeSkip.remaining <= 0) TimeSkipFinish(0);
 }
 
@@ -208,23 +256,36 @@ static int TimeSkipAskYears(HWND owner) {
     return (int)DialogBoxIndirectParamW(Module, TimeSkipTemplate().Get(), owner, TimeSkipYearsProc, 0);
 }
 
-// Starts a skip of `years` (already confirmed): 0 when under way (its first step made and charged), else why not.
+// VV's refusal (story_time_skip.inc), with money for VV's tech points.
+static const wchar_t *TimeSkipPausedText() {
+    return TR(L"Choose Time Skip Amount is unavailable while the game is paused. No money has been deducted.");
+}
+
+// Starts a skip of `years` (already confirmed): 0 when under way, else why not. Nothing is stepped or charged here:
+// the tick makes every step, the first with the price, once the game has run unpaused for a moment.
 static const wchar_t *TimeSkipStart(int years) {
     if (!TimeSkipYearsValid(years)) return TR(L"Enter a number of years from 1 to 72.");
     if (gTimeSkip.active) return TR(L"A time skip is already under way. Keep the game running until it is done.");
+    if (GamePaused()) return TimeSkipPausedText();
     if (!CurrentFamily() || !TimeSkipAnyoneHome()) return TR(L"There is no one at home to move forward in time.");
     int price = TimeSkipPrice();
     if (CurrentMoney() < price) return TR(L"You don't have enough money for that.");
     gTimeSkip.active = true;
     gTimeSkip.total = gTimeSkip.remaining = years;
     gTimeSkip.done = 0;
-    TimeSkipStep(price);
+    gTimeSkip.charged = false;
+    gTimeSkip.settleMs = 0;
+    gTimeSkip.lastFrame = 0;
     return 0;
 }
 
 // Time Controls' Choose Time Skip Amount button (pages.inc): asks for the years, the price, then starts it.
 static void TimeSkipClicked(HWND dlg) {
     wchar_t s[600], n[32];
+    if (GamePaused() && !gTimeSkip.active) {
+        Message(dlg, TimeSkipPausedText());
+        return;
+    }
     if (gTimeSkip.active) {
         swprintf(s, 600, TR(L"A time skip is already under way (%ls to go). Keep the game running until it is done."),
                  TimeSkipYearsText(gTimeSkip.remaining, n, 32));
@@ -252,8 +313,7 @@ static void TimeSkipClicked(HWND dlg) {
     }
     const wchar_t *why = TimeSkipStart(years);
     if (why) { Message(dlg, why); return; }
-    if (gTimeSkip.remaining <= 0) { TimeSkipFinish(dlg); return; }
-    swprintf(s, 600, TR(L"The time skip of %ls has started. Keep the game running (not paused): a message will say when "
-                        L"it is done."), n);
+    swprintf(s, 600, TR(L"The time skip of %ls is on its way: the first Time Warp comes once the game has run for a "
+                        L"moment. Keep the game running (not paused): a message will say when it is done."), n);
     Message(dlg, s);
 }
