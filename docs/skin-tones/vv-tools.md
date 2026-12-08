@@ -50,7 +50,7 @@ a fix without touching them, copy that folder and pass the copy as `--marks`.
 
 The gate, by the numbers and by eye:
 
-    python skin_gate_audit.py --images "<vanilla game>/Images" --out "C:\Claude Worktrees\<VF1 or VF2>\skin-tools-review"
+    python skin_gate_audit.py --images "<vanilla game>/Images" --out "<a folder outside the repo>"
 
 ## Not ported, and why
 
