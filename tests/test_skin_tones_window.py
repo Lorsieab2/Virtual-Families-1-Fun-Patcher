@@ -102,7 +102,7 @@ def test_the_window_lists_the_family_with_a_box_per_member(app):
         assert r["Dico"].get() == "Default/Base Game"
         assert list(r["Bengor"].cget("values")) == list(sk.PRESETS) + ["Reset to birth tone"]
         assert list(r["Input"].cget("values")) == list(sk.PRESETS)                # no birth tone
-        assert r["Tilde"] is None                                                  # no entry: not editable
+        assert r["Tilde"].get() == "(not set yet)", "no entry yet: a box, the entry the DLL finds is added on Apply"
         assert str(dialog._vf1_apply_button.cget("state")) == "disabled"           # nothing chosen yet
         assert dialog._vf1_problem_var.get() == ""
         dialog._vf1_pick(0, "S3 Light golden")                                     # the same tone

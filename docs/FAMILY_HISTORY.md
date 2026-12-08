@@ -215,7 +215,26 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
   Family role: Child             (their place in that generation's Family Tree record: Parent, Parent (married in)
   Generation: 1                   or Child; the generation is the record's)
   Note: Recorded afterwards (from the save's Family Tree: no date, age at death or cause of death)
+
+[backfilled, no date] Renamed 1          (Repair Saves & Logs: a rename an older copy of the save or a backup proves,
+  Old name: Ann                           with no record; Virtual Families 2's Details box record, recorded
+  New name: Ann Smith                     afterwards; patcher/vf1_retro_renames.py)
+  Age: (unknown)
+  Sex: Female
+  Head: 3                        (the head and body in the newer of the two copies)
+  Body: 4
+  Generation: 1                  (only when both copies are at the same generation)
+  Note: Recorded afterwards (Ann in Backups\Backup 2026-12-01 10-00-00 (before last names)\Virtual Families1.ldw,
+        saved 2026-12-01 09:58:12, aged 26; Ann Smith in Virtual Families1.ldw, saved 2026-12-06 20:14:03, aged 27:
+        the same sex, head, body, voice and parents' looks; when the name changed is not known, so the age is unknown)
 ```
+
+A rename is backfilled only when the two copies prove it: the same sex, head, body, voice and parents' looks under two
+whole names, nobody else in either copy with that identity, the old name nobody's in the newer copy and the new name
+nobody's in the older one, someone of the family under the same name in both, the older copy saved first, and no
+dated record after the newer copy naming anyone by the old name. A
+`Renamed` record, a `Last names given` record's `Old name` or a `Repaired` record's `Changed: <old> -> <new>` line
+naming the same two names means it is already written. (The Note is one line in the file.)
 
 With Skin Tones in the game (vf1skin.dll), a Birth record's child also has a `    Skin tone: <tone>` line under its
 `    Body:` line: the tone rolled at the conception (the Virtual Villagers patcher's Birth record line).
@@ -319,9 +338,9 @@ then returns false and nothing happens (VERIFIED-C; VERIFIED-E with the construc
 37, 38, 39, 42, 43 and 63 could not fire in the test house (their CanFire was false there); their titles are
 checked, not their run.
 
-The death behaviour's second removal (0x48E217..0x48E22D) is **not a family member** (VERIFIED-C): the dying
-villager's +0x1353C is the slot of a copy of them that 0x48B380, called at 0x48E1CA, makes for the death behaviour (it
-copies the whole 0x145FC-byte villager into a free slot and marks the copy present); the behaviour's end takes the
+The death behavior's second removal (0x48E217..0x48E22D) is **not a family member** (VERIFIED-C): the dying
+villager's +0x1353C is the slot of a copy of them that 0x48B380, called at 0x48E1CA, makes for the death behavior (it
+copies the whole 0x145FC-byte villager into a free slot and marks the copy present); the behavior's end takes the
 copy away again. Nothing is logged for it.
 
 ## UNCONFIRMED
@@ -335,4 +354,4 @@ copy away again. Nothing is logged for it.
 - Every record above written in the right slot folder in a running game, with the game's own words.
 - theGameState+0x1B188 holding the new slot when a brand-new family is adopted (the wipe uses it).
 - The start-up's loads of slots 1..5 backfilling each slot from its own save.
-- Windows file behaviour (a log held open by another program; long paths).
+- Windows file behavior (a log held open by another program; long paths).

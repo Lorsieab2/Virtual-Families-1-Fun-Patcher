@@ -1076,8 +1076,16 @@ SKIN_TONE_PREFERENCE_KEY = "PreferredTone"
 SKIN_TONE_RANDOM_KEY = "RandomInheritance"
 SKIN_TONE_PREFERENCE_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: Skin Tones' settings (PreferredTone 0 = "
                                 "no preference, 1..10 = S1 Porcelain .. S10 Ebony, 15 = Default/Base Game; "
-                                "RandomInheritance 0 = off, 1..100 = the chance of a random skin tone).")
+                                "RandomInheritance 0 = off, 1..100 = the chance of a random skin tone; TwinsSame, "
+                                "TwinsInherit, TwinsRandom 0..100 = the weight of each twins and triplets outcome).")
 SKIN_TONE_VALUES = (0, 15) + tuple(range(1, 11))   # no preference, then the scale: Default/Base Game first
+# Twins and triplets (the owner, 2026-12-08: "twins and triplets can get either the same skin tone, inherit from parents
+# or random skin tone ... PUT A SLIDER SO WE CAN ADJUST THE CHANCE OF EACH OUTCOME!!!!! 0-100"; "FOR OWNERS DEFAULTS
+# EQUAL CHANCE OF ALL 3 OUTCOMES"): three weights, 0..100 in steps of 5, [SkinTones] TwinsSame / TwinsInherit /
+# TwinsRandom. vf1skin.dll picks ONE outcome per multiple birth with the chance weight / sum (all three 0: Same tone).
+SKIN_TONE_TWINS_KEYS = ("TwinsSame", "TwinsInherit", "TwinsRandom")
+SKIN_TONE_TWINS_DEFAULT = (100, 0, 0)              # Default Patches: twins copy the first, as before
+SKIN_TONE_TWINS_OWNERS_DEFAULT = (100, 100, 100)   # Owner's Defaults: each a third
 
 
 def skin_tone_preference(data: bytes | None) -> int:
@@ -1100,8 +1108,24 @@ def skin_tone_random(data: bytes | None) -> int:
     return percent if 1 <= percent <= 100 else 0
 
 
-def with_skin_tone_preference(data: bytes, preference: int | None, random_percent: int | None = None) -> bytes:
-    """settings.ini with Skin Tones' Preferred skin tone and Random inheritance written (None: kept as it is)."""
+def skin_tone_twins(data: bytes | None) -> tuple[int, int, int]:
+    """Twins and triplets' three weights a settings.ini holds (as vf1skin.dll reads them: a missing or wrong number is
+    the Default Patches one)."""
+    section = read_ini_section(data, SKIN_TONES_SECTION)
+    out = []
+    for key, default in zip(SKIN_TONE_TWINS_KEYS, SKIN_TONE_TWINS_DEFAULT):
+        try:
+            value = int(section.get(key, default))
+        except ValueError:
+            value = default
+        out.append(value if 0 <= value <= 100 else default)
+    return tuple(out)  # type: ignore[return-value]
+
+
+def with_skin_tone_preference(data: bytes, preference: int | None, random_percent: int | None = None,
+                              twins: tuple[int, int, int] | None = None) -> bytes:
+    """settings.ini with Skin Tones' Preferred skin tone, Random inheritance and Twins and triplets' three weights
+    written (None: kept as it is)."""
     values: dict[str, int] = {}
     if preference is not None:
         if int(preference) not in SKIN_TONE_VALUES:
@@ -1111,6 +1135,10 @@ def with_skin_tone_preference(data: bytes, preference: int | None, random_percen
         if not 0 <= int(random_percent) <= 100:
             raise PatchError("The chance of a random skin tone must be 0 (off) to 100.")
         values[SKIN_TONE_RANDOM_KEY] = int(random_percent)
+    if twins is not None:
+        if len(twins) != 3 or not all(0 <= int(w) <= 100 for w in twins):
+            raise PatchError("Twins and triplets: each of the three chances must be 0 to 100.")
+        values.update({key: int(w) for key, w in zip(SKIN_TONE_TWINS_KEYS, twins)})
     if not values:
         return data
     return render_ini_section(data, SKIN_TONES_SECTION, values, SKIN_TONE_PREFERENCE_COMMENT)
@@ -1485,7 +1513,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
-                getattr(args, "skin_tone_random_inheritance", None)),
+                getattr(args, "skin_tone_random_inheritance", None), getattr(args, "skin_tone_twins", None)),
                 getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
@@ -1529,7 +1557,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
                 vf1_custom_events.FILTERS_SECTION,
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
-                getattr(args, "skin_tone_random_inheritance", None)),
+                getattr(args, "skin_tone_random_inheritance", None), getattr(args, "skin_tone_twins", None)),
                 getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
@@ -2113,7 +2141,10 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  All Patches does not. Its Preferred skin tone (in its Settings... window) is written to",
         "  settings.ini [SkinTones] PreferredTone (0 no preference, 1..10, 15 Default/Base Game), and its Random",
         "  inheritance to [SkinTones] RandomInheritance (0 off, else the chance of a random skin tone, 1..100;",
-        "  Owner's Defaults: on at 50). Its \"?\" picture of the ten tones is",
+        "  Owner's Defaults: on at 50), and its Twins and triplets sliders to [SkinTones] TwinsSame, TwinsInherit",
+        "  and TwinsRandom (0..100 each; Default Patches 100, 0, 0; Owner's Defaults 100, 100, 100). Every random",
+        "  new person (adoption candidates, suitors, adopted children) gets a random skin tone while it is on.",
+        "  Its \"?\" picture of the ten tones is",
         "  made from the chosen game folder's own pictures when it is shown; no game picture ships.",
         "- Presets in the patcher window, as the Virtual Villagers Fun Patcher's: Select All Patches (every setting",
         "  except the Experimental ones, Skin Tones, Change Sex and Gender Presentation, Content Notes, Content",
@@ -2197,6 +2228,10 @@ def build_parser() -> argparse.ArgumentParser:
     apply_cmd.add_argument("--skin-tone-random-inheritance", type=int, choices=range(0, 101), metavar="0-100",
                            help="Skin Tones' Random inheritance: 0 off (babies inherit by the head rule), 1..100 the "
                                 "chance of a random skin tone (any of the eleven) for each baby. Default: kept as it is.")
+    apply_cmd.add_argument("--skin-tone-twins", type=int, nargs=3, metavar=("SAME", "INHERIT", "RANDOM"),
+                           help="Skin Tones' Twins and triplets: the chance weight of Same tone, Each inherits from the "
+                                "parents and Each random, 0..100 each (one outcome per multiple birth, weight / sum; all "
+                                "three 0 is Same tone). Default: kept as it is (100 0 0 when never set).")
     apply_cmd.add_argument("--check-logs-automatically", choices=CHECK_LOGS_CHOICES,
                            help="Check logs automatically (on by default): when the game closes, check the families "
                                 "played and, only if Repair Saves & Logs can put something right, ask Repair or Not "

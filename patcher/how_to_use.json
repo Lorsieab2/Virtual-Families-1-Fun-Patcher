@@ -6,7 +6,7 @@
       "guide": [
         "Fixes bugs of the original game.",
         "A brand-new family is kept even if the game is closed without Quit (a crash, say). Power Failure now tells the truth about the food. A cheat-set age no longer counts as the Oldest Villager record.",
-        "A family with a dog is now offered the Pet Turtle (the game looked for a dog, not a turtle).",
+        "A family with a dog is now offered the Pet Turtle (the game looked for a dog, not a turtle). Buying a new pet never takes away the family's pets without asking first.",
         "Each outfit you buy keeps its own picture in the tray and puts on that outfit (the game used the last one bought for all of them).",
         "The Bank no longer closes the game for a family with almost no money ($0.42 or less) whose members earn no pay.",
         "A maximized or full screen game no longer freezes its picture after you alt-tab away and back. In full screen, or in a window bigger than the game, the mouse clicks exactly where the pointer is.",
@@ -22,6 +22,17 @@
         "The other children then run over and pick it up just for show: it already counts, even if they are interrupted.",
         "Only children under 14 who are at home take part. Messes such as socks and weeds are not shared.",
         "Each such drop is written to the Family History log.",
+        "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game."
+      ]
+    },
+    {
+      "ids": ["AllThreePets"],
+      "guide": [
+        "The family can have a cat, a dog and a turtle at the same time, like in Virtual Families 2.",
+        "The store offers each pet the family does not have yet. Dropping a pet the family already has asks before it replaces that one.",
+        "Pick a pet up: hold the mouse button on it and move the mouse. Let go and it lands on the nearest spot it can walk. A plain click still makes it react.",
+        "With Cheat Upgrades on, its Cheat Upgrades window can remove one pet (you pick which) or all of them, asking first.",
+        "Saves stay the original game's. A save with more than one pet still loads with this patch off, but buying a new pet then replaces all of them (Fix Vanilla Game Bugs asks first).",
         "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game."
       ]
     },
@@ -162,7 +173,8 @@
         "Pick one and it happens through the game's own event, for $2,000, Roll the Dice's price (free with Free and Guaranteed Cheats).",
         "A Popup Event pops up as soon as the Upgrades menu is closed. An Email Event arrives on the computer: drop a family member on the computer to read it.",
         "If it can't happen right now (for example The Little Visitor with no room for another child), nothing happens and the money is given back.",
-        "Its choices and effects are the game's own, good or bad. Back up your saves first if you care about the family."
+        "Its choices and effects are the game's own, good or bad. Back up your saves first if you care about the family.",
+        "The window shows the list on the left and the picked event on the right: what kind it is, where it shows and its price. Cancel (or Esc) closes it without picking or paying."
       ]
     },
     {
@@ -180,6 +192,8 @@
       "guide": [
         "Adds Custom Events to the Upgrades button: events you write yourself, played when you pick one.",
         "Write them in plain text files in the Custom Events folder beside How to Use.txt. The example file there is off and shows how.",
+        "Or write one in the game: Upgrades, Custom Events..., Write a New Event... (title, text, up to 4 answers, each with outcomes and effects). It is saved beside your saves, so patching again keeps it.",
+        "Edit... and Delete work on events written in the game. Each has one page; pages that branch are written in the folder.",
         "An event has its text, up to 4 choices, random outcomes and pages that branch, with money, food, happiness, health, sickness and the other effects the game's own events have.",
         "Settings... shows every event found and what the patcher will do with it. Click Enable/Disable Patches after writing or changing one.",
         "$2,000 each, like Pick an Event (free with Free and Guaranteed Cheats). It shows in the game's own popup, in the game's own fonts; long text scrolls, never cut.",
@@ -809,8 +823,8 @@
         "Tick what to do, then Repair. Your saves are backed up first, as \"Backup <date> (before repair)\", so it can be undone with Restore Saves.",
         "Repairs: end cut-off records, set damaged data files aside (never deleted), restore long names the logs prove, and put values the game cannot hold back in its range.",
         "Give last names to everyone in the family tree (off until ticked): anyone with no last name, alive or dead, gets one by the Last Names rules, everywhere.",
-        "Add death records: a family member the save's Family Tree shows dead with no Death record in the Family History log gets one, marked as recorded afterwards.",
-        "Add revive records: those who died with no Revive record get one, so Revive a Family Member can bring them back (for this family only).",
+        "Add renamed records: someone a backup or an older copy of the save proves was renamed (same looks, voice and parents; nobody else it could be) gets a record, marked as recorded afterwards.",
+        "Add death and revive records: someone the Family Tree shows dead with no Death record gets one, marked as recorded afterwards; those who died with no Revive record get one (this family only).",
         "Every kind is listed; one with nothing to do is grayed out. A long list shows 8 lines; Show the list... shows it all. Backups... and Game speed... open those windows.",
         "Only what can be put right safely is offered; Check Saves & Logs lists everything else."
       ]
@@ -835,8 +849,8 @@
         "Reset to birth tone gives someone back the tone they were born with or first given.",
         "By generation: pick a generation (1 is the founders) and set one tone for all of it, or each person's own, or press Random.",
         "Their children and grandchildren follow by the inheritance rule. A tone you set yourself is never changed.",
-        "The dead are included when the game kept a tone for them (others are grayed out, with why). Changes show in red bold; nothing is written until you press Apply.",
-        "A family gets its tones the first time it is played with Skin Tones on; until then there is nothing to change here. Someone new to the house shows \"no tone yet\" until the game gives them one.",
+        "Everyone is included, the dead too, even those with no tone yet; anyone who cannot be matched safely is grayed out, with why. Changes show in red bold; nothing is written until you press Apply.",
+        "A family gets its tones the first time it is played with Skin Tones on; until then there is nothing to change here. Someone with no tone yet shows \"(not set yet)\" until the game or you give them one.",
         "Your saves are backed up first, as \"Backup <date> (before skin tones)\", and the Family History log notes each change."
       ]
     },
@@ -932,8 +946,10 @@
       "guide": [
         "In Skin Tones' Settings... window, used only while Skin Tones is ticked. No preference: a random tone, each of the eleven as likely.",
         "Pick a tone: 4 in 5 of the people the game makes at random (founders, newcomers, your family the first time) get it; the rest, one of the other ten.",
+        "Every adoption (the Adoption certificate, The Little Visitor, Adoption Services, Spawn outside child) and every marriage proposal gets a random tone at once; Try Again or Reject rolls a new one.",
         "Babies take their tone from their parents. Random inheritance: the Chance of random skin tone (1 to 100) is the share of babies who get any tone instead.",
-        "Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random inheritance on at 50.",
+        "Twins and triplets: three sliders (Same tone, Each inherits from the parents, Each random), 0 to 100 each. Each multiple birth picks one, at the chance shown beside it; all three at 0 means Same tone.",
+        "Default Patches: No preference, Random inheritance off, twins and triplets 100 / 0 / 0. Owner's Defaults: No preference, Random inheritance on at 50, twins and triplets 100 / 100 / 100.",
         "It is saved when you click Enable/Disable Patches, and works from the next time the game starts.",
         "The picture shows the ten tones on a woman and a man, made from your own game's pictures."
       ]

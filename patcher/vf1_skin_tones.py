@@ -51,6 +51,7 @@ change each family member's tone in a closed game's saves.
 """
 from __future__ import annotations
 
+import dataclasses
 import os
 import re
 import struct
@@ -193,7 +194,10 @@ def read(data: bytes) -> TonesFile | None:
         e = data[HEADER + i * ENTRY:HEADER + (i + 1) * ENTRY]
         slot, sex = struct.unpack_from("<ii", e, 0)
         name = e[8:34]
-        tone, birth = e[34], e[35]
+        # the birth byte's top bits: an unborn twin's or triplet's Twins and triplets outcome (1..3), for its Birth record
+        tone, birth, twins = e[34], e[35] & 0x0F, e[35] >> 4
+        if twins > 3:
+            return None
         head, body, g0, g1, p0, p1, person = struct.unpack_from("<iiiiiiI", e, 36)
         if not (-1 <= slot < HOUSEHOLD) or sex not in (0, 1) or name[25] != 0:
             return None
@@ -425,6 +429,7 @@ class Change:
     member: Member
     old: int
     new: int
+    first: bool = False              # a first tone, given to someone the file kept none for ("(none)" before)
 
 
 @dataclass
@@ -437,16 +442,51 @@ class ToneResult:
     notes: list[Path] = field(default_factory=list)      # the Family History files that noted the changes
 
 
+def _is_tone_choice(tone) -> bool:
+    return not isinstance(tone, bool) and isinstance(tone, int) and (1 <= tone <= TONE_COUNT or tone == GAME_OWN)
+
+
+def pack_person(p: Person) -> bytes:
+    """One 64-byte entry of the file, as vf1skin.cpp's Entry lays it out (the inverse of ``read``'s entry)."""
+    gens = [g for g, _q in p.places] + [0] * (2 - len(p.places))
+    spots = [q for _g, q in p.places] + [0] * (2 - len(p.places))
+    return (struct.pack("<ii", p.slot, p.sex) + bytes(p.name[:25]).ljust(26, b"\0") + bytes((p.tone, p.birth))
+            + struct.pack("<iiiiiiI", p.head, p.body, gens[0], gens[1], spots[0], spots[1], p.person))
+
+
 def edited(data: bytes, family: Family, wanted: dict[int, int],
-           entries: dict[int, tuple["Member", int]] | None = None) -> tuple[bytes, list[Change]]:
+           entries: dict[int, tuple["Member", int]] | None = None,
+           created: list[tuple[Person, "Member", int]] | None = None) -> tuple[bytes, list[Change]]:
     """The file's bytes with each wanted tone (villager slot -> stored tone) set on every entry of that person: only
     those tone bytes and the checksum change. ``entries`` (entry index -> (the person, stored tone)) sets people who
-    are not in the house (the dead and gone the file keeps, slot -1) the same way: By generation."""
+    are not in the house (the dead and gone the file keeps, slot -1) the same way: By generation. ``created`` ((the
+    new entry, the person, stored tone)) adds an entry for someone the file keeps no tone for yet (tree_tones made it
+    the way the DLL finds people); refused when the file has meanwhile got one for them, or is full."""
     tones = read(data)
     if tones is None:
         raise SkinToneError("The skin tones file is damaged, so nothing can be changed.")
-    out = bytearray(data)
+    people = list(tones.people)
     changes: list[Change] = []
+    added: list[Person] = []
+    number = max([p.person for p in people] + [0])
+    for new_person, member, tone in created or []:
+        if not _is_tone_choice(tone):
+            raise SkinToneError(f"{tone} is not a skin tone.")
+        if _already_kept(people, new_person):
+            raise SkinToneError(f"{member.name} has been given a skin tone since the window was opened, so nothing "
+                                "was changed. Open the Skin Tones window again.")
+        if len(people) >= MAX_ENTRIES:
+            raise SkinToneError(f"The skin tones file is full ({MAX_ENTRIES} people), so nothing was changed.")
+        number += 1
+        made = dataclasses.replace(new_person, tone=tone, birth=tone, person=number)
+        people.append(made)
+        added.append(made)
+        member.entry = len(people) - 1
+        member.tone = member.birth = tone
+        changes.append(Change(member, NONE, tone, first=True))
+    out = bytearray(data[:-8] + b"".join(pack_person(p) for p in added) + bytes(8))
+    struct.pack_into("<I", out, 20, len(out))
+    struct.pack_into("<I", out, 48, len(people))
     by_slot = {m.slot: m for m in family.members}
     todo: list[tuple[Member | None, int]] = [(by_slot.get(slot), new) for slot, new in wanted.items()]
     for k, (member, new) in (entries or {}).items():
@@ -457,13 +497,13 @@ def edited(data: bytes, family: Family, wanted: dict[int, int],
     for member, new in todo:
         if member is None or member.entry is None:
             raise SkinToneError("That family member has no skin tone yet: play this family once with Skin Tones on.")
-        if isinstance(new, bool) or not isinstance(new, int) or not (1 <= new <= TONE_COUNT or new == GAME_OWN):
+        if not _is_tone_choice(new):
             raise SkinToneError(f"{new} is not a skin tone.")
         old = out[HEADER + member.entry * ENTRY + _TONE_AT]
         if new == old:
             continue
-        person = tones.people[member.entry].person
-        for k, e in enumerate(tones.people):
+        person = people[member.entry].person
+        for k, e in enumerate(people):
             if k == member.entry or (person and e.person == person):
                 out[HEADER + k * ENTRY + _TONE_AT] = new
         changes.append(Change(member, old, new))
@@ -517,7 +557,7 @@ def history_record(change: Change, generations: int, when: datetime, number: int
             + f"  Sex: {'Female' if m.gender == 1 else 'Male'}\r\n"
             f"  Head: {m.head}\r\n"
             f"  Body: {m.body}\r\n"
-            f"  Old {LOG_WORD}: {tone_name(change.old)}\r\n"
+            f"  Old {LOG_WORD}: {'(none)' if change.first else tone_name(change.old)}\r\n"
             f"  New {LOG_WORD}: {tone_name(change.new)}\r\n"
             f"  How: {how}\r\n"
             f"  Generation: {generations}\r\n\r\n")
@@ -548,9 +588,10 @@ def log_changes(folder: Path, slot: int, changes: list[Change], generations: int
 
 def set_tones(folder: Path, slot: int, wanted: dict[int, int], processes=None,
               now: datetime | None = None, entries: dict[int, tuple[Member, int]] | None = None,
-              how: str = "Skin Tones window") -> ToneResult:
+              how: str = "Skin Tones window", created: list[tuple[Person, Member, int]] | None = None) -> ToneResult:
     """Set the tones ``wanted`` (villager slot -> stored tone: 1..10, 15 Default/Base Game) for the family in ``slot``,
-    and ``entries`` (entry index -> (the person, stored tone): the dead and gone the file keeps, By generation).
+    and ``entries`` (entry index -> (the person, stored tone): the dead and gone the file keeps, By generation), and
+    add ``created`` ((TreeTone.new, the person, stored tone): By generation's people the file keeps no tone for yet).
 
     Refused (SkinToneError, nothing changed) while the game runs, when the family has no tones file or a damaged one,
     or when nothing would change. Otherwise the folder is backed up first, the file is replaced atomically and read
@@ -565,7 +606,7 @@ def set_tones(folder: Path, slot: int, wanted: dict[int, int], processes=None,
     family = read_family(folder, slot)
     if family.problem is not None or family.tones is None or family.path is None:
         raise SkinToneError(family.problem or "This family has no skin tones yet.")
-    new_bytes, changes = edited(family.data, family, wanted, entries)
+    new_bytes, changes = edited(family.data, family, wanted, entries, created)
     if not changes:
         raise SkinToneError("Nothing to change: every family member already has the tone chosen.")
     expected = read(new_bytes)
@@ -615,12 +656,109 @@ def set_tones(folder: Path, slot: int, wanted: dict[int, int], processes=None,
 # By generation (the owner, 2026-12-07: "and allow changing skin tones in the family tree. per generation like how
 # last names will work"): everyone the family tree knows (vf1_tree_last_names.load: generations 1 the founders, a
 # child one below the later of their parents, a married-in spouse beside their spouse), each with the tone the file
-# keeps for them, when it keeps one.
+# keeps for them, or the entry the DLL would find them by when it keeps none (the VF chat for the owner, 2026-12-08:
+# a whole generation means everyone in it, as last names do).
 # ---------------------------------------------------------------------------------------------------------------------
 
-NO_ENTRY = ("no skin tone is kept for them: the game gives a tone to each person it sees with Skin Tones on, and "
-            "the file has none for them")
-TWO_ENTRIES = "two people in the skin tones file match their name and looks, so they cannot be told apart"
+NOT_IN_TREE = ("they are not in the save's Family Tree (only the patcher's own records remember them), so the game "
+               "would never look up a tone for them")
+TWO_ENTRIES = "two people in the skin tones file match their Family Tree place, so they cannot be told apart"
+SAME_LOOKS = ("someone else in the family tree has the same name, sex and looks, so the game could not tell them "
+              "apart")
+LOOKS_UNKNOWN = "their looks are not known (the save no longer holds them)"
+TOO_MANY_PLACES = "they hold more than two Family Tree places, more than the skin tones file can keep for one person"
+NO_STORED_NAME = "their name is not kept in the save, so the game could not find a tone for them"
+
+
+@dataclass(frozen=True)
+class TreePlace:
+    """One Family Tree entry of the save, as the DLL reads it (vf1skin.cpp Record(gen), Peep(rec, place))."""
+    gen: int                 # 1-based
+    place: int               # 0 parent 1, 1 parent 2, 2..7 the children
+    name: bytes              # the stored name (up to its NUL)
+    gender: int
+    head: int
+    body: int
+    slot: int                # the villager slot it names (-1: none)
+
+
+def tree_places(save) -> list[TreePlace]:
+    """Every valid Family Tree entry of the save (a vf1_save.VF1Save), generation 1 first (TreePass's order): the
+    leading used records, parent 1, parent 2, then the children the record counts (at most six)."""
+    import vf1_save
+    out = []
+    tree = vf1_save.GS_FAMILY_TREE - vf1_save.GS_BASE
+    for r in range(len(save.family_records)):
+        rec = tree + r * vf1_save.FAMILY_RECORD
+        count = max(0, min(struct.unpack_from("<i", save.payload, rec + 0x1B4)[0], vf1_save.TREE_CHILDREN))
+        offsets = [rec + 0x04, rec + 0xDC] + [rec + 0x1B8 + k * vf1_save.PEEP_RECORD for k in range(count)]
+        for place, p in enumerate(offsets):
+            if not save.payload[p + 0x1A]:                    # SKIN_PEEP_VALID
+                continue
+            gender, head, body, slot = struct.unpack_from("<iiii", save.payload, p + 0x1C)
+            raw = save.payload[p:p + 25]
+            end = raw.find(b"\0")
+            out.append(TreePlace(r + 1, place, bytes(raw if end < 0 else raw[:end]), gender, head, body, slot))
+    return out
+
+
+def _is_villager(e: Person, gender: int, stored: bytes) -> bool:
+    """vf1skin.cpp IsVillager / IsPeep: the sex and the stored name (NameEquals, up to the NUL)."""
+    return e.sex == gender and e.name == stored[:25]
+
+
+def _has_place(e: Person, gen: int, place: int) -> bool:
+    return (gen, place) in e.places
+
+
+def slot_entry(people, slot: int, gender: int, stored: bytes) -> int | None:
+    """vf1skin.cpp SlotPerson: the entry of the person in villager slot ``slot`` (the first with that slot, sex and
+    stored name), or None (the game would give them a random tone when it loads)."""
+    return next((k for k, e in enumerate(people) if e.slot == slot and _is_villager(e, gender, stored)), None)
+
+
+def tree_entry(people, at: TreePlace, household: dict[int, tuple[int, bytes]]) -> int | None:
+    """vf1skin.cpp TreePerson: the entry the DLL draws a Family Tree place with: the person in the house it names
+    (``household``: villager slot -> (sex, stored name) of who lives there now), else the entry that has this place,
+    else the same person one generation over (Next Generation's heir). None: nobody is held for it."""
+    if at.slot in household:
+        gender, stored = household[at.slot]
+        k = slot_entry(people, at.slot, gender, stored)
+        if k is not None and _is_villager(people[k], at.gender, at.name):
+            return k
+    for k, e in enumerate(people):
+        if _has_place(e, at.gen, at.place) and _is_villager(e, at.gender, at.name):
+            return k
+    for k, e in enumerate(people):
+        if not _is_villager(e, at.gender, at.name) or e.head != at.head or e.body != at.body:
+            continue
+        for g, p in e.places:
+            if g in (at.gen + 1, at.gen - 1) and (p < 2) != (at.place < 2):
+                return k
+    return None
+
+
+def new_slot_entry(slot: int, gender: int, stored: bytes, head: int, body: int) -> Person:
+    """The entry for someone living in villager slot ``slot`` whom the file keeps no tone for: what Bind writes (slot,
+    sex, stored name, head, body); the DLL's SlotPerson finds it by slot, sex and stored name, and its TreePass adds
+    their Family Tree places. Tone, birth tone and person number are given when it is added (edited)."""
+    return Person(slot, gender, bytes(stored[:25]), NONE, NONE, head, body, (), 0)
+
+
+def new_tree_entry(places: list[TreePlace]) -> Person:
+    """The entry for someone not in the house whom the file keeps no tone for: what TreePass writes for a Family Tree
+    entry nobody holds (slot -1, the sex, stored name, head and body of the entry, and its places, at most two); the
+    DLL's TreePerson finds it by place, sex and stored name. Tone, birth tone and person number come later."""
+    first = places[0]
+    return Person(-1, first.gender, bytes(first.name[:25]), NONE, NONE, first.head, first.body,
+                  tuple((at.gen, at.place) for at in places), 0)
+
+
+def _already_kept(people, new: Person) -> bool:
+    """Whether the DLL would now find someone for the person ``new`` was made for (edited's re-check)."""
+    if new.slot >= 0:
+        return slot_entry(people, new.slot, new.sex, new.name) is not None
+    return any(_has_place(e, g, p) and _is_villager(e, new.sex, new.name) for g, p in new.places for e in people)
 
 
 @dataclass
@@ -631,10 +769,15 @@ class TreeTone:
     entry: int | None                   # the file entry the tone is set on (copies share its person number)
     household: bool = False
     problem: str | None = None          # why the tone cannot be changed (shown on the grayed-out row)
+    new: Person | None = None           # no entry yet: the one Apply adds (tone, birth and person filled in then)
 
     @property
     def tone(self) -> int:
         return self.member.tone if self.member is not None else NONE
+
+    @property
+    def creatable(self) -> bool:
+        return self.entry is None and self.new is not None and self.problem is None
 
 
 def inherited_tone(father: int, mother: int) -> int | None:
@@ -648,11 +791,28 @@ def inherited_tone(father: int, mother: int) -> int | None:
     return inherit(father, mother, 99, 1, 0)
 
 
+def _at_home(row: TreeTone, m: Member, living: dict[int, tuple[int, bytes]]) -> None:
+    """``row`` is household member ``m``: their entry, or the one the DLL's SlotPerson would find (``new``)."""
+    row.member, row.household, row.entry = m, True, m.entry
+    if m.entry is None:
+        stored = living[m.slot][1]
+        if not stored:
+            row.problem = NO_STORED_NAME
+        else:
+            row.new = new_slot_entry(m.slot, m.gender, stored, m.head, m.body)
+
+
 def tree_tones(folder: Path, slot: int, family: Family | None = None) -> tuple[Family, object, list[TreeTone]]:
-    """(the household's tones, the family tree, a TreeTone for everyone the tree knows, oldest generation first). A
-    living household member is matched by whole name, head, body and sex; anyone else by an entry of the file that is
-    not in the house (slot -1) with their sex, head, body and (whole) name. Only read."""
+    """(the household's tones, the family tree, a TreeTone for everyone the tree knows, oldest generation first).
+
+    Each person is found exactly as the Skin Tones DLL finds them: someone living at home by their villager slot, sex
+    and stored name (SlotPerson); anyone else by their Family Tree places in the save (TreePerson: the entry with that
+    place, sex and stored name, or the heir's entry one generation over). Someone the file keeps no tone for gets the
+    entry the DLL would find (``new``): a living person's slot, sex, stored name, head and body; anyone else slot -1 with
+    the sex, stored name, head and body of their Family Tree places and those places. Anyone who cannot be matched
+    safely gets the reason instead. Only read."""
     import vf1_names
+    import vf1_save
     import vf1_text
     import vf1_tree_last_names as tree_names
     folder = Path(folder)
@@ -660,10 +820,23 @@ def tree_tones(folder: Path, slot: int, family: Family | None = None) -> tuple[F
     tree = tree_names.load(folder, slot)
     book = vf1_names.Book(folder)
     out: list[TreeTone] = []
-    household = {}
-    in_house = {m.slot for m in family.members}
+    save = None
+    if family.problem is None and family.tones is not None:
+        save = vf1_save.parse_save((folder / f"{vf1_save.SAVE_PREFIX}{slot}.ldw").read_bytes())
+    people = family.tones.people if family.tones is not None else []
+    household: dict[tuple, list[Member]] = {}
+    living: dict[int, tuple[int, bytes]] = {}
     for m in family.members:
         household.setdefault((m.name, m.head, m.body, m.gender), []).append(m)
+        if save is not None:
+            living[m.slot] = (m.gender, _stored_name(save.villagers[m.slot]))
+    places: dict[tuple, list[TreePlace]] = {}
+    if save is not None:
+        for at in tree_places(save):
+            key = (book.full(slot, vf1_text.decode(at.name)), at.head, at.body, at.gender)
+            places.setdefault(key, []).append(at)
+    keys = [p.key for p in tree.people if p.key is not None]
+    by_slot = {m.slot: m for m in family.members}
     for p in tree.people:
         row = TreeTone(p, None, None)
         out.append(row)
@@ -671,27 +844,46 @@ def tree_tones(folder: Path, slot: int, family: Family | None = None) -> tuple[F
             row.problem = family.problem or NO_TONE_YET
             continue
         if p.key is None:
-            row.problem = "their looks are not known (the save no longer holds them)"
+            row.problem = LOOKS_UNKNOWN
             continue
         hits = household.get(p.key, []) if p.alive else []
         if len(hits) == 1:
-            row.member, row.household, row.entry = hits[0], True, hits[0].entry
-            if row.entry is None:
-                row.problem = NO_TONE_YET
+            _at_home(row, hits[0], living)
+            continue
+        if keys.count(p.key) > 1:
+            row.problem = SAME_LOOKS
             continue
         name, head, body, sex = p.key
-        found = [k for k, e in enumerate(family.tones.people)
-                 if e.slot not in in_house and e.sex == sex and e.head == head and e.body == body
-                 and book.full(slot, vf1_text.decode(e.name)) == name]
-        people = {family.tones.people[k].person or -1 - k for k in found}
-        if not found:
-            row.problem = NO_ENTRY
+        mine = places.get(p.key, [])
+        if not mine:
+            row.problem = NOT_IN_TREE
             continue
-        if len(people) > 1:
+        # A place naming a villager slot whose person has this sex and stored name: the DLL finds them there (TreePerson's
+        # first step), even when their looks have changed since the tree noted them.
+        owners = {at.slot for at in mine if living.get(at.slot) == (at.gender, at.name)}
+        if len(owners) > 1:
             row.problem = TWO_ENTRIES
             continue
-        k = found[0]
-        e = family.tones.people[k]
-        row.entry = k
-        row.member = Member(-1, sex, name, p.years if p.years is not None else -1, head, body, k, e.tone, e.birth)
+        if owners:
+            _at_home(row, by_slot[owners.pop()], living)
+            continue
+        found = [k for k in (tree_entry(people, at, living) for at in mine) if k is not None]
+        if len({people[k].person or -1 - k for k in found}) > 1:
+            row.problem = TWO_ENTRIES
+            continue
+        years = p.years if p.years is not None else -1
+        if found:
+            k = found[0]
+            e = people[k]
+            row.entry = k
+            row.member = Member(-1, sex, name, years, head, body, k, e.tone, e.birth)
+            continue
+        if len(mine) > 2:
+            row.problem = TOO_MANY_PLACES
+            continue
+        if not mine[0].name:
+            row.problem = NO_STORED_NAME
+            continue
+        row.member = Member(-1, sex, name, years, head, body, None)
+        row.new = new_tree_entry(mine)
     return family, tree, out

@@ -74,13 +74,23 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    pops up as soon as the Upgrades menu is closed, if it
                    can happen then (if not, nothing happens and the money
                    is given back). An Email Event arrives on the computer.
+                   The picked event is described beside the list; Cancel
+                   closes the window without picking or paying.
   Custom Events    $2,000: an event you wrote yourself (patch Custom
                    Events). Write it in a .txt file in the Custom Events
                    folder beside this file; the example file there (off)
                    shows how. Click Enable/Disable Patches after each
-                   change. It pops up as soon as the Upgrades menu is
-                   closed; its text scrolls, so it is never cut. Custom events never change
-                   how often the game's own events come.
+                   change. Or write it in the game: Write a New Event...
+                   in the Custom Events window (a title, its text, up to
+                   4 answers, each with its outcomes, chances and
+                   effects). It is saved beside your saves, so patching
+                   again keeps it; Edit... and Delete change or remove
+                   it. An event written in the game has one page; pages
+                   that branch are written in the folder. It pops up as
+                   soon as the Upgrades menu is closed; its text scrolls,
+                   so it is never cut. Custom events never change how
+                   often the game's own events come. Cancel closes the
+                   window without playing or paying.
   More Events      (patch More Events, off by default; Owner's Defaults
                    ticks it) the owner's 68 new Random Events: 29 letters
                    in the inbox and 39 popups. The Family Trip, Milestone
@@ -154,6 +164,13 @@ family had a dog instead of a turtle, so a family with a dog was never offered
 the turtle (and a family with a turtle still was). Now the turtle is offered
 whenever the family has no turtle.
 
+It also makes sure a new pet never takes away the family's pets without
+asking. The original game asked "Replace your current pet?" only when its
+first pet was there, and then replaced every pet, so a save with more than one
+pet (from All Three Pets at Once) could lose them all without a word. Now any
+pet asks first: one pet, the game's own question; two or more, a Yes / No
+window that says all of them will go. No keeps them all.
+
 And it fixes the outfits in the item tray: in the original game every Male
 Outfit in the tray (and every Female Outfit) showed the picture of the last
 one bought, and putting any of them on gave that last one. Now each outfit
@@ -204,6 +221,21 @@ Families 1 Patcher Data, Item Slots folder), which Copy, Move and Delete
 Player Slot and Back Up Saves carry with the save. The save itself still loads
 in the original game, with only the items the tray showed when it was saved.
 Not yet tested in a running game.
+
+All Three Pets at Once (off by default; Select All Patches and Owner's
+Defaults tick it): the family can have a cat, a dog and a turtle at the same
+time, like in Virtual Families 2. The store offers each pet the family does
+not have yet. Dropping a pet the family already has asks "Replace your current
+pet?" and replaces only that one. To move a pet, hold the mouse button on it
+and move the mouse: it hangs from the pointer until you let go, then lands on
+the nearest spot it can walk. A plain click still makes it react. With Cheat
+Upgrades on, the Cheat Upgrades window can remove one pet (you pick which) or
+all of them, asking first; each removal is written to the Family History log.
+The save stays the original game's (the game already keeps room for 30 pets
+in every save), so no file is added. A save with more than one pet still
+loads with this patch off, but the original game then keeps one pet at a
+time: buying a new pet replaces all of them (with Fix Vanilla Game Bugs on,
+only after asking first). Not yet tested in a running game.
 
 Render Unicode with In-Game Fonts (on by default): the game takes and shows
 any letter: accents (French, German, Spanish, Turkish, Polish, Vietnamese...),
@@ -314,9 +346,16 @@ a baby's skin tone is quite different from both parents' -- just as in real
 life, where a family may carry genes from an ancestor long ago. This is only
 for fun and variety; no real-life offense or controversy is intended. The same
 window has "Random inheritance": tick it and that share of babies (the "Chance
-of random skin tone", 1 to 100) get any of the eleven tones instead. Default
-Patches: No preference, Random inheritance off. Owner's Defaults: No
-preference, Random inheritance on at 50. The "?" beside Skin Tones (and beside
+of random skin tone", 1 to 100) get any of the eleven tones instead. Every
+adoption (the Adoption certificate, The Little Visitor, Adoption Services,
+Spawn outside child) and every marriage proposal gets a random tone at once;
+Try Again or Reject rolls a new one. Twins and triplets: three sliders, "Same
+tone", "Each inherits from the parents" and "Each random", 0 to 100 each; each
+multiple birth picks one of them, with the chance shown beside it (all three at
+0 means Same tone). Default Patches: No preference, Random inheritance off,
+twins and triplets 100 / 0 / 0. Owner's Defaults: No preference, Random
+inheritance on at 50, twins and triplets 100 / 100 / 100. The "?" beside
+Skin Tones (and beside
 Preferred skin tone) shows the ten tones on a woman and a man, drawn from your
 own game's pictures; the patcher ships none. Change anyone's tone in the game,
 free, with Upgrades, Villager Cheats, Change Appearance (needs Cheat
@@ -404,7 +443,8 @@ How to patch
                            Flea Market, Free and Guaranteed Cheats,
                            Learning Skills Never Fails, Skin Tones, Change
                            Sex and Gender Presentation, Revive a Family
-                           Member, All Children Collect Together, Sharp
+                           Member, All Children Collect Together, All
+                           Three Pets at Once, Sharp
                            Full Screen Picture (4K Filter), Use Unicode
                            Font, Up to 28 Children, Every Random Event Can
                            Happen, More Events, Content Filters, Content

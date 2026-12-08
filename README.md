@@ -86,7 +86,8 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
     a child, a child made older than 18 (Set Age to 18 makes them exactly 18) or an
     age past the game's oldest (75, or 150 with Older Villager Mortality Curve) asks
     first: "Recommended to make a backup of the save. May cause issues with gameplay.
-    Continue at your own risk!" (OK / Cancel, Cancel the default).
+    Continue at your own risk!" (OK / Cancel, Cancel the default). As in VV's
+    window, a warning line under the boxes says so (every value may be 0).
   - **Owned Upgrades...**: a tick box for every one-time upgrade the family can
     own: the 15 Home Improvements, the Anti-spam Software and (with Add visible
     mobile version purchases) the Brokerage Account, Food Club, Health Plan, Lucky
@@ -124,6 +125,11 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   child) does not happen and the money is given back: the game's own rules for
   each event still apply, so no event is ever forced. With the Family History
   Log on it is written as a "Pick an Event" record after the event's own one.
+  The window is the Virtual Villagers patcher's Pick Island Event: the list on
+  the left (typing a letter jumps to the titles that start with it), the
+  picked event described on the right (its kind, where it shows, its price; a
+  More Events event's first words), **Pick This Event** and **Cancel** (Esc and
+  the X too: nothing picked, nothing charged).
 - **Every Random Event Can Happen** (off by default; Owner's Defaults and Select
   All Patches tick it), the Virtual Villagers Fun Patcher's Every Island Event
   Can Happen: the spam e-mail "Funny" (Random Event 4), which the game has but
@@ -149,6 +155,24 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   game's random draw, so the game's own events keep exactly their odds. An
   event that lowers health or sets the food to 0 asks "Do this at your own
   risk?" first (Cancel is the default); health never goes below 1.
+  - **Write an event in the game** (the Virtual Villagers patcher's Custom
+    Island Event window): Custom Events..., **Write a New Event...** opens a
+    window with the title (a character counter, at most 60), the text
+    (`{name}` is the event's family member), and up to 4 answers. Each answer
+    has its button words and 1 to 8 outcomes with their chances (1 to 1,000);
+    each outcome has its result words and up to 16 effects, the same effects,
+    ranges and refusals as a file's (0 is refused where it changes nothing).
+    With no answers, **What happens...** sets the OK button's outcome. Every
+    window has OK and Cancel; a value out of range is refused with a message
+    naming the range. With Content Filter F08 ticked the sickness effect is
+    refused (and an event that has one is not played). Events written in the
+    game are listed "(written in the game)" with **Edit...** and **Delete**, and
+    are saved in `Documents\LDW\<game>\Virtual Families 1 Patcher Data\Written
+    Custom Events.dat` (in the same format the patcher compiles), so patching
+    again keeps them. They have one page: pages that branch are written in the
+    folder. The window describes the picked event beside the list (its words,
+    answers, chances and effects, and whether it is risky); **Cancel** closes
+    it without playing or paying.
 - **More Events** (patch More Events, off by default; Owner's Defaults and
   Select All tick it): the owner's 68 new Random Events (29 Email Events, 39
   Popup Events; `patcher/vf1_more_events.py`, the approved drafts word for
@@ -185,9 +209,10 @@ Difficulty Sliders other than 0.1-10x Sickness Speed and 0.1-10x Food Eaten
 **Default Patches** ticks the defaults (every setting except Cheat Upgrades,
 Flea Market, Free and Guaranteed Cheats, Learning Skills Never Fails, Skin Tones,
 Change Sex and Gender Presentation, Revive a Family Member, All Children Collect
-Together, Sharp Full Screen Picture (4K Filter), Use Unicode Font, Up to 28 Children,
-Every Random Event Can Happen, More Events, Content Filters, Content Notes and
-the eleven Difficulty Sliders: of the 53 settings, 27 are on and 26 off) and sets
+Together, All Three Pets at Once, Sharp Full Screen Picture (4K Filter), Use Unicode
+Font, Up to 28 Children, Every Random Event Can Happen, More Events, Content Filters,
+Content Notes and the eleven Difficulty Sliders: of the 54 settings, 27 are on and 27
+off) and sets
 every Difficulty Slider back to 1x (the bank to the game's 10%); **Owner's Defaults**
 ticks every setting except Up to 28 Children, Use Unicode Font (Render Unicode
 with In-Game Fonts is ticked instead), Content Filters and Learning Skills Never
@@ -250,6 +275,13 @@ Six settings change the base game on their own (plus the optional ones below):
 - **All Children Collect Together** (optional, off by default; Owner's Defaults ticks it): dropping one child
   on a collectible in the yard gives every other child at home one copy at once (a new item goes into the
   collection, a duplicate is sold online), and they all walk over for show. Each drop is a Family History record.
+- **All Three Pets at Once** (off by default; Select All Patches and Owner's Defaults tick it): the family can have a
+  cat, a dog and a turtle at once, as in VF2. The store offers each pet the family lacks; dropping one it has asks the
+  game's own "Replace your current pet?" and replaces only that one. Hold the mouse button on a pet and move to pick it
+  up (VF2's way); it lands on the nearest walkable spot. With Cheat Upgrades, its window removes one pet or all of them,
+  asking first, each written to the Family History log. The save stays the original game's: the game already saves 30
+  pet places. With the patch off, such a save still loads; buying a new pet then replaces all of them (the game's own
+  one-pet rule; Fix Vanilla Game Bugs asks first). Its own DLL, `vf1pets.dll`.
 - **Clamp Max Money and Food:** coins stay at or under 4,000,000,000 and food at or under
   2,147,483,647 (the VF2 maximums); the original game has no limit and food wraps negative.
 - **R Refreshes the Store** (optional, on by default): pressing R (small or capital) in the store redraws its
@@ -575,6 +607,13 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     a row shows at most 8 lines then "... and N more" and **Show the list...**, and **Backups...** (the Backups
     window) and **Game speed...** (the Game Speed window, at this family) are rows too. Tests:
     `tests/test_repair_backfills.py`.
+    **Add renamed records for family members renamed between two saves with none written** (ticked when found; the
+    Virtual Villagers patcher's retro "Name changed" records, `vv_log_retro_records.plan_renames`): a family member an
+    older copy of the save (`<N+20>`, `<N+40>`) or a backup holds under another whole name, with the same sex, head,
+    body, voice and parents' looks and nobody else in either copy it could be, gets a `[backfilled, no date] Renamed
+    <n>` record (old and new name, the age "(unknown)", and a Note naming the two copies; `docs/FAMILY_HISTORY.md`),
+    one per change of name, oldest first. A rename a `Renamed`, `Last names given` or `Repaired` record already names is
+    never added again; saves and backups are only read (`vf1_retro_renames`). Tests: `tests/test_retro_renames.py`.
   - **Check logs automatically** (the box under them, on by default; the Virtual Villagers patcher's setting of that
     name): written into the game when it is patched (`settings.ini [CheckLogs]`: `Automatic`, and the Python and
     patcher folder that ran the patch; `vf1_patcher.with_check_logs`). When the game starts, `vf1logs.dll`
@@ -902,6 +941,7 @@ copies as arguments.
   `native\build_bigwindow.bat` builds `build\vf1bigwindow.dll` (Big Game Window (1024x768)) and
   `native\build_gamelog.bat` builds `build\vf1gamelog.dll` (Keep the Game's Own Log) and
   `native\build_stats.bat` builds `build\vf1stats.dll` (Family Statistics) and
+  `native\build_pets.bat` builds `build\vf1pets.dll` (All Three Pets at Once) and
   `native\build_text.bat` builds `build\vf1text.dll` (Render Unicode with In-Game Fonts) and
   `build\vf1font.dll` (Use Unicode Font).
   They need Visual Studio's 32-bit C++ tools.
