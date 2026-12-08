@@ -520,7 +520,10 @@ def test_the_cheat_food_buttons_and_every_upgrades_menu_price_go_through_the_sli
         "MoneyAdjust(Money, (float)-cost, false);",               # Custom Events (cost = CustomEventCost())
         "MoneyAdjust(Money, (float)-cost, false);",               # More Events picked (cost = PickAnEventCost())
         "static void DuChargeGame(int price) { if (price) MoneyAdjust(Money, (float)-price, false); }",  # DuPrice()
+        "if (cost) MoneyAdjust(Money, (float)-cost, false);",    # Choose Time Skip Amount (TimeSkipPrice())
     ]), charges
+    assert "static int TimeSkipPrice() { return TimeControlsWarpPrice(); }" in \
+        (NATIVE / "vf1fun" / "time_skip.inc").read_text(encoding="utf-8")       # the Time Warp's ServicePrice()
     assert "static int DuPrice(int row) { return gFreeCheats ? 0 : SliderPrice(kDuRows[row].cost); }" in \
         (NATIVE / "vf1fun" / "details_upgrades.inc").read_text(encoding="utf-8")
 
