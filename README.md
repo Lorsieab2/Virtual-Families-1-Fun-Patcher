@@ -575,6 +575,13 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     a row shows at most 8 lines then "... and N more" and **Show the list...**, and **Backups...** (the Backups
     window) and **Game speed...** (the Game Speed window, at this family) are rows too. Tests:
     `tests/test_repair_backfills.py`.
+    **Add renamed records for family members renamed between two saves with none written** (ticked when found; the
+    Virtual Villagers patcher's retro "Name changed" records, `vv_log_retro_records.plan_renames`): a family member an
+    older copy of the save (`<N+20>`, `<N+40>`) or a backup holds under another whole name, with the same sex, head,
+    body, voice and parents' looks and nobody else in either copy it could be, gets a `[backfilled, no date] Renamed
+    <n>` record (old and new name, the age "(unknown)", and a Note naming the two copies; `docs/FAMILY_HISTORY.md`),
+    one per change of name, oldest first. A rename a `Renamed`, `Last names given` or `Repaired` record already names is
+    never added again; saves and backups are only read (`vf1_retro_renames`). Tests: `tests/test_retro_renames.py`.
   - **Check logs automatically** (the box under them, on by default; the Virtual Villagers patcher's setting of that
     name): written into the game when it is patched (`settings.ini [CheckLogs]`: `Automatic`, and the Python and
     patcher folder that ran the patch; `vf1_patcher.with_check_logs`). When the game starts, `vf1logs.dll`

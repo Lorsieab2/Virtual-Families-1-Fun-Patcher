@@ -10,8 +10,10 @@ vanilla executable's own code in Unicorn (tests/names_emu.py) with a harness DLL
   FamilyTree::ChangeName (recorded) and the strncpy into the member;
 * the stock game (nothing installed) cuts the name for good just by showing it: the draw deletes bytes from the end
   of the box's own text until it fits the 105-pixel box, and GetText(local, 0x13) keeps 18 bytes;
-* with the patch and neither Unicode setting: the box is 177 pixels wide, its draw shows a copy that fits (never
-  cutting its text), and an unchanged name is never written back; a changed one is stored as before;
+* with the patch and neither Unicode setting: the box is 177 pixels wide, a name that fits is centered in it as
+  before, and a wider one is drawn whole from the box's left edge, running past its right edge, never with "..."
+  (owner, 2026-12-07: "put the whole name in the details screen. i dont care if it overflows visually"); its text is
+  never cut, and an unchanged name is never written back; a changed one is stored as before;
 * with a Unicode text DLL installed (vf1text.dll / vf1font.dll keep and fit the whole name themselves, proved by
   tests/test_name_limit.py), only the box is made wider: nothing else of the game is touched.
 """
@@ -197,6 +199,28 @@ class Details:
     def glyphs(self, text: bytes) -> list:
         return [b[2] for b in self.w.draw(text)]
 
+    def drawn_at(self) -> tuple[list, list]:
+        """The glyphs the box's own Draw blits with their x on the screen, and the x of each caret line it draws (blink
+        on: +0x26)."""
+        if not hasattr(self, "carets"):
+            from unicorn import UC_HOOK_CODE
+            self.carets = []
+            # Draw's caret: at 0x40D303 edi is its x (the text's x + its width); the caret itself is then skipped
+            # (on to 0x40D330), as its glyph or line is not text.
+            at = self.e.a(0x40D303)
+
+            def caret(uc, address, size, user):
+                self.carets.append(self.e.reg(self.K.UC_X86_REG_EDI))
+                uc.reg_write(self.K.UC_X86_REG_EIP, self.e.a(0x40D330))
+            self.e.uc.hook_add(UC_HOOK_CODE, caret, begin=at, end=at)
+        self.carets.clear()
+        self.e.write(self.impl + 0x26, b"\x01")
+        placed = [(b[2], b[3][0]) for b in self.w.draw_box(self.impl)]
+        return placed, list(self.carets)
+
+    def placed(self, text: bytes, x: int) -> list:
+        return [(b[2], b[3][0]) for b in self.w.draw(text, x=x)]
+
     def width(self, text: bytes) -> int:
         return self.w.width(text) if text else 0
 
@@ -283,24 +307,39 @@ def test_a_name_the_stock_box_cut_is_drawn_whole(patched, name):
     assert d.text() == name
 
 
+ELLIPSIS = b"\x85"                          # the Windows-1252 "..." the old fit drew
+
+
 @pytest.mark.parametrize("name", [LONG, FULL, WIDE, b"W" * 24, b"Bartholomew          Lee"])
-def test_a_name_wider_than_the_box_is_drawn_from_its_start_with_an_ellipsis(patched, name):
+def test_a_name_wider_than_the_box_is_drawn_whole_from_its_left_edge(patched, name):
+    """Owner, 2026-12-07: "put the whole name in the details screen. i dont care if it overflows visually"."""
     d = patched
     assert d.width(name) > 177
-    assert d.width(b"\x85") > 0, "the game's font has the Windows-1252 ellipsis"
+    assert d.glyphs(ELLIPSIS), "the game's font has the Windows-1252 ellipsis, so its absence below means something"
     d.member(name)
     d.open()
-    head = name
-    while d.width(head.rstrip(b" ") + b"\x85") > 177:
-        head = head[:-1]
-    head = head.rstrip(b" ")
-    for caret in (True, False):                            # given, not typed into: its start, caret or not
+    left = d.rect()[0]
+    for caret in (True, False):                            # caret or not: the same whole name
         d.caret(caret)
-        assert d.drawn() == d.glyphs(head + b"\x85")
-    assert d.text() == name
+        assert d.drawn() == d.glyphs(name), "every character, none dropped"
+        placed, _ = d.drawn_at()
+        assert placed == d.placed(name, left), "from the box's left edge, running past its right edge"
+        assert d.glyphs(ELLIPSIS)[0] not in [g for g, _ in placed], "no ellipsis"
+    assert d.text() == name, "the box's own text is never cut"
 
 
-def test_a_name_being_typed_shows_the_end_that_fits(patched):
+def test_a_name_that_fits_is_still_centered(patched):
+    d = patched
+    name = b"Bartholomew Smith"
+    d.member(name)
+    d.open()
+    left, right = d.rect()
+    placed, _ = d.drawn_at()
+    x = (right - d.width(name) - left) // 2 + left
+    assert placed == d.placed(name, x)
+
+
+def test_a_name_being_typed_is_drawn_whole_with_the_caret_at_its_end(patched):
     d = patched
     d.member(b"Ann")
     d.open()
@@ -308,12 +347,11 @@ def test_a_name_being_typed_shows_the_end_that_fits(patched):
     typed = b"Ann" + b"W" * 15
     for ch in typed[3:]:
         d.w.press(d.impl, ch)
-    assert d.text() == typed
-    tail = typed
-    while d.width(tail) > 177:
-        tail = tail[1:]
-    assert tail != typed
-    assert d.drawn() == d.glyphs(tail)
+    assert d.text() == typed and d.width(typed) > 177
+    left = d.rect()[0]
+    placed, carets = d.drawn_at()
+    assert placed == d.placed(typed, left), "the whole name, its start included"
+    assert carets and carets[0] == left + d.width(typed), "the caret follows the last character"
     assert d.text() == typed
 
 
@@ -346,9 +384,9 @@ def test_a_changed_name_is_stored_as_before(patched, close):
 
 
 @pytest.mark.parametrize("close", CLOSES)
-def test_a_long_name_typed_saved_and_reopened_shows_its_start(patched, close):
-    """Live v1.13: "Pennella wwwwwwwww" typed and saved, then the screen reopened, must show the name's start with the
-    ellipsis even though the box has the caret; only typing into it again shows its end."""
+def test_a_long_name_typed_saved_and_reopened_is_drawn_whole(patched, close):
+    """Live v1.13: "Pennella wwwwwwwww" typed and saved, then the screen reopened, must not show only its end. It is
+    drawn whole from the box's left edge, reopened or typed into again."""
     d = patched
     v = d.member(b"Pennella")
     d.open()
@@ -362,15 +400,10 @@ def test_a_long_name_typed_saved_and_reopened_shows_its_start(patched, close):
     assert d.e.read(v + NAME, 0x19) == name + b"\0" * 7
     d.open()                                               # reopened (or stepped to): the stored name again
     d.caret(True)
-    head = name
-    while d.width(head.rstrip(b" ") + b"\x85") > 177:
-        head = head[:-1]
-    assert d.drawn() == d.glyphs(head.rstrip(b" ") + b"\x85")
-    d.w.press(d.impl, 8)                                   # Backspace: now typed into, the end that fits
-    tail = name[:-1]
-    while d.width(tail) > 177:
-        tail = tail[1:]
-    assert d.drawn() == d.glyphs(tail)
+    left = d.rect()[0]
+    assert d.drawn_at()[0] == d.placed(name, left)
+    d.w.press(d.impl, 8)                                   # Backspace: typed into again, still whole
+    assert d.drawn_at()[0] == d.placed(name[:-1], left)
 
 
 def test_another_member_is_kept_too(patched):

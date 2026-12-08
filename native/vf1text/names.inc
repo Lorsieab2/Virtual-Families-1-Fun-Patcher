@@ -446,10 +446,10 @@ static const char *FittedName(NameEntry *e, void *impl) {
     return out;
 }
 
-// `text` with every short form in it replaced by its fitted whole name; the text itself when there is none. A
-// replaced text is on the heap and *owned is set (FreeNames frees it). Every short form ends with the mark, so only
+// `text` with every short form in it replaced by its fitted whole name (by its whole name, never fitted, when
+// `unfitted`: the spots the owner wants whole, 2026-12-07); the text itself when there is none. A replaced text is on the heap and *owned is set (FreeNames frees it). Every short form ends with the mark, so only
 // the places where "..." ends are looked at.
-static const char *WithNames(const char *text, void *impl, char **owned) {
+static const char *WithNames(const char *text, void *impl, char **owned, bool unfitted) {
     *owned = 0;
     if (!text || !impl) return text;
     int n = (int)Len(text);
@@ -478,7 +478,8 @@ static const char *WithNames(const char *text, void *impl, char **owned) {
                     }
                 }
         if (!best) continue;
-        hits[count].at = i - bestLen; hits[count].len = bestLen; hits[count].with = FittedName(best, impl);
+        hits[count].at = i - bestLen; hits[count].len = bestLen;
+        hits[count].with = unfitted ? best->full : FittedName(best, impl);
         ++count;
         done = i;
     }
@@ -506,6 +507,7 @@ static const char *WithNames(const char *text, void *impl, char **owned) {
 // widest the name may be drawn there, in pixels. RoomIsBox: the label's own width (its rectangle, 0x40D140's test).
 // Found in the vanilla exe (1.01.00) and its layouts emulated (tests/test_name_fit.py runs each one):
 static const int RoomIsBox = -1;
+static const int RoomIsWhole = -2;                    // never fitted: the whole name, past the spot
 struct NameSpot { unsigned ret; int room; };
 static const NameSpot DrawSpots[] = {
     // The Family Tree screen's family row 0x439BA0 (layout: the screen's constructor 0x438AB5..0x438BFE, rows drawn
@@ -523,16 +525,20 @@ static const NameSpot LabelSpots[] = {
     // The house screen's bottom bar (made by 0x444600..0x444C40): the selected person's name, a left-aligned label at
     // (61, 538) made for "Joey Joerson" (0x4446D3); the label is not editable, so the stock draw never cuts it (the
     // cut at 0x40D2B7 is only for editable boxes) and a wider name runs on under the "Age" column, whose caption
-    // starts at x = 202 (0x444772). So 202 - 61 = 141.
-    { 0x445715, 141 },                                   // SetText(sprintf("%s", name)) at 0x445710
+    // starts at x = 202 (0x444772). It was fitted to 202 - 61 = 141 with an ellipsis; the owner wants it whole
+    // (2026-12-07: "make sure the text runs over the button for the person's name age career etc"), so the whole
+    // name is drawn from x = 61 and runs on past the column.
+    { 0x445715, RoomIsWhole },                           // SetText(sprintf("%s", name)) at 0x445710
     // The same bar's status line ("{name} sees {name2}.", 0x44E9B0's messages): a label centred in a box made for
     // 26 "W" (0x444BDF: 187 .. 603), never cut by the stock draw; its box is its room.
     { 0x44586B, RoomIsBox },                             // SetText(the message) at 0x445866
 };
 
-// The label rooms in force: a label whose text was last set from a LabelSpot.
+// The label rooms in force: a label whose text was last set from a LabelSpot. A label is never told it was freed,
+// so when every entry is taken the oldest one gives way: the labels set most recently are the ones on screen.
 struct LabelRoom { void *impl; int room; };
 static LabelRoom LabelRooms[16];
+static int LabelRoomNext;                              // the oldest entry, given up when none is free
 
 static void NoteLabel(void *impl, unsigned ret) {
     int room = 0;
@@ -544,7 +550,10 @@ static void NoteLabel(void *impl, unsigned ret) {
         if (LabelRooms[i].impl == impl) { LabelRooms[i].impl = 0; if (free < 0) free = i; }
         else if (!LabelRooms[i].impl && free < 0) free = i;
     }
-    if (spot && free >= 0) { LabelRooms[free].impl = impl; LabelRooms[free].room = room; }
+    if (!spot) return;
+    if (free < 0) { free = LabelRoomNext; LabelRoomNext = (LabelRoomNext + 1) % 16; }
+    LabelRooms[free].impl = impl;
+    LabelRooms[free].room = room;
 }
 
 static bool LabelSpotRoom(void *impl, int *room) {
@@ -655,7 +664,7 @@ static const char *FitToRoom(const char *text, void *impl, int room, char **owne
 // What a draw or measure from `site` shows: whole names for short forms (WithNames), then fitted to the spot.
 static const char *NamesAt(const char *text, void *impl, unsigned site, char **owned) {
     char *whole;
-    const char *shown = WithNames(text, impl, &whole);
+    const char *shown = WithNames(text, impl, &whole, false);
     int room = DrawSpotRoom(site);
     if (room < 0) { *owned = whole; return shown; }
     char *fit;
@@ -808,9 +817,18 @@ static bool DrawLabelSpot(TextControl *c) {
         font = window ? *(void **)((char *)*(void **)window + 0x5C) : 0;
     }
     if (!font) return false;
-    if (room == RoomIsBox) room = BoxRoom(c);
     char *whole, *fit;
-    const char *shown = WithNames(buf, ImplOf(font), &whole);
+    if (room == RoomIsWhole) {                       // the whole name, running past the spot (a label is never cut)
+        const char *all = WithNames(buf, ImplOf(font), &whole, true);
+        if (!whole) return false;                    // no short form in it: the stock draw shows it whole
+        TC_P(c, 0x30) = (char *)all;
+        ((BoxDrawFn)(void *)&BoxDrawStock)(c);
+        TC_P(c, 0x30) = buf;
+        Free(whole);
+        return true;
+    }
+    if (room == RoomIsBox) room = BoxRoom(c);
+    const char *shown = WithNames(buf, ImplOf(font), &whole, false);
     const char *out = FitToRoom(shown, ImplOf(font), room, &fit);
     if (!fit) { Free(whole); return false; }       // it fits: the stock draw, as before
     TC_P(c, 0x30) = (char *)out;
@@ -819,6 +837,44 @@ static bool DrawLabelSpot(TextControl *c) {
     Free(fit);
     Free(whole);
     return true;
+}
+
+// The Details screen's name box (vf1fun.dll's Full Names on the Details Screen, VF1Text_DrawWholeName): its name is
+// drawn whole, never fitted with an ellipsis (owner, 2026-12-07: "put the whole name in the details screen. i dont
+// care if it overflows visually"). Known by its ldwTextControlImpl and the rectangle it was made with, so another box
+// later made at the same address is not taken for it.
+static TextControl *WholeNameBox;
+static int WholeNameRect[3];                            // left, top, right
+
+extern "C" __declspec(dllexport) void __cdecl VF1Text_DrawWholeName(void *impl) {
+    WholeNameBox = (TextControl *)impl;
+    if (!impl) return;
+    WholeNameRect[0] = TC_I(WholeNameBox, 8);
+    WholeNameRect[1] = TC_I(WholeNameBox, 0xC);
+    WholeNameRect[2] = TC_I(WholeNameBox, 0x10);
+}
+
+static bool IsWholeNameBox(TextControl *c) {
+    return c && c == WholeNameBox && TC_I(c, 8) == WholeNameRect[0] && TC_I(c, 0xC) == WholeNameRect[1]
+        && TC_I(c, 0x10) == WholeNameRect[2];
+}
+
+// The stock draw of `text` with its cut test off: editable (+0x24) cleared, left-justified (+0x40 = 0) with no inset
+// (+0x44), so the whole text starts at the box's left edge and runs past its right edge; the caret, drawn by the same
+// code at the text's end, follows it. Everything is put back afterwards.
+static void DrawWhole(TextControl *c, const char *text) {
+    char *buf = TC_P(c, 0x30);
+    unsigned char editable = TC_B(c, 0x24);
+    int justify = TC_I(c, 0x40), inset = TC_I(c, 0x44);
+    TC_P(c, 0x30) = (char *)text;
+    TC_B(c, 0x24) = 0;
+    TC_I(c, 0x40) = 0;
+    TC_I(c, 0x44) = 0;
+    ((BoxDrawFn)(void *)&BoxDrawStock)(c);
+    TC_P(c, 0x30) = buf;
+    TC_B(c, 0x24) = editable;
+    TC_I(c, 0x40) = justify;
+    TC_I(c, 0x44) = inset;
 }
 
 static void __fastcall BoxDrawHook(TextControl *c, void *) {
@@ -835,9 +891,13 @@ static void __fastcall BoxDrawHook(TextControl *c, void *) {
     }
     if (!font) { ((BoxDrawFn)(void *)&BoxDrawStock)(c); return; }
     char *owned;
-    const char *shown = WithNames(buf, ImplOf(font), &owned);
+    const char *shown = WithNames(buf, ImplOf(font), &owned, IsWholeNameBox(c));
     if (BoxFits(c, font, shown)) {
         if (!owned) { ((BoxDrawFn)(void *)&BoxDrawStock)(c); return; }
+    } else if (IsWholeNameBox(c)) {                  // the Details screen's box: the whole name, past the box
+        DrawWhole(c, shown);
+        Free(owned);
+        return;
     }
     int n = (int)Len(shown);
     char *copy = (char *)Alloc((unsigned)n + 8);
@@ -900,7 +960,7 @@ static int __fastcall WrapHook(void *window, void *, const char *text, int a1, i
                                int a6) {
     void *f = font ? font : *(void **)((char *)*(void **)window + 0x5C);
     char *owned = 0;
-    const char *shown = f ? WithNames(text, ImplOf(f), &owned) : text;
+    const char *shown = f ? WithNames(text, ImplOf(f), &owned, false) : text;
     char *placed = 0;
     if (!(a6 & 0xFF) && f && ClampWanted(shown, (int)Len(shown)))   // nothing runs off the screen (screen.inc)
         shown = WrapOnScreen(window, shown, &a1, &a2, a3, (unsigned)a4, font, &placed);

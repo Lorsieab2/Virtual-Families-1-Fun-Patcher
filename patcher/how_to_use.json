@@ -512,9 +512,9 @@
       ],
       "guide": [
         "Keeps each family member's whole name on the Details screen: in the original game just opening the screen could cut a long name for good.",
-        "The name box is as wide as the name plate. A name that still does not fit shows its start with \"…\"; while you type, the end of what you typed shows.",
+        "The name box is as wide as the name plate. A name that still does not fit is shown whole, running past the box, never cut short with \"…\" (also while you type).",
         "A name you did not change is never written back. A name you type is kept as before, up to 18 letters.",
-        "With a Unicode setting on, the Unicode setting keeps the whole name and this only makes the box wider. On by default. Not yet tested in a running game."
+        "With a Unicode setting on, the Unicode setting keeps the whole name and this makes the box wider and the name whole. On by default. Not yet tested in a running game."
       ]
     }
   ],
@@ -809,8 +809,8 @@
         "Tick what to do, then Repair. Your saves are backed up first, as \"Backup <date> (before repair)\", so it can be undone with Restore Saves.",
         "Repairs: end cut-off records, set damaged data files aside (never deleted), restore long names the logs prove, and put values the game cannot hold back in its range.",
         "Give last names to everyone in the family tree (off until ticked): anyone with no last name, alive or dead, gets one by the Last Names rules, everywhere.",
-        "Add death records: a family member the save's Family Tree shows dead with no Death record in the Family History log gets one, marked as recorded afterwards.",
-        "Add revive records: those who died with no Revive record get one, so Revive a Family Member can bring them back (for this family only).",
+        "Add renamed records: someone a backup or an older copy of the save proves was renamed (same looks, voice and parents; nobody else it could be) gets a record, marked as recorded afterwards.",
+        "Add death and revive records: someone the Family Tree shows dead with no Death record gets one, marked as recorded afterwards; those who died with no Revive record get one (this family only).",
         "Every kind is listed; one with nothing to do is grayed out. A long list shows 8 lines; Show the list... shows it all. Backups... and Game speed... open those windows.",
         "Only what can be put right safely is offered; Check Saves & Logs lists everything else."
       ]
