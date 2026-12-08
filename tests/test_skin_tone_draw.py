@@ -99,7 +99,8 @@ def recolour_rows(a, m, top, height, tone, name):
     weights = {i: int(part[i]) for i in members if part[i] < 255}
     width = band.shape[1]
     for i, rgb in skin_art.recolour_band(flat.tobytes(), members, tone, weights, width,
-                                         width // skin_art.COLUMNS[name], skin_art.PEOPLE_ACROSS[name]).items():
+                                         width // skin_art.COLUMNS[name], skin_art.PEOPLE_ACROSS[name],
+                                         name in skin_art.LIP_SHEETS).items():
         flat[i, :3] = rgb
     return flat.reshape(band.shape)
 
@@ -157,8 +158,12 @@ def _check_row(art, was, now, tone=TONE, masks=None):
     rows = slice(row * cell, (row + 1) * cell)
     want = recolour(a, m, row * cell, cell, tone, name).astype(int)
     skin = (m[rows] > 0) & (a[rows][..., 3] > 0)
-    assert (made[~skin] == a[rows][~skin]).all()          # every pixel that is not skin: the game's own
+    # a head sheet's lips (vf1_skin_art.lip_pixels, never in the mask): toned as vf1_skin_art tones them
+    lips = ~skin & (want[..., :3] != a[rows][..., :3].astype(int)).any(-1)
+    MATCH["lips"] += int(lips.sum())
+    assert (made[~skin & ~lips] == a[rows][~skin & ~lips]).all()   # every other pixel not skin: the game's own
     assert (made[..., 3] == a[rows][..., 3]).all()        # alpha never changes
+    skin = skin | lips
     if skin.any():
         off = np.abs(made[skin][:, :3] - want[skin][:, :3])
         assert off.max() <= 1, off.max()                  # the Virtual Villagers recolour, to one colour level
@@ -168,7 +173,7 @@ def _check_row(art, was, now, tone=TONE, masks=None):
     return int(skin.sum())
 
 
-MATCH = {"worst": 0, "pixels": 0, "rows": 0}
+MATCH = {"worst": 0, "pixels": 0, "rows": 0, "lips": 0}
 from vf1_skin_art import COLUMNS, PEOPLE_ACROSS  # noqa: E402  (tests/conftest.py puts patcher on the path)
 
 
@@ -323,7 +328,7 @@ def test_every_tone_is_the_virtual_villagers_recolour(vanilla_dir, built, art, c
     """The owner (2026-11-28): VF1's tones look exactly like the Virtual Villagers patcher's. All ten tones, a man in
     the house walking and a woman standing (heads, bodies, actions) and a portrait (big head, big body): every skin
     pixel of every recoloured row the DLL makes is vf1_skin_art's colour to one level."""
-    MATCH.update(worst=0, pixels=0, rows=0)
+    MATCH.update(worst=0, pixels=0, rows=0, lips=0)
     for female, pose, draw in ((False, 0, "house"), (True, 46, "house"), (False, 0, "portrait")):
         emu = _emu(vanilla_dir, built, art)
         emu.villager(female=female, age=600, head=HEAD, body=BODY, pose=pose)
@@ -335,7 +340,8 @@ def test_every_tone_is_the_virtual_villagers_recolour(vanilla_dir, built, art, c
             assert emu.set_tone(0, tone) == 1
             assert len(_compare(emu, art, stock, drawn(), SHEETS, tone)) == 2
     with capsys.disabled():
-        print(f"\nDLL vs vf1_skin_art: {MATCH['rows']} rows, {MATCH['pixels']} skin pixels, worst channel "
+        print(f"\nDLL vs vf1_skin_art: {MATCH['rows']} rows, {MATCH['pixels']} skin pixels ({MATCH['lips']} of them "
+              f"lips), worst channel "
               f"difference {MATCH['worst']}")
     assert MATCH["rows"] == 60 and MATCH["worst"] <= 1
 
@@ -494,7 +500,9 @@ def test_a_face_is_the_same_tone_as_the_body():
     assert all(v % A.PEOPLE_ACROSS[k] == 0 and v // A.PEOPLE_ACROSS[k] <= 32 for k, v in A.COLUMNS.items())
     header = (ROOT / "native" / "vf1skin" / "skin_masks.h").read_text(encoding="utf-8")
     assert [f for f, _c, _p in found] == re.findall(r'\{ 0x[0-9A-F]+u, \du, L"([^"]+)"', header)   # skin_masks.h's order
-    assert "const double mid = Middle(SkinTones[tone], lo, hi, frames);" in cpp
+    assert "mid = Middle(SkinTones[tone], lo, hi, frames);" in cpp
+    lips = re.findall(r'L"([^"]+)", \d+, \d+, (true|false)', table)          # the head sheets whose lips are toned
+    assert {f for f, on in lips if on == "true"} == set(A.LIP_SHEETS) and len(lips) == len(found)
 
 
 PROOF = {"pixel_tones": 0}
@@ -539,7 +547,7 @@ def test_a_soft_edged_mask_in_the_dll(vanilla_dir, built, art):
     emu.name(0, "Bob")
     stock = emu.draw_house()
     assert emu.install() == 1
-    MATCH.update(worst=0, pixels=0, rows=0)
+    MATCH.update(worst=0, pixels=0, rows=0, lips=0)
     for tone in (1, 6, 10):
         assert emu.set_tone(0, tone) == 1
         assert sorted(_compare(emu, art, stock, emu.draw_house(), SHEETS, tone, soft)) == \

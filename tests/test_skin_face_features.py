@@ -160,34 +160,51 @@ LIP_CELLS = (("female_heads00", 4, 5), ("female_heads00", 7, 5), ("male_heads00"
              ("bigheads00", 0, 3))
 
 
-@pytest.mark.xfail(reason="the lips' recolour (the owner, 2026-12-07: \"Make sure the lips in porcelain are visible "
-                          "like the base skin tone!!! Across all skin tones!!!\") lands with the Virtual Villagers "
-                          "patcher's formula", strict=False)
+def test_lip_colour_keeps_the_lips_hue_and_stands_off_the_cheek():
+    """A red lip on a pale cheek: in every tone it keeps its own hue, and stands off the toned cheek at least as far
+    (OKLab) as on the art -- or, where no lightness of lip_steps does (sRGB has no room), is the farthest of them.
+    (Its hue within 8 degrees: the 8-bit colour moves a dark lip's hue a little.)"""
+    lip, skin = (200, 60, 60), (250, 220, 190)
+    cheek = A.oklab(skin)
+    art_d = A.math.dist(A.oklab(lip), cheek)
+    hue, c = A.hue_and_chroma(*lip)
+    lo, mid, hi = 0.6, 0.85, 0.95
+    for row in A.TONE_TABLE:
+        toned = A.oklab(A.shade(A.lightness(*skin) - mid, row, mid - lo, hi - mid))
+        got = A.lip_colour(lip, mid, cheek, toned, row, mid - lo, hi - mid)
+        assert abs((A.hue_and_chroma(*got)[0] - hue + 180) % 360 - 180) < 8, row[0]
+        d = A.math.dist(A.oklab(got), toned)
+        if d < art_d - 1e-3:
+            L = A.lightness(*lip)
+            shaded = A.lightness(*A.shade(L - mid, row, mid - lo, hi - mid))
+            top = min(toned[0] + abs(L - cheek[0]), A.L_CEIL)
+            best = max(A.math.dist(A.oklab(A.oklch_to_rgb(s, c, hue, 0.0, s)), toned) for s in A.lip_steps(shaded, top))
+            assert d == pytest.approx(best), row[0]
+
+
 @pytest.mark.parametrize("sheet,row,col", LIP_CELLS)
 def test_lips_keep_their_contrast_with_the_cheek_on_every_tone(vanilla_dir, sheet, row, col):
-    """The lips (head_features' lip class: never in the skin mask) stand off the toned face on every tone as they
-    stand off the game's face: OKLab L, a and b of their median against the skin's median, each within 0.03 of the
-    art's."""
-    D, art, mask = _mask_at(vanilla_dir, sheet, row, col)
-    op = art[..., 3] >= 128
-    _dark, lips, _iris = D.head_features(art, (D.R.fill_holes(mask) | D.dilate(mask, 3)) & (art[..., 3] > 0), mask)
-    lips &= op & ~mask
-    assert lips.sum() >= 2, (sheet, row, col)
+    """The lips (lip_pixels: never in the skin mask) stand off the toned cheek round them (the skin within LIP_REACH)
+    at least as far (OKLab distance) as on the game's own face, the Virtual Villagers patcher's target, on every tone
+    from Porcelain to Deep brown; on Dark and Ebony, where sRGB has no room for the lip's color and lip_colour takes
+    the farthest lightness it can, at least 0.6 of it."""
     img, rows = _sheet(vanilla_dir, sheet)
     name = f"{sheet}.png"
     rh = img.height // A.mask_info()[name]["rows"]
     cw = img.width // A.COLUMNS[name]
-    band, skin = A.band_of(img, rows, row * rh, rh, A.COLUMNS[name], A.PEOPLE_ACROSS[name])
-
-    def contrast(rgba):
-        lab = D.oklab(rgba[..., :3])
-        return np.median(lab[lips], axis=0) - np.median(lab[mask & op], axis=0)
-
-    want = contrast(art)
+    _band, skin = A.band_of(img, rows, row * rh, rh, A.COLUMNS[name], A.PEOPLE_ACROSS[name], lips=True)
+    mine = [m for m in skin.mouths if m[1][0][0] % img.width // cw == col]
+    assert sum(len(m[1]) for m in mine) >= 2, (sheet, row, col)
     for tone in range(1, len(A.TONE_TABLE) + 1):
-        toned = np.frombuffer(bytes(A.tone_band(band, skin, tone).data), np.uint8).reshape(rh, img.width, 4)
-        got = contrast(toned[:, col * cw:(col + 1) * cw])
-        assert np.all(np.abs(got - want) <= 0.03), (sheet, row, col, A.TONE_TABLE[tone - 1][0], got, want)
+        out = skin.toned(tone)
+        need = 1.0 if tone <= 8 else 0.6
+        for _person, mouth, ring, cheek in mine:
+            toned = tuple(A.median([A.oklab(out[j])[k] for j in ring]) for k in range(3))
+            for i, rgb in mouth:
+                art_d = A.math.dist(A.oklab(rgb), cheek)
+                d = A.math.dist(A.oklab(out[i]), toned)
+                assert d >= need * art_d - 1e-3, (sheet, row, col, A.TONE_TABLE[tone - 1][0], round(d, 3),
+                                                  round(art_d, 3))
 
 
 # (man 47's light pixels at the hairline test are the pale ends of his tan brows: brows are never toned)

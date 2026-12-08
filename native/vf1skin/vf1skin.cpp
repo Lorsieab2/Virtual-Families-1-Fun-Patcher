@@ -1096,30 +1096,124 @@ static double Middle(const SkinTone &t, double lo, double hi, unsigned frames) {
 
 // shade: every colour of the person in tone t, their middle skin `mid`, its reach `down` and `up`; a tinted tone's
 // shadows take the tint's chroma and hue (SHADOW_TINT: Porcelain's pink shadows, the owner, 2026-12-04).
+// shade() of skin `raw` from the middle, the reach `downRaw` and `upRaw`, (sDown, sUp) Scales' at SkinShading.
+static unsigned ShadeOne(const SkinTone &t, double raw, double downRaw, double upRaw, double sDown, double sUp) {
+    double lit = 0;                         // below the middle: shadow_light; the middle and lit side: as before
+    const double light = raw < 0 ? ShadowLight(t, raw, downRaw, upRaw) : ToneLight(t, raw, upRaw, sDown, sUp, &lit);
+    const double offset = raw * SkinShading;
+    const double depth = Min(Max(-offset / Max(downRaw * SkinShading, 1e-6), 0.0), 1.0);
+    SkinTone u = t;                         // SHADOW_TINT: the shadows blend toward the tint's chroma and hue
+    if (t.tint && depth > 0) {
+        u.chroma = t.chroma + (t.tintChroma - t.chroma) * depth;
+        const double h = t.hue + t.tintTurn * depth;
+        u.cosHue = cos(h);
+        u.sinHue = sin(h);
+    }
+    return ToRgb(light, u.chroma * (1 + SkinShadowChroma * depth) * (1 + SkinSheenChroma * lit), u,
+                 SkinChromaFloor * u.chroma * Min(1.0, light / t.L), t.L);
+}
+
 static void ShadeColours(const SkinTone &t, double mid, double down, double up) {
-    const double downRaw = down, upRaw = up;
-    down *= SkinShading;
-    up *= SkinShading;
     double sDown, sUp;
-    Scales(t, down, up, &sDown, &sUp);
+    Scales(t, down * SkinShading, up * SkinShading, &sDown, &sUp);
     for (unsigned k = 0; k < ColourCount; ++k) {
         Colour &c = Colours[ColourOrder[k]];
-        double lit = 0;
-        const double raw = c.light - mid;   // below the middle: shadow_light; the middle and lit side: as before
-        const double light = raw < 0 ? ShadowLight(t, raw, downRaw, upRaw) : ToneLight(t, raw, upRaw, sDown, sUp, &lit);
-        const double offset = (c.light - mid) * SkinShading;
-        const double depth = Min(Max(-offset / Max(down, 1e-6), 0.0), 1.0);
-        SkinTone u = t;                     // SHADOW_TINT: the shadows blend toward the tint's chroma and hue
-        if (t.tint && depth > 0) {
-            u.chroma = t.chroma + (t.tintChroma - t.chroma) * depth;
-            const double h = t.hue + t.tintTurn * depth;
-            u.cosHue = cos(h);
-            u.sinHue = sin(h);
-        }
-        c.value = ToRgb(light, u.chroma * (1 + SkinShadowChroma * depth) * (1 + SkinSheenChroma * lit), u,
-                        SkinChromaFloor * u.chroma * Min(1.0, light / t.L), t.L);
+        c.value = ShadeOne(t, c.light - mid, down, up, sDown, sUp);
     }
 }
+
+// ---------------------------------------------------------------- the lips (vf1_skin_art.py lip_pixels / lip_colour)
+// The owner, 2026-12-08: "Make sure the lips in porcelain are visible like the base skin tone!!! Across all skin
+// tones!!!" -- the Virtual Villagers patcher's rule, number for number.
+static const double DegToRad = 3.14159265358979323846 / 180.0, RadToDeg = 180.0 / 3.14159265358979323846;
+
+// hue_and_chroma and oklab: the OKLCh hue (degrees, 0..360) and chroma, and OKLab (L, a, b) as c cos h, c sin h.
+static void Oklab(unsigned rgb, double lab[3], double *hue, double *chroma) {
+    const double lin[3] = { SkinLinear[rgb & 0xFF], SkinLinear[(rgb >> 8) & 0xFF], SkinLinear[(rgb >> 16) & 0xFF] };
+    double cube[3], v[3] = { 0, 0, 0 };
+    for (int i = 0; i < 3; ++i)
+        cube[i] = CubeRoot(SkinToLms[i][0] * lin[0] + SkinToLms[i][1] * lin[1] + SkinToLms[i][2] * lin[2]);
+    for (int k = 0; k < 3; ++k)
+        for (int i = 0; i < 3; ++i) v[k] += SkinToLab[k][i] * cube[i];
+    double h = fmod(atan2(v[2], v[1]) * RadToDeg, 360.0);
+    if (h != 0 && h < 0) h += 360.0;
+    const double c = hypot(v[1], v[2]);
+    *hue = h;
+    *chroma = c;
+    lab[0] = v[0];
+    lab[1] = c * cos(h * DegToRad);
+    lab[2] = c * sin(h * DegToRad);
+}
+
+static double Distance(const double a[3], const double b[3]) {
+    return sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
+}
+
+// lip_colour: the lip's own hue and chroma at the lightness skin that far below the middle takes (`centre`), unless
+// that does not stand off the toned cheek (`toned`) as far as the lip stands off the art's (`cheek`): then the first
+// of lip_steps that does, or the one that gets farthest.
+static unsigned LipColour(const SkinTone &t, unsigned rgb, double centre, const double cheek[3], const double toned[3],
+                          double down, double up, double sDown, double sUp) {
+    double lab[3], hue, c;
+    Oklab(rgb, lab, &hue, &c);
+    const unsigned s = ShadeOne(t, lab[0] - centre, down, up, sDown, sUp);
+    const double shaded = Lightness(s & 0xFF, (s >> 8) & 0xFF, (s >> 16) & 0xFF);
+    const double target = Distance(lab, cheek);
+    const double top = Min(toned[0] + fabs(lab[0] - cheek[0]), SkinCeil);
+    double steps[3 * 16 + 1];
+    unsigned n = 0;
+    if (shaded > SkinShadowFloor)
+        for (unsigned k = 0; k <= SkinLipSteps; ++k) steps[n++] = shaded + (SkinShadowFloor - shaded) * k / SkinLipSteps;
+    else
+        steps[n++] = shaded;
+    if (top > shaded)
+        for (unsigned k = 1; k <= 2 * SkinLipSteps; ++k) steps[n++] = shaded + (top - shaded) * k / (2 * SkinLipSteps);
+    SkinTone u = t;
+    u.cosHue = cos(hue * DegToRad);
+    u.sinHue = sin(hue * DegToRad);
+    unsigned best = 0;
+    double bestD = -1.0;
+    for (unsigned k = 0; k < n; ++k) {
+        const unsigned made = ToRgb(steps[k], c, u, 0.0, steps[k]);
+        double got[3], h2, c2;
+        Oklab(made, got, &h2, &c2);
+        const double d = Distance(got, toned);
+        if (d >= target - 1e-3) return made;
+        if (d > bestD) { best = made; bestD = d; }
+    }
+    return best;
+}
+
+static void SortDoubles(double *v, unsigned n) {      // a heap sort, smallest first
+    for (unsigned start = n / 2; start-- > 0;) {
+        for (unsigned root = start; 2 * root + 1 < n;) {
+            unsigned child = 2 * root + 1;
+            if (child + 1 < n && v[child + 1] > v[child]) ++child;
+            if (!(v[child] > v[root])) break;
+            const double x = v[root]; v[root] = v[child]; v[child] = x;
+            root = child;
+        }
+    }
+    for (unsigned end = n; end-- > 1;) {
+        const double x = v[0]; v[0] = v[end]; v[end] = x;
+        for (unsigned root = 0; 2 * root + 1 < end;) {
+            unsigned child = 2 * root + 1;
+            if (child + 1 < end && v[child + 1] > v[child]) ++child;
+            if (!(v[child] > v[root])) break;
+            const double y = v[root]; v[root] = v[child]; v[child] = y;
+            root = child;
+        }
+    }
+}
+
+static double Median(double *v, unsigned n) {
+    SortDoubles(v, n);
+    return n % 2 ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2;
+}
+
+enum { LIP_CELL_MOST = 128 * 128 };              // the largest cell the lips are looked for in (a big head: 99 x 94)
+static unsigned char LipMark[LIP_CELL_MOST];     // 1: skin, 2: wholly or mostly skin, 4: a lip, 8: the cheek
+static double LipValues[6][LIP_CELL_MOST];
 
 // ---------------------------------------------------------------- the recoloured rows
 struct Row { SdlSurface *surface; unsigned short sheet, row; unsigned char tone; unsigned used; };
@@ -1145,13 +1239,14 @@ static void DropOldest(const Row *keep) {
 // many people side by side (vf1_skin_art.PEOPLE_ACROSS). Each person is shaded once for all their frames, so a
 // colour is toned the same in every frame of theirs: a head row is one head's views, a body, action or sitting
 // row one outfit's frames, a big-head row two people (three views each), a portrait row two bodies.
-struct SheetColumns { const wchar_t *file; int columns, people; };
+struct SheetColumns { const wchar_t *file; int columns, people; bool lips; };   // lips: LIP_SHEETS, a head sheet
 static const SheetColumns SkinColumns[SKIN_SHEET_COUNT] = {
-    { L"female_heads00.png", 12, 1 }, { L"female_heads10.png", 12, 1 }, { L"female_bodies00.png", 32, 1 },
-    { L"female_actions00.png", 15, 1 }, { L"female_sit00.png", 9, 1 }, { L"male_heads00.png", 12, 1 },
-    { L"male_heads10.png", 12, 1 }, { L"male_bodies00.png", 32, 1 }, { L"male_actions00.png", 15, 1 },
-    { L"male_sit00.png", 9, 1 }, { L"bigheads00.png", 6, 2 }, { L"bigheads10.png", 6, 2 },
-    { L"highrez_bodies_final2.png", 2, 2 }, { L"carrying.png", 13, 13 },
+    { L"female_heads00.png", 12, 1, true }, { L"female_heads10.png", 12, 1, true },
+    { L"female_bodies00.png", 32, 1, false }, { L"female_actions00.png", 15, 1, false },
+    { L"female_sit00.png", 9, 1, false }, { L"male_heads00.png", 12, 1, true }, { L"male_heads10.png", 12, 1, true },
+    { L"male_bodies00.png", 32, 1, false }, { L"male_actions00.png", 15, 1, false }, { L"male_sit00.png", 9, 1, false },
+    { L"bigheads00.png", 6, 2, true }, { L"bigheads10.png", 6, 2, true },
+    { L"highrez_bodies_final2.png", 2, 2, false }, { L"carrying.png", 13, 13, false },
 };
 enum { SKIN_MOST_FRAMES = 32 };   // the most frames one person has in a row (an outfit's 32 walking frames)
 
@@ -1165,6 +1260,97 @@ static int CellWidth(int i, int width) {
 // The width of one person's pictures in a row of sheet i (0: as CellWidth).
 static int PersonWidth(int i, int width) {
     return CellWidth(i, width) ? width / SkinColumns[i].people : 0;
+}
+
+// The lips of one cell (columns cx0..cx1 of row `row`; vf1_skin_art.py Band's mouths and toned()): lip_pixels --
+// unmarked, opaque, red to pink, colorful, below SkinLipLow of the head's height, with skin left and right in their
+// row and below in their column -- in a head of at least SkinHeadMin wholly or mostly skin pixels (every skin pixel
+// when the person has none); the cheek round them (the skin within SkinLipReach) on the art and toned; each lip in
+// lip_colour. `made`: the row's copy, its skin already toned.
+enum { LIP_SIDE = 256 };
+static void Lips(const Sheet &s, const SdlSurface *from, SdlSurface *made, int row, int cellHeight, int cx0, int cx1,
+                 bool anySolid, const SkinTone &t, double mid, double lo, double hi) {
+    const SdlFormat *f = from->format;
+    const unsigned rs = Shift(f->r), gs = Shift(f->g), bs = Shift(f->b), as = Shift(f->a);
+    const unsigned keep = ~(f->r | f->g | f->b);
+    const int w = cx1 - cx0, h = cellHeight;
+    if (w <= 0 || w > LIP_SIDE || h > LIP_SIDE || w * h > LIP_CELL_MOST) return;
+    int rowMin[LIP_SIDE], rowMax[LIP_SIDE], lowest[LIP_SIDE];
+    for (int k = 0; k < LIP_SIDE; ++k) { rowMin[k] = -1; rowMax[k] = -1; lowest[k] = -1; }
+    unsigned solid = 0;
+    int top = -1, bottom = -1;
+    for (int y = 0; y < h; ++y) {
+        const int sy = row * cellHeight + y;
+        const unsigned *in = (const unsigned *)((const unsigned char *)from->pixels + sy * from->pitch);
+        const unsigned char *skin = s.skin + (unsigned)sy * s.stride;
+        for (int x = cx0; x < cx1; ++x) {
+            const unsigned part = Share(MaskValue(s, skin, x), f->a ? (in[x] >> as) & 0xFF : 255u);
+            LipMark[y * w + x - cx0] = part ? 1 : 0;
+            if (!part) continue;
+            if (!anySolid || part >= SkinSolidShare) ++solid;
+            if (rowMin[y] < 0) rowMin[y] = x - cx0;
+            rowMax[y] = x - cx0;
+            lowest[x - cx0] = y;
+            if (top < 0) top = y;
+            bottom = y;
+        }
+    }
+    if (top < 0 || solid < SkinHeadMin) return;
+    unsigned lips = 0;
+    for (int y = top; y <= bottom; ++y) {
+        if (rowMin[y] < 0 || (double)y < top + SkinLipLow * (bottom - top)) continue;
+        const unsigned *in = (const unsigned *)((const unsigned char *)from->pixels + (row * cellHeight + y) * from->pitch);
+        for (int x = rowMin[y] + 1; x < rowMax[y]; ++x) {
+            const unsigned p = in[cx0 + x];
+            if (LipMark[y * w + x] || (f->a && !((p >> as) & 0xFF)) || lowest[x] <= y) continue;
+            double lab[3], hue, c;
+            Oklab(((p >> rs) & 0xFF) | ((p >> gs) & 0xFF) << 8 | ((p >> bs) & 0xFF) << 16, lab, &hue, &c);
+            if (c >= SkinLipChroma && (hue >= SkinLipHueFrom || hue <= SkinLipHueTo)) { LipMark[y * w + x] = 4; ++lips; }
+        }
+    }
+    if (!lips) return;
+    const int reach = (int)SkinLipReach;
+    for (int y = 0; y < h; ++y)
+        for (int x = 0; x < w; ++x) {
+            if (LipMark[y * w + x] != 4) continue;
+            for (int yy = y - reach < 0 ? 0 : y - reach; yy < h && yy <= y + reach; ++yy)
+                for (int xx = x - reach < 0 ? 0 : x - reach; xx < w && xx <= x + reach; ++xx)
+                    if (LipMark[yy * w + xx] == 1) LipMark[yy * w + xx] = 9;
+        }
+    unsigned n = 0;
+    for (int y = 0; y < h; ++y) {
+        const unsigned *in = (const unsigned *)((const unsigned char *)from->pixels + (row * cellHeight + y) * from->pitch);
+        const unsigned *out = (const unsigned *)((const unsigned char *)made->pixels + y * made->pitch);
+        for (int x = 0; x < w; ++x) {
+            if (LipMark[y * w + x] != 9) continue;
+            const unsigned a = in[cx0 + x], b = out[cx0 + x];
+            double lab[3], hue, c;
+            Oklab(((a >> rs) & 0xFF) | ((a >> gs) & 0xFF) << 8 | ((a >> bs) & 0xFF) << 16, lab, &hue, &c);
+            for (int k = 0; k < 3; ++k) LipValues[k][n] = lab[k];
+            Oklab(((b >> rs) & 0xFF) | ((b >> gs) & 0xFF) << 8 | ((b >> bs) & 0xFF) << 16, lab, &hue, &c);
+            for (int k = 0; k < 3; ++k) LipValues[3 + k][n] = lab[k];
+            ++n;
+        }
+    }
+    if (!n) return;
+    double cheek[3], toned[3];
+    for (int k = 0; k < 3; ++k) {
+        cheek[k] = Median(LipValues[k], n);
+        toned[k] = Median(LipValues[3 + k], n);
+    }
+    double sDown, sUp;
+    Scales(t, (mid - lo) * SkinShading, (hi - mid) * SkinShading, &sDown, &sUp);
+    for (int y = 0; y < h; ++y) {
+        const unsigned *in = (const unsigned *)((const unsigned char *)from->pixels + (row * cellHeight + y) * from->pitch);
+        unsigned *out = (unsigned *)((unsigned char *)made->pixels + y * made->pitch);
+        for (int x = 0; x < w; ++x) {
+            if (LipMark[y * w + x] != 4) continue;
+            const unsigned p = in[cx0 + x];
+            const unsigned c = LipColour(t, ((p >> rs) & 0xFF) | ((p >> gs) & 0xFF) << 8 | ((p >> bs) & 0xFF) << 16,
+                                         mid, cheek, toned, mid - lo, hi - mid, sDown, sUp);
+            out[cx0 + x] = (p & keep) | (c & 0xFF) << rs | ((c >> 8) & 0xFF) << gs | ((c >> 16) & 0xFF) << bs;
+        }
+    }
 }
 
 static SdlSurface *MakeRow(int i, const SdlSurface *from, int cellHeight, int row, unsigned tone) {
@@ -1226,12 +1412,14 @@ static SdlSurface *MakeRow(int i, const SdlSurface *from, int cellHeight, int ro
             }
         }
         // 2. the person's reach (2nd and 98th percentiles), their middle, and each colour in the tone
+        double lo = 0, hi = 0, mid = 0;
         if (ok && pixels) {
             CountAll = !solid;             // no wholly or mostly skin pixel: every skin pixel counts
             if (!CountAll) pixels = solid;
             SortColours();
-            const double lo = Percentile(pixels, SkinPercentiles[0]), hi = Percentile(pixels, SkinPercentiles[2]);
-            const double mid = Middle(SkinTones[tone], lo, hi, frames);
+            lo = Percentile(pixels, SkinPercentiles[0]);
+            hi = Percentile(pixels, SkinPercentiles[2]);
+            mid = Middle(SkinTones[tone], lo, hi, frames);
             ShadeColours(SkinTones[tone], mid, mid - lo, hi - mid);
         }
         // 3. the copy: the skin in the tone, everything else (and all alpha) as it is
@@ -1257,6 +1445,11 @@ static SdlSurface *MakeRow(int i, const SdlSurface *from, int cellHeight, int ro
                 out[x] = p;
             }
         }
+        // 4. a head sheet's lips, each cell's, after the cheek round them is toned
+        if (ok && pixels && SkinColumns[i].lips && cellWidth * cellHeight <= LIP_CELL_MOST)
+            for (int cx0 = x0; cx0 < x1; cx0 += cellWidth)
+                Lips(s, from, made, row, cellHeight, cx0, cx0 + cellWidth < x1 ? cx0 + cellWidth : x1, anySolid != 0,
+                     SkinTones[tone], mid, lo, hi);
         ClearColours();
     }
     __asm { fldcw control }
