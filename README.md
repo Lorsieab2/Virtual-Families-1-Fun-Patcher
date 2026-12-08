@@ -30,7 +30,7 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 - **Time Controls** (its own patch, optional and on by default, as in the Virtual Families 2 patcher; it was part of
   Cheat Upgrades before): pause, resume, Slow, Normal, Fast, 5x and 10x speed, and Time Warp at the store's Time Warp
   price ($2,000 x the Prices slider; free with Free and Guaranteed Cheats). The speed is never saved.
-- **Learning Skills Never Fails** (optional, off by default; Select All Patches and Owner's Defaults leave it off, as in
+- **Learning Skills Never Fails** (optional, off by default and in Owner's Defaults; Select All Patches ticks it, as in
   the Virtual Villagers Fun Patcher): every career work session succeeds, at every level. It wins over the
   Skill/Career Practice Success slider.
 - **Special Upgrades** (on by default): VF2-style purchases (Brokerage Account, Food Club,
@@ -165,25 +165,30 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   lists them, the Family History log records them, and the Content Filters
   apply to them. Every Random Event Can Happen skips their age limits and
   needs (TV Night still needs a TV).
-- **Content Filters** (off by default; its **Settings...** window holds the
+- **Content Filters** (off by default, in Owner's Defaults and in Select All Patches; its **Settings...** window holds the
   Virtual Villagers Fun Patcher's 28 filters) keep the ticked kinds of
   content out: a game event whose own words touch one no longer happens (up
   to 7 of the 71: The Earthquake, Allergy Season, The Power Failure, both
   Little Visitors and two old friends' e-mails; Roll the Dice and Pick an
   Event leave them out too), a custom event that touches one is left out, and
   a random outcome that alone touches one is dropped. **Content Notes** (on in
-  Owner's Defaults only) start a custom event that may show a sensitive
+  Owner's Defaults only; Select All Patches does not tick it) start a custom event that may show a sensitive
   subject with "Content note: ..."; no game event needs one.
 - **Counters** on the menu: Generation and Oldest Villager.
 
 **Presets** (as in the Virtual Villagers Fun Patcher, each with a "?" guide):
-**Select All Patches** ticks every setting except the Experimental ones, the
-Difficulty Sliders and Learning Skills Never Fails (as `--enable-all`);
+**Select All Patches** ticks what the Virtual Villagers Fun Patcher's Select All
+ticks (as `--enable-all`): every setting except the Experimental ones, Skin Tones,
+Change Sex and Gender Presentation, Content Notes, Content Filters and the
+Difficulty Sliders other than 0.1-10x Sickness Speed and 0.1-10x Food Eaten
+(their numbers are left as they are); Learning Skills Never Fails is ticked.
 **Default Patches** ticks the defaults (every setting except Cheat Upgrades,
 Flea Market, Free and Guaranteed Cheats, Learning Skills Never Fails, Skin Tones,
-Sharp Full Screen Picture (4K Filter), Use Unicode Font, Up to 28 Children,
+Change Sex and Gender Presentation, Revive a Family Member, All Children Collect
+Together, Sharp Full Screen Picture (4K Filter), Use Unicode Font, Up to 28 Children,
 Every Random Event Can Happen, More Events, Content Filters, Content Notes and
-the eleven Difficulty Sliders: of the 51 settings, 27 are on and 24 off); **Owner's Defaults**
+the eleven Difficulty Sliders: of the 53 settings, 27 are on and 26 off) and sets
+every Difficulty Slider back to 1x (the bank to the game's 10%); **Owner's Defaults**
 ticks every setting except Up to 28 Children, Use Unicode Font (Render Unicode
 with In-Game Fonts is ticked instead), Content Filters and Learning Skills Never
 Fails, and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
@@ -338,7 +343,7 @@ Six settings change the base game on their own (plus the optional ones below):
   window, which also gives living family members a last name in the save and every log (with a backup). Its own
   DLL, `vf1last.dll`, never uses the game's random numbers. **Not live tested yet** -- see `docs/LAST_NAMES.md`.
 
-- **Skin Tones** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick it): every family member
+- **Skin Tones** (a Main Patch, off by default and in Select All Patches; Owner's Defaults ticks it): every family member
   drawn in one of eleven skin tones, Default/Base Game (the game's own skin) then S1 Porcelain to S10 Ebony, looking
   exactly like the Virtual Villagers Fun Patcher's tones (its recolour, number for number: `patcher/vf1_skin_art.py`).
   Random tones (any of the eleven) for founders, newcomers and the family the first time; **Preferred skin tone** (in
@@ -349,8 +354,8 @@ Six settings change the base game on their own (plus the optional ones below):
   Changing a tone in the game is always free. The "?" shows the ten tones on a woman and a man, drawn from your own game's pictures. Its own DLL,
   `vf1skin.dll`. **Not live tested yet** -- see `docs/SKIN_TONES.md`.
 
-- **Change Sex and Gender Presentation** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick
-  it; its controls need Cheat Upgrades): the Virtual Villagers Fun Patcher's Change sex and Gender presentation, in a
+- **Change Sex and Gender Presentation** (a Main Patch, off by default and in Select All Patches; Owner's Defaults
+  ticks it; its controls need Cheat Upgrades): the Virtual Villagers Fun Patcher's Change sex and Gender presentation, in a
   Looks area of the Upgrades button's Villager Cheats, free. Change sex (Yes / No, No the default) writes the sex
   field (`CVillager +2A38h`) and the current generation's own Family Tree entries (valid, slot, name); the head and
   body numbers, name, skills, career, marriage and parent records stay; a pregnant family member stays pregnant (the

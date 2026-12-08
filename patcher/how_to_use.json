@@ -104,7 +104,7 @@
         "Nothing to click: tick it, patch, and play as usual.",
         "How much a success brings stays the game's own; the Career Progress Speed and Salary sliders still count.",
         "It wins over the Skill/Career Practice Success slider: while it is ticked, that slider's number is not used.",
-        "Off in Default Patches, Select All Patches and Owner's Defaults: tick it yourself if you want it. Not yet tested in a running game."
+        "Off in Default Patches and Owner's Defaults; Select All Patches ticks it, as in the Virtual Villagers patcher. Not yet tested in a running game."
       ]
     },
     {
@@ -205,7 +205,7 @@
         "Keeps kinds of content you choose out of the events: tick them in Settings... (28 filters, such as Fires or Serious disasters).",
         "A game event that touches a ticked filter no longer happens; Settings... names the ones each filter keeps out.",
         "A custom event that touches one is left out; an outcome that alone touches one is dropped.",
-        "Off by default."
+        "Off everywhere, Owner's Defaults too; Select All Patches does not tick it, as in the Virtual Villagers patcher."
       ]
     },
     {
@@ -213,7 +213,7 @@
       "guide": [
         "A custom event that may show a sensitive subject starts with a short note, such as \"Content note: Bereavement\".",
         "It never says which outcome will come. Needs Custom Events.",
-        "On in Owner's Defaults only."
+        "Off by default and in Select All Patches; on in Owner's Defaults only, as in the Virtual Villagers patcher."
       ]
     },
     {
@@ -289,7 +289,7 @@
         "A child gets their place back. A spouse whose partner remarried lives in the house and is shown under the current spouse.",
         "Someone back at 20 with no career is a grown-up all the same: never sent to college, and able to have babies.",
         "For people who died before this patch, run Add Earlier Deaths to Revive on the Tools tab once.",
-        "On by default. Not yet tested in a running game; your save file itself is never changed."
+        "Off by default; Owner's Defaults and Select All Patches tick it, as in the Virtual Villagers patcher. Not yet tested in a running game; your save file itself is never changed."
       ]
     },
     {
@@ -311,7 +311,7 @@
         "Newcomers and your family the first time get a random tone, or mostly your Preferred skin tone (Settings... window).",
         "A baby's tone comes from its parents, like its head; about 1 in 20 is quite different from both. Random inheritance (Settings...) gives that share of babies any tone instead.",
         "Change a tone, free: Upgrades, Villager Cheats, Change Appearance (needs Cheat Upgrades). Reset to birth tone puts theirs back.",
-        "Off by default; Select All Patches and Owner's Defaults tick it. Your save file itself is never changed.",
+        "Off by default and in Select All Patches; Owner's Defaults ticks it, as in the Virtual Villagers patcher. Your save file itself is never changed.",
         "The picture shows the ten tones on a woman and a man, made from your own game's pictures."
       ]
     },
@@ -322,7 +322,7 @@
         "Change sex asks Yes / No first, then changes the sex the game keeps; press it again to change it back. They are drawn with the other sex's hairstyles and outfits.",
         "The name, skills, career, marriage and parents stay. A pregnant family member stays pregnant. Babies follow the game's own rule: one female and one male.",
         "Gender presentation only changes how they are drawn; the sex the game keeps stays as it is.",
-        "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game, so back up your saves first."
+        "Off by default and in Select All Patches; Owner's Defaults ticks it, as in the Virtual Villagers patcher. Not yet tested in a running game, so back up your saves first."
       ]
     },
     {
@@ -410,7 +410,7 @@
         "Makes family members fall ill more often (or less often).",
         "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
         "Only the chance of falling ill changes: how long an illness lasts, how it gets worse and the cures stay the same.",
-        "Off unless ticked. Owner's Defaults ticks it at 2."
+        "Off unless ticked. Owner's Defaults ticks it at 2. Select All Patches ticks it too and leaves its number as it is."
       ]
     },
     {
@@ -419,7 +419,7 @@
         "Makes each meal take more (or less) food from the kitchen.",
         "Tick it, click its Settings... button, then move the slider or type a number in the box: 10 is 10 times, -2 half, -10 a tenth, 1 the normal game.",
         "How full a meal makes someone stays the same, so the kitchen simply empties faster (or slower). Keep an eye on the food count.",
-        "Off unless ticked. Owner's Defaults ticks it at 2."
+        "Off unless ticked. Owner's Defaults ticks it at 2. Select All Patches ticks it too and leaves its number as it is."
       ]
     },
     {
@@ -577,7 +577,9 @@
       "section": "Patching",
       "title": "Select All Patches",
       "guide": [
-        "Ticks every patch except the Experimental ones, the Difficulty Sliders and Learning Skills Never Fails, which you tick yourself.",
+        "Ticks every patch, as the Virtual Villagers patcher's Select All, except the Experimental ones and these, which you tick yourself:",
+        "Skin Tones, Change Sex and Gender Presentation, Content Notes, Content Filters and the Difficulty Sliders.",
+        "Of the sliders it ticks only 0.1-10x Sickness Speed and 0.1-10x Food Eaten, and leaves their numbers as they are (1x unless you moved them).",
         "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats.",
         "Click Enable/Disable Patches afterwards to apply it."
       ]
@@ -588,7 +590,8 @@
       "guide": [
         "Ticks the recommended set: what a fresh install starts with.",
         "Every patch except Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, Sharp Full Screen Picture (4K Filter), the Difficulty Sliders and the Experimental Up to 28 Children.",
-        "Also off: Skin Tones, Use Unicode Font, Learning Skills Never Fails, Every Random Event Can Happen, More Events, Content Filters and Content Notes.",
+        "Also off: Skin Tones, Use Unicode Font, Learning Skills Never Fails, Every Random Event Can Happen, More Events, Content Filters, Content Notes and Revive.",
+        "Every Difficulty Slider's number goes back to 1x (the bank to the game's 10%), the normal game.",
         "Click Enable/Disable Patches afterwards to apply it."
       ]
     },
