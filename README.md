@@ -605,7 +605,17 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Time Controls speeds (Slow 20, Fast 5, 5x 2, 10x 1) are not offered either: vf1fun.dll saves every family at
     Normal (or Paused) and loads any save holding one of them at Normal (theGameState Save / Load wrappers, since
     v0.3.0), so no installed game can produce one in a save. A save the old v0.2.0 left at one is named in words
-    and refused. Module `patcher/vf1_game_speed.py`, tests `tests/test_game_speed.py`.
+    and refused. Setting Normal asks first and says that the game will catch up the time from then until the family
+    is next played (time away, up to 24 hours of it), as when you quit without pausing. Below, as in the Virtual
+    Villagers patcher's Repair Saves & Logs: **Set the speed in a backup...** picks one of the folder's backups,
+    a save in it and Paused or Normal, asks Yes/No and changes only that backup's copy (`set_backup_speed`: the
+    same bytes as above, written through a temporary file, read back, its file time kept, and the backup's
+    Children, Revive, Skin Tones and Event Mail files for it re-matched; anything that fails is put back); a
+    tick box pauses the backed-up saves still at Normal (backups made before the patcher paused its backups,
+    `unpaused_backup_saves`), and **Choose saves...** picks others, then **Set the saves to Paused** (Yes/No)
+    pauses them (`pause_saves`: only a family's save in one of a save folder's backups; any other file, a
+    family's own save included, is listed and left as it is). The live saves are never written by these.
+    Module `patcher/vf1_game_speed.py`, tests `tests/test_game_speed.py`.
   - **Game Mechanics...:** a read-only window, modelled on the Virtual Villagers Fun Patcher's, that shows how
     the stock game works underneath, grouped by topic with a link to each at the top: time and ageing (with the
     emulated time-away limits), needs and upkeep, health, sickness, old age and death, pregnancy and babies,

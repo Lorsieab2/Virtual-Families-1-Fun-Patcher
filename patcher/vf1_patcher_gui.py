@@ -797,6 +797,15 @@ def install_window_behaviour(root: tk.Misc) -> None:
 
 # How often the main thread pumps the event loop while a worker runs.
 WAIT_POLL_SECONDS = 0.03
+# Game Speed's Normal: the paused time is never aged in, but the game catches up the real time from the change to the
+# next time it runs (time away, up to 24 hours: vf1_game_mechanics), as for any family saved at Normal.
+UNPAUSE_WARNING = ("Set to Normal, the next time you play this family the game will catch up the time from now until "
+                   "then, as when you quit without pausing (up to 24 hours of it). Family members may age, have "
+                   "babies or die in that time.\n\n")
+BACKUP_SPEED_INTRO = ("Sets the game speed of the save you choose in the backup you choose, exactly as the game's own "
+                      "Pause and Unpause set it. Only the backup's copies change; your own saves do not. A backup "
+                      "set to Normal catches up on the time since you set it when you restore it and play (up to 24 "
+                      "hours of it). Slow and Fast are not offered: the game never keeps them in a save.")
 # How long to keep retrying the modal grab before giving up loudly.
 GRAB_TIMEOUT_SECONDS = 2.0
 
@@ -5536,6 +5545,87 @@ class VF1PatcherGUI:
         set_button = ttk.Button(buttons, text="Set Speed")
         set_button.pack(side="left")
         ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
+        # The game speed in backups (ported from the Virtual Villagers patcher's Repair Saves & Logs; the owner,
+        # v1.35.92: "ALLOW THE ABILITY IN REPAIR SAVES TO SET THE GAME SPEED IN BACKUPS TOO", and 2026-10-08: a
+        # restored backup must never catch up on the time since it was made). Only backups' copies change.
+        ttk.Separator(frame).grid(row=6, column=0, columnspan=3, sticky="we", pady=(14, 8))
+        backup_speed_button = ttk.Button(frame, text="Set the speed in a backup…",
+                                         command=lambda: self._backup_speed_dialog(dialog, folder(), on_close=load_backups))
+        backup_speed_button.grid(row=7, column=0, columnspan=3, sticky="w")
+        pause_backups_var = tk.BooleanVar(value=False)
+        pause_backups_box = ttk.Checkbutton(frame, variable=pause_backups_var)
+        pause_backups_box.grid(row=8, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        picked_saves: list[Path] = []
+        pick_row = ttk.Frame(frame)
+        pick_row.grid(row=9, column=0, columnspan=3, sticky="w", pady=(4, 0))
+        pick_label = ttk.Label(pick_row, text="Set other saves to Paused: none chosen")
+        pause_button = ttk.Button(frame, text="Set the saves to Paused")
+        pause_button.grid(row=10, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        unpaused: list[Path] = []
+
+        def show_picked() -> None:
+            pick_label.configure(text=f"Set other saves to Paused: {len(picked_saves)} chosen"
+                                 if picked_saves else "Set other saves to Paused: none chosen")
+            wanted = (pause_backups_var.get() and unpaused) or picked_saves
+            pause_button.configure(state="normal" if wanted else "disabled")
+
+        def pick_saves() -> None:
+            where = folder()
+            start_in = where / save_backup.BACKUPS_FOLDER if where is not None else None
+            where_to = {"initialdir": str(start_in)} if start_in is not None and start_in.is_dir() else {}
+            chosen = filedialog.askopenfilenames(
+                parent=dialog, title="Saves to set to Paused game speed",
+                filetypes=[("Virtual Families saves", "*.ldw")], **where_to)
+            picked_saves[:] = [Path(p) for p in chosen]
+            show_picked()
+
+        ttk.Button(pick_row, text="Choose saves…", command=pick_saves).pack(side="left")
+        pick_label.pack(side="left", padx=(8, 0))
+
+        def load_backups() -> None:
+            where = folder()
+            unpaused[:] = []
+            if where is not None:
+                with contextlib.suppress(OSError):
+                    unpaused[:] = self._run_with_wait("Looking for backed-up saves that are not paused…\n\n"
+                                                      "Nothing is changed.",
+                                                      lambda: game_speed.unpaused_backup_saves(where))
+            pause_backups_var.set(bool(unpaused))
+            if unpaused:
+                pause_backups_box.configure(
+                    text=f"Set the game speed to Paused in {len(unpaused)} backed-up save(s) of this folder that "
+                         "are not paused (so a restored backup never catches up)")
+                pause_backups_box.grid()
+            else:
+                pause_backups_box.grid_remove()
+            has_backups = where is not None and bool(save_backup.list_backups(where))
+            backup_speed_button.configure(state="normal" if has_backups else "disabled")
+            show_picked()
+
+        def pause_now() -> None:
+            to_pause = list(unpaused if pause_backups_var.get() else []) + list(picked_saves)
+            if not to_pause:
+                return
+            if not messagebox.askyesno(
+                    "Game Speed",
+                    f"Set the game speed to Paused in {len(to_pause)} save(s)?\n\nOnly the backups' copies change; "
+                    "your own saves do not.", parent=dialog):
+                return
+            paused = self._run_with_wait("Setting the saves to Paused…", lambda: game_speed.pause_saves(to_pause))
+            text = f"Game speed set to Paused in {len(paused.paused)} save(s)"
+            if paused.already:
+                text += f"; {len(paused.already)} already paused"
+            if paused.skipped:
+                text += "; left as they were: " + "; ".join(f"{p.name} ({why})" for p, why in paused.skipped)
+            text += (". Each save was paused exactly as the game's own pause key pauses it (its game clock stopped "
+                     "and its timers kept), as if you had paused and quit.")
+            self.status_var.set(f"Game Speed: {len(paused.paused)} backed-up save(s) set to Paused.")
+            messagebox.showinfo("Game Speed", text, parent=dialog)
+            picked_saves[:] = []
+            load_backups()
+
+        pause_backups_var.trace_add("write", lambda *_a: show_picked())
+        pause_button.configure(command=pause_now)
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -5582,6 +5672,7 @@ class VF1PatcherGUI:
                 if first is not None:
                     slot_list.selection_set(first)
             picked()
+            load_backups()
 
         def start() -> None:
             info = chosen_slot()
@@ -5593,7 +5684,8 @@ class VF1PatcherGUI:
             if not messagebox.askyesno(
                     "Game Speed",
                     f"Set \"{info.name or '(no name)'}\" (Save {info.slot}) in {where.name} from {info.state.label} "
-                    f"to {target}?\n\nThe save folder is backed up first.", parent=dialog):
+                    f"to {target}?\n\n{UNPAUSE_WARNING if target == game_speed.NORMAL_NAME else ''}"
+                    "The save folder is backed up first.", parent=dialog):
                 return
             try:
                 result = self._run_with_wait(
@@ -5632,9 +5724,112 @@ class VF1PatcherGUI:
         dialog._vf1_set_button = set_button  # type: ignore[attr-defined]
         dialog._vf1_start = start  # type: ignore[attr-defined]
         dialog._vf1_choose = choose  # type: ignore[attr-defined]
+        dialog._vf1_backup_speed_button = backup_speed_button  # type: ignore[attr-defined]
+        dialog._vf1_pause_backups_var = pause_backups_var  # type: ignore[attr-defined]
+        dialog._vf1_pause_backups_box = pause_backups_box  # type: ignore[attr-defined]
+        dialog._vf1_picked_saves = picked_saves  # type: ignore[attr-defined]
+        dialog._vf1_pick_saves = pick_saves  # type: ignore[attr-defined]
+        dialog._vf1_pick_label = pick_label  # type: ignore[attr-defined]
+        dialog._vf1_pause_button = pause_button  # type: ignore[attr-defined]
+        dialog._vf1_pause_now = pause_now  # type: ignore[attr-defined]
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
         self._hold(dialog)
         return dialog
+
+    def _backup_speed_dialog(self, parent, folder: Path | None, on_close=None) -> tk.Toplevel | None:
+        """One backup of this save folder, a save in it and a game speed; Set the speed changes that backup's copy
+        only (vf1_game_speed.set_backup_speed), never the saves the game plays (ported from the Virtual Villagers
+        patcher's _backup_speed_dialog)."""
+        backups = save_backup.list_backups(folder) if folder is not None else []
+        if not backups:
+            return None
+        window, inner = self._scrolling_dialog("Game Speed: game speed in a backup")
+        window.transient(parent)
+        ttk.Label(inner, wraplength=560, justify="left", text=BACKUP_SPEED_INTRO).pack(anchor="w")
+
+        def label(info) -> str:
+            slots = ", ".join(f"Save {n}" for n in info.slots)
+            return f"{info.label}" + (f" ({slots})" if slots else "")
+
+        labels = [f"{i}. {label(info)}" for i, info in enumerate(backups, 1)]   # unique, newest first
+        backup_var = tk.StringVar(value=labels[0])
+        ttk.Label(inner, text="Backup:").pack(anchor="w", pady=(8, 0))
+        backup_box = ttk.Combobox(inner, textvariable=backup_var, values=labels, state="readonly", width=70)
+        backup_box.pack(anchor="w")
+        save_var = tk.StringVar()
+        ttk.Label(inner, text="Save:").pack(anchor="w", pady=(8, 0))
+        save_box = ttk.Combobox(inner, textvariable=save_var, state="readonly", width=70)
+        save_box.pack(anchor="w")
+        speed_var = tk.StringVar(value=game_speed.SPEED_CHOICES["paused"])
+        ttk.Label(inner, text="Game speed:").pack(anchor="w", pady=(8, 0))
+        ttk.Combobox(inner, textvariable=speed_var, values=list(game_speed.SPEED_CHOICES.values()),
+                     state="readonly", width=20).pack(anchor="w")
+        saves: list = []
+
+        def load_saves(*_args) -> None:
+            info = backups[labels.index(backup_var.get())]
+            saves[:] = game_speed.read_backup_slots(info.path)
+            names = [slot.label for slot in saves]
+            save_box.configure(values=names)
+            save_var.set(names[0] if names else "")
+
+        def apply() -> None:
+            info = backups[labels.index(backup_var.get())]
+            names = [slot.label for slot in saves]
+            if save_var.get() not in names:
+                messagebox.showinfo("Game Speed", f"Backup {info.label}:\nIt holds no slot saves.", parent=window)
+                return
+            number = saves[names.index(save_var.get())].slot
+            target = speed_var.get()
+            if not messagebox.askyesno(
+                    "Game Speed",
+                    f"Set the game speed of Save {number} in backup {info.label} to {target}?\n\n"
+                    + (UNPAUSE_WARNING if target == game_speed.NORMAL_NAME else "")
+                    + "Only the backup's copy changes; your own saves do not.", parent=window):
+                return
+            try:
+                done = self._run_with_wait("Setting the game speed in the backup…",
+                                           lambda: game_speed.set_backup_speed(folder, info.path, target, number))
+            except (game_speed.SpeedError, save_backup.BackupError, OSError) as exc:
+                messagebox.showerror("Game Speed", f"The game speed was not changed. {exc}", parent=window)
+                return
+            lines = [f"Backup {info.label}:"]
+            lines += [f"{name}: {new} (was {old})" for name, old, new in done.changed]
+            lines += [f"{name}: already {target}" for name in done.already]
+            lines += [f"{name}: left as it is ({why})" for name, why in done.skipped]
+            if len(lines) == 1:
+                lines.append("It holds no slot saves.")
+            lines.append("Your own saves were not changed.")
+            self.status_var.set(f"Game Speed: backup {info.label} changed." if done.changed
+                                else "Game Speed: nothing was changed.")
+            messagebox.showinfo("Game Speed", "\n".join(lines), parent=window)
+            load_saves()
+
+        backup_box.bind("<<ComboboxSelected>>", load_saves)
+        load_saves()
+        buttons = ttk.Frame(inner)
+        buttons.pack(anchor="w", pady=(12, 0))
+        ttk.Button(buttons, text="Set the speed", command=apply).pack(side="left")
+
+        def close() -> None:
+            window.destroy()
+            with contextlib.suppress(tk.TclError):
+                parent.grab_set()               # the Game Speed window holds the patcher again
+            if on_close is not None:
+                on_close()                      # a backup set to Normal here is listed to pause again
+
+        ttk.Button(buttons, text="Close", command=close).pack(side="left", padx=(8, 0))
+        window.protocol("WM_DELETE_WINDOW", close)
+        window._vf1_close = close  # type: ignore[attr-defined]
+        window._vf1_backup_var = backup_var  # type: ignore[attr-defined]
+        window._vf1_backup_labels = labels  # type: ignore[attr-defined]
+        window._vf1_load_saves = load_saves  # type: ignore[attr-defined]
+        window._vf1_save_var = save_var  # type: ignore[attr-defined]
+        window._vf1_save_box = save_box  # type: ignore[attr-defined]
+        window._vf1_speed_var = speed_var  # type: ignore[attr-defined]
+        window._vf1_apply = apply  # type: ignore[attr-defined]
+        self._hold(window)
+        return window
 
     def _on_close(self) -> None:
         self._save_current_paths()
