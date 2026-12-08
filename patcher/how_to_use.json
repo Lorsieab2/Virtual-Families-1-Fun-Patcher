@@ -781,11 +781,11 @@
       "guide": [
         "Quit the game first, then pick the save folder and the family; the logs are checked.",
         "Tick what to do, then Repair. Your saves are backed up first, as \"Backup <date> (before repair)\", so it can be undone with Restore Saves.",
-        "End cut-off records: a Family History record the game stopped writing gets its line ended, so the next one starts on its own line.",
-        "Set damaged data files aside: a Children, Revive or Skin Tones file the game cannot read is moved beside itself, never deleted.",
-        "Restore whole names from the logs: a long name the Names file lost comes back when the log proves it.",
-        "Reset values the game cannot hold: health, needs, moods, fertility or \"Wants kids?\" outside the game's own range go to the nearest end of it.",
+        "Repairs: end cut-off records, set damaged data files aside (never deleted), restore long names the logs prove, and put values the game cannot hold back in its range.",
         "Give last names to everyone in the family tree (off until ticked): anyone with no last name, alive or dead, gets one by the Last Names rules, everywhere.",
+        "Add death records: a family member the save's Family Tree shows dead with no Death record in the Family History log gets one, marked as recorded afterwards.",
+        "Add revive records: those who died with no Revive record get one, so Revive a Family Member can bring them back (for this family only).",
+        "Every kind is listed; one with nothing to do is grayed out. A long list shows 8 lines; Show the list... shows it all. Backups... and Game speed... open those windows.",
         "Only what can be put right safely is offered; Check Saves & Logs lists everything else."
       ]
     },
