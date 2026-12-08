@@ -1887,6 +1887,7 @@ static const wchar_t *FamilyFullText() {
 #include "appearance_page.inc"
 #include "looks_page.inc"
 #include "services.inc"
+#include "time_skip.inc"
 #include "patcher_achievements.inc"
 #include "pickups.inc"
 #include "details_upgrades.inc"

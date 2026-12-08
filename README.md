@@ -30,6 +30,15 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
 - **Time Controls** (its own patch, optional and on by default, as in the Virtual Families 2 patcher; it was part of
   Cheat Upgrades before): pause, resume, Slow, Normal, Fast, 5x and 10x speed, and Time Warp at the store's Time Warp
   price ($2,000 x the Prices slider; free with Free and Guaranteed Cheats). The speed is never saved.
+  - **Choose Time Skip Amount** (the Virtual Villagers Fun Patcher's upgrade): type 1 to 72 years and the family
+    moves forward that many years, one Time Warp of up to 3 years at a time, with the game running normally between
+    them, so birthdays, babies, leaving home and old age happen as after a Time Warp. It costs the Time Warp's price
+    once (free with Free and Guaranteed Cheats), charged with the first step. As in VV it is refused while the game
+    is paused, and no step is ever made while the game is paused or one of the game's own dialogs (an event, an
+    e-mail, a question, a tutorial tip) is up: each step, the first too, waits until the game has run unpaused for
+    1 second. Keep the game running (not paused) until a message says the years have passed; loading another save,
+    a new family or no one left at home stops it. Each step is a Time Warp record
+    in the Family History log.
 - **Learning Skills Never Fails** (optional, off by default and in Owner's Defaults; Select All Patches ticks it, as in
   the Virtual Villagers Fun Patcher): every career work session succeeds, at every level. It wins over the
   Skill/Career Practice Success slider.

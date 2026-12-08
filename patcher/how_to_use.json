@@ -103,7 +103,7 @@
       "ids": ["FreeAndGuaranteedCheats"],
       "guide": [
         "The cheats that give something for nothing or never fail: Force Successful Pregnancy, the Clothing and Hairstyles page, Anti-Spam Software Ownership and the Flea Market's Get for free.",
-        "It also makes every paid item free: the Services page, Time Controls' Time Warp, Roll the Dice and Pick an Event.",
+        "It also makes every paid item free: the Services page, Time Controls' Time Warp and Choose Time Skip Amount, Roll the Dice and Pick an Event.",
         "Each button also needs its own page: Cheat Upgrades, Flea Market, Special Upgrades, Time Controls, Roll the Dice or Pick an Event.",
         "Off by default: without it those buttons are hidden and the paid items cost their prices."
       ]
@@ -143,6 +143,8 @@
         "In the store, click Upgrades, then Time Controls: pause and resume the game, or choose Slow, Normal or Fast (the game's own speeds), 5x or 10x.",
         "Time Warp moves everyone at home three years on: birthdays, leaving home and old age still happen as usual.",
         "Time Warp costs the store's Time Warp price ($2,000, times the Prices slider); a family that cannot afford it is told so. Free with Free and Guaranteed Cheats.",
+        "Choose Time Skip Amount: type 1 to 72 years. The family moves on that many years, one Time Warp at a time, for the Time Warp's price once.",
+        "It cannot start while the game is paused. Keep the game running until a message says the years have passed; it waits while paused or a game message is up. Loading a save stops it.",
         "The speed you pick is never saved: a family always comes back at normal speed.",
         "On by default, and not a cheat, as in the Virtual Families 2 patcher. Not yet tested in a running game."
       ]
