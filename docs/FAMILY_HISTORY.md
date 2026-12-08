@@ -206,6 +206,15 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
   Current spouse of Ann: Bob     (the newest generation, both alive)
   Generation: 1
   Note: Recorded afterwards (from the save's Family Tree: no dates, ages, causes, twins or earlier spouses)
+
+[backfilled, no date] Death 3            (Repair Saves & Logs: a family member the save's Family Tree shows dead,
+  Name: Cal                               slot -1, with no Death record in the family's part of the log; numbered
+  Sex: Male                               on from the log's highest Death record)
+  Head: 11
+  Body: 12
+  Family role: Child             (their place in that generation's Family Tree record: Parent, Parent (married in)
+  Generation: 1                   or Child; the generation is the record's)
+  Note: Recorded afterwards (from the save's Family Tree: no date, age at death or cause of death)
 ```
 
 With Skin Tones in the game (vf1skin.dll), a Birth record's child also has a `    Skin tone: <tone>` line under its

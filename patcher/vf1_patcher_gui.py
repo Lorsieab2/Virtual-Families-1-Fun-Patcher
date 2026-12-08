@@ -53,6 +53,10 @@ TOOLS_GAME_TITLE = "Virtual Families"
 # The Tools tab tool that records family members who died before Revive was on (the same name in the Virtual
 # Families 2 patcher; the owner, 2026-12-02: "rename to make it clearer").
 REVIVE_EARLIER_TITLE = "Add Earlier Deaths to Revive"
+# Repair Saves & Logs' checklist (the Virtual Villagers patcher's): the gray of its notes, and the lines a row shows
+# before "... and N more" and Show the list...
+GRAY_NOTE = "#555555"
+PREVIEW_LINES = 8
 PATCHER_RELEASES_URL = "https://github.com/Lorsieab2/Virtual-Families-1-Patcher/"
 PATCHER_ICON_PNG = "patcher_icon.png"
 PATCHER_ICON_ICO = "patcher_icon.ico"
@@ -3757,12 +3761,48 @@ class VF1PatcherGUI:
         self._regrab(parent)
         if not result.repairs:
             self.status_var.set(f"Repair Saves & Logs: {_who(info)}: nothing to repair.")
-            messagebox.showinfo(
-                "Repair Saves & Logs",
-                f"{_who(info)} (Save {info.slot}, {folder.name}): {result.summary}\n\nThere is nothing Repair Saves & "
-                "Logs can put right. Check Saves & Logs shows every line. Nothing was changed.", parent=parent)
-            return None
+        # The checklist always opens, as the Virtual Villagers patcher's does: it also holds Backups... and Game
+        # speed..., and every kind is a row (one with nothing to do is shown disabled, with a gray note).
         return self._show_repair_checklist(parent, folder, info, result)
+
+    def _repair_list_dialog(self, parent: tk.Toplevel, title: str, lines: list[str]) -> tk.Toplevel:
+        """A checklist row's whole list (the Virtual Villagers patcher's "Show the list..." window,
+        _history_list_dialog): every line, in a scrolled read-only text, with Close."""
+        window = tk.Toplevel(parent)
+        window.title(f"Repair Saves & Logs: {title}")
+        window.transient(parent)
+        frame = ttk.Frame(window, padding=12)
+        frame.pack(fill="both", expand=True)
+        ttk.Label(frame, text=f"{title} ({len(lines)}):", wraplength=760, justify="left").pack(anchor="w", pady=(0, 8))
+        body = ttk.Frame(frame)
+        body.pack(fill="both", expand=True)
+        text = tk.Text(body, wrap="word", width=110, height=30)
+        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
+        text.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        text.pack(side="left", fill="both", expand=True)
+        text.insert("1.0", "\n".join(lines))
+        text.configure(state="disabled")
+
+        def close() -> None:
+            window.destroy()
+            self._regrab(parent)
+
+        ttk.Button(frame, text="Close", command=close).pack(anchor="w", pady=(8, 0))
+        window._vf1_text = text  # type: ignore[attr-defined]
+        window._vf1_close = close  # type: ignore[attr-defined]
+        window.protocol("WM_DELETE_WINDOW", close)
+        self._hold(window)
+        return window
+
+    def _repair_game_speed(self, parent: tk.Toplevel, folder: Path, info) -> tk.Toplevel:
+        """Game speed... in Repair Saves & Logs: the Game Speed window, at this save folder and family."""
+        dialog = self._show_speed_dialog([folder])
+        index = next((n for n, s in enumerate(game_speed.read_slots(folder)) if s.slot == info.slot), None)
+        if index is not None:
+            dialog._vf1_choose(index)  # type: ignore[attr-defined]
+        dialog.bind("<Destroy>", lambda event: self._regrab(parent) if event.widget is dialog else None, add="+")
+        return dialog
 
     def _show_repair_checklist(self, parent: tk.Toplevel, folder: Path, info, result) -> tk.Toplevel:
         window, frame = self._scrolling_dialog("Repair Saves & Logs")
@@ -3773,20 +3813,61 @@ class VF1PatcherGUI:
                                "Backup <date and time> (before repair); if anything fails, every file is put back."),
                   wraplength=640, justify="left").pack(anchor="w", pady=(4, 8))
         ticks: list[tuple[str, tk.BooleanVar]] = []
-        # The repairs of what is wrong, ticked; then what older records lack (the Virtual Villagers patcher's
-        # retroactive additions), each kind ticked or not as its own default says (vf1_log_tools.KINDS).
+        shown_rows: list[tuple[str, ttk.Checkbutton]] = []
+        lists: dict[str, object] = {}
+        # The repairs of what is wrong; then what older records lack (the Virtual Villagers patcher's retroactive
+        # additions), each kind ticked or not as its own default says (vf1_log_tools.KINDS). Every kind is a row: one
+        # with nothing to do is disabled, with a gray note saying why (the Virtual Villagers patcher's checklist).
         heading = False
-        for fix in sorted(result.repairs, key=lambda f: f.addition):
-            if fix.addition and not heading:
+        for row in sorted(result.rows, key=lambda r: r.addition):
+            if row.addition and not heading:
                 heading = True
                 ttk.Label(frame, text="Add what older records lack:", font=("Segoe UI", 9, "bold")).pack(
                     anchor="w", pady=(12, 0))
-            var = tk.BooleanVar(master=window, value=fix.default)
-            found = sum(1 for line in fix.lines if " -> " in line)
-            text = f"{fix.title}: {found} found" if fix.addition and found else fix.title
-            ttk.Checkbutton(frame, text=text, variable=var).pack(anchor="w", pady=(6, 0))
-            ttk.Label(frame, text="\n".join(fix.lines), wraplength=620, justify="left").pack(anchor="w", padx=(22, 0))
+            fix = row.fix
+            var = tk.BooleanVar(master=window, value=fix is not None and fix.default)
+            line = ttk.Frame(frame)
+            line.pack(anchor="w", pady=(6, 0))
+            tick = ttk.Checkbutton(line, text=row.text, variable=var)
+            tick.pack(side="left")
+            shown_rows.append((row.id, tick))
+            if fix is None:
+                tick.state(["disabled"])
+                ttk.Label(frame, text=f"{row.label}: {row.note}", wraplength=620, justify="left",
+                          foreground=GRAY_NOTE).pack(anchor="w", padx=(22, 0))
+                continue
             ticks.append((fix.id, var))
+            # At most PREVIEW_LINES lines, then "... and N more" and Show the list... (the Virtual Villagers
+            # patcher's long previews).
+            preview = list(fix.lines[:PREVIEW_LINES])
+            if len(fix.lines) > PREVIEW_LINES:
+                preview.append(f"... and {len(fix.lines) - PREVIEW_LINES} more")
+                show = (lambda title=fix.title, all_lines=list(fix.lines):
+                        self._repair_list_dialog(window, title, all_lines))
+                lists[fix.id] = show
+                ttk.Button(line, text="Show the list…", command=show).pack(side="left", padx=(8, 0))
+            ttk.Label(frame, text="\n".join(preview), wraplength=620, justify="left",
+                      foreground=GRAY_NOTE).pack(anchor="w", padx=(22, 0))
+        # This folder's backups and what each one holds (the Virtual Villagers patcher's Backups... row), read-only.
+        backups_row = ttk.Frame(frame)
+        backups_row.pack(anchor="w", pady=(12, 0))
+
+        def backups() -> tk.Toplevel | None:
+            import vf1_backup_details_window
+            return vf1_backup_details_window.show_backup_details(window, self._save_folders()[1], folder)
+
+        ttk.Button(backups_row, text="Backups…", command=backups).pack(side="left")
+        ttk.Label(backups_row, text="See every backup of this save folder: family members, generation, money, food, "
+                                    "game speed, last saved and last played").pack(side="left", padx=(8, 0))
+        # The family's game speed (the Game Speed window, at this family).
+        speed_row = ttk.Frame(frame)
+        speed_row.pack(anchor="w", pady=(4, 0))
+        speed_now = next((s.state.label for s in game_speed.read_slots(folder)
+                          if s.slot == info.slot and s.state is not None and not s.problem), None)
+        speed = lambda: self._repair_game_speed(window, folder, info)  # noqa: E731
+        ttk.Button(speed_row, text="Game speed…", command=speed).pack(side="left")
+        ttk.Label(speed_row, text="Set this family's game speed in its save: Paused or Normal"
+                                  + (f" (now {speed_now})" if speed_now else "")).pack(side="left", padx=(8, 0))
         buttons = ttk.Frame(frame)
         buttons.pack(anchor="w", pady=(14, 0))
 
@@ -3813,6 +3894,10 @@ class VF1PatcherGUI:
 
         ttk.Button(buttons, text="Repair", command=start).pack(side="left")
         ttk.Button(buttons, text="Cancel", command=close).pack(side="left", padx=(8, 0))
+        window._vf1_rows = shown_rows  # type: ignore[attr-defined]
+        window._vf1_lists = lists  # type: ignore[attr-defined]
+        window._vf1_backups = backups  # type: ignore[attr-defined]
+        window._vf1_speed = speed  # type: ignore[attr-defined]
         window._vf1_ticks = ticks  # type: ignore[attr-defined]
         window._vf1_start = start  # type: ignore[attr-defined]
         window._vf1_close = close  # type: ignore[attr-defined]

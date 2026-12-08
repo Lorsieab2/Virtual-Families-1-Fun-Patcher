@@ -355,8 +355,8 @@ def test_a_departed_entry_with_no_look_and_a_namesake_is_left(tmp_path):
 
 def test_kinds_are_a_registry_a_new_kind_drops_in(folder, monkeypatch):
     assert [k.id for k in lt.KINDS] == ["reset_values", "end_cut_records", "restore_whole_names", "set_aside",
-                                        "tree_last_names"]
-    assert [k.id for k in lt.KINDS if k.addition] == ["tree_last_names"]
+                                        "tree_last_names", "missing_deaths", "revive_records"]
+    assert [k.id for k in lt.KINDS if k.addition] == ["tree_last_names", "missing_deaths", "revive_records"]
     extra = lt.Kind("say_hello", "Say hello", lambda ctx: (ctx.report.add("Hello", "NOTE", "hello."),
                                                             lt.Repair("say_hello", "Say hello"))[1],
                     default=False, addition=True)
@@ -388,11 +388,15 @@ def test_the_checklist_shows_the_addition_unticked_under_its_heading(folder, tmp
         dialog = app.repair_saves_and_logs()
         dialog._vf1_start()
         checklist = next(w for w in walk(root) if hasattr(w, "_vf1_ticks"))
-        assert [(fix_id, var.get()) for fix_id, var in checklist._vf1_ticks] == [("tree_last_names", False)]
+        # The family's dead have no Death or Revive record either: those kinds are ticked when found (left out here).
+        assert [(fix_id, var.get()) for fix_id, var in checklist._vf1_ticks] == [
+            ("tree_last_names", False), ("missing_deaths", True), ("revive_records", True)]
         texts = [str(w.cget("text")) for w in walk(checklist) if w.winfo_class() in ("TLabel", "TCheckbutton")]
         assert "Add what older records lack:" in texts
         assert any(t.startswith("Give last names to everyone in the family tree: 7 found") for t in texts)
         checklist._vf1_ticks[0][1].set(True)
+        for _fix_id, var in checklist._vf1_ticks[1:]:
+            var.set(False)
         checklist._vf1_start()
         assert shown[-1][0] == "showinfo" and "(before repair)" in shown[-1][1][1]
         assert vs.read_save(folder / "Virtual Families1.ldw").family_records[0].parent1.name == "Ann Hopkins"
