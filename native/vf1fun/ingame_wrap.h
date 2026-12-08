@@ -15,6 +15,32 @@ static int IgCharBytesAt(const char *s, int n) {
     return len;
 }
 
+// A byte that only closes or punctuates what comes before it: a closing quote (straight, or Windows-1252's 0x92 /
+// 0x94), a closing bracket, a stop, a comma ... A line never starts with a run of them alone (IgGluedAt).
+static bool IgClosingByte(unsigned char c) {
+    return c == '"' || c == '\'' || c == ')' || c == ']' || c == '.' || c == ',' || c == ';' || c == ':' ||
+           c == '!' || c == '?' || c == 0x92 || c == 0x94 || c == 0x85;
+}
+
+// True when the space at text[s] must not end a line: what follows it up to the next space or line end is only
+// closing marks (or UTF-8's closing quotes and ellipsis: E2 80 99 / 9D / A6). Then the mark stays on the line with
+// the word before it (the owner, 2026-12-08: a letter's closing quote was left alone on a line).
+static bool IgGluedAt(const char *text, int s, int end) {
+    int i = s + 1;
+    if (i >= end || text[i] == ' ') return false;
+    while (i < end && text[i] != ' ') {
+        unsigned char c = (unsigned char)text[i];
+        if (c == 0xE2 && i + 2 < end && (unsigned char)text[i + 1] == 0x80 &&
+            ((unsigned char)text[i + 2] == 0x99 || (unsigned char)text[i + 2] == 0x9D || (unsigned char)text[i + 2] == 0xA6)) {
+            i += 3;
+            continue;
+        }
+        if (!IgClosingByte(c)) return false;
+        ++i;
+    }
+    return true;
+}
+
 // Wraps `text` at `width` (at spaces; a word wider than the line is broken between characters; '\n' a new line).
 // Each line's first byte and byte count go to starts / lens (when given; at most `max`). Returns the line count
 // (at most `max`). Nothing is ever dropped: every non-space byte is on a line. It stops at the `max`-th line: what
@@ -36,7 +62,7 @@ static int IgWrapText(const char *text, int width, IgMeasureFn measure, void *ct
         while (q < end) {
             int best = -1;                                    // the longest fit ending at a space (or the end)
             for (int s = q; s <= end; ++s) {
-                if (s < end && text[s] != ' ') continue;
+                if (s < end && (text[s] != ' ' || IgGluedAt(text, s, end))) continue;   // a mark keeps its word
                 if (measure(ctx, text + q, s - q) <= width) best = s; else break;
             }
             int len;
@@ -59,6 +85,14 @@ static int IgWrapText(const char *text, int width, IgMeasureFn measure, void *ct
         p = end + 1;
     }
     return count < max ? count : max;
+}
+
+// How far the answers (or OK) come up from the panel's bottom to sit right under the text: the room its box keeps
+// below the last line (a text that fills its box, or scrolls, keeps them where the constructor puts them).
+static int IgLift(bool scrolls, int boxHeight, int lineCount, int lineHeight) {
+    if (scrolls || lineHeight <= 0) return 0;
+    int used = (lineCount > 0 ? lineCount : 1) * lineHeight;
+    return boxHeight > used ? boxHeight - used : 0;
 }
 
 // An answer's height on the panel: the game's button (bh) for a one-line label, which the button draws itself; a

@@ -92,12 +92,11 @@ def test_every_outcome_goes_through_the_one_result_page():
     assert "if (!MeTell(e, out, gMePlay.person, true, p)) return false;" in answer
     assert "CeApply(" not in answer                               # made once, inside CeResultText
     play = MORE.split("static bool MePlay(int k, int person, void *scene) {", 1)[1].split("\n}\n", 1)[0]
-    assert "MeTell(e, e.page->choices[c].outcomes[o], person, false, p)" in play   # the panel is sized for them
+    assert "MeTell(" not in play                  # the panel is sized for the first page only (IgRun): nothing drawn early
     custom = CUSTOM.split("static bool CeAnswer(int k, IgContent *next) {", 1)[1].split("\n}\n", 1)[0]
     assert "wchar_t *result = CeResultText(o, gCePlay.person, true, page < 0);" in custom and "CeApply(" not in custom
     assert "free(result);" in custom
-    hints = CUSTOM.split("static void CeHints(", 1)[1].split("\n}\n", 1)[0]
-    assert "wchar_t *result = CeResultText(out, person, false, out.next < 0);" in hints and "free(result);" in hints
+    assert "static void CeHints(" not in CUSTOM
     # the mixers: their lines under their text, then the same effects made
     for name in ("MxTrip", "MxMilestone", "MxNews"):
         body = MORE.split(f"static {'int' if name == 'MxTrip' else 'bool'} {name}(int person, void *scene) {{",

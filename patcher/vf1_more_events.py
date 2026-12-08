@@ -316,7 +316,7 @@ Kind: Email
 Who: anyone
 Text: Subject: Oops! Our Mistake
 
-    Dear shopper, our coupon printer printed "99% off" instead of "9% off." We have honoured it for exactly one
+    Dear shopper, our coupon printer printed "99% off" instead of "9% off." We have honored it for exactly one
     customer before anyone noticed. That customer was you.
 Food: +50
 
@@ -331,7 +331,7 @@ Text: Subject: School Talent Show
     only said "you'll see."
 Choice: Go and Cheer
 Outcome: 1
-Result: a whistling act nobody expected
+Result: A whistling act nobody expected.
 Happiness: +20 person
 Outcome: 1
 Happiness: +10 everyone
@@ -368,7 +368,7 @@ Kind: Email
 Who: adult
 Text: Subject: Charity Fun Run
 
-    (Name), the town fun run is this weekend. Every runner gets a T-shirt in a colour we are calling "bold."
+    (Name), the town fun run is this weekend. Every runner gets a T-shirt in a color we are calling "bold."
 Choice: Run It
 Energy: -20 person
 Happiness: +15 person
@@ -431,7 +431,7 @@ Kind: Email
 Who: anyone
 Text: Subject: About the Box
 
-    Hi, a box for you was left at our house. It was labelled "fragile" and also "this side up" on every side. We
+    Hi, a box for you was left at our house. It was labeled "fragile" and also "this side up" on every side. We
     brought it over.
 Tray item: small package
 
@@ -542,12 +542,12 @@ Id: P07
 Games: VF1, VF2
 Kind: Popup
 Who: teen
-Text: (Name) and some friends want to practise their band in the garage. They know three songs. Two of them are the same
+Text: (Name) and some friends want to practice their band in the garage. They know three songs. Two of them are the same
     song.
 Choice: Let Them Play
 Happiness: +20 person
 Energy: -5 others
-Choice: Ask Them to Practise Elsewhere
+Choice: Ask Them to Practice Elsewhere
 Happiness: -10 person
 
 Event: Spring Cleaning
@@ -622,14 +622,14 @@ Text: There is a strange smell in the kitchen. Nobody knows what it is. Everyone
     has an alibi.
 Choice: Search the Kitchen
 Outcome: 1
-Result: a forgotten sandwich behind the fridge
+Result: A forgotten sandwich behind the fridge.
 Food: -5
 Outcome: 1
-Result: it was coming from outside
+Result: It was coming from outside.
 Collectible: yes
 Choice: Open a Window and Hope
 Outcome: 1
-Result: the smell goes away
+Result: The smell goes away.
 
     (no effect)
 Outcome: 1
@@ -695,10 +695,10 @@ Text: (Name) has decided to fix the squeaky door by (himself/herself). (He/She) 
     one screwdriver.
 Choice: Let (Him/Her) Try
 Outcome: 7
-Result: the door stops squeaking
+Result: The door stops squeaking.
 Happiness: +10 person
 Outcome: 3
-Result: it squeaks louder
+Result: It squeaks louder.
 Happiness: -5 person
 Choice: Call Somebody ($20)
 Money: -20
@@ -836,12 +836,12 @@ Who: teen 16+
 Text: Subject: Driving Test Results
 
     Dear (Name), thank you for taking your driving test today. The examiner has asked us to pass on that you
-    signalled at every turn, and also at two places where there was no turn.
+    signaled at every turn, and also at two places where there was no turn.
 Outcome: 3
-Result: passed!
+Result: Passed!
 Happiness: +25 person
 Outcome: 1
-Result: not this time, but the examiner said "very close"
+Result: Not this time, but the examiner said "very close."
 Happiness: -5 person
 
 Event: Graduation Day
@@ -860,7 +860,7 @@ Games: VF1, VF2
 Kind: Popup
 Who: teen
 Text: (Name) has started talking about "someday getting my own place." Someday is far away. Still, the family made
-    (his/her) favourite dinner tonight, just because.
+    (his/her) favorite dinner tonight, just because.
 Food: -15
 Happiness: +10 everyone
 
@@ -902,10 +902,10 @@ Text: Subject: Report Card
     Dear (Family) family, (Name)'s report card is attached. The teacher's note says: "a joy to have in class,
     asks excellent questions, sometimes several at once."
 Outcome: 2
-Result: straight A's!
+Result: Straight A's!
 Happiness: +20 person
 Outcome: 2
-Result: good grades, and a big jump in maths
+Result: Good grades, and a big jump in math.
 Happiness: +10 person
 
 Event: The Spelling Bee
@@ -915,11 +915,11 @@ Kind: Popup
 Who: child 6+
 Text: (Name) made it to the final round of the school spelling bee. The last word was "rhythm."
 Outcome: 1
-Result: spelled it right and won!
+Result: Spelled it right and won!
 Happiness: +25 person
 Happiness: +5 everyone
 Outcome: 1
-Result: second place, and a very shiny ribbon
+Result: Second place, and a very shiny ribbon.
 Happiness: +10 person
 
 Event: Science Fair Ribbon
@@ -941,11 +941,11 @@ Kind: Popup
 Who: child 5+ or teen
 Text: (Name)'s team played in the big game today. The whole family came and brought a sign. The sign had a typo.
 Outcome: 1
-Result: they won!
+Result: They won!
 Happiness: +20 person
 Happiness: +10 everyone
 Outcome: 1
-Result: they lost by one point, and went out for ice cream anyway
+Result: They lost by one point, and went out for ice cream anyway.
 Happiness: +5 everyone
 Money: -10
 
@@ -967,7 +967,7 @@ Kind: Email
 Who: teen
 Text: Subject: Honor Roll
 
-    Dear (Family) family, we're proud to tell you that (Name) made the honor roll. (His/Her) favourite teacher, Mr.
+    Dear (Family) family, we're proud to tell you that (Name) made the honor roll. (His/Her) favorite teacher, Mr.
     Alvarez, is retiring at the end of the year, and he asked us to say this was "the best way to send me off."
 Happiness: +20 person
 
@@ -993,15 +993,15 @@ Kind: Popup
 Who: adult
 Needs: a job
 Needs: their child 5+
-Text: (Name) has a big presentation at work tomorrow and practised it on the family at dinner. Twice. The kids can
+Text: (Name) has a big presentation at work tomorrow and practiced it on the family at dinner. Twice. The kids can
     now give it too.
 Choice: Cheer (Him/Her) On
 Outcome: 2
-Result: the presentation went great
+Result: The presentation went great.
 Happiness: +15 person
 Money: +25
 Outcome: 1
-Result: the boss loved it so much there's talk of a promotion
+Result: The boss loved it so much there's talk of a promotion.
 Promote: person
 Happiness: +20 person
 Choice: Let (Him/Her) Rest Instead
@@ -1135,7 +1135,7 @@ def _place(name: str, cost: int, activities: tuple, funny: str | Line, souvenir:
 # the person do or say something has the ages it needs (the owner's age rule).
 TRIP_PLACES = (
     _place("a tropical island", 500, (
-        "They snorkelled over a reef full of fish the colour of crayons.",
+        "They snorkeled over a reef full of fish the color of crayons.",
         "They swung in hammocks until nobody remembered what day it was.",
         "They took a little boat out and saw dolphins jumping right beside it.",
         "They learned to crack a coconut, eventually."),
@@ -1145,7 +1145,7 @@ TRIP_PLACES = (
         "They went down the tallest slide three times, and screamed every time.",
         "They floated around the lazy river until their fingers wrinkled.",
         "They got splashed by the giant tipping bucket on purpose."),
-        Line("(Name) lost a flip-flop on the wave pool. The wave pool kept it.", "anyone 5+"),
+        Line("(Name) lost a flip-flop in the wave pool. The wave pool kept it.", "anyone 5+"),
         "photo of everyone mid-scream on the big slide", content=("F22",)),
     _place("a mountain ski resort", 400, (
         "They skied down the bunny hill, then the next hill, then the bunny hill again.",
@@ -1184,7 +1184,7 @@ TRIP_PLACES = (
         "They saw a show with real singing and real dancing.",
         "They rode to the top of a tall building and looked down at the tiny cars.",
         "They ate at a tiny restaurant with a very big menu."),
-        Line("(Name) waved at a statue for a full minute before realising it was a statue.", "anyone 5+"),
+        Line("(Name) waved at a statue for a full minute before realizing it was a statue.", "anyone 5+"),
         "snow globe of a city where it never snows"),
     _place("a national park", 150, (
         "They hiked to a waterfall and felt the spray.",
@@ -1220,7 +1220,7 @@ TRIP_PLACES = (
     _place("a castle tour", 350, (
         "They climbed a spiral staircase all the way to the top of a tower.",
         "They walked along the old stone walls and looked out over the hills.",
-        "They watched knights in armour put on a show."),
+        "They watched knights in armor put on a show."),
         Line("(Name) tried on a knight's helmet and could not see where (he/she) was going for a while.",
              "anyone 5+"),
         "tiny wooden shield with the family's initial on it"),
@@ -1236,7 +1236,7 @@ TRIP_PLACES = (
         "They saw more stars than they knew existed."),
         Line("(Name) shouted into the canyon. The canyon shouted back. (Name) shouted back at the canyon for a while.",
              "anyone 5+"),
-        "little bottle of coloured sand"),
+        "little bottle of colored sand"),
 )
 TRIP_ACTIVITIES_PICKED = 2
 
@@ -1249,7 +1249,7 @@ TRIP_CLOSINGS_BITTERSWEET = (
     Line("On the last night, (Name) said (he/she) wished they could stay forever. The {SOUVENIR} will have to do.",
          "anyone 5+"),
     "It went by too fast, the way the best trips do.",
-    "(Name) fell asleep in the car on the way home, smiling.  Ordinary life was waiting, and that's all right too.",
+    "(Name) fell asleep in the car on the way home, smiling. Ordinary life was waiting, and that's all right too.",
 )
 
 # MIXER 2: "MILESTONE". Template: {OPENING} {MILESTONE} {REACTION} {CLOSING}.
@@ -1269,11 +1269,11 @@ MILESTONE_OPENINGS = (
     Line("Everyone stop what you're doing:", flag=MX_FLAG_NAME),
 )
 MILESTONE_REACTIONS = (
-    "The family cheered loud enough to scare the neighbour's cat.",
+    "The family cheered loud enough to scare the neighbor's cat.",
     "There was a small parade down the hallway.",
     "(Name) has been asked to show everyone how (he/she) did it, three times.",
 )
-MILESTONE_CLOSINGS_NICE = ("It went on the calendar in red.", "Tonight's dessert is in (Name)'s honour.")
+MILESTONE_CLOSINGS_NICE = ("It went on the calendar in red.", "Tonight's dessert is in (Name)'s honor.")
 MILESTONE_CLOSINGS_BITTERSWEET = ("It feels like yesterday (he/she) couldn't do it at all.",
                                   "Everybody is growing up a little too fast around here.")
 

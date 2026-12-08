@@ -422,7 +422,7 @@ def _wrap(exe: Path, width: int, label: str) -> dict:
         parts = row.split()
         if parts[0] == "line":
             out["lines"].append(tuple(int(v) for v in parts[1:]))
-        elif parts[0] in ("tops", "topsgap", "art", "counted", "capped"):
+        elif parts[0] in ("tops", "topsgap", "art", "counted", "capped", "lift"):
             out[parts[0]] = tuple(int(v) for v in parts[1:])
         else:
             out[parts[0]] = int(parts[1])
@@ -653,10 +653,49 @@ def test_a_panels_lines_are_counted_only_as_far_as_the_screen_needs(wrap_harness
     assert "int cap = screen - 24;" in text_id and "if (need > cap) need = cap;" in text_id
 
 
-def test_a_custom_events_popup_puts_together_only_the_hints_it_can_hold():
-    hints = _func(CUSTOM, "static void CeHints(const CeEvent &ev, int person) {")
-    assert hints.count("gIg.hintCount < IG_MAX_HINTS") == 3   # pages, choices, outcomes: none past the 40 it holds
-    assert "if (gIg.hintCount >= IG_MAX_HINTS) return;" in _func(POPUP, "static void IgHintAdd(const IgContent &c) {")
+def test_the_panel_is_sized_for_the_first_page_only():
+    """The owner (2026-12-08): "fix the giant white space". The panel was sized for the tallest of every page and
+    outcome, so a short letter with a long outcome showed a big gap above its answers. It is now sized for the first
+    page and its answers (capped to the screen); a longer outcome scrolls in the same box. No caller measures more."""
+    run = _func(POPUP, "static bool IgRun(")
+    assert "gIg.hintCount = 0;\n    IgHintAdd(*first);" in run
+    for source in (CUSTOM, MORE):
+        assert "IgHintAdd(" not in source and "IgHintsBegin(" not in source
+    assert "static void CeHints(" not in CUSTOM and "IgHintsBegin" not in POPUP
+
+
+def test_the_answers_sit_right_under_a_text_shorter_than_its_box(wrap_harness):
+    """No gap between the text and its answers (the owner's "buttons sit far below the text"): IgLayout lays the
+    answers (or OK) out as for a panel shorter by the room the text leaves in its box (IgLift); a text that fills
+    the box, or scrolls, keeps them where the game puts them."""
+    one = _wrap(wrap_harness, 381, "Maybe Next Year")             # one 18 px line in a 200 px box
+    assert one["lift"] == (200 - 18, 0)
+    full = _wrap(wrap_harness, 381, "\n".join("line" for _ in range(20)))   # 20 lines: more than the box holds
+    assert full["lift"][0] == 0 and full["lift"][1] == 0
+    layout = _func(POPUP, "static void IgLayout() {")
+    lift = layout.index("h -= IgLift(scrolls, gIg.boxHeight, gIg.lineCount, gIg.lineHeight);")
+    assert layout.index("bool scrolls = gIg.lineCount > gIg.visibleLines;") < lift
+    assert lift < layout.index("IgAnswerTopsGap(slots, n, bh, h, tops, gap);")
+    assert lift < layout.index("IgButtonPos(ok, (w - IgButtonWidth(ok)) / 2, h - okh - 0x14);")
+
+
+def test_a_closing_quote_or_stop_never_starts_a_line_alone(wrap_harness):
+    """The owner's Report Card Day: the letter's closing quote wrapped onto a line by itself. A run of closing marks
+    after a space (a quote, a stop, a bracket; Windows-1252's and UTF-8's closing quotes too) stays on the line with
+    the word before it."""
+    text = 'The teacher says: "a joy to have in class, sometimes several at once. "'
+    for width in range(60, 400, 3):
+        got = _wrap(wrap_harness, width, text)
+        data = text.encode("utf-8")
+        for s, n, _w in got["lines"]:
+            line = data[s:s + n].decode("utf-8")
+            assert line.strip(" .\",!?)") != "" , (width, line)
+    curly = "several at once. ”"
+    for width in range(60, 200, 3):
+        got = _wrap(wrap_harness, width, curly)
+        data = curly.encode("utf-8")
+        assert all(data[s:s + n].decode("utf-8").strip(" .”") for s, n, _w in got["lines"]), width
+    assert "IgGluedAt(text, s, end)" in WRAP
 
 
 def test_pick_an_event_reads_each_title_once_for_its_list():
