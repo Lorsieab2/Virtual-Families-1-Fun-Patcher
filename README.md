@@ -185,9 +185,10 @@ Difficulty Sliders other than 0.1-10x Sickness Speed and 0.1-10x Food Eaten
 **Default Patches** ticks the defaults (every setting except Cheat Upgrades,
 Flea Market, Free and Guaranteed Cheats, Learning Skills Never Fails, Skin Tones,
 Change Sex and Gender Presentation, Revive a Family Member, All Children Collect
-Together, Sharp Full Screen Picture (4K Filter), Use Unicode Font, Up to 28 Children,
-Every Random Event Can Happen, More Events, Content Filters, Content Notes and
-the eleven Difficulty Sliders: of the 53 settings, 27 are on and 26 off) and sets
+Together, All Three Pets at Once, Sharp Full Screen Picture (4K Filter), Use Unicode
+Font, Up to 28 Children, Every Random Event Can Happen, More Events, Content Filters,
+Content Notes and the eleven Difficulty Sliders: of the 54 settings, 27 are on and 27
+off) and sets
 every Difficulty Slider back to 1x (the bank to the game's 10%); **Owner's Defaults**
 ticks every setting except Up to 28 Children, Use Unicode Font (Render Unicode
 with In-Game Fonts is ticked instead), Content Filters and Learning Skills Never
@@ -250,6 +251,13 @@ Six settings change the base game on their own (plus the optional ones below):
 - **All Children Collect Together** (optional, off by default; Owner's Defaults ticks it): dropping one child
   on a collectible in the yard gives every other child at home one copy at once (a new item goes into the
   collection, a duplicate is sold online), and they all walk over for show. Each drop is a Family History record.
+- **All Three Pets at Once** (off by default; Select All Patches and Owner's Defaults tick it): the family can have a
+  cat, a dog and a turtle at once, as in VF2. The store offers each pet the family lacks; dropping one it has asks the
+  game's own "Replace your current pet?" and replaces only that one. Hold the mouse button on a pet and move to pick it
+  up (VF2's way); it lands on the nearest walkable spot. With Cheat Upgrades, its window removes one pet or all of them,
+  asking first, each written to the Family History log. The save stays the original game's: the game already saves 30
+  pet places. With the patch off, such a save still loads; buying a new pet then replaces all of them (the game's own
+  one-pet rule; Fix Vanilla Game Bugs asks first). Its own DLL, `vf1pets.dll`.
 - **Clamp Max Money and Food:** coins stay at or under 4,000,000,000 and food at or under
   2,147,483,647 (the VF2 maximums); the original game has no limit and food wraps negative.
 - **R Refreshes the Store** (optional, on by default): pressing R (small or capital) in the store redraws its
@@ -909,6 +917,7 @@ copies as arguments.
   `native\build_bigwindow.bat` builds `build\vf1bigwindow.dll` (Big Game Window (1024x768)) and
   `native\build_gamelog.bat` builds `build\vf1gamelog.dll` (Keep the Game's Own Log) and
   `native\build_stats.bat` builds `build\vf1stats.dll` (Family Statistics) and
+  `native\build_pets.bat` builds `build\vf1pets.dll` (All Three Pets at Once) and
   `native\build_text.bat` builds `build\vf1text.dll` (Render Unicode with In-Game Fonts) and
   `build\vf1font.dll` (Use Unicode Font).
   They need Visual Studio's 32-bit C++ tools.

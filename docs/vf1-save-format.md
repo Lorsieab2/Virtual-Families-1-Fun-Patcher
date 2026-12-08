@@ -189,7 +189,7 @@ pending life-event list at gs+0x1B31C (0x423E2A) and the scene id gs+0x1B300, ar
 | 0xDBC0 | 0xC | CTech 0x422930 |
 | 0xDBCC | 0x40 | CToolTray 0x496EE0 |
 | 0xDC0C | 0x5E4 | CTutorialTip 0x44E0E0 |
-| 0xE1F0 | 0x5A0 | CPetManager 0x4342D0 |
+| 0xE1F0 | 0x5A0 | CPetManager 0x4342D0: 30 records x 0x30 (+0 present byte, +4 kind: cat 0 / dog 1 / turtle 2, +8 scale float, +0xC three dwords of plan state; no position). The stock game uses record 0 only; All Three Pets at Once (vf1pets.dll) fills more of the same 30, so its saves stay the stock format |
 | **0xE790** | 0xC990 | **CVillagerManager** 0x489AC0: 30 x 0x6B8 (section 2.4) |
 
 (Sizes other than those traced are the gaps between offsets.)
