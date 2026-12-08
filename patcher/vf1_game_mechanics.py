@@ -69,12 +69,27 @@ unicorn runs of the drop-table and collectible constructors, every action's code
 trophy counter); only two lines stay UNCONFIRMED, and each says why (only a live game run shows it).  The store's
 six random items are the Flea Market, the owner's name; the code's "specials" is named once, in Store rules.
 
+LIVE COUNTDOWNS (the Virtual Villagers Fun Patcher's, src/vv_game_mechanics_window.py; docs/game-mechanics/spec.md
+section 26).  A Fact whose moment is a real time still to come carries it in `due` (Unix seconds, one for each such
+moment its text names, in the order the text names them).  Only timers the save holds as a real-time stamp and that
+run on the real-time clock (also while paused and while the game is closed) get one: a symptom's end and a food
+group's end, for a family member at home and alive.  The page shows each moment's date and, right after it, a live
+countdown -- "8 December 2026, 14:05 (in 12 min 03 s)" -- that the window ticks every second from ONE timer (TICK_MS)
+without reading any file again; at zero it reads ", due now (refresh to see the new state)".  Timers on the game
+clock or in age units (a pregnancy, a birthday, career progress) get none: the save cannot say when they are due,
+because ageing only runs while the game runs, stops while paused, follows the speed and is cut to the time-away
+limits.  The autosave's moment is not in the save either, so it gets none.
+
 `python vf1_game_mechanics.py` prints the whole page, for review.
 """
 from __future__ import annotations
 
+import math
 import sys
+import time
 from dataclasses import dataclass
+from datetime import datetime
+from pathlib import Path
 
 TITLE = "Game Mechanics"
 
@@ -227,13 +242,16 @@ NOT_IN_VF1 = "not in Virtual Families 1"
 @dataclass(frozen=True)
 class Fact:
     """One line of the page: a bullet under its group (`sub`: an indented dash under the line before it), with
-    its evidence label (LABELS) shown beside it."""
+    its evidence label (LABELS) shown beside it.  `due`: the real moments (Unix seconds) still to come that the text
+    names, in its order, for the live countdowns (LIVE COUNTDOWNS in the module docstring); () for none."""
     group: str
     text: str
     label: str
     sub: bool = False
+    due: tuple[float, ...] = ()
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "due", tuple(float(d) for d in self.due))
         if self.group not in GROUPS:
             raise ValueError(f"unknown group {self.group!r}")
         if self.label not in LABELS:
@@ -3052,9 +3070,140 @@ def facts() -> list[Fact]:
     return sorted(out, key=lambda f: GROUPS.index(f.group))      # stable: the order within a group is kept
 
 
-def line(fact: Fact) -> str:
-    """A fact as it reads on the page: the bullet, its label, then the words (as on the VF2 page)."""
-    return f"{SUB_BULLET if fact.sub else BULLET}{fact.label}  {fact.text}"
+# ---------------------------------------------------------------------------
+# Live countdowns (LIVE COUNTDOWNS in the module docstring)
+# ---------------------------------------------------------------------------
+
+TICK_MS = 1000                  # the one timer: every countdown, and Auto-refresh
+AUTO_REFRESH_SECONDS = 30
+AUTO_REFRESH = "Auto-refresh every 30 seconds"
+DUE_NOW = "due now (refresh to see the new state)"
+DUE_LABEL = "Due"               # the words before a moment's date when the text does not name it
+# How often the game writes its save on its own (the Chance and timer index's Autosave row, VERIFIED-E).
+AUTOSAVE_EVERY = "every 10 real-life minutes"
+
+clock = time.time               # real now (Unix seconds); the tests replace it
+
+
+def moment(seconds: float) -> str:
+    """A real moment as the page writes it, on your PC's clock: "8 December 2026, 14:05"."""
+    return f"{datetime.fromtimestamp(seconds):%d %B %Y, %H:%M}".lstrip("0")
+
+
+def countdown(due: float, now: float) -> str:
+    """The time left until `due` at `now`: "in 12 min 03 s", "in 2 h 05 min 00 s", "in 3 d 4 h 05 min 06 s",
+    "in 9 s" -- whole seconds rounded up, so it reads "in 1 s" until the very moment -- or DUE_NOW from then on."""
+    left = math.ceil(due - now - 1e-9)
+    if left <= 0:
+        return DUE_NOW
+    days, rest = divmod(left, 86_400)
+    hours, rest = divmod(rest, 3600)
+    minutes, seconds = divmod(rest, 60)
+    if days:
+        return f"in {days} d {hours} h {minutes:02d} min {seconds:02d} s"
+    if hours:
+        return f"in {hours} h {minutes:02d} min {seconds:02d} s"
+    if minutes:
+        return f"in {minutes} min {seconds:02d} s"
+    return f"in {seconds} s"
+
+
+def countdown_span(due: float, now: float) -> str:
+    """The live words right after a due moment's date: " (in 12 min 03 s)", or ", due now (refresh ...)"."""
+    words = countdown(due, now)
+    return f", {words}" if words == DUE_NOW else f" ({words})"
+
+
+@dataclass(frozen=True)
+class Countdown:
+    """Where a live countdown is in a fact's rendered words: its first column, its length, and the moment."""
+    column: int
+    length: int
+    due: float
+
+
+def live_text(fact: Fact, now: float | None = None) -> tuple[str, list[Countdown]]:
+    """`fact`'s words as they read at `now`, each due moment's countdown right after its date, and where each
+    countdown is.  A moment whose date the words do not name gets "Due: <date> (countdown)." at the end."""
+    now = clock() if now is None else now
+    text, spans, start = fact.text, [], 0
+    for due in fact.due:
+        date, span = moment(due), countdown_span(due, now)
+        at = text.find(date, start)
+        if at < 0:
+            head = text.rstrip()
+            if head and head[-1] not in ".!?":
+                head += "."
+            head = f"{head} {DUE_LABEL}: {date}" if head else f"{DUE_LABEL}: {date}"
+            text, at = head + span + ".", len(head)
+        else:
+            at += len(date)
+            text = text[:at] + span + text[at:]
+        spans.append(Countdown(at, len(span), due))
+        start = at + len(span)
+    return text, spans
+
+
+def game_running(save_folder: Path, exe: Path | None = None, processes=None) -> bool:
+    """Whether the game that saves into `save_folder` is running: a program named as the save folder's game, or
+    as the exe chosen with Browse..., in the list of running programs.  Only looks: nothing is opened, paused or
+    closed."""
+    import vf1_save_backup as sb
+    names = {sb.game_exe_name(Path(save_folder)).casefold()}
+    if exe is not None:
+        names.add(Path(exe).name.casefold())
+    try:
+        controller = processes if processes is not None else sb.WindowsProcesses()
+        return any(controller.find(name) for name in sorted(names))
+    except (OSError, sb.BackupError, AttributeError, ValueError):
+        return False
+
+
+def save_status(save: Path | None, running: bool) -> str:
+    """The line at the top of the page: when the save was last written, and whether the values may be behind."""
+    if save is None:
+        return ""
+    try:
+        written = moment(Path(save).stat().st_mtime)
+    except OSError:
+        return f"The save {Path(save).name} could not be read."
+    if running:
+        return (f"The game is running: values are from the last save at {written}. The game saves when it is "
+                f"closed normally and {AUTOSAVE_EVERY} by its autosave (real time, the same at every speed; see "
+                f"{INDEX}).")
+    return f"The save was last written {written}."
+
+
+# Browse... (the Virtual Villagers Fun Patcher's): the game's exe for a save folder, kept in the patcher's own settings
+# file under SETTINGS_KEY ({save folder: exe}), never in the save.
+SETTINGS_KEY = "game_mechanics_exes"
+
+
+def chosen_exe(store, folder: Path) -> Path | None:
+    """The game exe chosen with Browse... for `folder`, from `store` (the settings' {save folder: exe})."""
+    value = store.get(str(folder)) if isinstance(store, dict) else None
+    return Path(value) if isinstance(value, str) and value else None
+
+
+def _ask_exe(parent, folder: Path, current: Path | None) -> str:
+    from tkinter import filedialog
+
+    import vf1_save_backup as sb
+    start = current.parent if current is not None and current.parent.is_dir() else Path.home()
+    return filedialog.askopenfilename(
+        parent=parent, title=f"The game that saves into {folder.name}",
+        initialdir=str(start), initialfile=sb.game_exe_name(folder),
+        filetypes=[("Programs", "*.exe"), ("All files", "*.*")])
+
+
+ask_exe = _ask_exe              # the tests give a fake file dialog
+
+
+def line(fact: Fact, now: float | None = None) -> str:
+    """A fact as it reads on the page: the bullet, its label, then the words (as on the VF2 page), with any
+    countdown as it reads at `now`."""
+    text = live_text(fact, now)[0] if fact.due else fact.text
+    return f"{SUB_BULLET if fact.sub else BULLET}{fact.label}  {text}"
 
 
 def render(page: list[Fact] | None = None) -> str:
@@ -3097,17 +3246,26 @@ def family_page(family) -> list[Fact]:
     return people.facts(family.path)
 
 
-def open_window(parent, families=()):
+def open_window(parent, families=(), find=None, exes=None, save_exes=None):
     """The Game Mechanics window, laid out as the Virtual Villagers Fun Patcher's: the intro, the line that explains
     the labels in red, the family whose members the Family members group lists (`families`, from
-    vf1_game_mechanics_family.find_families), a button for each group, then the page in a read-only text box with
-    its own scroll bar that takes the rest of the resizable window, and Close at the bottom right.  Returns the
-    Toplevel."""
+    vf1_game_mechanics_family.find_families) with Browse... beside it, the line saying when that save was last
+    written (and, in red, that the game is running), a button for each group, then the page in a read-only text box
+    with its own scroll bar that takes the rest of the resizable window, and Refresh, Auto-refresh and Close at the
+    bottom.  Returns the Toplevel.
+
+    LIVE (the Virtual Villagers Fun Patcher's): ONE timer (TICK_MS) ticks every countdown and drives Auto-refresh (off
+    by default, every AUTO_REFRESH_SECONDS); it reads no file.  Refresh reads the families again (`find`, a callable
+    giving them, when given) and the chosen save, keeping the family and the scroll position.  Browse... picks the
+    game's exe for the chosen family's save folder, kept in `exes` ({save folder: exe}, SETTINGS_KEY in the patcher's
+    own settings file) and written there by `save_exes(exes)`; it is used only to see whether that game is running.
+    Closing cancels the timer and every callback the window scheduled.  It never writes a save."""
     import tkinter as tk
-    from tkinter import ttk
+    from tkinter import messagebox, ttk
 
     from vf1_tree_editor_tools import TOOL_HEADING_SPACING, tool_fonts, tool_text
     families = list(families)
+    exes = exes if isinstance(exes, dict) else {}
 
     window = tk.Toplevel(parent)
     window.title(TITLE)
@@ -3131,8 +3289,13 @@ def open_window(parent, families=()):
     chooser.pack(fill="x", pady=(0, 6))
     ttk.Label(chooser, text="Family:").pack(side="left")
     family_box = ttk.Combobox(chooser, state="readonly", values=[f.label for f in families] or [NO_FAMILY])
+    browse = ttk.Button(chooser, text="Browse...")
+    browse.pack(side="right", padx=(6, 0))
     family_box.pack(side="left", fill="x", expand=True, padx=(6, 0))
     family_box.current(0)
+    status = ttk.Label(outer, text="", justify="left", wraplength=width - 60)
+    status.pack(fill="x", anchor="w", pady=(0, 6))
+    outer.bind("<Configure>", lambda event: status.configure(wraplength=max(200, event.width - 8)), add="+")
     links = ttk.Frame(outer)
     links.pack(fill="x", pady=(0, 6))
     buttons = ttk.Frame(outer)
@@ -3154,14 +3317,34 @@ def open_window(parent, families=()):
     ttk.Style(window).configure(LINK_STYLE, padding=LINK_PADDING)
 
     rules = facts()
+    jobs: dict[str, str] = {}                   # every callback the window has scheduled, by name
+    live = {"last_refresh": clock(), "closed": False, "countdowns": [], "running": False}
+    auto_var = tk.BooleanVar(master=window, value=False)       # Auto-refresh: off by default
+
+    def chosen():
+        index = family_box.current()
+        return families[index] if 0 <= index < len(families) else None
 
     def fill() -> None:
-        """Write the page: the rules, and the chosen family's members in their group."""
-        index = family_box.current()
-        family = families[index] if 0 <= index < len(families) else None
+        """Write the page: the rules, and the chosen family's members in their group, each countdown as it reads
+        now; and the line saying when the save was last written."""
+        family = chosen()
+        now = clock()
         page = rules + family_page(family)
+        if family is not None:
+            folder = Path(family.path).parent
+            running = game_running(folder, chosen_exe(exes, folder))
+            status.configure(text=save_status(Path(family.path), running), foreground=NOTE_RED if running else "")
+        else:
+            running = False
+            status.configure(text="", foreground="")
+        live["running"] = running
+        browse.configure(state="normal" if family is not None else "disabled")
         top_line = text.index("@0,0")
         text.configure(state="normal")
+        for tag, _due in live["countdowns"]:
+            text.tag_delete(tag)
+        countdowns = []
         text.delete("1.0", "end")
         for note in (CLOCK_NOTE, PATCHER_NOTE, SPEED_NOTE):
             text.insert("end", note + "\n", "note")
@@ -3176,13 +3359,132 @@ def open_window(parent, families=()):
                 style = "sub" if fact.sub else "bullet"
                 text.insert("end", SUB_BULLET if fact.sub else BULLET, style)
                 text.insert("end", fact.label, (fact.label, style))      # the label first, as on the VF2 page
-                text.insert("end", "  " + fact.text + "\n", style)
+                words, spans = live_text(fact, now) if fact.due else (fact.text, [])
+                start = text.index("end-1c")
+                text.insert("end", "  " + words + "\n", style)
+                for span in spans:
+                    tag = f"due{len(countdowns)}"
+                    text.tag_add(tag, f"{start} + {2 + span.column} chars",
+                                 f"{start} + {2 + span.column + span.length} chars")
+                    countdowns.append((tag, span.due))
+        live["countdowns"] = countdowns
         text.configure(state="disabled")         # read-only: the page can be selected and copied, not edited
         text.yview(top_line)
         window.family_page = page                # for the tests
 
+    def tick_page(now: float) -> None:
+        """Each countdown's words at `now`, in place; nothing is read."""
+        if not live["countdowns"]:
+            return
+        text.configure(state="normal")
+        try:
+            for tag, due in live["countdowns"]:
+                ranges = text.tag_ranges(tag)
+                if not ranges:
+                    continue
+                start, end = str(ranges[0]), str(ranges[-1])
+                words = countdown_span(due, now)
+                if text.get(start, end) == words:
+                    continue
+                tags = tuple(name for name in text.tag_names(start) if name != "sel")
+                text.insert(start, words, tags)
+                text.delete(f"{start} + {len(words)} chars", f"{end} + {len(words)} chars")
+        finally:
+            text.configure(state="disabled")
+
     fill()
     family_box.bind("<<ComboboxSelected>>", lambda _event: fill())
+
+    def refresh() -> None:
+        """Read the families and the chosen save again; the family and the scroll position are kept."""
+        if live["closed"]:
+            return
+        live["last_refresh"] = clock()
+        keep = chosen()
+        if callable(find):
+            families[:] = list(find())
+            family_box.configure(values=[f.label for f in families] or [NO_FAMILY])
+            index = next((n for n, f in enumerate(families) if keep is not None and f.path == keep.path), 0)
+            family_box.current(index if families else 0)
+        fill()
+
+    def tick() -> None:
+        """The one timer: every countdown, then Auto-refresh when it is due."""
+        job = jobs.pop("tick", None)
+        if job is not None:                     # a tick called early (tests) never leaves the timer's own behind
+            try:
+                window.after_cancel(job)
+            except tk.TclError:
+                pass
+        if live["closed"]:
+            return
+        now = clock()
+        tick_page(now)
+        if auto_var.get() and now - live["last_refresh"] >= AUTO_REFRESH_SECONDS:
+            refresh()
+        schedule()
+
+    def schedule() -> None:
+        if not live["closed"] and "tick" not in jobs:
+            jobs["tick"] = window.after(TICK_MS, tick)
+
+    def auto_changed() -> None:
+        live["last_refresh"] = clock()          # the first automatic refresh is a full 30 seconds after ticking it
+
+    def cancel_all() -> None:
+        """Cancel every callback the window scheduled, and any Tk left for its widgets, before it goes."""
+        live["closed"] = True
+        for name in list(jobs):
+            try:
+                window.after_cancel(jobs.pop(name))
+            except tk.TclError:
+                pass
+        path = str(window)
+        try:
+            pending = window.tk.splitlist(window.tk.call("after", "info"))
+        except tk.TclError:
+            pending = ()
+        for job in pending:
+            try:
+                script = window.tk.call("after", "info", job)
+                words = " ".join(str(part) for part in window.tk.splitlist(script))
+            except tk.TclError:
+                continue
+            if path + "." in words or words.endswith(path) or f"{path} " in words:
+                try:
+                    window.tk.call("after", "cancel", job)
+                except tk.TclError:
+                    pass
+
+    def close() -> None:
+        cancel_all()
+        window.destroy()
+
+    def destroyed(event) -> None:
+        if event.widget is window:
+            cancel_all()
+
+    def browse_exe() -> None:
+        family = chosen()
+        if family is None:
+            return
+        folder = Path(family.path).parent
+        picked = ask_exe(window, folder, chosen_exe(exes, folder))
+        if not picked:
+            return
+        exe = Path(picked)
+        if not exe.is_file() or exe.suffix.lower() != ".exe":
+            messagebox.showerror(TITLE, f"{exe} is not a program (.exe). Nothing was changed.", parent=window)
+            return
+        exes[str(folder)] = str(exe)
+        if callable(save_exes):
+            try:
+                save_exes(exes)
+            except OSError:
+                pass                            # the choice still holds while the window is open
+        refresh()
+
+    browse.configure(command=browse_exe, state="normal" if chosen() is not None else "disabled")
 
     def jump(group: str) -> None:
         text.see("end")
@@ -3194,12 +3496,28 @@ def open_window(parent, families=()):
     for column in range(LINKS_PER_ROW):
         links.columnconfigure(column, weight=1)
 
-    close = ttk.Button(buttons, text="Close", command=window.destroy)
-    close.pack(side="right")
-    window.bind("<Escape>", lambda _event: window.destroy())
+    window.bind("<Destroy>", destroyed, add="+")
+    window.protocol("WM_DELETE_WINDOW", close)
+    ttk.Button(buttons, text="Refresh", command=refresh).pack(side="left")
+    auto_button = ttk.Checkbutton(buttons, text=AUTO_REFRESH, variable=auto_var, command=auto_changed)
+    auto_button.pack(side="left", padx=(8, 0))
+    close_button = ttk.Button(buttons, text="Close", command=close)
+    close_button.pack(side="right")
+    window.bind("<Escape>", lambda _event: close())
     window.text = text                         # for the tests
     window.mechanics_links = links
     window.family_box = family_box
+    window.mechanics_status = status
+    window.mechanics_browse = browse
+    window.mechanics_browse_exe = browse_exe
+    window.mechanics_auto = auto_var
+    window.mechanics_auto_button = auto_button
+    window.mechanics_jobs = jobs
+    window.mechanics_live = live
+    window.mechanics_refresh = refresh
+    window.mechanics_tick = tick
+    window.mechanics_close = close
+    schedule()
     return window
 
 

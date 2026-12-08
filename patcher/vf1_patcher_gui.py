@@ -400,6 +400,22 @@ SHARP_PICTURE_STRETCH_LABEL = "Stretch the picture to fill the whole screen"
 SHARP_PICTURE_SETTINGS_TEXTS = (SHARP_PICTURE_SETTINGS_INTRO, SHARP_PICTURE_BARS_LABEL, SHARP_PICTURE_STRETCH_LABEL)
 
 
+def load_game_mechanics_exes(settings_path: Path | None = None) -> dict[str, str]:
+    """Game Mechanics' Browse... choices ("game_mechanics_exes": {save folder: the game's exe}), or {}."""
+    saved = _load_settings_file(settings_path or local_settings_path()).get(game_mechanics.SETTINGS_KEY)
+    if not isinstance(saved, dict):
+        return {}
+    return {k: v for k, v in saved.items() if isinstance(k, str) and isinstance(v, str) and v}
+
+
+def save_game_mechanics_exes(exes: dict[str, str], settings_path: Path | None = None) -> None:
+    """Keep Game Mechanics' Browse... choices in the local settings file (every other key is kept)."""
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data[game_mechanics.SETTINGS_KEY] = {str(k): str(v) for k, v in exes.items()}
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def load_sharp_picture_fit(settings_path: Path | None = None) -> str:
     """The fit the local settings file keeps ("sharp_picture_fit"): "stretch" only when it says so, else "bars"."""
     saved = _load_settings_file(settings_path or local_settings_path()).get("sharp_picture_fit")
@@ -5012,8 +5028,8 @@ class VF1PatcherGUI:
 
     def game_mechanics(self) -> tk.Toplevel:
         """Show how the game works underneath (patcher/vf1_game_mechanics.py), with the members of a family the save
-        folders hold (vf1_game_mechanics_family). It only reads: nothing is written. One window at a time; asking
-        again brings it to the front."""
+        folders hold (vf1_game_mechanics_family). It only reads: no save is written (Browse... keeps the chosen exe
+        in the patcher's own settings file). One window at a time; asking again brings it to the front."""
         window = getattr(self, "_game_mechanics_window", None)
         if window is not None and window.winfo_exists():
             window.deiconify()
@@ -5021,7 +5037,13 @@ class VF1PatcherGUI:
             return window
         import vf1_game_mechanics_family
         _documents, folders = self._save_folders()
-        window = game_mechanics.open_window(self.root, vf1_game_mechanics_family.find_families(folders))
+
+        def find():
+            """Refresh: the save folders and their families read again."""
+            return vf1_game_mechanics_family.find_families(self._save_folders()[1])
+
+        window = game_mechanics.open_window(self.root, vf1_game_mechanics_family.find_families(folders), find=find,
+                                            exes=load_game_mechanics_exes(), save_exes=save_game_mechanics_exes)
         window.transient(self.root)
         self._game_mechanics_window = window
         return window
