@@ -500,6 +500,24 @@ class SettingFile:
 EXPERIMENTAL_CATEGORY = "experimental"
 EXPERIMENTAL_WARNING = "Experimental: not yet tested in a running game. Back up your saves before using it."
 
+# Select All Patches (and --enable-all) tick what the Virtual Villagers Fun Patcher's Select All ticks (the owner,
+# 2026-12-08: "use the same defaults as vv"; its SELECT_ALL_OFF_FUN_PATCH_IDS). These rows are on in Owner's Defaults
+# only there (Skin Tones, Change Sex and Gender Presentation, Content Notes) or off everywhere (Content Filters), so
+# Select All leaves them off.
+SELECT_ALL_OFF_SETTING_IDS = frozenset({"SkinTones", "ChangeSexAndGender", "ContentNotes", "ContentFilters"})
+# Of the Difficulty Sliders, Select All ticks the two the Virtual Villagers Fun Patcher's Select All ticks: its
+# 0.1-10x Sickness and Hungrier Villagers (0.1-10x Meals). Their numbers stay as they are (1x unless moved).
+SELECT_ALL_SLIDER_IDS = frozenset({"SicknessMultiplier", "FoodEatenMultiplier"})
+
+
+def select_all_selection(settings: dict[str, "PatchSetting"]) -> set[str]:
+    """What Select All Patches and --enable-all tick: every setting except the Experimental ones,
+    SELECT_ALL_OFF_SETTING_IDS and the Difficulty Sliders other than SELECT_ALL_SLIDER_IDS. Learning Skills Never
+    Fails is ticked, as the Virtual Villagers Fun Patcher's Select All ticks it."""
+    return {setting_id for setting_id, setting in settings.items()
+            if not setting.experimental and setting_id not in SELECT_ALL_OFF_SETTING_IDS
+            and ((setting.category or "").lower() != vf1_sliders.CATEGORY or setting_id in SELECT_ALL_SLIDER_IDS)}
+
 
 @dataclass(frozen=True)
 class PatchSetting:
@@ -691,12 +709,9 @@ def resolve_enabled_settings(settings: dict[str, PatchSetting], args: argparse.N
     if getattr(args, "disable_all", False):
         enabled = set()
     if getattr(args, "enable_all", False):
-        # Every setting except the experimental ones and the Difficulty Sliders (as Select All Patches, and the Virtual
-        # Villagers Fun Patcher's Select All), which only --enable turns on.
-        # Learning Skills Never Fails too (the Virtual Villagers Fun Patcher's rule: tick it yourself).
-        enabled = {setting_id for setting_id, setting in settings.items()
-                   if not setting.experimental and (setting.category or "").lower() != vf1_sliders.CATEGORY
-                   and setting_id != vf1_sliders.NEVER_FAILS_ID}
+        # What Select All Patches ticks (the Virtual Villagers Fun Patcher's Select All); the rest only --enable
+        # turns on.
+        enabled = select_all_selection(settings)
     enable = split_cli_ids(getattr(args, "enable", None), "--enable")
     disable = split_cli_ids(getattr(args, "disable", None), "--disable")
     unknown = sorted({s for s in enable + disable if s not in settings})
@@ -2085,15 +2100,17 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "- Experimental settings are off by default and Select All Patches (or --enable-all) leaves them off:",
         "  Experimental: not yet tested in a running game. Back up your saves before using it.",
         "- The cheats are off by default: Cheat Upgrades, Flea Market and Free and Guaranteed Cheats.",
-        "- Skin Tones is off by default (everyone has the game's own skin); Select All Patches and Owner's",
-        "  Defaults tick it. Its Preferred skin tone (in its Settings... window) is written to",
+        "- Skin Tones is off by default (everyone has the game's own skin); Owner's Defaults ticks it and Select",
+        "  All Patches does not. Its Preferred skin tone (in its Settings... window) is written to",
         "  settings.ini [SkinTones] PreferredTone (0 no preference, 1..10, 15 Default/Base Game), and its Random",
         "  inheritance to [SkinTones] RandomInheritance (0 off, else the chance of a random skin tone, 1..100;",
         "  Owner's Defaults: on at 50). Its \"?\" picture of the ten tones is",
         "  made from the chosen game folder's own pictures when it is shown; no game picture ships.",
-        "- Presets in the patcher window: Select All Patches (every setting except the Experimental ones, the",
-        "  Difficulty Sliders and Learning Skills Never Fails),",
-        "  Default Patches (the defaults below), Owner's Defaults (every setting except Up to 28 Children,",
+        "- Presets in the patcher window, as the Virtual Villagers Fun Patcher's: Select All Patches (every setting",
+        "  except the Experimental ones, Skin Tones, Change Sex and Gender Presentation, Content Notes, Content",
+        "  Filters and the Difficulty Sliders other than 0.1-10x Sickness Speed and 0.1-10x Food Eaten, whose numbers",
+        "  it leaves as they are; Learning Skills Never Fails is ticked),",
+        "  Default Patches (the defaults below, every Difficulty Slider back to 1x), Owner's Defaults (every setting except Up to 28 Children,",
         "  Use Unicode Font, Content Filters and Learning Skills Never Fails; Render Unicode with In-Game Fonts is",
         "  on) and Deselect All Patches (none). Patch Selection Settings ticks or unticks chosen settings by name.",
         "- Difficulty: Easy, Normal or Hard (above the Difficulty Sliders) sets all eleven sliders at once and ticks",

@@ -252,7 +252,7 @@ def test_the_presets(app):
     assert app.slider_values() == {s.key: OWNERS[s.setting_id] for s in sl.SLIDERS}
     assert gui.load_slider_settings() == app.slider_values()                          # saved
     app.clear_all_settings()
-    assert app.slider_values()["prices_multiplier"] == 2                              # the numbers stay
+    assert app.slider_values()["prices_multiplier"] == 2                              # Deselect All: numbers stay
     args = gui.build_apply_namespace(game_dir="C:/VF", manifest=str(MANIFEST), settings=app.settings,
                                      selected_settings={"PricesMultiplier"}, slider_values=app.slider_values())
     assert args.prices_multiplier == 2 and args.salary_multiplier == 0.5 and args.interest_rate_percent == 1
@@ -857,7 +857,10 @@ def test_learning_skills_never_fails_passes_every_work_roll_and_wins_over_the_sl
             assert ok, (level, r)
 
 
-def test_learning_skills_never_fails_is_its_own_row_off_everywhere_but_its_own_tick(app):
+def test_learning_skills_never_fails_is_its_own_row_ticked_only_by_select_all(app):
+    """As the Virtual Villagers Fun Patcher's Learning Skills Never Fails: off by default and in Owner's Defaults;
+    Select All ticks it (it is not in VV's SELECT_ALL_OFF_FUN_PATCH_IDS; the owner, 2026-12-08: "use the same
+    defaults as vv")."""
     row = ROWS[sl.NEVER_FAILS_ID]
     assert row["label"] == "Learning Skills Never Fails" and row["default"] is False
     assert row.get("category") == "optional" and "requires" not in row
@@ -866,7 +869,7 @@ def test_learning_skills_never_fails_is_its_own_row_off_everywhere_but_its_own_t
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
     app.select_all_settings()
-    assert not app.setting_vars[sl.NEVER_FAILS_ID].get()
+    assert app.setting_vars[sl.NEVER_FAILS_ID].get()
     app.select_owners_defaults()
     assert not app.setting_vars[sl.NEVER_FAILS_ID].get()
     app.select_default_settings()
@@ -874,7 +877,33 @@ def test_learning_skills_never_fails_is_its_own_row_off_everywhere_but_its_own_t
     settings = vp.manifest_settings(json.loads(MANIFEST.read_text(encoding="utf-8")))
     every = vp.resolve_enabled_settings(settings, argparse.Namespace(enable_all=True, disable_all=False, enable=None,
                                                                      disable=None))
-    assert sl.NEVER_FAILS_ID not in every and "TimeControls" in every
+    assert sl.NEVER_FAILS_ID in every and "TimeControls" in every
+
+
+def test_select_all_ticks_sickness_and_food_eaten_and_leaves_every_number(app):
+    """As the Virtual Villagers Fun Patcher's Select All, which ticks its 0.1-10x Sickness and Hungrier Villagers
+    (0.1-10x Meals) and no other slider row, and changes no slider number."""
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    app.select_owners_defaults()                                  # every number at the owner's
+    app.clear_all_settings()
+    app.select_all_settings()
+    ticked = {s.setting_id for s in sl.SLIDERS if app.setting_vars[s.setting_id].get()}
+    assert ticked == {"SicknessMultiplier", "FoodEatenMultiplier"}
+    assert app.slider_values() == {s.key: OWNERS[s.setting_id] for s in sl.SLIDERS}     # unchanged
+
+
+def test_default_patches_sets_every_slider_number_back_to_the_normal_game(app):
+    """As the Virtual Villagers Fun Patcher's Default Patches (every difficulty slider to 1x) and the Virtual Families
+    2 patcher's: 1x, the bank at the game's own 10%."""
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    app.select_owners_defaults()
+    assert app.slider_values()["prices_multiplier"] == 2
+    app.select_default_settings()
+    assert app.slider_values() == {s.key: (10 if s.percent else 1) for s in sl.SLIDERS}
+    assert gui.load_slider_settings() == app.slider_values()                          # saved
+    assert not any(app.setting_vars[s.setting_id].get() for s in sl.SLIDERS)
 
 
 def test_the_sickness_roll_is_reshaped_in_place(emu):

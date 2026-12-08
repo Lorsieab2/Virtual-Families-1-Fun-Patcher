@@ -154,7 +154,7 @@ SKIN_TONE_PREFERENCE_VALUES = patcher.SKIN_TONE_VALUES      # the stored number 
 # village to roughly be equal across all skin tones including default").
 SKIN_TONE_RANDOM_LABEL = "Random inheritance"
 SKIN_TONE_RANDOM_CHANCE_LABEL = "Chance of random skin tone:"
-SKIN_TONE_RANDOM_START = 100            # the slider's number when the tick is first turned on
+SKIN_TONE_RANDOM_START = 20             # the slider's number when the tick is first turned on (VV's and VF2's 20)
 SKIN_TONE_OWNERS_RANDOM = 50 
 SKIN_TONE_SETTINGS_INTRO = ("Preferred skin tone: with one of the eleven tones chosen (Default/Base Game is the game's "
                             "own skin), about 4 in 5 of the people the game makes at random (founders, arrivals, "
@@ -1783,6 +1783,12 @@ class VF1PatcherGUI:
         with self._bulk_setting_change():
             for setting_id, var in self.setting_vars.items():
                 var.set(self.settings[setting_id].default)
+        # The normal game: every Difficulty Slider back to 1x (the bank to the game's 10%), as the Virtual Villagers
+        # Fun Patcher's Default Patches sets every slider to 1x (the owner, 2026-11-27) and as the Virtual Families 2
+        # patcher's does.
+        for slider in sliders.SLIDERS:
+            self.slider_vars[slider.key].set(slider.default)
+        self._save_slider_values()
         self._reset_sharp_picture_fit()
         self._set_skin_tone_settings(0, 0)          # No preference, Random inheritance off
         self._set_more_events_replace(more_events.REPLACE_PERCENT_DEFAULT)
@@ -1793,14 +1799,14 @@ class VF1PatcherGUI:
         self._save_sharp_picture_fit()
 
     def select_all_settings(self) -> None:
-        """Select All Patches: every patch except the Experimental ones and the Difficulty Sliders (the old Enable
-        All)."""
-        # Select All leaves Experimental settings off: the player ticks each one deliberately. The Difficulty Sliders
-        # too, as in the Virtual Villagers Fun Patcher: Owner's Defaults or the player's own tick turns them on.
+        """Select All Patches: what the Virtual Villagers Fun Patcher's Select All ticks (patcher.select_all_selection):
+        every patch except the Experimental ones, Skin Tones, Change Sex and Gender Presentation, Content Notes,
+        Content Filters and the Difficulty Sliders other than 0.1-10x Sickness Speed and 0.1-10x Food Eaten. Slider
+        numbers are left as they are."""
+        wanted = patcher.select_all_selection(self.settings)
         with self._bulk_setting_change():
             for setting_id, var in self.setting_vars.items():
-                var.set(not self.settings[setting_id].experimental and setting_id not in sliders.BY_ID
-                        and setting_id != sliders.NEVER_FAILS_ID)
+                var.set(setting_id in wanted)
 
     def select_owners_defaults(self) -> None:
         """Owner's Defaults: the owner's own choice, every patch except OWNERS_DEFAULT_OFF_SETTING_IDS; of two patches

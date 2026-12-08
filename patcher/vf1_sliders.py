@@ -192,7 +192,8 @@ def collectible_migrated(values: dict, event_key: str, collectible_key: str) -> 
     return {**values, collectible_key: event}
 
 # Learning Skills Never Fails (the owner, 2026-12-03: its own row, the Virtual Villagers Fun Patcher's name; off by
-# default and in Select All Patches and Owner's Defaults). It wins over the Skill/Career Practice Success slider.
+# default and in Owner's Defaults; Select All Patches ticks it, as the Virtual Villagers Fun Patcher's Select All
+# does). It wins over the Skill/Career Practice Success slider.
 NEVER_FAILS_ID = "LearningSkillsNeverFails"
 
 # The Difficulty presets (the owner, 2026-12-03: Easy / Normal / Hard, the Virtual Villagers games' three levels; the

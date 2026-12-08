@@ -140,8 +140,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
     app.select_default_settings()
     assert app.selected_settings() == {k for k, on in DEFAULTS.items() if on}
     app.select_all_settings()                    # Select All Patches leaves the Experimental setting off
-    assert app.selected_settings() == set(DEFAULTS) - {"UpTo28Children", "UseUnicodeFont",
-                                                       "LearningSkillsNeverFails"} - SLIDER_ROWS
+    assert app.selected_settings() == SELECT_ALL
     app.setting_vars["UpTo28Children"].set(True)  # ticked deliberately
     assert "UpTo28Children" in app.selected_settings()
 
@@ -151,7 +150,7 @@ def test_settings_load_under_their_category_with_descriptions(app):
 # that costs or adds content stays on; Up to 28 Children stays off (Experimental).
 DEFAULTS = {
     "FixVanillaGameBugs": True, "OlderVillagerMortalityCurve": True, "PrivateRomanticTime": True, "AllChildrenCollectTogether": False,
-    "UpTo28Children": False, "FamilyHistory": True, "FamilyStatistics": True, "Revive": True, "LastNames": True, "SkinTones": False, "ChangeSexAndGender": False, "OriginalLooks": True, "BigGameWindow": True, "SharpPicture": False, "RenderUnicodeInGameFonts": True, "UseUnicodeFont": False, "Translations": True,
+    "UpTo28Children": False, "FamilyHistory": True, "FamilyStatistics": True, "Revive": False, "LastNames": True, "SkinTones": False, "ChangeSexAndGender": False, "OriginalLooks": True, "BigGameWindow": True, "SharpPicture": False, "RenderUnicodeInGameFonts": True, "UseUnicodeFont": False, "Translations": True,
     "KeepGameLog": True, "FullNamesOnDetailsScreen": True,
     "AllowOlderPregnancies": True, "ClampMoneyAndFood": True,
     "SpecialUpgrades": True, "CheatUpgrades": False, "FleaMarket": False, "FreeAndGuaranteedCheats": False,
@@ -164,6 +163,13 @@ DEFAULTS = {
     "FoodGainMultiplier": False, "AgeSpeedMultiplier": False, "PracticeSuccessMultiplier": False,
     "EventFrequencyMultiplier": False, "CollectibleFrequencyMultiplier": False}
 SLIDER_ROWS = {k for k in DEFAULTS if k.endswith("Multiplier")} | {"BankInterestRate"}
+# Select All Patches ticks what the Virtual Villagers Fun Patcher's Select All ticks (the owner, 2026-12-08: "use the
+# same defaults as vv"; its SELECT_ALL_OFF_FUN_PATCH_IDS): not the Experimental Up to 28 Children, Use Unicode Font
+# (Render Unicode with In-Game Fonts wins), Skin Tones, Change Sex and Gender Presentation, Content Notes, Content
+# Filters or the Difficulty Sliders, except 0.1-10x Sickness Speed and 0.1-10x Food Eaten (VV's 0.1-10x Sickness and
+# Hungrier Villagers). Learning Skills Never Fails and Revive are ticked.
+SELECT_ALL = set(DEFAULTS) - {"UpTo28Children", "UseUnicodeFont", "SkinTones", "ChangeSexAndGender", "ContentNotes",
+                              "ContentFilters"} - (SLIDER_ROWS - {"SicknessMultiplier", "FoodEatenMultiplier"})
 
 
 def test_each_preset_ticks_exactly_its_set(app):
@@ -181,10 +187,16 @@ def test_each_preset_ticks_exactly_its_set(app):
                                                          "LearningSkillsNeverFails"})
     assert gui.OWNERS_DEFAULT_PREFERRED_IDS == frozenset({"RenderUnicodeInGameFonts"})
     app.select_all_settings()                                            # Select All Patches: no Experimental
-    assert app.selected_settings() == everything - {"UpTo28Children", "UseUnicodeFont", "LearningSkillsNeverFails"} - SLIDER_ROWS
+    assert app.selected_settings() == SELECT_ALL
+    for setting_id in ("SkinTones", "ChangeSexAndGender", "ContentNotes", "ContentFilters"):
+        assert setting_id not in app.selected_settings(), setting_id       # on in Owner's Defaults only, or nowhere
+    for setting_id in ("LearningSkillsNeverFails", "Revive", "SicknessMultiplier", "FoodEatenMultiplier"):
+        assert setting_id in app.selected_settings(), setting_id
     app.setting_vars["UpTo28Children"].set(True)
     app.select_default_settings()                                        # Default Patches: the manifest's
     assert app.selected_settings() == {k for k, on in DEFAULTS.items() if on}
+    assert not {"Revive", "SkinTones", "ChangeSexAndGender", "ContentNotes", "ContentFilters",
+                "LearningSkillsNeverFails"} & app.selected_settings()
     assert not {"CheatUpgrades", "FreeAndGuaranteedCheats", "FleaMarket", "UpTo28Children"} & app.selected_settings()
     app.select_owners_defaults()
     app.clear_all_settings()
@@ -701,6 +713,9 @@ def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path)
     assert app.skin_tone_preference() == 0 and app.skin_tone_random() == 50
     app.select_default_settings()
     assert app.skin_tone_preference() == 0 and app.skin_tone_random() == 0
+    # the slider's starting place when Random inheritance is first ticked: 20, as the Virtual Villagers patcher's
+    # SKIN_TONE_RANDOM_SLIDER_DEFAULT and the Virtual Families 2 patcher's RANDOM_SLIDER_DEFAULT
+    assert gui.SKIN_TONE_RANDOM_START == 20 and app.skin_tone_random_var.get() == 20
 
 
 def test_the_preferred_skin_tone_follows_the_output_folder(app, tmp_path):
