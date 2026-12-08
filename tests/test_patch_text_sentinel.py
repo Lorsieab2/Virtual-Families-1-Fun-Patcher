@@ -47,7 +47,7 @@ PAGES = ["UpgradesTemplate", "CheatsTemplate", "VillagerCheatsTemplate", "FleaMa
          "StoreCheatsTemplate", "HouseTemplate", "PurchasesTemplate", "TimeTemplate", "FamilyTemplate",
          "AppearanceTemplate", "ServicesTemplate", "AchievementsTemplate", "ReviveTemplate", "PickEventTemplate", "StoryTemplate",
          "OwnedUpgradesTemplate",
-         "CustomEventsTemplate"]
+         "CustomEventsTemplate", "DuTemplate", "DuPickTemplate"]
 
 
 def test_every_page_template_is_in_the_list():
@@ -81,6 +81,8 @@ extern "C" __declspec(dllexport) void __cdecl T_Upgrades(void *scene) { AddUpgra
 extern "C" __declspec(dllexport) void __cdecl T_FleaList() { FleaProc((HWND)0x77, WM_INITDIALOG, 0, 0); }
 extern "C" __declspec(dllexport) void __cdecl T_FleaBuy() { BuyItem((HWND)0x77, false); }
 extern "C" __declspec(dllexport) int __cdecl T_FreeRefused() { return FreeCheatsRefused((HWND)0x77); }
+// the Details screen's Villager Upgrades: each row's "<name> completed." (DuResult, as a Buy shows it)
+extern "C" __declspec(dllexport) void __cdecl T_DuResults() { for (int r = 0; r < DU_ROWS; ++r) DuResult((HWND)0x77, r, DU_DONE); }
 extern "C" __declspec(dllexport) int __cdecl T_MoreCount() { return ME_COUNT; }
 // More Events' event k as MePlay composes it for the game's popup (MeAsk: its page and choices; MeTell: every
 // outcome's result), each handed to the test as a CePopup (through the import the test watches)
@@ -608,6 +610,7 @@ def test_every_marked_line_is_translated_where_it_is_shown(emu, sentinels):
     e.call(e.dll_export("T_Achievements"))
     e.call(e.dll_export("T_SkinChoices"))
     e.call(e.dll_export("T_FreeRefused"))
+    e.call(e.dll_export("T_DuResults"))
     more_events_popups(e, sentinels)
     for slot in (0, 1):                                 # two at home, each with a career: every effect line is made
         v = villager(slot)

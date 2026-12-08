@@ -5,7 +5,7 @@ Both files key each person by their villager slot and their stored name, and the
 generation 1's first parent (the founder):
 
     <save folder>\\Virtual Families 1 Patcher\\Save <S>\\Data\\<Kind>\\<Kind> - Save <S>.dat
-    VFP ORIGINAL LOOKS 1 | VFP GENDER PRESENTATION 1
+    VFP ORIGINAL LOOKS 1 | VFP GENDER PRESENTATION 1 | VFP HEAD LOOK 1
     Game: VF1
     Founder: <hex of the stored name bytes>
     P <slot -1..29> <hex of the stored name bytes> <value> ... [L <sex> <head> <body>]
@@ -25,7 +25,8 @@ from pathlib import Path
 import vf1_save as save_format
 import vf1_text as save_format_text
 
-KINDS = (("Original Looks", "VFP ORIGINAL LOOKS 1"), ("Gender Presentation", "VFP GENDER PRESENTATION 1"))
+KINDS = (("Original Looks", "VFP ORIGINAL LOOKS 1"), ("Gender Presentation", "VFP GENDER PRESENTATION 1"),
+         ("Head Look", "VFP HEAD LOOK 1"))
 SLOT_ROOT = "Virtual Families 1 Patcher"
 _VILLAGER_NAME, _NAME_FIELD = 0x18, 0x1C        # in a villager record (vf1_last_names)
 _PEEP_FIELD = 0x1A
