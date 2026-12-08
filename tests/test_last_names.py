@@ -193,6 +193,24 @@ def test_lines_it_does_not_know_are_kept_and_disagreeing_lines_give_no_own_rule(
     assert "future\tthing\n" in path.read_text(encoding="utf-8")
 
 
+def test_an_own_rule_follows_the_person_when_their_look_changes():
+    """As vf1last.dll's OwnRule (the Virtual Families 2 patcher's PR #631): the exact look's line, else the lines with
+    the person's name and sex that agree, else those with the same head, else those with the same body."""
+    rec = ln.parse(b"VF1 LAST NAMES v1\nperson\tAnn\t3\t4\tF\tmother\nperson\tBob\t7\t8\tM\tfather\n")
+    assert rec.own_rule(("Ann", 3, 4, 1)) == "mother"
+    assert rec.own_rule(("Ann", 3, 40, 1)) == "mother" and rec.own_rule(("Ann", 12, 40, 1)) == "mother"
+    assert rec.own_rule(("Ann", 3, 4, 0)) is None and rec.own_rule(("Ann Hopper", 3, 4, 1)) is None
+    two = ln.parse(b"VF1 LAST NAMES v1\nperson\tAnn\t3\t9\tF\tmother\nperson\tAnn\t5\t4\tF\tlist\n")
+    assert two.own_rule(("Ann", 3, 4, 1)) == "mother", "the same head decides"
+    assert two.own_rule(("Ann", 8, 4, 1)) == "list", "else the same body"
+    assert two.own_rule(("Ann", 8, 8, 1)) is None, "nothing decides"
+    clash = ln.parse(b"VF1 LAST NAMES v1\nperson\tAnn\t3\t4\tF\tmother\nperson\tAnn\t3\t4\tF\tlist\n")
+    assert clash.own_rule(("Ann", 3, 4, 1)) is None and clash.own_rule(("Ann", 3, 5, 1)) is None
+    # "no own rule" removes every line the person is found by
+    two.drop_own(("Ann", 8, 8, 1))
+    assert two.own == {} and two.own_rule(("Ann", 3, 4, 1)) is None
+
+
 def test_a_file_that_is_not_a_last_names_file_is_left_alone(tmp_path):
     path = ln.record_path(tmp_path, 4)
     path.parent.mkdir(parents=True)
