@@ -2479,7 +2479,12 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
             new_skin[sheet][sl] &= ~take
             soft_on[sheet][sl] &= ~take
             n_shadow += int(take.sum())
-        put = face_lines(art_c, new_skin[sheet][sl] | soft_on[sheet][sl])
+        toned = new_skin[sheet][sl] | soft_on[sheet][sl]
+        put = face_lines(art_c, toned)
+        if put.any():
+            # a face line is never a feature (a dark lash or iris pixel stays untoned)
+            ring = filled[sheet][sl] | under_hair[sheet][sl]
+            put &= ~np.logical_or.reduce(head_features(art_c, (toned | put) & ~ring, sheets[sheet][2][sl]))
         new_skin[sheet][sl] |= put
         n_lines += int(put.sum())
     record["features"]["hair-shadow pixels no longer toned"] = n_shadow
