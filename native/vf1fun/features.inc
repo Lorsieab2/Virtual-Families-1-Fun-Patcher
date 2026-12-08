@@ -544,6 +544,53 @@ static void ApplyGameSpeed() {
     *GameSpeedSlot() = gWantedSpeed;
 }
 
+// ---------------------------------------------------------------- the Settings popup's Pause Game row
+// Owner 2026-12-07: "why is the pause button blank when i change time controls". The Settings popup
+// (theOptionsDialog) draws its Pause Game Yes/No boxes only for the stock speeds:
+// Draw 0x41D9C0 checks theGameState +0x1B180 at 0x41DB55 -- 999 and up ticks Yes, exactly 10 ticks
+// No, and anything else (every Time Controls speed: 20, 5, 2, 1) draws neither box. So while Time
+// Controls runs the game, Draw sees normal speed (10) for that one frame and No is ticked, which is
+// the truth: the game is not paused. Clicking No (0x41E236: SetSpeed(10), the field = 10) would drop
+// the Time Controls speed, so it is put back right after, as the per-frame ApplyGameSpeed would.
+typedef void (__thiscall *OptionsDrawFn)(void *dialog);
+typedef bool (__thiscall *OptionsMouseFn)(void *dialog, int a, int b, int c);
+static unsigned *const OptionsDrawSlot = (unsigned *)0x4B5BF4;   // theOptionsDialog's Draw
+static unsigned *const OptionsMouseSlot = (unsigned *)0x4B5BC8;  // theOptionsDialog's mouse handler
+static OptionsDrawFn OriginalOptionsDraw;
+static OptionsMouseFn OriginalOptionsMouse;
+static int *OptionsSpeedField(void *dialog) {
+    unsigned char *state = *(unsigned char **)((unsigned char *)dialog + 0x70);
+    return state ? (int *)(state + 0x1B180) : 0;
+}
+static bool TimeControlsSpeed(int s) { return s > 0 && s < 999 && s != 10; }
+static void __fastcall OptionsDraw(void *dialog) {
+    int *field = OptionsSpeedField(dialog);
+    int saved = field ? *field : 0;
+    if (field && TimeControlsSpeed(saved)) *field = 10;
+    OriginalOptionsDraw(dialog);
+    if (field && TimeControlsSpeed(saved)) *field = saved;
+}
+static bool __fastcall OptionsMouse(void *dialog, void *, int a, int b, int c) {
+    int *field = OptionsSpeedField(dialog);
+    int before = field ? *field : 10;
+    bool handled = OriginalOptionsMouse(dialog, a, b, c);
+    if (field && *field == 10 && before != 10) {
+        int speed = before >= 999 ? before - 999 : before;
+        if (TimeControlsSpeed(speed)) { SetSpeed(GameTime, speed); *field = speed; }
+    }
+    return handled;
+}
+static void InstallOptionsPauseRow() {
+    static const unsigned char row[] = { 0x8B, 0x56, 0x70, 0x8B, 0x82, 0x80, 0xB1, 0x01, 0x00,
+                                         0x3D, 0xE7, 0x03, 0x00, 0x00, 0x7C, 0x2D };
+    static const unsigned char no[] = { 0x6A, 0x0A, 0xB9, 0xD0, 0xC5, 0x50, 0x00 };
+    if (!BytesAre(0x41DB55, row, sizeof row) || !BytesAre(0x41E236, no, sizeof no)) return;
+    if (*OptionsDrawSlot != 0x41D9C0 && *OptionsDrawSlot != (unsigned)&OptionsDraw) return;
+    if (*OptionsMouseSlot != 0x41DF90 && *OptionsMouseSlot != (unsigned)&OptionsMouse) return;
+    HookVtableSlot(OptionsDrawSlot, (void *)&OptionsDraw, (unsigned *)&OriginalOptionsDraw);
+    HookVtableSlot(OptionsMouseSlot, (void *)&OptionsMouse, (unsigned *)&OriginalOptionsMouse);
+}
+
 // ---------------------------------------------------------------- time warp (VF2's, step for step)
 // VF2: interest once; cap = money + 750; AdjustSecondsFromGameStart(-3660 * unpaused speed);
 // FoodStore.Update; AllVillagersTimeflowUpkeep with only the 86,400 cap; the realtime manager's update;
@@ -728,5 +775,6 @@ static void InstallFeatureHooks() {
     InstallJump(0x4229D0, kTechPriceBytes, 7, (void *)&TechPrice);
     HookVtableSlot(GameStateVtable + 6, (void *)&GameStateLoad, (unsigned *)&OriginalGameStateLoad);
     HookVtableSlot(GameStateVtable + 7, (void *)&GameStateSave, (unsigned *)&OriginalGameStateSave);
+    InstallOptionsPauseRow();
     RetargetCallsTo(0x424110, (void *)&GameStateInitWrapper);
 }

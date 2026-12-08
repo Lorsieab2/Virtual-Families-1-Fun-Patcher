@@ -226,13 +226,71 @@ static int DuBuyRow(HWND owner, int row, const DuWho &who) {
 enum { DU_LOOK_AUTO, DU_LOOK_YOUNG, DU_LOOK_OLD };
 struct DuPick {
     DuWho who;
-    bool male;                       // the drawn sex (Gender Presentation shows the other sex's look)
+    int sex;                         // the sex the game keeps (0 male, 1 female): Change sex changes it at once
     int age;
-    int head0, body0, look0, tone0;  // as the window opened
-    int head, body, look, tone;      // chosen
+    int head0, body0, look0, tone0, present0;   // as the window opened
+    int head, body, look, tone, present;        // chosen (present: Gender presentation, 1 the other sex's look)
     bool headWarned;
-    bool lookOffered, toneOffered;
+    bool lookOffered, toneOffered, genderOffered;
 };
+
+// The sex drawn: the one kept, or the other with Gender presentation.
+static bool DuDrawnFemale(const DuPick &p) { return (p.sex == 1) != (p.present == 1); }
+
+// ---------------------------------------------------------------- the preview's composition (pure: the tests)
+// The Details screen's portrait as the game puts it together (CVillager 0x486B60): the big body
+// (highrez_bodies_final2.png, 164 x 164 cells, image 5) and on it the big head (bigheads00.png / bigheads10.png side by
+// side, 99 x 94 cells, image 4), both placed from the animation table the game loads from Assets\animpts.dat at start
+// (0x570408; 0x4514A0 the body's offset, 0x451430 its neck, 0x451540 the head's offset, the front-facing eyes-open
+// frame 12). The scale is the game's: a child's body age/700 + 0.5 and head (age/14 + 80)/100 under 280 units, else 1;
+// each offset rounded as the game rounds it. The table is only read. A table that does not look like the game's (a
+// picture other than 4 and 5, a column or offset outside the cells) gives the layout the game uses for most people.
+struct DuPart { int col, row, x, y, pct; };   // the cell's column and row; its top-left from the person's place; percent
+struct DuPortrait { DuPart body, head; bool fromGame; };
+static const unsigned char *const kDuAnim = (const unsigned char *)0x570408;
+enum { DU_BODY_CELL = 164, DU_HEAD_W = 99, DU_HEAD_H = 94, DU_HEAD_COLUMNS = 6, DU_GRID_ROWS = 50 };
+
+static int DuAt(const unsigned char *p) { return *(const int *)p; }
+static int DuRound(int v, float s) { return (int)((double)v * (double)s + 0.5); }
+
+static DuPortrait DuCompose(const unsigned char *anim, bool female, int age, bool old, int head, int body) {
+    int sf = female ? 1 : 0;
+    head = head < 0 || head >= DU_GRID_ROWS ? 0 : head;
+    body = body < 0 || body >= DU_GRID_ROWS ? 0 : body;
+    // the stand-in: the game's own values for most bodies and heads
+    int bodyCol = sf, bx = 85, by = 140, nx = 85, ny = 50, headCol = sf * 3, hx = 44, hy = 60;
+    bool fromGame = false;
+    if (anim) {
+        const unsigned char *be = anim + 0x38 * 0xCA4 + (sf * 2) * 0x328 + 0x76F4;
+        const unsigned char *nk = anim + 0x38 * 0xCA4 + ((sf * 2) * 0x65 + body) * 8 + 0x76FC;
+        const unsigned char *he = anim + (sf * 15 + 12) * 0x328 + 0x34774;
+        int v[9] = { DuAt(be + 4), DuAt(be + 0x198 + body * 8), DuAt(be + 0x19C + body * 8), DuAt(nk), DuAt(nk + 4),
+                     DuAt(he + 4), DuAt(he + 0x198 + head * 8), DuAt(he + 0x19C + head * 8), 0 };
+        bool ok = DuAt(be) == 5 && DuAt(he) == 4 && v[0] >= 0 && v[0] < 2 && v[5] >= 0 && v[5] < DU_HEAD_COLUMNS;
+        for (int i = 1; ok && i <= 4; ++i) ok = v[i] >= 0 && v[i] <= DU_BODY_CELL;
+        for (int i = 6; ok && i <= 7; ++i) ok = v[i] >= 0 && v[i] <= DU_HEAD_W;
+        if (ok) {
+            bodyCol = v[0]; bx = v[1]; by = v[2]; nx = v[3]; ny = v[4]; headCol = v[5]; hx = v[6]; hy = v[7];
+            fromGame = true;
+        }
+    }
+    float bs = age < 280 ? (float)(age / 700.0 + 0.5) : 1.0f;
+    float hs = age < 280 ? (float)((age / 14.0 + 80.0) / 100.0) : 1.0f;
+    DuPortrait out;
+    out.fromGame = fromGame;
+    out.body.col = bodyCol;
+    out.body.row = body;
+    out.body.x = -DuRound(bx, bs);
+    out.body.y = -DuRound(by, bs);
+    out.body.pct = (int)(bs * 100.0);
+    int neckX = out.body.x + DuRound(nx, bs), neckY = out.body.y + DuRound(ny, bs);
+    out.head.col = headCol + (old ? DU_HEAD_COLUMNS : 0);   // the old heads: bigheads10.png, the same column
+    out.head.row = head;
+    out.head.x = neckX - DuRound(hx + 6, hs);
+    out.head.y = neckY - DuRound(hy + 3, hs);
+    out.head.pct = (int)(100.0 * hs);
+    return out;
+}
 
 // The other DLLs' parts (stood in for by the tests).
 typedef int (__cdecl *DuHeadGetFn)(int slot);
@@ -251,9 +309,11 @@ static int DuToneSetGame(int slot, int tone) { return SkinSet ? SkinSet(slot, to
 static int (*gDuHeadSet)(int slot, int look) = DuHeadSetGame;
 static void (*gDuLookWritten)(int slot, int oldHead, int oldBody) = DuLookWrittenGame;
 static int (*gDuToneSet)(int slot, int tone) = DuToneSetGame;
+static int (*gDuPresentSet)(int slot, int on) = SetPresentationLogged;   // looks_page.inc: kept and logged
 
 static bool DuPickChanged(const DuPick &p) { return p.head != p.head0 || p.body != p.body0 || p.look != p.look0; }
 static bool DuToneChanged(const DuPick &p) { return p.toneOffered && p.tone != p.tone0; }
+static bool DuPresentChanged(const DuPick &p) { return p.genderOffered && p.present != p.present0; }
 
 // "Warning: This will change the villager's head genetics." (VV1), once a window, before the head first changes. False:
 // the change is not made.
@@ -266,13 +326,14 @@ static bool DuHeadWarn(HWND owner, DuPick &p, int newHead) {
     return true;
 }
 
-// OK: the head, body and head look are written and charged once when any changed; the skin tone (free) when it changed.
-// Returns DU_DONE (written and charged), DU_NO_CHANGE (nothing to write), DU_POOR (not enough money: nothing written,
-// the window stays open) or DU_NOT_LIVING.
+// OK: the head, body and head look are written and charged once when any changed; the skin tone and Gender
+// presentation (both free, as the Virtual Villagers patcher's) when they changed. Returns DU_DONE (written and
+// charged), DU_NO_CHANGE (nothing to write), DU_POOR (not enough money: nothing written, the window stays open) or
+// DU_NOT_LIVING.
 static int DuPickCommit(DuPick &p) {
     if (!p.who.v || !p.who.living) return DU_NOT_LIVING;
-    bool looks = DuPickChanged(p), tone = DuToneChanged(p);
-    if (!looks && !tone) return DU_NO_CHANGE;
+    bool looks = DuPickChanged(p), tone = DuToneChanged(p), present = DuPresentChanged(p);
+    if (!looks && !tone && !present) return DU_NO_CHANGE;
     int price = looks ? DuPrice(DU_LOOKS) : 0;
     if (looks && gDuMoneyNow() < (float)price) return DU_POOR;
     LogSnap before = {};
@@ -301,41 +362,99 @@ static int DuPickCommit(DuPick &p) {
         if (looks) gDuCharge(price);
     }
     if (tone) gDuToneSet(p.who.slot, p.tone);   // Skin Tones writes its own "Appearance changed" record
+    if (present && gDuPresentSet(p.who.slot, p.present) == 0) {   // kept and logged ("Gender presentation on / off")
+        p.present = p.present0;                // refused: nothing of it changed
+        present = false;
+    }
     if (looks) DuLog(p.who.slot, DU_LOOKS, before, price, extra);
-    return looks || tone ? DU_DONE : DU_NO_CHANGE;
+    return looks || tone || present ? DU_DONE : DU_NO_CHANGE;
 }
 
 namespace du_pick {
 using namespace Gdiplus;
-enum { ID_HEAD_BOX = 2000, ID_HEAD_PREV, ID_HEAD_NEXT, ID_HEAD_NUM, ID_BODY_BOX = 2010, ID_BODY_PREV, ID_BODY_NEXT,
-       ID_BODY_NUM, ID_LOOK_AUTO = 2030, ID_LOOK_YOUNG, ID_LOOK_OLD, ID_UNDO = 3500, ID_RESET, ID_RANDOM_HEAD,
-       ID_RANDOM_BODY, ID_TONE_LABEL = 3508, ID_TONE, ID_PRICE = 3520 };
+enum { ID_PREVIEW = 2000, ID_HEAD_PREV, ID_HEAD_NEXT, ID_HEAD_NUM, ID_BODY_PREV = 2011, ID_BODY_NEXT, ID_BODY_NUM,
+       ID_LOOK_AUTO = 2030, ID_LOOK_YOUNG, ID_LOOK_OLD, ID_UNDO = 3500, ID_RESET, ID_RANDOM_HEAD, ID_RANDOM_BODY,
+       ID_CHANGE_SEX = 3506, ID_PRESENT, ID_TONE_LABEL, ID_TONE, ID_PRICE = 3520 };
 static DuPick gPick;
-static Bitmap *gSheets[5];   // female young heads, male young heads, female old heads, male old heads, the big bodies
+
+// The game's own pictures, read from its Images folder: the big heads (young, old) and the big bodies.
+enum { SHEET_HEADS, SHEET_OLD_HEADS, SHEET_BODIES, SHEETS };
+static const wchar_t *const kSheetFiles[SHEETS] = { L"bigheads00.png", L"bigheads10.png", L"highrez_bodies_final2.png" };
+static const int kSheetWidth[SHEETS] = { DU_HEAD_W * DU_HEAD_COLUMNS, DU_HEAD_W * DU_HEAD_COLUMNS, DU_BODY_CELL * 2 };
+static const int kSheetCell[SHEETS] = { DU_HEAD_H, DU_HEAD_H, DU_BODY_CELL };
+static Bitmap *gSheets[SHEETS];
 
 static Bitmap *Sheet(int k) {
-    static const wchar_t *const kFiles[5] = { L"\\Images\\female_heads00.png", L"\\Images\\male_heads00.png",
-                                              L"\\Images\\female_heads10.png", L"\\Images\\male_heads10.png",
-                                              L"\\Images\\highrez_bodies_final2.png" };
     if (!gSheets[k]) {
         wchar_t path[MAX_PATH];
         GetModuleFileNameW(0, path, MAX_PATH);
         wchar_t *slash = wcsrchr(path, L'\\');
         if (slash) *slash = 0;
-        wcscat_s(path, MAX_PATH, kFiles[k]);
+        wcscat_s(path, MAX_PATH, L"\\Images\\");
+        wcscat_s(path, MAX_PATH, kSheetFiles[k]);
         gSheets[k] = new Bitmap(path);
-        if (gSheets[k]->GetLastStatus() != Ok) { delete gSheets[k]; gSheets[k] = 0; }
+        if (gSheets[k]->GetLastStatus() != Ok || (int)gSheets[k]->GetWidth() != kSheetWidth[k] ||
+            (int)gSheets[k]->GetHeight() < kSheetCell[k] * DU_GRID_ROWS) {
+            delete gSheets[k];
+            gSheets[k] = 0;
+        }
     }
     return gSheets[k];
+}
+
+// One row of a sheet in the person's skin tone, as the game draws it (vf1skin.dll's VF1Skin_TonePicture: the same
+// masks, only read). Kept for the head and the body until the row or the tone changes.
+struct TonedRow { Bitmap *bmp; int sheet, row, tone; bool tried; };
+static TonedRow gToned[2];   // the head, the body
+
+// The picture to draw a part from and the top of its row in it: the toned row, or the sheet itself (no tone, the
+// game's own skin, or Skin Tones not in the game).
+static Bitmap *Part(int which, int k, int row, int tone, int *top) {
+    Bitmap *sheet = Sheet(k);
+    int cell = kSheetCell[k];
+    *top = row * cell;
+    if (!sheet || tone < 1 || tone > 10) return sheet;
+    TonedRow &c = gToned[which];
+    if (c.tried && c.sheet == k && c.row == row && c.tone == tone) {
+        if (c.bmp) *top = 0;
+        return c.bmp ? c.bmp : sheet;
+    }
+    delete c.bmp;
+    c.bmp = 0;
+    c.sheet = k; c.row = row; c.tone = tone; c.tried = true;
+    typedef int (__cdecl *ToneFn)(const wchar_t *, int, int, int, unsigned *, int);
+    ToneFn toneRow = (ToneFn)LooksProc(L"vf1skin.dll", "VF1Skin_TonePicture");
+    if (!toneRow) return sheet;
+    int w = kSheetWidth[k];
+    Bitmap *out = new Bitmap(w, cell, PixelFormat32bppARGB);
+    bool ok = false;
+    Rect from(0, row * cell, w, cell), to(0, 0, w, cell);
+    BitmapData src, dst;
+    if (out->GetLastStatus() == Ok && sheet->LockBits(&from, ImageLockModeRead, PixelFormat32bppARGB, &src) == Ok) {
+        if (out->LockBits(&to, ImageLockModeWrite, PixelFormat32bppARGB, &dst) == Ok) {
+            if (dst.Stride == w * 4 && src.Stride >= w * 4) {
+                for (int y = 0; y < cell; ++y)
+                    memcpy((char *)dst.Scan0 + y * dst.Stride, (const char *)src.Scan0 + y * src.Stride, (size_t)w * 4);
+                ok = toneRow(kSheetFiles[k], row, cell, tone, (unsigned *)dst.Scan0, w) == 1;
+            }
+            out->UnlockBits(&dst);
+        }
+        sheet->UnlockBits(&src);
+    }
+    if (!ok) { delete out; return sheet; }
+    c.bmp = out;
+    *top = 0;
+    return out;
 }
 
 static bool ShowsOld() {
     return gPick.look == DU_LOOK_OLD || (gPick.look == DU_LOOK_AUTO && gPick.age >= kDuOldUnits);
 }
 
-// The preview: the game's own sheets (heads: 12 frames of 56 x 56 a row, the front-facing face is frame 5; the old
-// heads are the "10" sheets; bodies: the big bodies, 164 x 164, male left, female right), drawn off-screen first.
-static void Draw(DRAWITEMSTRUCT *d, bool headBox) {
+// The preview: one picture, the head on the body as the Details screen draws them (DuCompose), in the person's skin
+// tone, framed as a grown-up of that look would be (a child is drawn smaller in it, as the game draws them), drawn
+// off-screen first.
+static void Draw(DRAWITEMSTRUCT *d) {
     int w = d->rcItem.right - d->rcItem.left, h = d->rcItem.bottom - d->rcItem.top;
     if (w <= 0 || h <= 0) return;
     HDC mem = CreateCompatibleDC(d->hDC);
@@ -345,15 +464,29 @@ static void Draw(DRAWITEMSTRUCT *d, bool headBox) {
     FillRect(mem, &all, (HBRUSH)GetStockObject(WHITE_BRUSH));
     FrameRect(mem, &all, (HBRUSH)GetStockObject(GRAY_BRUSH));
     {
+        bool female = DuDrawnFemale(gPick), old = ShowsOld();
+        DuPortrait now = DuCompose(kDuAnim, female, gPick.age, old, gPick.head, gPick.body);
+        DuPortrait grown = DuCompose(kDuAnim, female, 600, old, gPick.head, gPick.body);
+        int x0 = min(grown.body.x, grown.head.x), y0 = min(grown.body.y, grown.head.y);
+        int x1 = max(grown.body.x + DU_BODY_CELL, grown.head.x + DU_HEAD_W);
+        int y1 = max(grown.body.y + DU_BODY_CELL, grown.head.y + DU_HEAD_H);
+        float k = min((float)(w - 8) / (float)(x1 - x0), (float)(h - 8) / (float)(y1 - y0));
+        float ox = (w - (x1 - x0) * k) / 2 - x0 * k, oy = (h - (y1 - y0) * k) / 2 - y0 * k;
+        int tone = gPick.toneOffered ? gPick.tone : 0;
         Graphics g(mem);
         g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
-        int side = w < h ? w - 8 : h - 8;
-        int x = (w - side) / 2, y = (h - side) / 2;
-        if (headBox) {
-            Bitmap *sheet = Sheet((ShowsOld() ? 2 : 0) + (gPick.male ? 1 : 0));
-            if (sheet) g.DrawImage(sheet, Rect(x, y, side, side), 5 * 56, gPick.head * 56, 56, 56, UnitPixel);
-        } else if (Bitmap *sheet = Sheet(4)) {
-            g.DrawImage(sheet, Rect(x, y, side, side), (gPick.male ? 0 : 1) * 164, gPick.body * 164, 164, 164, UnitPixel);
+        g.SetPixelOffsetMode(PixelOffsetModeHalf);
+        struct { const DuPart *part; int which, sheet, cw, ch; } parts[2] = {
+            { &now.body, 1, SHEET_BODIES, DU_BODY_CELL, DU_BODY_CELL },
+            { &now.head, 0, now.head.col >= DU_HEAD_COLUMNS ? SHEET_OLD_HEADS : SHEET_HEADS, DU_HEAD_W, DU_HEAD_H } };
+        for (auto &p : parts) {
+            int top = 0;
+            Bitmap *from = Part(p.which, p.sheet, p.part->row, tone, &top);
+            if (!from) continue;
+            float scale = p.part->pct / 100.0f * k;
+            RectF to(ox + p.part->x * k, oy + p.part->y * k, p.cw * scale, p.ch * scale);
+            g.DrawImage(from, to, (REAL)((p.part->col % DU_HEAD_COLUMNS) * p.cw), (REAL)top, (REAL)p.cw, (REAL)p.ch,
+                        UnitPixel);
         }
     }
     BitBlt(d->hDC, d->rcItem.left, d->rcItem.top, w, h, mem, 0, 0, SRCCOPY);
@@ -369,6 +502,7 @@ static void Refresh(HWND dlg) {
     swprintf(s, 96, TR(L"Outfit %d"), gPick.body);
     SetDlgItemTextW(dlg, ID_BODY_NUM, s);
     CheckRadioButton(dlg, ID_LOOK_AUTO, ID_LOOK_OLD, ID_LOOK_AUTO + gPick.look);
+    CheckDlgButton(dlg, ID_PRESENT, gPick.present == 1 ? BST_CHECKED : BST_UNCHECKED);
     wchar_t cost[48], text[200];
     DuMoney(cost, 48, DuPrice(DU_LOOKS));
     swprintf(text, 200, TR(L"OK charges %ls. Cancel changes nothing."), cost);
@@ -379,14 +513,26 @@ static void Refresh(HWND dlg) {
         for (int i = 0; i < n; ++i)
             if ((int)SendMessageW(box, CB_GETITEMDATA, i, 0) == gPick.tone) SendMessageW(box, CB_SETCURSEL, i, 0);
     }
-    InvalidateRect(GetDlgItem(dlg, ID_HEAD_BOX), 0, FALSE);
-    InvalidateRect(GetDlgItem(dlg, ID_BODY_BOX), 0, FALSE);
+    InvalidateRect(GetDlgItem(dlg, ID_PREVIEW), 0, FALSE);
 }
 
 static void SetHead(HWND dlg, int head) {
     head = (head % AppearanceRows + AppearanceRows) % AppearanceRows;
     if (!DuHeadWarn(dlg, gPick, head)) return;
     gPick.head = head;
+    Refresh(dlg);
+}
+
+// Change sex (the Virtual Villagers patcher's sex_change_ui.h): asked, then done at once by vf1gender.dll, which logs
+// it; not by OK or Cancel, and Undo changes does not undo it. Free. The preview is then drawn from the new sex's
+// pictures.
+static void ChangeSex(HWND dlg) {
+    LooksSlotFn change = (LooksSlotFn)LooksProc(kGenderDll, "VF1Gender_ChangeSex");
+    wchar_t text[6000];
+    if (!change || !SexQuestion(gPick.who.slot, true, text)) return;
+    if (!LooksAsk(dlg, text, TR(L"Change sex"))) return;
+    if (change(gPick.who.slot) == 0) { LooksRefused(dlg, TR(L"Change sex")); return; }
+    gPick.sex = *(int *)(gPick.who.v + 0x2A38) == 1 ? 1 : 0;
     Refresh(dlg);
 }
 
@@ -406,12 +552,16 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
             ShowWindow(tone, SW_HIDE);
             ShowWindow(GetDlgItem(dlg, ID_TONE_LABEL), SW_HIDE);
         }
+        if (!gPick.genderOffered) {   // Change Sex and Gender Presentation is off: neither is offered (VV's)
+            ShowWindow(GetDlgItem(dlg, ID_CHANGE_SEX), SW_HIDE);
+            ShowWindow(GetDlgItem(dlg, ID_PRESENT), SW_HIDE);
+        }
         EnableWindow(GetDlgItem(dlg, ID_RESET), LooksProc(kOrigLookDll, "VF1OrigLook_Get") != 0);
         Refresh(dlg);
         return TRUE;
     }
     case WM_DRAWITEM:
-        if (wp == ID_HEAD_BOX || wp == ID_BODY_BOX) { Draw((DRAWITEMSTRUCT *)lp, wp == ID_HEAD_BOX); return TRUE; }
+        if (wp == ID_PREVIEW) { Draw((DRAWITEMSTRUCT *)lp); return TRUE; }
         return FALSE;
     case WM_COMMAND: {
         int id = LOWORD(wp);
@@ -425,18 +575,27 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_LOOK_AUTO: case ID_LOOK_YOUNG: case ID_LOOK_OLD:
             if (HIWORD(wp) == BN_CLICKED) { gPick.look = id - ID_LOOK_AUTO; Refresh(dlg); }
             break;
+        case ID_PRESENT:
+            if (HIWORD(wp) == BN_CLICKED) {
+                gPick.present = IsDlgButtonChecked(dlg, ID_PRESENT) == BST_CHECKED ? 1 : 0;
+                Refresh(dlg);
+            }
+            break;
+        case ID_CHANGE_SEX: ChangeSex(dlg); break;
         case ID_TONE:
             if (HIWORD(wp) == CBN_SELCHANGE) {
                 HWND box = GetDlgItem(dlg, ID_TONE);
                 int sel = (int)SendMessageW(box, CB_GETCURSEL, 0, 0);
                 if (sel >= 0) gPick.tone = (int)SendMessageW(box, CB_GETITEMDATA, sel, 0);
+                InvalidateRect(GetDlgItem(dlg, ID_PREVIEW), 0, FALSE);
             }
             break;
-        case ID_UNDO:
+        case ID_UNDO:   // everything this window would write; Change sex was done at once and stays
             gPick.head = gPick.head0; gPick.body = gPick.body0; gPick.look = gPick.look0; gPick.tone = gPick.tone0;
+            gPick.present = gPick.present0;
             Refresh(dlg);
             break;
-        case ID_RESET: {   // Original Looks' head and body, the Auto head look and the birth tone
+        case ID_RESET: {   // Original Looks' head and body, the Auto head look, the birth tone, presentation off
             typedef int (__cdecl *OrigGetFn)(int, int *, int *, int *);
             OrigGetFn get = (OrigGetFn)LooksProc(kOrigLookDll, "VF1OrigLook_Get");
             int sex = 0, head = gPick.head, body = gPick.body;
@@ -447,6 +606,7 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
             if (head < 0 || head >= AppearanceRows || body < 0 || body >= AppearanceRows) break;
             if (!DuHeadWarn(dlg, gPick, head)) break;
             gPick.head = head; gPick.body = body; gPick.look = DU_LOOK_AUTO;
+            if (gPick.genderOffered) gPick.present = 0;
             int tone = 0, birth = 0;
             if (gPick.toneOffered && SkinGet && SkinGet(gPick.who.slot, &tone, &birth) == 1 && birth > 0)
                 gPick.tone = birth;
@@ -470,34 +630,38 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
 }
 }  // namespace du_pick
 
+// The Virtual Villagers patcher's Change Appearance (dialog 208's order): the picture, the head and body pickers, the
+// head look, Randomize, Gender presentation, the skin tone, the price, then Undo changes / Reset to original / Change
+// sex... / OK / Cancel.
 static Template &DuPickTemplate() {
     static Template t;
     using namespace du_pick;
-    t.Begin(TR_N(L"Change Appearance"), 262, 270);
-    t.Item(STATIC, SS_CENTER, 30, 8, 70, 9, -1, TR_N(L"Body"));
-    t.Item(STATIC, SS_OWNERDRAW, 30, 20, 70, 90, ID_BODY_BOX, L"");
-    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 58, 16, 16, ID_BODY_PREV, L"<");
-    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 104, 58, 16, 16, ID_BODY_NEXT, L">");
-    t.Item(STATIC, SS_CENTER, 20, 114, 90, 10, ID_BODY_NUM, L"");
-    t.Item(STATIC, SS_CENTER, 162, 8, 70, 9, -1, TR_N(L"Head"));
-    t.Item(STATIC, SS_OWNERDRAW, 162, 20, 70, 90, ID_HEAD_BOX, L"");
-    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 142, 58, 16, 16, ID_HEAD_PREV, L"<");
-    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 236, 58, 16, 16, ID_HEAD_NEXT, L">");
-    t.Item(STATIC, SS_CENTER, 152, 114, 90, 10, ID_HEAD_NUM, L"");
-    t.Item(BUTTON, BS_GROUPBOX, 10, 130, 242, 28, -1, TR_N(L"Head look"));
-    t.Item(BUTTON, BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 18, 142, 100, 10, ID_LOOK_AUTO, TR_N(L"Auto (old from 45)"));
-    t.Item(BUTTON, BS_AUTORADIOBUTTON, 128, 142, 56, 10, ID_LOOK_YOUNG, TR_N(L"Young"));
-    t.Item(BUTTON, BS_AUTORADIOBUTTON, 192, 142, 52, 10, ID_LOOK_OLD, TR_N(L"Old"));
-    t.Item(BUTTON, BS_GROUPBOX, 10, 162, 242, 28, -1, TR_N(L"Randomize"));
-    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 18, 172, 72, 13, ID_RANDOM_HEAD, TR_N(L"Random head"));
-    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 96, 172, 72, 13, ID_RANDOM_BODY, TR_N(L"Random body"));
-    t.Item(STATIC, SS_LEFT, 12, 198, 46, 9, ID_TONE_LABEL, TR_N(L"Skin tone:"));
-    t.Item(COMBOBOX, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 60, 196, 120, 70, ID_TONE, L"");
-    t.Item(STATIC, SS_CENTER, 6, 218, 250, 20, ID_PRICE, L"");
-    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 8, 246, 58, 16, ID_UNDO, TR_N(L"Undo changes"));
-    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 70, 246, 70, 16, ID_RESET, TR_N(L"Reset to original"));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 146, 246, 52, 16, IDOK, TR_N(L"OK"));
-    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 202, 246, 52, 16, IDCANCEL, TR_N(L"Cancel"));
+    const DWORD push = BS_PUSHBUTTON | WS_TABSTOP;
+    t.Begin(TR_N(L"Change Appearance"), 300, 326);
+    t.Item(STATIC, SS_OWNERDRAW, 95, 8, 110, 124, ID_PREVIEW, L"");
+    t.Item(BUTTON, push, 56, 136, 16, 14, ID_HEAD_PREV, L"<");
+    t.Item(STATIC, SS_CENTER, 76, 139, 148, 10, ID_HEAD_NUM, L"");
+    t.Item(BUTTON, push, 228, 136, 16, 14, ID_HEAD_NEXT, L">");
+    t.Item(BUTTON, push, 56, 152, 16, 14, ID_BODY_PREV, L"<");
+    t.Item(STATIC, SS_CENTER, 76, 155, 148, 10, ID_BODY_NUM, L"");
+    t.Item(BUTTON, push, 228, 152, 16, 14, ID_BODY_NEXT, L">");
+    t.Item(BUTTON, BS_GROUPBOX, 10, 172, 280, 28, -1, TR_N(L"Head look"));
+    t.Item(BUTTON, BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 18, 184, 110, 10, ID_LOOK_AUTO, TR_N(L"Auto (old from 45)"));
+    t.Item(BUTTON, BS_AUTORADIOBUTTON, 140, 184, 60, 10, ID_LOOK_YOUNG, TR_N(L"Young"));
+    t.Item(BUTTON, BS_AUTORADIOBUTTON, 210, 184, 60, 10, ID_LOOK_OLD, TR_N(L"Old"));
+    t.Item(BUTTON, BS_GROUPBOX, 10, 204, 280, 28, -1, TR_N(L"Randomize"));
+    t.Item(BUTTON, push, 18, 214, 72, 13, ID_RANDOM_HEAD, TR_N(L"Random head"));
+    t.Item(BUTTON, push, 96, 214, 72, 13, ID_RANDOM_BODY, TR_N(L"Random body"));
+    t.Item(BUTTON, BS_AUTOCHECKBOX | WS_TABSTOP, 14, 238, 272, 10, ID_PRESENT,
+           TR_N(L"Gender presentation: use the other sex's look"));
+    t.Item(STATIC, SS_LEFT, 14, 254, 46, 9, ID_TONE_LABEL, TR_N(L"Skin tone:"));
+    t.Item(COMBOBOX, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 62, 252, 120, 70, ID_TONE, L"");
+    t.Item(STATIC, SS_CENTER, 6, 270, 288, 20, ID_PRICE, L"");
+    t.Item(BUTTON, push, 8, 302, 56, 16, ID_UNDO, TR_N(L"Undo changes"));
+    t.Item(BUTTON, push, 68, 302, 66, 16, ID_RESET, TR_N(L"Reset to original"));
+    t.Item(BUTTON, push, 138, 302, 56, 16, ID_CHANGE_SEX, TR_N(L"Change sex..."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 198, 302, 44, 16, IDOK, TR_N(L"OK"));
+    t.Item(BUTTON, push, 246, 302, 46, 16, IDCANCEL, TR_N(L"Cancel"));
     return t;
 }
 
@@ -506,11 +670,12 @@ static void DuShowPicker(HWND owner, const DuWho &who) {
     DuPick &p = du_pick::gPick;
     p = DuPick();
     p.who = who;
-    int sex = *(int *)(who.v + 0x2A38);
+    p.sex = *(int *)(who.v + 0x2A38) == 1 ? 1 : 0;
     typedef int (__cdecl *PresentationFn)(int);
     PresentationFn shown = (PresentationFn)LooksProc(kGenderDll, "VF1Gender_Presentation");
-    bool other = shown && shown(who.slot) == 1;
-    p.male = (sex != 1) != other;
+    p.genderOffered = shown && LooksProc(kGenderDll, "VF1Gender_ChangeSex") &&
+                      LooksProc(kGenderDll, "VF1Gender_SetPresentation");
+    p.present = p.present0 = shown && shown(who.slot) == 1 ? 1 : 0;
     p.age = *DuAge(who.v);
     p.head = p.head0 = *(int *)(who.v + 0x2A60);
     p.body = p.body0 = *(int *)(who.v + 0x2A64);

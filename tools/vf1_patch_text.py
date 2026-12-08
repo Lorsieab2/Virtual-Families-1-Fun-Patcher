@@ -111,8 +111,8 @@ NOT_SHOWN = {
     "user32.dll", "gdiplus.dll", "shell32.dll",
     "VF1Tr_TextW", "VF1Tr_TextA", "VF1Tr_English",       # vf1tr.dll's functions (translate.inc)
     # file and folder names
-    "\\Images\\male_heads00.png", "\\Images\\female_heads00.png", "\\Images\\male_heads10.png",
-    "\\Images\\female_heads10.png", "\\Images\\highrez_bodies_final2.png", "%s\\LDW\\%s\\Virtual Families 1 Patcher Data",
+    "\\Images\\male_heads00.png", "\\Images\\female_heads00.png", "\\Images\\highrez_bodies_final2.png", "\\Images\\",
+    "bigheads00.png", "bigheads10.png", "highrez_bodies_final2.png", "%s\\LDW\\%s\\Virtual Families 1 Patcher Data",
     "\\Slot %d.ini", "Virtual Families 1 Patcher Data\\Outfits", "%s\\VF2 Songs\\%hs",
     "menu.ogg", "song1.ogg", "song2.ogg", "song3.ogg", "song4.ogg",
 }

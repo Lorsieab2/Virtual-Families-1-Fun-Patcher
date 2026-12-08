@@ -93,7 +93,9 @@ static void LooksCat(wchar_t *out, int cap, const wchar_t *part) {
 }
 
 // The Change sex warning's paragraphs from the third on (the pregnancy, babies, at once, what stays, what follows).
-static void SexParagraphs(wchar_t *out, int cap, const wchar_t *name, bool pregnant) {
+// `picker`: asked from Change Appearance (details_upgrades.inc), whose OK, Cancel and Undo changes do not touch it (the
+// Virtual Villagers patcher's sex_change_ui.h words).
+static void SexParagraphs(wchar_t *out, int cap, const wchar_t *name, bool pregnant, bool picker = false) {
     wchar_t part[1200];
     out[0] = 0;
     if (pregnant) {
@@ -105,7 +107,9 @@ static void SexParagraphs(wchar_t *out, int cap, const wchar_t *name, bool pregn
                           L"baby only when one of them is female and the other male. Nothing else changes with the "
                           L"sex."));
     LooksCat(out, cap, L"\n\n");
-    LooksCat(out, cap, TR(L"It is done at once. Press Change sex again to change it back."));
+    LooksCat(out, cap, picker ? TR(L"It is done at once, not by OK or Cancel, and Undo changes does not undo it. Press "
+                                   L"Change sex again to change it back.")
+                              : TR(L"It is done at once. Press Change sex again to change it back."));
     LooksCat(out, cap, L"\n\n");
     swprintf(part, 1200, WholeNameFormat(TR(L"These stay as they are: the name, the head and body numbers, the skills, the career, the marriage and every parent record. Children keep %.40ls as the parent recorded at their birth.")), name);
     LooksCat(out, cap, part);
@@ -116,12 +120,12 @@ static void SexParagraphs(wchar_t *out, int cap, const wchar_t *name, bool pregn
 
 static bool LooksPregnant(int who) { return *(int *)(Villager(who) + 0x2AF8) != 0; }
 
-static void ChangeSexClicked(HWND dlg) {
-    int who = LooksSelected(dlg);
-    LooksSlotFn change = (LooksSlotFn)LooksProc(kGenderDll, "VF1Gender_ChangeSex");
+// The Change sex question for `who` into `text` (cap 6000); false when it cannot be asked (vf1gender.dll not loaded,
+// the person not known). `picker`: asked from Change Appearance.
+static bool SexQuestion(int who, bool picker, wchar_t *text) {
     int sex = 0, head = 0, body = 0;
-    if (who < 0 || !change || !LooksNow(who, &sex, &head, &body)) return;
-    wchar_t name[VF1_NAME_BOX_BYTES + 8], text[6000], part[1200], rest[4000];
+    if (who < 0 || !LooksProc(kGenderDll, "VF1Gender_ChangeSex") || !LooksNow(who, &sex, &head, &body)) return false;
+    wchar_t name[VF1_NAME_BOX_BYTES + 8], part[1200], rest[4000];
     wcscpy_s(name, VF1_NAME_BOX_BYTES + 8, LooksName(who));
     const wchar_t *to = SexWordLower(sex == 1 ? 0 : 1);
     swprintf(text, 6000, WholeNameFormat(TR(L"Change %.40ls's sex to %ls?")), name, to);
@@ -129,24 +133,39 @@ static void ChangeSexClicked(HWND dlg) {
     swprintf(part, 1200, WholeNameFormat(TR(L"This changes the sex the game keeps for %.40ls. The game then draws %.40ls with the %ls hairstyles and outfits (the same head and body numbers).")), name, name, to);
     LooksCat(text, 6000, part);
     LooksCat(text, 6000, L"\n\n");
-    SexParagraphs(rest, 4000, name, LooksPregnant(who));
+    SexParagraphs(rest, 4000, name, LooksPregnant(who), picker);
     LooksCat(text, 6000, rest);
+    return true;
+}
+
+static void ChangeSexClicked(HWND dlg) {
+    int who = LooksSelected(dlg);
+    LooksSlotFn change = (LooksSlotFn)LooksProc(kGenderDll, "VF1Gender_ChangeSex");
+    wchar_t text[6000];
+    if (!change || !SexQuestion(who, false, text)) return;
     if (!LooksAsk(dlg, text, TR(L"Change sex")) || LooksSelected(dlg) != who) return;
     if (change(who) == 0) LooksRefused(dlg, TR(L"Change sex"));
 }
 
-static void PresentationClicked(HWND dlg) {
-    int who = LooksSelected(dlg);
+// Gender presentation kept for `who` (free) and, when it changed, written to the Family History log ("Appearance
+// changed": the look drawn changed; the head, body and sex kept are the same). 0: vf1gender.dll refused it.
+static int SetPresentationLogged(int who, int on) {
     LooksSlot2Fn set = (LooksSlot2Fn)LooksProc(kGenderDll, "VF1Gender_SetPresentation");
-    if (who < 0 || !set) return;
-    int on = IsDlgButtonChecked(dlg, ID_VC_PRESENT) == BST_CHECKED ? 1 : 0;
+    if (who < 0 || !set) return 0;
     LooksSlotFn now = (LooksSlotFn)LooksProc(kGenderDll, "VF1Gender_Presentation");
     int before = now ? now(who) : -1;
-    if (set(who, on) == 0) { LooksRefused(dlg, TR(L"Gender presentation")); return; }
-    // the Family History log ("Appearance changed"): the look drawn changed, the head, body and sex kept are the same
+    if (set(who, on) == 0) return 0;
     int sex = 0, head = 0, body = 0;
     if (LogsLook && before >= 0 && before != on && LooksNow(who, &sex, &head, &body))
         LogsLook(who, head, body, head, body, sex, sex, on ? LOG_EN("Gender presentation on") : LOG_EN("Gender presentation off"));
+    return 1;
+}
+
+static void PresentationClicked(HWND dlg) {
+    int who = LooksSelected(dlg);
+    if (who < 0 || !LooksProc(kGenderDll, "VF1Gender_SetPresentation")) return;
+    int on = IsDlgButtonChecked(dlg, ID_VC_PRESENT) == BST_CHECKED ? 1 : 0;
+    if (SetPresentationLogged(who, on) == 0) LooksRefused(dlg, TR(L"Gender presentation"));
 }
 
 static void ResetClicked(HWND dlg) {

@@ -748,3 +748,33 @@ called exactly as often as without it.
 Food that is set, not gained, is not scaled: No Food, Max and Set food to (Cheat Upgrades), The Power Failure's choice
 A (`CFoodStore::Init` 0x422160: 50 + GetRandom(50)), the new family's food (the same Init) and loading a save. The only
 other `CFoodStore::Adjust` calls of the game, A Tiny White Box (0x418B98) and The Trainer (0x4197AD), take food away.
+
+## 26. Live countdowns, Refresh and Auto-refresh (2026-12-08)
+
+Ported from the Virtual Villagers Fun Patcher's window (`src/vv_game_mechanics_window.py`): the same timer, labels and
+behavior, adapted to one family chooser instead of a save folder and tribe.
+
+- **Countdowns.** A Family members line that names a real moment still to come shows its date and, right after it, a
+  live countdown, e.g. "8 December 2026, 14:05 (in 12 min 03 s)". One timer (`TICK_MS`, 1 second) ticks every
+  countdown without reading any file; at zero it reads ", due now (refresh to see the new state)".
+- **Which timers count down.** Only the ones the save keeps as a real-time stamp on the real-time clock (they run at
+  every speed, while paused and while the game is closed), for a family member at home and alive:
+  - each running symptom's end (villager record +0x10C + 4 x symptom; set to now + (rand(12) + 6) x 3,600 at 0x48FD80);
+  - each running food group's end (+0x130 + 4 x group; FoodGroupsActive 0x48FE30).
+  A symptom or food group already over when the family was saved, and anyone who left home (they never update
+  again), get none.
+- **No countdown (the save cannot say when they are due).** The next birthday, a pregnancy's birth and career
+  progress count in age units, which only advance while the game runs, stop while paused, follow the speed and are
+  cut to the time-away limits (the page's Time and ageing group). The wait between babies
+  (theGameState +0x1B150) is not read by the Family members group. The autosave runs every 10 minutes of real time,
+  but the save does not keep when the next one is due.
+- **Refresh** reads the save folders, the families and the chosen save again, keeping the family and the scroll
+  position. **Auto-refresh every 30 seconds** (off by default, not remembered) does the same every
+  `AUTO_REFRESH_SECONDS`.
+- **The line under the family** says when the save was last written; when the game is running (its exe found
+  read-only in the list of running programs) it says, in red, that the values are from that last save and that the
+  game saves when it is closed normally and every 10 real-life minutes by its autosave.
+- **Browse...** beside the family picks the game's exe for that family's save folder. It is kept in the patcher's own
+  settings file (`game_mechanics_exes`: {save folder: exe}), never in the save, and is used only to recognize the
+  running game when its exe has another name.
+- **Closing** the window cancels the timer and every callback it scheduled. The window never writes a save.

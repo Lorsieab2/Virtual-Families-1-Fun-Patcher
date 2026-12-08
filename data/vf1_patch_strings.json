@@ -806,7 +806,7 @@
    "where": [
     "native/vf1fun/details_upgrades.inc:36",
     "native/vf1fun/details_upgrades.inc:36",
-    "native/vf1fun/details_upgrades.inc:476",
+    "native/vf1fun/details_upgrades.inc:640",
     "native/vf1fun/vf1fun.cpp:656"
    ]
   },
@@ -927,7 +927,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:262"
+    "native/vf1fun/details_upgrades.inc:322"
    ]
   },
   {
@@ -937,7 +937,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/details_upgrades.inc:367"
+    "native/vf1fun/details_upgrades.inc:500"
    ]
   },
   {
@@ -947,7 +947,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/details_upgrades.inc:369"
+    "native/vf1fun/details_upgrades.inc:502"
    ]
   },
   {
@@ -957,7 +957,20 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/details_upgrades.inc:374"
+    "native/vf1fun/details_upgrades.inc:508"
+   ]
+  },
+  {
+   "id": "vf1fun.change_sex",
+   "english": "Change sex",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/details_upgrades.inc:533",
+    "native/vf1fun/details_upgrades.inc:534",
+    "native/vf1fun/looks_page.inc:146",
+    "native/vf1fun/looks_page.inc:147"
    ]
   },
   {
@@ -967,27 +980,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:444"
-   ]
-  },
-  {
-   "id": "vf1fun.body",
-   "english": "Body",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/details_upgrades.inc:477"
-   ]
-  },
-  {
-   "id": "vf1fun.head",
-   "english": "Head",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/details_upgrades.inc:482"
+    "native/vf1fun/details_upgrades.inc:603"
    ]
   },
   {
@@ -997,7 +990,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:487"
+    "native/vf1fun/details_upgrades.inc:648"
    ]
   },
   {
@@ -1007,7 +1000,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:488"
+    "native/vf1fun/details_upgrades.inc:649"
    ]
   },
   {
@@ -1017,7 +1010,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:489"
+    "native/vf1fun/details_upgrades.inc:650"
    ]
   },
   {
@@ -1027,7 +1020,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:490"
+    "native/vf1fun/details_upgrades.inc:651"
    ]
   },
   {
@@ -1037,7 +1030,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:491"
+    "native/vf1fun/details_upgrades.inc:652"
    ]
   },
   {
@@ -1047,7 +1040,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:492"
+    "native/vf1fun/details_upgrades.inc:653"
    ]
   },
   {
@@ -1057,7 +1050,18 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:493"
+    "native/vf1fun/details_upgrades.inc:654"
+   ]
+  },
+  {
+   "id": "vf1fun.gender_presentation_use_the_other_sex_s_look",
+   "english": "Gender presentation: use the other sex's look",
+   "room": 135,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/details_upgrades.inc:656",
+    "native/vf1fun/looks_page.inc:222"
    ]
   },
   {
@@ -1067,7 +1071,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:494",
+    "native/vf1fun/details_upgrades.inc:657",
     "native/vf1fun/vf1fun.cpp:837"
    ]
   },
@@ -1078,7 +1082,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:497"
+    "native/vf1fun/details_upgrades.inc:660"
    ]
   },
   {
@@ -1088,12 +1092,23 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:498",
-    "native/vf1fun/looks_page.inc:159",
-    "native/vf1fun/looks_page.inc:188",
-    "native/vf1fun/looks_page.inc:190",
-    "native/vf1fun/looks_page.inc:192",
-    "native/vf1fun/looks_page.inc:204"
+    "native/vf1fun/details_upgrades.inc:661",
+    "native/vf1fun/looks_page.inc:178",
+    "native/vf1fun/looks_page.inc:207",
+    "native/vf1fun/looks_page.inc:209",
+    "native/vf1fun/looks_page.inc:211",
+    "native/vf1fun/looks_page.inc:223"
+   ]
+  },
+  {
+   "id": "vf1fun.change_sex.2",
+   "english": "Change sex...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/details_upgrades.inc:662",
+    "native/vf1fun/looks_page.inc:220"
    ]
   },
   {
@@ -1103,7 +1118,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:499"
+    "native/vf1fun/details_upgrades.inc:663"
    ]
   },
   {
@@ -1113,8 +1128,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:500",
-    "native/vf1fun/details_upgrades.inc:576"
+    "native/vf1fun/details_upgrades.inc:664",
+    "native/vf1fun/details_upgrades.inc:741"
    ]
   },
   {
@@ -1124,7 +1139,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:573",
+    "native/vf1fun/details_upgrades.inc:738",
     "native/vf1fun/pages.inc:338",
     "native/vf1fun/services.inc:264",
     "native/vf1fun/vf1fun.cpp:947"
@@ -1137,7 +1152,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:575"
+    "native/vf1fun/details_upgrades.inc:740"
    ]
   },
   {
@@ -1147,8 +1162,8 @@
    "drawn_by_game": true,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:628",
-    "native/vf1fun/vf1fun.cpp:1784"
+    "native/vf1fun/details_upgrades.inc:793",
+    "native/vf1fun/vf1fun.cpp:1787"
    ]
   },
   {
@@ -4616,7 +4631,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/looks_page.inc:100"
+    "native/vf1fun/looks_page.inc:102"
    ]
   },
   {
@@ -4626,7 +4641,17 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/looks_page.inc:104"
+    "native/vf1fun/looks_page.inc:106"
+   ]
+  },
+  {
+   "id": "vf1fun.it_is_done_at_once_not_by_ok_or_cancel_and_undo_changes_does",
+   "english": "It is done at once, not by OK or Cancel, and Undo changes does not undo it. Press Change sex again to change it back.",
+   "room": 351,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/looks_page.inc:110"
    ]
   },
   {
@@ -4636,7 +4661,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/looks_page.inc:108"
+    "native/vf1fun/looks_page.inc:112"
    ]
   },
   {
@@ -4646,7 +4671,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/looks_page.inc:110"
+    "native/vf1fun/looks_page.inc:114"
    ]
   },
   {
@@ -4656,7 +4681,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/looks_page.inc:113"
+    "native/vf1fun/looks_page.inc:117"
    ]
   },
   {
@@ -4666,7 +4691,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/looks_page.inc:127"
+    "native/vf1fun/looks_page.inc:131"
    ]
   },
   {
@@ -4676,18 +4701,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/looks_page.inc:129"
-   ]
-  },
-  {
-   "id": "vf1fun.change_sex",
-   "english": "Change sex",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/looks_page.inc:134",
-    "native/vf1fun/looks_page.inc:135"
+    "native/vf1fun/looks_page.inc:133"
    ]
   },
   {
@@ -4697,7 +4711,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/looks_page.inc:145"
+    "native/vf1fun/looks_page.inc:168"
    ]
   },
   {
@@ -4707,8 +4721,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/looks_page.inc:159",
-    "native/vf1fun/looks_page.inc:192"
+    "native/vf1fun/looks_page.inc:178",
+    "native/vf1fun/looks_page.inc:211"
    ]
   },
   {
@@ -4718,7 +4732,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/looks_page.inc:167"
+    "native/vf1fun/looks_page.inc:186"
    ]
   },
   {
@@ -4728,7 +4742,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/looks_page.inc:170"
+    "native/vf1fun/looks_page.inc:189"
    ]
   },
   {
@@ -4738,7 +4752,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/looks_page.inc:173"
+    "native/vf1fun/looks_page.inc:192"
    ]
   },
   {
@@ -4748,7 +4762,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/looks_page.inc:176"
+    "native/vf1fun/looks_page.inc:195"
    ]
   },
   {
@@ -4758,7 +4772,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/looks_page.inc:179"
+    "native/vf1fun/looks_page.inc:198"
    ]
   },
   {
@@ -4768,27 +4782,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/looks_page.inc:199"
-   ]
-  },
-  {
-   "id": "vf1fun.change_sex.2",
-   "english": "Change sex...",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/looks_page.inc:201"
-   ]
-  },
-  {
-   "id": "vf1fun.gender_presentation_use_the_other_sex_s_look",
-   "english": "Gender presentation: use the other sex's look",
-   "room": 135,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/looks_page.inc:203"
+    "native/vf1fun/looks_page.inc:218"
    ]
   },
   {
@@ -10640,7 +10634,7 @@
    ]
   },
   {
-   "id": "vf1fun.head.2",
+   "id": "vf1fun.head",
    "english": "Head:",
    "room": 80,
    "drawn_by_game": false,
@@ -10650,7 +10644,7 @@
    ]
   },
   {
-   "id": "vf1fun.body.2",
+   "id": "vf1fun.body",
    "english": "Body:",
    "room": 80,
    "drawn_by_game": false,
@@ -11016,7 +11010,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1690"
+    "native/vf1fun/vf1fun.cpp:1692"
    ]
   },
   {
@@ -11026,7 +11020,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1691"
+    "native/vf1fun/vf1fun.cpp:1693"
    ]
   },
   {
@@ -11036,7 +11030,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1738"
+    "native/vf1fun/vf1fun.cpp:1741"
    ]
   },
   {

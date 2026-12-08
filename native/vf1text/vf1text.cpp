@@ -505,7 +505,7 @@ static void BlitLetter(void *window, SDL_Surface *surface, ldwRect rect, int x, 
 // Whole names for short forms, and names fitted to their spot on the screen (names.inc).
 #include <intrin.h>
 #pragma intrinsic(_AddressOfReturnAddress)
-static const char *WithNames(const char *text, void *impl, char **owned);
+static const char *WithNames(const char *text, void *impl, char **owned, bool unfitted);
 static unsigned GameSite(void *returnSlot);
 static const char *NamesAt(const char *text, void *impl, unsigned site, char **owned);
 static const char *OnScreen(void *window, void *impl, FontExtra *f, const char *text, int *x, int *y, char **owned);

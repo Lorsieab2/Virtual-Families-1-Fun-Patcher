@@ -1266,11 +1266,12 @@ static int PersonWidth(int i, int width) {
 // unmarked, opaque, red to pink, colorful, below SkinLipLow of the head's height, with skin left and right in their
 // row and below in their column -- in a head of at least SkinHeadMin wholly or mostly skin pixels (every skin pixel
 // when the person has none); the cheek round them (the skin within SkinLipReach) on the art and toned; each lip in
-// lip_colour. `made`: the row's copy, its skin already toned.
+// lip_colour. `inRow` / `outRow`: the row's first line in the game's picture and in the copy, the copy's skin already
+// toned (`inPitch`, `outPitch`: bytes a line).
 enum { LIP_SIDE = 256 };
-static void Lips(const Sheet &s, const SdlSurface *from, SdlSurface *made, int row, int cellHeight, int cx0, int cx1,
-                 bool anySolid, const SkinTone &t, double mid, double lo, double hi) {
-    const SdlFormat *f = from->format;
+static void Lips(const Sheet &s, const SdlFormat *f, const unsigned char *inRow, int inPitch, unsigned char *outRow,
+                 int outPitch, int row, int cellHeight, int cx0, int cx1, bool anySolid, const SkinTone &t, double mid,
+                 double lo, double hi) {
     const unsigned rs = Shift(f->r), gs = Shift(f->g), bs = Shift(f->b), as = Shift(f->a);
     const unsigned keep = ~(f->r | f->g | f->b);
     const int w = cx1 - cx0, h = cellHeight;
@@ -1281,7 +1282,7 @@ static void Lips(const Sheet &s, const SdlSurface *from, SdlSurface *made, int r
     int top = -1, bottom = -1;
     for (int y = 0; y < h; ++y) {
         const int sy = row * cellHeight + y;
-        const unsigned *in = (const unsigned *)((const unsigned char *)from->pixels + sy * from->pitch);
+        const unsigned *in = (const unsigned *)(inRow + y * inPitch);
         const unsigned char *skin = s.skin + (unsigned)sy * s.stride;
         for (int x = cx0; x < cx1; ++x) {
             const unsigned part = Share(MaskValue(s, skin, x), f->a ? (in[x] >> as) & 0xFF : 255u);
@@ -1299,7 +1300,7 @@ static void Lips(const Sheet &s, const SdlSurface *from, SdlSurface *made, int r
     unsigned lips = 0;
     for (int y = top; y <= bottom; ++y) {
         if (rowMin[y] < 0 || (double)y < top + SkinLipLow * (bottom - top)) continue;
-        const unsigned *in = (const unsigned *)((const unsigned char *)from->pixels + (row * cellHeight + y) * from->pitch);
+        const unsigned *in = (const unsigned *)(inRow + y * inPitch);
         for (int x = rowMin[y] + 1; x < rowMax[y]; ++x) {
             const unsigned p = in[cx0 + x];
             if (LipMark[y * w + x] || (f->a && !((p >> as) & 0xFF)) || lowest[x] <= y) continue;
@@ -1319,8 +1320,8 @@ static void Lips(const Sheet &s, const SdlSurface *from, SdlSurface *made, int r
         }
     unsigned n = 0;
     for (int y = 0; y < h; ++y) {
-        const unsigned *in = (const unsigned *)((const unsigned char *)from->pixels + (row * cellHeight + y) * from->pitch);
-        const unsigned *out = (const unsigned *)((const unsigned char *)made->pixels + y * made->pitch);
+        const unsigned *in = (const unsigned *)(inRow + y * inPitch);
+        const unsigned *out = (const unsigned *)(outRow + y * outPitch);
         for (int x = 0; x < w; ++x) {
             if (LipMark[y * w + x] != 9) continue;
             const unsigned a = in[cx0 + x], b = out[cx0 + x];
@@ -1341,8 +1342,8 @@ static void Lips(const Sheet &s, const SdlSurface *from, SdlSurface *made, int r
     double sDown, sUp;
     Scales(t, (mid - lo) * SkinShading, (hi - mid) * SkinShading, &sDown, &sUp);
     for (int y = 0; y < h; ++y) {
-        const unsigned *in = (const unsigned *)((const unsigned char *)from->pixels + (row * cellHeight + y) * from->pitch);
-        unsigned *out = (unsigned *)((unsigned char *)made->pixels + y * made->pitch);
+        const unsigned *in = (const unsigned *)(inRow + y * inPitch);
+        unsigned *out = (unsigned *)(outRow + y * outPitch);
         for (int x = 0; x < w; ++x) {
             if (LipMark[y * w + x] != 4) continue;
             const unsigned p = in[cx0 + x];
@@ -1353,17 +1354,14 @@ static void Lips(const Sheet &s, const SdlSurface *from, SdlSurface *made, int r
     }
 }
 
-static SdlSurface *MakeRow(int i, const SdlSurface *from, int cellHeight, int row, unsigned tone) {
-    const int cellWidth = CellWidth(i, from->w), personWidth = PersonWidth(i, from->w);
+// Row `row` of sheet i (its cells `cellHeight` high, `width` wide, pixels in format `f`: `in` its first line, `inPitch`
+// bytes a line) in tone `tone` into `out` (`outPitch` bytes a line): the skin in the tone, everything else (and all
+// alpha) as it is. False when the row cannot be toned (it is then not written in full).
+static bool ToneCells(int i, const SdlFormat *f, int width, const unsigned char *inRow, int inPitch, int cellHeight,
+                      int row, unsigned tone, unsigned char *outRow, int outPitch) {
+    const int cellWidth = CellWidth(i, width), personWidth = PersonWidth(i, width);
     if (cellWidth <= 0 || personWidth <= 0 || (personWidth + cellWidth - 1) / cellWidth > SKIN_MOST_FRAMES)
-        return 0;
-    const SdlFormat *f = from->format;
-    SdlSurface *made = CreateSurface(0, from->w, cellHeight, 32, f->r, f->g, f->b, f->a);
-    if (!made) return 0;
-    if (made->w != from->w || made->h != cellHeight || made->pitch < from->w * 4 || made->format->bytes != 4) {
-        FreeSurface(made);
-        return 0;
-    }
+        return false;
     unsigned short control = 0, precise = 0x27F;        // the recolour at double precision, whatever the game set
     __asm { fnstcw control }
     __asm { fldcw precise }
@@ -1371,13 +1369,13 @@ static SdlSurface *MakeRow(int i, const SdlSurface *from, int cellHeight, int ro
     const unsigned rs = Shift(f->r), gs = Shift(f->g), bs = Shift(f->b), as = Shift(f->a);
     const unsigned keep = ~(f->r | f->g | f->b);
     bool ok = true;
-    for (int x0 = 0; x0 < from->w && ok; x0 += personWidth) {        // each person on their own skin
-        const int x1 = x0 + personWidth < from->w ? x0 + personWidth : from->w;
+    for (int x0 = 0; x0 < width && ok; x0 += personWidth) {        // each person on their own skin
+        const int x1 = x0 + personWidth < width ? x0 + personWidth : width;
         // 0. how many skin pixels each of the person's frames has (the middle counts every frame alike)
         unsigned frameAll[SKIN_MOST_FRAMES] = { 0 }, frameSolid[SKIN_MOST_FRAMES] = { 0 }, anySolid = 0, frames = 0;
         for (int y = 0; y < cellHeight; ++y) {
             const int sy = row * cellHeight + y;
-            const unsigned *in = (const unsigned *)((const unsigned char *)from->pixels + sy * from->pitch);
+            const unsigned *in = (const unsigned *)(inRow + y * inPitch);
             const unsigned char *skin = s.skin + (unsigned)sy * s.stride;
             for (int x = x0; x < x1; ++x) {
                 const unsigned part = Share(MaskValue(s, skin, x), f->a ? (in[x] >> as) & 0xFF : 255u);
@@ -1393,7 +1391,7 @@ static SdlSurface *MakeRow(int i, const SdlSurface *from, int cellHeight, int ro
         unsigned pixels = 0, solid = 0;
         for (int y = 0; y < cellHeight && ok; ++y) {
             const int sy = row * cellHeight + y;
-            const unsigned *in = (const unsigned *)((const unsigned char *)from->pixels + sy * from->pitch);
+            const unsigned *in = (const unsigned *)(inRow + y * inPitch);
             const unsigned char *skin = s.skin + (unsigned)sy * s.stride;
             for (int x = x0; x < x1; ++x) {
                 const unsigned p = in[x];
@@ -1425,8 +1423,8 @@ static SdlSurface *MakeRow(int i, const SdlSurface *from, int cellHeight, int ro
         // 3. the copy: the skin in the tone, everything else (and all alpha) as it is
         for (int y = 0; y < cellHeight && ok; ++y) {
             const int sy = row * cellHeight + y;
-            const unsigned *in = (const unsigned *)((const unsigned char *)from->pixels + sy * from->pitch);
-            unsigned *out = (unsigned *)((unsigned char *)made->pixels + y * made->pitch);
+            const unsigned *in = (const unsigned *)(inRow + y * inPitch);
+            unsigned *out = (unsigned *)(outRow + y * outPitch);
             const unsigned char *skin = s.skin + (unsigned)sy * s.stride;
             for (int x = x0; x < x1; ++x) {
                 unsigned p = in[x];
@@ -1448,12 +1446,28 @@ static SdlSurface *MakeRow(int i, const SdlSurface *from, int cellHeight, int ro
         // 4. a head sheet's lips, each cell's, after the cheek round them is toned
         if (ok && pixels && SkinColumns[i].lips && cellWidth * cellHeight <= LIP_CELL_MOST)
             for (int cx0 = x0; cx0 < x1; cx0 += cellWidth)
-                Lips(s, from, made, row, cellHeight, cx0, cx0 + cellWidth < x1 ? cx0 + cellWidth : x1, anySolid != 0,
-                     SkinTones[tone], mid, lo, hi);
+                Lips(s, f, inRow, inPitch, outRow, outPitch, row, cellHeight, cx0,
+                     cx0 + cellWidth < x1 ? cx0 + cellWidth : x1, anySolid != 0, SkinTones[tone], mid, lo, hi);
         ClearColours();
     }
     __asm { fldcw control }
-    if (!ok) {                     // more colours than the table holds: this row is drawn as the game draws it
+    return ok;                     // false: more colours than the table holds
+}
+
+static SdlSurface *MakeRow(int i, const SdlSurface *from, int cellHeight, int row, unsigned tone) {
+    const int cellWidth = CellWidth(i, from->w), personWidth = PersonWidth(i, from->w);
+    if (cellWidth <= 0 || personWidth <= 0 || (personWidth + cellWidth - 1) / cellWidth > SKIN_MOST_FRAMES)
+        return 0;
+    const SdlFormat *f = from->format;
+    SdlSurface *made = CreateSurface(0, from->w, cellHeight, 32, f->r, f->g, f->b, f->a);
+    if (!made) return 0;
+    if (made->w != from->w || made->h != cellHeight || made->pitch < from->w * 4 || made->format->bytes != 4) {
+        FreeSurface(made);
+        return 0;
+    }
+    const unsigned char *in = (const unsigned char *)from->pixels + row * cellHeight * from->pitch;
+    if (!ToneCells(i, f, from->w, in, from->pitch, cellHeight, row, tone, (unsigned char *)made->pixels,
+                   made->pitch)) {         // this row is drawn as the game draws it
         FreeSurface(made);
         return 0;
     }
@@ -2100,6 +2114,43 @@ extern "C" __declspec(dllexport) int __cdecl VF1Skin_Reset(int slot) {
     if (!e || !IsTone(e->birth)) return 0;
     SetTone(e, e->birth, slot, true);
     return 1;
+}
+
+// Change Appearance's preview (vf1fun.dll's picker, as the Virtual Villagers patcher's tints its preview): row `row` of
+// the game's picture Images\<file> (the sheet's own name, as skin_masks.h lists it), its cells `cellHeight` high, read
+// from that file by the caller into `pixels` (32-bit ARGB, `width` pixels a line, the row's lines only), put in tone
+// `tone` (1..10) in place, exactly as the game draws that row in that tone: the same masks (never changed, only read),
+// used only with the game's own unchanged picture. 1 toned; 0 not (skin tones off, not a sheet of people, another
+// picture, a tone that is the game's own skin): the pixels are then as they were.
+extern "C" __declspec(dllexport) int __cdecl VF1Skin_TonePicture(const wchar_t *file, int row, int cellHeight, int tone,
+                                                                 unsigned *pixels, int width) {
+    if (!VF1Skin_Status.installed || Suspended || !file || !pixels || tone < 1 || tone > SKIN_TONE_COUNT ||
+        cellHeight <= 0 || row < 0)
+        return 0;
+    for (int i = 0; i < SKIN_SHEET_COUNT; ++i) {
+        const SkinSheetInfo &info = SkinSheetInfos[i];
+        const wchar_t *a = file, *b = info.file;
+        while (*a && *a == *b) { ++a; ++b; }
+        if (*a || *b) continue;
+        if (width != info.width || (row + 1) * cellHeight > info.height) return 0;
+        Sheet &s = Sheets[i];
+        if (s.state == SHEET_UNREAD) {
+            s.skin = LoadMask(info, &s.stride, &s.depth);
+            s.state = s.skin ? SHEET_READY : SHEET_REFUSED;
+            if (s.skin) ++VF1Skin_Status.sheets; else ++VF1Skin_Status.refused;
+        }
+        if (s.state != SHEET_READY) return 0;
+        const unsigned bytes = (unsigned)width * 4u * (unsigned)cellHeight;
+        unsigned char *out = (unsigned char *)VirtualAlloc(0, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        if (!out) return 0;
+        static const SdlFormat argb = { 0, 0, 32, 4, { 0, 0 }, 0x00FF0000u, 0x0000FF00u, 0x000000FFu, 0xFF000000u };
+        bool ok = ToneCells(i, &argb, width, (const unsigned char *)pixels, width * 4, cellHeight, row, (unsigned)tone,
+                            out, width * 4);
+        if (ok) Copy(pixels, out, bytes);
+        VirtualFree(out, 0, MEM_RELEASE);
+        return ok ? 1 : 0;
+    }
+    return 0;
 }
 
 // The same, under the Virtual Villagers patcher's name (its VvfpSkinToneReset), for other helpers that reset someone's

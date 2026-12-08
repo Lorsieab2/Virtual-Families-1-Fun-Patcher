@@ -212,6 +212,12 @@ def test_the_old_age_table_is_the_rule():
 
 def test_the_module_only_reads():
     source = (ROOT / "patcher" / "vf1_game_mechanics.py").read_text(encoding="utf-8")
+    # The window's "game is running" line and Browse... use vf1_save_backup only to name the game's exe and to look
+    # at the list of running programs (as the Virtual Villagers patcher's window): never to back up, pause or write.
+    assert set(re.findall(r"import vf1_save_backup as (\w+)", source)) <= {"sb"}
+    assert set(re.findall(r"\bsb\.(\w+)", source)) <= {"game_exe_name", "WindowsProcesses", "BackupError"}
+    assert set(re.findall(r"\bcontroller\.(\w+)", source)) <= {"find"}
+    source = re.sub(r"import vf1_save_backup as sb", "", source)
     for call in (r"\bopen\(", r"write_bytes", r"write_text", r"\.unlink\(", r"shutil", r"subprocess", r"os\.remove",
                  r"import vf1_save", r"vf1_save_backup"):
         assert re.search(call, source) is None, call

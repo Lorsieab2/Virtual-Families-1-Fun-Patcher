@@ -512,9 +512,9 @@
       ],
       "guide": [
         "Keeps each family member's whole name on the Details screen: in the original game just opening the screen could cut a long name for good.",
-        "The name box is as wide as the name plate. A name that still does not fit shows its start with \"…\"; while you type, the end of what you typed shows.",
+        "The name box is as wide as the name plate. A name that still does not fit is shown whole, running past the box, never cut short with \"…\" (also while you type).",
         "A name you did not change is never written back. A name you type is kept as before, up to 18 letters.",
-        "With a Unicode setting on, the Unicode setting keeps the whole name and this only makes the box wider. On by default. Not yet tested in a running game."
+        "With a Unicode setting on, the Unicode setting keeps the whole name and this makes the box wider and the name whole. On by default. Not yet tested in a running game."
       ]
     }
   ],
@@ -848,6 +848,8 @@
         "Click Game Mechanics... and click a topic's button at the top to jump to it. Every time is a real time, for Normal speed, with Slow and Fast beside it.",
         "Each line says how sure it is: VERIFIED-E (the game's own code was run), VERIFIED-C (read in the game's own code) or UNCONFIRMED.",
         "Choose a family at the top: Family members lists each person as its save holds them (age, health, sickness, needs, career, likes, spouse, parents, children, pregnancy).",
+        "A running symptom or food group shows a live countdown after its date. Under the family: when the save was last written, and in red when the game is running.",
+        "Refresh reads the saves again; Auto-refresh every 30 seconds does it on its own (off by default). Browse... picks the game's exe, so the window knows when it is running.",
         "It only reads: no save or game file is changed, so the game can stay open."
       ]
     },
