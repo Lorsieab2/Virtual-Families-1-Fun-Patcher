@@ -690,6 +690,72 @@ def test_game_speed_with_the_game_running_changes_nothing(app, save, monkeypatch
     dialog.destroy()
 
 
+def test_setting_normal_warns_that_the_game_catches_up_the_time_until_next_played(app, save, monkeypatch):
+    speed_saves(save)
+    asked = []
+    monkeypatch.setattr(gui.messagebox, "askyesno", lambda *a, **k: asked.append(a) or False)
+    dialog = app._show_speed_dialog(app._save_folders()[1])
+    dialog._vf1_start()                                     # Save 1 is Paused: Normal is offered
+    assert "catch up the time from now" in asked[0][1]
+    dialog._vf1_choose(1)
+    dialog._vf1_start()                                     # Save 2 to Paused: no warning
+    assert "catch up" not in asked[1][1]
+    dialog.destroy()
+
+
+def test_game_speed_sets_the_speed_in_a_backup_and_pauses_old_backups(app, save, monkeypatch):
+    from test_game_speed import old_backup
+    import vf1_game_speed as gsp
+    speed_saves(save)
+    backup = old_backup(save)
+    live = snapshot(save)
+    asked = []
+    monkeypatch.setattr(gui.messagebox, "askyesno", lambda *a, **k: asked.append(a) or True)
+    dialog = app._show_speed_dialog(app._save_folders()[1])
+    assert "Set the speed in a backup…" in text_of(dialog) and "Choose saves…" in text_of(dialog)
+    assert str(dialog._vf1_backup_speed_button.cget("state")) == "normal"
+    assert dialog._vf1_pause_backups_var.get()
+    assert dialog._vf1_pause_backups_box.cget("text").startswith("Set the game speed to Paused in 1 backed-up save(s)")
+    assert dialog._vf1_pick_label.cget("text") == "Set other saves to Paused: none chosen"
+    # Set the speed in a backup…: Save 1 of the old backup to Normal.
+    dialog._vf1_backup_speed_button.invoke()
+    window = next(w for w in app.root.winfo_children() + dialog.winfo_children()
+                  if isinstance(w, tk.Toplevel) and hasattr(w, "_vf1_apply"))
+    assert window._vf1_backup_labels[0].startswith("1. 2026-01-02 03:04:05 (Save 1, Save 2)")
+    assert list(window._vf1_save_box.cget("values"))[0].endswith("- Paused")
+    window._vf1_speed_var.set("Normal")
+    window._vf1_apply()
+    assert "Save 1 in backup 2026-01-02 03:04:05 to Normal" in asked[-1][1] and "catch up" in asked[-1][1]
+    assert app.shown[-1][0] == "showinfo" and "Virtual Families1.ldw: Normal (was Paused)" in app.shown[-1][1][1]
+    assert "Your own saves were not changed." in app.shown[-1][1][1]
+    assert gsp.read_state((backup / "Virtual Families1.ldw").read_bytes()).label == "Normal"
+    window._vf1_close()
+    # Closing it looks again: both of the old backup's saves are at Normal now. Choose saves… adds a live save,
+    # which is listed and left as it is.
+    assert dialog._vf1_pause_backups_box.cget("text").startswith("Set the game speed to Paused in 2 backed-up save(s)")
+    picked = [str(save / "Virtual Families2.ldw")]
+    monkeypatch.setattr(gui.filedialog, "askopenfilenames", lambda **k: picked)
+    dialog._vf1_pick_saves()
+    assert dialog._vf1_pick_label.cget("text") == "Set other saves to Paused: 1 chosen"
+    dialog._vf1_pause_now()
+    assert "Set the game speed to Paused in 3 save(s)?" in asked[-1][1] and "Only the backups' copies" in asked[-1][1]
+    text = app.shown[-1][1][1]
+    assert text.startswith("Game speed set to Paused in 2 save(s)") and "Virtual Families2.ldw (not a family's save" in text
+    assert snapshot(save) == live
+    assert gsp.unpaused_backup_saves(save) == [] and not dialog._vf1_pause_backups_var.get()
+    assert dialog._vf1_pick_label.cget("text") == "Set other saves to Paused: none chosen"
+    dialog.destroy()
+
+
+def test_the_backup_speed_button_is_off_without_backups(app, save):
+    speed_saves(save)
+    dialog = app._show_speed_dialog(app._save_folders()[1])
+    assert str(dialog._vf1_backup_speed_button.cget("state")) == "disabled"
+    assert not dialog._vf1_pause_backups_var.get() and str(dialog._vf1_pause_button.cget("state")) == "disabled"
+    assert app._backup_speed_dialog(dialog, save) is None
+    dialog.destroy()
+
+
 # ------------------------------------------------------------------ Family Tree Maker
 
 

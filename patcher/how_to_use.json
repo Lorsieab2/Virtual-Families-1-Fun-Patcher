@@ -745,7 +745,8 @@
         "Set Normal just before you play: like any family at normal speed, it catches up on the time the game is closed after that.",
         "Your saves are backed up first, as \"Backup <date> (before speed change)\". Like every backup, its families are Paused, so restoring it brings a family back Paused.",
         "Time Controls' Slow, Fast, 5x and 10x are not offered: the game never keeps them in a save and loads every family at Normal or Paused.",
-        "A save at any other speed is shown but not changed here; change it in the game instead."
+        "A save at any other speed is shown but not changed here; change it in the game instead.",
+        "Set the speed in a backup... sets one save in a backup, never your own. Set the saves to Paused pauses backed-up saves still at Normal (the tick box) and those Choose saves... picks."
       ]
     },
     "last_names": {
