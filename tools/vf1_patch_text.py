@@ -66,6 +66,7 @@ DLLS = {
     "vf1gender": False,      # Change Sex and Gender Presentation: draws the game's own people, small files only
                              # (vf1fun shows Villager Cheats' Looks area; the log record's words are vf1logs.dll's)
     "vf1origlook": False,    # Original Looks: a small file only (vf1fun shows Reset to original)
+    "vf1headlook": False,    # Head Look: draws the game's own people, a small file only (vf1fun shows Change Appearance)
     "vf1looks": False,       # no DLL: the header vf1gender and vf1origlook share (the game's addresses, files, people)
 }
 # Calls that would put text on the screen: a DLL marked False above must call none of them.
@@ -94,6 +95,7 @@ UNSEEN_CALLS = (
     "LoadFixCompanion",     # a companion DLL's file name and its startup export
     "sprintf_s",            # songs.inc: a file path and the songs' own debug log only
     "GiveLike",             # a like by its English name in the game's list (villager_upgrades.inc)
+    "NameIndex",            # a like or dislike looked up by its English name in the game's list (details_upgrades.inc)
     "CreateWindowExW",      # a window class name
     "SliderTenths",         # a Difficulty Slider's settings.ini keys (sliders.inc)
     "LooksProc", "LoadLooksCompanion",   # looks_page.inc: a companion DLL's exports and its startup export
@@ -105,11 +107,12 @@ NOT_SHOWN = {
     "Segoe UI", "Segoe UI Historic",                      # font names
     "SDL2.dll", "SDL_GetKeyboardFocus", "SDL_GL_GetCurrentWindow", "SDL_GetWindowFlags", "SDL_SetWindowFullscreen",
     "vf1tr.dll", "vf1kids.dll", "vf1logs.dll", "vf1revive.dll", "vf1last.dll", "vf1skin.dll", "vf1text.dll", "vf1font.dll", "vf1fun.dll", "kernel32.dll",
-    "vf1gender.dll", "vf1origlook.dll",
+    "vf1gender.dll", "vf1origlook.dll", "vf1headlook.dll",
     "user32.dll", "gdiplus.dll", "shell32.dll",
     "VF1Tr_TextW", "VF1Tr_TextA", "VF1Tr_English",       # vf1tr.dll's functions (translate.inc)
     # file and folder names
-    "\\Images\\male_heads00.png", "\\Images\\female_heads00.png", "%s\\LDW\\%s\\Virtual Families 1 Patcher Data",
+    "\\Images\\male_heads00.png", "\\Images\\female_heads00.png", "\\Images\\male_heads10.png",
+    "\\Images\\female_heads10.png", "\\Images\\highrez_bodies_final2.png", "%s\\LDW\\%s\\Virtual Families 1 Patcher Data",
     "\\Slot %d.ini", "Virtual Families 1 Patcher Data\\Outfits", "%s\\VF2 Songs\\%hs",
     "menu.ogg", "song1.ogg", "song2.ogg", "song3.ogg", "song4.ogg",
 }

@@ -187,7 +187,7 @@ Flea Market, Free and Guaranteed Cheats, Learning Skills Never Fails, Skin Tones
 Change Sex and Gender Presentation, Revive a Family Member, All Children Collect
 Together, Sharp Full Screen Picture (4K Filter), Use Unicode Font, Up to 28 Children,
 Every Random Event Can Happen, More Events, Content Filters, Content Notes and
-the eleven Difficulty Sliders: of the 52 settings, 26 are on and 26 off) and sets
+the eleven Difficulty Sliders: of the 53 settings, 27 are on and 26 off) and sets
 every Difficulty Slider back to 1x (the bank to the game's 10%); **Owner's Defaults**
 ticks every setting except Up to 28 Children, Use Unicode Font (Render Unicode
 with In-Game Fonts is ticked instead), Content Filters and Learning Skills Never
@@ -377,6 +377,19 @@ Six settings change the base game on their own (plus the optional ones below):
   back through Change sex, then Skin Tones' reset to the birth tone (`VF1Skin_ToneReset` when Skin Tones has
   it, else its own `VF1Skin_Reset`); one "Appearance changed" record (How: Reset to original). Copy, Move and Delete
   Player Slot and Back Up Saves carry the files with the slot's own folder. Its own DLL, `vf1origlook.dll`.
+  **Not live tested yet.**
+
+- **Upgrades Button on the Details Screen** (a Main Patch, on by default in Default Patches and Owner's Defaults, as
+  the Virtual Villagers Fun Patcher's Villager Details Upgrades button): an Upgrades button beside Done on the
+  Details screen opens Villager Upgrades for the family member shown, with VV1's rows and prices in money: Grant
+  Youth ($50,000: 35 years younger, at least 5, a grown-up at least 18, never older), Grant Running ($40,000: the
+  Running like, its dislike removed), Set Age to 18 ($50,000) and Change Appearance ($5,000: a picker with a live
+  preview from the game's own sheets and the head look Auto / Young / Old; charged once, only on an OK that changes
+  something). Each asks OK / Cancel first; prices follow the Prices slider and Free and Guaranteed Cheats makes them
+  free; every upgrade is written to the Family History log. The head look is kept in `Virtual Families 1 Patcher\Save
+  N\Data\Head Look\Head Look - Save N.dat` by its own DLL, `vf1headlook.dll`, which splices the game's three
+  compares of the age with 45 years (DrawVillager 0x48B5AE, the portrait 0x486CD2, the Random Event picture
+  0x486DF3; pinned in `native/vf1headlook/vf1headlook_sites.h`, checked by `tests/test_details_upgrades.py`).
   **Not live tested yet.**
 
 - **Sharp Full Screen Picture (4K Filter)** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick
@@ -846,6 +859,7 @@ copies as arguments.
   `native\build_last.bat` builds `build\vf1last.dll` (Family Members Have Last Names) and
   `native\build_gender.bat` builds `build\vf1gender.dll` (Change Sex and Gender Presentation) and
   `native\build_origlook.bat` builds `build\vf1origlook.dll` (Original Looks) and
+  `native\build_headlook.bat` builds `build\vf1headlook.dll` (Upgrades Button on the Details Screen's head look) and
   `native\build_skin.bat` builds `build\vf1skin.dll` (Skin Tones; its masks are `patcher\payload\SkinMasks`,
   made by `tools\vf1_skin_masks.py`) and
   `native\build_sharp.bat` builds `build\vf1sharp.dll` (Sharp Full Screen Picture (4K Filter); its shaders are

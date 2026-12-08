@@ -519,7 +519,10 @@ def test_the_cheat_food_buttons_and_every_upgrades_menu_price_go_through_the_sli
         "MoneyAdjust(Money, (float)-cost, false);",               # Roll the Dice (cost = RollTheDiceCost())
         "MoneyAdjust(Money, (float)-cost, false);",               # Custom Events (cost = CustomEventCost())
         "MoneyAdjust(Money, (float)-cost, false);",               # More Events picked (cost = PickAnEventCost())
+        "static void DuChargeGame(int price) { if (price) MoneyAdjust(Money, (float)-price, false); }",  # DuPrice()
     ]), charges
+    assert "static int DuPrice(int row) { return gFreeCheats ? 0 : SliderPrice(kDuRows[row].cost); }" in \
+        (NATIVE / "vf1fun" / "details_upgrades.inc").read_text(encoding="utf-8")
 
 
 def test_the_sliders_stack_on_the_cheats_and_items():
