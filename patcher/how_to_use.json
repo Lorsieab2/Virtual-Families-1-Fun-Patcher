@@ -849,8 +849,8 @@
         "Reset to birth tone gives someone back the tone they were born with or first given.",
         "By generation: pick a generation (1 is the founders) and set one tone for all of it, or each person's own, or press Random.",
         "Their children and grandchildren follow by the inheritance rule. A tone you set yourself is never changed.",
-        "The dead are included when the game kept a tone for them (others are grayed out, with why). Changes show in red bold; nothing is written until you press Apply.",
-        "A family gets its tones the first time it is played with Skin Tones on; until then there is nothing to change here. Someone new to the house shows \"no tone yet\" until the game gives them one.",
+        "Everyone is included, the dead too, even those with no tone yet; anyone who cannot be matched safely is grayed out, with why. Changes show in red bold; nothing is written until you press Apply.",
+        "A family gets its tones the first time it is played with Skin Tones on; until then there is nothing to change here. Someone with no tone yet shows \"(not set yet)\" until the game or you give them one.",
         "Your saves are backed up first, as \"Backup <date> (before skin tones)\", and the Family History log notes each change."
       ]
     },
