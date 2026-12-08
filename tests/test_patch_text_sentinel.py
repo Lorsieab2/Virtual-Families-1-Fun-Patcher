@@ -48,7 +48,7 @@ PAGES = ["UpgradesTemplate", "CheatsTemplate", "VillagerCheatsTemplate", "FleaMa
          "AppearanceTemplate", "ServicesTemplate", "AchievementsTemplate", "ReviveTemplate", "PickEventTemplate", "StoryTemplate",
          "OwnedUpgradesTemplate",
          "CustomEventsTemplate", "CeWriterTemplate", "CeAnswerTemplate", "CeOutcomeTemplate", "DuTemplate",
-         "DuPickTemplate"]
+         "DuPickTemplate", "TimeSkipTemplate"]
 
 
 def test_every_page_template_is_in_the_list():

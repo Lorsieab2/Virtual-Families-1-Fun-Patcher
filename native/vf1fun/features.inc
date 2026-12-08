@@ -139,6 +139,8 @@ static void OutfitsReset();
 static void EventMailAfterLoad(void *state, int slot);  // event_mail.inc (picked e-mails on the computer)
 static void EventMailAfterSave(void *state, int slot);
 static void EventMailReset();
+static void TimeSkipDrop();   // time_skip.inc: a time skip under way ends with its family (a load, Start Over)
+static void TimeSkipTick();   // time_skip.inc: its next step (FeaturesTick)
 
 typedef bool (__thiscall *SlotFn)(void *state, int slot);
 static SlotFn OriginalGameStateLoad, OriginalGameStateSave;
@@ -152,6 +154,7 @@ static void RestoreGameTimeSpeed(int speed);
 // Speed: CGameTime runs at 10/speed, so 5 is 2x, 2 is 5x and 1 is 10x.
 static int gWantedSpeed = 10;
 static bool __fastcall GameStateLoad(void *state, void *, int slot) {
+    TimeSkipDrop();
     bool ok = OriginalGameStateLoad(state, slot);
     if (ok) {
         gWantedSpeed = 10;                  // also when the save already holds normal speed
@@ -193,6 +196,7 @@ static bool __fastcall GameStateSave(void *state, void *, int slot) {
 typedef void (__thiscall *VoidThisFn)(void *self);
 static const VoidThisFn GameStateInit = (VoidThisFn)0x424110;
 static void __fastcall GameStateInitWrapper(void *state, void *) {
+    TimeSkipDrop();
     gVillage = VillageState();
     gVillage.priceMultiplier = 1;
     gAdoptionMode = 0;
@@ -647,18 +651,22 @@ static const VoidThisFn RealtimeUpdate = (VoidThisFn)0x424F80;
 typedef void *(__cdecl *SingletonFn)();
 static const SingletonFn RealtimeGet = (SingletonFn)0x425010;
 static __int64 *const GameStartTime = (__int64 *)0x4E9230;
-static void TimeWarp() {
+// The warp for `ticks` age units (61 for the Time Warp; Choose Time Skip Amount's steps, time_skip.inc, take 20 a
+// year, at most 60), the money it brings capped at `gainCap`. One tick is 60 x speed real seconds and 600 game
+// seconds, so 61 ticks are the 3660 x speed and 36,600 above; at most 72 ticks stay under the upkeep's 86,400 cap
+// at the slowest speed (20).
+static void TimeWarpBy(unsigned ticks, float gainCap) {
     UpdateInterest(Money);
-    float cap = *(float *)Money + 750.f;
+    float cap = *(float *)Money + gainCap;
     int *speedSlot = GameSpeedSlot(), savedSpeed = *speedSlot;
     int speed = savedSpeed >= 999 ? savedSpeed - 999 : savedSpeed;
     if (speed <= 0) speed = 10;
     *speedSlot = speed;
-    unsigned shift = 3660u * (unsigned)speed;
+    unsigned shift = 60u * ticks * (unsigned)speed;
     *GameStartTime -= shift;                                  // AdjustSecondsFromGameStart(-3660 * speed)
     unsigned char *time = (unsigned char *)GameTime;
     *(unsigned *)(time + 0x28) += shift;
-    *(unsigned *)(time + 0x2C) += 36600;
+    *(unsigned *)(time + 0x2C) += 600u * ticks;
     FoodClubCatchUp();                                        // FoodStore.Update
     gWarpUncapped = true;
     AllVillagersTimeflowUpkeep(VillagerManager);
@@ -668,6 +676,7 @@ static void TimeWarp() {
     if (*(float *)Money > cap) *(float *)Money = cap;
     *speedSlot = savedSpeed;
 }
+static void TimeWarp() { TimeWarpBy(61, 750.f); }
 
 // ---------------------------------------------------------------- Power Failure (Fix Vanilla Game Bugs)
 // FIX: "KEEP THE FOOD" ALWAYS SAYS IT WAS FINE.
@@ -742,6 +751,7 @@ static void FeaturesTick() {
     if (gWantedSpeed != 10) ApplyGameSpeed();
     FoodClubCatchUp();
     HelpersTick();
+    TimeSkipTick();                                  // time_skip.inc: Choose Time Skip Amount's next step
     DWORD now = GetTickCount();
     if (now - gLastHelperTick < 15000)               // every 15 real seconds
         return;

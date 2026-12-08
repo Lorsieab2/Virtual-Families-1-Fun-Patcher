@@ -343,7 +343,7 @@ static void ShowPurchases(HWND owner) { DialogBoxIndirectParamW(Module, Purchase
 
 // ---- Time controls
 enum { ID_TC_STATUS = 560, ID_TC_PAUSE, ID_TC_RESUME, ID_TC_NORMAL, ID_TC_X2, ID_TC_X5, ID_TC_X10,
-       ID_TC_WARP, ID_TC_SLOW };
+       ID_TC_WARP, ID_TC_SLOW, ID_TC_SKIP };
 // Slow / Normal / Fast are VF1's own engine speeds, the same three the Virtual Villagers games offer: the
 // time-flow upkeep (0x489E08) knows exactly 20 (slow, half speed), 10 (normal) and 5 (fast, 2x), each with
 // its own catch-up cap (0x5CF8 / 0x7918 / 0x9538 seconds). 5x and 10x stay as extra choices.
@@ -351,6 +351,7 @@ static const int kSpeedSlow = 20;
 
 static int TimeControlsWarpPrice();                        // services.inc: the Services page's Time Warp price
 static const wchar_t *TimeControlsWarp();                  // services.inc: buys it (0 when done, else the reason)
+static void TimeSkipClicked(HWND dlg);                     // time_skip.inc: Choose Time Skip Amount
 
 static void RefreshTime(HWND dlg) {
     wchar_t s[128];
@@ -363,6 +364,8 @@ static void RefreshTime(HWND dlg) {
     else swprintf(cost, 32, L"%s", TR(L"free"));
     swprintf(s, 128, TR(L"Time Warp: +3 years (%s)"), cost);
     SetDlgItemTextW(dlg, ID_TC_WARP, s);
+    swprintf(s, 128, TR(L"Choose Time Skip Amount: 1-72 years (%s)"), cost);   // time_skip.inc: the same price
+    SetDlgItemTextW(dlg, ID_TC_SKIP, s);
 }
 
 // Time Warp, as the Virtual Families 2 patcher's Time Controls has it: the store's Time Warp at its price (the Services
@@ -400,6 +403,7 @@ static INT_PTR CALLBACK TimeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         case ID_TC_X10: gWantedSpeed = 1; ApplyGameSpeed(); break;
         // Time Warp is also VF2's paid Special Upgrade, on the Services page (SpecialUpgrades), at the same price.
         case ID_TC_WARP: TimeControlsWarpClicked(dlg); break;
+        case ID_TC_SKIP: TimeSkipClicked(dlg); break;
         case IDOK: case IDCANCEL: EndDialog(dlg, 0); return TRUE;
         }
         RefreshTime(dlg);
@@ -411,7 +415,7 @@ static INT_PTR CALLBACK TimeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
 
 static Template &TimeTemplate() {
     static Template t;
-    t.Begin(TR_N(L"Time Controls"), 250, 146);
+    t.Begin(TR_N(L"Time Controls"), 250, 168);
     t.Item(STATIC, SS_LEFT, 10, 8, 230, 12, ID_TC_STATUS, L"");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 24, 112, 16, ID_TC_PAUSE, TR_N(L"Pause"));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 128, 24, 112, 16, ID_TC_RESUME, TR_N(L"Resume"));
@@ -421,7 +425,8 @@ static Template &TimeTemplate() {
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 70, 112, 16, ID_TC_X5, L"5x");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 128, 70, 112, 16, ID_TC_X10, L"10x");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 94, 230, 16, ID_TC_WARP, L"");
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 165, 122, 75, 16, IDOK, TR_N(L"Close"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 116, 230, 16, ID_TC_SKIP, L"");
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 165, 144, 75, 16, IDOK, TR_N(L"Close"));
     return t;
 }
 static void ShowTime(HWND owner) { DialogBoxIndirectParamW(Module, TimeTemplate().Get(), owner, TimeProc, 0); }

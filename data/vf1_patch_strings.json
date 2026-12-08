@@ -121,7 +121,7 @@
     "native/vf1fun/pages.inc:119",
     "native/vf1fun/pages.inc:201",
     "native/vf1fun/pages.inc:339",
-    "native/vf1fun/pages.inc:424",
+    "native/vf1fun/pages.inc:429",
     "native/vf1fun/patcher_achievements.inc:133",
     "native/vf1fun/services.inc:265",
     "native/vf1fun/story_page.inc:325",
@@ -1458,7 +1458,8 @@
     "native/vf1fun/custom_events.inc:1506",
     "native/vf1fun/custom_events.inc:1618",
     "native/vf1fun/custom_events.inc:1755",
-    "native/vf1fun/details_upgrades.inc:663"
+    "native/vf1fun/details_upgrades.inc:663",
+    "native/vf1fun/time_skip.inc:249"
    ]
   },
   {
@@ -1474,7 +1475,8 @@
     "native/vf1fun/custom_events.inc:1988",
     "native/vf1fun/details_upgrades.inc:664",
     "native/vf1fun/details_upgrades.inc:741",
-    "native/vf1fun/events.inc:209"
+    "native/vf1fun/events.inc:209",
+    "native/vf1fun/time_skip.inc:250"
    ]
   },
   {
@@ -2333,7 +2335,7 @@
    "format": false,
    "where": [
     "native/vf1fun/details_upgrades.inc:793",
-    "native/vf1fun/vf1fun.cpp:1958"
+    "native/vf1fun/vf1fun.cpp:1959"
    ]
   },
   {
@@ -2646,6 +2648,7 @@
     "native/vf1fun/pages.inc:296",
     "native/vf1fun/services.inc:158",
     "native/vf1fun/services.inc:231",
+    "native/vf1fun/time_skip.inc:272",
     "native/vf1fun/vf1fun.cpp:961"
    ]
   },
@@ -10187,7 +10190,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:357"
+    "native/vf1fun/pages.inc:358"
    ]
   },
   {
@@ -10197,7 +10200,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:357"
+    "native/vf1fun/pages.inc:358"
    ]
   },
   {
@@ -10207,7 +10210,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:357"
+    "native/vf1fun/pages.inc:358"
    ]
   },
   {
@@ -10217,7 +10220,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:358"
+    "native/vf1fun/pages.inc:359"
    ]
   },
   {
@@ -10227,7 +10230,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:358"
+    "native/vf1fun/pages.inc:359"
    ]
   },
   {
@@ -10237,7 +10240,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:358"
+    "native/vf1fun/pages.inc:359"
    ]
   },
   {
@@ -10247,7 +10250,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:363"
+    "native/vf1fun/pages.inc:364"
    ]
   },
   {
@@ -10257,7 +10260,17 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:364"
+    "native/vf1fun/pages.inc:365"
+   ]
+  },
+  {
+   "id": "vf1fun.choose_time_skip_amount_1_72_years_s",
+   "english": "Choose Time Skip Amount: 1-72 years (%s)",
+   "room": 120,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/pages.inc:367"
    ]
   },
   {
@@ -10267,7 +10280,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:375"
+    "native/vf1fun/pages.inc:378"
    ]
   },
   {
@@ -10277,7 +10290,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:380"
+    "native/vf1fun/pages.inc:383"
    ]
   },
   {
@@ -10287,7 +10300,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:382"
+    "native/vf1fun/pages.inc:385"
    ]
   },
   {
@@ -10297,7 +10310,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:386",
+    "native/vf1fun/pages.inc:389",
     "native/vf1fun/services.inc:240"
    ]
   },
@@ -10308,7 +10321,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:414"
+    "native/vf1fun/pages.inc:418"
    ]
   },
   {
@@ -10318,7 +10331,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:416"
+    "native/vf1fun/pages.inc:420"
    ]
   },
   {
@@ -10328,7 +10341,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:417"
+    "native/vf1fun/pages.inc:421"
    ]
   },
   {
@@ -10338,7 +10351,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:418"
+    "native/vf1fun/pages.inc:422"
    ]
   },
   {
@@ -10348,7 +10361,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:419"
+    "native/vf1fun/pages.inc:423"
    ]
   },
   {
@@ -10358,7 +10371,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:420"
+    "native/vf1fun/pages.inc:424"
    ]
   },
   {
@@ -11344,6 +11357,198 @@
    "format": false,
    "where": [
     "native/vf1fun/story_page.inc:323"
+   ]
+  },
+  {
+   "id": "vf1fun.1_year",
+   "english": "1 year",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:100"
+   ]
+  },
+  {
+   "id": "vf1fun.d_years",
+   "english": "%d years",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:101"
+   ]
+  },
+  {
+   "id": "vf1fun.time_skip_1_year_has_passed",
+   "english": "Time Skip: 1 year has passed.",
+   "room": 87,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:144"
+   ]
+  },
+  {
+   "id": "vf1fun.time_skip_d_years_have_passed",
+   "english": "Time Skip: %d years have passed.",
+   "room": 96,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:145"
+   ]
+  },
+  {
+   "id": "vf1fun.choose_time_skip_amount_costs_d_the_same_as_the_time_warp_yo",
+   "english": "Choose Time Skip Amount costs $%d, the same as the Time Warp. Your family no longer has enough money, so the time skip did not start. Nothing was charged.",
+   "room": 462,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:187"
+   ]
+  },
+  {
+   "id": "vf1fun.the_family_moves_forward_one_time_warp_at_a_time_up_to_3_yea",
+   "english": "The family moves forward one Time Warp at a time (up to 3 years each), and the game runs normally after each: birthdays, babies, leaving home and old age all happen as after a Time Warp. It costs $%d once, the Time Warp's price. Keep the game running (not paused) until it is done.",
+   "room": 600,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:209"
+   ]
+  },
+  {
+   "id": "vf1fun.the_family_moves_forward_one_time_warp_at_a_time_up_to_3_yea.2",
+   "english": "The family moves forward one Time Warp at a time (up to 3 years each), and the game runs normally after each: birthdays, babies, leaving home and old age all happen as after a Time Warp. It is free: Free and Guaranteed Cheats is on. Keep the game running (not paused) until it is done.",
+   "room": 600,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:213"
+   ]
+  },
+  {
+   "id": "vf1fun.enter_a_number_of_years_from_1_to_72",
+   "english": "Enter a number of years from 1 to 72.",
+   "room": 111,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:227",
+    "native/vf1fun/time_skip.inc:267"
+   ]
+  },
+  {
+   "id": "vf1fun.choose_time_skip_amount",
+   "english": "Choose Time Skip Amount",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:244"
+   ]
+  },
+  {
+   "id": "vf1fun.how_many_years_to_skip_1_72",
+   "english": "How many years to skip? (1-72)",
+   "room": 90,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:245"
+   ]
+  },
+  {
+   "id": "vf1fun.years",
+   "english": "years",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:247"
+   ]
+  },
+  {
+   "id": "vf1fun.choose_time_skip_amount_is_unavailable_while_the_game_is_pau",
+   "english": "Choose Time Skip Amount is unavailable while the game is paused. No money has been deducted.",
+   "room": 276,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:261"
+   ]
+  },
+  {
+   "id": "vf1fun.a_time_skip_is_already_under_way_keep_the_game_running_until",
+   "english": "A time skip is already under way. Keep the game running until it is done.",
+   "room": 219,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:268"
+   ]
+  },
+  {
+   "id": "vf1fun.there_is_no_one_at_home_to_move_forward_in_time",
+   "english": "There is no one at home to move forward in time.",
+   "room": 144,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:270",
+    "native/vf1fun/time_skip.inc:296"
+   ]
+  },
+  {
+   "id": "vf1fun.a_time_skip_is_already_under_way_ls_to_go_keep_the_game_runn",
+   "english": "A time skip is already under way (%ls to go). Keep the game running until it is done.",
+   "room": 255,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:290"
+   ]
+  },
+  {
+   "id": "vf1fun.do_you_want_to_buy_choose_time_skip_amount_ls_for_d_the_fami",
+   "english": "Do you want to buy Choose Time Skip Amount (%ls) for $%d? The family moves forward %ls, one Time Warp at a time.",
+   "room": 336,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:303"
+   ]
+  },
+  {
+   "id": "vf1fun.do_you_want_choose_time_skip_amount_ls_it_is_free_free_and_g",
+   "english": "Do you want Choose Time Skip Amount (%ls)? It is free: Free and Guaranteed Cheats is on. The family moves forward %ls, one Time Warp at a time.",
+   "room": 429,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:305"
+   ]
+  },
+  {
+   "id": "vf1fun.choose_time_skip_amount_costs_d_the_same_as_the_time_warp_yo.2",
+   "english": "Choose Time Skip Amount costs $%d, the same as the Time Warp. Your family has $%.0f, which is not enough. Nothing was changed.",
+   "room": 378,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:309"
+   ]
+  },
+  {
+   "id": "vf1fun.the_time_skip_of_ls_is_on_its_way_the_first_time_warp_comes",
+   "english": "The time skip of %ls is on its way: the first Time Warp comes once the game has run for a moment. Keep the game running (not paused): a message will say when it is done.",
+   "room": 507,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:316"
    ]
   },
   {
@@ -12380,7 +12585,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1912"
+    "native/vf1fun/vf1fun.cpp:1913"
    ]
   },
   {
