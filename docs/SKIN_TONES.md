@@ -31,7 +31,9 @@ The owner's decisions (2026-11-28):
    bodies, poses and portraits now averages within 0.0063 of the portrait body at every tone; one view of a
    person can still sit apart from the rest of their row, as the game's own art has it (VF1 male_heads10 row 22's
    side view: +0.17 at Medium brown, its person +0.003).
-2. **Default:** off for players (everyone has the game's own skin); on in Select All Patches and Owner's Defaults.
+2. **Default:** off for players (everyone has the game's own skin); on in Owner's Defaults. *Superseded (the owner,
+   2026-12-08, "use the same defaults as vv"):* it was on in Select All Patches too; now Select All Patches leaves it
+   off, as the Virtual Villagers Fun Patcher's Select All does.
 3. **Preferred skin tone:** No preference (random tones, as before) or one of the ten; with one, 80 in 100
    (`Random(100) < 80`) of the randomly made family members get it and the other 20 one of the OTHER nine tones
    (never the chosen one), so exactly 4 in 5 have it: the Virtual Villagers patcher's rule. Babies always inherit.

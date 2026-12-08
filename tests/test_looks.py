@@ -113,7 +113,11 @@ def test_the_rows():
     assert orig["files"] == [{"source": "vf1origlook.dll", "target": "Virtual Families 1 Patcher Files/vf1origlook.dll"}]
     for row in (gender, orig):
         assert row["category"] == "main" and "Free." in row["description"]
-    assert "Select All Patches and Owner's Defaults tick it" in gender["description"]
+    # Off in Select All Patches, on in Owner's Defaults, as the Virtual Villagers Fun Patcher's row (the owner,
+    # 2026-12-08: "use the same defaults as vv")
+    assert "Off by default and in Select All Patches; Owner's Defaults ticks it" in gender["description"]
+    import vf1_patcher as vp
+    assert "ChangeSexAndGender" in vp.SELECT_ALL_OFF_SETTING_IDS
     import vf1_patcher_gui as gui
     assert not {"ChangeSexAndGender", "OriginalLooks"} & gui.OWNERS_DEFAULT_OFF_SETTING_IDS
 

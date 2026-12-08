@@ -98,7 +98,8 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    With Every Random Event Can Happen on, the ages and
                    needs are skipped (TV Night still needs a TV).
                    Pick an Event lists them after the game's 71.
-  Content Filters  (patch Content Filters, off by default; tick the filters
+  Content Filters  (patch Content Filters, off everywhere, Owner's Defaults
+                   and Select All Patches too; tick the filters
                    in its Settings... window) keep the ticked kinds of
                    content out of the game's own events and your custom
                    ones. Content Notes (on in Owner's Defaults only) start a
@@ -300,7 +301,7 @@ translation files. Every shared file is scanned by VirusTotal (its partners
 can see files sent to it) and checked before the owner adds it to the public
 translations folder. docs/translations.md explains the file format.
 
-Skin Tones (off by default; Select All Patches and Owner's Defaults tick it):
+Skin Tones (off by default and in Select All Patches; Owner's Defaults ticks it):
 every family member is drawn in one of eleven skin tones: Default/Base Game
 (the game's own skin), then S1 Porcelain to S10 Ebony. The tones look exactly
 like the Virtual Villagers Fun Patcher's: only the skin's color changes, the
@@ -322,8 +323,8 @@ free, with Upgrades, Villager Cheats, Change Appearance (needs Cheat
 Upgrades); Reset to birth tone puts back the tone they were born with. Not yet
 tested in a running game.
 
-Change Sex and Gender Presentation (off by default; Select All Patches and
-Owner's Defaults tick it): Upgrades, Villager Cheats (needs Cheat Upgrades)
+Change Sex and Gender Presentation (off by default and in Select All Patches;
+Owner's Defaults ticks it): Upgrades, Villager Cheats (needs Cheat Upgrades)
 gets a Looks area for the family member picked there. Change sex... asks Yes /
 No first (No is the default), then changes the sex the game keeps; press it
 again to change it back. Gender presentation: use the other sex's look only
@@ -391,16 +392,24 @@ How to patch
 7. Review the patch checkboxes. Every patch says what it does under its
    name; a patch that needs another one says so in bold. The preset
    buttons tick a whole set at once:
-     Select All Patches    every patch except the Experimental ones, the
-                           Difficulty Sliders and Learning Skills Never
-                           Fails.
+     Select All Patches    as the Virtual Villagers Fun Patcher's: every
+                           patch except the Experimental ones, Skin Tones,
+                           Change Sex and Gender Presentation, Content
+                           Notes, Content Filters and the Difficulty
+                           Sliders; of those it ticks only 0.1-10x Sickness
+                           Speed and 0.1-10x Food Eaten, at the numbers
+                           they have (1x unless moved). Learning Skills
+                           Never Fails is ticked.
      Default Patches       the defaults: every patch except Cheat Upgrades,
                            Flea Market, Free and Guaranteed Cheats,
-                           Learning Skills Never Fails, Skin Tones, Sharp
+                           Learning Skills Never Fails, Skin Tones, Change
+                           Sex and Gender Presentation, Revive a Family
+                           Member, All Children Collect Together, Sharp
                            Full Screen Picture (4K Filter), Use Unicode
                            Font, Up to 28 Children, Every Random Event Can
                            Happen, More Events, Content Filters, Content
-                           Notes and the eleven Difficulty Sliders.
+                           Notes and the eleven Difficulty Sliders, whose
+                           numbers go back to 1x (the bank to 10%).
      Owner's Defaults      the patcher owner's own choice: every patch except
                            Up to 28 Children, Content Filters, Learning
                            Skills Never Fails and Use Unicode Font
@@ -484,7 +493,8 @@ modded folder back the way it was before that run.
 
 Tools tab: Back Up Saves / Restore Saves
 ----------------------------------------
-Next to the Patches tab is a Tools tab for your family saves.
+Next to the Patches tab is a Tools tab for your family saves. Every list in
+its windows has scroll bars, shown while it needs them.
 
   Back Up Saves     Tick the save folders (the modded game's own one is ticked
                     for you) and click Back Up Selected. Everything in the
@@ -511,9 +521,13 @@ Next to the Patches tab is a Tools tab for your family saves.
                     family save in it: the name, the family members (at
                     home, left home, babies on the way), generation, money,
                     food, game speed, the family's game clock, when it
-                    began, was last played and last saved, and the patcher
-                    logs kept for it. A value it cannot read says "unknown".
-                    It only reads.
+                    began, was last played and last saved, the real hours
+                    played (since the family began, to when the save was
+                    written), and the patcher logs kept for it. A value it
+                    cannot read says "unknown". It only reads.
+  Backups...        The same Backups window, straight from the Tools tab
+                    (beside Check Saves & Logs), at the first save folder
+                    and its newest backup.
   Copy Player Slot  Quit the game first. Pick a family, a save slot and
                     a new name (1 to 300 characters), then Copy.
                     It asks first (Yes / No; Return or Escape mean No).

@@ -45,6 +45,7 @@ import vf1_picture_image as pi  # noqa: E402
 import vf1_sliders as sliders  # noqa: E402
 import vf1_custom_events as custom_events  # noqa: E402
 import vf1_more_events as more_events  # noqa: E402
+from vf1_scrollbars import scrolled_listbox  # noqa: E402
 from vf1_tree_editor_tools import scrollable_frame  # noqa: E402
 
 APP_DISPLAY_NAME = "Virtual Families 1 Fun Patcher"
@@ -158,7 +159,7 @@ SKIN_TONE_PREFERENCE_VALUES = patcher.SKIN_TONE_VALUES      # the stored number 
 # village to roughly be equal across all skin tones including default").
 SKIN_TONE_RANDOM_LABEL = "Random inheritance"
 SKIN_TONE_RANDOM_CHANCE_LABEL = "Chance of random skin tone:"
-SKIN_TONE_RANDOM_START = 100            # the slider's number when the tick is first turned on
+SKIN_TONE_RANDOM_START = 20             # the slider's number when the tick is first turned on (VV's and VF2's 20)
 SKIN_TONE_OWNERS_RANDOM = 50 
 SKIN_TONE_SETTINGS_INTRO = ("Preferred skin tone: with one of the eleven tones chosen (Default/Base Game is the game's "
                             "own skin), about 4 in 5 of the people the game makes at random (founders, arrivals, "
@@ -397,6 +398,22 @@ SHARP_PICTURE_SETTINGS_INTRO = "How the sharp picture fills a screen wider than 
 SHARP_PICTURE_BARS_LABEL = "Keep the picture's shape: black bars at the sides (a click on a bar does nothing)"
 SHARP_PICTURE_STRETCH_LABEL = "Stretch the picture to fill the whole screen"
 SHARP_PICTURE_SETTINGS_TEXTS = (SHARP_PICTURE_SETTINGS_INTRO, SHARP_PICTURE_BARS_LABEL, SHARP_PICTURE_STRETCH_LABEL)
+
+
+def load_game_mechanics_exes(settings_path: Path | None = None) -> dict[str, str]:
+    """Game Mechanics' Browse... choices ("game_mechanics_exes": {save folder: the game's exe}), or {}."""
+    saved = _load_settings_file(settings_path or local_settings_path()).get(game_mechanics.SETTINGS_KEY)
+    if not isinstance(saved, dict):
+        return {}
+    return {k: v for k, v in saved.items() if isinstance(k, str) and isinstance(v, str) and v}
+
+
+def save_game_mechanics_exes(exes: dict[str, str], settings_path: Path | None = None) -> None:
+    """Keep Game Mechanics' Browse... choices in the local settings file (every other key is kept)."""
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data[game_mechanics.SETTINGS_KEY] = {str(k): str(v) for k, v in exes.items()}
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def load_sharp_picture_fit(settings_path: Path | None = None) -> str:
@@ -1796,6 +1813,12 @@ class VF1PatcherGUI:
         with self._bulk_setting_change():
             for setting_id, var in self.setting_vars.items():
                 var.set(self.settings[setting_id].default)
+        # The normal game: every Difficulty Slider back to 1x (the bank to the game's 10%), as the Virtual Villagers
+        # Fun Patcher's Default Patches sets every slider to 1x (the owner, 2026-11-27) and as the Virtual Families 2
+        # patcher's does.
+        for slider in sliders.SLIDERS:
+            self.slider_vars[slider.key].set(slider.default)
+        self._save_slider_values()
         self._reset_sharp_picture_fit()
         self._set_skin_tone_settings(0, 0)          # No preference, Random inheritance off
         self._set_more_events_replace(more_events.REPLACE_PERCENT_DEFAULT)
@@ -1806,14 +1829,14 @@ class VF1PatcherGUI:
         self._save_sharp_picture_fit()
 
     def select_all_settings(self) -> None:
-        """Select All Patches: every patch except the Experimental ones and the Difficulty Sliders (the old Enable
-        All)."""
-        # Select All leaves Experimental settings off: the player ticks each one deliberately. The Difficulty Sliders
-        # too, as in the Virtual Villagers Fun Patcher: Owner's Defaults or the player's own tick turns them on.
+        """Select All Patches: what the Virtual Villagers Fun Patcher's Select All ticks (patcher.select_all_selection):
+        every patch except the Experimental ones, Skin Tones, Change Sex and Gender Presentation, Content Notes,
+        Content Filters and the Difficulty Sliders other than 0.1-10x Sickness Speed and 0.1-10x Food Eaten. Slider
+        numbers are left as they are."""
+        wanted = patcher.select_all_selection(self.settings)
         with self._bulk_setting_change():
             for setting_id, var in self.setting_vars.items():
-                var.set(not self.settings[setting_id].experimental and setting_id not in sliders.BY_ID
-                        and setting_id != sliders.NEVER_FAILS_ID)
+                var.set(setting_id in wanted)
 
     def select_owners_defaults(self) -> None:
         """Owner's Defaults: the owner's own choice, every patch except OWNERS_DEFAULT_OFF_SETTING_IDS; of two patches
@@ -2750,8 +2773,8 @@ class VF1PatcherGUI:
         window.geometry("820x520")
         window.columnconfigure(1, weight=1)
         window.rowconfigure(0, weight=1)
-        topics = tk.Listbox(window, width=30, exportselection=False)
-        topics.grid(row=0, column=0, sticky="ns", padx=(12, 6), pady=12)
+        topics_box, topics = scrolled_listbox(window, width=30, exportselection=False)
+        topics_box.grid(row=0, column=0, sticky="ns", padx=(12, 6), pady=12)
         entries = [(how_to_use.section(key), key, how_to_use.control_title(key)) for key in how_to_use.keys()]
         entries += [("Patches", key, title) for key, title in sorted(self._help_titles.items(), key=lambda kv: kv[1])
                     if key.startswith("patch:")]
@@ -2935,11 +2958,13 @@ class VF1PatcherGUI:
         # The Virtual Families 2 patcher's Skin Tones... link, in the same place: beside Translations.
         self._link(language, "Skin Tones...", self.skin_tones).pack(side="left", padx=(18, 0))
         self._help_button(language, "skin_tones_window").pack(side="left", padx=(3, 0))
-        # The Virtual Villagers patcher's Check Saves & Logs... and Repair Saves & Logs... links, on a row of their own
-        # (the save tools' row is full).
+        # The Virtual Villagers patcher's Backups..., Check Saves & Logs... and Repair Saves & Logs..., in its order, on
+        # a row of their own (the save tools' row is full).
         checks = ttk.Frame(box)
         checks.grid(row=4, column=0, sticky="w", pady=(6, 0))
-        self._link(checks, "Check Saves & Logs...", self.check_saves_and_logs).pack(side="left")
+        self._link(checks, "Backups...", self.backups).pack(side="left")
+        self._help_button(checks, "backups").pack(side="left", padx=(3, 0))
+        self._link(checks, "Check Saves & Logs...", self.check_saves_and_logs).pack(side="left", padx=(18, 0))
         self._help_button(checks, "check_logs").pack(side="left", padx=(3, 0))
         self._link(checks, "Repair Saves & Logs...", self.repair_saves_and_logs).pack(side="left", padx=(18, 0))
         self._help_button(checks, "repair_logs").pack(side="left", padx=(3, 0))
@@ -3185,6 +3210,13 @@ class VF1PatcherGUI:
         import vf1_backup_details_window
         return vf1_backup_details_window.show_backup_details(parent, self._save_folders()[1], folder, backup)
 
+    def backups(self) -> tk.Toplevel | None:
+        """Backups... (the Tools tab; the Virtual Villagers patcher's Backups... button,
+        vv_backup_details_window.show_backup_details(app, None)): every backup of the save folders found, at the first
+        folder and its newest backup.  Read-only."""
+        import vf1_backup_details_window
+        return vf1_backup_details_window.show_backup_details(self.root, self._save_folders()[1])
+
     def _open_folder(self, path: Path) -> None:
         """Open a folder (a file's own folder) in Explorer, or say it is not there."""
         target = Path(path).expanduser()
@@ -3225,8 +3257,8 @@ class VF1PatcherGUI:
                   "undone."),
             wraplength=700, justify="left",
         ).pack(anchor="w", pady=(4, 8))
-        listbox = tk.Listbox(frame, width=110, height=12, exportselection=False)
-        listbox.pack(fill="both", expand=True)
+        backups_box, listbox = scrolled_listbox(frame, width=110, height=12, exportselection=False)
+        backups_box.pack(fill="both", expand=True)
         details = ttk.Label(frame, text="", wraplength=700, justify="left")
         details.pack(anchor="w", pady=(6, 0))
         scope = tk.StringVar(value="whole")
@@ -3437,8 +3469,8 @@ class VF1PatcherGUI:
                                   state="readonly", width=48)
         folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
         ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
-        slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
-        slot_list.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        slot_box, slot_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
+        slot_box.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
         ttk.Label(frame, text="New name:").grid(row=3, column=0, sticky="w", pady=(8, 0))
         name_entry = ttk.Entry(frame, textvariable=name_var, width=36)
         name_entry.grid(row=3, column=1, sticky="w", pady=(8, 0))
@@ -3605,8 +3637,8 @@ class VF1PatcherGUI:
                                   state="readonly", width=48)
         folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
         ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
-        slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
-        slot_list.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        slot_box, slot_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
+        slot_box.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
         ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=560, justify="left").grid(
             row=3, column=0, columnspan=3, sticky="w", pady=(4, 0))
         buttons = ttk.Frame(frame)
@@ -4026,7 +4058,7 @@ class VF1PatcherGUI:
                     if rule:
                         rec.own[person.key] = rule
                     else:
-                        rec.own.pop(person.key, None)
+                        rec.drop_own(person.key)
             return dataclasses.replace(tree, record=rec)
 
         def wanted() -> tuple[dict, dict, list]:
@@ -4174,7 +4206,7 @@ class VF1PatcherGUI:
                 box.grid(row=row, column=1, sticky="w", padx=(0, 10), pady=1)
                 own_var = None
                 if person.key in state["living"]:
-                    own_var = tk.StringVar(value=last_names.OWN_RULES.get(rec.own.get(person.key, ""), own_labels[0]))
+                    own_var = tk.StringVar(value=last_names.OWN_RULES.get(rec.own_rule(person.key) or "", own_labels[0]))
                     ttk.Combobox(people, textvariable=own_var, values=own_labels, state="readonly", width=30).grid(
                         row=row, column=2, sticky="w", pady=1)
                     own_var.trace_add("write", refresh_check)
@@ -4711,12 +4743,12 @@ class VF1PatcherGUI:
             ttk.Radiobutton(modes, text=words, value=value, variable=mode_var).pack(anchor="w")
         from_label = ttk.Label(frame, text="Copy family:")
         from_label.grid(row=3, column=0, sticky="nw", pady=(4, 0))
-        source_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
-        source_list.grid(row=3, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        source_box, source_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
+        source_box.grid(row=3, column=1, columnspan=2, sticky="we", pady=(4, 2))
         to_label = ttk.Label(frame, text="Into slot:")
         to_label.grid(row=4, column=0, sticky="nw", pady=(4, 0))
-        target_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
-        target_list.grid(row=4, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        target_box, target_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
+        target_box.grid(row=4, column=1, columnspan=2, sticky="we", pady=(4, 2))
         ttk.Label(frame, text="New name:").grid(row=5, column=0, sticky="w", pady=(8, 0))
         name_entry = ttk.Entry(frame, textvariable=name_var, width=36)
         name_entry.grid(row=5, column=1, sticky="w", pady=(8, 0))
@@ -4996,8 +5028,8 @@ class VF1PatcherGUI:
 
     def game_mechanics(self) -> tk.Toplevel:
         """Show how the game works underneath (patcher/vf1_game_mechanics.py), with the members of a family the save
-        folders hold (vf1_game_mechanics_family). It only reads: nothing is written. One window at a time; asking
-        again brings it to the front."""
+        folders hold (vf1_game_mechanics_family). It only reads: no save is written (Browse... keeps the chosen exe
+        in the patcher's own settings file). One window at a time; asking again brings it to the front."""
         window = getattr(self, "_game_mechanics_window", None)
         if window is not None and window.winfo_exists():
             window.deiconify()
@@ -5005,7 +5037,13 @@ class VF1PatcherGUI:
             return window
         import vf1_game_mechanics_family
         _documents, folders = self._save_folders()
-        window = game_mechanics.open_window(self.root, vf1_game_mechanics_family.find_families(folders))
+
+        def find():
+            """Refresh: the save folders and their families read again."""
+            return vf1_game_mechanics_family.find_families(self._save_folders()[1])
+
+        window = game_mechanics.open_window(self.root, vf1_game_mechanics_family.find_families(folders), find=find,
+                                            exes=load_game_mechanics_exes(), save_exes=save_game_mechanics_exes)
         window.transient(self.root)
         self._game_mechanics_window = window
         return window
@@ -5616,8 +5654,8 @@ class VF1PatcherGUI:
                                   state="readonly", width=48)
         folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
         ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
-        slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
-        slot_list.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        slot_box, slot_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
+        slot_box.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
         ttk.Label(frame, text="New speed:").grid(row=3, column=0, sticky="w", pady=(8, 0))
         targets = ttk.Frame(frame)
         targets.grid(row=3, column=1, columnspan=2, sticky="w", pady=(8, 0))

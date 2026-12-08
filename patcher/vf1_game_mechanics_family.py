@@ -39,13 +39,17 @@ keeps the father's own name: the page names him through the save's Family Tree (
 "Wants kids?" is 0x48FCC0: value / 10 picks No Way (0, 1), Not Really (2, 3), Maybe (4, 5), Would Be Nice (6, 7),
 Definitely (8, 9, 10).
 
+Live countdowns (docs/game-mechanics/spec.md section 26): a running symptom's end and a running food group's end are
+real-time stamps of the save (they run while paused and while the game is closed), so their lines carry those moments
+(Fact.due) for the window to count down to, for a family member at home and alive.  Nothing on the age clock (a
+birthday, a pregnancy, career progress) gets one: the save cannot say when it will be reached.
+
 Read only: the save is read, never written.
 """
 from __future__ import annotations
 
 import struct
 from dataclasses import dataclass
-from datetime import datetime
 from pathlib import Path
 
 import vf1_game_mechanics as gm
@@ -128,8 +132,32 @@ def _plural(n: int, word: str) -> str:
 
 def when(save: vf1_save.VF1Save, stamp: int) -> str:
     """A real-time stamp of the save (seconds from the family's start, the header's time) as your PC's local time."""
-    moment = datetime.fromtimestamp(save.header.epoch + stamp)
-    return f"{moment:%d %B %Y}, {moment:%H:%M}".lstrip("0")
+    return gm.moment(save.header.epoch + stamp)
+
+
+def real(save: vf1_save.VF1Save, stamp: int) -> float:
+    """A real-time stamp of the save as Unix seconds (the moment a live countdown counts down to)."""
+    return float(save.header.epoch + stamp)
+
+
+def symptom_dues(save: vf1_save.VF1Save, v: vf1_save.Villager) -> tuple[float, ...]:
+    """The real moments the symptoms that were still running when the family was saved end, in the order the
+    Sickness line names them.  Each runs on the real-time clock (also while paused and while the game is closed)."""
+    raw = v.raw
+    ends = [_u32(raw, SYMPTOM_ENDS + 4 * k) for k in range(7) if raw[SYMPTOMS + k]]
+    return tuple(real(save, end) for end in ends if end >= save.time.saved_at)
+
+
+def food_group_dues(save: vf1_save.VF1Save, v: vf1_save.Villager) -> tuple[float, ...]:
+    """The real moments the four food groups still running when the family was saved end, in the order the Food
+    groups line names them (real time, also while paused and while the game is closed)."""
+    raw, now = v.raw, save.time.saved_at
+    out = []
+    for k in range(4):
+        end = _u32(raw, GROUP_ENDS + 4 * k)
+        if raw[GROUP_FLAGS + k] and end >= now:
+            out.append(real(save, end))
+    return tuple(out)
 
 
 def ages(units: int, alive: bool = True) -> str:
@@ -396,9 +424,11 @@ def oldest_at_death(log) -> str | None:
 def _person(save, short: vf1_save.Villager, v: vf1_save.Villager, log=None) -> list[gm.Fact]:
     out: list[gm.Fact] = []
 
-    def add(text: str, label: str = C, sub: bool = True) -> None:
-        out.append(gm.Fact(GROUP, text, label, sub))
+    def add(text: str, label: str = C, sub: bool = True, due: tuple[float, ...] = ()) -> None:
+        out.append(gm.Fact(GROUP, text, label, sub, due))
 
+    # Live countdowns only for someone at home: one who left home never updates again (see Leaving home).
+    counting = not v.left_home
     raw = v.raw
     sex = {0: "Male", 1: "Female"}.get(v.sex, f"sex value {v.sex}")
     if v.dead:
@@ -427,7 +457,8 @@ def _person(save, short: vf1_save.Villager, v: vf1_save.Villager, log=None) -> l
         add(f"Whole name: {v.name}; the save keeps the short form \"{short.name}\" and the patcher's Names file "
             "the whole name (Virtual Families 1 Patcher Data\\Names).")
     if sick:
-        add(sick[0].upper() + sick[1:] + ". See Sickness for what each does.")
+        add(sick[0].upper() + sick[1:] + ". See Sickness for what each does.",
+            due=symptom_dues(save, v) if counting else ())
     else:
         add("Not sick: no symptom and no infection.")
     hunger = _i32(raw, HUNGER)
@@ -448,7 +479,7 @@ def _person(save, short: vf1_save.Villager, v: vf1_save.Villager, log=None) -> l
     elif extra > 0:
         text += (" because every family member without a career gets one extra once they have had Grains (see Needs "
                  "and upkeep), even with no group now")
-    add(text + ".")
+    add(text + ".", due=food_group_dues(save, v) if counting else ())
     n = v.name_index
     if n % 6 == 0:
         add(f"Name number {n}, a multiple of 6: with no food at all in the house the 1-health loss each age unit is "

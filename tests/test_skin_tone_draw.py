@@ -692,6 +692,54 @@ def test_the_event_popups_portrait(vanilla_dir, built, art):
                                                                  "female_actions00.png"}
 
 
+def _tone_picture(emu, name, row, cell, tone, rgba, width=None):
+    """VF1Skin_TonePicture on row `row` of `rgba` (an RGBA sheet), handed over as GDI+'s 32-bit ARGB lines: (the
+    DLL's answer, the row's pixels after it as RGBA)."""
+    import numpy as np
+    band = rgba[row * cell:(row + 1) * cell]
+    width = band.shape[1] if width is None else width
+    bgra = band[..., [2, 1, 0, 3]].copy()
+    text = emu.alloc(2 * (len(name) + 1))
+    emu.u.mem_write(text, name.encode("utf-16-le") + b"\0\0")
+    buf = emu.alloc(bgra.nbytes)
+    emu.u.mem_write(buf, bgra.tobytes())
+    r = emu.call(emu.exports["VF1Skin_TonePicture"], (text, row, cell, tone, buf, width), max_ins=4_000_000_000)
+    out = np.frombuffer(bytes(emu.u.mem_read(buf, bgra.nbytes)), np.uint8).reshape(bgra.shape)
+    return r, out[..., [2, 1, 0, 3]].astype(int)
+
+
+@pytest.mark.parametrize("name,row,cell,tone", [("bigheads00.png", HEAD, 94, 8), ("bigheads10.png", 3, 94, 2),
+                                                ("highrez_bodies_final2.png", BODY, 164, 5)])
+def test_change_appearances_preview_is_toned_as_the_game_draws_the_row(vanilla_dir, built, art, name, row, cell, tone):
+    """vf1fun's Change Appearance picker hands a row it read from the game's picture to VF1Skin_TonePicture: the skin
+    comes back in vf1_skin_art's recolour (as every draw of the game's), everything else and all alpha untouched."""
+    np, recolour, sheet, mask = art
+    emu = _emu(vanilla_dir, built, art)
+    a, m = sheet(name), mask(name)
+    assert _tone_picture(emu, name, row, cell, tone, a)[0] == 0          # skin tones not installed yet: nothing
+    assert emu.install() == 1
+    r, made = _tone_picture(emu, name, row, cell, tone, a)
+    assert r == 1
+    rows = slice(row * cell, (row + 1) * cell)
+    want = recolour(a, m, row * cell, cell, tone, name).astype(int)
+    skin = (m[rows] > 0) & (a[rows][..., 3] > 0)
+    assert skin.any()
+    assert (made[~skin] == a[rows][~skin]).all() and (made[..., 3] == a[rows][..., 3]).all()
+    assert np.abs(made[skin][:, :3] - want[skin][:, :3]).max() <= 1
+    assert (made[skin][:, :3] != a[rows][skin][:, :3]).any()
+    # never toned: the game's own skin (15), no tone, another picture, the wrong width, a row past the end
+    for bad in ((name, row, cell, 15, None), (name, row, cell, 0, None), ("speech_bubble.png", row, cell, tone, None),
+                (name, row, cell, tone, a.shape[1] - 1)):
+        n, rw, c, t, w = bad
+        r, out = _tone_picture(emu, n, rw, c, t, a, w)
+        assert r == 0 and (out == a[rw * c:(rw + 1) * c]).all(), bad
+    text = emu.alloc(2 * (len(name) + 1))
+    emu.u.mem_write(text, name.encode("utf-16-le") + b"\0\0")
+    buf = emu.alloc(4 * a.shape[1] * cell)
+    assert emu.call(emu.exports["VF1Skin_TonePicture"], (text, a.shape[0] // cell, cell, tone, buf, a.shape[1]),
+                    max_ins=50_000_000) == 0                                 # a row past the sheet's end
+
+
 def _tree(emu, people):
     """Generation 1 of the Family Tree: `people` (place, name, sex, head, body, slot)."""
     import skin_emu

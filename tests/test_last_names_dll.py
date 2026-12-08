@@ -140,10 +140,39 @@ def test_a_parents_own_rule_wins_over_the_familys(built):
 
 
 def test_an_own_rule_is_the_persons_by_name_head_body_and_sex(built):
-    w = family(built, rules="VF1 LAST NAMES v1\nperson\tAnn Hopkins\t3\t5\tF\tmother\n")
-    assert born(w) == ["Cid Hunter"], "another body: not her line"
     w = family(built, rules="VF1 LAST NAMES v1\nperson\tAnn Hopkins\t3\t4\tM\tmother\n")
     assert born(w) == ["Cid Hunter"], "another sex: not her line"
+    w = family(built, rules="VF1 LAST NAMES v1\nperson\tAnn Hopkins\t3\t4\tF\tmother\nperson\tAnn Hopkins\t3\t4\tF\tlist\n")
+    assert born(w) == ["Cid Hunter"], "her two lines of this look disagree: no own rule"
+
+
+def test_an_own_rule_follows_a_look_the_game_or_the_patcher_changed_without_telling(built):
+    """The Virtual Families 2 patcher's bug (its PR #631): a parent's own rule was found only by their exact look, so a
+    new outfit or hairstyle (the game's own store outfits never tell vf1last.dll) or the Family Tree's older look (the
+    try-for-a-baby step passes the father's look from the tree) lost it and the family's rule (from the father) won.
+    Now the name and sex find it: exact look first, then their lines that agree, then the same head, then the same
+    body."""
+    # the mother's own rule (from the mother), then she changes her outfit and her hairstyle
+    for head, body in ((3, 40), (12, 4), (12, 40)):
+        w = family(built, rules="VF1 LAST NAMES v1\nrule\tfather\nperson\tAnn Hopkins\t3\t4\tF\tmother\n")
+        v = w.villager(0)
+        w.e.w32(v + 0x2A60, head)
+        w.e.w32(v + 0x2A64, body)
+        assert born(w) == ["Cid Hopkins"], (head, body)
+    # the father's own rule recorded with his new look; the Family Tree (and so the try-for-a-baby step) has the old one
+    w = family(built, rules="VF1 LAST NAMES v1\nrule\tmother\nperson\tBob Hunter\t9\t30\tM\tfather\n")
+    assert born(w) == ["Cid Hunter"], "his rule, though the step passed the tree's 7 / 8"
+    # lines that disagree: the ones with the same head decide, else the ones with the same body, else none
+    two = "VF1 LAST NAMES v1\nrule\tfather\nperson\tAnn Hopkins\t3\t9\tF\tmother\nperson\tAnn Hopkins\t5\t4\tF\tlist\n"
+    assert born(family(built, rules=two)) == ["Cid Hopkins"], "neither exact: the same head (3) decides"
+    two = "VF1 LAST NAMES v1\nrule\tfather\nperson\tAnn Hopkins\t8\t4\tF\tmother\nperson\tAnn Hopkins\t9\t5\tF\tlist\n"
+    assert born(family(built, rules=two)) == ["Cid Hopkins"], "no line with her head: the same body (4) decides"
+    two = "VF1 LAST NAMES v1\nrule\tfather\nperson\tAnn Hopkins\t8\t9\tF\tmother\nperson\tAnn Hopkins\t9\t8\tF\tlist\n"
+    assert born(family(built, rules=two)) == ["Cid Hunter"], "nothing decides: no own rule, the family's"
+    # someone else's line (another name, or her name with another sex) is never hers
+    w = family(built, rules="VF1 LAST NAMES v1\nrule\tfather\nperson\tAnn Hopkins\t3\t4\tM\tmother\n"
+                            "person\tAnn Hopper\t3\t4\tF\tmother\n")
+    assert born(w) == ["Cid Hunter"]
 
 
 def test_an_own_rule_follows_a_sex_change(built):
