@@ -661,8 +661,13 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     The game's other people draws are there too, run against the exe in Unicorn: the random event picture and the
     house screen's picture of the selected family member (0x486D20: head turned at 100%, or facing you at 75%, full
     size below 0.8 body scale) and the family tree (0x439040: a parent at 100%, a child at 60%, cut to the frame's
-    rounded window exactly as the clip 0x407F00 cuts it; no age). *From my save* offers each family member every way
-    the game draws them, the tree views where the tree has them, and lists everyone only in the family tree.
+    rounded window exactly as the clip 0x407F00 cuts it; no age). *From my save* offers everyone every view, always
+    (the owner, 2026-12-07: "we should always be able to choose all the posings"): the house, the portrait, the
+    random event picture, the house screen's picture, the family tree as a parent and as a child, and their outfit,
+    and lists everyone only in the family tree. A view the game never draws them in, in this save, is marked so and
+    drawn from what the save has (the tree from their hair and face and outfit now; someone only in the tree, who has
+    no age, as an adult). The game draws every age from the same sheets, so no view lacks art for any age; a choice a
+    picture does not use is grayed out with the reason under the choices, never hidden.
     *Skin tone* and *Baby's skin tone* (both tabs, whether or not the patch is on): Default/Base Game or the ten Skin Tones
     tones, recoloured with vf1_skin_art's own recolour one row of cells at a time, as vf1skin.dll draws (only the
     sheets its masks were made from; the held baby in its own tone); From my save starts at the Skin Tones file's.
