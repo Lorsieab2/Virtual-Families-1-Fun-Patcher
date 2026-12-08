@@ -621,7 +621,14 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     chosen at the top of the window, as the save holds them: age, health, sickness and infections, the Details
     screen's bars and the hidden needs, food groups, career, level, progress and salary, likes and dislikes,
     "Wants kids?" and fertility, spouse, parents, children, a pregnancy and the whole name from the patcher's Names
-    file (`patcher/vf1_game_mechanics_family.py`, tests `tests/test_game_mechanics_family.py`). It writes nothing.
+    file (`patcher/vf1_game_mechanics_family.py`, tests `tests/test_game_mechanics_family.py`). As in the Virtual
+    Villagers patcher, a running symptom's or food group's end shows a **live countdown** after its date ("(in 12 min
+    03 s)", one timer, no file read; only real-time timers the save keeps count down, not ageing, a pregnancy or a
+    career). The line under the family says when the save was last written and, in red, when the game is running.
+    **Refresh** reads the families and the save again; **Auto-refresh every 30 seconds** is off by default;
+    **Browse...** picks the game's exe for the save folder, kept in the patcher's settings file, to recognize the
+    running game (`docs/game-mechanics/spec.md` section 26, tests `tests/test_game_mechanics_live.py`). It never
+    writes a save.
     Module `patcher/vf1_game_mechanics.py` (`python patcher/vf1_game_mechanics.py` prints the page), tests
     `tests/test_game_mechanics.py`.
   - **Game Text...:** type anything in any of the game's fonts and see it exactly as the game draws text (every
