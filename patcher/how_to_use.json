@@ -503,9 +503,9 @@
       ],
       "guide": [
         "Keeps each family member's whole name on the Details screen: in the original game just opening the screen could cut a long name for good.",
-        "The name box is as wide as the name plate. A name that still does not fit shows its start with \"…\"; while you type, the end of what you typed shows.",
+        "The name box is as wide as the name plate. A name that still does not fit is shown whole, running past the box, never cut short with \"…\" (also while you type).",
         "A name you did not change is never written back. A name you type is kept as before, up to 18 letters.",
-        "With a Unicode setting on, the Unicode setting keeps the whole name and this only makes the box wider. On by default. Not yet tested in a running game."
+        "With a Unicode setting on, the Unicode setting keeps the whole name and this makes the box wider and the name whole. On by default. Not yet tested in a running game."
       ]
     }
   ],

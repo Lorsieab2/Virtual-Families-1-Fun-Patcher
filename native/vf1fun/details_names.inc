@@ -17,19 +17,20 @@
 // names up to 18 bytes.
 //
 // With Render Unicode with In-Game Fonts or Use Unicode Font installed (vf1text.dll / vf1font.dll) the name was
-// already kept whole (names.inc: a box whose text is unchanged gives "" at those two GetText calls, and its Draw
-// draws a fitted copy, the start with an ellipsis), so this patch only makes the box wider there.
+// already kept whole (names.inc: a box whose text is unchanged gives "" at those two GetText calls); this patch makes
+// the box wider there and asks that DLL (VF1Text_DrawWholeName) to draw this box's name whole, never with "...".
 //
 // The patch:
-//   * always: the box is as wide as the name plate allows, 177 pixels centred where it was (40..217), so a long
-//     name is shown whole or fitted to the plate. The game's own constructor makes the box; the call at 0x44A69E
-//     goes through DetailsMakeBox, which widens the box's rectangle (+8 left, +0x10 right) afterwards. Its typing
-//     limit (+0x28, from the 21 spaces) is unchanged.
+//   * always: the box is as wide as the name plate allows, 177 pixels centred where it was (40..217). The game's own
+//     constructor makes the box; the call at 0x44A69E goes through DetailsMakeBox, which widens the box's rectangle
+//     (+8 left, +0x10 right) afterwards. Its typing limit (+0x28, from the 21 spaces) is unchanged.
+//   * the whole name is drawn, never shortened with "..." (owner, 2026-12-07: "put the whole name in the details
+//     screen. i dont care if it overflows visually"). A name that fits is centred as before; a wider one starts at the
+//     box's left edge and runs past its right edge, in the game's own font, and the caret follows its end.
 //   * with neither Unicode setting installed, the same three things the text DLL does for this one box:
-//     - its Draw draws a copy that fits (the stock cut test: width <= right - left), never cutting the box's own
-//       text: the end that fits while it is typed into (it has the caret, +0x25, and its text is not the name it
-//       was given), else its start, trailing spaces dropped, with the Windows-1252 ellipsis (0x85, a glyph of the
-//       game's fonts);
+//     - its Draw never cuts the box's own text: a name wider than the box is drawn by the stock Draw with the box's
+//       cut test switched off for that one draw (editable +0x24 cleared, left-justified +0x40 = 0 with no inset
+//       +0x44), then those three are put back;
 //     - the two fills (0x44BC78, 0x44BD68) note the text the box was given, and its typing limit becomes 18 bytes
 //       (what GetText 0x13 keeps), so nothing typed is lost when the screen closes;
 //     - the two GetText calls (0x44BCE1, 0x44BDDE) give "" while the box still holds exactly the text it was given:
@@ -46,7 +47,6 @@ static const unsigned kTextBoxDraw = 0x40D140, kTextBoxDrawOn = 0x40D146;
 static const unsigned kTextGetWidth = 0x402320, kGameWindowGet = 0x4080B0, kWindowFont = 0x408400;
 static const int kDetailsBoxWidth = 177;   // the name plate (x 34..218) less a margin, centred where the box was
 static const int kDetailsTypedBytes = 0x12;   // GetText(local, 0x13) keeps 18 bytes
-static const unsigned char kEllipsis1252 = 0x85;
 
 extern "C" __declspec(dllexport) volatile unsigned VF1Fun_DetailsNames = 0;   // 1 the wider box; 2 + the full names
 
@@ -87,6 +87,7 @@ static void *__fastcall DetailsMakeBox(void *ctl, void *, void *scene, int x, in
             *(int *)(impl + 0x10) = wide + kDetailsBoxWidth;
         }
         gDetailsImpl = impl;
+        if (VF1Fun_DetailsNames != 2 && TextDrawWholeName) TextDrawWholeName(impl);   // a Unicode text DLL draws it
     }
     return made;
 }
@@ -134,31 +135,37 @@ static int DetailsWidth(void *font, const char *text, float scale) {
     return text[0] ? ((TextWidthFn)kTextGetWidth)(font, text, scale) : 0;
 }
 
-// The copy the box draws: `text` when it fits `room`, else (typing) its end that fits, else its start that fits with
-// the ellipsis, trailing spaces dropped. 0 when even the ellipsis alone does not fit.
-static const char *DetailsFitted(void *font, float scale, const char *text, int room, bool typing) {
-    static char copy[0x500];
-    size_t n = strlen(text);
-    if (DetailsWidth(font, text, scale) <= room || n >= sizeof copy - 2) return text;
-    if (typing) {
-        for (size_t start = 1; start < n; ++start)
-            if (DetailsWidth(font, text + start, scale) <= room) return text + start;
-        return 0;
+// The stock Draw's own cut test (0x40D272..0x40D2B5): where it puts text `w` pixels wide, and whether that ends
+// inside the box.
+static bool DetailsFits(const unsigned char *impl, int w) {
+    int left = *(const int *)(impl + 8), right = *(const int *)(impl + 0x10), inset = *(const int *)(impl + 0x44);
+    int x;
+    switch (*(const int *)(impl + 0x40)) {
+    case 0: x = left + inset; break;
+    case 1: x = (right - w - left) / 2 + left; break;
+    case 2: x = right - inset - w; break;
+    default: return true;
     }
-    for (size_t keep = n; keep-- > 0;) {
-        size_t k = keep;
-        while (k > 0 && text[k - 1] == ' ') --k;
-        memcpy(copy, text, k);
-        copy[k] = (char)kEllipsis1252;
-        copy[k + 1] = 0;
-        if (DetailsWidth(font, copy, scale) <= room) return copy;
-    }
-    return 0;
+    return x + w <= right;
+}
+
+// The stock Draw with its cut test off: the whole text from the box's left edge (left-justified, no inset), past its
+// right edge when it is wider. The caret, drawn by the same code at the text's end, follows it.
+static void DetailsDrawWhole(unsigned char *impl) {
+    unsigned char editable = impl[0x24];
+    int justify = *(int *)(impl + 0x40), inset = *(int *)(impl + 0x44);
+    impl[0x24] = 0;
+    *(int *)(impl + 0x40) = 0;
+    *(int *)(impl + 0x44) = 0;
+    ((void (__thiscall *)(void *))(void *)&BoxDrawStock)(impl);
+    impl[0x24] = editable;
+    *(int *)(impl + 0x40) = justify;
+    *(int *)(impl + 0x44) = inset;
 }
 
 static void __fastcall DetailsBoxDraw(unsigned char *impl) {
     char *text = IsDetailsBox(impl) ? *(char **)(impl + 0x30) : 0;
-    if (!text || !impl[0x24] || impl[0x2F]) {
+    if (!text || !text[0] || !impl[0x24] || impl[0x2F]) {
         ((void (__thiscall *)(void *))(void *)&BoxDrawStock)(impl);
         return;
     }
@@ -167,19 +174,11 @@ static void __fastcall DetailsBoxDraw(unsigned char *impl) {
         void *window = ((GameWindowGetFn)kGameWindowGet)();
         font = window ? ((WindowFontFn)kWindowFont)(window) : 0;
     }
-    int room = *(int *)(impl + 0x10) - *(int *)(impl + 8);
-    if (*(int *)(impl + 0x40) != 1) room -= *(int *)(impl + 0x44);
-    // typed into: the box has the caret (+0x25; the screen gives it the caret when it makes it, 0x44A6E9) and its text
-    // is no longer the name it was given. The name as given is shown from its start.
-    bool typing = impl[0x25] && !(gDetailsGivenOk && strcmp(text, gDetailsGiven) == 0);
-    const char *shown = font ? DetailsFitted(font, *(float *)(impl + 0x58), text, room, typing) : text;
-    if (!shown || shown == text) {
-        ((void (__thiscall *)(void *))(void *)&BoxDrawStock)(impl);
+    if (font && DetailsFits(impl, DetailsWidth(font, text, *(float *)(impl + 0x58)))) {
+        ((void (__thiscall *)(void *))(void *)&BoxDrawStock)(impl);   // it fits: centred, as before
         return;
     }
-    *(const char **)(impl + 0x30) = shown;
-    ((void (__thiscall *)(void *))(void *)&BoxDrawStock)(impl);
-    *(char **)(impl + 0x30) = text;
+    DetailsDrawWhole(impl);                        // never cut: the whole name, from the left edge
 }
 
 static void InstallDetailsNames() {
