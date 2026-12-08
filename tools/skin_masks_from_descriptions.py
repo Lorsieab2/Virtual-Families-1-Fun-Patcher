@@ -181,6 +181,20 @@ EAR_MAX = 80            # EARS (big heads): an untoned piece of skin colour besi
 EAR_RING = 0.7          # ... with at least this share of the pixels around it the face or the background ...
 EAR_LOW = 0.75          # ... its middle in the top EAR_LOW of the face (a strand of hair under the chin never)
 MIDRIFF_DE = 0.08       # MIDRIFF: the belly's lit middle, this near (OKLab) the belly's own toned colours, joined to it
+UNDER_HAIR = 3          # FACE FINISH, under the hair: hair within this many px above the pixel ...
+UNDER_ROUNDS = 4        # ... reached in at most this many rounds from the face ...
+UNDER_RED = 60.0        # ... this many degrees redder than the skin at most (the bangs' orange shadow) ...
+UNDER_RED_MIN = 15.0    # ... and at least this many (blond hair is on the skin's own yellow hue)
+GAP_STEPS = 6           # FACE FINISH, face gaps: the face reaches its own colours this many steps
+FOREHEAD_STEPS = 8      # FACE FINISH, forehead: the face reaches up to the hair (and out to it at the temples) this
+FOREHEAD_HUE = 60.0     # ... many steps, through anything within this many degrees of the skin's hue ...
+CREAM_SPECK = 2         # ... and through a hueless (cream or white) piece of at most this many pixels
+EDGE_HAIR_MIN = 12     # FACE FINISH, hair edge: a dark piece this big reaching the head's outline is hair ...
+EDGE_BLEND_DE = 0.06    # ... a pixel this near (OKLab) the line from the face's skin to that hair is their blend ...
+BLEND_T = 0.85          # ... at most this far along it toward the hair ...
+EDGE_HAIR_DARK = 0.55   # ... the hair piece's median this much darker than the face (the shadows in blond hair never)
+EAR_GAP = 6             # FACE FINISH, side ears: an ear piece within this many 4-connected steps of the face ...
+SIDE_EAR_MAX = 12       # ... of at most this many pixels (a small head's ear; a lock of blond hair is bigger)
 FACE_HOLE_MAX = 40     # FACE_HOLES: an untoned piece of a face this small, enclosed, touching no feature, is skin
 SPECK_MAX = 3           # ... a toned speck is a piece of fewer pixels than this
 ISLAND_DE = 0.06        # CLOTH ISLANDS: an enclosed toned piece this close in colour to the cloth around it is cloth
@@ -709,7 +723,7 @@ def head_features(art, toned, ref):
     return dark, lips & ~dark, iris | (brown & ~dark)
 
 
-def eye_whites(art, skin) -> np.ndarray:
+def eye_whites(art, skin, pupil_l=PUPIL_L) -> np.ndarray:
     """THE OWNER'S RULE: eye whites are never toned (the Virtual Villagers patcher's head sweep, 2026-12-04: the
     slightly off-white corner and edge pixels of the whites were toned, which makes eyes look smaller in Ebony).  An
     eye white is near-white (OKLab lightness EYE_WHITE_MIN_L or more, chroma under EYE_WHITE_MAX_C) and touches a
@@ -722,13 +736,14 @@ def eye_whites(art, skin) -> np.ndarray:
     and edges (OKLab L about 0.99, chroma 0.03 to 0.05, on the skin's hue), and those are never toned.  A gray or
     brown iris that was toned (a gray eye, below) is returned too, and its white is every near-white or gray
     (EYE_GRAY_L, no hue) pixel joined to it within EYE_NEAR px: the eye keeps its own colour (VF2 women 35 and 36,
-    2026-12-06)."""
+    2026-12-06).  `pupil_l`: how dark a pupil is (FACE FINISH passes a lighter one for a brown pupil in a very light
+    face)."""
     op = art[..., 3] > 0
     lab = oklab(art[..., :3])
     L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
     hue = np.degrees(np.arctan2(lab[..., 2], lab[..., 1])) % 360
     near_white = op & (L >= EYE_WHITE_MIN_L) & (C < EYE_WHITE_MAX_C)
-    dark = op & (L < PUPIL_L)
+    dark = op & (L < pupil_l)
     lbl, n = components(dark)
     if n:
         sizes = np.bincount(lbl.ravel(), minlength=n + 1)
@@ -1091,6 +1106,211 @@ def ears(art, skin, ref, hair):
         # never a pixel the features check would call a brow, lip or iris once it is toned
         out &= ~np.logical_or.reduce(head_features(art, skin | out, ref))
     return out
+
+
+def face_finish(art, skin, ref, hair):
+    """FACE FINISH (the owner, 2026-12-07, every VF1 and VF2 head: "For porcelain + all tones make sure the facial
+    features are apparent. The mouths and eyes disappear." / "and beware of light patches in the hairline" / "fix the
+    light pixels in the hairlines"; of a dark-toned man: the whole forehead band between the hairline and the brows
+    left pale).  Last on every head cell, after the eye whites.  Returns (add, remove, under).  Each rule is held by where the
+    pixel is on the head, never by its colour alone:
+
+    - BROWN PUPILS (remove): an eye whose pupil is brown, not black (lighter than PUPIL_L but at least FEATURE_DARK
+      darker than the face's median), as on VF1's bald man 47, had its white toned; its white is found exactly as
+      eye_whites() finds a black pupil's.
+    - UNDER THE HAIR (add): the strip of skin directly under the hair or bangs, down to the eyes, which HAIRLINE leaves
+      alone (it keeps 2 px from every eye): an untoned pixel touching the face (UNDER_ROUNDS rounds) with hair within
+      UNDER_HAIR px above it, within EDGE_DE of the face's inner skin, no darker than FEATURE_DARK under it,
+      UNDER_RED_MIN to UNDER_RED degrees redder than the skin (the shadow the bangs cast is orange; blond hair is on
+      the skin's own hue), with chroma and no richer than FILL_RICH times it (orange or red hair never).  Where no eye
+      white is at or above it in its column, a pixel head_features calls a brown iris or a pink brow (it is darker and
+      redder than the face, beside the whites) is taken too: it is returned as `under`, which the final features
+      check leaves out, as it does the big heads' blended ring.
+    - FOREHEAD (add; the owner, 2026-12-07: every forehead and temple pixel between the hair edge and the brows is
+      skin, however light, highlight bands and cream specks included): above the eye whites, and beside them at the
+      temples, the face grows FOREHEAD_STEPS steps up and out to the hair through pixels no darker than FEATURE_DARK
+      under it, within FOREHEAD_HUE of its hue, no richer than FILL_RICH times it, enclosed by the face and the hair;
+      a hueless one only in a speck of at most CREAM_SPECK.  Hair and every feature stop it (a light brow stays),
+      but the shadow the bangs cast across the face, which the brown-iris and pink-brow tests see, is taken where it
+      crosses the middle of the nose's bridge between the two eyes (a brow is over one eye); it is returned in `under`.
+    - FACE GAPS (add): the face's own colours (within FILL_DE of its inner skin, with chroma, no darker than
+      FEATURE_DARK under it) that the face, its features and dark hair enclose, reached from the face in GAP_STEPS
+      steps: the skin around the eyes and between the strands of the bangs (VF1 woman 7's three-quarter view kept
+      its whole upper face the game's own).  Blond hair beside the face reaches the head's outline and is never
+      enclosed.
+    - HAIR EDGE (add): the anti-aliased pixels where the face meets dark hair, which kept the game's own light skin
+      and drew a pale rim on the darker tones: an untoned pixel touching the face and touching a dark piece of hair
+      (at least FEATURE_DARK darker than the skin, at least EDGE_HAIR_MIN px, reaching the head's outline: hair, never a
+      brow, a lash or a pupil inside the face; its median EDGE_HAIR_DARK under the face: the shadows inside blond or
+      light-brown hair are hair texture; never rimming an eye white: a glasses' frame) whose colour lies between the two (OKLab, within EDGE_BLEND_DE of the
+      line from the face's nearest inner skin colour to the hair's, BLEND_T of the way or less toward the hair).  The
+      recolour shades it by its own lightness, so it stays the blend of the toned skin and the hair.
+    - SIDE EARS (add): an ear drawn apart from the face (a sideburn or a glasses' arm between them): an untoned piece of
+      at most SIDE_EAR_MAX px within FILL_DE of the face's inner skin and on its hue, within EAR_GAP steps of the face, on the
+      head's outline (touching the background), beside the face (its middle outside the face's middle half) and in the
+      top EAR_LOW of the face.
+    Never an eye white, an iris, a pupil, a brow, a lash or the lips (head_features and eye_whites, as the final check
+    counts them), and never a pixel of `hair` (HAIR PAIR)."""
+    none = np.zeros(skin.shape, bool)
+    alpha = art[..., 3]
+    op = alpha >= 128
+    solid = skin & op
+    if solid.sum() < 20:
+        return none, none, none
+    lab = oklab(art[..., :3])
+    L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
+    hue0, c0, _cm, l0 = skin_stats(lab, solid)
+    dh = hue_off(lab, hue0)
+    # BROWN PUPILS
+    remove = eye_whites(art, skin, max(PUPIL_L, l0 - FEATURE_DARK)) & skin
+    have = skin & ~remove
+    whites = eye_whites(art, have) | eye_whites(art, have, max(PUPIL_L, l0 - FEATURE_DARK))
+    reach = (R.fill_holes(have) | dilate(have, 3)) & (alpha > 0)
+    dark, lips, iris = head_features(art, reach, ref)
+    feats = dark | lips | iris | whites
+    inner = solid & ~remove & ~dilate(~(solid & ~remove), 1)
+    refs = np.unique(np.round(lab[inner if inner.sum() >= 6 else solid], 3), axis=0)
+
+    def dist_to_face(m):
+        d = np.full(skin.shape, np.inf)
+        ys, xs = np.nonzero(m)
+        if len(ys):
+            d[ys, xs] = np.min(np.linalg.norm(lab[ys, xs][:, None, :] - refs[None, :, :], axis=2), axis=1)
+        return d
+
+    free = op & ~have & ~feats & ~hair
+    # the hair: untoned opaque pixels at least 2 px from the face that are no eye white (dark hair by the face is
+    # what head_features calls dark)
+    hairish = op & ~have & ~whites & ~dilate(have, 1)
+    add = none.copy()
+    # UNDER THE HAIR
+    above = np.zeros(skin.shape, bool)
+    for k in range(1, UNDER_HAIR + 1):
+        above[k:] |= hairish[:-k]
+    # the band between the hair and the eyes: no eye white at or above it in its column.  There the brown-iris and
+    # pink-brow tests of head_features (darker or redder than the face, beside an eye white) see the bangs' shadow,
+    # so they do not hold it back; the pupils, lashes (dark) and whites still do
+    white_above = np.maximum.accumulate(whites, axis=0)
+    shadow_ok = op & ~have & ~dark & ~whites & ~hair & ~white_above & (lips | iris)
+    likes = ((free | shadow_ok) & above & (L >= l0 - FEATURE_DARK) & (C >= GROW_MIN_C) & (C <= FILL_RICH * c0)
+             & (dh >= -UNDER_RED) & (dh <= -UNDER_RED_MIN))
+    likes &= dist_to_face(likes) <= EDGE_DE
+    for _ in range(UNDER_ROUNDS):
+        step = likes & dilate(have | add, 1) & ~add
+        if not step.any():
+            break
+        add |= step
+    # the dark hair: a dark piece (not a brow, lash or pupil) of EDGE_HAIR_MIN px or more reaching the head's outline
+    core = op & ~have & ~feats & (L < l0 - FEATURE_DARK)
+    lbl, n = components(core)
+    hair_core = none.copy()
+    outline = dilate(alpha < 128, 1)
+    for k in range(1, n + 1):
+        piece = lbl == k
+        if piece.sum() >= EDGE_HAIR_MIN and (piece & outline).any():
+            hair_core |= piece
+    # FOREHEAD (the owner, 2026-12-07: every forehead and temple pixel between the hair edge and the brows is skin,
+    # however light, highlight bands and cream specks included): above the eye whites, and beside them at the
+    # temples, the face grows up and out to the hair through anything lighter than FEATURE_DARK under it, within
+    # FOREHEAD_HUE of its hue and no richer than FILL_RICH times it, that the face and the hair enclose; a hueless
+    # pixel only in a speck of at most CREAM_SPECK (a white streak of hair is longer).  Hair (the pair, dark hair)
+    # and every feature (brows, lashes, pupils, irises, lips, whites) stop it.
+    if whites.any():
+        # above the whites, between the eyes and beside them, down to the eyes' lowest row
+        zone = ~white_above & (np.indices(skin.shape)[0] <= np.nonzero(whites)[0].max())
+        hueless = op & (C < GROW_MIN_C)
+        lbl, n = components(hueless)
+        big_white = none.copy()
+        for k in range(1, n + 1):
+            piece = lbl == k
+            if piece.sum() > CREAM_SPECK:
+                big_white |= piece
+        # the shadow the bangs cast across the face (the brown-iris and pink-brow tests see it beside the eyes): a
+        # piece of theirs crossing the middle of the nose's bridge, between the two eyes; a brow is over one eye
+        lbl, n = components(whites)
+        eyes = sorted(((int((lbl == k).sum()), k) for k in range(1, n + 1)), reverse=True)[:2]
+        band = none.copy()
+        if len(eyes) == 2:
+            xa, xb = (np.nonzero((lbl == k).any(0))[0] for _n, k in eyes)
+            left, right = (xa, xb) if xa.mean() < xb.mean() else (xb, xa)
+            if left.max() + 1 < right.min():
+                mid = (left.max() + right.min()) / 2
+                bridge = np.abs(np.indices(skin.shape)[1] - mid) <= 1
+                lbl, n = components((lips | iris) & zone & op & ~have & ~dark & ~whites & ~hair)
+                for k in range(1, n + 1):
+                    piece = lbl == k
+                    if (piece & bridge).any():
+                        band |= piece
+        walls = have | add | feats | hair | hair_core | (op & (L < l0 - FEATURE_DARK))
+        fore = (op & ~have & ~(feats & ~band) & ~hair & ~hair_core & zone & ~big_white
+                & (L >= l0 - FEATURE_DARK) & (C <= FILL_RICH * c0) & ((np.abs(dh) <= FOREHEAD_HUE) | hueless)
+                & R.fill_holes(walls))
+        for _ in range(FOREHEAD_STEPS):
+            step = fore & dilate(have | add, 1) & ~add
+            if not step.any():
+                break
+            add |= step
+    under = add.copy()
+    # FACE GAPS: the face's own colours the face reaches, around the eyes and between the strands of the bangs
+    # that the face, its features and dark hair enclose (blond hair beside the face reaches the head's outline)
+    walls = have | add | feats | (op & (L < l0 - FEATURE_DARK))
+    gap_like = free & ~add & (C >= GROW_MIN_C) & (L >= l0 - FEATURE_DARK) & R.fill_holes(walls)
+    gap_like &= dist_to_face(gap_like) <= FILL_DE
+    for _ in range(GAP_STEPS):
+        step = gap_like & dilate(have | add, 1) & ~add
+        if not step.any():
+            break
+        add |= step
+    # HAIR EDGE: only beside dark hair (the pale rim shows there; the shadows inside blond or light-brown hair are
+    # hair texture, never a blend with the face)
+    lbl, n = components(hair_core)
+    dark_hair = none.copy()
+    for k in range(1, n + 1):
+        piece = lbl == k
+        # (a piece that rims an eye white is a glasses' frame, not hair)
+        if np.median(L[piece]) <= l0 - EDGE_HAIR_DARK and not (piece & dilate(whites, 1)).any():
+            dark_hair |= piece
+    cand = free & ~add & dilate(have | add, 1) & dilate(dark_hair, 1) & ~hair_core
+    ys, xs = np.nonzero(cand)
+    if len(ys):
+        for y, x in zip(ys, xs):
+            y0, y1, x0, x1 = max(y - 2, 0), y + 3, max(x - 2, 0), x + 3
+            s_win = (have | add)[y0:y1, x0:x1] & op[y0:y1, x0:x1]
+            h_win = dark_hair[y0:y1, x0:x1]
+            if not s_win.any() or not h_win.any():
+                continue
+            p = lab[y, x]
+            best = np.inf
+            for s in lab[y0:y1, x0:x1][s_win]:
+                for h in lab[y0:y1, x0:x1][h_win]:
+                    v = h - s
+                    t = float(np.dot(p - s, v) / max(np.dot(v, v), 1e-9))
+                    if 0.0 < t <= BLEND_T:
+                        best = min(best, float(np.linalg.norm(p - (s + t * v))))
+            if best <= EDGE_BLEND_DE:
+                add[y, x] = True
+    # SIDE EARS
+    face_ys = np.nonzero(solid.any(1))[0]
+    face_xs = np.nonzero(solid.any(0))[0]
+    ear_low = face_ys[0] + EAR_LOW * (face_ys[-1] - face_ys[0])
+    q1 = face_xs[0] + 0.25 * (face_xs[-1] - face_xs[0])
+    q3 = face_xs[0] + 0.75 * (face_xs[-1] - face_xs[0])
+    ear_like = free & ~add & (C >= GROW_MIN_C) & (np.abs(dh) <= FILL_HUE)
+    ear_like &= dist_to_face(ear_like) <= FILL_DE
+    lbl, n = components(ear_like)
+    near = dilate(have, EAR_GAP)
+    for k in range(1, n + 1):
+        piece = lbl == k
+        ys, xs = np.nonzero(piece)
+        if (piece.sum() > SIDE_EAR_MAX or not (piece & near).any() or not (piece & outline).any()
+                or ys.mean() > ear_low or q1 <= xs.mean() <= q3):
+            continue
+        add |= piece
+    if add.any():
+        # never a pixel the features check would call a brow, lip or iris once it is toned (but the band under the
+        # hair, which that check sees as a brown iris or a pink brow: returned on its own so the check leaves it)
+        add &= ~(np.logical_or.reduce(head_features(art, have | add, ref)) & ~under) & ~whites
+    return add & ~skin, remove, under & add & ~skin
 
 
 def limbs_and_holes(art, skin, never, bands, other_lab, ends=None, others=None):
@@ -1911,26 +2131,51 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
     # test measures the skin's path on the cell's skin, and the patcher's own rules (R.apply_rules, run when the masks
     # are built) still take an old head's hair out, which moves that path a little; so each round looks at the skin
     # both as it is here and as the patcher will leave it, and the pass repeats until it takes nothing more.
-    n_white = 0
     heads = [s for s in sheets if LAYOUT[s][2] == "head"]
-    for _round in range(8):
-        n_round = 0
-        built = R.apply_rules({s: sheets[s][0] for s in heads},
-                              {s: np.where(new_skin[s], 255, 0).astype(np.uint8) for s in heads})
-        for sheet in heads:
-            art_s = sheets[sheet][0]
-            cols, rows = LAYOUT[sheet][:2]
-            for r in range(rows):
-                for c in range(cols):
-                    sl = cell(art_s, sheet, r, c)
-                    a, skin = art_s[sl], new_skin[sheet][sl]
-                    w = (eye_whites(a, skin) | eye_whites(a, built[sheet][sl] >= 128)) & skin
-                    new_skin[sheet][sl] &= ~w
-                    n_round += int(w.sum())
-        n_white += n_round
-        if not n_round:
-            break
-    feats["eye-white pixels no longer toned"] = n_white
+
+    def strip_whites() -> int:
+        n_white = 0
+        for _round in range(8):
+            n_round = 0
+            built = R.apply_rules({s: sheets[s][0] for s in heads},
+                                  {s: np.where(new_skin[s], 255, 0).astype(np.uint8) for s in heads})
+            for sheet in heads:
+                art_s = sheets[sheet][0]
+                cols, rows = LAYOUT[sheet][:2]
+                for r in range(rows):
+                    for c in range(cols):
+                        sl = cell(art_s, sheet, r, c)
+                        a, skin = art_s[sl], new_skin[sheet][sl]
+                        w = (eye_whites(a, skin) | eye_whites(a, built[sheet][sl] >= 128)) & skin
+                        new_skin[sheet][sl] &= ~w
+                        n_round += int(w.sum())
+            n_white += n_round
+            if not n_round:
+                break
+        return n_white
+
+    feats["eye-white pixels no longer toned"] = strip_whites()
+    # FACE FINISH (face_finish; the owner 2026-12-07): brown pupils' whites, the band under the hair, the face's gaps,
+    # the blended hair edge and the ears beside the face, last of all on the heads.  VF1's old women keep to the
+    # young face.
+    n_fin_add = n_fin_rem = n_under = 0
+    under_hair = {s: np.zeros(new_skin[s].shape, bool) for s in new_skin}
+    for sex_o, sheet, r, c, _others, sl in each_cell("head"):
+        h = pair_hair.get((sheet[:-2], r, c), np.zeros(new_skin[sheet][sl].shape, bool))
+        add, rem, under = face_finish(sheets[sheet][0][sl], new_skin[sheet][sl], sheets[sheet][2][sl], h)
+        if game in OLD_FROM_YOUNG and sex_o == "f" and sheet.endswith("10"):
+            add &= dilate(R.fill_holes(new_skin[sheet[:-2] + "00"][sl]), 1)
+            under &= add
+        new_skin[sheet][sl] = (new_skin[sheet][sl] | add) & ~rem
+        under_hair[sheet][sl] |= under
+        n_fin_add += int(add.sum())
+        n_fin_rem += int(rem.sum())
+        n_under += int(under.sum())
+    feats["face finish pixels toned"] = n_fin_add
+    feats["face finish eye-white pixels no longer toned"] = n_fin_rem
+    feats["of them, the band under the hair toned on purpose"] = n_under
+    # the skin face finish adds beside an eye can make more of it an eye white: those are never toned either
+    feats["eye-white pixels no longer toned after the face finish"] = strip_whites()
     record["features"] = feats
     # the owner's rule for arms and legs: hands join the arms, feet the legs, unless bracelets or anklets were named
     limb_counts = {"limb pixels added": 0, "hole pixels added": 0}
@@ -2052,12 +2297,14 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
         "cells": [(s, r, c, *v) for (s, r, c), v in sorted(fixed_up.items())],
         "left after (all must be 0)": dict(zip(names, left))}
     # the big heads' blended ring (FACE FILL) is toned on purpose (the owner 2026-12-06: no light outline at the brows
-    # and lashes): it is counted on its own, and every other feature pixel must be untoned
+    # and lashes): it is counted on its own, and every other feature pixel must be untoned; so is the band under the
+    # hair (FACE FINISH, the owner 2026-12-07), which the brown-iris and pink-brow tests see beside the eyes
     feats_left = feats_blend = 0
     for _sex, sheet, r, c, _others, sl in each_cell("head"):
         toned = new_skin[sheet][sl] | soft_on[sheet][sl]
-        art, ref, ring = sheets[sheet][0][sl], sheets[sheet][2][sl], filled[sheet][sl]
-        feats_blend += int((np.logical_or.reduce(head_features(art, toned, ref)) & ring).sum())
+        art, ref = sheets[sheet][0][sl], sheets[sheet][2][sl]
+        ring = filled[sheet][sl] | under_hair[sheet][sl]
+        feats_blend += int((np.logical_or.reduce(head_features(art, toned, ref)) & filled[sheet][sl]).sum())
         # without the ring, so a brown iris's search does not walk through it into the eyelid
         feats_left += int(np.logical_or.reduce(head_features(art, toned & ~ring, ref)).sum())
     record["features"]["big-head blend pixels toned on purpose"] = feats_blend

@@ -1037,11 +1037,13 @@ static double Percentile(unsigned pixels, unsigned q) {         // _percentile: 
 
 // tone_scales: how much of the art's shading below (`sDown`) and above (`sUp`) the middle a tone keeps, for a reach
 // `down` and `up` already at SkinShading strength.
-static void Scales(const SkinTone &t, double down, double up, double *sDown, double *sUp) {
-    const double sDown0 = Max(Min(1.0, (t.L - SkinFloor) / Max(down, 1e-6)), 0.0);
+// `floor` and `give`: SkinFloor and SkinGive, or the shadows' SkinShadowFloor and SkinFeatureGive.
+static void Scales(const SkinTone &t, double down, double up, double *sDown, double *sUp,
+                   double floor = SkinFloor, double give = SkinGive) {
+    const double sDown0 = Max(Min(1.0, (t.L - floor) / Max(down, 1e-6)), 0.0);
     const double sUp0 = Max(Min(1.0, (SkinCeil - t.L) / Max(up, 1e-6)), 0.0);
-    const double moreUp = Min(1 + SkinGive * (1 - sDown0), (SkinCeil - t.L) / Max(up, 1e-6));
-    const double moreDown = Min(1 + SkinGive * (1 - sUp0), (t.L - SkinFloor) / Max(down, 1e-6));
+    const double moreUp = Min(1 + give * (1 - sDown0), (SkinCeil - t.L) / Max(up, 1e-6));
+    const double moreDown = Min(1 + give * (1 - sUp0), (t.L - floor) / Max(down, 1e-6));
     *sDown = sUp0 < 1 ? moreDown : sDown0;
     *sUp = sDown0 < 1 ? moreUp : sUp0;
 }
@@ -1058,6 +1060,17 @@ static double ToneLight(const SkinTone &t, double raw, double upRaw, double sDow
     if (light > t.L && t.litCap > 0)    // LIT_CAP: Ebony's lit rise softly capped (the owner, 2026-12-04)
         light = t.L + t.litCap * tanh((light - t.L) / t.litCap);
     return light;
+}
+
+// shadow_light (the owner, 2026-12-07: "make sure the facial features are apparent. The mouths and eyes
+// disappear."): skin `raw` (below 0) under the middle keeps the art's whole shading (SkinShadowShading) down to
+// SkinShadowFloor, a tone with less room scaled into it, a light tone the ceiling stops SkinFeatureGive deeper.
+// `downRaw`, `upRaw`: the person's reach below and above the middle.
+static double ShadowLight(const SkinTone &t, double raw, double downRaw, double upRaw) {
+    double sDown, sUp;
+    Scales(t, downRaw * SkinShadowShading, upRaw * SkinShading + SkinSheenMax, &sDown, &sUp, SkinShadowFloor,
+           SkinFeatureGive);
+    return Min(Max(t.L + raw * SkinShadowShading * sDown, SkinShadowFloor), SkinCeil);
 }
 
 // middle (the owner, 2026-12-06: a face must come out the same tone as the body): the lightness, from lo to hi, at
@@ -1084,15 +1097,16 @@ static double Middle(const SkinTone &t, double lo, double hi, unsigned frames) {
 // shade: every colour of the person in tone t, their middle skin `mid`, its reach `down` and `up`; a tinted tone's
 // shadows take the tint's chroma and hue (SHADOW_TINT: Porcelain's pink shadows, the owner, 2026-12-04).
 static void ShadeColours(const SkinTone &t, double mid, double down, double up) {
-    const double upRaw = up;
+    const double downRaw = down, upRaw = up;
     down *= SkinShading;
     up *= SkinShading;
     double sDown, sUp;
     Scales(t, down, up, &sDown, &sUp);
     for (unsigned k = 0; k < ColourCount; ++k) {
         Colour &c = Colours[ColourOrder[k]];
-        double lit;
-        const double light = ToneLight(t, c.light - mid, upRaw, sDown, sUp, &lit);
+        double lit = 0;
+        const double raw = c.light - mid;   // below the middle: shadow_light; the middle and lit side: as before
+        const double light = raw < 0 ? ShadowLight(t, raw, downRaw, upRaw) : ToneLight(t, raw, upRaw, sDown, sUp, &lit);
         const double offset = (c.light - mid) * SkinShading;
         const double depth = Min(Max(-offset / Max(down, 1e-6), 0.0), 1.0);
         SkinTone u = t;                     // SHADOW_TINT: the shadows blend toward the tint's chroma and hue
@@ -1103,7 +1117,7 @@ static void ShadeColours(const SkinTone &t, double mid, double down, double up) 
             u.sinHue = sin(h);
         }
         c.value = ToRgb(light, u.chroma * (1 + SkinShadowChroma * depth) * (1 + SkinSheenChroma * lit), u,
-                        SkinChromaFloor * u.chroma, t.L);
+                        SkinChromaFloor * u.chroma * Min(1.0, light / t.L), t.L);
     }
 }
 
