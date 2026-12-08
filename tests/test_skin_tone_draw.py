@@ -426,6 +426,11 @@ def test_vf1_skin_art_is_the_virtual_villagers_patchers_own_recolour(vanilla_dir
                 skin = mine.Band(band.tobytes(), list(weights), {i: s for i, s in weights.items() if s < 255},
                                  band.shape[1], cw)
                 (_pixels, lo, hi, counted, frames), = skin.cells
+                # a small mouth drawn inside the mask is pulled out of it (lip_pixels, LIP_PULL): a lip, not skin
+                pulled = {i for _p, piece, _r, _c in mine.Band(band.tobytes(), list(weights),
+                                                               {i: s for i, s in weights.items() if s < 255},
+                                                               band.shape[1], cw, lips=name in mine.LIP_SHEETS).mouths
+                          for i, _rgb in piece if i in weights}
                 solid = [i for i, s in weights.items() if s >= 128] or list(weights)
                 ordered = sorted(vv.lightness(*px[i][:3]) for i in solid)
                 assert (lo, hi) == (vv._percentile(ordered, 2), vv._percentile(ordered, 98))      # VV's reach
@@ -434,6 +439,8 @@ def test_vf1_skin_art_is_the_virtual_villagers_patchers_own_recolour(vanilla_dir
                     assert lo <= mid <= hi
                     got = rows[tone][:, x0:x0 + pw].reshape(-1, 4)
                     for i, part in weights.items():
+                        if i in pulled:
+                            continue
                         want = vv.shade(vv.lightness(*px[i][:3]) - mid, vvt.TONE_TABLE[tone - 1], mid - lo, hi - mid)
                         if part < 255:
                             want = tuple(int(round((t * part + o * (255 - part)) / 255))

@@ -1122,7 +1122,7 @@ static void ShadeColours(const SkinTone &t, double mid, double down, double up) 
     }
 }
 
-// ---------------------------------------------------------------- the lips (vf1_skin_art.py lip_pixels / lip_colour)
+// ---------------------------------------------------------------- the lips (vf1_skin_art.py lip_pixels / lip_piece)
 // The owner, 2026-12-08: "Make sure the lips in porcelain are visible like the base skin tone!!! Across all skin
 // tones!!!" -- the Virtual Villagers patcher's rule, number for number.
 static const double DegToRad = 3.14159265358979323846 / 180.0, RadToDeg = 180.0 / 3.14159265358979323846;
@@ -1147,41 +1147,6 @@ static void Oklab(unsigned rgb, double lab[3], double *hue, double *chroma) {
 
 static double Distance(const double a[3], const double b[3]) {
     return sqrt((a[0] - b[0]) * (a[0] - b[0]) + (a[1] - b[1]) * (a[1] - b[1]) + (a[2] - b[2]) * (a[2] - b[2]));
-}
-
-// lip_colour: the lip's own hue and chroma at the lightness skin that far below the middle takes (`centre`), unless
-// that does not stand off the toned cheek (`toned`) as far as the lip stands off the art's (`cheek`): then the first
-// of lip_steps that does, or the one that gets farthest.
-static unsigned LipColour(const SkinTone &t, unsigned rgb, double centre, const double cheek[3], const double toned[3],
-                          double down, double up, double sDown, double sUp) {
-    double lab[3], hue, c;
-    Oklab(rgb, lab, &hue, &c);
-    const unsigned s = ShadeOne(t, lab[0] - centre, down, up, sDown, sUp);
-    const double shaded = Lightness(s & 0xFF, (s >> 8) & 0xFF, (s >> 16) & 0xFF);
-    const double target = Distance(lab, cheek);
-    const double top = Min(toned[0] + fabs(lab[0] - cheek[0]), SkinCeil);
-    double steps[3 * 16 + 1];
-    unsigned n = 0;
-    if (shaded > SkinShadowFloor)
-        for (unsigned k = 0; k <= SkinLipSteps; ++k) steps[n++] = shaded + (SkinShadowFloor - shaded) * k / SkinLipSteps;
-    else
-        steps[n++] = shaded;
-    if (top > shaded)
-        for (unsigned k = 1; k <= 2 * SkinLipSteps; ++k) steps[n++] = shaded + (top - shaded) * k / (2 * SkinLipSteps);
-    SkinTone u = t;
-    u.cosHue = cos(hue * DegToRad);
-    u.sinHue = sin(hue * DegToRad);
-    unsigned best = 0;
-    double bestD = -1.0;
-    for (unsigned k = 0; k < n; ++k) {
-        const unsigned made = ToRgb(steps[k], c, u, 0.0, steps[k]);
-        double got[3], h2, c2;
-        Oklab(made, got, &h2, &c2);
-        const double d = Distance(got, toned);
-        if (d >= target - 1e-3) return made;
-        if (d > bestD) { best = made; bestD = d; }
-    }
-    return best;
 }
 
 static void SortDoubles(double *v, unsigned n) {      // a heap sort, smallest first
@@ -1211,9 +1176,399 @@ static double Median(double *v, unsigned n) {
     return n % 2 ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2;
 }
 
-enum { LIP_CELL_MOST = 128 * 128 };              // the largest cell the lips are looked for in (a big head: 99 x 94)
-static unsigned char LipMark[LIP_CELL_MOST];     // 1: skin, 2: wholly or mostly skin, 4: a lip, 8: the cheek
+// sum(): Python's float sum, compensated (Neumaier), so a mean here is the same number as Python's.
+struct Sum {
+    double total, c;
+    Sum() : total(0), c(0) {}
+    void Add(double x) {
+        const double t = total + x;
+        if (fabs(total) >= fabs(x)) c += (total - t) + x; else c += (x - t) + total;
+        total = t;
+    }
+    double Value() const { return c != 0 && c - c == 0 ? total + c : total; }
+};
+
+// lip_steps: the lightnesses a piece of lips tries, in order. On a light tone (the toned cheek at least
+// SkinLipLightFirst): its shaded one, then darker in SkinLipSteps down to SkinShadowFloor, then lighter in 2 x
+// SkinLipSteps up to `top`. On a darker tone a lighter red first -- from its shaded one, but at least the art's gap
+// (and SkinLipLift) over the toned cheek, up to `top` -- and only then darker. Returns how many.
+enum { LIP_STEPS_MOST = 64 };
+static unsigned LipSteps(double shaded, double top, double cheekL, double gap, double *steps) {
+    unsigned n = 0, d = 0;
+    double darker[LIP_STEPS_MOST];
+    if (shaded > SkinShadowFloor)
+        for (int k = 0; k <= SkinLipSteps; ++k) darker[d++] = shaded + (SkinShadowFloor - shaded) * k / SkinLipSteps;
+    else
+        darker[d++] = shaded;
+    if (cheekL >= SkinLipLightFirst) {
+        for (unsigned k = 0; k < d; ++k) steps[n++] = darker[k];
+        if (top > shaded)
+            for (int k = 1; k <= 2 * SkinLipSteps; ++k) steps[n++] = shaded + (top - shaded) * k / (2 * SkinLipSteps);
+        return n;
+    }
+    const double start = Min(Max(shaded, cheekL + Max(SkinLipLift, gap)), top);
+    for (int k = 0; k <= 2 * SkinLipSteps; ++k) steps[n++] = start + (top - start) * k / (2 * SkinLipSteps);
+    for (unsigned k = 0; k < d; ++k) steps[n++] = darker[k];
+    return n;
+}
+
+// lip_piece: the colours of one piece of lips (8-connected; `rgb` its `n` art colours, in sheet order), as one: its
+// middle pixel (the median lightness) walks LipSteps from its own shaded lightness (`centre`: the person's middle
+// skin); at each step every pixel keeps its own hue and chroma and its own lightness offset from the middle one on the
+// art, and the first step at which the piece's mean OKLab distance from the toned cheek (`toned`) reaches the art's
+// from its cheek (`cheek`) and SkinLipMargin more wins (else the farthest). Writes `made`.
+enum { LIP_PIECE_MOST = 4096 };
+static double PieceLab[LIP_PIECE_MOST][3], PieceHue[LIP_PIECE_MOST], PieceChroma[LIP_PIECE_MOST], PieceSorted[LIP_PIECE_MOST];
+static unsigned PieceTry[LIP_PIECE_MOST];
+static void LipPiece(const SkinTone &t, const unsigned *rgb, unsigned n, double centre, const double cheek[3],
+                     const double toned[3], double down, double up, unsigned *made) {
+    double minL = 0;
+    Sum art;
+    for (unsigned k = 0; k < n; ++k) {
+        Oklab(rgb[k], PieceLab[k], &PieceHue[k], &PieceChroma[k]);
+        PieceSorted[k] = PieceLab[k][0];
+        if (!k || PieceLab[k][0] < minL) minL = PieceLab[k][0];
+        art.Add(Distance(PieceLab[k], cheek));
+    }
+    SortDoubles(PieceSorted, n);
+    const double refL = PieceSorted[n / 2];
+    const double target = art.Value() / n, gap = fabs(refL - cheek[0]), want = target * (1 + SkinLipMargin);
+    double sDown, sUp;
+    Scales(t, down * SkinShading, up * SkinShading, &sDown, &sUp);
+    const unsigned s = ShadeOne(t, refL - centre, down, up, sDown, sUp);
+    const double shaded = Lightness(s & 0xFF, (s >> 8) & 0xFF, (s >> 16) & 0xFF);
+    const double top = Min(toned[0] + Max(gap, want) + refL - minL, SkinCeil);
+    double steps[LIP_STEPS_MOST];
+    const unsigned count = LipSteps(shaded, top, toned[0], gap, steps);
+    double bestD = -1.0;
+    for (unsigned k = 0; k < count; ++k) {
+        Sum got;
+        for (unsigned j = 0; j < n; ++j) {
+            const double L = Min(Max(steps[k] + PieceLab[j][0] - refL, 0.0), SkinCeil);
+            SkinTone u = t;
+            u.cosHue = cos(PieceHue[j] * DegToRad);
+            u.sinHue = sin(PieceHue[j] * DegToRad);
+            PieceTry[j] = ToRgb(L, PieceChroma[j], u, 0.0, L);
+            double lab[3], h2, c2;
+            Oklab(PieceTry[j], lab, &h2, &c2);
+            got.Add(Distance(lab, toned));
+        }
+        const double d = got.Value() / n;
+        if (d >= want) {
+            for (unsigned j = 0; j < n; ++j) made[j] = PieceTry[j];
+            return;
+        }
+        if (d > bestD) {
+            bestD = d;
+            for (unsigned j = 0; j < n; ++j) made[j] = PieceTry[j];
+        }
+    }
+}
+
+enum { LIP_CELL_MOST = 128 * 128, LIP_SIDE_MOST = 256 };              // the largest cell the lips are looked for in (a big head: 99 x 94)
+// each pixel of the cell: its art colour, OKLab lightness, OKLCh chroma and hue, and what it is (LIP_*)
+enum { LIP_SKIN = 1, LIP_OPAQUE = 2, LIP_INSIDE = 4, LIP_EDGE = 8, LIP_EYE = 16, LIP_TALL = 32, LIP_FOUND = 64,
+       LIP_PULLED = 128 };
+static unsigned char LipMark[LIP_CELL_MOST];
+static unsigned LipRgb[LIP_CELL_MOST];
+static double LipL[LIP_CELL_MOST], LipC[LIP_CELL_MOST], LipHue[LIP_CELL_MOST];
+static int LipLabel[LIP_CELL_MOST], LipStack[LIP_CELL_MOST], LipSeen[LIP_CELL_MOST], LipSeenStamp;
 static double LipValues[6][LIP_CELL_MOST];
+static unsigned LipPieceRgb[LIP_PIECE_MOST], LipPieceAt[LIP_PIECE_MOST], LipPieceMade[LIP_PIECE_MOST];
+
+static int LipW, LipHt;                           // the cell being looked at: its width and height
+static bool LipRed(int i) {
+    return (LipMark[i] & LIP_OPAQUE) && LipC[i] >= SkinLipChroma && (LipHue[i] >= SkinLipHueFrom || LipHue[i] <= SkinLipHueTo);
+}
+static bool LipWarm(int i) { return LipHue[i] > SkinLipWarm && LipHue[i] < SkinLipHueFrom; }
+
+// pieces: the pixels with all of `bits` (any of them when `any`) split into 8-connected pieces, numbered from 0 in the
+// order of their first pixel (vf1_skin_art.py pieces): LipLabel, -1 for the rest. Returns how many.
+static int LipPieces(unsigned bits, bool any) {
+    const int w = LipW, h = LipHt, n = w * h;
+    for (int i = 0; i < n; ++i) LipLabel[i] = -1;
+    int count = 0;
+    for (int start = 0; start < n; ++start) {
+        const unsigned m = LipMark[start] & bits;
+        if (LipLabel[start] >= 0 || !(any ? m != 0 : m == bits)) continue;
+        int top = 0;
+        LipLabel[start] = count;
+        LipStack[top++] = start;
+        while (top) {
+            const int i = LipStack[--top], y = i / w, x = i % w;
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx) {
+                    if ((!dy && !dx) || y + dy < 0 || y + dy >= h || x + dx < 0 || x + dx >= w) continue;
+                    const int j = i + dy * w + dx;
+                    const unsigned mj = LipMark[j] & bits;
+                    if (LipLabel[j] < 0 && (any ? mj != 0 : mj == bits)) {
+                        LipLabel[j] = count;
+                        LipStack[top++] = j;
+                    }
+                }
+        }
+        ++count;
+    }
+    return count;
+}
+
+// the head's skin within two pixels of pixel i (in the cell): is i darker or more colorful (both: and) than its median?
+static bool LipStandsOff(int i, bool both) {
+    const int w = LipW, h = LipHt, y = i / w, x = i % w;
+    unsigned n = 0;
+    for (int dy = -2; dy <= 2; ++dy)
+        for (int dx = -2; dx <= 2; ++dx) {
+            if ((!dy && !dx) || y + dy < 0 || y + dy >= h || x + dx < 0 || x + dx >= w) continue;
+            const int j = i + dy * w + dx;
+            if (!(LipMark[j] & LIP_SKIN)) continue;
+            LipValues[0][n] = LipL[j];
+            LipValues[1][n] = LipC[j];
+            ++n;
+        }
+    if (!n) return false;
+    const bool dark = LipL[i] <= Median(LipValues[0], n) - SkinLipStandL;
+    const bool rich = LipC[i] >= Median(LipValues[1], n) + SkinLipStandC;
+    return both ? dark && rich : dark || rich;
+}
+
+static int LipLowest[LIP_SIDE_MOST], LipRowMin[LIP_SIDE_MOST], LipRowMax[LIP_SIDE_MOST];
+
+static bool LipEyeWhite(int y, int x) {
+    if (y < 0 || y >= LipHt || x < 0 || x >= LipW) return false;
+    const int j = y * LipW + x;
+    return !(LipMark[j] & LIP_SKIN) && (LipMark[j] & LIP_OPAQUE) && LipLowest[x] > y && LipL[j] >= SkinLipEyeL
+        && LipC[j] < SkinLipEyeC;
+}
+
+// lip_pixels (vf1_skin_art.py, the Virtual Villagers patcher's, number for number): the lips of the cell, LIP_FOUND.
+// `headSize`: its skin pixels.
+static void LipFind(int top, int bottom, unsigned headSize) {
+    const int w = LipW, h = LipHt, n = w * h;
+    // inside the face (skin left and right in the row) or on its edge, over the chin, red to pink and colorful; a
+    // warm one only where it stands off its cheek
+    for (int y = top; y <= bottom; ++y) {
+        if (LipRowMin[y] < 0) continue;
+        const int lo = LipRowMin[y], hi = LipRowMax[y];
+        for (int x = lo - SkinLipEdge < 0 ? 0 : lo - SkinLipEdge; x < w && x <= hi + SkinLipEdge; ++x) {
+            const int i = y * w + x;
+            if ((LipMark[i] & LIP_SKIN) || !(LipMark[i] & LIP_OPAQUE) || LipLowest[x] <= y || !LipRed(i)) continue;
+            if (LipWarm(i) && (LipC[i] < SkinLipWarmC || !LipStandsOff(i, false))) continue;
+            LipMark[i] |= lo < x && x < hi ? LIP_INSIDE : LIP_EDGE;
+        }
+    }
+    // the eyes: unmarked whites inside the face; a tall one (SkinLipEyeTall rows or more) is an eye's white
+    int widest = 0, tallCount = 0;
+    for (int y = top; y <= bottom; ++y) {
+        if (LipRowMin[y] < 0) continue;
+        if (LipRowMax[y] - LipRowMin[y] + 1 > widest) widest = LipRowMax[y] - LipRowMin[y] + 1;
+        for (int x = LipRowMin[y] + 1; x < LipRowMax[y]; ++x)
+            if (LipEyeWhite(y, x)) LipMark[y * w + x] |= LIP_EYE;
+    }
+    enum { TALL_MOST = 64 };
+    int tall[TALL_MOST][4];                                     // top, bottom, left, right
+    const int eyePieces = LipPieces(LIP_EYE, false);
+    for (int k = 0; k < eyePieces && tallCount < TALL_MOST; ++k) {
+        int t0 = h, t1 = -1, a0 = w, a1 = -1;
+        for (int i = 0; i < n; ++i)
+            if (LipLabel[i] == k) {
+                const int y = i / w, x = i % w;
+                if (y < t0) t0 = y;
+                if (y > t1) t1 = y;
+                if (x < a0) a0 = x;
+                if (x > a1) a1 = x;
+            }
+        if (t1 - t0 + 1 >= SkinLipEyeTall) {
+            tall[tallCount][0] = t0; tall[tallCount][1] = t1; tall[tallCount][2] = a0; tall[tallCount][3] = a1;
+            ++tallCount;
+        }
+    }
+    for (int i = 0; i < n; ++i) {
+        if (!(LipMark[i] & LIP_EYE)) continue;
+        for (int k = 0; k < tallCount; ++k)
+            if (tall[k][0] <= i / w && i / w <= tall[k][1] && tall[k][2] <= i % w && i % w <= tall[k][3]) {
+                LipMark[i] |= LIP_TALL;
+                break;
+            }
+    }
+    const double reach = SkinLipReach * widest;
+    // each pool, inside then edge: its pieces that are lips
+    for (int pass = 0; pass < 2; ++pass) {
+        const unsigned pool = pass ? LIP_EDGE : LIP_INSIDE;
+        const int count = LipPieces(pool, false);
+        if (!count) continue;
+        static int pieceLow[LIP_CELL_MOST];
+        int lowestPiece = -1;
+        for (int k = 0; k < count; ++k) pieceLow[k] = -1;
+        for (int i = 0; i < n; ++i)
+            if (LipLabel[i] >= 0 && i / w > pieceLow[LipLabel[i]]) pieceLow[LipLabel[i]] = i / w;
+        for (int k = 0; k < count; ++k) if (pieceLow[k] > lowestPiece) lowestPiece = pieceLow[k];
+        static unsigned char take[LIP_CELL_MOST];               // 1: low in the face, 2: high (a face looking up)
+        bool any = false;
+        for (int k = 0; k < count; ++k) {
+            take[k] = 0;
+            const int low = pieceLow[k];
+            // a brow over an eye: an unmarked white within SkinLipEyeRows rows below
+            bool skip = false;
+            for (int i = 0; i < n && !skip; ++i) {
+                if (LipLabel[i] != k) continue;
+                for (int r = 1; r <= SkinLipEyeRows && !skip; ++r)
+                    for (int d = -1; d <= 1 && !skip; ++d) skip = LipEyeWhite(i / w + r, i % w + d);
+            }
+            // alone: a mouth is a small red piece; one running on into a wide red (hair) is not
+            if (!skip) {
+                ++LipSeenStamp;
+                int stackTop = 0;
+                double seen = 0;
+                for (int i = 0; i < n; ++i)
+                    if (LipLabel[i] == k) { LipSeen[i] = LipSeenStamp; LipStack[stackTop++] = i; ++seen; }
+                const double most = SkinLipShare * headSize;
+                while (stackTop && !skip) {
+                    const int i = LipStack[--stackTop], y = i / w, x = i % w;
+                    for (int dy = -1; dy <= 1 && !skip; ++dy)
+                        for (int dx = -1; dx <= 1 && !skip; ++dx) {
+                            if ((!dy && !dx) || y + dy < 0 || y + dy >= h || x + dx < 0 || x + dx >= w) continue;
+                            const int j = i + dy * w + dx;
+                            if (LipSeen[j] == LipSeenStamp || (LipMark[j] & LIP_SKIN) || !LipRed(j)) continue;
+                            LipSeen[j] = LipSeenStamp;
+                            LipStack[stackTop++] = j;
+                            if (++seen > most) skip = true;
+                        }
+                }
+            }
+            // by an eye: its outline, a glasses rim under it, above its top, or far out past the eyes
+            if (!skip && tallCount) {
+                int ea = w, eb = -1, eTop = h;
+                for (int e = 0; e < tallCount; ++e) {
+                    if (tall[e][2] < ea) ea = tall[e][2];
+                    if (tall[e][3] > eb) eb = tall[e][3];
+                    if (tall[e][0] < eTop) eTop = tall[e][0];
+                }
+                bool within = false;
+                for (int i = 0; i < n && !skip; ++i) {
+                    if (LipLabel[i] != k) continue;
+                    const int y = i / w, x = i % w;
+                    for (int e = 0; e < tallCount && !skip; ++e)
+                        if (low <= tall[e][1] && tall[e][2] - SkinLipEdge <= x && x <= tall[e][3] + SkinLipEdge) skip = true;
+                    for (int r = 1; r <= SkinLipEyeGap && !skip; ++r)
+                        for (int d = -1; d <= 1 && !skip; ++d)
+                            if (y - r >= 0 && x + d >= 0 && x + d < w && (LipMark[(y - r) * w + x + d] & LIP_TALL))
+                                skip = true;
+                    if (ea - reach <= x && x <= eb + reach) within = true;
+                }
+                if (!skip && (low <= eTop || !within)) skip = true;
+            }
+            if (skip) continue;
+            if (!pass && low >= top + SkinLipLow * (bottom - top)) take[k] = 1;
+            else if ((!pass || low == lowestPiece) && low >= top + SkinLipHigh * (bottom - top)) take[k] = 2;
+            any = any || take[k];
+        }
+        if (!any) continue;
+        for (int i = 0; i < n; ++i)
+            if (LipLabel[i] >= 0 && take[LipLabel[i]]) LipMark[i] |= LIP_FOUND;
+        // and the mouth's corner where it runs on past the face's edge
+        const int joined = LipPieces(LIP_INSIDE | LIP_EDGE, true);
+        static unsigned char touches[LIP_CELL_MOST];
+        for (int q = 0; q < joined; ++q) touches[q] = 0;
+        for (int i = 0; i < n; ++i)
+            if (LipLabel[i] >= 0 && (LipMark[i] & LIP_FOUND)) touches[LipLabel[i]] = 1;
+        for (int i = 0; i < n; ++i)
+            if (LipLabel[i] >= 0 && touches[LipLabel[i]] && (LipMark[i] & LIP_EDGE)) LipMark[i] |= LIP_FOUND;
+        // one mouth: where the lips found lie in groups more than SkinLipNear apart (an eye's outline, a collar),
+        // the group with the most pixels (then the lowest, then the first) is the mouth
+        int found = 0;
+        for (int i = 0; i < n; ++i)
+            if (LipMark[i] & LIP_FOUND) { LipStack[found] = i; LipLabel[found++] = -1; }
+        int groupCount = 0, best = -1, bestSize = 0, bestLow = 0;
+        for (int g = 0; g < found; ++g) {
+            if (LipLabel[g] >= 0) continue;
+            LipLabel[g] = groupCount;
+            int size = 0, low = -1;
+            static int todo[LIP_CELL_MOST];
+            int top2 = 0;
+            todo[top2++] = g;
+            while (top2) {
+                const int a = todo[--top2], ay = LipStack[a] / w, ax = LipStack[a] % w;
+                ++size;
+                if (ay > low) low = ay;
+                for (int b = 0; b < found; ++b) {
+                    if (LipLabel[b] >= 0) continue;
+                    const int by = LipStack[b] / w, bx = LipStack[b] % w;
+                    if (by - ay <= SkinLipNear && ay - by <= SkinLipNear && bx - ax <= SkinLipNear && ax - bx <= SkinLipNear) {
+                        LipLabel[b] = groupCount;
+                        todo[top2++] = b;
+                    }
+                }
+            }
+            // groups come in the order of their first pixel: a later one wins only when bigger, or as big and lower
+            if (best < 0 || size > bestSize || (size == bestSize && low > bestLow)) {
+                best = groupCount;
+                bestSize = size;
+                bestLow = low;
+            }
+            ++groupCount;
+        }
+        for (int g = 0; g < found; ++g)
+            if (LipLabel[g] != best) LipMark[LipStack[g]] &= (unsigned char)~LIP_FOUND;
+        break;
+    }
+    // a small mouth drawn inside the mask: below the eyes, between their outer whites, in the lower face
+    int ey1 = -1, ea = w, eb = -1;
+    for (int i = 0; i < n; ++i)
+        if (LipMark[i] & LIP_EYE) {
+            if (i / w > ey1) ey1 = i / w;
+            if (i % w < ea) ea = i % w;
+            if (i % w > eb) eb = i % w;
+        }
+    if (ey1 < 0) return;
+    bool found = false;
+    for (int i = 0; i < n; ++i) {
+        found = found || (LipMark[i] & LIP_FOUND);
+        const int y = i / w, x = i % w;
+        if ((LipMark[i] & LIP_SKIN) && ey1 < y && ea <= x && x <= eb && LipLowest[x] > y
+                && y >= top + SkinLipLow * (bottom - top) && LipRed(i) && !LipWarm(i) && LipStandsOff(i, true))
+            LipMark[i] |= LIP_PULLED;
+    }
+    const int count = LipPieces(LIP_PULLED, false);
+    static int size[LIP_CELL_MOST];
+    static unsigned char join[LIP_CELL_MOST];
+    for (int k = 0; k < count; ++k) { size[k] = 0; join[k] = 0; }
+    for (int i = 0; i < n; ++i) {
+        if (LipLabel[i] < 0) continue;
+        ++size[LipLabel[i]];
+        const int y = i / w, x = i % w;
+        for (int dy = -1; dy <= 1; ++dy)
+            for (int dx = -1; dx <= 1; ++dx)
+                if ((dy || dx) && y + dy >= 0 && y + dy < h && x + dx >= 0 && x + dx < w
+                        && (LipMark[i + dy * w + dx] & LIP_FOUND))
+                    join[LipLabel[i]] = 1;
+    }
+    int pick = -1;
+    if (!found) {               // the one nearest the eyes' middle, the lowest of those (the first of equals)
+        const double mid = (ea + eb) / 2.0;
+        double bestNear = 0;
+        int bestLow = 0;
+        for (int k = 0; k < count; ++k) {
+            if (size[k] > SkinLipPull) continue;
+            double nearest = -1;
+            int low = -1;
+            for (int i = 0; i < n; ++i)
+                if (LipLabel[i] == k) {
+                    const double d = fabs(i % w - mid);
+                    if (nearest < 0 || d < nearest) nearest = d;
+                    if (i / w > low) low = i / w;
+                }
+            if (pick < 0 || nearest < bestNear || (nearest == bestNear && -low < -bestLow)) {
+                pick = k;
+                bestNear = nearest;
+                bestLow = low;
+            }
+        }
+    }
+    for (int i = 0; i < n; ++i) {
+        const int k = LipLabel[i];
+        if (k >= 0 && size[k] <= SkinLipPull && (found ? join[k] != 0 : k == pick)) LipMark[i] |= LIP_FOUND;
+    }
+}
 
 // ---------------------------------------------------------------- the recoloured rows
 struct Row { SdlSurface *surface; unsigned short sheet, row; unsigned char tone; unsigned used; };
@@ -1262,94 +1617,84 @@ static int PersonWidth(int i, int width) {
     return CellWidth(i, width) ? width / SkinColumns[i].people : 0;
 }
 
-// The lips of one cell (columns cx0..cx1 of row `row`; vf1_skin_art.py Band's mouths and toned()): lip_pixels --
-// unmarked, opaque, red to pink, colorful, below SkinLipLow of the head's height, with skin left and right in their
-// row and below in their column -- in a head of at least SkinHeadMin wholly or mostly skin pixels (every skin pixel
-// when the person has none); the cheek round them (the skin within SkinLipReach) on the art and toned; each lip in
-// lip_colour. `inRow` / `outRow`: the row's first line in the game's picture and in the copy, the copy's skin already
-// toned (`inPitch`, `outPitch`: bytes a line).
-enum { LIP_SIDE = 256 };
+// The lips of one cell (columns cx0..cx1 of row `row`; vf1_skin_art.py Band's mouths and toned()): lip_pixels in a
+// head of at least SkinHeadMin wholly or mostly skin pixels (every skin pixel when the person has none), each piece
+// of them in lip_piece with the cheek round it (the skin within SkinLipRing, not the lips) on the art and toned.
+// `inRow` / `outRow`: the row's first line in the game's picture and in the copy, the copy's skin already toned
+// (`inPitch`, `outPitch`: bytes a line).
 static void Lips(const Sheet &s, const SdlFormat *f, const unsigned char *inRow, int inPitch, unsigned char *outRow,
                  int outPitch, int row, int cellHeight, int cx0, int cx1, bool anySolid, const SkinTone &t, double mid,
                  double lo, double hi) {
     const unsigned rs = Shift(f->r), gs = Shift(f->g), bs = Shift(f->b), as = Shift(f->a);
     const unsigned keep = ~(f->r | f->g | f->b);
     const int w = cx1 - cx0, h = cellHeight;
-    if (w <= 0 || w > LIP_SIDE || h > LIP_SIDE || w * h > LIP_CELL_MOST) return;
-    int rowMin[LIP_SIDE], rowMax[LIP_SIDE], lowest[LIP_SIDE];
-    for (int k = 0; k < LIP_SIDE; ++k) { rowMin[k] = -1; rowMax[k] = -1; lowest[k] = -1; }
-    unsigned solid = 0;
+    if (w <= 0 || w > LIP_SIDE_MOST || h > LIP_SIDE_MOST || w * h > LIP_CELL_MOST) return;
+    LipW = w;
+    LipHt = h;
+    for (int k = 0; k < LIP_SIDE_MOST; ++k) { LipRowMin[k] = -1; LipRowMax[k] = -1; LipLowest[k] = -1; }
+    unsigned solid = 0, headSize = 0;
     int top = -1, bottom = -1;
     for (int y = 0; y < h; ++y) {
         const int sy = row * cellHeight + y;
         const unsigned *in = (const unsigned *)(inRow + y * inPitch);
         const unsigned char *skin = s.skin + (unsigned)sy * s.stride;
         for (int x = cx0; x < cx1; ++x) {
-            const unsigned part = Share(MaskValue(s, skin, x), f->a ? (in[x] >> as) & 0xFF : 255u);
-            LipMark[y * w + x - cx0] = part ? 1 : 0;
+            const int i = y * w + x - cx0;
+            const unsigned p = in[x], alpha = f->a ? (p >> as) & 0xFF : 255u;
+            const unsigned part = Share(MaskValue(s, skin, x), alpha);
+            LipRgb[i] = ((p >> rs) & 0xFF) | ((p >> gs) & 0xFF) << 8 | ((p >> bs) & 0xFF) << 16;
+            double lab[3];
+            Oklab(LipRgb[i], lab, &LipHue[i], &LipC[i]);
+            LipL[i] = lab[0];
+            LipMark[i] = (unsigned char)((part ? LIP_SKIN : 0) | (alpha ? LIP_OPAQUE : 0));
             if (!part) continue;
+            ++headSize;
             if (!anySolid || part >= SkinSolidShare) ++solid;
-            if (rowMin[y] < 0) rowMin[y] = x - cx0;
-            rowMax[y] = x - cx0;
-            lowest[x - cx0] = y;
+            if (LipRowMin[y] < 0) LipRowMin[y] = x - cx0;
+            LipRowMax[y] = x - cx0;
+            LipLowest[x - cx0] = y;
             if (top < 0) top = y;
             bottom = y;
         }
     }
     if (top < 0 || solid < SkinHeadMin) return;
-    unsigned lips = 0;
-    for (int y = top; y <= bottom; ++y) {
-        if (rowMin[y] < 0 || (double)y < top + SkinLipLow * (bottom - top)) continue;
-        const unsigned *in = (const unsigned *)(inRow + y * inPitch);
-        for (int x = rowMin[y] + 1; x < rowMax[y]; ++x) {
-            const unsigned p = in[cx0 + x];
-            if (LipMark[y * w + x] || (f->a && !((p >> as) & 0xFF)) || lowest[x] <= y) continue;
-            double lab[3], hue, c;
-            Oklab(((p >> rs) & 0xFF) | ((p >> gs) & 0xFF) << 8 | ((p >> bs) & 0xFF) << 16, lab, &hue, &c);
-            if (c >= SkinLipChroma && (hue >= SkinLipHueFrom || hue <= SkinLipHueTo)) { LipMark[y * w + x] = 4; ++lips; }
+    LipFind(top, bottom, headSize);
+    const int count = LipPieces(LIP_FOUND, false);
+    for (int k = 0; k < count; ++k) {
+        unsigned np = 0, nr = 0;
+        for (int i = 0; i < w * h && np < LIP_PIECE_MOST; ++i)
+            if (LipLabel[i] == k) { LipPieceAt[np] = i; LipPieceRgb[np++] = LipRgb[i]; }
+        // the cheek round the piece: the skin within SkinLipRing of it, not the lips
+        ++LipSeenStamp;
+        for (unsigned m = 0; m < np; ++m) {
+            const int y = LipPieceAt[m] / w, x = LipPieceAt[m] % w;
+            for (int yy = y - SkinLipRing; yy <= y + SkinLipRing; ++yy)
+                for (int xx = x - SkinLipRing; xx <= x + SkinLipRing; ++xx) {
+                    if (yy < 0 || yy >= h || xx < 0 || xx >= w) continue;
+                    const int j = yy * w + xx;
+                    if (!(LipMark[j] & LIP_SKIN) || (LipMark[j] & LIP_FOUND) || LipSeen[j] == LipSeenStamp) continue;
+                    LipSeen[j] = LipSeenStamp;
+                    const unsigned b = ((const unsigned *)(outRow + yy * outPitch))[cx0 + xx];
+                    double lab[3], hue, c;
+                    Oklab(LipRgb[j], lab, &hue, &c);
+                    for (int q = 0; q < 3; ++q) LipValues[q][nr] = lab[q];
+                    Oklab(((b >> rs) & 0xFF) | ((b >> gs) & 0xFF) << 8 | ((b >> bs) & 0xFF) << 16, lab, &hue, &c);
+                    for (int q = 0; q < 3; ++q) LipValues[3 + q][nr] = lab[q];
+                    ++nr;
+                }
         }
-    }
-    if (!lips) return;
-    const int reach = (int)SkinLipReach;
-    for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            if (LipMark[y * w + x] != 4) continue;
-            for (int yy = y - reach < 0 ? 0 : y - reach; yy < h && yy <= y + reach; ++yy)
-                for (int xx = x - reach < 0 ? 0 : x - reach; xx < w && xx <= x + reach; ++xx)
-                    if (LipMark[yy * w + xx] == 1) LipMark[yy * w + xx] = 9;
+        if (!nr || !np) continue;
+        double cheek[3], toned[3];
+        for (int q = 0; q < 3; ++q) {
+            cheek[q] = Median(LipValues[q], nr);
+            toned[q] = Median(LipValues[3 + q], nr);
         }
-    unsigned n = 0;
-    for (int y = 0; y < h; ++y) {
-        const unsigned *in = (const unsigned *)(inRow + y * inPitch);
-        const unsigned *out = (const unsigned *)(outRow + y * outPitch);
-        for (int x = 0; x < w; ++x) {
-            if (LipMark[y * w + x] != 9) continue;
-            const unsigned a = in[cx0 + x], b = out[cx0 + x];
-            double lab[3], hue, c;
-            Oklab(((a >> rs) & 0xFF) | ((a >> gs) & 0xFF) << 8 | ((a >> bs) & 0xFF) << 16, lab, &hue, &c);
-            for (int k = 0; k < 3; ++k) LipValues[k][n] = lab[k];
-            Oklab(((b >> rs) & 0xFF) | ((b >> gs) & 0xFF) << 8 | ((b >> bs) & 0xFF) << 16, lab, &hue, &c);
-            for (int k = 0; k < 3; ++k) LipValues[3 + k][n] = lab[k];
-            ++n;
-        }
-    }
-    if (!n) return;
-    double cheek[3], toned[3];
-    for (int k = 0; k < 3; ++k) {
-        cheek[k] = Median(LipValues[k], n);
-        toned[k] = Median(LipValues[3 + k], n);
-    }
-    double sDown, sUp;
-    Scales(t, (mid - lo) * SkinShading, (hi - mid) * SkinShading, &sDown, &sUp);
-    for (int y = 0; y < h; ++y) {
-        const unsigned *in = (const unsigned *)(inRow + y * inPitch);
-        unsigned *out = (unsigned *)(outRow + y * outPitch);
-        for (int x = 0; x < w; ++x) {
-            if (LipMark[y * w + x] != 4) continue;
-            const unsigned p = in[cx0 + x];
-            const unsigned c = LipColour(t, ((p >> rs) & 0xFF) | ((p >> gs) & 0xFF) << 8 | ((p >> bs) & 0xFF) << 16,
-                                         mid, cheek, toned, mid - lo, hi - mid, sDown, sUp);
-            out[cx0 + x] = (p & keep) | (c & 0xFF) << rs | ((c >> 8) & 0xFF) << gs | ((c >> 16) & 0xFF) << bs;
+        LipPiece(t, LipPieceRgb, np, mid, cheek, toned, mid - lo, hi - mid, LipPieceMade);
+        for (unsigned m = 0; m < np; ++m) {
+            const int i = LipPieceAt[m], y = i / w, x = i % w;
+            unsigned *out = (unsigned *)(outRow + y * outPitch);
+            const unsigned c = LipPieceMade[m];
+            out[cx0 + x] = (out[cx0 + x] & keep) | (c & 0xFF) << rs | ((c >> 8) & 0xFF) << gs | ((c >> 16) & 0xFF) << bs;
         }
     }
 }

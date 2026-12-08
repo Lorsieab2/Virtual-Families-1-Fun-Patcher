@@ -35,9 +35,10 @@ MakeRow) and tests/test_skin_tone_draw.py holds the DLL's pixels to this file's,
     lost lit reach deeper; the chroma floor is scaled by the toned lightness against the tone's.  The middle and the
     lit side are as before.
     THE LIPS (the owner, 2026-12-08: "Make sure the lips in porcelain are visible like the base skin tone!!! Across
-    all skin tones!!!"; lip_pixels() and lip_colour(), the Virtual Villagers patcher's): on a head sheet each head's
-    lips, which the mask leaves out, keep their own hue and chroma and take the features' shading, so they stand off
-    the toned cheek at least as far as on the art (darker or lighter where sRGB has no room).
+    all skin tones!!!"; lip_pixels() and lip_piece(), the Virtual Villagers patcher's): on a head sheet each head's
+    lips, which the mask leaves out, keep their own hue and chroma and take the features' shading, one step for each
+    piece, so each piece stands off the toned cheek at least as far as on the art (on a light tone darker first, on a
+    darker tone a lighter red first).
   * A SOFT-EDGED MASK (an 8-bit mask picture; the shipped masks are 1-bit, every skin pixel wholly skin): a pixel's
     share of the tone is its mask value against the sprite's own alpha (share()); a part-shared pixel is that share
     of the tone over the game's own colour (blend()), and the cell's percentiles and average count only pixels with a
@@ -95,18 +96,33 @@ SHADOW_SHADING, SHADOW_FLOOR = 1.0, 0.06
 # mouth as the art does, so its shadows go deeper by FEATURE_GIVE of what the lit side lost (the owner, 2026-12-07: a
 # mouth as visible against the cheek as in the art).
 FEATURE_GIVE = 0.6
-# THE LIPS ON EVERY TONE (the Virtual Villagers patcher's lip_pixels / lip_colour, the owner, 2026-12-08: "Make sure
-# the lips in porcelain are visible like the base skin tone!!! Across all skin tones!!!").  The lips stay out of the
-# mask, but on a head sheet (LIP_SHEETS) each head's lips (lip_pixels: unmarked, opaque, red to pink -- LIP_HUES in
-# OKLCh degrees -- at least LIP_C colorful, below LIP_LOW of the head's height, with skin left and right of them in
-# their row and below them in their column) keep their own hue and chroma and take the lightness a skin pixel that far
-# below the person's middle skin takes on the tone (lip_colour).  On every tone they stand off the cheek round them
-# (the mask within LIP_REACH pixels) at least as far as on the art (OKLab distance): where sRGB has no room for the
-# lip's color at that lightness the lip goes darker (LIP_STEPS down to SHADOW_FLOOR), and where even that is not
-# enough (the darkest tones) lighter, at most as far above the toned cheek as it lies below the art's.  A head with
-# fewer than HEAD_MIN wholly or mostly skin pixels is not looked at.
-LIP_HUES, LIP_C, LIP_LOW, LIP_STEPS = (330.0, 45.0), 0.06, 0.55, 8
-LIP_REACH, HEAD_MIN = 2, 15
+# THE LIPS ON EVERY TONE (the Virtual Villagers patcher's lip_pixels / lip_piece, number for number, its
+# fix/skin-gate-103 2f2e30d65; the owner, 2026-12-08: "Make sure the lips in porcelain are visible like the base skin
+# tone!!! Across all skin tones!!!").  The lips stay out of the mask, but on a head sheet (LIP_SHEETS) each head's lips
+# (lip_pixels: unmarked, opaque, red to pink -- LIP_HUES in OKLCh degrees -- at least LIP_C colorful, over the chin and
+# inside the face, or on its edge within LIP_EDGE; a piece reaching below LIP_LOW of the head, or below LIP_HIGH where
+# an eye lies above it) keep their own hue and chroma and take the lightness a skin pixel that far below the person's
+# middle skin takes on the tone (lip_piece), one step for each 8-connected piece.  On every tone a piece stands off the
+# cheek round it (the mask within LIP_RING pixels) at least LIP_MARGIN more than on the art (mean OKLab distance):
+# on a light tone (toned cheek at least LIP_LIGHT_FIRST) darker first, in LIP_STEPS down to SHADOW_FLOOR, then
+# lighter; on a darker tone a lighter red first (at least LIP_LIFT over the cheek), then darker.
+LIP_HUES, LIP_C, LIP_LOW, LIP_STEPS = (330.0, 49.0), 0.06, 0.55, 16
+LIP_EDGE, LIP_HIGH, LIP_SHARE, LIP_EYE_L, LIP_EYE_C, LIP_EYE_ROWS = 2, 0.3, 0.15, 0.75, 0.05, 4
+LIP_LIGHT_FIRST, LIP_LIFT = 0.6, 0.05
+# A warm lip (hue past LIP_WARM) counts only where it stands off the cheek next to it: LIP_STAND_L darker or
+# LIP_STAND_C more colorful, and at least LIP_WARM_C colorful.  A small mouth drawn inside the mask (at most LIP_PULL
+# pixels, red, darker and more colorful than its cheek, low in the face, between the eyes' outer whites) is pulled out
+# of it: a mouth is never skin.
+LIP_WARM, LIP_WARM_C, LIP_STAND_L, LIP_STAND_C, LIP_PULL, LIP_EYE_TALL = 45.0, 0.1, 0.05, 0.03, 3, 3
+# Where the head has an eye's white LIP_EYE_TALL rows tall: lips lie below its top, not within LIP_EYE_GAP rows under
+# it (a glasses rim, a lower lid), and no farther out than LIP_REACH of the face's widest row past the eyes.
+LIP_EYE_GAP, LIP_REACH = 1, 0.5
+LIP_MARGIN = 0.03
+# Lips in groups more than LIP_NEAR pixels apart are not one mouth: the biggest group is (one mouth a head).
+LIP_NEAR = 3
+# VF1's own: the cheek is the mask within LIP_RING pixels of a piece; a head is one cell (its frame), looked at only
+# with at least HEAD_MIN wholly or mostly skin pixels; every look stays inside the cell.
+LIP_RING, HEAD_MIN = 2, 15
 LIP_SHEETS = frozenset({"female_heads00.png", "female_heads10.png", "male_heads00.png", "male_heads10.png",
                         "bigheads00.png", "bigheads10.png"})
 # A soft-edged mask (an 8-bit mask picture, 0..255): a pixel's share of the tone, measured against the sprite's own
@@ -351,11 +367,78 @@ def median(values):
     return values[n // 2] if n % 2 else (values[n // 2 - 1] + values[n // 2]) / 2
 
 
-def lip_pixels(data: bytes, width: int, head, marked) -> list[int]:
-    """THE LIPS of one head (`head`: its skin pixel numbers, one cell's; `marked`: every skin pixel of the band; `data`
-    the band's RGBA, `width` pixels wide): unmarked, opaque, red to pink (LIP_HUES) and colorful (LIP_C), below LIP_LOW
-    of the head's height, with skin left and right of them in their row and below them in their column (the Virtual
-    Villagers patcher's lip_pixels)."""
+def pieces(pixels, width: int) -> list[list[int]]:
+    """`pixels` (pixel numbers of a band `width` wide) split into 8-connected pieces, each sorted, in the order of
+    their first pixel (the Virtual Villagers patcher's _pieces; VF1 orders them so a tie is always settled alike)."""
+    pool, out = set(pixels), []
+    for start in sorted(pool):
+        if start not in pool:
+            continue
+        pool.discard(start)
+        piece, todo = [start], [start]
+        while todo:
+            i = todo.pop()
+            y, x = divmod(i, width)
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    j = (y + dy) * width + x + dx
+                    if (dy or dx) and 0 <= x + dx < width and j in pool:
+                        pool.discard(j)
+                        piece.append(j)
+                        todo.append(j)
+        out.append(sorted(piece))
+    return out
+
+
+def groups(pixels, width: int, near: int) -> list[list[int]]:
+    """`pixels` split into groups: two pixels at most `near` apart across and down are in the same group (the Virtual
+    Villagers patcher's _groups), each sorted, in the order of their first pixel."""
+    pool, out = set(pixels), []
+    for start in sorted(pool):
+        if start not in pool:
+            continue
+        pool.discard(start)
+        group, todo = [start], [start]
+        while todo:
+            y, x = divmod(todo.pop(), width)
+            for j in [j for j in pool if abs(j // width - y) <= near and abs(j % width - x) <= near]:
+                pool.discard(j)
+                group.append(j)
+                todo.append(j)
+        out.append(sorted(group))
+    return out
+
+
+def lip_pixels(data: bytes, width: int, height: int, x0: int, x1: int, head, marked) -> list[int]:
+    """THE LIPS of one head (the Virtual Villagers patcher's lip_pixels, number for number; `head`: its skin pixel
+    numbers, one cell's, columns x0..x1 of a band `width` wide and `height` high; `marked`: every skin pixel of the
+    band; `data` the band's RGBA): unmarked, opaque, red to pink (LIP_HUES) and colorful (LIP_C), over the chin (skin
+    below them in their column) and inside the face (skin left and right in their row) -- or, in a head with none of
+    those (a profile), on the face's edge within LIP_EDGE.  A piece of them (8-connected) is the lips if it reaches below
+    LIP_LOW of the head's height, or below LIP_HIGH where an eye lies above it.  A warm one (hue past LIP_WARM) must
+    stand off its cheek; a piece over an eye is a brow, one that runs on into a wide red is hair, one beside a tall eye
+    white is its outline (or a glasses rim), one far out past the eyes is hair; and a small mouth drawn inside the mask
+    is pulled out of it (LIP_PULL).  Every look stays inside the cell."""
+    def at(i):
+        return data[4 * i:4 * i + 4]
+
+    def inside_cell(y, x):
+        return 0 <= y < height and x0 <= x < x1
+
+    def red(i):
+        hue, c = hue_and_chroma(*at(i)[:3])
+        return at(i)[3] != 0 and c >= LIP_C and (hue >= LIP_HUES[0] or hue <= LIP_HUES[1])
+
+    def warm(i):
+        hue = hue_and_chroma(*at(i)[:3])[0]
+        return LIP_WARM < hue < LIP_HUES[0]
+
+    def chroma(i):
+        return hue_and_chroma(*at(i)[:3])[1]
+
+    def light(i):
+        return lightness(*at(i)[:3])
+
     rows: dict[int, list[int]] = {}
     lowest: dict[int, int] = {}
     for i in head:
@@ -363,47 +446,165 @@ def lip_pixels(data: bytes, width: int, head, marked) -> list[int]:
         rows.setdefault(y, []).append(x)
         lowest[x] = max(lowest.get(x, y), y)
     top, bottom = min(rows), max(rows)
-    out = []
-    for y in sorted(rows):
-        if y < top + LIP_LOW * (bottom - top):
-            continue
-        xs = rows[y]
-        for x in range(min(xs) + 1, max(xs)):
+    span = {y: (min(xs), max(xs)) for y, xs in sorted(rows.items())}
+    own = set(head)
+
+    def stands_off(i, both=False):
+        # against the cheek next to it (the head's skin within two pixels): darker or more colorful (both: and)
+        y, x = divmod(i, width)
+        ring = [(y + dy) * width + x + dx for dy in range(-2, 3) for dx in range(-2, 3)
+                if (dy or dx) and inside_cell(y + dy, x + dx) and (y + dy) * width + x + dx in own]
+        if not ring:
+            return False
+        dark = light(i) <= median([light(j) for j in ring]) - LIP_STAND_L
+        rich = chroma(i) >= median([chroma(j) for j in ring]) + LIP_STAND_C
+        return (dark and rich) if both else (dark or rich)
+
+    inside, edge = set(), set()
+    for y, (lo, hi) in span.items():
+        for x in range(max(x0, lo - LIP_EDGE), min(x1, hi + LIP_EDGE + 1)):
             i = y * width + x
-            if i in marked or data[4 * i + 3] == 0 or lowest.get(x, -1) <= y:
+            if i in marked or at(i)[3] == 0 or lowest.get(x, -1) <= y or not red(i):
                 continue
-            hue, c = hue_and_chroma(*data[4 * i:4 * i + 3])
-            if c >= LIP_C and (hue >= LIP_HUES[0] or hue <= LIP_HUES[1]):
-                out.append(i)
-    return out
+            if warm(i) and (chroma(i) < LIP_WARM_C or not stands_off(i)):
+                continue
+            (inside if lo < x < hi else edge).add(i)
+
+    def eye_white(y, x):
+        j = y * width + x
+        return (inside_cell(y, x) and j not in marked and at(j)[3] and lowest.get(x, -1) > y
+                and light(j) >= LIP_EYE_L and chroma(j) < LIP_EYE_C)
+
+    def over_an_eye(piece):
+        # a brow (or a pink brow mark) sits over an eye: an unmarked white just below it, inside the face
+        for i in piece:
+            y, x = divmod(i, width)
+            for k in range(1, LIP_EYE_ROWS + 1):
+                for d in (-1, 0, 1):
+                    if eye_white(y + k, x + d):
+                        return True
+        return False
+
+    def alone(piece):
+        # a mouth is a small red piece; one that runs on into a wide red (hair) is not
+        seen, todo = set(piece), list(piece)
+        while todo:
+            y, x = divmod(todo.pop(), width)
+            for dy in (-1, 0, 1):
+                for dx in (-1, 0, 1):
+                    j = (y + dy) * width + x + dx
+                    if (dy or dx) and inside_cell(y + dy, x + dx) and j not in seen and j not in marked and red(j):
+                        seen.add(j)
+                        todo.append(j)
+                        if len(seen) > LIP_SHARE * len(head):
+                            return False
+        return True
+
+    # the eyes: unmarked whites inside the face
+    eyes = [y * width + x for y, (lo, hi) in span.items() for x in range(lo + 1, hi) if eye_white(y, x)]
+    tall = []
+    for piece in pieces(eyes, width):
+        ys = [i // width for i in piece]
+        if max(ys) - min(ys) + 1 >= LIP_EYE_TALL:
+            tall.append((min(ys), max(ys), min(i % width for i in piece), max(i % width for i in piece)))
+    tall_white = {i for i in eyes if any(t0 <= i // width <= t1 and a0 <= i % width <= a1 for t0, t1, a0, a1 in tall)}
+    reach = LIP_REACH * max(hi - lo + 1 for lo, hi in span.values())
+
+    def by_an_eye(piece, low):
+        if not tall:
+            return False
+        # an eye's outline: beside a tall white (LIP_EDGE columns), not reaching below it
+        if any(low <= ey1 and any(a0 - LIP_EDGE <= i % width <= a1 + LIP_EDGE for i in piece)
+               for _t, ey1, a0, a1 in tall):
+            return True
+        # a glasses rim (or a lower lid) right under an eye's white
+        if any(i - k * width + d in tall_white for i in piece for k in range(1, LIP_EYE_GAP + 1) for d in (-1, 0, 1)):
+            return True
+        # under the eyes, no farther out than LIP_REACH of the face's width past them
+        ea, eb = min(t[2] for t in tall), max(t[3] for t in tall)
+        return low <= min(t[0] for t in tall) or not any(ea - reach <= i % width <= eb + reach for i in piece)
+
+    found: set = set()
+    for pool in (inside, edge):
+        out, high = [], []
+        found_pieces = pieces(pool, width)
+        lowest_piece = max((max(i // width for i in piece) for piece in found_pieces), default=None)
+        for piece in found_pieces:
+            low = max(i // width for i in piece)
+            if over_an_eye(piece) or not alone(piece) or by_an_eye(piece, low):
+                continue
+            if pool is inside and low >= top + LIP_LOW * (bottom - top):
+                out += piece
+            elif (pool is inside or low == lowest_piece) and low >= top + LIP_HIGH * (bottom - top):
+                high.append(piece)
+        out = out + [i for piece in high for i in piece]       # high in the face: a face looking up
+        if out:
+            # and the mouth's corner where it runs on past the face's edge
+            for piece in pieces(inside | edge, width):
+                if not set(piece).isdisjoint(out):
+                    out = set(out) | (set(piece) & edge)
+            # one mouth: where the lips found lie in groups more than LIP_NEAR apart (an eye's outline, a collar), the
+            # group with the most pixels (then the lowest, then the first) is the mouth
+            found = set(max(groups(out, width, LIP_NEAR),
+                            key=lambda g: (len(g), max(i // width for i in g), -min(g))))
+            break
+    # a small mouth drawn inside the mask: below the eyes, between their outer whites, in the lower face
+    if eyes:
+        ey1 = max(i // width for i in eyes)
+        ea, eb = min(i % width for i in eyes), max(i % width for i in eyes)
+        pull = {i for i in own if ey1 < i // width and ea <= i % width <= eb and lowest[i % width] > i // width
+                and i // width >= top + LIP_LOW * (bottom - top) and red(i) and not warm(i) and stands_off(i, True)}
+        near = {(i // width + dy) * width + i % width + dx for i in found for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                if (dy or dx) and 0 <= i % width + dx < width}
+        small = [p for p in pieces(pull, width) if len(p) <= LIP_PULL]
+        if found:
+            found |= {i for p in small if not set(p).isdisjoint(near) for i in p}
+        elif small:
+            # the one nearest the eyes' middle, the lowest of those
+            mid = (ea + eb) / 2
+            found = set(min(small, key=lambda p: (min(abs(i % width - mid) for i in p), -max(i // width for i in p))))
+    return sorted(found)
 
 
-def lip_steps(shaded: float, top: float) -> list[float]:
-    """The lightnesses a lip tries, in order: its shaded one, then darker in LIP_STEPS down to SHADOW_FLOOR, then
-    lighter in 2 x LIP_STEPS up to `top`."""
-    out = [shaded + (SHADOW_FLOOR - shaded) * k / LIP_STEPS for k in range(LIP_STEPS + 1)] if shaded > SHADOW_FLOOR \
-        else [shaded]
-    if top > shaded:
-        out += [shaded + (top - shaded) * k / (2 * LIP_STEPS) for k in range(1, 2 * LIP_STEPS + 1)]
-    return out
+def lip_steps(shaded: float, top: float, cheek_L: float, gap: float = 0.0) -> list[float]:
+    """The lightnesses a lip tries, in order.  On a light tone (the toned cheek at least LIP_LIGHT_FIRST): its shaded
+    one, then darker in LIP_STEPS down to SHADOW_FLOOR, then lighter in 2 x LIP_STEPS up to `top`.  On a darker tone
+    lighter first -- from its shaded one, but at least the art's lip-to-cheek lightness gap (and LIP_LIFT) over the
+    toned cheek, up to `top` in 2 x LIP_STEPS -- and only then darker (the Virtual Villagers patcher's _lip_steps)."""
+    darker = [shaded + (SHADOW_FLOOR - shaded) * k / LIP_STEPS for k in range(LIP_STEPS + 1)] \
+        if shaded > SHADOW_FLOOR else [shaded]
+    if cheek_L >= LIP_LIGHT_FIRST:
+        out = darker
+        if top > shaded:
+            out += [shaded + (top - shaded) * k / (2 * LIP_STEPS) for k in range(1, 2 * LIP_STEPS + 1)]
+        return out
+    start = min(max(shaded, cheek_L + max(LIP_LIFT, gap)), top)
+    lighter = [start + (top - start) * k / (2 * LIP_STEPS) for k in range(2 * LIP_STEPS + 1)]
+    return lighter + darker
 
 
-def lip_colour(rgb, centre: float, cheek, toned, tone, down: float, up: float):
-    """The 8-bit colour of lip pixel `rgb` in tone `tone` (a TONE_TABLE row): `centre` the person's middle skin, `down`
-    and `up` their reach (as shade()'s); `cheek` and `toned` the cheek round the lips (OKLab) on the art and in the
-    tone.  Its hue and chroma are the lip's own; its lightness a skin pixel's that far below the middle, unless that
-    does not stand off the toned cheek as far as the lip stands off the art's: then the first of lip_steps() that does,
-    or the one that gets farthest (the Virtual Villagers patcher's lip_colour)."""
-    L, a, b = oklab(rgb)
-    hue, c = hue_and_chroma(*rgb)
-    shaded = lightness(*shade(L - centre, tone, down, up))
-    target = math.dist((L, a, b), cheek)
-    top = min(toned[0] + abs(L - cheek[0]), L_CEIL)
+def lip_piece(rgbs, centre: float, cheek, toned, tone, down: float, up: float) -> list:
+    """The 8-bit colours of one piece of lips (8-connected), as one (the Virtual Villagers patcher's lip_piece): its
+    middle pixel (the median lightness) walks lip_steps() from its own shaded lightness (`centre` the person's middle
+    skin, `down` and `up` their reach, as shade()'s); at each step every pixel keeps its own hue and chroma and its own
+    lightness offset from the middle one on the art, and the first step at which the piece's mean OKLab distance from
+    the toned cheek (`toned`) reaches the art's from its cheek (`cheek`) and LIP_MARGIN more wins (else the
+    farthest)."""
+    labs = [oklab(rgb) for rgb in rgbs]
+    lch = [hue_and_chroma(*rgb) for rgb in rgbs]
+    ref_L = sorted(lab[0] for lab in labs)[len(labs) // 2]
+    target = sum(math.dist(lab, cheek) for lab in labs) / len(labs)
+    gap = abs(ref_L - cheek[0])
+    shaded = lightness(*shade(ref_L - centre, tone, down, up))
+    top = min(toned[0] + max(gap, target * (1 + LIP_MARGIN)) + ref_L - min(lab[0] for lab in labs), L_CEIL)
     best, best_d = None, -1.0
-    for out_L in lip_steps(shaded, top):
-        made = oklch_to_rgb(out_L, c, hue, 0.0, out_L)
-        d = math.dist(oklab(made), toned)
-        if d >= target - 1e-3:
+    for out_L in lip_steps(shaded, top, toned[0], gap):
+        made = []
+        for lab, (hue, c) in zip(labs, lch):
+            L = min(max(out_L + lab[0] - ref_L, 0.0), L_CEIL)
+            made.append(oklch_to_rgb(L, c, hue, 0.0, L))
+        d = sum(math.dist(oklab(m), toned) for m in made) / len(made)
+        if d >= target * (1 + LIP_MARGIN):
             return made
         if d > best_d:
             best, best_d = made, d
@@ -415,7 +616,7 @@ class Band:
     `people`: people side by side): each skin pixel's colour, each colour's lightness, and each person's reach (the 2nd and 98th percentiles, every wholly or
     mostly skin pixel counted) and the pixels of each colour that set its middle (middle()). `weights`: {pixel: share
     1..254} for the part-skin pixels of a soft-edged mask; a member not listed is wholly skin.  `lips` (a head sheet,
-    LIP_SHEETS): each cell's lips (lip_pixels) are toned too (lip_colour), with the cheek round them."""
+    LIP_SHEETS): each cell's lips (lip_pixels) are toned too, piece by piece (lip_piece), with the cheek round each."""
 
     def __init__(self, data: bytes, members, weights=None, width: int = 0, cell: int = 0, people: int = 1,
                  lips: bool = False) -> None:
@@ -443,8 +644,8 @@ class Band:
                               key=lambda kv: (self.light[kv[0]], kv[0][0] | kv[0][1] << 8 | kv[0][2] << 16))]
             self.cells.append((pixels, percentile(ordered, PERCENTILES[0]), percentile(ordered, PERCENTILES[2]),
                                counted, sum(min(n, FRAME_FULL) for n in per_frame.values())))
-        # the lips of each cell of a head sheet: (person, lip pixels and their colours, the cheek round them, its
-        # OKLab median on the art)
+        # the lips of each cell of a head sheet, piece by piece: (person, the piece's pixels and their colours, the
+        # cheek round it, its OKLab median on the art)
         self.mouths = []
         if lips and width and cell:
             height = len(data) // 4 // width
@@ -457,21 +658,24 @@ class Band:
                 for f, head in sorted(heads.items()):
                     if sum(1 for i in head if i in solid_set) < HEAD_MIN:
                         continue
-                    mouth = lip_pixels(data, width, head, marked)
                     x0, x1 = f * cell, min((f + 1) * cell, width)
-                    ring = set()
-                    for i in mouth:
-                        y, x = divmod(i, width)
-                        for yy in range(max(y - LIP_REACH, 0), min(y + LIP_REACH + 1, height)):
-                            for xx in range(max(x - LIP_REACH, x0), min(x + LIP_REACH + 1, x1)):
-                                if yy * width + xx in marked:
-                                    ring.add(yy * width + xx)
-                    if not ring:
-                        continue
-                    art = [oklab(self.colours[j]) for j in ring]
-                    cheek = tuple(median([v[k] for v in art]) for k in range(3))
-                    self.mouths.append((person, [(i, bytes(data[4 * i:4 * i + 3])) for i in mouth], sorted(ring),
-                                        cheek))
+                    mouth = lip_pixels(data, width, height, x0, x1, head, marked)
+                    gone = set(mouth)
+                    for piece in pieces(mouth, width):
+                        ring = set()
+                        for i in piece:
+                            y, x = divmod(i, width)
+                            for yy in range(max(y - LIP_RING, 0), min(y + LIP_RING + 1, height)):
+                                for xx in range(max(x - LIP_RING, x0), min(x + LIP_RING + 1, x1)):
+                                    j = yy * width + xx
+                                    if j in marked and j not in gone:
+                                        ring.add(j)
+                        if not ring:
+                            continue
+                        art = [oklab(self.colours[j]) for j in ring]
+                        cheek = tuple(median([v[k] for v in art]) for k in range(3))
+                        self.mouths.append((person, [(i, bytes(data[4 * i:4 * i + 3])) for i in piece], sorted(ring),
+                                            cheek))
 
     def toned(self, tone: int) -> dict:
         """{pixel number: (r, g, b)} of every skin pixel in tone `tone` (1..10)."""
@@ -488,12 +692,13 @@ class Band:
                     made[rgb] = shade(self.light[rgb] - mid, row, mid - lo, hi - mid)
                 part = self.weights.get(i, 255)
                 out[i] = made[rgb] if part >= 255 else blend(made[rgb], rgb, part)
-        for person, mouth, ring, cheek in self.mouths:      # the lips, after the cheek round them is toned
+        for person, piece, ring, cheek in self.mouths:      # the lips, after the cheek round them is toned
             mid, lo, hi = middles[person]
             done = [oklab(out[j]) for j in ring]
             toned = tuple(median([v[k] for v in done]) for k in range(3))
-            for i, rgb in mouth:
-                out[i] = lip_colour(rgb, mid, cheek, toned, row, mid - lo, hi - mid)
+            for (i, _rgb), made in zip(piece, lip_piece([rgb for _i, rgb in piece], mid, cheek, toned, row, mid - lo,
+                                                        hi - mid)):
+                out[i] = made
         return out
 
 
