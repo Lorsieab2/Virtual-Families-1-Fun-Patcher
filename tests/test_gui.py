@@ -762,6 +762,55 @@ def test_the_apply_namespace_carries_the_preferred_skin_tone():
         is None
 
 
+def test_the_twins_and_triplets_sliders_are_in_skin_tones_settings_window(app, tmp_path):
+    """The owner (2026-12-08): "twins and triplets can get either the same skin tone, inherit from parents or random
+    skin tone!!! (PUT A SETTING IN SKIN TONE SETTINGS!!!!!!!!) FOR OWNERS DEFAULTS EQUAL CHANCE OF ALL 3 OUTCOMES" and
+    "OH AND PUT A SLIDER SO WE CAN ADJUST THE CHANCE OF EACH OUTCOME!!!!! 0-100": three sliders, 0..100 in steps of 5,
+    each with its live share; all three at 0 says Same tone. The modded folder's own values come first."""
+    out = tmp_path / "Modded"
+    (out / vp.SETTINGS_REL).parent.mkdir(parents=True)
+    (out / vp.SETTINGS_REL).write_bytes(b"[Patches]\r\nSkinTones=1\r\n\r\n[SkinTones]\r\nTwinsSame=20\r\n"
+                                        b"TwinsInherit=30\r\nTwinsRandom=50\r\n")
+    app.output_dir_var.set(str(out))
+    app.manifest_var.set(str(MANIFEST))
+    assert app.load_manifest_settings()
+    assert app.skin_tone_twins() == (20, 30, 50)
+    dialog = app.open_skin_tone_settings()
+    assert gui.SKIN_TONE_TWINS_LABELS == ("Same tone", "Each inherits from the parents", "Each random")
+    labels = {str(w.cget("text")) for w in _widgets_under(dialog) if w.winfo_class() == "TLabel"}
+    assert {f"{t}:" for t in gui.SKIN_TONE_TWINS_LABELS} <= labels
+    for s in dialog.twins_sliders:
+        assert int(s.cget("from")) == 0 and int(s.cget("to")) == 100 and int(float(s.cget("resolution"))) == 5
+    assert [str(lbl.cget("text")) for lbl in dialog.twins_shown] == ["20 (20%)", "30 (30%)", "50 (50%)"]
+    assert str(dialog.twins_zero_note.cget("text")) == ""
+    for var, v in zip(app.skin_tone_twins_vars, (100, 100, 0)):
+        var.set(v)
+    assert [str(lbl.cget("text")) for lbl in dialog.twins_shown] == ["100 (50%)", "100 (50%)", "0 (0%)"]
+    for var in app.skin_tone_twins_vars:
+        var.set(0)
+    assert [str(lbl.cget("text")) for lbl in dialog.twins_shown] == ["0 (100%)", "0 (0%)", "0 (0%)"]
+    assert str(dialog.twins_zero_note.cget("text")) == gui.SKIN_TONE_TWINS_ZERO_NOTE
+    assert "same tone" in gui.SKIN_TONE_TWINS_ZERO_NOTE
+    app.skin_tone_twins_vars[2].set(37)                                # held to the slider's steps of 5
+    assert app.skin_tone_twins() == (0, 0, 35)
+    dialog.close()
+    # the presets: Owner's Defaults each a third, Default Patches Same tone only (twins copy the first, as before)
+    app.select_owners_defaults()
+    assert app.skin_tone_twins() == (100, 100, 100)
+    app.select_default_settings()
+    assert app.skin_tone_twins() == (100, 0, 0)
+
+
+def test_the_apply_namespace_carries_the_twins_sliders():
+    settings = vp.manifest_settings(json.loads(MANIFEST.read_text(encoding="utf-8")))
+    args = gui.build_apply_namespace(game_dir="x", manifest=str(MANIFEST), settings=settings,
+                                     selected_settings={"SkinTones"}, skin_tone_twins=(100, 100, 100))
+    assert args.skin_tone_twins == (100, 100, 100)
+    assert gui.build_apply_namespace(game_dir="x", manifest=str(MANIFEST), settings=settings).skin_tone_twins is None
+    parsed = vp.build_parser().parse_args(["apply", "--game-dir", "x", "--skin-tone-twins", "0", "35", "5"])
+    assert parsed.skin_tone_twins == [0, 35, 5]
+
+
 def test_the_skin_tone_guides_show_the_ten_tones_from_the_game_folder(app, monkeypatch, tmp_path):
     """The Skin Tones "?" and the Preferred skin tone "?" carry the picture of the ten tones, made in the background
     from the chosen game folder (vf1_skin_art.preview); without a game folder they say so."""

@@ -14,9 +14,19 @@
 // once): with Random inheritance on (settings.ini [SkinTones] RandomInheritance 1..100) that share of babies get any of
 // the eleven; otherwise 95% the parents' average RANK + rand(3) - 1, held to the scale; 5% any of the eleven (the
 // Virtual Villagers patcher's rule, the game's own head rule on the place on the scale: Default/Base Game first, then
-// Porcelain .. Ebony). A parent with no tone counts as the other parent's; twins and
-// triplets copy the first baby. Nothing depends on sex. A copy the game makes of someone (the death behaviour's copy,
-// Next Generation's adult heir) has their tone.
+// Porcelain .. Ebony). A parent with no tone counts as the other parent's. Twins and triplets (settings.ini [SkinTones]
+// TwinsSame / TwinsInherit / TwinsRandom, 0..100 each, the owner, 2026-12-08): ONE outcome per multiple birth, with the
+// chance slider / sum -- Same tone (the others copy the first baby), Each inherits from the parents (each its own head
+// rule roll) or Each random (each any of the eleven); all three 0 is Same tone. Nothing depends on sex. A copy the game
+// makes of someone (the death behaviour's copy, Next Generation's adult heir) has their tone.
+//
+// RANDOM NEW PEOPLE (the owner, 2026-12-07: "when rolling random villagers, skin tones should be randomly picked too",
+// adoptions by every route and marriage proposals). Every one is made by SpawnSpecificPeep's three-argument wrapper
+// 0x48BC60 (skin_spawn.h lists its callers); its entry is hooked, and each person it makes is given a NEW random tone
+// at once (the Preferred skin tone 4 in 5), even when the game puts a candidate with the same name in the same slot
+// (Try Again, Reject): the certificate and the proposal show it straight away. The game then writes the typed name (the
+// Adoption certificate's Adopt 0x436845, the Marry button 0x4382B7) or a last name (vf1last.dll) straight into them:
+// the person keeps their tone (same slot, sex, head and body).
 //
 // THE FILE. The tones are never in the save. They live beside each save FILE, in the Up to 28 Children sidecar's layout
 // (vf1kids.cpp), written right after theGameState::Save (temp file, then replace), rotated with the save (N -> N+20),
@@ -56,6 +66,7 @@
 #include <math.h>
 
 #include "skin_masks.h"
+#include "skin_spawn.h"
 #include "skin_tables.h"
 #include "vf1skin_sites.h"
 
@@ -79,9 +90,15 @@ struct SkinStatus {
     unsigned babies;     // babies given a tone this session
     unsigned preferred;  // the Preferred skin tone setting: 0 none, 1..10, 15 Default/Base Game
     unsigned randomPercent;  // Random inheritance: 0 off, else the chance 1..100 (version 4)
+    unsigned twinsSame;      // Twins and triplets: the three sliders, 0..100 each (version 5)
+    unsigned twinsInherit;
+    unsigned twinsRandom;
+    unsigned spawnHooked;    // the random-people hook is in (SpawnSpecificPeep's wrapper 0x48BC60)
+    unsigned newPeople;      // random new people given a tone by it this session
+    unsigned multiples;      // multiple births given a twins outcome this session
 };
-extern "C" __declspec(dllexport) volatile SkinStatus VF1Skin_Status = { 0x4E4B5356u, 4u, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-                                                                         0, 0, 0, 0, 0, 0 };
+extern "C" __declspec(dllexport) volatile SkinStatus VF1Skin_Status = { 0x4E4B5356u, 5u, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                                                                         0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0 };
 
 static HMODULE ThisModule;
 static wchar_t Folder[MAX_PATH];      // this DLL's folder, with the closing backslash
@@ -289,6 +306,21 @@ static int Newborn(int father, int mother) {
     return Inherit(father, mother);
 }
 
+// Twins and triplets (settings.ini [SkinTones] TwinsSame / TwinsInherit / TwinsRandom, the owner, 2026-12-08: "twins and
+// triplets can get either the same skin tone, inherit from parents or random skin tone ... PUT A SLIDER SO WE CAN
+// ADJUST THE CHANCE OF EACH OUTCOME"): one outcome per multiple birth, chance slider / sum; all three 0: Same tone.
+// Default Patches 100 / 0 / 0 (twins copy the first, as before); Owner's Defaults 100 / 100 / 100.
+enum { TWINS_NONE = 0, TWINS_SAME = 1, TWINS_INHERIT = 2, TWINS_RANDOM = 3 };
+static unsigned TwinsWeight[3] = { 100, 0, 0 };
+
+static int TwinsOutcome() {
+    const unsigned sum = TwinsWeight[0] + TwinsWeight[1] + TwinsWeight[2];
+    if (!sum || sum == TwinsWeight[0]) return TWINS_SAME;       // no roll when only one outcome can come
+    const unsigned r = Random(sum);
+    if (r < TwinsWeight[0]) return TWINS_SAME;
+    return r < TwinsWeight[0] + TwinsWeight[1] ? TWINS_INHERIT : TWINS_RANDOM;
+}
+
 // ================================================================ the people
 // One entry, exactly as the file holds it (patcher/vf1_skin_tones.py ENTRY is the same table).
 struct Entry {
@@ -309,10 +341,16 @@ static unsigned EntryCount;
 static unsigned NextPerson = 1;
 static int SlotEntry[SKIN_HOUSEHOLD_SLOTS];       // index + 1 into Entries of each slot's person, 0 for none
 static bool Suspended;                            // the save's file is shut: nothing toned, nothing written
+static bool Fresh[SKIN_HOUSEHOLD_SLOTS];          // the slot's person was made by the random-people hook (NewPerson)
+static unsigned char BabyTwins[SKIN_HOUSEHOLD_SLOTS];   // a baby's multiple birth's TWINS_* outcome (this session)
 
 static void ClearEntries() {
     EntryCount = 0;
-    for (unsigned s = 0; s < SKIN_HOUSEHOLD_SLOTS; ++s) SlotEntry[s] = 0;
+    for (unsigned s = 0; s < SKIN_HOUSEHOLD_SLOTS; ++s) {
+        SlotEntry[s] = 0;
+        Fresh[s] = false;
+        BabyTwins[s] = TWINS_NONE;
+    }
     VF1Skin_Status.entries = 0;
 }
 
@@ -388,6 +426,8 @@ static void Detach(int slot) {
 static Entry *Bind(int slot, int tone, int birth, unsigned person) {
     const unsigned char *v = Villager(slot);
     Detach(slot);
+    Fresh[slot] = false;                          // somebody new in the slot
+    BabyTwins[slot] = TWINS_NONE;
     Entry *e = NewEntry();
     if (!e) return 0;
     e->slot = slot;
@@ -425,6 +465,19 @@ static bool CoupleTones(const unsigned char *v, int *a, int *b) {
 // Spawn Child) inherits; anyone else is given a random tone. Babies are given theirs at the conception (BabiesMade).
 static Entry *Newcomer(int slot) {
     const unsigned char *v = Villager(slot);
+    // A random new person whose name the game (or a companion) then wrote straight into them -- the Adoption
+    // certificate's typed name (0x436845), the Marry button's (0x4382B7), a last name (vf1last.dll), vf1fun's Adopt
+    // Outside Child name -- is the same person, in the same slot with the same sex, head and body: their tone stays.
+    if (Fresh[slot])
+        for (unsigned k = 0; k < EntryCount; ++k) {
+            Entry &e = Entries[k];
+            if (e.slot != slot || e.gender != I32(v, SKIN_VILLAGER_GENDER) || e.head != I32(v, SKIN_VILLAGER_HEAD)
+                || e.body != I32(v, SKIN_VILLAGER_BODY))
+                continue;
+            CopyName(e.name, (const char *)(v + SKIN_VILLAGER_NAME));
+            SlotEntry[slot] = (int)k + 1;
+            return &e;
+        }
     for (int t = 0; t < (int)SKIN_HOUSEHOLD_SLOTS; ++t) {
         if (t == slot || !Exists(t)) continue;
         const unsigned char *o = Villager(t);
@@ -446,6 +499,17 @@ static Entry *Newcomer(int slot) {
     LogsEventFn event = logs ? (LogsEventFn)GetProcAddress(logs, "VF1Logs_Event") : 0;
     if (event) event(10, slot, 0, tone);   // vf1logs.cpp EV_FIRST_TONE
     return e;
+}
+
+// A random new person the game has just made (the random-people hook, below): a NEW random tone, also their birth tone,
+// whoever held the slot before -- a candidate of the same name in the same slot (Try Again, Reject) rolls again. Their
+// arrival record in the Family History log names it (vf1logs.dll asks VF1Skin_Get), so no "First seen" is written.
+static void NewPerson(int slot) {
+    if (Suspended || slot < 0 || slot >= (int)SKIN_HOUSEHOLD_SLOTS || !Villager(slot)[SKIN_VILLAGER_NAME]) return;
+    const int tone = RandomTone();
+    if (!Bind(slot, tone, tone, 0)) return;
+    Fresh[slot] = true;
+    ++VF1Skin_Status.newPeople;
 }
 
 static Entry *Person(int slot) {
@@ -1501,15 +1565,27 @@ static void BabiesMade(const unsigned char *mother, int head, int body) {
     int motherSlot = SlotOf(mother);
     int m = NumericTone(motherSlot >= 0 ? Person(motherSlot) : 0);
     int f = NumericTone(FatherOf(motherSlot, head, body));
-    int first = 0;
+    int babies[3], n = 0;
     for (int k = 0; k < 3; ++k) {
         int slot = I32(gs, SKIN_GAME_STATE_RESERVED_BABY + 4u * (unsigned)k);
         const unsigned char *v = Villager(slot);
         // a baby of this conception: a record made and hidden until the birth (a slot still reserved from an earlier
         // pregnancy holds someone in the house, or nobody)
         if (!v || slot == motherSlot || !v[SKIN_VILLAGER_NAME] || v[SKIN_VILLAGER_PRESENT]) continue;
-        if (!first) first = Newborn(f, m);           // the first baby's roll; twins and triplets copy it
-        Bind(slot, first, first, 0);
+        babies[n++] = slot;
+    }
+    // Twins and triplets: one outcome for the whole birth (a single baby rolls nothing more than it did before)
+    const int outcome = n > 1 ? TwinsOutcome() : TWINS_NONE;
+    if (outcome) ++VF1Skin_Status.multiples;
+    int first = 0;
+    for (int i = 0; i < n; ++i) {
+        int tone;
+        if (outcome == TWINS_RANDOM) tone = ToneAt((int)Random(SKIN_SCALE) + 1);       // each any of the eleven
+        else if (i == 0 || outcome == TWINS_INHERIT) tone = Newborn(f, m);             // each its own roll
+        else tone = first;                                                              // Same tone: the first's
+        if (!i) first = tone;
+        Bind(babies[i], tone, tone, 0);
+        BabyTwins[babies[i]] = (unsigned char)outcome;
         ++VF1Skin_Status.babies;
     }
 }
@@ -1519,6 +1595,15 @@ static bool __fastcall ConceptionWrapper(void *mother, void *, int one, const ch
     bool ok = ((ImpregnateFn)CallNext[SKIN_CALL_CONCEPTION])(mother, one, father, head, body, flag);
     if (ok) BabiesMade((const unsigned char *)mother, head, body);
     return ok;
+}
+
+// ---- random new people: SpawnSpecificPeep's three-argument wrapper 0x48BC60 (skin_spawn.h), its entry hooked
+typedef int (__thiscall *SpawnPeepFn)(void *manager, int voice, int gender, int age);
+static SpawnPeepFn SpawnNext;              // the trampoline: the wrapper's first two instructions, then the rest of it
+static int __fastcall SpawnHook(void *manager, void *, int voice, int gender, int age) {
+    const int slot = SpawnNext(manager, voice, gender, age);
+    if (VF1Skin_Status.installed) NewPerson(slot);
+    return slot;
 }
 
 // ---- renames: the entry follows the name the game gives (it calls ChangeName first, then copies the name in)
@@ -1969,6 +2054,14 @@ extern "C" __declspec(dllexport) int __cdecl VF1Skin_ToneReset(int slot) { retur
 extern "C" __declspec(dllexport) int __cdecl VF1Skin_Preferred() { return PreferredTone; }
 extern "C" __declspec(dllexport) int __cdecl VF1Skin_RandomPercent() { return (int)RandomPercent; }
 
+// For the Family History log's Birth record (vf1logs.dll): the Twins and triplets outcome of the multiple birth the
+// baby in `slot` was conceived in this session -- 1 Same tone, 2 Each inherits from the parents, 3 Each random -- or 0
+// (a single baby, skin tones off, or conceived before the game was started).
+extern "C" __declspec(dllexport) int __cdecl VF1Skin_TwinsOutcome(int slot) {
+    if (!VF1Skin_Status.installed || Suspended || slot < 0 || slot >= (int)SKIN_HOUSEHOLD_SLOTS) return 0;
+    return BabyTwins[slot];
+}
+
 // A tone's name as the menus and the log write it: "Copper", "Default/Base Game" (15 or 0).
 extern "C" __declspec(dllexport) const char *__cdecl VF1Skin_ToneName(int tone) {
     return tone >= 1 && tone <= SKIN_TONE_COUNT ? SkinTones[tone].name : SkinTones[0].name;
@@ -2104,6 +2197,29 @@ static bool Apply(Plan &plan) {
     return true;
 }
 
+// The random-people hook, once everything else is in. Optional: when the wrapper is not exactly as skin_spawn.h has it,
+// Skin Tones works as before (a newcomer is given a tone the first time the DLL sees them).
+static bool HookSpawn() {
+    const unsigned char *live = (const unsigned char *)SKIN_SPAWN_PEEP;
+    for (unsigned k = 0; k < SKIN_SPAWN_PEEP_LEN; ++k)
+        if ((k <= SKIN_SPAWN_PEEP_CALL || k > SKIN_SPAWN_PEEP_CALL + 4) && live[k] != SKIN_SPAWN_PEEP_BYTES[k])
+            return false;
+    const unsigned now = JumpTarget(SKIN_SPAWN_PEEP + SKIN_SPAWN_PEEP_CALL);
+    if (now != SKIN_SPAWN_PEEP_FULL && InExe(now)) return false;   // the stock function, or a companion's wrapper of it
+    unsigned char *t = Trampolines + 128;                             // after the four entry hooks' 16 bytes each
+    Copy(t, live, SKIN_SPAWN_PEEP_STOLEN);
+    t[SKIN_SPAWN_PEEP_STOLEN] = 0xE9;
+    *(int *)(t + SKIN_SPAWN_PEEP_STOLEN + 1) =
+        (int)((SKIN_SPAWN_PEEP + SKIN_SPAWN_PEEP_STOLEN) - ((unsigned)t + SKIN_SPAWN_PEEP_STOLEN + 5));
+    FlushInstructionCache(GetCurrentProcess(), t, 16);
+    SpawnNext = (SpawnPeepFn)(void *)t;
+    unsigned char code[SKIN_SPAWN_PEEP_STOLEN];
+    code[0] = 0xE9;
+    *(int *)(code + 1) = (int)((unsigned)&SpawnHook - (SKIN_SPAWN_PEEP + 5));
+    for (unsigned k = 5; k < SKIN_SPAWN_PEEP_STOLEN; ++k) code[k] = 0x90;
+    return WriteCode(SKIN_SPAWN_PEEP, code, SKIN_SPAWN_PEEP_STOLEN);
+}
+
 static bool SettingOn() {
     wchar_t path[MAX_PATH];
     Append(path, MAX_PATH, Folder, L"settings.ini");
@@ -2122,6 +2238,21 @@ static unsigned RandomSetting() {
     Append(path, MAX_PATH, Folder, L"settings.ini");
     const unsigned percent = GetPrivateProfileIntW(L"SkinTones", L"RandomInheritance", 0, path);
     return percent <= 100 ? percent : 0;
+}
+
+// Twins and triplets' three sliders, 0..100 each (a missing or wrong number: the Default Patches value, 100 / 0 / 0).
+static void TwinsSettings() {
+    wchar_t path[MAX_PATH];
+    Append(path, MAX_PATH, Folder, L"settings.ini");
+    static const wchar_t *const keys[3] = { L"TwinsSame", L"TwinsInherit", L"TwinsRandom" };
+    static const unsigned defaults[3] = { 100, 0, 0 };
+    for (int k = 0; k < 3; ++k) {
+        const unsigned v = GetPrivateProfileIntW(L"SkinTones", keys[k], (int)defaults[k], path);
+        TwinsWeight[k] = v <= 100 ? v : defaults[k];
+    }
+    VF1Skin_Status.twinsSame = TwinsWeight[0];
+    VF1Skin_Status.twinsInherit = TwinsWeight[1];
+    VF1Skin_Status.twinsRandom = TwinsWeight[2];
 }
 
 extern "C" __declspec(dllexport) int __cdecl VF1Skin_Startup() {
@@ -2149,6 +2280,7 @@ extern "C" __declspec(dllexport) int __cdecl VF1Skin_Startup() {
     VF1Skin_Status.preferred = (unsigned)PreferredTone;
     RandomPercent = RandomSetting();
     VF1Skin_Status.randomPercent = RandomPercent;
+    TwinsSettings();
     if (!PinsMatch()) { Log("the executable could not be proved: installing nothing"); return 0; }
     HMODULE sdl = GetModuleHandleW(L"SDL2.dll");
     if (sdl) {
@@ -2167,6 +2299,8 @@ extern "C" __declspec(dllexport) int __cdecl VF1Skin_Startup() {
     if (Apply(plan)) {
         VF1Skin_Status.installed = 1;
         Log("Skin Tones installed");
+        if (HookSpawn()) VF1Skin_Status.spawnHooked = 1;
+        else Log("the random-people site is not as expected: newcomers are given a tone when first seen");
     }
     return (int)VF1Skin_Status.installed;
 }

@@ -155,6 +155,8 @@ def test_on_installs_the_hooks_and_chains_the_vtable(built):
         expected |= {a for a in range(va, va + stolen) if w.e.read(a, 1) != w.exe.read(a, 1)}
     for _pin, site, _target in S.CALL_HOOKS:
         expected |= set(range(site + 1, site + 5))
+    expected |= set(range(0x48BC60, 0x48BC68))          # the random-people hook (skin_spawn.h): a jump and 3 nops
+    assert w.status()["spawnHooked"] == 1
     assert changed and changed <= expected | {S.FUNCTIONS[k] for k, _p, _s in S.ENTRY_HOOKS}
     for slot in (S.GS_VTABLE_LOAD, S.GS_VTABLE_SAVE):
         assert w.e.r32(slot) not in (S.FUNCTIONS["GS_LOAD"], S.FUNCTIONS["GS_SAVE"])
@@ -267,7 +269,7 @@ def test_random_inheritance_at_100_gives_babies_every_tone(built):
     """settings.ini [SkinTones] RandomInheritance 100 (Owner's Defaults): every baby gets any of the eleven, whatever
     the parents; twins still share one tone."""
     w = family(built, random=100)
-    assert w.status()["randomPercent"] == 100 and w.status()["version"] == 4
+    assert w.status()["randomPercent"] == 100 and w.status()["version"] == 5
     w.load()
     w.set_tone(0, 10)
     w.set_tone(1, 10)

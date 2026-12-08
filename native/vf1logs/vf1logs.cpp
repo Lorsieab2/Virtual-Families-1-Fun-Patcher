@@ -815,6 +815,28 @@ static int BabySkinTone(int slot) {
 
 static const char *SkinToneName(int tone);
 
+// A person's "Skin tone" line in the record that tells of their arrival (an adoption, a marriage, a founder: the owner,
+// 2026-12-07, random new people get a random tone); nothing when Skin Tones is not in the game. Asking may be the first
+// time vf1skin.dll sees them, when it would tell the log of their first tone (VF1Logs_Event EV_FIRST_TONE): the line
+// here says it, so that is not written too (and the record being built is not written over).
+static bool gAskingSkin;
+static void SkinLine(Text &t, const char *indent, int who) {
+    if (who < 0) return;
+    gAskingSkin = true;
+    const int tone = BabySkinTone(who);
+    gAskingSkin = false;
+    if (tone) Field(t, indent, "Skin tone", SkinToneName(tone));
+}
+
+// A multiple birth's Twins and triplets outcome (vf1skin.dll's TWINS_*), for the Birth record; 0 when not known.
+typedef int (__cdecl *SkinTwinsFn)(int slot);
+static const char *TwinsOutcomeName(int slot) {
+    HMODULE skin = GetModuleHandleW(L"vf1skin.dll");
+    SkinTwinsFn twins = skin ? (SkinTwinsFn)GetProcAddress(skin, "VF1Skin_TwinsOutcome") : 0;
+    const int outcome = twins ? twins(slot) : 0;
+    return outcome == 1 ? "Same tone" : outcome == 2 ? "Each inherits from the parents" : outcome == 3 ? "Each random" : 0;
+}
+
 static void OnBirths(int mother) {
     int slot = CurrentSlot();
     const unsigned char *gs = GameState();
@@ -844,6 +866,7 @@ static void OnBirths(int mother) {
         if (known) t.S("  Father: ").Name(f.name, 25).NL().S("    Head: ").I(f.head).NL().S("    Body: ").I(f.body).NL();
         else Field(t, "  ", "Father", "(unknown)");
         Field(t, "  ", "Born as", n == 1 ? "Single birth" : n == 2 ? "Twin" : "Triplet");
+        if (const char *twins = n > 1 ? TwinsOutcomeName(born[i]) : 0) Field(t, "  ", "Twins and triplets skin tone", twins);
         Generation(t, Generations());
         Write(slot, "Birth", Body);
     }
@@ -903,6 +926,7 @@ static void OnMarriage(const Person &head, const Person &spouse, int gen) {
     t.Init(Body, sizeof(Body));
     Member(t, "  ", "Family member", head, "Age");
     Member(t, "  ", "Married", spouse, "Age");
+    SkinLine(t, "    ", spouse.slot);
     if (again) {
         t.S("  Remarried: yes").NL().S("  Earlier spouse: ").Utf8(earlier, kNameBytes);
         if (how[0]) t.S(" (").S(how).S(")");
@@ -943,6 +967,7 @@ static void OnGeneration(const unsigned char *v, int peep, int before) {
     Text t;
     t.Init(Body, sizeof(Body));
     Self(t, p, "Age");
+    if (before == 0 || peep < 0) SkinLine(t, "  ", p.slot);     // a founder, Adopt New Person: someone new
     Field(t, "  ", "How", how);
     Generation(t, Generations());
     if (evicted)            // the heading counts every Generation record in the log, the evicted family's too
@@ -996,6 +1021,7 @@ static void Arrived(int slot, const Person &c, const char *how, const Person *a,
     Text t;
     t.Init(Body, sizeof(Body));
     Self(t, c, "Age at arrival");
+    SkinLine(t, "  ", c.slot);
     Field(t, "  ", "How", how);
     if (a) {
         t.S("  Parents:").NL();
@@ -1240,6 +1266,7 @@ static const char *SkinToneName(int tone) {
 
 extern "C" __declspec(dllexport) void __cdecl VF1Logs_Event(int kind, int who, int a, int b) {
     if (!VF1Logs_Status.installed) return;
+    if (kind == EV_FIRST_TONE && gAskingSkin) return;      // an arrival record being written names the tone (SkinLine)
     int slot = CurrentSlot();
     if (!slot) return;
     Person p, pa, pb;
