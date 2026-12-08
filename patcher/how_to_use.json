@@ -752,11 +752,14 @@
       "section": "Tools",
       "title": "Last Names",
       "guide": [
-        "The family's rule for its babies' last names, each person's own rule for their children, and each living person's last name.",
+        "The family's rule for its babies' last names, each living person's own rule for their children, and the last name of everyone in the family tree, living and dead.",
         "Pick the save folder and the family. Choose the rule, pick a last name from the list or type one for anyone, then Save.",
-        "A changed last name renames that person in the save and in every Family History log. Quit the game first.",
-        "Your saves are backed up first, as \"Backup <date> (before last names)\", so it can be undone with Restore Saves.",
-        "Only the living are renamed; anyone who died keeps the name they had."
+        "Set one person's last name and their children's and grandchildren's boxes fill in by the rules. A box you typed yourself is never changed.",
+        "Random last names: for those with no last name or for everyone, each their own or one per family (children follow their parents by the rules). The same Seed gives the same names; Reroll draws others.",
+        "By generation: pick a generation (1 is the founders) and set a last name for all of it, or for each person in it, or press Random. The later generations follow.",
+        "Changed names show in red bold. Anyone who cannot be given a name is listed. Nothing is written until you press Save.",
+        "A changed last name renames that person in the save, in every Family History log and in the family tree. Quit the game first.",
+        "Your saves are backed up first, as \"Backup <date> (before last names)\", so it can be undone with Restore Saves."
       ]
     },
     "revive_backfill": {
@@ -813,6 +816,9 @@
         "Changes a family member's skin tone, the one the Skin Tones patch draws in the game: Default/Base Game (the game's own skin), or S1 Porcelain to S10 Ebony. It is free.",
         "Quit the game first, from its own menu. Click Skin Tones..., pick the save folder and the family, choose a tone for each person, then Apply.",
         "Reset to birth tone gives someone back the tone they were born with or first given.",
+        "By generation: pick a generation (1 is the founders) and set one tone for all of it, or each person's own, or press Random.",
+        "Their children and grandchildren follow by the inheritance rule. A tone you set yourself is never changed.",
+        "The dead are included when the game kept a tone for them (others are grayed out, with why). Changes show in red bold; nothing is written until you press Apply.",
         "A family gets its tones the first time it is played with Skin Tones on; until then there is nothing to change here. Someone new to the house shows \"no tone yet\" until the game gives them one.",
         "Your saves are backed up first, as \"Backup <date> (before skin tones)\", and the Family History log notes each change."
       ]
@@ -846,8 +852,8 @@
       "title": "Picture Studio",
       "guide": [
         "Draws your family, and every picture the game has, exactly as the game draws them, from the game folder's own pictures.",
-        "From my save: pick the save folder and family; click anyone to see them as they look now. Store and tray outfits too.",
-        "Make your own: gender, age, hair and face, outfit, pose, skin tone; in the house, the portrait, event picture or family tree.",
+        "From my save: pick the save folder and family; click anyone to see them as they look now, in every view, always. Store and tray outfits too.",
+        "Make your own: gender, age, hair and face, outfit, pose, skin tone; in the house, the portrait, event picture or family tree. A choice a picture does not use is grayed out, with why.",
         "Carrying: all 150 things a family member can hold; ones the game never shows come last, marked so.",
         "Pictures: the game folder's own (patched if its settings are on), the stock game's, or the patcher's own.",
         "Every picture: every sprite, frame, button state, dialog, meter at its levels, font, room and screen, by category. Find searches; (unused) says why the game never shows it.",

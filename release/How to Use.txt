@@ -582,7 +582,11 @@ Next to the Patches tab is a Tools tab for your family saves.
                     Skin Tones patch's ten tones, whether or not it is on;
                     From my save starts at the tone the save keeps).
                     From my save also lists everyone only in the family
-                    tree.
+                    tree, and offers every view for everyone, always (a
+                    view the game never draws them in, in this save, is
+                    marked so and drawn from what the save has). A choice
+                    a picture does not use is grayed out, with why below
+                    the choices.
                     Every picture: every picture the game has, drawn as
                     the game draws it, sorted into categories (meters and
                     bars, buttons, dialogs, icons, fonts, house and yard,

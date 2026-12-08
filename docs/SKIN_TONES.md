@@ -116,6 +116,21 @@ the same in both Virtual Families patchers:
   backed up first ("(before skin tones)"), the file is swapped in, read back and put back on any failure, and each
   change is an "Appearance changed" record ("How: Skin Tones window") when the family has a log
   (`patcher/vf1_skin_tones.py`, `tests/test_skin_tones_tool.py`, `tests/test_skin_tones_window.py`).
+- The same window's **By generation** (the owner, 2026-12-07: "and allow changing skin tones in the family tree. per
+  generation like how last names will work"): pick a generation, 1 to 30 (the Last Names window's numbering,
+  `vf1_tree_last_names.generations`: 1 the founders, a child one below the later of their parents, a married-in spouse
+  beside their spouse). "Set for the whole generation" (a tone, or Random: one tone for all of it) sets everyone in
+  it, except a tone set by hand; every person in the generation is listed too (name, age or "died at N", generation)
+  with their own box and their own Random. The children born to a person whose tone changes, and then theirs, follow
+  by the head rule's middle (`vf1_skin_tones.inherited_tone`: `Inherit` with no +-1 and no 5 in 100 random roll; one
+  parent with no tone counts as the other; neither known: left as they are and listed); adopted children do not
+  inherit, and a child whose tone does not change, or whom the file keeps no tone for, passes nothing on. A tone set
+  by hand is never changed by it. It covers everyone the file keeps a tone for: the household, and the dead and gone
+  by their slot -1 entries (matched by sex, head, body and whole name, `tree_tones`); anyone the file keeps no tone
+  for (the game gives tones only to people it has seen with Skin Tones on), or two entries could be, is grayed out
+  with the reason on their row. Changes show in red bold; nothing is written until Apply, through `set_tones`
+  (`entries=` for the departed): the same backup, swap, read-back and one "Appearance changed" record per person
+  ("How: Skin Tones window, By generation") (`tests/test_skin_tones_by_generation.py`).
 
 ## Who gets which tone
 
