@@ -932,8 +932,10 @@
       "guide": [
         "In Skin Tones' Settings... window, used only while Skin Tones is ticked. No preference: a random tone, each of the eleven as likely.",
         "Pick a tone: 4 in 5 of the people the game makes at random (founders, newcomers, your family the first time) get it; the rest, one of the other ten.",
+        "Every adoption (the Adoption certificate, The Little Visitor, Adoption Services, Spawn outside child) and every marriage proposal gets a random tone at once; Try Again or Reject rolls a new one.",
         "Babies take their tone from their parents. Random inheritance: the Chance of random skin tone (1 to 100) is the share of babies who get any tone instead.",
-        "Default Patches: No preference, Random inheritance off. Owner's Defaults: No preference, Random inheritance on at 50.",
+        "Twins and triplets: three sliders (Same tone, Each inherits from the parents, Each random), 0 to 100 each. Each multiple birth picks one, at the chance shown beside it; all three at 0 means Same tone.",
+        "Default Patches: No preference, Random inheritance off, twins and triplets 100 / 0 / 0. Owner's Defaults: No preference, Random inheritance on at 50, twins and triplets 100 / 100 / 100.",
         "It is saved when you click Enable/Disable Patches, and works from the next time the game starts.",
         "The picture shows the ten tones on a woman and a man, made from your own game's pictures."
       ]

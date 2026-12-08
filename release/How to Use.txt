@@ -314,9 +314,16 @@ a baby's skin tone is quite different from both parents' -- just as in real
 life, where a family may carry genes from an ancestor long ago. This is only
 for fun and variety; no real-life offense or controversy is intended. The same
 window has "Random inheritance": tick it and that share of babies (the "Chance
-of random skin tone", 1 to 100) get any of the eleven tones instead. Default
-Patches: No preference, Random inheritance off. Owner's Defaults: No
-preference, Random inheritance on at 50. The "?" beside Skin Tones (and beside
+of random skin tone", 1 to 100) get any of the eleven tones instead. Every
+adoption (the Adoption certificate, The Little Visitor, Adoption Services,
+Spawn outside child) and every marriage proposal gets a random tone at once;
+Try Again or Reject rolls a new one. Twins and triplets: three sliders, "Same
+tone", "Each inherits from the parents" and "Each random", 0 to 100 each; each
+multiple birth picks one of them, with the chance shown beside it (all three at
+0 means Same tone). Default Patches: No preference, Random inheritance off,
+twins and triplets 100 / 0 / 0. Owner's Defaults: No preference, Random
+inheritance on at 50, twins and triplets 100 / 100 / 100. The "?" beside
+Skin Tones (and beside
 Preferred skin tone) shows the ten tones on a woman and a man, drawn from your
 own game's pictures; the patcher ships none. Change anyone's tone in the game,
 free, with Upgrades, Villager Cheats, Change Appearance (needs Cheat

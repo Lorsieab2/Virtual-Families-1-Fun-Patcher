@@ -65,11 +65,14 @@ def picture(v: gen.Village, edits: ft.Edits) -> str:
     return hashlib.sha256(repr(data).encode("utf-8")).hexdigest()[:16]
 
 
-# Made with the code before the speed-up (see above).
+# Made with the code before the speed-up (see above).  Re-pinned 2026-12-08: these made-up families are all
+# in one generation, so every family's lines lie in the gap above that one row -- which went up through the
+# title and off the page's top.  The row now goes down by the room the lines need: x and every line's shape
+# unchanged, every height moved down by one constant (checked against the code before).
 PINNED = {
-    ("dynamic", 260, 7): "47915ae1603a863a",
-    ("rows", 260, 11): "6854e2ac4a2fa8ee",
-    ("packed", 200, 3): "6fa1bc46e7064a91",
+    ("dynamic", 260, 7): "177550bf05d22e7b",
+    ("rows", 260, 11): "c0fdf67e3d2dda83",
+    ("packed", 200, 3): "92d98f74abbaa645",
 }
 
 

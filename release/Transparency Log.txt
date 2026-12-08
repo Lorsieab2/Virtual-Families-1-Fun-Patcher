@@ -362,7 +362,10 @@ Settings and defaults
   All Patches does not. Its Preferred skin tone (in its Settings... window) is written to
   settings.ini [SkinTones] PreferredTone (0 no preference, 1..10, 15 Default/Base Game), and its Random
   inheritance to [SkinTones] RandomInheritance (0 off, else the chance of a random skin tone, 1..100;
-  Owner's Defaults: on at 50). Its "?" picture of the ten tones is
+  Owner's Defaults: on at 50), and its Twins and triplets sliders to [SkinTones] TwinsSame, TwinsInherit
+  and TwinsRandom (0..100 each; Default Patches 100, 0, 0; Owner's Defaults 100, 100, 100). Every random
+  new person (adoption candidates, suitors, adopted children) gets a random skin tone while it is on.
+  Its "?" picture of the ten tones is
   made from the chosen game folder's own pictures when it is shown; no game picture ships.
 - Presets in the patcher window, as the Virtual Villagers Fun Patcher's: Select All Patches (every setting
   except the Experimental ones, Skin Tones, Change Sex and Gender Presentation, Content Notes, Content
