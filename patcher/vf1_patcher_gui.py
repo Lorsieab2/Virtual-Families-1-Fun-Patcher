@@ -4981,20 +4981,33 @@ class VF1PatcherGUI:
         return self._show_skin_tones_dialog(folders)
 
     def _show_skin_tones_dialog(self, folders: list[Path]) -> tk.Toplevel:
+        import random as _random
+        import struct
+        import vf1_genealogy as genealogy
+        import vf1_tree_last_names as tree_names
         dialog, frame = self._scrolling_dialog("Skin Tones")
         ttk.Label(
             frame,
             text=(
                 "Choose each family member's skin tone, the one the Skin Tones patch draws in the game: S1 Porcelain "
-                "to S10 Ebony, or Default/Base Game (the game's own skin). The game must be closed: it writes the tones "
-                "itself when it saves. The save folder is backed up first, into <save folder>\\Backups\\Backup <date "
-                "and time> (before skin tones), and the family's Family History log notes each change."
+                "to S10 Ebony, or Default/Base Game (the game's own skin). By generation below sets the tones of "
+                "everyone in the family tree the skin tones file keeps, a generation at a time or one by one; their "
+                "children and grandchildren then follow by the inheritance rule. Changed tones show in red bold; "
+                "nothing is written until you press Apply. The game must be closed: it writes the tones itself when "
+                "it saves. The save folder is backed up first, into <save folder>\\Backups\\Backup <date and time> "
+                "(before skin tones), and the family's Family History log notes each change."
             ),
             wraplength=560, justify="left",
         ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
         folder_var = tk.StringVar()
         problem_var = tk.StringVar()
-        state: dict = {"slots": [], "family": None, "rows": []}
+        state: dict = {"slots": [], "family": None, "rows": [], "tree": None, "tree_rows": [], "vars": {},
+                       "labels": {}, "start": {}, "hand": set(), "pinned": set(), "unfit": {}, "generation": None}
+        filling = [False]
+        normal_font = tkfont.nametofont("TkDefaultFont")
+        bold_font = normal_font.copy()
+        bold_font.configure(weight="bold")
+        dialog._vf1_bold_font = bold_font  # type: ignore[attr-defined]   # kept: a dropped font is deleted
 
         ttk.Label(frame, text="Save folder:").grid(row=1, column=0, sticky="w")
         folder_box = ttk.Combobox(frame, textvariable=folder_var, values=[folder.name for folder in folders],
@@ -5006,10 +5019,12 @@ class VF1PatcherGUI:
         ttk.Label(frame, text="Skin tones:").grid(row=3, column=0, sticky="nw", pady=(8, 0))
         people = ttk.Frame(frame)
         people.grid(row=3, column=1, columnspan=2, sticky="we", pady=(8, 0))
+        by_generation = ttk.LabelFrame(frame, text="By generation (everyone in the family tree)", padding=8)
+        by_generation.grid(row=4, column=0, columnspan=3, sticky="we", pady=(10, 0))
         ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=560, justify="left").grid(
-            row=4, column=0, columnspan=3, sticky="w", pady=(4, 0))
+            row=5, column=0, columnspan=3, sticky="w", pady=(4, 0))
         buttons = ttk.Frame(frame)
-        buttons.grid(row=5, column=0, columnspan=3, sticky="w", pady=(12, 0))
+        buttons.grid(row=6, column=0, columnspan=3, sticky="w", pady=(12, 0))
         apply_button = ttk.Button(buttons, text="Apply")
         apply_button.pack(side="left")
         ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
@@ -5022,6 +5037,14 @@ class VF1PatcherGUI:
             picked = slot_list.curselection()
             return state["slots"][picked[0]] if picked else None
 
+        def tone_of(pid: int) -> int:
+            """The tone a tree row's box holds now (NONE: not set)."""
+            row = next(r for r in state["tree_rows"] if r.person.pid == pid)
+            if row.member is None:
+                return skin_tones.NONE
+            value = skin_tones.choice_value(state["vars"][pid].get(), row.member.birth)
+            return row.member.tone if value is None else value
+
         def wanted() -> dict[int, int]:
             out: dict[int, int] = {}
             for member, box in state["rows"]:
@@ -5031,6 +5054,34 @@ class VF1PatcherGUI:
                 if value is not None and value != member.tone:
                     out[member.slot] = value
             return out
+
+        def wanted_entries() -> dict[int, tuple]:
+            """The people By generation changed who are not in the house: entry -> (person, tone)."""
+            out: dict[int, tuple] = {}
+            for row in state["tree_rows"]:
+                if row.household or row.problem or row.entry is None:
+                    continue
+                tone = tone_of(row.person.pid)
+                if tone != row.member.tone:
+                    out[row.entry] = (row.member, tone)
+            return out
+
+        def restyle() -> None:
+            """Red bold for each person whose tone the boxes would change (the Virtual Villagers patcher's look)."""
+            for row in state["tree_rows"]:
+                for label in state["labels"].get(row.person.pid, []):
+                    changed = row.member is not None and not row.problem and tone_of(row.person.pid) != row.member.tone
+                    with contextlib.suppress(tk.TclError):
+                        label.configure(font=bold_font if changed else normal_font,
+                                        foreground="#c00000" if changed else "")
+            for member, box in state["rows"]:
+                label = state["labels"].get(("slot", member.slot))
+                if label is not None and box is not None:
+                    value = skin_tones.choice_value(box.get(), member.birth)
+                    changed = value is not None and value != member.tone
+                    with contextlib.suppress(tk.TclError):
+                        label.configure(font=bold_font if changed else normal_font,
+                                        foreground="#c00000" if changed else "")
 
         def refresh_check(*_args) -> None:
             family = state["family"]
@@ -5044,35 +5095,197 @@ class VF1PatcherGUI:
             elif family is not None and not family.members:
                 problem = "Nobody lives in this family's house."
             problem_var.set(problem or "")
-            apply_button.configure(state="normal" if problem is None and wanted() else "disabled")
+            apply_button.configure(state="normal" if problem is None and (wanted() or wanted_entries())
+                                   else "disabled")
+            restyle()
+
+        def var_for(pid: int, label: str) -> tk.StringVar:
+            if pid not in state["vars"]:
+                var = tk.StringVar(value=label)
+                var.trace_add("write", lambda *_a, pid=pid: None if filling[0] else hand_set(pid))
+                state["vars"][pid] = var
+            return state["vars"][pid]
+
+        def hand_set(pid: int) -> None:
+            state["hand"].add(pid)
+            refresh_check()
+
+        def set_tone(pid: int, tone: int) -> None:
+            filling[0] = True
+            try:
+                state["vars"][pid].set(skin_tones.tone_label(tone))
+            finally:
+                filling[0] = False
+
+        def autofill(sources) -> None:
+            """The tones the inheritance rule gives the children (born, not adopted) of the people just set, and their
+            children, oldest generation first (vf1_skin_tones.inherited_tone). A tone set by hand, or by Set or Random,
+            is never changed."""
+            tree = state["tree"]
+            if tree is None:
+                return
+            # It flows only through tones that change: a child whose tone the file does not keep (grayed out), or
+            # whose tone stays the same, passes nothing on (their children keep theirs).
+            by_pid = {r.person.pid: r for r in state["tree_rows"]}
+            changed = set(sources)
+            for q in tree.people:                               # oldest generation first
+                if q.pid in changed or q.adopted or not ({q.father, q.mother} & changed):
+                    continue
+                row = by_pid[q.pid]
+                if q.pid in state["hand"] or q.pid in state["pinned"] or row.problem or row.member is None:
+                    continue
+                father = tone_of(q.father) if q.father in by_pid else skin_tones.NONE
+                mother = tone_of(q.mother) if q.mother in by_pid else skin_tones.NONE
+                tone = skin_tones.inherited_tone(father, mother)
+                if tone is None:
+                    state["unfit"][q.pid] = "neither parent's tone is known"
+                    continue
+                state["unfit"].pop(q.pid, None)
+                if tone != tone_of(q.pid):
+                    set_tone(q.pid, tone)
+                    changed.add(q.pid)
+
+        def set_people(pairs) -> None:
+            done = []
+            for row, tone in pairs:
+                pid = row.person.pid
+                if row.problem or row.member is None or pid in state["hand"]:
+                    continue
+                set_tone(pid, tone)
+                state["pinned"].add(pid)
+                done.append(pid)
+            autofill(done)
+            refresh_check()
+
+        def chose_one(row) -> None:
+            """A tone picked in one person's box in By generation: theirs by hand; their descendants follow."""
+            pid = row.person.pid
+            state["hand"].add(pid)
+            autofill([pid])
+            refresh_check()
+
+        def random_one(row) -> None:
+            tones = [t for t in skin_tones.scale() if t != tone_of(row.person.pid)]
+            state["hand"].discard(row.person.pid)
+            set_people([(row, _random.SystemRandom().choice(tones))])
+
+        generation_var = tk.StringVar()
+        whole_var = tk.StringVar()
+
+        def generation_rows():
+            try:
+                number = int(generation_var.get())
+            except ValueError:
+                return []
+            return [r for r in state["tree_rows"] if r.person.generation == number]
+
+        def set_generation(label: str | None = None) -> None:
+            tone = skin_tones.choice_value(label if label is not None else whole_var.get(), skin_tones.NONE)
+            if tone is None:
+                return
+            set_people([(row, tone) for row in generation_rows()])
+
+        def random_generation() -> None:
+            tone = _random.SystemRandom().choice(skin_tones.scale())
+            whole_var.set(skin_tones.tone_label(tone))
+            set_generation()
+
+        def show_generation(*_args) -> None:
+            holder = state["generation"]
+            if holder is not None:
+                holder.destroy()
+            holder = ttk.Frame(by_generation)
+            holder.grid(row=2, column=0, columnspan=5, sticky="w", pady=(6, 0))
+            state["generation"] = holder
+            for pid in list(state["labels"]):
+                if isinstance(pid, int):
+                    state["labels"][pid] = [w for w in state["labels"][pid] if w.winfo_exists()
+                                            and w.master is not holder]
+            for n, row in enumerate(generation_rows()):
+                label = ttk.Label(holder, text=row.person.label(), wraplength=300, justify="left")
+                label.grid(row=n, column=0, sticky="w", padx=(0, 10), pady=1)
+                if row.problem:
+                    ttk.Label(holder, text=row.problem, foreground="#808080", wraplength=320, justify="left").grid(
+                        row=n, column=1, columnspan=2, sticky="w", pady=1)
+                    continue
+                state["labels"].setdefault(row.person.pid, []).append(label)
+                box = ttk.Combobox(holder, textvariable=state["vars"][row.person.pid],
+                                   values=skin_tones.choices(row.member), state="readonly", width=22)
+                box.grid(row=n, column=1, sticky="w", padx=(0, 6), pady=1)
+                box.bind("<<ComboboxSelected>>", lambda _e, row=row: chose_one(row))
+                ttk.Button(holder, text="Random", command=lambda row=row: random_one(row)).grid(
+                    row=n, column=2, sticky="w", pady=1)
+            restyle()
+
+        def load_generations() -> None:
+            for child in by_generation.winfo_children():
+                child.destroy()
+            state["generation"] = None
+            there = sorted({r.person.generation for r in state["tree_rows"]
+                            if 1 <= r.person.generation <= tree_names.MAX_GENERATION})
+            ttk.Label(by_generation, text="Generation:").grid(row=0, column=0, sticky="w")
+            pick_box = ttk.Combobox(by_generation, textvariable=generation_var,
+                                    values=[str(n) for n in range(1, tree_names.MAX_GENERATION + 1)],
+                                    state="readonly", width=5)
+            pick_box.grid(row=0, column=1, sticky="w", padx=(6, 12))
+            ttk.Label(by_generation, text=(f"(generations 1 to {there[-1]} are in this family; 1 is the founders)"
+                                           if there else "(nobody is known)")).grid(row=0, column=2, columnspan=3,
+                                                                                    sticky="w")
+            ttk.Label(by_generation, text="Set for the whole generation:").grid(row=1, column=0, columnspan=2,
+                                                                               sticky="w", pady=(6, 0))
+            ttk.Combobox(by_generation, textvariable=whole_var, values=list(skin_tones.PRESETS), state="readonly",
+                         width=22).grid(row=1, column=2, sticky="w", padx=(0, 6), pady=(6, 0))
+            ttk.Button(by_generation, text="Set", command=set_generation).grid(row=1, column=3, sticky="w",
+                                                                               pady=(6, 0))
+            ttk.Button(by_generation, text="Random", command=random_generation).grid(row=1, column=4, sticky="w",
+                                                                                     padx=(6, 0), pady=(6, 0))
+            pick_box.bind("<<ComboboxSelected>>", show_generation)
+            generation_var.set(str(there[0]) if there else "")
+            show_generation()
 
         def load_family(*_args) -> None:
             for child in people.winfo_children():
                 child.destroy()
-            state["rows"] = []
-            state["family"] = None
+            state.update(rows=[], family=None, tree=None, tree_rows=[], vars={}, labels={}, hand=set(),
+                         pinned=set(), unfit={})
             info, where = chosen_slot(), folder()
             if info is not None and where is not None and info.problem is None:
                 family = skin_tones.read_family(where, info.slot)
                 state["family"] = family
+                try:
+                    _family, state["tree"], state["tree_rows"] = skin_tones.tree_tones(where, info.slot, family)
+                except (genealogy.GenealogyError, OSError, ValueError, IndexError, struct.error):
+                    state["tree"], state["tree_rows"] = None, []
+                by_slot = {r.member.slot: r for r in state["tree_rows"] if r.household and r.member is not None}
                 if family.problem is None:
                     for row, member in enumerate(family.members):
                         sex = "female" if member.gender == 1 else "male"
                         parents = f"; {member.parents_text}" if member.parents_text else ""
-                        ttk.Label(people, text=f"{member.name} ({sex}, {member.age_years}{parents})").grid(
-                            row=row, column=0, sticky="w", pady=1)
+                        label = ttk.Label(people, text=f"{member.name} ({sex}, {member.age_years}{parents})")
+                        label.grid(row=row, column=0, sticky="w", pady=1)
+                        state["labels"][("slot", member.slot)] = label
                         box = None
                         if member.editable:
-                            box = ttk.Combobox(people, values=skin_tones.choices(member), state="readonly", width=22)
-                            box.set(member.shown_tone)
+                            tree_row = by_slot.get(member.slot)
+                            if tree_row is not None:
+                                var = var_for(tree_row.person.pid, member.shown_tone)
+                            else:
+                                var = tk.StringVar(value=member.shown_tone)
+                                state["vars"][("slot", member.slot)] = var
+                            box = ttk.Combobox(people, textvariable=var, values=skin_tones.choices(member),
+                                               state="readonly", width=22)
                             box.bind("<<ComboboxSelected>>", refresh_check)
                             box.grid(row=row, column=1, sticky="w", padx=(8, 0), pady=1)
                         else:
                             ttk.Label(people, text=skin_tones.NO_TONE_YET).grid(
                                 row=row, column=1, sticky="w", padx=(8, 0), pady=1)
                         state["rows"].append((member, box))
+                for tree_row in state["tree_rows"]:
+                    if tree_row.member is not None and not tree_row.problem:
+                        var_for(tree_row.person.pid, tree_row.member.shown_tone)
             elif info is not None and info.problem:
                 state["family"] = skin_tones.Family(where, info.slot, info.problem)
+            load_generations()
             refresh_check()
 
         def load_slots(*_args) -> None:
@@ -5090,23 +5303,30 @@ class VF1PatcherGUI:
 
         def start() -> None:
             info, where, family = chosen_slot(), folder(), state["family"]
-            changes = wanted()
-            if info is None or where is None or family is None or family.problem or not changes:
+            changes, entries = wanted(), wanted_entries()
+            if info is None or where is None or family is None or family.problem or not (changes or entries):
                 return
             by_slot = {member.slot: member for member, _box in state["rows"]}
             lines = [f"{by_slot[slot].name}: {skin_tones.tone_label(by_slot[slot].tone)} -> "
                      f"{skin_tones.tone_label(tone)}" for slot, tone in changes.items()]
+            lines += [f"{member.name} (not in the house): {skin_tones.tone_label(member.tone)} -> "
+                      f"{skin_tones.tone_label(tone)}" for member, tone in entries.values()]
+            left = [f"{row.person.name.rstrip(' ')}: {state['unfit'][row.person.pid]}"
+                    for row in state["tree_rows"] if row.person.pid in state["unfit"]]
+            more = ("\n\nLeft as they are:\n" + "\n".join(left)) if left else ""
             if not messagebox.askyesno(
                 "Skin Tones",
-                f"Change these skin tones in Save {info.slot} ({where.name})?\n\n" + "\n".join(lines)
+                f"Change these skin tones in Save {info.slot} ({where.name})?\n\n" + "\n".join(lines) + more
                 + "\n\nThe save folder is backed up first.",
                 parent=dialog,
             ):
                 return
+            how = "Skin Tones window, By generation" if (entries or state["pinned"] or state["hand"]) \
+                else "Skin Tones window"
             try:
                 result = self._run_with_wait(
                     "Setting the skin tones…\n\nThe save folder is backed up first.",
-                    lambda: skin_tones.set_tones(where, info.slot, changes),
+                    lambda: skin_tones.set_tones(where, info.slot, changes, entries=entries, how=how),
                 )
             except (skin_tones.SkinToneError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set("Skin Tones: nothing was changed.")
@@ -5133,6 +5353,11 @@ class VF1PatcherGUI:
                     box.set(label)
             refresh_check()
 
+        def generation_pick(name: str, label: str) -> None:   # a choice in a By generation box (the tests)
+            row = next(r for r in generation_rows() if r.person.name == name)
+            state["vars"][row.person.pid].set(label)
+            chose_one(row)
+
         apply_button.configure(command=start)
         folder_box.bind("<<ComboboxSelected>>", load_slots)
         slot_list.bind("<<ListboxSelect>>", load_family)
@@ -5149,6 +5374,15 @@ class VF1PatcherGUI:
         dialog._vf1_start = start  # type: ignore[attr-defined]
         dialog._vf1_choose = choose  # type: ignore[attr-defined]
         dialog._vf1_pick = pick  # type: ignore[attr-defined]
+        dialog._vf1_generation_var = generation_var  # type: ignore[attr-defined]
+        dialog._vf1_whole_var = whole_var  # type: ignore[attr-defined]
+        dialog._vf1_show_generation = show_generation  # type: ignore[attr-defined]
+        dialog._vf1_set_generation = set_generation  # type: ignore[attr-defined]
+        dialog._vf1_random_generation = random_generation  # type: ignore[attr-defined]
+        dialog._vf1_generation_rows = generation_rows  # type: ignore[attr-defined]
+        dialog._vf1_generation_pick = generation_pick  # type: ignore[attr-defined]
+        dialog._vf1_random_one = random_one  # type: ignore[attr-defined]
+        dialog._vf1_tone_of = tone_of  # type: ignore[attr-defined]
         self._hold(dialog)
         return dialog
 
