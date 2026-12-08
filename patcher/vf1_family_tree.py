@@ -4921,13 +4921,26 @@ def _separate(drawn: list, lay: Layout | None = None, widths: dict | None = None
 # Head pictures
 # ---------------------------------------------------------------------------
 
-def sheet_name(game: int, p: gen.Person) -> str | None:
+def sheet_name(game: int, p: gen.Person, present: dict | None = None) -> str | None:
+    """The head sheet a portrait is drawn from: the game's own young heads, or -- the Virtual Villagers Fun Patcher's
+    "Family Tree portraits show the person's skin tone" -- that sheet in the person's own skin tone (1..10) when it is
+    in `present` (sheets_present made it: Skin Tones is on in the game folder).  Default/Base Game (15), no tone
+    kept, or no toned sheet: the game's own, drawn exactly as before."""
     if p.upcoming or p.sex not in ("Male", "Female"):
         return None
-    return SHEETS[game][0] if p.sex == "Male" else SHEETS[game][1]
+    own = SHEETS[game][0] if p.sex == "Male" else SHEETS[game][1]
+    tone = getattr(p, "skin_tone", 0)
+    if present and 1 <= tone <= SKIN_TONE_COUNT:
+        toned = toned_name(tone, own)
+        if toned in present:
+            return toned
+    return own
 
 
-def sheets_present(game: int, images: Path | None) -> dict[str, Path]:
+def sheets_present(game: int, images: Path | None, village: gen.Village | None = None,
+                   edits: "Edits | None" = None) -> dict[str, Path]:
+    """The head sheets in the game's Images folder; with `village`, also each sheet in the skin tones its members
+    are drawn in (toned_sheets)."""
     if images is None:
         return {}
     out = {}
@@ -4935,6 +4948,93 @@ def sheets_present(game: int, images: Path | None) -> dict[str, Path]:
         path = Path(images) / name
         if path.is_file():
             out[name] = path
+    if village is not None and out:
+        out.update(toned_sheets(game, Path(images), village, edits))
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Head pictures in each person's skin tone
+# ---------------------------------------------------------------------------
+# The Skin Tones patch (vf1skin.dll) draws a toned person's head from a copy of its row of cells with the skin
+# recolored (vf1skin.cpp MakeRow); the patcher's own copy of that recolor is vf1_skin_art (tests/test_skin_tone_draw.py
+# holds the two together), and vf1_people_pictures.toned_row makes the row as the DLL does -- only from the very sheet
+# its mask was made from.  The tree's toned sheets hold, for every head row, the face it draws (column HEAD_FRAME):
+# toned for the rows a member of that tone shows, the game's own for the rest.  They are written to the temporary
+# folder (never beside the game or the save) and named by their contents.
+
+SKIN_TONE_COUNT = 10
+TONED_FOLDER_NAME = ("Virtual Families 1 Fun Patcher", "Family Tree skin tones")
+
+
+def toned_name(tone: int, sheet: str) -> str:
+    """The name a head sheet in skin tone `tone` has among the sheets present."""
+    return f"vf1skin_{tone:02d}_{sheet}"
+
+
+def skin_tones_on(images: Path) -> bool:
+    """Skin Tones is on in the game folder whose Images these are: its DLL installed and settings.ini [Patches]
+    SkinTones=1, as vf1skin.dll checks before it draws anyone toned (SettingOn)."""
+    import vf1_patcher
+    files = Path(images).parent / vf1_patcher.PATCHER_FOLDER
+    if not (files / "vf1skin.dll").is_file():
+        return False
+    try:
+        data = (files / vf1_patcher.SETTINGS_INI).read_bytes()
+    except OSError:
+        return False
+    return vf1_patcher.read_ini_section(data, "Patches").get("SkinTones", "0") == "1"
+
+
+def toned_sheets(game: int, images: Path, village: gen.Village, edits: "Edits | None" = None) -> dict[str, Path]:
+    """{toned_name: its file} of each head sheet in each skin tone a member of `village` is drawn in, with that
+    member's heads (now, earlier and the one the player chose) toned.  {} when Skin Tones is off in the game folder;
+    a sheet that is not the game's own (its mask refuses it) gives none, so it is drawn as it is."""
+    import tempfile
+    import hashlib
+    import vf1_people_pictures as pp
+    import vf1_picture_image as pi
+    if not skin_tones_on(images):
+        return {}
+    rows: dict[tuple[str, int], set[int]] = {}
+    for p in village.people.values():
+        tone = getattr(p, "skin_tone", 0)
+        sheet = sheet_name(game, p)
+        if sheet is None or not 1 <= tone <= SKIN_TONE_COUNT:
+            continue
+        heads = {p.head, *(h for h, _b in p.old_looks)}
+        if edits is not None:
+            heads.add(look_of(edits, village, p)[0])
+        rows.setdefault((sheet, tone), set()).update(h for h in heads if isinstance(h, int) and h >= 0)
+    if not rows:
+        return {}
+    art = pp.Art(Path(images).parent, "game")
+    folder = Path(tempfile.gettempdir()).joinpath(*TONED_FOLDER_NAME)
+    out: dict[str, Path] = {}
+    for (sheet, tone), wanted in sorted(rows.items()):
+        try:
+            if pp.skin_mask(art, sheet) is None:
+                continue
+            source = art.image(sheet)
+            made = pi.Image(source.width, source.height)
+            left, stride = HEAD_FRAME * HEAD_W * 4, HEAD_W * 4
+            for row in range(source.height // HEAD_H):
+                band = pp.toned_row(art, sheet, row * HEAD_H, HEAD_H, tone) if row in wanted else None
+                for y in range(HEAD_H):
+                    at = ((row * HEAD_H + y) * source.width) * 4 + left
+                    line = (band.data[y * band.width * 4 + left:y * band.width * 4 + left + stride] if band is not None
+                            else source.data[at:at + stride])
+                    made.data[at:at + stride] = line
+            data = made.to_png()
+            path = folder / f"{tone:02d}-{hashlib.sha256(data).hexdigest()[:16]}-{sheet}"
+            if not path.is_file():
+                folder.mkdir(parents=True, exist_ok=True)
+                temp = path.with_name(path.name + ".tmp")
+                temp.write_bytes(data)
+                temp.replace(path)
+        except (OSError, pi.PictureError, ValueError):
+            continue
+        out[toned_name(tone, sheet)] = path
     return out
 
 
@@ -5545,7 +5645,7 @@ def face_inside(lay: Layout, p: gen.Person, present: dict, y: float, fy: float, 
     have the face standing out over its top.  The words keep their place under the face; where the
     frame is too short for them they run on below it, or, kept inside the shape (Edits.text_inside),
     are made smaller by the usual fitting."""
-    sheet = sheet_name(lay.village.game, p)
+    sheet = sheet_name(lay.village.game, p, present)
     box = face_box(present, sheet, look_of(lay.edits, lay.village, p)[0])
     _left, head_top, _text_top, _lines = placement(lay, p, box)
     pic, _words = inner_sizes(lay, p)
@@ -5565,7 +5665,7 @@ def fixed_words_reach(lay: Layout, p: gen.Person, fw: float, fh: float, present:
     run on below it.  As _node draws them."""
     scale = fixed_scale(lay, p, fw, fh)
     pic, words = inner_sizes(lay, p)
-    sheet = sheet_name(lay.village.game, p)
+    sheet = sheet_name(lay.village.game, p, present)
     box = face_box(present or {}, sheet, look_of(lay.edits, lay.village, p)[0])
     _left, head_top, text_top, lines = placement(lay, p, box)
     shift = face_inside(lay, p, present or {}, 0.0, (NODE_H - fh) / 2, fh, scale)
@@ -8327,7 +8427,7 @@ def _node(lay: Layout, p: gen.Person, present: dict, add) -> None:
                      bold=k == 0, centre=True, pid=p.id, role="names" if k == 0 else "portraits",
                      edit=f"person:{p.id}"))
         return
-    sheet = sheet_name(lay.village.game, p)
+    sheet = sheet_name(lay.village.game, p, present)
     head = look_of(lay.edits, lay.village, p)[0]
     box = face_box(present, sheet, head)
     head_left, head_top, text_top, lines = placement(lay, p, box)
@@ -8877,7 +8977,7 @@ def write(folder: Path, game: int, slot: int, images: Path | None, game_title: s
     import vf1_gdiplus
     folder = Path(folder)
     village, edits, lay = build(folder, game, slot, edits)
-    present = sheets_present(game, images)
+    present = sheets_present(game, images, village, edits)
     pages = [scene(layout(village, edits, k), game_title, present, images, library)     # as the player arranged it
              for k in range(lay.pages)]
     title = title_lines(replace(lay, pages=1), game_title)[0]

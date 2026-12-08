@@ -246,8 +246,14 @@ Giving is not logged.
 3. The kept-row limit's freeing (96 MB): designed to free only between blits; not reached in the tests.
 4. Two Family Tree people with the same name and sex in neighbouring generations who are NOT the same person and have
    the same head and body could share a tone (the heir rule).
-5. The patcher's own pictures (Family Tree Maker, the Clothing and Hairstyles page's previews) still show the game's
-   own skin: a later step. Picture Studio draws every family-member picture in any tone (Skin tone, Baby's skin
+5. The Clothing and Hairstyles page's previews still show the game's own skin: a later step. The Family Tree Maker
+   draws each portrait in the person's kept tone (the Virtual Villagers patcher's "Family Tree portraits show the
+   person's skin tone"): the tone is read from the file the game uses (`choose_file`), each person found as the DLL
+   finds them (`vf1_genealogy.read_skin_tones`: SlotPerson for the living, TreePerson's place rule for everyone else),
+   and the head from a copy of the sheet whose faces are toned by `vf1_people_pictures.toned_row` -- only while Skin
+   Tones is on in the game folder and only from the game's own sheet; Default/Base Game, no tone kept, or a changed
+   sheet draws the head as before. The hover text names the tone (`tests/test_tree_portrait_skin_tones.py`, which also
+   holds the tree's face to `VF1Skin_TonePicture` on the same row). Picture Studio draws every family-member picture in any tone (Skin tone, Baby's skin
    tone) with this recolour (vf1_skin_art.toned_band), and From my save starts at the tone this file keeps.
 6. A first draw of a row now sorts each person's skin colours, searches for its middle (24 steps over its colours) and
    shades each colour with the VV method (14-step searches): a little slower than before the first time a row is
