@@ -1769,6 +1769,13 @@ static int CeWriteDialog(HWND owner, int index) {
 }
 
 // ---- the Custom Events window: the list, the picked event described beside it, and its buttons
+// A written event the Content Filters keep out now (F08 ticked after it was written: its sickness): listed, marked
+// "kept out by your Content Filters" and never played, as in the Virtual Families 2 patcher. (The patcher already left
+// out the compiled events a filter keeps out.)
+static bool CeKeptOut(const CeEvent &ev) {
+    return ev.written && (gContentFilters & kCeSickFilter) && CeEventSickens(ev);
+}
+
 // What the event is: its words, its answers, each answer's outcomes with their chances and what each changes.
 static void CeDescribe(const CeEvent &ev, CeBuf &b) {
     wchar_t line[700];
@@ -1782,7 +1789,7 @@ static void CeDescribe(const CeEvent &ev, CeBuf &b) {
                        L"plays."));
         CeBufAdd(b, L"\r\n");
     }
-    if (ev.written && (gContentFilters & kCeSickFilter) && CeEventSickens(ev)) {
+    if (CeKeptOut(ev)) {
         CeBufAdd(b, TR(L"It can make someone sick, which your Content Filters keep out (F08), so it is not played."));
         CeBufAdd(b, L"\r\n");
     }
@@ -1866,6 +1873,10 @@ static void CeFillList(HWND dlg, int select) {
             swprintf(line, 400, TR(L"%.80ls  (written in the game)"), gCustomEvents[i].title);
         else
             wcsncpy_s(line, 400, gCustomEvents[i].title ? gCustomEvents[i].title : L"", _TRUNCATE);
+        if (CeKeptOut(gCustomEvents[i])) {          // listed, marked, never played (CeKeptOut)
+            wcsncat_s(line, 400, L" - ", _TRUNCATE);
+            wcsncat_s(line, 400, TR(L"kept out by your Content Filters"), _TRUNCATE);
+        }
         int row = (int)SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
         if (row >= 0) SendMessageW(list, LB_SETITEMDATA, row, i);
         if (i == select && row >= 0) pick = row;
@@ -1903,7 +1914,7 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
             if (index < 0) break;
             wchar_t s[400];
             // a written event the Content Filters now keep out (F08 ticked after it was written) is not played
-            if (gCustomEvents[index].written && (gContentFilters & kCeSickFilter) && CeEventSickens(gCustomEvents[index])) {
+            if (CeKeptOut(gCustomEvents[index])) {
                 Message(dlg, TR(L"This event can make someone sick, and your Content Filters keep serious illness out "
                                 L"(F08). Edit the event to take the sickness out, or untick F08 in the patcher."));
                 break;

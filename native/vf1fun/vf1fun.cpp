@@ -596,7 +596,11 @@ static void PromoteVillager(int i) {
 }
 static void ChangeCareer(int i) { ((ResetCareerFn)0x48F020)(Villager(i) + 0x2B6C); }
 
+// Living family members at home only: VillagerPresent is the slot's present flag AND a health above 0 (0 is how the
+// game marks a death), so Max health never writes 100 over a dead or departed person's 0 and never revives anyone.
+// The one caller (VillagerCheatsProc) already skips them; this guard keeps it so for any later caller.
 static void ApplyVillagerCheat(int i, int id) {
+    if (i < 0 || i >= VillagerSlots || !VillagerPresent(i)) return;
     if (id == ID_VC_HEALTH || id == ID_VC_ALL) *Stat(i, STAT_HEALTH) = 100;
     if (id == ID_VC_CURE || id == ID_VC_ALL) CureVillager(i);
     if (id == ID_VC_HAPPY || id == ID_VC_ALL) *Stat(i, STAT_HAPPINESS) = 100;
