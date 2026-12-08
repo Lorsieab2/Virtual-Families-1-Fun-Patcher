@@ -322,6 +322,53 @@ def test_each_inherits_rolls_the_head_rule_for_each_baby(built):
     assert any(a != b for a, b in tones)                               # each its own roll
 
 
+@pytest.mark.parametrize("twins,outcome", [((0, 0, 100), 3), ((0, 100, 0), 2), ((100, 0, 0), 1)])
+def test_the_outcome_outlives_a_save_and_load_until_the_birth(built, twins, outcome):
+    """The owner's rule, everything is logged: twins conceived in an earlier session still have their outcome for the
+    Birth record. The file keeps it in the top bits of each unborn baby's birth byte; the tone itself is unchanged."""
+    w = family(built, twins=twins)
+    w.load()
+    fresh_pregnancy(w)
+    assert w.conceive(rolls=[0, 99], names=["Kit", "Kat"]) == 1
+    babies = [s for s in (w.e.r32(w.state + 0x1B120 + 4 * k) for k in range(3)) if s != INVALID]
+    tones = [w.tone(s) for s in babies]
+    assert w.save_game() == 1
+    raw = w.sidecar()
+    people = st.read(raw)
+    assert people is not None                                          # the tools still read the file
+    count = struct.unpack_from("<I", raw, 48)[0]
+    bits = {}
+    for i in range(count):
+        e = raw[st.HEADER + i * st.ENTRY:st.HEADER + (i + 1) * st.ENTRY]
+        bits[struct.unpack_from("<i", e, 0)[0]] = e[35] >> 4
+    assert [bits[s] for s in babies] == [outcome] * len(babies)
+    assert all(v == 0 for s, v in bits.items() if s not in babies)     # nobody else carries any
+    by_slot = {p.slot: p for p in people.people}
+    assert [(by_slot[s].tone, by_slot[s].birth) for s in babies] == [t for t in tones]
+    # a later session: the load starts from nothing in memory (ClearEntries), only the file
+    assert w.load() == 1
+    assert [w.twins_outcome(s) for s in babies] == [outcome] * len(babies)
+    assert [w.tone(s) for s in babies] == tones                        # the birth tone is the tone, not the bits
+    # born: the next file no longer carries the outcome (the Birth record has named it)
+    for s in babies:
+        w.e.write(w.villager(s) + 0x13574, b"\x01")
+    assert w.save_game() == 1
+    raw = w.sidecar()
+    count = struct.unpack_from("<I", raw, 48)[0]
+    assert all(raw[st.HEADER + i * st.ENTRY + 35] >> 4 == 0 for i in range(count))
+
+
+def test_the_file_refuses_an_outcome_that_is_not_one_of_the_three(built):
+    w = family(built, twins=(0, 0, 100))
+    w.load()
+    w.set_tone(3, 4)
+    assert w.save_game() == 1
+    raw = bytearray(w.sidecar())
+    raw[st.HEADER + 35] |= 4 << 4
+    raw[-8:] = struct.pack("<Q", st.fnv1a64(bytes(raw[:-8])))
+    assert st.read(bytes(raw)) is None
+
+
 def test_all_three_at_zero_is_same_tone(built):
     w = family(built, twins=(0, 0, 0))
     w.load()

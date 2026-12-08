@@ -35,7 +35,8 @@
 //   <save folder>\Virtual Families 1 Patcher Data\Skin Tones\<save file>.dat
 //
 // One entry per person, the Virtual Villagers patcher's two bytes (value: 0 none, 1..10 the tone, 15 Default/Base Game;
-// birth: the tone they were born with or first given), keyed by the villager slot + sex + name (a rename follows the
+// birth: the tone they were born with or first given, in its low four bits; a twin or triplet not born yet keeps its
+// birth's Twins and triplets outcome, 1..3, in the top bits, so the Birth record names it after a load), keyed by the villager slot + sex + name (a rename follows the
 // game's CFamilyTree::ChangeName), with up to two Family Tree places (generation, place), so the tree keeps drawing the
 // dead and those who left in their tone. A file that does not validate is set aside (".unreadable-<k>.dat"), never
 // overwritten or deleted; a file another program holds open is left exactly as it is (and nothing is toned or written
@@ -335,6 +336,8 @@ struct Entry {
 };
 enum { kEntry = 64, kMaxEntries = 400 };
 typedef char EntrySizeCheck[sizeof(Entry) == kEntry ? 1 : -1];
+static const unsigned kBirthAt = 35;              // the birth byte's place in an entry
+typedef char BirthAtCheck[FIELD_OFFSET(Entry, birth) == kBirthAt ? 1 : -1];
 
 static Entry Entries[kMaxEntries];
 static unsigned EntryCount;
@@ -342,7 +345,11 @@ static unsigned NextPerson = 1;
 static int SlotEntry[SKIN_HOUSEHOLD_SLOTS];       // index + 1 into Entries of each slot's person, 0 for none
 static bool Suspended;                            // the save's file is shut: nothing toned, nothing written
 static bool Fresh[SKIN_HOUSEHOLD_SLOTS];          // the slot's person was made by the random-people hook (NewPerson)
-static unsigned char BabyTwins[SKIN_HOUSEHOLD_SLOTS];   // a baby's multiple birth's TWINS_* outcome (this session)
+// A baby's multiple birth's TWINS_* outcome, decided at the conception. While the baby is still unborn the file keeps
+// it in the top bits of the entry's birth byte (kTwinsShift), so the Birth record names it even after a save and load.
+static unsigned char BabyTwins[SKIN_HOUSEHOLD_SLOTS];
+static const unsigned kTwinsShift = 4;
+static const unsigned char kBirthTone = 0x0F;
 
 static void ClearEntries() {
     EntryCount = 0;
@@ -1730,7 +1737,8 @@ static void EnsureFolders(const char *tones) {
 static bool EntryValid(const Entry &e) {
     if (e.slot < -1 || e.slot >= (int)SKIN_HOUSEHOLD_SLOTS || (e.gender != 0 && e.gender != 1) || e.name[25] != 0) return false;
     if (!((e.tone >= 1 && e.tone <= SKIN_TONE_COUNT) || e.tone == TONE_DEFAULT || e.tone == TONE_NONE)) return false;
-    if (!(e.birth <= SKIN_TONE_COUNT || e.birth == TONE_DEFAULT)) return false;
+    const unsigned birth = e.birth & kBirthTone, twins = (unsigned)e.birth >> kTwinsShift;
+    if (!(birth <= SKIN_TONE_COUNT || birth == TONE_DEFAULT) || twins > TWINS_RANDOM) return false;
     for (int k = 0; k < 2; ++k)
         if (e.gen[k] < 0 || e.gen[k] > (int)SKIN_TREE_GENERATIONS || e.place[k] < 0 || e.place[k] >= PLACES) return false;
     return true;
@@ -1788,6 +1796,12 @@ static bool WriteSidecar(const char *path, const char *folder, unsigned long lon
     Put32(FileBuffer + 44, rec ? (unsigned)I32(rec, SKIN_RECORD_PARENT1 + SKIN_PEEP_GENDER) : 0xFFFFFFFFu);
     Put32(FileBuffer + 48, EntryCount);
     Copy(FileBuffer + kHeader, Entries, EntryCount * kEntry);
+    // a twin or triplet not born yet: its birth's outcome, for the Birth record after a load
+    for (unsigned s = 0; s < SKIN_HOUSEHOLD_SLOTS; ++s) {
+        const unsigned char *v = BabyTwins[s] ? Villager((int)s) : 0;
+        Entry *e = v && !v[SKIN_VILLAGER_PRESENT] ? SlotPerson((int)s) : 0;
+        if (e) FileBuffer[kHeader + (unsigned)(e - Entries) * kEntry + kBirthAt] |= (unsigned char)(BabyTwins[s] << kTwinsShift);
+    }
     unsigned long long sum = Fnv(kFnvBasis, FileBuffer, size - 8);
     Put32(FileBuffer + size - 8, (unsigned)sum);
     Put32(FileBuffer + size - 4, (unsigned)(sum >> 32));
@@ -1839,7 +1853,12 @@ static bool SameFamily(const Sidecar &file) {
 
 static void Adopt(const Sidecar &file) {
     ClearEntries();
-    for (unsigned i = 0; i < file.count; ++i) Entries[i] = file.entries[i];
+    for (unsigned i = 0; i < file.count; ++i) {
+        Entries[i] = file.entries[i];
+        const unsigned char twins = (unsigned char)(Entries[i].birth >> kTwinsShift);
+        Entries[i].birth &= kBirthTone;
+        if (twins && Entries[i].slot >= 0) BabyTwins[Entries[i].slot] = twins;
+    }
     EntryCount = file.count;
     NextPerson = 1;
     for (unsigned i = 0; i < EntryCount; ++i)

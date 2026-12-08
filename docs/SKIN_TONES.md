@@ -108,7 +108,9 @@ the same in both Virtual Families patchers:
     `TwinsOutcome`): Same tone (the first baby by the usual rule, the others copy it), Each inherits from the parents
     (each baby its own `Newborn` roll), Each random (each baby any of the eleven). All three 0: Same tone, with a
     note under the sliders. A single baby rolls nothing more than before. The Birth record of each twin or triplet
-    says which ("Twins and triplets skin tone: ..."; only for a conception in the same session).
+    says which ("Twins and triplets skin tone: ..."), even when the babies were conceived in an earlier session: until
+    the birth, the tones file keeps the outcome in the top bits of each unborn baby's birth byte
+    (`test_the_outcome_outlives_a_save_and_load_until_the_birth`).
 13. **Defaults:** Default Patches: No preference, Random inheritance off, twins and triplets 100 / 0 / 0 (as before:
     twins copy the first). Owner's Defaults: No preference, twins and triplets 100 / 100 / 100 (each a third), Random
     inheritance on at 50 (the owner, 2026-12-04, first at 100: "my entire village to roughly be equal across all skin tones including default"; then: "maybe for owners defaults there should be a 50:50 random:head inheritance chance.").
@@ -236,7 +238,8 @@ checks) and uses a mask only when the game's sheet file is the very file it was 
 
 `<save folder>\Virtual Families 1 Patcher Data\Skin Tones\<save file>.dat`, the Children file's header (tag
 `VF1SKIN`), up to 400 entries of 64 bytes: slot (-1 when not in the house), sex, the stored name, the tone (0 none,
-1..10, 15 Default/Base Game), the birth tone, head and body as last seen, two Family Tree places and a person number. Written
+1..10, 15 Default/Base Game), the birth tone (low four bits; the top bits hold an unborn twin's or triplet's Twins
+and triplets outcome, 1..3, 0 for everyone else), head and body as last seen, two Family Tree places and a person number. Written
 after theGameState::Save of every save file (temp file, then replace), rotated with the save; after a load, the file
 naming the loaded save's FNV-1a 64 and size is used, else the backup's (slot + 20), else another save of the same
 family's; an unreadable file is renamed `.unreadable-<k>.dat`, never deleted; a file another program holds is left as
