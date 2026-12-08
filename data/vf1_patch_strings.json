@@ -115,7 +115,7 @@
    "format": false,
    "where": [
     "native/vf1fun/appearance_page.inc:245",
-    "native/vf1fun/custom_events.inc:747",
+    "native/vf1fun/custom_events.inc:726",
     "native/vf1fun/events.inc:158",
     "native/vf1fun/family_page.inc:154",
     "native/vf1fun/family_page.inc:287",
@@ -632,7 +632,7 @@
    "where": [
     "native/vf1fun/custom_events.inc:457",
     "native/vf1fun/custom_events.inc:481",
-    "native/vf1fun/more_events.inc:608",
+    "native/vf1fun/more_events.inc:599",
     "native/vf1fun/more_events_data.inc:7",
     "native/vf1fun/more_events_data.inc:20",
     "native/vf1fun/more_events_data.inc:52",
@@ -663,11 +663,11 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:661",
-    "native/vf1fun/custom_events.inc:677",
+    "native/vf1fun/custom_events.inc:641",
+    "native/vf1fun/custom_events.inc:656",
     "native/vf1fun/events.inc:196",
     "native/vf1fun/events.inc:213",
-    "native/vf1fun/more_events.inc:814"
+    "native/vf1fun/more_events.inc:806"
    ]
   },
   {
@@ -677,7 +677,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:698"
+    "native/vf1fun/custom_events.inc:677"
    ]
   },
   {
@@ -687,7 +687,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:701"
+    "native/vf1fun/custom_events.inc:680"
    ]
   },
   {
@@ -697,7 +697,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:716"
+    "native/vf1fun/custom_events.inc:695"
    ]
   },
   {
@@ -707,7 +707,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/custom_events.inc:720"
+    "native/vf1fun/custom_events.inc:699"
    ]
   },
   {
@@ -717,7 +717,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:726"
+    "native/vf1fun/custom_events.inc:705"
    ]
   },
   {
@@ -727,7 +727,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:727",
+    "native/vf1fun/custom_events.inc:706",
     "native/vf1fun/vf1fun.cpp:278",
     "native/vf1fun/vf1fun.cpp:281",
     "native/vf1fun/vf1fun.cpp:286"
@@ -740,7 +740,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:743"
+    "native/vf1fun/custom_events.inc:722"
    ]
   },
   {
@@ -750,7 +750,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:746"
+    "native/vf1fun/custom_events.inc:725"
    ]
   },
   {
@@ -771,7 +771,7 @@
    "format": false,
    "where": [
     "native/vf1fun/events.inc:74",
-    "native/vf1fun/more_events.inc:809"
+    "native/vf1fun/more_events.inc:801"
    ]
   },
   {
@@ -782,7 +782,7 @@
    "format": false,
    "where": [
     "native/vf1fun/events.inc:74",
-    "native/vf1fun/more_events.inc:809"
+    "native/vf1fun/more_events.inc:801"
    ]
   },
   {
@@ -4414,8 +4414,8 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/more_events.inc:565",
-    "native/vf1fun/more_events.inc:567"
+    "native/vf1fun/more_events.inc:556",
+    "native/vf1fun/more_events.inc:558"
    ]
   },
   {
@@ -4425,8 +4425,8 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/more_events.inc:597",
-    "native/vf1fun/more_events.inc:599"
+    "native/vf1fun/more_events.inc:588",
+    "native/vf1fun/more_events.inc:590"
    ]
   },
   {
@@ -4436,7 +4436,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/more_events.inc:601"
+    "native/vf1fun/more_events.inc:592"
    ]
   },
   {
@@ -4446,7 +4446,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/more_events.inc:602"
+    "native/vf1fun/more_events.inc:593"
    ]
   },
   {
@@ -4541,8 +4541,8 @@
   },
   {
    "id": "vf1fun.subject_oops_our_mistake_dear_shopper_our_coupon_printer_pri",
-   "english": "Subject: Oops! Our Mistake\n\nDear shopper, our coupon printer printed \"99% off\" instead of \"9% off.\" We have honoured it for exactly one customer before anyone noticed. That customer was you.",
-   "room": 570,
+   "english": "Subject: Oops! Our Mistake\n\nDear shopper, our coupon printer printed \"99% off\" instead of \"9% off.\" We have honored it for exactly one customer before anyone noticed. That customer was you.",
+   "room": 567,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -4551,8 +4551,8 @@
   },
   {
    "id": "vf1fun.a_whistling_act_nobody_expected",
-   "english": "a whistling act nobody expected",
-   "room": 93,
+   "english": "A whistling act nobody expected.",
+   "room": 96,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -4651,8 +4651,8 @@
   },
   {
    "id": "vf1fun.subject_charity_fun_run_name_the_town_fun_run_is_this_weeken",
-   "english": "Subject: Charity Fun Run\n\n{name}, the town fun run is this weekend. Every runner gets a T-shirt in a colour we are calling \"bold.\"",
-   "room": 390,
+   "english": "Subject: Charity Fun Run\n\n{name}, the town fun run is this weekend. Every runner gets a T-shirt in a color we are calling \"bold.\"",
+   "room": 387,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -4721,8 +4721,8 @@
   },
   {
    "id": "vf1fun.subject_about_the_box_hi_a_box_for_you_was_left_at_our_house",
-   "english": "Subject: About the Box\n\nHi, a box for you was left at our house. It was labelled \"fragile\" and also \"this side up\" on every side. We brought it over.",
-   "room": 447,
+   "english": "Subject: About the Box\n\nHi, a box for you was left at our house. It was labeled \"fragile\" and also \"this side up\" on every side. We brought it over.",
+   "room": 444,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -4890,8 +4890,8 @@
    ]
   },
   {
-   "id": "vf1fun.ask_them_to_practise_elsewhere",
-   "english": "Ask Them to Practise Elsewhere",
+   "id": "vf1fun.ask_them_to_practice_elsewhere",
+   "english": "Ask Them to Practice Elsewhere",
    "room": 90,
    "drawn_by_game": false,
    "format": false,
@@ -4900,8 +4900,8 @@
    ]
   },
   {
-   "id": "vf1fun.name_and_some_friends_want_to_practise_their_band_in_the_gar",
-   "english": "{name} and some friends want to practise their band in the garage. They know three songs. Two of them are the same song.",
+   "id": "vf1fun.name_and_some_friends_want_to_practice_their_band_in_the_gar",
+   "english": "{name} and some friends want to practice their band in the garage. They know three songs. Two of them are the same song.",
    "room": 360,
    "drawn_by_game": false,
    "format": false,
@@ -5011,8 +5011,8 @@
   },
   {
    "id": "vf1fun.a_forgotten_sandwich_behind_the_fridge",
-   "english": "a forgotten sandwich behind the fridge",
-   "room": 114,
+   "english": "A forgotten sandwich behind the fridge.",
+   "room": 117,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -5021,8 +5021,8 @@
   },
   {
    "id": "vf1fun.it_was_coming_from_outside",
-   "english": "it was coming from outside",
-   "room": 80,
+   "english": "It was coming from outside.",
+   "room": 81,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -5031,8 +5031,8 @@
   },
   {
    "id": "vf1fun.the_smell_goes_away_no_effect",
-   "english": "the smell goes away\n\n(no effect)",
-   "room": 96,
+   "english": "The smell goes away.\n\n(no effect)",
+   "room": 99,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -5101,7 +5101,7 @@
   },
   {
    "id": "vf1fun.the_door_stops_squeaking",
-   "english": "the door stops squeaking",
+   "english": "The door stops squeaking.",
    "room": 80,
    "drawn_by_game": false,
    "format": false,
@@ -5111,7 +5111,7 @@
   },
   {
    "id": "vf1fun.it_squeaks_louder",
-   "english": "it squeaks louder",
+   "english": "It squeaks louder.",
    "room": 80,
    "drawn_by_game": false,
    "format": false,
@@ -5301,7 +5301,7 @@
   },
   {
    "id": "vf1fun.passed",
-   "english": "passed!",
+   "english": "Passed!",
    "room": 80,
    "drawn_by_game": false,
    "format": false,
@@ -5311,8 +5311,8 @@
   },
   {
    "id": "vf1fun.not_this_time_but_the_examiner_said_very_close",
-   "english": "not this time, but the examiner said \"very close\"",
-   "room": 147,
+   "english": "Not this time, but the examiner said \"very close.\"",
+   "room": 150,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -5321,7 +5321,7 @@
   },
   {
    "id": "vf1fun.subject_driving_test_results_dear_name_thank_you_for_taking",
-   "english": "Subject: Driving Test Results\n\nDear {name}, thank you for taking your driving test today. The examiner has asked us to pass on that you signalled at every turn, and also at two places where there was no turn.",
+   "english": "Subject: Driving Test Results\n\nDear {name}, thank you for taking your driving test today. The examiner has asked us to pass on that you signaled at every turn, and also at two places where there was no turn.",
    "room": 600,
    "drawn_by_game": false,
    "format": false,
@@ -5341,8 +5341,8 @@
   },
   {
    "id": "vf1fun.name_has_started_talking_about_someday_getting_my_own_place",
-   "english": "{name} has started talking about \"someday getting my own place.\" Someday is far away. Still, the family made {his} favourite dinner tonight, just because.",
-   "room": 462,
+   "english": "{name} has started talking about \"someday getting my own place.\" Someday is far away. Still, the family made {his} favorite dinner tonight, just because.",
+   "room": 459,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -5391,7 +5391,7 @@
   },
   {
    "id": "vf1fun.straight_a_s",
-   "english": "straight A's!",
+   "english": "Straight A's!",
    "room": 80,
    "drawn_by_game": false,
    "format": false,
@@ -5400,8 +5400,8 @@
    ]
   },
   {
-   "id": "vf1fun.good_grades_and_a_big_jump_in_maths",
-   "english": "good grades, and a big jump in maths",
+   "id": "vf1fun.good_grades_and_a_big_jump_in_math",
+   "english": "Good grades, and a big jump in math.",
    "room": 108,
    "drawn_by_game": false,
    "format": false,
@@ -5421,7 +5421,7 @@
   },
   {
    "id": "vf1fun.spelled_it_right_and_won",
-   "english": "spelled it right and won!",
+   "english": "Spelled it right and won!",
    "room": 80,
    "drawn_by_game": false,
    "format": false,
@@ -5431,8 +5431,8 @@
   },
   {
    "id": "vf1fun.second_place_and_a_very_shiny_ribbon",
-   "english": "second place, and a very shiny ribbon",
-   "room": 111,
+   "english": "Second place, and a very shiny ribbon.",
+   "room": 114,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -5461,7 +5461,7 @@
   },
   {
    "id": "vf1fun.they_won",
-   "english": "they won!",
+   "english": "They won!",
    "room": 80,
    "drawn_by_game": false,
    "format": false,
@@ -5471,8 +5471,8 @@
   },
   {
    "id": "vf1fun.they_lost_by_one_point_and_went_out_for_ice_cream_anyway",
-   "english": "they lost by one point, and went out for ice cream anyway",
-   "room": 171,
+   "english": "They lost by one point, and went out for ice cream anyway.",
+   "room": 174,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -5501,7 +5501,7 @@
   },
   {
    "id": "vf1fun.subject_honor_roll_dear_family_family_we_re_proud_to_tell_yo",
-   "english": "Subject: Honor Roll\n\nDear {family} family, we're proud to tell you that {name} made the honor roll. {His} favourite teacher, Mr. Alvarez, is retiring at the end of the year, and he asked us to say this was \"the best way to send me off.\"",
+   "english": "Subject: Honor Roll\n\nDear {family} family, we're proud to tell you that {name} made the honor roll. {His} favorite teacher, Mr. Alvarez, is retiring at the end of the year, and he asked us to say this was \"the best way to send me off.\"",
    "room": 600,
    "drawn_by_game": false,
    "format": false,
@@ -5521,8 +5521,8 @@
   },
   {
    "id": "vf1fun.the_presentation_went_great",
-   "english": "the presentation went great",
-   "room": 81,
+   "english": "The presentation went great.",
+   "room": 84,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -5531,8 +5531,8 @@
   },
   {
    "id": "vf1fun.the_boss_loved_it_so_much_there_s_talk_of_a_promotion",
-   "english": "the boss loved it so much there's talk of a promotion",
-   "room": 159,
+   "english": "The boss loved it so much there's talk of a promotion.",
+   "room": 162,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -5560,8 +5560,8 @@
    ]
   },
   {
-   "id": "vf1fun.name_has_a_big_presentation_at_work_tomorrow_and_practised_i",
-   "english": "{name} has a big presentation at work tomorrow and practised it on the family at dinner. Twice. The kids can now give it too.",
+   "id": "vf1fun.name_has_a_big_presentation_at_work_tomorrow_and_practiced_i",
+   "english": "{name} has a big presentation at work tomorrow and practiced it on the family at dinner. Twice. The kids can now give it too.",
    "room": 375,
    "drawn_by_game": false,
    "format": false,
@@ -6482,9 +6482,9 @@
    ]
   },
   {
-   "id": "vf1fun.they_snorkelled_over_a_reef_full_of_fish_the_colour_of_crayo",
-   "english": "They snorkelled over a reef full of fish the colour of crayons.",
-   "room": 189,
+   "id": "vf1fun.they_snorkeled_over_a_reef_full_of_fish_the_color_of_crayons",
+   "english": "They snorkeled over a reef full of fish the color of crayons.",
+   "room": 183,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -6902,9 +6902,9 @@
    ]
   },
   {
-   "id": "vf1fun.they_watched_knights_in_armour_put_on_a_show",
-   "english": "They watched knights in armour put on a show.",
-   "room": 135,
+   "id": "vf1fun.they_watched_knights_in_armor_put_on_a_show",
+   "english": "They watched knights in armor put on a show.",
+   "room": 132,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -7012,8 +7012,8 @@
    ]
   },
   {
-   "id": "vf1fun.name_lost_a_flip_flop_on_the_wave_pool_the_wave_pool_kept_it",
-   "english": "{name} lost a flip-flop on the wave pool. The wave pool kept it.",
+   "id": "vf1fun.name_lost_a_flip_flop_in_the_wave_pool_the_wave_pool_kept_it",
+   "english": "{name} lost a flip-flop in the wave pool. The wave pool kept it.",
    "room": 192,
    "drawn_by_game": false,
    "format": false,
@@ -7192,8 +7192,8 @@
    ]
   },
   {
-   "id": "vf1fun.name_waved_at_a_statue_for_a_full_minute_before_realising_it",
-   "english": "{name} waved at a statue for a full minute before realising it was a statue.",
+   "id": "vf1fun.name_waved_at_a_statue_for_a_full_minute_before_realizing_it",
+   "english": "{name} waved at a statue for a full minute before realizing it was a statue.",
    "room": 228,
    "drawn_by_game": false,
    "format": false,
@@ -7442,9 +7442,9 @@
    ]
   },
   {
-   "id": "vf1fun.little_bottle_of_coloured_sand",
-   "english": "little bottle of coloured sand",
-   "room": 90,
+   "id": "vf1fun.little_bottle_of_colored_sand",
+   "english": "little bottle of colored sand",
+   "room": 87,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -7503,8 +7503,8 @@
   },
   {
    "id": "vf1fun.name_fell_asleep_in_the_car_on_the_way_home_smiling_ordinary",
-   "english": "{name} fell asleep in the car on the way home, smiling.  Ordinary life was waiting, and that's all right too.",
-   "room": 327,
+   "english": "{name} fell asleep in the car on the way home, smiling. Ordinary life was waiting, and that's all right too.",
+   "room": 324,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -7622,9 +7622,9 @@
    ]
   },
   {
-   "id": "vf1fun.the_family_cheered_loud_enough_to_scare_the_neighbour_s_cat",
-   "english": "The family cheered loud enough to scare the neighbour's cat.",
-   "room": 180,
+   "id": "vf1fun.the_family_cheered_loud_enough_to_scare_the_neighbor_s_cat",
+   "english": "The family cheered loud enough to scare the neighbor's cat.",
+   "room": 177,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -7662,9 +7662,9 @@
    ]
   },
   {
-   "id": "vf1fun.tonight_s_dessert_is_in_name_s_honour",
-   "english": "Tonight's dessert is in {name}'s honour.",
-   "room": 120,
+   "id": "vf1fun.tonight_s_dessert_is_in_name_s_honor",
+   "english": "Tonight's dessert is in {name}'s honor.",
+   "room": 117,
    "drawn_by_game": false,
    "format": false,
    "where": [

@@ -27,7 +27,7 @@
 //   * the event is this DLL's own object, its vtable this DLL's: the ids it gives are 0 (the game's empty string)
 //     except the text's, a string id borrowed for the constructor's measure only (an id the string table has no entry
 //     for, pointed at this DLL's entry while the constructor runs and given back at once, as VV's borrowed ids): its
-//     text is blank lines worth the room the event needs -- its tallest text with its buttons, capped to the screen --
+//     text is blank lines worth the room the event needs -- its first page with its buttons, capped to the screen --
 //     so the game itself sizes and centres the panel, with its own art;
 //   * the dialog gets a copy of its vtable with two entries of this DLL's: the body draw (+0x30: the game's own draws
 //     the portrait and the title, then this DLL draws the visible lines of the text with the game's own text draw
@@ -254,7 +254,7 @@ static int IgHintBottom(const IgHint &hint, int bh, int okh) {
 }
 
 // +0x0C, asked by the constructor after it made its buttons and put the text's top at +0x858: the borrowed id, whose
-// text is blank lines worth the panel the event needs (its tallest text with its answers), capped to the screen.
+// text is blank lines worth the panel the event needs (its first page with its answers, IgRun), capped to the screen.
 static int __fastcall IgEvTextId(void *, void *) {
     unsigned char *d = (unsigned char *)gIg.dlg;
     void *answerButton = *(void **)(d + 0x860), *ok = *(void **)(d + 0x868);
@@ -408,8 +408,9 @@ static void IgTakeButtonsOff() {
     gIg.choicesOn = gIg.okOn = false;
 }
 
-// Lays out gIg.shown: its answers (or OK) at the panel's bottom as the constructor places them, the text's box above,
-// its lines, and the arrows when it scrolls.
+// Lays out gIg.shown: the text's box under the title, its lines, the arrows when it scrolls, and its answers (or OK)
+// as the constructor places them (half a button apart, a button below the last), right under the text (IgLift): a
+// text shorter than its box never leaves the answers far below it (the owner, 2026-12-08: "fix the giant white space").
 static void IgLayout() {
     IgArtRestore();                          // every button its own image and size before any is measured or moved
     unsigned char *d = (unsigned char *)gIg.dlg;
@@ -422,6 +423,7 @@ static void IgLayout() {
     void *font = *(void **)StringsGet();
     unsigned colour = *IgLabelColour;
     int slots[IG_MAX_CHOICES], tops[IG_MAX_CHOICES];
+    void *buttons[IG_MAX_CHOICES];
     for (int k = 0; k < IG_MAX_CHOICES; ++k) gIg.labelLines[k] = 0;
     // the answers' spacing: the game's (half a button) unless the panel, capped to the screen, would leave the text's
     // box too short to read and scroll (live #163: four answers, one of two lines, under a tall portrait left one
@@ -429,7 +431,6 @@ static void IgLayout() {
     int gap = bh / 2;
     int room = IgAnswersRoom(slots, 0, bh, okh);
     if (n > 0) {
-        void *buttons[IG_MAX_CHOICES];
         for (int k = 0; k < n; ++k) {
             void *b = IgAnswerButton(k);
             if (!b) b = gIg.extra[k] = IgMakeButton(IG_ID_CHOICE + k, IgAnswerImage);
@@ -447,6 +448,42 @@ static void IgLayout() {
             if (gap < 4) gap = 4;
             room = IgAnswersRoomGap(slots, n, bh, okh, gap);
         }
+    }
+    // the text's box: from its top to the room the buttons keep
+    int boxBottom = IgPanelTop() + h - room;
+    gIg.boxHeight = boxBottom - gIg.textTop;
+    if (gIg.boxHeight < gIg.lineHeight) gIg.boxHeight = gIg.lineHeight;
+    gIg.visibleLines = gIg.lineHeight > 0 ? gIg.boxHeight / gIg.lineHeight : 1;
+    if (gIg.visibleLines < 1) gIg.visibleLines = 1;
+    gIg.textWidth = gIg.wrapFull;
+    gIg.lineCount = IgWrap(gIg.shown.text, gIg.textWidth, true);
+    bool scrolls = gIg.lineCount > gIg.visibleLines;
+    if (scrolls) {
+        if (!gIg.arrows[0]) gIg.arrows[0] = IgMakeButton(IG_ID_UP, IgArrowUpImage);
+        if (!gIg.arrows[1]) gIg.arrows[1] = IgMakeButton(IG_ID_DOWN, IgArrowDownImage);
+        int aw = IgButtonWidth(gIg.arrows[0]), ah = IgButtonHeight(gIg.arrows[0]);
+        if (aw <= 0) aw = 47;
+        gIg.textWidth = gIg.wrapFull - aw - 6;                // the arrows take the box's right side
+        gIg.lineCount = IgWrap(gIg.shown.text, gIg.textWidth, true);
+        int x = gIg.textX - IgPanelLeft() + gIg.wrapFull - aw;
+        IgButtonPos(gIg.arrows[0], x, gIg.textTop - IgPanelTop());
+        int downY = boxBottom - IgPanelTop() - (ah > 0 ? ah : 34);
+        int upBottom = gIg.textTop - IgPanelTop() + (ah > 0 ? ah : 34);
+        IgButtonPos(gIg.arrows[1], x, downY > upBottom ? downY : upBottom);   // never on the up arrow
+        if (!gIg.arrowsOn) {
+            if (gIg.arrows[0]) AddControl(gIg.dlg, gIg.arrows[0]);
+            if (gIg.arrows[1]) AddControl(gIg.dlg, gIg.arrows[1]);
+            gIg.arrowsOn = true;
+        }
+    } else if (gIg.arrowsOn) {
+        if (gIg.arrows[0]) IgRemoveControl(gIg.dlg, gIg.arrows[0]);
+        if (gIg.arrows[1]) IgRemoveControl(gIg.dlg, gIg.arrows[1]);
+        gIg.arrowsOn = false;
+    }
+    gIg.firstLine = 0;
+    // the answers (or OK) right under a text that does not fill its box: laid out as for a panel that much shorter
+    h -= IgLift(scrolls, gIg.boxHeight, gIg.lineCount, gIg.lineHeight);
+    if (n > 0) {
         IgAnswerTopsGap(slots, n, bh, h, tops, gap);
         for (int k = 0; k < n; ++k) {
             void *b = buttons[k];
@@ -482,38 +519,6 @@ static void IgLayout() {
         AddControl(gIg.dlg, ok);
         gIg.okOn = true;
     }
-    // the text's box: from its top to the room the buttons keep
-    int boxBottom = IgPanelTop() + h - room;
-    gIg.boxHeight = boxBottom - gIg.textTop;
-    if (gIg.boxHeight < gIg.lineHeight) gIg.boxHeight = gIg.lineHeight;
-    gIg.visibleLines = gIg.lineHeight > 0 ? gIg.boxHeight / gIg.lineHeight : 1;
-    if (gIg.visibleLines < 1) gIg.visibleLines = 1;
-    gIg.textWidth = gIg.wrapFull;
-    gIg.lineCount = IgWrap(gIg.shown.text, gIg.textWidth, true);
-    bool scrolls = gIg.lineCount > gIg.visibleLines;
-    if (scrolls) {
-        if (!gIg.arrows[0]) gIg.arrows[0] = IgMakeButton(IG_ID_UP, IgArrowUpImage);
-        if (!gIg.arrows[1]) gIg.arrows[1] = IgMakeButton(IG_ID_DOWN, IgArrowDownImage);
-        int aw = IgButtonWidth(gIg.arrows[0]), ah = IgButtonHeight(gIg.arrows[0]);
-        if (aw <= 0) aw = 47;
-        gIg.textWidth = gIg.wrapFull - aw - 6;                // the arrows take the box's right side
-        gIg.lineCount = IgWrap(gIg.shown.text, gIg.textWidth, true);
-        int x = gIg.textX - IgPanelLeft() + gIg.wrapFull - aw;
-        IgButtonPos(gIg.arrows[0], x, gIg.textTop - IgPanelTop());
-        int downY = boxBottom - IgPanelTop() - (ah > 0 ? ah : 34);
-        int upBottom = gIg.textTop - IgPanelTop() + (ah > 0 ? ah : 34);
-        IgButtonPos(gIg.arrows[1], x, downY > upBottom ? downY : upBottom);   // never on the up arrow
-        if (!gIg.arrowsOn) {
-            if (gIg.arrows[0]) AddControl(gIg.dlg, gIg.arrows[0]);
-            if (gIg.arrows[1]) AddControl(gIg.dlg, gIg.arrows[1]);
-            gIg.arrowsOn = true;
-        }
-    } else if (gIg.arrowsOn) {
-        if (gIg.arrows[0]) IgRemoveControl(gIg.dlg, gIg.arrows[0]);
-        if (gIg.arrows[1]) IgRemoveControl(gIg.dlg, gIg.arrows[1]);
-        gIg.arrowsOn = false;
-    }
-    gIg.firstLine = 0;
 }
 
 static int IgLastFirstLine() {
@@ -618,13 +623,6 @@ static void IgWheel(bool on) {
 }
 
 // ---- running it
-// Before IgRun: what the panel must hold, each text the event can show with its answers (the first included).
-static bool IgMeasureReady();
-static void IgHintsBegin() {
-    gIg.hintCount = 0;
-    IgMeasureReady();                        // the font the hints are measured in
-}
-
 static bool IgMeasureReady() {
     void *window = IgWindow();
     if (!window) return false;
@@ -691,6 +689,10 @@ static bool IgCanShow(void *scene, int person) {
 static bool IgRun(void *scene, const char *title, const IgContent *first, int person, bool email, IgAnswerFn answer) {
     if (gIg.active || !scene || !IgReady() || (person >= 0 && !VillagerPresent(person))) return false;
     if (!IgMeasureReady()) return false;
+    // The panel is sized for the first page and its answers (capped to the screen): no room is kept empty for a
+    // longer outcome (the owner, 2026-12-08: "fix the giant white space"); an outcome longer than the box scrolls.
+    gIg.hintCount = 0;
+    IgHintAdd(*first);
     gIg.borrowedId = IgFreeStringId();
     if (!gIg.borrowedId) return false;
     IgBuildEventVtable();

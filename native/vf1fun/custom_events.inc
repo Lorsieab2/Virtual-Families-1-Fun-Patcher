@@ -596,7 +596,7 @@ static int CePickPerson() {
 // Pick an Event's price: free with Free and Guaranteed Cheats, else x the Prices slider (PickAnEventCost).
 static int CustomEventCost() { return PickAnEventCost(); }
 
-static IgContent gCeFirst, gCeHint;                  // the first page shown; a page measured for the panel's size
+static IgContent gCeFirst;                           // the first page shown (the panel is sized for it: IgRun)
 static char gCeTitle[IG_TITLE_BYTES];
 static struct { int event, page, person, steps; } gCePlay;
 
@@ -629,26 +629,6 @@ static bool CeAnswer(int k, IgContent *next) {
     return true;
 }
 
-// What the panel must hold: every page with its answers, every result with the page it leads to (as many as the
-// panel is sized for, IG_MAX_HINTS: past them none is put together, as IgHintAdd would take none of them).
-static void CeHints(const CeEvent &ev, int person) {
-    IgHintsBegin();
-    for (int g = 0; g < ev.pageCount && gIg.hintCount < IG_MAX_HINTS; ++g) {
-        const CePage &p = ev.pages[g];
-        CePageContent(ev, 0, g, person, &gCeHint);
-        IgHintAdd(gCeHint);
-        for (int c = 0; c < p.choiceCount && gIg.hintCount < IG_MAX_HINTS; ++c)
-            for (int o = 0; o < p.choices[c].outcomeCount && gIg.hintCount < IG_MAX_HINTS; ++o) {
-                const CeOutcome &out = p.choices[c].outcomes[o];
-                wchar_t *result = CeResultText(out, person, false, out.next < 0);   // its lines at the largest amounts
-                if (!result) continue;
-                CePageContent(ev, result, out.next, person, &gCeHint);
-                free(result);
-                IgHintAdd(gCeHint);
-            }
-    }
-}
-
 // After the store's windows have closed: the event, in the game's own popup over the scene (the game waits while it
 // is up, as for any Random Event). When the popup cannot be shown nothing happens and nothing is charged.
 static void PlayCustomEvent(void *scene, int index) {
@@ -667,7 +647,6 @@ static void PlayCustomEvent(void *scene, int index) {
     gCePlay.page = 0;
     gCePlay.person = person;
     gCePlay.steps = 0;
-    CeHints(ev, person);
     CePageContent(ev, 0, 0, person, &gCeFirst);
     IgBytes(ev.title, gCeTitle, IG_TITLE_BYTES);
     CeLogBegin();

@@ -3,7 +3,8 @@
 // stdin: the room's width on the first line, then the answer's bytes (UTF-8) to the end.
 // stdout: "count N", each line as "line START BYTES WIDTH", then "slot S" (line height 18, button 37) and
 // "room R" (two answers: this one and a one-line one; OK 36), "tops A B" (a 500 px panel), then "roomgap R" and
-// "topsgap A B" with the answers 8 px apart, and "art TOP MID BOTTOM" (the 37 px button art drawn as tall as the slot).
+// "topsgap A B" with the answers 8 px apart, "art TOP MID BOTTOM" (the 37 px button art drawn as tall as the slot),
+// "counted" / "capped" (the lines only counted), and "lift L S" (IgLift: the room under the text in a 200 px box).
 #define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
 #include <string.h>
@@ -56,5 +57,7 @@ int main() {
     int capped = IgWrapText(buf, width, &Measure, 0, 0, 0, 3);
     printf("counted %d %ld\n", all, allMeasures);
     printf("capped %d %ld\n", capped, gMeasures);
+    // the answers under the text (IgLift): this text in a 200 px box of 18 px lines, then the same box scrolling
+    printf("lift %d %d\n", IgLift(false, 200, lines, 18), IgLift(true, 200, lines, 18));
     return 0;
 }
