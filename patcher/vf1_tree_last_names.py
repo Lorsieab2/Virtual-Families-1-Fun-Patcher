@@ -267,7 +267,7 @@ def assign(tree: Tree, targets, *, boxes: dict[int, str] | None = None, mode: st
 
     def own(pid: int | None) -> str | None:
         q = tree.by_id.get(pid) if pid is not None else None
-        return rec.own.get(q.key) if q is not None and q.key is not None else None
+        return rec.own_rule(q.key) if q is not None and q.key is not None else None
 
     def last_of_parent(pid: int | None) -> str | None:
         if pid is None or pid not in tree.by_id:

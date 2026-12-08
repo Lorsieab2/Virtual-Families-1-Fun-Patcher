@@ -233,10 +233,35 @@ class Record:
     own: dict[tuple, str] = field(default_factory=dict)       # (whole name, head, body, sex 0/1) -> own rule
     used: list[str] = field(default_factory=list)             # every last name ever used, in file order
     other: list[str] = field(default_factory=list)            # lines this reader does not know, kept as they are
+    clashed: set = field(default_factory=set)                 # keys whose lines disagreed (no own rule; not written)
 
     @property
     def family_rule(self) -> str:
         return self.rule or DEFAULT_RULE
+
+    def own_rule(self, key: tuple) -> str | None:
+        """The own rule of the person (whole name, head, body, sex), as vf1last.dll's OwnRule finds it: their exact
+        look's line; else, as their looks change and they stay the same person (outfits change the body, hairstyles
+        the head, and the Family Tree keeps an older look), their lines with their name and sex: the rule they all give,
+        else the one their lines with the same head give, else the one those with the same body give. None for none."""
+        if key in self.clashed:
+            return None
+        if key in self.own:
+            return self.own[key] or None
+        name, head, body, sex = key
+        mine = [(k, r) for k, r in self.own.items() if r and k[0] == name and k[3] == sex]
+        mine += [(k, None) for k in self.clashed if k[0] == name and k[3] == sex]    # a clash is a disagreement
+        for pick in (lambda k: True, lambda k: k[1] == head, lambda k: k[2] == body):
+            rules = {r for k, r in mine if pick(k)}
+            if len(rules) == 1 and None not in rules:
+                return rules.pop()                          # these lines all agree
+        return None
+
+    def drop_own(self, key: tuple) -> None:
+        """No own rule for the person any more: every line own_rule could find them by (their name and sex) goes."""
+        for k in [k for k in self.own if k[0] == key[0] and k[3] == key[3]]:
+            del self.own[k]
+        self.clashed = {k for k in self.clashed if not (k[0] == key[0] and k[3] == key[3])}
 
 
 def record_path(folder: Path, slot: int) -> Path:
@@ -280,6 +305,7 @@ def parse(data: bytes) -> Record | None:
             rec.other.append(line)
     for key in clash:                         # two lines for one person that disagree: no own rule (as the DLL)
         del rec.own[key]
+    rec.clashed = clash
     return rec
 
 
@@ -957,7 +983,7 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
             if r:
                 rec.own[key] = r
             else:
-                rec.own.pop(key, None)
+                rec.drop_own(key)
     when = now or datetime.now()
     backup = None
     changed: list[Path] = []

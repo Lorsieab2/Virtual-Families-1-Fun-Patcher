@@ -54,7 +54,8 @@ def test_the_row_is_on_in_both_defaults_like_vvs():
     assert row["default"] is True and row["category"] == "main"
     assert row["files"] == [{"source": "vf1headlook.dll", "target": "Virtual Families 1 Patcher Files/vf1headlook.dll"}]
     desc = row["description"]
-    assert "**The skin tone row needs Skin Tones; Reset to original needs Original Looks.**" in desc
+    assert ("**The skin tone row needs Skin Tones; Reset to original needs Original Looks; Change sex... and Gender "
+            "presentation need Change Sex and Gender Presentation.**") in desc
     for words in ("Grant Youth ($50,000", "Grant Running ($40,000", "Set Age to 18 ($50,000", "Change Appearance ($5,000",
                   "Cancel changes nothing", "Family History log", "Prices slider", "Free and Guaranteed Cheats"):
         assert words in desc, words
@@ -159,7 +160,12 @@ static int gHeadSetResult = 1;
 static int HeadSetStub(int, int) { ++gHeadSets; return gHeadSetResult; }
 static void WrittenStub(int, int, int) { ++gWritten; }
 static int ToneSetStub(int, int) { ++gToneSets; return 1; }
-static void Reset() { gCharged = gCharges = gAsks = gHeadSets = gWritten = gToneSets = 0; gLastText[0] = 0; }
+static int gPresentSets, gPresentResult = 1, gPresentOn = -1;
+static int PresentSetStub(int, int on) { ++gPresentSets; gPresentOn = on; return gPresentResult; }
+static void Reset() {
+    gCharged = gCharges = gAsks = gHeadSets = gWritten = gToneSets = gPresentSets = 0; gPresentOn = -1;
+    gLastText[0] = 0;
+}
 
 static unsigned char *NewRecord(int age) {
     unsigned char *v = (unsigned char *)calloc(1, 0x145FC);
@@ -264,20 +270,38 @@ static int Buy() {
 
 static int Pick() {
     gDuMoneyNow = MoneyStub; gDuCharge = ChargeStub; gDuAsk = AskStub;
-    gDuHeadSet = HeadSetStub; gDuLookWritten = WrittenStub; gDuToneSet = ToneSetStub;
+    gDuHeadSet = HeadSetStub; gDuLookWritten = WrittenStub; gDuToneSet = ToneSetStub; gDuPresentSet = PresentSetStub;
     gFreeCheats = false;
     unsigned char *v = NewRecord(700);
     *(int *)(v + 0x2A60) = 4; *(int *)(v + 0x2A64) = 7;
     DuPick p = {};
     p.who.v = v; p.who.slot = -1; p.who.living = true;
     p.head = p.head0 = 4; p.body = p.body0 = 7; p.look = p.look0 = DU_LOOK_AUTO; p.toneOffered = true; p.tone = p.tone0 = 3;
+    p.genderOffered = true; p.present = p.present0 = 0;
     // nothing changed: nothing charged or written
     Reset(); gMoney = 10000;
-    CHECK(DuPickCommit(p) == DU_NO_CHANGE && gCharges == 0 && gWritten == 0 && gHeadSets == 0 && gToneSets == 0, "unchanged");
+    CHECK(DuPickCommit(p) == DU_NO_CHANGE && gCharges == 0 && gWritten == 0 && gHeadSets == 0 && gToneSets == 0 &&
+          gPresentSets == 0, "unchanged");
     // only the skin tone: free
     p.tone = 5; Reset();
     CHECK(DuPickCommit(p) == DU_DONE && gCharges == 0 && gToneSets == 1 && gWritten == 0, "tone only");
     p.tone = p.tone0 = 5;
+    // the drawn sex: the kept one, or the other with Gender presentation
+    p.sex = 1; CHECK(DuDrawnFemale(p), "a woman"); p.present = 1; CHECK(!DuDrawnFemale(p), "a woman shown as a man");
+    p.sex = 0; CHECK(DuDrawnFemale(p), "a man shown as a woman"); p.present = 0; CHECK(!DuDrawnFemale(p), "a man");
+    // only Gender presentation: kept (and logged by looks_page.inc) on OK, free
+    p.present = 1; Reset(); gMoney = 0;
+    CHECK(DuPickCommit(p) == DU_DONE && gCharges == 0 && gPresentSets == 1 && gPresentOn == 1 && gWritten == 0,
+          "presentation only: %d sets, %d charges", gPresentSets, gCharges);
+    p.present0 = 1;
+    // refused by vf1gender.dll: nothing of it changed
+    p.present = 0; gPresentResult = 0; Reset();
+    CHECK(DuPickCommit(p) == DU_NO_CHANGE && p.present == 1 && gCharges == 0, "presentation refused");
+    gPresentResult = 1;
+    // not offered (the row off): never written
+    p.genderOffered = false; p.present = 0; Reset();
+    CHECK(DuPickCommit(p) == DU_NO_CHANGE && gPresentSets == 0, "presentation not offered");
+    p.genderOffered = true; p.present = p.present0 = 0;
     // head and body: written and charged once
     p.head = 9; p.body = 2; Reset(); gMoney = 10000;
     CHECK(DuPickCommit(p) == DU_DONE && gCharges == 1 && gCharged == 5000 && gWritten == 1, "looks: %d charges", gCharges);
@@ -356,12 +380,33 @@ static int Layout() {
     return gFail ? 1 : 0;
 }
 
+// DuCompose on the animation table in `file` (the game's memory from 0x570408; "-": none), for each line of stdin
+// "female age old head body": "game bodyCol bodyRow bodyX bodyY bodyPct headCol headRow headX headY headPct".
+static int Compose(const char *file) {
+    unsigned char *anim = 0;
+    if (strcmp(file, "-")) {
+        FILE *f = fopen(file, "rb");
+        if (!f) return 3;
+        anim = (unsigned char *)calloc(1, 0x40000);
+        fread(anim, 1, 0x40000, f);
+        fclose(f);
+    }
+    int female, age, old, head, body;
+    while (scanf("%d %d %d %d %d", &female, &age, &old, &head, &body) == 5) {
+        DuPortrait p = DuCompose(anim, female != 0, age, old != 0, head, body);
+        printf("%d %d %d %d %d %d %d %d %d %d %d\n", p.fromGame ? 1 : 0, p.body.col, p.body.row, p.body.x, p.body.y,
+               p.body.pct, p.head.col, p.head.row, p.head.x, p.head.y, p.head.pct);
+    }
+    return 0;
+}
+
 int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "";
     if (!strcmp(mode, "rules")) return Rules();
     if (!strcmp(mode, "buy")) return Buy();
     if (!strcmp(mode, "pick")) return Pick();
     if (!strcmp(mode, "layout")) return Layout();
+    if (!strcmp(mode, "compose") && argc > 2) return Compose(argv[2]);
     return 2;
 }
 '''
@@ -414,7 +459,84 @@ def test_change_appearance_charges_once_only_when_something_changed(harness_exe)
 @SKIP_WITHOUT_TOOLCHAIN
 def test_both_windows_hold_every_control_inside_them(harness_exe):
     out = _run(harness_exe, "layout")
-    assert "Villager Upgrades: 15 controls" in out and "Change Appearance: 24 controls" in out
+    assert "Villager Upgrades: 15 controls" in out and "Change Appearance: 23 controls" in out
+
+
+def test_change_appearance_has_vvs_sex_and_presentation_controls():
+    """VV's Change sex... (3506, done at once: not by OK, Cancel or Undo changes) and Gender presentation checkbox
+    (3507, previewed, kept free on OK) beside the skin tone list, both hidden when vf1gender.dll is not loaded."""
+    inc = INC.read_text(encoding="utf-8")
+    looks = (NATIVE / "vf1fun" / "looks_page.inc").read_text(encoding="utf-8")
+    assert "ID_CHANGE_SEX = 3506, ID_PRESENT, ID_TONE_LABEL, ID_TONE" in inc
+    assert 'TR_N(L"Change sex...")' in inc and 'TR_N(L"Gender presentation: use the other sex\'s look")' in inc
+    assert "SexQuestion(gPick.who.slot, true, text)" in inc
+    assert "It is done at once, not by OK or Cancel, and Undo changes does not undo it. Press " in looks
+    assert "static int (*gDuPresentSet)(int slot, int on) = SetPresentationLogged;" in inc
+    assert 'LOG_EN("Gender presentation on")' in looks
+    hide = inc[inc.index("if (!gPick.genderOffered)"):]
+    assert "ShowWindow(GetDlgItem(dlg, ID_CHANGE_SEX), SW_HIDE)" in hide[:300]
+    assert "ShowWindow(GetDlgItem(dlg, ID_PRESENT), SW_HIDE)" in hide[:300]
+    undo = inc[inc.index("case ID_UNDO:"):]
+    undo = undo[:undo.index("break;")]
+    assert "gPick.present = gPick.present0;" in undo and "gPick.sex" not in undo
+    # the preview: one picture, toned through vf1skin.dll's own recolour
+    assert 'LooksProc(L"vf1skin.dll", "VF1Skin_TonePicture")' in inc
+    assert "ID_HEAD_BOX" not in inc and "ID_BODY_BOX" not in inc
+
+
+# ===================================================================== the preview against the game's own portrait
+CASES = [(f, age, head, body) for f in (0, 1) for age in (0, 60, 100, 199, 200, 279, 280, 600, 899, 900, 1400)
+         for head, body in ((7, 12), (0, 0), (33, 41), (49, 49), (21, 3))]
+
+
+@SKIP_WITHOUT_TOOLCHAIN
+def test_the_preview_puts_head_on_body_as_the_details_portrait_does(harness_exe, vanilla_dir, tmp_path):
+    """DuCompose, fed the animation table the game loads (Assets\\animpts.dat, put in place by the game's own loader in
+    tests/picture_emu.py), places, sizes and picks every cell exactly as CVillager's portrait draw 0x486B60 does in
+    emulation: every sex, child and grown-up ages either side of 280 and 900 units, and several heads and bodies."""
+    import picture_emu as pe
+    emu = pe.Emu(vanilla_dir)
+    dump = tmp_path / "anim.bin"
+    dump.write_bytes(bytes(emu.u.mem_read(pe.ANIM, 0x40000)))
+    lines = []
+    for f, age, head, body in CASES:
+        lines.append(f"{f} {age} {1 if age >= 900 else 0} {head} {body}")
+    run = subprocess.run([str(harness_exe), "compose", str(dump)], input="\n".join(lines) + "\n",
+                         capture_output=True, text=True, timeout=120)
+    assert run.returncode == 0, run.stdout + run.stderr
+    got = [list(map(int, line.split())) for line in run.stdout.split("\n") if line.strip()]
+    assert len(got) == len(CASES)
+    for (f, age, head, body), g in zip(CASES, got):
+        emu.villager(female=bool(f), age=age, head=head, body=body, pose=0)
+        emu.blits = []
+        emu.w32(0x4FC0C0, 0)
+        emu._code_hooks[0x403650] = emu._ret_value(999, 0)        # no blink this time
+        try:
+            emu.call(0x486B60, (2000, 2000), ecx=pe.VILLAGER0, max_ins=400_000_000)
+        finally:
+            del emu._code_hooks[0x403650]
+        drawn_body, drawn_head = emu.blits
+        game, bcol, brow, bx, by, bpct, hcol, hrow, hx, hy, hpct = g
+        case = (f, age, head, body)
+        assert game == 1, case
+        assert drawn_body["file"] == "highrez_bodies_final2.png", case
+        assert drawn_body["rect"] == (bcol * 164, brow * 164, bcol * 164 + 164, brow * 164 + 164), case
+        assert (drawn_body["x"], drawn_body["y"]) == (2000 + bx, 2000 + by), (case, drawn_body, g)
+        assert abs(drawn_body["scale"] - bpct / 100) < 1e-6, case
+        assert drawn_head["file"] == ("bigheads10.png" if hcol >= 6 else "bigheads00.png"), case
+        assert drawn_head["rect"] == ((hcol % 6) * 99, hrow * 94, (hcol % 6) * 99 + 99, hrow * 94 + 94), case
+        assert (drawn_head["x"], drawn_head["y"]) == (2000 + hx, 2000 + hy), (case, drawn_head, g)
+        assert abs(drawn_head["scale"] - hpct / 100) < 1e-6, case
+
+
+@SKIP_WITHOUT_TOOLCHAIN
+def test_without_the_games_table_the_preview_uses_the_usual_layout(harness_exe):
+    run = subprocess.run([str(harness_exe), "compose", "-"], input="0 600 0 7 12\n1 100 1 7 12\n",
+                         capture_output=True, text=True, timeout=120)
+    assert run.returncode == 0, run.stdout + run.stderr
+    man, girl = [list(map(int, line.split())) for line in run.stdout.split("\n") if line.strip()]
+    assert man == [0, 0, 12, -85, -140, 100, 0, 7, -50, -153, 100]
+    assert girl[0] == 0 and girl[1] == 1 and girl[6] == 3 + 6 and girl[5] == 64 and girl[10] == 87
 
 
 @SKIP_WITHOUT_TOOLCHAIN

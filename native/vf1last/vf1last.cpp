@@ -440,25 +440,36 @@ static int FamilyRule() {
     return rule ? rule : 'f';                     // From the father when no rule is recorded
 }
 
-// A person's own rule: the "person" line with their whole name (UTF-8), head, body and sex; 0 for none (two lines that
-// disagree give none).
+// A person's own rule (0 none; patcher/vf1_last_names.own_rule): the "person" lines with their whole name (UTF-8),
+// head, body and sex (two such lines that disagree give none). Else, as a person's looks change and they stay the same
+// person (the game's outfits change the body, Change Appearance and Clothing and Hairstyles the head and body, and the
+// Family Tree keeps the look it recorded them with, which the try-for-a-baby step passes for the father), the lines
+// with their name and sex: the rule they all give, else the one their lines with the same head give, else the one
+// those with the same body give (the Virtual Families 2 patcher's OwnRule, its PR #631).
 static int OwnRule(const char *wholeStored, int head, int body, int sex) {
     static char u[4 * WholeCap];
     if (StoredToUtf8(wholeStored, u, sizeof u) < 0) return 0;
     unsigned un = Len(u);
-    int rule = 0;
-    bool clash = false;
+    int exact = 0, any = 0, byHead = 0, byBody = 0;
+    bool exactMixed = false, anyMixed = false, headMixed = false, bodyMixed = false;
+    auto add = [](int &rule, bool &mixed, int r) { if (rule && rule != r) mixed = true; if (!rule) rule = r; };
     EachLine([&](const char **f, unsigned *fl, unsigned c) {
         if (c != 6 || !FieldIs(f[0], fl[0], "person") || fl[1] != un || !Same(f[1], u, un)) return;
         int h, b;
-        if (!ToInt(f[2], fl[2], &h) || !ToInt(f[3], fl[3], &b) || h != head || b != body) return;
+        if (!ToInt(f[2], fl[2], &h) || !ToInt(f[3], fl[3], &b)) return;
         if (fl[4] != 1 || f[4][0] != (sex == 1 ? 'F' : 'M')) return;
         int r = RuleOf(f[5], fl[5]);
         if (!r) return;
-        if (rule && rule != r) clash = true;
-        rule = r;
+        if (h == head && b == body) add(exact, exactMixed, r);
+        add(any, anyMixed, r);
+        if (h == head) add(byHead, headMixed, r);
+        if (b == body) add(byBody, bodyMixed, r);
     });
-    return clash ? 0 : rule;
+    if (exact) return exactMixed ? 0 : exact;
+    if (!anyMixed) return any;
+    if (byHead && !headMixed) return byHead;
+    if (byBody && !bodyMixed) return byBody;
+    return 0;
 }
 
 // The record's "used" names, stored bytes, into Known.

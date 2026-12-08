@@ -4026,7 +4026,7 @@ class VF1PatcherGUI:
                     if rule:
                         rec.own[person.key] = rule
                     else:
-                        rec.own.pop(person.key, None)
+                        rec.drop_own(person.key)
             return dataclasses.replace(tree, record=rec)
 
         def wanted() -> tuple[dict, dict, list]:
@@ -4174,7 +4174,7 @@ class VF1PatcherGUI:
                 box.grid(row=row, column=1, sticky="w", padx=(0, 10), pady=1)
                 own_var = None
                 if person.key in state["living"]:
-                    own_var = tk.StringVar(value=last_names.OWN_RULES.get(rec.own.get(person.key, ""), own_labels[0]))
+                    own_var = tk.StringVar(value=last_names.OWN_RULES.get(rec.own_rule(person.key) or "", own_labels[0]))
                     ttk.Combobox(people, textvariable=own_var, values=own_labels, state="readonly", width=30).grid(
                         row=row, column=2, sticky="w", pady=1)
                     own_var.trace_add("write", refresh_check)
