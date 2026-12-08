@@ -17,7 +17,8 @@ native/vvfp_last_names), ported to Virtual Families 1 (docs/LAST_NAMES.md). The 
   (``adopted_last_name``): the one a baby of the current generation's couple would take by the same rules, or, when
   that gives none (no couple yet, or the parent the rule names has none), the family's name.
 * A married-in spouse arrives with a last name drawn at random from the list: the owner's list and the Virtual Villagers games' own last names (POOL), every
-  name that fits equally likely.
+  name that fits equally likely among those nobody at home carries and that are not the family's name (the Virtual
+  Villagers patcher's arrivals: "one no living villager has"); any that fits once every one is taken.
 * A name with more than one word is kept as it is (the player typed a last name), and so is a short form.
 * The last name is added only when the whole name fits: 18 bytes as stored (what the game keeps of a name typed in
   its boxes; the stock Details screen copies its box back into the name when it closes), or, with Render

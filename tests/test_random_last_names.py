@@ -155,6 +155,29 @@ def test_an_earlier_record_of_a_living_person_is_found_for_the_question():
     assert tln.earlier_last_names(tree) == {1: ["Quinn"]}
 
 
+def test_a_married_in_spouse_draws_a_name_nobody_in_the_family_has(monkeypatch):
+    """The Virtual Villagers patcher's arrivals (src/vv_last_names.py): "their own new last name ... one no living
+    villager has, from the game's list"; here nobody else in the family, nor the family's own name, as vf1last.dll's
+    FromPoolFresh."""
+    def people(kit_last):
+        return built([P(1, "Ann Ali", ("Ann Ali", 1, 1, 1), "Founder", partners=(2,)),
+                      P(2, "Bob", ("Bob", 2, 2, 0), "Married in", partners=(1,)),
+                      P(3, f"Kit {kit_last}", (f"Kit {kit_last}", 3, 3, 1), "Born", 2, 1)], family="Ali")
+    monkeypatch.setattr(ln, "POOL", ("Ali", "Qin", "Wan"))
+    for seed in range(1, 30):
+        for mode in ("rule", "random"):
+            tree = people("Qin")
+            found = tln.assign(tree, {2}, mode=mode, seed=seed)
+            assert found.lasts[2] == "Wan", (seed, mode, "never the family's name nor Kit's")
+    assert all(tln.assign(people("Wan"), {2}, seed=s).lasts[2] == "Qin" for s in range(1, 30))
+    # every name taken: any name that fits, as before
+    both = built([P(1, "Ann Ali", ("Ann Ali", 1, 1, 1), "Founder", partners=(2,)),
+                  P(2, "Bob", ("Bob", 2, 2, 0), "Married in", partners=(1,)),
+                  P(3, "Kit Qin", ("Kit Qin", 3, 3, 1), "Born", 2, 1),
+                  P(4, "Lu Wan", ("Lu Wan", 4, 4, 1), "Born", 2, 1)], family="Ali")
+    assert {tln.assign(both, {2}, seed=s).lasts[2] for s in range(1, 40)} <= {"Ali", "Qin", "Wan"}
+
+
 def test_repair_keeps_its_fill_only_default(folder):
     found = tln.suggest(folder, 1)
     assert ("Kit Lyons", 25, 26, 1) not in found.renamed and found.kept == 1

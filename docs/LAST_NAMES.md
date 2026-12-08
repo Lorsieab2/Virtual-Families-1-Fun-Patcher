@@ -9,7 +9,7 @@ checks are at the end.
 | Rule | Where |
 | --- | --- |
 | The family name is the last name of everyone born into the family; the founder takes the family's name (the name typed for the family; Virtual Families 2 has none, and gives its founder one from the list) | `vf1last.cpp` GiveFamilyName; the adoption scene's candidate and accept |
-| A married-in spouse arrives with their own random last name | `vf1last.cpp` GiveRandom; the dating scene's candidate, the Marry button, `VF1Last_Give` |
+| A married-in spouse arrives with their own random last name, one nobody at home has and not the family's name (the Virtual Villagers patcher's arrivals) | `vf1last.cpp` GiveRandom; the dating scene's candidate, the Marry button, `VF1Last_Give` |
 | An adopted child (The Little Visitor, Adopt Outside Child) takes the family's last name (the owner, 2026-12-03): the one a baby of the current generation's couple (the current record's two parents) would take by the same rules; when that gives none (no couple yet, or the parent the rule names has no last name), the family's name, the name typed for the family that its founder carries | `vf1_last_names.adopted_last_name`; `vf1last.cpp` GiveAdopted, BornLast; The Little Visitor's two SpawnPeep calls, `VF1Last_Give` |
 | The family's rule: From the father (the default), From the mother, 50:50, Random from ever-used names | `vf1_last_names.FAMILY_RULES`, `decide`, `child_last_name`; `vf1last.cpp` FamilyRule, Decide, GiveBorn |
 | A person's own rule (the same, or Random from the list) always wins; parents whose own rules disagree: a fair coin for each child | `vf1_last_names.OWN_RULES`, `decide`; `vf1last.cpp` OwnRule, Decide |

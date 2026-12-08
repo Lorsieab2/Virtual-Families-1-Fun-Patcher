@@ -330,7 +330,8 @@ Six settings change the base game on their own (plus the optional ones below):
   "Random from the list") always wins, a coin for each child when the parents' own rules disagree; an adopted child
   (The Little Visitor, Adopt Outside Child) takes the family's last name, as a baby of the current couple would (the
   family's name when that gives none); a married-in spouse arrives with a random last name from the list (the
-  owner's 101 and the Virtual Villagers games' 50). A typed name with a last name in it is kept; a last name is
+  owner's 101 and the Virtual Villagers games' 50) that nobody at home has and that is not the family's name, as
+  the Virtual Villagers patcher's arrivals (any name from the list once every one is taken). A typed name with a last name in it is kept; a last name is
   added only when the whole name fits (18 bytes, what the game keeps of a name, or 1,200 with a Unicode setting
   on). The rules live in
   `Virtual Families 1 Patcher Data\Last Names\Virtual Families<N>.ldw.dat`, set in the Tools tab's **Last Names...**

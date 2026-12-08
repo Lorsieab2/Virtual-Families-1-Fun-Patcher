@@ -257,10 +257,11 @@ def assign(tree: Tree, targets, *, boxes: dict[int, str] | None = None, mode: st
         if not options:
             return ""
         rng = _rng(base, p.key, what)
-        if mode == "rule":
-            return rng.choice(options)
-        options = [n for n in options if n != boxes[p.pid]] or options
-        pick = rng.choice([n for n in options if n not in taken] or options)
+        if mode != "rule":
+            options = [n for n in options if n != boxes[p.pid]] or options
+        # as vf1last.dll's FromPoolFresh (the Virtual Villagers patcher's arrivals): a name nobody else in the family
+        # carries, nor the family's own name, while the list has one
+        pick = rng.choice([n for n in options if n not in taken and n != tree.family] or options)
         taken.add(pick)
         return pick
 
