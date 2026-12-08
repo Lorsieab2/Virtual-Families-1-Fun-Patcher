@@ -405,6 +405,66 @@ def test_an_earlier_generation_is_toned_on_the_first_load(built):
     assert w.draw_tree_person(0, g=2) == w.draw_tree_person(2, g=1)       # the heir, the same person
 
 
+def _without(data: bytes, names) -> bytes:
+    """The tones file ``data`` with the entries of ``names`` taken out (the header's count and size, the checksum)."""
+    import struct
+    people = [p for p in st.read(data).people if p.name not in names]
+    out = bytearray(data[:st.HEADER] + b"".join(st.pack_person(p) for p in people) + bytes(8))
+    struct.pack_into("<I", out, 20, len(out))
+    struct.pack_into("<I", out, 48, len(people))
+    struct.pack_into("<Q", out, len(out) - 8, st.fnv1a64(bytes(out[:-8])))
+    return bytes(out)
+
+
+@pytest.mark.parametrize("tone", [7, 2, 10])
+def test_by_generations_new_entries_are_found_by_the_dll(built, tone):
+    """The Skin Tones window's By generation (vf1_skin_tones.tree_tones / edited(created=...)) gives a tone to people
+    the file keeps none for: Cal, at home (new_slot_entry: his slot, sex, stored name, head, body), and Dee, dead (her
+    Family Tree place: new_tree_entry). The REAL DLL, loading that file, draws Cal and Dee's tree place in exactly that
+    tone; without the entries Cal gets a random one and Dee none. Its next save keeps both, nobody twice."""
+    import struct
+    from pathlib import Path
+    from skin_scenarios import SKIN_DIR
+    import vf1_logs_sites as L
+    w = family(built)
+    w.load()
+    w.die(3)                                          # Dee dies; her body is taken away
+    w.e.write(w.villager(3) + 0x13574, b"\0")
+    w.save_game()
+    path = f"{SKIN_DIR}\\Virtual Families1.ldw.dat"
+    bare = _without(w.sidecar(), (b"Cal", b"Dee"))
+    # What tree_places / _stored_name read from a real save, read here where the game keeps it (this harness's save
+    # file is its own short form): Dee's Family Tree entry (generation 1, child 2: place 3) and Cal's stored name.
+    peep = w.peep(3, g=1)
+    raw = w.e.read(peep, 25)
+    assert w.e.read(peep + 0x1A, 1) == b"\1"
+    gender, head, body, slot = struct.unpack("<iiii", w.e.read(peep + 0x1C, 16))
+    dee_places = [st.TreePlace(1, 3, raw.split(b"\0", 1)[0], gender, head, body, slot)]
+    assert (dee_places[0].name, gender, head, body) == (b"Dee", 1, 13, 14)
+    stored = w.e.read(w.villager(2) + L.VILLAGER_NAME, 25).split(b"\0", 1)[0]
+    assert stored == b"Cal"
+    cal = st.Member(2, 0, "Cal", 8, 11, 12, None)
+    dee = st.Member(-1, 1, "Dee", -1, 13, 14, None)
+    made, changes = st.edited(bare, st.Family(Path("."), 1), {}, None, [
+        (st.new_slot_entry(2, 0, stored, 11, 12), cal, tone),
+        (st.new_tree_entry(dee_places), dee, tone)])
+    assert [(c.member.name, c.new, c.first) for c in changes] == [("Cal", tone, True), ("Dee", tone, True)]
+    w.fs.write(path, bare)                            # the control: no entry for either
+    assert w.load() == 1 and w.status()["lastLoad"] == 1
+    assert w.draw_tree_person(3) == 0, "nobody held for Dee's place: drawn untoned"
+    w.fs.write(path, made)
+    assert w.load() == 1 and w.status()["lastLoad"] == 1, w.status()
+    assert w.tone(2) == (tone, tone), "Cal: SlotPerson finds his new entry"
+    assert w.draw_tree_person(2) == tone, "and his tree place through his slot"
+    assert w.draw_tree_person(3) == tone, "Dee: TreePerson finds her new entry by her place"
+    w.save_game()
+    kept = st.read(w.sidecar()).people
+    by_name = {p.name: p for p in kept}
+    assert sorted(p.name for p in kept) == [b"Ann", b"Bob", b"Cal", b"Dee"], "nobody twice, nobody dropped"
+    assert by_name[b"Cal"].slot == 2 and by_name[b"Cal"].places == ((1, 2),) and by_name[b"Cal"].tone == tone
+    assert by_name[b"Dee"].slot == -1 and by_name[b"Dee"].places == ((1, 3),) and by_name[b"Dee"].tone == tone
+
+
 # ----------------------------------------------------------------- Change Appearance and the log
 def test_change_appearance_sets_resets_and_logs(built):
     w = family(built)

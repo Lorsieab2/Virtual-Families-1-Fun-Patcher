@@ -5213,7 +5213,7 @@ class VF1PatcherGUI:
             text=(
                 "Choose each family member's skin tone, the one the Skin Tones patch draws in the game: S1 Porcelain "
                 "to S10 Ebony, or Default/Base Game (the game's own skin). By generation below sets the tones of "
-                "everyone in the family tree the skin tones file keeps, a generation at a time or one by one; their "
+                "everyone in the family tree, the dead too, a generation at a time or one by one; their "
                 "children and grandchildren then follow by the inheritance rule. Changed tones show in red bold; "
                 "nothing is written until you press Apply. The game must be closed: it writes the tones itself when "
                 "it saves. The save folder is backed up first, into <save folder>\\Backups\\Backup <date and time> "
@@ -5270,7 +5270,7 @@ class VF1PatcherGUI:
         def wanted() -> dict[int, int]:
             out: dict[int, int] = {}
             for member, box in state["rows"]:
-                if box is None:
+                if box is None or member.entry is None:      # no entry yet: wanted_created adds theirs
                     continue
                 value = skin_tones.choice_value(box.get(), member.birth)
                 if value is not None and value != member.tone:
@@ -5287,6 +5287,11 @@ class VF1PatcherGUI:
                 if tone != row.member.tone:
                     out[row.entry] = (row.member, tone)
             return out
+
+        def wanted_created() -> list[tuple]:
+            """The people the file keeps no tone for who were given one: (their new entry, the person, tone)."""
+            return [(row.new, row.member, tone_of(row.person.pid)) for row in state["tree_rows"]
+                    if row.creatable and tone_of(row.person.pid) != skin_tones.NONE]
 
         def restyle() -> None:
             """Red bold for each person whose tone the boxes would change (the Virtual Villagers patcher's look)."""
@@ -5317,8 +5322,8 @@ class VF1PatcherGUI:
             elif family is not None and not family.members:
                 problem = "Nobody lives in this family's house."
             problem_var.set(problem or "")
-            apply_button.configure(state="normal" if problem is None and (wanted() or wanted_entries())
-                                   else "disabled")
+            apply_button.configure(state="normal" if problem is None
+                                   and (wanted() or wanted_entries() or wanted_created()) else "disabled")
             restyle()
 
         def var_for(pid: int, label: str) -> tk.StringVar:
@@ -5487,10 +5492,10 @@ class VF1PatcherGUI:
                         label.grid(row=row, column=0, sticky="w", pady=1)
                         state["labels"][("slot", member.slot)] = label
                         box = None
-                        if member.editable:
-                            tree_row = by_slot.get(member.slot)
+                        tree_row = by_slot.get(member.slot)
+                        if member.editable or (tree_row is not None and tree_row.creatable):
                             if tree_row is not None:
-                                var = var_for(tree_row.person.pid, member.shown_tone)
+                                var = var_for(tree_row.person.pid, skin_tones.tone_label(member.tone))
                             else:
                                 var = tk.StringVar(value=member.shown_tone)
                                 state["vars"][("slot", member.slot)] = var
@@ -5504,7 +5509,7 @@ class VF1PatcherGUI:
                         state["rows"].append((member, box))
                 for tree_row in state["tree_rows"]:
                     if tree_row.member is not None and not tree_row.problem:
-                        var_for(tree_row.person.pid, tree_row.member.shown_tone)
+                        var_for(tree_row.person.pid, skin_tones.tone_label(tree_row.member.tone))
             elif info is not None and info.problem:
                 state["family"] = skin_tones.Family(where, info.slot, info.problem)
             load_generations()
@@ -5525,14 +5530,17 @@ class VF1PatcherGUI:
 
         def start() -> None:
             info, where, family = chosen_slot(), folder(), state["family"]
-            changes, entries = wanted(), wanted_entries()
-            if info is None or where is None or family is None or family.problem or not (changes or entries):
+            changes, entries, created = wanted(), wanted_entries(), wanted_created()
+            if info is None or where is None or family is None or family.problem \
+                    or not (changes or entries or created):
                 return
             by_slot = {member.slot: member for member, _box in state["rows"]}
             lines = [f"{by_slot[slot].name}: {skin_tones.tone_label(by_slot[slot].tone)} -> "
                      f"{skin_tones.tone_label(tone)}" for slot, tone in changes.items()]
             lines += [f"{member.name} (not in the house): {skin_tones.tone_label(member.tone)} -> "
                       f"{skin_tones.tone_label(tone)}" for member, tone in entries.values()]
+            lines += [f"{member.name} ({'not in the house, ' if new.slot < 0 else ''}no tone kept yet): "
+                      f"{skin_tones.tone_label(tone)}" for new, member, tone in created]
             left = [f"{row.person.name.rstrip(' ')}: {state['unfit'][row.person.pid]}"
                     for row in state["tree_rows"] if row.person.pid in state["unfit"]]
             more = ("\n\nLeft as they are:\n" + "\n".join(left)) if left else ""
@@ -5543,12 +5551,13 @@ class VF1PatcherGUI:
                 parent=dialog,
             ):
                 return
-            how = "Skin Tones window, By generation" if (entries or state["pinned"] or state["hand"]) \
+            how = "Skin Tones window, By generation" if (entries or created or state["pinned"] or state["hand"]) \
                 else "Skin Tones window"
             try:
                 result = self._run_with_wait(
                     "Setting the skin tones…\n\nThe save folder is backed up first.",
-                    lambda: skin_tones.set_tones(where, info.slot, changes, entries=entries, how=how),
+                    lambda: skin_tones.set_tones(where, info.slot, changes, entries=entries, how=how,
+                                                 created=created),
                 )
             except (skin_tones.SkinToneError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set("Skin Tones: nothing was changed.")
