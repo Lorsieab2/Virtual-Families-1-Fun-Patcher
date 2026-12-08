@@ -9,7 +9,7 @@ checks are at the end.
 | Rule | Where |
 | --- | --- |
 | The family name is the last name of everyone born into the family; the founder takes the family's name (the name typed for the family; Virtual Families 2 has none, and gives its founder one from the list) | `vf1last.cpp` GiveFamilyName; the adoption scene's candidate and accept |
-| A married-in spouse arrives with their own random last name | `vf1last.cpp` GiveRandom; the dating scene's candidate, the Marry button, `VF1Last_Give` |
+| A married-in spouse arrives with their own random last name, one nobody at home has and not the family's name (the Virtual Villagers patcher's arrivals) | `vf1last.cpp` GiveRandom; the dating scene's candidate, the Marry button, `VF1Last_Give` |
 | An adopted child (The Little Visitor, Adopt Outside Child) takes the family's last name (the owner, 2026-12-03): the one a baby of the current generation's couple (the current record's two parents) would take by the same rules; when that gives none (no couple yet, or the parent the rule names has no last name), the family's name, the name typed for the family that its founder carries | `vf1_last_names.adopted_last_name`; `vf1last.cpp` GiveAdopted, BornLast; The Little Visitor's two SpawnPeep calls, `VF1Last_Give` |
 | The family's rule: From the father (the default), From the mother, 50:50, Random from ever-used names | `vf1_last_names.FAMILY_RULES`, `decide`, `child_last_name`; `vf1last.cpp` FamilyRule, Decide, GiveBorn |
 | A person's own rule (the same, or Random from the list) always wins; parents whose own rules disagree: a fair coin for each child | `vf1_last_names.OWN_RULES`, `decide`; `vf1last.cpp` OwnRule, Decide |
@@ -79,10 +79,46 @@ entries all see the whole name with its last name.
 
 ## The Last Names window (Tools tab -> Last Names...)
 
-Pick the save folder and the family; the window shows the family's rule ("Last names come from:"), and each living
-family member (present and alive, oldest first, with their age and sex) with their last name (a box with the list,
-or type one) and their own rule for their children. Save writes the rules. A changed last name renames that person,
-only while the game is closed, after a backup ("Backup <date> (before last names)", listed by Restore Saves):
+Pick the save folder and the family; the window shows the family's rule ("Last names come from:"), and everyone the
+family tree knows, living and dead (oldest generation first, with their age, or the age they died at, and their
+generation), with their last name (a box with the list, or type one); each living person also has their own rule for
+their children. Save writes the rules. Someone whose looks are not known, or whose whole name is not known (only its
+short form), cannot be renamed: their box is off and the row says why.
+
+The owner (2026-12-07): "add a button to automatically give a random last name to everyone in the house and previous
+generations (follows the set rules) and retroactively give the entire family tree last names too", "if i set one last
+name. everyone else's autofills", "i would also like to pick last names per generation, 1-30" and "yeah, and for every
+individual in that generation". As the Virtual Villagers patcher's last-names window (`vf1_tree_last_names.assign`):
+
+* **Autofill.** Setting one person's last name fills in the boxes of their children, grandchildren and so on by the
+  rules: the parents' own rules, else the family's (from the father by default), a fair coin when the parents' own
+  rules disagree; an adopted child takes the family's last name (`adopted_last_name`). A spouse is never derived from
+  the one set. A box the player typed by hand is never changed by autofill, nor one set by Random or By generation.
+* **Random last names...** Who: only those who have no last name, or everyone (replacing the last names they have,
+  after a warning). Families: fully random per person, or each family shares one random name (founders, and anyone
+  with no recorded parents, and married-in spouses draw from the list, a name no one else has preferred; children
+  follow their parents' NEW names by `decide` + `child_last_name`; adopted children by `adopted_last_name`). The same
+  Seed always gives the same names; Reroll picks another seed. The names show at once; any box can still be edited.
+  If an earlier record (a former name, or a dead record of their first name and looks) gives a living person with no
+  last name one, the player is asked (Yes: the random name; No: left as they are); it is never overridden silently.
+  Anyone who cannot be given a name (it does not fit even as a long name, their looks are not known) is listed, in
+  the dialog, under the list and in the Save question; nobody is skipped silently. Cancel puts every box back.
+* **By generation.** Pick a generation (1 to 30; generation 1 is the founders, the people with no recorded parents;
+  a child is one generation below their parents, and when the two parents are of different generations, one below
+  the LATER (higher-numbered) one; a married-in spouse is in their spouse's generation). "Set for the whole
+  generation" (a name typed or picked, or Random) sets everyone in it, except a box typed by hand; each person in the
+  generation is listed too (name, age or "died at N", generation) with their own box and their own Random button.
+  The later generations follow by autofill.
+
+The changed rows show in red bold; nothing is written until Save. A rename that names anyone who is not living (the
+dead, those who left, a relative only the Family Tree Maker remembers) goes through Repair Saves & Logs' "Give last
+names to everyone in the family tree" machinery (`vf1_last_names.plan_everyone`): also the Revive file, the dead and
+gone extra children, the Family Tree Maker's tree and edits files and the Original Looks / Gender Presentation files.
+One Family History record "Last names given" lists everyone renamed; its How is "Random last names (Last Names
+window)" when Random last names was used, else "Last Names window".
+
+A changed last name renames that person, only while the game is closed, after a backup ("Backup <date> (before last
+names)", listed by Restore Saves):
 
 * the save, `Virtual Families<N>.ldw` and its older copies `<N+20>` / `<N+40>`: the person's own name, their Family
   Tree entries (name, head, body and sex), their name as a parent in their children's records and as the father of
@@ -93,14 +129,17 @@ only while the game is closed, after a backup ("Backup <date> (before last names
 * every Family History file of the slot: each line that names the person with their head and body (and sex, when the
   line has one); the lines that name a person without looks ("Current spouse of ...", "Earlier spouse: ...",
   "Family members: ...") only when no one else in the save or the logs has that name;
+* the Family Tree Maker's tree and edits files (its memory of every member, living and dead, and the edits' keys) and
+  the Revive file's snapshots (a living parent's name in their dead child's snapshot), for every rename, so the
+  family tree never disagrees with the save;
 * the Last Names file: the person's own rule follows their new name, and the new last name joins the used ones.
 
 The Last Names file is written last, inside the same all-or-nothing: if it cannot be written, every file already
 changed is put back.
 
 Every file is written through a temporary file and read back; any failure puts every changed file back. Someone who
-died keeps the name they had. Two living people who share a name, head, body and sex cannot be told apart, and are
-refused.
+died keeps the name they had unless their box is changed. Two people who share a name, head, body and sex and would
+get different names cannot be told apart, and are refused.
 
 ## Proved (tests)
 
@@ -108,6 +147,13 @@ refused.
   the fit, the file (read back, append-only `used`, unknown lines kept, a foreign file left alone), the file's owner
   and Copy Player Slot carrying it, the renames in the save, the logs and the sidecars, the backup, a long name, the
   refusals, the rollback, vf1fun's loader order and calls, the manifest row.
+* `tests/test_random_last_names.py`: the generation numbers (founders, married-in spouses, parents of different
+  generations), Random last names (only those with none or everyone; per person or per family with the children
+  following their parents' new names by the family's rule, an own rule and the coin; adopted children; the dead
+  included; the same seed the same names, Reroll others; names that do not fit and unknown looks listed), the earlier
+  record question, Repair's fill-only default, and the window: autofill keeping typed boxes, red bold, By generation
+  (a whole generation, each sibling's children following their own parent), Cancel and Close writing nothing, and
+  Save renaming the dead with one "Last names given" record.
 * `tests/test_last_names_dll.py`: the REAL vf1last.dll on the REAL exe in Unicorn: the install (off, the seven calls
   only, another executable, a chained wrapper), every birth rule through the game's own Impregnate (twins and
   triplets, the coin, the own rules by identity, the fit, long names), the used lines, the game's random numbers

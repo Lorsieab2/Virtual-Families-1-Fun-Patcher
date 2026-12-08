@@ -152,10 +152,15 @@ def test_the_trip_is_offered_only_where_the_family_can_pay():
     picked = _body(src, "static void MePlayPicked(")
     assert picked.index("gMeHeld = cost;") < picked.index("MePickPerson(k)") < picked.index("gMeHeld = 0;")
     trip = _body(src, "static int MxTrip(")
-    assert trip.index("MxTripOffer(scene, place, person)") < trip.index("if (offer != 0) return offer;") \
-        < trip.index("CE_MONEY, -pl.cost, -pl.cost")             # the price only when the family goes
+    # ONE popup (the owner, 2026-12-08): the story is drawn first and shown after Go on the Trip in the offer's popup;
+    # the price only when the family goes (MxTripAnswer), the rest after
+    assert trip.index("gMxTrip.price = fx[0];") < trip.index("MxTripOffer(scene, place, person,") \
+        < trip.index("if (offer != 0) return offer;") < trip.index("CeApplyAll(fx + 1, 2, person);")
+    assert "MxShow(" not in trip                                 # no second popup for the story
+    answer = _body(src, "static bool MxTripAnswer(")
+    assert "if (gMxTrip.go) CeApply(gMxTrip.price, gMxTrip.person);" in answer
+    assert "memcpy(next, gMxTrip.go ? &gMxGoing : &gMxNotNow, sizeof *next);" in answer and "return true;" in answer
     assert 'TR(L"(no effect)")' in _body(src, "static bool MxNoEffectPage(")   # Maybe Next Year: (no effect)
-    assert "memcpy(next, &gMxHint, sizeof gMxHint);" in _body(src, "static bool MxTripAnswer(")
     assert "MX_TRIP_HAPPINESS, 0, CE_TARGET_EVERYONE" in trip and "MX_TRIP_ENERGY, 0, CE_TARGET_EVERYONE" in trip
     assert "MX_TRIP_HAPPINESS = 20, MX_TRIP_ENERGY = -10" in (NATIVE / "more_events_data.inc").read_text("utf-8")
 

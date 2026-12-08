@@ -502,13 +502,14 @@ def sibling_folders(folder: Path) -> list[Path]:
     return sorted(b for b in backups.iterdir() if b.is_dir()) if backups.is_dir() else []
 
 
-def plan_folder(folder: Path) -> FolderResult:
-    """What the backfill would write in one save folder (live or a backup); nothing is written here."""
+def plan_folder(folder: Path, slots=range(1, 6)) -> FolderResult:
+    """What the backfill would write in one save folder (live or a backup); nothing is written here. ``slots``: the
+    families to plan (every one; Repair Saves & Logs plans only the one it repairs)."""
     folder = Path(folder)
     result = FolderResult(folder)
     siblings = sibling_folders(folder)
     book = vf1_names.Book(folder)
-    for slot in range(1, 6):
+    for slot in slots:
         saves = _slot_saves(folder, slot, SOURCE_OLDER)
         if not saves:
             continue

@@ -17,7 +17,9 @@
 //     the one a baby of the current generation's couple would take by the same rules, or, when that gives none (no
 //     couple yet, or the parent the rule names has none), the family's name, the name typed for the family;
 //   * a married-in spouse arrives with a last name drawn at random from the list (the owner's list and the Virtual
-//     Villagers games' last names, patcher/vf1_last_names.POOL), every name that fits equally likely;
+//     Villagers games' last names, patcher/vf1_last_names.POOL), every name that fits equally likely among those
+//     nobody at home carries and that are not the family's name (the Virtual Villagers patcher's arrivals: "one no
+//     living villager has"); any name that fits once every one is taken (FromPoolFresh);
 //   * a name that already has more than one word (a name the player typed with a last name), and a short form whose
 //     whole name is not known here, are kept as they are;
 //   * the last name is added only when the whole name fits: the 18 bytes the game keeps of a name typed in its own
@@ -659,13 +661,42 @@ static void Prepare() {
     LoadKnown();
 }
 
-// A spouse, who joins with a last name drawn from the list.
+// An arrival's last name (the Virtual Villagers patcher's arrivals: "their own new last name ... one no living
+// villager has, from the game's list"): a name from the list that fits and that nobody at home carries now, nor the
+// family's own name, every one equally likely; when every name that fits is taken, any that fits (FromPool).
+static bool HeldAtHome(const char *name, const char *family) {
+    static char last[WholeCap];
+    if (family[0] && Equal(name, family)) return true;
+    for (int s = 0; s < (int)Households; ++s) {
+        unsigned char *v = Villager(s);
+        if (!v[VPresent]) continue;
+        Whole((const char *)(v + VName), NameField, WholeBuf[2]);
+        LastOf(WholeBuf[2], last, sizeof last);
+        if (last[0] && Equal(last, name)) return true;
+    }
+    return false;
+}
+static const char *FromPoolFresh(const char *whole) {
+    static char family[VF1_NAME_BOX_BYTES + 8];
+    FamilyNameOf(family, sizeof family);
+    unsigned fitting = 0;
+    for (unsigned i = 0; i < VF1_LAST_POOL_COUNT; ++i)
+        if (Fits(whole, VF1LastPool[i]) && !HeldAtHome(VF1LastPool[i], family)) ++fitting;
+    if (!fitting) return FromPool(whole);
+    unsigned pick = Below(fitting);
+    for (unsigned i = 0; i < VF1_LAST_POOL_COUNT; ++i)
+        if (Fits(whole, VF1LastPool[i]) && !HeldAtHome(VF1LastPool[i], family) && pick-- == 0) return VF1LastPool[i];
+    return FromPool(whole);
+}
+
+// A spouse (and every other arrival given a random one), who joins with a last name drawn from the list that nobody
+// at home has (FromPoolFresh).
 static bool GiveRandom(unsigned char *v, bool inTree, int how, bool record = true) {
     if (!v) return false;
     Prepare();
     Whole((const char *)(v + VName), NameField, WholeBuf[0]);
     if (!WholeBuf[0][0] || HasLastName(WholeBuf[0])) { ++VF1Last_Status.kept; VF1Last_Status.lastHow = (unsigned)how; return false; }
-    return Give(v, WholeBuf[0], FromPool(WholeBuf[0]), inTree, how, record);
+    return Give(v, WholeBuf[0], FromPoolFresh(WholeBuf[0]), inTree, how, record);
 }
 
 // A spouse's last name joins the family's "used" names when they marry (a candidate who is not chosen never does).

@@ -42,6 +42,8 @@ def table() -> str:
            f"SkinShadowChroma = {d(art.SHADOW_CHROMA)};",
            f"static const double SkinSheenMax = {d(art.SHEEN_MAX)}, SkinSheenPower = {d(art.SHEEN_POWER)}, "
            f"SkinSheenChroma = {d(art.SHEEN_CHROMA)};",
+           f"static const double SkinShadowShading = {d(art.SHADOW_SHADING)}, SkinShadowFloor = "
+           f"{d(art.SHADOW_FLOOR)}, SkinFeatureGive = {d(art.FEATURE_GIVE)};",
            f"static const unsigned SkinSolidShare = {art.SOLID_SHARE};",
            f"static const unsigned SkinPercentiles[3] = {{ {', '.join(str(q) for q in art.PERCENTILES)} }};",
            f"static const unsigned SkinAnchorSteps = {art.ANCHOR_STEPS}, SkinFrameFull = {art.FRAME_FULL};", "",

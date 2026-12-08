@@ -97,6 +97,7 @@ save folder with a fake process list and a fixed clock.
 from __future__ import annotations
 
 import os
+import re
 import struct
 import time
 import uuid
@@ -472,3 +473,224 @@ def set_speed(
 
 
 SPEED_CHANGED = "Game speed changed"     # its Family History record (vf1_history_notes)
+
+
+# ---------------------------------------------------------------------------
+# The game speed in backups
+# ---------------------------------------------------------------------------
+#
+# Ported from the Virtual Villagers Fun Patcher (src/vv_save_backup.py set_backup_speed, unpaused_backup_saves and
+# pause_saves; the owner, v1.35.92: "ALLOW THE ABILITY IN REPAIR SAVES TO SET THE GAME SPEED IN BACKUPS TOO", and
+# 2026-10-08: "retroactively pause backed-up saves or any saves the player clicks on"). Only a backup's own copies
+# of the slot saves ever change here, never the saves the game plays: the game never reads a backup. Each copy is
+# changed with the bytes changed_bytes writes (the game's own Pause and Unpause), through a temporary file and a
+# read-back (vf1_save_backup._write_save), its file times kept; the backup's Children, Revive, Skin Tones and Event
+# Mail files that described it are re-matched to the new bytes, as the backup's own pause does. Any failure puts
+# the copy, its file times and those files back exactly as they were.
+
+# VV's speed choices, as far as a Virtual Families save keeps them: Slow and Fast are never saved (see above).
+SPEED_CHOICES = {"paused": PAUSED, "normal": NORMAL_NAME}
+
+
+def backup_slot_saves(backup: Path) -> list[tuple[int, Path]]:
+    """(slot, file) for each slot save "Virtual Families<1-5>.ldw" directly in a backup folder, by slot."""
+    found: list[tuple[int, Path]] = []
+    try:
+        entries = list(backup.iterdir())
+    except OSError:
+        return found
+    for entry in entries:
+        if save_backup.is_slot_save(Path(entry.name)) and entry.is_file():
+            found.append((_save_name(entry.name)[1], entry))
+    return sorted(found)
+
+
+def read_backup_slots(backup: Path) -> list[SlotSpeed]:
+    """Each slot save in a backup: its family name and saved speed, as read_slots reads the live ones."""
+    slots: list[SlotSpeed] = []
+    for number, path in backup_slot_saves(backup):
+        try:
+            data = path.read_bytes()
+        except OSError as exc:
+            slots.append(SlotSpeed(number, None, None, f"The save could not be read: {exc}"))
+            continue
+        state = read_state(data)
+        if state is None:
+            slots.append(SlotSpeed(number, None, None, f"{path.name} is not a Virtual Families save this tool can read."))
+            continue
+        slots.append(SlotSpeed(number, rename_family.save_name(data), state))
+    return slots
+
+
+def _save_name(name: str) -> tuple[str, int]:
+    """(the name before the number, the number) of a slot save's file name."""
+    match = re.fullmatch(r"(.*\D)(\d+)\.ldw", name, re.IGNORECASE)
+    return match.group(1), int(match.group(2))
+
+
+def _backup_holding(path: Path) -> tuple[Path, Path] | None:
+    """(save folder, backup folder) of a slot save directly in one of a save folder's backups; None for any other."""
+    backup = path.parent
+    backups = backup.parent
+    if backups.name.casefold() != save_backup.BACKUPS_FOLDER.casefold() \
+            or save_backup._parse_backup_name(backup.name) is None:
+        return None
+    return backups.parent, backup
+
+
+def _rewrite_backup_save(backup: Path, path: Path, data: bytes, changed: bytes) -> None:
+    """Swap ``changed`` in for a backup's slot save ``data``, as one step: its file times kept and each of the
+    backup's files bound to the save (vf1_genealogy.children_rekeys) re-matched to the new bytes. If anything fails,
+    all of them are put back as they were and BackupError says so: a file reported as left as it is always is."""
+    import vf1_genealogy as genealogy
+    name = path.name
+    found = path.stat()
+    times = (found.st_atime_ns, found.st_mtime_ns)
+    prefix, number = _save_name(name)
+    try:
+        sidecars = genealogy.children_rekeys(backup, number, [(data, changed)], prefix)
+    except OSError as exc:
+        raise save_backup.BackupError(f"{name}: its Children files could not be read ({exc}); it was left as it "
+                                      "is.") from exc
+    written: list[tuple[Path, bytes, tuple[int, int] | None]] = []
+    try:
+        written.append((path, data, times))
+        save_backup._write_save(path, changed, data)
+        save_backup._keep_times(path, times)
+        for sidecar, old, new in sidecars:
+            kept = sidecar.stat()
+            written.append((sidecar, old, (kept.st_atime_ns, kept.st_mtime_ns)))
+            save_backup._write_save(sidecar, new, old)
+            if genealogy.sidecar_key(sidecar.read_bytes()) != (genealogy.fnv1a64(changed), len(changed)):
+                raise save_backup.BackupError(f"{sidecar.name} did not match the changed save.")
+            save_backup._keep_times(sidecar, written[-1][2])
+    except (OSError, save_backup.BackupError) as exc:
+        problems = []
+        for where, before, when in reversed(written):
+            try:
+                if where.read_bytes() != before:
+                    save_backup._swap_in(where, before)
+                if where.read_bytes() != before:
+                    problems.append(where.name)
+                if when is not None:
+                    os.utime(where, ns=when)
+            except OSError:
+                problems.append(where.name)
+        if problems:
+            raise save_backup.BackupError(f"{name}: {exc}; {', '.join(problems)} could not be put back as they "
+                                          "were: restore it from another backup.") from exc
+        raise save_backup.BackupError(f"{name}: {exc}; it was put back exactly as it was.") from exc
+
+
+@dataclass
+class BackupSpeedOutcome:
+    changed: list[tuple[str, str, str]] = field(default_factory=list)   # (file, old speed, new speed)
+    already: list[str] = field(default_factory=list)
+    skipped: list[tuple[str, str]] = field(default_factory=list)
+
+
+def set_backup_speed(save_folder: Path, backup: Path, target: str, slot: int | None = None,
+                     unix_now: int | None = None) -> BackupSpeedOutcome:
+    """The slot save of ``slot`` (every slot save when None) in one of this folder's backups set to ``target``
+    (Paused or Normal) exactly as set_speed sets a save. Only that backup's files change (each through a temporary
+    file and a read-back, its file times kept); the live saves never do. The game never reads a backup, so whether
+    it is running does not matter. A backup that is not one of this folder's is refused; a file in it that is not a
+    save whose speed can be changed is listed and left as it is."""
+    if target not in TARGETS:
+        raise SpeedError(f"{target!r} is not a speed this tool sets.")
+    try:
+        ours = {info.path.resolve() for info in save_backup.list_backups(save_folder)}
+        chosen = backup.resolve()
+    except OSError as exc:
+        raise save_backup.BackupError(f"The backups of {save_folder.name} could not be read ({exc}).") from exc
+    if chosen not in ours:
+        raise save_backup.BackupError(f"{backup.name} is not one of the backups in "
+                                      f"{save_folder / save_backup.BACKUPS_FOLDER}; nothing was changed.")
+    saves = [(number, path) for number, path in backup_slot_saves(chosen) if slot is None or number == slot]
+    if slot is not None and not saves:
+        raise save_backup.BackupError(f"{backup.name} holds no save for Save {slot}; nothing was changed.")
+    outcome = BackupSpeedOutcome()
+    for _number, path in saves:
+        name = path.name
+        try:
+            data = path.read_bytes()
+            state = read_state(data)
+            if state is None:
+                outcome.skipped.append((name, "not a save whose speed can be read"))
+                continue
+            if state.label == target:
+                outcome.already.append(name)
+                continue
+            try:
+                changed = changed_bytes(data, target, unix_now)
+            except SpeedError as exc:
+                outcome.skipped.append((name, str(exc)))
+                continue
+            after = read_state(changed)
+            if after is None or after.label != target or not only_speed_fields_differ(data, changed):
+                outcome.skipped.append((name, "the new speed did not read back"))
+                continue
+            _rewrite_backup_save(chosen, path, data, changed)
+            outcome.changed.append((name, state.label, target))
+        except (OSError, save_backup.BackupError) as exc:
+            outcome.skipped.append((name, str(exc)))
+    return outcome
+
+
+def unpaused_backup_saves(save_folder: Path) -> list[Path]:
+    """Every slot save in the folder's backups that is at Normal, so not paused as the game pauses (backups made
+    before the patcher paused its backups, and copies the player made of a backup)."""
+    found: list[Path] = []
+    for info in save_backup.list_backups(save_folder):
+        for _number, path in backup_slot_saves(info.path):
+            try:
+                if save_backup.pause_save_bytes(path.read_bytes()) is not None:
+                    found.append(path)
+            except (OSError, save_backup.BackupError):
+                continue
+    return found
+
+
+@dataclass
+class PauseOutcome:
+    paused: list[Path] = field(default_factory=list)
+    already: list[Path] = field(default_factory=list)
+    skipped: list[tuple[Path, str]] = field(default_factory=list)
+
+
+def pause_saves(paths: list[Path], processes: save_backup.ProcessController | None = None) -> PauseOutcome:
+    """Set each backed-up save to Paused game speed, exactly as the game's own Pause sets it. Only a slot save in
+    one of a save folder's backups is changed: any other file (a family's own save included: Set Speed changes
+    that, after a backup) is listed and left as it is, as is a save whose game is running (as VV does) or that is
+    not at Normal."""
+    outcome = PauseOutcome()
+    for path in paths:
+        path = Path(path)
+        held = _backup_holding(path)
+        if held is None or not save_backup.is_slot_save(Path(path.name)):
+            outcome.skipped.append((path, "not a family's save in a backup (a family's own save is set with "
+                                          "Set Speed)"))
+            continue
+        save_folder, backup = held
+        exe = save_backup.game_exe_name(save_folder)
+        # Not knowing is not "closed": if the running programs cannot be listed, the save is left alone.
+        try:
+            controller = processes if processes is not None else save_backup.WindowsProcesses()
+            running = bool(controller.find(exe))
+        except Exception as exc:  # noqa: BLE001 -- any failure to look is a refusal
+            outcome.skipped.append((path, f"could not check whether {exe} is running ({exc})"))
+            continue
+        if running:
+            outcome.skipped.append((path, f"{exe} is running"))
+            continue
+        try:
+            before = path.read_bytes()
+            paused = save_backup.pause_save_bytes(before)
+            if paused is None:
+                outcome.already.append(path)
+                continue
+            _rewrite_backup_save(backup, path, before, paused)
+            outcome.paused.append(path)
+        except (OSError, save_backup.BackupError) as exc:
+            outcome.skipped.append((path, str(exc)))
+    return outcome

@@ -326,6 +326,15 @@
       ]
     },
     {
+      "ids": ["DetailsUpgrades"],
+      "guide": [
+        "Adds an Upgrades button beside Done on the Details screen, as Virtual Villagers has, for the family member shown.",
+        "Grant Youth ($50,000) makes them 35 years younger (at least 5; a grown-up at least 18). Grant Running ($40,000) makes them like running. Set Age to 18 costs $50,000.",
+        "Change Appearance ($5,000) shows a preview to pick a head, an outfit and the head look (Auto, Young or Old). OK charges once, only if something changed; Cancel changes nothing.",
+        "Each asks OK / Cancel first and is written to the Family History log. On by default. Not yet tested in a running game, so back up your saves first."
+      ]
+    },
+    {
       "ids": ["OriginalLooks"],
       "guide": [
         "Keeps each family member's original look (sex, head and body; not the skin tone) from the first time the patcher sees them.",
@@ -736,18 +745,22 @@
         "Set Normal just before you play: like any family at normal speed, it catches up on the time the game is closed after that.",
         "Your saves are backed up first, as \"Backup <date> (before speed change)\". Like every backup, its families are Paused, so restoring it brings a family back Paused.",
         "Time Controls' Slow, Fast, 5x and 10x are not offered: the game never keeps them in a save and loads every family at Normal or Paused.",
-        "A save at any other speed is shown but not changed here; change it in the game instead."
+        "A save at any other speed is shown but not changed here; change it in the game instead.",
+        "Set the speed in a backup... sets one save in a backup, never your own. Set the saves to Paused pauses backed-up saves still at Normal (the tick box) and those Choose saves... picks."
       ]
     },
     "last_names": {
       "section": "Tools",
       "title": "Last Names",
       "guide": [
-        "The family's rule for its babies' last names, each person's own rule for their children, and each living person's last name.",
+        "The family's rule for its babies' last names, each living person's own rule for their children, and the last name of everyone in the family tree, living and dead.",
         "Pick the save folder and the family. Choose the rule, pick a last name from the list or type one for anyone, then Save.",
-        "A changed last name renames that person in the save and in every Family History log. Quit the game first.",
-        "Your saves are backed up first, as \"Backup <date> (before last names)\", so it can be undone with Restore Saves.",
-        "Only the living are renamed; anyone who died keeps the name they had."
+        "Set one person's last name and their children's and grandchildren's boxes fill in by the rules. A box you typed yourself is never changed.",
+        "Random last names: for those with no last name or for everyone, each their own or one per family (children follow their parents by the rules). The same Seed gives the same names; Reroll draws others.",
+        "By generation: pick a generation (1 is the founders) and set a last name for all of it, or for each person in it, or press Random. The later generations follow.",
+        "Changed names show in red bold. Anyone who cannot be given a name is listed. Nothing is written until you press Save.",
+        "A changed last name renames that person in the save, in every Family History log and in the family tree. Quit the game first.",
+        "Your saves are backed up first, as \"Backup <date> (before last names)\", so it can be undone with Restore Saves."
       ]
     },
     "revive_backfill": {
@@ -778,11 +791,11 @@
       "guide": [
         "Quit the game first, then pick the save folder and the family; the logs are checked.",
         "Tick what to do, then Repair. Your saves are backed up first, as \"Backup <date> (before repair)\", so it can be undone with Restore Saves.",
-        "End cut-off records: a Family History record the game stopped writing gets its line ended, so the next one starts on its own line.",
-        "Set damaged data files aside: a Children, Revive or Skin Tones file the game cannot read is moved beside itself, never deleted.",
-        "Restore whole names from the logs: a long name the Names file lost comes back when the log proves it.",
-        "Reset values the game cannot hold: health, needs, moods, fertility or \"Wants kids?\" outside the game's own range go to the nearest end of it.",
+        "Repairs: end cut-off records, set damaged data files aside (never deleted), restore long names the logs prove, and put values the game cannot hold back in its range.",
         "Give last names to everyone in the family tree (off until ticked): anyone with no last name, alive or dead, gets one by the Last Names rules, everywhere.",
+        "Add death records: a family member the save's Family Tree shows dead with no Death record in the Family History log gets one, marked as recorded afterwards.",
+        "Add revive records: those who died with no Revive record get one, so Revive a Family Member can bring them back (for this family only).",
+        "Every kind is listed; one with nothing to do is grayed out. A long list shows 8 lines; Show the list... shows it all. Backups... and Game speed... open those windows.",
         "Only what can be put right safely is offered; Check Saves & Logs lists everything else."
       ]
     },
@@ -804,6 +817,9 @@
         "Changes a family member's skin tone, the one the Skin Tones patch draws in the game: Default/Base Game (the game's own skin), or S1 Porcelain to S10 Ebony. It is free.",
         "Quit the game first, from its own menu. Click Skin Tones..., pick the save folder and the family, choose a tone for each person, then Apply.",
         "Reset to birth tone gives someone back the tone they were born with or first given.",
+        "By generation: pick a generation (1 is the founders) and set one tone for all of it, or each person's own, or press Random.",
+        "Their children and grandchildren follow by the inheritance rule. A tone you set yourself is never changed.",
+        "The dead are included when the game kept a tone for them (others are grayed out, with why). Changes show in red bold; nothing is written until you press Apply.",
         "A family gets its tones the first time it is played with Skin Tones on; until then there is nothing to change here. Someone new to the house shows \"no tone yet\" until the game gives them one.",
         "Your saves are backed up first, as \"Backup <date> (before skin tones)\", and the Family History log notes each change."
       ]
@@ -837,8 +853,8 @@
       "title": "Picture Studio",
       "guide": [
         "Draws your family, and every picture the game has, exactly as the game draws them, from the game folder's own pictures.",
-        "From my save: pick the save folder and family; click anyone to see them as they look now. Store and tray outfits too.",
-        "Make your own: gender, age, hair and face, outfit, pose, skin tone; in the house, the portrait, event picture or family tree.",
+        "From my save: pick the save folder and family; click anyone to see them as they look now, in every view, always. Store and tray outfits too.",
+        "Make your own: gender, age, hair and face, outfit, pose, skin tone; in the house, the portrait, event picture or family tree. A choice a picture does not use is grayed out, with why.",
         "Carrying: all 150 things a family member can hold; ones the game never shows come last, marked so.",
         "Pictures: the game folder's own (patched if its settings are on), the stock game's, or the patcher's own.",
         "Every picture: every sprite, frame, button state, dialog, meter at its levels, font, room and screen, by category. Find searches; (unused) says why the game never shows it.",

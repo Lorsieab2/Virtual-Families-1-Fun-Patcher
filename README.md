@@ -330,7 +330,8 @@ Six settings change the base game on their own (plus the optional ones below):
   "Random from the list") always wins, a coin for each child when the parents' own rules disagree; an adopted child
   (The Little Visitor, Adopt Outside Child) takes the family's last name, as a baby of the current couple would (the
   family's name when that gives none); a married-in spouse arrives with a random last name from the list (the
-  owner's 101 and the Virtual Villagers games' 50). A typed name with a last name in it is kept; a last name is
+  owner's 101 and the Virtual Villagers games' 50) that nobody at home has and that is not the family's name, as
+  the Virtual Villagers patcher's arrivals (any name from the list once every one is taken). A typed name with a last name in it is kept; a last name is
   added only when the whole name fits (18 bytes, what the game keeps of a name, or 1,200 with a Unicode setting
   on). The rules live in
   `Virtual Families 1 Patcher Data\Last Names\Virtual Families<N>.ldw.dat`, set in the Tools tab's **Last Names...**
@@ -371,6 +372,19 @@ Six settings change the base game on their own (plus the optional ones below):
   back through Change sex, then Skin Tones' reset to the birth tone (`VF1Skin_ToneReset` when Skin Tones has
   it, else its own `VF1Skin_Reset`); one "Appearance changed" record (How: Reset to original). Copy, Move and Delete
   Player Slot and Back Up Saves carry the files with the slot's own folder. Its own DLL, `vf1origlook.dll`.
+  **Not live tested yet.**
+
+- **Upgrades Button on the Details Screen** (a Main Patch, on by default in Default Patches and Owner's Defaults, as
+  the Virtual Villagers Fun Patcher's Villager Details Upgrades button): an Upgrades button beside Done on the
+  Details screen opens Villager Upgrades for the family member shown, with VV1's rows and prices in money: Grant
+  Youth ($50,000: 35 years younger, at least 5, a grown-up at least 18, never older), Grant Running ($40,000: the
+  Running like, its dislike removed), Set Age to 18 ($50,000) and Change Appearance ($5,000: a picker with a live
+  preview from the game's own sheets and the head look Auto / Young / Old; charged once, only on an OK that changes
+  something). Each asks OK / Cancel first; prices follow the Prices slider and Free and Guaranteed Cheats makes them
+  free; every upgrade is written to the Family History log. The head look is kept in `Virtual Families 1 Patcher\Save
+  N\Data\Head Look\Head Look - Save N.dat` by its own DLL, `vf1headlook.dll`, which splices the game's three
+  compares of the age with 45 years (DrawVillager 0x48B5AE, the portrait 0x486CD2, the Random Event picture
+  0x486DF3; pinned in `native/vf1headlook/vf1headlook_sites.h`, checked by `tests/test_details_upgrades.py`).
   **Not live tested yet.**
 
 - **Sharp Full Screen Picture (4K Filter)** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick
@@ -494,9 +508,14 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Restore Saves. A value that cannot be read says "unknown", never a guess, and a save that cannot be read says
     why while the rest of the backup is still shown. The window only reads: no save, backup or setting is changed.
   - **Last Names...:** Family Members Have Last Names' rules (the family's, and each living person's own for their
-    children) and each living person's last name, picked from the list or typed; a changed last name renames the
-    person in the save, its older copies, the Up to 28 Children and Skin Tones files and every Family History file,
-    only while the game is closed and after a `(before last names)` backup (`docs/LAST_NAMES.md`).
+    children) and the last name of everyone the family tree knows, living and dead, picked from the list or typed.
+    Setting one person's last name fills in their descendants' boxes by the rules (a box typed by hand is never
+    changed); **Random last names...** gives random names from the list (only those with none, or everyone; each
+    their own, or one per family with the children following their parents by the rules; a Seed and Reroll);
+    **By generation** sets a whole generation (1-30) or each person in it, and the later generations follow. The
+    changed names show in red bold and nothing is written until Save; a changed last name renames the person in the
+    save, its older copies, every data file, every Family History file and the family tree, only while the game is
+    closed and after a `(before last names)` backup (`docs/LAST_NAMES.md`).
   - **Rename Family...:** renames a family in a closed game's saves (the game must not be running). Pick a save
     slot and type the new name (1 to 1,200 bytes, refused, never cut; a name longer than the save's 19 bytes is
     kept there as its short form and whole in the slot's Names file, `docs/UNICODE_TEXT.md`). It writes the verified
@@ -533,6 +552,18 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     and edits files, the Names file (a long name's whole name; the save keeps its short form), the Last Names file and, once Original Looks (`vf1_looks_files`, PR #145) is in, its files (`carry_renames`).
     Anyone whose looks are not known (a spouse only the log names), whose family the save does not record, or whose
     name would not fit is left as they are and listed. The close-time check never asks about it.
+    Two more additions, each ticked when it finds something (the Virtual Villagers patcher's missing Death records
+    and the revival backfill it runs inside Repair; the owner, 2026-12-06: every death is logged): **Add death
+    records of family members the Family Tree shows dead with none written** adds a `[backfilled, no date] Death <n>`
+    record (name, sex, head, body, family role and generation from the save's Family Tree, marked "Recorded
+    afterwards"; `docs/FAMILY_HISTORY.md`) for each one the save proves dead with no Death record, never guessing
+    between namesakes; **Add revive records of family members who died with none made** runs Add Earlier Deaths to
+    Revive's backfill (`vf1_revive_backfill`) for this family's saves only (Check says "N who died have no Revive
+    record"); the separate tool still covers every folder and its backups. The checklist always opens: every kind is
+    a row with its count ("Add ...: N decided", "...: N found"), a row with nothing to do is disabled with a gray note,
+    a row shows at most 8 lines then "... and N more" and **Show the list...**, and **Backups...** (the Backups
+    window) and **Game speed...** (the Game Speed window, at this family) are rows too. Tests:
+    `tests/test_repair_backfills.py`.
   - **Check logs automatically** (the box under them, on by default; the Virtual Villagers patcher's setting of that
     name): written into the game when it is patched (`settings.ini [CheckLogs]`: `Automatic`, and the Python and
     patcher folder that ran the patch; `vf1_patcher.with_check_logs`). When the game starts, `vf1logs.dll`
@@ -599,7 +630,17 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Time Controls speeds (Slow 20, Fast 5, 5x 2, 10x 1) are not offered either: vf1fun.dll saves every family at
     Normal (or Paused) and loads any save holding one of them at Normal (theGameState Save / Load wrappers, since
     v0.3.0), so no installed game can produce one in a save. A save the old v0.2.0 left at one is named in words
-    and refused. Module `patcher/vf1_game_speed.py`, tests `tests/test_game_speed.py`.
+    and refused. Setting Normal asks first and says that the game will catch up the time from then until the family
+    is next played (time away, up to 24 hours of it), as when you quit without pausing. Below, as in the Virtual
+    Villagers patcher's Repair Saves & Logs: **Set the speed in a backup...** picks one of the folder's backups,
+    a save in it and Paused or Normal, asks Yes/No and changes only that backup's copy (`set_backup_speed`: the
+    same bytes as above, written through a temporary file, read back, its file time kept, and the backup's
+    Children, Revive, Skin Tones and Event Mail files for it re-matched; anything that fails is put back); a
+    tick box pauses the backed-up saves still at Normal (backups made before the patcher paused its backups,
+    `unpaused_backup_saves`), and **Choose saves...** picks others, then **Set the saves to Paused** (Yes/No)
+    pauses them (`pause_saves`: only a family's save in one of a save folder's backups; any other file, a
+    family's own save included, is listed and left as it is). The live saves are never written by these.
+    Module `patcher/vf1_game_speed.py`, tests `tests/test_game_speed.py`.
   - **Game Mechanics...:** a read-only window, modelled on the Virtual Villagers Fun Patcher's, that shows how
     the stock game works underneath, grouped by topic with a link to each at the top: time and ageing (with the
     emulated time-away limits), needs and upkeep, health, sickness, old age and death, pregnancy and babies,
@@ -661,8 +702,13 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     The game's other people draws are there too, run against the exe in Unicorn: the random event picture and the
     house screen's picture of the selected family member (0x486D20: head turned at 100%, or facing you at 75%, full
     size below 0.8 body scale) and the family tree (0x439040: a parent at 100%, a child at 60%, cut to the frame's
-    rounded window exactly as the clip 0x407F00 cuts it; no age). *From my save* offers each family member every way
-    the game draws them, the tree views where the tree has them, and lists everyone only in the family tree.
+    rounded window exactly as the clip 0x407F00 cuts it; no age). *From my save* offers everyone every view, always
+    (the owner, 2026-12-07: "we should always be able to choose all the posings"): the house, the portrait, the
+    random event picture, the house screen's picture, the family tree as a parent and as a child, and their outfit,
+    and lists everyone only in the family tree. A view the game never draws them in, in this save, is marked so and
+    drawn from what the save has (the tree from their hair and face and outfit now; someone only in the tree, who has
+    no age, as an adult). The game draws every age from the same sheets, so no view lacks art for any age; a choice a
+    picture does not use is grayed out with the reason under the choices, never hidden.
     *Skin tone* and *Baby's skin tone* (both tabs, whether or not the patch is on): Default/Base Game or the ten Skin Tones
     tones, recoloured with vf1_skin_art's own recolour one row of cells at a time, as vf1skin.dll draws (only the
     sheets its masks were made from; the held baby in its own tone); From my save starts at the Skin Tones file's.
@@ -830,6 +876,7 @@ copies as arguments.
   `native\build_last.bat` builds `build\vf1last.dll` (Family Members Have Last Names) and
   `native\build_gender.bat` builds `build\vf1gender.dll` (Change Sex and Gender Presentation) and
   `native\build_origlook.bat` builds `build\vf1origlook.dll` (Original Looks) and
+  `native\build_headlook.bat` builds `build\vf1headlook.dll` (Upgrades Button on the Details Screen's head look) and
   `native\build_skin.bat` builds `build\vf1skin.dll` (Skin Tones; its masks are `patcher\payload\SkinMasks`,
   made by `tools\vf1_skin_masks.py`) and
   `native\build_sharp.bat` builds `build\vf1sharp.dll` (Sharp Full Screen Picture (4K Filter); its shaders are

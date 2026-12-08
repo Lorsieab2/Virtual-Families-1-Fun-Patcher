@@ -437,17 +437,24 @@ class ToneResult:
     notes: list[Path] = field(default_factory=list)      # the Family History files that noted the changes
 
 
-def edited(data: bytes, family: Family, wanted: dict[int, int]) -> tuple[bytes, list[Change]]:
+def edited(data: bytes, family: Family, wanted: dict[int, int],
+           entries: dict[int, tuple["Member", int]] | None = None) -> tuple[bytes, list[Change]]:
     """The file's bytes with each wanted tone (villager slot -> stored tone) set on every entry of that person: only
-    those tone bytes and the checksum change."""
+    those tone bytes and the checksum change. ``entries`` (entry index -> (the person, stored tone)) sets people who
+    are not in the house (the dead and gone the file keeps, slot -1) the same way: By generation."""
     tones = read(data)
     if tones is None:
         raise SkinToneError("The skin tones file is damaged, so nothing can be changed.")
     out = bytearray(data)
     changes: list[Change] = []
     by_slot = {m.slot: m for m in family.members}
-    for slot, new in wanted.items():
-        member = by_slot.get(slot)
+    todo: list[tuple[Member | None, int]] = [(by_slot.get(slot), new) for slot, new in wanted.items()]
+    for k, (member, new) in (entries or {}).items():
+        if not 0 <= k < len(tones.people):
+            raise SkinToneError("That person has no skin tone in the file any more.")
+        member.entry = k
+        todo.append((member, new))
+    for member, new in todo:
         if member is None or member.entry is None:
             raise SkinToneError("That family member has no skin tone yet: play this family once with Skin Tones on.")
         if isinstance(new, bool) or not isinstance(new, int) or not (1 <= new <= TONE_COUNT or new == GAME_OWN):
@@ -499,23 +506,25 @@ def _write_atomically(path: Path, data: bytes) -> None:
 _CHANGED = re.compile(r"^\[[^\]]*\] Appearance changed (\d+)\r?$", re.MULTILINE)
 
 
-def history_record(change: Change, generations: int, when: datetime, number: int) -> str:
+def history_record(change: Change, generations: int, when: datetime, number: int,
+                   how: str = "Skin Tones window") -> str:
     """One "Appearance changed" record, in the Family History log's own layout (vf1logs.cpp EV_APPEARANCE: Self,
     Field)."""
     m = change.member
     return (f"[{when:%Y-%m-%d %H:%M:%S}] Appearance changed {number}\r\n"
             f"  Name: {m.name}\r\n"
-            f"  Age: {m.age_years}\r\n"
-            f"  Sex: {'Female' if m.gender == 1 else 'Male'}\r\n"
+            + (f"  Age: {m.age_years}\r\n" if m.age_years >= 0 else "")     # -1: not known (the departed)
+            + f"  Sex: {'Female' if m.gender == 1 else 'Male'}\r\n"
             f"  Head: {m.head}\r\n"
             f"  Body: {m.body}\r\n"
             f"  Old {LOG_WORD}: {tone_name(change.old)}\r\n"
             f"  New {LOG_WORD}: {tone_name(change.new)}\r\n"
-            f"  How: Skin Tones window\r\n"
+            f"  How: {how}\r\n"
             f"  Generation: {generations}\r\n\r\n")
 
 
-def log_changes(folder: Path, slot: int, changes: list[Change], generations: int, when: datetime) -> Path | None:
+def log_changes(folder: Path, slot: int, changes: list[Change], generations: int, when: datetime,
+                how: str = "Skin Tones window") -> Path | None:
     """One "Appearance changed" record per change, added to the slot's newest Family History file and numbered after
     every earlier one in all of its files, if the log exists; returns the file written. Old files are never
     rewritten, and no log is ever started."""
@@ -531,15 +540,17 @@ def log_changes(folder: Path, slot: int, changes: list[Change], generations: int
     newest = files[-1]
     data = newest.read_bytes()
     prefix = b"" if not data or data.endswith(b"\n") else b"\r\n"
-    text = "".join(history_record(c, generations, when, number + k) for k, c in enumerate(changes))
+    text = "".join(history_record(c, generations, when, number + k, how) for k, c in enumerate(changes))
     with open(newest, "ab") as out:
         out.write(prefix + text.encode("utf-8"))
     return newest
 
 
 def set_tones(folder: Path, slot: int, wanted: dict[int, int], processes=None,
-              now: datetime | None = None) -> ToneResult:
-    """Set the tones ``wanted`` (villager slot -> stored tone: 1..10, 15 Default/Base Game) for the family in ``slot``.
+              now: datetime | None = None, entries: dict[int, tuple[Member, int]] | None = None,
+              how: str = "Skin Tones window") -> ToneResult:
+    """Set the tones ``wanted`` (villager slot -> stored tone: 1..10, 15 Default/Base Game) for the family in ``slot``,
+    and ``entries`` (entry index -> (the person, stored tone): the dead and gone the file keeps, By generation).
 
     Refused (SkinToneError, nothing changed) while the game runs, when the family has no tones file or a damaged one,
     or when nothing would change. Otherwise the folder is backed up first, the file is replaced atomically and read
@@ -554,7 +565,7 @@ def set_tones(folder: Path, slot: int, wanted: dict[int, int], processes=None,
     family = read_family(folder, slot)
     if family.problem is not None or family.tones is None or family.path is None:
         raise SkinToneError(family.problem or "This family has no skin tones yet.")
-    new_bytes, changes = edited(family.data, family, wanted)
+    new_bytes, changes = edited(family.data, family, wanted, entries)
     if not changes:
         raise SkinToneError("Nothing to change: every family member already has the tone chosen.")
     expected = read(new_bytes)
@@ -592,9 +603,95 @@ def set_tones(folder: Path, slot: int, wanted: dict[int, int], processes=None,
             f"{backup.backup_folder}.") from exc
     notes: list[Path] = []
     try:
-        noted = log_changes(folder, slot, changes, family.generations, when)
+        noted = log_changes(folder, slot, changes, family.generations, when, how)
         if noted is not None:
             notes.append(noted)
     except OSError:
         pass            # the tones are set; a log the patcher cannot write is left as it is
     return ToneResult(folder, slot, path, backup, changes, notes)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# By generation (the owner, 2026-12-07: "and allow changing skin tones in the family tree. per generation like how
+# last names will work"): everyone the family tree knows (vf1_tree_last_names.load: generations 1 the founders, a
+# child one below the later of their parents, a married-in spouse beside their spouse), each with the tone the file
+# keeps for them, when it keeps one.
+# ---------------------------------------------------------------------------------------------------------------------
+
+NO_ENTRY = ("no skin tone is kept for them: the game gives a tone to each person it sees with Skin Tones on, and "
+            "the file has none for them")
+TWO_ENTRIES = "two people in the skin tones file match their name and looks, so they cannot be told apart"
+
+
+@dataclass
+class TreeTone:
+    """One person of the family tree as By generation shows them."""
+    person: object                      # vf1_tree_last_names.TreePerson
+    member: Member | None               # the household member (a villager slot), or one made for a file entry
+    entry: int | None                   # the file entry the tone is set on (copies share its person number)
+    household: bool = False
+    problem: str | None = None          # why the tone cannot be changed (shown on the grayed-out row)
+
+    @property
+    def tone(self) -> int:
+        return self.member.tone if self.member is not None else NONE
+
+
+def inherited_tone(father: int, mother: int) -> int | None:
+    """The tone By generation's autofill gives a child born to parents of these tones (0, or any non-tone: not known):
+    the head rule of ``inherit`` (vf1skin.cpp Inherit) at its middle: the average of the parents' places on the scale,
+    or the one known parent's; the game's own +-1 and 5 in 100 random rolls are not made. None when neither parent's
+    tone is known (the game would draw any of the eleven)."""
+    f, m = rank(father), rank(mother)
+    if f == 0 and m == 0:
+        return None
+    return inherit(father, mother, 99, 1, 0)
+
+
+def tree_tones(folder: Path, slot: int, family: Family | None = None) -> tuple[Family, object, list[TreeTone]]:
+    """(the household's tones, the family tree, a TreeTone for everyone the tree knows, oldest generation first). A
+    living household member is matched by whole name, head, body and sex; anyone else by an entry of the file that is
+    not in the house (slot -1) with their sex, head, body and (whole) name. Only read."""
+    import vf1_names
+    import vf1_text
+    import vf1_tree_last_names as tree_names
+    folder = Path(folder)
+    family = family if family is not None else read_family(folder, slot)
+    tree = tree_names.load(folder, slot)
+    book = vf1_names.Book(folder)
+    out: list[TreeTone] = []
+    household = {}
+    in_house = {m.slot for m in family.members}
+    for m in family.members:
+        household.setdefault((m.name, m.head, m.body, m.gender), []).append(m)
+    for p in tree.people:
+        row = TreeTone(p, None, None)
+        out.append(row)
+        if family.problem is not None or family.tones is None:
+            row.problem = family.problem or NO_TONE_YET
+            continue
+        if p.key is None:
+            row.problem = "their looks are not known (the save no longer holds them)"
+            continue
+        hits = household.get(p.key, []) if p.alive else []
+        if len(hits) == 1:
+            row.member, row.household, row.entry = hits[0], True, hits[0].entry
+            if row.entry is None:
+                row.problem = NO_TONE_YET
+            continue
+        name, head, body, sex = p.key
+        found = [k for k, e in enumerate(family.tones.people)
+                 if e.slot not in in_house and e.sex == sex and e.head == head and e.body == body
+                 and book.full(slot, vf1_text.decode(e.name)) == name]
+        people = {family.tones.people[k].person or -1 - k for k in found}
+        if not found:
+            row.problem = NO_ENTRY
+            continue
+        if len(people) > 1:
+            row.problem = TWO_ENTRIES
+            continue
+        k = found[0]
+        e = family.tones.people[k]
+        row.entry = k
+        row.member = Member(-1, sex, name, p.years if p.years is not None else -1, head, body, k, e.tone, e.birth)
+    return family, tree, out

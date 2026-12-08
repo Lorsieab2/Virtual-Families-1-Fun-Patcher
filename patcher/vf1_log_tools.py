@@ -51,10 +51,20 @@ What older records lack (the Virtual Villagers patcher's retroactive additions, 
 kind's default says, after the repairs:
     * Give last names to everyone in the family tree (the owner, 2026-12-04; vf1_tree_last_names): unticked by
       default. Never asked about by the close-time check (vf1_close_check), which asks only about what is wrong.
+    * Death records of family members the Family Tree shows dead with none written (the Virtual Villagers patcher's
+      src/vv_missing_deaths.py; the owner, 2026-12-06: every death is logged): ticked when found. A Family Tree
+      place the game set to -1 (ReportDeath, the only writer) is a death the save proves; with no Death record of
+      that name and sex in the family's part of the log, a "[backfilled, no date] Death <n>" record is added, marked
+      recorded afterwards (docs/FAMILY_HISTORY.md). Namesakes the log cannot tell apart are listed, never guessed.
+    * Revive records of family members who died with none made (the Virtual Villagers patcher runs its revival
+      backfill inside Repair): ticked when found; Add Earlier Deaths to Revive's backfill (vf1_revive_backfill) for
+      this family's three saves only, its changes written by repair() like every other kind's.
 
-The kinds are a registry (KINDS: id, label, check, default tick, addition): a new kind is one entry, its check
-adding its lines to the report and returning its row, whose changes repair() writes. Additions are planned again on
-the files the repairs leave, so a repair and an addition may change one file.
+The kinds are a registry (KINDS: id, label, check, default tick, addition, the gray note when it finds nothing):
+a new kind is one entry, its check adding its lines to the report and returning its row, whose changes repair()
+writes. Every kind is a row of the checklist (CheckResult.rows), disabled when it has nothing to do. Each addition
+is planned again on the files everything before it left, so a repair and an addition, or two additions, may change
+one file.
 
 Copied from the Virtual Villagers patcher: the four verdicts and the report's layout, the picker (save folder and
 family), the Check / Repair split, the game-closed rule, the backup first, a checklist of what to repair. Not copied
@@ -171,6 +181,32 @@ class Repair:
     changes: list[Change] = field(default_factory=list)
     default: bool = True          # ticked when the checklist opens (the kind's default, KINDS)
     addition: bool = False        # adds what older records lack (not a repair of something wrong)
+    count: int | None = None      # how many things it puts right or adds (None: one per line)
+
+    @property
+    def found(self) -> int:
+        return self.count if self.count is not None else len(self.lines)
+
+
+@dataclass
+class Row:
+    """One kind as the Repair Saves & Logs checklist shows it (every kind has a row, as the Virtual Villagers
+    patcher's checklist: one with nothing to do is shown disabled, with a gray note saying why)."""
+    id: str
+    label: str
+    fix: Repair | None            # None: nothing to do (the row is shown disabled)
+    note: str                     # the gray note under a row with nothing to do
+    addition: bool = False
+    noun: bool = False            # the label names what is added ("Add <label>: N decided")
+
+    @property
+    def text(self) -> str:
+        """The row's words with its count, in the Virtual Villagers patcher's wording: "Add <what>: N decided" for an
+        addition named by what it adds, "<label>: N found" for the rest."""
+        found = self.fix.found if self.fix is not None else 0
+        if self.noun:
+            return f"Add {self.label[0].lower() + self.label[1:]}: {found} decided"
+        return f"{self.label}: {found} found"
 
 
 @dataclass
@@ -181,6 +217,7 @@ class CheckResult:
     text: str
     counts: dict[str, int] = field(default_factory=dict)
     repairs: list[Repair] = field(default_factory=list)
+    rows: list[Row] = field(default_factory=list)        # every kind, in KINDS order (the checklist's rows)
 
     @property
     def wrong(self) -> int:
@@ -755,6 +792,7 @@ class Context:
     data: bytes | None = None          # the save the game loads
     save: object = None                # it, parsed (None when it cannot be read)
     log: object = None                 # the Family History log (_Log), when there is one
+    notes: dict[str, str] = field(default_factory=dict)    # kind id -> why it has nothing to do (its gray note)
 
 
 @dataclass(frozen=True)
@@ -764,6 +802,8 @@ class Kind:
     run: object                        # run(Context) -> Repair | None
     default: bool = True               # ticked when the checklist opens
     addition: bool = False             # adds what older records lack
+    none: str = "nothing to do."       # the gray note when it finds nothing (a kind may say more: Context.notes)
+    noun: bool = False                 # the label names what is added (its row says "Add <label>: N decided")
 
 
 def _kind_ranges(ctx: Context) -> Repair | None:
@@ -834,18 +874,180 @@ def _kind_tree_last_names(ctx: Context) -> Repair | None:
     lines = list(found.lines) + [f"Left as they are: {s}." for s in found.skipped]
     lines.append("The new names go into the save and its older copies, every data file, the Family History log, the "
                  "Family Tree Maker's files, the Names file and the Last Names file, so the logs keep matching the save.")
-    return Repair(tree_names.KIND_ID, tree_names.LABEL, lines, changes)
+    return Repair(tree_names.KIND_ID, tree_names.LABEL, lines, changes,
+                  count=sum(1 for line in found.lines if " -> " in line))
+
+
+# ---------------------------------------------------------------------------
+# Missing Death records (the Virtual Villagers patcher's src/vv_missing_deaths.py; the owner, 2026-12-06: every death
+# is logged, so Revive and the family tree know of it)
+# ---------------------------------------------------------------------------
+
+MISSING_DEATHS_ID = "missing_deaths"
+MISSING_DEATHS_LABEL = "Death records of family members the Family Tree shows dead with none written"
+BACKFILLED = "backfilled, no date"
+DEATH_NOTE = "Recorded afterwards (from the save's Family Tree: no date, age at death or cause of death)"
+ROLES = {0: "Parent", 1: "Parent (married in)"}          # any other place in a generation's record: "Child"
+
+
+@dataclass
+class MissingDeath:
+    name: str            # the whole name
+    sex: int
+    head: int
+    body: int
+    generation: int      # the Family Tree generation whose record holds them
+    role: str            # their place in it: Parent, Parent (married in) or Child
+
+    def lines(self) -> list[str]:
+        """The record's lines, as docs/FAMILY_HISTORY.md lays out a Death record recorded afterwards."""
+        return [f"  Name: {self.name}", f"  Sex: {'Female' if self.sex == 1 else 'Male'}", f"  Head: {self.head}",
+                f"  Body: {self.body}", f"  Family role: {self.role}", f"  Generation: {self.generation}",
+                f"  Note: {DEATH_NOTE}"]
+
+    def describe(self) -> str:
+        return f"{self.name} ({'Female' if self.sex == 1 else 'Male'}, head {self.head}, body {self.body}): " \
+               f"{self.role.lower()} of generation {self.generation} in the Family Tree, which shows them dead"
+
+
+def plan_missing_deaths(save, entries: list, whole_of) -> tuple[list[MissingDeath], list[str]]:
+    """The family members the save's Family Tree shows dead (the game set their place to -1 at their death:
+    ReportDeath, the only writer) with no Death record in the family's part of the log, and what is left as it is.
+    Never guessed: a person is matched to a Death record by their name and sex (a record's head and body may differ
+    from the tree's, which keeps the look they had when entered); two of one name and sex with fewer records are told
+    apart by their head, or are left as they are and listed."""
+    import vf1_revive_backfill as revive
+    part = _family_part(entries)
+    recorded: dict[tuple[str, str], list[str]] = {}
+    for e in part:
+        if e.kind == "Death":
+            recorded.setdefault((e.get("Name", ""), e.get("Sex", "")), []).append((e.get("Head") or "").strip())
+    groups: dict[tuple[str, str], list[MissingDeath]] = {}
+    for d in revive.dead_in_tree(save):
+        if revive._alive(save, d):           # alive again (Revive), or a namesake with their looks: not proved dead
+            continue
+        person = MissingDeath(whole_of(d.name), d.sex, d.head, d.body, d.generation, ROLES.get(d.role, "Child"))
+        groups.setdefault((person.name, "Female" if d.sex == 1 else "Male"), []).append(person)
+    missing, notes = [], []
+    for key, people in groups.items():
+        heads = recorded.get(key, [])
+        if len(heads) >= len(people):
+            continue
+        if not heads:
+            missing += people
+            continue
+        unmatched = [p for p in people if str(p.head) not in heads]
+        if len(unmatched) == len(people) - len(heads):
+            missing += unmatched
+        else:
+            notes.append(f"{key[0]}: the Family Tree shows {len(people)} of that name and sex dead and the log has "
+                         f"{len(heads)} Death record(s); which one has none cannot be told, so nothing is added")
+    return missing, notes
+
+
+def death_records(existing: list[Path], missing: list[MissingDeath]) -> str:
+    """The records added, numbered on from the log's highest Death record."""
+    number = history_notes.next_number(existing, "Death")
+    out = []
+    for k, person in enumerate(missing):
+        out.append(f"[{BACKFILLED}] Death {number + k}\r\n" + "".join(f"{line}\r\n" for line in person.lines()) + "\r\n")
+    return "".join(out)
+
+
+def _kind_missing_deaths(ctx: Context) -> Repair | None:
+    label = f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History (Death records)"
+    if ctx.save is None:
+        ctx.notes[MISSING_DEATHS_ID] = "not checked: the save could not be read."
+        return None
+    if ctx.log is None:
+        ctx.notes[MISSING_DEATHS_ID] = "there is no Family History log to add them to."
+        return None
+    book = vf1_names.Book(ctx.folder)
+    missing, notes = plan_missing_deaths(ctx.save, ctx.log.entries, lambda s: book.full(ctx.slot, s))
+    for note in notes:
+        ctx.report.add(label, "NOTE", note + ".")
+    if not missing:
+        if not notes:
+            ctx.report.add(label, "OK", "everyone the Family Tree shows dead has a Death record.")
+        return None
+    ctx.report.add(label, "NOTE", f"{len(missing)} family member(s) the Family Tree shows dead have no Death record "
+                                  f"(they died before the Family History Log patch was on): {_names(p.name for p in missing)}"
+                                  ". Repair Saves & Logs can add them, marked as recorded afterwards.")
+    paths = history.files(ctx.folder, ctx.slot)
+    newest = paths[-1]
+    try:
+        data = newest.read_bytes()
+    except OSError as exc:
+        ctx.notes[MISSING_DEATHS_ID] = f"not added: {newest.name} could not be read ({exc})."
+        return None
+    prefix = b"" if not data or data.endswith(b"\n") else b"\r\n"
+    updated = data + prefix + death_records(paths, missing).encode("utf-8")
+    return Repair(MISSING_DEATHS_ID, MISSING_DEATHS_LABEL, [p.describe() for p in missing],
+                  [Change(newest, data, updated)], count=len(missing))
+
+
+# ---------------------------------------------------------------------------
+# Revive records (the Virtual Villagers patcher runs its src/vv_revive_backfill.py inside Repair Saves & Logs): the
+# Add Earlier Deaths to Revive backfill (vf1_revive_backfill), for this slot's saves only
+# ---------------------------------------------------------------------------
+
+REVIVE_ID = "revive_records"
+REVIVE_LABEL = "Revive records of family members who died with none made"
+
+
+def _kind_revive(ctx: Context) -> Repair | None:
+    import vf1_revive_backfill as revive
+    label = f"{gen.REVIVE_FOLDER} (family members who died)"
+    if ctx.save is None:
+        ctx.notes[REVIVE_ID] = "not checked: the save could not be read."
+        return None
+    try:
+        planned = revive.plan_folder(ctx.folder, slots=(ctx.slot,))
+    except (OSError, ValueError, struct.error, revive.BackfillError) as exc:
+        ctx.report.add(label, "UNCHECKED", f"could not be read ({exc}).")
+        ctx.notes[REVIVE_ID] = f"not checked: a file could not be read ({exc})."
+        return None
+    for path, why in planned.left:
+        ctx.report.add(_rel(ctx.folder, path), "NOTE", f"{why} (Revive records are not added to it).")
+    own = revive.sidecar_path(ctx.folder, ctx.slot)
+    people = [s for p in planned.planned if p.path == own for s in p.added]
+    if not planned.planned:
+        ctx.report.add(label, "OK", "everyone who died has a Revive record.")
+        return None
+    who = [s.whole_name or s.name for s in people]
+    if people:
+        ctx.report.add(label, "NOTE", f"{len(people)} who died have no Revive record: {_names(who)}. Repair Saves & "
+                                      "Logs can add them (Add Earlier Deaths to Revive, for this family only).")
+    lines = [revive.summary(s) for s in people]
+    for p in planned.planned:
+        if p.path != own:
+            lines.append(f"{p.path.name[:-len('.dat')]} (an older copy): {len(p.added)} record(s)")
+            if not people:
+                ctx.report.add(_rel(ctx.folder, p.path), "NOTE", f"{len(p.added)} who died have no Revive record in "
+                                                                 "this older copy's file.")
+    return Repair(REVIVE_ID, REVIVE_LABEL, lines, [Change(p.path, p.old, p.new) for p in planned.planned],
+                  count=len(people) if people else sum(len(p.added) for p in planned.planned))
 
 
 KINDS: tuple[Kind, ...] = (
-    Kind("reset_values", "Reset values the game cannot hold", _kind_ranges),
-    Kind("end_cut_records", "End cut-off records in the Family History log", _kind_history),
-    Kind("restore_whole_names", "Restore whole names from the logs", _kind_names),
-    Kind("set_aside", "Set damaged data files aside", _kind_sidecars),
+    Kind("reset_values", "Reset values the game cannot hold", _kind_ranges,
+         none="every family member's values are within the game's ranges."),
+    Kind("end_cut_records", "End cut-off records in the Family History log", _kind_history,
+         none="every Family History record is whole (or there is no log)."),
+    Kind("restore_whole_names", "Restore whole names from the logs", _kind_names,
+         none="no short name in the save lost a whole name the logs prove."),
+    Kind("set_aside", "Set damaged data files aside", _kind_sidecars,
+         none="every Up to 28 Children, Revive and Skin Tones file can be read."),
     # The owner (2026-12-04): "repair saves should retroactively give last names to everyone in the family tree".
     # Unticked when the checklist opens: it renames people, which the player chooses.
     Kind("tree_last_names", "Give last names to everyone in the family tree", _kind_tree_last_names,
-         default=False, addition=True),
+         default=False, addition=True, none="everyone in the family tree has a last name."),
+    # The owner (2026-12-06): every death is logged. Ticked when found, as the Virtual Villagers patcher's kinds.
+    Kind(MISSING_DEATHS_ID, MISSING_DEATHS_LABEL, _kind_missing_deaths, addition=True, noun=True,
+         none="everyone the Family Tree shows dead has a Death record."),
+    # After the Death records, as the Virtual Villagers patcher runs its revival backfill after its records are in.
+    Kind(REVIVE_ID, REVIVE_LABEL, _kind_revive, addition=True, noun=True,
+         none="everyone who died has a Revive record."),
 )
 
 
@@ -869,11 +1071,13 @@ def check(folder: Path, slot: int) -> CheckResult:
             ctx.save = save_format.parse_save(ctx.data)
             family = vf1_names.Book(folder).full(slot, ctx.save.family_name)
             _check_menu(report, folder, slot, ctx.data)
+        rows: list[Row] = []
         for kind in KINDS:
             fix = kind.run(ctx)
             if fix is not None:
                 fix.default, fix.addition = kind.default, kind.addition
                 repairs.append(fix)
+            rows.append(Row(kind.id, kind.label, fix, ctx.notes.get(kind.id) or kind.none, kind.addition, kind.noun))
         _check_last_names(report, folder, slot)
         _check_statistics(report, folder, slot)
         _check_slot_ini(report, folder, slot)
@@ -881,7 +1085,7 @@ def check(folder: Path, slot: int) -> CheckResult:
     except OSError as exc:
         raise LogToolError(f"A file could not be read ({exc}). If the game is saving right now, try again in a moment. "
                            "Nothing was changed.") from exc
-    return CheckResult(folder, slot, family, report.render(), report.counts(), repairs)
+    return CheckResult(folder, slot, family, report.render(), report.counts(), repairs, rows)
 
 
 # ---------------------------------------------------------------------------
@@ -1019,12 +1223,14 @@ def repaired_lines(done: list[Repair], backup: save_backup.BackupResult) -> list
 
 
 def _ordered(planned: list[Repair], additions: set[str], folder: Path, slot: int):
-    """The repairs first; then each addition, planned again on the files as the repairs left them (an addition and a
-    repair may change one file)."""
+    """The repairs first; then each addition in KINDS order, each planned again on the files as everything before it
+    left them (an addition and a repair, or two additions, may change one file: new last names and the Death records
+    added both go into the Family History log, and the Revive records follow the save)."""
     yield from (fix for fix in planned if not fix.addition)
-    if additions:
-        for fix in check(folder, slot).repairs:
-            if fix.id in additions:
+    for kind in KINDS:
+        if kind.id in additions:
+            fix = next((f for f in check(folder, slot).repairs if f.id == kind.id), None)
+            if fix is not None:
                 yield fix
 
 

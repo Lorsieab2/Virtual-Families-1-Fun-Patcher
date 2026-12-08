@@ -245,7 +245,10 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
                 lit.path.rsplit("/", 1)[-1] in ("pages.inc", "services.inc", "patcher_achievements.inc",
                                                 "vf1fun.cpp", "story_page.inc", "more_events.inc",
                                                 "more_events_data.inc", "owned_upgrades.inc",
-                                                "custom_events.inc"), lit   # CeEffectLine: Tr(gCeStatLines/gCeWhoLines)
+                                                "custom_events.inc", "details_upgrades.inc"), lit   # CeEffectLine: Tr(gCeStatLines/gCeWhoLines)
+    # the Details screen's Villager Upgrades rows: each name and label translated where it is shown
+    du = source("details_upgrades.inc")
+    assert du.count("Tr(kDuRows[row].name)") == 2 and "kDuRows[row].label" in du
     # More Events' table and its pronouns are translated where they are shown (more_events.inc, custom_events.inc)
     more, engine = source("more_events.inc"), source("custom_events.inc")
     assert "title = Tr(title);" in engine and "if (text && text[0]) text = Tr(text);" in engine

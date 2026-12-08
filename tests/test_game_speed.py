@@ -303,3 +303,141 @@ def test_on_a_copy_of_real_saves_both_ways(tmp_path):
     data = (folder / "Virtual Families2.ldw").read_bytes()
     gs.set_speed(folder, 2, gs.NORMAL_NAME, Processes(), NOW, unix_after(data, 3600))
     assert gs.read_state((folder / "Virtual Families2.ldw").read_bytes()).label == "Normal"
+
+
+# ------------------------------------------------------------------ the game speed in backups (ported from VV)
+
+
+def old_backup(folder: Path, name: str = "Backup 2026-01-02 03-04-05") -> Path:
+    """A backup made before the patcher paused its backups: Save 1 Paused, Save 2 at Normal, with a Children file
+    that names Save 2's bytes, and the older autosave copy (never touched)."""
+    import vf1_genealogy as gen
+    backup = folder / sb.BACKUPS_FOLDER / name
+    backup.mkdir(parents=True)
+    (backup / "Virtual Families1.ldw").write_bytes(fixture(PAUSED_SAVE))
+    normal = fixture(NORMAL_SAVE)
+    (backup / "Virtual Families2.ldw").write_bytes(normal)
+    (backup / "Virtual Families22.ldw").write_bytes(normal)
+    (backup / "Virtual Families0.ldw").write_bytes(b"options")
+    kids = backup / sb.PATCHER_DATA_FOLDER / "Children" / "Virtual Families2.ldw.dat"
+    kids.parent.mkdir(parents=True)
+    kids.write_bytes(gen.make_children_sidecar(normal, 2, 0, 0, [gen.ExtraChild(9, 1, "gone", 3, 4, 20, "Zed")]))
+    return backup
+
+
+def files(folder: Path) -> dict[str, bytes]:
+    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+
+
+def test_a_backups_save_is_set_to_paused_and_only_that_copy_and_its_children_file_change(folder):
+    import vf1_genealogy as gen
+    backup = old_backup(folder)
+    live = tree(folder)
+    before = files(backup)
+    mtime = (backup / "Virtual Families2.ldw").stat().st_mtime_ns
+    done = gs.set_backup_speed(folder, backup, gs.PAUSED, 2)
+    assert done.changed == [("Virtual Families2.ldw", "Normal", "Paused")] and not done.skipped
+    after = files(backup)
+    changed = {k for k in after if after[k] != before[k]}
+    kids = f"{sb.PATCHER_DATA_FOLDER}/Children/Virtual Families2.ldw.dat"
+    assert changed == {"Virtual Families2.ldw", kids}
+    assert gs.read_state(after["Virtual Families2.ldw"]).label == "Paused"
+    assert after["Virtual Families2.ldw"] == sb.pause_save_bytes(before["Virtual Families2.ldw"])
+    new = after["Virtual Families2.ldw"]
+    assert gen.sidecar_key(after[kids]) == (gen.fnv1a64(new), len(new))
+    assert gen.read_children_sidecar(after[kids]).children == gen.read_children_sidecar(before[kids]).children
+    assert (backup / "Virtual Families2.ldw").stat().st_mtime_ns == mtime          # its file time kept
+    assert tree(folder) == live                                                    # the live saves never change
+    assert not [p for p in backup.rglob("*") if p.name.endswith("tmp")]
+
+
+def test_a_backups_save_is_set_to_normal_as_the_games_unpause_and_every_save_when_no_slot_is_named(folder):
+    backup = old_backup(folder)
+    unix = unix_after(fixture(PAUSED_SAVE), 60)
+    done = gs.set_backup_speed(folder, backup, gs.NORMAL_NAME, None, unix)
+    assert done.changed == [("Virtual Families1.ldw", "Paused", "Normal")]
+    assert done.already == ["Virtual Families2.ldw"]
+    data = (backup / "Virtual Families1.ldw").read_bytes()
+    assert data == gs.changed_bytes(fixture(PAUSED_SAVE), gs.NORMAL_NAME, unix)
+    assert (backup / "Virtual Families22.ldw").read_bytes() == fixture(NORMAL_SAVE)      # older copies never touched
+
+
+def test_set_backup_speed_refuses_a_folder_that_is_not_one_of_its_backups_and_a_missing_slot(folder, tmp_path):
+    backup = old_backup(folder)
+    stranger = tmp_path / "elsewhere" / "Backup 2026-01-02 03-04-05"
+    shutil.copytree(backup, stranger)
+    before = files(stranger)
+    with pytest.raises(sb.BackupError, match="not one of the backups"):
+        gs.set_backup_speed(folder, stranger, gs.PAUSED)
+    assert files(stranger) == before
+    with pytest.raises(sb.BackupError, match="holds no save for Save 4"):
+        gs.set_backup_speed(folder, backup, gs.PAUSED, 4)
+    with pytest.raises(gs.SpeedError):
+        gs.set_backup_speed(folder, backup, "Fast")
+
+
+def test_a_save_that_cannot_be_changed_is_listed_and_left_as_it_is(folder):
+    backup = old_backup(folder)
+    (backup / "Virtual Families3.ldw").write_bytes(b"ldwg" + b"\0" * 40)
+    before = files(backup)
+    done = gs.set_backup_speed(folder, backup, gs.NORMAL_NAME, 3)
+    assert done.skipped == [("Virtual Families3.ldw", "not a save whose speed can be read")]
+    unix = unix_after(fixture(PAUSED_SAVE), -10)            # this PC's clock before the save: refused
+    done = gs.set_backup_speed(folder, backup, gs.NORMAL_NAME, 1, unix)
+    assert done.skipped and "clock is earlier" in done.skipped[0][1]
+    assert files(backup) == before
+
+
+def test_a_failed_write_in_a_backup_puts_everything_back(folder, monkeypatch):
+    backup = old_backup(folder)
+    before = files(backup)
+    real = sb._write_save
+    calls = {"n": 0}
+
+    def failing(path, data, original):
+        calls["n"] += 1
+        if calls["n"] == 2:                                 # the Children file's write fails
+            raise sb.BackupError("disk full")
+        return real(path, data, original)
+
+    monkeypatch.setattr(sb, "_write_save", failing)
+    done = gs.set_backup_speed(folder, backup, gs.PAUSED, 2)
+    assert not done.changed and "put back exactly as it was" in done.skipped[0][1]
+    assert files(backup) == before
+
+
+def test_unpaused_backup_saves_finds_only_backups_saves_at_normal(folder):
+    old_backup(folder)
+    sb.copy_save_folder(folder, NOW)                        # a new backup: its saves are paused already
+    found = gs.unpaused_backup_saves(folder)
+    assert [p.name for p in found] == ["Virtual Families2.ldw"]
+    assert found[0].parent.name == "Backup 2026-01-02 03-04-05"
+
+
+def test_pause_saves_pauses_backups_saves_and_never_a_live_save(folder, tmp_path):
+    backup = old_backup(folder)
+    live = tree(folder)
+    loose = tmp_path / "Virtual Families2.ldw"
+    loose.write_bytes(fixture(NORMAL_SAVE))
+    picked = [backup / "Virtual Families2.ldw", backup / "Virtual Families1.ldw", folder / "Virtual Families2.ldw",
+              loose, backup / "Virtual Families22.ldw"]
+    done = gs.pause_saves(picked, Processes())
+    assert done.paused == [backup / "Virtual Families2.ldw"] and done.already == [backup / "Virtual Families1.ldw"]
+    assert [p for p, _why in done.skipped] == [folder / "Virtual Families2.ldw", loose, backup / "Virtual Families22.ldw"]
+    assert tree(folder) == live and loose.read_bytes() == fixture(NORMAL_SAVE)
+    assert gs.read_state((backup / "Virtual Families2.ldw").read_bytes()).label == "Paused"
+    assert gs.unpaused_backup_saves(folder) == []
+
+
+def test_pause_saves_leaves_a_save_whose_game_is_running(folder):
+    backup = old_backup(folder)
+    before = files(backup)
+    done = gs.pause_saves([backup / "Virtual Families2.ldw"], Processes([1234]))
+    assert done.skipped and "is running" in done.skipped[0][1] and files(backup) == before
+
+
+def test_read_backup_slots_names_each_save_and_its_speed(folder):
+    backup = old_backup(folder)
+    labels = [s.label for s in gs.read_backup_slots(backup)]
+    assert len(labels) == 2 and labels[0].startswith("Save 1: ") and labels[0].endswith("- Paused")
+    assert labels[1].startswith("Save 2: ") and labels[1].endswith("- Normal")

@@ -462,13 +462,23 @@ def test_a_face_is_the_same_tone_as_the_body():
     for k, row in enumerate(A.TONE_TABLE, 1):
         target = row[2] + A.MEAN_ABOVE[row[0]]
         first, second = averages(A.recolour_band(data, members, k, None, width, cell, 2))     # two people
-        assert first == pytest.approx(second, abs=0.006), row[0]
-        if k >= 4:             # the lighter tones' lit skin gives a little lightness to stay in sRGB (oklch_to_rgb)
-            assert first == pytest.approx(target, abs=0.003), row[0]
+        # (0.012: below the middle every tone keeps the art's whole shading -- facial features stay clear, the owner
+        # 2026-12-07 -- so a mostly shaded person averages a little darker on the light tones, Light golden 0.010;
+        # the middle itself is placed exactly as before)
+        assert first == pytest.approx(second, abs=0.012), row[0]
         one = A.recolour_band(data, members, k, None, width, cell, 1)                           # one person, 2 frames
         assert one[0] == one[cell] and one[cell - 1] == one[2 * cell - 1]        # a colour is the same in every frame
-        if k >= 4:
-            assert sum(averages(one)) / 2 == pytest.approx(target, abs=0.003), row[0]
+        if k >= 4:             # the lighter tones' lit skin gives a little lightness to stay in sRGB (oklch_to_rgb)
+            # the middle sets the skin, shaded as middle() reckons it (the shadows at SHADING, as before the
+            # features rule), at MEAN_ABOVE above the tone
+            with pytest.MonkeyPatch.context() as mp:
+                mp.setattr(A, "shadow_light", lambda off, tone, down, up: A.toned_light(
+                    off, tone, up, *A.tone_scales(tone[2], down * A.SHADING, up * A.SHADING))[0])
+                lit_one, shaded_one = averages(A.recolour_band(data, members, k, None, width, cell, 2))
+                both = sum(averages(A.recolour_band(data, members, k, None, width, cell, 1))) / 2
+            assert lit_one == pytest.approx(target, abs=0.003), row[0]
+            assert shaded_one == pytest.approx(target, abs=0.003), row[0]
+            assert both == pytest.approx(target, abs=0.003), row[0]
     old_first, old_second = averages(A.recolour_band(data, members, 7))      # one middle for both
     assert old_first - old_second > 0.05
     tables = (ROOT / "native" / "vf1skin" / "skin_tables.h").read_text(encoding="utf-8")

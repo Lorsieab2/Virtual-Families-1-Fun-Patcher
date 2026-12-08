@@ -688,16 +688,19 @@ def test_the_window_draws_every_way_and_tone(tk_root, game, tmp_path):
         assert (spec["tone"], spec["baby_tone"]) == (3, 9)                  # as the Skin Tones file has it
         assert "Light golden" in maker.picture_name("save")
         views = maker.saved_boxes["view"]
-        assert [c[0] for c in views["choices"]] == ["house", "portrait", "event", "selected", "tree_parent"]
+        every = [v for v, _label in pp.VIEWS]
+        assert [c[0] for c in views["choices"]] == every            # every view, always (owner 2026-12-07)
         for k in range(len(views["choices"])):
             views["box"].current(k)
             maker._show_saved()
             assert maker.shown["save"].bbox(), views["choices"][k]
+        maker.set_saved(view="tree_parent")
         assert pm.TREE_NOTE in maker.save_preview["info"].cget("text")
         maker.save_tree.selection_set(nodes["Grandma"])
         maker._picked_saved()
-        assert [c[0] for c in views["choices"]] == ["tree_parent"] and maker.shown["save"].bbox()
+        assert [c[0] for c in views["choices"]] == every and maker.shown["save"].bbox()
         assert str(maker.saved_boxes["pose"]["box"].cget("state")) == "disabled"
+        assert "Pose" in maker.saved_greys.cget("text") and "only the house draws it" in maker.saved_greys.cget("text")
         target = maker.save_all(str(tmp_path / "out"))
         assert sorted(p.name for p in target.iterdir()) == ["Grandma (female, generation 1).png",
                                                             "Grandpa (male, generation 1).png"]
@@ -713,6 +716,86 @@ def test_the_window_draws_every_way_and_tone(tk_root, game, tmp_path):
     finally:
         maker.close()
     assert {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()} == before     # saves only read
+
+
+def _person_spec(view: str, female: bool, age: int, **more) -> dict:
+    return dict(pm.CUSTOM_DEFAULTS, view=view, female=female, age=age, head=7, body=9, picture=9, **more)
+
+
+def test_every_pose_renders_for_every_age(art):
+    """Owner 2026-12-07: every posing, always. Every view and every house pose draws for both sexes at every age
+    Make your own offers (the game draws every age from the same sheets), each non-empty and at the age's size."""
+    ages = [a for a, _label in pp.age_choices()]
+    poses = [p for p, _label in pp.pose_choices()]
+    assert sorted(poses) == list(range(8)) + list(range(32, 56))          # every house pose the sheets have
+    for female in (True, False):
+        heights = {}
+        for age in ages:
+            for view in pp.PERSON_VIEWS:
+                image = pp.render(art, _person_spec(view, female, age))
+                assert image.bbox() is not None, (view, female, age)
+            for pose in poses:
+                for direction in (range(4) if pose < 8 else (0,)):
+                    spec = _person_spec("house", female, age, pose=pose, direction=direction)
+                    assert pp.render(art, spec).bbox() is not None, (female, age, pose, direction)
+            for expression in range(pp.EXPRESSIONS):
+                assert pp.render(art, _person_spec("portrait", female, age, expression=expression)).bbox()
+            plan = pp.plan_for(art, _person_spec("house", female, age))
+            body = next(d for d in plan if d.what == "body")
+            assert body.scale == pp.pi.percent_scale(pp.body_scale(age))[1], age
+            heights[age] = pp.render(art, _person_spec("house", female, age, shadow=False)).height
+        young = [heights[a] for a in ages if a < pp.CHILD_UNTIL]
+        assert young == sorted(young) and young[0] < young[-1]               # each year younger a little smaller
+        assert len({heights[a] for a in ages if a >= pp.CHILD_UNTIL}) == 1   # full size from 14
+        assert pp.render(art, _person_spec("outfit", female, 0)).bbox()
+
+
+def test_from_my_save_offers_every_view_for_everyone(tk_root, game, tmp_path):
+    """Every view for every family member and everyone only in the tree, never hidden; a way the game never draws
+    them in this save is marked and drawn from what the save has; a grayed-out choice says why."""
+    folder = tmp_path / "saves"
+    _family_save(folder)
+    things = {t.item.label.split(" (")[0]: t for t in pp.saved_things(folder, 1) if t.person is not None}
+    assert pp.saved_view_note(things["Papa"], "tree_parent") == ""
+    assert "as a parent in this save" in pp.saved_view_note(things["Tot"], "tree_parent")
+    assert "drawn as an adult" in pp.saved_view_note(things["Grandma"], "house")
+    assert "tree entry" in pp.saved_view_note(things["Grandma"], "tree_child")
+    maker = pm.PictureMaker(tk_root, save_folders=[folder], game_folders=[game])
+    try:
+        maker.quiet = True
+        nodes = {t.item.label.split(" (")[0]: n for n, t in maker.thing_nodes.items()}
+        for name in ("Mama", "Papa", "Tot", "Grandma", "Grandpa"):
+            maker.save_tree.selection_set(nodes[name])
+            maker._picked_saved()
+            labels = list(maker.saved_boxes["view"]["box"].cget("values"))
+            assert len(labels) == len(pp.VIEWS), name
+            thing = maker.selected_thing()
+            for view, _label in pp.VIEWS:
+                maker.set_saved(view=view)
+                assert maker.shown["save"].bbox(), (name, view)
+                spec = maker.saved_spec(thing)
+                assert spec["view"] == view                                    # never a silent fall-back
+                marked = labels[[v for v, _l in pp.VIEWS].index(view)].endswith(pp.NOT_THEIRS_MARK)
+                assert marked == bool(pp.saved_view_note(thing, view)), (name, view)
+                greys = maker.saved_greys.cget("text")
+                for key, entry in maker.saved_boxes.items():
+                    if str(entry["box"].cget("state")) == "disabled":
+                        assert dict((k, lab) for k, lab, _c in pm.custom_fields())[key] in greys, (name, view, key)
+        maker.save_tree.selection_set(nodes["Grandma"])
+        maker.set_saved(view="house")
+        assert "drawn as an adult" in maker.save_preview["info"].cget("text")
+        maker.set_saved(view="outfit")
+        assert "Outfit" in maker.picture_name("save")
+        for view, _label in pp.VIEWS:                                         # Make your own: reasons too
+            maker.set_custom(view=view)
+            greys = maker.custom_greys.cget("text")
+            for key, entry in maker.custom_boxes.items():
+                if str(entry["box"].cget("state")) == "disabled":
+                    assert dict((k, lab) for k, lab, _c in pm.custom_fields())[key] in greys, (view, key)
+        maker.set_custom(view="house", animation=1)
+        assert "the animation sets it" in maker.custom_greys.cget("text")
+    finally:
+        maker.close()
 
 
 def test_the_tools_tab_opens_it():

@@ -1231,13 +1231,34 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
 
 # ------------------------------------------------------------------ for the window
 
-VIEWS = (("house", "In the house"), ("portrait", "Portrait (Adoption, Dating and family member screens)"),
+VIEWS = (("house", "In the house"), ("portrait", "Portrait (the Details, Adoption and Dating screens)"),
          ("event", "Random event picture (head turned)"),
          ("selected", "House screen's picture of the selected family member (facing you)"),
          ("tree_parent", "Family tree, as a parent"), ("tree_child", "Family tree, as a child"),
          ("outfit", "Outfit (as the store and the tool tray show it)"))
 TREE_VIEWS = ("tree_parent", "tree_child")
 PERSON_VIEWS = tuple(v for v, _label in VIEWS if v != "outfit")
+# From my save: every picture is offered for everyone (the owner, 2026-12-07: "we should always be able to choose
+# all the posings"); the label of a family member's own outfit, and the mark on a way the game never draws them.
+SAVED_OUTFIT_LABEL = "Their outfit (as the store and the tool tray show it)"
+NOT_THEIRS_MARK = " - not drawn so for them in this save"
+
+
+def saved_view_note(thing: SavedThing, view: str) -> str:
+    """"" when the game draws this saved family member this way; else what the picture is drawn from (it is still
+    drawn: every view the game has is offered for everyone).  Virtual Families draws every age from the same
+    sheets (only smaller below 14 and with the older hair and face from 45), so no view lacks art for any age."""
+    if thing.person is None or view in thing.views or view == "outfit":
+        return ""
+    if view in TREE_VIEWS:
+        where = "a parent" if view == "tree_parent" else "a child"
+        if thing.item.location == TREE_ONLY:
+            return (f"The family tree does not have them as {where}: drawn from their tree entry's hair and face "
+                    "and outfit.")
+        return (f"The family tree does not have them as {where} in this save: drawn from their hair and face and "
+                "outfit now.")
+    return ("The game draws them only in the family tree, and the save keeps no age for them: drawn as an adult "
+            "(18 years). Make your own draws any age.")
 DIRECTIONS = tuple((d, f"Direction {d + 1}") for d in range(4))
 HEAD_TURN_CHOICES = tuple((t, f"Head turn {t + 1}" + (" (looking at you)" if t == FRONT_HEAD else ""))
                           for t in range(HEAD_TURNS))

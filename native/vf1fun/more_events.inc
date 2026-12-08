@@ -372,7 +372,7 @@ static void MeLog(int kind, const wchar_t *english, int choice, int person) {
 
 static bool MxPlay(int m, int person, void *scene);
 
-static IgContent gMeFirst, gMeHint;
+static IgContent gMeFirst;
 static char gMeTitle[IG_TITLE_BYTES];
 static struct { int k, person, pick; } gMePlay;
 
@@ -403,19 +403,10 @@ static bool MePlay(int k, int person, void *scene) {
     gMePlay.person = person;
     gMePlay.pick = 0;
     CePopup p;
-    IgHintsBegin();                                 // the panel holds the question and every result
-    for (int c = 0; c < e.page->choiceCount; ++c)
-        for (int o = 0; o < e.page->choices[c].outcomeCount; ++o) {
-            if (!MeTell(e, e.page->choices[c].outcomes[o], person, false, p)) continue;   // the largest amounts
-            CeContent(p, &gMeHint);
-            CeComposeFree(p);
-            IgHintAdd(gMeHint);
-        }
     MeAsk(e, person, p);
     CeContent(p, &gMeFirst);
     IgBytes(p.title, gMeTitle, IG_TITLE_BYTES);
     CeComposeFree(p);
-    IgHintAdd(gMeFirst);
     CeLogBegin();
     bool shown = IgRun(scene, gMeTitle, &gMeFirst, person, e.kind == ME_EMAIL, MeAnswer);
     gCeMore = false;
@@ -608,9 +599,9 @@ static bool MxNoEffectPage(CePopup &p, int person) {
     return MxCompose(p, gMixers[MX_TRIP].title, MxCopy(TR(L"(no effect)")), person, 0, 0);
 }
 
-static IgContent gMxFirst, gMxHint;
+static IgContent gMxFirst, gMxNotNow, gMxGoing;   // a mixer's first page; the trip's two outcomes
 static char gMxTitle[IG_TITLE_BYTES];
-static struct { int person; bool go; } gMxTrip;
+static struct { int person; bool go; CeEffect price; } gMxTrip;
 
 // A composed page as the popup shows it (the game's bytes); its title to gMxTitle when `title`.
 static void MxContent(const CePopup &p, IgContent *out, bool title) {
@@ -629,32 +620,33 @@ static bool MxShow(void *scene, const wchar_t *title, wchar_t *text, int person,
     if (!MxCompose(p, title, text, person, 0, 0)) return false;
     MxContent(p, &gMxFirst, true);
     CeComposeFree(p);
-    IgHintsBegin();
-    IgHintAdd(gMxFirst);
     return IgRun(scene, gMxTitle, &gMxFirst, person, email, MxNoAnswer);
 }
 
-// Maybe Next Year: "(no effect)" in the same popup. Go on the Trip: the popup closes; the trip's story follows in its
-// own popup, under the trip's own title (MxTrip).
+// Both answers in the same popup (the owner, 2026-12-08: "all this should be in a single popup"): Maybe Next Year
+// "(no effect)"; Go on the Trip pays the price as the family goes, then the trip's story under its own title.
 static bool MxTripAnswer(int pick, IgContent *next) {
     gMxTrip.go = pick == 0;
-    if (gMxTrip.go) return false;
-    memcpy(next, &gMxHint, sizeof gMxHint);
+    if (gMxTrip.go) CeApply(gMxTrip.price, gMxTrip.person);
+    memcpy(next, gMxTrip.go ? &gMxGoing : &gMxNotNow, sizeof *next);
     return true;
 }
 
-// The trip's offer in the game's popup (-1: not shown; 0: go; 1: not now).
-static int MxTripOffer(void *scene, int place, int person) {
+// The trip's offer in the game's popup, `story` (freed here) its Go on the Trip outcome (-1: not shown; 0: go; 1: not
+// now).
+static int MxTripOffer(void *scene, int place, int person, const wchar_t *title, wchar_t *story) {
     CePopup p;
+    wchar_t *going = story ? MxCat(MxCat(MxCopy(Tr(title)), L"\n\n"), story) : 0;
+    free(story);
+    if (!MxCompose(p, gMixers[MX_TRIP].title, going, person, 0, 0)) return -1;
+    MxContent(p, &gMxGoing, false);
+    CeComposeFree(p);
+    if (!MxNoEffectPage(p, person)) return -1;
+    MxContent(p, &gMxNotNow, false);
+    CeComposeFree(p);
     if (!MxOfferPage(p, place, person)) return -1;
     MxContent(p, &gMxFirst, true);
     CeComposeFree(p);
-    if (!MxNoEffectPage(p, person)) return -1;
-    MxContent(p, &gMxHint, false);
-    CeComposeFree(p);
-    IgHintsBegin();                                 // the panel holds the offer and its "(no effect)"
-    IgHintAdd(gMxFirst);
-    IgHintAdd(gMxHint);
     gMxTrip.person = person;
     gMxTrip.go = false;
     if (!IgRun(scene, gMxTitle, &gMxFirst, person, false, MxTripAnswer)) return -1;
@@ -675,12 +667,11 @@ static wchar_t *MxWithLines(wchar_t *text, CeEffect *fx, int n, int person) {
     return MxCat(MxCat(text, L"\n\n"), lines);
 }
 
-// The Family Trip: the offer, then (when the family goes) the price, the story, happiness and tiredness for all.
+// The Family Trip, in ONE popup: the offer, then (when the family goes) the price, the story, happiness and tiredness
+// for all. The story is drawn before the offer (as every event's outcome is); only going makes its effects.
 static int MxTrip(int person, void *scene) {
     int place = MxPickPlace(person);
     if (place < 0) return -1;
-    int offer = MxTripOffer(scene, place, person);
-    if (offer != 0) return offer;                   // not shown (-1), or Maybe Next Year (1)
     const MxPlace &pl = gMxTripPlaces[place];
     CeEffect fx[3] = { MxEffect(CE_MONEY, -pl.cost, -pl.cost, CE_TARGET_PERSON),
                        MxEffect(CE_HAPPINESS, MX_TRIP_HAPPINESS, 0, CE_TARGET_EVERYONE),
@@ -694,8 +685,9 @@ static int MxTrip(int person, void *scene) {
     const MxLine &closing = MxClosing(gMxTripNice, MX_LEN(gMxTripNice), gMxTripBitter, MX_LEN(gMxTripBitter), person);
     wchar_t *story = MxWithLines(MxTripStory(place, opening < 0 ? 0 : opening, acts[first], acts[second], closing),
                                  fx, 3, person);
-    CeApply(fx[0], person);                         // the price, paid as the family goes (before the story)
-    MxShow(scene, gMxTripTitles[title < 0 ? 0 : title].text, story, person, false);
+    gMxTrip.price = fx[0];                          // paid as the family goes (MxTripAnswer), before the story shows
+    int offer = MxTripOffer(scene, place, person, gMxTripTitles[title < 0 ? 0 : title].text, story);
+    if (offer != 0) return offer;                   // not shown (-1), or Maybe Next Year (1)
     CeApplyAll(fx + 1, 2, person);
     return 0;
 }
