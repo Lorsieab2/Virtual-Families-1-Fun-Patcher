@@ -74,13 +74,23 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    pops up as soon as the Upgrades menu is closed, if it
                    can happen then (if not, nothing happens and the money
                    is given back). An Email Event arrives on the computer.
+                   The picked event is described beside the list; Cancel
+                   closes the window without picking or paying.
   Custom Events    $2,000: an event you wrote yourself (patch Custom
                    Events). Write it in a .txt file in the Custom Events
                    folder beside this file; the example file there (off)
                    shows how. Click Enable/Disable Patches after each
-                   change. It pops up as soon as the Upgrades menu is
-                   closed; its text scrolls, so it is never cut. Custom events never change
-                   how often the game's own events come.
+                   change. Or write it in the game: Write a New Event...
+                   in the Custom Events window (a title, its text, up to
+                   4 answers, each with its outcomes, chances and
+                   effects). It is saved beside your saves, so patching
+                   again keeps it; Edit... and Delete change or remove
+                   it. An event written in the game has one page; pages
+                   that branch are written in the folder. It pops up as
+                   soon as the Upgrades menu is closed; its text scrolls,
+                   so it is never cut. Custom events never change how
+                   often the game's own events come. Cancel closes the
+                   window without playing or paying.
   More Events      (patch More Events, off by default; Owner's Defaults
                    ticks it) the owner's 68 new Random Events: 29 letters
                    in the inbox and 39 popups. The Family Trip, Milestone

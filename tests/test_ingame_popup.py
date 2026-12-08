@@ -708,7 +708,7 @@ def test_pick_an_event_reads_each_title_once_for_its_list():
     assert init.index("EventTitlesRead();") < init.index("EventLabel(i, line, 200);")
     assert "else { EventTitlesRead(); EventLabel(index, label, 200); }" in proc
     # both lists filled in one go, then drawn once (200 lines: 19 ms one by one, 2 ms so)
-    for body in (init, _func(CUSTOM, "static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {")):
+    for body in (init, _func(CUSTOM, "static void CeFillList(HWND dlg, int select) {")):
         assert body.index("WM_SETREDRAW, FALSE") < body.index("LB_ADDSTRING") < body.index("WM_SETREDRAW, TRUE")
 
 
@@ -727,7 +727,10 @@ def test_every_frame_does_no_event_work_once_its_one_time_work_is_done():
     assert filters.strip().startswith("if (gStockFiltersApplied || !gContentFilters ||")
     load = _func(CUSTOM, "static void LoadCustomEvents() {")
     assert load.strip().startswith("if (gCustomEventsLoaded) return;")
-    assert CUSTOM.count("CreateFileW(") == 1 and "CreateFile" not in MORE
+    # one reader (CeLoadFile, called only by LoadCustomEvents) and one writer (CeSaveWritten, only on a written
+    # event's OK or Delete)
+    assert CUSTOM.count("CreateFileW(") == 2 and "CreateFile" not in MORE
+    assert CUSTOM.count("CeLoadFile(path") == 2 and "CeLoadFile(" not in _func(CPP, 'extern "C" __declspec(dllexport) void __cdecl VF1Fun_Tick() {')
     for name in ("static bool MeReplaceNatural(int kind, void *scene) {", "static int MePickPerson(int k) {",
                  "static bool MeNeedsHold(const MeInfo &e) {", "static bool MePersonFits(const MeInfo &e, int i) {"):
         body = _func(MORE, name)

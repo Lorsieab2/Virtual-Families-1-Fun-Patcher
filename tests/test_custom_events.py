@@ -290,6 +290,7 @@ static void Put(const wchar_t *s) {
 }
 int wmain(int argc, wchar_t **argv) {
     wcscpy_s(SettingsPath, MAX_PATH, argv[1]);
+    swprintf(gCeWrittenFile, MAX_PATH, L"%ls.no written events", argv[1]);   // never the player's Documents
     LoadCustomEvents();
     _setmode(_fileno(stdout), _O_BINARY);
     printf("%d\n", gCustomEventCount);
