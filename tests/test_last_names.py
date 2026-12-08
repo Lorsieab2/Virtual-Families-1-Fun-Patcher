@@ -555,16 +555,16 @@ def test_the_window_sets_the_rules_and_renames_after_asking(app, save, monkeypat
     dialog = app._show_last_names_dialog(app._save_folders()[1])
     assert dialog._vf1_rule_var.get() == "From the father", "no file yet: the default"
     rows = dialog._vf1_rows["rows"]
-    assert [m.name for m, *_ in rows] == ["Bob", "Ann", "Cid", "Dee"]
+    assert [m.name for m, *_ in rows] == ["Ann", "Bob", "Cid", "Dee"], "everyone in the tree, by generation"
     texts = text_of(dialog)
-    assert "Bob (31, male)" in texts and "Dee (6, female)" in texts
+    assert "Bob (31, generation 1)" in texts and "Dee (6, generation 2)" in texts
     dialog._vf1_rule_var.set("50:50")
-    member, last_var, own_var, _known = rows[1]
+    member, last_var, own_var, _known = rows[0]
     own_var.set("Random from the list")
     dialog._vf1_start()
     assert not asked and ln.read(save, 1).rule == "random" and ln.read(save, 1).own == {member.key: "list"}
     assert dialog._vf1_rule_var.get() == "50:50", "read back after the save"
-    member, last_var, own_var, _known = dialog._vf1_rows["rows"][1]       # the rows are made again
+    member, last_var, own_var, _known = dialog._vf1_rows["rows"][0]       # the rows are made again
     assert own_var.get() == "Random from the list"
     last_var.set("Hopkins")
     assert dialog._vf1_problem_var.get() == "" and str(dialog._vf1_save_button.cget("state")) == "normal"
@@ -573,7 +573,7 @@ def test_the_window_sets_the_rules_and_renames_after_asking(app, save, monkeypat
     assert vs.read_save(save / "Virtual Families1.ldw").villagers[0].name == "Ann Hopkins"
     assert ln.read(save, 1).own == {("Ann Hopkins", 3, 4, 1): "list"}
     assert app.shown[-1][0] == "showinfo" and "Backup:" in app.shown[-1][1][1]
-    assert [m.name for m, *_ in dialog._vf1_rows["rows"]][1] == "Ann Hopkins", "the window shows the new name"
+    assert [m.name for m, *_ in dialog._vf1_rows["rows"]][0] == "Ann Hopkins", "the window shows the new name"
     dialog._vf1_rows["rows"][0][1].set("X" * 1300)
     assert "too long" in dialog._vf1_problem_var.get() and str(dialog._vf1_save_button.cget("state")) == "disabled"
     dialog.destroy()

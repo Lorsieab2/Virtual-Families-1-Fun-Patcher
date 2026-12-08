@@ -333,6 +333,25 @@ def test_a_married_in_spouse_arrives_with_a_random_name_from_the_list(built):
     assert w.tree_names()[1] == name and f"used\t{name.split(' ', 1)[1]}" in w.rules_text()
 
 
+def test_a_spouse_arrives_with_a_name_nobody_at_home_has(built):
+    """The Virtual Villagers patcher's arrivals (src/vv_last_names.py): "one no living villager has, from the game's
+    list"; nor the family's own name. A 14-byte first name leaves room for only Ali, Qin and Wan (18 bytes)."""
+    first = "Christophersen"
+    assert {n for n in ln.POOL if len(first) + 1 + len(n) <= ln.ROOM} == {"Ali", "Qin", "Wan"}
+    for seed in range(1, 12):
+        w = world(built, seed=seed)
+        w.start_family(0, "Ann Qin", 1, 26)
+        w.set_family_name("Ali")
+        w.set_villager(5, first, 0, years=27, head=7, body=8)
+        assert w.give(5, HOW_SPOUSE) == 1 and w.name(5) == f"{first} Wan", (seed, w.name(5))
+    w = world(built, seed=3)
+    w.start_family(0, "Ann Qin", 1, 26)
+    w.set_family_name("Ali")
+    w.set_villager(2, "Lu Wan", 1, years=20)
+    w.set_villager(5, first, 0, years=27, head=7, body=8)
+    assert w.give(5, HOW_SPOUSE) == 1 and w.name(5)[len(first) + 1:] in ("Ali", "Qin", "Wan"), "all taken: any"
+
+
 def test_a_spouse_typed_as_one_word_gets_a_random_one_at_the_wedding(built):
     w = world(built)
     w.start_family(0, "Ann Hopkins", 1, 26)

@@ -330,7 +330,8 @@ Six settings change the base game on their own (plus the optional ones below):
   "Random from the list") always wins, a coin for each child when the parents' own rules disagree; an adopted child
   (The Little Visitor, Adopt Outside Child) takes the family's last name, as a baby of the current couple would (the
   family's name when that gives none); a married-in spouse arrives with a random last name from the list (the
-  owner's 101 and the Virtual Villagers games' 50). A typed name with a last name in it is kept; a last name is
+  owner's 101 and the Virtual Villagers games' 50) that nobody at home has and that is not the family's name, as
+  the Virtual Villagers patcher's arrivals (any name from the list once every one is taken). A typed name with a last name in it is kept; a last name is
   added only when the whole name fits (18 bytes, what the game keeps of a name, or 1,200 with a Unicode setting
   on). The rules live in
   `Virtual Families 1 Patcher Data\Last Names\Virtual Families<N>.ldw.dat`, set in the Tools tab's **Last Names...**
@@ -494,9 +495,14 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Restore Saves. A value that cannot be read says "unknown", never a guess, and a save that cannot be read says
     why while the rest of the backup is still shown. The window only reads: no save, backup or setting is changed.
   - **Last Names...:** Family Members Have Last Names' rules (the family's, and each living person's own for their
-    children) and each living person's last name, picked from the list or typed; a changed last name renames the
-    person in the save, its older copies, the Up to 28 Children and Skin Tones files and every Family History file,
-    only while the game is closed and after a `(before last names)` backup (`docs/LAST_NAMES.md`).
+    children) and the last name of everyone the family tree knows, living and dead, picked from the list or typed.
+    Setting one person's last name fills in their descendants' boxes by the rules (a box typed by hand is never
+    changed); **Random last names...** gives random names from the list (only those with none, or everyone; each
+    their own, or one per family with the children following their parents by the rules; a Seed and Reroll);
+    **By generation** sets a whole generation (1-30) or each person in it, and the later generations follow. The
+    changed names show in red bold and nothing is written until Save; a changed last name renames the person in the
+    save, its older copies, every data file, every Family History file and the family tree, only while the game is
+    closed and after a `(before last names)` backup (`docs/LAST_NAMES.md`).
   - **Rename Family...:** renames a family in a closed game's saves (the game must not be running). Pick a save
     slot and type the new name (1 to 1,200 bytes, refused, never cut; a name longer than the save's 19 bytes is
     kept there as its short form and whole in the slot's Names file, `docs/UNICODE_TEXT.md`). It writes the verified
