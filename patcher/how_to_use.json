@@ -374,7 +374,7 @@
         "Makes the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky or blurred. No art is replaced.",
         "With Big Game Window (1024x768) on, it draws in that bigger window; full screen uses the whole screen. Sharpest with Windows scaling at 100%.",
         "Black bars keep the picture's shape; clicking a bar does nothing. Its Settings... button can stretch it instead. If the graphics card is too slow, a lighter version is used by itself.",
-        "Keep Fix Vanilla Game Bugs on with it: it puts the mouse in the right spot. Off by default; Select All Patches and Owner's Defaults tick it. Not yet seen in a running game."
+        "Keep Fix Vanilla Game Bugs on with it: it puts the mouse in the right spot. Off by default and in Owner's Defaults; Select All Patches ticks it. Not yet seen in a running game."
       ]
     },
     {
@@ -618,6 +618,7 @@
         "Get ready to backup saves and double-collect collectibles a lot. I hope you have a good understanding of the game's mechanics. You will need them to survive. -Lorsieab2, the Creator of the Patcher",
         "Ticks the patcher owner's own choice: every patch except Up to 28 Children and Use Unicode Font (Render Unicode with In-Game Fonts is ticked instead).",
         "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats, so every cheat is on and every paid item is free. Content Filters stays off.",
+        "Sharp Full Screen Picture (4K Filter) stays off too; Big Game Window (1024x768) stays on.",
         "It ticks every Difficulty Slider too: 2x prices, sickness and food eaten, half salaries, a 1% bank rate, Random Events 4x as often, the rest 1x. Learning Skills Never Fails stays off.",
         "Click Enable/Disable Patches afterwards to apply it."
       ],

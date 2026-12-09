@@ -67,10 +67,17 @@ def test_the_row_ships_the_dll_off_by_default():
     assert "With Big Game Window (1024x768) on (the default) it draws in that 1024x768 window" in r["description"]
 
 
-def test_owners_defaults_and_select_all_tick_it_default_patches_does_not():
-    assert ROW_ID not in gui.OWNERS_DEFAULT_OFF_SETTING_IDS          # Owner's Defaults ticks every other patch
+def test_off_in_default_patches_and_owners_defaults_select_all_ticks_it():
+    # the owner, 2026-12-08: "Turn the 4k filter off in defaults and in owners defaults for all games please. But
+    # keep the big windows patch"
+    assert ROW_ID in gui.OWNERS_DEFAULT_OFF_SETTING_IDS              # Owner's Defaults leaves it off
     settings = vp.manifest_settings(json.loads(MANIFEST.read_text(encoding="utf-8")))
     assert not settings[ROW_ID].default and not settings[ROW_ID].experimental   # Select All ticks it
+    assert "Off by default and in Owner's Defaults; Select All Patches ticks it." in row()["description"]
+    # Big Game Window is unchanged: on by default, ticked by Owner's Defaults, still needs only Fix Vanilla Game Bugs
+    assert settings["BigGameWindow"].default and "BigGameWindow" not in gui.OWNERS_DEFAULT_OFF_SETTING_IDS
+    big = next(s for s in json.loads(MANIFEST.read_text(encoding="utf-8"))["settings"] if s["id"] == "BigGameWindow")
+    assert big["requires"] == ["FixVanillaGameBugs"] and big["default"] is True
 
 
 def test_the_fit_is_written_to_settings_ini():
@@ -155,11 +162,16 @@ def test_the_settings_window_and_the_presets(app):
     radios[1].invoke()                                                       # saved at once
     assert app.sharp_picture_fit_var.get() == "stretch" and gui.load_sharp_picture_fit() == "stretch"
     dialog.destroy()
-    app.select_owners_defaults()
-    assert app.setting_vars[ROW_ID].get() is True and app.sharp_picture_fit_var.get() == "bars"
+    app.setting_vars[ROW_ID].set(True)
+    app.select_owners_defaults()                                             # off; Big Game Window stays on
+    assert app.setting_vars[ROW_ID].get() is False and app.sharp_picture_fit_var.get() == "bars"
+    assert app.setting_vars["BigGameWindow"].get() is True
+    assert app.setting_vars["FixVanillaGameBugs"].get() is True
     app.sharp_picture_fit_var.set("stretch")
+    app.setting_vars[ROW_ID].set(True)
     app.select_default_settings()
     assert app.setting_vars[ROW_ID].get() is False and app.sharp_picture_fit_var.get() == "bars"
+    assert app.setting_vars["BigGameWindow"].get() is True
     app.select_all_settings()
     assert app.setting_vars[ROW_ID].get() is True
 
@@ -170,7 +182,11 @@ def test_the_guides_name_it():
     assert any("Fix Vanilla Game Bugs" in line for line in lines) and any("4K" in line for line in lines)
     assert guide["controls"]["sharp_picture_fit"]["title"] == "Black bars or stretch"
     text = (ROOT / "release" / "How to Use.txt").read_text(encoding="utf-8")
-    assert "Sharp Full Screen Picture (4K Filter) (off by default; Select All Patches and" in text
+    assert "Sharp Full Screen Picture (4K Filter) (off by default and in Owner's Defaults;\nSelect All Patches " \
+           "ticks it)" in text.replace("\r\n", "\n")
+    assert "Off by default and in Owner's Defaults; Select All Patches ticks it." in " ".join(lines)
+    owners = " ".join(guide["controls"]["owners_defaults"]["guide"])
+    assert "Sharp Full Screen Picture (4K Filter) stays off too; Big Game Window (1024x768) stays on." in owners
 
 
 def test_vf1fun_starts_it_before_the_mouse_fix():

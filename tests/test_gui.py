@@ -180,11 +180,13 @@ def test_each_preset_ticks_exactly_its_set(app):
     assert app.selected_settings() == set()
     app.select_owners_defaults()                                         # Owner's Defaults
     assert app.selected_settings() == everything - {"UpTo28Children", "UseUnicodeFont", "ContentFilters",
-                                                  "LearningSkillsNeverFails"}
-    assert {"CheatUpgrades", "FreeAndGuaranteedCheats", "FleaMarket", "RenderUnicodeInGameFonts"} <= \
-        app.selected_settings()
+                                                  "LearningSkillsNeverFails", "SharpPicture"}
+    assert {"CheatUpgrades", "FreeAndGuaranteedCheats", "FleaMarket", "RenderUnicodeInGameFonts",
+            "BigGameWindow"} <= app.selected_settings()
+    # the owner, 2026-12-08: "Turn the 4k filter off in defaults and in owners defaults for all games please. But
+    # keep the big windows patch"
     assert gui.OWNERS_DEFAULT_OFF_SETTING_IDS == frozenset({"UpTo28Children", "UseUnicodeFont", "ContentFilters",
-                                                         "LearningSkillsNeverFails"})
+                                                         "LearningSkillsNeverFails", "SharpPicture"})
     assert gui.OWNERS_DEFAULT_PREFERRED_IDS == frozenset({"RenderUnicodeInGameFonts"})
     app.select_all_settings()                                            # Select All Patches: no Experimental
     assert app.selected_settings() == SELECT_ALL
