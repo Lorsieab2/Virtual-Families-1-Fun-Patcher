@@ -23,6 +23,7 @@ import os
 import re
 import sys
 import tkinter as tk
+from tkinter import ttk
 from pathlib import Path
 from tkinter import font as tkfont
 
@@ -41,6 +42,12 @@ SCALES = {100: 96 / 72, 125: 120 / 72, 150: 144 / 72}
 TEXT_CLASSES = {"TLabel", "TButton", "TCheckbutton", "TRadiobutton", "TMenubutton", "Label", "Button", "Checkbutton",
                 "Radiobutton"}
 SCROLLING = {"Canvas", "Text"}
+# The screen every window is checked on, at every scaling: 1024x768 less the taskbar, the smallest screen Windows
+# runs on (and GitHub's test machines' screen). A window never opens bigger than its screen.
+SCREEN = (1024, 740)
+# VF1_OVERLAP_FONT=Verdana (or any family) draws every Tk font in that family: a wider font than Segoe UI shows a
+# layout that only fits by luck.
+WIDE_FONT = os.environ.get("VF1_OVERLAP_FONT", "")
 _REAL_GEOMETRY = tk.Wm.wm_geometry
 
 
@@ -99,6 +106,7 @@ def scaled(tk_root, monkeypatch):
     def toplevel(self, *args, **kwargs):
         real_init(self, *args, **kwargs)
         self.attributes("-alpha", 0.0)                   # never seen, even when put on a screen to be drawn
+        self.maxsize(*SCREEN)
         real(self, "+-20000+-20000")
     monkeypatch.setattr(tk.Toplevel, "__init__", toplevel)
     before = tk_root.tk.call("tk", "scaling")
@@ -109,7 +117,12 @@ def scaled(tk_root, monkeypatch):
         for name in tkfont.names(tk_root):
             named = tkfont.nametofont(name, root=tk_root)
             named.configure(size=named.cget("size"))     # measured again at the new scaling
+            if WIDE_FONT:
+                named.configure(family=WIDE_FONT)
+    families = {name: tkfont.nametofont(name, root=tk_root).cget("family") for name in tkfont.names(tk_root)}
     yield set_scale
+    for name, family in families.items():
+        tkfont.nametofont(name, root=tk_root).configure(family=family)
     tk_root.tk.call("tk", "scaling", before)
     for name in tkfont.names(tk_root):
         named = tkfont.nametofont(name, root=tk_root)
@@ -181,7 +194,7 @@ def problems_in(top) -> list[str]:
         kids = [k for k in parent.winfo_children()
                 if not isinstance(k, (tk.Toplevel, tk.Menu)) and k.winfo_toplevel() is top and _shown(k)]
         if parent.winfo_class() not in SCROLLING:
-            boxes = [(k, _rect(k)) for k in kids if k.winfo_manager() in ("grid", "pack")]
+            boxes = [(k, _rect(k)) for k in kids if k.winfo_manager() in ("grid", "pack", "place")]
             for i, (a, ra) in enumerate(boxes):
                 for b, rb in boxes[i + 1:]:
                     if ra[0] < rb[2] and rb[0] < ra[2] and ra[1] < rb[3] and rb[1] < ra[3]:
@@ -334,6 +347,28 @@ def test_the_main_window_has_no_widget_on_another_at(percent, tk_root, tmp_path,
     finally:
         _close(tk_root, [top])
 
+
+def test_the_check_catches_a_jumbled_window(tk_root, scaled):
+    """The check itself: a window with two buttons on one spot, a label squeezed below its words, and a button past
+    the window's edge is reported for each, at every scaling."""
+    for percent in sorted(SCALES):
+        scaled(percent)
+        top = tk.Toplevel(tk_root)
+        try:
+            top.geometry("200x80")
+            ttk.Button(top, text="Time Warp").grid(row=0, column=0)
+            ttk.Button(top, text="Revive Buried/Disappeared Villagers...").grid(row=0, column=0)
+            frame = ttk.Frame(top, width=60, height=20)
+            frame.grid(row=1, column=0, sticky="w")
+            frame.grid_propagate(False)
+            ttk.Label(frame, text="A label much wider than its box").grid(row=0, column=0)
+            ttk.Button(top, text="Close").place(relx=0.9, rely=0.5)
+            problems = "\n".join(problems_in(top))
+            assert "('Time Warp')" in problems and "overlaps" in problems, problems
+            assert "('A label much wider than its box')" in problems, problems
+            assert "('Close')" in problems and "cut off by the window's edge" in problems, problems
+        finally:
+            top.destroy()
 
 def test_the_main_window_on_a_short_screen_has_no_widget_on_another(tk_root, tmp_path, documents, monkeypatch, scaled):
     """The patcher is not DPI aware: Windows draws it larger itself, and to the patcher a 1920x1080 screen at 150% is

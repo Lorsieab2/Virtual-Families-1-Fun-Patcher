@@ -29,6 +29,7 @@ from tkinter import colorchooser, filedialog, messagebox, ttk
 import vf1_game_fonts as gf
 import vf1_picture_image as pi
 import vf1_text
+from vf1_scrollbars import FlowRow, window_page, wrap_to_width
 
 TITLE = "Game Text"
 MAX_RESULTS = 400
@@ -257,32 +258,41 @@ class GameTextWindow:
 
     # ---------------------------------------------------------------- layout
     def _build(self) -> None:
-        outer = ttk.Frame(self.window, padding=12)
-        outer.pack(fill="both", expand=True)
+        # Every row sizes to its words in any font and wraps when the window is narrow; the whole page scrolls only
+        # when the window is smaller than it can shrink to (the preview and the character list give way first).
+        outer = window_page(self.window, padding=12,
+                            give=lambda: self.canvas.winfo_reqheight() - 80)
         top = ttk.Frame(outer)
         top.pack(fill="x")
+        top.columnconfigure(1, weight=1)
         ttk.Label(top, text="Game folder:").grid(row=0, column=0, sticky="w")
-        self.game_box = ttk.Combobox(top, textvariable=self.game_var, width=60)
-        self.game_box.grid(row=0, column=1, columnspan=3, sticky="w", padx=4)
+        self.game_box = ttk.Combobox(top, textvariable=self.game_var, width=20)
+        self.game_box.grid(row=0, column=1, sticky="ew", padx=4)
         self.game_box.bind("<<ComboboxSelected>>", lambda _e: self._game_changed())
         self.game_box.bind("<Return>", lambda _e: self._game_changed())
-        ttk.Button(top, text="Choose...", command=self.choose_game).grid(row=0, column=4, sticky="w")
-        ttk.Button(top, text="?", width=2, command=self._help).grid(row=0, column=5, sticky="e", padx=(12, 0))
+        ttk.Button(top, text="Choose...", command=self.choose_game).grid(row=0, column=2, sticky="w")
+        ttk.Button(top, text="?", width=2, command=self._help).grid(row=0, column=3, sticky="e", padx=(12, 0))
         ttk.Label(top, text="Font:").grid(row=1, column=0, sticky="w", pady=(6, 0))
-        self.font_box = ttk.Combobox(top, textvariable=self.font_var, state="readonly", width=60)
-        self.font_box.grid(row=1, column=1, columnspan=3, sticky="w", padx=4, pady=(6, 0))
+        self.font_box = ttk.Combobox(top, textvariable=self.font_var, state="readonly", width=20)
+        self.font_box.grid(row=1, column=1, sticky="ew", padx=4, pady=(6, 0))
         self.font_box.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
-        ttk.Label(top, text="Color:").grid(row=2, column=0, sticky="w", pady=(6, 0))
-        self.colour_box = ttk.Combobox(top, textvariable=self.colour_var, state="readonly", width=34)
-        self.colour_box.grid(row=2, column=1, sticky="w", padx=4, pady=(6, 0))
+        ttk.Label(top, text="Color:").grid(row=2, column=0, sticky="nw", pady=(6, 0))
+        colours = FlowRow(top)
+        colours.grid(row=2, column=1, columnspan=3, sticky="ew", padx=4, pady=(6, 0))
+        self.colour_box = colours.add(ttk.Combobox(colours, textvariable=self.colour_var, state="readonly", width=34))
         self.colour_box.bind("<<ComboboxSelected>>", lambda _e: self._colour_chosen())
-        ttk.Button(top, text="Pick a color...", command=self.pick_colour).grid(row=2, column=2, sticky="w", pady=(6, 0))
-        alpha = ttk.Frame(top)
-        alpha.grid(row=2, column=3, sticky="w", padx=(10, 0), pady=(6, 0))
+        colours.add(ttk.Button(colours, text="Pick a color...", command=self.pick_colour))
+        alpha = colours.add(ttk.Frame(colours), gap=10)
         ttk.Label(alpha, text="Solid (255) to see-through (1):").pack(side="left")
         spin = ttk.Spinbox(alpha, from_=1, to=255, textvariable=self.alpha_var, width=5, command=self.refresh)
         spin.pack(side="left", padx=4)
         spin.bind("<KeyRelease>", lambda _e: self.refresh_soon())
+
+        bottom = ttk.Frame(outer)
+        bottom.pack(side="bottom", fill="x", pady=(8, 0))
+        ttk.Button(bottom, text="Close", command=self.close).pack(side="right")
+        wrap_to_width(ttk.Label(bottom, textvariable=self.status_var, foreground="#245a9a", justify="left")).pack(
+            side="left", fill="x", expand=True)
 
         middle = ttk.Panedwindow(outer, orient="horizontal")
         middle.pack(fill="both", expand=True, pady=(8, 0))
@@ -296,31 +306,50 @@ class GameTextWindow:
         self.text.pack(fill="x")
         self.text.insert("1.0", "Hello, Zoë!")
         self.text.bind("<<Modified>>", self._text_modified)
-        view = ttk.Frame(left)
+        view = FlowRow(left)
         view.pack(fill="x", pady=(6, 0))
-        ttk.Label(view, text="Preview on:").pack(side="left")
-        bg = ttk.Combobox(view, textvariable=self.background_var, state="readonly", width=20,
+        preview = view.add(ttk.Frame(view))
+        ttk.Label(preview, text="Preview on:").pack(side="left")
+        bg = ttk.Combobox(preview, textvariable=self.background_var, state="readonly", width=20,
                           values=[b[0] for b in PREVIEW_BACKGROUNDS])
         bg.pack(side="left", padx=4)
         bg.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
-        ttk.Label(view, text="Zoom:").pack(side="left", padx=(8, 0))
+        zoom = view.add(ttk.Frame(view), gap=8)
+        ttk.Label(zoom, text="Zoom:").pack(side="left")
         for z in ("1x", "2x", "4x"):
-            ttk.Radiobutton(view, text=z, value=z, variable=self.zoom_var, command=self.refresh).pack(side="left")
-        ttk.Checkbutton(view, text="As the stock game shows it (without the patch)", variable=self.stock_var,
-                        command=self.refresh).pack(side="left", padx=(12, 0))
-        override = ttk.Frame(left)
+            ttk.Radiobutton(zoom, text=z, value=z, variable=self.zoom_var, command=self.refresh).pack(side="left")
+        # Check boxes with long words are on lines of their own, wrapping in a narrow pane.
+        wrap_to_width(ttk.Checkbutton(left, text="As the stock game shows it (without the patch)",
+                                      variable=self.stock_var, command=self.refresh)).pack(fill="x", pady=(4, 0))
+        override = FlowRow(left)
         override.pack(fill="x", pady=(4, 0))
-        ttk.Checkbutton(override, text="As Use Unicode Font draws it, with:", variable=self.unicode_var,
-                        command=self.refresh).pack(side="left")
-        faces = ttk.Combobox(override, textvariable=self.unicode_face_var, width=30, values=self._faces())
-        faces.pack(side="left", padx=4)
+        override.add(ttk.Checkbutton(override, text="As Use Unicode Font draws it, with:", variable=self.unicode_var,
+                                     command=self.refresh))
+        faces = override.add(ttk.Combobox(override, textvariable=self.unicode_face_var, width=24,
+                                          values=self._faces()), gap=4)
         faces.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
         faces.bind("<Return>", lambda _e: self.refresh())
         # On a line of its own: beside the font box it ran past the window's edge.
-        emoji = ttk.Frame(left)
-        emoji.pack(fill="x", pady=(4, 0))
-        ttk.Checkbutton(emoji, text="Color emoji (Segoe UI Emoji; off: black and white, as with ColourEmoji=0)",
-                        variable=self.colour_emoji_var, command=self._colour_emoji_changed).pack(side="left")
+        wrap_to_width(ttk.Checkbutton(left, text="Color emoji (Segoe UI Emoji; off: black and white, as with "
+                                                 "ColourEmoji=0)",
+                                      variable=self.colour_emoji_var, command=self._colour_emoji_changed)).pack(
+            fill="x", pady=(4, 0))
+        saving = ttk.LabelFrame(left, text="Saving", padding=(10, 4))
+        saving.pack(side="bottom", fill="x", pady=(6, 0))
+        sizes = FlowRow(saving)
+        sizes.pack(fill="x")
+        sizes.add(ttk.Label(sizes, text="PNG size:"))
+        for label, value in (("Game size", "1x"), ("2x", "2x"), ("4x", "4x"), ("Custom:", "custom")):
+            sizes.add(ttk.Radiobutton(sizes, text=label, value=value, variable=self.size_var), gap=4)
+        custom = sizes.add(ttk.Frame(sizes), gap=2)
+        ttk.Entry(custom, textvariable=self.width_var, width=6).pack(side="left")
+        ttk.Label(custom, text="x").pack(side="left", padx=2)
+        ttk.Entry(custom, textvariable=self.height_var, width=6).pack(side="left")
+        ttk.Label(custom, text="px").pack(side="left", padx=(2, 0))
+        sizes.add(ttk.Checkbutton(sizes, text="Trim to the letters", variable=self.trim_var), gap=12)
+        sizes.add(ttk.Button(sizes, text="Save PNG...", command=self.save_png), gap=12)
+        wrap_to_width(ttk.Label(left, textvariable=self.info_var, justify="left")).pack(
+            side="bottom", fill="x", pady=(4, 0))
         holder = ttk.Frame(left)
         holder.pack(fill="both", expand=True, pady=(6, 0))
         holder.rowconfigure(0, weight=1)
@@ -332,35 +361,27 @@ class GameTextWindow:
         self.canvas.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
         ys.grid(row=0, column=1, sticky="ns")
         xs.grid(row=1, column=0, sticky="ew")
-        ttk.Label(left, textvariable=self.info_var, wraplength=640, justify="left").pack(anchor="w", pady=(4, 0))
 
-        saving = ttk.LabelFrame(left, text="Saving", padding=(10, 4))
-        saving.pack(fill="x", pady=(6, 0))
-        ttk.Label(saving, text="PNG size:").pack(side="left")
-        for label, value in (("Game size", "1x"), ("2x", "2x"), ("4x", "4x"), ("Custom:", "custom")):
-            ttk.Radiobutton(saving, text=label, value=value, variable=self.size_var).pack(side="left", padx=(4, 0))
-        ttk.Entry(saving, textvariable=self.width_var, width=6).pack(side="left", padx=(2, 0))
-        ttk.Label(saving, text="x").pack(side="left", padx=2)
-        ttk.Entry(saving, textvariable=self.height_var, width=6).pack(side="left")
-        ttk.Label(saving, text="px").pack(side="left", padx=(2, 12))
-        ttk.Checkbutton(saving, text="Trim to the letters", variable=self.trim_var).pack(side="left")
-        ttk.Button(saving, text="Save PNG...", command=self.save_png).pack(side="right")
-
-        ttk.Label(right, text="Accents and any character (search by name or by code, e.g. \"e acute\" or U+00E9):",
-                  wraplength=380, justify="left").pack(anchor="w")
+        wrap_to_width(ttk.Label(right, justify="left",
+                                text="Accents and any character (search by name or by code, e.g. \"e acute\" or "
+                                     "U+00E9):")).pack(anchor="w", fill="x")
         row = ttk.Frame(right)
         row.pack(fill="x", pady=(4, 0))
-        entry = ttk.Entry(row, textvariable=self.search_var)
+        ttk.Button(row, text="Search", command=self.do_search).pack(side="right", padx=(4, 0))
+        entry = ttk.Entry(row, textvariable=self.search_var, width=10)
         entry.pack(side="left", fill="x", expand=True)
         entry.bind("<Return>", lambda _e: self.do_search())
-        ttk.Button(row, text="Search", command=self.do_search).pack(side="left", padx=(4, 0))
-        quick = ttk.Frame(right)
+        # Each button as wide as its name; they wrap onto a second line in a narrow pane.
+        quick = FlowRow(right, gap=2, line_gap=2)
         quick.pack(fill="x", pady=(4, 0))
-        # Each button as wide as its name, the row's spare room shared out: at a set width, Cyrillic was cut off.
-        for column, (label, chars) in enumerate(QUICK):
-            ttk.Button(quick, text=label, width=0, command=lambda c=chars: self.show_chars(c)).grid(
-                row=0, column=column, sticky="ew", padx=(0, 2))
-            quick.columnconfigure(column, weight=1)
+        for label, chars in QUICK:
+            quick.add(ttk.Button(quick, text=label, width=0, command=lambda c=chars: self.show_chars(c)))
+        made = wrap_to_width(ttk.Label(right, justify="left",
+                                       text="(patcher-made) letters are made by the patcher in the font's own style, "
+                                            "and the game shows them too when Render Unicode with In-Game Fonts is "
+                                            "on."))
+        made.pack(side="bottom", anchor="w", fill="x", pady=(4, 0))
+        ttk.Button(right, text="Insert", command=self.insert_selected).pack(side="bottom", anchor="e", pady=(4, 0))
         box = ttk.Frame(right)
         box.pack(fill="both", expand=True, pady=(4, 0))
         self.result_list = tk.Listbox(box, font=("Segoe UI", 11), activestyle="dotbox")
@@ -370,18 +391,6 @@ class GameTextWindow:
         sb.pack(side="left", fill="y")
         self.result_list.bind("<Double-Button-1>", lambda _e: self.insert_selected())
         self.result_list.bind("<Return>", lambda _e: self.insert_selected())
-        ttk.Button(right, text="Insert", command=self.insert_selected).pack(anchor="e", pady=(4, 0))
-        made = ttk.Label(right, text="(patcher-made) letters are made by the patcher in the font's own style, and the "
-                                     "game shows them too when Render Unicode with In-Game Fonts is on.",
-                         wraplength=380, justify="left")
-        made.pack(anchor="w", fill="x", pady=(4, 0))
-        # Wrapped to the pane's own width: at a set 380 px its last word ran past a narrower pane's edge.
-        made.bind("<Configure>", lambda event: made.configure(wraplength=max(120, event.width - 4)))
-
-        bottom = ttk.Frame(outer)
-        bottom.pack(fill="x", pady=(8, 0))
-        ttk.Label(bottom, textvariable=self.status_var, foreground="#245a9a").pack(side="left")
-        ttk.Button(bottom, text="Close", command=self.close).pack(side="right")
 
     # ---------------------------------------------------------------- game folder and fonts
     def _fill_games(self) -> None:

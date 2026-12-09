@@ -45,7 +45,7 @@ import vf1_picture_image as pi  # noqa: E402
 import vf1_sliders as sliders  # noqa: E402
 import vf1_custom_events as custom_events  # noqa: E402
 import vf1_more_events as more_events  # noqa: E402
-from vf1_scrollbars import scrolled_listbox  # noqa: E402
+from vf1_scrollbars import FlowRow, scrolled_listbox, window_page, wrap_to_width  # noqa: E402
 from vf1_tree_editor_tools import scrollable_frame  # noqa: E402
 
 APP_DISPLAY_NAME = "Virtual Families 1 Fun Patcher"
@@ -1117,8 +1117,7 @@ class VF1PatcherGUI:
         self.root.title(APP_DISPLAY_NAME)
         # 960 tall: at 820 the patch list was squeezed to about one row (the page asks for more than it had)
         self.root.geometry("920x960")
-        # 880 wide at least: narrower, the preset buttons' row (Deselect All Patches) ran past Patch Settings' edge
-        self.root.minsize(880, 560)
+        self.root.minsize(760, 560)
 
         self.game_dir_var = tk.StringVar()
         self.manifest_var = tk.StringVar()
@@ -1225,35 +1224,16 @@ class VF1PatcherGUI:
         style.configure("LinkHover.TLabel", foreground="#c5350b", font=link_font)
 
     def _build_layout(self) -> None:
-        root_frame = ttk.Frame(self.root, padding=12)
+        # The page fills the window; only when the window is smaller than it can shrink to (a short screen, a big
+        # Windows text size, a wider font) does it scroll, keeping at least five rows (100 px) of the patch list. A
+        # short screen (1920x1080 at 150% is 1280x720 to the patcher) once squeezed Patch Settings away completely.
+        # Short of room, the notebook (weight 3) gives up three quarters of it and the Run Log (weight 1) one.
+        root_frame = window_page(
+            self.root, padding=12,
+            give=lambda: max(0, self.settings_canvas.winfo_reqheight() - 100) * 4 // 3)
         root_frame.columnconfigure(0, weight=1)
         root_frame.rowconfigure(1, weight=3)
         root_frame.rowconfigure(2, weight=1)
-        self.root.columnconfigure(0, weight=1)
-        self.root.rowconfigure(0, weight=1)
-        # A short screen (1920x1080 at 150% is 1280x720 to the patcher) once squeezed Patch Settings away
-        # completely. The page fills the window as before; only when the window is too short for it does the
-        # page scroll, keeping at least 100 px (five rows) of the patch list in view.
-        page = tk.Canvas(self.root, borderwidth=0, highlightthickness=0)
-        page_scroll = ttk.Scrollbar(self.root, orient="vertical", command=page.yview)
-        page.configure(yscrollcommand=page_scroll.set)
-        page.grid(row=0, column=0, sticky="nsew")
-        page_item = page.create_window(0, 0, window=root_frame, anchor="nw")
-        root_frame.lift(page)
-
-        def fit_page(_event=None) -> None:
-            width, height = page.winfo_width(), page.winfo_height()
-            # Short of room, the notebook (weight 3) gives up three quarters of it and the Run Log (weight 1) one.
-            need = root_frame.winfo_reqheight() - max(0, self.settings_canvas.winfo_reqheight() - 100) * 4 // 3
-            tall = max(height, need)
-            page.itemconfigure(page_item, width=width, height=tall)
-            page.configure(scrollregion=(0, 0, width, tall))
-            if tall > height:
-                page_scroll.grid(row=0, column=1, sticky="ns")
-            else:
-                page_scroll.grid_remove()
-                page.yview_moveto(0)
-        page.bind("<Configure>", fit_page)
 
         header = ttk.Frame(root_frame)
         header.grid(row=0, column=0, sticky="ew", pady=(0, 10))
@@ -1265,8 +1245,8 @@ class VF1PatcherGUI:
         version_box.grid(row=0, column=2, sticky="e", padx=(12, 0))
         ttk.Label(version_box, textvariable=self.version_var, style="Muted.TLabel").pack(side="left")
         self._help_button(version_box, "getting_started").pack(side="left", padx=(6, 0))
-        ttk.Label(header, text=PROJECT_CREATOR_MESSAGE, style="Muted.TLabel", justify="left",
-                  wraplength=660).grid(row=1, column=1, sticky="w", pady=(2, 0))
+        wrap_to_width(ttk.Label(header, text=PROJECT_CREATOR_MESSAGE, style="Muted.TLabel", justify="left",
+                                wraplength=660)).grid(row=1, column=1, sticky="ew", pady=(2, 0))
         header_links = ttk.Frame(header)
         header_links.grid(row=1, column=2, sticky="e", padx=(12, 0), pady=(2, 0))
         update_link = ttk.Label(header_links, text="Check for updates", style="Link.TLabel", cursor="hand2")
@@ -1275,10 +1255,10 @@ class VF1PatcherGUI:
         update_link.bind("<Button-1>", lambda _event: self._open_updates_url())
         update_link.bind("<Enter>", lambda _event: update_link.configure(style="LinkHover.TLabel"))
         update_link.bind("<Leave>", lambda _event: update_link.configure(style="Link.TLabel"))
-        ttk.Label(header, text=SAVE_COMPATIBILITY_NOTE, style="Muted.TLabel", justify="left",
-                  wraplength=660).grid(row=2, column=1, columnspan=2, sticky="w", pady=(2, 0))
-        ttk.Label(header, text=AI_DISCLOSURE, style="Muted.TLabel", justify="left",
-                  wraplength=660).grid(row=3, column=1, columnspan=2, sticky="w", pady=(2, 0))
+        wrap_to_width(ttk.Label(header, text=SAVE_COMPATIBILITY_NOTE, style="Muted.TLabel", justify="left",
+                                wraplength=660)).grid(row=2, column=1, columnspan=2, sticky="ew", pady=(2, 0))
+        wrap_to_width(ttk.Label(header, text=AI_DISCLOSURE, style="Muted.TLabel", justify="left",
+                                wraplength=660)).grid(row=3, column=1, columnspan=2, sticky="ew", pady=(2, 0))
 
         # Patches on one tab, the tools (save backups) on another; the Run Log below serves both.
         self.sections = ttk.Notebook(root_frame)
@@ -1313,30 +1293,35 @@ class VF1PatcherGUI:
 
         controls = ttk.Frame(frame)
         controls.grid(row=0, column=0, sticky="ew", pady=(0, 8))
-        controls.columnconfigure(5, weight=1)
-        self._with_help(controls, lambda p: self._button(p, "Load Manifest Settings", self.load_manifest_settings),
-                        "load_manifest").grid(row=0, column=0, padx=(0, 6))
+        controls.columnconfigure(0, weight=1)
+        # Two rows of buttons, each wrapping onto another line when the window is narrow (in a big Windows text size
+        # or a wider font the first row once ran past Patch Settings' edge).
+        presets = FlowRow(controls, gap=6)
+        presets.grid(row=0, column=0, sticky="ew")
+        presets.add(self._with_help(presets, lambda p: self._button(p, "Load Manifest Settings",
+                                                                    self.load_manifest_settings), "load_manifest"))
         # The Virtual Villagers Fun Patcher's four preset buttons, with its names and "?" guides.
-        self._with_help(controls, lambda p: self._button(p, "Select All Patches", self.select_all_settings),
-                        "select_all").grid(row=0, column=1, padx=(0, 6))
-        self._with_help(controls, lambda p: self._button(p, "Default Patches", self.select_default_settings),
-                        "default_patches").grid(row=0, column=2, padx=(0, 6))
-        self._with_help(controls, lambda p: self._button(p, "Owner's Defaults", self.select_owners_defaults),
-                        "owners_defaults").grid(row=0, column=3, padx=(0, 6))
-        self._with_help(controls, lambda p: self._button(p, "Deselect All Patches", self.clear_all_settings),
-                        "deselect_all").grid(row=0, column=4, padx=(0, 6))
-        self._with_help(controls, lambda p: self._button(p, "Enable All Main Patches",
-                                                         lambda: self.select_category_settings("main")),
-                        "enable_main").grid(row=1, column=0, padx=(0, 6), pady=(6, 0))
-        self._with_help(controls, lambda p: self._button(p, "Enable all Optional Content",
-                                                         lambda: self.select_category_settings("optional")),
-                        "enable_optional").grid(row=1, column=1, padx=(0, 6), pady=(6, 0))
+        presets.add(self._with_help(presets, lambda p: self._button(p, "Select All Patches", self.select_all_settings),
+                                    "select_all"))
+        presets.add(self._with_help(presets, lambda p: self._button(p, "Default Patches",
+                                                                    self.select_default_settings), "default_patches"))
+        presets.add(self._with_help(presets, lambda p: self._button(p, "Owner's Defaults",
+                                                                    self.select_owners_defaults), "owners_defaults"))
+        presets.add(self._with_help(presets, lambda p: self._button(p, "Deselect All Patches",
+                                                                    self.clear_all_settings), "deselect_all"))
+        categories = FlowRow(controls, gap=6)
+        categories.grid(row=1, column=0, sticky="ew", pady=(6, 0))
+        categories.add(self._with_help(categories, lambda p: self._button(p, "Enable All Main Patches",
+                                                                          lambda: self.select_category_settings("main")),
+                                       "enable_main"))
+        categories.add(self._with_help(categories, lambda p: self._button(
+            p, "Enable all Optional Content", lambda: self.select_category_settings("optional")), "enable_optional"))
         # The owner (Virtual Villagers): "a button to easily tick and untick certain patches ... like in a separate
         # settings menu."
-        self._with_help(controls, lambda p: self._button(p, "Patch Selection Settings...",
-                                                         self.open_patch_selection_settings),
-                        "patch_selection_settings").grid(row=1, column=2, padx=(0, 6), pady=(6, 0))
-        self._build_patch_search_row(controls).grid(row=2, column=0, columnspan=6, sticky="w", pady=(6, 0))
+        categories.add(self._with_help(categories, lambda p: self._button(p, "Patch Selection Settings...",
+                                                                          self.open_patch_selection_settings),
+                                       "patch_selection_settings"))
+        self._build_patch_search_row(controls).grid(row=2, column=0, sticky="w", pady=(6, 0))
 
         outer = ttk.Frame(frame)
         outer.grid(row=1, column=0, sticky="nsew")
@@ -3023,62 +3008,51 @@ class VF1PatcherGUI:
         in the next, each link with its "?"; then the guide."""
         box = ttk.LabelFrame(tab, text=TOOLS_GAME_TITLE, padding=10)
         box.pack(fill="x")
-        ttk.Label(box, textvariable=self.saves_found_var, foreground="#245a9a", wraplength=760,
-                  justify="left").grid(row=0, column=0, sticky="w")
-        links = ttk.Frame(box)
-        links.grid(row=1, column=0, sticky="w", pady=(6, 0))
+        box.columnconfigure(0, weight=1)
+        wrap_to_width(ttk.Label(box, textvariable=self.saves_found_var, foreground="#245a9a", wraplength=760,
+                                justify="left")).grid(row=0, column=0, sticky="ew")
+
+        def links_row(row: int, links: tuple) -> None:
+            """One row of links, each with its "?", that wraps onto another line when the window is narrow."""
+            flow = FlowRow(box, gap=18)
+            flow.grid(row=row, column=0, sticky="ew", pady=(6, 0))
+            for text, command, key in links:
+                pair = ttk.Frame(flow)
+                self._link(pair, text, command).pack(side="left")
+                self._help_button(pair, key).pack(side="left", padx=(3, 0))
+                flow.add(pair)
+
         # The same links in the same places as the Virtual Families 2 patcher's Tools tab.
-        self._link(links, "Back Up Saves...", self.back_up_saves).pack(side="left")
-        self._help_button(links, "back_up_saves").pack(side="left", padx=(3, 0))
-        self._link(links, "Restore Saves...", self.restore_saves).pack(side="left", padx=(18, 0))
-        self._help_button(links, "restore_saves").pack(side="left", padx=(3, 0))
-        self._link(links, "Copy Player Slot...", self.copy_player_slot).pack(side="left", padx=(18, 0))
-        self._help_button(links, "copy_player_slot").pack(side="left", padx=(3, 0))
-        self._link(links, "Rename Family...", self.rename_family).pack(side="left", padx=(18, 0))
-        self._help_button(links, "rename_family").pack(side="left", padx=(3, 0))
-        self._link(links, "Game Speed...", self.game_speed).pack(side="left", padx=(18, 0))
-        self._help_button(links, "game_speed").pack(side="left", padx=(3, 0))
-        family = ttk.Frame(box)
-        family.grid(row=2, column=0, sticky="w", pady=(6, 0))
-        self._link(family, "Family Tree Maker...", self.open_family_tree).pack(side="left")
-        self._help_button(family, "family_tree").pack(side="left", padx=(3, 0))
-        self._link(family, "Last Names...", self.last_names_window).pack(side="left", padx=(18, 0))
-        self._help_button(family, "last_names").pack(side="left", padx=(3, 0))
-        self._link(family, "Game Mechanics...", self.game_mechanics).pack(side="left", padx=(18, 0))
-        self._help_button(family, "game_mechanics").pack(side="left", padx=(3, 0))
-        self._link(family, "Picture Studio...", self.picture_maker).pack(side="left", padx=(18, 0))
-        self._help_button(family, "picture_maker").pack(side="left", padx=(3, 0))
-        self._link(family, "Game Text...", self.game_text).pack(side="left", padx=(18, 0))
-        self._help_button(family, "game_text").pack(side="left", padx=(3, 0))
-        language = ttk.Frame(box)
-        language.grid(row=3, column=0, sticky="w", pady=(6, 0))
-        self._link(language, "Translations...", self.translations).pack(side="left")
-        self._help_button(language, "translations").pack(side="left", padx=(3, 0))
-        # The Virtual Families 2 patcher's Skin Tones... link, in the same place: beside Translations.
-        self._link(language, "Skin Tones...", self.skin_tones).pack(side="left", padx=(18, 0))
-        self._help_button(language, "skin_tones_window").pack(side="left", padx=(3, 0))
-        # Unicode Font... sits with the language tools: on the family row it ran past the box's edge.
-        self._link(language, "Unicode Font...", self.unicode_font).pack(side="left", padx=(18, 0))
-        self._help_button(language, "unicode_font").pack(side="left", padx=(3, 0))
+        links_row(1, (("Back Up Saves...", self.back_up_saves, "back_up_saves"),
+                      ("Restore Saves...", self.restore_saves, "restore_saves"),
+                      ("Copy Player Slot...", self.copy_player_slot, "copy_player_slot"),
+                      ("Rename Family...", self.rename_family, "rename_family"),
+                      ("Game Speed...", self.game_speed, "game_speed")))
+        links_row(2, (("Family Tree Maker...", self.open_family_tree, "family_tree"),
+                      ("Last Names...", self.last_names_window, "last_names"),
+                      ("Game Mechanics...", self.game_mechanics, "game_mechanics"),
+                      ("Picture Studio...", self.picture_maker, "picture_maker"),
+                      ("Game Text...", self.game_text, "game_text")))
+        # The Virtual Families 2 patcher's Skin Tones... link, in the same place: beside Translations. Unicode Font...
+        # sits with the language tools: on the family row it ran past the box's edge.
+        links_row(3, (("Translations...", self.translations, "translations"),
+                      ("Skin Tones...", self.skin_tones, "skin_tones_window"),
+                      ("Unicode Font...", self.unicode_font, "unicode_font")))
         # The Virtual Villagers patcher's Backups..., Check Saves & Logs... and Repair Saves & Logs..., in its order, on
         # a row of their own (the save tools' row is full), and Add Earlier Deaths to Revive... after them: on the save
         # tools' row it ran past the box's edge.
-        checks = ttk.Frame(box)
-        checks.grid(row=4, column=0, sticky="w", pady=(6, 0))
-        self._link(checks, "Backups...", self.backups).pack(side="left")
-        self._help_button(checks, "backups").pack(side="left", padx=(3, 0))
-        self._link(checks, "Check Saves & Logs...", self.check_saves_and_logs).pack(side="left", padx=(18, 0))
-        self._help_button(checks, "check_logs").pack(side="left", padx=(3, 0))
-        self._link(checks, "Repair Saves & Logs...", self.repair_saves_and_logs).pack(side="left", padx=(18, 0))
-        self._help_button(checks, "repair_logs").pack(side="left", padx=(3, 0))
-        self._link(checks, REVIVE_EARLIER_TITLE + "...", self.revive_backfill).pack(side="left", padx=(18, 0))
-        self._help_button(checks, "revive_backfill").pack(side="left", padx=(3, 0))
+        links_row(4, (("Backups...", self.backups, "backups"),
+                      ("Check Saves & Logs...", self.check_saves_and_logs, "check_logs"),
+                      ("Repair Saves & Logs...", self.repair_saves_and_logs, "repair_logs"),
+                      (REVIVE_EARLIER_TITLE + "...", self.revive_backfill, "revive_backfill")))
         # The Virtual Villagers patcher's "Check logs automatically", under them (its src/vv_fun_patcher_gui.py).
+        # The check box's words wrap in a narrow window, so its "?" always has its room.
         check_logs_row = ttk.Frame(box)
-        check_logs_row.grid(row=5, column=0, sticky="w", pady=(4, 0))
-        ttk.Checkbutton(check_logs_row, text=CHECK_LOGS_LABEL, variable=self.check_logs_var,
-                        command=self._check_logs_changed).pack(side="left")
-        self._help_button(check_logs_row, "check_logs_automatically").pack(side="left", padx=(3, 0))
+        check_logs_row.grid(row=5, column=0, sticky="ew", pady=(4, 0))
+        wrap_to_width(ttk.Checkbutton(check_logs_row, text=CHECK_LOGS_LABEL, variable=self.check_logs_var,
+                                      command=self._check_logs_changed), start=600, within=check_logs_row,
+                      less=40).pack(side="left")
+        self._help_button(check_logs_row, "check_logs_automatically").pack(side="left", anchor="n", padx=(3, 0))
 
         guide_box = ttk.LabelFrame(tab, text="How to Use", padding=10)
         guide_box.pack(fill="x", pady=(10, 0))

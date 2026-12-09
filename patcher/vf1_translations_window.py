@@ -22,6 +22,7 @@ import threading
 
 import translation_format as tfmt
 import vf1_translation_strings as tstr
+from vf1_scrollbars import FlowRow, window_page, wrap_to_width
 import vf1_translations as tr
 import vf1_translations_github as ghub
 import vf1_screen_edge as se
@@ -176,8 +177,8 @@ class TranslationsWindow:
         win.title(TITLE)
         win.geometry("760x620")
         win.minsize(640, 520)
-        frame = ttk.Frame(win, padding=12)
-        frame.pack(fill="both", expand=True)
+        # The page scrolls only when the window is smaller than it can shrink to (the list gives way first).
+        frame = window_page(win, padding=12, give=lambda: self.listbox.winfo_reqheight() - 40)
 
         row = ttk.Frame(frame)
         row.pack(fill="x")
@@ -192,7 +193,8 @@ class TranslationsWindow:
         self.language_box.pack(anchor="w")
         self.language_box.bind("<<ComboboxSelected>>", lambda _e: self.choose())
         self.choice_status = tk.StringVar(master=win, value="")
-        ttk.Label(group, textvariable=self.choice_status, wraplength=700, foreground="#245a9a").pack(anchor="w", pady=(4, 0))
+        wrap_to_width(ttk.Label(group, textvariable=self.choice_status, foreground="#245a9a", justify="left")).pack(
+            anchor="w", fill="x", pady=(4, 0))
 
         group = ttk.LabelFrame(frame, text="Make a translation", padding=10)
         group.pack(fill="x", pady=(10, 0))
@@ -216,30 +218,31 @@ class TranslationsWindow:
         under_list.pack(side="bottom", fill="x")
         self.listbox.pack(fill="both", expand=True)
         group = under_list
-        ttk.Label(group, text="Click to select; Ctrl+click or Shift+click to select more; Ctrl+A or Select All for "
-                              "everything. The language the game uses is chosen above, under \"Language in the game\".",
-                  wraplength=700, foreground="#666666").pack(anchor="w", pady=(4, 0))
-        buttons = ttk.Frame(group)
+        wrap_to_width(ttk.Label(group, justify="left", foreground="#666666",
+                                text="Click to select; Ctrl+click or Shift+click to select more; Ctrl+A or Select "
+                                     "All for everything. The language the game uses is chosen above, under "
+                                     "\"Language in the game\".")).pack(anchor="w", fill="x", pady=(4, 0))
+        # Rows of buttons that wrap onto another line when the window is narrow.
+        buttons = FlowRow(group, gap=8)
         buttons.pack(fill="x", pady=(6, 0))
-        ttk.Button(buttons, text="Add translation file...", command=self.add_dialog).pack(side="left")
-        ttk.Button(buttons, text="Edit...", command=self.edit).pack(side="left", padx=(8, 0))
-        ttk.Button(buttons, text="Check", command=self.check).pack(side="left", padx=(8, 0))
-        ttk.Button(buttons, text="Export...", command=self.export).pack(side="left", padx=(8, 0))
-        ttk.Button(buttons, text="Open folder", command=self.open_folder).pack(side="left", padx=(8, 0))
-        buttons = ttk.Frame(group)
+        for text, command in (("Add translation file...", self.add_dialog), ("Edit...", self.edit),
+                              ("Check", self.check), ("Export...", self.export), ("Open folder", self.open_folder)):
+            buttons.add(ttk.Button(buttons, text=text, command=command))
+        buttons = FlowRow(group, gap=8)
         buttons.pack(fill="x", pady=(6, 0))
-        ttk.Button(buttons, text="Select All", command=self.select_all).pack(side="left")
-        ttk.Button(buttons, text="Delete...", command=self.delete).pack(side="left", padx=(8, 0))
-        ttk.Button(buttons, text="Download from GitHub...", command=self.download).pack(side="left", padx=(8, 0))
+        for text, command in (("Select All", self.select_all), ("Delete...", self.delete),
+                              ("Download from GitHub...", self.download)):
+            buttons.add(ttk.Button(buttons, text=text, command=command))
         self.drop_hint = tk.StringVar(master=win, value="")
-        ttk.Label(group, textvariable=self.drop_hint, foreground="#666666").pack(anchor="w", pady=(4, 0))
+        wrap_to_width(ttk.Label(group, textvariable=self.drop_hint, foreground="#666666", justify="left")).pack(
+            anchor="w", fill="x", pady=(4, 0))
 
         close = ttk.Button(frame, text="Close", command=self.close)
         close.pack(side="bottom", anchor="e", pady=(10, 0))
         group = ttk.LabelFrame(frame, text="Share", padding=10)
         group.pack(side="bottom", fill="x", pady=(10, 0))
-        ttk.Label(group, text=tr.SHARE_INVITE, wraplength=700).pack(anchor="w")
-        ttk.Label(group, text=tr.SHARE_HOW, wraplength=700).pack(anchor="w", pady=(2, 6))
+        wrap_to_width(ttk.Label(group, text=tr.SHARE_INVITE, justify="left")).pack(anchor="w", fill="x")
+        wrap_to_width(ttk.Label(group, text=tr.SHARE_HOW, justify="left")).pack(anchor="w", fill="x", pady=(2, 6))
         share_row = ttk.Frame(group)
         share_row.pack(anchor="w")
         ttk.Button(share_row, text="Share on GitHub...", command=self.share).pack(side="left")

@@ -25,6 +25,7 @@ from tkinter import filedialog, messagebox, ttk
 import vf1_game_fonts as gf
 import vf1_glyph_gdi as gdi
 import vf1_patcher as patcher
+from vf1_scrollbars import window_page, wrap_to_width
 
 TITLE = "Unicode Font"
 SECTION = "UnicodeFont"
@@ -195,19 +196,26 @@ class UnicodeFontWindow:
             hold(self.window)
 
     def _build(self) -> None:
-        outer = ttk.Frame(self.window, padding=12)
-        outer.pack(fill="both", expand=True)
+        # Every row sizes to its words in any font; the page scrolls only when the window is smaller than it can
+        # shrink to (the font list and the preview give way first).
+        outer = window_page(self.window, padding=12,
+                            give=lambda: self.face_list.winfo_reqheight() - 120)
         top = ttk.Frame(outer)
         top.pack(fill="x")
+        top.columnconfigure(1, weight=1)
         ttk.Label(top, text="Modded game folder:").grid(row=0, column=0, sticky="w")
-        self.game_box = ttk.Combobox(top, textvariable=self.game_var, width=70)
-        self.game_box.grid(row=0, column=1, sticky="w", padx=4)
+        self.game_box = ttk.Combobox(top, textvariable=self.game_var, width=20)
+        self.game_box.grid(row=0, column=1, sticky="ew", padx=4)
         self.game_box.bind("<<ComboboxSelected>>", lambda _e: self.folder_changed())
         self.game_box.bind("<Return>", lambda _e: self.folder_changed())
         ttk.Button(top, text="Choose...", command=self.choose_folder).grid(row=0, column=2)
         ttk.Button(top, text="?", width=2, command=self._help).grid(row=0, column=3, padx=(12, 0))
-        ttk.Label(outer, textvariable=self.status_var, foreground="#245a9a", wraplength=860,
-                  justify="left").pack(anchor="w", pady=(6, 0))
+        wrap_to_width(ttk.Label(outer, textvariable=self.status_var, foreground="#245a9a", justify="left")).pack(
+            anchor="w", fill="x", pady=(6, 0))
+        bottom = ttk.Frame(outer)
+        bottom.pack(side="bottom", fill="x", pady=(8, 0))
+        ttk.Button(bottom, text="Save", command=self.save).pack(side="right")
+        ttk.Button(bottom, text="Close", command=self.close).pack(side="right", padx=(0, 8))
         middle = ttk.Frame(outer)
         middle.pack(fill="both", expand=True, pady=(8, 0))
         left = ttk.Frame(middle)
@@ -216,6 +224,11 @@ class UnicodeFontWindow:
         entry = ttk.Entry(left, textvariable=self.search_var, width=34)
         entry.pack(anchor="w", fill="x")
         self.search_var.trace_add("write", lambda *_a: self.fill_faces())
+        # The buttons under the list are packed before it, from the bottom: a short window shortens the list.
+        ttk.Button(left, text="Segoe UI (the default)", command=lambda: self.set_face(DEFAULT_FACE)).pack(
+            side="bottom", anchor="w", pady=(4, 0))
+        ttk.Button(left, text="Choose a font file...", command=self.choose_file).pack(side="bottom", anchor="w",
+                                                                                       pady=(6, 0))
         box = ttk.Frame(left)
         box.pack(fill="y", expand=True, pady=(4, 0))
         self.face_list = tk.Listbox(box, width=34, height=20, exportselection=False)
@@ -224,19 +237,13 @@ class UnicodeFontWindow:
         self.face_list.pack(side="left", fill="y")
         sb.pack(side="left", fill="y")
         self.face_list.bind("<<ListboxSelect>>", lambda _e: self.face_picked())
-        ttk.Button(left, text="Choose a font file...", command=self.choose_file).pack(anchor="w", pady=(6, 0))
-        ttk.Button(left, text="Segoe UI (the default)", command=lambda: self.set_face(DEFAULT_FACE)).pack(
-            anchor="w", pady=(4, 0))
         right = ttk.Frame(middle)
         right.pack(side="left", fill="both", expand=True, padx=(12, 0))
-        ttk.Label(right, text="How the game's four fonts will look (drawn as the game will draw them):").pack(
-            anchor="w")
-        self.canvas = tk.Canvas(right, background="#28407a", highlightthickness=0)
+        wrap_to_width(ttk.Label(right, justify="left",
+                                text="How the game's four fonts will look (drawn as the game will draw them):")).pack(
+            anchor="w", fill="x")
+        self.canvas = tk.Canvas(right, background="#28407a", highlightthickness=0, width=200)
         self.canvas.pack(fill="both", expand=True, pady=(4, 0))
-        bottom = ttk.Frame(outer)
-        bottom.pack(fill="x", pady=(8, 0))
-        ttk.Button(bottom, text="Save", command=self.save).pack(side="right")
-        ttk.Button(bottom, text="Close", command=self.close).pack(side="right", padx=(0, 8))
         self.fill_faces()
 
     def fill_faces(self) -> None:
