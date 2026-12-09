@@ -183,9 +183,11 @@ def test_the_picture_kit_ships_byte_for_byte_and_is_the_one_imported(bundle, tmp
     checked = 0
     for line in (kit / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
         parts = line.split(None, 1)
-        if len(parts) == 2 and len(parts[0]) == 64:                     # past the "KIT_VERSION 1" line
+        # the kit's own files (past the "KIT_VERSION" line; the native/common ones are built into the DLLs)
+        if len(parts) == 2 and len(parts[0]) == 64 and "/" not in parts[1]:
             digest, name = parts
-            assert hashlib.sha256((kit / name.strip().lstrip("*")).read_bytes()).hexdigest() == digest.lower(), name
+            data = (kit / name.strip()).read_bytes().replace(b"\r\n", b"\n")
+            assert hashlib.sha256(data).hexdigest() == digest.lower(), name
             checked += 1
     assert checked == len([p for p in kit.iterdir() if p.name != "SHA256SUMS"])
     assert not any("waifu2x-ncnn-vulkan" in n.lower() or n.lower().endswith(".param") for n in names)

@@ -445,7 +445,7 @@ Six settings change the base game on their own (plus the optional ones below):
   `Stretch=0|1`) beside the DLL only while the patch is ticked: AI 4K Filter (the default), Pixel-Sharp (each game
   pixel a crisp square block, seams softened, one pass) or Upscaled Art (its own in-game drawing comes later; until
   then the DLL draws the AI 4K Filter for it). The shaders and the Direct3D side are the Fish and Plant Tycoon Fix
-  Patcher's shared `sharp_picture.hlsl` / `sharp_picture.h` (its commit 3172e23), byte for byte; the tab's choices and
+  Patcher's picture kit v2 `native/common/sharp_picture.hlsl` / `sharp_picture.h` (its commit 3f31703), byte for byte; the tab's choices and
   the ini's text are its picture kit (`src/picture_kit`, below). The game is not DPI aware, so above 100% Windows scaling Windows enlarges the finished
   picture. Its own DLL, `vf1sharp.dll`; the full screen mouse fix (`vf1fsmouse.dll`) asks it where the picture is.
   **Not live tested yet.**
@@ -840,7 +840,7 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     each cell cut from the 4x art at its rectangle x4 and placed at x4 its place; a picture with no 4x art, a
     skin-toned cell and a sheet too big to read whole in pure Python (`vf1_picture_kit.ART4_MAX_PIXELS`, the
     people's sheets) are enlarged smoothly instead; the preview stays at game size. Both come from the Fish and
-    Plant Tycoon Fix Patcher's **picture kit** (`src/picture_kit`, its commit 9361369, byte for byte, never edited
+    Plant Tycoon Fix Patcher's **picture kit** (`src/picture_kit` and `native/common`, KIT_VERSION 2, its commit 3f31703, byte for byte, never edited
     here; `tests/test_picture_kit.py` checks its SHA256SUMS; `patcher/vf1_picture_kit.py` holds Virtual Families
     1's own side; a release ships it as `picture_kit\` beside the modules) (the owner, 2026-12-09: "all chats need
     to coordinate so they have the same upscaling implementation, code etc!!!"). Modules `patcher/vf1_game_art.py`

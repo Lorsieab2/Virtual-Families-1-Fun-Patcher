@@ -4,8 +4,9 @@
    Owner's Defaults; 2026-12-08: "I'd like options: Pixel-sharp / the 4k filter (rename to AI 4k filter) / the graphics
    replacement", chosen on the patcher's Picture tab).
 
-   The filter itself is sharp_picture.h and sharp_picture.hlsl, the Fish and Plant Tycoon Fix Patcher's files byte for
-   byte (native/common, feat/picture-options; tests/test_fp_parity.py pins them), which are the Virtual Villagers Fun
+   The filter itself is native/common/sharp_picture.h and .hlsl, the Fish and Plant Tycoon Fix Patcher's picture kit
+   (v2) byte for byte (tests/test_picture_kit.py checks them against its SHA256SUMS); this file gives only Virtual
+   Families 1's hook addresses and settings.  They are the Virtual Villagers Fun
    Patcher's "VVFP Sharp Picture.dll" filter with the Pixel-Sharp style added: the same Direct3D 9Ex device, the same
    shaders, the same step-down, bars and stretch.  The research prototype's CPU reference of the AI 4K Filter
    (vv4k_filters.c / .h, byte for byte too) is what the tests compare the drawn picture with.  Only where it starts,

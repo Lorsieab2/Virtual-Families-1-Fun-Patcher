@@ -7,6 +7,9 @@ unchanged and keep only game-specific code outside it.
   upscaled_art.py  the Upscaled Art art: making it, bundling it (lossless smaller PNGs) and installing it (SHA-256)
   studio.py        Picture Studio's "Upscaled Art 4x": pictures drawn from the 4x art at 4x the game's layout
   styles.py        the Picture tab's three styles and the "Sharp Picture.ini" text
+  native/common/   (kit v2, beside the patcher's src) the DLL side, copied to each patcher's native/common:
+                   sharp_picture.h/.hlsl (AI 4K Filter, Pixel-Sharp, sp_read_style, sp_start_upscaled_art) and
+                   upscaled_art.h/.hlsl (the Upscaled Art drawing; each game's .c gives only its hook addresses)
 
 Rules: never edit a copy; change the owner's copy, raise KIT_VERSION, run "python -m picture_kit" (rewrites
 SHA256SUMS), then copy the folder to every patcher. Each patcher's test checks the folder against SHA256SUMS.
@@ -18,19 +21,30 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-KIT_VERSION = 1
+KIT_VERSION = 2
 HERE = Path(__file__).resolve().parent
 SUMS = "SHA256SUMS"
+NATIVE = ("sharp_picture.h", "sharp_picture.hlsl", "upscaled_art.h", "upscaled_art.hlsl")    # in native/common
 
 
 class PictureError(Exception):
     """A picture that cannot be drawn or read, in words for the player (each patcher's own PictureError is this)."""
 
 
+def _digest(path: Path) -> str:
+    """SHA-256 of a text file with CRLF read as LF (git's line-ending conversion changes nothing)."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def file_hashes() -> dict:
-    """{file name: SHA-256} of every kit file (SHA256SUMS itself and caches left out)."""
-    return {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(HERE.iterdir())
-            if p.is_file() and p.name != SUMS and p.suffix in (".py", ".md")}
+    """{file name: SHA-256} of every kit file (SHA256SUMS itself and caches left out), then the native files
+    ("native/common/<name>", from the patcher's native/common beside its src)."""
+    out = {p.name: _digest(p) for p in sorted(HERE.iterdir())
+           if p.is_file() and p.name != SUMS and p.suffix in (".py", ".md")}
+    native = HERE.parents[1] / "native" / "common"
+    for name in NATIVE:
+        out[f"native/common/{name}"] = _digest(native / name)
+    return out
 
 
 def sums_text() -> str:

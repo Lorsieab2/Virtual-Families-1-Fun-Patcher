@@ -46,14 +46,31 @@ VV_FILES = {
     "vv4k_filters.c": "453FA2A4CF9CB35A2B2548CEBCC7433F5700841DF96EE2D516F6EA48FF7A9403",
     "vv4k_filters.h": "967B3515C2BF3E565D96EEB2CA7109D9D1DAD8CBBC7238D3C26CF0BF0BEC9735",
 }
-# The Fish and Plant Tycoon Fix Patcher's shared Sharp Picture filter (its native/common at commit 3172e23: the AI 4K
-# Filter's shaders plus the Pixel-Sharp entry, and the Direct3D side every game's companion shares), byte for byte
-# (the owner, 2026-12-09: "all chats need to coordinate so they have the same upscaling implementation, code etc!!!").
-FP_COMMIT = "3172e23"
+# The Fish and Plant Tycoon Fix Patcher's picture kit v2 (its commit 3f31703): the native side in native/common (the
+# AI 4K Filter's shaders plus the Pixel-Sharp entry, the Direct3D side every game's companion shares, and the Upscaled
+# Art drawing, not wired into Virtual Families 1 yet), byte for byte with CRLF read as LF (the owner, 2026-12-09: "all
+# chats need to coordinate so they have the same upscaling implementation, code etc!!!").
+FP_COMMIT = "3f31703"
+KIT_VERSION = 2
+COMMON = ROOT / "native" / "common"
 FP_FILES = {
-    "sharp_picture.hlsl": "0B45034647DBD22454E7F6660E062EA4148E17F14524F53DFF8A261E36B01CE0",
-    "sharp_picture.h": "BBF3F348F6D53BF0440D7CF70C721FA96FFC4BC289AB49B86F9929B61674697E",
+    "sharp_picture.h": "bbf3f348f6d53bf0440d7cf70c721fa96ffc4bc289ab49b86f9929b61674697e",
+    "sharp_picture.hlsl": "0b45034647dbd22454e7f6660e062ea4148e17f14524f53dff8a261e36b01ce0",
+    "upscaled_art.h": "f663ae46386f8085121fdea7ddc9d485432547b80d49da79eb83b436f16f901e",
+    "upscaled_art.hlsl": "d91ca0e48a1102e579565f5c10b94f1758879ce6c707409403b52e4e661256f6",
 }
+KIT_FILES = {
+    "__init__.py": "aec40aa73f78d46cef98d718cd44ea7a9fee1e9795cfc13a9277b7c0a88643eb",
+    "__main__.py": "b00308a55ab666499d3aca2e8072ad2068882cecc032bf48b5218fa890676004",
+    "studio.py": "dcb86a48ab7451dba33d4cc26f388a557269c30c01776f79247774c66bc6a8eb",
+    "styles.py": "e945bf3820fedc1517b253338c7ed0a6cc350e76f5380a016dfc7396aaddb4c9",
+    "upscaled_art.py": "9d3dfe6313676494f79c13491401e5f14f91ef95593ec1be4a51da88e56108ba",
+    "waifu2x.py": "563a4eabd61b988ce6935b76502c48503da1a0306d2d842a40d9675eefd5d3f0",
+}
+
+
+def lf_sha256(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 ROW_ID = "SharpPicture"
 
 
@@ -323,9 +340,16 @@ def test_the_filter_files_are_the_virtual_villagers_patchers(name):
 
 
 @pytest.mark.parametrize("name", sorted(FP_FILES))
-def test_the_shared_filter_is_the_fish_tycoon_patchers_byte_for_byte(name):
-    """Not even line ends differ (.gitattributes: -text)."""
-    assert hashlib.sha256((NATIVE / name).read_bytes()).hexdigest().upper() == FP_FILES[name], FP_COMMIT
+def test_the_native_kit_files_are_the_fish_tycoon_patchers(name):
+    assert lf_sha256(COMMON / name) == FP_FILES[name], FP_COMMIT
+    assert not (NATIVE / name).exists(), "no copy of a kit file beside vf1sharp.c: native/common only"
+
+
+@pytest.mark.parametrize("name", sorted(KIT_FILES))
+def test_the_picture_kit_is_version_2(name):
+    import picture_kit
+    assert picture_kit.KIT_VERSION == KIT_VERSION
+    assert lf_sha256(ROOT / "src" / "picture_kit" / name) == KIT_FILES[name], FP_COMMIT
 
 
 def test_the_pixel_sharp_entry_is_built_and_the_style_read():
@@ -333,9 +357,10 @@ def test_the_pixel_sharp_entry_is_built_and_the_style_read():
     "Sharp Picture.ini" beside it (picture_kit.styles.ini_text), its Stretch too, and settings.ini's Fit otherwise."""
     bat = (ROOT / "native" / "build_sharp.bat").read_text(encoding="utf-8")
     assert re.search(r"for %%E in \(ed_step1 ed_step2 fit_rows fit_columns pixel_sharp\) do", bat)
-    hlsl = (NATIVE / "sharp_picture.hlsl").read_text(encoding="utf-8")
+    assert bat.count(r'"%ROOT%\native\common\sharp_picture.hlsl"') == 2 and r'/I "%ROOT%\native\common"' in bat
+    hlsl = (COMMON / "sharp_picture.hlsl").read_text(encoding="utf-8")
     assert re.search(r"\bpixel_sharp\s*\(", hlsl)
-    header = (NATIVE / "sharp_picture.h").read_text(encoding="utf-8")
+    header = (COMMON / "sharp_picture.h").read_text(encoding="utf-8")
     assert "sharp_picture_pixel_sharp.h" in header and "SP_STYLE_PIXEL_SHARP" in header
     assert '#include "sharp_picture.h"' in SOURCE
     assert 'L"Sharp Picture.ini"' in SOURCE and "sp_style = sp_read_style(" in SOURCE
