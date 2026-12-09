@@ -12,6 +12,7 @@ VF1_VANILLA_DIR (only read: its two head sheets are copied); the one against the
 from __future__ import annotations
 
 import shutil
+from datetime import datetime
 
 import pytest
 
@@ -139,15 +140,25 @@ def test_skin_tones_off_or_a_changed_sheet_draws_every_head_as_before(tmp_path, 
     assert ft.toned_name(1, "female_heads00.png") in names
 
 
-def test_a_family_with_no_tones_draws_the_same_tree_as_before(tmp_path, vanilla_dir):
+class _FrozenClock(datetime):
+    """The title's date and time (vf1_family_tree.title_counts reads datetime.now()) held at one minute, so two
+    renders made a moment apart cannot differ there."""
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 12, 8, 12, 0, 0, tzinfo=tz)
+
+
+def test_a_family_with_no_tones_draws_the_same_tree_as_before(tmp_path, vanilla_dir, monkeypatch):
+    monkeypatch.setattr(ft, "datetime", _FrozenClock)
     folder = _family(tmp_path, tones=None)
     images = _game(tmp_path, vanilla_dir)
     village, edits, lay = ft.build(folder, gen.GAME, 1)
     present = ft.sheets_present(gen.GAME, images, village, edits)
     assert present == ft.sheets_present(gen.GAME, images)
-    assert ft.to_svg(ft.scene(lay, gen.GAME_TITLE, present, images), present) == \
-        ft.to_svg(ft.scene(lay, gen.GAME_TITLE, ft.sheets_present(gen.GAME, images), images),
-                  ft.sheets_present(gen.GAME, images))
+    svg = ft.to_svg(ft.scene(lay, gen.GAME_TITLE, present, images), present)
+    assert "2026-12-08 12:00" in svg                # the title's time is the frozen one
+    assert svg == ft.to_svg(ft.scene(lay, gen.GAME_TITLE, ft.sheets_present(gen.GAME, images), images),
+                            ft.sheets_present(gen.GAME, images))
 
 
 def test_the_tree_change_appearance_and_the_game_agree(tmp_path, vanilla_dir, built, art):

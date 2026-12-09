@@ -15,9 +15,9 @@ import make_vf1_save_fixtures as fx
 import vf1_game_speed as gs
 import vf1_save as vs
 import vf1_save_backup as sb
+from conftest import SAVECOPIES
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "vf1_saves"
-SAVECOPIES = Path(r"C:\vf1\savecopies")
 NOW = datetime(2026, 10, 25, 9, 0, 0)
 
 
