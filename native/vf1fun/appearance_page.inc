@@ -44,6 +44,65 @@ static Bitmap *Sheet(bool outfits, bool male) {
     }
     return b;
 }
+// Every option is drawn in the picked family member's skin tone (the owner, 2026-12-09: every picture of a person in
+// the tone they are set to): vf1skin.dll's VF1Skin_TonePicture puts the option's row of the sheet in that tone exactly
+// as the game draws that row (the same masks, only read; only the game's own unchanged sheet). Default/Base Game, no
+// tone kept, or Skin Tones not in the game: the game's own sheet, untouched. Kept per row until the tone changes.
+static const wchar_t *const kApFiles[3] = { L"female_heads00.png", L"male_heads00.png", L"highrez_bodies_final2.png" };
+typedef int (__cdecl *ApTonePictureFn)(const wchar_t *file, int row, int cellHeight, int tone, unsigned *pixels, int width);
+static int ApToneOfGame(int slot) {
+    int tone = 0, birth = 0;
+    return slot >= 0 && SkinGet && SkinGet(slot, &tone, &birth) && tone >= 1 && tone <= 10 ? tone : 0;
+}
+static ApTonePictureFn ApTonerGame() {
+    HMODULE skin = GetModuleHandleW(L"vf1skin.dll");
+    return skin ? (ApTonePictureFn)GetProcAddress(skin, "VF1Skin_TonePicture") : 0;
+}
+static int (*gApToneOf)(int slot) = ApToneOfGame;           // 1..10, else 0 (the game's own skin)
+static ApTonePictureFn (*gApToner)() = ApTonerGame;
+struct ApToned { Bitmap *bmp; int tone; bool tried; };
+static ApToned gApToned[3][50];
+
+// The picture to draw option `row` of sheet `k` (0 female heads, 1 male heads, 2 the big bodies) from, and the top of
+// its row in it: the row in `tone`, or the sheet itself.
+static Bitmap *ApRow(int k, int row, int tone, int *top) {
+    Bitmap *sheet = gSheet[k];
+    const int cell = k == 2 ? kBodyCell : kHeadCell;
+    *top = row * cell;
+    if (!sheet || tone < 1 || tone > 10 || row < 0 || row >= 50) return sheet;
+    ApToned &c = gApToned[k][row];
+    if (c.tried && c.tone == tone) {
+        if (c.bmp) *top = 0;
+        return c.bmp ? c.bmp : sheet;
+    }
+    delete c.bmp;
+    c.bmp = 0;
+    c.tone = tone;
+    c.tried = true;
+    ApTonePictureFn toner = gApToner();
+    const int w = (int)sheet->GetWidth();
+    if (!toner || w <= 0 || (row + 1) * cell > (int)sheet->GetHeight()) return sheet;
+    Bitmap *out = new Bitmap(w, cell, PixelFormat32bppARGB);
+    bool ok = false;
+    Rect from(0, row * cell, w, cell), to(0, 0, w, cell);
+    BitmapData src, dst;
+    if (out->GetLastStatus() == Ok && sheet->LockBits(&from, ImageLockModeRead, PixelFormat32bppARGB, &src) == Ok) {
+        if (out->LockBits(&to, ImageLockModeWrite, PixelFormat32bppARGB, &dst) == Ok) {
+            if (dst.Stride == w * 4 && src.Stride >= w * 4) {
+                for (int y = 0; y < cell; ++y)
+                    memcpy((char *)dst.Scan0 + y * dst.Stride, (const char *)src.Scan0 + y * src.Stride, (size_t)w * 4);
+                ok = toner(kApFiles[k], row, cell, tone, (unsigned *)dst.Scan0, w) == 1;
+            }
+            out->UnlockBits(&dst);
+        }
+        sheet->UnlockBits(&src);
+    }
+    if (!ok) { delete out; return sheet; }
+    c.bmp = out;
+    *top = 0;
+    return out;
+}
+
 static int Pitch() { return gOutfits ? kPitchBody : kPitchHead; }
 static int Columns(HWND canvas) {
     RECT r; GetClientRect(canvas, &r);
@@ -91,24 +150,16 @@ static void FollowGender(HWND dlg) {
     if (who >= 0) gMale = *(int *)(Villager(who) + 0x2A38) != 1;
     CheckRadioButton(dlg, ID_AP_FEMALE, ID_AP_MALE, gMale ? ID_AP_MALE : ID_AP_FEMALE);
 }
-// Everything is drawn into an off-screen bitmap the size of the box and copied over in one go, so nothing
-// can land outside the grid however far it is scrolled (the first version drew straight onto the dialog's
-// DC and a scrolled cell could spill over the controls above and below it).
-static void Draw(DRAWITEMSTRUCT *d, int who) {
-    int w = d->rcItem.right - d->rcItem.left, h = d->rcItem.bottom - d->rcItem.top;
-    if (w <= 0 || h <= 0) return;
-    HDC mem = CreateCompatibleDC(d->hDC);
-    HBITMAP bmp = CreateCompatibleBitmap(d->hDC, w, h);
-    HGDIOBJ oldBmp = SelectObject(mem, bmp);
-    RECT all = { 0, 0, w, h };
-    FillRect(mem, &all, (HBRUSH)GetStockObject(WHITE_BRUSH));
+// The 50 options on `mem` (w x h, already white): `current` the picked one's own (highlighted; -1 none), each in skin
+// tone `tone` (1..10; 0 the game's own skin).
+static void DrawCells(HDC mem, int w, int h, int current, int tone) {
     Bitmap *sheet = Sheet(gOutfits, gMale);
+    const int k = gOutfits ? 2 : (gMale ? 1 : 0);
     {
         Graphics g(mem);
         g.SetInterpolationMode(InterpolationModeHighQualityBicubic);
         int cols = max(1, w / Pitch());
-        int current = who < 0 ? -1 : (gOutfits ? *Body(who) : *Head(who));
-        bool same = who >= 0 && (*(int *)(Villager(who) + 0x2A38) != 1) == gMale;
+        bool same = current >= 0;
         HGDIOBJ oldFont = SelectObject(mem, GetStockObject(DEFAULT_GUI_FONT));
         SetBkMode(mem, TRANSPARENT);
         for (int n = 0; n < 50; ++n) {
@@ -121,10 +172,12 @@ static void Draw(DRAWITEMSTRUCT *d, int who) {
                 DeleteObject(hb);
             }
             if (sheet) {
+                int top = 0;
+                Bitmap *from = ApRow(k, n, tone, &top);
                 if (gOutfits)
-                    g.DrawImage(sheet, Rect(x + 4, y + 4, 96, 96), (gMale ? 0 : 1) * kBodyCell, n * kBodyCell, kBodyCell, kBodyCell, UnitPixel);
+                    g.DrawImage(from, Rect(x + 4, y + 4, 96, 96), (gMale ? 0 : 1) * kBodyCell, top, kBodyCell, kBodyCell, UnitPixel);
                 else
-                    g.DrawImage(sheet, Rect(x + 8, y + 4, 48, 48), kHeadCol * kHeadCell, n * kHeadCell, kHeadCell, kHeadCell, UnitPixel);
+                    g.DrawImage(from, Rect(x + 8, y + 4, 48, 48), kHeadCol * kHeadCell, top, kHeadCell, kHeadCell, UnitPixel);
             }
             wchar_t num[8];
             swprintf(num, 8, L"%d", n);
@@ -133,6 +186,22 @@ static void Draw(DRAWITEMSTRUCT *d, int who) {
         }
         SelectObject(mem, oldFont);
     }
+}
+
+// Everything is drawn into an off-screen bitmap the size of the box and copied over in one go, so nothing
+// can land outside the grid however far it is scrolled (the first version drew straight onto the dialog's
+// DC and a scrolled cell could spill over the controls above and below it).
+static void Draw(DRAWITEMSTRUCT *d, int who) {
+    int w = d->rcItem.right - d->rcItem.left, h = d->rcItem.bottom - d->rcItem.top;
+    if (w <= 0 || h <= 0) return;
+    HDC mem = CreateCompatibleDC(d->hDC);
+    HBITMAP bmp = CreateCompatibleBitmap(d->hDC, w, h);
+    HGDIOBJ oldBmp = SelectObject(mem, bmp);
+    RECT all = { 0, 0, w, h };
+    FillRect(mem, &all, (HBRUSH)GetStockObject(WHITE_BRUSH));
+    // the options are the picked family member's own sex's (FollowGender), so they show in that member's skin tone
+    const bool same = who >= 0 && (*(int *)(Villager(who) + 0x2A38) != 1) == gMale;
+    DrawCells(mem, w, h, same ? (gOutfits ? *Body(who) : *Head(who)) : -1, same ? gApToneOf(who) : 0);
     BitBlt(d->hDC, d->rcItem.left, d->rcItem.top, w, h, mem, 0, 0, SRCCOPY);
     SelectObject(mem, oldBmp);
     DeleteObject(bmp);

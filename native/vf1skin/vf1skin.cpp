@@ -613,7 +613,32 @@ static unsigned __cdecl ToneForSlot(int slot) {
     return Drawn(Person(slot));
 }
 
-static unsigned __cdecl ToneForVillager(const unsigned char *v) { return ToneForSlot(SlotOf(v)); }
+// Someone the portrait or the event picture draws who is not in the house now (the record is no longer present: they
+// died or left, the picture still names them), or a record outside the villager array: the person kept for them --
+// still bound to the slot they had, else the one entry of their sex, stored name, head and body. Never a new entry, so
+// nobody is given a tone by being drawn after they have gone; 0 when nobody (or more than one person) fits.
+static Entry *FormerPerson(const unsigned char *v, int slot) {
+    if (!v[SKIN_VILLAGER_NAME]) return 0;
+    if (slot >= 0) {
+        Entry *e = SlotPerson(slot);
+        if (e) return e;
+    }
+    Entry *found = 0;
+    for (unsigned k = 0; k < EntryCount; ++k) {
+        Entry &e = Entries[k];
+        if (!IsVillager(e, v) || e.head != I32(v, SKIN_VILLAGER_HEAD) || e.body != I32(v, SKIN_VILLAGER_BODY)) continue;
+        if (found && found->person != e.person) return 0;
+        found = &e;
+    }
+    return found;
+}
+
+static unsigned __cdecl ToneForVillager(const unsigned char *v) {
+    if (Suspended || !v) return 0;
+    const int slot = SlotOf(v);
+    if (slot >= 0 && Exists(slot)) return ToneForSlot(slot);
+    return Drawn(FormerPerson(v, slot));
+}
 
 static unsigned __cdecl ToneForPeep(const unsigned char *peep) {
     int gen = 0, place = 0;
