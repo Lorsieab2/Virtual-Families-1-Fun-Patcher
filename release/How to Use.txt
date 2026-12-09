@@ -392,8 +392,8 @@ stays 800x600). Not yet seen in a running game with the filter off.
 
 Sharp Full Screen Picture (AI 4K Filter) (off by default and in Owner's
 Defaults; Select All Patches ticks it): the game's picture is drawn sharp at
-your screen's own size, up to 4K (3840x2160), with the Virtual Villagers Fun
-Patcher's own filter (not an AI upscale; no art is replaced): smooth, crisp
+your screen's own size, up to 4K (3840x2160), by the AI 4K Filter, the Virtual
+Villagers Fun Patcher's own AI filter (no art is replaced): smooth, crisp
 edges and text instead of blocky or blurred. With Big Game Window (1024x768)
 on, it draws in that bigger window; full screen uses the whole screen.
 The picture keeps its shape with black bars at the sides (a click on a bar does

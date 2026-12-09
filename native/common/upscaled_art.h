@@ -4,7 +4,7 @@
    THE IDEA.  The game keeps drawing its own 800x600 picture exactly as before (the mouse, the game's logic and the
    pixels it reads back stay stock).  Each draw of a picture onto the screen is drawn a second time, 4x, into a
    3200x2400 "shadow" of the screen: from the picture's 4x art (a PNG beside the DLL, "Upscaled Art\<name>.png",
-   decoded with the game's own SDL_image), a recoloured copy of such art (the game's coloured text), or, for a
+   decoded with the game's own SDL_image), a recolored copy of such art (the game's colored text), or, for a
    surface with no art, from its own pixels made 4x smoothly (the AI 4K style's edge-directed 2x, twice; never by
    repeating pixels).  When the frame is shown, the shadow is shown instead of the 800x600 picture, fitted to the window.
 
@@ -474,7 +474,7 @@ static int ua_smooth_all(const unsigned char *pixels, int pitch, int w, int h, i
 
 /* ---------------------------------------------------------------------------------------------- tracked surfaces */
 
-/* A surface the game draws from: loaded from a named picture, made by the game (name NULL), or a recoloured
+/* A surface the game draws from: loaded from a named picture, made by the game (name NULL), or a recolored
    copy of another. */
 typedef struct ua_entry {
     void *surface;
@@ -486,10 +486,10 @@ typedef struct ua_entry {
     void *art_surface;                  /* the decoded art (an SDL surface, ARGB8888, 4w x 4h) */
     unsigned int *art;                  /* its pixels, straight ARGB */
     int art_pitch;                      /* in pixels */
-    int owned;                          /* art is ours (malloc: smoothed or recoloured), not a decoded surface */
+    int owned;                          /* art is ours (malloc: smoothed or recolored), not a decoded surface */
     int no_file;                        /* its art file is missing or wrong (not looked for again) */
-    void *parent;                       /* a recoloured copy: the surface it was copied from, */
-    unsigned int tint;                  /* and the colour (0xRRGGBB) its pixels were multiplied by */
+    void *parent;                       /* a recolored copy: the surface it was copied from, */
+    unsigned int tint;                  /* and the color (0xRRGGBB) its pixels were multiplied by */
     unsigned int used;                  /* the draw count when it was last drawn */
 } ua_entry;
 
@@ -565,8 +565,8 @@ static ua_entry *ua_track(void *surface) {
     return e;
 }
 
-/* The game made `surface` as a copy of `parent` with each pixel's colour times `rgb` (0xRRGGBB; its text in a
-   colour): its art is the parent's art in that colour. */
+/* The game made `surface` as a copy of `parent` with each pixel's color times `rgb` (0xRRGGBB; its text in a
+   color): its art is the parent's art in that color. */
 static void ua_recoloured(void *surface, void *parent, unsigned int rgb) {
     ua_entry *e;
     if (surface == NULL || parent == NULL || surface == parent) return;
@@ -836,7 +836,7 @@ static int ua_file_art(ua_entry *e, const ua_format *f, int w, int h) {
 
 static int ua_art_ready(ua_entry *e, const void *surface, const ua_format *f);
 
-/* A recoloured copy: its parent's art (from a file) times its colour.  1 when the entry has it. */
+/* A recolored copy: its parent's art (from a file) times its color.  1 when the entry has it. */
 static int ua_parent_art(ua_entry *e, int w, int h) {
     ua_entry *pe;
     ua_format pf;
@@ -880,7 +880,7 @@ static int ua_smoothed_art(ua_entry *e, const void *surface, const ua_format *f,
 }
 
 /* Makes the surface's art current (when first drawn, or again after being let go): its art file, else its
-   parent's art recoloured, else its own pixels made 4x smoothly; the entry has art when this returns 1.  Pixels
+   parent's art recolored, else its own pixels made 4x smoothly; the entry has art when this returns 1.  Pixels
    the game changed since are made again (smoothly) from its own pixels. */
 static int ua_art_ready(ua_entry *e, const void *surface, const ua_format *f) {
     int w = UA_SURF_W(surface), h = UA_SURF_H(surface), pitch = UA_PITCH(surface), x, y;
@@ -1209,7 +1209,7 @@ static __forceinline void ua_put(unsigned int *d, unsigned int p, unsigned int a
          ua_div255((p & 0xFFu) * alpha + (q & 0xFFu) * inv);
 }
 
-/* Fills `s` for `surface`: its art (checked, recoloured or smoothed) when it can have some, else its pixels (not
+/* Fills `s` for `surface`: its art (checked, recolored or smoothed) when it can have some, else its pixels (not
    mirrored then: the screen's check makes those blocks from the real pixels).  0 when it is not 32-bit. */
 static int ua_source_for(void *surface, ua_source *s) {
     ua_entry *e;

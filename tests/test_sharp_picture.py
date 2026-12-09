@@ -46,26 +46,26 @@ VV_FILES = {
     "vv4k_filters.c": "453FA2A4CF9CB35A2B2548CEBCC7433F5700841DF96EE2D516F6EA48FF7A9403",
     "vv4k_filters.h": "967B3515C2BF3E565D96EEB2CA7109D9D1DAD8CBBC7238D3C26CF0BF0BEC9735",
 }
-# The Fish and Plant Tycoon Fix Patcher's picture kit v2 (its commit 3f31703): the native side in native/common (the
+# The Fish and Plant Tycoon Fix Patcher's picture kit v3 (its commit 65299fa): the native side in native/common (the
 # AI 4K Filter's shaders plus the Pixel-Sharp entry, the Direct3D side every game's companion shares, and the Upscaled
 # Art drawing, not wired into Virtual Families 1 yet), byte for byte with CRLF read as LF (the owner, 2026-12-09: "all
 # chats need to coordinate so they have the same upscaling implementation, code etc!!!").
-FP_COMMIT = "3f31703"
-KIT_VERSION = 2
+FP_COMMIT = "65299fa"
+KIT_VERSION = 3
 COMMON = ROOT / "native" / "common"
 FP_FILES = {
     "sharp_picture.h": "bbf3f348f6d53bf0440d7cf70c721fa96ffc4bc289ab49b86f9929b61674697e",
     "sharp_picture.hlsl": "0b45034647dbd22454e7f6660e062ea4148e17f14524f53dff8a261e36b01ce0",
-    "upscaled_art.h": "f663ae46386f8085121fdea7ddc9d485432547b80d49da79eb83b436f16f901e",
+    "upscaled_art.h": "1d16355ee9acb5f2840085b6dbfe78e5236050092b92ac0096ce0823c8d2a72b",
     "upscaled_art.hlsl": "d91ca0e48a1102e579565f5c10b94f1758879ce6c707409403b52e4e661256f6",
 }
 KIT_FILES = {
-    "__init__.py": "aec40aa73f78d46cef98d718cd44ea7a9fee1e9795cfc13a9277b7c0a88643eb",
+    "__init__.py": "8ec1f903373609397c97862252a32fdb3ada59894f19d3bf04483385c02aaf63",
     "__main__.py": "b00308a55ab666499d3aca2e8072ad2068882cecc032bf48b5218fa890676004",
-    "studio.py": "dcb86a48ab7451dba33d4cc26f388a557269c30c01776f79247774c66bc6a8eb",
-    "styles.py": "e945bf3820fedc1517b253338c7ed0a6cc350e76f5380a016dfc7396aaddb4c9",
+    "studio.py": "600dd61476c522674c2733442c535e2f4b7e2e97856f0400757cf7f9231a2bbf",
+    "styles.py": "4e01d03fe02f01326e1046f2740e1d942c03d1535f3796f9ab93d3db68b7abca",
     "upscaled_art.py": "9d3dfe6313676494f79c13491401e5f14f91ef95593ec1be4a51da88e56108ba",
-    "waifu2x.py": "563a4eabd61b988ce6935b76502c48503da1a0306d2d842a40d9675eefd5d3f0",
+    "waifu2x.py": "2d0d2fac85916b3104972b8bb2873db004d46c725bb180c9b11c87dcc7ea468f",
 }
 
 
@@ -346,7 +346,7 @@ def test_the_native_kit_files_are_the_fish_tycoon_patchers(name):
 
 
 @pytest.mark.parametrize("name", sorted(KIT_FILES))
-def test_the_picture_kit_is_version_2(name):
+def test_the_picture_kit_is_version_3(name):
     import picture_kit
     assert picture_kit.KIT_VERSION == KIT_VERSION
     assert lf_sha256(ROOT / "src" / "picture_kit" / name) == KIT_FILES[name], FP_COMMIT

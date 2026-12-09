@@ -59,20 +59,22 @@ _gpu: str | None = None
 
 
 def _gpu_choice(exe: Path) -> str:
-    """The GPU to use: a discrete one (NVIDIA / AMD) when there is one, found once and kept in gpu.txt beside
-    waifu2x (an integrated GPU can be several times slower)."""
+    """The GPU to use: a discrete one (NVIDIA / AMD) when there is one, found once and kept in gpu.txt in the
+    user's own folder (%LOCALAPPDATA%\\picture_kit; nothing is written beside waifu2x, which may be read-only). An
+    integrated GPU can be several times slower."""
     global _gpu
     if _gpu is not None:
         return _gpu
-    cache = exe.parent / "gpu.txt"
+    cache = Path(os.environ.get("LOCALAPPDATA") or tempfile.gettempdir()) / "picture_kit" / "gpu.txt"
     try:
         _gpu = cache.read_text(encoding="ascii").strip() or "auto"
         return _gpu
     except OSError:
         pass
     flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-    probe = subprocess.run([str(exe), "-i", str(exe.parent / "none.png"), "-o", str(exe.parent / "none_out.png")],
-                           capture_output=True, text=True, creationflags=flags)
+    with tempfile.TemporaryDirectory(prefix="picture_kit_waifu2x_") as tmp:     # a probe: lists the GPUs, makes nothing
+        probe = subprocess.run([str(exe), "-i", str(Path(tmp) / "none.png"), "-o", str(Path(tmp) / "none_out.png")],
+                               capture_output=True, text=True, creationflags=flags)
     _gpu = "auto"
     for line in (probe.stderr or "").splitlines():
         line = line.strip()
@@ -82,6 +84,7 @@ def _gpu_choice(exe: Path) -> str:
                 _gpu = idx
                 break
     try:
+        cache.parent.mkdir(parents=True, exist_ok=True)
         cache.write_text(_gpu, encoding="ascii")
     except OSError:
         pass
@@ -143,7 +146,7 @@ def _padded(img: object, pad: int) -> object:
 
 
 def _bleed(img: object, rounds: int = 12) -> None:
-    """Give clear pixels the average colour of their solid neighbours, growing outward `rounds` times."""
+    """Give clear pixels the average color of their solid neighbours, growing outward `rounds` times."""
     w, h, d = img.width, img.height, img.data
     known = bytearray(1 if d[i * 4 + 3] else 0 for i in range(w * h))
     for _ in range(rounds):
@@ -237,7 +240,7 @@ def upscale_many(pictures: dict, factor: int, exe: Path | None = None) -> dict:
     prepared = {name: _prepare(img) for name, img in pictures.items()}
     keys = list(prepared)                       # temp files by number: a name may hold "/" or odd characters
     flat = {f"p{i:05d}": prepared[k][1]["rgb"] for i, k in enumerate(keys)}
-    with tempfile.TemporaryDirectory(prefix="ftfp_waifu2x_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="picture_kit_waifu2x_") as tmp:
         big = _upscale_files(tool, flat, steps, Path(tmp))
     return {k: _finish(pictures[k], prepared[k][0], {"rgb": big[f"p{i:05d}"], "_src": prepared[k][1].get("_src")},
                        factor)

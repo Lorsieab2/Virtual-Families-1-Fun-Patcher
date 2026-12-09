@@ -677,7 +677,7 @@ def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path)
     assert gui.SKIN_TONE_PREFERENCES[:3] == ("No preference", "Default/Base Game", "S1 Porcelain")
     assert len(gui.SKIN_TONE_PREFERENCES) == 12 and gui.SKIN_TONE_PREFERENCES[-1] == "S10 Ebony"
     assert app.skin_tone_preference() == 7 and app.skin_tone_random() == 35
-    # each row with options has a Settings... button (the sliders, Content Filters, Custom Events, Skin Tones, the 4K filter and More
+    # each row with options has a Settings... button (the sliders, Content Filters, Custom Events, Skin Tones, the AI 4K Filter and More
     # Events' replacement chance), and
     # no row has a drop-down of its own any more
     widgets = list(_widgets_under(app.settings_inner))

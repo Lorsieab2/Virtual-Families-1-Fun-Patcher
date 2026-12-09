@@ -13,6 +13,8 @@ from pathlib import Path
 from picture_kit import upscaled_art as ua
 
 UPSCALE = ua.FACTOR
+MAX_PIXELS = 16_000_000             # 4x art bigger than this (e.g. Virtual Families' people sheets) is never decoded
+                                    # whole: its cells are enlarged smoothly instead (memory: pure Python RGBA)
 SIZE_KEY = "art4"
 SIZE_LABEL = "Upscaled Art 4x"
 SIZE_HELP = ("Upscaled Art 4x (drawn from the game art the patcher ships redrawn 4x, as the Picture tab's Upscaled "
@@ -58,6 +60,8 @@ def art4(name: str, small):
         return cached
     big = None
     entry = ua.lookup(state["listing"], name)
+    if entry is not None and entry.get("upscaled", [0, 0])[0] * entry.get("upscaled", [0, 0])[1] > MAX_PIXELS:
+        entry = None
     if entry is not None:
         try:
             big = type(small).from_png((state["folder"] / entry["file"]).read_bytes())
@@ -70,8 +74,12 @@ def art4(name: str, small):
 
 
 def cut4(name: str, sheet, rect: tuple):
-    """The 4x picture of `rect` (left, top, right, bottom in game pixels) of sheet `name`."""
+    """The 4x picture of `rect` (left, top, right, bottom in game pixels) of sheet `name` (a sheet whose 4x art is
+    over MAX_PIXELS: just that cell, enlarged smoothly)."""
     left, top, right, bottom = rect
+    entry = ua.lookup(_state["listing"], name)
+    if entry is not None and entry.get("upscaled", [0, 0])[0] * entry.get("upscaled", [0, 0])[1] > MAX_PIXELS:
+        return enlarged(sheet.sub(left, top, right - left, bottom - top))
     return art4(name, sheet).sub(left * UPSCALE, top * UPSCALE, (right - left) * UPSCALE, (bottom - top) * UPSCALE)
 
 

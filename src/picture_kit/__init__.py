@@ -21,7 +21,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
-KIT_VERSION = 2
+KIT_VERSION = 3
 HERE = Path(__file__).resolve().parent
 SUMS = "SHA256SUMS"
 NATIVE = ("sharp_picture.h", "sharp_picture.hlsl", "upscaled_art.h", "upscaled_art.hlsl")    # in native/common

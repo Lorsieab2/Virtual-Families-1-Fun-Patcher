@@ -371,7 +371,7 @@
     {
       "ids": ["SharpPicture"],
       "guide": [
-        "Makes the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky or blurred. No art is replaced.",
+        "The AI 4K Filter, an AI filter, makes the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky or blurred. No art is replaced.",
         "With Big Game Window (1024x768) on, it draws in that bigger window; full screen uses the whole screen. Sharpest with Windows scaling at 100%.",
         "Black bars keep the picture's shape; clicking a bar does nothing. The Picture tab (or Settings...) can stretch it instead. If the graphics card is too slow, a lighter version is used by itself.",
         "The Picture tab picks its style: AI 4K Filter (the default), Pixel-Sharp (each game pixel a crisp square block) or Upscaled Art (shown as the AI 4K Filter until its own drawing comes later).",

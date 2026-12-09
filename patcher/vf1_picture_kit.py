@@ -29,10 +29,8 @@ PictureError = picture_kit.PictureError
 HERE = Path(__file__).resolve().parent
 PAYLOAD = HERE / "payload"
 ART_NAME = "vf1_upscaled_art"
-# The largest 4x picture Picture Studio reads whole (pure Python, no Pillow in the patcher): about 64 MB of pixels.
-# The people's sprite sheets are far bigger at 4x (male_bodies00.png: 11648 x 18200); their cells are enlarged
-# smoothly instead (studio.enlarged), as the kit does for a picture with no 4x art.
-ART4_MAX_PIXELS = 16_000_000
+# The people's sprite sheets are far too big to read whole at 4x (male_bodies00.png: 11648 x 18200): the kit's
+# studio.MAX_PIXELS enlarges their cells smoothly instead.
 
 
 def upscaled_art_folder() -> Path | None:
@@ -55,18 +53,3 @@ def art_name(name: str) -> str:
         return name[len("root:"):]
     name = name.replace("\\", "/")
     return name if name.lower().startswith("images/") else "images/" + name
-
-
-_listings: dict = {}
-
-
-def art4_fits(name: str) -> bool:
-    """Whether the 4x art of `name` is small enough to read whole (or has none: then the kit enlarges it)."""
-    folder = upscaled_art_folder()
-    if folder is None:
-        return True
-    if folder not in _listings:
-        _listings[folder] = upscaled_art.read_listing(folder)
-    entry = upscaled_art.lookup(_listings[folder], art_name(name))
-    size = (entry or {}).get("upscaled") or [0, 0]
-    return int(size[0]) * int(size[1]) <= ART4_MAX_PIXELS

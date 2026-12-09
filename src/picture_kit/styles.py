@@ -6,7 +6,7 @@ from __future__ import annotations
 AI_4K, PIXEL_SHARP, UPSCALED_ART = "ai-4k", "pixel-sharp", "upscaled-art"
 
 STYLES = (                          # (ini value, label, what it does)
-    (AI_4K, "AI 4K Filter", "The game's picture redrawn sharp and smooth by the 4K filter (the default)."),
+    (AI_4K, "AI 4K Filter", "The game's picture redrawn sharp and smooth by the AI 4K Filter as you play (the default)."),
     (PIXEL_SHARP, "Pixel-Sharp", "Each game pixel a crisp square block, only the seams softened: the original art, "
                                  "big."),
     (UPSCALED_ART, "Upscaled Art", "The game's art redrawn 4x by waifu2x and drawn into a 4x picture (falls back "

@@ -2173,7 +2173,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Picture Studio's waifu2x 2x / 4x and Upscaled Art 4x sizes. waifu2x itself is not shipped: the waifu2x",
         "  sizes run waifu2x-ncnn-vulkan.exe from a Tools\\waifu2x folder beside the patcher (or WAIFU2X_EXE) only when",
         "  you save at a waifu2x size; it writes its pictures in a temporary folder, removed afterwards, and its",
-        "  graphics card choice in gpu.txt beside itself.",
+        "  graphics card choice in %LOCALAPPDATA%\\picture_kit (nothing beside waifu2x itself).",
         "- The Picture Studio (Tools tab) ships no game pictures: it reads the chosen game folder's Images and",
         "  Assets\\animpts.dat, and the saves, at the time it draws (the patched look of what is carried uses the",
         "  patcher's own payload pictures). It writes the PNG pictures you save, where you choose, and, on its",

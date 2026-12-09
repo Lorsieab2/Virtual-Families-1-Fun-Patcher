@@ -57,9 +57,7 @@ def _art_set(folder: Path, art: pp.Art, names: list[str]) -> Path:
 def art_set(tmp_path, monkeypatch, art):
     folder = _art_set(tmp_path / pm.kit.ART_NAME, art, ["female_actions00.png"])
     monkeypatch.setattr(kit, "upscaled_art_folder", lambda: folder)
-    kit._listings.clear()
     yield folder
-    kit._listings.clear()
 
 
 def _reds(image: pi.Image) -> list[tuple[int, int]]:
@@ -87,7 +85,7 @@ def test_upscaled_art_draws_each_cell_from_the_4x_art_in_its_place(art, art_set)
 
 
 def test_a_sheet_too_big_to_read_whole_is_enlarged_smoothly(art, art_set, monkeypatch):
-    monkeypatch.setattr(kit, "ART4_MAX_PIXELS", 1)
+    monkeypatch.setattr(studio, "MAX_PIXELS", 1)
     small = pp.render(art, SPEC)
     with studio.upscaled_art(art_set):
         big = pp.render(art, SPEC)
@@ -161,7 +159,6 @@ def test_the_window_saves_upscaled_art_4x(tk_root, game, tmp_path, monkeypatch):
     art = pp.Art(game)
     art_folder = _art_set(tmp_path / kit.ART_NAME, art, ["female_actions00.png"])
     monkeypatch.setattr(kit, "upscaled_art_folder", lambda: art_folder)
-    kit._listings.clear()
     folder = tmp_path / "saves"
     _save(folder, 3, {0: villager_record(name="Ann", sex=1, age=500, head=3, body=4)})
     maker = pm.open_window(tk_root, save_folders=[folder], game_folders=[game], hold=lambda _w: None)
@@ -179,8 +176,7 @@ def test_the_window_saves_upscaled_art_4x(tk_root, game, tmp_path, monkeypatch):
         assert _reds(four)
     finally:
         maker.close()
-        kit._listings.clear()
-
+    
 
 def test_every_picture_save_all_draws_upscaled_art_4x(tmp_path, monkeypatch):
     """The Every picture tab's Save all (save_arts) at Upscaled Art 4x: each cell from the 4x art, the margin 4x;
@@ -201,7 +197,6 @@ def test_every_picture_save_all_draws_upscaled_art_4x(tmp_path, monkeypatch):
     (folder / "upscaled_art.json").write_text(json.dumps(
         {"images/toolbox.png": {"file": "images/toolbox.png", "upscaled": [28, 20]}}), encoding="utf-8")
     monkeypatch.setattr(kit, "upscaled_art_folder", lambda: folder)
-    kit._listings.clear()
     arts = [ga.Art("b", "Store", "Toolbox", (ga.whole("toolbox.png"),), True, "w")]
     options = pm.export_options(studio.SIZE_KEY)
     saved, failed, blank = pm.save_arts(files, arts, tmp_path / "out", options)
@@ -212,7 +207,6 @@ def test_every_picture_save_all_draws_upscaled_art_4x(tmp_path, monkeypatch):
     assert (out.width, out.height) == (small.width * 4, small.height * 4)
     drawn = [bytes(out.data[i:i + 4]) for i in range(0, len(out.data), 4) if out.data[i + 3]]
     assert drawn and all(p == bytes(RED) for p in drawn)
-    kit._listings.clear()
 
 
 def _real_waifu2x() -> Path:

@@ -942,7 +942,7 @@ def art_name(art: Art, name: str) -> str:
 def layer4(art: Art, call: pi.Draw, tone: int = GAMES_OWN) -> pi.Image:
     """One draw's pixels for Picture Studio's Upscaled Art 4x (the picture kit's studio): the cell cut from the 4x
     art, scaled and see-through as the game draws it; a skin-toned cell, a cell with no 4x art and a sheet too big
-    to read whole (kit.art4_fits) are the game-size pixels enlarged smoothly."""
+    to read whole (the kit's studio.MAX_PIXELS) are the game-size pixels enlarged smoothly."""
     key = (art.look, call.file, call.rect, call.scale, call.alpha, tone, studio.UPSCALE)
     if key not in art._pieces:
         with studio.suspended():
@@ -951,7 +951,7 @@ def layer4(art: Art, call: pi.Draw, tone: int = GAMES_OWN) -> pi.Image:
         toned = bool(tone) and bool(_SHEET_ROWS.get(call.file.casefold())) and skin_mask(art, call.file) is not None
         if not small.width or not small.height:
             art._pieces[key] = small
-        elif toned or not kit.art4_fits(call.file):
+        elif toned:
             art._pieces[key] = studio.enlarged(small)
         else:
             cell = studio.cut4(art_name(art, call.file), art.image(call.file), (x0, y0, x1, y1))

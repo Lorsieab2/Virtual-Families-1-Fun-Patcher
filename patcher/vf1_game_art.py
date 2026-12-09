@@ -467,7 +467,7 @@ def render(files: GameFiles, art: Art) -> pi.Image:
             tint = tuple(getattr(layer, "tint", (255, 255, 255)))[:3]
             rect = tuple(layer.rect)
             if f != 1:
-                if kit.art4_fits(layer.file) and rect[2] > rect[0] and rect[3] > rect[1]:
+                if rect[2] > rect[0] and rect[3] > rect[1]:
                     sheet = studio.cut4(kit.art_name(layer.file), sheet, rect)
                     rect = (0, 0, sheet.width, sheet.height)
                 else:
