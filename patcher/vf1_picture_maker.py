@@ -211,7 +211,7 @@ def view_note(spec: dict) -> str:
 def tone_note(art: pp.Art, spec: dict) -> str:
     """The skin tone's note: the sheets the Skin Tones patch would draw as they are (not its own masks' files)."""
     tone, baby = pp.spec_tones(spec)
-    if not (tone or baby):
+    if not (tone or any(pp.baby_tones(baby, 3))):
         return ""
     try:
         untoned = pp.untoned_sheets(art, pp.plan_for(art, spec))
@@ -630,7 +630,7 @@ class PictureMaker:
         if spec["tone"] == pp.TONE_SAVED:
             spec["tone"] = thing.tone
         if spec["baby_tone"] == pp.TONE_SAVED:
-            spec["baby_tone"] = thing.baby_tone
+            spec["baby_tone"] = thing.baby_tones      # each baby on the way in their own tone, as the game draws them
         spec.update({"female": p.female, "age": p.age, "head": p.head, "body": p.body, "babies": p.babies})
         return spec
 
@@ -723,7 +723,8 @@ class PictureMaker:
                               "the family tree draws a parent full size and a child at 60%, inside its frame's "
                               "rounded window, from its sex, hair and face and outfit only. Skin tone recolours "
                               "the skin as the Skin Tones patch does (offered whether or not the patch is on); "
-                              "Baby's skin tone is the babies on the way's, the one baby the game draws held."),
+                              "Baby's skin tone is the babies on the way's, the one baby the game draws held "
+                              "(each twin or triplet in their own tone in From my save)."),
                   wraplength=480, justify="left", foreground="#555555").grid(
             row=len(self.custom_boxes), column=0, columnspan=2, sticky="w", pady=(10, 0))
         ttk.Label(left, text=(f"{CHECK}: whether the game itself ever shows a given pose with a given head turn "

@@ -641,33 +641,88 @@ def test_a_child_through_the_games_own_blitter(vanilla_dir, built, art):
 
 
 # ------------------------------------------------------------------------------------------------ the held baby
-def test_the_held_baby_is_drawn_in_the_babys_tone_and_nothing_else_of_carrying_changes(vanilla_dir, built, art):
+def _expecting(emu, babies, mother_tone=15, carrier_female=True):
+    """The mother (villager 0) carrying one bundle per baby, each baby's record hidden in villager 1, 2, 3 (present 0)
+    and reserved in theGameState +0x1B120/24/28; `babies` their tones (15 Default/Base Game). The draws before and
+    after the DLL is installed."""
     import picture_emu as pe
     import skin_emu
-    np, _recolour, sheet, mask = art
-    emu = _emu(vanilla_dir, built, art)
-    mother = emu.villager(female=True, age=600, head=HEAD, body=BODY, pose=0, babies=2)
+    emu.villager(female=carrier_female, age=600, head=HEAD, body=BODY, pose=0, babies=len(babies))
     emu.name(0, "Ann")
-    baby = pe.VILLAGER0 + 0x145FC
-    emu.w32(baby + 0x2A38, 1)
-    emu.name(1, "Bea")                                      # the baby's record, hidden until the birth (present 0)
+    slots = [1 + k for k in range(len(babies))]
+    for slot, name in zip(slots, ("Bea", "Cy", "Dot")):
+        emu.w32(pe.VILLAGER0 + slot * 0x145FC + 0x2A38, slot % 2)
+        emu.name(slot, name)
     state = emu.alloc(0x1C000)
-    for k, slot in enumerate((1, -1, -1)):
-        emu.w32(state + 0x1B120 + 4 * k, slot)
+    for k in range(3):
+        emu.w32(state + 0x1B120 + 4 * k, slots[k] if k < len(slots) else -1)
     emu.w32(skin_emu.GAME_STATE_INSTANCE, state)
     stock = emu.draw_house()
-    assert emu.install() == 1
-    assert emu.set_tone(0, 15) == 1 and emu.set_tone(1, 9) == 1      # the mother Default, the baby Dark
-    toned = emu.draw_house()
-    swapped = _compare(emu, art, stock, toned, ("carrying.png",), 9)
-    assert swapped == ["carrying.png", "carrying.png"]              # twins: the bundle twice
-    del mother
-    # a carried thing that is not the baby (a cell of carrying.png other than 3) is never touched
+    assert emu.install() == 1 and emu.set_tone(0, mother_tone) == 1
+    for slot, tone in zip(slots, babies):
+        assert emu.set_tone(slot, tone) == 1
+    return stock, emu.draw_house()
+
+
+def _bundles(emu, art, stock, toned, babies):
+    """Each bundle (carrying.png cell 3, in the order the game draws them) is its own baby's tone: a recoloured row in
+    that tone, or the game's own pixels for a Default/Base Game baby. Every other draw is the same as the game's."""
+    assert len(toned) == len(stock)
+    bundles = []
+    for was, now in zip(stock, toned):
+        assert _key(was) == _key(now)
+        if was["file"] != "carrying.png":
+            continue
+        tone = babies[len(bundles)]
+        if 1 <= tone <= 10:
+            assert now["surface"] in emu.made
+            _check_row(art, was, dict(now, emu=emu), tone)
+        else:
+            assert now["surface"] not in emu.made and now["file"] == was["file"] and now["rect"] == was["rect"]
+        bundles.append(tone)
+    assert bundles == list(babies)                         # one bundle per baby, in the reserved slots' order
+
+
+@pytest.mark.parametrize("babies", [(9,), (15,), (1,), (10,), (9, 9), (15, 10), (1, 15), (1, 5, 10), (10, 15, 1),
+                                    (15, 15, 3)], ids=lambda b: "-".join(map(str, b)))
+def test_each_held_baby_is_drawn_in_its_own_tone(vanilla_dir, built, art, babies):
+    """The owner, 2026-12-08: "make sure all the babies have the appropriate skin color too" -- "everyone gets whatever
+    skin tone they're set to". The carried-items draw 0x48A100 draws one bundle per baby (0x2AFC: 1, 2 or 3); bundle k
+    is the baby in reserved slot k and is drawn in that baby's tone, never the first baby's nor the mother's: twins and
+    triplets of different tones (Each inherits, Each random) each in theirs, and a Default/Base Game baby the game's
+    own skin, beside a toned one too."""
+    emu = _emu(vanilla_dir, built, art)
+    stock, toned = _expecting(emu, babies)
+    _bundles(emu, art, stock, toned, babies)
+
+
+def test_the_bundle_never_takes_the_mothers_tone(vanilla_dir, built, art):
+    """A Default/Base Game baby carried by an Ebony mother keeps the game's own skin; her own rows are hers."""
+    emu = _emu(vanilla_dir, built, art)
+    stock, toned = _expecting(emu, (15,), mother_tone=10)
+    _bundles(emu, art, stock, toned, (15,))
+    assert any(b["surface"] in emu.made for b in toned if b["file"] != "carrying.png")      # she is toned
+
+
+def test_whoever_carries_the_babies_draws_them_in_their_tones(vanilla_dir, built, art):
+    """Nothing depends on sex: the draw and the tones are the same whoever is expecting."""
+    emu = _emu(vanilla_dir, built, art)
+    stock, toned = _expecting(emu, (3, 8), carrier_female=False)
+    _bundles(emu, art, stock, toned, (3, 8))
+
+
+def test_nothing_else_of_carrying_is_toned(vanilla_dir, built, art):
+    """A carried thing that is not a baby (a cell of carrying.png other than 3) is never touched, whatever the tone of
+    the one who carries it."""
+    import skin_emu
+    emu = _emu(vanilla_dir, built, art)
     emu.villager(female=True, age=600, head=HEAD, body=BODY, pose=0, carried=5)
     emu.name(0, "Ann")
     emu.w32(skin_emu.GAME_STATE_INSTANCE, 0)
-    stock = emu.draw_house()
-    assert all(not (b["file"] == "carrying.png" and b["surface"] in emu.made) for b in stock)
+    assert emu.install() == 1 and emu.set_tone(0, 10) == 1
+    toned = emu.draw_house()
+    assert any(b["file"] == "carrying.png" for b in toned)
+    assert all(not (b["file"] == "carrying.png" and b["surface"] in emu.made) for b in toned)
 
 
 # ------------------------------------------------------------------------------------------------ the portraits

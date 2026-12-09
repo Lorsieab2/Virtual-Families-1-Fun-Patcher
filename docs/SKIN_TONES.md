@@ -126,8 +126,9 @@ the same in both Virtual Families patchers:
 
 - Every family member drawn in their tone: in the house (walking, every action, sitting), the Details, Adoption and
   marriage proposal portraits (the big heads and big bodies), a Random Event's picture, the Family Tree (the dead and
-  those who left too) and the menu's background family. The baby a mother carries (carrying.png cell 3) is drawn in
-  the baby's own tone. Hair, eyes, lips and clothes stay the game's own.
+  those who left too) and the menu's background family. Each baby a mother carries (carrying.png cell 3, one bundle
+  per baby) is drawn in that baby's own tone: bundle k is the baby in reserved slot k, so twins and triplets of
+  different tones each show theirs, and a Default/Base Game baby keeps the game's own skin beside a toned one. Hair, eyes, lips and clothes stay the game's own.
 - Villager Cheats (with Cheat Upgrades on) > Change Appearance has a Skin tone row: Default/Base Game (the game's own skin),
   S1 Porcelain ... S10 Ebony, and Reset to birth tone, for the picked villager or Everyone. Each change writes an
   "Appearance changed" record ("Old skin tone" / "New skin tone") to the Family History log when the log is on.
@@ -219,7 +220,7 @@ Who is being drawn:
 | Draw | Hook | The person |
 |---|---|---|
 | The house, the menu's family | DrawVillager 0x48B4D0, entry | the slot argument |
-| The held baby | the carried-items draw 0x48A100, its two calls 0x48B7DE / 0x48B9F9 | the reserved baby slot's tone, only on carrying.png cell 3 |
+| The held babies | the carried-items draw 0x48A100, its two calls 0x48B7DE / 0x48B9F9 | each bundle its own reserved baby slot's tone (bundle k: slot k), only on carrying.png cell 3 |
 | Details, Adoption, proposal | the portrait 0x486B60, entry | `this` |
 | Random Event picture | 0x486D20, entry | `this` |
 | Family Tree | the tree scene's three calls 0x439CC6 / 0x439E01 (DrawParent, the record in edi) and 0x439FA0 (DrawChild, record + k * 0xD8 in ebp) | the tree entry: its villager slot while the name and sex are theirs, else the person who holds that tree place |
@@ -283,7 +284,8 @@ Giving is not logged.
   a tone recolours exactly the skin of the head and body rows to `vf1_skin_art.py`'s colours (one level), alpha and
   every other pixel the game's own; all ten tones on the house's heads, bodies and actions and the portrait's big head
   and big body (60 rows); the older heads, actions, sitting, the portrait (big head, big body), the event
-  picture, the Family Tree's parents and children, the held baby (cell 3 only, twins drawn twice); a modded sheet and
+  picture, the Family Tree's parents and children, the held babies (cell 3 only, each bundle in its own baby's tone: one baby, twins and triplets of
+  mixed tones, a Default/Base Game baby beside toned ones, never the mother's tone, a father carrying); a modded sheet and
   a broken mask are drawn as the game draws them; the plain blit is never entered; a toned family picture; the
   preview picture; an 8-bit soft-edged mask (a feathered copy of the shipped one) read by the DLL, every pixel
   `vf1_skin_art.py`'s, the soft edge part toned. With `VVFP_SKIN_SRC` set to the Virtual Villagers patcher's `src`
