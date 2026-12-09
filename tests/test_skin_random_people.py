@@ -183,7 +183,8 @@ def test_the_portrait_asks_the_same_person_the_spawn_toned():
     skin = (ROOT / "native" / "vf1skin" / "vf1skin.cpp").read_text(encoding="utf-8")
     portrait = skin[skin.index("static __declspec(naked) void PortraitHook() {"):]
     assert "call ToneForVillager" in portrait[:portrait.index("\n}\n")]
-    assert "return Drawn(Person(slot));" in skin and "ToneForSlot(SlotOf(v))" in skin
+    assert "return Drawn(Person(slot));" in skin
+    assert "if (slot >= 0 && Exists(slot)) return ToneForSlot(slot);" in skin   # a record in the house: its Person
     hook = skin[skin.index("static int __fastcall SpawnHook("):]
     assert "NewPerson(slot);" in hook[:hook.index("\n}\n")]
 

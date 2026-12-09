@@ -8,7 +8,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/appearance_page.inc:77"
+    "native/vf1fun/appearance_page.inc:136"
    ]
   },
   {
@@ -18,8 +18,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/appearance_page.inc:79",
-    "native/vf1fun/appearance_page.inc:240",
+    "native/vf1fun/appearance_page.inc:138",
+    "native/vf1fun/appearance_page.inc:309",
     "native/vf1fun/family_page.inc:261",
     "native/vf1fun/looks_page.inc:71"
    ]
@@ -31,8 +31,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/appearance_page.inc:79",
-    "native/vf1fun/appearance_page.inc:241",
+    "native/vf1fun/appearance_page.inc:138",
+    "native/vf1fun/appearance_page.inc:310",
     "native/vf1fun/family_page.inc:260",
     "native/vf1fun/looks_page.inc:71"
    ]
@@ -44,7 +44,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/appearance_page.inc:146"
+    "native/vf1fun/appearance_page.inc:215"
    ]
   },
   {
@@ -54,7 +54,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/appearance_page.inc:148"
+    "native/vf1fun/appearance_page.inc:217"
    ]
   },
   {
@@ -64,7 +64,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/appearance_page.inc:148"
+    "native/vf1fun/appearance_page.inc:217"
    ]
   },
   {
@@ -74,7 +74,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/appearance_page.inc:236"
+    "native/vf1fun/appearance_page.inc:305"
    ]
   },
   {
@@ -84,7 +84,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/appearance_page.inc:238"
+    "native/vf1fun/appearance_page.inc:307"
    ]
   },
   {
@@ -94,7 +94,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/appearance_page.inc:239"
+    "native/vf1fun/appearance_page.inc:308"
    ]
   },
   {
@@ -104,7 +104,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/appearance_page.inc:244"
+    "native/vf1fun/appearance_page.inc:313"
    ]
   },
   {
@@ -114,7 +114,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/appearance_page.inc:245",
+    "native/vf1fun/appearance_page.inc:314",
     "native/vf1fun/family_page.inc:154",
     "native/vf1fun/family_page.inc:288",
     "native/vf1fun/owned_upgrades.inc:292",
