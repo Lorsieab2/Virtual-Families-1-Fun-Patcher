@@ -73,6 +73,16 @@ def test_default_patches_owners_defaults_and_select_all_tick_it():
     assert ROW_ID in every
 
 
+def test_the_filter_off_in_the_presets_leaves_it_on():
+    """The owner, 2026-12-08: "Turn the 4k filter off in defaults and in owners defaults for all games please. But
+    keep the big windows patch": the filter is off in Default Patches and Owner's Defaults, this row is not."""
+    settings = vp.manifest_settings(json.loads(MANIFEST.read_text(encoding="utf-8")))
+    assert not settings["SharpPicture"].default and "SharpPicture" in gui.OWNERS_DEFAULT_OFF_SETTING_IDS
+    assert settings[ROW_ID].default and ROW_ID not in gui.OWNERS_DEFAULT_OFF_SETTING_IDS
+    assert settings[ROW_ID].requires == ("FixVanillaGameBugs",)
+    assert "FixVanillaGameBugs" not in gui.OWNERS_DEFAULT_OFF_SETTING_IDS
+
+
 def test_without_fix_vanilla_game_bugs_it_is_inactive():
     settings = vp.manifest_settings(json.loads(MANIFEST.read_text(encoding="utf-8")))
     report = vp.effective_settings_report(settings, {ROW_ID})

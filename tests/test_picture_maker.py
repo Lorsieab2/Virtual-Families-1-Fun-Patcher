@@ -627,6 +627,49 @@ def test_the_family_tree_and_skin_tones_from_a_save(tmp_path):
     assert {t.tone for t in pp.saved_things(folder, 1)} == {0}             # a file the DLL sets aside: none
 
 
+@pytest.mark.parametrize("kept,want", [((9, 2, 10), (9, 2, 10)), ((15, 10, 1), (0, 10, 1)), ((4, 4, 15), (4, 4, 0))])
+def test_twins_and_triplets_from_a_save_each_in_their_own_tone(tmp_path, art, monkeypatch, kept, want):
+    """vf1skin.dll draws bundle k in reserved baby k's tone (BabyTone): From my save does the same, a Default/Base
+    Game baby (15) the game's own beside toned ones (the owner, 2026-12-08: "everyone gets whatever skin tone they're
+    set to")."""
+    folder = tmp_path / "saves"
+    gen1 = family_record(peep("Papa", sex=0, head=8, body=10, slot=1), peep("Mama", sex=1, head=4, body=6, slot=0), [])
+    folder.mkdir(parents=True)
+    save = folder / "Virtual Families1.ldw"
+    save.write_bytes(build_save({0: villager_record(name="Mama", sex=1, age=640, head=4, body=6, preg=630, babies=3),
+                                 1: villager_record(name="Papa", sex=0, age=700, head=8, body=10),
+                                 6: villager_record(name="Bean", sex=0, age=0),
+                                 7: villager_record(name="Pea", sex=1, age=0),
+                                 8: villager_record(name="Pod", sex=0, age=0)}, [gen1], family="Picture",
+                                pending=(6, 7, 8)))
+    _tones_file(folder, save, [(0, 1, "Mama", 3, 4, 6, [(1, 1)]), (6, 0, "Bean", kept[0], 0, 0, []),
+                               (7, 1, "Pea", kept[1], 0, 0, []), (8, 0, "Pod", kept[2], 0, 0, [])])
+    mama = next(t for t in pp.saved_things(folder, 1) if t.item.label.startswith("Mama"))
+    assert mama.baby_tones == want and mama.baby_tone == want[0]
+    maker = pm.PictureMaker.__new__(pm.PictureMaker)
+    maker._value = lambda b: b
+    maker.saved_boxes = {k: dict(pm.CUSTOM_DEFAULTS, baby_tone=pp.TONE_SAVED, tone=pp.TONE_SAVED)[k]
+                         for k in pm.SAVED_FIELDS}
+    spec = maker.saved_spec(mama)
+    assert spec["baby_tone"] == want and spec["babies"] == 3
+    plan = pp.plan_for(art, spec)
+    bundles = [c for c in plan if c.what == "baby on the way"]
+    assert len(bundles) == 3
+    drawn = []
+    real_layer = pp.layer
+
+    def layer(a, call, tone=pp.GAMES_OWN):
+        drawn.append((call.what, tone))
+        return real_layer(a, call, tone)
+    monkeypatch.setattr(pp, "layer", layer)
+    pp.render_plan(art, plan, 3, spec["baby_tone"])
+    assert [t for what, t in drawn if what == "baby on the way"] == list(want)     # bundle k: baby k's tone
+    assert all(t == 3 for what, t in drawn if not what.startswith(("baby", "carried")))   # Mama: hers
+    drawn.clear()
+    pp.render_plan(art, plan, 3, 7)                                                # Make your own: one for all
+    assert [t for what, t in drawn if what == "baby on the way"] == [7, 7, 7]
+
+
 def test_each_tree_view_keeps_its_own_entrys_look(tmp_path, art):
     """A child of one generation who is a parent of the next, in another outfit in each entry: "as a child" draws
     the child entry's outfit and "as a parent" the parent entry's."""
@@ -685,7 +728,7 @@ def test_the_window_draws_every_way_and_tone(tk_root, game, tmp_path):
         maker.save_tree.selection_set(nodes["Mama"])
         maker._picked_saved()
         spec = maker.saved_spec(maker.selected_thing())
-        assert (spec["tone"], spec["baby_tone"]) == (3, 9)                  # as the Skin Tones file has it
+        assert (spec["tone"], spec["baby_tone"]) == (3, (9,))               # as the Skin Tones file has it
         assert "Light golden" in maker.picture_name("save")
         views = maker.saved_boxes["view"]
         every = [v for v, _label in pp.VIEWS]

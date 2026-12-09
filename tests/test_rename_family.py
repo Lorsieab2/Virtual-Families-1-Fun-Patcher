@@ -13,9 +13,9 @@ import pytest
 import vf1_rename_family as rf
 import vf1_save as vs
 import vf1_save_backup as sb
+from conftest import SAVECOPIES
 
 NOW = datetime(2026, 10, 24, 12, 30, 5)
-SAVECOPIES = Path(r"C:\vf1\savecopies")
 
 
 class Processes:

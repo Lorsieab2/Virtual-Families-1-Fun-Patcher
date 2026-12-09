@@ -851,8 +851,9 @@ def outfit_plan(art: Art, female: bool, picture: int) -> list[pi.Draw]:
 # Python and tests/test_skin_tone_draw.py holds the two together), and only for a sheet that is the very file its
 # shipped mask was made from (any other sheet is drawn as the game draws it).  The house, the portrait, the random
 # event picture, the house screen's picture and the family tree are all toned (docs/SKIN_TONES.md, "How it draws");
-# in the carried-items draw only carrying.png's cell 3 (the babies on the way) is, in the baby's own tone (BabyTone:
-# the first reserved baby's kept tone, else the game's own).  The store's and the tool tray's outfits are never toned.
+# in the carried-items draw only carrying.png's cell 3 (the babies on the way) is, each bundle in its own baby's tone
+# (BabyTone: bundle k is reserved baby k, its kept tone, else the game's own).  The store's and the tool tray's
+# outfits are never toned.
 GAMES_OWN = 0
 TONE_SAVED = "saved"            # From my save: as the Skin Tones file keeps it
 TONE_SAME = "same"              # the babies: the family member's own choice
@@ -959,10 +960,21 @@ def untoned_sheets(art: Art, plan: list[pi.Draw]) -> list[str]:
     return names
 
 
-def render_plan(art: Art, plan: list[pi.Draw], tone: int = GAMES_OWN, baby: int = GAMES_OWN) -> pi.Image:
+def baby_tones(baby, count: int) -> tuple[int, ...]:
+    """The tones of `count` babies on the way from `baby`: one tone for all of them, or one each (a sequence, in the
+    order the game draws the bundles; a missing one is the game's own)."""
+    if isinstance(baby, (tuple, list)):
+        return tuple(tone_value(baby[k]) if k < len(baby) else GAMES_OWN for k in range(count))
+    return (tone_value(baby),) * count
+
+
+def render_plan(art: Art, plan: list[pi.Draw], tone: int = GAMES_OWN, baby=GAMES_OWN) -> pi.Image:
     """The plan drawn in order on a transparent canvas just big enough for it; the family member in `tone` and the
-    babies on the way in `baby` (0: the game's own)."""
-    pieces = [(call, layer(art, call, baby if baby_draw(call) else tone)) for call in plan]
+    babies on the way in `baby` (0: the game's own): one tone for all, or one each in the order they are drawn."""
+    bundles = [call for call in plan if call.what == "baby on the way"]
+    each = dict(zip(map(id, bundles), baby_tones(baby, len(bundles))))
+    first = baby_tones(baby, 1)[0]
+    pieces = [(call, layer(art, call, each.get(id(call), first) if baby_draw(call) else tone)) for call in plan]
     if not pieces:
         return pi.Image(1, 1)
     left = min(c.x for c, _p in pieces)
@@ -1048,7 +1060,8 @@ class SavedThing:
     views: tuple = ()                        # the ways the game draws them (VIEWS keys)
     tree_looks: tuple = ()                   # (tree view, Person): as each family tree entry has them (sex, head, body)
     tone: int = 0                            # the Skin Tones file's tone for them (1..10), 0: none (the game's own)
-    baby_tone: int = 0                       # the babies on the way's, as vf1skin.dll draws them (BabyTone)
+    baby_tone: int = 0                       # the first baby on the way's, as vf1skin.dll draws it (BabyTone)
+    baby_tones: tuple = ()                   # each baby on the way's, in the order the game draws the bundles
     places: tuple = ()                       # (generation, place) of their family tree entries
 
     def tree_look(self, view: str) -> Person | None:
@@ -1136,9 +1149,6 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
             if peep.used:
                 places.append((record.generation, place, peep, _raw_name(payload, at)))
     claimed: set[int] = set()
-    first_baby = save.pending_babies[0]
-    baby_name = _villager_name(payload, first_baby) \
-        if 0 <= first_baby < vf1_save.VILLAGER_SLOTS else b""
     for v in sorted(members, key=lambda v: (v.left_home, -v.age_units)):
         years = v.years
         stage = stage_name(v.age_units)
@@ -1168,11 +1178,13 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
             if view not in views:
                 views.append(view)
             looks.setdefault(view, Person(female=peep.sex != 0, age=person.age, head=peep.head, body=peep.body))
-        baby = _slot_tone(kept, first_baby, save.villagers[first_baby].sex, baby_name) \
-            if person.babies and 0 <= first_baby < vf1_save.VILLAGER_SLOTS else 0
+        babies = tuple(_slot_tone(kept, s, save.villagers[s].sex, _villager_name(payload, s))
+                       if 0 <= s < vf1_save.VILLAGER_SLOTS else 0
+                       for s in save.pending_babies[:person.babies])
         out.append(SavedThing(pi.SavedItem(f"member:{v.slot}", label + (" (deceased)" if v.dead else ""), location,
                                            "family member", detail), person=person, dead=v.dead,
-                              views=tuple(views), tree_looks=tuple(looks.items()), tone=tone, baby_tone=baby))
+                              views=tuple(views), tree_looks=tuple(looks.items()), tone=tone,
+                              baby_tone=babies[0] if babies else 0, baby_tones=babies))
     shown: dict[tuple, list[int]] = {}       # (name, sex, head, body): the items made for them
     for k, (generation, place, peep, name) in enumerate(places):
         if k in claimed:
