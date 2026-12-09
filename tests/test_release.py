@@ -99,6 +99,7 @@ def test_bundle_layout_matches_the_vf2_release(bundle):
     assert sorted(n.removeprefix(TOP + "/") for n in names) == sorted(set(PLAYER_FILES + [f"{FILES}/{n}" for n in [
         "manifest.json", "how_to_use.json", "stub.json", *modules, "patcher_icon.ico", "patcher_icon.png",
         "vf1_translation_limits.json", "vf1_patch_strings.json",
+        *(f"picture_kit/{p.name}" for p in (ROOT / "src" / "picture_kit").iterdir() if p.is_file()),
         "payload/vf1fun.dll", "payload/SkinMasks/masks.json"] + [f"payload/UnicodeText/{p.name}" for p in (ROOT / "patcher" / "payload" / "UnicodeText").glob("*.txt")
                                  if p.stem not in ("SegoeUiBold18", "SegoeUiBold17", "SegoeUiBold24", "SegoeUi33")] + [f"tree_pictures/{p.name}" for p in (ROOT / "patcher" / "tree_pictures").glob("*.png")] + [f"payload/{row['source']}" for setting in json.loads(
             (folder / "manifest.json").read_text(encoding="utf-8"))["settings"] for row in setting.get("files", [])]]))
@@ -168,6 +169,36 @@ def test_the_tree_pictures_ship_byte_for_byte(bundle):
     for name in shipped:
         assert (folder / "tree_pictures" / name).read_bytes() == (ROOT / "patcher" / "tree_pictures" / name).read_bytes()
         assert f"  {name}\r\n" in log or f"  {name}\n" in log
+
+
+def test_the_picture_kit_ships_byte_for_byte_and_is_the_one_imported(bundle, tmp_path):
+    """The Fish and Plant Tycoon patcher's picture kit ships unchanged beside the modules (its SHA256SUMS still
+    true), vf1_picture_kit imports it from there, and waifu2x itself is not shipped."""
+    import hashlib
+    folder, names = bundle
+    kit = folder / "picture_kit"
+    for path in (ROOT / "src" / "picture_kit").iterdir():
+        if path.is_file():
+            assert (kit / path.name).read_bytes() == path.read_bytes(), path.name
+    checked = 0
+    for line in (kit / "SHA256SUMS").read_text(encoding="utf-8").splitlines():
+        parts = line.split(None, 1)
+        if len(parts) == 2 and len(parts[0]) == 64:                     # past the "KIT_VERSION 1" line
+            digest, name = parts
+            assert hashlib.sha256((kit / name.strip().lstrip("*")).read_bytes()).hexdigest() == digest.lower(), name
+            checked += 1
+    assert checked == len([p for p in kit.iterdir() if p.name != "SHA256SUMS"])
+    assert not any("waifu2x-ncnn-vulkan" in n.lower() or n.lower().endswith(".param") for n in names)
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    probe = ("import sys; sys.path.insert(0, sys.argv[1]); import vf1_picture_kit, picture_kit; "
+             "print(picture_kit.__file__)")
+    result = subprocess.run([sys.executable, "-I", "-c", probe, str(folder)], capture_output=True, text=True,
+                            cwd=elsewhere)
+    assert result.returncode == 0, result.stderr
+    assert Path(result.stdout.strip()).resolve() == (kit / "__init__.py").resolve()
+    log = (folder.parent / "Transparency Log.txt").read_text(encoding="utf-8")
+    assert f"- {FILES}\\picture_kit\\: the Fish and Plant Tycoon Fix Patcher's picture kit, unchanged" in log
 
 
 def test_the_games_own_icon_ships_beside_the_scripts(bundle):

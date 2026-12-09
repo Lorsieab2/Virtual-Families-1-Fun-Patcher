@@ -1,5 +1,5 @@
 """Big Game Window (1024x768) (vf1bigwindow.dll, native/vf1bigwindow): the game's window opens at 1024x768 and comes
-back at 1024x768 after full screen, with Sharp Full Screen Picture (4K Filter) on or off (the owner, 2026-12-05: "Wow
+back at 1024x768 after full screen, with Sharp Full Screen Picture (AI 4K Filter) on or off (the owner, 2026-12-05: "Wow
 I like how VF1's window's so big! I want that for all games!!"; asked whether always, even with the 4K filter off:
 "Always big").
 
@@ -54,7 +54,7 @@ def test_the_row_ships_the_dll_on_by_default():
     assert r["requires"] == ["FixVanillaGameBugs"]           # its mouse fix maps the mouse in a bigger window
     assert r["files"] == [{"source": "vf1bigwindow.dll", "target": "Virtual Families 1 Patcher Files/vf1bigwindow.dll"}]
     assert "**Needs Fix Vanilla Game Bugs**" in r["description"]
-    assert "whether Sharp Full Screen Picture (4K Filter) is on or off" in r["description"]
+    assert "whether Sharp Full Screen Picture (AI 4K Filter) is on or off" in r["description"]
     assert "comes back at 1024x768 after full screen" in r["description"]
     assert "(TEST)" not in r["description"]
 

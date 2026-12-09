@@ -52,6 +52,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vf1_sliders  # noqa: E402
 import vf1_custom_events  # noqa: E402
 import vf1_more_events  # noqa: E402
+from vf1_picture_kit import styles as picture_styles  # noqa: E402
 
 
 VANILLA_EXE = "Virtual Families.exe"
@@ -1144,13 +1145,13 @@ def with_skin_tone_preference(data: bytes, preference: int | None, random_percen
     return render_ini_section(data, SKIN_TONES_SECTION, values, SKIN_TONE_PREFERENCE_COMMENT)
 
 
-# Sharp Full Screen Picture (4K Filter)'s one setting, as in the Virtual Villagers Fun Patcher (the owner, 2026-11-27:
+# Sharp Full Screen Picture (AI 4K Filter)'s one setting, as in the Virtual Villagers Fun Patcher (the owner, 2026-11-27:
 # "bars AND stretch, both as a choice"): how the picture fills a screen wider than the game. vf1sharp.dll reads
 # settings.ini [SharpPicture] Fit: "stretch" fills the whole screen, anything else keeps the shape with black bars.
 SHARP_PICTURE_SECTION = "SharpPicture"
 SHARP_PICTURE_FIT_KEY = "Fit"
 SHARP_PICTURE_FITS = ("bars", "stretch")
-SHARP_PICTURE_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: Sharp Full Screen Picture (4K Filter)'s fit "
+SHARP_PICTURE_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: Sharp Full Screen Picture (AI 4K Filter)'s fit "
                          "(bars = black bars at the sides, the default; stretch = the whole screen).")
 
 
@@ -1161,13 +1162,52 @@ def sharp_picture_fit(data: bytes | None) -> str:
 
 
 def with_sharp_picture_fit(data: bytes, fit: str | None) -> bytes:
-    """settings.ini with Sharp Full Screen Picture (4K Filter)'s fit written (None: kept as it is)."""
+    """settings.ini with Sharp Full Screen Picture (AI 4K Filter)'s fit written (None: kept as it is)."""
     if fit is None:
         return data
     if fit not in SHARP_PICTURE_FITS:
-        raise PatchError(f"Sharp Full Screen Picture (4K Filter): the fit must be \"bars\" or \"stretch\", not {fit!r}. "
+        raise PatchError(f"Sharp Full Screen Picture (AI 4K Filter): the fit must be \"bars\" or \"stretch\", not {fit!r}. "
                          "Nothing was written.")
     return render_ini_section(data, SHARP_PICTURE_SECTION, {SHARP_PICTURE_FIT_KEY: fit}, SHARP_PICTURE_COMMENT)
+
+
+# The Picture tab (the owner, 2026-12-08: "I'd like options: Pixel-sharp / the 4k filter (rename to AI 4k filter) /
+# the graphics replacement"; "how about putting the upscale stuff in a new patcher tab?"): the picture's style, in the
+# picture kit's ini contract (picture_kit.styles, shared with every patcher): "Sharp Picture.ini" beside vf1sharp.dll,
+# [Sharp Picture] Style=ai-4k|pixel-sharp|upscaled-art and Stretch=0|1. Written only while Sharp Full Screen Picture
+# is on (removed when it is off). vf1sharp.dll draws "upscaled-art" as the AI 4K Filter until Upscaled Art's own
+# companion is made.
+SHARP_PICTURE_INI = picture_styles.INI_NAME
+SHARP_PICTURE_INI_REL = f"{PATCHER_FOLDER}/{SHARP_PICTURE_INI}"
+SHARP_PICTURE_STYLES = picture_styles.KEYS
+SHARP_PICTURE_STYLE_SECTION = "Sharp Picture"
+
+
+def sharp_picture_style(data: bytes | None) -> str:
+    """The style a "Sharp Picture.ini" holds; the default (AI 4K Filter) for anything else or none."""
+    value = read_ini_section(data, SHARP_PICTURE_STYLE_SECTION).get("Style", "").strip().casefold()
+    return picture_styles.style_or_default(value)
+
+
+def sharp_picture_ini(style: str | None, fit: str | None) -> bytes:
+    """The text of "Sharp Picture.ini" (picture_kit.styles.ini_text)."""
+    return picture_styles.ini_text(style, fit == "stretch")
+
+
+def sharp_picture_ini_payload(args: argparse.Namespace, effective: set[str], output_dir: Path,
+                              settings_ini: bytes) -> bytes | None:
+    """The "Sharp Picture.ini" this run writes (None: Sharp Full Screen Picture is off, so none). The style is the
+    one chosen (--sharp-picture-style), else the one the modded folder already holds; the fit is settings.ini's."""
+    if "SharpPicture" not in effective:
+        return None
+    style = getattr(args, "sharp_picture_style", None)
+    if style is None:
+        old = resolve_under(output_dir, SHARP_PICTURE_INI_REL)
+        style = sharp_picture_style(old.read_bytes() if old.is_file() else None)
+    elif style not in SHARP_PICTURE_STYLES:
+        raise PatchError(f"Sharp Full Screen Picture: the style must be one of {', '.join(SHARP_PICTURE_STYLES)}, "
+                         f"not {style!r}. Nothing was written.")
+    return sharp_picture_ini(style, sharp_picture_fit(settings_ini))
 
 
 # More Events' replacement chance (the owner, 2026-12-05: a slider, 30% by default and 50% in Owner's Defaults):
@@ -1515,6 +1555,11 @@ def apply_manifest(args: argparse.Namespace) -> int:
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
                 getattr(args, "skin_tone_random_inheritance", None), getattr(args, "skin_tone_twins", None)),
                 getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
+            sharp_ini = sharp_picture_ini_payload(args, effective, output_dir, writes[SETTINGS_REL])
+            if sharp_ini is not None:
+                writes[SHARP_PICTURE_INI_REL] = sharp_ini
+            else:
+                removes.append(SHARP_PICTURE_INI_REL)
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -1559,6 +1604,11 @@ def apply_manifest(args: argparse.Namespace) -> int:
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
                 getattr(args, "skin_tone_random_inheritance", None), getattr(args, "skin_tone_twins", None)),
                 getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
+            sharp_ini = sharp_picture_ini_payload(args, effective, output_dir, writes[SETTINGS_REL])
+            if sharp_ini is not None:
+                writes[SHARP_PICTURE_INI_REL] = sharp_ini
+            else:
+                removes.append(SHARP_PICTURE_INI_REL)
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -1949,6 +1999,9 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "Custom Events folder",
         "  that passed every check, compiled (UTF-8 text). Unticking Custom Events removes it. The player's own files",
         "  in the Custom Events folder are only read.",
+        f"- {SHARP_PICTURE_INI_REL.replace('/', chr(92))}: only while Sharp Full Screen Picture (AI 4K Filter) is on,",
+        "  the Picture tab's choice: section [Sharp Picture], Style=ai-4k, pixel-sharp or upscaled-art and",
+        "  Stretch=1 (stretch) or 0 (black bars). Unticking the patch removes it.",
     ]
     for setting in settings.values():
         for f in setting.files:
@@ -2115,6 +2168,12 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
     lines += [
         f"- {BUNDLE_FOLDER}\\patcher_icon.ico and patcher_icon.png: Virtual Families 1's own icon (the icon in",
         "  the game's exe, unchanged; the PNG is its 48x48 picture), on the patcher's windows and beside its title.",
+        f"- {BUNDLE_FOLDER}\\picture_kit\\: the Fish and Plant Tycoon Fix Patcher's picture kit, unchanged (its",
+        "  SHA256SUMS lists every file): the Picture tab's three styles and the Sharp Picture.ini text, and the",
+        "  Picture Studio's waifu2x 2x / 4x and Upscaled Art 4x sizes. waifu2x itself is not shipped: the waifu2x",
+        "  sizes run waifu2x-ncnn-vulkan.exe from a Tools\\waifu2x folder beside the patcher (or WAIFU2X_EXE) only when",
+        "  you save at a waifu2x size; it writes its pictures in a temporary folder, removed afterwards, and its",
+        "  graphics card choice in gpu.txt beside itself.",
         "- The Picture Studio (Tools tab) ships no game pictures: it reads the chosen game folder's Images and",
         "  Assets\\animpts.dat, and the saves, at the time it draws (the patched look of what is carried uses the",
         "  patcher's own payload pictures). It writes the PNG pictures you save, where you choose, and, on its",
@@ -2243,9 +2302,14 @@ def build_parser() -> argparse.ArgumentParser:
                                 "played and, only if Repair Saves & Logs can put something right, ask Repair or Not "
                                 "now. Default: kept as it is (on when never set).")
     apply_cmd.add_argument("--sharp-picture-fit", choices=SHARP_PICTURE_FITS,
-                           help="Sharp Full Screen Picture (4K Filter): the picture's shape kept with black bars at the "
-                                "sides (bars, the default) or stretched to the whole screen (stretch). Default: kept as "
-                                "it is.")
+                           help="Sharp Full Screen Picture (AI 4K Filter): the picture's shape kept with black bars at "
+                                "the sides (bars, the default) or stretched to the whole screen (stretch). Default: kept "
+                                "as it is.")
+    apply_cmd.add_argument("--sharp-picture-style", choices=SHARP_PICTURE_STYLES,
+                           help="Sharp Full Screen Picture: the Picture tab's style, written to \"Sharp Picture.ini\" "
+                                "(ai-4k: the AI 4K Filter, the default; pixel-sharp: each game pixel a crisp block; "
+                                "upscaled-art: drawn as the AI 4K Filter until its own companion is made). Default: "
+                                "kept as it is.")
     apply_cmd.add_argument("--more-events-replace-percent", type=_replace_percent_argument, default=None,
                            metavar="PERCENT",
                            help="More Events: the chance, 0 to 100 in steps of 5, that a natural Random Event is one of "

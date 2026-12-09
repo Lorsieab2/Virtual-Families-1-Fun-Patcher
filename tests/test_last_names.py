@@ -558,7 +558,7 @@ from test_tools_tab import NoProcesses, app, documents, save, text_of, tk_root  
 
 
 def test_the_last_names_window_is_on_the_tools_tab_with_a_question_mark(app):
-    tools = app.root.nametowidget(app.sections.tabs()[1])
+    tools = app.root.nametowidget(app.sections.tabs()[2])
     assert "Last Names..." in text_of(tools) and "last_names" in app.help_keys
 
 

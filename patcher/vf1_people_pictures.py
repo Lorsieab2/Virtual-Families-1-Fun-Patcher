@@ -50,7 +50,9 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import vf1_picture_image as pi
+import vf1_picture_kit as kit
 import vf1_save
+from vf1_picture_kit import studio
 import vf1_skin_art as skin
 import vf1_skin_tones as tones
 
@@ -928,8 +930,39 @@ def baby_draw(call: pi.Draw) -> bool:
     return call.what.startswith(("baby", "carried"))
 
 
+def art_name(art: Art, name: str) -> str:
+    """The Upscaled Art listing's name of picture `name` as `art` draws it (the patcher's own picture for its look
+    "patched")."""
+    path = art.path(name)
+    if path is not None and kit.PAYLOAD.resolve() in path.resolve().parents:
+        return kit.art_name(f"patcher:{path}")
+    return kit.art_name(name)
+
+
+def layer4(art: Art, call: pi.Draw, tone: int = GAMES_OWN) -> pi.Image:
+    """One draw's pixels for Picture Studio's Upscaled Art 4x (the picture kit's studio): the cell cut from the 4x
+    art, scaled and see-through as the game draws it; a skin-toned cell, a cell with no 4x art and a sheet too big
+    to read whole (kit.art4_fits) are the game-size pixels enlarged smoothly."""
+    key = (art.look, call.file, call.rect, call.scale, call.alpha, tone, studio.UPSCALE)
+    if key not in art._pieces:
+        with studio.suspended():
+            small = layer(art, call, tone)
+        x0, y0, x1, y1 = call.rect
+        toned = bool(tone) and bool(_SHEET_ROWS.get(call.file.casefold())) and skin_mask(art, call.file) is not None
+        if not small.width or not small.height:
+            art._pieces[key] = small
+        elif toned or not kit.art4_fits(call.file):
+            art._pieces[key] = studio.enlarged(small)
+        else:
+            cell = studio.cut4(art_name(art, call.file), art.image(call.file), (x0, y0, x1, y1))
+            art._pieces[key] = pi.game_layer(cell, (0, 0, cell.width, cell.height), call.scale, call.alpha)
+    return art._pieces[key]
+
+
 def layer(art: Art, call: pi.Draw, tone: int = GAMES_OWN) -> pi.Image:
     """One draw's pixels; in `tone` (1..10) from the toned copy of its row of cells, as the Skin Tones patch draws."""
+    if studio.upscaling() != 1:
+        return layer4(art, call, tone)
     x0, y0, x1, y1 = call.rect
     rows = _SHEET_ROWS.get(call.file.casefold())
     band = None
@@ -977,14 +1010,15 @@ def render_plan(art: Art, plan: list[pi.Draw], tone: int = GAMES_OWN, baby=GAMES
     pieces = [(call, layer(art, call, each.get(id(call), first) if baby_draw(call) else tone)) for call in plan]
     if not pieces:
         return pi.Image(1, 1)
-    left = min(c.x for c, _p in pieces)
-    top = min(c.y for c, _p in pieces)
-    right = max(c.x + p.width for c, p in pieces)
-    bottom = max(c.y + p.height for c, p in pieces)
+    f = studio.upscaling()                  # Upscaled Art 4x: every draw at 4x its place (layer4)
+    left = min(c.x * f for c, _p in pieces)
+    top = min(c.y * f for c, _p in pieces)
+    right = max(c.x * f + p.width for c, p in pieces)
+    bottom = max(c.y * f + p.height for c, p in pieces)
     canvas = pi.Image(max(1, right - left), max(1, bottom - top))
     for call, piece in pieces:
         if piece.width and piece.height:
-            canvas.draw(piece, call.x - left, call.y - top)
+            canvas.draw(piece, call.x * f - left, call.y * f - top)
     return canvas
 
 

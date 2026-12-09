@@ -1,4 +1,4 @@
-/* sharp_picture_harness -- vf1sharp.dll (Sharp Full Screen Picture, the 4K filter) with Virtual Families 1's own
+/* sharp_picture_harness -- vf1sharp.dll (Sharp Full Screen Picture, the AI 4K Filter) with Virtual Families 1's own
    frame routine, the game's own SDL2.dll and Direct3D, before any live test.
 
    Ported from the Virtual Villagers Fun Patcher's native/vvfp_sharp_picture/sharp_picture_harness.c

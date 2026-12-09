@@ -5,3 +5,9 @@ data/unicode18/** -text
 # The Skin Tones masks are compared byte for byte with a fresh run of tools/vf1_skin_masks.py (LF line ends)
 patcher/payload/SkinMasks/** -text
 native/vf1skin/skin_masks.h -text
+# The Fish and Plant Tycoon Fix Patcher picture files, byte for byte: its picture kit (tests/test_picture_kit.py checks
+# SHA256SUMS) and its Sharp Picture filter (tests/test_sharp_picture.py pins their SHA-256s)
+src/picture_kit/** -text
+tests/test_picture_kit.py -text
+native/vf1sharp/sharp_picture.hlsl -text
+native/vf1sharp/sharp_picture.h -text

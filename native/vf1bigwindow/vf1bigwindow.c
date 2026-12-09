@@ -3,7 +3,7 @@
    Picture on: "Wow I like how VF1's window's so big! I want that for all games!!"; asked whether it should be big
    even with the 4K filter off: "Always big").
 
-   It is the window-size part of vf1sharp.dll (Sharp Full Screen Picture (4K Filter)), moved into a companion of its
+   It is the window-size part of vf1sharp.dll (Sharp Full Screen Picture (AI 4K Filter)), moved into a companion of its
    own so the window is big whether the filter is on or off (one feature per companion DLL).  vf1sharp.dll no longer
    changes the window's size; with both on, the filter draws in this companion's 1024x768 window.
 

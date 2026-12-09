@@ -1,7 +1,7 @@
 """No widget on another, none cut off, every text whole: the patcher's own windows at 100%, 125% and 150%.
 
 The owner (2026-12-08): "Make sure the buttons arent jumbled!!" (a new button once sat on top of the Time Warp row in
-the Virtual Villagers patcher). Every window the patcher opens (the main window's two tabs, every Settings... window
+the Virtual Villagers patcher). Every window the patcher opens (the main window's three tabs, every Settings... window
 and every Tools tab window) is opened for real, against a fake Documents folder with one family, with Tk's scaling at
 96, 120 and 144 DPI (``tk scaling``: every font and every distance given in points grows with it; a window's size set
 in pixels grows by as much), laid out by Tk and shown far off the screen. The main window is also checked as a short
@@ -340,7 +340,7 @@ def test_the_main_window_has_no_widget_on_another_at(percent, tk_root, tmp_path,
     app, top = make_app(tk_root, tmp_path, documents, monkeypatch)
     try:
         problems = []
-        for index, tab in enumerate(("Patches", "Tools")):
+        for index, tab in enumerate(("Patches", "Picture", "Tools")):
             app.sections.select(index)
             problems += _check(tk_root, top, f"Main window, {tab} tab", percent)
         assert not problems, "\n".join(problems)
@@ -378,7 +378,7 @@ def test_the_main_window_on_a_short_screen_has_no_widget_on_another(tk_root, tmp
     try:
         top.geometry(f"{top.minsize()[0]}x660")              # the narrowest the window may be made, and short
         problems = []
-        for index, tab in enumerate(("Patches", "Tools")):
+        for index, tab in enumerate(("Patches", "Picture", "Tools")):
             app.sections.select(index)
             problems += _check(tk_root, top, f"Main window on a short screen, {tab} tab", 100)
         assert not problems, "\n".join(problems)

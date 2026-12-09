@@ -62,7 +62,7 @@ DLLS = {
     "vf1tr": False,      # Translations itself: its log only
     "vf1winrestore": False,  # Fix Vanilla Game Bugs' frozen-picture fix: a message hook, no text
     "vf1fsmouse": False,     # Fix Vanilla Game Bugs' full screen mouse fix: two import entries, no text
-    "vf1sharp": False,       # Sharp Full Screen Picture (4K Filter): draws the game's finished picture, no text
+    "vf1sharp": False,       # Sharp Full Screen Picture (AI 4K Filter): draws the game's finished picture, no text
     "vf1bigwindow": False,   # Big Game Window (1024x768): two import entries (the window's size), no text
     "vf1gender": False,      # Change Sex and Gender Presentation: draws the game's own people, small files only
                              # (vf1fun shows Villager Cheats' Looks area; the log record's words are vf1logs.dll's)

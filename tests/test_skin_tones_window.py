@@ -81,7 +81,7 @@ def rows(dialog):
 
 def test_the_link_and_its_guide_are_on_the_tools_tab_beside_translations(app):
     assert "skin_tones_window" in app.help_keys
-    tools = app.root.nametowidget(app.sections.tabs()[1])
+    tools = app.root.nametowidget(app.sections.tabs()[2])
     links = [w for w in walk(tools) if w.winfo_class() == "TLabel" and str(w.cget("style")) == "Link.TLabel"]
     texts = [str(w.cget("text")) for w in links]
     at = texts.index("Skin Tones...")

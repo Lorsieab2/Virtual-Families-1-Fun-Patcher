@@ -7,6 +7,10 @@
 //   ed_step2     lattice (2W x 2H) -> doubled (2W x 2H): step 2 where X+Y is odd, the rest copied
 //   fit_rows     doubled image     -> (window width) x (doubled height): Catmull-Rom along each row
 //   fit_columns  rows picture      -> the window: Catmull-Rom along each column; outside the picture black
+//   pixel_sharp  frame (W x H)     -> the window in one pass (the Pixel-Sharp style, Fish & Plant Tycoon Fix
+//                                     Patcher, 2026-12-08): each game pixel a whole-number block, blended only on
+//                                     the one-pixel seams between blocks ("sharp bilinear"); outside the picture
+//                                     black.  fitRect as above; fitMap.xy the frame's size.
 
 sampler2D src : register(s0);         // POINT, CLAMP
 float4 srcSize : register(c0);        // width, height, 1/width, 1/height of src
@@ -136,6 +140,29 @@ float4 fit_columns(float2 vpos : VPOS) : COLOR {
         }
     }
     return float4(saturate(sum / wsum), 1.0);
+}
+
+float4 pixel_sharp(float2 vpos : VPOS) : COLOR {
+    float2 p = floor(vpos + 0.25) + 0.5;
+    float2 local = p - fitRect.xy;
+    if (local.x < 0.0 || local.y < 0.0 || local.x >= fitRect.z || local.y >= fitRect.w) {
+        return float4(0.0, 0.0, 0.0, 1.0);
+    }
+    float2 scale = fitRect.zw / fitMap.xy;               // window pixels per game pixel
+    float2 whole = max(floor(scale), 1.0);              // the block size
+    float2 u = local / scale;                           // in game pixels
+    float2 cell = floor(u);
+    float2 d = frac(u) - 0.5;
+    float2 range = 0.5 - 0.5 / whole;
+    float2 m = cell + (d - clamp(d, -range, range)) * whole + 0.5;   // flat inside a block, a ramp on its seam
+    float2 q = m - 0.5;
+    float2 i0 = floor(q);
+    float2 t = q - i0;
+    float2 i1 = min(i0 + 1.0, fitMap.xy - 1.0);
+    i0 = max(i0, 0.0);
+    float3 top = lerp(texel(i0), texel(float2(i1.x, i0.y)), t.x);
+    float3 bot = lerp(texel(float2(i0.x, i1.y)), texel(i1), t.x);
+    return float4(lerp(top, bot, t.y), 1.0);
 }
 
 float4 vs_quad(float4 p : POSITION) : POSITION {

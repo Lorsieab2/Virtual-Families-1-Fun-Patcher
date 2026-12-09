@@ -114,7 +114,7 @@ def test_window_has_the_vf2_sections_and_buttons(app):
     root_frame = app.sections.master                        # the page (in a canvas that scrolls it on a short screen)
     assert [w.cget("text") for w in root_frame.winfo_children() if w.winfo_class() == "TLabelframe"] == ["Run Log"]
     tabs = [app.sections.tab(tab, "text") for tab in app.sections.tabs()]
-    assert tabs == ["Patches", "Tools"], "the patch selection has its own tab, the tools another"
+    assert tabs == ["Patches", "Picture", "Tools"], "the patch selection, the picture and the tools each a tab"
     patches_tab = app.root.nametowidget(app.sections.tabs()[0])
     assert [w.cget("text") for w in patches_tab.winfo_children() if w.winfo_class() == "TLabelframe"] == \
         ["Patch Input", "Patch Settings"]
