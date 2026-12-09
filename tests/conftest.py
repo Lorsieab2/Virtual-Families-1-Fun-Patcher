@@ -18,6 +18,11 @@ import vf1_patcher  # noqa: E402
 
 MANIFEST = ROOT / "patcher" / "manifest.json"
 
+# The owner's saved copies of real save folders (one subfolder each, f1, f5, ...), which a few tests copy into
+# tmp_path and work on there; the folder itself is only read.  VF1_SAVECOPIES names it; unset, the old place.
+# The tests that need a copy skip when it is not there.
+SAVECOPIES = Path(os.environ.get("VF1_SAVECOPIES") or r"C:\vf1\savecopies")
+
 
 @pytest.fixture(scope="session")
 def vanilla_dir() -> Path:

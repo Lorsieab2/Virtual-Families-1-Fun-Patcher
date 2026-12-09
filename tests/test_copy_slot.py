@@ -17,11 +17,11 @@ import vf1_genealogy as gen
 import vf1_rename_family as rf
 import vf1_save as vs
 import vf1_save_backup as sb
+from conftest import SAVECOPIES
 from test_game_speed import NORMAL_SAVE, PAUSED_SAVE, fixture
 from test_rename_family import options_bytes
 
 NOW = datetime(2026, 10, 31, 14, 5, 9)
-SAVECOPIES = Path(r"C:\vf1\savecopies")
 DATA = sb.PATCHER_DATA_FOLDER
 
 
