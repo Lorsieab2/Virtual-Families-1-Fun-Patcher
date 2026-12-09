@@ -177,6 +177,147 @@ def fill_or_keep_width(canvas: tk.Canvas, item, inner: tk.Widget, least: int | N
     canvas.bind("<Configure>", fit, add="+")
 
 
+# Sent by a row or label that has just reflowed to a new width (and may now be taller or shorter), so the window's
+# page (window_page) measures itself again: a frame's requested size changing sends no event of its own.
+REFLOWED = "<<Reflowed>>"
+
+
+def reflowed(widget: tk.Widget) -> None:
+    """Tell the window's page that `widget` has reflowed."""
+    try:
+        widget.event_generate(REFLOWED, when="tail")
+    except tk.TclError:
+        pass                                                    # the window is closing
+
+
+def window_page(window: tk.Misc, padding=0, give=None) -> ttk.Frame:
+    """The frame a whole window's controls go in, filling the window. While the window is big enough the page is laid
+    out in it exactly as a frame gridded in it would be; when the window is smaller than the page needs (a small
+    screen, a big Windows text size, a wider font) the page keeps the room it needs and scrolls instead of squeezing
+    its controls: up and down with a vertical bar, sideways (only for a control that cannot wrap) with a horizontal
+    one, each shown only while needed. `give()`, when given, is how many pixels of the page's requested height may be
+    given up before it scrolls (a list or text area that is happy smaller)."""
+    holder = ttk.Frame(window)
+    holder.grid(row=0, column=0, sticky="nsew")
+    window.rowconfigure(0, weight=1)
+    window.columnconfigure(0, weight=1)
+    holder.rowconfigure(0, weight=1)
+    holder.columnconfigure(0, weight=1)
+    canvas = tk.Canvas(holder, highlightthickness=0, borderwidth=0,
+                       background=ttk.Style(window).lookup("TFrame", "background"))
+    canvas.grid(row=0, column=0, sticky="nsew")
+    bar = AutoScrollbar(holder, lambda b: b.grid(row=0, column=1, sticky="ns"), lambda b: b.grid_remove(),
+                        orient="vertical", command=canvas.yview)
+    canvas.configure(yscrollcommand=bar.set)
+    horizontal_bar(canvas)
+    page = ttk.Frame(canvas, padding=padding)
+    item = canvas.create_window((0, 0), window=page, anchor="nw")
+
+    def fit(_event=None) -> None:
+        try:
+            # The window asks for the page's whole size, as a frame gridded in it would.
+            want = (page.winfo_reqwidth(), page.winfo_reqheight())
+            if (int(canvas.cget("width")), int(canvas.cget("height"))) != want:
+                canvas.configure(width=want[0], height=want[1])
+            height = canvas.winfo_height()
+            need = want[1] - max(0, int(give()) if give else 0)
+            tall = max(height, need)
+            if str(canvas.itemcget(item, "height")) != str(tall):
+                canvas.itemconfigure(item, height=tall)
+            canvas.configure(scrollregion=(0, 0, max(canvas.winfo_width(), page.winfo_width()), tall))
+        except tk.TclError:
+            pass                                                # the window is closing
+
+    def wheel(event) -> None:
+        if isinstance(getattr(event, "widget", None), (tk.Text, tk.Listbox, tk.Canvas)):
+            return                                              # a list or text area scrolls itself
+        if shifted(event):
+            scroll_sideways(canvas, event)
+        elif bar.shown:
+            canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
+
+    fill_or_keep_width(canvas, item, page, least=1)
+    canvas.bind("<Configure>", fit, add="+")
+    page.bind("<Configure>", fit, add="+")
+    window.bind(REFLOWED, lambda _e: page.after_idle(fit), add="+")
+    window.bind("<MouseWheel>", wheel, add="+")
+    return page
+
+
+def wrap_to_width(label: tk.Widget, least: int = 120, start: int = 300, within: tk.Widget | None = None,
+                  less: int = 0):
+    """A label (or a ttk check box or radio button) whose lines wrap to the width it is given, in any font, never
+    past its box's edge. Pack it with fill="x" or grid it sticky="ew". Until it is laid out it asks for `start`
+    pixels (unless it already wraps at a width of its own), so its whole unwrapped line never widens its window.
+    With `within`, it wraps to that box's width less `less` pixels instead (for a label kept at its own size beside
+    something else, such as a "?" right after it)."""
+    try:
+        label.cget("wraplength")
+
+        def wrap(width: int) -> None:
+            if str(label.cget("wraplength")) != str(width):
+                label.configure(wraplength=width)
+                reflowed(label)
+    except tk.TclError:
+        # ttk check boxes and radio buttons wrap through their style: each gets a style of its own.
+        style = f"Wrap{id(label)}.{label.winfo_class()}"
+        label.configure(style=style)
+
+        def wrap(width: int) -> None:
+            # Less the box or circle in front of the words.
+            if str(ttk.Style(label).lookup(style, "wraplength")) != str(max(60, width - 24)):
+                ttk.Style(label).configure(style, wraplength=max(60, width - 24))
+                reflowed(label)
+    try:
+        if not str(label.cget("wraplength")).strip() or str(label.cget("wraplength")) in ("0", "-1"):
+            wrap(start)
+    except tk.TclError:
+        wrap(start)
+    (within or label).bind("<Configure>", lambda event: wrap(max(least, event.width - 4 - less)), add="+")
+    return label
+
+
+class FlowRow(ttk.Frame):
+    """A row of controls that wraps onto as many lines as it needs when it is narrower than they are, as words in a
+    paragraph do. It asks for the width of all of them on one line; given less, it reflows. Put it in its box with
+    fill="x" (pack) or sticky="ew" (grid) so it is given the box's width. Make each control a child of the row and
+    add it with add()."""
+
+    def __init__(self, master, gap: int = 6, line_gap: int = 6, **options) -> None:
+        super().__init__(master, **options)
+        self._items: list[tuple[tk.Widget, int]] = []
+        self._gap, self._line_gap = gap, line_gap
+        self._laid = None
+        self.bind("<Configure>", lambda event: self._layout(event.width), add="+")
+
+    def add(self, widget: tk.Widget, gap: int | None = None) -> tk.Widget:
+        self._items.append((widget, self._gap if gap is None else gap))
+        self._laid = None
+        self.after_idle(lambda: self._layout(self.winfo_width()))
+        return widget
+
+    def _layout(self, width: int) -> None:
+        try:
+            one_line = sum(w.winfo_reqwidth() + (g if i else 0) for i, (w, g) in enumerate(self._items))
+            room = width if width > 1 else one_line
+            if self._laid == (room, one_line):
+                return
+            self._laid = (room, one_line)
+            x = y = line = 0
+            for widget, gap in self._items:
+                w, h = widget.winfo_reqwidth(), widget.winfo_reqheight()
+                if x and x + gap + w > room:
+                    x, y, line = 0, y + line + self._line_gap, 0
+                elif x:
+                    x += gap
+                widget.place(x=x, y=y)
+                x, line = x + w, max(line, h)
+            self.configure(width=one_line, height=y + line)
+            reflowed(self)
+        except tk.TclError:
+            pass                                                # the window is closing
+
+
 def scroll_sideways(widget, event) -> None:
     """Shift + wheel over a canvas (or the window's page) moves it sideways."""
     widget.xview_scroll(-1 if event.delta > 0 else 1, "units")

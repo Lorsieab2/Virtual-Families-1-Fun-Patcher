@@ -791,11 +791,12 @@ def test_the_tools_tab_is_laid_out_as_the_virtual_villagers_patchers(app):
     the next, each link with its "?"; no Refresh link (the line is read again whenever the tab is shown)."""
     tools = app.root.nametowidget(app.sections.tabs()[1])
     links = [w.cget("text") for w in walk(tools) if w.winfo_class() == "TLabel" and str(w.cget("style")) == "Link.TLabel"]
+    # Add Earlier Deaths to Revive... and Unicode Font... moved down a row: their rows ran past the box's edge.
     assert links == ["Back Up Saves...", "Restore Saves...", "Copy Player Slot...", "Rename Family...", "Game Speed...",
-                     "Add Earlier Deaths to Revive...",
                      "Family Tree Maker...", "Last Names...", "Game Mechanics...", "Picture Studio...", "Game Text...",
-                     "Unicode Font...", "Translations...", "Skin Tones...",
-                     "Backups...", "Check Saves & Logs...", "Repair Saves & Logs...", "How to Use..."]
+                     "Translations...", "Skin Tones...", "Unicode Font...",
+                     "Backups...", "Check Saves & Logs...", "Repair Saves & Logs...",
+                     "Add Earlier Deaths to Revive...", "How to Use..."]
     assert "Refresh" not in text_of(tools)
     boxes = [w.cget("text") for w in walk(tools) if w.winfo_class() == "TLabelframe"]
     assert boxes == [gui.TOOLS_GAME_TITLE, "How to Use"]
