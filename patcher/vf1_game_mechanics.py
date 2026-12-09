@@ -3282,8 +3282,9 @@ def open_window(parent, families=(), find=None, exes=None, save_exes=None):
     window.geometry(f"{width}x{height}")
     window.minsize(MIN_WIDTH, MIN_HEIGHT)
     window.resizable(True, True)
-    outer = ttk.Frame(window, padding=12)
-    outer.pack(fill="both", expand=True)
+    from vf1_scrollbars import reflowed, window_page
+    # The page scrolls only when the window is smaller than it can shrink to (the text area gives way first).
+    outer = window_page(window, padding=12, give=lambda: text.winfo_reqheight() - 100)
     top = ttk.Frame(outer)
     top.pack(fill="x")
     intro = ttk.Label(top, text=INTRO, wraplength=width - 60, justify="left")
@@ -3498,11 +3499,26 @@ def open_window(parent, families=(), find=None, exes=None, save_exes=None):
         text.see("end")
         text.see(f"group:{group}")
 
-    for n, group in enumerate(GROUPS):
-        ttk.Button(links, text=group, style=LINK_STYLE, command=lambda g=group: jump(g)).grid(
-            row=n // LINKS_PER_ROW, column=n % LINKS_PER_ROW, sticky="we", padx=(0, 4), pady=(0, 1))
-    for column in range(LINKS_PER_ROW):
-        links.columnconfigure(column, weight=1)
+    link_buttons = [ttk.Button(links, text=group, style=LINK_STYLE, command=lambda g=group: jump(g))
+                    for group in GROUPS]
+
+    def lay_links(width: int) -> None:
+        """LINKS_PER_ROW to a row, or fewer when the window is too narrow for them (a big Windows text size or a
+        wider font): no link is ever cut short."""
+        widest = max(b.winfo_reqwidth() for b in link_buttons) + 4
+        per_row = max(1, min(LINKS_PER_ROW, width // widest)) if width > 1 else LINKS_PER_ROW
+        if links_laid.get("per_row") == per_row:
+            return
+        links_laid["per_row"] = per_row
+        for n, button in enumerate(link_buttons):
+            button.grid(row=n // per_row, column=n % per_row, sticky="we", padx=(0, 4), pady=(0, 1))
+        for column in range(LINKS_PER_ROW):
+            links.columnconfigure(column, weight=1 if column < per_row else 0)
+        reflowed(links)
+
+    links_laid: dict = {}
+    lay_links(0)
+    links.bind("<Configure>", lambda event: lay_links(event.width), add="+")
 
     window.bind("<Destroy>", destroyed, add="+")
     window.protocol("WM_DELETE_WINDOW", close)

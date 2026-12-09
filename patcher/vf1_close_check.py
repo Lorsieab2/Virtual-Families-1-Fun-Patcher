@@ -117,6 +117,25 @@ def prompt_text(result: log_tools.CheckResult) -> str:
     return "\n".join(lines)
 
 
+def apply_window_icon(window) -> None:
+    """Virtual Families 1's own icon on ``window``'s title bar and taskbar button, as on the patcher's own window
+    (vf1_patcher_gui._load_icons): patcher_icon.ico and .png beside this file (a release) or in assets\\ (the
+    repository). This program runs on its own, after the game closes, so the patcher's window has not set it."""
+    import tkinter as tk
+    here = Path(__file__).resolve().parent
+    for folder in (here, here / "assets"):
+        ico, png = folder / "patcher_icon.ico", folder / "patcher_icon.png"
+        if ico.is_file():
+            with contextlib.suppress(tk.TclError):
+                window.iconbitmap(str(ico))
+        if png.is_file():
+            with contextlib.suppress(tk.TclError):
+                window._vf1_icon = tk.PhotoImage(master=window, file=str(png))  # type: ignore[attr-defined]
+                window.iconphoto(False, window._vf1_icon)
+        if ico.is_file() or png.is_file():
+            return
+
+
 def build_prompt(root, text: str):
     """The Repair / Not now window over ``root``: (window, answer variable, repair button, not-now button). The answer
     is "repair" or "not now"; closing the window is Not now."""
@@ -124,6 +143,7 @@ def build_prompt(root, text: str):
     from tkinter import ttk
     window = tk.Toplevel(root)
     window.title(TITLE)
+    apply_window_icon(window)
     window.attributes("-topmost", True)
     window.resizable(False, True)
     answer = tk.StringVar(master=window, value="")
