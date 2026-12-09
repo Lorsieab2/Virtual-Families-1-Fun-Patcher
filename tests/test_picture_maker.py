@@ -800,8 +800,7 @@ def test_from_my_save_offers_every_view_for_everyone(tk_root, game, tmp_path):
 
 def test_the_tools_tab_opens_it():
     source = (ROOT / "patcher" / "vf1_patcher_gui.py").read_text(encoding="utf-8")
-    assert 'self._link(family, "Picture Studio...", self.picture_maker)' in source
-    assert 'self._help_button(family, "picture_maker")' in source
+    assert '("Picture Studio...", self.picture_maker, "picture_maker")' in source       # the link and its "?"
 
 
 # ------------------------------------------------------------------ against the game itself

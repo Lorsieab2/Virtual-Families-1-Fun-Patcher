@@ -257,7 +257,11 @@ def open_window(parent: tk.Misc, *, save_folders=(), game_folders=(), hold=None,
     """Open (or raise) the Picture Maker.  `save_folders` and `game_folders` are the folders offered first;
     `hold(dialog)` is the patcher's Windows-style hold; `show_help()` opens its "?" guide."""
     global _open_window
-    if _open_window is not None and _open_window.window.winfo_exists():
+    try:
+        still_open = _open_window is not None and bool(_open_window.window.winfo_exists())
+    except tk.TclError:             # its whole Tk is gone, as after the patcher window it belonged to was closed
+        still_open = False
+    if still_open:
         _open_window.window.deiconify()
         _open_window.window.lift()
         return _open_window

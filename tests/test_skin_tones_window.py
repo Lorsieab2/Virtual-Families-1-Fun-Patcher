@@ -86,7 +86,8 @@ def test_the_link_and_its_guide_are_on_the_tools_tab_beside_translations(app):
     texts = [str(w.cget("text")) for w in links]
     at = texts.index("Skin Tones...")
     assert texts[at - 1] == "Translations..."
-    assert links[at].master is links[texts.index("Translations...")].master     # beside Translations, as in VF2
+    # Beside Translations, as in VF2: on the same row of links (each link sits in a frame with its "?").
+    assert links[at].master.master is links[texts.index("Translations...")].master.master
 
 
 def test_the_window_lists_the_family_with_a_box_per_member(app):
