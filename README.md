@@ -224,8 +224,8 @@ Content Notes and the eleven Difficulty Sliders: of the 54 settings, 27 are on a
 off) and sets
 every Difficulty Slider back to 1x (the bank to the game's 10%); **Owner's Defaults**
 ticks every setting except Up to 28 Children, Use Unicode Font (Render Unicode
-with In-Game Fonts is ticked instead), Content Filters and Learning Skills Never
-Fails, and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
+with In-Game Fonts is ticked instead), Content Filters, Learning Skills Never
+Fails and Sharp Full Screen Picture (4K Filter) (Big Game Window stays ticked), and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
 Patches** unticks everything. **Patch Selection Settings...** opens a window
 with a search box and one checkbox per patch: tick some and press **Tick
 These** or **Untick These**; a patch that needs another ticks it too.
@@ -433,8 +433,8 @@ Six settings change the base game on their own (plus the optional ones below):
   0x486DF3; pinned in `native/vf1headlook/vf1headlook_sites.h`, checked by `tests/test_details_upgrades.py`).
   **Not live tested yet.**
 
-- **Sharp Full Screen Picture (4K Filter)** (a Main Patch, off by default; Select All Patches and Owner's Defaults tick
-  it): the Virtual Villagers Fun Patcher's own filter (an edge-directed 2x step, run twice for 4x when the picture is
+- **Sharp Full Screen Picture (4K Filter)** (a Main Patch, off by default and in Owner's Defaults; Select All Patches
+  ticks it): the Virtual Villagers Fun Patcher's own filter (an edge-directed 2x step, run twice for 4x when the picture is
   shown at more than twice its size, then a Catmull-Rom fit; no art upscaling) draws the game's 800x600 picture at the
   window's own size, up to 3840x2160, on its own Direct3D 9Ex device. It does not size the window itself: with Big
   Game Window (1024x768) on (the default) it draws in that 1024x768 window; black bars (the default) or stretch,

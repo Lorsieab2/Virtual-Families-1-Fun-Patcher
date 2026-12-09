@@ -390,8 +390,8 @@ size you give the window yourself is kept. Keep Fix Vanilla Game Bugs on with
 it (its mouse fix puts the mouse on the right spot; without it the window
 stays 800x600). Not yet seen in a running game with the filter off.
 
-Sharp Full Screen Picture (4K Filter) (off by default; Select All Patches and
-Owner's Defaults tick it): the game's picture is drawn sharp at your screen's
+Sharp Full Screen Picture (4K Filter) (off by default and in Owner's Defaults;
+Select All Patches ticks it): the game's picture is drawn sharp at your screen's
 own size, up to 4K (3840x2160), with the Virtual Villagers Fun Patcher's own
 filter (not an AI upscale; no art is replaced): smooth, crisp edges and text
 instead of blocky or blurred. With Big Game Window (1024x768) on, it draws in
@@ -452,8 +452,10 @@ How to patch
                            numbers go back to 1x (the bank to 10%).
      Owner's Defaults      the patcher owner's own choice: every patch except
                            Up to 28 Children, Content Filters, Learning
-                           Skills Never Fails and Use Unicode Font
-                           (Render Unicode with In-Game Fonts is on), with
+                           Skills Never Fails, Sharp Full Screen Picture
+                           (4K Filter; Big Game Window stays on) and Use
+                           Unicode Font (Render Unicode with In-Game Fonts
+                           is on), with
                            every Difficulty Slider ticked: 2x Prices, 2x
                            Sickness Speed, 2x Food Eaten, 0.5x Salary
                            Payouts, a 1% Bank Interest Rate, 4x Event

@@ -142,8 +142,10 @@ EXPERIMENTAL_WARNING = patcher.EXPERIMENTAL_WARNING
 # everything except the 28-child patch" -- every other setting is ticked, the cheats included.
 # Content Filters stays off there too: the Virtual Villagers Fun Patcher's filters are off everywhere.
 # Learning Skills Never Fails stays off there too, as in the Virtual Villagers Fun Patcher (the owner, 2026-12-03).
+# Sharp Full Screen Picture (4K Filter) stays off there too (the owner, 2026-12-08: "Turn the 4k filter off in
+# defaults and in owners defaults for all games please. But keep the big windows patch"); Big Game Window stays on.
 OWNERS_DEFAULT_OFF_SETTING_IDS = frozenset({"UpTo28Children", "UseUnicodeFont", "ContentFilters",
-                                            sliders.NEVER_FAILS_ID})
+                                            sliders.NEVER_FAILS_ID, "SharpPicture"})
 # Of two settings that cannot be on together, the one Owner's Defaults ticks (the owner, 2026-11-01, changing #55:
 # Render Unicode with In-Game Fonts on, Use Unicode Font off).
 OWNERS_DEFAULT_PREFERRED_IDS = frozenset({"RenderUnicodeInGameFonts"})
@@ -407,8 +409,8 @@ def save_content_filter_settings(ticked: set[str], settings_path: Path | None = 
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-# Sharp Full Screen Picture (4K Filter) (the Virtual Villagers Fun Patcher's, off by default; Owner's Defaults ticks
-# it): black bars or stretch, chosen in its Settings window and kept in the local settings file ("sharp_picture_fit").
+# Sharp Full Screen Picture (4K Filter) (the Virtual Villagers Fun Patcher's, off in Default Patches and Owner's
+# Defaults; Select All Patches ticks it): black bars or stretch, chosen in its Settings window and kept in the local settings file ("sharp_picture_fit").
 SHARP_PICTURE_ID = "SharpPicture"
 SHARP_PICTURE_SETTINGS_INTRO = "How the sharp picture fills a screen wider than the game. Patch again after a change."
 SHARP_PICTURE_BARS_LABEL = "Keep the picture's shape: black bars at the sides (a click on a bar does nothing)"
