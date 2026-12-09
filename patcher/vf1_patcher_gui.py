@@ -1115,8 +1115,10 @@ class VF1PatcherGUI:
         self.root = root
         install_window_behaviour(root)
         self.root.title(APP_DISPLAY_NAME)
-        self.root.geometry("920x820")
-        self.root.minsize(760, 560)
+        # 960 tall: at 820 the patch list was squeezed to about one row (the page asks for more than it had)
+        self.root.geometry("920x960")
+        # 880 wide at least: narrower, the preset buttons' row (Deselect All Patches) ran past Patch Settings' edge
+        self.root.minsize(880, 560)
 
         self.game_dir_var = tk.StringVar()
         self.manifest_var = tk.StringVar()
@@ -1224,12 +1226,34 @@ class VF1PatcherGUI:
 
     def _build_layout(self) -> None:
         root_frame = ttk.Frame(self.root, padding=12)
-        root_frame.grid(row=0, column=0, sticky="nsew")
         root_frame.columnconfigure(0, weight=1)
         root_frame.rowconfigure(1, weight=3)
         root_frame.rowconfigure(2, weight=1)
         self.root.columnconfigure(0, weight=1)
         self.root.rowconfigure(0, weight=1)
+        # A short screen (1920x1080 at 150% is 1280x720 to the patcher) once squeezed Patch Settings away
+        # completely. The page fills the window as before; only when the window is too short for it does the
+        # page scroll, keeping at least 100 px (five rows) of the patch list in view.
+        page = tk.Canvas(self.root, borderwidth=0, highlightthickness=0)
+        page_scroll = ttk.Scrollbar(self.root, orient="vertical", command=page.yview)
+        page.configure(yscrollcommand=page_scroll.set)
+        page.grid(row=0, column=0, sticky="nsew")
+        page_item = page.create_window(0, 0, window=root_frame, anchor="nw")
+        root_frame.lift(page)
+
+        def fit_page(_event=None) -> None:
+            width, height = page.winfo_width(), page.winfo_height()
+            # Short of room, the notebook (weight 3) gives up three quarters of it and the Run Log (weight 1) one.
+            need = root_frame.winfo_reqheight() - max(0, self.settings_canvas.winfo_reqheight() - 100) * 4 // 3
+            tall = max(height, need)
+            page.itemconfigure(page_item, width=width, height=tall)
+            page.configure(scrollregion=(0, 0, width, tall))
+            if tall > height:
+                page_scroll.grid(row=0, column=1, sticky="ns")
+            else:
+                page_scroll.grid_remove()
+                page.yview_moveto(0)
+        page.bind("<Configure>", fit_page)
 
         header = ttk.Frame(root_frame)
         header.grid(row=0, column=0, sticky="ew", pady=(0, 10))
@@ -1414,7 +1438,10 @@ class VF1PatcherGUI:
         self._with_help(restore_frame, lambda p: self._button(p, "Restore Backup", self.start_restore),
                         "restore_backup").grid(row=0, column=3, rowspan=2, sticky="ns")
 
-        ttk.Label(frame, textvariable=self.status_var, style="Status.TLabel").grid(row=0, column=3, sticky="ew", padx=(8, 0))
+        # The status wraps to the room beside the buttons (a long one was cut off at the window's edge).
+        status = ttk.Label(frame, textvariable=self.status_var, style="Status.TLabel", justify="left")
+        status.grid(row=0, column=3, sticky="ew", padx=(8, 0))
+        status.bind("<Configure>", lambda event: status.configure(wraplength=max(120, event.width - 4)))
         return frame
 
     def _path_row(self, parent: ttk.LabelFrame, row: int, label: str, variable: tk.StringVar, command: object,
@@ -3011,8 +3038,6 @@ class VF1PatcherGUI:
         self._help_button(links, "rename_family").pack(side="left", padx=(3, 0))
         self._link(links, "Game Speed...", self.game_speed).pack(side="left", padx=(18, 0))
         self._help_button(links, "game_speed").pack(side="left", padx=(3, 0))
-        self._link(links, REVIVE_EARLIER_TITLE + "...", self.revive_backfill).pack(side="left", padx=(18, 0))
-        self._help_button(links, "revive_backfill").pack(side="left", padx=(3, 0))
         family = ttk.Frame(box)
         family.grid(row=2, column=0, sticky="w", pady=(6, 0))
         self._link(family, "Family Tree Maker...", self.open_family_tree).pack(side="left")
@@ -3025,8 +3050,6 @@ class VF1PatcherGUI:
         self._help_button(family, "picture_maker").pack(side="left", padx=(3, 0))
         self._link(family, "Game Text...", self.game_text).pack(side="left", padx=(18, 0))
         self._help_button(family, "game_text").pack(side="left", padx=(3, 0))
-        self._link(family, "Unicode Font...", self.unicode_font).pack(side="left", padx=(18, 0))
-        self._help_button(family, "unicode_font").pack(side="left", padx=(3, 0))
         language = ttk.Frame(box)
         language.grid(row=3, column=0, sticky="w", pady=(6, 0))
         self._link(language, "Translations...", self.translations).pack(side="left")
@@ -3034,8 +3057,12 @@ class VF1PatcherGUI:
         # The Virtual Families 2 patcher's Skin Tones... link, in the same place: beside Translations.
         self._link(language, "Skin Tones...", self.skin_tones).pack(side="left", padx=(18, 0))
         self._help_button(language, "skin_tones_window").pack(side="left", padx=(3, 0))
+        # Unicode Font... sits with the language tools: on the family row it ran past the box's edge.
+        self._link(language, "Unicode Font...", self.unicode_font).pack(side="left", padx=(18, 0))
+        self._help_button(language, "unicode_font").pack(side="left", padx=(3, 0))
         # The Virtual Villagers patcher's Backups..., Check Saves & Logs... and Repair Saves & Logs..., in its order, on
-        # a row of their own (the save tools' row is full).
+        # a row of their own (the save tools' row is full), and Add Earlier Deaths to Revive... after them: on the save
+        # tools' row it ran past the box's edge.
         checks = ttk.Frame(box)
         checks.grid(row=4, column=0, sticky="w", pady=(6, 0))
         self._link(checks, "Backups...", self.backups).pack(side="left")
@@ -3044,6 +3071,8 @@ class VF1PatcherGUI:
         self._help_button(checks, "check_logs").pack(side="left", padx=(3, 0))
         self._link(checks, "Repair Saves & Logs...", self.repair_saves_and_logs).pack(side="left", padx=(18, 0))
         self._help_button(checks, "repair_logs").pack(side="left", padx=(3, 0))
+        self._link(checks, REVIVE_EARLIER_TITLE + "...", self.revive_backfill).pack(side="left", padx=(18, 0))
+        self._help_button(checks, "revive_backfill").pack(side="left", padx=(3, 0))
         # The Virtual Villagers patcher's "Check logs automatically", under them (its src/vv_fun_patcher_gui.py).
         check_logs_row = ttk.Frame(box)
         check_logs_row.grid(row=5, column=0, sticky="w", pady=(4, 0))

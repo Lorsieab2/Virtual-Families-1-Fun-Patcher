@@ -246,7 +246,8 @@ static Template &FamilyTemplate() {
     static Template t;
     const DWORD check = BS_AUTOCHECKBOX | WS_TABSTOP, radio = BS_AUTORADIOBUTTON, push = BS_PUSHBUTTON | WS_TABSTOP;
     t.Begin(TR_N(L"Family: Marriage, Babies and Children"), 300, 406);
-    t.Item(STATIC, SS_LEFT, 10, 8, 280, 12, ID_FA_STATUS, L"");
+    // two lines tall: two long names, the children and "Expecting" wrap to a second line at 100%, 125% and 150%
+    t.Item(STATIC, SS_LEFT, 10, 6, 280, 16, ID_FA_STATUS, L"");
     t.Item(BUTTON, BS_GROUPBOX, 6, 24, 288, 62, -1, TR_N(L"Marriage"));
     t.Item(BUTTON, check, 14, 36, 260, 12, ID_FA_SAMESEX, TR_N(L"Enable Same-Sex Marriage"));
     t.Item(BUTTON, check, 14, 50, 260, 12, ID_FA_REROLL, TR_N(L"Allow Reroll of Marriage Candidates (Reject shows another)"));

@@ -316,8 +316,11 @@ class GameTextWindow:
         faces.pack(side="left", padx=4)
         faces.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
         faces.bind("<Return>", lambda _e: self.refresh())
-        ttk.Checkbutton(override, text="Color emoji (Segoe UI Emoji; off: black and white, as with ColourEmoji=0)",
-                        variable=self.colour_emoji_var, command=self._colour_emoji_changed).pack(side="left", padx=(12, 0))
+        # On a line of its own: beside the font box it ran past the window's edge.
+        emoji = ttk.Frame(left)
+        emoji.pack(fill="x", pady=(4, 0))
+        ttk.Checkbutton(emoji, text="Color emoji (Segoe UI Emoji; off: black and white, as with ColourEmoji=0)",
+                        variable=self.colour_emoji_var, command=self._colour_emoji_changed).pack(side="left")
         holder = ttk.Frame(left)
         holder.pack(fill="both", expand=True, pady=(6, 0))
         holder.rowconfigure(0, weight=1)
@@ -353,8 +356,11 @@ class GameTextWindow:
         ttk.Button(row, text="Search", command=self.do_search).pack(side="left", padx=(4, 0))
         quick = ttk.Frame(right)
         quick.pack(fill="x", pady=(4, 0))
-        for label, chars in QUICK:
-            ttk.Button(quick, text=label, command=lambda c=chars: self.show_chars(c)).pack(side="left", padx=(0, 2))
+        # Each button as wide as its name, the row's spare room shared out: at a set width, Cyrillic was cut off.
+        for column, (label, chars) in enumerate(QUICK):
+            ttk.Button(quick, text=label, width=0, command=lambda c=chars: self.show_chars(c)).grid(
+                row=0, column=column, sticky="ew", padx=(0, 2))
+            quick.columnconfigure(column, weight=1)
         box = ttk.Frame(right)
         box.pack(fill="both", expand=True, pady=(4, 0))
         self.result_list = tk.Listbox(box, font=("Segoe UI", 11), activestyle="dotbox")
@@ -365,9 +371,12 @@ class GameTextWindow:
         self.result_list.bind("<Double-Button-1>", lambda _e: self.insert_selected())
         self.result_list.bind("<Return>", lambda _e: self.insert_selected())
         ttk.Button(right, text="Insert", command=self.insert_selected).pack(anchor="e", pady=(4, 0))
-        ttk.Label(right, text="(patcher-made) letters are made by the patcher in the font's own style, and the game "
-                              "shows them too when Render Unicode with In-Game Fonts is on.",
-                  wraplength=380, justify="left").pack(anchor="w", pady=(4, 0))
+        made = ttk.Label(right, text="(patcher-made) letters are made by the patcher in the font's own style, and the "
+                                     "game shows them too when Render Unicode with In-Game Fonts is on.",
+                         wraplength=380, justify="left")
+        made.pack(anchor="w", fill="x", pady=(4, 0))
+        # Wrapped to the pane's own width: at a set 380 px its last word ran past a narrower pane's edge.
+        made.bind("<Configure>", lambda event: made.configure(wraplength=max(120, event.width - 4)))
 
         bottom = ttk.Frame(outer)
         bottom.pack(fill="x", pady=(8, 0))

@@ -44,7 +44,8 @@ static const Page kPages[] = {
     { "Revive a Family Member", ReviveTemplate }, { "Pick an Event", PickEventTemplate },
     { "Story / Cheat Upgrades", StoryTemplate }, { "Owned Upgrades", OwnedUpgradesTemplate },
     { "Custom Events", CustomEventsTemplate }, { "Write an Event", CeWriterTemplate }, { "Answer", CeAnswerTemplate },
-    { "Outcome", CeOutcomeTemplate },
+    { "Outcome", CeOutcomeTemplate }, { "Choose Time Skip Amount", TimeSkipTemplate },
+    { "Villager Upgrades", DuTemplate }, { "Change Appearance", DuPickTemplate },
 };
 
 struct Ctl { short x, y, cx, cy; WORD id, cls; };
@@ -672,8 +673,399 @@ static int Writer(const char *folder) {
     return gFail ? 1 : 0;
 }
 
+// ------------------------------------------------------------------ no control on another, every text inside its control
+// The owner (2026-12-08): "Make sure the buttons arent jumbled!!" (a new button once sat on top of the Time Warp row
+// in the Virtual Villagers patcher). For every page, at 100%, 125% and 150% (96, 120 and 144 DPI, the dialog font's
+// base units at that DPI, as the dialog manager places the controls):
+// * no two controls share a pixel, except a control inside a group box that holds all of it;
+// * every control's text fits it, measured with GetTextExtentPoint32W / DrawTextW in the dialog's own font at that
+//   DPI: a push button's text inside its borders, a check box's or radio button's beside its box, a group box's
+//   caption along its top, a static's wrapped lines (as the STATIC control wraps them) inside its height.
+// A drop-down list is as tall as Windows really makes it closed (the template's height is its open list's).
+struct DlgItem { short x, y, cx, cy; WORD id, cls; DWORD style; const wchar_t *text; };
+
+static int WalkItems(Template &t, DlgItem *out, int max) {
+    const WORD *w = (const WORD *)t.Get();
+    int n = sizeof(DLGTEMPLATE) / 2 + 2;
+    while (w[n++]) {}
+    n++;
+    while (w[n++]) {}
+    int k = 0;
+    while (n < t.Size()) {
+        if (n % 2) ++n;
+        const DLGITEMTEMPLATE *it = (const DLGITEMTEMPLATE *)(w + n);
+        n += sizeof(DLGITEMTEMPLATE) / 2;
+        WORD cls = w[n] == 0xFFFF ? w[n + 1] : 0;
+        n += 2;
+        const wchar_t *text = (const wchar_t *)(w + n);
+        while (w[n++]) {}
+        n++;
+        if (k < max) {
+            out[k].x = it->x; out[k].y = it->y; out[k].cx = it->cx; out[k].cy = it->cy; out[k].id = it->id;
+            out[k].cls = cls; out[k].style = it->style; out[k].text = text;
+        }
+        ++k;
+    }
+    return k;
+}
+
+enum Fit { FIT_NONE, FIT_PUSH, FIT_CHECK, FIT_GROUP, FIT_WRAP, FIT_LINE };
+static Fit FitKind(const DlgItem &c) {
+    if (c.cls == BUTTON) {
+        switch (c.style & 0xF) {
+        case BS_PUSHBUTTON: case BS_DEFPUSHBUTTON: return FIT_PUSH;
+        case BS_CHECKBOX: case BS_AUTOCHECKBOX: case BS_RADIOBUTTON: case BS_3STATE: case BS_AUTO3STATE:
+        case BS_AUTORADIOBUTTON: return FIT_CHECK;
+        case BS_GROUPBOX: return FIT_GROUP;
+        }
+        return FIT_NONE;
+    }
+    if (c.cls == STATIC) {
+        switch (c.style & SS_TYPEMASK) {
+        case SS_LEFT: case SS_CENTER: case SS_RIGHT: return FIT_WRAP;
+        case SS_SIMPLE: case SS_LEFTNOWORDWRAP: return FIT_LINE;
+        }
+    }
+    return FIT_NONE;
+}
+static bool IsGroup(const DlgItem &c) { return c.cls == BUTTON && (c.style & 0xF) == BS_GROUPBOX; }
+
+struct Px { int l, t, r, b; };
+static bool Overlap(const Px &a, const Px &b) { return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b; }
+static bool Holds(const Px &a, const Px &b) { return a.l <= b.l && a.t <= b.t && b.r <= a.r && b.b <= a.b; }
+
+static HFONT DialogFont(const wchar_t *face, int dpi) {
+    return CreateFontW(-MulDiv(9, dpi, 72), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, 0, 0, face);
+}
+
+// The pixel rectangle the dialog manager gives control i at this DPI; a drop-down list closed as Windows makes it.
+static Px PixelRect(const DlgItem &c, int bx, int by, int closedCombo96, int dpi) {
+    Px p = { MulDiv(c.x, bx, 4), MulDiv(c.y, by, 8), MulDiv(c.x + c.cx, bx, 4), MulDiv(c.y + c.cy, by, 8) };
+    if (c.cls == COMBOBOX && (c.style & 3) != CBS_SIMPLE && closedCombo96 > 0)
+        p.b = p.t + MulDiv(closedCombo96, dpi, 96);
+    return p;
+}
+
+static const char *Utf8(const wchar_t *s) {
+    static char b[4][512]; static int k;
+    char *o = b[k++ & 3];
+    WideCharToMultiByte(CP_UTF8, 0, s, -1, o, 512, 0, 0);
+    return o;
+}
+
+static int gOverlapChecks, gFitChecks;
+
+// The text of control c fits its pixel rectangle at this DPI (dc holds the dialog font at this DPI).
+static void CheckFit(const char *page, const DlgItem &c, const Px &p, HDC dc, int dpi) {
+    Fit kind = FitKind(c);
+    if (kind == FIT_NONE || !c.text[0]) return;   // a text filled in at run time is not in the template
+    ++gFitChecks;
+    int w = p.r - p.l, h = p.b - p.t;
+    UINT prefix = (c.cls == STATIC && (c.style & SS_NOPREFIX)) ? DT_NOPREFIX : 0;
+    RECT one = { 0, 0, 0, 0 };
+    DrawTextW(dc, c.text, -1, &one, DT_CALCRECT | DT_SINGLELINE | prefix);
+    int tw = one.right, th = one.bottom;
+    int edge = MulDiv(3, dpi, 96);                 // a push button's border and its focus rectangle's gap
+    int box = MulDiv(13 + 4, dpi, 96);             // a check box's or radio button's box and the gap after it
+    int lip = MulDiv(8, dpi, 96);                  // a group box caption's indent and its padding
+    bool multi = c.cls == BUTTON && (c.style & BS_MULTILINE);
+    int room = kind == FIT_PUSH ? w - 2 * edge : kind == FIT_CHECK ? w - box : kind == FIT_GROUP ? w - 2 * lip : w;
+    if (kind == FIT_WRAP || multi) {
+        RECT r = { 0, 0, room, 0 };
+        DrawTextW(dc, c.text, -1, &r, DT_CALCRECT | DT_WORDBREAK | DT_EXPANDTABS | prefix);
+        int limit = kind == FIT_PUSH ? h - 2 * edge : h;
+        CHECK(r.right <= room && r.bottom <= limit,
+              "%s at %d DPI: the text of control id %d (\"%s\") needs %ldx%ld px, its control has %dx%d",
+              page, dpi, (short)c.id, Utf8(c.text), r.right, r.bottom, room, limit);
+        return;
+    }
+    CHECK(tw <= room && th <= h, "%s at %d DPI: the text of control id %d (\"%s\") needs %dx%d px, its control has %dx%d",
+          page, dpi, (short)c.id, Utf8(c.text), tw, th, room, h);
+}
+
+// The closed height Windows gives each drop-down list of the page at 96 DPI (the harness is DPI-unaware: 96).
+static void ClosedCombos(DLGTEMPLATE *d, const DlgItem *c, int found, int *closed) {
+    HWND dlg = CreateDialogIndirectParamW(GetModuleHandleW(0), d, 0, Stand, 0);
+    for (int i = 0; i < found; ++i) {
+        closed[i] = 0;
+        if (!dlg || c[i].cls != COMBOBOX) continue;
+        RECT r; GetWindowRect(GetDlgItem(dlg, c[i].id), &r);
+        closed[i] = r.bottom - r.top;
+    }
+    if (dlg) DestroyWindow(dlg);
+}
+
+static void CheckPage(const char *name, Template &t) {
+    {
+        const Page pg = { name, 0 };
+        const Page &p = pg;
+        DLGTEMPLATE *d = t.Get();
+        DlgItem c[128];
+        int closed[128];
+        int found = WalkItems(t, c, 128);
+        if (found > 128) found = 128;
+        wchar_t face[64];
+        { Ctl tmp[128]; Walk(t, tmp, 128, face); }
+        ClosedCombos(d, c, found, closed);
+        for (int dpi = 96; dpi <= 144; dpi += 24) {
+            int bx, by; BaseUnits(face, 9, dpi, &bx, &by);
+            Px px[128];
+            for (int i = 0; i < found; ++i) px[i] = PixelRect(c[i], bx, by, closed[i], dpi);
+            Px page = { 0, 0, MulDiv(d->cx, bx, 4), MulDiv(d->cy, by, 8) };
+            for (int i = 0; i < found; ++i) {
+                CHECK(Holds(page, px[i]), "%s at %d DPI: control id %d (\"%s\") is cut off by the window's edge",
+                      p.name, dpi, (short)c[i].id, Utf8(c[i].text));
+                for (int j = i + 1; j < found; ++j) {
+                    ++gOverlapChecks;
+                    if (!Overlap(px[i], px[j])) continue;
+                    if ((IsGroup(c[i]) && Holds(px[i], px[j])) || (IsGroup(c[j]) && Holds(px[j], px[i]))) continue;
+                    CHECK(false, "%s at %d DPI: control id %d (\"%s\") %d,%d-%d,%d overlaps control id %d (\"%s\") %d,%d-%d,%d",
+                          p.name, dpi, (short)c[i].id, Utf8(c[i].text), px[i].l, px[i].t, px[i].r, px[i].b,
+                          (short)c[j].id, Utf8(c[j].text), px[j].l, px[j].t, px[j].r, px[j].b);
+                }
+            }
+            HDC dc = CreateCompatibleDC(0);
+            HFONT font = DialogFont(face, dpi);
+            HGDIOBJ old = SelectObject(dc, font);
+            for (int i = 0; i < found; ++i) CheckFit(p.name, c[i], px[i], dc, dpi);
+            SelectObject(dc, old); DeleteObject(font); DeleteDC(dc);
+        }
+    }
+}
+
+// A text the page's own code writes into control `id` at run time fits it at 96, 120 and 144 DPI. Each is kept (the
+// longest for a control) for the screenshots.
+struct Sample { const char *page; int id; wchar_t *text; };
+static Sample gSamples[256];
+static int gSampleCount;
+static void RuntimeFit(const char *page, Template &(*get)(), int id, const wchar_t *text) {
+    bool kept = false;
+    for (int i = 0; i < gSampleCount; ++i)
+        if (!strcmp(gSamples[i].page, page) && gSamples[i].id == id) {
+            if (wcslen(text) > wcslen(gSamples[i].text)) { free(gSamples[i].text); gSamples[i].text = _wcsdup(text); }
+            kept = true;
+        }
+    if (!kept && gSampleCount < 256) gSamples[gSampleCount++] = { page, id, _wcsdup(text) };
+    Template &t = get();
+    DlgItem c[128];
+    int found = WalkItems(t, c, 128);
+    wchar_t face[64];
+    { Ctl tmp[128]; Walk(t, tmp, 128, face); }
+    int k = -1;
+    for (int i = 0; i < found && i < 128; ++i) if (c[i].id == (WORD)id) k = i;
+    CHECK(k >= 0, "%s: no control id %d", page, id);
+    if (k < 0) return;
+    DlgItem item = c[k];
+    item.text = text;
+    for (int dpi = 96; dpi <= 144; dpi += 24) {
+        int bx, by; BaseUnits(face, 9, dpi, &bx, &by);
+        Px px = PixelRect(item, bx, by, 0, dpi);
+        HDC dc = CreateCompatibleDC(0);
+        HFONT font = DialogFont(face, dpi);
+        HGDIOBJ old = SelectObject(dc, font);
+        CheckFit(page, item, px, dc, dpi);
+        SelectObject(dc, old); DeleteObject(font); DeleteDC(dc);
+    }
+}
+
+// The check sees what it is for: a page with a button on another, a control past the edge and a text too long.
+static Template &JumbledTemplate() {
+    static Template t;
+    t.Begin(L"Jumbled", 200, 100);
+    t.Item(BUTTON, BS_PUSHBUTTON, 10, 10, 120, 16, 1001, L"Time Warp: +3 years ($2,000)");
+    t.Item(BUTTON, BS_PUSHBUTTON, 10, 20, 120, 16, 1002, L"Revive Buried/Disappeared Villagers...");
+    t.Item(BUTTON, BS_PUSHBUTTON, 150, 80, 60, 16, IDOK, L"Close");
+    return t;
+}
+
+static void RuntimeTexts();
+
+static int Overlaps() {
+    int before = gFail;
+    printf("--- the check on a jumbled page (these failures are expected):\n");
+    CheckPage("Jumbled", JumbledTemplate());
+    int seen = gFail - before;
+    gFail = before;
+    // at each of the 3 DPIs the overlap and Close past the edge; at 120 and 144 DPI also the long text
+    CHECK(seen >= 6, "the check found %d problems on the jumbled page, not at least 6", seen);
+    printf("--- vf1fun.dll's pages:\n");
+    for (const Page &p : kPages) CheckPage(p.name, p.get());
+    RuntimeTexts();
+    printf("overlap: %d pages, %d control pairs, %d texts measured\n", (int)(sizeof kPages / sizeof kPages[0]),
+           gOverlapChecks, gFitChecks);
+    return gFail ? 1 : 0;
+}
+
+// the texts the pages' own code writes into their controls, at their longest (English; money as big as the game
+// keeps, a name as long as the game keeps one: 18 letters, at its widest)
+static void RuntimeTexts() {
+    const wchar_t *kName = L"WWWWWWWWWWWWWWWWWW";
+    wchar_t s[1000];
+    RuntimeFit("Upgrades Menu", UpgradesTemplate, ID_UP_COUNTERS,
+               L"Generation: 9999     Oldest Villager: 150     Achievements: 12/12");
+    RuntimeFit("Upgrades Menu", UpgradesTemplate, ID_UP_DICE, TR(L"Roll the Dice (free): a Popup Event now"));
+    RuntimeFit("Upgrades Menu", UpgradesTemplate, ID_UP_PICK, TR(L"Pick an Event (free)..."));
+    RuntimeFit("Upgrades Menu", UpgradesTemplate, ID_UP_CUSTOM, TR(L"Custom Events (free)..."));
+    RuntimeFit("Cheat Upgrades", CheatsTemplate, ID_MONEY_NOW,
+               L"Money now: $4294967296        Interest rate now: 100.0%");
+    RuntimeFit("Cheat Upgrades", CheatsTemplate, ID_FOOD_NOW, L"Food now: 2147483647");
+    RuntimeFit("Cheat Upgrades", CheatsTemplate, ID_PET_NOW, TR(L"Pets: needs the All Three Pets at Once patch"));
+    RuntimeFit("Flea Market", FleaMarketTemplate, ID_FM_MONEY, L"Money: $4294967296");
+    RuntimeFit("Store Cheats", StoreCheatsTemplate, ID_SC_STATUS, L"Store prices: original     Anti-spam: not installed");
+    RuntimeFit("Store Cheats", StoreCheatsTemplate, ID_SC_STATUS, L"Store prices: 100x     Anti-spam: not installed");
+    RuntimeFit("Time Controls", TimeTemplate, ID_TC_STATUS, L"Running. Speed: fast (2x).");
+    RuntimeFit("Time Controls", TimeTemplate, ID_TC_WARP, L"Time Warp: +3 years ($2000000)");
+    RuntimeFit("Time Controls", TimeTemplate, ID_TC_SKIP, L"Choose Time Skip Amount: 1-72 years ($2000000)");
+    swprintf(s, 1000, L"Family: %ls and %ls        Children: 28 of 28        Expecting", kName, kName);
+    RuntimeFit("Family", FamilyTemplate, ID_FA_STATUS, s);
+    RuntimeFit("Family", FamilyTemplate, ID_FA_STATUS, TR(L"Your family has been lost. You can adopt a new person."));
+    RuntimeFit("Services", ServicesTemplate, ID_SV_MONEY, L"Money: $4294967296     (Free and Guaranteed Cheats: all free)");
+    for (const auto &k : kServices) RuntimeFit("Services", ServicesTemplate, ID_SV_DESC, Tr(k.what));
+    for (const auto &k : kPurchases) RuntimeFit("Special Upgrades", PurchasesTemplate, ID_SU_DESC, Tr(k.what));
+    RuntimeFit("Revive a Family Member", ReviveTemplate, ID_RV_MONEY,
+               L"Money: $4294967296     Price: $0  (Free and Guaranteed Cheats: free)");
+    RuntimeFit("Revive a Family Member", ReviveTemplate, ID_RV_MONEY, L"Money: $4294967296     Price: $2500000");
+    RuntimeFit("Revive a Family Member", ReviveTemplate, ID_RV_INFO,
+               TR(L"Nobody of this family has died since Revive was turned on, and the Tools tab's Add Earlier Deaths "
+                  L"to Revive... found nobody who died before that."));
+    RuntimeFit("Revive a Family Member", ReviveTemplate, ID_RV_INFO,
+               TR(L"Some details of them are not known (they died before Revive was on): those start fresh."));
+    swprintf(s, 1000, L"%ls %ls", L"The picked event pops up as soon as the Upgrades menu is closed, if it can happen "
+             L"now. Price: $2000000. If it can't happen now, nothing happens and your money is given back.",
+             TR(L"An Email Event arrives on the computer: drop a family member on it to read it."));
+    RuntimeFit("Pick an Event", PickEventTemplate, ID_PE_NOTE, s);
+    RuntimeFit("Custom Events", CustomEventsTemplate, ID_CE_NOTE,
+               L"Your own events: from the patcher's Custom Events folder, and the ones written here in the game. The "
+               L"picked one pops up as soon as the Upgrades menu is closed. Price: $2000000. An event written here "
+               L"has one page (pages that branch are written in the Custom Events folder).");
+    RuntimeFit("Custom Events", CustomEventsTemplate, ID_CE_NOTE,
+               TR(L"No custom events yet. Click Write a New Event... to write one here, or write them in the patcher's "
+                  L"Custom Events folder (see the example file there), then click Enable/Disable Patches."));
+    for (int code = CE_MONEY; code <= CE_CLEAN_YARD; ++code)
+        RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(code));
+    gContentFilters |= kCeSickFilter;
+    RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_SICK));
+    gContentFilters &= ~kCeSickFilter;
+    RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_WEIGHT_NOTE, TR(L"The OK button has this one outcome."));
+    RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_WEIGHT_NOTE, TR(L"How likely it is, against the answer's other outcomes."));
+    RuntimeFit("Write an Event", CeWriterTemplate, ID_WE_HAPPENS_NOTE, TR(L"Each answer has its own outcomes."));
+    RuntimeFit("Choose Time Skip Amount", TimeSkipTemplate, ID_TS_NOTE,
+               L"The family moves forward one Time Warp at a time (up to 3 years each), and the game runs normally "
+               L"after each: birthdays, babies, leaving home and old age all happen as after a Time Warp. It costs "
+               L"$2000000 once, the Time Warp's price. Keep the game running (not paused) until it is done.");
+    RuntimeFit("Choose Time Skip Amount", TimeSkipTemplate, ID_TS_NOTE,
+               TR(L"The family moves forward one Time Warp at a time (up to 3 years each), and the game runs normally "
+                  L"after each: birthdays, babies, leaving home and old age all happen as after a Time Warp. It is "
+                  L"free: Free and Guaranteed Cheats is on. Keep the game running (not paused) until it is done."));
+    RuntimeFit("Villager Upgrades", DuTemplate, ID_DU_WHO, kName);
+    for (int row = 0; row < DU_ROWS; ++row) RuntimeFit("Villager Upgrades", DuTemplate, ID_DU_COST + row, L"$2,000,000");
+    RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_HEAD_NUM, L"Hairstyle 999");
+    RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_BODY_NUM, L"Outfit 999");
+    RuntimeFit("Change Appearance", DuPickTemplate, du_pick::ID_PRICE, L"OK charges $2,000,000. Cancel changes nothing.");
+    RuntimeFit("Patcher Achievements", AchievementsTemplate, ID_PA_LIST + 1, L"12 of 12 unlocked");
+    RuntimeFit("Villager Cheats", VillagerCheatsTemplate, ID_VC_SEXNOW, L"Sex: Female");
+    RuntimeFit("Story / Cheat Upgrades", StoryTemplate, ID_ST_PICK, TR(L"Pick an Event (free)..."));
+    RuntimeFit("Story / Cheat Upgrades", StoryTemplate, ID_ST_DICE, TR(L"Roll the Dice (free)..."));
+    static const wchar_t *kOwnedGameNames[] = {       // the game's own names of store items 66-80 and 47
+        L"Flat Screen TV", L"Collection of Paintings", L"Air Purifier", L"A Box of Tools and Parts",
+        L"Sheets and Pillows", L"Fish Tank", L"Bathroom Upgrade", L"Treadmill", L"Radio and MP3 Player",
+        L"Pinball Machine", L"Patio Furniture", L"Swimming Pool", L"Hammock", L"Outdoor Barbecue Grill", L"Birdhouse",
+        L"Anti-spam Software" };
+    for (int i = 0; i < kOwnedCount; ++i)
+        RuntimeFit("Owned Upgrades", OwnedUpgradesTemplate, ID_OU_FIRST + i,
+                   kOwnedRows[i].kind == OU_SPECIAL ? Tr(kOwnedRows[i].name) : kOwnedGameNames[i]);
+}
+
+// Every page, made by the dialog manager and drawn by Windows (PrintWindow), saved as a 32-bit BMP: at 96 DPI as
+// Windows made it; at 120 and 144 DPI with every control moved to the rectangle the dialog manager gives it at that
+// DPI and the dialog font made at that DPI (the window's caption stays this machine's own).
+static void SaveBmp(const char *path, HDC dc, HBITMAP bm, int w, int h) {
+    BITMAPINFO bi = {};
+    bi.bmiHeader.biSize = sizeof bi.bmiHeader; bi.bmiHeader.biWidth = w; bi.bmiHeader.biHeight = -h;
+    bi.bmiHeader.biPlanes = 1; bi.bmiHeader.biBitCount = 32;
+    DWORD size = (DWORD)w * h * 4;
+    void *bits = malloc(size);
+    GetDIBits(dc, bm, 0, h, bits, &bi, DIB_RGB_COLORS);
+    BITMAPFILEHEADER fh = {};
+    fh.bfType = 0x4D42; fh.bfOffBits = sizeof fh + sizeof bi.bmiHeader; fh.bfSize = fh.bfOffBits + size;
+    FILE *f = 0; fopen_s(&f, path, "wb");
+    if (f) { fwrite(&fh, sizeof fh, 1, f); fwrite(&bi.bmiHeader, sizeof bi.bmiHeader, 1, f); fwrite(bits, 1, size, f); fclose(f); }
+    free(bits);
+}
+
+static int Shots(const char *folder) {
+    HWND owner = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE, L"STATIC", L"", WS_POPUP, -20000, -20000, 10, 10,
+                                 0, 0, 0, 0);
+    ShowWindow(owner, SW_SHOWNOACTIVATE);
+    RuntimeTexts();
+    int saved = 0;
+    for (const Page &p : kPages) {
+        Template &t = p.get();
+        DLGTEMPLATE *d = t.Get();
+        DlgItem c[128];
+        int found = WalkItems(t, c, 128);
+        if (found > 128) found = 128;
+        wchar_t face[64];
+        { Ctl tmp[128]; Walk(t, tmp, 128, face); }
+        for (int dpi = 96; dpi <= 144; dpi += 24) {
+            HWND dlg = CreateDialogIndirectParamW(GetModuleHandleW(0), d, owner, Stand, 0);
+            if (!dlg) continue;
+            for (int k = 0; k < gSampleCount; ++k)          // the page's own run-time texts, at their longest
+                if (!strcmp(gSamples[k].page, p.name)) SetDlgItemTextW(dlg, gSamples[k].id, gSamples[k].text);
+            HFONT font = 0;
+            if (dpi != 96) {
+                int bx, by; BaseUnits(face, 9, dpi, &bx, &by);
+                font = DialogFont(face, dpi);
+                for (int i = 0; i < found; ++i) {
+                    HWND w = GetDlgItem(dlg, c[i].id);
+                    if (!w || c[i].id == 0xFFFF) continue;
+                    Px r = PixelRect(c[i], bx, by, 0, dpi);
+                    SetWindowPos(w, 0, r.l, r.t, r.r - r.l, r.b - r.t, SWP_NOZORDER | SWP_NOACTIVATE);
+                    SendMessageW(w, WM_SETFONT, (WPARAM)font, FALSE);
+                }
+                // the controls with no id (-1: labels, group boxes), in template order
+                HWND w = GetWindow(dlg, GW_CHILD);
+                for (int i = 0; i < found && w; ++i, w = GetWindow(w, GW_HWNDNEXT)) {
+                    if (c[i].id != 0xFFFF) continue;
+                    Px r = PixelRect(c[i], bx, by, 0, dpi);
+                    SetWindowPos(w, 0, r.l, r.t, r.r - r.l, r.b - r.t, SWP_NOZORDER | SWP_NOACTIVATE);
+                    SendMessageW(w, WM_SETFONT, (WPARAM)font, FALSE);
+                }
+                RECT frame = { 0, 0, MulDiv(d->cx, bx, 4), MulDiv(d->cy, by, 8) };
+                AdjustWindowRectEx(&frame, GetWindowLongW(dlg, GWL_STYLE), FALSE, GetWindowLongW(dlg, GWL_EXSTYLE));
+                SetWindowPos(dlg, 0, 0, 0, frame.right - frame.left, frame.bottom - frame.top,
+                             SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+            SetWindowPos(dlg, 0, -20000, -20000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_SHOWWINDOW);
+            RedrawWindow(dlg, 0, 0, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN | RDW_UPDATENOW);
+            RECT wr; GetWindowRect(dlg, &wr);
+            int W = wr.right - wr.left, H = wr.bottom - wr.top;
+            HDC sdc = GetDC(0), mdc = CreateCompatibleDC(sdc);
+            HBITMAP bm = CreateCompatibleBitmap(sdc, W, H);
+            HGDIOBJ old = SelectObject(mdc, bm);
+            PrintWindow(dlg, mdc, 2 /* PW_RENDERFULLCONTENT */);
+            SelectObject(mdc, old);
+            char path[MAX_PATH];
+            char name[128]; int k = 0;
+            for (const char *s = p.name; *s && k < 120; ++s) name[k++] = (*s == '/' || *s == ' ') ? '_' : *s;
+            name[k] = 0;
+            sprintf_s(path, "%s\\%s_%d.bmp", folder, name, dpi * 100 / 96);
+            SaveBmp(path, mdc, bm, W, H);
+            ++saved;
+            DeleteObject(bm); DeleteDC(mdc); ReleaseDC(0, sdc);
+            DestroyWindow(dlg);
+            if (font) DeleteObject(font);
+        }
+    }
+    DestroyWindow(owner);
+    printf("shots: %d\n", saved);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "";
+    if (!strcmp(mode, "overlap")) return Overlaps();
+    if (!strcmp(mode, "shots") && argc > 2) return Shots(argv[2]);
     if (!strcmp(mode, "writer") && argc > 2) {
         _setmode(_fileno(stdout), _O_BINARY);
         return Writer(argv[2]);
@@ -725,6 +1117,17 @@ def run_case(exe, mode):
 def test_every_page_shows_every_control_inside_it_at_100_125_and_150_percent(harness_exe):
     out = run_case(harness_exe, "layout")
     assert "Family: 33 controls" in out and "Revive a Family Member: 5 controls" in out
+    for page in ("Choose Time Skip Amount", "Villager Upgrades", "Change Appearance", "Time Controls"):
+        assert f"{page}: " in out, page
+
+
+@SKIP_WITHOUT_TOOLCHAIN
+def test_no_control_overlaps_another_and_every_text_fits_at_100_125_and_150_percent(harness_exe):
+    """The owner (2026-12-08): "Make sure the buttons arent jumbled!!" On every page vf1fun.dll shows, at 96, 120 and
+    144 DPI: no two controls share a pixel (a control inside a group box that holds all of it excepted), no control
+    is cut off by the window's edge, and every text the template gives a control fits it in the dialog's own font."""
+    out = run_case(harness_exe, "overlap")
+    assert "overlap: 23 pages" in out, out
 
 
 def _has_segoe_ui_historic():

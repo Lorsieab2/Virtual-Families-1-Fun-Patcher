@@ -1151,7 +1151,8 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
 static Template &UpgradesTemplate() {
     static Template t;
     t.Begin(TR_N(L"Upgrades Menu"), 220, 392);
-    t.Item(STATIC, SS_LEFT, 10, 8, 200, 12, ID_UP_COUNTERS, L"");
+    // two lines tall: at 125% and 150% the counters wrap to a second line (the font grows faster than the page)
+    t.Item(STATIC, SS_LEFT, 10, 6, 200, 16, ID_UP_COUNTERS, L"");
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 24, 200, 18, ID_UP_CHEATS, TR_N(L"Cheat Upgrades: money, food, interest..."));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 46, 200, 18, ID_UP_VILLAGERS, TR_N(L"Villager Cheats: health, cures..."));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 68, 200, 18, ID_UP_STORE, TR_N(L"Store, Achievement and Collection Cheats..."));

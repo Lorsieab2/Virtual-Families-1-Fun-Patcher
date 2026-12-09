@@ -201,16 +201,21 @@ class TranslationsWindow:
         ttk.Combobox(group, textvariable=self.new_language, values=names, state="readonly", width=28).pack(side="left")
         ttk.Button(group, text="Make a translation...", command=self.make).pack(side="left", padx=(8, 0))
 
-        group = ttk.LabelFrame(frame, text="Translations in the patcher", padding=10)
-        group.pack(fill="both", expand=True, pady=(10, 0))
+        # The list is the part that gives way when the window is short: it is packed last, and what sits under it
+        # (and under its box: Share and Close) is packed first from the bottom up. Packed in reading order, the
+        # buttons under the list were squeezed to slivers instead.
+        list_group = group = ttk.LabelFrame(frame, text="Translations in the patcher", padding=10)
         # Several at once: click, Ctrl+click, Shift+click (Tk's "extended" mode), Ctrl+A and Select All.
         # Selecting here never changes the game's language; that is only the box above.
         self.listbox = tk.Listbox(group, height=7, activestyle="none", selectmode="extended", exportselection=False)
-        self.listbox.pack(fill="both", expand=True)
         self.listbox.bind("<Double-Button-1>", lambda _e: self.edit())
         for sequence in ("<Control-a>", "<Control-A>", "<<SelectAll>>"):
             self.listbox.bind(sequence, self._select_all_key)
             win.bind(sequence, self._select_all_key)
+        under_list = ttk.Frame(group)
+        under_list.pack(side="bottom", fill="x")
+        self.listbox.pack(fill="both", expand=True)
+        group = under_list
         ttk.Label(group, text="Click to select; Ctrl+click or Shift+click to select more; Ctrl+A or Select All for "
                               "everything. The language the game uses is chosen above, under \"Language in the game\".",
                   wraplength=700, foreground="#666666").pack(anchor="w", pady=(4, 0))
@@ -229,8 +234,10 @@ class TranslationsWindow:
         self.drop_hint = tk.StringVar(master=win, value="")
         ttk.Label(group, textvariable=self.drop_hint, foreground="#666666").pack(anchor="w", pady=(4, 0))
 
+        close = ttk.Button(frame, text="Close", command=self.close)
+        close.pack(side="bottom", anchor="e", pady=(10, 0))
         group = ttk.LabelFrame(frame, text="Share", padding=10)
-        group.pack(fill="x", pady=(10, 0))
+        group.pack(side="bottom", fill="x", pady=(10, 0))
         ttk.Label(group, text=tr.SHARE_INVITE, wraplength=700).pack(anchor="w")
         ttk.Label(group, text=tr.SHARE_HOW, wraplength=700).pack(anchor="w", pady=(2, 6))
         share_row = ttk.Frame(group)
@@ -238,7 +245,7 @@ class TranslationsWindow:
         ttk.Button(share_row, text="Share on GitHub...", command=self.share).pack(side="left")
         ttk.Button(share_row, text="?", width=2, command=self.show_guide).pack(side="left", padx=(4, 0))
 
-        ttk.Button(frame, text="Close", command=self.close).pack(anchor="e", pady=(10, 0))
+        list_group.pack(fill="both", expand=True, pady=(10, 0))
         win.protocol("WM_DELETE_WINDOW", self.close)
         win.bind("<Escape>", lambda _e: self.close())
 

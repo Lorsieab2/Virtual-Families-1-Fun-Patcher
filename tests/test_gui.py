@@ -111,7 +111,7 @@ def test_window_has_the_vf2_sections_and_buttons(app):
                      "Dry Run (Validate Only)", "Enable/Disable Patches", "Restore Backup", "Check for updates",
                      gui.PROJECT_CREATOR_MESSAGE, gui.SAVE_COMPATIBILITY_NOTE, gui.AI_DISCLOSURE]:
         assert any(expected == t or expected in str(t) for t in text), expected
-    root_frame = app.root.winfo_children()[0]
+    root_frame = app.sections.master                        # the page (in a canvas that scrolls it on a short screen)
     assert [w.cget("text") for w in root_frame.winfo_children() if w.winfo_class() == "TLabelframe"] == ["Run Log"]
     tabs = [app.sections.tab(tab, "text") for tab in app.sections.tabs()]
     assert tabs == ["Patches", "Tools"], "the patch selection has its own tab, the tools another"
