@@ -26,7 +26,8 @@ patcher's "Virtual Villagers Fun Patcher Files"), holding the rest, which the tw
   vf1_member_info.py, vf1_relationships.py, vf1_line_colours.py, vf1_tree_editor_tools.py, vf1_gdiplus.py, and its backgrounds
   and logos in tree_pictures/), the Game Text tool and Render Unicode with In-Game Fonts' shared text rule
   (vf1_text.py, vf1_names.py -- the whole names of the one name limit --, vf1_game_fonts.py, vf1_glyph_gdi.py, vf1_glyph_maker.py, vf1_game_text.py, vf1_unicode_font.py,
-  vf1_emoji.py and vf1_glyph_color.py -- colour emoji --, and payload/UnicodeText), stub.json, payload/vf1fun.dll
+  vf1_emoji.py and vf1_glyph_color.py -- colour emoji --, and payload/UnicodeText), stub.json, payload/vf1fun.dll,
+  patcher_icon.ico and patcher_icon.png (Virtual Families 1's own icon, from patcher/assets/)
 
 manifest.json gets the version and the SHA-256 and size of every payload
 file, which the patcher checks before it installs them. No game files.
@@ -139,6 +140,8 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
             files.setdefault(f"translations/vf1/{path.name}", path.read_bytes())
     for path in sorted(vf1_patcher.TREE_PICTURES.glob("*.png")):   # the Family Tree Maker's own pictures
         files[f"tree_pictures/{path.name}"] = path.read_bytes()
+    for name in vf1_patcher.PATCHER_ICON_FILES:   # Virtual Families 1's own icon, on the patcher's windows
+        files[name] = (vf1_patcher.PATCHER_ICON_FOLDER / name).read_bytes()
     for rel, path in payload.items():
         files[f"payload/{rel}"] = path.read_bytes()
     # the Game Text tool's styles and glyph boxes for the font sheets the game never draws (the four game fonts'
