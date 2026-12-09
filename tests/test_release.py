@@ -97,7 +97,7 @@ def test_bundle_layout_matches_the_vf2_release(bundle):
     assert {"vf1_patcher.py", "vf1_patcher_gui.py", "vf1_picture_maker.py", "vf1_game_art.py", "vf1_jpeg.py",
             "vf1_small_formats.py", "vf1_art_fonts.py", "vf1_art_sheets.py", "vf1_game_text.py"} <= set(modules)
     assert sorted(n.removeprefix(TOP + "/") for n in names) == sorted(set(PLAYER_FILES + [f"{FILES}/{n}" for n in [
-        "manifest.json", "how_to_use.json", "stub.json", *modules,
+        "manifest.json", "how_to_use.json", "stub.json", *modules, "patcher_icon.ico", "patcher_icon.png",
         "vf1_translation_limits.json", "vf1_patch_strings.json",
         "payload/vf1fun.dll", "payload/SkinMasks/masks.json"] + [f"payload/UnicodeText/{p.name}" for p in (ROOT / "patcher" / "payload" / "UnicodeText").glob("*.txt")
                                  if p.stem not in ("SegoeUiBold18", "SegoeUiBold17", "SegoeUiBold24", "SegoeUi33")] + [f"tree_pictures/{p.name}" for p in (ROOT / "patcher" / "tree_pictures").glob("*.png")] + [f"payload/{row['source']}" for setting in json.loads(
@@ -168,6 +168,16 @@ def test_the_tree_pictures_ship_byte_for_byte(bundle):
     for name in shipped:
         assert (folder / "tree_pictures" / name).read_bytes() == (ROOT / "patcher" / "tree_pictures" / name).read_bytes()
         assert f"  {name}\r\n" in log or f"  {name}\n" in log
+
+
+def test_the_games_own_icon_ships_beside_the_scripts(bundle):
+    """Virtual Families 1's own icon (tests/test_own_game_icon.py) ships unchanged where the patcher's window and the
+    close check look first (beside the scripts), and the Transparency Log names it."""
+    folder, _names = bundle
+    for name in vp.PATCHER_ICON_FILES:
+        assert (folder / name).read_bytes() == (ROOT / "patcher" / "assets" / name).read_bytes()
+    log = (folder.parent / "Transparency Log.txt").read_text(encoding="utf-8")
+    assert f"- {FILES}\\patcher_icon.ico and patcher_icon.png: Virtual Families 1's own icon" in log
 
 
 def test_test_translations_never_ship(bundle, tmp_path):
