@@ -221,13 +221,36 @@ Who is being drawn:
 |---|---|---|
 | The house, the menu's family | DrawVillager 0x48B4D0, entry | the slot argument |
 | The held babies | the carried-items draw 0x48A100, its two calls 0x48B7DE / 0x48B9F9 | each bundle its own reserved baby slot's tone (bundle k: slot k), only on carrying.png cell 3 |
-| Details, Adoption, proposal | the portrait 0x486B60, entry | `this` |
-| Random Event picture | 0x486D20, entry | `this` |
+| Details, Adoption, proposal | the portrait 0x486B60, entry | `this` (one no longer in the house: see below) |
+| Random Event picture, the patcher's own popups, the scene's selected person | 0x486D20, entry | `this` (the same) |
+| The Clothing and Hairstyles page (vf1fun) | `VF1Skin_TonePicture` on each option's row | the picked family member |
 | Family Tree | the tree scene's three calls 0x439CC6 / 0x439E01 (DrawParent, the record in edi) and 0x439FA0 (DrawChild, record + k * 0xD8 in ebp) | the tree entry: its villager slot while the name and sex are theirs, else the person who holds that tree place |
 
 The plain blit 0x404BC0 (the unscaled grid draws 0x4088B0 / 0x408920) is not reached by any of these: no direct call
 path leads there (a call-graph walk from the five functions), and every emulated draw records that it is never entered.
 theAlignVillagerScene also draws people but is a developer tool the game never opens (game state 5 is never set).
+
+The portrait and the event picture draw a person by their record, and the record need not be in the house: the
+adoption and proposal scenes hide the candidate (present 0), and a picture can name someone who has died or moved out.
+Such a person is drawn in the tone kept for them: still bound to the slot they had, else the one kept person of their
+sex, name, head and body; nobody fits, or more than one, the game's own skin. Drawing never gives anyone a tone.
+
+Every picture of a person, site by site (the owner, 2026-12-09: babies, villagers in events, marriage proposals, the
+parents on a child's details; `tests/test_skin_tone_every_site.py`, which also holds every direct call of a
+people-drawing primitive to a hooked entry, the tree's helper, AlignVillager or the world's object draw):
+
+| Site | How it is toned |
+|---|---|
+| The house: grown-ups, children, babies on the floor, the menu's family | DrawVillager |
+| Babies held or carried (one, twins, triplets; mother or father) | the carried-items draw, each bundle its own baby |
+| Details screen, Adoption candidates, the marriage proposal's suitor | the portrait |
+| Island events' pictures, the patcher's own event popups (`ingame_popup.inc`), the selected person in the scene | the event picture |
+| Family Tree: parents, children, the dead, Revive's late spouse | the tree's three calls |
+| A child's parents and family | the stock Details screen pictures only the person; their parents and children are pictured in the Family Tree (above), Member Info and the Family Tree Maker |
+| Clothing and Hairstyles page | `VF1Skin_TonePicture` per option row, the picked member's tone |
+| Change Appearance preview (Details Upgrades) | `VF1Skin_TonePicture` |
+| Family Tree Maker, Member Info, Picture Studio (the patcher) | `vf1_people_pictures.toned_row` / `toned_sheets` |
+| The store's clothes, the furniture | not a person: the game's own |
 
 ## The masks
 
@@ -306,7 +329,8 @@ Giving is not logged.
 3. The kept-row limit's freeing (96 MB): designed to free only between blits; not reached in the tests.
 4. Two Family Tree people with the same name and sex in neighbouring generations who are NOT the same person and have
    the same head and body could share a tone (the heir rule).
-5. The Clothing and Hairstyles page's previews still show the game's own skin: a later step. The Family Tree Maker
+5. The Clothing and Hairstyles page shows each option in the picked member's tone (proven in a harness on stand-in
+   sheets; the real page by eye in the live game). The Family Tree Maker
    draws each portrait in the person's kept tone (the Virtual Villagers patcher's "Family Tree portraits show the
    person's skin tone"): the tone is read from the file the game uses (`choose_file`), each person found as the DLL
    finds them (`vf1_genealogy.read_skin_tones`: SlotPerson for the living, TreePerson's place rule for everyone else),
