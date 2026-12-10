@@ -100,6 +100,8 @@ static int g_installed;
 static HWND g_hwnd;
 static volatile LONG g_active;  /* 1 while our device draws the game's picture */
 static int g_frame_ready;       /* a picture was uploaded since the device was made */
+static int g_same;              /* SPEED 2: this frame's picture is the one already on screen */
+static int g_presented;         /* SPEED 2: our device presented at least once since it was made, at this size */
 static unsigned char g_dropped[8];   /* a press on a bar was dropped: drop its release too (per button) */
 
 /* ---- checks ----------------------------------------------------------------------------------------------------- */
@@ -317,12 +319,17 @@ static int sp_draw(void) {
     }
     if (sp_dev == NULL || (int)sp_pp.BackBufferWidth != cw || (int)sp_pp.BackBufferHeight != ch) {
         g_frame_ready = 0;   /* a new device (a new window size): the next frame's picture is uploaded into it */
+        g_presented = 0;
+        g_same = 0;
     }
     if (!sp_ready(g_hwnd, cw, ch)) {
         return 0;
     }
     if (!g_frame_ready) {
         return 1;   /* the next frame's picture is not uploaded yet */
+    }
+    if (g_same && g_presented) {
+        return 1;   /* SPEED 2: the picture on screen is this frame's already */
     }
     if (!sp_render(cw, ch, &stages, &q)) {
         return 0;
@@ -340,17 +347,176 @@ static int sp_draw(void) {
     if (hr == D3DERR_DEVICELOST || hr == D3DERR_DEVICEHUNG || hr == D3DERR_DEVICEREMOVED || hr == D3DERR_OUTOFVIDEOMEMORY) {
         return 0;
     }
+    g_presented = 1;
     sp_timing();
     return 1;
 }
 
 /* ---- the game's imports ------------------------------------------------------------------------------------------- */
 
-static int __cdecl sp_update_texture(void *texture, const void *rect, const void *pixels, int pitch) {
-    int result = g_update_texture(texture, rect, pixels, pitch);   /* SDL keeps a current picture, always */
-    if (g_active && sp_frame != NULL && rect == NULL && pixels != NULL && sp_upload(pixels, pitch)) {
-        g_frame_ready = 1;
+#ifdef VF1_PROBE
+/* SPEED PROBE (scratch build only, never shipped): per-frame times and per-image-load times into a CSV given by the
+   VF1_PROBE_OUT environment variable, written at exit.  VF1_PROBE_MODE=off keeps the hooks but lets SDL draw. */
+#define PR_MAX 200000
+typedef struct { double t, a, b; int kind; char name[52]; } pr_rec;   /* kind 0 frame, 1 image load */
+static pr_rec *pr_buf;
+static volatile LONG pr_n;
+static double pr_freq, pr_last_present, pr_upload_ms;
+static double pr_now(void) { LARGE_INTEGER c; QueryPerformanceCounter(&c); return (double)c.QuadPart * 1000.0 / pr_freq; }
+static void pr_add(int kind, double t, double a, double b, const char *name) {
+    LONG i;
+    if (pr_buf == NULL) return;
+    i = InterlockedIncrement(&pr_n) - 1;
+    if (i >= PR_MAX) return;
+    pr_buf[i].kind = kind; pr_buf[i].t = t; pr_buf[i].a = a; pr_buf[i].b = b;
+    pr_buf[i].name[0] = 0;
+    if (name != NULL) lstrcpynA(pr_buf[i].name, name, sizeof pr_buf[i].name);
+}
+typedef void *(__cdecl *pr_img_load_fn)(const char *);
+typedef void *(__cdecl *pr_img_typed_fn)(void *, int, const char *);
+static pr_img_load_fn pr_img_load;
+static pr_img_typed_fn pr_img_typed;
+typedef void(__cdecl *pr_delay_fn)(unsigned);
+static pr_delay_fn pr_delay;
+static double pr_delay_ms;
+static void __cdecl pr_delay_hook(unsigned ms) { double t0 = pr_now(); pr_delay(ms); pr_delay_ms += pr_now() - t0; }
+static void *__cdecl pr_img_load_hook(const char *file) {
+    double t0 = pr_now();
+    void *s = pr_img_load(file);
+    double t1 = pr_now();
+    const char *base = file;
+    const char *c;
+    for (c = file; c != NULL && *c; ++c) if (*c == '\\' || *c == '/') base = c + 1;
+    pr_add(1, t0, t1 - t0, 0, base);
+    return s;
+}
+static void *__cdecl pr_img_typed_hook(void *rw, int freesrc, const char *type) {
+    double t0 = pr_now();
+    void *s = pr_img_typed(rw, freesrc, type);
+    pr_add(2, t0, pr_now() - t0, 0, type);
+    return s;
+}
+static void **pr_import(HMODULE module, const char *dll, const char *name) {
+    const unsigned char *base = (const unsigned char *)module;
+    const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)(base + ((const IMAGE_DOS_HEADER *)base)->e_lfanew);
+    const IMAGE_DATA_DIRECTORY *dir = &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    const IMAGE_IMPORT_DESCRIPTOR *d;
+    for (d = (const IMAGE_IMPORT_DESCRIPTOR *)(base + dir->VirtualAddress); d->Name != 0; ++d) {
+        const IMAGE_THUNK_DATA *names;
+        IMAGE_THUNK_DATA *slots;
+        if (lstrcmpiA((const char *)(base + d->Name), dll) != 0 || d->OriginalFirstThunk == 0) continue;
+        names = (const IMAGE_THUNK_DATA *)(base + d->OriginalFirstThunk);
+        slots = (IMAGE_THUNK_DATA *)(base + d->FirstThunk);
+        for (; names->u1.AddressOfData != 0; ++names, ++slots) {
+            if (!IMAGE_SNAP_BY_ORDINAL(names->u1.Ordinal) &&
+                lstrcmpA((const char *)((const IMAGE_IMPORT_BY_NAME *)(base + names->u1.AddressOfData))->Name, name) == 0)
+                return (void **)&slots->u1.Function;
+        }
     }
+    return NULL;
+}
+static void pr_start(void) {
+    LARGE_INTEGER f;
+    void **slot;
+    QueryPerformanceFrequency(&f);
+    pr_freq = (double)f.QuadPart;
+    pr_buf = (pr_rec *)VirtualAlloc(NULL, sizeof(pr_rec) * PR_MAX, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    slot = pr_import(GetModuleHandleW(NULL), "SDL2_image.dll", "IMG_Load");
+    if (slot != NULL) { pr_img_load = (pr_img_load_fn)*slot; sp_set(slot, (void *)pr_img_load_hook); }
+    slot = pr_import(GetModuleHandleW(NULL), "SDL2.dll", "SDL_Delay");
+    if (slot != NULL) { pr_delay = (pr_delay_fn)*slot; sp_set(slot, (void *)pr_delay_hook); }
+    slot = pr_import(GetModuleHandleW(NULL), "SDL2_image.dll", "IMG_LoadTyped_RW");
+    if (slot != NULL) { pr_img_typed = (pr_img_typed_fn)*slot; sp_set(slot, (void *)pr_img_typed_hook); }
+}
+static void pr_write(void) {
+    char path[MAX_PATH], line[160];
+    HANDLE h;
+    LONG i, n = pr_n < PR_MAX ? pr_n : PR_MAX;
+    DWORD w;
+    if (pr_buf == NULL || GetEnvironmentVariableA("VF1_PROBE_OUT", path, MAX_PATH) == 0) return;
+    h = CreateFileA(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return;
+    WriteFile(h, "kind,t_ms,a_ms,b_ms,name\r\n", 26, &w, NULL);
+    for (i = 0; i < n; ++i) {
+        int len = wsprintfA(line, "%d,%d.%03d,%d.%03d,%d.%03d,%s\r\n", pr_buf[i].kind,
+                            (int)pr_buf[i].t, (int)((pr_buf[i].t - (int)pr_buf[i].t) * 1000),
+                            (int)pr_buf[i].a, (int)((pr_buf[i].a - (int)pr_buf[i].a) * 1000),
+                            (int)pr_buf[i].b, (int)((pr_buf[i].b - (int)pr_buf[i].b) * 1000), pr_buf[i].name);
+        WriteFile(h, line, (DWORD)len, &w, NULL);
+    }
+    CloseHandle(h);
+}
+#endif
+
+/* SPEED (prototype, 2026-12-10).  Two savings while our device draws:
+   1. SDL's own SDL_UpdateTexture is skipped.  It copied the 800x600 picture into SDL's Direct3D texture every frame
+      only so SDL could take over if our device failed (measured: about 5 ms of the game's thread a frame).  Now the
+      last picture is remembered and handed to SDL only when that happens (sp_hand_back).
+   2. A frame identical to the one on screen is not drawn or presented again (g_same): popups, menus and paused
+      screens are mostly still pictures.  The window keeps the last presented picture; a new window size, a new
+      device or any change draws at once.
+   g_fast is always 1 in a release build; the probe build reads VF1_PROBE_FAST to compare. */
+static int g_fast = 1;
+static void *g_last_texture;
+static const void *g_last_pixels;
+static int g_last_pitch;
+static unsigned char *g_shown;    /* a copy of the picture last presented (800x600x4), for the identical-frame skip */
+
+static int sp_same_as_shown(const void *pixels, int pitch) {
+    int y;
+    if (g_shown == NULL) {
+        g_shown = (unsigned char *)HeapAlloc(GetProcessHeap(), 0, (SIZE_T)SP_FRAME_W * SP_FRAME_H * 4);
+        if (g_shown == NULL) return 0;
+        for (y = 0; y < SP_FRAME_H; ++y)
+            memcpy(g_shown + (size_t)y * SP_FRAME_W * 4, (const unsigned char *)pixels + (size_t)y * pitch, SP_FRAME_W * 4);
+        return 0;
+    }
+    for (y = 0; y < SP_FRAME_H; ++y) {
+        const unsigned char *row = (const unsigned char *)pixels + (size_t)y * pitch;
+        unsigned char *kept = g_shown + (size_t)y * SP_FRAME_W * 4;
+        if (memcmp(kept, row, SP_FRAME_W * 4) != 0) {
+            for (; y < SP_FRAME_H; ++y)   /* from the first changed row on: keep the new picture */
+                memcpy(g_shown + (size_t)y * SP_FRAME_W * 4, (const unsigned char *)pixels + (size_t)y * pitch,
+                       SP_FRAME_W * 4);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Our device stopped: SDL gets the last picture before it draws. */
+static void sp_hand_back(void) {
+    if (g_fast && g_last_texture != NULL && g_last_pixels != NULL) {
+        g_update_texture(g_last_texture, NULL, g_last_pixels, g_last_pitch);
+    }
+}
+
+static int __cdecl sp_update_texture(void *texture, const void *rect, const void *pixels, int pitch) {
+    int result = 0;
+#ifdef VF1_PROBE
+    double t0 = pr_now();
+#endif
+    g_same = 0;
+    if (g_fast && g_active && sp_frame != NULL && rect == NULL && pixels != NULL) {
+        g_last_texture = texture;   /* SDL's copy is skipped while we draw (SPEED 1) */
+        g_last_pixels = pixels;
+        g_last_pitch = pitch;
+        if (sp_same_as_shown(pixels, pitch) && g_frame_ready && g_presented) {
+            g_same = 1;             /* nothing new to draw (SPEED 2) */
+        } else if (sp_upload(pixels, pitch)) {
+            g_frame_ready = 1;
+        } else {
+            result = g_update_texture(texture, rect, pixels, pitch);
+        }
+    } else {
+        result = g_update_texture(texture, rect, pixels, pitch);   /* SDL keeps a current picture */
+        if (g_active && sp_frame != NULL && rect == NULL && pixels != NULL && sp_upload(pixels, pitch)) {
+            g_frame_ready = 1;
+        }
+    }
+#ifdef VF1_PROBE
+    pr_upload_ms = pr_now() - t0;
+#endif
     return result;
 }
 
@@ -362,7 +528,23 @@ static int __cdecl sp_render_copy(void *renderer, void *texture, const void *fro
     return g_active ? 0 : g_render_copy(renderer, texture, from, to);
 }
 
+#ifdef VF1_PROBE
+static void sp_render_present_real(void *renderer);
+/* a = gap since the previous present (the whole frame), b = this present's own time (filter draw + Present, or
+   SDL's present); the upload time (microseconds) in the name column */
 static void __cdecl sp_render_present(void *renderer) {
+    double t0 = pr_now(), gap = pr_last_present > 0 ? t0 - pr_last_present : 0;
+    char up[24];
+    sp_render_present_real(renderer);
+    pr_last_present = pr_now();
+    wsprintfA(up, "%d/%d", (int)(pr_upload_ms * 1000), (int)(pr_delay_ms * 1000));
+    pr_delay_ms = 0;
+    pr_add(0, t0, gap, pr_last_present - t0, up);
+}
+static void sp_render_present_real(void *renderer) {
+#else
+static void __cdecl sp_render_present(void *renderer) {
+#endif
     if (g_active) {
         int ok = 0;
         __try {
@@ -373,7 +555,8 @@ static void __cdecl sp_render_present(void *renderer) {
         if (ok) {
             return;
         }
-        sp_stop();   /* from now on SDL draws; this frame's picture is SDL's next one */
+        sp_stop();   /* from now on SDL draws */
+        sp_hand_back();   /* with this frame's picture (SPEED 1 skipped SDL's copy) */
     }
     g_render_present(renderer);
 }
@@ -506,6 +689,17 @@ __declspec(dllexport) int __cdecl VF1SharpPicture_Startup(void) {
     sp_set(frame_slots[1], (void *)sp_render_clear);
     sp_set(frame_slots[2], (void *)sp_render_copy);
     sp_set(frame_slots[3], (void *)sp_render_present);
+#ifdef VF1_PROBE
+    pr_start();
+    {
+        char mode[16];
+        g_fast = !(GetEnvironmentVariableA("VF1_PROBE_FAST", mode, sizeof mode) && mode[0] == '0');
+        if (GetEnvironmentVariableA("VF1_PROBE_MODE", mode, sizeof mode) && lstrcmpiA(mode, "off") == 0) {
+            g_installed = 1;
+            return 1;   /* hooks in, filter off: SDL draws */
+        }
+    }
+#endif
     InterlockedExchange(&g_active, 1);
     g_installed = 1;
     return 1;
@@ -517,5 +711,8 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {
         g_self = instance;
         DisableThreadLibraryCalls(instance);
     }
+#ifdef VF1_PROBE
+    if (reason == DLL_PROCESS_DETACH) pr_write();
+#endif
     return TRUE;
 }

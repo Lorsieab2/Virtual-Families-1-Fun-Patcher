@@ -64,6 +64,12 @@ static IDirect3DDevice9Ex *sp_dev;
 static D3DPRESENT_PARAMETERS sp_pp;
 static IDirect3DVertexShader9 *sp_vs;
 static IDirect3DPixelShader9 *sp_step1, *sp_step2, *sp_rows, *sp_columns, *sp_pixel_sharp;
+/* SPEED (prototype 2026-12-10): the game's picture goes into a ring of SP_FRAME_RING dynamic textures in turn, so the
+   copy does not wait for the GPU still reading the previous frame's (measured: the copy took ~5 ms a frame with one
+   texture).  sp_frame is the one holding the newest picture (not owned: the ring is released). */
+#define SP_FRAME_RING 3
+static IDirect3DTexture9 *sp_frames[SP_FRAME_RING];
+static int sp_frame_at;
 static IDirect3DTexture9 *sp_frame, *sp_lattice2, *sp_doubled2, *sp_lattice4, *sp_doubled4, *sp_mid;
 static int sp_mid_w, sp_mid_h;
 static IDirect3DQuery9 *sp_q_begin[SP_QUERIES], *sp_q_end[SP_QUERIES], *sp_q_disjoint[SP_QUERIES],
@@ -116,7 +122,9 @@ static void sp_free_device(void) {
     SP_RELEASE(sp_lattice4);
     SP_RELEASE(sp_doubled2);
     SP_RELEASE(sp_lattice2);
-    SP_RELEASE(sp_frame);
+    for (i = 0; i < SP_FRAME_RING; ++i) SP_RELEASE(sp_frames[i]);
+    sp_frame = NULL;
+    sp_frame_at = 0;
     SP_RELEASE(sp_pixel_sharp);
     SP_RELEASE(sp_columns);
     SP_RELEASE(sp_rows);
@@ -176,9 +184,12 @@ static int sp_make_device(HWND hwnd, int cw, int ch) {
         FAILED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_sp_pixel_sharp, &sp_pixel_sharp))) {
         return 0;
     }
-    if (FAILED(IDirect3DDevice9_CreateTexture(dev, SP_FRAME_W, SP_FRAME_H, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8,
-                                              D3DPOOL_DEFAULT, &sp_frame, NULL)) ||
-        !sp_target(2 * SP_FRAME_W, 2 * SP_FRAME_H, D3DFMT_A8R8G8B8, &sp_lattice2) ||
+    for (i = 0; i < SP_FRAME_RING; ++i) {
+        if (FAILED(IDirect3DDevice9_CreateTexture(dev, SP_FRAME_W, SP_FRAME_H, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8,
+                                                  D3DPOOL_DEFAULT, &sp_frames[i], NULL))) return 0;
+    }
+    sp_frame = sp_frames[0];
+    if (!sp_target(2 * SP_FRAME_W, 2 * SP_FRAME_H, D3DFMT_A8R8G8B8, &sp_lattice2) ||
         !sp_target(2 * SP_FRAME_W, 2 * SP_FRAME_H, D3DFMT_A8R8G8B8, &sp_doubled2)) {
         return 0;
     }
@@ -289,12 +300,15 @@ static int sp_ready(HWND hwnd, int cw, int ch) {
 static int sp_upload(const void *pixels, int pitch) {
     D3DLOCKED_RECT locked;
     int y;
-    if (FAILED(IDirect3DTexture9_LockRect(sp_frame, 0, &locked, NULL, D3DLOCK_DISCARD))) return 0;
+    IDirect3DTexture9 *next = sp_frames[(sp_frame_at + 1) % SP_FRAME_RING];
+    if (next == NULL || FAILED(IDirect3DTexture9_LockRect(next, 0, &locked, NULL, D3DLOCK_DISCARD))) return 0;
     for (y = 0; y < SP_FRAME_H; ++y) {
         memcpy((unsigned char *)locked.pBits + (size_t)y * locked.Pitch,
                (const unsigned char *)pixels + (size_t)y * pitch, (size_t)SP_FRAME_W * 4);
     }
-    IDirect3DTexture9_UnlockRect(sp_frame, 0);
+    IDirect3DTexture9_UnlockRect(next, 0);
+    sp_frame_at = (sp_frame_at + 1) % SP_FRAME_RING;
+    sp_frame = next;
     return 1;
 }
 
