@@ -142,6 +142,44 @@ static bool CeWrittenPath(wchar_t *out, int cap, bool make) {
 
 static void CeLoadFile(const wchar_t *path, int limit, bool written);
 
+// The writer's limits (CE_MAX_MONEY / CE_MAX_FOOD below; the patcher's MAX_MONEY / MAX_FOOD): the loader checks every
+// amount against them again, so a damaged or hand-edited file can never push a huge amount into the game.
+static const int kCeFileMaxMoney = 1000000, kCeFileMaxFood = 100000;
+static wchar_t gCeLoadWhy[400];               // why an event (and every one after it) was not loaded, or empty
+static bool gCeLoadTold;                      // said once, when the Custom Events window first opens
+
+// What is wrong with an effect's amount, or 0.
+static const wchar_t *CeFileAmountProblem(const CeEffect &x) {
+    switch (x.code) {
+    case CE_MONEY:
+        if (x.a < -kCeFileMaxMoney || x.a > kCeFileMaxMoney || x.b < -kCeFileMaxMoney || x.b > kCeFileMaxMoney)
+            return TR(L"money is outside -1,000,000 to 1,000,000");
+        return 0;
+    case CE_FOOD:
+        if (x.a < -kCeFileMaxFood || x.a > kCeFileMaxFood || x.b < -kCeFileMaxFood || x.b > kCeFileMaxFood)
+            return TR(L"food is outside -100,000 to 100,000");
+        return 0;
+    case CE_FOOD_SET:
+        return x.a < 0 || x.a > kCeFileMaxFood ? TR(L"food (set to) is outside 0 to 100,000") : 0;
+    }
+    return 0;
+}
+
+// The first reason a file's reading stopped (`title`: the event refused, or 0; `what`: what is wrong, or 0: damaged).
+static void CeLoadRefused(const wchar_t *path, const wchar_t *title, const wchar_t *what) {
+    if (gCeLoadWhy[0]) return;
+    const wchar_t *slash = wcsrchr(path, L'\\');
+    const wchar_t *file = slash ? slash + 1 : path;
+    if (title && what)
+        swprintf(gCeLoadWhy, 400, TR(L"\"%.60ls\" and the events after it were not loaded from %ls, because its %ls."),
+                 title, file, what);
+    else if (title)
+        swprintf(gCeLoadWhy, 400, TR(L"\"%.60ls\" and the events after it were not loaded from %ls: the file is "
+                                     L"damaged there."), title, file);
+    else
+        swprintf(gCeLoadWhy, 400, TR(L"%ls is damaged, so the events from that point on were not loaded."), file);
+}
+
 // Custom Events.dat (the patcher's), then the events written in the game; each read once.
 static void LoadCustomEvents() {
     if (gCustomEventsLoaded) return;
@@ -238,7 +276,12 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
             CeEffect *x = &outcome->effects[outcome->effectCount++];
             --effects;
             x->code = atoi(field[1]); x->a = atoi(field[2]); x->b = atoi(field[3]); x->target = atoi(field[4]);
-            if (x->code < CE_MONEY || x->code > CE_CLEAN_YARD) bad = true;
+            if (x->code < CE_MONEY || x->code > CE_CLEAN_YARD) {
+                bad = true;
+            } else if (const wchar_t *what = CeFileAmountProblem(*x)) {
+                CeLoadRefused(path, ev->title, what);   // refused whole: it is never counted, so never used in part
+                bad = true;
+            }
         } else if (n == 1 && len[0] == 0) {
             // a blank line
         } else {
@@ -247,6 +290,7 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
         if (!bad && ev && !pages && !choices && !outcomes && !effects) { ++gCustomEventCount; ev = 0; }
         line = next;
     }
+    if (bad) CeLoadRefused(path, ev && ev->title ? ev->title : 0, 0);   // the first reason is kept
     free(data);
     // an outcome's next page must be one of its event's pages: an event that breaks it is dropped (with the rest)
     for (int e = first; e < gCustomEventCount; ++e) {
@@ -254,7 +298,11 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
         for (int p = 0; p < v.pageCount; ++p)
             for (int c = 0; c < v.pages[p].choiceCount; ++c)
                 for (int o = 0; o < v.pages[p].choices[c].outcomeCount; ++o)
-                    if (v.pages[p].choices[c].outcomes[o].next >= v.pageCount) { gCustomEventCount = e; return; }
+                    if (v.pages[p].choices[c].outcomes[o].next >= v.pageCount) {
+                        CeLoadRefused(path, v.title, 0);
+                        gCustomEventCount = e;
+                        return;
+                    }
     }
 }
 
@@ -685,9 +733,7 @@ static void PlayCustomEvent(void *scene, int index) {
     int person = CePickPerson();
     if (!IgCanShow(scene, person)) {
         CeLogPurchase(PURCHASE_REFUSED, index, cost, LOG_EN(L"its popup could not be shown"));
-        wchar_t s[200];
-        swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
-        Message(GameWindow(), s);
+        NothingChargedMessage();                 // nothing was taken yet
         return;
     }
     MoneyAdjust(Money, (float)-cost, false);
@@ -724,6 +770,7 @@ static void PlayCustomEvent(void *scene, int index) {
 // The event itself always plays in the game's own popup (above); only these choosers and editors are Windows dialogs.
 enum { CE_MAX_TITLE = 60, CE_MAX_CHOICE = 60, CE_MAX_TEXT = 20000, CE_MAX_MONEY = 1000000, CE_MAX_FOOD = 100000,
        CE_MAX_WEIGHT = 1000, CE_MAX_MESS = 15 };
+static_assert(kCeFileMaxMoney == CE_MAX_MONEY && kCeFileMaxFood == CE_MAX_FOOD);   // the loader checks these limits
 static const unsigned kCeSickFilter = 1u << 7;   // F08, Serious illness and medical emergencies (EFFECT_FILTERS)
 
 // ---- text
@@ -1913,6 +1960,10 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
                                 L"the patcher's Custom Events folder (see the example file there), then click "
                                 L"Enable/Disable Patches."));
         SetDlgItemTextW(dlg, ID_CE_NOTE, s);
+        if (gCeLoadWhy[0] && !gCeLoadTold) {           // an event that was not loaded, and why (once a session)
+            gCeLoadTold = true;
+            Message(dlg, gCeLoadWhy);
+        }
         return TRUE;
     }
     case WM_COMMAND: {

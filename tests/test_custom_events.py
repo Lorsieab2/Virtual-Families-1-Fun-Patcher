@@ -366,6 +366,72 @@ def test_the_dlls_loader_reads_back_exactly_what_the_patcher_compiled(tmp_path):
     assert run.stdout.decode("utf-8") == expected_dump(events[:1])
 
 
+def _loader_with_reason(tmp_path) -> Path:
+    src = tmp_path / "loader_why.cpp"
+    harness = LOADER_HARNESS.replace("    return 0;\n}", '    printf("W|"); Put(gCeLoadWhy); printf("\\n");\n    return 0;\n}')
+    src.write_text(harness.replace("@SOURCE@", (ROOT / "native" / "vf1fun" / "vf1fun.cpp").as_posix()), encoding="utf-8")
+    exe = tmp_path / "loader_why.exe"
+    script = tmp_path / "build_why.bat"
+    script.write_text(
+        "@echo off\r\n"
+        f'call "{VCVARS}" >nul || exit /b 1\r\n'
+        f'cl /nologo /O2 /MT /EHsc /W3 /utf-8 "{src}" /Fo"{tmp_path}\\\\" /Fe"{exe}" '
+        "/link user32.lib kernel32.lib shell32.lib gdiplus.lib gdi32.lib || exit /b 1\r\n", encoding="ascii")
+    installer = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft Visual Studio" / "Installer"
+    build = subprocess.run(["cmd", "/c", str(script)], capture_output=True, text=True,
+                           env=dict(os.environ, PATH=f"{installer};{os.environ.get('PATH', '')}"))
+    assert build.returncode == 0, build.stdout + build.stderr
+    return exe
+
+
+@pytest.mark.skipif(os.name != "nt" or not VCVARS.is_file(), reason="needs the MSVC toolchain (vcvars32.bat)")
+@pytest.mark.parametrize("kind, amount, why", [
+    ("food", 2000000000, "food is outside -100,000 to 100,000"),
+    ("money", -1000001, "money is outside -1,000,000 to 1,000,000"),
+    ("food_set", 100001, "food (set to) is outside 0 to 100,000"),
+])
+def test_a_hand_edited_amount_out_of_range_is_refused_with_a_reason(tmp_path, kind, amount, why):
+    """The DLL re-checks every amount against the writer's limits (the patcher's MAX_MONEY / MAX_FOOD): a damaged or
+    hand-edited Custom Events.dat can never push a huge amount. The event with it is refused whole (with every event
+    after it, as for any damage), never used in part, and the Custom Events window says why."""
+    exe = _loader_with_reason(tmp_path)
+    source = {"food": "Food: +5", "money": "Money: +5", "food_set": "Food: set 5"}[kind]
+    events = ce.parse(f"Event: First\nText: x\nMoney: +5\n\nEvent: Second\nText: y\n{source}\n\n"
+                      "Event: Third\nText: z\nMoney: +5\n", "t.txt")
+    data, _ = ce.compile_events(events)
+    lines = data.decode().splitlines()
+    second = next(i for i, l in enumerate(lines) if l.startswith("E\tSecond"))
+    x = next(i for i in range(second, len(lines)) if lines[i].startswith("X\t"))
+    parts = lines[x].split("\t")
+    assert int(parts[1]) == ce.EFFECT_CODES[kind]
+    parts[2] = parts[3] = str(amount)
+    lines[x] = "\t".join(parts)
+    (tmp_path / ce.COMPILED_NAME).write_bytes(("\r\n".join(lines) + "\r\n").encode())
+    run = subprocess.run([str(exe), str(tmp_path / "settings.ini")], capture_output=True, timeout=60)
+    assert run.returncode == 0, run.stderr
+    out = run.stdout.decode("utf-8").splitlines()
+    assert out[0] == "1" and out[1].startswith("E|First|")                  # the one before it, whole
+    reason = next(l for l in out if l.startswith("W|"))[2:]
+    assert "Second" in reason and why in reason
+
+
+@pytest.mark.skipif(os.name != "nt" or not VCVARS.is_file(), reason="needs the MSVC toolchain (vcvars32.bat)")
+def test_amounts_at_the_writers_limits_still_load(tmp_path):
+    exe = _loader_with_reason(tmp_path)
+    events = ce.parse("Event: Edge\nText: x\nMoney: -1000000 to 1000000\nFood: -100000 to 100000\n", "t.txt")
+    data, _ = ce.compile_events(events)
+    (tmp_path / ce.COMPILED_NAME).write_bytes(data)
+    out = subprocess.run([str(exe), str(tmp_path / "settings.ini")], capture_output=True,
+                         timeout=60).stdout.decode("utf-8").splitlines()
+    assert out[0] == "1" and "W|" in out
+
+
+def test_the_custom_events_window_tells_why_an_event_was_not_loaded():
+    proc = INC.split("static INT_PTR CALLBACK CustomEventsProc(", 1)[1].split("\n}\n", 1)[0]
+    assert "if (gCeLoadWhy[0] && !gCeLoadTold) {" in proc and "Message(dlg, gCeLoadWhy);" in proc
+    assert "static_assert(kCeFileMaxMoney == CE_MAX_MONEY && kCeFileMaxFood == CE_MAX_FOOD" in INC
+
+
 # ===================================================================== the patcher writes it
 def ns(**kw):
     base = dict(game_dir=None, output_dir=None, output_parent_dir=None, manifest=None, backup_dir=None, log=None,

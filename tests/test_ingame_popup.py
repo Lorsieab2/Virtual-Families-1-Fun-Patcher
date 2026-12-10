@@ -198,7 +198,9 @@ def test_without_a_person_the_game_makes_ok_alone(emu_class):
     assert emu.r32(d + 0x868) != 0 and emu.r32(d + 0x860) == 0 and emu.r32(d + 0x864) == 0
     # the game puts the text on the title's line here: IgRun moves it two lines below the title
     assert emu.r32(d + 0x858) == emu.r32(d + 0x850)
-    assert "if (gIg.textTop < *(int *)(d + 0x850) + 2 * gIg.lineHeight)" in POPUP
+    # (with a wrapped title: two lines below its last line)
+    assert "int least = *(int *)(d + 0x850) + (gIg.titleLines + 1) * gIg.lineHeight;" in POPUP
+    assert "if (gIg.textTop < least) gIg.textTop = least;" in POPUP
 
 
 # ===================================================================== the structure the files keep
@@ -417,11 +419,13 @@ def _wrap(exe: Path, width: int, label: str) -> dict:
     r = subprocess.run([str(exe)], input=f"{width}\n".encode() + label.encode("utf-8"), capture_output=True,
                        timeout=60)
     assert r.returncode == 0, r.stderr
-    out = {"lines": []}
+    out = {"lines": [], "tlines": []}
     for row in r.stdout.decode().splitlines():
         parts = row.split()
         if parts[0] == "line":
             out["lines"].append(tuple(int(v) for v in parts[1:]))
+        elif parts[0] == "tline":
+            out["tlines"].append(tuple(int(v) for v in parts[1:]))
         elif parts[0] in ("tops", "topsgap", "art", "counted", "capped", "lift"):
             out[parts[0]] = tuple(int(v) for v in parts[1:])
         else:
@@ -518,6 +522,70 @@ def test_a_word_wider_than_the_answer_is_broken_between_letters(wrap_harness):
     for s, n, w in got["lines"]:
         assert w <= 200
         data[s:s + n].decode("utf-8")
+
+
+def test_the_games_title_draw_is_one_centered_line_in_the_dialogs_font(image):
+    """The vanilla body draw 0x419D70: the title (the pointer at +0x54) in the dialog's font +0x82C and colour +0x834
+    at +0x850, as ONE line, never wrapped: an e-mail's at the text's left (+0x854, 0x409CC0), any other centered on
+    +0x84C (0x409D20: x - the width 0x402320 measures / 2). The constructor puts +0x84C at the 512 px content's middle
+    (0x100) and +0x854 at its 0x28; the text's box is 0x1B0 wide between them."""
+    def at(va, n):
+        return image(va, n)
+    assert at(0x419DC8, 0x50) == bytes.fromhex(
+        "8b862c0800008b8e340800008b9650080000508b8654080000518b4e545250518bcfe8d1fefeffeb278b962c0800008b86340800"
+        "008b8e50080000528b964c080000508b46545152508bcfe808fffeff")
+    assert at(0x409D41, 5) == bytes.fromhex("e8da85ffff") and at(0x409D53, 4) == bytes.fromhex("d1f9562b")
+    assert at(0x41AF02, 0x3D) == bytes.fromhex(
+        "8b461c2b46142d00020000992bc28bc88b46202b4618d1f9034e142bc7992bc2d1f8034618018e4c080000018650080000018e5408"
+        "0000018658080000")
+
+
+# CE_MAX_TITLE (60) wide letters: in the game's Segoe UI Bold 18 sixty "W" are 960 px, past the 800 px screen.
+LONG_TITLE = "The Great Big Wonderful Weekend When Everybody Came to Visit Us"
+
+
+def test_a_title_wider_than_the_text_wraps_and_every_line_fits(wrap_harness):
+    """The owner's rules ("never drop text for length", "text must fit on screen"): a title wider than the text's box
+    is wrapped at that width, every byte on a line, each line centered (or at the text's left for an e-mail) inside
+    the 512 px content, so none runs off the screen."""
+    got = _wrap(wrap_harness, 200, LONG_TITLE)
+    data = LONG_TITLE.encode("utf-8")
+    assert got["titlelines"] == len(got["tlines"]) >= 2
+    pieces = []
+    for start, n, w, x, x_mail in got["tlines"]:
+        assert w <= 200
+        assert x == 256 - w // 2 and 0 <= x and x + w <= 512          # centered, inside the content
+        assert x_mail == 40 and x_mail + w <= 512
+        pieces.append(data[start:start + n])
+    assert b" ".join(pieces) == data                                   # nothing cut
+
+
+def test_a_title_that_fits_is_left_to_the_games_own_draw(wrap_harness):
+    got = _wrap(wrap_harness, 432, "The Earthquake")
+    assert got["titlelines"] == 1 and got["tlines"] == []
+    got = _wrap(wrap_harness, 432, "W" * 60)                           # 420 px with the stand-in: it fits
+    assert got["titlelines"] == 1
+
+
+def test_a_wrapped_title_is_drawn_by_the_popup_and_the_panel_makes_room():
+    """A wrapped title: the game draws an empty one (+0x54), the popup draws each line with the game's own text draw
+    in the dialog's font and colour where the game would (+0x850, one line height apart), the portrait and the text
+    move down by the extra lines, and the panel is sized for them (IgEvTextId)."""
+    run = POPUP.split("static bool IgRun(", 1)[1].split("\n}\n", 1)[0]
+    assert ("gIg.titleLines = IgTitleLines(gIg.title, gIg.wrapFull, &IgMeasureIn, gIg.font, gIg.titleStart, "
+            "gIg.titleBytes, IG_TITLE_LINES);") in run
+    assert run.index("IgTitleLines(") < run.index("IgConstruct()")
+    assert "*(const char **)(d + 0x54) = gIg.titleLines > 1 ? \"\" : gIg.title;" in run
+    assert "*(int *)(d + 0x848) += IgTitleExtra();" in run
+    assert "gIg.textTop = *(int *)(d + 0x858) + IgTitleExtra();" in run
+    assert "int least = *(int *)(d + 0x850) + (gIg.titleLines + 1) * gIg.lineHeight;" in run
+    text_id = POPUP.split("static int __fastcall IgEvTextId(", 1)[1].split("\n}\n", 1)[0]
+    assert "int h = top + IgTitleExtra() + gIg.hints[k].lines * gIg.lineHeight" in text_id
+    draw = POPUP.split("static void __fastcall IgDialogDraw(", 1)[1].split("\n}\n", 1)[0]
+    assert draw.index("IgDialogBody(dlg);") < draw.index("IgDrawTitle();")
+    title = POPUP.split("static void IgDrawTitle() {", 1)[1].split("\n}\n", 1)[0]
+    assert "IgTitleLineX(gIg.email, *(int *)(d + 0x854), *(int *)(d + 0x84C), w)" in title
+    assert "IgDrawN(gIg.impl, s, n, x, *(int *)(d + 0x850) + i * gIg.lineHeight, 0, gIg.colour, gIg.font);" in title
 
 
 def test_long_labels_are_measured_for_the_panel_and_drawn_over_the_buttons():

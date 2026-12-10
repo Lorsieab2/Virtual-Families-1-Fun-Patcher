@@ -837,7 +837,7 @@ static void MePlayPicked(int k, void *scene) {
     bool email = MeKind(k) == ME_EMAIL;
     if (person < 0 || (!email && !IgCanShow(scene, person))) {
         LogPick(PURCHASE_REFUSED, kPickMoreBase + k, cost, LOG_EN(L"it could not happen now"));
-        MeGiveBack(cost);
+        NothingChargedMessage();                 // nothing was taken yet
         return;
     }
     MoneyAdjust(Money, (float)-cost, false);

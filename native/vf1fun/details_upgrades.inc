@@ -154,6 +154,13 @@ static void DuLog(int slot, int row, const LogSnap &before, int price, const wch
     LogValues(slot, LOG_EN(kDuRows[row].name), before, more);
 }
 
+// The Family History log: a row the family could not afford (LogPurchase: "Purchase refused", nothing charged).
+static void DuLogPoor(int row, int price, int slot) {
+    wchar_t how[80];
+    swprintf(how, 80, LOG_EN(L"not enough money ($%.0f)"), gDuMoneyNow());
+    LogPurchase(PURCHASE_REFUSED, LOG_EN(kDuRows[row].name), 0, price, how, slot);
+}
+
 // The result words (VV1's, with money for tech points).
 static void DuResult(HWND owner, int row, int status) {
     wchar_t text[400];
@@ -202,8 +209,16 @@ static int DuBuyRowWith(HWND owner, int row, const DuWho &who, int like, int dis
     DuMoney(cost, 48, price);
     swprintf(text, 600, TR(L"Do you want to buy %ls for %ls?\nPress OK to confirm, or Cancel."), Tr(kDuRows[row].name),
              cost);
-    if (gDuAsk(owner, text, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) return DU_ASKED_NO;
-    if (gDuMoneyNow() < (float)price) { DuResult(owner, row, DU_POOR); return DU_POOR; }
+    if (gDuAsk(owner, text, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) {
+        LogPurchase(PURCHASE_CANCELLED, LOG_EN(kDuRows[row].name), 0, price, LOG_EN(L"Cancel on the price question"),
+                    who.slot);
+        return DU_ASKED_NO;
+    }
+    if (gDuMoneyNow() < (float)price) {
+        DuLogPoor(row, price, who.slot);
+        DuResult(owner, row, DU_POOR);
+        return DU_POOR;
+    }
     // asked again after the question: the game did not run while it was open, but nothing is written unchecked
     status = DuPreflight(row, who, like, dislike);
     if (status != DU_GO) { DuResult(owner, row, status); return status; }
@@ -335,7 +350,7 @@ static int DuPickCommit(DuPick &p) {
     bool looks = DuPickChanged(p), tone = DuToneChanged(p), present = DuPresentChanged(p);
     if (!looks && !tone && !present) return DU_NO_CHANGE;
     int price = looks ? DuPrice(DU_LOOKS) : 0;
-    if (looks && gDuMoneyNow() < (float)price) return DU_POOR;
+    if (looks && gDuMoneyNow() < (float)price) { DuLogPoor(DU_LOOKS, price, p.who.slot); return DU_POOR; }
     LogSnap before = {};
     if (LogOn()) before = LogSnapOf(p.who.slot);
     wchar_t extra[160];
@@ -620,11 +635,19 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
             DuResult(GetParent(dlg), DU_LOOKS, status);
             break;
         }
-        case IDCANCEL: EndDialog(dlg, IDCANCEL); break;
+        case IDCANCEL:                                   // Cancel, Esc: nothing written, nothing charged
+            EndDialog(dlg, IDCANCEL);
+            LogPurchase(PURCHASE_CANCELLED, LOG_EN(kDuRows[DU_LOOKS].name), 0, DuPrice(DU_LOOKS),
+                        LOG_EN(L"Cancel (or Esc)"), gPick.who.slot);
+            break;
         }
         return TRUE;
     }
-    case WM_CLOSE: EndDialog(dlg, IDCANCEL); return TRUE;
+    case WM_CLOSE:                                       // the X: the same as Cancel
+        EndDialog(dlg, IDCANCEL);
+        LogPurchase(PURCHASE_CANCELLED, LOG_EN(kDuRows[DU_LOOKS].name), 0, DuPrice(DU_LOOKS), LOG_EN(L"the window's X"),
+                    gPick.who.slot);
+        return TRUE;
     }
     return FALSE;
 }

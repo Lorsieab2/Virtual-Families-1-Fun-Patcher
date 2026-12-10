@@ -87,6 +87,24 @@ static int IgWrapText(const char *text, int width, IgMeasureFn measure, void *ct
     return count < max ? count : max;
 }
 
+// An event's title. The game draws it as ONE line (its body draw 0x419D70: centered on the content's middle, or at the
+// text's left for an e-mail), however wide: a long title ran past the 800 px screen. A title that fits the text's
+// `width` is left to the game (1: its own draw, unchanged); a wider one is wrapped at that width like the text (every
+// byte on a line, nothing cut: the owner's "never drop text for length" and "text must fit on screen") and the popup
+// draws its lines. Returns the line count.
+static int IgTitleLines(const char *title, int width, IgMeasureFn measure, void *ctx, int *starts, int *lens, int max) {
+    int n = 0;
+    while (title[n]) ++n;
+    if (n == 0 || measure(ctx, title, n) <= width) return 1;
+    int lines = IgWrapText(title, width, measure, ctx, starts, lens, max);
+    return lines > 1 ? lines : 1;
+}
+
+// A title line's left: centered on `center` as the game centers its title (x - width / 2), or at `left` (an e-mail).
+static int IgTitleLineX(bool email, int left, int center, int lineWidth) {
+    return email ? left : center - lineWidth / 2;
+}
+
 // How far the answers (or OK) come up from the panel's bottom to sit right under the text: the room its box keeps
 // below the last line (a text that fills its box, or scrolls, keeps them where the constructor puts them).
 static int IgLift(bool scrolls, int boxHeight, int lineCount, int lineHeight) {

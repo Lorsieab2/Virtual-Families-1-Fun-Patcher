@@ -35,6 +35,9 @@ LB_ADDSTRING, LB_GETCURSEL, LB_GETITEMDATA, LB_SETITEMDATA = 0x180, 0x188, 0x199
 WM_INITDIALOG, WM_COMMAND, WM_CLOSE = 0x110, 0x111, 0x10
 IDOK, IDCANCEL, IDYES, IDNO = 1, 2, 6, 7
 EARTHQUAKE = 37                       # a Popup Event
+# What the player is told when a bought event cannot happen: given back only when it was charged.
+NOTHING_CHARGED = "That event can't happen right now, so nothing happened. Nothing was charged."
+GIVEN_BACK = "That event can't happen right now, so nothing happened. Your $2000 was given back."
 
 HARNESS = r'''
 #include "@SOURCE@"
@@ -336,6 +339,7 @@ def test_waiting_emails_given_back_for_another_save_are_logged(emu):
 def test_a_more_events_pick_nobody_can_take_is_refused_and_logged(emu):
     emu.call(emu.dll_export("T_MorePicked"), (0,))                    # nobody at home
     assert money(emu) == 10000
+    assert emu.boxes == [NOTHING_CHARGED]                             # nothing was taken, so nothing "given back"
     got = purchases(emu)
     assert len(got) == 1 and got[0][0] == "Purchase refused"
     lines = got[0][2].splitlines()
@@ -409,8 +413,10 @@ def test_a_custom_event_that_cannot_be_shown_is_logged(emu):
     custom_open(emu)
     emu.call(emu.dll_export("T_PlayCustom"), (0,))                    # no scene: refused before any charge
     assert money(emu) == 10000
+    assert emu.boxes == [NOTHING_CHARGED]                             # never "your $2000 was given back"
     emu.call(emu.dll_export("T_PlayCustom"), (0x5000,))               # charged, then the popup could not be built
     assert money(emu) == 10000
+    assert emu.boxes[1] == GIVEN_BACK
     event = "Event: The Test Event"
     assert purchases(emu) == [
         rec("Purchase refused", "Item: Custom Events", event, "Price: $2000", "Charged: nothing",

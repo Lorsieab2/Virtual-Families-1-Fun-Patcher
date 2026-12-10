@@ -1059,7 +1059,8 @@ static const int RollTheDicePrice = 2000;  // VF2's "Roll the Dice (Random Event
 // Free with Free and Guaranteed Cheats; otherwise x the Prices slider (sliders.inc).
 static int RollTheDiceCost() { return gFreeCheats ? 0 : SliderPrice(RollTheDicePrice); }
 enum { PURCHASE_CANCELLED, PURCHASE_REFUSED, PURCHASE_REFUNDED };   // LogPurchase: a purchase that did not happen
-static void LogPurchase(int what, const wchar_t *item, const wchar_t *detail, int price, const wchar_t *how);
+static void LogPurchase(int what, const wchar_t *item, const wchar_t *detail, int price, const wchar_t *how,
+                        int who = -1);
 static bool RollPending;
 static int gPickPending;             // Pick an Event (events.inc): the event to fire once the store's windows close
 static bool ShowPickEvent(HWND owner);
@@ -1644,8 +1645,8 @@ static bool LogOn() { return LogsEvent != 0; }
 //   Purchase cancelled  the player called it off: Cancel (or Esc), the window's X, No on a question
 //   Purchase refused    it could not be bought (not enough money, kept out, cannot happen now): nothing charged
 //   Purchase refunded   charged, then it could not happen: the same money given back
-// `detail` is one more "Label: value" line (the event, the years), or 0.
-static void LogPurchase(int what, const wchar_t *item, const wchar_t *detail, int price, const wchar_t *how) {
+// `detail` is one more "Label: value" line (the event, the years), or 0; `who` the family member it was for (-1: none).
+static void LogPurchase(int what, const wchar_t *item, const wchar_t *detail, int price, const wchar_t *how, int who) {
     if (!LogOn() || !LogsRecord) return;
     static const wchar_t *const kinds[] = { LOG_EN(L"Purchase cancelled"), LOG_EN(L"Purchase refused"),
                                             LOG_EN(L"Purchase refunded") };
@@ -1662,7 +1663,7 @@ static void LogPurchase(int what, const wchar_t *item, const wchar_t *detail, in
     wcsncat_s(lines, 1024, line, _TRUNCATE);
     swprintf(line, 400, LOG_EN(L"How: %.380ls\n"), how);
     wcsncat_s(lines, 1024, line, _TRUNCATE);
-    LogsRecord(kinds[what], -1, lines);
+    LogsRecord(kinds[what], who, lines);
 }
 
 static const char *LikeNames();      // villager_upgrades.inc: the likes and dislikes lists, in English

@@ -400,8 +400,53 @@ static int Compose(const char *file) {
     return 0;
 }
 
+// The purchases that did not happen are in the Family History log ("Purchase cancelled" / "Purchase refused", the
+// owner's "everything is logged"), for the family member (who) the window is for.
+static wchar_t gRecords[8192];
+static void __cdecl RecordStub(const wchar_t *kind, int who, const wchar_t *lines) {
+    wchar_t head[96];
+    swprintf(head, 96, L"%ls|%d|", kind, who);
+    wcscat_s(gRecords, head);
+    wcscat_s(gRecords, lines);
+    wcscat_s(gRecords, L"#");
+}
+static void __cdecl EventStub(int, int, int, int) {}
+static int Log() {
+    gDuMoneyNow = MoneyStub; gDuCharge = ChargeStub; gDuAsk = AskStub;
+    LogsEvent = &EventStub;
+    LogsRecord = &RecordStub;
+    gFreeCheats = false;
+    unsigned char *v = NewRecord(1000);
+    DuWho who = { v, 2, true, true };
+    Reset(); gMoney = 100000; gAnswer = IDCANCEL;
+    CHECK(DuBuyRowWith(0, DU_AGE18, who, 29, 29) == DU_ASKED_NO, "cancel");
+    Reset(); gMoney = 49999; gAnswer = IDOK;
+    CHECK(DuBuyRowWith(0, DU_AGE18, who, 29, 29) == DU_POOR, "poor");
+    DuPick p = {};
+    p.who = who;
+    p.head = 9; p.head0 = 4; p.body = p.body0 = 7;
+    Reset(); gMoney = 10;
+    CHECK(DuPickCommit(p) == DU_POOR && gCharges == 0, "pick poor");
+    du_pick::gPick = p;
+    du_pick::Proc(0, WM_COMMAND, IDCANCEL, 0);           // Cancel (or Esc) on Change Appearance
+    du_pick::Proc(0, WM_CLOSE, 0, 0);                    // its X
+    const wchar_t *want =
+        L"Purchase cancelled|2|Item: Set Age to 18\nPrice: $50000\nCharged: nothing\nHow: Cancel on the price question\n#"
+        L"Purchase refused|2|Item: Set Age to 18\nPrice: $50000\nCharged: nothing\nHow: not enough money ($49999)\n#"
+        L"Purchase refused|2|Item: Change Appearance\nPrice: $5000\nCharged: nothing\nHow: not enough money ($10)\n#"
+        L"Purchase cancelled|2|Item: Change Appearance\nPrice: $5000\nCharged: nothing\nHow: Cancel (or Esc)\n#"
+        L"Purchase cancelled|2|Item: Change Appearance\nPrice: $5000\nCharged: nothing\nHow: the window's X\n#";
+    CHECK(wcscmp(gRecords, want) == 0, "records:\n%ls", gRecords);
+    LogsEvent = 0;
+    LogsRecord = 0;
+    free(v);
+    printf("log: ok\n");
+    return gFail ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "";
+    if (!strcmp(mode, "log")) return Log();
     if (!strcmp(mode, "rules")) return Rules();
     if (!strcmp(mode, "buy")) return Buy();
     if (!strcmp(mode, "pick")) return Pick();
@@ -449,6 +494,13 @@ def test_grant_youth_set_age_and_grant_running_rules(harness_exe):
 @SKIP_WITHOUT_TOOLCHAIN
 def test_buying_charges_only_on_ok_with_the_money(harness_exe):
     assert "buy: ok" in _run(harness_exe, "buy")
+
+
+@SKIP_WITHOUT_TOOLCHAIN
+def test_a_villager_upgrade_called_off_or_too_dear_is_logged(harness_exe):
+    """Cancel on the price question, not enough money, and Change Appearance's Cancel and X: each one Family History
+    record (the owner's "everything is logged"), nothing charged."""
+    assert "log: ok" in _run(harness_exe, "log")
 
 
 @SKIP_WITHOUT_TOOLCHAIN

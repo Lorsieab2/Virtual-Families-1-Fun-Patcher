@@ -54,6 +54,8 @@ enum { IG_LABEL_LINES = 32, IG_LABEL_PAD = 12, IG_ANSWER_WIDTH = 405 };
 // The text's box is never laid out shorter than this (both scroll arrows, 34 px each, and a little between) or three
 // lines, whichever is taller.
 enum { IG_MIN_BOX = 76 };
+// A title wider than the text's box: wrapped into at most this many lines (60 letters at most: never near it).
+enum { IG_TITLE_LINES = 16 };
 
 #include "ingame_wrap.h"
 
@@ -140,7 +142,9 @@ static struct {
     bool email;
     int person;
     char title[IG_TITLE_BYTES];
-    IgContent shown;                         // the content now (its text drawn by this file)
+    int titleLines;                          // 1: the game draws the title; more: wrapped, drawn by IgDrawTitle
+    int titleStart[IG_TITLE_LINES], titleBytes[IG_TITLE_LINES];
+    IgContent shown;                        // the content now (its text drawn by this file)
     IgContent next;                          // the answer's outcome, filled by the client
     IgAnswerFn answer;
     IgHint hints[IG_MAX_HINTS];              // the event's texts (each with its answers) the panel is sized for
@@ -245,6 +249,9 @@ static void *__fastcall IgEvPerson(void *, void *) { return gIg.person >= 0 ? (v
 // this file makes every answer itself.
 static bool __fastcall IgEvChoices(void *, void *) { return gIg.person >= 0; }
 
+// The height a wrapped title adds under the game's one title line (0: the game's own title).
+static int IgTitleExtra() { return gIg.titleLines > 1 ? (gIg.titleLines - 1) * gIg.lineHeight : 0; }
+
 // The room a hint takes below its text (ingame_wrap.h IgAnswersRoom: each answer as tall as its label needs).
 static int IgHintBottom(const IgHint &hint, int bh, int okh) {
     int slots[IG_MAX_CHOICES];
@@ -265,7 +272,8 @@ static int __fastcall IgEvTextId(void *, void *) {
     int screen = IgWindowHeight(IgWindow());
     int need = 0;
     for (int k = 0; k < gIg.hintCount; ++k) {
-        int h = top + gIg.hints[k].lines * gIg.lineHeight + IgHintBottom(gIg.hints[k], bh, okh);
+        // a wrapped title's lines push everything under it down: the panel is that much taller (still capped)
+        int h = top + IgTitleExtra() + gIg.hints[k].lines * gIg.lineHeight + IgHintBottom(gIg.hints[k], bh, okh);
         if (h > need) need = h;
     }
     int cap = screen - 24;
@@ -546,6 +554,22 @@ static bool __fastcall IgDialogMessage(void *dlg, void *, int message, int param
     return false;
 }
 
+// A wrapped title's lines (IgRun gave the game an empty one), with the game's own text draw in the dialog's font and
+// colour, where the game draws its one line (+0x850), a line height apart: centered on +0x84C as the game centers it,
+// or at the text's left (+0x854) for an e-mail, as the game puts an e-mail's.
+static void IgDrawTitle() {
+    if (gIg.titleLines <= 1) return;
+    unsigned char *d = (unsigned char *)gIg.dlg;
+    for (int i = 0; i < gIg.titleLines && i < IG_TITLE_LINES; ++i) {
+        const char *s = gIg.title + gIg.titleStart[i];
+        int n = gIg.titleBytes[i];
+        if (n <= 0) continue;
+        int w = IgMeasureIn(gIg.font, s, n);
+        int x = IgTitleLineX(gIg.email, *(int *)(d + 0x854), *(int *)(d + 0x84C), w);
+        IgDrawN(gIg.impl, s, n, x, *(int *)(d + 0x850) + i * gIg.lineHeight, 0, gIg.colour, gIg.font);
+    }
+}
+
 static void __fastcall IgDialogDraw(void *dlg, void *) {
     if (dlg != gIg.dlg) { IgDialogBody(dlg); return; }
     if (gIg.pendingAnswer >= 0) {
@@ -576,6 +600,7 @@ static void __fastcall IgDialogDraw(void *dlg, void *) {
         if (gIg.firstLine < 0) gIg.firstLine = 0;
     }
     IgDialogBody(dlg);                       // the game's own: the portrait and the title (its text field is empty)
+    IgDrawTitle();                           // a title too wide for one line: its lines
     for (int i = 0; i < gIg.visibleLines && gIg.firstLine + i < gIg.lineCount; ++i) {
         int line = gIg.firstLine + i;
         if (gIg.lineBytes[line] <= 0) continue;
@@ -705,6 +730,8 @@ static bool IgRun(void *scene, const char *title, const IgContent *first, int pe
     gIg.person = person;
     gIg.answer = answer;
     lstrcpynA(gIg.title, title ? title : "", IG_TITLE_BYTES);
+    // a title wider than the text's box is wrapped at its width before the panel is sized (IgEvTextId makes room)
+    gIg.titleLines = IgTitleLines(gIg.title, gIg.wrapFull, &IgMeasureIn, gIg.font, gIg.titleStart, gIg.titleBytes, IG_TITLE_LINES);
     memcpy(&gIg.shown, first, sizeof gIg.shown);
     for (int k = 0; k < IG_MAX_CHOICES; ++k) gIg.extra[k] = gIg.tallGrid[k] = 0;
     gIg.arrows[0] = gIg.arrows[1] = 0;
@@ -736,15 +763,19 @@ static bool IgRun(void *scene, const char *title, const IgContent *first, int pe
     }
     if (shown) {
         unsigned char *d = gIgDialog;
-        *(const char **)(d + 0x54) = gIg.title;          // the title the game draws (a pointer: never copied)
+        // the title the game draws (a pointer: never copied); a wrapped one is drawn by IgDrawTitle, the game's empty
+        *(const char **)(d + 0x54) = gIg.titleLines > 1 ? "" : gIg.title;
         d[0x58] = 0;                                      // the game's text field stays empty: this file draws it
+        if (*(void **)(d + 0x838)) *(int *)(d + 0x848) += IgTitleExtra();   // the portrait under a wrapped title
         gIg.colour = *(unsigned *)(d + 0x834);
         gIg.font = *(void **)(d + 0x82C);
         gIg.textX = *(int *)(d + 0x854);
-        // the game's own text top (below the portrait's row); without a person the game puts it on the title's
-        // line (tests/test_ingame_popup.py runs the constructor), so it is never above two lines below the title
-        gIg.textTop = *(int *)(d + 0x858);
-        if (gIg.textTop < *(int *)(d + 0x850) + 2 * gIg.lineHeight) gIg.textTop = *(int *)(d + 0x850) + 2 * gIg.lineHeight;
+        // the game's own text top (below the portrait's row), moved down by a wrapped title's lines; without a person
+        // the game puts it on the title's line (tests/test_ingame_popup.py runs the constructor), so it is never above
+        // two lines below the title's last line
+        gIg.textTop = *(int *)(d + 0x858) + IgTitleExtra();
+        int least = *(int *)(d + 0x850) + (gIg.titleLines + 1) * gIg.lineHeight;
+        if (gIg.textTop < least) gIg.textTop = least;
         // and should it still reach past the screen's bottom, the answers, OK and the text's box are laid out in what
         // the screen shows (the text scrolls; nothing is cut)
         int screenBottom = IgWindowHeight(IgWindow()) - 4;

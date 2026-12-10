@@ -112,6 +112,11 @@ static void PickEventLogLine(int index, wchar_t *out, int cap) {
              EventIsEmail(event) ? LOG_EN(L"Email Event") : LOG_EN(L"Popup Event"));
 }
 
+// A bought event that cannot happen before anything was charged: no money is said to be "given back".
+static void NothingChargedMessage() {
+    Message(GameWindow(), TR(L"That event can't happen right now, so nothing happened. Nothing was charged."));
+}
+
 static void LogPick(int what, int index, int price, const wchar_t *how) {
     wchar_t line[200];
     PickEventLogLine(index, line, 200);
