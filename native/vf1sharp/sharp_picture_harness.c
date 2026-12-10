@@ -27,6 +27,10 @@
               it back to 800x600 gets 1024x768.  The pictures are written to <out prefix>.<state>.<w>x<h>.argb.
      refused  the frame routine of the mapped copy changed by one byte: nothing installed.
    With "stretch", settings.ini beside the companion says [SharpPicture] Fit=stretch first (else it is removed).
+   "Sharp Picture.ini" beside the companion says [Sharp Picture] Strength=<VF1_SHARP_PICTURE_STRENGTH, else 100> (no
+   Style or Stretch line).  The CPU reference is the AI 4K Filter at Strength 100 (the filter as before picture kit
+   v5), so only Strength 100 is compared with it; at any other Strength the pictures are only written, and
+   tests/test_sharp_picture.py compares them.
 
    Prints "ok <check>" / "FAIL <check>" and "== N check(s), M failure(s) ==".  Exit code 0 only with no failure. */
 #include <windows.h>
@@ -57,6 +61,8 @@ typedef void(__cdecl *convert_fn)(int, int *, int *);
 #define GAME_FRAME 0x404670u
 #define GAME_W 800
 #define GAME_H 600
+
+static int g_strength = 100;   /* the Strength= written into "Sharp Picture.ini" (VF1_SHARP_PICTURE_STRENGTH) */
 
 static HMODULE g_sdl;
 static unsigned char *g_image;
@@ -271,9 +277,15 @@ static void compare(const char *label, picture_fn picture, const vv4k_image *fra
         if (d > worst) worst = d;
         if (d > 2) ++over;
     }
-    sprintf_s(name, sizeof name, "%s: the picture is the filter's (largest difference %d/255, %.4f%% of pixels over 2)",
-              label, worst, 100.0 * (double)over / ((double)w * h));
-    check(worst <= 8 && over * 1000 < (long long)w * h, name);
+    if (g_strength == 100) {
+        sprintf_s(name, sizeof name,
+                  "%s: the picture is the filter's (largest difference %d/255, %.4f%% of pixels over 2)", label, worst,
+                  100.0 * (double)over / ((double)w * h));
+        check(worst <= 8 && over * 1000 < (long long)w * h, name);
+    } else {
+        printf("   %s: Strength %d, the picture written (largest difference from Strength 100's reference %d/255)\n",
+               label, g_strength, worst);
+    }
     sprintf_s(path, sizeof path, "%s.%s.%dx%d.argb", prefix, label, w, h);
     if (fopen_s(&file, path, "wb") == 0 && file != NULL) {
         fwrite(buffer, 4, (size_t)w * h, file);
@@ -410,6 +422,17 @@ static int run(int argc, char **argv) {
             DeleteFileA(ini);
             if (stretch) {
                 WritePrivateProfileStringA("SharpPicture", "Fit", "stretch", ini);
+            }
+            /* "Sharp Picture.ini": the AI 4K Filter's Strength only */
+            {
+                char value[16];
+                if (GetEnvironmentVariableA("VF1_SHARP_PICTURE_STRENGTH", value, sizeof value) != 0) {
+                    g_strength = atoi(value);
+                }
+                sprintf_s(value, sizeof value, "%d", g_strength);
+                lstrcpyA(slash + 1, "Sharp Picture.ini");
+                DeleteFileA(ini);
+                WritePrivateProfileStringA("Sharp Picture", "Strength", value, ini);
             }
         }
     }

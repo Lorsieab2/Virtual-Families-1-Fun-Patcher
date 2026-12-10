@@ -18,6 +18,3 @@ patcher/translations/Shared/
 
 # The Picture Maker's My pictures tab: the player's own kept pictures
 patcher/My Pictures/
-
-# waifu2x for Picture Studio waifu2x sizes: the player (or developer) puts it there; it never ships
-/tools/waifu2x/

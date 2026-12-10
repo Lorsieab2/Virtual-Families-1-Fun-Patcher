@@ -390,8 +390,8 @@ size you give the window yourself is kept. Keep Fix Vanilla Game Bugs on with
 it (its mouse fix puts the mouse on the right spot; without it the window
 stays 800x600). Not yet seen in a running game with the filter off.
 
-Sharp Full Screen Picture (AI 4K Filter) (off by default and in Owner's
-Defaults; Select All Patches ticks it): the game's picture is drawn sharp at
+Sharp Full Screen Picture (AI 4K Filter) (off by default; Owner's Defaults
+and Select All Patches tick it): the game's picture is drawn sharp at
 your screen's own size, up to 4K (3840x2160), by the AI 4K Filter, the Virtual
 Villagers Fun Patcher's own AI filter (no art is replaced): smooth, crisp
 edges and text instead of blocky or blurred. With Big Game Window (1024x768)
@@ -407,9 +407,9 @@ mouse fix puts the mouse on the right spot). Not yet seen in a running game.
 The Picture tab: how the picture looks when Sharp Full Screen Picture (AI 4K
 Filter) is ticked and the window is bigger than the game. AI 4K Filter (the
 default) redraws the picture sharp and smooth; Pixel-Sharp makes each game
-pixel a crisp square block, only the seams softened (the original art, big);
-Upscaled Art draws the game's art redrawn 4x by waifu2x (its drawing in the
-game is coming in a later update: until then the game shows the AI 4K Filter).
+pixel a crisp square block, only the seams softened (the original art, big).
+Strength (0 to 100, 50 by default): lower keeps the original pixel art;
+higher is smoother (more AI look). 100 is the full AI 4K Filter.
 Black bars or stretch are chosen there too. Patch again after a change.
 
 How to patch
@@ -460,10 +460,12 @@ How to patch
                            numbers go back to 1x (the bank to 10%).
      Owner's Defaults      the patcher owner's own choice: every patch except
                            Up to 28 Children, Content Filters, Learning
-                           Skills Never Fails, Sharp Full Screen Picture
-                           (AI 4K Filter; Big Game Window stays on) and Use
-                           Unicode Font (Render Unicode with In-Game Fonts
-                           is on), with
+                           Skills Never Fails and Use Unicode Font (Render
+                           Unicode with In-Game Fonts is on); Sharp Full
+                           Screen Picture (AI 4K Filter) is on with the AI
+                           4K Filter style at Strength 50 and black bars,
+                           and Big Game
+                           Window stays on; with
                            every Difficulty Slider ticked: 2x Prices, 2x
                            Sickness Speed, 2x Food Eaten, 0.5x Salary
                            Payouts, a 1% Bank Interest Rate, 4x Event
@@ -663,14 +665,9 @@ its windows has scroll bars, shown while it needs them.
                     each room at each Home Improvement level, night.
                     Find searches; Show picks used, unused or not-checked
                     pictures. "(unused)" says why the game never shows it.
-                    Save PNG: the game's size, 2x, 4x, Upscaled Art 4x
-                    (drawn from the game art the patcher ships redrawn
-                    4x; offered when the patcher has that art), waifu2x
-                    2x or 4x (redrawn smooth and sharp by waifu2x, the
-                    clear background kept; waifu2x-ncnn-vulkan goes in a
-                    Tools\waifu2x folder beside the patcher) or your own
-                    width and height, with or without a small margin
-                    (Every picture can keep a picture's whole size). Save all
+                    Save PNG: the game's size, 2x, 4x or your own width
+                    and height, with or without a small margin (Every
+                    picture can keep a picture's whole size). Save all
                     puts each picture in a folder for its category. Saves
                     are only read.
                     My pictures: put your own picture in place of one of

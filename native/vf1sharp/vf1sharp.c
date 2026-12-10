@@ -5,7 +5,7 @@
    replacement", chosen on the patcher's Picture tab).
 
    The filter itself is native/common/sharp_picture.h and .hlsl, the Fish and Plant Tycoon Fix Patcher's picture kit
-   (v2) byte for byte (tests/test_picture_kit.py checks them against its SHA256SUMS); this file gives only Virtual
+   (v5) byte for byte (tests/test_picture_kit.py checks them against its SHA256SUMS); this file gives only Virtual
    Families 1's hook addresses and settings.  They are the Virtual Villagers Fun
    Patcher's "VVFP Sharp Picture.dll" filter with the Pixel-Sharp style added: the same Direct3D 9Ex device, the same
    shaders, the same step-down, bars and stretch.  The research prototype's CPU reference of the AI 4K Filter
@@ -15,7 +15,10 @@
    THE STYLE.  "Sharp Picture.ini" beside this DLL, [Sharp Picture] Style= (the Picture tab): "pixel-sharp" draws each
    game pixel as a whole-number block, only the seams blended; anything else ("ai-4k", the default, or
    "upscaled-art", whose own companion is not made yet) draws the AI 4K Filter.  Stretch=1 stretches, Stretch=0 keeps
-   black bars; with no Stretch= line settings.ini's [SharpPicture] Fit=stretch is read, as before.
+   black bars; with no Stretch= line settings.ini's [SharpPicture] Fit=stretch is read, as before.  Strength=0..100
+   (kit v5; the owner, 2026-12-09: "50% strength 4k filter"; sp_read_style reads it into sp_strength, 50 when missing
+   or bad) mixes the AI 4K Filter with Pixel-Sharp in its last pass; sp_render binds the frame on sampler s1 for it.
+   100 is the AI 4K Filter exactly as before.
 
    THE STOCK GAME.  Virtual Families 1 draws a fixed 800x600 picture (ldwGame's window setup 0x408460: SDL_CreateWindow
    resizable 0x408552, SDL_CreateRenderer 0x40858B, an ARGB8888 streaming texture 0x4085A0, the "linear" hint after
@@ -377,8 +380,9 @@ static void __cdecl sp_render_present(void *renderer) {
 
 /* ---- start -------------------------------------------------------------------------------------------------------- */
 
-/* Beside this DLL: "Sharp Picture.ini" [Sharp Picture] Style= (sp_read_style: "pixel-sharp" or the AI 4K Filter) and
-   Stretch= (1 stretch, 0 black bars); with no Stretch= line, settings.ini [SharpPicture] Fit: "stretch", or black
+/* Beside this DLL: "Sharp Picture.ini" [Sharp Picture] Style= (sp_read_style: "pixel-sharp" or the AI 4K Filter),
+   Strength= (sp_read_style too, into sp_strength: 0..100 in steps of 5, else 50) and Stretch= (1 stretch, 0 black
+   bars); with no Stretch= line, settings.ini [SharpPicture] Fit: "stretch", or black
    bars (anything else, or none). */
 static void sp_read_settings(void) {
     wchar_t path[MAX_PATH], fit[32];

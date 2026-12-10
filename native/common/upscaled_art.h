@@ -567,7 +567,7 @@ static ua_entry *ua_track(void *surface) {
 
 /* The game made `surface` as a copy of `parent` with each pixel's color times `rgb` (0xRRGGBB; its text in a
    color): its art is the parent's art in that color. */
-static void ua_recoloured(void *surface, void *parent, unsigned int rgb) {
+static void ua_recolored(void *surface, void *parent, unsigned int rgb) {
     ua_entry *e;
     if (surface == NULL || parent == NULL || surface == parent) return;
     e = ua_find(surface);
@@ -1029,8 +1029,7 @@ static int ua_start(void) {
     const unsigned char *pixels = ua_screen;
     int pitch = ua_screen_pitch, x, y;
     if (ua_shadow == NULL) {
-        ua_shadow = (unsigned int *)VirtualAlloc(NULL, (size_t)UA_SW * UA_SH * 4, MEM_COMMIT | MEM_RESERVE,
-                                                 PAGE_READWRITE);
+        ua_shadow = (unsigned int *)malloc((size_t)UA_SW * UA_SH * 4);
         ua_ref = (unsigned int *)malloc((size_t)UA_W * UA_H * 4);
         if (ua_shadow == NULL || ua_ref == NULL) return 0;
     }

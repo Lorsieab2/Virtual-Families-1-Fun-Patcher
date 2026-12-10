@@ -374,8 +374,9 @@
         "The AI 4K Filter, an AI filter, makes the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky or blurred. No art is replaced.",
         "With Big Game Window (1024x768) on, it draws in that bigger window; full screen uses the whole screen. Sharpest with Windows scaling at 100%.",
         "Black bars keep the picture's shape; clicking a bar does nothing. The Picture tab (or Settings...) can stretch it instead. If the graphics card is too slow, a lighter version is used by itself.",
-        "The Picture tab picks its style: AI 4K Filter (the default), Pixel-Sharp (each game pixel a crisp square block) or Upscaled Art (shown as the AI 4K Filter until its own drawing comes later).",
-        "Keep Fix Vanilla Game Bugs on with it: it puts the mouse in the right spot. Off by default and in Owner's Defaults; Select All Patches ticks it. Not yet seen in a running game."
+        "The Picture tab picks its style: AI 4K Filter (the default) or Pixel-Sharp (each game pixel a crisp square block).",
+        "Its Strength slider (0 to 100, 50 by default): lower keeps the original pixel art; higher is smoother (more AI look). 100 is the full AI 4K Filter.",
+        "Keep Fix Vanilla Game Bugs on with it: it puts the mouse in the right spot. Off by default; Owner's Defaults and Select All Patches tick it. Not yet seen in a running game."
       ]
     },
     {
@@ -619,7 +620,7 @@
         "Get ready to backup saves and double-collect collectibles a lot. I hope you have a good understanding of the game's mechanics. You will need them to survive. -Lorsieab2, the Creator of the Patcher",
         "Ticks the patcher owner's own choice: every patch except Up to 28 Children and Use Unicode Font (Render Unicode with In-Game Fonts is ticked instead).",
         "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats, so every cheat is on and every paid item is free. Content Filters stays off.",
-        "Sharp Full Screen Picture (AI 4K Filter) stays off too; Big Game Window (1024x768) stays on.",
+        "Sharp Full Screen Picture (AI 4K Filter) is on, with the AI 4K Filter at Strength 50 and black bars; Big Game Window (1024x768) stays on.",
         "It ticks every Difficulty Slider too: 2x prices, sickness and food eaten, half salaries, a 1% bank rate, Random Events 4x as often, the rest 1x. Learning Skills Never Fails stays off.",
         "Click Enable/Disable Patches afterwards to apply it."
       ],
@@ -894,7 +895,7 @@
         "Carrying: all 150 things a family member can hold; ones the game never shows come last, marked so.",
         "Pictures: the game folder's own (patched if its settings are on), the stock game's, or the patcher's own.",
         "Every picture: every sprite, frame, button state, dialog, meter at its levels, font, room and screen, by category. Find searches; (unused) says why the game never shows it.",
-        "Save PNG or Save all (a folder per category) at game size, 2x, 4x, Upscaled Art 4x (if the patcher has it), waifu2x 2x/4x (needs a Tools\\waifu2x folder) or your own size. Saves are only read.",
+        "Save PNG or Save all (a folder per category) at game size, 2x, 4x or your own size. Saves are only read.",
         "My pictures: yours for any game picture, from a file, game-font text or another tab. Keep it, then put it in a modded game folder; the game's can go back."
       ]
     },

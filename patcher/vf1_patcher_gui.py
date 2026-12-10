@@ -45,6 +45,7 @@ import vf1_picture_image as pi  # noqa: E402
 import vf1_sliders as sliders  # noqa: E402
 import vf1_custom_events as custom_events  # noqa: E402
 import vf1_more_events as more_events  # noqa: E402
+import vf1_picture_kit as picture_kit  # noqa: E402
 from vf1_picture_kit import styles as picture_styles  # noqa: E402
 from vf1_scrollbars import FlowRow, scrolled_listbox, window_page, wrap_to_width  # noqa: E402
 from vf1_tree_editor_tools import scrollable_frame  # noqa: E402
@@ -143,10 +144,11 @@ EXPERIMENTAL_WARNING = patcher.EXPERIMENTAL_WARNING
 # everything except the 28-child patch" -- every other setting is ticked, the cheats included.
 # Content Filters stays off there too: the Virtual Villagers Fun Patcher's filters are off everywhere.
 # Learning Skills Never Fails stays off there too, as in the Virtual Villagers Fun Patcher (the owner, 2026-12-03).
-# Sharp Full Screen Picture (AI 4K Filter) stays off there too (the owner, 2026-12-08: "Turn the 4k filter off in
-# defaults and in owners defaults for all games please. But keep the big windows patch"); Big Game Window stays on.
+# Sharp Full Screen Picture (AI 4K Filter) is ticked there, with the AI 4K Filter style and black bars (the owner,
+# 2026-12-09: "ok when you do the final release and any updates in place = 50% strength 4k filter"; it was off there
+# since 2026-12-08); Default Patches leaves it off. Big Game Window stays on in both.
 OWNERS_DEFAULT_OFF_SETTING_IDS = frozenset({"UpTo28Children", "UseUnicodeFont", "ContentFilters",
-                                            sliders.NEVER_FAILS_ID, "SharpPicture"})
+                                            sliders.NEVER_FAILS_ID})
 # Of two settings that cannot be on together, the one Owner's Defaults ticks (the owner, 2026-11-01, changing #55:
 # Render Unicode with In-Game Fonts on, Use Unicode Font off).
 OWNERS_DEFAULT_PREFERRED_IDS = frozenset({"RenderUnicodeInGameFonts"})
@@ -450,29 +452,49 @@ def save_sharp_picture_fit(fit: str, settings_path: Path | None = None) -> None:
 
 # The Picture tab (the owner, 2026-12-08: "I'd like options: Pixel-sharp / the 4k filter (rename to AI 4k filter) /
 # the graphics replacement"; "how about putting the upscale stuff in a new patcher tab? settings for each game!!";
-# "use the fish tycoon chats approach"): the picture kit's three styles (picture_kit.styles.STYLES) and black bars or
-# stretch, for Sharp Full Screen Picture (AI 4K Filter). Kept in the local settings file ("sharp_picture_style") and
-# written into "Sharp Picture.ini" only while that patch is ticked. The same choices sit in the patch's Settings...
-# window (the owner's "patch settings behind a button").
+# "use the fish tycoon chats approach"): the picture kit's styles (vf1_picture_kit.STYLES: AI 4K Filter and
+# Pixel-Sharp; Upscaled Art is on hold, the owner, 2026-12-09: "hold on the upscale work until I say so") and black
+# bars or stretch, for Sharp Full Screen Picture (AI 4K Filter). Kept in the local settings file
+# ("sharp_picture_style") and written into "Sharp Picture.ini" only while that patch is ticked. The same choices sit in
+# the patch's Settings... window (the owner's "patch settings behind a button").
 PICTURE_TAB_TITLE = "Picture"
 SHARP_PICTURE_STYLE_KEY = "sharp_picture_style"
 PICTURE_TAB_OFF_NOTE = ("Sharp Full Screen Picture (AI 4K Filter) is not ticked on the Patches tab: these choices "
                         "apply once it is ticked.")
 PICTURE_TAB_ON_NOTE = "Sharp Full Screen Picture (AI 4K Filter) is ticked: these choices are written when you patch."
-PICTURE_UPSCALED_ART_NOTE = ("Upscaled Art's own drawing in Virtual Families 1 is coming in a later update; until "
-                             "then the game shows the AI 4K Filter.")
 
 
 def load_sharp_picture_style(settings_path: Path | None = None) -> str:
-    """The Picture tab's style the local settings file keeps; the AI 4K Filter for anything else or none."""
+    """The Picture tab's style the local settings file keeps; the AI 4K Filter for anything else or none (an older
+    "upscaled-art" among them)."""
     saved = _load_settings_file(settings_path or local_settings_path()).get(SHARP_PICTURE_STYLE_KEY)
-    return picture_styles.style_or_default(saved)
+    return picture_kit.shown_style(saved)
 
 
 def save_sharp_picture_style(style: str, settings_path: Path | None = None) -> None:
     path = settings_path or local_settings_path()
     data = _load_settings_file(path)
-    data[SHARP_PICTURE_STYLE_KEY] = picture_styles.style_or_default(style)
+    data[SHARP_PICTURE_STYLE_KEY] = picture_kit.shown_style(style)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+# The AI 4K Filter's Strength (picture kit v5; the owner, 2026-12-09: "ok when you do the final release and any updates
+# in place = 50% strength 4k filter"): the Picture tab's slider, 0..100 in steps of 5, 50 by default and in Owner's
+# Defaults. Kept in the local settings file ("sharp_picture_strength") and written into "Sharp Picture.ini"
+# (Strength=) with the style. No live preview.
+SHARP_PICTURE_STRENGTH_KEY = "sharp_picture_strength"
+
+
+def load_sharp_picture_strength(settings_path: Path | None = None) -> int:
+    """The Strength the local settings file keeps; 50 for anything else or none."""
+    saved = _load_settings_file(settings_path or local_settings_path()).get(SHARP_PICTURE_STRENGTH_KEY)
+    return picture_styles.strength_or_default(saved)
+
+
+def save_sharp_picture_strength(strength: int, settings_path: Path | None = None) -> None:
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data[SHARP_PICTURE_STRENGTH_KEY] = picture_styles.strength_or_default(strength)
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
@@ -544,6 +566,7 @@ def build_apply_namespace(
     content_filters: set[str] | None = None,
     sharp_picture_fit: str | None = None,
     sharp_picture_style: str | None = None,
+    sharp_picture_strength: int | None = None,
     check_logs_automatically: bool | None = None,
     more_events_replace_percent: int | None = None,
 ) -> Namespace:
@@ -589,6 +612,9 @@ def build_apply_namespace(
         sharp_picture_fit=sharp_picture_fit,
         # The Picture tab's style (Sharp Picture.ini, only while the patch is on); None keeps what the folder holds.
         sharp_picture_style=sharp_picture_style,
+        # The AI 4K Filter's Strength (0..100, steps of 5); None keeps what the folder holds.
+        sharp_picture_strength=None if sharp_picture_strength is None
+        else picture_styles.strength_or_default(sharp_picture_strength),
         # Check logs automatically: "on" / "off"; None keeps what the folder already holds (on when it holds nothing).
         check_logs_automatically=(None if check_logs_automatically is None
                                   else "on" if check_logs_automatically else "off"),
@@ -1200,6 +1226,9 @@ class VF1PatcherGUI:
         self._load_slider_values()
         self.sharp_picture_fit_var = tk.StringVar(master=self.root, value=load_sharp_picture_fit())
         self.sharp_picture_style_var = tk.StringVar(master=self.root, value=load_sharp_picture_style())
+        self.sharp_picture_strength_var = tk.IntVar(master=self.root, value=load_sharp_picture_strength())
+        # saved at once whenever it changes (the slider, the presets)
+        self.sharp_picture_strength_var.trace_add("write", lambda *_args: self._save_sharp_picture_strength())
         self.check_logs_var = tk.BooleanVar(master=self.root, value=load_check_logs_automatically())
         # More Events' replacement chance (0..100, steps of 5), kept in the local settings file.
         self.more_events_replace_var = tk.IntVar(master=self.root, value=load_more_events_replace_percent())
@@ -1951,11 +1980,12 @@ class VF1PatcherGUI:
 
     def _reset_sharp_picture_fit(self) -> None:
         """Default Patches and Owner's Defaults put Sharp Full Screen Picture (AI 4K Filter) back to black bars and
-        the Picture tab back to the AI 4K Filter."""
+        the Picture tab back to the AI 4K Filter at Strength 50 (the owner, 2026-12-09: "50% strength 4k filter")."""
         self.sharp_picture_fit_var.set("bars")
         self._save_sharp_picture_fit()
-        self.sharp_picture_style_var.set(picture_styles.DEFAULT)
+        self.sharp_picture_style_var.set(picture_kit.DEFAULT)
         self._save_sharp_picture_style()
+        self.sharp_picture_strength_var.set(picture_styles.STRENGTH_DEFAULT)   # saved by its trace
 
     def select_all_settings(self) -> None:
         """Select All Patches: what the Virtual Villagers Fun Patcher's Select All ticks (patcher.select_all_selection):
@@ -2210,7 +2240,8 @@ class VF1PatcherGUI:
                 slider_values=self.slider_values(),
                 content_filters=self.content_filters(),
                 sharp_picture_fit=self.sharp_picture_fit_var.get(),
-                sharp_picture_style=picture_styles.style_or_default(self.sharp_picture_style_var.get()),
+                sharp_picture_style=picture_kit.shown_style(self.sharp_picture_style_var.get()),
+                sharp_picture_strength=self.sharp_picture_strength(),
                 check_logs_automatically=self.check_logs_var.get(),
                 more_events_replace_percent=self.more_events_replace_percent(),
             )
@@ -2549,12 +2580,42 @@ class VF1PatcherGUI:
             save_sharp_picture_style(self.sharp_picture_style_var.get())
 
     def _picture_style_choices(self, parent: tk.Widget) -> None:
-        """The picture kit's three styles, each with its one line (picture_kit.styles.STYLES), saved at once."""
-        for value, label, about in picture_styles.STYLES:
+        """The styles offered (vf1_picture_kit.STYLES), each with its one line, saved at once."""
+        for value, label, about in picture_kit.STYLES:
             wrap_to_width(ttk.Radiobutton(parent, text=f"{label}: {about}", value=value,
                                           variable=self.sharp_picture_style_var,
                                           command=self._save_sharp_picture_style)).pack(anchor="w", fill="x",
                                                                                          pady=(4, 0))
+
+    def sharp_picture_strength(self) -> int:
+        """The AI 4K Filter's Strength now: 0..100 on a step of 5 (50 when the variable holds nothing readable)."""
+        try:
+            value = self.sharp_picture_strength_var.get()
+        except (tk.TclError, ValueError, TypeError):
+            value = None
+        return picture_styles.strength_or_default(value)
+
+    def _save_sharp_picture_strength(self) -> None:
+        with contextlib.suppress(OSError, TypeError, ValueError):
+            save_sharp_picture_strength(self.sharp_picture_strength())
+
+    def _picture_strength_slider(self, parent: tk.Widget) -> ttk.Frame:
+        """The AI 4K Filter's Strength (picture kit v5): its label, then 0, the track (steps of 5), 100 and the number;
+        saved at once. No live preview: it shows in the game after patching."""
+        box = ttk.Frame(parent)
+        wrap_to_width(ttk.Label(box, text=picture_styles.STRENGTH_LABEL, justify="left")).pack(anchor="w", fill="x")
+        line = ttk.Frame(box)
+        line.pack(anchor="w", pady=(2, 0))
+        ttk.Label(line, text=str(picture_styles.STRENGTH_MIN)).pack(side="left")
+        tk.Scale(line, variable=self.sharp_picture_strength_var, orient="horizontal",
+                 from_=picture_styles.STRENGTH_MIN, to=picture_styles.STRENGTH_MAX,
+                 resolution=picture_styles.STRENGTH_STEP, length=220,
+                 showvalue=False).pack(side="left", padx=(4, 4))
+        ttk.Label(line, text=str(picture_styles.STRENGTH_MAX)).pack(side="left")
+        ttk.Label(line, textvariable=self.sharp_picture_strength_var, width=4, anchor="e").pack(side="left",
+                                                                                               padx=(8, 0))
+        box.pack(anchor="w", fill="x", pady=(8, 0))
+        return box
 
     def _picture_fit_choices(self, parent: tk.Widget) -> None:
         for value, text in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
@@ -2573,8 +2634,7 @@ class VF1PatcherGUI:
         styles_box = ttk.LabelFrame(tab, text="Style", style="Section.TLabelframe", padding=10)
         styles_box.grid(row=2, column=0, sticky="ew", pady=(10, 0))
         self._picture_style_choices(styles_box)
-        wrap_to_width(ttk.Label(styles_box, text=PICTURE_UPSCALED_ART_NOTE, style="Muted.TLabel",
-                                justify="left")).pack(anchor="w", fill="x", pady=(6, 0))
+        self._picture_strength_slider(styles_box)
         fit_box = ttk.LabelFrame(tab, text="Wide screens", style="Section.TLabelframe", padding=10)
         fit_box.grid(row=3, column=0, sticky="ew", pady=(10, 0))
         head = ttk.Frame(fit_box)
@@ -2607,6 +2667,7 @@ class VF1PatcherGUI:
         self._sharp_picture_window = dialog
         ttk.Label(frame, text=picture_styles.TAB_INTRO, wraplength=520, justify="left").pack(anchor="w")
         self._picture_style_choices(frame)
+        self._picture_strength_slider(frame)
         head = ttk.Frame(frame)
         head.pack(anchor="w", fill="x", pady=(12, 0))
         ttk.Label(head, text=SHARP_PICTURE_SETTINGS_INTRO, wraplength=520, justify="left").pack(side="left")

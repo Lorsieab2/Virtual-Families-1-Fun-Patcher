@@ -16,6 +16,10 @@
    game pixel a whole-number block of window pixels, blended only on the one-pixel seams, the original art big and
    crisp).  The includer reads it from "Sharp Picture.ini" (sp_read_style).
 
+   THE STRENGTH (picture kit v5).  sp_strength (0..100, "Strength=" in the ini, read by sp_read_style too) mixes the
+   AI 4K Filter with Pixel-Sharp in its last pass: lerp(pixel_sharp, ai4k, sp_strength / 100).  100 is the filter
+   alone, exactly as before v5; 0 is Pixel-Sharp; 50 is the default (the owner's pick, 2026-12-09).
+
    The includer defines SP_FRAME_W / SP_FRAME_H, sets sp_style, sp_stretch and sp_round before the first frame, and calls
    sp_show (or sp_render, which draws without presenting).  No debug output; nothing is written. */
 #ifndef FTFP_SHARP_PICTURE_H
@@ -46,6 +50,7 @@
 typedef HRESULT(WINAPI *sp_create9ex_fn)(UINT, IDirect3D9Ex **);
 
 static int sp_style = SP_STYLE_AI_4K;
+static int sp_strength = 50;    /* the AI 4K Filter's Strength, 0..100 (100 = the filter alone; 50 the default) */
 static int sp_stretch;          /* 0 = black bars (the default), 1 = stretch to fill */
 static int sp_round = 1;        /* the bars' size: 1 rounded (as the references), 0 rounded down (Fish Tycoon's
                                    Maximizable Window, whose mouse mapping uses that rectangle) */
@@ -299,7 +304,7 @@ static int sp_render(int cw, int ch, int *stages_out, int *query_out) {
     IDirect3DDevice9 *dev = (IDirect3DDevice9 *)sp_dev;
     IDirect3DSurface9 *back = NULL;
     IDirect3DTexture9 *big;
-    float consts[3][4];
+    float consts[4][4];
     int fx, fy, fwid, fhei, stages, bw, bh, q;
     sp_fit(cw, ch, &fx, &fy, &fwid, &fhei);
     if (sp_style == SP_STYLE_PIXEL_SHARP) {
@@ -383,11 +388,25 @@ static int sp_render(int cw, int ch, int *stages_out, int *query_out) {
     sp_pass_to(sp_rows, big, bw, bh, sp_mid);
     sp_kernel(consts[2], fhei, SP_FRAME_H, 1 << stages);
     IDirect3DDevice9_SetPixelShaderConstantF(dev, 3, &consts[2][0], 1);
+    /* the Strength: Pixel-Sharp from the original frame (s1, POINT, CLAMP) mixed in by fit_columns */
+    consts[3][0] = sp_strength >= 100 ? 1.0f : (sp_strength <= 0 ? 0.0f : (float)sp_strength / 100.0f);
+    consts[3][1] = 1.0f / SP_FRAME_W;
+    consts[3][2] = 1.0f / SP_FRAME_H;
+    consts[3][3] = 0.0f;
+    IDirect3DDevice9_SetPixelShaderConstantF(dev, 4, &consts[3][0], 1);
+    IDirect3DDevice9_SetSamplerState(dev, 1, D3DSAMP_MINFILTER, D3DTEXF_POINT);
+    IDirect3DDevice9_SetSamplerState(dev, 1, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+    IDirect3DDevice9_SetSamplerState(dev, 1, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+    IDirect3DDevice9_SetSamplerState(dev, 1, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+    IDirect3DDevice9_SetSamplerState(dev, 1, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+    IDirect3DDevice9_SetSamplerState(dev, 1, D3DSAMP_SRGBTEXTURE, FALSE);
+    IDirect3DDevice9_SetTexture(dev, 1, (IDirect3DBaseTexture9 *)sp_frame);
     if (FAILED(IDirect3DDevice9_GetBackBuffer(dev, 0, 0, D3DBACKBUFFER_TYPE_MONO, &back))) {
         IDirect3DDevice9_EndScene(dev);
         return 0;
     }
     sp_pass(sp_columns, sp_mid, cw, bh, back);
+    IDirect3DDevice9_SetTexture(dev, 1, NULL);
     IDirect3DSurface9_Release(back);
     IDirect3DDevice9_EndScene(dev);
     if (stages_out != NULL) *stages_out = stages;
@@ -417,10 +436,26 @@ static int sp_show(HWND hwnd, int cw, int ch, const void *pixels, int pitch) {
     return 1;
 }
 
+/* "Strength=" in an ini file: a whole number 0..100 in steps of 5; missing, bad or out of range -> 50 (the picture
+   kit's styles.strength_or_default, the same rule). */
+static int sp_read_strength(const wchar_t *ini) {
+    wchar_t value[32];
+    int n = 0, digits = 0;
+    const wchar_t *c;
+    GetPrivateProfileStringW(L"Sharp Picture", L"Strength", L"", value, 32, ini);
+    for (c = value; *c != L'\0'; ++c) {
+        if (*c < L'0' || *c > L'9' || ++digits > 3) return 50;
+        n = n * 10 + (*c - L'0');
+    }
+    return (digits == 0 || n > 100 || n % 5 != 0) ? 50 : n;
+}
+
 /* "Style=" in an ini file: "pixel-sharp" -> Pixel-Sharp; anything else (or none) -> AI 4K Filter.  Other styles
-   ("upscaled-art") are drawn by their own companion; this filter then keeps AI 4K Filter as its fallback. */
+   ("upscaled-art") are drawn by their own companion; this filter then keeps AI 4K Filter as its fallback.  Also
+   reads the AI 4K Filter's Strength into sp_strength (sp_read_strength). */
 static int sp_read_style(const wchar_t *ini) {
     wchar_t value[32];
+    sp_strength = sp_read_strength(ini);
     GetPrivateProfileStringW(L"Sharp Picture", L"Style", L"", value, 32, ini);
     return lstrcmpiW(value, L"pixel-sharp") == 0 ? SP_STYLE_PIXEL_SHARP : SP_STYLE_AI_4K;
 }

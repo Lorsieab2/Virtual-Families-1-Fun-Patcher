@@ -16,9 +16,7 @@ Laid out as the Fish and Plant Tycoon patcher's Picture Studio (src/picture_stud
   game never draws them in this save is marked so and drawn from what the save has); a choice a picture does not
   use is grayed out with the reason under the choices, never hidden.
 * PNGs: transparent, cut to the drawn pixels with a small margin (or none), at the game's size, 2x or 4x
-  (crisp), Upscaled Art 4x (drawn again from the bundled 4x art, when the patcher has it), waifu2x 2x or 4x
-  (the picture kit's waifu2x, transparency kept; waifu2x itself in a Tools\\waifu2x folder beside the patcher), or
-  any width and height (smooth).
+  (crisp), or any width and height (smooth).
 
 * "My pictures" (vf1_my_pictures_tab, vf1_my_pictures): yours in place of one of the game's pictures -- from a
   picture file, text in the game's fonts or another tab's picture, fitted to its size -- kept in the patcher's own
@@ -30,7 +28,6 @@ the ones put into (or back in) a modded game folder.
 """
 from __future__ import annotations
 
-import contextlib
 import tkinter as tk
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
@@ -38,16 +35,8 @@ from tkinter import filedialog, messagebox, ttk
 import vf1_game_art as ga
 import vf1_people_pictures as pp
 import vf1_picture_image as pi
-import vf1_picture_kit as kit
-from vf1_picture_kit import studio, waifu2x
 
 TITLE = "Picture Studio"
-# waifu2x sizes (the owner, 2026-12-08: "implement the waifu2x upscaling on the picture studio too"): smooth,
-# redrawn by waifu2x (the picture kit's waifu2x, transparency kept) rather than each pixel made a square.
-WAIFU2X_SIZES = {"w2x2": 2, "w2x4": 4}
-# Upscaled Art 4x (the owner, 2026-12-09: "make sure picture studio can have the upscaled art too"): offered only
-# when this patcher has the bundled 4x art (vf1_picture_kit.upscaled_art_folder). Without waifu2x a waifu2x size
-# says where to put it (picture_kit.waifu2x.Waifu2xMissing).
 PREVIEW = 320                         # the preview's side, in pixels
 CHECK = "Not checked against the game"
 SAVE_LOCATIONS = ("The family", "Left home", "Store and tool tray")
@@ -87,12 +76,8 @@ def save_arts(files, arts, target: Path, options: dict, progress=None) -> tuple[
     saved, failed, blank = 0, [], 0
     total = len(arts)
     last_sheet = None
-    saver = Saver(options)
-    upscaled = contextlib.ExitStack()                # Upscaled Art 4x: one 4x art reading per run of a sheet's cells
     for k, art in enumerate(arts):
-        with studio.suspended():                   # the window's own drawing meanwhile stays at game size
-            going = progress is None or progress(k, total)
-        if not going:
+        if progress is not None and not progress(k, total):
             break
         if not art.layers:
             failed.append(f"{art.category}/{art.title}: the game folder has no such picture")
@@ -100,40 +85,27 @@ def save_arts(files, arts, target: Path, options: dict, progress=None) -> tuple[
         sheets = {getattr(layer, "file", None) for layer in art.layers}
         if last_sheet is not None and not (sheets & last_sheet):
             files.forget()                         # the big sheets are let go once their cells are saved
-            upscaled.close()                       # and their 4x art
         last_sheet = sheets
         try:
-            if options.get("upscaled_art") and studio.upscaling() == 1:
-                upscaled.enter_context(art4_reading())
-            image = drawn(options, lambda: ga.draw(files, art))
+            image = ga.draw(files, art)
             if image.bbox() is None:
                 blank += 1
             folder = art_folder(target, art)
             folder.mkdir(parents=True, exist_ok=True)
-            saver.add(image, pi.unique_path(folder, pi.safe_file_name(art.title)), f"{art.category}/{art.title}")
+            pi.save_png(image, pi.unique_path(folder, pi.safe_file_name(art.title)), **options)
             saved += 1
         except (OSError, pi.PictureError) as exc:
             failed.append(f"{art.category}/{art.title}: {exc}")
-    upscaled.close()
-    late = saver.finish()
-    saved -= len(late)
-    failed += late
     if progress is not None:
         progress(total, total)
     return saved, failed, blank
 
 
 def export_options(size: str, width: str = "", height: str = "", margin: bool = True) -> dict:
-    """picture_image.export's options from the window's choices: "1x" / "2x" / "4x", waifu2x 2x / 4x
-    ("w2x2" / "w2x4"), Upscaled Art 4x (studio.SIZE_KEY: "upscaled_art", the picture drawn again 4x, its margin
-    too), or "custom" with a width and/or height in pixels."""
+    """picture_image.export's options from the window's choices: "1x" / "2x" / "4x", or "custom" with a
+    width and/or height in pixels."""
     options: dict = {"margin": pi.MARGIN if margin else 0}
-    if size in WAIFU2X_SIZES:
-        options["waifu2x"] = WAIFU2X_SIZES[size]
-    elif size == studio.SIZE_KEY:
-        options["upscaled_art"] = True
-        options["margin"] *= studio.UPSCALE
-    elif size == "custom":
+    if size == "custom":
         def number(text: str) -> int:
             text = str(text or "").strip()
             if not text:
@@ -145,65 +117,6 @@ def export_options(size: str, width: str = "", height: str = "", margin: bool = 
     else:
         options["scale"] = dict(pi.SIZES).get(size, 1)
     return options
-
-
-def art4_reading():
-    """The picture kit's studio.upscaled_art on this patcher's bundled 4x art."""
-    folder = kit.upscaled_art_folder()
-    if folder is None:
-        raise pi.PictureError("This patcher has no Upscaled Art pictures: pick another size.")
-    return studio.upscaled_art(folder)
-
-
-def drawn(options: dict, render):
-    """render(), drawn 4x from the bundled 4x art when the options say Upscaled Art 4x (already on: as it is)."""
-    if not options.get("upscaled_art") or studio.upscaling() != 1:
-        return render()
-    with art4_reading():
-        return render()
-
-
-class Saver:
-    """Saves the pictures of a Save all: at once, or with waifu2x all together at the end (one waifu2x start-up
-    for the lot; it takes about 20 seconds). The Fish and Plant Tycoon patcher's Picture Studio _Saver."""
-
-    def __init__(self, options: dict) -> None:
-        self.options = dict(options)
-        self.options.pop("upscaled_art", None)          # already drawn 4x (drawn)
-        self.factor = self.options.pop("waifu2x", 0)
-        self.queue: list[tuple[pi.Image, Path, str]] = []
-
-    def add(self, image: pi.Image, path: Path, label: str) -> None:
-        if self.factor:
-            taken = {q[1] for q in self.queue}
-            n = 2
-            stem = path.stem
-            while path in taken:                        # not written yet, so unique_path cannot see it
-                path = path.with_name(f"{stem} ({n}){path.suffix}")
-                n += 1
-            if self.options.get("crop", True):
-                image = image.cropped(max(0, int(self.options.get("margin", pi.MARGIN))))
-            if max(image.width, image.height) * self.factor > pi.MAX_SIDE:
-                raise pi.PictureError(f"A picture can be at most {pi.MAX_SIDE} pixels wide or high.")
-            self.queue.append((image, path, label))
-        else:
-            pi.save_png(image, path, **self.options)
-
-    def finish(self) -> list[str]:
-        """Writes the queued pictures; the ones that failed, as "label: reason"."""
-        if not self.queue:
-            return []
-        try:
-            big = waifu2x.upscale_many({str(i): q[0] for i, q in enumerate(self.queue)}, self.factor)
-        except pi.PictureError as exc:
-            return [f"{label}: {exc}" for _, _, label in self.queue]
-        failed = []
-        for i, (_, path, label) in enumerate(self.queue):
-            try:
-                pi.save_png(big[str(i)], path, margin=0, crop=False)
-            except (OSError, pi.PictureError) as exc:
-                failed.append(f"{label}: {exc}")
-        return failed
 
 
 def game_folder_problem(folder: Path | None) -> str:
@@ -453,11 +366,7 @@ class PictureMaker:
         options = ttk.LabelFrame(outer, text="Saving", padding=(10, 4))
         options.pack(fill="x", pady=(6, 0))
         ttk.Label(options, text="PNG size:").pack(side="left")
-        sizes = [("Game size", "1x"), ("2x", "2x"), ("4x", "4x")]
-        if kit.upscaled_art_folder() is not None:
-            sizes.append((studio.SIZE_LABEL, studio.SIZE_KEY))
-        sizes += [("waifu2x 2x", "w2x2"), ("waifu2x 4x", "w2x4"), ("Custom:", "custom")]
-        for label, value in sizes:
+        for label, value in (("Game size", "1x"), ("2x", "2x"), ("4x", "4x"), ("Custom:", "custom")):
             ttk.Radiobutton(options, text=label, value=value, variable=self.size_var).pack(side="left", padx=(4, 0))
         ttk.Entry(options, textvariable=self.width_var, width=6).pack(side="left", padx=(2, 0))
         ttk.Label(options, text="x").pack(side="left", padx=2)
@@ -1113,13 +1022,7 @@ class PictureMaker:
 
     # ---------------------------------------------------------------- saving
     def export_choice(self) -> dict:
-        """The chosen size's options; a waifu2x size without waifu2x says where to put it before anything is asked
-        (waifu2x.Waifu2xMissing)."""
-        options = export_options(self.size_var.get(), self.width_var.get(), self.height_var.get(),
-                                 self.margin_var.get())
-        if options.get("waifu2x"):
-            waifu2x.find_exe()
-        return options
+        return export_options(self.size_var.get(), self.width_var.get(), self.height_var.get(), self.margin_var.get())
 
     def picture_name(self, which: str) -> str:
         if which == "all":
@@ -1176,27 +1079,10 @@ class PictureMaker:
         if not path:
             return None
         try:
-            if options.pop("upscaled_art", False):
-                image = drawn({"upscaled_art": True}, lambda: self.render_again(which))
             return pi.save_png(image, path, **options)
         except (OSError, pi.PictureError) as exc:
             self._tell("warning", f"The picture could not be saved: {exc}")
             return None
-
-    def render_again(self, which: str) -> pi.Image:
-        """The shown picture drawn again (for Upscaled Art 4x: the preview stays at the game's size)."""
-        if which == "all":
-            art = self.selected_art()
-            if art is None or not art.layers:
-                raise pi.PictureError("Pick a picture first.")
-            return ga.draw(self.catalogue_files, art)
-        if which == "save":
-            thing = self.selected_thing()
-            if thing is None:
-                raise pi.PictureError("Pick a picture first.")
-            return self.render_thing(thing)
-        spec = self.custom_spec()
-        return pp.render(self.art(spec["look"]), spec)
 
     def save_all(self, folder: str | None = None) -> Path | None:
         selection = self.save_tree.selection()
@@ -1228,19 +1114,15 @@ class PictureMaker:
             self._tell("warning", f"The folder could not be made: {exc}")
             return None
         saved, failed = 0, []
-        saver = Saver(options)
         for item in self.things:
             if item.item.location != location:
                 continue
             try:
-                image = drawn(options, lambda: self.render_thing(item))
-                saver.add(image, pi.unique_path(target, pi.safe_file_name(item.item.label)), item.item.label)
+                pi.save_png(self.render_thing(item), pi.unique_path(target, pi.safe_file_name(item.item.label)),
+                            **options)
                 saved += 1
             except (OSError, pi.PictureError) as exc:
                 failed.append(f"{item.item.label}: {exc}")
-        late = saver.finish()
-        saved -= len(late)
-        failed += late
         text = f"{saved} picture(s) saved in {target}."
         if failed:
             text += "\nNot saved:\n" + "\n".join(failed[:10])

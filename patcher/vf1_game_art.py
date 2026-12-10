@@ -30,8 +30,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import vf1_picture_image as pi
-import vf1_picture_kit as kit
-from vf1_picture_kit import studio
 
 IMAGES_DIR = "Images"
 PATCHER_FOLDER = "Virtual Families 1 Patcher Files"
@@ -444,48 +442,26 @@ class GameFiles:
 
 # ------------------------------------------------------------------ drawing
 def render(files: GameFiles, art: Art) -> pi.Image:
-    """The picture as the game draws it, on a transparent canvas as big as all its draws.  With Picture Studio's
-    Upscaled Art 4x on (the picture kit's studio.upscaled_art) everything is 4x: each cell cut from the 4x art at 4x
-    its place (or enlarged smoothly where there is none), fills 4x, computed pixels drawn at the game's size and
-    enlarged."""
-    f = studio.upscaling()
+    """The picture as the game draws it, on a transparent canvas as big as all its draws."""
     pieces = []
     tinted: dict = {}
     for layer in art.layers:
         if isinstance(layer, Fill):
-            image = pi.Image(max(0, layer.w) * f, max(0, layer.h) * f)
+            image = pi.Image(max(0, layer.w), max(0, layer.h))
             image.data[:] = bytes(layer.rgba) * (image.width * image.height)
         elif getattr(layer, "make", None) is not None:
-            if f == 1:
-                image = layer.make(files)        # pixels a module computes (the house's night and haze)
-            else:
-                with studio.suspended():
-                    image = layer.make(files)
-                image = studio.enlarged(image) if image.width and image.height else image
+            image = layer.make(files)            # pixels a module computes (the house's night and haze)
         else:
             sheet = files.image(layer.file)
             tint = tuple(getattr(layer, "tint", (255, 255, 255)))[:3]
-            rect = tuple(layer.rect)
-            if f != 1:
-                if rect[2] > rect[0] and rect[3] > rect[1]:
-                    sheet = studio.cut4(kit.art_name(layer.file), sheet, rect)
-                    rect = (0, 0, sheet.width, sheet.height)
-                else:
-                    image = pi.game_layer(sheet, rect, layer.scale, layer.alpha)
-                    if tint != (255, 255, 255):
-                        import vf1_art_fonts
-                        image = vf1_art_fonts.tinted(image, tint)
-                    pieces.append((studio.enlarged(image) if image.width and image.height else image,
-                                   layer.x * f, layer.y * f))
-                    continue
             if tint != (255, 255, 255):          # a font's coloured copy, 0x402940 (vf1_art_fonts.tinted)
-                key = (layer.file, tint, rect if f != 1 else None)
+                key = (layer.file, tint)
                 if key not in tinted:
                     import vf1_art_fonts
                     tinted[key] = vf1_art_fonts.tinted(sheet, tint)
                 sheet = tinted[key]
-            image = pi.game_layer(sheet, rect, layer.scale, layer.alpha)
-        pieces.append((image, layer.x * f, layer.y * f))
+            image = pi.game_layer(sheet, tuple(layer.rect), layer.scale, layer.alpha)
+        pieces.append((image, layer.x, layer.y))
     pieces = [p for p in pieces if p[0].width and p[0].height]
     if not pieces:
         return pi.Image(1, 1)

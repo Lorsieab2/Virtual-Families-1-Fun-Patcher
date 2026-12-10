@@ -36,8 +36,9 @@ MARGIN = 4
 SIZES = (("1x", 1), ("2x", 2), ("4x", 4))
 MAX_SIDE = 8192                 # the largest picture the Picture Maker writes (a custom size is capped)
 
-
-# A picture that cannot be drawn or read, in words for the player: the picture kit's (its waifu2x errors are these).
+# A picture that cannot be drawn or read, in words for the player: the shared picture kit's (src/picture_kit, every
+# patcher's same code; the owner, 2026-12-09: "all chats need to coordinate so they have the same upscaling
+# implementation, code etc!!!").
 from vf1_picture_kit import PictureError  # noqa: E402
 
 
@@ -495,16 +496,11 @@ def game_layer_and_touched(sheet: Image, rect: tuple[int, int, int, int], scale:
 
 
 def export(image: Image, *, scale: int = 1, size: tuple[int, int] | None = None, margin: int = MARGIN,
-           crop: bool = True, waifu2x: int = 0) -> Image:
+           crop: bool = True) -> Image:
     """Crop to the drawn pixels plus `margin` (0: none), unless `crop` is False (the picture keeps its whole
-    size); then scale: `scale` crisply (nearest neighbour), `size=(w, h)` smoothly (a 0 in size keeps the
-    aspect ratio), or `waifu2x` 2 or 4 times with waifu2x (the picture kit's waifu2x, transparency kept)."""
+    size); then scale: `scale` crisply (nearest neighbour) or `size=(w, h)` smoothly; a 0 in size keeps the
+    aspect ratio."""
     out = image.cropped(max(0, int(margin))) if crop else image.copy()
-    if waifu2x:
-        from vf1_picture_kit import waifu2x as w2x
-        if out.width * int(waifu2x) > MAX_SIDE or out.height * int(waifu2x) > MAX_SIDE:
-            raise PictureError(f"A picture can be at most {MAX_SIDE} pixels wide or high.")
-        return w2x.upscale(out, int(waifu2x))
     if size is not None:
         w, h = (int(v or 0) for v in size)
         if w <= 0 and h <= 0:
