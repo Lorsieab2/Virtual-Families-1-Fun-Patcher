@@ -1292,16 +1292,17 @@ struct Sum {
 // lip_steps: the lightnesses a piece of lips tries, in order. On a light tone (the toned cheek at least
 // SkinLipLightFirst): its shaded one, then darker in SkinLipSteps down to SkinShadowFloor, then lighter in 2 x
 // SkinLipSteps up to `top`. On a darker tone a lighter red first -- from its shaded one, but at least the art's gap
-// (and SkinLipLift) over the toned cheek, up to `top` -- and only then darker. Returns how many.
+// (and SkinLipLift) over the toned cheek, up to `top` -- and only then darker. VF1's own: a tone (`toneL`, its OKLCh
+// lightness) darker than SkinLipDarkTone is always a darker tone here. Returns how many.
 enum { LIP_STEPS_MOST = 64 };
-static unsigned LipSteps(double shaded, double top, double cheekL, double gap, double *steps) {
+static unsigned LipSteps(double shaded, double top, double cheekL, double gap, double toneL, double *steps) {
     unsigned n = 0, d = 0;
     double darker[LIP_STEPS_MOST];
     if (shaded > SkinShadowFloor)
         for (int k = 0; k <= SkinLipSteps; ++k) darker[d++] = shaded + (SkinShadowFloor - shaded) * k / SkinLipSteps;
     else
         darker[d++] = shaded;
-    if (cheekL >= SkinLipLightFirst) {
+    if (cheekL >= SkinLipLightFirst && toneL >= SkinLipDarkTone) {
         for (unsigned k = 0; k < d; ++k) steps[n++] = darker[k];
         if (top > shaded)
             for (int k = 1; k <= 2 * SkinLipSteps; ++k) steps[n++] = shaded + (top - shaded) * k / (2 * SkinLipSteps);
@@ -1340,7 +1341,7 @@ static void LipPiece(const SkinTone &t, const unsigned *rgb, unsigned n, double 
     const double shaded = Lightness(s & 0xFF, (s >> 8) & 0xFF, (s >> 16) & 0xFF);
     const double top = Min(toned[0] + Max(gap, want) + refL - minL, SkinCeil);
     double steps[LIP_STEPS_MOST];
-    const unsigned count = LipSteps(shaded, top, toned[0], gap, steps);
+    const unsigned count = LipSteps(shaded, top, toned[0], gap, t.L, steps);
     double bestD = -1.0;
     for (unsigned k = 0; k < count; ++k) {
         Sum got;
@@ -1572,8 +1573,17 @@ static void LipFind(int top, int bottom, unsigned headSize) {
         for (int q = 0; q < joined; ++q) touches[q] = 0;
         for (int i = 0; i < n; ++i)
             if (LipLabel[i] >= 0 && (LipMark[i] & LIP_FOUND)) touches[LipLabel[i]] = 1;
+        // VF1's own: only in the mouth's rows (SkinLipNear more either way); the face's edge runs on up to the hair
+        // (the big heads' hairline, #193's renders, 2026-12-09), and that is never the mouth
+        int foundTop = h, foundLow = -1;
         for (int i = 0; i < n; ++i)
-            if (LipLabel[i] >= 0 && touches[LipLabel[i]] && (LipMark[i] & LIP_EDGE)) LipMark[i] |= LIP_FOUND;
+            if (LipMark[i] & LIP_FOUND) {
+                if (i / w < foundTop) foundTop = i / w;
+                if (i / w > foundLow) foundLow = i / w;
+            }
+        for (int i = 0; i < n; ++i)
+            if (LipLabel[i] >= 0 && touches[LipLabel[i]] && (LipMark[i] & LIP_EDGE)
+                && foundTop - SkinLipNear <= i / w && i / w <= foundLow + SkinLipNear) LipMark[i] |= LIP_FOUND;
         // one mouth: where the lips found lie in groups more than SkinLipNear apart (an eye's outline, a collar),
         // the group with the most pixels (then the lowest, then the first) is the mouth
         int found = 0;

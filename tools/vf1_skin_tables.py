@@ -49,7 +49,8 @@ def table() -> str:
            f"static const double SkinLipHigh = {d(art.LIP_HIGH)}, SkinLipShare = {d(art.LIP_SHARE)}, "
            f"SkinLipEyeL = {d(art.LIP_EYE_L)}, SkinLipEyeC = {d(art.LIP_EYE_C)};",
            f"static const double SkinLipLightFirst = {d(art.LIP_LIGHT_FIRST)}, SkinLipLift = {d(art.LIP_LIFT)}, "
-           f"SkinLipWarm = {d(art.LIP_WARM)}, SkinLipWarmC = {d(art.LIP_WARM_C)};",
+           f"SkinLipWarm = {d(art.LIP_WARM)}, SkinLipWarmC = {d(art.LIP_WARM_C)}, "
+           f"SkinLipDarkTone = {d(art.LIP_DARK_TONE)};",
            f"static const double SkinLipStandL = {d(art.LIP_STAND_L)}, SkinLipStandC = {d(art.LIP_STAND_C)}, "
            f"SkinLipReach = {d(art.LIP_REACH)}, SkinLipMargin = {d(art.LIP_MARGIN)};",
            f"static const int SkinLipSteps = {art.LIP_STEPS}, SkinLipEdge = {art.LIP_EDGE}, "

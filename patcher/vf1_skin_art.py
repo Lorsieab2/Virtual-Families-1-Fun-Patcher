@@ -109,6 +109,9 @@ FEATURE_GIVE = 0.6
 LIP_HUES, LIP_C, LIP_LOW, LIP_STEPS = (330.0, 49.0), 0.06, 0.55, 16
 LIP_EDGE, LIP_HIGH, LIP_SHARE, LIP_EYE_L, LIP_EYE_C, LIP_EYE_ROWS = 2, 0.3, 0.15, 0.75, 0.05, 4
 LIP_LIGHT_FIRST, LIP_LIFT = 0.6, 0.05
+# VF1's own: a tone this dark or darker (its OKLCh lightness) always tries a lighter red first, whatever its toned cheek
+# (Deep brown's cheek sits on LIP_LIGHT_FIRST, so a mask's one-pixel change flipped its lips dark; #193, 2026-12-09)
+LIP_DARK_TONE = 0.45
 # A warm lip (hue past LIP_WARM) counts only where it stands off the cheek next to it: LIP_STAND_L darker or
 # LIP_STAND_C more colorful, and at least LIP_WARM_C colorful.  A small mouth drawn inside the mask (at most LIP_PULL
 # pixels, red, darker and more colorful than its cheek, low in the face, between the eyes' outer whites) is pulled out
@@ -539,10 +542,14 @@ def lip_pixels(data: bytes, width: int, height: int, x0: int, x1: int, head, mar
                 high.append(piece)
         out = out + [i for piece in high for i in piece]       # high in the face: a face looking up
         if out:
-            # and the mouth's corner where it runs on past the face's edge
+            # and the mouth's corner where it runs on past the face's edge; VF1's own: only in the mouth's rows
+            # (LIP_NEAR more either way), as the face's edge runs on up to the hair (the big heads' hairline, #193's
+            # renders, 2026-12-09), and that is never the mouth
+            m_top, m_low = min(i // width for i in out), max(i // width for i in out)
             for piece in pieces(inside | edge, width):
                 if not set(piece).isdisjoint(out):
-                    out = set(out) | (set(piece) & edge)
+                    out = set(out) | {i for i in set(piece) & edge
+                                      if m_top - LIP_NEAR <= i // width <= m_low + LIP_NEAR}
             # one mouth: where the lips found lie in groups more than LIP_NEAR apart (an eye's outline, a collar), the
             # group with the most pixels (then the lowest, then the first) is the mouth
             found = set(max(groups(out, width, LIP_NEAR),
@@ -566,14 +573,15 @@ def lip_pixels(data: bytes, width: int, height: int, x0: int, x1: int, head, mar
     return sorted(found)
 
 
-def lip_steps(shaded: float, top: float, cheek_L: float, gap: float = 0.0) -> list[float]:
+def lip_steps(shaded: float, top: float, cheek_L: float, gap: float = 0.0, tone_L: float = 1.0) -> list[float]:
     """The lightnesses a lip tries, in order.  On a light tone (the toned cheek at least LIP_LIGHT_FIRST): its shaded
     one, then darker in LIP_STEPS down to SHADOW_FLOOR, then lighter in 2 x LIP_STEPS up to `top`.  On a darker tone
     lighter first -- from its shaded one, but at least the art's lip-to-cheek lightness gap (and LIP_LIFT) over the
-    toned cheek, up to `top` in 2 x LIP_STEPS -- and only then darker (the Virtual Villagers patcher's _lip_steps)."""
+    toned cheek, up to `top` in 2 x LIP_STEPS -- and only then darker (the Virtual Villagers patcher's _lip_steps).
+    VF1's own: a tone (`tone_L`, its OKLCh lightness) darker than LIP_DARK_TONE is always a darker tone here."""
     darker = [shaded + (SHADOW_FLOOR - shaded) * k / LIP_STEPS for k in range(LIP_STEPS + 1)] \
         if shaded > SHADOW_FLOOR else [shaded]
-    if cheek_L >= LIP_LIGHT_FIRST:
+    if cheek_L >= LIP_LIGHT_FIRST and tone_L >= LIP_DARK_TONE:
         out = darker
         if top > shaded:
             out += [shaded + (top - shaded) * k / (2 * LIP_STEPS) for k in range(1, 2 * LIP_STEPS + 1)]
@@ -598,7 +606,7 @@ def lip_piece(rgbs, centre: float, cheek, toned, tone, down: float, up: float) -
     shaded = lightness(*shade(ref_L - centre, tone, down, up))
     top = min(toned[0] + max(gap, target * (1 + LIP_MARGIN)) + ref_L - min(lab[0] for lab in labs), L_CEIL)
     best, best_d = None, -1.0
-    for out_L in lip_steps(shaded, top, toned[0], gap):
+    for out_L in lip_steps(shaded, top, toned[0], gap, tone[2]):
         made = []
         for lab, (hue, c) in zip(labs, lch):
             L = min(max(out_L + lab[0] - ref_L, 0.0), L_CEIL)

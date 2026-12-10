@@ -8,7 +8,7 @@ static const double SkinSheenMax = 0.15, SkinSheenPower = 0.9, SkinSheenChroma =
 static const double SkinShadowShading = 1.0, SkinShadowFloor = 0.06, SkinFeatureGive = 0.6;
 static const double SkinLipHueFrom = 330.0, SkinLipHueTo = 49.0, SkinLipChroma = 0.06, SkinLipLow = 0.55;
 static const double SkinLipHigh = 0.3, SkinLipShare = 0.15, SkinLipEyeL = 0.75, SkinLipEyeC = 0.05;
-static const double SkinLipLightFirst = 0.6, SkinLipLift = 0.05, SkinLipWarm = 45.0, SkinLipWarmC = 0.1;
+static const double SkinLipLightFirst = 0.6, SkinLipLift = 0.05, SkinLipWarm = 45.0, SkinLipWarmC = 0.1, SkinLipDarkTone = 0.45;
 static const double SkinLipStandL = 0.05, SkinLipStandC = 0.03, SkinLipReach = 0.5, SkinLipMargin = 0.03;
 static const int SkinLipSteps = 16, SkinLipEdge = 2, SkinLipEyeRows = 4, SkinLipPull = 3;
 static const int SkinLipEyeTall = 3, SkinLipEyeGap = 1, SkinLipRing = 2, SkinLipNear = 3;
