@@ -1058,6 +1058,9 @@ static int OldestEverAge();
 static const int RollTheDicePrice = 2000;  // VF2's "Roll the Dice (Random Event)", $2,000 (SPECIAL_ITEMS)
 // Free with Free and Guaranteed Cheats; otherwise x the Prices slider (sliders.inc).
 static int RollTheDiceCost() { return gFreeCheats ? 0 : SliderPrice(RollTheDicePrice); }
+enum { PURCHASE_CANCELLED, PURCHASE_REFUSED, PURCHASE_REFUNDED };   // LogPurchase: a purchase that did not happen
+static void LogPurchase(int what, const wchar_t *item, const wchar_t *detail, int price, const wchar_t *how,
+                        int who = -1);
 static bool RollPending;
 static int gPickPending;             // Pick an Event (events.inc): the event to fire once the store's windows close
 static bool ShowPickEvent(HWND owner);
@@ -1126,11 +1129,16 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                 if (CurrentMoney() < RollTheDiceCost()) {
                     swprintf(s, 120, TR(L"Roll the Dice costs $%d, and you don't have enough money."), RollTheDiceCost());
                     Message(dlg, s);
+                    swprintf(s, 120, LOG_EN(L"not enough money ($%.0f)"), CurrentMoney());
+                    LogPurchase(PURCHASE_REFUSED, LOG_EN(L"Roll the Dice"), 0, RollTheDiceCost(), s);
                     break;
                 }
                 swprintf(s, 120, TR(L"Roll the Dice for $%d? A Popup Event happens right away."), RollTheDiceCost());
-                if (!Confirm(dlg, s))
+                if (!Confirm(dlg, s)) {
+                    LogPurchase(PURCHASE_CANCELLED, LOG_EN(L"Roll the Dice"), 0, RollTheDiceCost(),
+                                LOG_EN(L"No on the price question"));
                     break;
+                }
                 swprintf(s, 120, TR(L"Purchased: Roll the Dice ($%d)."), RollTheDiceCost());
                 Message(dlg, s);
             }
@@ -1631,6 +1639,33 @@ static LogsHowFn LogsConceptionHow;
 
 static bool LogOn() { return LogsEvent != 0; }
 
+// A paid story purchase (Pick an Event, Roll the Dice, Custom Events, Choose Time Skip Amount) that did not happen,
+// in the Family History log (the owner, 2026-12-06: everything is logged; the VV-to-VF porting audit, 2026-12-10).
+// A delivered one keeps its own record (Pick an Event, Roll the Dice, Random Event, Time Warp / Time Skip).
+//   Purchase cancelled  the player called it off: Cancel (or Esc), the window's X, No on a question
+//   Purchase refused    it could not be bought (not enough money, kept out, cannot happen now): nothing charged
+//   Purchase refunded   charged, then it could not happen: the same money given back
+// `detail` is one more "Label: value" line (the event, the years), or 0; `who` the family member it was for (-1: none).
+static void LogPurchase(int what, const wchar_t *item, const wchar_t *detail, int price, const wchar_t *how, int who) {
+    if (!LogOn() || !LogsRecord) return;
+    static const wchar_t *const kinds[] = { LOG_EN(L"Purchase cancelled"), LOG_EN(L"Purchase refused"),
+                                            LOG_EN(L"Purchase refunded") };
+    wchar_t lines[1024], line[400];
+    swprintf(lines, 1024, LOG_EN(L"Item: %.200ls\n"), item);
+    if (detail && detail[0]) {
+        swprintf(line, 400, L"%.380ls\n", detail);
+        wcsncat_s(lines, 1024, line, _TRUNCATE);
+    }
+    if (what == PURCHASE_REFUNDED && price > 0)
+        swprintf(line, 400, LOG_EN(L"Price: $%d\nCharged: $%d, given back\n"), price, price);
+    else
+        swprintf(line, 400, LOG_EN(L"Price: $%d\nCharged: nothing\n"), price);
+    wcsncat_s(lines, 1024, line, _TRUNCATE);
+    swprintf(line, 400, LOG_EN(L"How: %.380ls\n"), how);
+    wcsncat_s(lines, 1024, line, _TRUNCATE);
+    LogsRecord(kinds[what], who, lines);
+}
+
 static const char *LikeNames();      // villager_upgrades.inc: the likes and dislikes lists, in English
 static const char *DislikeNames();
 static bool NameAt(const char *list, int index, char *out, int cap);
@@ -1910,6 +1945,7 @@ static bool __fastcall StoreHandleMessage(void *scene, void *, int message, int 
             MoneyAdjust(Money, (float)-cost, false);
             if (!FireEvent(IslandEventsGet(), scene)) {
                 MoneyAdjust(Money, (float)cost, false);
+                LogPurchase(PURCHASE_REFUNDED, LOG_EN(L"Roll the Dice"), 0, cost, LOG_EN(L"no Popup Event could happen now"));
                 wchar_t s[140];
                 swprintf(s, 140, TR(L"No Popup Event can happen right now, so the dice weren't rolled. Your $%d was refunded."), cost);
                 Message(GameWindow(), s);

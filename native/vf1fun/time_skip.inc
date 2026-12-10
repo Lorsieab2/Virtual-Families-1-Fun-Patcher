@@ -282,37 +282,56 @@ static const wchar_t *TimeSkipStart(int years) {
 // Time Controls' Choose Time Skip Amount button (pages.inc): asks for the years, the price, then starts it.
 static void TimeSkipClicked(HWND dlg) {
     wchar_t s[600], n[32];
+    const wchar_t *item = LOG_EN(L"Choose Time Skip Amount");
     if (GamePaused() && !gTimeSkip.active) {
         Message(dlg, TimeSkipPausedText());
+        LogPurchase(PURCHASE_REFUSED, item, 0, TimeSkipPrice(), LOG_EN(L"the game is paused"));
         return;
     }
     if (gTimeSkip.active) {
         swprintf(s, 600, TR(L"A time skip is already under way (%ls to go). Keep the game running until it is done."),
                  TimeSkipYearsText(gTimeSkip.remaining, n, 32));
         Message(dlg, s);
+        LogPurchase(PURCHASE_REFUSED, item, 0, TimeSkipPrice(), LOG_EN(L"a time skip is already under way"));
         return;
     }
     if (!CurrentFamily() || !TimeSkipAnyoneHome()) {
         Message(dlg, TR(L"There is no one at home to move forward in time."));
+        LogPurchase(PURCHASE_REFUSED, item, 0, TimeSkipPrice(), LOG_EN(L"no one is at home"));
         return;
     }
     int years = TimeSkipAskYears(dlg);
-    if (!TimeSkipYearsValid(years)) return;                      // Cancel: nothing said, nothing charged
+    if (!TimeSkipYearsValid(years)) {                            // Cancel: nothing said, nothing charged
+        if (years == 0)
+            LogPurchase(PURCHASE_CANCELLED, item, 0, TimeSkipPrice(), LOG_EN(L"Cancel, Esc or the window's X"));
+        return;
+    }
     int price = TimeSkipPrice();
+    wchar_t logYears[32];
+    swprintf(logYears, 32, LOG_EN(L"Years: %d"), years);
     TimeSkipYearsText(years, n, 32);
     if (price) swprintf(s, 600, TR(L"Do you want to buy Choose Time Skip Amount (%ls) for $%d? The family moves forward "
                                    L"%ls, one Time Warp at a time."), n, price, n);
     else swprintf(s, 600, TR(L"Do you want Choose Time Skip Amount (%ls)? It is free: Free and Guaranteed Cheats is on. "
                              L"The family moves forward %ls, one Time Warp at a time."), n, n);
-    if (!Confirm(dlg, s)) return;
+    if (!Confirm(dlg, s)) {
+        LogPurchase(PURCHASE_CANCELLED, item, logYears, price, LOG_EN(L"No on the price question"));
+        return;
+    }
     if (price && CurrentMoney() < price) {
         swprintf(s, 600, TR(L"Choose Time Skip Amount costs $%d, the same as the Time Warp. Your family has $%.0f, which "
                             L"is not enough. Nothing was changed."), price, CurrentMoney());
         Message(dlg, s);
+        swprintf(s, 600, LOG_EN(L"not enough money ($%.0f)"), CurrentMoney());
+        LogPurchase(PURCHASE_REFUSED, item, logYears, price, s);
         return;
     }
     const wchar_t *why = TimeSkipStart(years);
-    if (why) { Message(dlg, why); return; }
+    if (why) {
+        Message(dlg, why);
+        LogPurchase(PURCHASE_REFUSED, item, logYears, price, LOG_EN(L"it could not start now"));
+        return;
+    }
     swprintf(s, 600, TR(L"The time skip of %ls is on its way: the first Time Warp comes once the game has run for a "
                         L"moment. Keep the game running (not paused): a message will say when it is done."), n);
     Message(dlg, s);

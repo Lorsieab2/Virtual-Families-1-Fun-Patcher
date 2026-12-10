@@ -366,6 +366,236 @@ def test_the_dlls_loader_reads_back_exactly_what_the_patcher_compiled(tmp_path):
     assert run.stdout.decode("utf-8") == expected_dump(events[:1])
 
 
+def _loader_with_reason(tmp_path) -> Path:
+    src = tmp_path / "loader_why.cpp"
+    harness = LOADER_HARNESS.replace("    return 0;\n}", '    printf("W|"); Put(gCeLoadWhy); printf("\\n");\n    return 0;\n}')
+    src.write_text(harness.replace("@SOURCE@", (ROOT / "native" / "vf1fun" / "vf1fun.cpp").as_posix()), encoding="utf-8")
+    exe = tmp_path / "loader_why.exe"
+    script = tmp_path / "build_why.bat"
+    script.write_text(
+        "@echo off\r\n"
+        f'call "{VCVARS}" >nul || exit /b 1\r\n'
+        f'cl /nologo /O2 /MT /EHsc /W3 /utf-8 "{src}" /Fo"{tmp_path}\\\\" /Fe"{exe}" '
+        "/link user32.lib kernel32.lib shell32.lib gdiplus.lib gdi32.lib || exit /b 1\r\n", encoding="ascii")
+    installer = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft Visual Studio" / "Installer"
+    build = subprocess.run(["cmd", "/c", str(script)], capture_output=True, text=True,
+                           env=dict(os.environ, PATH=f"{installer};{os.environ.get('PATH', '')}"))
+    assert build.returncode == 0, build.stdout + build.stderr
+    return exe
+
+
+@pytest.mark.skipif(os.name != "nt" or not VCVARS.is_file(), reason="needs the MSVC toolchain (vcvars32.bat)")
+@pytest.mark.parametrize("kind, amount, why", [
+    ("food", 2000000000, "food is outside -100,000 to 100,000"),
+    ("money", -1000001, "money is outside -1,000,000 to 1,000,000"),
+    ("food_set", 100001, "food (set to) is outside 0 to 100,000"),
+])
+def test_a_hand_edited_amount_out_of_range_is_refused_with_a_reason(tmp_path, kind, amount, why):
+    """The DLL re-checks every amount against the writer's limits (the patcher's MAX_MONEY / MAX_FOOD): a damaged or
+    hand-edited Custom Events.dat can never push a huge amount. The event with it is refused whole (with every event
+    after it, as for any damage), never used in part, and the Custom Events window says why."""
+    exe = _loader_with_reason(tmp_path)
+    source = {"food": "Food: +5", "money": "Money: +5", "food_set": "Food: set 5"}[kind]
+    events = ce.parse(f"Event: First\nText: x\nMoney: +5\n\nEvent: Second\nText: y\n{source}\n\n"
+                      "Event: Third\nText: z\nMoney: +5\n", "t.txt")
+    data, _ = ce.compile_events(events)
+    lines = data.decode().splitlines()
+    second = next(i for i, l in enumerate(lines) if l.startswith("E\tSecond"))
+    x = next(i for i in range(second, len(lines)) if lines[i].startswith("X\t"))
+    parts = lines[x].split("\t")
+    assert int(parts[1]) == ce.EFFECT_CODES[kind]
+    parts[2] = parts[3] = str(amount)
+    lines[x] = "\t".join(parts)
+    (tmp_path / ce.COMPILED_NAME).write_bytes(("\r\n".join(lines) + "\r\n").encode())
+    run = subprocess.run([str(exe), str(tmp_path / "settings.ini")], capture_output=True, timeout=60)
+    assert run.returncode == 0, run.stderr
+    out = run.stdout.decode("utf-8").splitlines()
+    assert out[0] == "1" and out[1].startswith("E|First|")                  # the one before it, whole
+    reason = next(l for l in out if l.startswith("W|"))[2:]
+    assert "Second" in reason and why in reason
+
+
+@pytest.mark.skipif(os.name != "nt" or not VCVARS.is_file(), reason="needs the MSVC toolchain (vcvars32.bat)")
+def test_amounts_at_the_writers_limits_still_load(tmp_path):
+    exe = _loader_with_reason(tmp_path)
+    events = ce.parse("Event: Edge\nText: x\nMoney: -1000000 to 1000000\nFood: -100000 to 100000\n", "t.txt")
+    data, _ = ce.compile_events(events)
+    (tmp_path / ce.COMPILED_NAME).write_bytes(data)
+    out = subprocess.run([str(exe), str(tmp_path / "settings.ini")], capture_output=True,
+                         timeout=60).stdout.decode("utf-8").splitlines()
+    assert out[0] == "1" and "W|" in out
+
+
+# The events written in the game: read, then event 1 replaced (or added) twice, as Write an Event's OK does.
+WRITTEN_HARNESS = r'''
+#include "@SOURCE@"
+#include <io.h>
+#include <fcntl.h>
+static void Put(const wchar_t *s) {
+    char b[8192]; int n = WideCharToMultiByte(CP_UTF8, 0, s ? s : L"", -1, b, sizeof b, 0, 0);
+    fwrite(b, 1, n > 0 ? n - 1 : 0, stdout);
+}
+static int Save(const wchar_t *title) {
+    CeDraft d;
+    CeDraftFrom(d, 0);
+    CeEvent e;
+    if (!CeEventFromDraft(d, title, L"Words.", e)) return -1;
+    CeDraftFree(d);
+    if (CeCommitWritten(0, &e)) return 1;
+    CeEventFree(e);
+    return 0;
+}
+int wmain(int argc, wchar_t **argv) {
+    _setmode(_fileno(stdout), _O_BINARY);
+    swprintf(SettingsPath, MAX_PATH, L"%ls\\settings.ini", argv[1]);             // no Custom Events.dat there
+    swprintf(gCeWrittenFile, MAX_PATH, L"%ls\\Written Custom Events.dat", argv[1]);
+    LoadCustomEvents();
+    printf("%d\n", gCustomEventCount - gCompiledEventCount);
+    printf("W|"); Put(gCeLoadWhy); printf("\n");
+    if (argc > 2) {
+        printf("S|%d\n", Save(L"Saved once"));
+        printf("Y|"); Put(gCeSaveWhy); printf("\n");
+        printf("S|%d\n", Save(L"Saved twice"));
+    }
+    return 0;
+}
+'''
+
+
+def _written_harness(tmp_path) -> Path:
+    src = tmp_path / "written.cpp"
+    src.write_text(WRITTEN_HARNESS.replace("@SOURCE@", (ROOT / "native" / "vf1fun" / "vf1fun.cpp").as_posix()),
+                   encoding="utf-8")
+    exe = tmp_path / "written.exe"
+    script = tmp_path / "build_written.bat"
+    script.write_text(
+        "@echo off\r\n"
+        f'call "{VCVARS}" >nul || exit /b 1\r\n'
+        f'cl /nologo /O2 /MT /EHsc /W3 /utf-8 "{src}" /Fo"{tmp_path}\\\\" /Fe"{exe}" '
+        "/link user32.lib kernel32.lib shell32.lib gdiplus.lib gdi32.lib || exit /b 1\r\n", encoding="ascii")
+    installer = Path(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")) / "Microsoft Visual Studio" / "Installer"
+    build = subprocess.run(["cmd", "/c", str(script)], capture_output=True, text=True,
+                           env=dict(os.environ, PATH=f"{installer};{os.environ.get('PATH', '')}"))
+    assert build.returncode == 0, build.stdout + build.stderr
+    return exe
+
+
+@pytest.fixture(scope="module")
+def written_exe(tmp_path_factory):
+    if os.name != "nt" or not VCVARS.is_file():
+        pytest.skip("needs the MSVC toolchain (vcvars32.bat)")
+    return _written_harness(tmp_path_factory.mktemp("written"))
+
+
+def _written(exe, folder, save=True) -> list[str]:
+    args = [str(exe), str(folder)] + (["save"] if save else [])
+    run = subprocess.run(args, capture_output=True, timeout=60)
+    assert run.returncode == 0, run.stderr
+    return run.stdout.decode("utf-8").splitlines()
+
+
+def _three() -> bytes:
+    events = ce.parse("Event: First\nText: x\nMoney: +5\n\nEvent: Second\nText: y\nMoney: +5\n\n"
+                      "Event: Third\nText: z\nMoney: +5\n", "t.txt")
+    return ce.compile_events(events)[0]
+
+
+def _cut(data: bytes, title: str, keep: int) -> bytes:
+    """The file up to event `title` and `keep` of its lines (0: up to it)."""
+    lines = data.decode().splitlines()
+    at = next(i for i, l in enumerate(lines) if l.startswith("E\t" + title))
+    return ("\r\n".join(lines[:at + keep]) + "\r\n").encode()
+
+
+def _damaged_variants() -> dict[str, tuple[bytes, str]]:
+    data = _three()
+    lines = data.decode().splitlines()
+    second = next(i for i, l in enumerate(lines) if l.startswith("E\tSecond"))
+    bad_amount = list(lines)
+    x = next(i for i in range(second, len(lines)) if lines[i].startswith("X\t"))
+    parts = bad_amount[x].split("\t")
+    parts[2] = parts[3] = "2000000000"
+    bad_amount[x] = "\t".join(parts)
+    bad_next = list(lines)
+    o = next(i for i in range(second, len(lines)) if lines[i].startswith("O\t"))
+    parts = bad_next[o].split("\t")
+    parts[2] = "5"                                                 # a page the event does not have
+    bad_next[o] = "\t".join(parts)
+    one = ce.compile_events(ce.parse("Event: Many\nText: t\nMoney: +1\n", "t.txt"))[0].decode().splitlines()
+    many = ("\r\n".join(one[:1] + one[1:] * 201) + "\r\n").encode()          # 201 events: one more than fits
+    return {
+        "a damaged line": (_cut(data, "Second", 1) + b"Q\tbroken\r\nE\tThird\t0\t1\r\n", "damaged"),
+        "an amount out of range": (("\r\n".join(bad_amount) + "\r\n").encode(), "money is outside"),
+        "a page that is not there": (("\r\n".join(bad_next) + "\r\n").encode(), "damaged"),
+        "cut off inside its last event": (_cut(data, "Third", 2), "ends in the middle of \"Third\""),
+        "more events than can be loaded": (many, "more than 200 events"),
+        "a NUL byte in it": (data[:len(data) // 2] + b"\0" + data[len(data) // 2:], "damaged"),
+    }
+
+
+@pytest.mark.parametrize("case", list(_damaged_variants()))
+def test_a_written_file_not_read_whole_is_set_aside_before_it_is_ever_saved_over(written_exe, tmp_path, case):
+    """Only the events before the damage are in memory, and a save rebuilds the whole file from memory: without a
+    copy, every event from the damage on would be erased. It is copied aside first ("Written Custom Events.dat.damaged",
+    an earlier one never replaced: VF2's own, #669), then saved; set aside once, and the load says why."""
+    data, why = _damaged_variants()[case]
+    folder = tmp_path / "data"
+    folder.mkdir()
+    path = folder / "Written Custom Events.dat"
+    path.write_bytes(data)
+    (folder / "Written Custom Events.dat.damaged").write_bytes(b"an earlier one")
+    out = _written(written_exe, folder)
+    assert why in out[1], out
+    assert out[2] == "S|1" and out[4] == "S|1", out
+    assert (folder / "Written Custom Events.dat.damaged").read_bytes() == b"an earlier one"
+    assert (folder / "Written Custom Events.dat.damaged2").read_bytes() == data          # every event kept, as it was
+    assert not (folder / "Written Custom Events.dat.damaged3").exists()                 # once, not on every save
+    assert "Saved twice" in path.read_bytes().decode("utf-8")
+
+
+def test_a_whole_written_file_is_saved_with_nothing_set_aside(written_exe, tmp_path):
+    folder = tmp_path / "data"
+    folder.mkdir()
+    (folder / "Written Custom Events.dat").write_bytes(_three())
+    out = _written(written_exe, folder)
+    assert out[:3] == ["3", "W|", "S|1"] and out[4] == "S|1"
+    assert [p.name for p in folder.iterdir()] == ["Written Custom Events.dat"]
+    empty = tmp_path / "none"
+    empty.mkdir()
+    assert _written(written_exe, empty)[:3] == ["0", "W|", "S|1"]                 # no file yet: nothing to keep
+
+
+def test_when_the_damaged_file_cannot_be_set_aside_nothing_is_saved_and_the_window_says_why(written_exe, tmp_path):
+    folder = tmp_path / "data"
+    folder.mkdir()
+    data = _three()[:-30]
+    path = folder / "Written Custom Events.dat"
+    path.write_bytes(data)
+    for k in range(1, 100):                                       # every name it may use is taken
+        (folder / ("Written Custom Events.dat.damaged" + (str(k) if k > 1 else ""))).write_bytes(b"kept")
+    out = _written(written_exe, folder)
+    assert out[2] == "S|0" and "could not be set aside" in out[3], out
+    assert path.read_bytes() == data
+    assert 'gCeSaveWhy ? gCeSaveWhy : TR(L"The event could not be saved, so nothing was changed.")' in INC
+    assert 'gCeSaveWhy ? gCeSaveWhy : TR(L"The event could not be deleted, so nothing was changed.")' in INC
+
+
+def test_a_written_file_that_cannot_be_opened_is_never_saved_over(written_exe, tmp_path):
+    """Not "not there" (a folder in its place, or locked): nothing was read, so nothing may replace it."""
+    folder = tmp_path / "data"
+    folder.mkdir()
+    (folder / "Written Custom Events.dat").mkdir()
+    out = _written(written_exe, folder)
+    assert out[0] == "0" and "could not be read" in out[1] and out[2] == "S|0", out
+    assert (folder / "Written Custom Events.dat").is_dir()
+
+
+def test_the_custom_events_window_tells_why_an_event_was_not_loaded():
+    proc = INC.split("static INT_PTR CALLBACK CustomEventsProc(", 1)[1].split("\n}\n", 1)[0]
+    assert "if (gCeLoadWhy[0] && !gCeLoadTold) {" in proc and "Message(dlg, gCeLoadWhy);" in proc
+    assert "static_assert(kCeFileMaxMoney == CE_MAX_MONEY && kCeFileMaxFood == CE_MAX_FOOD" in INC
+
+
 # ===================================================================== the patcher writes it
 def ns(**kw):
     base = dict(game_dir=None, output_dir=None, output_parent_dir=None, manifest=None, backup_dir=None, log=None,

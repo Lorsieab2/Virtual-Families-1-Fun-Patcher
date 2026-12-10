@@ -59,5 +59,14 @@ int main() {
     printf("capped %d %ld\n", capped, gMeasures);
     // the answers under the text (IgLift): this text in a 200 px box of 18 px lines, then the same box scrolling
     printf("lift %d %d\n", IgLift(false, 200, lines, 18), IgLift(true, 200, lines, 18));
+    // the same bytes as an event's title, `width` the text's width: "titlelines N", then each line as
+    // "tline START BYTES WIDTH X X_EMAIL" (centered on 256, or at the text's left, 40, for an e-mail)
+    static int ts[64], tl[64];
+    int titleLines = IgTitleLines(buf, width, &Measure, 0, ts, tl, 64);
+    printf("titlelines %d\n", titleLines);
+    for (int i = 0; titleLines > 1 && i < titleLines; ++i) {
+        int w = Measure(0, buf + ts[i], tl[i]);
+        printf("tline %d %d %d %d %d\n", ts[i], tl[i], w, IgTitleLineX(false, 40, 256, w), IgTitleLineX(true, 40, 256, w));
+    }
     return 0;
 }

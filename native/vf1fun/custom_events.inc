@@ -142,6 +142,73 @@ static bool CeWrittenPath(wchar_t *out, int cap, bool make) {
 
 static void CeLoadFile(const wchar_t *path, int limit, bool written);
 
+// The writer's limits (CE_MAX_MONEY / CE_MAX_FOOD below; the patcher's MAX_MONEY / MAX_FOOD): the loader checks every
+// amount against them again, so a damaged or hand-edited file can never push a huge amount into the game.
+static const int kCeFileMaxMoney = 1000000, kCeFileMaxFood = 100000;
+static wchar_t gCeLoadWhy[400];               // why an event (and every one after it) was not loaded, or empty
+static bool gCeLoadTold;                      // said once, when the Custom Events window first opens
+// The written events' file was not read whole (damaged, cut off, too many events, or unreadable): only the events
+// before that point are in memory, so it is never written over before a copy is set aside (CeSaveWritten).
+static bool gCeWrittenDamaged;
+static const wchar_t *gCeSaveWhy;             // why the last save was refused, or 0
+
+// What is wrong with an effect's amount, or 0.
+static const wchar_t *CeFileAmountProblem(const CeEffect &x) {
+    switch (x.code) {
+    case CE_MONEY:
+        if (x.a < -kCeFileMaxMoney || x.a > kCeFileMaxMoney || x.b < -kCeFileMaxMoney || x.b > kCeFileMaxMoney)
+            return TR(L"money is outside -1,000,000 to 1,000,000");
+        return 0;
+    case CE_FOOD:
+        if (x.a < -kCeFileMaxFood || x.a > kCeFileMaxFood || x.b < -kCeFileMaxFood || x.b > kCeFileMaxFood)
+            return TR(L"food is outside -100,000 to 100,000");
+        return 0;
+    case CE_FOOD_SET:
+        return x.a < 0 || x.a > kCeFileMaxFood ? TR(L"food (set to) is outside 0 to 100,000") : 0;
+    }
+    return 0;
+}
+
+// The first reason a file's reading stopped (`title`: the event refused, or 0; `what`: what is wrong, or 0: damaged).
+static void CeLoadRefused(const wchar_t *path, const wchar_t *title, const wchar_t *what) {
+    if (gCeLoadWhy[0]) return;
+    const wchar_t *slash = wcsrchr(path, L'\\');
+    const wchar_t *file = slash ? slash + 1 : path;
+    if (title && what)
+        swprintf(gCeLoadWhy, 400, TR(L"\"%.60ls\" and the events after it were not loaded from %ls, because its %ls."),
+                 title, file, what);
+    else if (title)
+        swprintf(gCeLoadWhy, 400, TR(L"\"%.60ls\" and the events after it were not loaded from %ls: the file is "
+                                     L"damaged there."), title, file);
+    else
+        swprintf(gCeLoadWhy, 400, TR(L"%ls is damaged, so the events from that point on were not loaded."), file);
+}
+
+static const wchar_t *CeFileName(const wchar_t *path) {
+    const wchar_t *slash = wcsrchr(path, L'\\');
+    return slash ? slash + 1 : path;
+}
+
+// A file with more events than can be loaded: the first `limit` are, the rest are not.
+static void CeLoadTooMany(const wchar_t *path, int limit) {
+    if (gCeLoadWhy[0]) return;
+    swprintf(gCeLoadWhy, 400, TR(L"%ls has more than %d events, so only the first %d were loaded."),
+             CeFileName(path), limit, limit);
+}
+
+// A file that ends inside its last event (cut off while it was written or copied).
+static void CeLoadCutOff(const wchar_t *path, const wchar_t *title) {
+    if (gCeLoadWhy[0]) return;
+    swprintf(gCeLoadWhy, 400, TR(L"%ls ends in the middle of \"%.60ls\", so that event was not loaded."),
+             CeFileName(path), title ? title : L"");
+}
+
+// A file that is there but could not be read (locked, or not a file): none of its events were loaded.
+static void CeLoadUnread(const wchar_t *path) {
+    if (gCeLoadWhy[0]) return;
+    swprintf(gCeLoadWhy, 400, TR(L"%ls could not be read, so none of its events were loaded."), CeFileName(path));
+}
+
 // Custom Events.dat (the patcher's), then the events written in the game; each read once.
 static void LoadCustomEvents() {
     if (gCustomEventsLoaded) return;
@@ -163,13 +230,27 @@ static void LoadCustomEvents() {
 static void CeLoadFile(const wchar_t *path, int limit, bool written) {
     const int first = gCustomEventCount, last = first + limit;
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
-    if (f == INVALID_HANDLE_VALUE) return;
+    if (f == INVALID_HANDLE_VALUE) {
+        DWORD error = GetLastError();
+        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return;   // none yet: nothing to keep
+        CeLoadUnread(path);
+        if (written) gCeWrittenDamaged = true;
+        return;
+    }
     DWORD size = GetFileSize(f, 0), got = 0;
     char *data = size != INVALID_FILE_SIZE && size < (64u << 20) ? (char *)malloc(size + 1) : 0;
     bool read = data && ReadFile(f, data, size, &got, 0) && got == size;
     CloseHandle(f);
-    if (!read) { free(data); return; }
+    if (!read) {
+        free(data);
+        CeLoadUnread(path);
+        if (written) gCeWrittenDamaged = true;
+        return;
+    }
     data[size] = 0;
+    // a NUL inside it ends the text there: what follows is never read, so the file is damaged
+    bool whole = strlen(data) == size;
+    if (!whole) CeLoadRefused(path, 0, 0);
     char *line = data, *field[6];
     int len[6];
     bool header = false;
@@ -238,23 +319,40 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
             CeEffect *x = &outcome->effects[outcome->effectCount++];
             --effects;
             x->code = atoi(field[1]); x->a = atoi(field[2]); x->b = atoi(field[3]); x->target = atoi(field[4]);
-            if (x->code < CE_MONEY || x->code > CE_CLEAN_YARD) bad = true;
+            if (x->code < CE_MONEY || x->code > CE_CLEAN_YARD) {
+                bad = true;
+            } else if (const wchar_t *what = CeFileAmountProblem(*x)) {
+                CeLoadRefused(path, ev->title, what);   // refused whole: it is never counted, so never used in part
+                bad = true;
+            }
         } else if (n == 1 && len[0] == 0) {
             // a blank line
+        } else if (kind == 'E' && n == 4 && !pages && !choices && !outcomes && !effects) {   // one past the limit
+            CeLoadTooMany(path, limit);
+            bad = true;
         } else {
             bad = true;
         }
         if (!bad && ev && !pages && !choices && !outcomes && !effects) { ++gCustomEventCount; ev = 0; }
         line = next;
     }
+    if (bad) CeLoadRefused(path, ev && ev->title ? ev->title : 0, 0);   // the first reason is kept
+    else if (ev) CeLoadCutOff(path, ev->title);                          // the file ends inside its last event
+    if (bad || ev) whole = false;
     free(data);
+    if (!whole && written) gCeWrittenDamaged = true;
     // an outcome's next page must be one of its event's pages: an event that breaks it is dropped (with the rest)
     for (int e = first; e < gCustomEventCount; ++e) {
         CeEvent &v = gCustomEvents[e];
         for (int p = 0; p < v.pageCount; ++p)
             for (int c = 0; c < v.pages[p].choiceCount; ++c)
                 for (int o = 0; o < v.pages[p].choices[c].outcomeCount; ++o)
-                    if (v.pages[p].choices[c].outcomes[o].next >= v.pageCount) { gCustomEventCount = e; return; }
+                    if (v.pages[p].choices[c].outcomes[o].next >= v.pageCount) {
+                        CeLoadRefused(path, v.title, 0);
+                        if (written) gCeWrittenDamaged = true;
+                        gCustomEventCount = e;
+                        return;
+                    }
     }
 }
 
@@ -670,15 +768,22 @@ static bool CeAnswer(int k, IgContent *next) {
 
 // After the store's windows have closed: the event, in the game's own popup over the scene (the game waits while it
 // is up, as for any Random Event). When the popup cannot be shown nothing happens and nothing is charged.
+// The Family History log: a Custom Events purchase that did not happen (LogPurchase), with the event's title.
+static void CeLogPurchase(int what, int index, int price, const wchar_t *how) {
+    wchar_t line[120] = L"";
+    if (index >= 0 && index < gCustomEventCount && gCustomEvents[index].title)
+        swprintf(line, 120, LOG_EN(L"Event: %.100ls"), gCustomEvents[index].title);
+    LogPurchase(what, LOG_EN(L"Custom Events"), line, price, how);
+}
+
 static void PlayCustomEvent(void *scene, int index) {
     if (index < 0 || index >= gCustomEventCount) return;
     const CeEvent &ev = gCustomEvents[index];
     int cost = CustomEventCost();
     int person = CePickPerson();
     if (!IgCanShow(scene, person)) {
-        wchar_t s[200];
-        swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
-        Message(GameWindow(), s);
+        CeLogPurchase(PURCHASE_REFUSED, index, cost, LOG_EN(L"its popup could not be shown"));
+        NothingChargedMessage();                 // nothing was taken yet
         return;
     }
     MoneyAdjust(Money, (float)-cost, false);
@@ -691,6 +796,7 @@ static void PlayCustomEvent(void *scene, int index) {
     CeLogBegin();
     if (!IgRun(scene, gCeTitle, &gCeFirst, person, false, CeAnswer)) {
         MoneyAdjust(Money, (float)cost, false);
+        CeLogPurchase(PURCHASE_REFUNDED, index, cost, LOG_EN(L"its popup could not be shown"));
         wchar_t s[200];
         swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
         Message(GameWindow(), s);
@@ -714,6 +820,7 @@ static void PlayCustomEvent(void *scene, int index) {
 // The event itself always plays in the game's own popup (above); only these choosers and editors are Windows dialogs.
 enum { CE_MAX_TITLE = 60, CE_MAX_CHOICE = 60, CE_MAX_TEXT = 20000, CE_MAX_MONEY = 1000000, CE_MAX_FOOD = 100000,
        CE_MAX_WEIGHT = 1000, CE_MAX_MESS = 15 };
+static_assert(kCeFileMaxMoney == CE_MAX_MONEY && kCeFileMaxFood == CE_MAX_FOOD);   // the loader checks these limits
 static const unsigned kCeSickFilter = 1u << 7;   // F08, Serious illness and medical emergencies (EFFECT_FILTERS)
 
 // ---- text
@@ -1248,14 +1355,42 @@ static void CeSerialize(const CeEvent *const *list, int count, CeBytes &b) {
 
 // The whole file, through a new file beside it that then replaces it (MoveFileEx): a failed save leaves the old
 // file as it was. False when it could not be saved.
+// A file that was not read whole (gCeWrittenDamaged) is first copied aside, kept as it was, beside it as "Written
+// Custom Events.dat.damaged" (then .damaged2 ... .damaged99; an earlier one is never replaced: VF2's own, #669, the
+// VV-to-VF porting audit 2026-12-10); when it cannot be, nothing is saved (gCeSaveWhy says why).
 static bool CeSaveWritten(const CeEvent *const *list, int count) {
+    gCeSaveWhy = 0;
     wchar_t path[MAX_PATH], temp[MAX_PATH];
-    if (!CeWrittenPath(path, MAX_PATH, true) || wcslen(path) + 5 >= MAX_PATH) return false;
+    if (!CeWrittenPath(path, MAX_PATH, true) || wcslen(path) + 12 >= MAX_PATH) return false;
     wcscpy_s(temp, MAX_PATH, path);
     wcscat_s(temp, MAX_PATH, L".new");
     CeBytes b = {};
     CeSerialize(list, count, b);
     if (b.bad) { free(b.p); return false; }
+    if (gCeWrittenDamaged) {
+        bool aside = false;
+        for (int k = 1; k <= 99 && !aside; ++k) {
+            wchar_t kept[MAX_PATH];
+            wcscpy_s(kept, MAX_PATH, path);                                  // a file's name: never translated
+            wcscat_s(kept, MAX_PATH, L".damaged");
+            if (k > 1) {
+                wchar_t number[8];
+                _itow_s(k, number, 8, 10);
+                wcscat_s(kept, MAX_PATH, number);
+            }
+            if (CopyFileW(path, kept, TRUE)) { aside = true; break; }       // never over an earlier one
+            DWORD error = GetLastError();
+            if (error == ERROR_FILE_NOT_FOUND) { aside = true; break; }    // it is gone already: nothing to keep
+            if (error != ERROR_FILE_EXISTS) break;
+        }
+        if (!aside) {
+            free(b.p);
+            gCeSaveWhy = TR(L"Written Custom Events.dat was not read whole, and a copy of it could not be set aside "
+                            L"(as Written Custom Events.dat.damaged), so nothing was saved and none of its events "
+                            L"were lost.");
+            return false;
+        }
+    }
     HANDLE f = CreateFileW(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (f == INVALID_HANDLE_VALUE) { free(b.p); return false; }
     DWORD put = 0;
@@ -1266,6 +1401,7 @@ static bool CeSaveWritten(const CeEvent *const *list, int count) {
         DeleteFileW(temp);
         return false;
     }
+    gCeWrittenDamaged = false;              // the file now holds exactly what is in memory (its copy is aside)
     return true;
 }
 
@@ -1707,7 +1843,7 @@ static INT_PTR CALLBACK CeWriterProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
             int at = w->index >= 0 ? w->index - gCompiledEventCount : gCustomEventCount - gCompiledEventCount;
             if (!why && !CeCommitWritten(at, &ev)) {
                 CeEventFree(ev);
-                why = TR(L"The event could not be saved, so nothing was changed.");
+                why = gCeSaveWhy ? gCeSaveWhy : TR(L"The event could not be saved, so nothing was changed.");
             }
             free(title);
             free(text);
@@ -1903,6 +2039,10 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
                                 L"the patcher's Custom Events folder (see the example file there), then click "
                                 L"Enable/Disable Patches."));
         SetDlgItemTextW(dlg, ID_CE_NOTE, s);
+        if (gCeLoadWhy[0] && !gCeLoadTold) {           // an event that was not loaded, and why (once a session)
+            gCeLoadTold = true;
+            Message(dlg, gCeLoadWhy);
+        }
         return TRUE;
     }
     case WM_COMMAND: {
@@ -1917,23 +2057,33 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
             if (CeKeptOut(gCustomEvents[index])) {
                 Message(dlg, TR(L"This event can make someone sick, and your Content Filters keep serious illness out "
                                 L"(F08). Edit the event to take the sickness out, or untick F08 in the patcher."));
+                CeLogPurchase(PURCHASE_REFUSED, index, CustomEventCost(),
+                              LOG_EN(L"the Content Filters keep serious illness out (F08)"));
                 break;
             }
             if (CurrentMoney() < CustomEventCost()) {
                 swprintf(s, 400, TR(L"A custom event costs $%d, and you don't have enough money."), CustomEventCost());
                 Message(dlg, s);
+                swprintf(s, 400, LOG_EN(L"not enough money ($%.0f)"), CurrentMoney());
+                CeLogPurchase(PURCHASE_REFUSED, index, CustomEventCost(), s);
                 break;
             }
             swprintf(s, 400, TR(L"%.80ls\n\nPlay this event for $%d? It pops up as soon as the Upgrades menu is "
                                 L"closed."),
                      gCustomEvents[index].title, CustomEventCost());
-            if (!Confirm(dlg, s)) break;
+            if (!Confirm(dlg, s)) {
+                CeLogPurchase(PURCHASE_CANCELLED, index, CustomEventCost(), LOG_EN(L"No on the price question"));
+                break;
+            }
             // The Virtual Villagers patcher's rule for risky (never crashing) effects: allowed, at the player's own risk.
             if ((gCustomEvents[index].risky || CeEventRisky(gCustomEvents[index]))
                 && MessageBoxW(dlg, TR(L"This event can lower health or set the food to 0. Do this at your own risk?"),
                                TR(L"Virtual Families 1 Fun Patcher"),
-                               MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING) != IDOK)
+                               MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING) != IDOK) {
+                CeLogPurchase(PURCHASE_CANCELLED, index, CustomEventCost(),
+                              LOG_EN(L"Cancel on the at-your-own-risk question"));
                 break;
+            }
             gCustomPending = index + 1;
             EndDialog(dlg, 1);
         } else if (id == ID_CE_WRITE && HIWORD(wp) == BN_CLICKED) {
@@ -1958,16 +2108,20 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
                      gCustomEvents[index].title);
             if (!ConfirmRisky(dlg, s)) break;
             if (!CeCommitWritten(index - gCompiledEventCount, 0)) {
-                Message(dlg, TR(L"The event could not be deleted, so nothing was changed."));
+                Message(dlg, gCeSaveWhy ? gCeSaveWhy : TR(L"The event could not be deleted, so nothing was changed."));
                 break;
             }
             CeFillList(dlg, index < gCustomEventCount ? index : gCustomEventCount - 1);
         } else if (id == IDCANCEL) {
             EndDialog(dlg, 0);                           // Cancel, Esc: nothing played, nothing charged
+            CeLogPurchase(PURCHASE_CANCELLED, -1, CustomEventCost(), LOG_EN(L"Cancel (or Esc)"));
         }
         return TRUE;
     }
-    case WM_CLOSE: EndDialog(dlg, 0); return TRUE;   // the X: the same as Cancel
+    case WM_CLOSE:                                       // the X: the same as Cancel
+        EndDialog(dlg, 0);
+        CeLogPurchase(PURCHASE_CANCELLED, -1, CustomEventCost(), LOG_EN(L"the window's X"));
+        return TRUE;
     }
     return FALSE;
 }
