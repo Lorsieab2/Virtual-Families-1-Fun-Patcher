@@ -88,6 +88,35 @@ static void MeDescribe(int k, wchar_t *out, int cap);
 static bool EvMailQueue(int kind, int index, int cost);   // event_mail.inc: an e-mail waiting on the computer
 enum { EV_MAIL_GAME = 1, EV_MAIL_MORE = 2 };
 static const int kPickMoreBase = 1000;   // more_events.inc ME_PICK_BASE
+static const wchar_t *MeTitle(int k);
+
+// The Family History log's "Event: ..." line for a picked entry (the game's event `index`, or More Events' at
+// kPickMoreBase + k): its English title where the translation knows it, and where it shows.
+static void PickEventLogLine(int index, wchar_t *out, int cap) {
+    out[0] = 0;
+    if (index >= kPickMoreBase) {
+        int k = index - kPickMoreBase;
+        if (k < MoreEventCount())
+            swprintf(out, cap, LOG_EN(L"Event: %.120ls (%ls)"), MeTitle(k),
+                     MeIsEmailPick(k) ? LOG_EN(L"Email Event") : LOG_EN(L"Popup Event"));
+        return;
+    }
+    if (index < 1 || index > kIslandEventCount || !IslandEventListReady() || !IslandEventList[index]) return;
+    void *event = IslandEventList[index];
+    int id = ((EventIntFn)(*(void ***)event)[EventTitleSlot])(event);
+    wchar_t title[128];
+    if (const char *english = GameEnglish(id)) MultiByteToWideChar(1252, 0, english, -1, title, 128);
+    else wcscpy_s(title, 128, GameTextW(GetString(StringsGet(), id), 120));
+    title[127] = 0;
+    swprintf(out, cap, LOG_EN(L"Event: %ls (%ls)"), title,
+             EventIsEmail(event) ? LOG_EN(L"Email Event") : LOG_EN(L"Popup Event"));
+}
+
+static void LogPick(int what, int index, int price, const wchar_t *how) {
+    wchar_t line[200];
+    PickEventLogLine(index, line, 200);
+    LogPurchase(what, LOG_EN(L"Pick an Event"), line, price, how);
+}
 
 // The Virtual Villagers patcher's Pick Island Event (VVFP-ref origin/main native/vvfp_story_upgrades/
 // vvfp_story_upgrades.rc, dialog 301): the list on the left, the picked entry described on the right (what it is,
@@ -180,19 +209,28 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             if (CurrentMoney() < PickAnEventCost()) {
                 swprintf(s, 400, TR(L"Pick an Event costs $%d, and you don't have enough money."), PickAnEventCost());
                 Message(dlg, s);
+                wchar_t how[80];
+                swprintf(how, 80, LOG_EN(L"not enough money ($%.0f)"), CurrentMoney());
+                LogPick(PURCHASE_REFUSED, index, PickAnEventCost(), how);
                 break;
             }
             swprintf(s, 400, TR(L"%s\n\nPick this event for $%d? It pops up as soon as the Upgrades menu is closed; "
                                 L"an Email Event arrives on the computer."), label, PickAnEventCost());
-            if (!Confirm(dlg, s))
+            if (!Confirm(dlg, s)) {
+                LogPick(PURCHASE_CANCELLED, index, PickAnEventCost(), LOG_EN(L"No on the price question"));
                 break;
+            }
             gPickPending = index;
             EndDialog(dlg, 1);   // the Upgrades menu closes too: the event shows the game's own dialog
         } else if (LOWORD(wp) == IDCANCEL) {
             EndDialog(dlg, 0);   // Cancel, Esc: nothing picked, nothing charged
+            LogPick(PURCHASE_CANCELLED, 0, PickAnEventCost(), LOG_EN(L"Cancel (or Esc)"));
         }
         return TRUE;
-    case WM_CLOSE: EndDialog(dlg, 0); return TRUE;   // the X: the same as Cancel
+    case WM_CLOSE:                                       // the X: the same as Cancel
+        EndDialog(dlg, 0);
+        LogPick(PURCHASE_CANCELLED, 0, PickAnEventCost(), LOG_EN(L"the window's X"));
+        return TRUE;
     }
     return FALSE;
 }
@@ -243,6 +281,7 @@ static void FirePickedEvent(void *scene, int index) {
     if (EventIsEmail(IslandEventList[index])) {
         if (!EvMailQueue(EV_MAIL_GAME, index, cost)) {
             MoneyAdjust(Money, (float)cost, false);
+            LogPick(PURCHASE_REFUNDED, index, cost, LOG_EN(L"its e-mail could not be put on the computer"));
             wchar_t s[200];
             swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
             Message(GameWindow(), s);
@@ -260,6 +299,7 @@ static void FirePickedEvent(void *scene, int index) {
         IslandEventList[i] = kept[i];
     if (!fired) {
         MoneyAdjust(Money, (float)cost, false);
+        LogPick(PURCHASE_REFUNDED, index, cost, LOG_EN(L"it could not happen now"));
         wchar_t s[200];
         swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
         Message(GameWindow(), s);

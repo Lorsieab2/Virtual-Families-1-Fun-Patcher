@@ -670,12 +670,21 @@ static bool CeAnswer(int k, IgContent *next) {
 
 // After the store's windows have closed: the event, in the game's own popup over the scene (the game waits while it
 // is up, as for any Random Event). When the popup cannot be shown nothing happens and nothing is charged.
+// The Family History log: a Custom Events purchase that did not happen (LogPurchase), with the event's title.
+static void CeLogPurchase(int what, int index, int price, const wchar_t *how) {
+    wchar_t line[120] = L"";
+    if (index >= 0 && index < gCustomEventCount && gCustomEvents[index].title)
+        swprintf(line, 120, LOG_EN(L"Event: %.100ls"), gCustomEvents[index].title);
+    LogPurchase(what, LOG_EN(L"Custom Events"), line, price, how);
+}
+
 static void PlayCustomEvent(void *scene, int index) {
     if (index < 0 || index >= gCustomEventCount) return;
     const CeEvent &ev = gCustomEvents[index];
     int cost = CustomEventCost();
     int person = CePickPerson();
     if (!IgCanShow(scene, person)) {
+        CeLogPurchase(PURCHASE_REFUSED, index, cost, LOG_EN(L"its popup could not be shown"));
         wchar_t s[200];
         swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
         Message(GameWindow(), s);
@@ -691,6 +700,7 @@ static void PlayCustomEvent(void *scene, int index) {
     CeLogBegin();
     if (!IgRun(scene, gCeTitle, &gCeFirst, person, false, CeAnswer)) {
         MoneyAdjust(Money, (float)cost, false);
+        CeLogPurchase(PURCHASE_REFUNDED, index, cost, LOG_EN(L"its popup could not be shown"));
         wchar_t s[200];
         swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
         Message(GameWindow(), s);
@@ -1917,23 +1927,33 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
             if (CeKeptOut(gCustomEvents[index])) {
                 Message(dlg, TR(L"This event can make someone sick, and your Content Filters keep serious illness out "
                                 L"(F08). Edit the event to take the sickness out, or untick F08 in the patcher."));
+                CeLogPurchase(PURCHASE_REFUSED, index, CustomEventCost(),
+                              LOG_EN(L"the Content Filters keep serious illness out (F08)"));
                 break;
             }
             if (CurrentMoney() < CustomEventCost()) {
                 swprintf(s, 400, TR(L"A custom event costs $%d, and you don't have enough money."), CustomEventCost());
                 Message(dlg, s);
+                swprintf(s, 400, LOG_EN(L"not enough money ($%.0f)"), CurrentMoney());
+                CeLogPurchase(PURCHASE_REFUSED, index, CustomEventCost(), s);
                 break;
             }
             swprintf(s, 400, TR(L"%.80ls\n\nPlay this event for $%d? It pops up as soon as the Upgrades menu is "
                                 L"closed."),
                      gCustomEvents[index].title, CustomEventCost());
-            if (!Confirm(dlg, s)) break;
+            if (!Confirm(dlg, s)) {
+                CeLogPurchase(PURCHASE_CANCELLED, index, CustomEventCost(), LOG_EN(L"No on the price question"));
+                break;
+            }
             // The Virtual Villagers patcher's rule for risky (never crashing) effects: allowed, at the player's own risk.
             if ((gCustomEvents[index].risky || CeEventRisky(gCustomEvents[index]))
                 && MessageBoxW(dlg, TR(L"This event can lower health or set the food to 0. Do this at your own risk?"),
                                TR(L"Virtual Families 1 Fun Patcher"),
-                               MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING) != IDOK)
+                               MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING) != IDOK) {
+                CeLogPurchase(PURCHASE_CANCELLED, index, CustomEventCost(),
+                              LOG_EN(L"Cancel on the at-your-own-risk question"));
                 break;
+            }
             gCustomPending = index + 1;
             EndDialog(dlg, 1);
         } else if (id == ID_CE_WRITE && HIWORD(wp) == BN_CLICKED) {
@@ -1964,10 +1984,14 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
             CeFillList(dlg, index < gCustomEventCount ? index : gCustomEventCount - 1);
         } else if (id == IDCANCEL) {
             EndDialog(dlg, 0);                           // Cancel, Esc: nothing played, nothing charged
+            CeLogPurchase(PURCHASE_CANCELLED, -1, CustomEventCost(), LOG_EN(L"Cancel (or Esc)"));
         }
         return TRUE;
     }
-    case WM_CLOSE: EndDialog(dlg, 0); return TRUE;   // the X: the same as Cancel
+    case WM_CLOSE:                                       // the X: the same as Cancel
+        EndDialog(dlg, 0);
+        CeLogPurchase(PURCHASE_CANCELLED, -1, CustomEventCost(), LOG_EN(L"the window's X"));
+        return TRUE;
     }
     return FALSE;
 }

@@ -94,6 +94,8 @@ static bool __fastcall EvMailOpen(void *events, void *, void *scene) {
     }
     if (!done) {
         MoneyAdjust(Money, (float)m.cost, false);
+        LogPick(PURCHASE_REFUNDED, m.kind == EV_MAIL_MORE ? kPickMoreBase + m.index : m.index, m.cost,
+                LOG_EN(L"it could not happen when its e-mail was opened"));
         MeGiveBack(m.cost);
     }
     return done;
@@ -225,6 +227,9 @@ static void EvMailGiveBackUnmatched(const EvMail *mail, int count, const char *p
     if (gMailShut[slot] || count <= 0) return;
     if (total > 0) MoneyAdjust(Money, (float)total, false);
     wchar_t s[300];
+    swprintf(s, 300, LOG_EN(L"E-mails waiting: %d"), count);
+    LogPurchase(PURCHASE_REFUNDED, LOG_EN(L"Pick an Event"), s, (int)total,
+                LOG_EN(L"the loaded save is not the one they were bought in"));
     swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer belonged to a different version of this "
                         L"save, so they were taken off the computer and your $%lld was given back."), count, total);
     LeaveFullscreen windowed;

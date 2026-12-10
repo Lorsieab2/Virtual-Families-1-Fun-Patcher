@@ -836,6 +836,7 @@ static void MePlayPicked(int k, void *scene) {
     gMeHeld = 0;
     bool email = MeKind(k) == ME_EMAIL;
     if (person < 0 || (!email && !IgCanShow(scene, person))) {
+        LogPick(PURCHASE_REFUSED, kPickMoreBase + k, cost, LOG_EN(L"it could not happen now"));
         MeGiveBack(cost);
         return;
     }
@@ -843,6 +844,7 @@ static void MePlayPicked(int k, void *scene) {
     if (email) {
         if (!EvMailQueue(EV_MAIL_MORE, k, cost)) {
             MoneyAdjust(Money, (float)cost, false);
+            LogPick(PURCHASE_REFUNDED, kPickMoreBase + k, cost, LOG_EN(L"its e-mail could not be put on the computer"));
             MeGiveBack(cost);
         }
         return;
@@ -850,6 +852,7 @@ static void MePlayPicked(int k, void *scene) {
     MeCountEvent();                              // as a picked game event counts, through FireEvent
     if (!MePlay(k, person, scene)) {
         MoneyAdjust(Money, (float)cost, false);
+        LogPick(PURCHASE_REFUNDED, kPickMoreBase + k, cost, LOG_EN(L"it could not happen now"));
         MeGiveBack(cost);
         return;
     }
