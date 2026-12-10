@@ -1871,7 +1871,7 @@ def restore_backup(args: argparse.Namespace) -> int:
 
 TREE_PICTURES = Path(__file__).resolve().parent / "tree_pictures"   # vf1_family_tree.PICTURES
 # Virtual Families 1's own icon, on the patcher's windows (vf1_patcher_gui, vf1_close_check): the game exe's icon,
-# unchanged, and its 48x48 picture. In the repository in patcher\assets\; a release ships them beside the scripts.
+# unchanged, and its 32x32 picture. In the repository in patcher\assets\; a release ships them beside the scripts.
 PATCHER_ICON_FOLDER = Path(__file__).resolve().parent / "assets"
 PATCHER_ICON_FILES = ("patcher_icon.ico", "patcher_icon.png")
 
@@ -2114,7 +2114,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
     lines += [f"  {path.name}" for path in sorted(TREE_PICTURES.glob("*.png"))]
     lines += [
         f"- {BUNDLE_FOLDER}\\patcher_icon.ico and patcher_icon.png: Virtual Families 1's own icon (the icon in",
-        "  the game's exe, unchanged; the PNG is its 48x48 picture), on the patcher's windows and beside its title.",
+        "  the game's exe, unchanged; the PNG is its 32x32 picture), on the patcher's windows and beside its title.",
         "- The Picture Studio (Tools tab) ships no game pictures: it reads the chosen game folder's Images and",
         "  Assets\\animpts.dat, and the saves, at the time it draws (the patched look of what is carried uses the",
         "  patcher's own payload pictures). It writes the PNG pictures you save, where you choose, and, on its",
