@@ -1,5 +1,5 @@
 """Big Game Window (1024x768) (vf1bigwindow.dll, native/vf1bigwindow): the game's window opens at 1024x768 and comes
-back at 1024x768 after full screen, with Sharp Full Screen Picture (4K Filter) on or off (the owner, 2026-12-05: "Wow
+back at 1024x768 after full screen, with Sharp Full Screen Picture (AI 4K Filter) on or off (the owner, 2026-12-05: "Wow
 I like how VF1's window's so big! I want that for all games!!"; asked whether always, even with the 4K filter off:
 "Always big").
 
@@ -54,7 +54,7 @@ def test_the_row_ships_the_dll_on_by_default():
     assert r["requires"] == ["FixVanillaGameBugs"]           # its mouse fix maps the mouse in a bigger window
     assert r["files"] == [{"source": "vf1bigwindow.dll", "target": "Virtual Families 1 Patcher Files/vf1bigwindow.dll"}]
     assert "**Needs Fix Vanilla Game Bugs**" in r["description"]
-    assert "whether Sharp Full Screen Picture (4K Filter) is on or off" in r["description"]
+    assert "whether Sharp Full Screen Picture (AI 4K Filter) is on or off" in r["description"]
     assert "comes back at 1024x768 after full screen" in r["description"]
     assert "(TEST)" not in r["description"]
 
@@ -73,11 +73,12 @@ def test_default_patches_owners_defaults_and_select_all_tick_it():
     assert ROW_ID in every
 
 
-def test_the_filter_off_in_the_presets_leaves_it_on():
-    """The owner, 2026-12-08: "Turn the 4k filter off in defaults and in owners defaults for all games please. But
-    keep the big windows patch": the filter is off in Default Patches and Owner's Defaults, this row is not."""
+def test_big_window_is_on_in_both_presets_whatever_the_filter():
+    """The owner, 2026-12-08: "... But keep the big windows patch": this row is on in Default Patches and Owner's
+    Defaults; the filter is off in Default Patches and on in Owner's Defaults (2026-12-09: "ok when you do the final
+    release and any updates in place = 50% strength 4k filter")."""
     settings = vp.manifest_settings(json.loads(MANIFEST.read_text(encoding="utf-8")))
-    assert not settings["SharpPicture"].default and "SharpPicture" in gui.OWNERS_DEFAULT_OFF_SETTING_IDS
+    assert not settings["SharpPicture"].default and "SharpPicture" not in gui.OWNERS_DEFAULT_OFF_SETTING_IDS
     assert settings[ROW_ID].default and ROW_ID not in gui.OWNERS_DEFAULT_OFF_SETTING_IDS
     assert settings[ROW_ID].requires == ("FixVanillaGameBugs",)
     assert "FixVanillaGameBugs" not in gui.OWNERS_DEFAULT_OFF_SETTING_IDS

@@ -27,7 +27,8 @@ patcher's "Virtual Villagers Fun Patcher Files"), holding the rest, which the tw
   and logos in tree_pictures/), the Game Text tool and Render Unicode with In-Game Fonts' shared text rule
   (vf1_text.py, vf1_names.py -- the whole names of the one name limit --, vf1_game_fonts.py, vf1_glyph_gdi.py, vf1_glyph_maker.py, vf1_game_text.py, vf1_unicode_font.py,
   vf1_emoji.py and vf1_glyph_color.py -- colour emoji --, and payload/UnicodeText), stub.json, payload/vf1fun.dll,
-  patcher_icon.ico and patcher_icon.png (Virtual Families 1's own icon, from patcher/assets/)
+  patcher_icon.ico and patcher_icon.png (Virtual Families 1's own icon, from patcher/assets/), and picture_kit/ (the
+  Fish and Plant Tycoon patcher's picture kit, src/picture_kit, byte for byte)
 
 manifest.json gets the version and the SHA-256 and size of every payload
 file, which the patcher checks before it installs them. No game files.
@@ -133,6 +134,12 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
     # left modules out (v1.7's first build shipped without vf1_game_art and the Picture Maker could not open).
     for path in sorted((ROOT / "patcher").glob("*.py")):
         files[path.name] = path.read_bytes()
+    # The Fish and Plant Tycoon patcher's picture kit (src/picture_kit, byte for byte, with its SHA256SUMS): beside
+    # the modules, where vf1_picture_kit imports it from (the Picture tab's styles and the picture error). The kit's
+    # upscaling parts are on hold (the owner, 2026-12-09) and nothing offers them; waifu2x is never shipped.
+    for path in sorted((ROOT / "src" / "picture_kit").iterdir()):
+        if path.is_file():
+            files[f"picture_kit/{path.name}"] = path.read_bytes()
     # The accepted translations (the repository's public translations/ folder, and the older
     # patcher/translations/vf1/), never a "(TEST)" one (the owner: "Only exclude TEST files").
     for folder in (translation_roots if translation_roots is not None else TRANSLATION_FOLDERS):

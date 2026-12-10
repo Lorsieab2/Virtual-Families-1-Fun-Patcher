@@ -447,7 +447,7 @@ def walk(widget):
 
 
 def test_both_tools_are_on_the_tools_tab_with_a_question_mark(app):
-    tools = app.root.nametowidget(app.sections.tabs()[1])
+    tools = app.root.nametowidget(app.sections.tabs()[2])
     texts = [w.cget("text") for w in walk(tools) if w.winfo_class() in ("TLabel", "TButton")]
     assert "Check Saves & Logs..." in texts and "Repair Saves & Logs..." in texts
     assert {"check_logs", "repair_logs"} <= app.help_keys

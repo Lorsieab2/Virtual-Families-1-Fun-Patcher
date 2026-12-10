@@ -170,7 +170,7 @@ def test_the_close_check_script_is_the_one_the_dll_starts():
 
 def test_the_box_is_under_check_and_repair_on_by_default_and_remembered(app, tmp_path):
     import vf1_patcher_gui as gui
-    tools = app.root.nametowidget(app.sections.tabs()[1])
+    tools = app.root.nametowidget(app.sections.tabs()[2])
     boxes = [w for w in walk(tools) if w.winfo_class() == "TCheckbutton" and w.cget("text") == gui.CHECK_LOGS_LABEL]
     assert len(boxes) == 1 and app.check_logs_var.get() is True
     assert "check_logs_automatically" in app.help_keys

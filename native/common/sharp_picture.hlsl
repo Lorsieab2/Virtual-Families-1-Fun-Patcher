@@ -7,12 +7,22 @@
 //   ed_step2     lattice (2W x 2H) -> doubled (2W x 2H): step 2 where X+Y is odd, the rest copied
 //   fit_rows     doubled image     -> (window width) x (doubled height): Catmull-Rom along each row
 //   fit_columns  rows picture      -> the window: Catmull-Rom along each column; outside the picture black
+//   pixel_sharp  frame (W x H)     -> the window in one pass (the Pixel-Sharp style, Fish & Plant Tycoon Fix
+//                                     Patcher, 2026-12-08): each game pixel a whole-number block, blended only on
+//                                     the one-pixel seams between blocks ("sharp bilinear"); outside the picture
+//                                     black.  fitRect as above; fitMap.xy the frame's size.
+//
+// The AI 4K Filter's Strength (picture kit v5, 2026-12-09): fit_columns gives
+// lerp(pixel_sharp, ai4k, strength.x) at each window pixel, pixel_sharp read from the original frame (s1); at
+// strength.x = 1 (Strength 100) that work is skipped and the result is the filter's alone, exactly as before.
 
 sampler2D src : register(s0);         // POINT, CLAMP
+sampler2D frame : register(s1);       // POINT, CLAMP: the original frame (fit_columns' Strength only)
 float4 srcSize : register(c0);        // width, height, 1/width, 1/height of src
 float4 fitRect : register(c1);        // the picture's x, y, w, h in window pixels
 float4 fitMap : register(c2);         // frame w, frame h, prescale, offset (src = prescale * frame + offset)
 float4 fitKernel : register(c3);      // this pass's axis: stretch, support, taps, 0
+float4 strength : register(c4);       // fit_columns: Strength / 100, 1/frame w, 1/frame h, 0
 
 static const float W1 = -0.129633, W2 = 0.629633;   // step 1 taps
 static const float W3 = -0.175068, W4 = 0.675068;   // step 2 taps
@@ -118,6 +128,30 @@ float4 fit_rows(float2 vpos : VPOS) : COLOR {
     return float4(sum / wsum, 1.0);
 }
 
+// Pixel-Sharp at a window pixel inside the picture (`local`: its centre from the picture's corner), read from
+// `from`, the frame (fitMap.xy its size, `inv` 1/its size).  The pixel_sharp pass, and fit_columns' Strength.
+float3 frame_texel(sampler2D from, float2 inv, float2 p) {
+    return tex2Dlod(from, float4((p + 0.5) * inv, 0, 0)).rgb;
+}
+
+float3 pixel_sharp_at(sampler2D from, float2 inv, float2 local) {
+    float2 scale = fitRect.zw / fitMap.xy;               // window pixels per game pixel
+    float2 whole = max(floor(scale), 1.0);              // the block size
+    float2 u = local / scale;                           // in game pixels
+    float2 cell = floor(u);
+    float2 d = frac(u) - 0.5;
+    float2 range = 0.5 - 0.5 / whole;
+    float2 m = cell + (d - clamp(d, -range, range)) * whole + 0.5;   // flat inside a block, a ramp on its seam
+    float2 q = m - 0.5;
+    float2 i0 = floor(q);
+    float2 t = q - i0;
+    float2 i1 = min(i0 + 1.0, fitMap.xy - 1.0);
+    i0 = max(i0, 0.0);
+    float3 top = lerp(frame_texel(from, inv, i0), frame_texel(from, inv, float2(i1.x, i0.y)), t.x);
+    float3 bot = lerp(frame_texel(from, inv, float2(i0.x, i1.y)), frame_texel(from, inv, i1), t.x);
+    return lerp(top, bot, t.y);
+}
+
 float4 fit_columns(float2 vpos : VPOS) : COLOR {
     float2 p = floor(vpos + 0.25);
     float local = p.y + 0.5 - fitRect.y;
@@ -135,7 +169,20 @@ float4 fit_columns(float2 vpos : VPOS) : COLOR {
             wsum += w;
         }
     }
-    return float4(saturate(sum / wsum), 1.0);
+    float3 ai = saturate(sum / wsum);
+    [branch] if (strength.x < 1.0) {
+        ai = lerp(pixel_sharp_at(frame, strength.yz, p + 0.5 - fitRect.xy), ai, strength.x);
+    }
+    return float4(ai, 1.0);
+}
+
+float4 pixel_sharp(float2 vpos : VPOS) : COLOR {
+    float2 p = floor(vpos + 0.25) + 0.5;
+    float2 local = p - fitRect.xy;
+    if (local.x < 0.0 || local.y < 0.0 || local.x >= fitRect.z || local.y >= fitRect.w) {
+        return float4(0.0, 0.0, 0.0, 1.0);
+    }
+    return float4(pixel_sharp_at(src, srcSize.zw, local), 1.0);
 }
 
 float4 vs_quad(float4 p : POSITION) : POSITION {

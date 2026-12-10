@@ -86,8 +86,8 @@ def snapshot(folder):
 
 
 def test_the_tools_tab_has_both_tools_each_with_a_question_mark(app):
-    assert [app.sections.tab(t, "text") for t in app.sections.tabs()] == ["Patches", "Tools"]
-    tools = app.root.nametowidget(app.sections.tabs()[1])
+    assert [app.sections.tab(t, "text") for t in app.sections.tabs()] == ["Patches", "Picture", "Tools"]
+    tools = app.root.nametowidget(app.sections.tabs()[2])
     shown = text_of(tools)
     for expected in ("Back Up Saves...", "Restore Saves...", "How to Use..."):
         assert expected in shown
@@ -243,7 +243,7 @@ def real_form_saves(save):
 
 
 def test_rename_family_is_on_the_tools_tab_with_a_question_mark(app):
-    tools = app.root.nametowidget(app.sections.tabs()[1])
+    tools = app.root.nametowidget(app.sections.tabs()[2])
     assert "Rename Family..." in text_of(tools) and "rename_family" in app.help_keys
 
 
@@ -332,7 +332,7 @@ def copy_form_saves(save):
 
 
 def test_copy_player_slot_is_on_the_tools_tab_with_a_question_mark(app):
-    tools = app.root.nametowidget(app.sections.tabs()[1])
+    tools = app.root.nametowidget(app.sections.tabs()[2])
     assert "Copy Player Slot..." in text_of(tools) and "copy_player_slot" in app.help_keys
 
 
@@ -642,7 +642,7 @@ def speed_saves(save):
 
 
 def test_game_speed_is_on_the_tools_tab_with_a_question_mark(app):
-    tools = app.root.nametowidget(app.sections.tabs()[1])
+    tools = app.root.nametowidget(app.sections.tabs()[2])
     assert "Game Speed..." in text_of(tools) and "game_speed" in app.help_keys
 
 
@@ -782,14 +782,14 @@ def test_the_backup_speed_button_is_off_without_backups(app, save):
 
 
 def test_the_family_tree_maker_is_on_the_tools_tab_with_a_question_mark(app):
-    tools = app.root.nametowidget(app.sections.tabs()[1])
+    tools = app.root.nametowidget(app.sections.tabs()[2])
     assert "Family Tree Maker..." in text_of(tools) and "family_tree" in app.help_keys
 
 
 def test_the_tools_tab_is_laid_out_as_the_virtual_villagers_patchers(app):
     """One box for the game: the save folders found, then the save tools in a row and the family and game tools in
     the next, each link with its "?"; no Refresh link (the line is read again whenever the tab is shown)."""
-    tools = app.root.nametowidget(app.sections.tabs()[1])
+    tools = app.root.nametowidget(app.sections.tabs()[2])
     links = [w.cget("text") for w in walk(tools) if w.winfo_class() == "TLabel" and str(w.cget("style")) == "Link.TLabel"]
     # Add Earlier Deaths to Revive... and Unicode Font... moved down a row: their rows ran past the box's edge.
     assert links == ["Back Up Saves...", "Restore Saves...", "Copy Player Slot...", "Rename Family...", "Game Speed...",
