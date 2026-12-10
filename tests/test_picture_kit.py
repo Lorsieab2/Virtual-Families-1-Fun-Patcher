@@ -20,7 +20,8 @@ class PictureKitTests(unittest.TestCase):
 
     def test_the_kit_imports_nothing_of_the_patcher(self):
         own = {"picture_kit", "__future__", "contextlib", "pathlib", "hashlib", "io", "json", "shutil", "typing",
-               "os", "struct", "subprocess", "tempfile", "zlib", "concurrent", "PIL"}
+               "os", "struct", "subprocess", "tempfile", "zlib", "concurrent", "PIL",
+               "math", "numpy", "threading", "tkinter"}       # filter_preview.py (kit v6): numpy optional
         for path in picture_kit.HERE.glob("*.py"):
             for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
                 names = [a.name for a in node.names] if isinstance(node, ast.Import) else                     [node.module or ""] if isinstance(node, ast.ImportFrom) else []

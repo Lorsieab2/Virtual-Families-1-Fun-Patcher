@@ -46,6 +46,8 @@ import vf1_sliders as sliders  # noqa: E402
 import vf1_custom_events as custom_events  # noqa: E402
 import vf1_more_events as more_events  # noqa: E402
 import vf1_picture_kit as picture_kit  # noqa: E402
+import vf1_picture_preview as picture_preview  # noqa: E402
+from vf1_picture_kit import filter_preview  # noqa: E402
 from vf1_picture_kit import styles as picture_styles  # noqa: E402
 from vf1_scrollbars import FlowRow, scrolled_listbox, window_page, wrap_to_width  # noqa: E402
 from vf1_tree_editor_tools import scrollable_frame  # noqa: E402
@@ -1328,12 +1330,14 @@ class VF1PatcherGUI:
         self.sections = ttk.Notebook(root_frame)
         self.sections.grid(row=1, column=0, sticky="nsew")
         patches_tab = ttk.Frame(self.sections, padding=(0, 10, 0, 0))
-        picture_tab = ttk.Frame(self.sections, padding=14)
+        picture_tab = ttk.Frame(self.sections)
         tools_tab = ttk.Frame(self.sections, padding=14)
         self.sections.add(patches_tab, text="Patches")
         self.sections.add(picture_tab, text=PICTURE_TAB_TITLE)
         self.sections.add(tools_tab, text="Tools")
-        self._build_picture_tab(picture_tab)
+        # The Picture tab scrolls inside itself (its live preview makes it taller than the Patches tab can be when
+        # the page is short of room and the notebook gives up height).
+        self._build_picture_tab(scrollable_frame(picture_tab, padding=14))
         patches_tab.columnconfigure(0, weight=1)
         patches_tab.rowconfigure(1, weight=1)
         self._build_file_section(patches_tab).grid(row=0, column=0, sticky="ew")
@@ -2617,6 +2621,27 @@ class VF1PatcherGUI:
         box.pack(anchor="w", fill="x", pady=(8, 0))
         return box
 
+    def _picture_preview(self, parent: tk.Widget) -> None:
+        """The live preview under the Strength slider (picture kit v6, filter_preview.PreviewPane): the game's
+        Details screen with one family member (vf1_picture_preview.preview_scene, drawn from the chosen game folder),
+        as the filter shows it on this screen with the chosen style, Strength and fit; redrawn when any of them or the
+        game folder changes. Without a readable game folder the kit's test picture is shown."""
+        self.picture_preview = filter_preview.PreviewPane(
+            parent, picture_preview.preview_scene,
+            lambda: (picture_kit.shown_style(self.sharp_picture_style_var.get()), self.sharp_picture_strength(),
+                     self.sharp_picture_fit_var.get() == "stretch"),
+            self.game_dir_var.get)
+        # A blank picture of the preview's full size until the first is drawn, so the tab's layout does not jump
+        # (the kit's preview is never bigger: FAST_VIEW with numpy, SLOW_VIEW without).
+        view_w, view_h = filter_preview.FAST_VIEW if filter_preview.np is not None else filter_preview.SLOW_VIEW
+        self._picture_preview_blank = tk.PhotoImage(master=self.root, width=view_w, height=view_h)
+        self.picture_preview.canvas.configure(image=self._picture_preview_blank)
+        self.picture_preview.pack(anchor="w", pady=(10, 0))
+        for var in (self.sharp_picture_style_var, self.sharp_picture_strength_var, self.sharp_picture_fit_var,
+                    self.game_dir_var):
+            var.trace_add("write", lambda *_args: self.picture_preview.changed())
+        self.picture_preview.changed()
+
     def _picture_fit_choices(self, parent: tk.Widget) -> None:
         for value, text in (("bars", SHARP_PICTURE_BARS_LABEL), ("stretch", SHARP_PICTURE_STRETCH_LABEL)):
             wrap_to_width(ttk.Radiobutton(parent, text=text, value=value, variable=self.sharp_picture_fit_var,
@@ -2635,6 +2660,7 @@ class VF1PatcherGUI:
         styles_box.grid(row=2, column=0, sticky="ew", pady=(10, 0))
         self._picture_style_choices(styles_box)
         self._picture_strength_slider(styles_box)
+        self._picture_preview(styles_box)
         fit_box = ttk.LabelFrame(tab, text="Wide screens", style="Section.TLabelframe", padding=10)
         fit_box.grid(row=3, column=0, sticky="ew", pady=(10, 0))
         head = ttk.Frame(fit_box)

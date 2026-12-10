@@ -409,7 +409,10 @@ Filter) is ticked and the window is bigger than the game. AI 4K Filter (the
 default) redraws the picture sharp and smooth; Pixel-Sharp makes each game
 pixel a crisp square block, only the seams softened (the original art, big).
 Strength (0 to 100, 50 by default): lower keeps the original pixel art;
-higher is smoother (more AI look). 100 is the full AI 4K Filter.
+higher is smoother (more AI look). 100 is the full AI 4K Filter. Under it a
+preview shows the game's Details screen, drawn from your game folder, as
+the filter will show it on your screen; it changes as you change the
+settings. Without a game folder chosen it shows a test picture.
 Black bars or stretch are chosen there too. Patch again after a change.
 
 How to patch

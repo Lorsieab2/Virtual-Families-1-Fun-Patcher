@@ -46,12 +46,12 @@ VV_FILES = {
     "vv4k_filters.c": "453FA2A4CF9CB35A2B2548CEBCC7433F5700841DF96EE2D516F6EA48FF7A9403",
     "vv4k_filters.h": "967B3515C2BF3E565D96EEB2CA7109D9D1DAD8CBBC7238D3C26CF0BF0BEC9735",
 }
-# The Fish and Plant Tycoon Fix Patcher's picture kit v5 (its commit 7c39a10; the AI 4K Filter's Strength): the native side in native/common (the
+# The Fish and Plant Tycoon Fix Patcher's picture kit v6 (its commit 8443225; v5's Strength and v6's live preview): the native side in native/common (the
 # AI 4K Filter's shaders plus the Pixel-Sharp entry, the Direct3D side every game's companion shares, and the Upscaled
 # Art drawing, not wired into Virtual Families 1 yet), byte for byte with CRLF read as LF (the owner, 2026-12-09: "all
 # chats need to coordinate so they have the same upscaling implementation, code etc!!!").
-FP_COMMIT = "7c39a10"
-KIT_VERSION = 5
+FP_COMMIT = "8443225"
+KIT_VERSION = 6
 COMMON = ROOT / "native" / "common"
 FP_FILES = {
     "sharp_picture.h": "171e5ba4122d9490b9b1df12cb4f373840b5b1c201353533adbab6ca8967c24a",
@@ -60,8 +60,9 @@ FP_FILES = {
     "upscaled_art.hlsl": "d91ca0e48a1102e579565f5c10b94f1758879ce6c707409403b52e4e661256f6",
 }
 KIT_FILES = {
-    "__init__.py": "caefea9f1c985129398b29048c7a1113af3ee1a5eb967f0c7a42cd7d77eb9e0a",
+    "__init__.py": "b6e62a6fda42b3e7d01c2c4f9a1a1be63d4e7a22bf0cd376556ff82da8144fd7",
     "__main__.py": "b00308a55ab666499d3aca2e8072ad2068882cecc032bf48b5218fa890676004",
+    "filter_preview.py": "41a2a271e75bd964e2da635af953c857dc8a875ef3953bba6515f81620158892",
     "studio.py": "600dd61476c522674c2733442c535e2f4b7e2e97856f0400757cf7f9231a2bbf",
     "styles.py": "8a6629e84b9d4f15cb6c6d77410d02a623863ab1750a7749b37db91d626864a3",
     "upscaled_art.py": "9d3dfe6313676494f79c13491401e5f14f91ef95593ec1be4a51da88e56108ba",
@@ -361,7 +362,8 @@ def test_the_picture_tab(app):
     bars or stretch, and whether Sharp Full Screen Picture is ticked; a choice is saved at once and patched with."""
     assert [app.sections.tab(t, "text") for t in app.sections.tabs()] == ["Patches", "Picture", "Tools"]
     tab = app.root.nametowidget(app.sections.tabs()[1])
-    radios = [w for w in _walk(tab) if w.winfo_class() == "TRadiobutton"]
+    preview = set(_walk(app.picture_preview.frame))                 # the live preview's own 1x / 2x (kit v6)
+    radios = [w for w in _walk(tab) if w.winfo_class() == "TRadiobutton" and w not in preview]
     assert [r.cget("text") for r in radios] == [f"{label}: {about}" for _k, label, about in
                                                 gui.picture_kit.STYLES] + \
         [gui.SHARP_PICTURE_BARS_LABEL, gui.SHARP_PICTURE_STRETCH_LABEL]
@@ -419,6 +421,8 @@ def test_the_guides_name_it():
     assert any("Strength slider (0 to 100, 50 by default): lower keeps the original pixel art" in line
                for line in lines)
     assert "Strength (0 to 100, 50 by default): lower keeps the original pixel art;" in text
+    assert "Under it a preview shows the game's Details screen, drawn from your game folder" in flat
+    assert any(line.startswith("Under it a preview shows the game's Details screen") for line in lines)
     assert "Sharp Full Screen Picture (AI 4K Filter) is on, with the AI 4K Filter at Strength 50 and black bars; " \
            "Big Game Window " \
            "(1024x768) stays on." in owners
@@ -456,7 +460,7 @@ def test_the_native_kit_files_are_the_fish_tycoon_patchers(name):
 
 
 @pytest.mark.parametrize("name", sorted(KIT_FILES))
-def test_the_picture_kit_is_version_5(name):
+def test_the_picture_kit_is_version_6(name):
     import picture_kit
     assert picture_kit.KIT_VERSION == KIT_VERSION
     assert lf_sha256(ROOT / "src" / "picture_kit" / name) == KIT_FILES[name], FP_COMMIT
