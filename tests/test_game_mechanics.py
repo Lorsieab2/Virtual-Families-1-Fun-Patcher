@@ -571,7 +571,7 @@ def test_the_patchers_store_changes():
 
 
 def test_game_mechanics_is_on_the_tools_tab_with_a_question_mark(app):
-    tools = app.root.nametowidget(app.sections.tabs()[1])
+    tools = app.root.nametowidget(app.sections.tabs()[2])
     assert "Game Mechanics..." in text_of(tools) and "game_mechanics" in app.help_keys
 
 

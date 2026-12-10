@@ -363,7 +363,7 @@
       "ids": ["BigGameWindow"],
       "guide": [
         "The game's window opens at 1024x768 (the Virtual Villagers games' size) instead of 800x600, and comes back at that size after full screen.",
-        "It works with Sharp Full Screen Picture (4K Filter) on or off. With the filter off the picture is stretched as in full screen, a little blocky; with it on it is sharp.",
+        "It works with Sharp Full Screen Picture (AI 4K Filter) on or off. With the filter off the picture is stretched as in full screen, a little blocky; with it on it is sharp.",
         "Windows enlarges the window by its display scaling too. Any size you give the window yourself is kept.",
         "Keep Fix Vanilla Game Bugs on with it: it puts the mouse in the right spot (without it the window stays 800x600). On by default. Not yet seen in a running game with the filter off."
       ]
@@ -371,10 +371,13 @@
     {
       "ids": ["SharpPicture"],
       "guide": [
-        "Makes the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky or blurred. No art is replaced.",
+        "The AI 4K Filter, an AI filter, makes the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky or blurred. No art is replaced.",
         "With Big Game Window (1024x768) on, it draws in that bigger window; full screen uses the whole screen. Sharpest with Windows scaling at 100%.",
-        "Black bars keep the picture's shape; clicking a bar does nothing. Its Settings... button can stretch it instead. If the graphics card is too slow, a lighter version is used by itself.",
-        "Keep Fix Vanilla Game Bugs on with it: it puts the mouse in the right spot. Off by default and in Owner's Defaults; Select All Patches ticks it. Not yet seen in a running game."
+        "Black bars keep the picture's shape; clicking a bar does nothing. The Picture tab (or Settings...) can stretch it instead. If the graphics card is too slow, a lighter version is used by itself.",
+        "The Picture tab picks its style: AI 4K Filter (the default) or Pixel-Sharp (each game pixel a crisp square block).",
+        "Its Strength slider (0 to 100, 50 by default): lower keeps the original pixel art; higher is smoother (more AI look). 100 is the full AI 4K Filter.",
+        "Under it a preview shows the game's Details screen, drawn from your game folder, as the filter will show it on your screen; it changes as you change the settings.",
+        "Keep Fix Vanilla Game Bugs on with it: it puts the mouse in the right spot. Off by default; Owner's Defaults and Select All Patches tick it. Not yet seen in a running game."
       ]
     },
     {
@@ -605,7 +608,7 @@
       "title": "Default Patches",
       "guide": [
         "Ticks the recommended set: what a fresh install starts with.",
-        "Every patch except Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, Sharp Full Screen Picture (4K Filter), the Difficulty Sliders and the Experimental Up to 28 Children.",
+        "Every patch except Cheat Upgrades, Flea Market, Free and Guaranteed Cheats, Sharp Full Screen Picture (AI 4K Filter), the Difficulty Sliders and the Experimental Up to 28 Children.",
         "Also off: Skin Tones, Use Unicode Font, Learning Skills Never Fails, Every Random Event Can Happen, More Events, Content Filters, Content Notes and Revive.",
         "Every Difficulty Slider's number goes back to 1x (the bank to the game's 10%), the normal game.",
         "Click Enable/Disable Patches afterwards to apply it."
@@ -618,7 +621,7 @@
         "Get ready to backup saves and double-collect collectibles a lot. I hope you have a good understanding of the game's mechanics. You will need them to survive. -Lorsieab2, the Creator of the Patcher",
         "Ticks the patcher owner's own choice: every patch except Up to 28 Children and Use Unicode Font (Render Unicode with In-Game Fonts is ticked instead).",
         "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats, so every cheat is on and every paid item is free. Content Filters stays off.",
-        "Sharp Full Screen Picture (4K Filter) stays off too; Big Game Window (1024x768) stays on.",
+        "Sharp Full Screen Picture (AI 4K Filter) is on, with the AI 4K Filter at Strength 50 and black bars; Big Game Window (1024x768) stays on.",
         "It ticks every Difficulty Slider too: 2x prices, sickness and food eaten, half salaries, a 1% bank rate, Random Events 4x as often, the rest 1x. Learning Skills Never Fails stays off.",
         "Click Enable/Disable Patches afterwards to apply it."
       ],
@@ -961,7 +964,7 @@
       "section": "Patching",
       "title": "Black bars or stretch",
       "guide": [
-        "Sharp Full Screen Picture (4K Filter): how the picture fills a screen wider than the game.",
+        "Sharp Full Screen Picture (AI 4K Filter): how the picture fills a screen wider than the game.",
         "Black bars (the default) keep the picture's shape, with bars at the sides; a click on a bar does nothing.",
         "Stretch fills the whole screen; everything looks a little wider.",
         "Patch again after a change. Default Patches and Owner's Defaults put it back to black bars."

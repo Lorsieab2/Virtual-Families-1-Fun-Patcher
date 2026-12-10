@@ -19,10 +19,11 @@ What it never touches:
 What it writes: <work>\\owners_defaults_dump.json (everything below) and <work>\\owners_defaults_dump.txt (the same,
 to read), and prints the text.
 - the window's choices: every patch on or off, the eleven sliders' numbers, Skin Tones' Preferred skin tone and
-  Random inheritance, More Events' replacement chance, the Content Filters, Sharp Full Screen Picture's fit and Check
-  logs automatically;
-- what the apply wrote: the modded folder's settings.ini, every section and key as the file holds it, and the
-  patcher's own summary (the enabled patches, the slider numbers, the ini values it set, the files it wrote).
+  Random inheritance, More Events' replacement chance, the Content Filters, Sharp Full Screen Picture (AI 4K
+  Filter)'s Picture tab choices (its style, the AI 4K Filter's Strength and the fit) and Check logs automatically;
+- what the apply wrote: the modded folder's settings.ini and Sharp Picture.ini (the Picture tab's, written only
+  while Sharp Full Screen Picture is on), every section and key as the files hold them, and the patcher's own
+  summary (the enabled patches, the slider numbers, the ini values it set, the files it wrote).
 """
 from __future__ import annotations
 
@@ -128,6 +129,8 @@ def main(argv=None) -> int:
         "skin_tone_twins": value("skin_tone_twins"),
         "more_events_replace_percent": value("more_events_replace_percent"),
         "content_filters": value("content_filters"),
+        "sharp_picture_style": value("sharp_picture_style_var"),
+        "sharp_picture_strength": value("sharp_picture_strength"),
         "sharp_picture_fit": value("sharp_picture_fit_var"),
         "check_logs_automatically": value("check_logs_var"),
     }
@@ -137,6 +140,7 @@ def main(argv=None) -> int:
     root.destroy()
 
     ini_path = modded / patcher.PATCHER_FOLDER / patcher.SETTINGS_INI
+    picture_ini = modded / patcher.PATCHER_FOLDER / getattr(patcher, "SHARP_PICTURE_INI", "Sharp Picture.ini")
     summary = ran["summary"]
     dump = {
         "patcher_dir": str(patcher_dir),
@@ -145,6 +149,7 @@ def main(argv=None) -> int:
         "window_after_owners_defaults": chosen,
         "settings_ini_path": str(ini_path),
         "settings_ini": read_ini(ini_path),
+        "sharp_picture_ini": read_ini(picture_ini) if picture_ini.is_file() else None,
         "apply_summary": {k: summary.get(k) for k in ("enabled_settings", "difficulty_sliders", "settings_ini",
                                                        "written_files", "removed_files", "mode")},
     }
@@ -157,10 +162,17 @@ def main(argv=None) -> int:
     lines += ["", "== Settings windows"]
     lines += [f"  slider {k} = {v}" for k, v in chosen["sliders"].items()]
     for key in ("skin_tone_preferred", "skin_tone_random_inheritance", "skin_tone_twins", "more_events_replace_percent",
-                "content_filters", "sharp_picture_fit", "check_logs_automatically"):
+                "content_filters", "sharp_picture_style", "sharp_picture_strength", "sharp_picture_fit",
+                "check_logs_automatically"):
         lines.append(f"  {key} = {chosen[key]}")
     lines += ["", f"== {ini_path}"]
     for section, keys in dump["settings_ini"].items():
+        lines.append(f"[{section}]")
+        lines += [f"{k}={v}" for k, v in keys.items()]
+    lines += ["", f"== {picture_ini}"]
+    if dump["sharp_picture_ini"] is None:
+        lines.append("  (not written: Sharp Full Screen Picture is off)")
+    for section, keys in (dump["sharp_picture_ini"] or {}).items():
         lines.append(f"[{section}]")
         lines += [f"{k}={v}" for k, v in keys.items()]
     lines += ["", "== Files the apply wrote"]

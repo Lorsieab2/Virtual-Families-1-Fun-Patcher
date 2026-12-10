@@ -184,7 +184,7 @@ static void fm_set(void **slot, void *value) {
 
 typedef int(__cdecl *fm_picture_fn)(int *, int *, int *, int *);
 
-/* While vf1sharp.dll (Sharp Full Screen Picture, the 4K filter) draws the game's picture itself, the picture's place
+/* While vf1sharp.dll (Sharp Full Screen Picture, the AI 4K Filter) draws the game's picture itself, the picture's place
    in the window is its own (black bars or stretched), not SDL's viewport: it says where (x, y, w, h in window
    pixels).  As the Virtual Villagers Fun Patcher's "VVFP Fullscreen Mouse.dll" asks "VVFP Sharp Picture.dll". */
 static int fm_picture(int *x, int *y, int *w, int *h) {

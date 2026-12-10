@@ -38,7 +38,8 @@ def code(path) -> str:
 
 
 def test_every_dll_is_listed():
-    folders = {p.name for p in (ROOT / "native").iterdir() if p.is_dir()}
+    # native/common is the picture kit's shared native files (sharp_picture.h, ...), built into vf1sharp.dll, not a DLL
+    folders = {p.name for p in (ROOT / "native").iterdir() if p.is_dir() and p.name != "common"}
     assert folders == set(pt.DLLS), "a new DLL: list it in tools/vf1_patch_text.DLLS (does it show text?)"
 
 

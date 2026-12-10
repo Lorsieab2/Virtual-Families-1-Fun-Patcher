@@ -36,9 +36,10 @@ MARGIN = 4
 SIZES = (("1x", 1), ("2x", 2), ("4x", 4))
 MAX_SIDE = 8192                 # the largest picture the Picture Maker writes (a custom size is capped)
 
-
-class PictureError(Exception):
-    """A picture that cannot be drawn or read, in words for the player."""
+# A picture that cannot be drawn or read, in words for the player: the shared picture kit's (src/picture_kit, every
+# patcher's same code; the owner, 2026-12-09: "all chats need to coordinate so they have the same upscaling
+# implementation, code etc!!!").
+from vf1_picture_kit import PictureError  # noqa: E402
 
 
 # ------------------------------------------------------------------ the image

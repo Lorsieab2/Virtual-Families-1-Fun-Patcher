@@ -218,14 +218,15 @@ Difficulty Sliders other than 0.1-10x Sickness Speed and 0.1-10x Food Eaten
 **Default Patches** ticks the defaults (every setting except Cheat Upgrades,
 Flea Market, Free and Guaranteed Cheats, Learning Skills Never Fails, Skin Tones,
 Change Sex and Gender Presentation, Revive a Family Member, All Children Collect
-Together, All Three Pets at Once, Sharp Full Screen Picture (4K Filter), Use Unicode
+Together, All Three Pets at Once, Sharp Full Screen Picture (AI 4K Filter), Use Unicode
 Font, Up to 28 Children, Every Random Event Can Happen, More Events, Content Filters,
 Content Notes and the eleven Difficulty Sliders: of the 54 settings, 27 are on and 27
 off) and sets
 every Difficulty Slider back to 1x (the bank to the game's 10%); **Owner's Defaults**
 ticks every setting except Up to 28 Children, Use Unicode Font (Render Unicode
 with In-Game Fonts is ticked instead), Content Filters, Learning Skills Never
-Fails and Sharp Full Screen Picture (4K Filter) (Big Game Window stays ticked), and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
+Fails, and ticks Sharp Full Screen Picture (AI 4K Filter) with the AI 4K Filter style at Strength 50 and black bars (Big Game Window
+stays ticked), and sets the Difficulty Sliders to the owner's numbers (below); **Deselect All
 Patches** unticks everything. **Patch Selection Settings...** opens a window
 with a search box and one checkbox per patch: tick some and press **Tick
 These** or **Untick These**; a patch that needs another ticks it too.
@@ -433,13 +434,34 @@ Six settings change the base game on their own (plus the optional ones below):
   0x486DF3; pinned in `native/vf1headlook/vf1headlook_sites.h`, checked by `tests/test_details_upgrades.py`).
   **Not live tested yet.**
 
-- **Sharp Full Screen Picture (4K Filter)** (a Main Patch, off by default and in Owner's Defaults; Select All Patches
-  ticks it): the Virtual Villagers Fun Patcher's own filter (an edge-directed 2x step, run twice for 4x when the picture is
-  shown at more than twice its size, then a Catmull-Rom fit; no art upscaling) draws the game's 800x600 picture at the
+- **Sharp Full Screen Picture (AI 4K Filter)** (a Main Patch, off by default; Owner's Defaults and Select All Patches
+  tick it; the owner, 2026-12-09: "ok when you do the final release and any updates in place = 50% strength 4k
+  filter"): the Virtual Villagers Fun Patcher's own filter (an edge-directed 2x step, run twice for 4x when the picture is
+  shown at more than twice its size, then a Catmull-Rom fit; no art is replaced), an AI filter, draws the game's 800x600 picture at the
   window's own size, up to 3840x2160, on its own Direct3D 9Ex device. It does not size the window itself: with Big
   Game Window (1024x768) on (the default) it draws in that 1024x768 window; black bars (the default) or stretch,
-  chosen in its Settings window (`settings.ini` `[SharpPicture] Fit`). Over 20 ms of GPU time per frame it steps
-  down to 2x for the session. The game is not DPI aware, so above 100% Windows scaling Windows enlarges the finished
+  chosen on the Picture tab or in its Settings window (`settings.ini` `[SharpPicture] Fit`). Over 20 ms of GPU time
+  per frame it steps down to 2x for the session. The **Picture tab** (the owner, 2026-12-08: "I'd like options:
+  Pixel-sharp / the 4k filter (rename to AI 4k filter) / the graphics replacement"; "use the fish tycoon chats
+  approach") picks its style, written to `Sharp Picture.ini` (`[Sharp Picture] Style=ai-4k|pixel-sharp`,
+  `Stretch=0|1`, `Strength=0..100`) beside the DLL only while the patch is ticked: AI 4K Filter (the default) or
+  Pixel-Sharp (each game pixel a crisp square block, seams softened, one pass), and the AI 4K Filter's **Strength**
+  slider (picture kit v5; 0 to 100 in steps of 5, 50 by default and in Owner's Defaults; "Strength: lower keeps the
+  original pixel art; higher is smoother (more AI look)"): the filter's last pass mixes it with Pixel-Sharp, 100 is
+  the filter exactly as before. Under it a **live preview** (picture kit v6, `filter_preview.PreviewPane`; the
+  owner, 2026-12-09: "make the pic a screenshot of the details screen with a villager on it! for each individual
+  games") shows the game's Details screen with one family member as the filter will show it on this screen with
+  the chosen style, Strength and fit. `patcher/vf1_picture_preview.py` draws that screen at run time from the
+  chosen game folder's own pictures (VD_BG_2.jpg, the bars, the Picture Studio's portrait at (123, 194), the name
+  and age in the game's fonts; no game picture ships); without a readable game folder the kit's test picture is
+  shown. numpy is optional: without it the preview is smaller and drawn in plain Python. Upscaled Art and every other upscaling are on hold (the
+  owner, 2026-12-09: "hold on the upscale work until I say so"): not offered, and an older `Style=upscaled-art` is
+  read as the AI 4K Filter. The shaders and the Direct3D side are the Fish and Plant Tycoon Fix Patcher's
+  **picture kit** (KIT_VERSION 6, its commit 8443225: `native/common/sharp_picture.hlsl` / `sharp_picture.h`, and
+  `src/picture_kit`, whose `styles` give the tab's choices and the ini's text), byte for byte, never edited here
+  (`tests/test_picture_kit.py` checks its SHA256SUMS; `patcher/vf1_picture_kit.py` holds Virtual Families 1's own
+  side; a release ships it as `picture_kit\` beside the modules) (the owner, 2026-12-09: "all chats need to
+  coordinate so they have the same upscaling implementation, code etc!!!"). The game is not DPI aware, so above 100% Windows scaling Windows enlarges the finished
   picture. Its own DLL, `vf1sharp.dll`; the full screen mouse fix (`vf1fsmouse.dll`) asks it where the picture is.
   **Not live tested yet.**
 
@@ -945,8 +967,8 @@ copies as arguments.
   `native\build_headlook.bat` builds `build\vf1headlook.dll` (Upgrades Button on the Details Screen's head look) and
   `native\build_skin.bat` builds `build\vf1skin.dll` (Skin Tones; its masks are `patcher\payload\SkinMasks`,
   made by `tools\vf1_skin_masks.py`) and
-  `native\build_sharp.bat` builds `build\vf1sharp.dll` (Sharp Full Screen Picture (4K Filter); its shaders are
-  compiled with the Windows SDK's `fxc`) and
+  `native\build_sharp.bat` builds `build\vf1sharp.dll` (Sharp Full Screen Picture (AI 4K Filter); its shaders,
+  Pixel-Sharp's `pixel_sharp` among them, are compiled with the Windows SDK's `fxc`) and
   `native\build_bigwindow.bat` builds `build\vf1bigwindow.dll` (Big Game Window (1024x768)) and
   `native\build_gamelog.bat` builds `build\vf1gamelog.dll` (Keep the Game's Own Log) and
   `native\build_stats.bat` builds `build\vf1stats.dll` (Family Statistics) and

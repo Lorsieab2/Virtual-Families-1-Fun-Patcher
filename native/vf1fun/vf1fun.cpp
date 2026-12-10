@@ -2010,7 +2010,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
     if (rate >= 1 && rate <= 11)
         gCheatInterestPercent = rate;
     ApplyEffectiveInterest();
-    // Sharp Full Screen Picture (4K Filter): vf1sharp.dll draws the game's finished picture itself, at whatever size
+    // Sharp Full Screen Picture (AI 4K Filter): vf1sharp.dll draws the game's finished picture itself, at whatever size
     // the window is (Big Game Window's 1024x768 below, or the game's 800x600). Started before vf1fsmouse.dll, which
     // then asks it where the picture is in the window.
     if (SettingOn(L"SharpPicture", false))

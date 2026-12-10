@@ -114,7 +114,7 @@ def test_window_has_the_vf2_sections_and_buttons(app):
     root_frame = app.sections.master                        # the page (in a canvas that scrolls it on a short screen)
     assert [w.cget("text") for w in root_frame.winfo_children() if w.winfo_class() == "TLabelframe"] == ["Run Log"]
     tabs = [app.sections.tab(tab, "text") for tab in app.sections.tabs()]
-    assert tabs == ["Patches", "Tools"], "the patch selection has its own tab, the tools another"
+    assert tabs == ["Patches", "Picture", "Tools"], "the patch selection, the picture and the tools each a tab"
     patches_tab = app.root.nametowidget(app.sections.tabs()[0])
     assert [w.cget("text") for w in patches_tab.winfo_children() if w.winfo_class() == "TLabelframe"] == \
         ["Patch Input", "Patch Settings"]
@@ -180,13 +180,13 @@ def test_each_preset_ticks_exactly_its_set(app):
     assert app.selected_settings() == set()
     app.select_owners_defaults()                                         # Owner's Defaults
     assert app.selected_settings() == everything - {"UpTo28Children", "UseUnicodeFont", "ContentFilters",
-                                                  "LearningSkillsNeverFails", "SharpPicture"}
+                                                  "LearningSkillsNeverFails"}
     assert {"CheatUpgrades", "FreeAndGuaranteedCheats", "FleaMarket", "RenderUnicodeInGameFonts",
-            "BigGameWindow"} <= app.selected_settings()
-    # the owner, 2026-12-08: "Turn the 4k filter off in defaults and in owners defaults for all games please. But
-    # keep the big windows patch"
+            "BigGameWindow", "SharpPicture"} <= app.selected_settings()
+    # the owner, 2026-12-09: "ok when you do the final release and any updates in place = 50% strength 4k filter":
+    # Sharp Full Screen Picture (AI 4K Filter) is on in Owner's Defaults (it was off there since 2026-12-08)
     assert gui.OWNERS_DEFAULT_OFF_SETTING_IDS == frozenset({"UpTo28Children", "UseUnicodeFont", "ContentFilters",
-                                                         "LearningSkillsNeverFails", "SharpPicture"})
+                                                         "LearningSkillsNeverFails"})
     assert gui.OWNERS_DEFAULT_PREFERRED_IDS == frozenset({"RenderUnicodeInGameFonts"})
     app.select_all_settings()                                            # Select All Patches: no Experimental
     assert app.selected_settings() == SELECT_ALL
@@ -677,7 +677,7 @@ def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path)
     assert gui.SKIN_TONE_PREFERENCES[:3] == ("No preference", "Default/Base Game", "S1 Porcelain")
     assert len(gui.SKIN_TONE_PREFERENCES) == 12 and gui.SKIN_TONE_PREFERENCES[-1] == "S10 Ebony"
     assert app.skin_tone_preference() == 7 and app.skin_tone_random() == 35
-    # each row with options has a Settings... button (the sliders, Content Filters, Custom Events, Skin Tones, the 4K filter and More
+    # each row with options has a Settings... button (the sliders, Content Filters, Custom Events, Skin Tones, the AI 4K Filter and More
     # Events' replacement chance), and
     # no row has a drop-down of its own any more
     widgets = list(_widgets_under(app.settings_inner))

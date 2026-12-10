@@ -52,6 +52,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vf1_sliders  # noqa: E402
 import vf1_custom_events  # noqa: E402
 import vf1_more_events  # noqa: E402
+import vf1_picture_kit as picture_kit  # noqa: E402
+from vf1_picture_kit import styles as picture_styles  # noqa: E402
 
 
 VANILLA_EXE = "Virtual Families.exe"
@@ -1144,13 +1146,13 @@ def with_skin_tone_preference(data: bytes, preference: int | None, random_percen
     return render_ini_section(data, SKIN_TONES_SECTION, values, SKIN_TONE_PREFERENCE_COMMENT)
 
 
-# Sharp Full Screen Picture (4K Filter)'s one setting, as in the Virtual Villagers Fun Patcher (the owner, 2026-11-27:
+# Sharp Full Screen Picture (AI 4K Filter)'s one setting, as in the Virtual Villagers Fun Patcher (the owner, 2026-11-27:
 # "bars AND stretch, both as a choice"): how the picture fills a screen wider than the game. vf1sharp.dll reads
 # settings.ini [SharpPicture] Fit: "stretch" fills the whole screen, anything else keeps the shape with black bars.
 SHARP_PICTURE_SECTION = "SharpPicture"
 SHARP_PICTURE_FIT_KEY = "Fit"
 SHARP_PICTURE_FITS = ("bars", "stretch")
-SHARP_PICTURE_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: Sharp Full Screen Picture (4K Filter)'s fit "
+SHARP_PICTURE_COMMENT = ("; Written by the Virtual Families 1 Fun Patcher: Sharp Full Screen Picture (AI 4K Filter)'s fit "
                          "(bars = black bars at the sides, the default; stretch = the whole screen).")
 
 
@@ -1161,13 +1163,70 @@ def sharp_picture_fit(data: bytes | None) -> str:
 
 
 def with_sharp_picture_fit(data: bytes, fit: str | None) -> bytes:
-    """settings.ini with Sharp Full Screen Picture (4K Filter)'s fit written (None: kept as it is)."""
+    """settings.ini with Sharp Full Screen Picture (AI 4K Filter)'s fit written (None: kept as it is)."""
     if fit is None:
         return data
     if fit not in SHARP_PICTURE_FITS:
-        raise PatchError(f"Sharp Full Screen Picture (4K Filter): the fit must be \"bars\" or \"stretch\", not {fit!r}. "
+        raise PatchError(f"Sharp Full Screen Picture (AI 4K Filter): the fit must be \"bars\" or \"stretch\", not {fit!r}. "
                          "Nothing was written.")
     return render_ini_section(data, SHARP_PICTURE_SECTION, {SHARP_PICTURE_FIT_KEY: fit}, SHARP_PICTURE_COMMENT)
+
+
+# The Picture tab (the owner, 2026-12-08: "I'd like options: Pixel-sharp / the 4k filter (rename to AI 4k filter) /
+# the graphics replacement"; "how about putting the upscale stuff in a new patcher tab?"): the picture's style, in the
+# picture kit's ini contract (picture_kit.styles, shared with every patcher): "Sharp Picture.ini" beside vf1sharp.dll,
+# [Sharp Picture] Style=ai-4k|pixel-sharp, Stretch=0|1 and (kit v5; the owner, 2026-12-09: "ok when you do the final
+# release and any updates in place = 50% strength 4k filter") Strength=0..100, the AI 4K Filter mixed with
+# Pixel-Sharp, 50 by default. Written only while Sharp Full Screen Picture is on (removed
+# when it is off). Upscaled Art is on hold (the owner, 2026-12-09: "hold on the upscale work until I say so"): it is
+# not offered, and an older Style=upscaled-art is read as the AI 4K Filter (vf1_picture_kit.shown_style).
+SHARP_PICTURE_INI = picture_styles.INI_NAME
+SHARP_PICTURE_INI_REL = f"{PATCHER_FOLDER}/{SHARP_PICTURE_INI}"
+SHARP_PICTURE_STYLES = picture_kit.KEYS
+SHARP_PICTURE_STYLE_SECTION = "Sharp Picture"
+
+
+def sharp_picture_style(data: bytes | None) -> str:
+    """The style a "Sharp Picture.ini" holds; the default (AI 4K Filter) for anything else or none."""
+    value = read_ini_section(data, SHARP_PICTURE_STYLE_SECTION).get("Style", "").strip().casefold()
+    return picture_kit.shown_style(value)
+
+
+def sharp_picture_strength(data: bytes | None) -> int:
+    """The AI 4K Filter's Strength a "Sharp Picture.ini" holds (picture kit v5: 0..100 in steps of 5); 50 for anything
+    else or none (picture_kit.styles.strength_or_default, the rule vf1sharp.dll reads it by)."""
+    return picture_styles.strength_or_default(read_ini_section(data, SHARP_PICTURE_STYLE_SECTION).get("Strength"))
+
+
+def sharp_picture_ini(style: str | None, fit: str | None, strength: int | None = None) -> bytes:
+    """The text of "Sharp Picture.ini" (picture_kit.styles.ini_text): Style=, Stretch= and Strength= (50 when not
+    given)."""
+    return picture_styles.ini_text(picture_kit.shown_style(style), fit == "stretch",
+                                   picture_styles.STRENGTH_DEFAULT if strength is None else strength)
+
+
+def sharp_picture_ini_payload(args: argparse.Namespace, effective: set[str], output_dir: Path,
+                              settings_ini: bytes) -> bytes | None:
+    """The "Sharp Picture.ini" this run writes (None: Sharp Full Screen Picture is off, so none). The style and the
+    Strength are the ones chosen (--sharp-picture-style, --sharp-picture-strength), else the ones the modded folder
+    already holds; the fit is settings.ini's."""
+    if "SharpPicture" not in effective:
+        return None
+    old = resolve_under(output_dir, SHARP_PICTURE_INI_REL)
+    old_data = old.read_bytes() if old.is_file() else None
+    style = getattr(args, "sharp_picture_style", None)
+    if style is None:
+        style = sharp_picture_style(old_data)
+    elif style not in SHARP_PICTURE_STYLES:
+        raise PatchError(f"Sharp Full Screen Picture: the style must be one of {', '.join(SHARP_PICTURE_STYLES)}, "
+                         f"not {style!r}. Nothing was written.")
+    strength = getattr(args, "sharp_picture_strength", None)
+    if strength is None:
+        strength = sharp_picture_strength(old_data)
+    elif picture_styles.strength_or_default(strength) != strength:
+        raise PatchError(f"Sharp Full Screen Picture: the Strength must be 0 to 100 in steps of 5, not {strength!r}. "
+                         "Nothing was written.")
+    return sharp_picture_ini(style, sharp_picture_fit(settings_ini), strength)
 
 
 # More Events' replacement chance (the owner, 2026-12-05: a slider, 30% by default and 50% in Owner's Defaults):
@@ -1515,6 +1574,11 @@ def apply_manifest(args: argparse.Namespace) -> int:
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
                 getattr(args, "skin_tone_random_inheritance", None), getattr(args, "skin_tone_twins", None)),
                 getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
+            sharp_ini = sharp_picture_ini_payload(args, effective, output_dir, writes[SETTINGS_REL])
+            if sharp_ini is not None:
+                writes[SHARP_PICTURE_INI_REL] = sharp_ini
+            else:
+                removes.append(SHARP_PICTURE_INI_REL)
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -1559,6 +1623,11 @@ def apply_manifest(args: argparse.Namespace) -> int:
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
                 getattr(args, "skin_tone_random_inheritance", None), getattr(args, "skin_tone_twins", None)),
                 getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
+            sharp_ini = sharp_picture_ini_payload(args, effective, output_dir, writes[SETTINGS_REL])
+            if sharp_ini is not None:
+                writes[SHARP_PICTURE_INI_REL] = sharp_ini
+            else:
+                removes.append(SHARP_PICTURE_INI_REL)
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -1949,6 +2018,10 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "Custom Events folder",
         "  that passed every check, compiled (UTF-8 text). Unticking Custom Events removes it. The player's own files",
         "  in the Custom Events folder are only read.",
+        f"- {SHARP_PICTURE_INI_REL.replace('/', chr(92))}: only while Sharp Full Screen Picture (AI 4K Filter) is on,",
+        "  the Picture tab's choice: section [Sharp Picture], Style=ai-4k or pixel-sharp, Stretch=1 (stretch)",
+        "  or 0 (black bars) and Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default). Unticking the",
+        "  patch removes it.",
     ]
     for setting in settings.values():
         for f in setting.files:
@@ -2115,6 +2188,11 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
     lines += [
         f"- {BUNDLE_FOLDER}\\patcher_icon.ico and patcher_icon.png: Virtual Families 1's own icon (the icon in",
         "  the game's exe, unchanged; the PNG is its 32x32 picture), on the patcher's windows and beside its title.",
+        f"- {BUNDLE_FOLDER}\\picture_kit\\: the Fish and Plant Tycoon Fix Patcher's picture kit, unchanged (its",
+        "  SHA256SUMS lists every file): the patcher uses its Picture tab styles, the Sharp Picture.ini text, its",
+        "  picture error messages and its live preview. The preview draws the game's Details screen from the chosen",
+        "  game folder's Images (only read; no game picture ships) and shows it on the Picture tab. The kit runs",
+        "  no other program and writes nothing of its own.",
         "- The Picture Studio (Tools tab) ships no game pictures: it reads the chosen game folder's Images and",
         "  Assets\\animpts.dat, and the saves, at the time it draws (the patched look of what is carried uses the",
         "  patcher's own payload pictures). It writes the PNG pictures you save, where you choose, and, on its",
@@ -2243,9 +2321,17 @@ def build_parser() -> argparse.ArgumentParser:
                                 "played and, only if Repair Saves & Logs can put something right, ask Repair or Not "
                                 "now. Default: kept as it is (on when never set).")
     apply_cmd.add_argument("--sharp-picture-fit", choices=SHARP_PICTURE_FITS,
-                           help="Sharp Full Screen Picture (4K Filter): the picture's shape kept with black bars at the "
-                                "sides (bars, the default) or stretched to the whole screen (stretch). Default: kept as "
-                                "it is.")
+                           help="Sharp Full Screen Picture (AI 4K Filter): the picture's shape kept with black bars at "
+                                "the sides (bars, the default) or stretched to the whole screen (stretch). Default: kept "
+                                "as it is.")
+    apply_cmd.add_argument("--sharp-picture-style", choices=SHARP_PICTURE_STYLES,
+                           help="Sharp Full Screen Picture: the Picture tab's style, written to \"Sharp Picture.ini\" "
+                                "(ai-4k: the AI 4K Filter, the default; pixel-sharp: each game pixel a crisp block). "
+                                "Default: kept as it is.")
+    apply_cmd.add_argument("--sharp-picture-strength", type=_replace_percent_argument, default=None,
+                           help="Sharp Full Screen Picture: the AI 4K Filter's Strength, 0 to 100 in steps of 5, "
+                                "written to \"Sharp Picture.ini\" (lower keeps the original pixel art; higher is "
+                                "smoother; 50 when the folder holds none). Default: kept as it is.")
     apply_cmd.add_argument("--more-events-replace-percent", type=_replace_percent_argument, default=None,
                            metavar="PERCENT",
                            help="More Events: the chance, 0 to 100 in steps of 5, that a natural Random Event is one of "
