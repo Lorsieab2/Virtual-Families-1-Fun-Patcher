@@ -2625,7 +2625,9 @@ class VF1PatcherGUI:
         """The live preview under the Strength slider (picture kit v6, filter_preview.PreviewPane): the game's
         Details screen with one family member (vf1_picture_preview.preview_scene, drawn from the chosen game folder),
         as the filter shows it on this screen with the chosen style, Strength and fit; redrawn when any of them or the
-        game folder changes. Without a readable game folder the kit's test picture is shown."""
+        game folder changes. Without a readable game folder the kit's test picture is shown. Since kit v7 the pane's
+        worker thread holds only the scene function, so it is a plain module function holding no Tk object, and the
+        pane stops drawing by itself when the window closes."""
         self.picture_preview = filter_preview.PreviewPane(
             parent, picture_preview.preview_scene,
             lambda: (picture_kit.shown_style(self.sharp_picture_style_var.get()), self.sharp_picture_strength(),

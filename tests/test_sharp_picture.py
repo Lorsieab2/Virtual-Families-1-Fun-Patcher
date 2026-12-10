@@ -46,12 +46,13 @@ VV_FILES = {
     "vv4k_filters.c": "453FA2A4CF9CB35A2B2548CEBCC7433F5700841DF96EE2D516F6EA48FF7A9403",
     "vv4k_filters.h": "967B3515C2BF3E565D96EEB2CA7109D9D1DAD8CBBC7238D3C26CF0BF0BEC9735",
 }
-# The Fish and Plant Tycoon Fix Patcher's picture kit v6 (its commit 8443225; v5's Strength and v6's live preview): the native side in native/common (the
+# The Fish and Plant Tycoon Fix Patcher's picture kit v7 (its commit b1f334e; v5's Strength, v6's live preview, v7's
+# preview worker that never holds the pane): the native side in native/common (the
 # AI 4K Filter's shaders plus the Pixel-Sharp entry, the Direct3D side every game's companion shares, and the Upscaled
 # Art drawing, not wired into Virtual Families 1 yet), byte for byte with CRLF read as LF (the owner, 2026-12-09: "all
 # chats need to coordinate so they have the same upscaling implementation, code etc!!!").
-FP_COMMIT = "8443225"
-KIT_VERSION = 6
+FP_COMMIT = "b1f334e"
+KIT_VERSION = 7
 COMMON = ROOT / "native" / "common"
 FP_FILES = {
     "sharp_picture.h": "171e5ba4122d9490b9b1df12cb4f373840b5b1c201353533adbab6ca8967c24a",
@@ -60,9 +61,9 @@ FP_FILES = {
     "upscaled_art.hlsl": "d91ca0e48a1102e579565f5c10b94f1758879ce6c707409403b52e4e661256f6",
 }
 KIT_FILES = {
-    "__init__.py": "b6e62a6fda42b3e7d01c2c4f9a1a1be63d4e7a22bf0cd376556ff82da8144fd7",
+    "__init__.py": "1d3b69d394edb775b4d62c2e9491fde9a914b21e6c5e2cf4fdc9c662127fe235",
     "__main__.py": "b00308a55ab666499d3aca2e8072ad2068882cecc032bf48b5218fa890676004",
-    "filter_preview.py": "41a2a271e75bd964e2da635af953c857dc8a875ef3953bba6515f81620158892",
+    "filter_preview.py": "c4318f0caa17329d77b6e2fcccacd43bfebabb32407d27b13c8d6f1438e5336c",
     "studio.py": "600dd61476c522674c2733442c535e2f4b7e2e97856f0400757cf7f9231a2bbf",
     "styles.py": "8a6629e84b9d4f15cb6c6d77410d02a623863ab1750a7749b37db91d626864a3",
     "upscaled_art.py": "9d3dfe6313676494f79c13491401e5f14f91ef95593ec1be4a51da88e56108ba",

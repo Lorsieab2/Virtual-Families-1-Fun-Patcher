@@ -457,7 +457,7 @@ Six settings change the base game on their own (plus the optional ones below):
   shown. numpy is optional: without it the preview is smaller and drawn in plain Python. Upscaled Art and every other upscaling are on hold (the
   owner, 2026-12-09: "hold on the upscale work until I say so"): not offered, and an older `Style=upscaled-art` is
   read as the AI 4K Filter. The shaders and the Direct3D side are the Fish and Plant Tycoon Fix Patcher's
-  **picture kit** (KIT_VERSION 6, its commit 8443225: `native/common/sharp_picture.hlsl` / `sharp_picture.h`, and
+  **picture kit** (KIT_VERSION 7, its commit b1f334e: `native/common/sharp_picture.hlsl` / `sharp_picture.h`, and
   `src/picture_kit`, whose `styles` give the tab's choices and the ini's text), byte for byte, never edited here
   (`tests/test_picture_kit.py` checks its SHA256SUMS; `patcher/vf1_picture_kit.py` holds Virtual Families 1's own
   side; a release ships it as `picture_kit\` beside the modules) (the owner, 2026-12-09: "all chats need to
