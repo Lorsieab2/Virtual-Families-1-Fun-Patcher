@@ -7,6 +7,8 @@ the game / separate pics for each game").
 * The kit's filter_preview draws it with and without numpy (the plain-Python fallback).
 * The Picture tab: the pane under the Strength slider, fed the chosen style, Strength, fit and game folder; the kit's
   test picture without a game folder.
+* Picture kit v7: the pane's worker holds no Tk object (the GUI hands it a plain module function), and closing the
+  window mid-draw without numpy leaves the process running (a separate Python).
 """
 from __future__ import annotations
 
@@ -175,8 +177,75 @@ def test_the_game_folder_gives_the_details_screen(app):
     app.game_dir_var.set(str(folder))
     pane = _drawn(app)
     assert filter_preview.FALLBACK_NOTE not in pane.note.cget("text")
-    assert pane._loaded[0] == str(folder) and pane._loaded[2] is False
-    assert (pane._loaded[1][0].width, pane._loaded[1][0].height) == (800, 600)
+    assert pane._cache["folder"] == str(folder) and pane._cache["fallback"] is False
+    assert (pane._cache["frame"][0].width, pane._cache["frame"][0].height) == (800, 600)
+
+
+def test_the_gui_gives_the_pane_a_tk_free_scene(app):
+    """Picture kit v7: the worker thread holds only the scene function, so that function must hold no Tk object
+    (a plain module function, vf1_picture_preview.preview_scene)."""
+    pane = app.picture_preview
+    assert pane.scene is preview.preview_scene
+    assert getattr(pane.scene, "__self__", None) is None and pane.scene.__closure__ is None
+
+
+# Closing the patcher while the preview is drawing, without numpy (as on CI and on a player's Python without it), in
+# a separate Python: with picture kit v6 the worker thread could hold the last reference to the pane's Tk objects,
+# and Tcl aborts the whole process when one is freed off the main thread.
+_CLOSE_MID_DRAW = r"""
+import gc, sys, threading, tkinter as tk
+sys.modules["numpy"] = None                          # numpy blocked: the plain-Python preview
+sys.path.insert(0, sys.argv[1])
+import vf1_patcher_gui as gui
+import vf1_picture_preview as preview
+from vf1_picture_kit import filter_preview
+assert filter_preview.np is None
+started, release = threading.Event(), threading.Event()
+
+def slow(folder):                                    # a Tk-free scene that is still drawing when the window closes
+    started.set()
+    release.wait(60)
+    return None                                      # then the test picture, drawn in plain Python
+
+preview.preview_scene = slow
+gui.local_settings_path = lambda base_dir=None: __import__("pathlib").Path(sys.argv[2])
+gui.guess_game_dir = lambda: ""
+root = tk.Tk()
+root.withdraw()
+window = gui.VF1PatcherGUI(root)
+pane = window.picture_preview
+window.game_dir_var.set("X:/slow")
+if pane._job is not None:
+    pane.frame.after_cancel(pane._job)
+    pane._job = None
+pane.draw()
+assert started.wait(60)
+worker = pane._worker
+held = [c.cell_contents for c in worker._target.__closure__ or ()]
+assert all(h is not pane and not hasattr(h, "tk") for h in held), held   # the worker holds no pane, no Tk object
+del held
+root.destroy()                                       # closed mid-draw
+assert pane._closed
+del pane, window, root
+gc.collect()
+release.set()                                        # the worker finishes after the window is gone
+worker.join(120)
+assert not worker.is_alive()
+gc.collect()
+print("survived")
+"""
+
+
+def test_closing_mid_draw_without_numpy_survives(tmp_path):
+    pytest.importorskip("tkinter")
+    import subprocess
+    import sys
+    patcher = Path(__file__).resolve().parents[1] / "patcher"
+    run = subprocess.run([sys.executable, "-c", _CLOSE_MID_DRAW, str(patcher), str(tmp_path / "local.json")],
+                         capture_output=True, text=True, timeout=300, cwd=str(tmp_path))
+    if "no display" in run.stderr.lower() or "couldn't connect to display" in run.stderr.lower():
+        pytest.skip("no Tk display")
+    assert run.returncode == 0 and run.stdout.strip().endswith("survived"), (run.returncode, run.stdout, run.stderr)
 
 
 def test_without_numpy_the_plain_python_preview(app, monkeypatch):

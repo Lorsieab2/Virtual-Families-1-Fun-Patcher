@@ -406,13 +406,15 @@ class PreviewPane:
         self.note = ttk.Label(self.frame, text="", wraplength=480, justify="left", foreground="#666666")
         self.note.pack(anchor="w")
         self.screen = screen or (self.frame.winfo_screenwidth(), self.frame.winfo_screenheight())
-        self._loaded = None
-        self._job = None
+        self._cache = {}                     # the scene, filled by the worker: folder, frame (frame, focus), fallback
+        self._result = {}                    # "done": the worker's result, read on the main thread
+        self._job = self._poll_job = None
         self.photo = None
         self._worker = None
-        self._done = None
         self._again = False
+        self._closed = False
         self._wanted = self._shown = 0
+        self.frame.bind("<Destroy>", self._destroyed, add="+")
 
     def pack(self, **options) -> None:
         self.frame.pack(**options)
@@ -422,37 +424,57 @@ class PreviewPane:
         self.changed()
 
     def changed(self) -> None:
+        if self._closed:
+            return
         if self._job is not None:
             self.frame.after_cancel(self._job)
         self._job = self.frame.after(DEBOUNCE_MS, self.draw)
 
-    def _scene(self, folder: str):
-        if self._loaded is None or self._loaded[0] != folder:
-            try:
-                found = self.scene(folder) if folder else None
-            except Exception:              # unreadable game files: the test picture
-                found = None
-            self._loaded = (folder, found, False) if found is not None else (folder, test_pattern(), True)
-        return self._loaded[1:]
+    def _destroyed(self, event) -> None:
+        """The pane's frame is going away (main thread): stop polling and drop every Tk reference here, so a draw
+        still running in the worker can never be the last holder of a Tk object (Tcl aborts when one is freed off the
+        main thread). The worker holds no reference to the pane, so it just finishes and its result is dropped."""
+        if event.widget is not self.frame or self._closed:
+            return
+        self._closed = True
+        for job in (self._job, self._poll_job):
+            if job is not None:
+                try:
+                    self.frame.after_cancel(job)
+                except Exception:
+                    pass
+        self._job = self._poll_job = None
+        self.photo = None
 
     def draw(self) -> None:
-        """Draws in a worker thread (the AI 4K Filter takes about a second in numpy); the newest request wins."""
+        """Draws in a worker thread (the AI 4K Filter takes about a second in numpy); the newest request wins.
+        The worker touches no Tk object and holds no reference to the pane: only the scene function, the scene cache
+        (a dict) and a result box (a dict) that the main thread reads in _poll."""
         import threading
         self._job = None
+        if self._closed:
+            return
         self._wanted += 1
         wanted = self._wanted
         style, strength, stretch = self.settings()
         zoom = self.zoom.get() if self._zoom_picked else None
         folder = str(self.folder() or "").strip().strip('"')
+        scene, cache, screen, box = self.scene, self._cache, self.screen, self._result
 
         def work() -> None:
             try:
-                (frame, focus), fallback = self._scene(folder)
-                z = zoom or best_zoom(frame, focus, self.screen, stretch=stretch)
-                done = preview(frame, focus, style, strength, screen=self.screen, stretch=stretch, zoom=z)
-                self._done = (wanted, done, fallback, style, z)
+                if cache.get("folder") != folder or "frame" not in cache:
+                    try:
+                        found = scene(folder) if folder else None
+                    except Exception:      # unreadable game files: the test picture
+                        found = None
+                    cache.update(folder=folder, frame=found or test_pattern(), fallback=found is None)
+                frame, focus = cache["frame"]
+                z = zoom or best_zoom(frame, focus, screen, stretch=stretch)
+                done = preview(frame, focus, style, strength, screen=screen, stretch=stretch, zoom=z)
+                box["done"] = (wanted, done, cache["fallback"], style, z)
             except Exception as exc:        # shown as a note; the patcher keeps working
-                self._done = (wanted, None, False, f"The preview could not be drawn: {exc}", zoom or 1)
+                box["done"] = (wanted, None, False, f"The preview could not be drawn: {exc}", zoom or 1)
         if self._worker is None or not self._worker.is_alive():
             self._worker = threading.Thread(target=work, daemon=True)
             self._worker.start()
@@ -461,13 +483,16 @@ class PreviewPane:
             self._again = True
 
     def _poll(self) -> None:
+        self._poll_job = None
+        if self._closed:
+            return
         if self._worker is not None and self._worker.is_alive():
-            self.frame.after(40, self._poll)
+            self._poll_job = self.frame.after(40, self._poll)
             return
         self._worker = None
-        if self._done is not None:
-            self.show(*self._done)
-            self._done = None
+        done = self._result.pop("done", None)
+        if done is not None:
+            self.show(*done)
         if self._again or self._shown < self._wanted:
             self._again = False
             self._wanted -= 1
