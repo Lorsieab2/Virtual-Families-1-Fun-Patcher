@@ -238,6 +238,13 @@ FACE_HOLE_MAX = 40     # FACE_HOLES: an untoned piece of a face this small, encl
 SPECK_MAX = 3           # ... a toned speck is a piece of fewer pixels than this
 ISLAND_DE = 0.06        # CLOTH ISLANDS: an enclosed toned piece this close in colour to the cloth around it is cloth
 SWEEP_SIDES = 6         # SWEEP: a pixel whose 8 neighbours are this many the other way follows them (twice, as in VV)
+LIGHT_L = 0.80          # FOREHEAD LIGHT: an untoned pixel this light (OKLab) ...
+LIGHT_WHITE_C = 0.05    # ... white or cream (chroma under this, any hue) ...
+LIGHT_HUE = 40.0        # ... or within this many degrees of the skin's hue
+LIGHT_RING = 0.5        # ... in a piece with at least this share of the pixels around it toned skin
+LIGHT_EYE_GAP = 2       # ... never within this many px of an eye white
+LIGHT_HAIR_L, LIGHT_HAIR_C, LIGHT_HAIR_MIN = 0.75, 0.03, 8   # ... nor in or beside a hueless piece this big (white hair)
+LIGHT_GRAY_C = 0.03     # ... and on an old head never a hueless piece its young drawing changes (gray hair)
 
 # sheet: (columns, rows, kind); kind "body" (pose columns), "head", "baby"
 LAYOUT = {
@@ -413,6 +420,178 @@ NOTES = {
     ],
 }
 
+
+# FOREHEAD LIGHT (the owner, 2026-12-10: "fix the light pixels on the foreheads. the eye whites are already correct so
+# the rest of the light pixels are skin"): per game, (sheet, row, column): the "x:y" pixels (in the cell) of the light
+# forehead, hairline, brow-gap and nose-bridge pieces forehead_light() finds that were looked at, 8x, beside the game
+# art and the darkest tone, and are skin.  The pieces it finds that are not listed were held: the hair of blond,
+# platinum, pale orange and gray heads (rows 38 to 46 of the old heads), back and top views, glasses, eye rims and
+# lids, white-streaked hair and a headband's edge.
+FOREHEAD_LIGHT = {
+    "VF1": {
+        ("male_heads00", 1, 1): "32:21",
+        ("male_heads00", 1, 2): "20:20 21:21",
+        ("male_heads00", 4, 5): "24:20",
+        ("male_heads00", 5, 1): "34:21",
+        ("male_heads00", 15, 5): "21:21 22:21 23:21",
+        ("male_heads00", 19, 1): "33:19",
+        ("male_heads00", 20, 6): "23:21 25:21",
+        ("male_heads00", 20, 11): "36:28",
+        ("male_heads00", 22, 0): "32:21 33:22",
+        ("male_heads00", 23, 1): "32:19 33:19",
+        ("male_heads00", 23, 7): "26:13 27:13",
+        ("male_heads00", 23, 9): "28:12 29:12 27:13 28:13",
+        ("male_heads00", 27, 5): "29:20 26:22",
+        ("male_heads00", 28, 5): "21:21",
+        ("male_heads00", 29, 4): "27:21",
+        ("male_heads00", 32, 5): "23:21",
+        ("male_heads00", 38, 6): "29:25",
+        ("male_heads00", 42, 11): "36:27",
+        ("male_heads00", 48, 4): "23:21 24:21",
+        ("male_heads00", 48, 5): "20:16 19:17",
+        ("male_heads10", 1, 1): "32:21",
+        ("male_heads10", 1, 2): "20:20 21:21",
+        ("male_heads10", 2, 2): "20:17 21:17 22:17 23:17 22:18 23:18 24:18",
+        ("male_heads10", 2, 4): "24:18",
+        ("male_heads10", 2, 5): "22:17 23:17 24:17 25:17 26:17 27:17 27:18 28:18 29:18",
+        ("male_heads10", 2, 6): "20:17 21:17 22:17 23:17 24:17 21:18 22:18 23:18 24:18 25:18 26:19",
+        ("male_heads10", 4, 1): "24:17 25:17 23:18 24:18 25:18 26:18 27:18 28:18 29:18 23:19 24:19 25:19 26:19 27:19 28:19 29:19 30:19 31:19 32:19 25:20",
+        ("male_heads10", 4, 2): "23:18 24:18 25:18",
+        ("male_heads10", 4, 3): "20:18",
+        ("male_heads10", 4, 5): "24:19",
+        ("male_heads10", 4, 6): "19:18 20:18 22:19 23:19",
+        ("male_heads10", 4, 11): "34:24 33:25",
+        ("male_heads10", 6, 1): "33:19 34:19",
+        ("male_heads10", 6, 4): "29:18 30:18 31:18 32:18 26:19 27:19 32:19 33:19",
+        ("male_heads10", 6, 5): "23:18 24:18 25:18 26:18 20:19 21:19 22:19 23:19 24:19 25:19 26:19 27:19 28:19 29:19",
+        ("male_heads10", 6, 6): "24:18 19:19 20:19 21:19 22:19 23:19 24:19 25:19 18:20 19:20 20:20 21:20 22:20 23:20 24:20 25:20 26:20 24:21 25:21 26:21",
+        ("male_heads10", 9, 4): "28:20",
+        ("male_heads10", 12, 4): "31:20 32:20",
+        ("male_heads10", 12, 5): "20:18 23:18 24:18 25:18 26:18 27:18 25:21 26:21 24:22 25:22 26:22 27:22",
+        ("male_heads10", 14, 6): "22:23",
+        ("male_heads10", 18, 5): "20:21 21:21",
+        ("male_heads10", 20, 6): "25:21 28:22",
+        ("male_heads10", 20, 11): "36:28",
+        ("male_heads10", 21, 6): "19:15",
+        ("male_heads10", 22, 1): "28:20",
+        ("male_heads10", 22, 4): "29:24",
+        ("male_heads10", 24, 5): "27:16",
+        ("male_heads10", 27, 5): "29:20",
+        ("male_heads10", 37, 5): "20:23",
+        ("male_heads10", 48, 2): "25:20",
+        ("male_heads10", 48, 4): "23:21 24:21",
+        ("male_heads10", 48, 5): "26:19 31:21",
+        ("male_heads10", 49, 4): "32:18",
+        ("female_heads00", 0, 4): "29:19",
+        ("female_heads00", 0, 6): "20:20",
+        ("female_heads00", 0, 11): "28:29",
+        ("female_heads00", 10, 2): "23:23",
+        ("female_heads00", 10, 5): "28:22 29:22",
+        ("female_heads00", 12, 2): "23:23",
+        ("female_heads00", 12, 4): "31:22",
+        ("female_heads00", 12, 6): "24:23",
+        ("female_heads00", 18, 0): "37:22",
+        ("female_heads00", 18, 4): "27:22",
+        ("female_heads00", 18, 11): "28:28 24:29 28:29",
+        ("female_heads00", 19, 1): "34:20 34:21",
+        ("female_heads00", 21, 0): "38:23",
+        ("female_heads00", 26, 5): "29:20",
+        ("female_heads00", 26, 6): "25:21",
+        ("female_heads00", 27, 4): "28:20",
+        ("female_heads00", 27, 6): "20:21",
+        ("female_heads00", 29, 4): "32:18",
+        ("female_heads00", 30, 1): "30:21",
+        ("female_heads00", 30, 5): "28:20 23:21",
+        ("female_heads00", 34, 2): "21:21 22:22",
+        ("female_heads00", 34, 6): "23:20 24:21",
+        ("female_heads00", 38, 6): "26:20 24:21",
+        ("female_heads00", 39, 7): "27:14 26:15",
+        ("female_heads00", 39, 9): "26:13 27:14",
+        ("female_heads10", 0, 4): "29:19",
+        ("female_heads10", 0, 6): "20:20",
+        ("female_heads10", 0, 11): "28:29",
+        ("female_heads10", 8, 5): "20:22",
+        ("female_heads10", 10, 11): "32:27",
+        ("female_heads10", 16, 1): "32:19",
+        ("female_heads10", 16, 2): "21:19",
+        ("female_heads10", 16, 4): "32:18 32:19",
+        ("female_heads10", 16, 5): "32:21",
+        ("female_heads10", 16, 6): "21:19 22:19",
+        ("female_heads10", 16, 11): "29:28 30:28 31:28 29:29 30:29 26:31",
+        ("female_heads10", 17, 1): "34:19",
+        ("female_heads10", 18, 0): "37:22",
+        ("female_heads10", 18, 4): "27:22",
+        ("female_heads10", 18, 11): "28:28 24:29 28:29",
+        ("female_heads10", 20, 5): "30:19",
+        ("female_heads10", 21, 0): "38:23",
+        ("female_heads10", 25, 1): "33:20",
+        ("female_heads10", 25, 5): "24:20",
+        ("female_heads10", 28, 5): "28:19",
+        ("female_heads10", 30, 5): "28:20 23:21",
+        ("female_heads10", 32, 7): "25:16",
+        ("female_heads10", 34, 1): "33:20 34:20",
+        ("female_heads10", 34, 6): "23:20 24:21",
+        ("female_heads10", 38, 6): "26:20 24:21",
+        ("bigheads00", 1, 0): "49:38 50:38 51:38",
+        ("bigheads00", 1, 1): "46:34 46:35 43:38 44:38",
+        ("bigheads00", 5, 3): "54:37",
+        ("bigheads00", 5, 4): "49:35 52:36 48:37",
+        ("bigheads00", 9, 4): "52:36",
+        ("bigheads00", 10, 4): "64:36 64:37 55:38 64:39",
+        ("bigheads00", 14, 0): "53:35 53:36",
+        ("bigheads00", 14, 2): "49:37",
+        ("bigheads00", 17, 3): "58:31 58:32",
+        ("bigheads00", 18, 0): "52:27 53:27 54:27 52:28 53:28 54:28 55:28 52:29 53:29 54:29 55:29 46:30 51:30 52:30 53:30 54:30 55:30 46:31 51:31 52:31 53:31 54:31 55:31 51:32 52:32 53:32 54:32 51:33 52:33",
+        ("bigheads00", 18, 1): "49:27 50:27 51:27 50:28 51:28 52:37 53:37",
+        ("bigheads00", 18, 2): "42:38 46:38",
+        ("bigheads00", 21, 3): "56:37",
+        ("bigheads00", 21, 4): "52:37",
+        ("bigheads00", 22, 2): "37:30",
+        ("bigheads00", 22, 4): "50:38 50:39 51:39 54:39 55:39 52:40",
+        ("bigheads00", 22, 5): "50:35 51:35",
+        ("bigheads00", 23, 0): "53:33 60:34",
+        ("bigheads00", 23, 1): "44:35",
+        ("bigheads00", 25, 5): "41:32",
+        ("bigheads00", 26, 3): "53:34",
+        ("bigheads00", 26, 5): "49:34",
+        ("bigheads00", 27, 4): "55:37",
+        ("bigheads00", 28, 5): "47:33 44:35 51:35 43:36 42:37",
+        ("bigheads00", 29, 4): "59:32 60:32",
+        ("bigheads00", 30, 3): "63:36",
+        ("bigheads00", 31, 3): "47:36",
+        ("bigheads00", 31, 4): "56:37",
+        ("bigheads00", 33, 0): "54:33 55:33 56:33 57:33 53:34 54:34 55:34 56:34 57:34 58:34 53:35 54:35 55:35 56:35 57:35",
+        ("bigheads00", 34, 3): "53:36",
+        ("bigheads00", 35, 0): "60:36",
+        ("bigheads00", 41, 2): "51:38 50:39 51:39 52:39",
+        ("bigheads10", 0, 3): "59:32",
+        ("bigheads10", 1, 0): "49:38 50:38 51:38",
+        ("bigheads10", 1, 1): "46:34 46:35 43:38 44:38",
+        ("bigheads10", 5, 3): "54:37",
+        ("bigheads10", 5, 4): "52:36",
+        ("bigheads10", 5, 5): "50:37 51:37 52:37 53:37",
+        ("bigheads10", 6, 4): "54:33 50:34 54:34 54:35",
+        ("bigheads10", 13, 1): "44:38 45:38 46:38 49:39 50:41",
+        ("bigheads10", 17, 3): "56:29 57:29 58:29 55:30 56:30 58:31 58:32",
+        ("bigheads10", 18, 1): "48:30",
+        ("bigheads10", 18, 2): "42:38 46:38",
+        ("bigheads10", 21, 3): "56:37",
+        ("bigheads10", 21, 4): "52:37 52:38",
+        ("bigheads10", 28, 5): "47:33",
+        ("bigheads10", 31, 3): "47:36",
+        ("bigheads10", 31, 4): "56:37",
+        ("bigheads10", 32, 5): "44:34",
+        ("bigheads10", 33, 0): "54:33 55:33 56:33 57:33 53:34 54:34 55:34 56:34 57:34 58:34 59:34 53:35 54:35 55:35 56:35 57:35",
+        ("bigheads10", 34, 3): "53:36",
+        ("bigheads10", 34, 5): "52:36 54:37",
+        ("bigheads10", 37, 1): "46:26",
+        ("bigheads10", 40, 0): "63:36",
+        ("bigheads10", 41, 2): "51:38 50:39 51:39 52:39",
+        ("bigheads10", 46, 1): "53:35 54:35",
+        ("bigheads10", 46, 2): "57:31",
+        ("bigheads10", 48, 5): "52:34",
+    },
+}
 
 # ---- colour ---------------------------------------------------------------------------------------------------------
 
@@ -1744,6 +1923,94 @@ def big_specks(art, toned, ref):
     return have & ~solid
 
 
+def forehead_light(art, pair, toned, ref, old=False):
+    """FOREHEAD LIGHT (the owner, 2026-12-10: "fix the light pixels on the foreheads. the eye whites are already correct
+    so the rest of the light pixels are skin").  The candidates of one head cell, from the anatomy: untoned opaque
+    pixels at least LIGHT_L light and white or cream (chroma under LIGHT_WHITE_C) or on the skin's hue (LIGHT_HUE),
+    in 8-joined pieces that
+      - sit in the face: at least LIGHT_RING of the pixels around the piece are toned skin, and none is see-through;
+      - are a forehead, a hairline gap, the place between the brows or the bridge of the nose: above the eye whites'
+        top row, or between two eye whites on the same rows, and never in an eye's box (skin_anatomy.eye_boxes);
+      - are no eye: never an eye white, never within LIGHT_EYE_GAP px of one, never touching an iris or the dark
+        pixels beside a white or an iris (pupils and lashes), never beside the lips;
+      - are no white or gray hair: never in or beside a hueless piece (LIGHT_HAIR_L, LIGHT_HAIR_C) of LIGHT_HAIR_MIN
+        px or more, and on an old head (`old`) never a hueless piece (LIGHT_GRAY_C) its young drawing (`pair`)
+        changes.
+    The rule only finds candidates: hair of the same light colour (blond, platinum, pale orange) and an ornament can
+    pass it, so only the pixels of the reviewed list FOREHEAD_LIGHT that it finds are toned (forehead_listed)."""
+    none = np.zeros(toned.shape, bool)
+    op = art[..., 3] >= 128
+    solid = toned & op
+    if solid.sum() < 20:
+        return none
+    whites = eye_whites(art, toned)
+    if not whites.any():
+        return none
+    import skin_anatomy as SA        # the release-gate tools' eye boxes, beside this script
+    lab = oklab(art[..., :3])
+    L, C = lab[..., 0], np.hypot(lab[..., 1], lab[..., 2])
+    hue0 = skin_stats(lab, solid)[0]
+    light = op & ~toned & ~whites & (L >= LIGHT_L) & ((C < LIGHT_WHITE_C) | (np.abs(hue_off(lab, hue0)) <= LIGHT_HUE))
+    if not light.any():
+        return none
+    dark, lips, iris = head_features(art, art[..., 3] > 0, ref)
+    eye = whites | iris | (dark & dilate(whites | iris, 1))
+    near_eye = dilate(whites, LIGHT_EYE_GAP)
+    boxes = SA.eye_boxes(lab, art[..., 3] > 0, art.shape[0] > 80)
+    rows = np.nonzero(whites.any(1))[0]
+    top, bottom = int(rows.min()), int(rows.max())
+    hueless = op & ~toned & ~whites & (L >= LIGHT_HAIR_L) & (C < LIGHT_HAIR_C)
+    hl, hn = components(hueless)
+    hsize = np.bincount(hl.ravel(), minlength=hn + 1)
+    hsize[0] = 0
+    same = (pair[..., 3] >= 128) & (np.linalg.norm(lab - oklab(pair[..., :3]), axis=-1) <= EDGE_SAME_DE)
+    wl, wn = components(whites)
+    xs_all = np.arange(art.shape[1])[None, :]
+    out = none.copy()
+    lbl, n = components(light)
+    for k in range(1, n + 1):
+        piece = lbl == k
+        ring = dilate(piece) & ~piece
+        ys, xs = np.nonzero(piece)
+        if ys.min() > bottom or (ring & eye).any() or (dilate(piece) & lips).any() or (ring & ~op).any():
+            continue
+        if (piece & near_eye).any() or (piece & boxes).any():
+            continue
+        if (ring & solid).sum() < LIGHT_RING * ring.sum():
+            continue
+        if (hsize[hl[dilate(piece)]] >= LIGHT_HAIR_MIN).any():
+            continue
+        band = slice(ys.min(), ys.max() + 1)
+        between = wn >= 2 and ((wl > 0) & (xs_all < xs.min()))[band].any() and ((wl > 0) & (xs_all > xs.max()))[band].any()
+        if ys.min() >= top and not between:
+            continue
+        if old and float(C[piece].mean()) < LIGHT_GRAY_C and float(same[piece].mean()) < 1:
+            continue
+        out |= piece
+    return out
+
+
+def forehead_listed(game, sheet, r, c, shape):
+    """The pixels FOREHEAD_LIGHT lists for one head cell of a game ("x:y" pairs, in the cell)."""
+    out = np.zeros(shape, bool)
+    for pair in FOREHEAD_LIGHT.get(game, {}).get((sheet, r, c), "").split():
+        x, y = pair.split(":")
+        out[int(y), int(x)] = True
+    return out
+
+
+def forehead_sheet(game, sheet, shape):
+    """The pixels FOREHEAD_LIGHT lists on a whole head sheet of a game (bool, `shape`: the sheet's height, width)."""
+    out = np.zeros(shape[:2], bool)
+    if sheet not in LAYOUT:
+        return out
+    for (s, r, c) in FOREHEAD_LIGHT.get(game, {}):
+        if s == sheet:
+            sl = cell(out, sheet, r, c)
+            out[sl] |= forehead_listed(game, sheet, r, c, out[sl].shape)
+    return out
+
+
 def brows(art, skin):
     """BROWS (the Virtual Villagers patcher's brows pass, scripts/skin_gate_brows_2026_12_08.py; the owner's rule:
     brows are never skin): the skin pixels of one head cell that are brows.  The band: BROW_TOP to BROW_BOTTOM rows
@@ -2894,6 +3161,26 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
     record["features"]["hair-blend pixels at the hairline toned"] = n_blend
     record["features"]["light specks on the big heads toned"] = n_big
     record["features"]["eye-white pixels no longer toned after the hair blend"] = strip_whites()
+    # FOREHEAD LIGHT (the owner, 2026-12-10): the reviewed light pixels on the foreheads, hairlines, between the brows
+    # and on the bridge of the nose are skin; last of the head passes, toned on purpose (`filled`)
+    n_light = n_unfound = 0
+    for _sex, sheet, r, c, _others, sl in each_cell("head"):
+        listed = forehead_listed(game, sheet, r, c, new_skin[sheet][sl].shape)
+        if not listed.any():
+            continue
+        pair = sheet[:-2] + ("10" if sheet.endswith("00") else "00")
+        toned = new_skin[sheet][sl]           # whole skin only: a soft edge share is no skin in the shipped mask
+        found = forehead_light(sheets[sheet][0][sl], sheets[pair][0][sl], toned, sheets[sheet][2][sl],
+                               old=sheet.endswith("10"))
+        put = listed & found
+        n_unfound += int((listed & ~found & ~toned).sum())
+        new_skin[sheet][sl] |= put
+        soft_on[sheet][sl] &= ~put
+        filled[sheet][sl] |= put
+        n_light += int(put.sum())
+    record["features"]["forehead light pixels toned (reviewed)"] = n_light
+    record["features"]["forehead light pixels listed but not found"] = n_unfound
+    record["features"]["eye-white pixels no longer toned after the forehead light"] = strip_whites()
     # the big heads' blended ring (FACE FILL) is toned on purpose (the owner 2026-12-06: no light outline at the brows
     # and lashes): it is counted on its own, and every other feature pixel must be untoned; so is the band under the
     # hair (FACE FINISH, the owner 2026-12-07), which the brown-iris and pink-brow tests see beside the eyes

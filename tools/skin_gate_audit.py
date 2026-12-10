@@ -13,6 +13,8 @@ bodies for the release", every game, numeric and by eye; VF1 and VF2, the same f
    b_lip    toned lips: marked red, darker and pinker than the face (skin_marks_audit's rule)  [heads]
    c_bleed  toned pixels nearer the row's cloth or hair than its skin (under 0.6 times, and over 0.05 from skin)
    c_odd    toned inner pixels of a hue no skin has (blue, green, purple; chroma 0.05 or more)
+   approved b_eye and c_odd pixels the owner approved as skin, counted here and not as faults (skin_vf_marks.
+            approved_skin: the reviewed light forehead pixels of 2026-12-10)                  [heads]
    d_part   marked pixels that are only part skin (skin_vf_marks.part_shares: the game's light color shows through)
    VV's d_diff (a tone layer differing from mask.png) has no VF counterpart: a VF sheet has one mask, no layers.
    Writes <out>/cells.csv (one line per cell with any count) and <out>/sheets.csv (one line per sheet).
@@ -48,7 +50,7 @@ import skin_vf_marks as M  # noqa: E402
 
 N8 = np.ones((3, 3), bool)
 K = np.ones((3, 3), int)
-COUNTS = ("a_in", "a_edge", "b_eye", "b_brow", "b_lip", "c_bleed", "c_odd")
+COUNTS = ("a_in", "a_edge", "b_eye", "b_brow", "b_lip", "c_bleed", "c_odd", "approved")
 Z = 2                    # contact sheets: 2x (3x for the 56 x 56 heads)
 BG = (104, 142, 78)      # the game's green behind the art
 WRAP = 16                # a row of more frames than this wraps
@@ -148,10 +150,15 @@ def audit_sheet(spec, a, values):
                 c_bleed[mm] = (drm < 0.6 * dsm) & (l3[mm][:, 0] >= medL - 0.15) & (dsm > 0.05)
             edge = m & ~ndimage.binary_erosion(m, N8)
             c_odd = m & ~edge & odd
+            # the owner's approved skin (skin_vf_marks.approved_skin) is counted apart, never as a fault
+            ok = (M.approved_skin(spec["stem"], r, c, m.shape) & m) if heads else np.zeros_like(m)
+            approved = (b_eye | c_odd) & ok
+            b_eye &= ~ok
+            c_odd &= ~ok
             cells.append(dict(game=M.GAME, sheet=spec["stem"], row=r, col=c, mask_px=int(m.sum()),
                               a_in=int(a_in.sum()), a_edge=int(a_edge.sum()), b_eye=int(b_eye.sum()),
                               b_brow=int(b_brow.sum()), b_lip=int(b_lip.sum()), c_bleed=int(c_bleed.sum()),
-                              c_odd=int(c_odd.sum())))
+                              c_odd=int(c_odd.sum()), approved=int(approved.sum())))
             f = flag[ys][:, xs]
             f[a_edge] = 2
             f[a_in] = 1

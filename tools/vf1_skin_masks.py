@@ -144,7 +144,18 @@ def build(workbench: Path, images: Path, soft: bool = False) -> dict[str, bytes]
         alphas[name[:-4]] = mask[..., 3].copy() if soft else np.where(mask[..., 3] >= 128, 255, 0).astype(np.uint8)
         if name[:-4] in R.HEAD_SHEETS:
             arts[name[:-4]] = np.array(Image.open(images / name).convert("RGBA"))
+    # the owner's reviewed light forehead pixels (2026-12-10, skin_masks_from_descriptions.FOREHEAD_LIGHT) are skin
+    # where the workbench has them, and the rules never see them: the rules' eye-white test reads a light hairline
+    # pixel beside dark hair as an eye white, the old-head rule keeps only the face's own colors, and a listed pixel
+    # in the old-head rule's face colors would let it grow further than it did before the list
+    import skin_masks_from_descriptions as D
+    listed = {stem: D.forehead_sheet("VF1", stem, alphas[stem].shape) & (alphas[stem] > 0) for stem in arts}
+    painted = {stem: alphas[stem].copy() for stem in arts}
+    for stem in arts:
+        alphas[stem][listed[stem]] = 0
     alphas = R.apply_rules(arts, alphas)        # eye whites and old heads (tools/skin_mask_rules.py): only removes
+    for stem in arts:
+        alphas[stem] = np.where(listed[stem], painted[stem], alphas[stem]).astype(np.uint8)
     for name, image, part, rows in SHEETS:
         sheet_bytes = (images / name).read_bytes()
         sw, sh = png_size(sheet_bytes)
