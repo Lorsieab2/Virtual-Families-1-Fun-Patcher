@@ -411,6 +411,12 @@ static void __cdecl RecordStub(const wchar_t *kind, int who, const wchar_t *line
     wcscat_s(gRecords, L"#");
 }
 static void __cdecl EventStub(int, int, int, int) {}
+// OK on the price question, but while it was open the villager turned 18 (the second check refuses it)
+static unsigned char *gTurns18;
+static int TurnsEighteenAsk(HWND, const wchar_t *, UINT flags) {
+    if ((flags & 0xF) == MB_OKCANCEL) *(int *)(gTurns18 + 0x2A34) = 360;
+    return IDOK;
+}
 static int Log() {
     gDuMoneyNow = MoneyStub; gDuCharge = ChargeStub; gDuAsk = AskStub;
     LogsEvent = &EventStub;
@@ -430,12 +436,17 @@ static int Log() {
     du_pick::gPick = p;
     du_pick::Proc(0, WM_COMMAND, IDCANCEL, 0);           // Cancel (or Esc) on Change Appearance
     du_pick::Proc(0, WM_CLOSE, 0, 0);                    // its X
+    Reset(); gMoney = 100000; gTurns18 = v; gDuAsk = TurnsEighteenAsk;
+    CHECK(DuBuyRowWith(0, DU_AGE18, who, 29, 29) == DU_NO_CHANGE && gCharges == 0, "changed under the question");
+    gDuAsk = AskStub;
     const wchar_t *want =
         L"Purchase cancelled|2|Item: Set Age to 18\nPrice: $50000\nCharged: nothing\nHow: Cancel on the price question\n#"
         L"Purchase refused|2|Item: Set Age to 18\nPrice: $50000\nCharged: nothing\nHow: not enough money ($49999)\n#"
         L"Purchase refused|2|Item: Change Appearance\nPrice: $5000\nCharged: nothing\nHow: not enough money ($10)\n#"
         L"Purchase cancelled|2|Item: Change Appearance\nPrice: $5000\nCharged: nothing\nHow: Cancel (or Esc)\n#"
-        L"Purchase cancelled|2|Item: Change Appearance\nPrice: $5000\nCharged: nothing\nHow: the window's X\n#";
+        L"Purchase cancelled|2|Item: Change Appearance\nPrice: $5000\nCharged: nothing\nHow: the window's X\n#"
+        L"Purchase refused|2|Item: Set Age to 18\nPrice: $50000\nCharged: nothing\nHow: after OK it had nothing left "
+        L"to change\n#";
     CHECK(wcscmp(gRecords, want) == 0, "records:\n%ls", gRecords);
     LogsEvent = 0;
     LogsRecord = 0;

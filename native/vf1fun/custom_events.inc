@@ -147,6 +147,10 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written);
 static const int kCeFileMaxMoney = 1000000, kCeFileMaxFood = 100000;
 static wchar_t gCeLoadWhy[400];               // why an event (and every one after it) was not loaded, or empty
 static bool gCeLoadTold;                      // said once, when the Custom Events window first opens
+// The written events' file was not read whole (damaged, cut off, too many events, or unreadable): only the events
+// before that point are in memory, so it is never written over before a copy is set aside (CeSaveWritten).
+static bool gCeWrittenDamaged;
+static const wchar_t *gCeSaveWhy;             // why the last save was refused, or 0
 
 // What is wrong with an effect's amount, or 0.
 static const wchar_t *CeFileAmountProblem(const CeEffect &x) {
@@ -180,6 +184,31 @@ static void CeLoadRefused(const wchar_t *path, const wchar_t *title, const wchar
         swprintf(gCeLoadWhy, 400, TR(L"%ls is damaged, so the events from that point on were not loaded."), file);
 }
 
+static const wchar_t *CeFileName(const wchar_t *path) {
+    const wchar_t *slash = wcsrchr(path, L'\\');
+    return slash ? slash + 1 : path;
+}
+
+// A file with more events than can be loaded: the first `limit` are, the rest are not.
+static void CeLoadTooMany(const wchar_t *path, int limit) {
+    if (gCeLoadWhy[0]) return;
+    swprintf(gCeLoadWhy, 400, TR(L"%ls has more than %d events, so only the first %d were loaded."),
+             CeFileName(path), limit, limit);
+}
+
+// A file that ends inside its last event (cut off while it was written or copied).
+static void CeLoadCutOff(const wchar_t *path, const wchar_t *title) {
+    if (gCeLoadWhy[0]) return;
+    swprintf(gCeLoadWhy, 400, TR(L"%ls ends in the middle of \"%.60ls\", so that event was not loaded."),
+             CeFileName(path), title ? title : L"");
+}
+
+// A file that is there but could not be read (locked, or not a file): none of its events were loaded.
+static void CeLoadUnread(const wchar_t *path) {
+    if (gCeLoadWhy[0]) return;
+    swprintf(gCeLoadWhy, 400, TR(L"%ls could not be read, so none of its events were loaded."), CeFileName(path));
+}
+
 // Custom Events.dat (the patcher's), then the events written in the game; each read once.
 static void LoadCustomEvents() {
     if (gCustomEventsLoaded) return;
@@ -201,13 +230,27 @@ static void LoadCustomEvents() {
 static void CeLoadFile(const wchar_t *path, int limit, bool written) {
     const int first = gCustomEventCount, last = first + limit;
     HANDLE f = CreateFileW(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
-    if (f == INVALID_HANDLE_VALUE) return;
+    if (f == INVALID_HANDLE_VALUE) {
+        DWORD error = GetLastError();
+        if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) return;   // none yet: nothing to keep
+        CeLoadUnread(path);
+        if (written) gCeWrittenDamaged = true;
+        return;
+    }
     DWORD size = GetFileSize(f, 0), got = 0;
     char *data = size != INVALID_FILE_SIZE && size < (64u << 20) ? (char *)malloc(size + 1) : 0;
     bool read = data && ReadFile(f, data, size, &got, 0) && got == size;
     CloseHandle(f);
-    if (!read) { free(data); return; }
+    if (!read) {
+        free(data);
+        CeLoadUnread(path);
+        if (written) gCeWrittenDamaged = true;
+        return;
+    }
     data[size] = 0;
+    // a NUL inside it ends the text there: what follows is never read, so the file is damaged
+    bool whole = strlen(data) == size;
+    if (!whole) CeLoadRefused(path, 0, 0);
     char *line = data, *field[6];
     int len[6];
     bool header = false;
@@ -284,6 +327,9 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
             }
         } else if (n == 1 && len[0] == 0) {
             // a blank line
+        } else if (kind == 'E' && n == 4 && !pages && !choices && !outcomes && !effects) {   // one past the limit
+            CeLoadTooMany(path, limit);
+            bad = true;
         } else {
             bad = true;
         }
@@ -291,7 +337,10 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
         line = next;
     }
     if (bad) CeLoadRefused(path, ev && ev->title ? ev->title : 0, 0);   // the first reason is kept
+    else if (ev) CeLoadCutOff(path, ev->title);                          // the file ends inside its last event
+    if (bad || ev) whole = false;
     free(data);
+    if (!whole && written) gCeWrittenDamaged = true;
     // an outcome's next page must be one of its event's pages: an event that breaks it is dropped (with the rest)
     for (int e = first; e < gCustomEventCount; ++e) {
         CeEvent &v = gCustomEvents[e];
@@ -300,6 +349,7 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
                 for (int o = 0; o < v.pages[p].choices[c].outcomeCount; ++o)
                     if (v.pages[p].choices[c].outcomes[o].next >= v.pageCount) {
                         CeLoadRefused(path, v.title, 0);
+                        if (written) gCeWrittenDamaged = true;
                         gCustomEventCount = e;
                         return;
                     }
@@ -1305,14 +1355,42 @@ static void CeSerialize(const CeEvent *const *list, int count, CeBytes &b) {
 
 // The whole file, through a new file beside it that then replaces it (MoveFileEx): a failed save leaves the old
 // file as it was. False when it could not be saved.
+// A file that was not read whole (gCeWrittenDamaged) is first copied aside, kept as it was, beside it as "Written
+// Custom Events.dat.damaged" (then .damaged2 ... .damaged99; an earlier one is never replaced: VF2's own, #669, the
+// VV-to-VF porting audit 2026-12-10); when it cannot be, nothing is saved (gCeSaveWhy says why).
 static bool CeSaveWritten(const CeEvent *const *list, int count) {
+    gCeSaveWhy = 0;
     wchar_t path[MAX_PATH], temp[MAX_PATH];
-    if (!CeWrittenPath(path, MAX_PATH, true) || wcslen(path) + 5 >= MAX_PATH) return false;
+    if (!CeWrittenPath(path, MAX_PATH, true) || wcslen(path) + 12 >= MAX_PATH) return false;
     wcscpy_s(temp, MAX_PATH, path);
     wcscat_s(temp, MAX_PATH, L".new");
     CeBytes b = {};
     CeSerialize(list, count, b);
     if (b.bad) { free(b.p); return false; }
+    if (gCeWrittenDamaged) {
+        bool aside = false;
+        for (int k = 1; k <= 99 && !aside; ++k) {
+            wchar_t kept[MAX_PATH];
+            wcscpy_s(kept, MAX_PATH, path);                                  // a file's name: never translated
+            wcscat_s(kept, MAX_PATH, L".damaged");
+            if (k > 1) {
+                wchar_t number[8];
+                _itow_s(k, number, 8, 10);
+                wcscat_s(kept, MAX_PATH, number);
+            }
+            if (CopyFileW(path, kept, TRUE)) { aside = true; break; }       // never over an earlier one
+            DWORD error = GetLastError();
+            if (error == ERROR_FILE_NOT_FOUND) { aside = true; break; }    // it is gone already: nothing to keep
+            if (error != ERROR_FILE_EXISTS) break;
+        }
+        if (!aside) {
+            free(b.p);
+            gCeSaveWhy = TR(L"Written Custom Events.dat was not read whole, and a copy of it could not be set aside "
+                            L"(as Written Custom Events.dat.damaged), so nothing was saved and none of its events "
+                            L"were lost.");
+            return false;
+        }
+    }
     HANDLE f = CreateFileW(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (f == INVALID_HANDLE_VALUE) { free(b.p); return false; }
     DWORD put = 0;
@@ -1323,6 +1401,7 @@ static bool CeSaveWritten(const CeEvent *const *list, int count) {
         DeleteFileW(temp);
         return false;
     }
+    gCeWrittenDamaged = false;              // the file now holds exactly what is in memory (its copy is aside)
     return true;
 }
 
@@ -1764,7 +1843,7 @@ static INT_PTR CALLBACK CeWriterProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
             int at = w->index >= 0 ? w->index - gCompiledEventCount : gCustomEventCount - gCompiledEventCount;
             if (!why && !CeCommitWritten(at, &ev)) {
                 CeEventFree(ev);
-                why = TR(L"The event could not be saved, so nothing was changed.");
+                why = gCeSaveWhy ? gCeSaveWhy : TR(L"The event could not be saved, so nothing was changed.");
             }
             free(title);
             free(text);
@@ -2029,7 +2108,7 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
                      gCustomEvents[index].title);
             if (!ConfirmRisky(dlg, s)) break;
             if (!CeCommitWritten(index - gCompiledEventCount, 0)) {
-                Message(dlg, TR(L"The event could not be deleted, so nothing was changed."));
+                Message(dlg, gCeSaveWhy ? gCeSaveWhy : TR(L"The event could not be deleted, so nothing was changed."));
                 break;
             }
             CeFillList(dlg, index < gCustomEventCount ? index : gCustomEventCount - 1);

@@ -221,7 +221,14 @@ static int DuBuyRowWith(HWND owner, int row, const DuWho &who, int like, int dis
     }
     // asked again after the question: the game did not run while it was open, but nothing is written unchecked
     status = DuPreflight(row, who, like, dislike);
-    if (status != DU_GO) { DuResult(owner, row, status); return status; }
+    if (status != DU_GO) {
+        LogPurchase(PURCHASE_REFUSED, LOG_EN(kDuRows[row].name), 0, price,
+                    status == DU_NOT_LIVING ? LOG_EN(L"after OK they were no longer living")
+                    : status == DU_NO_CHANGE ? LOG_EN(L"after OK it had nothing left to change")
+                    : LOG_EN(L"after OK there was no free place among the likes"), who.slot);
+        DuResult(owner, row, status);
+        return status;
+    }
     LogSnap before = {};
     if (LogOn()) before = LogSnapOf(who.slot);
     DuApply(row, who, like, dislike);
