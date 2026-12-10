@@ -336,7 +336,7 @@ Shipped beside the patcher, never copied into the game
   virtual-families-logo.png
   wood-and-magnifier.png
 - Virtual Families 1 Fun Patcher Files\patcher_icon.ico and patcher_icon.png: Virtual Families 1's own icon (the icon in
-  the game's exe, unchanged; the PNG is its 48x48 picture), on the patcher's windows and beside its title.
+  the game's exe, unchanged; the PNG is its 64x64 picture), on the patcher's windows and beside its title.
 - Virtual Families 1 Fun Patcher Files\picture_kit\: the Fish and Plant Tycoon Fix Patcher's picture kit, unchanged (its
   SHA256SUMS lists every file): the patcher uses its Picture tab styles, the Sharp Picture.ini text, its
   picture error messages and its live preview. The preview draws the game's Details screen from the chosen
