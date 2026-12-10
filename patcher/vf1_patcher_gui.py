@@ -1259,7 +1259,7 @@ class VF1PatcherGUI:
                 try:
                     self.window_icon_image = tk.PhotoImage(file=str(path))
                     self.root.iconphoto(True, self.window_icon_image)
-                    # Beside the title at its own size (the icon's 32x32 frame), never scaled.
+                    # Beside the title at its own size (the icon's 8-bit 64x64 frame), never scaled.
                     self.title_icon_image = self.window_icon_image
                     break
                 except tk.TclError:

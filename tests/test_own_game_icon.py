@@ -41,10 +41,10 @@ VF2_ICON = {
     64: "f2dd1e1d3e45d2cdaa008ec91f267acb3daae6a44b1f6e0f7bf785305f739fa8",
     256: "9cb88bc1bf1e474d2c1b66bf7d72704c518878dff83b852ceb9395086c027912",
 }
-# The 32x32 size has 1-, 4- and 8-bit frames (ico_frames below keys Pillow's pick by size). The picture beside the
-# title is the 8-bit one (the owner: "use 32 px icons"), Pillow's ico.getimage((32, 32), bpp=8).
-VF1_ICON_32_8BIT = "4f95ab04658c6b35095d58f6dae922ea8a0b0342d89ad6ad88a7ed4572497db5"
-VF2_ICON_32_8BIT = "bd7f5009f6e1989f501d159188fd3d8818904e6fc55fec8429d5eb350bf8943a"
+# The picture beside the title is the icon's 8-bit 64x64 frame at its own size (the owner: "I would like the
+# patcher icons to be big", "64 px"), Pillow's ico.getimage((64, 64), bpp=8). 64x64 has only that one frame.
+VF1_ICON_64_8BIT = "72f0bbbe5ef33897edaf05a9eec89499f5cce0d91de2737fbedfb50aedcf4d17"
+VF2_ICON_64_8BIT = "f2dd1e1d3e45d2cdaa008ec91f267acb3daae6a44b1f6e0f7bf785305f739fa8"
 
 
 def pixels(image: Image.Image) -> str:
@@ -118,18 +118,20 @@ def test_the_kept_hashes_are_the_vanilla_exes_icon():
 
 def test_the_icon_files_are_virtual_families_1s_own():
     """patcher_icon.ico is the game's icon group, frame for frame; patcher_icon.png (beside the title) its 8-bit
-    32x32 frame, pixel for pixel."""
+    64x64 frame, pixel for pixel."""
     assert vf1_patcher.PATCHER_ICON_FOLDER == ASSETS
     assert vf1_patcher.PATCHER_ICON_FILES == (gui.PATCHER_ICON_ICO, gui.PATCHER_ICON_PNG)
     assert ico_frames((ASSETS / gui.PATCHER_ICON_ICO).read_bytes()) == VF1_ICON
-    frame = Image.open(ASSETS / gui.PATCHER_ICON_ICO).ico.getimage((32, 32), bpp=8)
+    ico = Image.open(ASSETS / gui.PATCHER_ICON_ICO).ico
+    assert [entry.bpp for entry in ico.entry if (entry.width, entry.height) == (64, 64)] == [8]
+    frame = ico.getimage((64, 64), bpp=8)
     png = Image.open(ASSETS / gui.PATCHER_ICON_PNG)
-    assert png.size == (32, 32) and pixels(png) == pixels(frame) == VF1_ICON_32_8BIT
+    assert png.size == (64, 64) and pixels(png) == pixels(frame) == VF1_ICON_64_8BIT == VF1_ICON[64]
 
 
 def test_no_picture_in_the_patcher_is_another_games_icon():
     """No picture the patcher has (its icons, tree pictures, payload) is a frame of Virtual Families 2's icon."""
-    other = set(VF2_ICON.values()) | {VF2_ICON_32_8BIT}
+    other = set(VF2_ICON.values()) | {VF2_ICON_64_8BIT}
     for path in (ROOT / "patcher").rglob("*"):
         if path.suffix.lower() not in (".png", ".ico", ".bmp", ".gif", ".jpg"):
             continue
@@ -180,7 +182,7 @@ class Recorder:
 
 def test_the_patcher_window_loads_the_games_icon(tk_root):
     """The patcher's window and title: the .ico and the .png from patcher\\assets, the PNG the default of every
-    window it opens, and the picture beside the title is the 32x32 frame at its own size, never scaled."""
+    window it opens, and the picture beside the title is the 64x64 frame at its own size, never scaled."""
     probe = type("Probe", (), {})()
     probe.root = Recorder(tk_root)
     probe._asset_path_candidates = lambda name: gui.VF1PatcherGUI._asset_path_candidates(probe, name)
@@ -188,7 +190,7 @@ def test_the_patcher_window_loads_the_games_icon(tk_root):
     assert probe.root.calls == [("iconbitmap", ASSETS / gui.PATCHER_ICON_ICO),
                                 ("iconphoto", True, ASSETS / gui.PATCHER_ICON_PNG)]
     assert probe.title_icon_image is probe.window_icon_image
-    assert (probe.title_icon_image.width(), probe.title_icon_image.height()) == (32, 32)
+    assert (probe.title_icon_image.width(), probe.title_icon_image.height()) == (64, 64)
 
 
 def test_the_close_check_prompt_has_the_games_icon(tk_root, monkeypatch):

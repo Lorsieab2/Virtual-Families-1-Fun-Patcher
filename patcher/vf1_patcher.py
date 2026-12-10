@@ -1940,7 +1940,7 @@ def restore_backup(args: argparse.Namespace) -> int:
 
 TREE_PICTURES = Path(__file__).resolve().parent / "tree_pictures"   # vf1_family_tree.PICTURES
 # Virtual Families 1's own icon, on the patcher's windows (vf1_patcher_gui, vf1_close_check): the game exe's icon,
-# unchanged, and its 32x32 picture. In the repository in patcher\assets\; a release ships them beside the scripts.
+# unchanged, and its 64x64 picture. In the repository in patcher\assets\; a release ships them beside the scripts.
 PATCHER_ICON_FOLDER = Path(__file__).resolve().parent / "assets"
 PATCHER_ICON_FILES = ("patcher_icon.ico", "patcher_icon.png")
 
@@ -2187,7 +2187,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
     lines += [f"  {path.name}" for path in sorted(TREE_PICTURES.glob("*.png"))]
     lines += [
         f"- {BUNDLE_FOLDER}\\patcher_icon.ico and patcher_icon.png: Virtual Families 1's own icon (the icon in",
-        "  the game's exe, unchanged; the PNG is its 32x32 picture), on the patcher's windows and beside its title.",
+        "  the game's exe, unchanged; the PNG is its 64x64 picture), on the patcher's windows and beside its title.",
         f"- {BUNDLE_FOLDER}\\picture_kit\\: the Fish and Plant Tycoon Fix Patcher's picture kit, unchanged (its",
         "  SHA256SUMS lists every file): the patcher uses its Picture tab styles, the Sharp Picture.ini text, its",
         "  picture error messages and its live preview. The preview draws the game's Details screen from the chosen",
