@@ -138,6 +138,26 @@ def test_the_band_under_the_bangs_is_toned(vanilla_dir):
     assert sum(mask[y, x] for y, x in band) >= 6, [int(mask[y, x]) for y, x in band]
 
 
+def test_blond_strands_over_the_forehead_are_never_toned(vanilla_dir):
+    """VF1 man 29 (Bengor, front view): the pale strands of his blond bangs over the forehead are hair, nearer the
+    hair's own colours than the face's -- the forehead rule had toned them, a black mass on Ebony."""
+    _D, art, mask = _mask_at(vanilla_dir, "male_heads00", 29, 5)
+    strands = [(18, 23), (18, 24), (19, 23), (19, 24), (20, 21), (20, 26), (22, 20)]
+    assert not any(mask[y, x] for y, x in strands), [p for p in strands if mask[p]]
+
+
+@pytest.mark.parametrize("sheet,row,col,brow", (("male_heads00", 29, 5, [(20, 24)]),
+                                                 ("female_heads00", 25, 5, [(20, 24), (23, 26)])))
+def test_brows_over_the_eyes_are_never_toned(vanilla_dir, sheet, row, col, brow):
+    """The owner's rule, as the Virtual Villagers patcher's brows pass finds them (brows(): over an eye white's
+    columns, 6 to 2 rows above it, darker than the face's middle skin, or grayer or off its hue): VF1 man 29
+    (Bengor) and woman 25 (Atlas) had brow pixels toned, a dark smudge on Ebony.  The lash line touching the eye
+    white stays toned."""
+    D, art, mask = _mask_at(vanilla_dir, sheet, row, col)
+    assert not any(mask[p] for p in brow), [p for p in brow if mask[p]]
+    assert not D.brows(art, mask).any()
+
+
 def test_an_ear_beside_the_sideburn_is_toned(vanilla_dir):
     """VF1 man 5 (front view): his ears sit apart from the face, past his black sideburns and the arms of his
     glasses; they were left the game's yellow on every tone."""
@@ -160,34 +180,79 @@ LIP_CELLS = (("female_heads00", 4, 5), ("female_heads00", 7, 5), ("male_heads00"
              ("bigheads00", 0, 3))
 
 
-@pytest.mark.xfail(reason="the lips' recolour (the owner, 2026-12-07: \"Make sure the lips in porcelain are visible "
-                          "like the base skin tone!!! Across all skin tones!!!\") lands with the Virtual Villagers "
-                          "patcher's formula", strict=False)
+def test_lip_piece_keeps_the_lips_hue_and_stands_off_the_cheek():
+    """A red mouth of three shades on a pale cheek: in every tone each pixel keeps its own hue (within 8 degrees: the
+    8-bit colour moves a dark lip's hue a little), the piece keeps its art's light-and-dark order, and its mean OKLab
+    distance from the toned cheek reaches the art's and LIP_MARGIN more -- or, where no step of lip_steps does (sRGB
+    has no room), is the farthest of them."""
+    lips, skin = [(200, 60, 60), (170, 45, 50), (215, 90, 85)], (250, 220, 190)
+    cheek = A.oklab(skin)
+    target = sum(A.math.dist(A.oklab(p), cheek) for p in lips) / len(lips)
+    lo, mid, hi = 0.6, 0.85, 0.95
+    for row in A.TONE_TABLE:
+        toned = A.oklab(A.shade(A.lightness(*skin) - mid, row, mid - lo, hi - mid))
+        got = A.lip_piece(lips, mid, cheek, toned, row, mid - lo, hi - mid)
+        for p, g in zip(lips, got):
+            assert abs((A.hue_and_chroma(*g)[0] - A.hue_and_chroma(*p)[0] + 180) % 360 - 180) < 8, row[0]
+        assert A.lightness(*got[1]) <= A.lightness(*got[0]) <= A.lightness(*got[2]), row[0]
+        d = sum(A.math.dist(A.oklab(g), toned) for g in got) / len(got)
+        if d < target * (1 + A.LIP_MARGIN):
+            labs = [A.oklab(p) for p in lips]
+            ref_L = sorted(lab[0] for lab in labs)[len(labs) // 2]
+            gap = abs(ref_L - cheek[0])
+            shaded = A.lightness(*A.shade(ref_L - mid, row, mid - lo, hi - mid))
+            top = min(toned[0] + max(gap, target * (1 + A.LIP_MARGIN)) + ref_L - min(lab[0] for lab in labs), A.L_CEIL)
+            best = 0.0
+            for s in A.lip_steps(shaded, top, toned[0], gap):
+                made = [A.oklch_to_rgb(min(max(s + lab[0] - ref_L, 0.0), A.L_CEIL), A.hue_and_chroma(*p)[1],
+                                       A.hue_and_chroma(*p)[0], 0.0, min(max(s + lab[0] - ref_L, 0.0), A.L_CEIL))
+                        for lab, p in zip(labs, lips)]
+                best = max(best, sum(A.math.dist(A.oklab(m), toned) for m in made) / len(made))
+            assert d == pytest.approx(best), row[0]
+
+
+def test_lip_steps_go_darker_first_on_a_light_tone_and_lighter_first_on_a_dark_one():
+    """The Virtual Villagers patcher's order: on a light tone (the toned cheek at least LIP_LIGHT_FIRST) the shaded
+    lightness, then darker down to SHADOW_FLOOR, then lighter; on a darker tone a lighter red first, at least LIP_LIFT
+    (or the art's gap) over the cheek, then darker."""
+    light = A.lip_steps(0.7, 0.9, 0.8)
+    assert light[0] == 0.7 and light[A.LIP_STEPS] == pytest.approx(A.SHADOW_FLOOR)
+    assert light[A.LIP_STEPS + 1] > 0.7 and light[-1] == pytest.approx(0.9)
+    dark = A.lip_steps(0.2, 0.5, 0.3, 0.02)
+    assert dark[0] == pytest.approx(0.3 + A.LIP_LIFT) and dark[2 * A.LIP_STEPS] == pytest.approx(0.5)
+    assert dark[2 * A.LIP_STEPS + 1] == 0.2 and dark[-1] == pytest.approx(A.SHADOW_FLOOR)
+    assert A.lip_steps(0.2, 0.5, 0.3, 0.1)[0] == pytest.approx(0.4)
+
+
+KEEP, KEEP_DARK = 0.97, 0.93     # the Virtual Villagers patcher's: of the art's distance; Dark and Ebony (L < 0.35)
+
+
 @pytest.mark.parametrize("sheet,row,col", LIP_CELLS)
 def test_lips_keep_their_contrast_with_the_cheek_on_every_tone(vanilla_dir, sheet, row, col):
-    """The lips (head_features' lip class: never in the skin mask) stand off the toned face on every tone as they
-    stand off the game's face: OKLab L, a and b of their median against the skin's median, each within 0.03 of the
-    art's."""
-    D, art, mask = _mask_at(vanilla_dir, sheet, row, col)
-    op = art[..., 3] >= 128
-    _dark, lips, _iris = D.head_features(art, (D.R.fill_holes(mask) | D.dilate(mask, 3)) & (art[..., 3] > 0), mask)
-    lips &= op & ~mask
-    assert lips.sum() >= 2, (sheet, row, col)
+    """Each piece of the lips (lip_pixels: never skin) stands off the toned cheek round it (the mask within LIP_RING,
+    its median) at least KEEP of its mean OKLab distance on the game's own face (KEEP_DARK on Dark and Ebony, where
+    sRGB has little room for a red), the Virtual Villagers patcher's test; on Porcelain and Fair the lips are darker
+    than that cheek, as on the art, and from Deep brown to Ebony a lighter red."""
     img, rows = _sheet(vanilla_dir, sheet)
     name = f"{sheet}.png"
     rh = img.height // A.mask_info()[name]["rows"]
     cw = img.width // A.COLUMNS[name]
-    band, skin = A.band_of(img, rows, row * rh, rh, A.COLUMNS[name], A.PEOPLE_ACROSS[name])
-
-    def contrast(rgba):
-        lab = D.oklab(rgba[..., :3])
-        return np.median(lab[lips], axis=0) - np.median(lab[mask & op], axis=0)
-
-    want = contrast(art)
-    for tone in range(1, len(A.TONE_TABLE) + 1):
-        toned = np.frombuffer(bytes(A.tone_band(band, skin, tone).data), np.uint8).reshape(rh, img.width, 4)
-        got = contrast(toned[:, col * cw:(col + 1) * cw])
-        assert np.all(np.abs(got - want) <= 0.03), (sheet, row, col, A.TONE_TABLE[tone - 1][0], got, want)
+    _band, skin = A.band_of(img, rows, row * rh, rh, A.COLUMNS[name], A.PEOPLE_ACROSS[name], lips=True)
+    mine = [m for m in skin.mouths if m[1][0][0] % img.width // cw == col and len(m[1]) >= 2 and len(m[2]) >= 3]
+    assert mine, (sheet, row, col)
+    for tone, t in enumerate(A.TONE_TABLE, 1):
+        out = skin.toned(tone)
+        for _person, piece, ring, cheek in mine:
+            before = sum(A.math.dist(A.oklab(rgb), cheek) for _i, rgb in piece) / len(piece)
+            toned = tuple(A.median([A.oklab(out[j])[k] for j in ring]) for k in range(3))
+            after = sum(A.math.dist(A.oklab(out[i]), toned) for i, _rgb in piece) / len(piece)
+            why = (sheet, row, col, t[0], round(after, 3), round(before, 3))
+            assert after >= (KEEP if t[2] >= 0.35 else KEEP_DARK) * before, why
+            lip_L = sum(A.lightness(*out[i]) for i, _rgb in piece) / len(piece)
+            if t[2] >= 0.8:
+                assert lip_L < toned[0], why
+            if t[2] < 0.45:
+                assert lip_L > toned[0], why
 
 
 # (man 47's light pixels at the hairline test are the pale ends of his tan brows: brows are never toned)
@@ -212,4 +277,6 @@ def test_no_light_patch_is_left_at_the_hairline_on_ebony(vanilla_dir, sheet, row
     ys, xs = np.nonzero(look)
     near = [(int(y), int(x)) for y, x in zip(ys, xs)
             if np.min(np.linalg.norm(refs - lab[y, x], axis=1)) <= D.FILL_DE]
+    # a brow over an eye (the brows pass would take it out again) is never skin
+    near = [p for p in near if not D.brows(art, mask | (np.indices(mask.shape).transpose(1, 2, 0) == p).all(2))[p]]
     assert len(near) <= 2, near
