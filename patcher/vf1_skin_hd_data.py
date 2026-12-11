@@ -462,7 +462,8 @@ def read_sheet(images: Path, name: str, info: dict) -> Sheet | None:
     if hashlib.sha256(raw).hexdigest() != info["sheet_sha256"]:
         return None
     image = pi.decode_png(raw)
-    w, h, mask_rows = art.read_mask((art.MASKS / name).read_bytes())
+    skin = art                     # the shipped masks, through vf1_skin_art (the one reader)
+    w, h, mask_rows = skin.read_mask((skin.MASKS / name).read_bytes())
     if (w, h) != (image.width, image.height):
         return None
     data = image.data              # (only read: no copy of a 53 MB sheet)

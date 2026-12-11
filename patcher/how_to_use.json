@@ -374,8 +374,8 @@
         "The AI 4K Filter, an AI filter, makes the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky or blurred. No art is replaced.",
         "With Big Game Window (1024x768) on, it draws in that bigger window; full screen uses the whole screen. Sharpest with Windows scaling at 100%.",
         "Black bars keep the picture's shape; clicking a bar does nothing. The Picture tab (or Settings...) can stretch it instead. If the graphics card is too slow, a lighter version is used by itself.",
-        "The Picture tab picks its style: AI 4K Filter (the default), Pixel-Sharp (each game pixel a crisp square block) or HD Upscaled Art (the game's own pictures redrawn four times bigger; pictures without such art use the AI 4K Filter).",
-        "With HD Upscaled Art, \"Compressed art (for weak computers)\" keeps the art smaller on the graphics card. Off by default: lossless.",
+        "The Picture tab picks its style: AI 4K Filter (the default), Pixel-Sharp (each game pixel a crisp square block) or HD Upscaled Art (the game's own pictures redrawn four times bigger).",
+        "HD Upscaled Art: pictures without such art use the AI 4K Filter. \"Compressed art (for weak computers)\" keeps the art smaller on the graphics card (off by default: lossless).",
         "Its Strength slider (0 to 100, 50 by default): lower keeps the original pixel art; higher is smoother (more AI look). 100 is the full AI 4K Filter.",
         "Under it a preview shows the game's Details screen, drawn from your game folder, as the filter will show it on your screen; it changes as you change the settings.",
         "Keep Fix Vanilla Game Bugs on with it: it puts the mouse in the right spot. Off by default; Owner's Defaults and Select All Patches tick it. Not yet seen in a running game."

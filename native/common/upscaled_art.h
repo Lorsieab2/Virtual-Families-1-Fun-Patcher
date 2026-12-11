@@ -101,7 +101,10 @@ static int ua_size(int w, int h) {
 #define UA_SHIFT 12                     /* an off block is moved to its pixel's value when the move is this small */
 #define UA_MAX_BAD 20                   /* percent of a picture's blocks that may be off before its art is unused */
 #define UA_MAX_CHANGES 3                /* times a picture's art is made again after the game changed it */
-#define UA_TEX_BUDGET (768u << 20)      /* art kept on the GPU (bytes); least recently drawn goes first */
+/* art kept on the GPU (bytes), least recently drawn going first: half the card's free texture memory, 512 MB to
+   1.5 GB (set with the device) */
+static size_t ua_tex_budget = 768u << 20;
+#define UA_TEX_BUDGET ua_tex_budget
 #define UA_BUCKETS 1024
 #define UA_SYNC_STEP 4                  /* rows looked at first under a blended draw: one in this many (see ua_sync) */
 #define UA_ROW_STEP 8                   /* a big picture's rows compared per draw: one in this many (see ua_art_for) */
@@ -570,6 +573,7 @@ typedef struct ua_entry {
     IDirect3DTexture9 *tex;             /* the art (straight ARGB, 4w x 4h) */
     void *parent;                       /* a recolored copy: the surface it was copied from, */
     unsigned int tint;                  /* and the color (0xRRGGBB) its pixels were multiplied by */
+    int tone, bx, by;                   /* a toned copy of the sheet `name`: its tone (1..99) and place in the sheet */
     unsigned int used;                  /* the draw count when it was last drawn */
 } ua_entry;
 
@@ -633,6 +637,8 @@ static ua_entry *ua_track(void *surface) {
     return e;
 }
 
+static int ua_skin_name(char *name);
+
 /* The game's loader made `surface` from the picture `name`. */
 static void ua_loaded(void *surface, const char *name) {
     ua_entry *e;
@@ -649,6 +655,35 @@ static void ua_loaded(void *surface, const char *name) {
         return;
     }
     memcpy(e->name, name, n + 1);
+    e->tone = ua_skin_name(e->name);   /* (VV's toned sheets) */
+}
+
+/* The game made `surface` as a toned copy (tone 1..99) of the part of `base` (a loaded sheet) from (bx, by) on, its
+   size (VF: skin toned in memory): its art is the sheet's art toned (see ua_tone_pixels). */
+static void ua_toned(void *surface, void *base, int tone, int bx, int by) {
+    ua_entry *b = ua_find(base), *e;
+    size_t n;
+    if (surface == NULL || surface == base || b == NULL || b->name == NULL || tone < 1 || tone > 99 || bx < 0 ||
+        by < 0) {
+        return;
+    }
+    e = ua_find(surface);
+    if (e != NULL && e->tone == tone && e->bx == bx && e->by == by && e->name != NULL && strcmp(e->name, b->name) == 0) {
+        return;
+    }
+    ua_forget(surface);
+    e = ua_track(surface);
+    if (e == NULL) return;
+    n = strlen(b->name);
+    e->name = (char *)malloc(n + 1);
+    if (e->name == NULL) {
+        ua_forget(surface);
+        return;
+    }
+    memcpy(e->name, b->name, n + 1);
+    e->tone = tone;
+    e->bx = bx;
+    e->by = by;
 }
 
 /* The game made `surface` as a copy of `parent` with each pixel's color times `rgb` (0xRRGGBB; its text in a
@@ -747,6 +782,7 @@ typedef struct ua_job {
     int w, h;
     unsigned int *ref;                  /* the picture's pixels (raw, of format f) */
     ua_format f;
+    int tone, bx, by;                   /* a toned copy (see ua_tone_pixels) */
     IDirect3DDevice9Ex *dev;
     unsigned int dev_serial;
     IDirect3DTexture9 *tex;             /* the result, or NULL: no art */
@@ -917,6 +953,68 @@ static IDirect3DTexture9 *ua_upload_art(IDirect3DDevice9Ex *dev, const unsigned 
     return tex;
 }
 
+/* ---------------------------------------------------------------------------------- skin tones (kit v8) */
+
+/* A toned copy of a sheet (VV: a toned sheet loaded as "vvfp_skin_NN_<sheet>"; VF: ua_toned, a part of a sheet
+   recolored in memory): its art is the sheet's 4x art toned on the worker with the sheet's data in the art folder,
+   written by each patcher at patch time (the format agreed by the FP, VV and VF chats, 2026-12-10):
+     hd_mask_<sheet>.png     1x, the sheet's size: the skin share 0..255 in red (r=g=b=a)
+     hd_lut_NN_<sheet>.png   256 wide, one row per cell (row = cell y * columns + cell x): the toned color of each
+                             luminance (77R + 150G + 29B) >> 8 of the untoned color, for tone NN
+     hd_cells_<sheet>.txt    "cw ch": the sheet's cell size
+   Each 4x pixel: lerp(art, lut[its cell][its luminance], the mask at that point (bilinear from 1x)).  The toned art
+   is then checked against the toned picture the game drew like any art (each 4x4 block must average back to it), so
+   data that is off loses detail, never shows wrong; only the tones on screen are made, and the art cache keeps them. */
+static void ua_tone_pixels(const unsigned int *art, int aw, int ah, const unsigned int *mask, const unsigned int *lut,
+                           int lut_rows, int cw, int ch, int bx, int by, int ow, int oh, unsigned int *out) {
+    int cols = cw > 0 ? (aw / UA_K) / cw : 0, mw = aw / UA_K, mh = ah / UA_K, X, Y, c;
+    for (Y = 0; Y < oh; ++Y) {
+        int gy = by * UA_K + Y;
+        float fy = ((float)gy + 0.5f) / UA_K - 0.5f;
+        int y0 = fy < 0.0f ? 0 : (int)fy, y1 = y0 + 1 < mh ? y0 + 1 : mh - 1;
+        float wy = fy < 0.0f ? 0.0f : fy - (float)y0;
+        for (X = 0; X < ow; ++X) {
+            int gx = bx * UA_K + X, cell, lum, m;
+            float fx = ((float)gx + 0.5f) / UA_K - 0.5f, wx, top, bot;
+            int x0 = fx < 0.0f ? 0 : (int)fx, x1 = x0 + 1 < mw ? x0 + 1 : mw - 1;
+            unsigned int a = art[(size_t)gy * aw + gx], t, r = 0;
+            wx = fx < 0.0f ? 0.0f : fx - (float)x0;
+            top = (float)((mask[(size_t)y0 * mw + x0] >> 16) & 0xFFu) * (1.0f - wx) +
+                  (float)((mask[(size_t)y0 * mw + x1] >> 16) & 0xFFu) * wx;
+            bot = (float)((mask[(size_t)y1 * mw + x0] >> 16) & 0xFFu) * (1.0f - wx) +
+                  (float)((mask[(size_t)y1 * mw + x1] >> 16) & 0xFFu) * wx;
+            m = (int)(top * (1.0f - wy) + bot * wy + 0.5f);
+            cell = cols > 0 && (gx / UA_K) / cw < cols ? (gx / UA_K) / cw + ((gy / UA_K) / ch) * cols : lut_rows;
+            if (m <= 0 || cell >= lut_rows) {
+                out[(size_t)Y * ow + X] = a;
+                continue;
+            }
+            lum = (int)((77u * ((a >> 16) & 0xFFu) + 150u * ((a >> 8) & 0xFFu) + 29u * (a & 0xFFu)) >> 8);
+            t = lut[(size_t)cell * 256 + lum];
+            for (c = 0; c < 24; c += 8) {
+                int v = (int)((a >> c) & 0xFFu), w = (int)((t >> c) & 0xFFu);
+                r |= (unsigned int)(v + ((w - v) * m + (w >= v ? 127 : -127)) / 255) << c;
+            }
+            out[(size_t)Y * ow + X] = (a & 0xFF000000u) | r;
+        }
+    }
+}
+
+/* "...vvfp_skin_NN_<sheet>" (or vffp_): the name made "...<sheet>" and NN returned; else 0. */
+static int ua_skin_name(char *name) {
+    char *base = name, *p;
+    for (p = name; *p != 0; ++p) {
+        if (*p == '/' || *p == '\\') base = p + 1;
+    }
+    if ((_strnicmp(base, "vvfp_skin_", 10) == 0 || _strnicmp(base, "vffp_skin_", 10) == 0) && base[10] >= '0' &&
+        base[10] <= '9' && base[11] >= '0' && base[11] <= '9' && base[12] == '_' && base[13] != 0) {
+        int tone = (base[10] - '0') * 10 + (base[11] - '0');
+        memmove(base, base + 13, strlen(base + 13) + 1);
+        return tone;
+    }
+    return 0;
+}
+
 /* ------------------------------------------------------------------------------- the art cache (kit v8) */
 
 /* Checked art kept on disk (the owner: "cache all the graphics once and load once"): a picture's art, once decoded
@@ -928,7 +1026,7 @@ static IDirect3DTexture9 *ua_upload_art(IDirect3DDevice9Ex *dev, const unsigned 
    deleted at any time.  Never the game's folder or its saves. */
 #ifndef UA_HARNESS
 #define UA_CACHE_MAGIC 0x32434155u               /* "UAC2" */
-#define UA_PRELOAD_BUDGET (512u << 20)           /* art loaded ahead onto the GPU (bytes) */
+#define UA_PRELOAD_BUDGET (ua_tex_budget / 3)   /* art loaded ahead onto the GPU (bytes) */
 #define UA_MAX_PRELOAD 2048
 
 typedef struct {
@@ -1067,6 +1165,8 @@ static void ua_cache_write(const wchar_t *file, const unsigned int *art, int w, 
 /* Art loaded ahead onto the GPU (the worker's own: only it uses this list). */
 static struct {
     wchar_t name[64];                            /* the cache file's name (its keys) */
+    unsigned long long art_size, art_time;       /* the stamp it was made for (a take must match it) */
+    size_t bytes;
     IDirect3DTexture9 *tex;
 } ua_pre[UA_MAX_PRELOAD];
 static int ua_npre, ua_pre_next = -1;            /* -1: not listed yet */
@@ -1118,7 +1218,6 @@ static int ua_pre_load_one(void) {
     int w, h;
     unsigned int *art;
     if (ua_pre_dev == NULL || ua_pre_next < 0 || ua_pre_next >= ua_pre_count || ua_npre == UA_MAX_PRELOAD) return 0;
-    if (ua_pre_bytes >= UA_PRELOAD_BUDGET) return 0;
     if (swscanf_s(ua_pre_list[ua_pre_next], L"%8x-%8x-%dx%d.uac", &kp, &kx, &w, &h) == 4 && w > 0 && h > 0 &&
         w <= 4096 * UA_K && h <= 4096 * UA_K) {
         HANDLE f;
@@ -1135,8 +1234,11 @@ static int ua_pre_load_one(void) {
                 free(art);
                 if (tex != NULL) {
                     wcscpy_s(ua_pre[ua_npre].name, 64, ua_pre_list[ua_pre_next]);
+                    ua_pre[ua_npre].art_size = head.art_size;
+                    ua_pre[ua_npre].art_time = head.art_time;
+                    ua_pre[ua_npre].bytes = (size_t)w * h * UA_PX_BYTES;
+                    ua_pre_bytes += ua_pre[ua_npre].bytes;
                     ua_pre[ua_npre++].tex = tex;
-                    ua_pre_bytes += (size_t)w * h * UA_PX_BYTES;
                 }
             }
         }
@@ -1145,24 +1247,90 @@ static int ua_pre_load_one(void) {
     return 1;
 }
 
-/* The art loaded ahead for this cache file (its texture handed over), or NULL. */
-static IDirect3DTexture9 *ua_pre_take(const wchar_t *file) {
+/* The art loaded ahead for this cache file and stamp (its texture handed over), or NULL.  Art loaded ahead for an
+   older stamp (the patcher wrote new art or skin data since) is let go. */
+static IDirect3DTexture9 *ua_pre_take(const wchar_t *file, unsigned long long art_size, unsigned long long art_time) {
     const wchar_t *name = wcsrchr(file, L'\\');
     int i;
     name = name != NULL ? name + 1 : file;
     for (i = 0; i < ua_npre; ++i) {
         if (wcscmp(ua_pre[i].name, name) == 0) {
             IDirect3DTexture9 *tex = ua_pre[i].tex;
+            int same = ua_pre[i].art_size == art_size && ua_pre[i].art_time == art_time;
+            ua_pre_bytes -= ua_pre[i].bytes;
             ua_pre[i] = ua_pre[--ua_npre];
-            return tex;
+            if (same) return tex;
+            ua_release(tex);
+            return NULL;
         }
     }
     return NULL;
 }
 #endif
 
-/* The picture's art file (by its name, then without "images\", then in "images\"), checked against its pixels:
-   from the cache when it is there (loaded ahead, or read back), else decoded, checked and cached. */
+/* The sheet's skin data file `prefix`<sheet>`ext` beside its art file. */
+static int ua_skin_file(wchar_t *out, const wchar_t *art_path, const wchar_t *prefix, const wchar_t *ext) {
+    const wchar_t *slash = wcsrchr(art_path, L'\\');
+    size_t dir = slash != NULL ? (size_t)(slash - art_path) + 1 : 0, len = wcslen(art_path);
+    if (len < dir + 5) return 0;
+    return swprintf_s(out, 1040, L"%.*s%s%.*s%s", (int)dir, art_path, prefix, (int)(len - dir - 4), art_path + dir,
+                      ext) > 0;
+}
+
+/* The toned art's own stamp (its mask, tone table and cells files' sizes and times, folded into the art file's), so a
+   cached toned art is made again when the patcher writes new skin data.  0 when a file is missing. */
+static int ua_skin_stamp(const wchar_t *art_path, int tone, unsigned long long *size, unsigned long long *time) {
+    wchar_t f[1040], lut[16];
+    WIN32_FILE_ATTRIBUTE_DATA fa;
+    int i;
+    swprintf_s(lut, 16, L"hd_lut_%02d_", tone);
+    for (i = 0; i < 3; ++i) {
+        if (!ua_skin_file(f, art_path, i == 0 ? L"hd_mask_" : i == 1 ? lut : L"hd_cells_", i == 2 ? L".txt" : L".png") ||
+            !GetFileAttributesExW(f, GetFileExInfoStandard, &fa)) {
+            return 0;
+        }
+        *size = *size * 31u + (((unsigned long long)fa.nFileSizeHigh << 32) | fa.nFileSizeLow);
+        *time = *time * 131u + (((unsigned long long)fa.ftLastWriteTime.dwHighDateTime << 32) |
+                                fa.ftLastWriteTime.dwLowDateTime);
+    }
+    return 1;
+}
+
+/* The job's toned art (malloc, its w x h times 4) from the sheet's art and skin data; NULL when they don't fit. */
+static unsigned int *ua_tone_job(const wchar_t *art_path, const unsigned int *art, int aw, int ah, const ua_job *j) {
+    wchar_t f[1040], lut_name[16];
+    unsigned int *mask = NULL, *lut = NULL, *out = NULL;
+    int mw = 0, mh = 0, lw = 0, lh = 0, cw = 0, ch = 0;
+    char text[64];
+    DWORD got = 0;
+    HANDLE h;
+    if (!ua_skin_file(f, art_path, L"hd_cells_", L".txt")) return NULL;
+    h = CreateFileW(f, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (h == INVALID_HANDLE_VALUE) return NULL;
+    if (!ReadFile(h, text, sizeof text - 1, &got, NULL)) got = 0;
+    CloseHandle(h);
+    text[got] = 0;
+    {   /* "cw ch" */
+        const char *s = text;
+        while (*s == ' ' || *s == '\t') ++s;
+        while (*s >= '0' && *s <= '9' && cw < 100000) cw = cw * 10 + (*s++ - '0');
+        while (*s == ' ' || *s == '\t' || *s == ',') ++s;
+        while (*s >= '0' && *s <= '9' && ch < 100000) ch = ch * 10 + (*s++ - '0');
+    }
+    if (cw <= 0 || ch <= 0) return NULL;
+    swprintf_s(lut_name, 16, L"hd_lut_%02d_", j->tone);
+    if (ua_skin_file(f, art_path, L"hd_mask_", L".png")) mask = ua_decode(f, &mw, &mh);
+    if (ua_skin_file(f, art_path, lut_name, L".png")) lut = ua_decode(f, &lw, &lh);
+    if (mask != NULL && lut != NULL && mw * UA_K == aw && mh * UA_K == ah && lw == 256 && lh > 0 &&
+        (out = (unsigned int *)malloc((size_t)j->w * j->h * UA_K * UA_K * 4)) != NULL) {
+        ua_tone_pixels(art, aw, ah, mask, lut, lh, cw, ch, j->bx, j->by, j->w * UA_K, j->h * UA_K, out);
+    }
+    free(mask);
+    free(lut);
+    return out;
+}
+
+/* The picture's art file (by its name, then without "images\", then in "images\"), checked against its pixels:   from the cache when it is there (loaded ahead, or read back), else decoded, checked and cached. */
 static void ua_do_job(ua_job *j) {
     static const char *const prefixes[3] = {"", "images\\", ""};
     const char *bare = j->name;
@@ -1192,10 +1360,11 @@ static void ua_do_job(ua_job *j) {
             if (!GetFileAttributesExW(path, GetFileExInfoStandard, &fa)) continue;
             art_size = ((unsigned long long)fa.nFileSizeHigh << 32) | fa.nFileSizeLow;
             art_time = ((unsigned long long)fa.ftLastWriteTime.dwHighDateTime << 32) | fa.ftLastWriteTime.dwLowDateTime;
+            if (j->tone > 0 && !ua_skin_stamp(path, j->tone, &art_size, &art_time)) continue;   /* (no skin data) */
             ua_cache_name(cache_file, ua_crc32(path, wcslen(path) * sizeof(wchar_t), 0),
                           ua_crc32(j->ref, (size_t)j->w * j->h * 4, (unsigned int)(j->w * 65536 + j->h)),
                           j->w * UA_K, j->h * UA_K);
-            if ((j->tex = ua_pre_take(cache_file)) != NULL) return;   /* loaded ahead */
+            if ((j->tex = ua_pre_take(cache_file, art_size, art_time)) != NULL) return;   /* loaded ahead */
             art = ua_cache_read(cache_file, j->w * UA_K, j->h * UA_K, art_size, art_time);
             if (art != NULL) {
                 j->tex = ua_upload_art(j->dev, art, j->w * UA_K, j->h * UA_K);
@@ -1206,6 +1375,14 @@ static void ua_do_job(ua_job *j) {
         }
 #endif
         art = ua_decode(path, &aw, &ah);
+        if (art != NULL && j->tone > 0) {   /* a toned copy: the sheet's art toned, its part cut out */
+            unsigned int *toned = aw >= (j->bx + j->w) * UA_K && ah >= (j->by + j->h) * UA_K
+                                      ? ua_tone_job(path, art, aw, ah, j) : NULL;
+            free(art);
+            art = toned;
+            aw = j->w * UA_K;
+            ah = j->h * UA_K;
+        }
         if (art != NULL && (aw != j->w * UA_K || ah != j->h * UA_K)) {
             free(art);
             art = NULL;
@@ -1233,11 +1410,19 @@ static DWORD WINAPI ua_worker(LPVOID unused) {
         DWORD waited;
 #ifndef UA_HARNESS
         /* nothing to do: load cached art ahead (one picture at a time, so a draw's job never waits long) */
-        int more = ua_cache_state == 1 && ua_pre_dev != NULL && ua_pre_next != -2;
+        int more;
+        if (ua_pre_dev != NULL && ua_pre_serial != *(volatile unsigned int *)&ua_dev_serial) ua_pre_drop();
+        more = ua_cache_state == 1 && ua_pre_dev != NULL && ua_pre_next != -2;
         if (more && ua_pre_next == -1) ua_pre_listing();
         waited = WaitForSingleObject(ua_jobs_wake, more ? 0 : INFINITE);
         if (waited == WAIT_TIMEOUT) {
-            if (!ua_pre_load_one()) ua_pre_next = -2;   /* (all loaded, or the budget is full) */
+            int loaded = 0;
+            __try {
+                loaded = ua_pre_load_one();
+            } __except (EXCEPTION_EXECUTE_HANDLER) {
+                loaded = 0;
+            }
+            if (!loaded) ua_pre_next = -2;   /* (all loaded, or the list is done) */
             continue;
         }
 #else
@@ -1300,6 +1485,9 @@ static void ua_enqueue(ua_entry *e, const ua_format *f) {
     j->w = e->w;
     j->h = e->h;
     j->f = *f;
+    j->tone = e->tone;
+    j->bx = e->bx;
+    j->by = e->by;
     j->dev = ua_dev;
     IDirect3DDevice9Ex_AddRef(ua_dev);
     j->dev_serial = ua_dev_serial;
@@ -1871,6 +2059,7 @@ static void ua_free_device(void) {
     ua_mid_w = 0;
     ++ua_dev_serial;
     ua_reset = 1;
+    if (ua_worker_state == 1) SetEvent(ua_jobs_wake);   /* (the worker lets go of art it loaded ahead for it) */
 }
 
 static void ua_stop(void) {
@@ -1966,6 +2155,9 @@ static int ua_make_device(HWND hwnd, int cw, int ch) {
     {   /* ua_filled's white */
         static const unsigned int white[16] = {0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu,
                                                0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu, 0xFFFFFFFFu};
+        size_t avail = (size_t)IDirect3DDevice9_GetAvailableTextureMem((IDirect3DDevice9 *)ua_dev) / 2;
+        /* the art budget: half the card's free texture memory, 256 MB to 1.5 GB (art loaded ahead a third more) */
+        ua_tex_budget = avail < (256u << 20) ? (256u << 20) : avail > (1536u << 20) ? (1536u << 20) : avail;
         ua_white.w = ua_white.h = 1;
         ua_white.tex = ua_upload_art(ua_dev, white, 4, 4);
     }

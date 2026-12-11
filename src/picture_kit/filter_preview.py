@@ -381,6 +381,39 @@ def ppm(w: int, h: int, rgb: bytes) -> bytes:
 
 # ------------------------------------------------------------------ the Picture tab's pane (tkinter)
 
+import threading as _threading
+
+_gc_lock = _threading.Lock()
+_gc_workers = 0
+_gc_was_on = False      # the preview turned the collector off (it was on); the main thread turns it back on
+
+
+def _workers_gc(step: int) -> None:
+    """Python's cycle collector is off while any preview worker runs (kit v8; found by the VF chat: a worker's numpy
+    work can start a collection on the worker thread, which may free a closed window's Tk objects there, and Tcl aborts
+    the process when a Tk object is freed off the main thread). Collections then run only on the main thread."""
+    import gc
+    global _gc_workers, _gc_was_on
+    with _gc_lock:
+        _gc_workers += step
+        if step > 0 and _gc_workers == 1 and gc.isenabled():
+            _gc_was_on = True
+            gc.disable()
+        elif step < 0 and _gc_workers == 0 and _gc_was_on:   # (the worker's last act: it allocates nothing after)
+            _gc_was_on = False
+            gc.enable()
+
+
+def _gc_resume() -> None:
+    """On the main thread: the collector back on once no preview worker runs (if a preview turned it off)."""
+    import gc
+    global _gc_was_on
+    with _gc_lock:
+        if _gc_workers == 0 and _gc_was_on:
+            _gc_was_on = False
+            gc.enable()
+
+
 class PreviewPane:
     """The preview for one game on a Picture tab: its label, the picture, a 1x / 2x choice and a note.
 
@@ -452,6 +485,7 @@ class PreviewPane:
                     pass
         self._job = self._poll_job = None
         self.photo = None
+        _gc_resume()
 
     def draw(self) -> None:
         """Draws in a worker thread (the AI 4K Filter takes about a second in numpy); the newest request wins.
@@ -469,6 +503,13 @@ class PreviewPane:
         scene, cache, screen, box = self.scene, self._cache, self.screen, self._result
 
         def work() -> None:
+            _workers_gc(+1)
+            try:
+                _work()
+            finally:
+                _workers_gc(-1)
+
+        def _work() -> None:
             try:
                 if cache.get("folder") != folder or "frame" not in cache:
                     try:
@@ -497,6 +538,7 @@ class PreviewPane:
             self._poll_job = self.frame.after(40, self._poll)
             return
         self._worker = None
+        _gc_resume()
         done = self._result.pop("done", None)
         if done is not None:
             self.show(*done)

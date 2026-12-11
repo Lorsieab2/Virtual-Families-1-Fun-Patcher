@@ -28,8 +28,8 @@
      SDL_UpperBlit, SDL_FreeSurface (SDL2.dll's own), SDL_UpdateTexture and SDL_RenderPresent (vf1sharp.dll's
        wrappers): import slots of the game.
    Skin Tones' toned rows (one-row recolored copies swapped in at 0x404C30) are told to this companion as they are
-   made and let go (VF1Skin_NoteRows).  A toned row's art is the kit's to make from the sheet's art (ua_toned, a later
-   kit); with this kit a toned row has no art and is made from the screen, in the right colors.
+   made and let go (VF1Skin_NoteRows).  A toned row's art is the kit's to make from the sheet's art and the
+   patcher's skin data beside it (ua_toned); a sheet without them is made from the screen, in the right colors.
 
    THE PICTURE.  While the window is bigger or smaller than 800x600 and not minimized, SDL_UpdateTexture goes to SDL
    itself (vf1sharp.dll's copy is not needed) and SDL_RenderPresent shows the shadow with this companion's own
@@ -323,16 +323,17 @@ static void __cdecl hook_free(void *surface) {
     g_free(surface);
 }
 
-/* Skin Tones' toned rows (VF1Skin_NoteRows): a row made from `sheet` at (x, y) in `tone`, or let go (tone 0).  The
-   surface is forgotten either way (a freed row's address can be a new surface's); with this kit a toned row has no
-   art of its own, so it is made from the screen. */
+/* Skin Tones' toned rows (VF1Skin_NoteRows): a row made from `sheet` at (x, y) in `tone` (its art: the sheet's art
+   toned by the kit from the patcher's skin data, ua_toned), or let go (tone 0: forgotten, as a freed row's address
+   can be a new surface's).  A sheet without art or skin data is made from the screen, in the right colors. */
 static void __cdecl skin_row(void *row, void *sheet, int x, int y, int tone) {
-    (void)sheet;
-    (void)x;
-    (void)y;
-    (void)tone;
     __try {
-        if (row != NULL) ua_forget(row);
+        if (row == NULL) return;
+        if (sheet != NULL && tone > 0) {
+            ua_toned(row, sheet, tone, x, y);
+        } else {
+            ua_forget(row);
+        }
     } __except (EXCEPTION_EXECUTE_HANDLER) {
     }
 }

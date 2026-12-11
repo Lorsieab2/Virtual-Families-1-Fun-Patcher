@@ -65,10 +65,18 @@ def skin(game: Path) -> dict:
     import hashlib
     import json
     import vf1_skin_hd_data
+    import re
     files = vf1_skin_hd_data.hd_skin_files(Path(game) / "Images")
     listing = {}
     for name, data in sorted(files.items()):
-        rel = f"images/{name}"
+        # the kit finds them by the art file's name less its last ".png" (upscaled_art.h ua_skin_file): the art of
+        # "images/female_heads00.png" is "images/female_heads00.png.png", so its mask is
+        # "images/hd_mask_female_heads00.png.png"; a sheet without art (too big for the kit) needs none
+        found = re.match(r"^(hd_mask_|hd_lut_\d\d_|hd_cells_)(.+)(\.png|\.txt)$", name)
+        sheet = found.group(2) + ".png"
+        if not (vf1_upscaled_art.BUNDLED / "images" / f"{sheet}.png").is_file():
+            continue
+        rel = f"images/{found.group(1)}{sheet}{found.group(3)}"
         (vf1_upscaled_art.BUNDLED / rel).parent.mkdir(parents=True, exist_ok=True)
         (vf1_upscaled_art.BUNDLED / rel).write_bytes(data)
         listing[rel] = hashlib.sha256(data).hexdigest()

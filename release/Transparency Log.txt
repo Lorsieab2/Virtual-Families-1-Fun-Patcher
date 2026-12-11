@@ -62,9 +62,12 @@ In the modded game folder (default "Virtual Families - Modded"):
   that passed every check, compiled (UTF-8 text). Unticking Custom Events removes it. The player's own files
   in the Custom Events folder are only read.
 - Virtual Families 1 Patcher Files\Sharp Picture.ini: only while Sharp Full Screen Picture (AI 4K Filter) is on,
-  the Picture tab's choice: section [Sharp Picture], Style=ai-4k or pixel-sharp, Stretch=1 (stretch)
-  or 0 (black bars) and Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default). Unticking the
-  patch removes it.
+  the Picture tab's choice: section [Sharp Picture], Style=ai-4k, pixel-sharp or upscaled-art, Stretch=1
+  (stretch) or 0 (black bars), Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default) and
+  HDCompressed=0 or 1 (HD Upscaled Art's Compressed art, 0 by default). Unticking the patch removes it.
+- Virtual Families 1 Patcher Files\vf1hdart.dll and the Virtual Families 1 Patcher Files\Upscaled Art folder (the
+  game's pictures redrawn 4x by waifu2x, each file checked against its SHA-256): only while Sharp Full
+  Screen Picture is on and the Picture tab's style is HD Upscaled Art; removed otherwise.
 - Virtual Families 1 Patcher Files\vf1winrestore.dll: only while Fix Vanilla Game Bugs is on (from payload\vf1winrestore.dll).
 - Virtual Families 1 Patcher Files\vf1fsmouse.dll: only while Fix Vanilla Game Bugs is on (from payload\vf1fsmouse.dll).
 - Virtual Families 1 Patcher Files\vf1pets.dll: only while All Three Pets at Once is on (from payload\vf1pets.dll).

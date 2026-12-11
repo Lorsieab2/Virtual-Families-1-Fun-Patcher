@@ -15,6 +15,18 @@ VERSION = "v9.9.9-test"
 TOP = f"Virtual-Families-1-Fun-Patcher-{VERSION}"
 
 
+HD_ART_FILES = ["payload/vf1hdart.dll", "payload/UpscaledArt/upscaled_art.json", "payload/UpscaledArt/images/a.png.png"]
+
+
+def hd_art_stand_ins(payload):
+    """HD Upscaled Art (the Picture tab's style, not a manifest row): its DLL and one picture of art with its listing."""
+    (payload / "vf1hdart.dll").write_bytes(b"MZ stand-in vf1hdart.dll")
+    (payload / "UpscaledArt" / "images").mkdir(parents=True)
+    (payload / "UpscaledArt" / "images" / "a.png.png").write_bytes(b"stand-in art")
+    (payload / "UpscaledArt" / "upscaled_art.json").write_text(
+        json.dumps({"images/a.png": {"file": "images/a.png.png", "png_sha256": "0" * 64}}), encoding="utf-8")
+
+
 @pytest.fixture
 def bundle(tmp_path):
     dll = tmp_path / "vf1fun.dll"
@@ -24,6 +36,7 @@ def bundle(tmp_path):
         for row in setting.get("files", []):
             (payload / row["source"]).parent.mkdir(parents=True, exist_ok=True)
             (payload / row["source"]).write_bytes(b"stand-in for " + row["source"].encode())
+    hd_art_stand_ins(payload)
     zip_path = package_release.build(VERSION, dll, tmp_path / "zip", payload)
     with zipfile.ZipFile(zip_path) as z:
         names = z.namelist()
@@ -100,7 +113,7 @@ def test_bundle_layout_matches_the_vf2_release(bundle):
         "manifest.json", "how_to_use.json", "stub.json", *modules, "patcher_icon.ico", "patcher_icon.png",
         "vf1_translation_limits.json", "vf1_patch_strings.json",
         *(f"picture_kit/{p.name}" for p in (ROOT / "src" / "picture_kit").iterdir() if p.is_file()),
-        "payload/vf1fun.dll", "payload/SkinMasks/masks.json"] + [f"payload/UnicodeText/{p.name}" for p in (ROOT / "patcher" / "payload" / "UnicodeText").glob("*.txt")
+        "payload/vf1fun.dll", "payload/SkinMasks/masks.json", *HD_ART_FILES] + [f"payload/UnicodeText/{p.name}" for p in (ROOT / "patcher" / "payload" / "UnicodeText").glob("*.txt")
                                  if p.stem not in ("SegoeUiBold18", "SegoeUiBold17", "SegoeUiBold24", "SegoeUi33")] + [f"tree_pictures/{p.name}" for p in (ROOT / "patcher" / "tree_pictures").glob("*.png")] + [f"payload/{row['source']}" for setting in json.loads(
             (folder / "manifest.json").read_text(encoding="utf-8"))["settings"] for row in setting.get("files", [])]]))
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
@@ -247,6 +260,7 @@ def test_test_translations_never_ship(bundle, tmp_path):
         for row in setting.get("files", []):
             (payload / row["source"]).parent.mkdir(parents=True, exist_ok=True)
             (payload / row["source"]).write_bytes(b"stand-in")
+    hd_art_stand_ins(payload)
     zip_path = package_release.build(VERSION, dll, tmp_path / "zip2", payload, translation_roots=[shelf])
     with zipfile.ZipFile(zip_path) as z:
         shipped = sorted(n.rsplit("/", 1)[1] for n in z.namelist() if "/translations/vf1/" in n)

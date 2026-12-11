@@ -183,7 +183,8 @@ def _opaque(img: object) -> object:
 
 def _alpha_up(img: object, factor: int) -> bytearray:
     """The alpha made `factor` times bigger: bilinear (so a diagonal edge becomes a straight line, not stairs),
-    then steepened to an edge about a pixel wide; near-clear becomes clear and near-solid solid."""
+    then, only where clear meets solid, steepened to an edge about a pixel wide (near-clear becomes clear and
+    near-solid solid); soft transparency stays plain bilinear so shadows and glows keep their strength."""
     w, h, d = img.width, img.height, img.data
     W, H = w * factor, h * factor
     out = bytearray(W * H)
@@ -194,10 +195,16 @@ def _alpha_up(img: object, factor: int) -> bytearray:
         for X in range(W):
             fx = (X + 0.5) / factor - 0.5
             x0 = min(max(int(fx // 1), 0), w - 1); x1 = min(x0 + 1, w - 1); tx = min(max(fx - x0, 0.0), 1.0)
-            top = d[(r0 + x0) * 4 + 3] * (1 - tx) + d[(r0 + x1) * 4 + 3] * tx
-            bot = d[(r1 + x0) * 4 + 3] * (1 - tx) + d[(r1 + x1) * 4 + 3] * tx
-            v = ((top * (1 - ty) + bot * ty) - 128.0) * STEEP + 128.0
-            out[Y * W + X] = 0 if v < 12 else 255 if v > 243 else int(v)
+            a, b = d[(r0 + x0) * 4 + 3], d[(r0 + x1) * 4 + 3]
+            c, e = d[(r1 + x0) * 4 + 3], d[(r1 + x1) * 4 + 3]
+            v = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + e * tx) * ty
+            if min(a, b, c, e) <= 12 and max(a, b, c, e) >= 243:
+                # a cut-out's edge (clear next to solid): steepened, so it stays about a pixel wide
+                v = (v - 128.0) * STEEP + 128.0
+                out[Y * W + X] = 0 if v < 12 else 255 if v > 243 else int(v)
+            else:
+                # soft transparency (shadows, glows, faint frames): plain bilinear, so it keeps its strength
+                out[Y * W + X] = int(v + 0.5)
     return out
 
 

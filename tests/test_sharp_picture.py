@@ -51,23 +51,23 @@ VV_FILES = {
 # AI 4K Filter's shaders plus the Pixel-Sharp entry, the Direct3D side every game's companion shares, and the Upscaled
 # Art drawing, vf1hdart.dll's), byte for byte with CRLF read as LF (the owner, 2026-12-09: "all
 # chats need to coordinate so they have the same upscaling implementation, code etc!!!").
-FP_COMMIT = "3f94c09"
+FP_COMMIT = "e30a517"
 KIT_VERSION = "8.0-pre"
 COMMON = ROOT / "native" / "common"
 FP_FILES = {
     "sharp_picture.h": "20977873b0dff0f8e814cef1667d80576485e8996db2948f29b2db890ba7d7f0",
     "sharp_picture.hlsl": "abf7192265dade7783143013c1cd8442367466a1e46df762cffb5031f3371618",
-    "upscaled_art.h": "62f2f718619663e44d5e16b2a2d124d034cb3579960528aa352906ce71be9184",
+    "upscaled_art.h": "6f02702b922db594a4908e0d54753dfdea90e69eb88dad5cbb2154cfceecaa33",
     "upscaled_art.hlsl": "fa37e39d65d2a9b0eaca2f5e8540e8a33adbfb041b7d8f61d8cbca4a872a8f72",
 }
 KIT_FILES = {
     "__init__.py": "e6f45ac1b1099d894958e85f6f353590b1a7dffc92450d9f09a0e8db95ec1392",
     "__main__.py": "b00308a55ab666499d3aca2e8072ad2068882cecc032bf48b5218fa890676004",
-    "filter_preview.py": "81b79512dd9381d27b3591079516c2d8b8086b3048a4de770ad88c6ce7d317f7",
+    "filter_preview.py": "f034e690e416f3eb6424fa46983a1928c69108420e301005bea8a3de69f84037",
     "studio.py": "600dd61476c522674c2733442c535e2f4b7e2e97856f0400757cf7f9231a2bbf",
     "styles.py": "3896302f068124f1b22c96b9cfb84a10d32670b318ab65206e0da8af8966b2e2",
     "upscaled_art.py": "9d3dfe6313676494f79c13491401e5f14f91ef95593ec1be4a51da88e56108ba",
-    "waifu2x.py": "2d0d2fac85916b3104972b8bb2873db004d46c725bb180c9b11c87dcc7ea468f",
+    "waifu2x.py": "456553398f4526ac14ba705505de0ad1e7f4f7ab43cba35c823960500609013d",
 }
 
 
@@ -247,7 +247,8 @@ def test_a_build_writes_the_style_and_takes_it_away(workdir, vanilla_unchanged):
           sharp_picture_style="pixel-sharp", sharp_picture_strength=35)
     written = (out / vp.SHARP_PICTURE_INI_REL).read_bytes()
     assert vp.read_ini_section(written, "Sharp Picture") == {"Style": "pixel-sharp", "Stretch": "1",
-                                                             "Strength": "35"}
+                                                             "Strength": "35", "HDCompressed": "0"}
+    assert not (out / vp.HD_ART_DLL_REL).exists()                     # only with HD Upscaled Art
     assert written.endswith(b"\r\n") and b"\n" not in written.replace(b"\r\n", b"")
     apply(workdir, output_dir=out, enable=[ROW_ID])                                     # kept when not given
     assert vp.sharp_picture_style((out / vp.SHARP_PICTURE_INI_REL).read_bytes()) == "pixel-sharp"
@@ -414,7 +415,7 @@ def test_the_picture_tab(app):
     assert app.picture_tab_note.cget("text") == gui.PICTURE_TAB_ON_NOTE
     radios[1].invoke()
     assert gui.load_sharp_picture_style() == "pixel-sharp"
-    radios[3].invoke()
+    radios[-1].invoke()                                                     # stretch
     assert gui.load_sharp_picture_fit() == "stretch"
     _check_strength_slider(app, tab)
 
@@ -616,7 +617,8 @@ def run(out: Path, mode: str, fit: str = "bars", mouse: bool = True, big: bool =
 
 def test_the_shipped_dll_exports_and_imports(harness):
     pefile = pytest.importorskip("pefile")
-    shipped = {"VF1SharpPicture_Startup", "VF1SharpPicture_Installed", "VF1SharpPicture_Rect"}
+    shipped = {"VF1SharpPicture_Startup", "VF1SharpPicture_Installed", "VF1SharpPicture_Rect",
+               "VF1SharpPicture_UseRect"}                          # HD Upscaled Art's fit for the mouse
     for name, exports in (("vf1sharp.dll", shipped),
                           ("vf1sharp.test.dll", shipped | {"VF1SharpPicture_TestPicture",
                                                            "VF1SharpPicture_TestUseModule",

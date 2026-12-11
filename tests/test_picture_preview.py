@@ -159,8 +159,8 @@ def test_the_pane_sits_under_the_strength_slider(app):
     app.sharp_picture_strength_var.set(35)
     app.sharp_picture_fit_var.set("stretch")
     assert pane.settings() == ("pixel-sharp", 35, True)
-    app.sharp_picture_style_var.set("upscaled-art")                   # on hold: shown as the AI 4K Filter
-    assert pane.settings()[0] == "ai-4k"
+    app.sharp_picture_style_var.set("upscaled-art")                   # HD Upscaled Art: the kit's note says how
+    assert pane.settings()[0] == "upscaled-art"                        # the preview shows it
     app.game_dir_var.set("C:/somewhere")
     assert pane.folder() == "C:/somewhere"
     assert pane._job is not None                                      # a change asks for a new picture

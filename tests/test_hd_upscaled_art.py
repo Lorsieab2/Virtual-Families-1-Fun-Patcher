@@ -42,6 +42,8 @@ def test_skin_tones_hands_its_blitter_and_rows_to_hd_art():
     assert re.search(r"if \(RowNote\) RowNote\(oldest->surface, 0, 0, 0, 0\);\s*\n[^\n]*FreeSurface", skin)
     art = text("vf1hdart/vf1hdart.c")
     assert '"VF1Skin_ChainBlit"' in art and '"VF1Skin_NoteRows"' in art
+    # a made row's art is the sheet's art toned by the kit (ua_toned); a dropped one is forgotten
+    assert "ua_toned(row, sheet, tone, x, y);" in art and "ua_forget(row);" in art
 
 
 def test_hd_art_hooks_and_notes_every_draw():
