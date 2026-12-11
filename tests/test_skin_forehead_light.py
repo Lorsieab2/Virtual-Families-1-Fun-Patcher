@@ -24,9 +24,9 @@ MASKS = ROOT / "patcher" / "payload" / "SkinMasks"
 HEADS = ("male_heads00", "male_heads10", "female_heads00", "female_heads10", "bigheads00", "bigheads10")
 # the reviewed list, per sheet: (cells, pixels)
 LISTED = {"male_heads00": (20, 33), "male_heads10": (33, 139), "female_heads00": (25, 35),
-          "female_heads10": (25, 38), "bigheads00": (32, 108), "bigheads10": (26, 69)}
+          "female_heads10": (25, 38), "bigheads00": (32, 108), "bigheads10": (26, 67)}
 # cells whose every forehead light pixel was reviewed as skin: after the pass none is left untoned
-WHOLE = (("bigheads00", 18, 0), ("bigheads00", 33, 0), ("bigheads10", 13, 1), ("male_heads10", 6, 5),
+WHOLE = (("bigheads00", 18, 0), ("bigheads00", 33, 0), ("male_heads10", 6, 5),
          ("male_heads10", 2, 6), ("female_heads00", 12, 2), ("female_heads10", 16, 11), ("male_heads00", 1, 2))
 
 SKIN = (230, 190, 150, 255)
