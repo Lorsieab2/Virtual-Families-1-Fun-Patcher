@@ -31,8 +31,9 @@
    made and let go (VF1Skin_NoteRows).  A toned row's art is the kit's to make from the sheet's art and the
    patcher's skin data beside it (ua_toned); a sheet without them is made from the screen, in the right colors.
 
-   THE PICTURE.  While the window is bigger or smaller than 800x600 and not minimized, SDL_UpdateTexture goes to SDL
-   itself (vf1sharp.dll's copy is not needed) and SDL_RenderPresent shows the shadow with this companion's own
+   THE PICTURE.  While the window is bigger or smaller than 800x600 and not minimized, the frame's SDL_UpdateTexture
+   is held, not done (nothing shows SDL's texture or vf1sharp.dll's copy; made only if the frame falls back), and
+   SDL_RenderPresent shows the shadow with this companion's own
    Direct3D 9Ex device, fitted exactly as vf1sharp.dll fits its picture (black bars or stretch, Sharp Picture.ini
    Stretch=), and vf1sharp.dll's VF1SharpPicture_Rect reports this fit (VF1HDArt_Rect) so the mouse lands where it
    did.  At 800x600, or if anything fails (then for the session), the frame goes on to vf1sharp.dll as before.
@@ -79,7 +80,7 @@ static HMODULE g_self;
 static blit_fn g_blit_next;             /* the game's blitter: our trampoline, or vf1skin.dll's */
 static upper_blit_fn g_upper_blit;
 static free_fn g_free;
-static update_fn g_update_next, g_update_sdl;
+static update_fn g_update_next;
 static present_fn g_present_next;
 static int g_installed;
 static int g_in_ex;                     /* inside 0x404C30: its own SDL_UpperBlit is not noted twice */
@@ -358,12 +359,21 @@ __declspec(dllexport) int __cdecl VF1HDArt_Rect(int *x, int *y, int *w, int *h) 
     return 1;
 }
 
+/* The frame's upload, held while this companion shows the frame (its picture is drawn from the shadow, so neither
+   SDL's texture nor vf1sharp.dll's copy is used: no 800x600 upload a frame); made only if the frame falls back. */
+static void *g_held_texture;
+static const void *g_held_pixels;
+static int g_held_pitch;
+
 static int __cdecl hook_update(void *texture, const void *rect, const void *pixels, int pitch) {
     int cw, ch;
     g_frame = 0;
     if (!ua_failed && rect == NULL && g_screen != NULL && pixels == UA_PIXELS(g_screen) && client(&cw, &ch)) {
         g_frame = 1;
-        return g_update_sdl(texture, rect, pixels, pitch);   /* SDL keeps a current picture; ours is the screen */
+        g_held_texture = texture;
+        g_held_pixels = pixels;
+        g_held_pitch = pitch;
+        return 0;
     }
     return g_update_next(texture, rect, pixels, pitch);
 }
@@ -398,6 +408,7 @@ static void __cdecl hook_present(void *renderer) {
         g_frame = 0;
         g_showing = ok;
         if (ok) return;
+        g_update_next(g_held_texture, NULL, g_held_pixels, g_held_pitch);   /* the held upload, for the fallback */
     }
     if (!g_frame && g_showing && ua_live) {   /* back at 800x600 (or minimized): vf1sharp.dll shows the frames */
         ua_stop();
@@ -527,9 +538,8 @@ static int install(void) {
     ua_fn.get_alpha_mod = (int(__cdecl *)(void *, unsigned char *))GetProcAddress(sdl, "SDL_GetSurfaceAlphaMod");
     ua_fn.get_color_mod = (int(__cdecl *)(void *, unsigned char *, unsigned char *, unsigned char *))GetProcAddress(
         sdl, "SDL_GetSurfaceColorMod");
-    g_update_sdl = (update_fn)GetProcAddress(sdl, "SDL_UpdateTexture");
     if (ua_fn.lock == NULL || ua_fn.unlock == NULL || ua_fn.get_blend == NULL || ua_fn.get_color_key == NULL ||
-        ua_fn.get_alpha_mod == NULL || ua_fn.get_color_mod == NULL || g_update_sdl == NULL) {
+        ua_fn.get_alpha_mod == NULL || ua_fn.get_color_mod == NULL) {
         return 0;
     }
     g_hwnd = game_hwnd(sdl);
