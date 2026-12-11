@@ -101,18 +101,20 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
                 path = ROOT / "build" / f.source   # a companion DLL is built (native\build_kids.bat), never committed
             payload[f.source] = path
     # HD Upscaled Art (the Picture tab's style, not a manifest setting): vf1hdart.dll (built, native\build_hdart.bat)
-    # and the bundled 4x art, each file listed with its SHA-256 in UpscaledArt/upscaled_art.json
-    art = payload_root or ROOT / "patcher" / "payload"
-    payload[vf1_upscaled_art.DLL] = art / vf1_upscaled_art.DLL
+    # and the packaged 4x art (assets/virtual_families_upscaled_art, the FP layout: the kit's upscaled_art.json lists
+    # each file with its SHA-256), made once by us and shipped in the zip as payload/UpscaledArt: players never upscale
+    root = payload_root or ROOT / "patcher" / "payload"
+    art = payload_root / "UpscaledArt" if payload_root else vf1_upscaled_art.BUNDLED
+    payload[vf1_upscaled_art.DLL] = root / vf1_upscaled_art.DLL
     if not payload[vf1_upscaled_art.DLL].is_file():
         payload[vf1_upscaled_art.DLL] = ROOT / "build" / vf1_upscaled_art.DLL
-    for entry in vf1_upscaled_art.kit.read_listing(art / "UpscaledArt").values():
-        payload[f"UpscaledArt/{entry['file']}"] = art / "UpscaledArt" / entry["file"]
-    payload[f"UpscaledArt/{vf1_upscaled_art.LISTING}"] = art / "UpscaledArt" / vf1_upscaled_art.LISTING
-    skin = art / "UpscaledArt" / vf1_upscaled_art.SKIN_LISTING
+    for entry in vf1_upscaled_art.kit.read_listing(art).values():
+        payload[f"UpscaledArt/{entry['file']}"] = art / entry["file"]
+    payload[f"UpscaledArt/{vf1_upscaled_art.LISTING}"] = art / vf1_upscaled_art.LISTING
+    skin = art / vf1_upscaled_art.SKIN_LISTING
     if skin.is_file():   # Skin Tones' data for the toned art (scripts/build_vf1_upscaled_art.py --skin)
         for rel in json.loads(skin.read_text(encoding="utf-8")):
-            payload[f"UpscaledArt/{rel}"] = art / "UpscaledArt" / rel
+            payload[f"UpscaledArt/{rel}"] = art / rel
         payload[f"UpscaledArt/{vf1_upscaled_art.SKIN_LISTING}"] = skin
     missing =[str(p) for p in [*payload.values(), vf1_patcher.STUB] if not p.is_file()]
     if missing:

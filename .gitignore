@@ -19,6 +19,6 @@ patcher/translations/Shared/
 # The Picture Maker's My pictures tab: the player's own kept pictures
 patcher/My Pictures/
 
-# HD Upscaled Art's 4x art (about 290 MB; scripts/build_vf1_upscaled_art.py --bundle, then --skin): built on the
-# developer's PC and packed into the release by tools/package_release.py, never committed
-patcher/payload/UpscaledArt/
+# HD Upscaled Art's 4x art (about 290 MB; scripts/build_vf1_upscaled_art.py --bundle, then --skin): made once by us; ignored until the
+# owner's upscaler is chosen (the final art is then committed, as FP's assets/<game>_upscaled_art is)
+assets/virtual_families_upscaled_art/

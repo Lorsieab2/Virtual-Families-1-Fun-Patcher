@@ -1231,7 +1231,9 @@ def hd_art_payload(sharp_ini: bytes | None, manifest_path: Path,
                    pins: dict[str, dict[str, Any]]) -> tuple[dict[str, bytes], list[str]]:
     """HD Upscaled Art's files: ({target: bytes} of vf1hdart.dll and the bundled 4x art when the "Sharp Picture.ini"
     this run writes chooses it, [their targets] to remove otherwise)."""
-    art = payload_dir(manifest_path) / "UpscaledArt"
+    art = payload_dir(manifest_path) / "UpscaledArt"   # a release's packaged art
+    if not art.is_dir():
+        art = vf1_upscaled_art.BUNDLED                     # a source checkout's (assets/virtual_families_upscaled_art)
     listing = vf1_upscaled_art.kit.read_listing(art)
     skin = art / vf1_upscaled_art.SKIN_LISTING
     skin_files = list(json.loads(skin.read_text(encoding="utf-8"))) if skin.is_file() else []

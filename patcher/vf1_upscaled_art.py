@@ -25,7 +25,7 @@ from picture_kit.upscaled_art import EXTENSIONS, FOLDER, LISTING  # noqa: F401  
 
 ROOT = Path(__file__).resolve().parents[1]
 PAYLOAD = ROOT / "patcher" / "payload"
-BUNDLED = PAYLOAD / "UpscaledArt"
+BUNDLED = ROOT / "assets" / "virtual_families_upscaled_art"   # the FP layout: assets/<game>_upscaled_art
 DLL = "vf1hdart.dll"
 REPLACING_SETTINGS = ("CustomMapImages", "GlowingCollectables")
 MAX_SIDE, MAX_PIXELS = 16384, 64 << 20   # the art upscaled_art.h's ua_decode reads (bigger is never used)
