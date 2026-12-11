@@ -250,7 +250,7 @@ static HANDLE OutfitOpen(const char *path, DWORD *error) {
         DWORD e = GetLastError();
         bool transient = e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_ACCESS_DENIED;
         if (!transient || k + 1 >= 5) { *error = e; return h; }
-        Sleep(250);
+        Sleep(k == 0 ? 10 : k == 1 ? 40 : k == 2 ? 200 : k == 3 ? 750 : 0);   // about a second in all; a short hold waits 10 ms
     }
 }
 
@@ -331,7 +331,7 @@ static void OutfitsAfterSave(void *state, int slot) {
     BOOL ok = WriteFile(h, file, kOutfitFileSize, &written, 0) && written == kOutfitFileSize;
     if (ok) ok = FlushFileBuffers(h);
     CloseHandle(h);
-    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING))
         DeleteFileA(temp);
 }
 

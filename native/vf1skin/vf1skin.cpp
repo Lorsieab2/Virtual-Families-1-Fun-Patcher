@@ -2545,7 +2545,7 @@ static unsigned Get32(const unsigned char *p) { return p[0] | (p[1] << 8) | (p[2
 
 enum { FILE_MISSING = 0, FILE_OK = 1, FILE_DAMAGED = -1, FILE_SHUT = -2, FILE_FOREIGN = -3 };
 static const unsigned kOpenTries = 5;
-static const DWORD kOpenWaitMs = 250;
+static const DWORD kOpenWaitMs[4] = { 10, 40, 200, 750 };   // about a second in all, as before; a short hold waits 10 ms, not 250
 
 static bool Transient(DWORD e) { return e == ERROR_SHARING_VIOLATION || e == ERROR_LOCK_VIOLATION || e == ERROR_ACCESS_DENIED; }
 
@@ -2555,7 +2555,7 @@ static HANDLE OpenForRead(const char *path, DWORD *error) {
         if (h != INVALID_HANDLE_VALUE) { *error = 0; return h; }
         DWORD e = GetLastError();
         if (!Transient(e) || k + 1 >= kOpenTries) { *error = e; return h; }
-        Sleep(kOpenWaitMs);
+        Sleep(kOpenWaitMs[k]);
     }
 }
 
@@ -2707,7 +2707,7 @@ static bool WriteSidecar(const char *path, const char *folder, unsigned long lon
     if (ok) ok = FlushFileBuffers(h);
     CloseHandle(h);
     if (!ok) { DeleteFileA(temp); return false; }
-    if (!MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) { DeleteFileA(temp); return false; }
+    if (!MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING)) { DeleteFileA(temp); return false; }
     return true;
 }
 

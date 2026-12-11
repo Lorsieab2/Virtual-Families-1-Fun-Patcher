@@ -129,7 +129,7 @@ static bool FsReplace(const char *path, const char *text, unsigned len) {
     DWORD w = 0;
     BOOL ok = WriteFile(h, text, len, &w, 0) && w == len && FlushFileBuffers(h);
     CloseHandle(h);
-    if (!ok || !MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    if (!ok || !MoveFileExA(tmp, path, MOVEFILE_REPLACE_EXISTING)) {
         DeleteFileA(tmp);
         return false;
     }
