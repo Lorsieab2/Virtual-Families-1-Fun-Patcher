@@ -20,9 +20,46 @@ import vf1_upscaled_art  # noqa: E402
 from picture_kit import upscaled_art as kit  # noqa: E402
 
 
+WORKERS = 3   # the kit's bundle starts a process per core, each holding a 4x picture: too much memory here
+
+
+def fits(size) -> bool:
+    """Art the kit's DLL can read (upscaled_art.h ua_decode: at most 16384 a side and 64 Mi pixels); bigger art (the
+    people's whole-outfit sheets) would never be used, so it is not shipped: those pictures are made from the screen."""
+    w, h = size
+    return w <= vf1_upscaled_art.MAX_SIDE and h <= vf1_upscaled_art.MAX_SIDE and w * h <= vf1_upscaled_art.MAX_PIXELS
+
+
+def bundle(made: Path, target: Path) -> dict:
+    """The kit's bundle (kit._smaller for each picture, the same listing and files), with WORKERS processes."""
+    import hashlib
+    import shutil
+    from concurrent.futures import ProcessPoolExecutor
+    listing = kit.read_listing(made)
+    if not listing:
+        raise OSError(f"HD Upscaled Art: no {kit.LISTING} in {made}.")
+    too_big = sorted(n for n, e in listing.items() if not fits(e["upscaled"]))
+    for name in too_big:
+        print(f"not bundled (bigger than the kit reads): {name} {listing[name]['upscaled']}")
+        del listing[name]
+    if target.exists():
+        shutil.rmtree(target)
+    names = sorted(listing)
+    with ProcessPoolExecutor(max_workers=WORKERS) as pool:
+        results = list(pool.map(kit._smaller, [made / listing[n]["file"] for n in names], chunksize=2))
+    for name, data in zip(names, results):
+        entry = listing[name]
+        (target / entry["file"]).parent.mkdir(parents=True, exist_ok=True)
+        (target / entry["file"]).write_bytes(data)
+        entry["png_sha256"] = hashlib.sha256(data).hexdigest()
+        entry["png_size"] = len(data)
+    kit._write(target, listing)
+    return listing
+
+
 def main() -> int:
     if len(sys.argv) == 3 and sys.argv[1] == "--bundle":
-        listing = kit.bundle(Path(sys.argv[2]), vf1_upscaled_art.BUNDLED)
+        listing = bundle(Path(sys.argv[2]), vf1_upscaled_art.BUNDLED)
         total = sum(e["png_size"] for e in listing.values())
         print(f"{len(listing)} pictures, {total / 2**20:.0f} MB in {vf1_upscaled_art.BUNDLED}")
         return 0

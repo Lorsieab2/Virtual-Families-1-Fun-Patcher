@@ -2090,6 +2090,13 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
         LoadReviveCompanion();
     if (SettingOn(L"SkinTones", false))       // after vf1revive.dll: it chains the same vtable slots
         LoadSkinCompanion();
+    // HD Upscaled Art (the Picture tab's Upscaled Art style): vf1hdart.dll, beside this DLL only while that style is
+    // chosen, shows the game drawn with its 4x art in vf1sharp.dll's place (which stays its fallback). After
+    // vf1skin.dll: Skin Tones' entry hook at BlitRectWithAlpha must find the game's own bytes, and Upscaled Art then
+    // sits behind it (VF1Skin_ChainBlit); and after vf1sharp.dll, whose frame wrappers it chains on. It installs
+    // nothing unless vf1sharp.dll is installed and Sharp Picture.ini says Style=upscaled-art.
+    if (SettingOn(L"SharpPicture", false))
+        LoadFixCompanion(L"vf1hdart.dll", "VF1HDArt_Startup");
     if (SettingOn(L"OriginalLooks", true))      // after the companions it tells: it looks them up when it needs them
         LoadLooksCompanion(L"vf1origlook.dll", "VF1OrigLook_Startup");
     if (SettingOn(L"ChangeSexAndGender", false))

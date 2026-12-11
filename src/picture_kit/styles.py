@@ -23,6 +23,9 @@ INI_NAME = "Sharp Picture.ini"
 # lerp(pixel_sharp, ai4k, Strength / 100), in fit_columns.
 STRENGTH_MIN, STRENGTH_MAX, STRENGTH_STEP, STRENGTH_DEFAULT = 0, 100, 5, 50
 STRENGTH_LABEL = "Strength: lower keeps the original pixel art; higher is smoother (more AI look)"
+# Upscaled Art's art as lossless (the default) or compressed DXT (kit v8; the owner, 2026-12-10: "Both: a setting",
+# "Use that approach for all games and chats"): "HDCompressed=0|1" in the ini; off by default and in Owner's Defaults.
+COMPRESSED_LABEL = "Compressed art (for weak computers)"
 
 
 def style_or_default(style) -> str:
@@ -43,9 +46,11 @@ def strength_or_default(value) -> int:
     return value
 
 
-def ini_text(style, stretch: bool, strength=STRENGTH_DEFAULT) -> bytes:
-    """The "Sharp Picture.ini" (CRLF, UTF-8): [Sharp Picture] Style=<style> Stretch=0|1 Strength=0..100."""
+def ini_text(style, stretch: bool, strength=STRENGTH_DEFAULT, compressed: bool = False) -> bytes:
+    """The "Sharp Picture.ini" (CRLF, UTF-8): [Sharp Picture] Style=<style> Stretch=0|1 Strength=0..100
+    HDCompressed=0|1."""
     newline = "\r\n"
     return (f"; Written by the patcher for Sharp Full Screen Picture (the Picture tab).{newline}"
             f"[Sharp Picture]{newline}Style={style_or_default(style)}{newline}Stretch={1 if stretch else 0}{newline}"
-            f"Strength={strength_or_default(strength)}{newline}").encode("utf-8")
+            f"Strength={strength_or_default(strength)}{newline}"
+            f"HDCompressed={1 if compressed is True else 0}{newline}").encode("utf-8")

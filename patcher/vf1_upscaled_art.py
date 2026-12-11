@@ -28,6 +28,7 @@ PAYLOAD = ROOT / "patcher" / "payload"
 BUNDLED = PAYLOAD / "UpscaledArt"
 DLL = "vf1hdart.dll"
 REPLACING_SETTINGS = ("CustomMapImages", "GlowingCollectables")
+MAX_SIDE, MAX_PIXELS = 16384, 64 << 20   # the art upscaled_art.h's ua_decode reads (bigger is never used)
 
 
 def sources(game: Path) -> dict[str, bytes]:

@@ -1687,6 +1687,11 @@ enum { ROW_COUNT = 1024 };
 static const unsigned ROW_BYTES_MOST = 96u << 20;
 static Row Rows[ROW_COUNT];
 static unsigned RowClock, RowBytes;
+// HD Upscaled Art (vf1hdart.dll, VF1Skin_NoteRows): told of each toned row as it is made -- the row, the sheet it was
+// copied from, where in the sheet (x, y) and the tone -- and as it is let go (sheet 0, tone 0), so its art can be the
+// sheet's art toned the same way. Unset: nothing is told.
+typedef void (__cdecl *RowNoteFn)(void *row, void *sheet, int x, int y, int tone);
+static RowNoteFn RowNote;
 
 static unsigned RowSize(const SdlSurface *s) { return (unsigned)s->pitch * (unsigned)s->h; }
 
@@ -1696,6 +1701,7 @@ static void DropOldest(const Row *keep) {
         if (Rows[i].surface && &Rows[i] != keep && (!oldest || Rows[i].used < oldest->used)) oldest = &Rows[i];
     if (!oldest) return;
     RowBytes -= RowSize(oldest->surface);
+    if (RowNote) RowNote(oldest->surface, 0, 0, 0, 0);
     FreeSurface(oldest->surface);
     oldest->surface = 0;
     --VF1Skin_Status.rows;
@@ -1928,6 +1934,7 @@ static SdlSurface *MakeRow(int i, const SdlSurface *from, int cellHeight, int ro
         return 0;
     }
     ++VF1Skin_Status.made;
+    if (RowNote) RowNote(made, (void *)from, 0, row * cellHeight, (int)tone);
     return made;
 }
 
@@ -2593,6 +2600,26 @@ static void SetTone(Entry *e, unsigned char tone, int slot, bool logged) {
 
 // A family member's tone: *tone 1..10 or 15 (Default/Base Game), *birth 0 (none), 1..10 or 15. 0 when the feature is not installed or the slot
 // holds nobody.
+// HD Upscaled Art (vf1hdart.dll, started after this DLL): BlitRectWithAlpha 0x404C30's entry hook is this DLL's, and
+// it rewrites the draw's arguments in place for a toned person (SwapBlit). So that Upscaled Art sees the arguments as
+// the game will draw them, it puts itself between this hook and the game: `handler` is jumped to (the stack as at the
+// function's entry, after the swap) instead of the game's own code, and the game's own code (the trampoline) is
+// returned for it to call. NULL (nothing changed) when this DLL is not installed. Called once, on the game's thread,
+// before the game draws.
+extern "C" __declspec(dllexport) void *__cdecl VF1Skin_ChainBlit(void *handler) {
+    if (!VF1Skin_Status.installed || !handler) return 0;
+    void *next = EntryNext[E_BLIT];
+    EntryNext[E_BLIT] = handler;
+    return next;
+}
+
+// HD Upscaled Art: `note` is told of every toned row made and let go from now on (RowNote). 1 when installed.
+extern "C" __declspec(dllexport) int __cdecl VF1Skin_NoteRows(RowNoteFn note) {
+    if (!VF1Skin_Status.installed) return 0;
+    RowNote = note;
+    return 1;
+}
+
 extern "C" __declspec(dllexport) int __cdecl VF1Skin_Get(int slot, int *tone, int *birth) {
     if (!VF1Skin_Status.installed || Suspended) return 0;
     Entry *e = Person(slot);

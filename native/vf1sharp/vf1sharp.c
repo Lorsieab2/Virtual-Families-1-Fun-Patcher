@@ -14,7 +14,7 @@
 
    THE STYLE.  "Sharp Picture.ini" beside this DLL, [Sharp Picture] Style= (the Picture tab): "pixel-sharp" draws each
    game pixel as a whole-number block, only the seams blended; anything else ("ai-4k", the default, or
-   "upscaled-art", whose own companion is not made yet) draws the AI 4K Filter.  Stretch=1 stretches, Stretch=0 keeps
+   "upscaled-art", drawn by vf1hdart.dll in this filter's place where it can) draws the AI 4K Filter.  Stretch=1 stretches, Stretch=0 keeps
    black bars; with no Stretch= line settings.ini's [SharpPicture] Fit=stretch is read, as before.  Strength=0..100
    (kit v5; the owner, 2026-12-09: "50% strength 4k filter"; sp_read_style reads it into sp_strength, 50 when missing
    or bad) mixes the AI 4K Filter with Pixel-Sharp in its last pass; sp_render binds the frame on sampler s1 for it.
@@ -67,8 +67,8 @@
 
 /* The shared filter (the shaders it includes are made by native\build_sharp.bat).  Its sp_show and
    sp_start_upscaled_art are not used here: this companion uploads in SDL_UpdateTexture and presents in
-   SDL_RenderPresent, and Virtual Families 1 has no Upscaled Art companion yet (Style=upscaled-art draws the AI 4K
-   Filter). */
+   SDL_RenderPresent.  Virtual Families 1's Upscaled Art is vf1hdart.dll, started by vf1fun.dll after Skin Tones (it
+   chains on this filter's SDL_UpdateTexture and SDL_RenderPresent wrappers and this filter stays its fallback). */
 #pragma warning(disable : 4505)   /* an unused static function of the shared header */
 #include "sharp_picture.h"
 
@@ -186,14 +186,30 @@ static int sp_client(int *w, int *h) {
     return 1;
 }
 
-/* For vf1fsmouse.dll: the game's picture in the window's pixels while this filter draws it; 0 when SDL draws (then
-   SDL's own viewport is the picture's place). */
+/* HD Upscaled Art (vf1hdart.dll) shows the frames in this filter's place when it can: its picture's place while it
+   shows them (VF1SharpPicture_UseRect; NULL until it is installed). */
+typedef int(__cdecl *sp_rect_fn)(int *, int *, int *, int *);
+static sp_rect_fn g_shown_rect;
+
+__declspec(dllexport) void __cdecl VF1SharpPicture_UseRect(sp_rect_fn rect) {
+    g_shown_rect = rect;
+}
+
+/* The picture's place in a cw x ch window: HD Upscaled Art's while it shows the frames, else this filter's. */
+static void sp_place(int cw, int ch, int *x, int *y, int *w, int *h) {
+    if (g_shown_rect == NULL || !g_shown_rect(x, y, w, h)) {
+        sp_fit(cw, ch, x, y, w, h);
+    }
+}
+
+/* For vf1fsmouse.dll: the game's picture in the window's pixels while this filter (or HD Upscaled Art in its place)
+   draws it; 0 when SDL draws (then SDL's own viewport is the picture's place). */
 __declspec(dllexport) int __cdecl VF1SharpPicture_Rect(int *x, int *y, int *w, int *h) {
     int cw, ch;
     if (!g_active || !sp_client(&cw, &ch)) {
         return 0;
     }
-    sp_fit(cw, ch, x, y, w, h);
+    sp_place(cw, ch, x, y, w, h);
     return 1;
 }
 
@@ -211,7 +227,7 @@ static int __cdecl sp_filter(void *userdata, void *event) {
             return 0;
         }
         if (type == 0x401u && sp_client(&cw, &ch)) {
-            sp_fit(cw, ch, &x, &y, &w, &h);
+            sp_place(cw, ch, &x, &y, &w, &h);
             if (ex < x || ey < y || ex >= x + w || ey >= y + h) {
                 g_dropped[button] = 1;
                 return 0;
