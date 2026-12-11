@@ -78,11 +78,33 @@ def s32(v):
     return struct.unpack("<i", struct.pack("<I", v & 0xFFFFFFFF))[0]
 
 
+class _Files(dict):
+    """The files, each with a last-write time: a clock tick at every change (GetFileAttributesExA)."""
+
+    def __init__(self):
+        super().__init__()
+        self.times = {}
+        self.clock = 0
+
+    def __setitem__(self, k, v):
+        self.clock += 1
+        self.times[k] = self.clock
+        super().__setitem__(k, v)
+
+    def __delitem__(self, k):
+        self.times.pop(k, None)
+        super().__delitem__(k)
+
+    def pop(self, k, *default):
+        self.times.pop(k, None)
+        return super().pop(k, *default)
+
+
 class FileSystem:
     """The DLL's ANSI Win32 file imports over a dict (case-insensitive paths)."""
 
     def __init__(self):
-        self.files = {}
+        self.files = _Files()
         self.dirs = set()
         self.handles = {}
         self.finds = {}
@@ -116,6 +138,11 @@ class FileSystem:
     def under(self, folder):
         k = self.key(folder) + "\\"
         return sorted(f for f in self.files if f.startswith(k))
+
+    def touch(self, path):
+        """Another program saved the file unchanged: only its last-write time moves."""
+        k = self.key(path)
+        self.files[k] = self.files[k]
 
     def bind(self, emu):
         fs = self
@@ -225,6 +252,17 @@ class FileSystem:
             fs.last_error = ERROR_FILE_NOT_FOUND
             return INVALID, 4
 
+        def attributes_ex(e):                       # GetFileAttributesExA(path, GetFileExInfoStandard, data)
+            k = fs.key(e.cstr(e.arg(0)))
+            if k in fs.dirs:
+                e.write(e.arg(2), struct.pack("<I8x8x8xII", 0x10, 0, 0))
+                return 1, 12
+            if k not in fs.files:
+                fs.last_error = ERROR_FILE_NOT_FOUND
+                return 0, 12
+            e.write(e.arg(2), struct.pack("<I8x8xQII", 0x80, fs.files.times[k], 0, len(fs.files[k])))
+            return 1, 12
+
         def find_entry(e, data, name, is_dir):
             e.write(data, b"\0" * 320)
             e.w32(data, 0x10 if is_dir else 0x80)
@@ -266,7 +304,8 @@ class FileSystem:
         emu.imports.update({
             "CreateFileA": create, "ReadFile": read_file, "WriteFile": write_file, "CloseHandle": close,
             "CreateDirectoryA": mkdir, "RemoveDirectoryA": rmdir, "DeleteFileA": delete,
-            "GetFileAttributesA": attributes, "SetFileAttributesA": lambda e: (1, 8),
+            "GetFileAttributesA": attributes, "GetFileAttributesExA": attributes_ex,
+            "SetFileAttributesA": lambda e: (1, 8),
             "FindFirstFileA": find_first, "FindNextFileA": find_next,
             "FindClose": lambda e: (fs.finds.pop(e.arg(0), None), 1)[1:] + (4,),
             "GetLastError": lambda e: (fs.last_error, 0), "GetLocalTime": local_time, "MoveFileExA": move,

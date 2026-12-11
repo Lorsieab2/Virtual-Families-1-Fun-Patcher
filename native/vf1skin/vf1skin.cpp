@@ -1064,11 +1064,62 @@ static unsigned ToRgb(double L, double c, const SkinTone &t, double floor, doubl
 // pixels have it (`count`) and how many skin pixels at all (`all`): the percentiles and the middle count the first, or
 // the second when the part has none of the first.
 struct Colour { unsigned key; unsigned count, all; double light; unsigned value; double weight; };
-static bool CountAll;
 enum { COLOUR_BITS = 17, COLOUR_SLOTS = 1 << COLOUR_BITS, COLOUR_MOST = COLOUR_SLOTS / 4 * 3 };
-static Colour Colours[COLOUR_SLOTS];
-static unsigned ColourOrder[COLOUR_SLOTS];
-static unsigned ColourCount;
+
+// ---- the recolour's working tables: one set for each thread that recolours, the game's own (GameWork) and the
+// pre-warm worker's (WarmWork, made by the worker itself: "the pre-warm" below). Each name below is a macro for the
+// calling thread's own table, so the two never share a byte; WarmThread is 0 unless the worker is running.
+enum { LIP_PIECE_MOST = 4096 };
+enum { LIP_CELL_MOST = 128 * 128, LIP_SIDE_MOST = 256 };    // the largest cell the lips are looked for in (a big head: 99 x 94)
+struct SkinWork {
+    Colour colours[COLOUR_SLOTS];
+    unsigned colourOrder[COLOUR_SLOTS], colourCount;
+    bool countAll;
+    double pieceLab[LIP_PIECE_MOST][3], pieceHue[LIP_PIECE_MOST], pieceChroma[LIP_PIECE_MOST], pieceSorted[LIP_PIECE_MOST];
+    unsigned pieceTry[LIP_PIECE_MOST];
+    unsigned char lipMark[LIP_CELL_MOST];
+    unsigned lipRgb[LIP_CELL_MOST];
+    double lipL[LIP_CELL_MOST], lipC[LIP_CELL_MOST], lipHue[LIP_CELL_MOST], lipValues[6][LIP_CELL_MOST];
+    int lipLabel[LIP_CELL_MOST], lipStack[LIP_CELL_MOST], lipSeen[LIP_CELL_MOST], lipSeenStamp;
+    unsigned lipPieceRgb[LIP_PIECE_MOST], lipPieceAt[LIP_PIECE_MOST], lipPieceMade[LIP_PIECE_MOST];
+    int lipW, lipHt;
+    int lipLowest[LIP_SIDE_MOST], lipRowMin[LIP_SIDE_MOST], lipRowMax[LIP_SIDE_MOST];
+    int pieceLow[LIP_CELL_MOST], todo[LIP_CELL_MOST], size[LIP_CELL_MOST];          // LipFind's own
+    unsigned char take[LIP_CELL_MOST], touches[LIP_CELL_MOST], join[LIP_CELL_MOST];
+};
+static SkinWork GameWork;
+static SkinWork *WarmWork;
+static volatile DWORD WarmThread;
+static __forceinline SkinWork *Work() {
+    return WarmThread && GetCurrentThreadId() == WarmThread ? WarmWork : &GameWork;
+}
+#define Colours (Work()->colours)
+#define ColourOrder (Work()->colourOrder)
+#define ColourCount (Work()->colourCount)
+#define CountAll (Work()->countAll)
+#define PieceLab (Work()->pieceLab)
+#define PieceHue (Work()->pieceHue)
+#define PieceChroma (Work()->pieceChroma)
+#define PieceSorted (Work()->pieceSorted)
+#define PieceTry (Work()->pieceTry)
+#define LipMark (Work()->lipMark)
+#define LipRgb (Work()->lipRgb)
+#define LipL (Work()->lipL)
+#define LipC (Work()->lipC)
+#define LipHue (Work()->lipHue)
+#define LipValues (Work()->lipValues)
+#define LipLabel (Work()->lipLabel)
+#define LipStack (Work()->lipStack)
+#define LipSeen (Work()->lipSeen)
+#define LipSeenStamp (Work()->lipSeenStamp)
+#define LipPieceRgb (Work()->lipPieceRgb)
+#define LipPieceAt (Work()->lipPieceAt)
+#define LipPieceMade (Work()->lipPieceMade)
+#define LipW (Work()->lipW)
+#define LipHt (Work()->lipHt)
+#define LipLowest (Work()->lipLowest)
+#define LipRowMin (Work()->lipRowMin)
+#define LipRowMax (Work()->lipRowMax)
 
 static void ClearColours() {
     for (unsigned k = 0; k < ColourCount; ++k) Colours[ColourOrder[k]].key = 0;
@@ -1319,9 +1370,6 @@ static unsigned LipSteps(double shaded, double top, double cheekL, double gap, d
 // skin); at each step every pixel keeps its own hue and chroma and its own lightness offset from the middle one on the
 // art, and the first step at which the piece's mean OKLab distance from the toned cheek (`toned`) reaches the art's
 // from its cheek (`cheek`) and SkinLipMargin more wins (else the farthest). Writes `made`.
-enum { LIP_PIECE_MOST = 4096 };
-static double PieceLab[LIP_PIECE_MOST][3], PieceHue[LIP_PIECE_MOST], PieceChroma[LIP_PIECE_MOST], PieceSorted[LIP_PIECE_MOST];
-static unsigned PieceTry[LIP_PIECE_MOST];
 static void LipPiece(const SkinTone &t, const unsigned *rgb, unsigned n, double centre, const double cheek[3],
                      const double toned[3], double down, double up, unsigned *made) {
     double minL = 0;
@@ -1367,18 +1415,10 @@ static void LipPiece(const SkinTone &t, const unsigned *rgb, unsigned n, double 
     }
 }
 
-enum { LIP_CELL_MOST = 128 * 128, LIP_SIDE_MOST = 256 };              // the largest cell the lips are looked for in (a big head: 99 x 94)
-// each pixel of the cell: its art colour, OKLab lightness, OKLCh chroma and hue, and what it is (LIP_*)
+// each pixel of the cell (SkinWork's lip tables): its art colour, OKLab lightness, OKLCh chroma and hue, and what it is
+// (LIP_*); LipW, LipHt: the cell being looked at, its width and height
 enum { LIP_SKIN = 1, LIP_OPAQUE = 2, LIP_INSIDE = 4, LIP_EDGE = 8, LIP_EYE = 16, LIP_TALL = 32, LIP_FOUND = 64,
        LIP_PULLED = 128 };
-static unsigned char LipMark[LIP_CELL_MOST];
-static unsigned LipRgb[LIP_CELL_MOST];
-static double LipL[LIP_CELL_MOST], LipC[LIP_CELL_MOST], LipHue[LIP_CELL_MOST];
-static int LipLabel[LIP_CELL_MOST], LipStack[LIP_CELL_MOST], LipSeen[LIP_CELL_MOST], LipSeenStamp;
-static double LipValues[6][LIP_CELL_MOST];
-static unsigned LipPieceRgb[LIP_PIECE_MOST], LipPieceAt[LIP_PIECE_MOST], LipPieceMade[LIP_PIECE_MOST];
-
-static int LipW, LipHt;                           // the cell being looked at: its width and height
 static bool LipRed(int i) {
     return (LipMark[i] & LIP_OPAQUE) && LipC[i] >= SkinLipChroma && (LipHue[i] >= SkinLipHueFrom || LipHue[i] <= SkinLipHueTo);
 }
@@ -1432,8 +1472,6 @@ static bool LipStandsOff(int i, bool both) {
     const bool rich = LipC[i] >= Median(LipValues[1], n) + SkinLipStandC;
     return both ? dark && rich : dark || rich;
 }
-
-static int LipLowest[LIP_SIDE_MOST], LipRowMin[LIP_SIDE_MOST], LipRowMax[LIP_SIDE_MOST];
 
 static bool LipEyeWhite(int y, int x) {
     if (y < 0 || y >= LipHt || x < 0 || x >= LipW) return false;
