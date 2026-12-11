@@ -430,6 +430,35 @@ it lifts Porcelain's lit skin into the ceiling and loses half of a bald man's mo
 Never an eye white, iris, pupil, brow, lash or lip, and never hair found by the hair pair. VF1's old women keep to
 the young face. Tests: `tests/test_skin_face_features.py`.
 
+## Forehead light (2026-12-10)
+
+The owner, word for word: "fix the light pixels on the foreheads. the eye whites are already correct so the rest of
+the light pixels are skin".
+
+**FOREHEAD LIGHT** (`forehead_light`, last of the head passes, after the hair blend): on the darkest tone, single
+cream or white dots at the hairline, in the gaps of the hairline, between the brows and on the bridge of the nose
+were left the game's own light color. The rule finds them from the anatomy, never from color alone: an untoned
+pixel at least 0.80 light (OKLab), white or cream (chroma under 0.05) or on the skin's hue (within 40 degrees), in a
+piece that
+
+- sits in the face: at least half of the pixels around it are toned skin, and none is see-through;
+- is a forehead, a hairline gap, the place between the brows or the bridge of the nose: above the eye whites' top
+  row, or between two eye whites, and never in an eye's box (`skin_anatomy.eye_boxes`);
+- is no eye: never an eye white, never within 2 px of one, never touching an iris, a pupil or a lash, never beside
+  the lips;
+- is no white or gray hair: never in or beside a hueless piece of 8 px or more, and on an old head never a hueless
+  piece the young drawing of the same head has in another color.
+
+Blond, platinum and pale orange hair, a headband's edge and an eye's rim can still pass those tests, so only the
+pixels of the reviewed list `FOREHEAD_LIGHT` that the rule finds are toned. Every piece the rule found was looked
+at, 8x, beside the game art and the darkest tone: 420 pixels in 161 cells are skin and listed (male heads 33 young
+and 139 old, female heads 35 and 38, big heads 108 young and 67 old). 297 pieces (739 pixels, and 2 more at the
+gray hair's edge on old big head row 5, frame 5) were held and left untoned: the hair of the blond, platinum and pale orange heads (old men 38 to 46, the women's blond rows), the
+white-streaked and gray hair beside a forehead, the back and top views of a head, pixels inside glasses or on an
+eye's rim or lid, and a light band under a headband. The audits count the listed pixels as owner-approved
+exceptions where their eye-white or odd-hue tests would flag them (`skin_vf_marks.approved_skin`).
+Tests: `tests/test_skin_forehead_light.py`.
+
 ## Steps and commands, in order
 
 Run from the repository's root. `<WB>` is the workbench's `VF1` folder, `<IMAGES>` the vanilla game's `Images`

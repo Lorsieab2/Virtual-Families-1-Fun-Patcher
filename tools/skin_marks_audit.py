@@ -24,6 +24,11 @@ sprite's dark outline and the blended pixels where skin meets cloth, and the ton
 pixels left out (L >= 0.80, chroma < 0.05: eye whites, teeth, silver jewelry, white cloth) are counted apart from
 light skin left out.
 
+The owner's own decisions are counted apart, as "owner-approved exceptions", and taken out of the eye whites and odd
+hue counts: the reviewed light forehead pixels the owner's rule of 2026-12-10 makes skin ("fix the light pixels on
+the foreheads. the eye whites are already correct so the rest of the light pixels are skin";
+skin_vf_marks.approved_skin).  Any other toned eye white or odd hue still counts.
+
 Hair and cloth of a skin-like color cannot be told from skin by numbers alone; those were checked by eye against
 the owner's descriptions (docs/skin-tones/outfit-and-head-descriptions.md).
 
@@ -47,7 +52,7 @@ import skin_vf_marks as M  # noqa: E402
 S = M
 N8 = np.ones((3, 3), bool)
 COUNTS = ("part shares", "light left out", "eye whites toned", "dark toned", "lips toned", "odd hue toned",
-          "dark toned on the edge", "odd hue toned on the edge", "white left out")
+          "dark toned on the edge", "odd hue toned on the edge", "white left out", "owner-approved exceptions")
 
 
 def _hue(lc):
@@ -99,12 +104,20 @@ def audit_sheet(game, spec, marks):
             out["light left out"] += int((left & ~white).sum())
             out["white left out"] += int((left & white).sum())
             edge = m & ~ndimage.binary_erosion(m, N8)
-            out["dark toned"] += int((m & ~edge & dark).sum())
-            out["odd hue toned"] += int((m & ~edge & odd).sum())
-            out["dark toned on the edge"] += int((edge & dark).sum())
-            out["odd hue toned on the edge"] += int((edge & odd).sum())
+            ok = np.zeros_like(m)
             if heads:
-                out["eye whites toned"] += int((m & eye_whites(l, op, big=spec["big"])).sum())
+                ok = M.approved_skin(stem, y0 // ch, x0 // cw, m.shape) & m
+            out["dark toned"] += int((m & ~edge & dark).sum())
+            out["odd hue toned"] += int((m & ~edge & odd & ~ok).sum())
+            out["dark toned on the edge"] += int((edge & dark).sum())
+            out["odd hue toned on the edge"] += int((edge & odd & ~ok).sum())
+            flagged = m & odd
+            if heads:
+                eyes = m & eye_whites(l, op, big=spec["big"])
+                out["eye whites toned"] += int((eyes & ~ok).sum())
+                flagged |= eyes
+            out["owner-approved exceptions"] += int((flagged & ok).sum())
+            if heads:
                 da = l[..., 1] - float(np.median(l[..., 1][m]))
                 db = float(np.median(l[..., 2][m])) - l[..., 2]
                 pinker = (da >= 0.04) & ((db >= 0.03) | (da >= 0.08))
