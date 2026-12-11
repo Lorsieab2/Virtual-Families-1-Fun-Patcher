@@ -507,7 +507,7 @@ def test_a_face_is_the_same_tone_as_the_body():
     assert all(v % A.PEOPLE_ACROSS[k] == 0 and v // A.PEOPLE_ACROSS[k] <= 32 for k, v in A.COLUMNS.items())
     header = (ROOT / "native" / "vf1skin" / "skin_masks.h").read_text(encoding="utf-8")
     assert [f for f, _c, _p in found] == re.findall(r'\{ 0x[0-9A-F]+u, \du, L"([^"]+)"', header)   # skin_masks.h's order
-    assert "mid = Middle(SkinTones[tone], lo, hi, frames);" in cpp
+    assert "mid = Middle(W, SkinTones[tone], lo, hi, frames);" in cpp      # W: the thread's own working tables
     lips = re.findall(r'L"([^"]+)", \d+, \d+, (true|false)', table)          # the head sheets whose lips are toned
     assert {f for f, on in lips if on == "true"} == set(A.LIP_SHEETS) and len(lips) == len(found)
 
