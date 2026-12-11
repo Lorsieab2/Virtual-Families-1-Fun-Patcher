@@ -343,6 +343,140 @@ static void mouse_checks(const char *label, convert_fn convert, rect_fn rect, in
     (void)cw;
 }
 
+/* ---- still frames: a frame identical to the one on screen is not drawn again ---------------------------------------- */
+
+typedef int(__cdecl *draws_fn)(void);
+static unsigned int g_still_buffer[4096 * 2400];
+static unsigned int g_still_first[4096 * 2400];
+
+/* The largest color difference between the companion's last picture (g_still_buffer) and the CPU reference of
+   `frame` (2x). */
+static int still_worst(const vv4k_image *frame, int w, int h, int stretch) {
+    vv4k_image reference, x2;
+    int fx, fy, fw, fh, i, worst = 0;
+    if (vv4k_alloc(&reference, w, h) != 0) {
+        return 255;
+    }
+    for (i = 0; i < w * h; ++i) {
+        reference.pixels[i] = 0xFF000000u;
+    }
+    if (stretch) {
+        fx = fy = 0;
+        fw = w;
+        fh = h;
+    } else {
+        vv4k_fit_rect(frame->width, frame->height, w, h, &fx, &fy, &fw, &fh);
+    }
+    vv4k_edge_directed_2x(frame, &x2);
+    vv4k_fit_catmull_rom(&x2, frame->width, frame->height, 2.0, -0.5, &reference, fx, fy, fw, fh);
+    vv4k_free(&x2);
+    for (i = 0; i < w * h; ++i) {
+        unsigned int a = g_still_buffer[i], b = reference.pixels[i];
+        int c;
+        for (c = 0; c < 24; c += 8) {
+            int e = abs((int)((a >> c) & 0xFF) - (int)((b >> c) & 0xFF));
+            if (e > worst) worst = e;
+        }
+    }
+    vv4k_free(&reference);
+    return worst;
+}
+
+/* One game frame of `frame`: `want_draw` says whether the companion must draw it (1) or keep the picture on screen
+   (0); either way the picture on screen must be the filter's picture of `frame`. */
+static void still_step(const char *label, picture_fn picture, draws_fn draws, const vv4k_image *frame, int stretch,
+                       int want_draw) {
+    char name[256];
+    int before = draws(), drew, w = 0, h = 0, stages = 0, worst;
+    run_frame(GAME_FRAME, g_object, g_surface);
+    drain();
+    drew = draws() - before;
+    sprintf_s(name, sizeof name, "still frames, %s: %s (%d drawn)", label, want_draw ? "drawn" : "not drawn again",
+              drew);
+    check(want_draw ? drew == 1 : drew == 0, name);
+    if (!picture(g_still_buffer, (int)(sizeof g_still_buffer / sizeof g_still_buffer[0]), &w, &h, &stages)) {
+        check(0, "still frames: the companion drew a picture");
+        return;
+    }
+    if (g_strength == 100 && stages == 1) {
+        worst = still_worst(frame, w, h, stretch);
+        sprintf_s(name, sizeof name,
+                  "still frames, %s: the picture on screen is this frame's (largest difference %d/255)", label, worst);
+        check(worst <= 8, name);
+    }
+}
+
+static void fill(vv4k_image *frame, int x0, int y0, int x1, int y1, unsigned int color) {
+    int x, y;
+    for (y = y0; y < y1; ++y) {
+        for (x = x0; x < x1; ++x) {
+            frame->pixels[y * frame->width + x] = color;
+        }
+    }
+}
+
+/* A still screen, a popup opening and closing, the mouse pointer moving, an animation, and a long still stretch.
+   `frame` is the game's picture surface: changed in place, then put back. */
+static void still_frames(picture_fn picture, draws_fn draws, vv4k_image *frame, int stretch) {
+    vv4k_image base;
+    int i, w = 0, h = 0, stages = 0;
+    char name[200];
+    if (vv4k_alloc(&base, frame->width, frame->height) != 0) {
+        return;
+    }
+    memcpy(base.pixels, frame->pixels, (size_t)frame->width * frame->height * 4);
+    still_step("a still screen", picture, draws, frame, stretch, 0);   /* the frames before drew it already */
+    picture(g_still_first, (int)(sizeof g_still_first / sizeof g_still_first[0]), &w, &h, &stages);
+    for (i = 0; i < 5; ++i) {
+        still_step("a still screen", picture, draws, frame, stretch, 0);
+    }
+    /* a popup opens: a panel with a border in the middle */
+    fill(frame, 200, 150, 600, 450, 0xFF3A6EA5u);
+    fill(frame, 210, 160, 590, 440, 0xFFF4EEDCu);
+    still_step("a popup opens", picture, draws, frame, stretch, 1);
+    still_step("the popup stays", picture, draws, frame, stretch, 0);
+    still_step("the popup stays", picture, draws, frame, stretch, 0);
+    /* the popup closes: the screen under it again */
+    memcpy(frame->pixels, base.pixels, (size_t)frame->width * frame->height * 4);
+    still_step("the popup closes", picture, draws, frame, stretch, 1);
+    picture(g_still_buffer, (int)(sizeof g_still_buffer / sizeof g_still_buffer[0]), &w, &h, &stages);
+    check(memcmp(g_still_buffer, g_still_first, (size_t)w * h * 4) == 0,
+          "still frames: after the popup closes the picture is the first one, byte for byte");
+    still_step("the screen stays", picture, draws, frame, stretch, 0);
+    /* the mouse pointer (the game draws it into its picture) appears, moves one pixel, stops */
+    fill(frame, 400, 300, 412, 319, 0xFFFFFFFFu);
+    still_step("the mouse pointer appears", picture, draws, frame, stretch, 1);
+    memcpy(frame->pixels, base.pixels, (size_t)frame->width * frame->height * 4);
+    fill(frame, 401, 300, 413, 319, 0xFFFFFFFFu);
+    still_step("the mouse pointer moves one pixel", picture, draws, frame, stretch, 1);
+    still_step("the mouse pointer stops", picture, draws, frame, stretch, 0);
+    /* an animation: a small part changes every frame */
+    for (i = 0; i < 4; ++i) {
+        fill(frame, 100 + 8 * i, 500, 108 + 8 * i, 508, 0xFF00C000u + (unsigned int)i * 0x10u);
+        sprintf_s(name, sizeof name, "an animation, frame %d", i + 1);
+        still_step(name, picture, draws, frame, stretch, 1);
+    }
+    /* only the picture's last pixel changes */
+    frame->pixels[frame->width * frame->height - 1] ^= 0x00010101u;
+    still_step("only the last pixel changes", picture, draws, frame, stretch, 1);
+    /* a long still stretch: drawn again once in 31 frames, the same picture */
+    {
+        int before = draws();
+        for (i = 0; i < 31; ++i) {
+            run_frame(GAME_FRAME, g_object, g_surface);
+            drain();
+        }
+        sprintf_s(name, sizeof name, "still frames: 31 still frames are drawn again once (%d)", draws() - before);
+        check(draws() - before == 1, name);
+    }
+    memcpy(frame->pixels, base.pixels, (size_t)frame->width * frame->height * 4);
+    still_step("back to the first screen", picture, draws, frame, stretch, 1);
+    picture(g_still_buffer, (int)(sizeof g_still_buffer / sizeof g_still_buffer[0]), &w, &h, &stages);
+    check(memcmp(g_still_buffer, g_still_first, (size_t)w * h * 4) == 0,
+          "still frames: the first screen again is the first picture, byte for byte");
+    vv4k_free(&base);
+}
+
 static int run(int argc, char **argv) {
     char path[MAX_PATH * 2];
     int fixed, stretch, installed, big_window = 0;
@@ -624,6 +758,14 @@ static int run(int argc, char **argv) {
             check(x == 400 && y == 300, name);
         }
         compare("back", picture, &frame, argv[5], stretch, 1);
+        {
+            draws_fn draws = (draws_fn)GetProcAddress(fix, "VF1SharpPicture_TestDraws");
+            if (draws == NULL) {
+                check(0, "the companion counts its drawn pictures");
+            } else {
+                still_frames(picture, draws, &frame, stretch);
+            }
+        }
         ((window_xy_fn)*game_import("SDL_SetWindowSize"))(window, 900, 700);
         drain();
         GetClientRect(g_hwnd, &client);

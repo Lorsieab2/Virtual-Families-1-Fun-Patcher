@@ -64,6 +64,7 @@
 #define SP_FRAME 0x404670u       /* Virtual Families 1.01.00's frame routine */
 #define SP_FRAME_W 800           /* its picture */
 #define SP_FRAME_H 600
+#define SP_STILL_MOST 30         /* a still picture is drawn again at least every 30 frames (about a second) */
 
 /* The shared filter (the shaders it includes are made by native\build_sharp.bat).  Its sp_show and
    sp_start_upscaled_art are not used here: this companion uploads in SDL_UpdateTexture and presents in
@@ -100,6 +101,10 @@ static int g_installed;
 static HWND g_hwnd;
 static volatile LONG g_active;  /* 1 while our device draws the game's picture */
 static int g_frame_ready;       /* a picture was uploaded since the device was made */
+static int g_same;              /* this frame's picture is the one already on screen: not drawn again */
+static int g_presented;         /* our device presented at least once since it was made (or since it was minimized) */
+static int g_shown_stages;      /* the passes (sp_stages) of the picture on screen */
+static int g_skipped;           /* still frames not drawn in a row */
 static unsigned char g_dropped[8];   /* a press on a bar was dropped: drop its release too (per button) */
 
 /* ---- checks ----------------------------------------------------------------------------------------------------- */
@@ -232,7 +237,12 @@ static void sp_stop(void) {
 #ifdef VF1_TEST
 /* The test build keeps a copy of the last picture drawn (before it is presented), for the harness. */
 static unsigned int *g_test_picture;
-static int g_test_w, g_test_h, g_test_stages;
+static int g_test_w, g_test_h, g_test_stages, g_test_draws;
+
+/* How many pictures were drawn and presented (still frames are not). */
+__declspec(dllexport) int __cdecl VF1SharpPicture_TestDraws(void) {
+    return g_test_draws;
+}
 
 static void sp_test_keep(int w, int h, int stages) {
     IDirect3DSurface9 *back = NULL, *copy = NULL;
@@ -261,6 +271,7 @@ static void sp_test_keep(int w, int h, int stages) {
             }
         }
         g_test_stages = stages;
+        ++g_test_draws;
         IDirect3DSurface9_UnlockRect(copy);
     }
     IDirect3DSurface9_Release(copy);
@@ -302,7 +313,8 @@ static int sp_draw(void) {
     int cw, ch, stages = 0, q = -1;
     RECT r;
     if (IsIconic(g_hwnd) || !GetClientRect(g_hwnd, &r) || r.right <= 0 || r.bottom <= 0) {
-        return 1;   /* nothing to show */
+        g_presented = 0;   /* nothing to show; once shown again, the picture is drawn at once */
+        return 1;
     }
     cw = r.right;
     ch = r.bottom;
@@ -317,6 +329,8 @@ static int sp_draw(void) {
     }
     if (sp_dev == NULL || (int)sp_pp.BackBufferWidth != cw || (int)sp_pp.BackBufferHeight != ch) {
         g_frame_ready = 0;   /* a new device (a new window size): the next frame's picture is uploaded into it */
+        g_presented = 0;
+        g_same = 0;
     }
     if (!sp_ready(g_hwnd, cw, ch)) {
         return 0;
@@ -324,6 +338,11 @@ static int sp_draw(void) {
     if (!g_frame_ready) {
         return 1;   /* the next frame's picture is not uploaded yet */
     }
+    if (g_same && g_presented && g_shown_stages == sp_stages && g_skipped < SP_STILL_MOST) {
+        ++g_skipped;
+        return 1;   /* the window already shows this frame's picture */
+    }
+    g_skipped = 0;
     if (!sp_render(cw, ch, &stages, &q)) {
         return 0;
     }
@@ -340,18 +359,75 @@ static int sp_draw(void) {
     if (hr == D3DERR_DEVICELOST || hr == D3DERR_DEVICEHUNG || hr == D3DERR_DEVICEREMOVED || hr == D3DERR_OUTOFVIDEOMEMORY) {
         return 0;
     }
+    g_presented = 1;
+    g_shown_stages = sp_stages;
     sp_timing();
     return 1;
 }
 
 /* ---- the game's imports ------------------------------------------------------------------------------------------- */
 
-static int __cdecl sp_update_texture(void *texture, const void *rect, const void *pixels, int pitch) {
-    int result = g_update_texture(texture, rect, pixels, pitch);   /* SDL keeps a current picture, always */
-    if (g_active && sp_frame != NULL && rect == NULL && pixels != NULL && sp_upload(pixels, pitch)) {
-        g_frame_ready = 1;
+/* SPEED (the owner, 2026-12-10: "i find noticeable lag with popups and changing screens").  While our device draws:
+   1. SDL's own SDL_UpdateTexture is skipped.  It copied the 800x600 picture into SDL's texture every frame only so SDL
+      could take over if our device failed.  The last picture is remembered and handed to SDL when that happens
+      (sp_hand_back).
+   2. A frame identical to the one on screen is not drawn or presented again: popups, menus and paused screens are
+      mostly still.  The mouse pointer is drawn by the game into the picture, so it moving is a change.  A new window
+      size, a new device, a restore from the taskbar, the step-down or any changed pixel draws at once, and a still
+      picture is drawn again at least every SP_STILL_MOST frames. */
+static void *g_last_texture;
+static const void *g_last_pixels;
+static int g_last_pitch;
+static unsigned char *g_shown;   /* a copy of the picture last uploaded (800x600x4) */
+
+static int sp_same_as_shown(const void *pixels, int pitch) {
+    const size_t line = (size_t)SP_FRAME_W * 4;
+    int y;
+    if (g_shown == NULL) {
+        g_shown = (unsigned char *)HeapAlloc(GetProcessHeap(), 0, line * SP_FRAME_H);
+        if (g_shown == NULL) {
+            return 0;
+        }
+        for (y = 0; y < SP_FRAME_H; ++y) {
+            memcpy(g_shown + (size_t)y * line, (const unsigned char *)pixels + (size_t)y * pitch, line);
+        }
+        return 0;
     }
-    return result;
+    for (y = 0; y < SP_FRAME_H; ++y) {
+        if (memcmp(g_shown + (size_t)y * line, (const unsigned char *)pixels + (size_t)y * pitch, line) != 0) {
+            for (; y < SP_FRAME_H; ++y) {   /* from the first changed line on: keep the new picture */
+                memcpy(g_shown + (size_t)y * line, (const unsigned char *)pixels + (size_t)y * pitch, line);
+            }
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Our device stopped: SDL gets the last picture before it draws. */
+static void sp_hand_back(void) {
+    if (g_last_texture != NULL && g_last_pixels != NULL) {
+        g_update_texture(g_last_texture, NULL, g_last_pixels, g_last_pitch);
+    }
+}
+
+static int __cdecl sp_update_texture(void *texture, const void *rect, const void *pixels, int pitch) {
+    g_same = 0;
+    if (g_active && sp_frame != NULL && rect == NULL && pixels != NULL) {
+        g_last_texture = texture;
+        g_last_pixels = pixels;
+        g_last_pitch = pitch;
+        if (sp_same_as_shown(pixels, pitch) && g_frame_ready && g_presented) {
+            g_same = 1;
+            return 0;
+        }
+        if (sp_upload(pixels, pitch)) {
+            g_frame_ready = 1;
+            return 0;
+        }
+        g_presented = 0;   /* not uploaded: the next frame is uploaded and drawn even if it is the same */
+    }
+    return g_update_texture(texture, rect, pixels, pitch);   /* SDL draws, or our upload failed: SDL keeps it */
 }
 
 static int __cdecl sp_render_clear(void *renderer) {
@@ -373,7 +449,8 @@ static void __cdecl sp_render_present(void *renderer) {
         if (ok) {
             return;
         }
-        sp_stop();   /* from now on SDL draws; this frame's picture is SDL's next one */
+        sp_stop();        /* from now on SDL draws */
+        sp_hand_back();   /* with this frame's picture (SDL's own copy was skipped) */
     }
     g_render_present(renderer);
 }
