@@ -54,6 +54,7 @@ import vf1_custom_events  # noqa: E402
 import vf1_more_events  # noqa: E402
 import vf1_picture_kit as picture_kit  # noqa: E402
 from vf1_picture_kit import styles as picture_styles  # noqa: E402
+import vf1_upscaled_art  # noqa: E402
 
 
 VANILLA_EXE = "Virtual Families.exe"
@@ -1178,12 +1179,16 @@ def with_sharp_picture_fit(data: bytes, fit: str | None) -> bytes:
 # [Sharp Picture] Style=ai-4k|pixel-sharp, Stretch=0|1 and (kit v5; the owner, 2026-12-09: "ok when you do the final
 # release and any updates in place = 50% strength 4k filter") Strength=0..100, the AI 4K Filter mixed with
 # Pixel-Sharp, 50 by default. Written only while Sharp Full Screen Picture is on (removed
-# when it is off). Upscaled Art is on hold (the owner, 2026-12-09: "hold on the upscale work until I say so"): it is
-# not offered, and an older Style=upscaled-art is read as the AI 4K Filter (vf1_picture_kit.shown_style).
+# when it is off). HD Upscaled Art (kit v8, Style=upscaled-art; the owner, 2026-12-10, LDW Ultimate HD Remaster):
+# vf1hdart.dll and the bundled 4x art ("Upscaled Art") are installed with it, only while that style is chosen and
+# Sharp Full Screen Picture is on (removed otherwise), and HDCompressed=0|1 says whether the art is kept compressed
+# on the graphics card ("Compressed art (for weak computers)", off by default and in Owner's Defaults).
 SHARP_PICTURE_INI = picture_styles.INI_NAME
 SHARP_PICTURE_INI_REL = f"{PATCHER_FOLDER}/{SHARP_PICTURE_INI}"
 SHARP_PICTURE_STYLES = picture_kit.KEYS
 SHARP_PICTURE_STYLE_SECTION = "Sharp Picture"
+HD_ART_DLL_REL = f"{PATCHER_FOLDER}/{vf1_upscaled_art.DLL}"
+HD_ART_FOLDER_REL = f"{PATCHER_FOLDER}/{vf1_upscaled_art.FOLDER}"
 
 
 def sharp_picture_style(data: bytes | None) -> str:
@@ -1198,11 +1203,47 @@ def sharp_picture_strength(data: bytes | None) -> int:
     return picture_styles.strength_or_default(read_ini_section(data, SHARP_PICTURE_STYLE_SECTION).get("Strength"))
 
 
-def sharp_picture_ini(style: str | None, fit: str | None, strength: int | None = None) -> bytes:
-    """The text of "Sharp Picture.ini" (picture_kit.styles.ini_text): Style=, Stretch= and Strength= (50 when not
-    given)."""
+def sharp_picture_compressed(data: bytes | None) -> bool:
+    """HD Upscaled Art's "Compressed art" a "Sharp Picture.ini" holds: HDCompressed=1 only (as vf1hdart.dll reads
+    it, any other number than 0 being on; the patcher writes only 0 or 1)."""
+    return read_ini_section(data, SHARP_PICTURE_STYLE_SECTION).get("HDCompressed", "").strip() == "1"
+
+
+def sharp_picture_ini(style: str | None, fit: str | None, strength: int | None = None,
+                      compressed: bool = False) -> bytes:
+    """The text of "Sharp Picture.ini" (picture_kit.styles.ini_text): Style=, Stretch=, Strength= (50 when not
+    given) and HDCompressed=."""
     return picture_styles.ini_text(picture_kit.shown_style(style), fit == "stretch",
-                                   picture_styles.STRENGTH_DEFAULT if strength is None else strength)
+                                   picture_styles.STRENGTH_DEFAULT if strength is None else strength,
+                                   compressed is True)
+
+
+def hd_art_dll_source(manifest_path: Path) -> tuple[Path, bool]:
+    """(vf1hdart.dll to install, whether it is pinned): the release's payload, else a checkout's build folder (as
+    every companion DLL is found, _planned_writes)."""
+    bundled = payload_dir(manifest_path) / vf1_upscaled_art.DLL
+    if bundled.is_file():
+        return bundled, True
+    return manifest_path.parent.parent / "build" / vf1_upscaled_art.DLL, False
+
+
+def hd_art_payload(sharp_ini: bytes | None, manifest_path: Path,
+                   pins: dict[str, dict[str, Any]]) -> tuple[dict[str, bytes], list[str]]:
+    """HD Upscaled Art's files: ({target: bytes} of vf1hdart.dll and the bundled 4x art when the "Sharp Picture.ini"
+    this run writes chooses it, [their targets] to remove otherwise)."""
+    art = payload_dir(manifest_path) / "UpscaledArt"
+    listing = vf1_upscaled_art.kit.read_listing(art)
+    targets = [HD_ART_DLL_REL, f"{HD_ART_FOLDER_REL}/{vf1_upscaled_art.LISTING}",
+               *(f"{HD_ART_FOLDER_REL}/{e['file']}" for e in listing.values())]
+    if sharp_ini is None or sharp_picture_style(sharp_ini) != picture_kit.HD_STYLE:
+        return {}, targets
+    source, pinned = hd_art_dll_source(manifest_path)
+    try:
+        writes = {HD_ART_DLL_REL: read_payload(source, vf1_upscaled_art.DLL, pins, pinned)}
+        writes.update({f"{PATCHER_FOLDER}/{rel}": data for rel, data in vf1_upscaled_art.install_writes(art).items()})
+    except OSError as exc:
+        raise PatchError(f"HD Upscaled Art: {exc} Nothing was written.") from exc
+    return writes, []
 
 
 def sharp_picture_ini_payload(args: argparse.Namespace, effective: set[str], output_dir: Path,
@@ -1226,7 +1267,24 @@ def sharp_picture_ini_payload(args: argparse.Namespace, effective: set[str], out
     elif picture_styles.strength_or_default(strength) != strength:
         raise PatchError(f"Sharp Full Screen Picture: the Strength must be 0 to 100 in steps of 5, not {strength!r}. "
                          "Nothing was written.")
-    return sharp_picture_ini(style, sharp_picture_fit(settings_ini), strength)
+    compressed = getattr(args, "sharp_picture_compressed", None)
+    compressed = sharp_picture_compressed(old_data) if compressed is None else compressed in (True, "on")
+    return sharp_picture_ini(style, sharp_picture_fit(settings_ini), strength, compressed)
+
+
+def log_picture_choice(process_log: list[dict[str, Any]], sharp_ini: bytes | None) -> None:
+    """The Picture tab's choices this run writes, in the patch log (the owner's rule: everything is logged)."""
+    if sharp_ini is None:
+        log_process_event(process_log, phase="settings", kind="picture", status="success",
+                          note="Sharp Full Screen Picture is off: no Sharp Picture.ini, no HD Upscaled Art")
+        return
+    style = sharp_picture_style(sharp_ini)
+    log_process_event(process_log, phase="settings", kind="picture", status="success",
+                      file_path=SHARP_PICTURE_INI_REL, style=style,
+                      strength=sharp_picture_strength(sharp_ini),
+                      stretch=read_ini_section(sharp_ini, SHARP_PICTURE_STYLE_SECTION).get("Stretch") == "1",
+                      hd_upscaled_art=style == picture_kit.HD_STYLE,
+                      hd_compressed=sharp_picture_compressed(sharp_ini))
 
 
 # More Events' replacement chance (the owner, 2026-12-05: a slider, 30% by default and 50% in Owner's Defaults):
@@ -1579,6 +1637,10 @@ def apply_manifest(args: argparse.Namespace) -> int:
                 writes[SHARP_PICTURE_INI_REL] = sharp_ini
             else:
                 removes.append(SHARP_PICTURE_INI_REL)
+            hd_writes, hd_removes = hd_art_payload(sharp_ini, manifest_path, pins)
+            writes.update(hd_writes)
+            removes.extend(hd_removes)
+            log_picture_choice(process_log, sharp_ini)
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -1628,6 +1690,8 @@ def apply_manifest(args: argparse.Namespace) -> int:
                 writes[SHARP_PICTURE_INI_REL] = sharp_ini
             else:
                 removes.append(SHARP_PICTURE_INI_REL)
+            writes.update(hd_art_payload(sharp_ini, manifest_path, pins)[0])   # (a rebuilt folder has nothing to remove)
+            log_picture_choice(process_log, sharp_ini)
             if "CustomEvents" in effective:
                 writes[CUSTOM_EVENTS_REL], custom_report = custom_events_payload(args, effective, content_filters)
                 for line in custom_report:
@@ -2019,9 +2083,12 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  that passed every check, compiled (UTF-8 text). Unticking Custom Events removes it. The player's own files",
         "  in the Custom Events folder are only read.",
         f"- {SHARP_PICTURE_INI_REL.replace('/', chr(92))}: only while Sharp Full Screen Picture (AI 4K Filter) is on,",
-        "  the Picture tab's choice: section [Sharp Picture], Style=ai-4k or pixel-sharp, Stretch=1 (stretch)",
-        "  or 0 (black bars) and Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default). Unticking the",
-        "  patch removes it.",
+        "  the Picture tab's choice: section [Sharp Picture], Style=ai-4k, pixel-sharp or upscaled-art, Stretch=1",
+        "  (stretch) or 0 (black bars), Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default) and",
+        "  HDCompressed=0 or 1 (HD Upscaled Art's Compressed art, 0 by default). Unticking the patch removes it.",
+        f"- {HD_ART_DLL_REL.replace('/', chr(92))} and the {HD_ART_FOLDER_REL.replace('/', chr(92))} folder (the",
+        "  game's pictures redrawn 4x by waifu2x, each file checked against its SHA-256): only while Sharp Full",
+        "  Screen Picture is on and the Picture tab's style is HD Upscaled Art; removed otherwise.",
     ]
     for setting in settings.values():
         for f in setting.files:
@@ -2332,6 +2399,10 @@ def build_parser() -> argparse.ArgumentParser:
                            help="Sharp Full Screen Picture: the AI 4K Filter's Strength, 0 to 100 in steps of 5, "
                                 "written to \"Sharp Picture.ini\" (lower keeps the original pixel art; higher is "
                                 "smoother; 50 when the folder holds none). Default: kept as it is.")
+    apply_cmd.add_argument("--sharp-picture-compressed", choices=("on", "off"), default=None,
+                           help="HD Upscaled Art: \"on\" keeps the 4x art compressed on the graphics card (for weak "
+                                "computers), \"off\" lossless; written to \"Sharp Picture.ini\" (HDCompressed=). "
+                                "Default: kept as it is (off when the folder holds none).")
     apply_cmd.add_argument("--more-events-replace-percent", type=_replace_percent_argument, default=None,
                            metavar="PERCENT",
                            help="More Events: the chance, 0 to 100 in steps of 5, that a natural Random Event is one of "

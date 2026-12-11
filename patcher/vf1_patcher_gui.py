@@ -454,9 +454,8 @@ def save_sharp_picture_fit(fit: str, settings_path: Path | None = None) -> None:
 
 # The Picture tab (the owner, 2026-12-08: "I'd like options: Pixel-sharp / the 4k filter (rename to AI 4k filter) /
 # the graphics replacement"; "how about putting the upscale stuff in a new patcher tab? settings for each game!!";
-# "use the fish tycoon chats approach"): the picture kit's styles (vf1_picture_kit.STYLES: AI 4K Filter and
-# Pixel-Sharp; Upscaled Art is on hold, the owner, 2026-12-09: "hold on the upscale work until I say so") and black
-# bars or stretch, for Sharp Full Screen Picture (AI 4K Filter). Kept in the local settings file
+# "use the fish tycoon chats approach"): the picture kit's styles (vf1_picture_kit.STYLES: AI 4K Filter, Pixel-Sharp
+# and HD Upscaled Art, the owner, 2026-12-10: LDW Ultimate HD Remaster) and black bars or stretch, for Sharp Full Screen Picture (AI 4K Filter). Kept in the local settings file
 # ("sharp_picture_style") and written into "Sharp Picture.ini" only while that patch is ticked. The same choices sit in
 # the patch's Settings... window (the owner's "patch settings behind a button").
 PICTURE_TAB_TITLE = "Picture"
@@ -497,6 +496,24 @@ def save_sharp_picture_strength(strength: int, settings_path: Path | None = None
     path = settings_path or local_settings_path()
     data = _load_settings_file(path)
     data[SHARP_PICTURE_STRENGTH_KEY] = picture_styles.strength_or_default(strength)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+# HD Upscaled Art's "Compressed art (for weak computers)" (kit v8; the owner, 2026-12-10: "Both: a setting"): the art
+# kept compressed on the graphics card. Off (lossless) by default and in Owner's Defaults. Kept in the local settings
+# file ("sharp_picture_compressed") and written into "Sharp Picture.ini" (HDCompressed=0|1) with the style.
+SHARP_PICTURE_COMPRESSED_KEY = "sharp_picture_compressed"
+
+
+def load_sharp_picture_compressed(settings_path: Path | None = None) -> bool:
+    """Compressed art as the local settings file keeps it: on only when it says true."""
+    return _load_settings_file(settings_path or local_settings_path()).get(SHARP_PICTURE_COMPRESSED_KEY) is True
+
+
+def save_sharp_picture_compressed(on: bool, settings_path: Path | None = None) -> None:
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data[SHARP_PICTURE_COMPRESSED_KEY] = on is True
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
@@ -571,6 +588,7 @@ def build_apply_namespace(
     sharp_picture_strength: int | None = None,
     check_logs_automatically: bool | None = None,
     more_events_replace_percent: int | None = None,
+    sharp_picture_compressed: bool | None = None,
 ) -> Namespace:
     settings = settings or {}
     selected_settings = selected_settings or set()
@@ -617,6 +635,9 @@ def build_apply_namespace(
         # The AI 4K Filter's Strength (0..100, steps of 5); None keeps what the folder holds.
         sharp_picture_strength=None if sharp_picture_strength is None
         else picture_styles.strength_or_default(sharp_picture_strength),
+        # HD Upscaled Art's Compressed art: "on" / "off"; None keeps what the folder holds (off when it holds none).
+        sharp_picture_compressed=(None if sharp_picture_compressed is None
+                                  else "on" if sharp_picture_compressed else "off"),
         # Check logs automatically: "on" / "off"; None keeps what the folder already holds (on when it holds nothing).
         check_logs_automatically=(None if check_logs_automatically is None
                                   else "on" if check_logs_automatically else "off"),
@@ -1231,6 +1252,9 @@ class VF1PatcherGUI:
         self.sharp_picture_strength_var = tk.IntVar(master=self.root, value=load_sharp_picture_strength())
         # saved at once whenever it changes (the slider, the presets)
         self.sharp_picture_strength_var.trace_add("write", lambda *_args: self._save_sharp_picture_strength())
+        self.sharp_picture_compressed_var = tk.BooleanVar(master=self.root, value=load_sharp_picture_compressed())
+        self.sharp_picture_compressed_var.trace_add(
+            "write", lambda *_args: save_sharp_picture_compressed(bool(self.sharp_picture_compressed_var.get())))
         self.check_logs_var = tk.BooleanVar(master=self.root, value=load_check_logs_automatically())
         # More Events' replacement chance (0..100, steps of 5), kept in the local settings file.
         self.more_events_replace_var = tk.IntVar(master=self.root, value=load_more_events_replace_percent())
@@ -1982,14 +2006,17 @@ class VF1PatcherGUI:
         self._set_skin_tone_settings(0, 0, patcher.SKIN_TONE_TWINS_DEFAULT)   # No preference, off, 100 / 0 / 0
         self._set_more_events_replace(more_events.REPLACE_PERCENT_DEFAULT)
 
-    def _reset_sharp_picture_fit(self) -> None:
-        """Default Patches and Owner's Defaults put Sharp Full Screen Picture (AI 4K Filter) back to black bars and
-        the Picture tab back to the AI 4K Filter at Strength 50 (the owner, 2026-12-09: "50% strength 4k filter")."""
+    def _reset_sharp_picture_fit(self, style: str = picture_kit.DEFAULT) -> None:
+        """Default Patches and Owner's Defaults put Sharp Full Screen Picture (AI 4K Filter) back to black bars, the
+        AI 4K Filter's Strength to 50 (the owner, 2026-12-09: "50% strength 4k filter") and Compressed art off; the
+        style is the AI 4K Filter (Default Patches) or HD Upscaled Art (Owner's Defaults; the owner, 2026-12-10:
+        "Owners defaults = 50% 4k filter + lossless art")."""
         self.sharp_picture_fit_var.set("bars")
         self._save_sharp_picture_fit()
-        self.sharp_picture_style_var.set(picture_kit.DEFAULT)
+        self.sharp_picture_style_var.set(style)
         self._save_sharp_picture_style()
         self.sharp_picture_strength_var.set(picture_styles.STRENGTH_DEFAULT)   # saved by its trace
+        self.sharp_picture_compressed_var.set(False)                           # saved by its trace
 
     def select_all_settings(self) -> None:
         """Select All Patches: what the Virtual Villagers Fun Patcher's Select All ticks (patcher.select_all_selection):
@@ -2012,7 +2039,7 @@ class VF1PatcherGUI:
         for slider in sliders.SLIDERS:
             self.slider_vars[slider.key].set(slider.owners_default)
         self._save_slider_values()
-        self._reset_sharp_picture_fit()
+        self._reset_sharp_picture_fit(picture_kit.OWNERS_DEFAULT_STYLE)
         # No preference, Random inheritance on at 50, Twins and triplets each a third (100 / 100 / 100)
         self._set_skin_tone_settings(0, SKIN_TONE_OWNERS_RANDOM, patcher.SKIN_TONE_TWINS_OWNERS_DEFAULT)
         # More Events' replacement chance at 50 (the owner, 2026-12-05: "Slider, 50% in OD").
@@ -2248,6 +2275,7 @@ class VF1PatcherGUI:
                 sharp_picture_strength=self.sharp_picture_strength(),
                 check_logs_automatically=self.check_logs_var.get(),
                 more_events_replace_percent=self.more_events_replace_percent(),
+                sharp_picture_compressed=bool(self.sharp_picture_compressed_var.get()),
             )
         except patcher.PatchError as exc:
             self._set_error(str(exc))
@@ -2590,6 +2618,10 @@ class VF1PatcherGUI:
                                           variable=self.sharp_picture_style_var,
                                           command=self._save_sharp_picture_style)).pack(anchor="w", fill="x",
                                                                                          pady=(4, 0))
+        # HD Upscaled Art's art kept compressed on the graphics card (HDCompressed=1); off: lossless
+        wrap_to_width(ttk.Checkbutton(parent, text=picture_kit.COMPRESSED_LABEL,
+                                      variable=self.sharp_picture_compressed_var)).pack(anchor="w", fill="x",
+                                                                                        padx=(24, 0), pady=(2, 0))
 
     def sharp_picture_strength(self) -> int:
         """The AI 4K Filter's Strength now: 0..100 on a step of 5 (50 when the variable holds nothing readable)."""

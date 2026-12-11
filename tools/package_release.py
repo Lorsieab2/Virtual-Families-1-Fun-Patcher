@@ -45,6 +45,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "patcher"))
 import vf1_patcher  # noqa: E402
+import vf1_upscaled_art  # noqa: E402
 
 TRANSPARENCY_LOG = ROOT / "release" / "Transparency Log.txt"
 
@@ -99,7 +100,16 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
             if not path.is_file() and f.source.lower().endswith(".dll"):
                 path = ROOT / "build" / f.source   # a companion DLL is built (native\build_kids.bat), never committed
             payload[f.source] = path
-    missing = [str(p) for p in [*payload.values(), vf1_patcher.STUB] if not p.is_file()]
+    # HD Upscaled Art (the Picture tab's style, not a manifest setting): vf1hdart.dll (built, native\build_hdart.bat)
+    # and the bundled 4x art, each file listed with its SHA-256 in UpscaledArt/upscaled_art.json
+    art = payload_root or ROOT / "patcher" / "payload"
+    payload[vf1_upscaled_art.DLL] = art / vf1_upscaled_art.DLL
+    if not payload[vf1_upscaled_art.DLL].is_file():
+        payload[vf1_upscaled_art.DLL] = ROOT / "build" / vf1_upscaled_art.DLL
+    for entry in vf1_upscaled_art.kit.read_listing(art / "UpscaledArt").values():
+        payload[f"UpscaledArt/{entry['file']}"] = art / "UpscaledArt" / entry["file"]
+    payload[f"UpscaledArt/{vf1_upscaled_art.LISTING}"] = art / "UpscaledArt" / vf1_upscaled_art.LISTING
+    missing =[str(p) for p in [*payload.values(), vf1_patcher.STUB] if not p.is_file()]
     if missing:
         raise SystemExit("missing:\n  " + "\n  ".join(missing))
     manifest["version"] = version
