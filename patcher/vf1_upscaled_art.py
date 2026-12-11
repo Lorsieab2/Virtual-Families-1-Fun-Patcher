@@ -59,9 +59,20 @@ def decode(name: str, data: bytes):
         return Image(rgba.width, rgba.height, bytearray(rgba.tobytes()))
 
 
-def build(game: Path, out: Path, progress: Callable[[str], None] | None = None) -> dict:
-    """Makes (or brings up to date) the 4x art in `out`; returns the listing."""
-    return kit.build(sources(game), out, decode, progress)
+def build(game: Path, out: Path, progress: Callable[[str], None] | None = None,
+          upscale: Callable[[dict, int], dict] | None = None) -> dict:
+    """Makes (or brings up to date) the 4x art in `out`; returns the listing. `upscale({name: Image}, factor) ->
+    {name: Image}` is the upscaler, the one swappable part (the owner, 2026-12-11, may choose another model): the
+    kit's waifu2x.upscale_many when not given."""
+    if upscale is None:
+        return kit.build(sources(game), out, decode, progress)
+    import types
+    stock = kit.waifu2x
+    kit.waifu2x = types.SimpleNamespace(upscale_many=upscale)   # kit.build's only call into its upscaler
+    try:
+        return kit.build(sources(game), out, decode, progress)
+    finally:
+        kit.waifu2x = stock
 
 
 def bundled_listing() -> dict:

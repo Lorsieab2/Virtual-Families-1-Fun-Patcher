@@ -57,8 +57,8 @@
  },
  "images/airpurifier.png": {
   "file": "images/airpurifier.png.png",
-  "png_sha256": "13f56e72e04543cd55be466388f112620c1946092cf24788f9f7ffd9435704f6",
-  "png_size": 28296,
+  "png_sha256": "09b90bb46c11f684da0b2614f02a4dfc641d27f4e5cf01c2503f6157224e4e1b",
+  "png_size": 35088,
   "sha256": "9c32eb4d37cdb14fae00c7f61ff332a4f6f6cb8849c8eab449b3140dfd185aa0",
   "size": [
    37,
@@ -71,8 +71,8 @@
  },
  "images/algae.png": {
   "file": "images/algae.png.png",
-  "png_sha256": "2a479c80810f5b71b3868327a279e8a748d0767f81069141f11b7f19d1bebdd7",
-  "png_size": 289621,
+  "png_sha256": "5b6e229eab4c4b6520544ff1573a8df4d9e346e773cab444e1008a6e1764e354",
+  "png_size": 667115,
   "sha256": "91df338b3e1cb3e7f2029761f20c031d3e7bdf2be673fd128790e22449864c60",
   "size": [
    240,
@@ -85,8 +85,8 @@
  },
  "images/americantypewriter21.png": {
   "file": "images/americantypewriter21.png.png",
-  "png_sha256": "1c076f0ecfad30ad9df303ffd4c1efb59fa73c8041440aa6c2296fb3429df10c",
-  "png_size": 103196,
+  "png_sha256": "790a20334c78bfaa3c13d30ec8d44f5d868ae0c01f9d7b714cec8ff81b9f718b",
+  "png_size": 175579,
   "sha256": "f6b2c4ee3e781c9e5d3ce6ceb07e34221943470fe897d6df1cdc275f076d31c4",
   "size": [
    1742,
@@ -99,8 +99,8 @@
  },
  "images/americantypewriter27.png": {
   "file": "images/americantypewriter27.png.png",
-  "png_sha256": "1b86e19ab2503b54c151b909599c4580f40fa08e81334e10fa8aadc1e89abadc",
-  "png_size": 137405,
+  "png_sha256": "efabece4cb8d0991e1d91dbf729645612171608242c1e93e00f077d9e3eef821",
+  "png_size": 263627,
   "sha256": "eacf210d5ba65addef966f1c3379f5ecd85867a84719ec652b8768f12fbb42f4",
   "size": [
    2306,
@@ -113,8 +113,8 @@
  },
  "images/arrowdown.png": {
   "file": "images/arrowdown.png.png",
-  "png_sha256": "9eecdc4b1158ec8ea059c3ca4b4f683c38c9598453c983038ea9e6bcb582ad4f",
-  "png_size": 41557,
+  "png_sha256": "b48342a3a7a6908e64d9ab346159a86afdd35f01bfa85e20a0844eb52c625b05",
+  "png_size": 48792,
   "sha256": "85696f19e5b88811c08f1e9f644410321f2d9b30a23e9fa34e49f964be6e7e39",
   "size": [
    141,
@@ -127,8 +127,8 @@
  },
  "images/arrowglow.png": {
   "file": "images/arrowglow.png.png",
-  "png_sha256": "faed974e0467f33e7be05f1db9957f61ac11d8dedc5c569c294f6f0cef1ca0c3",
-  "png_size": 14435,
+  "png_sha256": "07aeb9f1c5043ccc927aa677a1117c3bdcbeb5b771f63fd80189fe73c66e19c8",
+  "png_size": 26575,
   "sha256": "0641bb904815bf07a4dde8e03189061862f35939fa2edcbb3e3a990df5b951ae",
   "size": [
    100,
@@ -141,8 +141,8 @@
  },
  "images/arrowglowdown.png": {
   "file": "images/arrowglowdown.png.png",
-  "png_sha256": "27653350496c2c84373b72735ef93a43e2320299dc470a110f684a052372087b",
-  "png_size": 14548,
+  "png_sha256": "7aac27f1281f0c2dc29d0c883a41b310d8fad15635258c24202f89b792a1c1ef",
+  "png_size": 26492,
   "sha256": "35f03f9fd3870183b7fdeb7e930ce7f2b57aebca40e198420164781ab8f2d30e",
   "size": [
    100,
@@ -155,8 +155,8 @@
  },
  "images/arrowleftglow.png": {
   "file": "images/arrowleftglow.png.png",
-  "png_sha256": "a9f1ae48387d76a8d5cb5596d91bd43b3b5c23fbefb51a6f5dc169357afe4ab0",
-  "png_size": 14202,
+  "png_sha256": "209970178d829ce7aa88c45761e29e6986fe81822aee17358d87024d52672086",
+  "png_size": 26436,
   "sha256": "38daa88e7cadb883c0037420c0142549a02103eab9d7ef31b558b5ee90bcb677",
   "size": [
    100,
@@ -169,8 +169,8 @@
  },
  "images/arrowrightglow.png": {
   "file": "images/arrowrightglow.png.png",
-  "png_sha256": "a4a91c48c50de7c7e6ebab5149025405b49b9fb26bda735b1d105b580e2ed343",
-  "png_size": 14299,
+  "png_sha256": "59da1a40c0b2319a629599e5c62dd4149d1f92ec102fe74ed4bd30e64ba62ebd",
+  "png_size": 26469,
   "sha256": "40ac7699ab8c26307dca774b2e5cb63360c98108ce0efc643004d96cc40b734a",
   "size": [
    100,
@@ -183,8 +183,8 @@
  },
  "images/arrowup.png": {
   "file": "images/arrowup.png.png",
-  "png_sha256": "ca8874e71da2502b66e481e17ab91d56b8b271f4694f28115e4feeb649be134e",
-  "png_size": 39021,
+  "png_sha256": "78cc6f1a06232a07f9b00487f39b446f7569fc05c4072ce1c2b90e13be4f6016",
+  "png_size": 45523,
   "sha256": "5f494cab731590a24f93c68024f5fcdb8443b0d2ce9de72c45ff6369982edae9",
   "size": [
    141,
@@ -211,8 +211,8 @@
  },
  "images/balconyflowers.png": {
   "file": "images/balconyflowers.png.png",
-  "png_sha256": "e70fee235111b70788b66f96022dfc221ca02ebe08b54f79f3eeac5021954020",
-  "png_size": 47997,
+  "png_sha256": "3a3c7820028db26c2f94214d1e2c50e145bef1644cff101061c313095e289e4b",
+  "png_size": 61678,
   "sha256": "252edacd942220d7eae59711c8e1e38bef853751cd095de979d5fc785eda07c8",
   "size": [
    180,
@@ -225,8 +225,8 @@
  },
  "images/ball_shadow.png": {
   "file": "images/ball_shadow.png.png",
-  "png_sha256": "85973ff5e49dc896f79895e8dfb5e9760e451ea4d6fae09f940c06b4582f3481",
-  "png_size": 809,
+  "png_sha256": "b3a112bd69ae99a3af9b1563c7ae2eb56e448f70561ba48d66f1703bf0146609",
+  "png_size": 5192,
   "sha256": "14da975375178ea9e6bd0ae19a050b13da242202ef2d574357820b21a7367f49",
   "size": [
    30,
@@ -239,8 +239,8 @@
  },
  "images/bbq.png": {
   "file": "images/bbq.png.png",
-  "png_sha256": "34c5ea13827068eb7075cc13b29e651d8e507ace3b105c1eb1e5f8a944a8ea77",
-  "png_size": 80671,
+  "png_sha256": "459dee39034dc7ac50021292cb9f0446696f67c1beb12062b6d6bf64676450c9",
+  "png_size": 99349,
   "sha256": "ff46a5d7d7d3e895862ed47799642d26d31330fda8c73c1ff29dbea112f9d67b",
   "size": [
    100,
@@ -253,8 +253,8 @@
  },
  "images/bbqmeat.png": {
   "file": "images/bbqmeat.png.png",
-  "png_sha256": "488122f8aacefdc1f12d9ee5926834f7a87f21631f1fbea750432440beb8cf4e",
-  "png_size": 35787,
+  "png_sha256": "a611a5126541e9bf26c05d9dccb5dfadc21738a96a277a2bac305fc13c10814c",
+  "png_size": 42079,
   "sha256": "efd38f46942a74b50948d4ac949514dd89209071a65a42dbe77437ed8cde90be",
   "size": [
    56,
@@ -267,8 +267,8 @@
  },
  "images/bedupgrade.png": {
   "file": "images/bedupgrade.png.png",
-  "png_sha256": "26357029250badd6e207242558442051dcb789c3ee6ae882473c6b26a50ea71b",
-  "png_size": 971627,
+  "png_sha256": "638036402822beb186c15b2e258430fc94c6fe640fe4ffc04ee45bff29071e87",
+  "png_size": 989607,
   "sha256": "ad24fbc1140d51589c9187e9e96dd095f788b530a78e90e25f8a105f06b6073f",
   "size": [
    248,
@@ -281,8 +281,8 @@
  },
  "images/beestriplarge_final2.png": {
   "file": "images/beestriplarge_final2.png.png",
-  "png_sha256": "852d9d268ca2f11b090e82cbc66618c9cba93a6e7f04eb40f1b889e6d550cf24",
-  "png_size": 26923,
+  "png_sha256": "4eee35ede20bf63c04a29b7994b670e765b54fb7a586fff9364a114ad9af72b8",
+  "png_size": 77532,
   "sha256": "b1b40a54201e03f9fc23c9d2cfa1c6528891a10e69ffde2a07a292eab82ec24d",
   "size": [
    826,
@@ -295,8 +295,8 @@
  },
  "images/bird.png": {
   "file": "images/bird.png.png",
-  "png_sha256": "ca686b46e5cde2fa7bf69f4411a14d599be72db9d5185ef9d6a60d3287a91cc1",
-  "png_size": 120350,
+  "png_sha256": "92aebdcb54de73f6ac53dbe0c9a366fff024be69e16a998839e38da9e356bb48",
+  "png_size": 156191,
   "sha256": "9e55cdeb42c9a3b0beee3b4ecb3709f53b204f76a15ccddd0f7ed972b54e67b2",
   "size": [
    600,
@@ -309,8 +309,8 @@
  },
  "images/bird_shadow.png": {
   "file": "images/bird_shadow.png.png",
-  "png_sha256": "d41ae98356311b357fbf43314c90e270272f5aea51e14d6cc1d7f2e0357a0da1",
-  "png_size": 159,
+  "png_sha256": "97ef41f2042049423df2d778807a49fb4a591b781e31fc33d32213ca3af740e8",
+  "png_size": 1974,
   "sha256": "2c63fc8724332aac6da9cdd2247fd2d340c68be2fdcf8a7ccc9750a124ab3c05",
   "size": [
    51,
@@ -323,8 +323,8 @@
  },
  "images/birdhouse.png": {
   "file": "images/birdhouse.png.png",
-  "png_sha256": "fc11ed088022678a0bc342faa63ac57e611d16e6745b300a8cd8bf191fd256e1",
-  "png_size": 57879,
+  "png_sha256": "1f8275aa87ef546cd582abaa6b07496cfdc99dada47081147e73d5d89b13087d",
+  "png_size": 64737,
   "sha256": "0145b5168d521085ddfde583cae479ac180f68b77e00482adc45bd03f1ce476b",
   "size": [
    60,
@@ -337,8 +337,8 @@
  },
  "images/birdhstrip1.png": {
   "file": "images/birdhstrip1.png.png",
-  "png_sha256": "707c393d87fc652e15b202bdbe4242936e20a3579263f0dd174478cdbe7a793f",
-  "png_size": 174013,
+  "png_sha256": "6bb682193a5a08e9c109da21644570423ae7fcdff02ca90354ca95f8464853eb",
+  "png_size": 192624,
   "sha256": "40bc9735b5c4cc55f1dd81b1a650932fc91365a20d3aed4b1c454fef7ea9b785",
   "size": [
    342,
@@ -365,8 +365,8 @@
  },
  "images/blurry_sparkle.png": {
   "file": "images/blurry_sparkle.png.png",
-  "png_sha256": "bac66563e645f43789041181de5e92398fb904e7ddf13c4c0178b0e8d7226cab",
-  "png_size": 15569,
+  "png_sha256": "962f425756189123b89d287b3c04b4e492c2b81a6230782925a51ecb704f3373",
+  "png_size": 39374,
   "sha256": "792a1477a555a1d8311c60e4e6589fce3ece302ee02db8d392c8c0f9eecdd46f",
   "size": [
    200,
@@ -379,8 +379,8 @@
  },
  "images/boiling_water_anim.png": {
   "file": "images/boiling_water_anim.png.png",
-  "png_sha256": "b4129c8618f02c7a5c84e5ed442b1dd43cc49638f8c944a7318929e01d8f7328",
-  "png_size": 167046,
+  "png_sha256": "31081c1e3400e6f17f7849129a9d566b1807e67fb822d69863762716718c5c0b",
+  "png_size": 600883,
   "sha256": "98005a8b1850d6e8f7c73c1797c77039b37e4489ff22199f22ce7d05989183dc",
   "size": [
    1000,
@@ -393,8 +393,8 @@
  },
  "images/breads.png": {
   "file": "images/breads.png.png",
-  "png_sha256": "c16f258fea20c6beab77599c43005154c89a428f3581253df4af65a73bdad7cb",
-  "png_size": 29827,
+  "png_sha256": "4a27bcabb6a69493ef16f0ce6d77aed64fba69c3028c641bd10f17ee009bec2f",
+  "png_size": 39539,
   "sha256": "a02c65b4e6510a0b9c35c84a3d3e3fd90daf3e068f5433b36e5cee278145daee",
   "size": [
    69,
@@ -407,8 +407,8 @@
  },
  "images/btn_blue.png": {
   "file": "images/btn_blue.png.png",
-  "png_sha256": "5f12defeac9fac2baa261fbd89dcc6efcb0c94d42bc9af45a966c7a9335fec80",
-  "png_size": 108744,
+  "png_sha256": "82a3a635510f6e925888174c846116146403204c5a089def2258cc7bf135bd3e",
+  "png_size": 119923,
   "sha256": "e97ad88803f03913bf071acd69a4d7a6e8056600ef09697589d9a9f4bd8364f0",
   "size": [
    504,
@@ -421,8 +421,8 @@
  },
  "images/btn_brown.png": {
   "file": "images/btn_brown.png.png",
-  "png_sha256": "346457ec186705386d60df509aedc6a4e0dbb8c8305d143592ac34a3e6a1e11e",
-  "png_size": 78264,
+  "png_sha256": "883444f7bb60aa3e33286dbb8be02e8a5318e6d03399755a6de73824587f2d70",
+  "png_size": 86459,
   "sha256": "c98590f49425467c52489136d82e978df9816d8ac436f662bce20d9c1c3b729e",
   "size": [
    366,
@@ -449,8 +449,8 @@
  },
  "images/btn_dollar.png": {
   "file": "images/btn_dollar.png.png",
-  "png_sha256": "b1d0fb69a2242321015d14a4ebc7ccee71576e3beca8fd73fc0324560bbb59be",
-  "png_size": 37293,
+  "png_sha256": "d55753705706431a1f4a9a3c847d3e3347825dcfbd8085cdf6b720ea49b2f9d6",
+  "png_size": 43529,
   "sha256": "1fd82222ab21d576f7fa2bbef1c6e794cf1ddd01a620344093324e6a31257f97",
   "size": [
    105,
@@ -463,8 +463,8 @@
  },
  "images/btn_green.png": {
   "file": "images/btn_green.png.png",
-  "png_sha256": "e40d039262bc48cfcb00af3623e18572a37136e5b735acf723b9057dab7e657a",
-  "png_size": 82600,
+  "png_sha256": "f3785dc718ed0eee2815ef26e2cf85daa88ab2a8d8b078d55792effb715a9c39",
+  "png_size": 91569,
   "sha256": "53b326dc41d004cacb2eab5e959ce23c82b97f88205f675b2321b4bbfc162207",
   "size": [
    366,
@@ -477,8 +477,8 @@
  },
  "images/btn_greenlong.png": {
   "file": "images/btn_greenlong.png.png",
-  "png_sha256": "2c2fe35877a9584447dd2d05b802abe5001ea301bd0d40c8932b8013e1c60abc",
-  "png_size": 99072,
+  "png_sha256": "0751d3f96606e9de723f9aad139fa95f96646a07e4222a1bc0b8472fb556f464",
+  "png_size": 109508,
   "sha256": "4c82b4596c064ced29819c11d758b597ad580b140b4ddb3ae5a9777565956d72",
   "size": [
    447,
@@ -491,8 +491,8 @@
  },
  "images/btn_orange-big.png": {
   "file": "images/btn_orange-big.png.png",
-  "png_sha256": "f5affbc27b2fc06e11d69d1164a8d76541da2969cc181a08bffc73950ee3cf48",
-  "png_size": 137387,
+  "png_sha256": "9f6ef215dd91c742fcda3f188b619198f82326e862e97418377850f2973d9a14",
+  "png_size": 153630,
   "sha256": "6b9be4e49c10b6bd0483cabe6458691d955136771296e58805347479bcccdc40",
   "size": [
    561,
@@ -505,8 +505,8 @@
  },
  "images/btn_orange.png": {
   "file": "images/btn_orange.png.png",
-  "png_sha256": "c695275ecac46ef21ec03344e05730f3686e3372eb61ba0f725f59eff3db587a",
-  "png_size": 87929,
+  "png_sha256": "2c852ccd46e63e85722458ac62d26b6f741691dbf6a2151dfa01c4a35054a9b4",
+  "png_size": 98533,
   "sha256": "ff79256afb28ec88d20326a3f9e8eb875f512fa26bb614b42dfbb623107c091f",
   "size": [
    366,
@@ -519,8 +519,8 @@
  },
  "images/btn_red.png": {
   "file": "images/btn_red.png.png",
-  "png_sha256": "d0697bc71df55985f77c70c353499aeceb38135e51b0e5f2894116e62502de5b",
-  "png_size": 70371,
+  "png_sha256": "1ca6f1830b3f0cad29545b6216fe40ff985ae796bc9818835498e2cf3ed12d6c",
+  "png_size": 76444,
   "sha256": "20c920c8171c33dfc790733f06b4930213a730bdb43b73e0c1abb63c086b6b2e",
   "size": [
    366,
@@ -533,8 +533,8 @@
  },
  "images/bubble.png": {
   "file": "images/bubble.png.png",
-  "png_sha256": "ca5cc9c4bc2d7b46726b3c22092a5b78b277a829a9517a28f77660c0e43bef84",
-  "png_size": 10866,
+  "png_sha256": "d893b028d8db347ee1552def5b2f0f18b6a0ed2fc54f8150fd6a40e51a8580e8",
+  "png_size": 25886,
   "sha256": "4dac7d0f017ade4c3feafb9cce27247517536d13f451a98354fe00db41fbade9",
   "size": [
    200,
@@ -547,8 +547,8 @@
  },
  "images/bubblestrip.png": {
   "file": "images/bubblestrip.png.png",
-  "png_sha256": "769a307a60a0d2726a1b1605a68b1a756e186912ab66783a5bafee33d9f8963d",
-  "png_size": 3263,
+  "png_sha256": "a35b62da62cbe0462716aee845a0de6667d29f3b5486b744298f1e883046b684",
+  "png_size": 24072,
   "sha256": "8ed85f055a3fa26e610d210b6bd9ce93d424ad007258e853ea7d5ecf24428fc2",
   "size": [
    180,
@@ -561,8 +561,8 @@
  },
  "images/butterflygreen.png": {
   "file": "images/butterflygreen.png.png",
-  "png_sha256": "7a7381ba439fc2555e0c3bae18c0610c152e6d8396ebd6e5ec561c7d6c068991",
-  "png_size": 147056,
+  "png_sha256": "5e514f96a570bb2327c492227a841a18ff8d659d47656ae875dc522f6ace3250",
+  "png_size": 216060,
   "sha256": "5d2b9f40dd95eb2c219b57ebbec0e6d61486f319c62feb3111bfc8a31a92f988",
   "size": [
    100,
@@ -575,8 +575,8 @@
  },
  "images/candlestrip.png": {
   "file": "images/candlestrip.png.png",
-  "png_sha256": "0da163321cb045ecc051251d5b03114de5e0317051b1994c2484c146a02cadcd",
-  "png_size": 38105,
+  "png_sha256": "3908e2d0fd842bc7e65d812c2f80147ef2152fe95f3fa0134dacdb6f8bf0a93c",
+  "png_size": 56196,
   "sha256": "e3b66467a6cdb6f8d3fa94187d0de2f04c2f473eb48138bb7036b0f2eb974a37",
   "size": [
    180,
@@ -589,8 +589,8 @@
  },
  "images/cans.png": {
   "file": "images/cans.png.png",
-  "png_sha256": "45503e7eb35a56593c06b934773e7b27119a468bc976f09375451f2a58309271",
-  "png_size": 23582,
+  "png_sha256": "8d305b885c6be67c538a280b4540d9eb8160caf401685f56bc0cea04c45f2d5a",
+  "png_size": 28191,
   "sha256": "ee81612fb587500b7e48d9c2af3a01340cda14c974d567bdaeb4d0fad4fc3b51",
   "size": [
    31,
@@ -603,8 +603,8 @@
  },
  "images/carrying.png": {
   "file": "images/carrying.png.png",
-  "png_sha256": "3ca231ccef4ed030586118bfb6b07128b1ff620dc1ca7c2cad2b6a5bfd56a8eb",
-  "png_size": 1567634,
+  "png_sha256": "533b15d3c951df93707438c3a9f9a1717689ba6cf943088ddc911779d84f339f",
+  "png_size": 1920264,
   "sha256": "0cf46cd3aa1982ef6e45510be212353707a4807c5e385dfad7b7f8e74d416ab5",
   "size": [
    728,
@@ -631,8 +631,8 @@
  },
  "images/checkmark.png": {
   "file": "images/checkmark.png.png",
-  "png_sha256": "9be7675ed52eb0c48d8e1324f664ec54b34b9689d6fba6cad6b296d6b1902d01",
-  "png_size": 7876,
+  "png_sha256": "b968649b6e9da4a1e6252b7f2e5f7a7beb91882e8c12bafd7819125967571dd2",
+  "png_size": 13560,
   "sha256": "7fe014d841422884dad73811d5b32e6d62ec1d01cfc87fe1e86a4897c0a4c7d6",
   "size": [
    32,
@@ -645,8 +645,8 @@
  },
  "images/checkmark_red.png": {
   "file": "images/checkmark_red.png.png",
-  "png_sha256": "989bb46f3f4334a1b863519d6f49cae360ced3bd682b19407299e0a5bebdb468",
-  "png_size": 24607,
+  "png_sha256": "504fd4c929712929906808daab80a0d6fb5e52f2abc68e74b9116bd2ed948d9a",
+  "png_size": 30200,
   "sha256": "739a8faee368f969b86bb9078e3d606de91ee4ce817746e52320873682fd47a4",
   "size": [
    63,
@@ -659,8 +659,8 @@
  },
  "images/chopgreens1.png": {
   "file": "images/chopgreens1.png.png",
-  "png_sha256": "cfbaedc820a62db328d5d5011726d3c3debc598727823edbc88175b4439a47e7",
-  "png_size": 14750,
+  "png_sha256": "25a5beb6240bbd7574d22b20c952a67d2530cce0497a86ff74e00174cb586f8f",
+  "png_size": 18658,
   "sha256": "e719ea0d037f8203fcf1c528fd7854ea6e33eff92093dfc953e0b7ec242de3bc",
   "size": [
    177,
@@ -673,8 +673,8 @@
  },
  "images/collectables_small.png": {
   "file": "images/collectables_small.png.png",
-  "png_sha256": "f7df022fdb362aedbe24b1fa8d996c832abf87b6979afe2ee75d634a50c39806",
-  "png_size": 1226230,
+  "png_sha256": "aed9d2989f244dfa31d6f3c7748ca0f7bc48b2d4b2f032a4cc9388629f64955d",
+  "png_size": 1366065,
   "sha256": "5d7486958fed263c4987e4d9af4ababcf61fccb741ffb4d23dfefe53dc8872dd",
   "size": [
    240,
@@ -687,8 +687,8 @@
  },
  "images/collecting_coins.png": {
   "file": "images/collecting_coins.png.png",
-  "png_sha256": "1d515de3209f5529573595004c0e3de1254390756e5021313a5a7c1c84f105c3",
-  "png_size": 789564,
+  "png_sha256": "c221d3a1e202899037d350fdfc9b736288d1ae6bb0845f1ffff3be756a500838",
+  "png_size": 881464,
   "sha256": "ddebf20b137bf154727a0437745bbcb4d6d67bf1048ea99d54bb44b27495fe3f",
   "size": [
    252,
@@ -701,8 +701,8 @@
  },
  "images/collecting_insects.png": {
   "file": "images/collecting_insects.png.png",
-  "png_sha256": "eeb3c56d992a70c22e0fe8913aed903fd9e677969f53a47bcddace2299278cd9",
-  "png_size": 550945,
+  "png_sha256": "d3ab232eeb3669e7ff6c54ad710ec71683f05d2456b25d11d86056536fb1ae72",
+  "png_size": 684478,
   "sha256": "2de431dc770041f355b1ba3ac75dc5b90c3513c0bc86c021a5546830842a05eb",
   "size": [
    284,
@@ -715,8 +715,8 @@
  },
  "images/collecting_leafs.png": {
   "file": "images/collecting_leafs.png.png",
-  "png_sha256": "9cdd4792814a4bf8baab66cdfb9d6e565cab2e150f577d67c558d40d4f8118c0",
-  "png_size": 499690,
+  "png_sha256": "8d5e26e0f61635c315b10bdaa231982d5c97ded8db65b46dac511485cc515afd",
+  "png_size": 581547,
   "sha256": "0d1e0c5ce88caf36fe117e98ae39460675e69b15e9e1bc549ec71f953f515b6a",
   "size": [
    248,
@@ -729,8 +729,8 @@
  },
  "images/collecting_picture.png": {
   "file": "images/collecting_picture.png.png",
-  "png_sha256": "b34e13c95f5b326d4bb9ede5c6cb98064c26c4e4ae5c2967067d15f9df8bb519",
-  "png_size": 1435048,
+  "png_sha256": "f76c47e5ee8a9bf2fc83ea3e9a25ed2634dd9946d2935abe7fb013745d859e53",
+  "png_size": 1601528,
   "sha256": "3df1684ab4043ebbc1de541460c58440685c7240aa49ae56eda67d389da266d8",
   "size": [
    368,
@@ -757,8 +757,8 @@
  },
  "images/collection_photo-glass.png": {
   "file": "images/collection_photo-glass.png.png",
-  "png_sha256": "37bc2d8ae8a73ec89ee975d541de2593b0cc7929a5c91f1883b7ebcbb99a0a65",
-  "png_size": 40376,
+  "png_sha256": "2ee2d55b90cbc158b80c6027e7db87b5a1a0eb50817a11322daa5880320b759e",
+  "png_size": 54074,
   "sha256": "d2733c915d9b693e710b5dc2f4a80007a9d60c1f1cd0ff835c00cb5fdc1fcbc2",
   "size": [
    340,
@@ -827,8 +827,8 @@
  },
  "images/dlgemailgrid.png": {
   "file": "images/dlgemailgrid.png.png",
-  "png_sha256": "3d8d05d81ed2ced804c5fd1ca5f3afbfa4cad80232769bd784069682515bbd5c",
-  "png_size": 83190,
+  "png_sha256": "99892220e92aefb9e07ff0892189312cc44c432e5251bb5c32cbbc545861d57e",
+  "png_size": 84228,
   "sha256": "52e651a0dbb79fc6038008fbde65bff7749929694c034d6b7cdd0dfeb7c75252",
   "size": [
    576,
@@ -841,8 +841,8 @@
  },
  "images/doorknob.png": {
   "file": "images/doorknob.png.png",
-  "png_sha256": "d7f01d67f2c6f984eb3962bdebed86814661b838ad4b1eaf4da2eafef9d18f2a",
-  "png_size": 2946,
+  "png_sha256": "17b98ff4ef5f5194f86e0baae1a1dd0251593654fda0099ee35173d03b959430",
+  "png_size": 4079,
   "sha256": "0915512dd71861837e1056dd620ba255c9f67736d020b7985f02032d14d8e061",
   "size": [
    11,
@@ -855,8 +855,8 @@
  },
  "images/dragonflies.png": {
   "file": "images/dragonflies.png.png",
-  "png_sha256": "ff7a6999ced8d4c1004340021f6a71b0ca938d0ca283757e233fe39f3394a524",
-  "png_size": 192357,
+  "png_sha256": "afe2a162c8d2f5f321536662f283cb0448a123ce72f79bc5499376d239264346",
+  "png_size": 299631,
   "sha256": "466d83aafd35cbebe419c6d51de1084f658c130e96104a3859d73666bdbf2ab3",
   "size": [
    210,
@@ -869,8 +869,8 @@
  },
  "images/dripping_water.png": {
   "file": "images/dripping_water.png.png",
-  "png_sha256": "5b757703732d4717da8a3b4535f609a9f100ed05e0d5a2d615b99d798966e070",
-  "png_size": 52549,
+  "png_sha256": "b5fcdb09acd36ac7d9ef3a7409a72a78bb189bb19ca02cf22e3aa511b67abdf7",
+  "png_size": 520033,
   "sha256": "7a971ed817394d6bdf34b7d69e0a7e7a8879bed18fbcd1c2f0e0163c47320ad7",
   "size": [
    1000,
@@ -911,8 +911,8 @@
  },
  "images/dust2.png": {
   "file": "images/dust2.png.png",
-  "png_sha256": "9c90e3ac2daca36faf813c0404ecb4fc76f14bd319de5b51ef8c33a93b65da57",
-  "png_size": 15782,
+  "png_sha256": "e9a376c0ea5bee742b4216a9a1296404f321e891baaaef63b92afe7aeaf79221",
+  "png_size": 40755,
   "sha256": "d76d2cee0971af048a08af95e7c9df5595e9fee7e843eb19146c7b18ee852432",
   "size": [
    270,
@@ -925,8 +925,8 @@
  },
  "images/eastcpuanim.png": {
   "file": "images/eastcpuanim.png.png",
-  "png_sha256": "28d38db8afd622c56ee37fbdf691710b174cc1b7806c3c1a3d9647314412231f",
-  "png_size": 109317,
+  "png_sha256": "477e76527527f0d7ecc9bbafc40e3cb3cb26f9ac3682c5f354a01e87fe9e89ab",
+  "png_size": 139177,
   "sha256": "e7461950cd7287d688ac7b8cfccdade0a1bcb3e5cf38b6d505691a08598bf3c5",
   "size": [
    210,
@@ -939,8 +939,8 @@
  },
  "images/email_anim.png": {
   "file": "images/email_anim.png.png",
-  "png_sha256": "3e63c6175f195849003cf564e48465b44cfd877419473e4d2eeebcecb52c2878",
-  "png_size": 18048,
+  "png_sha256": "85932891fdf35743061e909ccd7cb3181e2f977bdba785b742238be16ace75c1",
+  "png_size": 21536,
   "sha256": "d52f1c90ac1044d62281a72038801e2711aa6d5e3c03091f48f267c32da58faa",
   "size": [
    94,
@@ -953,8 +953,8 @@
  },
  "images/email_big_anim.png": {
   "file": "images/email_big_anim.png.png",
-  "png_sha256": "adb9633a5ff700cecc48a5e21853bb0e0a41a91c208e05e305312b1120cc17fe",
-  "png_size": 51524,
+  "png_sha256": "faf9e5af98c5e02f4b9525620fdb81c56eeccfc1caf5d7840d3640c54b531b14",
+  "png_size": 56983,
   "sha256": "bc6b5b31c1a93dc3904baa77514a40bc87197e9c2bc4fef6022361d07ead8e42",
   "size": [
    188,
@@ -995,8 +995,8 @@
  },
  "images/familytree_childframe.png": {
   "file": "images/familytree_childframe.png.png",
-  "png_sha256": "1112f4958e06362e540e53e7a5eb71d758f237a08051431df16ac145c1bc4b57",
-  "png_size": 52112,
+  "png_sha256": "7495dac44da810566e89b1338a2f4cce7c78d3cc1493f4b53d442c45fe445b52",
+  "png_size": 61624,
   "sha256": "b66631e65672a6a923e5dfb072ade0847f8ae987dbcb105d5425cc132cee9a20",
   "size": [
    94,
@@ -1009,8 +1009,8 @@
  },
  "images/familytree_parentframe.png": {
   "file": "images/familytree_parentframe.png.png",
-  "png_sha256": "1ba1fcbc082024e02961c63fbffc5ea675df23fd8c4646b5787ecf146c757221",
-  "png_size": 69011,
+  "png_sha256": "28e605f715924fc2739f9bd4e755d772efc1619d181070528bb7b0685dd9d81b",
+  "png_size": 84506,
   "sha256": "dca65b36b615aa85758dca5d58647968a82b8c75ef6ad55305e93851d6f9b1ed",
   "size": [
    248,
@@ -1023,8 +1023,8 @@
  },
  "images/familytree_scrollknob_btm.png": {
   "file": "images/familytree_scrollknob_btm.png.png",
-  "png_sha256": "4caafa3546e0f5f19c0475d29ad949816b7cd3900d1f7edd75f5fd5ff299ab2c",
-  "png_size": 8393,
+  "png_sha256": "fa065417bb9cb6eded29deb78da15c74ec63c642a2fa50062d8f745424c4bc21",
+  "png_size": 9895,
   "sha256": "d6b9e5e50c54ba2697096411bdbab5afff4e97a3efa82f9e1ee5744b16590ae6",
   "size": [
    41,
@@ -1037,8 +1037,8 @@
  },
  "images/familytree_scrollknob_mid.png": {
   "file": "images/familytree_scrollknob_mid.png.png",
-  "png_sha256": "3910e7a3de33682ccfd53980e541ab5894aead34293cdb2f091b5f5ccd7d1f86",
-  "png_size": 23019,
+  "png_sha256": "e32ebe86940fa99cfeafda622cea279af34ff980c76971d98abdea5f212e13ea",
+  "png_size": 24853,
   "sha256": "1e0d97b6ecaf1f5b0b4e9be22d21fc46d1812dbe882cd38c830be173fcd110b5",
   "size": [
    41,
@@ -1051,8 +1051,8 @@
  },
  "images/familytree_scrollknob_top.png": {
   "file": "images/familytree_scrollknob_top.png.png",
-  "png_sha256": "cdf6f679396e7a0e63e5657179cae3f35acef379b10b5e1a5597f59e62907700",
-  "png_size": 8573,
+  "png_sha256": "88a567ffd3993fe100b2a622abe453ef1a7b680a9272aa38ae51d3ac24425ce9",
+  "png_size": 10068,
   "sha256": "482e9c7c95b6df87ef91cb55f012cee3eba6340d9f4494e598e5c7154f30fa29",
   "size": [
    41,
@@ -1065,8 +1065,8 @@
  },
  "images/familytree_slidertrack.png": {
   "file": "images/familytree_slidertrack.png.png",
-  "png_sha256": "e26d15c5cb9876e2355573e7133b6d8f4905720c3de0acf725bbada9a42790c3",
-  "png_size": 14566,
+  "png_sha256": "b12826899801c7b049a1f41f8430bf4afa03fa930ac0a7aa3af20ce2b9cc336f",
+  "png_size": 14792,
   "sha256": "127418585ebd91b598bddb0a7361f3d5f38fc329e926c8b77c531f9df4a4143d",
   "size": [
    21,
@@ -1079,8 +1079,8 @@
  },
  "images/faucet_water_anim.png": {
   "file": "images/faucet_water_anim.png.png",
-  "png_sha256": "8a3498eaed84a618db1b5addbd58fc657048a170b3776ecdfa7db7a8ecbf66e9",
-  "png_size": 87165,
+  "png_sha256": "709ffd4f3322ef9111969ce4d005dc0226c3e0f1aeeb5685177a46bc19980ad2",
+  "png_size": 212468,
   "sha256": "62adb5de965f2d45b7c43cf6b24642627fd14e0f92c094a2ed8abd1b4ef25aa0",
   "size": [
    1000,
@@ -1093,8 +1093,8 @@
  },
  "images/female_heads00.png": {
   "file": "images/female_heads00.png.png",
-  "png_sha256": "860bd927f899a55cc7316e3b44cb9f6b37ed610035492e25b473f4e0bb6fd58d",
-  "png_size": 11733257,
+  "png_sha256": "7f5cccf93f5ce94f2fa9d8d36cfc99f7902f9dba9a1a036d04fe7426166b066b",
+  "png_size": 14195109,
   "sha256": "37e739b157cecd05015fb0cd27c921e1d8601505a9cc5196e2ae3def36abba47",
   "size": [
    672,
@@ -1107,8 +1107,8 @@
  },
  "images/female_heads10.png": {
   "file": "images/female_heads10.png.png",
-  "png_sha256": "acfeeb460d66b0ea9774ed514805b14b65407e42ac68e6f79dde52ffc22260aa",
-  "png_size": 13382087,
+  "png_sha256": "be885c3a8e454a8ca16a7bb2f9f5080714f3ea7d8ce7e7e3ea496d0c613eedde",
+  "png_size": 15991215,
   "sha256": "3d37a4dbd2d22674ece1230b2c410dc96874c1c24a7cbeff3e22b8aa0d5544fd",
   "size": [
    672,
@@ -1121,8 +1121,8 @@
  },
  "images/fishtank.png": {
   "file": "images/fishtank.png.png",
-  "png_sha256": "e6159525469d3f31fa0776240a91d460774f75a7785e114217a083dafbfdebb0",
-  "png_size": 84019,
+  "png_sha256": "39c875c361e3d9078455077168e7be95f2719686fa2658a310687c0d4b5ca401",
+  "png_size": 98786,
   "sha256": "79151e10424577a3e8c1b3109b959b8f1a7517a67ebf5f5343e8eaf987e59c21",
   "size": [
    69,
@@ -1135,8 +1135,8 @@
  },
  "images/floordamage.png": {
   "file": "images/floordamage.png.png",
-  "png_sha256": "cb6bddf64a95607b3a4951a2fb8f63f8a28f5a654eed4c132f8b5515f3693c1f",
-  "png_size": 49188,
+  "png_sha256": "c43882c38320a98403c0054bacc5d4bc31fada14e447fce5a31719a0e850edad",
+  "png_size": 98693,
   "sha256": "19dd8a18f15bc9425df210d790c3df3f2b26c0d111b5e8243db99f33fa41af9c",
   "size": [
    210,
@@ -1149,8 +1149,8 @@
  },
  "images/foam.png": {
   "file": "images/foam.png.png",
-  "png_sha256": "3108e414ea5cd9276f7465b0df319bcac5c0204c1c7664fe63033b1618cb53cc",
-  "png_size": 67537,
+  "png_sha256": "805d0a301aba90e139cbe4eef202409d026a77575f6d3cc747a698af8ecf8097",
+  "png_size": 128530,
   "sha256": "2b997c492570d5e65ffacee2df85b0c1fe3cb66f29cce07b029eb0d6e6c1adb9",
   "size": [
    192,
@@ -1163,8 +1163,8 @@
  },
  "images/focus_circle.png": {
   "file": "images/focus_circle.png.png",
-  "png_sha256": "66febfc3574e677d13dd4b5d82923a155c01e540591ae5be3a6fa05b2cbbb372",
-  "png_size": 30433,
+  "png_sha256": "b240cf64cd7ab956f93918cd0ad5a6d32c35d432c7dd709b7eb210349b904387",
+  "png_size": 39629,
   "sha256": "f21462a9a2e4c381da40827573c0302af66bd987592e3fb483e165548719aabb",
   "size": [
    68,
@@ -1177,8 +1177,8 @@
  },
  "images/foodwork1.png": {
   "file": "images/foodwork1.png.png",
-  "png_sha256": "ae89b054ebe86f4e01ec580cb4e325866f6690b7de2268ec5cf952ac7d8bac99",
-  "png_size": 76969,
+  "png_sha256": "ad26b5c398d3d2f99b2dbc1dfcaeb282950ca948337768d8b6350f39665aa45a",
+  "png_size": 95568,
   "sha256": "55924a8d85e68846e0de7d003e8fdf6d52263f34fe7b795cef5d12d7cb6f8c36",
   "size": [
    120,
@@ -1191,8 +1191,8 @@
  },
  "images/footprints.png": {
   "file": "images/footprints.png.png",
-  "png_sha256": "8a403d5cd546decae31b1bbf326b215ac062b3cb4fc293f828cacfe25c0f2fe2",
-  "png_size": 11884,
+  "png_sha256": "70b2377de3cd530f9b93a4efdae752f1a1b74effc58f7332addbde6e77b187c4",
+  "png_size": 36927,
   "sha256": "89589e4bce879ed23607df960b46dec14e71aa08e4b8beb43897b1f182d96d88",
   "size": [
    150,
@@ -1205,8 +1205,8 @@
  },
  "images/fountainwater.png": {
   "file": "images/fountainwater.png.png",
-  "png_sha256": "719cc43850377cadf5c413a25cb0dfa96f259fa0ea2fd41c30c26e0479b22cc6",
-  "png_size": 108266,
+  "png_sha256": "f424c4c1d2e9b6e09172c8f20874eeebe594e65f9f959f23d5b734425ab74efd",
+  "png_size": 130731,
   "sha256": "a9262b82ef02d30af902150a795d325df6e4878d50cdabcbdcf2ee9ed15bb86c",
   "size": [
    100,
@@ -1219,8 +1219,8 @@
  },
  "images/fridgestates.png": {
   "file": "images/fridgestates.png.png",
-  "png_sha256": "d1f2daec990ee7790887dcf5513f0bab6ced1e3519c6bc53fb7609aff6f32b12",
-  "png_size": 411931,
+  "png_sha256": "633a1746b58f147bf4648b675a4bcfff9fc08ee8e355155c22fecc3aeb669419",
+  "png_size": 454192,
   "sha256": "32e0399d100133d121ce4b58bc5d205906ec90b89278451f7f8d920e15e6088e",
   "size": [
    117,
@@ -1233,8 +1233,8 @@
  },
  "images/gopherinhole.png": {
   "file": "images/gopherinhole.png.png",
-  "png_sha256": "ebd6ef16d1450e9983a810ec7a51b0536e22e0fac24da211e7f3066b3c83a408",
-  "png_size": 106915,
+  "png_sha256": "a241b555bf765e61c5c8cd9392a9d5bb111d2662df454d5e66418f4d03f48f2d",
+  "png_size": 107944,
   "sha256": "1ff09038c2309fb79de6e7510f01a77fd43a89f0e1ceb71407f0e5cfec9cb528",
   "size": [
    74,
@@ -1247,8 +1247,8 @@
  },
  "images/greendlgtilegrid.png": {
   "file": "images/greendlgtilegrid.png.png",
-  "png_sha256": "fcb498c7492d38e3105e4a4538cfe673a812d77a944caa40439b2a3e1cae973f",
-  "png_size": 92911,
+  "png_sha256": "85ccf0edacf8d47a2d2fe1f27fa392753e6cbc26c483718203586fe9da975378",
+  "png_size": 96022,
   "sha256": "028ed2ca0d1c13924c40c4df77fc62c78c3ebc8ef658bb895302ccc88bcac473",
   "size": [
    576,
@@ -1261,8 +1261,8 @@
  },
  "images/greenlight.png": {
   "file": "images/greenlight.png.png",
-  "png_sha256": "f59cd71d9c4d0da7051ab49640a90949279d26ec2def24e1f24e8b89f88a70a2",
-  "png_size": 199,
+  "png_sha256": "d17f16b32403276006097f44bb5d4a595a05233aba4af37c48ac7dad799d5501",
+  "png_size": 498,
   "sha256": "25b2dfc26d1323ba9cd5de18d977018c9ab973d6ae4228c4b7cf1d49c7b96127",
   "size": [
    6,
@@ -1275,8 +1275,8 @@
  },
  "images/hammock.png": {
   "file": "images/hammock.png.png",
-  "png_sha256": "44eef3c4b34f51ca60e4a44f2eb94e63974424543ff92ae2826e6e1ec0615e56",
-  "png_size": 228855,
+  "png_sha256": "7c226b88b99ebc09f8f6eb11491f60402cf2402c6214329ffa82a2ec2ed4d5a0",
+  "png_size": 281515,
   "sha256": "8d0c9f859c673f78e60148b25518db44aaa3eb9d8163f296286aed80107aef55",
   "size": [
    235,
@@ -1289,8 +1289,8 @@
  },
  "images/hand.png": {
   "file": "images/hand.png.png",
-  "png_sha256": "a0c61d1294a2809e948571c9c9a533f1c062ee8214c51f2c8283e50d7b2f4909",
-  "png_size": 14093,
+  "png_sha256": "0853c041649b0f940b7484dbfb6bc7bf3c8889f170c8a414cf68e01c71221d17",
+  "png_size": 19552,
   "sha256": "5a64429e2e208fc414ff74f7c4d7e3d8c31c373608887d67405525b78bf84f10",
   "size": [
    54,
@@ -1303,8 +1303,8 @@
  },
  "images/hand_open.png": {
   "file": "images/hand_open.png.png",
-  "png_sha256": "f243967e58da56d6895d04e0c5b3c8ded0144401b78edd366e6586e30ce11957",
-  "png_size": 14977,
+  "png_sha256": "ceb4cf17b47fd93cffbf2f4171aad87bb9e412a51177beccb9fc2b2fd3e1c9cc",
+  "png_size": 22015,
   "sha256": "d408dec181be7dccab7642bed61f46da69854f32a40a04d97182e8b51f9c9a0e",
   "size": [
    54,
@@ -1387,8 +1387,8 @@
  },
  "images/hill.png": {
   "file": "images/hill.png.png",
-  "png_sha256": "0806bf1ef8b670b3201f8d988993c9ce6f57fc2b098eb6e7d61c6348615ec40a",
-  "png_size": 7001822,
+  "png_sha256": "c8e5e28f0896f9e1623e1b7b9b7cc4fb69a8748de1f6d84b914466f71764d94d",
+  "png_size": 7003851,
   "sha256": "3c083880c6f745d234b192711d76776620ba8938d151ec30cc3aea34e919d6cc",
   "size": [
    800,
@@ -1401,8 +1401,8 @@
  },
  "images/holelg1.png": {
   "file": "images/holelg1.png.png",
-  "png_sha256": "2c018cb06e7685be966c7546622f26811df3a4c186658aee592308446cc96dda",
-  "png_size": 101625,
+  "png_sha256": "ee4cad43d11764f910c9d13d6ce836d73b896d1d422f53699873f38f6ad95847",
+  "png_size": 102654,
   "sha256": "919235903d02d3e51cd48bc2d66bfb19d595a10eacfda2698afbd39ba49068d3",
   "size": [
    74,
@@ -1415,8 +1415,8 @@
  },
  "images/holesm1.png": {
   "file": "images/holesm1.png.png",
-  "png_sha256": "726f96e0f17edb683888c664abc0c22767251eb70caa7de046c632458546e41d",
-  "png_size": 99695,
+  "png_sha256": "71f3f15c40742daa3de3db258fa3f198c91cf9e4d57a0883b0b0dec6a549ce6c",
+  "png_size": 99965,
   "sha256": "b2e34a1557ce33f1e43ac6b8a310d16a0011538427bdc6d25c163ce49632b6ae",
   "size": [
    74,
@@ -1429,8 +1429,8 @@
  },
  "images/home_grid.png": {
   "file": "images/home_grid.png.png",
-  "png_sha256": "02eff6e810fdc370e7029cf4a78fbc25d28c6527341e980e8756f94f0603e2a7",
-  "png_size": 718961,
+  "png_sha256": "941f7e7a803e0f4310435eebe88f570fa985e24fe3bc8f462e9a5b61583cb9db",
+  "png_size": 873985,
   "sha256": "ffb0bdd91995f161f84e66ad73b526de3085ffaad28cab2e9203dc8cbc592a31",
   "size": [
    400,
@@ -1443,8 +1443,8 @@
  },
  "images/house.png": {
   "file": "images/house.png.png",
-  "png_sha256": "72403938e609ed0f28da4bd1621dcc0cf0645a03088b52c919781f4e481385e9",
-  "png_size": 901498,
+  "png_sha256": "15c2449d690db76aee3de296b821ac3df77d6e5b76c2eb61175e95a36f58fea3",
+  "png_size": 1057445,
   "sha256": "e1b86f89aeb5a6b6b52718d7d743c966c21b0e6bb95d5b3d35db7d43c98e045f",
   "size": [
    800,
@@ -1457,8 +1457,8 @@
  },
  "images/hummingbirdstrip.png": {
   "file": "images/hummingbirdstrip.png.png",
-  "png_sha256": "cfaf8846cff5a2e9d5ea68b89a6d50a543ef60bd0ccaceeed267a4ad2c9b657c",
-  "png_size": 169358,
+  "png_sha256": "efdf6d47fc506ca14720e87c778c583a5973616ac71b195bb4f8a6e927a3160a",
+  "png_size": 265244,
   "sha256": "c9a439dd52d397c3d810fbe365f3bdeef37600c6f069cb239515cfac9b738176",
   "size": [
    200,
@@ -1471,8 +1471,8 @@
  },
  "images/hut_states.png": {
   "file": "images/hut_states.png.png",
-  "png_sha256": "cbcfd7d7613ab55e337ade9063b6bb2f022644e6931770b34185c8358d9503f7",
-  "png_size": 1265549,
+  "png_sha256": "723e3f6436190b7a0b74931a9557ae0dfe8c1470656f0abd68cd683b734898bd",
+  "png_size": 1418121,
   "sha256": "fa1b1ec21eaa77300104000476fbeb086f9e33d7dcdd18a8e3e84d2f4918f5d1",
   "size": [
    400,
@@ -1485,8 +1485,8 @@
  },
  "images/inventoryitems.png": {
   "file": "images/inventoryitems.png.png",
-  "png_sha256": "4d6bc6f8f1da38bfe5cd7401921a6dfc42e02fb94f82a494532f8e619cbaa796",
-  "png_size": 3154381,
+  "png_sha256": "83b3cfe6117ad01b2e182c201a8fb2383523454791060f50ab00d29b2c9af97d",
+  "png_size": 3806231,
   "sha256": "68691766a717413acd83b133c89fdc23955b04f22571a986dad40f43a8bc51e8",
   "size": [
    700,
@@ -1499,8 +1499,8 @@
  },
  "images/kitchengarbagefull.png": {
   "file": "images/kitchengarbagefull.png.png",
-  "png_sha256": "81a9bc7a372e0f117ea779c17a20cec940e68220a34e6b32c4add24190eab828",
-  "png_size": 25088,
+  "png_sha256": "068bb15efa5aedc4ceb638439c1a2f8c3f20d094d68ffd7efe295e29ac6cfa48",
+  "png_size": 33751,
   "sha256": "ea94d21005541ed9b604d7ba617a88d296e8b2758bd139ccab6a2dbaf45b8168",
   "size": [
    34,
@@ -1513,8 +1513,8 @@
  },
  "images/kitchenupgrade.png": {
   "file": "images/kitchenupgrade.png.png",
-  "png_sha256": "07d2d9728d9d37a7919b125614fd6f1b63a2c47431887b1c0c58eeb8363ba809",
-  "png_size": 7736622,
+  "png_sha256": "d7353dae6156bc2f671c3943590e24efffa7fd0240a9f3615c4ffca77f21de09",
+  "png_size": 7874174,
   "sha256": "1d65d96cb94ea69fad7032fdc4deba7e3059ec0a75928034d4b4b79431dab769",
   "size": [
    1166,
@@ -1527,8 +1527,8 @@
  },
  "images/ldwarialbold.png": {
   "file": "images/ldwarialbold.png.png",
-  "png_sha256": "119de5492d43a5c0fd72c89b1b854a2518561f165afe78f9af4fa9305a79bff0",
-  "png_size": 75833,
+  "png_sha256": "e3761ebcde56d4a906573ad2c29bcfbc8c587f09235e3fbd89b35d63db8dea1b",
+  "png_size": 141998,
   "sha256": "15cb0e070d016cc88dc115526517b28d9ca526cd890ed5f3cbf2c23c61737a3d",
   "size": [
    1940,
@@ -1541,8 +1541,8 @@
  },
  "images/ldwburweed27.png": {
   "file": "images/ldwburweed27.png.png",
-  "png_sha256": "77e6c6d5c6b535128d7255643cc41f9d7c96740c9e871ab330e5affc04dbb2a3",
-  "png_size": 136101,
+  "png_sha256": "ce6af29c75bb5c265ffb96ecd269e82069efb904d8cdb78a7f13d359d5941291",
+  "png_size": 276373,
   "sha256": "fe3c9378f89964b7ee2b7ee44f5cfc8479b188dedf3938896d79b8ad3b886498",
   "size": [
    2364,
@@ -1555,8 +1555,8 @@
  },
  "images/ldwlogo.png": {
   "file": "images/ldwlogo.png.png",
-  "png_sha256": "d2b2aec745f1adc15df376f419215d159f13c690ce21ac7396e5b0148c96f3ca",
-  "png_size": 121417,
+  "png_sha256": "cbf47b35637d9645c240814dfe0c212b8f8d33ba3890814071b33fa72beb65ce",
+  "png_size": 138022,
   "sha256": "4e16a9e35b2bc2a0358920348b77469f4039db76e3d4a1861cb88c11c568307a",
   "size": [
    168,
@@ -1569,8 +1569,8 @@
  },
  "images/lightbulb.png": {
   "file": "images/lightbulb.png.png",
-  "png_sha256": "3f5fa326341b7f5eb567f05834fc8758de9fc24164a977f7c7d0b98e397796a5",
-  "png_size": 4022,
+  "png_sha256": "1e7e7a0c81887f646cde70410382ce3fefa19382a56f7fc6dbc3e1e6fc14b51d",
+  "png_size": 5337,
   "sha256": "46886d70a3b2c9a2f96f8a252c7c90fd2d3f77bacaaaeece2e2a40904626a03b",
   "size": [
    16,
@@ -1583,8 +1583,8 @@
  },
  "images/lightsourcemask100.png": {
   "file": "images/lightsourcemask100.png.png",
-  "png_sha256": "7b89a4697523ede76cade6180461f99d9aea01d9319f4506b97360fcda0355e8",
-  "png_size": 11699,
+  "png_sha256": "3991e9f984007ad3864c72a8c235a6143749e7958c4e303b00e692cfd0320850",
+  "png_size": 18132,
   "sha256": "67a8a5f063e53ae85df385b280a9e2fa1b74e35a5a5aa129600624f809e5c6be",
   "size": [
    100,
@@ -1597,8 +1597,8 @@
  },
  "images/lightsourcemask150.png": {
   "file": "images/lightsourcemask150.png.png",
-  "png_sha256": "49aca3650c043659cd233e9698a8b64248a6bf5a7f0911544b551ad1519d64ee",
-  "png_size": 19125,
+  "png_sha256": "f5dfec44d3dbb1856d0cbd44c002e3a6963fb3d5a6a1f7e32cc64758ae5e2acb",
+  "png_size": 31848,
   "sha256": "8da2e033a1b0f537127260776d804a3efa9dd0d2c8477a3c543177803be22c8d",
   "size": [
    150,
@@ -1611,8 +1611,8 @@
  },
  "images/lightsourcemask250.png": {
   "file": "images/lightsourcemask250.png.png",
-  "png_sha256": "c3fe7f9ce27ed41d31b00f4289218d33167adb3a744c87ebf82d9fbc6eae735f",
-  "png_size": 35915,
+  "png_sha256": "aa5dc20c1c8b1b83602543ac31b54b4ce14f8eb93034a0e17fda5a14e908aa89",
+  "png_size": 64702,
   "sha256": "225bd40b8db496a2b4f7b6e1f90786ad10f16b0c1084fe68428e9e9ef7d01f61",
   "size": [
    250,
@@ -1625,8 +1625,8 @@
  },
  "images/lightsourcemask350.png": {
   "file": "images/lightsourcemask350.png.png",
-  "png_sha256": "90aaf7e707450b99b65be6b3f86df84475a0772b5eb4f758847ae476f08fc78c",
-  "png_size": 60604,
+  "png_sha256": "6299677615af5b77a9c5975c6239b9692c119adb656c7997e99fb8e730f91a06",
+  "png_size": 97605,
   "sha256": "f094cc95f2d14b531580ab91fda4c23e1395e4ddebb37cc0559eaffb55e8a916",
   "size": [
    350,
@@ -1639,8 +1639,8 @@
  },
  "images/lightsourcemask400.png": {
   "file": "images/lightsourcemask400.png.png",
-  "png_sha256": "fdd23c193cd6dcb372099e64edea8f7b6e856a50bde193611cf5836f551f410f",
-  "png_size": 73986,
+  "png_sha256": "dfd51e30747ddc273bdd44b7e127a1571b69b7054e04eb5b27542b5a1ec591fc",
+  "png_size": 116923,
   "sha256": "0b68ae6295988d900c44110899b513b51c2b57ec9457b9ef5fab17f4def721ce",
   "size": [
    400,
@@ -1653,8 +1653,8 @@
  },
  "images/lightsourcemask450.png": {
   "file": "images/lightsourcemask450.png.png",
-  "png_sha256": "65688e555c9bf407f52b9543d639b113b83a25303f25326826be9f5fb54af34d",
-  "png_size": 74118,
+  "png_sha256": "7a8d6ec2565fad70cb65fbd7feeeddccecc422f768db54a203dc9e9b3e711e53",
+  "png_size": 126132,
   "sha256": "477167b09a9e98881b551da4e769d4731c880a1bc25faa2312131caaab31e5db",
   "size": [
    450,
@@ -1667,8 +1667,8 @@
  },
  "images/lightsourcemask500.png": {
   "file": "images/lightsourcemask500.png.png",
-  "png_sha256": "fae7fa4551a57edfc3304149011bd28cb64b443c8ea883b50d83e5caa6d0c78c",
-  "png_size": 96150,
+  "png_sha256": "47c5392552370a0de92d8eec20d888bdb0bd40aee863a6f7ff387fe5332bde87",
+  "png_size": 160550,
   "sha256": "6a3535923e5798db6453cf08ef313217895c065d22d003f51b1ec6eadbe85069",
   "size": [
    500,
@@ -1723,8 +1723,8 @@
  },
  "images/logo1.png": {
   "file": "images/logo1.png.png",
-  "png_sha256": "36066fbeca1141fc71ebf6bcf41c97e18d8c3f4b1eac5dbd0970cc47b55746f0",
-  "png_size": 665062,
+  "png_sha256": "cd26967e63f462132c3b06c58b864c1170d058a5acc6a408250952b56befe10f",
+  "png_size": 685971,
   "sha256": "28dee3d8e83d7205295a20c94d1be24343b1698bc67cd4e5e90ab4ef291254fc",
   "size": [
    329,
@@ -1737,8 +1737,8 @@
  },
  "images/main_bg.png": {
   "file": "images/main_bg.png.png",
-  "png_sha256": "96f136654f2abaae590801985a85d4ae41c01758f9472cc302a5c1f0ab528adc",
-  "png_size": 666931,
+  "png_sha256": "776b621e933c12220644fec9f352a9293b368cb6c2d20561d55fa885abd2949c",
+  "png_size": 693970,
   "sha256": "e16c6d309a8ae56133dc115a94c98d33cdfb4e2f58aac30af1bd432d3c36a700",
   "size": [
    800,
@@ -1751,8 +1751,8 @@
  },
  "images/main_no-comm.png": {
   "file": "images/main_no-comm.png.png",
-  "png_sha256": "8e2dbc01753c05983c99e04ca199c08732e3836a52b222e649216755189995d1",
-  "png_size": 77285,
+  "png_sha256": "929b9a830beb0275f777c6dc3aad1e55e524488a0712aeef42d42623c537fc8d",
+  "png_size": 82037,
   "sha256": "b84d9382e0eb29d5b981320f32261bdc809f704176c35a5cfa128fd3b6601350",
   "size": [
    800,
@@ -1765,8 +1765,8 @@
  },
  "images/male_heads00.png": {
   "file": "images/male_heads00.png.png",
-  "png_sha256": "491ce39189ea55ab1dca35d070a2ac20c116ce418f694378f8569b883b99c759",
-  "png_size": 9728832,
+  "png_sha256": "e8a03da8f6ecfef25addcd3e99f36bcbe4250c8ec5e4b7e06d56a1d48c139f13",
+  "png_size": 11804899,
   "sha256": "34cfc49b5b2cff468a0e23ccb1ef9bae344de1c0d80da0ed7edec6553d94f9a5",
   "size": [
    672,
@@ -1779,8 +1779,8 @@
  },
  "images/male_heads10.png": {
   "file": "images/male_heads10.png.png",
-  "png_sha256": "ec0836db6884a9fb0edc946806f4f258a38738f35ff4b36ddec33584afe1e74c",
-  "png_size": 10906612,
+  "png_sha256": "fedff1c84e4ec9df836c38a6df38e0641d6b495d90dd652cbbbedf1fcb0a9f7e",
+  "png_size": 13117408,
   "sha256": "93e67f3625141515ba536eab3acc248f9b47d94f8563e557afa9f7b3247a0f4e",
   "size": [
    672,
@@ -1793,8 +1793,8 @@
  },
  "images/map_fog.png": {
   "file": "images/map_fog.png.png",
-  "png_sha256": "97b6e7657211919f580a0ebee2f3520a770229e8b296fa544a5d9bb8fcfd6dbf",
-  "png_size": 146516,
+  "png_sha256": "cbf93bc4087cc4da12752ca25dbc2dec1aaddd3f379b7c02bb8a5298962709cd",
+  "png_size": 199190,
   "sha256": "0a52500b609e1b95c5e80b0ed4e0365aa59b2709dc29b61ba6d62551bbd3ba62",
   "size": [
    300,
@@ -2031,8 +2031,8 @@
  },
  "images/meal.png": {
   "file": "images/meal.png.png",
-  "png_sha256": "6e2a4f2a907ff4757222678a6a86d0d8dd64b1b42abe0e67f8860492a9bd8ee1",
-  "png_size": 107314,
+  "png_sha256": "8cc5e7420d76b2ee0c7d4202001619a70405a9f13a83f5c1a78e24e4ec7d2ded",
+  "png_size": 139394,
   "sha256": "66220fef2b65a84b14322f2f149765ce74d9eb0e12a42e9cf5d3f2f93a6395a2",
   "size": [
    200,
@@ -2045,8 +2045,8 @@
  },
  "images/officeupgrade.png": {
   "file": "images/officeupgrade.png.png",
-  "png_sha256": "2b29538836e5499b608ee5820e38369280cc962bb7fa6a474b56091d8a09a01b",
-  "png_size": 1468611,
+  "png_sha256": "81af08556a380ff7e0bcc2348527df3ae36da668850deb8f8fc84577e72dea65",
+  "png_size": 1643019,
   "sha256": "14d62ee83313391e8afb778cffbd004fdc63c3373727bbde93b0f6b2fbe8567c",
   "size": [
    750,
@@ -2073,8 +2073,8 @@
  },
  "images/orangedlgtilegrid.png": {
   "file": "images/orangedlgtilegrid.png.png",
-  "png_sha256": "fcb498c7492d38e3105e4a4538cfe673a812d77a944caa40439b2a3e1cae973f",
-  "png_size": 92911,
+  "png_sha256": "85ccf0edacf8d47a2d2fe1f27fa392753e6cbc26c483718203586fe9da975378",
+  "png_size": 96022,
   "sha256": "028ed2ca0d1c13924c40c4df77fc62c78c3ebc8ef658bb895302ccc88bcac473",
   "size": [
    576,
@@ -2087,8 +2087,8 @@
  },
  "images/outsidechair.png": {
   "file": "images/outsidechair.png.png",
-  "png_sha256": "9f0274d135685ce50e9a0f95c41393508a9239faf3d45b9a4989510e74df276f",
-  "png_size": 134923,
+  "png_sha256": "b185f8334920569195c74f6e8ea364cedfc2ffffd4a85fe4e6a28922ad94d3f3",
+  "png_size": 168398,
   "sha256": "46b231a6f81c6a49162d3ec9473659e5c4b62db11b7587e17f8ce8caaefc9ffd",
   "size": [
    158,
@@ -2101,8 +2101,8 @@
  },
  "images/paintings.png": {
   "file": "images/paintings.png.png",
-  "png_sha256": "93a3cf3e946594ffe6d070fb11c59b816751f781d0119942262912d4eb2fb9df",
-  "png_size": 102292,
+  "png_sha256": "2a9120d18f6320cffd445c1abdf934a50d408623f431d268a729c7fcef8e0f07",
+  "png_size": 123332,
   "sha256": "cb963a6330c0223838afdd912dc909cc8d6c9c2298343a2413030ad2872bd6d2",
   "size": [
    150,
@@ -2115,8 +2115,8 @@
  },
  "images/patioset.png": {
   "file": "images/patioset.png.png",
-  "png_sha256": "6c75b886fdf53da5fe349e2d4ba59113711c6a05cae7f9dc43590cc6afd0079b",
-  "png_size": 2737778,
+  "png_sha256": "387b315e802357ec9a55698b88c1fc11bfd1ad2de92c4c0886028ca8f8cdb37b",
+  "png_size": 2868629,
   "sha256": "48f95d5de4c18fe28902136e2d187bf0329e471b39215a6d890d7f945558ca11",
   "size": [
    539,
@@ -2129,8 +2129,8 @@
  },
  "images/peep_shadow1.png": {
   "file": "images/peep_shadow1.png.png",
-  "png_sha256": "4140bb7b5445a2410295cbf619620c946263ee3989b8a21e6764c8dcb002d132",
-  "png_size": 1951,
+  "png_sha256": "f1cd1fb09ed9327edb28f14fbdf0f17eb3ffd78138c05d4968546259d426b3fe",
+  "png_size": 6989,
   "sha256": "84326ed82d691e90506c42f122d1ad52bb19a9c6d506e33b582d3c408d4eda7a",
   "size": [
    68,
@@ -2143,8 +2143,8 @@
  },
  "images/pet_grid.png": {
   "file": "images/pet_grid.png.png",
-  "png_sha256": "4383d35961d9334e5cb0ba8fe0270da31ed60189a08dd55db3576e80e96a8011",
-  "png_size": 993200,
+  "png_sha256": "e6402e041f0f18ac0b92ece38a2cb5c80bc7265869ba2f086d372e7809821039",
+  "png_size": 1375021,
   "sha256": "31ed0e625ab8f6b20ffc87413dcee51c42ffde2c1060f3640c24176139a9cde9",
   "size": [
    1440,
@@ -2157,8 +2157,8 @@
  },
  "images/petalstrip.png": {
   "file": "images/petalstrip.png.png",
-  "png_sha256": "43e238447b11a723a13c056ece92132effcabd1d19648754da54a475cdcf6f0d",
-  "png_size": 48889,
+  "png_sha256": "9f38bf8df8c435c7412923bc4517841a76d9a842b6442a7ba05839677fbe0ecc",
+  "png_size": 88214,
   "sha256": "9b080b88ef463cbec05261a7bf31d1a55f17e7550194f1472a88951f1ac73717",
   "size": [
    600,
@@ -2171,8 +2171,8 @@
  },
  "images/pinball.png": {
   "file": "images/pinball.png.png",
-  "png_sha256": "d71c180f77fa8b352457b212ead9e7aba3b6ed63a520c4cfa3de1b7bfdce7ee8",
-  "png_size": 102426,
+  "png_sha256": "0d7767835f2393d949dd97bd26c5830ea7985ed78e42c6e9e4e6573fc45f9d16",
+  "png_size": 119705,
   "sha256": "1a6c944d44380d2a0d5a432096a30bee7fe92d1bfa9e7f66255912e528cc1a14",
   "size": [
    80,
@@ -2185,8 +2185,8 @@
  },
  "images/pool.png": {
   "file": "images/pool.png.png",
-  "png_sha256": "e609fe9696f4dc8b45f79d991c68e31a88c95ca57cfa27ac7cd4bf7f15e8e352",
-  "png_size": 1041151,
+  "png_sha256": "1c36a77c55e7d2422043c8a7b94930245c74f7de312436a1f362ca7cbf5decf1",
+  "png_size": 1094450,
   "sha256": "352ac08b912ac12ff79e30145405015e4156adff59e0f7821e12226a6e4d4791",
   "size": [
    328,
@@ -2213,8 +2213,8 @@
  },
  "images/puddles.png": {
   "file": "images/puddles.png.png",
-  "png_sha256": "60d1285448aeb260c66c8d2768cffe0cd4e0f1b370797b3e11a6c3c6eef7536e",
-  "png_size": 65309,
+  "png_sha256": "487a3e3cc5cd3def23b0cd1a8f3060bbbbd51e8a61dd2777a8ea347bc8299009",
+  "png_size": 81217,
   "sha256": "11099cd63a8d46818ac9e432a4b6878601c77562d55fc1e1cc8b836dfa7ef8e2",
   "size": [
    176,
@@ -2227,8 +2227,8 @@
  },
  "images/radio.png": {
   "file": "images/radio.png.png",
-  "png_sha256": "244cdff3c1861f49ee43a3f8f97e3fad4ce085ef2e94c962fdc675bd68f132e5",
-  "png_size": 17215,
+  "png_sha256": "8655e9663313dcc14fa2f2c5a8e9b6eeb036916157460f4a48704d72ec51c0a7",
+  "png_size": 21110,
   "sha256": "ccd286df0ce8ba3bd1e5ef149d73dfded9e5830e12b7f2be6e742454d0ae12ad",
   "size": [
    40,
@@ -2283,8 +2283,8 @@
  },
  "images/rainbow.png": {
   "file": "images/rainbow.png.png",
-  "png_sha256": "c41a82ae64ed2efe7b9eacef0e8aca8725b1a200fa4c34a32331490ebc3ad525",
-  "png_size": 81210,
+  "png_sha256": "4d2833bd07265b64684c6c19816dbaa4ad3630a7f69fa0968bf18d5ca5fdd725",
+  "png_size": 164571,
   "sha256": "e9cecb06d8a584f5e2408253256895189b160938f2dcaab7ca2f1372e9fc01e9",
   "size": [
    500,
@@ -2297,8 +2297,8 @@
  },
  "images/raindrops.png": {
   "file": "images/raindrops.png.png",
-  "png_sha256": "d4e01cfd810e3412c2c4de8f18b5335df78414bdb0a20ffcf9f6c8e71554101c",
-  "png_size": 2672,
+  "png_sha256": "9e4885dd58615ee9e126015d9fc4d7340af75bb112a5cfec56ed6202d4850b1d",
+  "png_size": 6854,
   "sha256": "cbae183484a7d941e66d971705c831cbb6449b5ab382c9a9d869a5bcf77dfa3e",
   "size": [
    66,
@@ -2311,8 +2311,8 @@
  },
  "images/redlight.png": {
   "file": "images/redlight.png.png",
-  "png_sha256": "2daa4d44aa20d6a05f469c484945566a342b58eaf7bb73f65b7ae4aceb9cf0d5",
-  "png_size": 286,
+  "png_sha256": "2e794e3d7d97e95c69b0358ca7e4272439186782dd1388ebce8e636bbe9628e2",
+  "png_size": 586,
   "sha256": "8b0ef809b7d902f60af2b17fd3c659162cea92c58ff3d77cceb62f9fdbbcab83",
   "size": [
    6,
@@ -2325,8 +2325,8 @@
  },
  "images/reeffish1.png": {
   "file": "images/reeffish1.png.png",
-  "png_sha256": "58fe8e0a6a5f289de009298c3ffafb8fca7952a8b8c50ded4ef62ab82633448c",
-  "png_size": 42180,
+  "png_sha256": "65ad5eacf4e4d443c4834d1440034c59cfcdbec447ade651756403f76f8a9a71",
+  "png_size": 101140,
   "sha256": "82f5294ad5b0aac1c3f34ab340e0e68d7bf5dd7ccfeaff8f3aad53b6f0d06fed",
   "size": [
    188,
@@ -2339,8 +2339,8 @@
  },
  "images/reeffish2.png": {
   "file": "images/reeffish2.png.png",
-  "png_sha256": "ff488c9259605632217453160c1417cf0cb44958baa6df3ce02cca3bcbd2f82f",
-  "png_size": 179482,
+  "png_sha256": "def0432e4a774ada4a7fa568f81ec2c4be50e40cfbe4acadb6e976af1203ca89",
+  "png_size": 409087,
   "sha256": "9bab347108ff062766df6471be5eef7e00f10041f91f4d04e91ffc8a1a5c436b",
   "size": [
    375,
@@ -2353,8 +2353,8 @@
  },
  "images/reeffish3.png": {
   "file": "images/reeffish3.png.png",
-  "png_sha256": "cbafcfa4fe2054503678a6acdfe05e1b293aa5d4cff8b8d215ca3e9f478f1e9e",
-  "png_size": 315081,
+  "png_sha256": "66737ddcad671f1a4908475b7d8d36d0b2b4fb07f938068fa448fcce43c8cd74",
+  "png_size": 615382,
   "sha256": "1ae038014d090957f6690f606a9ab6566a564954e5d248f0a979893dc3c710da",
   "size": [
    375,
@@ -2367,8 +2367,8 @@
  },
  "images/remote.png": {
   "file": "images/remote.png.png",
-  "png_sha256": "8f193814853a192d8b53d77713d035233fb5864e402e2430a1669fba8a622b8d",
-  "png_size": 9184,
+  "png_sha256": "cd89f53134662e15a35cb91d57e53fee10fcd416e7ee00027603bc7a487b1e19",
+  "png_size": 11263,
   "sha256": "74021c06f3d0485297b5f64c3fc359adf182d7fd51a2e428d2361793931e9444",
   "size": [
    22,
@@ -2381,8 +2381,8 @@
  },
  "images/ripple.png": {
   "file": "images/ripple.png.png",
-  "png_sha256": "6cbddbcf229a406ae34d54f606cd3d5eaab4d49b931f8310fcf2a2f2a9121dc0",
-  "png_size": 79958,
+  "png_sha256": "73ec0e088f8497ac59ada499eb56883ddeb689826fb4794a00f64d538a14d49a",
+  "png_size": 121113,
   "sha256": "7b9f540ab2935b5fb2d5200d6a8ec41d352f6490f7f3ff63fae98e782e224c99",
   "size": [
    260,
@@ -2395,8 +2395,8 @@
  },
  "images/rosepetalsonbed.png": {
   "file": "images/rosepetalsonbed.png.png",
-  "png_sha256": "b86d938bd31aceb40c8f45f3de524c10e753a8f6ba91d9ffb4f602ebf42610b5",
-  "png_size": 22913,
+  "png_sha256": "d2c44777cb776375e13c2588f34a6919f6a54ab00e1e597bb7b13c41d8e24df6",
+  "png_size": 40702,
   "sha256": "441dfe9d8132d291fba980f2c7420ed809dec1dc9544969fab9f98435c14ca4e",
   "size": [
    172,
@@ -2409,8 +2409,8 @@
  },
  "images/salad_anim.png": {
   "file": "images/salad_anim.png.png",
-  "png_sha256": "d35a09f3ab0ee1f7d2dd33836d70681abf6b496f5fb89f58d5f917481d48220d",
-  "png_size": 51131,
+  "png_sha256": "e26b8aba80f1e288ee7651ff85d21ab0369082ee1850da4f55a552fbbad60a0a",
+  "png_size": 129086,
   "sha256": "1bf31b61561d234557133fc9324b250d002ca4db53294fc425a5bf6f4819d38c",
   "size": [
    1000,
@@ -2423,8 +2423,8 @@
  },
  "images/sawdust_anim.png": {
   "file": "images/sawdust_anim.png.png",
-  "png_sha256": "4e75559ccce12cd3a4594e4ca0f6873d2701d7efcf0ef7cc9f78a9eb6ad2165a",
-  "png_size": 96867,
+  "png_sha256": "f2659b27df22541c609c22aaff4e0c586150bb03a6732002f2db13fdeb6b8957",
+  "png_size": 671222,
   "sha256": "9a0a1b270ac4cf13cf2a03ee6439a93b99da464f6935d6d711a80567a1122c74",
   "size": [
    1000,
@@ -2437,8 +2437,8 @@
  },
  "images/segoeui20.png": {
   "file": "images/segoeui20.png.png",
-  "png_sha256": "5b7822a1cdaad39ff1290ef45582090ebef52e8c70f6c893e291df422a11aead",
-  "png_size": 75054,
+  "png_sha256": "a50bc7fe3995625e8a3c50e8cbb1ab0fd7915c3b74745aade274683438a28a1d",
+  "png_size": 133686,
   "sha256": "733c3cb9af4be1712882331a58682abd6eca507c65bd7f4cba0d24ac7b6c5ba7",
   "size": [
    1919,
@@ -2451,8 +2451,8 @@
  },
  "images/segoeui27.png": {
   "file": "images/segoeui27.png.png",
-  "png_sha256": "b8951c5713d5f24151652bd880ce0432884292e21914a8e18ede88e8479ae825",
-  "png_size": 100133,
+  "png_sha256": "2453f7776e931924d47ff207a9cf6620327c8157d745a35a21f66e9c189c6af4",
+  "png_size": 199277,
   "sha256": "b58318597bfe81a37aa0f54e0831ca6d565ae7f3101c0237ddd8fd4fc596ed1f",
   "size": [
    2519,
@@ -2465,8 +2465,8 @@
  },
  "images/segoeui33.png": {
   "file": "images/segoeui33.png.png",
-  "png_sha256": "9a3be6dbf71ec04edca6feb60bdb32ba60fcf4ae77ba07cece8477d26d9467be",
-  "png_size": 128160,
+  "png_sha256": "9e75035c366375a5b22023de87f7f77c542e8d80461a81f8feaca84f26b7080a",
+  "png_size": 265416,
   "sha256": "b4c2cb00a77ac345fe57dfca0b8a4b3bb57f4f2515e2b744127d5ab12bfd0250",
   "size": [
    3126,
@@ -2479,8 +2479,8 @@
  },
  "images/segoeui33x512.png": {
   "file": "images/segoeui33x512.png.png",
-  "png_sha256": "ce3731ca1da469678aee0f51bb32d83e9ac476b10f3018f284415ac812b37d41",
-  "png_size": 152524,
+  "png_sha256": "65c0d95eaf3e801e58775cabfef634bfba4d462d9e0a826e768e73da33289ca4",
+  "png_size": 335004,
   "sha256": "3936f53d8fcc7c73861aa492cfda989e83908e55198ad85291c92304ef94e6ef",
   "size": [
    512,
@@ -2493,8 +2493,8 @@
  },
  "images/segoeuibold17.png": {
   "file": "images/segoeuibold17.png.png",
-  "png_sha256": "809c836e71124112738575fb84e3eddb43a28b3f778983d4a8d0394d1528f947",
-  "png_size": 56369,
+  "png_sha256": "a31eeda39143bc675e726e1f12e842831d0b6360dcd2a816c4a9a2fd270be56b",
+  "png_size": 110790,
   "sha256": "a3c8a219573c6d70f6e2e69b381f8bd2f7098274fc8ff9ef0650756727fd257b",
   "size": [
    1623,
@@ -2507,8 +2507,8 @@
  },
  "images/segoeuibold17x512.png": {
   "file": "images/segoeuibold17x512.png.png",
-  "png_sha256": "447e42092e6e0f8c4377e514e6ee4bbf9330748c62176f4d5230b5551688e57e",
-  "png_size": 65290,
+  "png_sha256": "6f0f2a2ffe9cb6f276edeaf86f299264a18e097221562c70bf8e112cb014e794",
+  "png_size": 134204,
   "sha256": "7fbdacb66b80d9b6df2f6a9e6cbc9559fdbf0459ed0d38aaccb0ee8f822cc9d6",
   "size": [
    512,
@@ -2521,8 +2521,8 @@
  },
  "images/segoeuibold18.png": {
   "file": "images/segoeuibold18.png.png",
-  "png_sha256": "75181f06db51faf0a582c8bfbb268d4168727f9a67e3fb86667d758f2aea127a",
-  "png_size": 59291,
+  "png_sha256": "3cb54aff8b6c6f38e265b69fb0fea9f95ddf0400fec7e063ca64bbb04c4815b1",
+  "png_size": 118575,
   "sha256": "abd61bd6cf6deaa238b1aaa509fe0eeb0aa1ff1a798dcc9703bcf2d905bef517",
   "size": [
    1729,
@@ -2535,8 +2535,8 @@
  },
  "images/segoeuibold18x512.png": {
   "file": "images/segoeuibold18x512.png.png",
-  "png_sha256": "0f0fd946803a7bbea25c33ee2e486e6a2af6c718f9ec9471f6cf8917cc1de9d2",
-  "png_size": 68176,
+  "png_sha256": "5ead489f7f7ae02a6904a8113ef963687df9e2d48735790d58a25fef8a7b83b2",
+  "png_size": 143586,
   "sha256": "be2f0c8740fa58be53b629332604586e06d13e193eb792b5825de35c64e70e7b",
   "size": [
    512,
@@ -2549,8 +2549,8 @@
  },
  "images/segoeuibold21.png": {
   "file": "images/segoeuibold21.png.png",
-  "png_sha256": "5861f4e5ceab3602390324523985c46ef11fef8b236c2c85003d858619c8df85",
-  "png_size": 73531,
+  "png_sha256": "4f32f9ec317e498bfbd6a9580b0172d9682b4840308995d14c9dac240ca131b7",
+  "png_size": 151130,
   "sha256": "dcfe315a8a4247add8412136fbc6e4c14fbc0ed79826863344fdb8d8037b85d8",
   "size": [
    2040,
@@ -2563,8 +2563,8 @@
  },
  "images/segoeuibold24.png": {
   "file": "images/segoeuibold24.png.png",
-  "png_sha256": "d226ca33bc5426e94990edbaeb85efcaf4dc4d901907dbc286af7bbe14d59500",
-  "png_size": 83228,
+  "png_sha256": "572cc68f2842a49d2fe91b88a6fa046b1359adf30582c872018f66b53f779966",
+  "png_size": 173516,
   "sha256": "085fa166251c61caa7c2220ec5119f64fb83e8beed62ce83696ad16740120c39",
   "size": [
    2262,
@@ -2577,8 +2577,8 @@
  },
  "images/segoeuibold24x512.png": {
   "file": "images/segoeuibold24x512.png.png",
-  "png_sha256": "de0e707054776a9e54174aa05bb0e71c2a3b89ce4d3b0ae8b272a62c2e894022",
-  "png_size": 96926,
+  "png_sha256": "04cfa5f2ac4454b49d78b6bf1f4cc0004e5236bb16b7ddd1e1a91d862801f3e2",
+  "png_size": 214576,
   "sha256": "2660fbcc811ad8f02870e59c8f4880eeedf1fcc39ed201ed4ef64cff482edbc9",
   "size": [
    512,
@@ -2591,8 +2591,8 @@
  },
  "images/segoeuibold27.png": {
   "file": "images/segoeuibold27.png.png",
-  "png_sha256": "41a7cc01e2e5463dc99cce2b7e7d7179fe38401dfe7d8c8f0313ced73328cf6e",
-  "png_size": 96527,
+  "png_sha256": "c5d3eb65169518db2bb14330989f1a56f92f134c7b512dffc925c06ede0a8350",
+  "png_size": 205018,
   "sha256": "972770f923983ec00aadfd224b143a1bd8e6a901840aed70e2036527b207bb6b",
   "size": [
    2605,
@@ -2605,8 +2605,8 @@
  },
  "images/segoeuibold33.png": {
   "file": "images/segoeuibold33.png.png",
-  "png_sha256": "02a625111c4518b89bd505689ec7e58204ff0add285bb6176019204d56f5e97d",
-  "png_size": 123245,
+  "png_sha256": "74518d38321397476cce704c19e8f7f162ddc13cb62e3a2de499646d0180ff34",
+  "png_size": 262269,
   "sha256": "97bbb150d3825320a6a8c9335510d0d87cae08caeaac8dcb921aa538847ef551",
   "size": [
    3140,
@@ -2619,8 +2619,8 @@
  },
  "images/sfcartoonisthandbold21.png": {
   "file": "images/sfcartoonisthandbold21.png.png",
-  "png_sha256": "1e8bb71a982554d97bce2d6f694ec4c5bbd5f8a368773733f21f6b3c366feaaa",
-  "png_size": 79446,
+  "png_sha256": "211b326ba9173cc156c355d2325f70fbeaa56191ccda17d43387231495928273",
+  "png_size": 167627,
   "sha256": "c9132f50605fa591d974134c83fb4c69aabf625558e654dc084df06a04e90ce6",
   "size": [
    1793,
@@ -2633,8 +2633,8 @@
  },
  "images/sfcartoonisthandbold28.png": {
   "file": "images/sfcartoonisthandbold28.png.png",
-  "png_sha256": "e0a6e79c54e3e289fd2ecbe0ff8cc466ae344a53fe9a48ca60a746463de4eb19",
-  "png_size": 113782,
+  "png_sha256": "c51d25be14b1c62815a36645d5ce7108572dfdfed60a402bcb4efe9bd8c58776",
+  "png_size": 241978,
   "sha256": "372fccb0f12f64604748c0eea02d22fd39daa70991a1c0574ecf8ea9ba80a057",
   "size": [
    2574,
@@ -2661,8 +2661,8 @@
  },
  "images/sharp_sparkle.png": {
   "file": "images/sharp_sparkle.png.png",
-  "png_sha256": "f0cfbf5892d883ce15da02be22b7a7cff6a5e7cae1b7f5c4f58c8a0610db994a",
-  "png_size": 13611,
+  "png_sha256": "b6773bfa37834d4d61cf3b5d5d5554c2e5254f7adfe5f173c3730b0f3c72f12e",
+  "png_size": 34042,
   "sha256": "e76d40306c90413def1b7f7c5190898714b0fb1edd4d7cd4e329cc60c0dddd9c",
   "size": [
    200,
@@ -2675,8 +2675,8 @@
  },
  "images/sheddoor.png": {
   "file": "images/sheddoor.png.png",
-  "png_sha256": "72bc77a2c0d55e1d4770fa8607cb482d309b7c0bc2f14105daceb89eed40d44a",
-  "png_size": 86104,
+  "png_sha256": "bf58544c309ad7c83917852cd2053c18d2314daf65e061a471f4b4a64f3bb98e",
+  "png_size": 98678,
   "sha256": "6e8647e4809d19dd5d6cb97eccf230044a55c3b7a4c5c868f3b71f10f2769c8f",
   "size": [
    102,
@@ -2689,8 +2689,8 @@
  },
  "images/shower_anim.png": {
   "file": "images/shower_anim.png.png",
-  "png_sha256": "7cbd8eabdb667d1ae156bbfd0e98c7ad1066d9fc90033be843cf6b27486a8071",
-  "png_size": 24623,
+  "png_sha256": "c5134894986a8759cc23b9eaa3f2ef3ad20b4ade5758194af19b3a186157b9b7",
+  "png_size": 174157,
   "sha256": "6ad81e67fb5972a5a1e221212752e37ed702104041d3675154912e3873f11451",
   "size": [
    1000,
@@ -2717,8 +2717,8 @@
  },
  "images/sliderhandle.png": {
   "file": "images/sliderhandle.png.png",
-  "png_sha256": "867d4015ecf9ad55e0e41d4925a1ca1856e86b718f4fa98efb3d411cc7617826",
-  "png_size": 15615,
+  "png_sha256": "1683b4ec153bef72511ffe4f33f024a36932a8a9e8bf524158249f8ffc1589b5",
+  "png_size": 17500,
   "sha256": "869b3994e429d4c12a50af128fff1ab43bedd57f36348a812a540f46b203dc5f",
   "size": [
    32,
@@ -2731,8 +2731,8 @@
  },
  "images/smokestriplight.png": {
   "file": "images/smokestriplight.png.png",
-  "png_sha256": "91a6428c0e7bf7e29ee60a227ab981f403cc3032b8c90dc731dc0c09ff0daeba",
-  "png_size": 372804,
+  "png_sha256": "93559acddbb89fe548b61526d758989fb7fac1b639b1c87fcd94b3f37f0bd81b",
+  "png_size": 948005,
   "sha256": "2935966197191898c59d890fbc5e35090f4145e71edad45baddd8bf198a7556e",
   "size": [
    1440,
@@ -2745,8 +2745,8 @@
  },
  "images/sparklestrip.png": {
   "file": "images/sparklestrip.png.png",
-  "png_sha256": "a58d39d6c46c5727fc019d9aed5a99f93179233b2c934e623aee46325571b14f",
-  "png_size": 9300,
+  "png_sha256": "fddec2868a020732fff6df7ff4ada9f443ba5a54fe94d15e257421ee6d565c26",
+  "png_size": 28970,
   "sha256": "3a88f53a73efdb26bea109799489381faed91d24a4c212116f49063d80cd4140",
   "size": [
    250,
@@ -2759,8 +2759,8 @@
  },
  "images/sparklestrip2.png": {
   "file": "images/sparklestrip2.png.png",
-  "png_sha256": "ca0ee5be359e3cd5745c76851ff71e15a6d16e4b62cce7c4b11a1499eb4b19f8",
-  "png_size": 2693,
+  "png_sha256": "a99629797f3eb2a50a5665bd3119f1a3e5e511c883f07f257c9025f7fc1df584",
+  "png_size": 9769,
   "sha256": "1742652d8b99f7f57adea03c31b99abd62fa1f357a05bcd93e88ea350e3e42c6",
   "size": [
    120,
@@ -2787,8 +2787,8 @@
  },
  "images/spray.png": {
   "file": "images/spray.png.png",
-  "png_sha256": "311e2222d224e55df5a68f798f3f0beddb26ccb51f8eca33d94a92740ebf3007",
-  "png_size": 249057,
+  "png_sha256": "4a0b2eeeb2bd2c7089ba24e05f001a7f73d26602f53b3011672e4b98e3a0ad14",
+  "png_size": 374920,
   "sha256": "d1ce0c7c3523bea761309b05e8cbb69b4b84b18450610a75e0f82effb70e395a",
   "size": [
    1200,
@@ -2801,8 +2801,8 @@
  },
  "images/spray_grid_red.png": {
   "file": "images/spray_grid_red.png.png",
-  "png_sha256": "bac3d864be9f40ceb189a642c3336dcade01b89842b22fd8598e6b75cf115af2",
-  "png_size": 144630,
+  "png_sha256": "9479d3c6c2fb107b395704f04ccb5734316456e9a996b9c87733d6b82bfa84be",
+  "png_size": 315708,
   "sha256": "50b06ec4d991877026ac76143d45411f503dbc4dd28e566c33fc6541cabcca52",
   "size": [
    649,
@@ -2843,8 +2843,8 @@
  },
  "images/steam_anim.png": {
   "file": "images/steam_anim.png.png",
-  "png_sha256": "c3bb7b8b92326903ae39487aec9cafe82f71ca3a305660ad1b4d1d186c4a25a9",
-  "png_size": 124567,
+  "png_sha256": "7f8ce6745b8e09b60d56306f02c331b2b3a544a3bcd5a64c60bbbace800456d4",
+  "png_size": 553854,
   "sha256": "dee47e1608d6fe3826d5bc55d3be695ef4f8fb0479d07c04b4efe5ff9d6de307",
   "size": [
    1000,
@@ -2871,8 +2871,8 @@
  },
  "images/store_groceries.png": {
   "file": "images/store_groceries.png.png",
-  "png_sha256": "9ffeb763e7cac73df3da72d50db90979f27f922d05ac62c651de13e124e47b9c",
-  "png_size": 331960,
+  "png_sha256": "18c678ab1f997ce37a094feff107265d5689ba357bab947acd9f54d9915ce987",
+  "png_size": 383760,
   "sha256": "f69477f8c8668bda7fa5ff0c3722abdbfc553efc1003c3702874b7d10d702489",
   "size": [
    264,
@@ -2885,8 +2885,8 @@
  },
  "images/store_homeimprovement.png": {
   "file": "images/store_homeimprovement.png.png",
-  "png_sha256": "71bc1c4f63d5930e2fbef49c086ead90dd2f9289876044791665a4e70b6ef417",
-  "png_size": 566996,
+  "png_sha256": "9e1e8b07d73196d728a1e2f3fab221ee295b3d76f36c172065c8d6c70d97a0fd",
+  "png_size": 687277,
   "sha256": "a3fa073a250e3461a3fbe7d9bad62f05f12159c264ed9c247a4046f8ef762838",
   "size": [
    315,
@@ -2899,8 +2899,8 @@
  },
  "images/store_medicines.png": {
   "file": "images/store_medicines.png.png",
-  "png_sha256": "61f73ce9576462d3c670cf520d70cc8e970f6e0886b25d3197f39b4261bf9c60",
-  "png_size": 245984,
+  "png_sha256": "d1dcad14e50228e75c7ff3cc5fd83ab23434aaf8dcd80f7a68529ee217d1e002",
+  "png_size": 290913,
   "sha256": "fc06da7d92fca9858b71150202c3c0d5bfb6a4224f5ec2c80e66bf28e56aef43",
   "size": [
    270,
@@ -2913,8 +2913,8 @@
  },
  "images/stucco.png": {
   "file": "images/stucco.png.png",
-  "png_sha256": "32c296347cf56ef9644a7759993442caa9cbf684bf247d50fea71ffe0a863b5a",
-  "png_size": 89862,
+  "png_sha256": "c263c4e06d79916d89ead3d9a2714419778176ccb0b2580a5770fbb90cd537ac",
+  "png_size": 140505,
   "sha256": "22f0c4bd6b678b30663a4d246bf08ba8062895cc1fa447ec4bc92b040b52c8f6",
   "size": [
    212,
@@ -2927,8 +2927,8 @@
  },
  "images/sunbeam.png": {
   "file": "images/sunbeam.png.png",
-  "png_sha256": "0d6afcdc8fc1ff2dc550a33dd800fe4884c02b000348d74c922ba368e8a735f8",
-  "png_size": 69998,
+  "png_sha256": "9505d59b3ceae40ee54826fd17578226730b681d337533cc8009e6986549d72f",
+  "png_size": 147453,
   "sha256": "d6adb5b43da14836b6c68a09664e6e7df18ddebfeda3c15b9f24a35a1c357c86",
   "size": [
    214,
@@ -2941,8 +2941,8 @@
  },
  "images/toiletclosed.png": {
   "file": "images/toiletclosed.png.png",
-  "png_sha256": "8d4d8fd8cc9e248ff9e65ff531fe3914293c6d4986d46a31d7d3b49595fd6a0a",
-  "png_size": 73725,
+  "png_sha256": "a478116c0bcfb118d5ab8a50b8c4510d5e1422e8524326f09bf9897d4a07d70a",
+  "png_size": 80583,
   "sha256": "38ed79322f51d87814849d5481ba41d73c548f19eb80314ab325383bf7b26d65",
   "size": [
    55,
@@ -2955,8 +2955,8 @@
  },
  "images/toiletopen.png": {
   "file": "images/toiletopen.png.png",
-  "png_sha256": "4ae73480ff0dabb25d410a4ae4ee9ea1afbdae3879513c026559f8c01a0ceb12",
-  "png_size": 75820,
+  "png_sha256": "8f9e895a3512fa8591f49eec48b29185c32fe4815f7356378fbb05f2a0abe18a",
+  "png_size": 85292,
   "sha256": "bf12af527ce5d1b46e8274b36b8dc7cfeb4ab340d9b4e991f91cf95b5e5ae682",
   "size": [
    61,
@@ -2969,8 +2969,8 @@
  },
  "images/toolbox.png": {
   "file": "images/toolbox.png.png",
-  "png_sha256": "99844be1bc588c6ccdb2c573ffdc783d4a1f1f6076b4c6720b157b0642b5f009",
-  "png_size": 24390,
+  "png_sha256": "5dc2934d9e25c0e74ce5de49fea0c258130b4e7640802d0e3099c928223a2366",
+  "png_size": 29813,
   "sha256": "37fb4524cae89c94642aa3596c7f1aea1feda90913eb6ab50f3999faaf3a4ca0",
   "size": [
    58,
@@ -2983,8 +2983,8 @@
  },
  "images/towelupgrade.png": {
   "file": "images/towelupgrade.png.png",
-  "png_sha256": "100062cdf6e2f6abfaebc80404d0b3708ef100fa16aca771e6095d2ee3775a9f",
-  "png_size": 51142,
+  "png_sha256": "5e3e0de871705db5cfec8ef7dc1964373b20592695918832f3151d418759ba03",
+  "png_size": 61070,
   "sha256": "3f35f06733706ab428d246aefa4b69dd5b6d63ce84042f7af75c5a87defb7831",
   "size": [
    92,
@@ -2997,8 +2997,8 @@
  },
  "images/treadmill.png": {
   "file": "images/treadmill.png.png",
-  "png_sha256": "cb7d4f99e79c249cd8c6a09c6165c7560a0621ed7c48f00691bf46e65bbe0beb",
-  "png_size": 122274,
+  "png_sha256": "b930a2a778f6858f3252a0dd0a4f7bca34ac5ada4cad85ca21be666572aa437f",
+  "png_size": 148161,
   "sha256": "2b9549c10a1926791421d2e6b29c72f28e690262eab23f278a6a7a574130849c",
   "size": [
    125,
@@ -3011,8 +3011,8 @@
  },
  "images/tvanimbig.png": {
   "file": "images/tvanimbig.png.png",
-  "png_sha256": "984125d223f32dc4a737b4ecdc89e0bbb285ef193262f5c42f0c5400e35df87b",
-  "png_size": 1257435,
+  "png_sha256": "d196a3e322598ffe9f9bbc2050f0e101581ffa833a554fe5b8b0ff08ea77fe64",
+  "png_size": 1380603,
   "sha256": "b649bcc19114b0070fece6991b6cac774106efa331492242b6d14bc5299948a3",
   "size": [
    546,
@@ -3025,8 +3025,8 @@
  },
  "images/tvanimsmall.png": {
   "file": "images/tvanimsmall.png.png",
-  "png_sha256": "7c1709b2769cf7552dbf5cd6dc7adb4fa1a0cc005b835f5b3cd9c621b41dc936",
-  "png_size": 581390,
+  "png_sha256": "e5728a3386332c531bca263474a8cde310a92fa0bdaeabc8058dd4d43c0ba1ce",
+  "png_size": 668492,
   "sha256": "f9fa4215803c28b965e52c0cdd861478b3c667b2c38e252036a768d20885c670",
   "size": [
    345,
@@ -3039,8 +3039,8 @@
  },
  "images/tvflatscreen.png": {
   "file": "images/tvflatscreen.png.png",
-  "png_sha256": "7d285981877b4c56de7c59001e5aa8716dd42d0ac285d5b755db3ed0a767db67",
-  "png_size": 64135,
+  "png_sha256": "2470be88d3b72bf904c3343d8053dfd8425ef4704546dd56c7e436c7c8d605ad",
+  "png_size": 77381,
   "sha256": "b86d58b68c6404c2306288e64458e8bb7236a6b9d0fc4e0226374d05e867412e",
   "size": [
    99,
@@ -3053,8 +3053,8 @@
  },
  "images/tvold.png": {
   "file": "images/tvold.png.png",
-  "png_sha256": "9c78ecee6bb313bdca9c0b9610c52b9ee2300c26c4ca806087b9b70166b8fcd4",
-  "png_size": 153241,
+  "png_sha256": "f12cb1de7672d93fe4fd2131f34c6d87b28bf4e741666f66fedf56462a2d5fc9",
+  "png_size": 228767,
   "sha256": "e6dfc154fce91937620ac182ffe17cd045257814d719a6982d4b9028739c7ded",
   "size": [
    130,
@@ -3067,8 +3067,8 @@
  },
  "images/ultra_wide_button.png": {
   "file": "images/ultra_wide_button.png.png",
-  "png_sha256": "0b1725359a74174311d9d120f64975e84ce2f39979f2c70daa87810ed17c46f9",
-  "png_size": 181953,
+  "png_sha256": "06e7c435f3931e8843e5494e8fea0d024cc0471a6ddb407541b86b703c5550a4",
+  "png_size": 195238,
   "sha256": "369e260f63b9a8a907cda413d08eb1730e16aed6c7efa3525da3105f5f403e69",
   "size": [
    1215,
@@ -3095,8 +3095,8 @@
  },
  "images/vd_btn_left.png": {
   "file": "images/vd_btn_left.png.png",
-  "png_sha256": "917756986866ad305331e011eee9c49ef747188b6d4888469d7e074a8b99e4af",
-  "png_size": 63840,
+  "png_sha256": "da76352a8951d83708fd4021c5be3d4d2bd042ee033ab25a7441d30a2d932b0e",
+  "png_size": 72227,
   "sha256": "2740af1573bca18f6c9c160e3b15c8b50ac2b69e3252641f1b80a74b437ba8ec",
   "size": [
    129,
@@ -3109,8 +3109,8 @@
  },
  "images/vd_btn_right.png": {
   "file": "images/vd_btn_right.png.png",
-  "png_sha256": "c9f579a5f785adb3729b316a7f1ab5530614f837352816b5812ac1afad97d78c",
-  "png_size": 64431,
+  "png_sha256": "88189bbcc154f79ad7d08dd9b12e38f3960f153214b57d139175d8bc7cfa9f93",
+  "png_size": 72202,
   "sha256": "ccaa47eefcc9d3ea0df300400fa29f79ecfdda85085b5e3d6545049971eaa53c",
   "size": [
    129,
@@ -3123,8 +3123,8 @@
  },
  "images/vd_fade-01.png": {
   "file": "images/vd_fade-01.png.png",
-  "png_sha256": "4412d0bd483039bdcea72a74a6f9a3b05cfbe93d18974b4f3fa6c988b45375ca",
-  "png_size": 340,
+  "png_sha256": "9802a8bae0ca9e25eed5185832f886a44e8e5e45f4a9b9e2caa5ac29ec8d8f30",
+  "png_size": 420,
   "sha256": "be4effb46ffb786d898fb4e64967966e9b87cddcf8aaefda0ea39b3e47b4cf1e",
   "size": [
    20,
@@ -3137,8 +3137,8 @@
  },
  "images/vd_fade-02.png": {
   "file": "images/vd_fade-02.png.png",
-  "png_sha256": "8e293c6f90419179ab518b451bfebfe7d8a331c36820e1dcda1940716bac8553",
-  "png_size": 118,
+  "png_sha256": "4272433dc3f03ddeb0d49aa4ed0dfd298d3f2a985d56a8871563cb564f8cc836",
+  "png_size": 355,
   "sha256": "25b4fcc67e2d9676b524f65aa577b8cccb58db56e33805ed75adcc1381781591",
   "size": [
    19,
@@ -3235,8 +3235,8 @@
  },
  "images/water_spray_anim.png": {
   "file": "images/water_spray_anim.png.png",
-  "png_sha256": "29ab127194ad4ab00b110ea93854a7832f43ea90f9883ab746ec7c1ec293fd0b",
-  "png_size": 189958,
+  "png_sha256": "68d721e0da27302c1aef9bbd1aec6b57aa146f117df05cd9fa7fada823689b9f",
+  "png_size": 508717,
   "sha256": "7a29ef07f47dc6f0f5274cbb651528bc10dd30333fc7a1858b40c3b2f1c6ecfd",
   "size": [
    1000,
@@ -3277,8 +3277,8 @@
  },
  "images/waves_proto.png": {
   "file": "images/waves_proto.png.png",
-  "png_sha256": "2613ec8df266f0f99fb6b82a168934a9dbddec19654d9fdfa87f6936332e36c9",
-  "png_size": 14895,
+  "png_sha256": "308f9c2fa819737ecc55ee8e36ed9c0b328b33264fe87d4d732f2104fca122e6",
+  "png_size": 41720,
   "sha256": "f19a1918c8288b65e5674e8c3f646fe6dc4007bfa90af59338d9f2d97f3401d6",
   "size": [
    500,
@@ -3305,8 +3305,8 @@
  },
  "images/westcpuanim.png": {
   "file": "images/westcpuanim.png.png",
-  "png_sha256": "793befae10ef98d70839ddc5432bc2425de19fe5da57ca272103946a59cb266b",
-  "png_size": 149088,
+  "png_sha256": "ac618a1e86f2075add61edd1e3d404deed0b12bd6dc66ac6d0a7d379e6431d10",
+  "png_size": 169442,
   "sha256": "2f7f2ad14a6519414653ca614c13eb1dd356517809eecede85e01461174f4ee7",
   "size": [
    210,
@@ -3333,8 +3333,8 @@
  },
  "images/workroomupgrade.png": {
   "file": "images/workroomupgrade.png.png",
-  "png_sha256": "ab6da05519228866b6a82bf6f873ac53a618b8cf45e30b83013c2bd623be0527",
-  "png_size": 5703012,
+  "png_sha256": "9a7968b90011015367c14f27d6b4e18a1c62b82987b66a0991013e7bd3992138",
+  "png_size": 6152989,
   "sha256": "22e9233c38eb97ae60a47661901c542bf444ed6325de25c017d95ab6077c9e8f",
   "size": [
    994,
@@ -3347,8 +3347,8 @@
  },
  "images/workwork1.png": {
   "file": "images/workwork1.png.png",
-  "png_sha256": "30b19507b124a9a842086e90740a04f2ef7e4bf5c5d649cfe4a9a035506b586d",
-  "png_size": 84311,
+  "png_sha256": "404e577fb9e5446e4a8ae67634af83561c8d47c83b759ea87d6778059d97cb00",
+  "png_size": 111662,
   "sha256": "9d35a60eed8b282d757d76cfa5de3aafcc2f9fd9d98f1a36beee0134d076f04d",
   "size": [
    135,
@@ -3361,8 +3361,8 @@
  },
  "images/yellow_sparkle.png": {
   "file": "images/yellow_sparkle.png.png",
-  "png_sha256": "feab8846445d076369ced63bea88cef2a30c1320a4d7bc6af0871095b4358b8d",
-  "png_size": 19372,
+  "png_sha256": "91c37e0d4a12dbf86909b1a1e575070ca3c2043194175dce2e8479f6c0275acd",
+  "png_size": 51953,
   "sha256": "9ca5acb1003e315c5b69a7d3a15def8a282d7c398bca13e814616e92622681fd",
   "size": [
    300,

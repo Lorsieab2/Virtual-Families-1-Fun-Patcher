@@ -1,7 +1,7 @@
 """HD Upscaled Art: makes Virtual Families 1's 4x art with waifu2x (patcher/vf1_upscaled_art.py; the picture kit's
 build). Developer PC only: waifu2x-ncnn-vulkan in a tools\\waifu2x folder or $WAIFU2X_EXE, and Pillow.
 
-Usage: python scripts/build_vf1_upscaled_art.py <vanilla game folder> <output folder>
+Usage: python scripts/build_vf1_upscaled_art.py <vanilla game folder> <output folder> [--upscaler module:function]
        python scripts/build_vf1_upscaled_art.py --bundle <output folder>
        python scripts/build_vf1_upscaled_art.py --skin <vanilla game folder>   (after --bundle)
 
@@ -95,9 +95,15 @@ def main() -> int:
         total = sum(e["png_size"] for e in listing.values())
         print(f"{len(listing)} pictures, {total / 2**20:.0f} MB in {vf1_upscaled_art.BUNDLED}")
         return 0
+    upscale = None
+    if len(sys.argv) == 5 and sys.argv[3] == "--upscaler":    # module:function, upscale({name: Image}, 4) -> {name: Image}
+        import importlib
+        module, _, function = sys.argv[4].partition(":")
+        upscale = getattr(importlib.import_module(module), function)
+        del sys.argv[3:]
     if len(sys.argv) != 3:
         raise SystemExit(__doc__)
-    listing = vf1_upscaled_art.build(Path(sys.argv[1]), Path(sys.argv[2]), lambda t: print(t, flush=True))
+    listing = vf1_upscaled_art.build(Path(sys.argv[1]), Path(sys.argv[2]), lambda t: print(t, flush=True), upscale)
     print(f"{len(listing)} pictures in {sys.argv[2]}")
     return 0
 

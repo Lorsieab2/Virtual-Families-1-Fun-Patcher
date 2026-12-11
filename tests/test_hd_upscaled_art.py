@@ -131,3 +131,21 @@ def test_compressed_is_kept_or_set(tmp_path):
     assert vp.read_ini_section(on, "Sharp Picture")["HDCompressed"] == "1"
     off = vp.sharp_picture_ini_payload(Namespace(sharp_picture_style="upscaled-art"), {"SharpPicture"}, tmp_path, ini)
     assert vp.read_ini_section(off, "Sharp Picture")["HDCompressed"] == "0"          # lossless by default
+
+
+def test_the_upscaler_is_one_swappable_function(tmp_path, monkeypatch):
+    """The art's upscaler (the owner, 2026-12-11: another model may replace waifu2x) is one function handed to build;
+    the kit's own is put back afterwards."""
+    from vf1_picture_image import Image
+    monkeypatch.setattr(hd, "sources", lambda game: {"images/a.png": b"x"})
+    monkeypatch.setattr(hd, "decode", lambda name, data: Image(1, 1, bytearray(b"\x01\x02\x03\xff")))
+    calls = []
+
+    def nearest(images, factor):
+        calls.append(factor)
+        return {n: Image(i.width * factor, i.height * factor, bytearray(bytes(i.data) * factor * factor))
+                for n, i in images.items()}
+    stock = hd.kit.waifu2x
+    listing = hd.build(tmp_path, tmp_path / "out", upscale=nearest)
+    assert calls == [4] and listing["images/a.png"]["upscaled"] == [4, 4]
+    assert hd.kit.waifu2x is stock
