@@ -446,7 +446,7 @@ static struct {
     unsigned newest, records;        // NewestFile's two
     unsigned size;                   // the newest file's size
     char last;                       // its last byte ('\n' when it is empty)
-    bool overflow;                   // a heading's kind did not fit kinds[]: a kind not there is read from the files
+    bool overflow;                   // kinds[] was full: a kind not there is read from the files
     unsigned kindCount;
     KindHigh kinds[kMaxKinds];
     FileStamp stamps[kMaxFiles + 1];
@@ -573,8 +573,11 @@ static bool Stamp(const char *path, FileStamp *s) {
     return true;
 }
 
+// The same file as last seen: still a file, the same size, the same last-write time (an attribute alone, such as
+// OneDrive's online-only flags, changes no text).
 static bool SameStamp(const FileStamp &a, const FileStamp &b) {
-    return a.attributes == b.attributes && a.sizeHigh == b.sizeHigh && a.sizeLow == b.sizeLow &&
+    return ((a.attributes ^ b.attributes) & FILE_ATTRIBUTE_DIRECTORY) == 0 && a.sizeHigh == b.sizeHigh &&
+           a.sizeLow == b.sizeLow &&
            a.written.dwLowDateTime == b.written.dwLowDateTime && a.written.dwHighDateTime == b.written.dwHighDateTime;
 }
 
@@ -588,7 +591,8 @@ static void NoteKind(const char *kind, unsigned n, unsigned v) {
         if (v > k.high) k.high = v;
         return;
     }
-    if (n >= sizeof(Known.kinds[0].name) || Known.kindCount >= kMaxKinds) { Known.overflow = true; return; }
+    if (n >= sizeof(Known.kinds[0].name)) return;        // longer than any kind KnownHigh is asked for
+    if (Known.kindCount >= kMaxKinds) { Known.overflow = true; return; }
     KindHigh &k = Known.kinds[Known.kindCount++];
     k.len = n;
     k.high = v;
@@ -675,6 +679,7 @@ static bool HistoryFresh(int slot) {
 static bool KnownHigh(const char *kind, unsigned *high) {
     unsigned m = Length(kind);
     *high = 0;
+    if (m >= sizeof(Known.kinds[0].name)) return false;
     for (unsigned i = 0; i < Known.kindCount; ++i) {
         const KindHigh &k = Known.kinds[i];
         if (k.len != m) continue;

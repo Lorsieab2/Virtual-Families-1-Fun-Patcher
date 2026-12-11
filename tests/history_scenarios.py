@@ -91,6 +91,10 @@ class _Files(dict):
         self.times[k] = self.clock
         super().__setitem__(k, v)
 
+    def update(self, *args, **kw):
+        for k, v in dict(*args, **kw).items():
+            self[k] = v
+
     def __delitem__(self, k):
         self.times.pop(k, None)
         super().__delitem__(k)
