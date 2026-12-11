@@ -46,13 +46,13 @@ VV_FILES = {
     "vv4k_filters.c": "453FA2A4CF9CB35A2B2548CEBCC7433F5700841DF96EE2D516F6EA48FF7A9403",
     "vv4k_filters.h": "967B3515C2BF3E565D96EEB2CA7109D9D1DAD8CBBC7238D3C26CF0BF0BEC9735",
 }
-# The Fish and Plant Tycoon Fix Patcher's picture kit v7 (its commit b1f334e; v5's Strength, v6's live preview, v7's
-# preview worker that never holds the pane): the native side in native/common (the
+# The Fish and Plant Tycoon Fix Patcher's picture kit 7.1 (its commit 2eaea3e; v5's Strength, v6's live preview, v7's
+# preview worker that never holds the pane, 7.1's translatable preview strings): the native side in native/common (the
 # AI 4K Filter's shaders plus the Pixel-Sharp entry, the Direct3D side every game's companion shares, and the Upscaled
 # Art drawing, not wired into Virtual Families 1 yet), byte for byte with CRLF read as LF (the owner, 2026-12-09: "all
 # chats need to coordinate so they have the same upscaling implementation, code etc!!!").
-FP_COMMIT = "b1f334e"
-KIT_VERSION = 7
+FP_COMMIT = "2eaea3e"
+KIT_VERSION = "7.1"
 COMMON = ROOT / "native" / "common"
 FP_FILES = {
     "sharp_picture.h": "171e5ba4122d9490b9b1df12cb4f373840b5b1c201353533adbab6ca8967c24a",
@@ -61,9 +61,9 @@ FP_FILES = {
     "upscaled_art.hlsl": "d91ca0e48a1102e579565f5c10b94f1758879ce6c707409403b52e4e661256f6",
 }
 KIT_FILES = {
-    "__init__.py": "1d3b69d394edb775b4d62c2e9491fde9a914b21e6c5e2cf4fdc9c662127fe235",
+    "__init__.py": "f35f35c25e3ff206f8455b5432d718f8b88e73a74db57eb03b1cfd92f96a95b7",
     "__main__.py": "b00308a55ab666499d3aca2e8072ad2068882cecc032bf48b5218fa890676004",
-    "filter_preview.py": "c4318f0caa17329d77b6e2fcccacd43bfebabb32407d27b13c8d6f1438e5336c",
+    "filter_preview.py": "81b79512dd9381d27b3591079516c2d8b8086b3048a4de770ad88c6ce7d317f7",
     "studio.py": "600dd61476c522674c2733442c535e2f4b7e2e97856f0400757cf7f9231a2bbf",
     "styles.py": "8a6629e84b9d4f15cb6c6d77410d02a623863ab1750a7749b37db91d626864a3",
     "upscaled_art.py": "9d3dfe6313676494f79c13491401e5f14f91ef95593ec1be4a51da88e56108ba",
@@ -461,7 +461,7 @@ def test_the_native_kit_files_are_the_fish_tycoon_patchers(name):
 
 
 @pytest.mark.parametrize("name", sorted(KIT_FILES))
-def test_the_picture_kit_is_version_6(name):
+def test_the_picture_kit_is_version_7_1(name):
     import picture_kit
     assert picture_kit.KIT_VERSION == KIT_VERSION
     assert lf_sha256(ROOT / "src" / "picture_kit" / name) == KIT_FILES[name], FP_COMMIT

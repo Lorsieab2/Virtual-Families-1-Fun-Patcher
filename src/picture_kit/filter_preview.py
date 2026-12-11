@@ -37,6 +37,10 @@ FALLBACK_NOTE = "The game's pictures could not be read (choose its vanilla folde
 UPSCALED_NOTE = ("Upscaled Art is shown here as Pixel-Sharp: the preview does not draw the 4x art. In the game, "
                  "the 4x art replaces the game's pictures where it is available.")
 SLOW_NOTE = "A smaller preview: this Python has no numpy (pip install numpy for a bigger one)."
+ERROR_NOTE = "The preview could not be drawn: {error}"
+# Every string the pane shows, by key: a patcher passes text(key, default) to PreviewPane to translate them.
+TEXTS = {"label": LABEL, "zoom_1x": "1x", "zoom_2x": "2x", "note_fallback": FALLBACK_NOTE,
+         "note_upscaled": UPSCALED_NOTE, "note_slow": SLOW_NOTE, "error": ERROR_NOTE}
 
 
 class Frame:
@@ -385,15 +389,18 @@ class PreviewPane:
         settings()    -> (style, strength, stretch)
         folder()      -> the chosen vanilla game folder (a string; "" for none)
         pane.changed()   after any of them changes (redrawn 150 ms after the last change; a new folder is read again)
+        text(key, default) -> str   optional: the patcher's translation of each string in TEXTS (called on the main
+                                    thread only; "error" keeps its {error})
     """
 
-    def __init__(self, parent, scene, settings, folder, *, screen: tuple | None = None) -> None:
+    def __init__(self, parent, scene, settings, folder, *, screen: tuple | None = None, text=None) -> None:
         import tkinter as tk
         from tkinter import ttk
         self.tk = tk
         self.scene, self.settings, self.folder = scene, settings, folder
+        self.text = text
         self.frame = ttk.Frame(parent)
-        ttk.Label(self.frame, text=LABEL).pack(anchor="w")
+        ttk.Label(self.frame, text=self._t("label")).pack(anchor="w")
         self.canvas = tk.Label(self.frame, background="#000000", borderwidth=0)
         self.canvas.pack(anchor="w", pady=(2, 2))
         row = ttk.Frame(self.frame)
@@ -401,7 +408,7 @@ class PreviewPane:
         self.zoom = tk.IntVar(master=self.frame, value=1)
         self._zoom_picked = False            # until the player picks, the zoom that fills the preview (best_zoom)
         for value in (1, 2):
-            ttk.Radiobutton(row, text=f"{value}x", value=value, variable=self.zoom,
+            ttk.Radiobutton(row, text=self._t(f"zoom_{value}x"), value=value, variable=self.zoom,
                             command=self._zoom_chosen).pack(side="left", padx=(0, 8))
         self.note = ttk.Label(self.frame, text="", wraplength=480, justify="left", foreground="#666666")
         self.note.pack(anchor="w")
@@ -474,7 +481,7 @@ class PreviewPane:
                 done = preview(frame, focus, style, strength, screen=screen, stretch=stretch, zoom=z)
                 box["done"] = (wanted, done, cache["fallback"], style, z)
             except Exception as exc:        # shown as a note; the patcher keeps working
-                box["done"] = (wanted, None, False, f"The preview could not be drawn: {exc}", zoom or 1)
+                box["done"] = (wanted, None, False, str(exc), zoom or 1)     # worded on the main thread (show)
         if self._worker is None or not self._worker.is_alive():
             self._worker = threading.Thread(target=work, daemon=True)
             self._worker.start()
@@ -498,19 +505,35 @@ class PreviewPane:
             self._wanted -= 1
             self.draw()
 
+    def _t(self, key: str) -> str:
+        """The pane's string `key`, translated by the patcher's text() when it gave one (else the English)."""
+        default = TEXTS[key]
+        if self.text is None:
+            return default
+        try:
+            found = self.text(key, default)
+        except Exception:
+            return default
+        return found if isinstance(found, str) and found else default
+
     def show(self, wanted: int, done, fallback: bool, style: str, zoom: int = 1) -> None:
+        """`style` is the style drawn, or (when `done` is None) the error's message."""
         self._shown = wanted
         if not self._zoom_picked:
             self.zoom.set(zoom)
         if done is None:
-            self.note.configure(text=style)
+            try:
+                message = self._t("error").format(error=style)
+            except (KeyError, IndexError, ValueError):
+                message = ERROR_NOTE.format(error=style)
+            self.note.configure(text=message)
             return
         w, h, rgb = done
         self.photo = self.tk.PhotoImage(master=self.frame, data=ppm(w, h, rgb), format="PPM")
         self.canvas.configure(image=self.photo)
-        notes = [FALLBACK_NOTE] if fallback else []
+        notes = [self._t("note_fallback")] if fallback else []
         if style == "upscaled-art":
-            notes.append(UPSCALED_NOTE)
+            notes.append(self._t("note_upscaled"))
         if np is None:
-            notes.append(SLOW_NOTE)
+            notes.append(self._t("note_slow"))
         self.note.configure(text=" ".join(notes))
