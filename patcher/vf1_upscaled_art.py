@@ -29,6 +29,7 @@ BUNDLED = PAYLOAD / "UpscaledArt"
 DLL = "vf1hdart.dll"
 REPLACING_SETTINGS = ("CustomMapImages", "GlowingCollectables")
 MAX_SIDE, MAX_PIXELS = 16384, 64 << 20   # the art upscaled_art.h's ua_decode reads (bigger is never used)
+SKIN_LISTING = "hd_skin.json"   # Skin Tones' hd_mask/hd_lut/hd_cells files beside the art (vf1_skin_hd_data.py)
 
 
 def sources(game: Path) -> dict[str, bytes]:
@@ -81,4 +82,22 @@ def install_writes(source: Path = BUNDLED) -> dict[str, bytes]:
             raise OSError(f"HD Upscaled Art: {entry['file']} is not the bundled file (SHA-256).")
         out[f"{FOLDER}/{entry['file']}"] = data
     out[f"{FOLDER}/{LISTING}"] = (Path(source) / LISTING).read_bytes()
+    out.update(skin_writes(source))
+    return out
+
+
+def skin_writes(source: Path = BUNDLED) -> dict[str, bytes]:
+    """{path under the Patcher Files folder: bytes} of Skin Tones' data for the toned art (hd_skin.json's files,
+    beside each sheet's art, each checked against its SHA-256); none when the bundle holds none."""
+    path = Path(source) / SKIN_LISTING
+    if not path.is_file():
+        return {}
+    import hashlib
+    out: dict[str, bytes] = {}
+    for rel, sha in json.loads(path.read_text(encoding="utf-8")).items():
+        data = (Path(source) / rel).read_bytes()
+        if hashlib.sha256(data).hexdigest() != sha:
+            raise OSError(f"HD Upscaled Art: {rel} is not the bundled file (SHA-256).")
+        out[f"{FOLDER}/{rel}"] = data
+    out[f"{FOLDER}/{SKIN_LISTING}"] = path.read_bytes()
     return out

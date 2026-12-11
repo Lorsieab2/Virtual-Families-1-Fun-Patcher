@@ -408,6 +408,10 @@ The Picture tab: how the picture looks when Sharp Full Screen Picture (AI 4K
 Filter) is ticked and the window is bigger than the game. AI 4K Filter (the
 default) redraws the picture sharp and smooth; Pixel-Sharp makes each game
 pixel a crisp square block, only the seams softened (the original art, big).
+HD Upscaled Art draws the game's own pictures redrawn four times bigger
+(Owner's Defaults picks it); pictures without such art use the AI 4K
+Filter. Its "Compressed art (for weak computers)" box keeps the art smaller
+on the graphics card (off by default: lossless).
 Strength (0 to 100, 50 by default): lower keeps the original pixel art;
 higher is smoother (more AI look). 100 is the full AI 4K Filter. Under it a
 preview shows the game's Details screen, drawn from your game folder, as

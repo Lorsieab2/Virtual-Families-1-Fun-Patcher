@@ -3,6 +3,7 @@ build). Developer PC only: waifu2x-ncnn-vulkan in a tools\\waifu2x folder or $WA
 
 Usage: python scripts/build_vf1_upscaled_art.py <vanilla game folder> <output folder>
        python scripts/build_vf1_upscaled_art.py --bundle <output folder>
+       python scripts/build_vf1_upscaled_art.py --skin <vanilla game folder>   (after --bundle)
 
 The first form makes the art (an output folder from an earlier run is brought up to date: pictures whose source did
 not change are kept); the second copies it losslessly smaller into patcher/payload/UpscaledArt with each file's
@@ -57,7 +58,30 @@ def bundle(made: Path, target: Path) -> dict:
     return listing
 
 
+def skin(game: Path) -> dict:
+    """Skin Tones' data for the kit's toned art (patcher/vf1_skin_hd_data.py: hd_mask, hd_lut and hd_cells of every
+    toned sheet), made from the game's sheets and the patcher's masks into the bundled art's images/ folder, beside
+    each sheet's art, listed with SHA-256s in hd_skin.json. Made here once (about 3 minutes), not at every patch."""
+    import hashlib
+    import json
+    import vf1_skin_hd_data
+    files = vf1_skin_hd_data.hd_skin_files(Path(game) / "Images")
+    listing = {}
+    for name, data in sorted(files.items()):
+        rel = f"images/{name}"
+        (vf1_upscaled_art.BUNDLED / rel).parent.mkdir(parents=True, exist_ok=True)
+        (vf1_upscaled_art.BUNDLED / rel).write_bytes(data)
+        listing[rel] = hashlib.sha256(data).hexdigest()
+    (vf1_upscaled_art.BUNDLED / vf1_upscaled_art.SKIN_LISTING).write_text(
+        json.dumps(listing, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    return listing
+
+
 def main() -> int:
+    if len(sys.argv) == 3 and sys.argv[1] == "--skin":
+        listing = skin(Path(sys.argv[2]))
+        print(f"{len(listing)} skin data files in {vf1_upscaled_art.BUNDLED / 'images'}")
+        return 0
     if len(sys.argv) == 3 and sys.argv[1] == "--bundle":
         listing = bundle(Path(sys.argv[2]), vf1_upscaled_art.BUNDLED)
         total = sum(e["png_size"] for e in listing.values())

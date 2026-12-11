@@ -49,23 +49,23 @@ VV_FILES = {
 # The Fish and Plant Tycoon Fix Patcher's picture kit v7 (its commit b1f334e; v5's Strength, v6's live preview, v7's
 # preview worker that never holds the pane): the native side in native/common (the
 # AI 4K Filter's shaders plus the Pixel-Sharp entry, the Direct3D side every game's companion shares, and the Upscaled
-# Art drawing, not wired into Virtual Families 1 yet), byte for byte with CRLF read as LF (the owner, 2026-12-09: "all
+# Art drawing, vf1hdart.dll's), byte for byte with CRLF read as LF (the owner, 2026-12-09: "all
 # chats need to coordinate so they have the same upscaling implementation, code etc!!!").
-FP_COMMIT = "b1f334e"
-KIT_VERSION = 7
+FP_COMMIT = "3f94c09"
+KIT_VERSION = "8.0-pre"
 COMMON = ROOT / "native" / "common"
 FP_FILES = {
-    "sharp_picture.h": "171e5ba4122d9490b9b1df12cb4f373840b5b1c201353533adbab6ca8967c24a",
+    "sharp_picture.h": "20977873b0dff0f8e814cef1667d80576485e8996db2948f29b2db890ba7d7f0",
     "sharp_picture.hlsl": "abf7192265dade7783143013c1cd8442367466a1e46df762cffb5031f3371618",
-    "upscaled_art.h": "e8c536b29154f7c709032a39ca7aa11a6f7ac480628818fe12da5495bbfaa418",
-    "upscaled_art.hlsl": "d91ca0e48a1102e579565f5c10b94f1758879ce6c707409403b52e4e661256f6",
+    "upscaled_art.h": "62f2f718619663e44d5e16b2a2d124d034cb3579960528aa352906ce71be9184",
+    "upscaled_art.hlsl": "fa37e39d65d2a9b0eaca2f5e8540e8a33adbfb041b7d8f61d8cbca4a872a8f72",
 }
 KIT_FILES = {
-    "__init__.py": "1d3b69d394edb775b4d62c2e9491fde9a914b21e6c5e2cf4fdc9c662127fe235",
+    "__init__.py": "e6f45ac1b1099d894958e85f6f353590b1a7dffc92450d9f09a0e8db95ec1392",
     "__main__.py": "b00308a55ab666499d3aca2e8072ad2068882cecc032bf48b5218fa890676004",
-    "filter_preview.py": "c4318f0caa17329d77b6e2fcccacd43bfebabb32407d27b13c8d6f1438e5336c",
+    "filter_preview.py": "81b79512dd9381d27b3591079516c2d8b8086b3048a4de770ad88c6ce7d317f7",
     "studio.py": "600dd61476c522674c2733442c535e2f4b7e2e97856f0400757cf7f9231a2bbf",
-    "styles.py": "8a6629e84b9d4f15cb6c6d77410d02a623863ab1750a7749b37db91d626864a3",
+    "styles.py": "3896302f068124f1b22c96b9cfb84a10d32670b318ab65206e0da8af8966b2e2",
     "upscaled_art.py": "9d3dfe6313676494f79c13491401e5f14f91ef95593ec1be4a51da88e56108ba",
     "waifu2x.py": "2d0d2fac85916b3104972b8bb2873db004d46c725bb180c9b11c87dcc7ea468f",
 }
@@ -142,27 +142,34 @@ def test_the_style_is_written_to_sharp_picture_ini():
     """The Picture tab's style: "Sharp Picture.ini" beside vf1sharp.dll, the picture kit's text (styles.ini_text)."""
     assert vp.SHARP_PICTURE_INI == "Sharp Picture.ini"
     assert vp.SHARP_PICTURE_INI_REL == "Virtual Families 1 Patcher Files/Sharp Picture.ini"
-    # Upscaled Art is on hold (the owner, 2026-12-09: "hold on the upscale work until I say so"): not offered
-    assert vp.SHARP_PICTURE_STYLES == ("ai-4k", "pixel-sharp")
+    # HD Upscaled Art (kit v8, the owner 2026-12-10: LDW Ultimate HD Remaster) is offered
+    assert vp.SHARP_PICTURE_STYLES == ("ai-4k", "pixel-sharp", "upscaled-art")
     for style in vp.SHARP_PICTURE_STYLES:
         for fit, stretch in (("bars", 0), ("stretch", 1)):
             text = vp.sharp_picture_ini(style, fit)
-            assert text == gui.picture_styles.ini_text(style, fit == "stretch", 50)
+            assert text == gui.picture_styles.ini_text(style, fit == "stretch", 50, False)
             assert vp.read_ini_section(text, "Sharp Picture") == {"Style": style, "Stretch": str(stretch),
-                                                                  "Strength": "50"}
+                                                                  "Strength": "50", "HDCompressed": "0"}
             assert vp.sharp_picture_style(text) == style
     assert vp.sharp_picture_style(None) == "ai-4k" and vp.sharp_picture_style(b"[Sharp Picture]\r\nStyle=x\r\n") \
         == "ai-4k"
-    # an older Style=upscaled-art is the AI 4K Filter, read and written
-    assert vp.sharp_picture_style(b"[Sharp Picture]\r\nStyle=upscaled-art\r\n") == "ai-4k"
-    assert vp.sharp_picture_style(vp.sharp_picture_ini("upscaled-art", "bars")) == "ai-4k"
+    assert vp.sharp_picture_style(b"[Sharp Picture]\r\nStyle=upscaled-art\r\n") == "upscaled-art"
+    # Compressed art (HDCompressed): off unless asked; only 1 is on
+    on = vp.sharp_picture_ini("upscaled-art", "bars", 50, True)
+    assert vp.read_ini_section(on, "Sharp Picture")["HDCompressed"] == "1" and vp.sharp_picture_compressed(on)
+    assert not vp.sharp_picture_compressed(vp.sharp_picture_ini("upscaled-art", "bars"))
+    assert not vp.sharp_picture_compressed(None)
+    assert gui.picture_kit.COMPRESSED_LABEL == "Compressed art (for weak computers)"
+    args = vp.build_parser().parse_args(["apply", "--output-dir", "x", "--sharp-picture-compressed", "on"])
+    assert args.sharp_picture_compressed == "on"
+    assert vp.build_parser().parse_args(["apply", "--output-dir", "x"]).sharp_picture_compressed is None
     args = vp.build_parser().parse_args(["apply", "--output-dir", "x", "--sharp-picture-style", "pixel-sharp"])
     assert args.sharp_picture_style == "pixel-sharp"
     assert vp.build_parser().parse_args(["apply", "--output-dir", "x"]).sharp_picture_style is None
     with pytest.raises(SystemExit):
         vp.build_parser().parse_args(["apply", "--output-dir", "x", "--sharp-picture-style", "wide"])
-    with pytest.raises(SystemExit):
-        vp.build_parser().parse_args(["apply", "--output-dir", "x", "--sharp-picture-style", "upscaled-art"])
+    assert vp.build_parser().parse_args(["apply", "--output-dir", "x", "--sharp-picture-style",
+                                         "upscaled-art"]).sharp_picture_style == "upscaled-art"
 
 
 def test_the_ini_payload(tmp_path):
@@ -170,7 +177,8 @@ def test_the_ini_payload(tmp_path):
     off = Namespace(sharp_picture_style="pixel-sharp")
     assert vp.sharp_picture_ini_payload(off, set(), tmp_path, ini) is None            # the patch off: no file
     text = vp.sharp_picture_ini_payload(off, {ROW_ID}, tmp_path, ini)
-    assert vp.read_ini_section(text, "Sharp Picture") == {"Style": "pixel-sharp", "Stretch": "1", "Strength": "50"}
+    assert vp.read_ini_section(text, "Sharp Picture") == {"Style": "pixel-sharp", "Stretch": "1", "Strength": "50",
+                                                          "HDCompressed": "0"}
     # not given: the folder's own is kept, else the default
     assert vp.sharp_picture_style(vp.sharp_picture_ini_payload(Namespace(), {ROW_ID}, tmp_path, ini)) == "ai-4k"
     kept = tmp_path / vp.SHARP_PICTURE_INI_REL
@@ -178,9 +186,12 @@ def test_the_ini_payload(tmp_path):
     kept.write_bytes(vp.sharp_picture_ini("pixel-sharp", "bars"))
     assert vp.sharp_picture_style(vp.sharp_picture_ini_payload(Namespace(), {ROW_ID}, tmp_path, ini)) \
         == "pixel-sharp"
-    kept.write_bytes(b"[Sharp Picture]\r\nStyle=upscaled-art\r\nStretch=0\r\n")    # an older choice
-    assert vp.read_ini_section(vp.sharp_picture_ini_payload(Namespace(), {ROW_ID}, tmp_path, ini),
-                               "Sharp Picture")["Style"] == "ai-4k"
+    kept.write_bytes(b"[Sharp Picture]\r\nStyle=upscaled-art\r\nStretch=0\r\nHDCompressed=1\r\n")
+    kept_text = vp.read_ini_section(vp.sharp_picture_ini_payload(Namespace(), {ROW_ID}, tmp_path, ini), "Sharp Picture")
+    assert kept_text["Style"] == "upscaled-art" and kept_text["HDCompressed"] == "1"       # both kept
+    off_now = Namespace(sharp_picture_compressed="off")
+    assert vp.read_ini_section(vp.sharp_picture_ini_payload(off_now, {ROW_ID}, tmp_path, ini),
+                               "Sharp Picture")["HDCompressed"] == "0"
     with pytest.raises(vp.PatchError):
         vp.sharp_picture_ini_payload(Namespace(sharp_picture_style="wide"), {ROW_ID}, tmp_path, ini)
 
@@ -259,8 +270,23 @@ def test_the_gui_hands_the_style_to_the_patcher(tmp_path):
     assert json.loads(settings.read_text(encoding="utf-8"))["sharp_picture_style"] == "pixel-sharp"
     gui.save_sharp_picture_style("nonsense", settings)
     assert gui.load_sharp_picture_style(settings) == "ai-4k"
-    settings.write_text(json.dumps({"sharp_picture_style": "upscaled-art"}), encoding="utf-8")   # an older one
-    assert gui.load_sharp_picture_style(settings) == "ai-4k"
+    settings.write_text(json.dumps({"sharp_picture_style": "upscaled-art"}), encoding="utf-8")   # offered again
+    assert gui.load_sharp_picture_style(settings) == "upscaled-art"
+
+
+def test_the_gui_hands_compressed_art_to_the_patcher(tmp_path):
+    ns = gui.build_apply_namespace(game_dir="", manifest=str(MANIFEST), output_dir=str(tmp_path),
+                                   sharp_picture_compressed=True)
+    assert ns.sharp_picture_compressed == "on"
+    assert gui.build_apply_namespace(game_dir="", manifest=str(MANIFEST), output_dir=str(tmp_path),
+                                     sharp_picture_compressed=False).sharp_picture_compressed == "off"
+    assert gui.build_apply_namespace(game_dir="", manifest=str(MANIFEST), output_dir=str(tmp_path)) \
+        .sharp_picture_compressed is None
+    settings = tmp_path / "local.json"
+    assert gui.load_sharp_picture_compressed(settings) is False                  # lossless by default
+    gui.save_sharp_picture_compressed(True, settings)
+    assert gui.load_sharp_picture_compressed(settings) is True
+    assert json.loads(settings.read_text(encoding="utf-8"))["sharp_picture_compressed"] is True
 
 
 def test_the_gui_hands_the_strength_to_the_patcher(tmp_path):
@@ -323,7 +349,8 @@ def test_the_settings_window_and_the_presets(app):
     dialog = app.open_sharp_picture_settings()
     radios = [w for w in _walk(dialog) if w.winfo_class() == "TRadiobutton"]
     styles = [f"{label}: {about}" for _key, label, about in gui.picture_kit.STYLES]
-    assert [s[0] for s in gui.picture_kit.STYLES] == ["ai-4k", "pixel-sharp"]          # no Upscaled Art
+    assert [s[0] for s in gui.picture_kit.STYLES] == ["ai-4k", "pixel-sharp", "upscaled-art"]
+    assert gui.picture_kit.STYLES[2][1] == "HD Upscaled Art"
     assert [r.cget("text") for r in radios] == styles + [gui.SHARP_PICTURE_BARS_LABEL,
                                                          gui.SHARP_PICTURE_STRETCH_LABEL]
     texts = [w.cget("text") for w in _walk(dialog) if w.winfo_class() == "TLabel"]
@@ -339,19 +366,23 @@ def test_the_settings_window_and_the_presets(app):
     app._save_sharp_picture_strength()
     app.setting_vars[ROW_ID].set(True)
     app.setting_vars[ROW_ID].set(False)
-    app.select_owners_defaults()                                             # on, AI 4K, bars; Big Game Window on
+    app.sharp_picture_compressed_var.set(True)
+    app.select_owners_defaults()                                  # on, HD Upscaled Art, AI 4K at 50, lossless, bars
     assert app.setting_vars[ROW_ID].get() is True and app.sharp_picture_fit_var.get() == "bars"
-    assert app.sharp_picture_style_var.get() == "ai-4k" and gui.load_sharp_picture_style() == "ai-4k"
+    assert app.sharp_picture_style_var.get() == "upscaled-art" and gui.load_sharp_picture_style() == "upscaled-art"
     assert app.sharp_picture_strength() == 50 and gui.load_sharp_picture_strength() == 50       # Strength 50
+    assert app.sharp_picture_compressed_var.get() is False and gui.load_sharp_picture_compressed() is False
     assert app.setting_vars["BigGameWindow"].get() is True
     assert app.setting_vars["FixVanillaGameBugs"].get() is True
     app.sharp_picture_fit_var.set("stretch")
     app.sharp_picture_style_var.set("pixel-sharp")
     app.sharp_picture_strength_var.set(15)
+    app.sharp_picture_compressed_var.set(True)
     app.setting_vars[ROW_ID].set(True)
     app.select_default_settings()
     assert app.setting_vars[ROW_ID].get() is False and app.sharp_picture_fit_var.get() == "bars"
-    assert app.sharp_picture_style_var.get() == "ai-4k"
+    assert app.sharp_picture_style_var.get() == "ai-4k"                    # HD off in Default Patches
+    assert app.sharp_picture_compressed_var.get() is False
     assert app.sharp_picture_strength() == 50 and gui.load_sharp_picture_strength() == 50       # the default
     assert app.setting_vars["BigGameWindow"].get() is True
     app.select_all_settings()
@@ -370,8 +401,12 @@ def test_the_picture_tab(app):
         [gui.SHARP_PICTURE_BARS_LABEL, gui.SHARP_PICTURE_STRETCH_LABEL]
     texts = [w.cget("text") for w in _walk(tab) if w.winfo_class() == "TLabel"]
     assert gui.picture_styles.TAB_INTRO in texts
-    assert not any("Upscaled" in str(w.cget("text")) for w in _walk(tab) if w.winfo_class() in ("TLabel",
-                                                                                              "TRadiobutton"))
+    checks = [w for w in _walk(tab) if w.winfo_class() == "TCheckbutton" and w not in preview]
+    assert [c.cget("text") for c in checks] == ["Compressed art (for weak computers)"]
+    checks[0].invoke()
+    assert gui.load_sharp_picture_compressed() is True                     # saved at once
+    checks[0].invoke()
+    assert gui.load_sharp_picture_compressed() is False
     assert app.sharp_picture_style_var.get() == "ai-4k"
     app.setting_vars[ROW_ID].set(False)
     assert app.picture_tab_note.cget("text") == gui.PICTURE_TAB_OFF_NOTE
@@ -413,9 +448,9 @@ def test_the_guides_name_it():
     assert "Sharp Full Screen Picture (AI 4K Filter) (off by default; Owner's Defaults and Select All Patches " \
            "tick it)" in flat
     assert "The Picture tab:" in flat and "Pixel-Sharp" in flat
-    # every upscaling is on hold (the owner, 2026-12-09): none is offered or described
-    for words in ("Upscaled Art", "waifu2x"):
-        assert words not in text and words not in json.dumps(guide), words
+    # HD Upscaled Art (the owner, 2026-12-10) is described in both, with Compressed art
+    for words in ("HD Upscaled Art", "Compressed art (for weak computers)"):
+        assert words in flat and words in json.dumps(guide), words
     assert any("The Picture tab picks its style" in line for line in lines)
     assert "Off by default; Owner's Defaults and Select All Patches tick it." in " ".join(lines)
     owners = " ".join(guide["controls"]["owners_defaults"]["guide"])
@@ -424,9 +459,8 @@ def test_the_guides_name_it():
     assert "Strength (0 to 100, 50 by default): lower keeps the original pixel art;" in text
     assert "Under it a preview shows the game's Details screen, drawn from your game folder" in flat
     assert any(line.startswith("Under it a preview shows the game's Details screen") for line in lines)
-    assert "Sharp Full Screen Picture (AI 4K Filter) is on, with the AI 4K Filter at Strength 50 and black bars; " \
-           "Big Game Window " \
-           "(1024x768) stays on." in owners
+    assert "Sharp Full Screen Picture (AI 4K Filter) is on, with HD Upscaled Art (lossless), the AI 4K Filter at " \
+           "Strength 50 and black bars; Big Game Window (1024x768) stays on." in owners
 
 
 def test_vf1fun_starts_it_before_the_mouse_fix():

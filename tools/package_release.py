@@ -109,6 +109,11 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
     for entry in vf1_upscaled_art.kit.read_listing(art / "UpscaledArt").values():
         payload[f"UpscaledArt/{entry['file']}"] = art / "UpscaledArt" / entry["file"]
     payload[f"UpscaledArt/{vf1_upscaled_art.LISTING}"] = art / "UpscaledArt" / vf1_upscaled_art.LISTING
+    skin = art / "UpscaledArt" / vf1_upscaled_art.SKIN_LISTING
+    if skin.is_file():   # Skin Tones' data for the toned art (scripts/build_vf1_upscaled_art.py --skin)
+        for rel in json.loads(skin.read_text(encoding="utf-8")):
+            payload[f"UpscaledArt/{rel}"] = art / "UpscaledArt" / rel
+        payload[f"UpscaledArt/{vf1_upscaled_art.SKIN_LISTING}"] = skin
     missing =[str(p) for p in [*payload.values(), vf1_patcher.STUB] if not p.is_file()]
     if missing:
         raise SystemExit("missing:\n  " + "\n  ".join(missing))

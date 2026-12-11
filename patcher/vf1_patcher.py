@@ -1233,8 +1233,12 @@ def hd_art_payload(sharp_ini: bytes | None, manifest_path: Path,
     this run writes chooses it, [their targets] to remove otherwise)."""
     art = payload_dir(manifest_path) / "UpscaledArt"
     listing = vf1_upscaled_art.kit.read_listing(art)
+    skin = art / vf1_upscaled_art.SKIN_LISTING
+    skin_files = list(json.loads(skin.read_text(encoding="utf-8"))) if skin.is_file() else []
     targets = [HD_ART_DLL_REL, f"{HD_ART_FOLDER_REL}/{vf1_upscaled_art.LISTING}",
-               *(f"{HD_ART_FOLDER_REL}/{e['file']}" for e in listing.values())]
+               *(f"{HD_ART_FOLDER_REL}/{e['file']}" for e in listing.values()),
+               *(f"{HD_ART_FOLDER_REL}/{rel}" for rel in skin_files),
+               *([f"{HD_ART_FOLDER_REL}/{vf1_upscaled_art.SKIN_LISTING}"] if skin_files else [])]
     if sharp_ini is None or sharp_picture_style(sharp_ini) != picture_kit.HD_STYLE:
         return {}, targets
     source, pinned = hd_art_dll_source(manifest_path)
