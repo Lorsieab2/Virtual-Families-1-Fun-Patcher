@@ -2014,10 +2014,11 @@ static SdlSurface *MakeRow(int i, const SdlSurface *from, int cellHeight, int ro
 // game's thread takes a finished one when it first draws that row (TakeWarm: a copy into a surface of its own, then
 // into Rows as if it had made it); one not finished yet it makes itself, as without the worker, and never waits.
 // A row's state: who may touch it. FREE, WAITING and READY rows are the game thread's to change; MAKING ones the
-// worker's (the game may only mark one DROPPED: the worker then throws it away).
+// worker's (the game may only mark one DROPPED: the worker then throws it away). Whoever lets a row go frees its `in`
+// and `pixels` (each 0 or a VirtualAlloc).
 enum { WARM_FREE = 0, WARM_WAITING = 1, WARM_MAKING = 2, WARM_READY = 3, WARM_DROPPED = 4, WARM_TAKEN = 5 };
 enum { WARM_MOST = 256 };
-static const unsigned WARM_BYTES_MOST = 64u << 20;     // queued rows' copies and made rows, at most
+static const unsigned WARM_BYTES_MOST = 48u << 20;     // a load's queued rows (each counted twice: copy and made row)
 struct WarmRow {
     volatile LONG state;
     int sheet, row, cellHeight;
@@ -2025,13 +2026,19 @@ struct WarmRow {
     SdlFormat format;
     const unsigned char *source;  // the game's picture the row was copied from (its first line): only compared
     int width, sourcePitch;
-    unsigned char *in;            // the row's own VirtualAlloc: the copy of the game's pixels, width * 4 bytes a line,
-    unsigned char *pixels;        // then the made row, the same size (whoever lets the row go frees `in`)
+    unsigned char *in;            // the copy of the game's pixels, width * 4 bytes a line (freed once the row is made)
+    unsigned char *pixels;        // the made row, the same size
 };
 static WarmRow WarmRows[WARM_MOST];
 static HANDLE WarmWake;                    // set: the worker has something to do (0: there is no worker)
 static volatile LONG WarmSheets;           // bit i: the worker reads sheet i
 static volatile unsigned WarmCsr;          // the game thread's SSE control word, the worker's too
+
+static void WarmFree(WarmRow &r) {
+    if (r.in) VirtualFree(r.in, 0, MEM_RELEASE);
+    if (r.pixels) VirtualFree(r.pixels, 0, MEM_RELEASE);
+    r.in = r.pixels = 0;
+}
 
 static DWORD WINAPI WarmMain(void *) {
     WarmWork = (SkinWork *)VirtualAlloc(0, sizeof(SkinWork), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
@@ -2047,12 +2054,15 @@ static DWORD WINAPI WarmMain(void *) {
         for (int k = 0; k < WARM_MOST; ++k) {
             WarmRow &r = WarmRows[k];
             if (_InterlockedCompareExchange(&r.state, WARM_MAKING, WARM_WAITING) != WARM_WAITING) continue;
-            const bool made = ReadSheet(r.sheet).state == SHEET_READY
-                && ToneCells(r.sheet, &r.format, r.width, r.in, r.width * 4, r.cellHeight, r.row, r.tone, r.pixels,
-                             r.width * 4);
+            if (ReadSheet(r.sheet).state == SHEET_READY)
+                r.pixels = (unsigned char *)VirtualAlloc(0, (unsigned)r.width * 4u * (unsigned)r.cellHeight,
+                                                         MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+            const bool made = r.pixels && ToneCells(r.sheet, &r.format, r.width, r.in, r.width * 4, r.cellHeight,
+                                                    r.row, r.tone, r.pixels, r.width * 4);
+            VirtualFree(r.in, 0, MEM_RELEASE);                  // the copy: done with
+            r.in = 0;
             if (made && _InterlockedCompareExchange(&r.state, WARM_READY, WARM_MAKING) == WARM_MAKING) continue;
-            VirtualFree(r.in, 0, MEM_RELEASE);                  // not made, or no longer wanted (DROPPED)
-            r.in = r.pixels = 0;
+            WarmFree(r);                                        // not made, or no longer wanted (DROPPED)
             _InterlockedExchange(&r.state, WARM_FREE);
         }
         WaitForSingleObject(WarmWake, INFINITE);
@@ -2085,8 +2095,7 @@ static void DropWarm() {
         if (_InterlockedCompareExchange(&r.state, WARM_DROPPED, WARM_MAKING) == WARM_MAKING) continue;
         if (_InterlockedCompareExchange(&r.state, WARM_TAKEN, WARM_WAITING) == WARM_WAITING
             || _InterlockedCompareExchange(&r.state, WARM_TAKEN, WARM_READY) == WARM_READY) {
-            VirtualFree(r.in, 0, MEM_RELEASE);
-            r.in = r.pixels = 0;
+            WarmFree(r);
             _InterlockedExchange(&r.state, WARM_FREE);
         }
     }
@@ -2118,7 +2127,7 @@ static void WarmAdd(int sheet, const SdlSurface *live, int cellHeight, int row, 
         if (state != WARM_DROPPED && r.sheet == sheet && r.row == row && r.tone == tone) return;
     }
     if (!free_) return;
-    unsigned char *own = (unsigned char *)VirtualAlloc(0, 2 * size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    unsigned char *own = (unsigned char *)VirtualAlloc(0, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     if (!own) return;
     const unsigned char *source = (const unsigned char *)live->pixels + row * cellHeight * live->pitch;
     for (int y = 0; y < cellHeight; ++y)
@@ -2132,7 +2141,7 @@ static void WarmAdd(int sheet, const SdlSurface *live, int cellHeight, int row, 
     free_->width = live->w;
     free_->sourcePitch = live->pitch;
     free_->in = own;
-    free_->pixels = own + size;
+    free_->pixels = 0;
     *bytes += 2 * size;
     _InterlockedExchange(&free_->state, WARM_WAITING);
 }
@@ -2193,8 +2202,7 @@ static SdlSurface *TakeWarm(int sheet, const SdlSurface *from, int cellHeight, i
                 break;
             if (state == WARM_WAITING) {
                 if (_InterlockedCompareExchange(&r.state, WARM_TAKEN, WARM_WAITING) != WARM_WAITING) continue;
-                VirtualFree(r.in, 0, MEM_RELEASE);
-                r.in = r.pixels = 0;
+                WarmFree(r);
                 _InterlockedExchange(&r.state, WARM_FREE);
                 return 0;
             }
@@ -2216,8 +2224,7 @@ static SdlSurface *TakeWarm(int sheet, const SdlSurface *from, int cellHeight, i
             }
             for (int y = 0; made && y < cellHeight; ++y)
                 Copy((unsigned char *)made->pixels + y * made->pitch, r.pixels + y * from->w * 4, (unsigned)from->w * 4u);
-            VirtualFree(r.in, 0, MEM_RELEASE);
-            r.in = r.pixels = 0;
+            WarmFree(r);
             _InterlockedExchange(&r.state, WARM_FREE);
             if (made) ++VF1Skin_Status.made;
             return made;
