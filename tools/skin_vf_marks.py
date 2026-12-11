@@ -391,9 +391,11 @@ def approved_skin(stem: str, row: int, col: int, shape) -> np.ndarray:
     """The pixels of one cell the owner approved as skin that the audits' eye-white and odd-hue tests can flag: the
     reviewed light forehead pixels (the owner, 2026-12-10: "fix the light pixels on the foreheads. the eye whites are
     already correct so the rest of the light pixels are skin"; skin_masks_from_descriptions.FOREHEAD_LIGHT).  The
-    audits count them as owner-approved exceptions, not as faults."""
+    audits count them as owner-approved exceptions, not as faults.  So are the reviewed face light spots (the owner,
+    2026-12-11: "Make sure all light spots are covered on the face!!!"; skin_face_spots.FACE_SPOTS)."""
     import skin_masks_from_descriptions as D
-    return D.forehead_listed(TITLE, stem, row, col, shape)
+    import skin_face_spots as FS
+    return D.forehead_listed(TITLE, stem, row, col, shape) | FS.listed(TITLE, stem, row, col, shape)
 
 
 def only_wanted(only, stem):

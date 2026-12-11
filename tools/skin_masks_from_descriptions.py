@@ -3181,6 +3181,23 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
     record["features"]["forehead light pixels toned (reviewed)"] = n_light
     record["features"]["forehead light pixels listed but not found"] = n_unfound
     record["features"]["eye-white pixels no longer toned after the forehead light"] = strip_whites()
+    # FACE SPOTS (the owner, 2026-12-11: "Make sure all light spots are covered on the face!!!"): every other light
+    # spot of a face, reviewed by eye on Ebony (tools/skin_face_spots.py), is skin; after the last eye-white strip, so
+    # nothing undoes it, and toned on purpose (`filled`)
+    import skin_face_spots as FS
+    n_spots = n_spots_off = 0
+    for _sex, sheet, r, c, _others, sl in each_cell("head"):
+        listed = FS.listed(game, sheet, r, c, new_skin[sheet][sl].shape)
+        if not listed.any():
+            continue
+        put = listed & (sheets[sheet][0][sl][..., 3] >= 128) & ~new_skin[sheet][sl]
+        n_spots_off += int((listed & (sheets[sheet][0][sl][..., 3] < 128)).sum())
+        new_skin[sheet][sl] |= put
+        soft_on[sheet][sl] &= ~put
+        filled[sheet][sl] |= put
+        n_spots += int(put.sum())
+    record["features"]["face light spots toned (reviewed)"] = n_spots
+    record["features"]["face light spots listed off the sprite"] = n_spots_off
     # the big heads' blended ring (FACE FILL) is toned on purpose (the owner 2026-12-06: no light outline at the brows
     # and lashes): it is counted on its own, and every other feature pixel must be untoned; so is the band under the
     # hair (FACE FINISH, the owner 2026-12-07), which the brown-iris and pink-brow tests see beside the eyes
