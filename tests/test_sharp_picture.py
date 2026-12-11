@@ -586,8 +586,7 @@ def test_the_shipped_dll_exports_and_imports(harness):
     for name, exports in (("vf1sharp.dll", shipped),
                           ("vf1sharp.test.dll", shipped | {"VF1SharpPicture_TestPicture",
                                                            "VF1SharpPicture_TestUseModule",
-                                                           "VF1SharpPicture_TestStepDown",
-                                                           "VF1SharpPicture_TestDraws"})):
+                                                           "VF1SharpPicture_TestStepDown"})):
         pe = pefile.PE(str(harness / name))
         assert {s.name.decode() for s in pe.DIRECTORY_ENTRY_EXPORT.symbols if s.name} == exports, name
         # Direct3D comes from the d3d9.dll SDL already loaded: nothing but KERNEL32 and USER32 is imported
@@ -629,32 +628,6 @@ def test_black_bars(harness):
     assert "ok screen-size window: a click on a black bar does nothing" in text
     assert "ok screen-size window: the mouse over the left bar is the picture's left edge (0," in text
     assert re.search(r"== (\d+) check\(s\), 0 failure\(s\) ==", text)
-
-
-def test_still_frames_are_not_drawn_again(harness):
-    """A frame identical to the one on screen is not drawn or presented again (the owner, 2026-12-10: "i find
-    noticeable lag with popups and changing screens"). Every change draws at once and shows that frame: a popup
-    opening and closing, the mouse pointer moving one pixel, an animation, one pixel. Closing the popup gives the
-    first picture back byte for byte, and a long still stretch is drawn again once every 30 frames."""
-    text = run(harness, "fixed", "bars")
-    steps = re.findall(r"^(ok|FAIL) still frames, (.+?): (drawn|not drawn again) \((\d+) drawn\)$", text, re.M)
-    assert len(steps) == 20, text
-    assert all(s[0] == "ok" for s in steps), steps
-    assert sum(1 for s in steps if s[2] == "not drawn again") == 10
-    shown = re.findall(r"^ok still frames, .+: the picture on screen is this frame's \(largest difference \d+/255\)$",
-                       text, re.M)
-    assert len(shown) == 20, text
-    assert "ok still frames: after the popup closes the picture is the first one, byte for byte" in text
-    assert "ok still frames: 31 still frames are drawn again once (1)" in text
-    assert "ok still frames: the first screen again is the first picture, byte for byte" in text
-    assert re.search(r"== (\d+) check\(s\), 0 failure\(s\) ==", text)
-
-
-def test_the_still_frame_skip_keeps_sdl_able_to_take_over():
-    """SDL's own copy of each frame is skipped while the filter draws; if the filter stops, SDL is handed the last
-    picture before it draws."""
-    assert "sp_hand_back();" in SOURCE and "g_update_texture(g_last_texture, NULL, g_last_pixels, g_last_pitch)" in SOURCE
-    assert "#define SP_STILL_MOST 30" in SOURCE
 
 
 def test_stretch(harness):
