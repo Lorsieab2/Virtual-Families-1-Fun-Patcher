@@ -739,7 +739,7 @@ def test_a_button_in_custom_events_settings_and_a_tools_link_each_with_its_guide
 # src/vf2_custom_event_library.py there are the same file but for the game's number (vf1_/vf2_, "Virtual Families
 # 1"/"2"). Both repositories pin the same hash of the module with the number taken out; a change to the library is
 # made in both and the pin changed in both (tests/test_custom_event_library.py there has this same test).
-TWIN_SHA256 = "848af1b911ecec0f2c1375d03f9ef2982f504cfc9eb66b6baa2091ff4db25f5e"
+TWIN_SHA256 = "68aa11ed169d6ed5da85ce8bd4f072a8f8bb6710e748ceb6c8b0c42688a3eb31"
 
 
 def twin_text(text: str) -> str:

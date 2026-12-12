@@ -178,6 +178,10 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_sliders.py": ("SECTION", "NEVER_FAILS_ID"),
     "vf1_custom_events.py": ("FOLDER_NAME", "COMPILED_NAME", "FILTERS_SECTION", "FORMAT_LINE", "NOTE_PREFIX",
                              "KEYWORDS"),
+    # the game's name, file and folder names, and a new page's text and a new button's words (written into the
+    # event's file, as the player's own text)
+    "vf1_custom_event_library.py": ("GAME_NAME", "EXAMPLE_NAME", "NEW_TEXT", "NEW_BUTTON", "BACKUP_FOLDER",
+                                    "LOG_FOLDER", "LOG_NAME"),
 }
 # Shown words not yet in the lookup, on purpose: the Upscaling tab (Picture size and the AI 4K Filter)
 # is left to the Upscaling work, and the How to Use guide's text comes from how_to_use.json, changed with them. They
