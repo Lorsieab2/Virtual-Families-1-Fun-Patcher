@@ -21124,6 +21124,22 @@
    ]
   },
   {
+   "name": "picture_maker.copy_missing",
+   "english": "{count} file(s) are not in {folder} ({files}).",
+   "room": 138,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.copy_not_written",
+   "english": "The picture cache could not be written in {folder} ({error}).",
+   "room": 183,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.count",
    "english": "{count} of {total} pictures",
    "room": 81,
@@ -21318,6 +21334,14 @@
   {
    "name": "picture_maker.find",
    "english": "Find",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.find_game",
+   "english": "Find game...",
    "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"
@@ -21540,6 +21564,30 @@
    ]
   },
   {
+   "name": "picture_maker.none_found",
+   "english": "The pictures come from your own copy of Virtual Families, and none was found yet: click \"Find game...\" and pick its game folder (the one with the Images folder).",
+   "room": 483,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.not_a_game_folder",
+   "english": "{folder} is not a Virtual Families game folder: its Images folder does not have every picture the game draws family members with.",
+   "room": 387,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.not_copied",
+   "english": "The pictures could not be copied: {why} They are read from the game folder while this window is open.",
+   "room": 303,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.not_listed",
    "english": "Not listed: {problems}",
    "room": 80,
@@ -21639,6 +21687,14 @@
    "name": "picture_maker.picture_first",
    "english": "Pick a picture first.",
    "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.pictures_copied_from",
+   "english": "Pictures from {folder}, copied into Picture Studio Pictures. {look}",
+   "room": 201,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]

@@ -18,3 +18,5 @@ patcher/translations/Shared/
 
 # The Picture Maker's My pictures tab: the player's own kept pictures
 patcher/My Pictures/
+# Picture Studio's own copy of the game's pictures (vf1_picture_image.cache_root)
+patcher/Picture Studio Pictures/

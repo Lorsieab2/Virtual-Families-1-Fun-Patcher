@@ -24,6 +24,13 @@ MANIFEST = ROOT / "patcher" / "manifest.json"
 SAVECOPIES = Path(os.environ.get("VF1_SAVECOPIES") or r"C:\vf1\savecopies")
 
 
+@pytest.fixture(autouse=True)
+def _own_picture_studio_pictures(tmp_path_factory, monkeypatch):
+    """Picture Studio copies the game's pictures into "Picture Studio Pictures" beside the patcher
+    (vf1_picture_image.cache_root); each test gets its own, empty, instead."""
+    monkeypatch.setenv("VF1_PICTURE_STUDIO_PICTURES", str(tmp_path_factory.mktemp("pss") / "Picture Studio Pictures"))
+
+
 @pytest.fixture(scope="session")
 def vanilla_dir() -> Path:
     value = os.environ.get("VF1_VANILLA_DIR")

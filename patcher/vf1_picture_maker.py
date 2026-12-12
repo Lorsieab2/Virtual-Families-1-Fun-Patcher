@@ -23,13 +23,18 @@ Laid out as the Fish and Plant Tycoon patcher's Picture Studio (src/picture_stud
   picture file, text in the game's fonts or another tab's picture, fitted to its size -- kept in the patcher's own
   "My Pictures" folder and put into a modded game folder (its original kept, and put back) only when asked.
 
-The pictures are read from the chosen game folder at run time (vf1_people_pictures); no game art ships
-with the patcher. Nothing is written but the PNGs the player saves and, on My pictures, the pictures kept and
-the ones put into (or back in) a modded game folder.
+The pictures come from the player's own game folder, copied once into "Picture Studio Pictures" beside the
+patcher and read from there, as the Virtual Villagers patcher's Picture Studio does (picture_source; "Find game..."
+copies them again); no game art ships with the patcher. The art source is one object, pp.Art(folder, look), with
+`folder` the copy: an HD source can be one more folder later, never a second renderer. Saves and game folders are
+only read. Nothing is written but the PNGs the player saves, the copy and, on My pictures, the pictures kept and
+the ones put into (or back in) a modded game folder (never the copy; the copy is made again after).
 """
 from __future__ import annotations
 
+import os
 import tkinter as tk
+from dataclasses import dataclass
 from pathlib import Path
 from tkinter import filedialog, messagebox, ttk
 
@@ -130,8 +135,111 @@ def export_options(size: str, width: str = "", height: str = "", margin: bool = 
     return options
 
 
+# ------------------------------------------------------------------ where the pictures are read from
+# The Virtual Villagers patcher's way (vv_picture_image.py picture_source and build_cache, :903-1142, and its
+# Everything tab's copy), as the Virtual Families 2 patcher ports it: the pictures are copied once from the game
+# folder (only read) into "Picture Studio Pictures" beside the patcher, and read from there.
+NOT_A_GAME_FOLDER = W("picture_maker.not_a_game_folder", "{folder} is not a Virtual Families game folder: its Images "
+                      "folder does not have every picture the game draws family members with.")
+NONE_FOUND = W("picture_maker.none_found", "The pictures come from your own copy of Virtual Families, and none was "
+               "found yet: click \"Find game...\" and pick its game folder (the one with the Images folder).")
+NOT_COPIED = W("picture_maker.not_copied", "The pictures could not be copied: {why} They are read from the game "
+               "folder while this window is open.")
+EVERYTHING_KIND = " (Everything)"
+# The two files beside the exe the Everything tab draws (vf1_art_house.LSMAP, vf1_art_sheets: icon.bmp).
+EVERYTHING_ROOT_FILES = ("Assets/lsmap.dat", "icon.bmp")
+
+
+@dataclass(frozen=True)
+class Source:
+    """Where the pictures are read from: `folder` is the copy in Picture Studio Pictures (made from `copied_from`),
+    or the game folder itself when no copy could be made (`problem` says why), or None."""
+    folder: Path | None
+    copied_from: str = ""
+    problem: str = ""
+
+
+def is_game_folder(folder) -> bool:
+    """A Virtual Families game folder: its Images has every picture the game draws family members with (and its
+    Assets the drawing table, animpts.dat)."""
+    return folder is not None and not pp.Art(folder).problem()
+
+
 def game_folder_problem(folder: Path | None) -> str:
     return pp.Art(folder).problem()
+
+
+def _files_under(folder: Path, sub: str) -> list[str]:
+    """Every file under folder/sub, as paths relative to `folder` with "/" (only read)."""
+    root = Path(folder).joinpath(*sub.split("/"))
+    out = []
+    if root.is_dir():
+        for dirpath, _dirs, names in os.walk(root):
+            for name in names:
+                out.append((Path(dirpath) / name).relative_to(folder).as_posix())
+    return sorted(out, key=str.casefold)
+
+
+def people_required() -> list[str]:
+    return [f"Images/{name}" for name in pp.required_files()] + [pp.ANIMPTS.as_posix()]
+
+
+def people_files(folder: Path) -> list[str]:
+    """What the people tabs and the Text tab read from a game folder, beyond people_required(): the stock pictures
+    the patcher keeps for the ones it replaced (the "Stock game" look), the font pictures and the game's exe (the
+    fonts' glyph tables are in it: vf1_game_fonts.Fonts)."""
+    import vf1_game_fonts as gf
+    originals = pp.ORIGINALS.as_posix()
+    names = people_required() + [f"{originals}/Images/{name}" for name in pp.required_files()]
+    names += [f"Images/{name}.png" for name in gf.GAME_FONTS + gf.UNUSED_FONTS] + [gf.EXE_NAME]
+    return names
+
+
+def everything_files(folder: Path) -> list[str]:
+    """What the Everything tab reads from a game folder: every file of its Images, and the two beside the exe."""
+    return _files_under(folder, "Images") + list(EVERYTHING_ROOT_FILES)
+
+
+def people_copy() -> Path:
+    return pi.cache_root() / pi.GAME_TITLE
+
+
+def everything_copy() -> Path:
+    return pi.cache_root() / pi.EVERYTHING / pi.GAME_TITLE
+
+
+def copy_problem(exc: pi.CopyFailed) -> str:
+    """VV's sentence for a copy that could not be made (vv_picture_studio.py:771-773), with why."""
+    if exc.missing:
+        shown = ", ".join(exc.missing[:4]) + (" ..." if len(exc.missing) > 4 else "")
+        why = T("picture_maker.copy_missing", "{count} file(s) are not in {folder} ({files}).", count=len(exc.missing),
+                folder=exc.folder, files=shown)
+    else:
+        why = T("picture_maker.copy_not_written", "The picture cache could not be written in {folder} ({error}).",
+                folder=exc.folder, error=exc.error)
+    return T(NOT_COPIED, why=why)
+
+
+def picture_source(game_folder: Path | None, rebuild: bool = False, everything: bool = False) -> Source:
+    """The pictures (VV's picture_source): the copy, when it is whole and was made from this game folder (or no
+    game folder is given, or it is not one); else copied now from the game folder; else read from the game folder
+    itself, with why. `rebuild`: copied again (Find game..., and after My pictures wrote into the folder).
+    `everything`: the Everything tab's copy (every file of Images)."""
+    target, kind = (everything_copy(), EVERYTHING_KIND) if everything else (people_copy(), "")
+    required = people_required()
+    existing = pi.PictureCopy(target, required, kind)
+    if is_game_folder(game_folder):
+        if existing.ok and not rebuild and pi.same_folder(existing.built_from, game_folder):
+            return Source(target, existing.built_from)
+        names = everything_files(game_folder) if everything else people_files(game_folder)
+        try:
+            pi.build_copy(game_folder, names, target, required, kind)
+        except pi.CopyFailed as exc:
+            return Source(game_folder, "", copy_problem(exc))
+        return Source(target, str(game_folder))
+    if existing.ok:
+        return Source(target, existing.built_from)
+    return Source(game_folder)
 
 
 # Make your own: (spec key, label, choices) -- choices are (value, label) pairs.  tr=E: in English (a file name).
@@ -320,7 +428,13 @@ class PictureMaker:
         self.things: list[pp.SavedThing] = []
         self.thing_nodes: dict[str, pp.SavedThing] = {}
         self.shown: dict[str, pi.Image] = {}
-        self.arts: dict[tuple, pp.Art] = {}
+        self.arts: dict[str, pp.Art] = {}             # look -> the art of the pictures read now (self.source)
+        self.source = Source(None)                    # where the people's pictures are read from
+        self.everything_source = Source(None)         # where the Everything tab's are
+        self.copy_failed: dict[str, str] = {}         # game folder -> why its pictures could not be copied
+        self.everything_failed: dict[str, str] = {}
+        self.everything_rebuild = False               # Find game...: the Everything tab copies again when shown
+        self.catalogue_folder: Path | None = None
         self.quiet = False                            # tests: messages are kept, not shown
         self.last_message = ""
         self._build()
@@ -371,8 +485,8 @@ class PictureMaker:
         self.game_box.grid(row=0, column=1, sticky="w", padx=(4, 4))
         self.game_box.bind("<<ComboboxSelected>>", lambda _e: self._game_changed())
         self.game_box.bind("<Return>", lambda _e: self._game_changed())
-        ttk.Button(top, text=T("picture_maker.choose", "Choose..."), command=self.choose_game).grid(row=0, column=2,
-                                                                                                sticky="w")
+        self.find_button = ttk.Button(top, text=T("picture_maker.find_game", "Find game..."), command=self.find_game)
+        self.find_button.grid(row=0, column=2, sticky="w")
         ttk.Button(top, text="?", width=2, command=self._help).grid(row=0, column=3, sticky="e", padx=(12, 0))
         ttk.Label(top, text=T("picture_maker.save_folder", "Save folder:"), font=self.fonts["text"]).grid(
             row=1, column=0, sticky="w", pady=(6, 0))
@@ -529,36 +643,89 @@ class PictureMaker:
             self.game_var.set(values[0])
         self._game_changed()
 
-    def choose_game(self, chosen: str | None = None) -> str:
+    def find_game(self, chosen: str | None = None) -> str:
+        """"Find game...": pick a game folder; its pictures are copied into Picture Studio Pictures (the game folder
+        is only read), as the Virtual Villagers patcher's find_game (vv_picture_studio.py:748-775): a folder that is
+        not the game's is refused, and a copy that cannot be made is said (the pictures are then read from the game
+        folder). Returns "" or what was said."""
         if chosen is None:
             chosen = filedialog.askdirectory(parent=self.window, title=T("picture_maker.choose_game_title",
                                                                          "Choose your Virtual Families game folder"))
         if not chosen:
             return ""
-        problem = game_folder_problem(Path(chosen))
-        if problem:
-            self._tell("warning", problem)
-            return problem
-        self.game_folders.insert(0, Path(chosen))
-        self.game_var.set(str(Path(chosen)))
-        self._fill_games()
-        return ""
+        folder = Path(chosen)
+        if folder.name.lower() == "images":
+            folder = folder.parent
+        if not is_game_folder(folder):
+            result = T(NOT_A_GAME_FOLDER, folder=folder)
+            self._tell("warning", result)
+            return result
+        self.everything_rebuild = True                # the Everything tab copies from this folder when next shown
+        source = picture_source(folder, rebuild=True)
+        self.copy_failed.pop(str(folder), None)
+        if source.problem:
+            self.copy_failed[str(folder)] = source.problem
+            self._tell("warning", source.problem)
+        self.game_folders.insert(0, folder)
+        self.game_var.set(str(folder))
+        self._fill_games()                            # _game_changed: the copy just made is used
+        return source.problem
 
     def game_folder(self) -> Path | None:
+        """The game folder chosen at the top (only read, but by My pictures; never Picture Studio's own copy)."""
         text = self.game_var.get().strip().strip('"')
-        return Path(text) if text else None
+        if not text:
+            return None
+        folder = Path(text)
+        return folder.parent if folder.name.lower() == "images" else folder
 
     def art(self, look: str = "game") -> pp.Art:
-        key = (str(self.game_folder()), look)
-        if key not in self.arts:
-            self.arts[key] = pp.Art(self.game_folder(), look)
-        return self.arts[key]
+        """The pictures as `look` has them, read from where self.source says (the copy, as a rule)."""
+        if look not in self.arts:
+            self.arts[look] = pp.Art(self.source.folder, look)
+        return self.arts[look]
+
+    def _read_source(self) -> None:
+        """Where the pictures come from for the game folder chosen (picture_source); a folder whose copy failed is
+        read directly, without trying again until Find game..."""
+        folder = self.game_folder()
+        failed = self.copy_failed.get(str(folder)) if folder is not None else None
+        if failed is not None and is_game_folder(folder):
+            self.source = Source(folder, "", failed)
+        else:
+            self.source = picture_source(folder)
+            if self.source.problem and folder is not None:
+                self.copy_failed[str(folder)] = self.source.problem
+        self.arts = {}
 
     def _game_changed(self) -> None:
+        self._read_source()
+        self._refresh_pictures()
+        if hasattr(self, "my_pictures"):
+            self.my_pictures.fill()
+
+    def copy_again(self) -> None:
+        """After My pictures wrote into the game folder: its pictures are copied again, so what is drawn is what
+        the folder has now."""
+        folder = self.game_folder()
+        if folder is None or not pi.same_folder(self.source.copied_from, folder):
+            return
+        self.source = picture_source(folder, rebuild=True)
+        if self.source.problem:
+            self.copy_failed[str(folder)] = self.source.problem
+        self.arts = {}
+        self.everything_rebuild = True
+        self._refresh_pictures()
+
+    def _status(self) -> None:
+        folder = self.game_folder()
         art = self.art()
-        problem = art.problem()
-        if problem:
-            self.status_var.set(problem)
+        words = []
+        if folder is not None and not is_game_folder(folder):
+            words.append(T(NOT_A_GAME_FOLDER, folder=folder))
+        if art.problem():
+            if folder is None:
+                words.append(T(NONE_FOUND))
         else:
             patched = art.patched_files()
             if patched:
@@ -569,16 +736,25 @@ class PictureMaker:
                          "pictures; From my save shows them, as the game does.", patches=names)
             else:
                 look = T("picture_maker.stock_pictures", "This game folder has the stock pictures.")
-            self.status_var.set(T("picture_maker.pictures_from", "Pictures from {folder}. {look}", folder=art.folder,
-                                  look=look))
+            if self.source.copied_from:
+                words.append(T("picture_maker.pictures_copied_from", "Pictures from {folder}, copied into Picture "
+                               "Studio Pictures. {look}", folder=self.source.copied_from, look=look))
+            else:
+                words.append(T("picture_maker.pictures_from", "Pictures from {folder}. {look}", folder=art.folder,
+                               look=look))
+        if self.source.problem:
+            words.append(self.source.problem)
+        self.status_var.set(" ".join(words))
+
+    def _refresh_pictures(self) -> None:
+        """Everything drawn again from the pictures read now."""
+        self._status()
         if hasattr(self, "save_tree"):
             self._show_saved()
             self._show_custom()
         if hasattr(self, "all_tree"):
             self.catalogue = None
             self._all_tab_shown()
-        if hasattr(self, "my_pictures"):
-            self.my_pictures.fill()
 
     def _fill_folders(self) -> None:
         values = [str(f) for f in self.save_folders]
@@ -893,21 +1069,39 @@ class PictureMaker:
     def _all_tab_shown(self) -> None:
         if self.notebook.index(self.notebook.select()) != self.notebook.index(self.all_tab):
             return
-        if self.catalogue is None:
+        if self._catalogue_stale():
             self.window.configure(cursor="watch")
             self.window.update_idletasks()
             try:
-                self.catalogue_files = ga.GameFiles(self.game_folder())
-                self.catalogue = ga.catalogue(self.catalogue_files)
+                self._make_catalogue()
             finally:
                 self.window.configure(cursor="")
             self._fill_all()
 
+    def _catalogue_stale(self) -> bool:
+        return self.catalogue is None or self.everything_rebuild or self.catalogue_folder != self.game_folder()
+
+    def _make_catalogue(self) -> None:
+        """The Everything tab's pictures: its own copy in Picture Studio Pictures (every file of the game folder's
+        Images, and the two files beside the exe it draws, copied the first time, as the Virtual Villagers patcher's
+        Everything tab copies them), else the game folder itself."""
+        folder = self.game_folder()
+        failed = self.everything_failed.get(str(folder)) if folder is not None else None
+        if failed is not None and not self.everything_rebuild and is_game_folder(folder):
+            self.everything_source = Source(folder, "", failed)
+        else:
+            self.everything_source = picture_source(folder, rebuild=self.everything_rebuild, everything=True)
+            if self.everything_source.problem and folder is not None:
+                self.everything_failed[str(folder)] = self.everything_source.problem
+        self.everything_rebuild = False
+        self.catalogue_files = ga.GameFiles(self.everything_source.folder)
+        self.catalogue = ga.catalogue(self.catalogue_files)
+        self.catalogue_folder = folder
+
     def ensure_catalogue(self) -> ga.Catalogue:
         """The catalogue of the chosen game folder (the tests, and the tab when it is first shown)."""
-        if self.catalogue is None:
-            self.catalogue_files = ga.GameFiles(self.game_folder())
-            self.catalogue = ga.catalogue(self.catalogue_files)
+        if self._catalogue_stale():
+            self._make_catalogue()
             self._fill_all()
         return self.catalogue
 
@@ -963,6 +1157,8 @@ class PictureMaker:
         text = T("picture_maker.pick_picture", "Pick a picture to see it as the game draws it.")
         if cat.problems:
             text += " " + T("picture_maker.not_listed", "Not listed: {problems}", problems=" ".join(cat.problems))
+        if self.everything_source.problem:
+            text += " " + self.everything_source.problem
         info.configure(text=text, foreground="")
         self.canvas_clear(self.all_preview)
 

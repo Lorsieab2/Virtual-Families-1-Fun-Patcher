@@ -22,12 +22,17 @@ over black and white and compare (tests/test_picture_maker.py).
 from __future__ import annotations
 
 import base64
+import hashlib
+import json
 import math
 import os
 import re
+import shutil
 import struct
+import time
 import uuid
 import zlib
+from datetime import datetime, timezone
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -604,3 +609,184 @@ class Draw:
     y: int
     scale: float = 1.0
     alpha: float = 1.0
+
+
+# ------------------------------------------------------------------ Picture Studio's own copy of the game's pictures
+# The Virtual Villagers patcher's "Picture Studio Pictures" (its vv_picture_image.py:903-1142 for the villagers, and
+# its Everything tab's copy), as the Virtual Families 2 patcher ports it: the game's pictures copied once from the
+# player's own game folder (only read) into a folder beside the patcher, checked against a manifest of sizes and
+# SHA-256s before use, and read from there. No game art ships with the patcher. The words a window shows for a copy
+# that cannot be made are vf1_picture_maker's (CopyFailed carries what happened).
+
+CACHE_FOLDER = "Picture Studio Pictures"
+CACHE_FORMAT = "Virtual Families 1 Patcher: Picture Studio Pictures"
+CACHE_VERSION = 1
+MANIFEST = "manifest.json"
+GAME_TITLE = "Virtual Families"                 # the copy's own folder (VV: one for each of its five games)
+EVERYTHING = "Everything"                       # the Everything tab's copy: <root>\Everything\Virtual Families
+CACHE_ROOT_VARIABLE = "VF1_PICTURE_STUDIO_PICTURES"     # the tests point the copies elsewhere
+
+
+def cache_root() -> Path:
+    """"Picture Studio Pictures" beside the patcher (as its "My Pictures" folder is)."""
+    return Path(os.environ.get(CACHE_ROOT_VARIABLE) or Path(__file__).resolve().parent / CACHE_FOLDER)
+
+
+def _sha256(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest().upper()
+
+
+def _relative_ok(name: str) -> bool:
+    """A path inside the copy ("Images/female_heads00.png"): relative, no way out of it."""
+    parts = str(name).split("/")
+    return bool(name) and not str(name).startswith("/") and all(p not in ("", ".", "..") and ":" not in p
+                                                                 and "\\" not in p for p in parts)
+
+
+_CHECKED: dict[tuple, tuple] = {}   # (folder, format, manifest's size and time) -> (problem, built from, files' stats)
+
+
+def _stats(folder: Path, names) -> tuple:
+    out = []
+    for name in names:
+        try:
+            st = folder.joinpath(*name.split("/")).stat()
+            out.append((st.st_size, st.st_mtime_ns))
+        except OSError:
+            out.append(None)
+    return tuple(out)
+
+
+class PictureCopy:
+    """A copy of a game folder's pictures, checked against its manifest (VV's CacheSource): a missing, changed or
+    unlisted file, a file of `required` not in it, or an unreadable manifest, and it is not used (`problem` says
+    why, in English: it is never shown). The SHA-256s are checked again whenever the manifest or a file's size or
+    time changes."""
+
+    def __init__(self, folder: Path, required=(), kind: str = "") -> None:
+        self.folder = Path(folder)
+        self.format = CACHE_FORMAT + kind
+        self.problem = ""
+        self.built_from: str | None = None
+        manifest_path = self.folder / MANIFEST
+        try:
+            stat = manifest_path.stat()
+        except OSError:
+            self.problem = "no copy"
+            return
+        key = (str(self.folder).casefold(), self.format, tuple(sorted(required)), stat.st_size, stat.st_mtime_ns)
+        known = _CHECKED.get(key)
+        if known is None or _stats(self.folder, known[2]) != known[3]:
+            known = _CHECKED[key] = self._check(manifest_path, required)
+        self.problem, self.built_from = known[0], known[1]
+
+    def _check(self, manifest_path: Path, required) -> tuple:
+        """(problem, built from, the files listed, their sizes and times when checked)."""
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            return f"its manifest could not be read ({exc})", None, (), ()
+        if not isinstance(manifest, dict) or manifest.get("format") != self.format \
+                or manifest.get("version") != CACHE_VERSION or not isinstance(manifest.get("files"), dict) \
+                or not manifest["files"]:
+            return "its manifest is not this version's", None, (), ()
+        files = manifest["files"]
+        names = tuple(files)
+        stats = _stats(self.folder, names)
+        listed = {n.casefold() for n in files}
+        if any(n.casefold() not in listed for n in required):
+            return "it is partial", None, names, stats
+        for name, entry in files.items():
+            if not isinstance(entry, dict) or not _relative_ok(name):
+                return f"its manifest entry for {name!r} is not valid", None, names, stats
+            try:
+                data = self.folder.joinpath(*name.split("/")).read_bytes()
+            except OSError:
+                return f"{name} is missing from it", None, names, stats
+            if len(data) != entry.get("size") or _sha256(data) != str(entry.get("sha256", "")).upper():
+                return f"{name} does not match its manifest", None, names, stats
+        return "", str(manifest.get("built_from") or ""), names, stats
+
+    @property
+    def ok(self) -> bool:
+        return not self.problem
+
+
+def same_folder(a, b) -> bool:
+    if not a or not b:
+        return False
+    return os.path.normcase(os.path.abspath(str(a))) == os.path.normcase(os.path.abspath(str(b)))
+
+
+class CopyFailed(Exception):
+    """A copy that could not be made: `missing` (file names of `required` not in `folder`, the game folder), or
+    `error` (the OSError writing it in `folder`, the copy's own folder)."""
+
+    def __init__(self, folder: Path, missing=(), error: Exception | None = None) -> None:
+        super().__init__(str(error) if error is not None else ", ".join(missing))
+        self.folder = Path(folder)
+        self.missing = list(missing)
+        self.error = error
+
+
+def _replace(source: Path, target: Path) -> None:
+    """os.replace for a folder just written: Windows refuses to move a folder while a virus scanner still has a file
+    in it open (PermissionError, for a moment), so it is tried again for up to about two seconds."""
+    for wait in (0.05, 0.1, 0.2, 0.4, 0.6, 0.8, 0):
+        try:
+            os.replace(source, target)
+            return
+        except PermissionError:
+            if not wait:
+                raise
+            time.sleep(wait)
+
+
+def build_copy(game_folder: Path, names, target: Path, required=(), kind: str = "") -> None:
+    """Every file of `names` ("Images/<...>" and the like, under the game folder, only read) copied into `target`,
+    all or nothing: written in a temporary folder beside it, checked, then swapped in (VV's build_cache). A file of
+    `required` that is not there: nothing is copied; any other one is left out. Raises CopyFailed."""
+    game_folder, target = Path(game_folder), Path(target)
+    files: dict[str, bytes] = {}
+    for name in dict.fromkeys(list(required) + list(names)):
+        try:
+            files[name] = game_folder.joinpath(*name.split("/")).read_bytes()
+        except OSError:
+            pass
+    missing = [n.split("/")[-1] for n in required if n not in files]
+    if missing:
+        raise CopyFailed(game_folder, missing=missing)
+    root = target.parent
+    temp = root / f".{target.name}.building-{uuid.uuid4().hex[:12]}"
+    old = root / f".{target.name}.old-{uuid.uuid4().hex[:12]}"
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        for leftover in root.glob(f".{target.name}.*"):
+            if leftover.is_dir():
+                shutil.rmtree(leftover, ignore_errors=True)
+        temp.mkdir()
+        entries = {}
+        for name, data in files.items():
+            path = temp.joinpath(*name.split("/"))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
+            entries[name] = {"size": len(data), "sha256": _sha256(data)}
+        manifest = {"format": CACHE_FORMAT + kind, "version": CACHE_VERSION,
+                    "built": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    "built_from": str(game_folder), "files": entries}
+        (temp / MANIFEST).write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        check = PictureCopy(temp, required, kind)
+        if not check.ok:
+            raise OSError(f"the new copy did not read back: {check.problem}")
+        if target.exists():
+            _replace(target, old)
+        _replace(temp, target)
+    except OSError as exc:
+        shutil.rmtree(temp, ignore_errors=True)
+        if old.exists() and not target.exists():
+            try:
+                os.replace(old, target)
+            except OSError:
+                pass
+        raise CopyFailed(root, error=exc) from None
+    shutil.rmtree(old, ignore_errors=True)

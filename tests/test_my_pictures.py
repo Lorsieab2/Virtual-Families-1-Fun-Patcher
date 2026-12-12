@@ -382,8 +382,11 @@ def test_the_tab(tk_root, modded, tmp_path):
         assert kept.is_file() and pi.decode_png(kept.read_bytes()) == tab.made
         node = next(n for n, s in tab.slot_nodes.items() if s.rel == slot.rel)
         assert tab.tree.set(node, "yours") == "kept"
+        copied = []
+        maker.copy_again = lambda: copied.append(True)     # Picture Studio's copy of the pictures is made again
         result = tab.install()
         assert result.done == ["Images/birdhStrip1.png"] and "next start" in maker.last_message
+        assert copied == [True]
         assert (modded / "Images" / "birdhStrip1.png").read_bytes() == kept.read_bytes()
         node = next(n for n, s in tab.slot_nodes.items() if s.rel == slot.rel)
         assert tab.tree.set(node, "yours") == "in this folder"
@@ -393,7 +396,7 @@ def test_the_tab(tk_root, modded, tmp_path):
         tab.refresh()
         assert tab.made is None                                           # no picture on Make your own here
         back = tab.put_back()
-        assert back.done == ["Images/birdhStrip1.png"]
+        assert back.done == ["Images/birdhStrip1.png"] and copied == [True, True]
         assert pi.decode_png((modded / "Images" / "birdhStrip1.png").read_bytes()) == solid(40, 6, (1, 2, 3, 255))
         # A picture made on another tab since is the one shown when My pictures is shown again.
         tab.select_slot("Images/birdhStrip1.png")

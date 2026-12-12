@@ -630,8 +630,11 @@ its windows has scroll bars, shown while it needs them.
                     or changed, so the game can stay open.
   Picture Studio    Draws your family exactly as the game draws them and
                     saves the pictures as PNGs with a clear background.
-                    Pick the game folder (its own pictures are used; none
-                    ship with the patcher), then:
+                    Pick the game folder with Find game... (its own
+                    pictures are used; none ship with the patcher). They
+                    are copied once into the Picture Studio Pictures
+                    folder beside the patcher and drawn from there; the
+                    game folder is only read. Then:
                     From my save: pick the save folder and the family;
                     click anyone to see them as they look now (age, hair
                     and face, outfit, a baby on the way), in the house in

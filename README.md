@@ -824,7 +824,13 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     the renderer's pixels must make the same screen; an adult's PNG must equal a Pillow composite of the cells
     at the emulated game's places; every carried number under every animation must draw as the game does, every
     carried picture's PNG must equal the Pillow composite, the animation start 0x485D50 must leave the pose and
-    direction the renderer uses, and the carried numbers read from the exe must be the catalog's. No game art ships; the pictures are read from the game folder when drawn.
+    direction the renderer uses, and the carried numbers read from the exe must be the catalog's. No game art ships. As the Virtual Villagers patcher's Picture Studio does, the
+    pictures are copied once from the game folder (only read) into *Picture Studio Pictures* beside the patcher, with a
+    manifest (each file's size and SHA-256; built in a temporary folder and swapped in), and read from there; a copy
+    that no longer matches its manifest, or was made from another folder, is made again. *Find game...* picks the
+    game folder (refusing one that is not the game's) and copies again; when no copy can be made Picture Studio says
+    why and reads the game folder itself. The Everything tab has its own copy (every file of Images, lsmap.dat and
+    icon.bmp). *My pictures* writes into the real game folder, never the copy, and the copy is made again after.
     Modules `patcher/vf1_picture_maker.py` (window), `patcher/vf1_people_pictures.py` (renderer),
     `patcher/vf1_picture_image.py` (image, PNG, the game's blitter).
     *Every picture* lists every picture the game folder has (about 12,200 with the vanilla game), by category,
