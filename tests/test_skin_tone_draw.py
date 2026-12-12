@@ -751,6 +751,68 @@ def test_the_portrait_big_head_and_big_body(vanilla_dir, built, art):
     assert "bigheads00.png" in swapped and "highrez_bodies_final2.png" in swapped
 
 
+@pytest.mark.parametrize("site, age, loaded", [(0x4365A7, 520, False), (0x43845F, 520, False),
+                                                (0x43845F, 520, True), (0x43845F, 960, False),
+                                                (0x44CAE6, 520, False)],
+                         ids=["adoption", "proposal", "proposal-pictures-loaded", "proposal-older", "title-screen"])
+def test_a_random_new_persons_first_portrait_is_already_toned(vanilla_dir, built, art, site, age, loaded):
+    """The owner (2026-12-11): "loading skin tones on villagers should be instant in all cases: ... Marriage proposals,
+    Adoption screens for adults". The Adoption certificate's candidate (0x4365A7) and the proposal's suitor (0x43845F)
+    are made through each scene's own call of SpawnSpecificPeep's wrapper (the DLL's hook gives the tone); the portrait's
+    big head and big body rows are made right then, so the scene's FIRST draw of them is already in their tone and
+    only copies kept rows (nothing is made in the frame) -- also when the portrait pictures were not loaded yet
+    this session (the hook loads them with the game's own GetImageGrid, as the draw would)."""
+    import skin_emu
+    from unicorn import UC_HOOK_CODE
+    from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_ESP
+
+    np, _recolour, sheet, _mask = art
+
+    def pixels(name):
+        a = sheet(name)
+        return a.shape[1], a.shape[0], a.tobytes()
+    emu = skin_emu.SkinEmu(vanilla_dir, built, pixels=pixels, wanted=SHEETS + ("peep_shadow1.png",), preferred=TONE)
+    emu.villager(female=False, age=age, head=HEAD, body=BODY, pose=0)
+    emu.name(0, "Fresh")
+    stock = emu.draw_portrait()                          # the game's own draw of the person the scene will make
+    if not loaded:
+        for image in (4, 5):                             # a new session: the portrait pictures not loaded yet
+            emu.grids.pop(image, None)
+            for entry in emu.entries.get(image, ()):
+                emu.w32(entry + 0x2C, 0)
+    emu.villager(female=False, age=600, head=3, body=4, pose=0)
+    emu.name(0, "Earlier")
+    assert emu.install() == 1
+
+    def spawn(e):                                        # the twelve-argument SpawnSpecificPeep: CVillager::Init
+        e.villager(female=False, age=age, head=HEAD, body=BODY, pose=0)
+        e.name(0, "Fresh")
+        e._ret_value(0, 0x30)(e)                         # slot 0, ret 30h
+    emu._code_hooks[0x48B2E0] = spawn
+    emu.u.hook_add(UC_HOOK_CODE, emu._code, begin=0x48B2E0, end=0x48B2E0)
+    from picture_emu import MANAGER, STACK
+    esp = STACK - 0x1000
+    for a in (age, 0, 0xFFFFFFFF):                       # SpawnPeep(-1, gender, age), pushed right to left
+        esp -= 4
+        emu.u.mem_write(esp, a.to_bytes(4, "little"))
+    emu.u.reg_write(UC_X86_REG_ESP, esp)
+    emu.u.reg_write(UC_X86_REG_ECX, MANAGER)
+    emu._fldcw()
+    emu.u.emu_start(site, site + 5, count=4_000_000_000)   # the scene's own call instruction
+    tone = emu.get_tone(0)[0]
+    assert 1 <= tone <= 10, tone                         # a tone (the Preferred skin tone, at this fixed clock)
+    made = emu.status()["made"]
+    if site == 0x44CAE6:                                 # the title screen's background family: never in a portrait,
+        assert made == 0 and not emu.r32(emu.entries[4].copy().pop() + 0x2C)    # nothing made or loaded for them
+        return
+    assert made == 2                                     # the big head's and the big body's rows, at the roll
+    first = emu.draw_portrait()                          # the scene's first frame
+    assert emu.status()["made"] == made                  # nothing made in the frame: only kept rows copied
+    swapped = _compare(emu, art, stock, first, SHEETS, tone)
+    assert sorted(swapped) == sorted([("bigheads10.png" if age >= 900 else "bigheads00.png"),
+                                      "highrez_bodies_final2.png"])
+
+
 def test_the_event_popups_portrait(vanilla_dir, built, art):
     emu = _emu(vanilla_dir, built, art)
     emu.villager(female=True, age=600, head=HEAD, body=BODY, pose=0)
