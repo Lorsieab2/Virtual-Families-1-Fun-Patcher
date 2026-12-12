@@ -114,7 +114,7 @@ def test_window_has_the_vf2_sections_and_buttons(app):
     root_frame = app.sections.master                        # the page (in a canvas that scrolls it on a short screen)
     assert [w.cget("text") for w in root_frame.winfo_children() if w.winfo_class() == "TLabelframe"] == ["Run Log"]
     tabs = [app.sections.tab(tab, "text") for tab in app.sections.tabs()]
-    assert tabs == ["Patches", "Picture", "Tools"], "the patch selection, the picture and the tools each a tab"
+    assert tabs == ["Patches", "Upscaling", "Tools"], "the patch selection, the picture and the tools each a tab"
     patches_tab = app.root.nametowidget(app.sections.tabs()[0])
     assert [w.cget("text") for w in patches_tab.winfo_children() if w.winfo_class() == "TLabelframe"] == \
         ["Patch Input", "Patch Settings"]
@@ -382,7 +382,9 @@ def test_settings_page_has_no_height_limit(app):
     print(f"settings page {app.settings_rows.content_height} px in {len(rows)} rows, tallest row {tallest} px")
     assert tallest * 2 < gui.SETTINGS_ROW_MAX_HEIGHT, tallest
     # The row model: one row per patch, each with its category, in the page's order, ready for a search box.
-    assert [row.setting_id for row in rows if row.kind == "setting"] == list(app.setting_vars)
+    # (Sharp Full Screen Picture's tick is the Upscaling tab's AI 4K Filter switch: no row here)
+    assert [row.setting_id for row in rows if row.kind == "setting"] == [
+        setting_id for setting_id in app.setting_vars if setting_id != gui.SHARP_PICTURE_ID]
     assert all(row.category for row in rows if row.kind != "placeholder")
     assert app.settings_canvas.cget("scrollregion").split() == ["0", "0", str(app.settings_rows.width),
                                                                 str(app.settings_rows.content_height)]
@@ -566,7 +568,8 @@ def _loaded(app):
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
     app.root.update_idletasks()
-    return [setting.label for setting in app.settings.values()]
+    # every patch's row, but Sharp Full Screen Picture's: its switch is on the Upscaling tab
+    return [setting.label for setting_id, setting in app.settings.items() if setting_id != gui.SHARP_PICTURE_ID]
 
 
 def test_patch_search_matches_names_only_any_case():
@@ -677,12 +680,12 @@ def test_the_preferred_skin_tone_is_in_skin_tones_settings_window(app, tmp_path)
     assert gui.SKIN_TONE_PREFERENCES[:3] == ("No preference", "Default/Base Game", "S1 Porcelain")
     assert len(gui.SKIN_TONE_PREFERENCES) == 12 and gui.SKIN_TONE_PREFERENCES[-1] == "S10 Ebony"
     assert app.skin_tone_preference() == 7 and app.skin_tone_random() == 35
-    # each row with options has a Settings... button (the sliders, Content Filters, Custom Events, Skin Tones, the AI 4K Filter and More
-    # Events' replacement chance), and
+    # each row with options has a Settings... button (the sliders, Content Filters, Custom Events, Skin Tones and More
+    # Events' replacement chance; the AI 4K Filter's are on the Upscaling tab), and
     # no row has a drop-down of its own any more
     widgets = list(_widgets_under(app.settings_inner))
     buttons = [w for w in widgets if w.winfo_class() == "TButton" and str(w.cget("text")) == gui.PATCH_SETTINGS_BUTTON]
-    assert len(buttons) == len(gui.sliders.SLIDERS) + 5
+    assert len(buttons) == len(gui.sliders.SLIDERS) + 4
     assert not [w for w in widgets if w.winfo_class() == "TCombobox"]
     dialog = app.open_skin_tone_settings()
     assert dialog.title() == "Skin Tones - Settings"

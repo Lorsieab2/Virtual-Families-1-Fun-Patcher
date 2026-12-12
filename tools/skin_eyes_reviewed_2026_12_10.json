@@ -1,0 +1,294 @@
+{
+  "owner": "2026-12-10: \"fix this guy's eyes. the right one should be like the left. same for all heads\" / \"i mean the right eye is not a neat circle like the left one. and the smeared eye too.\"",
+  "how": "Each cell (sheet row column): pixels (row:column in the cell) toned as skin (a light pixel on the bridge of the nose, between the two whites on the irises' rows, so the whites do not run together) and untoned (a stock eye-white pixel, gray-white, of this eye's white on the iris's rows, whose mirror in the other eye is untoned white, never joining the two whites). Frontal faces only. Every cell was looked at by eye on Ebony, before and after; the cells rejected by eye are not listed.",
+  "cells": {
+    "male_heads00 3 6": {
+      "tone": "27:21",
+      "untone": ""
+    },
+    "male_heads00 6 5": {
+      "tone": "25:25",
+      "untone": ""
+    },
+    "male_heads00 12 11": {
+      "tone": "",
+      "untone": "34:30 35:30"
+    },
+    "male_heads00 19 5": {
+      "tone": "26:24",
+      "untone": ""
+    },
+    "male_heads00 37 6": {
+      "tone": "",
+      "untone": "28:20"
+    },
+    "male_heads00 40 6": {
+      "tone": "",
+      "untone": "28:21"
+    },
+    "male_heads00 43 5": {
+      "tone": "",
+      "untone": "29:28"
+    },
+    "male_heads10 6 5": {
+      "tone": "25:25",
+      "untone": ""
+    },
+    "male_heads10 12 11": {
+      "tone": "",
+      "untone": "34:30 35:30"
+    },
+    "male_heads10 19 5": {
+      "tone": "26:24",
+      "untone": ""
+    },
+    "female_heads00 0 5": {
+      "tone": "",
+      "untone": "28:24"
+    },
+    "female_heads00 2 5": {
+      "tone": "26:25",
+      "untone": ""
+    },
+    "female_heads00 7 5": {
+      "tone": "25:26",
+      "untone": ""
+    },
+    "female_heads00 8 5": {
+      "tone": "25:26",
+      "untone": ""
+    },
+    "female_heads00 11 5": {
+      "tone": "",
+      "untone": "29:27 29:31"
+    },
+    "female_heads00 15 5": {
+      "tone": "26:26",
+      "untone": ""
+    },
+    "female_heads00 28 5": {
+      "tone": "",
+      "untone": "28:27"
+    },
+    "female_heads00 33 5": {
+      "tone": "",
+      "untone": "29:27"
+    },
+    "female_heads00 34 5": {
+      "tone": "",
+      "untone": "29:27"
+    },
+    "female_heads00 35 5": {
+      "tone": "26:26",
+      "untone": "28:25"
+    },
+    "female_heads00 35 6": {
+      "tone": "25:21",
+      "untone": ""
+    },
+    "female_heads00 38 5": {
+      "tone": "25:26",
+      "untone": ""
+    },
+    "female_heads00 39 4": {
+      "tone": "25:30",
+      "untone": ""
+    },
+    "female_heads00 45 5": {
+      "tone": "26:26",
+      "untone": ""
+    },
+    "female_heads10 0 5": {
+      "tone": "",
+      "untone": "28:24"
+    },
+    "female_heads10 2 5": {
+      "tone": "26:25",
+      "untone": ""
+    },
+    "female_heads10 6 4": {
+      "tone": "25:30",
+      "untone": ""
+    },
+    "female_heads10 8 5": {
+      "tone": "25:26",
+      "untone": ""
+    },
+    "female_heads10 15 5": {
+      "tone": "26:26",
+      "untone": ""
+    },
+    "female_heads10 35 5": {
+      "tone": "26:26",
+      "untone": ""
+    },
+    "female_heads10 35 6": {
+      "tone": "25:21",
+      "untone": ""
+    },
+    "female_heads10 38 5": {
+      "tone": "25:26",
+      "untone": ""
+    },
+    "female_heads10 42 5": {
+      "tone": "25:26",
+      "untone": ""
+    },
+    "female_heads10 45 5": {
+      "tone": "26:26",
+      "untone": ""
+    },
+    "bigheads00 5 4": {
+      "tone": "",
+      "untone": "48:54 50:55"
+    },
+    "bigheads00 10 1": {
+      "tone": "",
+      "untone": "47:62"
+    },
+    "bigheads00 10 4": {
+      "tone": "",
+      "untone": "44:54 44:63 46:63 47:63 48:63"
+    },
+    "bigheads00 10 5": {
+      "tone": "",
+      "untone": "45:38 46:38"
+    },
+    "bigheads00 11 1": {
+      "tone": "",
+      "untone": "46:53 48:63 50:53"
+    },
+    "bigheads00 13 4": {
+      "tone": "",
+      "untone": "51:60"
+    },
+    "bigheads00 13 5": {
+      "tone": "",
+      "untone": "52:49"
+    },
+    "bigheads00 19 5": {
+      "tone": "",
+      "untone": "48:43 49:43"
+    },
+    "bigheads00 20 1": {
+      "tone": "",
+      "untone": "42:49 43:49 44:49 44:62 46:49"
+    },
+    "bigheads00 27 4": {
+      "tone": "",
+      "untone": "45:53 47:63 48:62 49:55 49:61 50:43 50:56 50:60"
+    },
+    "bigheads00 29 4": {
+      "tone": "",
+      "untone": "44:63 45:63 46:54 46:63 47:54 47:63 48:54"
+    },
+    "bigheads00 30 4": {
+      "tone": "",
+      "untone": "47:53 50:54"
+    },
+    "bigheads00 34 4": {
+      "tone": "",
+      "untone": "47:54 49:54 50:54"
+    },
+    "bigheads00 36 4": {
+      "tone": "",
+      "untone": "46:65 47:55 47:64 48:55 48:64 49:56 49:63 50:62"
+    },
+    "bigheads00 36 5": {
+      "tone": "",
+      "untone": "45:44 46:44 50:42"
+    },
+    "bigheads00 37 4": {
+      "tone": "",
+      "untone": "45:66 46:66 47:66 48:56"
+    },
+    "bigheads00 37 5": {
+      "tone": "",
+      "untone": "45:44"
+    },
+    "bigheads00 42 1": {
+      "tone": "",
+      "untone": "42:63 43:63 45:63 46:49 46:62"
+    },
+    "bigheads00 42 4": {
+      "tone": "",
+      "untone": "45:51 46:64 49:51 51:63 52:62"
+    },
+    "bigheads00 43 1": {
+      "tone": "",
+      "untone": "43:49 43:62 44:49 44:62 45:49 47:61 48:48"
+    },
+    "bigheads00 43 4": {
+      "tone": "",
+      "untone": "43:53 43:63 46:53 50:62"
+    },
+    "bigheads00 48 4": {
+      "tone": "",
+      "untone": "47:41 48:41 48:54 49:41 49:54 50:41 51:42 52:43 52:61"
+    },
+    "bigheads00 49 4": {
+      "tone": "",
+      "untone": "54:61"
+    },
+    "bigheads00 49 5": {
+      "tone": "",
+      "untone": "53:50"
+    },
+    "bigheads10 5 4": {
+      "tone": "",
+      "untone": "48:54 50:55"
+    },
+    "bigheads10 10 5": {
+      "tone": "",
+      "untone": "48:38"
+    },
+    "bigheads10 11 1": {
+      "tone": "",
+      "untone": "46:53 48:63 50:53"
+    },
+    "bigheads10 13 4": {
+      "tone": "",
+      "untone": "51:60"
+    },
+    "bigheads10 13 5": {
+      "tone": "",
+      "untone": "52:49"
+    },
+    "bigheads10 19 5": {
+      "tone": "",
+      "untone": "48:43 49:43"
+    },
+    "bigheads10 20 1": {
+      "tone": "",
+      "untone": "42:49 43:49 44:49 44:62 46:49"
+    },
+    "bigheads10 34 4": {
+      "tone": "",
+      "untone": "47:54 49:54 50:54"
+    },
+    "bigheads10 36 4": {
+      "tone": "",
+      "untone": "46:65 47:55 47:64 48:55 48:64 49:56 49:63 50:62"
+    },
+    "bigheads10 36 5": {
+      "tone": "",
+      "untone": "45:44 46:44 50:42"
+    },
+    "bigheads10 37 4": {
+      "tone": "",
+      "untone": "45:66 46:66 47:66 48:56"
+    },
+    "bigheads10 37 5": {
+      "tone": "",
+      "untone": "45:44"
+    },
+    "bigheads10 42 1": {
+      "tone": "",
+      "untone": "42:63 43:63 45:63 46:49 46:62"
+    },
+    "bigheads10 43 1": {
+      "tone": "",
+      "untone": "43:49 44:49 44:62 45:49 47:61 48:48"
+    }
+  }
+}

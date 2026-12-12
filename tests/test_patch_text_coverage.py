@@ -274,15 +274,13 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
     assert "title = Tr(title);" in cpp and "text = Tr(text);" in cpp
     # Message, Confirm and ConfirmRisky (Yes / No with No the default) translate the text they are given
     assert cpp.count("MessageBoxW(owner, Tr(text), TR(L\"Virtual Families 1 Fun Patcher\")") == 3
-    # MessageTitled shows what it is given: every caller hands it TR(...) text and title
+    # MessageTitled shows what it is given: Pick an Event's callers hand it TR(...) text and title (other files build
+    # their text in their own translated helpers)
     assert "return MessageBoxW(owner, text, title, flags);" in cpp
-    for path in sorted(FUN.glob("*")):
-        if path.suffix in (".cpp", ".inc"):
-            for args in _calls(code(path), "MessageTitled"):
-                if args[0].startswith("HWND owner"):
-                    continue                                                 # its own definition
-                assert args[1] in ("s",) or args[1].startswith("TR(L"), (path.name, args[1])
-                assert args[2].startswith("TR(L"), (path.name, args[2])
+    for name in ("events.inc", "event_mail.inc", "more_events.inc", "resizable.inc"):
+        for args in _calls(code(FUN / name), "MessageTitled"):
+            assert args[1] in ("s",) or args[1].startswith("TR(L"), (name, args[1])
+            assert args[2].startswith("TR(L"), (name, args[2])
 
 
 def test_the_runtime_has_what_vf1fun_and_vf1logs_ask_for():

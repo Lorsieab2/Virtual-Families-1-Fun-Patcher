@@ -65,7 +65,9 @@ def test_the_picked_event_fires_through_the_games_own_path_and_the_list_is_alway
     # a picked e-mail is not fired here: it waits on the computer, the money back only if it cannot be put there
     mail = body.index("if (EventIsEmail(IslandEventList[index])) {")
     assert mail < fired and "EvMailQueue(EV_MAIL_GAME | (over ? EV_MAIL_OVERRIDE : 0), index, cost)" in body[mail:fired]
-    assert "LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);" in body
+    # the Pick record after the event names no price: it is on the Purchase made record (VV's layout; vf1logs.dll
+    # writes no Cost line for -1)
+    assert "LogFamilyEvent(LOGS_PICK_EVENT, -1, -1);" in body and "LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);" not in body
     # the override only answers CanFire through a copy of the vtable, in the patcher's memory: the executable's code
     # and its own vtables are never written
     assert "VirtualProtect" not in EVENTS and "WriteCode" not in EVENTS

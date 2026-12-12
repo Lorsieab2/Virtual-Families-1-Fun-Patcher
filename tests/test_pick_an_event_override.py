@@ -217,9 +217,11 @@ extern "C" __declspec(dllexport) int __cdecl T_MailDecode(int kind) {
     gMail[0].kind = kind; gMail[0].index = 1; gMail[0].cost = 2000; gMailCount = 1; gMailNatural = false;
     static unsigned char buf[4096];
     unsigned n = EvMailEncode(buf, 0x1234, 99);
-    EvMail out[EV_MAIL_MAX]; int count; bool natural;
-    int r = EvMailDecode(buf, n, 0x1234, 99, out, &count, &natural);
-    return r == 1 && count == 1 ? out[0].kind : -10 + r;
+    EvMail out[EV_MAIL_MAX], bad[EV_MAIL_MAX]; int count, badCount; bool natural;
+    int r = EvMailDecode(buf, n, 0x1234, 99, out, &count, &natural, bad, &badCount);
+    if (r == 1 && count == 1 && badCount == 0) return out[0].kind;
+    if (r == 1 && count == 0 && badCount == 1 && bad[0].cost == 2000) return -100;   // given back alone (#220)
+    return -10 + r;
 }
 extern "C" __declspec(dllexport) int __cdecl T_MailOpen(int kind, int index) {
     gMail[0].kind = kind; gMail[0].index = index; gMail[0].cost = 2000; gMailCount = 1; gMailNatural = false;
@@ -524,8 +526,9 @@ def test_an_override_pick_waiting_as_an_email_keeps_its_override_in_the_file(emu
     assert emu.call(emu.dll_export("T_MailDecode"), (0x101,)) == 0x101
     assert emu.call(emu.dll_export("T_MailDecode"), (0x102,)) == 0x102
     signed = lambda v: v - (1 << 32) if v & 0x80000000 else v                  # noqa: E731
-    assert signed(emu.call(emu.dll_export("T_MailDecode"), (0x201,))) < 0     # anything else is a damaged file
-    assert signed(emu.call(emu.dll_export("T_MailDecode"), (3,))) < 0
+    # a mark or kind this build does not know: that e-mail alone is not played but given back (#220), never the file
+    assert signed(emu.call(emu.dll_export("T_MailDecode"), (0x201,))) == -100
+    assert signed(emu.call(emu.dll_export("T_MailDecode"), (3,))) == -100
     # opened on the computer: one picked with the override is forced, as it would have been at once
     event = emu.call(emu.dll_export("T_Event"), (BIRDWATCHER,))
     assert emu.call(emu.dll_export("T_MailOpen"), (1, BIRDWATCHER)) == 0 and emu.dialogs == []   # given back
