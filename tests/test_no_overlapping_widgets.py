@@ -269,7 +269,6 @@ def _folders(app):
 WINDOWS = {
     "Patch Selection Settings": lambda app: app.open_patch_selection_settings(),
     "Content Filters Settings": lambda app: app.open_content_filter_settings(),
-    "Sharp Picture Settings": lambda app: app.open_sharp_picture_settings(),
     "More Events Settings": lambda app: app.open_more_events_settings(),
     "Custom Events Settings": lambda app: app.open_custom_events_window(),
     "Skin Tones Settings": lambda app: app.open_skin_tone_settings(),

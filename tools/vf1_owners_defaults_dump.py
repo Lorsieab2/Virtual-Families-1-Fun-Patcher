@@ -20,7 +20,8 @@ What it writes: <work>\\owners_defaults_dump.json (everything below) and <work>\
 to read), and prints the text.
 - the window's choices: every patch on or off, the eleven sliders' numbers, Skin Tones' Preferred skin tone and
   Random inheritance, More Events' replacement chance, the Content Filters, Sharp Full Screen Picture (AI 4K
-  Filter)'s Upscaling tab choices (its style, the AI 4K Filter's Strength and the fit) and Check logs automatically;
+  Filter)'s Upscaling tab choices (its style, the AI 4K Filter's Strength and Picture size) and Check logs
+  automatically;
 - what the apply wrote: the modded folder's settings.ini and Sharp Picture.ini (the Upscaling tab's, written only
   while Sharp Full Screen Picture is on), every section and key as the files hold them, and the patcher's own
   summary (the enabled patches, the slider numbers, the ini values it set, the files it wrote).
@@ -131,7 +132,7 @@ def main(argv=None) -> int:
         "content_filters": value("content_filters"),
         "sharp_picture_style": value("sharp_picture_style_var"),
         "sharp_picture_strength": value("sharp_picture_strength"),
-        "sharp_picture_fit": value("sharp_picture_fit_var"),
+        "upscaling_fit": value("upscaling_fit"),         # the Upscaling tab's Picture size: off or stretch
         "check_logs_automatically": value("check_logs_var"),
     }
     window.start_apply(dry_run=False)                   # the Apply button

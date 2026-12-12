@@ -2329,8 +2329,10 @@ def build_parser() -> argparse.ArgumentParser:
                                 "now. Default: kept as it is (on when never set).")
     apply_cmd.add_argument("--sharp-picture-fit", choices=SHARP_PICTURE_FITS,
                            help="Sharp Full Screen Picture (AI 4K Filter): the picture's shape kept with black bars at "
-                                "the sides (bars, the default) or stretched to the whole screen (stretch). Default: kept "
-                                "as it is.")
+                                "the sides (bars, the default) or stretched to the whole screen (stretch); stretch with "
+                                "--sharp-picture-style pixel-sharp stretches the plain game picture to the screen "
+                                "without the AI 4K Filter (the Upscaling tab's Stretch to Screen with the filter off). "
+                                "Default: kept as it is.")
     apply_cmd.add_argument("--sharp-picture-style", choices=SHARP_PICTURE_STYLES,
                            help="Sharp Full Screen Picture: the Upscaling tab's style, written to \"Sharp Picture.ini\" "
                                 "(ai-4k: the AI 4K Filter, the default; pixel-sharp: each game pixel a crisp block). "

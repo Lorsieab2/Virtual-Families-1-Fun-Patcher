@@ -396,24 +396,29 @@ your screen's own size, up to 4K (3840x2160), by the AI 4K Filter, the Virtual
 Villagers Fun Patcher's own AI filter (no art is replaced): smooth, crisp
 edges and text instead of blocky or blurred. With Big Game Window (1024x768)
 on, it draws in that bigger window; full screen uses the whole screen.
-The picture keeps its shape with black bars at the sides (a click on a bar does
-nothing), or fills the whole screen: choose on the Upscaling tab (or in the
-patch's Settings... window). On slow graphics it switches to a lighter version
-by itself; if the graphics card cannot run it at all, the game draws as before.
+Its switch is on the Upscaling tab, beside Picture size: Off keeps the
+picture's shape with black bars at the sides (a click on a bar does nothing);
+Stretch to Screen fills the whole screen. On slow graphics it switches to a
+lighter version by itself; if the graphics card cannot run it at all, the game draws as before.
 With Windows display scaling above 100%, Windows enlarges the finished picture
 a little, so it is sharpest at 100%. Keep Fix Vanilla Game Bugs on with it (its
 mouse fix puts the mouse on the right spot). Not yet seen in a running game.
 
-The Upscaling tab: how the picture looks when Sharp Full Screen Picture (AI 4K
-Filter) is ticked and the window is bigger than the game. AI 4K Filter (the
+The Upscaling tab: every picture setting, in one place. Picture size: Off
+(the game keeps its own shape) or Stretch to Screen (fills the whole screen,
+with the filter on or off; with it off, the plain game picture is stretched,
+each game pixel a crisp square block). Off and Stretch to Screen stay as you
+set them when the filter is ticked or unticked. AI 4K Filter (Sharp Full
+Screen Picture): its switch, then how the picture looks. AI 4K Filter (the
 default) redraws the picture sharp and smooth; Pixel-Sharp makes each game
 pixel a crisp square block, only the seams softened (the original art, big).
 Strength (0 to 100, 50 by default): lower keeps the original pixel art;
 higher is smoother (more AI look). 100 is the full AI 4K Filter. Under it a
 preview shows the game's Details screen, drawn from your game folder, as
 the filter will show it on your screen; it changes as you change the
-settings. Without a game folder chosen it shows a test picture.
-Black bars or stretch are chosen there too. Patch again after a change.
+settings. Without a game folder chosen it shows a test picture. Picture size
+is Off in Default Patches, Select All Patches and Owner's Defaults. Patch
+again after a change.
 
 How to patch
 ------------
@@ -466,7 +471,8 @@ How to patch
                            Skills Never Fails and Use Unicode Font (Render
                            Unicode with In-Game Fonts is on); Sharp Full
                            Screen Picture (AI 4K Filter) is on with the AI
-                           4K Filter style at Strength 50 and black bars,
+                           4K Filter style at Strength 50 and black bars
+                           (Picture size Off),
                            and Big Game
                            Window stays on; with
                            every Difficulty Slider ticked: 2x Prices, 2x

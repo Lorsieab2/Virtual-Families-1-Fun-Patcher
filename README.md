@@ -439,12 +439,17 @@ Six settings change the base game on their own (plus the optional ones below):
   filter"): the Virtual Villagers Fun Patcher's own filter (an edge-directed 2x step, run twice for 4x when the picture is
   shown at more than twice its size, then a Catmull-Rom fit; no art is replaced), an AI filter, draws the game's 800x600 picture at the
   window's own size, up to 3840x2160, on its own Direct3D 9Ex device. It does not size the window itself: with Big
-  Game Window (1024x768) on (the default) it draws in that 1024x768 window; black bars (the default) or stretch,
-  chosen on the Upscaling tab or in its Settings window (`settings.ini` `[SharpPicture] Fit`). Over 20 ms of GPU time
-  per frame it steps down to 2x for the session. The **Upscaling tab** (the owner, 2026-12-08: "I'd like options:
-  Pixel-sharp / the 4k filter (rename to AI 4k filter) / the graphics replacement"; "use the fish tycoon chats
-  approach") picks its style, written to `Sharp Picture.ini` (`[Sharp Picture] Style=ai-4k|pixel-sharp`,
-  `Stretch=0|1`, `Strength=0..100`) beside the DLL only while the patch is ticked: AI 4K Filter (the default) or
+  Game Window (1024x768) on (the default) it draws in that 1024x768 window. Over 20 ms of GPU time per frame it steps
+  down to 2x for the session. The **Upscaling tab** (the owner, 2026-12-08: "I'd like options: Pixel-sharp / the 4k
+  filter (rename to AI 4k filter) / the graphics replacement"; "use the fish tycoon chats approach"; 2026-12-11/12:
+  every picture setting there and only there, as the Virtual Villagers Fun Patcher's) holds the filter's switch (the
+  patch's own tick; the row is not on the Patches tab and has no Settings window) and **Picture size**: Off (the
+  game keeps its own shape: nothing installed with the filter off, black bars with it on) or Stretch to Screen (the
+  whole screen; with the filter off it installs the DLL with `Style=pixel-sharp`, the plain game picture made big),
+  kept in the local settings file as `upscaling_fits` (`{"vf1": "off"|"stretch"}`; an older `sharp_picture_fit` is
+  read: `bars` is Off) and Off in Default Patches, Select All Patches and Owner's Defaults (`settings.ini`
+  `[SharpPicture] Fit`). It picks the style, written to `Sharp Picture.ini` (`[Sharp Picture] Style=ai-4k|pixel-sharp`,
+  `Stretch=0|1`, `Strength=0..100`) beside the DLL whenever it is installed: AI 4K Filter (the default) or
   Pixel-Sharp (each game pixel a crisp square block, seams softened, one pass), and the AI 4K Filter's **Strength**
   slider (picture kit v5; 0 to 100 in steps of 5, 50 by default and in Owner's Defaults; "Strength: lower keeps the
   original pixel art; higher is smoother (more AI look)"): the filter's last pass mixes it with Pixel-Sharp, 100 is

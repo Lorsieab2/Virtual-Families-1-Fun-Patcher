@@ -55,6 +55,10 @@ def test_no_document_says_picture_tab():
     bad = [f"{p.relative_to(ROOT)}: {line.strip()[:80]}" for p in files if p.is_file()
            for line in p.read_text(encoding="utf-8").splitlines() if OLD_NAME.search(line)]
     assert not bad, bad
+    # nor with the two words on two lines (a wrapped paragraph)
+    split = [f"{p.relative_to(ROOT)}: {m.group(0)!r}" for p in files if p.is_file()
+             for m in re.finditer(r"(?<!every)\s\bpicture\s*\n\s*tab\b", p.read_text(encoding="utf-8"), re.IGNORECASE)]
+    assert not split, split
     guides = json.loads((ROOT / "patcher" / "how_to_use.json").read_text(encoding="utf-8"))
     assert "Upscaling tab" in json.dumps(guides), "How to Use names the tab by its new name"
 

@@ -373,8 +373,8 @@
       "guide": [
         "The AI 4K Filter, an AI filter, makes the game's picture sharp at your screen's own size, up to 4K: smooth, crisp edges and text instead of blocky or blurred. No art is replaced.",
         "With Big Game Window (1024x768) on, it draws in that bigger window; full screen uses the whole screen. Sharpest with Windows scaling at 100%.",
-        "Black bars keep the picture's shape; clicking a bar does nothing. The Upscaling tab (or Settings...) can stretch it instead. If the graphics card is too slow, a lighter version is used by itself.",
-        "The Upscaling tab picks its style: AI 4K Filter (the default) or Pixel-Sharp (each game pixel a crisp square block).",
+        "Its switch is on the Upscaling tab, with its style: AI 4K Filter (the default) or Pixel-Sharp (each game pixel a crisp square block).",
+        "Picture size there: Off keeps the picture's shape (black bars; clicking a bar does nothing); Stretch to Screen fills the screen. If the graphics card is too slow, a lighter version is used by itself.",
         "Its Strength slider (0 to 100, 50 by default): lower keeps the original pixel art; higher is smoother (more AI look). 100 is the full AI 4K Filter.",
         "Under it a preview shows the game's Details screen, drawn from your game folder, as the filter will show it on your screen; it changes as you change the settings.",
         "Keep Fix Vanilla Game Bugs on with it: it puts the mouse in the right spot. Off by default; Owner's Defaults and Select All Patches tick it. Not yet seen in a running game."
@@ -621,7 +621,7 @@
         "Get ready to backup saves and double-collect collectibles a lot. I hope you have a good understanding of the game's mechanics. You will need them to survive. -Lorsieab2, the Creator of the Patcher",
         "Ticks the patcher owner's own choice: every patch except Up to 28 Children and Use Unicode Font (Render Unicode with In-Game Fonts is ticked instead).",
         "That includes Cheat Upgrades, Flea Market and Free and Guaranteed Cheats, so every cheat is on and every paid item is free. Content Filters stays off.",
-        "Sharp Full Screen Picture (AI 4K Filter) is on, with the AI 4K Filter at Strength 50 and black bars; Big Game Window (1024x768) stays on.",
+        "Sharp Full Screen Picture (AI 4K Filter) is on, with the AI 4K Filter at Strength 50 and black bars (Picture size Off); Big Game Window (1024x768) stays on.",
         "It ticks every Difficulty Slider too: 2x prices, sickness and food eaten, half salaries, a 1% bank rate, Random Events 4x as often, the rest 1x. Learning Skills Never Fails stays off.",
         "Click Enable/Disable Patches afterwards to apply it."
       ],
@@ -962,12 +962,15 @@
     },
     "sharp_picture_fit": {
       "section": "Patching",
-      "title": "Black bars or stretch",
+      "title": "Picture size",
       "guide": [
-        "Sharp Full Screen Picture (AI 4K Filter): how the picture fills a screen wider than the game.",
-        "Black bars (the default) keep the picture's shape, with bars at the sides; a click on a bar does nothing.",
-        "Stretch fills the whole screen; everything looks a little wider.",
-        "Patch again after a change. Default Patches and Owner's Defaults put it back to black bars."
+        "How the game's picture fills a window or screen bigger than the game: Off or Stretch to Screen.",
+        "Off: the game keeps its own shape. With the AI 4K Filter off, that is the game's own picture (nothing is installed for it).",
+        "With the filter on, Off keeps the sharp picture's shape, with black bars at the sides; a click on a bar does nothing.",
+        "Stretch to Screen: the picture fills the whole screen; everything looks a little wider.",
+        "With the AI 4K Filter off, Stretch to Screen stretches the plain game picture (Pixel-Sharp: each game pixel a crisp square block).",
+        "Keep Fix Vanilla Game Bugs on: it puts the mouse in the right spot.",
+        "Off in Default Patches, Select All Patches and Owner's Defaults. Patch again after a change."
       ]
     },
     "more_events_replace_percent": {
