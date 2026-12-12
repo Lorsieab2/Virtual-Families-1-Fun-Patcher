@@ -47,7 +47,8 @@ PAGES = ["UpgradesTemplate", "CheatsTemplate", "VillagerCheatsTemplate", "FleaMa
          "StoreCheatsTemplate", "HouseTemplate", "PurchasesTemplate", "TimeTemplate", "FamilyTemplate",
          "AppearanceTemplate", "ServicesTemplate", "AchievementsTemplate", "ReviveTemplate", "PickEventTemplate", "StoryTemplate",
          "OwnedUpgradesTemplate",
-         "CustomEventsTemplate", "CeWriterTemplate", "CeAnswerTemplate", "CeOutcomeTemplate", "DuTemplate",
+         "CustomEventsTemplate", "CeWriterTemplate", "CeAnswerTemplate", "CeOutcomeTemplate", "CeNotHereTemplate",
+         "DuTemplate",
          "DuPickTemplate", "TimeSkipTemplate"]
 
 

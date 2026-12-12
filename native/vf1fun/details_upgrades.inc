@@ -12,7 +12,8 @@
 //   Set Age to 18                        $50,000   VV1: the age becomes 360 units
 //   Change Appearance                    $5,000    VV1: charged once, only on an OK that changes something
 // (VV's fifth row, Grant Full Mastery, was not asked for.) Every price goes through the Prices slider, and Free and
-// Guaranteed Cheats makes it free, as every other Upgrades menu price.
+// Guaranteed Cheats makes it free, as every other Upgrades menu price. Under the rows, Choose Time Skip Amount
+// (time_skip.inc: the whole family, at the Time Warp's price; the owner, 2026-12-11), also on Time Controls.
 //
 // Virtual Families 1's own rules where VV's do not fit:
 //   * a grown-up (18 or older, or with a career, a marriage or a baby on the way: story_page.inc's StoryWho) is never
@@ -50,21 +51,7 @@ struct DuWho { unsigned char *v; int slot; bool living; bool grown; };
 
 static int DuPrice(int row) { return gFreeCheats ? 0 : SliderPrice(kDuRows[row].cost); }
 
-// "$50,000"
-static void DuMoney(wchar_t *out, int cap, long long amount) {
-    wchar_t digits[32];
-    swprintf(digits, 32, L"%lld", amount < 0 ? -amount : amount);
-    int n = (int)wcslen(digits), k = 0;
-    wchar_t buf[48];
-    if (amount < 0) buf[k++] = L'-';
-    buf[k++] = L'$';
-    for (int i = 0; i < n; ++i) {
-        buf[k++] = digits[i];
-        if ((n - 1 - i) % 3 == 0 && i < n - 1) buf[k++] = L',';
-    }
-    buf[k] = 0;
-    wcscpy_s(out, cap, buf);
-}
+// DuMoney ("$50,000") is in time_skip.inc, included before this file: the time skip's price is written the same way.
 
 // ---------------------------------------------------------------- the rules (pure: tests/test_details_upgrades.py)
 static int *DuAge(unsigned char *v) { return (int *)(v + 0x2A34); }
@@ -724,8 +711,11 @@ static void DuShowPicker(HWND owner, const DuWho &who) {
 }
 
 // ---------------------------------------------------------------- the Villager Upgrades window (VV1's dialog 202)
-enum { ID_DU_BUY = 3600, ID_DU_COST = 3610, ID_DU_WHO = 3620 };
+enum { ID_DU_BUY = 3600, ID_DU_COST = 3610, ID_DU_WHO = 3620, ID_DU_SKIP = 3630 };
 static DuWho gDuWho;
+// Choose Time Skip Amount (time_skip.inc), for the whole family: here as VV has it among its upgrades, priced in money
+// (the owner, 2026-12-11), and still on Time Controls. Part of the Time Controls patch: grayed out when that is off.
+static bool DuTimeSkipOffered() { return SettingOn(L"TimeControls", true); }
 
 static INT_PTR CALLBACK DuProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
@@ -739,11 +729,16 @@ static INT_PTR CALLBACK DuProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             DuMoney(cost, 48, DuPrice(row));
             SetDlgItemTextW(dlg, ID_DU_COST + row, cost);
         }
+        wchar_t skip[128];
+        SetDlgItemTextW(dlg, ID_DU_SKIP, TimeSkipButtonText(skip, 128));   // "Choose Time Skip Amount ($N)..."
+        EnableWindow(GetDlgItem(dlg, ID_DU_SKIP), DuTimeSkipOffered());
         return TRUE;
     }
     case WM_COMMAND: {
         int id = LOWORD(wp);
-        if (id >= ID_DU_BUY && id < ID_DU_BUY + DU_ROWS) {
+        if (id == ID_DU_SKIP) {
+            if (DuTimeSkipOffered()) TimeSkipClicked(dlg);
+        } else if (id >= ID_DU_BUY && id < ID_DU_BUY + DU_ROWS) {
             int row = id - ID_DU_BUY;
             if (row == DU_LOOKS) DuShowPicker(dlg, gDuWho);
             else DuBuyRow(dlg, row, gDuWho);
@@ -759,7 +754,7 @@ static INT_PTR CALLBACK DuProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
 
 static Template &DuTemplate() {
     static Template t;
-    t.Begin(kDuTitle, 310, 176);
+    t.Begin(kDuTitle, 310, 200);
     t.Item(STATIC, SS_LEFT | SS_NOPREFIX, 10, 6, 290, 10, ID_DU_WHO, L"");
     for (int row = 0; row < DU_ROWS; ++row) {
         int y = 22 + row * 32;
@@ -767,8 +762,10 @@ static Template &DuTemplate() {
         t.Item(STATIC, SS_LEFT, 10, y + 12, 150, 9, ID_DU_COST + row, L"");
         t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 240, y + 1, 55, 18, ID_DU_BUY + row, TR_N(L"Buy"));
     }
-    t.Item(STATIC, SS_CENTER, 20, 144, 270, 9, -1, TR_N(L"Press ESC to exit this menu."));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 120, 156, 70, 14, IDCANCEL, TR_N(L"Cancel"));
+    // the label is set when the window opens: "Choose Time Skip Amount ($N)..." (time_skip.inc)
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 150, 285, 18, ID_DU_SKIP, TR_N(L"Choose Time Skip Amount (free)..."));
+    t.Item(STATIC, SS_CENTER, 20, 172, 270, 9, -1, TR_N(L"Press ESC to exit this menu."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 120, 182, 70, 14, IDCANCEL, TR_N(L"Cancel"));
     return t;
 }
 

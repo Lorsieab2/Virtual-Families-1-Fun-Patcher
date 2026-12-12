@@ -56,9 +56,14 @@ static int ServicePrice(int item, int who) {
     return gFreeCheats ? 0 : SliderPrice(price);   // x the Prices slider (sliders.inc), after the career level
 }
 
+static bool TimeSkipUnderWay();                    // time_skip.inc: Choose Time Skip Amount is running
+static bool TimeSkipRefusesTimeWarp(HWND dlg);      // ... then a Time Warp is refused, told and logged
+
 // Why this family member cannot have it (nothing is charged), or 0.
 static const wchar_t *ServiceRefusal(int item, int who) {
     if (!CurrentFamily()) return TR(L"There is no family yet.");
+    if (item == SV_TIME_WARP && TimeSkipUnderWay())   // its 3 years would land in the middle of the skip
+        return TR(L"A time skip is under way. Keep the game running until it is done.");
     if (!kServices[item].member) return 0;
     if (who < 0 || who >= VillagerSlots || !VillagerPresent(who) || Villager(who)[0x13578])
         return TR(L"Pick a family member at home first.");
@@ -224,6 +229,7 @@ static INT_PTR CALLBACK ServicesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         } else if (id == ID_SV_BUY) {
             int item = (int)SendMessageW(GetDlgItem(dlg, ID_SV_LIST), LB_GETCURSEL, 0, 0);
             if (item < 0 || item >= SV_COUNT) return TRUE;
+            if (item == SV_TIME_WARP && TimeSkipRefusesTimeWarp(dlg)) return TRUE;   // a time skip is under way
             int who = kServices[item].member ? SelectedMember(dlg) : -1;
             const wchar_t *why = ServiceRefusal(item, who);
             int price = why ? -1 : ServicePrice(item, who);

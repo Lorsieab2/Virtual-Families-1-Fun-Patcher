@@ -249,7 +249,8 @@ item, the yard, an illness, the weather, a villager's animation, a house flag or
 does not compare.
 
 vf1fun's own events (More Events and Custom Events, a `Custom Event: <title>`) add
-`  Family member: <who>`, `  Choice: A, then B` (every answer), each effect line as the popup showed it (in English;
+`  Family member: <who>`, `  Choice: <button words>, then <button words>` (every answer, by its words, never a
+letter), each effect line as the popup showed it (in English;
 `(no effect)` when an ending did nothing) and `  Cost: $<price>` when one was paid. A Conception made by Force
 Successful Pregnancy has `  How: Force Successful Pregnancy`; a Death after vf1fun set the health to 0 has
 `  How: <what set it>` under its cause. Nothing is written when nothing changed, and nothing per tick.

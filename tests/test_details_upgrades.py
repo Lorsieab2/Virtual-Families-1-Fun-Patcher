@@ -55,7 +55,8 @@ def test_the_row_is_on_in_both_defaults_like_vvs():
     assert row["files"] == [{"source": "vf1headlook.dll", "target": "Virtual Families 1 Patcher Files/vf1headlook.dll"}]
     desc = row["description"]
     assert ("**The skin tone row needs Skin Tones; Reset to original needs Original Looks; Change sex... and Gender "
-            "presentation need Change Sex and Gender Presentation.**") in desc
+            "presentation need Change Sex and Gender Presentation; Choose Time Skip Amount needs Time Controls.**") in desc
+    assert "Under the rows, Choose Time Skip Amount moves the whole family forward 1 to 72 years" in desc
     for words in ("Grant Youth ($50,000", "Grant Running ($40,000", "Set Age to 18 ($50,000", "Change Appearance ($5,000",
                   "Cancel changes nothing", "Family History log", "Prices slider", "Free and Guaranteed Cheats"):
         assert words in desc, words
@@ -522,7 +523,7 @@ def test_change_appearance_charges_once_only_when_something_changed(harness_exe)
 @SKIP_WITHOUT_TOOLCHAIN
 def test_both_windows_hold_every_control_inside_them(harness_exe):
     out = _run(harness_exe, "layout")
-    assert "Villager Upgrades: 15 controls" in out and "Change Appearance: 23 controls" in out
+    assert "Villager Upgrades: 16 controls" in out and "Change Appearance: 23 controls" in out
 
 
 def test_change_appearance_has_vvs_sex_and_presentation_controls():

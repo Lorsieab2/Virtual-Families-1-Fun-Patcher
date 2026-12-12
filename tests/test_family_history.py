@@ -1124,10 +1124,38 @@ def test_time_warp_and_a_patcher_achievement(built):
     w = family(built)
     w.time_warp(5000)
     assert find(w, "Time Warp 1") == body(STAMP + "Time Warp 1", "  Cost: $5000", "  Age units added: 61 (3 years)",
-                                          "  Generation: 1")
+                                          "  Changed by: Time Warp", "  Generation: 1")
     w.patcher_record("Achievement unlocked", -1, "Patcher achievement: Big Family\n")
     assert find(w, "Achievement unlocked 1") == body(STAMP + "Achievement unlocked 1",
                                                      "  Patcher achievement: Big Family", "  Generation: 1")
+
+
+def test_a_record_for_a_given_slot(built):
+    # vf1fun time_skip.inc: the end of a time skip a load dropped, written after the load into its own slot's log
+    w = family(built)
+    w.patcher_record_slot(1, "Time Skip", -1, "Years asked for: 9\nYears lived: 3\nEnded: stopped early. A save was "
+                                              "loaded before it was done.\n")
+    assert find(w, "Time Skip 1") == body(STAMP + "Time Skip 1", "  Years asked for: 9", "  Years lived: 3",
+                                          "  Ended: stopped early. A save was loaded before it was done.",
+                                          "  Generation: 1")
+    for slot in (2, 0, 6):                                    # another slot with no log yet, or no slot: nothing
+        w.patcher_record_slot(slot, "Time Skip", -1, "Years asked for: 9\n")
+    assert sum("Time Skip" in h for h in w.headings()) == 1
+    assert w.history(2) is None
+
+
+def test_a_record_for_another_slot_never_opens_a_file_under_this_family(built):
+    # review: another slot's full log rolled into a new file headed with the family being played
+    w = family(built)
+    path = w.root(2) + "\\Logs\\Family History\\Family History 1.txt"
+    w.fs.write(path, ("Family: Ortega (Save 2)\r\n" + (STAMP + "Note 1\r\n  x\r\n\r\n") * 2000).encode())
+    w.patcher_record_slot(2, "Time Skip", -1, "Years asked for: 9\n")
+    assert w.history(2, n=2).startswith("Family: Ortega (Save 2)\r\n" + STAMP + "Time Skip 1\r\n")
+    assert "Hopkins" not in w.history(2, n=2)
+    path3 = w.root(3) + "\\Logs\\Family History\\Family History 1.txt"   # a full file with no header: not written
+    w.fs.write(path3, ((STAMP + "Note 1\r\n  x\r\n\r\n") * 2000).encode())
+    w.patcher_record_slot(3, "Time Skip", -1, "Years asked for: 9\n")
+    assert w.history(3, n=2) is None
 
 
 def test_a_patcher_event_has_its_person_choices_effects_and_cost(built):

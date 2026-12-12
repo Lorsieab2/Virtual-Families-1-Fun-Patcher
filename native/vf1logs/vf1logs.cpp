@@ -533,8 +533,9 @@ static unsigned NextNumber(int slot, const char *kind) {
 
 // One record: the heading "[YYYY-MM-DD HH:MM:SS] <kind> <n>" (numbered per kind, as the Virtual Villagers logs
 // number theirs) and its "  Label: value" lines, then a blank line; appended to the newest file, or to a new
-// numbered file when the newest holds 2000 records.
-static void Write(int slot, const char *kind, const char *lines, bool backfilled = false) {
+// numbered file when the newest holds 2000 records. A new file opens with `header` when one is given (another slot's
+// own header: VF1Logs_RecordSlot), else with the family being played's.
+static void Write(int slot, const char *kind, const char *lines, bool backfilled = false, const char *header = 0) {
     char path[MAX_PATH + 64];
     if (slot < 1) return;
     unsigned number = NextNumber(slot, kind);
@@ -544,7 +545,10 @@ static void Write(int slot, const char *kind, const char *lines, bool backfilled
     if (!HistoryFile(slot, file, path, sizeof(path))) return;
     Text t;
     t.Init(Line, sizeof(Line));
-    if (!Exists(path)) Header(t, slot);
+    if (!Exists(path)) {
+        if (header) t.S(header);
+        else Header(t, slot);
+    }
     if (backfilled) {
         t.S("[backfilled, no date] ");
     } else {
@@ -1493,6 +1497,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_TimeWarp(int cost, int uni
     t.Init(Body, sizeof(Body));
     t.S("  Cost: $").I(cost).NL();
     t.S("  Age units added: ").I(units).S(" (").U(Years(units)).S(Years(units) == 1 ? " year)" : " years)").NL();
+    t.S("  Changed by: Time Warp").NL();   // as a time skip's steps say "Changed by: Choose Time Skip Amount (...)"
     Generation(t, Generations());
     Write(slot, "Time Warp", Body);
 }
@@ -1503,6 +1508,48 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_Record(const wchar_t *kind
     char k[48];
     Narrow(kind, k, sizeof(k));
     PatcherRecord(k, who, 0, lines);
+}
+
+// A record of `kind` for save slot `slot`'s log, whether or not that family is the one being played (vf1fun
+// time_skip.inc: the end of a time skip a load dropped, written after the load, into the log of the save it was
+// for). The name and the generation lines only for the family being played; another slot's record only into a log
+// that is already there (a new log's first lines name the family being played). When that log's newest file is full,
+// the next file opens with the newest file's own header line, never the family being played's; with no header line to
+// copy, nothing is written.
+extern "C" __declspec(dllexport) void __cdecl VF1Logs_RecordSlot(int slot, const wchar_t *kind, int who,
+                                                                 const wchar_t *lines) {
+    if (!VF1Logs_Status.installed || gInLoad || !kind || !kind[0] || !lines || !lines[0] || slot < 1 || slot > 5)
+        return;
+    char k[48];
+    Narrow(kind, k, sizeof(k));
+    if (slot == CurrentSlot()) {
+        PatcherRecord(k, who, 0, lines);
+        return;
+    }
+    unsigned records = 0;
+    unsigned newest = NewestFile(slot, &records);
+    if (!newest) return;
+    static char head[4 * LOGS_GAME_STATE_FAMILY_NAME_LEN + 64];
+    head[0] = 0;
+    if (records >= kRecordsPerFile) {
+        char path[MAX_PATH + 64];
+        unsigned got = 0;
+        if (!HistoryFile(slot, newest, path, sizeof(path)) || !ReadWhole(path, &got) || got < 8 ||
+            !StartsWith(ReadBuffer, "Family: "))
+            return;
+        unsigned i = 0;
+        while (i < got && i + 2 < sizeof(head) && ReadBuffer[i] != '\n') {
+            head[i] = ReadBuffer[i];
+            ++i;
+        }
+        if (i >= got || ReadBuffer[i] != '\n') return;   // no whole header line (or one too long to copy)
+        head[i] = '\n';
+        head[i + 1] = 0;
+    }
+    Text t;
+    t.Init(Body, sizeof(Body));
+    t.Lines("  ", lines);
+    Write(slot, k, Body, false, head[0] ? head : 0);
 }
 
 // vf1fun's More Events and Custom Events (its own popups): a Random Event record as VF1Logs_RandomEvent writes it,

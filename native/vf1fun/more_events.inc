@@ -381,7 +381,7 @@ static bool MeAnswer(int pick, IgContent *next) {
     const MeInfo &e = gMoreEvents[gMePlay.k];
     if (pick < 0 || pick >= e.page->choiceCount) pick = 0;
     gMePlay.pick = pick;
-    if (e.page->choices[pick].label[0]) CeLogChoice(pick);
+    if (e.page->choices[pick].label[0]) CeLogChoice(e.page->choices[pick].label, gMePlay.person);   // its words
     int o = MeRollOutcome(e, pick);
     if (o < 0) return false;
     const CeOutcome &out = e.page->choices[pick].outcomes[o];
@@ -750,7 +750,7 @@ static bool MxPlay(int m, int person, void *scene) {
     if (m == MX_TRIP) {
         choice = MxTrip(person, scene);
         shown = choice >= 0;
-        if (shown) CeLogChoice(choice);
+        if (shown) CeLogChoice(choice == 0 ? LOG_EN(L"Go on the Trip") : LOG_EN(L"Maybe Next Year"), person);
         if (choice == 1) CeLogEffect(LOG_EN(L"(no effect)"), person);   // Maybe Next Year
     }
     else if (m == MX_MILESTONE) shown = MxMilestone(person, scene);
