@@ -187,7 +187,10 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   Popup Events; `patcher/vf1_more_events.py`, the approved drafts word for
   word), played through Custom Events' own engine. Three of them (The Family
   Trip, Milestone, Good News From School / Work) are put together each time
-  from the owner's pools of lines, only as the draft groups them; a family
+  from the owner's pools of lines, only as the draft groups them and only
+  from lines that suit one another (each line is tagged with what it takes
+  for granted; `tools/mixer_sense_check.py` checks every combination and
+  stops the table's build on a bad one); a family
   trip costs $100 to $500 by the place (the owner's prices, not scaled by
   the Prices slider) and offers only places the family can pay for; "got a
   raise" promotes someone with a career 1 time in 5. When a natural Random

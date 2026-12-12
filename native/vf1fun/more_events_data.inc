@@ -385,216 +385,232 @@ enum { MX_COUNT = 3, MX_TRIP = 0, MX_MILESTONE = 1, MX_NEWS = 2, MX_TRIP_PLACES 
        MX_MILESTONE_PERSON = 15, MX_MILESTONE_EVERYONE = 5, MX_SCHOOL_HAPPINESS = 15, MX_WORK_HAPPINESS = 10,
        MX_WORK_MONEY_LOW = 25, MX_WORK_MONEY_HIGH = 75 };
 enum { MX_FLAG_NAME = 1, MX_FLAG_WORK = 2, MX_FLAG_RAISE = 4 };
+// the tags' bits (MX_TAGS): a place's, a milestone's or a piece of news' own; a line drawn with it
+// needs every bit of its own tags to be among them (MxSuits)
+//   0x1: overnight
+//   0x2: stay
+//   0x4: at
+//   0x8: trip to
+//   0x10: sandy
+//   0x20: by car
+//   0x40: shelf
+//   0x80: plain souvenir
+//   0x100: show how
+//   0x200: learned
+//   0x400: growing up
+//   0x800: office news
 // title, kind (1 Email Event, 2 Popup Event)
 static const MxInfo gMixers[MX_COUNT] = {
     { TR_N(L"The Family Trip"), 2 },   // M01
     { TR_N(L"Milestone"), 2 },   // M02
     { TR_N(L"Good News From School / Work"), 1 },   // M03
 };
-// each line: its text, the Who's ages [low, high) in age units (-1: none), its filters, its flags
+// each line: its text, the Who's ages [low, high) in age units (-1: none), its filters, its flags,
+// its tags
 static const MxLine gMxTripTitles[] = {
-    { TR_N(L"The Family Trip"), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"Back From Vacation"), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"Postcards From the {family}s"), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"Home Again"), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"The Family Trip"), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"Back From Vacation"), -1, -1, 0x00000000u, 0, 0x1u },
+    { TR_N(L"Postcards From the {family}s"), -1, -1, 0x00000000u, 0, 0x1u },
+    { TR_N(L"Home Again"), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripOpenings[] = {
-    { TR_N(L"The {family}s just got back from a long weekend at {DESTINATION}."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"The suitcases are finally unpacked after the family's trip to {DESTINATION}."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"{name} is still telling everyone about the family's trip to {DESTINATION}."), 100, -1, 0x00000000u, 0 },
-    { TR_N(L"Somebody brought half of {DESTINATION} home in their shoes, which is how you know it was a good trip."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"The {family}s just got back from a long weekend at {DESTINATION}."), -1, -1, 0x00000000u, 0, 0x5u },
+    { TR_N(L"The suitcases are finally unpacked after the family's trip to {DESTINATION}."), -1, -1, 0x00000000u, 0, 0x9u },
+    { TR_N(L"{name} is still telling everyone about the family's trip to {DESTINATION}."), 100, -1, 0x00000000u, 0, 0x8u },
+    { TR_N(L"Somebody brought half of {DESTINATION} home in their shoes, which is how you know it was a good trip."), -1, -1, 0x00000000u, 0, 0x10u },
+    { TR_N(L"The {family}s are home from {DESTINATION}, and everyone has a story to tell."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs0[] = {
-    { TR_N(L"They snorkeled over a reef full of fish the color of crayons."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They swung in hammocks until nobody remembered what day it was."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They took a little boat out and saw dolphins jumping right beside it."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They learned to crack a coconut, eventually."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They snorkeled over a reef full of fish the color of crayons."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They swung in hammocks until nobody remembered what day it was."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They took a little boat out and saw dolphins jumping right beside it."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They learned to crack a coconut, eventually."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs1[] = {
-    { TR_N(L"They went down the tallest slide three times, and screamed every time."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They floated around the lazy river until their fingers wrinkled."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They got splashed by the giant tipping bucket on purpose."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They went down the tallest slide three times, and screamed every time."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They floated around the lazy river until their fingers wrinkled."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They got splashed by the giant tipping bucket on purpose."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs2[] = {
-    { TR_N(L"They skied down the bunny hill, then the next hill, then the bunny hill again."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They had a snowball fight that ended in a truce and hot chocolate."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They rode the chair lift and watched the whole valley go white."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They skied down the bunny hill, then the next hill, then the bunny hill again."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They had a snowball fight that ended in a truce and hot chocolate."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They rode the chair lift and watched the whole valley go white."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs3[] = {
-    { TR_N(L"They built a sandcastle with a moat, a drawbridge and a seagull guard."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They chased the waves and let the waves chase them back."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They found a crab that was clearly the boss of the whole beach."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They built a sandcastle with a moat, a drawbridge and a seagull guard."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They chased the waves and let the waves chase them back."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They found a crab that was clearly the boss of the whole beach."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs4[] = {
-    { TR_N(L"They rode the roller coaster with their arms up the whole way."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They won a giant stuffed banana at the ring toss."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They watched the fireworks from the top of the Ferris wheel."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They rode the roller coaster with their arms up the whole way."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They won a giant stuffed banana at the ring toss."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They watched the fireworks from the top of the Ferris wheel."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs5[] = {
-    { TR_N(L"They watched the penguins waddle in a very serious line."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They fed a giraffe, who had a very long, very purple tongue."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They saw the lion yawn, which was the most exciting thing all day."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They watched the penguins waddle in a very serious line."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They fed a giraffe, who had a very long, very purple tongue."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They saw the lion yawn, which was the most exciting thing all day."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs6[] = {
-    { TR_N(L"They went fishing and caught one fish, which they named and let go."), -1, -1, 0x01000000u, 0 },
-    { TR_N(L"They paddled a canoe in a circle for a while before they worked out the steering."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They roasted marshmallows until the stars came out."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They went fishing and caught one fish, which they named and let go."), -1, -1, 0x01000000u, 0, 0x0u },
+    { TR_N(L"They paddled a canoe in a circle for a while before they worked out the steering."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They roasted marshmallows until the stars came out."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs7[] = {
-    { TR_N(L"They saw a show with real singing and real dancing."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They rode to the top of a tall building and looked down at the tiny cars."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They ate at a tiny restaurant with a very big menu."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They saw a show with real singing and real dancing."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They rode to the top of a tall building and looked down at the tiny cars."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They ate at a tiny restaurant with a very big menu."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs8[] = {
-    { TR_N(L"They hiked to a waterfall and felt the spray."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They saw a herd of deer at sunrise."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They camped in a tent and listened to the rain on the roof."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They hiked to a waterfall and felt the spray."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They saw a herd of deer at sunrise."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They camped in a tent and listened to the rain on the roof."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs9[] = {
-    { TR_N(L"They collected eggs from the hens and only dropped one."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They rode in the back of the hay wagon."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They picked strawberries and ate about as many as they picked."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They collected eggs from the hens and only dropped one."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They rode in the back of the hay wagon."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They picked strawberries and ate about as many as they picked."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs10[] = {
-    { TR_N(L"They pitched a tent by a creek and listened to it all night."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They told stories around the campfire until the fire was just glowing."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They made s'mores, and some of the marshmallows survived."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They pitched a tent by a creek and listened to it all night."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They told stories around the campfire until the fire was just glowing."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They made s'mores, and some of the marshmallows survived."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs11[] = {
-    { TR_N(L"They walked through a glass tunnel with sharks swimming overhead."), -1, -1, 0x00200000u, 0 },
-    { TR_N(L"They touched a starfish in the touch pool, very gently."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They watched the jellyfish glow in the dark room for a long, quiet time."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They walked through a glass tunnel with sharks swimming overhead."), -1, -1, 0x00200000u, 0, 0x0u },
+    { TR_N(L"They touched a starfish in the touch pool, very gently."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They watched the jellyfish glow in the dark room for a long, quiet time."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs12[] = {
-    { TR_N(L"They sang every song on the radio, including the ads."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They stopped at the world's second-largest ball of yarn."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They ate at a diner with pie the size of a hubcap."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They sang every song on the radio, including the ads."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They stopped at the world's second-largest ball of yarn."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They ate at a diner with pie the size of a hubcap."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs13[] = {
-    { TR_N(L"They climbed a spiral staircase all the way to the top of a tower."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They walked along the old stone walls and looked out over the hills."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They watched knights in armor put on a show."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They climbed a spiral staircase all the way to the top of a tower."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They walked along the old stone walls and looked out over the hills."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They watched knights in armor put on a show."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs14[] = {
-    { TR_N(L"They watched the sun set over the ocean from the top deck."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They swam in a pool in the middle of the sea."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They ate at a buffet so long you could not see the end of it."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They watched the sun set over the ocean from the top deck."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They swam in a pool in the middle of the sea."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They ate at a buffet so long you could not see the end of it."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripActs15[] = {
-    { TR_N(L"They hiked along a red rock trail and saw a lizard doing push-ups."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They watched the sunset turn the whole canyon orange."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"They saw more stars than they knew existed."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"They hiked along a red rock trail and saw a lizard doing push-ups."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They watched the sunset turn the whole canyon orange."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"They saw more stars than they knew existed."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 // the place, its price in dollars, its own filters, its activities, its funny line (with its Who's ages),
-// its souvenir
+// its souvenir, its tags
 static const MxPlace gMxTripPlaces[MX_TRIP_PLACES] = {
     { TR_N(L"a tropical island"), 500, 0x00200000u, 4, gMxTripActs0,
-      { TR_N(L"{name} tried to bring a coconut home in a carry-on bag. Airport security had questions."), 100, -1, 0x00000000u, 0 },
-      TR_N(L"seashell that still smells like the sea") },
+      { TR_N(L"{name} tried to bring a coconut home in a carry-on bag. Airport security had questions."), 100, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"seashell that still smells like the sea"), 0xDFu },
     { TR_N(L"a water park"), 150, 0x00200000u, 3, gMxTripActs1,
-      { TR_N(L"{name} lost a flip-flop in the wave pool. The wave pool kept it."), 100, -1, 0x00000000u, 0 },
-      TR_N(L"photo of everyone mid-scream on the big slide") },
+      { TR_N(L"{name} lost a flip-flop in the wave pool. The wave pool kept it."), 100, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"photo of everyone mid-scream on the big slide"), 0xECu },
     { TR_N(L"a mountain ski resort"), 400, 0x00000000u, 3, gMxTripActs2,
-      { TR_N(L"{name} spent the first hour sitting down in the snow more than skiing. By the last day, {he} was the one teaching."), 100, -1, 0x00000000u, 0 },
-      TR_N(L"little wooden skier for the windowsill") },
+      { TR_N(L"{name} spent the first hour sitting down in the snow more than skiing. By the last day, {he} was the one teaching."), 100, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"little wooden skier for the windowsill"), 0xAFu },
     { TR_N(L"the beach"), 150, 0x00200000u, 3, gMxTripActs3,
-      { TR_N(L"A seagull stole {name}'s sandwich and did not say sorry."), -1, -1, 0x00000000u, 0 },
-      TR_N(L"jar of sand with one very small shell in it") },
+      { TR_N(L"A seagull stole {name}'s sandwich and did not say sorry."), -1, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"jar of sand with one very small shell in it"), 0xFFu },
     { TR_N(L"an amusement park"), 200, 0x00000000u, 3, gMxTripActs4,
-      { TR_N(L"{name} went on the spinning teacups four times and walked in a curve for the rest of the afternoon."), 100, -1, 0x00000000u, 0 },
-      TR_N(L"giant stuffed banana, which now has its own chair") },
+      { TR_N(L"{name} went on the spinning teacups four times and walked in a curve for the rest of the afternoon."), 100, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"giant stuffed banana, which now has its own chair"), 0x2Cu },
     { TR_N(L"the zoo"), 100, 0x00000000u, 3, gMxTripActs5,
-      { TR_N(L"A goat at the petting zoo ate the corner of the map. They found the exit anyway."), -1, -1, 0x00000000u, 0 },
-      TR_N(L"plush penguin named \"Sir Waddles\"") },
+      { TR_N(L"A goat at the petting zoo ate the corner of the map. They found the exit anyway."), -1, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"plush penguin named \"Sir Waddles\""), 0xECu },
     { TR_N(L"a lake cabin"), 200, 0x00200000u, 3, gMxTripActs6,
-      { TR_N(L"{name} swears {he} saw a moose. Nobody else did. The moose has been getting bigger in every retelling."), 100, -1, 0x00000000u, 0 },
-      TR_N(L"smooth flat stone for skipping \"next time\"") },
+      { TR_N(L"{name} swears {he} saw a moose. Nobody else did. The moose has been getting bigger in every retelling."), 100, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"smooth flat stone for skipping \"next time\""), 0xEFu },
     { TR_N(L"the big city"), 300, 0x00000000u, 3, gMxTripActs7,
-      { TR_N(L"{name} waved at a statue for a full minute before realizing it was a statue."), 100, -1, 0x00000000u, 0 },
-      TR_N(L"snow globe of a city where it never snows") },
+      { TR_N(L"{name} waved at a statue for a full minute before realizing it was a statue."), 100, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"snow globe of a city where it never snows"), 0xEBu },
     { TR_N(L"a national park"), 150, 0x00000000u, 3, gMxTripActs8,
-      { TR_N(L"{name} put the tent up backwards. It still worked."), 200, -1, 0x00000000u, 0 },
-      TR_N(L"patch for {name}'s backpack") },
+      { TR_N(L"{name} put the tent up backwards. It still worked."), 200, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"patch for {name}'s backpack"), 0xBFu },
     { TR_N(L"Grandma and Grandpa's farm"), 100, 0x00000000u, 3, gMxTripActs9,
-      { TR_N(L"The rooster woke everyone at five every morning. {name} has opinions about the rooster."), 100, -1, 0x00000000u, 0 },
-      TR_N(L"jar of Grandma's strawberry jam") },
+      { TR_N(L"The rooster woke everyone at five every morning. {name} has opinions about the rooster."), 100, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"jar of Grandma's strawberry jam"), 0xFFu },
     { TR_N(L"a camping trip"), 100, 0x00000000u, 3, gMxTripActs10,
-      { TR_N(L"{name} heard \"a bear\" outside the tent. It was a raccoon. It was a very confident raccoon."), 100, -1, 0x00000000u, 0 },
-      TR_N(L"pine cone that now lives on the kitchen table") },
+      { TR_N(L"{name} heard \"a bear\" outside the tent. It was a raccoon. It was a very confident raccoon."), 100, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"pine cone that now lives on the kitchen table"), 0xA3u },
     { TR_N(L"the aquarium"), 100, 0x00000000u, 3, gMxTripActs11,
-      { TR_N(L"An octopus stared at {name} for five whole minutes. {name} blinked first."), -1, -1, 0x00000000u, 0 },
-      TR_N(L"little plush octopus") },
+      { TR_N(L"An octopus stared at {name} for five whole minutes. {name} blinked first."), -1, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"little plush octopus"), 0xECu },
     { TR_N(L"a road trip"), 200, 0x00000000u, 3, gMxTripActs12,
-      { TR_N(L"{name} asked \"are we there yet?\" forty-one times. Someone counted."), 100, -1, 0x00000000u, 0 },
-      TR_N(L"fridge magnet from every town they drove through") },
+      { TR_N(L"{name} asked \"are we there yet?\" forty-one times. Someone counted."), 100, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"fridge magnet from every town they drove through"), 0x21u },
     { TR_N(L"a castle tour"), 350, 0x00000000u, 3, gMxTripActs13,
-      { TR_N(L"{name} tried on a knight's helmet and could not see where {he} was going for a while."), 100, -1, 0x00000000u, 0 },
-      TR_N(L"tiny wooden shield with the family's initial on it") },
+      { TR_N(L"{name} tried on a knight's helmet and could not see where {he} was going for a while."), 100, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"tiny wooden shield with the family's initial on it"), 0xE1u },
     { TR_N(L"a cruise"), 500, 0x00200000u, 3, gMxTripActs14,
-      { TR_N(L"{name} got lost on the ship twice. It is a very big ship."), 100, -1, 0x00000000u, 0 },
-      TR_N(L"photo with the captain, who was very patient") },
+      { TR_N(L"{name} got lost on the ship twice. It is a very big ship."), 100, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"photo with the captain, who was very patient"), 0x3u },
     { TR_N(L"the desert canyon"), 250, 0x00000000u, 3, gMxTripActs15,
-      { TR_N(L"{name} shouted into the canyon. The canyon shouted back. {name} shouted back at the canyon for a while."), 100, -1, 0x00000000u, 0 },
-      TR_N(L"little bottle of colored sand") },
+      { TR_N(L"{name} shouted into the canyon. The canyon shouted back. {name} shouted back at the canyon for a while."), 100, -1, 0x00000000u, 0, 0x0u },
+      TR_N(L"little bottle of colored sand"), 0xFFu },
 };
 static const MxLine gMxTripNice[] = {
-    { TR_N(L"Everyone agrees it was the best trip ever, at least until the next one."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"The photos are on the fridge, and the {SOUVENIR} is on the shelf."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"Now the family is planning where to go next year."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"Everyone agrees it was the best trip ever, at least until the next one."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"The photos are on the fridge, and the {SOUVENIR} is on the shelf."), -1, -1, 0x00000000u, 0, 0x40u },
+    { TR_N(L"Now the family is planning where to go next year."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxTripBitter[] = {
-    { TR_N(L"On the last night, {name} said {he} wished they could stay forever. The {SOUVENIR} will have to do."), 100, -1, 0x00000000u, 0 },
-    { TR_N(L"It went by too fast, the way the best trips do."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"{name} fell asleep in the car on the way home, smiling. Ordinary life was waiting, and that's all right too."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"On the last night, {name} said {he} wished they could stay forever. The {SOUVENIR} will have to do."), 100, -1, 0x00000000u, 0, 0x82u },
+    { TR_N(L"It went by too fast, the way the best trips do."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"{name} fell asleep in the car on the way home, smiling. Ordinary life was waiting, and that's all right too."), -1, -1, 0x00000000u, 0, 0x20u },
 };
 static const MxLine gMxMsLines[] = {
-    { TR_N(L"tied {his} shoes all by {himself}"), 100, 220, 0x00000000u, 0 },
-    { TR_N(L"read a whole chapter book out loud"), 100, 220, 0x00000000u, 0 },
-    { TR_N(L"learned to swim without the floaties"), 100, 280, 0x00200000u, 0 },
-    { TR_N(L"wrote {his} first poem (it rhymes \"cat\" with \"cat\")"), 120, 280, 0x00000000u, 0 },
-    { TR_N(L"got {his} first job interview"), 280, 380, 0x00000000u, 0 },
-    { TR_N(L"cooked the whole family dinner, start to finish"), 280, 380, 0x00000000u, 0 },
-    { TR_N(L"finished a marathon"), 380, -1, 0x00000000u, 0 },
-    { TR_N(L"finally finished the puzzle that has been on the table since spring"), 380, -1, 0x00000000u, 0 },
+    { TR_N(L"tied {his} shoes all by {himself}"), 100, 220, 0x00000000u, 0, 0x700u },
+    { TR_N(L"read a whole chapter book out loud"), 100, 220, 0x00000000u, 0, 0x700u },
+    { TR_N(L"learned to swim without the floaties"), 100, 280, 0x00200000u, 0, 0x700u },
+    { TR_N(L"wrote {his} first poem (it rhymes \"cat\" with \"cat\")"), 120, 280, 0x00000000u, 0, 0x600u },
+    { TR_N(L"got {his} first job interview"), 280, 380, 0x00000000u, 0, 0x400u },
+    { TR_N(L"cooked the whole family dinner, start to finish"), 280, 380, 0x00000000u, 0, 0x700u },
+    { TR_N(L"finished a marathon"), 380, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"finally finished the puzzle that has been on the table since spring"), 380, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxMsOpenings[] = {
-    { TR_N(L"Big news in the {family} house:"), -1, -1, 0x00000000u, 1 },
-    { TR_N(L"Today, {name}"), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"Everyone stop what you're doing:"), -1, -1, 0x00000000u, 1 },
+    { TR_N(L"Big news in the {family} house:"), -1, -1, 0x00000000u, 1, 0x0u },
+    { TR_N(L"Today, {name}"), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"Everyone stop what you're doing:"), -1, -1, 0x00000000u, 1, 0x0u },
 };
 static const MxLine gMxMsReactions[] = {
-    { TR_N(L"The family cheered loud enough to scare the neighbor's cat."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"There was a small parade down the hallway."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"{name} has been asked to show everyone how {he} did it, three times."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"The family cheered loud enough to scare the neighbor's cat."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"There was a small parade down the hallway."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"{name} has been asked to show everyone how {he} did it, three times."), -1, -1, 0x00000000u, 0, 0x100u },
 };
 static const MxLine gMxMsNice[] = {
-    { TR_N(L"It went on the calendar in red."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"Tonight's dessert is in {name}'s honor."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"It went on the calendar in red."), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"Tonight's dessert is in {name}'s honor."), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxMsBitter[] = {
-    { TR_N(L"It feels like yesterday {he} couldn't do it at all."), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"Everybody is growing up a little too fast around here."), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"It feels like yesterday {he} couldn't do it at all."), -1, -1, 0x00000000u, 0, 0x200u },
+    { TR_N(L"Everybody is growing up a little too fast around here."), -1, -1, 0x00000000u, 0, 0x400u },
 };
 static const MxLine gMxNewsSubjects[] = {
-    { TR_N(L"Good News!"), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"Congratulations"), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"We Wanted You to Know"), -1, -1, 0x00000000u, 0 },
+    { TR_N(L"Good News!"), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"Congratulations"), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"We Wanted You to Know"), -1, -1, 0x00000000u, 0, 0x0u },
 };
 static const MxLine gMxNewsLines[] = {
-    { TR_N(L"got a gold star for kindness"), 100, 380, 0x00000000u, 0 },
-    { TR_N(L"won the class art contest"), 100, 380, 0x00000000u, 0 },
-    { TR_N(L"read the most books in the class this month"), 100, 380, 0x00000000u, 0 },
-    { TR_N(L"helped a new student find {his} way around all week"), 100, 380, 0x00000000u, 0 },
-    { TR_N(L"was chosen to read the morning announcements"), 100, 380, 0x00000000u, 0 },
-    { TR_N(L"finished a big project early"), 380, -1, 0x00000000u, 2 },
-    { TR_N(L"trained the new hire, who says {name} is \"the best\""), 380, -1, 0x00000000u, 2 },
-    { TR_N(L"was thanked by the boss in front of everyone"), 380, -1, 0x00000000u, 2 },
-    { TR_N(L"fixed something nobody else could fix"), 380, -1, 0x00000000u, 2 },
-    { TR_N(L"got a raise"), 380, -1, 0x00000000u, 6 },
+    { TR_N(L"got a gold star for kindness"), 100, 280, 0x00000000u, 0, 0x0u },
+    { TR_N(L"won the class art contest"), 100, 380, 0x00000000u, 0, 0x0u },
+    { TR_N(L"read the most books in the class this month"), 100, 380, 0x00000000u, 0, 0x0u },
+    { TR_N(L"helped a new student find {his} way around all week"), 100, 380, 0x00000000u, 0, 0x0u },
+    { TR_N(L"was chosen to read the morning announcements"), 100, 380, 0x00000000u, 0, 0x0u },
+    { TR_N(L"finished a big project early"), 380, -1, 0x00000000u, 2, 0x800u },
+    { TR_N(L"trained the new hire, who says {name} is \"the best\""), 380, -1, 0x00000000u, 2, 0x800u },
+    { TR_N(L"was thanked by the boss in front of everyone"), 380, -1, 0x00000000u, 2, 0x800u },
+    { TR_N(L"fixed something nobody else could fix"), 380, -1, 0x00000000u, 2, 0x800u },
+    { TR_N(L"got a raise"), 380, -1, 0x00000000u, 6, 0x0u },
 };
 static const MxLine gMxNewsSignatures[] = {
-    { TR_N(L"- {name}'s teacher"), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"- the Principal's office"), -1, -1, 0x00000000u, 0 },
-    { TR_N(L"- your manager"), -1, -1, 0x00000000u, 2 },
-    { TR_N(L"- everyone at the office"), -1, -1, 0x00000000u, 2 },
+    { TR_N(L"- {name}'s teacher"), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"- the Principal's office"), -1, -1, 0x00000000u, 0, 0x0u },
+    { TR_N(L"- your manager"), -1, -1, 0x00000000u, 2, 0x0u },
+    { TR_N(L"- everyone at the office"), -1, -1, 0x00000000u, 2, 0x800u },
 };
