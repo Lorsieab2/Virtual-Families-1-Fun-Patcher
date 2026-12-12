@@ -338,7 +338,8 @@ static bool TextHasRtlPhrase(const char *text, int n) {
 }
 
 // 0x409D70 after whole names (names.inc): the game's own code when it lays the text out as before, else OwnWrap.
-static int WrapText(void *window, const char *shown, int x, int y, int width, unsigned colour, void *font, int measure) {
+static int WrapTextNow(void *window, const char *shown, int x, int y, int width, unsigned colour, void *font,
+                       int measure) {
     void *impl = *(void **)window;
     void *f = font ? font : (impl ? *(void **)((char *)impl + 0x5C) : 0);
     int n = (int)Len(shown);
@@ -351,5 +352,81 @@ static int WrapText(void *window, const char *shown, int x, int y, int width, un
     int r = own ? OwnWrap(window, shown, x, y, width, colour, font, (measure & 0xFF) != 0, breaks)
                 : ((WrapFn)(void *)&WrapStock)(window, shown, x, y, width, (int)colour, font, measure);
     Free(breaks);
+    return r;
+}
+
+// ---- the same text wrapped again: a popup is drawn on every frame, and its text is the same each time
+// A wrap's result (its height, and the draws it made: RecordDraw) depends only on the text's bytes, the width, the
+// color, the measure flag, the window's ldwGameWindowImpl (the only part of the window the wrapper reads) and the
+// font (its letters' boxes never change once made: a letter made again after its page was reused is the same). Each is
+// kept, with the most recently used 64, so that the next frame's wrap of an unchanged text makes the same draws at
+// once, and a measure is a lookup. A longer text, or one whose draws could not be noted, is wrapped every time as
+// before.
+struct WrapCached {
+    char *text;                       // 0: an empty slot
+    int n;
+    unsigned hash;
+    void *impl, *font, *fontUsed, *fontImpl;     // fontUsed: the font argument, or the window's own font
+    int fontHeight, fontSpacing;
+    unsigned fontTable;
+    int width, measure;
+    unsigned colour;
+    int result;
+    WrapDraw *draws;
+    int count;
+    unsigned lastUse;
+};
+static const int WrapCacheSize = 64, WrapMaxText = 8192;
+static WrapCached WrapCache[WrapCacheSize];
+static unsigned WrapClock;
+
+static int WrapText(void *window, const char *shown, int x, int y, int width, unsigned colour, void *font, int measure) {
+    void *impl = *(void **)window;
+    void *f = font ? font : (impl ? *(void **)((char *)impl + 0x5C) : 0);
+    void *fi = f ? ImplOf(f) : 0;
+    int n = (int)Len(shown);
+    if (!fi || Recording || n > WrapMaxText) return WrapTextNow(window, shown, x, y, width, colour, font, measure);
+    WrapCached key;
+    key.n = n;
+    key.hash = Hash((const unsigned char *)shown, (unsigned)n);
+    key.impl = impl; key.font = font; key.fontUsed = f; key.fontImpl = fi;
+    key.fontHeight = *(int *)((char *)fi + 4);
+    key.fontSpacing = *(int *)((char *)fi + 8);
+    key.fontTable = *(unsigned *)((char *)fi + 0x18);
+    key.width = width; key.measure = measure; key.colour = colour;
+    for (int i = 0; i < WrapCacheSize; ++i) {
+        WrapCached *c = &WrapCache[i];
+        if (!c->text || c->hash != key.hash || c->n != n || c->impl != impl ||
+            c->font != font || c->fontUsed != f || c->fontImpl != fi || c->fontHeight != key.fontHeight ||
+            c->fontSpacing != key.fontSpacing || c->fontTable != key.fontTable || c->width != width ||
+            c->measure != measure || c->colour != colour || !Same(c->text, shown, (unsigned)n))
+            continue;
+        c->lastUse = ++WrapClock;
+        for (int k = 0; k < c->count; ++k) {
+            const WrapDraw &d = c->draws[k];
+            DrawStringN(d.window, 0, shown + d.offset, d.count, x + d.dx, y + d.dy, false, d.colour, d.font);
+        }
+        return c->result;
+    }
+    WrapRecording rec = { shown, n, x, y, 0, 0, 0, false, impl, font, f, colour };
+    Recording = &rec;
+    int r = WrapTextNow(window, shown, x, y, width, colour, font, measure);
+    Recording = 0;
+    char *copy = rec.failed ? 0 : (char *)Alloc((unsigned)n + 1);
+    if (!copy) { Free(rec.draws); return r; }
+    Copy(copy, shown, (unsigned)n + 1);
+    WrapCached *slot = &WrapCache[0];
+    for (int i = 0; i < WrapCacheSize && slot->text; ++i) {
+        WrapCached *c = &WrapCache[i];
+        if (!c->text || WrapClock - c->lastUse > WrapClock - slot->lastUse) slot = c;
+    }
+    Free(slot->text);
+    Free(slot->draws);
+    key.text = copy;
+    key.result = r;
+    key.draws = rec.draws;
+    key.count = rec.count;
+    key.lastUse = ++WrapClock;
+    *slot = key;
     return r;
 }

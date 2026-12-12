@@ -8,6 +8,8 @@
 //       prints 1 (the same family) or 0
 //   family_stats_harness fp <sex> <head> <body>
 //       prints the fingerprint, 8 hex digits
+//   family_stats_harness script <script file>
+//       several saves and log changes in one process (see Script below)
 //
 // A people file is UTF-8, one person a line: <slot><TAB><fingerprint hex><TAB><age><TAB><name>.
 #include <stdio.h>
@@ -40,6 +42,84 @@ static int ReadPeople(const char *path, FsPerson *out) {
     return n;
 }
 
+static bool CopyWhole(const char *from, const char *to, const char *mode) {
+    FILE *in = 0, *out = 0;
+    if (fopen_s(&in, from, "rb") != 0 || !in) return false;
+    if (fopen_s(&out, to, mode) != 0 || !out) { fclose(in); return false; }
+    char buf[65536];
+    size_t n;
+    while ((n = fread(buf, 1, sizeof(buf), in)) > 0) fwrite(buf, 1, n, out);
+    fclose(in);
+    fclose(out);
+    return true;
+}
+
+// Several steps in ONE process, so the walk kept between saves is used as in the game. A script line, TAB-separated:
+//   save <slot folder> <people file> <game> <save slot> <generation> <family> <when> <copy prefix>
+//       FsAfterSave, its result printed; then the two Statistics files are copied to <copy prefix>.dat / .txt
+//   put <file> <log file>        the log file written anew with the file's bytes (as another program would)
+//   append <file> <log file>     the file's bytes appended to the log file (as the log's writer does)
+//   delete <log file>
+//   forge <file> <log file>      the file's bytes (the same length) over the log file's, its last-write time kept
+// Before each put, append or delete the harness waits 20 ms, so the file's last-write time moves.
+static int Script(const char *path) {
+    FILE *f = 0;
+    if (fopen_s(&f, path, "rb") != 0 || !f) return 2;
+    static char line[8192];
+    while (fgets(line, sizeof(line), f)) {
+        size_t len = strlen(line);
+        while (len && (line[len - 1] == '\n' || line[len - 1] == '\r')) line[--len] = 0;
+        if (!len) continue;
+        char *arg[10] = {};
+        int n = 0;
+        for (char *p = line; p && n < 10;) {
+            arg[n++] = p;
+            p = strchr(p, '\t');
+            if (p) *p++ = 0;
+        }
+        if (n == 9 && strcmp(arg[0], "save") == 0) {
+            int count = ReadPeople(arg[2], People[0]);
+            if (count < 0) return 2;
+            FsLive live;
+            live.game = atoi(arg[3]);
+            live.saveSlot = atoi(arg[4]);
+            live.generation = atoi(arg[5]);
+            live.family = arg[6];
+            live.people = People[0];
+            live.count = count;
+            live.when = arg[7];
+            printf("%d\n", FsAfterSave(arg[1], live));
+            const char *names[2] = { "Family Statistics.dat", "Family Statistics.txt" };
+            const char *ext[2] = { ".dat", ".txt" };
+            for (int k = 0; k < 2; ++k) {
+                char from[1024], to[1024];
+                sprintf_s(from, "%s\\Statistics\\%s", arg[1], names[k]);
+                sprintf_s(to, "%s%s", arg[8], ext[k]);
+                CopyWhole(from, to, "wb");
+            }
+        } else if (n == 3 && (strcmp(arg[0], "put") == 0 || strcmp(arg[0], "append") == 0)) {
+            Sleep(20);
+            if (!CopyWhole(arg[1], arg[2], arg[0][0] == 'p' ? "wb" : "ab")) return 2;
+        } else if (n == 3 && strcmp(arg[0], "forge") == 0) {
+            // the log file's bytes replaced, its size and last-write time kept: proves a kept walk is used
+            WIN32_FILE_ATTRIBUTE_DATA was;
+            if (!GetFileAttributesExA(arg[2], GetFileExInfoStandard, &was) || !CopyWhole(arg[1], arg[2], "r+b")) return 2;
+            HANDLE h = CreateFileA(arg[2], FILE_WRITE_ATTRIBUTES, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+            if (h == INVALID_HANDLE_VALUE) return 2;
+            BOOL ok = SetFileTime(h, 0, 0, &was.ftLastWriteTime);
+            CloseHandle(h);
+            if (!ok) return 2;
+        } else if (n == 2 && strcmp(arg[0], "delete") == 0) {
+            Sleep(20);
+            DeleteFileA(arg[1]);
+        } else if (n) {
+            return 2;
+        }
+    }
+    fclose(f);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     if (argc == 5 && strcmp(argv[1], "fp") == 0) {
         printf("%08X\n", FsFingerprint(atoi(argv[2]), atoi(argv[3]), atoi(argv[4])));
@@ -65,6 +145,7 @@ int main(int argc, char **argv) {
         printf("%d\n", FsAfterSave(argv[2], live));
         return 0;
     }
+    if (argc == 3 && strcmp(argv[1], "script") == 0) return Script(argv[2]);
     fprintf(stderr, "usage: see the top of family_stats_harness.cpp\n");
     return 2;
 }

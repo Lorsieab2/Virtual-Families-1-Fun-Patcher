@@ -481,3 +481,108 @@ def test_the_files_are_plain_text_in_the_slot_folder(tools, tmp_path):
     assert text.startswith(b"Family Statistics\r\nFamily: Smith (Save 1)\r\n")
     assert "Oldest family member at home: Zoë (30)".encode("utf-8") in text
     assert slot.dat.read_bytes().splitlines()[5].endswith("\tZoë".encode("utf-8"))
+
+
+# ===================================================================== the walk kept between saves
+def _many(kind, first, n, *lines):
+    return [rec(kind, first + i, *lines) for i in range(n)]
+
+
+def _text(*records, header="Family: Smith (Save 1)"):
+    return (header + "\r\n" + "".join(r.replace("\n", "\r\n") + "\r\n" for r in records)).encode("utf-8")
+
+
+def _script(tools, path: Path, lines) -> list[str]:
+    path.write_text("".join("\t".join(map(str, l)) + "\n" for l in lines), encoding="utf-8")
+    r = subprocess.run([str(tools["harness"]), "script", str(path)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return r.stdout.split()
+
+
+def test_saves_in_one_process_write_what_a_fresh_walk_writes(tools, tmp_path):
+    """The game saves many times in one session: the walk kept between saves (FsMark) must write, byte for byte, the
+    files a walk of every file writes (here: each save in a process of its own). Steps: records appended to the newest
+    file; an eviction and a new family; a new file (rollover); an older file rewritten by another program; the newest
+    file deleted; an heir carrying the family on."""
+    src = tmp_path / "src"
+    src.mkdir()
+    death = ("  Name: Gus", "  Age at death: 82", "  Cause of death: Old age")
+    files = {
+        "f1": _text(*_many("Birth", 1, 300, "  Child: Kid", "  Born as: Twin"),
+                    *_many("Death", 1, 200, *death), rec("Marriage", 1, "  Family member: Ann", "    Sex: Female",
+                                                         "  Married: Ida", "    Sex: Female")),
+        "f2": _text(*_many("Random Event", 1, 400, "  Email Event: Subject: Tax Audit"),
+                    *_many("Arrived", 1, 50, "  Name: Wren", "  How: Adopted (Adopt Outside Child)")),
+        "f2b": _text(*_many("Random Event", 1, 10, "  Popup Event: The Little Visitor")),
+        "f3": _text(*_many("Conception", 1, 20, "  Mother: Ann")),
+        "more": "".join(r.replace("\n", "\r\n") + "\r\n" for r in _many("Left Home", 1, 5, "  Name: Cid",
+                        "  What happened: Cid is going to college!")).encode("utf-8"),
+        "evict": "".join(r.replace("\n", "\r\n") + "\r\n" for r in (
+            rec("Evict Family", 1, "  Family members: Ann"),
+            rec("Generation", 2, "  Name: Zoe", "  How: Founder (after the eviction)"),
+            rec("Birth", 999, "  Child: Kim", "  Born as: Single birth"))).encode("utf-8"),
+        "f4": _text(*_many("Divorce", 1, 7, "  Family member: Zoe")),
+        "heir": "".join(r.replace("\n", "\r\n") + "\r\n" for r in (
+            rec("New Generation", 1, "  Name: Kim", "  How: Heir (inherited the house)"),)).encode("utf-8"),
+    }
+    for name, data in files.items():
+        (src / name).write_bytes(data)
+    ann = people_file(tmp_path / "ann.txt", family(tools, (0, (1, 3, 4), 40, "Ann")))
+    zoe = people_file(tmp_path / "zoe.txt", family(tools, (0, (1, 5, 6), 30, "Zoe")))
+    kim = people_file(tmp_path / "kim.txt", family(tools, (4, (0, 7, 8), 20, "Kim")))
+
+    def steps(root: Path, out: Path):
+        log = root / "Logs" / "Family History"
+        log.mkdir(parents=True)
+        for k, name in ((1, "f1"), (2, "f2"), (3, "f3")):
+            (log / f"Family History {k}.txt").write_bytes(files[name])
+        L = lambda k: log / f"Family History {k}.txt"
+        save = lambda people, n: ["save", root, people, 1, 1, 1, "Smith", "2026-12-11 10:00:00", out / f"s{n}"]
+        return [save(ann, 1),
+                ["append", src / "more", L(3)], save(ann, 2),
+                ["append", src / "evict", L(3)], save(zoe, 3),
+                ["put", src / "f4", L(4)], save(zoe, 4),
+                ["append", src / "more", L(4)], save(zoe, 5),
+                ["put", src / "f2b", L(2)], save(zoe, 6),
+                ["delete", L(4)], save(zoe, 7),
+                ["append", src / "heir", L(3)], save(kim, 8)]
+
+    warm, cold = tmp_path / "warm", tmp_path / "cold"
+    (warm / "out").mkdir(parents=True)
+    (cold / "out").mkdir(parents=True)
+    got_warm = _script(tools, tmp_path / "warm.txt", steps(warm / "Save 1", warm / "out"))
+    got_cold = []
+    for i, line in enumerate(steps(cold / "Save 1", cold / "out")):
+        got_cold += _script(tools, tmp_path / f"cold{i}.txt", [line])
+    assert got_warm == got_cold == ["1", "1", "2", "1", "1", "1", "1", "1"]
+    for n in range(1, 9):
+        for ext in (".dat", ".txt"):
+            assert (warm / "out" / f"s{n}{ext}").read_bytes() == (cold / "out" / f"s{n}{ext}").read_bytes(), (n, ext)
+    text = (warm / "out" / "s5.txt").read_text(encoding="utf-8")
+    assert "Divorces: 7" in text and "Babies born: 1" in text
+
+
+def test_a_kept_walk_is_used_while_the_older_files_are_unchanged(tools, tmp_path):
+    """Proof that the second save does not read the older files again: file 1 is overwritten with other records of the
+    same length while its size and last-write time are kept, so only a walk that reads it again would see them."""
+    root = tmp_path / "Save 1"
+    log = root / "Logs" / "Family History"
+    log.mkdir(parents=True)
+    deaths = _text(*_many("Death", 1, 9, "  Name: Gus", "  Age at death: 82", "  Cause of death: Old age"))
+    births = _text(*_many("Birth", 1, 9, "  Child: Ann", "  Born as: Twin"))
+    births += b" " * (len(deaths) - len(births))        # the same length: blanks at the end of the last record
+    assert len(deaths) == len(births)
+    (log / "Family History 1.txt").write_bytes(deaths)
+    (log / "Family History 2.txt").write_bytes(_text(rec("Divorce", 1, "  Family member: Ann")))
+    (tmp_path / "births").write_bytes(births)
+    ann = people_file(tmp_path / "ann.txt", family(tools, (0, (1, 3, 4), 40, "Ann")))
+    out = tmp_path / "out"
+    out.mkdir()
+    save = lambda n: ["save", root, ann, 1, 1, 1, "Smith", "2026-12-11 10:00:00", out / f"s{n}"]
+    assert _script(tools, tmp_path / "s.txt", [save(1), ["forge", tmp_path / "births", log / "Family History 1.txt"],
+                                                save(2)]) == ["1", "1"]
+    kept = (out / "s2.txt").read_text(encoding="utf-8")
+    assert "Deaths: 9" in kept and "Babies born: 0" in kept
+    assert _script(tools, tmp_path / "t.txt", [save(3)]) == ["1"]      # a new process reads every file
+    fresh = (out / "s3.txt").read_text(encoding="utf-8")
+    assert "Deaths: 0" in fresh and "Babies born: 9" in fresh

@@ -148,6 +148,21 @@ class SkinEmu(pe.Emu):
     def _imp_FlushInstructionCache(self):
         return 1, 12
 
+    # the pre-warm worker: made, but never run here (one thread): every row it is given stays queued, and each draw
+    # takes it off the queue and makes it itself, as without the worker
+    def _imp_CreateEventW(self):
+        return 0xE0E0, 16
+
+    def _imp_CreateThread(self):
+        self.warm_threads = getattr(self, "warm_threads", 0) + 1
+        return 0xE0E4, 24
+
+    def _imp_SetThreadPriority(self):
+        return 1, 8
+
+    def _imp_SetEvent(self):
+        return 1, 4
+
     def _imp_GetCurrentProcess(self):
         return 0xFFFFFFFF, 0
 

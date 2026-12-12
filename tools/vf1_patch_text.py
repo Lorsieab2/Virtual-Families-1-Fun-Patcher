@@ -87,7 +87,8 @@ MARKERS = re.compile(r"\b(TR|TR_N)\(\s*$|\b(TR_A|TR_NA)\(\s*(\d+)\s*,\s*$")
 # marked, or listed in NOT_SHOWN with its reason.
 UNSEEN_CALLS = (
     "GetProcAddress", "GetModuleHandleW", "GetModuleHandleA", "LoadLibraryW", "LoadLibraryA", "LoadLibraryExW",
-    "GetPrivateProfileStringW", "GetPrivateProfileIntW", "WritePrivateProfileStringW", "SettingOn", "ReadSetting",
+    "GetPrivateProfileStringW", "GetPrivateProfileIntW", "WritePrivateProfileStringW",
+    "WritePrivateProfileSectionW", "SettingOn", "ReadSetting",
     "WriteSetting", "ReadCount", "WriteCount", "Log", "LogLine", "OutputDebugStringA", "OutputDebugStringW",
     "wcscpy_s", "lstrcmpiW", "memcmp", "memcpy", "strcmp", "_wcsicmp", "wcscmp", "fopen", "_wfopen", "_wfopen_s",
     "CreateFileW", "snprintf", "_snwprintf", "PathAppendW", "wcscat_s", "Str", "SHGetFolderPathW",

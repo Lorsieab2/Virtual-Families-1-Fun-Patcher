@@ -421,7 +421,7 @@ static void MakeParents(const char *path) {
     }
 }
 
-static bool Append(const char *path, const char *text, unsigned len) {
+static bool AppendText(const char *path, const char *text, unsigned len) {
     MakeParents(path);
     HANDLE h = CreateFileA(path, FILE_APPEND_DATA, FILE_SHARE_READ, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
     if (h == INVALID_HANDLE_VALUE) return false;
@@ -429,6 +429,35 @@ static bool Append(const char *path, const char *text, unsigned len) {
     BOOL ok = WriteFile(h, text, len, &written, 0) && written == len;
     CloseHandle(h);
     return ok != FALSE;
+}
+
+// ---- what the slot's log holds, kept between records, so a record costs its append and not a read of every file:
+// each kind's highest number (NextNumber), the newest file's number and its records (NewestFile), worked out by one
+// read of the files (HistoryScan) and moved on by each record Write appends (HistoryTrack). Trusted only while every
+// file of the log is as this DLL last saw it (HistoryFresh: the same save folder and slot, each file's size and
+// last-write time, no newer file); anything else that writes or wipes the folder, and a load, forgets it, and the
+// files are read again.
+struct FileStamp { DWORD attributes, sizeHigh, sizeLow; FILETIME written; };
+struct KindHigh { unsigned len, high; char name[48]; };
+static const unsigned kMaxKinds = 128;
+static struct {
+    bool ready;                      // the values below are what the files hold, while HistoryFresh says so
+    char first[MAX_PATH + 64];       // the slot's "Family History 1.txt" (its save folder and slot)
+    unsigned newest, records;        // NewestFile's two
+    unsigned size;                   // the newest file's size
+    char last;                       // its last byte ('\n' when it is empty)
+    bool overflow;                   // kinds[] was full: a kind not there is read from the files
+    unsigned kindCount;
+    KindHigh kinds[kMaxKinds];
+    FileStamp stamps[kMaxFiles + 1];
+} Known;
+
+static void HistoryForget() { Known.ready = false; }
+
+// Text appended to the log by anything but Write (the first file's header, a kept Start Over record).
+static bool Append(const char *path, const char *text, unsigned len) {
+    HistoryForget();
+    return AppendText(path, text, len);
 }
 
 // <save folder>\ (from the game's own save path, MakeGameStatePath, theGameState vtable +0Ch).
@@ -531,15 +560,181 @@ static unsigned NextNumber(int slot, const char *kind) {
     return highest + 1;
 }
 
+// ---- the log in memory (Known, above)
+static const unsigned kWindow = sizeof(ReadBuffer) - 1;    // the most of a file ReadWhole reads
+
+static bool Stamp(const char *path, FileStamp *s) {
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &d)) return false;
+    s->attributes = d.dwFileAttributes;
+    s->sizeHigh = d.nFileSizeHigh;
+    s->sizeLow = d.nFileSizeLow;
+    s->written = d.ftLastWriteTime;
+    return true;
+}
+
+// The same file as last seen: still a file, the same size, the same last-write time (an attribute alone, such as
+// OneDrive's online-only flags, changes no text).
+static bool SameStamp(const FileStamp &a, const FileStamp &b) {
+    return ((a.attributes ^ b.attributes) & FILE_ATTRIBUTE_DIRECTORY) == 0 && a.sizeHigh == b.sizeHigh &&
+           a.sizeLow == b.sizeLow &&
+           a.written.dwLowDateTime == b.written.dwLowDateTime && a.written.dwHighDateTime == b.written.dwHighDateTime;
+}
+
+static void NoteKind(const char *kind, unsigned n, unsigned v) {
+    for (unsigned i = 0; i < Known.kindCount; ++i) {
+        KindHigh &k = Known.kinds[i];
+        if (k.len != n) continue;
+        unsigned c = 0;
+        while (c < n && k.name[c] == kind[c]) ++c;
+        if (c < n) continue;
+        if (v > k.high) k.high = v;
+        return;
+    }
+    if (n >= sizeof(Known.kinds[0].name)) return;        // longer than any kind KnownHigh is asked for
+    if (Known.kindCount >= kMaxKinds) { Known.overflow = true; return; }
+    KindHigh &k = Known.kinds[Known.kindCount++];
+    k.len = n;
+    k.high = v;
+    Copy(k.name, kind, n);
+}
+
+// The headings of `text` (`start`: its first byte begins a line) into Known.kinds, each kind's number as NextNumber
+// reads it ("<kind> <n>" after the "[...] ", the line ending after the number); returns how many headings there are
+// (CountRecords). *open: a heading NextNumber would read differently with more text after it.
+static unsigned NoteText(const char *b, unsigned got, bool start, bool *open) {
+    unsigned count = 0;
+    for (unsigned i = 0; i < got; ++i) {
+        if ((i ? b[i - 1] != '\n' : !start) || b[i] != '[') continue;
+        ++count;
+        unsigned j = i;
+        while (j < got && b[j] != ']' && b[j] != '\n') ++j;
+        j += 2;
+        if (j >= got) { *open = true; continue; }
+        unsigned e = j;
+        while (e < got && b[e] != '\r' && b[e] != '\n') ++e;
+        if (e >= got) *open = true;
+        unsigned s = e;                                  // after the line's last space: the number
+        while (s > j && b[s - 1] != ' ') --s;
+        if (s == j) continue;
+        unsigned v = 0, d = s;
+        for (; d < e && b[d] >= '0' && b[d] <= '9' && v < 100000000u; ++d) v = v * 10 + (unsigned)(b[d] - '0');
+        if (d == e && v) NoteKind(b + j, s - 1 - j, v);
+    }
+    return count;
+}
+
+// Every file of the slot's log read once into Known. False when a file could not be read whole as it stood (the
+// files are then read the old way); Known.ready only when the next record can be counted on from memory.
+static bool HistoryScan(int slot) {
+    char path[MAX_PATH + 64];
+    Known.ready = false;
+    Known.overflow = false;
+    Known.kindCount = 0;
+    if (!HistoryFile(slot, 1, Known.first, sizeof(Known.first))) return false;
+    unsigned newest = 0;
+    for (unsigned k = 1; k <= kMaxFiles; ++k) {
+        if (!HistoryFile(slot, k, path, sizeof(path)) || !Exists(path)) break;
+        newest = k;
+    }
+    Known.newest = newest;
+    Known.records = Known.size = 0;
+    Known.last = '\n';
+    bool open = false;
+    for (unsigned k = 1; k <= newest; ++k) {
+        FileStamp before, after;
+        unsigned got = 0;
+        if (!HistoryFile(slot, k, path, sizeof(path)) || !Stamp(path, &before) || !ReadWhole(path, &got) ||
+            !Stamp(path, &after) || !SameStamp(before, after) || before.sizeHigh ||
+            got != (before.sizeLow < kWindow ? before.sizeLow : kWindow))
+            return false;
+        Known.stamps[k] = before;
+        bool cut = false;
+        unsigned count = NoteText(ReadBuffer, got, true, &cut);
+        if (k == newest) {
+            Known.records = count;
+            Known.size = before.sizeLow;
+            if (got) Known.last = ReadBuffer[got - 1];
+            open = cut && before.sizeLow < kWindow;      // past the window, nothing more is ever read
+        }
+    }
+    Known.ready = !open;
+    return true;
+}
+
+// Known is still what the slot's files hold: the same first file, every file as last seen, no newer file.
+static bool HistoryFresh(int slot) {
+    char path[MAX_PATH + 64];
+    if (!Known.ready || !HistoryFile(slot, 1, path, sizeof(path)) || !SameText(path, Known.first, sizeof(path)))
+        return false;
+    for (unsigned k = 1; k <= Known.newest; ++k) {
+        FileStamp now;
+        if (!HistoryFile(slot, k, path, sizeof(path)) || !Stamp(path, &now) || !SameStamp(now, Known.stamps[k]))
+            return false;
+    }
+    return Known.newest >= kMaxFiles || !HistoryFile(slot, Known.newest + 1, path, sizeof(path)) || !Exists(path);
+}
+
+// The highest number of `kind` in Known; false when only the files can say.
+static bool KnownHigh(const char *kind, unsigned *high) {
+    unsigned m = Length(kind);
+    *high = 0;
+    if (m >= sizeof(Known.kinds[0].name)) return false;
+    for (unsigned i = 0; i < Known.kindCount; ++i) {
+        const KindHigh &k = Known.kinds[i];
+        if (k.len != m) continue;
+        unsigned c = 0;
+        while (c < m && k.name[c] == kind[c]) ++c;
+        if (c == m) { *high = k.high; return true; }
+    }
+    return !Known.overflow;
+}
+
+// The record Write appended (`written`: whole) moves Known on; anything unexpected (a failed or short write, the
+// file not the size it should be) forgets it.
+static void HistoryTrack(int slot, unsigned file, const char *text, unsigned len, bool written) {
+    char path[MAX_PATH + 64];
+    if (!Known.ready) return;
+    Known.ready = false;
+    FileStamp now;
+    if (!written || file > kMaxFiles || (file != Known.newest && file != Known.newest + 1) ||
+        !HistoryFile(slot, file, path, sizeof(path)) || !Stamp(path, &now) || now.sizeHigh)
+        return;
+    bool fresh = file != Known.newest;
+    unsigned before = fresh ? 0 : Known.size;
+    if (now.sizeLow < before || now.sizeLow - before != len) return;
+    if (fresh) {
+        Known.newest = file;
+        Known.records = 0;
+        Known.last = '\n';
+    }
+    if (before < kWindow) {
+        unsigned seen = len < kWindow - before ? len : kWindow - before;
+        bool open = false;
+        Known.records += NoteText(text, seen, before == 0 || Known.last == '\n', &open);
+        if (open && len < kWindow - before) return;
+    }
+    Known.size = now.sizeLow;
+    if (len) Known.last = text[len - 1];
+    Known.stamps[file] = now;
+    Known.ready = true;
+}
+
 // One record: the heading "[YYYY-MM-DD HH:MM:SS] <kind> <n>" (numbered per kind, as the Virtual Villagers logs
 // number theirs) and its "  Label: value" lines, then a blank line; appended to the newest file, or to a new
 // numbered file when the newest holds 2000 records.
 static void Write(int slot, const char *kind, const char *lines, bool backfilled = false) {
     char path[MAX_PATH + 64];
     if (slot < 1) return;
-    unsigned number = NextNumber(slot, kind);
-    unsigned records = 0;
-    unsigned newest = NewestFile(slot, &records);
+    unsigned number, records = 0, newest, high = 0;
+    if (HistoryFresh(slot) || HistoryScan(slot)) {
+        number = KnownHigh(kind, &high) ? high + 1 : NextNumber(slot, kind);
+        newest = Known.newest;
+        records = Known.records;
+    } else {
+        number = NextNumber(slot, kind);
+        newest = NewestFile(slot, &records);
+    }
     unsigned file = !newest ? 1 : records >= kRecordsPerFile ? newest + 1 : newest;
     if (!HistoryFile(slot, file, path, sizeof(path))) return;
     Text t;
@@ -554,7 +749,9 @@ static void Write(int slot, const char *kind, const char *lines, bool backfilled
             .Two(now.wMinute).S(":").Two(now.wSecond).S("] ");
     }
     t.S(kind).S(" ").U(number).NL().S(lines).NL();
-    if (Append(path, Line, t.n)) ++VF1Logs_Status.records;
+    bool written = AppendText(path, Line, t.n);
+    if (written) ++VF1Logs_Status.records;
+    HistoryTrack(slot, file, Line, t.n, written);
 }
 
 // ---- remarriage: the spouse a person married before in the same generation and why they left ("died" or
@@ -711,6 +908,7 @@ static void WipeSlot(int slot) {
     t.Init(path, sizeof(path));
     if (!SlotRoot(slot, t)) return;
     DeleteTree(path, t.n, sizeof(path), true);
+    HistoryForget();
     ++VF1Logs_Status.wipes;
 }
 
@@ -1337,6 +1535,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_Event(int kind, int who, i
                                      : "Family member (not in the Family Tree)");
         Field(t, "  ", "Family role", RoleText(TreeRole(p)));
         Generation(t, Generations());
+        HistoryForget();                             // a revival reads the log's files again
         Write(slot, "Revived", Body);
     } else if (kind == EV_BOARDING_SCHOOL) {
         gBoardingSchool = who + 1;                   // SetLeftHome follows at once (villager_upgrades.inc)
@@ -1668,6 +1867,7 @@ static void Backfill(int slot) {
 }
 
 static void OnLoaded(int slot) {
+    HistoryForget();                       // a load reads the log's files again
     Zero(DeathHow, sizeof(DeathHow));
     gConceptionHow[0] = 0;
     ForgetCareers();

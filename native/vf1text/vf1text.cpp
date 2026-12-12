@@ -192,8 +192,12 @@ struct Extra {
     int x, y, w;
 };
 struct TintList { TintList *next; unsigned colour; SDL_Surface *surface; };
+#ifndef VF1TEXT_LETTER_PAGES
+#define VF1TEXT_LETTER_PAGES 16       // pages of letters a font keeps (tests/test_vf1text_caches.py builds it with 1)
+#endif
 // colour: a page of colour emoji (glyph_color.inc), drawn as it is whatever the text's colour
-struct Sheet { SDL_Surface *white; TintList *tints; int usedX, usedY; bool colour; };
+// lastUse: when a letter on it was last drawn or measured (a full font reuses its least recently used page)
+struct Sheet { SDL_Surface *white; TintList *tints; int usedX, usedY; bool colour; unsigned lastUse; };
 
 struct Style {
     wchar_t face[64];
@@ -208,12 +212,13 @@ struct FontExtra {
     int height;
     Style style;
     Sheet shipped;                    // the patcher-made sheet (may be empty)
-    Sheet pages[16];                  // letters drawn this session, 1024 x 16 rows each
-    int pageCount;
+    Sheet pages[VF1TEXT_LETTER_PAGES];   // letters drawn this session, 1024 x 16 rows each
+    int pageCount, pageNow;           // pages made; the one being filled
     Sheet colourPages[4];             // colour emoji drawn this session (glyph_color.inc), never tinted
-    int colourPageCount;
+    int colourPageCount, colourPageNow;
     Extra *buckets[512];
 };
+static unsigned UseClock;             // counts letter uses (Sheet::lastUse)
 static FontExtra *Fonts[8];
 static wchar_t Folder[MAX_PATH];      // ...\Virtual Families 1 Patcher Files\Unicode Text\ (with the slash)
 static wchar_t PatcherFolder[MAX_PATH];   // ...\Virtual Families 1 Patcher Files\ (with the slash)
@@ -242,6 +247,45 @@ static Extra *AddExtra(FontExtra *f, const unsigned char *key, unsigned n) {
     e->next = f->buckets[e->hash & 511];
     f->buckets[e->hash & 511] = e;
     return e;
+}
+
+// The page of `pages` (count made so far, at most `most`) a new letter `w` pixels wide goes on: the one being filled
+// (*now), else a new page while there is room for one, else the least recently used page, emptied (its letters are
+// forgotten and drawn again when next needed; its surfaces and their tinted copies are kept and written over). A full
+// font so keeps every letter it draws, instead of drawing the letters that no longer fit again on every frame.
+// 0 when no page can be had.
+static void DefaultMasks(FontExtra *f, unsigned *r, unsigned *g, unsigned *b, unsigned *a);
+static Sheet *PageFor(FontExtra *f, Sheet *pages, int *count, int *now, int most, int w, bool colour) {
+    const int pageW = 1024, bands = 16;
+    Sheet *page = *count ? &pages[*now] : 0;
+    if (page && page->usedX + w > pageW) { page->usedX = 0; page->usedY += f->height; }
+    if (page && page->usedY + f->height <= f->height * bands) return page;
+    if (*count < most) {
+        unsigned r, g, b, a;
+        DefaultMasks(f, &r, &g, &b, &a);
+        SDL_Surface *s = IAT(IAT_CreateRGBSurface, CreateRGBSurfaceFn)(0, pageW, f->height * bands, 32, r, g, b, a);
+        if (s) {
+            *now = (*count)++;
+            page = &pages[*now];
+            page->white = s;
+            page->colour = colour;
+            page->usedX = page->usedY = 0;
+            return page;
+        }
+        if (!*count) return 0;                    // no memory for a new page: a page made before is reused
+    }
+    int oldest = 0;
+    for (int i = 1; i < *count; ++i)
+        if (UseClock - pages[i].lastUse > UseClock - pages[oldest].lastUse) oldest = i;
+    page = &pages[oldest];
+    for (int b = 0; b < 512; ++b)
+        for (Extra **p = &f->buckets[b]; *p;) {
+            Extra *e = *p;
+            if (e->sheet == page) { *p = e->next; Free(e); } else p = &e->next;
+        }
+    *now = oldest;
+    page->usedX = page->usedY = 0;
+    return page;
 }
 
 static Extra *MakeColourLetter(FontExtra *f, const unsigned *cps, int n, const unsigned char *key, unsigned keyLen);
@@ -344,6 +388,7 @@ static Letter LetterFor(FontExtra *f, void *impl, const unsigned *cps, int i, in
         ++n;
     }
     Extra *e = FindExtra(f, key, n);
+    if (e && e->sheet) e->sheet->lastUse = ++UseClock;
     if (!e) e = (j - i == 1) ? MakeLetter(f, &cp, 1, key, n) : MakeLetter(f, cps + i, j - i, key, n);
     if (!e) { l.byte = 0; return l; }
     l.extra = e;
@@ -554,10 +599,51 @@ static void __fastcall DrawString(void *window, void *, const char *text, int x,
     Free(owned);
 }
 
+// The word wrapper's draws, kept so that an unchanged text is drawn again without being wrapped again (wrap.inc
+// WrapText): while a text is wrapped, every DrawStringN that draws is noted with its arguments, its text as an offset
+// into the wrapped text and its place relative to the wrapper's (x, y). A draw into another window, with another font
+// or color, or of text outside the wrapped text is not noted: that wrap is not kept (only what the wrap's key holds
+// is ever drawn again).
+struct WrapDraw { void *window; int offset, count, dx, dy; unsigned colour; void *font; };
+struct WrapRecording {
+    const char *text; int n, x, y; WrapDraw *draws; int count, room; bool failed;
+    void *impl, *font, *fontUsed; unsigned colour;
+};
+static WrapRecording *Recording;
+static const int WrapMaxDraws = 4096;
+
+static void RecordDraw(void *window, const char *text, int count, int x, int y, unsigned colour, void *font) {
+    WrapRecording *r = Recording;
+    if (r->failed) return;
+    if (!text || text < r->text || text > r->text + r->n || r->count >= WrapMaxDraws || window != r->impl ||
+        (font != r->font && font != r->fontUsed) || colour != r->colour) {
+        r->failed = true;
+        return;
+    }
+    if (r->count == r->room) {
+        int room = r->room ? r->room * 2 : 32;
+        WrapDraw *more = (WrapDraw *)Alloc(sizeof(WrapDraw) * (unsigned)room);
+        if (!more) { r->failed = true; return; }
+        Copy(more, r->draws, sizeof(WrapDraw) * (unsigned)r->count);
+        Free(r->draws);
+        r->draws = more;
+        r->room = room;
+    }
+    WrapDraw *d = &r->draws[r->count++];
+    d->window = window;
+    d->offset = (int)(text - r->text);
+    d->count = count;
+    d->dx = x - r->x;
+    d->dy = y - r->y;
+    d->colour = colour;
+    d->font = font;
+}
+
 // 0x409450: the same for the first `count` bytes; measureOnly draws nothing; returns the last line's width.
 // A character that does not fit in `count` whole is not drawn (word wrapping never cuts one).
 static int __fastcall DrawStringN(void *window, void *, const char *text, int count, int x, int y,
                                   bool measureOnly, unsigned colour, void *font) {
+    if (Recording && !measureOnly) RecordDraw(window, text, count, x, y, colour, font);
     if (!font) font = *(void **)((char *)window + 0x5C);
     if (!font) return 0;
     void *impl = ImplOf(font);
