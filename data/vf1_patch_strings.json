@@ -2444,7 +2444,17 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/event_mail.inc:233"
+    "native/vf1fun/event_mail.inc:240"
+   ]
+  },
+  {
+   "id": "vf1fun.d_picked_event_e_mail_s_waiting_on_the_computer_are_for_an_e",
+   "english": "%d picked event e-mail(s) waiting on the computer are for an event this version of the patcher does not have, so they were taken off the computer and your $%lld was given back. Your other waiting e-mails are still there.",
+   "room": 600,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/event_mail.inc:269"
    ]
   },
   {

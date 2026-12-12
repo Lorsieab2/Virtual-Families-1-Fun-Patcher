@@ -32,7 +32,9 @@
 //     Family, Game Speed, Repair Saves & Logs, a paused backup) carry this file along to the new bytes, as they carry
 //     those files (vf1_genealogy.children_rekeys). If a save still does not match its file (a save edited by
 //     something else, or an older save put back), the e-mails waiting in it are not dropped: their prices are given
-//     back in the loaded game, the player is told, and the file is kept aside (never deleted).
+//     back in the loaded game, the player is told, and the file is kept aside (never deleted). One entry this build
+//     does not know (its event is no longer in the event list) never costs the others: only it is given back and
+//     logged, and the rest stay on the computer (EvMailGiveBackUnknown).
 
 struct EvMail { int kind, index, cost; };    // EV_MAIL_GAME: the game's event 1..71; EV_MAIL_MORE: More Events' k
 enum { EV_MAIL_MAX = 32 };
@@ -187,12 +189,15 @@ static unsigned EvMailEncode(unsigned char *out, unsigned long long saveSum, uns
     return size;
 }
 
-// The file's e-mails go to `mail` / `count` / `natural`. 1: valid and for this save; 0: valid, for another save (or
-// a save changed since); -1: damaged.
+// The file's e-mails go to `mail` / `count` / `natural`, in their order. An entry this build does not know (its event
+// is not in the game's list or More Events' list, as after a change to the event list, or its price is below zero)
+// goes to `bad` / `badCount` instead, its price clamped to zero: only that entry is given back, the rest stay. 1:
+// valid and for this save; 0: valid, for another save (or a save changed since); -1: damaged.
 static int EvMailDecode(const unsigned char *in, unsigned n, unsigned long long saveSum, unsigned saveSize,
-                        EvMail *mail, int *count, bool *natural) {
+                        EvMail *mail, int *count, bool *natural, EvMail *bad, int *badCount) {
     *count = 0;
     *natural = false;
+    *badCount = 0;
     if (n < EvMailFileSize(0) || memcmp(in, "VF1EMAIL", 8) != 0 || OutfitGet32(in + 8) != kMailFileVersion
         || OutfitGet32(in + 12) != n)
         return -1;
@@ -200,17 +205,19 @@ static int EvMailDecode(const unsigned char *in, unsigned n, unsigned long long 
     if (many > EV_MAIL_MAX || n != EvMailFileSize((int)many)) return -1;
     unsigned long long sum = OutfitFnv(in, n - 8);
     if (OutfitGet32(in + n - 8) != (unsigned)sum || OutfitGet32(in + n - 4) != (unsigned)(sum >> 32)) return -1;
+    int good = 0, wrong = 0;
     for (unsigned i = 0; i < many; ++i) {
         int kind = (int)OutfitGet32(in + kMailHead + i * 12), index = (int)OutfitGet32(in + kMailHead + i * 12 + 4);
         int cost = (int)OutfitGet32(in + kMailHead + i * 12 + 8);
         bool known = (kind == EV_MAIL_GAME && index >= 1 && index <= kIslandEventCount)
                   || (kind == EV_MAIL_MORE && index >= 0 && index < MoreEventCount());
-        if (!known || cost < 0) return -1;
-        mail[i].kind = kind;
-        mail[i].index = index;
-        mail[i].cost = cost;
+        EvMail &to = known && cost >= 0 ? mail[good++] : bad[wrong++];
+        to.kind = kind;
+        to.index = index;
+        to.cost = cost < 0 ? 0 : cost;
     }
-    *count = (int)many;
+    *count = good;
+    *badCount = wrong;
     *natural = OutfitGet32(in + 24) == 1;
     bool mine = OutfitGet32(in + 16) == (unsigned)saveSum && OutfitGet32(in + 20) == (unsigned)(saveSum >> 32)
              && OutfitGet32(in + 32) == saveSize;
@@ -236,6 +243,39 @@ static void EvMailGiveBackUnmatched(const EvMail *mail, int count, const char *p
     Message(GameWindow(), s);
 }
 
+static bool EvMailWrite(const char *folder, const char *path, unsigned long long saveSum, unsigned saveSize);
+
+// Entries of this save's file that this build does not know (EvMailDecode's `bad`): the e-mails it does know stay on
+// the computer; these were paid for, so each one's price is given back, logged, and the player is told. The file is
+// written again first without them (still bound to the same save), so they are never given back twice; if it cannot
+// be written it is kept aside (never deleted), and if it cannot be moved either nothing is given back now: the file
+// stays as it is and is read again at the next load.
+static void EvMailGiveBackUnknown(const EvMail *bad, int count, const char *folder, const char *path, int slot,
+                                  unsigned long long saveSum, unsigned saveSize) {
+    if (count <= 0) return;
+    if (!EvMailWrite(folder, path, saveSum, saveSize) && !OutfitMoveAside(path)) {
+        gMailShut[slot] = true;
+        return;
+    }
+    long long total = 0;
+    wchar_t s[300];
+    for (int i = 0; i < count; ++i) {
+        total += bad[i].cost;
+        swprintf(s, 300, LOG_EN(L"Unknown e-mail: kind %d, event %d"), bad[i].kind, bad[i].index);
+        LogPurchase(PURCHASE_REFUNDED, LOG_EN(L"Pick an Event"), s, bad[i].cost,
+                    LOG_EN(L"its event is not in this patcher's event list"));
+    }
+    if (total > 0) MoneyAdjust(Money, (float)total, false);
+    swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer are for an event this version of the "
+                        L"patcher does not have, so they were taken off the computer and your $%lld was given back. "
+                        L"Your other waiting e-mails are still there."), count, total);
+    LeaveFullscreen windowed;
+    Message(GameWindow(), s);
+}
+
+static void EvMailTake(const unsigned char *file, unsigned got, unsigned long long saveSum, unsigned saveSize,
+                       const char *folder, const char *path, int slot);
+
 // After theGameState::Load(slot) succeeded: the save's waiting picked e-mails come back onto the computer.
 static void EventMailAfterLoad(void *state, int slot) {
     gMailCount = 0;
@@ -258,21 +298,30 @@ static void EventMailAfterLoad(void *state, int slot) {
     unsigned long long saveSum = 0;
     unsigned saveSize = 0;
     if (!EvMailSaveSum(save, &saveSum, &saveSize)) { gMailShut[slot] = true; return; }
-    EvMail mail[EV_MAIL_MAX];
-    int count = 0;
+    EvMailTake(file, got, saveSum, saveSize, folder, path, slot);
+}
+
+// The Event Mail file `file` (`got` bytes) read for the loaded save with this hash and size: its e-mails come back
+// onto the computer (EventMailAfterLoad).
+static void EvMailTake(const unsigned char *file, unsigned got, unsigned long long saveSum, unsigned saveSize,
+                       const char *folder, const char *path, int slot) {
+    EvMail mail[EV_MAIL_MAX], bad[EV_MAIL_MAX];
+    int count = 0, badCount = 0;
     bool natural = false;
-    int r = EvMailDecode(file, got, saveSum, saveSize, mail, &count, &natural);
+    int r = EvMailDecode(file, got, saveSum, saveSize, mail, &count, &natural, bad, &badCount);
     if (r < 0) {
         if (!OutfitMoveAside(path)) gMailShut[slot] = true;   // a damaged file is kept aside, never deleted
         return;
     }
     if (r == 0) {
-        EvMailGiveBackUnmatched(mail, count, path, slot);
+        for (int i = 0; i < badCount; ++i) mail[count + i] = bad[i];   // all of it is given back: the known and not
+        EvMailGiveBackUnmatched(mail, count + badCount, path, slot);
         return;
     }
     for (int i = 0; i < count; ++i) gMail[i] = mail[i];
     gMailCount = count;
     gMailNatural = natural;
+    EvMailGiveBackUnknown(bad, badCount, folder, path, slot, saveSum, saveSize);
     if (gMailCount > 0) {
         void *gs = GameStateGet();
         if (gs) {
@@ -285,12 +334,19 @@ static void EventMailAfterLoad(void *state, int slot) {
 // After theGameState::Save(slot) succeeded: the file holds the picked e-mails waiting now, for the save just written.
 static void EventMailAfterSave(void *state, int slot) {
     if (!gMailOn || slot < 1 || slot > 5 || gMailShut[slot]) return;
-    char save[MAX_PATH], folder[MAX_PATH + 64], path[kOutfitPathCap], temp[kOutfitPathCap + 8];
+    char save[MAX_PATH], folder[MAX_PATH + 64], path[kOutfitPathCap];
     if (!EvMailPaths(state, slot, save, folder, path)) return;
     if (gMailCount == 0 && GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return;   // nothing to keep
     unsigned long long saveSum = 0;
     unsigned saveSize = 0;
     if (!EvMailSaveSum(save, &saveSum, &saveSize)) return;
+    EvMailWrite(folder, path, saveSum, saveSize);
+}
+
+// The file at `path` holds the picked e-mails waiting now, bound to the save with this hash and size: written to a
+// temporary file, then put in place. False when it could not be.
+static bool EvMailWrite(const char *folder, const char *path, unsigned long long saveSum, unsigned saveSize) {
+    char temp[kOutfitPathCap + 8];
     static unsigned char file[kMailHead + EV_MAIL_MAX * 12 + 8];
     unsigned size = EvMailEncode(file, saveSum, saveSize);
     char parent[MAX_PATH + 64];
@@ -300,12 +356,16 @@ static void EventMailAfterSave(void *state, int slot) {
     CreateDirectoryA(folder, 0);
     snprintf(temp, sizeof temp, "%s.tmp", path);
     HANDLE h = CreateFileA(temp, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
-    if (h == INVALID_HANDLE_VALUE) return;
+    if (h == INVALID_HANDLE_VALUE) return false;
     DWORD written = 0;
     BOOL ok = WriteFile(h, file, size, &written, 0) && written == size;
     if (ok) ok = FlushFileBuffers(h);
     CloseHandle(h);
-    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) DeleteFileA(temp);
+    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+        DeleteFileA(temp);
+        return false;
+    }
+    return true;
 }
 
 // theGameState::Init (a new family): nothing waits.
