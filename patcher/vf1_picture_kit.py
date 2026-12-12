@@ -5,7 +5,7 @@ this module.
 
 * Where the kit is: src/picture_kit in a source checkout; beside the patcher's modules in a release ("Virtual
   Families 1 Fun Patcher Files\\picture_kit", tools/package_release.py).
-* Which styles the Picture tab offers (STYLES): the kit's, less Upscaled Art. The owner put all upscaling on hold
+* Which styles the Upscaling tab offers (STYLES): the kit's, less Upscaled Art. The owner put all upscaling on hold
   (2026-12-09: "hold on the upscale work until I say so"), so Upscaled Art is not offered, and a style that is not
   offered (an older "upscaled-art" choice among them) is the AI 4K Filter (shown_style).
 * The live preview's scene (kit v6, filter_preview's preview_scene hook) is vf1_picture_preview.py.
@@ -21,7 +21,7 @@ except ImportError:                                   # a source checkout: the k
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
     import picture_kit
 
-from picture_kit import filter_preview, styles  # noqa: E402,F401  (filter_preview: the Picture tab's live preview)
+from picture_kit import filter_preview, styles  # noqa: E402,F401  (filter_preview: the Upscaling tab's live preview)
 
 PictureError = picture_kit.PictureError
 STYLES = tuple(s for s in styles.STYLES if s[0] != styles.UPSCALED_ART)
@@ -30,5 +30,5 @@ DEFAULT = styles.DEFAULT
 
 
 def shown_style(style) -> str:
-    """`style` when the Picture tab offers it; else the AI 4K Filter (the default)."""
+    """`style` when the Upscaling tab offers it; else the AI 4K Filter (the default)."""
     return style if style in KEYS else DEFAULT
