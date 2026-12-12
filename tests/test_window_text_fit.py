@@ -32,8 +32,9 @@ RATIO = 1.6
 SCALES = (100, 150)
 LABELLED = {"TLabel", "TButton", "TCheckbutton", "TRadiobutton", "TMenubutton", "Label", "Button", "Checkbutton",
             "Radiobutton", "TLabelframe", "Labelframe"}
-# Words on screen that are data, not the patcher's: the test family's names and the values filled into sentences.
-DATA = re.compile(r"^[\s\d.,:;%$()+\-/#x×]*$")
+# Words on screen that are data, not the patcher's: the test family's names and the values filled into sentences. A
+# lone "?" (the help buttons) is a sign, the same in every language, not a word.
+DATA = re.compile(r"^[\s\d.,:;%$()+\-/#x×?]*$")
 tk_root = nov.tk_root
 documents = nov.documents
 scaled = nov.scaled
@@ -41,14 +42,16 @@ scaled = nov.scaled
 
 def longer(english: str) -> str:
     """The English, then as much of it again as makes the whole at least RATIO times as long (UTF-8), between marks.
-    The added words carry no braces, so the line keeps exactly the English's placeholders and choices."""
-    extra = re.sub(r"\{[^{}]*\}", "", english).replace("{", "").replace("}", "").replace("\n", " ").strip()
+    The added words carry no braces, so the line keeps exactly the English's placeholders and choices. Their runs of
+    spaces are one space each (column-aligned help text has long runs), so cutting them never ends in spaces that the
+    trim would take back below the ratio."""
+    extra = " ".join(re.sub(r"\{[^{}]*\}", "", english).replace("{", "").replace("}", "").split())
     extra = extra or "words"
     need = math.ceil(RATIO * len(english.encode("utf-8"))) - len(english.encode("utf-8"))
     pad = ""
-    while len(pad.encode("utf-8")) < need:
+    while len(pad.encode("utf-8")) <= need:
         pad += (" " if pad else "") + extra
-    return OPEN + english + " " + pad[:max(need, 1)].rstrip() + CLOSE
+    return OPEN + english + " " + pad[:max(need, 1) + 1].rstrip() + CLOSE
 
 
 @pytest.fixture(scope="module")

@@ -46,9 +46,10 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 
 import vf1_custom_events as ce
 from vf1_scrollbars import AutoScrollbar, horizontal_bar, scrolled_listbox
+from vf1_window_text import E, T, W
 
 GAME_NAME = "Virtual Families 1"
-TITLE = "Custom Event Library"
+TITLE = W("custom_event_library.title", "Custom Event Library")
 WIDTH, HEIGHT = 1180, 780
 MIN_WIDTH, MIN_HEIGHT = 900, 600
 RED = "#b00020"
@@ -56,12 +57,15 @@ GREEN = "#1b5e20"
 EXAMPLE_NAME = "Example Custom Event (example, off).txt"
 WRAP = 100                       # the longest line written for a text, before it carries on on the next line
 
-INTRO = ("Write your own events with choices and chances. Each event is kept in the patcher's Custom Events folder; "
-         "the patcher puts the ones that pass every check in the game when you patch, and you pick one to happen "
-         "from Custom Events in the game.")
-HELP_TEXT = (
+INTRO = W("custom_event_library.intro",
+          "Write your own events with choices and chances. Each event is kept in the patcher's Custom Events folder; "
+          "the patcher puts the ones that pass every check in the game when you patch, and you pick one to happen "
+          "from Custom Events in the game.")
+# Shown with T(HELP_TEXT, **help_values()): {name} stays as it is (the word the player writes in a text).
+HELP_TEXT = W(
+    "custom_event_library.help",
     "How an event is built\n"
-    f"An event starts with its first page: a popup with text and up to {ce.MAX_CHOICES} buttons (with no button of "
+    "An event starts with its first page: a popup with text and up to {choices} buttons (with no button of "
     "your own, the popup has one OK button). Each button has one or more outcomes; when the button is clicked, the "
     "game picks one of them at random, an outcome with a bigger weight more often. An outcome can show a popup of "
     "its own (its result), make changes to the family, and go on to another page, which has its own text and "
@@ -80,13 +84,13 @@ HELP_TEXT = (
     "the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only "
     "that outcome.\n\n"
     "Fitting on the screen\n"
-    f"Popups scroll in {GAME_NAME}, so text never runs off the screen. The fit meter shows the limits: a title or a "
-    f"button's words up to {ce.MAX_TITLE} characters, a page's text or an outcome's result up to "
-    f"{ce.MAX_TEXT:,}.\n\n"
+    "Popups scroll in {game}, so text never runs off the screen. The fit meter shows the limits: a title or a "
+    "button's words up to {title_limit} characters, a page's text or an outcome's result up to "
+    "{text_limit}.\n\n"
     "Limits\n"
-    f"A page has up to {ce.MAX_CHOICES} buttons, a button up to {ce.MAX_OUTCOMES} outcomes, an outcome up to "
-    f"{ce.MAX_EFFECTS} changes, and an event up to {ce.MAX_PAGES} pages. The patcher puts at most "
-    f"{ce.MAX_EVENTS} events in the game: the first ones that are on and pass every check.\n\n"
+    "A page has up to {choices} buttons, a button up to {outcomes} outcomes, an outcome up to "
+    "{effects} changes, and an event up to {pages} pages. The patcher puts at most "
+    "{events} events in the game: the first ones that are on and pass every check.\n\n"
     "Saving\n"
     "Nothing is written until you click Save. Save writes the event to its file in the Custom Events folder and "
     "leaves the file's other events as they are; a new event gets a file of its own. Before a file is written over, "
@@ -96,38 +100,65 @@ HELP_TEXT = (
     "moves the event's file to the Recycle Bin (the file's other events are written back without it). Export and "
     "Import share an event as a file. Closing with changes not saved asks whether to save them first.\n\n"
     "Left out\n"
-    f"The Virtual Villagers patcher's library has more that {GAME_NAME} cannot do, so it is left out here: changes "
+    "The Virtual Villagers patcher's library has more that {game} cannot do, so it is left out here: changes "
     "that kill someone, bring new people, start a puzzle, or change skills, titles or faith; the Roles tab (an "
     "event here has one family member, {name}, or everyone); and the Lists tab and game words.")
 
-SCROLLING = f"Popups scroll in {GAME_NAME}: only the text limits count"
-NO_EVENTS = "(no events saved yet)"
-NOT_SAVED = "(not saved yet)"
-ENDS = "(the event ends)"
+
+def help_values() -> dict:
+    """The values HELP_TEXT's {choices}, {game} ... stand for."""
+    return {"choices": ce.MAX_CHOICES, "game": GAME_NAME, "title_limit": ce.MAX_TITLE,
+            "text_limit": f"{ce.MAX_TEXT:,}", "outcomes": ce.MAX_OUTCOMES, "effects": ce.MAX_EFFECTS,
+            "pages": ce.MAX_PAGES, "events": ce.MAX_EVENTS}
+
+
+SCROLLING = W("custom_event_library.scrolling", "Popups scroll in {game}: only the text limits count")
+NO_EVENTS = W("custom_event_library.no_events", "(no events saved yet)")
+NOT_SAVED = W("custom_event_library.not_saved", "(not saved yet)")
+NO_TITLE = W("custom_event_library.no_title", "(no title)")
+ENDS = W("custom_event_library.ends", "(the event ends)")
 NEW_TEXT = "Write what happens here."
 NEW_BUTTON = "A new button"
-OK_WORDS = "The OK button"
-PERSON = "The event's family member"
-EVERYONE = "Everyone"
+OK_WORDS = W("custom_event_library.ok_button", "The OK button")
+PERSON = W("custom_event_library.person", "The event's family member")
+EVERYONE = W("custom_event_library.everyone", "Everyone")
+# The tabs (select_part goes to a tab by its constant).
+EVENT_TAB = W("custom_event_library.tab.event", "Event")
+TEXT_TAB = W("custom_event_library.tab.text", "Text")
+NEXT_TAB = W("custom_event_library.tab.next", "Next")
+CHANGES_TAB = W("custom_event_library.tab.changes", "Changes")
+CHECK_TAB = W("custom_event_library.tab.check", "Check")
+# The question before leaving changes not saved: "Save them before {doing}?"
+GOING_ON = W("custom_event_library.doing.going_on", "going on")
+CLOSING = W("custom_event_library.doing.closing", "closing")
+TEXT_SHOWN = W("custom_event_library.text.shown", "Text shown:")
+CHARACTERS = W("custom_event_library.characters", "{used} of {limit} characters")
+CHANCE = W("custom_event_library.chance", "Chance: {chance}")
+AT_OWN_RISK = W("custom_event_library.at_own_risk", "  (at your own risk)")
+FROM_TO = W("custom_event_library.form.range", "From {low} to {high}.")
+# On the status line, and in English in the library's log.
+SAVED_IN = W("custom_event_library.saved_in", "Saved in {file}")
+NOT_SAVED_ERROR = W("custom_event_library.not_saved.error", "The event could not be saved: {error}")
+EVENT_FILES = W("custom_event_library.event_files", "Custom Events")                     # the file dialogs' type
 
 # Changes, in the order the Add menu offers them, with their plain names (vf1_custom_events' effects, every one).
 EFFECT_ORDER = ("money", "food", "food_set", "happiness", "health", "energy", "fed", "sick", "cure", "promote",
                 "house_mess", "weeds", "clean_house", "clean_yard")
 EFFECT_NAMES = {
-    "money": "Add or take money",
-    "food": "Add or take food",
-    "food_set": "Set the food to an amount",
-    "happiness": "Raise or lower happiness",
-    "health": "Raise or lower health",
-    "energy": "Raise or lower energy",
-    "fed": "Raise or lower how fed",
-    "sick": "Make someone sick",
-    "cure": "Cure a sickness",
-    "promote": "Give a promotion",
-    "house_mess": "Mess in the house",
-    "weeds": "Weeds in the yard",
-    "clean_house": "Clean the house",
-    "clean_yard": "Clean the yard",
+    "money": W("custom_event_library.effect_name.money", "Add or take money"),
+    "food": W("custom_event_library.effect_name.food", "Add or take food"),
+    "food_set": W("custom_event_library.effect_name.food_set", "Set the food to an amount"),
+    "happiness": W("custom_event_library.effect_name.happiness", "Raise or lower happiness"),
+    "health": W("custom_event_library.effect_name.health", "Raise or lower health"),
+    "energy": W("custom_event_library.effect_name.energy", "Raise or lower energy"),
+    "fed": W("custom_event_library.effect_name.fed", "Raise or lower how fed"),
+    "sick": W("custom_event_library.effect_name.sick", "Make someone sick"),
+    "cure": W("custom_event_library.effect_name.cure", "Cure a sickness"),
+    "promote": W("custom_event_library.effect_name.promote", "Give a promotion"),
+    "house_mess": W("custom_event_library.effect_name.house_mess", "Mess in the house"),
+    "weeds": W("custom_event_library.effect_name.weeds", "Weeds in the yard"),
+    "clean_house": W("custom_event_library.effect_name.clean_house", "Clean the house"),
+    "clean_yard": W("custom_event_library.effect_name.clean_yard", "Clean the yard"),
 }
 EFFECT_KEYWORD = {"money": "Money", "food": "Food", "food_set": "Food", "happiness": "Happiness", "health": "Health",
                   "energy": "Energy", "fed": "Fed", "sick": "Sick", "cure": "Cure", "promote": "Promote",
@@ -136,9 +167,18 @@ EFFECT_KEYWORD = {"money": "Money", "food": "Food", "food_set": "Food", "happine
 STATS = ("happiness", "health", "energy", "fed")
 WHO_KINDS = STATS + ("sick", "cure", "promote")
 RISKY = {
-    "health": "At your own risk: lowering health makes the game ask \"at your own risk\" first. Health never goes "
-              "below 1.",
-    "food_set": "At your own risk: setting the food to 0 makes the game ask \"at your own risk\" first.",
+    "health": W("custom_event_library.risky.health",
+                "At your own risk: lowering health makes the game ask \"at your own risk\" first. Health never goes "
+                "below 1."),
+    "food_set": W("custom_event_library.risky.food_set",
+                  "At your own risk: setting the food to 0 makes the game ask \"at your own risk\" first."),
+}
+# The stats by name, as describe_effect says them ("Happiness +10 for everyone").
+STAT_NAMES = {
+    "happiness": W("custom_event_library.stat.happiness", "Happiness"),
+    "health": W("custom_event_library.stat.health", "Health"),
+    "energy": W("custom_event_library.stat.energy", "Energy"),
+    "fed": W("custom_event_library.stat.fed", "Fed"),
 }
 # Each sickness by its first name in the file format (a later name for the same sickness is another word for it).
 SYMPTOM_NAMES: dict[int, str] = {}
@@ -164,7 +204,8 @@ def money(n: int) -> str:
 
 
 def who_words(target: int) -> str:
-    return "everyone" if target == ce.TARGET_EVERYONE else "the event's family member"
+    return T("custom_event_library.who.everyone", "everyone") if target == ce.TARGET_EVERYONE else \
+        T("custom_event_library.who.person", "the event's family member")
 
 
 def describe_effect(x: ce.Effect) -> str:
@@ -172,35 +213,42 @@ def describe_effect(x: ce.Effect) -> str:
     k = x.kind
     if k == "money":
         if x.a == x.b:
-            return f"Gain {money(x.a)}" if x.a >= 0 else f"Lose {money(-x.a)}"
-        return f"Money changes by {money(x.a)} to {money(x.b)}, at random"
+            return T("custom_event_library.effect.gain_money", "Gain {amount}", amount=money(x.a)) if x.a >= 0 else \
+                T("custom_event_library.effect.lose_money", "Lose {amount}", amount=money(-x.a))
+        return T("custom_event_library.effect.money_random", "Money changes by {low} to {high}, at random",
+                 low=money(x.a), high=money(x.b))
     if k == "food":
         if x.a == x.b:
-            return f"Gain {x.a:,} food" if x.a >= 0 else f"Lose {-x.a:,} food"
-        return f"Food changes by {x.a:,} to {x.b:,}, at random"
+            return T("custom_event_library.effect.gain_food", "Gain {amount} food", amount=f"{x.a:,}") \
+                if x.a >= 0 else T("custom_event_library.effect.lose_food", "Lose {amount} food", amount=f"{-x.a:,}")
+        return T("custom_event_library.effect.food_random", "Food changes by {low} to {high}, at random",
+                 low=f"{x.a:,}", high=f"{x.b:,}")
     if k == "food_set":
-        return f"Set the food to {x.a:,}"
+        return T("custom_event_library.effect.food_set", "Set the food to {amount}", amount=f"{x.a:,}")
     if k in STATS:
-        return f"{capital(k)} {x.a:+d} for {who_words(x.target)}"
+        return T("custom_event_library.effect.stat", "{stat} {amount} for {who}", stat=T(STAT_NAMES[k]),
+                 amount=f"{x.a:+d}", who=who_words(x.target))
     if k == "sick":
-        return f"{capital(who_words(x.target))} gets {SYMPTOM_NAMES.get(x.a, 'a sickness')}"
+        return T("custom_event_library.effect.sick", "{who} gets {sickness}", who=capital(who_words(x.target)),
+                 sickness=SYMPTOM_NAMES.get(x.a) or T("custom_event_library.effect.a_sickness", "a sickness"))
     if k == "cure":
-        return f"Cure {who_words(x.target)}"
+        return T("custom_event_library.effect.cure", "Cure {who}", who=who_words(x.target))
     if k == "promote":
-        return f"Promote {who_words(x.target)} (only someone with a career)"
+        return T("custom_event_library.effect.promote", "Promote {who} (only someone with a career)",
+                 who=who_words(x.target))
     if k == "house_mess":
-        return f"{x.a} pieces of mess in the house"
+        return T("custom_event_library.effect.house_mess", "{count} pieces of mess in the house", count=x.a)
     if k == "weeds":
-        return f"{x.a} weeds in the yard"
+        return T("custom_event_library.effect.weeds", "{count} weeds in the yard", count=x.a)
     if k == "clean_house":
-        return "Clean the house"
+        return T(EFFECT_NAMES["clean_house"])
     if k == "clean_yard":
-        return "Clean the yard"
+        return T(EFFECT_NAMES["clean_yard"])
     return k
 
 
 def risk_words(x: ce.Effect) -> str:
-    return RISKY[x.kind] if x.risky else ""
+    return T(RISKY[x.kind]) if x.risky else ""
 
 
 def new_effect(kind: str) -> ce.Effect:
@@ -259,22 +307,24 @@ def part_at(ev: ce.CustomEvent, part: tuple | None):
 
 
 def page_words(ev: ce.CustomEvent, index: int) -> str:
-    return "the first page" if index == 0 else f"page {ev.pages[index].name}"
+    return T("custom_event_library.words.first_page", "the first page") if index == 0 else \
+        T("custom_event_library.words.page", "page {page}", page=ev.pages[index].name)
 
 
 def button_words(c: ce.Choice) -> str:
-    return f"button \"{c.label}\"" if c.label else "the OK button"
+    return T("custom_event_library.words.button", "button \"{label}\"", label=c.label) if c.label else \
+        T("custom_event_library.words.ok_button", "the OK button")
 
 
 def part_words(ev: ce.CustomEvent, part: tuple | None) -> str:
     """A part in plain words: "page Second, button "Flip a coin", outcome 2"."""
     if not part or part_at(ev, part) is None:
-        return "the event"
+        return T("custom_event_library.words.the_event", "the event")
     words = page_words(ev, part[0])
     if len(part) >= 2:
         words += ", " + button_words(ev.pages[part[0]].choices[part[1]])
     if len(part) == 3:
-        words += f", outcome {part[2] + 1}"
+        words += T("custom_event_library.words.outcome", ", outcome {number}", number=part[2] + 1)
     return words
 
 
@@ -290,9 +340,9 @@ def percent(value: float) -> str:
 def outcome_summary(o: ce.Outcome) -> str:
     bits = [describe_effect(x) for x in o.effects]
     if o.result:
-        bits.insert(0, "a popup")
-    words = ", ".join(bits) if bits else "nothing happens"
-    return words + (f", then page {o.next}" if o.next else "")
+        bits.insert(0, T("custom_event_library.summary.a_popup", "a popup"))
+    words = ", ".join(bits) if bits else T("custom_event_library.summary.nothing", "nothing happens")
+    return words + (T("custom_event_library.summary.then_page", ", then page {page}", page=o.next) if o.next else "")
 
 
 def free_page_name(ev: ce.CustomEvent) -> str:
@@ -306,11 +356,11 @@ def free_page_name(ev: ce.CustomEvent) -> str:
 def page_name_problem(ev: ce.CustomEvent, name: str, index: int) -> str:
     """Why a page cannot have this name, or ""."""
     if not name:
-        return "A page needs a name."
+        return T("custom_event_library.page_name.empty", "A page needs a name.")
     if name.lower() == "start":
-        return "Only the first page is called start."
+        return T("custom_event_library.page_name.start", "Only the first page is called start.")
     if any(i != index and p.name.lower() == name.lower() for i, p in enumerate(ev.pages)):
-        return f"There is already a page called {name}."
+        return T("custom_event_library.page_name.taken", "There is already a page called {name}.", name=name)
     return ""
 
 
@@ -414,8 +464,10 @@ def _text_lines(out: Written, key: str, text: str, part: tuple, indent: str) -> 
         else:
             out.add("", part)
             if looks_like_keyword(paragraph):
-                out.issues.append((part, f"a paragraph starts with \"{paragraph.split(':', 1)[0]}:\", which the "
-                                         "file would read as a keyword line. Reword the start of that paragraph"))
+                out.issues.append((part, T("custom_event_library.problem.keyword_paragraph",
+                                           "a paragraph starts with \"{start}:\", which the file would read as a "
+                                           "keyword line. Reword the start of that paragraph",
+                                           start=paragraph.split(':', 1)[0])))
             out.add(indent + "    " + pieces[0], part)
         for piece in pieces[1:]:
             out.add(indent + "    " + piece, part)
@@ -493,14 +545,16 @@ def check_event(ev: ce.CustomEvent) -> list[Problem]:
     """Every problem the patcher would find: the event is written in the file format and read back with
     vf1_custom_events.parse, as Enable/Disable Patches reads it."""
     written = write_event(ev)
-    problems = [Problem(None, f"in its file, {why.rstrip('.')}. The editor cannot show that line, so Save will not "
-                              "write the event over it: fix it in the file with a text editor, or use Save As... to "
-                              "keep your changes as a new event")
+    problems = [Problem(None, T("custom_event_library.problem.in_its_file",
+                                "in its file, {why}. The editor cannot show that line, so Save will not write the "
+                                "event over it: fix it in the file with a text editor, or use Save As... to keep your "
+                                "changes as a new event", why=why.rstrip('.')))
                 for why in ev.problems]
     problems += [Problem(part, why) for part, why in written.issues]
     parsed = ce.parse(written.text)
     if len(parsed) != 1:
-        problems.append(Problem(None, "the event cannot be read back as one event"))
+        problems.append(Problem(None, T("custom_event_library.problem.not_one_event",
+                                        "the event cannot be read back as one event")))
         return problems
     back = parsed[0]
     unwritable = {part for part, _why in written.issues}
@@ -522,8 +576,9 @@ def check_event(ev: ce.CustomEvent) -> list[Problem]:
                     break
         problems.append(Problem(part, problem))
     if not problems and shape(complete(back)) != shape(ev):
-        problems.append(Problem(None, "something in this event would be read differently from its file; check "
-                                      "the text of each page and outcome"))
+        problems.append(Problem(None, T("custom_event_library.problem.read_differently",
+                                        "something in this event would be read differently from its file; check "
+                                        "the text of each page and outcome")))
     return problems
 
 
@@ -623,6 +678,12 @@ class UnreadLines(ValueError):
     """The event's file holds lines the editor cannot read: writing the event again would lose them."""
 
 
+def changed_outside(file: str) -> str:
+    """ChangedOutside's words, shown in the window."""
+    return T("custom_event_library.error.changed_outside",
+             "{file} was changed outside the library after this event was opened", file=file)
+
+
 @dataclass
 class FileText:
     path: Path
@@ -670,11 +731,11 @@ class Entry:
     enabled: bool
 
     def words(self) -> str:
-        bits = [f"{self.title or '(no title)'}  ({self.file})"]
+        bits = [f"{self.title or T(NO_TITLE)}  ({self.file})"]
         if self.problems:
-            bits.append(f"{self.problems} problem(s)")
+            bits.append(T("custom_event_library.entry.problems", "{count} problem(s)", count=self.problems))
         if not self.enabled:
-            bits.append("off")
+            bits.append(T("custom_event_library.entry.off", "off"))
         return bits[0] + ("  - " + ", ".join(bits[1:]) if len(bits) > 1 else "")
 
 
@@ -724,7 +785,8 @@ def read_event(folder: Path, file: str, index: int) -> tuple[ce.CustomEvent, Sou
     events = ce.parse(text, file)
     spans = event_spans(text)
     if not 0 <= index < len(events):
-        raise ChangedOutside(f"{file} no longer holds that event")
+        raise ChangedOutside(T("custom_event_library.error.no_longer_holds", "{file} no longer holds that event",
+                               file=file))
     ev = complete(copy.deepcopy(events[index]))
     all_lines = text.splitlines()
 
@@ -753,13 +815,14 @@ def save_in_file(folder: Path, ev: ce.CustomEvent, source: Source) -> Source:
     spans = event_spans(f.text)
     lines = f.lines()
     if source.index >= len(spans):
-        raise ChangedOutside(f"{source.file} was changed outside the library after this event was opened")
+        raise ChangedOutside(changed_outside(source.file))
     start, end = spans[source.index]
     if "".join(lines[start:end]) != source.lines:
-        raise ChangedOutside(f"{source.file} was changed outside the library after this event was opened")
+        raise ChangedOutside(changed_outside(source.file))
     if ev.problems and shape(ev) != source.shape:
-        raise UnreadLines(f"{source.file} holds {len(ev.problems)} line(s) of this event that the editor cannot "
-                          "read (they are on the Check tab), and saving would lose them")
+        raise UnreadLines(T("custom_event_library.error.unread_lines",
+                            "{file} holds {count} line(s) of this event that the editor cannot read (they are on the "
+                            "Check tab), and saving would lose them", file=source.file, count=len(ev.problems)))
     block = event_block(ev, source, f.newline)
     text = "".join(lines[:start]) + block + "".join(lines[end:])
     kept = write_with_backup(f.path, f.payload(text))
@@ -809,7 +872,7 @@ def delete_from_file(folder: Path, source: Source, recycle=None) -> tuple[bool, 
     spans = event_spans(f.text)
     lines = f.lines()
     if source.index >= len(spans) or "".join(lines[spans[source.index][0]:spans[source.index][1]]) != source.lines:
-        raise ChangedOutside(f"{source.file} was changed outside the library after this event was opened")
+        raise ChangedOutside(changed_outside(source.file))
     start, end = spans[source.index]
     kept = keep_backup(f.path)
     if len(spans) == 1:
@@ -834,9 +897,11 @@ def delete_from_file(folder: Path, source: Source, recycle=None) -> tuple[bool, 
     try:
         os.replace(temp, f.path)
     except OSError as exc:
-        raise PartlyDeleted(f"{source.file} went to the Recycle Bin, but its other events could not be put back "
-                            f"in its place ({exc}). They are in {Path(temp).name} in the Custom Events folder, and "
-                            f"the whole file as it was is in the Recycle Bin and in {BACKUP_FOLDER}") from exc
+        raise PartlyDeleted(T("custom_event_library.error.partly_deleted",
+                              "{file} went to the Recycle Bin, but its other events could not be put back in its "
+                              "place ({error}). They are in {temp} in the Custom Events folder, and the whole file "
+                              "as it was is in the Recycle Bin and in {backups}", file=source.file, error=exc,
+                              temp=Path(temp).name, backups=BACKUP_FOLDER)) from exc
     return False, kept
 
 
@@ -864,7 +929,7 @@ def example_event(folder: Path | None) -> ce.CustomEvent:
     """The shipped example's event as a new event of the player's: on, and no longer marked as the example."""
     events = ce.parse(read_file(example_path(folder)).text)
     if not events:
-        raise ValueError("the example file holds no event")
+        raise ValueError(T("custom_event_library.error.example_empty", "the example file holds no event"))
     ev = complete(copy.deepcopy(events[0]))
     ev.problems, ev.file, ev.example, ev.enabled = [], "", False, True
     return ev
@@ -874,7 +939,7 @@ def import_events(path: Path) -> list[ce.CustomEvent]:
     """The events of a file, ready to edit; ValueError when it holds none."""
     events = ce.parse(read_file(path).text, Path(path).name)
     if not events:
-        raise ValueError("it has no Event: line")
+        raise ValueError(T("custom_event_library.error.no_event_line", "it has no Event: line"))
     out = []
     for ev in events:
         ev = complete(copy.deepcopy(ev))
@@ -942,7 +1007,7 @@ def window_size(screen_width: int, screen_height: int) -> tuple[int, int, tuple[
 def open_library(parent: tk.Misc, folder: Path, on_close=None) -> tk.Toplevel:
     """The window, for the Custom Events folder `folder`."""
     window = tk.Toplevel(parent)
-    window.title(TITLE)
+    window.title(T(TITLE))
     try:
         window.transient(parent.winfo_toplevel())
     except tk.TclError:
@@ -1012,14 +1077,15 @@ class Library:
     def _build_top(self, outer) -> None:
         top = ttk.Frame(outer)
         top.pack(fill="x")
-        intro = ttk.Label(top, text=INTRO, justify="left", wraplength=MIN_WIDTH - 60)
+        intro = ttk.Label(top, text=T(INTRO), justify="left", wraplength=MIN_WIDTH - 60)
         intro.grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 6))
         top.bind("<Configure>", lambda e: intro.configure(wraplength=max(300, e.width - 8)), add="+")
-        ttk.Label(top, text="Folder:").grid(row=1, column=0, sticky="w")
+        ttk.Label(top, text=T("custom_event_library.folder", "Folder:")).grid(row=1, column=0, sticky="w")
         self.folder_var = tk.StringVar(master=self.window, value=str(self.folder))
         ttk.Entry(top, textvariable=self.folder_var, state="readonly", width=40).grid(
             row=1, column=1, sticky="we", padx=(4, 12))
-        ttk.Label(top, text="Event in the library:").grid(row=1, column=2, sticky="w")
+        ttk.Label(top, text=T("custom_event_library.event_in_library", "Event in the library:")).grid(
+            row=1, column=2, sticky="w")
         self.event_box = ttk.Combobox(top, state="readonly", width=44)
         self.event_box.grid(row=1, column=3, sticky="we", padx=(4, 0))
         top.columnconfigure(1, weight=1)
@@ -1028,19 +1094,24 @@ class Library:
         buttons = ttk.Frame(outer)
         buttons.pack(fill="x", pady=(6, 0))
         self.buttons = {}
-        for words, command in (("New", self.new), ("Open", self.open_selected), ("Save", self.save),
-                               ("Save As...", self.save_as), ("Duplicate", self.duplicate),
-                               ("Delete...", self.delete), ("Import...", self.import_event),
-                               ("Export...", self.export_event),
-                               ("New from the Example Event", self.new_from_example)):
-            self.buttons[words] = ttk.Button(buttons, text=words, command=command)
+        for words, command in ((W("custom_event_library.button.new", "New"), self.new),
+                               (W("custom_event_library.button.open", "Open"), self.open_selected),
+                               (W("custom_event_library.button.save", "Save"), self.save),
+                               (W("custom_event_library.button.save_as", "Save As..."), self.save_as),
+                               (W("custom_event_library.button.duplicate", "Duplicate"), self.duplicate),
+                               (W("custom_event_library.button.delete", "Delete..."), self.delete),
+                               (W("custom_event_library.button.import", "Import..."), self.import_event),
+                               (W("custom_event_library.button.export", "Export..."), self.export_event),
+                               (W("custom_event_library.button.from_example", "New from the Example Event"),
+                                self.new_from_example)):
+            self.buttons[str(words)] = ttk.Button(buttons, text=T(words), command=command)   # by its English
         self.button_holder = buttons
         self.button_frames: list[ttk.Frame] = []
         self.button_rows = 0
         buttons.bind("<Configure>", lambda e: self._flow_buttons(e.width), add="+")
         self._flow_buttons(WIDTH)
         # The game's popups always scroll: only the text limits count (vf1_custom_events' MAX_ values).
-        self.scrolling_label = ttk.Label(outer, text=SCROLLING)
+        self.scrolling_label = ttk.Label(outer, text=T(SCROLLING, game=GAME_NAME))
         self.scrolling_label.pack(anchor="e", pady=(4, 0))
 
     def _flow_buttons(self, width: int) -> None:
@@ -1076,8 +1147,9 @@ class Library:
         self.status = ttk.Label(bottom, text="", justify="left")
         self.status.pack(side="left", fill="x", expand=True)
         bottom.bind("<Configure>", lambda e: self.status.configure(wraplength=max(200, e.width - 200)), add="+")
-        ttk.Button(bottom, text="Close", command=self.close).pack(side="right")
-        ttk.Button(bottom, text="Help", command=self.show_help).pack(side="right", padx=(0, 6))
+        ttk.Button(bottom, text=T("custom_event_library.close", "Close"), command=self.close).pack(side="right")
+        ttk.Button(bottom, text=T("custom_event_library.help_button", "Help"), command=self.show_help).pack(
+            side="right", padx=(0, 6))
 
     def show_help(self) -> tk.Toplevel:
         """The Help, in a window of its own that scrolls (a message box would run off a small screen)."""
@@ -1086,20 +1158,21 @@ class Library:
             old.lift()
             return old
         top = tk.Toplevel(self.window)
-        top.title(f"{TITLE}: Help")
+        top.title(T("custom_event_library.help_title", "{title}: Help", title=T(TITLE)))
         top.transient(self.window)
         width, height, _least = window_size(top.winfo_screenwidth(), top.winfo_screenheight())
         top.geometry(f"{min(640, width)}x{min(560, height)}")
         frame = ttk.Frame(top, padding=10)
         frame.pack(fill="both", expand=True)
-        ttk.Button(frame, text="OK", command=top.destroy).pack(side="bottom", anchor="e", pady=(8, 0))
+        ttk.Button(frame, text=T("custom_event_library.ok", "OK"), command=top.destroy).pack(side="bottom", anchor="e",
+                                                                                         pady=(8, 0))
         box = tk.Text(frame, wrap="word", relief="flat", padx=6, pady=6)
         bar = ttk.Scrollbar(frame, orient="vertical", command=box.yview)
         box.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         box.pack(side="left", fill="both", expand=True)
         box.tag_configure("heading", font=self.fonts["heading"])
-        for i, part in enumerate(HELP_TEXT.split("\n\n")):
+        for i, part in enumerate(T(HELP_TEXT, **help_values()).split("\n\n")):
             heading, _, body = part.partition("\n")
             box.insert("end", ("\n\n" if i else "") + heading + "\n", "heading")
             box.insert("end", body)
@@ -1111,11 +1184,14 @@ class Library:
         return top
 
     def _build_tree(self, left) -> None:
-        ttk.Label(left, text="The event", font=self.fonts["label"]).pack(anchor="w")
+        ttk.Label(left, text=T("custom_event_library.the_event", "The event"), font=self.fonts["label"]).pack(
+            anchor="w")
         tools = ttk.Frame(left)
         tools.pack(side="bottom", fill="x", pady=(6, 0))
-        ttk.Button(tools, text="Add a part after this one", command=self.add_part).pack(side="left")
-        ttk.Button(tools, text="Delete this part...", command=self.delete_part).pack(side="left", padx=(6, 0))
+        ttk.Button(tools, text=T("custom_event_library.add_part", "Add a part after this one"),
+                   command=self.add_part).pack(side="left")
+        ttk.Button(tools, text=T("custom_event_library.delete_part", "Delete this part..."),
+                   command=self.delete_part).pack(side="left", padx=(6, 0))
         holder = ttk.Frame(left)
         holder.pack(fill="both", expand=True, pady=(4, 0))
         self.tree = ttk.Treeview(holder, show="tree", selectmode="browse", style="Library.Treeview")
@@ -1128,58 +1204,64 @@ class Library:
         self.tree.bind("<<TreeviewSelect>>", self._tree_selected)
 
     def _tab_event(self) -> None:
-        page = ScrollingTab(self.tabs, "Event")
+        page = ScrollingTab(self.tabs, T(EVENT_TAB))
         self.event_page = page
-        ttk.Label(page, text="Title (shown at the top of every popup):").grid(row=0, column=0, sticky="w")
+        ttk.Label(page, text=T("custom_event_library.event.title", "Title (shown at the top of every popup):")).grid(
+            row=0, column=0, sticky="w")
         self.title_var = tk.StringVar(master=self.window)
         ttk.Entry(page, textvariable=self.title_var, width=50).grid(row=1, column=0, sticky="we")
         self.title_var.trace_add("write", lambda *_: self._title_changed())
         self.title_count = ttk.Label(page, text="")
         self.title_count.grid(row=2, column=0, sticky="w")
         self.enabled_var = tk.BooleanVar(master=self.window, value=True)
-        ttk.Checkbutton(page, text="On: the patcher puts this event in the game", variable=self.enabled_var,
-                        command=self._enabled_changed).grid(row=3, column=0, sticky="w", pady=(10, 0))
+        ttk.Checkbutton(page, text=T("custom_event_library.event.on", "On: the patcher puts this event in the game"),
+                        variable=self.enabled_var, command=self._enabled_changed).grid(row=3, column=0, sticky="w",
+                                                                                       pady=(10, 0))
         self.example_note = ttk.Label(page, text="", justify="left", wraplength=500)
         self.example_note.grid(row=4, column=0, sticky="w")
-        ttk.Label(page, text="Content filters this event touches (when the player ticks one in the patcher, the "
-                             "event is left out):", justify="left", wraplength=500).grid(
+        ttk.Label(page, text=T("custom_event_library.event.filters",
+                               "Content filters this event touches (when the player ticks one in the patcher, the "
+                               "event is left out):"), justify="left", wraplength=500).grid(
             row=5, column=0, sticky="w", pady=(10, 2))
         holder, self.filter_list = scrolled_listbox(page, selectmode="multiple", height=8, width=60,
                                                     exportselection=False)
         holder.grid(row=6, column=0, sticky="we")
         for fid, words in ce.FILTERS.items():
-            self.filter_list.insert("end", f"{fid}  {words}")
+            self.filter_list.insert("end", f"{fid}  {T(words)}")
         self.filter_list.bind("<<ListboxSelect>>", lambda _e: self._filters_changed())
         self.file_label = ttk.Label(page, text="", justify="left", wraplength=500)
         self.file_label.grid(row=7, column=0, sticky="w", pady=(10, 0))
-        ttk.Label(page, justify="left", wraplength=500, text=(
+        ttk.Label(page, justify="left", wraplength=500, text=T(
+            "custom_event_library.event.only_when_picked",
             "A custom event happens only when you pick it in the game; it is never part of the game's own random "
             "events, so their chances stay the game's own.")).grid(row=8, column=0, sticky="w", pady=(12, 0))
         page.columnconfigure(0, weight=1)
 
     def _tab_text(self) -> None:
-        page = ScrollingTab(self.tabs, "Text")
+        page = ScrollingTab(self.tabs, T(TEXT_TAB))
         self.text_page = page
         self.part_label = ttk.Label(page, text="", font=self.fonts["label"])
         self.part_label.pack(anchor="w")
         row = ttk.Frame(page)
         row.pack(fill="x", pady=(6, 0))
-        ttk.Label(row, text="Name of this page:").pack(side="left")
+        ttk.Label(row, text=T("custom_event_library.text.page_name", "Name of this page:")).pack(side="left")
         self.name_var = tk.StringVar(master=self.window)
         self.name_entry = ttk.Entry(row, textvariable=self.name_var, width=24)
         self.name_entry.pack(side="left", padx=(4, 4))
-        self.rename_button = ttk.Button(row, text="Rename", command=self.rename_part)
+        self.rename_button = ttk.Button(row, text=T("custom_event_library.text.rename", "Rename"),
+                                        command=self.rename_part)
         self.rename_button.pack(side="left")
         self.name_row = row
 
         which = ttk.Frame(page)
         which.pack(fill="x", pady=(8, 0))
-        self.text_heading = ttk.Label(which, text="Text shown:")
+        self.text_heading = ttk.Label(which, text=T(TEXT_SHOWN))
         self.text_heading.pack(side="left")
-        self.insert_button = ttk.Menubutton(which, text="Insert")
+        self.insert_button = ttk.Menubutton(which, text=T("custom_event_library.text.insert", "Insert"))
         self.insert_button.pack(side="right")
         self.insert_menu = tk.Menu(self.insert_button, tearoff=False)
-        self.insert_menu.add_command(label="The family member's first name", command=lambda: self.insert("{name}"))
+        self.insert_menu.add_command(label=T("custom_event_library.text.insert_name", "The family member's first name"),
+                                     command=lambda: self.insert("{name}"))
         self.insert_button["menu"] = self.insert_menu
 
         holder = ttk.Frame(page)
@@ -1194,43 +1276,48 @@ class Library:
         self.text_box = box
         self.chars_label = ttk.Label(page, text="")
         self.chars_label.pack(anchor="w", pady=(2, 0))
-        ttk.Label(page, text="An empty line starts a new paragraph; the lines of one paragraph are joined into one.",
+        ttk.Label(page, text=T("custom_event_library.text.paragraphs", "An empty line starts a new paragraph; the "
+                               "lines of one paragraph are joined into one."),
                   justify="left", wraplength=500).pack(anchor="w")
 
-        ttk.Label(page, text="Fits on the screen (the popup this part is in):", font=self.fonts["label"]).pack(
-            anchor="w", pady=(10, 2))
+        ttk.Label(page, text=T("custom_event_library.text.fits", "Fits on the screen (the popup this part is in):"),
+                  font=self.fonts["label"]).pack(anchor="w", pady=(10, 2))
         self.fit_frame = ttk.Frame(page)
         self.fit_frame.pack(fill="x")
         self.fit_rows: dict[str, tuple[ttk.Progressbar, ttk.Label]] = {}
 
     def _tab_next(self) -> None:
-        page = ScrollingTab(self.tabs, "Next")
+        page = ScrollingTab(self.tabs, T(NEXT_TAB))
         self.next_page = page
         # A page: its buttons.
         self.buttons_frame = ttk.Frame(page)
-        ttk.Label(self.buttons_frame, justify="left", wraplength=500, text=(
-            f"The buttons of this page, up to {ce.MAX_CHOICES}. With no button of your own, the popup has one OK "
-            "button. Click a button in the tree to give it outcomes.")).pack(anchor="w")
+        ttk.Label(self.buttons_frame, justify="left", wraplength=500, text=T(
+            "custom_event_library.next.buttons",
+            "The buttons of this page, up to {count}. With no button of your own, the popup has one OK "
+            "button. Click a button in the tree to give it outcomes.", count=ce.MAX_CHOICES)).pack(anchor="w")
         self.button_rows = ttk.Frame(self.buttons_frame)
         self.button_rows.pack(fill="x", pady=(6, 0))
         actions = ttk.Frame(self.buttons_frame)
         actions.pack(fill="x", pady=(6, 0))
-        self.add_button_button = ttk.Button(actions, text="Add a button", command=self.add_button)
+        self.add_button_button = ttk.Button(actions, text=T("custom_event_library.next.add_button", "Add a button"),
+                                            command=self.add_button)
         self.add_button_button.pack(side="left")
-        self.remove_button_button = ttk.Button(actions, text="Remove the last button", command=self.remove_button)
+        self.remove_button_button = ttk.Button(actions, text=T("custom_event_library.next.remove_button",
+                                                               "Remove the last button"), command=self.remove_button)
         self.remove_button_button.pack(side="left", padx=(6, 0))
         # A button: its words and its outcomes.
         self.outcomes_frame = ttk.Frame(page)
         words = ttk.Frame(self.outcomes_frame)
         words.pack(fill="x")
-        ttk.Label(words, text="Words on the button:").pack(side="left")
+        ttk.Label(words, text=T("custom_event_library.next.button_words", "Words on the button:")).pack(side="left")
         self.label_var = tk.StringVar(master=self.window)
         self.label_entry = ttk.Entry(words, textvariable=self.label_var, width=40)
         self.label_entry.pack(side="left", padx=(4, 0))
         self.label_var.trace_add("write", lambda *_: self._label_changed())
         self.label_count = ttk.Label(self.outcomes_frame, text="")
         self.label_count.pack(anchor="w")
-        ttk.Label(self.outcomes_frame, justify="left", wraplength=500, text=(
+        ttk.Label(self.outcomes_frame, justify="left", wraplength=500, text=T(
+            "custom_event_library.next.outcomes",
             "The outcomes of this button. When it is clicked the game picks one at random: a bigger weight is "
             "picked more often.")).pack(anchor="w", pady=(6, 0))
         holder = ttk.Frame(self.outcomes_frame)
@@ -1238,9 +1325,11 @@ class Library:
         columns = ("outcome", "weight", "chance", "next")
         self.outcome_table = ttk.Treeview(holder, columns=columns, show="headings", height=6, selectmode="browse",
                                           style="Library.Treeview")
-        for col, heading, width in (("outcome", "Outcome", 240), ("weight", "Weight", 60), ("chance", "Chance", 70),
-                                    ("next", "Then goes to", 130)):
-            self.outcome_table.heading(col, text=heading)
+        for col, heading, width in (("outcome", W("custom_event_library.column.outcome", "Outcome"), 240),
+                                    ("weight", W("custom_event_library.column.weight", "Weight"), 60),
+                                    ("chance", W("custom_event_library.column.chance", "Chance"), 70),
+                                    ("next", W("custom_event_library.column.next", "Then goes to"), 130)):
+            self.outcome_table.heading(col, text=T(heading))
             self.outcome_table.column(col, width=width, minwidth=width, stretch=col == "outcome")
         bar = ttk.Scrollbar(holder, orient="vertical", command=self.outcome_table.yview)
         self.outcome_table.configure(yscrollcommand=bar.set)
@@ -1250,30 +1339,34 @@ class Library:
         self.outcome_table.bind("<Double-1>", self._outcome_opened)
         actions = ttk.Frame(self.outcomes_frame)
         actions.pack(fill="x", pady=(6, 0))
-        ttk.Button(actions, text="Add an outcome", command=self.add_outcome).pack(side="left")
-        ttk.Button(actions, text="Remove the chosen outcome", command=self.remove_outcome).pack(side="left",
-                                                                                              padx=(6, 0))
+        ttk.Button(actions, text=T("custom_event_library.next.add_outcome", "Add an outcome"),
+                   command=self.add_outcome).pack(side="left")
+        ttk.Button(actions, text=T("custom_event_library.next.remove_outcome", "Remove the chosen outcome"),
+                   command=self.remove_outcome).pack(side="left", padx=(6, 0))
         # An outcome: its weight and where it goes.
         self.way_frame = ttk.Frame(page)
         form = ttk.Frame(self.way_frame)
         form.pack(fill="x")
-        ttk.Label(form, text="Weight:").grid(row=0, column=0, sticky="w")
+        ttk.Label(form, text=T("custom_event_library.next.weight", "Weight:")).grid(row=0, column=0, sticky="w")
         self.weight_var = tk.StringVar(master=self.window)
         ttk.Spinbox(form, from_=1, to=ce.MAX_WEIGHT, textvariable=self.weight_var, width=7).grid(
             row=0, column=1, sticky="w", padx=(4, 12))
         self.weight_var.trace_add("write", lambda *_: self._weight_changed())
         self.chance_label = ttk.Label(form, text="")
         self.chance_label.grid(row=0, column=2, sticky="w")
-        ttk.Label(form, text="Then goes to:").grid(row=1, column=0, sticky="w", pady=(6, 0))
+        ttk.Label(form, text=T("custom_event_library.next.goes_to", "Then goes to:")).grid(row=1, column=0, sticky="w",
+                                                                                         pady=(6, 0))
         self.next_box = ttk.Combobox(form, state="readonly", width=30)
         self.next_box.grid(row=1, column=1, columnspan=2, sticky="w", padx=(4, 0), pady=(6, 0))
         self.next_box.bind("<<ComboboxSelected>>", lambda _e: self._next_changed())
-        ttk.Label(self.way_frame, justify="left", wraplength=500, text=(
-            f"A weight from 1 to {ce.MAX_WEIGHT:,}. After its own popup and changes, the outcome can go on to "
-            "another page; pages never lead back to an earlier one.")).pack(anchor="w", pady=(8, 0))
+        ttk.Label(self.way_frame, justify="left", wraplength=500, text=T(
+            "custom_event_library.next.weight_help",
+            "A weight from 1 to {most}. After its own popup and changes, the outcome can go on to "
+            "another page; pages never lead back to an earlier one.", most=f"{ce.MAX_WEIGHT:,}")).pack(anchor="w",
+                                                                                                    pady=(8, 0))
 
     def _tab_effects(self) -> None:
-        page = ScrollingTab(self.tabs, "Changes")
+        page = ScrollingTab(self.tabs, T(CHANGES_TAB))
         self.effects_page = page
         self.effects_note = ttk.Label(page, justify="left", wraplength=500, text="")
         self.effects_note.pack(anchor="w")
@@ -1282,34 +1375,39 @@ class Library:
         self.effect_list.bind("<<ListboxSelect>>", self._effect_selected)
         actions = ttk.Frame(page)
         actions.pack(fill="x", pady=(6, 0))
-        self.add_effect_button = ttk.Menubutton(actions, text="Add a change")
+        self.add_effect_button = ttk.Menubutton(actions, text=T("custom_event_library.changes.add", "Add a change"))
         self.add_effect_button.pack(side="left")
         self.add_effect_menu = tk.Menu(self.add_effect_button, tearoff=False)
         for kind in EFFECT_ORDER:
-            self.add_effect_menu.add_command(label=EFFECT_NAMES[kind], command=lambda k=kind: self.add_effect(k))
+            self.add_effect_menu.add_command(label=T(EFFECT_NAMES[kind]), command=lambda k=kind: self.add_effect(k))
         self.add_effect_button["menu"] = self.add_effect_menu
-        ttk.Button(actions, text="Remove", command=self.remove_effect).pack(side="left", padx=(6, 0))
-        ttk.Button(actions, text="Move up", command=lambda: self.move_effect(-1)).pack(side="left", padx=(6, 0))
-        ttk.Button(actions, text="Move down", command=lambda: self.move_effect(1)).pack(side="left", padx=(6, 0))
+        ttk.Button(actions, text=T("custom_event_library.changes.remove", "Remove"), command=self.remove_effect).pack(
+            side="left", padx=(6, 0))
+        ttk.Button(actions, text=T("custom_event_library.changes.move_up", "Move up"),
+                   command=lambda: self.move_effect(-1)).pack(side="left", padx=(6, 0))
+        ttk.Button(actions, text=T("custom_event_library.changes.move_down", "Move down"),
+                   command=lambda: self.move_effect(1)).pack(side="left", padx=(6, 0))
         self.effect_warning = ttk.Label(page, text="", foreground=RED, font=self.fonts["label"], wraplength=500)
         self.effect_warning.pack(anchor="w", pady=(6, 0))
         self.effect_form = ttk.Frame(page)
         self.effect_form.pack(fill="x", pady=(4, 0))
-        ttk.Label(page, text="Content filters this outcome alone touches (a ticked one drops only this outcome):",
+        ttk.Label(page, text=T("custom_event_library.changes.filters", "Content filters this outcome alone touches "
+                               "(a ticked one drops only this outcome):"),
                   justify="left", wraplength=500).pack(anchor="w", pady=(12, 2))
         holder, self.outcome_filter_list = scrolled_listbox(page, selectmode="multiple", height=6, width=60,
                                                             exportselection=False)
         holder.pack(fill="x")
         for fid, words in ce.FILTERS.items():
-            self.outcome_filter_list.insert("end", f"{fid}  {words}")
+            self.outcome_filter_list.insert("end", f"{fid}  {T(words)}")
         self.outcome_filter_list.bind("<<ListboxSelect>>", lambda _e: self._outcome_filters_changed())
 
     def _tab_check(self) -> None:
-        page = ScrollingTab(self.tabs, "Check")
+        page = ScrollingTab(self.tabs, T(CHECK_TAB))
         self.check_page = page
         self.check_status = ttk.Label(page, text="", font=self.fonts["label"], wraplength=500, justify="left")
         self.check_status.pack(anchor="w")
-        ttk.Label(page, text="Click a problem to go to its part.").pack(anchor="w")
+        ttk.Label(page, text=T("custom_event_library.check.click", "Click a problem to go to its part.")).pack(
+            anchor="w")
         holder = ttk.Frame(page)
         holder.pack(fill="x", pady=(4, 0))
         problems = tk.Text(holder, wrap="word", height=8, width=60, padx=6, pady=6, borderwidth=1, relief="solid",
@@ -1320,8 +1418,8 @@ class Library:
         problems.pack(side="left", fill="both", expand=True)
         self.problem_box = problems
 
-        ttk.Label(page, text="The chances of every outcome", font=self.fonts["heading"]).pack(anchor="w",
-                                                                                           pady=(12, 2))
+        ttk.Label(page, text=T("custom_event_library.check.chances", "The chances of every outcome"),
+                  font=self.fonts["heading"]).pack(anchor="w", pady=(12, 2))
         holder = ttk.Frame(page)
         holder.pack(fill="x", pady=(4, 0))
         table = tk.Text(holder, wrap="none", height=16, width=60, padx=6, pady=6, borderwidth=1, relief="solid")
@@ -1347,8 +1445,8 @@ class Library:
             self._select_filters(self.filter_list, ev.content)
         finally:
             self._loading = False
-        self.example_note.configure(text="This is the shipped example: the patcher leaves it out while it is off."
-                                    if ev.example else "")
+        self.example_note.configure(text=T("custom_event_library.event.example", "This is the shipped example: the "
+                                           "patcher leaves it out while it is off.") if ev.example else "")
         self.refresh_now()
         self.show_part()
 
@@ -1380,28 +1478,31 @@ class Library:
         self.show_fit()
         self.show_outcome_table()
         self.show_status()
-        self.title_count.configure(text=f"{len(self.ev.title.strip())} of {ce.MAX_TITLE} characters",
+        self.title_count.configure(text=T(CHARACTERS, used=len(self.ev.title.strip()), limit=ce.MAX_TITLE),
                                    foreground=RED if len(self.ev.title.strip()) > ce.MAX_TITLE else "")
-        where = self.source.file if self.source else NOT_SAVED
-        self.file_label.configure(text=f"Kept in the file: {where}")
+        where = self.source.file if self.source else T(NOT_SAVED)
+        self.file_label.configure(text=T("custom_event_library.event.kept_in", "Kept in the file: {file}", file=where))
 
     def name(self) -> str:
-        return f"{self.ev.title.strip() or '(no title)'} ({self.source.file})" if self.source else NOT_SAVED
+        return f"{self.ev.title.strip() or T(NO_TITLE)} ({self.source.file})" if self.source else T(NOT_SAVED)
 
     def show_status(self) -> None:
-        saved = "" if not self.dirty else " - changed, not saved"
+        saved = "" if not self.dirty else T("custom_event_library.status.changed", " - changed, not saved")
         name = self.name()
         if self.problems:
-            words = (f"{name}{saved}. {len(self.problems)} problem(s) to fix on the Check tab: the patcher leaves "
-                     "this event out until they are fixed.")
+            words = T("custom_event_library.status.problems",
+                      "{event}{saved}. {count} problem(s) to fix on the Check tab: the patcher leaves this event out "
+                      "until they are fixed.", event=name, saved=saved, count=len(self.problems))
             self.status.configure(text=words, foreground=RED)
         elif not self.ev.enabled:
-            self.status.configure(text=f"{name}{saved}. No problems, but it is off: the patcher leaves it out.",
-                                  foreground="")
+            self.status.configure(text=T("custom_event_library.status.off",
+                                         "{event}{saved}. No problems, but it is off: the patcher leaves it out.",
+                                         event=name, saved=saved), foreground="")
         else:
-            self.status.configure(text=f"{name}{saved}. No problems: the patcher puts this event in the game.",
-                                  foreground=GREEN)
-        self.window.title(TITLE + " - " + name + (" *" if self.dirty else ""))
+            self.status.configure(text=T("custom_event_library.status.ready",
+                                         "{event}{saved}. No problems: the patcher puts this event in the game.",
+                                         event=name, saved=saved), foreground=GREEN)
+        self.window.title(T(TITLE) + " - " + name + (" *" if self.dirty else ""))
 
     @staticmethod
     def iid(part: tuple) -> str:
@@ -1419,11 +1520,13 @@ class Library:
                     label = capital(button_words(c))
                     if not c.label and len(page.choices) == 1 and \
                             tuple(_outcome_shape(o) for o in c.outcomes) == (EMPTY_OUTCOME,):
-                        label += " (it only closes the popup)"
+                        label += T("custom_event_library.tree.only_closes", " (it only closes the popup)")
                     self.tree.insert(self.iid((pi,)), "end", iid=self.iid((pi, ci)), text=label, open=True)
                     for oi, o in enumerate(c.outcomes):
                         self.tree.insert(self.iid((pi, ci)), "end", iid=self.iid((pi, ci, oi)),
-                                         text=f"Outcome {oi + 1} ({percent(chance(c, oi))}): {outcome_summary(o)}")
+                                         text=T("custom_event_library.tree.outcome",
+                                                "Outcome {number} ({chance}): {summary}", number=oi + 1,
+                                                chance=percent(chance(c, oi)), summary=outcome_summary(o)))
             if self.tree.exists(self.iid(self.part)):
                 self.tree.selection_set(self.iid(self.part))
                 self.tree.see(self.iid(self.part))
@@ -1457,7 +1560,7 @@ class Library:
         self.show_part()
         if tab:
             for t in self.tabs.tabs():
-                if self.tabs.tab(t, "text") == tab:
+                if self.tabs.tab(t, "text") == T(tab):          # a tab's constant (TEXT_TAB ...), as shown
                     self.tabs.select(t)
 
     def show_part(self) -> None:
@@ -1491,11 +1594,13 @@ class Library:
             self.text_box.configure(state="normal")
             self.text_box.delete("1.0", "end")
             if text is None:
-                self.text_heading.configure(text="A button has no text of its own: its words are on the Next tab.")
+                self.text_heading.configure(text=T("custom_event_library.text.button_has_none",
+                                                   "A button has no text of its own: its words are on the Next tab."))
                 self.text_box.configure(state="disabled")
             else:
-                self.text_heading.configure(text="Text shown:" if len(self.part) == 1 else
-                                            "Its own popup (empty: no popup of its own):")
+                self.text_heading.configure(text=T(TEXT_SHOWN) if len(self.part) == 1 else
+                                            T("custom_event_library.text.own_popup",
+                                              "Its own popup (empty: no popup of its own):"))
                 self.text_box.insert("1.0", text)
             self.text_box.edit_modified(False)
             self.text_box.edit_reset()
@@ -1508,8 +1613,10 @@ class Library:
         if self._text_of_part() is None:
             self.chars_label.configure(text="", foreground="")
             return
-        self.chars_label.configure(text=f"{used:,} of {ce.MAX_TEXT:,} characters (popups scroll: only this limit "
-                                        "counts)", foreground=RED if used > ce.MAX_TEXT else "")
+        self.chars_label.configure(text=T("custom_event_library.text.characters",
+                                          "{used} of {limit} characters (popups scroll: only this limit counts)",
+                                          used=f"{used:,}", limit=f"{ce.MAX_TEXT:,}"),
+                                   foreground=RED if used > ce.MAX_TEXT else "")
 
     def _text_modified(self, _event=None) -> None:
         if not self.text_box.edit_modified():
@@ -1536,16 +1643,19 @@ class Library:
 
     def fit_meter(self) -> list[tuple[str, int, int]]:
         """(what, used, limit) for the popup the chosen part is in: its title, its text, its buttons' words."""
-        rows = [("The title", len(self.ev.title.strip()), ce.MAX_TITLE)]
+        rows = [(T("custom_event_library.fit.title", "The title"), len(self.ev.title.strip()), ce.MAX_TITLE)]
         item = part_at(self.ev, self.part)
         page = self.ev.pages[self.part[0]]
         if isinstance(item, ce.Outcome):
-            rows.append(("Its own popup's text", len(canonical(item.result)), ce.MAX_TEXT))
+            rows.append((T("custom_event_library.fit.own_popup", "Its own popup's text"), len(canonical(item.result)),
+                         ce.MAX_TEXT))
             return rows
-        rows.append(("The page's text", len(canonical(page.text)), ce.MAX_TEXT))
+        rows.append((T("custom_event_library.fit.page_text", "The page's text"), len(canonical(page.text)),
+                     ce.MAX_TEXT))
         for c in page.choices:
             if c.label:
-                rows.append((f"Button \"{c.label[:30]}\"", len(c.label.strip()), ce.MAX_CHOICE))
+                rows.append((T("custom_event_library.fit.button", "Button \"{label}\"", label=c.label[:30]),
+                             len(c.label.strip()), ce.MAX_CHOICE))
         return rows
 
     def show_fit(self) -> None:
@@ -1559,9 +1669,10 @@ class Library:
             bar = ttk.Progressbar(self.fit_frame, length=180, maximum=limit, value=min(used, limit))
             bar.grid(row=row, column=1, sticky="w", padx=(4, 8))
             over = used > limit
-            label = ttk.Label(self.fit_frame, text=f"{used:,} of {limit:,} characters" + (" - too long" if over
-                                                                                          else ""),
-                              foreground=RED if over else "")
+            words = T(CHARACTERS, used=f"{used:,}", limit=f"{limit:,}")
+            if over:
+                words += T("custom_event_library.fit.too_long", " - too long")
+            label = ttk.Label(self.fit_frame, text=words, foreground=RED if over else "")
             label.grid(row=row, column=2, sticky="w")
             self.fit_rows[what] = (bar, label)
 
@@ -1622,13 +1733,13 @@ class Library:
             self._loading = True
             try:
                 self.weight_var.set(str(item.weight))
-                names = [ENDS] + [p.name for p in self.ev.pages[1:]]
+                names = [T(ENDS)] + [p.name for p in self.ev.pages[1:]]
                 self.next_box.configure(values=names)
                 target = next((p.name for p in self.ev.pages[1:] if p.name.lower() == item.next.lower()), None)
-                self.next_box.set(target if target else (item.next or ENDS))
+                self.next_box.set(target if target else (item.next or T(ENDS)))
             finally:
                 self._loading = False
-            self.chance_label.configure(text=f"Chance: {percent(chance(c, self.part[2]))}")
+            self.chance_label.configure(text=T(CHANCE, chance=percent(chance(c, self.part[2]))))
 
     def show_button_rows(self) -> None:
         for child in self.button_rows.winfo_children():
@@ -1636,10 +1747,12 @@ class Library:
         page = self.ev.pages[self.part[0]]
         labelled = [c for c in page.choices if c.label or len(page.choices) > 1]
         if not labelled:
-            ttk.Label(self.button_rows, text="No buttons of your own: the popup has one OK button.").grid(
+            ttk.Label(self.button_rows, text=T("custom_event_library.next.no_buttons",
+                                               "No buttons of your own: the popup has one OK button.")).grid(
                 row=0, column=0, sticky="w")
         for i, c in enumerate(labelled):
-            ttk.Label(self.button_rows, text=f"Button {i + 1}:").grid(row=i, column=0, sticky="w", pady=2)
+            ttk.Label(self.button_rows, text=T("custom_event_library.next.button_number", "Button {number}:",
+                                               number=i + 1)).grid(row=i, column=0, sticky="w", pady=2)
             var = tk.StringVar(master=self.window, value=c.label)
             ttk.Entry(self.button_rows, textvariable=var, width=40).grid(row=i, column=1, sticky="w", padx=4)
             var.trace_add("write", lambda *_a, c=c, var=var: self._button_label(c, var))
@@ -1664,8 +1777,9 @@ class Library:
     def _label_count(self) -> None:
         item = part_at(self.ev, self.part)
         used = len(item.label.strip()) if isinstance(item, ce.Choice) else 0
-        self.label_count.configure(text=f"{used} of {ce.MAX_CHOICE} characters" if isinstance(item, ce.Choice)
-                                   and item.label else "The OK button: it has no words of its own.",
+        self.label_count.configure(text=T(CHARACTERS, used=used, limit=ce.MAX_CHOICE) if isinstance(item, ce.Choice)
+                                   and item.label else T("custom_event_library.next.ok_no_words",
+                                                         "The OK button: it has no words of its own."),
                                    foreground=RED if used > ce.MAX_CHOICE else "")
 
     def show_outcome_table(self) -> None:
@@ -1675,8 +1789,9 @@ class Library:
         if not isinstance(item, ce.Choice):
             return
         for oi, o in enumerate(item.outcomes):
-            table.insert("", "end", iid=str(oi), values=(f"Outcome {oi + 1}: {outcome_summary(o)}", o.weight,
-                                                         percent(chance(item, oi)), o.next or ENDS))
+            table.insert("", "end", iid=str(oi), values=(
+                T("custom_event_library.table.outcome", "Outcome {number}: {summary}", number=oi + 1,
+                  summary=outcome_summary(o)), o.weight, percent(chance(item, oi)), o.next or T(ENDS)))
 
     def _outcome_opened(self, _event=None) -> None:
         picked = self.outcome_table.selection()
@@ -1695,7 +1810,7 @@ class Library:
             return                                   # kept as it was until the box holds a whole number
         item.weight = weight
         c = self.ev.pages[self.part[0]].choices[self.part[1]]
-        self.chance_label.configure(text=f"Chance: {percent(chance(c, self.part[2]))}")
+        self.chance_label.configure(text=T(CHANCE, chance=percent(chance(c, self.part[2]))))
         self.changed()
 
     def _next_changed(self) -> None:
@@ -1704,7 +1819,7 @@ class Library:
         item = part_at(self.ev, self.part)
         if isinstance(item, ce.Outcome):
             picked = self.next_box.get()
-            item.next = "" if picked == ENDS else picked
+            item.next = "" if picked == T(ENDS) else picked
             self.changed()
 
     # ---- adding and deleting parts ----
@@ -1718,20 +1833,22 @@ class Library:
             else:
                 ok.label = "OK"                         # the OK button's outcomes stay with a button called OK
         if len(page.choices) >= ce.MAX_CHOICES:
-            SHOW_INFO(TITLE, f"A page has at most {ce.MAX_CHOICES} buttons.", parent=self.window)
+            SHOW_INFO(T(TITLE), T("custom_event_library.most_buttons", "A page has at most {count} buttons.",
+                                  count=ce.MAX_CHOICES), parent=self.window)
             complete(self.ev)
             return
         page.choices.append(ce.Choice(NEW_BUTTON, [ce.Outcome()]))
         self.changed()
         self.refresh_now()
-        self.select_part((self.part[0], len(page.choices) - 1), "Next")
+        self.select_part((self.part[0], len(page.choices) - 1), NEXT_TAB)
 
     def remove_button(self) -> None:
         page = self.ev.pages[self.part[0]]
         if not page.choices or (len(page.choices) == 1 and not page.choices[0].label):
             return
         c = page.choices[-1]
-        if not ASK_YES_NO(TITLE, f"Remove {button_words(c)} and its outcomes?", parent=self.window):
+        if not ASK_YES_NO(T(TITLE), T("custom_event_library.ask.remove_button", "Remove {button} and its outcomes?",
+                                      button=button_words(c)), parent=self.window):
             return
         page.choices.pop()
         complete(self.ev)
@@ -1745,12 +1862,13 @@ class Library:
             return
         c = self.ev.pages[self.part[0]].choices[self.part[1]]
         if len(c.outcomes) >= ce.MAX_OUTCOMES:
-            SHOW_INFO(TITLE, f"A button has at most {ce.MAX_OUTCOMES} outcomes.", parent=self.window)
+            SHOW_INFO(T(TITLE), T("custom_event_library.most_outcomes", "A button has at most {count} outcomes.",
+                                  count=ce.MAX_OUTCOMES), parent=self.window)
             return
         c.outcomes.append(ce.Outcome())
         self.changed()
         self.refresh_now()
-        self.select_part(self.part[:2] + (len(c.outcomes) - 1,), "Text")
+        self.select_part(self.part[:2] + (len(c.outcomes) - 1,), TEXT_TAB)
 
     def remove_outcome(self) -> None:
         if len(self.part) < 2:
@@ -1759,15 +1877,19 @@ class Library:
         picked = self.outcome_table.selection()
         index = int(picked[0]) if picked else (self.part[2] if len(self.part) == 3 else None)
         if index is None:
-            SHOW_INFO(TITLE, "Choose an outcome in the list first.", parent=self.window)
+            SHOW_INFO(T(TITLE), T("custom_event_library.choose_outcome", "Choose an outcome in the list first."),
+                      parent=self.window)
             return
         self._delete_outcome(c, index)
 
     def _delete_outcome(self, c: ce.Choice, index: int) -> None:
         if len(c.outcomes) == 1:
-            SHOW_INFO(TITLE, "A button always has at least one outcome.", parent=self.window)
+            SHOW_INFO(T(TITLE), T("custom_event_library.one_outcome", "A button always has at least one outcome."),
+                      parent=self.window)
             return
-        if not ASK_YES_NO(TITLE, f"Remove outcome {index + 1} and its changes?", parent=self.window):
+        if not ASK_YES_NO(T(TITLE), T("custom_event_library.ask.remove_outcome",
+                                      "Remove outcome {number} and its changes?", number=index + 1),
+                          parent=self.window):
             return
         c.outcomes.pop(index)
         self.part = self.part[:2]
@@ -1784,36 +1906,42 @@ class Library:
             self.add_outcome()
         elif isinstance(item, ce.Outcome):
             if item.next:
-                SHOW_INFO(TITLE, f"This outcome already goes to page {item.next}.", parent=self.window)
+                SHOW_INFO(T(TITLE), T("custom_event_library.already_goes", "This outcome already goes to page {page}.",
+                                      page=item.next), parent=self.window)
                 return
             if len(self.ev.pages) >= ce.MAX_PAGES:
-                SHOW_INFO(TITLE, f"An event has at most {ce.MAX_PAGES} pages.", parent=self.window)
+                SHOW_INFO(T(TITLE), T("custom_event_library.most_pages", "An event has at most {count} pages.",
+                                      count=ce.MAX_PAGES), parent=self.window)
                 return
             name = free_page_name(self.ev)
             self.ev.pages.append(ce.Page(name, text=NEW_TEXT, choices=[ce.Choice("", [ce.Outcome()])]))
             item.next = name
             self.changed()
             self.refresh_now()
-            self.select_part((len(self.ev.pages) - 1,), "Text")
+            self.select_part((len(self.ev.pages) - 1,), TEXT_TAB)
 
     def delete_part(self) -> None:
         item = part_at(self.ev, self.part)
         if isinstance(item, ce.Page):
             if self.part[0] == 0:
-                SHOW_INFO(TITLE, "The first page cannot be deleted.", parent=self.window)
+                SHOW_INFO(T(TITLE), T("custom_event_library.first_page_stays", "The first page cannot be deleted."),
+                          parent=self.window)
                 return
-            if not ASK_YES_NO(TITLE, f"Delete page {item.name}? The outcomes that go to it end the event instead.",
-                              parent=self.window):
+            if not ASK_YES_NO(T(TITLE), T("custom_event_library.ask.delete_page",
+                                          "Delete page {page}? The outcomes that go to it end the event instead.",
+                                          page=item.name), parent=self.window):
                 return
             delete_page(self.ev, self.part[0])
             self.part = (0,)
         elif isinstance(item, ce.Choice):
             page = self.ev.pages[self.part[0]]
             if len(page.choices) == 1 and not item.label:
-                SHOW_INFO(TITLE, "The OK button cannot be deleted: a popup always has a button.",
+                SHOW_INFO(T(TITLE), T("custom_event_library.ok_button_stays",
+                                      "The OK button cannot be deleted: a popup always has a button."),
                           parent=self.window)
                 return
-            if not ASK_YES_NO(TITLE, f"Delete {button_words(item)} and its outcomes?", parent=self.window):
+            if not ASK_YES_NO(T(TITLE), T("custom_event_library.ask.delete_button", "Delete {button} and its outcomes?",
+                                          button=button_words(item)), parent=self.window):
                 return
             page.choices.pop(self.part[1])
             complete(self.ev)
@@ -1833,7 +1961,7 @@ class Library:
         name = self.name_var.get().strip()
         why = page_name_problem(self.ev, name, self.part[0])
         if why:
-            SHOW_ERROR(TITLE, why, parent=self.window)
+            SHOW_ERROR(T(TITLE), why, parent=self.window)
             return
         rename_page(self.ev, self.part[0], name)
         self.changed()
@@ -1853,8 +1981,9 @@ class Library:
         self.add_effect_button.configure(state=state)
         self.outcome_filter_list.configure(state=state)
         if o is None:
-            self.effects_note.configure(text="Choose an outcome in the tree: the changes belong to an outcome, and "
-                                             "happen when the game picks it.")
+            self.effects_note.configure(text=T("custom_event_library.changes.choose_outcome",
+                                               "Choose an outcome in the tree: the changes belong to an outcome, and "
+                                               "happen when the game picks it."))
             self.effect_warning.configure(text="")
             self._loading = True
             try:
@@ -1865,10 +1994,11 @@ class Library:
                 self._loading = False
             self._effect_form()
             return
-        self.effects_note.configure(text=f"What happens to the family when this outcome is picked, in order (at most "
-                                         f"{ce.MAX_EFFECTS}).")
+        self.effects_note.configure(text=T("custom_event_library.changes.note",
+                                           "What happens to the family when this outcome is picked, in order (at most "
+                                           "{count}).", count=ce.MAX_EFFECTS))
         for x in o.effects:
-            self.effect_list.insert("end", describe_effect(x) + ("  (at your own risk)" if x.risky else ""))
+            self.effect_list.insert("end", describe_effect(x) + (T(AT_OWN_RISK) if x.risky else ""))
         if self.effect_index is not None and self.effect_index < len(o.effects):
             self.effect_list.selection_set(self.effect_index)
         else:
@@ -1921,7 +2051,7 @@ class Library:
             return
         x = o.effects[self.effect_index]
         self.effect_list.delete(self.effect_index)
-        self.effect_list.insert(self.effect_index, describe_effect(x) + ("  (at your own risk)" if x.risky else ""))
+        self.effect_list.insert(self.effect_index, describe_effect(x) + (T(AT_OWN_RISK) if x.risky else ""))
         self.effect_list.selection_set(self.effect_index)
         self.effect_warning.configure(text=risk_words(x))
         self.changed()
@@ -1971,38 +2101,44 @@ class Library:
             return
         x = o.effects[self.effect_index]
         self.effect_warning.configure(text=risk_words(x))
-        ttk.Label(self.effect_form, text=EFFECT_NAMES.get(x.kind, x.kind), font=self.fonts["label"]).grid(
-            row=0, column=0, columnspan=2, sticky="w")
+        ttk.Label(self.effect_form, text=T(EFFECT_NAMES[x.kind]) if x.kind in EFFECT_NAMES else x.kind,
+                  font=self.fonts["label"]).grid(row=0, column=0, columnspan=2, sticky="w")
 
         def set_attr(name):
             return lambda v: setattr(x, name, v)
 
         if x.kind in ("money", "food"):
             limit = ce.MAX_MONEY if x.kind == "money" else ce.MAX_FOOD
-            self._number_field(1, "From:", x.a, set_attr("a"))
-            self._number_field(2, "To:", x.b, set_attr("b"))
-            ttk.Label(self.effect_form, justify="left", wraplength=460, text=(
-                f"From -{limit:,} to {limit:,}; a minus takes it away. The same number twice is a fixed amount; two "
-                "numbers give an amount between them at random.")).grid(row=3, column=0, columnspan=2, sticky="w")
+            self._number_field(1, T("custom_event_library.form.from", "From:"), x.a, set_attr("a"))
+            self._number_field(2, T("custom_event_library.form.to", "To:"), x.b, set_attr("b"))
+            ttk.Label(self.effect_form, justify="left", wraplength=460, text=T(
+                "custom_event_library.form.amounts",
+                "From -{limit} to {limit}; a minus takes it away. The same number twice is a fixed amount; two "
+                "numbers give an amount between them at random.", limit=f"{limit:,}")).grid(row=3, column=0,
+                                                                                         columnspan=2, sticky="w")
         elif x.kind == "food_set":
-            self._number_field(1, "The food becomes:", x.a, set_attr("a"))
-            ttk.Label(self.effect_form, text=f"From 0 to {ce.MAX_FOOD:,}.").grid(row=2, column=0, columnspan=2,
-                                                                                sticky="w")
+            self._number_field(1, T("custom_event_library.form.food_becomes", "The food becomes:"), x.a,
+                               set_attr("a"))
+            ttk.Label(self.effect_form, text=T(FROM_TO, low=0, high=f"{ce.MAX_FOOD:,}")).grid(
+                row=2, column=0, columnspan=2, sticky="w")
         elif x.kind in STATS:
-            self._number_field(1, "Amount:", x.a, set_attr("a"))
-            ttk.Label(self.effect_form, text="From -100 to +100, not 0; kept within 0 to 100.").grid(
+            self._number_field(1, T("custom_event_library.form.amount", "Amount:"), x.a, set_attr("a"))
+            ttk.Label(self.effect_form, text=T("custom_event_library.form.stat_range",
+                                               "From -100 to +100, not 0; kept within 0 to 100.")).grid(
                 row=2, column=0, columnspan=2, sticky="w")
         elif x.kind == "sick":
-            self._choice_field(1, "Sickness:", SYMPTOM_NAMES, x.a, set_attr("a"))
+            self._choice_field(1, T("custom_event_library.form.sickness", "Sickness:"), SYMPTOM_NAMES, x.a,
+                               set_attr("a"))
         elif x.kind in ("house_mess", "weeds"):
-            self._number_field(1, "How many:", x.a, set_attr("a"))
-            ttk.Label(self.effect_form, text=f"From 1 to {ce.MAX_MESS}.").grid(row=2, column=0, columnspan=2,
-                                                                              sticky="w")
+            self._number_field(1, T("custom_event_library.form.how_many", "How many:"), x.a, set_attr("a"))
+            ttk.Label(self.effect_form, text=T(FROM_TO, low=1, high=ce.MAX_MESS)).grid(
+                row=2, column=0, columnspan=2, sticky="w")
         else:
-            ttk.Label(self.effect_form, text="Nothing to set." if x.kind not in WHO_KINDS else "").grid(
-                row=1, column=0, columnspan=2, sticky="w")
+            ttk.Label(self.effect_form, text=T("custom_event_library.form.nothing", "Nothing to set.")
+                      if x.kind not in WHO_KINDS else "").grid(row=1, column=0, columnspan=2, sticky="w")
         if x.kind in WHO_KINDS:
-            self._choice_field(4, "Who:", {ce.TARGET_PERSON: PERSON, ce.TARGET_EVERYONE: EVERYONE}, x.target,
+            self._choice_field(4, T("custom_event_library.form.who", "Who:"),
+                               {ce.TARGET_PERSON: T(PERSON), ce.TARGET_EVERYONE: T(EVERYONE)}, x.target,
                                set_attr("target"))
 
     # ---- the Check tab ----
@@ -2015,12 +2151,14 @@ class Library:
             if tag.startswith("p"):
                 box.tag_delete(tag)
         if not self.problems:
-            box.insert("end", "No problems.")
-            self.check_status.configure(text="No problems: the patcher can put this event in the game.",
+            box.insert("end", T("custom_event_library.check.none", "No problems."))
+            self.check_status.configure(text=T("custom_event_library.check.ready",
+                                               "No problems: the patcher can put this event in the game."),
                                         foreground=GREEN)
         else:
-            self.check_status.configure(text=f"{len(self.problems)} problem(s): the patcher leaves this event out "
-                                             "until they are fixed.", foreground=RED)
+            self.check_status.configure(text=T("custom_event_library.check.problems",
+                                               "{count} problem(s): the patcher leaves this event out until they are "
+                                               "fixed.", count=len(self.problems)), foreground=RED)
             for i, problem in enumerate(self.problems):
                 start = box.index("end-1c")
                 box.insert("end", problem.plain(self.ev) + ("\n" if i < len(self.problems) - 1 else ""))
@@ -2037,7 +2175,7 @@ class Library:
             return None
         part = self.problems[index].part
         if part is not None and part_at(self.ev, part) is not None:
-            self.select_part(part, "Text")
+            self.select_part(part, TEXT_TAB)
             return part
         self.tabs.select(0)                          # the event's own lines: its title, on or off, its filters
         return None
@@ -2062,29 +2200,32 @@ class Library:
                          and e.file == self.source.file and e.index == self.source.index), 0)
             self.event_box.current(here)
         else:
-            self.event_box.set(NO_EVENTS)
+            self.event_box.set(T(NO_EVENTS))
 
-    def _leave_changes(self, doing: str = "going on") -> bool:
+    def _leave_changes(self, doing: str = GOING_ON) -> bool:
         """True when the open event may be left: no changes, or Yes (saved) or No (left) to the question; Cancel
         (and Esc, and a Save that did not happen) stays."""
         if not self.dirty:
             return True
-        title = self.ev.title.strip() or "(no title)"
-        answer = ASK_YES_NO_CANCEL(TITLE, f"\"{title}\" has changes that are not saved. Save them before {doing}?"
-                                          "\n\nYes saves them, No leaves them, Cancel goes back to the event.",
+        title = self.ev.title.strip()
+        answer = ASK_YES_NO_CANCEL(T(TITLE), T("custom_event_library.ask.leave_changes",
+                                               "\"{event}\" has changes that are not saved. Save them before "
+                                               "{doing}?\n\nYes saves them, No leaves them, Cancel goes back to the "
+                                               "event.", event=title or T(NO_TITLE), doing=T(doing)),
                                    parent=self.window, default=messagebox.YES)
         if answer is None:
             return False
         if answer:
             return self.save() is not None
-        self.log(f"Left the changes to \"{title}\" not saved")
+        self.log(f"Left the changes to \"{title or E(NO_TITLE)}\" not saved")
         return True
 
     def log(self, words: str) -> None:
         """A change the window made, in the library's log; a log that cannot be written is said on the status
         line."""
         if not log_change(self.folder, words):
-            self.status.configure(text=f"{self.status.cget('text')} (The library's log could not be written.)")
+            self.status.configure(text=str(self.status.cget("text")) + T("custom_event_library.log_failed",
+                                                                          " (The library's log could not be written.)"))
 
     def new(self) -> None:
         if self._leave_changes():
@@ -2096,14 +2237,16 @@ class Library:
         try:
             ev = example_event(self.folder)
         except (OSError, UnicodeDecodeError, ValueError) as exc:
-            SHOW_ERROR(TITLE, f"The example could not be read: {exc}", parent=self.window)
+            SHOW_ERROR(T(TITLE), T("custom_event_library.example_unreadable", "The example could not be read: {error}",
+                                   error=exc), parent=self.window)
             return
         self.load_event(ev, None, dirty=True)
 
     def open_selected(self) -> None:
         index = self.event_box.current()
         if index < 0 or index >= len(self.library):
-            SHOW_INFO(TITLE, "Choose an event in the library first.", parent=self.window)
+            SHOW_INFO(T(TITLE), T("custom_event_library.choose_event", "Choose an event in the library first."),
+                      parent=self.window)
             return
         if not self._leave_changes():
             return
@@ -2111,31 +2254,39 @@ class Library:
         try:
             ev, source = read_event(self.folder, entry.file, entry.index)
         except (OSError, UnicodeDecodeError, ValueError) as exc:
-            SHOW_ERROR(TITLE, f"{entry.file} cannot be opened: {exc}", parent=self.window)
+            SHOW_ERROR(T(TITLE), T("custom_event_library.cannot_open", "{file} cannot be opened: {error}",
+                                   file=entry.file, error=exc), parent=self.window)
             return
         self.load_event(ev, source)
 
-    def _saved(self, words: str) -> None:
+    def _saved(self, file: str) -> None:
+        """After a save in `file`: the status line (shown) and the log's line (English, as the logs are)."""
         self.dirty = False
         self.list_library()
         self.refresh_now()
-        title = self.ev.title.strip() or "(no title)"
+        title = self.ev.title.strip() or E(NO_TITLE)
+        words = T(SAVED_IN, file=file)
         if self.problems:
-            self.status.configure(text=f"{words}, but the patcher leaves it out until the problems on the Check tab "
-                                       "are fixed.", foreground=RED)
+            self.status.configure(text=T("custom_event_library.saved.problems",
+                                         "{saved}, but the patcher leaves it out until the problems on the Check tab "
+                                         "are fixed.", saved=words), foreground=RED)
         elif not self.ev.enabled:
-            self.status.configure(text=f"{words}. It is off, so the patcher leaves it out.", foreground="")
+            self.status.configure(text=T("custom_event_library.saved.off",
+                                         "{saved}. It is off, so the patcher leaves it out.", saved=words),
+                                  foreground="")
         elif self.source is not None and beyond_the_limit(self.library, self.source.file, self.source.index):
-            self.status.configure(text=f"{words}, but the patcher puts only the first {ce.MAX_EVENTS} events that "
-                                       "are on and pass every check in the game: this one is past them (unless your "
-                                       "content filters leave some of those out).",
+            self.status.configure(text=T("custom_event_library.saved.past_limit",
+                                         "{saved}, but the patcher puts only the first {count} events that are on and "
+                                         "pass every check in the game: this one is past them (unless your content "
+                                         "filters leave some of those out).", saved=words, count=ce.MAX_EVENTS),
                                   foreground=RED)
         else:
-            self.status.configure(text=f"{words}: the patcher puts it in the game when you patch.",
+            self.status.configure(text=T("custom_event_library.saved.ready",
+                                         "{saved}: the patcher puts it in the game when you patch.", saved=words),
                                   foreground=GREEN)
         backup = self.source.backup if self.source is not None else None
         kept = f" (the file as it was: {BACKUP_FOLDER}\\{backup.name})" if backup is not None else ""
-        self.log(f"{words}: \"{title}\"{kept}; {len(self.problems)} problem(s)"
+        self.log(f"{E(SAVED_IN, file=file)}: \"{title}\"{kept}; {len(self.problems)} problem(s)"
                  + ("" if self.ev.enabled else "; off"))
 
     def save(self) -> Source | None:
@@ -2144,42 +2295,45 @@ class Library:
         try:
             self.source = save_in_file(self.folder, self.ev, self.source)
         except ChangedOutside as exc:
-            SHOW_ERROR(TITLE, f"The event was not saved: {exc}. Use Save As... to keep it in a file of its own, or "
-                              "open the event again.", parent=self.window)
+            SHOW_ERROR(T(TITLE), T("custom_event_library.not_saved.changed_outside",
+                                   "The event was not saved: {error}. Use Save As... to keep it in a file of its own, "
+                                   "or open the event again.", error=exc), parent=self.window)
             self.log(f"Not saved: {exc}")
             return None
         except UnreadLines as exc:
-            SHOW_ERROR(TITLE, f"The event was not saved: {exc}. Fix those lines in the file with a text editor, or "
-                              "use Save As... to keep your changes as a new event; the file stays as it is.",
-                       parent=self.window)
+            SHOW_ERROR(T(TITLE), T("custom_event_library.not_saved.unread_lines",
+                                   "The event was not saved: {error}. Fix those lines in the file with a text editor, "
+                                   "or use Save As... to keep your changes as a new event; the file stays as it is.",
+                                   error=exc), parent=self.window)
             self.log(f"Not saved: {exc}")
             return None
         except (OSError, UnicodeDecodeError) as exc:
-            SHOW_ERROR(TITLE, f"The event could not be saved: {exc}", parent=self.window)
+            SHOW_ERROR(T(TITLE), T(NOT_SAVED_ERROR, error=exc), parent=self.window)
             self.log(f"Not saved in {self.source.file}: {exc}")
             return None
-        self._saved(f"Saved in {self.source.file}")
+        self._saved(self.source.file)
         return self.source
 
     def save_as(self, name: str | None = None) -> Source | None:
         if name is None:
-            name = ASK_STRING(TITLE, "Save the event in the library as (a file name):", parent=self.window,
-                              initialvalue=file_stem(self.ev.title))
+            name = ASK_STRING(T(TITLE), T("custom_event_library.save_as", "Save the event in the library as (a file "
+                                          "name):"), parent=self.window, initialvalue=file_stem(self.ev.title))
         if not name:
             return None
         file = file_stem(name[:-4] if name.lower().endswith(".txt") else name) + ".txt"
         if (self.folder / file).exists() and not ASK_YES_NO(
-                TITLE, f"{file} is already in the library. Add this event at its end? Its other events stay as "
-                       "they are.", parent=self.window):
+                T(TITLE), T("custom_event_library.ask.add_to_file",
+                            "{file} is already in the library. Add this event at its end? Its other events stay as "
+                            "they are.", file=file), parent=self.window):
             return None
         try:
             self.source = add_to_file(self.folder, self.ev, file)
         except (OSError, UnicodeDecodeError) as exc:
-            SHOW_ERROR(TITLE, f"The event could not be saved: {exc}", parent=self.window)
+            SHOW_ERROR(T(TITLE), T(NOT_SAVED_ERROR, error=exc), parent=self.window)
             self.log(f"Not saved in {file}: {exc}")
             return None
         self.ev.problems = []                 # a new event: written whole from the editor, no unread lines
-        self._saved(f"Saved in {file}")
+        self._saved(file)
         return self.source
 
     def duplicate(self) -> None:
@@ -2189,42 +2343,52 @@ class Library:
         copied.example = False
         copied.problems = []                  # a new event: its file's unread lines stay with the original
         self.load_event(copied, None, dirty=True)
-        self.status.configure(text="A copy, not saved yet: Save gives it a file of its own.", foreground="")
+        self.status.configure(text=T("custom_event_library.duplicated",
+                                     "A copy, not saved yet: Save gives it a file of its own."), foreground="")
 
     def delete(self) -> None:
         if self.source is None:
-            SHOW_INFO(TITLE, "Open an event from the library to delete it.", parent=self.window)
+            SHOW_INFO(T(TITLE), T("custom_event_library.open_to_delete", "Open an event from the library to delete "
+                                  "it."), parent=self.window)
             return
         try:
             others = len(event_spans(read_file(self.folder / self.source.file).text)) - 1
         except (OSError, UnicodeDecodeError) as exc:
-            SHOW_ERROR(TITLE, f"{self.source.file} cannot be read: {exc}", parent=self.window)
+            SHOW_ERROR(T(TITLE), T("custom_event_library.cannot_read", "{file} cannot be read: {error}",
+                                   file=self.source.file, error=exc), parent=self.window)
             return
-        title = self.ev.title.strip() or "(no title)"
+        title = self.ev.title.strip() or E(NO_TITLE)               # for the log
+        shown = self.ev.title.strip() or T(NO_TITLE)
         if others > 0:
-            words = (f"Delete \"{title}\"? Its file {self.source.file} goes to the Recycle Bin, and the file's other "
-                     f"{others} event(s) are written back without it. It can be put back from there.")
+            words = T("custom_event_library.ask.delete_one_of",
+                      "Delete \"{event}\"? Its file {file} goes to the Recycle Bin, and the file's other {count} "
+                      "event(s) are written back without it. It can be put back from there.", event=shown,
+                      file=self.source.file, count=others)
         else:
-            words = (f"Delete \"{title}\"? Its file {self.source.file} goes to the Recycle Bin. It can be put back "
-                     "from there.")
-        if not ASK_YES_NO(TITLE, words, parent=self.window, default=messagebox.NO):
+            words = T("custom_event_library.ask.delete",
+                      "Delete \"{event}\"? Its file {file} goes to the Recycle Bin. It can be put back from there.",
+                      event=shown, file=self.source.file)
+        if not ASK_YES_NO(T(TITLE), words, parent=self.window, default=messagebox.NO):
             return
         file = self.source.file
         try:
             gone, kept = delete_from_file(self.folder, self.source)
         except ChangedOutside as exc:
-            SHOW_ERROR(TITLE, f"Nothing was deleted: {exc}. Open the event again.", parent=self.window)
+            SHOW_ERROR(T(TITLE), T("custom_event_library.not_deleted", "Nothing was deleted: {error}. Open the event "
+                                   "again.", error=exc), parent=self.window)
             self.log(f"Not deleted: \"{title}\": {exc}")
             return
         except PartlyDeleted as exc:
-            SHOW_ERROR(TITLE, f"\"{title}\" was only partly deleted: {exc}.", parent=self.window)
+            SHOW_ERROR(T(TITLE), T("custom_event_library.partly_deleted", "\"{event}\" was only partly deleted: "
+                                   "{error}.", event=shown, error=exc), parent=self.window)
             self.log(f"Partly deleted: \"{title}\": {exc}")
             self.source = None
             self.dirty = True
             self.list_library()
             return
         except OSError as exc:
-            SHOW_ERROR(TITLE, f"\"{title}\" was left in place: {exc}", parent=self.window)
+            SHOW_ERROR(T(TITLE), T("custom_event_library.left_in_place", "\"{event}\" was left in place: {error}",
+                                   event=shown, error=exc), parent=self.window)
             self.log(f"Not deleted: \"{title}\" in {file}: {exc}")
             return
         self.log(f"Deleted \"{title}\": {file} went to the Recycle Bin"
@@ -2234,41 +2398,48 @@ class Library:
         self.dirty = True
         self.list_library()
         self.refresh_now()
-        self.status.configure(text=f"\"{title}\" was moved to the Recycle Bin. The event stays open here, not "
-                                   "saved.", foreground="")
+        self.status.configure(text=T("custom_event_library.recycled", "\"{event}\" was moved to the Recycle Bin. The "
+                                     "event stays open here, not saved.", event=shown), foreground="")
 
     def import_event(self) -> None:
         if not self._leave_changes():
             return
-        path = ASK_OPEN(parent=self.window, title="Import a Custom Event",
-                        filetypes=[("Custom Events", "*.txt"), ("All files", "*.*")])
+        path = ASK_OPEN(parent=self.window, title=T("custom_event_library.import_title", "Import a Custom Event"),
+                        filetypes=[(T(EVENT_FILES), "*.txt"),
+                                   (T("custom_event_library.all_files", "All files"), "*.*")])
         if not path:
             return
         try:
             events = import_events(Path(path))
         except (OSError, UnicodeDecodeError, ValueError) as exc:
-            SHOW_ERROR(TITLE, f"That file is not a Custom Event: {exc}", parent=self.window)
+            SHOW_ERROR(T(TITLE), T("custom_event_library.not_an_event", "That file is not a Custom Event: {error}",
+                                   error=exc), parent=self.window)
             return
         self.load_event(events[0], None, dirty=True)
-        more = f" The file holds {len(events)} events: the first was imported." if len(events) > 1 else ""
-        self.status.configure(text=f"Imported: Save keeps it in the library.{more}", foreground="")
+        more = T("custom_event_library.imported_first", " The file holds {count} events: the first was imported.",
+                 count=len(events)) if len(events) > 1 else ""
+        self.status.configure(text=T("custom_event_library.imported", "Imported: Save keeps it in the library.{more}",
+                                     more=more), foreground="")
 
     def export_event(self) -> Path | None:
-        path = ASK_SAVE(parent=self.window, title="Export this Custom Event", defaultextension=".txt",
-                        initialfile=file_stem(self.ev.title) + ".txt", filetypes=[("Custom Events", "*.txt")])
+        path = ASK_SAVE(parent=self.window, title=T("custom_event_library.export_title", "Export this Custom Event"),
+                        defaultextension=".txt", initialfile=file_stem(self.ev.title) + ".txt",
+                        filetypes=[(T(EVENT_FILES), "*.txt")])
         if not path:
             return None
         try:
             write_atomic(Path(path), write_event(self.ev, "\r\n").text.encode("utf-8"))
         except OSError as exc:
-            SHOW_ERROR(TITLE, f"The event could not be exported: {exc}", parent=self.window)
+            SHOW_ERROR(T(TITLE), T("custom_event_library.not_exported", "The event could not be exported: {error}",
+                                   error=exc), parent=self.window)
             return None
-        self.status.configure(text=f"Exported to {path}.", foreground="")
-        self.log(f"Exported \"{self.ev.title.strip() or '(no title)'}\" to {Path(path).name}")
+        self.status.configure(text=T("custom_event_library.exported", "Exported to {path}.", path=path),
+                              foreground="")
+        self.log(f"Exported \"{self.ev.title.strip() or E(NO_TITLE)}\" to {Path(path).name}")
         return Path(path)
 
     def close(self) -> None:
-        if not self._leave_changes("closing"):
+        if not self._leave_changes(CLOSING):
             return
         self._closed = True
         if self._job is not None:

@@ -826,6 +826,1742 @@
    ]
   },
   {
+   "name": "custom_event_library.add_part",
+   "english": "Add a part after this one",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.all_files",
+   "english": "All files",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.already_goes",
+   "english": "This outcome already goes to page {page}.",
+   "room": 123,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.ask.add_to_file",
+   "english": "{file} is already in the library. Add this event at its end? Its other events stay as they are.",
+   "room": 285,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.ask.delete",
+   "english": "Delete \"{event}\"? Its file {file} goes to the Recycle Bin. It can be put back from there.",
+   "room": 267,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.ask.delete_button",
+   "english": "Delete {button} and its outcomes?",
+   "room": 99,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.ask.delete_one_of",
+   "english": "Delete \"{event}\"? Its file {file} goes to the Recycle Bin, and the file's other {count} event(s) are written back without it. It can be put back from there.",
+   "room": 468,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.ask.delete_page",
+   "english": "Delete page {page}? The outcomes that go to it end the event instead.",
+   "room": 207,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.ask.leave_changes",
+   "english": "\"{event}\" has changes that are not saved. Save them before {doing}?\n\nYes saves them, No leaves them, Cancel goes back to the event.",
+   "room": 393,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.ask.remove_button",
+   "english": "Remove {button} and its outcomes?",
+   "room": 99,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.ask.remove_outcome",
+   "english": "Remove outcome {number} and its changes?",
+   "room": 120,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.at_own_risk",
+   "english": "  (at your own risk)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.button.delete",
+   "english": "Delete...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.button.duplicate",
+   "english": "Duplicate",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.button.export",
+   "english": "Export...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.button.from_example",
+   "english": "New from the Example Event",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.button.import",
+   "english": "Import...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.button.new",
+   "english": "New",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.button.open",
+   "english": "Open",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.button.save",
+   "english": "Save",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.button.save_as",
+   "english": "Save As...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.cannot_open",
+   "english": "{file} cannot be opened: {error}",
+   "room": 96,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.cannot_read",
+   "english": "{file} cannot be read: {error}",
+   "room": 90,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.chance",
+   "english": "Chance: {chance}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.changes.add",
+   "english": "Add a change",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.changes.choose_outcome",
+   "english": "Choose an outcome in the tree: the changes belong to an outcome, and happen when the game picks it.",
+   "room": 297,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.changes.filters",
+   "english": "Content filters this outcome alone touches (a ticked one drops only this outcome):",
+   "room": 246,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.changes.move_down",
+   "english": "Move down",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.changes.move_up",
+   "english": "Move up",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.changes.note",
+   "english": "What happens to the family when this outcome is picked, in order (at most {count}).",
+   "room": 249,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.changes.remove",
+   "english": "Remove",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.characters",
+   "english": "{used} of {limit} characters",
+   "room": 84,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.check.chances",
+   "english": "The chances of every outcome",
+   "room": 84,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.check.click",
+   "english": "Click a problem to go to its part.",
+   "room": 102,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.check.none",
+   "english": "No problems.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.check.problems",
+   "english": "{count} problem(s): the patcher leaves this event out until they are fixed.",
+   "room": 225,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.check.ready",
+   "english": "No problems: the patcher can put this event in the game.",
+   "room": 168,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.choose_event",
+   "english": "Choose an event in the library first.",
+   "room": 111,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.choose_outcome",
+   "english": "Choose an outcome in the list first.",
+   "room": 108,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.close",
+   "english": "Close",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.column.chance",
+   "english": "Chance",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.column.next",
+   "english": "Then goes to",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.column.outcome",
+   "english": "Outcome",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.column.weight",
+   "english": "Weight",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.delete_part",
+   "english": "Delete this part...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.doing.closing",
+   "english": "closing",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.doing.going_on",
+   "english": "going on",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.duplicated",
+   "english": "A copy, not saved yet: Save gives it a file of its own.",
+   "room": 165,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.a_sickness",
+   "english": "a sickness",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.cure",
+   "english": "Cure {who}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.food_random",
+   "english": "Food changes by {low} to {high}, at random",
+   "room": 126,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.food_set",
+   "english": "Set the food to {amount}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.gain_food",
+   "english": "Gain {amount} food",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.gain_money",
+   "english": "Gain {amount}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.house_mess",
+   "english": "{count} pieces of mess in the house",
+   "room": 105,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.lose_food",
+   "english": "Lose {amount} food",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.lose_money",
+   "english": "Lose {amount}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.money_random",
+   "english": "Money changes by {low} to {high}, at random",
+   "room": 129,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.promote",
+   "english": "Promote {who} (only someone with a career)",
+   "room": 126,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.sick",
+   "english": "{who} gets {sickness}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.stat",
+   "english": "{stat} {amount} for {who}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.weeds",
+   "english": "{count} weeds in the yard",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.clean_house",
+   "english": "Clean the house",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.clean_yard",
+   "english": "Clean the yard",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.cure",
+   "english": "Cure a sickness",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.energy",
+   "english": "Raise or lower energy",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.fed",
+   "english": "Raise or lower how fed",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.food",
+   "english": "Add or take food",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.food_set",
+   "english": "Set the food to an amount",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.happiness",
+   "english": "Raise or lower happiness",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.health",
+   "english": "Raise or lower health",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.house_mess",
+   "english": "Mess in the house",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.money",
+   "english": "Add or take money",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.promote",
+   "english": "Give a promotion",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.sick",
+   "english": "Make someone sick",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.weeds",
+   "english": "Weeds in the yard",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.ends",
+   "english": "(the event ends)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.entry.off",
+   "english": "off",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.entry.problems",
+   "english": "{count} problem(s)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.error.changed_outside",
+   "english": "{file} was changed outside the library after this event was opened",
+   "room": 198,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.error.example_empty",
+   "english": "the example file holds no event",
+   "room": 93,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.error.no_event_line",
+   "english": "it has no Event: line",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.error.no_longer_holds",
+   "english": "{file} no longer holds that event",
+   "room": 99,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.error.partly_deleted",
+   "english": "{file} went to the Recycle Bin, but its other events could not be put back in its place ({error}). They are in {temp} in the Custom Events folder, and the whole file as it was is in the Recycle Bin and in {backups}",
+   "room": 642,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.error.unread_lines",
+   "english": "{file} holds {count} line(s) of this event that the editor cannot read (they are on the Check tab), and saving would lose them",
+   "room": 378,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.event.example",
+   "english": "This is the shipped example: the patcher leaves it out while it is off.",
+   "room": 213,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.event.filters",
+   "english": "Content filters this event touches (when the player ticks one in the patcher, the event is left out):",
+   "room": 303,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.event.kept_in",
+   "english": "Kept in the file: {file}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.event.on",
+   "english": "On: the patcher puts this event in the game",
+   "room": 129,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.event.only_when_picked",
+   "english": "A custom event happens only when you pick it in the game; it is never part of the game's own random events, so their chances stay the game's own.",
+   "room": 435,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.event.title",
+   "english": "Title (shown at the top of every popup):",
+   "room": 120,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.event_files",
+   "english": "Custom Events",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.event_in_library",
+   "english": "Event in the library:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.everyone",
+   "english": "Everyone",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.example_unreadable",
+   "english": "The example could not be read: {error}",
+   "room": 114,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.export_title",
+   "english": "Export this Custom Event",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.exported",
+   "english": "Exported to {path}.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.first_page_stays",
+   "english": "The first page cannot be deleted.",
+   "room": 99,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.fit.button",
+   "english": "Button \"{label}\"",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.fit.own_popup",
+   "english": "Its own popup's text",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.fit.page_text",
+   "english": "The page's text",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.fit.title",
+   "english": "The title",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.fit.too_long",
+   "english": " - too long",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.folder",
+   "english": "Folder:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.amount",
+   "english": "Amount:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.amounts",
+   "english": "From -{limit} to {limit}; a minus takes it away. The same number twice is a fixed amount; two numbers give an amount between them at random.",
+   "room": 420,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.food_becomes",
+   "english": "The food becomes:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.from",
+   "english": "From:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.how_many",
+   "english": "How many:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.nothing",
+   "english": "Nothing to set.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.range",
+   "english": "From {low} to {high}.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.sickness",
+   "english": "Sickness:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.stat_range",
+   "english": "From -100 to +100, not 0; kept within 0 to 100.",
+   "room": 141,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.to",
+   "english": "To:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.who",
+   "english": "Who:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.help.1",
+   "english": "How an event is built\nAn event starts with its first page: a popup with text and up to {choices} buttons (with no button of your own, the popup has one OK button). Each button has one or more outcomes; when the button is clicked, the game picks one of them at random, an outcome with a bigger weight more often. An outcome can show a popup of its own (its result), make changes to the family, and go on to another page, which has its own text and buttons. Pages may branch, but never lead back to an earlier one.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.help.2",
+   "english": "\"Add a part after this one\" adds a button to a page, an outcome to a button, or a new page after an outcome.\n\nText\nUse the Insert menu for the name that changes: {name} is the first name of the event's family member. An empty line starts a new paragraph; the lines of one paragraph are joined into one.\n\nChanges\nMoney, food, happiness, health, energy and fed, a sickness or a cure, a promotion, mess in the house, weeds in the yard, and cleaning: only what the game's own events do. A change is made to the event's family member or to everyone.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.help.3",
+   "english": "Lowering health or setting the food to 0 is risky: the game asks \"at your own risk\" first. Health never goes below 1, so no event kills.\n\nContent filters\nTick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab). When the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only that outcome.\n\nFitting on the screen\nPopups scroll in {game}, so text never runs off the screen.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.help.4",
+   "english": "The fit meter shows the limits: a title or a button's words up to {title_limit} characters, a page's text or an outcome's result up to {text_limit}.\n\nLimits\nA page has up to {choices} buttons, a button up to {outcomes} outcomes, an outcome up to {effects} changes, and an event up to {pages} pages. The patcher puts at most {events} events in the game: the first ones that are on and pass every check.\n\nSaving\nNothing is written until you click Save. Save writes the event to its file in the Custom Events folder and leaves the file's other events as they are; a new event gets a file of its own.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.help.5",
+   "english": "Before a file is written over, the patcher keeps a copy of it in the folder's Library Backups folder, and every change is written in Logs\\Custom Event Library.txt there. Events with problems are kept, but the patcher leaves them out until the problems on the Check tab are fixed, and an event that is off stays out too. Patch again after a change. Delete moves the event's file to the Recycle Bin (the file's other events are written back without it). Export and Import share an event as a file. Closing with changes not saved asks whether to save them first.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.help.6",
+   "english": "Left out\nThe Virtual Villagers patcher's library has more that {game} cannot do, so it is left out here: changes that kill someone, bring new people, start a puzzle, or change skills, titles or faith; the Roles tab (an event here has one family member, {name}, or everyone); and the Lists tab and game words.",
+   "room": 924,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.help_button",
+   "english": "Help",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.help_title",
+   "english": "{title}: Help",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.import_title",
+   "english": "Import a Custom Event",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.imported",
+   "english": "Imported: Save keeps it in the library.{more}",
+   "room": 135,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.imported_first",
+   "english": " The file holds {count} events: the first was imported.",
+   "room": 165,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.intro",
+   "english": "Write your own events with choices and chances. Each event is kept in the patcher's Custom Events folder; the patcher puts the ones that pass every check in the game when you patch, and you pick one to happen from Custom Events in the game.",
+   "room": 720,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.left_in_place",
+   "english": "\"{event}\" was left in place: {error}",
+   "room": 108,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.log_failed",
+   "english": " (The library's log could not be written.)",
+   "room": 126,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.most_buttons",
+   "english": "A page has at most {count} buttons.",
+   "room": 105,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.most_outcomes",
+   "english": "A button has at most {count} outcomes.",
+   "room": 114,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.most_pages",
+   "english": "An event has at most {count} pages.",
+   "room": 105,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.next.add_button",
+   "english": "Add a button",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.next.add_outcome",
+   "english": "Add an outcome",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.next.button_number",
+   "english": "Button {number}:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.next.button_words",
+   "english": "Words on the button:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.next.buttons",
+   "english": "The buttons of this page, up to {count}. With no button of your own, the popup has one OK button. Click a button in the tree to give it outcomes.",
+   "room": 435,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.next.goes_to",
+   "english": "Then goes to:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.next.no_buttons",
+   "english": "No buttons of your own: the popup has one OK button.",
+   "room": 156,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.next.ok_no_words",
+   "english": "The OK button: it has no words of its own.",
+   "room": 126,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.next.outcomes",
+   "english": "The outcomes of this button. When it is clicked the game picks one at random: a bigger weight is picked more often.",
+   "room": 345,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.next.remove_button",
+   "english": "Remove the last button",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.next.remove_outcome",
+   "english": "Remove the chosen outcome",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.next.weight",
+   "english": "Weight:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.next.weight_help",
+   "english": "A weight from 1 to {most}. After its own popup and changes, the outcome can go on to another page; pages never lead back to an earlier one.",
+   "room": 417,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.no_events",
+   "english": "(no events saved yet)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.no_title",
+   "english": "(no title)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.not_an_event",
+   "english": "That file is not a Custom Event: {error}",
+   "room": 120,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.not_deleted",
+   "english": "Nothing was deleted: {error}. Open the event again.",
+   "room": 153,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.not_exported",
+   "english": "The event could not be exported: {error}",
+   "room": 120,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.not_saved",
+   "english": "(not saved yet)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.not_saved.changed_outside",
+   "english": "The event was not saved: {error}. Use Save As... to keep it in a file of its own, or open the event again.",
+   "room": 318,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.not_saved.error",
+   "english": "The event could not be saved: {error}",
+   "room": 111,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.not_saved.unread_lines",
+   "english": "The event was not saved: {error}. Fix those lines in the file with a text editor, or use Save As... to keep your changes as a new event; the file stays as it is.",
+   "room": 483,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.ok",
+   "english": "OK",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.ok_button",
+   "english": "The OK button",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.ok_button_stays",
+   "english": "The OK button cannot be deleted: a popup always has a button.",
+   "room": 183,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.one_outcome",
+   "english": "A button always has at least one outcome.",
+   "room": 123,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.open_to_delete",
+   "english": "Open an event from the library to delete it.",
+   "room": 132,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.page_name.empty",
+   "english": "A page needs a name.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.page_name.start",
+   "english": "Only the first page is called start.",
+   "room": 108,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.page_name.taken",
+   "english": "There is already a page called {name}.",
+   "room": 114,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.partly_deleted",
+   "english": "\"{event}\" was only partly deleted: {error}.",
+   "room": 129,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.person",
+   "english": "The event's family member",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.problem.in_its_file",
+   "english": "in its file, {why}. The editor cannot show that line, so Save will not write the event over it: fix it in the file with a text editor, or use Save As... to keep your changes as a new event",
+   "room": 564,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.problem.keyword_paragraph",
+   "english": "a paragraph starts with \"{start}:\", which the file would read as a keyword line. Reword the start of that paragraph",
+   "room": 345,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.problem.not_one_event",
+   "english": "the event cannot be read back as one event",
+   "room": 126,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.problem.read_differently",
+   "english": "something in this event would be read differently from its file; check the text of each page and outcome",
+   "room": 312,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.recycled",
+   "english": "\"{event}\" was moved to the Recycle Bin. The event stays open here, not saved.",
+   "room": 231,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.risky.food_set",
+   "english": "At your own risk: setting the food to 0 makes the game ask \"at your own risk\" first.",
+   "room": 252,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.risky.health",
+   "english": "At your own risk: lowering health makes the game ask \"at your own risk\" first. Health never goes below 1.",
+   "room": 315,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.save_as",
+   "english": "Save the event in the library as (a file name):",
+   "room": 141,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.saved.off",
+   "english": "{saved}. It is off, so the patcher leaves it out.",
+   "room": 147,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.saved.past_limit",
+   "english": "{saved}, but the patcher puts only the first {count} events that are on and pass every check in the game: this one is past them (unless your content filters leave some of those out).",
+   "room": 546,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.saved.problems",
+   "english": "{saved}, but the patcher leaves it out until the problems on the Check tab are fixed.",
+   "room": 255,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.saved.ready",
+   "english": "{saved}: the patcher puts it in the game when you patch.",
+   "room": 168,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.saved_in",
+   "english": "Saved in {file}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.scrolling",
+   "english": "Popups scroll in {game}: only the text limits count",
+   "room": 153,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.stat.energy",
+   "english": "Energy",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.stat.fed",
+   "english": "Fed",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.stat.happiness",
+   "english": "Happiness",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.stat.health",
+   "english": "Health",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.status.changed",
+   "english": " - changed, not saved",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.status.off",
+   "english": "{event}{saved}. No problems, but it is off: the patcher leaves it out.",
+   "room": 210,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.status.problems",
+   "english": "{event}{saved}. {count} problem(s) to fix on the Check tab: the patcher leaves this event out until they are fixed.",
+   "room": 345,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.status.ready",
+   "english": "{event}{saved}. No problems: the patcher puts this event in the game.",
+   "room": 207,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.summary.a_popup",
+   "english": "a popup",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.summary.nothing",
+   "english": "nothing happens",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.summary.then_page",
+   "english": ", then page {page}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.tab.changes",
+   "english": "Changes",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.tab.check",
+   "english": "Check",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.tab.event",
+   "english": "Event",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.tab.next",
+   "english": "Next",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.tab.text",
+   "english": "Text",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.table.outcome",
+   "english": "Outcome {number}: {summary}",
+   "room": 81,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.text.button_has_none",
+   "english": "A button has no text of its own: its words are on the Next tab.",
+   "room": 189,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.text.characters",
+   "english": "{used} of {limit} characters (popups scroll: only this limit counts)",
+   "room": 204,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.text.fits",
+   "english": "Fits on the screen (the popup this part is in):",
+   "room": 141,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.text.insert",
+   "english": "Insert",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.text.insert_name",
+   "english": "The family member's first name",
+   "room": 90,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.text.own_popup",
+   "english": "Its own popup (empty: no popup of its own):",
+   "room": 129,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.text.page_name",
+   "english": "Name of this page:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.text.paragraphs",
+   "english": "An empty line starts a new paragraph; the lines of one paragraph are joined into one.",
+   "room": 255,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.text.rename",
+   "english": "Rename",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.text.shown",
+   "english": "Text shown:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.the_event",
+   "english": "The event",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.title",
+   "english": "Custom Event Library",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.tree.only_closes",
+   "english": " (it only closes the popup)",
+   "room": 81,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.tree.outcome",
+   "english": "Outcome {number} ({chance}): {summary}",
+   "room": 114,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.who.everyone",
+   "english": "everyone",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.who.person",
+   "english": "the event's family member",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.words.button",
+   "english": "button \"{label}\"",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.words.first_page",
+   "english": "the first page",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.words.ok_button",
+   "english": "the OK button",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.words.outcome",
+   "english": ", outcome {number}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.words.page",
+   "english": "page {page}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.words.the_event",
+   "english": "the event",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_events.filter.F01",
    "english": "Child and baby deaths",
    "room": 80,
