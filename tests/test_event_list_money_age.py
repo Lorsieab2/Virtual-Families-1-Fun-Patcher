@@ -49,6 +49,10 @@ extern "C" __declspec(dllexport) unsigned __cdecl T_Filtered(int i) { return (un
 extern "C" __declspec(dllexport) int __cdecl T_Every() {
     gEveryEventOn = true; ApplyEveryEventCanHappen(); return gEveryEventDone; }
 extern "C" __declspec(dllexport) unsigned __cdecl T_SpamVtable() { return (unsigned)gSpamFunnyVtable; }
+extern "C" __declspec(dllexport) int __cdecl T_EveryApplied() { return gEveryEventApplied; }
+extern "C" __declspec(dllexport) int __cdecl T_Need4() { return PickNeedOf(4).kind; }
+extern "C" __declspec(dllexport) int __cdecl T_PnUnsafe() { return PN_UNSAFE; }
+extern "C" __declspec(dllexport) int __cdecl T_PnOverride() { return PN_OVERRIDE; }
 extern "C" __declspec(dllexport) void __cdecl T_PickInit() { PickEventProc((HWND)0x77, WM_INITDIALOG, 0, 0); }
 extern "C" __declspec(dllexport) void __cdecl T_Cheat(int id) { CheatsProc((HWND)0x77, WM_COMMAND, id, 0); }
 extern "C" __declspec(dllexport) int __cdecl T_IdSet() { return ID_SET; }
@@ -177,6 +181,14 @@ def emu(harness_dll):
     e.seam(0x44FD90, lambda emu: (title, 4))                  # ::GetString: one title for every id
     e.seam(0x423660, lambda emu: (gs, 0))                     # theGameState::Get
     e.seam(0x44C560, sound)                                   # the cash sound
+    # Pick an Event asks each event's own CanFire (events.inc PickProbe): the C runtime's _getptd (rand's seed), the
+    # game clock and the current family, as the game has them
+    ptd = e.alloc(0x100)
+    family = e.alloc(0x200)
+    e.write(family, b"\x01")
+    e.seam(0x49D9E5, lambda emu: (ptd, 0))
+    e.seam(0x422320, lambda emu: (0, 0))
+    e.seam(0x481730, lambda emu: (family, 0))
 
     def send(emu):
         msg, wp, lp = emu.arg(1), emu.arg(2), emu.arg(3)
@@ -215,6 +227,9 @@ def emu(harness_dll):
         "MessageBoxW": message,
         "GetDlgItemTextW": get_text,
         "GetLastError": lambda emu: (0, 0),
+        "EnableWindow": lambda emu: (0, 8),
+        "CheckDlgButton": lambda emu: (1, 12),
+        "InvalidateRect": lambda emu: (1, 12),
     })
     return e
 
@@ -269,6 +284,20 @@ def test_every_event_can_happen_holds_from_the_first_draw(emu):
     assert emu.call(emu.dll_export("T_Every")) == 1
     spam = event_list(emu)[4]
     assert spam and emu.r32(spam) == emu.call(emu.dll_export("T_SpamVtable"))
+    assert emu.call(emu.dll_export("T_EveryApplied")) == 1
+    assert emu.call(emu.dll_export("T_Need4")) == emu.call(emu.dll_export("T_PnOverride"))   # a spam e-mail now
+
+
+def test_a_refused_swap_leaves_event_4_one_the_override_can_never_force(emu):
+    # review: gEveryEventDone was set before the checks, so a refused swap still made #4 a spam e-mail the override
+    # could force, with the game's own CanFire `xor al, al; ret` still in place
+    assert emu.call(emu.dll_export("T_Ready")) == 1
+    spam = event_list(emu)[4]
+    emu.w32(spam, 0x4B4754)                                       # a vtable this DLL does not know
+    assert emu.call(emu.dll_export("T_Every")) == 1               # tried, once ...
+    assert emu.call(emu.dll_export("T_EveryApplied")) == 0        # ... and refused
+    assert emu.r32(spam) == 0x4B4754                              # the event left as it was
+    assert emu.call(emu.dll_export("T_Need4")) == emu.call(emu.dll_export("T_PnUnsafe"))
 
 
 # ---- Set money

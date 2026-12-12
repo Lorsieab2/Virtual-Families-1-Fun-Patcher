@@ -174,9 +174,11 @@
         "Adds Pick an Event to the Upgrades button: a list of all 71 of the game's Random Events, its Email Events and Popup Events by their own titles.",
         "Pick one and it happens through the game's own event, for $2,000, Roll the Dice's price (free with Free and Guaranteed Cheats).",
         "A Popup Event pops up as soon as the Upgrades menu is closed. An Email Event arrives on the computer: drop a family member on the computer to read it.",
-        "If it can't happen right now (for example The Little Visitor with no room for another child), nothing happens and the money is given back.",
-        "Its choices and effects are the game's own, good or bad. Back up your saves first if you care about the family.",
-        "The window shows the list on the left and the picked event on the right: what kind it is, where it shows and its price. Cancel (or Esc) closes it without picking or paying."
+        "If your family can't pay, a \"Not enough money\" box says so before the list opens. An event that can't happen now is marked \"not possible right now\", the right side says what it needs, and OK is off.",
+        "The Override box (unticked each time; a warning asks first) lets you pick such an event when what its own code needs is there. It happens anyway and may not make story sense.",
+        "Truly impossible events stay closed even with the override, and the right side says why.",
+        "If it still can't happen when it comes (for example The Little Visitor with no room for another child), nothing happens and the money is given back.",
+        "Back up your saves first. The window can be made bigger; type a letter to jump; Cancel (or Esc) closes it. The log writes every purchase, with \"Override: on\" when used."
       ]
     },
     {

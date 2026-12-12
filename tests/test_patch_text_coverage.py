@@ -246,7 +246,11 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
                 lit.path.rsplit("/", 1)[-1] in ("pages.inc", "services.inc", "patcher_achievements.inc",
                                                 "vf1fun.cpp", "story_page.inc", "more_events.inc",
                                                 "more_events_data.inc", "owned_upgrades.inc",
-                                                "custom_events.inc", "details_upgrades.inc"), lit   # CeEffectLine: Tr(gCeStatLines/gCeWhoLines)
+                                                "custom_events.inc", "details_upgrades.inc",
+                                                "events.inc"), lit   # CeEffectLine: Tr(gCeStatLines/gCeWhoLines)
+    # Pick an Event's needs table (TR_N) is translated where it is shown
+    events = source("events.inc")
+    assert "Tr(needs)" in events and "Tr(need.needs ? need.needs : PN_JOB)" in events and "TR(PN_JOB)" in events
     # the Details screen's Villager Upgrades rows: each name and label translated where it is shown
     du = source("details_upgrades.inc")
     assert du.count("Tr(kDuRows[row].name)") == 2 and "kDuRows[row].label" in du
@@ -270,6 +274,15 @@ def test_tables_and_captions_are_translated_where_they_are_shown():
     assert "title = Tr(title);" in cpp and "text = Tr(text);" in cpp
     # Message, Confirm and ConfirmRisky (Yes / No with No the default) translate the text they are given
     assert cpp.count("MessageBoxW(owner, Tr(text), TR(L\"Virtual Families 1 Fun Patcher\")") == 3
+    # MessageTitled shows what it is given: every caller hands it TR(...) text and title
+    assert "return MessageBoxW(owner, text, title, flags);" in cpp
+    for path in sorted(FUN.glob("*")):
+        if path.suffix in (".cpp", ".inc"):
+            for args in _calls(code(path), "MessageTitled"):
+                if args[0].startswith("HWND owner"):
+                    continue                                                 # its own definition
+                assert args[1] in ("s",) or args[1].startswith("TR(L"), (path.name, args[1])
+                assert args[2].startswith("TR(L"), (path.name, args[2])
 
 
 def test_the_runtime_has_what_vf1fun_and_vf1logs_ask_for():

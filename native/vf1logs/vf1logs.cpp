@@ -1320,8 +1320,9 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_Event(int kind, int who, i
         Generation(t, Generations());
         Write(slot, "Roll the Dice", Body);
     } else if (kind == EV_PICK_EVENT) {
-        // vf1fun's Pick an Event, after the event it fired (its own record, Random Event N, is already written)
-        t.S("  Cost: $").I(a).NL();
+        // vf1fun's Pick an Event, after the event it fired (its own record, Random Event N, is already written). `a` < 0:
+        // no Cost line (vf1fun's own "Purchase made" record holds the price, so it is never written twice).
+        if (a >= 0) t.S("  Cost: $").I(a).NL();
         t.S("  ").S(gEventKind).S(": ").Name(gEventTitle[0] ? gEventTitle : "(none)", 200).NL();
         Generation(t, Generations());
         Write(slot, "Pick an Event", Body);

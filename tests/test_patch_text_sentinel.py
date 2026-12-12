@@ -84,6 +84,10 @@ extern "C" __declspec(dllexport) void __cdecl T_FleaBuy() { BuyItem((HWND)0x77, 
 extern "C" __declspec(dllexport) int __cdecl T_FreeRefused() { return FreeCheatsRefused((HWND)0x77); }
 // the Details screen's Villager Upgrades: each row's "<name> completed." (DuResult, as a Buy shows it)
 extern "C" __declspec(dllexport) void __cdecl T_DuResults() { for (int r = 0; r < DU_ROWS; ++r) DuResult((HWND)0x77, r, DU_DONE); }
+// Pick an Event's right pane: what each of the game's 71 events needs (kPickNeeds), as PickEventDescribe shows it
+extern "C" __declspec(dllexport) void __cdecl T_PickNeeds() {
+    for (int i = 1; i <= kIslandEventCount; ++i) PickNeedsWords(i);
+}
 extern "C" __declspec(dllexport) int __cdecl T_MoreCount() { return ME_COUNT; }
 // More Events' event k as MePlay composes it for the game's popup (MeAsk: its page and choices; MeTell: every
 // outcome's result), each handed to the test as a CePopup (through the import the test watches)
@@ -613,6 +617,7 @@ def test_every_marked_line_is_translated_where_it_is_shown(emu, sentinels):
     e.call(e.dll_export("T_SkinChoices"))
     e.call(e.dll_export("T_FreeRefused"))
     e.call(e.dll_export("T_DuResults"))
+    e.call(e.dll_export("T_PickNeeds"))
     more_events_popups(e, sentinels)
     for slot in (0, 1):                                 # two at home, each with a career: every effect line is made
         v = villager(slot)

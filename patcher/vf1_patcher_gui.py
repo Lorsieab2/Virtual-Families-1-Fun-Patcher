@@ -133,6 +133,23 @@ SETTINGS_IMPORTANT_ENDINGS = {
 }
 
 
+# The red warning on the rows that make an event happen when the player says so (the Virtual Villagers Fun Patcher's
+# ISLAND_EVENT_ADVISORY_PICK, shown once Pick an Event had its Override; adapted: Virtual Families has no island-event
+# safeguards, so it says what the Override and Custom Events skip). Drawn bold and red at the end of the row's
+# description, as a bold part starting with "Warning:".
+SETTINGS_WARNING_PREFIX = "Warning:"
+EVENT_PICK_WARNING = (
+    "Warning: Pick an Event's Override and Custom Events skip the game's own rules for when an event can happen. A "
+    "picked or custom event can happen when the game would not run it: it may not make story sense, and its effects "
+    "happen as the event says.")
+EVENT_PICK_WARNING_ROWS = ("PickAnEvent", "CustomEvents")
+
+
+def settings_warning_line(setting_id: str) -> str:
+    """The bold red warning at the end of a row's description ("" for any other row)."""
+    return f"**{EVENT_PICK_WARNING}**" if setting_id in EVENT_PICK_WARNING_ROWS else ""
+
+
 def settings_important_line(setting_id: str) -> str:
     """The bold IMPORTANT line at the start of a Settings... row's description ("" for any other row)."""
     ending = SETTINGS_IMPORTANT_ENDINGS.get(setting_id)
@@ -351,8 +368,9 @@ def setting_description_text(setting: patcher.PatchSetting, settings: dict[str, 
     state = "default on" if setting.default else "default off"
     details = f"{setting.id} - {state} - {setting.description}" if setting.description else f"{setting.id} - {state}"
     important = settings_important_line(setting.id)
+    warning = settings_warning_line(setting.id)
     return (important + " " if important else "") + details + patcher.requires_note(prerequisites, settings) + \
-        patcher.excludes_note(setting, settings)
+        patcher.excludes_note(setting, settings) + (" " + warning if warning else "")
 
 
 def estimate_wrapped_lines(text: str, pixel_width: int, measure_text: object) -> int:
@@ -1896,7 +1914,8 @@ class VF1PatcherGUI:
         widget.tag_configure("bold", font=bold_font, foreground="#555555")
         widget.tag_configure("important", font=bold_font, foreground=SETTINGS_IMPORTANT_COLOR)
         for segment, bold in markup_segments(text):
-            tag = ("important" if segment.startswith(SETTINGS_IMPORTANT_PREFIX) else "bold") if bold else "normal"
+            red = segment.startswith((SETTINGS_IMPORTANT_PREFIX, SETTINGS_WARNING_PREFIX))
+            tag = ("important" if red else "bold") if bold else "normal"
             widget.insert("end", segment, tag)
         widget._vf1_description_text = text  # type: ignore[attr-defined]
         widget._vf1_normal_font = normal_font  # type: ignore[attr-defined]

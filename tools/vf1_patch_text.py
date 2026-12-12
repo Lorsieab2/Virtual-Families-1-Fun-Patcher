@@ -128,6 +128,8 @@ NOT_SHOWN_IN = {
                         "VF1Last_LastOf", "{DESTINATION}", "{SOUVENIR}", " {name}"},
     # the picked e-mails' file: its folder and its first word (event_mail.inc)
     "event_mail.inc": {"Virtual Families 1 Patcher Data\\Event Mail", "VF1EMAIL"},
+    # the resizable dialogs' window property name (resizable.inc)
+    "resizable.inc": {"VF1FunResize"},
     "more_events_data.inc": {"{he}", "{He}", "{his}", "{His}", "{him}", "{Him}", "{himself}"},
     "features.inc": {"BrokerageAccount", "FoodClub", "HealthPlan", "LuckyRock", "Maid", "Gardener", "PriceMultiplier",
                      "FoodClubLastDelivery", "SameSexMarriage", "RerollMarriageCandidates", "NextPregnancy",

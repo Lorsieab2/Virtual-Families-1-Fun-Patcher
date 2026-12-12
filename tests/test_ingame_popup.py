@@ -244,9 +244,9 @@ def test_every_event_uses_the_in_game_popup():
 
 def test_picked_emails_wait_on_the_computer_and_survive_save_and_load():
     picked = EVENTS.split("static void FirePickedEvent(void *scene, int index) {", 1)[1].split("\n}\n", 1)[0]
-    assert "EvMailQueue(EV_MAIL_GAME, index, cost)" in picked
-    more = MORE.split("static void MePlayPicked(int k, void *scene) {", 1)[1].split("\n}\n", 1)[0]
-    assert more.index("EvMailQueue(EV_MAIL_MORE, k, cost)") < more.index("MeCountEvent();")
+    assert "EvMailQueue(EV_MAIL_GAME | (over ? EV_MAIL_OVERRIDE : 0), index, cost)" in picked
+    more = MORE.split("static void MePlayPicked(int k, void *scene, bool force) {", 1)[1].split("\n}\n", 1)[0]
+    assert more.index("EvMailQueue(EV_MAIL_MORE | (force ? EV_MAIL_OVERRIDE : 0), k, cost)") < more.index("MeCountEvent();")
     features = (NATIVE / "features.inc").read_text(encoding="utf-8")
     assert "EventMailAfterLoad(state, slot);" in features and "EventMailAfterSave(state, slot);" in features
     assert "EventMailReset();" in features
@@ -332,8 +332,12 @@ def test_a_mail_file_for_another_save_is_given_back_never_dropped():
     back = MAIL.split("static void EvMailGiveBackUnmatched(", 1)[1].split("\n}\n", 1)[0]
     assert back.index("OutfitMoveAside(path)") < back.index("MoneyAdjust(Money, (float)total, false);")
     assert "Message(GameWindow(), s);" in back                     # the player is told
+    damaged = load.split("if (r < 0) {", 1)[1].split("return;", 1)[0]
+    assert "OutfitMoveAside(path)" in damaged and "gMailLaterWaiting = true;" in damaged   # kept aside, and logged
+    assert "EventMailTick();" in (NATIVE / "features.inc").read_text(encoding="utf-8")
     dec = MAIL.split("static int EvMailDecode(", 1)[1].split("\n}\n", 1)[0]
     assert "OutfitGet32(in + 32) == saveSize" in dec               # bound to the save's hash and size
+    assert "int base = kind & 0xFF;" in dec                        # a later build's mark never loses a paid e-mail
     assert "index < MoreEventCount()" in dec                       # More Events' mixers can wait too (Good News)
 
 
@@ -773,10 +777,13 @@ def test_pick_an_event_reads_each_title_once_for_its_list():
     assert titles.count("GetString(StringsGet(), gEventTitleId[i])") == 1
     proc = _func(EVENTS, "static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {")
     init = proc.split("case WM_INITDIALOG: {", 1)[1].split("case WM_COMMAND:", 1)[0]
-    assert init.index("EventTitlesRead();") < init.index("EventLabel(i, line, 200);")
-    assert "else { EventTitlesRead(); EventLabel(index, label, 200); }" in proc
+    assert init.index("EventTitlesRead();") < init.index("PickFillList(dlg);")   # the list's labels after the titles
+    chosen = _func(EVENTS, "static bool PickChosen(HWND dlg) {")
+    assert "gEventTitle[index]" in chosen and "GetString" not in chosen      # the price question: the titles read
+    fill = _func(EVENTS, "static void PickFillList(HWND dlg) {")
+    assert "EventTitlesRead" not in fill and "GetString" not in fill          # refilled with the titles read once
     # both lists filled in one go, then drawn once (200 lines: 19 ms one by one, 2 ms so)
-    for body in (init, _func(CUSTOM, "static void CeFillList(HWND dlg, int select) {")):
+    for body in (fill, _func(CUSTOM, "static void CeFillList(HWND dlg, int select) {")):
         assert body.index("WM_SETREDRAW, FALSE") < body.index("LB_ADDSTRING") < body.index("WM_SETREDRAW, TRUE")
 
 
