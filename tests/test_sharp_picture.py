@@ -139,7 +139,7 @@ def test_a_build_writes_the_fit_and_keeps_it(workdir, vanilla_unchanged):
 
 
 def test_the_style_is_written_to_sharp_picture_ini():
-    """The Picture tab's style: "Sharp Picture.ini" beside vf1sharp.dll, the picture kit's text (styles.ini_text)."""
+    """The Upscaling tab's style: "Sharp Picture.ini" beside vf1sharp.dll, the picture kit's text (styles.ini_text)."""
     assert vp.SHARP_PICTURE_INI == "Sharp Picture.ini"
     assert vp.SHARP_PICTURE_INI_REL == "Virtual Families 1 Patcher Files/Sharp Picture.ini"
     # Upscaled Art is on hold (the owner, 2026-12-09: "hold on the upscale work until I say so"): not offered
@@ -147,7 +147,8 @@ def test_the_style_is_written_to_sharp_picture_ini():
     for style in vp.SHARP_PICTURE_STYLES:
         for fit, stretch in (("bars", 0), ("stretch", 1)):
             text = vp.sharp_picture_ini(style, fit)
-            assert text == gui.picture_styles.ini_text(style, fit == "stretch", 50)
+            assert text == gui.picture_styles.ini_text(style, fit == "stretch", 50).replace(
+                b"(the Picture tab)", b"(the Upscaling tab)")         # the kit's words, naming the Upscaling tab
             assert vp.read_ini_section(text, "Sharp Picture") == {"Style": style, "Stretch": str(stretch),
                                                                   "Strength": "50"}
             assert vp.sharp_picture_style(text) == style
@@ -359,9 +360,9 @@ def test_the_settings_window_and_the_presets(app):
 
 
 def test_the_picture_tab(app):
-    """The Picture tab (between Patches and Tools): the kit's intro, the two styles offered each with its line, black
+    """The Upscaling tab (between Patches and Tools): the kit's intro, the two styles offered each with its line, black
     bars or stretch, and whether Sharp Full Screen Picture is ticked; a choice is saved at once and patched with."""
-    assert [app.sections.tab(t, "text") for t in app.sections.tabs()] == ["Patches", "Picture", "Tools"]
+    assert [app.sections.tab(t, "text") for t in app.sections.tabs()] == ["Patches", "Upscaling", "Tools"]
     tab = app.root.nametowidget(app.sections.tabs()[1])
     preview = set(_walk(app.picture_preview.frame))                 # the live preview's own 1x / 2x (kit v6)
     radios = [w for w in _walk(tab) if w.winfo_class() == "TRadiobutton" and w not in preview]
@@ -412,11 +413,11 @@ def test_the_guides_name_it():
     flat = " ".join(text.split())
     assert "Sharp Full Screen Picture (AI 4K Filter) (off by default; Owner's Defaults and Select All Patches " \
            "tick it)" in flat
-    assert "The Picture tab:" in flat and "Pixel-Sharp" in flat
+    assert "The Upscaling tab:" in flat and "Pixel-Sharp" in flat
     # every upscaling is on hold (the owner, 2026-12-09): none is offered or described
     for words in ("Upscaled Art", "waifu2x"):
         assert words not in text and words not in json.dumps(guide), words
-    assert any("The Picture tab picks its style" in line for line in lines)
+    assert any("The Upscaling tab picks its style" in line for line in lines)
     assert "Off by default; Owner's Defaults and Select All Patches tick it." in " ".join(lines)
     owners = " ".join(guide["controls"]["owners_defaults"]["guide"])
     assert any("Strength slider (0 to 100, 50 by default): lower keeps the original pixel art" in line
@@ -468,7 +469,7 @@ def test_the_picture_kit_is_version_7_1(name):
 
 
 def test_the_pixel_sharp_entry_is_built_and_the_style_read():
-    """The build compiles the Pixel-Sharp shader as the other five; the DLL reads the Picture tab's style from
+    """The build compiles the Pixel-Sharp shader as the other five; the DLL reads the Upscaling tab's style from
     "Sharp Picture.ini" beside it (picture_kit.styles.ini_text), its Stretch too, and settings.ini's Fit otherwise."""
     bat = (ROOT / "native" / "build_sharp.bat").read_text(encoding="utf-8")
     assert re.search(r"for %%E in \(ed_step1 ed_step2 fit_rows fit_columns pixel_sharp\) do", bat)

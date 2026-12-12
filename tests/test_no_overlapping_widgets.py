@@ -349,7 +349,7 @@ def test_the_main_window_has_no_widget_on_another_at(percent, tk_root, tmp_path,
     app, top = make_app(tk_root, tmp_path, documents, monkeypatch)
     try:
         problems = []
-        for index, tab in enumerate(("Patches", "Picture", "Tools")):
+        for index, tab in enumerate(("Patches", "Upscaling", "Tools")):
             app.sections.select(index)
             problems += _check(tk_root, top, f"Main window, {tab} tab", percent)
         assert not problems, "\n".join(problems)
@@ -387,7 +387,7 @@ def test_the_main_window_on_a_short_screen_has_no_widget_on_another(tk_root, tmp
     try:
         top.geometry(f"{top.minsize()[0]}x660")              # the narrowest the window may be made, and short
         problems = []
-        for index, tab in enumerate(("Patches", "Picture", "Tools")):
+        for index, tab in enumerate(("Patches", "Upscaling", "Tools")):
             app.sections.select(index)
             problems += _check(tk_root, top, f"Main window on a short screen, {tab} tab", 100)
         assert not problems, "\n".join(problems)

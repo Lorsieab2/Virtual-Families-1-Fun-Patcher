@@ -175,7 +175,7 @@ def test_every_control_guide_has_a_question_mark_in_the_window(app):
     # Skin Tones' Preferred skin tone is in that patch's Settings... window: its "?" comes with its window. The Difficulty
     # presets' line is above the Difficulty Sliders' rows: its "?" comes with the manifest's patches. More Events'
     # Replacement chance is in its Settings window too. Sharp Full Screen Picture (AI 4K Filter)'s Black bars or stretch
-    # is on the Picture tab (and in its Settings window): its "?" is there from the start.
+    # is on the Upscaling tab (and in its Settings window): its "?" is there from the start.
     in_windows = {"skin_tone_preference", "more_events_replace_percent"}
     assert app.help_keys == CONTROLS - in_windows - {"difficulty_presets"}
     app.manifest_var.set(str(MANIFEST))

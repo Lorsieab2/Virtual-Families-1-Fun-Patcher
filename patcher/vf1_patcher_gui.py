@@ -452,14 +452,14 @@ def save_sharp_picture_fit(fit: str, settings_path: Path | None = None) -> None:
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
-# The Picture tab (the owner, 2026-12-08: "I'd like options: Pixel-sharp / the 4k filter (rename to AI 4k filter) /
+# The Upscaling tab (the owner, 2026-12-08: "I'd like options: Pixel-sharp / the 4k filter (rename to AI 4k filter) /
 # the graphics replacement"; "how about putting the upscale stuff in a new patcher tab? settings for each game!!";
 # "use the fish tycoon chats approach"): the picture kit's styles (vf1_picture_kit.STYLES: AI 4K Filter and
 # Pixel-Sharp; Upscaled Art is on hold, the owner, 2026-12-09: "hold on the upscale work until I say so") and black
 # bars or stretch, for Sharp Full Screen Picture (AI 4K Filter). Kept in the local settings file
 # ("sharp_picture_style") and written into "Sharp Picture.ini" only while that patch is ticked. The same choices sit in
 # the patch's Settings... window (the owner's "patch settings behind a button").
-PICTURE_TAB_TITLE = "Picture"
+PICTURE_TAB_TITLE = "Upscaling"
 SHARP_PICTURE_STYLE_KEY = "sharp_picture_style"
 PICTURE_TAB_OFF_NOTE = ("Sharp Full Screen Picture (AI 4K Filter) is not ticked on the Patches tab: these choices "
                         "apply once it is ticked.")
@@ -467,7 +467,7 @@ PICTURE_TAB_ON_NOTE = "Sharp Full Screen Picture (AI 4K Filter) is ticked: these
 
 
 def load_sharp_picture_style(settings_path: Path | None = None) -> str:
-    """The Picture tab's style the local settings file keeps; the AI 4K Filter for anything else or none (an older
+    """The Upscaling tab's style the local settings file keeps; the AI 4K Filter for anything else or none (an older
     "upscaled-art" among them)."""
     saved = _load_settings_file(settings_path or local_settings_path()).get(SHARP_PICTURE_STYLE_KEY)
     return picture_kit.shown_style(saved)
@@ -481,7 +481,7 @@ def save_sharp_picture_style(style: str, settings_path: Path | None = None) -> N
 
 
 # The AI 4K Filter's Strength (picture kit v5; the owner, 2026-12-09: "ok when you do the final release and any updates
-# in place = 50% strength 4k filter"): the Picture tab's slider, 0..100 in steps of 5, 50 by default and in Owner's
+# in place = 50% strength 4k filter"): the Upscaling tab's slider, 0..100 in steps of 5, 50 by default and in Owner's
 # Defaults. Kept in the local settings file ("sharp_picture_strength") and written into "Sharp Picture.ini"
 # (Strength=) with the style. No live preview.
 SHARP_PICTURE_STRENGTH_KEY = "sharp_picture_strength"
@@ -612,7 +612,7 @@ def build_apply_namespace(
         skin_tone_twins=None if skin_tone_twins is None else tuple(int(v) for v in skin_tone_twins),
         # Sharp Full Screen Picture (AI 4K Filter)'s fit: bars or stretch; None keeps what the folder already holds.
         sharp_picture_fit=sharp_picture_fit,
-        # The Picture tab's style (Sharp Picture.ini, only while the patch is on); None keeps what the folder holds.
+        # The Upscaling tab's style (Sharp Picture.ini, only while the patch is on); None keeps what the folder holds.
         sharp_picture_style=sharp_picture_style,
         # The AI 4K Filter's Strength (0..100, steps of 5); None keeps what the folder holds.
         sharp_picture_strength=None if sharp_picture_strength is None
@@ -1335,7 +1335,7 @@ class VF1PatcherGUI:
         self.sections.add(patches_tab, text="Patches")
         self.sections.add(picture_tab, text=PICTURE_TAB_TITLE)
         self.sections.add(tools_tab, text="Tools")
-        # The Picture tab scrolls inside itself (its live preview makes it taller than the Patches tab can be when
+        # The Upscaling tab scrolls inside itself (its live preview makes it taller than the Patches tab can be when
         # the page is short of room and the notebook gives up height).
         self._build_picture_tab(scrollable_frame(picture_tab, padding=14))
         patches_tab.columnconfigure(0, weight=1)
@@ -1637,7 +1637,7 @@ class VF1PatcherGUI:
                 for setting in category_settings:
                     var = tk.BooleanVar(value=setting.default)
                     self.setting_vars[setting.id] = var
-                    if setting.id == SHARP_PICTURE_ID:      # the Picture tab says whether it is ticked
+                    if setting.id == SHARP_PICTURE_ID:      # the Upscaling tab says whether it is ticked
                         var.trace_add("write", lambda *_args: self.refresh_picture_tab())
                     item = ttk.Frame(self.settings_inner, padding=(0, 2))
                     item.columnconfigure(0, weight=1)
@@ -1984,7 +1984,7 @@ class VF1PatcherGUI:
 
     def _reset_sharp_picture_fit(self) -> None:
         """Default Patches and Owner's Defaults put Sharp Full Screen Picture (AI 4K Filter) back to black bars and
-        the Picture tab back to the AI 4K Filter at Strength 50 (the owner, 2026-12-09: "50% strength 4k filter")."""
+        the Upscaling tab back to the AI 4K Filter at Strength 50 (the owner, 2026-12-09: "50% strength 4k filter")."""
         self.sharp_picture_fit_var.set("bars")
         self._save_sharp_picture_fit()
         self.sharp_picture_style_var.set(picture_kit.DEFAULT)
@@ -2651,7 +2651,7 @@ class VF1PatcherGUI:
                                                                                        pady=(4, 0))
 
     def _build_picture_tab(self, tab: ttk.Frame) -> None:
-        """The Picture tab (the Fish and Plant Tycoon patcher's _build_picture_tab): the style and black bars or
+        """The Upscaling tab (the Fish and Plant Tycoon patcher's _build_picture_tab): the style and black bars or
         stretch for Sharp Full Screen Picture (AI 4K Filter), and whether that patch is ticked."""
         tab.columnconfigure(0, weight=1)
         wrap_to_width(ttk.Label(tab, text=picture_styles.TAB_INTRO, justify="left")).grid(
@@ -2675,14 +2675,14 @@ class VF1PatcherGUI:
         self.sections.bind("<<NotebookTabChanged>>", lambda _event: self.refresh_picture_tab(), add="+")
 
     def refresh_picture_tab(self) -> None:
-        """The Picture tab's note: whether Sharp Full Screen Picture (AI 4K Filter) is ticked."""
+        """The Upscaling tab's note: whether Sharp Full Screen Picture (AI 4K Filter) is ticked."""
         note = getattr(self, "picture_tab_note", None)
         var = self.setting_vars.get(SHARP_PICTURE_ID)
         if note is not None:
             note.configure(text=PICTURE_TAB_ON_NOTE if var is not None and var.get() else PICTURE_TAB_OFF_NOTE)
 
     def open_sharp_picture_settings(self) -> tk.Toplevel:
-        """Sharp Full Screen Picture (AI 4K Filter)'s Settings window: the Picture tab's style and black bars (the
+        """Sharp Full Screen Picture (AI 4K Filter)'s Settings window: the Upscaling tab's style and black bars (the
         default) or stretch, saved at once."""
         existing = getattr(self, "_sharp_picture_window", None)
         if existing is not None and existing.winfo_exists():

@@ -62,7 +62,7 @@ In the modded game folder (default "Virtual Families - Modded"):
   that passed every check, compiled (UTF-8 text). Unticking Custom Events removes it. The player's own files
   in the Custom Events folder are only read.
 - Virtual Families 1 Patcher Files\Sharp Picture.ini: only while Sharp Full Screen Picture (AI 4K Filter) is on,
-  the Picture tab's choice: section [Sharp Picture], Style=ai-4k or pixel-sharp, Stretch=1 (stretch)
+  the Upscaling tab's choice: section [Sharp Picture], Style=ai-4k or pixel-sharp, Stretch=1 (stretch)
   or 0 (black bars) and Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default). Unticking the
   patch removes it.
 - Virtual Families 1 Patcher Files\vf1winrestore.dll: only while Fix Vanilla Game Bugs is on (from payload\vf1winrestore.dll).
@@ -338,9 +338,9 @@ Shipped beside the patcher, never copied into the game
 - Virtual Families 1 Fun Patcher Files\patcher_icon.ico and patcher_icon.png: Virtual Families 1's own icon (the icon in
   the game's exe, unchanged; the PNG is its 64x64 picture), on the patcher's windows and beside its title.
 - Virtual Families 1 Fun Patcher Files\picture_kit\: the Fish and Plant Tycoon Fix Patcher's picture kit, unchanged (its
-  SHA256SUMS lists every file): the patcher uses its Picture tab styles, the Sharp Picture.ini text, its
+  SHA256SUMS lists every file): the patcher uses its Upscaling tab styles, the Sharp Picture.ini text, its
   picture error messages and its live preview. The preview draws the game's Details screen from the chosen
-  game folder's Images (only read; no game picture ships) and shows it on the Picture tab. The kit runs
+  game folder's Images (only read; no game picture ships) and shows it on the Upscaling tab. The kit runs
   no other program and writes nothing of its own.
 - The Picture Studio (Tools tab) ships no game pictures: it reads the chosen game folder's Images and
   Assets\animpts.dat, and the saves, at the time it draws (the patched look of what is carried uses the

@@ -20,8 +20,8 @@ What it writes: <work>\\owners_defaults_dump.json (everything below) and <work>\
 to read), and prints the text.
 - the window's choices: every patch on or off, the eleven sliders' numbers, Skin Tones' Preferred skin tone and
   Random inheritance, More Events' replacement chance, the Content Filters, Sharp Full Screen Picture (AI 4K
-  Filter)'s Picture tab choices (its style, the AI 4K Filter's Strength and the fit) and Check logs automatically;
-- what the apply wrote: the modded folder's settings.ini and Sharp Picture.ini (the Picture tab's, written only
+  Filter)'s Upscaling tab choices (its style, the AI 4K Filter's Strength and the fit) and Check logs automatically;
+- what the apply wrote: the modded folder's settings.ini and Sharp Picture.ini (the Upscaling tab's, written only
   while Sharp Full Screen Picture is on), every section and key as the files hold them, and the patcher's own
   summary (the enabled patches, the slider numbers, the ini values it set, the files it wrote).
 """

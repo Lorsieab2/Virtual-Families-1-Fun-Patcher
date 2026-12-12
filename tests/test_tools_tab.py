@@ -86,7 +86,7 @@ def snapshot(folder):
 
 
 def test_the_tools_tab_has_both_tools_each_with_a_question_mark(app):
-    assert [app.sections.tab(t, "text") for t in app.sections.tabs()] == ["Patches", "Picture", "Tools"]
+    assert [app.sections.tab(t, "text") for t in app.sections.tabs()] == ["Patches", "Upscaling", "Tools"]
     tools = app.root.nametowidget(app.sections.tabs()[2])
     shown = text_of(tools)
     for expected in ("Back Up Saves...", "Restore Saves...", "How to Use..."):

@@ -1,11 +1,11 @@
-"""The Picture tab's live preview (picture kit v6; the owner, 2026-12-09: "make the pic a screenshot of the details
+"""The Upscaling tab's live preview (picture kit v6; the owner, 2026-12-09: "make the pic a screenshot of the details
 screen with a villager on it! for each individual games" / "for vf: use the details screen for vf1 and vf2 depending on
 the game / separate pics for each game").
 
 * vf1_picture_preview.preview_scene: Virtual Families 1's Details screen with one family member, 800x600, drawn from
   the game folder's own pictures (VF1_VANILLA_DIR; skipped without it), the game folder only read.
 * The kit's filter_preview draws it with and without numpy (the plain-Python fallback).
-* The Picture tab: the pane under the Strength slider, fed the chosen style, Strength, fit and game folder; the kit's
+* The Upscaling tab: the pane under the Strength slider, fed the chosen style, Strength, fit and game folder; the kit's
   test picture without a game folder.
 * Picture kit v7: the pane's worker holds no Tk object (the GUI hands it a plain module function), and closing the
   window mid-draw without numpy leaves the process running (a separate Python).
@@ -99,7 +99,7 @@ def test_numpy_and_plain_python_agree(scene):
     assert a[:2] == b[:2] and max(abs(x - y) for x, y in zip(a[2], b[2])) <= 2
 
 
-# ------------------------------------------------------------------ the Picture tab
+# ------------------------------------------------------------------ the Upscaling tab
 @pytest.fixture
 def app(tmp_path, monkeypatch):
     tk = pytest.importorskip("tkinter")

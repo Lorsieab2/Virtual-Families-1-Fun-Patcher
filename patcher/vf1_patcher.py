@@ -1172,7 +1172,7 @@ def with_sharp_picture_fit(data: bytes, fit: str | None) -> bytes:
     return render_ini_section(data, SHARP_PICTURE_SECTION, {SHARP_PICTURE_FIT_KEY: fit}, SHARP_PICTURE_COMMENT)
 
 
-# The Picture tab (the owner, 2026-12-08: "I'd like options: Pixel-sharp / the 4k filter (rename to AI 4k filter) /
+# The Upscaling tab (the owner, 2026-12-08: "I'd like options: Pixel-sharp / the 4k filter (rename to AI 4k filter) /
 # the graphics replacement"; "how about putting the upscale stuff in a new patcher tab?"): the picture's style, in the
 # picture kit's ini contract (picture_kit.styles, shared with every patcher): "Sharp Picture.ini" beside vf1sharp.dll,
 # [Sharp Picture] Style=ai-4k|pixel-sharp, Stretch=0|1 and (kit v5; the owner, 2026-12-09: "ok when you do the final
@@ -1198,11 +1198,18 @@ def sharp_picture_strength(data: bytes | None) -> int:
     return picture_styles.strength_or_default(read_ini_section(data, SHARP_PICTURE_STYLE_SECTION).get("Strength"))
 
 
+KIT_TAB_NOTE = b"(the Picture tab)"            # the picture kit's own words in its comment line (styles.ini_text)
+UPSCALING_TAB_NOTE = b"(the Upscaling tab)"     # this patcher's name for the tab
+
+
 def sharp_picture_ini(style: str | None, fit: str | None, strength: int | None = None) -> bytes:
     """The text of "Sharp Picture.ini" (picture_kit.styles.ini_text): Style=, Stretch= and Strength= (50 when not
     given)."""
-    return picture_styles.ini_text(picture_kit.shown_style(style), fit == "stretch",
+    text = picture_styles.ini_text(picture_kit.shown_style(style), fit == "stretch",
                                    picture_styles.STRENGTH_DEFAULT if strength is None else strength)
+    # The kit's comment line names the tab by its old name; this patcher's tab is called Upscaling (the owner,
+    # 2026-12-11: "instead of calling the upscaling tab "Picture", call it "Upscaling".").
+    return text.replace(KIT_TAB_NOTE, UPSCALING_TAB_NOTE, 1)
 
 
 def sharp_picture_ini_payload(args: argparse.Namespace, effective: set[str], output_dir: Path,
@@ -2019,7 +2026,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  that passed every check, compiled (UTF-8 text). Unticking Custom Events removes it. The player's own files",
         "  in the Custom Events folder are only read.",
         f"- {SHARP_PICTURE_INI_REL.replace('/', chr(92))}: only while Sharp Full Screen Picture (AI 4K Filter) is on,",
-        "  the Picture tab's choice: section [Sharp Picture], Style=ai-4k or pixel-sharp, Stretch=1 (stretch)",
+        "  the Upscaling tab's choice: section [Sharp Picture], Style=ai-4k or pixel-sharp, Stretch=1 (stretch)",
         "  or 0 (black bars) and Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default). Unticking the",
         "  patch removes it.",
     ]
@@ -2189,9 +2196,9 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         f"- {BUNDLE_FOLDER}\\patcher_icon.ico and patcher_icon.png: Virtual Families 1's own icon (the icon in",
         "  the game's exe, unchanged; the PNG is its 64x64 picture), on the patcher's windows and beside its title.",
         f"- {BUNDLE_FOLDER}\\picture_kit\\: the Fish and Plant Tycoon Fix Patcher's picture kit, unchanged (its",
-        "  SHA256SUMS lists every file): the patcher uses its Picture tab styles, the Sharp Picture.ini text, its",
+        "  SHA256SUMS lists every file): the patcher uses its Upscaling tab styles, the Sharp Picture.ini text, its",
         "  picture error messages and its live preview. The preview draws the game's Details screen from the chosen",
-        "  game folder's Images (only read; no game picture ships) and shows it on the Picture tab. The kit runs",
+        "  game folder's Images (only read; no game picture ships) and shows it on the Upscaling tab. The kit runs",
         "  no other program and writes nothing of its own.",
         "- The Picture Studio (Tools tab) ships no game pictures: it reads the chosen game folder's Images and",
         "  Assets\\animpts.dat, and the saves, at the time it draws (the patched look of what is carried uses the",
@@ -2325,7 +2332,7 @@ def build_parser() -> argparse.ArgumentParser:
                                 "the sides (bars, the default) or stretched to the whole screen (stretch). Default: kept "
                                 "as it is.")
     apply_cmd.add_argument("--sharp-picture-style", choices=SHARP_PICTURE_STYLES,
-                           help="Sharp Full Screen Picture: the Picture tab's style, written to \"Sharp Picture.ini\" "
+                           help="Sharp Full Screen Picture: the Upscaling tab's style, written to \"Sharp Picture.ini\" "
                                 "(ai-4k: the AI 4K Filter, the default; pixel-sharp: each game pixel a crisp block). "
                                 "Default: kept as it is.")
     apply_cmd.add_argument("--sharp-picture-strength", type=_replace_percent_argument, default=None,

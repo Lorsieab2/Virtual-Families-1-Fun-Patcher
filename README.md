@@ -440,8 +440,8 @@ Six settings change the base game on their own (plus the optional ones below):
   shown at more than twice its size, then a Catmull-Rom fit; no art is replaced), an AI filter, draws the game's 800x600 picture at the
   window's own size, up to 3840x2160, on its own Direct3D 9Ex device. It does not size the window itself: with Big
   Game Window (1024x768) on (the default) it draws in that 1024x768 window; black bars (the default) or stretch,
-  chosen on the Picture tab or in its Settings window (`settings.ini` `[SharpPicture] Fit`). Over 20 ms of GPU time
-  per frame it steps down to 2x for the session. The **Picture tab** (the owner, 2026-12-08: "I'd like options:
+  chosen on the Upscaling tab or in its Settings window (`settings.ini` `[SharpPicture] Fit`). Over 20 ms of GPU time
+  per frame it steps down to 2x for the session. The **Upscaling tab** (the owner, 2026-12-08: "I'd like options:
   Pixel-sharp / the 4k filter (rename to AI 4k filter) / the graphics replacement"; "use the fish tycoon chats
   approach") picks its style, written to `Sharp Picture.ini` (`[Sharp Picture] Style=ai-4k|pixel-sharp`,
   `Stretch=0|1`, `Strength=0..100`) beside the DLL only while the patch is ticked: AI 4K Filter (the default) or

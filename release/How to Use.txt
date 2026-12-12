@@ -397,14 +397,14 @@ Villagers Fun Patcher's own AI filter (no art is replaced): smooth, crisp
 edges and text instead of blocky or blurred. With Big Game Window (1024x768)
 on, it draws in that bigger window; full screen uses the whole screen.
 The picture keeps its shape with black bars at the sides (a click on a bar does
-nothing), or fills the whole screen: choose on the Picture tab (or in the
+nothing), or fills the whole screen: choose on the Upscaling tab (or in the
 patch's Settings... window). On slow graphics it switches to a lighter version
 by itself; if the graphics card cannot run it at all, the game draws as before.
 With Windows display scaling above 100%, Windows enlarges the finished picture
 a little, so it is sharpest at 100%. Keep Fix Vanilla Game Bugs on with it (its
 mouse fix puts the mouse on the right spot). Not yet seen in a running game.
 
-The Picture tab: how the picture looks when Sharp Full Screen Picture (AI 4K
+The Upscaling tab: how the picture looks when Sharp Full Screen Picture (AI 4K
 Filter) is ticked and the window is bigger than the game. AI 4K Filter (the
 default) redraws the picture sharp and smooth; Pixel-Sharp makes each game
 pixel a crisp square block, only the seams softened (the original art, big).
