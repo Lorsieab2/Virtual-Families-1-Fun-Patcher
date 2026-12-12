@@ -179,13 +179,13 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_custom_events.py": ("FOLDER_NAME", "COMPILED_NAME", "FILTERS_SECTION", "FORMAT_LINE", "NOTE_PREFIX",
                              "KEYWORDS"),
 }
-# Shown words not yet in the lookup, on purpose: the Picture tab and the Sharp Full Screen Picture (AI 4K Filter)
-# settings are being reworked, and the How to Use guide's text comes from how_to_use.json, changed with them. They
+# Shown words not yet in the lookup, on purpose: the Upscaling tab (Picture size and the AI 4K Filter)
+# is left to the Upscaling work, and the How to Use guide's text comes from how_to_use.json, changed with them. They
 # join the lookup when that work is in (file -> constants and functions). Every other window line must be in it.
 LATER: dict[str, tuple[str, ...]] = {
-    "vf1_patcher_gui.py": ("SHARP_PICTURE_SETTINGS_INTRO", "SHARP_PICTURE_BARS_LABEL", "SHARP_PICTURE_STRETCH_LABEL",
-                           "PICTURE_TAB_TITLE", "PICTURE_TAB_OFF_NOTE", "PICTURE_TAB_ON_NOTE",
-                           "_build_picture_tab", "open_sharp_picture_settings", "_show_how_to_use",
+    "vf1_patcher_gui.py": ("PICTURE_TAB_TITLE", "UPSCALING_TAB_INTRO", "UPSCALING_FIT_LABEL", "UPSCALING_FIT_OFF",
+                           "UPSCALING_FIT_STRETCH", "UPSCALING_FILTER_LABEL", "UPSCALING_FILTER_NOTE",
+                           "UPSCALING_STRETCH_NEEDS", "_build_picture_tab", "_show_how_to_use",
                            "show_how_to_use_guide"),
 }
 
