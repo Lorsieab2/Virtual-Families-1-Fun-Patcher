@@ -86,6 +86,18 @@ extern "C" __declspec(dllexport) void __cdecl T_Unmatched(int a, int b) {
     EvMail mail[2] = { { EV_MAIL_GAME, 37, a }, { EV_MAIL_GAME, 38, b } };
     EvMailGiveBackUnmatched(mail, 2, "C:\\Saves\\Save 1.dat", 1);
 }
+extern "C" __declspec(dllexport) int __cdecl T_Take(const unsigned char *file, unsigned n, unsigned sumLo,
+                                                    unsigned sumHi, unsigned size) {
+    gMailOn = true;
+    gMailCount = 0;
+    gMailNatural = false;
+    EvMailTake(file, n, ((unsigned long long)sumHi << 32) | sumLo, size, "C:\\Saves\\Data\\Event Mail",
+               "C:\\Saves\\Data\\Event Mail\\Save 1.dat", 1);
+    return gMailCount;
+}
+extern "C" __declspec(dllexport) unsigned __cdecl T_Mail(int i, int field) {
+    return field == 0 ? gMail[i].kind : field == 1 ? gMail[i].index : gMail[i].cost;
+}
 extern "C" __declspec(dllexport) void __cdecl T_MorePicked(int k) { gMoreEventsOn = true; MePlayPicked(k, (void *)0x5000); }
 extern "C" __declspec(dllexport) void __cdecl T_CeFake(int risky) {
     static wchar_t title[] = L"The Test Event", text[] = L"Something happens.";
@@ -483,3 +495,90 @@ def test_without_the_log_nothing_is_written_and_nothing_breaks(emu):
     emu.call(emu.dll_export("T_Pick"), (WM_COMMAND, IDCANCEL))
     emu.call(emu.dll_export("T_FirePicked"), (EARTHQUAKE,))
     assert records(emu) == [] and money(emu) == 10000
+
+
+def _fnv(data: bytes) -> int:
+    h = 0xCBF29CE484222325
+    for b in data:
+        h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def _mail_file(save_sum: int, items, save_size: int) -> bytes:
+    """The Event Mail file event_mail.inc writes (EvMailEncode)."""
+    body = b"VF1EMAIL" + struct.pack("<II", 1, 36 + 12 * len(items) + 8) + struct.pack("<Q", save_sum)
+    body += struct.pack("<III", 0, len(items), save_size)
+    for kind, index, cost in items:
+        body += struct.pack("<iii", kind, index, cost)
+    return body + struct.pack("<Q", _fnv(body))
+
+
+def test_one_unknown_waiting_email_is_given_back_and_the_rest_kept(emu):
+    """An Event Mail file with one entry this build does not know (an event number past the list, as after a change
+    to the event list) used to be refused whole and moved aside, so every waiting paid e-mail in that save was lost
+    with no money back. Now only that entry is given back and logged; the good ones stay on the computer, and the file
+    is written again without the bad one (so it is never given back twice)."""
+    written = {}
+    handles = {}
+
+    def name(e, addr):
+        return e.read(addr, 260).split(b"\0", 1)[0].decode()
+
+    def create(e):
+        handles[0x700] = name(e, e.arg(0))
+        return 0x700, 28
+
+    def write(e):
+        written[handles[e.arg(0)]] = e.read(e.arg(1), e.arg(2))
+        e.w32(e.arg(3), e.arg(2))
+        return 1, 20
+
+    moves = []
+
+    def move(e):
+        moves.append((name(e, e.arg(0)), name(e, e.arg(1))))
+        return 1, 12
+    pushes = []
+
+    def push(e):                                                       # theGameState: a mail onto the computer
+        pushes.append(e.arg(0))
+        return 0, 4
+    emu.seam(0x424500, push)
+    emu.seam(0x424030, lambda e: (0, 4))                                        # none of the game's own waits
+    emu.imports.update({
+        "CreateDirectoryA": lambda e: (1, 8),
+        "CreateFileA": create,
+        "WriteFile": write,
+        "FlushFileBuffers": lambda e: (1, 4),
+        "CloseHandle": lambda e: (1, 4),
+        "MoveFileExA": move,
+        "DeleteFileA": lambda e: (1, 4),
+    })
+    save_sum, save_size = 0x1122334455667788, 4321
+    good = [(1, EARTHQUAKE, 2000), (1, 38, 1500)]
+    data = _mail_file(save_sum, [good[0], (1, 999, 700), good[1]], save_size)
+    buf = emu.alloc(len(data))
+    emu.write(buf, data)
+    kept = emu.call(emu.dll_export("T_Take"), (buf, len(data), save_sum & 0xFFFFFFFF, save_sum >> 32, save_size))
+    assert kept == 2                                                   # the good ones stay, in their order
+    got = [tuple(emu.call(emu.dll_export("T_Mail"), (i, f)) for f in range(3)) for i in range(2)]
+    assert got == good
+    assert money(emu) == 10700                                         # only the bad one's $700 is given back
+    assert purchases(emu) == [rec("Purchase refunded", "Item: Pick an Event", "Unknown e-mail: kind 1, event 999",
+                                  "Price: $700", "Charged: $700, given back",
+                                  "How: its event is not in this patcher's event list")]
+    assert len(emu.boxes) == 1 and "$700 was given back" in emu.boxes[0]   # the player is told
+    # the file is written again with only the good ones, for the same save
+    assert moves and moves[-1][1].endswith("Save 1.dat")
+    assert list(written.values())[-1] == _mail_file(save_sum, good, save_size)
+    assert pushes                                                      # the good ones wait on the computer again
+
+
+def test_a_mail_file_for_another_save_gives_back_unknown_entries_too(emu):
+    """A file bound to another save gives back every entry, the unknown ones too (nothing paid is ever dropped)."""
+    emu.imports.update({"MoveFileExA": lambda e: (1, 12)})
+    data = _mail_file(1, [(1, EARTHQUAKE, 2000), (2, 100000, 300)], 10)
+    buf = emu.alloc(len(data))
+    emu.write(buf, data)
+    assert emu.call(emu.dll_export("T_Take"), (buf, len(data), 2, 0, 10)) == 0
+    assert money(emu) == 12300

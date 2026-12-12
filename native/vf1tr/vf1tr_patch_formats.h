@@ -2,7 +2,7 @@
 #pragma once
 /* The patches' lines vf1fun.dll hands swprintf as its FORMAT, by the hash in their key: a plain '%' of their
    translation is written as "%%" (translation_format.runtime_text). */
-#define VF1TR_PATCH_FORMAT_COUNT 138
+#define VF1TR_PATCH_FORMAT_COUNT 139
 static const unsigned int VF1TR_PATCH_FORMAT[] = {
     0x00fcbbc2u,
     0x02efd86eu,
@@ -62,6 +62,7 @@ static const unsigned int VF1TR_PATCH_FORMAT[] = {
     0x6b68b9dau,
     0x6c865fe5u,
     0x6defd152u,
+    0x703f4a6bu,
     0x739e89ebu,
     0x7431ecdeu,
     0x7547f722u,

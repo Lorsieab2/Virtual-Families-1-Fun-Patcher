@@ -106,6 +106,9 @@ CUSTOM_EVENTS_INTRO = (
     "write events in the game: Upgrades button, Custom Events, Queue event. Those are saved beside your saves "
     "(not in this folder), so patching again keeps them; they have one page each (pages that branch are written "
     "here).")
+# The Virtual Villagers patcher's Custom Island Event Library (vf1_custom_event_library): in Custom Events' Settings
+# window and on the Tools tab, each with its "?".
+CUSTOM_EVENT_LIBRARY_BUTTON = "Custom Event Library..."
 # The owner (2026-12-04, for both Virtual Families patchers, as the Virtual Villagers Fun Patcher): every patch row with
 # a Settings... button starts its description with a red bold line saying what its settings do. The window adds it
 # (setting_description_text) and draws a bold part that starts with "IMPORTANT:" in red. Skin Tones' line is the
@@ -2843,6 +2846,13 @@ class VF1PatcherGUI:
                 os.startfile(str(folder))  # type: ignore[attr-defined]
 
         check()
+        # The Virtual Villagers patcher's Custom Island Event Library button, with its "?", in the patch's Settings
+        # window; the list above is checked again when the library closes.
+        library = ttk.Frame(frame)
+        library.pack(fill="x", pady=(10, 0))
+        ttk.Button(library, text=CUSTOM_EVENT_LIBRARY_BUTTON,
+                   command=lambda: self.custom_event_library(dialog, check)).pack(side="left")
+        self._help_button(library, "custom_event_library").pack(side="left", padx=(3, 0))
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
         ttk.Button(buttons, text="Open the Custom Events Folder", command=open_folder).pack(side="left")
@@ -2851,8 +2861,23 @@ class VF1PatcherGUI:
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         dialog.close = dialog.destroy
         dialog.report_box = box
+        dialog.check = check
         self._hold(dialog)
         return dialog
+
+    def custom_event_library(self, parent: tk.Misc | None = None, on_close=None) -> tk.Toplevel:
+        """The Custom Event Library window (vf1_custom_event_library): the Virtual Villagers patcher's Custom Island
+        Event Library, for the events of the Custom Events folder. One window at a time."""
+        import vf1_custom_event_library as library
+        existing = getattr(self, "_custom_event_library", None)
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            existing.focus_set()
+            return existing
+        window = library.open_library(parent or self.root, custom_events.default_folder(), on_close)
+        self._custom_event_library = window
+        return window
 
     def _load_slider_values(self) -> None:
         for key, value in load_slider_settings().items():
@@ -3217,9 +3242,12 @@ class VF1PatcherGUI:
                       ("Game Text...", self.game_text, "game_text")))
         # The Virtual Families 2 patcher's Skin Tones... link, in the same place: beside Translations. Unicode Font...
         # sits with the language tools: on the family row it ran past the box's edge.
+        # The Virtual Villagers patcher's Custom Island Event Library is a tool of its own on its Tools tab: here at
+        # the end of this row (the rows above are full).
         links_row(3, (("Translations...", self.translations, "translations"),
                       ("Skin Tones...", self.skin_tones, "skin_tones_window"),
-                      ("Unicode Font...", self.unicode_font, "unicode_font")))
+                      ("Unicode Font...", self.unicode_font, "unicode_font"),
+                      (CUSTOM_EVENT_LIBRARY_BUTTON, self.custom_event_library, "custom_event_library")))
         # The Virtual Villagers patcher's Backups..., Check Saves & Logs... and Repair Saves & Logs..., in its order, on
         # a row of their own (the save tools' row is full), and Add Earlier Deaths to Revive... after them: on the save
         # tools' row it ran past the box's edge.
