@@ -139,6 +139,7 @@ static void OutfitsReset();
 static void EventMailAfterLoad(void *state, int slot);  // event_mail.inc (picked e-mails on the computer)
 static void EventMailAfterSave(void *state, int slot);
 static void EventMailReset();
+static void EventMailTick();   // event_mail.inc: a record a load brought, at the next frame (FeaturesTick)
 static void TimeSkipDrop();   // time_skip.inc: a time skip under way ends with its family (a load, Start Over)
 static void TimeSkipTick();   // time_skip.inc: its next step (FeaturesTick)
 
@@ -752,6 +753,7 @@ static void FeaturesTick() {
     FoodClubCatchUp();
     HelpersTick();
     TimeSkipTick();                                  // time_skip.inc: Choose Time Skip Amount's next step
+    EventMailTick();                                 // event_mail.inc: the record a load brought
     DWORD now = GetTickCount();
     if (now - gLastHelperTick < 15000)               // every 15 real seconds
         return;

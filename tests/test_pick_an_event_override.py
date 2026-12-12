@@ -89,8 +89,8 @@ def test_the_spec_words_are_the_pickers():
         assert text in EVENTS, text
     joined = re.sub(r'"\s*\n\s*L"', "", EVENTS)                       # adjacent literals, as the compiler joins them
     assert ("With the override ticked you can pick events the game would not run right now. Such an event happens "
-            "anyway, with the family members your family has: it may not make story sense, and its effects happen as "
-            "the event says.\\n\\nEvents that are truly impossible (no family member the event's own code needs, "
+            "anyway, with the family members your family has: it may not make story sense, and its effects (money "
+            "lost, items damaged, a family member's job changed, and so on) happen as the event says.\\n\\nEvents that are truly impossible (no family member the event's own code needs, "
             "or no room left in the game's records) stay closed.\\n\\nPress OK to turn the override on, or "
             "Cancel.") in joined
     proc = EVENTS.split("static INT_PTR CALLBACK PickEventProc(", 1)[1].split("\n}\n", 1)[0]
@@ -512,7 +512,7 @@ def test_the_picker_marks_explains_and_overrides(emu):
     emu.call(emu.dll_export("T_FirePicked"), (BIRDWATCHER, 1))
     log = emu.wstr(emu.call(emu.dll_export("T_Log")))
     assert log.startswith("Purchase made|-1|Item: Pick an Event\nEvent: An Event (Popup Event)\nPrice: $2000\n"
-                          "Charged: $2000\nOverride: on\nChanged by: Pick an Event\n#EVENT 9|-1|2000#")
+                          "Charged: $2000\nOverride: on\nChanged by: Pick an Event\n#EVENT 9|-1|-1#")
     assert struct.unpack("<f", emu.read(MONEY, 4))[0] == 8000.0 and len(emu.dialogs) == 1
     # each opening: the box unticked again, no row "only with the override"
     emu.call(emu.dll_export("T_Pick"), (WM_INITDIALOG, 0))
@@ -564,10 +564,18 @@ static void Print(HWND dlg, const char *when) {
     printf("%s client %ld %ld\n", when, c.right, c.bottom);
     const int ids[] = { ID_PE_HEAD, ID_PE_LIST, ID_PE_DESC, ID_PE_OVERRIDE, IDOK, IDCANCEL };
     for (int id : ids) { RECT r = Child(dlg, id); printf("%s %d %ld %ld %ld %ld\n", when, id, r.left, r.top, r.right, r.bottom); }
+    HWND list = GetDlgItem(dlg, ID_PE_LIST);
+    printf("%s rows %d %d\n", when, (int)SendMessageW(list, LB_GETITEMHEIGHT, 0, 0),
+           (int)SendMessageW(list, LB_GETITEMHEIGHT, 1, 0));
 }
 int main() {
     HWND dlg = CreateDialogIndirectParamW(GetModuleHandleW(0), PickEventTemplate().Get(), 0, Stand, 0);
     if (!dlg) return 2;
+    HWND rows = GetDlgItem(dlg, ID_PE_LIST);
+    SendMessageW(rows, LB_ADDSTRING, 0, (LPARAM)L"Rebate");
+    SendMessageW(rows, LB_ADDSTRING, 0, (LPARAM)L"Birdwatcher's Delight, a long title that cannot fit on one line of "
+                                               L"the list, and goes on and on so that it needs a few lines at any "
+                                               L"width the window opens at (only with the override)");
     LONG style = GetWindowLongW(dlg, GWL_STYLE);
     printf("frame %d %d %d\n", (style & WS_THICKFRAME) != 0, (style & WS_MAXIMIZEBOX) != 0,
            (GetWindowLongW(dlg, GWL_EXSTYLE) & WS_EX_APPWINDOW) != 0);
@@ -601,8 +609,8 @@ def test_the_picker_is_resizable_never_smaller_than_it_opens_and_its_controls_st
     rects = {}
     for line in lines[2:]:
         p = line.split()
-        if p[1] == "client":
-            rects[(p[0], "client")] = (int(p[2]), int(p[3]))
+        if p[1] in ("client", "rows"):
+            rects[(p[0], p[1])] = (int(p[2]), int(p[3]))
         else:
             rects[(p[0], int(p[1]))] = tuple(int(x) for x in p[2:])
     small, big = rects[("small", "client")], rects[("big", "client")]
@@ -625,3 +633,8 @@ def test_the_picker_is_resizable_never_smaller_than_it_opens_and_its_controls_st
         assert rects[(when, ok)][2] <= rects[(when, cancel)][0]
     for which in (list_id, desc_id, ok, cancel, box, head):                    # back to the same places
         assert rects[("back", which)] == rects[("small", which)]
+    # a wrapping list (VV's): a long entry is shown in full on more lines; a wider list needs fewer of them
+    short, long_ = rects[("small", "rows")]
+    assert 8 < short < long_ <= 255
+    assert rects[("big", "rows")][1] < long_ and rects[("big", "rows")][0] == short
+    assert rects[("back", "rows")] == rects[("small", "rows")]

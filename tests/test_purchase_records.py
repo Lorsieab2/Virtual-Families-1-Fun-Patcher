@@ -86,6 +86,9 @@ extern "C" __declspec(dllexport) void __cdecl T_Unmatched(int a, int b) {
     EvMail mail[2] = { { EV_MAIL_GAME, 37, a }, { EV_MAIL_GAME, 38, b } };
     EvMailGiveBackUnmatched(mail, 2, "C:\\Saves\\Save 1.dat", 1);
 }
+extern "C" __declspec(dllexport) void __cdecl T_MailTick() { EventMailTick(); }
+extern "C" __declspec(dllexport) void __cdecl T_MailDamaged(int keptAside) {
+    gMailLater.refund = false; gMailLater.keptAside = keptAside != 0; gMailLaterWaiting = true; }
 extern "C" __declspec(dllexport) void __cdecl T_MorePicked(int k) { gMoreEventsOn = true; MePlayPicked(k, (void *)0x5000, false); }
 extern "C" __declspec(dllexport) void __cdecl T_CeFake(int risky) {
     static wchar_t title[] = L"The Test Event", text[] = L"Something happens.";
@@ -320,7 +323,7 @@ def test_a_bought_pick_says_it_is_on_its_way_and_is_logged_when_it_is_paid(emu):
     emu.fired = 1
     emu.call(emu.dll_export("T_FirePicked"), (ALLERGY,))
     assert money(emu) == 8000
-    assert records(emu) == [rec(*MADE), ["EVENT 9", "-1", "2000"]]    # then the Pick an Event record, as before
+    assert records(emu) == [rec(*MADE), ["EVENT 9", "-1", "-1"]]    # then the Pick an Event record, as before
 
 
 def test_a_pick_that_cannot_happen_is_given_back_and_logged(emu):
@@ -361,9 +364,24 @@ def test_a_picked_email_that_cannot_happen_when_opened_is_given_back_and_logged(
 def test_waiting_emails_given_back_for_another_save_are_logged(emu):
     emu.call(emu.dll_export("T_Unmatched"), (2000, 500))
     assert money(emu) == 12500
+    assert purchases(emu) == []                                       # the log is shut during a load ...
+    emu.call(emu.dll_export("T_MailTick"))                            # ... so it is written at the next frame
+    emu.call(emu.dll_export("T_MailTick"))                            # once
     assert purchases(emu) == [rec("Purchase refunded", "Item: Pick an Event", "E-mails waiting: 2",
                                   "Price: $2500", "Charged: $2500, given back",
                                   "Reason: The loaded save is not the one they were bought in.")]
+
+
+def test_a_damaged_mail_file_is_logged_at_the_next_frame(emu):
+    # review: the damaged Event Mail file branch kept the file aside with no record
+    emu.call(emu.dll_export("T_MailDamaged"), (1,))
+    assert records(emu) == []
+    emu.call(emu.dll_export("T_MailTick"))
+    emu.call(emu.dll_export("T_MailTick"))
+    assert len(records(emu)) == 1
+    kind, _, lines = records(emu)[0]
+    assert kind == "Pick an Event" and lines.startswith("Item: Pick an Event\nReason: The file of picked e-mails")
+    assert "kept aside (renamed, never deleted)" in lines and "nothing was given back" in lines
 
 
 def test_a_more_events_pick_nobody_can_take_is_refused_and_logged(emu):

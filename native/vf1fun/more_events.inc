@@ -834,11 +834,7 @@ static void MeDescribe(int k, wchar_t *out, int cap) {
     free(words);
 }
 
-static void MeGiveBack(int cost) {
-    wchar_t s[200];
-    swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
-    Message(GameWindow(), s);
-}
+static void MeGiveBack(int cost) { GivenBackMessage(cost); }   // events.inc: "Nothing was charged" when it was free
 
 // Pick an Event's list (events.inc): what event k needs that is not there now, in words, with the override's relaxing
 // when `force` (*unsafe: a need the override never skips, the TV or the money, so it can not be forced safely).
@@ -950,7 +946,7 @@ static void MePlayPicked(int k, void *scene, bool force) {
         MeGiveBack(cost);
         return;
     }
-    LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);   // after the event's own record, as for the game's events
+    LogFamilyEvent(LOGS_PICK_EVENT, -1, -1);   // after the event's own record, as for the game's events
 }
 
 // A picked More Events e-mail, opened on the computer (event_mail.inc): it happens now, if it still can.
@@ -963,7 +959,7 @@ static bool MeDeliverPicked(int k, int cost, void *scene, bool force) {
         played = MePlay(k, person, scene);
     }
     gMeForce = false;
-    if (played) LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);
+    if (played) LogFamilyEvent(LOGS_PICK_EVENT, -1, -1);   // its price is on Purchase made
     return played;
 }
 

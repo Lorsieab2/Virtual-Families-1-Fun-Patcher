@@ -49,6 +49,10 @@ extern "C" __declspec(dllexport) unsigned __cdecl T_Filtered(int i) { return (un
 extern "C" __declspec(dllexport) int __cdecl T_Every() {
     gEveryEventOn = true; ApplyEveryEventCanHappen(); return gEveryEventDone; }
 extern "C" __declspec(dllexport) unsigned __cdecl T_SpamVtable() { return (unsigned)gSpamFunnyVtable; }
+extern "C" __declspec(dllexport) int __cdecl T_EveryApplied() { return gEveryEventApplied; }
+extern "C" __declspec(dllexport) int __cdecl T_Need4() { return PickNeedOf(4).kind; }
+extern "C" __declspec(dllexport) int __cdecl T_PnUnsafe() { return PN_UNSAFE; }
+extern "C" __declspec(dllexport) int __cdecl T_PnOverride() { return PN_OVERRIDE; }
 extern "C" __declspec(dllexport) void __cdecl T_PickInit() { PickEventProc((HWND)0x77, WM_INITDIALOG, 0, 0); }
 extern "C" __declspec(dllexport) void __cdecl T_Cheat(int id) { CheatsProc((HWND)0x77, WM_COMMAND, id, 0); }
 extern "C" __declspec(dllexport) int __cdecl T_IdSet() { return ID_SET; }
@@ -280,6 +284,20 @@ def test_every_event_can_happen_holds_from_the_first_draw(emu):
     assert emu.call(emu.dll_export("T_Every")) == 1
     spam = event_list(emu)[4]
     assert spam and emu.r32(spam) == emu.call(emu.dll_export("T_SpamVtable"))
+    assert emu.call(emu.dll_export("T_EveryApplied")) == 1
+    assert emu.call(emu.dll_export("T_Need4")) == emu.call(emu.dll_export("T_PnOverride"))   # a spam e-mail now
+
+
+def test_a_refused_swap_leaves_event_4_one_the_override_can_never_force(emu):
+    # review: gEveryEventDone was set before the checks, so a refused swap still made #4 a spam e-mail the override
+    # could force, with the game's own CanFire `xor al, al; ret` still in place
+    assert emu.call(emu.dll_export("T_Ready")) == 1
+    spam = event_list(emu)[4]
+    emu.w32(spam, 0x4B4754)                                       # a vtable this DLL does not know
+    assert emu.call(emu.dll_export("T_Every")) == 1               # tried, once ...
+    assert emu.call(emu.dll_export("T_EveryApplied")) == 0        # ... and refused
+    assert emu.r32(spam) == 0x4B4754                              # the event left as it was
+    assert emu.call(emu.dll_export("T_Need4")) == emu.call(emu.dll_export("T_PnUnsafe"))
 
 
 # ---- Set money

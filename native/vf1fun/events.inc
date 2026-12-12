@@ -126,8 +126,10 @@ static void NothingChargedMessage() {
     Message(GameWindow(), TR(L"That event can't happen right now, so nothing happened. Nothing was charged."));
 }
 
-// The refund message, the same in Virtual Families 1 and 2 (the shared spec, 2026-12-11).
+// The refund message, the same in Virtual Families 1 and 2 (the shared spec, 2026-12-11). A free pick (Free and
+// Guaranteed Cheats) took nothing, so it says "Nothing was charged", never "Your $0 was given back".
 static void GivenBackMessage(int cost) {
+    if (cost <= 0) { NothingChargedMessage(); return; }
     wchar_t s[200];
     swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
     Message(GameWindow(), s);
@@ -263,9 +265,11 @@ static const PickNeed kPickNeeds[kIslandEventCount + 1] = {
 };
 
 // Event #4's entry: with Every Random Event Can Happen applied it is a spam e-mail like 12 to 15 (the code below).
-static bool gEveryEventDone;
+// gEveryEventDone: the patch was tried (once); gEveryEventApplied: its vtable swap was made. Only the second makes #4 a
+// spam e-mail here: a swap refused (a game this DLL does not know) leaves #4 one that can never be forced.
+static bool gEveryEventDone, gEveryEventApplied;
 static PickNeed PickNeedOf(int index) {
-    if (index == 4 && gEveryEventDone) return kPickNeeds[12];
+    if (index == 4 && gEveryEventApplied) return kPickNeeds[12];
     return kPickNeeds[index];
 }
 
@@ -563,7 +567,8 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             // the override's warning: the shared spec's words (VV's OV_WARNING with "event" and "family member")
             if (on && MessageTitled(dlg, TR(L"With the override ticked you can pick events the game would not run "
                                             L"right now. Such an event happens anyway, with the family members your "
-                                            L"family has: it may not make story sense, and its effects happen as the "
+                                            L"family has: it may not make story sense, and its effects (money lost, "
+                                            L"items damaged, a family member's job changed, and so on) happen as the "
                                             L"event says.\n\nEvents that are truly impossible (no family member "
                                             L"the event's own code needs, or no room left in the game's records) "
                                             L"stay closed.\n\nPress OK to turn the override on, or Cancel."),
@@ -604,8 +609,9 @@ static Template &PickEventTemplate() {
     const DWORD box = ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP;
     t.Begin(TR_N(L"Pick an Event"), 440, 262);
     t.Item(STATIC, SS_LEFT, 8, 6, 424, 10, ID_PE_HEAD, TR_N(L"Choose the event that will happen next:"));
-    t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 8, 18, 206,
-           200, ID_PE_LIST, L"");
+    // a wrapping list (resizable.inc, VV's): every entry in full, on as many lines as it needs
+    t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | LBS_NOINTEGRALHEIGHT | LBS_OWNERDRAWVARIABLE | LBS_HASSTRINGS |
+           WS_VSCROLL | WS_BORDER | WS_TABSTOP, 8, 18, 206, 200, ID_PE_LIST, L"");
     t.Item(EDIT, box, 220, 18, 212, 200, ID_PE_DESC, L"");
     t.Item(BUTTON, BS_AUTOCHECKBOX | WS_TABSTOP, 8, 224, 424, 12, ID_PE_OVERRIDE,
            TR_N(L"Override: allow events that are normally not possible"));
@@ -644,7 +650,7 @@ static void FirePickedEvent(void *scene, int index) {
         LogPick(PURCHASE_REFUNDED, index, cost, LOG_EN(L"It could not happen now."), over);
         GivenBackMessage(cost);
     } else {
-        LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);   // after the event it fired
+        LogFamilyEvent(LOGS_PICK_EVENT, -1, -1);   // after the event it fired (its price is on Purchase made)
     }
 }
 
@@ -686,4 +692,5 @@ static void ApplyEveryEventCanHappen() {
     gSpamFunnyVtable[EventCanFireSlot] = (void *)0x417C30u;
     gSpamFunnyVtable[EventEmailSlot] = (void *)0x417FE0u;
     *(void ***)event = gSpamFunnyVtable;
+    gEveryEventApplied = true;
 }

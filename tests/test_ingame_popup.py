@@ -332,8 +332,12 @@ def test_a_mail_file_for_another_save_is_given_back_never_dropped():
     back = MAIL.split("static void EvMailGiveBackUnmatched(", 1)[1].split("\n}\n", 1)[0]
     assert back.index("OutfitMoveAside(path)") < back.index("MoneyAdjust(Money, (float)total, false);")
     assert "Message(GameWindow(), s);" in back                     # the player is told
+    damaged = load.split("if (r < 0) {", 1)[1].split("return;", 1)[0]
+    assert "OutfitMoveAside(path)" in damaged and "gMailLaterWaiting = true;" in damaged   # kept aside, and logged
+    assert "EventMailTick();" in (NATIVE / "features.inc").read_text(encoding="utf-8")
     dec = MAIL.split("static int EvMailDecode(", 1)[1].split("\n}\n", 1)[0]
     assert "OutfitGet32(in + 32) == saveSize" in dec               # bound to the save's hash and size
+    assert "int base = kind & 0xFF;" in dec                        # a later build's mark never loses a paid e-mail
     assert "index < MoreEventCount()" in dec                       # More Events' mixers can wait too (Good News)
 
 
