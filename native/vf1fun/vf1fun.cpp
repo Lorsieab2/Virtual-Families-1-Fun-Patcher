@@ -23,6 +23,7 @@
 #include <intrin.h>
 #include <shlobj.h>
 
+#include "../common/save_folder.h"
 #include "text_names.inc"
 #include "translate.inc"
 
@@ -1525,6 +1526,35 @@ static bool ReadFreeCheatsSetting() {
     return gFreeCheats;
 }
 
+// ---------------------------------------------------------------- Custom Save Folder
+// The owner (2026-12-11): "Custom Save Folder Location for each of the games or all of them. The default location =
+// Documents\LDW\(Game Name) but I would like players to have the ability to select their own locations." And: "all
+// patchers MUST use the SAME APPROACH!" So this is the Virtual Villagers patcher's own companion, native/
+// vvfp_save_folder copied byte for byte (data/save_folder_source.json), built as "VF1 Save Folder.dll": with a folder
+// picked for this copy it makes that folder stand in for Documents in every Documents lookup of the process, all or
+// none, so the game keeps making LDW\<exe name> inside it and every companion follows; when it cannot (a drive not
+// connected, a folder that cannot be made), the game saves in Documents as the stock game, it is logged ("VF1 Save
+// Folder Log.txt") and the player is told once.
+// Started here FIRST, before vf1gamelog.dll and every other companion and before theGame::Init (the game builds no
+// save path before it), and only when its choice file, "VF1 Save Folder.txt", is beside it: with none, nothing is
+// loaded and the game is the stock game. The patcher writes the file when a folder is picked
+// (patcher/vf1_save_folder.py); changing the folder rewrites only that file.
+static void LoadSaveFolderCompanion() {
+    wchar_t path[MAX_PATH];
+    InitSettingsPath();
+    wcscpy_s(path, MAX_PATH, SettingsPath);
+    wchar_t *slash = wcsrchr(path, L'\\');
+    if (!slash || wcslen(path) + 32 >= MAX_PATH) return;
+    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"VF1 Save Folder.txt");
+    if (GetFileAttributesW(path) == INVALID_FILE_ATTRIBUTES) return;   // no choice: the stock game
+    wcscpy_s(slash + 1, MAX_PATH - (slash + 1 - path), L"VF1 Save Folder.dll");
+    HMODULE folder = LoadLibraryW(path);
+    if (!folder) return;
+    typedef void (__stdcall *StartupFn)(int game, unsigned int shipped);
+    StartupFn startup = (StartupFn)GetProcAddress(folder, "VvfpStartup");
+    if (startup) startup(0, 0);   // names no game: every patcher's copy reads only its own files
+}
+
 // ---------------------------------------------------------------- Keep the Game's Own Log (ldwLog.txt)
 // Its own DLL, vf1gamelog.dll, installed beside this one only while the KeepGameLog setting is on (patcher/
 // manifest.json). Loaded first, before every other companion, so the game's log writer is replaced before anything
@@ -2012,6 +2042,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Tick() {
 // Init runs. Only plain memory writes here: the game is not set up yet.
 extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
     InitSettingsPath();
+    LoadSaveFolderCompanion();              // first: before anything finds or writes a save path
     if (SettingOn(L"KeepGameLog", false))   // first: before anything can write a line of the game's log
         LoadGameLogCompanion();
     float rate = ReadSetting(L"InterestRate", -1.f);

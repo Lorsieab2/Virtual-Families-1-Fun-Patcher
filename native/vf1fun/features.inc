@@ -61,18 +61,15 @@ typedef unsigned (__thiscall *SecondsFn)(void *time);
 static const SecondsFn GameSeconds = (SecondsFn)0x422320;  // CGameTime::Seconds
 static void *const GameTime = (void *)0x50C5D0;
 
-// "Documents\LDW\<exe name>\Virtual Families 1 Patcher Data" (made first when `make`): beside the game's own saves,
-// never in the patcher's own folder (which a full patch replaces).
+// "<save folder>\Virtual Families 1 Patcher Data" (made first when `make`): beside the game's own saves, never in the
+// patcher's own folder (which a full patch replaces). The save folder is the one native/common/save_folder.h gives
+// every DLL (Documents\LDW\<exe name cut at its first dot>, or the picked folder's LDW\<name>), as the game builds it.
 static bool PatcherDataFolder(wchar_t *out, int cap, bool make) {
-    wchar_t docs[MAX_PATH], exe[MAX_PATH];
-    if (FAILED(SHGetFolderPathW(0, CSIDL_PERSONAL, 0, 0, docs)))
+    wchar_t folder[MAX_PATH];
+    if (!vf_save_folder_w(folder, MAX_PATH, make))
         return false;
-    GetModuleFileNameW(0, exe, MAX_PATH);
-    wchar_t *name = wcsrchr(exe, L'\\');
-    name = name ? name + 1 : exe;
-    wchar_t *dot = wcsrchr(name, L'.');
-    if (dot) *dot = 0;
-    swprintf(out, cap, L"%s\\LDW\\%s\\Virtual Families 1 Patcher Data", docs, name);
+    if (swprintf(out, cap, L"%s\\Virtual Families 1 Patcher Data", folder) < 0)
+        return false;
     if (make) CreateDirectoryW(out, 0);
     return true;
 }
