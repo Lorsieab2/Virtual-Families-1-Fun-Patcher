@@ -169,6 +169,24 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_family_tree.py": ("TREES", "TREE_FORMAT", "TONED_FOLDER_NAME", "ADOPTED_HOWS"),
     "vf1_genealogy.py": ("GAME_TITLE", "PATCHER_FOLDER", "SKIN_FOLDER", "EVENT_MAIL_FOLDER", "NATURAL_BIRTH_FATHER",
                          "LITTLE_VISITOR", "ROMAN"),
+    # a style name and the patches' ids
+    "vf1_patcher_gui.py": ("PATCH_ROW_BUTTON_STYLE", "SKIN_TONES_ID", "SHARP_PICTURE_ID", "MORE_EVENTS_ID"),
+    # Family History record words, folder, file and ini section names, a patch id, the event file's keywords, and
+    # the note written into the game's own event text
+    "vf1_game_speed.py": ("SPEED_CHANGED",),
+    "vf1_skin_tones.py": ("LOG_WORD", "FOLDER"),
+    "vf1_sliders.py": ("SECTION", "NEVER_FAILS_ID"),
+    "vf1_custom_events.py": ("FOLDER_NAME", "COMPILED_NAME", "FILTERS_SECTION", "FORMAT_LINE", "NOTE_PREFIX",
+                             "KEYWORDS"),
+}
+# Shown words not yet in the lookup, on purpose: the Picture tab and the Sharp Full Screen Picture (AI 4K Filter)
+# settings are being reworked, and the How to Use guide's text comes from how_to_use.json, changed with them. They
+# join the lookup when that work is in (file -> constants and functions). Every other window line must be in it.
+LATER: dict[str, tuple[str, ...]] = {
+    "vf1_patcher_gui.py": ("SHARP_PICTURE_SETTINGS_INTRO", "SHARP_PICTURE_BARS_LABEL", "SHARP_PICTURE_STRETCH_LABEL",
+                           "PICTURE_TAB_TITLE", "PICTURE_TAB_OFF_NOTE", "PICTURE_TAB_ON_NOTE",
+                           "_build_picture_tab", "open_sharp_picture_settings", "_show_how_to_use",
+                           "show_how_to_use_guide"),
 }
 
 
@@ -222,13 +240,14 @@ def bypasses_in(source: str, file_name: str) -> list[str]:
             found.append(f"patcher/{file_name}:{bit.lineno}: {sink}: {ast.unparse(bit)[:70]}")
 
     tree = ast.parse(source)
+    skip = NOT_WINDOW_WORDS.get(file_name, ()) + LATER.get(file_name, ())
     # a module's own constant in words (a sentence, or a name of a window or a button): declared with W
     for node in tree.body:
         if isinstance(node, (ast.Assign, ast.AnnAssign)):
             targets = node.targets if isinstance(node, ast.Assign) else [node.target]
             names = [t.id for t in targets if isinstance(t, ast.Name)]
             if names and all(n.isupper() for n in names) and node.value is not None \
-                    and not any(n in NOT_WINDOW_WORDS.get(file_name, ()) for n in names):
+                    and not any(n in skip for n in names):
                 for bit in _english_bits(node.value):
                     if " " in bit.value.strip() or bit.value[:1].isupper():
                         found.append(f"patcher/{file_name}:{bit.lineno}: {names[0]} =: {ast.unparse(bit)[:70]}")
@@ -249,7 +268,9 @@ def bypasses_in(source: str, file_name: str) -> list[str]:
         elif name == "set" and isinstance(node.func, ast.Attribute) and TEXT_VARS.search(_target(node.func.value)) \
                 and len(node.args) == 1:
             report(f"{_target(node.func.value)}.set", node.args[0])
-    return found
+    later = [(f.lineno, f.end_lineno) for f in ast.walk(tree)
+             if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)) and f.name in LATER.get(file_name, ())]
+    return [line for line in found if not any(a <= int(line.split(":")[1]) <= b for a, b in later)]
 
 
 def bypasses(root: Path = ROOT) -> list[str]:

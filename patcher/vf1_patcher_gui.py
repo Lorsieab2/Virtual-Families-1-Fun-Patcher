@@ -3418,11 +3418,11 @@ class VF1PatcherGUI:
                       less=40).pack(side="left")
         self._help_button(check_logs_row, "check_logs_automatically").pack(side="left", anchor="n", padx=(3, 0))
 
-        guide_box = ttk.LabelFrame(tab, text="How to Use", padding=10)
+        guide_box = ttk.LabelFrame(tab, text=T("gui.how_to_use_box", "How to Use"), padding=10)
         guide_box.pack(fill="x", pady=(10, 0))
         row = ttk.Frame(guide_box)
         row.pack(anchor="w")
-        self._link(row, "How to Use...", self.show_how_to_use_guide).pack(side="left")
+        self._link(row, T("gui.link.how_to_use", "How to Use..."), self.show_how_to_use_guide).pack(side="left")
         self._help_button(row, "how_to_use").pack(side="left", padx=(3, 0))
         # The save folders found are read again whenever the tab is shown, as the Virtual Villagers patcher's
         # game line is always current (no Refresh link).

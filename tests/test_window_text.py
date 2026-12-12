@@ -148,6 +148,23 @@ def test_no_window_line_is_handed_to_a_window_without_the_lookup():
         f"\n... and {len(found) - 80} more" if len(found) > 80 else "")
 
 
+def test_every_name_left_for_later_and_every_module_listed_is_there():
+    """LATER and NOT_WINDOW_WORDS name things that exist: a renamed or removed one is taken off, never kept as a
+    blanket exception."""
+    import ast
+    for listing in (tool.LATER, tool.NOT_WINDOW_WORDS):
+        for file_name, names in listing.items():
+            assert file_name in wt.WINDOW_MODULES, file_name
+            tree = ast.parse((ROOT / "patcher" / file_name).read_text(encoding="utf-8-sig"))
+            defined = {t.id for node in tree.body if isinstance(node, (ast.Assign, ast.AnnAssign))
+                       for t in (node.targets if isinstance(node, ast.Assign) else [node.target])
+                       if isinstance(t, ast.Name)}
+            defined |= {f.name for f in ast.walk(tree) if isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef))}
+            assert not set(names) - defined, (file_name, sorted(set(names) - defined))
+    for file_name in wt.WINDOW_MODULES:
+        assert (ROOT / "patcher" / file_name).is_file(), file_name
+
+
 def test_the_bypass_check_catches_each_kind_of_sink():
     source = '''
 import tkinter as tk

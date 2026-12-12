@@ -49,6 +49,7 @@ WINDOW_MODULES = (
     "vf1_log_tools.py", "vf1_save_backup.py", "vf1_rename_family.py", "vf1_last_names.py", "vf1_copy_slot.py",
     "vf1_delete_slot.py", "vf1_move_slot.py", "vf1_revive_backfill.py", "vf1_retro_renames.py",
     "vf1_tree_last_names.py", "vf1_family_tree.py", "vf1_genealogy.py",
+    "vf1_game_speed.py", "vf1_skin_tones.py", "vf1_sliders.py", "vf1_custom_events.py",
 )
 # A patch's description in the manifest is shown whole but translated a sentence group at a time: each part at most
 # MAX_ENGLISH (manifest_parts), so no line of a translation is longer than vf1tr.dll takes.
