@@ -59,7 +59,8 @@
 // THE LOG (everything is logged; the owner, 2026-12-06): a "Time Skip" record when it starts (the years asked for and
 // the cost); each step a Family History "Time Warp" record, with the Time Warp's own lines (Cost, Age units added) and
 // "Changed by: Choose Time Skip Amount (years X to Y of N)", the price on the first step's record, $0 on the rest; and
-// a "Time Skip" record when it ends: "Ended: finished." or "Ended: stopped early. <why>." Every purchase that does not
+// a "Time Skip" record when it ends: "Ended: finished." or "Ended: stopped early. <why>."; and one when a load brings a
+// saved skip back: "Resumed: the time skip resumed from the save at year N of M." Every purchase that does not
 // happen is a "Purchase cancelled" or "Purchase refused" record.
 
 enum { kTimeSkipMinYears = 1, kTimeSkipMaxYears = 72, kTimeSkipStepYears = 3, kTimeSkipUnitsPerYear = 20 };
@@ -81,6 +82,8 @@ static struct {
 
 // A "Time Skip" end record a load brought, written at the next frame into its slot's log (see above).
 static struct { int total, done; wchar_t why[160]; bool waiting; } gTimeSkipEnds[6];
+// A skip a load brought back from its save: its "Time Skip" record ("Resumed: ..."), written at the next frame.
+static struct { int slot, total, done; bool charged, waiting; } gTimeSkipResumed;
 
 // The slot of the family being played (theGameState +0x1B188: 1-5, else 0).
 static int TimeSkipSlotNow() {
@@ -128,10 +131,31 @@ static bool TimeSkipAnyoneHome() {
 // A skip is under way (services.inc and pages.inc refuse a Time Warp then).
 static bool TimeSkipUnderWay() { return gTimeSkip.active; }
 
-// The button's label: "Choose Time Skip Amount ($N)..." or "Choose Time Skip Amount (free)...", translated.
+// "$50,000": a price as the Details screen's Upgrades window writes its prices (details_upgrades.inc uses it too).
+static void DuMoney(wchar_t *out, int cap, long long amount) {
+    wchar_t digits[32];
+    swprintf(digits, 32, L"%lld", amount < 0 ? -amount : amount);
+    int n = (int)wcslen(digits), k = 0;
+    wchar_t buf[48];
+    if (amount < 0) buf[k++] = L'-';
+    buf[k++] = L'$';
+    for (int i = 0; i < n; ++i) {
+        buf[k++] = digits[i];
+        if ((n - 1 - i) % 3 == 0 && i < n - 1) buf[k++] = L',';
+    }
+    buf[k] = 0;
+    wcscpy_s(out, cap, buf);
+}
+
+// The family can pay `price` now (one test for the button, the start and the first step: a free skip always can).
+static bool TimeSkipCanPay(int price) { return price <= 0 || CurrentMoney() >= price; }
+
+// The button's label: "Choose Time Skip Amount ($2,000)..." or "Choose Time Skip Amount (free)...", translated.
 static const wchar_t *TimeSkipButtonText(wchar_t *out, int cap) {
     int price = TimeSkipPrice();
-    if (price) swprintf(out, cap, TR(L"Choose Time Skip Amount ($%d)..."), price);
+    wchar_t cost[48];
+    DuMoney(cost, 48, price);
+    if (price) swprintf(out, cap, TR(L"Choose Time Skip Amount (%ls)..."), cost);
     else wcscpy_s(out, cap, TR(L"Choose Time Skip Amount (free)..."));
     return out;
 }
@@ -203,6 +227,19 @@ static void TimeSkipWriteEnds() {
         if (LogsRecordSlot) LogsRecordSlot(slot, LOG_EN(L"Time Skip"), -1, lines);
         else if (LogsRecord && slot == TimeSkipSlotNow()) LogsRecord(LOG_EN(L"Time Skip"), -1, lines);
     }
+    if (gTimeSkipResumed.waiting) {          // after the ends: a skip that ended in this slot is older than this one
+        gTimeSkipResumed.waiting = false;
+        if (!LogOn()) return;
+        wchar_t lines[400];
+        swprintf(lines, 400, LOG_EN(L"Years asked for: %d\nYears lived: %d\nResumed: the time skip resumed from the "
+                                    L"save at year %d of %d. %ls\n"),
+                 gTimeSkipResumed.total, gTimeSkipResumed.done, gTimeSkipResumed.done + 1, gTimeSkipResumed.total,
+                 gTimeSkipResumed.charged ? LOG_EN(L"It was paid for before the save, so nothing more is charged.")
+                                          : LOG_EN(L"Its price is charged with its first step."));
+        int slot = gTimeSkipResumed.slot;
+        if (LogsRecordSlot) LogsRecordSlot(slot, LOG_EN(L"Time Skip"), -1, lines);
+        else if (LogsRecord && slot == TimeSkipSlotNow()) LogsRecord(LOG_EN(L"Time Skip"), -1, lines);
+    }
 }
 
 // One step: the Time Warp's advance for the next years, then its record. `cost` is charged with it (the first step).
@@ -247,6 +284,7 @@ static void TimeSkipDrop() { TimeSkipStop(LOG_EN(L"A new family was started."));
 // its file when that save is loaded (TimeSkipAfterLoad); one that was never saved ends here, its record written at the
 // next frame (the log is shut during a load).
 static void TimeSkipBeforeLoad() {
+    gTimeSkipResumed.waiting = false;            // brought back by a load that another load replaces at once
     if (!gTimeSkip.active) return;
     gTimeSkip.active = false;
     if (!gTimeSkip.inSave)
@@ -277,11 +315,12 @@ static void TimeSkipTick() {
     int cost = 0;
     if (!gTimeSkip.charged) {                       // the first step: the price, if the family still has it
         cost = TimeSkipPrice();
-        if (CurrentMoney() < cost) {
+        if (!TimeSkipCanPay(cost)) {
             TimeSkipStop(LOG_EN(L"The family no longer had the money for the first step, so nothing was charged."));
-            wchar_t s[300];
-            swprintf(s, 300, TR(L"Choose Time Skip Amount costs $%d, the same as the Time Warp. Your family no longer "
-                                L"has enough money, so the time skip did not start. Nothing was charged."), cost);
+            wchar_t s[300], money[48];
+            DuMoney(money, 48, cost);
+            swprintf(s, 300, TR(L"Choose Time Skip Amount costs %ls, the same as the Time Warp. Your family no longer "
+                                L"has enough money, so the time skip did not start. Nothing was charged."), money);
             LeaveFullscreen windowed;
             MessageTitled(GameWindow(), s, TR(L"Choose Time Skip Amount"));
             return;
@@ -396,6 +435,11 @@ static void TimeSkipAfterLoad(void *state, int slot) {
     gTimeSkip.inSave = true;
     gTimeSkip.settleMs = 0;
     gTimeSkip.lastFrame = 0;
+    gTimeSkipResumed.slot = slot;                // its record at the next frame (the log is shut during a load)
+    gTimeSkipResumed.total = s.total;
+    gTimeSkipResumed.done = s.done;
+    gTimeSkipResumed.charged = s.charged;
+    gTimeSkipResumed.waiting = true;
 }
 
 // After theGameState::Save(slot) succeeded: the file holds the skip under way now (or that none is), for the save just
@@ -448,12 +492,13 @@ static INT_PTR CALLBACK TimeSkipYearsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM)
     case WM_INITDIALOG: {
         SendDlgItemMessageW(dlg, ID_TS_YEARS, EM_LIMITTEXT, 2, 0);
         SetDlgItemInt(dlg, ID_TS_YEARS, kTimeSkipMinYears, FALSE);
-        wchar_t s[400];
+        wchar_t s[400], money[48];
         int price = TimeSkipPrice();
+        DuMoney(money, 48, price);
         if (price) swprintf(s, 400, TR(L"The family moves forward one Time Warp at a time (up to 3 years each), and the "
                                        L"game runs normally after each: birthdays, babies, leaving home and old age "
-                                       L"all happen as after a Time Warp. It costs $%d once, the Time Warp's price. "
-                                       L"Keep the game running (not paused) until it is done."), price);
+                                       L"all happen as after a Time Warp. It costs %ls once, the Time Warp's price. "
+                                       L"Keep the game running (not paused) until it is done."), money);
         else wcscpy_s(s, 400, TR(L"The family moves forward one Time Warp at a time (up to 3 years each), and "
                                          L"the game runs normally after each: birthdays, babies, leaving home and old "
                                          L"age all happen as after a Time Warp. It is free: Free and Guaranteed Cheats "
@@ -517,7 +562,7 @@ static const wchar_t *TimeSkipStart(int years) {
     if (GamePaused()) return TimeSkipPausedText();
     if (!CurrentFamily() || !TimeSkipAnyoneHome()) return TimeSkipNobodyText();
     int price = TimeSkipPrice();
-    if (CurrentMoney() < price) {
+    if (!TimeSkipCanPay(price)) {
         swprintf(poor, 200, TR(L"This costs $%d, and your family has $%.0f."), price, (double)CurrentMoney());
         return poor;
     }
@@ -574,12 +619,13 @@ static void TimeSkipClicked(HWND dlg) {
     int price = TimeSkipPrice();
     wchar_t logYears[32];
     swprintf(logYears, 32, LOG_EN(L"Years: %d"), years);
-    wchar_t ask[200], moves[200];               // each line translated on its own (the strings table has no CR LF)
+    wchar_t ask[200], moves[200], money[48];    // each line translated on its own (the strings table has no CR LF)
+    DuMoney(money, 48, price);
     if (years == 1) {
-        swprintf(ask, 200, TR(L"Do you want to buy Choose Time Skip Amount (1 year) for $%d?"), price);
+        swprintf(ask, 200, TR(L"Do you want to buy Choose Time Skip Amount (1 year) for %ls?"), money);
         wcscpy_s(moves, 200, TR(L"The family moves forward 1 year, one Time Warp at a time."));
     } else {
-        swprintf(ask, 200, TR(L"Do you want to buy Choose Time Skip Amount (%d years) for $%d?"), years, price);
+        swprintf(ask, 200, TR(L"Do you want to buy Choose Time Skip Amount (%d years) for %ls?"), years, money);
         swprintf(moves, 200, TR(L"The family moves forward %d years, one Time Warp at a time."), years);
     }
     _snwprintf_s(s, 600, _TRUNCATE, L"%ls\r\n%ls\r\n%ls", ask, moves, TR(L"Press OK to confirm, or Cancel."));
@@ -587,7 +633,7 @@ static void TimeSkipClicked(HWND dlg) {
         LogPurchase(PURCHASE_CANCELLED, item, logYears, price, LOG_EN(L"The player pressed Cancel on the price question."));
         return;
     }
-    if (price && CurrentMoney() < price) {
+    if (!TimeSkipCanPay(price)) {
         NotEnoughMoney(dlg, price);
         swprintf(s, 600, LOG_EN(L"The family has only $%.0f."), (double)CurrentMoney());
         LogPurchase(PURCHASE_REFUSED, item, logYears, price, s);

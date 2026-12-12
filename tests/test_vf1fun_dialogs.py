@@ -666,6 +666,26 @@ static int Writer(const char *folder) {
     CHECK(gCustomEventCount == 4 && gCustomEvents[3].written, "three written after the compiled one");
     CeDraftFree(w1); CeDraftFree(w2); CeDraftFree(w3);
     CopyFileW(written, kept, FALSE);
+    // Edit... asks before the draft is replaced whenever it holds something not saved: a new draft with words, and
+    // also an event from the library changed since it was opened (review: its edits were dropped without a word)
+    CeKeptReset();
+    CHECK(CeKeptReady() && !CeKeptUnsaved(), "an empty new draft has nothing to lose");
+    SetText(gCeKept.d.title, L"Typed");
+    CHECK(CeKeptUnsaved(), "a new draft with a title is not asked about");
+    CeDraftFree(gCeKept.d);
+    CHECK(CeDraftFrom(gCeKept.d, &gCustomEvents[1]), "the library event as the draft");
+    gCeKept.index = 1;
+    CHECK(!CeKeptUnsaved(), "an event opened from the library and not changed is asked about");
+    SetText(gCeKept.d.title, L"Written in the game, changed");
+    CHECK(CeKeptUnsaved(), "a changed title on a library event is not asked about");
+    SetText(gCeKept.d.title, L"Written in the game");
+    CHECK(!CeKeptUnsaved(), "the title changed back is still asked about");
+    gCeKept.d.answers[0].outcomes[0].weight = 2;
+    CHECK(CeKeptUnsaved(), "a changed chance on a library event is not asked about");
+    gCeKept.d.answers[0].outcomes[0].weight = 3;
+    gCeKept.d.answers[1].outcomes[0].effects[0].a = 5;
+    CHECK(CeKeptUnsaved(), "a changed effect on a library event is not asked about");
+    CeKeptReset();
     // what the Custom Events window says of event 1
     CeBuf b = {};
     CeDescribe(gCustomEvents[1], b);
@@ -704,7 +724,7 @@ static int Writer(const char *folder) {
     CHECK(!SameFile(written, kept), "OK saved nothing");
     wchar_t before[MAX_PATH], bak[MAX_PATH + 32];
     swprintf(before, MAX_PATH, L"%ls\\before the delete.dat", dir);
-    swprintf(bak, MAX_PATH + 32, L"%ls.before delete.bak", written);
+    swprintf(bak, MAX_PATH + 32, L"%ls.before delete 1.bak", written);
     CopyFileW(written, before, FALSE);
     CHECK(CeDeleteNow(0) != 0 && gCustomEventCount == 5, "a compiled event was deleted");
     CHECK(CeDeleteNow(4) == 0 && gCustomEventCount == 4, "deleting");
@@ -1437,7 +1457,7 @@ def test_an_event_written_in_the_game_is_saved_exactly_as_the_patcher_compiles_i
     data, _ = ce.compile_events(written)
     assert (tmp_path / "after three.dat").read_bytes() == data
     assert (tmp_path / "Written Events.dat").read_bytes() == data
-    assert (tmp_path / "Written Events.dat.before delete.bak").is_file()
+    assert (tmp_path / "Written Events.dat.before delete 1.bak").is_file()
     assert (tmp_path / "Patcher Data" / "Written Custom Events.dat").read_bytes() == data   # the old file kept
     assert (tmp_path / "Patcher Data" / "Custom Events" / "Written Events.dat").read_bytes() == data
     assert not list(tmp_path.glob("*.new"))                     # the save's new file replaced the old one

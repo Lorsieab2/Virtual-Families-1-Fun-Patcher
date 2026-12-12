@@ -51,21 +51,7 @@ struct DuWho { unsigned char *v; int slot; bool living; bool grown; };
 
 static int DuPrice(int row) { return gFreeCheats ? 0 : SliderPrice(kDuRows[row].cost); }
 
-// "$50,000"
-static void DuMoney(wchar_t *out, int cap, long long amount) {
-    wchar_t digits[32];
-    swprintf(digits, 32, L"%lld", amount < 0 ? -amount : amount);
-    int n = (int)wcslen(digits), k = 0;
-    wchar_t buf[48];
-    if (amount < 0) buf[k++] = L'-';
-    buf[k++] = L'$';
-    for (int i = 0; i < n; ++i) {
-        buf[k++] = digits[i];
-        if ((n - 1 - i) % 3 == 0 && i < n - 1) buf[k++] = L',';
-    }
-    buf[k] = 0;
-    wcscpy_s(out, cap, buf);
-}
+// DuMoney ("$50,000") is in time_skip.inc, included before this file: the time skip's price is written the same way.
 
 // ---------------------------------------------------------------- the rules (pure: tests/test_details_upgrades.py)
 static int *DuAge(unsigned char *v) { return (int *)(v + 0x2A34); }

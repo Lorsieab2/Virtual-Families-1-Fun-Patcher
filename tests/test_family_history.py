@@ -1144,6 +1144,20 @@ def test_a_record_for_a_given_slot(built):
     assert w.history(2) is None
 
 
+def test_a_record_for_another_slot_never_opens_a_file_under_this_family(built):
+    # review: another slot's full log rolled into a new file headed with the family being played
+    w = family(built)
+    path = w.root(2) + "\\Logs\\Family History\\Family History 1.txt"
+    w.fs.write(path, ("Family: Ortega (Save 2)\r\n" + (STAMP + "Note 1\r\n  x\r\n\r\n") * 2000).encode())
+    w.patcher_record_slot(2, "Time Skip", -1, "Years asked for: 9\n")
+    assert w.history(2, n=2).startswith("Family: Ortega (Save 2)\r\n" + STAMP + "Time Skip 1\r\n")
+    assert "Hopkins" not in w.history(2, n=2)
+    path3 = w.root(3) + "\\Logs\\Family History\\Family History 1.txt"   # a full file with no header: not written
+    w.fs.write(path3, ((STAMP + "Note 1\r\n  x\r\n\r\n") * 2000).encode())
+    w.patcher_record_slot(3, "Time Skip", -1, "Years asked for: 9\n")
+    assert w.history(3, n=2) is None
+
+
 def test_a_patcher_event_has_its_person_choices_effects_and_cost(built):
     w = family(built)
     w.random_event_ex(2, "A Day at the Fair", "A, then B", 1, "Bob is happier. (+10 happiness)\n(no effect)\n", 200)

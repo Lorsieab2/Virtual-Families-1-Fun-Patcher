@@ -121,7 +121,7 @@ NOT_SHOWN = {
 NOT_SHOWN_IN = {
     # the keys of a slot's settings file
     # the compiled file's first word and the placeholder the player types (custom_events.inc)
-    "custom_events.inc": {"VF1CE", "{name}", "%ls\\Written Custom Events.dat", "%ls.before delete.bak"},
+    "custom_events.inc": {"VF1CE", "{name}", "%ls\\Written Custom Events.dat", "%ls.before delete %d.bak"},
     # More Events' placeholders (the words that replace them are marked) and its companions' exports
     # and the mixers' slots, filled with marked lines ({name}: the person's name, put in by CeWithName)
     "more_events.inc": {"{family}", "VF1Logs_RandomEvent", "VF1Logs_RandomEventEx", "VF1Logs_IsParentOf",

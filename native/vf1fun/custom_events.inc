@@ -2070,16 +2070,26 @@ static void CeKeptDeleted(int index) {
     else if (gCeKept.index > index) --gCeKept.index;
 }
 
-// Written event `index` deleted: the file is first copied to "<file>.before delete.bak" (an older copy replaced),
-// then the event is taken out and the delete is logged. 0 when it was deleted, else why not (nothing changed).
+// Written event `index` deleted: the file is first copied to "<file>.before delete N.bak" (N the first number not
+// taken: a copy is never written over), then the event is taken out and the delete is logged. 0 when it was deleted,
+// else why not (nothing changed).
 static const wchar_t *CeDeleteNow(int index) {
     if (index < gCompiledEventCount || index >= gCustomEventCount || !gCustomEvents[index].written)
         return TR(L"The event could not be deleted, so nothing was changed.");
     wchar_t path[MAX_PATH], copy[MAX_PATH + 32];
+    const wchar_t *keptName = L"";
     if (CeWrittenPath(path, MAX_PATH, false) && GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) {
-        _snwprintf_s(copy, MAX_PATH + 32, _TRUNCATE, L"%ls.before delete.bak", path);   // a file's name: never translated
-        if (!CopyFileW(path, copy, FALSE))
+        bool kept = false;
+        for (int n = 1; n <= 9999 && !kept; ++n) {
+            _snwprintf_s(copy, MAX_PATH + 32, _TRUNCATE, L"%ls.before delete %d.bak", path, n);   // a file's name: never translated
+            if (GetFileAttributesW(copy) != INVALID_FILE_ATTRIBUTES) continue;
+            kept = CopyFileW(path, copy, TRUE) != 0;    // TRUE: never over a copy already there
+            if (!kept) break;
+        }
+        if (!kept)
             return TR(L"A copy of Written Events.dat could not be kept before the delete, so nothing was deleted.");
+        const wchar_t *slash = wcsrchr(copy, L'\\');
+        keptName = slash ? slash + 1 : copy;
     }
     wchar_t title[CE_MAX_TITLE * 2 + 1];
     wcsncpy_s(title, CE_MAX_TITLE * 2 + 1, gCustomEvents[index].title ? gCustomEvents[index].title : L"", _TRUNCATE);
@@ -2087,9 +2097,12 @@ static const wchar_t *CeDeleteNow(int index) {
         return gCeSaveWhy ? gCeSaveWhy : TR(L"The event could not be deleted, so nothing was changed.");
     CeKeptDeleted(index);
     if (LogOn() && LogsRecord) {
-        wchar_t lines[400];
-        swprintf(lines, 400, LOG_EN(L"Event: %ls\nKept: a copy of the file from before the delete, Written "
-                                    L"Events.dat.before delete.bak.\n"), title);
+        wchar_t lines[500];
+        if (keptName[0])
+            swprintf(lines, 500, LOG_EN(L"Event: %ls\nKept: a copy of the file from before the delete, %ls.\n"), title,
+                     keptName);
+        else
+            swprintf(lines, 500, LOG_EN(L"Event: %ls\n"), title);
         LogsRecord(LOG_EN(L"Custom Event deleted"), -1, lines);
     }
     return 0;
@@ -2239,10 +2252,39 @@ static void CeKeepBoxes(HWND dlg) {
     gCeKept.who = CeWhoPicked(dlg);
 }
 
-// The draft holds words or answers that are not saved anywhere.
+// Two drafts hold the same title, text and answers (every outcome's chance, next page, words and effects).
+static bool CeSameWords(const wchar_t *a, const wchar_t *b) { return !wcscmp(a ? a : L"", b ? b : L""); }
+static bool CeSameDraft(const CeDraft &a, const CeDraft &b) {
+    if (!CeSameWords(a.title, b.title) || !CeSameWords(a.text, b.text) || a.answerCount != b.answerCount) return false;
+    for (int c = 0; c < a.answerCount; ++c) {
+        const CeChoice &x = a.answers[c], &y = b.answers[c];
+        if (!CeSameWords(x.label, y.label) || x.outcomeCount != y.outcomeCount) return false;
+        for (int o = 0; o < x.outcomeCount; ++o) {
+            const CeOutcome &p = x.outcomes[o], &q = y.outcomes[o];
+            if (p.weight != q.weight || p.next != q.next || p.effectCount != q.effectCount ||
+                !CeSameWords(p.result, q.result))
+                return false;
+            for (int k = 0; k < p.effectCount; ++k) {
+                const CeEffect &e = p.effects[k], &f = q.effects[k];
+                if (e.code != f.code || e.a != f.a || e.b != f.b || e.target != f.target) return false;
+            }
+        }
+    }
+    return true;
+}
+
+// The draft holds words or answers that are not saved anywhere: a new draft with anything in it, or an event from
+// the library whose draft differs from the event as it is saved (its edits would be lost).
 static bool CeKeptUnsaved() {
-    return gCeKept.index < 0 && ((gCeKept.d.title && gCeKept.d.title[0]) || (gCeKept.d.text && gCeKept.d.text[0])
-                                 || gCeKept.d.answerCount > 0);
+    if (gCeKept.index < 0)
+        return (gCeKept.d.title && gCeKept.d.title[0]) || (gCeKept.d.text && gCeKept.d.text[0]) ||
+               gCeKept.d.answerCount > 0;
+    if (gCeKept.index >= gCustomEventCount) return true;
+    CeDraft saved;
+    if (!CeDraftFrom(saved, &gCustomEvents[gCeKept.index])) return true;   // can't tell: ask
+    bool same = CeSameDraft(gCeKept.d, saved);
+    CeDraftFree(saved);
+    return !same;
 }
 
 // Queue event: the draft checked as the patcher checks a Custom Events file, then saved among the events written in

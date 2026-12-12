@@ -180,8 +180,9 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
     before the window opens; a risky event asks "at your own risk" before the
     price question); **Cancel** keeps what was written for next time.
     **From the library...** lists every event, with **Play This Event**,
-    **Edit...**, **Delete** (it keeps a copy of the file first, as `Written
-    Events.dat.before delete.bak`) and a **Not offered:** note naming what was
+    **Edit...**, **Delete** (it keeps a numbered copy of the file first, as
+    `Written Events.dat.before delete 1.bak`, never written over) and a
+    **Not offered:** note naming what was
     not loaded and why. **Not in this game...** lists what a Virtual Villagers
     event can do that Virtual Families 1 cannot. Written events are saved in
     `Documents\LDW\<game>\Virtual Families 1 Patcher Data\Custom Events\Written
