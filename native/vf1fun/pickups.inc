@@ -33,15 +33,29 @@ static void InstallExactPickups() {
 // The owner (2026-12-07): "dropping one child on a mushroom or collectible makes all of them run over and collect it.
 // even if it disappears, all the children will run over and collect that item exactly once"; "the running over and
 // collecting it part is cosmetic but they already have it. incase they get interrupted it still counts when dropped".
-// When a child is dropped on a yard collectible (not a mess), at that instant every OTHER child at home gets the
-// item through the game's own Drop (0x413630 with that child and the kind: exactly what the end of a normal pickup
-// calls), one copy each: a first one goes into the collection, a later one is sold online, with the same trophies.
-// Then each of them walks over and bends where the item lay (the stock pickup's bend, without its carry), for show:
-// nothing they do afterwards gives another copy. The dropped child's own pickup is the stock one, unchanged.
+// The owner (2026-12-11, about Virtual Villagers 5, for every game): "the item itself should visually still be able to
+// be picked up by children as normal (stock game)"; and (2026-12-12) "No, never twice": nobody is paid twice for one
+// item.
+// When a child is dropped on a yard collectible (not a mess) and at least one other child can collect with them, at
+// that instant every such child -- the dropped one and every other -- gets the item through the game's own Drop
+// (0x413630 with that child and the kind: exactly what the end of a normal pickup calls), one copy each: a first one
+// goes into the collection, a later one is sold online, with the same trophies. Nothing is taken off the ground at the
+// drop: the dropped child's own pickup is the stock one (its bend, then its carry takes the item), and while the item
+// is there more children can be dropped on it as the game allows. Every other child with empty hands walks over and
+// bends where the item lay (the stock pickup's bend, without its carry), for show; a child already carrying something
+// is credited only and keeps its load. The item is remembered (its slot, kind, place and end time, +8: fixed while it
+// is up) with the children it credited, so nobody it credited is paid for it again: the dropped child's own delivery,
+// a later drop of a credited child on it and a later pickup of it by a credited child pay nothing. A credited child
+// dropped on it is "claimed": its load is paid whether or not the item is still there when it bends (another pickup
+// may have taken it first). A child that was not credited (away at the first drop, say) is the stock game's. The two
+// call sites of SetCarrying (0x486A10, the only caller of the listeners' Carry and Drop) come here for that:
+// 0x486A24 (Carry 0x4135C0, a load picked up) and 0x486A37 (Drop 0x413630, a load put down: at the collection or at
+// any interruption). A drop with nobody else to collect with is the stock game's, unchanged.
 // Who counts is the game's own rules: a child is under 14 (age < 0x118, the line the drag itself draws at 0x445D87);
 // a child takes part when the game would let the player drag them (0x445C2E: 0x48AFE0 present and not away from
 // home, 0x445C67 health above 0), and any family member dropped on an item collects it (0x413420 has no age test).
 typedef bool (__thiscall *NearbyCollectablesFn)(void *registry, void *villager);
+typedef bool (__thiscall *CollectCarryFn)(void *registry, void *villager, int kind);
 typedef void (__thiscall *CollectDropFn)(void *registry, void *villager, int kind);
 typedef void (__thiscall *PlanGoFn)(void *villager, int x, int y, int speed, int priority);
 typedef void (__thiscall *PlanIntFn)(void *villager, int value);
@@ -50,6 +64,7 @@ typedef void (__thiscall *PlanFn)(void *villager);
 typedef void (__thiscall *PlanStartFn)(void *villager, void *self);
 typedef char *(__cdecl *GameStrncpyFn)(char *dest, const char *src, size_t n);
 static const NearbyCollectablesFn ProcessNearbyCollectables = (NearbyCollectablesFn)0x413420;
+static const CollectCarryFn CollectCarry = (CollectCarryFn)0x4135C0;   // every listener's Carry for that kind
 static const CollectDropFn CollectDrop = (CollectDropFn)0x413630;   // every listener's Drop for that kind
 static const PlanGoFn PlanToGo = (PlanGoFn)0x48C910;                // (x, y) feet point, speed, priority
 static const PlanIntFn PlanStep0D = (PlanIntFn)0x48CB50;            // the stock pickup's step 0xD (1)
@@ -62,6 +77,29 @@ static const int kChildAge = 0x118;          // 14 years: under it a child (the 
 
 static unsigned char *YardSlot(int i) { return Collectables + 0x34C + i * 0x1C; }
 static int CollectionCount(int kind) { return *(int *)(Collectables + 0x5E0 + 4 * (kind - 0x4E)); }
+
+// An item a drop credited (one per yard slot) and the household slots it credited (bit i: slot i).
+struct CollectCredit {
+    bool used;
+    int kind, x, y, when;
+    unsigned who;
+};
+static CollectCredit gCollectCredit[2];
+static int gCollectClaim[VillagerSlots];   // the kind of a credited item this person was dropped on; -1 none
+static int gCollectPaid[VillagerSlots];    // the kind of this person's load that was credited already; -1 none
+
+static int PersonSlot(const void *v) {
+    for (int i = 0; i < VillagerSlots; ++i)
+        if (Villager(i) == v) return i;
+    return -1;
+}
+
+// Yard slot s still holds the item c credited: up, the same kind, end time and place.
+static bool CreditHeld(int s, const CollectCredit &c) {
+    const unsigned char *at = YardSlot(s);
+    return c.used && at[0] && *(const int *)(at + 4) == c.kind && *(const int *)(at + 8) == c.when &&
+           *(const int *)(at + 0xC) == c.x && *(const int *)(at + 0x10) == c.y;
+}
 
 // "Old Coins, common 1": the Game Mechanics page's name for a collectible (the game gives none of its own).
 static void CollectibleName(int kind, wchar_t *out, int cap) {
@@ -80,7 +118,7 @@ static bool CollectingChild(int i) {
 
 // The walk over and the pickup, for show: the stock pickup's own plan steps in its own order (0x479938-0x47999E),
 // with a walk to the item first and without its two carry steps (0x48CE70) or its walk to the collection: they
-// already have the item, so nothing they do afterwards can give another copy.
+// already have the item, so nothing they do afterwards can give another copy, and nothing is taken off the ground.
 static void ShowCollecting(unsigned char *v, int x, int y, int say) {
     ForgetPlans(v, v);
     *(int *)(v + 0x13590) = kCollectBehavior;
@@ -99,6 +137,25 @@ static int CollectSay(int kind, bool owned) {
     return r == 1 ? 0x445 : r == 2 ? 0x446 : 0x444;
 }
 
+// One copy for household slot i, through the game's own Drop, and its line in the record.
+static bool CreditOne(void *registry, int i, int kind, wchar_t *lines, size_t cap) {
+    unsigned char *v = Villager(i);
+    bool owned = CollectionCount(kind) > 0;
+    float before = CurrentMoney();
+    CollectDrop(registry, v, kind);
+    float paid = CurrentMoney() - before;
+    int sold = (int)(paid >= 0 ? paid + 0.5f : paid - 0.5f);
+    wchar_t line[VF1_NAME_BOX_BYTES + 80];
+    const wchar_t *name = NameW((const char *)(v + 0x2A44), 0x19);
+    if (!owned)
+        swprintf(line, sizeof line / sizeof line[0], LOG_EN(L"Collected by: %ls (new in the collection)\n"), name);
+    else
+        swprintf(line, sizeof line / sizeof line[0], LOG_EN(L"Collected by: %ls (a duplicate, sold online for $%d)\n"),
+                 name, sold);
+    wcscat_s(lines, cap, line);
+    return owned;
+}
+
 static bool __fastcall CollectTogether(void *registry, void *, unsigned char *dropped) {
     int claim[2], when[2];
     for (int i = 0; i < 2; ++i) {
@@ -106,7 +163,9 @@ static bool __fastcall CollectTogether(void *registry, void *, unsigned char *dr
         when[i] = *(int *)(YardSlot(i) + 0x18);
     }
     bool found = ProcessNearbyCollectables(registry, dropped);
-    if (!found || !dropped || *(int *)(dropped + 0x2A34) >= kChildAge) return found;
+    int d = PersonSlot(dropped);
+    if (!found || d < 0) return found;
+    gCollectClaim[d] = -1;                     // the game gave the dropped person a new job
     int id = *(int *)(dropped + 0x13538), item = -1;
     for (int i = 0; i < 2 && item < 0; ++i) {
         unsigned char *s = YardSlot(i);
@@ -116,42 +175,98 @@ static bool __fastcall CollectTogether(void *registry, void *, unsigned char *dr
             item = i;   // the item this drop just claimed
     }
     if (item < 0) return found;
+    CollectCredit &c = gCollectCredit[item];
+    if (CreditHeld(item, c)) {                 // an item a drop credited already: the stock pickup
+        if ((c.who >> d) & 1u) gCollectClaim[d] = c.kind;   // credited already: its load pays nothing
+        return found;
+    }
+    if (*(int *)(dropped + 0x2A34) >= kChildAge) return found;
+    int others = 0;
+    for (int i = 0; i < VillagerSlots; ++i)
+        if (i != d && CollectingChild(i)) ++others;
+    if (!others) return found;                 // nobody to collect with: the stock pickup alone
     unsigned char *s = YardSlot(item);
     int kind = *(int *)(s + 4), x = *(int *)(s + 0xC), y = *(int *)(s + 0x10);
+    c.used = true;
+    c.kind = kind;
+    c.when = *(int *)(s + 8);
+    c.x = x;
+    c.y = y;
+    c.who = 0;
     static wchar_t lines[VillagerSlots * (VF1_NAME_BOX_BYTES + 80) + 400];
+    const size_t cap = sizeof lines / sizeof lines[0];
     wchar_t itemName[64];
     CollectibleName(kind, itemName, 64);
-    swprintf(lines, sizeof lines / sizeof lines[0], LOG_EN(L"Item: %ls\n"), itemName);
-    // First every copy, at the drop (so an interrupted walk never loses one), then the walks over.
-    int given = 0, who[VillagerSlots];
+    swprintf(lines, cap, LOG_EN(L"Item: %ls\n"), itemName);
+    // Every copy at the drop (so an interrupted walk or pickup never loses one): the dropped child's first, then
+    // the others'; then the walks over.
+    CreditOne(registry, d, kind, lines, cap);
+    c.who |= 1u << d;
+    gCollectClaim[d] = kind;                   // its own pickup takes the item and pays nothing more
+    int runs = 0, who[VillagerSlots];
     bool owned[VillagerSlots];
     for (int i = 0; i < VillagerSlots; ++i) {
-        unsigned char *v = Villager(i);
-        if (v == dropped || !CollectingChild(i)) continue;
-        owned[given] = CollectionCount(kind) > 0;
-        float before = CurrentMoney();
-        CollectDrop(registry, v, kind);
-        float paid = CurrentMoney() - before;
-        int sold = (int)(paid >= 0 ? paid + 0.5f : paid - 0.5f);
-        wchar_t line[VF1_NAME_BOX_BYTES + 80];
-        const wchar_t *name = NameW((const char *)(v + 0x2A44), 0x19);
-        if (!owned[given])
-            swprintf(line, sizeof line / sizeof line[0], LOG_EN(L"Collected by: %ls (new in the collection)\n"), name);
-        else
-            swprintf(line, sizeof line / sizeof line[0], LOG_EN(L"Collected by: %ls (a duplicate, sold online for $%d)\n"),
-                     name, sold);
-        wcscat_s(lines, sizeof lines / sizeof lines[0], line);
-        who[given++] = i;
+        if (i == d || !CollectingChild(i)) continue;
+        bool had = CreditOne(registry, i, kind, lines, cap);
+        c.who |= 1u << i;
+        if (*(int *)(Villager(i) + 0x1358C) != -1) continue;   // carrying something: credited only, its load kept
+        owned[runs] = had;
+        who[runs++] = i;
     }
-    for (int k = 0; k < given; ++k)
+    for (int k = 0; k < runs; ++k)
         ShowCollecting(Villager(who[k]), x, y, CollectSay(kind, owned[k]));
-    if (given && LogsRecord && id >= 0 && id < VillagerSlots) {
-        wcscat_s(lines, sizeof lines / sizeof lines[0], LOG_EN(L"How: All Children Collect Together\n"));
+    if (LogsRecord && id >= 0 && id < VillagerSlots) {
+        wcscat_s(lines, cap, LOG_EN(L"How: All Children Collect Together\n"));
         LogsRecord(LOG_EN(L"Collected together"), id, lines);
     }
     return found;
 }
 
+// SetCarrying's Carry (a load picked up): a credited person's load is marked paid when they were dropped on the item
+// (claimed) or when this pickup takes a credited item off the ground; the pickup itself is the game's.
+static bool __fastcall CollectCarryHook(void *registry, void *, unsigned char *v, int kind) {
+    int i = PersonSlot(v);
+    if (i >= 0) {
+        gCollectPaid[i] = gCollectClaim[i] == kind ? kind : -1;
+        gCollectClaim[i] = -1;
+    }
+    bool held[2];
+    for (int s = 0; s < 2; ++s) held[s] = gCollectCredit[s].kind == kind && CreditHeld(s, gCollectCredit[s]);
+    bool result = CollectCarry(registry, v, kind);
+    for (int s = 0; s < 2; ++s) {
+        if (!held[s] || CreditHeld(s, gCollectCredit[s])) continue;
+        if (i >= 0 && ((gCollectCredit[s].who >> i) & 1u)) gCollectPaid[i] = kind;
+        gCollectCredit[s].used = false;        // gone: the next item there is a new one
+    }
+    return result;
+}
+
+// SetCarrying's Drop (a load put down, at the collection or at any interruption): a load marked paid gives nothing.
+static void __fastcall CollectDropHook(void *registry, void *, unsigned char *v, int kind) {
+    int i = PersonSlot(v);
+    if (i >= 0) {
+        bool paid = kind != -1 && gCollectPaid[i] == kind;
+        gCollectPaid[i] = -1;
+        if (paid) return;
+    }
+    CollectDrop(registry, v, kind);
+}
+
 static void InstallCollectTogether() {
-    RedirectCall(0x441466, 0x413420, (void *)&CollectTogether);
+    for (int i = 0; i < VillagerSlots; ++i) gCollectClaim[i] = gCollectPaid[i] = -1;
+    // all three, or none
+    unsigned char before[2][5];
+    for (int k = 0; k < 5; ++k) {
+        before[0][k] = ((const unsigned char *)0x486A24)[k];
+        before[1][k] = ((const unsigned char *)0x486A37)[k];
+    }
+    if (!RedirectCall(0x486A24, 0x4135C0, (void *)&CollectCarryHook)) return;
+    if (!RedirectCall(0x486A37, 0x413630, (void *)&CollectDropHook)) {
+        WriteCode(0x486A24, before[0], 5);
+        return;
+    }
+    if (!RedirectCall(0x441466, 0x413420, (void *)&CollectTogether)) {
+        WriteCode(0x486A24, before[0], 5);
+        WriteCode(0x486A37, before[1], 5);
+    }
 }
