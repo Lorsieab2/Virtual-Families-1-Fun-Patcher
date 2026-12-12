@@ -19,9 +19,11 @@ window: PrintWindow), to look at by eye.
 from __future__ import annotations
 
 import ctypes
+import gc
 import os
 import re
 import sys
+import threading
 import tkinter as tk
 from tkinter import ttk
 from pathlib import Path
@@ -332,6 +334,13 @@ def _close(tk_root, windows) -> None:
             w.destroy()
         except tk.TclError:
             pass
+    # The picture preview draws in a worker thread. If Python's garbage collector ran on that thread while the closed
+    # window's Tk objects were still waiting to be freed, Tcl would abort the whole run (exit code 3). Let any worker
+    # finish, then free them here, on the main thread.
+    for t in threading.enumerate():
+        if t is not threading.main_thread() and t.daemon and t.is_alive():
+            t.join(timeout=60)
+    gc.collect()
 
 
 @pytest.mark.parametrize("percent", sorted(SCALES))
