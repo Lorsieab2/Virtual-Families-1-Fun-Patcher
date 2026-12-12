@@ -890,25 +890,25 @@
       "section": "Tools",
       "title": "Picture Studio",
       "guide": [
-        "Draws your family, and every picture the game has, exactly as the game draws them, from the game folder's own pictures.",
-        "From my save: pick the save folder and family; click anyone to see them as they look now, in every view, always. Store and tray outfits too.",
-        "Make your own: gender, age, hair and face, outfit, pose, skin tone; in the house, the portrait, event picture or family tree. A choice a picture does not use is grayed out, with why.",
-        "Carrying: all 150 things a family member can hold; ones the game never shows come last, marked so.",
-        "Pictures: the game folder's own (patched if its settings are on), the stock game's, or the patcher's own.",
-        "Every picture: every sprite, frame, button state, dialog, meter at its levels, font, room and screen, by category. Find searches; (unused) says why the game never shows it.",
-        "Save PNG or Save all (a folder per category) at game size, 2x, 4x or your own size. Saves are only read.",
-        "My pictures: yours for any game picture, from a file, game-font text or another tab. Keep it, then put it in a modded game folder; the game's can go back."
+        "Draws your family, and every picture the game has, exactly as the game draws them, saved as PNGs with a clear background. The patcher stays usable while it is open.",
+        "Find game... picks the game folder. Its pictures are copied once into the Picture Studio Pictures folder beside the patcher and drawn from there; the game folder and saves are only read.",
+        "From my save: pick the save folder and family (Save 1, 2...); click anyone to see them as they look now, in every view. Store and tray outfits too.",
+        "Make your own: gender, age, hair and face, outfit, pose, carrying, skin tone; in the house, portrait, event picture or family tree. A choice a picture does not use is grayed out, with why.",
+        "Text: type anything in the game's fonts, in any color, left, centered or right; accents and any character from the list.",
+        "Everything: every sprite, frame, button state, dialog, meter, font, room and screen, with its number of pictures. Find searches; (unused) says why the game never shows it.",
+        "PNG pictures: game size, 2x, 4x or your own size, with or without a small clear margin. Save PNG, Save all of this, or Save all (a folder per category).",
+        "My pictures: yours for any game picture, from a file, the Text tab or another tab. Keep it, then put it in a modded game folder (it asks first); the game's can go back."
       ]
     },
     "game_text": {
       "section": "Tools",
       "title": "Game Text",
       "guide": [
-        "Type anything and see it drawn exactly as the game draws its text, in any of the game's fonts, in any color.",
+        "Opens Picture Studio on its Text tab: type anything and see it drawn exactly as the game draws its text, in any of the game's fonts, in any color.",
         "Pick accents and any other character from the list: search by name, like \"e acute\", or by code, like U+00E9.",
         "Each character says if the font has it, if the patcher made it in the font's style, or if Windows draws it. (patcher-made) letters show in the game too.",
         "Fonts marked unused are in the game folder but never shown by the game; their letter spacing was worked out from the picture.",
-        "Save PNG saves a clear picture at the game's size, 2x, 4x or your own size. Only the game folder is read."
+        "Save PNG saves a clear picture at Picture Studio's PNG size. Only the game folder is read."
       ]
     },
     "unicode_font": {
