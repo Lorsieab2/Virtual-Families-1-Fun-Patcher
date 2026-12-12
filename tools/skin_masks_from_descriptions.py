@@ -2011,6 +2011,51 @@ def forehead_sheet(game, sheet, shape):
     return out
 
 
+# BOTH EYES ALIKE (the owner, 2026-12-10: "fix this guy's eyes. the right one should be like the left. same for all
+# heads" / "i mean the right eye is not a neat circle like the left one. and the smeared eye too."): the reviewed list,
+# per head cell, of the light bridge pixels toned and the stock eye-white pixels untoned (skin_eyes_reviewed_2026_12_10.
+# json, beside this script; "row:column" in the cell).  tools/vf1_skin_masks.py applies it last, after the rules.
+EYES_FILE = Path(__file__).resolve().with_name("skin_eyes_reviewed_2026_12_10.json")
+
+
+def _eyes_reviewed(path=EYES_FILE):
+    """{(sheet, row, column): (tone, untone)}: each a list of (y, x) in the cell."""
+    out = {}
+    if not path.is_file():
+        return out
+    for key, v in json.loads(path.read_text(encoding="utf-8"))["cells"].items():
+        sheet, r, c = key.split()
+        out[(sheet, int(r), int(c))] = tuple([tuple(int(n) for n in yx.split(":")) for yx in v[k].split()]
+                                             for k in ("tone", "untone"))
+    return out
+
+
+EYES_REVIEWED = _eyes_reviewed()
+
+
+def eyes_listed(sheet, r, c, shape):
+    """The reviewed eye pixels of one head cell: (tone, untone) as boolean pictures of `shape` (the cell's)."""
+    planes = [np.zeros(shape[:2], bool), np.zeros(shape[:2], bool)]
+    for plane, pts in zip(planes, EYES_REVIEWED.get((sheet, r, c), ((), ()))):
+        for y, x in pts:
+            plane[y, x] = True
+    return tuple(planes)
+
+
+def eyes_sheet(sheet, shape):
+    """The reviewed eye pixels on a whole head sheet: (tone, untone), boolean, `shape` the sheet's (height, width)."""
+    tone, untone = np.zeros(shape[:2], bool), np.zeros(shape[:2], bool)
+    if sheet not in LAYOUT:
+        return tone, untone
+    for (s, r, c) in EYES_REVIEWED:
+        if s == sheet:
+            sl = cell(tone, sheet, r, c)
+            t, u = eyes_listed(sheet, r, c, tone[sl].shape)
+            tone[sl] |= t
+            untone[sl] |= u
+    return tone, untone
+
+
 def brows(art, skin):
     """BROWS (the Virtual Villagers patcher's brows pass, scripts/skin_gate_brows_2026_12_08.py; the owner's rule:
     brows are never skin): the skin pixels of one head cell that are brows.  The band: BROW_TOP to BROW_BOTTOM rows
