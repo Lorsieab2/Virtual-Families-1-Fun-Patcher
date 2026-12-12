@@ -150,8 +150,9 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
 [...] Collected together 1     (All Children Collect Together: one record per child dropped on a collectible)
   Name: Ann                      (the dropped child, who picks it up as the game always did; Age, Sex, Head
   Item: Old Coins, common 3       and Body follow. The item by the Game Mechanics page's name: Old Coins, Nuts
-  Collected by: Bob (new in the collection)              and Twigs, Picture Pieces or Bugs; common, uncommon
-  Collected by: Cid (a duplicate, sold online for $5)    or rare; 1-4)
+  Collected by: Ann (new in the collection)              and Twigs, Picture Pieces or Bugs; common, uncommon
+  Collected by: Bob (a duplicate, sold online for $5)    or rare; 1-4. Every child is credited at the drop, the
+  Collected by: Cid (a duplicate, sold online for $5)    dropped one first; nobody is paid for it again later)
   How: All Children Collect Together
   Generation: 1
 

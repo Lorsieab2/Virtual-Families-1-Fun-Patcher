@@ -14,12 +14,15 @@ interrupted it still counts when dropped". VF1 gets the second one too, duplicat
   away. Carry now looks only as far as the drop reached (0x384, the drop's own 30 pixels): the real Carry runs here
   on the stock and the patched bytes, with a same-kind twin 600 pixels away (stock: the twin goes; fixed: it stays);
   a single pickup removes its own item either way.
-* All Children Collect Together: the drop's call 0x441466 (ProcessNearbyCollectables 0x413420) goes through
-  CollectTogether. The game's own call site, ProcessNearbyCollectables, GetNearbyCollectable, the Drop dispatcher
-  (0x413630) and CCollectableItem::Drop (0x415050) run for real; only the plan steps, the clock, the feet and the
-  string table are seams (the plan engine is not loaded in the emulator). Each other child at home gets one copy
-  (a first one into the collection, a later one sold online), the dropped child's own pickup is the stock one, and
-  the Family History record lists who got it.
+* All Children Collect Together: the drop's call 0x441466 (ProcessNearbyCollectables 0x413420) and SetCarrying's two
+  calls (0x486A24 Carry 0x4135C0, 0x486A37 Drop 0x413630) go through the companion. The game's own call sites,
+  ProcessNearbyCollectables, GetNearbyCollectable, SetCarrying, the Carry and Drop dispatchers, CCollectableItem::Carry
+  (0x413EE0) and CCollectableItem::Drop (0x415050) run for real; only the plan steps, the clock, the feet, the decal
+  refresh and the string table are seams (the plan engine is not loaded in the emulator). The owner (2026-12-11):
+  "the item itself should visually still be able to be picked up by children as normal (stock game)"; (2026-12-12)
+  "No, never twice". Every child at home, the dropped one included, gets one copy at the drop (a first one into the
+  collection, a later one sold online); the item stays until the dropped child's own stock pickup takes it; a
+  credited child's later pickup or delivery of it pays nothing; and the Family History record lists who got it.
 """
 import os
 import re
@@ -81,7 +84,10 @@ def test_exact_pickups_is_part_of_fix_vanilla_game_bugs():
 def test_collect_together_is_its_own_setting_off_by_default():
     assert re.search(r'if \(SettingOn\(L"AllChildrenCollectTogether", false\)\)\s*// pickups.inc\n\s*'
                      r'InstallCollectTogether\(\);', CPP)
-    assert "RedirectCall(0x441466, 0x413420, (void *)&CollectTogether);" in INC
+    body = re.search(r"static void InstallCollectTogether\(\) \{.*?\n\}", INC, re.S).group(0)
+    assert "RedirectCall(0x441466, 0x413420, (void *)&CollectTogether)" in body
+    assert "RedirectCall(0x486A24, 0x4135C0, (void *)&CollectCarryHook)" in body
+    assert "RedirectCall(0x486A37, 0x413630, (void *)&CollectDropHook)" in body
     import json
     row = next(s for s in json.loads(MANIFEST.read_text(encoding="utf-8"))["settings"]
                if s["id"] == "AllChildrenCollectTogether")
@@ -131,6 +137,7 @@ def test_the_vanilla_sites(image):
     assert struct.unpack("<3I", image(0x4B449C, 12)) == (0x413EE0, 0x415050, 0x413F80)   # Carry, Drop, GetNearby
     assert _call_target(image, 0x48C699) == 0x486A10                    # ForgetPlans ends a carry: SetCarrying(-1)
     assert _call_target(image, 0x486A37) == 0x413630                    # ... which is the Drop that counts it
+    assert _call_target(image, 0x486A24) == 0x4135C0                    # SetCarrying(kind): the Carry dispatcher
     assert image(0x41510C, 8) == bytes.fromhex("8384bee005000001")      # Drop: the collection count + 1
     assert image(0x445D87, 10) == bytes.fromhex("81bf342a000018010000")  # the drag: a child is under 0x118
 
@@ -195,6 +202,7 @@ def emu(harness_dll):
     e.seam_live(0x4869C0, feet)
     e.seam_live(0x423660, lambda emu: (0x7000, 0))            # the game clock's owner
     e.seam_live(0x4036D0, lambda emu: (NOW, 0))               # ... and its seconds
+    e.seam_live(0x420BC0, lambda emu: (0, 0))                 # SetCarrying's decal refresh (on 0x502278)
 
     def record(name, pop, value=None):
         def fn(emu):
@@ -310,8 +318,14 @@ def test_fixed_a_pickup_at_the_drop_reach_still_takes_its_item(emu):
 
 
 # ---------------------------------------------------------------- all children collect together
+def set_carrying(e, who, kind):
+    """CVillager::SetCarrying (0x486A10): a load picked up (kind) or put down (-1), through the game's own call sites."""
+    e.call(0x486A10, args=(kind,), ecx=villager(who))
+
+
 def _family(e):
     yard_item(e, 0, 0x50, 700, 800)                                 # Old Coins, common 3
+    e.w32(COLLECTABLES + 0x34C + 8, 9000)                           # its end time
     present(e, 0, age=8 * 20, x=702, y=801, name="Ann")            # the dropped child
     present(e, 1, age=5 * 20, x=100, y=100, name="Bob")
     present(e, 2, age=2 * 20, x=1500, y=300, name="Cid")           # a two-year-old: the youngest the game has
@@ -319,6 +333,23 @@ def _family(e):
     present(e, 4, age=6 * 20, away=True, name="Away")              # at boarding school
     present(e, 5, age=6 * 20, health=0, name="Gone")
     present(e, 6, age=30 * 20, name="Mom")
+    for i in range(7):
+        e.w32(villager(i) + 0x1358C, 0xFFFFFFFF)                   # empty hands
+
+
+def _together(e):
+    e.call(e.dll_export("T_InstallTogether"))
+    e.call(e.dll_export("T_Capture"))
+    _family(e)
+
+
+def _money(e):
+    return struct.unpack("<f", e.read(MONEY, 4))[0]
+
+
+def _lapse(e, i=0):
+    """The claim lets go (CCollectableItem::Update, about a second later while the claimant carries nothing)."""
+    e.w32(COLLECTABLES + 0x34C + i * 0x1C + 0x14, 0xFFFFFFFF)
 
 
 def test_stock_only_the_dropped_child_collects(emu):
@@ -328,36 +359,47 @@ def test_stock_only_the_dropped_child_collects(emu):
     behaviors = [c for c in emu.calls if c[0] == "NewBehavior"]
     assert len(behaviors) == 1 and behaviors[0][1] == villager(0) and behaviors[0][2][0] == 0x132
     assert not any(c[0] == "PlanToGo" for c in emu.calls)
+    set_carrying(emu, 0, 0x50)
+    assert not slot_used(emu, 0)                                    # the carry takes it off the ground
+    set_carrying(emu, 0, -1)
+    assert count(emu, 0x50) == 1                                    # and the put-down counts it
 
 
-def test_every_other_child_gets_one_copy_at_the_drop(emu):
+def test_the_three_call_sites_go_through_the_companion(emu):
     emu.call(emu.dll_export("T_InstallTogether"))
-    emu.call(emu.dll_export("T_Capture"))
-    assert emu.read(0x441466, 1) == b"\xE8" and _target(emu, 0x441466) != 0x413420
-    _family(emu)
+    for site, stock in ((0x441466, 0x413420), (0x486A24, 0x4135C0), (0x486A37, 0x413630)):
+        assert emu.read(site, 1) == b"\xE8" and _target(emu, site) != stock
+    written = [a for a, _n in emu.protects]
+    emu.call(emu.dll_export("T_InstallTogether"))                  # a second Startup writes nothing again
+    assert [a for a, _n in emu.protects] == written
+
+
+def test_every_child_gets_one_copy_at_the_drop_and_the_item_stays(emu):
+    _together(emu)
     progress = lambda a: emu.r32(ACHIEVEMENTS + a * 12 + 4)
     trophies = [progress(a) for a in (0x52, 0x56, 0x57)]
     assert drop(emu, 0) == 1
-    # the dropped child: the stock pickup, unchanged (its own claim and "Found a new item", which carries it later)
+    # the item stays on the ground, claimed by Ann's stock pickup ("Found a new item", which carries it later)
     s0 = COLLECTABLES + 0x34C
-    assert emu.r32(s0 + 0x14) == 0 and emu.r32(s0 + 0x18) == NOW and slot_used(emu, 0)
+    assert slot_used(emu, 0) and emu.r32(s0 + 0x14) == 0 and emu.r32(s0 + 0x18) == NOW
     behaviors = [c for c in emu.calls if c[0] == "NewBehavior"]
     assert len(behaviors) == 1 and behaviors[0][1] == villager(0) and behaviors[0][2][0] == 0x132
-    # Bob and Cid each got one: the first into the collection, the second sold online ($5, a common one)
-    assert count(emu, 0x50) == 2
-    assert [c[2] for c in emu.calls if c[0] == "Money"] == [(5.0,)]
-    assert abs(struct.unpack("<f", emu.read(MONEY, 4))[0] - 105.0) < 1e-6
-    # ... and the trophies the game's own Drop counts: Numismatist +1 (new), Recycler and Super recycler +1 (sold)
-    assert [progress(a) - t for a, t in zip((0x52, 0x56, 0x57), trophies)] == [1, 1, 1]
-    # then each walks over and picks it up, for show (no carry step, so no second copy can come of it)
+    # Ann, Bob and Cid each got one at once: Ann's into the collection, Bob's and Cid's sold online ($5, common)
+    assert count(emu, 0x50) == 3
+    assert [c[2] for c in emu.calls if c[0] == "Money"] == [(5.0,), (5.0,)]
+    assert abs(_money(emu) - 110.0) < 1e-6
+    # ... and the trophies the game's own Drop counts: Numismatist +1 (new), Recycler and Super recycler +2 (sold)
+    assert [progress(a) - t for a, t in zip((0x52, 0x56, 0x57), trophies)] == [1, 2, 2]
+    # then Bob and Cid walk over and pick it up, for show (no carry step: nothing taken, no second copy)
     for who in (1, 2):
         mine = [c for c in emu.calls if c[1] == villager(who)]
         assert [c[0] for c in mine] == ["ForgetPlans", "PlanToGo", "Step0D", "Step1A", "Step1B", "StartNewBehavior"]
         assert mine[1][2] == (700, 800, 0xC8, 0)
         assert emu.r32(villager(who) + 0x13590) == 0x132
     says = [c[2][0] for c in emu.calls if c[0] == "Say"]
-    assert says == [0x444, 0x447]                                    # the stock captions: new common, then "old"
+    assert says == [0x447, 0x447]                                    # the stock caption for one already owned
     assert emu.cstr(villager(1) + 0x13594) == "Found something!"
+    assert slot_used(emu, 0)                                         # the runs took nothing
     for who in (3, 4, 5, 6):                                         # a teen, away, dead, an adult: nothing
         assert not any(c[1] == villager(who) for c in emu.calls)
     # one Family History record for the drop
@@ -366,46 +408,130 @@ def test_every_other_child_gets_one_copy_at_the_drop(emu):
     assert emu.call(emu.dll_export("T_Who")) == 0
     assert emu.wstr(emu.call(emu.dll_export("T_Lines"))) == (
         "Item: Old Coins, common 3\n"
-        "Collected by: Bob (new in the collection)\n"
+        "Collected by: Ann (new in the collection)\n"
+        "Collected by: Bob (a duplicate, sold online for $5)\n"
         "Collected by: Cid (a duplicate, sold online for $5)\n"
         "How: All Children Collect Together\n")
 
 
-def test_the_copies_count_even_if_nobody_ever_walks_over(emu):
-    # "incase they get interrupted it still counts": the copies are in the collection before any plan step runs
-    emu.call(emu.dll_export("T_InstallTogether"))
-    _family(emu)
+def test_the_dropped_childs_own_pickup_takes_it_and_pays_nothing_more(emu):
+    _together(emu)
+    drop(emu, 0)
+    money = _money(emu)
+    set_carrying(emu, 0, 0x50)                                      # Ann bends down: the game's own carry
+    assert not slot_used(emu, 0)
+    set_carrying(emu, 0, -1)                                        # and puts it in the collection
+    assert count(emu, 0x50) == 3 and abs(_money(emu) - money) < 1e-6
+    # her next load is the game's again
+    set_carrying(emu, 0, 0x50)
+    set_carrying(emu, 0, -1)
+    assert count(emu, 0x50) == 4
+
+
+def test_the_copies_count_even_if_nobody_ever_picks_it_up(emu):
+    # "incase they get interrupted it still counts": every copy is in before any plan step runs
+    _together(emu)
     emu.write(COUNTS + 4 * (0x50 - 0x4E), struct.pack("<I", 0))
     calls_before = len(emu.calls)
     drop(emu, 0)
     first_plan = next(i for i, c in enumerate(emu.calls) if c[0] == "PlanToGo")
-    assert first_plan > calls_before and count(emu, 0x50) == 2
+    assert first_plan > calls_before and count(emu, 0x50) == 3
+    assert slot_used(emu, 0)                                        # Ann was dragged away before she bent down
 
 
-def test_a_second_drop_on_the_claimed_item_gives_nothing_more(emu):
-    emu.call(emu.dll_export("T_InstallTogether"))
-    emu.call(emu.dll_export("T_Capture"))
-    _family(emu)
+def test_a_second_drop_while_it_is_claimed_finds_nothing(emu):
+    _together(emu)
     drop(emu, 0)
     emu.feet[villager(1)] = (700, 800)
     assert drop(emu, 1) == 0                       # still claimed by Ann: the game finds nothing to pick
-    assert count(emu, 0x50) == 2 and emu.call(emu.dll_export("T_Count")) == 1
+    assert count(emu, 0x50) == 3 and emu.call(emu.dll_export("T_Count")) == 1
+
+
+def test_a_credited_child_dropped_on_it_later_picks_it_but_is_never_paid_twice(emu):
+    _together(emu)
+    drop(emu, 0)
+    money, calls = _money(emu), len(emu.calls)
+    _lapse(emu)
+    emu.feet[villager(1)] = (700, 800)
+    assert drop(emu, 1) == 1                       # the game's own drop: Bob gets the stock pickup
+    later = emu.calls[calls:]
+    assert [(c[0], c[1]) for c in later if c[0] == "NewBehavior"] == [("NewBehavior", villager(1))]
+    assert not any(c[0] == "PlanToGo" for c in later) and emu.call(emu.dll_export("T_Count")) == 1
+    set_carrying(emu, 1, 0x50)                     # Bob takes it off the ground ...
+    assert not slot_used(emu, 0)
+    set_carrying(emu, 1, -1)                       # ... and his delivery pays nothing more
+    assert count(emu, 0x50) == 3 and abs(_money(emu) - money) < 1e-6
+
+
+def test_a_claimed_load_pays_nothing_even_when_another_pickup_took_the_item_first(emu):
+    # Ann bends down; meanwhile Bob (credited) is dropped on it; Ann's carry takes it, then Bob bends and finds it gone
+    emu.call(emu.dll_export("T_InstallExact"))
+    _together(emu)
+    drop(emu, 0)
+    money = _money(emu)
+    _lapse(emu)
+    emu.feet[villager(1)] = (700, 800)
+    drop(emu, 1)
+    set_carrying(emu, 0, 0x50)
+    set_carrying(emu, 1, 0x50)
+    assert not slot_used(emu, 0)
+    set_carrying(emu, 0, -1)
+    set_carrying(emu, 1, -1)
+    assert count(emu, 0x50) == 3 and abs(_money(emu) - money) < 1e-6
+
+
+def test_a_child_who_was_not_credited_is_the_stock_game(emu):
+    _together(emu)
+    drop(emu, 0)
+    money = _money(emu)
+    emu.write(villager(4) + 0x13578, b"\x00")      # Away is home now
+    emu.feet[villager(4)] = (700, 800)
+    _lapse(emu)
+    assert drop(emu, 4) == 1
+    assert emu.call(emu.dll_export("T_Count")) == 1
+    set_carrying(emu, 4, 0x50)
+    set_carrying(emu, 4, -1)
+    assert count(emu, 0x50) == 4 and abs(_money(emu) - money - 5.0) < 1e-6
+
+
+def test_the_next_item_credits_everyone_again(emu):
+    _together(emu)
+    drop(emu, 0)
+    set_carrying(emu, 0, 0x50)
+    set_carrying(emu, 0, -1)
+    yard_item(emu, 0, 0x50, 300, 300)              # a new one of the same kind, in the same slot
+    emu.w32(COLLECTABLES + 0x34C + 8, 9500)
+    emu.feet[villager(1)] = (300, 300)
+    assert drop(emu, 1) == 1
+    assert count(emu, 0x50) == 6 and emu.call(emu.dll_export("T_Count")) == 2
+    assert emu.wstr(emu.call(emu.dll_export("T_Lines"))).splitlines()[1:4] == [
+        "Collected by: Bob (a duplicate, sold online for $5)",
+        "Collected by: Ann (a duplicate, sold online for $5)",
+        "Collected by: Cid (a duplicate, sold online for $5)"]
+
+
+def test_a_child_carrying_something_is_credited_and_keeps_its_load(emu):
+    _together(emu)
+    emu.w32(villager(2) + 0x1358C, 0x88)           # Cid carries a weed to the trash
+    drop(emu, 0)
+    assert count(emu, 0x50) == 3
+    assert not any(c[1] == villager(2) for c in emu.calls)
+    assert emu.r32(villager(2) + 0x1358C) == 0x88
 
 
 def test_an_adult_dropped_on_it_collects_alone(emu):
-    emu.call(emu.dll_export("T_InstallTogether"))
-    emu.call(emu.dll_export("T_Capture"))
-    _family(emu)
+    _together(emu)
     emu.feet[villager(6)] = (700, 800)
     assert drop(emu, 6) == 1
     assert count(emu, 0x50) == 0 and emu.call(emu.dll_export("T_Count")) == 0
     assert not any(c[0] == "PlanToGo" for c in emu.calls)
+    set_carrying(emu, 6, 0x50)
+    set_carrying(emu, 6, -1)
+    assert count(emu, 0x50) == 1
 
 
 def test_a_mess_is_not_shared(emu):
-    emu.call(emu.dll_export("T_InstallTogether"))
-    emu.call(emu.dll_export("T_Capture"))
-    _family(emu)
+    _together(emu)
     emu.write(COLLECTABLES + 0x34C, b"\x00")       # no collectible out
     mess = COLLECTABLES + 4                         # slot 2: a weed at Ann's feet
     emu.write(mess, b"\x01")
@@ -417,14 +543,18 @@ def test_a_mess_is_not_shared(emu):
     assert emu.call(emu.dll_export("T_Count")) == 0 and not any(c[0] == "PlanToGo" for c in emu.calls)
 
 
-def test_an_only_child_writes_no_record(emu):
+def test_an_only_child_is_the_stock_game(emu):
     emu.call(emu.dll_export("T_InstallTogether"))
     emu.call(emu.dll_export("T_Capture"))
     yard_item(emu, 0, 0x7A, 700, 800)
     present(emu, 0, age=8 * 20, x=700, y=800)
     present(emu, 6, age=30 * 20)
+    emu.w32(villager(0) + 0x1358C, 0xFFFFFFFF)
     assert drop(emu, 0) == 1
     assert count(emu, 0x7A) == 0 and emu.call(emu.dll_export("T_Count")) == 0
+    set_carrying(emu, 0, 0x7A)
+    set_carrying(emu, 0, -1)
+    assert count(emu, 0x7A) == 1
 
 
 def _target(e, site):
