@@ -39,7 +39,9 @@ def code(path) -> str:
 
 def test_every_dll_is_listed():
     # native/common is the picture kit's shared native files (sharp_picture.h, ...), built into vf1sharp.dll, not a DLL
-    folders = {p.name for p in (ROOT / "native").iterdir() if p.is_dir() and p.name != "common"}
+    # native/vvfp_save_folder is the Virtual Villagers patcher's save folder companion, byte for byte (Custom Save
+    # Folder, data/save_folder_source.json): never edited here, so its one start-up notice stays as every patcher has it
+    folders = {p.name for p in (ROOT / "native").iterdir() if p.is_dir() and p.name not in ("common", "vvfp_save_folder")}
     assert folders == set(pt.DLLS), "a new DLL: list it in tools/vf1_patch_text.DLLS (does it show text?)"
 
 
