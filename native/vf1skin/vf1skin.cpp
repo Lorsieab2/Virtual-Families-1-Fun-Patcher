@@ -2503,9 +2503,58 @@ static bool __fastcall ConceptionWrapper(void *mother, void *, int one, const ch
 // ---- random new people: SpawnSpecificPeep's three-argument wrapper 0x48BC60 (skin_spawn.h), its entry hooked
 typedef int (__thiscall *SpawnPeepFn)(void *manager, int voice, int gender, int age);
 static SpawnPeepFn SpawnNext;              // the trampoline: the wrapper's first two instructions, then the rest of it
+static const unsigned SKIN_FN_GRAPHICS_GET = 0x44F7C0u, SKIN_FN_IMAGE_GRID = 0x44F5A0u;
+
+// Row `row` of sheet `sheet` in tone `tone`, made now and kept in Rows (RowFor), so the first draw of it only copies.
+// A picture the game has not loaded yet this session (the first Adoption certificate after the title screen) is
+// loaded now by the game's own GetImageGrid, exactly as the portrait's draw is about to load it (theGraphicsManager::
+// Get 0x44F7C0, then GetImageGrid(EImage) 0x44F5A0: the image table entry's grid, made once and kept).
+typedef void *(__cdecl *GraphicsGetFn)();
+typedef void *(__thiscall *ImageGridFn)(void *graphics, int image);
+static void RowNow(int sheet, int row, unsigned tone) {
+    int cellHeight = 0;
+    SdlSurface *live = LiveSurface(sheet, &cellHeight);
+    const unsigned entry = SKIN_IMAGE_ENTRIES[sheet];
+    if (!live && !*(void *const *)(entry + SKIN_IMAGE_ENTRY_GRID)) {
+        const int image = (int)((entry - SKIN_IMAGE_TABLE) / SKIN_IMAGE_ENTRY_SIZE);
+        // the two functions as the vanilla executable has them: Get's `push -1; push <handler>`, the grid's
+        // `mov ecx, [ecx]; jmp`
+        const unsigned char *get = (const unsigned char *)SKIN_FN_GRAPHICS_GET;
+        const unsigned char *grid = (const unsigned char *)SKIN_FN_IMAGE_GRID;
+        const bool stock = get[0] == 0x6A && get[1] == 0xFF && get[2] == 0x68 && grid[0] == 0x8B && grid[1] == 0x09
+                        && grid[2] == 0xE9;
+        void *graphics = stock && *(const int *)entry == image ? ((GraphicsGetFn)SKIN_FN_GRAPHICS_GET)() : 0;
+        if (graphics) ((ImageGridFn)SKIN_FN_IMAGE_GRID)(graphics, image);
+        live = LiveSurface(sheet, &cellHeight);
+    }
+    const SkinSheetInfo &info = SkinSheetInfos[sheet];
+    if (!live || live->w != info.width || live->h != info.height || cellHeight <= 0 || live->format->bytes != 4
+        || row < 0 || (row + 1) * cellHeight > live->h || ReadSheet(sheet).state != SHEET_READY)
+        return;
+    RowFor(sheet, live, cellHeight, row, tone);
+}
+
+// A random new person's portrait (0x486B60: the Adoption certificate's and the proposal's big head and big body,
+// rows head and body of bigheads00/10.png and highrez_bodies_final2.png) made the moment they are rolled, before the
+// scene can draw them: their very first frame is drawn in their tone and only copies a kept row.
+static void PortraitRowsNow(int slot) {
+    enum { BIG_HEADS = 10, BIG_BODIES = 12 };
+    const unsigned tone = Exists(slot) ? Drawn(SlotPerson(slot)) : 0;
+    if (!tone) return;
+    const unsigned char *v = Villager(slot);
+    RowNow(BIG_HEADS + (I32(v, SKIN_VILLAGER_AGE) >= 900 ? 1 : 0), I32(v, SKIN_VILLAGER_HEAD), tone);
+    RowNow(BIG_BODIES, I32(v, SKIN_VILLAGER_BODY), tone);
+}
+
+// The title screen's background family (CIntroPage2::Enter's call 0x44CAE6) is never shown in a portrait: nothing is
+// made ahead for them. (The hook is the wrapper's first instruction, a jmp: the return address is the caller's.)
+static const unsigned SKIN_INTRO_SPAWN_RETURN = 0x44CAE6u + 5u;
 static int __fastcall SpawnHook(void *manager, void *, int voice, int gender, int age) {
     const int slot = SpawnNext(manager, voice, gender, age);
-    if (VF1Skin_Status.installed) NewPerson(slot);
+    if (VF1Skin_Status.installed) {
+        NewPerson(slot);
+        if ((unsigned)_ReturnAddress() != SKIN_INTRO_SPAWN_RETURN) PortraitRowsNow(slot);
+    }
     return slot;
 }
 

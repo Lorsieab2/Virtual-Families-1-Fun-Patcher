@@ -112,6 +112,9 @@ class SkinWorld(ReviveWorld):
             super()._seams()
         finally:
             e.seam_live = plain
+        # theGraphicsManager::Get: this world draws nothing and has no pictures (tests/skin_emu.py's draws do), so the
+        # portrait rows a new person's hook makes ahead are not made here
+        e.seam_live(0x44F7C0, lambda emu: (0, 0))
 
     def startup(self):
         return s32(self.e.call(self.e.dll_export("VF1Skin_Startup"), ()))
