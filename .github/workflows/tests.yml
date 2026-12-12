@@ -20,7 +20,7 @@ jobs:
   pytest:
     # Windows, because the patcher and its game are Windows-only.
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 

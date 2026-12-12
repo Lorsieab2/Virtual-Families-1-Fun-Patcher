@@ -148,14 +148,24 @@ def build(workbench: Path, images: Path, soft: bool = False) -> dict[str, bytes]
     # where the workbench has them, and the rules never see them: the rules' eye-white test reads a light hairline
     # pixel beside dark hair as an eye white, the old-head rule keeps only the face's own colors, and a listed pixel
     # in the old-head rule's face colors would let it grow further than it did before the list
+    # so are the reviewed face light spots (2026-12-11, tools/skin_face_spots.py)
     import skin_masks_from_descriptions as D
-    listed = {stem: D.forehead_sheet("VF1", stem, alphas[stem].shape) & (alphas[stem] > 0) for stem in arts}
+    import skin_face_spots as FS
+    listed = {stem: (D.forehead_sheet("VF1", stem, alphas[stem].shape) | FS.sheet("VF1", stem, alphas[stem].shape))
+              & (alphas[stem] > 0) for stem in arts}
     painted = {stem: alphas[stem].copy() for stem in arts}
     for stem in arts:
         alphas[stem][listed[stem]] = 0
     alphas = R.apply_rules(arts, alphas)        # eye whites and old heads (tools/skin_mask_rules.py): only removes
     for stem in arts:
         alphas[stem] = np.where(listed[stem], painted[stem], alphas[stem]).astype(np.uint8)
+    # BOTH EYES ALIKE, last of all (the owner, 2026-12-10: "fix this guy's eyes. the right one should be like the left.
+    # same for all heads"): the reviewed list (skin_masks_from_descriptions.EYES_REVIEWED) tones each light bridge
+    # pixel between the whites and puts back each chipped stock eye-white pixel, on the masks as the rules leave them
+    for stem in arts:
+        tone, untone = D.eyes_sheet(stem, alphas[stem].shape)
+        alphas[stem][tone & (arts[stem][..., 3] > 0)] = 255
+        alphas[stem][untone] = 0
     for name, image, part, rows in SHEETS:
         sheet_bytes = (images / name).read_bytes()
         sw, sh = png_size(sheet_bytes)
