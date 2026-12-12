@@ -165,23 +165,29 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   event that lowers health or sets the food to 0 asks "Do this at your own
   risk?" first (Cancel is the default); health never goes below 1.
   - **Write an event in the game** (the Virtual Villagers patcher's Custom
-    Island Event window): Custom Events..., **Write a New Event...** opens a
-    window with the title (a character counter, at most 60), the text
-    (`{name}` is the event's family member), and up to 4 answers. Each answer
-    has its button words and 1 to 8 outcomes with their chances (1 to 1,000);
-    each outcome has its result words and up to 16 effects, the same effects,
-    ranges and refusals as a file's (0 is refused where it changes nothing).
-    With no answers, **What happens...** sets the OK button's outcome. Every
-    window has OK and Cancel; a value out of range is refused with a message
-    naming the range. With Content Filter F08 ticked the sickness effect is
-    refused (and an event that has one is not played). Events written in the
-    game are listed "(written in the game)" with **Edit...** and **Delete**, and
-    are saved in `Documents\LDW\<game>\Virtual Families 1 Patcher Data\Written
-    Custom Events.dat` (in the same format the patcher compiles), so patching
-    again keeps them. They have one page: pages that branch are written in the
-    folder. The window describes the picked event beside the list (its words,
-    answers, chances and effects, and whether it is risky); **Cancel** closes
-    it without playing or paying.
+    Island Event window): Custom Events... opens the **Custom Event** window on
+    the editor: the **Event title** (a character counter, at most 60), the
+    **Description** (`{name}` is the family member in the picture), up to 4
+    answers and **Family member in the picture** (Random, or anyone at home).
+    Each answer has its button words and 1 to 8 outcomes with their chances
+    (1 to 1,000); each outcome has its result words and up to 16 effects, the
+    same effects, ranges and refusals as a file's (0 is refused where it
+    changes nothing). An event's one answer may have no words: it is then its
+    single OK button (as in the Virtual Families 2 patcher). A value out of
+    range is refused with a message naming the range. With Content Filter F08
+    ticked the sickness effect is refused (and an event that has one is not
+    played). **Queue event** saves the event and buys it (the money is checked
+    before the window opens; a risky event asks "at your own risk" before the
+    price question); **Cancel** keeps what was written for next time.
+    **From the library...** lists every event, with **Play This Event**,
+    **Edit...**, **Delete** (it keeps a copy of the file first, as `Written
+    Events.dat.before delete.bak`) and a **Not offered:** note naming what was
+    not loaded and why. **Not in this game...** lists what a Virtual Villagers
+    event can do that Virtual Families 1 cannot. Written events are saved in
+    `Documents\LDW\<game>\Virtual Families 1 Patcher Data\Custom Events\Written
+    Events.dat` (in the same format the patcher compiles; the old `Written
+    Custom Events.dat` is copied there once and kept), so patching again keeps
+    them. They have one page: pages that branch are written in the folder.
 - **More Events** (patch More Events, off by default; Owner's Defaults and
   Select All tick it): the owner's 68 new Random Events (29 Email Events, 39
   Popup Events; `patcher/vf1_more_events.py`, the approved drafts word for

@@ -272,11 +272,42 @@ def test_the_upgrades_menu_plays_a_picked_event_after_the_store_closes():
         "PlayCustomEvent(scene, picked);")
     assert 'EnableWindow(GetDlgItem(dlg, ID_UP_CUSTOM), SettingOn(L"CustomEvents", true));' in CPP
     assert "static int CustomEventCost() { return PickAnEventCost(); }" in INC      # free cheats, Prices slider
-    assert "MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING" in INC         # at your own risk, Cancel by default
+    # at your own risk (VV's caption and advice line), Cancel by default, on top
+    risk = INC.split("static bool CeRiskOk(HWND owner) {", 1)[1].split("\n}\n", 1)[0]
+    assert "MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST) == IDOK" in risk
+    assert 'TR(L"Custom Event: do at your own risk")' in risk
+    assert 'L"%ls\\r\\n\\r\\n%ls"' in risk and "Continue at your own risk!" in risk
     # the event itself is the game's own popup (ingame_popup.inc), whose text scrolls; never a window of the DLL's
     assert "IgRun(scene, gCeTitle, &gCeFirst, person, false, CeAnswer)" in INC
     assert handler.count("LeaveFullscreen") == 1                          # the Upgrades menu's own windows only
-    assert "DialogBoxIndirectParamW" not in INC.split("// ---- the list on")[0]
+    assert "DialogBoxIndirectParamW" not in INC.split("// ---- the Custom Event window on")[0]
+
+
+def test_the_delivered_record_names_each_answer_by_its_words():
+    """The area 1 spec: "Choice: <button words>", two answers "<words>, then <words>", never a letter."""
+    log = INC.split("static void CeLogChoice(const wchar_t *words, int person) {", 1)[1].split("\n}\n", 1)[0]
+    assert 'LOG_EN(L", then ")' in log and "CeWithName(words, person)" in log
+    assert "'A'" not in log and "L'A'" not in log
+    assert "CeLogChoice(c.label, gCePlay.person);" in INC
+    more = (ROOT / "native" / "vf1fun" / "more_events.inc").read_text(encoding="utf-8")
+    assert "CeLogChoice(e.page->choices[pick].label, gMePlay.person);" in more
+    assert 'CeLogChoice(choice == 0 ? LOG_EN(L"Go on the Trip") : LOG_EN(L"Maybe Next Year"), person);' in more
+
+
+def test_buying_follows_the_area_1_order():
+    """Money before the window opens; then refusals, the risky question, the price question (the area 1 spec)."""
+    show = INC.split("static bool ShowCustomEvents(HWND owner) {", 1)[1].split("\n}\n", 1)[0]
+    assert show.index("CurrentMoney() < price") < show.index("NotEnoughMoney(owner, price)") \
+        < show.index("CeWriterTemplate()") < show.index("CeBuy(")
+    buy = INC.split("static bool CeBuy(HWND owner, int index, int who) {", 1)[1].split("\n}\n", 1)[0]
+    assert buy.index("CeKeptOut(ev)") < buy.index("CeRiskOk(owner)") < buy.index("AskOkCancel(owner, s, ")
+    assert 'TR(L"Do you want to buy Custom Event for $%d?")' in buy
+    assert 'L"%ls\\r\\n\\r\\n%ls", ask, TR(L"Press OK to confirm, or Cancel."));' in buy
+    assert 'TR(L"Custom Event"))' in buy
+    assert "if (index == gCeKept.index) CeKeptReset();" in buy             # a queued draft starts fresh next time
+    delete = INC.split("static bool CeDeleteWritten(HWND dlg, int index) {", 1)[1].split("\n}\n", 1)[0]
+    assert 'TR(L"Delete \\"%.80ls\\"? It is gone for good: this cannot be undone.")' in delete
+    assert delete.index("ConfirmRisky(dlg, s)") < delete.index("CeDeleteNow(index)")   # Yes / No, No by default
 
 
 # ===================================================================== the DLL reads what the patcher wrote
@@ -590,9 +621,18 @@ def test_a_written_file_that_cannot_be_opened_is_never_saved_over(written_exe, t
     assert (folder / "Written Custom Events.dat").is_dir()
 
 
-def test_the_custom_events_window_tells_why_an_event_was_not_loaded():
+def test_the_library_tells_why_an_event_was_not_loaded_in_its_not_offered_note():
+    """VV's library (dialog 312): a read-only "Not offered:" note in place of the one-time box (the area 1 spec)."""
     proc = INC.split("static INT_PTR CALLBACK CustomEventsProc(", 1)[1].split("\n}\n", 1)[0]
-    assert "if (gCeLoadWhy[0] && !gCeLoadTold) {" in proc and "Message(dlg, gCeLoadWhy);" in proc
+    assert "CeNotOfferedNote()" in proc and "SetDlgItemTextW(dlg, ID_CE_NOTE," in proc
+    assert "gCeLoadWhy" not in proc and "Message(" not in proc.split("case WM_COMMAND", 1)[0]
+    note = INC.split("static wchar_t *CeNotOfferedNote() {", 1)[1].split("\n}\n", 1)[0]
+    assert 'TR(L"Not offered:")' in note and "gCeNotOffered" in note
+    template = INC.split("static Template &CustomEventsTemplate() {", 1)[1].split("\n}\n", 1)[0]
+    note_item = next(item for item in template.split(";") if "ID_CE_NOTE" in item)
+    assert "ES_READONLY" in note_item and "WS_VSCROLL" in note_item
+    for setter in ("CeLoadRefused", "CeLoadTooMany", "CeLoadCutOff", "CeLoadUnread"):
+        assert "CeNotOffered(" in INC.split(f"static void {setter}(", 1)[1].split("\n}\n", 1)[0], setter
     assert "static_assert(kCeFileMaxMoney == CE_MAX_MONEY && kCeFileMaxFood == CE_MAX_FOOD" in INC
 
 

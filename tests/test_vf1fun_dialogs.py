@@ -43,8 +43,8 @@ static const Page kPages[] = {
     { "Services", ServicesTemplate }, { "Patcher Achievements", AchievementsTemplate },
     { "Revive a Family Member", ReviveTemplate }, { "Pick an Event", PickEventTemplate },
     { "Story / Cheat Upgrades", StoryTemplate }, { "Owned Upgrades", OwnedUpgradesTemplate },
-    { "Custom Events", CustomEventsTemplate }, { "Write an Event", CeWriterTemplate }, { "Answer", CeAnswerTemplate },
-    { "Outcome", CeOutcomeTemplate }, { "Choose Time Skip Amount", TimeSkipTemplate },
+    { "Custom Events: the library", CustomEventsTemplate }, { "Custom Event", CeWriterTemplate },
+    { "Answer", CeAnswerTemplate }, { "Not in this game", CeNotHereTemplate }, { "Outcome", CeOutcomeTemplate }, { "Choose Time Skip Amount", TimeSkipTemplate },
     { "Villager Upgrades", DuTemplate }, { "Change Appearance", DuPickTemplate },
 };
 
@@ -128,7 +128,9 @@ static int Layout() {
             CHECK(!wcscmp(text, L"Cancel"), "%s: IDCANCEL is not the Cancel button", p.name);
             text[0] = 0;
             if (ok) GetWindowTextW(GetDlgItem(dlg, IDOK), text, 32);
-            CHECK(!ok || !wcscmp(text, L"OK"), "%s: beside Cancel, IDOK is not the OK button", p.name);
+            // VV's Custom Island Event window (dialog 302): its OK button is "Queue event"
+            const wchar_t *okWords = !strcmp(p.name, "Custom Event") ? L"Queue event" : L"OK";
+            CHECK(!ok || !wcscmp(text, okWords), "%s: beside Cancel, IDOK is not the OK button", p.name);
         } else {
             GetWindowTextW(GetDlgItem(dlg, IDOK), text, 32);
             CHECK(!wcscmp(text, L"Close"), "%s: IDOK is not the Close button", p.name);
@@ -327,8 +329,7 @@ static int Story() {
     // every Story button goes to an Upgrades menu page button, or is handled on the page (Revive)
     for (const auto &link : kStoryLinks)
         CHECK(link.menu == 0 ? link.id == ID_ST_REVIVE
-                             : link.menu >= ID_UP_CHEATS && link.menu != ID_UP_COUNTERS
-                                   && (link.menu < ID_UP_STORY || link.menu == ID_UP_CUSTOM),
+                             : link.menu >= ID_UP_CHEATS && link.menu < ID_UP_STORY && link.menu != ID_UP_COUNTERS,
               "Story button %d goes nowhere", link.id);
     printf("story: %d cases\n", (int)(sizeof kCases / sizeof kCases[0]));
     return gFail ? 1 : 0;
@@ -466,9 +467,11 @@ static bool SameFile(const wchar_t *a, const wchar_t *b) {
     if (g) fclose(g);
     return same;
 }
-// the real Write an Event window, driven from a timer inside its own modal loop: the boxes filled, then a button
+// the real Custom Event window, driven from a timer inside its own modal loop: the boxes filled, a family member
+// picked in "Family member in the picture:" (its row; -1: left as it is), then a button
 static const wchar_t *gPokeTitle, *gPokeText;
-static int gPokeButton;
+static int gPokeButton, gPokeWhoRow = -1, gWhoRows;
+static wchar_t gWhoRow1[64];
 static BOOL CALLBACK FindDialog(HWND w, LPARAM p) {
     wchar_t cls[16]; GetClassNameW(w, cls, 16);
     if (!wcscmp(cls, L"#32770")) { *(HWND *)p = w; return FALSE; }
@@ -482,19 +485,33 @@ static void CALLBACK Poke(HWND, UINT, UINT_PTR id, DWORD) {
     SetWindowPos(dlg, 0, -20000, -20000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     if (gPokeTitle) SetDlgItemTextW(dlg, ID_WE_TITLE, gPokeTitle);
     if (gPokeText) SetDlgItemTextW(dlg, ID_WE_TEXT, gPokeText);
+    gWhoRows = (int)SendDlgItemMessageW(dlg, ID_WE_WHO, CB_GETCOUNT, 0, 0);
+    gWhoRow1[0] = 0;
+    if (gWhoRows > 1) SendDlgItemMessageW(dlg, ID_WE_WHO, CB_GETLBTEXT, 1, (LPARAM)gWhoRow1);
+    if (gPokeWhoRow >= 0) SendDlgItemMessageW(dlg, ID_WE_WHO, CB_SETCURSEL, gPokeWhoRow, 0);
     SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(gPokeButton, BN_CLICKED), (LPARAM)GetDlgItem(dlg, gPokeButton));
 }
+// The window opened on written event `index` (as Edit... in the library makes it; -1: the kept draft as it is).
+// The event Queue event saved (its place in gCustomEvents), or -1 (Cancel).
 static int DriveWriter(int index, const wchar_t *title, const wchar_t *text, int button) {
+    CeKeptReady();
+    if (index >= 0) {
+        CeDraft fresh;
+        CeDraftFrom(fresh, &gCustomEvents[index]);
+        CeDraftFree(gCeKept.d);
+        gCeKept.d = fresh;
+        gCeKept.index = index;
+    }
     gPokeTitle = title; gPokeText = text; gPokeButton = button;
     SetTimer(0, 0, 50, Poke);
-    return CeWriteDialog(0, index);
+    return (int)DialogBoxIndirectParamW(Module, CeWriterTemplate().Get(), 0, CeWriterProc, 0) - 1;
 }
 
 static int Writer(const char *folder) {
     wchar_t dir[MAX_PATH], written[MAX_PATH], kept[MAX_PATH];
     MultiByteToWideChar(CP_ACP, 0, folder, -1, dir, MAX_PATH);
     swprintf(SettingsPath, MAX_PATH, L"%ls\\settings.ini", dir);   // Custom Events.dat beside it: the compiled one
-    swprintf(written, MAX_PATH, L"%ls\\Written Custom Events.dat", dir);
+    swprintf(written, MAX_PATH, L"%ls\\Written Events.dat", dir);
     swprintf(kept, MAX_PATH, L"%ls\\after three.dat", dir);
     wcscpy_s(gCeWrittenFile, MAX_PATH, written);                    // never the player's Documents
     const wchar_t *why;
@@ -550,7 +567,7 @@ static int Writer(const char *folder) {
     CHECK(CeRollOutcome(zeros) == 0, "weights adding up to 0 roll %d", CeRollOutcome(zeros));
     // the whole event's checks
     CeDraft d;
-    CHECK(CeDraftFrom(d, 0) && d.answerCount == 0 && d.ok.outcomeCount == 1, "a new draft");
+    CHECK(CeDraftFrom(d, 0) && d.answerCount == 0 && d.title && !d.title[0], "a new draft");
     wchar_t title61[62], title60[61], emoji[121], text[20002];
     for (int i = 0; i < 61; ++i) title61[i] = L'a' + i % 26;
     title61[61] = 0;
@@ -571,9 +588,24 @@ static int Writer(const char *folder) {
     CHECK(CeLetters(text) == 19999, "a CR LF counts %d", CeLetters(text));
     CeChoice &a = d.answers[d.answerCount++];
     CeChoiceNew(a);
-    CHECK(CeDraftProblem(L"T", L"words", d, 0) != 0, "an answer with no words");
-    SetText(a.label, title61);
+    CHECK(CeDraftProblem(L"T", L"words", d, 0) != 0, "an answer with no outcome");
     NewOutcome(a, 1, L"");
+    // the Virtual Families 2 patcher's chain: an event's one answer may have no words (its single OK button)
+    CHECK(CeDraftProblem(L"T", L"words", d, 0) == 0, "the one answer with no words is refused");
+    CeChoice &a2 = d.answers[d.answerCount++];
+    CeChoiceNew(a2);
+    NewOutcome(a2, 1, L"");
+    SetText(a2.label, L"Stay");
+    CHECK(CeDraftProblem(L"T", L"words", d, 0) != 0, "two answers, one with no words");
+    CHECK(CeOtherIsOk(d, 1) && !CeOtherIsOk(d, 0), "the other answer is the single OK button");
+    CHECK(CeAnswerProblem(L"", 1, true, false) == 0 && CeAnswerProblem(L"", 1, false, false) != 0 &&
+          CeAnswerProblem(L"Go", 1, false, true) != 0 && CeAnswerProblem(L"Go", 1, false, false) == 0 &&
+          CeAnswerProblem(L"Go", 0, true, false) != 0 && CeAnswerProblem(title61, 1, true, false) != 0,
+          "the Answer window's checks");
+    CeChoiceFree(a2);
+    memset(&a2, 0, sizeof a2);
+    --d.answerCount;
+    SetText(a.label, title61);
     CHECK(CeDraftProblem(L"T", L"words", d, 0) != 0, "61 letters of button words");
     SetText(a.label, L"Go");
     CHECK(CeDraftProblem(L"T", L"words", d, 0) == 0, "a fine answer");
@@ -615,11 +647,13 @@ static int Writer(const char *folder) {
     for (const CeEffect &e : rightFx) r.effects[r.effectCount++] = e;
     const wchar_t *words1 = L"Hello {name}.\r\n\r\nA second paragraph with a \\ backslash and Zoë 日本語.";
     CHECK(CeDraftProblem(L"Written in the game", words1, w1, 0) == 0, "event 1 is refused");
-    // 2: no answers, the OK button's outcome
+    // 2: one answer with no words (the single OK button) and its outcome
     CeDraft w2;
     CeDraftFrom(w2, 0);
-    SetText(w2.ok.outcomes[0].result, L"It was quiet.");
-    w2.ok.outcomes[0].effects[w2.ok.outcomes[0].effectCount++] = Fx(CE_MONEY, L"+100", L"", 0, 0);
+    CeChoice &okButton = w2.answers[w2.answerCount++];
+    CeChoiceNew(okButton);
+    CeOutcome &quiet = NewOutcome(okButton, 1, L"It was quiet.");
+    quiet.effects[quiet.effectCount++] = Fx(CE_MONEY, L"+100", L"", 0, 0);
     // 3: words only
     CeDraft w3;
     CeDraftFrom(w3, 0);
@@ -638,16 +672,59 @@ static int Writer(const char *folder) {
     CHECK(wcsstr(CeBufText(b), L"Chance 3 in 4:") && wcsstr(CeBufText(b), L"Risky:") &&
           wcsstr(CeBufText(b), L"Answer 2: Go right") && wcsstr(CeBufText(b), L"Food (set to): 0"), "the description");
     free(b.s);
-    // Cancel in the real window: nothing changed, in memory or in the file
+    // "Family member in the picture:": Random, then each family member at home by name (the game's villager slots,
+    // here at the game's own address: two at home, one away, the rest empty)
+    // (made by main before this process ran a line: by then the heaps are where the game keeps them)
+    MEMORY_BASIC_INFORMATION mbi = {};
+    VirtualQuery(Villager(VillagerSlots - 1), &mbi, sizeof mbi);
+    CHECK(mbi.State == MEM_COMMIT && mbi.Protect == PAGE_READWRITE, "the game's villager slots are not there");
+    if (mbi.State != MEM_COMMIT) return 1;
+    for (int i : { 3, 7, 9 }) {
+        Villager(i)[0x13574] = 1;
+        *(int *)(Villager(i) + 0x2AE0) = 20;
+    }
+    strcpy_s((char *)(Villager(3) + 0x2A44), 0x19, "Ann");
+    strcpy_s((char *)(Villager(7) + 0x2A44), 0x19, "Bob");
+    Villager(9)[0x13578] = 1;                                       // away from home: not offered
+    // Cancel in the real window: nothing changed, in memory or in the file; the draft and the person picked are kept
+    gPokeWhoRow = 2;
     CHECK(DriveWriter(1, L"Changed and cancelled", L"Other words.", IDCANCEL) == -1, "Cancel saved something");
+    gPokeWhoRow = -1;
+    CHECK(gWhoRows == 3 && !wcscmp(gWhoRow1, L"Ann"), "the Who list: %d rows, '%ls'", gWhoRows, gWhoRow1);
     CHECK(gCustomEventCount == 4 && !wcscmp(gCustomEvents[1].title, L"Written in the game"), "Cancel changed the list");
     CHECK(SameFile(written, kept), "Cancel changed the file");
-    // OK in the real window: a new event saved; then deleted, and the file is as it was
+    CHECK(!wcscmp(gCeKept.d.title, L"Changed and cancelled") && !wcscmp(gCeKept.d.text, L"Other words.") &&
+          gCeKept.who == 7 && gCeKept.index == 1, "Cancel did not keep the draft");
+    CeKeptReset();
+    // Queue event in the real window: a new event saved; then deleted (a copy of the file kept first), and the file
+    // is as it was
     int made = DriveWriter(-1, L"Made in the window", L"Window words.", IDOK);
     CHECK(made == 4 && gCustomEventCount == 5 && !wcscmp(gCustomEvents[4].title, L"Made in the window"), "OK: %d", made);
+    CHECK(gCeKept.index == 4, "the draft is not the saved event");
     CHECK(!SameFile(written, kept), "OK saved nothing");
-    CHECK(CeCommitWritten(3, 0) && gCustomEventCount == 4, "deleting");
+    wchar_t before[MAX_PATH], bak[MAX_PATH + 32];
+    swprintf(before, MAX_PATH, L"%ls\\before the delete.dat", dir);
+    swprintf(bak, MAX_PATH + 32, L"%ls.before delete.bak", written);
+    CopyFileW(written, before, FALSE);
+    CHECK(CeDeleteNow(0) != 0 && gCustomEventCount == 5, "a compiled event was deleted");
+    CHECK(CeDeleteNow(4) == 0 && gCustomEventCount == 4, "deleting");
+    CHECK(gCeKept.index == -1, "the draft still points at the deleted event");
     CHECK(SameFile(written, kept), "the file after the delete");
+    CHECK(SameFile(bak, before), "the copy kept before the delete");
+    CeKeptReset();
+    // the old file's one-time copy to Custom Events\Written Events.dat, the old file kept
+    wchar_t data[MAX_PATH], old[MAX_PATH], now[MAX_PATH];
+    swprintf(data, MAX_PATH, L"%ls\\Patcher Data", dir);
+    CreateDirectoryW(data, 0);
+    swprintf(old, MAX_PATH, L"%ls\\Written Custom Events.dat", data);
+    swprintf(now, MAX_PATH, L"%ls\\Custom Events\\Written Events.dat", data);
+    CopyFileW(kept, old, FALSE);
+    wcscpy_s(gCeDataFolder, MAX_PATH, data);
+    gCeWrittenFile[0] = 0;
+    CHECK(CeMoveWritten() && SameFile(old, now) && SameFile(old, kept), "the old file was not copied");
+    CHECK(!CeMoveWritten(), "copied again over the new file");
+    gCeDataFolder[0] = 0;
+    wcscpy_s(gCeWrittenFile, MAX_PATH, written);
     // read back by the DLL's own reader, from both files
     gCustomEventsLoaded = false;
     gCustomEventCount = gCompiledEventCount = 0;
@@ -935,13 +1012,10 @@ static void RuntimeTexts() {
              L"now. Price: $2000000. If it can't happen now, nothing happens and your money is given back.",
              TR(L"An Email Event arrives on the computer: drop a family member on it to read it."));
     RuntimeFit("Pick an Event", PickEventTemplate, ID_PE_NOTE, s);
-    RuntimeFit("Custom Events", CustomEventsTemplate, ID_CE_NOTE,
-               L"Your own events: from the patcher's Custom Events folder, and the ones written here in the game. The "
-               L"picked one pops up as soon as the Upgrades menu is closed. Price: $2000000. An event written here "
-               L"has one page (pages that branch are written in the Custom Events folder).");
-    RuntimeFit("Custom Events", CustomEventsTemplate, ID_CE_NOTE,
-               TR(L"No custom events yet. Click Write a New Event... to write one here, or write them in the patcher's "
-                  L"Custom Events folder (see the example file there), then click Enable/Disable Patches."));
+    swprintf(s, 1000, L"%ls\r\n%ls\r\n%ls", TR(L"Not offered:"), L"Custom Events.dat: It has more than 200 events, so only "
+             L"the first 200 were loaded.", L"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW: it can make "
+             L"someone sick, which your Content Filters keep out (F08).");
+    RuntimeFit("Custom Events: the library", CustomEventsTemplate, ID_CE_NOTE, s);
     for (int code = CE_MONEY; code <= CE_CLEAN_YARD; ++code)
         RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(code));
     gContentFilters |= kCeSickFilter;
@@ -949,7 +1023,6 @@ static void RuntimeTexts() {
     gContentFilters &= ~kCeSickFilter;
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_WEIGHT_NOTE, TR(L"The OK button has this one outcome."));
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_WEIGHT_NOTE, TR(L"How likely it is, against the answer's other outcomes."));
-    RuntimeFit("Write an Event", CeWriterTemplate, ID_WE_HAPPENS_NOTE, TR(L"Each answer has its own outcomes."));
     RuntimeFit("Choose Time Skip Amount", TimeSkipTemplate, ID_TS_NOTE,
                L"The family moves forward one Time Warp at a time (up to 3 years each), and the game runs normally "
                L"after each: birthdays, babies, leaving home and old age all happen as after a Time Warp. It costs "
@@ -1063,11 +1136,35 @@ static int Shots(const char *folder) {
     return 0;
 }
 
+// "writer": this program again ("writer-run"), started suspended, with the game's villager slots made at their address
+// before it runs (once it runs, its heaps may sit there); its exit code is this one's, its output goes to the same place.
+static int WriterInChild() {
+    wchar_t cmd[2 * MAX_PATH + 40];
+    _snwprintf_s(cmd, 2 * MAX_PATH + 40, _TRUNCATE, L"%ls", GetCommandLineW());
+    wchar_t *at = wcsstr(cmd, L" writer ");
+    if (!at) return 1;
+    wmemmove(at + 12, at + 7, wcslen(at + 7) + 1);
+    wmemcpy(at, L" writer-run ", 12);
+    STARTUPINFOW si = { sizeof si };
+    PROCESS_INFORMATION pi = {};
+    if (!CreateProcessW(0, cmd, 0, 0, TRUE, CREATE_SUSPENDED, 0, 0, &si, &pi)) return 1;
+    void *family = VirtualAllocEx(pi.hProcess, (void *)0x5B0000, 0x290000, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+    if (!family) printf("FAIL: the game's villager slots could not be made in the harness (%lu)\n", GetLastError());
+    ResumeThread(pi.hThread);
+    WaitForSingleObject(pi.hProcess, INFINITE);
+    DWORD code = 1;
+    GetExitCodeProcess(pi.hProcess, &code);
+    CloseHandle(pi.hThread);
+    CloseHandle(pi.hProcess);
+    return family ? (int)code : 1;
+}
+
 int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "";
     if (!strcmp(mode, "overlap")) return Overlaps();
     if (!strcmp(mode, "shots") && argc > 2) return Shots(argv[2]);
-    if (!strcmp(mode, "writer") && argc > 2) {
+    if (!strcmp(mode, "writer") && argc > 2) return WriterInChild();
+    if (!strcmp(mode, "writer-run") && argc > 2) {
         _setmode(_fileno(stdout), _O_BINARY);
         return Writer(argv[2]);
     }
@@ -1096,7 +1193,8 @@ def harness_exe(tmp_path_factory):
         "@echo off\r\n"
         f'call "{VCVARS}" >nul || exit /b 1\r\n'
         f'cl /nologo /O2 /MT /EHsc /W3 /utf-8 "{src}" /Fo"{tmp_path}\\\\" /Fe"{exe}" '
-        "/link user32.lib kernel32.lib shell32.lib gdiplus.lib gdi32.lib /MANIFEST:EMBED "
+        # the harness away from the game's villager slots (0x5B8898...), which the writer case makes at their address
+        "/link /BASE:0x10000000 /DYNAMICBASE:NO user32.lib kernel32.lib shell32.lib gdiplus.lib gdi32.lib /MANIFEST:EMBED "
         "\"/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' "
         "processorArchitecture='x86' publicKeyToken='6595b64144ccf1df' language='*'\" || exit /b 1\r\n",
         encoding="ascii")
@@ -1128,7 +1226,7 @@ def test_no_control_overlaps_another_and_every_text_fits_at_100_125_and_150_perc
     144 DPI: no two controls share a pixel (a control inside a group box that holds all of it excepted), no control
     is cut off by the window's edge, and every text the template gives a control fits it in the dialog's own font."""
     out = run_case(harness_exe, "overlap")
-    assert "overlap: 23 pages" in out, out
+    assert "overlap: 24 pages" in out, out
 
 
 def _has_segoe_ui_historic():
@@ -1324,8 +1422,10 @@ def test_an_event_written_in_the_game_is_saved_exactly_as_the_patcher_compiles_i
     The writer's checks are the patcher's (every effect box's range, 0 refused where it changes nothing, F08 refusing
     the sickness, the title / text / button-word limits counted as the patcher counts them); three events written in
     the game are saved byte for byte as vf1_custom_events.compile_events writes the same events from a .txt file; the
-    real Write an Event window's Cancel changes neither the list nor the file, its OK saves; a delete restores the
-    file; and the DLL's own reader reads the compiled file and the written one back (the written ones marked)."""
+    real Custom Event window's Cancel changes neither the list nor the file and keeps the draft and the family member
+    picked (only family members at home are offered), its Queue event saves; a delete keeps a copy of the file first
+    and restores the file; the old file is copied once to Custom Events\\Written Events.dat and kept; and the DLL's
+    own reader reads the compiled file and the written one back (the written ones marked)."""
     import vf1_custom_events as ce
     compiled = ce.parse(COMPILED_TEXT, "c.txt")
     (tmp_path / ce.COMPILED_NAME).write_bytes(ce.compile_events(compiled)[0])
@@ -1336,7 +1436,10 @@ def test_an_event_written_in_the_game_is_saved_exactly_as_the_patcher_compiles_i
     assert [e.problems for e in written] == [[], [], []]
     data, _ = ce.compile_events(written)
     assert (tmp_path / "after three.dat").read_bytes() == data
-    assert (tmp_path / "Written Custom Events.dat").read_bytes() == data
+    assert (tmp_path / "Written Events.dat").read_bytes() == data
+    assert (tmp_path / "Written Events.dat.before delete.bak").is_file()
+    assert (tmp_path / "Patcher Data" / "Written Custom Events.dat").read_bytes() == data   # the old file kept
+    assert (tmp_path / "Patcher Data" / "Custom Events" / "Written Events.dat").read_bytes() == data
     assert not list(tmp_path.glob("*.new"))                     # the save's new file replaced the old one
     assert out == _loaded_dump(compiled + written, [False, True, True, True])
 
@@ -1353,7 +1456,8 @@ def test_the_custom_events_windows_are_vvs_with_cancel_and_save_beside_the_saves
         assert 'IDCANCEL, TR_N(L"Cancel"));' in body, name
     body = events.split("static Template &PickEventTemplate() {", 1)[1].split("\n}\n", 1)[0]
     assert 'IDCANCEL, TR_N(L"Cancel"));' in body and "ES_READONLY" in body and "ID_PE_DESC" in body
-    assert 'wcscat_s(out, cap, L"\\\\Written Custom Events.dat");' in inc
+    assert 'wcscat_s(out, cap, L"\\\\Custom Events");' in inc
+    assert 'wcscat_s(out, cap, L"\\\\Written Events.dat");' in inc
     assert "PatcherDataFolder(out, cap, make)" in inc and "static bool PatcherDataFolder(" in features
     assert "MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)" in inc
     # the patcher's limits, the same numbers

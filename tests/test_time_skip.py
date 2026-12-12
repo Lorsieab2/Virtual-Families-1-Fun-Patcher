@@ -91,15 +91,22 @@ def test_the_wiring():
     assert "if (item == SV_TIME_WARP && TimeSkipUnderWay())" in services
 
 
-def test_the_story_page_has_it_beside_pick_and_custom():
-    story = (NATIVE / "story_page.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
-    grid = story[story.index('TR_N(L"Pick an Event...")'):story.index('TR_N(L"Roll the Dice...")')]
-    assert "ID_ST_CUSTOM" in grid and "ID_ST_SKIP" in grid          # Pick, Custom, then the time skip
-    assert "{ ID_ST_CUSTOM, ID_UP_CUSTOM }" in story
-    assert "} else if (id == ID_ST_SKIP) {\n            TimeSkipClicked(dlg);" in story
-    assert "SetDlgItemTextW(dlg, ID_ST_SKIP, TimeSkipButtonText(s, 128));" in story
-    # greyed out with Time Controls, whose own button it is
-    assert "EnableWindow(GetDlgItem(dlg, ID_ST_SKIP), menu && IsWindowEnabled(GetDlgItem(menu, ID_UP_TIME)));" in story
+def test_the_details_upgrades_window_sells_it_and_the_story_page_does_not():
+    """The owner (2026-12-11): in VF1's Details Upgrades, priced in money, not on the Story page; Time Controls keeps
+    its own button."""
+    details = (NATIVE / "details_upgrades.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    proc = details.split("static INT_PTR CALLBACK DuProc(", 1)[1].split("\n}\n", 1)[0]
+    assert "SetDlgItemTextW(dlg, ID_DU_SKIP, TimeSkipButtonText(skip, 128));" in proc
+    assert "EnableWindow(GetDlgItem(dlg, ID_DU_SKIP), DuTimeSkipOffered());" in proc
+    assert "if (id == ID_DU_SKIP) {\n            if (DuTimeSkipOffered()) TimeSkipClicked(dlg);" in proc
+    assert 'static bool DuTimeSkipOffered() { return SettingOn(L"TimeControls", true); }' in details
+    template = details.split("static Template &DuTemplate()", 1)[1].split("\n}\n", 1)[0]
+    assert "ID_DU_SKIP" in template
+    story = (NATIVE / "story_page.inc").read_text(encoding="utf-8")
+    assert "TimeSkip" not in story and "ID_ST_SKIP" not in story
+    assert "case ID_TC_SKIP: TimeSkipClicked(dlg); break;" in PAGES                   # Time Controls keeps it
+    # the label as the area 1 spec has it, in both games
+    assert 'TR(L"Choose Time Skip Amount ($%d)...")' in SKIP and 'TR(L"Choose Time Skip Amount (free)...")' in SKIP
 
 
 def test_the_time_warp_itself_is_unchanged():

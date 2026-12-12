@@ -103,7 +103,7 @@ CUSTOM_EVENTS_INTRO = (
     "Write your own events in plain text files (.txt) in this folder: {folder}\n\nThe example file there (off) "
     "shows how. Every time you click Enable/Disable Patches the patcher checks each file and puts the events it "
     "accepts in the game: Upgrades button, Custom Events. Below is what it will do with each one.\n\nYou can also "
-    "write events in the game: Upgrades button, Custom Events, Write a New Event. Those are saved beside your saves "
+    "write events in the game: Upgrades button, Custom Events, Queue event. Those are saved beside your saves "
     "(not in this folder), so patching again keeps them; they have one page each (pages that branch are written "
     "here).")
 # The owner (2026-12-04, for both Virtual Families patchers, as the Virtual Villagers Fun Patcher): every patch row with

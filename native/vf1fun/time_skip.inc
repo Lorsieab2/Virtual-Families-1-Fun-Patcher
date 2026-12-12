@@ -1,6 +1,6 @@
-// time_skip.inc -- Choose Time Skip Amount, on the Time Controls page (setting TimeControls) and on the Story / Cheat
-// Upgrades page beside Pick an Event and Custom Events (where VV has it, the owner, 2026-12-11). Included after
-// services.inc (it sells at the Time Warp's price) and event_mail.inc (its file is kept as that one's).
+// time_skip.inc -- Choose Time Skip Amount, on the Time Controls page (setting TimeControls) and in the Details
+// screen's Upgrades window (details_upgrades.inc, priced in money: the owner, 2026-12-11; not on the Story page).
+// Included after services.inc (it sells at the Time Warp's price) and event_mail.inc (its file is kept as that one's).
 //
 // The Virtual Villagers Fun Patcher's Story / Cheat upgrade of the same name (VVFP-ref, origin/main:
 // native/vvfp_story_upgrades/story_time_skip.inc; the owner, 2026-10-10: "add a cheat upgrade: Choose Time Skip Amount
@@ -543,7 +543,7 @@ static bool TimeSkipRefusesTimeWarp(HWND dlg) {
     return true;
 }
 
-// The Choose Time Skip Amount button (Time Controls and the Story / Cheat Upgrades page): VV's checks in VV's order,
+// The Choose Time Skip Amount button (Time Controls and the Details screen's Upgrades): VV's checks in VV's order,
 // the years, the price question, the money, then it starts.
 static void TimeSkipClicked(HWND dlg) {
     wchar_t s[600];
@@ -574,13 +574,15 @@ static void TimeSkipClicked(HWND dlg) {
     int price = TimeSkipPrice();
     wchar_t logYears[32];
     swprintf(logYears, 32, LOG_EN(L"Years: %d"), years);
-    if (years == 1)
-        swprintf(s, 600, TR(L"Do you want to buy Choose Time Skip Amount (1 year) for $%d?\r\nThe family moves forward "
-                            L"1 year, one Time Warp at a time.\r\nPress OK to confirm, or Cancel."), price);
-    else
-        swprintf(s, 600, TR(L"Do you want to buy Choose Time Skip Amount (%d years) for $%d?\r\nThe family moves "
-                            L"forward %d years, one Time Warp at a time.\r\nPress OK to confirm, or Cancel."),
-                 years, price, years);
+    wchar_t ask[200], moves[200];               // each line translated on its own (the strings table has no CR LF)
+    if (years == 1) {
+        swprintf(ask, 200, TR(L"Do you want to buy Choose Time Skip Amount (1 year) for $%d?"), price);
+        wcscpy_s(moves, 200, TR(L"The family moves forward 1 year, one Time Warp at a time."));
+    } else {
+        swprintf(ask, 200, TR(L"Do you want to buy Choose Time Skip Amount (%d years) for $%d?"), years, price);
+        swprintf(moves, 200, TR(L"The family moves forward %d years, one Time Warp at a time."), years);
+    }
+    _snwprintf_s(s, 600, _TRUNCATE, L"%ls\r\n%ls\r\n%ls", ask, moves, TR(L"Press OK to confirm, or Cancel."));
     if (!AskOkCancel(dlg, s, title)) {
         LogPurchase(PURCHASE_CANCELLED, item, logYears, price, LOG_EN(L"The player pressed Cancel on the price question."));
         return;
