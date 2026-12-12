@@ -269,7 +269,6 @@ def _folders(app):
 WINDOWS = {
     "Patch Selection Settings": lambda app: app.open_patch_selection_settings(),
     "Content Filters Settings": lambda app: app.open_content_filter_settings(),
-    "Sharp Picture Settings": lambda app: app.open_sharp_picture_settings(),
     "More Events Settings": lambda app: app.open_more_events_settings(),
     "Custom Events Settings": lambda app: app.open_custom_events_window(),
     "Skin Tones Settings": lambda app: app.open_skin_tone_settings(),
@@ -349,7 +348,7 @@ def test_the_main_window_has_no_widget_on_another_at(percent, tk_root, tmp_path,
     app, top = make_app(tk_root, tmp_path, documents, monkeypatch)
     try:
         problems = []
-        for index, tab in enumerate(("Patches", "Picture", "Tools")):
+        for index, tab in enumerate(("Patches", "Upscaling", "Tools")):
             app.sections.select(index)
             problems += _check(tk_root, top, f"Main window, {tab} tab", percent)
         assert not problems, "\n".join(problems)
@@ -387,7 +386,7 @@ def test_the_main_window_on_a_short_screen_has_no_widget_on_another(tk_root, tmp
     try:
         top.geometry(f"{top.minsize()[0]}x660")              # the narrowest the window may be made, and short
         problems = []
-        for index, tab in enumerate(("Patches", "Picture", "Tools")):
+        for index, tab in enumerate(("Patches", "Upscaling", "Tools")):
             app.sections.select(index)
             problems += _check(tk_root, top, f"Main window on a short screen, {tab} tab", 100)
         assert not problems, "\n".join(problems)

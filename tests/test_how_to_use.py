@@ -175,15 +175,15 @@ def labels(window):
 def test_every_control_guide_has_a_question_mark_in_the_window(app):
     # Skin Tones' Preferred skin tone is in that patch's Settings... window: its "?" comes with its window. The Difficulty
     # presets' line is above the Difficulty Sliders' rows: its "?" comes with the manifest's patches. More Events'
-    # Replacement chance is in its Settings window too. Sharp Full Screen Picture (AI 4K Filter)'s Black bars or stretch
-    # is on the Picture tab (and in its Settings window): its "?" is there from the start.
+    # Replacement chance is in its Settings window too. Picture size is on the Upscaling tab (the only place): its "?"
+    # is there from the start.
     in_windows = {"skin_tone_preference", "more_events_replace_percent"}
-    assert app.help_keys == CONTROLS - in_windows - {"difficulty_presets"}
+    assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == \
+        CONTROLS - in_windows - {"difficulty_presets"}
     app.manifest_var.set(str(MANIFEST))
     assert app.load_manifest_settings()
     assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == CONTROLS - in_windows
     app.open_skin_tone_settings().close()
-    app.open_sharp_picture_settings().destroy()
     app.open_more_events_settings().close()
     assert app.help_keys - {k for k in app.help_keys if k.startswith("patch:")} == CONTROLS
 
@@ -197,7 +197,11 @@ def test_every_patch_row_has_its_own_question_mark(app):
         if box.winfo_class() == "TCheckbutton":
             rows[box.cget("text")] = [s for s in box.master.winfo_children()
                                      if s.winfo_class() == "TButton" and s.cget("text") == "?"]
-    assert set(rows) == {s["label"] for s in SETTINGS}
+    # every patch's row (Sharp Full Screen Picture's is the Upscaling tab's AI 4K Filter switch, with the same "?")
+    assert set(rows) == {s["label"] for s in SETTINGS if s["id"] != gui.SHARP_PICTURE_ID}
+    switch = app.upscaling_filter_check
+    rows[switch.cget("text")] = [s for s in switch.master.winfo_children()
+                                 if s.winfo_class() == "TButton" and s.cget("text") == "?"]
     assert all(len(buttons) == 1 for buttons in rows.values())
     assert {k for k in app.help_keys if k.startswith("patch:")} == {how.patch_key(s["id"]) for s in SETTINGS}
 
