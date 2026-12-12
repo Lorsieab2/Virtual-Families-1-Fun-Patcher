@@ -159,6 +159,13 @@ def build(workbench: Path, images: Path, soft: bool = False) -> dict[str, bytes]
     alphas = R.apply_rules(arts, alphas)        # eye whites and old heads (tools/skin_mask_rules.py): only removes
     for stem in arts:
         alphas[stem] = np.where(listed[stem], painted[stem], alphas[stem]).astype(np.uint8)
+    # BOTH EYES ALIKE, last of all (the owner, 2026-12-10: "fix this guy's eyes. the right one should be like the left.
+    # same for all heads"): the reviewed list (skin_masks_from_descriptions.EYES_REVIEWED) tones each light bridge
+    # pixel between the whites and puts back each chipped stock eye-white pixel, on the masks as the rules leave them
+    for stem in arts:
+        tone, untone = D.eyes_sheet(stem, alphas[stem].shape)
+        alphas[stem][tone & (arts[stem][..., 3] > 0)] = 255
+        alphas[stem][untone] = 0
     for name, image, part, rows in SHEETS:
         sheet_bytes = (images / name).read_bytes()
         sw, sh = png_size(sheet_bytes)

@@ -390,12 +390,17 @@ def head_sex(stem: str, col: int = 0):
 def approved_skin(stem: str, row: int, col: int, shape) -> np.ndarray:
     """The pixels of one cell the owner approved as skin that the audits' eye-white and odd-hue tests can flag: the
     reviewed light forehead pixels (the owner, 2026-12-10: "fix the light pixels on the foreheads. the eye whites are
-    already correct so the rest of the light pixels are skin"; skin_masks_from_descriptions.FOREHEAD_LIGHT).  The
-    audits count them as owner-approved exceptions, not as faults.  So are the reviewed face light spots (the owner,
-    2026-12-11: "Make sure all light spots are covered on the face!!!"; skin_face_spots.FACE_SPOTS)."""
+    already correct so the rest of the light pixels are skin"; skin_masks_from_descriptions.FOREHEAD_LIGHT), the
+    reviewed light bridge pixels toned between the eyes (the owner, 2026-12-10: "fix this guy's eyes. the right one
+    should be like the left. same for all heads"; skin_masks_from_descriptions.EYES_REVIEWED) and the reviewed face
+    light spots (the owner, 2026-12-11: "Make sure all light spots are covered on the face!!!";
+    skin_face_spots.FACE_SPOTS).  The audits count them as owner-approved exceptions, not as faults."""
     import skin_masks_from_descriptions as D
     import skin_face_spots as FS
-    return D.forehead_listed(TITLE, stem, row, col, shape) | FS.listed(TITLE, stem, row, col, shape)
+    ok = D.forehead_listed(TITLE, stem, row, col, shape) | FS.listed(TITLE, stem, row, col, shape)
+    if TITLE == "VF1":
+        ok = ok | D.eyes_listed(stem, row, col, shape)[0]
+    return ok
 
 
 def only_wanted(only, stem):
