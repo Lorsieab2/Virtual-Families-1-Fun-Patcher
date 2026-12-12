@@ -21246,6 +21246,14 @@
    ]
   },
   {
+   "name": "picture_maker.click_someone",
+   "english": "Click someone to see them as the game draws them.",
+   "room": 147,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.close",
    "english": "Close",
    "room": 80,
@@ -21313,14 +21321,6 @@
    "name": "picture_maker.family_save_first",
    "english": "Pick a save with family members in it first.",
    "room": 132,
-   "where": [
-    "patcher/vf1_picture_maker.py"
-   ]
-  },
-  {
-   "name": "picture_maker.family_slot",
-   "english": "Family {number}: the {family} family",
-   "room": 108,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -21638,6 +21638,14 @@
    ]
   },
   {
+   "name": "picture_maker.how_to_use",
+   "english": "How to use: {title}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.in_the_save",
    "english": "In the save",
    "room": 80,
@@ -21657,6 +21665,14 @@
    "name": "picture_maker.male",
    "english": "Male",
    "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.name_cannot_be_drawn",
+   "english": "{name}: this cannot be drawn ({error}).",
+   "room": 117,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -21830,14 +21846,6 @@
    ]
   },
   {
-   "name": "picture_maker.pick_someone",
-   "english": "Pick someone to see them as the game draws them now.",
-   "room": 156,
-   "where": [
-    "patcher/vf1_picture_maker.py"
-   ]
-  },
-  {
    "name": "picture_maker.pick_something",
    "english": "Pick something in the list first.",
    "room": 99,
@@ -21886,8 +21894,8 @@
    ]
   },
   {
-   "name": "picture_maker.png_size",
-   "english": "PNG size:",
+   "name": "picture_maker.png_pictures",
+   "english": "PNG pictures",
    "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"
@@ -21974,6 +21982,14 @@
    ]
   },
   {
+   "name": "picture_maker.save_slot",
+   "english": "Save {number}: {family}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.save_this",
    "english": "Save all of this...",
    "room": 80,
@@ -22009,14 +22025,6 @@
    "name": "picture_maker.saved_group",
    "english": "{count} picture(s) saved in {folder}.",
    "room": 111,
-   "where": [
-    "patcher/vf1_picture_maker.py"
-   ]
-  },
-  {
-   "name": "picture_maker.saving",
-   "english": "Saving",
-   "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -22078,8 +22086,16 @@
    ]
   },
   {
-   "name": "picture_maker.small_margin",
-   "english": "Small margin",
+   "name": "picture_maker.size",
+   "english": "Size:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.small_clear_margin",
+   "english": "Small clear margin",
    "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"

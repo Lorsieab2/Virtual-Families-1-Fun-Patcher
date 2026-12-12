@@ -1,4 +1,4 @@
-﻿"""The Picture Maker's shared pieces: an RGBA image, a PNG reader and writer, the export sizes, and the
+﻿"""Picture Studio's shared pieces: an RGBA image, a PNG reader and writer, the export sizes, and the
 game's own sprite blitter for scaled and see-through draws.  Pure Python (zlib and struct only): the
 patcher ships no Pillow.  Ported from the Fish and Plant Tycoon patcher's Picture Studio
 (src/picture_image.py), with Virtual Families 1's blitter in place of Fish Tycoon's.
@@ -39,7 +39,7 @@ from pathlib import Path
 PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 MARGIN = 4
 SIZES = (("1x", 1), ("2x", 2), ("4x", 4))
-MAX_SIDE = 8192                 # the largest picture the Picture Maker writes (a custom size is capped)
+MAX_SIDE = 8192                 # the largest picture the Picture Studio writes (a custom size is capped)
 
 # A picture that cannot be drawn or read, in words for the player: the shared picture kit's (src/picture_kit, every
 # patcher's same code; the owner, 2026-12-09: "all chats need to coordinate so they have the same upscaling

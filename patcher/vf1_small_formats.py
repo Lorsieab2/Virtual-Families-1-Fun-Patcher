@@ -1,4 +1,4 @@
-"""The two odd picture files in a Virtual Families 1 folder, read in pure Python for the Picture Maker:
+"""The two odd picture files in a Virtual Families 1 folder, read in pure Python for the Picture Studio:
 
 * icon.bmp (the window's icon: 0x408639 loads it with SDL_LoadBMP_RW and hands it to SDL_SetWindowIcon, no
   colour key): an uncompressed BMP, 1/4/8-bit with a palette or 24/32-bit, drawn opaque;

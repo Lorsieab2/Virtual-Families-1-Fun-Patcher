@@ -1,8 +1,8 @@
-"""The Picture Maker's "My pictures" tab (vf1_my_pictures does the work): pick one of the game's pictures, make
+"""Picture Studio's "My pictures" tab (vf1_my_pictures does the work): pick one of the game's pictures, make
 yours for it -- from a picture file, from text in the game's own fonts, or from the picture shown on another tab
 -- see it beside the game's, keep it, and put your pictures into a modded game folder (or the game's back).
 
-The game folder is the one at the top of the Picture Maker. Your kept pictures live in the patcher's own
+The game folder is the one at the top of the Picture Studio. Your kept pictures live in the patcher's own
 "My Pictures" folder; the game folder only changes when you press "Put my pictures in this game folder" or "Put
 the game's pictures back", and only a modded copy made by this patcher.
 """
@@ -20,7 +20,7 @@ TAB_TITLE = W("my_pictures.tab_title", "My pictures")
 SOURCES = (("file", W("my_pictures.source_file", "A picture file")),
            ("text", W("my_pictures.source_text", "Text in the game's font")),
            ("tab", W("my_pictures.source_tab", "The picture on another tab")))
-# The Picture Maker's other tabs (their names there: vf1_picture_maker), told apart by their place in the list.
+# Picture Studio's other tabs (their names there: vf1_picture_maker), told apart by their place in the list.
 OTHER_TABS = (("save", W("picture_maker.tab_save", "From my save")),
               ("custom", W("picture_maker.tab_custom", "Make your own")),
               ("text", W("game_text.tab", "Text")),

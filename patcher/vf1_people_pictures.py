@@ -1,4 +1,4 @@
-"""The Picture Maker's renderer: Virtual Families 1's family members (and the outfits in the store and the
+"""Picture Studio's renderer: Virtual Families 1's family members (and the outfits in the store and the
 tool tray) drawn exactly as the game draws them, from the game's own pictures, read at run time from the
 chosen game folder.  Nothing here writes a file; vf1_picture_maker.py is the window.
 
@@ -627,7 +627,7 @@ SOCKS = (W("people_pictures.sock_blue", "blue"), W("people_pictures.sock_yellow"
          W("people_pictures.sock_orange_blue", "orange and blue"), W("people_pictures.sock_green", "green"))
 WRAPPERS = (W("people_pictures.wrapper_pink", "pink"), W("people_pictures.wrapper_mint", "mint"),
             W("people_pictures.wrapper_yellow", "yellow"), W("people_pictures.wrapper_purple", "purple"))
-UNSHOWN_BUNDLE = 1003          # the Picture Maker's choice for carrying.png cell 3 as a carried thing
+UNSHOWN_BUNDLE = 1003          # Picture Studio's choice for carrying.png cell 3 as a carried thing
 
 
 @dataclass(frozen=True)

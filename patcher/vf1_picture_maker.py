@@ -1,4 +1,4 @@
-﻿"""The Picture Maker (Tools tab -> "Picture Maker..."): the family in a save, and family members you make
+﻿"""Picture Studio (Tools tab -> "Picture Studio..."): the family in a save, and family members you make
 yourself, drawn exactly as Virtual Families draws them, saved as transparent PNG pictures.
 
 Laid out as the Fish and Plant Tycoon patcher's Picture Studio (src/picture_studio.py):
@@ -45,11 +45,11 @@ from tkinter import filedialog, messagebox, ttk
 import vf1_game_art as ga
 import vf1_people_pictures as pp
 import vf1_picture_image as pi
-from vf1_scrollbars import horizontal_bar
+from vf1_scrollbars import FlowRow, horizontal_bar, wrap_to_width
 from vf1_window_text import E, T, W
 
 TITLE = W("picture_maker.title", "Picture Studio")
-PREVIEW = 320                         # the preview's side, in pixels
+PREVIEW = 300                         # the preview's side, in pixels (the Virtual Villagers patcher's)
 CHECK = W("picture_maker.check", "Not checked against the game")
 SAVE_LOCATIONS = (pp.THE_FAMILY, pp.LEFT_HOME, pp.STORE_AND_TRAY)
 # The tabs (My pictures tells the first three apart by their place: vf1_my_pictures_tab.OTHER_TABS)
@@ -390,10 +390,10 @@ def carried_text(spec: dict) -> str:
 _open_window: PictureMaker | None = None
 
 
-def open_window(parent: tk.Misc, *, save_folders=(), game_folders=(), show_help=None) -> PictureMaker:
-    """Open (or raise) Picture Studio.  `save_folders` and `game_folders` are the folders offered first;
-    `show_help()` opens its "?" guide.  It does not hold the patcher: the patcher stays usable while it is open, as
-    the Virtual Villagers patcher's Picture Studio (owner, 2026-12-11)."""
+def open_window(parent: tk.Misc, *, save_folders=(), game_folders=()) -> PictureMaker:
+    """Open (or raise) Picture Studio.  `save_folders` and `game_folders` are the folders offered first; its "?"
+    opens its guide in the Virtual Villagers patcher's help window (show_help).  It does not hold the patcher: the
+    patcher stays usable while it is open, as the Virtual Villagers patcher's Picture Studio (owner, 2026-12-11)."""
     global _open_window
     try:
         still_open = _open_window is not None and bool(_open_window.window.winfo_exists())
@@ -403,23 +403,23 @@ def open_window(parent: tk.Misc, *, save_folders=(), game_folders=(), show_help=
         _open_window.window.deiconify()
         _open_window.window.lift()
         return _open_window
-    _open_window = PictureMaker(parent, save_folders=save_folders, game_folders=game_folders, show_help=show_help)
+    _open_window = PictureMaker(parent, save_folders=save_folders, game_folders=game_folders)
     return _open_window
 
 
 class PictureMaker:
-    def __init__(self, parent: tk.Misc, *, save_folders=(), game_folders=(), show_help=None) -> None:
+    def __init__(self, parent: tk.Misc, *, save_folders=(), game_folders=()) -> None:
         from vf1_tree_editor_tools import tool_fonts
         self.window = tk.Toplevel(parent)
         self.window.title(T(TITLE))
         self.fonts = tool_fonts(self.window)
         screen_w, screen_h = self.window.winfo_screenwidth(), self.window.winfo_screenheight()
-        width, height = min(1120, screen_w - 60), min(780, screen_h - 110)
+        # The Virtual Villagers patcher's size (vv_picture_studio.py:218-224), smaller on a small screen.
+        width, height = min(1220, screen_w - 60), min(820, screen_h - 110)
         self.window.geometry(f"{width}x{height}")
-        self.window.minsize(min(640, width), min(420, height))
+        self.window.minsize(min(780, width), min(520, height))
         self.window.bind("<Escape>", lambda _e: self.close())
         self.window.protocol("WM_DELETE_WINDOW", self.close)
-        self.show_help = show_help
         self.save_folders = [Path(f) for f in save_folders]
         self.game_folders = [Path(f) for f in game_folders if f]
         self.game_var = tk.StringVar(master=self.window)
@@ -485,44 +485,53 @@ class PictureMaker:
     def _build(self) -> None:
         outer = self._scrolling()
         self.outer = outer
-        top = ttk.Frame(outer)
+        # One row, as the Virtual Villagers patcher's top row (vv_picture_studio.py:258-273): the save folder and the
+        # family, then the game folder with "Find game...", and "?"; it wraps onto a second line when narrow.
+        top = FlowRow(outer)
         top.pack(fill="x")
-        ttk.Label(top, text=T("picture_maker.game_folder", "Game folder:"), font=self.fonts["text"]).grid(
-            row=0, column=0, sticky="w")
-        self.game_box = ttk.Combobox(top, textvariable=self.game_var, width=60)
-        self.game_box.grid(row=0, column=1, sticky="w", padx=(4, 4))
+        saves = top.add(ttk.Frame(top))
+        ttk.Label(saves, text=T("picture_maker.save_folder", "Save folder:"), font=self.fonts["text"]).pack(side="left")
+        self.folder_box = ttk.Combobox(saves, textvariable=self.folder_var, state="readonly", width=34)
+        self.folder_box.pack(side="left", padx=(4, 4))
+        self.folder_box.bind("<<ComboboxSelected>>", lambda _e: self._fill_slots())
+        ttk.Button(saves, text=T("picture_maker.choose", "Choose..."), command=self.choose_save_folder).pack(
+            side="left")
+        family = top.add(ttk.Frame(top), gap=12)
+        ttk.Label(family, text=T("picture_maker.family", "Family:"), font=self.fonts["text"]).pack(side="left")
+        self.slot_box = ttk.Combobox(family, textvariable=self.slot_var, state="readonly", width=26)
+        self.slot_box.pack(side="left", padx=(4, 0))
+        self.slot_box.bind("<<ComboboxSelected>>", lambda _e: self._fill_save_list())
+        game = top.add(ttk.Frame(top), gap=12)
+        ttk.Label(game, text=T("picture_maker.game_folder", "Game folder:"), font=self.fonts["text"]).pack(
+            side="left")
+        self.game_box = ttk.Combobox(game, textvariable=self.game_var, width=30)
+        self.game_box.pack(side="left", padx=(4, 4))
         self.game_box.bind("<<ComboboxSelected>>", lambda _e: self._game_changed())
         self.game_box.bind("<Return>", lambda _e: self._game_changed())
-        self.find_button = ttk.Button(top, text=T("picture_maker.find_game", "Find game..."), command=self.find_game)
-        self.find_button.grid(row=0, column=2, sticky="w")
-        ttk.Button(top, text="?", width=2, command=self._help).grid(row=0, column=3, sticky="e", padx=(12, 0))
-        ttk.Label(top, text=T("picture_maker.save_folder", "Save folder:"), font=self.fonts["text"]).grid(
-            row=1, column=0, sticky="w", pady=(6, 0))
-        self.folder_box = ttk.Combobox(top, textvariable=self.folder_var, state="readonly", width=60)
-        self.folder_box.grid(row=1, column=1, sticky="w", padx=(4, 4), pady=(6, 0))
-        self.folder_box.bind("<<ComboboxSelected>>", lambda _e: self._fill_slots())
-        ttk.Button(top, text=T("picture_maker.choose", "Choose..."), command=self.choose_save_folder).grid(
-            row=1, column=2, sticky="w", pady=(6, 0))
-        ttk.Label(top, text=T("picture_maker.family", "Family:"), font=self.fonts["text"]).grid(
-            row=2, column=0, sticky="w", pady=(6, 0))
-        self.slot_box = ttk.Combobox(top, textvariable=self.slot_var, state="readonly", width=40)
-        self.slot_box.grid(row=2, column=1, sticky="w", padx=(4, 4), pady=(6, 0))
-        self.slot_box.bind("<<ComboboxSelected>>", lambda _e: self._fill_save_list())
-        ttk.Label(outer, textvariable=self.status_var, foreground="#245a9a", wraplength=1000, justify="left",
-                  font=self.fonts["text"]).pack(anchor="w", pady=(6, 0))
+        self.find_button = ttk.Button(game, text=T("picture_maker.find_game", "Find game..."), command=self.find_game)
+        self.find_button.pack(side="left")
+        self.help_button = top.add(ttk.Button(top, text="?", width=2, command=self.show_help), gap=12)
+        wrap_to_width(ttk.Label(outer, textvariable=self.status_var, foreground="#245a9a", justify="left",
+                                font=self.fonts["text"])).pack(fill="x", pady=(6, 0))
 
-        options = ttk.LabelFrame(outer, text=T("picture_maker.saving", "Saving"), padding=(10, 4))
+        # The PNG sizes in their own box, as the Virtual Villagers patcher's "PNG pictures" (vv_picture_studio.py:
+        # 276-285).
+        options = ttk.LabelFrame(outer, text=T("picture_maker.png_pictures", "PNG pictures"), padding=(10, 4))
         options.pack(fill="x", pady=(6, 0))
-        ttk.Label(options, text=T("picture_maker.png_size", "PNG size:")).pack(side="left")
-        for label, value in ((T("picture_maker.game_size", "Game size"), "1x"), ("2x", "2x"), ("4x", "4x"),
-                             (T("picture_maker.custom_size", "Custom:"), "custom")):
-            ttk.Radiobutton(options, text=label, value=value, variable=self.size_var).pack(side="left", padx=(4, 0))
-        ttk.Entry(options, textvariable=self.width_var, width=6).pack(side="left", padx=(2, 0))
-        ttk.Label(options, text="x").pack(side="left", padx=2)
-        ttk.Entry(options, textvariable=self.height_var, width=6).pack(side="left")
-        ttk.Label(options, text=T("picture_maker.px", "px")).pack(side="left", padx=(2, 12))
-        ttk.Checkbutton(options, text=T("picture_maker.small_margin", "Small margin"), variable=self.margin_var).pack(
-            side="left")
+        sizes = FlowRow(options, gap=4)
+        sizes.pack(fill="x")
+        sizes.add(ttk.Label(sizes, text=T("picture_maker.size", "Size:")))
+        for label, value in ((T("picture_maker.game_size", "Game size"), "1x"), ("2x", "2x"), ("4x", "4x")):
+            sizes.add(ttk.Radiobutton(sizes, text=label, value=value, variable=self.size_var))
+        custom = sizes.add(ttk.Frame(sizes))
+        ttk.Radiobutton(custom, text=T("picture_maker.custom_size", "Custom:"), value="custom",
+                        variable=self.size_var).pack(side="left")
+        ttk.Entry(custom, textvariable=self.width_var, width=6).pack(side="left", padx=(2, 0))
+        ttk.Label(custom, text="x").pack(side="left", padx=2)
+        ttk.Entry(custom, textvariable=self.height_var, width=6).pack(side="left")
+        ttk.Label(custom, text=T("picture_maker.px", "px")).pack(side="left", padx=(2, 0))
+        sizes.add(ttk.Checkbutton(sizes, text=T("picture_maker.small_clear_margin", "Small clear margin"),
+                                  variable=self.margin_var), gap=12)
 
         self.notebook = ttk.Notebook(outer)
         self.notebook.pack(fill="both", expand=True, pady=(8, 0))
@@ -540,9 +549,34 @@ class PictureMaker:
         bottom.pack(fill="x", pady=(8, 0))
         ttk.Button(bottom, text=T("picture_maker.close", "Close"), command=self.close).pack(side="right")
 
-    def _help(self) -> None:
-        if self.show_help is not None:
-            self.show_help()
+    def show_help(self) -> tk.Toplevel:
+        """The "?" guide, in the Virtual Villagers patcher's help window (vv_picture_studio.py show_help): the title,
+        the lines in a read-only text with a scroll bar, Close; Esc closes it."""
+        import vf1_how_to_use
+        guide = vf1_how_to_use.guide("picture_maker")
+        window = tk.Toplevel(self.window)
+        window.title(T("picture_maker.how_to_use", "How to use: {title}", title=guide.title))
+        window.transient(self.window)
+        frame = ttk.Frame(window, padding=16)
+        frame.pack(fill="both", expand=True)
+        wrap_to_width(ttk.Label(frame, text=guide.title, font=("Segoe UI", 11, "bold"), justify="left")).pack(
+            fill="x", pady=(0, 8))
+        ttk.Button(frame, text=T("picture_maker.close", "Close"), command=window.destroy).pack(side="bottom",
+                                                                                              anchor="e", pady=(6, 0))
+        body = ttk.Frame(frame)
+        body.pack(fill="both", expand=True)
+        rows = max(10, min(30, (window.winfo_screenheight() - 200) // 17))
+        text = tk.Text(body, width=82, height=rows, wrap="word", font=("Segoe UI", 9), relief="flat", borderwidth=0,
+                       background=ttk.Style(window).lookup("TFrame", "background") or "#f0f0f0")
+        scroll = ttk.Scrollbar(body, orient="vertical", command=text.yview)
+        text.configure(yscrollcommand=scroll.set)
+        scroll.pack(side="right", fill="y")
+        text.pack(side="left", fill="both", expand=True)
+        text.insert("1.0", "\n\n".join(([guide.warning] if guide.warning else []) + list(guide.lines)))
+        text.configure(state="disabled")
+        window.help_text = text
+        window.bind("<Escape>", lambda _e: window.destroy())
+        return window
 
     def close(self) -> None:
         global _open_window
@@ -605,6 +639,7 @@ class PictureMaker:
         self.save_tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         self.save_tree.pack(side="left", fill="both", expand=True)
+        self.save_hbar = horizontal_bar(self.save_tree)
         self.save_tree.bind("<<TreeviewSelect>>", lambda _e: self._picked_saved())
         right = ttk.Frame(tab)
         right.pack(side="left", fill="y")
@@ -794,8 +829,8 @@ class PictureMaker:
     def _fill_slots(self) -> None:
         folder = self.current_folder()
         self.slots = pp.save_slots(folder) if folder is not None else []
-        self.slot_box.configure(values=[T("picture_maker.family_slot", "Family {number}: the {family} family",
-                                          number=s.slot, family=s.family) for s in self.slots])
+        self.slot_box.configure(values=[T("picture_maker.save_slot", "Save {number}: {family}", number=s.slot,
+                                          family=s.family) for s in self.slots])
         if self.slots:
             self.slot_box.current(0)
         else:
@@ -835,13 +870,9 @@ class PictureMaker:
         if not any(t.person for t in self.things):
             info.configure(text=T("picture_maker.no_members", "This save has no family members to draw (a family is "
                                   "started in the game)."), foreground="")
-        else:
-            info.configure(text=T("picture_maker.pick_someone", "Pick someone to see them as the game draws them now."),
+        else:                                    # nothing picked first, as the Virtual Villagers patcher's
+            info.configure(text=T("picture_maker.click_someone", "Click someone to see them as the game draws them."),
                            foreground="")
-        first = next((node for node, t in self.thing_nodes.items() if t.person is not None), None)
-        if first is not None:
-            tree.selection_set(first)
-            self._picked_saved()
 
     def selected_thing(self) -> pp.SavedThing | None:
         selection = self.save_tree.selection()
@@ -914,16 +945,21 @@ class PictureMaker:
         if thing.person is not None and chosen["view"] == "house":
             text += " " + T("picture_maker.no_pose_saved", "The save keeps no pose and nothing carried: pick them "
                             "below.")
-        self._render_into("save", self.save_preview, lambda: self.render_thing(thing), text)
+        self._render_into("save", self.save_preview, lambda: self.render_thing(thing), text, thing.item.label)
 
-    def _render_into(self, which: str, preview: dict, make, text: str) -> None:
+    def _render_into(self, which: str, preview: dict, make, text: str, name: str = "") -> None:
         self.window.configure(cursor="watch")
         self.window.update_idletasks()
         try:
             image = make()
         except Exception as exc:
             self.shown.pop(which, None)
-            self._show(preview, None, T("picture_maker.cannot_draw", "This cannot be drawn: {error}", error=exc))
+            if name:                             # the Virtual Villagers patcher's sentences (vv_picture_studio.py)
+                said = T("picture_maker.name_cannot_be_drawn", "{name}: this cannot be drawn ({error}).", name=name,
+                         error=exc)
+            else:
+                said = T("picture_maker.cannot_draw", "This cannot be drawn: {error}", error=exc)
+            self._show(preview, None, said)
             return
         finally:
             self.window.configure(cursor="")

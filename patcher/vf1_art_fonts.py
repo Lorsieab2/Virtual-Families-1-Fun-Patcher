@@ -1,4 +1,4 @@
-"""The Picture Maker's fonts: every font picture in Virtual Families 1's Images folder, every glyph the game
+"""Picture Studio's fonts: every font picture in Virtual Families 1's Images folder, every glyph the game
 cuts from one, and a line of text in every colour the game draws each of its fonts in, laid out exactly as the
 game lays out text.
 

@@ -1,4 +1,4 @@
-"""My pictures (the Picture Maker's "My pictures" tab): put a picture you made or chose in place of one of the
+"""My pictures (Picture Studio's "My pictures" tab): put a picture you made or chose in place of one of the
 game's own pictures, in a modded game folder, the way the patcher's own picture settings do it (Custom Map/Game
 Images): the game file is replaced in the modded copy and the file it replaced is kept, so it can be put back.
 
@@ -649,7 +649,7 @@ def read_record(game_dir) -> dict[str, dict]:
 
 def _write_record(game_dir, record: dict[str, dict]) -> None:
     rows = sorted(record.values(), key=lambda r: key(r["slot"]))
-    body = {"about": "Pictures the Picture Studio's My pictures tab put in this game folder. Each original is in "
+    body = {"about": "Pictures Picture Studio's My pictures tab put in this game folder. Each original is in "
                      "Originals and goes back with Put the game's pictures back. While the patcher patches the "
                      "folder a picture is \"held\": the original is in the slot and the picture in Originals.",
             "installed": rows}

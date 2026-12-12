@@ -794,7 +794,10 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     requests that add files to `translations/` directly are scanned and validated by
     `.github/workflows/translations-check.yml`; releases ship every accepted file except "(TEST)" ones. Every patch's own text (the Upgrades menu and its pages, messages, captions; `native/vf1fun/translate.inc`, `tools/vf1_patch_text.py`, `data/vf1_patch_strings.json`) is in the template too, with its room; the Family History log stays in English. Modules `patcher/vf1_translations*.py`,
     `patcher/translation_format.py`, `patcher/vf1_translation_strings.py`; see `docs/translations.md`.
-  - **Picture Studio...:** the Fish and Plant Tycoon patcher's Picture Studio for Virtual Families 1. *From my
+  - **Picture Studio...:** the Fish and Plant Tycoon patcher's Picture Studio for Virtual Families 1, laid out as the
+    Virtual Villagers patcher's: one top row (Save folder, Family as "Save N: <family>", Game folder with *Find
+    game...*, ?), a *PNG pictures* box (Size, Small clear margin), 300-pixel previews and the ? guide in a scrolling
+    help window (Close, Esc); it does not hold the patcher. *From my
     save* lists a save's family members (at home, then those who left home) and the outfits in the store and the
     tool tray, and draws each as the game would now: their age, hair and face (head row), outfit (body row) and the
     babies they are expecting; a tray outfit uses the outfit fix's own picture when its sidecar matches the save

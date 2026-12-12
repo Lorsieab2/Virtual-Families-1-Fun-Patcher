@@ -1808,7 +1808,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
 
 def _hold_my_pictures(args: argparse.Namespace, output_dir: Path | None, dry_run: bool,
                       process_log: list[dict[str, Any]]) -> dict[str, bytes]:
-    """Before planning: the game's own pictures go back where the Picture Maker's My pictures tab put the
+    """Before planning: the game's own pictures go back where Picture Studio's My pictures tab put the
     player's (vf1_my_pictures), so the patcher sees exactly the files it wrote. Returns those slots."""
     import vf1_my_pictures
     held = vf1_my_pictures.hold_for_patching(output_dir, dry_run)

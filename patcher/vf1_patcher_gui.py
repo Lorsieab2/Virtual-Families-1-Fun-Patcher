@@ -5753,7 +5753,7 @@ class VF1PatcherGUI:
         self._game_mechanics_window = window
         return window
 
-    # ------------------------------------------------------------------ Picture Maker
+    # ------------------------------------------------------------------ Picture Studio
 
     def picture_maker(self):
         """Picture Studio: the family drawn as the game draws them, saved as PNGs (patcher/vf1_picture_maker.py). It
@@ -5769,8 +5769,7 @@ class VF1PatcherGUI:
             folders.append(stock)
         games = [clean_path_text(var.get()) for var in (self.output_dir_var, self.game_dir_var)]
         window = picture_maker.open_window(
-            self.root, save_folders=folders, game_folders=[Path(g) for g in games if g],
-            show_help=lambda: self._show_how_to_use("picture_maker"))
+            self.root, save_folders=folders, game_folders=[Path(g) for g in games if g])
         window.window.transient(self.root)
         # The Text tab's name-fit line follows the Unicode rows ticked here (Render Unicode with In-Game Fonts, Use
         # Unicode Font), as the Virtual Families 2 patcher's.

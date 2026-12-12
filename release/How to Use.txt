@@ -641,7 +641,8 @@ its windows has scroll bars, shown while it needs them.
                     are copied once into the Picture Studio Pictures
                     folder beside the patcher and drawn from there; the
                     game folder is only read. Then:
-                    From my save: pick the save folder and the family;
+                    From my save: pick the save folder and the family (Save
+                    1, 2...: the family's name);
                     click anyone to see them as they look now (age, hair
                     and face, outfit, a baby on the way), in the house in
                     any pose, or as the big portrait of the Adoption and
@@ -682,8 +683,9 @@ its windows has scroll bars, shown while it needs them.
                     group; Save all saves the category chosen beside it
                     (or every category) in a new folder "Virtual Families
                     - <category>".
-                    Save PNG: the game's size, 2x, 4x or your own width
-                    and height, with or without a small margin
+                    Save PNG (the PNG pictures box): the game's size, 2x,
+                    4x or your own width and height, with or without a
+                    small clear margin
                     (Everything can keep a picture's whole size). Save all
                     puts each picture in a folder for its category. On
                     From my save, Save all in this group saves everyone

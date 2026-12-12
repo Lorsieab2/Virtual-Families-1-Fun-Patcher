@@ -432,6 +432,8 @@ def test_the_window(tk_root, game, tmp_path):
         assert [maker.notebook.tab(t, "text") for t in maker.notebook.tabs()] == [
             "From my save", "Make your own", "Text", "Everything", "My pictures"]
         assert "Pictures from" in maker.status_var.get()
+        assert maker.selected_thing() is None and "save" not in maker.shown            # nothing picked first
+        _pick_first(maker)
         assert maker.selected_thing().item.label.startswith("Ann") and maker.shown["save"].bbox()
         out = maker.save_png("save", str(tmp_path / "ann.png"))
         assert out.is_file() and pi.decode_png(out.read_bytes()).width == maker.shown["save"].cropped().width
@@ -460,6 +462,7 @@ def test_carrying_in_both_tabs(tk_root, game, tmp_path):
         maker.quiet = True
         boxes = maker.saved_boxes
         assert "carried" in boxes and "animation" in boxes
+        _pick_first(maker)
         plain = maker.shown["save"]
         boxes["carried"]["box"].current([c[0] for c in boxes["carried"]["choices"]].index(48))
         boxes["animation"]["box"].current([c[0] for c in boxes["animation"]["choices"]].index(23))
@@ -844,6 +847,13 @@ def test_from_my_save_offers_every_view_for_everyone(tk_root, game, tmp_path):
 # ------------------------------------------------------------------ "Save the whole family..."
 # The Virtual Villagers patcher's "Save all in this group..." and "Save the whole village..." (vv_picture_studio.py
 # save_group, save_village and _save_many, :677-740), step for step, with its folder and file names.
+def _pick_first(maker) -> None:
+    """Click the first family member in From my save's list (nothing is picked when a save is opened)."""
+    first = next(node for node, t in maker.thing_nodes.items() if t.person is not None)
+    maker.save_tree.selection_set(first)
+    maker._picked_saved()
+
+
 def _widgets(widget):
     yield widget
     for child in widget.winfo_children():
@@ -1699,3 +1709,56 @@ def test_the_copy_is_swapped_in_even_while_a_virus_scanner_holds_a_file(game, mo
     monkeypatch.setattr(pi.time, "sleep", lambda _s: None)
     pi.build_copy(game, pm.people_files(game), pm.people_copy(), pm.people_required())
     assert len(refused) == 2 and pi.PictureCopy(pm.people_copy(), pm.people_required()).ok
+
+
+# ------------------------------------------------------------------ the window's shape (the Virtual Villagers patcher's)
+def test_the_window_shape_top_row_png_box_and_help(tk_root, game, tmp_path, monkeypatch):
+    folder = tmp_path / "saves"
+    _save(folder, 3, {0: villager_record(name="Ann", sex=1, age=500, head=3, body=4)})
+    maker = pm.PictureMaker(tk_root, save_folders=[folder], game_folders=[game])
+    try:
+        maker.quiet = True
+        maker.window.update_idletasks()
+        screen_w, screen_h = maker.window.winfo_screenwidth(), maker.window.winfo_screenheight()
+        width, height = min(1220, screen_w - 60), min(820, screen_h - 110)
+        assert maker.window.geometry().startswith(f"{width}x{height}")
+        assert maker.window.minsize() == (min(780, width), min(520, height))
+        # one top row: Save folder, Family, Game folder with Find game..., "?"
+        row = maker.find_button.master.master
+        assert row is maker.folder_box.master.master is maker.slot_box.master.master
+        words = [w.cget("text") for w in _widgets(row) if w.winfo_class() in ("TLabel", "TButton")]
+        assert words == ["Save folder:", "Choose...", "Family:", "Game folder:", "Find game...", "?"]
+        assert list(maker.slot_box.cget("values")) == ["Save 3: Picture"]
+        # the PNG pictures box
+        box = next(w for w in _widgets(maker.window) if w.winfo_class() == "TLabelframe"
+                   and w.cget("text") == "PNG pictures")
+        texts = [w.cget("text") for w in _widgets(box) if w.winfo_class() in ("TLabel", "TRadiobutton",
+                                                                                "TCheckbutton")]
+        assert texts == ["Size:", "Game size", "2x", "4x", "Custom:", "x", "px", "Small clear margin"]
+        # From my save: nothing picked first, VV's words; a horizontal scroll bar; a 300-pixel preview
+        assert maker.selected_thing() is None
+        assert maker.save_preview["info"].cget("text") == "Click someone to see them as the game draws them."
+        assert str(maker.save_hbar.cget("orient")) == "horizontal"
+        assert pm.PREVIEW == 300 and int(maker.save_preview["canvas"].cget("width")) == 300
+        # VV's sentence when someone cannot be drawn
+        _pick_first(maker)
+        monkeypatch.setattr(maker, "render_thing", lambda _t: (_ for _ in ()).throw(pi.PictureError("no art")))
+        maker._show_saved()
+        label = maker.selected_thing().item.label
+        assert maker.save_preview["info"].cget("text") == f"{label}: this cannot be drawn (no art)."
+        # the help window: the title, a read-only text with a scroll bar, Close; Esc closes it
+        help_window = maker.show_help()
+        try:
+            assert help_window.title().startswith("How to use: ")
+            text = help_window.help_text
+            assert str(text.cget("state")) == "disabled" and text.cget("yscrollcommand")
+            assert text.get("1.0", "end").strip()
+            assert help_window.bind("<Escape>")                                      # Esc closes it
+            close = next(w for w in _widgets(help_window) if w.winfo_class() == "TButton" and w.cget("text") == "Close")
+            close.invoke()
+            assert not help_window.winfo_exists()
+        finally:
+            if help_window.winfo_exists():
+                help_window.destroy()
+    finally:
+        maker.close()

@@ -1,4 +1,4 @@
-"""The Picture Maker's "Meters and bars": every bar Virtual Families 1 draws, empty, full and at the levels
+"""Picture Studio's "Meters and bars": every bar Virtual Families 1 draws, empty, full and at the levels
 where its look changes, each put together from the game's own draws in the game's order.
 
 Where the rules come from (the vanilla Virtual Families.exe 1.01.00; tests/test_art_meters.py runs every

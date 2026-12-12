@@ -1,4 +1,4 @@
-"""The Picture Maker's interface pictures for Virtual Families 1: the buttons in every state the game draws,
+"""Picture Studio's interface pictures for Virtual Families 1: the buttons in every state the game draws,
 check boxes and choices, the sliders and scroll bars put together, the dialog backdrops built from their nine
 tiles at the sizes real dialogs use, the mouse pointers, icons and logos, and the full-screen backgrounds --
 each drawn as the game draws it, and the interface pictures no code ever shows, marked unused with the reason.
