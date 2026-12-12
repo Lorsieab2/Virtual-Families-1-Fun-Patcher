@@ -2027,6 +2027,9 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         f"- Every file of the vanilla folder except {VANILLA_EXE}, copied unchanged.",
         f"- {exe}: the patched executable.",
         f"- {PATCHER_FOLDER}\\{DLL_NAME}: the patcher's DLL, copied from payload\\{DLL_NAME}.",
+        f"- {PATCHER_FOLDER}\\{SAVE_FOLDER_DLL}: Custom Save Folder, copied from payload\\{SAVE_FOLDER_DLL}. Started",
+        f"  only when {SAVE_FOLDER_CHOICE_REL.split('/')[-1]} is beside it (a folder picked in the patcher's Save Folder",
+        "  window); then that folder stands in for Documents, and the saves are in <folder>\\LDW\\<game name>.",
         f"- {PATCHER_FOLDER}\\{SETTINGS_INI}: section [{SETTINGS_SECTION}], one Key=1/0 line per setting below.",
         "  Other sections (written by the DLL, e.g. [Cheats] InterestRate) are kept as they were.",
         f"  Section [{vf1_sliders.SECTION}]: the Difficulty Sliders' numbers, one line per slider ("

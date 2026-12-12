@@ -30,7 +30,7 @@ CONTROLS = {
     "game_text", "unicode_font", "translations", "revive_backfill", "last_names", "skin_tone_preference", "how_to_use",
     "difficulty_presets",
     "skin_tones_window", "sharp_picture_fit",
-    "check_logs", "repair_logs", "check_logs_automatically",
+    "check_logs", "repair_logs", "check_logs_automatically", "save_folder",
     "more_events_replace_percent",
 }
 

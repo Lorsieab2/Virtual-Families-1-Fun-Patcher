@@ -796,7 +796,7 @@ def test_the_tools_tab_is_laid_out_as_the_virtual_villagers_patchers(app):
                      "Family Tree Maker...", "Last Names...", "Game Mechanics...", "Picture Studio...", "Game Text...",
                      "Translations...", "Skin Tones...", "Unicode Font...",
                      "Backups...", "Check Saves & Logs...", "Repair Saves & Logs...",
-                     "Add Earlier Deaths to Revive...", "How to Use..."]
+                     "Add Earlier Deaths to Revive...", "Save Folder...", "How to Use..."]
     assert "Refresh" not in text_of(tools)
     boxes = [w.cget("text") for w in walk(tools) if w.winfo_class() == "TLabelframe"]
     assert boxes == [gui.TOOLS_GAME_TITLE, "How to Use"]
