@@ -14,10 +14,39 @@
 typedef int (__cdecl *TrActiveFn)();
 typedef const char *(__cdecl *TrEnglishOfFn)(const char *);
 
+// vf1tr.dll loads after this DLL (vf1fun.dll's LoadTranslationsCompanion), or never while Translations are off: it is
+// looked for until found, but only again after some DLL has loaded since the last look. Windows tells this DLL of every
+// load (ntdll's LdrRegisterDllNotification; the callback only raises a flag); where that cannot be had, it is looked
+// for on every draw, as before. The DLL is pinned first, so the callback never outlives it.
+typedef LONG (NTAPI *LdrRegisterFn)(ULONG flags, void *callback, void *context, void **cookie);
+static volatile LONG DllLoadedSinceLook = 1;
+static int LoadWatch;                                             // 0 not tried, 1 told of every load, -1 not available
+static void NTAPI DllLoaded(ULONG reason, const void *, void *) {
+    if (reason == 1 /* LDR_DLL_NOTIFICATION_REASON_LOADED */) DllLoadedSinceLook = 1;
+}
+static bool WatchDllLoads() {
+    HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+    LdrRegisterFn reg = ntdll ? (LdrRegisterFn)GetProcAddress(ntdll, "LdrRegisterDllNotification") : 0;
+    HMODULE self;
+    if (!reg || !GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_PIN,
+                                    (LPCWSTR)(void *)&DllLoaded, &self))
+        return false;
+    void *cookie = 0;
+    return reg(0, (void *)&DllLoaded, 0, &cookie) >= 0;
+}
+static HMODULE TranslationsModule() {
+    static HMODULE tr;
+    if (tr) return tr;
+    if (!LoadWatch) LoadWatch = WatchDllLoads() ? 1 : -1;        // before the look: a load after it raises the flag
+    if (LoadWatch > 0 && !_InterlockedExchange(&DllLoadedSinceLook, 0)) return 0;   // nothing loaded since the last look
+    tr = GetModuleHandleW(L"vf1tr.dll");
+    return tr;
+}
+
 static bool TranslationChosen() {
-    static TrActiveFn active;                                     // vf1tr.dll loads after this DLL: looked for until found
+    static TrActiveFn active;
     if (!active) {
-        HMODULE tr = GetModuleHandleW(L"vf1tr.dll");
+        HMODULE tr = TranslationsModule();
         active = tr ? (TrActiveFn)GetProcAddress(tr, "VF1Tr_Active") : 0;
     }
     return active && active() != 0;
@@ -88,7 +117,7 @@ static const char *OnScreen(void *window, void *impl, FontExtra *f, const char *
         const char *original = text;
         text = CutLines(text, impl, sw, fitLines, owned);
         if (!*text) {                                   // not even "…" fits: the English line, when there is one
-            HMODULE tr = GetModuleHandleW(L"vf1tr.dll");
+            HMODULE tr = TranslationsModule();
             TrEnglishOfFn english = tr ? (TrEnglishOfFn)GetProcAddress(tr, "VF1Tr_EnglishOf") : 0;
             const char *e = english ? english(original) : 0;
             if (e && *e && e != original) text = e;
