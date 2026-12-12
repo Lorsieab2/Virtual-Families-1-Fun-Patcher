@@ -4,7 +4,7 @@ changes).
 
 * The word wrapper (native/vf1text/wrap.inc WrapText): a text wrapped again unchanged makes the same draws, letter for
   letter, as the first time and as the stock game -- without being wrapped again (the stock wrapper is not entered, ICU
-  is not asked again); another width, colour or font is wrapped afresh.
+  is not asked again); another width, color or font is wrapped afresh.
 * The translations lookup (screen.inc TranslationsModule): with Windows telling the DLL of each DLL load, vf1tr.dll is
   looked for once and then only after a load, and found at the first draw after it loads; where Windows' notice cannot
   be had (this emulator by default), it is looked for on every draw, as before. A native program proves the notice comes
@@ -136,7 +136,7 @@ def test_an_unchanged_text_is_drawn_as_the_stock_game_without_being_wrapped_agai
             m = w.wrap(data, width, font, measure=True)
             assert m == stock.wrap(data, width, font, measure=True) and m[1] == []
             assert w.wrap(data, width, font, measure=True) == m
-    # a colour of its own is wrapped afresh, and drawn in that colour
+    # a color of its own is wrapped afresh, and drawn in that color
     before = entered.n
     r, b = w.wrap(data, 432, "SegoeUiBold18", colour=0xFF3060C0, limit=5_000_000)
     r0, b0 = stock.wrap(data, 432, "SegoeUiBold18", colour=0xFF3060C0, limit=5_000_000)

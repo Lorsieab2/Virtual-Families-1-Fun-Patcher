@@ -264,13 +264,15 @@ static Sheet *PageFor(FontExtra *f, Sheet *pages, int *count, int *now, int most
         unsigned r, g, b, a;
         DefaultMasks(f, &r, &g, &b, &a);
         SDL_Surface *s = IAT(IAT_CreateRGBSurface, CreateRGBSurfaceFn)(0, pageW, f->height * bands, 32, r, g, b, a);
-        if (!s) return 0;
-        *now = (*count)++;
-        page = &pages[*now];
-        page->white = s;
-        page->colour = colour;
-        page->usedX = page->usedY = 0;
-        return page;
+        if (s) {
+            *now = (*count)++;
+            page = &pages[*now];
+            page->white = s;
+            page->colour = colour;
+            page->usedX = page->usedY = 0;
+            return page;
+        }
+        if (!*count) return 0;                    // no memory for a new page: a page made before is reused
     }
     int oldest = 0;
     for (int i = 1; i < *count; ++i)
@@ -599,16 +601,25 @@ static void __fastcall DrawString(void *window, void *, const char *text, int x,
 
 // The word wrapper's draws, kept so that an unchanged text is drawn again without being wrapped again (wrap.inc
 // WrapText): while a text is wrapped, every DrawStringN that draws is noted with its arguments, its text as an offset
-// into the wrapped text and its place relative to the wrapper's (x, y).
+// into the wrapped text and its place relative to the wrapper's (x, y). A draw into another window, with another font
+// or color, or of text outside the wrapped text is not noted: that wrap is not kept (only what the wrap's key holds
+// is ever drawn again).
 struct WrapDraw { void *window; int offset, count, dx, dy; unsigned colour; void *font; };
-struct WrapRecording { const char *text; int n, x, y; WrapDraw *draws; int count, room; bool failed; };
+struct WrapRecording {
+    const char *text; int n, x, y; WrapDraw *draws; int count, room; bool failed;
+    void *impl, *font, *fontUsed; unsigned colour;
+};
 static WrapRecording *Recording;
 static const int WrapMaxDraws = 4096;
 
 static void RecordDraw(void *window, const char *text, int count, int x, int y, unsigned colour, void *font) {
     WrapRecording *r = Recording;
     if (r->failed) return;
-    if (!text || text < r->text || text > r->text + r->n || r->count >= WrapMaxDraws) { r->failed = true; return; }
+    if (!text || text < r->text || text > r->text + r->n || r->count >= WrapMaxDraws || window != r->impl ||
+        (font != r->font && font != r->fontUsed) || colour != r->colour) {
+        r->failed = true;
+        return;
+    }
     if (r->count == r->room) {
         int room = r->room ? r->room * 2 : 32;
         WrapDraw *more = (WrapDraw *)Alloc(sizeof(WrapDraw) * (unsigned)room);

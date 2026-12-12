@@ -357,7 +357,7 @@ static int WrapTextNow(void *window, const char *shown, int x, int y, int width,
 
 // ---- the same text wrapped again: a popup is drawn on every frame, and its text is the same each time
 // A wrap's result (its height, and the draws it made: RecordDraw) depends only on the text's bytes, the width, the
-// colour, the measure flag, the window's ldwGameWindowImpl (the only part of the window the wrapper reads) and the
+// color, the measure flag, the window's ldwGameWindowImpl (the only part of the window the wrapper reads) and the
 // font (its letters' boxes never change once made: a letter made again after its page was reused is the same). Each is
 // kept, with the most recently used 64, so that the next frame's wrap of an unchanged text makes the same draws at
 // once, and a measure is a lookup. A longer text, or one whose draws could not be noted, is wrapped every time as
@@ -408,7 +408,7 @@ static int WrapText(void *window, const char *shown, int x, int y, int width, un
         }
         return c->result;
     }
-    WrapRecording rec = { shown, n, x, y, 0, 0, 0, false };
+    WrapRecording rec = { shown, n, x, y, 0, 0, 0, false, impl, font, f, colour };
     Recording = &rec;
     int r = WrapTextNow(window, shown, x, y, width, colour, font, measure);
     Recording = 0;
