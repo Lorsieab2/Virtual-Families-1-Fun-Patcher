@@ -34,7 +34,9 @@
 //     something else, or an older save put back), the e-mails waiting in it are not dropped: their prices are given
 //     back in the loaded game, the player is told, and the file is kept aside (never deleted).
 
-struct EvMail { int kind, index, cost; };    // EV_MAIL_GAME: the game's event 1..71; EV_MAIL_MORE: More Events' k
+// EV_MAIL_GAME: the game's event 1..71; EV_MAIL_MORE: More Events' k; either | EV_MAIL_OVERRIDE when it was picked
+// with Pick an Event's override (it is forced when it is opened, as it would have been at once: events.inc)
+struct EvMail { int kind, index, cost; };
 enum { EV_MAIL_MAX = 32 };
 static EvMail gMail[EV_MAIL_MAX];
 static int gMailCount;
@@ -70,9 +72,8 @@ static bool EvMailQueue(int kind, int index, int cost) {
     return true;
 }
 
-static bool MeDeliverPicked(int k, int cost, void *scene);   // more_events.inc
+static bool MeDeliverPicked(int k, int cost, void *scene, bool force);   // more_events.inc
 static void MeGiveBack(int cost);
-static bool FireOnlyEvent(void *scene, int index);           // events.inc
 
 // 0x44507D: a family member was dropped on the computer and a Random Event e-mail is opened.
 static bool __fastcall EvMailOpen(void *events, void *, void *scene) {
@@ -86,16 +87,18 @@ static bool __fastcall EvMailOpen(void *events, void *, void *scene) {
     void *gs = GameStateGet();
     if (gs && (gMailCount > 0 || gMailNatural)) EvMailPush(gs, kMailEvent);   // the next stays on the computer
     bool done = false;
-    if (m.kind == EV_MAIL_GAME) {
-        done = FireOnlyEvent(scene, m.index);
+    int base = m.kind & ~EV_MAIL_OVERRIDE;
+    bool force = (m.kind & EV_MAIL_OVERRIDE) != 0;   // picked with Pick an Event's override (events.inc)
+    if (base == EV_MAIL_GAME) {
+        done = FireOnlyEvent(scene, m.index, force);
         if (done) LogFamilyEvent(LOGS_PICK_EVENT, -1, m.cost);   // after the event's own record
-    } else if (m.kind == EV_MAIL_MORE) {
-        done = MeDeliverPicked(m.index, m.cost, scene);
+    } else if (base == EV_MAIL_MORE) {
+        done = MeDeliverPicked(m.index, m.cost, scene, force);
     }
     if (!done) {
         MoneyAdjust(Money, (float)m.cost, false);
-        LogPick(PURCHASE_REFUNDED, m.kind == EV_MAIL_MORE ? kPickMoreBase + m.index : m.index, m.cost,
-                LOG_EN(L"it could not happen when its e-mail was opened"));
+        LogPick(PURCHASE_REFUNDED, base == EV_MAIL_MORE ? kPickMoreBase + m.index : m.index, m.cost,
+                LOG_EN(L"It could not happen when its e-mail was opened."), force);
         MeGiveBack(m.cost);
     }
     return done;
@@ -203,8 +206,9 @@ static int EvMailDecode(const unsigned char *in, unsigned n, unsigned long long 
     for (unsigned i = 0; i < many; ++i) {
         int kind = (int)OutfitGet32(in + kMailHead + i * 12), index = (int)OutfitGet32(in + kMailHead + i * 12 + 4);
         int cost = (int)OutfitGet32(in + kMailHead + i * 12 + 8);
-        bool known = (kind == EV_MAIL_GAME && index >= 1 && index <= kIslandEventCount)
-                  || (kind == EV_MAIL_MORE && index >= 0 && index < MoreEventCount());
+        int base = kind & ~EV_MAIL_OVERRIDE;   // | EV_MAIL_OVERRIDE: picked with Pick an Event's override
+        bool known = (base == EV_MAIL_GAME && index >= 1 && index <= kIslandEventCount)
+                  || (base == EV_MAIL_MORE && index >= 0 && index < MoreEventCount());
         if (!known || cost < 0) return -1;
         mail[i].kind = kind;
         mail[i].index = index;
@@ -228,8 +232,8 @@ static void EvMailGiveBackUnmatched(const EvMail *mail, int count, const char *p
     if (total > 0) MoneyAdjust(Money, (float)total, false);
     wchar_t s[300];
     swprintf(s, 300, LOG_EN(L"E-mails waiting: %d"), count);
-    LogPurchase(PURCHASE_REFUNDED, LOG_EN(L"Pick an Event"), s, (int)total,
-                LOG_EN(L"the loaded save is not the one they were bought in"));
+    LogPickLines(PURCHASE_REFUNDED, s, (int)total, LOG_EN(L"The loaded save is not the one they were bought in."),
+                 false);
     swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer belonged to a different version of this "
                         L"save, so they were taken off the computer and your $%lld was given back."), count, total);
     LeaveFullscreen windowed;

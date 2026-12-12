@@ -34,7 +34,7 @@ VILLAGERS, STRIDE = 0x5B8898 + 0x14640, 0x145FC
 LB_ADDSTRING, LB_GETCURSEL, LB_GETITEMDATA, LB_SETITEMDATA = 0x180, 0x188, 0x199, 0x19A
 WM_INITDIALOG, WM_COMMAND, WM_CLOSE = 0x110, 0x111, 0x10
 IDOK, IDCANCEL, IDYES, IDNO = 1, 2, 6, 7
-EARTHQUAKE = 37                       # a Popup Event
+ALLERGY = 40                          # Allergy Season: a Popup Event whose CanFire is always true (`mov al, 1; ret`)
 # What the player is told when a bought event cannot happen: given back only when it was charged.
 NOTHING_CHARGED = "That event can't happen right now, so nothing happened. Nothing was charged."
 GIVEN_BACK = "That event can't happen right now, so nothing happened. Your $2000 was given back."
@@ -60,7 +60,7 @@ extern "C" __declspec(dllexport) void __cdecl T_Logs(int on) {
 }
 extern "C" __declspec(dllexport) const wchar_t *__cdecl T_Log() { return gTLog; }
 extern "C" __declspec(dllexport) int __cdecl T_Ids(int which) {
-    return which == 0 ? ID_PE_GO : which == 1 ? ID_CE_PLAY : which == 2 ? ID_UP_DICE : 0;
+    return which == 0 ? IDOK : which == 1 ? ID_CE_PLAY : which == 2 ? ID_UP_DICE : which == 3 ? ID_UP_PICK : 0;
 }
 extern "C" __declspec(dllexport) int __cdecl T_Pick(unsigned msg, unsigned wp) {
     return (int)PickEventProc((HWND)0x77, msg, wp, 0);
@@ -86,7 +86,7 @@ extern "C" __declspec(dllexport) void __cdecl T_Unmatched(int a, int b) {
     EvMail mail[2] = { { EV_MAIL_GAME, 37, a }, { EV_MAIL_GAME, 38, b } };
     EvMailGiveBackUnmatched(mail, 2, "C:\\Saves\\Save 1.dat", 1);
 }
-extern "C" __declspec(dllexport) void __cdecl T_MorePicked(int k) { gMoreEventsOn = true; MePlayPicked(k, (void *)0x5000); }
+extern "C" __declspec(dllexport) void __cdecl T_MorePicked(int k) { gMoreEventsOn = true; MePlayPicked(k, (void *)0x5000, false); }
 extern "C" __declspec(dllexport) void __cdecl T_CeFake(int risky) {
     static wchar_t title[] = L"The Test Event", text[] = L"Something happens.";
     static CePage page;
@@ -195,6 +195,9 @@ def emu(harness_dll):
     e.seam(FIRE_EVENT, fire)                                  # the game's own Random Event (stood in for)
     e.seam(FIRE_EMAIL_EVENT, fire)
     e.seam(GAME_WINDOW, lambda emu: (0, 0))                   # no game window: the in-game popup cannot be built
+    ptd = e.alloc(0x100)
+    e.seam(0x49D9E5, lambda emu: (ptd, 0))                    # the C runtime's _getptd (its rand seed at +0x14)
+    e.seam(0x422320, lambda emu: (0, 0))                      # the game clock (CMoney::UpdateInterest reads it)
     e.dyn_procs["QueryActCtxW"] = lambda emu: (1, 28)
     e.dyn_procs["FindActCtxSectionStringW"] = lambda emu: (0, 20)
 
@@ -219,6 +222,9 @@ def emu(harness_dll):
         "DialogBoxIndirectParamW": dialog,
         "EnableWindow": lambda emu: (0, 8),
         "IsWindowEnabled": lambda emu: (1, 4),
+        "CheckDlgButton": lambda emu: (1, 12),
+        "IsDlgButtonChecked": lambda emu: (0, 8),
+        "InvalidateRect": lambda emu: (1, 12),
         "MoveFileExA": lambda emu: (1, 12),
         "GetLastError": lambda emu: (0, 0),
     })
@@ -255,66 +261,88 @@ def rec(kind, *lines):
     return [kind, "-1", "".join(line + "\n" for line in lines)]
 
 
-def pick_open(e, index=EARTHQUAKE):
+def pick_open(e, index=ALLERGY):
     e.call(e.dll_export("T_Pick"), (WM_INITDIALOG, 0))
     e.sel = [data for _, data in e.rows].index(index)
 
 
-# ---- Pick an Event
-def test_closing_pick_an_event_charges_nothing_and_is_logged(emu):
+MADE = ("Purchase made", "Item: Pick an Event", "Event: An Event (Popup Event)", "Price: $2000", "Charged: $2000",
+        "Changed by: Pick an Event")
+
+
+# ---- Pick an Event (the Virtual Villagers patcher's words: the VF area-1 shared spec, 2026-12-11)
+def test_closing_pick_an_event_charges_nothing_shows_nothing_and_is_logged(emu):
     pick_open(emu)
     emu.call(emu.dll_export("T_Pick"), (WM_COMMAND, IDCANCEL))     # Cancel, or Esc
     emu.call(emu.dll_export("T_Pick"), (WM_CLOSE, 0))              # the window's X
     assert money(emu) == 10000 and emu.call(emu.dll_export("T_PickPending")) == 0
+    assert emu.boxes == []                                         # no message
     assert purchases(emu) == [
-        rec("Purchase cancelled", "Item: Pick an Event", "Price: $2000", "Charged: nothing", "How: Cancel (or Esc)"),
-        rec("Purchase cancelled", "Item: Pick an Event", "Price: $2000", "Charged: nothing", "How: the window's X")]
+        rec("Purchase cancelled", "Item: Pick an Event", "Price: $2000", "Charged: nothing",
+            "Reason: The picker was closed with Cancel or Esc."),
+        rec("Purchase cancelled", "Item: Pick an Event", "Price: $2000", "Charged: nothing",
+            "Reason: The picker was closed with the window's X.")]
 
 
-def test_no_on_the_price_question_charges_nothing_and_is_logged(emu):
+def test_cancel_on_the_price_question_charges_nothing_and_is_logged(emu):
     pick_open(emu)
-    emu.answers = [IDNO]
+    emu.answers = [IDCANCEL]
     emu.call(emu.dll_export("T_Pick"), (WM_COMMAND, emu.call(emu.dll_export("T_Ids"), (0,))))
     assert money(emu) == 10000 and emu.call(emu.dll_export("T_PickPending")) == 0
+    assert emu.boxes == ["Do you want to buy Pick an Event (An Event) for $2000?\r\n\r\nPress OK to confirm, or Cancel."]
     assert purchases(emu) == [rec("Purchase cancelled", "Item: Pick an Event", "Event: An Event (Popup Event)",
-                                  "Price: $2000", "Charged: nothing", "How: No on the price question")]
+                                  "Price: $2000", "Charged: nothing",
+                                  "Reason: Cancel was pressed on the price question.")]
 
 
-def test_a_pick_the_family_cannot_afford_is_refused_and_logged(emu):
-    set_money(emu, 1500)
+def test_a_family_that_cannot_pay_is_told_before_the_picker_opens_and_it_is_logged(emu):
+    set_money(emu, 1500.75)
+    opened = []
+    emu.on_dialog = lambda emu: opened.append(1)
+    emu.call(emu.dll_export("T_Upgrades"), (emu.call(emu.dll_export("T_Ids"), (3,)),))
+    assert opened == [] and money(emu) == 1500.75 and emu.call(emu.dll_export("T_PickPending")) == 0
+    assert emu.boxes == ["This costs $2000, and your family has $1500."]
+    assert purchases(emu) == [rec("Purchase refused", "Item: Pick an Event", "Price: $2000", "Charged: nothing",
+                                  "Reason: This costs $2000, and your family has $1500.")]
+    set_money(emu, 2000)                                              # enough: the picker opens
+    emu.call(emu.dll_export("T_Upgrades"), (emu.call(emu.dll_export("T_Ids"), (3,)),))
+    assert opened == [1] and len(purchases(emu)) == 1
+
+
+def test_a_bought_pick_says_it_is_on_its_way_and_is_logged_when_it_is_paid(emu):
     pick_open(emu)
+    emu.answers = [IDOK, IDOK]
     emu.call(emu.dll_export("T_Pick"), (WM_COMMAND, emu.call(emu.dll_export("T_Ids"), (0,))))
-    assert money(emu) == 1500 and emu.call(emu.dll_export("T_PickPending")) == 0
-    assert purchases(emu) == [rec("Purchase refused", "Item: Pick an Event", "Event: An Event (Popup Event)",
-                                  "Price: $2000", "Charged: nothing", "How: not enough money ($1500)")]
-
-
-def test_a_bought_pick_is_logged_with_no_extra_record(emu):
-    pick_open(emu)
-    emu.call(emu.dll_export("T_Pick"), (WM_COMMAND, emu.call(emu.dll_export("T_Ids"), (0,))))
-    assert emu.call(emu.dll_export("T_PickPending")) == EARTHQUAKE and money(emu) == 10000
+    assert emu.call(emu.dll_export("T_PickPending")) == ALLERGY and money(emu) == 10000
+    assert emu.boxes == ["Do you want to buy Pick an Event (An Event) for $2000?\r\n\r\nPress OK to confirm, or Cancel.",
+                         "An Event is on its way."]
+    assert records(emu) == []                                         # nothing paid yet
     emu.fired = 1
-    emu.call(emu.dll_export("T_FirePicked"), (EARTHQUAKE,))
+    emu.call(emu.dll_export("T_FirePicked"), (ALLERGY,))
     assert money(emu) == 8000
-    assert records(emu) == [["EVENT 9", "-1", "2000"]]                # the Pick an Event record, as before
+    assert records(emu) == [rec(*MADE), ["EVENT 9", "-1", "2000"]]    # then the Pick an Event record, as before
 
 
 def test_a_pick_that_cannot_happen_is_given_back_and_logged(emu):
     pick_open(emu)
     emu.fired = 0
-    emu.call(emu.dll_export("T_FirePicked"), (EARTHQUAKE,))
+    emu.call(emu.dll_export("T_FirePicked"), (ALLERGY,))
     assert money(emu) == 10000                                        # charged, then given back: never more
-    assert purchases(emu) == [rec("Purchase refunded", "Item: Pick an Event", "Event: An Event (Popup Event)",
-                                  "Price: $2000", "Charged: $2000, given back", "How: it could not happen now")]
+    assert emu.boxes == [GIVEN_BACK]
+    assert purchases(emu) == [rec(*MADE),
+                              rec("Purchase refunded", "Item: Pick an Event", "Event: An Event (Popup Event)",
+                                  "Price: $2000", "Charged: $2000, given back", "Reason: It could not happen now.")]
 
 
 def test_a_picked_email_that_cannot_be_queued_is_given_back_and_logged(emu):
     email = next(i for i in range(1, 72) if emu.call(emu.dll_export("T_IsEmail"), (i,)))
     emu.call(emu.dll_export("T_FirePicked"), (email,))               # the mail queue is off: it cannot wait
     assert money(emu) == 10000
-    assert purchases(emu) == [rec("Purchase refunded", "Item: Pick an Event", "Event: An Event (Email Event)",
+    made = ("Purchase made", "Item: Pick an Event", "Event: An Event (Email Event)") + MADE[3:]
+    assert purchases(emu) == [rec(*made),
+                              rec("Purchase refunded", "Item: Pick an Event", "Event: An Event (Email Event)",
                                   "Price: $2000", "Charged: $2000, given back",
-                                  "How: its e-mail could not be put on the computer")]
+                                  "Reason: Its e-mail could not be put on the computer.")]
 
 
 def test_a_picked_email_that_cannot_happen_when_opened_is_given_back_and_logged(emu):
@@ -322,10 +350,12 @@ def test_a_picked_email_that_cannot_happen_when_opened_is_given_back_and_logged(
     set_money(emu, 8000)                                              # paid when it was put on the computer
     emu.fired = 0
     assert emu.call(emu.dll_export("T_MailOpen"), (1, email, 2000)) == 0
-    assert money(emu) == 10000
-    assert purchases(emu) == [rec("Purchase refunded", "Item: Pick an Event", "Event: An Event (Email Event)",
-                                  "Price: $2000", "Charged: $2000, given back",
-                                  "How: it could not happen when its e-mail was opened")]
+    assert emu.call(emu.dll_export("T_MailOpen"), (1 | 0x100, email, 2000)) == 0   # picked with the override
+    assert money(emu) == 12000
+    refunded = ("Purchase refunded", "Item: Pick an Event", "Event: An Event (Email Event)", "Price: $2000",
+                "Charged: $2000, given back")
+    assert purchases(emu) == [rec(*refunded, "Reason: It could not happen when its e-mail was opened."),
+                              rec(*refunded, "Override: on", "Reason: It could not happen when its e-mail was opened.")]
 
 
 def test_waiting_emails_given_back_for_another_save_are_logged(emu):
@@ -333,7 +363,7 @@ def test_waiting_emails_given_back_for_another_save_are_logged(emu):
     assert money(emu) == 12500
     assert purchases(emu) == [rec("Purchase refunded", "Item: Pick an Event", "E-mails waiting: 2",
                                   "Price: $2500", "Charged: $2500, given back",
-                                  "How: the loaded save is not the one they were bought in")]
+                                  "Reason: The loaded save is not the one they were bought in.")]
 
 
 def test_a_more_events_pick_nobody_can_take_is_refused_and_logged(emu):
@@ -344,7 +374,7 @@ def test_a_more_events_pick_nobody_can_take_is_refused_and_logged(emu):
     assert len(got) == 1 and got[0][0] == "Purchase refused"
     lines = got[0][2].splitlines()
     assert lines[0] == "Item: Pick an Event" and lines[1].startswith("Event: ")
-    assert lines[2:] == ["Price: $2000", "Charged: nothing", "How: it could not happen now"]
+    assert lines[2:] == ["Price: $2000", "Charged: nothing", "Reason: It could not happen now."]
 
 
 # ---- Roll the Dice
@@ -452,5 +482,5 @@ def test_without_the_log_nothing_is_written_and_nothing_breaks(emu):
     emu.call(emu.dll_export("T_Logs"), (0,))
     pick_open(emu)
     emu.call(emu.dll_export("T_Pick"), (WM_COMMAND, IDCANCEL))
-    emu.call(emu.dll_export("T_FirePicked"), (EARTHQUAKE,))
+    emu.call(emu.dll_export("T_FirePicked"), (ALLERGY,))
     assert records(emu) == [] and money(emu) == 10000

@@ -286,6 +286,11 @@ static bool ConfirmRisky(HWND owner, const wchar_t *text) {
     return MessageBoxW(owner, Tr(text), TR(L"Virtual Families 1 Fun Patcher"),
                        MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
 }
+// A Windows message with its own title (Pick an Event's "Not enough money", "Pick an Event"; the Virtual Villagers
+// patcher's boxes): `flags` the MB_ buttons and icon; the button pressed.
+static int MessageTitled(HWND owner, const wchar_t *text, const wchar_t *title, UINT flags) {
+    return MessageBoxW(owner, Tr(text), Tr(title), flags);
+}
 
 // ---- Free and Guaranteed Cheats (setting FreeAndGuaranteedCheats, off by default; the owner, 2026-11-01)
 // The cheats that give something for nothing or never fail are behind their own setting: Force Successful
@@ -1063,7 +1068,9 @@ static void LogPurchase(int what, const wchar_t *item, const wchar_t *detail, in
                         int who = -1);
 static bool RollPending;
 static int gPickPending;             // Pick an Event (events.inc): the event to fire once the store's windows close
+static bool gPickOverride;           // ... picked with the override ticked (events.inc)
 static bool ShowPickEvent(HWND owner);
+static bool PickAffordable(HWND owner);   // events.inc: false (told and logged) when the family cannot pay
 static int ShowStory(HWND menu);  // story_page.inc: the menu button chosen there, or 0
 static bool ShowCustomEvents(HWND owner);   // custom_events.inc
 
@@ -1112,7 +1119,9 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         case ID_UP_SERVICES: ShowServices(dlg); break;
         case ID_UP_TIME: ShowTime(dlg); break;
         case ID_UP_ACH: ShowAchievements(dlg); break;
-        case ID_UP_PICK: if (ShowPickEvent(dlg)) EndDialog(dlg, 0); break;   // the event shows the game's own dialog
+        case ID_UP_PICK:   // the money first, as Virtual Villagers' Pick Island Event; the event shows the game's dialog
+            if (PickAffordable(dlg) && ShowPickEvent(dlg)) EndDialog(dlg, 0);
+            break;
         case ID_UP_STORY:
             // Story / Cheat Upgrades: its Story buttons are this menu's own, clicked here once the page closes
             if (int next = ShowStory(dlg)) SendMessageW(dlg, WM_COMMAND, MAKEWPARAM(next, BN_CLICKED), 0);
@@ -1902,6 +1911,7 @@ static const wchar_t *FamilyFullText() {
 
 #include "features.inc"
 #include "sliders.inc"
+#include "resizable.inc"
 #include "events.inc"
 #include "ingame_popup.inc"
 #include "custom_events.inc"
@@ -1933,6 +1943,7 @@ static bool __fastcall StoreHandleMessage(void *scene, void *, int message, int 
     if (message == MessageButtonClicked && param == UpgradesButtonId) {
         RollPending = false;
         gPickPending = 0;
+        gPickOverride = false;
         gCustomPending = 0;
         gFamilyAction = 0;
         {

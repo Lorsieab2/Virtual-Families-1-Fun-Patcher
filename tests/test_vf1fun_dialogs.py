@@ -930,10 +930,7 @@ static void RuntimeTexts() {
                   L"to Revive... found nobody who died before that."));
     RuntimeFit("Revive a Family Member", ReviveTemplate, ID_RV_INFO,
                TR(L"Some details of them are not known (they died before Revive was on): those start fresh."));
-    swprintf(s, 1000, L"%ls %ls", L"The picked event pops up as soon as the Upgrades menu is closed, if it can happen "
-             L"now. Price: $2000000. If it can't happen now, nothing happens and your money is given back.",
-             TR(L"An Email Event arrives on the computer: drop a family member on it to read it."));
-    RuntimeFit("Pick an Event", PickEventTemplate, ID_PE_NOTE, s);
+    RuntimeFit("Pick an Event", PickEventTemplate, ID_PE_HEAD, TR(L"Choose the event that will happen next:"));
     RuntimeFit("Custom Events", CustomEventsTemplate, ID_CE_NOTE,
                L"Your own events: from the patcher's Custom Events folder, and the ones written here in the game. The "
                L"picked one pops up as soon as the Upgrades menu is closed. Price: $2000000. An event written here "

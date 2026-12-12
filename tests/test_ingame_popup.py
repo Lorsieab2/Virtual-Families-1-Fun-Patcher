@@ -773,10 +773,13 @@ def test_pick_an_event_reads_each_title_once_for_its_list():
     assert titles.count("GetString(StringsGet(), gEventTitleId[i])") == 1
     proc = _func(EVENTS, "static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {")
     init = proc.split("case WM_INITDIALOG: {", 1)[1].split("case WM_COMMAND:", 1)[0]
-    assert init.index("EventTitlesRead();") < init.index("EventLabel(i, line, 200);")
-    assert "else { EventTitlesRead(); EventLabel(index, label, 200); }" in proc
+    assert init.index("EventTitlesRead();") < init.index("PickFillList(dlg);")   # the list's labels after the titles
+    chosen = _func(EVENTS, "static bool PickChosen(HWND dlg) {")
+    assert "gEventTitle[index]" in chosen and "GetString" not in chosen      # the price question: the titles read
+    fill = _func(EVENTS, "static void PickFillList(HWND dlg) {")
+    assert "EventTitlesRead" not in fill and "GetString" not in fill          # refilled with the titles read once
     # both lists filled in one go, then drawn once (200 lines: 19 ms one by one, 2 ms so)
-    for body in (init, _func(CUSTOM, "static void CeFillList(HWND dlg, int select) {")):
+    for body in (fill, _func(CUSTOM, "static void CeFillList(HWND dlg, int select) {")):
         assert body.index("WM_SETREDRAW, FALSE") < body.index("LB_ADDSTRING") < body.index("WM_SETREDRAW, TRUE")
 
 

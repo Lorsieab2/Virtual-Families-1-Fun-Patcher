@@ -177,6 +177,14 @@ def emu(harness_dll):
     e.seam(0x44FD90, lambda emu: (title, 4))                  # ::GetString: one title for every id
     e.seam(0x423660, lambda emu: (gs, 0))                     # theGameState::Get
     e.seam(0x44C560, sound)                                   # the cash sound
+    # Pick an Event asks each event's own CanFire (events.inc PickProbe): the C runtime's _getptd (rand's seed), the
+    # game clock and the current family, as the game has them
+    ptd = e.alloc(0x100)
+    family = e.alloc(0x200)
+    e.write(family, b"\x01")
+    e.seam(0x49D9E5, lambda emu: (ptd, 0))
+    e.seam(0x422320, lambda emu: (0, 0))
+    e.seam(0x481730, lambda emu: (family, 0))
 
     def send(emu):
         msg, wp, lp = emu.arg(1), emu.arg(2), emu.arg(3)
@@ -215,6 +223,9 @@ def emu(harness_dll):
         "MessageBoxW": message,
         "GetDlgItemTextW": get_text,
         "GetLastError": lambda emu: (0, 0),
+        "EnableWindow": lambda emu: (0, 8),
+        "CheckDlgButton": lambda emu: (1, 12),
+        "InvalidateRect": lambda emu: (1, 12),
     })
     return e
 

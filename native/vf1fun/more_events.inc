@@ -240,9 +240,14 @@ static bool MeMarriedAtHome(int i) {
     return a >= 0 && b >= 0 && a != b && (i == a || i == b) && MeAtHome(a) && MeAtHome(b);
 }
 
+// Pick an Event's override (events.inc) for the pick being looked at or played: the same relaxing as Every Random
+// Event Can Happen (no age limits or own needs, no night or two people), never the TV or the money.
+static bool gMeForce;
+static bool MeRelaxed() { return gEveryEventOn || gMeForce; }
+
 static bool MePersonFits(const MeInfo &e, int i) {
     if (!MeAtHome(i)) return false;
-    if (gEveryEventOn) return true;                     // Every Random Event Can Happen: no age limits or own needs
+    if (MeRelaxed()) return true;                       // Every Random Event Can Happen: no age limits or own needs
     int age = MeAge(i);
     if (!((e.ageLow < 0 || age >= e.ageLow) && (e.ageHigh < 0 || age < e.ageHigh))) return false;
     // what the event's words take for granted about the person (vf1_more_events.NEEDS 7..9)
@@ -275,7 +280,7 @@ static bool MeNeedsHold(const MeInfo &e) {
     // the family can pay what the event may take (after Pick an Event's price): never skipped, as a trip's price
     int cost = MeCost(e);
     if (cost > 0 && (float)cost > CurrentMoney() - (float)gMeHeld) return false;
-    if (gEveryEventOn) return true;   // Every Random Event Can Happen: only the TV (technically impossible without)
+    if (MeRelaxed()) return true;     // Every Random Event Can Happen: only the TV (technically impossible without)
     if ((e.needs & (1u << ME_NEED_NIGHT)) && IsDayTime(Night)) return false;
     if (e.needs & (1u << ME_NEED_TWO)) {
         int home = 0;
@@ -302,15 +307,24 @@ static bool MeFiltersAllow(const MeInfo &e) {
 // A mixer touches no filter itself: its lines that touch a ticked one are left out where they are drawn (MxFits).
 static bool MeListed(int k) { return MeIsMixer(k) || (k >= 0 && k < ME_COUNT && MeFiltersAllow(gMoreEvents[k])); }
 
-static int MxPickPerson(int m);
+
+static int MxFitList(int m, int *fits);
+
+// Everyone event k may happen to now, into `fits` (VillagerSlots); how many (no random draw: Pick an Event's list
+// asks it, MePickPerson draws from it).
+static int MeFitList(int k, int *fits) {
+    if (MeIsMixer(k)) return MxFitList(k - ME_COUNT, fits);
+    const MeInfo &e = gMoreEvents[k];
+    if (!MeListed(k) || !MeNeedsHold(e)) return 0;
+    int n = 0;
+    for (int i = 0; i < VillagerSlots; ++i) if (MePersonFits(e, i)) fits[n++] = i;
+    return n;
+}
 
 // The person (or -1 when the event cannot happen now).
 static int MePickPerson(int k) {
-    if (MeIsMixer(k)) return MxPickPerson(k - ME_COUNT);
-    const MeInfo &e = gMoreEvents[k];
-    if (!MeListed(k) || !MeNeedsHold(e)) return -1;
-    int fits[VillagerSlots], n = 0;
-    for (int i = 0; i < VillagerSlots; ++i) if (MePersonFits(e, i)) fits[n++] = i;
+    int fits[VillagerSlots];
+    int n = MeFitList(k, fits);
     return n ? fits[CeRandom((unsigned)n)] : -1;
 }
 
@@ -435,14 +449,14 @@ static bool MxFits(const MxLine &l, int person) {
 // as an event's are: MePersonFits).
 static bool MxAnyFits(const MxLine *pool, int n, int person) {
     for (int i = 0; i < n; ++i) if (MxFits(pool[i], person)) return true;
-    return person >= 0 && gEveryEventOn && MxAnyFits(pool, n, -1);
+    return person >= 0 && MeRelaxed() && MxAnyFits(pool, n, -1);
 }
 
 // A line of the pool for the person, each that fits equally likely (-1: none).
 static int MxPick(const MxLine *pool, int n, int person) {
     int fit[32], k = 0;
     for (int i = 0; i < n && k < 32; ++i) if (MxFits(pool[i], person)) fit[k++] = i;
-    if (!k && person >= 0 && gEveryEventOn) return MxPick(pool, n, -1);
+    if (!k && person >= 0 && MeRelaxed()) return MxPick(pool, n, -1);
     return k ? fit[CeRandom((unsigned)k)] : -1;
 }
 
@@ -467,7 +481,7 @@ static bool MxPlaceOpen(int p) {
 // An open place whose funny line (it names the person) fits the person's age (the owner's age rule; Every Random
 // Event Can Happen skips it, as it skips an event's ages).
 static bool MxPlaceFor(int p, int person) {
-    return MxPlaceOpen(p) && (MxFits(gMxTripPlaces[p].funny, person) || gEveryEventOn);
+    return MxPlaceOpen(p) && (MxFits(gMxTripPlaces[p].funny, person) || MeRelaxed());
 }
 
 static int MxPickPlace(int person) {
@@ -476,10 +490,10 @@ static int MxPickPlace(int person) {
     return n ? open[CeRandom((unsigned)n)] : -1;
 }
 
-// The person (-1: the mixer cannot happen now): for a trip, someone at home a place the family can afford fits; for
-// a Milestone or Good News, someone a line fits.
-static int MxPickPerson(int m) {
-    int fits[VillagerSlots], n = 0;
+// Everyone mixer m may happen to now (none: it cannot happen now): for a trip, someone at home a place the family can
+// afford fits; for a Milestone or Good News, someone a line fits. How many, into `fits`.
+static int MxFitList(int m, int *fits) {
+    int n = 0;
     for (int i = 0; i < VillagerSlots; ++i) {
         if (!MeAtHome(i)) continue;
         if (m == MX_TRIP) {
@@ -491,7 +505,7 @@ static int MxPickPerson(int m) {
         if (m == MX_NEWS && !MxAnyFits(gMxNewsLines, MX_LEN(gMxNewsLines), i)) continue;
         fits[n++] = i;
     }
-    return n ? fits[CeRandom((unsigned)n)] : -1;
+    return n;
 }
 
 // ---- the mixers' texts (each a new string the caller frees; 0 when out of memory)
@@ -826,33 +840,113 @@ static void MeGiveBack(int cost) {
     Message(GameWindow(), s);
 }
 
+// Pick an Event's list (events.inc): what event k needs that is not there now, in words, with the override's relaxing
+// when `force` (*unsafe: a need the override never skips, the TV or the money, so it can not be forced safely).
+static void MeWhy(int k, bool force, wchar_t *out, int cap, bool *unsafe) {
+    *unsafe = false;
+    bool was = gMeForce;
+    gMeForce = force;
+    gMeHeld = PickAnEventCost();                 // what is left once Pick an Event is paid
+    const wchar_t *words = 0;
+    wchar_t money[200];
+    if (MeIsMixer(k)) {
+        bool place = false;
+        for (int p = 0; p < MX_TRIP_PLACES && !place; ++p) place = MxPlaceOpen(p);
+        if (k - ME_COUNT == MX_TRIP && !place) {
+            *unsafe = true;
+            words = TR(L"a trip the family can pay for once Pick an Event is paid");
+        } else {
+            words = MeRelaxed() ? TR(L"a family member at home") : TR(L"a family member at home its words fit");
+        }
+    } else if (k >= 0 && k < ME_COUNT) {
+        const MeInfo &e = gMoreEvents[k];
+        unsigned char *gs = (unsigned char *)GameStateGet();
+        int cost = MeCost(e), home = 0;
+        for (int i = 0; i < VillagerSlots; ++i) if (MeAtHome(i)) ++home;
+        if ((e.needs & (1u << ME_NEED_TV)) && !(gs && gs[0x17C] == 1)) {
+            *unsafe = true;
+            words = TR(L"a TV");
+        } else if (cost > 0 && (float)cost > CurrentMoney() - (float)gMeHeld) {
+            *unsafe = true;
+            swprintf(money, 200, TR(L"$%d for what it may cost, once Pick an Event is paid"), cost);
+            words = money;
+        } else if (!MeRelaxed() && (e.needs & (1u << ME_NEED_NIGHT)) && IsDayTime(Night)) {
+            words = TR(L"night time");
+        } else if (!MeRelaxed() && (e.needs & (1u << ME_NEED_TWO)) && home < 2) {
+            words = TR(L"two family members at home");
+        } else {
+            words = MeRelaxed() ? TR(L"a family member at home")
+                                : TR(L"a family member at home it fits (its ages and what it needs)");
+        }
+    }
+    wcsncpy_s(out, cap, words ? words : L"", _TRUNCATE);
+    gMeHeld = 0;
+    gMeForce = was;
+}
+
+// 1 when event k can happen now (with the override's relaxing when `force`), else 0 and `why` (when given): "it
+// needs ..." or "it can not be forced safely: it needs ...". No random draw: nothing changes.
+static int MePickState(int k, bool force, wchar_t *why, int cap) {
+    if (why) why[0] = 0;
+    if (k < 0 || k >= MoreEventCount()) return 0;
+    int fits[VillagerSlots];
+    bool was = gMeForce;
+    gMeForce = force;
+    gMeHeld = PickAnEventCost();
+    int n = MeFitList(k, fits);
+    gMeHeld = 0;
+    gMeForce = was;
+    if (n > 0) return 1;
+    if (why) {
+        wchar_t words[400];
+        bool unsafe;
+        MeWhy(k, force, words, 400, &unsafe);
+        swprintf(why, cap, force && unsafe ? TR(L"it can not be forced safely: it needs %s.") : TR(L"it needs %s."),
+                 words);
+    }
+    return 0;
+}
+
+// What event k needs (no override), in words: "Normally not possible right now (it needs ...)".
+static void MeNeedsWords(int k, wchar_t *out, int cap) {
+    bool unsafe;
+    MeWhy(k, false, out, cap, &unsafe);
+}
+
 // After the store's windows have closed: the picked one, if it can happen now (else the money back, as the game's).
 // A Popup Event shows at once, in the game's popup; an Email Event waits on the computer (event_mail.inc) until a
-// family member is dropped on it.
-static void MePlayPicked(int k, void *scene) {
+// family member is dropped on it. `force`: picked with the override (as Every Random Event Can Happen relaxes it).
+static void MePlayPicked(int k, void *scene, bool force) {
     int cost = PickAnEventCost();
     gMeHeld = cost;                              // a trip only to a place the family can pay for after this price
+    gMeForce = force;
     int person = MePickPerson(k);
     gMeHeld = 0;
     bool email = MeKind(k) == ME_EMAIL;
     if (person < 0 || (!email && !IgCanShow(scene, person))) {
-        LogPick(PURCHASE_REFUSED, kPickMoreBase + k, cost, LOG_EN(L"it could not happen now"));
+        gMeForce = false;
+        LogPick(PURCHASE_REFUSED, kPickMoreBase + k, cost, LOG_EN(L"It could not happen now."), force);
         NothingChargedMessage();                 // nothing was taken yet
         return;
     }
     MoneyAdjust(Money, (float)-cost, false);
+    LogPick(PURCHASE_MADE, kPickMoreBase + k, cost, 0, force);
     if (email) {
-        if (!EvMailQueue(EV_MAIL_MORE, k, cost)) {
+        gMeForce = false;
+        if (!EvMailQueue(EV_MAIL_MORE | (force ? EV_MAIL_OVERRIDE : 0), k, cost)) {
             MoneyAdjust(Money, (float)cost, false);
-            LogPick(PURCHASE_REFUNDED, kPickMoreBase + k, cost, LOG_EN(L"its e-mail could not be put on the computer"));
+            LogPick(PURCHASE_REFUNDED, kPickMoreBase + k, cost, LOG_EN(L"Its e-mail could not be put on the computer."),
+                    force);
             MeGiveBack(cost);
         }
         return;
     }
     MeCountEvent();                              // as a picked game event counts, through FireEvent
-    if (!MePlay(k, person, scene)) {
+    bool played = MePlay(k, person, scene);
+    gMeForce = false;
+    if (!played) {
         MoneyAdjust(Money, (float)cost, false);
-        LogPick(PURCHASE_REFUNDED, kPickMoreBase + k, cost, LOG_EN(L"it could not happen now"));
+        LogPick(PURCHASE_REFUNDED, kPickMoreBase + k, cost, LOG_EN(L"It could not happen now."), force);
         MeGiveBack(cost);
         return;
     }
@@ -860,13 +954,17 @@ static void MePlayPicked(int k, void *scene) {
 }
 
 // A picked More Events e-mail, opened on the computer (event_mail.inc): it happens now, if it still can.
-static bool MeDeliverPicked(int k, int cost, void *scene) {
+static bool MeDeliverPicked(int k, int cost, void *scene, bool force) {
+    gMeForce = force;
     int person = k >= 0 && k < MoreEventCount() ? MePickPerson(k) : -1;
-    if (person < 0 || !IgCanShow(scene, person)) return false;
-    MeCountEvent();
-    if (!MePlay(k, person, scene)) return false;
-    LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);
-    return true;
+    bool played = person >= 0 && IgCanShow(scene, person);
+    if (played) {
+        MeCountEvent();
+        played = MePlay(k, person, scene);
+    }
+    gMeForce = false;
+    if (played) LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);
+    return played;
 }
 
 // ---- install (VF1Fun_Startup, setting MoreEvents)
