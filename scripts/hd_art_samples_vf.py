@@ -36,7 +36,7 @@ SAMPLES = {
         ("Details body", "Images/highrez_bodies_final2.png", "busiest:1", None),
         ("pet", "Images/pet_grid.png", "busiest:1", None),
         ("furniture", "Images/bbq.png", None, None),
-        ("furniture", "Images/patioSet.png", None, (120, 160, 420, 420)),
+        ("furniture", "Images/patioSet.png", None, (60, 40, 240, 240)),
         ("background crop", "Images/MapX1Y1.jpg", None, (176, 176, 336, 296)),
         ("UI: button", "Images/btn_green.png", (0, 0), None),
         ("UI: dialog tile", "Images/GreenDlgTileGrid.png", (8, 0), None),
@@ -55,7 +55,7 @@ SAMPLES = {
         ("furniture", "Images/Furniture/DoubleBedCheckeredDuvetBlue.png", (0, 0), None),
         ("background crop", "Images/MapX1Y1.jpg", None, (176, 176, 336, 296)),
         ("UI: button", "Images/btn_green.png", (0, 0), None),
-        ("UI: tool tray crop", "Images/mainToolTray.png", None, (0, 0, 200, 90)),
+        ("UI: tool tray crop", "Images/mainToolTray.png", None, (0, 0, 73, 150)),
         ("effect: sparkle", "Images/sparklestrip.png", (4, 0), None),
         ("patcher: holiday body", "vf2fp/Images/VillagerBodies/Female/Body_50/bodies/Frame00.png", None, None),
         ("font line", "Images/Segoe32Bold.png", "text", None),
@@ -225,6 +225,7 @@ def main():
             one = src.astype(np.float32) / 255
             if crop:
                 x0, y0, x1, y1 = crop
+                x1, y1 = min(x1, src.shape[1]), min(y1, src.shape[0])
             else:
                 vis = np.where(src[..., 3] > 0)
                 y0, y1 = max(vis[0].min() - 2, 0), min(vis[0].max() + 3, src.shape[0])
