@@ -289,7 +289,7 @@ def test_cancel_on_the_price_question_charges_nothing_and_is_logged(emu):
     emu.answers = [IDCANCEL]
     emu.call(emu.dll_export("T_Pick"), (WM_COMMAND, emu.call(emu.dll_export("T_Ids"), (0,))))
     assert money(emu) == 10000 and emu.call(emu.dll_export("T_PickPending")) == 0
-    assert emu.boxes == ["Do you want to buy Pick an Event (An Event) for $2000?\r\n\r\nPress OK to confirm, or Cancel."]
+    assert emu.boxes == ["Do you want to buy Pick an Event (An Event) for $2000?\n\nPress OK to confirm, or Cancel."]
     assert purchases(emu) == [rec("Purchase cancelled", "Item: Pick an Event", "Event: An Event (Popup Event)",
                                   "Price: $2000", "Charged: nothing",
                                   "Reason: Cancel was pressed on the price question.")]
@@ -314,7 +314,7 @@ def test_a_bought_pick_says_it_is_on_its_way_and_is_logged_when_it_is_paid(emu):
     emu.answers = [IDOK, IDOK]
     emu.call(emu.dll_export("T_Pick"), (WM_COMMAND, emu.call(emu.dll_export("T_Ids"), (0,))))
     assert emu.call(emu.dll_export("T_PickPending")) == ALLERGY and money(emu) == 10000
-    assert emu.boxes == ["Do you want to buy Pick an Event (An Event) for $2000?\r\n\r\nPress OK to confirm, or Cancel.",
+    assert emu.boxes == ["Do you want to buy Pick an Event (An Event) for $2000?\n\nPress OK to confirm, or Cancel.",
                          "An Event is on its way."]
     assert records(emu) == []                                         # nothing paid yet
     emu.fired = 1

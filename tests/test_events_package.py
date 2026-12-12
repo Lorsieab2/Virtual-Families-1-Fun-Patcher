@@ -47,20 +47,27 @@ def test_the_addresses_are_the_family_history_dlls_proven_sites():
 
 
 def test_the_picked_event_fires_through_the_games_own_path_and_the_list_is_always_put_back():
+    only = code_only(EVENTS.split("static bool FireOnlyEvent(void *scene, int index, bool force) {", 1)[1]
+                     .split("\n}\n", 1)[0])
+    empty = only.index("if (i != index) IslandEventList[i] = 0;")
+    swap = only.index("*(void ***)event = gForcedVtable;")
+    fire = only.index("(email ? FireEmailEvent : FireEvent)(IslandEventsGet(), scene)")
+    back = only.index("*(void ***)event = vtable;")
+    restore = only.index("IslandEventList[i] = kept[i];")
+    assert empty < swap < fire < back < restore
+    assert "return" not in only[empty:restore]                    # no path leaves the list emptied or the vtable swapped
     body = code_only(EVENTS.split("static void FirePickedEvent(void *scene, int index) {", 1)[1].split("\n}\n", 1)[0])
-    empty = body.index("if (i != index) IslandEventList[i] = 0;")
-    fire = body.index("(email ? FireEmailEvent : FireEvent)(IslandEventsGet(), scene)")
-    restore = body.index("IslandEventList[i] = kept[i];")
-    assert empty < fire < restore
-    assert "return" not in body[empty:restore]                    # no path leaves the list emptied
-    assert body.index("MoneyAdjust(Money, (float)-cost, false);") < empty
+    charge = body.index("MoneyAdjust(Money, (float)-cost, false);")
+    fired = body.index("if (!FireOnlyEvent(scene, index, over)) {")
+    assert charge < fired
     refund = body.rindex("MoneyAdjust(Money, (float)cost, false);")   # the popup's (an e-mail waits: event_mail.inc)
-    assert refund > restore and "if (!fired)" in body[restore:refund]
+    assert refund > fired
     # a picked e-mail is not fired here: it waits on the computer, the money back only if it cannot be put there
     mail = body.index("if (EventIsEmail(IslandEventList[index])) {")
-    assert mail < empty and "EvMailQueue(EV_MAIL_GAME, index, cost)" in body[mail:empty]
+    assert mail < fired and "EvMailQueue(EV_MAIL_GAME | (over ? EV_MAIL_OVERRIDE : 0), index, cost)" in body[mail:fired]
     assert "LogFamilyEvent(LOGS_PICK_EVENT, -1, cost);" in body
-    # nothing forces an event past its own CanFire: the chooser still asks it (no vtable write, no override)
+    # the override only answers CanFire through a copy of the vtable, in the patcher's memory: the executable's code
+    # and its own vtables are never written
     assert "VirtualProtect" not in EVENTS and "WriteCode" not in EVENTS
 
 

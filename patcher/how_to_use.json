@@ -174,9 +174,14 @@
         "Adds Pick an Event to the Upgrades button: a list of all 71 of the game's Random Events, its Email Events and Popup Events by their own titles.",
         "Pick one and it happens through the game's own event, for $2,000, Roll the Dice's price (free with Free and Guaranteed Cheats).",
         "A Popup Event pops up as soon as the Upgrades menu is closed. An Email Event arrives on the computer: drop a family member on the computer to read it.",
-        "If it can't happen right now (for example The Little Visitor with no room for another child), nothing happens and the money is given back.",
+        "If your family can't pay, a \"Not enough money\" box says so before the list opens.",
+        "The list marks each event that can't happen right now (\" - not possible right now\"), and the right side says what it needs. OK is off on such an event.",
+        "Override: allow events that are normally not possible. Tick it (a warning asks first; Cancel leaves it off) to pick an event the game would not run right now, when what the event's own code needs is there: such an event happens anyway, with the family members your family has. It may not make story sense, and its effects happen as the event says. Those events show \" (only with the override)\". The box is unticked each time the list opens.",
+        "Events that are truly impossible stay closed even with the override: the right side says why (for example no family member of the kind the event needs, or no room left in the game's records).",
+        "OK asks \"Do you want to buy Pick an Event (...)?\" first, then says the event is on its way. If it still can't happen when it comes (for example The Little Visitor with no room for another child), nothing happens and the money is given back.",
         "Its choices and effects are the game's own, good or bad. Back up your saves first if you care about the family.",
-        "The window shows the list on the left and the picked event on the right: what kind it is, where it shows and its price. Cancel (or Esc) closes it without picking or paying."
+        "The window can be made bigger: drag its edge. Type a letter to jump to the events that start with it. Cancel (or Esc) closes it without picking or paying.",
+        "With the Family History Log on, every purchase is written there: Purchase made (with \"Override: on\" when it was used), cancelled, refused or refunded."
       ]
     },
     {

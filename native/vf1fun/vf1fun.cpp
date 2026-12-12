@@ -287,9 +287,9 @@ static bool ConfirmRisky(HWND owner, const wchar_t *text) {
                        MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
 }
 // A Windows message with its own title (Pick an Event's "Not enough money", "Pick an Event"; the Virtual Villagers
-// patcher's boxes): `flags` the MB_ buttons and icon; the button pressed.
+// patcher's boxes): `flags` the MB_ buttons and icon; the button pressed. Its text and title come translated (TR).
 static int MessageTitled(HWND owner, const wchar_t *text, const wchar_t *title, UINT flags) {
-    return MessageBoxW(owner, Tr(text), Tr(title), flags);
+    return MessageBoxW(owner, text, title, flags);
 }
 
 // ---- Free and Guaranteed Cheats (setting FreeAndGuaranteedCheats, off by default; the owner, 2026-11-01)

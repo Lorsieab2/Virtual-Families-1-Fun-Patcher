@@ -80,20 +80,39 @@ def test_the_needs_table_has_every_event_and_a_sentence_for_each_one_that_can_be
 
 def test_the_spec_words_are_the_pickers():
     for text in ("Choose the event that will happen next:", " - not possible right now", " (only with the override)",
-                 "Not possible right now: %s", "Not possible even with the override: %s",
+                 "Not possible right now: %ls", "Not possible even with the override: %ls",
                  "Override: allow events that are normally not possible", "Not enough money",
                  "This costs $%d, and your family has $%lld.",
-                 "Do you want to buy Pick an Event (%s) for $%d?\\r\\n\\r\\nPress OK to confirm, or Cancel.",
-                 "%s is on its way.", "it can not be forced safely: it needs %s.", "it needs %s.",
-                 "That event can't happen right now, so nothing happened. Your $%d was given back.",
-                 "With the override ticked you can pick events the game would not run right now. Such an event "
-                 "happens anyway, \" \\\n    L\"with the family members your family has"):
+                 "Do you want to buy Pick an Event (%ls) for $%d?\\n\\nPress OK to confirm, or Cancel.",
+                 "%ls is on its way.", "it can not be forced safely: it needs %ls.", "it needs %ls.",
+                 "That event can't happen right now, so nothing happened. Your $%d was given back."):
         assert text in EVENTS, text
+    joined = re.sub(r'"\s*\n\s*L"', "", EVENTS)                       # adjacent literals, as the compiler joins them
+    assert ("With the override ticked you can pick events the game would not run right now. Such an event happens "
+            "anyway, with the family members your family has: it may not make story sense, and its effects happen as "
+            "the event says.\\n\\nEvents that are truly impossible (no family member the event's own code needs, "
+            "or no room left in the game's records) stay closed.\\n\\nPress OK to turn the override on, or "
+            "Cancel.") in joined
     proc = EVENTS.split("static INT_PTR CALLBACK PickEventProc(", 1)[1].split("\n}\n", 1)[0]
     init = proc.split("case WM_INITDIALOG: {", 1)[1].split("case WM_COMMAND:", 1)[0]
     assert "gPick.override = false;" in init and "CheckDlgButton(dlg, ID_PE_OVERRIDE, BST_UNCHECKED);" in init
     assert "MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK" in proc
     assert proc.count("CheckDlgButton(dlg, ID_PE_OVERRIDE, BST_UNCHECKED);") == 2   # opening, and Cancel
+
+
+def test_the_patcher_rows_of_picked_and_custom_events_end_with_the_red_warning():
+    import vf1_patcher as vp
+    import vf1_patcher_gui as gui
+    import json
+    settings = vp.manifest_settings(json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8")))
+    for sid in ("PickAnEvent", "CustomEvents"):
+        text = gui.setting_description_text(settings[sid], settings, frozenset())
+        assert text.endswith(" **" + gui.EVENT_PICK_WARNING + "**"), sid
+        spans = gui.markup_segments(text)
+        assert spans[-1] == (gui.EVENT_PICK_WARNING, True) and spans[-1][0].startswith(gui.SETTINGS_WARNING_PREFIX)
+    assert "Warning:" not in gui.setting_description_text(settings["RollTheDice"], settings, frozenset())
+    assert "no event is ever forced" not in settings["PickAnEvent"].description
+    assert "Override box" in settings["PickAnEvent"].description
 
 
 # ===================================================================== the vanilla exe
@@ -306,8 +325,8 @@ def emu(harness_dll):
 
     def chooser_dialog(emu):           # the chooser's dialog object (a stack object): built, so it is shown
         emu.dialogs.append(emu.arg(0))
-        emu.write(emu.ecx() + 0x4C, b"\x01")
-        return emu.ecx(), 4
+        emu.write(emu.ecx + 0x4C, b"\x01")
+        return emu.ecx, 4
 
     def achievement(emu):
         emu.achievements += 1
@@ -500,8 +519,9 @@ def test_an_override_pick_waiting_as_an_email_keeps_its_override_in_the_file(emu
     assert emu.call(emu.dll_export("T_MailDecode"), (1,)) == 1
     assert emu.call(emu.dll_export("T_MailDecode"), (0x101,)) == 0x101
     assert emu.call(emu.dll_export("T_MailDecode"), (0x102,)) == 0x102
-    assert emu.call(emu.dll_export("T_MailDecode"), (0x201,)) < 0             # anything else is a damaged file
-    assert emu.call(emu.dll_export("T_MailDecode"), (3,)) < 0
+    signed = lambda v: v - (1 << 32) if v & 0x80000000 else v                  # noqa: E731
+    assert signed(emu.call(emu.dll_export("T_MailDecode"), (0x201,))) < 0     # anything else is a damaged file
+    assert signed(emu.call(emu.dll_export("T_MailDecode"), (3,))) < 0
 
 
 def test_more_events_with_the_override_relax_as_every_random_event_can_happen(emu):

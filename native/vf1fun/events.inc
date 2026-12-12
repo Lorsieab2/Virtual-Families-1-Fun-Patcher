@@ -79,7 +79,7 @@ static void EventLabel(int index, wchar_t *out, int cap) {
     }
     wchar_t number[16] = L"";
     if (same > 1) swprintf(number, 16, L" (%d)", same);
-    swprintf(out, cap, L"%s%s  (%s)", title, number, EventIsEmail(event) ? TR(L"Email Event") : TR(L"Popup Event"));
+    swprintf(out, cap, L"%ls%ls  (%ls)", title, number, EventIsEmail(event) ? TR(L"Email Event") : TR(L"Popup Event"));
 }
 
 enum { ID_PE_LIST = 760, ID_PE_HEAD, ID_PE_OVERRIDE, ID_PE_DESC };
@@ -179,16 +179,19 @@ static void LogPick(int what, int index, int price, const wchar_t *reason, bool 
 static bool PickAffordable(HWND owner) {
     int cost = PickAnEventCost();
     if (CurrentMoney() >= (float)cost) return true;
-    long long have = (long long)floor((double)CurrentMoney());
+    double money = (double)CurrentMoney();
+    long long have = (long long)money;           // whole dollars, rounded down (as floor, without the C runtime's)
+    if ((double)have > money) --have;
     wchar_t s[200], reason[200];
     swprintf(s, 200, TR(L"This costs $%d, and your family has $%lld."), cost, have);
-    MessageTitled(owner, s, TR_N(L"Not enough money"), MB_OK | MB_ICONINFORMATION);
+    MessageTitled(owner, s, TR(L"Not enough money"), MB_OK | MB_ICONINFORMATION);
     swprintf(reason, 200, LOG_EN(L"This costs $%d, and your family has $%lld."), cost, have);
     LogPick(PURCHASE_REFUSED, 0, cost, reason);
     return false;
 }
 
-// ---- what each event needs (traced from its CanFire; docs/game-mechanics/pick-an-event-needs.md)
+// ---- what each event needs (traced from its CanFire in the executable; tests/test_pick_an_event_override.py
+// checks the trace against the executable and the emulated events)
 // The kinds (VV's): PN_ALWAYS its CanFire is always true; PN_OVERRIDE the override may force it (when `forceMember`,
 // only with the family member its own code chose); PN_KIND it needs a family member of a kind the family has not got;
 // PN_ROOM room the game has not got; PN_UNSAFE it can not be forced safely. `member`: its own code goes on to use the
@@ -315,11 +318,11 @@ static int PickEventState(int index, bool force, wchar_t *why, int cap) {
     if (force && need.kind == PN_OVERRIDE && (!need.forceMember || member)) return 1;
     if (!why) return 0;
     if (force && need.kind == PN_OVERRIDE)               // its own code still needs the family member it chooses
-        swprintf(why, cap, TR(L"it needs %s."), TR(PN_JOB));
+        swprintf(why, cap, TR(L"it needs %ls."), TR(PN_JOB));
     else if (force && need.kind == PN_UNSAFE)
-        swprintf(why, cap, TR(L"it can not be forced safely: it needs %s."), Tr(needs));
+        swprintf(why, cap, TR(L"it can not be forced safely: it needs %ls."), Tr(needs));
     else
-        swprintf(why, cap, TR(L"it needs %s."), Tr(needs));
+        swprintf(why, cap, TR(L"it needs %ls."), Tr(needs));
     return 0;
 }
 
@@ -498,15 +501,15 @@ static void PickEventDescribe(HWND dlg) {
             open = true;
         } else if (gPick.override && PickRowState(index, true, 0, 0)) {
             open = true;
-            swprintf(line, 600, TR(L"Normally not possible right now (it needs %s). With the override it happens "
+            swprintf(line, 600, TR(L"Normally not possible right now (it needs %ls). With the override it happens "
                                    L"anyway, with the family members your family has: it may not make story sense, "
                                    L"and its effects happen."), PickNeedsWords(index));
             wcsncat_s(text, 8192, L"\r\n\r\n", _TRUNCATE);
             wcsncat_s(text, 8192, line, _TRUNCATE);
         } else {
             if (gPick.override) PickRowState(index, true, why, 600);
-            swprintf(line, 600, gPick.override ? TR(L"Not possible even with the override: %s")
-                                                : TR(L"Not possible right now: %s"), why);
+            swprintf(line, 600, gPick.override ? TR(L"Not possible even with the override: %ls")
+                                                : TR(L"Not possible right now: %ls"), why);
             wcsncat_s(text, 8192, L"\r\n\r\n", _TRUNCATE);
             wcsncat_s(text, 8192, line, _TRUNCATE);
         }
@@ -514,13 +517,6 @@ static void PickEventDescribe(HWND dlg) {
     SetDlgItemTextW(dlg, ID_PE_DESC, text);
     EnableWindow(GetDlgItem(dlg, IDOK), open);
 }
-
-// The override's warning (the shared spec's words: VV's OV_WARNING with "event" and "family member").
-#define PICK_OVERRIDE_WARNING TR_N( \
-    L"With the override ticked you can pick events the game would not run right now. Such an event happens anyway, " \
-    L"with the family members your family has: it may not make story sense, and its effects happen as the event " \
-    L"says.\r\n\r\nEvents that are truly impossible (no family member the event's own code needs, or no room left in " \
-    L"the game's records) stay closed.\r\n\r\nPress OK to turn the override on, or Cancel.")
 
 // OK (or a double-click on an entry that can be picked): the price question, then the pick waits for the Upgrades
 // menu to close. True when it was bought.
@@ -534,16 +530,16 @@ static bool PickChosen(HWND dlg) {
     int cost = PickAnEventCost();
     const wchar_t *title = more ? Tr(MeTitle(index - kPickMoreBase)) : gEventTitle[index];
     wchar_t s[600];
-    swprintf(s, 600, TR(L"Do you want to buy Pick an Event (%s) for $%d?\r\n\r\nPress OK to confirm, or Cancel."),
+    swprintf(s, 600, TR(L"Do you want to buy Pick an Event (%ls) for $%d?\n\nPress OK to confirm, or Cancel."),
              title, cost);
-    if (MessageTitled(dlg, s, TR_N(L"Pick an Event"), MB_OKCANCEL | MB_ICONQUESTION) != IDOK) {
+    if (MessageTitled(dlg, s, TR(L"Pick an Event"), MB_OKCANCEL | MB_ICONQUESTION) != IDOK) {
         LogPick(PURCHASE_CANCELLED, index, cost, LOG_EN(L"Cancel was pressed on the price question."), over);
         return false;
     }
     gPickPending = index;
     gPickOverride = over;
-    swprintf(s, 600, TR(L"%s is on its way."), title);
-    MessageTitled(dlg, s, TR_N(L"Pick an Event"), MB_OK | MB_ICONINFORMATION);
+    swprintf(s, 600, TR(L"%ls is on its way."), title);
+    MessageTitled(dlg, s, TR(L"Pick an Event"), MB_OK | MB_ICONINFORMATION);
     return true;
 }
 
@@ -564,8 +560,14 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             PickEventDescribe(dlg);
         } else if (LOWORD(wp) == ID_PE_OVERRIDE && HIWORD(wp) == BN_CLICKED) {
             bool on = IsDlgButtonChecked(dlg, ID_PE_OVERRIDE) == BST_CHECKED;
-            if (on && MessageTitled(dlg, TR(PICK_OVERRIDE_WARNING), TR_N(L"Pick an Event"),
-                                    MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK) {
+            // the override's warning: the shared spec's words (VV's OV_WARNING with "event" and "family member")
+            if (on && MessageTitled(dlg, TR(L"With the override ticked you can pick events the game would not run "
+                                            L"right now. Such an event happens anyway, with the family members your "
+                                            L"family has: it may not make story sense, and its effects happen as the "
+                                            L"event says.\n\nEvents that are truly impossible (no family member "
+                                            L"the event's own code needs, or no room left in the game's records) "
+                                            L"stay closed.\n\nPress OK to turn the override on, or Cancel."),
+                                    TR(L"Pick an Event"), MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2) != IDOK) {
                 CheckDlgButton(dlg, ID_PE_OVERRIDE, BST_UNCHECKED);   // Cancel: the box unticked again
                 on = false;
             }

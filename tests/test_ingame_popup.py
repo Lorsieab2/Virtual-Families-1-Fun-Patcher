@@ -244,9 +244,9 @@ def test_every_event_uses_the_in_game_popup():
 
 def test_picked_emails_wait_on_the_computer_and_survive_save_and_load():
     picked = EVENTS.split("static void FirePickedEvent(void *scene, int index) {", 1)[1].split("\n}\n", 1)[0]
-    assert "EvMailQueue(EV_MAIL_GAME, index, cost)" in picked
-    more = MORE.split("static void MePlayPicked(int k, void *scene) {", 1)[1].split("\n}\n", 1)[0]
-    assert more.index("EvMailQueue(EV_MAIL_MORE, k, cost)") < more.index("MeCountEvent();")
+    assert "EvMailQueue(EV_MAIL_GAME | (over ? EV_MAIL_OVERRIDE : 0), index, cost)" in picked
+    more = MORE.split("static void MePlayPicked(int k, void *scene, bool force) {", 1)[1].split("\n}\n", 1)[0]
+    assert more.index("EvMailQueue(EV_MAIL_MORE | (force ? EV_MAIL_OVERRIDE : 0), k, cost)") < more.index("MeCountEvent();")
     features = (NATIVE / "features.inc").read_text(encoding="utf-8")
     assert "EventMailAfterLoad(state, slot);" in features and "EventMailAfterSave(state, slot);" in features
     assert "EventMailReset();" in features

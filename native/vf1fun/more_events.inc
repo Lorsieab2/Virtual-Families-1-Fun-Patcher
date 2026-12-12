@@ -901,7 +901,7 @@ static int MePickState(int k, bool force, wchar_t *why, int cap) {
         wchar_t words[400];
         bool unsafe;
         MeWhy(k, force, words, 400, &unsafe);
-        swprintf(why, cap, force && unsafe ? TR(L"it can not be forced safely: it needs %s.") : TR(L"it needs %s."),
+        swprintf(why, cap, force && unsafe ? TR(L"it can not be forced safely: it needs %ls.") : TR(L"it needs %ls."),
                  words);
     }
     return 0;
