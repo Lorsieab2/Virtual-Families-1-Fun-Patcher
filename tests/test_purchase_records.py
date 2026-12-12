@@ -86,6 +86,18 @@ extern "C" __declspec(dllexport) void __cdecl T_Unmatched(int a, int b) {
     EvMail mail[2] = { { EV_MAIL_GAME, 37, a }, { EV_MAIL_GAME, 38, b } };
     EvMailGiveBackUnmatched(mail, 2, "C:\\Saves\\Save 1.dat", 1);
 }
+extern "C" __declspec(dllexport) int __cdecl T_Take(const unsigned char *file, unsigned n, unsigned sumLo,
+                                                    unsigned sumHi, unsigned size) {
+    gMailOn = true;
+    gMailCount = 0;
+    gMailNatural = false;
+    EvMailTake(file, n, ((unsigned long long)sumHi << 32) | sumLo, size, "C:\\Saves\\Data\\Event Mail",
+               "C:\\Saves\\Data\\Event Mail\\Save 1.dat", 1);
+    return gMailCount;
+}
+extern "C" __declspec(dllexport) unsigned __cdecl T_Mail(int i, int field) {
+    return field == 0 ? gMail[i].kind : field == 1 ? gMail[i].index : gMail[i].cost;
+}
 extern "C" __declspec(dllexport) void __cdecl T_MorePicked(int k) { gMoreEventsOn = true; MePlayPicked(k, (void *)0x5000); }
 extern "C" __declspec(dllexport) void __cdecl T_CeFake(int risky) {
     static wchar_t title[] = L"The Test Event", text[] = L"Something happens.";
@@ -96,9 +108,7 @@ extern "C" __declspec(dllexport) void __cdecl T_CeFake(int risky) {
     gCustomEventCount = gCompiledEventCount = 1;
     gCustomEventsLoaded = true;
 }
-extern "C" __declspec(dllexport) int __cdecl T_Custom(unsigned msg, unsigned wp) {
-    return (int)CustomEventsProc((HWND)0x77, msg, wp, 0);
-}
+extern "C" __declspec(dllexport) int __cdecl T_Custom() { return ShowCustomEvents((HWND)0x77) ? 1 : 0; }
 extern "C" __declspec(dllexport) int __cdecl T_CustomPending() { return gCustomPending; }
 extern "C" __declspec(dllexport) void __cdecl T_PlayCustom(unsigned scene) { PlayCustomEvent((void *)scene, 0); }
 extern "C" __declspec(dllexport) void __cdecl T_TimeSkip() { TimeSkipClicked((HWND)0x77); }
@@ -375,38 +385,67 @@ def test_roll_the_dice_with_no_event_to_happen_is_given_back_and_logged(emu):
 # ---- Custom Events
 def custom_open(e, risky=False):
     e.call(e.dll_export("T_CeFake"), (int(risky),))
-    e.rows = [["The Test Event", 0]]
-    e.sel = 0
 
 
-def test_closing_custom_events_charges_nothing_and_is_logged(emu):
+RISK_TITLE = "Custom Event: do at your own risk"
+PRICE_QUESTION = "Do you want to buy Custom Event for $2000?\r\n\r\nPress OK to confirm, or Cancel."
+
+
+def test_closing_custom_event_charges_nothing_and_is_logged(emu):
+    """Cancel, Esc or the X in the Custom Event window (DialogBoxIndirectParamW returns 0): nothing bought, logged."""
     custom_open(emu)
-    emu.call(emu.dll_export("T_Custom"), (WM_COMMAND, IDCANCEL))
-    emu.call(emu.dll_export("T_Custom"), (WM_CLOSE, 0))
+    emu.dialog_answer = 0
+    assert emu.call(emu.dll_export("T_Custom")) == 0
     assert money(emu) == 10000 and emu.call(emu.dll_export("T_CustomPending")) == 0
+    assert emu.boxes == []
     assert purchases(emu) == [
-        rec("Purchase cancelled", "Item: Custom Events", "Price: $2000", "Charged: nothing", "How: Cancel (or Esc)"),
-        rec("Purchase cancelled", "Item: Custom Events", "Price: $2000", "Charged: nothing", "How: the window's X")]
+        rec("Purchase cancelled", "Item: Custom Events", "Price: $2000", "Charged: nothing",
+            "How: The player pressed Cancel, Esc or the window's X.")]
 
 
-def test_custom_event_no_risk_cancel_and_too_poor_are_logged(emu):
-    play = emu.call(emu.dll_export("T_Ids"), (1,))
+def test_custom_event_money_first_then_risk_then_price_each_logged(emu):
+    """The area 1 spec's order: a family that cannot pay is told before the window opens (it never opens); then the
+    risky question (OK / Cancel, Cancel the default, topmost) before the price question (OK / Cancel)."""
     custom_open(emu, risky=True)
-    emu.answers = [IDNO]                                              # the price question
-    emu.call(emu.dll_export("T_Custom"), (WM_COMMAND, play))
-    emu.answers = [IDYES, IDCANCEL]                                   # then Cancel on the risk question
-    emu.call(emu.dll_export("T_Custom"), (WM_COMMAND, play))
+    opened = []
+    emu.on_dialog = lambda emu: opened.append(1)
+    emu.dialog_answer = 1                                             # Queue event: the event in place 0
     set_money(emu, 10)
-    emu.call(emu.dll_export("T_Custom"), (WM_COMMAND, play))
-    assert money(emu) == 10 and emu.call(emu.dll_export("T_CustomPending")) == 0
+    assert emu.call(emu.dll_export("T_Custom")) == 0
+    assert opened == [] and emu.boxes == ["This costs $2000, and your family has $10."]
+    set_money(emu, 10000)
+    emu.boxes = []
+    emu.answers = [IDCANCEL]                                          # Cancel on the risky question
+    assert emu.call(emu.dll_export("T_Custom")) == 0
+    assert len(opened) == 1 and len(emu.boxes) == 1
+    assert emu.boxes[0].endswith("\r\n\r\nRecommended to make a backup of the save. May cause issues with gameplay. "
+                                 "Continue at your own risk!")
+    emu.boxes = []
+    emu.answers = [IDOK, IDCANCEL]                                    # OK on the risk, Cancel on the price
+    assert emu.call(emu.dll_export("T_Custom")) == 0
+    assert emu.boxes[1] == PRICE_QUESTION
+    assert money(emu) == 10000 and emu.call(emu.dll_export("T_CustomPending")) == 0
     event = "Event: The Test Event"
     assert purchases(emu) == [
+        rec("Purchase refused", "Item: Custom Events", "Price: $2000", "Charged: nothing",
+            "How: The family has only $10."),
         rec("Purchase cancelled", "Item: Custom Events", event, "Price: $2000", "Charged: nothing",
-            "How: No on the price question"),
+            "How: The player pressed Cancel on the at-your-own-risk question."),
         rec("Purchase cancelled", "Item: Custom Events", event, "Price: $2000", "Charged: nothing",
-            "How: Cancel on the at-your-own-risk question"),
-        rec("Purchase refused", "Item: Custom Events", event, "Price: $2000", "Charged: nothing",
-            "How: not enough money ($10)")]
+            "How: The player pressed Cancel on the price question.")]
+    emu.boxes = []
+    emu.answers = [IDOK, IDOK]                                        # bought: it waits for the menu to close
+    assert emu.call(emu.dll_export("T_Custom")) == 1
+    assert emu.call(emu.dll_export("T_CustomPending")) == 1 and money(emu) == 10000   # charged when it pops up
+    assert len(purchases(emu)) == 3
+
+
+def test_a_safe_custom_event_asks_only_the_price(emu):
+    custom_open(emu)
+    emu.dialog_answer = 1
+    emu.answers = [IDOK]
+    assert emu.call(emu.dll_export("T_Custom")) == 1
+    assert emu.boxes == [PRICE_QUESTION] and purchases(emu) == []
 
 
 def test_a_custom_event_that_cannot_be_shown_is_logged(emu):
@@ -420,9 +459,9 @@ def test_a_custom_event_that_cannot_be_shown_is_logged(emu):
     event = "Event: The Test Event"
     assert purchases(emu) == [
         rec("Purchase refused", "Item: Custom Events", event, "Price: $2000", "Charged: nothing",
-            "How: its popup could not be shown"),
+            "How: Its popup could not be shown."),
         rec("Purchase refunded", "Item: Custom Events", event, "Price: $2000", "Charged: $2000, given back",
-            "How: its popup could not be shown")]
+            "How: Its popup could not be shown.")]
 
 
 # ---- Choose Time Skip Amount
@@ -433,19 +472,21 @@ def test_time_skip_cancel_no_and_too_poor_are_logged(emu):
     emu.dialog_answer = 0                                             # Cancel, Esc or the X on the years box
     emu.call(emu.dll_export("T_TimeSkip"))
     emu.dialog_answer = 6
-    emu.answers = [IDNO]                                              # No on the price question
+    emu.answers = [IDCANCEL]                                          # Cancel on the price question (OK / Cancel)
     emu.call(emu.dll_export("T_TimeSkip"))
     set_money(emu, price - 1)
+    emu.answers = [IDOK]                                              # OK: then the money is checked
     emu.call(emu.dll_export("T_TimeSkip"))
     assert money(emu) == price - 1 and emu.call(emu.dll_export("T_SkipActive")) == 0
+    assert emu.boxes[-1] == f"This costs ${price}, and your family has ${price - 1}."
     p = f"Price: ${price}"
     assert purchases(emu) == [
         rec("Purchase cancelled", "Item: Choose Time Skip Amount", p, "Charged: nothing",
-            "How: Cancel, Esc or the window's X"),
+            "How: The player pressed Cancel, Esc or the window's X on the years box."),
         rec("Purchase cancelled", "Item: Choose Time Skip Amount", "Years: 6", p, "Charged: nothing",
-            "How: No on the price question"),
+            "How: The player pressed Cancel on the price question."),
         rec("Purchase refused", "Item: Choose Time Skip Amount", "Years: 6", p, "Charged: nothing",
-            f"How: not enough money (${price - 1})")]
+            f"How: The family has only ${price - 1}.")]
 
 
 def test_without_the_log_nothing_is_written_and_nothing_breaks(emu):
@@ -454,3 +495,90 @@ def test_without_the_log_nothing_is_written_and_nothing_breaks(emu):
     emu.call(emu.dll_export("T_Pick"), (WM_COMMAND, IDCANCEL))
     emu.call(emu.dll_export("T_FirePicked"), (EARTHQUAKE,))
     assert records(emu) == [] and money(emu) == 10000
+
+
+def _fnv(data: bytes) -> int:
+    h = 0xCBF29CE484222325
+    for b in data:
+        h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def _mail_file(save_sum: int, items, save_size: int) -> bytes:
+    """The Event Mail file event_mail.inc writes (EvMailEncode)."""
+    body = b"VF1EMAIL" + struct.pack("<II", 1, 36 + 12 * len(items) + 8) + struct.pack("<Q", save_sum)
+    body += struct.pack("<III", 0, len(items), save_size)
+    for kind, index, cost in items:
+        body += struct.pack("<iii", kind, index, cost)
+    return body + struct.pack("<Q", _fnv(body))
+
+
+def test_one_unknown_waiting_email_is_given_back_and_the_rest_kept(emu):
+    """An Event Mail file with one entry this build does not know (an event number past the list, as after a change
+    to the event list) used to be refused whole and moved aside, so every waiting paid e-mail in that save was lost
+    with no money back. Now only that entry is given back and logged; the good ones stay on the computer, and the file
+    is written again without the bad one (so it is never given back twice)."""
+    written = {}
+    handles = {}
+
+    def name(e, addr):
+        return e.read(addr, 260).split(b"\0", 1)[0].decode()
+
+    def create(e):
+        handles[0x700] = name(e, e.arg(0))
+        return 0x700, 28
+
+    def write(e):
+        written[handles[e.arg(0)]] = e.read(e.arg(1), e.arg(2))
+        e.w32(e.arg(3), e.arg(2))
+        return 1, 20
+
+    moves = []
+
+    def move(e):
+        moves.append((name(e, e.arg(0)), name(e, e.arg(1))))
+        return 1, 12
+    pushes = []
+
+    def push(e):                                                       # theGameState: a mail onto the computer
+        pushes.append(e.arg(0))
+        return 0, 4
+    emu.seam(0x424500, push)
+    emu.seam(0x424030, lambda e: (0, 4))                                        # none of the game's own waits
+    emu.imports.update({
+        "CreateDirectoryA": lambda e: (1, 8),
+        "CreateFileA": create,
+        "WriteFile": write,
+        "FlushFileBuffers": lambda e: (1, 4),
+        "CloseHandle": lambda e: (1, 4),
+        "MoveFileExA": move,
+        "DeleteFileA": lambda e: (1, 4),
+    })
+    save_sum, save_size = 0x1122334455667788, 4321
+    good = [(1, EARTHQUAKE, 2000), (1, 38, 1500)]
+    data = _mail_file(save_sum, [good[0], (1, 999, 700), good[1]], save_size)
+    buf = emu.alloc(len(data))
+    emu.write(buf, data)
+    kept = emu.call(emu.dll_export("T_Take"), (buf, len(data), save_sum & 0xFFFFFFFF, save_sum >> 32, save_size))
+    assert kept == 2                                                   # the good ones stay, in their order
+    got = [tuple(emu.call(emu.dll_export("T_Mail"), (i, f)) for f in range(3)) for i in range(2)]
+    assert got == good
+    assert money(emu) == 10700                                         # only the bad one's $700 is given back
+    assert purchases(emu) == [rec("Purchase refunded", "Item: Pick an Event", "Unknown e-mail: kind 1, event 999",
+                                  "Price: $700", "Charged: $700, given back",
+                                  "How: its event is not in this patcher's event list")]
+    assert len(emu.boxes) == 1 and "$700 was given back" in emu.boxes[0]   # the player is told
+    # the file is written again with only the good ones, for the same save
+    assert moves and moves[-1][1].endswith("Save 1.dat")
+    assert list(written.values())[-1] == _mail_file(save_sum, good, save_size)
+    assert pushes                                                      # the good ones wait on the computer again
+
+
+def test_a_mail_file_for_another_save_gives_back_unknown_entries_too(emu):
+    """A file bound to another save gives back every entry, the unknown ones too (nothing paid is ever dropped)."""
+    emu.imports.update({"MoveFileExA": lambda e: (1, 12)})
+    data = _mail_file(1, [(1, EARTHQUAKE, 2000), (2, 100000, 300)], 10)
+    buf = emu.alloc(len(data))
+    emu.write(buf, data)
+    assert emu.call(emu.dll_export("T_Take"), (buf, len(data), 2, 0, 10)) == 0
+    assert money(emu) == 12300

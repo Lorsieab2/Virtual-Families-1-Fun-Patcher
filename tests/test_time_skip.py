@@ -75,11 +75,38 @@ def test_it_sells_at_the_time_warps_price_and_takes_1_to_72_years():
 def test_the_wiring():
     assert '#include "services.inc"\n#include "time_skip.inc"\n' in CPP
     assert "case ID_TC_SKIP: TimeSkipClicked(dlg); break;" in PAGES
-    assert 'TR(L"Choose Time Skip Amount: 1-72 years (%s)")' in PAGES
+    assert "SetDlgItemTextW(dlg, ID_TC_SKIP, TimeSkipButtonText(s, 128));" in PAGES
     assert "    TimeSkipTick();" in FEATURES                     # every main-scene frame
-    # dropped on a load and on Start Over / a new family, before the game's own
-    assert "GameStateLoad(void *state, void *, int slot) {\n    TimeSkipDrop();" in FEATURES
+    # a load drops the skip in memory before the game's own load; Start Over / a new family ends it
+    assert "GameStateLoad(void *state, void *, int slot) {\n    TimeSkipBeforeLoad();" in FEATURES
     assert "GameStateInitWrapper(void *state, void *) {\n    TimeSkipDrop();" in FEATURES
+    # the skip survives a quit: kept after each save of a family slot, given back after its load
+    assert "        EventMailAfterLoad(state, slot);\n        TimeSkipAfterLoad(state, slot);\n" in FEATURES
+    assert "        EventMailAfterSave(state, slot);\n        TimeSkipAfterSave(state, slot);\n" in FEATURES
+    assert 'GetProcAddress(logs, "VF1Logs_RecordSlot")' in CPP
+    # a Time Warp is refused while a skip runs: Time Controls' and the Services page's
+    assert "    if (TimeSkipRefusesTimeWarp(dlg)) return;" in PAGES
+    services = (NATIVE / "services.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert "if (item == SV_TIME_WARP && TimeSkipRefusesTimeWarp(dlg)) return TRUE;" in services
+    assert "if (item == SV_TIME_WARP && TimeSkipUnderWay())" in services
+
+
+def test_the_details_upgrades_window_sells_it_and_the_story_page_does_not():
+    """The owner (2026-12-11): in VF1's Details Upgrades, priced in money, not on the Story page; Time Controls keeps
+    its own button."""
+    details = (NATIVE / "details_upgrades.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    proc = details.split("static INT_PTR CALLBACK DuProc(", 1)[1].split("\n}\n", 1)[0]
+    assert "SetDlgItemTextW(dlg, ID_DU_SKIP, TimeSkipButtonText(skip, 128));" in proc
+    assert "EnableWindow(GetDlgItem(dlg, ID_DU_SKIP), DuTimeSkipOffered());" in proc
+    assert "if (id == ID_DU_SKIP) {\n            if (DuTimeSkipOffered()) TimeSkipClicked(dlg);" in proc
+    assert 'static bool DuTimeSkipOffered() { return SettingOn(L"TimeControls", true); }' in details
+    template = details.split("static Template &DuTemplate()", 1)[1].split("\n}\n", 1)[0]
+    assert "ID_DU_SKIP" in template
+    story = (NATIVE / "story_page.inc").read_text(encoding="utf-8")
+    assert "TimeSkip" not in story and "ID_ST_SKIP" not in story
+    assert "case ID_TC_SKIP: TimeSkipClicked(dlg); break;" in PAGES                   # Time Controls keeps it
+    # the label as the area 1 spec has it, in both games
+    assert 'TR(L"Choose Time Skip Amount (%ls)...")' in SKIP and 'TR(L"Choose Time Skip Amount (free)...")' in SKIP
 
 
 def test_the_time_warp_itself_is_unchanged():
@@ -99,7 +126,8 @@ def _items(text: str, begin: str):
 
 
 @pytest.mark.parametrize("text, begin", [(PAGES, 'TR_N(L"Time Controls"'),
-                                         (SKIP, 'TR_N(L"Choose Time Skip Amount"')])
+                                         (SKIP, 'TR_N(L"Choose Time Skip Amount"')],
+                         ids=["time controls", "years box"])
 def test_every_control_is_inside_its_window(text, begin):
     w, h, items = _items(text, begin)
     assert items
@@ -122,11 +150,30 @@ static void __cdecl TRecord(const wchar_t *kind, int who, const wchar_t *lines) 
     wcscat_s(gTLog, lines);
     wcscat_s(gTLog, L"#");
 }
+static void __cdecl TRecordSlot(int slot, const wchar_t *kind, int who, const wchar_t *lines) {
+    wchar_t head[64];
+    swprintf(head, 64, L"slot %d: ", slot);
+    wcscat_s(gTLog, head);
+    TRecord(kind, who, lines);
+}
 static void __cdecl TEvent(int, int, int, int) {}
 extern "C" __declspec(dllexport) void __cdecl T_SetFree(int on) { gFreeCheats = on != 0; }
 extern "C" __declspec(dllexport) void __cdecl T_Logs(int on) {
     LogsEvent = on ? &TEvent : 0;
     LogsRecord = on ? &TRecord : 0;
+    LogsRecordSlot = on ? &TRecordSlot : 0;
+}
+extern "C" __declspec(dllexport) void __cdecl T_BeforeLoad() { TimeSkipBeforeLoad(); }
+extern "C" __declspec(dllexport) void __cdecl T_AfterLoad(void *state, int slot) { TimeSkipAfterLoad(state, slot); }
+extern "C" __declspec(dllexport) void __cdecl T_AfterSave(void *state, int slot) { TimeSkipAfterSave(state, slot); }
+extern "C" __declspec(dllexport) int __cdecl T_Charged() { return gTimeSkip.charged; }
+extern "C" __declspec(dllexport) int __cdecl T_InSave() { return gTimeSkip.inSave; }
+extern "C" __declspec(dllexport) void __cdecl T_Click() { TimeSkipClicked((HWND)0x77); }
+extern "C" __declspec(dllexport) void __cdecl T_WarpClick() { TimeControlsWarpClicked((HWND)0x77); }
+extern "C" __declspec(dllexport) const wchar_t *__cdecl T_BuyWarp() { return BuyService(SV_TIME_WARP, -1); }
+extern "C" __declspec(dllexport) const wchar_t *__cdecl T_Label() {
+    static wchar_t s[128];
+    return TimeSkipButtonText(s, 128);
 }
 extern "C" __declspec(dllexport) const wchar_t *__cdecl T_Log() { return gTLog; }
 extern "C" __declspec(dllexport) int __cdecl T_StepYears(int remaining) { return TimeSkipStepYears(remaining); }
@@ -259,7 +306,26 @@ def emu(harness_dll):
 
     def message(emu):
         emu.log.append(("message", emu.wstr(emu.arg(1))))
-        return 1, 16
+        emu.titles.append(emu.wstr(emu.arg(2)))
+        emu.styles.append(emu.arg(3))
+        return (emu.answers.pop(0) if emu.answers else 1), 16
+
+    def dialog(emu):                                          # the years box: what the player typed, 0 for Cancel
+        emu.log.append(("years box",))
+        return emu.years, 20
+    e.titles, e.styles, e.answers, e.years = [], [], [], 0
+
+    def module_handle_ex(emu):                                # the dialog templates' module
+        emu.w32(emu.arg(2), 0x30000000)
+        return 1, 12
+    e.dyn_procs["GetModuleHandleExW"] = module_handle_ex
+
+    def module_file(emu):
+        path = "C:\\Game\\Virtual Families 1 Patcher Files\\vf1fun.dll\0".encode("utf-16-le")
+        emu.write(emu.arg(1), path)
+        return len(path) // 2 - 1, 12
+    e.imports["GetModuleFileNameW"] = module_file
+    e.imports["GetPrivateProfileIntW"] = lambda emu: (emu.arg(2), 16)        # every setting at its default
     e.seam(0x423660, lambda emu: (gs, 0))                     # theGameState::Get
     e.seam(0x481730, lambda emu: (family, 0))                 # CFamilyTree::GetCurrentFamily
     e.seam(0x48AC90, lambda emu: (1, 0))                      # CVillagerManager::Population
@@ -270,11 +336,13 @@ def emu(harness_dll):
     e.seam(0x424F80, log("realtime", 0))
     e.imports.update({
         "MessageBoxW": message,
+        "DialogBoxIndirectParamW": dialog,
         "GetTickCount": lambda emu: (emu.tick, 0),
         "GetLastError": lambda emu: (0, 0),
     })
     e.dyn_procs["QueryActCtxW"] = lambda emu: (1, 28)
     e.dyn_procs["FindActCtxSectionStringW"] = lambda emu: (0, 20)
+    e.w32(gs + 0x1B188, 1)                                    # the family being played is save slot 1
     put(e, 0)
     e.call(e.dll_export("T_Logs"), (1,))
     return e
@@ -346,7 +414,8 @@ def test_the_first_step_waits_for_the_game_to_run_and_is_charged_once(emu):
     assert emu.rs32(GAME_TIME + 0x2C) == offset + 600 * 60
     names = [x[0] for x in emu.log]
     assert names.index("timeflow") < names.index("realtime") < names.index("money")
-    assert records(emu) == [["Time Warp", "-1", "Cost: $2000\nAge units added: 60 (3 years)\n"
+    assert records(emu) == [["Time Skip", "-1", "Years asked for: 10\nCost: $2000\n"],      # written when it starts
+                            ["Time Warp", "-1", "Cost: $2000\nAge units added: 60 (3 years)\n"
                                                 "Changed by: Choose Time Skip Amount (years 1 to 3 of 10)\n"]]
 
 
@@ -362,21 +431,21 @@ def test_the_rest_follows_one_step_at_a_time_after_the_game_has_run(emu):
     run_out(emu)
     assert state(emu) == (0, 0, 10) and len(steps(emu)) == 4  # 3 + 3 + 3 + 1 years
     assert charges(emu) == [-2000.0]                           # charged once
-    assert messages(emu) == ["Time Skip: 10 years have passed."]
-    recs = records(emu)
+    assert messages(emu) == ["10 years have passed."] and emu.titles == ["Time Skip"]    # VV's "Time Skip" notice
+    recs = records(emu)[1:]
     assert [r[2].splitlines()[1] for r in recs[:4]] == ["Age units added: 60 (3 years)"] * 3 + \
         ["Age units added: 20 (1 year)"]
     assert [r[2].splitlines()[0] for r in recs[:4]] == ["Cost: $2000", "Cost: $0", "Cost: $0", "Cost: $0"]
     assert recs[3][2].endswith("(years 10 to 10 of 10)\n")
-    assert recs[4] == ["Time Skip", "-1", "Years asked for: 10\nYears lived: 10\nEnded: finished\n"]
+    assert recs[4] == ["Time Skip", "-1", "Years asked for: 10\nYears lived: 10\nEnded: finished.\n"]
 
 
-@pytest.mark.parametrize("years, text", [(1, "Time Skip: 1 year has passed."), (2, "Time Skip: 2 years have passed.")])
+@pytest.mark.parametrize("years, text", [(1, "1 year has passed."), (2, "2 years have passed.")])
 def test_a_short_skip_says_so(emu, years, text):
     set_money(emu, 5000)
     assert start(emu, years) is None
     run_out(emu)
-    assert messages(emu) == [text] and len(steps(emu)) == 1
+    assert messages(emu) == [text] and len(steps(emu)) == 1 and emu.titles == ["Time Skip"]
 
 
 def test_frames_too_far_apart_never_count(emu):
@@ -434,10 +503,11 @@ def test_money_gone_before_the_first_step_charges_nothing(emu):
     set_money(emu, 1500)                                       # spent in the store meanwhile
     frames(emu, 6)
     assert state(emu)[0] == 0 and steps(emu) == [] and charges(emu) == [] and money(emu) == 1500
-    assert messages(emu) == ["Choose Time Skip Amount costs $2000, the same as the Time Warp. Your family no longer "
+    assert messages(emu) == ["Choose Time Skip Amount costs $2,000, the same as the Time Warp. Your family no longer "
                              "has enough money, so the time skip did not start. Nothing was charged."]
-    assert records(emu) == [["Time Skip", "-1", "Years asked for: 6\nYears lived: 0\nEnded: stopped before the "
-                                                "first step: not enough money, nothing was charged\n"]]
+    assert records(emu)[1:] == [["Time Skip", "-1", "Years asked for: 6\nYears lived: 0\nEnded: stopped early. The "
+                                                    "family no longer had the money for the first step, so nothing was "
+                                                    "charged.\n"]]
 
 
 # ---- the game's own dialogs: the real ldwDialog::DoModal 0x401B10 loop (and its update 0x401C60) with a stand-in
@@ -522,7 +592,7 @@ def test_without_the_tip_byte_the_game_behind_it_would_step(emu):
 
 def test_not_enough_money_changes_nothing(emu):
     set_money(emu, 1999)
-    assert start(emu, 10) == "You don't have enough money for that."
+    assert start(emu, 10) == "This costs $2000, and your family has $1999."
     assert state(emu) == (0, 0, 0)
     assert charges(emu) == [] and steps(emu) == [] and records(emu) == []
 
@@ -534,7 +604,11 @@ def test_free_and_guaranteed_cheats_make_it_free(emu):
     assert start(emu, 4) is None
     run_out(emu)
     assert charges(emu) == [] and len(steps(emu)) == 2
-    assert all(r[2].startswith("Cost: $0\n") for r in records(emu)[:2])
+    assert records(emu)[0] == ["Time Skip", "-1", "Years asked for: 4\nCost: $0\n"]
+    assert all(r[2].startswith("Cost: $0\n") for r in records(emu)[1:3])
+
+
+UNDER_WAY_6 = "A time skip is already under way (6 more years to go). Keep the game running until it is done."
 
 
 def test_a_bad_number_and_a_second_skip_are_refused(emu):
@@ -542,16 +616,16 @@ def test_a_bad_number_and_a_second_skip_are_refused(emu):
     assert start(emu, 0) == "Enter a number of years from 1 to 72."
     assert start(emu, 73) == "Enter a number of years from 1 to 72."
     assert start(emu, 9) is None
-    assert start(emu, 9) == "A time skip is already under way. Keep the game running until it is done."
+    assert start(emu, 9) == "A time skip is already under way (9 more years to go). Keep the game running until it is done."
     frames(emu, 6)
-    assert start(emu, 9) == "A time skip is already under way. Keep the game running until it is done."
+    assert start(emu, 9) == UNDER_WAY_6
     assert charges(emu) == [-2000.0]
 
 
 def test_no_one_at_home_is_refused_and_stops_a_skip(emu):
     put(emu, 0, home=False)
     set_money(emu, 9000)
-    assert start(emu, 9) == "There is no one at home to move forward in time."
+    assert start(emu, 9) == "Nobody at home can move forward in time. No money has been deducted."
     put(emu, 0)
     assert start(emu, 9) is None
     frames(emu, 6)
@@ -559,20 +633,20 @@ def test_no_one_at_home_is_refused_and_stops_a_skip(emu):
     frames(emu, 10)
     assert state(emu)[0] == 0 and len(steps(emu)) == 1 and messages(emu) == []
     assert records(emu)[-1] == ["Time Skip", "-1", "Years asked for: 9\nYears lived: 3\n"
-                                                   "Ended: stopped early: no one is left at home\n"]
+                                                   "Ended: stopped early. No one is left at home.\n"]
 
 
-def test_a_load_or_a_new_family_drops_the_rest(emu):
+def test_a_new_family_ends_it(emu):
     set_money(emu, 9000)
     assert start(emu, 9) is None
     frames(emu, 6)
-    emu.call(emu.dll_export("T_Drop"))
+    emu.call(emu.dll_export("T_Drop"))                         # Start Over, or a new family
     frames(emu, 20)
     assert state(emu)[0] == 0 and len(steps(emu)) == 1 and messages(emu) == []
     assert records(emu)[-1][2] == ("Years asked for: 9\nYears lived: 3\n"
-                                   "Ended: stopped early: another save was loaded or a new family started\n")
+                                   "Ended: stopped early. A new family was started.\n")
     emu.call(emu.dll_export("T_Drop"))                         # nothing under way: nothing written
-    assert len(records(emu)) == 2
+    assert len(records(emu)) == 3
 
 
 def test_the_money_a_step_brings_is_capped_like_the_time_warps(emu):
@@ -590,4 +664,343 @@ def test_without_the_log_nothing_is_written(emu):
     set_money(emu, 2000)
     assert start(emu, 2) is None
     run_out(emu)
-    assert records(emu) == [] and messages(emu) == ["Time Skip: 2 years have passed."]
+    assert records(emu) == [] and messages(emu) == ["2 years have passed."]
+
+
+# ---- the button: VV's checks in VV's order, VV's words and titles (the area 1 spec, 2026-12-11)
+def test_the_buttons_label(emu):
+    assert emu.wstr(emu.call(emu.dll_export("T_Label"))) == "Choose Time Skip Amount ($2,000)..."
+    emu.call(emu.dll_export("T_SetFree"), (1,))
+    assert emu.wstr(emu.call(emu.dll_export("T_Label"))) == "Choose Time Skip Amount (free)..."
+
+
+def click(e, years=0, answers=()):
+    e.years = years
+    e.answers[:] = list(answers)
+    e.call(e.dll_export("T_Click"))
+
+
+def boxes(e):
+    return list(zip(e.titles, messages(e)))
+
+
+def purchase(kind, *lines):
+    return [kind, "-1", "".join(line + "\n" for line in lines)]
+
+
+def test_a_bought_skip_asks_the_years_then_the_price_then_starts(emu):
+    set_money(emu, 5000)
+    click(emu, 6, [1])                                        # OK on the price question
+    assert [x[0] for x in emu.log if x[0] in ("years box", "message")] == ["years box", "message", "message"]
+    assert boxes(emu) == [
+        ("Choose Time Skip Amount", "Do you want to buy Choose Time Skip Amount (6 years) for $2,000?\r\nThe family "
+                                    "moves forward 6 years, one Time Warp at a time.\r\nPress OK to confirm, or Cancel."),
+        ("Choose Time Skip Amount", "The time skip of 6 years is on its way: the first Time Warp comes once the game "
+                                    "has run for a moment. Keep the game running (not paused): a message will say "
+                                    "when it is done.")]
+    assert emu.styles[0] & 0xF == 1                            # MB_OKCANCEL, OK the default
+    assert emu.styles[0] & 0x300 == 0
+    assert state(emu) == (1, 6, 0) and charges(emu) == [] and steps(emu) == []    # the tick makes every step
+    assert records(emu) == [["Time Skip", "-1", "Years asked for: 6\nCost: $2000\n"]]
+
+
+def test_one_year_is_said_as_one_year(emu):
+    set_money(emu, 5000)
+    click(emu, 1, [1])
+    assert messages(emu)[0].startswith("Do you want to buy Choose Time Skip Amount (1 year) for $2,000?\r\nThe family "
+                                       "moves forward 1 year, one Time Warp")
+    assert messages(emu)[1].startswith("The time skip of 1 year is on its way")
+
+
+def test_paused_is_refused_before_anything_opens(emu):
+    emu.w32(emu.gs + SPEED, 1009)
+    click(emu, 6, [1])
+    assert ("years box",) not in emu.log
+    assert boxes(emu) == [("Choose Time Skip Amount", "Choose Time Skip Amount is unavailable while the game is "
+                                                      "paused. No money has been deducted.")]
+    assert records(emu) == [purchase("Purchase refused", "Item: Choose Time Skip Amount", "Price: $2000",
+                                     "Charged: nothing", "How: The game is paused.")]
+
+
+def test_a_skip_under_way_is_not_right_now(emu):
+    set_money(emu, 9000)
+    assert start(emu, 9) is None
+    frames(emu, 6)
+    click(emu, 6, [1])
+    assert ("years box",) not in emu.log
+    assert boxes(emu) == [("Not right now", UNDER_WAY_6)]
+    assert records(emu)[-1] == purchase("Purchase refused", "Item: Choose Time Skip Amount", "Price: $2000",
+                                        "Charged: nothing", "How: A time skip is already under way.")
+
+
+def test_one_more_year_is_said_as_one_year(emu):
+    set_money(emu, 9000)
+    assert start(emu, 4) is None
+    frames(emu, 6)
+    click(emu, 6, [1])
+    assert messages(emu) == ["A time skip is already under way (1 more year to go). Keep the game running until it "
+                             "is done."]
+
+
+def test_nobody_at_home_is_refused_before_the_years(emu):
+    put(emu, 0, home=False)
+    click(emu, 6, [1])
+    assert ("years box",) not in emu.log
+    assert boxes(emu) == [("Choose Time Skip Amount", "Nobody at home can move forward in time. No money has been "
+                                                      "deducted.")]
+    assert records(emu)[-1][2].endswith("How: Nobody at home can move forward in time.\n")
+
+
+def test_cancel_on_the_years_or_the_price_charges_nothing(emu):
+    set_money(emu, 5000)
+    click(emu, 0)                                              # Cancel, Esc or the X on the years box
+    assert messages(emu) == []                                 # nothing said
+    click(emu, 6, [2])                                         # Cancel on the price question
+    assert state(emu)[0] == 0 and charges(emu) == [] and money(emu) == 5000
+    assert records(emu) == [
+        purchase("Purchase cancelled", "Item: Choose Time Skip Amount", "Price: $2000", "Charged: nothing",
+                 "How: The player pressed Cancel, Esc or the window's X on the years box."),
+        purchase("Purchase cancelled", "Item: Choose Time Skip Amount", "Years: 6", "Price: $2000",
+                 "Charged: nothing", "How: The player pressed Cancel on the price question.")]
+
+
+def test_money_is_checked_after_the_price_question(emu):
+    set_money(emu, 1500)
+    click(emu, 6, [1])
+    assert ("years box",) in emu.log
+    assert boxes(emu)[1:] == [("Not enough money", "This costs $2000, and your family has $1500.")]
+    assert state(emu)[0] == 0 and money(emu) == 1500
+    assert records(emu) == [purchase("Purchase refused", "Item: Choose Time Skip Amount", "Years: 6", "Price: $2000",
+                                     "Charged: nothing", "How: The family has only $1500.")]
+
+
+def test_the_invalid_entry_text_is_vvs():
+    assert 'MessageTitled(dlg, TR(L"Enter a number of years from 1 to 72."), TR(L"Choose Time Skip Amount"));\n' \
+        "                SetFocus(GetDlgItem(dlg, ID_TS_YEARS));\n" \
+        "                SendDlgItemMessageW(dlg, ID_TS_YEARS, EM_SETSEL, 0, -1);" in SKIP
+    assert "SetDlgItemInt(dlg, ID_TS_YEARS, kTimeSkipMinYears, FALSE);" in SKIP     # pre-filled with 1
+    assert "EM_LIMITTEXT, 2, 0" in SKIP                                             # 2 characters
+
+
+# ---- a Time Warp while a skip runs is refused and logged
+def test_a_time_warp_while_a_skip_runs_is_refused(emu):
+    set_money(emu, 9000)
+    assert start(emu, 9) is None
+    frames(emu, 6)
+    before = money(emu)
+    emu.call(emu.dll_export("T_WarpClick"))                    # Time Controls' Time Warp
+    assert boxes(emu) == [("Not right now", UNDER_WAY_6)]
+    assert money(emu) == before and len(steps(emu)) == 1
+    assert records(emu)[-1] == purchase("Purchase refused", "Item: Time Warp", "Price: $2000", "Charged: nothing",
+                                        "How: A time skip is under way.")
+    assert emu.wstr(emu.call(emu.dll_export("T_BuyWarp"))) == ("A time skip is under way. Keep the game running "
+                                                                "until it is done.")
+    assert money(emu) == before and len(steps(emu)) == 1
+
+
+def test_a_time_warp_with_no_skip_is_sold_as_before(emu):
+    set_money(emu, 9000)
+    assert emu.call(emu.dll_export("T_BuyWarp")) == 0
+    assert money(emu) == 7000 + 750 * 0 and len(steps(emu)) == 1
+
+
+# ---- the skip survives a quit (VV's story_queue.inc)
+SAVE_PATH = "C:\\Saves\\VF1\\Virtual Families1.ldw"
+SKIP_FILE = "C:\\Saves\\VF1\\Virtual Families 1 Patcher Data\\Time Skip\\Virtual Families1.ldw.dat"
+
+
+class Files:
+    """The DLL's kernel32 file calls answered from a dict (path -> bytes); nothing touches the disk."""
+
+    def __init__(self):
+        self.disk, self.dirs, self.handles, self.error, self.next = {}, set(), {}, 0, 0x100
+
+    def install(self, e):
+        def create(emu):
+            path, disposition = emu.cstr(emu.arg(0)), emu.arg(4)
+            if disposition == 3 and path not in self.disk:   # OPEN_EXISTING
+                self.error = 2
+                return 0xFFFFFFFF, 28
+            if disposition == 2:                              # CREATE_ALWAYS
+                self.disk[path] = b""
+            self.next += 4
+            self.handles[self.next] = [path, 0]
+            return self.next, 28
+
+        def read(emu):
+            h, buf, n, got = emu.arg(0), emu.arg(1), emu.arg(2), emu.arg(3)
+            path, pos = self.handles[h]
+            data = self.disk[path][pos:pos + n]
+            emu.write(buf, data)
+            emu.w32(got, len(data))
+            self.handles[h][1] += len(data)
+            return 1, 20
+
+        def write(emu):
+            h, buf, n, done = emu.arg(0), emu.arg(1), emu.arg(2), emu.arg(3)
+            self.disk[self.handles[h][0]] += emu.read(buf, n)
+            emu.w32(done, n)
+            return 1, 20
+
+        def move(emu):
+            a, b, flags = emu.cstr(emu.arg(0)), emu.cstr(emu.arg(1)), emu.arg(2)
+            if b in self.disk and not flags & 1:
+                self.error = 183
+                return 0, 12
+            self.disk[b] = self.disk.pop(a)
+            return 1, 12
+
+        e.imports.update({
+            "CreateFileA": create, "ReadFile": read, "WriteFile": write, "CloseHandle": lambda emu: (1, 4),
+            "FlushFileBuffers": lambda emu: (1, 4), "MoveFileExA": move,
+            "GetFileAttributesA": lambda emu: ((0x80 if emu.cstr(emu.arg(0)) in self.disk else 0xFFFFFFFF), 4),
+            "CreateDirectoryA": lambda emu: (self.dirs.add(emu.cstr(emu.arg(0))) or 1, 8),
+            "DeleteFileA": lambda emu: (self.disk.pop(emu.cstr(emu.arg(0)), None) and 1 or 1, 4),
+            "GetLastError": lambda emu: (self.error, 0), "Sleep": lambda emu: (0, 4),
+        })
+
+
+def fake_state(e):
+    """theGameState with a vtable whose +0xC (the slot's save path) answers SAVE_PATH."""
+    text = e.alloc(64)
+    e.write(text, SAVE_PATH.encode() + b"\0")
+    code = e.fake_code(b"\xB8" + struct.pack("<I", text) + b"\xC2\x04\x00")   # mov eax, text; ret 4
+    vtable = e.alloc(0x40)
+    e.w32(vtable + 0xC, code)
+    st = e.alloc(0x10)
+    e.w32(st, vtable)
+    return st
+
+
+@pytest.fixture
+def disk(emu):
+    files = Files()
+    files.install(emu)
+    files.disk[SAVE_PATH] = b"the save the game wrote" * 10
+    emu.state = fake_state(emu)
+    return files
+
+
+def fnv(data: bytes) -> int:
+    h = 0xCBF29CE484222325
+    for b in data:
+        h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
+    return h
+
+
+def skip_file(save: bytes, total, done, left, charged) -> bytes:
+    out = bytearray(b"VF1TSKIP" + struct.pack("<II", 1, 56) + struct.pack("<QiiIiII", fnv(save), total, done,
+                                                                         len(save), left, charged, 0))
+    return bytes(out + struct.pack("<Q", fnv(bytes(out))))
+
+
+def save(e):
+    e.call(e.dll_export("T_AfterSave"), (e.state, 1))
+
+
+def load(e, slot=1):
+    e.call(e.dll_export("T_BeforeLoad"))
+    e.call(e.dll_export("T_AfterLoad"), (e.state, slot))
+
+
+def test_a_saved_skip_goes_on_after_a_quit_with_no_new_charge(emu, disk):
+    set_money(emu, 9000)
+    assert start(emu, 9) is None
+    frames(emu, 6)                                             # 3 of 9 years, $2,000 charged
+    save(emu)
+    blob = disk.disk[SKIP_FILE]
+    assert blob == skip_file(disk.disk[SAVE_PATH], 9, 3, 6, 1)
+    assert set(disk.disk) == {SAVE_PATH, SKIP_FILE}            # the .tmp was swapped in (MoveFileEx)
+    assert "C:\\Saves\\VF1\\Virtual Families 1 Patcher Data\\Time Skip" in disk.dirs
+    assert disk.disk[SAVE_PATH] == b"the save the game wrote" * 10   # the save is never written
+    frames(emu, 6)                                             # 6 of 9 lived, then the game is quit unsaved
+    before = len(records(emu))
+    load(emu)
+    assert state(emu) == (1, 6, 3) and emu.call(emu.dll_export("T_Charged")) == 1
+    assert len(records(emu)) == before                         # the log is shut during a load ...
+    run_out(emu)
+    assert charges(emu) == [-2000.0]                           # never charged again
+    assert messages(emu) == ["9 years have passed."]
+    assert not any("stopped early" in r[2] for r in records(emu))
+    # ... so the skip it brought back is told at the next frame, once (review: a resumed skip left no record)
+    resumed = [r for r in records(emu) if "Resumed:" in r[2]]
+    assert resumed == [["slot 1: Time Skip", "-1", "Years asked for: 9\nYears lived: 3\nResumed: the time skip resumed "
+                                                   "from the save at year 4 of 9. It was paid for before the save, so "
+                                                   "nothing more is charged.\n"]]
+    assert records(emu).index(resumed[0]) == before
+
+
+def test_a_skip_saved_before_its_first_step_charges_once_then(emu, disk):
+    set_money(emu, 9000)
+    assert start(emu, 4) is None
+    save(emu)
+    assert disk.disk[SKIP_FILE] == skip_file(disk.disk[SAVE_PATH], 4, 0, 4, 0)
+    load(emu)
+    assert state(emu) == (1, 4, 0) and emu.call(emu.dll_export("T_Charged")) == 0
+    run_out(emu)
+    assert charges(emu) == [-2000.0]
+    assert [r[2] for r in records(emu) if "Resumed:" in r[2]] == [
+        "Years asked for: 4\nYears lived: 0\nResumed: the time skip resumed from the save at year 1 of 4. Its price is "
+        "charged with its first step.\n"]
+
+
+def test_another_family_in_the_slot_ends_it_with_a_record(emu, disk):
+    disk.disk[SKIP_FILE] = skip_file(b"an older save" * 10, 9, 3, 6, 1)
+    load(emu)
+    assert state(emu)[0] == 0
+    assert SKIP_FILE not in disk.disk                          # kept aside, never deleted
+    assert disk.disk[SKIP_FILE[:-4] + ".unreadable-1.dat"] == skip_file(b"an older save" * 10, 9, 3, 6, 1)
+    assert records(emu) == []                                  # the log is shut during a load ...
+    frames(emu, 1)                                             # ... so it is written at the next frame
+    assert records(emu) == [["slot 1: Time Skip", "-1", "Years asked for: 9\nYears lived: 3\nEnded: stopped early. "
+                                                        "Another family or another version of this save was "
+                                                        "loaded.\n"]]
+    frames(emu, 5)
+    assert len(records(emu)) == 1                              # once
+
+
+def test_a_skip_never_saved_ends_when_a_save_is_loaded(emu, disk):
+    set_money(emu, 9000)
+    assert start(emu, 9) is None
+    frames(emu, 6)
+    load(emu)
+    assert state(emu)[0] == 0
+    frames(emu, 1)
+    assert records(emu)[-1] == ["slot 1: Time Skip", "-1", "Years asked for: 9\nYears lived: 3\nEnded: stopped "
+                                                           "early. A save was loaded before it was done.\n"]
+
+
+def test_a_save_with_no_skip_says_so(emu, disk):
+    set_money(emu, 9000)
+    assert start(emu, 3) is None
+    save(emu)
+    run_out(emu)
+    save(emu)                                                  # done: the file now holds no skip
+    assert disk.disk[SKIP_FILE] == skip_file(disk.disk[SAVE_PATH], 0, 0, 0, 0)
+    load(emu)
+    assert state(emu)[0] == 0
+
+
+def test_no_file_is_made_for_a_family_that_never_skipped(emu, disk):
+    save(emu)
+    assert set(disk.disk) == {SAVE_PATH}
+
+
+@pytest.mark.parametrize("damage", ["checksum", "short", "done without charge", "left too many"])
+def test_a_damaged_file_is_kept_aside_and_never_used(emu, disk, damage):
+    blob = bytearray(skip_file(disk.disk[SAVE_PATH], 9, 3, 6, 1))
+    if damage == "checksum":
+        blob[30] ^= 1
+    elif damage == "short":
+        blob = blob[:40]
+    else:
+        body = bytearray(skip_file(disk.disk[SAVE_PATH], 9, 3, 6, 0) if damage == "done without charge"
+                         else skip_file(disk.disk[SAVE_PATH], 9, 3, 7, 1))
+        blob = body
+    disk.disk[SKIP_FILE] = bytes(blob)
+    load(emu)
+    assert state(emu)[0] == 0
+    assert SKIP_FILE not in disk.disk and disk.disk[SKIP_FILE[:-4] + ".unreadable-1.dat"] == bytes(blob)
+    frames(emu, 1)
+    assert records(emu) == []
+
