@@ -17,3 +17,5 @@ native/common/upscaled_art.hlsl -text
 # blobs; tests/test_hd_art_pipeline_vf.py checks them)
 src/hd_art_pipeline/__init__.py -text
 src/hd_art_pipeline/hd_art_build.py -text
+# The HD art (assets/hd_art/<game>/<scale>/: listing.json and the pipeline's PNGs, unchanged), byte for byte
+assets/hd_art/** -text
