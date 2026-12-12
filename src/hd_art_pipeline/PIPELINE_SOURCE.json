@@ -1,0 +1,10 @@
+{
+ "note": "__init__.py and hd_art_build.py are the VV patcher's HD art pipeline, copied byte for byte. Never edit them here: a change goes to the VV patcher first, then is copied again with this record updated.",
+ "repository": "Lorsieab2/Virtual-Villagers-Fun-Patcher",
+ "branch": "feat/hd-art-pipeline-vv1",
+ "commit": "61a2c3b02ab5278f50108ca3abf159960c6aabd0",
+ "git_blobs": {
+  "__init__.py": "cd7fce1c71d47c0c8b1d39636479b19cc38bd018",
+  "hd_art_build.py": "5ec9c9e91501a56e938d0eb1f5eb7211ae4f2c37"
+ }
+}

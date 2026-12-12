@@ -13,3 +13,7 @@ native/common/sharp_picture.h -text
 native/common/sharp_picture.hlsl -text
 native/common/upscaled_art.h -text
 native/common/upscaled_art.hlsl -text
+# The VV patcher's HD art pipeline, byte for byte (src/hd_art_pipeline/PIPELINE_SOURCE.json records the commit and
+# blobs; tests/test_hd_art_pipeline_vf.py checks them)
+src/hd_art_pipeline/__init__.py -text
+src/hd_art_pipeline/hd_art_build.py -text
