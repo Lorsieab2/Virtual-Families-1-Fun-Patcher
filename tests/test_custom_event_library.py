@@ -737,9 +737,14 @@ def test_a_button_in_custom_events_settings_and_a_tools_link_each_with_its_guide
 
 # The Virtual Families 1 and 2 patchers have one Custom Event Library: patcher/vf1_custom_event_library.py here and
 # src/vf2_custom_event_library.py there are the same file but for the game's number (vf1_/vf2_, "Virtual Families
-# 1"/"2"). Both repositories pin the same hash of the module with the number taken out; a change to the library is
-# made in both and the pin changed in both (tests/test_custom_event_library.py there has this same test).
+# 1"/"2"), hashed with the number taken out. For now they differ in one way: here every window line goes through the
+# window-text lookup (vf1_window_text's W/T/E), which the Virtual Families 2 patcher does not have yet. So this
+# repository pins its own hash (TWIN_SHA256) and records the hash it last matched there (VF2_LAST_SYNCED_SHA256, the
+# pin of tests/test_custom_event_library.py in the Virtual Families 2 patcher, which has this same test). A change to
+# the library there changes that pin: port the change here, then update both values. When the Virtual Families 2
+# patcher gets its window-text lookup and the same converted library, the two hashes are one again.
 TWIN_SHA256 = "68aa11ed169d6ed5da85ce8bd4f072a8f8bb6710e748ceb6c8b0c42688a3eb31"
+VF2_LAST_SYNCED_SHA256 = "848af1b911ecec0f2c1375d03f9ef2982f504cfc9eb66b6baa2091ff4db25f5e"
 
 
 def twin_text(text: str) -> str:
