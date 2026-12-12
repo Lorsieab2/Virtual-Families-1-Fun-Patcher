@@ -699,6 +699,13 @@ def check_translation(english: str, translation: str, code: str = "en",
     eng = parse_template(english)
     source = english_source(english, is_format)
     eng.conversions = list(source.conversions)
+    # A choice the English itself makes declares its subject (the patcher's own windows: "{count: one=... | other=...}"
+    # says {count} is a number), so the translation may choose by it too.
+    if eng.selects:
+        declared = dict(declared)
+        for select in eng.selects:
+            if select.kind in ("number", "person") and not select.native:
+                declared.setdefault(select.subject, select.kind)
     tra = parse_template(translation, source)
     errors.extend(tra.errors)
     if "%%" in translation and not source.double_percent and "%%" not in english:

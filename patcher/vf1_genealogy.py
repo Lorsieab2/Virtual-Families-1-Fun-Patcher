@@ -31,6 +31,7 @@ from pathlib import Path
 
 import vf1_save
 import vf1_text
+from vf1_window_text import E, T, W
 
 UNITS_PER_YEAR = vf1_save.AGE_UNITS_PER_YEAR
 GAME = 1                                  # the renderer's game number (one head sheet pair, SHEETS[1])
@@ -115,11 +116,13 @@ class Person:
     def years(self) -> int | None:
         return None if self.age is None else self.age // UNITS_PER_YEAR
 
-    def age_text(self) -> str:
+    def age_text(self, tr=T) -> str:
+        """The age in words: English for the report (tr=E), a window's words with tr=T."""
         if self.age is None:
-            return "age unknown"
-        text = f"{self.years} years old"
-        return f"died at {text}" if self.gone == "died" else text
+            return tr("genealogy.age_unknown", "age unknown")
+        if self.gone == "died":
+            return tr("genealogy.died_at_age", "died at {years} years old", years=self.years)
+        return tr("genealogy.years_old", "{years} years old", years=self.years)
 
     def order_key(self) -> tuple:
         """Oldest first: in the order the family's records hold them (generation by generation, each record's
@@ -794,10 +797,10 @@ def _generations(village: Village) -> None:
 # ---------------------------------------------------------------------------
 
 SORTS = {
-    "appearance": "By appearance in the family",
-    "age": "By age (oldest first)",
-    "family": "By family (brothers and sisters together)",
-    "name": "By name",
+    "appearance": W("genealogy.sort.appearance", "By appearance in the family"),
+    "age": W("genealogy.sort.age", "By age (oldest first)"),
+    "family": W("genealogy.sort.family", "By family (brothers and sisters together)"),
+    "name": W("genealogy.sort.name", "By name"),
 }
 
 
@@ -849,9 +852,9 @@ def roman(n: int) -> str:
 
 
 NUMBER_ORDERS = {
-    "oldest": "By age now, oldest first",
-    "youngest": "By age now, youngest first",
-    "appearance": "Oldest first (order of appearance)",
+    "oldest": W("genealogy.number_order.oldest", "By age now, oldest first"),
+    "youngest": W("genealogy.number_order.youngest", "By age now, youngest first"),
+    "appearance": W("genealogy.number_order.appearance", "Oldest first (order of appearance)"),
 }
 
 
@@ -927,28 +930,33 @@ def numbered(p: Person) -> str:
     return f"#{p.number} {p.name}" if p.number is not None else p.name
 
 
-def status_words(p: Person) -> str:
-    """"(deceased)", "(no longer in the house)" or "" for the living."""
+def status_words(p: Person, tr=T) -> str:
+    """"(deceased)", "(no longer in the house)" or "" for the living (tr=E: always in English)."""
     if p.alive or p.upcoming:
         return ""
-    return "(deceased)" if p.gone == "died" else "(no longer in the house)"
+    return (tr("genealogy.status_deceased", "(deceased)") if p.gone == "died"
+            else tr("genealogy.status_gone", "(no longer in the house)"))
 
 
-def describe_person(village: Village, p: Person) -> str:
+def describe_person(village: Village, p: Person, tr=T) -> str:
+    """One family member in a line: a window's words, or English for the report (tr=E)."""
     if p.upcoming:
-        return f"{p.name} (on the way)"
-    bits = [p.name, p.sex or "sex unknown", p.age_text()]
+        return tr("genealogy.on_the_way", "{name} (on the way)", name=p.name)
+    sex = ({"Male": tr("genealogy.sex_male", "Male"), "Female": tr("genealogy.sex_female", "Female")}.get(p.sex, p.sex)
+           if p.sex else tr("genealogy.sex_unknown", "sex unknown"))
+    bits = [p.name, sex, p.age_text(tr)]
     if not p.alive:
-        bits.append("dead" if p.gone == "died" else "no longer in the house")
+        bits.append(tr("genealogy.dead", "dead") if p.gone == "died" else tr("genealogy.gone", "no longer in the house"))
         if p.cause:
-            bits.append(f"cause: {p.cause}")
+            bits.append(tr("genealogy.cause", "cause: {cause}", cause=p.cause))
     elif p.left_home:
-        bits.append("left home")
+        bits.append(tr("genealogy.left_home", "left home"))
     if p.how and p.how != "Founder":
-        bits.append(p.how.lower() if p.how != "Adopt New Person" else "adopted (Adopt New Person)")
+        bits.append(p.how.lower() if p.how != "Adopt New Person"
+                    else tr("genealogy.adopted_new_person", "adopted (Adopt New Person)"))
     if p.skin_tone:
         import vf1_skin_tones
-        bits.append(f"skin tone: {vf1_skin_tones.tone_name(p.skin_tone)}")
+        bits.append(tr("genealogy.skin_tone", "skin tone: {tone}", tone=vf1_skin_tones.tone_name(p.skin_tone)))
     return ", ".join(bits)
 
 
@@ -978,7 +986,7 @@ def report(village: Village, game_title: str = GAME_TITLE) -> str:
                      + (f", {coming} on the way" if coming else ""))
         for p in group:
             parents = [people[q].name for q in (p.father, p.mother) if q is not None]
-            lines.append(f"  {describe_person(village, p)}"
+            lines.append(f"  {describe_person(village, p, tr=E)}"
                          + (f" -- child of {' and '.join(parents)}" if parents else ""))
             kids = village.children_of(p.id)
             if kids:

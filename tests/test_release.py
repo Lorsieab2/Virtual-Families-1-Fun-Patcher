@@ -98,7 +98,7 @@ def test_bundle_layout_matches_the_vf2_release(bundle):
             "vf1_small_formats.py", "vf1_art_fonts.py", "vf1_art_sheets.py", "vf1_game_text.py"} <= set(modules)
     assert sorted(n.removeprefix(TOP + "/") for n in names) == sorted(set(PLAYER_FILES + [f"{FILES}/{n}" for n in [
         "manifest.json", "how_to_use.json", "stub.json", *modules, "patcher_icon.ico", "patcher_icon.png",
-        "vf1_translation_limits.json", "vf1_patch_strings.json",
+        "vf1_translation_limits.json", "vf1_patch_strings.json", "vf1_window_strings.json",
         *(f"picture_kit/{p.name}" for p in (ROOT / "src" / "picture_kit").iterdir() if p.is_file()),
         "payload/vf1fun.dll", "payload/SkinMasks/masks.json"] + [f"payload/UnicodeText/{p.name}" for p in (ROOT / "patcher" / "payload" / "UnicodeText").glob("*.txt")
                                  if p.stem not in ("SegoeUiBold18", "SegoeUiBold17", "SegoeUiBold24", "SegoeUi33")] + [f"tree_pictures/{p.name}" for p in (ROOT / "patcher" / "tree_pictures").glob("*.png")] + [f"payload/{row['source']}" for setting in json.loads(

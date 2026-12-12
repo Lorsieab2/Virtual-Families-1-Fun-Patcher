@@ -54,6 +54,7 @@ from pathlib import Path
 
 import vf1_game_mechanics as gm
 import vf1_save
+from vf1_window_text import T, W
 
 GROUP = gm.FAMILY
 C, E, U = gm.VERIFIED_C, gm.VERIFIED_E, gm.UNCONFIRMED
@@ -63,10 +64,15 @@ ENERGY, HAPPINESS, TREND, HUNGER, DIRTINESS, POO = 0xDC, 0xE0, 0xE4, 0xE8, 0xEC,
 SYMPTOMS, SYMPTOM_ENDS, MILD, SERIOUS = 0x104, 0x10C, 0x128, 0x129
 GROUP_FLAGS, GROUP_ENDS = 0x12C, 0x130
 CAREER, PROGRESS = 0x140, 0x148
-FOOD_GROUPS = ("Grains", "Dairy", "Meats", "Fruits and Veggies")
+FOOD_GROUPS = tuple(gm._FOOD_GROUPS[n] for n in range(4, 8))      # Grains, Dairy, Meats, Fruits and Veggies
 # The Doctor Consultation's names for the seven symptoms (the Sickness group).
-SYMPTOM_NAMES = ("hiccups", "a sore throat", "an upset stomach", "a headache", "a cough", "a skin rash",
-                 "a blocked nose")
+SYMPTOM_NAMES = (W("mechanics_family.symptom.hiccups", "hiccups"),
+                 W("mechanics_family.symptom.sore_throat", "a sore throat"),
+                 W("mechanics_family.symptom.upset_stomach", "an upset stomach"),
+                 W("mechanics_family.symptom.headache", "a headache"),
+                 W("mechanics_family.symptom.cough", "a cough"),
+                 W("mechanics_family.symptom.skin_rash", "a skin rash"),
+                 W("mechanics_family.symptom.blocked_nose", "a blocked nose"))
 # String 0x45B (likes) and 0x45C (dislikes) of the stock exe: the same list, picked by place (0x481E20, 0x481420).
 LIKE_WORDS = tuple(w.strip() for w in (
     "ants, crowds, resting, laundry, medicine, turnips, butterflies, flowers, bees, the dark, snakes, wind, rocks, "
@@ -80,7 +86,8 @@ LIKE_WORDS = tuple(w.strip() for w in (
     "shopping, pinball, music, art, gophers").split(","))
 WANTS_KIDS = ("No Way", "No Way", "Not Really", "Not Really", "Maybe", "Maybe", "Would Be Nice", "Would Be Nice",
               "Definitely", "Definitely", "Definitely")
-ROOMS = {1: "the Kitchen", 2: "the Office", 3: "the Workshop"}
+ROOMS = {1: W("mechanics_family.room.kitchen", "the Kitchen"), 2: W("mechanics_family.room.office", "the Office"),
+         3: W("mechanics_family.room.workshop", "the Workshop")}
 FATHER_STAND_IN = "Joey"            # 0x4B7060, the name every baby made in the house gets for its father
 GROWN_UP = 360                      # 18 years: work, a try for a baby, marriage (the Careers and Pregnancy groups)
 OLD = 1100                          # 55 years: IsNotOld 0x4897E0, the slower recovery and the birthday roll
@@ -114,7 +121,9 @@ def find_families(folders) -> list[Family]:
                 save = vf1_save.read_save(path)
             except (OSError, ValueError, struct.error):
                 continue
-            out.append(Family(f"Save {slot}: {save.family_name or '(no name)'} ({Path(folder).name})", path))
+            out.append(Family(T("mechanics_family.save", "Save {slot}: {family} ({folder})", slot=slot,
+                                family=save.family_name or T("mechanics_family.no_name", "(no name)"),
+                                folder=Path(folder).name), path))
     return out
 
 
@@ -126,8 +135,13 @@ def _u32(raw: bytes, at: int) -> int:
     return struct.unpack_from("<I", raw, at)[0]
 
 
-def _plural(n: int, word: str) -> str:
-    return f"{n:,} {word}{'' if n == 1 else 's'}"
+def _years(n: int) -> str:
+    return T("mechanics_family.years", "{number} {count: one=year | other=years}", number=f"{n:,}", count=n)
+
+
+def _age_units(n: int) -> str:
+    return T("mechanics_family.age_units", "{number} {count: one=age unit | other=age units}", number=f"{n:,}",
+             count=n)
 
 
 def when(save: vf1_save.VF1Save, stamp: int) -> str:
@@ -164,103 +178,149 @@ def ages(units: int, alive: bool = True) -> str:
     """'41 years (827 age units; 13 more to the next birthday)'; for someone who died, no next birthday."""
     years = units // vf1_save.AGE_UNITS_PER_YEAR
     if not alive:
-        return f"{_plural(years, 'year')} ({units:,} age units)"
+        return T("mechanics_family.age_dead", "{years} ({units} age units)", years=_years(years), units=f"{units:,}")
     left = vf1_save.AGE_UNITS_PER_YEAR - units % vf1_save.AGE_UNITS_PER_YEAR
-    return f"{_plural(years, 'year')} ({units:,} age units; {left} more to the next birthday)"
+    return T("mechanics_family.age", "{years} ({units} age units; {left} more to the next birthday)",
+             years=_years(years), units=f"{units:,}", left=left)
 
 
 def stage(units: int) -> str:
     """The ages the game's own rules turn on (Careers, Pregnancy and babies, Old age and death)."""
     if units < GROWN_UP:
-        return "a child: under 18, the age from which the game lets a family member work, marry and have a baby"
+        return T("mechanics_family.stage.child", "a child: under 18, the age from which the game lets a family member "
+                 "work, marry and have a baby")
     if units < OLD:
-        return "a grown-up (18 or older)"
-    return "55 or older: old age is rolled on every birthday and recovery is slower (see Old age and death, Health)"
+        return T("mechanics_family.stage.grown_up", "a grown-up (18 or older)")
+    return T("mechanics_family.stage.old", "55 or older: old age is rolled on every birthday and recovery is slower "
+             "(see Old age and death, Health)")
 
 
 def like_text(places) -> str:
-    words = [LIKE_WORDS[i] if 0 <= i < len(LIKE_WORDS) else f"(item {i}, not in the game's list)"
+    """The likes or dislikes in `places`, in the game's own words (LIKE_WORDS)."""
+    words = [LIKE_WORDS[i] if 0 <= i < len(LIKE_WORDS) else
+             T("mechanics_family.like_not_in_list", "(item {number}, not in the game's list)", number=i)
              for i in places if i != -1]
-    return ", ".join(words) if words else "none"
+    return ", ".join(words) if words else T("mechanics_family.none", "none")
 
 
 def wants_kids(value: int) -> str:
     return WANTS_KIDS[min(10, max(0, value // 10))]
 
 
+def _group_slots(save: vf1_save.VF1Save, v: vf1_save.Villager) -> list[tuple[int, bool, int, bool]]:
+    """Each of the five FoodGroupsActive slots at the moment the family was saved: (slot, flag set, end, live)."""
+    raw, now = v.raw, save.time.saved_at
+    out = []
+    for k in range(5):
+        flag = bool(raw[GROUP_FLAGS + k])
+        end = _u32(raw, GROUP_ENDS + 4 * k)
+        out.append((k, flag, end, flag and end >= now))
+    return out
+
+
 def food_groups(save: vf1_save.VF1Save, v: vf1_save.Villager) -> tuple[list[str], int]:
     """(the four groups' words, how many slots FoodGroupsActive counts) at the moment the family was saved."""
-    raw, now = v.raw, save.time.saved_at
     words, counted = [], 0
-    for k in range(5):
-        flag = raw[GROUP_FLAGS + k]
-        end = _u32(raw, GROUP_ENDS + 4 * k)
-        live = bool(flag) and end >= now
+    for k, flag, end, live in _group_slots(save, v):
         counted += live
         if k < 4 and flag:
-            words.append(f"{FOOD_GROUPS[k]} until {when(save, end)}" + ("" if live else " (already over)"))
+            if live:
+                words.append(T("mechanics_family.food_group_until", "{group} until {end}", group=T(FOOD_GROUPS[k]),
+                               end=when(save, end)))
+            else:
+                words.append(T("mechanics_family.food_group_over", "{group} until {end} (already over)",
+                               group=T(FOOD_GROUPS[k]), end=when(save, end)))
     return words, counted
 
 
 def sick_words(save: vf1_save.VF1Save, v: vf1_save.Villager) -> str | None:
     raw = v.raw
     have = [k for k in range(7) if raw[SYMPTOMS + k]]
-    infections = [w for at, w in ((MILD, "a mild infection (Penicillin cures it)"),
-                                  (SERIOUS, "a serious infection (Vancomycin cures it)")) if raw[at]]
+    infections = [w for at, w in ((MILD, T("mechanics_family.mild_infection", "a mild infection (Penicillin cures "
+                                            "it)")),
+                                  (SERIOUS, T("mechanics_family.serious_infection", "a serious infection (Vancomycin "
+                                              "cures it)"))) if raw[at]]
     if not have and not infections:
         return None
     parts = []
     if have:
-        parts.append("sick with " + ", ".join(
-            f"{SYMPTOM_NAMES[k]} (its time ends {when(save, _u32(raw, SYMPTOM_ENDS + 4 * k))}, real time"
-            + (", already over when the family was saved" if _u32(raw, SYMPTOM_ENDS + 4 * k) < save.time.saved_at
-               else "") + ")"
-            for k in have))
+        symptoms = []
+        for k in have:
+            end = _u32(raw, SYMPTOM_ENDS + 4 * k)
+            if end < save.time.saved_at:
+                symptoms.append(T("mechanics_family.symptom_over", "{symptom} (its time ends {end}, real time, already "
+                                  "over when the family was saved)", symptom=T(SYMPTOM_NAMES[k]), end=when(save, end)))
+            else:
+                symptoms.append(T("mechanics_family.symptom_ends", "{symptom} (its time ends {end}, real time)",
+                                  symptom=T(SYMPTOM_NAMES[k]), end=when(save, end)))
+        parts.append(T("mechanics_family.sick_with", "sick with {symptoms}", symptoms=", ".join(symptoms)))
     else:
-        parts.append("not sick by the game's test (no symptom), but carries " + " and ".join(infections))
+        parts.append(T("mechanics_family.carries", "not sick by the game's test (no symptom), but carries {infections}",
+                       infections=_and(infections)))
     if have and infections:
-        parts.append("also " + " and ".join(infections))
+        parts.append(T("mechanics_family.also", "also {infections}", infections=_and(infections)))
     return "; ".join(parts)
 
 
+def _and(words: list[str]) -> str:
+    """One or two infections' words: "a and b"."""
+    return words[0] if len(words) == 1 else T("mechanics_family.and", "{first} and {second}", first=words[0],
+                                                second=words[1])
+
+
 def _tree_seat(save: vf1_save.VF1Save, v: vf1_save.Villager):
-    """(seat words, (parent1, parent2) names from the save's Family Tree or None)."""
+    """(seat words, (parent1, parent2) names from the save's Family Tree or None, whether they married into the
+    family)."""
     rec = save.current_family
     if rec is None:
-        return "", None
+        return "", None, False
     if save.villager_for(rec.parent1) is v:
         if rec.generation > 1 and rec.parent1.parent_child_index >= 0:
             prev = save.family_records[rec.generation - 2]
             k = rec.parent1.parent_child_index
             if k < len(prev.children):
-                return (f"the head of the family, generation {rec.generation} (the heir)",
-                        (prev.parent1.name, prev.parent2.name))
-        return f"the head of the family, generation {rec.generation}" + (
-            " (the founder)" if rec.generation == 1 else ""), None
+                return (T("mechanics_family.seat.heir", "the head of the family, generation {generation} (the heir)",
+                          generation=rec.generation), (prev.parent1.name, prev.parent2.name), False)
+        if rec.generation == 1:
+            return T("mechanics_family.seat.founder", "the head of the family, generation {generation} (the founder)",
+                     generation=rec.generation), None, False
+        return T("mechanics_family.seat.head", "the head of the family, generation {generation}",
+                 generation=rec.generation), None, False
     if save.villager_for(rec.parent2) is v:
-        return f"married into the family, generation {rec.generation}", None
+        return T("mechanics_family.seat.married_in", "married into the family, generation {generation}",
+                 generation=rec.generation), None, True
     for child in rec.children:
         if save.villager_for(child) is v:
-            return f"a child of generation {rec.generation}", (rec.parent1.name, rec.parent2.name)
-    return "", None
+            return (T("mechanics_family.seat.child", "a child of generation {generation}", generation=rec.generation),
+                    (rec.parent1.name, rec.parent2.name), False)
+    return "", None, False
 
 
 def _parents_line(save, v, tree, married_in: bool = False) -> str:
     own = (v.parent1_name, v.parent2_name)
     if tree is not None:
-        text = f"Parents: {tree[0]} and {tree[1]} (the save's Family Tree)."
+        text = T("mechanics_family.parents_tree", "Parents: {first} and {second} (the save's Family Tree).",
+                 first=tree[0], second=tree[1])
         if own != tree and any(own):
-            text += (f" Their own record keeps \"{own[0]}\" and \"{own[1]}\"" + (
-                f": \"{FATHER_STAND_IN}\" is the name the game writes for the father when a try "
-                "for a baby works." if own[0] == FATHER_STAND_IN else "."))
+            if own[0] == FATHER_STAND_IN:
+                text += T("mechanics_family.own_record_joey", " Their own record keeps \"{first}\" and \"{second}\": "
+                          "\"{joey}\" is the name the game writes for the father when a try for a baby works.",
+                          first=own[0], second=own[1], joey=FATHER_STAND_IN)
+            else:
+                text += T("mechanics_family.own_record", " Their own record keeps \"{first}\" and \"{second}\".",
+                          first=own[0], second=own[1])
         return text
     if not any(own):
         if married_in:
-            return "Parents: none: married into the family; the save keeps no parents for them."
-        return "Parents: none in the save (a founder, an adopted child, or one the game made without parents)."
-    text = f"Parents: their own record keeps \"{own[0]}\" and \"{own[1]}\"; the save's Family Tree does not list them."
+            return T("mechanics_family.parents_married_in", "Parents: none: married into the family; the save keeps no "
+                     "parents for them.")
+        return T("mechanics_family.parents_none", "Parents: none in the save (a founder, an adopted child, or one the "
+                 "game made without parents).")
+    text = T("mechanics_family.parents_own", "Parents: their own record keeps \"{first}\" and \"{second}\"; the "
+             "save's Family Tree does not list them.", first=own[0], second=own[1])
     if own[0] == FATHER_STAND_IN:
-        text += f" \"{FATHER_STAND_IN}\" is the name the game writes for the father when a try for a baby works."
+        text += T("mechanics_family.joey", " \"{joey}\" is the name the game writes for the father when a try for a "
+                  "baby works.", joey=FATHER_STAND_IN)
     return text
 
 
@@ -285,58 +345,76 @@ def _children_line(save, v) -> str | None:
     for child in rec.children:
         kid = save.villager_for(child)
         unborn = 0 <= child.slot < vf1_save.VILLAGER_SLOTS and child.slot in save.pending_babies
-        state = ("on the way, not born yet" if unborn else "not in the house" if kid is None or not kid.present
-                 else "died" if kid.dead
-                 else "left home" if kid.left_home else "at home")
-        words.append(f"{child.name} ({state})")
+        state = (T("mechanics_family.child.unborn", "on the way, not born yet") if unborn else
+                 T("mechanics_family.child.not_in_house", "not in the house") if kid is None or not kid.present
+                 else T("mechanics_family.child.died", "died") if kid.dead
+                 else T("mechanics_family.child.left_home", "left home") if kid.left_home
+                 else T("mechanics_family.child.at_home", "at home"))
+        words.append(T("mechanics_family.child", "{name} ({state})", name=child.name, state=state))
     named = {c.name for c in rec.children}
     more = [k.name for k in save.household() if k.name not in named and k is not v
             and v.name in (k.parent1_name, k.parent2_name) and not k.dead]
-    text = ("Children in the save's Family Tree: " + ", ".join(words) if words
-            else "Children in the save's Family Tree: none")
+    children = ", ".join(words) if words else T("mechanics_family.none", "none")
     if more:
-        text += "; more in the house that name them as a parent: " + ", ".join(more)
-    return text + "."
+        return T("mechanics_family.children_more", "Children in the save's Family Tree: {children}; more in the house "
+                 "that name them as a parent: {more}.", children=children, more=", ".join(more))
+    return T("mechanics_family.children", "Children in the save's Family Tree: {children}.", children=children)
 
 
 def _career_line(v) -> str:
     if v.career == -1:
-        return "Career: none; no salary."
+        return T("mechanics_family.career_none", "Career: none; no salary.")
     if not 0 <= v.career < len(gm.CAREER_LIST) or not 0 <= v.career_level < len(gm.LEVELS):
-        return f"Career: number {v.career} at level {v.career_level}, not one of the game's 108 careers and 8 levels."
-    career = gm.CAREER_LIST[v.career]
+        return T("mechanics_family.career_unknown", "Career: number {career} at level {level}, not one of the game's 108 "
+                 "careers and 8 levels.", career=v.career, level=v.career_level)
+    career = gm.CAREER_LIST[v.career]            # its name and the level's are the game's own words
     level = gm.LEVELS[v.career_level]
     table = career.salaries[v.career_level]
     top = v.career_level == len(gm.LEVELS) - 1
-    text = (f"Career: {career.name} (career room {career.room}, {ROOMS.get(career.room, '')}), {level} (level "
-            f"{v.career_level + 1} of 8); progress {v.skills_8:,} of {PROMOTION:,} "
-            + ("(top level, no further promotion)" if top else "(the Details screen's Progress bar)"))
-    text += f"; salary ${v.salary:,}: ${v.salary / 4:,.2f} per hour of game time (1 hour real time on Normal)"
+    room = T(ROOMS[career.room]) if career.room in ROOMS else ""
+    values = dict(career=career.name, room_number=career.room, room=room, level=level, number=v.career_level + 1,
+                  progress=f"{v.skills_8:,}", promotion=f"{PROMOTION:,}", salary=f"{v.salary:,}",
+                  hourly=f"{v.salary / 4:,.2f}", table=f"{table:,}")
+    if top:
+        text = T("mechanics_family.career_top", "Career: {career} (career room {room_number}, {room}), {level} (level "
+                 "{number} of 8); progress {progress} of {promotion} (top level, no further promotion); salary "
+                 "${salary}: ${hourly} per hour of game time (1 hour real time on Normal)", **values)
+    else:
+        text = T("mechanics_family.career", "Career: {career} (career room {room_number}, {room}), {level} (level "
+                 "{number} of 8); progress {progress} of {promotion} (the Details screen's Progress bar); salary "
+                 "${salary}: ${hourly} per hour of game time (1 hour real time on Normal)", **values)
     if v.salary != table:
-        text += (f". The game's own table pays a {level} {career.name} ${table:,}: the save holds ${v.salary:,}, "
-                 "and the save's value is the one paid")
+        text += T("mechanics_family.career_table", ". The game's own table pays a {level} {career} ${table}: the save "
+                  "holds ${salary}, and the save's value is the one paid", **values)
     return text + "."
 
 
 def _pregnancy_line(save, v) -> str | None:
     if not v.pregnant:
         return None
-    babies = {1: "1 baby", 2: "twins", 3: "triplets"}.get(v.babies_carried, f"{v.babies_carried} babies")
+    babies = {1: W("mechanics_family.one_baby", "1 baby"), 2: W("mechanics_family.twins", "twins"),
+              3: W("mechanics_family.triplets", "triplets")}.get(v.babies_carried)
+    babies = T(babies) if babies is not None else T("mechanics_family.babies", "{count} babies",
+                                                     count=v.babies_carried)
     due = v.pregnant_since + PREGNANCY_UNITS
     left = max(0, due - v.age_processed)
     spouse = save.spouse_of(v.slot)
-    father = (f"the father's looks are {spouse.name}'s" if spouse is not None and (v.pending_father_head,
-              v.pending_father_body) == (spouse.head, spouse.body)
-              else f"the father's looks: head {v.pending_father_head}, body {v.pending_father_body}")
-    name = (f" (the save keeps the father's name as \"{v.pending_father_name}\", the name the game writes for the father when a "
-            "try for a baby works)" if v.pending_father_name == FATHER_STAND_IN else
-            f" (the save keeps the father's name as \"{v.pending_father_name}\")")
-    return (f"Pregnant with {babies}, conceived at the mother's age unit {v.pregnant_since:,}: born at her age "
-            f"unit {due:,}, "
-            f"{_plural(left, 'age unit')} to go ({gm.units_text(left)}); {father}{name}.")
+    father = (T("mechanics_family.father_spouse", "the father's looks are {name}'s", name=spouse.name)
+              if spouse is not None and (v.pending_father_head, v.pending_father_body) == (spouse.head, spouse.body)
+              else T("mechanics_family.father_looks", "the father's looks: head {head}, body {body}",
+                     head=v.pending_father_head, body=v.pending_father_body))
+    name = (T("mechanics_family.father_joey", " (the save keeps the father's name as \"{name}\", the name the game "
+              "writes for the father when a try for a baby works)", name=v.pending_father_name)
+            if v.pending_father_name == FATHER_STAND_IN else
+            T("mechanics_family.father_name", " (the save keeps the father's name as \"{name}\")",
+              name=v.pending_father_name))
+    return T("mechanics_family.pregnant", "Pregnant with {babies}, conceived at the mother's age unit {since}: born "
+             "at her age unit {due}, {left} to go ({age_time}); {father}{name}.", babies=babies,
+             since=f"{v.pregnant_since:,}", due=f"{due:,}", left=_age_units(left), age_time=gm.units_text(left),
+             father=father, name=name)
 
 
-LOG = "the Family History log"
+LOG = W("mechanics_family.log", "the Family History log")
 
 
 def _is(e, label: str | None, v: vf1_save.Villager) -> bool:
@@ -368,39 +446,56 @@ def log_lines(log, v: vf1_save.Villager) -> list[str]:
     birth = _one_record(log, "Birth", "Child", v)
     if birth is not None:
         father = birth.get("Father")
-        out.append(f"Born ({LOG}, Birth {birth.number}): mother {birth.get('Mother') or '(not named)'}, "
-                   + ("the game kept no father it could name" if father in (None, "", "(unknown)") else
-                      f"father {father}")
-                   + (f"; {birth.get('Born as').lower()}" if birth.get("Born as") not in (None, "", "Single birth")
-                      else "") + ".")
+        father = (T("mechanics_family.no_father", "the game kept no father it could name")
+                  if father in (None, "", "(unknown)") else T("mechanics_family.father", "father {name}", name=father))
+        born_as = (f"; {birth.get('Born as').lower()}" if birth.get("Born as") not in (None, "", "Single birth")
+                   else "")
+        out.append(T("mechanics_family.born", "Born ({log}, Birth {number}): mother {mother}, {father}{born_as}.",
+                     log=T(LOG), number=birth.number,
+                     mother=birth.get("Mother") or T("mechanics_family.not_named", "(not named)"), father=father,
+                     born_as=born_as))
     arrived = _one_record(log, "Arrived", None, v)
     if arrived is not None and arrived.get("How"):
-        out.append(f"Joined the family ({LOG}, Arrived {arrived.number}): {arrived.get('How')}"
-                   + (f", at {arrived.get('Age at arrival')}" if arrived.get("Age at arrival") else "") + ".")
+        if arrived.get("Age at arrival"):
+            out.append(T("mechanics_family.joined_at", "Joined the family ({log}, Arrived {number}): {how}, at {age}.",
+                         log=T(LOG), number=arrived.number, how=arrived.get("How"), age=arrived.get("Age at arrival")))
+        else:
+            out.append(T("mechanics_family.joined", "Joined the family ({log}, Arrived {number}): {how}.", log=T(LOG),
+                         number=arrived.number, how=arrived.get("How")))
     left = _one_record(log, "Left Home", None, v)
     if left is not None and left.get("What happened"):
         what = left.get("What happened")
-        out.append(f"Left home ({LOG}, Left Home {left.number}): {what}" + ("" if what.endswith((".", "!", "?"))
-                                                                              else "."))
+        out.append(T("mechanics_family.left_home", "Left home ({log}, Left Home {number}): {what}", log=T(LOG),
+                     number=left.number, what=what) + ("" if what.endswith((".", "!", "?")) else "."))
     marriages = [e for e in log.entries if e.kind == "Marriage" and _is(e, "Family member", v)]
     if marriages:
-        out.append(f"Marriages ({LOG}): " + "; then ".join(
-            f"{e.get('Married')} (Marriage {e.number}" + (f", generation {e.get('Generation')}" if e.get("Generation")
-                                                           else "")
-            + (f"; earlier spouse {e.get('Earlier spouse')}" if e.get("Earlier spouse") else "") + ")"
-            for e in marriages) + ".")
+        said = [T("mechanics_family.marriage", "{name} (Marriage {number}", name=e.get("Married"), number=e.number)
+                + (T("mechanics_family.marriage_generation", ", generation {generation}",
+                     generation=e.get("Generation")) if e.get("Generation") else "")
+                + (T("mechanics_family.earlier_spouse", "; earlier spouse {name}", name=e.get("Earlier spouse"))
+                   if e.get("Earlier spouse") else "") + ")"
+                for e in marriages]
+        what = said[0]
+        for more in said[1:]:
+            what = T("mechanics_family.then", "{before}; then {after}", before=what, after=more)
+        out.append(T("mechanics_family.marriages", "Marriages ({log}): {marriages}.", log=T(LOG), marriages=what))
     divorces = [e for e in log.entries if e.kind == "Divorce" and _is(e, "Family member", v)]
     if divorces:
-        out.append(f"Divorced ({LOG}): " + ", ".join(f"{e.get('Divorced')} (Divorce {e.number})" for e in divorces)
-                   + ".")
+        out.append(T("mechanics_family.divorced", "Divorced ({log}): {divorces}.", log=T(LOG), divorces=", ".join(
+            T("mechanics_family.divorce", "{name} (Divorce {number})", name=e.get("Divorced"), number=e.number)
+            for e in divorces)))
     if v.dead:
         death = _one_record(log, "Death", None, v)
         if death is not None:
-            out.append(f"Death ({LOG}, Death {death.number}): " + ", ".join(
-                part for part in (f"cause {death.get('Cause of death')}" if death.get("Cause of death") else "",
-                                  f"at {death.get('Age at death')}" if death.get("Age at death") else "",
-                                  f"family role {death.get('Family role')}" if death.get("Family role") else "")
-                if part) + " (the game's own words, written when it happened).")
+            parts = (T("mechanics_family.cause", "cause {cause}", cause=death.get("Cause of death"))
+                     if death.get("Cause of death") else "",
+                     T("mechanics_family.at_age", "at {age}", age=death.get("Age at death"))
+                     if death.get("Age at death") else "",
+                     T("mechanics_family.family_role", "family role {role}", role=death.get("Family role"))
+                     if death.get("Family role") else "")
+            out.append(T("mechanics_family.death", "Death ({log}, Death {number}): {what} (the game's own words, written "
+                         "when it happened).", log=T(LOG), number=death.number,
+                         what=", ".join(part for part in parts if part)))
     return out
 
 
@@ -415,10 +510,10 @@ def oldest_at_death(log) -> str | None:
         return None
     top = max(a for a, _e in aged)
     who = [e for a, e in aged if a == top]
-    return (f"{LOG[0].upper()}{LOG[1:]} holds {_plural(len(deaths), 'Death record')}; the oldest at death: "
-            + ", ".join(f"{e.get('Name')}" + (f" ({e.get('Cause of death')})" if e.get("Cause of death") else "")
-                        for e in who)
-            + f", at {_plural(top, 'year')}.")
+    return T("mechanics_family.oldest", "The Family History log holds {number} {count: one=Death record | other=Death "
+             "records}; the oldest at death: {who}, at {age}.", number=f"{len(deaths):,}", count=len(deaths),
+             who=", ".join(f"{e.get('Name')}" + (f" ({e.get('Cause of death')})" if e.get("Cause of death") else "")
+                           for e in who), age=_years(top))
 
 
 def _person(save, short: vf1_save.Villager, v: vf1_save.Villager, log=None) -> list[gm.Fact]:
@@ -430,77 +525,102 @@ def _person(save, short: vf1_save.Villager, v: vf1_save.Villager, log=None) -> l
     # Live countdowns only for someone at home: one who left home never updates again (see Leaving home).
     counting = not v.left_home
     raw = v.raw
-    sex = {0: "Male", 1: "Female"}.get(v.sex, f"sex value {v.sex}")
+    sex = (T("mechanics_family.male", "Male") if v.sex == 0 else T("mechanics_family.female", "Female") if v.sex == 1
+           else T("mechanics_family.sex_value", "sex value {value}", value=v.sex))
     if v.dead:
-        add(f"{v.name}: {sex}, died at {ages(v.age_units, alive=False)}; health {v.health}. The body is still in the "
-            "house (it is removed 240 age units after their last update; see Old age and death).", C, False)
+        add(T("mechanics_family.dead", "{name}: {sex}, died at {age}; health {health}. The body is still in the house "
+              "(it is removed 240 age units after their last update; see Old age and death).", name=v.name, sex=sex,
+              age=ages(v.age_units, alive=False), health=v.health), C, False)
         # The cause is stored as the caller gives it (SetHealth 0x48F820); only 2 is proved (the old-age roll passes
         # it, 0x48C068). The other words follow the order of the strings 0x507..0x50C: the save reader marks that
         # map UNCONFIRMED (vf1_save.DEATH_CAUSES_UNCONFIRMED), and so is this line.
-        cause = vf1_save.DEATH_CAUSES_UNCONFIRMED.get(v.death_cause, f"cause {v.death_cause}")
+        # the cause words are the game's own (vf1_save)
+        causes = vf1_save.DEATH_CAUSES_UNCONFIRMED
+        cause = (causes[v.death_cause] if v.death_cause in causes else
+                 T("mechanics_family.cause", "cause {cause}", cause=v.death_cause))
         if v.death_cause == 2:
-            add(f"The cause the save keeps: {v.death_cause}, {cause} (the old-age roll's own cause).", C)
+            add(T("mechanics_family.cause_kept", "The cause the save keeps: {number}, {cause} (the old-age roll's own "
+                  "cause).", number=v.death_cause, cause=cause), C)
         else:
-            add(f"The cause the save keeps: {v.death_cause}, probably {cause} (the order of the game's cause words; "
-                "the code that turns a cause into its word was not found).", U)
+            add(T("mechanics_family.cause_probably", "The cause the save keeps: {number}, probably {cause} (the order of "
+                  "the game's cause words; the code that turns a cause into its word was not found).",
+                  number=v.death_cause, cause=cause), U)
         for line in log_lines(log, v):
             add(line)
         return out
-    head = f"{v.name}: {sex}, {ages(v.age_units)}; health {v.health} of 100"
     sick = sick_words(save, v)
-    head += ", sick" if sick and sick.startswith("sick") else ""
-    add(head + ".", C, False)
-    seat, tree = _tree_seat(save, v)
-    add(("Left home: they stay in the save but never age or update again (see Leaving home); " if v.left_home else
-         "At home; ") + f"{stage(v.age_units)}." + (f" In the save's Family Tree: {seat}." if seat else ""))
+    symptoms = any(raw[SYMPTOMS + k] for k in range(7))         # the game's sick test: a symptom, not an infection
+    values = dict(name=v.name, sex=sex, age=ages(v.age_units), health=v.health)
+    add(T("mechanics_family.head_sick", "{name}: {sex}, {age}; health {health} of 100, sick.", **values) if symptoms
+        else T("mechanics_family.head", "{name}: {sex}, {age}; health {health} of 100.", **values), C, False)
+    seat, tree, married_in = _tree_seat(save, v)
+    where = (T("mechanics_family.left_home_stage", "Left home: they stay in the save but never age or update again "
+               "(see Leaving home); {stage}.", stage=stage(v.age_units)) if v.left_home else
+             T("mechanics_family.at_home_stage", "At home; {stage}.", stage=stage(v.age_units)))
+    add(where + (T("mechanics_family.seat", " In the save's Family Tree: {seat}.", seat=seat) if seat else ""))
     if short.name != v.name:
-        add(f"Whole name: {v.name}; the save keeps the short form \"{short.name}\" and the patcher's Names file "
-            "the whole name (Virtual Families 1 Patcher Data\\Names).")
+        add(T("mechanics_family.whole_name", "Whole name: {name}; the save keeps the short form \"{short}\" and the "
+              "patcher's Names file the whole name (Virtual Families 1 Patcher Data\\Names).", name=v.name,
+              short=short.name))
     if sick:
-        add(sick[0].upper() + sick[1:] + ". See Sickness for what each does.",
+        add(T("mechanics_family.sick", "{sick}. See Sickness for what each does.", sick=sick[0].upper() + sick[1:]),
             due=symptom_dues(save, v) if counting else ())
     else:
-        add("Not sick: no symptom and no infection.")
+        add(T("mechanics_family.not_sick", "Not sick: no symptom and no infection."))
     hunger = _i32(raw, HUNGER)
-    add(f"Details screen: Happiness {_i32(raw, HAPPINESS)}, Health {v.health}, Fed {100 - hunger} (100 less the "
-        f"hunger, {hunger}), Energy {_i32(raw, ENERGY)} (the game keeps happiness, hunger and energy 1 to 100, "
-        "health 0 to 100).")
-    add(f"Hidden: happiness trend {_i32(raw, TREND):+,} (-500 to 500; see Needs and upkeep for how it moves "
-        f"happiness), dirtiness {_i32(raw, DIRTINESS)}, bathroom need {_i32(raw, POO)} (at 90 or more it drops to 25 "
-        "to 49).")
+    add(T("mechanics_family.details", "Details screen: Happiness {happiness}, Health {health}, Fed {fed} (100 less the "
+          "hunger, {hunger}), Energy {energy} (the game keeps happiness, hunger and energy 1 to 100, health 0 to "
+          "100).", happiness=_i32(raw, HAPPINESS), health=v.health, fed=100 - hunger, hunger=hunger,
+          energy=_i32(raw, ENERGY)))
+    add(T("mechanics_family.hidden", "Hidden: happiness trend {trend} (-500 to 500; see Needs and upkeep for how it "
+          "moves happiness), dirtiness {dirtiness}, bathroom need {need} (at 90 or more it drops to 25 to 49).",
+          trend=f"{_i32(raw, TREND):+,}", dirtiness=_i32(raw, DIRTINESS), need=_i32(raw, POO)))
     groups, counted = food_groups(save, v)
-    live = sum(1 for g in groups if not g.endswith("(already over)"))
+    live = sum(1 for k, flag, _end, on in _group_slots(save, v) if k < 4 and flag and on)
     extra = counted - live
-    text = ("Food groups when the family was saved (each lasts 24 hours of real time; your PC's clock): "
-            + (", ".join(groups) or "none") + f". The game's count is {counted}")
+    values = dict(groups=", ".join(groups) or T("mechanics_family.none", "none"), count=counted, live=live)
     if extra > 0 and live:
-        text += (f": {live} for the groups above and 1 more, the extra one every family member without a career "
-                 "gets once they have had Grains (see Needs and upkeep)")
+        text = T("mechanics_family.food_groups_extra", "Food groups when the family was saved (each lasts 24 hours of "
+                 "real time; your PC's clock): {groups}. The game's count is {count}: {live} for the groups above and 1 "
+                 "more, the extra one every family member without a career gets once they have had Grains (see Needs "
+                 "and upkeep).", **values)
     elif extra > 0:
-        text += (" because every family member without a career gets one extra once they have had Grains (see Needs "
-                 "and upkeep), even with no group now")
-    add(text + ".", due=food_group_dues(save, v) if counting else ())
+        text = T("mechanics_family.food_groups_only_extra", "Food groups when the family was saved (each lasts 24 hours "
+                 "of real time; your PC's clock): {groups}. The game's count is {count} because every family member "
+                 "without a career gets one extra once they have had Grains (see Needs and upkeep), even with no "
+                 "group now.", **values)
+    else:
+        text = T("mechanics_family.food_groups", "Food groups when the family was saved (each lasts 24 hours of real "
+                 "time; your PC's clock): {groups}. The game's count is {count}.", **values)
+    add(text, due=food_group_dues(save, v) if counting else ())
     n = v.name_index
     if n % 6 == 0:
-        add(f"Name number {n}, a multiple of 6: with no food at all in the house the 1-health loss each age unit is "
-            "certain, not 76.05% (see Health).")
+        add(T("mechanics_family.name_number_6", "Name number {number}, a multiple of 6: with no food at all in the "
+              "house the 1-health loss each age unit is certain, not 76.05% (see Health).", number=n))
     elif n % 2:
-        add(f"Name number {n}, odd: with no food at all and health 20 or less, a 31.03% chance of +1 health each "
-            "age unit (see Health).")
+        add(T("mechanics_family.name_number_odd", "Name number {number}, odd: with no food at all and health 20 or "
+              "less, a 31.03% chance of +1 health each age unit (see Health).", number=n))
     add(_career_line(v))
-    add(f"Likes: {like_text(v.likes)}. Dislikes: {like_text(v.dislikes)}.")
-    add(f"Wants kids?: {v.wants_children} (\"{wants_kids(v.wants_children)}\", as the game words it); "
-        f"fertility {v.fertility} of 100" + (f" ({v.fertility - 85} over 85, added to the twins and triplets "
-                                            "chances)" if v.fertility > 85 else "") + ".")
+    add(T("mechanics_family.likes", "Likes: {likes}. Dislikes: {dislikes}.", likes=like_text(v.likes),
+          dislikes=like_text(v.dislikes)))
+    values = dict(value=v.wants_children, words=wants_kids(v.wants_children), fertility=v.fertility,
+                  over=v.fertility - 85)
+    add(T("mechanics_family.wants_kids_over", "Wants kids?: {value} (\"{words}\", as the game words it); fertility "
+          "{fertility} of 100 ({over} over 85, added to the twins and triplets chances).", **values)
+        if v.fertility > 85 else
+        T("mechanics_family.wants_kids", "Wants kids?: {value} (\"{words}\", as the game words it); fertility "
+          "{fertility} of 100.", **values))
     spouse = save.spouse_of(v.slot)
     other = _other_parent(save, v)
     if spouse is not None and not spouse.dead:
-        add(f"Spouse: {spouse.name} (the save's Family Tree, generation {save.generation}).")
+        add(T("mechanics_family.spouse", "Spouse: {name} (the save's Family Tree, generation {generation}).",
+              name=spouse.name, generation=save.generation))
     elif other is not None:
         # A widowed spouse: the tree keeps the one who died (ReportDeath sets their slot to -1; a body still in the
         # house is a record with health 0).
-        add(f"Spouse: {other.name} (died; the save's Family Tree, generation {save.generation}).")
-    add(_parents_line(save, v, tree, married_in=seat.startswith("married into the family")))
+        add(T("mechanics_family.spouse_died", "Spouse: {name} (died; the save's Family Tree, generation "
+              "{generation}).", name=other.name, generation=save.generation))
+    add(_parents_line(save, v, tree, married_in=married_in))
     kids = _children_line(save, v)
     if kids:
         add(kids)
@@ -535,37 +655,51 @@ def food_estimates(save: vf1_save.VF1Save, home: list[vf1_save.Villager], unborn
     # Anyone above 50 hunger eats a meal every age unit until they are back at 50 or less: the food owed now.
     owed = sum(-(-(h - HUNGRY) // MEAL) * MEAL for h in (_i32(v.raw, HUNGER) for v in home) if h > HUNGRY)
     stay = LOW_FOOD + 1
-    add("Food estimates (worked out from the game's eating rules, not figures the game shows), on Normal speed, the "
-        "speed the game saves, with Slow and Fast beside it:", sub=False)
-    add(f"Family for food: {eaters:,}, everyone at home ({len(home):,})"
-        + (f" and the babies on the way ({unborn:,})" if unborn else "")
-        + ", counted as if all of them eat. The game feeds every family member at home and alive, babies and "
-        "children included (see Needs and upkeep)"
-        + ("; a baby on the way eats once it is born." if unborn else "."))
-    add(f"Eating: hunger rises by {HUNGER_RISE} every {HUNGER_EVERY} age units and a hungry family member (hunger "
-        f"over {HUNGRY}) eats {MEAL} food for {MEAL} hunger, so each one eats {member_unit:g} food an age unit, "
-        f"{_per_hour(member_unit, gm.NORMAL):g} an hour of real time on Normal. The family eats about "
-        f"{_num(hour[gm.NORMAL])} an hour of real time on Normal, {_num(hour[gm.SLOW])} on Slow and "
-        f"{_num(hour[gm.FAST])} on Fast.")
+    add(T("mechanics_family.food.estimates", "Food estimates (worked out from the game's eating rules, not figures the "
+          "game shows), on Normal speed, the speed the game saves, with Slow and Fast beside it:"), sub=False)
+    values = dict(eaters=f"{eaters:,}", home=f"{len(home):,}", unborn=f"{unborn:,}")
+    add(T("mechanics_family.food.family_unborn", "Family for food: {eaters}, everyone at home ({home}) and the babies on "
+          "the way ({unborn}), counted as if all of them eat. The game feeds every family member at home and alive, "
+          "babies and children included (see Needs and upkeep); a baby on the way eats once it is born.", **values)
+        if unborn else
+        T("mechanics_family.food.family", "Family for food: {eaters}, everyone at home ({home}), counted as if all of "
+          "them eat. The game feeds every family member at home and alive, babies and children included (see Needs "
+          "and upkeep).", **values))
+    add(T("mechanics_family.food.eating", "Eating: hunger rises by {rise} every {every} age units and a hungry family "
+          "member (hunger over {hungry}) eats {meal} food for {meal} hunger, so each one eats {unit} food an age unit, "
+          "{member_hour} an hour of real time on Normal. The family eats about {normal} an hour of real time on "
+          "Normal, {slow} on Slow and {fast} on Fast.", rise=HUNGER_RISE, every=HUNGER_EVERY, hungry=HUNGRY,
+          meal=MEAL, unit=f"{member_unit:g}", member_hour=f"{_per_hour(member_unit, gm.NORMAL):g}",
+          normal=_num(hour[gm.NORMAL]), slow=_num(hour[gm.SLOW]), fast=_num(hour[gm.FAST])))
     if owed:
-        add(f"Hunger now: the family members above {HUNGRY} hunger eat about {owed:,} food first, {MEAL} at a meal, "
-            f"to come back down to {HUNGRY}.")
+        add(T("mechanics_family.food.hunger_now", "Hunger now: the family members above {hungry} hunger eat about "
+              "{owed} food first, {meal} at a meal, to come back down to {hungry}.", hungry=HUNGRY, owed=f"{owed:,}",
+              meal=MEAL))
     for hours in FOOD_HOURS:
         need = {s: hour[s] * hours + owed + stay for s in hour}
         n = need[gm.NORMAL]
-        add(f"Food needed over {hours} hours of real time on Normal, so that no meal is missed: about {_num(n)}; the "
-            f"house holds {save.food:,} ("
-            + ("enough" if save.food >= n else f"short by {_num(n - save.food)}")
-            + f"). On Slow about {_num(need[gm.SLOW])}, on Fast about {_num(need[gm.FAST])}. That is the eating"
-            + (f", the {owed:,} owed now" if owed else "")
-            + f" and staying above {LOW_FOOD} food: with {LOW_FOOD} or less a meal is missed half the time, and "
-            "a missed meal is a 30% chance of losing 1 health.")
+        held = (T("mechanics_family.food.enough", "enough") if save.food >= n else
+                T("mechanics_family.food.short", "short by {amount}", amount=_num(n - save.food)))
+        values = dict(hours=hours, need=_num(n), food=f"{save.food:,}", held=held, slow=_num(need[gm.SLOW]),
+                      fast=_num(need[gm.FAST]), owed=f"{owed:,}", low=LOW_FOOD)
+        if owed:
+            add(T("mechanics_family.food.needed_owed", "Food needed over {hours} hours of real time on Normal, so that no "
+                  "meal is missed: about {need}; the house holds {food} ({held}). On Slow about {slow}, on Fast about "
+                  "{fast}. That is the eating, the {owed} owed now and staying above {low} food: with {low} or less a "
+                  "meal is missed half the time, and a missed meal is a 30% chance of losing 1 health.", **values))
+        else:
+            add(T("mechanics_family.food.needed", "Food needed over {hours} hours of real time on Normal, so that no meal "
+                  "is missed: about {need}; the house holds {food} ({held}). On Slow about {slow}, on Fast about {fast}. "
+                  "That is the eating and staying above {low} food: with {low} or less a meal is missed half the time, "
+                  "and a missed meal is a 30% chance of losing 1 health.", **values))
     waste_unit = eaters * member_unit / MEAL * WASTE_CHANCE * MEAL     # at most one chance at each meal
-    add(f"Waste, not counted above: while the house holds {WASTE_FROM:,} food or more, a hungry family member's meal "
-        f"has a {WASTE_CHANCE:.2%} chance of using {MEAL} more food, up to about "
-        f"{_num(_per_hour(waste_unit, gm.NORMAL))} more an hour of real time on Normal for this family.")
-    add("Also not counted: the patcher's Food Club (500 food each game day, 24 hours of game time, and its top-up before a meal) and its "
-        "0.1-10x Food Eaten slider (each meal takes that many times the food).")
+    add(T("mechanics_family.food.waste", "Waste, not counted above: while the house holds {from_food} food or more, a "
+          "hungry family member's meal has a {chance} chance of using {meal} more food, up to about {amount} more an "
+          "hour of real time on Normal for this family.", from_food=f"{WASTE_FROM:,}", chance=f"{WASTE_CHANCE:.2%}",
+          meal=MEAL, amount=_num(_per_hour(waste_unit, gm.NORMAL))))
+    add(T("mechanics_family.food.not_counted", "Also not counted: the patcher's Food Club (500 food each game day, 24 "
+          "hours of game time, and its top-up before a meal) and its 0.1-10x Food Eaten slider (each meal takes that "
+          "many times the food)."))
     return out
 
 
@@ -578,18 +712,25 @@ def facts_for(save: vf1_save.VF1Save, short: vf1_save.VF1Save, log=None) -> list
     left = [p for p in people if not p[1].dead and p[1].left_home]
     dead = [p for p in people if p[1].dead]
     saved = when(save, save.time.saved_at)
-    out.append(gm.Fact(GROUP, (
-        f"{save.family_name or '(no name)'}, generation {save.generation}, saved {saved} (your PC's clock): "
-        f"{len(home)} at home, {len(left)} left home" + (f", {len(dead)} died with the body still in the house"
-                                                         if dead else "")
-        + ". Every value below is read from the save as it was written; the game moves them on from there. Ages count "
-        "in age units (20 make a year; 1 age unit is 10 minutes of game time, 10 minutes real time on Normal); the "
-        "times are real time."), C))
+    values = dict(family=save.family_name or T("mechanics_family.no_name", "(no name)"), generation=save.generation,
+                  saved=saved, home=len(home), left=len(left), dead=len(dead))
+    out.append(gm.Fact(GROUP, T("mechanics_family.summary_dead", "{family}, generation {generation}, saved {saved} "
+                                "(your PC's clock): {home} at home, {left} left home, {dead} died with the body still "
+                                "in the house. Every value below is read from the save as it was written; the game "
+                                "moves them on from there. Ages count in age units (20 make a year; 1 age unit is 10 "
+                                "minutes of game time, 10 minutes real time on Normal); the times are real time.",
+                                **values) if dead else
+                       T("mechanics_family.summary", "{family}, generation {generation}, saved {saved} (your PC's "
+                         "clock): {home} at home, {left} left home. Every value below is read from the save as it "
+                         "was written; the game moves them on from there. Ages count in age units (20 make a year; 1 "
+                         "age unit is 10 minutes of game time, 10 minutes real time on Normal); the times are real "
+                         "time.", **values), C))
     if log is not None:
-        out.append(gm.Fact(GROUP, (
-            "The slot's Family History log (the Family History Log patch) adds what the save does not keep: how each "
-            "family member was born, joined or left, earlier spouses and divorces, and causes of death, in the game's "
-            "own words; only records that name the family member by name, sex, head and body are used."), C))
+        out.append(gm.Fact(GROUP, T("mechanics_family.log_note", "The slot's Family History log (the Family History Log "
+                                    "patch) adds what the save does not keep: how each family member was born, joined "
+                                    "or left, earlier spouses and divorces, and causes of death, in the game's own "
+                                    "words; only records that name the family member by name, sex, head and body are "
+                                    "used."), C))
         oldest = oldest_at_death(log)
         if oldest:
             out.append(gm.Fact(GROUP, oldest, C, True))
@@ -601,8 +742,8 @@ def facts_for(save: vf1_save.VF1Save, short: vf1_save.VF1Save, log=None) -> list
         for short_v, v in sorted(group, key=lambda p: (-p[1].age_units, p[1].slot)):
             out += _person(save, short_v, v, log)
     if unborn:
-        out.append(gm.Fact(GROUP, f"Babies on the way: {len(unborn)}, kept hidden in the house until they are born "
-                                  "(see Pregnancy and babies).", C))
+        out.append(gm.Fact(GROUP, T("mechanics_family.unborn", "Babies on the way: {count}, kept hidden in the house "
+                                    "until they are born (see Pregnancy and babies).", count=len(unborn)), C))
     return out
 
 
@@ -613,7 +754,7 @@ def facts(path) -> list[gm.Fact]:
         short = vf1_save.parse_save(data)
         save = vf1_save.read_save(path)
     except (OSError, ValueError, struct.error) as exc:
-        return [gm.Fact(GROUP, f"This save could not be read: {exc}.", C)]
+        return [gm.Fact(GROUP, T("mechanics_family.not_read", "This save could not be read: {error}.", error=exc), C)]
     return facts_for(save, short, family_log(path))
 
 

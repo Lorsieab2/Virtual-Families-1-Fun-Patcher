@@ -33,6 +33,7 @@ from tkinter import filedialog, font as tkfont, messagebox, ttk
 import vf1_family_tree as ft
 import vf1_gdiplus
 from vf1_scrollbars import fill_or_keep_width, horizontal_bar, scroll_sideways, shifted
+from vf1_window_text import T, W
 
 SELECT = "#1f6fd1"
 CLIP_MARK = "VVFP Family Tree Maker sticker:"
@@ -42,8 +43,14 @@ HANDLES = {"nw": (-1, -1), "n": (0, -1), "ne": (1, -1), "e": (1, 0), "se": (1, 1
 ROTATE_GAP = 28                         # the turning handle above the box
 GRAB = 8                                # how near a handle a click must be
 UNDO_STEPS = 100
-OWN_FONT = "(the patcher's own)"
-SAME_FONT = "(the font for every word)"
+# Two choices of the font lists besides the fonts themselves; the lists hold these constants (compared as they are)
+# and show their words (font_label).
+OWN_FONT = W("tree_tools.own_font", "(the patcher's own)")
+SAME_FONT = W("tree_tools.same_font", "(the font for every word)")
+WINDOW_TITLE = W("tree_tools.window_title", "Family Tree Maker")
+# A text box's and a part of the tree's style check boxes.
+FLAG_WORDS = {"bold": W("tree_tools.bold", "Bold"), "italic": W("tree_tools.italic", "Italic"),
+              "underline": W("tree_tools.underline", "Underline"), "strike": W("tree_tools.strikethrough", "Strikethrough")}
 # The words drawn bold unless the player says otherwise.
 BOLD_ROLES = {"title", "names"}
 HANDLE_LINE = "#5f6368"                 # PowerPoint's grey
@@ -278,6 +285,11 @@ def tool_text(parent, **options) -> tk.Text:
     return tk.Text(parent, **options)
 
 
+def font_label(name: str) -> str:
+    """A font list's choice as it is shown: a font's own name, or the words of OWN_FONT / SAME_FONT."""
+    return T(OWN_FONT) if name == OWN_FONT else T(SAME_FONT) if name == SAME_FONT else name
+
+
 def _font_shown(name: str) -> str:
     """The font a font's name is written in: its own (the patcher's for "its own" choices)."""
     return vf1_gdiplus.FONT if name in (OWN_FONT, SAME_FONT, "") else name
@@ -287,10 +299,10 @@ def choose_font(parent, fonts: list[str], current: str) -> str | None:
     """A font from the list, each name written in its own font (the owner), with a search box;
     None when nothing is chosen."""
     window = tk.Toplevel(parent)
-    window.title("Choose a font")
+    window.title(T("tree_tools.choose_font", "Choose a font"))
     window.transient(parent)
     search = tk.StringVar()
-    ttk.Label(window, text="Search:").pack(anchor="w", padx=8, pady=(8, 0))
+    ttk.Label(window, text=T("tree_tools.search", "Search:")).pack(anchor="w", padx=8, pady=(8, 0))
     entry = ttk.Entry(window, textvariable=search)
     entry.pack(fill="x", padx=8)
     frame = ttk.Frame(window)
@@ -307,13 +319,13 @@ def choose_font(parent, fonts: list[str], current: str) -> str | None:
 
     def fill(*_args) -> None:
         wanted = search.get().strip().casefold()
-        shown[:] = [f for f in fonts if wanted in f.casefold()]
+        shown[:] = [f for f in fonts if wanted in font_label(f).casefold()]
         text.configure(state="normal")
         text.delete("1.0", "end")
         for k, name in enumerate(shown):
             tag = f"font{fonts.index(name)}"
             text.tag_configure(tag, font=(_font_shown(name), 14))
-            text.insert("end", name + ("\n" if k < len(shown) - 1 else ""), (tag,))
+            text.insert("end", font_label(name) + ("\n" if k < len(shown) - 1 else ""), (tag,))
             if name == result["font"]:
                 text.tag_add("pick", f"{k + 1}.0", f"{k + 1}.end")
         text.configure(state="disabled")
@@ -338,8 +350,8 @@ def choose_font(parent, fonts: list[str], current: str) -> str | None:
     search.trace_add("write", fill)
     buttons = ttk.Frame(window)
     buttons.pack(fill="x", padx=8, pady=(0, 8))
-    ttk.Button(buttons, text="OK", command=done).pack(side="left")
-    ttk.Button(buttons, text="Cancel", command=window.destroy).pack(side="left", padx=(6, 0))
+    ttk.Button(buttons, text=T("tree_tools.ok", "OK"), command=done).pack(side="left")
+    ttk.Button(buttons, text=T("tree_tools.cancel", "Cancel"), command=window.destroy).pack(side="left", padx=(6, 0))
     window.bind("<Return>", done)
     window.bind("<Escape>", lambda _e: window.destroy())
     fill()
@@ -362,7 +374,7 @@ class FontButton(tk.Button):
 
     def set(self, value: str) -> None:
         self.value = value
-        self.configure(text=value, font=(_font_shown(value), 12))
+        self.configure(text=font_label(value), font=(_font_shown(value), 12))
 
     def _pick(self) -> None:
         chosen = choose_font(self, self.fonts, self.value)
@@ -471,22 +483,22 @@ class CanvasTools:
         if self._typing():
             return None
         if not self.history:
-            self.status.set("Nothing to undo.")
+            self.status.set(T("tree_tools.nothing_to_undo", "Nothing to undo."))
             return "break"
         self.future.append(self.last_state)
         self._restore(self.history.pop())
-        self.status.set("Undone.")
+        self.status.set(T("tree_tools.undone", "Undone."))
         return "break"
 
     def _redo(self, _event=None):
         if self._typing():
             return None
         if not self.future:
-            self.status.set("Nothing to redo.")
+            self.status.set(T("tree_tools.nothing_to_redo", "Nothing to redo."))
             return "break"
         self.history.append(self.last_state)
         self._restore(self.future.pop())
-        self.status.set("Redone.")
+        self.status.set(T("tree_tools.redone", "Redone."))
         return "break"
 
     def _restore(self, state: str) -> None:
@@ -633,7 +645,9 @@ class CanvasTools:
             d["now"] = frame_dragged(d["box"], d["mode"], d["handle"], x, y, shift,
                                      free=shift == bool(self.lock_shape.get()))
             _cx, _cy, w, h, angle = d["now"]
-            self.status.set(f"Width {w:.0f}, height {h:.0f}" if d["mode"] == "size" else f"Turned {angle:.0f} degrees")
+            self.status.set(T("tree_tools.size_now", "Width {width}, height {height}", width=f"{w:.0f}", height=f"{h:.0f}")
+                            if d["mode"] == "size" else
+                            T("tree_tools.turned", "Turned {angle} degrees", angle=f"{angle:.0f}"))
             self.canvas.delete("ghost")
             pts = [v * self.z for point in ft.box_corners(*d["now"]) for v in point]
             self.canvas.create_polygon(*pts, fill="", outline=SELECT, width=2, tags="ghost")
@@ -641,14 +655,17 @@ class CanvasTools:
         start = d["start"]
         if d["mode"] == "resize":
             d["now"] = resized(start, d["handle"], x, y, free=shift == bool(self.lock_shape.get()))
-            self.status.set(f"Width {d['now']['w']:.0f}, height {d['now']['h']:.0f}"
-                            + ("" if shift or len(d["handle"]) == 1 else "  (hold Shift to stretch freely)"))
+            self.status.set(T("tree_tools.size_now", "Width {width}, height {height}", width=f"{d['now']['w']:.0f}",
+                              height=f"{d['now']['h']:.0f}")
+                            + ("" if shift or len(d["handle"]) == 1
+                               else T("tree_tools.shift_stretches", "  (hold Shift to stretch freely)")))
         else:
             angle = math.degrees(math.atan2(y - start["cy"], x - start["cx"])) + 90
             if shift:
                 angle = round(angle / 15) * 15
             d["now"] = {**start, "angle": angle % 360}
-            self.status.set(f"Turned {d['now']['angle']:.0f} degrees" + ("" if shift else "  (hold Shift for steps of 15)"))
+            self.status.set(T("tree_tools.turned", "Turned {angle} degrees", angle=f"{d['now']['angle']:.0f}")
+                            + ("" if shift else T("tree_tools.shift_steps", "  (hold Shift for steps of 15)")))
         self.canvas.delete("ghost")
         pts = [v * self.z for point in ft.box_corners(d["now"]["cx"], d["now"]["cy"], d["now"]["w"], d["now"]["h"],
                                                       d["now"]["angle"]) for v in point]
@@ -712,61 +729,64 @@ class CanvasTools:
 
     # ---- the Pictures & Text tab ------------------------------------------------------
     def _stickers_tab(self) -> None:
-        tab = ScrollingTab(self.notebook, "Pictures")
+        tab = ScrollingTab(self.notebook, T("tree_tools.pictures_tab", "Pictures"))
         self.stickers_tab = tab
-        ttk.Label(tab, text="Put pictures, logos and text boxes on the tree.  Click one to select it, then "
-                            "drag it to move it, drag a square to resize it, or drag the circle to rotate it.",
+        ttk.Label(tab, text=T("tree_tools.pictures_intro",
+                              "Put pictures, logos and text boxes on the tree.  Click one to select it, then "
+                              "drag it to move it, drag a square to resize it, or drag the circle to rotate it."),
                   wraplength=320, justify="left").pack(anchor="w")
         row = ttk.Frame(tab)
         row.pack(fill="x", pady=(8, 0))
-        ttk.Button(row, text="Add Picture...", command=self._add_picture).pack(side="left")
-        ttk.Button(row, text="Add Text Box", command=self._add_text_box).pack(side="left", padx=(6, 0))
+        ttk.Button(row, text=T("tree_tools.add_picture", "Add Picture..."), command=self._add_picture).pack(side="left")
+        ttk.Button(row, text=T("tree_tools.add_text_box", "Add Text Box"), command=self._add_text_box).pack(side="left", padx=(6, 0))
         row = ttk.Frame(tab)
         row.pack(fill="x", pady=(6, 0))
         self.logos = [(name, ref) for name, ref in ft.LOGOS
                       if ft.picture_path(ref, self.images, self.library) is not None]
         if self.logos:
-            ttk.Label(row, text="Click a logo to add it:").pack(anchor="w")
+            ttk.Label(row, text=T("tree_tools.click_logo", "Click a logo to add it:")).pack(anchor="w")
             grid = ttk.Frame(tab)
             grid.pack(anchor="w")
             back = panel_colour(tab)
-            self._thumb_grid(grid, [(name, lambda r=ref: picture_scene(
+            self._thumb_grid(grid, [(T(name), lambda r=ref: picture_scene(
                 ft.picture_path(r, self.images, self.library), 140, 80, back)) for name, ref in self.logos],
                 lambda k: self._add_logo(self.logos[k][1]), (140, 80), 2)
 
-        self.obj_frame = ttk.LabelFrame(tab, text="Selected item", padding=6)
+        self.obj_frame = ttk.LabelFrame(tab, text=T("tree_tools.selected_item", "Selected item"), padding=6)
         self.obj_frame.pack(fill="x", pady=(10, 0))
         f = self.obj_frame
-        self.obj_label = tk.StringVar(value="Nothing selected.")
+        self.obj_label = tk.StringVar(value=T("tree_tools.nothing_selected_short", "Nothing selected."))
         self.obj_thumb = tk.Label(f, bd=0)
         self.obj_thumb.grid(row=0, column=0, columnspan=4, sticky="w")
         ttk.Label(f, textvariable=self.obj_label, wraplength=300).grid(row=0, column=0, columnspan=4, sticky="w")
-        ttk.Label(f, text="Drag the circles to resize, the arrow to rotate.  Right-click for more.",
+        ttk.Label(f, text=T("tree_tools.drag_hint", "Drag the circles to resize, the arrow to rotate.  Right-click for more."),
                   wraplength=300, justify="left").grid(row=1, column=0, columnspan=4, sticky="w", pady=(2, 4))
-        ttk.Checkbutton(f, text="Keep aspect ratio", variable=self.lock_shape).grid(row=2, column=0, columnspan=4,
+        ttk.Checkbutton(f, text=T("tree_tools.keep_aspect", "Keep aspect ratio"), variable=self.lock_shape).grid(row=2, column=0, columnspan=4,
                                                                                    sticky="w")
         self.flip_vars = {name: tk.BooleanVar() for name in ("flip_h", "flip_v")}
-        for k, (name, words) in enumerate((("flip_h", "Flip horizontally"), ("flip_v", "Flip vertically"))):
-            ttk.Checkbutton(f, text=words, variable=self.flip_vars[name],
+        for k, (name, words) in enumerate((("flip_h", W("tree_tools.flip_h", "Flip horizontally")),
+                                           ("flip_v", W("tree_tools.flip_v", "Flip vertically")))):
+            ttk.Checkbutton(f, text=T(words), variable=self.flip_vars[name],
                             command=lambda n=name: self._set_obj(**{n: bool(self.flip_vars[n].get())})
                             ).grid(row=3 + k, column=0, columnspan=4, sticky="w")
-        self.opacity_text = tk.StringVar(value="Opacity: 100%")
+        self.opacity_text = tk.StringVar(value=T("tree_tools.opacity", "Opacity: {percent}%", percent=100))
         ttk.Label(f, textvariable=self.opacity_text).grid(row=7, column=0, columnspan=4, sticky="w", pady=(6, 0))
         self.obj_opacity = ttk.Scale(f, from_=0, to=100, orient="horizontal",
-                                     command=lambda v: self.opacity_text.set(f"Opacity: {int(float(v))}%"))
+                                     command=lambda v: self.opacity_text.set(
+                                         T("tree_tools.opacity", "Opacity: {percent}%", percent=int(float(v)))))
         self.obj_opacity.grid(row=8, column=0, columnspan=4, sticky="ew")
         self.obj_opacity.bind("<ButtonRelease-1>", lambda _e: self._set_obj(opacity=float(int(self.obj_opacity.get()))))
 
-        self.text_frame = ttk.LabelFrame(tab, text="Text box", padding=6)
+        self.text_frame = ttk.LabelFrame(tab, text=T("tree_tools.text_box", "Text box"), padding=6)
         self.text_frame.pack(fill="x", pady=(10, 0))
         t = self.text_frame
         self.box_text = tool_text(t, height=4, width=34, undo=True, wrap="word")
         self.box_text.grid(row=0, column=0, columnspan=4, sticky="ew")
-        ttk.Button(t, text="Save text", command=self._apply_box_text).grid(row=1, column=0, sticky="w", pady=(2, 6))
-        ttk.Label(t, text="Font:").grid(row=2, column=0, sticky="w")
+        ttk.Button(t, text=T("tree_tools.save_text", "Save text"), command=self._apply_box_text).grid(row=1, column=0, sticky="w", pady=(2, 6))
+        ttk.Label(t, text=T("tree_tools.font", "Font:")).grid(row=2, column=0, sticky="w")
         self.box_font = FontButton(t, self.fonts, OWN_FONT, lambda f: self._set_obj(font=self._font_name(f)))
         self.box_font.grid(row=2, column=1, columnspan=3, sticky="ew")
-        ttk.Label(t, text="Size:").grid(row=3, column=0, sticky="w")
+        ttk.Label(t, text=T("tree_tools.size", "Size:")).grid(row=3, column=0, sticky="w")
         self.box_size = tk.StringVar()
         spin = ttk.Spinbox(t, textvariable=self.box_size, from_=4, to=400, width=6,
                            command=lambda: self._set_number("size", self.box_size))
@@ -776,45 +796,52 @@ class CanvasTools:
         flags = ttk.Frame(t)
         flags.grid(row=4, column=0, columnspan=4, sticky="w")
         for name in self.box_flags:
-            ttk.Checkbutton(flags, text="Strikethrough" if name == "strike" else name.capitalize(),
+            ttk.Checkbutton(flags, text=T(FLAG_WORDS[name]),
                             variable=self.box_flags[name],
                             command=lambda n=name: self._set_obj(**{n: bool(self.box_flags[n].get())})
                             ).pack(side="left", padx=(0, 6))
-        ttk.Label(t, text="Text color:").grid(row=5, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        ttk.Label(t, text=T("tree_tools.text_colour", "Text color:")).grid(row=5, column=0, columnspan=2, sticky="w", pady=(4, 0))
         self.box_colour = self.ColourField(t, ft.INK, lambda c: self._set_obj(colour=c or ft.INK), allow_default=False)
         self.box_colour.grid(row=6, column=0, columnspan=4, sticky="w")
-        ttk.Label(t, text="Align:").grid(row=7, column=0, sticky="w", pady=(4, 0))
+        ttk.Label(t, text=T("tree_tools.align", "Align:")).grid(row=7, column=0, sticky="w", pady=(4, 0))
         self.box_align = tk.StringVar()
-        box = ttk.Combobox(t, textvariable=self.box_align, values=list(ft.ALIGNS.values()), state="readonly", width=8)
+        box = ttk.Combobox(t, textvariable=self.box_align, values=list(ft.choice_words(ft.ALIGNS).values()),
+                           state="readonly", width=8)
         box.grid(row=7, column=1, sticky="w", pady=(4, 0))
         box.bind("<<ComboboxSelected>>", lambda _e: self._set_obj(
-            align=next(k for k, v in ft.ALIGNS.items() if v == self.box_align.get())))
-        ttk.Label(t, text="Vertical:").grid(row=7, column=2, sticky="w", pady=(4, 0))
+            align=ft.choice_key(ft.ALIGNS, self.box_align.get())))
+        ttk.Label(t, text=T("tree_tools.vertical", "Vertical:")).grid(row=7, column=2, sticky="w", pady=(4, 0))
         self.box_valign = tk.StringVar()
-        box = ttk.Combobox(t, textvariable=self.box_valign, values=list(ft.VALIGNS.values()), state="readonly", width=8)
+        box = ttk.Combobox(t, textvariable=self.box_valign, values=list(ft.choice_words(ft.VALIGNS).values()),
+                           state="readonly", width=8)
         box.grid(row=7, column=3, sticky="w", pady=(4, 0))
         box.bind("<<ComboboxSelected>>", lambda _e: self._set_obj(
-            valign=next(k for k, v in ft.VALIGNS.items() if v == self.box_valign.get())))
-        ttk.Label(t, text="Shape:").grid(row=8, column=2, sticky="w", pady=(4, 0))
+            valign=ft.choice_key(ft.VALIGNS, self.box_valign.get())))
+        ttk.Label(t, text=T("tree_tools.shape", "Shape:")).grid(row=8, column=2, sticky="w", pady=(4, 0))
         self.box_shape = tk.StringVar()
-        shape = ttk.Combobox(t, textvariable=self.box_shape, values=ft.alphabetical(ft.SHAPES.values()), state="readonly", width=10)
+        shape = ttk.Combobox(t, textvariable=self.box_shape, values=ft.alphabetical_choices(ft.SHAPES), state="readonly",
+                             width=10)
         shape.grid(row=8, column=3, sticky="w", pady=(4, 0))
         shape.bind("<<ComboboxSelected>>", lambda _e: self._set_obj(
-            shape=next(k for k, v in ft.SHAPES.items() if v == self.box_shape.get())))
-        ttk.Label(t, text="Background:").grid(row=8, column=0, columnspan=2, sticky="w", pady=(4, 0))
-        self.box_fill = self.ColourField(t, "", lambda c: self._set_obj(fill=c), default_text="None")
+            shape=ft.choice_key(ft.SHAPES, self.box_shape.get())))
+        ttk.Label(t, text=T("tree_tools.background", "Background:")).grid(row=8, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        self.box_fill = self.ColourField(t, "", lambda c: self._set_obj(fill=c),
+                                         default_text=T("tree_tools.colour_none", "None"))
         self.box_fill.grid(row=9, column=0, columnspan=4, sticky="w")
-        self.fill_text = tk.StringVar(value="Background opacity: 100%")
+        self.fill_text = tk.StringVar(value=T("tree_tools.fill_opacity", "Background opacity: {percent}%", percent=100))
         ttk.Label(t, textvariable=self.fill_text).grid(row=10, column=0, columnspan=4, sticky="w")
         self.box_fill_opacity = ttk.Scale(t, from_=0, to=100, orient="horizontal",
-                                          command=lambda v: self.fill_text.set(f"Background opacity: {int(float(v))}%"))
+                                          command=lambda v: self.fill_text.set(T(
+                                              "tree_tools.fill_opacity", "Background opacity: {percent}%",
+                                              percent=int(float(v)))))
         self.box_fill_opacity.grid(row=11, column=0, columnspan=4, sticky="ew")
         self.box_fill_opacity.bind("<ButtonRelease-1>", lambda _e: self._set_obj(
             fill_opacity=float(int(self.box_fill_opacity.get()))))
-        ttk.Label(t, text="Border:").grid(row=12, column=0, columnspan=2, sticky="w", pady=(4, 0))
-        self.box_border = self.ColourField(t, "", lambda c: self._set_obj(border=c), default_text="None")
+        ttk.Label(t, text=T("tree_tools.border", "Border:")).grid(row=12, column=0, columnspan=2, sticky="w", pady=(4, 0))
+        self.box_border = self.ColourField(t, "", lambda c: self._set_obj(border=c),
+                                           default_text=T("tree_tools.colour_none", "None"))
         self.box_border.grid(row=13, column=0, columnspan=4, sticky="w")
-        ttk.Label(t, text="Border width:").grid(row=14, column=0, sticky="w")
+        ttk.Label(t, text=T("tree_tools.border_width", "Border width:")).grid(row=14, column=0, sticky="w")
         self.box_border_width = tk.StringVar()
         spin = ttk.Spinbox(t, textvariable=self.box_border_width, from_=0, to=40, width=6,
                            command=lambda: self._set_number("border_width", self.box_border_width))
@@ -826,13 +853,16 @@ class CanvasTools:
     def _refresh_obj_panel(self) -> None:
         raw = self.edits.stickers[self.obj] if self.obj is not None else None
         if raw is None:
-            self.obj_label.set("Nothing selected.  Click a picture or text box on the tree.")
+            self.obj_label.set(T("tree_tools.nothing_selected", "Nothing selected.  Click a picture or text box on the tree."))
             self.obj_thumb.grid_remove()
             return
-        what = raw["picture"] if raw["kind"] == "picture" else "Text box"
-        if raw["kind"] == "picture" and ft.picture_path(raw["picture"], self.images, self.library) is None:
-            what += "  (not found on this computer)"
-        self.obj_label.set("" if raw["kind"] == "picture" and "not found" not in what else what)
+        what = raw["picture"] if raw["kind"] == "picture" else T("tree_tools.text_box", "Text box")
+        missing = raw["kind"] == "picture" and ft.picture_path(raw["picture"], self.images, self.library) is None
+        if missing:
+            what += T("tree_tools.not_found", "  (not found on this computer)")
+        # a picture's name is shown only when it is missing (or, as always, when the name itself says "not found")
+        self.obj_label.set("" if raw["kind"] == "picture" and not missing and "not found" not in raw["picture"]
+                           else what)
         path = ft.picture_path(raw.get("picture", ""), self.images, self.library) if raw["kind"] == "picture" else None
         photo = (self._thumb(("selected", str(path)), picture_scene(path, 160, 100, panel_colour(self.obj_thumb)))
                  if path is not None else None)
@@ -842,7 +872,7 @@ class CanvasTools:
         for name, var in self.flip_vars.items():
             var.set(raw[name])
         self.obj_opacity.set(raw["opacity"])
-        self.opacity_text.set(f"Opacity: {int(raw['opacity'])}%")
+        self.opacity_text.set(T("tree_tools.opacity", "Opacity: {percent}%", percent=int(raw['opacity'])))
         if raw["kind"] != "text":
             return
         self.box_text.delete("1.0", "end")
@@ -852,12 +882,13 @@ class CanvasTools:
         for name, var in self.box_flags.items():
             var.set(raw[name])
         self.box_colour.set_quietly(raw["colour"])
-        self.box_align.set(ft.ALIGNS[raw["align"]])
-        self.box_valign.set(ft.VALIGNS[raw["valign"]])
-        self.box_shape.set(ft.SHAPES[raw["shape"]])
+        self.box_align.set(T(ft.ALIGNS[raw["align"]]))
+        self.box_valign.set(T(ft.VALIGNS[raw["valign"]]))
+        self.box_shape.set(T(ft.SHAPES[raw["shape"]]))
         self.box_fill.set_quietly(raw["fill"])
         self.box_fill_opacity.set(raw["fill_opacity"])
-        self.fill_text.set(f"Background opacity: {int(raw['fill_opacity'])}%")
+        self.fill_text.set(T("tree_tools.fill_opacity", "Background opacity: {percent}%",
+                             percent=int(raw['fill_opacity'])))
         self.box_border.set_quietly(raw["border"])
         self.box_border_width.set(f"{raw['border_width']:g}")
 
@@ -944,14 +975,16 @@ class CanvasTools:
 
     def _add_picture(self, path: Path | None = None) -> None:
         if path is None:
-            chosen = filedialog.askopenfilename(parent=self, title="A picture to put on the tree",
-                                                filetypes=[("Pictures", "*.png *.jpg *.jpeg *.bmp *.gif"),
-                                                           ("All files", "*.*")])
+            chosen = filedialog.askopenfilename(parent=self, title=T("tree_tools.choose_picture", "A picture to put on the tree"),
+                                                filetypes=[(T("tree_tools.pictures_files", "Pictures"),
+                                                            "*.png *.jpg *.jpeg *.bmp *.gif"),
+                                                           (T("tree_tools.all_files", "All files"), "*.*")])
             if not chosen:
                 return
             path = Path(chosen)
         if path.suffix.lower() not in ft.PICTURE_TYPES or not path.is_file():
-            messagebox.showerror("Family Tree Maker", f"{path.name} is not a PNG, JPG, BMP or GIF picture.", parent=self)
+            messagebox.showerror(T(WINDOW_TITLE), T("tree_tools.not_a_picture", "{name} is not a PNG, JPG, BMP or GIF picture.",
+                                                    name=path.name), parent=self)
             return
         self._place_new(ft.new_sticker(str(path), path, *self._view_middle()))
 
@@ -1030,12 +1063,12 @@ class CanvasTools:
         if self.obj is not None:
             self.clipboard_clear()
             self.clipboard_append(CLIP_MARK + json.dumps(self.edits.stickers[self.obj]))
-            self.status.set("Copied.  Ctrl+V pastes it, here or in another family's tree.")
+            self.status.set(T("tree_tools.copied", "Copied.  Ctrl+V pastes it, here or in another family's tree."))
         elif self.selected:
             people = [self.village.people[q] for q in self.selected]
             self.clipboard_clear()
             self.clipboard_append("\n\n".join("\n".join(ft.node_text(self.lay, p)) for p in people))
-            self.status.set(f"Copied the words of {len(people)} portrait(s).")
+            self.status.set(T("tree_tools.copied_words", "Copied the words of {count} portrait(s).", count=len(people)))
         return "break"
 
     def _cut(self, _event=None):
@@ -1079,7 +1112,8 @@ class CanvasTools:
                 path = folder / f"Pasted {datetime.now():%Y-%m-%d %H-%M-%S-%f}.png"
                 path.write_bytes(picture)
             except OSError as exc:
-                messagebox.showerror("Family Tree Maker", f"The picture could not be kept: {exc}", parent=self)
+                messagebox.showerror(T(WINDOW_TITLE), T("tree_tools.not_kept", "The picture could not be kept: {error}",
+                                                        error=exc), parent=self)
                 return "break"
             self._place_new(ft.new_sticker(str(path), path, cx, cy))
             return "break"
@@ -1090,48 +1124,49 @@ class CanvasTools:
             else:
                 self._place_new(ft.new_text_box(cx, cy, text.strip(), self.edits.font))
             return "break"
-        self.status.set("There is nothing to paste.")
+        self.status.set(T("tree_tools.nothing_to_paste", "There is nothing to paste."))
         return "break"
 
     # ---- the Fonts tab ----------------------------------------------------------------------
     def _fonts_tab(self) -> None:
-        tab = ScrollingTab(self.notebook, "Fonts")
-        ttk.Label(tab, text="Any font on this computer, for any words on the tree.", wraplength=320).pack(anchor="w")
-        ttk.Label(tab, text="Font for all text:").pack(anchor="w", pady=(8, 1))
+        tab = ScrollingTab(self.notebook, T("tree_tools.fonts_tab", "Fonts"))
+        self.fonts_tab = tab
+        ttk.Label(tab, text=T("tree_tools.fonts_intro", "Any font on this computer, for any words on the tree."),
+                  wraplength=320).pack(anchor="w")
+        ttk.Label(tab, text=T("tree_tools.font_for_all", "Font for all text:")).pack(anchor="w", pady=(8, 1))
         self.all_font = FontButton(tab, self.fonts, self.edits.font or OWN_FONT,
                                    lambda f: self._change(font=self._font_name(f)))
         self.all_font.pack(fill="x")
-        frame = ttk.LabelFrame(tab, text="Font for one part of the tree", padding=6)
+        frame = ttk.LabelFrame(tab, text=T("tree_tools.font_for_part", "Font for one part of the tree"), padding=6)
         frame.pack(fill="x", pady=(12, 0))
-        self.role_var = tk.StringVar(value=list(ft.ROLES.values())[0])
-        roles = ttk.Combobox(frame, textvariable=self.role_var, values=ft.alphabetical(ft.ROLES.values()), state="readonly")
+        self.role_var = tk.StringVar(value=T(list(ft.ROLES.values())[0]))
+        roles = ttk.Combobox(frame, textvariable=self.role_var, values=ft.alphabetical_choices(ft.ROLES), state="readonly")
         roles.grid(row=0, column=0, columnspan=2, sticky="ew")
         roles.bind("<<ComboboxSelected>>", lambda _e: self._show_role())
-        ttk.Label(frame, text="Font:").grid(row=1, column=0, sticky="w", pady=(6, 0))
+        ttk.Label(frame, text=T("tree_tools.font", "Font:")).grid(row=1, column=0, sticky="w", pady=(6, 0))
         self.role_font = FontButton(frame, [SAME_FONT] + self.fonts[1:], SAME_FONT, lambda _f: self._set_role())
         self.role_font.grid(row=1, column=1, sticky="ew", pady=(6, 0))
-        ttk.Label(frame, text="Size (%):").grid(row=2, column=0, sticky="w")
+        ttk.Label(frame, text=T("tree_tools.size_percent", "Size (%):")).grid(row=2, column=0, sticky="w")
         self.role_scale = tk.StringVar()
         spin = ttk.Spinbox(frame, textvariable=self.role_scale, from_=25, to=400, increment=5, width=6,
                            command=self._set_role)
         spin.grid(row=2, column=1, sticky="w")
         spin.bind("<Return>", lambda _e: self._set_role())
         self.role_flags = {name: tk.BooleanVar() for name in ("bold", "italic", "underline", "strike")}
-        for k, (name, words) in enumerate((("bold", "Bold"), ("italic", "Italic"), ("underline", "Underline"),
-                                           ("strike", "Strikethrough"))):
-            ttk.Checkbutton(frame, text=words, variable=self.role_flags[name], command=self._set_role
+        for k, name in enumerate(("bold", "italic", "underline", "strike")):
+            ttk.Checkbutton(frame, text=T(FLAG_WORDS[name]), variable=self.role_flags[name], command=self._set_role
                             ).grid(row=3 + k // 2, column=k % 2, sticky="w")
-        ttk.Label(frame, text="Color:").grid(row=5, column=0, columnspan=2, sticky="w",
+        ttk.Label(frame, text=T("tree_tools.colour", "Color:")).grid(row=5, column=0, columnspan=2, sticky="w",
                                                                          pady=(4, 0))
         self.role_colour = self.ColourField(frame, "", lambda _c: self._set_role())
         self.role_colour.grid(row=6, column=0, columnspan=2, sticky="w")
-        ttk.Button(frame, text="Reset", command=self._reset_role).grid(row=7, column=0, columnspan=2,
+        ttk.Button(frame, text=T("tree_tools.reset", "Reset"), command=self._reset_role).grid(row=7, column=0, columnspan=2,
                                                                                        sticky="w", pady=(8, 0))
         frame.columnconfigure(1, weight=1)
         self._show_role()
 
     def _role(self) -> str:
-        return next(k for k, v in ft.ROLES.items() if v == self.role_var.get())
+        return ft.choice_key(ft.ROLES, self.role_var.get())
 
     def _show_role(self) -> None:
         style = self.edits.styles.get(self._role(), {})

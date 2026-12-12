@@ -33,6 +33,7 @@ from datetime import datetime, timezone
 import translation_format as tfmt
 import vf1_translation_strings  # noqa: F401 -- registers the lines' printf facts with the validator
 import vf1_translations as tr
+from vf1_window_text import T, W
 
 OWNER_REPO = "Lorsieab2/Virtual-Families-1-Fun-Patcher"
 API = f"https://api.github.com/repos/{OWNER_REPO}"
@@ -45,13 +46,24 @@ USER_AGENT = "Virtual-Families-1-Fun-Patcher-translations"
 NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.(tsv|txt)$")
 BRANCH_RE = re.compile(r"^[A-Za-z0-9._/-]{1,100}$")
 
-NOT_INSTALLED = "Not installed"
-INSTALLED = "Installed"
-UPDATE = "Update available"
+# A file's status: compared as these constants, shown with T(status).
+NOT_INSTALLED = W("translations_github.not_installed", "Not installed")
+INSTALLED = W("translations_github.installed", "Installed")
+UPDATE = W("translations_github.update_available", "Update available")
 
 
 class GitHubError(Exception):
-    """Something the player must hear about (shown as is)."""
+    """Something the player must hear about (shown as is). `stop`: GitHub cannot be reached or its hourly limit is
+    used up, so reading the rest of the list is pointless (list_remote stops)."""
+
+    def __init__(self, message: str = "", stop: bool = False) -> None:
+        super().__init__(message)
+        self.stop = stop
+
+
+def _not_own_page() -> GitHubError:
+    return GitHubError(T("translations_github.own_page_only",
+                         "The patcher only downloads translations from its own GitHub page."))
 
 
 def check_url(url: str, branch: str | None = None) -> None:
@@ -59,18 +71,19 @@ def check_url(url: str, branch: str | None = None) -> None:
     parts = urllib.parse.urlparse(url)
     if parts.scheme != "https" or parts.hostname not in ALLOWED_HOSTS or parts.port not in (None, 443) \
             or parts.username or parts.password:
-        raise GitHubError("The patcher only downloads translations from its own GitHub page.")
+        raise _not_own_page()
     path = urllib.parse.unquote(parts.path)
     if ".." in path.split("/"):
-        raise GitHubError("The patcher only downloads translations from its own GitHub page.")
+        raise _not_own_page()
     if parts.hostname == "api.github.com":
         if not (path == f"/repos/{OWNER_REPO}" or path.startswith(f"/repos/{OWNER_REPO}/contents/{FOLDER}")
                 or path == f"/repos/{OWNER_REPO}/commits"):
-            raise GitHubError("The patcher only reads its own GitHub page's translations folder.")
+            raise GitHubError(T("translations_github.own_folder_only",
+                                "The patcher only reads its own GitHub page's translations folder."))
     else:
         prefix = f"/{OWNER_REPO}/{branch}/{FOLDER}/" if branch else None
         if prefix is None or not path.startswith(prefix) or "/" in path[len(prefix):]:
-            raise GitHubError("The patcher only downloads translations from its own GitHub page.")
+            raise _not_own_page()
 
 
 class _Redirects(urllib.request.HTTPRedirectHandler):
@@ -84,13 +97,13 @@ class _Redirects(urllib.request.HTTPRedirectHandler):
 
 def _rate_limit_message(headers) -> str:
     reset = (headers or {}).get("x-ratelimit-reset") or (headers or {}).get("X-RateLimit-Reset")
-    when = ""
     try:
-        when = datetime.fromtimestamp(int(reset)).strftime(" (after %H:%M)")
+        when = datetime.fromtimestamp(int(reset)).strftime("%H:%M")
     except (TypeError, ValueError, OSError):
-        pass
-    return ("GitHub's limit for downloads without an account has been reached for this hour. Please try again "
-            f"later{when}.")
+        return T("translations_github.rate_limit", "GitHub's limit for downloads without an account has been "
+                 "reached for this hour. Please try again later.")
+    return T("translations_github.rate_limit_until", "GitHub's limit for downloads without an account has been "
+             "reached for this hour. Please try again later (after {time}).", time=when)
 
 
 def fetch(url: str, branch: str | None = None, limit: int = 1024 * 1024, timeout: float = 30) -> bytes:
@@ -105,12 +118,15 @@ def fetch(url: str, branch: str | None = None, limit: int = 1024 * 1024, timeout
     except urllib.error.HTTPError as exc:
         remaining = exc.headers.get("x-ratelimit-remaining") if exc.headers else None
         if exc.code == 429 or (exc.code == 403 and remaining == "0"):
-            raise GitHubError(_rate_limit_message(exc.headers)) from None
+            raise GitHubError(_rate_limit_message(exc.headers), stop=True) from None
         if exc.code == 404:
-            raise GitHubError("The translations folder was not found on GitHub.") from None
-        raise GitHubError(f"GitHub answered with an error ({exc.code}). Please try again later.") from None
+            raise GitHubError(T("translations_github.folder_not_found",
+                                "The translations folder was not found on GitHub.")) from None
+        raise GitHubError(T("translations_github.http_error", "GitHub answered with an error ({code}). Please try "
+                            "again later.", code=exc.code)) from None
     except (urllib.error.URLError, OSError, ValueError) as exc:
-        raise GitHubError("Could not reach GitHub. Please check your internet connection and try again.") from None
+        raise GitHubError(T("translations_github.no_network", "Could not reach GitHub. Please check your internet "
+                            "connection and try again."), stop=True) from None
 
 
 def git_blob_sha(data: bytes) -> str:
@@ -138,19 +154,23 @@ class Remote:
         return self.language or Path(self.name).stem
 
 
+def _unreadable() -> str:
+    return T("translations_github.unreadable", "GitHub's answer could not be read. Please try again later.")
+
+
 def _json(url: str, http, branch: str | None = None):
     raw = http(url, branch)
     try:
         return json.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, ValueError):
-        raise GitHubError("GitHub's answer could not be read. Please try again later.") from None
+        raise GitHubError(_unreadable()) from None
 
 
 def default_branch(http=fetch) -> str:
     data = _json(API, http)
     branch = str((data or {}).get("default_branch") or "") if isinstance(data, dict) else ""
     if not BRANCH_RE.match(branch) or ".." in branch:
-        raise GitHubError("GitHub's answer could not be read. Please try again later.")
+        raise GitHubError(_unreadable())
     return branch
 
 
@@ -219,7 +239,7 @@ def list_remote(folder: Path | None = None, http=fetch, game: str = "vf1") -> li
     branch = default_branch(http)
     listing = _json(f"{API}/contents/{FOLDER}?ref={urllib.parse.quote(branch, safe='')}", http)
     if not isinstance(listing, list):
-        raise GitHubError("GitHub's answer could not be read. Please try again later.")
+        raise GitHubError(_unreadable())
     out: list[Remote] = []
     for item in listing[:MAX_FILES]:
         if not isinstance(item, dict) or item.get("type") != "file":
@@ -232,7 +252,7 @@ def list_remote(folder: Path | None = None, http=fetch, game: str = "vf1") -> li
         url = RAW + f"{branch}/{FOLDER}/{urllib.parse.quote(name)}"
         remote = Remote(name, sha, size, url, branch)
         if size > MAX_FILE:
-            remote.problem = "too large to be a translation"
+            remote.problem = _too_large()
         else:
             try:
                 data = http(url, branch, MAX_FILE)
@@ -240,31 +260,37 @@ def list_remote(folder: Path | None = None, http=fetch, game: str = "vf1") -> li
                 info = read_remote(name, data, sha, game)
                 remote.language, remote.code, remote.translator = info
             except GitHubError as exc:
-                if "limit" in str(exc) or "reach" in str(exc):
+                if exc.stop:
                     raise
                 remote.problem = str(exc)
         try:
             remote.changed = last_changed(name, branch, http)
         except GitHubError as exc:
-            if "limit" in str(exc) or "reach" in str(exc):
+            if exc.stop:
                 raise
         remote.status = installed_status(name, sha, folder, game)
         out.append(remote)
     return out
 
 
+def _too_large() -> str:
+    return T("translations_github.too_large", "too large to be a translation")
+
+
 def read_remote(name: str, data: bytes, sha: str, game: str = "vf1") -> tuple[str, str, str]:
     """(language, code, credit) of a downloaded file, checked as data; GitHubError when it cannot be used."""
     if len(data) > MAX_FILE:
-        raise GitHubError("too large to be a translation")
+        raise GitHubError(_too_large())
     if git_blob_sha(data) != sha:
-        raise GitHubError("the download did not match GitHub's list; please try again")
+        raise GitHubError(T("translations_github.not_matching", "the download did not match GitHub's list; please "
+                            "try again"))
     parsed = tfmt.parse_bytes(data, game)
     if parsed.fatal:
-        raise GitHubError("cannot be used: " + parsed.fatal)
+        raise GitHubError(T("translations_github.cannot_be_used", "cannot be used: {problem}", problem=parsed.fatal))
     report = tfmt.validate(parsed)
     if not report.usable:
-        raise GitHubError("has an email address. " + tfmt.EMAIL_MESSAGE)
+        raise GitHubError(T("translations_github.has_email", "has an email address. {email_message}",
+                            email_message=tfmt.EMAIL_MESSAGE))
     translator = "" if tfmt.contains_email(parsed.translator) else parsed.translator.strip()
     return parsed.language.strip(), parsed.code.strip(), translator
 
@@ -274,7 +300,8 @@ def labels(remotes: list[Remote]) -> list[str]:
     count: dict[str, int] = {}
     for r in remotes:
         count[r.label.casefold()] = count.get(r.label.casefold(), 0) + 1
-    return [f"{r.label} (by {r.translator or Path(r.name).stem})" if count[r.label.casefold()] > 1 else r.label
+    return [T("translations_github.label_by", "{language} (by {translator})", language=r.label,
+              translator=r.translator or Path(r.name).stem) if count[r.label.casefold()] > 1 else r.label
             for r in remotes]
 
 
@@ -286,7 +313,7 @@ def install(remotes: list[Remote], folder: Path | None = None, http=fetch, game:
     for remote in remotes:
         try:
             if not NAME_RE.match(remote.name):
-                raise GitHubError("its name is not a translation file's")
+                raise GitHubError(T("translations_github.bad_name", "its name is not a translation file's"))
             data = remote.data if remote.data is not None else http(remote.url, remote.branch, MAX_FILE)
             language, code, translator = read_remote(remote.name, data, remote.sha, game)
             already = installed_copy(remote.name, remote.sha, folder, game)
@@ -319,5 +346,6 @@ def install(remotes: list[Remote], folder: Path | None = None, http=fetch, game:
         except GitHubError as exc:
             out.append((remote, None, str(exc)))
         except OSError as exc:
-            out.append((remote, None, f"could not be saved (nothing was replaced): {exc.strerror or exc}"))
+            out.append((remote, None, T("translations_github.not_saved", "could not be saved (nothing was "
+                                        "replaced): {error}", error=exc.strerror or exc)))
     return out

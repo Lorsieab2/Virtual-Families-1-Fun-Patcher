@@ -51,13 +51,15 @@ from vf1_picture_kit import filter_preview  # noqa: E402
 from vf1_picture_kit import styles as picture_styles  # noqa: E402
 from vf1_scrollbars import FlowRow, scrolled_listbox, window_page, wrap_to_width  # noqa: E402
 from vf1_tree_editor_tools import scrollable_frame  # noqa: E402
+import vf1_window_text  # noqa: E402
+from vf1_window_text import E, T, Text, W, setting_description, setting_label  # noqa: E402
 
-APP_DISPLAY_NAME = "Virtual Families 1 Fun Patcher"
+APP_DISPLAY_NAME = W("gui.app_name", "Virtual Families 1 Fun Patcher")
 # The Tools tab's box: the game its tools work on (the Virtual Villagers patcher's box names its game).
-TOOLS_GAME_TITLE = "Virtual Families"
+TOOLS_GAME_TITLE = W("gui.tools_game_title", "Virtual Families")
 # The Tools tab tool that records family members who died before Revive was on (the same name in the Virtual
 # Families 2 patcher; the owner, 2026-12-02: "rename to make it clearer").
-REVIVE_EARLIER_TITLE = "Add Earlier Deaths to Revive"
+REVIVE_EARLIER_TITLE = W("gui.revive_earlier_title", "Add Earlier Deaths to Revive")
 # Repair Saves & Logs' checklist (the Virtual Villagers patcher's): the gray of its notes, and the lines a row shows
 # before "... and N more" and Show the list...
 GRAY_NOTE = "#555555"
@@ -66,40 +68,46 @@ PATCHER_RELEASES_URL = "https://github.com/Lorsieab2/Virtual-Families-1-Patcher/
 PATCHER_ICON_PNG = "patcher_icon.png"
 PATCHER_ICON_ICO = "patcher_icon.ico"
 LOCAL_SETTINGS_FILE = "patcher_local_settings.json"
-PROJECT_CREATOR_MESSAGE = (
+PROJECT_CREATOR_MESSAGE = W(
+    "gui.project_creator_message",
     'Created by Lorsieab2. This is a passion project dedicated to improving the '
     '"Virtual Families" experience!\n'
     'No copyright infringement intended! Please support the original game creators! :)'
 )
-SAVE_COMPATIBILITY_NOTE = "Vanilla Virtual Families saves are compatible with the modded version!"
-AI_DISCLOSURE = (
+SAVE_COMPATIBILITY_NOTE = W("gui.save_compatibility_note", "Vanilla Virtual Families saves are compatible with the modded version!")
+AI_DISCLOSURE = W(
+    "gui.ai_disclosure",
     "Created with Claude AI (Claude Code). Applies a transparent JSON patch manifest to a vanilla "
     "Virtual Families install or an existing modded output folder."
 )
 SETTING_CATEGORIES = [
-    ("main", "Main Patches", "#00802b"),
-    ("optional", "Optional Patches", "#000000"),
-    (sliders.CATEGORY, "Difficulty Sliders", "#1f4e9e"),
-    (patcher.EXPERIMENTAL_CATEGORY, "Experimental", "#b30000"),
+    ("main", W("gui.category_main", "Main Patches"), "#00802b"),
+    ("optional", W("gui.category_optional", "Optional Patches"), "#000000"),
+    (sliders.CATEGORY, W("gui.category_sliders", "Difficulty Sliders"), "#1f4e9e"),
+    (patcher.EXPERIMENTAL_CATEGORY, W("gui.category_experimental", "Experimental"), "#b30000"),
 ]
 # A Difficulty Slider row's Settings window (the Virtual Villagers Fun Patcher's per-patch Settings windows, the owner
 # 2026-11-19: "the patches should be the focus, any auxiliary settings go in separate button-hidden menus next to the
 # respective patches"): its button beside the row's "?", and the words in the window.
-PATCH_SETTINGS_BUTTON = "Settings..."
+PATCH_SETTINGS_BUTTON = W("gui.patch_settings_button", "Settings...")
 PATCH_ROW_BUTTON_STYLE = "PatchRow.TButton"
-SLIDER_SETTINGS_INTRO = (
+SLIDER_SETTINGS_INTRO = W(
+    "gui.slider_settings_intro",
     "The slider reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. Drag "
     "it or type a number in the box (0.5 and -2 both mean half). It is used only while this patch is ticked. Click "
     "Enable/Disable Patches again after changing it.")
-INTEREST_SETTINGS_INTRO = (
+INTEREST_SETTINGS_INTRO = W(
+    "gui.interest_settings_intro",
     "The family's bank interest rate, 1% to 11% a game day; 10% is the normal game. Drag the slider or type a number "
     "in the box. It is used only while this patch is ticked. Click Enable/Disable Patches again after changing it.")
-CONTENT_FILTERS_INTRO = (
+CONTENT_FILTERS_INTRO = W(
+    "gui.content_filters_intro",
     "Tick the kinds of content to keep out. A game event whose own words touch a ticked filter no longer happens "
     "(the ones it keeps out are named beside it). A custom event that touches one is left out, and a random outcome "
     "that alone touches one is dropped. Used only while the Content Filters patch is ticked. Click Enable/Disable "
     "Patches again after changing them.")
-CUSTOM_EVENTS_INTRO = (
+CUSTOM_EVENTS_INTRO = W(
+    "gui.custom_events_intro",
     "Write your own events in plain text files (.txt) in this folder: {folder}\n\nThe example file there (off) "
     "shows how. Every time you click Enable/Disable Patches the patcher checks each file and puts the events it "
     "accepts in the game: Upgrades button, Custom Events. Below is what it will do with each one.\n\nYou can also "
@@ -108,39 +116,59 @@ CUSTOM_EVENTS_INTRO = (
     "here).")
 # The owner (2026-12-04, for both Virtual Families patchers, as the Virtual Villagers Fun Patcher): every patch row with
 # a Settings... button starts its description with a red bold line saying what its settings do. The window adds it
-# (setting_description_text) and draws a bold part that starts with "IMPORTANT:" in red. Skin Tones' line is the
+# (setting_description_text) and draws that bold part (the description's first) in red. Skin Tones' line is the
 # owner's own words (2026-12-04).
-SETTINGS_IMPORTANT_PREFIX = "IMPORTANT:"
 SETTINGS_IMPORTANT_COLOR = "#c00000"
-SETTINGS_IMPORTANT_TEXT = "IMPORTANT: Before patching, please check Settings beside this patch's name to {ending}."
+SETTINGS_IMPORTANT_TEXT = W("gui.settings_important_text",
+                            "IMPORTANT: Before patching, please check Settings beside this patch's name to {ending}.")
 SETTINGS_IMPORTANT_ENDINGS = {
-    "PricesMultiplier": "set how much everything in the stores and the Upgrades menu costs",
-    "SicknessMultiplier": "set how often family members fall ill",
-    "FoodEatenMultiplier": "set how much food each meal takes",
-    "CareerProgressMultiplier": "set how fast careers progress",
-    "SalaryMultiplier": "set how much every salary pays",
-    "BankInterestRate": "set the bank's interest rate",
-    "FoodGainMultiplier": "set how much food each food source gives",
-    "AgeSpeedMultiplier": "set how fast family members age",
-    "PracticeSuccessMultiplier": "set how often skill and career practice succeeds",
-    "EventFrequencyMultiplier": "choose how often Random Events come",
-    "CollectibleFrequencyMultiplier": "choose how often yard collectibles come",
-    "ContentFilters": "choose which kinds of content to keep out",
-    "CustomEvents": "see which of your own events go in the game",
+    "PricesMultiplier": W("gui.important_ending.PricesMultiplier",
+             "set how much everything in the stores and the Upgrades menu costs"),
+    "SicknessMultiplier": W("gui.important_ending.SicknessMultiplier",
+             "set how often family members fall ill"),
+    "FoodEatenMultiplier": W("gui.important_ending.FoodEatenMultiplier",
+             "set how much food each meal takes"),
+    "CareerProgressMultiplier": W("gui.important_ending.CareerProgressMultiplier",
+             "set how fast careers progress"),
+    "SalaryMultiplier": W("gui.important_ending.SalaryMultiplier",
+             "set how much every salary pays"),
+    "BankInterestRate": W("gui.important_ending.BankInterestRate",
+             "set the bank's interest rate"),
+    "FoodGainMultiplier": W("gui.important_ending.FoodGainMultiplier",
+             "set how much food each food source gives"),
+    "AgeSpeedMultiplier": W("gui.important_ending.AgeSpeedMultiplier",
+             "set how fast family members age"),
+    "PracticeSuccessMultiplier": W("gui.important_ending.PracticeSuccessMultiplier",
+             "set how often skill and career practice succeeds"),
+    "EventFrequencyMultiplier": W("gui.important_ending.EventFrequencyMultiplier",
+             "choose how often Random Events come"),
+    "CollectibleFrequencyMultiplier": W("gui.important_ending.CollectibleFrequencyMultiplier",
+             "choose how often yard collectibles come"),
+    "ContentFilters": W("gui.important_ending.ContentFilters",
+             "choose which kinds of content to keep out"),
+    "CustomEvents": W("gui.important_ending.CustomEvents",
+             "see which of your own events go in the game"),
+    # Left as plain English: the AI 4K Filter row moves to the Upscaling tab in a later change, which translates it.
     "SharpPicture": "choose black bars or a stretched picture on wide screens",
-    "SkinTones": "configure how skin tones work in-game",
-    "MoreEvents": "choose how often its events replace the game's own",
+    "SkinTones": W("gui.important_ending.SkinTones",
+             "configure how skin tones work in-game"),
+    "MoreEvents": W("gui.important_ending.MoreEvents",
+             "choose how often its events replace the game's own"),
 }
 
 
 def settings_important_line(setting_id: str) -> str:
     """The bold IMPORTANT line at the start of a Settings... row's description ("" for any other row)."""
     ending = SETTINGS_IMPORTANT_ENDINGS.get(setting_id)
-    return f"**{SETTINGS_IMPORTANT_TEXT.format(ending=ending)}**" if ending else ""
+    if not ending:
+        return ""
+    return f"**{T(SETTINGS_IMPORTANT_TEXT, ending=T(ending) if isinstance(ending, Text) else ending)}**"
 
 
 # Shown under the Experimental heading. Experimental settings default off and Select All Patches leaves them off.
-EXPERIMENTAL_WARNING = patcher.EXPERIMENTAL_WARNING
+# The same words as patcher.EXPERIMENTAL_WARNING (tests/test_gui.py checks that they stay the same).
+EXPERIMENTAL_WARNING = W("gui.experimental_warning",
+                         "Experimental: not yet tested in a running game. Back up your saves before using it.")
 
 # The settings the Owner's Defaults button leaves OFF, by exact id. The owner (2026-11-01): "I usually enable
 # everything except the 28-child patch" -- every other setting is ticked, the cheats included.
@@ -160,26 +188,33 @@ SETTING_CATEGORY_LOOKUP = {key: (label, color) for key, label, color in SETTING_
 # and Custom Events' are (the Virtual Villagers patcher's rule: a patch's options sit behind a button on its row), with
 # a "?". The Preferred skin tone lists the eleven tones in the scale's order: Default/Base Game first, then light to dark.
 SKIN_TONES_ID = "SkinTones"
-SKIN_TONE_PREFERENCES = ("No preference", "Default/Base Game") + tuple(
-    f"S{k} {name}" for k, name in enumerate(("Porcelain", "Fair", "Light golden", "Light olive", "Copper", "Warm brown",
-                                             "Medium brown", "Deep brown", "Dark", "Ebony"), start=1))
+SKIN_TONE_PREFERENCES = (
+    W("gui.skin_preference.none", "No preference"), W("gui.skin_preference.default", "Default/Base Game"),
+    W("gui.skin_preference.s1", "S1 Porcelain"), W("gui.skin_preference.s2", "S2 Fair"),
+    W("gui.skin_preference.s3", "S3 Light golden"), W("gui.skin_preference.s4", "S4 Light olive"),
+    W("gui.skin_preference.s5", "S5 Copper"), W("gui.skin_preference.s6", "S6 Warm brown"),
+    W("gui.skin_preference.s7", "S7 Medium brown"), W("gui.skin_preference.s8", "S8 Deep brown"),
+    W("gui.skin_preference.s9", "S9 Dark"), W("gui.skin_preference.s10", "S10 Ebony"))
 SKIN_TONE_PREFERENCE_VALUES = patcher.SKIN_TONE_VALUES      # the stored number of each choice above
 # Random inheritance (the owner, 2026-12-04, as in the Virtual Villagers patcher): a tick and a "Chance of random skin
 # tone" slider, 1 to 100. Players' defaults: No preference, off; Owner's Defaults: No preference, on at 50 ("maybe for owners defaults there should be a 50:50 random:head inheritance chance."; first at 100: "my entire
 # village to roughly be equal across all skin tones including default").
-SKIN_TONE_RANDOM_LABEL = "Random inheritance"
-SKIN_TONE_RANDOM_CHANCE_LABEL = "Chance of random skin tone:"
+SKIN_TONE_RANDOM_LABEL = W("gui.skin_random_label", "Random inheritance")
+SKIN_TONE_RANDOM_CHANCE_LABEL = W("gui.skin_random_chance_label", "Chance of random skin tone:")
 SKIN_TONE_RANDOM_START = 20             # the slider's number when the tick is first turned on (VV's and VF2's 20)
 SKIN_TONE_OWNERS_RANDOM = 50 
-SKIN_TONE_SETTINGS_INTRO = ("Preferred skin tone: with one of the eleven tones chosen (Default/Base Game is the game's "
+SKIN_TONE_SETTINGS_INTRO = W("gui.skin_settings_intro",
+                            "Preferred skin tone: with one of the eleven tones chosen (Default/Base Game is the game's "
                             "own skin), about 4 in 5 of the people the game makes at random (founders, adoptions by "
                             "every route, Adoption and proposal candidates, each Try Again or Reject too, your family "
                             "the first time) get it, and the rest one of "
                             "the other ten. With No preference every tone is as likely. Babies take their tone from "
                             "their parents, like their heads.")
-SKIN_TONE_RANDOM_INTRO = ("Random inheritance: instead of taking their tone from their parents, this share of babies get "
+SKIN_TONE_RANDOM_INTRO = W("gui.skin_random_intro",
+                          "Random inheritance: instead of taking their tone from their parents, this share of babies get "
                           "a random skin tone, any of the eleven, Default/Base Game included.")
-SKIN_TONE_SETTINGS_NOTE = ("No preference, Random inheritance off and twins and triplets 100 / 0 / 0 are the normal "
+SKIN_TONE_SETTINGS_NOTE = W("gui.skin_settings_note",
+                           "No preference, Random inheritance off and twins and triplets 100 / 0 / 0 are the normal "
                            "choices (Default Patches); Owner's Defaults turns Random inheritance on at 50 and sets twins "
                            "and triplets to 100 / 100 / 100. They are used only while Skin Tones is ticked, "
                            "and saved in the modded folder when you click Enable/Disable Patches. Changing someone's "
@@ -189,12 +224,15 @@ SKIN_TONE_SETTINGS_NOTE = ("No preference, Random inheritance off and twins and 
 # or random skin tone!!! (PUT A SETTING IN SKIN TONE SETTINGS!!!!!!!!) FOR OWNERS DEFAULTS EQUAL CHANCE OF ALL 3
 # OUTCOMES"; "OH AND PUT A SLIDER SO WE CAN ADJUST THE CHANCE OF EACH OUTCOME!!!!! 0-100"; "use the same defaults as
 # vv"): three sliders, 0..100 in steps of 5, each with its live share of the three; all three 0 is Same tone.
-SKIN_TONE_TWINS_LABELS = ("Same tone", "Each inherits from the parents", "Each random")
-SKIN_TONE_TWINS_INTRO = ("Twins and triplets: each multiple birth picks one of these for all its babies, with the chance "
+SKIN_TONE_TWINS_LABELS = (W("gui.skin_twins.same", "Same tone"),
+                          W("gui.skin_twins.inherit", "Each inherits from the parents"),
+                          W("gui.skin_twins.random", "Each random"))
+SKIN_TONE_TWINS_INTRO = W("gui.skin_twins_intro",
+                         "Twins and triplets: each multiple birth picks one of these for all its babies, with the chance "
                          "shown beside each slider. Same tone: the others copy the first baby's tone. Each inherits from "
                          "the parents: each baby takes its own tone from the parents. Each random: each baby gets any of "
                          "the eleven tones.")
-SKIN_TONE_TWINS_ZERO_NOTE = "All three are 0, so twins and triplets get the same tone."
+SKIN_TONE_TWINS_ZERO_NOTE = W("gui.skin_twins_zero_note", "All three are 0, so twins and triplets get the same tone.")
 SKIN_TONE_TWINS_STEP = 5
 # The "?" guides that show the ten tones on a woman and a man, made from the player's own game pictures.
 SKIN_PREVIEW_HELP_KEYS = frozenset({"patch:SkinTones", "skin_tone_preference"})
@@ -322,7 +360,7 @@ def categorized_settings(
         if grouped[key]:
             rows.append((key, label, color, grouped[key]))
     if grouped["other"]:
-        rows.append(("other", "Other Patches", "#000000", grouped["other"]))
+        rows.append(("other", W("gui.category_other", "Other Patches"), "#000000", grouped["other"]))
     return rows
 
 
@@ -348,8 +386,9 @@ def setting_description_text(setting: patcher.PatchSetting, settings: dict[str, 
                              prerequisites: frozenset[str]) -> str:
     """The grey line under a checkbox: a Settings... row's IMPORTANT line, then id, default, description, then the
     bold dependency note."""
-    state = "default on" if setting.default else "default off"
-    details = f"{setting.id} - {state} - {setting.description}" if setting.description else f"{setting.id} - {state}"
+    state = T("gui.default_on", "default on") if setting.default else T("gui.default_off", "default off")
+    details = (f"{setting.id} - {state} - {setting_description(setting)}" if setting.description
+               else f"{setting.id} - {state}")
     important = settings_important_line(setting.id)
     return (important + " " if important else "") + details + patcher.requires_note(prerequisites, settings) + \
         patcher.excludes_note(setting, settings)
@@ -503,11 +542,14 @@ def save_sharp_picture_strength(strength: int, settings_path: Path | None = None
 # Check logs automatically (the Virtual Villagers Fun Patcher's setting of that name, beside Check Saves & Logs / Repair
 # Saves & Logs; on by default): remembered in the local settings file ("check_logs_automatically") and written into
 # the game every time it is patched (settings.ini [CheckLogs]; vf1_close_check.py does the check when the game closes).
-CHECK_LOGS_LABEL = "Check logs automatically (when the game closes; asks Repair / Not now only if something is wrong)"
-CHECK_LOGS_ON_STATUS = ("Check logs automatically: on. From the next time you patch, the game checks the families you "
-                        "play when it closes and, only if something is wrong, asks Repair or Not now.")
-CHECK_LOGS_OFF_STATUS = ("Check logs automatically: off. From the next time you patch, nothing is checked or asked when "
-                         "the game closes; use Check Saves & Logs and Repair Saves & Logs.")
+CHECK_LOGS_LABEL = W("gui.check_logs_label", "Check logs automatically (when the game closes; asks Repair / Not now "
+                     "only if something is wrong)")
+CHECK_LOGS_ON_STATUS = W("gui.check_logs_on_status",
+                         "Check logs automatically: on. From the next time you patch, the game checks the families you "
+                         "play when it closes and, only if something is wrong, asks Repair or Not now.")
+CHECK_LOGS_OFF_STATUS = W("gui.check_logs_off_status",
+                          "Check logs automatically: off. From the next time you patch, nothing is checked or asked when "
+                          "the game closes; use Check Saves & Logs and Repair Saves & Logs.")
 
 
 def load_check_logs_automatically(settings_path: Path | None = None) -> bool:
@@ -527,13 +569,14 @@ def save_check_logs_automatically(on: bool, settings_path: Path | None = None) -
 # More Events' Settings... window and kept in the local settings file ("more_events_replace_percent"). Default
 # Patches puts it back to 30 (Select All Patches leaves it as it is), Owner's Defaults sets 50.
 MORE_EVENTS_ID = "MoreEvents"
-MORE_EVENTS_REPLACE_LABEL = "Replacement chance"
-MORE_EVENTS_SETTINGS_INTRO = (
+MORE_EVENTS_REPLACE_LABEL = W("gui.more_events_replace_label", "Replacement chance")
+MORE_EVENTS_SETTINGS_INTRO = W(
+    "gui.more_events_settings_intro",
     "How often a natural Random Event is one of the added events instead, of the same kind (a letter for a letter, a "
     "popup for a popup). 0% never, 100% every time one can happen. Events you pick (Pick an Event, Roll the Dice, "
     "Custom Events) are never replaced. Patch again after a change.")
-MORE_EVENTS_SETTINGS_NOTE = (f"Default {more_events.REPLACE_PERCENT_DEFAULT}%; Owner's Defaults "
-                             f"{more_events.REPLACE_PERCENT_OWNERS_DEFAULT}%.")
+# Filled in where it is shown: T(MORE_EVENTS_SETTINGS_NOTE, default=..., owners_default=...).
+MORE_EVENTS_SETTINGS_NOTE = W("gui.more_events_settings_note", "Default {default}%; Owner's Defaults {owners_default}%.")
 
 
 def load_more_events_replace_percent(settings_path: Path | None = None) -> int:
@@ -657,15 +700,17 @@ def success_file_lines(summary: dict[str, object]) -> list[str]:
     lines = []
     for row in summary.get("written_files", []) or []:
         if isinstance(row, dict):
-            lines.append(f"- {row.get('file_path')} ({row.get('action', 'written')})")
+            action = row.get("action") if "action" in row else T("gui.file_written", "written")
+            lines.append(f"- {row.get('file_path')} ({action})")
     for rel in summary.get("removed_files", []) or []:
-        lines.append(f"- {rel} (removed)")
+        lines.append(T("gui.file_removed", "- {file} (removed)", file=rel))
     for rel in summary.get("unchanged_files", []) or []:
-        lines.append(f"- {rel} (already up to date)")
+        lines.append(T("gui.file_unchanged", "- {file} (already up to date)", file=rel))
     copied = summary.get("vanilla_files_copied") or 0
     if copied:
-        lines.append(f"- {copied} unchanged game file(s) copied from the vanilla folder")
-    return lines or ["(none)"]
+        lines.append(T("gui.files_copied", "- {count} unchanged game file(s) copied from the vanilla folder",
+                       count=copied))
+    return lines or [T("gui.none", "(none)")]
 
 
 #  The patcher's windows, as the Virtual Villagers Fun Patcher's (src/vv_fun_patcher_gui.py): every window gets
@@ -901,10 +946,12 @@ def install_window_behaviour(root: tk.Misc) -> None:
 WAIT_POLL_SECONDS = 0.03
 # Game Speed's Normal: the paused time is never aged in, but the game catches up the real time from the change to the
 # next time it runs (time away, up to 24 hours: vf1_game_mechanics), as for any family saved at Normal.
-UNPAUSE_WARNING = ("Set to Normal, the next time you play this family the game will catch up the time from now until "
+UNPAUSE_WARNING = W("gui.unpause_warning",
+                    "Set to Normal, the next time you play this family the game will catch up the time from now until "
                    "then, as when you quit without pausing (up to 24 hours of it). Family members may age, have "
                    "babies or die in that time.\n\n")
-BACKUP_SPEED_INTRO = ("Sets the game speed of the save you choose in the backup you choose, exactly as the game's own "
+BACKUP_SPEED_INTRO = W("gui.backup_speed_intro",
+                       "Sets the game speed of the save you choose in the backup you choose, exactly as the game's own "
                       "Pause and Unpause set it. Only the backup's copies change; your own saves do not. A backup "
                       "set to Normal catches up on the time since you set it when you restore it and play (up to 24 "
                       "hours of it). Slow and Fast are not offered: the game never keeps them in a save.")
@@ -1082,46 +1129,66 @@ def copy_prompt_text(source_name: str | None, source: int, target: int, new_name
                      replaced: bool = False, old_name: str | None = None) -> str:
     """Copy Player Slot's question (the wording every patcher shares, the owner 2026-11-01): for a target that holds
     a family (``replaced``) it names that family and says it will be replaced; otherwise it says the slot is empty."""
-    source_text = source_name or "(no name)"
-    old_text = old_name or "(unreadable)"
+    source_text = source_name or T("gui.no_name", "(no name)")
+    old_text = old_name or T("gui.unreadable", "(unreadable)")
     if replaced:
-        return (f"Save {target} holds the {old_text} family. It will be replaced by a copy of {source_text} "
-                f"(Save {source}), named {new_name}. The whole save folder ({folder}) is backed up first, and "
-                f"{old_text}'s files are kept in Backups\\Replaced by copy <date>. Replace it?")
-    return (f"Save {target} is empty. It will get a copy of {source_text} (Save {source}), named {new_name}. The "
-            f"whole save folder ({folder}) is backed up first. Copy it?")
+        return T("gui.copy_prompt_replace",
+                 "Save {target} holds the {old} family. It will be replaced by a copy of {source_name} "
+                 "(Save {source}), named {new_name}. The whole save folder ({folder}) is backed up first, and "
+                 "{old}'s files are kept in Backups\\Replaced by copy <date>. Replace it?",
+                 target=target, old=old_text, source_name=source_text, source=source, new_name=new_name,
+                 folder=folder)
+    return T("gui.copy_prompt_empty",
+             "Save {target} is empty. It will get a copy of {source_name} (Save {source}), named {new_name}. The "
+             "whole save folder ({folder}) is backed up first. Copy it?",
+             target=target, source_name=source_text, source=source, new_name=new_name, folder=folder)
 
 
 # Move and Delete (the Virtual Villagers patcher's Copy Player Slot window, src/vv_copy_slot_window.py, in the words
 # every patcher shares; "family" where it says "village").
-SLOT_FILES_WORDS = ("its save, the game's older copies of it, its Family History log, Family Tree files, Children, "
+SLOT_FILES_WORDS = W("gui.slot_files_words",
+                     "its save, the game's older copies of it, its Family History log, Family Tree files, Children, "
                     "Outfits, Names and Slot files")
 
 
 def move_replace_text(folder: Path, source_name: str, source: int, target: int, old_name: str) -> str:
     """The question for a move into a slot that holds a family."""
-    return (f"Save {target} holds the {old_name} family. It will be replaced by {source_name}, moved from Save "
-            f"{source} with all its files. The whole save folder ({folder}) is backed up first, and {old_name}'s "
-            f"files are kept in Backups\\{move_slot.REPLACED} <date>. Replace it?")
+    return T("gui.move_replace",
+             "Save {target} holds the {old_name} family. It will be replaced by {source_name}, moved from Save "
+             "{source} with all its files. The whole save folder ({folder}) is backed up first, and {old_name}'s "
+             "files are kept in Backups\\{replaced} <date>. Replace it?",
+             target=target, old_name=old_name, source_name=source_name, source=source, folder=folder,
+             replaced=move_slot.REPLACED)
 
 
 def move_prompt_text(folder: Path, plan: move_slot.Plan) -> str:
     """The move's own question, above the list of every file."""
-    text = (f"{plan.name} will move from Save {plan.source} to Save {plan.target}, keeping its name, with "
-            f"{SLOT_FILES_WORDS}. Save {plan.source} will be empty. The whole save folder ({folder}) is backed up "
-            "first.")
+    text = T("gui.move_prompt",
+             "{name} will move from Save {source} to Save {target}, keeping its name, with "
+             "{files_words}. Save {source} will be empty. The whole save folder ({folder}) is backed up "
+             "first.",
+             name=plan.name, source=plan.source, target=plan.target, files_words=T(SLOT_FILES_WORDS), folder=folder)
     if plan.removals:
-        whose = "Leftover files from an earlier family" if plan.overwritten is None else "The files"
-        text += f" {whose} in Save {plan.target} are kept in Backups\\{move_slot.REPLACED} <date>."
+        if plan.overwritten is None:
+            text += " " + T("gui.move_prompt_leftovers",
+                            "Leftover files from an earlier family in Save {target} are kept in Backups\\{replaced} "
+                            "<date>.", target=plan.target, replaced=move_slot.REPLACED)
+        else:
+            text += " " + T("gui.move_prompt_set_aside",
+                            "The files in Save {target} are kept in Backups\\{replaced} <date>.",
+                            target=plan.target, replaced=move_slot.REPLACED)
     if plan.moved_record is not None:
-        text += (f" Its Family History log gets a Family Moved record (moved from Save {plan.source} to Save "
-                 f"{plan.target}).")
-    return text + f"\n\nEverything that will change ({len(plan.moves)} file(s) moved):"
+        text += " " + T("gui.move_prompt_record",
+                        "Its Family History log gets a Family Moved record (moved from Save {source} to Save "
+                        "{target}).", source=plan.source, target=plan.target)
+    return text + "\n\n" + T("gui.move_prompt_list", "Everything that will change ({count} file(s) moved):",
+                             count=len(plan.moves))
 
 
 def move_preview_lines(plan: move_slot.Plan) -> list[str]:
     """The list under the move's question: each file moved (old -> new), then each file set aside."""
-    return plan.preview() + [f"Kept in Backups\\{move_slot.REPLACED} <date>:  {path}" for path in plan.removals]
+    return plan.preview() + [T("gui.move_kept_in", "Kept in Backups\\{replaced} <date>:  {path}",
+                               replaced=move_slot.REPLACED, path=path) for path in plan.removals]
 
 
 def backups_words(backups: int, asides: int) -> str:
@@ -1130,41 +1197,50 @@ def backups_words(backups: int, asides: int) -> str:
     was made -- and the files a copy or move set aside, a move's undo copy among them."""
     parts = []
     if backups:
-        parts.append(f"this slot's copies inside {backups} earlier backup(s) of the save folder, even a backup made "
-                     "when the slot held an older family, and a move's \"(before move)\" backup")
+        parts.append(T("gui.delete_backups_words",
+                       "this slot's copies inside {count} earlier backup(s) of the save folder, even a backup made "
+                       "when the slot held an older family, and a move's \"(before move)\" backup", count=backups))
     if asides:
-        parts.append(f"{asides} folder(s) of files a copy or a move set aside from this slot (Backups\\Replaced by "
-                     "...), a move's undo copy")
+        parts.append(T("gui.delete_asides_words",
+                       "{count} folder(s) of files a copy or a move set aside from this slot (Backups\\Replaced by "
+                       "...), a move's undo copy", count=asides))
     if not parts:
         return ""
-    return " The same goes for " + " and ".join(parts) + "."
+    if len(parts) == 2:
+        return " " + T("gui.delete_same_goes_both", "The same goes for {first} and {second}.",
+                       first=parts[0], second=parts[1])
+    return " " + T("gui.delete_same_goes", "The same goes for {what}.", what=parts[0])
 
 
 def delete_prompt_text(folder: Path, plan: delete_slot.Plan) -> str:
     """The delete's question above the list of every file."""
     if plan.name is not None:
-        family = plan.name or "(no name)"
+        family = plan.name or T("gui.no_name", "(no name)")
     elif rename_family.save_path(Path(folder), plan.slot).is_file():
-        family = "an unreadable save"
+        family = T("gui.delete_unreadable_save", "an unreadable save")
     else:
-        family = "no family, leftover files"
-    text = (f"Every file of Save {plan.slot} ({family}) goes to the Recycle Bin: {SLOT_FILES_WORDS}."
+        family = T("gui.delete_leftover_files", "no family, leftover files")
+    text = (T("gui.delete_prompt", "Every file of Save {slot} ({family}) goes to the Recycle Bin: {files_words}.",
+              slot=plan.slot, family=family, files_words=T(SLOT_FILES_WORDS))
             + backups_words(plan.backups, plan.asides))
-    text += (" Pictures stay where they are. Other slots are not touched. No new backup is made: anything can be put "
-             f"back from the Recycle Bin. ({folder})")
-    return text + f"\n\n{len(plan.files)} file(s) to the Recycle Bin, {len(plan.pictures)} picture(s) kept:"
+    text += " " + T("gui.delete_prompt_rest",
+                    "Pictures stay where they are. Other slots are not touched. No new backup is made: anything can "
+                    "be put back from the Recycle Bin. ({folder})", folder=folder)
+    return text + "\n\n" + T("gui.delete_prompt_count", "{files} file(s) to the Recycle Bin, {pictures} picture(s) kept:",
+                             files=len(plan.files), pictures=len(plan.pictures))
 
 
 def delete_final_text(plan: delete_slot.Plan) -> str:
     """The second, explicit question, naming the family."""
-    family = plan.name or "the files"
-    return (f"Delete {family} from Save {plan.slot}? Its {len(plan.files)} file(s), in this save folder and in its "
-            "backups, go to the Recycle Bin. Delete it?")
+    family = plan.name or T("gui.delete_the_files", "the files")
+    return T("gui.delete_final",
+             "Delete {family} from Save {slot}? Its {count} file(s), in this save folder and in its "
+             "backups, go to the Recycle Bin. Delete it?", family=family, slot=plan.slot, count=len(plan.files))
 
 
 def _who(info) -> str:
     """A family's name for Check Saves & Logs / Repair Saves & Logs (a save this tool cannot read has none)."""
-    return info.name if info.name is not None else f"Save {info.slot}"
+    return info.name if info.name is not None else T("gui.save_n", "Save {slot}", slot=info.slot)
 
 
 def _has_save(folder: Path, info) -> bool:
@@ -1176,7 +1252,7 @@ class VF1PatcherGUI:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
         install_window_behaviour(root)
-        self.root.title(APP_DISPLAY_NAME)
+        self.root.title(T(APP_DISPLAY_NAME))
         # 960 tall: at 820 the patch list was squeezed to about one row (the page asks for more than it had)
         self.root.geometry("920x960")
         self.root.minsize(760, 560)
@@ -1190,14 +1266,15 @@ class VF1PatcherGUI:
         self.restore_backup_var = tk.StringVar()
         self.restore_log_var = tk.StringVar()
         self.status_var = tk.StringVar(
-            value="Choose a vanilla Virtual Families folder, or choose an existing modded output folder, plus a patch manifest.")
-        self.version_var = tk.StringVar(value="Version: not loaded")
+            value=T("gui.status_start", "Choose a vanilla Virtual Families folder, or choose an existing modded output "
+                    "folder, plus a patch manifest."))
+        self.version_var = tk.StringVar(value=T("gui.version_not_loaded", "Version: not loaded"))
         self.saves_found_var = tk.StringVar(value="")
         self.help_keys: set[str] = set()
         self._help_windows: dict[str, tk.Toplevel] = {}
         self._help_titles: dict[str, str] = {}          # a patch's guide key -> its name in the window
         # Skin Tones' Preferred skin tone (written to settings.ini [SkinTones] by Enable/Disable Patches)
-        self.skin_tone_preference_var = tk.StringVar(value=SKIN_TONE_PREFERENCES[0])
+        self.skin_tone_preference_var = tk.StringVar(value=T(SKIN_TONE_PREFERENCES[0]))
         self.skin_tone_random_on_var = tk.BooleanVar(value=False)       # [SkinTones] RandomInheritance, 0 = off
         self.skin_tone_random_var = tk.IntVar(value=SKIN_TONE_RANDOM_START)
         # [SkinTones] TwinsSame / TwinsInherit / TwinsRandom, 0..100 each
@@ -1306,24 +1383,25 @@ class VF1PatcherGUI:
         header.columnconfigure(1, weight=1)
         if self.title_icon_image is not None:
             ttk.Label(header, image=self.title_icon_image).grid(row=0, column=0, rowspan=4, sticky="w", padx=(0, 10))
-        ttk.Label(header, text=APP_DISPLAY_NAME, style="Title.TLabel").grid(row=0, column=1, sticky="w")
+        ttk.Label(header, text=T(APP_DISPLAY_NAME), style="Title.TLabel").grid(row=0, column=1, sticky="w")
         version_box = ttk.Frame(header)          # the version and Getting started's "?", as the VF2 patcher's
         version_box.grid(row=0, column=2, sticky="e", padx=(12, 0))
         ttk.Label(version_box, textvariable=self.version_var, style="Muted.TLabel").pack(side="left")
         self._help_button(version_box, "getting_started").pack(side="left", padx=(6, 0))
-        wrap_to_width(ttk.Label(header, text=PROJECT_CREATOR_MESSAGE, style="Muted.TLabel", justify="left",
+        wrap_to_width(ttk.Label(header, text=T(PROJECT_CREATOR_MESSAGE), style="Muted.TLabel", justify="left",
                                 wraplength=660)).grid(row=1, column=1, sticky="ew", pady=(2, 0))
         header_links = ttk.Frame(header)
         header_links.grid(row=1, column=2, sticky="e", padx=(12, 0), pady=(2, 0))
-        update_link = ttk.Label(header_links, text="Check for updates", style="Link.TLabel", cursor="hand2")
+        update_link = ttk.Label(header_links, text=T("gui.check_for_updates", "Check for updates"), style="Link.TLabel",
+                                cursor="hand2")
         update_link.pack(side="left")
         self._help_button(header_links, "check_for_updates").pack(side="left", padx=(3, 0))
         update_link.bind("<Button-1>", lambda _event: self._open_updates_url())
         update_link.bind("<Enter>", lambda _event: update_link.configure(style="LinkHover.TLabel"))
         update_link.bind("<Leave>", lambda _event: update_link.configure(style="Link.TLabel"))
-        wrap_to_width(ttk.Label(header, text=SAVE_COMPATIBILITY_NOTE, style="Muted.TLabel", justify="left",
+        wrap_to_width(ttk.Label(header, text=T(SAVE_COMPATIBILITY_NOTE), style="Muted.TLabel", justify="left",
                                 wraplength=660)).grid(row=2, column=1, columnspan=2, sticky="ew", pady=(2, 0))
-        wrap_to_width(ttk.Label(header, text=AI_DISCLOSURE, style="Muted.TLabel", justify="left",
+        wrap_to_width(ttk.Label(header, text=T(AI_DISCLOSURE), style="Muted.TLabel", justify="left",
                                 wraplength=660)).grid(row=3, column=1, columnspan=2, sticky="ew", pady=(2, 0))
 
         # Patches on one tab, the tools (save backups) on another; the Run Log below serves both.
@@ -1332,9 +1410,9 @@ class VF1PatcherGUI:
         patches_tab = ttk.Frame(self.sections, padding=(0, 10, 0, 0))
         picture_tab = ttk.Frame(self.sections)
         tools_tab = ttk.Frame(self.sections, padding=14)
-        self.sections.add(patches_tab, text="Patches")
+        self.sections.add(patches_tab, text=T("gui.tab_patches", "Patches"))
         self.sections.add(picture_tab, text=PICTURE_TAB_TITLE)
-        self.sections.add(tools_tab, text="Tools")
+        self.sections.add(tools_tab, text=T("gui.tab_tools", "Tools"))
         # The Picture tab scrolls inside itself (its live preview makes it taller than the Patches tab can be when
         # the page is short of room and the notebook gives up height).
         self._build_picture_tab(scrollable_frame(picture_tab, padding=14))
@@ -1347,18 +1425,25 @@ class VF1PatcherGUI:
         self._build_log_section(root_frame).grid(row=2, column=0, sticky="nsew", pady=(10, 0))
 
     def _build_file_section(self, parent: tk.Widget) -> ttk.LabelFrame:
-        frame = ttk.LabelFrame(parent, text="Patch Input", style="Section.TLabelframe", padding=10)
+        frame = ttk.LabelFrame(parent, text=T("gui.patch_input", "Patch Input"), style="Section.TLabelframe", padding=10)
         frame.columnconfigure(1, weight=1)
-        self._path_row(frame, 0, "Vanilla game folder (optional if reconfiguring an existing modded folder)", self.game_dir_var, self._browse_game_dir, help_key="game_folder")
-        self._path_row(frame, 1, "Patch manifest", self.manifest_var, self._browse_manifest, help_key="patch_manifest")
-        self._path_row(frame, 2, "Save modified folders under", self.output_parent_dir_var, self._browse_output_parent_dir, optional=True, help_key="output_location")
-        self._path_row(frame, 3, "Modded output folder", self.output_dir_var, self._browse_output_dir, optional=True, help_key="output_location")
-        self._path_row(frame, 4, "Backup folder", self.backup_dir_var, self._browse_backup_dir, optional=True, help_key="backup_folder")
-        self._path_row(frame, 5, "Patch log", self.log_path_var, self._browse_log_path, optional=True, help_key="backup_folder")
+        self._path_row(frame, 0, T("gui.path_vanilla", "Vanilla game folder (optional if reconfiguring an existing "
+                                   "modded folder)"), self.game_dir_var, self._browse_game_dir, help_key="game_folder")
+        self._path_row(frame, 1, T("gui.path_manifest", "Patch manifest"), self.manifest_var, self._browse_manifest,
+                       help_key="patch_manifest")
+        self._path_row(frame, 2, T("gui.path_output_parent", "Save modified folders under"), self.output_parent_dir_var,
+                       self._browse_output_parent_dir, optional=True, help_key="output_location")
+        self._path_row(frame, 3, T("gui.path_output", "Modded output folder"), self.output_dir_var,
+                       self._browse_output_dir, optional=True, help_key="output_location")
+        self._path_row(frame, 4, T("gui.path_backup", "Backup folder"), self.backup_dir_var, self._browse_backup_dir,
+                       optional=True, help_key="backup_folder")
+        self._path_row(frame, 5, T("gui.path_log", "Patch log"), self.log_path_var, self._browse_log_path,
+                       optional=True, help_key="backup_folder")
         return frame
 
     def _build_settings_section(self, parent: tk.Widget) -> ttk.LabelFrame:
-        frame = ttk.LabelFrame(parent, text="Patch Settings", style="Section.TLabelframe", padding=10)
+        frame = ttk.LabelFrame(parent, text=T("gui.patch_settings", "Patch Settings"), style="Section.TLabelframe",
+                               padding=10)
         frame.columnconfigure(0, weight=1)
         frame.rowconfigure(1, weight=1)
 
@@ -1369,29 +1454,31 @@ class VF1PatcherGUI:
         # or a wider font the first row once ran past Patch Settings' edge).
         presets = FlowRow(controls, gap=6)
         presets.grid(row=0, column=0, sticky="ew")
-        presets.add(self._with_help(presets, lambda p: self._button(p, "Load Manifest Settings",
-                                                                    self.load_manifest_settings), "load_manifest"))
+        presets.add(self._with_help(presets, lambda p: self._button(
+            p, T("gui.load_manifest_settings", "Load Manifest Settings"), self.load_manifest_settings),
+            "load_manifest"))
         # The Virtual Villagers Fun Patcher's four preset buttons, with its names and "?" guides.
-        presets.add(self._with_help(presets, lambda p: self._button(p, "Select All Patches", self.select_all_settings),
-                                    "select_all"))
-        presets.add(self._with_help(presets, lambda p: self._button(p, "Default Patches",
-                                                                    self.select_default_settings), "default_patches"))
-        presets.add(self._with_help(presets, lambda p: self._button(p, "Owner's Defaults",
-                                                                    self.select_owners_defaults), "owners_defaults"))
-        presets.add(self._with_help(presets, lambda p: self._button(p, "Deselect All Patches",
-                                                                    self.clear_all_settings), "deselect_all"))
+        presets.add(self._with_help(presets, lambda p: self._button(
+            p, T("gui.select_all_patches", "Select All Patches"), self.select_all_settings), "select_all"))
+        presets.add(self._with_help(presets, lambda p: self._button(
+            p, T("gui.default_patches", "Default Patches"), self.select_default_settings), "default_patches"))
+        presets.add(self._with_help(presets, lambda p: self._button(
+            p, T("gui.owners_defaults", "Owner's Defaults"), self.select_owners_defaults), "owners_defaults"))
+        presets.add(self._with_help(presets, lambda p: self._button(
+            p, T("gui.deselect_all_patches", "Deselect All Patches"), self.clear_all_settings), "deselect_all"))
         categories = FlowRow(controls, gap=6)
         categories.grid(row=1, column=0, sticky="ew", pady=(6, 0))
-        categories.add(self._with_help(categories, lambda p: self._button(p, "Enable All Main Patches",
-                                                                          lambda: self.select_category_settings("main")),
-                                       "enable_main"))
         categories.add(self._with_help(categories, lambda p: self._button(
-            p, "Enable all Optional Content", lambda: self.select_category_settings("optional")), "enable_optional"))
+            p, T("gui.enable_main_patches", "Enable All Main Patches"), lambda: self.select_category_settings("main")),
+            "enable_main"))
+        categories.add(self._with_help(categories, lambda p: self._button(
+            p, T("gui.enable_optional_content", "Enable all Optional Content"),
+            lambda: self.select_category_settings("optional")), "enable_optional"))
         # The owner (Virtual Villagers): "a button to easily tick and untick certain patches ... like in a separate
         # settings menu."
-        categories.add(self._with_help(categories, lambda p: self._button(p, "Patch Selection Settings...",
-                                                                          self.open_patch_selection_settings),
-                                       "patch_selection_settings"))
+        categories.add(self._with_help(categories, lambda p: self._button(
+            p, T("gui.patch_selection_settings_button", "Patch Selection Settings..."),
+            self.open_patch_selection_settings), "patch_selection_settings"))
         self._build_patch_search_row(controls).grid(row=2, column=0, sticky="w", pady=(6, 0))
 
         outer = ttk.Frame(frame)
@@ -1418,7 +1505,8 @@ class VF1PatcherGUI:
             self.settings_canvas.bind(key, lambda _event, n=amount, w=what: self._key_scroll_settings(n, w))
         self.settings_canvas.bind("<Home>", lambda _event: self._key_scroll_settings(0, "top"))
         self.settings_canvas.bind("<End>", lambda _event: self._key_scroll_settings(0, "bottom"))
-        self._render_settings_placeholder("Load a manifest to see toggleable patch settings.")
+        self._render_settings_placeholder(T("gui.settings_placeholder", "Load a manifest to see toggleable patch "
+                                            "settings."))
         return frame
 
     # ------------------------------------------------------------------ the patch search (main window)
@@ -1428,7 +1516,7 @@ class VF1PatcherGUI:
         or unticks anything, and never takes the focus itself: click it (or Tab to it) to type."""
         self.patch_search_var = tk.StringVar()
         row = ttk.Frame(parent)
-        ttk.Label(row, text="Search patch names:").pack(side="left")
+        ttk.Label(row, text=T("gui.search_patch_names", "Search patch names:")).pack(side="left")
         self.patch_search_entry = ttk.Entry(row, textvariable=self.patch_search_var, width=40)
         self.patch_search_entry.pack(side="left", padx=(6, 0))
         self._help_button(row, "patch_search").pack(side="left", padx=(4, 0))
@@ -1446,7 +1534,7 @@ class VF1PatcherGUI:
         for row in reversed(self.settings_rows.rows):
             if row.setting_id is not None:
                 setting = self.settings.get(row.setting_id)
-                if setting is not None and patch_name_matches(setting.label, term):
+                if setting is not None and patch_name_matches(setting_label(setting), term):
                     kept.add(id(row))
                     later.add(row.category)
             elif row.kind == "placeholder" or row.category in later:
@@ -1459,7 +1547,7 @@ class VF1PatcherGUI:
         self.settings_rows.set_filter(self._patch_search_keep(self.patch_search_var.get()))
 
     def _build_log_section(self, parent: tk.Widget) -> ttk.LabelFrame:
-        frame = ttk.LabelFrame(parent, text="Run Log", style="Section.TLabelframe", padding=10)
+        frame = ttk.LabelFrame(parent, text=T("gui.run_log", "Run Log"), style="Section.TLabelframe", padding=10)
         frame.columnconfigure(0, weight=1)
         frame.rowconfigure(0, weight=1)
         self.log_text = tk.Text(frame, height=8, wrap="word", state="disabled")
@@ -1472,26 +1560,34 @@ class VF1PatcherGUI:
     def _build_action_section(self, parent: tk.Widget) -> ttk.Frame:
         frame = ttk.Frame(parent)
         frame.columnconfigure(3, weight=1)
-        self._with_help(frame, lambda p: self._button(p, "Dry Run (Validate Only)", lambda: self.start_apply(dry_run=True)),
+        self._with_help(frame, lambda p: self._button(p, T("gui.dry_run_button", "Dry Run (Validate Only)"),
+                                                      lambda: self.start_apply(dry_run=True)),
                         "dry_run").grid(row=0, column=0, padx=(0, 8))
-        self._with_help(frame, lambda p: self._apply_button(p, "Enable/Disable Patches", lambda: self.start_apply(dry_run=False)),
+        self._with_help(frame, lambda p: self._apply_button(p, T("gui.enable_disable_button", "Enable/Disable Patches"),
+                                                            lambda: self.start_apply(dry_run=False)),
                         "enable_disable").grid(row=0, column=1, padx=(0, 8))
         ttk.Label(
             frame,
-            text="Dry Run validates that the patcher's working. It does not actually change or write files.",
+            text=T("gui.dry_run_note", "Dry Run validates that the patcher's working. It does not actually change or "
+                   "write files."),
             style="Muted.TLabel",
         ).grid(row=1, column=0, columnspan=3, sticky="w", pady=(6, 0))
 
         restore_frame = ttk.Frame(frame)
         restore_frame.grid(row=2, column=0, columnspan=5, sticky="ew", pady=(10, 0))
         restore_frame.columnconfigure(1, weight=1)
-        ttk.Label(restore_frame, text="Restore backup").grid(row=0, column=0, sticky="w", padx=(0, 8))
+        ttk.Label(restore_frame, text=T("gui.restore_backup_label", "Restore backup")).grid(row=0, column=0, sticky="w",
+                                                                                           padx=(0, 8))
         ttk.Entry(restore_frame, textvariable=self.restore_backup_var).grid(row=0, column=1, sticky="ew", padx=(0, 6))
-        self._button(restore_frame, "Browse", self._browse_restore_backup).grid(row=0, column=2, padx=(0, 8))
-        ttk.Label(restore_frame, text="Restore log").grid(row=1, column=0, sticky="w", padx=(0, 8), pady=(6, 0))
+        self._button(restore_frame, T("gui.browse", "Browse"), self._browse_restore_backup).grid(row=0, column=2,
+                                                                                                  padx=(0, 8))
+        ttk.Label(restore_frame, text=T("gui.restore_log_label", "Restore log")).grid(row=1, column=0, sticky="w",
+                                                                                     padx=(0, 8), pady=(6, 0))
         ttk.Entry(restore_frame, textvariable=self.restore_log_var).grid(row=1, column=1, sticky="ew", padx=(0, 6), pady=(6, 0))
-        self._button(restore_frame, "Save As", self._browse_restore_log).grid(row=1, column=2, padx=(0, 8), pady=(6, 0))
-        self._with_help(restore_frame, lambda p: self._button(p, "Restore Backup", self.start_restore),
+        self._button(restore_frame, T("gui.save_as", "Save As"), self._browse_restore_log).grid(row=1, column=2,
+                                                                                                padx=(0, 8), pady=(6, 0))
+        self._with_help(restore_frame, lambda p: self._button(p, T("gui.restore_backup_button", "Restore Backup"),
+                                                              self.start_restore),
                         "restore_backup").grid(row=0, column=3, rowspan=2, sticky="ns")
 
         # The status wraps to the room beside the buttons (a long one was cut off at the window's edge).
@@ -1502,10 +1598,10 @@ class VF1PatcherGUI:
 
     def _path_row(self, parent: ttk.LabelFrame, row: int, label: str, variable: tk.StringVar, command: object,
                   *, optional: bool = False, help_key: str | None = None) -> None:
-        suffix = " (optional)" if optional else ""
-        ttk.Label(parent, text=f"{label}{suffix}").grid(row=row, column=0, sticky="w", padx=(0, 8), pady=3)
+        shown = T("gui.path_optional", "{label} (optional)", label=label) if optional else label
+        ttk.Label(parent, text=shown).grid(row=row, column=0, sticky="w", padx=(0, 8), pady=3)
         ttk.Entry(parent, textvariable=variable).grid(row=row, column=1, sticky="ew", padx=(0, 6), pady=3)
-        self._button(parent, "Browse", command).grid(row=row, column=2, sticky="ew", pady=3)
+        self._button(parent, T("gui.browse", "Browse"), command).grid(row=row, column=2, sticky="ew", pady=3)
         if help_key:
             self._help_button(parent, help_key).grid(row=row, column=3, padx=(4, 0), pady=3)
 
@@ -1523,10 +1619,11 @@ class VF1PatcherGUI:
         try:
             webbrowser.open(PATCHER_RELEASES_URL)
         except Exception as exc:
-            self._set_error(f"Could not open update link: {exc}")
+            self._show_error(lambda tr: tr("gui.update_link_failed", "Could not open update link: {error}", error=exc))
 
     def _browse_game_dir(self) -> None:
-        path = filedialog.askdirectory(title="Select the vanilla Virtual Families game folder")
+        path = filedialog.askdirectory(title=T("gui.select_vanilla_folder", "Select the vanilla Virtual Families game "
+                                               "folder"))
         if path:
             self.game_dir_var.set(path)
             self._auto_populate_output_dir()
@@ -1534,8 +1631,8 @@ class VF1PatcherGUI:
 
     def _browse_manifest(self) -> None:
         path = filedialog.askopenfilename(
-            title="Select a Virtual Families 1 patch manifest",
-            filetypes=[("JSON manifests", "*.json"), ("All files", "*.*")],
+            title=T("gui.select_manifest", "Select a Virtual Families 1 patch manifest"),
+            filetypes=[(T("gui.json_manifests", "JSON manifests"), "*.json"), (T("gui.all_files", "All files"), "*.*")],
         )
         if path:
             self.manifest_var.set(path)
@@ -1544,19 +1641,20 @@ class VF1PatcherGUI:
             self._save_current_paths()
 
     def _browse_backup_dir(self) -> None:
-        path = filedialog.askdirectory(title="Select a backup output folder")
+        path = filedialog.askdirectory(title=T("gui.select_backup_folder", "Select a backup output folder"))
         if path:
             self.backup_dir_var.set(path)
 
     def _browse_output_dir(self) -> None:
-        path = filedialog.askdirectory(title="Select the modded output folder")
+        path = filedialog.askdirectory(title=T("gui.select_output_folder", "Select the modded output folder"))
         if path:
             self.output_dir_var.set(path)
             self.output_parent_dir_var.set(str(Path(path).resolve().parent))
             self._save_current_paths()
 
     def _browse_output_parent_dir(self) -> None:
-        path = filedialog.askdirectory(title="Select where to save the modified Virtual Families folder")
+        path = filedialog.askdirectory(title=T("gui.select_output_parent", "Select where to save the modified Virtual "
+                                               "Families folder"))
         if path:
             self.output_parent_dir_var.set(path)
             self.output_dir_var.set("")
@@ -1565,19 +1663,24 @@ class VF1PatcherGUI:
             self._save_current_paths()
 
     def _browse_log_path(self) -> None:
-        path = filedialog.asksaveasfilename(title="Choose patch log path", defaultextension=".json",
-                                            filetypes=[("JSON logs", "*.json"), ("All files", "*.*")])
+        path = filedialog.asksaveasfilename(title=T("gui.choose_log_path", "Choose patch log path"),
+                                            defaultextension=".json",
+                                            filetypes=[(T("gui.json_logs", "JSON logs"), "*.json"),
+                                                       (T("gui.all_files", "All files"), "*.*")])
         if path:
             self.log_path_var.set(path)
 
     def _browse_restore_backup(self) -> None:
-        path = filedialog.askdirectory(title="Select a Virtual Families 1 patch backup folder")
+        path = filedialog.askdirectory(title=T("gui.select_patch_backup", "Select a Virtual Families 1 patch backup "
+                                               "folder"))
         if path:
             self.restore_backup_var.set(path)
 
     def _browse_restore_log(self) -> None:
-        path = filedialog.asksaveasfilename(title="Choose restore log path", defaultextension=".json",
-                                            filetypes=[("JSON logs", "*.json"), ("All files", "*.*")])
+        path = filedialog.asksaveasfilename(title=T("gui.choose_restore_log_path", "Choose restore log path"),
+                                            defaultextension=".json",
+                                            filetypes=[(T("gui.json_logs", "JSON logs"), "*.json"),
+                                                       (T("gui.all_files", "All files"), "*.*")])
         if path:
             self.restore_log_var.set(path)
 
@@ -1600,16 +1703,19 @@ class VF1PatcherGUI:
             self.setting_prerequisites = {}
             self.loaded_manifest_path = None
             self.loaded_manifest_data = None
-            self.version_var.set("Version: unknown")
-            self._render_settings_placeholder("Load a manifest to see toggleable patch settings.")
-            self._set_error(f"Could not load manifest settings: {exc}")
+            self.version_var.set(T("gui.version_unknown", "Version: unknown"))
+            self._render_settings_placeholder(T("gui.settings_placeholder", "Load a manifest to see toggleable patch "
+                                                "settings."))
+            self._show_error(lambda tr: tr("gui.manifest_not_loaded", "Could not load manifest settings: {error}",
+                                           error=exc))
             return False
 
         self.settings = settings
         self.loaded_manifest_path = str(manifest_path)
         self.loaded_manifest_data = manifest
         version = manifest_version_label(manifest)
-        self.version_var.set(f"Version: {version}" if version else "Version: unknown")
+        self.version_var.set(T("gui.version", "Version: {version}", version=version) if version
+                             else T("gui.version_unknown", "Version: unknown"))
         self.setting_vars = {}
         self.description_widgets = []
         self.setting_prerequisites = setting_closure_maps(settings)
@@ -1618,15 +1724,16 @@ class VF1PatcherGUI:
         self._clear_settings_rows()
 
         if not settings:
-            self._render_settings_placeholder("This manifest does not declare toggleable settings.")
+            self._render_settings_placeholder(T("gui.no_settings", "This manifest does not declare toggleable "
+                                                "settings."))
         else:
             row = 0
             for _key, label, color, category_settings in categorized_settings(settings):
-                self._add_settings_row(self._category_header(self.settings_inner, label, color), kind="heading",
+                self._add_settings_row(self._category_header(self.settings_inner, T(label), color), kind="heading",
                                        category=_key, pady=(8 if row else 0, 4))
                 row += 1
                 if _key == patcher.EXPERIMENTAL_CATEGORY:
-                    self._add_settings_row(self._markup_label(self.settings_inner, f"**{EXPERIMENTAL_WARNING}**"),
+                    self._add_settings_row(self._markup_label(self.settings_inner, f"**{T(EXPERIMENTAL_WARNING)}**"),
                                            kind="warning", category=_key, pady=(0, 4))
                     row += 1
                 if _key == sliders.CATEGORY:
@@ -1643,45 +1750,48 @@ class VF1PatcherGUI:
                     item.columnconfigure(0, weight=1)
                     head = ttk.Frame(item)
                     head.grid(row=0, column=0, sticky="w")
-                    ttk.Checkbutton(head, text=setting.label, variable=var).pack(side="left")
+                    ttk.Checkbutton(head, text=setting_label(setting), variable=var).pack(side="left")
                     if how_to_use.patch_key(setting.id) in how_to_use.guide_lines():
                         self._help_button(head, how_to_use.patch_key(setting.id), setting.label).pack(
                             side="left", padx=(6, 0))
                     if setting.id in sliders.BY_ID:
-                        ttk.Button(head, text=PATCH_SETTINGS_BUTTON,
+                        ttk.Button(head, text=T(PATCH_SETTINGS_BUTTON),
                                    command=lambda setting_id=setting.id: self.open_slider_settings(setting_id)).pack(
                             side="left", padx=(6, 0))
                     elif setting.id == "ContentFilters":
-                        ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_content_filter_settings).pack(
+                        ttk.Button(head, text=T(PATCH_SETTINGS_BUTTON), command=self.open_content_filter_settings).pack(
                             side="left", padx=(6, 0))
                     elif setting.id == "CustomEvents":
-                        ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_custom_events_window).pack(
+                        ttk.Button(head, text=T(PATCH_SETTINGS_BUTTON), command=self.open_custom_events_window).pack(
                             side="left", padx=(6, 0))
                     elif setting.id == SHARP_PICTURE_ID:
                         ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_sharp_picture_settings).pack(
                             side="left", padx=(6, 0))
                     elif setting.id == MORE_EVENTS_ID:
-                        ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_more_events_settings).pack(
+                        ttk.Button(head, text=T(PATCH_SETTINGS_BUTTON), command=self.open_more_events_settings).pack(
                             side="left", padx=(6, 0))
                     elif setting.id == SKIN_TONES_ID:
                         # Its Preferred skin tone is in its own Settings... window; the drop-down shows the modded
                         # folder's own tone from the start.
                         self._load_skin_tone_preference(force=True)
-                        ttk.Button(head, text=PATCH_SETTINGS_BUTTON, command=self.open_skin_tone_settings).pack(
+                        ttk.Button(head, text=T(PATCH_SETTINGS_BUTTON), command=self.open_skin_tone_settings).pack(
                             side="left", padx=(6, 0))
                     for button in head.winfo_children():
                         if isinstance(button, ttk.Button):
                             button.configure(style=PATCH_ROW_BUTTON_STYLE)
                     details = setting_description_text(
                         setting, settings, self.setting_prerequisites.get(setting.id, frozenset()))
-                    self._markup_label(item, details).grid(row=1, column=0, sticky="ew", padx=(22, 0))
+                    # the IMPORTANT line, when the row has one, is the description's first bold part: drawn in red
+                    self._markup_label(item, details, important=bool(settings_important_line(setting.id))).grid(
+                        row=1, column=0, sticky="ew", padx=(22, 0))
                     self._add_settings_row(item, kind="setting", setting_id=setting.id, category=_key)
                     row += 1
             for setting_id, var in self.setting_vars.items():
                 var.trace_add("write", lambda *_args, setting_id=setting_id: self._on_setting_toggled(setting_id))
             self._normalize_setting_selection()
         self._filter_patch_settings()              # a reload keeps the search box's text and shows only its matches
-        self.status_var.set(f"Loaded {len(settings)} setting(s) from {manifest_path.name}.")
+        self.status_var.set(T("gui.manifest_loaded", "Loaded {count} setting(s) from {file}.", count=len(settings),
+                              file=manifest_path.name))
         self._append_log(f"Loaded manifest settings: {manifest_path}\n")
         self._auto_populate_output_dir()
         return True
@@ -1698,28 +1808,29 @@ class VF1PatcherGUI:
             existing.focus_set()
             return existing
         self._load_skin_tone_preference()
-        title = self.settings[SKIN_TONES_ID].label if SKIN_TONES_ID in self.settings else "Skin Tones"
-        dialog, frame = self._scrolling_dialog(f"{title} - {PATCH_SETTINGS_BUTTON.rstrip('.')}")
+        title = (setting_label(self.settings[SKIN_TONES_ID]) if SKIN_TONES_ID in self.settings
+                 else T("gui.skin_tones", "Skin Tones"))
+        dialog, frame = self._scrolling_dialog(T("gui.settings_window_title", "{patch} - Settings", patch=title))
         self._skin_tone_window = dialog
         ttk.Label(frame, text=title, font=("Segoe UI", 10, "bold"), wraplength=560, justify="left").pack(anchor="w")
-        ttk.Label(frame, text=SKIN_TONE_SETTINGS_INTRO, wraplength=560, justify="left").pack(anchor="w", pady=(4, 8))
+        ttk.Label(frame, text=T(SKIN_TONE_SETTINGS_INTRO), wraplength=560, justify="left").pack(anchor="w", pady=(4, 8))
         line = ttk.Frame(frame)
         line.pack(fill="x", anchor="w")
-        ttk.Label(line, text="Preferred skin tone:").pack(side="left")
-        box = ttk.Combobox(line, textvariable=self.skin_tone_preference_var, values=SKIN_TONE_PREFERENCES,
+        ttk.Label(line, text=T("gui.preferred_skin_tone", "Preferred skin tone:")).pack(side="left")
+        box = ttk.Combobox(line, textvariable=self.skin_tone_preference_var, values=self._skin_tone_choices(),
                            state="readonly", width=18)
         box.pack(side="left", padx=(8, 0))
         self._help_button(line, "skin_tone_preference").pack(side="left", padx=(4, 0))
-        ttk.Label(frame, text=SKIN_TONE_RANDOM_INTRO, wraplength=560, justify="left").pack(anchor="w", pady=(10, 4))
-        tick = ttk.Checkbutton(frame, text=SKIN_TONE_RANDOM_LABEL, variable=self.skin_tone_random_on_var)
+        ttk.Label(frame, text=T(SKIN_TONE_RANDOM_INTRO), wraplength=560, justify="left").pack(anchor="w", pady=(10, 4))
+        tick = ttk.Checkbutton(frame, text=T(SKIN_TONE_RANDOM_LABEL), variable=self.skin_tone_random_on_var)
         tick.pack(anchor="w")
         chance = ttk.Frame(frame)
         chance.pack(fill="x", anchor="w", pady=(4, 0))
-        ttk.Label(chance, text=SKIN_TONE_RANDOM_CHANCE_LABEL).pack(side="left")
+        ttk.Label(chance, text=T(SKIN_TONE_RANDOM_CHANCE_LABEL)).pack(side="left")
         shown = ttk.Label(chance, width=5)
 
         def show_chance(*_args) -> None:
-            shown.configure(text=f"{self.skin_tone_random_var.get()}%")
+            shown.configure(text=T("gui.percent", "{value}%", value=self.skin_tone_random_var.get()))
 
         slider = tk.Scale(chance, from_=1, to=100, orient="horizontal", showvalue=False, length=260,
                           variable=self.skin_tone_random_var, command=lambda _value: show_chance())
@@ -1733,7 +1844,7 @@ class VF1PatcherGUI:
         trace = self.skin_tone_random_on_var.trace_add("write", follow_tick)
         follow_tick()
         # Twins and triplets: three sliders, 0..100 in steps of 5, each with its live share of the three
-        ttk.Label(frame, text=SKIN_TONE_TWINS_INTRO, wraplength=560, justify="left").pack(anchor="w", pady=(10, 4))
+        ttk.Label(frame, text=T(SKIN_TONE_TWINS_INTRO), wraplength=560, justify="left").pack(anchor="w", pady=(10, 4))
         twins_grid = ttk.Frame(frame)
         twins_grid.pack(fill="x", anchor="w")
         twins_shown: list[ttk.Label] = []
@@ -1745,11 +1856,11 @@ class VF1PatcherGUI:
             total = sum(weights)
             for k, label in enumerate(twins_shown):
                 share = (weights[k] * 100 + total // 2) // total if total else (100 if k == 0 else 0)
-                label.configure(text=f"{weights[k]} ({share}%)")
-            zero_note.configure(text="" if total else SKIN_TONE_TWINS_ZERO_NOTE)
+                label.configure(text=T("gui.skin_twins_share", "{weight} ({share}%)", weight=weights[k], share=share))
+            zero_note.configure(text="" if total else T(SKIN_TONE_TWINS_ZERO_NOTE))
 
         for k, text in enumerate(SKIN_TONE_TWINS_LABELS):
-            ttk.Label(twins_grid, text=text + ":").grid(row=k, column=0, sticky="w")
+            ttk.Label(twins_grid, text=T("gui.label_colon", "{label}:", label=T(text))).grid(row=k, column=0, sticky="w")
             slider_k = tk.Scale(twins_grid, from_=0, to=100, resolution=SKIN_TONE_TWINS_STEP, orient="horizontal",
                                 showvalue=False, length=220, variable=self.skin_tone_twins_vars[k],
                                 command=lambda _value: show_twins())
@@ -1761,7 +1872,7 @@ class VF1PatcherGUI:
         zero_note.pack(anchor="w")
         twins_traces = [var.trace_add("write", show_twins) for var in self.skin_tone_twins_vars]
         show_twins()
-        ttk.Label(frame, text=SKIN_TONE_SETTINGS_NOTE, wraplength=560, justify="left",
+        ttk.Label(frame, text=T(SKIN_TONE_SETTINGS_NOTE), wraplength=560, justify="left",
                   foreground="#555555").pack(anchor="w", pady=(8, 0))
 
         def close() -> None:
@@ -1776,7 +1887,7 @@ class VF1PatcherGUI:
 
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
-        ttk.Button(buttons, text="Close", command=close).pack(side="right")
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=close).pack(side="right")
         dialog.protocol("WM_DELETE_WINDOW", close)
         dialog.bind("<Escape>", lambda _event: close())
         dialog.close = close
@@ -1805,7 +1916,7 @@ class VF1PatcherGUI:
             data = None
         current = patcher.skin_tone_preference(data)
         chance = patcher.skin_tone_random(data)
-        self.skin_tone_preference_var.set(SKIN_TONE_PREFERENCES[SKIN_TONE_PREFERENCE_VALUES.index(current)])
+        self.skin_tone_preference_var.set(self._skin_tone_choices()[SKIN_TONE_PREFERENCE_VALUES.index(current)])
         self.skin_tone_random_on_var.set(chance > 0)
         self.skin_tone_random_var.set(chance or SKIN_TONE_RANDOM_START)
         for var, value in zip(self.skin_tone_twins_vars, patcher.skin_tone_twins(data)):
@@ -1824,10 +1935,16 @@ class VF1PatcherGUI:
             out.append(value - value % SKIN_TONE_TWINS_STEP)
         return tuple(out)  # type: ignore[return-value]
 
+    @staticmethod
+    def _skin_tone_choices() -> list[str]:
+        """The Preferred skin tone drop-down's words, in SKIN_TONE_PREFERENCES' order (as the window shows them)."""
+        return [T(choice) for choice in SKIN_TONE_PREFERENCES]
+
     def skin_tone_preference(self) -> int:
         """0 for No preference, else the tone: 1..10, or 15 for Default/Base Game."""
         value = self.skin_tone_preference_var.get()
-        return SKIN_TONE_PREFERENCE_VALUES[SKIN_TONE_PREFERENCES.index(value)] if value in SKIN_TONE_PREFERENCES else 0
+        choices = self._skin_tone_choices()
+        return SKIN_TONE_PREFERENCE_VALUES[choices.index(value)] if value in choices else 0
 
     def skin_tone_random(self) -> int:
         """Random inheritance: 0 when the tick is off, else the slider's chance, 1..100."""
@@ -1842,7 +1959,7 @@ class VF1PatcherGUI:
                                 twins: tuple[int, int, int] = patcher.SKIN_TONE_TWINS_DEFAULT) -> None:
         """A preset's Skin Tones settings: the Preferred skin tone, Random inheritance (0 off) and Twins and triplets'
         three weights."""
-        self.skin_tone_preference_var.set(SKIN_TONE_PREFERENCES[SKIN_TONE_PREFERENCE_VALUES.index(preference)])
+        self.skin_tone_preference_var.set(self._skin_tone_choices()[SKIN_TONE_PREFERENCE_VALUES.index(preference)])
         self.skin_tone_random_on_var.set(random_percent > 0)
         self.skin_tone_random_var.set(random_percent or SKIN_TONE_RANDOM_START)
         for var, value in zip(self.skin_tone_twins_vars, twins):
@@ -1886,7 +2003,9 @@ class VF1PatcherGUI:
         self.settings_rows.set_width(event.width)
         self.root.after_idle(self._resize_all_markup_labels)
 
-    def _markup_label(self, parent: tk.Widget, text: str) -> tk.Text:
+    def _markup_label(self, parent: tk.Widget, text: str, important: bool = False) -> tk.Text:
+        """``text`` with its **bold** parts; with ``important``, its first bold part (a Settings... row's IMPORTANT
+        line, settings_important_line) is drawn in red."""
         widget = tk.Text(parent, height=1, wrap="word", borderwidth=0, highlightthickness=0, padx=0, pady=0,
                          background=self.root.cget("background"), foreground="#555555")
         normal_font = tkfont.nametofont("TkDefaultFont").copy()
@@ -1895,8 +2014,10 @@ class VF1PatcherGUI:
         widget.tag_configure("normal", font=normal_font, foreground="#555555")
         widget.tag_configure("bold", font=bold_font, foreground="#555555")
         widget.tag_configure("important", font=bold_font, foreground=SETTINGS_IMPORTANT_COLOR)
+        first_bold = True
         for segment, bold in markup_segments(text):
-            tag = ("important" if segment.startswith(SETTINGS_IMPORTANT_PREFIX) else "bold") if bold else "normal"
+            tag = ("important" if important and first_bold else "bold") if bold else "normal"
+            first_bold = first_bold and not bold
             widget.insert("end", segment, tag)
         widget._vf1_description_text = text  # type: ignore[attr-defined]
         widget._vf1_normal_font = normal_font  # type: ignore[attr-defined]
@@ -2037,10 +2158,10 @@ class VF1PatcherGUI:
         """"Difficulty:" with Easy, Normal and Hard buttons and their "?" (the Virtual Villagers games' three levels,
         as the Virtual Families 2 patcher has them)."""
         line = ttk.Frame(parent)
-        ttk.Label(line, text="Difficulty:").pack(side="left")
+        ttk.Label(line, text=T("gui.difficulty", "Difficulty:")).pack(side="left")
         for name in sliders.PRESET_NAMES:
             # Not a busy control: Load Manifest Settings rebuilds this line (as the rows' Settings... buttons).
-            ttk.Button(line, text=name, command=lambda name=name: self.select_difficulty_preset(name)).pack(
+            ttk.Button(line, text=T(name), command=lambda name=name: self.select_difficulty_preset(name)).pack(
                 side="left", padx=(6, 0))
         self._help_button(line, "difficulty_presets").pack(side="left", padx=(4, 0))
         return line
@@ -2073,20 +2194,21 @@ class VF1PatcherGUI:
             return existing
         if not self.setting_vars and not self._ensure_manifest_settings_loaded():
             return None
-        dialog, frame = self._scrolling_dialog("Patch Selection Settings")
+        dialog, frame = self._scrolling_dialog(T("gui.patch_selection_title", "Patch Selection Settings"))
         self._patch_selection_dialog = dialog
-        ttk.Label(frame, text="Tick or untick several patches at once", font=("Segoe UI", 10, "bold")).pack(
-            anchor="w")
+        ttk.Label(frame, text=T("gui.patch_selection_heading", "Tick or untick several patches at once"),
+                  font=("Segoe UI", 10, "bold")).pack(anchor="w")
         ttk.Label(
             frame,
-            text=("Choose patches below, then press Tick These or Untick These. A patch that needs another one "
-                  "turns it on too, just as when you tick it yourself, and unticking a patch also unticks the "
-                  "patches that need it."),
+            text=T("gui.patch_selection_intro",
+                   "Choose patches below, then press Tick These or Untick These. A patch that needs another one "
+                   "turns it on too, just as when you tick it yourself, and unticking a patch also unticks the "
+                   "patches that need it."),
             wraplength=560, justify="left",
         ).pack(anchor="w", pady=(4, 10))
         search = ttk.Frame(frame)
         search.pack(fill="x", pady=(0, 8))
-        ttk.Label(search, text="Search:").pack(side="left")
+        ttk.Label(search, text=T("gui.search", "Search:")).pack(side="left")
         search_var = tk.StringVar()
         ttk.Entry(search, textvariable=search_var, width=40).pack(side="left", padx=(6, 0))
         rows = ttk.Frame(frame)
@@ -2094,9 +2216,9 @@ class VF1PatcherGUI:
         choices: list[tuple[str, str, tk.BooleanVar, ttk.Checkbutton]] = []
         for setting in self.settings.values():
             var = tk.BooleanVar(value=False)
-            box = ttk.Checkbutton(rows, text=setting.label, variable=var)
+            box = ttk.Checkbutton(rows, text=setting_label(setting), variable=var)
             box.pack(anchor="w", padx=(6, 0))
-            choices.append((setting.id, setting.label, var, box))
+            choices.append((setting.id, setting_label(setting), var, box))
         self._patch_selection_choices = choices
 
         def filter_rows(*_args) -> None:
@@ -2115,29 +2237,35 @@ class VF1PatcherGUI:
         def apply(tick: bool) -> None:
             chosen = [sid for sid, _label, var, _box in choices if var.get()]
             if not chosen:
-                messagebox.showinfo("Patch Selection Settings", "Tick at least one patch in the list first.",
+                messagebox.showinfo(T("gui.patch_selection_title", "Patch Selection Settings"),
+                                    T("gui.tick_one_patch", "Tick at least one patch in the list first."),
                                     parent=dialog)
                 return
             if tick:
                 for sid in chosen:
                     clash = [o for o in self.settings[sid].excludes if o in chosen]
                     if clash:
-                        self.last_selection_problem = (
-                            f"{self.settings[sid].label} and {self.settings[clash[0]].label} cannot both be on. "
-                            "Choose one of them.")
+                        self.last_selection_problem = T(
+                            "gui.cannot_both_be_on", "{first} and {second} cannot both be on. Choose one of them.",
+                            first=setting_label(self.settings[sid]), second=setting_label(self.settings[clash[0]]))
                         if not getattr(self, "quiet_selection", False):
-                            messagebox.showerror("Patch Selection Settings", self.last_selection_problem,
-                                                 parent=dialog)
+                            messagebox.showerror(T("gui.patch_selection_title", "Patch Selection Settings"),
+                                                 self.last_selection_problem, parent=dialog)
                         return
             self.set_named_settings(chosen, tick)
-            labels = [self.settings[sid].label for sid in chosen]
+            labels = ", ".join(setting_label(self.settings[sid]) for sid in chosen)
             count = sum(1 for sid in chosen if self.setting_vars[sid].get() == tick)
-            self.status_var.set(f"{'Ticked' if tick else 'Unticked'} {count} patch"
-                                f"{'' if count == 1 else 'es'}: {', '.join(labels)}.")
+            if tick:
+                self.status_var.set(T("gui.ticked_patches", "Ticked {count} {count: one=patch | other=patches}: "
+                                      "{names}.", count=count, names=labels))
+            else:
+                self.status_var.set(T("gui.unticked_patches", "Unticked {count} {count: one=patch | other=patches}: "
+                                      "{names}.", count=count, names=labels))
         self._patch_selection_apply = apply
-        ttk.Button(buttons, text="Tick These", command=lambda: apply(True)).pack(side="left")
-        ttk.Button(buttons, text="Untick These", command=lambda: apply(False)).pack(side="left", padx=(8, 0))
-        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="right")
+        ttk.Button(buttons, text=T("gui.tick_these", "Tick These"), command=lambda: apply(True)).pack(side="left")
+        ttk.Button(buttons, text=T("gui.untick_these", "Untick These"), command=lambda: apply(False)).pack(
+            side="left", padx=(8, 0))
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="right")
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         return dialog
 
@@ -2255,10 +2383,11 @@ class VF1PatcherGUI:
         args.progress_callback = lambda message: self.root.after(0, lambda text=message: self._append_log(text + "\n"))
 
         if not dry_run and not messagebox.askyesno(
-            f"Enable/Disable {APP_DISPLAY_NAME}",
-            "This will validate the selected folder, then enable checked patches and disable unchecked patches. "
-            "With a vanilla folder it refreshes the separate modded output folder first; with only a modded output "
-            "folder it reconfigures that existing modded folder. Continue?",
+            T("gui.enable_disable_title", "Enable/Disable {app}", app=T(APP_DISPLAY_NAME)),
+            T("gui.enable_disable_question",
+              "This will validate the selected folder, then enable checked patches and disable unchecked patches. "
+              "With a vanilla folder it refreshes the separate modded output folder first; with only a modded output "
+              "folder it reconfigures that existing modded folder. Continue?"),
         ):
             return
         label = "Dry run" if dry_run else "Enable/Disable patches"
@@ -2275,8 +2404,9 @@ class VF1PatcherGUI:
             self._set_error(str(exc))
             return
         if not messagebox.askyesno(
-            APP_DISPLAY_NAME,
-            f"Restore the selected backup into the folder it was taken from{restore_destination_text(args.backup_dir)}?",
+            T(APP_DISPLAY_NAME),
+            T("gui.restore_question", "Restore the selected backup into the folder it was taken from{destination}?",
+              destination=restore_destination_text(args.backup_dir)),
         ):
             return
         self._run_worker("Restore backup", lambda: patcher.restore_backup(args))
@@ -2319,9 +2449,21 @@ class VF1PatcherGUI:
         except OSError as exc:
             self._append_log(f"Could not save local patcher paths: {exc}\n")
 
+    # The patching runs' names (_run_worker's label, also the key of _WORK_WAIT_DETAIL and the Run Log's English),
+    # as the status line and the wait popup show them.
+    _RUN_LABELS = {
+        "Dry run": W("gui.run.dry_run", "Dry run"),
+        "Enable/Disable patches": W("gui.run.enable_disable", "Enable/Disable patches"),
+        "Restore backup": W("gui.run.restore_backup", "Restore backup"),
+    }
+
+    def _run_label(self, label: str) -> str:
+        """A patching run's name as the window shows it."""
+        return T(self._RUN_LABELS[label]) if label in self._RUN_LABELS else label
+
     def _run_worker(self, label: str, func: object, *, args: object | None = None, dry_run: bool = False) -> None:
         self._set_busy(True)
-        self.status_var.set(f"{label} running - please wait...")
+        self.status_var.set(T("gui.run_running", "{label} running - please wait...", label=self._run_label(label)))
         self._open_work_wait(label)
         self._append_log(f"\n== {label} ==\n")
         self._append_log("Please wait…\n\nChecking your game files and preparing the patches.\n")
@@ -2352,10 +2494,11 @@ class VF1PatcherGUI:
         except RuntimeError as exc:
             self._close_work_wait()
             self._set_busy(False)
-            self.status_var.set(f"{label} could not start")
+            self.status_var.set(T("gui.run_not_started", "{label} could not start", label=self._run_label(label)))
             self._append_log(f"ERROR: could not start the {label} thread: {exc}\n")
-            messagebox.showerror("Could not start",
-                                 f"{label} could not be started because a worker thread could not be created:\n\n{exc}")
+            messagebox.showerror(T("gui.could_not_start", "Could not start"),
+                                 T("gui.run_no_thread", "{label} could not be started because a worker thread could "
+                                   "not be created:\n\n{error}", label=self._run_label(label), error=exc))
 
     def _finish_worker(self, label: str, success: bool, message: str, stdout: str, stderr: str,
                        summary: dict[str, object] | None = None, dry_run: bool = False) -> None:
@@ -2370,29 +2513,32 @@ class VF1PatcherGUI:
         self._close_work_wait()
         self._set_busy(False)
         if success:
-            self.status_var.set(f"{label} complete.")
+            self.status_var.set(T("gui.run_complete", "{label} complete.", label=self._run_label(label)))
             self._save_current_paths()
             if summary and not dry_run:
                 self._show_apply_success(summary)
         else:
-            self.status_var.set(f"{label} failed.")
+            self.status_var.set(T("gui.run_failed", "{label} failed.", label=self._run_label(label)))
             if message:
-                messagebox.showerror(APP_DISPLAY_NAME, message.removeprefix("ERROR: ").strip())
+                messagebox.showerror(T(APP_DISPLAY_NAME), message.removeprefix("ERROR: ").strip())
 
     # What the popup says the run is DOING, keyed on the label _run_worker got.
     _WORK_WAIT_DETAIL = {
-        "Dry run": "Checking your game files. Nothing is written in a dry run.",
-        "Restore backup": "Restoring the selected backup into the folder it was taken from.",
+        "Dry run": W("gui.wait_detail.dry_run", "Checking your game files. Nothing is written in a dry run."),
+        "Restore backup": W("gui.wait_detail.restore_backup",
+                            "Restoring the selected backup into the folder it was taken from."),
     }
 
     def _work_wait_detail(self, label: str) -> str:
-        return self._WORK_WAIT_DETAIL.get(label, "Checking your game files and writing the patched game.")
+        return T(self._WORK_WAIT_DETAIL.get(label) or W("gui.wait_detail.patching",
+                                                         "Checking your game files and writing the patched game."))
 
     def _work_wait_message(self, label: str) -> str:
-        """A patching run's label gets its detail; a tool passes its whole message (the Virtual Villagers
-        patcher's wording: "Backing up saves…" and so on)."""
+        """A patching run's label gets its detail; a tool passes its whole message, already in the window's words
+        (the Virtual Villagers patcher's wording: "Backing up saves…" and so on)."""
         if label in self._WORK_WAIT_DETAIL or label == "Enable/Disable patches":
-            return f"{label} in progress.\n\n{self._work_wait_detail(label)}\nThis can take a minute."
+            return T("gui.wait_in_progress", "{label} in progress.\n\n{detail}\nThis can take a minute.",
+                     label=self._run_label(label), detail=self._work_wait_detail(label))
         return label
 
     def _open_work_wait(self, label: str) -> None:
@@ -2400,7 +2546,7 @@ class VF1PatcherGUI:
         self._work_wait = None
         self._work_wait_previous_close = None
         try:
-            wait = WaitWindow(self.root, "Please wait", self._work_wait_message(label))
+            wait = WaitWindow(self.root, T("gui.please_wait", "Please wait"), self._work_wait_message(label))
         except tk.TclError:
             for child in self.root.winfo_children():
                 if isinstance(child, WaitWindow):
@@ -2433,9 +2579,16 @@ class VF1PatcherGUI:
             idle = "readonly" if isinstance(control, ttk.Combobox) else "normal"
             control.configure(state="disabled" if busy else idle)
 
-    def _set_error(self, message: str) -> None:
+    def _set_error(self, message: str, log: str | None = None) -> None:
+        """``message`` on the status line; the Run Log gets ``log`` (its English, the log's words) or else
+        ``message``."""
         self.status_var.set(message.splitlines()[0] if message else message)
-        self._append_log(f"ERROR: {message}\n")
+        self._append_log(f"ERROR: {message if log is None else log}\n")
+
+    def _show_error(self, words) -> None:
+        """words(tr) is the error: on the status line in the chosen translation (tr=T), in the Run Log in English
+        (tr=E)."""
+        self._set_error(words(T), words(E))
 
     def _append_log(self, text: str) -> None:
         self.log_text.configure(state="normal")
@@ -2451,7 +2604,9 @@ class VF1PatcherGUI:
             for row in settings.get("available", []):
                 if not isinstance(row, dict):
                     continue
-                label = str(row.get("label") or row.get("id"))
+                setting = self.settings.get(row.get("id")) if isinstance(row.get("id"), str) else None
+                label = setting_label(setting) if setting is not None and row.get("label") == setting.label \
+                    else str(row.get("label") or row.get("id"))
                 if row.get("enabled"):
                     enabled_labels.append(label)
                 else:
@@ -2461,9 +2616,10 @@ class VF1PatcherGUI:
 
         def compact(values: list[str], limit: int = 18) -> str:
             if not values:
-                return "(none)"
+                return T("gui.none", "(none)")
             shown = values[:limit]
-            suffix = "" if len(values) <= limit else f"\n...and {len(values) - limit} more."
+            suffix = "" if len(values) <= limit else "\n" + T("gui.and_more", "...and {count} more.",
+                                                              count=len(values) - limit)
             return "\n".join(f"- {value}" for value in shown) + suffix
 
         vanilla_dir = str(summary.get("game_dir", ""))
@@ -2471,7 +2627,7 @@ class VF1PatcherGUI:
         save_dir = str(summary.get("modded_save_dir", ""))
         log_path = str(summary.get("log_path", ""))
         win = tk.Toplevel(self.root)
-        win.title(f"{APP_DISPLAY_NAME} complete")
+        win.title(T("gui.complete_title", "{app} complete", app=T(APP_DISPLAY_NAME)))
         win.geometry("780x620")
         win.minsize(620, 430)
         win.transient(self.root)
@@ -2483,20 +2639,24 @@ class VF1PatcherGUI:
         body.columnconfigure(0, weight=1)
         body.rowconfigure(7, weight=1)
 
-        ttk.Label(body, text="Enable/Disable complete!", style="Title.TLabel").grid(row=0, column=0, sticky="w")
-        ttk.Label(body, text="Patches enabled successfully:", style="Section.TLabelframe.Label").grid(row=1, column=0, sticky="w", pady=(10, 0))
+        ttk.Label(body, text=T("gui.complete_heading", "Enable/Disable complete!"), style="Title.TLabel").grid(
+            row=0, column=0, sticky="w")
+        ttk.Label(body, text=T("gui.complete_enabled", "Patches enabled successfully:"),
+                  style="Section.TLabelframe.Label").grid(row=1, column=0, sticky="w", pady=(10, 0))
         ttk.Label(body, text=compact(enabled_labels, limit=10), wraplength=720, justify="left").grid(row=2, column=0, sticky="ew")
-        ttk.Label(body, text="Patches disabled/restored to vanilla:", style="Section.TLabelframe.Label").grid(row=3, column=0, sticky="w", pady=(10, 0))
+        ttk.Label(body, text=T("gui.complete_disabled", "Patches disabled/restored to vanilla:"),
+                  style="Section.TLabelframe.Label").grid(row=3, column=0, sticky="w", pady=(10, 0))
         ttk.Label(body, text=compact(disabled_labels, limit=10), wraplength=720, justify="left").grid(row=4, column=0, sticky="ew")
 
         paths = ttk.Frame(body)
         paths.grid(row=5, column=0, sticky="ew", pady=(12, 0))
         paths.columnconfigure(1, weight=1)
-        self._path_link_row(paths, 0, "Vanilla Game Folder Path", vanilla_dir)
-        self._path_link_row(paths, 1, "Modified Game Folder Path", output_dir)
-        self._path_link_row(paths, 2, "Modified Game Saves Folder Path", save_dir)
+        self._path_link_row(paths, 0, T("gui.vanilla_path", "Vanilla Game Folder Path"), vanilla_dir)
+        self._path_link_row(paths, 1, T("gui.modified_path", "Modified Game Folder Path"), output_dir)
+        self._path_link_row(paths, 2, T("gui.modified_saves_path", "Modified Game Saves Folder Path"), save_dir)
 
-        ttk.Label(body, text="Modified file log:", style="Section.TLabelframe.Label").grid(row=6, column=0, sticky="w", pady=(12, 0))
+        ttk.Label(body, text=T("gui.modified_file_log", "Modified file log:"), style="Section.TLabelframe.Label").grid(
+            row=6, column=0, sticky="w", pady=(12, 0))
         log_frame = ttk.Frame(body)
         log_frame.grid(row=7, column=0, sticky="nsew")
         log_frame.columnconfigure(0, weight=1)
@@ -2510,22 +2670,25 @@ class VF1PatcherGUI:
         file_scroll_x.grid(row=1, column=0, sticky="ew")
         file_lines = success_file_lines(summary)
         if log_path:
-            file_lines = [f"Patch log: {log_path}", ""] + file_lines
+            file_lines = [T("gui.patch_log_line", "Patch log: {path}", path=log_path), ""] + file_lines
         file_text.insert("end", "\n".join(file_lines))
         file_text.configure(state="disabled")
 
-        footer_text = (
-            f"To play existing Virtual Families saves, copy the contents of your original "
-            f"Documents/LDW/{patcher.VANILLA_SAVE_FOLDER} save folder into the modded save folder above. "
+        footer_text = T(
+            "gui.complete_footer",
+            "To play existing Virtual Families saves, copy the contents of your original "
+            "Documents/LDW/{save_folder} save folder into the modded save folder above. "
             "Existing game saves are unaltered in the original game folder.\n\n"
-            "Have fun! -Lorsieab2 :)"
-        )
+            "Have fun! -Lorsieab2 :)", save_folder=patcher.VANILLA_SAVE_FOLDER)
         ttk.Label(body, text=footer_text, wraplength=720, justify="left").grid(row=8, column=0, sticky="ew", pady=(12, 0))
-        ttk.Button(body, text="Close", command=win.destroy).grid(row=9, column=0, sticky="e", pady=(12, 0))
+        ttk.Button(body, text=T("gui.close", "Close"), command=win.destroy).grid(row=9, column=0, sticky="e",
+                                                                                pady=(12, 0))
 
     def _path_link_row(self, parent: tk.Widget, row: int, label: str, path: str) -> None:
-        ttk.Label(parent, text=f"{label}:").grid(row=row, column=0, sticky="w", padx=(0, 8), pady=2)
-        link = tk.Label(parent, text=path or "(not available)", fg="#0057c2", font=("", 9, "bold"),
+        ttk.Label(parent, text=T("gui.label_colon", "{label}:", label=label)).grid(row=row, column=0, sticky="w",
+                                                                                 padx=(0, 8), pady=2)
+        link = tk.Label(parent, text=path or T("gui.not_available", "(not available)"), fg="#0057c2",
+                        font=("", 9, "bold"),
                         cursor="hand2" if path else "arrow", anchor="w")
         link.grid(row=row, column=1, sticky="ew", pady=2)
         if path:
@@ -2535,7 +2698,8 @@ class VF1PatcherGUI:
         try:
             subprocess.Popen(["explorer", path])
         except Exception as exc:
-            messagebox.showerror(APP_DISPLAY_NAME, f"Could not open path:\n{path}\n\n{exc}")
+            messagebox.showerror(T(APP_DISPLAY_NAME), T("gui.open_path_failed", "Could not open path:\n{path}\n\n{error}",
+                                                        path=path, error=exc))
 
     # ------------------------------------------------------------------ help ("?") guides
 
@@ -2556,20 +2720,26 @@ class VF1PatcherGUI:
             existing.lift()
             existing.focus_set()
             return existing
-        dialog, frame = self._scrolling_dialog(f"Content Filters - {PATCH_SETTINGS_BUTTON.rstrip('.')}")
+        content_filters = T("gui.content_filters", "Content Filters")
+        dialog, frame = self._scrolling_dialog(T("gui.settings_window_title", "{patch} - Settings",
+                                                 patch=content_filters))
         self._content_filter_window = dialog
-        ttk.Label(frame, text="Content Filters", font=("Segoe UI", 10, "bold")).pack(anchor="w")
-        ttk.Label(frame, text=CONTENT_FILTERS_INTRO, wraplength=560, justify="left").pack(anchor="w", pady=(4, 8))
-        titles = custom_events.STOCK_EVENT_TITLES
+        ttk.Label(frame, text=content_filters, font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(frame, text=T(CONTENT_FILTERS_INTRO), wraplength=560, justify="left").pack(anchor="w", pady=(4, 8))
+        titles = custom_events.STOCK_EVENT_TITLES          # the game's own titles, as the game shows them
         for fid, label in custom_events.FILTERS.items():
-            stock = [titles.get(i, f"event {i}") for i, tags in sorted(custom_events.STOCK_EVENT_FILTERS.items())
-                     if fid in tags]
-            text = f"{fid}  {label}" + (f"  (keeps out: {', '.join(stock)})" if stock else "")
+            stock = [titles[i] if i in titles else T("gui.stock_event_n", "event {number}", number=i)
+                     for i, tags in sorted(custom_events.STOCK_EVENT_FILTERS.items()) if fid in tags]
+            if stock:
+                text = T("gui.content_filter_keeps_out", "{id}  {name}  (keeps out: {events})", id=fid,
+                         name=T(label), events=", ".join(stock))
+            else:
+                text = f"{fid}  {T(label)}"
             ttk.Checkbutton(frame, text=text, variable=self.content_filter_vars[fid],
                             command=self._save_content_filters).pack(anchor="w")
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
-        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="right")
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="right")
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         dialog.close = dialog.destroy
         self._hold(dialog)
@@ -2733,15 +2903,18 @@ class VF1PatcherGUI:
             existing.lift()
             existing.focus_set()
             return existing
-        title = self.settings[MORE_EVENTS_ID].label if MORE_EVENTS_ID in self.settings else "More Events"
-        dialog, frame = self._scrolling_dialog(f"{title} - {PATCH_SETTINGS_BUTTON.rstrip('.')}")
+        title = (setting_label(self.settings[MORE_EVENTS_ID]) if MORE_EVENTS_ID in self.settings
+                 else T("gui.more_events", "More Events"))
+        dialog, frame = self._scrolling_dialog(T("gui.settings_window_title", "{patch} - Settings", patch=title))
         self._more_events_window = dialog
         ttk.Label(frame, text=title, font=("Segoe UI", 10, "bold"), wraplength=560, justify="left").pack(anchor="w")
-        ttk.Label(frame, text=MORE_EVENTS_SETTINGS_INTRO, wraplength=560, justify="left").pack(anchor="w", pady=(4, 8))
+        ttk.Label(frame, text=T(MORE_EVENTS_SETTINGS_INTRO), wraplength=560, justify="left").pack(anchor="w",
+                                                                                                pady=(4, 8))
         line = ttk.Frame(frame)
         line.pack(fill="x", anchor="w")
-        ttk.Label(line, text=MORE_EVENTS_REPLACE_LABEL + ":").pack(side="left", padx=(0, 4))
-        ttk.Label(line, text="0%").pack(side="left")
+        ttk.Label(line, text=T("gui.label_colon", "{label}:", label=T(MORE_EVENTS_REPLACE_LABEL))).pack(
+            side="left", padx=(0, 4))
+        ttk.Label(line, text=T("gui.percent", "{value}%", value=0)).pack(side="left")
         position = tk.IntVar(master=line, value=self.more_events_replace_percent())
 
         def moved(_value) -> None:
@@ -2752,14 +2925,14 @@ class VF1PatcherGUI:
         scale = tk.Scale(line, variable=position, orient="horizontal", from_=0, to=more_events.REPLACE_PERCENT_MAX,
                          resolution=more_events.REPLACE_PERCENT_STEP, length=200, showvalue=False, command=moved)
         scale.pack(side="left")
-        ttk.Label(line, text=f"{more_events.REPLACE_PERCENT_MAX}%").pack(side="left")
+        ttk.Label(line, text=T("gui.percent", "{value}%", value=more_events.REPLACE_PERCENT_MAX)).pack(side="left")
         text = tk.StringVar(master=line)
         box = ttk.Entry(line, textvariable=text, width=5, justify="right")
         box.pack(side="left", padx=(6, 0))
 
         def show(*_args) -> None:
             value = self.more_events_replace_percent()
-            text.set(f"{value}%")
+            text.set(f"{value}%")           # the box's own number, read back by commit (never translated)
             if position.get() != value:
                 position.set(value)
 
@@ -2782,7 +2955,9 @@ class VF1PatcherGUI:
         box.bind("<KP_Enter>", commit)
         box.bind("<FocusOut>", commit)
         self._help_button(line, "more_events_replace_percent").pack(side="left", padx=(4, 0))
-        ttk.Label(frame, text=MORE_EVENTS_SETTINGS_NOTE, wraplength=560, justify="left",
+        ttk.Label(frame, text=T(MORE_EVENTS_SETTINGS_NOTE, default=more_events.REPLACE_PERCENT_DEFAULT,
+                                owners_default=more_events.REPLACE_PERCENT_OWNERS_DEFAULT), wraplength=560,
+                  justify="left",
                   foreground="#555555").pack(anchor="w", pady=(8, 0))
 
         def forget(event) -> None:
@@ -2799,7 +2974,7 @@ class VF1PatcherGUI:
 
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
-        ttk.Button(buttons, text="Close", command=close).pack(side="right")
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=close).pack(side="right")
         dialog.protocol("WM_DELETE_WINDOW", close)
         dialog.bind("<Escape>", lambda _event: close())
         dialog.close = close
@@ -2816,11 +2991,12 @@ class VF1PatcherGUI:
             existing.lift()
             existing.focus_set()
             return existing
-        dialog, frame = self._scrolling_dialog(f"Custom Events - {PATCH_SETTINGS_BUTTON.rstrip('.')}")
+        custom = T("gui.custom_events", "Custom Events")
+        dialog, frame = self._scrolling_dialog(T("gui.settings_window_title", "{patch} - Settings", patch=custom))
         self._custom_events_window = dialog
         folder = custom_events.default_folder()
-        ttk.Label(frame, text="Custom Events", font=("Segoe UI", 10, "bold")).pack(anchor="w")
-        ttk.Label(frame, text=CUSTOM_EVENTS_INTRO.format(folder=folder), wraplength=560, justify="left").pack(
+        ttk.Label(frame, text=custom, font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(frame, text=T(CUSTOM_EVENTS_INTRO, folder=folder), wraplength=560, justify="left").pack(
             anchor="w", pady=(4, 8))
         box = tk.Text(frame, width=80, height=14, wrap="word")
         box.pack(fill="both", expand=True)
@@ -2830,11 +3006,11 @@ class VF1PatcherGUI:
             ticked = self.content_filters() if self.setting_vars.get("ContentFilters") is not None \
                 and self.setting_vars["ContentFilters"].get() else set()
             notes = bool(self.setting_vars.get("ContentNotes") is not None and self.setting_vars["ContentNotes"].get())
-            _data, report = custom_events.compile_events(events, ticked, notes)
+            _data, report = custom_events.compile_events(events, ticked, notes, tr=T)
             box.configure(state="normal")
             box.delete("1.0", "end")
-            box.insert("end", "\n".join(report) if report else "No events yet: the folder has no .txt file with an "
-                                                                 "Event: line.")
+            box.insert("end", "\n".join(report) if report else T("gui.no_custom_events", "No events yet: the folder "
+                                                                 "has no .txt file with an Event: line."))
             box.configure(state="disabled")
 
         def open_folder() -> None:
@@ -2845,9 +3021,10 @@ class VF1PatcherGUI:
         check()
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
-        ttk.Button(buttons, text="Open the Custom Events Folder", command=open_folder).pack(side="left")
-        ttk.Button(buttons, text="Check Again", command=check).pack(side="left", padx=(6, 0))
-        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="right")
+        ttk.Button(buttons, text=T("gui.open_custom_events_folder", "Open the Custom Events Folder"),
+                   command=open_folder).pack(side="left")
+        ttk.Button(buttons, text=T("gui.check_again", "Check Again"), command=check).pack(side="left", padx=(6, 0))
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="right")
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         dialog.close = dialog.destroy
         dialog.report_box = box
@@ -2885,17 +3062,18 @@ class VF1PatcherGUI:
             return existing
         slider = sliders.BY_ID[setting_id]
         title = self.settings[setting_id].label if setting_id in self.settings else slider.name
-        dialog, frame = self._scrolling_dialog(f"{title} - {PATCH_SETTINGS_BUTTON.rstrip('.')}")
+        shown = setting_label(self.settings[setting_id]) if setting_id in self.settings else T(slider.name)
+        dialog, frame = self._scrolling_dialog(T("gui.settings_window_title", "{patch} - Settings", patch=shown))
         self._slider_windows[setting_id] = dialog
-        ttk.Label(frame, text=title, font=("Segoe UI", 10, "bold"), wraplength=560, justify="left").pack(anchor="w")
-        ttk.Label(frame, text=INTEREST_SETTINGS_INTRO if slider.percent else SLIDER_SETTINGS_INTRO, wraplength=560,
-                  justify="left").pack(anchor="w", pady=(4, 8))
+        ttk.Label(frame, text=shown, font=("Segoe UI", 10, "bold"), wraplength=560, justify="left").pack(anchor="w")
+        ttk.Label(frame, text=T(INTEREST_SETTINGS_INTRO) if slider.percent else T(SLIDER_SETTINGS_INTRO),
+                  wraplength=560, justify="left").pack(anchor="w", pady=(4, 8))
         line = ttk.Frame(frame)
         line.pack(fill="x", anchor="w")
-        self._slider_line(line, slider, title)
+        self._slider_line(line, slider, title)          # (the "?" guide's title stays in the guide's own words)
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
-        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="right")
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="right")
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         dialog.close = dialog.destroy
         self._hold(dialog)
@@ -2908,7 +3086,7 @@ class VF1PatcherGUI:
         variable = self.slider_vars[slider.key]
         group = ttk.Frame(parent)
         group.pack(side="left")
-        ttk.Label(group, text=slider.name + ":").pack(side="left", padx=(0, 4))
+        ttk.Label(group, text=T("gui.label_colon", "{label}:", label=T(slider.name))).pack(side="left", padx=(0, 4))
         position = tk.IntVar(master=group, value=sliders.slider_position(slider, self.slider_number(slider.key)))
 
         def moved(_value) -> None:
@@ -3102,13 +3280,14 @@ class VF1PatcherGUI:
         """Skin Tones' preview in a "?" guide: a woman (top) and a man in S1..S10, left to right, standing and facing
         you, made in the background from the game folder's own pictures (vf1_skin_art.preview); nothing is shipped."""
         import vf1_skin_art as skin_art
-        label = ttk.Label(frame, text="Making the picture of the ten tones from your game's own pictures...",
+        label = ttk.Label(frame, text=T("gui.skin_preview_making", "Making the picture of the ten tones from your "
+                                        "game's own pictures..."),
                           wraplength=480, justify="left")
         label.pack(anchor="w", pady=(4, 6))
         folder = self._skin_tone_preview_folder()
         if folder is None:
-            label.configure(text="Choose your Virtual Families folder to see the ten tones here, drawn from your "
-                                 "game's own pictures.")
+            label.configure(text=T("gui.skin_preview_no_folder", "Choose your Virtual Families folder to see the ten "
+                                   "tones here, drawn from your game's own pictures."))
             return label
         key = str(folder.resolve())
 
@@ -3140,7 +3319,8 @@ class VF1PatcherGUI:
             try:
                 result: object = skin_art.preview(folder)
             except (pi.PictureError, OSError, ValueError) as exc:
-                result = f"The picture of the ten tones could not be made: {exc}"
+                result = T("gui.skin_preview_failed", "The picture of the ten tones could not be made: {error}",
+                           error=exc)
             if isinstance(result, pi.Image):
                 self._skin_preview[key] = result
             box.append(result)
@@ -3188,7 +3368,7 @@ class VF1PatcherGUI:
         """Everything that is not a patch, laid out as the Virtual Villagers Fun Patcher's Tools tab: one box for
         the game, the save folders found in blue, the save tools in one row of links and the family and game tools
         in the next, each link with its "?"; then the guide."""
-        box = ttk.LabelFrame(tab, text=TOOLS_GAME_TITLE, padding=10)
+        box = ttk.LabelFrame(tab, text=T(TOOLS_GAME_TITLE), padding=10)
         box.pack(fill="x")
         box.columnconfigure(0, weight=1)
         wrap_to_width(ttk.Label(box, textvariable=self.saves_found_var, foreground="#245a9a", wraplength=760,
@@ -3205,33 +3385,35 @@ class VF1PatcherGUI:
                 flow.add(pair)
 
         # The same links in the same places as the Virtual Families 2 patcher's Tools tab.
-        links_row(1, (("Back Up Saves...", self.back_up_saves, "back_up_saves"),
-                      ("Restore Saves...", self.restore_saves, "restore_saves"),
-                      ("Copy Player Slot...", self.copy_player_slot, "copy_player_slot"),
-                      ("Rename Family...", self.rename_family, "rename_family"),
-                      ("Game Speed...", self.game_speed, "game_speed")))
-        links_row(2, (("Family Tree Maker...", self.open_family_tree, "family_tree"),
-                      ("Last Names...", self.last_names_window, "last_names"),
-                      ("Game Mechanics...", self.game_mechanics, "game_mechanics"),
-                      ("Picture Studio...", self.picture_maker, "picture_maker"),
-                      ("Game Text...", self.game_text, "game_text")))
+        links_row(1, ((T("gui.link.back_up_saves", "Back Up Saves..."), self.back_up_saves, "back_up_saves"),
+                      (T("gui.link.restore_saves", "Restore Saves..."), self.restore_saves, "restore_saves"),
+                      (T("gui.link.copy_player_slot", "Copy Player Slot..."), self.copy_player_slot,
+                       "copy_player_slot"),
+                      (T("gui.link.rename_family", "Rename Family..."), self.rename_family, "rename_family"),
+                      (T("gui.link.game_speed", "Game Speed..."), self.game_speed, "game_speed")))
+        links_row(2, ((T("gui.link.family_tree", "Family Tree Maker..."), self.open_family_tree, "family_tree"),
+                      (T("gui.link.last_names", "Last Names..."), self.last_names_window, "last_names"),
+                      (T("gui.link.game_mechanics", "Game Mechanics..."), self.game_mechanics, "game_mechanics"),
+                      (T("gui.link.picture_studio", "Picture Studio..."), self.picture_maker, "picture_maker"),
+                      (T("gui.link.game_text", "Game Text..."), self.game_text, "game_text")))
         # The Virtual Families 2 patcher's Skin Tones... link, in the same place: beside Translations. Unicode Font...
         # sits with the language tools: on the family row it ran past the box's edge.
-        links_row(3, (("Translations...", self.translations, "translations"),
-                      ("Skin Tones...", self.skin_tones, "skin_tones_window"),
-                      ("Unicode Font...", self.unicode_font, "unicode_font")))
+        links_row(3, ((T("gui.link.translations", "Translations..."), self.translations, "translations"),
+                      (T("gui.link.skin_tones", "Skin Tones..."), self.skin_tones, "skin_tones_window"),
+                      (T("gui.link.unicode_font", "Unicode Font..."), self.unicode_font, "unicode_font")))
         # The Virtual Villagers patcher's Backups..., Check Saves & Logs... and Repair Saves & Logs..., in its order, on
         # a row of their own (the save tools' row is full), and Add Earlier Deaths to Revive... after them: on the save
         # tools' row it ran past the box's edge.
-        links_row(4, (("Backups...", self.backups, "backups"),
-                      ("Check Saves & Logs...", self.check_saves_and_logs, "check_logs"),
-                      ("Repair Saves & Logs...", self.repair_saves_and_logs, "repair_logs"),
-                      (REVIVE_EARLIER_TITLE + "...", self.revive_backfill, "revive_backfill")))
+        links_row(4, ((T("gui.link.backups", "Backups..."), self.backups, "backups"),
+                      (T("gui.link.check_logs", "Check Saves & Logs..."), self.check_saves_and_logs, "check_logs"),
+                      (T("gui.link.repair_logs", "Repair Saves & Logs..."), self.repair_saves_and_logs, "repair_logs"),
+                      (T("gui.link.ellipsis", "{tool}...", tool=T(REVIVE_EARLIER_TITLE)), self.revive_backfill,
+                       "revive_backfill")))
         # The Virtual Villagers patcher's "Check logs automatically", under them (its src/vv_fun_patcher_gui.py).
         # The check box's words wrap in a narrow window, so its "?" always has its room.
         check_logs_row = ttk.Frame(box)
         check_logs_row.grid(row=5, column=0, sticky="ew", pady=(4, 0))
-        wrap_to_width(ttk.Checkbutton(check_logs_row, text=CHECK_LOGS_LABEL, variable=self.check_logs_var,
+        wrap_to_width(ttk.Checkbutton(check_logs_row, text=T(CHECK_LOGS_LABEL), variable=self.check_logs_var,
                                       command=self._check_logs_changed), start=600, within=check_logs_row,
                       less=40).pack(side="left")
         self._help_button(check_logs_row, "check_logs_automatically").pack(side="left", anchor="n", padx=(3, 0))
@@ -3297,26 +3479,30 @@ class VF1PatcherGUI:
     def _refresh_saves_found(self) -> None:
         documents, folders = self._save_folders()
         if documents is None:
-            text = "Windows did not report where your Documents folder is, so the save folders cannot be found."
+            text = T("gui.no_documents", "Windows did not report where your Documents folder is, so the save "
+                     "folders cannot be found.")
         elif not folders:
-            text = (f"No modded save folders were found in {documents / 'LDW'}. A modded game makes its save "
-                    "folder the first time it is played.")
+            text = T("gui.no_save_folders", "No modded save folders were found in {folder}. A modded game makes its "
+                     "save folder the first time it is played.", folder=documents / "LDW")
         else:
-            text = "Save folders found: " + ", ".join(folder.name for folder in folders)
+            text = T("gui.save_folders_found", "Save folders found: {folders}",
+                     folders=", ".join(folder.name for folder in folders))
         self.saves_found_var.set(text)
 
     def back_up_saves(self) -> None:
         """Let the player pick save folders, then pause the game (if running) and copy."""
         documents, folders = self._save_folders()
         if documents is None:
-            messagebox.showerror("Back Up Saves", "Windows did not report where your Documents folder is, so the "
-                                 "save folders cannot be found.")
+            messagebox.showerror(T("gui.back_up_saves", "Back Up Saves"),
+                                 T("gui.no_documents", "Windows did not report where your Documents folder is, so the "
+                                   "save folders cannot be found."))
             return
         if not folders:
             messagebox.showinfo(
-                "Back Up Saves",
-                f"No modded save folders were found for {TOOLS_GAME_TITLE} in {documents / 'LDW'}.\n\nA modded game "
-                "makes its save folder the first time it is played.")
+                T("gui.back_up_saves", "Back Up Saves"),
+                T("gui.no_save_folders_for", "No modded save folders were found for {game} in {folder}.\n\nA modded "
+                  "game makes its save folder the first time it is played.", game=T(TOOLS_GAME_TITLE),
+                  folder=documents / "LDW"))
             return
         self._show_backup_chooser(folders)
 
@@ -3338,26 +3524,28 @@ class VF1PatcherGUI:
             (focus or dialog).focus_set()
 
     def _show_backup_chooser(self, folders: list[Path]) -> tk.Toplevel:
-        dialog, frame = self._scrolling_dialog("Back Up Saves")
-        ttk.Label(frame, text="Choose the save folders to back up:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        dialog, frame = self._scrolling_dialog(T("gui.back_up_saves", "Back Up Saves"))
+        ttk.Label(frame, text=T("gui.backup_choose", "Choose the save folders to back up:"),
+                  font=("Segoe UI", 10, "bold")).pack(anchor="w")
         ttk.Label(
             frame,
-            text=("Each folder is copied into a new dated folder inside it: <save folder>\\Backups\\Backup <date and "
-                  f"time>, with the patcher's own files for each save ({save_backup.PATCHER_DATA_FOLDER}). If the "
-                  "game is running it is paused for the copy and then resumes by itself. This game saves when you "
-                  "quit normally and autosaves every 10 real-life minutes while running (even paused), so a backup "
-                  "made while the game is running holds the family as of its last save or autosave; quit the game "
-                  "normally first to be sure the latest state is backed up. Game speed is set to Paused in the "
-                  "backup's family saves (your own saves are unchanged), so a restored backup opens paused and "
-                  "never catches up on the time since it was made."),
+            text=T("gui.backup_intro",
+                   "Each folder is copied into a new dated folder inside it: <save folder>\\Backups\\Backup <date and "
+                   "time>, with the patcher's own files for each save ({data_folder}). If the "
+                   "game is running it is paused for the copy and then resumes by itself. This game saves when you "
+                   "quit normally and autosaves every 10 real-life minutes while running (even paused), so a backup "
+                   "made while the game is running holds the family as of its last save or autosave; quit the game "
+                   "normally first to be sure the latest state is backed up. Game speed is set to Paused in the "
+                   "backup's family saves (your own saves are unchanged), so a restored backup opens paused and "
+                   "never catches up on the time since it was made.", data_folder=save_backup.PATCHER_DATA_FOLDER),
             wraplength=640, justify="left",
         ).pack(anchor="w", pady=(4, 10))
-        ttk.Label(frame, text=TOOLS_GAME_TITLE).pack(anchor="w", pady=(6, 0))
+        ttk.Label(frame, text=T(TOOLS_GAME_TITLE)).pack(anchor="w", pady=(6, 0))
         choices: list[tuple[Path, tk.BooleanVar]] = []
         for folder in folders:
             label = folder.name
             if save_backup.running_game_count(folder):
-                label += "   (running: will be paused for the copy)"
+                label = T("gui.backup_running", "{folder}   (running: will be paused for the copy)", folder=label)
             var = tk.BooleanVar(value=save_backup.is_patcher_save_folder(folder.name))
             ttk.Checkbutton(frame, text=label, variable=var).pack(anchor="w", padx=(14, 0))
             choices.append((folder, var))
@@ -3367,13 +3555,14 @@ class VF1PatcherGUI:
         def start() -> None:
             chosen = [folder for folder, var in choices if var.get()]
             if not chosen:
-                messagebox.showinfo("Back Up Saves", "Tick at least one save folder.", parent=dialog)
+                messagebox.showinfo(T("gui.back_up_saves", "Back Up Saves"),
+                                    T("gui.tick_one_folder", "Tick at least one save folder."), parent=dialog)
                 return
             dialog.destroy()
             self._run_backups(chosen)
 
-        ttk.Button(buttons, text="Back Up Selected", command=start).pack(side="left")
-        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(8, 0))
+        ttk.Button(buttons, text=T("gui.back_up_selected", "Back Up Selected"), command=start).pack(side="left")
+        ttk.Button(buttons, text=T("gui.cancel", "Cancel"), command=dialog.destroy).pack(side="left", padx=(8, 0))
         dialog._vf1_choices = choices  # type: ignore[attr-defined]
         dialog._vf1_start = start  # type: ignore[attr-defined]
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
@@ -3415,53 +3604,57 @@ class VF1PatcherGUI:
                     outcomes.append((folder, None, str(exc)))
             return outcomes
 
-        outcomes = self._run_with_wait("Backing up saves…\n\nA running game is paused for the copy.", work)
+        outcomes = self._run_with_wait(T("gui.backing_up_wait", "Backing up saves…\n\nA running game is paused for "
+                                         "the copy."), work)
         made = sum(1 for _folder, result, _error in outcomes if result is not None)
-        self.status_var.set(f"Back Up Saves: {made} of {len(outcomes)} save folder(s) backed up.")
+        self.status_var.set(T("gui.backed_up_status", "Back Up Saves: {made} of {count} save folder(s) backed up.",
+                              made=made, count=len(outcomes)))
         self._show_backup_results(outcomes)
         return outcomes
 
     def _show_backup_results(self, outcomes) -> tk.Toplevel:
-        dialog, frame = self._scrolling_dialog("Back Up Saves")
+        dialog, frame = self._scrolling_dialog(T("gui.back_up_saves", "Back Up Saves"))
         for folder, result, error in outcomes:
             ttk.Label(frame, text=folder.name, font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(8, 0))
             if result is None:
-                ttk.Label(frame, text=f"NOT backed up: {error}", wraplength=640, justify="left",
-                          foreground="#a01010").pack(anchor="w", padx=(14, 0))
+                ttk.Label(frame, text=T("gui.not_backed_up", "NOT backed up: {error}", error=error), wraplength=640,
+                          justify="left", foreground="#a01010").pack(anchor="w", padx=(14, 0))
                 continue
             lines = [
-                f"Backed up {result.file_count} file(s), {save_backup.describe_size(result.total_bytes)}; every copy "
-                "was checked against the original (size and SHA-256).",
-                f"Backup folder: {result.backup_folder}",
+                T("gui.backed_up_files", "Backed up {count} file(s), {size}; every copy was checked against the "
+                  "original (size and SHA-256).", count=result.file_count,
+                  size=save_backup.describe_size(result.total_bytes)),
+                T("gui.backup_folder_line", "Backup folder: {folder}", folder=result.backup_folder),
             ]
             if result.paused_slots:
-                lines.append("Game speed set to Paused in the backup's " + ", ".join(result.paused_slots)
-                             + " (your own saves are unchanged), so a restored backup opens paused and never "
-                             "catches up on the time since it was made.")
+                lines.append(T("gui.backup_paused_slots", "Game speed set to Paused in the backup's {saves} (your own "
+                               "saves are unchanged), so a restored backup opens paused and never catches up on the "
+                               "time since it was made.", saves=", ".join(result.paused_slots)))
             for name, why in result.not_paused:
-                lines.append(f"Not set to Paused in the backup: {name} -- {why}. That copy is exactly as your "
-                             "save is.")
+                lines.append(T("gui.backup_not_paused", "Not set to Paused in the backup: {name} -- {why}. That copy "
+                               "is exactly as your save is.", name=name, why=why))
             lines.append(
-                "The game was running: it was paused for the copy and has resumed. The backup holds the family as "
-                "of its last save (the game saves by itself every 10 minutes, and when you quit it normally)."
+                T("gui.backup_game_was_running", "The game was running: it was paused for the copy and has resumed. "
+                  "The backup holds the family as of its last save (the game saves by itself every 10 minutes, and "
+                  "when you quit it normally).")
                 if result.paused
-                else "The game was not running.")
+                else T("gui.backup_game_not_running", "The game was not running."))
             ttk.Label(frame, text="\n".join(lines), wraplength=640, justify="left").pack(anchor="w", padx=(14, 0))
             if result.resume_problems:
                 ttk.Label(
                     frame,
-                    text=("The backup is complete, but the game could not be resumed: "
-                          + "; ".join(result.resume_problems)
-                          + ". If it stays frozen, close it from Task Manager; the backup above is safe."),
+                    text=T("gui.backup_not_resumed", "The backup is complete, but the game could not be resumed: "
+                           "{problems}. If it stays frozen, close it from Task Manager; the backup above is safe.",
+                           problems="; ".join(result.resume_problems)),
                     wraplength=640, justify="left", foreground="#a01010").pack(anchor="w", padx=(14, 0))
-            self._link(frame, "Open Backup Folder",
+            self._link(frame, T("gui.open_backup_folder", "Open Backup Folder"),
                        lambda path=result.backup_folder: self._open_folder(path)).pack(
                 anchor="w", padx=(14, 0), pady=(2, 0))
             # Details...: what each family save in this backup holds (vf1_backup_details_window; read-only).
-            self._link(frame, "Details...",
+            self._link(frame, T("gui.details_link", "Details..."),
                        lambda f=folder, path=result.backup_folder: self._backup_details(dialog, f, path)).pack(
                 anchor="w", padx=(14, 0), pady=(2, 0))
-        ttk.Button(frame, text="Close", command=dialog.destroy).pack(pady=(16, 0))
+        ttk.Button(frame, text=T("gui.close", "Close"), command=dialog.destroy).pack(pady=(16, 0))
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
         self._hold(dialog)
         return dialog
@@ -3484,8 +3677,8 @@ class VF1PatcherGUI:
         if target.is_file():
             target = target.parent
         if not target.is_dir():
-            self.status_var.set(f"Folder not found: {target}")
-            messagebox.showerror("Cannot open folder", self.status_var.get())
+            self.status_var.set(T("gui.folder_not_found", "Folder not found: {folder}", folder=target))
+            messagebox.showerror(T("gui.cannot_open_folder", "Cannot open folder"), self.status_var.get())
             return
         self._open_path(str(target))
 
@@ -3493,12 +3686,14 @@ class VF1PatcherGUI:
         """List the backups of the modded game's saves so the player can restore or delete one."""
         documents, folders = self._save_folders()
         if documents is None:
-            messagebox.showerror("Restore Saves", "Windows did not report where your Documents folder is, so the "
-                                 "save folders cannot be found.")
+            messagebox.showerror(T("gui.restore_saves", "Restore Saves"),
+                                 T("gui.no_documents", "Windows did not report where your Documents folder is, so the "
+                                   "save folders cannot be found."))
             return
         if not any(save_backup.list_backups(folder) for folder in folders):
-            messagebox.showinfo("Restore Saves",
-                                f"There are no backups of {TOOLS_GAME_TITLE} yet.\n\nUse Back Up Saves to make one.")
+            messagebox.showinfo(T("gui.restore_saves", "Restore Saves"),
+                                T("gui.no_backups_yet", "There are no backups of {game} yet.\n\nUse Back Up Saves to "
+                                  "make one.", game=T(TOOLS_GAME_TITLE)))
             return
         self._show_restore_window(folders)
 
@@ -3506,16 +3701,18 @@ class VF1PatcherGUI:
     def _backup_families(info) -> dict[int, str]:
         """Each slot the backup holds, with the family's name in the backup's own save."""
         names = {slot.slot: slot.name for slot in rename_family.read_slots(Path(info.path))}
-        return {slot: names.get(slot) or "(no name)" for slot in info.slots}
+        return {slot: names.get(slot) or T("gui.no_name", "(no name)") for slot in info.slots}
 
     def _show_restore_window(self, folders: list[Path]) -> tk.Toplevel:
-        dialog, frame = self._scrolling_dialog("Restore Saves")
-        ttk.Label(frame, text="Choose a backup to restore:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        dialog, frame = self._scrolling_dialog(T("gui.restore_saves", "Restore Saves"))
+        ttk.Label(frame, text=T("gui.restore_choose", "Choose a backup to restore:"),
+                  font=("Segoe UI", 10, "bold")).pack(anchor="w")
         ttk.Label(
             frame,
-            text=("Newest first. The game must be closed: quit it from its own menu before restoring. Your saves as "
-                  "they are now are backed up first, as \"Backup <date> (before restore)\", so a restore can be "
-                  "undone."),
+            text=T("gui.restore_intro",
+                   "Newest first. The game must be closed: quit it from its own menu before restoring. Your saves as "
+                   "they are now are backed up first, as \"Backup <date> (before restore)\", so a restore can be "
+                   "undone."),
             wraplength=700, justify="left",
         ).pack(anchor="w", pady=(4, 8))
         backups_box, listbox = scrolled_listbox(frame, width=110, height=12, exportselection=False)
@@ -3526,19 +3723,22 @@ class VF1PatcherGUI:
         slot_choice = tk.StringVar()
         options = ttk.Frame(frame)
         options.pack(anchor="w", pady=(8, 0))
-        ttk.Radiobutton(options, text="The whole save folder", value="whole", variable=scope).grid(
-            row=0, column=0, sticky="w")
-        ttk.Radiobutton(options, text="One save slot only:", value="slot", variable=scope).grid(
-            row=1, column=0, sticky="w")
+        ttk.Radiobutton(options, text=T("gui.restore_whole", "The whole save folder"), value="whole",
+                        variable=scope).grid(row=0, column=0, sticky="w")
+        ttk.Radiobutton(options, text=T("gui.restore_one_slot", "One save slot only:"), value="slot",
+                        variable=scope).grid(row=1, column=0, sticky="w")
         slots = ttk.Combobox(options, textvariable=slot_choice, state="readonly", width=50)
         slots.grid(row=1, column=1, sticky="w", padx=(8, 0))
         entries: list[tuple[Path, object, dict[int, str]]] = []
+        slot_numbers: list[int] = []            # the slot of each choice in the drop-down, in its order
 
         def describe(folder: Path, info, families: dict[int, str]) -> str:
-            saves = ", ".join(f"Save {slot}: {name}" for slot, name in families.items()) or "no family saves"
-            variant = folder.name.removeprefix(TOOLS_GAME_TITLE + " - ")
-            return (f"{info.label}   [{variant}]   {saves}   "
-                    f"{info.file_count} files, {save_backup.describe_size(info.size)}")
+            saves = (", ".join(T("gui.save_slot_name", "Save {slot}: {name}", slot=slot, name=name)
+                               for slot, name in families.items())
+                     or T("gui.no_family_saves", "no family saves"))
+            variant = folder.name.removeprefix(TOOLS_GAME_TITLE + " - ")     # the folder's own name: never translated
+            return T("gui.restore_entry", "{label}   [{variant}]   {saves}   {count} files, {size}", label=info.label,
+                     variant=variant, saves=saves, count=info.file_count, size=save_backup.describe_size(info.size))
 
         def refresh() -> None:
             entries.clear()
@@ -3563,20 +3763,23 @@ class VF1PatcherGUI:
                 details.configure(text="")
                 slots.configure(values=[])
                 slot_choice.set("")
+                slot_numbers.clear()
                 return
             _folder, info, families = item
-            details.configure(text=f"Backup folder: {info.path}")
-            values = [f"Save {slot}: {name}" for slot, name in families.items()]
+            details.configure(text=T("gui.backup_folder_line", "Backup folder: {folder}", folder=info.path))
+            slot_numbers[:] = list(families)
+            values = [T("gui.save_slot_name", "Save {slot}: {name}", slot=slot, name=name)
+                      for slot, name in families.items()]
             slots.configure(values=values)
             slot_choice.set(values[0] if values else "")
 
         def chosen_slot():
             if scope.get() != "slot":
                 return None
-            text = slot_choice.get()
-            if not text.startswith("Save "):
+            index = slots.current()             # the choice's place in the drop-down, not its words
+            if index < 0 or index >= len(slot_numbers):
                 return False
-            return int(text.split(":", 1)[0].removeprefix("Save "))
+            return slot_numbers[index]
 
         def restore() -> None:
             item = current()
@@ -3584,7 +3787,9 @@ class VF1PatcherGUI:
                 return
             slot = chosen_slot()
             if slot is False:
-                messagebox.showinfo("Restore Saves", "This backup holds no family save to choose.", parent=dialog)
+                messagebox.showinfo(T("gui.restore_saves", "Restore Saves"),
+                                    T("gui.restore_no_family_save", "This backup holds no family save to choose."),
+                                    parent=dialog)
                 return
             self._run_restore(dialog, item[0], item[1], slot)
             # The "Please wait" window held the patcher and let it go on closing; hold it again, so the main
@@ -3600,23 +3805,24 @@ class VF1PatcherGUI:
                 return
             folder, info, families = item
             if not messagebox.askyesno(
-                "Delete Backup",
-                f"Delete this backup permanently?\n\n{describe(folder, info, families)}\n\n{info.path}\n\n"
-                "Your current saves are not affected.",
+                T("gui.delete_backup", "Delete Backup"),
+                T("gui.delete_backup_question", "Delete this backup permanently?\n\n{backup}\n\n{path}\n\n"
+                  "Your current saves are not affected.", backup=describe(folder, info, families), path=info.path),
                 parent=dialog,
             ):
                 return
             try:
                 save_backup.delete_backup(folder, info.path)
             except (save_backup.BackupError, OSError) as exc:
-                messagebox.showerror("Delete Backup", str(exc), parent=dialog)
+                messagebox.showerror(T("gui.delete_backup", "Delete Backup"), str(exc), parent=dialog)
             refresh()
 
         listbox.bind("<<ListboxSelect>>", selected)
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
-        ttk.Button(buttons, text="Restore...", command=restore).pack(side="left")
-        ttk.Button(buttons, text="Delete Backup...", command=delete).pack(side="left", padx=(8, 0))
+        ttk.Button(buttons, text=T("gui.restore_button", "Restore..."), command=restore).pack(side="left")
+        ttk.Button(buttons, text=T("gui.delete_backup_button", "Delete Backup..."), command=delete).pack(
+            side="left", padx=(8, 0))
         # Details...: what each family save in the chosen backup holds (vf1_backup_details_window; read-only).
         def show_details() -> None:
             item = current()
@@ -3624,9 +3830,10 @@ class VF1PatcherGUI:
                 import vf1_backup_details_window
                 vf1_backup_details_window.show_backup_details(dialog, folders, item[0], item[1].path)
 
-        ttk.Button(buttons, text="Details...", command=show_details).pack(side="left", padx=(8, 0))
+        ttk.Button(buttons, text=T("gui.details_link", "Details..."), command=show_details).pack(side="left",
+                                                                                                 padx=(8, 0))
         dialog._vf1_details = show_details  # type: ignore[attr-defined]
-        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
         dialog._vf1_listbox = listbox  # type: ignore[attr-defined]
         dialog._vf1_restore = restore  # type: ignore[attr-defined]
         dialog._vf1_delete = delete  # type: ignore[attr-defined]
@@ -3641,50 +3848,58 @@ class VF1PatcherGUI:
         """Confirm exactly what will change, then restore with the game closed. True if it restored."""
         if save_backup.running_game_count(folder):
             messagebox.showerror(
-                "Restore Saves",
-                f"{save_backup.game_exe_name(folder)} is running.\n\nQuit the game from its own menu first, then "
-                "restore: a running game writes its family over the restored save the next time it saves (by itself "
-                "every 10 minutes, or when it quits). Nothing was changed.",
+                T("gui.restore_saves", "Restore Saves"),
+                T("gui.restore_game_running", "{exe} is running.\n\nQuit the game from its own menu first, then "
+                  "restore: a running game writes its family over the restored save the next time it saves (by itself "
+                  "every 10 minutes, or when it quits). Nothing was changed.", exe=save_backup.game_exe_name(folder)),
                 parent=parent)
             return False
         try:
             # Hashes both copies of every file, which can take a while: off the main thread, behind the wait.
-            plan = self._run_with_wait("Checking the backup…",
+            plan = self._run_with_wait(T("gui.checking_backup_wait", "Checking the backup…"),
                                        lambda: save_backup.plan_restore(folder, info.path, slot))
         except (save_backup.BackupError, OSError) as exc:
-            messagebox.showerror("Restore Saves", str(exc), parent=parent)
+            messagebox.showerror(T("gui.restore_saves", "Restore Saves"), str(exc), parent=parent)
             return False
         if plan.changes == 0:
-            messagebox.showinfo("Restore Saves", "Your saves already match this backup; there is nothing to restore.",
-                                parent=parent)
+            messagebox.showinfo(T("gui.restore_saves", "Restore Saves"),
+                                T("gui.restore_nothing", "Your saves already match this backup; there is nothing to "
+                                  "restore."), parent=parent)
             return False
-        what = "the whole save folder" if slot is None else f"Save {slot} only"
-        lines = ([f"Replace: {path}" for path in plan.replace] + [f"Add: {path}" for path in plan.add]
-                 + [f"Remove: {path}" for path in plan.remove])
+        what = (T("gui.restore_what_whole", "the whole save folder") if slot is None
+                else T("gui.restore_what_slot", "Save {slot} only", slot=slot))
+        lines = ([T("gui.restore_replace_line", "Replace: {path}", path=path) for path in plan.replace]
+                 + [T("gui.restore_add_line", "Add: {path}", path=path) for path in plan.add]
+                 + [T("gui.restore_remove_line", "Remove: {path}", path=path) for path in plan.remove])
         shown = "\n".join(lines[:20])
         if len(lines) > 20:
-            shown += f"\n... and {len(lines) - 20} more"
+            shown += "\n" + T("gui.restore_and_more", "... and {count} more", count=len(lines) - 20)
         if not messagebox.askyesno(
-            "Restore Saves",
-            f"Restore {what} of {folder.name} from the backup of {info.label}?\n\n"
-            f"{len(plan.replace)} file(s) will be replaced, {len(plan.add)} added and {len(plan.remove)} removed:"
-            f"\n\n{shown}\n\nYour saves as they are now are backed up first, so this can be undone.",
+            T("gui.restore_saves", "Restore Saves"),
+            T("gui.restore_confirm", "Restore {what} of {folder} from the backup of {backup}?\n\n"
+              "{replaced} file(s) will be replaced, {added} added and {removed} removed:"
+              "\n\n{files}\n\nYour saves as they are now are backed up first, so this can be undone.",
+              what=what, folder=folder.name, backup=info.label, replaced=len(plan.replace), added=len(plan.add),
+              removed=len(plan.remove), files=shown),
             parent=parent,
         ):
             return False
         try:
-            result = self._run_with_wait("Restoring saves…",
+            result = self._run_with_wait(T("gui.restoring_wait", "Restoring saves…"),
                                          lambda: save_backup.restore_backup(folder, info.path, slot))
         except (save_backup.BackupError, OSError) as exc:
-            self.status_var.set("Restore Saves: the restore did not complete.")
-            messagebox.showerror("Restore Saves", str(exc), parent=parent)
+            self.status_var.set(T("gui.restore_incomplete", "Restore Saves: the restore did not complete."))
+            messagebox.showerror(T("gui.restore_saves", "Restore Saves"), str(exc), parent=parent)
             return False
-        undo = (f"\n\nYour saves from before the restore are in:\n{result.before_restore.backup_folder}"
+        undo = ("\n\n" + T("gui.restore_undo", "Your saves from before the restore are in:\n{folder}",
+                           folder=result.before_restore.backup_folder)
                 if result.before_restore else "")
-        self.status_var.set(f"Restore Saves: {folder.name} restored from {info.label}.")
+        self.status_var.set(T("gui.restored_status", "Restore Saves: {folder} restored from {backup}.",
+                              folder=folder.name, backup=info.label))
         messagebox.showinfo(
-            "Restore Saves",
-            f"Restored {what} from the backup of {info.label}: every file was checked against the backup.{undo}",
+            T("gui.restore_saves", "Restore Saves"),
+            T("gui.restored", "Restored {what} from the backup of {backup}: every file was checked against the "
+              "backup.{undo}", what=what, backup=info.label, undo=undo),
             parent=parent)
         return True
 
@@ -3697,26 +3912,29 @@ class VF1PatcherGUI:
         vf1_rename_family. The rename itself runs off the main thread."""
         documents, folders = self._save_folders()
         if documents is None:
-            messagebox.showerror("Rename Family", "Windows did not report where your Documents folder is, so the "
-                                 "save folders cannot be found.")
+            messagebox.showerror(T("gui.rename_family", "Rename Family"),
+                                 T("gui.no_documents", "Windows did not report where your Documents folder is, so the "
+                                   "save folders cannot be found."))
             return None
         folders = [folder for folder in folders if any(s.name is not None for s in rename_family.read_slots(folder))]
         if not folders:
             messagebox.showinfo(
-                "Rename Family",
-                f"No modded family saves were found in {documents / 'LDW'}.\n\nStart a family in the modded game "
-                "first; it makes its save folder then.")
+                T("gui.rename_family", "Rename Family"),
+                T("gui.no_family_saves_found", "No modded family saves were found in {folder}.\n\nStart a family in "
+                  "the modded game first; it makes its save folder then.", folder=documents / "LDW"))
             return None
         return self._show_rename_dialog(folders)
 
     def _show_rename_dialog(self, folders: list[Path]) -> tk.Toplevel:
-        dialog, frame = self._scrolling_dialog("Rename Family")
+        dialog, frame = self._scrolling_dialog(T("gui.rename_family", "Rename Family"))
         ttk.Label(
             frame,
-            text=("Changes the family's name inside its save. The game must be closed: it saves by itself every 10 minutes and when you quit it, "
-                  "which would put the old name back. The save folder is backed up first, into <save folder>\\Backups"
-                  "\\Backup <date and time> (before rename), and the family's Family History log gets one line "
-                  "noting the new name."),
+            text=T("gui.rename_intro",
+                   "Changes the family's name inside its save. The game must be closed: it saves by itself every 10 "
+                   "minutes and when you quit it, "
+                   "which would put the old name back. The save folder is backed up first, into <save folder>\\Backups"
+                   "\\Backup <date and time> (before rename), and the family's Family History log gets one line "
+                   "noting the new name."),
             wraplength=560, justify="left",
         ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
         folder_var = tk.StringVar()
@@ -3725,14 +3943,14 @@ class VF1PatcherGUI:
         problem_var = tk.StringVar()
         state: dict = {"slots": []}
 
-        ttk.Label(frame, text="Save folder:").grid(row=1, column=0, sticky="w")
+        ttk.Label(frame, text=T("gui.save_folder_label", "Save folder:")).grid(row=1, column=0, sticky="w")
         folder_box = ttk.Combobox(frame, textvariable=folder_var, values=[folder.name for folder in folders],
                                   state="readonly", width=48)
         folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
-        ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
+        ttk.Label(frame, text=T("gui.family_label", "Family:")).grid(row=2, column=0, sticky="nw", pady=(4, 0))
         slot_box, slot_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
         slot_box.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
-        ttk.Label(frame, text="New name:").grid(row=3, column=0, sticky="w", pady=(8, 0))
+        ttk.Label(frame, text=T("gui.new_name_label", "New name:")).grid(row=3, column=0, sticky="w", pady=(8, 0))
         name_entry = ttk.Entry(frame, textvariable=name_var, width=36)
         name_entry.grid(row=3, column=1, sticky="w", pady=(8, 0))
         counter = ttk.Label(frame, textvariable=counter_var)
@@ -3741,9 +3959,9 @@ class VF1PatcherGUI:
             row=4, column=0, columnspan=3, sticky="w", pady=(4, 0))
         buttons = ttk.Frame(frame)
         buttons.grid(row=5, column=0, columnspan=3, sticky="w", pady=(12, 0))
-        rename_button = ttk.Button(buttons, text="Rename")
+        rename_button = ttk.Button(buttons, text=T("gui.rename_button", "Rename"))
         rename_button.pack(side="left")
-        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -3760,15 +3978,15 @@ class VF1PatcherGUI:
             info = chosen_slot()
             problem = None
             if folder() is None:
-                problem = "No save folder was found for this game."
+                problem = T("gui.no_save_folder_found", "No save folder was found for this game.")
             elif info is None:
-                problem = "Choose a family."
+                problem = T("gui.choose_family", "Choose a family.")
             elif info.problem:
                 problem = info.problem
             elif name:
                 problem = rename_family.name_problem(name)
                 if problem is None and name == info.name:
-                    problem = "That is already this family's name."
+                    problem = T("gui.already_name", "That is already this family's name.")
             problem_var.set(problem or "")
             ok = problem is None and bool(name)
             rename_button.configure(state="normal" if ok else "disabled")
@@ -3794,30 +4012,35 @@ class VF1PatcherGUI:
             new_name = name_var.get()
             problem = rename_family.name_problem(new_name)
             if problem is not None:
-                messagebox.showerror("Rename Family", problem, parent=dialog)
+                messagebox.showerror(T("gui.rename_family", "Rename Family"), problem, parent=dialog)
                 return
             if not messagebox.askyesno(
-                    "Rename Family",
-                    f"Rename \"{info.name or '(no name)'}\" (Save {info.slot}) in {where.name} to \"{new_name}\"?\n\n"
-                    "The save folder is backed up first.", parent=dialog):
+                    T("gui.rename_family", "Rename Family"),
+                    T("gui.rename_confirm", "Rename \"{old}\" (Save {slot}) in {folder} to \"{new}\"?\n\n"
+                      "The save folder is backed up first.", old=info.name or T("gui.no_name", "(no name)"),
+                      slot=info.slot, folder=where.name, new=new_name), parent=dialog):
                 return
             try:
                 result = self._run_with_wait(
-                    "Renaming the family…\n\nThe save folder is backed up first.",
+                    T("gui.renaming_wait", "Renaming the family…\n\nThe save folder is backed up first."),
                     lambda: rename_family.rename_family(where, info.slot, new_name))
             except (rename_family.RenameError, save_backup.BackupError, OSError) as exc:
-                self.status_var.set("Rename Family: nothing was renamed.")
-                messagebox.showerror("Rename Family", str(exc), parent=dialog)
+                self.status_var.set(T("gui.rename_nothing", "Rename Family: nothing was renamed."))
+                messagebox.showerror(T("gui.rename_family", "Rename Family"), str(exc), parent=dialog)
                 load_slots()
                 return
-            self.status_var.set(f"Rename Family: {result.old_name or '(no name)'} is now {result.new_name}.")
+            old = result.old_name or T("gui.no_name", "(no name)")
+            self.status_var.set(T("gui.renamed_status", "Rename Family: {old} is now {new}.", old=old,
+                                  new=result.new_name))
+            matched = (" " + T("gui.renamed_children", "{count} Children file(s) matched to the renamed save.",
+                               count=len(result.rematched)) if result.rematched else "")
             messagebox.showinfo(
-                "Rename Family",
-                f"\"{result.old_name or '(no name)'}\" is now \"{result.new_name}\" (Save {result.slot}, "
-                f"{where.name}).\n\n{len(result.changed)} save file(s) changed and read back; {len(result.notes)} "
-                f"log(s) noted the rename."
-                + (f" {len(result.rematched)} Children file(s) matched to the renamed save." if result.rematched else "")
-                + f"\n\nBackup: {result.backup.backup_folder}",
+                T("gui.rename_family", "Rename Family"),
+                T("gui.renamed", "\"{old}\" is now \"{new}\" (Save {slot}, {folder}).\n\n{changed} save file(s) "
+                  "changed and read back; {notes} log(s) noted the rename.", old=old, new=result.new_name,
+                  slot=result.slot, folder=where.name, changed=len(result.changed), notes=len(result.notes))
+                + matched
+                + "\n\n" + T("gui.backup_line", "Backup: {folder}", folder=result.backup.backup_folder),
                 parent=dialog)
             name_var.set("")
             load_slots()
@@ -3861,11 +4084,12 @@ class VF1PatcherGUI:
         return self._log_tool(repair=True)
 
     def _log_tool(self, repair: bool) -> tk.Toplevel | None:
-        title = "Repair Saves & Logs" if repair else "Check Saves & Logs"
+        title = (T("gui.repair_logs", "Repair Saves & Logs") if repair
+                 else T("gui.check_logs", "Check Saves & Logs"))
         documents, folders = self._save_folders()
         if documents is None:
-            messagebox.showerror(title, "Windows did not report where your Documents folder is, so the save folders "
-                                 "cannot be found.")
+            messagebox.showerror(title, T("gui.no_documents", "Windows did not report where your Documents folder is, "
+                                          "so the save folders cannot be found."))
             return None
         # any family with a save file, even one this tool cannot read: Check reports what is wrong with it
         folders = [folder for folder in folders
@@ -3873,40 +4097,44 @@ class VF1PatcherGUI:
         if not folders:
             messagebox.showinfo(
                 title,
-                f"No modded family saves were found in {documents / 'LDW'}.\n\nStart a family in the modded game "
-                "first; it makes its save folder then.")
+                T("gui.no_family_saves_found", "No modded family saves were found in {folder}.\n\nStart a family in "
+                  "the modded game first; it makes its save folder then.", folder=documents / "LDW"))
             return None
         return self._show_log_tool_dialog(folders, repair)
 
     def _show_log_tool_dialog(self, folders: list[Path], repair: bool) -> tk.Toplevel:
-        title = "Repair Saves & Logs" if repair else "Check Saves & Logs"
+        title = (T("gui.repair_logs", "Repair Saves & Logs") if repair
+                 else T("gui.check_logs", "Check Saves & Logs"))
         dialog, frame = self._scrolling_dialog(title)
         if repair:
-            intro = ("Puts right what is confirmed wrong in a family's save and the patcher's files for it, where that "
-                     "can be done safely: you tick what to repair. The game must be closed. The save folder is backed "
-                     "up first, into <save folder>\\Backups\\Backup <date and time> (before repair).")
+            intro = T("gui.repair_logs_intro",
+                      "Puts right what is confirmed wrong in a family's save and the patcher's files for it, where that "
+                      "can be done safely: you tick what to repair. The game must be closed. The save folder is backed "
+                      "up first, into <save folder>\\Backups\\Backup <date and time> (before repair).")
         else:
-            intro = ("Checks every log and data file the patcher keeps for one family against its save, and shows what "
-                     "agrees and what does not. It only reads: nothing is changed, so the game may be running.")
+            intro = T("gui.check_logs_intro",
+                      "Checks every log and data file the patcher keeps for one family against its save, and shows "
+                      "what agrees and what does not. It only reads: nothing is changed, so the game may be running.")
         ttk.Label(frame, text=intro, wraplength=560, justify="left").grid(row=0, column=0, columnspan=3, sticky="w",
                                                                          pady=(0, 10))
         folder_var = tk.StringVar()
         problem_var = tk.StringVar()
         state: dict = {"slots": []}
-        ttk.Label(frame, text="Save folder:").grid(row=1, column=0, sticky="w")
+        ttk.Label(frame, text=T("gui.save_folder_label", "Save folder:")).grid(row=1, column=0, sticky="w")
         folder_box = ttk.Combobox(frame, textvariable=folder_var, values=[folder.name for folder in folders],
                                   state="readonly", width=48)
         folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
-        ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
+        ttk.Label(frame, text=T("gui.family_label", "Family:")).grid(row=2, column=0, sticky="nw", pady=(4, 0))
         slot_box, slot_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
         slot_box.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
         ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=560, justify="left").grid(
             row=3, column=0, columnspan=3, sticky="w", pady=(4, 0))
         buttons = ttk.Frame(frame)
         buttons.grid(row=4, column=0, columnspan=3, sticky="w", pady=(12, 0))
-        go_button = ttk.Button(buttons, text="Repair Saves & Logs..." if repair else "Check")
+        go_button = ttk.Button(buttons, text=T("gui.link.repair_logs", "Repair Saves & Logs...") if repair
+                               else T("gui.check_button", "Check"))
         go_button.pack(side="left")
-        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -3921,9 +4149,9 @@ class VF1PatcherGUI:
         def refresh(*_args) -> None:
             problem = None
             if folder() is None:
-                problem = "No save folder was found for this game."
+                problem = T("gui.no_save_folder_found", "No save folder was found for this game.")
             elif chosen() is None:
-                problem = "Choose a family."
+                problem = T("gui.choose_family", "Choose a family.")
             problem_var.set(problem or "")
             go_button.configure(state="normal" if problem is None else "disabled")
 
@@ -3976,7 +4204,7 @@ class VF1PatcherGUI:
     def _check_logs_changed(self) -> None:
         """The "Check logs automatically" box: remembered, and written into the game the next time it is patched."""
         on = bool(self.check_logs_var.get())
-        self.status_var.set(CHECK_LOGS_ON_STATUS if on else CHECK_LOGS_OFF_STATUS)
+        self.status_var.set(T(CHECK_LOGS_ON_STATUS) if on else T(CHECK_LOGS_OFF_STATUS))
         with contextlib.suppress(OSError):
             save_check_logs_automatically(on)
 
@@ -3989,31 +4217,35 @@ class VF1PatcherGUI:
     def _check_logs(self, parent: tk.Toplevel, folder: Path, info) -> tk.Toplevel | None:
         """Run the read-only checker off the main thread and show its report."""
         try:
-            result = self._run_with_wait("Checking the logs…\n\nNothing is changed.",
+            result = self._run_with_wait(T("gui.checking_logs_wait", "Checking the logs…\n\nNothing is changed."),
                                          lambda: log_tools.check(folder, info.slot))
         except (log_tools.LogToolError, OSError) as exc:
             self._regrab(parent)
-            self.status_var.set("Check Saves & Logs: the logs could not be checked.")
-            messagebox.showerror("Check Saves & Logs", str(exc), parent=parent)
+            self.status_var.set(T("gui.check_logs_failed", "Check Saves & Logs: the logs could not be checked."))
+            messagebox.showerror(T("gui.check_logs", "Check Saves & Logs"), str(exc), parent=parent)
             return None
         self._regrab(parent)
-        self.status_var.set(f"Check Saves & Logs: {_who(info)}: {result.summary}")
+        self.status_var.set(T("gui.check_logs_status", "Check Saves & Logs: {who}: {summary}", who=_who(info),
+                              summary=result.summary))
         return self._show_log_report(parent, folder, info, result)
 
     def _show_log_report(self, parent: tk.Toplevel, folder: Path, info, result) -> tk.Toplevel:
         """The checker's report, in a scrollable read-only window."""
         window = tk.Toplevel(parent)
-        window.title(f"Check Saves & Logs - {_who(info)} (Save {info.slot})")
+        window.title(T("gui.check_logs_report_title", "Check Saves & Logs - {who} (Save {slot})", who=_who(info),
+                       slot=info.slot))
         window.transient(parent)
         frame = ttk.Frame(window, padding=12)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text=f"{folder.name}\n{_who(info)}: {result.summary}", font=("Segoe UI", 10, "bold"),
+        ttk.Label(frame, text=T("gui.check_logs_report_heading", "{folder}\n{who}: {summary}", folder=folder.name,
+                                who=_who(info), summary=result.summary), font=("Segoe UI", 10, "bold"),
                   wraplength=760, justify="left").pack(anchor="w")
         ttk.Label(
             frame,
-            text=("OK: agrees with the save.  WRONG: confirmed wrong (\"repairable\" says whether Repair Saves & Logs "
-                  "can put it right).  NOTE: a difference that is not proof of an error, or something left as it is on "
-                  "purpose.  UNCHECKED: nothing to check it against, or it could not be read."),
+            text=T("gui.check_logs_verdicts",
+                   "OK: agrees with the save.  WRONG: confirmed wrong (\"repairable\" says whether Repair Saves & Logs "
+                   "can put it right).  NOTE: a difference that is not proof of an error, or something left as it is "
+                   "on purpose.  UNCHECKED: nothing to check it against, or it could not be read."),
             wraplength=760, justify="left",
         ).pack(anchor="w", pady=(4, 8))
         body = ttk.Frame(frame)
@@ -4025,10 +4257,8 @@ class VF1PatcherGUI:
         text.pack(side="left", fill="both", expand=True)
         text.tag_configure("WRONG", foreground="#a01010")
         text.tag_configure("file", font=("Segoe UI", 9, "bold"))
-        for line in result.text.splitlines():
-            verdict = line.split(None, 1)[0] if line.strip() else ""
-            tag = "file" if line.startswith("== ") else ("WRONG" if verdict == "WRONG" else ())
-            text.insert("end", line + "\n", tag)
+        for line, look in result.tagged:        # each line's tag from its kind (log_tools), never from its words
+            text.insert("end", line + "\n", look if look in ("file", "WRONG") else ())
         text.insert("end", f"\n{result.summary}\n", "file")
         text.configure(state="disabled")
 
@@ -4036,7 +4266,7 @@ class VF1PatcherGUI:
             window.destroy()
             self._regrab(parent)
 
-        ttk.Button(frame, text="Close", command=close).pack(anchor="e", pady=(8, 0))
+        ttk.Button(frame, text=T("gui.close", "Close"), command=close).pack(anchor="e", pady=(8, 0))
         window._vf1_text = text  # type: ignore[attr-defined]
         window._vf1_close = close  # type: ignore[attr-defined]
         window.protocol("WM_DELETE_WINDOW", close)
@@ -4048,21 +4278,25 @@ class VF1PatcherGUI:
         exe = save_backup.game_exe_name(folder)
         if save_backup.running_game_count(folder):
             messagebox.showerror(
-                "Repair Saves & Logs",
-                f"{exe} is running.\n\nQuit the game first (from its own menu), then choose Repair Saves & Logs again. "
-                "Repair Saves & Logs never pauses or closes a game. Nothing was changed.", parent=parent)
+                T("gui.repair_logs", "Repair Saves & Logs"),
+                T("gui.repair_game_running", "{exe} is running.\n\nQuit the game first (from its own menu), then "
+                  "choose Repair Saves & Logs again. Repair Saves & Logs never pauses or closes a game. Nothing was "
+                  "changed.", exe=exe), parent=parent)
             return None
         try:
-            result = self._run_with_wait("Checking the logs…\n\nNothing is changed yet.",
+            result = self._run_with_wait(T("gui.checking_logs_wait_yet", "Checking the logs…\n\nNothing is changed "
+                                           "yet."),
                                          lambda: log_tools.check(folder, info.slot))
         except (log_tools.LogToolError, OSError) as exc:
             self._regrab(parent)
-            self.status_var.set("Repair Saves & Logs: the logs could not be checked; nothing was changed.")
-            messagebox.showerror("Repair Saves & Logs", str(exc), parent=parent)
+            self.status_var.set(T("gui.repair_check_failed", "Repair Saves & Logs: the logs could not be checked; "
+                                  "nothing was changed."))
+            messagebox.showerror(T("gui.repair_logs", "Repair Saves & Logs"), str(exc), parent=parent)
             return None
         self._regrab(parent)
         if not result.repairs:
-            self.status_var.set(f"Repair Saves & Logs: {_who(info)}: nothing to repair.")
+            self.status_var.set(T("gui.repair_nothing", "Repair Saves & Logs: {who}: nothing to repair.",
+                                  who=_who(info)))
         # The checklist always opens, as the Virtual Villagers patcher's does: it also holds Backups... and Game
         # speed..., and every kind is a row (one with nothing to do is shown disabled, with a gray note).
         return self._show_repair_checklist(parent, folder, info, result)
@@ -4071,11 +4305,12 @@ class VF1PatcherGUI:
         """A checklist row's whole list (the Virtual Villagers patcher's "Show the list..." window,
         _history_list_dialog): every line, in a scrolled read-only text, with Close."""
         window = tk.Toplevel(parent)
-        window.title(f"Repair Saves & Logs: {title}")
+        window.title(T("gui.repair_list_title", "Repair Saves & Logs: {title}", title=title))
         window.transient(parent)
         frame = ttk.Frame(window, padding=12)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text=f"{title} ({len(lines)}):", wraplength=760, justify="left").pack(anchor="w", pady=(0, 8))
+        ttk.Label(frame, text=T("gui.repair_list_heading", "{title} ({count}):", title=title, count=len(lines)),
+                  wraplength=760, justify="left").pack(anchor="w", pady=(0, 8))
         body = ttk.Frame(frame)
         body.pack(fill="both", expand=True)
         text = tk.Text(body, wrap="word", width=110, height=30)
@@ -4090,7 +4325,7 @@ class VF1PatcherGUI:
             window.destroy()
             self._regrab(parent)
 
-        ttk.Button(frame, text="Close", command=close).pack(anchor="w", pady=(8, 0))
+        ttk.Button(frame, text=T("gui.close", "Close"), command=close).pack(anchor="w", pady=(8, 0))
         window._vf1_text = text  # type: ignore[attr-defined]
         window._vf1_close = close  # type: ignore[attr-defined]
         window.protocol("WM_DELETE_WINDOW", close)
@@ -4118,12 +4353,14 @@ class VF1PatcherGUI:
         return dialog
 
     def _show_repair_checklist(self, parent: tk.Toplevel, folder: Path, info, result) -> tk.Toplevel:
-        window, frame = self._scrolling_dialog("Repair Saves & Logs")
+        title = T("gui.repair_logs", "Repair Saves & Logs")
+        window, frame = self._scrolling_dialog(title)
         window.transient(parent)
         ttk.Label(frame, text=f"{folder.name}\n{_who(info)}: {result.summary}", font=("Segoe UI", 10, "bold"),
                   wraplength=640, justify="left").pack(anchor="w")
-        ttk.Label(frame, text=("Tick what to repair. The save folder is backed up first, into <save folder>\\Backups\\"
-                               "Backup <date and time> (before repair); if anything fails, every file is put back."),
+        ttk.Label(frame, text=T("gui.repair_intro", "Tick what to repair. The save folder is backed up first, into "
+                                "<save folder>\\Backups\\Backup <date and time> (before repair); if anything fails, "
+                                "every file is put back."),
                   wraplength=640, justify="left").pack(anchor="w", pady=(4, 8))
         ticks: list[tuple[str, tk.BooleanVar]] = []
         shown_rows: list[tuple[str, ttk.Checkbutton]] = []
@@ -4135,8 +4372,8 @@ class VF1PatcherGUI:
         for row in sorted(result.rows, key=lambda r: r.addition):
             if row.addition and not heading:
                 heading = True
-                ttk.Label(frame, text="Add what older records lack:", font=("Segoe UI", 9, "bold")).pack(
-                    anchor="w", pady=(12, 0))
+                ttk.Label(frame, text=T("gui.repair_additions", "Add what older records lack:"),
+                          font=("Segoe UI", 9, "bold")).pack(anchor="w", pady=(12, 0))
             fix = row.fix
             var = tk.BooleanVar(master=window, value=fix is not None and fix.default)
             line = ttk.Frame(frame)
@@ -4148,7 +4385,8 @@ class VF1PatcherGUI:
                 # Choose... (the Virtual Villagers patcher's "Give villagers last names" row): the Last Names
                 # window at this family, to choose each one's last name -- there even when nobody lacks one.
                 choose_names = lambda: self._repair_last_names(window, folder, info)  # noqa: E731
-                ttk.Button(line, text="Choose…", command=choose_names).pack(side="left", padx=(8, 0))
+                ttk.Button(line, text=T("gui.choose_button", "Choose…"), command=choose_names).pack(side="left",
+                                                                                                   padx=(8, 0))
                 window._vf1_choose_names = choose_names  # type: ignore[attr-defined]
             if fix is None:
                 tick.state(["disabled"])
@@ -4160,11 +4398,12 @@ class VF1PatcherGUI:
             # patcher's long previews).
             preview = list(fix.lines[:PREVIEW_LINES])
             if len(fix.lines) > PREVIEW_LINES:
-                preview.append(f"... and {len(fix.lines) - PREVIEW_LINES} more")
+                preview.append(T("gui.preview_more", "... and {count} more", count=len(fix.lines) - PREVIEW_LINES))
                 show = (lambda title=fix.title, all_lines=list(fix.lines):
                         self._repair_list_dialog(window, title, all_lines))
                 lists[fix.id] = show
-                ttk.Button(line, text="Show the list…", command=show).pack(side="left", padx=(8, 0))
+                ttk.Button(line, text=T("gui.show_the_list", "Show the list…"), command=show).pack(side="left",
+                                                                                                  padx=(8, 0))
             ttk.Label(frame, text="\n".join(preview), wraplength=620, justify="left",
                       foreground=GRAY_NOTE).pack(anchor="w", padx=(22, 0))
         # This folder's backups and what each one holds (the Virtual Villagers patcher's Backups... row), read-only.
@@ -4175,18 +4414,21 @@ class VF1PatcherGUI:
             import vf1_backup_details_window
             return vf1_backup_details_window.show_backup_details(window, self._save_folders()[1], folder)
 
-        ttk.Button(backups_row, text="Backups…", command=backups).pack(side="left")
-        ttk.Label(backups_row, text="See every backup of this save folder: family members, generation, money, food, "
-                                    "game speed, last saved and last played").pack(side="left", padx=(8, 0))
+        ttk.Button(backups_row, text=T("gui.backups_button", "Backups…"), command=backups).pack(side="left")
+        ttk.Label(backups_row, text=T("gui.backups_row", "See every backup of this save folder: family members, "
+                                      "generation, money, food, game speed, last saved and last played")).pack(
+            side="left", padx=(8, 0))
         # The family's game speed (the Game Speed window, at this family).
         speed_row = ttk.Frame(frame)
         speed_row.pack(anchor="w", pady=(4, 0))
-        speed_now = next((s.state.label for s in game_speed.read_slots(folder)
+        speed_now = next((s.state.words(T) for s in game_speed.read_slots(folder)
                           if s.slot == info.slot and s.state is not None and not s.problem), None)
         speed = lambda: self._repair_game_speed(window, folder, info)  # noqa: E731
-        ttk.Button(speed_row, text="Game speed…", command=speed).pack(side="left")
-        ttk.Label(speed_row, text="Set this family's game speed in its save: Paused or Normal"
-                                  + (f" (now {speed_now})" if speed_now else "")).pack(side="left", padx=(8, 0))
+        ttk.Button(speed_row, text=T("gui.game_speed_button", "Game speed…"), command=speed).pack(side="left")
+        ttk.Label(speed_row, text=(T("gui.repair_speed_now", "Set this family's game speed in its save: Paused or "
+                                     "Normal (now {speed})", speed=speed_now) if speed_now else
+                                   T("gui.repair_speed", "Set this family's game speed in its save: Paused or "
+                                     "Normal"))).pack(side="left", padx=(8, 0))
         buttons = ttk.Frame(frame)
         buttons.pack(anchor="w", pady=(14, 0))
 
@@ -4197,22 +4439,24 @@ class VF1PatcherGUI:
         def start() -> None:
             ids = [fix_id for fix_id, var in ticks if var.get()]
             if not ids:
-                messagebox.showinfo("Repair Saves & Logs", "Tick at least one thing to repair.", parent=window)
+                messagebox.showinfo(title, T("gui.tick_one_repair", "Tick at least one thing to repair."),
+                                    parent=window)
                 return
             try:
-                done = self._run_with_wait("Repairing…\n\nThe save folder is backed up first.",
+                done = self._run_with_wait(T("gui.repairing_wait", "Repairing…\n\nThe save folder is backed up first."),
                                            lambda: log_tools.repair(folder, info.slot, ids))
             except (log_tools.LogToolError, save_backup.BackupError, OSError) as exc:
                 self._regrab(window)
-                self.status_var.set("Repair Saves & Logs: nothing was repaired.")
-                messagebox.showerror("Repair Saves & Logs", str(exc), parent=window)
+                self.status_var.set(T("gui.repair_nothing_repaired", "Repair Saves & Logs: nothing was repaired."))
+                messagebox.showerror(title, str(exc), parent=window)
                 return
-            self.status_var.set(f"Repair Saves & Logs: {_who(info)}: {len(done.done)} repair(s) done.")
+            self.status_var.set(T("gui.repair_done_status", "Repair Saves & Logs: {who}: {count} repair(s) done.",
+                                  who=_who(info), count=len(done.done)))
             close()
-            messagebox.showinfo("Repair Saves & Logs", log_tools.describe(done), parent=parent)
+            messagebox.showinfo(title, log_tools.describe(done), parent=parent)
 
-        ttk.Button(buttons, text="Repair", command=start).pack(side="left")
-        ttk.Button(buttons, text="Cancel", command=close).pack(side="left", padx=(8, 0))
+        ttk.Button(buttons, text=T("gui.repair_button", "Repair"), command=start).pack(side="left")
+        ttk.Button(buttons, text=T("gui.cancel", "Cancel"), command=close).pack(side="left", padx=(8, 0))
         window._vf1_rows = shown_rows  # type: ignore[attr-defined]
         window._vf1_lists = lists  # type: ignore[attr-defined]
         window._vf1_backups = backups  # type: ignore[attr-defined]
@@ -4233,15 +4477,16 @@ class VF1PatcherGUI:
         autofill, Random last names and By generation (vf1_tree_last_names). The renames run off the main thread."""
         documents, folders = self._save_folders()
         if documents is None:
-            messagebox.showerror("Last Names", "Windows did not report where your Documents folder is, so the save "
-                                 "folders cannot be found.")
+            messagebox.showerror(T("gui.last_names", "Last Names"),
+                                 T("gui.no_documents", "Windows did not report where your Documents folder is, so the "
+                                   "save folders cannot be found."))
             return None
         folders = [folder for folder in folders if any(s.name is not None for s in rename_family.read_slots(folder))]
         if not folders:
             messagebox.showinfo(
-                "Last Names",
-                f"No modded family saves were found in {documents / 'LDW'}.\n\nStart a family in the modded game "
-                "first; it makes its save folder then.")
+                T("gui.last_names", "Last Names"),
+                T("gui.no_family_saves_found", "No modded family saves were found in {folder}.\n\nStart a family in "
+                  "the modded game first; it makes its save folder then.", folder=documents / "LDW"))
             return None
         return self._show_last_names_dialog(folders)
 
@@ -4250,19 +4495,20 @@ class VF1PatcherGUI:
         import random as _random
         import vf1_genealogy as genealogy
         import vf1_tree_last_names as tree_names
-        dialog, frame = self._scrolling_dialog("Last Names")
+        dialog, frame = self._scrolling_dialog(T("gui.last_names", "Last Names"))
         ttk.Label(
             frame,
-            text=("Family Members Have Last Names: the family's rule for its babies' last names, each person's own rule "
-                  "for their children (it always wins over the family's), and the last name of everyone in the family "
-                  "tree, living and dead. A baby takes its last name by the rule; the founder takes the family's name; "
-                  "an adopted child takes the family's last name; a married-in spouse arrives with a random one from "
-                  "the list. Set one person's last name and the boxes of their children and grandchildren fill in by "
-                  "the rules (a box you typed yourself is never changed). Random last names and By generation fill "
-                  "many boxes at once. The changed names show in red bold; nothing is written until you press Save. "
-                  "Changing a last name renames that person in the save, in every log and in the family tree. The game "
-                  "must be closed for a rename: the save folder is backed up first, into <save folder>\\Backups\\Backup "
-                  "<date and time> (before last names)."),
+            text=T("gui.last_names_intro",
+                   "Family Members Have Last Names: the family's rule for its babies' last names, each person's own "
+                   "rule for their children (it always wins over the family's), and the last name of everyone in the "
+                   "family tree, living and dead. A baby takes its last name by the rule; the founder takes the "
+                   "family's name; an adopted child takes the family's last name; a married-in spouse arrives with a "
+                   "random one from the list. Set one person's last name and the boxes of their children and "
+                   "grandchildren fill in by the rules (a box you typed yourself is never changed). Random last names "
+                   "and By generation fill many boxes at once. The changed names show in red bold; nothing is written "
+                   "until you press Save. Changing a last name renames that person in the save, in every log and in "
+                   "the family tree. The game must be closed for a rename: the save folder is backed up first, into "
+                   "<save folder>\\Backups\\Backup <date and time> (before last names)."),
             wraplength=640, justify="left",
         ).grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 10))
         folder_var = tk.StringVar()
@@ -4272,38 +4518,42 @@ class VF1PatcherGUI:
         state: dict = {"slots": [], "rows": [], "tree": None, "living": set(), "vars": {}, "labels": {}, "marks": {},
                        "typed": set(), "pinned": set(), "held": set(), "unfit": {}, "how": None, "random": None}
         filling = [False]
-        rule_labels = list(last_names.FAMILY_RULES.values())
-        own_labels = list(last_names.OWN_RULES.values())
+        # The rules' names as the drop-downs show them, in the rules' order: a choice is found by its place in these
+        # lists (rule_key, own_of), so it is the same in any language.
+        rule_labels = [T(label) for label in last_names.FAMILY_RULES.values()]
+        own_labels = [T(label) for label in last_names.OWN_RULES.values()]
+        own_shown = dict(zip(last_names.OWN_RULES, own_labels))
         normal_font = tkfont.nametofont("TkDefaultFont")
         bold_font = normal_font.copy()
         bold_font.configure(weight="bold")
         dialog._vf1_bold_font = bold_font  # type: ignore[attr-defined]   # kept: a dropped font is deleted
 
-        ttk.Label(frame, text="Save folder:").grid(row=1, column=0, sticky="w")
+        ttk.Label(frame, text=T("gui.save_folder_label", "Save folder:")).grid(row=1, column=0, sticky="w")
         folder_box = ttk.Combobox(frame, textvariable=folder_var, values=[folder.name for folder in folders],
                                   state="readonly", width=48)
         folder_box.grid(row=1, column=1, columnspan=3, sticky="we", pady=2)
-        ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
+        ttk.Label(frame, text=T("gui.family_label", "Family:")).grid(row=2, column=0, sticky="nw", pady=(4, 0))
         slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
         slot_list.grid(row=2, column=1, columnspan=3, sticky="we", pady=(4, 2))
-        ttk.Label(frame, text="Last names come from:").grid(row=3, column=0, sticky="w", pady=(8, 0))
+        ttk.Label(frame, text=T("gui.last_names_from", "Last names come from:")).grid(row=3, column=0, sticky="w",
+                                                                                      pady=(8, 0))
         rule_box = ttk.Combobox(frame, textvariable=rule_var, values=rule_labels, state="readonly", width=34)
         rule_box.grid(row=3, column=1, columnspan=3, sticky="w", pady=(8, 0))
-        people = ttk.LabelFrame(frame, text="Everyone in the family tree", padding=8)
+        people = ttk.LabelFrame(frame, text=T("gui.everyone_in_tree", "Everyone in the family tree"), padding=8)
         people.grid(row=4, column=0, columnspan=4, sticky="we", pady=(10, 0))
         ttk.Label(frame, textvariable=unfit_var, foreground="#a01010", wraplength=640, justify="left").grid(
             row=5, column=0, columnspan=4, sticky="w", pady=(4, 0))
-        by_generation = ttk.LabelFrame(frame, text="By generation", padding=8)
+        by_generation = ttk.LabelFrame(frame, text=T("gui.by_generation", "By generation"), padding=8)
         by_generation.grid(row=6, column=0, columnspan=4, sticky="we", pady=(10, 0))
         ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=640, justify="left").grid(
             row=7, column=0, columnspan=4, sticky="w", pady=(4, 0))
         buttons = ttk.Frame(frame)
         buttons.grid(row=8, column=0, columnspan=4, sticky="w", pady=(12, 0))
-        random_button = ttk.Button(buttons, text="Random last names…")
+        random_button = ttk.Button(buttons, text=T("gui.random_last_names_button", "Random last names…"))
         random_button.pack(side="left")
-        save_button = ttk.Button(buttons, text="Save")
+        save_button = ttk.Button(buttons, text=T("gui.save_button", "Save"))
         save_button.pack(side="left", padx=(16, 0))
-        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -4320,10 +4570,10 @@ class VF1PatcherGUI:
             return {pid: box_of(pid) for pid in state["vars"]}
 
         def rule_key() -> str | None:
-            return next((k for k, v in last_names.FAMILY_RULES.items() if v == rule_var.get()), None)
+            return next((k for k, v in zip(last_names.FAMILY_RULES, rule_labels) if v == rule_var.get()), None)
 
         def own_of(own_var) -> str:
-            return next((k for k, v in last_names.OWN_RULES.items() if v == own_var.get()), "")
+            return next((k for k, v in zip(last_names.OWN_RULES, own_labels) if v == own_var.get()), "")
 
         def tree_now():
             """The family tree with the rules as the window shows them (the pending family and own rules)."""
@@ -4398,15 +4648,15 @@ class VF1PatcherGUI:
             problem = None
             tree = state["tree"]
             if folder() is None:
-                problem = "No save folder was found for this game."
+                problem = T("gui.no_save_folder_found", "No save folder was found for this game.")
             elif chosen_slot() is None:
-                problem = "Choose a family."
+                problem = T("gui.choose_family", "Choose a family.")
             elif tree is not None:
                 renames, _own, _who = wanted()
                 for key, news in renames.items():
                     if len(news) > 1:
-                        problem = (f"{key[0]}: two people of this name and look would get different last names, so "
-                                   "they cannot be told apart in the logs.")
+                        problem = T("gui.last_names_clash", "{name}: two people of this name and look would get "
+                                    "different last names, so they cannot be told apart in the logs.", name=key[0])
                         break
                     new = next(iter(news))
                     problem = last_names.name_problem(new)
@@ -4437,7 +4687,8 @@ class VF1PatcherGUI:
                 state["marks"][person.pid].set(why)
             left = [f"{tree.by_id[pid].name.rstrip(' ')}: {why}" for pid, why in state["unfit"].items()
                     if pid in tree.by_id]
-            unfit_var.set(("Left as they are (no last name could be given): " + "; ".join(left) + ".") if left else "")
+            unfit_var.set(T("gui.last_names_left", "Left as they are (no last name could be given): {people}.",
+                            people="; ".join(left)) if left else "")
 
         def load_people() -> None:
             for child in people.winfo_children():
@@ -4454,7 +4705,7 @@ class VF1PatcherGUI:
             except last_names.RecordError as exc:
                 problem_var.set(str(exc))
                 rec = last_names.Record()
-            rule_var.set(last_names.FAMILY_RULES[rec.family_rule])
+            rule_var.set(rule_labels[list(last_names.FAMILY_RULES).index(rec.family_rule)])
             members = last_names.family_members(where, info.slot)
             family = last_names.family_name(where, info.slot).strip()
             try:
@@ -4470,8 +4721,9 @@ class VF1PatcherGUI:
             state["tree"] = tree
             state["living"] = {m.key for m in members}
             known = tuple(tree.known)
-            for column, heading in enumerate(("Family member (age, generation)", "Last name (pick or type)",
-                                              "Their children's last names")):
+            for column, heading in enumerate((T("gui.last_names_member_heading", "Family member (age, generation)"),
+                                              T("gui.last_names_name_heading", "Last name (pick or type)"),
+                                              T("gui.last_names_children_heading", "Their children's last names"))):
                 ttk.Label(people, text=heading, font=("Segoe UI", 9, "bold")).grid(row=0, column=column, sticky="w",
                                                                                  padx=(0, 10))
             for row, person in enumerate(tree.people, start=1):
@@ -4484,7 +4736,7 @@ class VF1PatcherGUI:
                 box.grid(row=row, column=1, sticky="w", padx=(0, 10), pady=1)
                 own_var = None
                 if person.key in state["living"]:
-                    own_var = tk.StringVar(value=last_names.OWN_RULES.get(rec.own_rule(person.key) or "", own_labels[0]))
+                    own_var = tk.StringVar(value=own_shown.get(rec.own_rule(person.key) or "", own_labels[0]))
                     ttk.Combobox(people, textvariable=own_var, values=own_labels, state="readonly", width=30).grid(
                         row=row, column=2, sticky="w", pady=1)
                     own_var.trace_add("write", refresh_check)
@@ -4497,8 +4749,8 @@ class VF1PatcherGUI:
                 state["marks"][person.pid] = mark
                 state["rows"].append((person, last_var, own_var, known))
             if not tree.people:
-                ttk.Label(people, text="Nobody of this family is known.").grid(row=1, column=0, columnspan=3,
-                                                                              sticky="w")
+                ttk.Label(people, text=T("gui.nobody_known", "Nobody of this family is known.")).grid(
+                    row=1, column=0, columnspan=3, sticky="w")
             load_generations()
             refresh_check()
 
@@ -4529,8 +4781,9 @@ class VF1PatcherGUI:
                         continue
                     problem = tree.problem(person)
                     if problem or not tree.fits(person, last):
-                        state["unfit"][person.pid] = problem or (f"{person.name.rstrip(' ')} {last} does not fit, "
-                                                                 "even as a long name")
+                        state["unfit"][person.pid] = problem or T(
+                            "gui.last_name_does_not_fit", "{name} {last} does not fit, even as a long name",
+                            name=person.name.rstrip(" "), last=last)
                         continue
                     state["unfit"].pop(person.pid, None)
                     state["vars"][person.pid].set(last)
@@ -4574,7 +4827,8 @@ class VF1PatcherGUI:
             if names:
                 set_people([(person, _random.SystemRandom().choice(names))])
             else:
-                state["unfit"][person.pid] = "no last name from the list fits, even as a long name"
+                state["unfit"][person.pid] = T("gui.no_last_name_fits", "no last name from the list fits, even as a "
+                                               "long name")
                 refresh_check()
 
         def show_generation(*_args) -> None:
@@ -4596,7 +4850,7 @@ class VF1PatcherGUI:
                 if tree.problem(person):
                     box.configure(state="disabled")
                 box.grid(row=row, column=1, sticky="w", padx=(0, 6), pady=1)
-                button = ttk.Button(holder, text="Random", command=lambda p=person: random_one(p))
+                button = ttk.Button(holder, text=T("gui.random_button", "Random"), command=lambda p=person: random_one(p))
                 if tree.problem(person):
                     button.configure(state="disabled")
                 button.grid(row=row, column=2, sticky="w", pady=1)
@@ -4607,21 +4861,22 @@ class VF1PatcherGUI:
                 child.destroy()
             generation_state["frame"] = None
             there = generations_there()
-            ttk.Label(by_generation, text="Generation:").grid(row=0, column=0, sticky="w")
+            ttk.Label(by_generation, text=T("gui.generation_label", "Generation:")).grid(row=0, column=0, sticky="w")
             values = [str(n) for n in range(1, tree_names.MAX_GENERATION + 1)]
             pick = ttk.Combobox(by_generation, textvariable=generation_var, values=values, state="readonly", width=5)
             pick.grid(row=0, column=1, sticky="w", padx=(6, 12))
-            ttk.Label(by_generation, text=(f"(generations 1 to {there[-1]} are in this family; 1 is the founders)"
-                                           if there else "(nobody is known)")).grid(row=0, column=2, columnspan=3,
-                                                                                    sticky="w")
-            ttk.Label(by_generation, text="Set for the whole generation:").grid(row=1, column=0, columnspan=2,
-                                                                               sticky="w", pady=(6, 0))
+            ttk.Label(by_generation, text=(T("gui.generations_there", "(generations 1 to {last} are in this family; "
+                                             "1 is the founders)", last=there[-1])
+                                           if there else T("gui.nobody_is_known", "(nobody is known)"))).grid(
+                row=0, column=2, columnspan=3, sticky="w")
+            ttk.Label(by_generation, text=T("gui.set_whole_generation", "Set for the whole generation:")).grid(
+                row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
             ttk.Combobox(by_generation, textvariable=whole_var, values=list(last_names.POOL), width=22).grid(
                 row=1, column=2, sticky="w", padx=(0, 6), pady=(6, 0))
-            ttk.Button(by_generation, text="Set", command=set_generation).grid(row=1, column=3, sticky="w",
-                                                                               pady=(6, 0))
-            ttk.Button(by_generation, text="Random", command=random_generation).grid(row=1, column=4, sticky="w",
-                                                                                     padx=(6, 0), pady=(6, 0))
+            ttk.Button(by_generation, text=T("gui.set_button", "Set"), command=set_generation).grid(
+                row=1, column=3, sticky="w", pady=(6, 0))
+            ttk.Button(by_generation, text=T("gui.random_button", "Random"), command=random_generation).grid(
+                row=1, column=4, sticky="w", padx=(6, 0), pady=(6, 0))
             pick.bind("<<ComboboxSelected>>", show_generation)
             generation_var.set(str(there[0]) if there else "")
             show_generation()
@@ -4640,7 +4895,7 @@ class VF1PatcherGUI:
             saved_unfit = dict(state["unfit"])
             remembered = state["random"] or {"who": "missing", "families": True, "seed": tree_names.random_seed()}
             sub = tk.Toplevel(dialog)
-            sub.title("Random last names")
+            sub.title(T("gui.random_last_names", "Random last names"))
             sub.transient(dialog)
             sub_frame = scrollable_frame(sub, padding=12)
             who_var = tk.StringVar(value=remembered["who"])
@@ -4648,26 +4903,28 @@ class VF1PatcherGUI:
             seed_var = tk.StringVar(value=str(remembered["seed"]))
             summary = tk.StringVar()
             ttk.Label(sub_frame, wraplength=520, justify="left",
-                      text="Random last names, drawn from the list, for everyone in the family tree, living and dead. "
-                           "The names show in the Last Names window behind this one in red bold; change any of them, "
-                           "or press Reroll for others. Nothing is written until you press Save in the Last Names "
-                           "window.").pack(anchor="w")
-            who_box = ttk.LabelFrame(sub_frame, text="Who", padding=8)
+                      text=T("gui.random_last_names_intro",
+                             "Random last names, drawn from the list, for everyone in the family tree, living and "
+                             "dead. The names show in the Last Names window behind this one in red bold; change any of "
+                             "them, or press Reroll for others. Nothing is written until you press Save in the Last "
+                             "Names window.")).pack(anchor="w")
+            who_box = ttk.LabelFrame(sub_frame, text=T("gui.random_who", "Who"), padding=8)
             who_box.pack(fill="x", pady=(8, 0))
-            ttk.Radiobutton(who_box, text="Only those who have no last name", variable=who_var,
-                            value="missing").pack(anchor="w")
-            ttk.Radiobutton(who_box, text="Everyone (replaces the last names they have now)", variable=who_var,
-                            value="everyone").pack(anchor="w")
-            family_box = ttk.LabelFrame(sub_frame, text="Families", padding=8)
+            ttk.Radiobutton(who_box, text=T("gui.random_who_missing", "Only those who have no last name"),
+                            variable=who_var, value="missing").pack(anchor="w")
+            ttk.Radiobutton(who_box, text=T("gui.random_who_everyone", "Everyone (replaces the last names they have "
+                                            "now)"), variable=who_var, value="everyone").pack(anchor="w")
+            family_box = ttk.LabelFrame(sub_frame, text=T("gui.random_families", "Families"), padding=8)
             family_box.pack(fill="x", pady=(8, 0))
-            ttk.Radiobutton(family_box, text="Fully random per person", variable=families_var,
+            ttk.Radiobutton(family_box, text=T("gui.random_each", "Fully random per person"), variable=families_var,
                             value="each").pack(anchor="w")
-            ttk.Radiobutton(family_box, text="Each family shares one random name (founders and married-in spouses get "
-                            "one from the list; children follow their parents by the family's rules)",
+            ttk.Radiobutton(family_box, text=T("gui.random_family", "Each family shares one random name (founders and "
+                                               "married-in spouses get one from the list; children follow their "
+                                               "parents by the family's rules)"),
                             variable=families_var, value="family").pack(anchor="w")
             seed_row = ttk.Frame(sub_frame)
             seed_row.pack(anchor="w", pady=(8, 0))
-            ttk.Label(seed_row, text="Seed:").pack(side="left")
+            ttk.Label(seed_row, text=T("gui.seed_label", "Seed:")).pack(side="left")
             ttk.Entry(seed_row, textvariable=seed_var, width=10).pack(side="left", padx=(6, 0))
             ttk.Label(sub_frame, textvariable=summary, wraplength=520, justify="left").pack(anchor="w", pady=(8, 0))
 
@@ -4689,7 +4946,7 @@ class VF1PatcherGUI:
                 restore()
                 seed = seed_now()
                 if seed is None:
-                    summary.set("The seed is a whole number.")
+                    summary.set(T("gui.seed_whole_number", "The seed is a whole number."))
                     refresh_check()
                     return
                 targets = tree_names.random_targets(tree, who_var.get(), snapshot)
@@ -4703,11 +4960,12 @@ class VF1PatcherGUI:
                 for pid in targets:
                     state["unfit"].pop(pid, None)
                 state["unfit"].update(found.unfit)
-                text = f"{len(changed)} people get a new last name."
+                text = T("gui.random_count", "{count} people get a new last name.", count=len(changed))
                 if found.unfit:
-                    text += (f" {len(found.unfit)} cannot be given one and are left as they are: "
-                             + "; ".join(f"{tree.by_id[pid].name.rstrip(' ')} ({why})"
-                                         for pid, why in found.unfit.items()) + ".")
+                    text += " " + T("gui.random_unfit", "{count} cannot be given one and are left as they are: "
+                                    "{people}.", count=len(found.unfit),
+                                    people="; ".join(f"{tree.by_id[pid].name.rstrip(' ')} ({why})"
+                                                     for pid, why in found.unfit.items()))
                 summary.set(text)
                 refresh_check()
 
@@ -4721,21 +4979,24 @@ class VF1PatcherGUI:
                 changed_now = [p for p in tree.people if now_boxes.get(p.pid, "") != snapshot.get(p.pid, "")]
                 replaced = [p for p in changed_now if snapshot.get(p.pid)]
                 if who_var.get() == "everyone" and replaced and not messagebox.askokcancel(
-                        "Random last names",
-                        f"This changes the last name of {len(replaced)} people who have one now, so the whole "
-                        "family's names change: in the save, in every log and in the family tree. A backup of the "
-                        "save folder is made first, and nothing is written until you press Save in the Last Names "
-                        "window.\n\nReplace their last names?", icon="warning", parent=sub):
+                        T("gui.random_last_names", "Random last names"),
+                        T("gui.random_replace_question", "This changes the last name of {count} people who have one "
+                          "now, so the whole family's names change: in the save, in every log and in the family "
+                          "tree. A backup of the save folder is made first, and nothing is written until you press "
+                          "Save in the Last Names window.\n\nReplace their last names?", count=len(replaced)),
+                        icon="warning", parent=sub):
                     return
                 asked = [p for p in changed_now if p.pid in earlier and not snapshot.get(p.pid)]
                 if asked:
-                    lines = "\n".join(f"{p.label()}: an earlier record calls them {' or '.join(earlier[p.pid])}"
+                    lines = "\n".join(T("gui.earlier_record", "{person}: an earlier record calls them {names}",
+                                        person=p.label(),
+                                        names=T("gui.or", " or ").join(earlier[p.pid]))
                                       for p in asked)
                     answer = messagebox.askyesnocancel(
-                        "Random last names",
-                        f"Earlier records give these people a last name:\n\n{lines}\n\n"
-                        "Yes: give them the random names anyway.\nNo: leave them as they are (no change).\n"
-                        "Cancel: go back.", icon="warning", parent=sub)
+                        T("gui.random_last_names", "Random last names"),
+                        T("gui.earlier_records_question", "Earlier records give these people a last name:\n\n{lines}"
+                          "\n\nYes: give them the random names anyway.\nNo: leave them as they are (no change).\n"
+                          "Cancel: go back.", lines=lines), icon="warning", parent=sub)
                     if answer is None:
                         return
                     if not answer:
@@ -4763,9 +5024,9 @@ class VF1PatcherGUI:
                 variable.trace_add("write", preview)
             row = ttk.Frame(sub_frame)
             row.pack(anchor="w", pady=(12, 0))
-            ttk.Button(row, text="Reroll", command=reroll).pack(side="left")
-            ttk.Button(row, text="Use these", command=apply_it).pack(side="left", padx=(16, 0))
-            ttk.Button(row, text="Cancel", command=cancel).pack(side="left", padx=8)
+            ttk.Button(row, text=T("gui.reroll", "Reroll"), command=reroll).pack(side="left")
+            ttk.Button(row, text=T("gui.use_these", "Use these"), command=apply_it).pack(side="left", padx=(16, 0))
+            ttk.Button(row, text=T("gui.cancel", "Cancel"), command=cancel).pack(side="left", padx=8)
             sub.protocol("WM_DELETE_WINDOW", cancel)
             preview()
             sub._vf1_who = who_var  # type: ignore[attr-defined]
@@ -4803,29 +5064,34 @@ class VF1PatcherGUI:
                 lines = "\n".join(f"{key[0]} -> {new}" for key, new in renames.items())
                 left = [f"{state['tree'].by_id[pid].name.rstrip(' ')}: {why}" for pid, why in state["unfit"].items()
                         if pid in state["tree"].by_id]
-                more = ("\n\nLeft as they are (no last name could be given):\n" + "\n".join(left)) if left else ""
+                more = ("\n\n" + T("gui.last_names_left_list", "Left as they are (no last name could be given):\n"
+                                   "{people}", people="\n".join(left))) if left else ""
                 if not messagebox.askyesno(
-                        "Last Names",
-                        f"Rename these members of \"{info.name}\" (Save {info.slot}) in the save, in every log and in "
-                        f"the family tree?\n\n{lines}{more}\n\nThe save folder is backed up first.", parent=dialog):
+                        T("gui.last_names", "Last Names"),
+                        T("gui.last_names_confirm", "Rename these members of \"{family}\" (Save {slot}) in the save, "
+                          "in every log and in the family tree?\n\n{lines}{more}\n\nThe save folder is backed up "
+                          "first.", family=info.name, slot=info.slot, lines=lines, more=more), parent=dialog):
                     return
             how = state["how"]
             try:
                 result = self._run_with_wait(
-                    "Giving the last names…\n\nThe save folder is backed up first.",
+                    T("gui.giving_last_names_wait", "Giving the last names…\n\nThe save folder is backed up first."),
                     lambda: last_names.give_last_names(where, info.slot, renames, rule, own, everyone=everyone,
                                                        how=how))
             except (last_names.LastNamesError, save_backup.BackupError, OSError) as exc:
-                self.status_var.set("Last Names: nothing was changed.")
-                messagebox.showerror("Last Names", str(exc), parent=dialog)
+                self.status_var.set(T("gui.last_names_nothing", "Last Names: nothing was changed."))
+                messagebox.showerror(T("gui.last_names", "Last Names"), str(exc), parent=dialog)
                 load_people()
                 return
-            self.status_var.set(f"Last Names: Save {info.slot} saved.")
-            message = f"The last-name rules of \"{info.name}\" (Save {info.slot}) are saved."
+            self.status_var.set(T("gui.last_names_saved_status", "Last Names: Save {slot} saved.", slot=info.slot))
+            message = T("gui.last_names_saved", "The last-name rules of \"{family}\" (Save {slot}) are saved.",
+                        family=info.name, slot=info.slot)
             if result.renamed:
-                message += (f"\n\n{len(result.renamed)} family member(s) renamed; {len(result.changed)} file(s) changed "
-                            f"and read back.\n\nBackup: {result.backup.backup_folder}")
-            messagebox.showinfo("Last Names", message, parent=dialog)
+                message += "\n\n" + T("gui.last_names_renamed", "{renamed} family member(s) renamed; {changed} file(s) "
+                                      "changed and read back.", renamed=len(result.renamed),
+                                      changed=len(result.changed))
+                message += "\n\n" + T("gui.backup_line", "Backup: {folder}", folder=result.backup.backup_folder)
+            messagebox.showinfo(T("gui.last_names", "Last Names"), message, parent=dialog)
             load_people()
 
         def choose(index: int) -> None:          # a click on a family (the tests)
@@ -4871,24 +5137,25 @@ class VF1PatcherGUI:
         refusal comes from vf1_copy_slot. The copy itself runs off the main thread."""
         documents, folders = self._save_folders()
         if documents is None:
-            messagebox.showerror("Copy Player Slot", "Windows did not report where your Documents folder is, so "
-                                 "the save folders cannot be found.")
+            messagebox.showerror(T("gui.copy_player_slot", "Copy Player Slot"),
+                                 T("gui.no_documents", "Windows did not report where your Documents folder is, so the "
+                                   "save folders cannot be found."))
             return None
         folders = [folder for folder in folders if any(s.name is not None for s in copy_slot.read_slots(folder))]
         if not folders:
             messagebox.showinfo(
-                "Copy Player Slot",
-                f"No modded family saves were found in {documents / 'LDW'}.\n\nStart a family in the modded game "
-                "first; it makes its save folder then.")
+                T("gui.copy_player_slot", "Copy Player Slot"),
+                T("gui.no_family_saves_found", "No modded family saves were found in {folder}.\n\nStart a family in "
+                  "the modded game first; it makes its save folder then.", folder=documents / "LDW"))
             return None
         return self._show_copy_dialog(folders)
 
-    def _copy_prompt(self, parent: tk.Misc, text: str, title: str = "Copy Player Slot") -> tk.Toplevel:
+    def _copy_prompt(self, parent: tk.Misc, text: str, title: str | None = None) -> tk.Toplevel:
         """The Yes / No question before a copy, held the Windows way. No is the default: it has the focus, and
         Return and Escape answer No (as the Virtual Villagers patcher's Move Files question); only a click on Yes
         (or Space on it) copies. The answer is in prompt._vf1_answer["yes"]."""
         prompt = tk.Toplevel(parent)
-        prompt.title(title)
+        prompt.title(title if title is not None else T("gui.copy_player_slot", "Copy Player Slot"))
         prompt.transient(parent)
         prompt.resizable(False, False)
         answer = {"yes": False}
@@ -4902,9 +5169,9 @@ class VF1PatcherGUI:
             answer["yes"] = yes
             prompt.destroy()
 
-        yes_button = ttk.Button(buttons, text="Yes", command=lambda: finish(True))
+        yes_button = ttk.Button(buttons, text=T("gui.yes", "Yes"), command=lambda: finish(True))
         yes_button.pack(side="left")
-        no_button = ttk.Button(buttons, text="No", default="active", command=lambda: finish(False))
+        no_button = ttk.Button(buttons, text=T("gui.no", "No"), default="active", command=lambda: finish(False))
         no_button.pack(side="left", padx=(8, 0))
         for key in ("<Return>", "<KP_Enter>", "<Escape>"):
             prompt.bind(key, lambda _event: finish(False))
@@ -4960,9 +5227,9 @@ class VF1PatcherGUI:
             answer["yes"] = yes
             prompt.destroy()
 
-        yes_button = ttk.Button(buttons, text="Yes", command=lambda: finish(True))
+        yes_button = ttk.Button(buttons, text=T("gui.yes", "Yes"), command=lambda: finish(True))
         yes_button.pack(side="left")
-        no_button = ttk.Button(buttons, text="No", default="active", command=lambda: finish(False))
+        no_button = ttk.Button(buttons, text=T("gui.no", "No"), default="active", command=lambda: finish(False))
         no_button.pack(side="left", padx=(8, 0))
         for key in ("<Return>", "<KP_Enter>", "<Escape>"):
             prompt.bind(key, lambda _event: finish(False))
@@ -4982,23 +5249,28 @@ class VF1PatcherGUI:
         return bool(prompt._vf1_answer["yes"])  # type: ignore[attr-defined]
 
     def _show_copy_dialog(self, folders: list[Path]) -> tk.Toplevel:
-        dialog, frame = self._scrolling_dialog("Copy Player Slot")
+        dialog, frame = self._scrolling_dialog(T("gui.copy_player_slot", "Copy Player Slot"))
         ttk.Label(
             frame,
-            text=("Copies a family into another save slot under a new name, with everything the patcher keeps for "
-                  "it (its Family History log, Family Tree files, Children, Outfits and Slot files). The family you "
-                  "copy is not changed. The game must be closed: it saves by itself every 10 minutes and when you "
-                  "quit it, which would write over the new slot. The save folder is backed up first, into <save "
-                  "folder>\\Backups\\Backup <date and time> (before copy). A slot with no save file is empty, as the "
-                  "game sees it. Copying into a slot that holds a family replaces that family (you are asked first); "
-                  "its files are kept in Backups\\Replaced by copy <date>.\n\n"
-                  "Move instead takes the family itself, keeping its name, to the other slot with everything tied to "
-                  "its slot -- its save and the game's older copies of it, its Family History log, Family Tree files, "
-                  "Children, Outfits, Names and Slot files -- and leaves its slot empty. You see every file before "
-                  "saying Yes; the folder is backed up first (\"before move\").\n\n"
-                  "Delete sends every file of a slot -- its save, logs, data, family tree files and its files inside "
-                  "every backup -- to the Recycle Bin, where it can be put back. Pictures stay. You see every file and "
-                  "are asked twice."),
+            text=T("gui.copy_intro_copy",
+                   "Copies a family into another save slot under a new name, with everything the patcher keeps for "
+                   "it (its Family History log, Family Tree files, Children, Outfits and Slot files). The family you "
+                   "copy is not changed. The game must be closed: it saves by itself every 10 minutes and when you "
+                   "quit it, which would write over the new slot. The save folder is backed up first, into <save "
+                   "folder>\\Backups\\Backup <date and time> (before copy). A slot with no save file is empty, as the "
+                   "game sees it. Copying into a slot that holds a family replaces that family (you are asked first); "
+                   "its files are kept in Backups\\Replaced by copy <date>.")
+            + "\n\n"
+            + T("gui.copy_intro_move",
+                "Move instead takes the family itself, keeping its name, to the other slot with everything tied to "
+                "its slot -- its save and the game's older copies of it, its Family History log, Family Tree files, "
+                "Children, Outfits, Names and Slot files -- and leaves its slot empty. You see every file before "
+                "saying Yes; the folder is backed up first (\"before move\").")
+            + "\n\n"
+            + T("gui.copy_intro_delete",
+                "Delete sends every file of a slot -- its save, logs, data, family tree files and its files inside "
+                "every backup -- to the Recycle Bin, where it can be put back. Pictures stay. You see every file and "
+                "are asked twice."),
             wraplength=560, justify="left",
         ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
         folder_var = tk.StringVar()
@@ -5008,26 +5280,33 @@ class VF1PatcherGUI:
         mode_var = tk.StringVar(value="copy")
         state: dict = {"slots": [], "families": [], "targets": [], "deletable": []}
 
-        ttk.Label(frame, text="Save folder:").grid(row=1, column=0, sticky="w")
+        ttk.Label(frame, text=T("gui.save_folder_label", "Save folder:")).grid(row=1, column=0, sticky="w")
         folder_box = ttk.Combobox(frame, textvariable=folder_var, values=[folder.name for folder in folders],
                                   state="readonly", width=48)
         folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
-        ttk.Label(frame, text="Do:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
+        ttk.Label(frame, text=T("gui.do_label", "Do:")).grid(row=2, column=0, sticky="nw", pady=(4, 0))
         modes = ttk.Frame(frame)
         modes.grid(row=2, column=1, columnspan=2, sticky="w", pady=(4, 2))
-        for value, words in (("copy", "Copy (a second family, under a new name)"),
-                             ("move", "Move (the same family and all its files; its slot is left empty)"),
-                             ("delete", "Delete (every file of the slot to the Recycle Bin; pictures stay)")):
+        for value, words in (("copy", T("gui.mode_copy", "Copy (a second family, under a new name)")),
+                             ("move", T("gui.mode_move", "Move (the same family and all its files; its slot is left "
+                                        "empty)")),
+                             ("delete", T("gui.mode_delete", "Delete (every file of the slot to the Recycle Bin; "
+                                          "pictures stay)"))):
             ttk.Radiobutton(modes, text=words, value=value, variable=mode_var).pack(anchor="w")
-        from_label = ttk.Label(frame, text="Copy family:")
+        from_words = {"copy": T("gui.copy_family_label", "Copy family:"),
+                      "move": T("gui.move_family_label", "Move family:"),
+                      "delete": T("gui.delete_slot_label", "Delete slot:")}
+        button_words = {"copy": T("gui.copy_button", "Copy"), "move": T("gui.move_button", "Move"),
+                        "delete": T("gui.delete_button", "Delete")}
+        from_label = ttk.Label(frame, text=from_words["copy"])
         from_label.grid(row=3, column=0, sticky="nw", pady=(4, 0))
         source_box, source_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
         source_box.grid(row=3, column=1, columnspan=2, sticky="we", pady=(4, 2))
-        to_label = ttk.Label(frame, text="Into slot:")
+        to_label = ttk.Label(frame, text=T("gui.into_slot_label", "Into slot:"))
         to_label.grid(row=4, column=0, sticky="nw", pady=(4, 0))
         target_box, target_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
         target_box.grid(row=4, column=1, columnspan=2, sticky="we", pady=(4, 2))
-        ttk.Label(frame, text="New name:").grid(row=5, column=0, sticky="w", pady=(8, 0))
+        ttk.Label(frame, text=T("gui.new_name_label", "New name:")).grid(row=5, column=0, sticky="w", pady=(8, 0))
         name_entry = ttk.Entry(frame, textvariable=name_var, width=36)
         name_entry.grid(row=5, column=1, sticky="w", pady=(8, 0))
         counter = ttk.Label(frame, textvariable=counter_var)
@@ -5036,9 +5315,9 @@ class VF1PatcherGUI:
             row=6, column=0, columnspan=3, sticky="w", pady=(4, 0))
         buttons = ttk.Frame(frame)
         buttons.grid(row=7, column=0, columnspan=3, sticky="w", pady=(12, 0))
-        copy_button = ttk.Button(buttons, text="Copy")
+        copy_button = ttk.Button(buttons, text=button_words["copy"])
         copy_button.pack(side="left")
-        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -5054,31 +5333,33 @@ class VF1PatcherGUI:
         def refresh_check(*_args) -> None:
             name = name_var.get()
             how = mode()
-            from_label.configure(text={"copy": "Copy family:", "move": "Move family:", "delete": "Delete slot:"}[how])
-            to_label.configure(text="" if how == "delete" else "Into slot:")
+            from_label.configure(text=from_words[how])
+            to_label.configure(text="" if how == "delete" else T("gui.into_slot_label", "Into slot:"))
             target_list.configure(state="disabled" if how == "delete" else "normal")
             name_entry.configure(state="normal" if how == "copy" else "disabled")
-            copy_button.configure(text=how.capitalize())
+            copy_button.configure(text=button_words[how])
             if how != "copy":
-                counter_var.set("(the family keeps its name)" if how == "move" else "")
+                counter_var.set(T("gui.keeps_its_name", "(the family keeps its name)") if how == "move" else "")
                 counter.configure(foreground="")
                 problem = None
                 if folder() is None:
-                    problem = "No save folder was found for this game."
+                    problem = T("gui.no_save_folder_found", "No save folder was found for this game.")
                 elif how == "delete":
                     if chosen(source_list, "deletable") is None:
-                        problem = ("No slot of this save folder has any file to delete." if not state["deletable"]
-                                   else "Choose a slot to delete.")
+                        problem = (T("gui.nothing_to_delete", "No slot of this save folder has any file to delete.")
+                                   if not state["deletable"] else T("gui.choose_slot_delete", "Choose a slot to "
+                                                                    "delete."))
                 else:
                     source, target = chosen(source_list, "families"), chosen(target_list, "targets")
                     if source is None:
-                        problem = "Choose a family to move."
+                        problem = T("gui.choose_family_move", "Choose a family to move.")
                     elif source.problem:
                         problem = source.problem
                     elif target is None:
-                        problem = "Choose a slot to move to."
+                        problem = T("gui.choose_slot_move", "Choose a slot to move to.")
                     elif target.slot == source.slot:
-                        problem = "Choose another slot to move to: a family cannot be moved onto itself."
+                        problem = T("gui.move_onto_itself", "Choose another slot to move to: a family cannot be moved "
+                                    "onto itself.")
                 problem_var.set(problem or "")
                 copy_button.configure(state="normal" if problem is None else "disabled")
                 return
@@ -5087,15 +5368,16 @@ class VF1PatcherGUI:
             source, target = chosen(source_list, "families"), chosen(target_list, "targets")
             problem = None
             if folder() is None:
-                problem = "No save folder was found for this game."
+                problem = T("gui.no_save_folder_found", "No save folder was found for this game.")
             elif source is None:
-                problem = "Choose a family to copy."
+                problem = T("gui.choose_family_copy", "Choose a family to copy.")
             elif source.problem:
                 problem = source.problem
             elif target is None:
-                problem = "Choose a slot to copy into."
+                problem = T("gui.choose_slot_copy", "Choose a slot to copy into.")
             elif target.slot == source.slot:
-                problem = "Choose another slot to copy into: a family cannot be copied onto itself."
+                problem = T("gui.copy_onto_itself", "Choose another slot to copy into: a family cannot be copied onto "
+                            "itself.")
             elif name:
                 problem = rename_family.name_problem(name)
             problem_var.set(problem or "")
@@ -5135,44 +5417,47 @@ class VF1PatcherGUI:
             """Move (the Virtual Villagers patcher's confirm_and_move): refused at once while the game runs; a target
             that holds a family gets the replace question first; then the move's question over the list of every
             file. Only Yes to both backs up and moves exactly what was listed."""
-            title = move_slot.TITLE
+            title = T(move_slot.TITLE)
+            nothing = T("gui.move_nothing", "Move Player Slot: nothing was moved.")
             try:
                 move_slot._refuse_if_running(where, save_backup.WindowsProcesses())
                 plan = move_slot.plan_move(where, source.slot, target.slot)
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
-                self.status_var.set("Move Player Slot: nothing was moved.")
+                self.status_var.set(nothing)
                 messagebox.showerror(title, str(exc), parent=dialog)
                 load_slots()
                 return
             if plan.overwritten is not None and not self._ask_slot(
                     dialog, title, move_replace_text(where, plan.name, source.slot, target.slot,
-                                                     plan.overwritten or "(unreadable)")):
-                self.status_var.set("Move Player Slot: nothing was moved.")
+                                                     plan.overwritten or T("gui.unreadable", "(unreadable)"))):
+                self.status_var.set(nothing)
                 return
             if not self._ask_preview(dialog, title, move_prompt_text(where, plan), move_preview_lines(plan),
-                                     "Move it?"):
-                self.status_var.set("Move Player Slot: nothing was moved.")
+                                     T("gui.move_it", "Move it?")):
+                self.status_var.set(nothing)
                 return
             shown = plan.signature()
             try:
                 result = self._run_with_wait(
-                    "Moving the slot…\n\nThe save folder is backed up first.",
+                    T("gui.moving_wait", "Moving the slot…\n\nThe save folder is backed up first."),
                     lambda: move_slot.move_slot(where, source.slot, target.slot, expected=shown))
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
-                self.status_var.set("Move Player Slot: nothing was moved.")
+                self.status_var.set(nothing)
                 messagebox.showerror(title, str(exc), parent=dialog)
                 load_slots()
                 return
-            self.status_var.set(f"Move Player Slot: {result.name} moved from Save {result.source} to Save "
-                                f"{result.target}.")
-            aside = (f"\n\nWhat Save {result.target} held before is kept in {result.set_aside}."
+            self.status_var.set(T("gui.moved_status", "Move Player Slot: {name} moved from Save {source} to Save "
+                                  "{target}.", name=result.name, source=result.source, target=result.target))
+            aside = ("\n\n" + T("gui.moved_aside", "What Save {target} held before is kept in {folder}.",
+                                target=result.target, folder=result.set_aside)
                      if result.set_aside else "")
             messagebox.showinfo(
                 title,
-                f"\"{result.name}\" was moved from Save {result.source} to Save {result.target} ({where.name}), with "
-                f"{len(result.moved)} file(s); {len(result.updated)} of them now name Save {result.target} inside. "
-                f"Save {result.source} is empty. Every file was read back.{aside}\n\nBackup: "
-                f"{result.backup.backup_folder}",
+                T("gui.moved", "\"{name}\" was moved from Save {source} to Save {target} ({folder}), with {moved} "
+                  "file(s); {updated} of them now name Save {target} inside. Save {source} is empty. Every file was "
+                  "read back.", name=result.name, source=result.source, target=result.target, folder=where.name,
+                  moved=len(result.moved), updated=len(result.updated))
+                + aside + "\n\n" + T("gui.backup_line", "Backup: {folder}", folder=result.backup.backup_folder),
                 parent=dialog)
             load_slots()
 
@@ -5180,47 +5465,55 @@ class VF1PatcherGUI:
             """Delete (the Virtual Villagers patcher's confirm_and_delete): refused at once while the game runs; every
             file is listed first, then a second question names the family. Only Yes to both sends exactly what was
             listed to the Recycle Bin."""
-            title = delete_slot.TITLE
+            title = T(delete_slot.TITLE)
+            nothing = T("gui.delete_nothing", "Delete Player Slot: nothing was deleted.")
             try:
                 delete_slot._refuse_if_running(where, save_backup.WindowsProcesses())
                 plan = delete_slot.plan_delete(where, slot)
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
-                self.status_var.set("Delete Player Slot: nothing was deleted.")
+                self.status_var.set(nothing)
                 messagebox.showerror(title, str(exc), parent=dialog)
                 load_slots()
                 return
             delete_slot.warm_recycle_bin(where)      # the drive's Recycle Bin question, answered while the list is read
-            if not self._ask_preview(dialog, title, delete_prompt_text(where, plan), plan.preview(), "Delete it?") \
+            if not self._ask_preview(dialog, title, delete_prompt_text(where, plan), plan.preview(),
+                                     T("gui.delete_it", "Delete it?")) \
                     or not self._ask_slot(dialog, title, delete_final_text(plan)):
-                self.status_var.set("Delete Player Slot: nothing was deleted.")
+                self.status_var.set(nothing)
                 return
             shown = plan.signature()
             try:
                 result = self._run_with_wait(
-                    "Sending the slot's files to the Recycle Bin…",
+                    T("gui.deleting_wait", "Sending the slot's files to the Recycle Bin…"),
                     lambda: delete_slot.delete_slot(where, slot, expected=shown))
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
-                self.status_var.set("Delete Player Slot: nothing was deleted.")
+                self.status_var.set(nothing)
                 messagebox.showerror(title, str(exc), parent=dialog)
                 load_slots()
                 return
             notes = ("\n\n" + "\n".join(result.notes)) if result.notes else ""
-            kept = f" {len(result.pictures)} picture(s) were kept." if result.pictures else ""
+            kept = (" " + T("gui.pictures_kept", "{count} picture(s) were kept.", count=len(result.pictures))
+                    if result.pictures else "")
             if result.problem is None:
-                self.status_var.set(f"Delete Player Slot: Save {result.slot} sent to the Recycle Bin.")
+                self.status_var.set(T("gui.deleted_status", "Delete Player Slot: Save {slot} sent to the Recycle "
+                                      "Bin.", slot=result.slot))
                 messagebox.showinfo(
                     title,
-                    f"Save {result.slot} ({result.name or 'no family'}) was deleted: {len(result.recycled)} file(s), "
-                    f"from this save folder and {result.backups_touched} backup(s), are in the Recycle Bin, where "
-                    f"they can be put back.{kept}{notes}", parent=dialog)
+                    T("gui.deleted", "Save {slot} ({name}) was deleted: {count} file(s), from this save folder and "
+                      "{backups} backup(s), are in the Recycle Bin, where they can be put back.", slot=result.slot,
+                      name=result.name or T("gui.no_family", "no family"), count=len(result.recycled),
+                      backups=result.backups_touched) + kept + notes, parent=dialog)
             else:
-                self.status_var.set(f"Delete Player Slot: Save {result.slot} was only partly deleted.")
+                self.status_var.set(T("gui.partly_deleted_status", "Delete Player Slot: Save {slot} was only partly "
+                                      "deleted.", slot=result.slot))
                 left = "\n".join(f"  {p.relative_to(where)}" for p in result.not_recycled[:25])
-                more = f"\n  ...and {len(result.not_recycled) - 25} more" if len(result.not_recycled) > 25 else ""
+                more = ("\n" + T("gui.and_more_indented", "  ...and {count} more", count=len(result.not_recycled) - 25)
+                        if len(result.not_recycled) > 25 else "")
                 messagebox.showerror(
                     title,
-                    f"{result.problem} {len(result.recycled)} file(s) are in the Recycle Bin; "
-                    f"{len(result.not_recycled)} are still here:\n\n{left}{more}{notes}", parent=dialog)
+                    T("gui.partly_deleted", "{problem} {recycled} file(s) are in the Recycle Bin; {left} are still "
+                      "here:", problem=result.problem, recycled=len(result.recycled), left=len(result.not_recycled))
+                    + f"\n\n{left}{more}{notes}", parent=dialog)
             load_slots()
 
         def start() -> None:
@@ -5237,8 +5530,9 @@ class VF1PatcherGUI:
                 return
             new_name = name_var.get()
             problem = rename_family.name_problem(new_name)
+            title = T("gui.copy_player_slot", "Copy Player Slot")
             if problem is not None:
-                messagebox.showerror("Copy Player Slot", problem, parent=dialog)
+                messagebox.showerror(title, problem, parent=dialog)
                 return
             replacing = not target.empty
             if not self._ask_copy(dialog, copy_prompt_text(source.name, source.slot, target.slot, new_name, where,
@@ -5246,27 +5540,31 @@ class VF1PatcherGUI:
                 return
             try:
                 result = self._run_with_wait(
-                    "Copying the family…\n\nThe save folder is backed up first.",
+                    T("gui.copying_wait", "Copying the family…\n\nThe save folder is backed up first."),
                     lambda: copy_slot.copy_slot(where, source.slot, target.slot, new_name, replace=replacing))
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
-                self.status_var.set("Copy Player Slot: nothing was copied.")
-                messagebox.showerror("Copy Player Slot", str(exc), parent=dialog)
+                self.status_var.set(T("gui.copy_nothing", "Copy Player Slot: nothing was copied."))
+                messagebox.showerror(title, str(exc), parent=dialog)
                 load_slots()
                 return
-            self.status_var.set(f"Copy Player Slot: {result.old_name or '(no name)'} was copied to Save "
-                                f"{result.target} as {result.new_name}.")
+            old_name = result.old_name or T("gui.no_name", "(no name)")
+            self.status_var.set(T("gui.copied_status", "Copy Player Slot: {old} was copied to Save {target} as "
+                                  "{new}.", old=old_name, target=result.target, new=result.new_name))
             if result.replaced:
-                cleared = (f" {result.replaced_name or 'The old family'}'s files were moved into "
-                           f"{result.aside_folder}.")
+                cleared = " " + T("gui.copy_cleared_replaced", "{family}'s files were moved into {folder}.",
+                                  family=result.replaced_name or T("gui.the_old_family", "The old family"),
+                                  folder=result.aside_folder)
             elif result.set_aside:
-                cleared = f" What a deleted family left there was moved into {result.aside_folder}."
+                cleared = " " + T("gui.copy_cleared_left", "What a deleted family left there was moved into "
+                                  "{folder}.", folder=result.aside_folder)
             else:
                 cleared = ""
             messagebox.showinfo(
-                "Copy Player Slot",
-                f"\"{result.old_name or '(no name)'}\" (Save {result.source}) was copied to Save {result.target} as "
-                f"\"{result.new_name}\" ({where.name}).\n\n{len(result.written)} file(s) written and read back.{cleared}"
-                f"\n\nBackup: {result.backup.backup_folder}",
+                title,
+                T("gui.copied", "\"{old}\" (Save {source}) was copied to Save {target} as \"{new}\" ({folder}).",
+                  old=old_name, source=result.source, target=result.target, new=result.new_name, folder=where.name)
+                + "\n\n" + T("gui.copied_files", "{count} file(s) written and read back.", count=len(result.written))
+                + cleared + "\n\n" + T("gui.backup_line", "Backup: {folder}", folder=result.backup.backup_folder),
                 parent=dialog)
             name_var.set("")
             load_slots()
@@ -5377,16 +5675,17 @@ class VF1PatcherGUI:
         off the main thread."""
         documents, folders = self._save_folders()
         if documents is None:
-            messagebox.showerror("Skin Tones", "Windows did not report where your Documents folder is, so the save "
-                                 "folders cannot be found.")
+            messagebox.showerror(T("gui.skin_tones", "Skin Tones"),
+                                 T("gui.no_documents", "Windows did not report where your Documents folder is, so the "
+                                   "save folders cannot be found."))
             return None
         folders = [folder for folder in folders
                    if any(s.problem is None for s in rename_family.read_slots(folder))]
         if not folders:
             messagebox.showinfo(
-                "Skin Tones",
-                f"No modded family saves were found in {documents / 'LDW'}.\n\nStart a family in the modded game "
-                "first; it makes its save folder then.")
+                T("gui.skin_tones", "Skin Tones"),
+                T("gui.no_family_saves_found", "No modded family saves were found in {folder}.\n\nStart a family in "
+                  "the modded game first; it makes its save folder then.", folder=documents / "LDW"))
             return None
         return self._show_skin_tones_dialog(folders)
 
@@ -5395,10 +5694,11 @@ class VF1PatcherGUI:
         import struct
         import vf1_genealogy as genealogy
         import vf1_tree_last_names as tree_names
-        dialog, frame = self._scrolling_dialog("Skin Tones")
+        dialog, frame = self._scrolling_dialog(T("gui.skin_tones", "Skin Tones"))
         ttk.Label(
             frame,
-            text=(
+            text=T(
+                "gui.skin_tones_intro",
                 "Choose each family member's skin tone, the one the Skin Tones patch draws in the game: S1 Porcelain "
                 "to S10 Ebony, or Default/Base Game (the game's own skin). By generation below sets the tones of "
                 "everyone in the family tree, the dead too, a generation at a time or one by one; their "
@@ -5419,25 +5719,26 @@ class VF1PatcherGUI:
         bold_font.configure(weight="bold")
         dialog._vf1_bold_font = bold_font  # type: ignore[attr-defined]   # kept: a dropped font is deleted
 
-        ttk.Label(frame, text="Save folder:").grid(row=1, column=0, sticky="w")
+        ttk.Label(frame, text=T("gui.save_folder_label", "Save folder:")).grid(row=1, column=0, sticky="w")
         folder_box = ttk.Combobox(frame, textvariable=folder_var, values=[folder.name for folder in folders],
                                   state="readonly", width=48)
         folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
-        ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
+        ttk.Label(frame, text=T("gui.family_label", "Family:")).grid(row=2, column=0, sticky="nw", pady=(4, 0))
         slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
         slot_list.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
-        ttk.Label(frame, text="Skin tones:").grid(row=3, column=0, sticky="nw", pady=(8, 0))
+        ttk.Label(frame, text=T("gui.skin_tones_label", "Skin tones:")).grid(row=3, column=0, sticky="nw", pady=(8, 0))
         people = ttk.Frame(frame)
         people.grid(row=3, column=1, columnspan=2, sticky="we", pady=(8, 0))
-        by_generation = ttk.LabelFrame(frame, text="By generation (everyone in the family tree)", padding=8)
+        by_generation = ttk.LabelFrame(frame, text=T("gui.by_generation_tree", "By generation (everyone in the family "
+                                                     "tree)"), padding=8)
         by_generation.grid(row=4, column=0, columnspan=3, sticky="we", pady=(10, 0))
         ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=560, justify="left").grid(
             row=5, column=0, columnspan=3, sticky="w", pady=(4, 0))
         buttons = ttk.Frame(frame)
         buttons.grid(row=6, column=0, columnspan=3, sticky="w", pady=(12, 0))
-        apply_button = ttk.Button(buttons, text="Apply")
+        apply_button = ttk.Button(buttons, text=T("gui.apply_button", "Apply"))
         apply_button.pack(side="left")
-        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -5502,13 +5803,13 @@ class VF1PatcherGUI:
             family = state["family"]
             problem = None
             if folder() is None:
-                problem = "No save folder was found for this game."
+                problem = T("gui.no_save_folder_found", "No save folder was found for this game.")
             elif chosen_slot() is None:
-                problem = "Choose a family."
+                problem = T("gui.choose_family", "Choose a family.")
             elif family is not None and family.problem:
                 problem = family.problem
             elif family is not None and not family.members:
-                problem = "Nobody lives in this family's house."
+                problem = T("gui.nobody_lives_here", "Nobody lives in this family's house.")
             problem_var.set(problem or "")
             apply_button.configure(state="normal" if problem is None
                                    and (wanted() or wanted_entries() or wanted_created()) else "disabled")
@@ -5553,7 +5854,7 @@ class VF1PatcherGUI:
                 mother = tone_of(q.mother) if q.mother in by_pid else skin_tones.NONE
                 tone = skin_tones.inherited_tone(father, mother)
                 if tone is None:
-                    state["unfit"][q.pid] = "neither parent's tone is known"
+                    state["unfit"][q.pid] = T("gui.no_parent_tone", "neither parent's tone is known")
                     continue
                 state["unfit"].pop(q.pid, None)
                 if tone != tone_of(q.pid):
@@ -5628,7 +5929,7 @@ class VF1PatcherGUI:
                                    values=skin_tones.choices(row.member), state="readonly", width=22)
                 box.grid(row=n, column=1, sticky="w", padx=(0, 6), pady=1)
                 box.bind("<<ComboboxSelected>>", lambda _e, row=row: chose_one(row))
-                ttk.Button(holder, text="Random", command=lambda row=row: random_one(row)).grid(
+                ttk.Button(holder, text=T("gui.random_button", "Random"), command=lambda row=row: random_one(row)).grid(
                     row=n, column=2, sticky="w", pady=1)
             restyle()
 
@@ -5638,22 +5939,23 @@ class VF1PatcherGUI:
             state["generation"] = None
             there = sorted({r.person.generation for r in state["tree_rows"]
                             if 1 <= r.person.generation <= tree_names.MAX_GENERATION})
-            ttk.Label(by_generation, text="Generation:").grid(row=0, column=0, sticky="w")
+            ttk.Label(by_generation, text=T("gui.generation_label", "Generation:")).grid(row=0, column=0, sticky="w")
             pick_box = ttk.Combobox(by_generation, textvariable=generation_var,
                                     values=[str(n) for n in range(1, tree_names.MAX_GENERATION + 1)],
                                     state="readonly", width=5)
             pick_box.grid(row=0, column=1, sticky="w", padx=(6, 12))
-            ttk.Label(by_generation, text=(f"(generations 1 to {there[-1]} are in this family; 1 is the founders)"
-                                           if there else "(nobody is known)")).grid(row=0, column=2, columnspan=3,
-                                                                                    sticky="w")
-            ttk.Label(by_generation, text="Set for the whole generation:").grid(row=1, column=0, columnspan=2,
-                                                                               sticky="w", pady=(6, 0))
-            ttk.Combobox(by_generation, textvariable=whole_var, values=list(skin_tones.PRESETS), state="readonly",
+            ttk.Label(by_generation, text=(T("gui.generations_there", "(generations 1 to {last} are in this family; "
+                                             "1 is the founders)", last=there[-1])
+                                           if there else T("gui.nobody_is_known", "(nobody is known)"))).grid(
+                row=0, column=2, columnspan=3, sticky="w")
+            ttk.Label(by_generation, text=T("gui.set_whole_generation", "Set for the whole generation:")).grid(
+                row=1, column=0, columnspan=2, sticky="w", pady=(6, 0))
+            ttk.Combobox(by_generation, textvariable=whole_var, values=skin_tones.presets(), state="readonly",
                          width=22).grid(row=1, column=2, sticky="w", padx=(0, 6), pady=(6, 0))
-            ttk.Button(by_generation, text="Set", command=set_generation).grid(row=1, column=3, sticky="w",
-                                                                               pady=(6, 0))
-            ttk.Button(by_generation, text="Random", command=random_generation).grid(row=1, column=4, sticky="w",
-                                                                                     padx=(6, 0), pady=(6, 0))
+            ttk.Button(by_generation, text=T("gui.set_button", "Set"), command=set_generation).grid(
+                row=1, column=3, sticky="w", pady=(6, 0))
+            ttk.Button(by_generation, text=T("gui.random_button", "Random"), command=random_generation).grid(
+                row=1, column=4, sticky="w", padx=(6, 0), pady=(6, 0))
             pick_box.bind("<<ComboboxSelected>>", show_generation)
             generation_var.set(str(there[0]) if there else "")
             show_generation()
@@ -5674,9 +5976,11 @@ class VF1PatcherGUI:
                 by_slot = {r.member.slot: r for r in state["tree_rows"] if r.household and r.member is not None}
                 if family.problem is None:
                     for row, member in enumerate(family.members):
-                        sex = "female" if member.gender == 1 else "male"
+                        sex = T("gui.female", "female") if member.gender == 1 else T("gui.male", "male")
                         parents = f"; {member.parents_text}" if member.parents_text else ""
-                        label = ttk.Label(people, text=f"{member.name} ({sex}, {member.age_years}{parents})")
+                        label = ttk.Label(people, text=T("gui.skin_member", "{name} ({sex}, {age}{parents})",
+                                                         name=member.name, sex=sex, age=member.age_years,
+                                                         parents=parents))
                         label.grid(row=row, column=0, sticky="w", pady=1)
                         state["labels"][("slot", member.slot)] = label
                         box = None
@@ -5692,7 +5996,7 @@ class VF1PatcherGUI:
                             box.bind("<<ComboboxSelected>>", refresh_check)
                             box.grid(row=row, column=1, sticky="w", padx=(8, 0), pady=1)
                         else:
-                            ttk.Label(people, text=skin_tones.NO_TONE_YET).grid(
+                            ttk.Label(people, text=T(skin_tones.NO_TONE_YET)).grid(
                                 row=row, column=1, sticky="w", padx=(8, 0), pady=1)
                         state["rows"].append((member, box))
                 for tree_row in state["tree_rows"]:
@@ -5725,17 +6029,22 @@ class VF1PatcherGUI:
             by_slot = {member.slot: member for member, _box in state["rows"]}
             lines = [f"{by_slot[slot].name}: {skin_tones.tone_label(by_slot[slot].tone)} -> "
                      f"{skin_tones.tone_label(tone)}" for slot, tone in changes.items()]
-            lines += [f"{member.name} (not in the house): {skin_tones.tone_label(member.tone)} -> "
-                      f"{skin_tones.tone_label(tone)}" for member, tone in entries.values()]
-            lines += [f"{member.name} ({'not in the house, ' if new.slot < 0 else ''}no tone kept yet): "
-                      f"{skin_tones.tone_label(tone)}" for new, member, tone in created]
+            lines += [T("gui.skin_not_in_house", "{name} (not in the house): {old} -> {new}", name=member.name,
+                        old=skin_tones.tone_label(member.tone), new=skin_tones.tone_label(tone))
+                      for member, tone in entries.values()]
+            lines += [(T("gui.skin_created_away", "{name} (not in the house, no tone kept yet): {new}",
+                         name=member.name, new=skin_tones.tone_label(tone)) if new.slot < 0 else
+                       T("gui.skin_created", "{name} (no tone kept yet): {new}", name=member.name,
+                         new=skin_tones.tone_label(tone)))
+                      for new, member, tone in created]
             left = [f"{row.person.name.rstrip(' ')}: {state['unfit'][row.person.pid]}"
                     for row in state["tree_rows"] if row.person.pid in state["unfit"]]
-            more = ("\n\nLeft as they are:\n" + "\n".join(left)) if left else ""
+            more = ("\n\n" + T("gui.left_as_they_are", "Left as they are:") + "\n" + "\n".join(left)) if left else ""
             if not messagebox.askyesno(
-                "Skin Tones",
-                f"Change these skin tones in Save {info.slot} ({where.name})?\n\n" + "\n".join(lines) + more
-                + "\n\nThe save folder is backed up first.",
+                T("gui.skin_tones", "Skin Tones"),
+                T("gui.skin_confirm", "Change these skin tones in Save {slot} ({folder})?", slot=info.slot,
+                  folder=where.name) + "\n\n" + "\n".join(lines) + more
+                + "\n\n" + T("gui.backed_up_first", "The save folder is backed up first."),
                 parent=dialog,
             ):
                 return
@@ -5743,20 +6052,23 @@ class VF1PatcherGUI:
                 else "Skin Tones window"
             try:
                 result = self._run_with_wait(
-                    "Setting the skin tones…\n\nThe save folder is backed up first.",
+                    T("gui.skin_wait", "Setting the skin tones…\n\nThe save folder is backed up first."),
                     lambda: skin_tones.set_tones(where, info.slot, changes, entries=entries, how=how,
                                                  created=created),
                 )
             except (skin_tones.SkinToneError, save_backup.BackupError, OSError) as exc:
-                self.status_var.set("Skin Tones: nothing was changed.")
-                messagebox.showerror("Skin Tones", str(exc), parent=dialog)
+                self.status_var.set(T("gui.skin_nothing", "Skin Tones: nothing was changed."))
+                messagebox.showerror(T("gui.skin_tones", "Skin Tones"), str(exc), parent=dialog)
                 load_family()
                 return
-            self.status_var.set(f"Skin Tones: {len(result.changes)} skin tone(s) changed in Save {result.slot}.")
+            self.status_var.set(T("gui.skin_changed_status", "Skin Tones: {count} skin tone(s) changed in Save "
+                                  "{slot}.", count=len(result.changes), slot=result.slot))
             messagebox.showinfo(
-                "Skin Tones",
-                f"{len(result.changes)} skin tone(s) changed (Save {result.slot}, {where.name}) and read back; "
-                f"{len(result.notes)} log(s) noted the change.\n\nBackup: {result.backup.backup_folder}",
+                T("gui.skin_tones", "Skin Tones"),
+                T("gui.skin_changed", "{count} skin tone(s) changed (Save {slot}, {folder}) and read back; {logs} "
+                  "log(s) noted the change.", count=len(result.changes), slot=result.slot, folder=where.name,
+                  logs=len(result.notes))
+                + "\n\n" + T("gui.backup_line", "Backup: {folder}", folder=result.backup.backup_folder),
                 parent=dialog,
             )
             load_family()
@@ -5811,33 +6123,37 @@ class VF1PatcherGUI:
         """Add Earlier Deaths to Revive: pick save folders (as Back Up Saves, and as the Virtual Families 2 patcher's
         tool), then record every family member who died before Revive a Family Member was on (vf1_revive_backfill),
         in each folder and the backups in it. The live saves wait while the game runs; backups never do."""
+        title = T(REVIVE_EARLIER_TITLE)
         documents, folders = self._save_folders()
         if documents is None:
-            messagebox.showerror(REVIVE_EARLIER_TITLE, "Windows did not report where your Documents folder is, so "
-                                 "the save folders cannot be found.")
+            messagebox.showerror(title, T("gui.no_documents", "Windows did not report where your Documents folder is, "
+                                          "so the save folders cannot be found."))
             return None
         if not folders:
             messagebox.showinfo(
-                REVIVE_EARLIER_TITLE,
-                f"No modded save folders were found for {TOOLS_GAME_TITLE} in {documents / 'LDW'}.\n\nA modded game "
-                "makes its save folder the first time it is played.")
+                title,
+                T("gui.no_save_folders_for_game", "No modded save folders were found for {game} in {folder}.\n\nA "
+                  "modded game makes its save folder the first time it is played.", game=T(TOOLS_GAME_TITLE),
+                  folder=documents / "LDW"))
             return None
-        dialog, frame = self._scrolling_dialog(REVIVE_EARLIER_TITLE)
-        ttk.Label(frame, text="Choose the save folders to record:", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        dialog, frame = self._scrolling_dialog(title)
+        ttk.Label(frame, text=T("gui.revive_choose", "Choose the save folders to record:"),
+                  font=("Segoe UI", 10, "bold")).pack(anchor="w")
         ttk.Label(
             frame,
-            text=("Records each family member of the current generation who died before Revive a Family Member was "
-                  "on, so Revive can bring them back: who they were, their looks, likes, career and the age they "
-                  "would return at (20 if they died at 20 or older, else the age they died at). Your saves, backups, "
-                  "logs and names are only read. Your backups are recorded even while the game runs; a running "
-                  "game's own saves wait until you quit it."),
+            text=T("gui.revive_intro",
+                   "Records each family member of the current generation who died before Revive a Family Member was "
+                   "on, so Revive can bring them back: who they were, their looks, likes, career and the age they "
+                   "would return at (20 if they died at 20 or older, else the age they died at). Your saves, backups, "
+                   "logs and names are only read. Your backups are recorded even while the game runs; a running "
+                   "game's own saves wait until you quit it."),
             wraplength=640, justify="left",
         ).pack(anchor="w", pady=(4, 10))
         choices: list[tuple[Path, tk.BooleanVar]] = []
         for folder in folders:
             label = folder.name
             if save_backup.running_game_count(folder):
-                label += "   (running: only its backups are recorded now)"
+                label += T("gui.revive_running", "   (running: only its backups are recorded now)")
             var = tk.BooleanVar(value=save_backup.is_patcher_save_folder(folder.name))
             ttk.Checkbutton(frame, text=label, variable=var).pack(anchor="w", padx=(14, 0))
             choices.append((folder, var))
@@ -5847,13 +6163,13 @@ class VF1PatcherGUI:
         def start() -> None:
             chosen = [folder for folder, var in choices if var.get()]
             if not chosen:
-                messagebox.showinfo(REVIVE_EARLIER_TITLE, "Tick at least one save folder.", parent=dialog)
+                messagebox.showinfo(title, T("gui.tick_one_folder", "Tick at least one save folder."), parent=dialog)
                 return
             dialog.destroy()
             self._run_revive_backfill(chosen)
 
-        ttk.Button(buttons, text="Record Selected", command=start).pack(side="left")
-        ttk.Button(buttons, text="Cancel", command=dialog.destroy).pack(side="left", padx=(8, 0))
+        ttk.Button(buttons, text=T("gui.record_selected", "Record Selected"), command=start).pack(side="left")
+        ttk.Button(buttons, text=T("gui.cancel", "Cancel"), command=dialog.destroy).pack(side="left", padx=(8, 0))
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
         dialog._vf1_choices = choices  # type: ignore[attr-defined]
         dialog._vf1_start = start  # type: ignore[attr-defined]
@@ -5874,27 +6190,32 @@ class VF1PatcherGUI:
                     outcomes.append((folder, None, str(exc)))
             return outcomes
 
-        outcomes = self._run_with_wait("Recording the family members who died…", work)
-        self.status_var.set(f"{REVIVE_EARLIER_TITLE}: {len(outcomes)} save folder(s) read.")
-        dialog, frame = self._scrolling_dialog(REVIVE_EARLIER_TITLE)
+        outcomes = self._run_with_wait(T("gui.revive_wait", "Recording the family members who died…"), work)
+        title = T(REVIVE_EARLIER_TITLE)
+        self.status_var.set(T("gui.revive_status", "{tool}: {count} save folder(s) read.", tool=title,
+                              count=len(outcomes)))
+        dialog, frame = self._scrolling_dialog(title)
         for folder, results, error in outcomes:
             ttk.Label(frame, text=folder.name, font=("Segoe UI", 10, "bold")).pack(anchor="w", pady=(8, 0))
-            lines = [f"NOT recorded: {error}"] if error else []      # as VF2: earlier saves may be recorded already
+            lines = ([T("gui.revive_not_recorded", "NOT recorded: {error}", error=error)] if error
+                     else [])      # as VF2: earlier saves may be recorded already
             for r in results or []:
                 where = f"{r.folder.name}: " if Path(r.folder) != Path(folder) else ""     # a backup's own name
                 if r.waiting:
-                    lines.append(f"{where}the saves wait until you quit the game (the running game uses them)")
+                    lines.append(where + T("gui.revive_waiting", "the saves wait until you quit the game (the running "
+                                           "game uses them)"))
                 for path, why in r.left:
                     lines.append(f"{where}{path.name[:-len('.dat')]}: {why}")
                 for p in r.planned if r.written else []:
-                    lines.append(f"{where}{p.path.name[:-len('.dat')]}: recorded")
+                    lines.append(where + T("gui.revive_recorded", "{file}: recorded",
+                                           file=p.path.name[:-len('.dat')]))
                     lines += ["    " + backfill.summary(s) for s in p.added]
             if not lines:
-                lines.append("No family member of the current generation is missing from Revive: every one who died "
-                             "is already recorded.")
+                lines.append(T("gui.revive_none_missing", "No family member of the current generation is missing from "
+                               "Revive: every one who died is already recorded."))
             ttk.Label(frame, text="\n".join(lines), wraplength=640, justify="left",
                       **({"foreground": "#a01010"} if error else {})).pack(anchor="w", padx=(14, 0))
-        ttk.Button(frame, text="Close", command=dialog.destroy).pack(pady=(16, 0))
+        ttk.Button(frame, text=T("gui.close", "Close"), command=dialog.destroy).pack(pady=(16, 0))
         dialog.protocol("WM_DELETE_WINDOW", dialog.destroy)
         dialog._vf1_outcomes = outcomes  # type: ignore[attr-defined]
         self._hold(dialog)
@@ -5907,28 +6228,31 @@ class VF1PatcherGUI:
         Rename Family)."""
         documents, folders = self._save_folders()
         if documents is None:
-            messagebox.showerror("Game Speed", "Windows did not report where your Documents folder is, so the "
-                                 "save folders cannot be found.")
+            messagebox.showerror(T("gui.game_speed", "Game Speed"),
+                                 T("gui.no_documents", "Windows did not report where your Documents folder is, so the "
+                                   "save folders cannot be found."))
             return None
         folders = [folder for folder in folders if any(s.state is not None for s in game_speed.read_slots(folder))]
         if not folders:
             messagebox.showinfo(
-                "Game Speed",
-                f"No modded family saves were found in {documents / 'LDW'}.\n\nStart a family in the modded game "
-                "first; it makes its save folder then.")
+                T("gui.game_speed", "Game Speed"),
+                T("gui.no_family_saves_found", "No modded family saves were found in {folder}.\n\nStart a family in "
+                  "the modded game first; it makes its save folder then.", folder=documents / "LDW"))
             return None
         return self._show_speed_dialog(folders)
 
     def _show_speed_dialog(self, folders: list[Path]) -> tk.Toplevel:
-        dialog, frame = self._scrolling_dialog("Game Speed")
+        title = T("gui.game_speed", "Game Speed")
+        dialog, frame = self._scrolling_dialog(title)
         ttk.Label(
             frame,
-            text=("Sets a family's game speed inside its save. The game must be closed: it saves by itself every 10 minutes and when you quit it, "
-                  "which would put the old speed back. The save folder is backed up first, into <save folder>"
-                  "\\Backups\\Backup <date and time> (before speed change). Paused works as if you paused just "
-                  "before the game last saved; Normal as if you unpaused it now, so the paused time is never aged in. "
-                  "Time Controls' Slow, Fast, 5x and 10x are not offered: the game never keeps them in a save and "
-                  "always loads a family at Normal (or Paused)."),
+            text=T("gui.game_speed_intro",
+                   "Sets a family's game speed inside its save. The game must be closed: it saves by itself every 10 "
+                   "minutes and when you quit it, which would put the old speed back. The save folder is backed up "
+                   "first, into <save folder>\\Backups\\Backup <date and time> (before speed change). Paused works as "
+                   "if you paused just before the game last saved; Normal as if you unpaused it now, so the paused "
+                   "time is never aged in. Time Controls' Slow, Fast, 5x and 10x are not offered: the game never "
+                   "keeps them in a save and always loads a family at Normal (or Paused)."),
             wraplength=560, justify="left",
         ).grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
         folder_var = tk.StringVar()
@@ -5936,30 +6260,30 @@ class VF1PatcherGUI:
         problem_var = tk.StringVar()
         state: dict = {"slots": []}
 
-        ttk.Label(frame, text="Save folder:").grid(row=1, column=0, sticky="w")
+        ttk.Label(frame, text=T("gui.save_folder_label", "Save folder:")).grid(row=1, column=0, sticky="w")
         folder_box = ttk.Combobox(frame, textvariable=folder_var, values=[folder.name for folder in folders],
                                   state="readonly", width=48)
         folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
-        ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
+        ttk.Label(frame, text=T("gui.family_label", "Family:")).grid(row=2, column=0, sticky="nw", pady=(4, 0))
         slot_box, slot_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
         slot_box.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
-        ttk.Label(frame, text="New speed:").grid(row=3, column=0, sticky="w", pady=(8, 0))
+        ttk.Label(frame, text=T("gui.new_speed_label", "New speed:")).grid(row=3, column=0, sticky="w", pady=(8, 0))
         targets = ttk.Frame(frame)
         targets.grid(row=3, column=1, columnspan=2, sticky="w", pady=(8, 0))
-        for name in game_speed.TARGETS:
-            ttk.Radiobutton(targets, text=name, value=name, variable=target_var).pack(side="left", padx=(0, 14))
+        for name in game_speed.TARGETS:         # the value is the English name, the key set_speed takes
+            ttk.Radiobutton(targets, text=T(name), value=name, variable=target_var).pack(side="left", padx=(0, 14))
         ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=560, justify="left").grid(
             row=4, column=0, columnspan=3, sticky="w", pady=(4, 0))
         buttons = ttk.Frame(frame)
         buttons.grid(row=5, column=0, columnspan=3, sticky="w", pady=(12, 0))
-        set_button = ttk.Button(buttons, text="Set Speed")
+        set_button = ttk.Button(buttons, text=T("gui.set_speed_button", "Set Speed"))
         set_button.pack(side="left")
-        ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
         # The game speed in backups (ported from the Virtual Villagers patcher's Repair Saves & Logs; the owner,
         # v1.35.92: "ALLOW THE ABILITY IN REPAIR SAVES TO SET THE GAME SPEED IN BACKUPS TOO", and 2026-10-08: a
         # restored backup must never catch up on the time since it was made). Only backups' copies change.
         ttk.Separator(frame).grid(row=6, column=0, columnspan=3, sticky="we", pady=(14, 8))
-        backup_speed_button = ttk.Button(frame, text="Set the speed in a backup…",
+        backup_speed_button = ttk.Button(frame, text=T("gui.backup_speed_button", "Set the speed in a backup…"),
                                          command=lambda: self._backup_speed_dialog(dialog, folder(), on_close=load_backups))
         backup_speed_button.grid(row=7, column=0, columnspan=3, sticky="w")
         pause_backups_var = tk.BooleanVar(value=False)
@@ -5968,14 +6292,16 @@ class VF1PatcherGUI:
         picked_saves: list[Path] = []
         pick_row = ttk.Frame(frame)
         pick_row.grid(row=9, column=0, columnspan=3, sticky="w", pady=(4, 0))
-        pick_label = ttk.Label(pick_row, text="Set other saves to Paused: none chosen")
-        pause_button = ttk.Button(frame, text="Set the saves to Paused")
+        pick_label = ttk.Label(pick_row, text=T("gui.pause_none_chosen", "Set other saves to Paused: none chosen"))
+        pause_button = ttk.Button(frame, text=T("gui.pause_button", "Set the saves to Paused"))
         pause_button.grid(row=10, column=0, columnspan=3, sticky="w", pady=(6, 0))
         unpaused: list[Path] = []
 
         def show_picked() -> None:
-            pick_label.configure(text=f"Set other saves to Paused: {len(picked_saves)} chosen"
-                                 if picked_saves else "Set other saves to Paused: none chosen")
+            pick_label.configure(text=T("gui.pause_chosen", "Set other saves to Paused: {count} chosen",
+                                        count=len(picked_saves))
+                                 if picked_saves else T("gui.pause_none_chosen", "Set other saves to Paused: none "
+                                                        "chosen"))
             wanted = (pause_backups_var.get() and unpaused) or picked_saves
             pause_button.configure(state="normal" if wanted else "disabled")
 
@@ -5984,12 +6310,12 @@ class VF1PatcherGUI:
             start_in = where / save_backup.BACKUPS_FOLDER if where is not None else None
             where_to = {"initialdir": str(start_in)} if start_in is not None and start_in.is_dir() else {}
             chosen = filedialog.askopenfilenames(
-                parent=dialog, title="Saves to set to Paused game speed",
-                filetypes=[("Virtual Families saves", "*.ldw")], **where_to)
+                parent=dialog, title=T("gui.pause_pick_title", "Saves to set to Paused game speed"),
+                filetypes=[(T("gui.vf_saves_filetype", "Virtual Families saves"), "*.ldw")], **where_to)
             picked_saves[:] = [Path(p) for p in chosen]
             show_picked()
 
-        ttk.Button(pick_row, text="Choose saves…", command=pick_saves).pack(side="left")
+        ttk.Button(pick_row, text=T("gui.choose_saves", "Choose saves…"), command=pick_saves).pack(side="left")
         pick_label.pack(side="left", padx=(8, 0))
 
         def load_backups() -> None:
@@ -5997,14 +6323,15 @@ class VF1PatcherGUI:
             unpaused[:] = []
             if where is not None:
                 with contextlib.suppress(OSError):
-                    unpaused[:] = self._run_with_wait("Looking for backed-up saves that are not paused…\n\n"
-                                                      "Nothing is changed.",
+                    unpaused[:] = self._run_with_wait(T("gui.unpaused_wait", "Looking for backed-up saves that are "
+                                                        "not paused…\n\nNothing is changed."),
                                                       lambda: game_speed.unpaused_backup_saves(where))
             pause_backups_var.set(bool(unpaused))
             if unpaused:
                 pause_backups_box.configure(
-                    text=f"Set the game speed to Paused in {len(unpaused)} backed-up save(s) of this folder that "
-                         "are not paused (so a restored backup never catches up)")
+                    text=T("gui.pause_backups", "Set the game speed to Paused in {count} backed-up save(s) of this "
+                           "folder that are not paused (so a restored backup never catches up)",
+                           count=len(unpaused)))
                 pause_backups_box.grid()
             else:
                 pause_backups_box.grid_remove()
@@ -6017,20 +6344,23 @@ class VF1PatcherGUI:
             if not to_pause:
                 return
             if not messagebox.askyesno(
-                    "Game Speed",
-                    f"Set the game speed to Paused in {len(to_pause)} save(s)?\n\nOnly the backups' copies change; "
-                    "your own saves do not.", parent=dialog):
+                    title,
+                    T("gui.pause_confirm", "Set the game speed to Paused in {count} save(s)?\n\nOnly the backups' "
+                      "copies change; your own saves do not.", count=len(to_pause)), parent=dialog):
                 return
-            paused = self._run_with_wait("Setting the saves to Paused…", lambda: game_speed.pause_saves(to_pause))
-            text = f"Game speed set to Paused in {len(paused.paused)} save(s)"
+            paused = self._run_with_wait(T("gui.pause_wait", "Setting the saves to Paused…"),
+                                         lambda: game_speed.pause_saves(to_pause))
+            text = T("gui.paused_count", "Game speed set to Paused in {count} save(s)", count=len(paused.paused))
             if paused.already:
-                text += f"; {len(paused.already)} already paused"
+                text += T("gui.paused_already", "; {count} already paused", count=len(paused.already))
             if paused.skipped:
-                text += "; left as they were: " + "; ".join(f"{p.name} ({why})" for p, why in paused.skipped)
-            text += (". Each save was paused exactly as the game's own pause key pauses it (its game clock stopped "
-                     "and its timers kept), as if you had paused and quit.")
-            self.status_var.set(f"Game Speed: {len(paused.paused)} backed-up save(s) set to Paused.")
-            messagebox.showinfo("Game Speed", text, parent=dialog)
+                text += T("gui.paused_skipped", "; left as they were: {saves}",
+                          saves="; ".join(f"{p.name} ({why})" for p, why in paused.skipped))
+            text += T("gui.paused_how", ". Each save was paused exactly as the game's own pause key pauses it (its "
+                      "game clock stopped and its timers kept), as if you had paused and quit.")
+            self.status_var.set(T("gui.paused_status", "Game Speed: {count} backed-up save(s) set to Paused.",
+                                  count=len(paused.paused)))
+            messagebox.showinfo(title, text, parent=dialog)
             picked_saves[:] = []
             load_backups()
 
@@ -6049,15 +6379,17 @@ class VF1PatcherGUI:
             info = chosen_slot()
             target = target_var.get()
             if folder() is None:
-                problem = "No save folder was found for this game."
+                problem = T("gui.no_save_folder_found", "No save folder was found for this game.")
             elif info is None or info.state is None:
-                problem = info.problem if info is not None and info.problem else "Choose a family."
+                problem = (info.problem if info is not None and info.problem
+                           else T("gui.choose_family", "Choose a family."))
             elif info.problem:
                 problem = info.problem
             elif not target:
-                problem = "Choose Paused or Normal."
+                problem = T("gui.choose_paused_or_normal", "Choose Paused or Normal.")
             elif info.state.label == target:
-                problem = f"This family is {target} already."
+                problem = T("gui.speed_already", "This family is {speed} already.",
+                            speed=game_speed.shown_speed(target))
             else:
                 problem = ""
             problem_var.set(problem)
@@ -6091,26 +6423,32 @@ class VF1PatcherGUI:
             check()
             if info is None or where is None or problem_var.get():
                 return
+            family = info.name or T("gui.no_name", "(no name)")
             if not messagebox.askyesno(
-                    "Game Speed",
-                    f"Set \"{info.name or '(no name)'}\" (Save {info.slot}) in {where.name} from {info.state.label} "
-                    f"to {target}?\n\n{UNPAUSE_WARNING if target == game_speed.NORMAL_NAME else ''}"
-                    "The save folder is backed up first.", parent=dialog):
+                    title,
+                    T("gui.speed_confirm", "Set \"{family}\" (Save {slot}) in {folder} from {old} to {new}?",
+                      family=family, slot=info.slot, folder=where.name, old=info.state.words(T),
+                      new=game_speed.shown_speed(target))
+                    + "\n\n" + (T(UNPAUSE_WARNING) if target == game_speed.NORMAL_NAME else "")
+                    + T("gui.backed_up_first", "The save folder is backed up first."), parent=dialog):
                 return
             try:
                 result = self._run_with_wait(
-                    "Setting the game speed…\n\nThe save folder is backed up first.",
+                    T("gui.speed_wait", "Setting the game speed…\n\nThe save folder is backed up first."),
                     lambda: game_speed.set_speed(where, info.slot, target))
             except (game_speed.SpeedError, save_backup.BackupError, OSError) as exc:
-                self.status_var.set("Game Speed: nothing was changed.")
-                messagebox.showerror("Game Speed", str(exc), parent=dialog)
+                self.status_var.set(T("gui.speed_nothing", "Game Speed: nothing was changed."))
+                messagebox.showerror(title, str(exc), parent=dialog)
                 load_slots()
                 return
-            self.status_var.set(f"Game Speed: Save {info.slot} is now {result.after}.")
+            self.status_var.set(T("gui.speed_status", "Game Speed: Save {slot} is now {speed}.", slot=info.slot,
+                                  speed=game_speed.shown_speed(result.after)))
             messagebox.showinfo(
-                "Game Speed",
-                f"\"{info.name or '(no name)'}\" is now {result.after} (Save {info.slot}, {where.name}); it was "
-                f"{result.before}.\n\nThe save was changed and read back.\n\nBackup: {result.backup.backup_folder}",
+                title,
+                T("gui.speed_done", "\"{family}\" is now {new} (Save {slot}, {folder}); it was {old}.\n\nThe save was "
+                  "changed and read back.", family=family, new=game_speed.shown_speed(result.after), slot=info.slot,
+                  folder=where.name, old=game_speed.shown_speed(result.before))
+                + "\n\n" + T("gui.backup_line", "Backup: {folder}", folder=result.backup.backup_folder),
                 parent=dialog)
             load_slots()
 
@@ -6153,73 +6491,89 @@ class VF1PatcherGUI:
         backups = save_backup.list_backups(folder) if folder is not None else []
         if not backups:
             return None
-        window, inner = self._scrolling_dialog("Game Speed: game speed in a backup")
+        window, inner = self._scrolling_dialog(T("gui.backup_speed_title", "Game Speed: game speed in a backup"))
         window.transient(parent)
-        ttk.Label(inner, wraplength=560, justify="left", text=BACKUP_SPEED_INTRO).pack(anchor="w")
+        ttk.Label(inner, wraplength=560, justify="left", text=T(BACKUP_SPEED_INTRO)).pack(anchor="w")
+        title = T("gui.game_speed", "Game Speed")
 
         def label(info) -> str:
-            slots = ", ".join(f"Save {n}" for n in info.slots)
+            slots = ", ".join(T("gui.save_n", "Save {slot}", slot=n) for n in info.slots)
             return f"{info.label}" + (f" ({slots})" if slots else "")
 
+        # Each box's choice is found by its place in the box (current()), never by its words.
         labels = [f"{i}. {label(info)}" for i, info in enumerate(backups, 1)]   # unique, newest first
         backup_var = tk.StringVar(value=labels[0])
-        ttk.Label(inner, text="Backup:").pack(anchor="w", pady=(8, 0))
+        ttk.Label(inner, text=T("gui.backup_label", "Backup:")).pack(anchor="w", pady=(8, 0))
         backup_box = ttk.Combobox(inner, textvariable=backup_var, values=labels, state="readonly", width=70)
         backup_box.pack(anchor="w")
         save_var = tk.StringVar()
-        ttk.Label(inner, text="Save:").pack(anchor="w", pady=(8, 0))
+        ttk.Label(inner, text=T("gui.save_label", "Save:")).pack(anchor="w", pady=(8, 0))
         save_box = ttk.Combobox(inner, textvariable=save_var, state="readonly", width=70)
         save_box.pack(anchor="w")
-        speed_var = tk.StringVar(value=game_speed.SPEED_CHOICES["paused"])
-        ttk.Label(inner, text="Game speed:").pack(anchor="w", pady=(8, 0))
-        ttk.Combobox(inner, textvariable=speed_var, values=list(game_speed.SPEED_CHOICES.values()),
-                     state="readonly", width=20).pack(anchor="w")
+        speed_keys = list(game_speed.SPEED_CHOICES.values())          # the English names set_backup_speed takes
+        speed_var = tk.StringVar(value=T(game_speed.SPEED_CHOICES["paused"]))
+        ttk.Label(inner, text=T("gui.game_speed_label", "Game speed:")).pack(anchor="w", pady=(8, 0))
+        speed_box = ttk.Combobox(inner, textvariable=speed_var, values=[T(name) for name in speed_keys],
+                                 state="readonly", width=20)
+        speed_box.pack(anchor="w")
         saves: list = []
 
+        def chosen_backup():
+            return backups[max(backup_box.current(), 0)]
+
         def load_saves(*_args) -> None:
-            info = backups[labels.index(backup_var.get())]
+            info = chosen_backup()
             saves[:] = game_speed.read_backup_slots(info.path)
             names = [slot.label for slot in saves]
             save_box.configure(values=names)
             save_var.set(names[0] if names else "")
 
         def apply() -> None:
-            info = backups[labels.index(backup_var.get())]
-            names = [slot.label for slot in saves]
-            if save_var.get() not in names:
-                messagebox.showinfo("Game Speed", f"Backup {info.label}:\nIt holds no slot saves.", parent=window)
+            info = chosen_backup()
+            index = save_box.current()
+            if not 0 <= index < len(saves):
+                messagebox.showinfo(title, T("gui.backup_no_slot_saves", "Backup {backup}:\nIt holds no slot saves.",
+                                             backup=info.label), parent=window)
                 return
-            number = saves[names.index(save_var.get())].slot
-            target = speed_var.get()
+            number = saves[index].slot
+            target = speed_keys[max(speed_box.current(), 0)]
             if not messagebox.askyesno(
-                    "Game Speed",
-                    f"Set the game speed of Save {number} in backup {info.label} to {target}?\n\n"
-                    + (UNPAUSE_WARNING if target == game_speed.NORMAL_NAME else "")
-                    + "Only the backup's copy changes; your own saves do not.", parent=window):
+                    title,
+                    T("gui.backup_speed_confirm", "Set the game speed of Save {slot} in backup {backup} to {speed}?",
+                      slot=number, backup=info.label, speed=game_speed.shown_speed(target)) + "\n\n"
+                    + (T(UNPAUSE_WARNING) if target == game_speed.NORMAL_NAME else "")
+                    + T("gui.backup_copy_only", "Only the backup's copy changes; your own saves do not."),
+                    parent=window):
                 return
             try:
-                done = self._run_with_wait("Setting the game speed in the backup…",
+                done = self._run_with_wait(T("gui.backup_speed_wait", "Setting the game speed in the backup…"),
                                            lambda: game_speed.set_backup_speed(folder, info.path, target, number))
             except (game_speed.SpeedError, save_backup.BackupError, OSError) as exc:
-                messagebox.showerror("Game Speed", f"The game speed was not changed. {exc}", parent=window)
+                messagebox.showerror(title, T("gui.speed_not_changed", "The game speed was not changed. {error}",
+                                              error=exc), parent=window)
                 return
-            lines = [f"Backup {info.label}:"]
-            lines += [f"{name}: {new} (was {old})" for name, old, new in done.changed]
-            lines += [f"{name}: already {target}" for name in done.already]
-            lines += [f"{name}: left as it is ({why})" for name, why in done.skipped]
+            lines = [T("gui.backup_heading", "Backup {backup}:", backup=info.label)]
+            lines += [T("gui.speed_changed_line", "{name}: {new} (was {old})", name=name,
+                        new=game_speed.shown_speed(new), old=game_speed.shown_speed(old))
+                      for name, old, new in done.changed]
+            lines += [T("gui.speed_already_line", "{name}: already {speed}", name=name,
+                        speed=game_speed.shown_speed(target)) for name in done.already]
+            lines += [T("gui.speed_left_line", "{name}: left as it is ({why})", name=name, why=why)
+                      for name, why in done.skipped]
             if len(lines) == 1:
-                lines.append("It holds no slot saves.")
-            lines.append("Your own saves were not changed.")
-            self.status_var.set(f"Game Speed: backup {info.label} changed." if done.changed
-                                else "Game Speed: nothing was changed.")
-            messagebox.showinfo("Game Speed", "\n".join(lines), parent=window)
+                lines.append(T("gui.no_slot_saves", "It holds no slot saves."))
+            lines.append(T("gui.own_saves_unchanged", "Your own saves were not changed."))
+            self.status_var.set(T("gui.backup_speed_status", "Game Speed: backup {backup} changed.",
+                                  backup=info.label) if done.changed
+                                else T("gui.speed_nothing", "Game Speed: nothing was changed."))
+            messagebox.showinfo(title, "\n".join(lines), parent=window)
             load_saves()
 
         backup_box.bind("<<ComboboxSelected>>", load_saves)
         load_saves()
         buttons = ttk.Frame(inner)
         buttons.pack(anchor="w", pady=(12, 0))
-        ttk.Button(buttons, text="Set the speed", command=apply).pack(side="left")
+        ttk.Button(buttons, text=T("gui.set_the_speed", "Set the speed"), command=apply).pack(side="left")
 
         def close() -> None:
             window.destroy()
@@ -6228,7 +6582,7 @@ class VF1PatcherGUI:
             if on_close is not None:
                 on_close()                      # a backup set to Normal here is listed to pause again
 
-        ttk.Button(buttons, text="Close", command=close).pack(side="left", padx=(8, 0))
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=close).pack(side="left", padx=(8, 0))
         window.protocol("WM_DELETE_WINDOW", close)
         window._vf1_close = close  # type: ignore[attr-defined]
         window._vf1_backup_var = backup_var  # type: ignore[attr-defined]
@@ -6249,6 +6603,7 @@ class VF1PatcherGUI:
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     root = tk.Tk()
+    vf1_window_text.load_chosen()       # the chosen translation of the windows' words, before any window is built
     app = VF1PatcherGUI(root)
     app.manifest_var.set(argv[0] if argv else str(patcher.DEFAULT_MANIFEST))
     root.after(100, app.load_manifest_settings)

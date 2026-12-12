@@ -40,6 +40,7 @@ import vf1_family_history as family_history
 import vf1_names
 import vf1_save as save_format
 import vf1_text
+from vf1_window_text import T
 
 RENAMED_ID = "logged_renames"
 RENAMED_LABEL = "Renamed records for family members renamed between two saves with none written"
@@ -301,11 +302,14 @@ def record_lines(change: Change, all_copies: list[Copy]) -> list[str]:
     return lines
 
 
-def describe(change: Change, all_copies: list[Copy]) -> str:
+def describe(change: Change, all_copies: list[Copy], tr=T) -> str:
+    """One rename, as Repair Saves & Logs lists it (and its "Repaired" record writes it: ``tr`` E)."""
     s, t = change.before, change.after
-    return (f"{s.name} -> {t.name} ({'Female' if t.sex == 1 else 'Male'}, head {t.head}, body {t.body}): "
-            f"{all_copies[s.copy].label} ({_when(all_copies[s.copy])}) and {all_copies[t.copy].label} "
-            f"({_when(all_copies[t.copy])})")
+    sex = tr("retro_renames.female", "Female") if t.sex == 1 else tr("retro_renames.male", "Male")
+    return tr("retro_renames.describe", "{old} -> {new} ({sex}, head {head}, body {body}): {before} ({before_when}) and "
+              "{after} ({after_when})", old=s.name, new=t.name, sex=sex, head=t.head, body=t.body,
+              before=all_copies[s.copy].label, before_when=_when(all_copies[s.copy]),
+              after=all_copies[t.copy].label, after_when=_when(all_copies[t.copy]))
 
 
 def records(first_number: int, found: list[Change], all_copies: list[Copy]) -> str:

@@ -18,11 +18,12 @@ from tkinter import messagebox, ttk
 
 import vf1_backup_details as details
 import vf1_save_backup
+from vf1_window_text import T, W
 
-TITLE = "Backups"
+TITLE = W("backups.title", "Backups")
 WIDTH, HEIGHT = 900, 640
 MIN_WIDTH, MIN_HEIGHT = 600, 460
-INTRO = ("Every backup of the save folder, newest first (Back Up Saves' and the ones each tool makes first, such as "
+INTRO = W("backups.intro", "Every backup of the save folder, newest first (Back Up Saves' and the ones each tool makes first, such as "
          "\"(before restore)\" and \"(before rename)\"). Choose one to see, for each family save in it, the family's "
          "name, its family members, generation, money, food, game speed, the patcher logs kept with it, when it "
          "was last played and last saved, and the real hours played. A value that cannot be read says \"unknown\". "
@@ -38,7 +39,7 @@ def show_backup_details(parent, folders: list[Path], save_folder: Path | None = 
         folders.insert(0, Path(save_folder))
 
     window = tk.Toplevel(parent)
-    window.title(TITLE)
+    window.title(T(TITLE))
     window.transient(parent)
     width = min(WIDTH, max(MIN_WIDTH, window.winfo_screenwidth() - 80))
     height = min(HEIGHT, max(MIN_HEIGHT, window.winfo_screenheight() - 120))
@@ -55,11 +56,11 @@ def show_backup_details(parent, folders: list[Path], save_folder: Path | None = 
     outer = ttk.Frame(window, padding=12)
     outer.pack(fill="both", expand=True)
     top = ttk.Frame(outer)
-    intro = ttk.Label(top, text=INTRO, wraplength=width - 60, justify="left")
+    intro = ttk.Label(top, text=T(INTRO), wraplength=width - 60, justify="left")
     intro.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
     top.bind("<Configure>", lambda event: intro.configure(wraplength=max(200, event.width - 8)))
     folder_var = tk.StringVar(master=window)
-    ttk.Label(top, text="Save folder:").grid(row=1, column=0, sticky="w", padx=(0, 8))
+    ttk.Label(top, text=T("backups.save_folder", "Save folder:")).grid(row=1, column=0, sticky="w", padx=(0, 8))
     folder_box = ttk.Combobox(top, textvariable=folder_var, state="readonly", width=48)
     folder_box.grid(row=1, column=1, sticky="we", pady=2)
     top.columnconfigure(1, weight=1)
@@ -71,7 +72,7 @@ def show_backup_details(parent, folders: list[Path], save_folder: Path | None = 
     paned = tk.PanedWindow(outer, orient="vertical", sashwidth=6, sashrelief="flat", borderwidth=0,
                            background=ttk.Style(window).lookup("TFrame", "background") or None)
     list_pane = ttk.Frame(paned)
-    ttk.Label(list_pane, text="Backups (newest first):", font=bold).pack(anchor="w", pady=(8, 2))
+    ttk.Label(list_pane, text=T("backups.list_heading", "Backups (newest first):"), font=bold).pack(anchor="w", pady=(8, 2))
     list_row = ttk.Frame(list_pane)
     list_row.pack(fill="both", expand=True)
     list_bars = ttk.Frame(list_row)
@@ -106,12 +107,14 @@ def show_backup_details(parent, folders: list[Path], save_folder: Path | None = 
     window.backups_text = text
     window.backups_folder = folder_box
 
-    def show(lines: list[str]) -> None:
+    def show(lines: list) -> None:
+        """Each line: a plain line, or (its look, the line) as details.backup_rows gives them (the look, not the
+        words, picks the tag, so a translation cannot change it)."""
         text.configure(state="normal")
         text.delete("1.0", "end")
         for one in lines:
-            tag = ("heading" if one.startswith("Backup: ") else "slot" if one.startswith("Save ") else ())
-            text.insert("end", one + "\n", tag)
+            look, words = one if isinstance(one, tuple) else (details.PLAIN, one)
+            text.insert("end", words + "\n", look or ())
         text.configure(state="disabled")
 
     def load_folders() -> None:
@@ -129,12 +132,13 @@ def show_backup_details(parent, folders: list[Path], save_folder: Path | None = 
         state["backups"] = []
         index = folder_box.current()
         if index < 0 or not state["folders"]:
-            show(["No save folder of this game was found in Documents\\LDW."])
+            show([T("backups.no_folder", "No save folder of this game was found in Documents\\LDW.")])
             return
         try:
             found = vf1_save_backup.list_backups(state["folders"][index])
         except OSError as exc:
-            show([f"The backups could not be listed ({exc.strerror or exc})."])
+            show([T("backups.not_listed", "The backups could not be listed ({error}).",
+                    error=exc.strerror or exc)])
             return
         state["backups"] = found
         for info in found:
@@ -143,7 +147,7 @@ def show_backup_details(parent, folders: list[Path], save_folder: Path | None = 
             except OSError:
                 listbox.insert("end", details.backup_label(info))
         if not found:
-            show(["This save folder has no backups yet. Use Back Up Saves to make one."])
+            show([T("backups.none_yet", "This save folder has no backups yet. Use Back Up Saves to make one.")])
             return
         wanted = state.pop("want", None)
         chosen = next((n for n, info in enumerate(found) if wanted is not None and Path(info.path) == wanted), 0)
@@ -162,10 +166,10 @@ def show_backup_details(parent, folders: list[Path], save_folder: Path | None = 
             window.configure(cursor="watch")
             window.update_idletasks()
             try:
-                state["read"][key] = details.backup_lines(details.read_backup(info))
+                state["read"][key] = details.backup_rows(details.read_backup(info))
             except Exception as exc:  # noqa: BLE001 -- say what could not be read; never close the window
-                state["read"][key] = [f"Backup: {details.backup_label(info)}", f"  Folder: {info.path}",
-                                      "", f"This backup could not be read ({exc})."]
+                state["read"][key] = details.backup_head_rows(info) + [
+                    "", T("backups.backup_not_read", "This backup could not be read ({error}).", error=exc)]
             finally:
                 window.configure(cursor="")
         show(state["read"][key])
@@ -192,8 +196,8 @@ def show_backup_details(parent, folders: list[Path], save_folder: Path | None = 
 
     folder_box.bind("<<ComboboxSelected>>", load_backups)
     listbox.bind("<<ListboxSelect>>", selected)
-    ttk.Button(buttons, text="Refresh", command=refresh).pack(side="left")
-    ttk.Button(buttons, text="Close", command=close).pack(side="right")
+    ttk.Button(buttons, text=T("backups.refresh", "Refresh"), command=refresh).pack(side="left")
+    ttk.Button(buttons, text=T("backups.close", "Close"), command=close).pack(side="right")
     window.backups_refresh = refresh
     window.backups_select = selected
     window.backups_close = close
@@ -203,7 +207,8 @@ def show_backup_details(parent, folders: list[Path], save_folder: Path | None = 
         load_folders()
     except Exception as exc:  # noqa: BLE001 -- never leave a half-built window behind
         window.destroy()
-        messagebox.showerror(TITLE, f"The backups could not be read ({exc}).", parent=parent)
+        messagebox.showerror(T(TITLE), T("backups.not_read", "The backups could not be read ({error}).", error=exc),
+                             parent=parent)
         return None
     window.update_idletasks()
     # The smallest size shows everything at the fonts in use (large system fonts make it larger), up to the screen.

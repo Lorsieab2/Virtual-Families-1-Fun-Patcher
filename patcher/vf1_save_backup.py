@@ -69,6 +69,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterator, Protocol
 
+from vf1_window_text import T
+
 # The folder the backups go into, inside each save folder.
 BACKUPS_FOLDER = "Backups"
 BACKUP_PREFIX = "Backup "
@@ -319,7 +321,8 @@ def _new_backup_folder(save_folder: Path, now: datetime, suffix: str = "") -> Pa
         except FileExistsError:
             continue
         return candidate
-    raise BackupError(f"Too many backups named {backup_folder_name(now)} in {backups}.")
+    raise BackupError(T("save_backup.too_many", "Too many backups named {name} in {folder}.",
+                        name=backup_folder_name(now), folder=backups))
 
 
 def _finish_backup(staging: Path, now: datetime, suffix: str) -> Path:
@@ -339,7 +342,8 @@ def _finish_backup(staging: Path, now: datetime, suffix: str) -> Path:
                 if attempt == DELETE_ATTEMPTS - 1:
                     raise
                 time.sleep(DELETE_RETRY_SECONDS)
-    raise BackupError(f"No free name for the backup in {staging.parent}.")
+    raise BackupError(T("save_backup.no_free_name", "No free name for the backup in {folder}.",
+                        folder=staging.parent))
 
 
 def _set_aside(staging: Path, label: str) -> Path:
@@ -376,9 +380,11 @@ def _keep_times(path: Path, times: tuple[int, int]) -> None:
         os.utime(path, ns=times)
         kept = os.stat(path).st_mtime_ns
     except OSError as exc:
-        raise BackupError(f"The time of {path.name} could not be kept ({exc}).") from exc
+        raise BackupError(T("save_backup.time_not_kept", "The time of {file} could not be kept ({error}).",
+                            file=path.name, error=exc)) from exc
     if abs(kept - times[1]) > 2_000_000_000:
-        raise BackupError(f"The time of {path.name} could not be kept (it reads back as another time).")
+        raise BackupError(T("save_backup.time_reads_back", "The time of {file} could not be kept (it reads back as "
+                            "another time).", file=path.name))
 
 
 def _copy_one(source: Path, destination: Path) -> CopiedFile:
@@ -398,15 +404,14 @@ def _copy_one(source: Path, destination: Path) -> CopiedFile:
     expected = digest.hexdigest()
     copied_size, copied_hash = _hash_file(destination)
     if copied_size != size or copied_hash != expected:
-        raise BackupError(
-            f"The copy of {source.name} does not match the original "
-            f"({copied_size} of {size} bytes)."
-        )
+        raise BackupError(T("save_backup.copy_no_match", "The copy of {file} does not match the original ({copied} of "
+                            "{size} bytes).", file=source.name, copied=copied_size, size=size))
     # The original must still be what was read: a file that changed while it was
     # being copied would leave a backup of neither version.
     source_size, source_hash = _hash_file(source)
     if source_size != size or source_hash != expected:
-        raise BackupError(f"{source.name} changed while it was being copied.")
+        raise BackupError(T("save_backup.changed_while_copied", "{file} changed while it was being copied.",
+                            file=source.name))
     times = (original.st_atime_ns, original.st_mtime_ns)
     _keep_times(destination, times)
     return CopiedFile(Path(), size, expected, times)
@@ -420,10 +425,10 @@ def copy_save_folder(save_folder: Path, now: datetime | None = None, suffix: str
     raised.
     """
     if not save_folder.is_dir():
-        raise BackupError(f"The save folder does not exist: {save_folder}")
+        raise BackupError(T("save_backup.no_folder", "The save folder does not exist: {folder}", folder=save_folder))
     relatives = files_to_back_up(save_folder)
     if not relatives:
-        raise BackupError(f"There is nothing to back up in {save_folder}.")
+        raise BackupError(T("save_backup.nothing", "There is nothing to back up in {folder}.", folder=save_folder))
     when = now or datetime.now()
     staging = _new_backup_folder(save_folder, when, suffix)
     result = BackupResult(save_folder, staging)
@@ -458,10 +463,9 @@ def copy_save_folder(save_folder: Path, now: datetime | None = None, suffix: str
     except (OSError, BackupError) as exc:
         where = _set_aside(staging, INCOMPLETE)
         reason = exc if isinstance(exc, BackupError) else f"{type(exc).__name__}: {exc}"
-        raise BackupError(
-            f"The backup could not be completed ({reason}). The partial copy "
-            f"was kept as {where} and is NOT a usable backup."
-        ) from exc
+        raise BackupError(T("save_backup.not_completed", "The backup could not be completed ({error}). The partial "
+                            "copy was kept as {place} and is NOT a usable backup.", error=reason,
+                            place=where)) from exc
     return result
 
 
@@ -491,7 +495,8 @@ def _rematch_children(staging: Path, result: BackupResult, paused_saves: list[tu
             sidecar = path.relative_to(staging)
             _write_save(path, new, old)
             if gen.sidecar_key(path.read_bytes()) != (gen.fnv1a64(paused), len(paused)):
-                raise BackupError(f"The backup's {path.name} did not match the paused copy of {relative.name}.")
+                raise BackupError(T("save_backup.children_no_match", "The backup's {file} did not match the paused "
+                                    "copy of {save}.", file=path.name, save=relative.name))
             result.unpaused_bytes[sidecar] = old
             result.rematched_children.append(sidecar.name)
             copied = by_path.get(sidecar)
@@ -519,18 +524,20 @@ def pause_save_bytes(data: bytes) -> bytes | None:
 
     state = game_speed.read_state(data)
     if state is None:
-        raise NotPaused("not a Virtual Families save whose speed can be read")
+        raise NotPaused(T("save_backup.speed_unreadable", "not a Virtual Families save whose speed can be read"))
     if state.kind == "paused":
         return None
     if state.kind != "normal":
-        raise NotPaused(f"its speed is {state.label}; only a family at Normal is paused")
+        raise NotPaused(T("save_backup.not_normal", "its speed is {speed}; only a family at Normal is paused",
+                          speed=state.label))
     try:
         paused = game_speed.changed_bytes(data, game_speed.PAUSED)
     except game_speed.SpeedError as exc:
         raise NotPaused(str(exc)) from exc
     after = game_speed.read_state(paused)
     if after is None or after.kind != "paused" or not game_speed.only_speed_fields_differ(data, paused):
-        raise BackupError("The paused copy of a family save did not read back as Paused.")
+        raise BackupError(T("save_backup.not_paused_back", "The paused copy of a family save did not read back as "
+                            "Paused."))
     return paused
 
 
@@ -564,9 +571,10 @@ def _write_save(path: Path, data: bytes, original: bytes) -> None:
     except OSError:
         back = False
     if not back:
-        raise BackupError(f"{path.name} did not read back as written, and could not be put back as it "
-                          "was: restore it from a backup.")
-    raise BackupError(f"{path.name} did not read back as written; it was put back as it was.")
+        raise BackupError(T("save_backup.not_read_back_not_put_back", "{file} did not read back as written, and "
+                            "could not be put back as it was: restore it from a backup.", file=path.name))
+    raise BackupError(T("save_backup.not_read_back_put_back", "{file} did not read back as written; it was put back as "
+                        "it was.", file=path.name))
 
 
 # ---------------------------------------------------------------------------
@@ -637,10 +645,8 @@ class WindowsProcesses:
         k = self._kernel32
         snapshot = k.CreateToolhelp32Snapshot(self.TH32CS_SNAPPROCESS, 0)
         if not snapshot or snapshot == self._wintypes.HANDLE(-1).value:
-            raise BackupError(
-                "Could not list the running programs to check whether the game is "
-                f"running (error {ctypes.get_last_error()})."
-            )
+            raise BackupError(T("save_backup.no_process_list", "Could not list the running programs to check whether "
+                                "the game is running (error {error}).", error=ctypes.get_last_error()))
         pids: list[int] = []
         try:
             entry = self._entry_type()
@@ -653,10 +659,8 @@ class WindowsProcesses:
             # FALSE means either "no more processes" or a failure; only the first is a complete list.
             error = ctypes.get_last_error()
             if error != self.ERROR_NO_MORE_FILES:
-                raise BackupError(
-                    "Could not read the whole list of running programs to check "
-                    f"whether the game is running (error {error})."
-                )
+                raise BackupError(T("save_backup.process_list_cut", "Could not read the whole list of running programs "
+                                    "to check whether the game is running (error {error}).", error=error))
         finally:
             k.CloseHandle(snapshot)
         return pids
@@ -668,27 +672,26 @@ class WindowsProcesses:
         )
         if not handle:
             error = ctypes.get_last_error()
-            reason = "access was denied" if error == 5 else f"Windows error {error}"
-            raise PauseRefused(
-                f"{exe_name} (process {pid}) is running but could not be paused: {reason}."
-            )
+            reason = (T("save_backup.access_denied", "access was denied") if error == 5
+                      else T("save_backup.windows_error", "Windows error {error}", error=error))
+            raise PauseRefused(T("save_backup.not_paused_reason", "{exe} (process {pid}) is running but could not be "
+                                 "paused: {reason}.", exe=exe_name, pid=pid, reason=reason))
         try:
             # The process list was taken a moment ago; make sure this id still belongs to the game.
             buffer = ctypes.create_unicode_buffer(32768)
             length = self._wintypes.DWORD(len(buffer))
             if not k.QueryFullProcessImageNameW(handle, 0, buffer, ctypes.byref(length)):
-                raise PauseRefused(
-                    f"{exe_name} (process {pid}) could not be checked before pausing "
-                    f"(Windows error {ctypes.get_last_error()})."
-                )
+                raise PauseRefused(T("save_backup.not_checked_before_pause", "{exe} (process {pid}) could not be "
+                                     "checked before pausing (Windows error {error}).", exe=exe_name, pid=pid,
+                                     error=ctypes.get_last_error()))
             if Path(buffer.value).name.casefold() != exe_name.casefold():
-                raise PauseRefused(f"Process {pid} is no longer {exe_name}; try the backup again.")
+                raise PauseRefused(T("save_backup.no_longer", "Process {pid} is no longer {exe}; try the backup again.",
+                                     pid=pid, exe=exe_name))
             status = self._ntdll.NtSuspendProcess(handle)
             if status != 0:
-                raise PauseRefused(
-                    f"{exe_name} (process {pid}) is running but could not be paused "
-                    f"(status 0x{status & 0xFFFFFFFF:08X})."
-                )
+                raise PauseRefused(T("save_backup.not_paused_status", "{exe} (process {pid}) is running but could not "
+                                     "be paused (status {status}).", exe=exe_name, pid=pid,
+                                     status=f"0x{status & 0xFFFFFFFF:08X}"))
         except BaseException:
             k.CloseHandle(handle)
             raise
@@ -698,10 +701,9 @@ class WindowsProcesses:
         try:
             status = self._ntdll.NtResumeProcess(handle)
             if status != 0:
-                raise BackupError(
-                    f"The game could not be resumed (status 0x{status & 0xFFFFFFFF:08X}). "
-                    "Close it from Task Manager if it stays frozen."
-                )
+                raise BackupError(T("save_backup.not_resumed", "The game could not be resumed (status {status}). "
+                                    "Close it from Task Manager if it stays frozen.",
+                                    status=f"0x{status & 0xFFFFFFFF:08X}"))
         finally:
             self._kernel32.CloseHandle(handle)
 
@@ -742,7 +744,7 @@ def paused_game(exe_name: str, processes: ProcessController) -> Iterator[Pause]:
                 errors.append(str(exc))
         if errors:
             if failure is not None:
-                note = "The game could not be resumed: " + "; ".join(errors)
+                note = T("save_backup.resume_note", "The game could not be resumed: {errors}", errors="; ".join(errors))
                 if hasattr(failure, "add_note"):      # Python 3.11 and newer
                     failure.add_note(note)
                 else:
@@ -776,10 +778,10 @@ def running_game_count(save_folder: Path, processes: ProcessController | None = 
 
 def describe_size(size: int) -> str:
     if size < 1024:
-        return f"{size} bytes"
+        return T("save_backup.size_bytes", "{size} bytes", size=str(size))
     if size < 1024 * 1024:
-        return f"{size / 1024:.1f} KB"
-    return f"{size / (1024 * 1024):.1f} MB"
+        return T("save_backup.size_kb", "{size} KB", size=f"{size / 1024:.1f}")
+    return T("save_backup.size_mb", "{size} MB", size=f"{size / (1024 * 1024):.1f}")
 
 
 # ---------------------------------------------------------------------------
@@ -818,24 +820,26 @@ class BackupInfo:
 
     @property
     def label(self) -> str:
-        text = self.when.strftime("%Y-%m-%d %H:%M:%S")
+        """As the windows list it: when it was made, and why (the folder name's "(before ...)", in the window's
+        words)."""
+        when = self.when.strftime("%Y-%m-%d %H:%M:%S")
         if self.before_restore:
-            text += " " + BEFORE_RESTORE
-        elif self.before_rename:
-            text += " " + BEFORE_RENAME
-        elif self.before_speed_change:
-            text += " " + BEFORE_SPEED_CHANGE
-        elif self.before_copy:
-            text += " " + BEFORE_COPY
-        elif self.before_move:
-            text += " " + BEFORE_MOVE
-        elif self.before_last_names:
-            text += " " + BEFORE_LAST_NAMES
-        elif self.before_skin_tones:
-            text += " " + BEFORE_SKIN_TONES
-        elif self.before_repair:
-            text += " " + BEFORE_REPAIR
-        return text
+            return T("save_backup.label_before_restore", "{when} (before restore)", when=when)
+        if self.before_rename:
+            return T("save_backup.label_before_rename", "{when} (before rename)", when=when)
+        if self.before_speed_change:
+            return T("save_backup.label_before_speed_change", "{when} (before speed change)", when=when)
+        if self.before_copy:
+            return T("save_backup.label_before_copy", "{when} (before copy)", when=when)
+        if self.before_move:
+            return T("save_backup.label_before_move", "{when} (before move)", when=when)
+        if self.before_last_names:
+            return T("save_backup.label_before_last_names", "{when} (before last names)", when=when)
+        if self.before_skin_tones:
+            return T("save_backup.label_before_skin_tones", "{when} (before skin tones)", when=when)
+        if self.before_repair:
+            return T("save_backup.label_before_repair", "{when} (before repair)", when=when)
+        return when
 
 
 def _parse_backup_name(name: str) -> tuple[datetime, int, str] | None:
@@ -957,7 +961,8 @@ def _require_backup_of(save_folder: Path, backup: Path) -> None:
         or not backup.is_dir()
         or _is_link(backup)
     ):
-        raise RestoreRefused(f"{backup} is not one of this save folder's backups.")
+        raise RestoreRefused(T("save_backup.not_a_backup", "{folder} is not one of this save folder's backups.",
+                               folder=backup))
 
 
 def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> RestorePlan:
@@ -986,11 +991,9 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
                 if owner == "unknown" and not (
                     here and there and _same_file(save_folder / relative, backup / relative)
                 ):
-                    raise RestoreRefused(
-                        f"Only the whole save folder can be restored from this backup: "
-                        f"{relative} is a file that does not say which save it belongs to, "
-                        "and it is different in the backup."
-                    )
+                    raise RestoreRefused(T("save_backup.whole_folder_only", "Only the whole save folder can be "
+                                           "restored from this backup: {file} is a file that does not say which save "
+                                           "it belongs to, and it is different in the backup.", file=relative))
                 continue
         if here and there:
             if _same_file(save_folder / relative, backup / relative):
@@ -1002,7 +1005,8 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
         else:
             plan.remove.append(relative)
     if slot is not None and not any(file_slot(p) == slot for p in in_backup):
-        raise RestoreRefused(f"This backup holds nothing for Save {slot}.")
+        raise RestoreRefused(T("save_backup.nothing_for_slot", "This backup holds nothing for Save {slot}.",
+                               slot=slot))
     return plan
 
 
@@ -1030,7 +1034,8 @@ def _place(source: Path, target: Path) -> None:
                     break
                 writer.write(chunk)
         if _hash_file(temp) != expected:
-            raise BackupError(f"The restored copy of {target.name} did not match the backup.")
+            raise BackupError(T("save_backup.restored_copy_no_match", "The restored copy of {file} did not match the "
+                                "backup.", file=target.name))
         kept = source.stat()
         _keep_times(temp, (kept.st_atime_ns, kept.st_mtime_ns))
         os.replace(temp, target)
@@ -1038,7 +1043,8 @@ def _place(source: Path, target: Path) -> None:
         if temp.exists():
             temp.unlink()
     if _hash_file(target) != expected:
-        raise BackupError(f"{target.name} did not match the backup after it was restored.")
+        raise BackupError(T("save_backup.restored_no_match", "{file} did not match the backup after it was restored.",
+                            file=target.name))
 
 
 @dataclass
@@ -1067,12 +1073,10 @@ def restore_backup(
     """
     controller = processes if processes is not None else WindowsProcesses()
     if _game_running(save_folder, controller):
-        raise RestoreRefused(
-            f"{game_exe_name(save_folder)} is running. Quit the game from its own "
-            "menu first: a running game writes its village over the restored save "
-            "the next time it saves (by itself every 10 minutes, or when it quits). "
-            "Nothing was changed."
-        )
+        raise RestoreRefused(T("save_backup.restore_running", "{exe} is running. Quit the game from its own menu "
+                               "first: a running game writes its village over the restored save the next time it "
+                               "saves (by itself every 10 minutes, or when it quits). Nothing was changed.",
+                               exe=game_exe_name(save_folder)))
     plan = plan_restore(save_folder, backup, slot)
     if plan.changes == 0:
         return RestoreResult(plan, None)
@@ -1081,16 +1085,14 @@ def restore_backup(
         before = copy_save_folder(save_folder, now, suffix=BEFORE_RESTORE)
     # The game could have been started while the safety backup was made.
     if _game_running(save_folder, controller):
-        raise RestoreRefused(
-            f"{game_exe_name(save_folder)} was started during the restore, so it was "
-            f"stopped before anything was changed. Your current saves are also in "
-            f"{before.backup_folder if before else 'the save folder'}."
-        )
+        raise RestoreRefused(T("save_backup.started_during_restore", "{exe} was started during the restore, so it "
+                               "was stopped before anything was changed. Your current saves are also in {place}.",
+                               exe=game_exe_name(save_folder),
+                               place=before.backup_folder if before else T("save_backup.the_save_folder",
+                                                                           "the save folder")))
     done: list[Path] = []
-    started = (
-        f"{game_exe_name(save_folder)} was started during the restore. Quit it from "
-        "its own menu and restore again."
-    )
+    started = T("save_backup.started_restore_again", "{exe} was started during the restore. Quit it from its own menu "
+                "and restore again.", exe=game_exe_name(save_folder))
     try:
         for relative in plan.replace + plan.add:
             if _game_running(save_folder, controller):
@@ -1105,14 +1107,13 @@ def restore_backup(
     except (OSError, BackupError) as exc:
         problems = _roll_back(save_folder, before, done)
         if problems:
-            raise BackupError(
-                f"The restore failed ({exc}) and some files could not be put back: "
-                f"{', '.join(problems)}. Your saves as they were before the restore "
-                f"are in {before.backup_folder if before else '(no files)'}."
-            ) from exc
-        raise BackupError(
-            f"The restore failed ({exc}). Every file was put back as it was; nothing changed."
-        ) from exc
+            raise BackupError(T("save_backup.restore_failed_not_put_back", "The restore failed ({error}) and some "
+                                "files could not be put back: {files}. Your saves as they were before the restore are "
+                                "in {place}.", error=exc, files=", ".join(problems),
+                                place=before.backup_folder if before else T("save_backup.no_files",
+                                                                            "(no files)"))) from exc
+        raise BackupError(T("save_backup.restore_failed_put_back", "The restore failed ({error}). Every file was put "
+                            "back as it was; nothing changed.", error=exc)) from exc
     note_restore(plan, before, now or datetime.now())
     return RestoreResult(plan, before)
 
@@ -1192,10 +1193,8 @@ def delete_backup(save_folder: Path, backup: Path) -> None:
     try:
         backup.rename(doomed)
     except OSError as exc:
-        raise BackupError(
-            f"The backup could not be deleted ({exc}); nothing was deleted. "
-            "If another program has it open, close that and try again."
-        ) from exc
+        raise BackupError(T("save_backup.not_deleted", "The backup could not be deleted ({error}); nothing was "
+                            "deleted. If another program has it open, close that and try again.", error=exc)) from exc
 
     def retry_writable(function, path, _error):
         _clear_read_only(path)
@@ -1217,8 +1216,6 @@ def delete_backup(save_folder: Path, backup: Path) -> None:
         except OSError as exc:
             last = exc
             time.sleep(DELETE_RETRY_SECONDS)
-    raise BackupError(
-        f"The backup was taken off the list but its folder could not be removed "
-        f"completely ({last}). You can delete {doomed} yourself; it is no longer "
-        "a usable backup."
-    )
+    raise BackupError(T("save_backup.not_removed", "The backup was taken off the list but its folder could not be "
+                        "removed completely ({error}). You can delete {folder} yourself; it is no longer a usable "
+                        "backup.", error=last, folder=doomed))

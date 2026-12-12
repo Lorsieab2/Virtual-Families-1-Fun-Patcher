@@ -49,6 +49,7 @@ import vf1_tree_memory
 import vf1_tree_editor_tools
 from vf1_tree_editor_tools import BOLD_ROLES, CanvasTools, ScrollingTab, picture_scene, panel_colour, scrollable_frame, tool_text
 from vf1_scrollbars import horizontal_bar, scrolled_listbox
+from vf1_window_text import T, W
 
 SELECT = "#1f6fd1"
 OUTSIDE = "#9a9a9a"                     # the canvas around the page
@@ -324,167 +325,226 @@ GRID_SIZES = ("10", "20", "40", "80")
 SNAP_REACH = 7                          # screen pixels: how near a guide pulls
 ALT = 0x20000                           # Alt held: place freely
 # Ready-made special marks (the owner asked for marks "eg Tribal Chief"); any other can be typed.
-CUSTOM_MARK = "Custom (type here...)"
-EVERYONE = "Everyone"                   # the "Settings for:" pickers: every portrait, else one group's
+CUSTOM_MARK = W("tree.custom_mark", "Custom (type here...)")
+EVERYONE = W("tree.everyone", "Everyone")   # the "Settings for:" pickers: every portrait, else one group's
 # The editable tree file Save to Save Folder writes (the owner: "an editable file to be worked on later").
 TREE_SUFFIX = ft.TREE_SUFFIX
+TITLE = W("tree.title", "Family Tree Maker")       # the editor's name: its windows' and message boxes' title
+STATUS_START = W("tree.status_start", "Click to select, drag anything to move it, right-click anything to "
+                 "change its color.  F1 lists every control.")
+
+
+def and_names(names) -> str:
+    """Names (or groups) joined as the window says it: "Abe and Bea", "Abe and Bea and Cy"."""
+    names = list(names)
+    out = names[0] if names else ""
+    for name in names[1:]:
+        out = T("tree.what.two_names", "{first} and {second}", first=out, second=name)
+    return out
+
+
+def preset_colour(label: str) -> str | None:
+    """A ready-made mark's colour, by its English name or its name in the window's language (the name the player
+    picked it by is the mark's name)."""
+    return PRESET_MARKS.get(label) or next((colour for name, colour in PRESET_MARKS.items() if T(name) == label), None)
+
+
+def group_colon(label) -> str:
+    """A group's or part's name with its colon after it ("Males:"), in the window's language."""
+    return T("tree.name_colon", "{name}:", name=T(label))
+
 TREE_FORMAT = ft.TREE_FORMAT
-PRESET_MARKS = {"Founder": "#2e8b57", "Heir": "#d4a017", "Married in": "#7b68ee", "Adopted": "#1e90ff",
-                "Twins": "#ffb000", "Favorite": "#ff1493", "Left home": "#8b5a2b"}
+PRESET_MARKS = {W("tree.mark.founder", "Founder"): "#2e8b57", W("tree.mark.heir", "Heir"): "#d4a017",
+                W("tree.mark.married_in", "Married in"): "#7b68ee", W("tree.mark.adopted", "Adopted"): "#1e90ff",
+                W("tree.mark.twins", "Twins"): "#ffb000", W("tree.mark.favorite", "Favorite"): "#ff1493",
+                W("tree.mark.left_home", "Left home"): "#8b5a2b"}
 # Every special status the tree marks by itself (ft.STATUS_COLOURS) is a ready-made mark too, in its colour.
 PRESET_MARKS.update({label: colour for label, colour in ft.STATUS_COLOURS.items() if label not in PRESET_MARKS})
-CONTROLS = """\
-SELECTING
-  Click a family member                select them
-  Ctrl+click                      add or remove one
-  Shift+click                     select everyone from the last one clicked
-  Ctrl+A                          select everyone
-  Shift+drag (or Ctrl+drag)       a box: select everyone in it
-  Esc                             select nothing
-
-MOVING AND ZOOMING
-  Drag anything                   move it: family members (every selected one together; their lines
-                                  follow), the title, subtitle, Key, generation labels, the
-                                  Other Members heading, the footer, pictures, text boxes
-  Drag empty space                move around the tree (or drag with the middle button)
-  Mouse wheel, or + and -         zoom in and out (Ctrl+0: 100%)
-  Shift+wheel / Alt+wheel         scroll sideways / up and down
-  Fit                             the whole tree's width in the window
-
-COLORS
-  Right-click anything            change its color: a family member (and their full brothers and
-                                  sisters), a family's lines, a mark, any words, the background
-                                  -- or put it back in its own place
-  Right-click one of several      the color of every selected family member at once
-  selected family members
-
-GENERATIONS AND ORDER (Selected tab)
-  Move to generation              the selected family members into the generation you choose
-  Reset                           back to the generation the records give
-  Move left / Move right          one place along their generation (the numbers follow)
-
-LINING THINGS UP (the toolbar)
-  Smart guides                    while dragging, snap to other family members' and pictures' edges and
-                                  middles, and the middle of the tree (a pink line shows it)
-  Snap to grid                    while dragging, snap to the grid (10, 20, 40 or 80); Show grid
-  Allow diagonal lines            a dragged line may move any way (off: only across itself, so
-                                  every line stays square)
-  Alt while dragging              no snapping; a line let go with Alt held stays exactly there (without
-                                  Alt it is nudged to keep a pixel from any line it would lie on)
-  Align                           line up the selected family members (lefts, centers, rights, tops,
-                                  middles, bottoms), center them on the tree, or space them evenly
-
-LINES
-  Drag a piece of a line          move it (the pieces joined to it follow and it stays on the
-                                  portraits it touches); across itself only, unless Allow diagonal
-                                  lines is ticked
-  Right-click it                  Reset this line, or Delete this line
-  Layout tab, Family lines   every line's weight and type (solid, dotted, dashed)
-  Selected tab          the selected family members' family's lines: weight and type
-
-PORTRAITS
-  Click one family member              circles round the portrait: drag a corner to resize it (Keep
-                                  aspect ratio ticked: keeps its shape; Shift: the other way), a
-                                  side to stretch it, the curved arrow on top to turn it (Shift:
-                                  steps of 15 degrees)
-  Selected tab, "Their  shape, border, and the size of every selected family member (Keep
-  portrait shape..."              aspect ratio ticked: the other side follows); Reset size and turn;
-                                  their inside and detail colors; flip and turn
-  Selected tab, "Their  their own face size and text size, and their words
-  face and words"
-  Shapes tab, Flip and   every portrait of a group flipped or turned at once (Ctrl+Z undoes;
-  turn (by group)                 Reset puts them back); each family member can still be changed alone
-  Shapes tab             each group's shape, border and size (Keep aspect ratio as above;
-                                  a group's size resizes everyone in it); the inside color;
-                                  rainbow or alternating colors for borders, insides, detail lines,
-                                  family lines and marks; detail lines; rope and vine colors
-  Faces & Text tab                text left / center / right, the face and text at the top /
-                                  middle / bottom; the text area; picture and text size; ages in
-                                  units / years; twins and triplets; "Founder"; the text color;
-                                  numbered names; a box behind the words and its border (any
-                                  portrait border, the rope and vines too; weight 0: none)
-  "Settings for:"                 Everyone, or one group (Males, Females, Babies on the way) to give
-                                  its own faces, words, detail lines and inside color; "Same as
-                                  everyone" / "Make every group the same" clear them (Ctrl+Z undoes)
-  Layout tab                      the title; the order and layout (Packed families / Packed
-                                  generations, and how tightly packed), rows to the left / center /
-                                  right, portraits lined up by their tops / middles / bottoms; the
-                                  most portraits in a row (a long generation wraps into more rows);
-                                  Other Members in columns, on the left or right;
-                                  spacing; family lines; generation labels; opacity; page size;
-                                  pages; deleted items
-  Marks tab               every mark as a border or a glow, its size and opacity
-  The size and weight boxes       change the tree as you type or click the arrows
-
-ADDING AND DELETING
-  Right-click empty space         Add here: a text box, a picture, a rectangle, an oval, a logo
-  Right-click anything            Delete it: a family member, a line, the title, a generation label or
-                                  one line of it (the number, the name, the totals...) here or from
-                                  every generation
-  Layout tab, Deleted items  Restore what was deleted
-
-PAGES (Layout tab)
-  A new page starts at generation split a long family onto pages; a page ends with the generation
-                                  the next one starts at, which that page shows again at its top, as
-                                  its first family members (no lines up to their parents).  Pick the page
-                                  on the toolbar.
-                                  Saving a picture saves every page.
-
-NUMBERS
-  Layout tab                 Roman numerals or numbers for the generations
-  Faces & Text tab                Renumber edited portraits
-  Number duplicate names          namesakes numbered, in order of appearance (Soda I, Soda II...); it offers
-  (Faces & Text tab, Tools menu)  to number them in the game's save and logs too
-
-PICTURES AND TEXT BOXES (Pictures tab)
-  Drag its middle                 move it                 Arrow keys      nudge it (Shift: by 10)
-  Drag a corner circle            resize (Keep aspect ratio ticked: keeps its shape; Shift: the other way)
-  Drag a side circle              stretch one side
-  Drag the curved arrow           rotate it (Shift: in steps of 15 degrees)
-  Double-click a text box, or F2  type in it
-  Click (or double-click) words   retype them where they are: the title, subtitle, a portrait, a
-                                  generation label, "Other Members", the footer, a mark in
-                                  the Key (Enter keeps them; Ctrl+Enter for several lines; Esc)
-  Ctrl+B / Ctrl+I / Ctrl+U        bold / italic / underline the selected text box
-  Right-click any words           bold, italic, underline, strikethrough, superscript, subscript
-                                  (every word of that kind: every name, every label...)
-  Selected tab, "Their  select some words (a line, a word, part of a word), then the
-  face and words"                 B I U S x² x₂ Color buttons, a right click on them, or Ctrl+B /
-                                  Ctrl+I / Ctrl+U format just those words (Plain takes it off);
-                                  Save text puts them on the tree, Reset text the patcher's own
-  Right-click it                  cut, copy, duplicate, delete, bring forward / to the front, send
-                                  backward / to the back, rotate 90, reset proportions, reset to
-                                  default
-  Ctrl+] / Ctrl+[                 bring forward / send backward (with Shift: to the front / back)
-  Delete                          remove it
-
-EVERYWHERE
-  Ctrl+C / Ctrl+X / Ctrl+V        copy, cut, paste (a picture or file copied anywhere, or words,
-                                  which become a text box)
-  Ctrl+D                          duplicate        Ctrl+Z / Ctrl+Y      undo / redo (and the buttons)
-  Reset buttons (under every tab) Reset Portrait Shapes, Portrait Places, Lines, Everything --
-                                  each asks first
-  Ctrl+S                          Save to Save Folder: the editable tree file, in the save folder's
-                                  Virtual Families 1 Patcher Family Trees folder (File, Open Tree
-                                  File... opens one); closing asks whether to save changes
-  Ctrl+Shift+S                    Export as Picture: a PNG or JPG anywhere (every page)
-  F5                              Update Family Tree from the Save (every edit kept)
-  F1                              these controls   F4  hide or show the panel   F11  full screen
-                                  (Help, Full screen and Hide panel: the right end of the Find row)
-  Ctrl+F                          Find a family member (the row under the toolbar)
-"""
+CONTROLS_PARTS = (
+    W("tree.controls.selecting",
+      'SELECTING\n'
+      '  Click a family member                select them\n'
+      '  Ctrl+click                      add or remove one\n'
+      '  Shift+click                     select everyone from the last one clicked\n'
+      '  Ctrl+A                          select everyone\n'
+      '  Shift+drag (or Ctrl+drag)       a box: select everyone in it\n'
+      '  Esc                             select nothing\n'
+      '\n'),
+    W("tree.controls.moving_and_zooming_1",
+      'MOVING AND ZOOMING\n'
+      '  Drag anything                   move it: family members (every selected one together; their lines\n'
+      '                                  follow), the title, subtitle, Key, generation labels, the\n'
+      '                                  Other Members heading, the footer, pictures, text boxes\n'
+      '  Drag empty space                move around the tree (or drag with the middle button)\n'
+      '  Mouse wheel, or + and -         zoom in and out (Ctrl+0: 100%)\n'
+      '  Shift+wheel / Alt+wheel         scroll sideways / up and down\n'),
+    W("tree.controls.moving_and_zooming_2",
+      "  Fit                             the whole tree's width in the window\n"
+      '\n'),
+    W("tree.controls.colors",
+      'COLORS\n'
+      '  Right-click anything            change its color: a family member (and their full brothers and\n'
+      "                                  sisters), a family's lines, a mark, any words, the background\n"
+      '                                  -- or put it back in its own place\n'
+      '  Right-click one of several      the color of every selected family member at once\n'
+      '  selected family members\n'
+      '\n'),
+    W("tree.controls.generations_and_order_selected_tab",
+      'GENERATIONS AND ORDER (Selected tab)\n'
+      '  Move to generation              the selected family members into the generation you choose\n'
+      '  Reset                           back to the generation the records give\n'
+      '  Move left / Move right          one place along their generation (the numbers follow)\n'
+      '\n'),
+    W("tree.controls.lining_things_up_the_toolbar_1",
+      'LINING THINGS UP (the toolbar)\n'
+      "  Smart guides                    while dragging, snap to other family members' and pictures' edges and\n"
+      '                                  middles, and the middle of the tree (a pink line shows it)\n'
+      '  Snap to grid                    while dragging, snap to the grid (10, 20, 40 or 80); Show grid\n'
+      '  Allow diagonal lines            a dragged line may move any way (off: only across itself, so\n'
+      '                                  every line stays square)\n'),
+    W("tree.controls.lining_things_up_the_toolbar_2",
+      '  Alt while dragging              no snapping; a line let go with Alt held stays exactly there (without\n'
+      '                                  Alt it is nudged to keep a pixel from any line it would lie on)\n'
+      '  Align                           line up the selected family members (lefts, centers, rights, tops,\n'
+      '                                  middles, bottoms), center them on the tree, or space them evenly\n'
+      '\n'),
+    W("tree.controls.lines",
+      'LINES\n'
+      '  Drag a piece of a line          move it (the pieces joined to it follow and it stays on the\n'
+      '                                  portraits it touches); across itself only, unless Allow diagonal\n'
+      '                                  lines is ticked\n'
+      '  Right-click it                  Reset this line, or Delete this line\n'
+      "  Layout tab, Family lines   every line's weight and type (solid, dotted, dashed)\n"
+      "  Selected tab          the selected family members' family's lines: weight and type\n"
+      '\n'),
+    W("tree.controls.portraits_1",
+      'PORTRAITS\n'
+      '  Click one family member              circles round the portrait: drag a corner to resize it (Keep\n'
+      '                                  aspect ratio ticked: keeps its shape; Shift: the other way), a\n'
+      '                                  side to stretch it, the curved arrow on top to turn it (Shift:\n'
+      '                                  steps of 15 degrees)\n'
+      '  Selected tab, "Their  shape, border, and the size of every selected family member (Keep\n'),
+    W("tree.controls.portraits_2",
+      '  portrait shape..."              aspect ratio ticked: the other side follows); Reset size and turn;\n'
+      '                                  their inside and detail colors; flip and turn\n'
+      '  Selected tab, "Their  their own face size and text size, and their words\n'
+      '  face and words"\n'
+      '  Shapes tab, Flip and   every portrait of a group flipped or turned at once (Ctrl+Z undoes;\n'
+      '  turn (by group)                 Reset puts them back); each family member can still be changed alone\n'),
+    W("tree.controls.portraits_3",
+      "  Shapes tab             each group's shape, border and size (Keep aspect ratio as above;\n"
+      "                                  a group's size resizes everyone in it); the inside color;\n"
+      '                                  rainbow or alternating colors for borders, insides, detail lines,\n'
+      '                                  family lines and marks; detail lines; rope and vine colors\n'),
+    W("tree.controls.portraits_4",
+      '  Faces & Text tab                text left / center / right, the face and text at the top /\n'
+      '                                  middle / bottom; the text area; picture and text size; ages in\n'
+      '                                  units / years; twins and triplets; "Founder"; the text color;\n'
+      '                                  numbered names; a box behind the words and its border (any\n'
+      '                                  portrait border, the rope and vines too; weight 0: none)\n'),
+    W("tree.controls.portraits_5",
+      '  "Settings for:"                 Everyone, or one group (Males, Females, Babies on the way) to give\n'
+      '                                  its own faces, words, detail lines and inside color; "Same as\n'
+      '                                  everyone" / "Make every group the same" clear them (Ctrl+Z undoes)\n'),
+    W("tree.controls.portraits_6",
+      '  Layout tab                      the title; the order and layout (Packed families / Packed\n'
+      '                                  generations, and how tightly packed), rows to the left / center /\n'
+      '                                  right, portraits lined up by their tops / middles / bottoms; the\n'
+      '                                  most portraits in a row (a long generation wraps into more rows);\n'),
+    W("tree.controls.portraits_6b",
+      '                                  Other Members in columns, on the left or right;\n'
+      '                                  spacing; family lines; generation labels; opacity; page size;\n'
+      '                                  pages; deleted items\n'),
+    W("tree.controls.portraits_7",
+      '  Marks tab               every mark as a border or a glow, its size and opacity\n'
+      '  The size and weight boxes       change the tree as you type or click the arrows\n'
+      '\n'),
+    W("tree.controls.adding_and_deleting",
+      'ADDING AND DELETING\n'
+      '  Right-click empty space         Add here: a text box, a picture, a rectangle, an oval, a logo\n'
+      '  Right-click anything            Delete it: a family member, a line, the title, a generation label or\n'
+      '                                  one line of it (the number, the name, the totals...) here or from\n'
+      '                                  every generation\n'
+      '  Layout tab, Deleted items  Restore what was deleted\n'
+      '\n'),
+    W("tree.controls.pages_layout_tab",
+      'PAGES (Layout tab)\n'
+      '  A new page starts at generation split a long family onto pages; a page ends with the generation\n'
+      '                                  the next one starts at, which that page shows again at its top, as\n'
+      '                                  its first family members (no lines up to their parents).  Pick the page\n'
+      '                                  on the toolbar.\n'
+      '                                  Saving a picture saves every page.\n'
+      '\n'),
+    W("tree.controls.numbers",
+      'NUMBERS\n'
+      '  Layout tab                 Roman numerals or numbers for the generations\n'
+      '  Faces & Text tab                Renumber edited portraits\n'
+      '  Number duplicate names          namesakes numbered, in order of appearance (Soda I, Soda II...); it offers\n'
+      "  (Faces & Text tab, Tools menu)  to number them in the game's save and logs too\n"
+      '\n'),
+    W("tree.controls.pictures_and_text_boxes_pictures_tab_1",
+      'PICTURES AND TEXT BOXES (Pictures tab)\n'
+      '  Drag its middle                 move it                 Arrow keys      nudge it (Shift: by 10)\n'
+      '  Drag a corner circle            resize (Keep aspect ratio ticked: keeps its shape; Shift: the other way)\n'
+      '  Drag a side circle              stretch one side\n'
+      '  Drag the curved arrow           rotate it (Shift: in steps of 15 degrees)\n'
+      '  Double-click a text box, or F2  type in it\n'),
+    W("tree.controls.pictures_and_text_boxes_pictures_tab_2",
+      '  Click (or double-click) words   retype them where they are: the title, subtitle, a portrait, a\n'
+      '                                  generation label, "Other Members", the footer, a mark in\n'
+      '                                  the Key (Enter keeps them; Ctrl+Enter for several lines; Esc)\n'
+      '  Ctrl+B / Ctrl+I / Ctrl+U        bold / italic / underline the selected text box\n'
+      '  Right-click any words           bold, italic, underline, strikethrough, superscript, subscript\n'
+      '                                  (every word of that kind: every name, every label...)\n'),
+    W("tree.controls.pictures_and_text_boxes_pictures_tab_3",
+      '  Selected tab, "Their  select some words (a line, a word, part of a word), then the\n'
+      '  face and words"                 B I U S x² x₂ Color buttons, a right click on them, or Ctrl+B /\n'
+      '                                  Ctrl+I / Ctrl+U format just those words (Plain takes it off);\n'
+      "                                  Save text puts them on the tree, Reset text the patcher's own\n"),
+    W("tree.controls.pictures_and_text_boxes_pictures_tab_4",
+      '  Right-click it                  cut, copy, duplicate, delete, bring forward / to the front, send\n'
+      '                                  backward / to the back, rotate 90, reset proportions, reset to\n'
+      '                                  default\n'
+      '  Ctrl+] / Ctrl+[                 bring forward / send backward (with Shift: to the front / back)\n'
+      '  Delete                          remove it\n'
+      '\n'),
+    W("tree.controls.everywhere_1",
+      'EVERYWHERE\n'
+      '  Ctrl+C / Ctrl+X / Ctrl+V        copy, cut, paste (a picture or file copied anywhere, or words,\n'
+      '                                  which become a text box)\n'
+      '  Ctrl+D                          duplicate        Ctrl+Z / Ctrl+Y      undo / redo (and the buttons)\n'
+      '  Reset buttons (under every tab) Reset Portrait Shapes, Portrait Places, Lines, Everything --\n'
+      '                                  each asks first\n'),
+    W("tree.controls.everywhere_2",
+      "  Ctrl+S                          Save to Save Folder: the editable tree file, in the save folder's\n"
+      '                                  Virtual Families 1 Patcher Family Trees folder (File, Open Tree\n'
+      '                                  File... opens one); closing asks whether to save changes\n'
+      '  Ctrl+Shift+S                    Export as Picture: a PNG or JPG anywhere (every page)\n'
+      '  F5                              Update Family Tree from the Save (every edit kept)\n'),
+    W("tree.controls.everywhere_3",
+      '  F1                              these controls   F4  hide or show the panel   F11  full screen\n'
+      '                                  (Help, Full screen and Hide panel: the right end of the Find row)\n'
+      '  Ctrl+F                          Find a family member (the row under the toolbar)\n'),
+)
+CONTROLS = "".join(CONTROLS_PARTS)
 # How far the tree can be zoomed, and for each how the canvas scales a head (tkinter scales a
 # picture only by whole numbers: up by the first, then down by the second).  A head is drawn at
 # 4/3 of its size, so each zoom's head scale is 4/3 of it.
 ZOOMS = {0.25: (1, 3), 0.5: (2, 3), 0.75: (1, 1), 1.0: (4, 3), 1.25: (5, 3), 1.5: (2, 1), 2.0: (8, 3),
          3.0: (4, 1), 4.0: (16, 3)}
 # The Portrait text box's formatting (what, its button, the button's font): the selected words only.
-TEXT_FORMATS = (("bold", "B", ("Segoe UI", 9, "bold")), ("italic", "I", ("Segoe UI", 9, "italic")),
-                ("underline", "U", ("Segoe UI", 9, "underline")), ("strike", "S", ("Segoe UI", 9, "overstrike")),
+TEXT_FORMATS = (("bold", W("tree.format_button.bold", "B"), ("Segoe UI", 9, "bold")),
+                ("italic", W("tree.format_button.italic", "I"), ("Segoe UI", 9, "italic")),
+                ("underline", W("tree.format_button.underline", "U"), ("Segoe UI", 9, "underline")),
+                ("strike", W("tree.format_button.strike", "S"), ("Segoe UI", 9, "overstrike")),
                 ("super", "x²", ("Segoe UI", 9)), ("sub", "x₂", ("Segoe UI", 9)),
-                ("colour", "Color", ("Segoe UI", 9)), ("plain", "Plain", ("Segoe UI", 9)))
-FORMAT_NAMES = {"bold": "Bold", "italic": "Italic", "underline": "Underline", "strike": "Strikethrough",
-                "super": "Superscript", "sub": "Subscript", "colour": "Color...", "plain": "Remove formatting"}
+                ("colour", W("tree.format_button.colour", "Color"), ("Segoe UI", 9)),
+                ("plain", W("tree.format_button.plain", "Plain"), ("Segoe UI", 9)))
+FORMAT_NAMES = {"bold": W("tree.format.bold", "Bold"), "italic": W("tree.format.italic", "Italic"),
+                "underline": W("tree.format.underline", "Underline"),
+                "strike": W("tree.format.strike", "Strikethrough"), "super": W("tree.format.super", "Superscript"),
+                "sub": W("tree.format.sub", "Subscript"), "colour": W("tree.format.colour", "Color..."),
+                "plain": W("tree.format.plain", "Remove formatting")}
 FX = "fx:"                              # a Portrait text tag holding one setting: "fx:bold:1", "fx:colour:#..."
 LOOK = "look:"                          # a Portrait text tag drawing the words as their settings say
 
@@ -503,14 +563,15 @@ def slot_families(folder: Path) -> list[SimpleNamespace]:
     out = []
     for slot in range(1, 6):
         path = gen.save_path(folder, slot)
-        name, label = None, f"Save {slot}: (empty)"
+        name, label = None, T("tree.slot_empty", "Save {slot}: (empty)", slot=slot)
         if path.is_file():
             try:
                 save = vf1_save.read_save(path)
-                name = save.family_name or f"Save {slot}"
-                label = f"Save {slot}: {name} ({save.generation} generation{'' if save.generation == 1 else 's'})"
+                name = save.family_name or T("tree.save_n", "Save {slot}", slot=slot)
+                label = T("tree.slot_label", "Save {slot}: {name} ({count} {count: =1=generation | other=generations})",
+                          slot=slot, name=name, count=save.generation)
             except (OSError, vf1_save.SaveFormatError, ValueError, IndexError) as exc:
-                label = f"Save {slot}: cannot be read ({exc})"
+                label = T("tree.slot_unreadable", "Save {slot}: cannot be read ({error})", slot=slot, error=exc)
         out.append(SimpleNamespace(slot=slot, name=name, label=label))
     return out
 
@@ -547,8 +608,8 @@ def pick_village(app, build, title: str, intro: str, go_text: str, on_go, ask_ga
     if folders is None:
         documents = save_backup.documents_folder()
         if documents is None:
-            messagebox.showerror(title, "Windows did not report where your Documents folder is, so the "
-                                        "save folders cannot be found.", parent=master)
+            messagebox.showerror(title, T("tree.no_documents", "Windows did not report where your Documents folder is, "
+                                          "so the save folders cannot be found."), parent=master)
             return None
         folders = save_backup.find_save_folders(documents)
         stock = documents / "LDW" / "Virtual Families"       # the unmodded game's own saves can be drawn too
@@ -564,36 +625,38 @@ def pick_village(app, build, title: str, intro: str, go_text: str, on_go, ask_ga
     images_var = tk.StringVar(value=_guess_game_folder(app))
     problem_var = tk.StringVar()
     state: dict = {"folders": list(folders), "slots": []}
-    ttk.Label(frame, text="Save folder:").grid(row=1, column=0, sticky="w")
+    ttk.Label(frame, text=T("tree.save_folder", "Save folder:")).grid(row=1, column=0, sticky="w")
     folder_box = ttk.Combobox(frame, textvariable=folder_var, state="readonly", width=48,
                               values=[f.name for f in state["folders"]])
     folder_box.grid(row=1, column=1, sticky="we", pady=2)
 
     def browse_saves() -> None:
-        chosen = filedialog.askdirectory(parent=dialog, title="A Virtual Families save folder (Documents\\LDW\\...)")
+        chosen = filedialog.askdirectory(parent=dialog, title=T("tree.choose_save_folder",
+                                                                "A Virtual Families save folder (Documents\\LDW\\...)"))
         if chosen:
             state["folders"].append(Path(chosen))
             folder_box.configure(values=[f.name for f in state["folders"]])
             folder_box.current(len(state["folders"]) - 1)
             load_slots()
 
-    ttk.Button(frame, text="Other...", command=browse_saves).grid(row=1, column=2, padx=(6, 0))
-    ttk.Label(frame, text="Family:").grid(row=2, column=0, sticky="nw", pady=(4, 0))
+    ttk.Button(frame, text=T("tree.other_folder", "Other..."), command=browse_saves).grid(row=1, column=2, padx=(6, 0))
+    ttk.Label(frame, text=T("tree.family", "Family:")).grid(row=2, column=0, sticky="nw", pady=(4, 0))
     slot_box, slot_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
     slot_box.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
     row = 3
     if ask_game_folder:
-        ttk.Label(frame, text="Game folder (for the faces):").grid(row=row, column=0, sticky="w")
+        ttk.Label(frame, text=T("tree.game_folder", "Game folder (for the faces):")).grid(row=row, column=0, sticky="w")
         ttk.Entry(frame, textvariable=images_var, width=48).grid(row=row, column=1, sticky="we", pady=2)
 
         def browse() -> None:
-            chosen = filedialog.askdirectory(parent=dialog, title="The game's folder (the one with Images in it)",
+            chosen = filedialog.askdirectory(parent=dialog, title=T("tree.choose_game_folder",
+                                                                    "The game's folder (the one with Images in it)"),
                                              initialdir=images_var.get() or str(Path.home()))
             if chosen:
                 images_var.set(chosen)
                 refresh()
 
-        ttk.Button(frame, text="Choose...", command=browse).grid(row=row, column=2, padx=(6, 0))
+        ttk.Button(frame, text=T("tree.choose", "Choose..."), command=browse).grid(row=row, column=2, padx=(6, 0))
         row += 1
     ttk.Label(frame, textvariable=problem_var, foreground="#a01010", wraplength=560,
               justify="left").grid(row=row, column=0, columnspan=3, sticky="w", pady=(4, 0))
@@ -601,7 +664,7 @@ def pick_village(app, build, title: str, intro: str, go_text: str, on_go, ask_ga
     buttons.grid(row=row + 1, column=0, columnspan=3, sticky="w", pady=(12, 0))
     go_button = ttk.Button(buttons, text=go_text)
     go_button.pack(side="left")
-    ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
+    ttk.Button(buttons, text=T("tree.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
 
     def chosen():
         picked = slot_list.curselection()
@@ -616,12 +679,13 @@ def pick_village(app, build, title: str, intro: str, go_text: str, on_go, ask_ga
     def refresh(*_args) -> None:
         problem = None
         if not state["folders"]:
-            problem = "No save folder was found. Choose one with Other... (Documents\\LDW\\<the game's name>)."
+            problem = T("tree.no_save_folder", "No save folder was found. Choose one with Other... "
+                        "(Documents\\LDW\\<the game's name>).")
         elif chosen() is None:
-            problem = "Choose a family."
+            problem = T("tree.choose_family", "Choose a family.")
         elif ask_game_folder and images() is None:
-            problem_var.set("The faces are drawn from the game folder's Images; without it each "
-                            "family member shows their initial.")
+            problem_var.set(T("tree.no_faces", "The faces are drawn from the game folder's Images; without it each "
+                              "family member shows their initial."))
             go_button.configure(state="normal")
             return
         problem_var.set(problem or "")
@@ -683,19 +747,21 @@ def parse_page_range(text: str, count: int) -> list[int]:
         try:
             first, last = int(lo), int(hi) if dash else int(lo)
         except ValueError:
-            raise ValueError(f"\"{part}\" is not a page number or a range like 2-5.") from None
+            raise ValueError(T("tree.not_a_page", "\"{part}\" is not a page number or a range like 2-5.",
+                               part=part)) from None
         if first > last:
             first, last = last, first
         if first < 1 or last > count:
-            raise ValueError(f"This tree has pages 1 to {count}." if count > 1 else "This tree has one page.")
+            raise ValueError(T("tree.pages_1_to", "This tree has pages 1 to {count}.", count=count) if count > 1
+                             else T("tree.one_page", "This tree has one page."))
         pages += [k - 1 for k in range(first, last + 1) if k - 1 not in pages]
     if not pages:
-        raise ValueError("Type a page number, or a range like 2-5.")
+        raise ValueError(T("tree.type_a_page", "Type a page number, or a range like 2-5."))
     return pages
 
 
 class ColourField(ttk.Frame):
-    def __init__(self, master, value: str, on_change, allow_default: bool = True, default_text="Automatic"):
+    def __init__(self, master, value: str, on_change, allow_default: bool = True, default_text=None):
         super().__init__(master)
         self.on_change = on_change
         self.value = value
@@ -706,10 +772,13 @@ class ColourField(ttk.Frame):
         entry.pack(side="left", padx=(4, 0))
         entry.bind("<Return>", self._typed)
         entry.bind("<FocusOut>", self._typed)
-        ttk.Button(self, text="Choose...", command=self._pick).pack(side="left", padx=(4, 0))
+        ttk.Button(self, text=T("tree.choose", "Choose..."), command=self._pick).pack(side="left", padx=(4, 0))
         if allow_default:
-            ttk.Button(self, text=default_text, command=lambda: self._set("")).pack(side="left", padx=(4, 0))
-        ttk.Button(self, text="Transparent", command=lambda: self._set(ft.TRANSPARENT)).pack(side="left", padx=(4, 0))
+            # (default_text: the caller's words, already as the window shows them)
+            ttk.Button(self, text=default_text if default_text is not None else T("tree.automatic", "Automatic"),
+                       command=lambda: self._set("")).pack(side="left", padx=(4, 0))
+        ttk.Button(self, text=T("tree.transparent", "Transparent"),
+                   command=lambda: self._set(ft.TRANSPARENT)).pack(side="left", padx=(4, 0))
         # Its buttons wrap onto a second line in a narrow panel rather than being cut off (the owner's
         # screenshot: "Automa..." cut at the panel's edge).
         flow_row(self)
@@ -727,14 +796,16 @@ class ColourField(ttk.Frame):
             return
         colour = ft.parse_colour(text)
         if colour is None:
-            messagebox.showerror("Color", "Type a color as #rrggbb (for example #d4a017) or as red, green "
-                                           "and blue from 0 to 255 (for example 212, 160, 23).", parent=self)
+            messagebox.showerror(T("tree.color", "Color"),
+                                 T("tree.type_a_color", "Type a color as #rrggbb (for example #d4a017) or as red, "
+                                   "green and blue from 0 to 255 (for example 212, 160, 23)."), parent=self)
             self._show()
             return
         self._set(colour)
 
     def _pick(self) -> None:
-        chosen = colorchooser.askcolor(color=tk_colour(self.value) or None, parent=self, title="Choose a color")
+        chosen = colorchooser.askcolor(color=tk_colour(self.value) or None, parent=self,
+                                       title=T("tree.choose_a_color", "Choose a color"))
         if chosen and chosen[1]:
             self._set(chosen[1].lower())
 
@@ -767,19 +838,25 @@ def ask_colour(parent, title: str, initial: str = "") -> str | None:
 
 def open_family_tree(app, build=None, folders: list[Path] | None = None):
     return pick_village(
-        app, build, "Family Tree Maker",
-        "Draws the chosen family's tree from its save (the game's own Family Tree, up to six children a "
-        "generation, and children 7 to 28 when Up to 28 Children keeps them), and lets you mark and edit "
-        "it.  The save is only read: your marks and edits, and the .tree file, are kept in Virtual Families 1 "
-        "Patcher\\Save <N>\\Data\\Family Tree beside the save.  Export as Picture saves the tree where you choose.",
-        "Open Family Tree Maker", lambda dialog, folder, game, info, title, images:
+        app, build, T(TITLE),
+        T("tree.pick_intro", "Draws the chosen family's tree from its save (the game's own Family Tree, up to six "
+          "children a generation, and children 7 to 28 when Up to 28 Children keeps them), and lets you mark and edit "
+          "it.  The save is only read: your marks and edits, and the .tree file, are kept in Virtual Families 1 "
+          "Patcher\\Save <N>\\Data\\Family Tree beside the save.  Export as Picture saves the tree where you "
+          "choose."),
+        T("tree.open_tree_maker", "Open Family Tree Maker"), lambda dialog, folder, game, info, title, images:
         _open_editor(app, dialog, folder, game, info, title, images),
         ask_game_folder=True, folders=folders)
 
 
 def look_choice(which: str, look) -> str:
     """A look in the Appearance changed question: head AND body -- a change of the body alone (another
-    outfit) left "New look (head 22)" and "Old look (head 22)" that could not be told apart."""
+    outfit) left "New look (head 22)" and "Old look (head 22)" that could not be told apart.  `which`: "New" or
+    "Old"."""
+    if which == "New":
+        return T("tree.new_look", "New look (head {head}, body {body})", head=look[0], body=look[1])
+    if which == "Old":
+        return T("tree.old_look", "Old look (head {head}, body {body})", head=look[0], body=look[1])
     return f"{which} look (head {look[0]}, body {look[1]})"
 
 
@@ -800,10 +877,11 @@ def ask_renames(parent, folder: Path, game: int, slot: int, village, edits):
     answered = False
     for q in list(village.rename_questions):
         got = messagebox.askyesnocancel(
-            "Family Tree Maker",
-            f"Keep {q.current} or {q.old}?\n\nThe save has {q.current}, the logs also name {q.old}, and "
-            "both have the same sex, looks and likes.\n\nYes: keep the current name, {0} (one person, "
-            "formerly {1}).\nNo: keep {1} as a separate family member.\nCancel: ask me later.".format(q.current, q.old),
+            T(TITLE),
+            T("tree.keep_name", "Keep {current} or {old}?\n\nThe save has {current}, the logs also name {old}, and "
+              "both have the same sex, looks and likes.\n\nYes: keep the current name, {current} (one person, "
+              "formerly {old}).\nNo: keep {old} as a separate family member.\nCancel: ask me later.",
+              current=q.current, old=q.old),
             parent=parent)
         if got is None:
             continue
@@ -818,7 +896,7 @@ def ask_renames(parent, folder: Path, game: int, slot: int, village, edits):
     return village
 
 
-IDENTITY_DONT_KNOW = "Don't know"
+IDENTITY_DONT_KNOW = W("tree.dont_know", "Don't know")
 
 
 def _identity_face(editor, master, p: gen.Person):
@@ -850,20 +928,22 @@ def ask_identities(editor, questions: list | None = None):
 
 def _open_editor(app, parent, folder: Path, game: int, info, title: str, images: Path | None) -> None:
     try:
-        village = app._run_with_wait("Reading the family from the save...\n\nNothing is changed.",
+        village = app._run_with_wait(T("tree.reading_family", "Reading the family from the save...\n\n"
+                                       "Nothing is changed."),
                                      lambda: gen.load_village(folder, game, info.slot, remember=True,
                                                               rename_answers=_saved_renames(
                                          folder, game, info.slot)))
     except (gen.GenealogyError, OSError) as exc:
-        messagebox.showerror("Family Tree Maker", str(exc), parent=parent)
+        messagebox.showerror(T(TITLE), str(exc), parent=parent)
         return
     path = ft.Edits.path(folder, game, info.slot)
     try:
         # A village with no tree of its own yet starts with the look last used (ft.STYLE_KEYS).
         edits = ft.Edits.load(path) if path.is_file() else ft.styled(getattr(app, "tree_style", None))
     except ValueError as exc:
-        if not messagebox.askyesno("Family Tree Maker", f"{exc}\n\nStart with no marks or edits?  (The file is "
-                                                  "kept as it is until you change something.)", parent=parent):
+        if not messagebox.askyesno(T(TITLE), T("tree.start_without_edits", "{error}\n\nStart with no marks or edits?  "
+                                               "(The file is kept as it is until you change something.)", error=exc),
+                                   parent=parent):
             return
         edits = ft.Edits()
     village = ask_renames(parent, folder, game, info.slot, village, edits)
@@ -935,7 +1015,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.photos: dict = {}
         self.backdrop_key = None
         self.z = 1.0
-        self.title(f"Family Tree Maker - {village.tribe or ''} (Save {slot}) - {game_title}")
+        self.title(T("tree.window_title", "Family Tree Maker - {family} (Save {slot}) - {game}", family=village.tribe or "",
+                     slot=slot, game=game_title))
         self.window = dict(getattr(app, "tree_window", {}) or {})
         # One Keep aspect ratio for every size the player changes -- dragging a corner and the width and
         # height boxes alike (the owner, 2026-10-09: "especially for the arrows that change portrait
@@ -983,24 +1064,24 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # else on the row, at any window width and display scaling; the find controls beside them wrap instead.
         buttons = self.window_buttons = ttk.Frame(row)
         buttons.pack(side="right", anchor="n")
-        self.panel_button = ttk.Button(buttons, text="Hide panel (F4)", command=self._toggle_panel)
+        self.panel_button = ttk.Button(buttons, text=T("tree.hide_panel", "Hide panel (F4)"), command=self._toggle_panel)
         self.panel_button.pack(side="right")
-        ttk.Button(buttons, text="Full screen (F11)", command=self._toggle_full).pack(side="right", padx=(0, 6))
-        ttk.Button(buttons, text="Help (F1)", command=self._help).pack(side="right", padx=(0, 6))
+        ttk.Button(buttons, text=T("tree.full_screen", "Full screen (F11)"), command=self._toggle_full).pack(side="right", padx=(0, 6))
+        ttk.Button(buttons, text=T("tree.help", "Help (F1)"), command=self._help).pack(side="right", padx=(0, 6))
         row = self.find_controls = ttk.Frame(row)
         row.pack(side="left", fill="x", expand=True, anchor="n", padx=(0, 8))
-        ttk.Label(row, text="Find a family member (Ctrl+F):").pack(side="left")
+        ttk.Label(row, text=T("tree.find_label", "Find a family member (Ctrl+F):")).pack(side="left")
         self.find_var = tk.StringVar()
         self.find_entry = ttk.Entry(row, textvariable=self.find_var, width=30)
         self.find_entry.pack(side="left", padx=(4, 0))
         self.find_box = ttk.Combobox(row, state="readonly", width=46, values=[])
         self.find_box.pack(side="left", padx=(4, 0))
-        find = ttk.Button(row, text="Find", command=self._find_next)
+        find = ttk.Button(row, text=T("tree.find", "Find"), command=self._find_next)
         find.pack(side="left", padx=(4, 0))
-        tip(find, "The next match (Enter)")
+        tip(find, T("tree.tip_next_match", "The next match (Enter)"))
         hint = ttk.Label(row, justify="left",
-                         text="Name, head or body number, parent, generation, mark, like or dislike, or status (died, "
-                              "left, expecting, adopted...).  Enter: the first match, again: the next.")
+                         text=T("tree.find_hint", "Name, head or body number, parent, generation, mark, like or dislike, "
+                                "or status (died, left, expecting, adopted...).  Enter: the first match, again: the next."))
         hint.pack(side="left", padx=(8, 0))
         hint.flow_wrap = True           # wraps to the room left rather than being cut off
         flow_row(row, natural=False)
@@ -1033,35 +1114,42 @@ class TreeEditor(CanvasTools, tk.Toplevel):
 
     def _find_words(self, pid: int) -> str:
         p = self.village.people[pid]
-        return (f"{p.name} - generation {gen.roman(p.generation)}" + ("" if p.alive or p.upcoming else f" ({p.gone or 'gone'})")
-                + ("" if p.likes is not None and p.dislikes is not None else " [likes and dislikes not known]"))
+        gone = {"died": T("tree.gone_died", "died"), "left": T("tree.gone_left", "left"),
+                "disappeared": T("tree.gone_disappeared", "disappeared")}.get(p.gone, p.gone) or T("tree.gone", "gone")
+        return (T("tree.find_name", "{name} - generation {number}", name=p.name, number=gen.roman(p.generation))
+                + ("" if p.alive or p.upcoming else T("tree.find_gone", " ({gone})", gone=gone))
+                + ("" if p.likes is not None and p.dislikes is not None
+                   else T("tree.find_likes_unknown", " [likes and dislikes not known]")))
 
     def _find_next(self) -> None:
         if not self.find_var.get().strip():
-            self.status.set("Type a name (or a head or body number, a parent, a mark, died, left, expecting, adopted...) "
-                            "to find a family member.")
+            self.status.set(T("tree.find_type_a_name", "Type a name (or a head or body number, a parent, a mark, died, "
+                              "left, expecting, adopted...) to find a family member."))
             return
         if self.find_at < 0 or not self.find_hits:
             self._find_refresh()
         if not self.find_hits:
             unknown = len(unknown_preferences(self.village))
-            self.status.set(f"No family member matches \"{self.find_var.get().strip()}\"." + (
-                f"  {unknown} family member{'s' if unknown != 1 else ''} have no likes and dislikes in the save, "
-                "so a like or dislike could not be searched for in them." if unknown else ""))
+            self.status.set(T("tree.find_none", "No family member matches \"{query}\".", query=self.find_var.get().strip())
+                            + (T("tree.find_unknown_likes", "  {count} family {count: =1=member | other=members} have no "
+                                 "likes and dislikes in the save, so a like or dislike could not be searched for in them.",
+                                 count=unknown) if unknown else ""))
             return
         self.find_at = (self.find_at + 1) % len(self.find_hits)
-        self._find_go(self.find_hits[self.find_at], f"{self.find_at + 1} of {len(self.find_hits)}")
+        self._find_go(self.find_hits[self.find_at], T("tree.n_of_m", "{n} of {m}", n=self.find_at + 1,
+                                                      m=len(self.find_hits)))
 
     def _find_picked(self) -> None:
         k = self.find_box.current()
         if 0 <= k < len(self.find_hits):
             self.find_at = k
-            self._find_go(self.find_hits[k], f"{k + 1} of {len(self.find_hits)}")
+            self._find_go(self.find_hits[k], T("tree.n_of_m", "{n} of {m}", n=k + 1, m=len(self.find_hits)))
 
     def _find_go(self, pid: int, which: str) -> None:
         """The tree on the family member's page, they selected."""
         if vf1_member_info.go_to(self, pid):
-            self.status.set(f"{self.village.people[pid].name} (match {which}) is selected on page {self.page + 1}.")
+            self.status.set(T("tree.find_selected", "{name} (match {which}) is selected on page {page}.",
+                              name=self.village.people[pid].name, which=which, page=self.page + 1))
 
     def _build(self) -> None:
         bar = self.toolbar = ttk.Frame(self)
@@ -1074,51 +1162,55 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         zooms.pack(side="left")
         out = ttk.Button(zooms, text="-", width=3, command=lambda: self._zoom_step(-1))
         out.pack(side="left")
-        tip(out, "Zoom out (-)")
+        tip(out, T("tree.tip_zoom_out", "Zoom out (-)"))
         self.zoom_var = tk.StringVar(value="100%")
-        zoom = ttk.Combobox(zooms, textvariable=self.zoom_var, values=[f"{int(z * 100)}%" for z in ZOOMS] + ["Fit"],
-                            state="readonly", width=6)
+        zoom = self.zoom_box = ttk.Combobox(zooms, textvariable=self.zoom_var, state="readonly", width=6,
+                                            values=[f"{int(z * 100)}%" for z in ZOOMS] + [T("tree.fit", "Fit")])
         zoom.pack(side="left", padx=2)
         zoom.bind("<<ComboboxSelected>>", lambda _e: self._zoom_choice())
-        tip(zoom, "Zoom (Ctrl+0: 100%)")
+        tip(zoom, T("tree.tip_zoom", "Zoom (Ctrl+0: 100%)"))
         into = ttk.Button(zooms, text="+", width=3, command=lambda: self._zoom_step(1))
         into.pack(side="left")
-        tip(into, "Zoom in (+)")
-        ttk.Button(bar, text="Fit", command=self._zoom_fit).pack(side="left", padx=(6, 0))
-        ttk.Label(bar, text="Zoom: wheel or + -    Move around: drag empty space").pack(side="left", padx=(8, 0))
+        tip(into, T("tree.tip_zoom_in", "Zoom in (+)"))
+        ttk.Button(bar, text=T("tree.fit", "Fit"), command=self._zoom_fit).pack(side="left", padx=(6, 0))
+        ttk.Label(bar, text=T("tree.zoom_hint", "Zoom: wheel or + -    Move around: drag empty space")).pack(side="left", padx=(8, 0))
         # Snapping (the owner: 'a "snap to grid" thing? (center vertical/horizontal, etc)').
         self.smart_var = tk.BooleanVar(value=self.window.get("smart", True))
         self.snap_var = tk.BooleanVar(value=self.window.get("snap", False))
         self.grid_size = tk.StringVar(value=str(self.window.get("grid", 20)))
         self.show_grid = tk.BooleanVar(value=self.window.get("show_grid", False))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8)
-        ttk.Checkbutton(bar, text="Smart guides", variable=self.smart_var).pack(side="left")
+        ttk.Checkbutton(bar, text=T("tree.smart_guides", "Smart guides"), variable=self.smart_var).pack(side="left")
         snap = ttk.Frame(bar)
         snap.pack(side="left", padx=(6, 0))
-        ttk.Checkbutton(snap, text="Snap to grid", variable=self.snap_var).pack(side="left")
+        ttk.Checkbutton(snap, text=T("tree.snap_to_grid", "Snap to grid"), variable=self.snap_var).pack(side="left")
         size = ttk.Combobox(snap, textvariable=self.grid_size, values=GRID_SIZES, state="readonly", width=3)
         size.pack(side="left", padx=(2, 0))
         size.bind("<<ComboboxSelected>>", lambda _e: self._draw_grid())
-        ttk.Checkbutton(bar, text="Show grid", variable=self.show_grid, command=self._draw_grid
+        ttk.Checkbutton(bar, text=T("tree.show_grid", "Show grid"), variable=self.show_grid, command=self._draw_grid
                         ).pack(side="left", padx=(6, 0))
         ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8)
         pages = ttk.Frame(bar)
         pages.pack(side="left")
-        ttk.Label(pages, text="Page:").pack(side="left")
+        ttk.Label(pages, text=T("tree.page", "Page:")).pack(side="left")
         self.page_var = tk.StringVar()
         self.page_box = ttk.Combobox(pages, textvariable=self.page_var, state="readonly", width=22)
         self.page_box.pack(side="left", padx=(2, 0))
         self.page_box.bind("<<ComboboxSelected>>", lambda _e: self._show_page(self.page_box.current()))
         self.diagonal_var = tk.BooleanVar(value=self.edits.diagonal_lines)
-        ttk.Checkbutton(bar, text="Allow diagonal lines", variable=self.diagonal_var,
+        ttk.Checkbutton(bar, text=T("tree.allow_diagonal", "Allow diagonal lines"), variable=self.diagonal_var,
                         command=lambda: self._change(diagonal_lines=bool(self.diagonal_var.get()))
                         ).pack(side="left", padx=(6, 0))
-        align = ttk.Menubutton(bar, text="Align")
+        align = ttk.Menubutton(bar, text=T("tree.align", "Align"))
         menu = tk.Menu(align, tearoff=0)
-        for words, how in (("Lefts", "left"), ("Centers", "centre"), ("Rights", "right"), (None, None),
-                           ("Tops", "top"), ("Middles", "middle"), ("Bottoms", "bottom"), (None, None),
-                           ("Center on the tree, across", "page_x"), ("Center on the tree, up and down", "page_y"),
-                           (None, None), ("Space evenly across", "spread_x"), ("Space evenly up and down", "spread_y")):
+        for words, how in ((T("tree.align_lefts", "Lefts"), "left"), (T("tree.align_centers", "Centers"), "centre"),
+                           (T("tree.align_rights", "Rights"), "right"), (None, None),
+                           (T("tree.align_tops", "Tops"), "top"), (T("tree.align_middles", "Middles"), "middle"),
+                           (T("tree.align_bottoms", "Bottoms"), "bottom"), (None, None),
+                           (T("tree.align_page_x", "Center on the tree, across"), "page_x"),
+                           (T("tree.align_page_y", "Center on the tree, up and down"), "page_y"),
+                           (None, None), (T("tree.align_spread_x", "Space evenly across"), "spread_x"),
+                           (T("tree.align_spread_y", "Space evenly up and down"), "spread_y")):
             if words is None:
                 menu.add_separator()
             else:
@@ -1127,8 +1219,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         align.pack(side="left", padx=(6, 0))
         flow_row(bar, natural=False)
         self._build_find(bar)           # the row under it, with Help, Full screen and Hide panel at its right end
-        self.status = tk.StringVar(value="Click to select, drag anything to move it, right-click anything to "
-                                         "change its color.  F1 lists every control.")
+        self.status = tk.StringVar(value=T(STATUS_START))
         ttk.Label(self, textvariable=self.status, anchor="w", padding=(8, 2)).pack(side="bottom", fill="x")
         body = self.body = ttk.Panedwindow(self, orient="horizontal")
         body.pack(fill="both", expand=True)
@@ -1148,27 +1239,27 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # Under every tab, always in view (packed first, at the bottom).
         bottom = ttk.Frame(right)
         bottom.pack(side="bottom", fill="x", pady=(6, 0))
-        ttk.Button(bottom, text="Save to Save Folder", command=self._save_tree).pack(side="left")
-        ttk.Button(bottom, text="Export as Picture...", command=self._export).pack(side="left", padx=(6, 0))
-        ttk.Button(bottom, text="Open in Browser", command=self._open_page).pack(side="left", padx=(6, 0))
-        ttk.Button(bottom, text="Close", command=self._close).pack(side="right")
+        ttk.Button(bottom, text=T("tree.save_to_save_folder", "Save to Save Folder"), command=self._save_tree).pack(side="left")
+        ttk.Button(bottom, text=T("tree.export_picture", "Export as Picture..."), command=self._export).pack(side="left", padx=(6, 0))
+        ttk.Button(bottom, text=T("tree.open_in_browser", "Open in Browser"), command=self._open_page).pack(side="left", padx=(6, 0))
+        ttk.Button(bottom, text=T("tree.close", "Close"), command=self._close).pack(side="right")
         resets = ttk.Frame(right)
         resets.pack(side="bottom", fill="x", pady=(6, 0))
-        ttk.Button(resets, text="Reset Portrait Shapes", command=self._reset_shapes).pack(side="left")
-        ttk.Button(resets, text="Reset Portrait Places", command=self._reset_portraits).pack(side="left", padx=(6, 0))
-        ttk.Button(resets, text="Reset Lines", command=self._reset_lines).pack(side="left", padx=(6, 0))
-        ttk.Button(resets, text="Reset Everything", command=self._reset_everything).pack(side="left", padx=(6, 0))
+        ttk.Button(resets, text=T("tree.reset_shapes", "Reset Portrait Shapes"), command=self._reset_shapes).pack(side="left")
+        ttk.Button(resets, text=T("tree.reset_places", "Reset Portrait Places"), command=self._reset_portraits).pack(side="left", padx=(6, 0))
+        ttk.Button(resets, text=T("tree.reset_lines", "Reset Lines"), command=self._reset_lines).pack(side="left", padx=(6, 0))
+        ttk.Button(resets, text=T("tree.reset_everything", "Reset Everything"), command=self._reset_everything).pack(side="left", padx=(6, 0))
         tidy = ttk.Frame(right)
         tidy.pack(side="bottom", fill="x", pady=(6, 0))
-        ttk.Button(tidy, text="Reorganize Portraits", command=self._reorganize_portraits).pack(side="left")
-        ttk.Button(tidy, text="Reorganize Lines", command=self._reorganize_lines).pack(side="left", padx=(6, 0))
-        ttk.Button(tidy, text="Reorganize Generation Labels", command=self._reorganize_labels).pack(
+        ttk.Button(tidy, text=T("tree.reorganize_portraits", "Reorganize Portraits"), command=self._reorganize_portraits).pack(side="left")
+        ttk.Button(tidy, text=T("tree.reorganize_lines", "Reorganize Lines"), command=self._reorganize_lines).pack(side="left", padx=(6, 0))
+        ttk.Button(tidy, text=T("tree.reorganize_labels", "Reorganize Generation Labels"), command=self._reorganize_labels).pack(
             side="left", padx=(6, 0))
         undo = ttk.Frame(right)
         undo.pack(side="bottom", fill="x", pady=(8, 0))
-        ttk.Button(undo, text="Undo (Ctrl+Z)", command=self._undo).pack(side="left")
-        ttk.Button(undo, text="Redo (Ctrl+Y)", command=self._redo).pack(side="left", padx=(6, 0))
-        ttk.Button(undo, text="Update Family Tree from the Save (F5)", command=self._update_from_game).pack(
+        ttk.Button(undo, text=T("tree.undo", "Undo (Ctrl+Z)"), command=self._undo).pack(side="left")
+        ttk.Button(undo, text=T("tree.redo", "Redo (Ctrl+Y)"), command=self._redo).pack(side="left", padx=(6, 0))
+        ttk.Button(undo, text=T("tree.update_from_save", "Update Family Tree from the Save (F5)"), command=self._update_from_game).pack(
             side="left", padx=(6, 0))
         self.notebook = ttk.Notebook(right)
         self.notebook.pack(fill="both", expand=True)
@@ -1216,11 +1307,12 @@ class TreeEditor(CanvasTools, tk.Toplevel):
     def _selected_tab(self) -> None:
         # Scrolls when its controls are taller than the window (the owner, 2026-10-08: "please have a
         # scroll bar for the side panel options! it's cut off!"), like the other tabs.
-        tab = ScrollingTab(self.notebook, "Selected")
+        tab = ScrollingTab(self.notebook, T("tree.tab_selected", "Selected"))
+        self.selected_tab = tab
         self.sel_label = tk.StringVar()
         ttk.Label(tab, textvariable=self.sel_label, wraplength=320, justify="left").pack(anchor="w")
 
-        box = ttk.LabelFrame(tab, text="Their face and words", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.their_face_and_words", "Their face and words"), padding=6)
         box.pack(fill="x", pady=(8, 0))
         # The owner, 2026-10-09: "differentiate editing Portrait SHAPES vs villager faces and text within the
         # portraits" -- the face's and the words' own sizes here, the shape's below.
@@ -1246,57 +1338,59 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.lines_text.bind("<KeyRelease>", lambda _e: self._show_looks())
         row = ttk.Frame(box)
         row.pack(fill="x", pady=(4, 0))
-        ttk.Button(row, text="Save text", command=self._apply_text).pack(side="left")
-        ttk.Button(row, text="Reset text", command=self._restore_text).pack(side="left", padx=(6, 0))
+        ttk.Button(row, text=T("tree.save_text", "Save text"), command=self._apply_text).pack(side="left")
+        ttk.Button(row, text=T("tree.reset_text", "Reset text"), command=self._restore_text).pack(side="left", padx=(6, 0))
 
-        box = ttk.LabelFrame(tab, text="Their special mark", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.their_special_mark", "Their special mark"), padding=6)
         box.pack(fill="x", pady=(8, 0))
         row = ttk.Frame(box)
         row.pack(fill="x")
         self.mark_var = tk.StringVar()
         self.mark_box = ttk.Combobox(row, textvariable=self.mark_var, state="readonly", width=20)
         self.mark_box.pack(side="left")
-        ttk.Button(row, text="Give mark", command=self._apply_mark).pack(side="left", padx=(6, 0))
-        ttk.Button(row, text="Remove mark", command=lambda: self._apply_mark(clear=True)).pack(side="left", padx=(6, 0))
+        ttk.Button(row, text=T("tree.give_mark", "Give mark"), command=self._apply_mark).pack(side="left", padx=(6, 0))
+        ttk.Button(row, text=T("tree.remove_mark", "Remove mark"), command=lambda: self._apply_mark(clear=True)).pack(side="left", padx=(6, 0))
         # Each mark they have, ticked (the owner, 2026-10-22: every special status is marked by itself -- a
         # Tribal Chief, a Former Heathen...; untick one to take it off them, and it stays off).
         self.mark_checks = ttk.Frame(box)
         self.mark_checks.pack(fill="x", pady=(4, 0))
         self.mark_check_vars: dict[str, tk.BooleanVar] = {}
 
-        box = ttk.LabelFrame(tab, text="Their family color", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.their_family_color", "Their family color"), padding=6)
         box.pack(fill="x", pady=(8, 0))
-        ttk.Label(box, text="Shared with full brothers and sisters, and their family's lines.",
+        ttk.Label(box, text=T("tree.family_color_note", "Shared with full brothers and sisters, and their family's lines."),
                   wraplength=300).pack(anchor="w")
         self.family_field = ColourField(box, "", self._own_colour)
         self.family_field.pack(anchor="w", pady=(2, 0))
 
-        box = ttk.LabelFrame(tab, text="Their portrait shape: border, size, turn and colors", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.their_portrait_shape", "Their portrait shape: border, size, turn and colors"),
+                             padding=6)
         box.pack(fill="x", pady=(8, 0))
         self.own_vars: dict[str, tk.StringVar] = {}
-        for row_no, (attr, label, choices) in enumerate((("shape", "Shape:", ft.PORTRAIT_SHAPES),
-                                                        ("border", "Border:", ft.BORDERS))):
+        for row_no, (attr, label, choices) in enumerate((("shape", T("tree.shape", "Shape:"), ft.PORTRAIT_SHAPES),
+                                                        ("border", T("tree.border", "Border:"), ft.BORDERS))):
             ttk.Label(box, text=label).grid(row=row_no, column=0, sticky="w", pady=1)
             var = tk.StringVar()
             self.own_vars[attr] = var
-            combo = ttk.Combobox(box, textvariable=var, values=ft.alphabetical(choices.values()), state="readonly", width=18)
+            combo = ttk.Combobox(box, textvariable=var, values=ft.alphabetical_choices(choices), state="readonly", width=18)
             combo.grid(row=row_no, column=1, sticky="w", padx=(6, 0), pady=1)
             combo.bind("<<ComboboxSelected>>", lambda _e, a=attr, c=choices, v=var: self._own_style(
-                a, next(k for k, n in c.items() if n == v.get())))
-            ttk.Button(box, text="Reset to default", command=lambda a=attr: self._own_style(a, "")).grid(
+                a, ft.choice_key(c, v.get())))
+            ttk.Button(box, text=T("tree.reset_to_default", "Reset to default"), command=lambda a=attr: self._own_style(a, "")).grid(
                 row=row_no, column=2, sticky="w", padx=(6, 0), pady=1)
-        ttk.Label(box, text="Click one family member, then drag the circles round their portrait to resize the shape or "
-                            "the arrow above it to turn it.  The face and words have their own sizes, above.",
+        ttk.Label(box, text=T("tree.own_shape_hint", "Click one family member, then drag the circles round their portrait to "
+                              "resize the shape or the arrow above it to turn it.  The face and words have their own "
+                              "sizes, above."),
                   wraplength=300, justify="left").grid(
             row=2, column=0, columnspan=3, sticky="w", pady=(4, 2))
-        ttk.Button(box, text="Reset size and turn", command=self._reset_frames).grid(row=3, column=0, columnspan=2,
+        ttk.Button(box, text=T("tree.reset_size_and_turn", "Reset size and turn"), command=self._reset_frames).grid(row=3, column=0, columnspan=2,
                                                                                     sticky="w")
-        ttk.Checkbutton(box, text="Keep aspect ratio", variable=self.lock_shape).grid(row=3, column=2, sticky="w")
+        ttk.Checkbutton(box, text=T("tree.keep_aspect", "Keep aspect ratio"), variable=self.lock_shape).grid(row=3, column=2, sticky="w")
         row = ttk.Frame(box)
         row.grid(row=4, column=0, columnspan=3, sticky="w", pady=(6, 0))
-        ttk.Label(row, text="Size:  width").pack(side="left")
+        ttk.Label(row, text=T("tree.size_width", "Size:  width")).pack(side="left")
         self.own_w, self.own_h = tk.StringVar(), tk.StringVar()
-        for var, label, axis in ((self.own_w, None, 0), (self.own_h, "height", 1)):
+        for var, label, axis in ((self.own_w, None, 0), (self.own_h, T("tree.height", "height"), 1)):
             if label:
                 ttk.Label(row, text=label).pack(side="left", padx=(4, 0))
             self._live(ttk.Spinbox(row, textvariable=var, values=ft.SIZE_STEPS, width=6),
@@ -1304,28 +1398,28 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # The face's and the words' own sizes, apart from the frame (the owner, 2026-10-08: "Should be able to
         # resize text independently of the portrait shape it's in too"), in "Their face and words" above;
         # 100% is the size that fits the shape.
-        ttk.Label(sizes, text="Face size %").pack(side="left")             # the owner, 2026-10-09
+        ttk.Label(sizes, text=T("tree.face_size", "Face size %")).pack(side="left")             # the owner, 2026-10-09
         self.own_picture = tk.StringVar()
         self._live(ttk.Spinbox(sizes, textvariable=self.own_picture, from_=ft.PICTURE_SCALE_MIN,
                                to=ft.PICTURE_SCALE_MAX, increment=10, width=5),
                    self._own_picture_size).pack(side="left", padx=(2, 0))
-        ttk.Label(sizes, text="Text size %").pack(side="left", padx=(10, 0))
+        ttk.Label(sizes, text=T("tree.text_size", "Text size %")).pack(side="left", padx=(10, 0))
         self.own_text = tk.StringVar()
         self._live(ttk.Spinbox(sizes, textvariable=self.own_text, from_=ft.TEXT_SCALE_MIN, to=ft.TEXT_SCALE_MAX,
                                increment=10, width=5), self._own_text_size).pack(side="left", padx=(2, 0))
-        ttk.Button(sizes, text="Reset", width=6, command=self._own_inner_reset).pack(side="left", padx=(6, 0))
+        ttk.Button(sizes, text=T("tree.reset", "Reset"), width=6, command=self._own_inner_reset).pack(side="left", padx=(6, 0))
         # The owner, 2026-10-09: "an option to recolor the inside of the portraits" -- each selected
         # villager's own; Automatic is the whole tree's (the Shapes tab).
         # A row each, wrapping in a narrow panel (side by side they ran past the panel's edge).
         row = ttk.Frame(box)
         row.grid(row=7, column=0, columnspan=3, sticky="ew", pady=(6, 0))
-        ttk.Label(row, text="Inside color:").pack(side="left")
+        ttk.Label(row, text=T("tree.inside_color", "Inside color:")).pack(side="left")
         self.own_fill = ColourField(row, "", self._own_fill)
         self.own_fill.pack(side="left", padx=(4, 0))
         flow_row(row, natural=False)
         row = ttk.Frame(box)
         row.grid(row=8, column=0, columnspan=3, sticky="ew", pady=(4, 0))
-        ttk.Label(row, text="Detail color:").pack(side="left")       # the lines inside it
+        ttk.Label(row, text=T("tree.detail_color", "Detail color:")).pack(side="left")       # the lines inside it
         self.own_detail = ColourField(row, "", self._own_detail)
         self.own_detail.pack(side="left", padx=(4, 0))
         flow_row(row, natural=False)
@@ -1334,30 +1428,30 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         row = ttk.Frame(box)
         row.grid(row=6, column=0, columnspan=3, sticky="w", pady=(6, 0))
         self.own_flips = {flip: tk.BooleanVar() for flip in ("flip_h", "flip_v")}
-        for flip, words in (("flip_h", "Flip horizontally"), ("flip_v", "Flip vertically")):
+        for flip, words in (("flip_h", T("tree.flip_h", "Flip horizontally")), ("flip_v", T("tree.flip_v", "Flip vertically"))):
             ttk.Checkbutton(row, text=words, variable=self.own_flips[flip],
                             command=lambda f=flip: self._own_flip(f)).pack(side="left", padx=(0, 8))
-        ttk.Label(row, text="Turn (degrees)").pack(side="left")
+        ttk.Label(row, text=T("tree.turn_degrees", "Turn (degrees)")).pack(side="left")
         self.own_turn = tk.StringVar()
         self._live(ttk.Spinbox(row, textvariable=self.own_turn, from_=0, to=345, increment=15, width=5, wrap=True),
                    self._own_turn).pack(side="left", padx=(4, 0))
         row = ttk.Frame(box)
         row.grid(row=5, column=0, columnspan=3, sticky="w", pady=(6, 0))
-        ttk.Label(row, text="Their family's lines:  weight").pack(side="left")
+        ttk.Label(row, text=T("tree.their_lines_weight", "Their family's lines:  weight")).pack(side="left")
         self.own_line_w = tk.StringVar()
         self._live(ttk.Spinbox(row, textvariable=self.own_line_w, values=ft.LINE_STEPS, width=5),
                    lambda: self._own_lines(part="width")).pack(side="left", padx=(2, 0))
         self.own_line_dash = tk.StringVar()
-        kind = ttk.Combobox(row, textvariable=self.own_line_dash, values=ft.alphabetical(ft.LINE_TYPES.values()),
+        kind = ttk.Combobox(row, textvariable=self.own_line_dash, values=ft.alphabetical_choices(ft.LINE_TYPES),
                             state="readonly", width=16)
         kind.pack(side="left", padx=(4, 0))
         kind.bind("<<ComboboxSelected>>", lambda _e: self._own_lines(part="dash"))
-        ttk.Button(row, text="Reset to default", command=lambda: self._own_lines(reset=True)).pack(side="left",
+        ttk.Button(row, text=T("tree.reset_to_default", "Reset to default"), command=lambda: self._own_lines(reset=True)).pack(side="left",
                                                                                                padx=(4, 0))
 
         # The owner: "allow customizability/reordering of villagers within generations.  Perhaps I
         # would like to put Huata in the 4th generation".
-        box = ttk.LabelFrame(tab, text="Their generation and place", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.their_generation", "Their generation and place"), padding=6)
         box.pack(fill="x", pady=(8, 0))
         row = ttk.Frame(box)
         row.pack(fill="x")
@@ -1365,76 +1459,84 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         spin = ttk.Spinbox(row, textvariable=self.gen_choice, from_=1, to=99, width=5)
         spin.pack(side="left")
         spin.bind("<Return>", lambda _e: self._set_generation())
-        ttk.Button(row, text="Move to generation", command=self._set_generation).pack(side="left", padx=(6, 0))
-        ttk.Button(row, text="Reset", command=lambda: self._set_generation(back=True)).pack(side="left", padx=(6, 0))
+        ttk.Button(row, text=T("tree.move_to_generation", "Move to generation"), command=self._set_generation).pack(side="left", padx=(6, 0))
+        ttk.Button(row, text=T("tree.reset", "Reset"), command=lambda: self._set_generation(back=True)).pack(side="left", padx=(6, 0))
         row = ttk.Frame(box)
         row.pack(fill="x", pady=(4, 0))
-        ttk.Button(row, text="< Move left", command=lambda: self._shift_place(-1)).pack(side="left")
-        ttk.Button(row, text="Move right >", command=lambda: self._shift_place(1)).pack(side="left", padx=(6, 0))
-        ttk.Button(row, text="Reset order", command=self._reset_order).pack(side="left", padx=(6, 0))
+        ttk.Button(row, text=T("tree.move_left", "< Move left"), command=lambda: self._shift_place(-1)).pack(side="left")
+        ttk.Button(row, text=T("tree.move_right", "Move right >"), command=lambda: self._shift_place(1)).pack(side="left", padx=(6, 0))
+        ttk.Button(row, text=T("tree.reset_order", "Reset order"), command=self._reset_order).pack(side="left", padx=(6, 0))
 
-        ttk.Button(tab, text="Reset everything for them", command=self._clear_selected).pack(anchor="w", pady=(10, 0))
+        ttk.Button(tab, text=T("tree.reset_everything_for_them", "Reset everything for them"), command=self._clear_selected).pack(anchor="w", pady=(10, 0))
         self._refresh_selected()
 
     def _marks_tab(self) -> None:
         # Scrolls when its controls are taller than the window (the owner, 2026-10-08: "please have a
         # scroll bar for the side panel options! it's cut off!"), like the other tabs.
-        tab = ScrollingTab(self.notebook, "Marks")      # the owner, 2026-10-09
-        ttk.Label(tab, text="A special mark is a colored border or glow around a family member, named in the Key "
-                            "under the title.  Add your own (Founder, Heir, Favorite...) and give it to the family members you "
-                            "choose on the Selected tab.",
+        tab = ScrollingTab(self.notebook, T("tree.tab_marks", "Marks"))      # the owner, 2026-10-09
+        self.marks_tab = tab
+        ttk.Label(tab, text=T("tree.marks_intro", "A special mark is a colored border or glow around a family member, "
+                              "named in the Key under the title.  Add your own (Founder, Heir, Favorite...) and give it "
+                              "to the family members you choose on the Selected tab."),
                   wraplength=320, justify="left").pack(anchor="w")
-        box = ttk.LabelFrame(tab, text="How every mark looks", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.how_marks_look", "How every mark looks"), padding=6)
         box.pack(fill="x", pady=(6, 0))
-        self.mark_style_var = tk.StringVar(value=ft.MARK_STYLES[self.edits.mark_style])
-        style = ttk.Combobox(box, textvariable=self.mark_style_var, values=ft.alphabetical(ft.MARK_STYLES.values()),
+        self.mark_style_var = tk.StringVar(value=T(ft.MARK_STYLES[self.edits.mark_style]))
+        style = ttk.Combobox(box, textvariable=self.mark_style_var, values=ft.alphabetical_choices(ft.MARK_STYLES),
                              state="readonly", width=28)
         style.grid(row=0, column=0, columnspan=3, sticky="w")
         style.bind("<<ComboboxSelected>>", lambda _e: self._change(
-            mark_style=next(k for k, v in ft.MARK_STYLES.items() if v == self.mark_style_var.get())))
-        ttk.Label(box, text="Glow size:").grid(row=1, column=0, sticky="w", pady=(4, 0))
+            mark_style=ft.choice_key(ft.MARK_STYLES, self.mark_style_var.get())))
+        ttk.Label(box, text=T("tree.glow_size", "Glow size:")).grid(row=1, column=0, sticky="w", pady=(4, 0))
         self.glow_var = tk.StringVar(value=f"{self.edits.mark_glow:g}")
         self._live(ttk.Spinbox(box, textvariable=self.glow_var, values=ft.SIZE_STEPS[:ft.SIZE_STEPS.index(72)],
                                width=5), self._glow_size).grid(row=1, column=1, sticky="w", padx=(4, 0), pady=(4, 0))
-        shown = tk.StringVar(value=f"Opacity: {self.edits.mark_opacity}%")
+        shown = tk.StringVar(value=T("tree.opacity_percent", "Opacity: {percent}%", percent=self.edits.mark_opacity))
         ttk.Label(box, textvariable=shown, width=14).grid(row=2, column=0, sticky="w", pady=(4, 0))
         scale = self.mark_opacity_scale = ttk.Scale(
-            box, from_=0, to=100, orient="horizontal", command=lambda v: shown.set(f"Opacity: {int(float(v))}%"))
+            box, from_=0, to=100, orient="horizontal",
+            command=lambda v: shown.set(T("tree.opacity_percent", "Opacity: {percent}%", percent=int(float(v)))))
         scale.set(self.edits.mark_opacity)
         scale.grid(row=2, column=1, columnspan=2, sticky="ew", padx=(4, 0), pady=(4, 0))
         for event in ("<ButtonRelease-1>", "<KeyRelease>"):
             scale.bind(event, lambda _e: self.edits.mark_opacity != int(scale.get())
                        and self._change(mark_opacity=int(scale.get())))
         box.columnconfigure(2, weight=1)
-        ttk.Label(box, text="Each mark's color: Change color... below.", wraplength=300).grid(
+        ttk.Label(box, text=T("tree.mark_color_note", "Each mark's color: Change color... below."), wraplength=300).grid(
             row=3, column=0, columnspan=3, sticky="w", pady=(4, 0))
         # The owner, 2026-10-08: "please allow me to delete the key for marks" (right-click it >
         # Delete does the same; Deleted items on the Layout tab brings it back).
         self.key_var = tk.BooleanVar(value="word:key" not in self._hidden_now())
-        ttk.Checkbutton(box, text="Show the Key (each mark's name and color, under the title)",
+        ttk.Checkbutton(box, text=T("tree.show_key", "Show the Key (each mark's name and color, under the title)"),
                         variable=self.key_var, command=self._show_key).grid(
             row=4, column=0, columnspan=3, sticky="w", pady=(4, 0))
-        ttk.Label(tab, text="1. Pick or type a mark.\n2. Select family members on the tree.\n3. Click Add.",
+        ttk.Label(tab, text=T("tree.mark_steps", "1. Pick or type a mark.\n2. Select family members on the tree.\n"
+                              "3. Click Add."),
                   justify="left").pack(anchor="w", pady=(6, 0))
         row = ttk.Frame(tab)
         row.pack(fill="x", pady=(6, 0))
-        self.preset_mark = tk.StringVar(value=next(iter(PRESET_MARKS)))
-        marks = ttk.Combobox(row, textvariable=self.preset_mark, values=ft.alphabetical(PRESET_MARKS) + [CUSTOM_MARK], width=22)
+        self.preset_mark = tk.StringVar(value=T(next(iter(PRESET_MARKS))))
+        marks = self.preset_marks_box = ttk.Combobox(
+            row, textvariable=self.preset_mark,
+            values=ft.alphabetical([T(mark) for mark in PRESET_MARKS]) + [T(CUSTOM_MARK)], width=22)
         marks.pack(side="left")
 
         def custom(_event=None) -> None:
-            if self.preset_mark.get() == CUSTOM_MARK:       # type its name in the box
+            if marks.current() == len(PRESET_MARKS):       # Custom (the last choice): type its name in the box
                 self.preset_mark.set("")
                 marks.focus_set()
 
         marks.bind("<<ComboboxSelected>>", custom)
-        ttk.Button(row, text="Add", command=self._add_preset_mark).pack(side="left", padx=(6, 0))
-        ttk.Label(tab, text="Your marks (in Key order):").pack(anchor="w", pady=(10, 0))
+        ttk.Button(row, text=T("tree.add", "Add"), command=self._add_preset_mark).pack(side="left", padx=(6, 0))
+        ttk.Label(tab, text=T("tree.your_marks", "Your marks (in Key order):")).pack(anchor="w", pady=(10, 0))
         marks_box, self.marks_list = scrolled_listbox(tab, height=8, exportselection=False)
         marks_box.pack(fill="both", expand=True, pady=(2, 4))
-        for text, command in (("New mark...", self._add_mark), ("Rename...", self._rename_mark),
-                              ("Change color...", self._recolour_mark), ("Delete", self._remove_mark),
-                              ("Move up", lambda: self._move_mark(-1)), ("Move down", lambda: self._move_mark(1))):
+        for text, command in ((T("tree.new_mark", "New mark..."), self._add_mark),
+                              (T("tree.rename_mark", "Rename..."), self._rename_mark),
+                              (T("tree.change_color", "Change color..."), self._recolour_mark),
+                              (T("tree.delete", "Delete"), self._remove_mark),
+                              (T("tree.move_up", "Move up"), lambda: self._move_mark(-1)),
+                              (T("tree.move_down", "Move down"), lambda: self._move_mark(1))):
             ttk.Button(tab, text=text, command=command).pack(anchor="w", pady=1)
         self._refresh_marks()
 
@@ -1443,9 +1545,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # scroll bar for the side panel options! it's cut off!"), like the other tabs.
         # The owner, 2026-10-09: "organize the tree options better. Portrait editing in one place, text in
         # another. Why not have tabs?" -- the one long Whole Tree tab, split by what each option changes.
-        portraits_tab = ScrollingTab(self.notebook, "Shapes")
-        text_tab = ScrollingTab(self.notebook, "Faces & Text")
-        layout_tab = ScrollingTab(self.notebook, "Layout")
+        portraits_tab = self.shapes_tab = ScrollingTab(self.notebook, T("tree.tab_shapes", "Shapes"))
+        text_tab = self.text_tab = ScrollingTab(self.notebook, T("tree.tab_text", "Faces & Text"))
+        layout_tab = self.layout_tab = ScrollingTab(self.notebook, T("tree.tab_layout", "Layout"))
         # The owner, 2026-10-09: "organize everything where it makes sense.  and name things in a natural way
         # that describes what the feature does succinctly" -- each tab's sections made first, in the order they
         # stand; each part below fills its own.
@@ -1454,53 +1556,56 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             frame.pack(fill="x", pady=(10, 0) if title else 0)
             return frame
         p_shape, p_size, p_colour, p_schemes, p_details, p_special = (
-            slot(portraits_tab), slot(portraits_tab), slot(portraits_tab, "Colors"), slot(portraits_tab),
+            slot(portraits_tab), slot(portraits_tab), slot(portraits_tab, T("tree.colors", "Colors")), slot(portraits_tab),
             slot(portraits_tab), slot(portraits_tab))
-        t_words, t_colour, t_numbers, t_box = (slot(text_tab), slot(text_tab, "Text color"),
-                                               slot(text_tab, "Numbered names"), slot(text_tab, "Text box background"))
+        t_words, t_colour, t_numbers, t_box = (slot(text_tab), slot(text_tab, T("tree.text_color", "Text color")),
+                                               slot(text_tab, T("tree.numbered_names", "Numbered names")),
+                                               slot(text_tab, T("tree.text_box_background", "Text box background")))
         l_title, l_arrange, l_spacing, l_lines, l_labels, l_label_line, l_opacity, l_page_size, l_pages, l_deleted = (
-            slot(layout_tab, "Title"), slot(layout_tab, "Arrangement"), slot(layout_tab), slot(layout_tab),
-            slot(layout_tab, "Generation labels"), slot(layout_tab), slot(layout_tab), slot(layout_tab, "Page size"),
+            slot(layout_tab, T("tree.section_title", "Title")), slot(layout_tab, T("tree.arrangement", "Arrangement")),
+            slot(layout_tab), slot(layout_tab),
+            slot(layout_tab, T("tree.generation_labels", "Generation labels")), slot(layout_tab), slot(layout_tab),
+            slot(layout_tab, T("tree.page_size", "Page size")),
             slot(layout_tab), slot(layout_tab))
         tab = l_title
         e = self.edits
         self.title_var = tk.StringVar(value=e.title)
         self.subtitle_var = tk.StringVar(value=e.subtitle)
-        for label, var in (("Title (empty = automatic):", self.title_var),
-                           ("Subtitle (empty = automatic):", self.subtitle_var)):
+        for label, var in ((T("tree.title_entry", "Title (empty = automatic):"), self.title_var),
+                           (T("tree.subtitle_entry", "Subtitle (empty = automatic):"), self.subtitle_var)):
             ttk.Label(tab, text=label).pack(anchor="w", pady=(6, 1))
             entry = ttk.Entry(tab, textvariable=var, width=40)
             entry.pack(fill="x")
             entry.bind("<Return>", lambda _e: self._titles())
             entry.bind("<FocusOut>", lambda _e: self._titles())
         tab = l_arrange
-        ttk.Label(tab, text="Order in each generation:").pack(anchor="w", pady=(0, 1))
-        self.sort_var = tk.StringVar(value=gen.SORTS[e.sort])
-        sort = ttk.Combobox(tab, textvariable=self.sort_var, values=ft.alphabetical(gen.SORTS.values()), state="readonly")
+        ttk.Label(tab, text=T("tree.order_in_generation", "Order in each generation:")).pack(anchor="w", pady=(0, 1))
+        self.sort_var = tk.StringVar(value=T(gen.SORTS[e.sort]))
+        sort = ttk.Combobox(tab, textvariable=self.sort_var, values=ft.alphabetical_choices(gen.SORTS), state="readonly")
         sort.pack(fill="x")
-        sort.bind("<<ComboboxSelected>>", lambda _e: self._change(sort=next(k for k, v in gen.SORTS.items()
-                                                                            if v == self.sort_var.get())))
+        sort.bind("<<ComboboxSelected>>", lambda _e: self._change(sort=ft.choice_key(gen.SORTS, self.sort_var.get())))
         tab = t_numbers
-        ttk.Button(tab, text="Renumber edited portraits", command=self._renumber).pack(anchor="w")
-        ttk.Button(tab, text="Number duplicate names", command=self._number_names).pack(anchor="w", pady=(4, 0))
+        ttk.Button(tab, text=T("tree.renumber", "Renumber edited portraits"), command=self._renumber).pack(anchor="w")
+        ttk.Button(tab, text=T("tree.number_names", "Number duplicate names"), command=self._number_names).pack(anchor="w", pady=(4, 0))
         self.number_names_var = tk.BooleanVar(value=e.number_names)
-        ttk.Checkbutton(tab, text="Show duplicate names numbered (Happi I, Happi II...)", variable=self.number_names_var,
+        ttk.Checkbutton(tab, text=T("tree.show_numbered", "Show duplicate names numbered (Happi I, Happi II...)"),
+                        variable=self.number_names_var,
                         command=lambda: self._change(number_names=bool(self.number_names_var.get()))).pack(anchor="w")
-        ttk.Label(tab, text="Number duplicates in this order:").pack(anchor="w", pady=(2, 1))
-        self.number_order_var = tk.StringVar(value=gen.NUMBER_ORDERS[e.number_order])
-        orders = ttk.Combobox(tab, textvariable=self.number_order_var, values=ft.alphabetical(gen.NUMBER_ORDERS.values()),
+        ttk.Label(tab, text=T("tree.number_order", "Number duplicates in this order:")).pack(anchor="w", pady=(2, 1))
+        self.number_order_var = tk.StringVar(value=T(gen.NUMBER_ORDERS[e.number_order]))
+        orders = ttk.Combobox(tab, textvariable=self.number_order_var, values=ft.alphabetical_choices(gen.NUMBER_ORDERS),
                               state="readonly")
         orders.pack(fill="x")
-        orders.bind("<<ComboboxSelected>>", lambda _e: self._change(number_order=next(
-            k for k, v in gen.NUMBER_ORDERS.items() if v == self.number_order_var.get())))
+        orders.bind("<<ComboboxSelected>>", lambda _e: self._change(number_order=ft.choice_key(
+            gen.NUMBER_ORDERS, self.number_order_var.get())))
         tab = l_arrange
-        ttk.Label(tab, text="Layout:").pack(anchor="w", pady=(6, 1))
-        self.position_var = tk.StringVar(value=ft.POSITIONING[e.positioning])
-        positions = ttk.Combobox(tab, textvariable=self.position_var, values=ft.alphabetical(ft.POSITIONING.values()),
+        ttk.Label(tab, text=T("tree.layout", "Layout:")).pack(anchor="w", pady=(6, 1))
+        self.position_var = tk.StringVar(value=T(ft.POSITIONING[e.positioning]))
+        positions = ttk.Combobox(tab, textvariable=self.position_var, values=ft.alphabetical_choices(ft.POSITIONING),
                                  state="readonly")
         positions.pack(fill="x")
         positions.bind("<<ComboboxSelected>>", lambda _e: (self._change(
-            positioning=next(k for k, v in ft.POSITIONING.items() if v == self.position_var.get())),
+            positioning=ft.choice_key(ft.POSITIONING, self.position_var.get())),
             self._show_packing()))
         # The owner, 2026-10-09: "an adjustable degree of packing" -- the Packed layouts only, the tree
         # following the slider as it moves.
@@ -1519,94 +1624,94 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # different sizes in a row lined up by their tops, middles or bottoms.
         row = ttk.Frame(tab)
         row.pack(anchor="w", pady=(6, 0))
-        ttk.Label(row, text="Rows across the tree:").pack(side="left")
-        self.row_align_var = tk.StringVar(value=ft.ROW_ALIGNS[e.row_align])
-        across = ttk.Combobox(row, textvariable=self.row_align_var, values=list(ft.ROW_ALIGNS.values()),
+        ttk.Label(row, text=T("tree.rows_across", "Rows across the tree:")).pack(side="left")
+        self.row_align_var = tk.StringVar(value=T(ft.ROW_ALIGNS[e.row_align]))
+        across = ttk.Combobox(row, textvariable=self.row_align_var, values=list(ft.choice_words(ft.ROW_ALIGNS).values()),
                               state="readonly", width=12)
         across.pack(side="left", padx=(6, 12))
         across.bind("<<ComboboxSelected>>", lambda _e: self._change(
-            row_align=next(k for k, v in ft.ROW_ALIGNS.items() if v == self.row_align_var.get())))
-        ttk.Label(row, text="Line up portraits by their:").pack(side="left")
-        self.row_valign_var = tk.StringVar(value=ft.ROW_VALIGNS[e.row_valign])
-        down = ttk.Combobox(row, textvariable=self.row_valign_var, values=list(ft.ROW_VALIGNS.values()),
+            row_align=ft.choice_key(ft.ROW_ALIGNS, self.row_align_var.get())))
+        ttk.Label(row, text=T("tree.line_up_by", "Line up portraits by their:")).pack(side="left")
+        self.row_valign_var = tk.StringVar(value=T(ft.ROW_VALIGNS[e.row_valign]))
+        down = ttk.Combobox(row, textvariable=self.row_valign_var, values=list(ft.choice_words(ft.ROW_VALIGNS).values()),
                             state="readonly", width=9)
         down.pack(side="left", padx=(6, 0))
         down.bind("<<ComboboxSelected>>", lambda _e: self._change(
-            row_valign=next(k for k, v in ft.ROW_VALIGNS.items() if v == self.row_valign_var.get())))
+            row_valign=ft.choice_key(ft.ROW_VALIGNS, self.row_valign_var.get())))
         self._reset_button(row, "row_align", "row_valign").pack(side="left", padx=(6, 0))
         # The owner, 2026-10-09: "a max # of portraits per row ... to make the tree more compact".
         limit_row = ttk.Frame(tab)
         limit_row.pack(anchor="w", pady=(6, 0))
-        ttk.Label(limit_row, text="Most portraits in a row (0 = no limit):").pack(side="left")
+        ttk.Label(limit_row, text=T("tree.row_limit", "Most portraits in a row (0 = no limit):")).pack(side="left")
         self.row_limit_var = tk.StringVar(value=str(e.row_limit))
         self._live(ttk.Spinbox(limit_row, textvariable=self.row_limit_var, from_=0, to=ft.ROW_LIMIT_MAX, width=4),
                    self._row_limit).pack(side="left", padx=(6, 4))
         self._reset_button(limit_row, "row_limit", "keep_families").pack(side="left", padx=(0, 12))
         self.keep_families_var = tk.BooleanVar(value=e.keep_families)
-        ttk.Checkbutton(limit_row, text="Keep families together", variable=self.keep_families_var,
+        ttk.Checkbutton(limit_row, text=T("tree.keep_families", "Keep families together"), variable=self.keep_families_var,
                         command=lambda: self._change(keep_families=bool(self.keep_families_var.get()))).pack(side="left")
         # The owner's hand-made tree, 2026-10-09: the unrelated members "in a compact 2-column grid down
         # the left edge".
         others_row = ttk.Frame(tab)
         others_row.pack(anchor="w", pady=(6, 0))
-        ttk.Label(others_row, text="Other Members: columns").pack(side="left")
+        ttk.Label(others_row, text=T("tree.others_columns", "Other Members: columns")).pack(side="left")
         self.others_columns_var = tk.StringVar(value=str(e.others_columns))
         self._live(ttk.Spinbox(others_row, textvariable=self.others_columns_var, from_=1, to=ft.OTHERS_COLUMNS_MAX,
                                width=3), self._others_columns).pack(side="left", padx=(6, 12))
-        self.others_side_var = tk.StringVar(value=ft.OTHERS_SIDES[e.others_side])
-        side = ttk.Combobox(others_row, textvariable=self.others_side_var, values=list(ft.OTHERS_SIDES.values()),
-                            state="readonly", width=12)
+        self.others_side_var = tk.StringVar(value=T(ft.OTHERS_SIDES[e.others_side]))
+        side = ttk.Combobox(others_row, textvariable=self.others_side_var,
+                            values=list(ft.choice_words(ft.OTHERS_SIDES).values()), state="readonly", width=12)
         side.pack(side="left")
         self._reset_button(others_row, "others_columns", "others_side").pack(side="left", padx=(6, 0))
         side.bind("<<ComboboxSelected>>", lambda _e: self._change(
-            others_side=next(k for k, v in ft.OTHERS_SIDES.items() if v == self.others_side_var.get())))
+            others_side=ft.choice_key(ft.OTHERS_SIDES, self.others_side_var.get())))
         # The owner, 2026-10-09: "there should be a toggle for lines run behind portraits".  Reset: the
         # tree's own choice again (behind only when a Packed layout is packed 98 or more).
         behind_row = ttk.Frame(tab)
         behind_row.pack(anchor="w", pady=(6, 0))
         self.lines_behind_var = tk.BooleanVar(value=ft.behind(e))
-        ttk.Checkbutton(behind_row, text="Lines run behind portraits", variable=self.lines_behind_var,
+        ttk.Checkbutton(behind_row, text=T("tree.lines_behind", "Lines run behind portraits"), variable=self.lines_behind_var,
                         command=lambda: self._change(lines_behind=bool(self.lines_behind_var.get()))).pack(side="left")
-        ttk.Button(behind_row, text="Reset", width=6,
+        ttk.Button(behind_row, text=T("tree.reset", "Reset"), width=6,
                    command=lambda: (self._change(lines_behind=None), self._show_packing())).pack(side="left", padx=(8, 0))
         tab = t_words
         # The owner, 2026-10-09: the portrait's face and words options together, "Portrait pictures/text".
-        words = ttk.LabelFrame(tab, text="Faces and words in every portrait", padding=6)
+        words = ttk.LabelFrame(tab, text=T("tree.faces_and_words", "Faces and words in every portrait"), padding=6)
         words.pack(fill="x", pady=(10, 0))
         # The owner, 2026-10-09: "make all these options by group" -- everyone's, or one group's own.
-        self.scope_var = tk.StringVar(value=EVERYONE)
+        self.scope_var = tk.StringVar(value=T(EVERYONE))
         self.scope_note = tk.StringVar(value="")
         self._scope_picker(words).pack(anchor="w", fill="x", pady=(0, 6))
         # The owner, 2026-10-09: "justify text (left right center + top middle bottom)".
         row = ttk.Frame(words)
         row.pack(anchor="w")
-        ttk.Label(row, text="Align text:").pack(side="left")
-        self.align_var = tk.StringVar(value=ft.TEXT_ALIGNS[e.text_align])
-        across = ttk.Combobox(row, textvariable=self.align_var, values=list(ft.TEXT_ALIGNS.values()),
+        ttk.Label(row, text=T("tree.align_text", "Align text:")).pack(side="left")
+        self.align_var = tk.StringVar(value=T(ft.TEXT_ALIGNS[e.text_align]))
+        across = ttk.Combobox(row, textvariable=self.align_var, values=list(ft.choice_words(ft.TEXT_ALIGNS).values()),
                               state="readonly", width=7)
         across.pack(side="left", padx=(6, 0))
         across.bind("<<ComboboxSelected>>", lambda _e: self._change(
-            text_align=next(k for k, v in ft.TEXT_ALIGNS.items() if v == self.align_var.get())))
-        ttk.Label(row, text="Face and text sit at the:").pack(side="left", padx=(8, 0))
+            text_align=ft.choice_key(ft.TEXT_ALIGNS, self.align_var.get())))
+        ttk.Label(row, text=T("tree.face_text_sit", "Face and text sit at the:")).pack(side="left", padx=(8, 0))
         row2 = ttk.Frame(words)
         row2.pack(anchor="w", pady=(4, 0))
-        ttk.Label(row2, text="Text area:").pack(side="left")
-        self.room_var = tk.StringVar(value=ft.TEXT_ROOMS[e.text_room])
-        room = ttk.Combobox(row2, textvariable=self.room_var, values=ft.alphabetical(ft.TEXT_ROOMS.values()), state="readonly",
+        ttk.Label(row2, text=T("tree.text_area", "Text area:")).pack(side="left")
+        self.room_var = tk.StringVar(value=T(ft.TEXT_ROOMS[e.text_room]))
+        room = ttk.Combobox(row2, textvariable=self.room_var, values=ft.alphabetical_choices(ft.TEXT_ROOMS), state="readonly",
                             width=16)
         room.pack(side="left", padx=(6, 0))
         room.bind("<<ComboboxSelected>>", lambda _e: self._change(
-            text_room=next(k for k, v in ft.TEXT_ROOMS.items() if v == self.room_var.get())))
+            text_room=ft.choice_key(ft.TEXT_ROOMS, self.room_var.get())))
         self._reset_button(row2, "text_room").pack(side="left", padx=(6, 0))
         self.flip_words_var = tk.BooleanVar(value=e.flip_words)          # the owner, 2026-10-09
-        ttk.Checkbutton(words, text="Mirror text with a flipped portrait", variable=self.flip_words_var,
+        ttk.Checkbutton(words, text=T("tree.mirror_text", "Mirror text with a flipped portrait"), variable=self.flip_words_var,
                         command=lambda: self._change(flip_words=bool(self.flip_words_var.get()))).pack(anchor="w")
         self.turn_words_var = tk.BooleanVar(value=e.turn_words)          # the owner, 2026-10-09
-        ttk.Checkbutton(words, text="Turn text with a turned portrait (the face stays upright)",
+        ttk.Checkbutton(words, text=T("tree.turn_text", "Turn text with a turned portrait (the face stays upright)"),
                         variable=self.turn_words_var,
                         command=lambda: self._change(turn_words=bool(self.turn_words_var.get()))).pack(anchor="w")
         self.inside_var = tk.BooleanVar(value=e.text_inside)
-        ttk.Checkbutton(words, text="Keep text inside the shape",
+        ttk.Checkbutton(words, text=T("tree.text_inside", "Keep text inside the shape"),
                         variable=self.inside_var,
                         command=lambda: self._change(text_inside=bool(self.inside_var.get()))).pack(anchor="w")
         # The owner, 2026-10-09: the males' turtle shells drew faces and words a quarter smaller than the
@@ -1614,29 +1719,30 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         fixed_row = ttk.Frame(words)
         fixed_row.pack(anchor="w")
         self.fixed_face_var = tk.BooleanVar(value=e.fixed_face_size)
-        ttk.Checkbutton(fixed_row, text="Faces and words keep one size, whatever the portrait's shape and size",
+        ttk.Checkbutton(fixed_row, text=T("tree.fixed_size", "Faces and words keep one size, whatever the portrait's "
+                                          "shape and size"),
                         variable=self.fixed_face_var,
                         command=lambda: self._change(fixed_face_size=bool(self.fixed_face_var.get()))).pack(side="left")
         self._reset_button(fixed_row, "fixed_face_size").pack(side="left", padx=(6, 0))
-        self.valign_var = tk.StringVar(value=ft.TEXT_VALIGNS[e.text_valign])
-        down = ttk.Combobox(row, textvariable=self.valign_var, values=list(ft.TEXT_VALIGNS.values()),
+        self.valign_var = tk.StringVar(value=T(ft.TEXT_VALIGNS[e.text_valign]))
+        down = ttk.Combobox(row, textvariable=self.valign_var, values=list(ft.choice_words(ft.TEXT_VALIGNS).values()),
                             state="readonly", width=7)
         down.pack(side="left", padx=(6, 0))
         down.bind("<<ComboboxSelected>>", lambda _e: self._valign(
-            next(k for k, v in ft.TEXT_VALIGNS.items() if v == self.valign_var.get())))
+            ft.choice_key(ft.TEXT_VALIGNS, self.valign_var.get())))
         self._reset_button(row, "text_align", "text_valign", "centre_heads").pack(side="left", padx=(6, 0))
         # The owner, 2026-10-09: "i want to be able to resize the villager's picture and text within the
         # shape" -- every portrait's here, each villager's own on the Selected tab.
         row = ttk.Frame(words)
         row.pack(anchor="w", pady=(4, 0))
-        ttk.Label(row, text="Face size (%):").pack(side="left")
+        ttk.Label(row, text=T("tree.face_size_percent", "Face size (%):")).pack(side="left")
         self.picture_size_var = tk.StringVar(value=f"{e.picture_size:g}")
         self._live(ttk.Spinbox(row, textvariable=self.picture_size_var, from_=ft.PICTURE_SCALE_MIN,
                                to=ft.PICTURE_SCALE_MAX, increment=10, width=5),
                    lambda: self._detail_number("picture_size", self.picture_size_var, ft.PICTURE_SCALE_MIN,
                                                ft.PICTURE_SCALE_MAX)).pack(side="left", padx=(6, 0))
         self._reset_button(row, "picture_size").pack(side="left", padx=(4, 12))
-        ttk.Label(row, text="Text size (%):").pack(side="left")
+        ttk.Label(row, text=T("tree.text_size_percent", "Text size (%):")).pack(side="left")
         self.text_size_var = tk.StringVar(value=f"{e.text_size:g}")
         self._live(ttk.Spinbox(row, textvariable=self.text_size_var, from_=ft.TEXT_SCALE_MIN,
                                to=ft.TEXT_SCALE_MAX, increment=10, width=5),
@@ -1645,14 +1751,14 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self._reset_button(row, "text_size").pack(side="left", padx=(4, 0))
         row = ttk.Frame(words)
         row.pack(anchor="w", pady=(4, 0))
-        ttk.Label(row, text="Same face and text size for:").pack(side="left")
-        ttk.Button(row, text="Everyone", command=lambda: self._equalize(None)).pack(side="left", padx=(6, 0))
+        ttk.Label(row, text=T("tree.same_size_for", "Same face and text size for:")).pack(side="left")
+        ttk.Button(row, text=T(EVERYONE), command=lambda: self._equalize(None)).pack(side="left", padx=(6, 0))
         for group, label in ft.GROUPS.items():
-            ttk.Button(row, text=label, command=lambda g=group: self._equalize(g)).pack(side="left", padx=(4, 0))
+            ttk.Button(row, text=T(label), command=lambda g=group: self._equalize(g)).pack(side="left", padx=(4, 0))
         # The owner, 2026-10-08: the words in a portrait spread wider, adjustable.
         row = ttk.Frame(words)
         row.pack(anchor="w", pady=(4, 0))
-        ttk.Label(row, text="Characters per line:").pack(side="left")
+        ttk.Label(row, text=T("tree.characters_per_line", "Characters per line:")).pack(side="left")
         self.wrap_var = tk.StringVar(value=str(e.text_wrap))
         wrap_spin = self._live(ttk.Spinbox(row, textvariable=self.wrap_var, from_=ft.WRAP_MIN, to=ft.WRAP_MAX,
                                            width=4), self._text_wrap)
@@ -1666,14 +1772,14 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # words shrinking by themselves to fit many to a page.
         # The owner, 2026-10-09: "controls for horizontal/vertical portrait clustering and amount in
         # pixels" -- how close portraits sit side by side, and how close the generations stack.
-        box = ttk.LabelFrame(tab, text="Spacing", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.spacing", "Spacing"), padding=6)
         box.pack(fill="x", pady=(10, 0))
-        ttk.Label(box, text="Side by side (pixels):").grid(row=0, column=0, sticky="w")
+        ttk.Label(box, text=T("tree.side_by_side", "Side by side (pixels):")).grid(row=0, column=0, sticky="w")
         self.gap_var = tk.StringVar(value=f"{e.portrait_gap:g}")
         self._live(ttk.Spinbox(box, textvariable=self.gap_var, from_=ft.GAP_MIN, to=ft.GAP_MAX, increment=2, width=5),
                    self._portrait_gap).grid(row=0, column=1, sticky="w", padx=(6, 0))
         self._reset_button(box, "portrait_gap").grid(row=0, column=2, sticky="w", padx=(6, 0))
-        ttk.Label(box, text="Between generations (pixels):").grid(row=1, column=0, sticky="w", pady=(4, 0))
+        ttk.Label(box, text=T("tree.between_generations", "Between generations (pixels):")).grid(row=1, column=0, sticky="w", pady=(4, 0))
         self.row_gap_var = tk.StringVar(value=f"{e.row_gap:g}")
         self._live(ttk.Spinbox(box, textvariable=self.row_gap_var, from_=ft.ROW_GAP_MIN, to=ft.ROW_GAP_MAX, increment=2,
                                width=5), self._row_gap).grid(row=1, column=1, sticky="w", padx=(6, 0), pady=(4, 0))
@@ -1681,34 +1787,35 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         tab = l_page_size
         row = ttk.Frame(tab)
         row.pack(anchor="w")
-        ttk.Label(row, text=f"Generations per page ({ft.PAGE_GENS_MIN}-{ft.PAGE_GENS_MAX}):").pack(side="left")
+        ttk.Label(row, text=T("tree.generations_per_page", "Generations per page ({least}-{most}):",
+                              least=ft.PAGE_GENS_MIN, most=ft.PAGE_GENS_MAX)).pack(side="left")
         self.page_gens_var = tk.StringVar(value=str(e.page_generations))
         self._live(ttk.Spinbox(row, textvariable=self.page_gens_var, from_=ft.PAGE_GENS_MIN, to=ft.PAGE_GENS_MAX,
                                width=4), self._page_generations).pack(side="left", padx=(6, 0))
         self._reset_button(row, "page_generations").pack(side="left", padx=(6, 0))
         row = ttk.Frame(tab)
         row.pack(anchor="w", pady=(4, 0))
-        ttk.Label(row, text="Shrink portraits to fit a width of (pixels, 0 = off):").pack(side="left")
+        ttk.Label(row, text=T("tree.fit_width", "Shrink portraits to fit a width of (pixels, 0 = off):")).pack(side="left")
         self.portrait_fit_var = tk.StringVar(value=str(e.fit_width))      # not fit_var: the background picture's (Codex, #575)
         self._live(ttk.Spinbox(row, textvariable=self.portrait_fit_var, from_=0, to=ft.FIT_MAX, increment=200, width=7),
                    self._fit_width).pack(side="left", padx=(6, 0))
         self._reset_button(row, "fit_width").pack(side="left", padx=(6, 0))
         self.units_var = tk.BooleanVar(value=e.show_units)
-        ttk.Checkbutton(words, text="Show age in age units (twentieths of a year)", variable=self.units_var,
+        ttk.Checkbutton(words, text=T("tree.show_units", "Show age in age units (twentieths of a year)"), variable=self.units_var,
                         command=lambda: self._change(show_units=bool(self.units_var.get()))).pack(anchor="w")
         self.years_var = tk.BooleanVar(value=e.show_years)
-        ttk.Checkbutton(words, text="Show age in years", variable=self.years_var,
+        ttk.Checkbutton(words, text=T("tree.show_years", "Show age in years"), variable=self.years_var,
                         command=lambda: self._change(show_years=bool(self.years_var.get()))).pack(anchor="w")
         # The special descriptors after the age, each where it applies (the owner, 2026-10-22: "villagers get
         # auto-denoted with special descriptors if applicable (tribal chief, founder, runner etc)"): ticked
         # unless the player unticks them.  "X's twin/triplet" (2026-10-09), Founder (2026-10-09), Runner
         # (2026-10-10), how they arrived; then each special villager status of this game.
-        box = ttk.LabelFrame(words, text="Special descriptors (shown where they apply)", padding=4)
+        box = ttk.LabelFrame(words, text=T("tree.special_descriptors", "Special descriptors (shown where they apply)"), padding=4)
         box.pack(fill="x", anchor="w", pady=(4, 0))
         self.descriptor_vars: dict[str, tk.BooleanVar] = {}
         for attr, text in ft.DESCRIPTOR_OPTIONS:
             var = self.descriptor_vars[attr] = tk.BooleanVar(value=getattr(e, attr))
-            ttk.Checkbutton(box, text=text, variable=var,
+            ttk.Checkbutton(box, text=T(text), variable=var,
                             command=lambda attr=attr, var=var: self._change(**{attr: bool(var.get())})).pack(anchor="w")
         self.twins_var, self.founder_var, self.runner_var = (self.descriptor_vars[k] for k in
                                                              ("show_twins", "show_founder", "show_runner"))
@@ -1717,12 +1824,13 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.status_checks.pack(fill="x", anchor="w")
         self.status_check_vars: dict[str, tk.BooleanVar] = {}
         # The owner, 2026-10-10: "add a button to retroactively update that text too".
-        ttk.Button(words, text="Bold and italic for extra lines (Founder, Heir, twins...)",
+        ttk.Button(words, text=T("tree.bold_italic_extra", "Bold and italic for extra lines (Founder, Heir, twins...)"),
                    command=self._bold_italic_extra_lines).pack(anchor="w", pady=(4, 0))
-        ttk.Button(words, text="Add status labels (Deceased, No longer in the house) to the portraits",
+        ttk.Button(words, text=T("tree.add_status_labels", "Add status labels (Deceased, No longer in the house) to "
+                                 "the portraits"),
                    command=self._add_status_labels).pack(anchor="w", pady=(4, 0))
         tab = t_colour
-        ttk.Label(tab, text="Every word on the tree (a part's own color: Fonts tab):").pack(anchor="w", pady=(0, 1))
+        ttk.Label(tab, text=T("tree.every_word", "Every word on the tree (a part's own color: Fonts tab):")).pack(anchor="w", pady=(0, 1))
         self.ink_field = ColourField(tab, e.ink, lambda c: self._change(ink=c))
         self.ink_field.pack(anchor="w")
         # The owner, 2026-10-23: a box behind each portrait's name and age words -- its colour, how solid
@@ -1732,14 +1840,14 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # Each row wraps in a narrow panel (flow_row) rather than cutting its last buttons off.
         row = ttk.Frame(tab)
         row.pack(anchor="w", fill="x")
-        ttk.Label(row, text="Color:").pack(side="left")
+        ttk.Label(row, text=T("tree.color_label", "Color:")).pack(side="left")
         self.text_box_field = ColourField(row, e.text_box_colour, lambda c: self._change(text_box_colour=c or "#ffffff"))
         self.text_box_field.pack(side="left", padx=(6, 0))
         self._reset_button(row, "text_box_colour").pack(side="left", padx=(6, 0))
         flow_row(row)
         row = ttk.Frame(tab)
         row.pack(anchor="w", fill="x", pady=(4, 0))
-        ttk.Label(row, text="Opacity (%, 0: no box):").pack(side="left")
+        ttk.Label(row, text=T("tree.box_opacity", "Opacity (%, 0: no box):")).pack(side="left")
         self.text_box_opacity_var = tk.StringVar(value=f"{e.text_box_opacity:g}")
         self._live(ttk.Spinbox(row, textvariable=self.text_box_opacity_var, from_=0, to=100, increment=5, width=5),
                    lambda: self._detail_number("text_box_opacity", self.text_box_opacity_var, 0, 100)).pack(
@@ -1747,26 +1855,26 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self._reset_button(row, "text_box_opacity").pack(side="left", padx=(6, 0))
         flow_row(row)
         self.text_box_over_var = tk.BooleanVar(value=e.text_box_over)
-        ttk.Checkbutton(tab, text="Draw the box over the shapes (leaves, tails, flowers...)",
+        ttk.Checkbutton(tab, text=T("tree.box_over", "Draw the box over the shapes (leaves, tails, flowers...)"),
                         variable=self.text_box_over_var,
                         command=lambda: self._change(text_box_over=bool(self.text_box_over_var.get()))).pack(
             anchor="w", pady=(4, 0))
         # The owner: "border options for the text boxes, like the portrait shapes" -- the portraits' border
         # choices (the special rope and vines too), a weight (0: none, as a tree has it) and a colour
         # (Automatic: the portrait's own); for the group picked in "Settings for:" above.
-        box = ttk.LabelFrame(tab, text="Text box border", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.text_box_border", "Text box border"), padding=6)
         box.pack(fill="x", pady=(8, 0))
         row = ttk.Frame(box)
         row.pack(anchor="w", fill="x")
-        ttk.Label(row, text="Border:").pack(side="left")
-        self.text_box_border_var = tk.StringVar(value=ft.BORDERS[e.text_box_border])
-        kind = ttk.Combobox(row, textvariable=self.text_box_border_var, values=ft.alphabetical(ft.BORDERS.values()),
+        ttk.Label(row, text=T("tree.border", "Border:")).pack(side="left")
+        self.text_box_border_var = tk.StringVar(value=T(ft.BORDERS[e.text_box_border]))
+        kind = ttk.Combobox(row, textvariable=self.text_box_border_var, values=ft.alphabetical_choices(ft.BORDERS),
                             state="readonly", width=18)
         kind.pack(side="left", padx=(6, 0))
-        kind.bind("<<ComboboxSelected>>", lambda _e: self._change(text_box_border=next(
-            k for k, n in ft.BORDERS.items() if n == self.text_box_border_var.get())))
+        kind.bind("<<ComboboxSelected>>", lambda _e: self._change(text_box_border=ft.choice_key(
+            ft.BORDERS, self.text_box_border_var.get())))
         self.text_box_kind = kind
-        ttk.Label(row, text="Weight (0: none):").pack(side="left", padx=(10, 0))
+        ttk.Label(row, text=T("tree.weight_none", "Weight (0: none):")).pack(side="left", padx=(10, 0))
         self.text_box_border_width_var = tk.StringVar(value=f"{e.text_box_border_width:g}")
         self._live(ttk.Spinbox(row, textvariable=self.text_box_border_width_var, from_=0,
                                to=ft.TEXT_BOX_BORDER_WIDTHS[1], increment=0.5, width=5),
@@ -1776,28 +1884,31 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         flow_row(row, natural=False)
         row = ttk.Frame(box)
         row.pack(anchor="w", fill="x", pady=(4, 0))
-        ttk.Label(row, text="Color (Automatic: the portrait's):").pack(side="left")
+        ttk.Label(row, text=T("tree.border_color", "Color (Automatic: the portrait's):")).pack(side="left")
         self.text_box_border_field = ColourField(row, e.text_box_border_colour,
                                                  lambda c: self._change(text_box_border_colour=c or ""))
         self.text_box_border_field.pack(side="left", padx=(6, 0))
         self._reset_button(row, "text_box_border_colour").pack(side="left", padx=(6, 0))
         flow_row(row, natural=False)
-        ttk.Label(box, text="Special borders take the rope and vine colors (Shapes tab).", foreground="#555555",
+        ttk.Label(box, text=T("tree.special_border_colors", "Special borders take the rope and vine colors (Shapes tab)."),
+                  foreground="#555555",
                   wraplength=360, justify="left").pack(anchor="w", pady=(4, 0))
         tab = p_colour
         self._scope_picker(tab).pack(anchor="w", fill="x", pady=(0, 6))
-        ttk.Label(tab, text="Inside every portrait:").pack(anchor="w", pady=(0, 1))
+        ttk.Label(tab, text=T("tree.inside_every_portrait", "Inside every portrait:")).pack(anchor="w", pady=(0, 1))
         self.fill_field = ColourField(tab, e.portrait_fill, lambda c: self._change(portrait_fill=c or "#ffffff"))
         self.fill_field.pack(anchor="w")
         tab = l_opacity                         # how see-through each part of the tree is
-        box = ttk.LabelFrame(tab, text="Opacity", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.opacity", "Opacity"), padding=6)
         box.pack(fill="x", pady=(12, 0))
         self.opacity_vars: dict[str, ttk.Scale] = {}
         for row_no, (part, (label, default)) in enumerate(ft.OPACITY.items()):
-            shown = tk.StringVar(value=f"{label}: {e.opacity.get(part, default)}%")
+            shown = tk.StringVar(value=T("tree.part_opacity", "{part}: {percent}%", part=T(label),
+                                         percent=e.opacity.get(part, default)))
             ttk.Label(box, textvariable=shown, width=26).grid(row=row_no, column=0, sticky="w")
             scale = ttk.Scale(box, from_=0, to=100, orient="horizontal",
-                              command=lambda value, s=shown, n=label: s.set(f"{n}: {int(float(value))}%"))
+                              command=lambda value, s=shown, n=label: s.set(T("tree.part_opacity", "{part}: {percent}%",
+                                                                              part=T(n), percent=int(float(value)))))
             scale.set(e.opacity.get(part, default))
             scale.grid(row=row_no, column=1, sticky="ew", padx=(6, 0))
             scale.bind("<ButtonRelease-1>", lambda _e, part=part, s=scale: self._set_opacity(part, int(s.get())))
@@ -1805,69 +1916,69 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             self.opacity_vars[part] = scale
         box.columnconfigure(1, weight=1)
         tab = p_shape
-        box = ttk.LabelFrame(tab, text="Shape and border (by group)", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.shape_and_border", "Shape and border (by group)"), padding=6)
         box.pack(fill="x", pady=(12, 0))
         self.group_vars: dict[tuple[str, str], tk.StringVar] = {}
-        widest = max(len(label) for label in ft.GROUPS.values()) + 1
+        widest = max(len(group_colon(label)) for label in ft.GROUPS.values())
         for group, label in ft.GROUPS.items():
             row = ttk.Frame(box)                # wraps in a narrow panel (flow_row)
             row.pack(anchor="w", fill="x", pady=1)
-            ttk.Label(row, text=label + ":", width=widest).pack(side="left")
+            ttk.Label(row, text=group_colon(label), width=widest).pack(side="left")
             for attr, choices in (("shapes", ft.PORTRAIT_SHAPES), ("borders", ft.BORDERS)):
-                var = tk.StringVar(value=choices[getattr(e, attr)[group]])
+                var = tk.StringVar(value=T(choices[getattr(e, attr)[group]]))
                 self.group_vars[(attr, group)] = var
-                combo = ttk.Combobox(row, textvariable=var, values=ft.alphabetical(choices.values()), state="readonly", width=16)
+                combo = ttk.Combobox(row, textvariable=var, values=ft.alphabetical_choices(choices), state="readonly", width=16)
                 combo.pack(side="left", padx=(6, 0))
                 combo.bind("<<ComboboxSelected>>", lambda _e, a=attr, g=group, c=choices, v=var: self._group_style(
-                    a, g, next(k for k, n in c.items() if n == v.get())))
+                    a, g, ft.choice_key(c, v.get())))
             # The owner, 2026-10-08: change ALL male, female or unborn portraits at once -- the ones
             # given their own shape or border one by one too.
-            ttk.Button(row, text="Apply to all", command=lambda g=group: self._group_all(g)).pack(
+            ttk.Button(row, text=T("tree.apply_to_all", "Apply to all"), command=lambda g=group: self._group_all(g)).pack(
                 side="left", padx=(6, 0))
             flow_row(row, natural=False)
         # The owner, 2026-10-09: "batch rotate/transform portraits by group" -- every portrait of a group
         # flipped or turned at once (each villager's own flip and turn, so any can still be changed alone).
-        box = ttk.LabelFrame(tab, text="Flip and turn (by group)", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.flip_and_turn", "Flip and turn (by group)"), padding=6)
         box.pack(fill="x", pady=(10, 0))
         self.group_turns: dict[str, tk.StringVar] = {}
         for row_no, (group, label) in enumerate(ft.GROUPS.items()):
-            ttk.Label(box, text=label + ":").grid(row=row_no, column=0, sticky="w", pady=1)
-            ttk.Button(box, text="Flip ↔", width=7, command=lambda g=group: self._group_flip(g, "flip_h")).grid(
+            ttk.Label(box, text=group_colon(label)).grid(row=row_no, column=0, sticky="w", pady=1)
+            ttk.Button(box, text=T("tree.flip_across", "Flip ↔"), width=7, command=lambda g=group: self._group_flip(g, "flip_h")).grid(
                 row=row_no, column=1, sticky="w", padx=(6, 0), pady=1)
-            ttk.Button(box, text="Flip ↕", width=7, command=lambda g=group: self._group_flip(g, "flip_v")).grid(
+            ttk.Button(box, text=T("tree.flip_up_down", "Flip ↕"), width=7, command=lambda g=group: self._group_flip(g, "flip_v")).grid(
                 row=row_no, column=2, sticky="w", padx=(4, 0), pady=1)
             var = tk.StringVar(value="0")
             ttk.Spinbox(box, textvariable=var, from_=0, to=345, increment=15, width=5, wrap=True).grid(
                 row=row_no, column=3, sticky="w", padx=(10, 0), pady=1)
-            ttk.Button(box, text="Turn (°)", command=lambda g=group: self._group_turn(g)).grid(
+            ttk.Button(box, text=T("tree.turn_by", "Turn (°)"), command=lambda g=group: self._group_turn(g)).grid(
                 row=row_no, column=4, sticky="w", padx=(4, 0), pady=1)
-            ttk.Button(box, text="Reset", command=lambda g=group: self._group_unturn(g)).grid(
+            ttk.Button(box, text=T("tree.reset", "Reset"), command=lambda g=group: self._group_unturn(g)).grid(
                 row=row_no, column=5, sticky="w", padx=(4, 0), pady=1)
             self.group_turns[group] = var
         # The owner, 2026-10-09: detailing inside the shapes, its colour, opacity and line weight.
         tab = p_details
-        box = ttk.LabelFrame(tab, text="Detail lines (shells, stars, flowers...)", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.detail_lines", "Detail lines (shells, stars, flowers...)"), padding=6)
         box.pack(fill="x", pady=(12, 0))
         # A row each, wrapping in a narrow panel (flow_row) rather than running past its edge.
         self._scope_picker(box).pack(anchor="w", fill="x", pady=(0, 6))
         self.detail_var = tk.BooleanVar(value=e.detail_lines)
-        ttk.Checkbutton(box, text="Show detail lines", variable=self.detail_var,
+        ttk.Checkbutton(box, text=T("tree.show_detail_lines", "Show detail lines"), variable=self.detail_var,
                         command=lambda: self._change(detail_lines=bool(self.detail_var.get()))).pack(anchor="w")
         row = ttk.Frame(box)
         row.pack(anchor="w", fill="x", pady=(4, 0))
-        ttk.Label(row, text="Color (Automatic: the border's):").pack(side="left")
+        ttk.Label(row, text=T("tree.detail_color_auto", "Color (Automatic: the border's):")).pack(side="left")
         self.detail_field = ColourField(row, e.detail_colour, lambda c: self._change(detail_colour=c or ""))
         self.detail_field.pack(side="left", padx=(6, 0))
         flow_row(row, natural=False)
         row = ttk.Frame(box)
         row.pack(anchor="w", fill="x", pady=(4, 0))
-        ttk.Label(row, text="Opacity (%):").pack(side="left")
+        ttk.Label(row, text=T("tree.opacity_percent_label", "Opacity (%):")).pack(side="left")
         self.detail_opacity_var = tk.StringVar(value=f"{e.detail_opacity:g}")
         self._live(ttk.Spinbox(row, textvariable=self.detail_opacity_var, from_=0, to=100, increment=5, width=5),
                    lambda: self._detail_number("detail_opacity", self.detail_opacity_var, 0, 100)).pack(
             side="left", padx=(6, 0))
         self._reset_button(row, "detail_opacity").pack(side="left", padx=(6, 0))
-        ttk.Label(row, text="Line weight:").pack(side="left", padx=(12, 0))
+        ttk.Label(row, text=T("tree.line_weight", "Line weight:")).pack(side="left", padx=(12, 0))
         self.detail_width_var = tk.StringVar(value=f"{e.detail_width:g}")
         self._live(ttk.Spinbox(row, textvariable=self.detail_width_var, values=ft.LINE_STEPS, width=5),
                    lambda: self._detail_number("detail_width", self.detail_width_var, *ft.LINE_WIDTHS)).pack(
@@ -1877,23 +1988,23 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # The owner, 2026-10-09: the special borders' colours -- natural, rainbow flowers, picked for each
         # part, or 2-7 colours by turns or as a gradient.
         tab = p_special
-        box = ttk.LabelFrame(tab, text="Rope and vine colors (special borders)", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.rope_and_vine", "Rope and vine colors (special borders)"), padding=6)
         box.pack(fill="x", pady=(12, 0))
-        self.special_mode_var = tk.StringVar(value=ft.SPECIAL_COLOUR_MODES[e.special_mode])
-        mode = ttk.Combobox(box, textvariable=self.special_mode_var, values=ft.alphabetical(ft.SPECIAL_COLOUR_MODES.values()),
+        self.special_mode_var = tk.StringVar(value=T(ft.SPECIAL_COLOUR_MODES[e.special_mode]))
+        mode = ttk.Combobox(box, textvariable=self.special_mode_var, values=ft.alphabetical_choices(ft.SPECIAL_COLOUR_MODES),
                             state="readonly", width=20)
         mode.grid(row=0, column=0, columnspan=2, sticky="w")
         mode.bind("<<ComboboxSelected>>", lambda _e: self._change(
-            special_mode=next(k for k, v in ft.SPECIAL_COLOUR_MODES.items() if v == self.special_mode_var.get())))
+            special_mode=ft.choice_key(ft.SPECIAL_COLOUR_MODES, self.special_mode_var.get())))
         # The owner, 2026-10-09: the natural flowers' colour.
-        ttk.Label(box, text="Natural flowers:").grid(row=0, column=2, sticky="e", padx=(8, 4))
-        self.hibiscus_var = tk.StringVar(value=ft.HIBISCUS_CHOICES[e.hibiscus])
-        flower = ttk.Combobox(box, textvariable=self.hibiscus_var, values=ft.alphabetical(ft.HIBISCUS_CHOICES.values()),
+        ttk.Label(box, text=T("tree.natural_flowers", "Natural flowers:")).grid(row=0, column=2, sticky="e", padx=(8, 4))
+        self.hibiscus_var = tk.StringVar(value=T(ft.HIBISCUS_CHOICES[e.hibiscus]))
+        flower = ttk.Combobox(box, textvariable=self.hibiscus_var, values=ft.alphabetical_choices(ft.HIBISCUS_CHOICES),
                               state="readonly", width=20)
         flower.grid(row=0, column=3, sticky="w")
         flower.bind("<<ComboboxSelected>>", lambda _e: self._change(
-            hibiscus=next(k for k, v in ft.HIBISCUS_CHOICES.items() if v == self.hibiscus_var.get())))
-        ttk.Label(box, text="Pick colors (each part):").grid(row=1, column=0, columnspan=4, sticky="w", pady=(6, 0))
+            hibiscus=ft.choice_key(ft.HIBISCUS_CHOICES, self.hibiscus_var.get())))
+        ttk.Label(box, text=T("tree.pick_colors", "Pick colors (each part):")).grid(row=1, column=0, columnspan=4, sticky="w", pady=(6, 0))
         # Side by side when there is room, else one under another (two to a row ran past the panel's edge).
         self.special_pick_fields = {}
         picks = ttk.Frame(box)
@@ -1901,7 +2012,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         for part, words in ft.SPECIAL_PARTS.items():
             pair = ttk.Frame(picks)
             pair.pack(side="left", padx=(0, 8))
-            ttk.Label(pair, text=words, width=max(len(w) for w in ft.SPECIAL_PARTS.values())).pack(side="left")
+            ttk.Label(pair, text=T(words), width=max(len(T(w)) for w in ft.SPECIAL_PARTS.values())).pack(side="left")
             fieldw = ColourField(pair, e.special_pick.get(part, ft.NATURAL[part]),
                                  lambda c, part=part: self._special_pick(part, c), allow_default=False)
             fieldw.pack(side="left", padx=(4, 0))
@@ -1910,20 +2021,20 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         box.columnconfigure(3, weight=1)
         row = ttk.Frame(box)
         row.grid(row=4, column=0, columnspan=4, sticky="w", pady=(6, 0))
-        ttk.Label(row, text="Alternating or gradient colors, how many (2-7):").pack(side="left")
+        ttk.Label(row, text=T("tree.how_many_colors", "Alternating or gradient colors, how many (2-7):")).pack(side="left")
         self.special_count_var = tk.StringVar(value=str(e.special_count))
         self._live(ttk.Spinbox(row, textvariable=self.special_count_var, from_=2, to=7, width=3),
                    self._special_count).pack(side="left", padx=(4, 0))
         row = ttk.Frame(box)
         row.grid(row=9, column=0, columnspan=4, sticky="w", pady=(6, 0))
-        ttk.Label(row, text="Rainbow strength:").pack(side="left")              # the owner, 2026-10-09
-        self.rainbow_var = tk.StringVar(value=ft.RAINBOW_STRENGTHS[e.rainbow_strength][0])
+        ttk.Label(row, text=T("tree.rainbow_strength", "Rainbow strength:")).pack(side="left")              # the owner, 2026-10-09
+        self.rainbow_var = tk.StringVar(value=T(ft.RAINBOW_STRENGTHS[e.rainbow_strength][0]))
         strength = ttk.Combobox(row, textvariable=self.rainbow_var, state="readonly", width=8,
-                                values=[words for words, _f in ft.RAINBOW_STRENGTHS.values()])
+                                values=[T(words) for words, _f in ft.RAINBOW_STRENGTHS.values()])
         strength.pack(side="left", padx=(4, 10))
         strength.bind("<<ComboboxSelected>>", lambda _e: self._change(rainbow_strength=next(
-            k for k, (words, _f) in ft.RAINBOW_STRENGTHS.items() if words == self.rainbow_var.get())))
-        ttk.Label(row, text="Opacity (%):").pack(side="left")          # the owner, 2026-10-09
+            k for k, (words, _f) in ft.RAINBOW_STRENGTHS.items() if T(words) == self.rainbow_var.get())))
+        ttk.Label(row, text=T("tree.opacity_percent_label", "Opacity (%):")).pack(side="left")          # the owner, 2026-10-09
         self.special_opacity_var = tk.StringVar(value=f"{e.special_opacity:g}")
         self._live(ttk.Spinbox(row, textvariable=self.special_opacity_var, from_=0, to=100, increment=5, width=5),
                    lambda: self._detail_number("special_opacity", self.special_opacity_var, 0, 100)).pack(
@@ -1941,76 +2052,77 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # The owner, 2026-10-09: rainbow and alternating colours for the special marks, plain portrait
         # borders, portrait insides, family lines and detail lines too.
         tab = p_schemes
-        box = ttk.LabelFrame(tab, text="Rainbow and alternating colors", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.rainbow_and_alternating", "Rainbow and alternating colors"), padding=6)
         box.pack(fill="x", pady=(12, 0))
         self.scheme_vars: dict[str, tk.StringVar] = {}
         # Two to a line when there is room, else one (side by side they ran past a narrow panel's edge).
         pairs = ttk.Frame(box)
         pairs.pack(anchor="w", fill="x")
-        widest = max(len(words) for words in ft.SCHEME_PARTS.values()) + 1
+        widest = max(len(group_colon(words)) for words in ft.SCHEME_PARTS.values())
         for part, words in ft.SCHEME_PARTS.items():
             pair = ttk.Frame(pairs)
             pair.pack(side="left", padx=(0, 10))
-            ttk.Label(pair, text=words + ":", width=widest).pack(side="left")
-            var = tk.StringVar(value=ft.COLOUR_SCHEMES[e.schemes.get(part, "own")])
-            pick = ttk.Combobox(pair, textvariable=var, values=list(ft.COLOUR_SCHEMES.values()), state="readonly",
-                                width=18)
+            ttk.Label(pair, text=group_colon(words), width=widest).pack(side="left")
+            var = tk.StringVar(value=T(ft.COLOUR_SCHEMES[e.schemes.get(part, "own")]))
+            pick = ttk.Combobox(pair, textvariable=var, values=list(ft.choice_words(ft.COLOUR_SCHEMES).values()),
+                                state="readonly", width=18)
             pick.pack(side="left", padx=(4, 0), pady=1)
             pick.bind("<<ComboboxSelected>>", lambda _e, part=part: self._scheme(part))
             self.scheme_vars[part] = var
         flow_row(pairs, natural=False)
-        note = ttk.Label(box, text="The rainbow strength and the alternating colors are set below, under Rope and vine "
-                                   "colors.  A family member's own inside or detail color still wins.",
+        note = ttk.Label(box, text=T("tree.schemes_note", "The rainbow strength and the alternating colors are set "
+                                     "below, under Rope and vine colors.  A family member's own inside or detail "
+                                     "color still wins."),
                          foreground="#555555", justify="left")
         note.pack(anchor="w", fill="x", pady=(4, 0))
         note.bind("<Configure>", lambda ev: note.configure(wraplength=max(120, ev.width - 4)))
         tab = p_size
-        box = ttk.LabelFrame(tab, text="Size (by group)", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.size_by_group", "Size (by group)"), padding=6)
         box.pack(fill="x", pady=(12, 0))
         self.group_sizes: dict[str, tuple[tk.StringVar, tk.StringVar]] = {}
         for row_no, (group, label) in enumerate(ft.GROUPS.items()):
-            ttk.Label(box, text=label + ":").grid(row=row_no, column=0, sticky="w", pady=1)
+            ttk.Label(box, text=group_colon(label)).grid(row=row_no, column=0, sticky="w", pady=1)
             pair = (tk.StringVar(), tk.StringVar())
             for col, var in enumerate(pair, 1):
                 self._live(ttk.Spinbox(box, textvariable=var, values=ft.SIZE_STEPS, width=6),
                            lambda g=group, a=col - 1: self._group_size(g, axis=a)).grid(
                     row=row_no, column=col, sticky="w", padx=(4, 0))
-            ttk.Button(box, text="Default size", command=lambda g=group: self._group_size(g, reset=True)).grid(
+            ttk.Button(box, text=T("tree.default_size", "Default size"), command=lambda g=group: self._group_size(g, reset=True)).grid(
                 row=row_no, column=3, sticky="w", padx=(6, 0))
             self.group_sizes[group] = pair
-        ttk.Label(box, text="width and height").grid(row=3, column=1, columnspan=2, sticky="w")
-        ttk.Checkbutton(box, text="Keep aspect ratio", variable=self.lock_shape).grid(row=3, column=3, sticky="w",
+        ttk.Label(box, text=T("tree.width_and_height", "width and height")).grid(row=3, column=1, columnspan=2, sticky="w")
+        ttk.Checkbutton(box, text=T("tree.keep_aspect", "Keep aspect ratio"), variable=self.lock_shape).grid(row=3, column=3, sticky="w",
                                                                                      padx=(6, 0))
-        ttk.Button(box, text="Everyone back to their group's size", command=self._equalize_sizes).grid(
+        ttk.Button(box, text=T("tree.everyone_group_size", "Everyone back to their group's size"), command=self._equalize_sizes).grid(
             row=4, column=0, columnspan=4, sticky="w", pady=(4, 0))
         self._show_group_sizes()
         tab = l_label_line
-        box = ttk.LabelFrame(tab, text="Line beside generation labels", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.label_line", "Line beside generation labels"), padding=6)
         box.pack(fill="x", pady=(12, 0))
-        ttk.Label(box, text="Weight:").pack(side="left")
+        ttk.Label(box, text=T("tree.weight", "Weight:")).pack(side="left")
         self.label_w_var = tk.StringVar(value=f"{e.label_line_width:g}")
         self._live(ttk.Spinbox(box, textvariable=self.label_w_var, values=ft.LINE_STEPS, width=5),
                    lambda: self._label_line("label_line_width", self.label_w_var, *ft.LINE_WIDTHS)).pack(
             side="left", padx=(2, 0))
-        ttk.Label(box, text="  Longer by:").pack(side="left")
+        ttk.Label(box, text="  " + T("tree.longer_by", "Longer by:")).pack(side="left")
         self.label_reach_var = tk.StringVar(value=f"{e.label_line_reach:g}")
         self._live(ttk.Spinbox(box, textvariable=self.label_reach_var, values=(0,) + ft.SIZE_STEPS, width=5),
                    lambda: self._label_line("label_line_reach", self.label_reach_var, 0.0, 1000.0)).pack(
             side="left", padx=(2, 0))
-        ttk.Label(box, text="at each end").pack(side="left", padx=(2, 0))
+        ttk.Label(box, text=T("tree.at_each_end", "at each end")).pack(side="left", padx=(2, 0))
         tab = l_lines
-        box = ttk.LabelFrame(tab, text="Family lines", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.family_lines", "Family lines"), padding=6)
         box.pack(fill="x", pady=(12, 0))
-        ttk.Label(box, text="Weight:").pack(side="left")
+        ttk.Label(box, text=T("tree.weight", "Weight:")).pack(side="left")
         self.line_w_var = tk.StringVar(value=f"{e.line_width:g}")
         self._live(ttk.Spinbox(box, textvariable=self.line_w_var, values=ft.LINE_STEPS, width=5),
                    self._line_weight).pack(side="left", padx=(2, 0))
-        self.line_dash_var = tk.StringVar(value=ft.LINE_TYPES[e.line_dash])
-        kind = ttk.Combobox(box, textvariable=self.line_dash_var, values=ft.alphabetical(ft.LINE_TYPES.values()),
+        self.line_dash_var = tk.StringVar(value=T(ft.LINE_TYPES[e.line_dash]))
+        kind = ttk.Combobox(box, textvariable=self.line_dash_var, values=ft.alphabetical_choices(ft.LINE_TYPES),
                             state="readonly", width=16)
         kind.pack(side="left", padx=(6, 0))
         kind.bind("<<ComboboxSelected>>", lambda _e: self._change(
-            line_dash=next(k for k, v in ft.LINE_TYPES.items() if v == self.line_dash_var.get())))
+            line_dash=ft.choice_key(ft.LINE_TYPES, self.line_dash_var.get())))
         # Each family's lines in a colour of their own (the owner, 2026-10-09: "auto-coloring family lines
         # ... distinct from other line colors and not blend into the background"); lines only, the
         # children's portraits keep their family's colour.  Right-click a line to change one by hand.
@@ -2018,85 +2130,86 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         row.pack(fill="x", pady=(4, 0))
         # Line colours: Default / Auto / Rainbow / Gradient / Range (the owner, 2026-10-10), the order the
         # colours run across the tree, the Gradient's two ends and the Range's base colours.
-        ttk.Label(row, text="Line colors:").pack(side="left")
-        self.line_mode_var = tk.StringVar(value=ft.LINE_MODES[e.line_mode])
-        mode = ttk.Combobox(row, textvariable=self.line_mode_var, values=list(ft.LINE_MODES.values()),
+        ttk.Label(row, text=T("tree.line_colors", "Line colors:")).pack(side="left")
+        self.line_mode_var = tk.StringVar(value=T(ft.LINE_MODES[e.line_mode]))
+        mode = ttk.Combobox(row, textvariable=self.line_mode_var, values=list(ft.choice_words(ft.LINE_MODES).values()),
                             state="readonly", width=26)
         mode.pack(side="left", padx=(4, 0))
         mode.bind("<<ComboboxSelected>>", lambda _e: self._line_mode_picked())
-        ttk.Button(row, text="Reset to family colors", command=self._reset_line_colours).pack(side="left",
+        ttk.Button(row, text=T("tree.reset_family_colors", "Reset to family colors"), command=self._reset_line_colours).pack(side="left",
                                                                                               padx=(6, 0))
         self.line_opts = ttk.Frame(tab)
         self.line_opts.pack(fill="x", pady=(4, 0))
         self.line_order_row = ttk.Frame(self.line_opts)
-        ttk.Label(self.line_order_row, text="Order colors by:").pack(side="left")
-        self.line_order_var = tk.StringVar(value=ft.LINE_ORDERS[e.line_order])
+        ttk.Label(self.line_order_row, text=T("tree.order_colors_by", "Order colors by:")).pack(side="left")
+        self.line_order_var = tk.StringVar(value=T(ft.LINE_ORDERS[e.line_order]))
         order = ttk.Combobox(self.line_order_row, textvariable=self.line_order_var,
-                             values=list(ft.LINE_ORDERS.values()), state="readonly", width=16)
+                             values=list(ft.choice_words(ft.LINE_ORDERS).values()), state="readonly", width=16)
         order.pack(side="left", padx=(4, 0))
-        order.bind("<<ComboboxSelected>>", lambda _e: self._line_option(line_order=next(
-            k for k, v in ft.LINE_ORDERS.items() if v == self.line_order_var.get())))
+        order.bind("<<ComboboxSelected>>", lambda _e: self._line_option(line_order=ft.choice_key(
+            ft.LINE_ORDERS, self.line_order_var.get())))
         self.line_reverse_var = tk.BooleanVar(value=e.line_reverse)
-        ttk.Checkbutton(self.line_order_row, text="Reverse", variable=self.line_reverse_var,
+        ttk.Checkbutton(self.line_order_row, text=T("tree.reverse", "Reverse"), variable=self.line_reverse_var,
                         command=lambda: self._line_option(line_reverse=bool(self.line_reverse_var.get()))).pack(
             side="left", padx=(8, 0))
         self.gradient_row = ttk.Frame(self.line_opts)
-        ttk.Label(self.gradient_row, text="Gradient from").pack(side="left")
+        ttk.Label(self.gradient_row, text=T("tree.gradient_from", "Gradient from")).pack(side="left")
         self.gradient_start_btn = tk.Button(self.gradient_row, width=4, command=lambda: self._gradient_end("start"))
         self.gradient_start_btn.pack(side="left", padx=(4, 4))
-        ttk.Label(self.gradient_row, text="to").pack(side="left")
+        ttk.Label(self.gradient_row, text=T("tree.gradient_to", "to")).pack(side="left")
         self.gradient_end_btn = tk.Button(self.gradient_row, width=4, command=lambda: self._gradient_end("end"))
         self.gradient_end_btn.pack(side="left", padx=(4, 0))
         self.range_row = ttk.Frame(self.line_opts)
-        ttk.Label(self.range_row, text="Base colors (click to pick or drop):").pack(anchor="w")
+        ttk.Label(self.range_row, text=T("tree.base_colors", "Base colors (click to pick or drop):")).pack(anchor="w")
         self.range_swatches = tk.Frame(self.range_row)
         self.range_swatches.pack(anchor="w", pady=(2, 0))
-        ttk.Button(self.range_row, text="Add a color...", command=self._range_add).pack(anchor="w", pady=(2, 0))
+        ttk.Button(self.range_row, text=T("tree.add_color", "Add a color..."), command=self._range_add).pack(anchor="w", pady=(2, 0))
         self._show_line_options()
         # A thin dark or white outline under lines whose own colour would blend into the background (the
         # owner, 2026-10-10: "make it an optional toggle default off").
         self.outline_var = tk.BooleanVar(value=e.outline_lines)
-        ttk.Checkbutton(tab, text="Outline lines that blend into the background", variable=self.outline_var,
+        ttk.Checkbutton(tab, text=T("tree.outline_lines", "Outline lines that blend into the background"), variable=self.outline_var,
                         command=lambda: self._change(outline_lines=bool(self.outline_var.get()))).pack(
             anchor="w", pady=(4, 0))
         tab = l_deleted
-        box = ttk.LabelFrame(tab, text="Deleted items", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.deleted_items", "Deleted items"), padding=6)
         box.pack(fill="x", pady=(12, 0))
-        ttk.Label(box, text="Right-click anything on the tree to delete it.  Restore it here:",
+        ttk.Label(box, text=T("tree.deleted_note", "Right-click anything on the tree to delete it.  Restore it here:"),
                   wraplength=300, justify="left").pack(anchor="w")
         hidden_box, self.hidden_list = scrolled_listbox(box, height=5, exportselection=False, selectmode="extended")
         hidden_box.pack(fill="x", pady=(4, 4))
         row = ttk.Frame(box)
         row.pack(anchor="w")
-        ttk.Button(row, text="Restore", command=self._restore_hidden).pack(side="left")
-        ttk.Button(row, text="Restore all", command=lambda: self._restore_hidden(every=True)).pack(side="left", padx=(6, 0))
+        ttk.Button(row, text=T("tree.restore", "Restore"), command=self._restore_hidden).pack(side="left")
+        ttk.Button(row, text=T("tree.restore_all", "Restore all"), command=lambda: self._restore_hidden(every=True)).pack(side="left", padx=(6, 0))
         self.hidden_keys: list[str] = []
         self.after_idle(self._refresh_hidden)
         tab = l_pages
-        box = ttk.LabelFrame(tab, text="Pages", padding=6)
+        box = ttk.LabelFrame(tab, text=T("tree.pages", "Pages"), padding=6)
         box.pack(fill="x", pady=(10, 0))
         self.pages_label = tk.StringVar()
         ttk.Label(box, textvariable=self.pages_label, wraplength=320, justify="left").pack(anchor="w")
         row = ttk.Frame(box)
         row.pack(anchor="w", pady=(4, 0))
-        ttk.Label(row, text="A new page starts at generation").pack(side="left")
+        ttk.Label(row, text=T("tree.new_page_at", "A new page starts at generation")).pack(side="left")
         self.break_var = tk.StringVar()
         ttk.Spinbox(row, textvariable=self.break_var, from_=2, to=99, width=4).pack(side="left", padx=(4, 0))
-        ttk.Button(row, text="Add page", command=self._add_page_break).pack(side="left", padx=(6, 0))
-        ttk.Button(box, text="Join this page onto the one before", command=self._remove_page_break).pack(
+        ttk.Button(row, text=T("tree.add_page", "Add page"), command=self._add_page_break).pack(side="left", padx=(6, 0))
+        ttk.Button(box, text=T("tree.join_page", "Join this page onto the one before"), command=self._remove_page_break).pack(
             anchor="w", pady=(4, 0))
-        ttk.Label(box, text="Each page is its own tree; a child whose parents are on an earlier page starts its "
-                            "page.  Saving a picture saves every page.", wraplength=320, justify="left").pack(
+        ttk.Label(box, text=T("tree.pages_note", "Each page is its own tree; a child whose parents are on an earlier "
+                              "page starts its page.  Saving a picture saves every page."),
+                  wraplength=320, justify="left").pack(
             anchor="w", pady=(4, 0))
         tab = l_labels
-        ttk.Label(tab, text="Numbering:").pack(anchor="w", pady=(0, 1))
-        self.numbering_var = tk.StringVar(value=ft.NUMBERINGS[e.numbering])
-        numbering = ttk.Combobox(tab, textvariable=self.numbering_var, values=list(ft.NUMBERINGS.values()),
+        ttk.Label(tab, text=T("tree.numbering", "Numbering:")).pack(anchor="w", pady=(0, 1))
+        self.numbering_var = tk.StringVar(value=T(ft.NUMBERINGS[e.numbering]))
+        numbering = ttk.Combobox(tab, textvariable=self.numbering_var, values=list(ft.choice_words(ft.NUMBERINGS).values()),
                                  state="readonly")
         numbering.pack(fill="x")
         numbering.bind("<<ComboboxSelected>>", lambda _e: self._change(
-            numbering=next(k for k, v in ft.NUMBERINGS.items() if v == self.numbering_var.get())))
-        ttk.Label(tab, text="Edit a label (right-click a line on the tree to delete it):",
+            numbering=ft.choice_key(ft.NUMBERINGS, self.numbering_var.get())))
+        ttk.Label(tab, text=T("tree.edit_label", "Edit a label (right-click a line on the tree to delete it):"),
                   wraplength=320, justify="left").pack(anchor="w", pady=(10, 1))
         gens = sorted({p.generation for p in self.village.people.values()})
         self.gen_var = tk.StringVar(value=gen.roman(gens[0]) if gens else "I")
@@ -2107,50 +2220,52 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.gen_text.pack(fill="x", pady=(2, 2))
         row = ttk.Frame(tab)
         row.pack(fill="x")
-        ttk.Button(row, text="Save label", command=self._apply_generation).pack(side="left")
-        ttk.Button(row, text="Reset label", command=self._restore_generation).pack(side="left", padx=(6, 0))
+        ttk.Button(row, text=T("tree.save_label", "Save label"), command=self._apply_generation).pack(side="left")
+        ttk.Button(row, text=T("tree.reset_label", "Reset label"), command=self._restore_generation).pack(side="left", padx=(6, 0))
         self.after_idle(self._show_generation)
 
     def _background_tab(self) -> None:
-        tab = ScrollingTab(self.notebook, "Background")
+        tab = ScrollingTab(self.notebook, T("tree.tab_background", "Background"))
+        self.background_tab = tab
         e = self.edits
-        ttk.Label(tab, text="Click a background:").pack(anchor="w")
+        ttk.Label(tab, text=T("tree.click_background", "Click a background:")).pack(anchor="w")
         self.presets = ft.presets_available(self.images, self.library)
         grid = ttk.Frame(tab)
         grid.pack(anchor="w")
         self.preset_labels = self._thumb_grid(
-            grid, [(name, lambda c=colour, c2=colour2, pic=picture: ft.Scene(
+            grid, [(T(name), lambda c=colour, c2=colour2, pic=picture: ft.Scene(
                 96, 64, c, [ft.Backdrop(c, c2, ft.picture_path(pic, self.images, self.library), "cover", 0)]))
                    for name, colour, colour2, picture in self.presets], self._preset, (96, 64), 3)
         if len(self.presets) < len(ft.PRESETS):
-            ttk.Label(tab, text="Set each game's folder on the All 5 Games tab to see its pictures here.",
+            ttk.Label(tab, text=T("tree.set_game_folders", "Set each game's folder on the All 5 Games tab to see its "
+                                  "pictures here."),
                       wraplength=320, justify="left").pack(anchor="w", pady=(2, 0))
-        ttk.Label(tab, text="Color:").pack(anchor="w", pady=(10, 1))
+        ttk.Label(tab, text=T("tree.color_label", "Color:")).pack(anchor="w", pady=(10, 1))
         self.bg_field = ColourField(tab, e.background, lambda c: self._change(background=c))
         self.bg_field.pack(anchor="w")
-        ttk.Label(tab, text="Second color (fades top to bottom):").pack(anchor="w", pady=(10, 1))
+        ttk.Label(tab, text=T("tree.second_color", "Second color (fades top to bottom):")).pack(anchor="w", pady=(10, 1))
         self.bg2_field = ColourField(tab, e.background2, lambda c: self._change(background2=c, rainbow=""),
-                                     default_text="None")
+                                     default_text=T("tree.no_color", "None"))
         self.bg2_field.pack(anchor="w")
-        ttk.Label(tab, text="Your own picture:").pack(anchor="w", pady=(10, 1))
+        ttk.Label(tab, text=T("tree.your_own_picture", "Your own picture:")).pack(anchor="w", pady=(10, 1))
         self.picture_var = tk.StringVar(value=e.background_image)
         self.picture_thumb = tk.Label(tab, bd=0, textvariable=self.picture_var, compound="top", wraplength=300)
         self.picture_thumb.pack(anchor="w")
         row = ttk.Frame(tab)
         row.pack(fill="x", pady=(4, 0))
-        ttk.Button(row, text="Choose...", command=self._choose_picture).pack(side="left")
-        ttk.Button(row, text="Remove", command=lambda: self._change(background_image="")).pack(side="left", padx=(4, 0))
-        ttk.Label(tab, text="Picture fit:").pack(anchor="w", pady=(10, 1))
-        self.fit_var = tk.StringVar(value=ft.FITS[e.background_fit])
-        fit = ttk.Combobox(tab, textvariable=self.fit_var, values=ft.alphabetical(ft.FITS.values()), state="readonly")
+        ttk.Button(row, text=T("tree.choose", "Choose..."), command=self._choose_picture).pack(side="left")
+        ttk.Button(row, text=T("tree.remove", "Remove"), command=lambda: self._change(background_image="")).pack(side="left", padx=(4, 0))
+        ttk.Label(tab, text=T("tree.picture_fit", "Picture fit:")).pack(anchor="w", pady=(10, 1))
+        self.fit_var = tk.StringVar(value=T(ft.FITS[e.background_fit]))
+        fit = ttk.Combobox(tab, textvariable=self.fit_var, values=ft.alphabetical_choices(ft.FITS), state="readonly")
         fit.pack(fill="x")
         fit.bind("<<ComboboxSelected>>", lambda _e: self._change(
-            background_fit=next(k for k, v in ft.FITS.items() if v == self.fit_var.get())))
+            background_fit=ft.choice_key(ft.FITS, self.fit_var.get())))
         self.opacity_var = tk.IntVar(value=e.background_opacity)
         opacity_text = tk.StringVar()
 
         def show_opacity(*_a) -> None:
-            opacity_text.set(f"Picture opacity: {int(self.opacity_var.get())}%")
+            opacity_text.set(T("tree.picture_opacity", "Picture opacity: {percent}%", percent=int(self.opacity_var.get())))
 
         show_opacity()
         ttk.Label(tab, textvariable=opacity_text, wraplength=320, justify="left").pack(anchor="w", pady=(10, 1))
@@ -2165,38 +2280,42 @@ class TreeEditor(CanvasTools, tk.Toplevel):
 
         scale.bind("<ButtonRelease-1>", opacity_done)
         scale.bind("<KeyRelease>", opacity_done)
-        ttk.Label(tab, text="Boxes behind the words on the picture (Transparent: the picture shows through):",
+        ttk.Label(tab, text=T("tree.plate_color", "Boxes behind the words on the picture (Transparent: the picture "
+                              "shows through):"),
                   wraplength=320, justify="left").pack(anchor="w", pady=(10, 1))
         self.plate_field = ColourField(tab, e.plate_colour, lambda c: self._change(plate_colour=c))
         self.plate_field.pack(anchor="w")
         self._canvas_controls(tab)
 
     # ---- the canvas size (the owner, 2026-10-09) ---------------------------------------
-    CANVAS_AUTO, CANVAS_CUSTOM = "Automatic (fits the tree)", "Custom"
+    CANVAS_AUTO = W("tree.canvas_auto", "Automatic (fits the tree)")
+    CANVAS_CUSTOM = W("tree.canvas_custom", "Custom")
 
     def _canvas_controls(self, tab) -> None:
         """Canvas size: Automatic (the page as large as the tree), a ready-made size, or a width and
         height typed; the tree shrinks to fit a smaller canvas and is centred on a larger one."""
-        ttk.Label(tab, text="Canvas size (every page; the tree shrinks to fit or is centered):",
+        ttk.Label(tab, text=T("tree.canvas_size", "Canvas size (every page; the tree shrinks to fit or is centered):"),
                   wraplength=320, justify="left").pack(anchor="w", pady=(10, 1))
         row = ttk.Frame(tab)
         row.pack(anchor="w")
         self.canvas_mode_var = tk.StringVar()
-        mode = ttk.Combobox(row, textvariable=self.canvas_mode_var, state="readonly", width=40,
-                            values=[self.CANVAS_AUTO] + list(ft.CANVAS_SIZES) + [self.CANVAS_CUSTOM])
+        # Its choices, in order: Automatic, each ready-made size, Custom (the choice is read by its place).
+        mode = self.canvas_mode_box = ttk.Combobox(
+            row, textvariable=self.canvas_mode_var, state="readonly", width=40,
+            values=[T(self.CANVAS_AUTO)] + [T(name) for name in ft.CANVAS_SIZES] + [T(self.CANVAS_CUSTOM)])
         mode.pack(side="left")
         mode.bind("<<ComboboxSelected>>", lambda _e: self._canvas_mode())
         self._reset_button(row, "canvas_w", "canvas_h").pack(side="left", padx=(6, 0))
         row = ttk.Frame(tab)
         row.pack(anchor="w", pady=(4, 0))
         self.canvas_w_var, self.canvas_h_var = tk.StringVar(), tk.StringVar()
-        ttk.Label(row, text="Width").pack(side="left")
+        ttk.Label(row, text=T("tree.width", "Width")).pack(side="left")
         self._live(ttk.Spinbox(row, textvariable=self.canvas_w_var, from_=ft.CANVAS_MIN, to=ft.CANVAS_MAX,
                                increment=100, width=7), self._canvas_typed).pack(side="left", padx=(4, 8))
-        ttk.Label(row, text="x  Height").pack(side="left")
+        ttk.Label(row, text=T("tree.x_height", "x  Height")).pack(side="left")
         self._live(ttk.Spinbox(row, textvariable=self.canvas_h_var, from_=ft.CANVAS_MIN, to=ft.CANVAS_MAX,
                                increment=100, width=7), self._canvas_typed).pack(side="left", padx=(4, 4))
-        ttk.Label(row, text="pixels").pack(side="left")
+        ttk.Label(row, text=T("tree.pixels", "pixels")).pack(side="left")
         self._show_canvas()
 
     def _show_canvas(self) -> None:
@@ -2206,20 +2325,21 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         e = self.edits
         size = (e.canvas_w, e.canvas_h)
         if not all(size):
-            self.canvas_mode_var.set(self.CANVAS_AUTO)
+            self.canvas_mode_var.set(T(self.CANVAS_AUTO))
             self.canvas_w_var.set("")
             self.canvas_h_var.set("")
             return
-        self.canvas_mode_var.set(next((name for name, s in ft.CANVAS_SIZES.items() if s == size), self.CANVAS_CUSTOM))
+        self.canvas_mode_var.set(T(next((name for name, s in ft.CANVAS_SIZES.items() if s == size), self.CANVAS_CUSTOM)))
         self.canvas_w_var.set(str(e.canvas_w))
         self.canvas_h_var.set(str(e.canvas_h))
 
     def _canvas_mode(self) -> None:
-        choice = self.canvas_mode_var.get()
-        if choice == self.CANVAS_AUTO:
+        choice = self.canvas_mode_box.current()      # 0: Automatic, then each ready-made size, then Custom
+        sizes = list(ft.CANVAS_SIZES.values())
+        if choice == 0:
             size = (0, 0)
-        elif choice in ft.CANVAS_SIZES:
-            size = ft.CANVAS_SIZES[choice]
+        elif 0 < choice <= len(sizes):
+            size = sizes[choice - 1]
         else:                                   # Custom: what is typed, else the page as it is now
             size = self._canvas_numbers() or (int(round(self.sc.width)), int(round(self.sc.height)))
         self._set_canvas(*size)
@@ -2296,14 +2416,16 @@ class TreeEditor(CanvasTools, tk.Toplevel):
     def _refresh_pages(self) -> None:
         """The page list on the toolbar and the Layout tab."""
         spans = ft.page_spans(self.edits, self.village)
-        names = [f"{k + 1} of {len(spans)}: generation {gen.roman(lo)}" + (f" to {gen.roman(hi)}" if hi != lo else "")
+        names = [T("tree.page_name", "{page} of {pages}: generation {first}", page=k + 1, pages=len(spans),
+                   first=gen.roman(lo))
+                 + (T("tree.page_name_to", " to {last}", last=gen.roman(hi)) if hi != lo else "")
                  for k, (lo, hi) in enumerate(spans)]
         # As wide as the longest name: at 22 letters "2 of 2: generation VI to VII" was cut to
         # "... VI to VI" (the owner, 2026-10-10).
         self.page_box.configure(values=names, width=max(22, max(len(n) for n in names) + 2))
         self.page_var.set(names[self.page])
         if hasattr(self, "pages_label"):
-            self.pages_label.set("Pages: " + ";  ".join(names))
+            self.pages_label.set(T("tree.pages_list", "Pages: {pages}", pages=";  ".join(names)))
 
     def _show_page(self, page: int) -> None:
         if page == self.page or page < 0:
@@ -2325,23 +2447,26 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             g = 0
         gens = sorted({p.generation for p in self.village.people.values()})
         if not gens or not gens[0] < g <= gens[-1]:
-            self.status.set(f"A new page can start at generation {gens[0] + 1} to {gens[-1]}." if len(gens) > 1
-                            else "This tree has one generation: it fits one page.")
+            self.status.set(T("tree.page_break_range", "A new page can start at generation {first} to {last}.",
+                              first=gens[0] + 1, last=gens[-1]) if len(gens) > 1
+                            else T("tree.one_generation", "This tree has one generation: it fits one page."))
             return
         if g not in ft.shown_generations(self.edits, self.village):    # a page of nobody would be blank
-            self.status.set(f"Nobody is in generation {gen.roman(g)}: a new page starts at a generation the tree shows.")
+            self.status.set(T("tree.generation_empty", "Nobody is in generation {generation}: a new page starts at a "
+                              "generation the tree shows.", generation=gen.roman(g)))
             return
         if g in self.edits.pages:
             return
         self.edits.pages = sorted(self.edits.pages + [g])
         self._saved()
-        self.status.set(f"Generation {gen.roman(g)} now starts a new page.  Pick the page on the toolbar.")
+        self.status.set(T("tree.page_added", "Generation {generation} now starts a new page.  Pick the page on the "
+                          "toolbar.", generation=gen.roman(g)))
 
     def _remove_page_break(self) -> None:
         """This page joined back onto the one before it."""
         first = ft.page_spans(self.edits, self.village)[self.page][0]
         if self.page == 0 or first not in self.edits.pages:
-            self.status.set("Show the page to join onto the one before it (not the first page).")
+            self.status.set(T("tree.join_which", "Show the page to join onto the one before it (not the first page)."))
             return
         self.edits.pages = [g for g in self.edits.pages if g != first]
         self.page -= 1
@@ -2716,42 +2841,43 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         menu = tk.Menu(self, tearoff=0)
         here = self._where(event)
         adding = tk.Menu(menu, tearoff=0)
-        adding.add_command(label="Text box", command=lambda: self._add_here("text", here))
-        adding.add_command(label="Picture...", command=lambda: self._add_here("picture", here))
-        adding.add_command(label="Rectangle", command=lambda: self._add_here("rect", here))
-        adding.add_command(label="Oval", command=lambda: self._add_here("ellipse", here))
+        adding.add_command(label=T("tree.menu.text_box", "Text box"), command=lambda: self._add_here("text", here))
+        adding.add_command(label=T("tree.menu.picture", "Picture..."), command=lambda: self._add_here("picture", here))
+        adding.add_command(label=T("tree.menu.rectangle", "Rectangle"), command=lambda: self._add_here("rect", here))
+        adding.add_command(label=T("tree.menu.oval", "Oval"), command=lambda: self._add_here("ellipse", here))
         if self.logos:
             logos = tk.Menu(adding, tearoff=0)
             for name, ref in self.logos:
-                logos.add_command(label=name, command=lambda r=ref: self._add_here(r, here))
-            adding.add_cascade(label="Logo", menu=logos)
-        menu.add_cascade(label="Add here", menu=adding)
+                logos.add_command(label=T(name), command=lambda r=ref: self._add_here(r, here))
+            adding.add_cascade(label=T("tree.menu.logo", "Logo"), menu=logos)
+        menu.add_cascade(label=T("tree.menu.add_here", "Add here"), menu=adding)
         menu.add_separator()
         if st is not None:                      # a picture or text box: what PowerPoint's menu offers
-            for words_, command in (("Cut", self._cut), ("Copy", self._copy), ("Duplicate", self._duplicate),
-                                    ("Delete", self._delete), (None, None),
-                                    ("Bring to front", lambda: self._layer("front")),
-                                    ("Bring forward", lambda: self._layer("forward")),
-                                    ("Send backward", lambda: self._layer("backward")),
-                                    ("Send to back", lambda: self._layer("back")), (None, None),
-                                    ("Rotate left 90", lambda: self._turn(-90)),
-                                    ("Rotate right 90", lambda: self._turn(90))):
+            for words_, command in ((T("tree.menu.cut", "Cut"), self._cut), (T("tree.menu.copy", "Copy"), self._copy),
+                                    (T("tree.menu.duplicate", "Duplicate"), self._duplicate),
+                                    (T("tree.delete", "Delete"), self._delete), (None, None),
+                                    (T("tree.menu.bring_to_front", "Bring to front"), lambda: self._layer("front")),
+                                    (T("tree.menu.bring_forward", "Bring forward"), lambda: self._layer("forward")),
+                                    (T("tree.menu.send_backward", "Send backward"), lambda: self._layer("backward")),
+                                    (T("tree.menu.send_to_back", "Send to back"), lambda: self._layer("back")), (None, None),
+                                    (T("tree.menu.rotate_left", "Rotate left 90"), lambda: self._turn(-90)),
+                                    (T("tree.menu.rotate_right", "Rotate right 90"), lambda: self._turn(90))):
                 if words_ is None:
                     menu.add_separator()
                 else:
                     menu.add_command(label=words_, command=command)
             if self.edits.stickers[st.index]["kind"] == "picture":
-                menu.add_command(label="Reset proportions", command=self._original_shape)
-            menu.add_command(label="Reset to default", command=self._reset_sticker)
+                menu.add_command(label=T("tree.menu.reset_proportions", "Reset proportions"), command=self._original_shape)
+            menu.add_command(label=T("tree.reset_to_default", "Reset to default"), command=self._reset_sticker)
             menu.add_separator()
         if setter is not None:
-            menu.add_command(label=f"Change the color of {words}...",
+            menu.add_command(label=T("tree.menu.change_color_of", "Change the color of {what}...", what=words),
                              command=lambda: self._recolour(words, current, setter))
             if target[0] in ("person", "family", "role", "ink", "background", "plate"):
-                menu.add_command(label="Reset color", command=lambda: (setter(""), None))
+                menu.add_command(label=T("tree.menu.reset_color", "Reset color"), command=lambda: (setter(""), None))
             if target[0] == "person":
                 fill_words, fill_now, fill_set = self._colour_of(("person_fill",))
-                menu.add_command(label=f"Change the color of {fill_words}...",
+                menu.add_command(label=T("tree.menu.change_color_of", "Change the color of {what}...", what=fill_words),
                                  command=lambda: self._recolour(fill_words, fill_now, fill_set))
         iid = self._under(event) if st is None else None
         tags = self.canvas.gettags(iid) if iid is not None else ()
@@ -2760,47 +2886,54 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if iid in self.pieces:
             piece = self.pieces[iid]
             menu.add_separator()
-            menu.add_command(label="Delete this line", command=lambda: self._hide(f"line:{piece}"))
+            menu.add_command(label=T("tree.menu.delete_line", "Delete this line"), command=lambda: self._hide(f"line:{piece}"))
             if piece in self._line_moves_now():
-                menu.add_command(label="Reset this line", command=lambda: self._unmove_line(piece))
+                menu.add_command(label=T("tree.menu.reset_line", "Reset this line"), command=lambda: self._unmove_line(piece))
         label_part = next((tag[3:] for tag in tags if tag.startswith("lp_")), "")
         if moved and not people:
             menu.add_separator()
-            menu.add_command(label="Delete the whole label" if label_part else "Delete",
+            menu.add_command(label=T("tree.menu.delete_whole_label", "Delete the whole label") if label_part
+                             else T("tree.delete", "Delete"),
                              command=lambda: self._hide(f"word:{moved[0]}"))
         if moved and moved[0].startswith("onward:") and iid is not None:
             # A family's "continued on page N" words: these, or every family's (the owner, 2026-10-10).
             name = moved[0]
-            menu.add_command(label="Change these words...", command=lambda: self._edit_in_place(iid, f"word:{name}"))
-            menu.add_command(label="Change the words of every \"continued on page\" label...",
+            menu.add_command(label=T("tree.menu.change_these_words", "Change these words..."),
+                             command=lambda: self._edit_in_place(iid, f"word:{name}"))
+            menu.add_command(label=T("tree.menu.change_every_onward", "Change the words of every \"continued on page\" label..."),
                              command=lambda: self._edit_in_place(iid, f"every_onward:{name}"))
-            menu.add_command(label="Delete every \"continued on page\" label", command=lambda: self._hide("word:onward"))
-            menu.add_command(label="Reset these words", command=lambda: self._onward_reset(name))
-            menu.add_command(label="Reset every \"continued on page\" label", command=lambda: self._onward_reset(None))
+            menu.add_command(label=T("tree.menu.delete_every_onward", "Delete every \"continued on page\" label"),
+                             command=lambda: self._hide("word:onward"))
+            menu.add_command(label=T("tree.menu.reset_these_words", "Reset these words"), command=lambda: self._onward_reset(name))
+            menu.add_command(label=T("tree.menu.reset_every_onward", "Reset every \"continued on page\" label"),
+                             command=lambda: self._onward_reset(None))
         if label_part:                          # one line, or the number or the name, of a generation's label
             g, _, part = label_part.partition("|")
             if part.startswith("custom"):
-                menu.add_command(label="Delete this line", command=lambda: self._drop_label_line(int(g), int(part[6:])))
+                menu.add_command(label=T("tree.menu.delete_line", "Delete this line"),
+                                 command=lambda: self._drop_label_line(int(g), int(part[6:])))
             for name in ("number", "name") if part == "first" else (part,) if part in ft.LABEL_PARTS else ():
-                words_ = ft.LABEL_PARTS[name]
-                menu.add_command(label=f"Delete {words_}", command=lambda n=name: self._hide(f"label:{g}:{n}"))
-                menu.add_command(label=f"Delete {words_} from every generation",
+                words_ = T(ft.LABEL_PARTS[name])
+                menu.add_command(label=T("tree.menu.delete_part", "Delete {part}", part=words_),
+                                 command=lambda n=name: self._hide(f"label:{g}:{n}"))
+                menu.add_command(label=T("tree.menu.delete_part_everywhere", "Delete {part} from every generation",
+                                         part=words_),
                                  command=lambda n=name: self._hide(f"label:*:{n}"))
         if target is not None and target[0] == "role":      # any words: their style
             self._style_menu(menu, target[1])
         if moved or people:
             menu.add_separator()
-            menu.add_command(label="Reset position",
+            menu.add_command(label=T("tree.menu.reset_position", "Reset position"),
                              command=lambda: self._unmove(moved[0] if moved else None, people[:1]))
         if people:
-            menu.add_command(label=f"Select {self.village.people[people[0]].name}",
+            menu.add_command(label=T("tree.menu.select_name", "Select {name}", name=self.village.people[people[0]].name),
                              command=lambda: self._select([people[0]]))
-            menu.add_command(label="Reset to default", command=lambda: self._reset_people(people[:1]))
-            menu.add_command(label="Delete" if not (people[0] in self.selected and len(self.selected) > 1)
-                             else f"Delete the {len(self.selected)} selected",
+            menu.add_command(label=T("tree.reset_to_default", "Reset to default"), command=lambda: self._reset_people(people[:1]))
+            menu.add_command(label=T("tree.delete", "Delete") if not (people[0] in self.selected and len(self.selected) > 1)
+                             else T("tree.menu.delete_selected", "Delete the {count} selected", count=len(self.selected)),
                              command=lambda: self._delete_people(people[:1]))
         menu.add_separator()
-        menu.add_command(label="Reset all positions", command=lambda: self._unmove_all())
+        menu.add_command(label=T("tree.menu.reset_all_positions", "Reset all positions"), command=lambda: self._unmove_all())
         try:
             menu.tk_popup(event.x_root, event.y_root)
         finally:
@@ -2812,47 +2945,55 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         e = self.edits
         if kind == "person" and target[1] in self.selected and len(self.selected) > 1:
             pids = list(self.selected)          # batch editing: every one selected
-            return (f"the {len(pids)} selected family members", self.lay.birth_colour.get(target[1], ""),
+            return (T("tree.what.selected_members", "the {count} selected family members", count=len(pids)),
+                    self.lay.birth_colour.get(target[1], ""),
                     lambda c: self._own_colour(c, pids))
         if kind == "person":
             p = self.village.people[target[1]]
             fam = self._family(p)
-            words = f"{p.name} and their full brothers and sisters" if fam is not None else p.name
+            words = (T("tree.what.member_and_siblings", "{name} and their full brothers and sisters", name=p.name)
+                     if fam is not None else p.name)
             return words, self.lay.birth_colour.get(p.id, ""), lambda c: self._own_colour(c, [p.id])
         if kind == "family":
             fam = next((f for f in self.lay.families if ft.family_key(self.village, f) == target[1]), None)
-            names = " and ".join(self.village.people[q].name for q in (fam.father, fam.mother) if q is not None) \
-                if fam is not None else "this family"
+            parents = [self.village.people[q].name for q in (fam.father, fam.mother) if q is not None] \
+                if fam is not None else []
+            names = ((T("tree.what.two_names", "{first} and {second}", first=parents[0], second=parents[1])
+                      if len(parents) == 2 else "".join(parents))
+                     if fam is not None else T("tree.what.this_family", "this family"))
             own = e.family_lines.get(target[1], {}).get("colour")
             if own:     # lines of a colour of their own (Auto-colour family lines); Reset colour: the family's
-                return (f"the lines of {names}", own,
+                return (T("tree.what.lines_of", "the lines of {names}", names=names), own,
                         lambda c: self._line_colour(target[1], c))
-            return (f"the lines and children of {names}", fam.colour if fam is not None else "",
+            return (T("tree.what.lines_and_children_of", "the lines and children of {names}", names=names),
+                    fam.colour if fam is not None else "",
                     lambda c: self._set_chosen_colour(e.family_colours, target[1], c))
         if kind == "mark" and target[1] in e.marks:
-            return (f"the mark {target[1]}", e.marks[target[1]],
+            return (T("tree.what.the_mark", "the mark {mark}", mark=target[1]), e.marks[target[1]],
                     lambda c: self._set_chosen_colour(e.marks, target[1], c or e.marks[target[1]]))
         if kind == "role":
             role = target[1]
-            words = "the " + ft.ROLES[role][0].lower() + ft.ROLES[role][1:]
+            shown = T(ft.ROLES[role])
+            words = T("tree.what.the_role", "the {role}", role=shown[:1].lower() + shown[1:])
             return (words, e.styles.get(role, {}).get("colour", self.lay.ink),
                     lambda c: self._set_role_colour(role, c))
         if kind == "person_fill":
-            return ("the inside of every portrait", e.portrait_fill,
+            return (T("tree.what.portrait_insides", "the inside of every portrait"), e.portrait_fill,
                     lambda c: (self._change(everyone=True, portrait_fill=c or "#ffffff"), self._refresh_panels()))
         if kind == "plate":
-            return ("the boxes behind the words", e.plate_colour or self.lay.background,
+            return (T("tree.what.plates", "the boxes behind the words"), e.plate_colour or self.lay.background,
                     lambda c: self._change(plate_colour=c))
         if kind == "ink":
-            return "the generation lines and the words", self.lay.ink, lambda c: self._change(ink=c)
+            return T("tree.what.ink", "the generation lines and the words"), self.lay.ink, lambda c: self._change(ink=c)
         if kind == "background":
-            return "the background", self.lay.background, lambda c: self._change(background=c)
+            return T("tree.what.background", "the background"), self.lay.background, lambda c: self._change(background=c)
         if kind == "sticker" and e.stickers[target[1]]["kind"] == "text":
-            return "the text box's words", e.stickers[target[1]]["colour"], lambda c: self._set_obj(colour=c or ft.INK)
-        return "it", "", None
+            return (T("tree.what.text_box_words", "the text box's words"), e.stickers[target[1]]["colour"],
+                    lambda c: self._set_obj(colour=c or ft.INK))
+        return T("tree.what.it", "it"), "", None
 
     def _recolour(self, words: str, current: str, setter) -> None:
-        colour = ask_colour(self, f"The color of {words}", current)
+        colour = ask_colour(self, T("tree.color_of", "The color of {what}", what=words), current)
         if colour:
             setter(colour)
 
@@ -2870,13 +3011,15 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         style = self.edits.styles.get(role, {})
         menu.add_separator()
         self.style_vars = []                    # kept while the menu is open
-        for flag, label in (("bold", "Bold"), ("italic", "Italic"), ("underline", "Underline"),
-                            ("strike", "Strikethrough")):
+        for flag, label in (("bold", T("tree.style.bold", "Bold")), ("italic", T("tree.style.italic", "Italic")),
+                            ("underline", T("tree.style.underline", "Underline")),
+                            ("strike", T("tree.style.strike", "Strikethrough"))):
             var = tk.BooleanVar(value=style.get(flag, flag == "bold" and role in BOLD_ROLES))
             self.style_vars.append(var)
             menu.add_checkbutton(label=label, variable=var,
                                  command=lambda f=flag, v=var: self._word_style(role, f, bool(v.get())))
-        for script, label in (("super", "Superscript"), ("sub", "Subscript")):
+        for script, label in (("super", T("tree.style.superscript", "Superscript")),
+                              ("sub", T("tree.style.subscript", "Subscript"))):
             var = tk.BooleanVar(value=style.get("script") == script)
             self.style_vars.append(var)
             menu.add_checkbutton(label=label, variable=var,
@@ -2925,27 +3068,32 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         """The menu bar (the owner: "a file > save, delete tree, export as... header")."""
         bar = tk.Menu(self, tearoff=0)
         items = {
-            "File": [("Save to Save Folder", "Ctrl+S", self._save_tree),
-                     ("Open Tree File...", "", self._open_tree),
-                     ("Export as Picture...", "Ctrl+Shift+S", self._export),
-                     ("Open in Browser", "", self._open_page), None,
-                     ("Update Family Tree from the Save", "F5", self._update_from_game), None,
-                     ("Delete Tree...", "", self._delete_tree), None,
-                     ("Close", "", self._close)],
-            "Edit": [("Undo", "Ctrl+Z", self._undo), ("Redo", "Ctrl+Y", self._redo), None,
-                     ("Find a Family Member", "Ctrl+F", self._find_focus), None,
-                     ("Reorganize Portraits", "", self._reorganize_portraits),
-                     ("Reorganize Lines", "", self._reorganize_lines),
-                     ("Reorganize Generation Labels", "", self._reorganize_labels), None,
-                     ("Reset Portrait Shapes...", "", self._reset_shapes),
-                     ("Reset Portrait Places...", "", self._reset_portraits),
-                     ("Reset Lines...", "", self._reset_lines),
-                     ("Reset Everything...", "", self._reset_everything)],
-            "View": [("Zoom In", "+", lambda: self._zoom_step(1)), ("Zoom Out", "-", lambda: self._zoom_step(-1)),
-                     ("Fit", "", self._zoom_fit), ("100%", "Ctrl+0", lambda: self._zoom_to(1.0)), None,
-                     ("Hide or Show the Panel", "F4", self._toggle_panel), ("Full Screen", "F11", self._toggle_full)],
-            "Tools": [("Number Duplicate Names...", "", self._number_names)],
-            "Help": [("Controls", "F1", self._help)],
+            T("tree.menu.file", "File"): [
+                (T("tree.save_to_save_folder", "Save to Save Folder"), "Ctrl+S", self._save_tree),
+                (T("tree.menu.open_tree_file", "Open Tree File..."), "", self._open_tree),
+                (T("tree.export_picture", "Export as Picture..."), "Ctrl+Shift+S", self._export),
+                (T("tree.open_in_browser", "Open in Browser"), "", self._open_page), None,
+                (T("tree.menu.update_from_save", "Update Family Tree from the Save"), "F5", self._update_from_game), None,
+                (T("tree.menu.delete_tree", "Delete Tree..."), "", self._delete_tree), None,
+                (T("tree.close", "Close"), "", self._close)],
+            T("tree.menu.edit", "Edit"): [
+                (T("tree.menu.undo", "Undo"), "Ctrl+Z", self._undo), (T("tree.menu.redo", "Redo"), "Ctrl+Y", self._redo), None,
+                (T("tree.menu.find", "Find a Family Member"), "Ctrl+F", self._find_focus), None,
+                (T("tree.reorganize_portraits", "Reorganize Portraits"), "", self._reorganize_portraits),
+                (T("tree.reorganize_lines", "Reorganize Lines"), "", self._reorganize_lines),
+                (T("tree.reorganize_labels", "Reorganize Generation Labels"), "", self._reorganize_labels), None,
+                (T("tree.menu.reset_shapes", "Reset Portrait Shapes..."), "", self._reset_shapes),
+                (T("tree.menu.reset_places", "Reset Portrait Places..."), "", self._reset_portraits),
+                (T("tree.menu.reset_lines", "Reset Lines..."), "", self._reset_lines),
+                (T("tree.menu.reset_everything", "Reset Everything..."), "", self._reset_everything)],
+            T("tree.menu.view", "View"): [
+                (T("tree.menu.zoom_in", "Zoom In"), "+", lambda: self._zoom_step(1)),
+                (T("tree.menu.zoom_out", "Zoom Out"), "-", lambda: self._zoom_step(-1)),
+                (T("tree.fit", "Fit"), "", self._zoom_fit), ("100%", "Ctrl+0", lambda: self._zoom_to(1.0)), None,
+                (T("tree.menu.toggle_panel", "Hide or Show the Panel"), "F4", self._toggle_panel),
+                (T("tree.menu.full_screen", "Full Screen"), "F11", self._toggle_full)],
+            T("tree.menu.tools", "Tools"): [(T("tree.menu.number_names", "Number Duplicate Names..."), "", self._number_names)],
+            T("tree.menu.help", "Help"): [(T("tree.menu.controls", "Controls"), "F1", self._help)],
         }
         for name, entries in items.items():
             menu = tk.Menu(bar, tearoff=0)
@@ -2961,14 +3109,16 @@ class TreeEditor(CanvasTools, tk.Toplevel):
     def _export(self) -> None:
         """The tree as a picture, PNG or JPG, anywhere (every page of it)."""
         if not vf1_gdiplus.available():
-            messagebox.showerror("Export as Picture", "Pictures are saved with Windows' own graphics; this "
-                                                      "computer does not have them.", parent=self)
+            messagebox.showerror(T("tree.export_title", "Export as Picture"),
+                                 T("tree.no_gdiplus", "Pictures are saved with Windows' own graphics; this computer "
+                                   "does not have them."), parent=self)
             return
         folder = self._trees_folder()
         path = filedialog.asksaveasfilename(
-            parent=self, title="Export the family tree as a picture", initialdir=str(folder) if folder else None,
+            parent=self, title=T("tree.export_dialog", "Export the family tree as a picture"),
+            initialdir=str(folder) if folder else None,
             initialfile=f"{self._tree_name()}.png", defaultextension=".png",
-            filetypes=[("PNG picture", "*.png"), ("JPG picture", "*.jpg *.jpeg")])
+            filetypes=[(T("tree.png_picture", "PNG picture"), "*.png"), (T("tree.jpg_picture", "JPG picture"), "*.jpg *.jpeg")])
         if not path:
             return
         choice = self._export_options(len(ft.page_spans(self.edits, self.village)))
@@ -2982,7 +3132,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         double size or not.  A picture is always whole pages, never the part the window shows.  (pages
         (0-based), double size); None when cancelled."""
         win = tk.Toplevel(self)
-        win.title("Export as Picture")
+        win.title(T("tree.export_title", "Export as Picture"))
         win.transient(self)
         frame = scrollable_frame(win, padding=10)
         pick = tk.StringVar(value="all")
@@ -2990,16 +3140,19 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         span = tk.StringVar(value=f"1-{count}")
         big = tk.BooleanVar(value=False)
         result: list = []
-        ttk.Label(frame, text="Whole pages:").pack(anchor="w")
+        ttk.Label(frame, text=T("tree.whole_pages", "Whole pages:")).pack(anchor="w")
         box = ttk.Frame(frame, padding=(22, 0, 0, 0))
         box.pack(anchor="w")
-        ttk.Radiobutton(box, text=f"All {count} page(s)", variable=pick, value="all").grid(row=0, column=0, sticky="w")
-        ttk.Radiobutton(box, text="One page:", variable=pick, value="one").grid(row=1, column=0, sticky="w")
+        ttk.Radiobutton(box, text=T("tree.all_pages", "All {count} page(s)", count=count), variable=pick,
+                        value="all").grid(row=0, column=0, sticky="w")
+        ttk.Radiobutton(box, text=T("tree.one_page_choice", "One page:"), variable=pick, value="one").grid(row=1, column=0, sticky="w")
         ttk.Entry(box, textvariable=number, width=6).grid(row=1, column=1, sticky="w", padx=4)
-        ttk.Radiobutton(box, text="Pages (for example 2-5):", variable=pick, value="range").grid(row=2, column=0, sticky="w")
+        ttk.Radiobutton(box, text=T("tree.page_range", "Pages (for example 2-5):"), variable=pick,
+                        value="range").grid(row=2, column=0, sticky="w")
         ttk.Entry(box, textvariable=span, width=10).grid(row=2, column=1, sticky="w", padx=4)
-        ttk.Checkbutton(frame, text="Double size (sharper when you zoom in)", variable=big).pack(anchor="w", pady=(8, 0))
-        ttk.Label(frame, text="Pages after the first are saved beside it as \"<name> - Page N\".",
+        ttk.Checkbutton(frame, text=T("tree.double_size", "Double size (sharper when you zoom in)"), variable=big).pack(
+            anchor="w", pady=(8, 0))
+        ttk.Label(frame, text=T("tree.later_pages_note", "Pages after the first are saved beside it as \"<name> - Page N\"."),
                   foreground="#555555").pack(anchor="w", pady=(2, 8))
         message = ttk.Label(frame, text="", foreground="#aa0000")
         message.pack(anchor="w")
@@ -3016,8 +3169,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
 
         buttons = ttk.Frame(frame)
         buttons.pack(anchor="e")
-        ttk.Button(buttons, text="Save...", command=ok).pack(side="left")
-        ttk.Button(buttons, text="Cancel", command=win.destroy).pack(side="left", padx=(6, 0))
+        ttk.Button(buttons, text=T("tree.save_dots", "Save..."), command=ok).pack(side="left")
+        ttk.Button(buttons, text=T("tree.cancel", "Cancel"), command=win.destroy).pack(side="left", padx=(6, 0))
         win.bind("<Escape>", lambda _e: win.destroy())
         win.grab_set()
         win.wait_window()
@@ -3027,9 +3180,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         """This tree deleted -- its tree file and its edits -- and drawn as the patcher first draws it
         (the pictures already exported stay; Ctrl+Z brings the edits back while the editor is open, and
         Ctrl+S saves them again)."""
-        if not self._sure("Delete this family tree's look -- every mark, color, move, picture, text box and page -- "
-                          "and start again from the save?  (Exported pictures, and the family members the tree "
-                          "remembers, are kept.)"):
+        if not self._sure(T("tree.delete_tree_sure", "Delete this family tree's look -- every mark, color, move, "
+                            "picture, text box and page -- and start again from the save?  (Exported pictures, and "
+                            "the family members the tree remembers, are kept.)")):
             return
         tree = self._tree_file()
         try:
@@ -3037,14 +3190,16 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             if data.pop("edits", None) is not None:
                 vf1_tree_memory.write_tree_file(tree, data)
         except (OSError, ValueError) as exc:
-            messagebox.showerror("Family Tree Maker", f"The tree file could not be changed: {exc}", parent=self)
+            messagebox.showerror(T(TITLE), T("tree.tree_file_unchanged", "The tree file could not be changed: {error}",
+                                             error=exc), parent=self)
             return
         for path in (ft.Edits.path(self.folder, self.game, self.slot),):
             try:
                 if path is not None:
                     path.unlink(missing_ok=True)
             except OSError as exc:
-                messagebox.showerror("Family Tree Maker", f"{path.name} could not be deleted: {exc}", parent=self)
+                messagebox.showerror(T(TITLE), T("tree.not_deleted", "{file} could not be deleted: {error}",
+                                                 file=path.name, error=exc), parent=self)
                 return
         # As a tree with no edits file opens: in the look last used (it was the factory look, which
         # closing then made the look remembered for every new tree).
@@ -3055,7 +3210,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.page = 0
         self._saved()
         self._refresh_panels()
-        self.status.set("The tree is deleted and drawn fresh from the save.  Ctrl+Z brings it back.")
+        self.status.set(T("tree.tree_deleted", "The tree is deleted and drawn fresh from the save.  Ctrl+Z brings it back."))
 
     def _follow_looks(self) -> None:
         """After Change Appearance (the owner: "ask the player if they wish to update the family member's
@@ -3108,12 +3263,13 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         """Each family member whose look Change Appearance changed: show the new look on the tree, or keep
         the old one.  The answer is kept with the tree, so it is asked once."""
         window = tk.Toplevel(self)
-        window.title("Appearance changed")
+        window.title(T("tree.appearance_changed", "Appearance changed"))
         window.transient(self)
         frame = ttk.Frame(window, padding=12)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text="These family members' looks were changed with Change Appearance.  Update their "
-                              "portraits on the tree to the new look?", wraplength=460).pack(anchor="w", pady=(0, 8))
+        ttk.Label(frame, text=T("tree.looks_changed", "These family members' looks were changed with Change "
+                                "Appearance.  Update their portraits on the tree to the new look?"),
+                  wraplength=460).pack(anchor="w", pady=(0, 8))
         # A whole village at once scrolls (Codex, #558).
         box = ttk.Frame(frame)
         box.pack(fill="both", expand=True)
@@ -3149,10 +3305,11 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             window.destroy()
             self._saved()
 
-        for label, value in (("All new looks", "new"), ("All old looks", "old")):
+        for label, value in ((T("tree.all_new_looks", "All new looks"), "new"),
+                             (T("tree.all_old_looks", "All old looks"), "old")):
             ttk.Button(both, text=label, command=lambda value=value: [var.set(value) for var, _old in choices.values()]
                        ).pack(side="left", padx=(0, 8))
-        ttk.Button(frame, text="OK", command=done).pack(anchor="e", pady=(10, 0))
+        ttk.Button(frame, text=T("tree.ok", "OK"), command=done).pack(anchor="e", pady=(10, 0))
         window.protocol("WM_DELETE_WINDOW", done)
         window.grab_set()
 
@@ -3169,8 +3326,10 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.redraw()
         self._refresh_selected()
         self._refresh_hidden()
-        self.status.set(f"{len(self.village.known())} family members shown"
-                        + ("; family members of a family started over are hidden." if self.hide_gone.get() else "."))
+        shown = len(self.village.known())
+        self.status.set(T("tree.shown_hiding", "{count} family members shown; family members of a family started "
+                          "over are hidden.", count=shown) if self.hide_gone.get()
+                        else T("tree.shown_members", "{count} family members shown.", count=shown))
 
     def _update_from_game(self, _event=None, ask: bool = True) -> None:
         """The save and the patcher's logs read again (the game played on since the tree opened);
@@ -3178,16 +3337,16 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         (the owner, 2026-10-09: "before actually updating when the update button is clicked, please
         have a confirm prompt")."""
         if ask and not messagebox.askyesno(
-                "Family Tree Maker",
-                "Update the family tree from the save now?\n\nThe family members, their ages and "
-                "everything the game has changed since are read again; your own edits are kept.",
+                T(TITLE),
+                T("tree.update_sure", "Update the family tree from the save now?\n\nThe family members, their ages "
+                  "and everything the game has changed since are read again; your own edits are kept."),
                 parent=self):
             return
         try:
             village = gen.load_village(self.folder, self.game, self.slot, rename_answers=self.edits.renames,
                                        remember=True)
         except gen.GenealogyError as exc:
-            messagebox.showerror("Family Tree Maker", str(exc), parent=self)
+            messagebox.showerror(T(TITLE), str(exc), parent=self)
             return
         village = ask_renames(self, self.folder, self.game, self.slot, village, self.edits)
         before = len(self.village.known())
@@ -3202,8 +3361,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.redraw()
         self._refresh_selected()
         self._refresh_hidden()
-        self.status.set(f"Updated from the save: {len(village.known())} family members known "
-                        f"({len(village.known()) - before:+d}).")
+        self.status.set(T("tree.updated", "Updated from the save: {count} family members known ({change}).",
+                          count=len(village.known()), change=f"{len(village.known()) - before:+d}"))
         if ask and getattr(self.full_village, "identity_questions", None):
             ask_identities(self, self.full_village.identity_questions)    # the same villager, or two?
 
@@ -3221,7 +3380,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if kind == "every_onward":              # every family's "continued on page N" words at once
             return self._onward_words_of(name, every=True)
         if kind == "word":
-            own = ft.footer(lay) if name == "footer" else ft.WORDS[name]
+            own = ft.footer(lay) if name == "footer" else T(ft.WORDS[name])
 
             def set_words(new: str) -> None:
                 if new and new != own:
@@ -3265,10 +3424,10 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         e, fam = self.edits, self._onward_family(name)
         page = str(fam.onward_page) if fam is not None else ""
         if every:
-            own_template = ft.WORDS["onward"]
+            own_template = T(ft.WORDS["onward"])
             now_template = e.words.get("onward") or own_template
         else:
-            own_template = e.words.get("onward") or ft.WORDS["onward"]
+            own_template = e.words.get("onward") or T(ft.WORDS["onward"])
             now_template = e.words.get(name) or own_template
 
         def set_words(new: str) -> None:
@@ -3336,8 +3495,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if not many:
             box.bind("<Return>", lambda _e: finish(True))
         box.focus_set()
-        self.status.set("Type the new words, then Enter" + (" (Ctrl+Enter: there may be several lines)" if many else "")
-                        + " -- or Esc to leave them.")
+        self.status.set(T("tree.retype_many", "Type the new words, then Enter (Ctrl+Enter: there may be several "
+                          "lines) -- or Esc to leave them.") if many
+                        else T("tree.retype", "Type the new words, then Enter -- or Esc to leave them."))
 
     def _reorganize_portraits(self) -> None:
         """Every portrait dragged out of place put back neatly into the rows: each in the generation
@@ -3351,7 +3511,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                 self._set_entry(v.people[q], dx=None, dy=None)
             self._clear_line_moves()
             self._saved()
-            self.status.set("Every portrait is back in its family's cluster.  Ctrl+Z undoes it.")
+            self.status.set(T("tree.back_in_cluster", "Every portrait is back in its family's cluster.  Ctrl+Z undoes it."))
             return
         # Row by row of each generation, left to right in each (ft.tidy_rows): a wrapped generation's rows
         # are not interleaved (self-review, #578).
@@ -3375,8 +3535,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.edits.orders.update(orders)
         self._clear_line_moves()
         self._saved()
-        self.status.set("Every portrait is back in a neat row, in the order and generation you left it.  "
-                        "Ctrl+Z undoes it.")
+        self.status.set(T("tree.back_in_rows", "Every portrait is back in a neat row, in the order and generation you "
+                          "left it.  Ctrl+Z undoes it."))
 
     def _reorganize_lines(self) -> None:
         """Every line drawn afresh as a family tree has them (the owner: "they should reorganize all
@@ -3402,23 +3562,26 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                     moved += 1
         self._clear_line_moves()
         self._saved()
-        self.status.set("Every line is drawn afresh" + (f"; {moved} portrait(s) moved down to make room for them"
-                                                       if moved else ", with no portrait moved") + ".  Ctrl+Z undoes it.")
+        self.status.set(T("tree.lines_afresh_moved", "Every line is drawn afresh; {count} portrait(s) moved down to "
+                          "make room for them.  Ctrl+Z undoes it.", count=moved) if moved
+                        else T("tree.lines_afresh", "Every line is drawn afresh, with no portrait moved.  Ctrl+Z undoes it."))
 
     def _reorganize_labels(self) -> None:
         """Each generation's label back beside its generation's portraits."""
         for name in [n for n in self._moved_now() if n.startswith("label")]:
             self._move_to(name, None)
         self._saved()
-        self.status.set("Each generation's label is beside its portraits.  Ctrl+Z undoes it.")
+        self.status.set(T("tree.labels_back", "Each generation's label is beside its portraits.  Ctrl+Z undoes it."))
 
     def _sure(self, question: str) -> bool:
-        return messagebox.askyesno("Family Tree Maker", question + "  (Undo brings it back.)", parent=self)
+        return messagebox.askyesno(T(TITLE), T("tree.sure", "{question}  (Undo brings it back.)", question=question),
+                                   parent=self)
 
     def _reset_shapes(self) -> None:
         """Every portrait's shape and border as the patcher draws them, not resized (on their own or by
         their group), turned or flipped -- as the question says (the groups' sizes and the flips stayed)."""
-        if not self._sure("Put every portrait's shape and border back, and undo every resize and turn?"):
+        if not self._sure(T("tree.reset_shapes_sure", "Put every portrait's shape and border back, and undo every "
+                            "resize and turn?")):
             return
         self.edits.shapes, self.edits.borders = dict(ft.DEFAULT_SHAPES), dict(ft.DEFAULT_BORDERS)
         self.edits.sizes.clear()
@@ -3426,38 +3589,40 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             self._set_entry(p, shape=None, border=None, w=None, h=None, angle=None, flip_h=None, flip_v=None)
         self._saved()
         self._refresh_panels()
-        self.status.set("Every portrait has its own shape and border again.  Ctrl+Z undoes it.")
+        self.status.set(T("tree.shapes_reset", "Every portrait has its own shape and border again.  Ctrl+Z undoes it."))
 
     def _reset_lines(self) -> None:
         """Every line where the tree draws it."""
-        if not self._sure("Put every line back where the tree draws it?"):
+        if not self._sure(T("tree.reset_lines_sure", "Put every line back where the tree draws it?")):
             return
         self._clear_line_moves()
         self._saved()
-        self.status.set("Every line is back where the tree draws it.  Ctrl+Z undoes it.")
+        self.status.set(T("tree.lines_reset", "Every line is back where the tree draws it.  Ctrl+Z undoes it."))
 
     def _reset_portraits(self) -> None:
         """Every family member back in their own place, generation and order (their text, marks and
         colours stay)."""
-        if not self._sure("Put every family member back in their own place, generation and order?"):
+        if not self._sure(T("tree.reset_places_sure", "Put every family member back in their own place, generation and "
+                            "order?")):
             return
         for p in self.village.people.values():
             self._set_entry(p, dx=None, dy=None, generation=None)
         self.edits.orders.clear()
         self._saved()
-        self.status.set("Every family member is back in their own place, generation and order.  Ctrl+Z undoes it.")
+        self.status.set(T("tree.places_reset", "Every family member is back in their own place, generation and order.  "
+                          "Ctrl+Z undoes it."))
 
     def _reset_everything(self) -> None:
         """The tree as the patcher first draws it: every edit, mark, colour, font, background,
         picture, text box and move gone."""
-        if not self._sure("Reset the whole tree to its default settings?  Every mark, color, font, background, "
-                          "picture, text box and move goes."):
+        if not self._sure(T("tree.reset_everything_sure", "Reset the whole tree to its default settings?  Every mark, "
+                            "color, font, background, picture, text box and move goes.")):
             return
         self.edits = ft.Edits()
         self.obj = None
         self._saved()
         self._refresh_panels()
-        self.status.set("The tree is back to its default settings.  Ctrl+Z undoes it.")
+        self.status.set(T("tree.everything_reset", "The tree is back to its default settings.  Ctrl+Z undoes it."))
 
     def _unmove_all(self) -> None:
         for name in list(self._moved_now()):
@@ -3615,10 +3780,11 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         else:
             boxes = {q: self.sc.boxes[q] for q in self.selected if q in self.sc.boxes}
         if not boxes or (len(boxes) < 2 and how not in ("page_x", "page_y")):
-            self.status.set("Select two or more family members to line them up (one to center it on the tree).")
+            self.status.set(T("tree.align_needs_two", "Select two or more family members to line them up (one to "
+                              "center it on the tree)."))
             return
         if how.startswith("spread") and len(boxes) < 3:
-            self.status.set("Select three or more family members to space them evenly.")
+            self.status.set(T("tree.spread_needs_three", "Select three or more family members to space them evenly."))
             return
         lefts = {k: b[0] for k, b in boxes.items()}
         tops = {k: b[1] for k, b in boxes.items()}
@@ -3923,21 +4089,23 @@ class TreeEditor(CanvasTools, tk.Toplevel):
     def _refresh_selected(self) -> None:
         people = [self.village.people[q] for q in self.selected]
         if not people:
-            self.sel_label.set("Click a family member on the tree to edit them.  Ctrl+click or Shift+click to pick several.")
+            self.sel_label.set(T("tree.click_to_edit", "Click a family member on the tree to edit them.  Ctrl+click or "
+                                 "Shift+click to pick several."))
         elif len(people) == 1:
             self.sel_label.set(gen.describe_person(self.village, people[0]))
         else:
             names = ", ".join(p.name for p in people[:8]) + ("..." if len(people) > 8 else "")
-            self.sel_label.set(f"{len(people)} selected: {names}")
+            self.sel_label.set(T("tree.n_selected", "{count} selected: {names}", count=len(people), names=names))
         self.lines_text.configure(state="normal")
         self.lines_text.delete("1.0", "end")
         if len(people) == 1 and hasattr(self, "lay"):
             self._box_load(ft.node_text(self.lay, people[0]), ft.node_runs(self.lay, people[0]))
         else:
             self.lines_text.configure(state="disabled")
-        marks = ["(none)"] + list(self.edits.marks)
+        no_mark = T("tree.no_mark", "(none)")         # the first choice: no mark (read by its place, _apply_mark)
+        marks = [no_mark] + list(self.edits.marks)
         self.mark_box.configure(values=marks)
-        current = {(ft.entry_marks(self._entry(p)) or ["(none)"])[0] for p in people}
+        current = {(ft.entry_marks(self._entry(p)) or [no_mark])[0] for p in people}
         self.mark_var.set(current.pop() if len(current) == 1 else "")
         self._refresh_mark_checks(people)
         gens = {p.generation for p in people}
@@ -3949,14 +4117,14 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             if hasattr(self, "lay"):
                 now = {ft.base_kind(getattr(self.lay, attr)(p)) if attr == "shape" else getattr(self.lay, attr)(p)
                        for p in people}
-                self.own_vars[attr].set(choices[now.pop()] if len(now) == 1 else "")
+                self.own_vars[attr].set(T(choices[now.pop()]) if len(now) == 1 else "")
         sizes = [ft.frame_size(self.edits, self.village, p, unscaled=True) for p in people]
         styles = [self.edits.family_lines.get(self._family(p) or "", {}) for p in people]
         for var, values in ((self.own_w, {w for w, _h in sizes}), (self.own_h, {h for _w, h in sizes}),
                             (self.own_line_w, {s.get("width", self.edits.line_width) for s in styles})):
             var.set(f"{values.pop():g}" if len(values) == 1 else "")      # blank where they differ
         dashes = {s.get("dash", self.edits.line_dash) for s in styles}
-        self.own_line_dash.set(ft.LINE_TYPES[dashes.pop()] if len(dashes) == 1 else "")
+        self.own_line_dash.set(T(ft.LINE_TYPES[dashes.pop()]) if len(dashes) == 1 else "")
         texts = {self._entry(p).get("text_scale", 100.0) for p in people}
         self.own_text.set(f"{texts.pop():g}" if len(texts) == 1 else "")
         pictures = {self._entry(p).get("picture_scale", 100.0)
@@ -4040,7 +4208,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             if any(values[name] != getattr(self.edits, name) for name in fields):
                 self._change(everyone=True, **values)
                 self._refresh_panels()
-        return ttk.Button(parent, text="Reset", width=6, command=reset)
+        return ttk.Button(parent, text=T("tree.reset", "Reset"), width=6, command=reset)
 
     # ---- settings by group ("Settings for:") -----------------------------------
     def _scope_picker(self, parent) -> ttk.Frame:
@@ -4050,22 +4218,24 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         frame = ttk.Frame(parent)
         row = ttk.Frame(frame)
         row.pack(anchor="w", fill="x")
-        ttk.Label(row, text="Settings for:").pack(side="left")
-        combo = ttk.Combobox(row, textvariable=self.scope_var, values=[EVERYONE] + list(ft.GROUPS.values()),
+        ttk.Label(row, text=T("tree.settings_for", "Settings for:")).pack(side="left")
+        combo = ttk.Combobox(row, textvariable=self.scope_var,
+                             values=[T(EVERYONE)] + list(ft.choice_words(ft.GROUPS).values()),
                              state="readonly", width=17)
         combo.pack(side="left", padx=(6, 0))
         combo.bind("<<ComboboxSelected>>", lambda _e: self._refresh_panels())
-        ttk.Button(row, text="Same as everyone", command=lambda: self._clear_group(self._scope())).pack(
+        ttk.Button(row, text=T("tree.same_as_everyone", "Same as everyone"), command=lambda: self._clear_group(self._scope())).pack(
             side="left", padx=(6, 0))
-        ttk.Button(row, text="Make every group the same", command=self._all_groups_same).pack(side="left", padx=(4, 0))
+        ttk.Button(row, text=T("tree.every_group_same", "Make every group the same"), command=self._all_groups_same).pack(
+            side="left", padx=(4, 0))
         flow_row(row)           # wraps in a narrow panel (the owner's screenshot: "Make every..." cut off)
         ttk.Label(frame, textvariable=self.scope_note, foreground="#8a4b00").pack(anchor="w")
         return frame
 
     def _scope(self) -> str | None:
         """The group picked in "Settings for:" (ft.GROUPS), or None for everyone."""
-        label = self.scope_var.get() if hasattr(self, "scope_var") else EVERYONE
-        return next((g for g, name in ft.GROUPS.items() if name == label), None)
+        label = self.scope_var.get() if hasattr(self, "scope_var") else T(EVERYONE)
+        return ft.choice_key(ft.GROUPS, label, None)
 
     def _view(self) -> ft.Edits:
         """The settings as the picked group's portraits have them (everyone's when none is picked)."""
@@ -4076,13 +4246,15 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if not hasattr(self, "scope_note"):
             return
         if group is None:
-            own = [ft.GROUPS[g] for g in ft.GROUPS if self.edits.group_opts.get(g)]
-            self.scope_note.set(f"{' and '.join(own)} have settings of their own." if own else "")
+            own = [T(ft.GROUPS[g]) for g in ft.GROUPS if self.edits.group_opts.get(g)]
+            self.scope_note.set(T("tree.groups_own", "{groups} have settings of their own.", groups=and_names(own))
+                                if own else "")
         else:
             differ = [n for n, v in self.edits.group_opts.get(group, {}).items()
                       if n != "centre_heads" and v != getattr(self.edits, n)]
-            self.scope_note.set(f"{ft.GROUPS[group]}: {len(differ)} setting{'' if len(differ) == 1 else 's'} "
-                                "differ from everyone's." if differ else f"{ft.GROUPS[group]}: the same as everyone.")
+            self.scope_note.set(T("tree.group_differs", "{group}: {count} {count: =1=setting | other=settings} differ "
+                                  "from everyone's.", group=T(ft.GROUPS[group]), count=len(differ)) if differ
+                                else T("tree.group_same", "{group}: the same as everyone.", group=T(ft.GROUPS[group])))
 
     def _clear_group(self, group: str | None, fields=None) -> None:
         """A group's own settings (all, or `fields`) cleared: everyone's again.  One step to undo."""
@@ -4144,8 +4316,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         e.equal_sizes = dict(e.equal_sizes, **{group or "all": sizes})
         self._saved()
         self._refresh_panels()
-        self.status.set(f"{'Everyone' if group is None else ft.GROUPS[group]}: every face and every name the same "
-                        "size.  Changing a face or text size again ends it.  Ctrl+Z undoes it.")
+        self.status.set(T("tree.equalized", "{who}: every face and every name the same size.  Changing a face or text "
+                          "size again ends it.  Ctrl+Z undoes it.",
+                          who=T(EVERYONE) if group is None else T(ft.GROUPS[group])))
 
     def _end_own_equal(self) -> None:
         """The selected family members' own face or text size changed: their groups no longer kept the same."""
@@ -4196,7 +4369,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
 
     def _show_packing(self) -> None:
         """How tightly packed: shown under the Layout list while a Packed layout is chosen."""
-        self.packing_var.set(f"How tightly packed: {self.edits.packing}  (0 tidy, 100 tightest)")
+        self.packing_var.set(T("tree.packing", "How tightly packed: {packing}  (0 tidy, 100 tightest)",
+                               packing=self.edits.packing))
         if hasattr(self, "lines_behind_var"):   # the tree's own choice follows the layout and the packing
             self.lines_behind_var.set(ft.behind(self.edits))
         if self.edits.positioning in ("packed_families", "packed_generations"):
@@ -4211,7 +4385,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if value == self.edits.packing:
             return
         self.edits.packing = value
-        self.packing_var.set(f"How tightly packed: {value}  (0 tidy, 100 tightest)")
+        self.packing_var.set(T("tree.packing", "How tightly packed: {packing}  (0 tidy, 100 tightest)", packing=value))
         if getattr(self, "_packing_job", None):
             self.after_cancel(self._packing_job)
         self._packing_job = self.after(40, self._packing_draw)
@@ -4309,14 +4483,27 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             self._change(special_count=int(n))
 
     # Short enough that all eight show whole in the side panel (the owner, 2026-10-09: the names were cut off).
-    TAB_ORDER = ("Selected", "Family Member Info", "Shapes", "Faces & Text", "Fonts", "Layout", "Marks", "Background", "Pictures")
+    # The tabs by what holds them: Selected, Family Member Info, Shapes, Faces & Text, Fonts, Layout, Marks,
+    # Background, Pictures.
+    TAB_ORDER = ("selected_tab", "info_tab", "shapes_tab", "text_tab", "fonts_tab", "layout_tab", "marks_tab",
+                 "background_tab", "stickers_tab")
+
+    def _tab_page(self, attr: str) -> str | None:
+        """The notebook page (its widget's name) of one of the tabs, None when this window has no such tab: a
+        ScrollingTab's page is the frame round its canvas, the Family Member Info tab's its frame."""
+        tab = getattr(self, attr, None)
+        if tab is None:
+            return None
+        page = tab.frame if attr == "info_tab" else tab.master.master
+        return str(page)
 
     def _order_tabs(self) -> None:
         """The tabs from the family members outwards: the selected ones, every portrait, the words, the tree, then
         the extras (the tools add Fonts and Pictures last)."""
-        tabs = {self.notebook.tab(t, "text"): t for t in self.notebook.tabs()}
-        for place, name in enumerate(n for n in self.TAB_ORDER if n in tabs):
-            self.notebook.insert(place, tabs[name])
+        tabs = set(self.notebook.tabs())
+        pages = [self._tab_page(attr) for attr in self.TAB_ORDER]
+        for place, page in enumerate(p for p in pages if p in tabs):
+            self.notebook.insert(place, page)
         self.notebook.select(0)
 
     LIST_WIDTH_MAX = 30                     # characters: a drop-down box no wider than this in the panel
@@ -4361,7 +4548,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
 
     def _scheme(self, part: str) -> None:
         """One part of the tree (ft.SCHEME_PARTS) as set, a rainbow, or alternating colours."""
-        mode = next(k for k, v in ft.COLOUR_SCHEMES.items() if v == self.scheme_vars[part].get())
+        mode = ft.choice_key(ft.COLOUR_SCHEMES, self.scheme_vars[part].get())
         schemes = {k: v for k, v in self.edits.schemes.items() if k != part}
         if mode != "own":
             schemes[part] = mode
@@ -4409,8 +4596,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                 changed += 1
         if changed:
             self._saved()
-        self.status.set(f"{ft.GROUPS[group]}: every portrait is now {ft.PORTRAIT_SHAPES[self.edits.shapes[group]]}, "
-                            f"{ft.BORDERS[self.edits.borders[group]].lower()} ({changed} had their own).")
+        self.status.set(T("tree.group_all", "{group}: every portrait is now {shape}, {border} ({count} had their own).",
+                          group=T(ft.GROUPS[group]), shape=T(ft.PORTRAIT_SHAPES[self.edits.shapes[group]]),
+                          border=T(ft.BORDERS[self.edits.borders[group]]).lower(), count=changed))
 
     def _live(self, spin: ttk.Spinbox, apply) -> ttk.Spinbox:
         """A size box that changes the tree as it is used (the owner: "should have a live preview"):
@@ -4564,10 +4752,10 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         every other line (`reset`)."""
         keys = {self._family(self.village.people[q]) for q in self.selected} - {None}
         if not keys:
-            self.status.set("Select family members with parents: their family's lines change.")
+            self.status.set(T("tree.select_with_parents", "Select family members with parents: their family's lines change."))
             return
         value = (self._number(self.own_line_w.get(), *ft.LINE_WIDTHS) if part == "width" else
-                 next((k for k, v in ft.LINE_TYPES.items() if v == self.own_line_dash.get()), None))
+                 ft.choice_key(ft.LINE_TYPES, self.own_line_dash.get(), None))
         if not reset and value is None:
             return
         before = json.dumps(self.edits.family_lines, sort_keys=True)
@@ -4603,7 +4791,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         before = json.dumps([self.edits.family_lines, self.edits.line_mode, self.edits.to_data()], sort_keys=True)
         for name, value in settings.items():
             setattr(self.edits, name, value)
-        self.status.set("Choosing the family lines' colors...")
+        self.status.set(T("tree.choosing_line_colors", "Choosing the family lines' colors..."))
         self.configure(cursor="watch")
         self.update_idletasks()
         try:
@@ -4614,24 +4802,26 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         finally:
             self.configure(cursor="")
         if not result.colours:
-            self.status.set("There are no family lines to color.")
+            self.status.set(T("tree.no_lines_to_color", "There are no family lines to color."))
             return
         self.edits.line_mode = mode
         vf1_line_colours.apply(self.edits, result.colours)
         if json.dumps([self.edits.family_lines, self.edits.line_mode, self.edits.to_data()], sort_keys=True) != before:
             self._saved()
-        words = f"{len(result.colours)} families' lines colored" + (", each its own color." if mode == "auto" else ".")
+        words = (T("tree.lines_colored_own", "{count} families' lines colored, each its own color.",
+                   count=len(result.colours)) if mode == "auto"
+                 else T("tree.lines_colored", "{count} families' lines colored.", count=len(result.colours)))
         if result.cased and self.edits.outline_lines:
-            words += (f"  {len(result.cased)} would blend into the background in places, so they have a thin "
-                      "outline.")
+            words += "  " + T("tree.lines_outlined", "{count} would blend into the background in places, so they have "
+                              "a thin outline.", count=len(result.cased))
         elif result.cased:
-            words += (f"  {len(result.cased)} blend into the background in places: tick \"Outline lines that "
-                      "blend into the background\" to outline them.")
-        self.status.set(words + "  Ctrl+Z undoes it.")
+            words += "  " + T("tree.lines_blend", "{count} blend into the background in places: tick \"Outline lines "
+                              "that blend into the background\" to outline them.", count=len(result.cased))
+        self.status.set(words + "  " + T("tree.ctrl_z_undoes", "Ctrl+Z undoes it."))
 
     def _line_mode_picked(self) -> None:
         """"Line colours:" changed: Default puts the families' colours back; the others colour the lines."""
-        mode = next(k for k, v in ft.LINE_MODES.items() if v == self.line_mode_var.get())
+        mode = ft.choice_key(ft.LINE_MODES, self.line_mode_var.get())
         if mode == "default":
             self._reset_line_colours()
         else:
@@ -4649,13 +4839,14 @@ class TreeEditor(CanvasTools, tk.Toplevel):
 
     def _gradient_end(self, which: str) -> None:
         name = "gradient_" + which
-        colour = ask_colour(self, "Gradient " + ("start" if which == "start" else "end") + " color",
+        colour = ask_colour(self, T("tree.gradient_start_color", "Gradient start color") if which == "start"
+                            else T("tree.gradient_end_color", "Gradient end color"),
                             getattr(self.edits, name))
         if colour and colour != getattr(self.edits, name):
             self._line_option(**{name: colour})
 
     def _range_add(self) -> None:
-        colour = ask_colour(self, "Add a base color", "")
+        colour = ask_colour(self, T("tree.add_base_color", "Add a base color"), "")
         if colour and colour not in self.edits.range_colours and len(self.edits.range_colours) < ft.RANGE_MAX:
             self._line_option(range_colours=self.edits.range_colours + [colour])
 
@@ -4697,11 +4888,11 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if vf1_line_colours.reset(self.edits):
             self._saved()
             self._refresh_panels()
-            self.line_mode_var.set(ft.LINE_MODES["default"])
+            self.line_mode_var.set(T(ft.LINE_MODES["default"]))
             self._show_line_options()
-            self.status.set("The family lines are in their families' colors again.")
+            self.status.set(T("tree.lines_family_colors", "The family lines are in their families' colors again."))
         else:
-            self.status.set("The family lines are already in their families' colors.")
+            self.status.set(T("tree.lines_already_family", "The family lines are already in their families' colors."))
 
     def _set_opacity(self, part: str, percent: int) -> None:
         if self.edits.opacity.get(part, ft.OPACITY[part][1]) != percent:
@@ -4729,19 +4920,19 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                 changed += 1
         if changed:
             self._saved()
-        self.status.set(f"{changed} family member(s) renumbered." if changed else
-                        "Every number in your own text already matches the tree.")
+        self.status.set(T("tree.renumbered", "{count} family member(s) renumbered.", count=changed) if changed else
+                        T("tree.numbers_match", "Every number in your own text already matches the tree."))
 
     def _number_names(self) -> None:
         """Number Duplicate Names on the tree ("Happi I", "Happi II"): only the tree's names -- the save is
         never changed."""
         if not gen.duplicate_names(self.village, self.edits.number_order):
-            self.status.set("No two family members share a name.")
+            self.status.set(T("tree.no_shared_names", "No two family members share a name."))
             return
         if not self.edits.number_names:
             self._change(number_names=True)
-        self.status.set(f"Duplicate names are numbered on the tree, "
-                        f"{gen.NUMBER_ORDERS[self.edits.number_order].lower()}.  The save is not changed.")
+        self.status.set(T("tree.names_numbered", "Duplicate names are numbered on the tree, {order}.  The save is not "
+                          "changed.", order=T(gen.NUMBER_ORDERS[self.edits.number_order]).lower()))
 
     def _reset_frames(self) -> None:
         """The selected family members' portraits back to their shape's own size, not turned."""
@@ -4929,50 +5120,50 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self._show_scope_note()
         self.title_var.set(e.title)
         self.subtitle_var.set(e.subtitle)
-        self.sort_var.set(gen.SORTS[e.sort])
-        self.position_var.set(ft.POSITIONING[e.positioning])
-        self.row_align_var.set(ft.ROW_ALIGNS[e.row_align])
-        self.row_valign_var.set(ft.ROW_VALIGNS[e.row_valign])
+        self.sort_var.set(T(gen.SORTS[e.sort]))
+        self.position_var.set(T(ft.POSITIONING[e.positioning]))
+        self.row_align_var.set(T(ft.ROW_ALIGNS[e.row_align]))
+        self.row_valign_var.set(T(ft.ROW_VALIGNS[e.row_valign]))
         self.row_limit_var.set(str(e.row_limit))
         self.keep_families_var.set(e.keep_families)
         self.others_columns_var.set(str(e.others_columns))
-        self.others_side_var.set(ft.OTHERS_SIDES[e.others_side])
+        self.others_side_var.set(T(ft.OTHERS_SIDES[e.others_side]))
         self.packing_scale.set(e.packing)
         self._show_packing()
         self.lines_behind_var.set(ft.behind(e))
         self.outline_var.set(e.outline_lines)
-        self.line_mode_var.set(ft.LINE_MODES[e.line_mode])
-        self.line_order_var.set(ft.LINE_ORDERS[e.line_order])
+        self.line_mode_var.set(T(ft.LINE_MODES[e.line_mode]))
+        self.line_order_var.set(T(ft.LINE_ORDERS[e.line_order]))
         self.line_reverse_var.set(e.line_reverse)
         self._show_line_options()
-        self.numbering_var.set(ft.NUMBERINGS[e.numbering])
+        self.numbering_var.set(T(ft.NUMBERINGS[e.numbering]))
         for part, scale in self.opacity_vars.items():
             scale.set(e.opacity.get(part, ft.OPACITY[part][1]))
         self._show_group_sizes()
         self.line_w_var.set(f"{e.line_width:g}")
-        self.line_dash_var.set(ft.LINE_TYPES[e.line_dash])
+        self.line_dash_var.set(T(ft.LINE_TYPES[e.line_dash]))
         self.label_w_var.set(f"{e.label_line_width:g}")
         self.label_reach_var.set(f"{e.label_line_reach:g}")
-        self.mark_style_var.set(ft.MARK_STYLES[e.mark_style])
+        self.mark_style_var.set(T(ft.MARK_STYLES[e.mark_style]))
         self.glow_var.set(f"{e.mark_glow:g}")
         self.mark_opacity_scale.set(e.mark_opacity)
-        self.align_var.set(ft.TEXT_ALIGNS[e.text_align])
+        self.align_var.set(T(ft.TEXT_ALIGNS[e.text_align]))
         self.inside_var.set(e.text_inside)
         self.fixed_face_var.set(e.fixed_face_size)
         self.turn_words_var.set(e.turn_words)
         self.flip_words_var.set(e.flip_words)
-        self.room_var.set(ft.TEXT_ROOMS[e.text_room])
-        self.special_mode_var.set(ft.SPECIAL_COLOUR_MODES[e.special_mode])
-        self.hibiscus_var.set(ft.HIBISCUS_CHOICES[e.hibiscus])
+        self.room_var.set(T(ft.TEXT_ROOMS[e.text_room]))
+        self.special_mode_var.set(T(ft.SPECIAL_COLOUR_MODES[e.special_mode]))
+        self.hibiscus_var.set(T(ft.HIBISCUS_CHOICES[e.hibiscus]))
         for part, fieldw in self.special_pick_fields.items():
             fieldw.set_quietly(e.special_pick.get(part, ft.NATURAL[part]))
         for k, fieldw in enumerate(self.special_palette_fields):
             fieldw.set_quietly(e.special_palette[k])
         self.special_count_var.set(str(e.special_count))
         self.special_opacity_var.set(f"{e.special_opacity:g}")
-        self.rainbow_var.set(ft.RAINBOW_STRENGTHS[e.rainbow_strength][0])
+        self.rainbow_var.set(T(ft.RAINBOW_STRENGTHS[e.rainbow_strength][0]))
         for part, var in self.scheme_vars.items():
-            var.set(ft.COLOUR_SCHEMES[e.schemes.get(part, "own")])
+            var.set(T(ft.COLOUR_SCHEMES[e.schemes.get(part, "own")]))
         self.picture_size_var.set(f"{e.picture_size:g}")
         self.text_size_var.set(f"{e.text_size:g}")
         self.detail_var.set(e.detail_lines)
@@ -4982,10 +5173,10 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.text_box_field.set_quietly(e.text_box_colour)
         self.text_box_opacity_var.set(f"{e.text_box_opacity:g}")
         self.text_box_over_var.set(e.text_box_over)
-        self.text_box_border_var.set(ft.BORDERS[e.text_box_border])
+        self.text_box_border_var.set(T(ft.BORDERS[e.text_box_border]))
         self.text_box_border_width_var.set(f"{e.text_box_border_width:g}")
         self.text_box_border_field.set_quietly(e.text_box_border_colour)
-        self.valign_var.set(ft.TEXT_VALIGNS[e.text_valign])
+        self.valign_var.set(T(ft.TEXT_VALIGNS[e.text_valign]))
         self.wrap_var.set(str(e.text_wrap))
         self.gap_var.set(f"{e.portrait_gap:g}")
         self.row_gap_var.set(f"{e.row_gap:g}")
@@ -4998,19 +5189,19 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             var.set(getattr(e, attr))
         self._refresh_status_checks()
         self.number_names_var.set(e.number_names)
-        self.number_order_var.set(gen.NUMBER_ORDERS[e.number_order])
+        self.number_order_var.set(T(gen.NUMBER_ORDERS[e.number_order]))
         self.diagonal_var.set(e.diagonal_lines)
         self.ink_field.set_quietly(e.ink)
         self.fill_field.set_quietly(e.portrait_fill)
         for (attr, group), var in self.group_vars.items():
-            var.set((ft.PORTRAIT_SHAPES if attr == "shapes" else ft.BORDERS)[getattr(e, attr)[group]])
+            var.set(T((ft.PORTRAIT_SHAPES if attr == "shapes" else ft.BORDERS)[getattr(e, attr)[group]]))
         self.plate_field.set_quietly(e.plate_colour)
         self._refresh_hidden()
         self.bg_field.set_quietly(e.background)
         self.bg2_field.set_quietly(e.background2)
-        self.fit_var.set(ft.FITS[e.background_fit])
+        self.fit_var.set(T(ft.FITS[e.background_fit]))
         self.opacity_scale.set(e.background_opacity)
-        self.all_font.set(e.font or "(the patcher's own)")
+        self.all_font.set(e.font or vf1_tree_editor_tools.OWN_FONT)
         self._refresh_marks()
         self._refresh_selected()
         self._refresh_obj_panel()
@@ -5063,8 +5254,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         One step to undo.  The tree's own lines already are, by default (ft.default_runs).  How many
         portraits changed."""
         if ask and not messagebox.askyesno(
-                "Family Tree Maker", "Make the extra lines bold and italic in every portrait?  Your other "
-                "text formatting is kept.", parent=self):
+                T(TITLE), T("tree.bold_italic_sure", "Make the extra lines bold and italic in every portrait?  Your "
+                            "other text formatting is kept."), parent=self):
             return 0
         group = self._scope()
         changed = 0
@@ -5081,8 +5272,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                 changed += 1
         if changed:
             self._saved()
-        self.status.set(f"Extra lines made bold and italic in {changed} portrait(s)." if changed else
-                        "Every extra line is already bold and italic.")
+        self.status.set(T("tree.bold_italic_done", "Extra lines made bold and italic in {count} portrait(s).",
+                          count=changed) if changed else
+                        T("tree.bold_italic_already", "Every extra line is already bold and italic."))
         return changed
 
     def _add_status_labels(self, ask: bool = True) -> int:
@@ -5091,8 +5283,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         already say it -- see ft.status_for_portrait.  For everyone, or the group picked in "Settings for:".  Only the tree's
         displayed text changes -- never a record.  One step to undo.  How many portraits changed."""
         if ask and not messagebox.askyesno(
-                "Family Tree Maker", "Add each family member's status (deceased, no longer in the house) "
-                "to the words on their portrait?  Only the tree's words change, never the family members' records.",
+                T(TITLE), T("tree.status_labels_sure", "Add each family member's status (deceased, no longer in the "
+                            "house) to the words on their portrait?  Only the tree's words change, never the family "
+                            "members' records."),
                 parent=self):
             return 0
         group = self._scope()
@@ -5106,8 +5299,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                 changed += 1
         if changed:
             self._saved()
-        self.status.set(f"Status labels added to {changed} portrait(s).  Ctrl+Z undoes it." if changed else
-                        "Every portrait already says its family member's status.")
+        self.status.set(T("tree.status_labels_done", "Status labels added to {count} portrait(s).  Ctrl+Z undoes it.",
+                          count=changed) if changed else
+                        T("tree.status_labels_already", "Every portrait already says its family member's status."))
         return changed
 
     def _restore_text(self) -> None:
@@ -5203,16 +5397,17 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         format"); Save text puts them on the tree."""
         box = self.lines_text
         if str(box.cget("state")) == "disabled":
-            self.status.set("Click one family member to format their portrait's words.")
+            self.status.set(T("tree.format_click_one", "Click one family member to format their portrait's words."))
             return "break"
         try:
             first, last = box.index("sel.first"), box.index("sel.last")
         except tk.TclError:
-            self.status.set("Select some words in the Portrait text box first, then format them.")
+            self.status.set(T("tree.format_select_first", "Select some words in the Portrait text box first, then "
+                              "format them."))
             return "break"
         colour = ""
         if what == "colour":
-            chosen = ask_colour(self, "The color of the selected words")
+            chosen = ask_colour(self, T("tree.selected_words_color", "The color of the selected words"))
             if chosen is None:
                 return "break"
             colour = chosen
@@ -5237,7 +5432,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                 box.tag_add(tag, at, after)
         self._show_looks()
         box.tag_add("sel", first, last)
-        self.status.set(f"{FORMAT_NAMES[what].rstrip('.')}: done.  Save text puts it on the tree.")
+        self.status.set(T("tree.format_done", "{format}: done.  Save text puts it on the tree.",
+                          format=T(FORMAT_NAMES[what]).rstrip(".")))
         return "break"
 
     def _format_menu(self, event) -> str:
@@ -5246,7 +5442,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         for what, _label, _look in TEXT_FORMATS:
             if what == "plain":
                 menu.add_separator()
-            menu.add_command(label=FORMAT_NAMES[what], command=lambda w=what: self._format_text(w))
+            menu.add_command(label=T(FORMAT_NAMES[what]), command=lambda w=what: self._format_text(w))
         menu.tk_popup(event.x_root, event.y_root)
         return "break"
 
@@ -5269,7 +5465,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
     def _apply_mark(self, clear: bool = False) -> None:
         """Give mark: the mark picked, beside any they have.  Remove mark: the mark picked, or every
         mark when none is picked.  An automatic mark taken off stays off (_take_mark)."""
-        label = "" if self.mark_var.get() in ("", "(none)") else self.mark_var.get()
+        # (no mark picked: blank, or the first choice, "(none)")
+        label = "" if not self.mark_var.get() or self.mark_box.current() == 0 else self.mark_var.get()
         if not clear and not label:
             return
         for q in self.selected:
@@ -5313,7 +5510,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             var = tk.BooleanVar(value=label in have)
             self.mark_check_vars[label] = var
             ttk.Checkbutton(self.mark_checks, variable=var,
-                            text=label + ("  (special family member status)" if label in auto else ""),
+                            text=T("tree.status_mark", "{mark}  (special family member status)", mark=label)
+                            if label in auto else label,
                             command=lambda label=label, var=var: self._tick_mark(label, var.get())
                             ).pack(anchor="w")
 
@@ -5321,7 +5519,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         for q in self.selected[:1]:
             p = self.village.people[q]
             if on:
-                self.edits.marks.setdefault(label, PRESET_MARKS.get(label) or ft.status_colour(label))
+                self.edits.marks.setdefault(label, preset_colour(label) or ft.status_colour(label))
                 self._give_mark(p, label)
             else:
                 self._take_mark(p, label)
@@ -5349,7 +5547,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if on:
             status = next((s for p in self.full_village.people.values() for s in p.statuses
                            if ft.auto_label(self.edits, s) == label), label)
-            self.edits.marks.setdefault(label, PRESET_MARKS.get(label) or ft.status_colour(status))
+            self.edits.marks.setdefault(label, preset_colour(label) or ft.status_colour(status))
         ft.set_status_option(self.edits, self.full_village, label, on)
         self._refresh_marks()
         self._saved()
@@ -5435,9 +5633,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         elif what in ("rect", "ellipse"):
             self._place_new(ft.new_shape(what, x, y))
         elif what == "picture":
-            chosen = filedialog.askopenfilename(parent=self, title="A picture to put on the tree",
-                                                filetypes=[("Pictures", "*.png *.jpg *.jpeg *.bmp *.gif"),
-                                                           ("All files", "*.*")])
+            chosen = filedialog.askopenfilename(parent=self, title=T("tree.picture_for_tree", "A picture to put on the tree"),
+                                                filetypes=[(T("tree.pictures", "Pictures"), "*.png *.jpg *.jpeg *.bmp *.gif"),
+                                                           (T("tree.all_files", "All files"), "*.*")])
             if chosen:
                 self._place_new(ft.new_sticker(chosen, Path(chosen), x, y))
         else:                                   # a logo
@@ -5460,7 +5658,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             self._set_hidden(list(self._hidden_now()) + [what])
         self._saved()
         self._refresh_hidden()
-        self.status.set("Deleted.  Ctrl+Z, or Deleted items on the Layout tab, brings it back.")
+        self.status.set(T("tree.deleted", "Deleted.  Ctrl+Z, or Deleted items on the Layout tab, brings it back."))
 
     def _drop_label_line(self, g: int, k: int) -> None:
         """One line of a generation label the player wrote, deleted (the last one: the whole label)."""
@@ -5484,28 +5682,32 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self.selected = []
         self._saved()
         self._refresh_hidden()
-        self.status.set(f"{len(targets)} family member(s) deleted from the tree.  Ctrl+Z, or Deleted items on the "
-                        "Layout tab, brings them back.")
+        self.status.set(T("tree.members_deleted", "{count} family member(s) deleted from the tree.  Ctrl+Z, or "
+                          "Deleted items on the Layout tab, brings them back.", count=len(targets)))
 
     def _hidden_items(self) -> list[tuple[str, str]]:
         """(what it is, its words) for everything deleted from the tree."""
-        out = [(f"family member:{ft.entry_key(self.village, p)}", f"Family Member: {p.name}")
+        out = [(f"family member:{ft.entry_key(self.village, p)}",
+                T("tree.hidden_member", "Family Member: {name}", name=p.name))
                for p in self.village.people.values() if self._entry(p).get("hidden")]
         for what in self._hidden_now():
             kind, _, name = what.partition(":")
             if kind == "label":
                 g, _, part = name.partition(":")
-                whose = "Every generation label" if g == "*" else f"The generation {gen.roman(int(g))} label"
-                out.append((what, f"{whose}: {ft.LABEL_PARTS.get(part, part)}"))
+                whose = (T("tree.every_generation_label", "Every generation label") if g == "*"
+                         else T("tree.generation_label_of", "The generation {generation} label", generation=gen.roman(int(g))))
+                out.append((what, T("tree.hidden_label_part", "{whose}: {part}", whose=whose,
+                                    part=T(ft.LABEL_PARTS[part]) if part in ft.LABEL_PARTS else part)))
             elif kind == "word" and name.startswith("onward"):
                 fam = self._onward_family(name) if name != "onward" else None
-                whose = " and ".join(self.village.people[q].name for q in (fam.father, fam.mother) if q is not None) \
+                whose = and_names(self.village.people[q].name for q in (fam.father, fam.mother) if q is not None) \
                     if fam is not None else ""
-                out.append((what, f"\"Continued on page\" words of {whose}" if whose
-                            else "Every \"continued on page\" label"))
+                out.append((what, T("tree.onward_words_of", "\"Continued on page\" words of {whose}", whose=whose) if whose
+                            else T("tree.every_onward_label", "Every \"continued on page\" label")))
             elif kind == "word":
-                words = ft.MOVABLE.get(name) or (f"the generation {gen.roman(int(name[5:]))} label"
-                                                 if name.startswith("label") and name[5:].isdigit() else name)
+                words = (T(ft.MOVABLE[name]) if ft.MOVABLE.get(name) else
+                         T("tree.the_generation_label", "the generation {generation} label", generation=gen.roman(int(name[5:])))
+                         if name.startswith("label") and name[5:].isdigit() else name)
                 out.append((what, words[0].upper() + words[1:]))
             else:
                 out.append((what, self._line_words(name)))
@@ -5517,16 +5719,23 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                        if name.startswith(ft.family_key(self.village, f) + "|")), "")
         piece = name[len(family) + 1:] if family else name
         piece = piece[len(ft.ONWARD_PIECE):] if piece.startswith(ft.ONWARD_PIECE) else piece    # above a page break
-        parents = " and ".join(part.split("|")[0] for part in family.split("||") if part and part != "-") or "a family"
+        parents = (and_names(part.split("|")[0] for part in family.split("||") if part and part != "-")
+                   or T("tree.line.a_family", "a family"))
         kind, _, rest = piece.partition(" ")
         who = rest.rsplit(" ", 1)[0].split("|")[0] if rest else ""
-        return {"couple": f"The line joining {parents}",
-                "stem": f"The line down from {parents} to their children",
-                "lane": f"The line joining {parents}'s children",
-                "from": f"{who}'s line to {parents}'s family",
-                "to": f"The line to {who}",
-                "leg": f"The line to {who}",
-                "bar": f"The bar between {parents}'s twins or triplets"}.get(kind, f"A line of {parents}'s family")
+        if kind == "couple":
+            return T("tree.line.couple", "The line joining {parents}", parents=parents)
+        if kind == "stem":
+            return T("tree.line.stem", "The line down from {parents} to their children", parents=parents)
+        if kind == "lane":
+            return T("tree.line.lane", "The line joining {parents}'s children", parents=parents)
+        if kind == "from":
+            return T("tree.line.from", "{who}'s line to {parents}'s family", who=who, parents=parents)
+        if kind in ("to", "leg"):
+            return T("tree.line.to", "The line to {who}", who=who)
+        if kind == "bar":
+            return T("tree.line.bar", "The bar between {parents}'s twins or triplets", parents=parents)
+        return T("tree.line.other", "A line of {parents}'s family", parents=parents)
 
     def _refresh_hidden(self) -> None:
         if hasattr(self, "key_var"):            # the Key's tick box follows a right-click Delete and undo
@@ -5564,8 +5773,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
     def _clear_selected(self) -> None:
         if not self.selected:
             return
-        if not messagebox.askyesno("Family Tree Maker", f"Reset everything for the {len(self.selected)} selected "
-                                                  "family member(s)?  (Ctrl+Z undoes it.)", parent=self):
+        if not messagebox.askyesno(T(TITLE), T("tree.reset_selected_sure", "Reset everything for the {count} selected "
+                                               "family member(s)?  (Ctrl+Z undoes it.)", count=len(self.selected)),
+                                   parent=self):
             return
         self._reset_people(list(self.selected))
 
@@ -5609,12 +5819,14 @@ class TreeEditor(CanvasTools, tk.Toplevel):
     def _add_preset_mark(self) -> None:
         """A ready-made mark (or the name typed in its box), given to the selected family members."""
         label = self.preset_mark.get().strip()
-        if not label or label == CUSTOM_MARK:
-            label = (simpledialog.askstring("Special mark", "Name the mark (for example: Favorite):",
+        if not label or self.preset_marks_box.current() == len(PRESET_MARKS):     # Custom: the last choice
+            label = (simpledialog.askstring(T("tree.special_mark", "Special mark"),
+                                            T("tree.name_the_mark", "Name the mark (for example: Favorite):"),
                                             parent=self) or "").strip()
             if not label:
                 return
-        self.edits.marks.setdefault(label, PRESET_MARKS.get(label) or ask_colour(self, f"The color for {label}")
+        self.edits.marks.setdefault(label, preset_colour(label)
+                                    or ask_colour(self, T("tree.color_for", "The color for {mark}", mark=label))
                                     or "#d4a017")
         if label in self.edits.marks_off:      # removed from everyone before, wanted again: given by the tree again
             self.edits.marks_off.remove(label)
@@ -5623,15 +5835,18 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             self._give_mark(self.village.people[q], label)
         self._refresh_marks()
         self._saved()
-        self.status.set(f"{label}: {len(self.selected)} family member(s) marked." if self.selected
-                        else f"{label} added.  Select family members, then click Give mark on the Family Members tab.")
+        self.status.set(T("tree.mark_given", "{mark}: {count} family member(s) marked.", mark=label,
+                          count=len(self.selected)) if self.selected
+                        else T("tree.mark_added", "{mark} added.  Select family members, then click Give mark on the "
+                               "Family Members tab.", mark=label))
 
     def _add_mark(self) -> None:
-        label = simpledialog.askstring("New mark", "What is the mark for?  (for example: Favorite)", parent=self)
+        label = simpledialog.askstring(T("tree.new_mark_title", "New mark"),
+                                       T("tree.what_mark_for", "What is the mark for?  (for example: Favorite)"), parent=self)
         if not label or not label.strip():
             return
         label = label.strip()
-        colour = ask_colour(self, f"The color for {label}") or "#d4a017"
+        colour = ask_colour(self, T("tree.color_for", "The color for {mark}", mark=label)) or "#d4a017"
         self.edits.marks[label] = colour
         self._refresh_marks()
         self._saved()
@@ -5642,7 +5857,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if old is None:
             return
         if new is None:
-            new = simpledialog.askstring("Rename mark", "The mark's new name:", initialvalue=old, parent=self)
+            new = simpledialog.askstring(T("tree.rename_mark_title", "Rename mark"),
+                                         T("tree.mark_new_name", "The mark's new name:"), initialvalue=old, parent=self)
         if not new or not new.strip() or new.strip() == old or new.strip() in self.edits.marks:
             return
         new = new.strip()
@@ -5670,7 +5886,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         label = self._mark_at()
         if label is None:
             return
-        colour = ask_colour(self, f"The color for {label}", self.edits.marks[label])
+        colour = ask_colour(self, T("tree.color_for", "The color for {mark}", mark=label), self.edits.marks[label])
         if colour:
             self.edits.marks[label] = colour
             self._refresh_marks()
@@ -5678,8 +5894,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
 
     def _remove_mark(self) -> None:
         label = self._mark_at()
-        if label is None or not messagebox.askyesno("Remove mark", f"Remove the mark {label} from everyone?",
-                                                    parent=self):
+        if label is None or not messagebox.askyesno(T("tree.remove_mark_title", "Remove mark"),
+                                                    T("tree.remove_mark_sure", "Remove the mark {mark} from everyone?",
+                                                      mark=label), parent=self):
             return
         del self.edits.marks[label]
         own = {id(e) for e in self.edits.entries.values()}
@@ -5724,7 +5941,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         # Every ready-made picture is stretched to the page (the owner's default): the frames then run round it all.
         changes = {"background_fit": "stretch"} if picture else {}
         if changes:
-            self.fit_var.set(ft.FITS[changes["background_fit"]])
+            self.fit_var.set(T(ft.FITS[changes["background_fit"]]))
         self._change(background=colour, background2="" if rainbow else colour2, rainbow=rainbow,
                      background_image=picture, **changes)
 
@@ -5744,8 +5961,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                              ("" if photo is not None else Path(e.background_image).name))
 
     def _choose_picture(self) -> None:
-        chosen = filedialog.askopenfilename(parent=self, title="A picture for the background",
-                                            filetypes=[("Pictures", "*.png *.jpg *.jpeg *.bmp"), ("All files", "*.*")])
+        chosen = filedialog.askopenfilename(parent=self, title=T("tree.picture_for_background", "A picture for the background"),
+                                            filetypes=[(T("tree.pictures", "Pictures"), "*.png *.jpg *.jpeg *.bmp"),
+                                                       (T("tree.all_files", "All files"), "*.*")])
         if chosen:
             self._change(background_image=chosen)
 
@@ -5781,7 +5999,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                                     edits=self.edits, library=self.library)
         except (OSError, ValueError) as exc:
             self.written = None
-            self.status.set(f"The tree's page could not be written: {exc}")
+            self.status.set(T("tree.page_not_written", "The tree's page could not be written: {error}", error=exc))
 
     def _wait_outputs(self) -> None:
         """The outputs being written in the background (_write_outputs), finished; what came of it shown."""
@@ -5796,7 +6014,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         elif "error" in writer[1]:
             self.written = None
             try:
-                self.status.set(f"The tree's page could not be written: {writer[1]['error']}")
+                self.status.set(T("tree.page_not_written", "The tree's page could not be written: {error}",
+                                  error=writer[1]["error"]))
             except tk.TclError:
                 pass
 
@@ -5825,7 +6044,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         family tree as an editable file"): its tree file, and the edits file the tool opens it from."""
         path = self._tree_file()
         if path is None:
-            messagebox.showerror("Family Tree Maker", f"The folder {ft.data_folder(self.folder, self.slot)} could not be made.",
+            messagebox.showerror(T(TITLE), T("tree.folder_not_made", "The folder {folder} could not be made.",
+                                             folder=ft.data_folder(self.folder, self.slot)),
                                  parent=self)
             return False
         try:
@@ -5838,30 +6058,32 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             vf1_tree_memory.write_tree_file(path, data)
             self.edits.save(ft.Edits.path(self.folder, self.game, self.slot))
         except OSError as exc:
-            messagebox.showerror("Family Tree Maker", f"The tree could not be saved: {exc}", parent=self)
+            messagebox.showerror(T(TITLE), T("tree.not_saved", "The tree could not be saved: {error}", error=exc), parent=self)
             return False
         self.dirty = False
-        self.status.set(f"Saved the tree to {path}")
+        self.status.set(T("tree.saved_to", "Saved the tree to {path}", path=path))
         return True
 
     def _open_tree(self) -> None:
         """A saved tree file opened into the editor (its marks, colours, moves, pictures and pages)."""
         folder = self._trees_folder()
-        path = filedialog.askopenfilename(parent=self, title="Open a saved family tree",
+        path = filedialog.askopenfilename(parent=self, title=T("tree.open_saved_tree", "Open a saved family tree"),
                                           initialdir=str(folder) if folder else None,
-                                          filetypes=[("Family tree", f"*{TREE_SUFFIX}")])
+                                          filetypes=[(T("tree.family_tree_files", "Family tree"), f"*{TREE_SUFFIX}")])
         if not path:
             return
         try:
             data = json.loads(Path(path).read_text(encoding="utf-8"))
             if not isinstance(data, dict) or data.get("format") != TREE_FORMAT:
-                raise ValueError("it is not a Family Tree Maker tree file")
+                raise ValueError(T("tree.not_tree_file", "it is not a Family Tree Maker tree file"))
             edits = ft.Edits.from_data(data.get("edits", {}))
         except (OSError, ValueError) as exc:
-            messagebox.showerror("Family Tree Maker", f"{Path(path).name} could not be opened: {exc}", parent=self)
+            messagebox.showerror(T(TITLE), T("tree.not_opened", "{file} could not be opened: {error}",
+                                             file=Path(path).name, error=exc), parent=self)
             return
         if (data.get("game"), data.get("slot")) != (self.game, self.slot) and not self._sure(
-                f"{Path(path).name} was made for another game or save.  Use its look on this tree?"):
+                T("tree.other_save_sure", "{file} was made for another game or save.  Use its look on this tree?",
+                  file=Path(path).name)):
             return
         self.edits = edits
         self.obj = None
@@ -5870,7 +6092,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         self._follow_looks()
         self._saved()
         self._refresh_panels()
-        self.status.set(f"Opened {Path(path).name}.  Ctrl+S saves it as this tree.")
+        self.status.set(T("tree.opened_file", "Opened {file}.  Ctrl+S saves it as this tree.", file=Path(path).name))
 
     def _save_as(self, path: Path, scale: float, pages: list | None = None) -> None:
         """The tree as a picture: the pages asked for (0-based; every page when None), each the whole page
@@ -5882,9 +6104,11 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                 target = path if k == 0 else path.with_name(f"{path.stem} - Page {k + 1}{path.suffix}")
                 vf1_gdiplus.save_scene(self._page_scene(k)[1], self.present, target, scale=scale)
         except (OSError, ValueError) as exc:
-            messagebox.showerror("Save Picture", f"The picture could not be saved: {exc}", parent=self)
+            messagebox.showerror(T("tree.save_picture", "Save Picture"),
+                                 T("tree.picture_not_saved", "The picture could not be saved: {error}", error=exc), parent=self)
             return
-        self.status.set(f"Saved {path}" + (f" and {len(pages) - 1} more page(s) beside it" if len(pages) > 1 else ""))
+        self.status.set(T("tree.saved_pages", "Saved {path} and {count} more page(s) beside it", path=path,
+                          count=len(pages) - 1) if len(pages) > 1 else T("tree.saved_path", "Saved {path}", path=path))
         self._preview_picture(path, pages[0])
 
     def _preview_picture(self, path: Path, page: int = 0) -> None:
@@ -5908,11 +6132,13 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             except OSError:
                 pass
         window = tk.Toplevel(self)
-        window.title(f"Preview - {path.name}")
+        window.title(T("tree.preview_title", "Preview - {file}", file=path.name))
         frame = scrollable_frame(window, padding=8)
-        ttk.Label(frame, text=f"Saved {path}.  This is the picture as saved"
-                  + (f" (page {page + 1})" if len(ft.page_spans(self.edits, self.village)) > 1 else "")
-                  + ".  A checkerboard shows through anything see-through.", wraplength=900).pack(anchor="w")
+        ttk.Label(frame, text=T("tree.preview_page", "Saved {path}.  This is the picture as saved (page {page}).  A "
+                                "checkerboard shows through anything see-through.", path=path, page=page + 1)
+                  if len(ft.page_spans(self.edits, self.village)) > 1
+                  else T("tree.preview", "Saved {path}.  This is the picture as saved.  A checkerboard shows through "
+                         "anything see-through.", path=path), wraplength=900).pack(anchor="w")
         if photo is not None:
             w, h = photo.width(), photo.height()
             canvas = tk.Canvas(frame, width=w, height=h, highlightthickness=0)
@@ -5924,12 +6150,12 @@ class TreeEditor(CanvasTools, tk.Toplevel):
             canvas.create_image(0, 0, image=photo, anchor="nw")
             canvas.image = photo                # kept while the window is open
         else:
-            ttk.Label(frame, text="(The preview could not be drawn; the picture itself was saved.)").pack(pady=6)
+            ttk.Label(frame, text=T("tree.no_preview", "(The preview could not be drawn; the picture itself was saved.)")).pack(pady=6)
         buttons = ttk.Frame(frame)
         buttons.pack(anchor="e")
-        ttk.Button(buttons, text="Open the folder",
+        ttk.Button(buttons, text=T("tree.open_folder", "Open the folder"),
                    command=lambda: os.startfile(str(path.parent))).pack(side="left")  # noqa: S606
-        ttk.Button(buttons, text="Close", command=window.destroy).pack(side="left", padx=(6, 0))
+        ttk.Button(buttons, text=T("tree.close", "Close"), command=window.destroy).pack(side="left", padx=(6, 0))
         window.transient(self)
         window.focus_set()
 
@@ -5983,7 +6209,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         return "break"
 
     def _zoom_choice(self) -> None:
-        if self.zoom_var.get() == "Fit":
+        if self.zoom_box.current() == len(ZOOMS):         # Fit: the last choice
             self._zoom_fit()
         else:
             self._zoom_to(int(self.zoom_var.get().rstrip("%")) / 100)
@@ -5999,10 +6225,10 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if str(self.panel) in self.body.panes():
             self.window["sash"] = self.body.sashpos(0)
             self.body.forget(self.panel)
-            self.panel_button.configure(text="Show panel (F4)")
+            self.panel_button.configure(text=T("tree.show_panel", "Show panel (F4)"))
         else:
             self.body.add(self.panel, weight=1)
-            self.panel_button.configure(text="Hide panel (F4)")
+            self.panel_button.configure(text=T("tree.hide_panel", "Hide panel (F4)"))
             if self.window.get("sash"):
                 self.after(50, lambda: self._restore_sash(self.window["sash"]))
 
@@ -6039,27 +6265,27 @@ class TreeEditor(CanvasTools, tk.Toplevel):
 
     def _help(self) -> None:
         window = tk.Toplevel(self)
-        window.title("Family Tree Maker: the controls")
+        window.title(T("tree.controls_title", "Family Tree Maker: the controls"))
         window.transient(self)
         frame = scrollable_frame(window, padding=8)
         # The controls' lines do not wrap: the box scrolls both ways.
         holder = ttk.Frame(frame)
         holder.pack(fill="both", expand=True, padx=8, pady=8)
         box = tk.Text(holder, width=96, height=44, wrap="none", font=("Consolas", 10))
-        box.insert("1.0", CONTROLS)
+        box.insert("1.0", "".join(T(part) for part in CONTROLS_PARTS))
         box.configure(state="disabled")
         box_bar = ttk.Scrollbar(holder, orient="vertical", command=box.yview)
         box.configure(yscrollcommand=box_bar.set)
         box_bar.pack(side="right", fill="y")
         box.pack(side="left", fill="both", expand=True)
         horizontal_bar(box)
-        ttk.Button(frame, text="Close", command=window.destroy).pack(pady=(0, 8))
+        ttk.Button(frame, text=T("tree.close", "Close"), command=window.destroy).pack(pady=(0, 8))
 
     def _close(self) -> None:
         """Closing: "Save changes to the tree before exiting?" when there are any (the owner)."""
         keep_look = False
         if self.dirty:
-            answer = messagebox.askyesnocancel("Family Tree Maker", "Save changes to the tree before exiting?",
+            answer = messagebox.askyesnocancel(T(TITLE), T("tree.save_before_exit", "Save changes to the tree before exiting?"),
                                                parent=self)
             if answer is None or answer and not self._save_tree():
                 return

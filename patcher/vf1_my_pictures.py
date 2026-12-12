@@ -47,6 +47,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import vf1_picture_image as pi
+from vf1_window_text import E, T, W
 
 PATCHER_FOLDER = "Virtual Families 1 Patcher Files"
 IMAGES = "Images"
@@ -60,11 +61,14 @@ RECORD = f"{RECORD_DIR}/installed.json"
 SUFFIXES = (".png", ".jpg", ".jpeg")
 JPEG_QUALITY = 95
 FITS = (
-    ("fit", "Fit inside (clear edges)"),
-    ("stretch", "Stretch to fill"),
-    ("fill", "Fill and cut the edges"),
-    ("centre", "Its own size, centered"),
+    ("fit", W("my_pictures.fit_inside", "Fit inside (clear edges)")),
+    ("stretch", W("my_pictures.fit_stretch", "Stretch to fill")),
+    ("fill", W("my_pictures.fit_fill", "Fill and cut the edges")),
+    ("centre", W("my_pictures.fit_centre", "Its own size, centered")),
 )
+# The groups of the slots list (besides the game's own categories): shown with T(slot.group).
+MAP_TILES_GROUP = W("my_pictures.group_map_tiles", "The house's map tiles")
+OTHER_GROUP = W("my_pictures.group_other", "Other pictures")
 MAP_TILE = re.compile(r"^mapx\dy\d\.jpg$", re.IGNORECASE)
 
 
@@ -106,10 +110,10 @@ class Result:
     skipped: list[tuple[str, str]] = field(default_factory=list)
 
     def text(self, done_word: str) -> str:
-        lines = [f"{len(self.done)} picture(s) {done_word}."]
+        lines = [T("my_pictures.result_done", "{count} picture(s) {done}.", count=len(self.done), done=done_word)]
         lines += [f"{rel}: {why}" for rel, why in self.skipped[:12]]
         if len(self.skipped) > 12:
-            lines.append(f"... and {len(self.skipped) - 12} more.")
+            lines.append(T("my_pictures.result_more", "... and {count} more.", count=len(self.skipped) - 12))
         return "\n".join(lines)
 
 
@@ -124,11 +128,13 @@ def slot_rel(value: str) -> str:
     text = str(value or "").replace("\\", "/").strip().strip("/")
     parts = [p for p in text.split("/") if p not in ("", ".")]
     if len(parts) < 2 or parts[0].lower() != IMAGES.lower() or any(p == ".." or ":" in p for p in parts):
-        raise MyPicturesError(f"{value!r} is not a picture in the game's Images folder.")
+        raise MyPicturesError(T("my_pictures.not_in_images", "{file} is not a picture in the game's Images "
+                                "folder.", file=repr(value)))
     if not parts[-1].lower().endswith(SUFFIXES):
-        raise MyPicturesError(f"{value!r} is not a .png or .jpg picture.")
+        raise MyPicturesError(T("my_pictures.not_png_jpg", "{file} is not a .png or .jpg picture.", file=repr(value)))
     if parts[1].lower() in SKIPPED_FOLDERS:
-        raise MyPicturesError(f"{value!r} is not one of the game's pictures.")
+        raise MyPicturesError(T("my_pictures.not_game_picture", "{file} is not one of the game's pictures.",
+                                file=repr(value)))
     return "/".join([IMAGES, *parts[1:]])
 
 
@@ -185,12 +191,13 @@ def picture_kind(data: bytes) -> str | None:
     return None
 
 
-def picture_size(data: bytes) -> tuple[int, int]:
-    """(width, height) from the file's header (PNG IHDR, JPEG SOFn)."""
+def picture_size(data: bytes, tr=T) -> tuple[int, int]:
+    """(width, height) from the file's header (PNG IHDR, JPEG SOFn). The error's words in the window's language
+    (tr=T), or in English for the patcher's log (tr=E, _return_held)."""
     kind = picture_kind(data)
     if kind == "png":
         if len(data) < 24 or data[12:16] != b"IHDR":
-            raise MyPicturesError("The PNG file is damaged.")
+            raise MyPicturesError(tr("my_pictures.png_damaged", "The PNG file is damaged."))
         return struct.unpack(">II", data[16:24])
     if kind == "jpeg":
         pos = 2
@@ -207,8 +214,8 @@ def picture_size(data: bytes) -> tuple[int, int]:
                 height, width = struct.unpack(">HH", data[pos + 5:pos + 9])
                 return width, height
             pos += 2 + length
-        raise MyPicturesError("The JPEG file is damaged.")
-    raise MyPicturesError("Only PNG and JPEG pictures can be used.")
+        raise MyPicturesError(tr("my_pictures.jpeg_damaged", "The JPEG file is damaged."))
+    raise MyPicturesError(tr("my_pictures.png_or_jpeg", "Only PNG and JPEG pictures can be used."))
 
 
 def read_picture(data: bytes) -> pi.Image:
@@ -221,14 +228,14 @@ def read_picture(data: bytes) -> pi.Image:
             return vf1_jpeg.decode(data)
     except pi.PictureError as exc:
         raise MyPicturesError(str(exc)) from None
-    raise MyPicturesError("Only PNG and JPEG pictures can be used.")
+    raise MyPicturesError(T("my_pictures.png_or_jpeg", "Only PNG and JPEG pictures can be used."))
 
 
 def read_picture_file(path) -> pi.Image:
     try:
         data = Path(path).read_bytes()
     except OSError as exc:
-        raise MyPicturesError(f"The picture could not be read: {exc}") from None
+        raise MyPicturesError(T("my_pictures.not_read", "The picture could not be read: {error}", error=exc)) from None
     return read_picture(data)
 
 
@@ -371,7 +378,7 @@ def encode_jpeg(image: pi.Image, quality: int = JPEG_QUALITY) -> bytes:
     ignored (draw the picture over an opaque one first)."""
     w, h = image.width, image.height
     if w < 1 or h < 1 or w > 65535 or h > 65535:
-        raise MyPicturesError("A JPEG picture is 1 to 65535 pixels each way.")
+        raise MyPicturesError(T("my_pictures.jpeg_size", "A JPEG picture is 1 to 65535 pixels each way."))
     tables = (_quant(_LUMA, quality), _quant(_CHROMA, quality))
     data = image.data
     planes = ([0.0] * (w * h), [0.0] * (w * h), [0.0] * (w * h))
@@ -450,7 +457,7 @@ def encode_jpeg(image: pi.Image, quality: int = JPEG_QUALITY) -> bytes:
 def fit_picture(source: pi.Image, width: int, height: int, mode: str = "fit") -> pi.Image:
     """`source` made `width` x `height`: stretched, fitted inside (clear edges), filled (cut edges) or centred."""
     if source.width < 1 or source.height < 1:
-        raise MyPicturesError("The picture is empty.")
+        raise MyPicturesError(T("my_pictures.empty", "The picture is empty."))
     out = pi.Image(width, height)
     if mode == "stretch":
         return _scale(source, width, height)
@@ -476,14 +483,15 @@ def make_picture(slot: Slot, current: pi.Image, made: pi.Image, *, cell: int | N
     """The picture to put in `slot`: `made` fitted into the whole picture or one cell, on a clear picture or
     over `current` (the slot's picture now; always over it for a .jpg slot). The size is the slot's."""
     if (current.width, current.height) != (slot.width, slot.height):
-        raise MyPicturesError("The game's picture is not the size this slot was listed at; choose the slot again.")
+        raise MyPicturesError(T("my_pictures.size_changed", "The game's picture is not the size this slot was listed "
+                                "at; choose the slot again."))
     cells = slot.cells()
     if cell is None:
         rect = (0, 0, slot.width, slot.height)
     elif 0 <= cell < len(cells):
         rect = cells[cell]
     else:
-        raise MyPicturesError("There is no such cell in this picture.")
+        raise MyPicturesError(T("my_pictures.no_cell", "There is no such cell in this picture."))
     x, y, w, h = rect
     fitted = fit_picture(made, w, h, fit)
     over = over or slot.is_jpeg
@@ -530,7 +538,8 @@ def slots(game_dir) -> list[Slot]:
     """Every picture file of the game folder's Images (not Images\\DRM), with its size, cells and group."""
     images = Path(game_dir) / IMAGES
     if not images.is_dir():
-        raise MyPicturesError(f"{game_dir} has no Images folder: choose the game folder.")
+        raise MyPicturesError(T("my_pictures.no_images", "{folder} has no Images folder: choose the game folder.",
+                                folder=game_dir))
     grids = _grids()
     out = []
     for path in sorted(images.rglob("*"), key=lambda p: str(p).casefold()):
@@ -548,10 +557,10 @@ def slots(game_dir) -> list[Slot]:
             continue
         columns, rows, group = grids.get(path.name.lower(), (0, 0, ""))
         if MAP_TILE.match(path.name):
-            group = "The house's map tiles"
+            group = MAP_TILES_GROUP
         if len(parts) > 1:
             group = group or parts[0]
-        out.append(Slot(rel, width, height, group or "Other pictures", columns, rows))
+        out.append(Slot(rel, width, height, group or OTHER_GROUP, columns, rows))
     return out
 
 
@@ -560,7 +569,7 @@ def slot_for(game_dir, rel: str) -> Slot:
     for slot in slots(game_dir):
         if key(slot.rel) == wanted:
             return slot
-    raise MyPicturesError(f"The game folder has no {rel}.")
+    raise MyPicturesError(T("my_pictures.no_such_file", "The game folder has no {file}.", file=rel))
 
 
 def current_picture(game_dir, slot: Slot) -> pi.Image:
@@ -599,7 +608,8 @@ def keep(library, rel: str, data: bytes) -> Path:
     kind = picture_kind(data)
     want = "jpeg" if rel.lower().endswith((".jpg", ".jpeg")) else "png"
     if kind != want:
-        raise MyPicturesError(f"{rel} needs a {'JPEG' if want == 'jpeg' else 'PNG'} file.")
+        raise MyPicturesError(T("my_pictures.needs_kind", "{file} needs a {kind} file.", file=rel,
+                                kind="JPEG" if want == "jpeg" else "PNG"))
     library = Path(library)
     old = library_pictures(library).get(key(rel))
     if old is not None:
@@ -736,7 +746,7 @@ def _return_held(game_dir: Path, record: dict[str, dict], keys, result: Result) 
                                             f"{ORIGINALS}"))
                 continue
             picture, now = store.read_bytes(), target.read_bytes()
-            if picture_size(picture) != picture_size(now):
+            if picture_size(picture, E) != picture_size(now, E):        # the log's words stay English
                 result.skipped.append((rel, "the patch changed the size of the game's picture there; yours is kept "
                                             f"in {ORIGINALS}: make it again"))
                 continue
@@ -753,8 +763,9 @@ def install(game_dir, library, rels=None) -> Result:
     game_dir = Path(game_dir)
     result = Result()
     if not is_modded_folder(game_dir):
-        raise MyPicturesError(f"{game_dir} is not a modded game folder made by this patcher (it has no "
-                              f"{PATCHER_FOLDER} folder). Your pictures only go into a modded copy.")
+        raise MyPicturesError(T("my_pictures.not_modded", "{folder} is not a modded game folder made by this patcher "
+                                "(it has no {patcher_folder} folder). Your pictures only go into a modded copy.",
+                                folder=game_dir, patcher_folder=PATCHER_FOLDER))
     kept = library_pictures(library)
     wanted = list(kept) if rels is None else [key(r) for r in rels]
     _finish_swaps(game_dir)
@@ -763,12 +774,12 @@ def install(game_dir, library, rels=None) -> Result:
     _return_held(game_dir, record, [k for k in wanted if k in record], Result())   # a held one goes back first
     for k in wanted:
         if k not in kept:
-            result.skipped.append((k, "you no longer have a picture kept for it"))
+            result.skipped.append((k, T("my_pictures.no_longer_kept", "you no longer have a picture kept for it")))
             continue
         rel, source = kept[k]
         target = _under(game_dir, rel)
         if not target.is_file():
-            result.skipped.append((rel, "this game folder has no such picture"))
+            result.skipped.append((rel, T("my_pictures.no_such_picture", "this game folder has no such picture")))
             continue
         try:
             data = source.read_bytes()
@@ -776,8 +787,8 @@ def install(game_dir, library, rels=None) -> Result:
             if k in record:
                 original_path = _under(game_dir, f"{ORIGINALS}/{record[k]['slot']}")
                 if record[k].get("held") or _sha(now) != record[k].get("sha256") or not original_path.is_file():
-                    result.skipped.append((rel, "the game's picture there was changed since yours went in; put it "
-                                                "back first"))
+                    result.skipped.append((rel, T("my_pictures.changed_put_back", "the game's picture there was "
+                                                  "changed since yours went in; put it back first")))
                     continue
                 original = original_path.read_bytes()
             elif _under(game_dir, f"{ORIGINALS}/{rel}").is_file():
@@ -787,8 +798,10 @@ def install(game_dir, library, rels=None) -> Result:
             else:
                 original = now
             if picture_size(data) != picture_size(original):
-                result.skipped.append((rel, "yours is not the size of the game's picture there ({} x {}); make it "
-                                            "again".format(*picture_size(original))))
+                width, height = picture_size(original)
+                result.skipped.append((rel, T("my_pictures.wrong_size", "yours is not the size of the game's picture "
+                                              "there ({width} x {height}); make it again", width=width,
+                                              height=height)))
                 continue
             if k not in record and not _under(game_dir, f"{ORIGINALS}/{rel}").is_file():
                 _atomic_write(_under(game_dir, f"{ORIGINALS}/{rel}"), original)
@@ -822,7 +835,7 @@ def put_back(game_dir, rels=None) -> Result:
         original = _under(game_dir, f"{ORIGINALS}/{rel}")
         try:
             if not original.is_file():
-                result.skipped.append((rel, "the game's original is missing"))
+                result.skipped.append((rel, T("my_pictures.original_missing", "the game's original is missing")))
                 del record[k]
                 continue
             if row.get("held"):
@@ -832,8 +845,8 @@ def put_back(game_dir, rels=None) -> Result:
                 result.done.append(rel)
                 continue
             if target.is_file() and _sha(target.read_bytes()) != row.get("sha256"):
-                result.skipped.append((rel, "the picture there was changed since yours went in, so it is left as "
-                                            "it is"))
+                result.skipped.append((rel, T("my_pictures.changed_left", "the picture there was changed since "
+                                              "yours went in, so it is left as it is")))
                 continue
             if target.exists():
                 try:

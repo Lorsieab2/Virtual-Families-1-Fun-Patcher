@@ -26,50 +26,54 @@ from vf1_scrollbars import FlowRow, window_page, wrap_to_width
 import vf1_translations as tr
 import vf1_translations_github as ghub
 import vf1_screen_edge as se
+import vf1_window_text
+from vf1_window_text import E, T, W
 
-TITLE = "Translations"
+TITLE = W("translations.title", "Translations")
 GAME = "vf1"
 GAMES = tfmt.GAME_TITLES
-ENGLISH = tfmt.ENGLISH_ORIGINAL
-OTHER_LANGUAGE = "Other language..."
+# tfmt.ENGLISH_ORIGINAL, as the window shows it (with T)
+ENGLISH = W("translations.english_original", "English (original)")
+OTHER_LANGUAGE = W("translations.other_language", "Other language...")
 AUTOSAVE_MS = 800
 
+# The guide's last line, filled with the share words, the address and translation_format's email message.
+HELP_SHARE = W("translations.help_share", "{invite} {how} You need a free GitHub account ({url}). {email_message}")
 HELP = (
-    "Translations",
+    TITLE,
     [
-        "Play Virtual Families in another language, or make a translation yourself. Patch the game with the "
+        W("translations.help_play", "Play Virtual Families in another language, or make a translation yourself. Patch the game with the "
         "\"Translations\" setting on (it is on by default), then choose the language here: it applies from the "
-        "next game start, without patching again. \"English (original)\" changes nothing.",
-        "Make a translation: choose a language and press Make a translation... The patcher writes a file with "
+        "next game start, without patching again. \"English (original)\" changes nothing."),
+        W("translations.help_make", "Make a translation: choose a language and press Make a translation... The patcher writes a file with "
         "every English line of the game, and opens it in the built-in editor: "
         "the English on the left, your translation on the right, search, \"show untranslated only\", how much "
         "is done, and a preview in the game's own font that warns when a line is too long. Placeholders such "
         "as %d and {name} must stay; the editor shows them in color and says when one is missing. It "
         "saves by itself. The file is plain UTF-8 text, so Notepad or a spreadsheet (as tab-separated text) "
-        "work too.",
-        "People: in a line the game fills with a name, {he/she} is the person's sex; write it in your "
+        "work too."),
+        W("translations.help_people", "People: in a line the game fills with a name, {he/she} is the person's sex; write it in your "
         "language, e.g. {il/elle}, or {name: m=prêt | f=prête}. Numbers: {award: one=pièce | other=pièces} "
-        "(the game shows its other form). docs/translations.md explains everything.",
-        "Add translation file... (or drag a .txt file onto this window) checks a file you were sent and adds "
-        "it to the list.",
-        "The list takes several at once: click one, Ctrl+click to add or remove one, Shift+click for a range, "
+        "(the game shows its other form). docs/translations.md explains everything."),
+        W("translations.help_add", "Add translation file... (or drag a .txt file onto this window) checks a file you were sent and adds "
+        "it to the list."),
+        W("translations.help_list", "The list takes several at once: click one, Ctrl+click to add or remove one, Shift+click for a range, "
         "Ctrl+A or Select All for everything. Selecting never changes the game's language: that is only "
-        "\"Language in the game\" at the top.",
-        "Download from GitHub... lists the translations in the public translations folder on the patcher's "
+        "\"Language in the game\" at the top."),
+        W("translations.help_download", "Download from GitHub... lists the translations in the public translations folder on the patcher's "
         "GitHub page (language, credit, when it last changed, and \"Update available\" when yours differs): "
-        "select one or more and press Download. No account is needed and nothing about you is sent.",
-        "Export... saves a copy of each selected translation (one file each). Delete... moves the selected "
+        "select one or more and press Download. No account is needed and nothing about you is sent."),
+        W("translations.help_export", "Export... saves a copy of each selected translation (one file each). Delete... moves the selected "
         "files to the Windows Recycle Bin, after one Yes/No (No does nothing), so you can restore them from "
         "there. \"English (original)\" is part of the game and is never deleted. A translation that came with "
         "the patcher comes back with the next patcher update, and any translation on GitHub can be downloaded "
         "again with Download from GitHub.... Deleting the language the game uses puts the "
-        "game back in English from its next start, as choosing English does.",
-        "The template has every text the patches add too: the Upgrades menu and its pages, their messages, the "
-        "captions under a villager. The Family History log file stays in English. Any Unicode letter can be used.",
-        "After a patcher update, new lines appear untranslated in the editor and your translation keeps "
-        "working; a line whose English changed shows the new English until you translate it again.",
-        tr.SHARE_INVITE + " " + tr.SHARE_HOW + " You need a free GitHub account (" + tr.SIGNUP_URL + "). "
-        + tfmt.EMAIL_MESSAGE,
+        "game back in English from its next start, as choosing English does."),
+        W("translations.help_template", "The template has every text the patches add too: the Upgrades menu and its pages, their messages, the "
+        "captions under a villager. The Family History log file stays in English. Any Unicode letter can be used."),
+        W("translations.help_update", "After a patcher update, new lines appear untranslated in the editor and your translation keeps "
+        "working; a line whose English changed shows the new English until you translate it again."),
+        E(HELP_SHARE, invite=tr.SHARE_INVITE, how=tr.SHARE_HOW, url=tr.SIGNUP_URL, email_message=tfmt.EMAIL_MESSAGE),
     ],
 )
 
@@ -174,7 +178,7 @@ class TranslationsWindow:
         self.editors: list[TranslationEditor] = []
 
         win = self.window = tk.Toplevel(master)
-        win.title(TITLE)
+        win.title(T(TITLE))
         win.geometry("760x620")
         win.minsize(640, 520)
         # The page scrolls only when the window is smaller than it can shrink to (the list gives way first).
@@ -183,12 +187,13 @@ class TranslationsWindow:
         row = ttk.Frame(frame)
         row.pack(fill="x")
         self.game_var = tk.StringVar(master=win, value=GAMES[GAME])
-        ttk.Label(row, text="Virtual Families 1", font=("Segoe UI", 10, "bold")).pack(side="left")
+        ttk.Label(row, text=T("translations.game_heading", "Virtual Families 1"),
+                  font=("Segoe UI", 10, "bold")).pack(side="left")
         ttk.Button(row, text="?", width=2, command=self.show_guide).pack(side="right")
 
-        group = ttk.LabelFrame(frame, text="Language in the game", padding=10)
+        group = ttk.LabelFrame(frame, text=T("translations.language_in_game", "Language in the game"), padding=10)
         group.pack(fill="x", pady=(10, 0))
-        self.language_var = tk.StringVar(master=win, value=ENGLISH)
+        self.language_var = tk.StringVar(master=win, value=T(ENGLISH))
         self.language_box = ttk.Combobox(group, textvariable=self.language_var, state="readonly", width=48)
         self.language_box.pack(anchor="w")
         self.language_box.bind("<<ComboboxSelected>>", lambda _e: self.choose())
@@ -196,17 +201,22 @@ class TranslationsWindow:
         wrap_to_width(ttk.Label(group, textvariable=self.choice_status, foreground="#245a9a", justify="left")).pack(
             anchor="w", fill="x", pady=(4, 0))
 
-        group = ttk.LabelFrame(frame, text="Make a translation", padding=10)
+        group = ttk.LabelFrame(frame, text=T("translations.make_group", "Make a translation"), padding=10)
         group.pack(fill="x", pady=(10, 0))
-        names = [name for name, _code in tr.LANGUAGES] + [OTHER_LANGUAGE]
+        # The languages' own names (never translated), then "Other language..." (told apart by its place, make).
+        names = [name for name, _code in tr.LANGUAGES] + [T(OTHER_LANGUAGE)]
         self.new_language = tk.StringVar(master=win, value=names[0])
-        ttk.Combobox(group, textvariable=self.new_language, values=names, state="readonly", width=28).pack(side="left")
-        ttk.Button(group, text="Make a translation...", command=self.make).pack(side="left", padx=(8, 0))
+        self.new_language_box = ttk.Combobox(group, textvariable=self.new_language, values=names, state="readonly",
+                                             width=28)
+        self.new_language_box.pack(side="left")
+        ttk.Button(group, text=T("translations.make", "Make a translation..."), command=self.make).pack(
+            side="left", padx=(8, 0))
 
         # The list is the part that gives way when the window is short: it is packed last, and what sits under it
         # (and under its box: Share and Close) is packed first from the bottom up. Packed in reading order, the
         # buttons under the list were squeezed to slivers instead.
-        list_group = group = ttk.LabelFrame(frame, text="Translations in the patcher", padding=10)
+        list_group = group = ttk.LabelFrame(frame, text=T("translations.in_patcher", "Translations in the patcher"),
+                                            padding=10)
         # Several at once: click, Ctrl+click, Shift+click (Tk's "extended" mode), Ctrl+A and Select All.
         # Selecting here never changes the game's language; that is only the box above.
         self.listbox = tk.Listbox(group, height=7, activestyle="none", selectmode="extended", exportselection=False)
@@ -219,33 +229,38 @@ class TranslationsWindow:
         self.listbox.pack(fill="both", expand=True)
         group = under_list
         wrap_to_width(ttk.Label(group, justify="left", foreground="#666666",
-                                text="Click to select; Ctrl+click or Shift+click to select more; Ctrl+A or Select "
-                                     "All for everything. The language the game uses is chosen above, under "
-                                     "\"Language in the game\".")).pack(anchor="w", fill="x", pady=(4, 0))
+                                text=T("translations.list_hint", "Click to select; Ctrl+click or Shift+click to "
+                                       "select more; Ctrl+A or Select All for everything. The language the game uses "
+                                       "is chosen above, under \"Language in the game\".")
+                                )).pack(anchor="w", fill="x", pady=(4, 0))
         # Rows of buttons that wrap onto another line when the window is narrow.
         buttons = FlowRow(group, gap=8)
         buttons.pack(fill="x", pady=(6, 0))
-        for text, command in (("Add translation file...", self.add_dialog), ("Edit...", self.edit),
-                              ("Check", self.check), ("Export...", self.export), ("Open folder", self.open_folder)):
+        for text, command in ((T("translations.add_file", "Add translation file..."), self.add_dialog),
+                              (T("translations.edit", "Edit..."), self.edit),
+                              (T("translations.check", "Check"), self.check),
+                              (T("translations.export", "Export..."), self.export),
+                              (T("translations.open_folder", "Open folder"), self.open_folder)):
             buttons.add(ttk.Button(buttons, text=text, command=command))
         buttons = FlowRow(group, gap=8)
         buttons.pack(fill="x", pady=(6, 0))
-        for text, command in (("Select All", self.select_all), ("Delete...", self.delete),
-                              ("Download from GitHub...", self.download)):
+        for text, command in ((T("translations.select_all", "Select All"), self.select_all),
+                              (T("translations.delete", "Delete..."), self.delete),
+                              (T("translations.download", "Download from GitHub..."), self.download)):
             buttons.add(ttk.Button(buttons, text=text, command=command))
         self.drop_hint = tk.StringVar(master=win, value="")
         wrap_to_width(ttk.Label(group, textvariable=self.drop_hint, foreground="#666666", justify="left")).pack(
             anchor="w", fill="x", pady=(4, 0))
 
-        close = ttk.Button(frame, text="Close", command=self.close)
+        close = ttk.Button(frame, text=T("translations.close", "Close"), command=self.close)
         close.pack(side="bottom", anchor="e", pady=(10, 0))
-        group = ttk.LabelFrame(frame, text="Share", padding=10)
+        group = ttk.LabelFrame(frame, text=T("translations.share_group", "Share"), padding=10)
         group.pack(side="bottom", fill="x", pady=(10, 0))
-        wrap_to_width(ttk.Label(group, text=tr.SHARE_INVITE, justify="left")).pack(anchor="w", fill="x")
-        wrap_to_width(ttk.Label(group, text=tr.SHARE_HOW, justify="left")).pack(anchor="w", fill="x", pady=(2, 6))
+        wrap_to_width(ttk.Label(group, text=T(tr.SHARE_INVITE), justify="left")).pack(anchor="w", fill="x")
+        wrap_to_width(ttk.Label(group, text=T(tr.SHARE_HOW), justify="left")).pack(anchor="w", fill="x", pady=(2, 6))
         share_row = ttk.Frame(group)
         share_row.pack(anchor="w")
-        ttk.Button(share_row, text="Share on GitHub...", command=self.share).pack(side="left")
+        ttk.Button(share_row, text=T("translations.share", "Share on GitHub..."), command=self.share).pack(side="left")
         ttk.Button(share_row, text="?", width=2, command=self.show_guide).pack(side="left", padx=(4, 0))
 
         list_group.pack(fill="both", expand=True, pady=(10, 0))
@@ -253,7 +268,8 @@ class TranslationsWindow:
         win.bind("<Escape>", lambda _e: self.close())
 
         self.drop = FileDrop(win, self.add_files)
-        self.drop_hint.set("Or drag a translation file (.txt) onto this window." if self.drop.active else "")
+        self.drop_hint.set(T("translations.drop_hint", "Or drag a translation file (.txt) onto this window.")
+                           if self.drop.active else "")
         self.refresh()
 
     # ---------------------------------------------------------------- state
@@ -264,22 +280,34 @@ class TranslationsWindow:
     def refresh(self) -> None:
         game = self.game
         self.items = tr.installed(game, self.folder)
-        labels = [ENGLISH] + [i.label + ("  (from GitHub)" if i.shipped else "") for i in self.items]
+        labels = [T(ENGLISH)] + [T("translations.choice_from_github", "{label}  (from GitHub)", label=i.label)
+                                 if i.shipped else i.label for i in self.items]
         self.language_box.configure(values=labels)
         chosen = tr.chosen_path(game, tr.load_choices(self.choices_path), self.folder)
         index = next((n + 1 for n, i in enumerate(self.items) if chosen and i.path.resolve() == chosen.resolve()), 0)
         self.language_var.set(labels[index])
         self.listbox.delete(0, "end")
-        self.listbox.insert("end", f"{ENGLISH}   (part of the game)")
+        self.listbox.insert("end", T("translations.english_row", "{english}   (part of the game)",
+                                     english=T(ENGLISH)))
         for item in self.items:
-            self.listbox.insert("end", f"{item.label}   [{item.path.name}]" + ("   (from GitHub)" if item.shipped else ""))
+            self.listbox.insert("end", self.row_text(item))
         copies = tr.game_copies(game, self.game_folders(game))
         if copies:
-            self.choice_status.set(f"Applies from the next game start ({len(copies)} copy/copies of {GAMES[game]} "
-                                   "with the Translations setting).")
+            self.choice_status.set(T("translations.applies_next_start", "Applies from the next game start ({count} "
+                                     "copy/copies of {game} with the Translations setting).", count=len(copies),
+                                     game=GAMES[game]))
         else:
-            self.choice_status.set(f"No modded copy of {GAMES[game]} with the Translations setting was found: "
-                                   "patch the game with it on, then choose the language here.")
+            self.choice_status.set(T("translations.no_modded_copy", "No modded copy of {game} with the Translations "
+                                     "setting was found: patch the game with it on, then choose the language here.",
+                                     game=GAMES[game]))
+
+    @staticmethod
+    def row_text(item: tr.Installed) -> str:
+        """A translation's row in the list (and in Delete...'s question)."""
+        if item.shipped:
+            return T("translations.row_from_github", "{label}   [{file}]   (from GitHub)", label=item.label,
+                     file=item.path.name)
+        return T("translations.row", "{label}   [{file}]", label=item.label, file=item.path.name)
 
     def game_folders(self, game: str) -> list[str]:
         return self.folders.get(game, [])
@@ -310,17 +338,20 @@ class TranslationsWindow:
     # ---------------------------------------------------------------- choosing
     def choose(self) -> list[Path]:
         game = self.game
-        labels = list(self.language_box.cget("values"))
-        index = labels.index(self.language_var.get()) if self.language_var.get() in labels else 0
+        index = max(self.language_box.current(), 0)        # the row picked (0: English), never its words
         path = self.items[index - 1].path if index > 0 else None
         written = tr.apply_choice(game, path, self.game_folders(game), self.choices_path, self.folder)
-        language = self.items[index - 1].language if index > 0 else ENGLISH
+        # windows opened from now on are in the chosen language
+        vf1_window_text.reload(tr.load_choices(self.choices_path), self.folder)
+        language = self.items[index - 1].language if index > 0 else T(ENGLISH)
         if written:
-            self.choice_status.set(f"{GAMES[game]} will be in {language} from its next start "
-                                   f"({len(written)} copy/copies updated). No patching needed.")
+            self.choice_status.set(T("translations.chosen_written", "{game} will be in {language} from its next "
+                                     "start ({count} copy/copies updated). No patching needed.", game=GAMES[game],
+                                     language=language, count=len(written)))
         else:
-            self.choice_status.set(f"Remembered: {language}. No copy of {GAMES[game]} with the Translations "
-                                   "setting was found yet; the next patch uses it.")
+            self.choice_status.set(T("translations.chosen_remembered", "Remembered: {language}. No copy of {game} "
+                                     "with the Translations setting was found yet; the next patch uses it.",
+                                     language=language, game=GAMES[game]))
         return written
 
     # ---------------------------------------------------------------- the English lines
@@ -330,13 +361,17 @@ class TranslationsWindow:
         candidates = list(self.game_folders(game))
         exe = tstr.find_vanilla_exe(candidates)
         if exe is None and ask:
-            messagebox.showinfo(TITLE, f"Choose your original (unpatched) {GAMES[game]} folder: the patcher reads "
-                                       "the game's English lines from it (it never changes it).", parent=self.window)
-            folder = filedialog.askdirectory(parent=self.window, title=f"The original {GAMES[game]} folder")
+            messagebox.showinfo(T(TITLE), T("translations.choose_original", "Choose your original (unpatched) "
+                                            "{game} folder: the patcher reads the game's English lines from it (it "
+                                            "never changes it).", game=GAMES[game]), parent=self.window)
+            folder = filedialog.askdirectory(parent=self.window, title=T("translations.original_folder",
+                                                                         "The original {game} folder",
+                                                                         game=GAMES[game]))
             if folder:
                 exe = tstr.find_vanilla_exe([folder])
                 if exe is None:
-                    messagebox.showerror(TITLE, f"That folder has no {tstr.EXE_NAMES[0]}.", parent=self.window)
+                    messagebox.showerror(T(TITLE), T("translations.no_exe", "That folder has no {file}.",
+                                                     file=tstr.EXE_NAMES[0]), parent=self.window)
         if exe is None:
             return None
         self.entries_cache[game] = tstr.entries_for(exe.read_bytes())
@@ -347,15 +382,16 @@ class TranslationsWindow:
         game = self.game
         name = self.new_language.get()
         code = dict(tr.LANGUAGES).get(name, "")
-        if name == OTHER_LANGUAGE:
-            name = (simpledialog.askstring(TITLE, "The language's own name (as its speakers write it):",
-                                           parent=self.window) or "").strip()
+        if self.new_language_box.current() == len(tr.LANGUAGES):         # the last row: Other language...
+            name = (simpledialog.askstring(T(TITLE), T("translations.own_name", "The language's own name (as its "
+                                                     "speakers write it):"), parent=self.window) or "").strip()
             if not name:
                 return None
-            code = (simpledialog.askstring(TITLE, "Its language code (e.g. fr, tr, ja, zh-Hans); leave empty "
-                                                  "if you do not know it:", parent=self.window) or "").strip()
+            code = (simpledialog.askstring(T(TITLE), T("translations.code", "Its language code (e.g. fr, tr, ja, "
+                                                     "zh-Hans); leave empty if you do not know it:"),
+                                           parent=self.window) or "").strip()
         if tfmt.contains_email(name) or tfmt.contains_email(code):
-            messagebox.showerror(TITLE, tfmt.EMAIL_MESSAGE, parent=self.window)
+            messagebox.showerror(T(TITLE), tfmt.EMAIL_MESSAGE, parent=self.window)
             return None
         entries = self.entries(game)
         if entries is None:
@@ -371,10 +407,12 @@ class TranslationsWindow:
     def edit(self) -> None:
         item = self.selected()
         if item is None:
-            messagebox.showinfo(TITLE, "Choose one translation in the list first.", parent=self.window)
+            messagebox.showinfo(T(TITLE), T("translations.choose_one", "Choose one translation in the list first."),
+                                parent=self.window)
             return
         if item.shipped and not messagebox.askyesno(
-                TITLE, "This translation came with the patcher. Edit a copy of it as your own?", parent=self.window):
+                T(TITLE), T("translations.edit_copy", "This translation came with the patcher. Edit a copy of it as "
+                            "your own?"), parent=self.window):
             return
         path = item.path
         if item.shipped:
@@ -401,11 +439,15 @@ class TranslationsWindow:
             info = tr.read_info(path, game)
             for copy in tr.game_copies(game, self.game_folders(game)):
                 tr.write_choice(copy, game, path, info.language if info else "")
+            # the chosen translation changed: windows opened from now on show its new words
+            vf1_window_text.reload(tr.load_choices(self.choices_path), self.folder)
 
     # ---------------------------------------------------------------- adding, checking, exporting
     def add_dialog(self) -> None:
-        names = filedialog.askopenfilenames(parent=self.window, title="Add translation file",
-                                            filetypes=(("Translation files", "*.txt"), ("All files", "*.*")))
+        names = filedialog.askopenfilenames(parent=self.window, title=T("translations.add_title",
+                                                                        "Add translation file"),
+                                            filetypes=((T("translations.file_type", "Translation files"), "*.txt"),
+                                                       (T("translations.all_files", "All files"), "*.*")))
         if names:
             self.add_files([Path(n) for n in names])
 
@@ -416,7 +458,8 @@ class TranslationsWindow:
         for path in paths:
             game = self._game_of(path)
             if game is None:
-                messages.append(f"{path.name}: not a translation for Virtual Families (format 1).")
+                messages.append(T("translations.not_a_translation", "{file}: not a translation for Virtual "
+                                  "Families (format 1).", file=path.name))
                 continue
             try:
                 target, report = tr.install_file(path, game, self.entries(game, ask=False), self.folder)
@@ -424,10 +467,11 @@ class TranslationsWindow:
                 messages.append(f"{path.name}: {exc}")
                 continue
             added.append(target)
-            messages.append(f"{path.name}: added for {GAMES[game]} as {target.name}.\n{report.summary()}")
+            messages.append(T("translations.added", "{file}: added for {game} as {target}.\n{report}",
+                              file=path.name, game=GAMES[game], target=target.name, report=report.summary()))
         if paths:
             self.refresh()
-            messagebox.showinfo(TITLE, "\n\n".join(messages)[:6000], parent=self.window)
+            messagebox.showinfo(T(TITLE), "\n\n".join(messages)[:6000], parent=self.window)
         return added
 
     @staticmethod
@@ -443,12 +487,13 @@ class TranslationsWindow:
     def check(self) -> str:
         item = self.selected()
         if item is None:
-            messagebox.showinfo(TITLE, "Choose one translation in the list first.", parent=self.window)
+            messagebox.showinfo(T(TITLE), T("translations.choose_one", "Choose one translation in the list first."),
+                                parent=self.window)
             return ""
         parsed = tfmt.parse_bytes(item.path.read_bytes(), self.game)
         summary = tfmt.validate(parsed, self.entries(self.game, ask=False)).summary()
         summary += self.screen_report(parsed)
-        messagebox.showinfo(TITLE, summary[:6000], parent=self.window)
+        messagebox.showinfo(T(TITLE), summary[:6000], parent=self.window)
         return summary
 
     def screen_report(self, parsed) -> str:
@@ -467,11 +512,14 @@ class TranslationsWindow:
             if row.translation:
                 text = tfmt.evaluate(row.translation, sexes={"name": "f", "name2": "m"})
                 for _line, width, name in se.too_wide(fonts, text):
-                    wide.append(f"{row.key}: {width} pixels in {name}")
+                    wide.append(T("translations.wide_line", "{key}: {width} pixels in {font}", key=row.key,
+                                  width=width, font=name))
         if not wide:
             return ""
-        return (f"\n\n{len(wide)} line(s) are wider than the game's screen ({se.SCREEN_W} pixels); the game moves each "
-                "to the screen's edge or cuts it with \"…\" (Wrap to fit in Edit... breaks them):\n" + "\n".join(wide[:30]))
+        return ("\n\n" + T("translations.too_wide", "{count} line(s) are wider than the game's screen ({screen} "
+                           "pixels); the game moves each to the screen's edge or cuts it with \"…\" (Wrap to fit in "
+                           "Edit... breaks them):", count=len(wide), screen=se.SCREEN_W)
+                + "\n" + "\n".join(wide[:30]))
 
     def export(self) -> list[Path]:
         """Export...: a copy of each selected translation, one file each. One selected: saved where and as
@@ -480,15 +528,20 @@ class TranslationsWindow:
         if not items and not self.listbox.curselection() and len(self.items) == 1:
             items = list(self.items)
         if not items:
-            messagebox.showinfo(TITLE, "Choose the translations to export in the list first (\"English (original)\" "
-                                       "is part of the game, not a file).", parent=self.window)
+            messagebox.showinfo(T(TITLE), T("translations.choose_export", "Choose the translations to export in "
+                                            "the list first (\"English (original)\" is part of the game, not a "
+                                            "file)."), parent=self.window)
             return []
         if len(items) == 1:
-            name = filedialog.asksaveasfilename(parent=self.window, title="Export translation",
+            name = filedialog.asksaveasfilename(parent=self.window, title=T("translations.export_title",
+                                                                            "Export translation"),
                                                 initialfile=items[0].path.name, defaultextension=".txt",
-                                                filetypes=(("Translation files", "*.txt"),))
+                                                filetypes=((T("translations.file_type", "Translation files"),
+                                                            "*.txt"),))
             return [tr.export_file(items[0].path, Path(name))] if name else []
-        folder = filedialog.askdirectory(parent=self.window, title=f"Export {len(items)} translations to")
+        folder = filedialog.askdirectory(parent=self.window, title=T("translations.export_to",
+                                                                     "Export {count} translations to",
+                                                                     count=len(items)))
         if not folder:
             return []
         targets: list[Path] = []
@@ -501,8 +554,9 @@ class TranslationsWindow:
             targets.append(target)
         existing = [t for t in targets if t.exists()]
         if existing and not messagebox.askyesno(
-                TITLE, "These files are already there:\n\n" + "\n".join(t.name for t in existing)
-                + "\n\nReplace them? (No skips them.)", default="no", parent=self.window):
+                T(TITLE), T("translations.already_there", "These files are already there:\n\n{files}\n\nReplace "
+                            "them? (No skips them.)", files="\n".join(t.name for t in existing)), default="no",
+                parent=self.window):
             pairs = [(i, t) for i, t in zip(items, targets) if t not in existing]
         else:
             pairs = list(zip(items, targets))
@@ -513,30 +567,34 @@ class TranslationsWindow:
                 written.append(tr.export_file(item.path, target))
             except OSError as exc:
                 problems.append(f"{item.path.name}: {exc.strerror or exc}")
-        message = f"Exported {len(written)} translation(s) to {folder}."
+        message = T("translations.exported", "Exported {count} translation(s) to {folder}.", count=len(written),
+                    folder=folder)
         if problems:
-            message += "\n\nNot exported:\n" + "\n".join(problems)
-        messagebox.showinfo(TITLE, message, parent=self.window)
+            message += "\n\n" + T("translations.not_exported", "Not exported:") + "\n" + "\n".join(problems)
+        messagebox.showinfo(T(TITLE), message, parent=self.window)
         return written
 
     # ---------------------------------------------------------------- deleting
     def delete_prompt(self, items: list[tr.Installed], english: bool, chosen: Path | None) -> str:
         """The one Yes/No question Delete... asks: every file, and what happens."""
-        lines = [f"Delete {'this translation' if len(items) == 1 else f'these {len(items)} translations'}? "
-                 "The files go to the Windows Recycle Bin, so you can restore them from there.", ""]
+        lines = [T("translations.delete_question", "Delete {count: one=this translation | other=these {count} "
+                   "translations}? The files go to the Windows Recycle Bin, so you can restore them from there.",
+                   count=len(items)), ""]
         for item in items:
-            lines.append(f"    {item.label}   [{item.path.name}]" + ("   (from GitHub)" if item.shipped else ""))
+            lines.append("    " + self.row_text(item))
         notes: list[str] = []
         if any(item.shipped for item in items):
-            notes.append("A translation that came with the patcher comes back with the next patcher update.")
-        notes.append("Any translation on the patcher's GitHub page can also be downloaded again with "
-                     "Download from GitHub....")
+            notes.append(T("translations.comes_back", "A translation that came with the patcher comes back with the "
+                           "next patcher update."))
+        notes.append(T("translations.download_again", "Any translation on the patcher's GitHub page can also be "
+                       "downloaded again with Download from GitHub...."))
         active = next((i for i in items if chosen is not None and i.path.resolve() == chosen.resolve()), None)
         if active is not None:
-            notes.append(f"{active.label} is the language in the game now: the game goes back to {ENGLISH} from "
-                         "its next start.")
+            notes.append(T("translations.deleting_chosen", "{language} is the language in the game now: the game "
+                           "goes back to {english} from its next start.", language=active.label, english=T(ENGLISH)))
         if english:
-            notes.append(f"{ENGLISH} is part of the game and cannot be deleted: it is skipped.")
+            notes.append(T("translations.english_skipped", "{english} is part of the game and cannot be deleted: it "
+                           "is skipped.", english=T(ENGLISH)))
         return "\n".join(lines + ([""] + notes if notes else []))
 
     def delete(self) -> list[Path]:
@@ -546,19 +604,23 @@ class TranslationsWindow:
         items = self.selected_items()
         english = self.english_selected()
         if not items:
-            messagebox.showinfo(TITLE, f"{ENGLISH} is part of the game and cannot be deleted." if english else
-                                "Choose the translations to delete in the list first.", parent=self.window)
+            messagebox.showinfo(T(TITLE), T("translations.english_not_deleted", "{english} is part of the game and "
+                                            "cannot be deleted.", english=T(ENGLISH)) if english else
+                                T("translations.choose_delete", "Choose the translations to delete in the list "
+                                  "first."), parent=self.window)
             return []
         game = self.game
         chosen = tr.chosen_path(game, tr.load_choices(self.choices_path), self.folder)
-        if not messagebox.askyesno("Delete translations", self.delete_prompt(items, english, chosen), default="no",
+        if not messagebox.askyesno(T("translations.delete_title", "Delete translations"),
+                                   self.delete_prompt(items, english, chosen), default="no",
                                    icon="warning", parent=self.window):
             return []
         paths = [item.path for item in items]
         try:
             tr.recycle(paths)
         except OSError as exc:
-            messagebox.showerror(TITLE, f"Nothing was deleted: {exc}", parent=self.window)
+            messagebox.showerror(T(TITLE), T("translations.nothing_deleted", "Nothing was deleted: {error}",
+                                             error=exc), parent=self.window)
             self.refresh()
             return []
         gone = {p.resolve() for p in paths}
@@ -567,7 +629,7 @@ class TranslationsWindow:
             self.editors.remove(editor)
         self.refresh()
         if chosen is not None and chosen.resolve() in gone:
-            self.language_var.set(ENGLISH)
+            self.language_box.current(0)            # English (original)
             self.choose()
         return paths
 
@@ -586,13 +648,13 @@ class TranslationsWindow:
     def share(self) -> str | None:
         """Share on GitHub...: the owner's Yes/No first (No does nothing), the credit name typed by the
         player, then the file exported, shown in its folder, and GitHub's form opened."""
-        if not messagebox.askyesno("Share on GitHub", tr.SHARE_CONFIRMATION, default="no", icon="warning",
-                                   parent=self.window):
+        if not messagebox.askyesno(T("translations.share_title", "Share on GitHub"), tr.SHARE_CONFIRMATION,
+                                   default="no", icon="warning", parent=self.window):
             return None
         item = self.selected()
         if item is None:
-            messagebox.showinfo(TITLE, "Choose your translation in the list first, then press Share on GitHub... "
-                                       "again.", parent=self.window)
+            messagebox.showinfo(T(TITLE), T("translations.choose_share", "Choose your translation in the list first, "
+                                            "then press Share on GitHub... again."), parent=self.window)
             return None
         name = CreditDialog(self.window).result
         if name is None:
@@ -600,13 +662,14 @@ class TranslationsWindow:
         try:
             name = tr.check_credit_name(name)
         except tr.TranslationProblem as exc:
-            messagebox.showerror(TITLE, str(exc), parent=self.window)
+            messagebox.showerror(T(TITLE), str(exc), parent=self.window)
             return None
         game = self.game
         parsed = tfmt.parse_bytes(item.path.read_bytes(), game)
         report = tfmt.validate(parsed, self.entries(game, ask=False))
         if not report.usable:
-            messagebox.showerror(TITLE, "This file cannot be shared:\n\n" + report.summary()[:4000], parent=self.window)
+            messagebox.showerror(T(TITLE), T("translations.cannot_share", "This file cannot be shared:\n\n{report}",
+                                             report=report.summary()[:4000]), parent=self.window)
             return None
         shared = self.folder / "Shared"
         shared.mkdir(parents=True, exist_ok=True)
@@ -616,8 +679,9 @@ class TranslationsWindow:
         url = tr.issue_url(game, item.language or item.path.stem.split(" - ", 1)[-1], report.coverage)
         self._show_in_folder(target)
         webbrowser.open(url)
-        messagebox.showinfo(TITLE, f"{target.name} is ready in its folder (now open). On the GitHub page that "
-                                   "opened, drag the file into the form and press Submit.", parent=self.window)
+        messagebox.showinfo(T(TITLE), T("translations.shared", "{file} is ready in its folder (now open). On the "
+                                        "GitHub page that opened, drag the file into the form and press Submit.",
+                                        file=target.name), parent=self.window)
         return url
 
     @staticmethod
@@ -630,16 +694,21 @@ class TranslationsWindow:
     # ---------------------------------------------------------------- the rest
     def show_guide(self) -> tk.Toplevel:
         window = tk.Toplevel(self.window)
-        window.title("How to use: Translations")
+        window.title(T("translations.guide_title", "How to use: Translations"))
         frame = ttk.Frame(window, padding=16)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text=HELP[0], font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
-        for line in HELP[1]:
+        ttk.Label(frame, text=T(HELP[0]), font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
+        # every line as it is (its {he/she} and {name: ...} are examples, never filled), the last with the share words
+        lines = [T(line) for line in HELP[1][:-1]]
+        lines.append(T(HELP_SHARE, invite=T(tr.SHARE_INVITE), how=T(tr.SHARE_HOW), url=tr.SIGNUP_URL,
+                       email_message=tfmt.EMAIL_MESSAGE))
+        for line in lines:
             ttk.Label(frame, text=line, wraplength=520, justify="left").pack(anchor="w", pady=(0, 6))
-        link = tk.Label(frame, text="Create a GitHub account: " + tr.SIGNUP_URL, foreground="#0057c2", cursor="hand2")
+        link = tk.Label(frame, text=T("translations.create_account", "Create a GitHub account: {url}",
+                                      url=tr.SIGNUP_URL), foreground="#0057c2", cursor="hand2")
         link.pack(anchor="w")
         link.bind("<Button-1>", lambda _e: webbrowser.open(tr.SIGNUP_URL))
-        ttk.Button(frame, text="Close", command=window.destroy).pack(anchor="e", pady=(8, 0))
+        ttk.Button(frame, text=T("translations.close", "Close"), command=window.destroy).pack(anchor="e", pady=(8, 0))
         return window
 
     def close(self) -> None:
@@ -655,8 +724,10 @@ class DownloadDialog:
     Shift+click, Select All); Download checks each as data before it is installed. The list is read in the
     background; `http` is the downloader (tests pass a stand-in) and `background` False reads it at once."""
 
-    COLUMNS = (("language", "Language", 200), ("credit", "Credit", 150), ("changed", "Last changed", 100),
-               ("status", "Status", 130))
+    COLUMNS = (("language", W("translations.column_language", "Language"), 200),
+               ("credit", W("translations.column_credit", "Credit"), 150),
+               ("changed", W("translations.column_changed", "Last changed"), 100),
+               ("status", W("translations.column_status", "Status"), 130))
 
     def __init__(self, master, folder: Path, on_installed=None, http=None, background: bool = True) -> None:
         self.folder = folder
@@ -664,27 +735,29 @@ class DownloadDialog:
         self.http = http or ghub.fetch
         self.remotes: list[ghub.Remote] = []
         win = self.window = tk.Toplevel(master)
-        win.title("Download from GitHub")
+        win.title(T("translations.download_title", "Download from GitHub"))
         win.geometry("660x420")
         frame = ttk.Frame(win, padding=12)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text="Translations in the public translations folder on the patcher's GitHub page. Select "
-                              "one or more (Ctrl+click, Shift+click) and press Download. No account is needed and "
-                              "nothing about you is sent.", wraplength=620).pack(anchor="w")
+        ttk.Label(frame, text=T("translations.download_intro", "Translations in the public translations folder on "
+                                "the patcher's GitHub page. Select one or more (Ctrl+click, Shift+click) and press "
+                                "Download. No account is needed and nothing about you is sent."),
+                  wraplength=620).pack(anchor="w")
         self.tree = ttk.Treeview(frame, columns=[c for c, _t, _w in self.COLUMNS], show="headings",
                                  selectmode="extended", height=10)
         for column, title, width in self.COLUMNS:
-            self.tree.heading(column, text=title)
+            self.tree.heading(column, text=T(title))
             self.tree.column(column, width=width, anchor="w")
         self.tree.pack(fill="both", expand=True, pady=(8, 0))
-        self.status = tk.StringVar(master=win, value="Reading the list from GitHub...")
+        self.status = tk.StringVar(master=win, value=T("translations.reading_list", "Reading the list from GitHub..."))
         ttk.Label(frame, textvariable=self.status, wraplength=620, foreground="#245a9a").pack(anchor="w", pady=(6, 0))
         row = ttk.Frame(frame)
         row.pack(fill="x", pady=(8, 0))
-        ttk.Button(row, text="Select All", command=self.select_all).pack(side="left")
-        self.download_button = ttk.Button(row, text="Download", command=self.download)
+        ttk.Button(row, text=T("translations.select_all", "Select All"), command=self.select_all).pack(side="left")
+        self.download_button = ttk.Button(row, text=T("translations.download_button", "Download"),
+                                          command=self.download)
         self.download_button.pack(side="left", padx=(8, 0))
-        ttk.Button(row, text="Close", command=win.destroy).pack(side="right")
+        ttk.Button(row, text=T("translations.close", "Close"), command=win.destroy).pack(side="right")
         win.bind("<Escape>", lambda _e: win.destroy())
         if background:
             threading.Thread(target=self._read_in_background, daemon=True).start()
@@ -708,16 +781,21 @@ class DownloadDialog:
         self.remotes = list(remotes)
         self.tree.delete(*self.tree.get_children())
         for n, (remote, label) in enumerate(zip(self.remotes, ghub.labels(self.remotes))):
-            status = remote.problem and f"Cannot be used: {remote.problem}" or remote.status
+            status = remote.problem and T("translations.remote_problem", "Cannot be used: {problem}",
+                                          problem=remote.problem) or T(remote.status)
             self.tree.insert("", "end", iid=str(n), values=(label, remote.translator, remote.changed or "?", status))
         if problem:
             self.status.set(problem)
         elif not self.remotes:
-            self.status.set("There are no translations on GitHub yet.")
+            self.status.set(T("translations.none_on_github", "There are no translations on GitHub yet."))
         else:
             updates = sum(1 for r in self.remotes if r.status == ghub.UPDATE)
-            self.status.set(f"{len(self.remotes)} translation(s) on GitHub" + (f", {updates} with an update." if updates
-                                                                              else "."))
+            if updates:
+                self.status.set(T("translations.on_github_updates", "{count} translation(s) on GitHub, {updates} with "
+                                  "an update.", count=len(self.remotes), updates=updates))
+            else:
+                self.status.set(T("translations.on_github", "{count} translation(s) on GitHub.",
+                                  count=len(self.remotes)))
 
     def select_all(self) -> None:
         self.tree.selection_set(self.tree.get_children())
@@ -728,15 +806,16 @@ class DownloadDialog:
     def download(self) -> list:
         chosen = [r for r in self.selected() if not r.problem]
         if not chosen:
-            self.status.set("Select the translations to download first.")
+            self.status.set(T("translations.select_to_download", "Select the translations to download first."))
             return []
         results = ghub.install(chosen, self.folder, self.http)
         done = [r for r, path, _p in results if path is not None]
         failed = [f"{r.name}: {p}" for r, path, p in results if path is None]
         self.show(self.remotes)
-        message = f"Downloaded {len(done)} translation(s); choose one under \"Language in the game\"."
+        message = T("translations.downloaded", "Downloaded {count} translation(s); choose one under \"Language in "
+                    "the game\".", count=len(done))
         if failed:
-            message += " Not downloaded: " + "; ".join(failed)
+            message += " " + T("translations.not_downloaded", "Not downloaded: {files}", files="; ".join(failed))
         self.status.set(message)
         if done and self.on_installed is not None:
             self.on_installed()
@@ -752,21 +831,23 @@ class CreditDialog:
     def __init__(self, master) -> None:
         self.result: str | None = None
         win = self.window = tk.Toplevel(master)
-        win.title("Credit name")
+        win.title(T("translations.credit_title", "Credit name"))
         win.transient(master)
         frame = ttk.Frame(win, padding=14)
         frame.pack(fill="both", expand=True)
-        ttk.Label(frame, text="Credit name (required):", font=("Segoe UI", 10, "bold")).pack(anchor="w")
+        ttk.Label(frame, text=T("translations.credit_label", "Credit name (required):"),
+                  font=("Segoe UI", 10, "bold")).pack(anchor="w")
         self.var = tk.StringVar(master=win, value="")
         self.entry = ttk.Entry(frame, textvariable=self.var, width=40)
         self.entry.pack(anchor="w", pady=(4, 4))
-        ttk.Label(frame, text=tr.CREDIT_HINT, wraplength=420, foreground="#a33").pack(anchor="w")
+        ttk.Label(frame, text=T(tr.CREDIT_HINT_LINE, email_message=tfmt.EMAIL_MESSAGE), wraplength=420,
+                  foreground="#a33").pack(anchor="w")
         self.error = tk.StringVar(master=win, value="")
         ttk.Label(frame, textvariable=self.error, foreground="#c00", wraplength=420).pack(anchor="w")
         row = ttk.Frame(frame)
         row.pack(anchor="e", pady=(8, 0))
-        ttk.Button(row, text="OK", command=self.ok).pack(side="left")
-        ttk.Button(row, text="Cancel", command=win.destroy).pack(side="left", padx=(8, 0))
+        ttk.Button(row, text=T("translations.ok", "OK"), command=self.ok).pack(side="left")
+        ttk.Button(row, text=T("translations.cancel", "Cancel"), command=win.destroy).pack(side="left", padx=(8, 0))
         win.bind("<Return>", lambda _e: self.ok())
         win.bind("<Escape>", lambda _e: win.destroy())
         self.entry.focus_set()
@@ -792,8 +873,10 @@ PREVIEW_COLOUR = 0xFFFFFFFF
 
 
 class TranslationEditor:
-    STATUS = {"new": "untranslated", "done": "translated", "error": "check it", "changed": "English changed",
-              "old": "not in this version"}
+    STATUS = {"new": W("translations.status_new", "untranslated"), "done": W("translations.status_done", "translated"),
+              "error": W("translations.status_error", "check it"),
+              "changed": W("translations.status_changed", "English changed"),
+              "old": W("translations.status_old", "not in this version")}
 
     def __init__(self, master, game: str, path: Path, entries: list[tfmt.Entry] | None, folders: list[str],
                  on_save=None) -> None:
@@ -809,32 +892,34 @@ class TranslationEditor:
         if entries and not self.file.fatal:
             report = tfmt.update_to_inventory(self.file, entries)
             if report.added or report.changed:
-                self.update_note = (f"{len(report.added)} new line(s) and {len(report.changed)} with changed English "
-                                    "since this file was made are marked untranslated.")
+                self.update_note = T("translations.update_note", "{added} new line(s) and {changed} with changed "
+                                     "English since this file was made are marked untranslated.",
+                                     added=len(report.added), changed=len(report.changed))
                 self.dirty = True
         self.bases = {tfmt.base_key(k) for k in self.entries}
         self.font_candidates = folders
 
         win = self.window = tk.Toplevel(master)
-        win.title(f"Translation editor - {self.path.name}")
+        win.title(T("translations.editor_title", "Translation editor - {file}", file=self.path.name))
         win.geometry("1100x780")
         win.minsize(820, 560)
         frame = ttk.Frame(win, padding=8)
         frame.pack(fill="both", expand=True)
         if self.file.fatal:
-            ttk.Label(frame, text="This file cannot be edited here: " + self.file.fatal, foreground="#c00",
-                      wraplength=900).pack(anchor="w")
+            ttk.Label(frame, text=T("translations.cannot_edit", "This file cannot be edited here: {problem}",
+                                    problem=self.file.fatal), foreground="#c00", wraplength=900).pack(anchor="w")
             return
 
         top = ttk.Frame(frame)
         top.pack(fill="x")
-        ttk.Label(top, text="Search:").pack(side="left")
+        ttk.Label(top, text=T("translations.search", "Search:")).pack(side="left")
         self.search = tk.StringVar(master=win, value="")
         entry = ttk.Entry(top, textvariable=self.search, width=30)
         entry.pack(side="left", padx=(4, 12))
         self.search.trace_add("write", lambda *_a: self.fill())
         self.untranslated_only = tk.BooleanVar(master=win, value=False)
-        ttk.Checkbutton(top, text="Show untranslated only", variable=self.untranslated_only,
+        ttk.Checkbutton(top, text=T("translations.untranslated_only", "Show untranslated only"),
+                        variable=self.untranslated_only,
                         command=self.fill).pack(side="left")
         self.progress = tk.StringVar(master=win, value="")
         ttk.Label(top, textvariable=self.progress, font=("Segoe UI", 10, "bold")).pack(side="right")
@@ -846,8 +931,9 @@ class TranslationEditor:
         table = ttk.Frame(panes)
         self.tree = ttk.Treeview(table, columns=("status", "english", "translation"), show="headings",
                                  selectmode="browse")
-        for column, text, width in (("status", "Status", 120), ("english", "English", 440),
-                                    ("translation", "Translation", 440)):
+        for column, text, width in (("status", T("translations.column_status", "Status"), 120),
+                                    ("english", T("translations.column_english", "English"), 440),
+                                    ("translation", T("translations.column_translation", "Translation"), 440)):
             self.tree.heading(column, text=text)
             self.tree.column(column, width=width, stretch=column != "status")
         bar = ttk.Scrollbar(table, orient="vertical", command=self.tree.yview)
@@ -863,10 +949,10 @@ class TranslationEditor:
         edit = ttk.Frame(panes)
         self.notes = tk.StringVar(master=win, value="")
         ttk.Label(edit, textvariable=self.notes, foreground="#555", wraplength=1000).pack(anchor="w")
-        ttk.Label(edit, text="English:").pack(anchor="w")
+        ttk.Label(edit, text=T("translations.english_label", "English:")).pack(anchor="w")
         self.english_text = tk.Text(edit, height=4, wrap="word", background="#f3f3f3")
         self.english_text.pack(fill="x")
-        ttk.Label(edit, text="Translation:").pack(anchor="w", pady=(4, 0))
+        ttk.Label(edit, text=T("translations.translation_label", "Translation:")).pack(anchor="w", pady=(4, 0))
         self.translation_text = tk.Text(edit, height=5, wrap="word", undo=True)
         self.translation_text.pack(fill="x")
         for widget in (self.english_text, self.translation_text):
@@ -875,8 +961,10 @@ class TranslationEditor:
         self.translation_text.bind("<<Paste>>", lambda _e: self.window.after(1, self.changed))
         tools = ttk.Frame(edit)
         tools.pack(fill="x", pady=(4, 0))
-        ttk.Button(tools, text="Copy English", command=self.copy_english).pack(side="left")
-        self.wrap_button = ttk.Button(tools, text="Wrap to fit", command=self.wrap_to_fit, state="disabled")
+        ttk.Button(tools, text=T("translations.copy_english", "Copy English"), command=self.copy_english).pack(
+            side="left")
+        self.wrap_button = ttk.Button(tools, text=T("translations.wrap_to_fit", "Wrap to fit"),
+                                      command=self.wrap_to_fit, state="disabled")
         self.wrap_button.pack(side="left", padx=(8, 0))
         self.insert_row = ttk.Frame(tools)
         self.insert_row.pack(side="left", padx=(12, 0))
@@ -891,9 +979,9 @@ class TranslationEditor:
 
         bottom = ttk.Frame(frame)
         bottom.pack(fill="x", pady=(6, 0))
-        self.saved = tk.StringVar(master=win, value="Saved automatically.")
+        self.saved = tk.StringVar(master=win, value=T("translations.saved_automatically", "Saved automatically."))
         ttk.Label(bottom, textvariable=self.saved, foreground="#555").pack(side="left")
-        ttk.Button(bottom, text="Close", command=self.close).pack(side="right")
+        ttk.Button(bottom, text=T("translations.close", "Close"), command=self.close).pack(side="right")
         win.protocol("WM_DELETE_WINDOW", self.close)
 
         self.current: tfmt.Row | None = None
@@ -931,7 +1019,7 @@ class TranslationEditor:
                 continue
             iid = f"r{n}"
             self.visible[iid] = row
-            self.tree.insert("", "end", iid=iid, values=(self.STATUS[status], _one_line(row.english),
+            self.tree.insert("", "end", iid=iid, values=(T(self.STATUS[status]), _one_line(row.english),
                                                          _one_line(row.translation)), tags=(status,))
         self.update_progress()
 
@@ -939,7 +1027,8 @@ class TranslationEditor:
         rows = [r for r in self.file.rows if not self.entries or r.key in self.entries]
         done = sum(1 for r in rows if self.status(r) == "done")
         percent = 100.0 * done / len(rows) if rows else 0.0
-        self.progress.set(f"{done} of {len(rows)} lines translated ({percent:.0f}%)")
+        self.progress.set(T("translations.progress", "{done} of {total} lines translated ({percent}%)", done=done,
+                            total=len(rows), percent=f"{percent:.0f}"))
 
     def show_row(self) -> None:
         selection = self.tree.selection()
@@ -966,16 +1055,17 @@ class TranslationEditor:
             row.english, entry.is_format if entry else tfmt.format_of(row.key)).conversions)
         tokens = [c.text for c in template.conversions] + ["{" + v + "}" for v in sorted(template.variables)]
         for token in tokens:
-            ttk.Button(self.insert_row, text=f"Insert {token}", command=lambda t=token: self.insert(t)).pack(side="left", padx=(0, 4))
+            ttk.Button(self.insert_row, text=T("translations.insert_token", "Insert {token}", token=token),
+                       command=lambda t=token: self.insert(t)).pack(side="left", padx=(0, 4))
         if template.variables or template.selects:
-            ttk.Button(self.insert_row, text="Insert {il/elle}",
+            ttk.Button(self.insert_row, text=T("translations.insert_il_elle", "Insert {il/elle}"),
                        command=lambda: self.insert("{il/elle}")).pack(side="left", padx=(0, 4))
-            ttk.Button(self.insert_row, text="Insert a person choice",
+            ttk.Button(self.insert_row, text=T("translations.insert_person", "Insert a person choice"),
                        command=lambda: self.insert("{name: m=... | f=...}")).pack(side="left", padx=(0, 4))
         numbers = [n for n, c in enumerate(template.conversions, 1) if c.is_number]
         if numbers:
             snippet = f"{{%{numbers[0]}: one=... | other=...}}"
-            ttk.Button(self.insert_row, text="Insert a number choice",
+            ttk.Button(self.insert_row, text=T("translations.insert_number", "Insert a number choice"),
                        command=lambda s=snippet: self.insert(s)).pack(side="left", padx=(0, 4))
         self.validate()
         self.schedule_preview()
@@ -1027,12 +1117,12 @@ class TranslationEditor:
         status = self.status(self.current)
         iid = next((i for i, r in self.visible.items() if r is self.current), None)
         if iid is not None:
-            self.tree.item(iid, values=(self.STATUS[status], _one_line(self.current.english), _one_line(text)),
+            self.tree.item(iid, values=(T(self.STATUS[status]), _one_line(self.current.english), _one_line(text)),
                            tags=(status,))
         self.validate()
         self.update_progress()
         self.dirty = True
-        self.saved.set("Unsaved changes...")
+        self.saved.set(T("translations.unsaved", "Unsaved changes..."))
         if self._after is not None:
             self.window.after_cancel(self._after)
         self._after = self.window.after(AUTOSAVE_MS, self.save)
@@ -1055,16 +1145,18 @@ class TranslationEditor:
         if any(ord(c) > 0xFF and c not in "€‚ƒ„…†‡ˆ‰Š‹Œ"
                "Ž‘’“”•–—˜™š›œžŸ"
                for c in row.translation):
-            warnings.append("some letters are outside Latin-1: the game shows them with the patcher's Unicode font "
-                            "setting on, and as ? without it")
+            warnings.append(T("translations.outside_latin1", "some letters are outside Latin-1: the game shows them "
+                              "with the patcher's Unicode font setting on, and as ? without it"))
         if errors:
-            self.message.set("This line will show English: " + "; ".join(errors))
+            self.message.set(T("translations.shows_english", "This line will show English: {problems}",
+                               problems="; ".join(errors)))
             self.message_label.configure(foreground="#c00")
         elif warnings:
-            self.message.set("Note: " + "; ".join(warnings))
+            self.message.set(T("translations.note", "Note: {notes}", notes="; ".join(warnings)))
             self.message_label.configure(foreground="#a60")
         else:
-            self.message.set("OK" if row.translation else "Not translated yet (the game shows the English).")
+            self.message.set(T("translations.line_ok", "OK") if row.translation else
+                             T("translations.not_translated_yet", "Not translated yet (the game shows the English)."))
             self.message_label.configure(foreground="#2a7a2a")
         return errors
 
@@ -1079,7 +1171,8 @@ class TranslationEditor:
         try:
             font = self.game_font()
             if font is None:
-                self.preview_note.set("Preview: no original Virtual Families folder with its fonts was found.")
+                self.preview_note.set(T("translations.no_fonts", "Preview: no original Virtual Families folder with "
+                                        "its fonts was found."))
                 return
             sample = {"name": "Zoë", "name2": "Tom"}
             text = tfmt.evaluate(row.translation or row.english, sexes={"name": "f", "name2": "m"})
@@ -1089,18 +1182,23 @@ class TranslationEditor:
             english = font.render(tfmt.evaluate(row.english), PREVIEW_COLOUR)
             self._photo = image.photo(tk, self.window, max_side=1000)
             self.preview.configure(image=self._photo)
-            note = f"Preview in the game's {font.name} (as said by Zoë)"
+            note = T("translations.preview_in", "Preview in the game's {font} (as said by Zoë)", font=font.name)
             if row.translation and image.width > english.width * 1.2 + 8:
-                note += f" -- wider than the English ({image.width} vs {english.width} pixels): it may not fit its space."
+                note += " -- " + T("translations.preview_wider", "wider than the English ({width} vs {english_width} "
+                                   "pixels): it may not fit its space.", width=image.width,
+                                   english_width=english.width)
             wide = se.too_wide(self.game_fonts, text) if row.translation else []
             if wide:
                 _line, width, name = max(wide, key=lambda w: w[1])
-                note += (f" -- a line is {width} pixels wide in the game's {name}; the screen is {se.SCREEN_W}: the game "
-                         "moves it to the screen's edge or cuts it with \"…\". Wrap to fit breaks it into lines.")
+                note += " -- " + T("translations.preview_too_wide", "a line is {width} pixels wide in the game's "
+                                   "{font}; the screen is {screen}: the game moves it to the screen's edge or cuts it "
+                                   "with \"…\". Wrap to fit breaks it into lines.", width=width, font=name,
+                                   screen=se.SCREEN_W)
             self.wrap_button.configure(state="normal" if wide else "disabled")
             self.preview_note.set(note)
         except Exception as exc:  # the preview never stops the editor
-            self.preview_note.set(f"Preview unavailable ({exc.__class__.__name__}).")
+            self.preview_note.set(T("translations.preview_unavailable", "Preview unavailable ({error}).",
+                                    error=exc.__class__.__name__))
 
     def game_font(self):
         """The game's own SegoeUiBold18 (vf1_game_fonts, the in-game font of most text), from an original game
@@ -1127,12 +1225,12 @@ class TranslationEditor:
             self.path.write_bytes(tfmt.to_bytes(self.file))
             self.dirty = False
             if hasattr(self, "saved"):
-                self.saved.set(f"Saved {self.path.name}.")
+                self.saved.set(T("translations.saved_file", "Saved {file}.", file=self.path.name))
             if self.on_save:
                 self.on_save(self.path)
         except OSError as exc:
             if hasattr(self, "saved"):
-                self.saved.set(f"Could not save: {exc.strerror or exc}")
+                self.saved.set(T("translations.not_saved", "Could not save: {error}", error=exc.strerror or exc))
 
     def close(self) -> None:
         self.save()

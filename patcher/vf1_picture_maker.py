@@ -35,14 +35,22 @@ from tkinter import filedialog, messagebox, ttk
 import vf1_game_art as ga
 import vf1_people_pictures as pp
 import vf1_picture_image as pi
+from vf1_window_text import E, T, W
 
-TITLE = "Picture Studio"
+TITLE = W("picture_maker.title", "Picture Studio")
 PREVIEW = 320                         # the preview's side, in pixels
-CHECK = "Not checked against the game"
-SAVE_LOCATIONS = ("The family", "Left home", "Store and tool tray")
-# Every picture: which pictures the list shows.
-SHOW_CHOICES = ("Every picture", "Only pictures the game shows", "Only unused pictures",
-                "Only pictures not checked against the game", "Only the patcher's own pictures")
+CHECK = W("picture_maker.check", "Not checked against the game")
+SAVE_LOCATIONS = (pp.THE_FAMILY, pp.LEFT_HOME, pp.STORE_AND_TRAY)
+# The tabs (My pictures tells the first three apart by their place: vf1_my_pictures_tab.OTHER_TABS)
+TAB_SAVE = W("picture_maker.tab_save", "From my save")
+TAB_CUSTOM = W("picture_maker.tab_custom", "Make your own")
+TAB_ALL = W("picture_maker.tab_all", "Every picture")
+# Every picture: which pictures the list shows (read by their place in the list: shown_arts).
+SHOW_CHOICES = (W("picture_maker.show_every", "Every picture"),
+                W("picture_maker.show_shown", "Only pictures the game shows"),
+                W("picture_maker.show_unused", "Only unused pictures"),
+                W("picture_maker.show_unchecked", "Only pictures not checked against the game"),
+                W("picture_maker.show_patchers", "Only the patcher's own pictures"))
 CATEGORY_RANK = {c: k for k, c in enumerate(ga.CATEGORY_ORDER)}
 
 
@@ -80,7 +88,8 @@ def save_arts(files, arts, target: Path, options: dict, progress=None) -> tuple[
         if progress is not None and not progress(k, total):
             break
         if not art.layers:
-            failed.append(f"{art.category}/{art.title}: the game folder has no such picture")
+            failed.append(T("picture_maker.no_such_picture", "{picture}: the game folder has no such picture",
+                            picture=f"{art.category}/{art.title}"))
             continue
         sheets = {getattr(layer, "file", None) for layer in art.layers}
         if last_sheet is not None and not (sheets & last_sheet):
@@ -111,7 +120,8 @@ def export_options(size: str, width: str = "", height: str = "", margin: bool = 
             if not text:
                 return 0
             if not text.isdigit() or int(text) <= 0:
-                raise pi.PictureError("A width or height is a whole number of pixels, 1 or more.")
+                raise pi.PictureError(T("picture_maker.whole_number", "A width or height is a whole number of "
+                                        "pixels, 1 or more."))
             return int(text)
         options["size"] = (number(width), number(height))
     else:
@@ -123,27 +133,35 @@ def game_folder_problem(folder: Path | None) -> str:
     return pp.Art(folder).problem()
 
 
-# Make your own: (spec key, label, choices) -- choices are (value, label) pairs.
-def custom_fields() -> list[tuple[str, str, list]]:
+# Make your own: (spec key, label, choices) -- choices are (value, label) pairs.  tr=E: in English (a file name).
+def custom_fields(tr=T) -> list[tuple[str, str, list]]:
     rows = range(50)
     return [
-        ("view", "Picture", list(pp.VIEWS)),
-        ("female", "Gender", [(True, "Female"), (False, "Male")]),
-        ("age", "Age", pp.age_choices()),
-        ("head", "Hair and face", [(k, f"Hair and face {k}") for k in rows]),
-        ("body", "Outfit", [(k, f"Outfit {k}") for k in rows]),
-        ("pose", "Pose", pp.pose_choices()),
-        ("direction", "Direction", list(pp.DIRECTIONS)),
-        ("head_turn", "Head turn", list(pp.HEAD_TURN_CHOICES)),
-        ("animation", "Animation", pp.animation_choices()),
-        ("expression", "Expression", list(pp.EXPRESSION_CHOICES)),
-        ("babies", "Babies on the way", [(0, "None"), (1, "One"), (2, "Twins"), (3, "Triplets")]),
-        ("carried", "Carrying", pp.carried_choices()),
-        ("shadow", "Shadow", [(True, "Shadow"), (False, "No shadow")]),
-        ("ghost", "Ghost", [(False, "Alive"), (True, "Ghost (as the game draws one rising)")]),
-        ("look", "Pictures", list(pp.LOOKS)),
-        ("tone", "Skin tone", pp.tone_choices()),
-        ("baby_tone", "Baby's skin tone", pp.baby_tone_choices()),
+        ("view", tr("picture_maker.field_view", "Picture"), [(k, tr(label)) for k, label in pp.VIEWS]),
+        ("female", tr("picture_maker.field_gender", "Gender"), [(True, tr("picture_maker.female", "Female")),
+                                                              (False, tr("picture_maker.male", "Male"))]),
+        ("age", tr("picture_maker.field_age", "Age"), pp.age_choices(tr)),
+        ("head", tr("picture_maker.field_head", "Hair and face"),
+         [(k, tr("picture_maker.head_n", "Hair and face {number}", number=k)) for k in rows]),
+        ("body", tr("picture_maker.field_body", "Outfit"),
+         [(k, tr("picture_maker.outfit_n", "Outfit {number}", number=k)) for k in rows]),
+        ("pose", tr("picture_maker.field_pose", "Pose"), pp.pose_choices(tr)),
+        ("direction", tr("picture_maker.field_direction", "Direction"), pp.direction_choices(tr)),
+        ("head_turn", tr("picture_maker.field_head_turn", "Head turn"), pp.head_turn_choices(tr)),
+        ("animation", tr("picture_maker.field_animation", "Animation"), pp.animation_choices(tr)),
+        ("expression", tr("picture_maker.field_expression", "Expression"), pp.expression_choices(tr)),
+        ("babies", tr("picture_maker.field_babies", "Babies on the way"),
+         [(0, tr("picture_maker.babies_none", "None")), (1, tr("picture_maker.babies_one", "One")),
+          (2, tr("picture_maker.babies_twins", "Twins")), (3, tr("picture_maker.babies_triplets", "Triplets"))]),
+        ("carried", tr("picture_maker.field_carried", "Carrying"), pp.carried_choices(tr)),
+        ("shadow", tr("picture_maker.field_shadow", "Shadow"), [(True, tr("picture_maker.shadow", "Shadow")),
+                                                              (False, tr("picture_maker.no_shadow", "No shadow"))]),
+        ("ghost", tr("picture_maker.field_ghost", "Ghost"),
+         [(False, tr("picture_maker.alive", "Alive")),
+          (True, tr("picture_maker.ghost_rising", "Ghost (as the game draws one rising)"))]),
+        ("look", tr("picture_maker.field_look", "Pictures"), [(k, tr(label)) for k, label in pp.LOOKS]),
+        ("tone", tr("picture_maker.field_tone", "Skin tone"), pp.tone_choices(tr=tr)),
+        ("baby_tone", tr("picture_maker.field_baby_tone", "Baby's skin tone"), pp.baby_tone_choices(tr=tr)),
     ]
 
 
@@ -166,7 +184,7 @@ USES = {
 # From my save: the drawing choices for a family member (the save keeps no pose and nothing carried).
 SAVED_FIELDS = ("view", "pose", "direction", "head_turn", "animation", "carried", "expression", "shadow", "ghost",
                 "look", "tone", "baby_tone")
-TREE_NOTE = "The family tree's own frame round the picture is not drawn."
+TREE_NOTE = W("picture_maker.tree_note", "The family tree's own frame round the picture is not drawn.")
 # Why a choice is grayed out for the picked picture (shown under the choices, never hidden).
 _HOUSE_ONLY = {"pose", "direction", "head_turn", "animation", "babies", "carried", "shadow", "ghost", "baby_tone"}
 
@@ -181,30 +199,32 @@ def grey_reasons(spec: dict, enabled: set, keys) -> str:
         if key in enabled or key == "view":
             continue
         if key in set_by_animation:
-            why = "the animation sets it"
+            why = T("picture_maker.why_animation", "the animation sets it")
         elif view == "outfit":
-            why = "the outfit picture is the outfit alone"
+            why = T("picture_maker.why_outfit", "the outfit picture is the outfit alone")
         elif key == "age" and view in pp.TREE_VIEWS:
-            why = "the family tree keeps no age"
+            why = T("picture_maker.why_tree_age", "the family tree keeps no age")
         elif key in _HOUSE_ONLY:
-            why = "only the house draws it"
+            why = T("picture_maker.why_house", "only the house draws it")
         elif key == "expression":
-            why = "only the portrait has it"
+            why = T("picture_maker.why_portrait", "only the portrait has it")
         else:
-            why = "this picture does not use it"
+            why = T("picture_maker.why_unused", "this picture does not use it")
         groups.setdefault(why, []).append(labels.get(key, key))
     if not groups:
         return ""
-    return "Grayed out: " +"; ".join(f"{', '.join(names)} ({why})" for why, names in groups.items()) + "."
+    return T("picture_maker.grayed_out", "Grayed out: {reasons}.",
+             reasons="; ".join(f"{', '.join(names)} ({why})" for why, names in groups.items()))
 
 
 def view_note(spec: dict) -> str:
     """What the window says about the picked picture's view."""
     view = spec.get("view", "house")
     if view in pp.TREE_VIEWS:
-        return TREE_NOTE
+        return T(TREE_NOTE)
     if view == "selected" and pp.event_scale(int(spec.get("age", 0)), True) == 1.0:
-        return "The house screen draws a family member this small at full size, not at 75%."
+        return T("picture_maker.full_size", "The house screen draws a family member this small at full size, not at "
+                 "75%.")
     return ""
 
 
@@ -219,8 +239,9 @@ def tone_note(art: pp.Art, spec: dict) -> str:
         return ""
     if not untoned:
         return ""
-    return ("Skin Tones draws " + ", ".join(f"Images\\{n}" for n in untoned) + " as it is (it is not the game's own "
-            "picture the patch's skin mask was made from), so the picture does too.")
+    return T("picture_maker.tone_note", "Skin Tones draws {files} as it is (it is not the game's own picture the "
+             "patch's skin mask was made from), so the picture does too.",
+             files=", ".join(f"Images\\{n}" for n in untoned))
 
 
 def animation_greys(spec: dict) -> set[str]:
@@ -241,13 +262,14 @@ def carried_text(spec: dict) -> str:
         note = pp.carried_note(spec.get("carried", -1))
         thing = pp.carried_thing(spec.get("carried", -1))
         if thing is not None and not thing.from_game:
-            note = f"{CHECK}: {note}"
+            note = f"{T(CHECK)}: {note}"
         if note:
             words.append(note)
         animation = spec.get("animation", pp.NO_ANIMATION)
         if animation is not None and animation != pp.NO_ANIMATION and pp.ANIMATIONS[animation][0] < 0:
-            words.append(f"{CHECK}: animation {animation + 1} has no pose of its own (the game never plays it); "
-                         "it is drawn with the pose picked above.")
+            words.append(T("picture_maker.no_own_pose", "{check}: animation {number} has no pose of its own (the game "
+                           "never plays it); it is drawn with the pose picked above.", check=T(CHECK),
+                           number=animation + 1))
     return " ".join(words)
 
 _open_window: PictureMaker | None = None
@@ -274,7 +296,7 @@ class PictureMaker:
     def __init__(self, parent: tk.Misc, *, save_folders=(), game_folders=(), hold=None, show_help=None) -> None:
         from vf1_tree_editor_tools import tool_fonts
         self.window = tk.Toplevel(parent)
-        self.window.title(TITLE)
+        self.window.title(T(TITLE))
         self.fonts = tool_fonts(self.window)
         screen_w, screen_h = self.window.winfo_screenwidth(), self.window.winfo_screenheight()
         width, height = min(1120, screen_w - 60), min(780, screen_h - 110)
@@ -344,35 +366,42 @@ class PictureMaker:
         self.outer = outer
         top = ttk.Frame(outer)
         top.pack(fill="x")
-        ttk.Label(top, text="Game folder:", font=self.fonts["text"]).grid(row=0, column=0, sticky="w")
+        ttk.Label(top, text=T("picture_maker.game_folder", "Game folder:"), font=self.fonts["text"]).grid(
+            row=0, column=0, sticky="w")
         self.game_box = ttk.Combobox(top, textvariable=self.game_var, width=60)
         self.game_box.grid(row=0, column=1, sticky="w", padx=(4, 4))
         self.game_box.bind("<<ComboboxSelected>>", lambda _e: self._game_changed())
         self.game_box.bind("<Return>", lambda _e: self._game_changed())
-        ttk.Button(top, text="Choose...", command=self.choose_game).grid(row=0, column=2, sticky="w")
+        ttk.Button(top, text=T("picture_maker.choose", "Choose..."), command=self.choose_game).grid(row=0, column=2,
+                                                                                                sticky="w")
         ttk.Button(top, text="?", width=2, command=self._help).grid(row=0, column=3, sticky="e", padx=(12, 0))
-        ttk.Label(top, text="Save folder:", font=self.fonts["text"]).grid(row=1, column=0, sticky="w", pady=(6, 0))
+        ttk.Label(top, text=T("picture_maker.save_folder", "Save folder:"), font=self.fonts["text"]).grid(
+            row=1, column=0, sticky="w", pady=(6, 0))
         self.folder_box = ttk.Combobox(top, textvariable=self.folder_var, state="readonly", width=60)
         self.folder_box.grid(row=1, column=1, sticky="w", padx=(4, 4), pady=(6, 0))
         self.folder_box.bind("<<ComboboxSelected>>", lambda _e: self._fill_slots())
-        ttk.Button(top, text="Choose...", command=self.choose_save_folder).grid(row=1, column=2, sticky="w", pady=(6, 0))
-        ttk.Label(top, text="Family:", font=self.fonts["text"]).grid(row=2, column=0, sticky="w", pady=(6, 0))
+        ttk.Button(top, text=T("picture_maker.choose", "Choose..."), command=self.choose_save_folder).grid(
+            row=1, column=2, sticky="w", pady=(6, 0))
+        ttk.Label(top, text=T("picture_maker.family", "Family:"), font=self.fonts["text"]).grid(
+            row=2, column=0, sticky="w", pady=(6, 0))
         self.slot_box = ttk.Combobox(top, textvariable=self.slot_var, state="readonly", width=40)
         self.slot_box.grid(row=2, column=1, sticky="w", padx=(4, 4), pady=(6, 0))
         self.slot_box.bind("<<ComboboxSelected>>", lambda _e: self._fill_save_list())
         ttk.Label(outer, textvariable=self.status_var, foreground="#245a9a", wraplength=1000, justify="left",
                   font=self.fonts["text"]).pack(anchor="w", pady=(6, 0))
 
-        options = ttk.LabelFrame(outer, text="Saving", padding=(10, 4))
+        options = ttk.LabelFrame(outer, text=T("picture_maker.saving", "Saving"), padding=(10, 4))
         options.pack(fill="x", pady=(6, 0))
-        ttk.Label(options, text="PNG size:").pack(side="left")
-        for label, value in (("Game size", "1x"), ("2x", "2x"), ("4x", "4x"), ("Custom:", "custom")):
+        ttk.Label(options, text=T("picture_maker.png_size", "PNG size:")).pack(side="left")
+        for label, value in ((T("picture_maker.game_size", "Game size"), "1x"), ("2x", "2x"), ("4x", "4x"),
+                             (T("picture_maker.custom_size", "Custom:"), "custom")):
             ttk.Radiobutton(options, text=label, value=value, variable=self.size_var).pack(side="left", padx=(4, 0))
         ttk.Entry(options, textvariable=self.width_var, width=6).pack(side="left", padx=(2, 0))
         ttk.Label(options, text="x").pack(side="left", padx=2)
         ttk.Entry(options, textvariable=self.height_var, width=6).pack(side="left")
-        ttk.Label(options, text="px").pack(side="left", padx=(2, 12))
-        ttk.Checkbutton(options, text="Small margin", variable=self.margin_var).pack(side="left")
+        ttk.Label(options, text=T("picture_maker.px", "px")).pack(side="left", padx=(2, 12))
+        ttk.Checkbutton(options, text=T("picture_maker.small_margin", "Small margin"), variable=self.margin_var).pack(
+            side="left")
 
         self.notebook = ttk.Notebook(outer)
         self.notebook.pack(fill="both", expand=True, pady=(8, 0))
@@ -386,7 +415,7 @@ class PictureMaker:
         self.my_pictures.watch_tabs()
         bottom = ttk.Frame(outer)
         bottom.pack(fill="x", pady=(8, 0))
-        ttk.Button(bottom, text="Close", command=self.close).pack(side="right")
+        ttk.Button(bottom, text=T("picture_maker.close", "Close"), command=self.close).pack(side="right")
 
     def _help(self) -> None:
         if self.show_help is not None:
@@ -435,7 +464,7 @@ class PictureMaker:
     # ---------------------------------------------------------------- From my save
     def _build_save_tab(self) -> None:
         tab = ttk.Frame(self.notebook, padding=6)
-        self.notebook.add(tab, text="From my save")
+        self.notebook.add(tab, text=T(TAB_SAVE))
         left = ttk.Frame(tab)
         left.pack(side="left", fill="both", expand=True)
         style = ttk.Style(self.window)
@@ -443,8 +472,8 @@ class PictureMaker:
                         rowheight=int(self.fonts["text"].metrics("linespace") * 1.35))
         self.save_tree = ttk.Treeview(left, columns=("what",), show="tree headings", selectmode="browse", height=18,
                                       style="Picture.Treeview")
-        self.save_tree.heading("#0", text="In the save")
-        self.save_tree.heading("what", text="Kind")
+        self.save_tree.heading("#0", text=T("picture_maker.in_the_save", "In the save"))
+        self.save_tree.heading("what", text=T("picture_maker.kind", "Kind"))
         self.save_tree.column("#0", width=380)
         self.save_tree.column("what", width=110, stretch=False)
         scroll = ttk.Scrollbar(left, orient="vertical", command=self.save_tree.yview)
@@ -464,10 +493,11 @@ class PictureMaker:
             label, choices = fields[key]
             default = CUSTOM_DEFAULTS[key]
             if key == "view":
-                choices = [c if c[0] != "outfit" else ("outfit", pp.SAVED_OUTFIT_LABEL) for c in choices]
+                choices = [c if c[0] != "outfit" else ("outfit", T(pp.SAVED_OUTFIT_LABEL)) for c in choices]
             if key == "ghost":
-                choices = [(None, "As the save has them (a deceased one as a ghost)"), (False, "Alive"),
-                           (True, "Ghost")]
+                choices = [(None, T("picture_maker.ghost_as_saved", "As the save has them (a deceased one as a "
+                                    "ghost)")), (False, T("picture_maker.alive", "Alive")),
+                           (True, T("picture_maker.ghost", "Ghost"))]
                 default = None
             if key == "tone":
                 choices, default = pp.tone_choices(saved=True), pp.TONE_SAVED
@@ -479,8 +509,10 @@ class PictureMaker:
         self.saved_greys.grid(row=len(SAVED_FIELDS), column=0, columnspan=2, sticky="w", pady=(6, 0))
         buttons = ttk.Frame(right, padding=(10, 6))
         buttons.pack(fill="x")
-        ttk.Button(buttons, text="Save PNG...", command=lambda: self.save_png("save")).pack(anchor="w")
-        ttk.Button(buttons, text="Save all in this group...", command=self.save_all).pack(anchor="w", pady=(6, 0))
+        ttk.Button(buttons, text=T("picture_maker.save_png", "Save PNG..."), command=lambda: self.save_png("save")).pack(
+            anchor="w")
+        ttk.Button(buttons, text=T("picture_maker.save_group", "Save all in this group..."),
+                   command=self.save_all).pack(anchor="w", pady=(6, 0))
 
     def _fill_games(self) -> None:
         seen, values = set(), []
@@ -496,7 +528,8 @@ class PictureMaker:
 
     def choose_game(self, chosen: str | None = None) -> str:
         if chosen is None:
-            chosen = filedialog.askdirectory(parent=self.window, title="Choose your Virtual Families game folder")
+            chosen = filedialog.askdirectory(parent=self.window, title=T("picture_maker.choose_game_title",
+                                                                         "Choose your Virtual Families game folder"))
         if not chosen:
             return ""
         problem = game_folder_problem(Path(chosen))
@@ -525,10 +558,16 @@ class PictureMaker:
             self.status_var.set(problem)
         else:
             patched = art.patched_files()
-            look = ("This game folder has the patcher's own " + " and ".join(
-                pp.PATCHER_ART[n][1] for n in patched) + " pictures; From my save shows them, as the game does."
-                    if patched else "This game folder has the stock pictures.")
-            self.status_var.set(f"Pictures from {art.folder}. {look}")
+            if patched:
+                names = T(pp.PATCHER_ART[patched[0]][1])
+                for n in patched[1:]:
+                    names = T("picture_maker.and", "{first} and {second}", first=names, second=T(pp.PATCHER_ART[n][1]))
+                look = T("picture_maker.patched_pictures", "This game folder has the patcher's own {patches} "
+                         "pictures; From my save shows them, as the game does.", patches=names)
+            else:
+                look = T("picture_maker.stock_pictures", "This game folder has the stock pictures.")
+            self.status_var.set(T("picture_maker.pictures_from", "Pictures from {folder}. {look}", folder=art.folder,
+                                  look=look))
         if hasattr(self, "save_tree"):
             self._show_saved()
             self._show_custom()
@@ -547,7 +586,8 @@ class PictureMaker:
 
     def choose_save_folder(self, chosen: str | None = None) -> None:
         if chosen is None:
-            chosen = filedialog.askdirectory(parent=self.window, title="Choose a Virtual Families save folder")
+            chosen = filedialog.askdirectory(parent=self.window, title=T("picture_maker.choose_save_title",
+                                                                         "Choose a Virtual Families save folder"))
         if not chosen:
             return
         self.save_folders.insert(0, Path(chosen))
@@ -561,7 +601,8 @@ class PictureMaker:
     def _fill_slots(self) -> None:
         folder = self.current_folder()
         self.slots = pp.save_slots(folder) if folder is not None else []
-        self.slot_box.configure(values=[f"Family {s.slot}: the {s.family} family" for s in self.slots])
+        self.slot_box.configure(values=[T("picture_maker.family_slot", "Family {number}: the {family} family",
+                                          number=s.slot, family=s.family) for s in self.slots])
         if self.slots:
             self.slot_box.current(0)
         else:
@@ -576,29 +617,34 @@ class PictureMaker:
         tree = self.save_tree
         tree.delete(*tree.get_children())
         self.things, self.thing_nodes = [], {}
+        self.group_locations: dict[str, str] = {}          # a group's node -> its location (save_all)
         slot = self.current_slot()
         info = self.save_preview["info"]
         if slot is None:
-            info.configure(text="Pick a save folder and a family to see who is in it.", foreground="")
+            info.configure(text=T("picture_maker.pick_save", "Pick a save folder and a family to see who is in it."),
+                           foreground="")
             return
         try:
             self.things = pp.saved_things(self.current_folder(), slot.slot)
         except Exception as exc:                 # an unreadable save is said, never raised
-            info.configure(text=f"The save could not be read: {exc}", foreground="#a01010")
+            info.configure(text=T("picture_maker.save_not_read", "The save could not be read: {error}", error=exc),
+                           foreground="#a01010")
             return
         groups: dict[str, str] = {}
         for thing in self.things:
             parent = groups.get(thing.item.location)
             if parent is None:
-                parent = tree.insert("", "end", text=thing.item.location, open=True)
+                parent = tree.insert("", "end", text=T(thing.item.location), open=True)
                 groups[thing.item.location] = parent
-            node = tree.insert(parent, "end", text=thing.item.label, values=(thing.item.kind,))
+                self.group_locations[parent] = thing.item.location
+            node = tree.insert(parent, "end", text=thing.item.label, values=(T(thing.item.kind),))
             self.thing_nodes[node] = thing
         if not any(t.person for t in self.things):
-            info.configure(text="This save has no family members to draw (a family is started in the game).",
-                           foreground="")
+            info.configure(text=T("picture_maker.no_members", "This save has no family members to draw (a family is "
+                                  "started in the game)."), foreground="")
         else:
-            info.configure(text="Pick someone to see them as the game draws them now.", foreground="")
+            info.configure(text=T("picture_maker.pick_someone", "Pick someone to see them as the game draws them now."),
+                           foreground="")
         first = next((node for node, t in self.thing_nodes.items() if t.person is not None), None)
         if first is not None:
             tree.selection_set(first)
@@ -616,7 +662,7 @@ class PictureMaker:
         entry = self.saved_boxes["view"]
         if thing is not None and thing.person is not None:
             current = self._value(entry)
-            entry["box"].configure(values=[label + (pp.NOT_THEIRS_MARK if pp.saved_view_note(thing, key) else "")
+            entry["box"].configure(values=[label + (T(pp.NOT_THEIRS_MARK) if pp.saved_view_note(thing, key) else "")
                                            for key, label in self.saved_views])
             keys = [c[0] for c in self.saved_views]
             entry["box"].current(keys.index(current) if current in keys else 0)
@@ -660,7 +706,8 @@ class PictureMaker:
         for key, entry in self.saved_boxes.items():
             entry["box"].configure(state="readonly" if thing.person is not None and key in uses else "disabled")
         self.saved_greys.configure(text=grey_reasons(chosen, uses, SAVED_FIELDS) if thing.person is not None
-                                   else "The outfits in the store and the tool tray are drawn only as outfits.")
+                                   else T("picture_maker.only_outfits", "The outfits in the store and the tool tray "
+                                          "are drawn only as outfits."))
         text = thing.item.detail
         if thing.person is not None:
             spec = self.saved_spec(thing)
@@ -668,10 +715,12 @@ class PictureMaker:
                                          view_note(spec), tone_note(self.art(spec.get("look", "game")), spec)) if w)
             text += f" {extra}" if extra else ""
         if thing.dead and chosen["view"] == "house":
-            text += (f" {CHECK}: how the game shows a deceased family member when this save is opened (shown "
-                     "here as the ghost the game draws when one dies).")
+            text += " " + T("picture_maker.deceased_check", "{check}: how the game shows a deceased family member "
+                            "when this save is opened (shown here as the ghost the game draws when one dies).",
+                            check=T(CHECK))
         if thing.person is not None and chosen["view"] == "house":
-            text += " The save keeps no pose and nothing carried: pick them below."
+            text += " " + T("picture_maker.no_pose_saved", "The save keeps no pose and nothing carried: pick them "
+                            "below.")
         self._render_into("save", self.save_preview, lambda: self.render_thing(thing), text)
 
     def _render_into(self, which: str, preview: dict, make, text: str) -> None:
@@ -681,7 +730,7 @@ class PictureMaker:
             image = make()
         except Exception as exc:
             self.shown.pop(which, None)
-            self._show(preview, None, f"This cannot be drawn: {exc}")
+            self._show(preview, None, T("picture_maker.cannot_draw", "This cannot be drawn: {error}", error=exc))
             return
         finally:
             self.window.configure(cursor="")
@@ -708,32 +757,34 @@ class PictureMaker:
     # ---------------------------------------------------------------- Make your own
     def _build_custom_tab(self) -> None:
         tab = ttk.Frame(self.notebook, padding=6)
-        self.notebook.add(tab, text="Make your own")
+        self.notebook.add(tab, text=T(TAB_CUSTOM))
         left = ttk.Frame(tab, padding=(4, 4))
         left.pack(side="left", fill="both", expand=True)
         self.custom_boxes = {}
         for row, (key, label, choices) in enumerate(custom_fields()):
             self.custom_boxes[key] = self._combo(left, row, key, label, choices, CUSTOM_DEFAULTS[key],
                                                  self._show_custom)
-        ttk.Label(left, text=("Ages: the game draws everyone under 14 a little smaller each year younger, and "
-                              "from 45 with the older hair and face pictures; the stage names are the patcher's. "
-                              "A walking step's direction picks its column; the direction also puts what is "
-                              "carried behind (1 and 4) or in front (2 and 3). An animation sets the pose and "
-                              "direction the game gives it, and five of them draw what is carried (and the babies "
-                              "on the way) 10 or 20 pixels lower. Carrying lists every picture a family member can "
-                              "be drawn holding: the ones the game shows first, then the ones it never shows. "
-                              "The random event picture and the house screen's picture of the selected family "
-                              "member are the game's other whole-body draw (head turned, or facing you at 75%); "
-                              "the family tree draws a parent full size and a child at 60%, inside its frame's "
-                              "rounded window, from its sex, hair and face and outfit only. Skin tone recolours "
-                              "the skin as the Skin Tones patch does (offered whether or not the patch is on); "
-                              "Baby's skin tone is the babies on the way's, the one baby the game draws held "
-                              "(each twin or triplet in their own tone in From my save)."),
+        ttk.Label(left, text=" ".join((
+            T("picture_maker.help_ages", "Ages: the game draws everyone under 14 a little smaller each year younger, "
+              "and from 45 with the older hair and face pictures; the stage names are the patcher's."),
+            T("picture_maker.help_direction", "A walking step's direction picks its column; the direction also puts "
+              "what is carried behind (1 and 4) or in front (2 and 3)."),
+            T("picture_maker.help_animation", "An animation sets the pose and direction the game gives it, and five "
+              "of them draw what is carried (and the babies on the way) 10 or 20 pixels lower."),
+            T("picture_maker.help_carrying", "Carrying lists every picture a family member can be drawn holding: the "
+              "ones the game shows first, then the ones it never shows."),
+            T("picture_maker.help_views", "The random event picture and the house screen's picture of the selected "
+              "family member are the game's other whole-body draw (head turned, or facing you at 75%); the family "
+              "tree draws a parent full size and a child at 60%, inside its frame's rounded window, from its sex, "
+              "hair and face and outfit only."),
+            T("picture_maker.help_tones", "Skin tone recolours the skin as the Skin Tones patch does (offered "
+              "whether or not the patch is on); Baby's skin tone is the babies on the way's, the one baby the game "
+              "draws held (each twin or triplet in their own tone in From my save)."))),
                   wraplength=480, justify="left", foreground="#555555").grid(
             row=len(self.custom_boxes), column=0, columnspan=2, sticky="w", pady=(10, 0))
-        ttk.Label(left, text=(f"{CHECK}: whether the game itself ever shows a given pose with a given head turn "
-                              "or a given thing with a given animation (it picks them as family members move "
-                              "about)."),
+        ttk.Label(left, text=T("picture_maker.check_help", "{check}: whether the game itself ever shows a given pose "
+                               "with a given head turn or a given thing with a given animation (it picks them as "
+                               "family members move about).", check=T(CHECK)),
                   wraplength=480, justify="left", foreground="#a05000").grid(
             row=len(self.custom_boxes) + 1, column=0, columnspan=2, sticky="w", pady=(6, 0))
         self.custom_greys = ttk.Label(left, text="", wraplength=480, justify="left", foreground="#555555")
@@ -744,7 +795,8 @@ class PictureMaker:
         self.custom_preview["pane"].pack(fill="x")
         buttons = ttk.Frame(right, padding=(10, 6))
         buttons.pack(fill="x")
-        ttk.Button(buttons, text="Save PNG...", command=lambda: self.save_png("custom")).pack(anchor="w")
+        ttk.Button(buttons, text=T("picture_maker.save_png", "Save PNG..."),
+                   command=lambda: self.save_png("custom")).pack(anchor="w")
 
     def custom_spec(self) -> dict:
         spec = {k: self._value(b) for k, b in self.custom_boxes.items()}
@@ -768,8 +820,9 @@ class PictureMaker:
         if hasattr(self, "custom_greys"):
             self.custom_greys.configure(text=grey_reasons(spec, uses, self.custom_boxes))
         note ="" if spec["look"] == "game" else (
-            "Stock pictures (the patcher's backups of the ones it replaced)." if spec["look"] == "stock"
-            else "The patcher's own pictures for what is carried.")
+            T("picture_maker.stock_note", "Stock pictures (the patcher's backups of the ones it replaced).")
+            if spec["look"] == "stock"
+            else T("picture_maker.patched_note", "The patcher's own pictures for what is carried."))
         note = " ".join(w for w in (note, carried_text(spec), view_note(spec), tone_note(self.art(spec["look"]), spec))
                         if w)
         self._render_into("custom", self.custom_preview, lambda: pp.render(self.art(spec["look"]), spec), note)
@@ -777,7 +830,7 @@ class PictureMaker:
     # ---------------------------------------------------------------- Every picture
     def _build_all_tab(self) -> None:
         tab = ttk.Frame(self.notebook, padding=6)
-        self.notebook.add(tab, text="Every picture")
+        self.notebook.add(tab, text=T(TAB_ALL))
         self.all_tab = tab
         self.catalogue: ga.Catalogue | None = None
         self.catalogue_files: ga.GameFiles | None = None
@@ -785,21 +838,22 @@ class PictureMaker:
         self.all_groups: dict[str, str] = {}           # tree node -> category path
         self.all_pending: dict[str, list] = {}         # a group node's pictures not yet put in the tree
         self.search_var = tk.StringVar(master=self.window)
-        self.show_var = tk.StringVar(master=self.window, value=SHOW_CHOICES[0])
+        self.show_var = tk.StringVar(master=self.window, value=T(SHOW_CHOICES[0]))
         self.whole_var = tk.BooleanVar(master=self.window, value=False)
         self.all_count_var = tk.StringVar(master=self.window)
         self.cancel_saving = False
         top = ttk.Frame(tab)
         top.pack(fill="x")
-        ttk.Label(top, text="Find:").pack(side="left")
+        ttk.Label(top, text=T("picture_maker.find_label", "Find:")).pack(side="left")
         search = ttk.Entry(top, textvariable=self.search_var, width=34)
         search.pack(side="left", padx=(4, 8))
         search.bind("<Return>", lambda _e: self._fill_all())
-        ttk.Button(top, text="Find", command=self._fill_all).pack(side="left")
-        ttk.Label(top, text="Show:").pack(side="left", padx=(12, 4))
-        show = ttk.Combobox(top, textvariable=self.show_var, values=SHOW_CHOICES, state="readonly", width=34)
-        show.pack(side="left")
-        show.bind("<<ComboboxSelected>>", lambda _e: self._fill_all())
+        ttk.Button(top, text=T("picture_maker.find", "Find"), command=self._fill_all).pack(side="left")
+        ttk.Label(top, text=T("picture_maker.show", "Show:")).pack(side="left", padx=(12, 4))
+        self.show_box = ttk.Combobox(top, textvariable=self.show_var, values=[T(c) for c in SHOW_CHOICES],
+                                     state="readonly", width=34)
+        self.show_box.pack(side="left")
+        self.show_box.bind("<<ComboboxSelected>>", lambda _e: self._fill_all())
         ttk.Label(top, textvariable=self.all_count_var, foreground="#555555").pack(side="left", padx=(12, 0))
         body = ttk.Frame(tab)
         body.pack(fill="both", expand=True, pady=(6, 0))
@@ -819,16 +873,18 @@ class PictureMaker:
         self.all_preview["pane"].pack(fill="x")
         buttons = ttk.Frame(right, padding=(10, 6))
         buttons.pack(fill="x")
-        ttk.Checkbutton(buttons, text="Keep the picture's whole size (do not cut to the drawn pixels)",
-                        variable=self.whole_var).pack(anchor="w")
-        ttk.Button(buttons, text="Save PNG...", command=lambda: self.save_png("all")).pack(anchor="w", pady=(6, 0))
-        ttk.Button(buttons, text="Save all in this group...", command=lambda: self.save_every(group=True)).pack(
+        ttk.Checkbutton(buttons, text=T("picture_maker.whole_size", "Keep the picture's whole size (do not cut to "
+                                        "the drawn pixels)"), variable=self.whole_var).pack(anchor="w")
+        ttk.Button(buttons, text=T("picture_maker.save_png", "Save PNG..."), command=lambda: self.save_png("all")).pack(
             anchor="w", pady=(6, 0))
-        ttk.Button(buttons, text="Save all shown...", command=lambda: self.save_every(group=False)).pack(
-            anchor="w", pady=(6, 0))
+        ttk.Button(buttons, text=T("picture_maker.save_group", "Save all in this group..."),
+                   command=lambda: self.save_every(group=True)).pack(anchor="w", pady=(6, 0))
+        ttk.Button(buttons, text=T("picture_maker.save_shown", "Save all shown..."),
+                   command=lambda: self.save_every(group=False)).pack(anchor="w", pady=(6, 0))
         self.all_progress = ttk.Label(buttons, text="", wraplength=PREVIEW, justify="left")
         self.all_progress.pack(anchor="w", pady=(6, 0))
-        self.cancel_button = ttk.Button(buttons, text="Stop saving", command=self._stop_saving, state="disabled")
+        self.cancel_button = ttk.Button(buttons, text=T("picture_maker.stop_saving", "Stop saving"),
+                                        command=self._stop_saving, state="disabled")
         self.cancel_button.pack(anchor="w", pady=(4, 0))
 
     def _all_tab_shown(self) -> None:
@@ -856,14 +912,14 @@ class PictureMaker:
         if self.catalogue is None:
             return []
         arts = self.catalogue.find(self.search_var.get())
-        show = self.show_var.get()
-        if show == SHOW_CHOICES[1]:
+        show = self.show_box.current()                 # the choice, by its place in SHOW_CHOICES
+        if show == 1:
             arts = [a for a in arts if a.used and not a.patcher]
-        elif show == SHOW_CHOICES[2]:
+        elif show == 2:
             arts = [a for a in arts if not a.used]
-        elif show == SHOW_CHOICES[3]:
+        elif show == 3:
             arts = [a for a in arts if not a.checked]
-        elif show == SHOW_CHOICES[4]:
+        elif show == 4:
             arts = [a for a in arts if a.patcher]
         return arts
 
@@ -881,7 +937,7 @@ class PictureMaker:
             return
         arts = self.shown_arts()
         total = len(cat.arts)
-        self.all_count_var.set(f"{len(arts)} of {total} pictures")
+        self.all_count_var.set(T("picture_maker.count", "{count} of {total} pictures", count=len(arts), total=total))
         groups: dict[str, list] = {}
         for art in arts:
             groups.setdefault(art.category, []).append(art)
@@ -901,9 +957,9 @@ class PictureMaker:
             node = node_for(path)
             self.all_pending[node] = groups[path]
             tree.insert(node, "end", text="...")          # opened on demand: the tree stays quick
-        text = "Pick a picture to see it as the game draws it."
+        text = T("picture_maker.pick_picture", "Pick a picture to see it as the game draws it.")
         if cat.problems:
-            text += " Not listed: " + " ".join(cat.problems)
+            text += " " + T("picture_maker.not_listed", "Not listed: {problems}", problems=" ".join(cat.problems))
         info.configure(text=text, foreground="")
         self.canvas_clear(self.all_preview)
 
@@ -948,14 +1004,16 @@ class PictureMaker:
         text = f"{art.title}. {art.note()}"
         if not art.layers:
             self.shown.pop("all", None)
-            self._show(self.all_preview, None, f"{text} The game folder has no such picture to draw.")
+            self._show(self.all_preview, None, text + " " + T("picture_maker.nothing_to_draw", "The game folder has "
+                                                              "no such picture to draw."))
             return
         files = self.catalogue_files
 
         def make():
             image = ga.draw(files, art)
             if image.bbox() is None:
-                raise pi.PictureError("every pixel of this picture is see-through (it is blank in the game's file)")
+                raise pi.PictureError(T("picture_maker.blank", "every pixel of this picture is see-through (it is "
+                                        "blank in the game's file)"))
             return image
         self._render_into("all", self.all_preview, make, text)
 
@@ -966,21 +1024,21 @@ class PictureMaker:
         """Save every picture shown (or, with `group`, every picture in the picked group) as PNGs in folders
         named after their categories."""
         if self.catalogue is None:
-            self._tell("info", "Choose a game folder first.")
+            self._tell("info", T("picture_maker.game_first", "Choose a game folder first."))
             return None
         arts = self.shown_arts()
-        title = "Every picture"
+        title = E(TAB_ALL)                              # the folder's name stays English
         if group:
             selection = self.all_tree.selection()
             if not selection:
-                self._tell("info", "Pick a group (or a picture in it) first.")
+                self._tell("info", T("picture_maker.group_first", "Pick a group (or a picture in it) first."))
                 return None
             node = selection[0]
             path = self.all_groups.get(node) or self.all_nodes[node].category
             arts = [a for a in arts if a.category == path or a.category.startswith(path + "/")]
             title = path.replace("/", " - ")
         if not arts:
-            self._tell("info", "There is nothing to save.")
+            self._tell("info", T("picture_maker.nothing_to_save", "There is nothing to save."))
             return None
         try:
             options = self.export_choice()
@@ -989,7 +1047,8 @@ class PictureMaker:
             return None
         options["crop"] = not self.whole_var.get()
         if folder is None:
-            folder = filedialog.askdirectory(parent=self.window, title="Save the pictures in...")
+            folder = filedialog.askdirectory(parent=self.window, title=T("picture_maker.save_in", "Save the pictures "
+                                                                         "in..."))
         if not folder:
             return None
         stem = pi.safe_file_name(f"Virtual Families pictures - {title}")
@@ -999,13 +1058,15 @@ class PictureMaker:
             target = Path(folder) / f"{stem} ({n})"
             n += 1
         saved, failed, blank = save_arts(self.catalogue_files, arts, target, options, self._saving_progress)
-        text = f"{saved} picture(s) saved in {target}, in a folder for each category."
+        text = T("picture_maker.saved_every", "{count} picture(s) saved in {folder}, in a folder for each category.",
+                 count=saved, folder=target)
         if blank:
-            text += f"\n{blank} blank picture(s) (every pixel see-through) were saved as they are."
+            text += "\n" + T("picture_maker.saved_blank", "{count} blank picture(s) (every pixel see-through) were "
+                             "saved as they are.", count=blank)
         if self.cancel_saving:
-            text += "\nStopped before the end."
+            text += "\n" + T("picture_maker.stopped", "Stopped before the end.")
         if failed:
-            text += "\nNot saved:\n" + "\n".join(failed[:10])
+            text += "\n" + T("picture_maker.not_saved", "Not saved:") + "\n" + "\n".join(failed[:10])
         self.cancel_saving = False
         self.cancel_button.configure(state="disabled")
         self.all_progress.configure(text="")
@@ -1016,7 +1077,8 @@ class PictureMaker:
         """Shown while saving; False stops the saving."""
         if done % 20 == 0 or done == total:
             self.cancel_button.configure(state="normal")
-            self.all_progress.configure(text=f"Saving {done} of {total}...")
+            self.all_progress.configure(text=T("picture_maker.progress", "Saving {done} of {total}...", done=done,
+                                               total=total))
             self.window.update()
         return not self.cancel_saving
 
@@ -1029,9 +1091,9 @@ class PictureMaker:
             art = self.selected_art()
             return pi.safe_file_name(art.title if art else "picture")
         if which == "save":
-            thing = self.selected_thing()
-            label = thing.item.label if thing else "picture"
-            carried = pp.carried_thing(self._value(self.saved_boxes["carried"]))
+            thing = self.selected_thing()                  # a file name: in English
+            label = (thing.english or thing.item.label) if thing else "picture"
+            carried = pp.carried_thing(self._value(self.saved_boxes["carried"]), E)
             if thing is not None and thing.person is not None and carried is not None \
                     and self._value(self.saved_boxes["view"]) == "house":
                 label += f" carrying {carried.name}"
@@ -1041,12 +1103,13 @@ class PictureMaker:
             return pi.safe_file_name(label)
         names = []
         spec = self.custom_spec()
+        english = {k: choices for k, _label, choices in custom_fields(E)}       # a file name: in English
         for key in ("female", "age", "head", "body", "pose", "carried"):
             if key == "carried" and spec["carried"] == -1:
                 continue
             if key in USES[spec["view"]]:
                 entry = self.custom_boxes[key]
-                names.append(entry["choices"][max(0, entry["box"].current())][1])
+                names.append(english[key][max(0, entry["box"].current())][1])
         return pi.safe_file_name(" - ".join(names) + self._name_tail(spec) if names else "picture")
 
     @staticmethod
@@ -1063,7 +1126,7 @@ class PictureMaker:
     def save_png(self, which: str, path: str | None = None) -> Path | None:
         image = self.shown.get(which)
         if image is None:
-            self._tell("info", "Pick a picture first.")
+            self._tell("info", T("picture_maker.picture_first", "Pick a picture first."))
             return None
         try:
             options = self.export_choice()
@@ -1073,32 +1136,34 @@ class PictureMaker:
         if which == "all":
             options["crop"] = not self.whole_var.get()
         if path is None:
-            path = filedialog.asksaveasfilename(parent=self.window, title="Save PNG", defaultextension=".png",
-                                                initialfile=self.picture_name(which) + ".png",
-                                                filetypes=[("PNG picture", "*.png")])
+            path = filedialog.asksaveasfilename(parent=self.window, title=T("picture_maker.save_title", "Save PNG"),
+                                                defaultextension=".png", initialfile=self.picture_name(which) + ".png",
+                                                filetypes=[(T("picture_maker.png_picture", "PNG picture"), "*.png")])
         if not path:
             return None
         try:
             return pi.save_png(image, path, **options)
         except (OSError, pi.PictureError) as exc:
-            self._tell("warning", f"The picture could not be saved: {exc}")
+            self._tell("warning", T("picture_maker.not_saved_error", "The picture could not be saved: {error}",
+                                    error=exc))
             return None
 
     def save_all(self, folder: str | None = None) -> Path | None:
         selection = self.save_tree.selection()
         if not selection:
-            self._tell("info", "Pick a group (or anyone in it) first.")
+            self._tell("info", T("picture_maker.anyone_first", "Pick a group (or anyone in it) first."))
             return None
         node = selection[0]
         thing = self.thing_nodes.get(node)
-        location = thing.item.location if thing is not None else self.save_tree.item(node, "text")
+        location = thing.item.location if thing is not None else self.group_locations[node]
         try:
             options = self.export_choice()
         except pi.PictureError as exc:
             self._tell("warning", str(exc))
             return None
         if folder is None:
-            folder = filedialog.askdirectory(parent=self.window, title="Save the pictures in...")
+            folder = filedialog.askdirectory(parent=self.window, title=T("picture_maker.save_in", "Save the pictures "
+                                                                         "in..."))
         if not folder:
             return None
         slot = self.current_slot()
@@ -1111,25 +1176,26 @@ class PictureMaker:
         try:
             target.mkdir(parents=True)
         except OSError as exc:
-            self._tell("warning", f"The folder could not be made: {exc}")
+            self._tell("warning", T("picture_maker.folder_not_made", "The folder could not be made: {error}",
+                                    error=exc))
             return None
         saved, failed = 0, []
         for item in self.things:
             if item.item.location != location:
                 continue
             try:
-                pi.save_png(self.render_thing(item), pi.unique_path(target, pi.safe_file_name(item.item.label)),
-                            **options)
+                pi.save_png(self.render_thing(item), pi.unique_path(target, pi.safe_file_name(item.english or
+                                                                                         item.item.label)), **options)
                 saved += 1
             except (OSError, pi.PictureError) as exc:
                 failed.append(f"{item.item.label}: {exc}")
-        text = f"{saved} picture(s) saved in {target}."
+        text = T("picture_maker.saved_group", "{count} picture(s) saved in {folder}.", count=saved, folder=target)
         if failed:
-            text += "\nNot saved:\n" + "\n".join(failed[:10])
+            text += "\n" + T("picture_maker.not_saved", "Not saved:") + "\n" + "\n".join(failed[:10])
         self._tell("info", text)
         return target
 
     def _tell(self, kind: str, text: str) -> None:
         self.last_message = text
         if not self.quiet:
-            (messagebox.showwarning if kind == "warning" else messagebox.showinfo)(TITLE, text, parent=self.window)
+            (messagebox.showwarning if kind == "warning" else messagebox.showinfo)(T(TITLE), text, parent=self.window)

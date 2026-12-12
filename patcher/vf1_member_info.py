@@ -17,14 +17,15 @@ import vf1_family_tree as ft
 import vf1_genealogy as gen
 import vf1_relationships
 import vf1_tree_editor_tools
+from vf1_window_text import T, W
 
 # Coloured by sex (not bold: the owner found bold pink and blue hard on the eyes), readable on the
 # panel's light grey (contrast 5:1 or better on #f0f0f0).
 MALE = "#1f5fbf"
 FEMALE = "#c2185b"
 UNKNOWN = "#666666"                     # a baby on the way, or anyone whose sex no record gives
-HINT = "Select one family member to see their information."
-TAB_NAME = "Family Member Info"
+HINT = W("member_info.hint", "Select one family member to see their information.")
+TAB_NAME = W("member_info.tab_name", "Family Member Info")
 ICON_ZOOM = 3                           # the head sprite at three times its size: readable in the panel
 
 Run = tuple                             # (text, style, pid or None): style "plain", "heading", "note",
@@ -38,22 +39,23 @@ def _sex_style(p: gen.Person) -> str:
 def shown_name(names: dict, p: gen.Person) -> str:
     """The name as the tree shows it (Number Duplicate Names' numeral too)."""
     if p.upcoming:
-        return "Upcoming child"
-    return names.get(p.id, p.name) or "(unnamed)"
+        return T("member_info.upcoming_child", "Upcoming child")
+    return names.get(p.id, p.name) or T("member_info.unnamed", "(unnamed)")
 
 
 def age_words(edits: ft.Edits, p: gen.Person) -> str:
     """The age in the tree's own wording: game units and/or years as the portrait's group shows them
     (years alone when the tree shows neither).  0 is a real age."""
     if p.upcoming:
-        return "on the way"
+        return T("member_info.age_on_the_way", "on the way")
     if p.age is None:
-        return "age unknown"
+        return T("member_info.age_unknown", "age unknown")
     units, years = ft.opt(edits, p, "show_units"), ft.opt(edits, p, "show_years")
     if not units and not years:
         years = True
-    text = " / ".join(([f"{p.age} game units"] if units else []) + ([f"{p.years} years old"] if years else []))
-    return f"died at {text}" if p.gone == "died" else text
+    text = " / ".join(([T("member_info.age_units", "{units} game units", units=p.age)] if units else [])
+                      + ([T("member_info.age_years", "{years} years old", years=p.years)] if years else []))
+    return T("member_info.died_at", "died at {age}", age=text) if p.gone == "died" else text
 
 
 def _person_runs(edits: ft.Edits, names: dict, p: gen.Person, link: bool = True) -> list[Run]:
@@ -64,16 +66,16 @@ def _person_runs(edits: ft.Edits, names: dict, p: gen.Person, link: bool = True)
 
 def _status_runs(p: gen.Person) -> list[Run]:
     if p.upcoming or p.alive:
-        return [(" (left home)", "note", None)] if getattr(p, "left_home", False) else []
+        return [(T("member_info.left_home_status", " (left home)"), "note", None)] if getattr(p, "left_home", False) else []
     return [(" " + _status(p), "note", None)]
 
 
 def _status(p: gen.Person) -> str:
-    return gen.status_words(p) or "(no longer in the house)"
+    return gen.status_words(p) or T("member_info.no_longer_in_house", "(no longer in the house)")
 
 
 def _litter_words(n: int) -> str:
-    return {1: "1 baby", 2: "twins", 3: "triplets"}.get(n, f"{n} babies")
+    return T("member_info.litter", "{count: =1=1 baby | =2=twins | =3=triplets | other={count} babies}", count=n)
 
 
 def _born_order(p: gen.Person) -> tuple:
@@ -96,7 +98,8 @@ def info_lines(village: gen.Village, edits: ft.Edits, pid: int, names: dict | No
     lines: list[list[Run]] = [[(shown_name(names, p), style, None)],
                               [(age_words(edits, p), style, None)]]
     if p.sex in ("Male", "Female") and not p.upcoming:
-        lines.append([(p.sex, "plain", None)])
+        lines.append([(T("member_info.male", "Male") if p.sex == "Male" else T("member_info.female", "Female"),
+                       "plain", None)])
 
     # Partners: the other parent of each child, in the order of their first child's birth.
     groups: dict[int | None, list[gen.Person]] = {}
@@ -105,9 +108,9 @@ def info_lines(village: gen.Village, edits: ft.Edits, pid: int, names: dict | No
         groups.setdefault(other, []).append(kid)
     partners = [q for q in groups if q is not None and q in people]
     lines.append([])
-    lines.append([("Partners", "heading", None)])
+    lines.append([(T("member_info.partners", "Partners"), "heading", None)])
     if not partners:
-        lines.append([("None recorded", "note", None)])
+        lines.append([(T("member_info.none_recorded", "None recorded"), "note", None)])
     for q in partners:
         partner = people[q]
         runs = _person_runs(edits, names, partner)
@@ -116,13 +119,13 @@ def info_lines(village: gen.Village, edits: ft.Edits, pid: int, names: dict | No
         lines.extend(_children_lines(village, edits, names, p, partner, groups[q]))
     if None in groups:
         lines.append([])
-        lines.append([("Other parent unknown", "heading", None)])
+        lines.append([(T("member_info.other_parent_unknown", "Other parent unknown"), "heading", None)])
         lines.extend(_children_lines(village, edits, names, p, None, groups[None]))
 
     notes = _notes(village, edits, names, p, titles)
     if notes:
         lines.append([])
-        lines.append([("Notes", "heading", None)])
+        lines.append([(T("member_info.notes", "Notes"), "heading", None)])
         lines.extend(notes)
     return lines
 
@@ -132,7 +135,7 @@ def _children_lines(village, edits, names, p, partner, kids) -> list[list[Run]]:
     born = [k for k in kids if not k.upcoming]
     coming = [k for k in kids if k.upcoming]
     if born:
-        out.append([("    Children (in order of birth):", "note+strong", None)])
+        out.append([("    " + T("member_info.children_heading", "Children (in order of birth):"), "note+strong", None)])
         for k in born:
             out.append([("      ", "plain", None)] + _person_runs(edits, names, k))
     if coming:
@@ -141,13 +144,14 @@ def _children_lines(village, edits, names, p, partner, kids) -> list[list[Run]]:
             litters.setdefault(k.litter if k.litter is not None else ("one", k.id), []).append(k)
         for babies in litters.values():
             row: list[Run] = [("      ", "plain", None),
-                              (f"On the way: {_litter_words(len(babies))}", "unknown", None)]
+                              (T("member_info.on_the_way", "On the way: {babies}", babies=_litter_words(len(babies))),
+                               "unknown", None)]
             if partner is None:
-                role = "father" if babies[0].mother == p.id else "mother"
-                row.append((f" ({role} not known yet)", "note", None))
+                row.append((T("member_info.father_not_known", " (father not known yet)") if babies[0].mother == p.id
+                            else T("member_info.mother_not_known", " (mother not known yet)"), "note", None))
             else:
-                role = "father" if partner.id == babies[0].father else "mother"
-                row += [(f" (expected {role}: ", "note", None),
+                row += [(T("member_info.expected_father", " (expected father: ") if partner.id == babies[0].father
+                         else T("member_info.expected_mother", " (expected mother: "), "note", None),
                         (shown_name(names, partner), _sex_style(partner), partner.id), (")", "note", None)]
             out.append(row)
     return out
@@ -163,24 +167,26 @@ def _notes(village: gen.Village, edits: ft.Edits, names: dict, p: gen.Person,
 
     entry = edits.entries.get(ft.entry_key(village, p), {})
     if p.upcoming:
-        note(("A baby on the way: not born yet", "plain", None))
+        note((T("member_info.baby_on_the_way", "A baby on the way: not born yet"), "plain", None))
     elif p.father is None and p.mother is None:
         how = ft.arrival_words(village, p)
-        note((how or ("Founder (started the family)" if ft.is_founder(village, p) else "Parents not recorded"),
+        note((how or (T("member_info.founder", "Founder (started the family)") if ft.is_founder(village, p)
+                      else T("member_info.parents_not_recorded", "Parents not recorded")),
               "plain", None))
     elif p.adopted:
-        note(("Adopted", "plain", None))
+        note((T("member_info.adopted", "Adopted"), "plain", None))
     if getattr(p, "heir", False):
-        note(("Heir: inherited the house (Next Generation)", "plain", None))
+        note((T("member_info.heir", "Heir: inherited the house (Next Generation)"), "plain", None))
     if getattr(p, "left_home", False) and p.alive:
-        note(("Left home", "plain", None))
+        note((T("member_info.left_home", "Left home"), "plain", None))
     if getattr(p, "cause", ""):
-        note((f"Cause of death: {p.cause}", "plain", None))
+        note((T("member_info.cause_of_death", "Cause of death: {cause}", cause=p.cause), "plain", None))
     for old_name in p.former:
-        note((f"formerly {old_name}", "plain", None))
+        note((T("member_info.formerly", "formerly {name}", name=old_name), "plain", None))
     marks = ft.entry_marks(entry)
     if marks:
-        note((f"Special mark{'s' if len(marks) > 1 else ''}: {', '.join(marks)}", "plain", None))
+        note((T("member_info.special_marks", "Special {count: one=mark | other=marks}: {marks}", count=len(marks),
+                marks=", ".join(marks)), "plain", None))
     if p.litter is not None and not p.upcoming:
         others = sorted((q for q in people.values() if q.litter == p.litter and q.id != p.id and not q.upcoming),
                         key=_born_order)
@@ -188,20 +194,26 @@ def _notes(village: gen.Village, edits: ft.Edits, names: dict, p: gen.Person,
             runs: list[Run] = []
             for k, q in enumerate(others):
                 if k:
-                    runs.append((" and ", "plain", None))
+                    runs.append((T("member_info.and", " and "), "plain", None))
                 runs.append((shown_name(names, q), _sex_style(q), q.id))
-            runs.append((f"'s {'twin' if len(others) == 1 else 'triplet'}", "plain", None))
+            runs.append((T("member_info.twin_of", "'s twin") if len(others) == 1
+                         else T("member_info.triplet_of", "'s triplet"), "plain", None))
             note(*runs)
     if not p.alive and not p.upcoming:
-        note((_status(p).strip("()").capitalize(), "plain", None))
-    for label, q in (("Father", p.father), ("Mother", p.mother)):
+        # _status(p) without its brackets, capitalized: told by how they went, never by the words
+        note((T("member_info.deceased_note", "Deceased") if p.gone == "died"
+              else T("member_info.gone_note", "No longer in the house"), "plain", None))
+    for label, q in ((T("member_info.father_label", "Father: "), p.father),
+                     (T("member_info.mother_label", "Mother: "), p.mother)):
         if q is not None and q in people:
-            note((f"{label}: ", "plain", None), *_person_runs(edits, names, people[q]))
+            note((label, "plain", None), *_person_runs(edits, names, people[q]))
     if not p.upcoming:
-        number = f", number {p.number}" if p.number is not None else ""
-        note((f"Generation {gen.roman(p.generation)}{number}", "plain", None))
+        generation = gen.roman(p.generation)
+        note((T("member_info.generation_number", "Generation {generation}, number {number}",
+                generation=generation, number=p.number) if p.number is not None
+              else T("member_info.generation", "Generation {generation}", generation=generation), "plain", None))
     for unknown in getattr(p, "unknowns", []):
-        note((f"Unknown: {unknown}", "note", None))
+        note((T("member_info.unknown", "Unknown: {unknown}", unknown=unknown), "note", None))
     return out
 
 
@@ -216,7 +228,7 @@ class VillagerInfoTab:
     def __init__(self, editor) -> None:
         self.editor = editor
         outer = self.frame = ttk.Frame(editor.notebook)
-        editor.notebook.add(outer, text=TAB_NAME)
+        editor.notebook.add(outer, text=T(TAB_NAME))
         try:
             bg = ttk.Style(outer).lookup("TFrame", "background") or "#f0f0f0"
         except tk.TclError:
@@ -300,7 +312,7 @@ class VillagerInfoTab:
         self.links = {}
         chosen = [q for q in getattr(ed, "selected", []) if q in ed.village.people]
         if len(chosen) != 1:
-            text.insert("end", HINT, "note")
+            text.insert("end", T(HINT), "note")
             text.configure(state="disabled")
             return
         p = ed.village.people[chosen[0]]
@@ -340,7 +352,8 @@ def go_to(ed, pid: int) -> bool:
                 if pid in ed.sc.boxes:
                     break
     if pid not in ed.sc.boxes:
-        ed.status.set(f"{ed.village.people[pid].name} is not on the tree (taken off it).")
+        ed.status.set(T("member_info.not_on_tree", "{name} is not on the tree (taken off it).",
+                       name=ed.village.people[pid].name))
         return False
     ed.obj = None
     ed._select([pid])

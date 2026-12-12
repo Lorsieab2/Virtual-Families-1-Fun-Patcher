@@ -297,7 +297,8 @@ def item_name(item: int) -> str:
 try:
     import vf1_people_pictures as _pp
     _CARRYING_NAMES = tuple(_pp.CARRYING_NAMES)
-    _CARRIED = {t.value: t for t in _pp.carried_things()}
+    from vf1_window_text import E as _english
+    _CARRIED = {t.value: t for t in _pp.carried_things(_english)}   # art titles and file names: English
 except Exception:                                      # pragma: no cover
     _pp = None
     _CARRYING_NAMES = ()

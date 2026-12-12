@@ -109,6 +109,7 @@ import vf1_genealogy as gen
 import vf1_rename_family as rename_family
 import vf1_save as save_format
 import vf1_save_backup as save_backup
+from vf1_window_text import E, T, W
 
 SLOTS = rename_family.SLOTS
 BACKUP_LABEL = save_backup.BEFORE_SPEED_CHANGE
@@ -116,11 +117,14 @@ NORMAL = 10                 # Options "No" stores 10 (0x41E245); InitOptions 10 
 PAUSE_ADD = 999             # Options "Yes" adds 999 (0x41E1F9); paused means >= 999 (0x489E3C)
 CLOCK_PAUSED = 0            # SetSpeed(999) stores 0 in CGameTime (0x42246F, 0x422574)
 BODY_REMOVED_AT = 240       # age units a dead body stays (0x489D5F cmp eax, 0xF0)
-PAUSED = "Paused"
-NORMAL_NAME = "Normal"
+# The speeds' names: the targets the tools take, the labels the logs write (always English) and, through T, the words
+# the windows show (shown_speed).
+PAUSED = W("game_speed.paused", "Paused")
+NORMAL_NAME = W("game_speed.normal", "Normal")
 TARGETS = (PAUSED, NORMAL_NAME)
 # The Time Controls page's own names for its speed values (pages.inc; see the module notes). Never offered.
-TIME_CONTROLS_SPEEDS = {20: "Slow", 5: "Fast", 2: "5x", 1: "10x"}
+TIME_CONTROLS_SPEEDS = {20: W("game_speed.slow", "Slow"), 5: W("game_speed.fast", "Fast"),
+                        2: W("game_speed.5x", "5x"), 1: W("game_speed.10x", "10x")}
 CLOCK_SIZE = 0x14
 _U32 = 0xFFFFFFFF
 # Villager record (gs+0xE790 + k * 0x6B8), the fields AllVillagersTimeflowUpkeep 0x489D00 reads and writes.
@@ -164,13 +168,20 @@ class SpeedState:
 
     @property
     def label(self) -> str:
+        """The speed's name in English: "Paused", "Normal", ... (the logs' words, and what the tools compare)."""
+        return self.words(E)
+
+    def words(self, tr=T) -> str:
+        """The speed's name as a window shows it (tr=T), or in English (tr=E: label)."""
         if self.kind == "paused":
-            return PAUSED
+            return tr(PAUSED)
         if self.kind == "normal":
-            return NORMAL_NAME
+            return tr(NORMAL_NAME)
         if self.time_controls:
-            return f"{TIME_CONTROLS_SPEEDS[self.option]} (a Time Controls speed)"
-        return f"other (speed value {self.option}, clock speed {self.clock_speed})"
+            return tr("game_speed.time_controls", "{speed} (a Time Controls speed)",
+                      speed=tr(TIME_CONTROLS_SPEEDS[self.option]))
+        return tr("game_speed.other", "other (speed value {value}, clock speed {clock})", value=self.option,
+                  clock=self.clock_speed)
 
     @property
     def time_controls(self) -> bool:
@@ -297,19 +308,32 @@ def only_speed_fields_differ(before: bytes, after: bytes) -> bool:
     return all(a == b or allowed[i] for i, (a, b) in enumerate(zip(before, after)))
 
 
+def shown_speed(name: str) -> str:
+    """A speed's English name (PAUSED, NORMAL_NAME: a target, or a label the tools hand back) as the windows show it;
+    any other name as it is."""
+    for target in TARGETS:
+        if name == target:
+            return T(target)
+    return name
+
+
 @dataclass
 class SlotSpeed:
     slot: int
     name: str | None            # the family name in the slot's save, or None
     state: SpeedState | None
-    problem: str | None = None  # why its speed cannot be changed, if it cannot
+    problem: str | None = None  # why its speed cannot be changed, if it cannot (as the windows show it)
+    empty: bool = False         # the slot has no family
 
     @property
     def label(self) -> str:
+        """The slot's line in the Game Speed window's list (the window's words)."""
         if self.state is None:
-            return f"Save {self.slot}: (empty)" if self.problem == "This slot has no family." else \
-                f"Save {self.slot}: (a save this tool cannot read)"
-        return f"Save {self.slot}: {self.name or '(no name)'} - {self.state.label}"
+            if self.empty:
+                return T("game_speed.slot_empty", "Save {slot}: (empty)", slot=self.slot)
+            return T("game_speed.slot_unreadable", "Save {slot}: (a save this tool cannot read)", slot=self.slot)
+        return T("game_speed.slot_line", "Save {slot}: {name} - {speed}", slot=self.slot,
+                 name=self.name or T("game_speed.no_name", "(no name)"), speed=self.state.words(T))
 
 
 def read_slots(folder: Path) -> list[SlotSpeed]:
@@ -320,22 +344,26 @@ def read_slots(folder: Path) -> list[SlotSpeed]:
         try:
             data = path.read_bytes()
         except FileNotFoundError:
-            slots.append(SlotSpeed(slot, None, None, "This slot has no family."))
+            slots.append(SlotSpeed(slot, None, None, T("game_speed.no_family", "This slot has no family."),
+                                   empty=True))
             continue
         except OSError as exc:
-            slots.append(SlotSpeed(slot, None, None, f"The save could not be read: {exc}"))
+            slots.append(SlotSpeed(slot, None, None, T("game_speed.not_read", "The save could not be read: {error}",
+                                                       error=exc)))
             continue
         state = read_state(data)
         if state is None:
-            slots.append(SlotSpeed(slot, None, None, f"{path.name} is not a Virtual Families save this tool can read."))
+            slots.append(SlotSpeed(slot, None, None, T("game_speed.not_a_save", "{file} is not a Virtual Families "
+                                                       "save this tool can read.", file=path.name)))
             continue
         info = SlotSpeed(slot, rename_family.save_name(data), state)
         if state.time_controls:
-            info.problem = (f"Its speed is {state.label}, from an older patcher. Time Controls speeds are never kept "
-                            "in a save: load this family in the game and it comes back at Normal.")
+            info.problem = T("game_speed.time_controls_problem", "Its speed is {speed}, from an older patcher. Time "
+                             "Controls speeds are never kept in a save: load this family in the game and it comes "
+                             "back at Normal.", speed=state.words(T))
         elif state.kind == "other":
-            info.problem = (f"Its speed is {state.label}, which this tool does not change. Change it in the game "
-                            "(Options, Pause Game).")
+            info.problem = T("game_speed.other_problem", "Its speed is {speed}, which this tool does not change. "
+                             "Change it in the game (Options, Pause Game).", speed=state.words(T))
         slots.append(info)
     return slots
 
@@ -512,11 +540,13 @@ def read_backup_slots(backup: Path) -> list[SlotSpeed]:
         try:
             data = path.read_bytes()
         except OSError as exc:
-            slots.append(SlotSpeed(number, None, None, f"The save could not be read: {exc}"))
+            slots.append(SlotSpeed(number, None, None, T("game_speed.not_read", "The save could not be read: {error}",
+                                                         error=exc)))
             continue
         state = read_state(data)
         if state is None:
-            slots.append(SlotSpeed(number, None, None, f"{path.name} is not a Virtual Families save this tool can read."))
+            slots.append(SlotSpeed(number, None, None, T("game_speed.not_a_save", "{file} is not a Virtual Families "
+                                                         "save this tool can read.", file=path.name)))
             continue
         slots.append(SlotSpeed(number, rename_family.save_name(data), state))
     return slots
@@ -616,7 +646,7 @@ def set_backup_speed(save_folder: Path, backup: Path, target: str, slot: int | N
             data = path.read_bytes()
             state = read_state(data)
             if state is None:
-                outcome.skipped.append((name, "not a save whose speed can be read"))
+                outcome.skipped.append((name, T("game_speed.skip_unreadable", "not a save whose speed can be read")))
                 continue
             if state.label == target:
                 outcome.already.append(name)
@@ -628,7 +658,7 @@ def set_backup_speed(save_folder: Path, backup: Path, target: str, slot: int | N
                 continue
             after = read_state(changed)
             if after is None or after.label != target or not only_speed_fields_differ(data, changed):
-                outcome.skipped.append((name, "the new speed did not read back"))
+                outcome.skipped.append((name, T("game_speed.skip_no_read_back", "the new speed did not read back")))
                 continue
             _rewrite_backup_save(chosen, path, data, changed)
             outcome.changed.append((name, state.label, target))
@@ -668,8 +698,8 @@ def pause_saves(paths: list[Path], processes: save_backup.ProcessController | No
         path = Path(path)
         held = _backup_holding(path)
         if held is None or not save_backup.is_slot_save(Path(path.name)):
-            outcome.skipped.append((path, "not a family's save in a backup (a family's own save is set with "
-                                          "Set Speed)"))
+            outcome.skipped.append((path, T("game_speed.skip_not_backup", "not a family's save in a backup (a "
+                                            "family's own save is set with Set Speed)")))
             continue
         save_folder, backup = held
         exe = save_backup.game_exe_name(save_folder)
@@ -678,10 +708,11 @@ def pause_saves(paths: list[Path], processes: save_backup.ProcessController | No
             controller = processes if processes is not None else save_backup.WindowsProcesses()
             running = bool(controller.find(exe))
         except Exception as exc:  # noqa: BLE001 -- any failure to look is a refusal
-            outcome.skipped.append((path, f"could not check whether {exe} is running ({exc})"))
+            outcome.skipped.append((path, T("game_speed.skip_not_checked", "could not check whether {exe} is running "
+                                            "({error})", exe=exe, error=exc)))
             continue
         if running:
-            outcome.skipped.append((path, f"{exe} is running"))
+            outcome.skipped.append((path, T("game_speed.skip_running", "{exe} is running", exe=exe)))
             continue
         try:
             before = path.read_bytes()

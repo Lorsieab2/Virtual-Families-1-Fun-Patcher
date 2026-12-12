@@ -289,7 +289,8 @@ def test_the_inventory_is_the_games_string_table():
         pytest.skip("set VF1_VANILLA_DIR to a copy of the vanilla Virtual Families folder")
     table = ts.read_table(exe.read_bytes())
     entries = [e for e in ts.entries_for(exe.read_bytes()) if e.key.startswith("strings/")]
-    assert ts.entries_for(exe.read_bytes())[len(entries):] == ts.patch_entries()      # the patches' lines after
+    # the patches' lines after, then the patcher's own windows' (vf1_window_text)
+    assert ts.entries_for(exe.read_bytes())[len(entries):] == ts.patch_entries() + ts.window_entries()
     assert len(table) == 1643
     assert table[0x41A] == ("eSayDone", "Done")
     ids = {int(e.key.split("/")[1].split("~")[0]) for e in entries}

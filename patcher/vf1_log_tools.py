@@ -98,8 +98,12 @@ import vf1_rename_family as rename
 import vf1_save as save_format
 import vf1_save_backup as save_backup
 import vf1_text
+from vf1_window_text import E, T, W
 
 VERDICTS = ("OK", "WRONG", "NOTE", "UNCHECKED")
+# The verdicts as the report shows them (the report's lines keep the codes above: the window colors WRONG by its code).
+VERDICT_WORDS = {"OK": W("log_tools.verdict.ok", "OK"), "WRONG": W("log_tools.verdict.wrong", "WRONG"),
+                 "NOTE": W("log_tools.verdict.note", "NOTE"), "UNCHECKED": W("log_tools.verdict.unchecked", "UNCHECKED")}
 SLOTS = (1, 2, 3, 4, 5)
 BACKUP_LABEL = save_backup.BEFORE_REPAIR
 RECORDS_PER_FILE = 2000                       # vf1logs.cpp kRecordsPerFile
@@ -111,22 +115,27 @@ LOGS = save_format.PATCHER_DATA.replace(" Data", "")   # "Virtual Families 1 Pat
 # setters as Virtual Families 2's (its names are used; VF1's own labels for them are not traced).
 STATE_AT = 0xA8                               # CVillagerState in a villager record
 RANGES = (
-    (0x0C, "health", 0, 100),
-    (0x34, "energy", 1, 100),
-    (0x38, "happiness", 1, 100),
-    (0x3C, "happiness trend", -500, 500),
-    (0x40, "hunger", 1, 100),
-    (0x44, "dirtiness", 1, 100),
-    (0x48, "bladder", 1, 100),
-    (0x4C, "fertility", 1, 100),
-    (0x50, "\"Wants kids?\"", 1, 99),
+    (0x0C, W("log_tools.value.health", "health"), 0, 100),
+    (0x34, W("log_tools.value.energy", "energy"), 1, 100),
+    (0x38, W("log_tools.value.happiness", "happiness"), 1, 100),
+    (0x3C, W("log_tools.value.happiness_trend", "happiness trend"), -500, 500),
+    (0x40, W("log_tools.value.hunger", "hunger"), 1, 100),
+    (0x44, W("log_tools.value.dirtiness", "dirtiness"), 1, 100),
+    (0x48, W("log_tools.value.bladder", "bladder"), 1, 100),
+    (0x4C, W("log_tools.value.fertility", "fertility"), 1, 100),
+    (0x50, W("log_tools.value.wants_kids", "\"Wants kids?\""), 1, 99),
 )
 
 SIDECARS = (
-    (gen.CHILDREN_FOLDER, "Up to 28 Children file"),
-    (gen.REVIVE_FOLDER, "Revive file"),
-    (gen.SKIN_FOLDER, "Skin Tones file"),
+    (gen.CHILDREN_FOLDER, W("log_tools.sidecar.children", "Up to 28 Children file")),
+    (gen.REVIVE_FOLDER, W("log_tools.sidecar.revive", "Revive file")),
+    (gen.SKIN_FOLDER, W("log_tools.sidecar.skin_tones", "Skin Tones file")),
 )
+# The kinds' names (the checklist's rows, and the "Repair:" lines of the "Repaired" record, in English: E).
+RESET_VALUES_LABEL = W("log_tools.kind.reset_values", "Reset values the game cannot hold")
+END_CUT_LABEL = W("log_tools.kind.end_cut_records", "End cut-off records in the Family History log")
+WHOLE_NAMES_LABEL = W("log_tools.kind.restore_whole_names", "Restore whole names from the logs")
+SET_ASIDE_LABEL = W("log_tools.kind.set_aside", "Set damaged data files aside")
 # The fields of a record that name a family member (docs/FAMILY_HISTORY.md).
 NAME_LABELS = ("Name", "Child", "Mother", "Father", "Family member", "Married", "Divorced", "Parent",
                "Parent (married in)", "Old name", "New name")
@@ -158,15 +167,20 @@ class Report:
             out[verdict] = out.get(verdict, 0) + 1
         return out
 
-    def render(self) -> str:
+    def tagged(self) -> list[tuple[str, str]]:
+        """Each line of the report with its tag: "file" for a file's heading, the verdict's code (OK, WRONG ...) for a
+        line, "" for the blank line between two files."""
         out, current = [], None
         for file, verdict, text in self.lines:
             if file != current:
-                out.append("")
-                out.append(f"== {file}")
+                out.append(("", ""))
+                out.append((f"== {file}", "file"))
                 current = file
-            out.append(f"  {verdict:<9} {text}")
-        return "\n".join(out).lstrip("\n")
+            out.append((f"  {T(VERDICT_WORDS.get(verdict, verdict)):<9} {text}", verdict))
+        return out[1:] if out else out
+
+    def render(self) -> str:
+        return "\n".join(line for line, _tag in self.tagged())
 
 
 @dataclass(frozen=True)
@@ -188,10 +202,21 @@ class Repair:
     default: bool = True          # ticked when the checklist opens (the kind's default, KINDS)
     addition: bool = False        # adds what older records lack (not a repair of something wrong)
     count: int | None = None      # how many things it puts right or adds (None: one per line)
+    # title and lines are in the window's words; the "Repaired" record writes these (always English; None: the same)
+    log_title: str | None = None
+    log_lines: list[str] | None = None
 
     @property
     def found(self) -> int:
         return self.count if self.count is not None else len(self.lines)
+
+    @property
+    def english_title(self) -> str:
+        return self.title if self.log_title is None else self.log_title
+
+    @property
+    def english_lines(self) -> list[str]:
+        return self.lines if self.log_lines is None else self.log_lines
 
 
 @dataclass
@@ -204,15 +229,19 @@ class Row:
     note: str                     # the gray note under a row with nothing to do
     addition: bool = False
     noun: bool = False            # the label names what is added ("Add <label>: N decided")
+    adds: str = ""                # a noun kind's own "Add ...: {count} decided" (Kind.adds)
 
     @property
     def text(self) -> str:
         """The row's words with its count, in the Virtual Villagers patcher's wording: "Add <what>: N decided" for an
         addition named by what it adds, "<label>: N found" for the rest."""
         found = self.fix.found if self.fix is not None else 0
+        if self.noun and self.adds:
+            return T(self.adds, count=found)
         if self.noun:
-            return f"Add {self.label[0].lower() + self.label[1:]}: {found} decided"
-        return f"{self.label}: {found} found"
+            return T("log_tools.row_add", "Add {what}: {count} decided", what=self.label[0].lower() + self.label[1:],
+                     count=found)
+        return T("log_tools.row_found", "{label}: {count} found", label=self.label, count=found)
 
 
 @dataclass
@@ -224,6 +253,7 @@ class CheckResult:
     counts: dict[str, int] = field(default_factory=dict)
     repairs: list[Repair] = field(default_factory=list)
     rows: list[Row] = field(default_factory=list)        # every kind, in KINDS order (the checklist's rows)
+    tagged: list[tuple[str, str]] = field(default_factory=list)   # text's lines with their tags (Report.tagged)
 
     @property
     def wrong(self) -> int:
@@ -231,11 +261,15 @@ class CheckResult:
 
     @property
     def summary(self) -> str:
-        parts = ", ".join(f"{self.counts.get(v, 0)} {v}" for v in VERDICTS)
-        verdict = "nothing is confirmed wrong" if not self.wrong else f"{self.wrong} confirmed wrong"
+        parts = ", ".join(T("log_tools.summary_count", "{count} {verdict}", count=self.counts.get(v, 0),
+                            verdict=T(VERDICT_WORDS[v])) for v in VERDICTS)
+        verdict = (T("log_tools.summary_none_wrong", "nothing is confirmed wrong") if not self.wrong
+                   else T("log_tools.summary_wrong", "{count} confirmed wrong", count=self.wrong))
         if self.repairs:
-            verdict += f"; Repair Saves & Logs can do {len(self.repairs)} thing(s)"
-        return f"Save {self.slot}: {verdict} ({parts})."
+            verdict += T("log_tools.summary_can_do", "; Repair Saves & Logs can do {count} thing(s)",
+                         count=len(self.repairs))
+        return T("log_tools.summary", "Save {slot}: {verdict} ({counts}).", slot=self.slot, verdict=verdict,
+                 counts=parts)
 
 
 # ---------------------------------------------------------------------------
@@ -263,7 +297,7 @@ def _rel(folder: Path, path: Path) -> str:
 
 def _names(values, limit: int = 12) -> str:
     values = list(values)
-    more = f" and {len(values) - limit} more" if len(values) > limit else ""
+    more = T("log_tools.and_more", " and {count} more", count=len(values) - limit) if len(values) > limit else ""
     return ", ".join(values[:limit]) + more
 
 
@@ -291,25 +325,29 @@ def _check_saves(report: Report, folder: Path, slot: int) -> dict[int, bytes]:
         try:
             data = _read(path)
         except OSError as exc:
-            report.add(label, "UNCHECKED", f"could not be read ({exc})")
+            report.add(label, "UNCHECKED", T("log_tools.unreadable", "could not be read ({error})", error=exc))
             continue
         if data is None:
             if number == slot:
-                report.add(label, "WRONG", "is not there: this slot has no family. Not repairable here.")
+                report.add(label, "WRONG", T("log_tools.save_missing", "is not there: this slot has no family. Not "
+                                             "repairable here."))
             continue
         own = number == slot
-        what = ("the game cannot load it; Restore Saves can put back a backup of it (not repairable here)" if own
-                else "an older copy, which the game never loads")
+        what = (T("log_tools.save_own", "the game cannot load it; Restore Saves can put back a backup of it (not "
+                  "repairable here)") if own
+                else T("log_tools.save_older", "an older copy, which the game never loads"))
         if not data:
-            report.add(label, "WRONG" if own else "NOTE", f"is empty (0 bytes): {what}.")
+            report.add(label, "WRONG" if own else "NOTE", T("log_tools.save_empty", "is empty (0 bytes): {what}.",
+                                                            what=what))
             continue
         found[number] = data
         if data[:4] == save_format.MAGIC:
             for size, at in ((save_format.HEADER_SIZE, 0x10), (save_format.LEGACY_HEADER_SIZE, 8)):
                 if len(data) >= at + 4 and struct.unpack_from("<I", data, at)[0] == save_format.PAYLOAD_SIZE:
                     if len(data) < size + save_format.PAYLOAD_SIZE:
-                        report.add(label, "WRONG" if own else "NOTE", f"is cut short: {len(data):,} of "
-                                   f"{size + save_format.PAYLOAD_SIZE:,} bytes: {what}.")
+                        report.add(label, "WRONG" if own else "NOTE", T(
+                            "log_tools.save_cut_short", "is cut short: {size} of {expected} bytes: {what}.",
+                            size=f"{len(data):,}", expected=f"{size + save_format.PAYLOAD_SIZE:,}", what=what))
                         data = b""
                     break
         if not data:
@@ -317,30 +355,36 @@ def _check_saves(report: Report, folder: Path, slot: int) -> dict[int, bytes]:
         try:
             header = save_format.parse_header(data)
         except save_format.SaveFormatError as exc:
-            report.add(label, "WRONG" if own else "NOTE", f"is not a save ({exc}): {what}.")
+            report.add(label, "WRONG" if own else "NOTE", T("log_tools.save_not_a_save", "is not a save ({error}): "
+                                                            "{what}.", error=exc, what=what))
             continue
         expected = header.size + save_format.PAYLOAD_SIZE
         if header.payload_size != save_format.PAYLOAD_SIZE:
             report.add(label, "WRONG" if own else "NOTE",
-                       f"does not hold a family (its header says {header.payload_size:,} bytes): {what}.")
+                       T("log_tools.save_no_family", "does not hold a family (its header says {size} bytes): {what}.",
+                         size=f"{header.payload_size:,}", what=what))
             continue
         if len(data) < expected:
             report.add(label, "WRONG" if own else "NOTE",
-                       f"is cut short: {len(data):,} of {expected:,} bytes: {what}.")
+                       T("log_tools.save_cut_short", "is cut short: {size} of {expected} bytes: {what}.",
+                         size=f"{len(data):,}", expected=f"{expected:,}", what=what))
             continue
         try:
             save = save_format.parse_save(data)
         except (save_format.SaveFormatError, struct.error, ValueError) as exc:
-            report.add(label, "WRONG" if own else "NOTE", f"cannot be read ({exc}): {what}.")
+            report.add(label, "WRONG" if own else "NOTE", T("log_tools.save_cannot_be_read", "cannot be read ({error}): "
+                                                            "{what}.", error=exc, what=what))
             continue
         if len(data) > expected:
-            report.add(label, "NOTE", f"has {len(data) - expected:,} byte(s) after the save, which the game never reads.")
+            report.add(label, "NOTE", T("log_tools.save_bytes_after", "has {count} byte(s) after the save, which the "
+                                        "game never reads.", count=f"{len(data) - expected:,}"))
         if own:
             home = [v for v in save.villagers if v.present and not v.dead and not v.left_home]
-            report.add(label, "OK", f"reads as a save: generation {save.generation}, {len(home)} family member(s) at "
-                                    "home.")
+            report.add(label, "OK", T("log_tools.save_ok", "reads as a save: generation {generation}, {count} family "
+                                      "member(s) at home.", generation=save.generation, count=len(home)))
         else:
-            report.add(label, "OK", "reads as a save (an older copy, which the game never loads).")
+            report.add(label, "OK", T("log_tools.save_older_ok", "reads as a save (an older copy, which the game never "
+                                      "loads)."))
     return found
 
 
@@ -349,25 +393,28 @@ def _check_menu(report: Report, folder: Path, slot: int, data: bytes) -> None:
     try:
         options = _read(path)
     except OSError as exc:
-        report.add(path.name, "UNCHECKED", f"could not be read ({exc})")
+        report.add(path.name, "UNCHECKED", T("log_tools.unreadable", "could not be read ({error})", error=exc))
         return
     if options is None:
-        report.add(path.name, "NOTE", "is not there; the game makes it again at its next start.")
+        report.add(path.name, "NOTE", T("log_tools.menu_missing", "is not there; the game makes it again at its next "
+                                        "start."))
         return
     menu, own = rename.menu_name(options, slot), rename.save_name(data)
     if menu is None:
-        report.add(path.name, "NOTE", "is not an options file this tool can read; the game makes the slot menu "
-                                      "again from the saves at its next start.")
+        report.add(path.name, "NOTE", T("log_tools.menu_not_options", "is not an options file this tool can read; the "
+                                        "game makes the slot menu again from the saves at its next start."))
     elif own is not None and menu != own:
-        report.add(path.name, "NOTE", f"the slot menu says \"{menu}\" for Save {slot}, the save \"{own}\"; the game "
-                                      "puts the slot menu right from the saves at its next start.")
+        report.add(path.name, "NOTE", T("log_tools.menu_differs", "the slot menu says \"{menu}\" for Save {slot}, the "
+                                        "save \"{save}\"; the game puts the slot menu right from the saves at its next "
+                                        "start.", menu=menu, slot=slot, save=own))
     else:
-        report.add(path.name, "OK", f"the slot menu's name for Save {slot} is the save's.")
+        report.add(path.name, "OK", T("log_tools.menu_ok", "the slot menu's name for Save {slot} is the save's.",
+                                      slot=slot))
 
 
-def out_of_range(data: bytes) -> list[tuple[int, int, int, str, str]]:
+def out_of_range(data: bytes, tr=T) -> list[tuple[int, int, int, str, str]]:
     """(file offset, value, the value the game would keep, whose, what) of every value of a family member in the save
-    (a record the game holds: present) outside its range."""
+    (a record the game holds: present) outside its range. ``tr``: the words of a nameless "whose" (E for the logs)."""
     header = save_format.parse_header(data)
     save = save_format.parse_save(data)
     out = []
@@ -379,29 +426,38 @@ def out_of_range(data: bytes) -> list[tuple[int, int, int, str, str]]:
             at = base + STATE_AT + off
             value = struct.unpack_from("<i", data, at)[0]
             if value < low or value > high:
-                out.append((at, value, max(low, min(high, value)), v.name or f"(no name, slot {v.slot})", what))
+                out.append((at, value, max(low, min(high, value)),
+                            v.name or tr("log_tools.no_name_slot", "(no name, slot {slot})", slot=v.slot), what))
     return out
 
 
+def _reset_line(tr, who: str, what: str, value: int, fixed: int) -> str:
+    return tr("log_tools.reset_line", "{who}: {what} {value}, which the game keeps within its range; reset to {fixed}",
+              who=who, what=tr(what), value=f"{value:,}", fixed=f"{fixed:,}")
+
+
 def _check_ranges(report: Report, path: Path, data: bytes) -> Repair | None:
-    label = path.name
+    label = T("log_tools.file_values", "{file} (values)", file=path.name)
     try:
         bad = out_of_range(data)
+        bad_english = out_of_range(data, E)
     except (save_format.SaveFormatError, struct.error, ValueError) as exc:
-        report.add(f"{label} (values)", "UNCHECKED", f"could not be read ({exc})")
+        report.add(label, "UNCHECKED", T("log_tools.unreadable", "could not be read ({error})", error=exc))
         return None
     if not bad:
-        report.add(f"{label} (values)", "OK", "every family member's health, needs, moods, fertility and \"Wants "
-                                              "kids?\" are within the game's ranges.")
+        report.add(label, "OK", T("log_tools.values_ok", "every family member's health, needs, moods, fertility and "
+                                  "\"Wants kids?\" are within the game's ranges."))
         return None
     updated = bytearray(data)
-    lines = []
-    for at, value, fixed, who, what in bad:
+    lines, log_lines = [], []
+    for (at, value, fixed, who, what), english in zip(bad, bad_english):
         struct.pack_into("<i", updated, at, fixed)
-        line = f"{who}: {what} {value:,}, which the game keeps within its range; reset to {fixed:,}"
+        line = _reset_line(T, who, what, value, fixed)
         lines.append(line)
-        report.add(f"{label} (values)", "WRONG", f"{line} by Repair Saves & Logs (repairable).")
-    return Repair("reset_values", "Reset values the game cannot hold", lines, [Change(path, data, bytes(updated))])
+        log_lines.append(_reset_line(E, english[3], what, value, fixed))
+        report.add(label, "WRONG", T("log_tools.reset_wrong", "{line} by Repair Saves & Logs (repairable).", line=line))
+    return Repair("reset_values", T(RESET_VALUES_LABEL), lines, [Change(path, data, bytes(updated))],
+                  log_title=E(RESET_VALUES_LABEL), log_lines=log_lines)
 
 
 @dataclass
@@ -426,17 +482,17 @@ def _check_history(report: Report, folder: Path, slot: int) -> tuple[_Log | None
     paths = history.files(folder, slot)
     label_root = f"{LOGS}\\Save {slot}\\Logs\\Family History"
     if not paths:
-        report.add(label_root, "UNCHECKED", "there is no Family History log (the Family History Log patch was off, or "
-                                            "the family has not been played with it).")
+        report.add(label_root, "UNCHECKED", T("log_tools.no_history", "there is no Family History log (the Family "
+                                              "History Log patch was off, or the family has not been played with it)."))
         return None, None
     log = _Log()
-    repair = Repair("end_cut_records", "End cut-off records in the Family History log")
+    repair = Repair("end_cut_records", T(END_CUT_LABEL), log_title=E(END_CUT_LABEL), log_lines=[])
     for path in paths:
         label = _rel(folder, path)
         try:
             data = path.read_bytes()
         except OSError as exc:
-            report.add(label, "UNCHECKED", f"could not be read ({exc})")
+            report.add(label, "UNCHECKED", T("log_tools.unreadable", "could not be read ({error})", error=exc))
             continue
         log.files += 1
         body = data.rstrip(b"\0")
@@ -455,33 +511,44 @@ def _check_history(report: Report, folder: Path, slot: int) -> tuple[_Log | None
             if m and m.group(1) != "(no name)":
                 log.names.add(m.group(1))
         else:
-            report.add(label, "NOTE", "does not open with its \"Family:\" line.")
+            report.add(label, "NOTE", T("log_tools.no_family_line", "does not open with its \"Family:\" line."))
         if len(records) > RECORDS_PER_FILE:
-            report.add(label, "NOTE", f"holds {len(records):,} records; the game starts a new file after "
-                                      f"{RECORDS_PER_FILE:,}.")
+            report.add(label, "NOTE", T("log_tools.too_many_records", "holds {count} records; the game starts a new file "
+                                        "after {most}.", count=f"{len(records):,}", most=f"{RECORDS_PER_FILE:,}"))
         if inner:
-            report.add(label, "NOTE", f"holds {inner:,} NUL byte(s) inside it; the lines around them are read as they "
-                                      "are.")
+            report.add(label, "NOTE", T("log_tools.nul_inside", "holds {count} NUL byte(s) inside it; the lines around "
+                                        "them are read as they are.", count=f"{inner:,}"))
         ending = None
         if body and not body.endswith(b"\n"):
             ending = b"\r\n\r\n" if records else b"\r\n"
-            report.add(label, "WRONG", "ends in the middle of a line (the game stopped while writing it), so the next "
-                                       "record would run into it: Repair Saves & Logs ends the line (repairable).")
+            report.add(label, "WRONG", T("log_tools.ends_mid_line", "ends in the middle of a line (the game stopped "
+                                         "while writing it), so the next record would run into it: Repair Saves & Logs "
+                                         "ends the line (repairable)."))
         elif records and not body.endswith(b"\n\n") and not body.endswith(b"\r\n\r\n"):
             ending = b"\r\n"
-            report.add(label, "NOTE", "its last record has no blank line after it (the game stopped while writing "
-                                      "it): Repair Saves & Logs adds it.")
+            report.add(label, "NOTE", T("log_tools.no_blank_line", "its last record has no blank line after it (the "
+                                        "game stopped while writing it): Repair Saves & Logs adds it."))
         if trailing:
-            report.add(label, "WRONG", f"ends in {trailing:,} NUL byte(s) (left by a crash): Repair Saves & Logs takes "
-                                       "them off (repairable).")
+            report.add(label, "WRONG", T("log_tools.nul_at_end", "ends in {count} NUL byte(s) (left by a crash): Repair "
+                                         "Saves & Logs takes them off (repairable).", count=f"{trailing:,}"))
             ending = ending if ending is not None else b""
         if ending is not None:
-            repair.lines.append(f"{label}: " + ("NUL bytes taken off; " if trailing else "")
-                                + ("line ended" if ending else "nothing else changed"))
+            repair.lines.append(_cut_line(T, label, trailing, ending))
+            repair.log_lines.append(_cut_line(E, label, trailing, ending))
             repair.changes.append(Change(path, data, body + ending))
         elif not inner:
-            report.add(label, "OK", f"{len(records):,} record(s), each whole.")
+            report.add(label, "OK", T("log_tools.records_whole", "{count} record(s), each whole.",
+                                      count=f"{len(records):,}"))
     return log, (repair if repair.changes else None)
+
+
+def _cut_line(tr, label: str, trailing: int, ending: bytes) -> str:
+    """What End cut-off records does to one file (``tr`` E: as the "Repaired" record writes it)."""
+    if trailing:
+        return (tr("log_tools.cut_nul_line_ended", "{file}: NUL bytes taken off; line ended", file=label) if ending
+                else tr("log_tools.cut_nul_only", "{file}: NUL bytes taken off; nothing else changed", file=label))
+    return (tr("log_tools.cut_line_ended", "{file}: line ended", file=label) if ending
+            else tr("log_tools.cut_nothing", "{file}: nothing else changed", file=label))
 
 
 def _family_part(entries: list) -> list:
@@ -494,15 +561,16 @@ def _family_part(entries: list) -> list:
 
 
 def _check_history_against_save(report: Report, slot: int, log: _Log, save) -> None:
-    label = f"{LOGS}\\Save {slot}\\Logs\\Family History (against the save)"
+    label = T("log_tools.file_against_save", "{folder} (against the save)",
+              folder=f"{LOGS}\\Save {slot}\\Logs\\Family History")
     part = _family_part(log.entries)
     numbers: dict[tuple[str, int], int] = {}
     for e in log.entries:
         numbers[(e.kind, e.number)] = numbers.get((e.kind, e.number), 0) + 1
     twice = sorted(f"{kind} {n}" for (kind, n), count in numbers.items() if count > 1)
     if twice:
-        report.add(label, "NOTE", f"record numbers used more than once: {_names(twice)} (kept as they are; a repeat is "
-                                  "not a lost record).")
+        report.add(label, "NOTE", T("log_tools.numbers_twice", "record numbers used more than once: {records} (kept "
+                                    "as they are; a repeat is not a lost record).", records=_names(twice)))
     named = set()
     for e in part:
         for name, head, body in _looks(e):
@@ -510,10 +578,12 @@ def _check_history_against_save(report: Report, slot: int, log: _Log, save) -> N
     living = [v for v in save.villagers if v.present and not v.dead]
     missing = [v.name for v in living if (v.name, str(v.head), str(v.body)) not in named]
     if missing:
-        report.add(label, "NOTE", f"{len(missing)} family member(s) in the save have no record in the log (it began "
-                                  f"after they joined, or the patch was off then): {_names(missing)}.")
+        report.add(label, "NOTE", T("log_tools.members_no_record", "{count} family member(s) in the save have no "
+                                    "record in the log (it began after they joined, or the patch was off then): "
+                                    "{names}.", count=len(missing), names=_names(missing)))
     else:
-        report.add(label, "OK", f"every family member in the save ({len(living)}) has a record in the log.")
+        report.add(label, "OK", T("log_tools.members_recorded", "every family member in the save ({count}) has a record "
+                                  "in the log.", count=len(living)))
     alive = {(v.name, str(v.head), str(v.body)) for v in living}
     for i, e in enumerate(part):
         if e.kind != "Death":
@@ -522,19 +592,23 @@ def _check_history_against_save(report: Report, slot: int, log: _Log, save) -> N
         revived = any(later.kind == "Revived" and (later.get("Name", ""), (later.get("Head") or "").strip(),
                                                     (later.get("Body") or "").strip()) == key for later in part[i + 1:])
         if key in alive and not revived:
-            report.add(label, "NOTE", f"{key[0]} is recorded as dead (Death {e.number}) but is alive in the save (a "
-                                      "namesake with the same looks, or a backup restored).")
+            report.add(label, "NOTE", T("log_tools.dead_but_alive", "{name} is recorded as dead (Death {number}) but "
+                                        "is alive in the save (a namesake with the same looks, or a backup restored).",
+                                        name=key[0], number=e.number))
     generations = [g for e in part if (g := e.generation()) is not None]
     if generations and save.generation:
         top = max(generations)
         if top > save.generation:
-            report.add(label, "NOTE", f"the log reaches generation {top}, the save {save.generation} (the log is ahead "
-                                      "of the save: the game was closed without saving, or a backup was restored).")
+            report.add(label, "NOTE", T("log_tools.log_ahead", "the log reaches generation {log}, the save {save} (the "
+                                        "log is ahead of the save: the game was closed without saving, or a backup was "
+                                        "restored).", log=top, save=save.generation))
         elif top < save.generation:
-            report.add(label, "NOTE", f"the log reaches generation {top}, the save {save.generation} (the log began "
-                                      "later, or the patch was off for a generation).")
+            report.add(label, "NOTE", T("log_tools.log_behind", "the log reaches generation {log}, the save {save} (the "
+                                        "log began later, or the patch was off for a generation).", log=top,
+                                        save=save.generation))
         else:
-            report.add(label, "OK", f"the log and the save are both at generation {top}.")
+            report.add(label, "OK", T("log_tools.log_same", "the log and the save are both at generation {generation}.",
+                                      generation=top))
 
 
 def short_form_of(full: str, short: str, room: int) -> bool:
@@ -574,24 +648,27 @@ def _check_names(report: Report, folder: Path, slot: int, data: bytes, log: _Log
     try:
         raw = _read(path)
     except OSError as exc:
-        report.add(label, "UNCHECKED", f"could not be read ({exc})")
+        report.add(label, "UNCHECKED", T("log_tools.unreadable", "could not be read ({error})", error=exc))
         return None
     entries: list = []
     if raw is not None:
         text = raw.decode("utf-8", errors="replace")
         lines = [line for line in text.split("\n")]
         if not lines or lines[0].rstrip("\r") not in (vf1_names.HEADER, vf1_names.HEADER_V1):
-            report.add(label, "WRONG", "is not a Names file (its first line is not the header), so no whole name in it "
-                                       "is read; Restore Saves can put back a backup of it (not repairable here).")
+            report.add(label, "WRONG", T("log_tools.not_names_file", "is not a Names file (its first line is not the "
+                                         "header), so no whole name in it is read; Restore Saves can put back a backup "
+                                         "of it (not repairable here)."))
             return None
         entries = vf1_names.parse(raw)
         records = [line for line in lines[1:] if line.rstrip("\r")]
         damaged = len(records) - len(entries)
         if damaged > 0:
-            report.add(label, "NOTE", f"{damaged} line(s) are damaged (cut short or run into another) or repeat a short "
-                                      "form, and are skipped; they are left as they are.")
+            report.add(label, "NOTE", T("log_tools.names_damaged", "{count} line(s) are damaged (cut short or run into "
+                                        "another) or repeat a short form, and are skipped; they are left as they are.",
+                                        count=damaged))
         else:
-            report.add(label, "OK", f"{len(entries)} whole name(s), every line whole.")
+            report.add(label, "OK", T("log_tools.names_ok", "{count} whole name(s), every line whole.",
+                                      count=len(entries)))
     try:
         shorts = _short_forms(data)
     except (save_format.SaveFormatError, struct.error, ValueError):
@@ -600,24 +677,27 @@ def _check_names(report: Report, folder: Path, slot: int, data: bytes, log: _Log
     lost = [(short, room) for short, room in shorts if book.full(slot, short) == short]
     if not lost:
         if raw is None and shorts:
-            report.add(label, "OK", "every short form in the save has its whole name.")
+            report.add(label, "OK", T("log_tools.short_forms_ok", "every short form in the save has its whole name."))
         return None
-    repair = Repair("restore_whole_names", "Restore whole names from the logs")
+    repair = Repair("restore_whole_names", T(WHOLE_NAMES_LABEL), log_title=E(WHOLE_NAMES_LABEL), log_lines=[])
     added: list[vf1_names.Entry] = []
     for short, room in lost:
         candidates = sorted(n for n in (log.names if log else ()) if short_form_of(n, short, room))
         if len(candidates) == 1:
             added.append(vf1_names.Entry(short, room, candidates[0]))
-            repair.lines.append(f"\"{short}\" is \"{candidates[0]}\" (the Family History log)")
-            report.add(label, "NOTE", f"\"{short}\" is a short form with no line here, so the game shows it short; the "
-                                      f"Family History log names \"{candidates[0]}\": Repair Saves & Logs restores it.")
+            for tr, into in ((T, repair.lines), (E, repair.log_lines)):
+                into.append(tr("log_tools.whole_name_line", "\"{short}\" is \"{whole}\" (the Family History log)",
+                               short=short, whole=candidates[0]))
+            report.add(label, "NOTE", T("log_tools.short_form_restorable", "\"{short}\" is a short form with no line "
+                                        "here, so the game shows it short; the Family History log names \"{whole}\": "
+                                        "Repair Saves & Logs restores it.", short=short, whole=candidates[0]))
         elif candidates:
-            report.add(label, "NOTE", f"\"{short}\" is a short form with no line here; the log names "
-                                      f"{len(candidates)} whole names it could be ({_names(candidates, 4)}), so it is "
-                                      "left as it is.")
+            report.add(label, "NOTE", T("log_tools.short_form_several", "\"{short}\" is a short form with no line here; "
+                                        "the log names {count} whole names it could be ({names}), so it is left as it "
+                                        "is.", short=short, count=len(candidates), names=_names(candidates, 4)))
         else:
-            report.add(label, "NOTE", f"\"{short}\" is a short form with no line here, and no log holds its whole "
-                                      "name; the game shows it short.")
+            report.add(label, "NOTE", T("log_tools.short_form_unknown", "\"{short}\" is a short form with no line here, "
+                                        "and no log holds its whole name; the game shows it short.", short=short))
     if not added:
         return None
     base = raw if raw is not None else (vf1_names.HEADER + "\n").encode("utf-8")
@@ -636,41 +716,46 @@ def _check_names(report: Report, folder: Path, slot: int, data: bytes, log: _Log
 
 
 def _check_sidecars(report: Report, folder: Path, slot: int, saves: dict[int, bytes]) -> Repair | None:
-    repair = Repair("set_aside", "Set damaged data files aside")
+    repair = Repair("set_aside", T(SET_ASIDE_LABEL), log_title=E(SET_ASIDE_LABEL), log_lines=[])
     for sub, what in SIDECARS:
+        what = T(what)
         for number in (slot, slot + 20, slot + 40):
             path = Path(folder) / sub / f"{save_format.SAVE_PREFIX}{number}.ldw.dat"
             label = _rel(folder, path)
             try:
                 data = _read(path)
             except OSError as exc:
-                report.add(label, "UNCHECKED", f"could not be read ({exc})")
+                report.add(label, "UNCHECKED", T("log_tools.unreadable", "could not be read ({error})", error=exc))
                 continue
             if data is None:
                 continue
             key = gen.sidecar_key(data)
             if key is None:
-                report.add(label, "WRONG", f"the {what} is damaged, so the game cannot read it: Repair Saves & Logs sets "
-                                           "it aside, never deleted (repairable; the game does the same at its next "
-                                           "load).")
+                report.add(label, "WRONG", T("log_tools.sidecar_damaged", "the {what} is damaged, so the game cannot "
+                                             "read it: Repair Saves & Logs sets it aside, never deleted (repairable; "
+                                             "the game does the same at its next load).", what=what))
                 aside = _aside(path)
                 repair.lines.append(f"{label} -> {aside.name}")
+                repair.log_lines.append(f"{label} -> {aside.name}")
                 repair.changes.append(Change(path, data, None, aside))
                 continue
             save = saves.get(number)
             if save is None:
-                report.add(label, "NOTE", f"the {what} belongs to {save_path(folder, number).name}, which is not there; "
-                                          "the game never reads it.")
+                report.add(label, "NOTE", T("log_tools.sidecar_no_save", "the {what} belongs to {save}, which is not "
+                                            "there; the game never reads it.", what=what,
+                                            save=save_path(folder, number).name))
             elif key == (gen.fnv1a64(save), len(save)):
-                report.add(label, "OK", f"the {what} describes the save beside it.")
+                report.add(label, "OK", T("log_tools.sidecar_ok", "the {what} describes the save beside it.", what=what))
             else:
-                report.add(label, "NOTE", f"the {what} describes another version of "
-                                          f"{save_path(folder, number).name} (one written before it, or a backup), so "
-                                          "the game does not use it for this save; it is left as it is.")
+                report.add(label, "NOTE", T("log_tools.sidecar_other_save", "the {what} describes another version of "
+                                            "{save} (one written before it, or a backup), so the game does not use it "
+                                            "for this save; it is left as it is.", what=what,
+                                            save=save_path(folder, number).name))
         aside = sorted(p.name for p in (Path(folder) / sub).glob(f"{save_format.SAVE_PREFIX}{slot}.ldw.unreadable-*.dat"))
         if aside:
-            report.add(_rel(folder, Path(folder) / sub), "NOTE", f"{len(aside)} damaged file(s) set aside earlier are "
-                                                                 f"kept, never deleted: {_names(aside, 4)}.")
+            report.add(_rel(folder, Path(folder) / sub), "NOTE", T(
+                "log_tools.set_aside_earlier", "{count} damaged file(s) set aside earlier are kept, never deleted: "
+                "{names}.", count=len(aside), names=_names(aside, 4)))
     return repair if repair.changes else None
 
 
@@ -680,15 +765,15 @@ def _check_last_names(report: Report, folder: Path, slot: int) -> None:
     try:
         raw = _read(path)
     except OSError as exc:
-        report.add(label, "UNCHECKED", f"could not be read ({exc})")
+        report.add(label, "UNCHECKED", T("log_tools.unreadable", "could not be read ({error})", error=exc))
         return
     if raw is None:
         return
     record = last_names.parse(raw)
     if record is None:
-        report.add(label, "WRONG", "is not a Last Names file (its first line is not the header, or it is not UTF-8), so "
-                                   "the game and the patcher leave it alone and read no rules; Restore Saves can put "
-                                   "back a backup of it (not repairable here).")
+        report.add(label, "WRONG", T("log_tools.not_last_names_file", "is not a Last Names file (its first line is not "
+                                     "the header, or it is not UTF-8), so the game and the patcher leave it alone and "
+                                     "read no rules; Restore Saves can put back a backup of it (not repairable here)."))
         return
     seen: dict[tuple, set] = {}
     for line in raw.decode("utf-8-sig").split("\n")[1:]:
@@ -697,13 +782,16 @@ def _check_last_names(report: Report, folder: Path, slot: int) -> None:
             seen.setdefault(tuple(parts[1:5]), set()).add(parts[5])
     clash = sorted(key[0] for key, rules in seen.items() if len(rules) > 1)
     if clash:
-        report.add(label, "NOTE", f"two lines for one person that disagree, so neither own rule is used: "
-                                  f"{_names(clash)}. Set it again in Last Names... to choose.")
+        report.add(label, "NOTE", T("log_tools.own_rules_clash", "two lines for one person that disagree, so neither "
+                                    "own rule is used: {names}. Set it again in Last Names... to choose.",
+                                    names=_names(clash)))
     if record.other:
-        report.add(label, "NOTE", f"{len(record.other)} line(s) nothing reads; they are kept as they are.")
+        report.add(label, "NOTE", T("log_tools.lines_unread", "{count} line(s) nothing reads; they are kept as they "
+                                    "are.", count=len(record.other)))
     if not clash and not record.other:
-        report.add(label, "OK", f"the family's rule ({last_names.FAMILY_RULES[record.family_rule]}), "
-                                f"{len(record.own)} own rule(s) and {len(record.used)} last name(s) used.")
+        report.add(label, "OK", T("log_tools.last_names_ok", "the family's rule ({rule}), {own} own rule(s) and {used} "
+                                  "last name(s) used.", rule=T(last_names.FAMILY_RULES[record.family_rule]),
+                                  own=len(record.own), used=len(record.used)))
 
 
 def _check_statistics(report: Report, folder: Path, slot: int) -> None:
@@ -713,23 +801,25 @@ def _check_statistics(report: Report, folder: Path, slot: int) -> None:
     try:
         raw = _read(state)
     except OSError as exc:
-        report.add(label, "UNCHECKED", f"could not be read ({exc})")
+        report.add(label, "UNCHECKED", T("log_tools.unreadable", "could not be read ({error})", error=exc))
         return
     if raw is None:
         if table.is_file():
-            report.add(label, "NOTE", "is not there beside Family Statistics.txt; the game writes it again at its next "
-                                      "save.")
+            report.add(label, "NOTE", T("log_tools.statistics_missing", "is not there beside Family Statistics.txt; the "
+                                        "game writes it again at its next save."))
         return
     first = raw.split(b"\n", 1)[0].rstrip(b"\r").decode("utf-8", errors="replace")
     if first != STATISTICS_HEADER:
-        report.add(label, "NOTE", "is not a Family Statistics state file the game reads; at its next save the game sets "
-                                  "it aside (never deleted) and starts the statistics again.")
+        report.add(label, "NOTE", T("log_tools.statistics_not_read", "is not a Family Statistics state file the game "
+                                    "reads; at its next save the game sets it aside (never deleted) and starts the "
+                                    "statistics again."))
     else:
-        report.add(label, "OK", "the state file's version line is right.")
+        report.add(label, "OK", T("log_tools.statistics_ok", "the state file's version line is right."))
     left = sorted(p.name for p in root.glob("*.tmp"))
     if left:
-        report.add(_rel(folder, root), "NOTE", f"{len(left)} temporary file(s) left by a save that was cut off: "
-                                               f"{_names(left, 4)}; the game never reads them.")
+        report.add(_rel(folder, root), "NOTE", T("log_tools.statistics_tmp", "{count} temporary file(s) left by a save "
+                                                 "that was cut off: {names}; the game never reads them.",
+                                                 count=len(left), names=_names(left, 4)))
 
 
 def _check_slot_ini(report: Report, folder: Path, slot: int) -> None:
@@ -738,42 +828,46 @@ def _check_slot_ini(report: Report, folder: Path, slot: int) -> None:
     try:
         raw = _read(path)
     except OSError as exc:
-        report.add(label, "UNCHECKED", f"could not be read ({exc})")
+        report.add(label, "UNCHECKED", T("log_tools.unreadable", "could not be read ({error})", error=exc))
         return
     if raw is None:
         return
     if b"\0" in raw:
-        report.add(label, "NOTE", "holds NUL bytes (left by a crash); the game reads what it can of it and writes it "
-                                  "again at its next save.")
+        report.add(label, "NOTE", T("log_tools.ini_nul", "holds NUL bytes (left by a crash); the game reads what it can "
+                                    "of it and writes it again at its next save."))
         return
     parser = configparser.ConfigParser(strict=False, interpolation=None)
     try:
         parser.read_string(raw.decode("latin-1"))
     except configparser.Error as exc:
-        report.add(label, "NOTE", f"is not a settings file Windows reads in full ({exc.__class__.__name__}); the game "
-                                  "writes it again at its next save.")
+        report.add(label, "NOTE", T("log_tools.ini_not_whole", "is not a settings file Windows reads in full ({error}); "
+                                    "the game writes it again at its next save.", error=exc.__class__.__name__))
         return
-    report.add(label, "OK", f"{len(parser.sections())} section(s).")
+    report.add(label, "OK", T("log_tools.ini_ok", "{count} section(s).", count=len(parser.sections())))
 
 
 def _check_game_log(report: Report, folder: Path) -> None:
     path = Path(folder) / save_backup.ENGINE_LOG
-    label = f"{path.name} (the game's own log, every family)"
+    label = T("log_tools.file_game_log", "{file} (the game's own log, every family)", file=path.name)
     try:
         raw = _read(path)
     except OSError as exc:
-        report.add(label, "UNCHECKED", f"could not be read ({exc})")
+        report.add(label, "UNCHECKED", T("log_tools.unreadable", "could not be read ({error})", error=exc))
         return
     rolled = sorted(Path(folder).glob("ldwLog *.txt"))
     if raw is None:
-        report.add(label, "UNCHECKED", "is not there (the game has not written it yet).")
+        report.add(label, "UNCHECKED", T("log_tools.game_log_missing", "is not there (the game has not written it "
+                                         "yet)."))
         return
     nul = raw.count(b"\0")
     if nul:
-        report.add(label, "NOTE", f"holds {nul:,} NUL byte(s) (left by a crash); the lines around them are kept.")
+        report.add(label, "NOTE", T("log_tools.game_log_nul", "holds {count} NUL byte(s) (left by a crash); the lines "
+                                    "around them are kept.", count=f"{nul:,}"))
+    elif rolled:
+        report.add(label, "OK", T("log_tools.game_log_older", "{size}, and {count} older file(s) kept beside it.",
+                                  size=save_backup.describe_size(len(raw)), count=len(rolled)))
     else:
-        report.add(label, "OK", f"{save_backup.describe_size(len(raw))}"
-                                + (f", and {len(rolled)} older file(s) kept beside it" if rolled else "") + ".")
+        report.add(label, "OK", T("log_tools.game_log_ok", "{size}.", size=save_backup.describe_size(len(raw))))
 
 
 # ---------------------------------------------------------------------------
@@ -809,8 +903,10 @@ class Kind:
     run: object                        # run(Context) -> Repair | None
     default: bool = True               # ticked when the checklist opens
     addition: bool = False             # adds what older records lack
-    none: str = "nothing to do."       # the gray note when it finds nothing (a kind may say more: Context.notes)
+    none: str = W("log_tools.none.default", "nothing to do.")   # the gray note when it finds nothing (a kind may say
+                                                                    # more: Context.notes)
     noun: bool = False                 # the label names what is added (its row says "Add <label>: N decided")
+    adds: str = ""                     # a noun kind's row in its own words: "Add ...: {count} decided"
 
 
 def _kind_ranges(ctx: Context) -> Repair | None:
@@ -845,26 +941,30 @@ def _kind_tree_last_names(ctx: Context) -> Repair | None:
     import vf1_tree_last_names as tree_names
     if ctx.save is None:
         return None
-    label = "Family tree (last names)"
+    label = T("log_tools.file_tree_last_names", "Family tree (last names)")
     try:
         found = tree_names.suggest(ctx.folder, ctx.slot)
     except (gen.GenealogyError, OSError, ValueError) as exc:
-        ctx.report.add(label, "UNCHECKED", f"the family tree could not be read ({exc}).")
+        ctx.report.add(label, "UNCHECKED", T("log_tools.tree_unreadable", "the family tree could not be read ({error}).",
+                                             error=exc))
         return None
     for skipped in found.skipped:
-        ctx.report.add(label, "NOTE", f"left as they are: {skipped}.")
+        ctx.report.add(label, "NOTE", T("log_tools.tree_left", "left as they are: {who}.", who=skipped))
     if not found.renamed:
-        ctx.report.add(label, "OK", f"everyone in the family tree has a last name ({found.kept}), or is listed above.")
+        ctx.report.add(label, "OK", T("log_tools.tree_ok", "everyone in the family tree has a last name ({count}), or "
+                                      "is listed above.", count=found.kept))
         return None
-    ctx.report.add(label, "NOTE", f"{len(found.renamed)} people in the family tree have no last name (records from "
-                                  f"before Last Names); Repair Saves & Logs can give them one "
-                                  f"(\"{tree_names.LABEL}\"): {_names(found.lines)}.")
+    ctx.report.add(label, "NOTE", T("log_tools.tree_no_last_name", "{count} people in the family tree have no last name "
+                                    "(records from before Last Names); Repair Saves & Logs can give them one "
+                                    "(\"{kind}\"): {names}.", count=len(found.renamed), kind=T(tree_names.LABEL),
+                                    names=_names(found.lines)))
     try:
         work = last_names.plan_everyone(ctx.folder, ctx.slot, found.renamed)
     except last_names.NothingToDo:
         return None
     except (last_names.LastNamesError, OSError) as exc:
-        ctx.report.add(label, "NOTE", f"the last names cannot be given now ({exc}).")
+        ctx.report.add(label, "NOTE", T("log_tools.tree_not_now", "the last names cannot be given now ({error}).",
+                                        error=exc))
         return None
     changes = [Change(c.path, c.original, c.updated) for c in work.changes]
     if work.names:
@@ -878,11 +978,19 @@ def _kind_tree_last_names(ctx: Context) -> Repair | None:
         after = last_names.render(work.record)
         if after != before:
             changes.append(Change(path, before, after))
-    lines = list(found.lines) + [f"Left as they are: {s}." for s in found.skipped]
-    lines.append("The new names go into the save and its older copies, every data file, the Family History log, the "
-                 "Family Tree Maker's files, the Names file and the Last Names file, so the logs keep matching the save.")
-    return Repair(tree_names.KIND_ID, tree_names.LABEL, lines, changes,
-                  count=sum(1 for line in found.lines if " -> " in line))
+    lines = list(found.lines) + [T("log_tools.tree_left_line", "Left as they are: {who}.", who=s)
+                                 for s in found.skipped]
+    lines.append(T("log_tools.tree_names_go", "The new names go into the save and its older copies, every data file, "
+                   "the Family History log, the Family Tree Maker's files, the Names file and the Last Names file, so "
+                   "the logs keep matching the save."))
+    log_lines = list(found.log_lines) + [E("log_tools.tree_left_line", "Left as they are: {who}.", who=s)
+                                         for s in found.log_skipped]
+    log_lines.append(E("log_tools.tree_names_go", "The new names go into the save and its older copies, every data "
+                       "file, the Family History log, the Family Tree Maker's files, the Names file and the Last Names "
+                       "file, so the logs keep matching the save."))
+    return Repair(tree_names.KIND_ID, T(tree_names.LABEL), lines, changes,
+                  count=sum(1 for line in found.log_lines if " -> " in line), log_title=E(tree_names.LABEL),
+                  log_lines=log_lines)
 
 
 # ---------------------------------------------------------------------------
@@ -891,10 +999,17 @@ def _kind_tree_last_names(ctx: Context) -> Repair | None:
 # ---------------------------------------------------------------------------
 
 MISSING_DEATHS_ID = "missing_deaths"
-MISSING_DEATHS_LABEL = "Death records of family members the Family Tree shows dead with none written"
+MISSING_DEATHS_LABEL = W("log_tools.kind.missing_deaths",
+                         "Death records of family members the Family Tree shows dead with none written")
+MISSING_DEATHS_ADDS = W("log_tools.adds.missing_deaths", "Add death records of family members the Family Tree shows "
+                        "dead with none written: {count} decided")
 BACKFILLED = "backfilled, no date"
 DEATH_NOTE = "Recorded afterwards (from the save's Family Tree: no date, age at death or cause of death)"
 ROLES = {0: "Parent", 1: "Parent (married in)"}          # any other place in a generation's record: "Child"
+# The roles as Repair Saves & Logs' list says them (ROLES are the record's own words).
+ROLE_WORDS = {"Parent": W("log_tools.role.parent", "parent"),
+              "Parent (married in)": W("log_tools.role.married_in", "parent (married in)"),
+              "Child": W("log_tools.role.child", "child")}
 
 
 @dataclass
@@ -912,9 +1027,12 @@ class MissingDeath:
                 f"  Body: {self.body}", f"  Family role: {self.role}", f"  Generation: {self.generation}",
                 f"  Note: {DEATH_NOTE}"]
 
-    def describe(self) -> str:
-        return f"{self.name} ({'Female' if self.sex == 1 else 'Male'}, head {self.head}, body {self.body}): " \
-               f"{self.role.lower()} of generation {self.generation} in the Family Tree, which shows them dead"
+    def describe(self, tr=T) -> str:
+        """As Repair Saves & Logs lists them (``tr`` E: as its "Repaired" record writes it)."""
+        sex = tr("log_tools.female", "Female") if self.sex == 1 else tr("log_tools.male", "Male")
+        return tr("log_tools.missing_death", "{name} ({sex}, head {head}, body {body}): {role} of generation "
+                  "{generation} in the Family Tree, which shows them dead", name=self.name, sex=sex, head=self.head,
+                  body=self.body, role=tr(ROLE_WORDS.get(self.role, self.role.lower())), generation=self.generation)
 
 
 def plan_missing_deaths(save, entries: list, whole_of) -> tuple[list[MissingDeath], list[str]]:
@@ -947,8 +1065,9 @@ def plan_missing_deaths(save, entries: list, whole_of) -> tuple[list[MissingDeat
         if len(unmatched) == len(people) - len(heads):
             missing += unmatched
         else:
-            notes.append(f"{key[0]}: the Family Tree shows {len(people)} of that name and sex dead and the log has "
-                         f"{len(heads)} Death record(s); which one has none cannot be told, so nothing is added")
+            notes.append(T("log_tools.deaths_untold", "{name}: the Family Tree shows {count} of that name and sex dead "
+                           "and the log has {records} Death record(s); which one has none cannot be told, so nothing "
+                           "is added", name=key[0], count=len(people), records=len(heads)))
     return missing, notes
 
 
@@ -962,12 +1081,13 @@ def death_records(existing: list[Path], missing: list[MissingDeath]) -> str:
 
 
 def _kind_missing_deaths(ctx: Context) -> Repair | None:
-    label = f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History (Death records)"
+    label = T("log_tools.file_death_records", "{folder} (Death records)",
+              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
     if ctx.save is None:
-        ctx.notes[MISSING_DEATHS_ID] = "not checked: the save could not be read."
+        ctx.notes[MISSING_DEATHS_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
         return None
     if ctx.log is None:
-        ctx.notes[MISSING_DEATHS_ID] = "there is no Family History log to add them to."
+        ctx.notes[MISSING_DEATHS_ID] = T("log_tools.no_log_to_add_to", "there is no Family History log to add them to.")
         return None
     book = vf1_names.Book(ctx.folder)
     missing, notes = plan_missing_deaths(ctx.save, ctx.log.entries, lambda s: book.full(ctx.slot, s))
@@ -975,22 +1095,26 @@ def _kind_missing_deaths(ctx: Context) -> Repair | None:
         ctx.report.add(label, "NOTE", note + ".")
     if not missing:
         if not notes:
-            ctx.report.add(label, "OK", "everyone the Family Tree shows dead has a Death record.")
+            ctx.report.add(label, "OK", T("log_tools.deaths_ok", "everyone the Family Tree shows dead has a Death "
+                                          "record."))
         return None
-    ctx.report.add(label, "NOTE", f"{len(missing)} family member(s) the Family Tree shows dead have no Death record "
-                                  f"(they died before the Family History Log patch was on): {_names(p.name for p in missing)}"
-                                  ". Repair Saves & Logs can add them, marked as recorded afterwards.")
+    ctx.report.add(label, "NOTE", T("log_tools.deaths_missing", "{count} family member(s) the Family Tree shows dead "
+                                    "have no Death record (they died before the Family History Log patch was on): "
+                                    "{names}. Repair Saves & Logs can add them, marked as recorded afterwards.",
+                                    count=len(missing), names=_names(p.name for p in missing)))
     paths = history.files(ctx.folder, ctx.slot)
     newest = paths[-1]
     try:
         data = newest.read_bytes()
     except OSError as exc:
-        ctx.notes[MISSING_DEATHS_ID] = f"not added: {newest.name} could not be read ({exc})."
+        ctx.notes[MISSING_DEATHS_ID] = T("log_tools.not_added_file", "not added: {file} could not be read ({error}).",
+                                         file=newest.name, error=exc)
         return None
     prefix = b"" if not data or data.endswith(b"\n") else b"\r\n"
     updated = data + prefix + death_records(paths, missing).encode("utf-8")
-    return Repair(MISSING_DEATHS_ID, MISSING_DEATHS_LABEL, [p.describe() for p in missing],
-                  [Change(newest, data, updated)], count=len(missing))
+    return Repair(MISSING_DEATHS_ID, T(MISSING_DEATHS_LABEL), [p.describe() for p in missing],
+                  [Change(newest, data, updated)], count=len(missing), log_title=E(MISSING_DEATHS_LABEL),
+                  log_lines=[p.describe(E) for p in missing])
 
 
 # ---------------------------------------------------------------------------
@@ -999,41 +1123,51 @@ def _kind_missing_deaths(ctx: Context) -> Repair | None:
 # ---------------------------------------------------------------------------
 
 REVIVE_ID = "revive_records"
-REVIVE_LABEL = "Revive records of family members who died with none made"
+REVIVE_LABEL = W("log_tools.kind.revive_records", "Revive records of family members who died with none made")
+REVIVE_ADDS = W("log_tools.adds.revive_records", "Add revive records of family members who died with none made: "
+                "{count} decided")
 
 
 def _kind_revive(ctx: Context) -> Repair | None:
     import vf1_revive_backfill as revive
-    label = f"{gen.REVIVE_FOLDER} (family members who died)"
+    label = T("log_tools.file_revive", "{folder} (family members who died)", folder=gen.REVIVE_FOLDER)
     if ctx.save is None:
-        ctx.notes[REVIVE_ID] = "not checked: the save could not be read."
+        ctx.notes[REVIVE_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
         return None
     try:
         planned = revive.plan_folder(ctx.folder, slots=(ctx.slot,))
     except (OSError, ValueError, struct.error, revive.BackfillError) as exc:
-        ctx.report.add(label, "UNCHECKED", f"could not be read ({exc}).")
-        ctx.notes[REVIVE_ID] = f"not checked: a file could not be read ({exc})."
+        ctx.report.add(label, "UNCHECKED", T("log_tools.unreadable_dot", "could not be read ({error}).", error=exc))
+        ctx.notes[REVIVE_ID] = T("log_tools.not_checked_file", "not checked: a file could not be read ({error}).",
+                                 error=exc)
         return None
     for path, why in planned.left:
-        ctx.report.add(_rel(ctx.folder, path), "NOTE", f"{why} (Revive records are not added to it).")
+        ctx.report.add(_rel(ctx.folder, path), "NOTE", T("log_tools.revive_left", "{why} (Revive records are not added "
+                                                         "to it).", why=why))
     own = revive.sidecar_path(ctx.folder, ctx.slot)
     people = [s for p in planned.planned if p.path == own for s in p.added]
     if not planned.planned:
-        ctx.report.add(label, "OK", "everyone who died has a Revive record.")
+        ctx.report.add(label, "OK", T("log_tools.revive_ok", "everyone who died has a Revive record."))
         return None
     who = [s.whole_name or s.name for s in people]
     if people:
-        ctx.report.add(label, "NOTE", f"{len(people)} who died have no Revive record: {_names(who)}. Repair Saves & "
-                                      "Logs can add them (Add Earlier Deaths to Revive, for this family only).")
+        ctx.report.add(label, "NOTE", T("log_tools.revive_missing", "{count} who died have no Revive record: {names}. "
+                                        "Repair Saves & Logs can add them (Add Earlier Deaths to Revive, for this "
+                                        "family only).", count=len(people), names=_names(who)))
     lines = [revive.summary(s) for s in people]
+    log_lines = [revive.summary(s, E) for s in people]
     for p in planned.planned:
         if p.path != own:
-            lines.append(f"{p.path.name[:-len('.dat')]} (an older copy): {len(p.added)} record(s)")
+            for tr, into in ((T, lines), (E, log_lines)):
+                into.append(tr("log_tools.revive_older_copy", "{save} (an older copy): {count} record(s)",
+                               save=p.path.name[:-len('.dat')], count=len(p.added)))
             if not people:
-                ctx.report.add(_rel(ctx.folder, p.path), "NOTE", f"{len(p.added)} who died have no Revive record in "
-                                                                 "this older copy's file.")
-    return Repair(REVIVE_ID, REVIVE_LABEL, lines, [Change(p.path, p.old, p.new) for p in planned.planned],
-                  count=len(people) if people else sum(len(p.added) for p in planned.planned))
+                ctx.report.add(_rel(ctx.folder, p.path), "NOTE", T("log_tools.revive_older_missing", "{count} who died "
+                                                                   "have no Revive record in this older copy's file.",
+                                                                   count=len(p.added)))
+    return Repair(REVIVE_ID, T(REVIVE_LABEL), lines, [Change(p.path, p.old, p.new) for p in planned.planned],
+                  count=len(people) if people else sum(len(p.added) for p in planned.planned),
+                  log_title=E(REVIVE_LABEL), log_lines=log_lines)
 
 
 # ---------------------------------------------------------------------------
@@ -1042,67 +1176,79 @@ def _kind_revive(ctx: Context) -> Repair | None:
 # ---------------------------------------------------------------------------
 
 RENAMED_ID = "logged_renames"
-RENAMED_LABEL = "Renamed records for family members renamed between two saves with none written"
+RENAMED_LABEL = W("log_tools.kind.logged_renames",
+                  "Renamed records for family members renamed between two saves with none written")
+RENAMED_ADDS = W("log_tools.adds.logged_renames", "Add renamed records for family members renamed between two saves "
+                 "with none written: {count} decided")
 
 
 def _kind_renamed(ctx: Context) -> Repair | None:
     import vf1_retro_renames as retro
-    label = f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History (Renamed records)"
+    label = T("log_tools.file_renamed_records", "{folder} (Renamed records)",
+              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
     if ctx.save is None:
-        ctx.notes[RENAMED_ID] = "not checked: the save could not be read."
+        ctx.notes[RENAMED_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
         return None
     if ctx.log is None:
-        ctx.notes[RENAMED_ID] = "there is no Family History log to add them to."
+        ctx.notes[RENAMED_ID] = T("log_tools.no_log_to_add_to", "there is no Family History log to add them to.")
         return None
     try:
         found, all_copies = retro.find(ctx.folder, ctx.slot, ctx.log.entries, ctx.renamed_now)
     except (OSError, ValueError, struct.error) as exc:
-        ctx.report.add(label, "UNCHECKED", f"the older copies of the save could not be read ({exc}).")
-        ctx.notes[RENAMED_ID] = f"not checked: a file could not be read ({exc})."
+        ctx.report.add(label, "UNCHECKED", T("log_tools.copies_unreadable", "the older copies of the save could not be "
+                                             "read ({error}).", error=exc))
+        ctx.notes[RENAMED_ID] = T("log_tools.not_checked_file", "not checked: a file could not be read ({error}).",
+                                  error=exc)
         return None
     if not found:
-        ctx.report.add(label, "OK", "every rename the save's older copies and backups prove has a record (or there is "
-                                    "none).")
+        ctx.report.add(label, "OK", T("log_tools.renames_ok", "every rename the save's older copies and backups prove "
+                                      "has a record (or there is none)."))
         return None
-    ctx.report.add(label, "NOTE", f"{len(found)} rename(s) the save's older copies and backups prove have no record: "
-                                  f"{_names(f'{c.before.name} -> {c.after.name}' for c in found)}. Repair Saves & Logs "
-                                  "can add them, marked as recorded afterwards.")
+    ctx.report.add(label, "NOTE", T("log_tools.renames_missing", "{count} rename(s) the save's older copies and backups "
+                                    "prove have no record: {names}. Repair Saves & Logs can add them, marked as "
+                                    "recorded afterwards.", count=len(found),
+                                    names=_names(f"{c.before.name} -> {c.after.name}" for c in found)))
     paths = history.files(ctx.folder, ctx.slot)
     try:
         data = paths[-1].read_bytes()
         number = history_notes.next_number(paths, retro.RENAMED)
     except OSError as exc:
-        ctx.notes[RENAMED_ID] = f"not added: the log could not be read ({exc})."
+        ctx.notes[RENAMED_ID] = T("log_tools.not_added_log", "not added: the log could not be read ({error}).",
+                                  error=exc)
         return None
     prefix = b"" if not data or data.endswith(b"\n") else b"\r\n"
     updated = data + prefix + retro.records(number, found, all_copies).encode("utf-8")
-    return Repair(RENAMED_ID, RENAMED_LABEL, [retro.describe(c, all_copies) for c in found],
-                  [Change(paths[-1], data, updated)], count=len(found))
+    return Repair(RENAMED_ID, T(RENAMED_LABEL), [retro.describe(c, all_copies) for c in found],
+                  [Change(paths[-1], data, updated)], count=len(found), log_title=E(RENAMED_LABEL),
+                  log_lines=[retro.describe(c, all_copies, E) for c in found])
 
 
 KINDS: tuple[Kind, ...] = (
-    Kind("reset_values", "Reset values the game cannot hold", _kind_ranges,
-         none="every family member's values are within the game's ranges."),
-    Kind("end_cut_records", "End cut-off records in the Family History log", _kind_history,
-         none="every Family History record is whole (or there is no log)."),
-    Kind("restore_whole_names", "Restore whole names from the logs", _kind_names,
-         none="no short name in the save lost a whole name the logs prove."),
-    Kind("set_aside", "Set damaged data files aside", _kind_sidecars,
-         none="every Up to 28 Children, Revive and Skin Tones file can be read."),
+    Kind("reset_values", RESET_VALUES_LABEL, _kind_ranges,
+         none=W("log_tools.none.reset_values", "every family member's values are within the game's ranges.")),
+    Kind("end_cut_records", END_CUT_LABEL, _kind_history,
+         none=W("log_tools.none.end_cut_records", "every Family History record is whole (or there is no log).")),
+    Kind("restore_whole_names", WHOLE_NAMES_LABEL, _kind_names,
+         none=W("log_tools.none.restore_whole_names", "no short name in the save lost a whole name the logs prove.")),
+    Kind("set_aside", SET_ASIDE_LABEL, _kind_sidecars,
+         none=W("log_tools.none.set_aside", "every Up to 28 Children, Revive and Skin Tones file can be read.")),
     # The owner (2026-12-06): "retroactively fill old logs when you can too". Ticked when found, as the Virtual
     # Villagers patcher's kinds; before the last names, so it reads the names as they were before this repair.
-    Kind(RENAMED_ID, RENAMED_LABEL, _kind_renamed, addition=True, noun=True,
-         none="every rename the save's older copies and backups prove has a record."),
+    Kind(RENAMED_ID, RENAMED_LABEL, _kind_renamed, addition=True, noun=True, adds=RENAMED_ADDS,
+         none=W("log_tools.none.logged_renames", "every rename the save's older copies and backups prove has a "
+                "record.")),
     # The owner (2026-12-04): "repair saves should retroactively give last names to everyone in the family tree".
     # Unticked when the checklist opens: it renames people, which the player chooses.
-    Kind("tree_last_names", "Give last names to everyone in the family tree", _kind_tree_last_names,
-         default=False, addition=True, none="everyone in the family tree has a last name."),
+    Kind("tree_last_names", W("log_tools.kind.tree_last_names", "Give last names to everyone in the family tree"),
+         _kind_tree_last_names, default=False, addition=True,
+         none=W("log_tools.none.tree_last_names", "everyone in the family tree has a last name.")),
     # The owner (2026-12-06): every death is logged. Ticked when found, as the Virtual Villagers patcher's kinds.
     Kind(MISSING_DEATHS_ID, MISSING_DEATHS_LABEL, _kind_missing_deaths, addition=True, noun=True,
-         none="everyone the Family Tree shows dead has a Death record."),
+         adds=MISSING_DEATHS_ADDS,
+         none=W("log_tools.none.missing_deaths", "everyone the Family Tree shows dead has a Death record.")),
     # After the Death records, as the Virtual Villagers patcher runs its revival backfill after its records are in.
-    Kind(REVIVE_ID, REVIVE_LABEL, _kind_revive, addition=True, noun=True,
-         none="everyone who died has a Revive record."),
+    Kind(REVIVE_ID, REVIVE_LABEL, _kind_revive, addition=True, noun=True, adds=REVIVE_ADDS,
+         none=W("log_tools.none.revive_records", "everyone who died has a Revive record.")),
 )
 
 
@@ -1111,9 +1257,10 @@ def check(folder: Path, slot: int, renamed_now=frozenset()) -> CheckResult:
     record it writes after this check."""
     folder = Path(folder)
     if slot not in SLOTS:
-        raise LogToolError(f"There is no save slot {slot}.")
+        raise LogToolError(T("log_tools.no_slot", "There is no save slot {slot}.", slot=slot))
     if not save_path(folder, slot).is_file():
-        raise LogToolError(f"Save {slot} has no family in {folder.name} ({save_path(folder, slot).name} is not there).")
+        raise LogToolError(T("log_tools.no_family", "Save {slot} has no family in {folder} ({file} is not there).",
+                             slot=slot, folder=folder.name, file=save_path(folder, slot).name))
     report = Report()
     repairs: list[Repair] = []
     ctx = Context(folder, slot, report, renamed_now=frozenset(renamed_now))
@@ -1133,15 +1280,16 @@ def check(folder: Path, slot: int, renamed_now=frozenset()) -> CheckResult:
             if fix is not None:
                 fix.default, fix.addition = kind.default, kind.addition
                 repairs.append(fix)
-            rows.append(Row(kind.id, kind.label, fix, ctx.notes.get(kind.id) or kind.none, kind.addition, kind.noun))
+            rows.append(Row(kind.id, T(kind.label), fix, ctx.notes.get(kind.id) or T(kind.none), kind.addition,
+                            kind.noun, kind.adds))
         _check_last_names(report, folder, slot)
         _check_statistics(report, folder, slot)
         _check_slot_ini(report, folder, slot)
         _check_game_log(report, folder)
     except OSError as exc:
-        raise LogToolError(f"A file could not be read ({exc}). If the game is saving right now, try again in a moment. "
-                           "Nothing was changed.") from exc
-    return CheckResult(folder, slot, family, report.render(), report.counts(), repairs, rows)
+        raise LogToolError(T("log_tools.file_unreadable", "A file could not be read ({error}). If the game is saving "
+                             "right now, try again in a moment. Nothing was changed.", error=exc)) from exc
+    return CheckResult(folder, slot, family, report.render(), report.counts(), repairs, rows, report.tagged())
 
 
 # ---------------------------------------------------------------------------
@@ -1163,10 +1311,12 @@ def _refuse_if_running(folder: Path, processes: save_backup.ProcessController) -
     try:
         running = processes.find(exe)
     except (OSError, save_backup.BackupError) as exc:
-        raise LogToolError(f"Could not check whether {exe} is running, so nothing was changed ({exc}).") from exc
+        raise LogToolError(T("log_tools.not_checked_running", "Could not check whether {exe} is running, so nothing "
+                             "was changed ({error}).", exe=exe, error=exc)) from exc
     if running:
-        raise GameRunning(f"{exe} is running.\n\nQuit the game first (from its own menu), then choose Repair Saves & "
-                          "Logs again. Repair Saves & Logs never pauses or closes a game. Nothing was changed.")
+        raise GameRunning(T("log_tools.running", "{exe} is running.\n\nQuit the game first (from its own menu), then "
+                            "choose Repair Saves & Logs again. Repair Saves & Logs never pauses or closes a game. "
+                            "Nothing was changed.", exe=exe))
 
 
 def _write(path: Path, data: bytes) -> None:
@@ -1183,7 +1333,7 @@ def _write(path: Path, data: bytes) -> None:
         if temporary.exists():
             temporary.unlink()
     if path.read_bytes() != data:
-        raise LogToolError(f"{path.name} did not read back as written.")
+        raise LogToolError(T("log_tools.not_read_back", "{file} did not read back as written.", file=path.name))
 
 
 def _undo(done: list[Change]) -> list[str]:
@@ -1213,17 +1363,19 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
     _refuse_if_running(folder, controller)
     planned = [r for r in check(folder, slot).repairs if r.id in chosen]
     if not planned:
-        raise LogToolError("There is nothing to repair. Nothing was changed.")
+        raise LogToolError(T("log_tools.nothing_to_repair", "There is nothing to repair. Nothing was changed."))
     try:
         backup = save_backup.copy_save_folder(folder, when, suffix=BACKUP_LABEL)
     except save_backup.BackupError as exc:
-        raise LogToolError(f"The backup before repairing failed, so nothing was changed. {exc}") from exc
+        raise LogToolError(T("log_tools.backup_failed", "The backup before repairing failed, so nothing was changed. "
+                             "{error}", error=exc)) from exc
     # The backup took a moment; the game may have been started meanwhile, or saved.
     _refuse_if_running(folder, controller)
     again = [r for r in check(folder, slot).repairs if r.id in chosen]
     if [(r.id, r.changes) for r in again] != [(r.id, r.changes) for r in planned]:
-        raise LogToolError("The files changed while the backup was made, so nothing was repaired. Choose Repair Saves "
-                           f"& Logs again. The backup is kept: {backup.backup_folder}")
+        raise LogToolError(T("log_tools.changed_during_backup", "The files changed while the backup was made, so "
+                             "nothing was repaired. Choose Repair Saves & Logs again. The backup is kept: {backup}",
+                             backup=backup.backup_folder))
     done: list[Change] = []
     try:
         additions = {fix.id for fix in planned if fix.addition}
@@ -1231,14 +1383,17 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
             for change in fix.changes:
                 now_bytes = _read(change.path)
                 if now_bytes != change.original:
-                    raise LogToolError(f"{change.path.name} changed while it was being repaired.")
+                    raise LogToolError(T("log_tools.changed_while_repaired", "{file} changed while it was being "
+                                         "repaired.", file=change.path.name))
                 done.append(change)
                 if change.moved_to is not None:
                     if change.moved_to.exists():
-                        raise LogToolError(f"{change.moved_to.name} is already there.")
+                        raise LogToolError(T("log_tools.already_there", "{file} is already there.",
+                                             file=change.moved_to.name))
                     os.replace(change.path, change.moved_to)
                     if change.moved_to.read_bytes() != change.original:
-                        raise LogToolError(f"{change.moved_to.name} did not read back as it was.")
+                        raise LogToolError(T("log_tools.not_read_back_as_it_was", "{file} did not read back as it "
+                                             "was.", file=change.moved_to.name))
                 else:
                     _write(change.path, change.updated)
         # Read the result back through the checker: what was repaired is not offered again. The last names given here
@@ -1246,15 +1401,16 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
         left = {r.id for r in check(folder, slot, _given(planned)).repairs}
         still = [fix.title for fix in planned if fix.id in left]
         if still:
-            raise LogToolError("After repairing, the check still finds: " + "; ".join(still) + ".")
+            raise LogToolError(T("log_tools.still_finds", "After repairing, the check still finds: {repairs}.",
+                                 repairs="; ".join(still)))
     except (OSError, LogToolError) as exc:
         problems = _undo(done)
         if problems:
-            raise LogToolError(f"The repair failed ({exc}), and some files could not be put back: "
-                               + "; ".join(problems) + f". Restore Saves can put back the backup: "
-                               f"{backup.backup_folder}") from exc
-        raise LogToolError(f"The repair failed ({exc}); every file was put back as it was. The backup is kept: "
-                           f"{backup.backup_folder}") from exc
+            raise LogToolError(T("log_tools.failed_not_put_back", "The repair failed ({error}), and some files could "
+                                 "not be put back: {files}. Restore Saves can put back the backup: {backup}",
+                                 error=exc, files="; ".join(problems), backup=backup.backup_folder)) from exc
+        raise LogToolError(T("log_tools.failed_put_back", "The repair failed ({error}); every file was put back as it "
+                             "was. The backup is kept: {backup}", error=exc, backup=backup.backup_folder)) from exc
     try:
         history_notes.append(folder, slot, REPAIRED, repaired_lines(planned, backup), when,
                              history_notes.save_generation(folder, slot))
@@ -1270,7 +1426,7 @@ def _given(done: list[Repair]) -> set[tuple[str, str]]:
     """(old, new) of each last name a repair gave ("Old -> New (why)", vf1_tree_last_names), as the "Repaired" record
     will say it."""
     import vf1_retro_renames as retro
-    return retro.given(line for fix in done if fix.id == "tree_last_names" for line in fix.lines)
+    return retro.given(line for fix in done if fix.id == "tree_last_names" for line in fix.english_lines)
 
 
 def repaired_lines(done: list[Repair], backup: save_backup.BackupResult) -> list[str]:
@@ -1279,8 +1435,8 @@ def repaired_lines(done: list[Repair], backup: save_backup.BackupResult) -> list
     in ("Changed: <line>"), how, and the backup made first."""
     lines: list[str] = []
     for fix in done:
-        lines.append(f"  Repair: {fix.title}")
-        lines += [f"    Changed: {line}" for line in fix.lines]
+        lines.append(f"  Repair: {fix.english_title}")
+        lines += [f"    Changed: {line}" for line in fix.english_lines]
     lines.append("  How: Repair Saves & Logs")
     lines.append(f"  Backup: {backup.backup_folder.name}")
     return lines
@@ -1300,11 +1456,12 @@ def _ordered(planned: list[Repair], additions: set[str], folder: Path, slot: int
 
 def describe(result: RepairResult) -> str:
     """What Repair Saves & Logs did, for its result window."""
-    lines = [f"Save {result.slot} ({result.folder.name}): {len(result.done)} repair(s) done, "
-             f"{len(result.changed)} file(s) written and read back."]
+    lines = [T("log_tools.describe", "Save {slot} ({folder}): {repairs} repair(s) done, {files} file(s) written and "
+               "read back.", slot=result.slot, folder=result.folder.name, repairs=len(result.done),
+               files=len(result.changed))]
     for fix in result.done:
         lines.append("")
-        lines.append(fix.title + ":")
+        lines.append(T("log_tools.describe_repair", "{repair}:", repair=fix.title))
         lines += [f"  {line}" for line in fix.lines]
-    lines += ["", f"Backup: {result.backup.backup_folder}"]
+    lines += ["", T("log_tools.describe_backup", "Backup: {folder}", folder=result.backup.backup_folder)]
     return "\n".join(lines)

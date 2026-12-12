@@ -37,11 +37,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import vf1_log_tools as log_tools  # noqa: E402
 import vf1_save_backup as save_backup  # noqa: E402
+import vf1_window_text  # noqa: E402
+from vf1_window_text import T, W  # noqa: E402
 
-TITLE = "Virtual Families 1 Fun Patcher"
-SETTING = "Check logs automatically"
-HOW_TO_STOP = (f"To stop these checks, untick \"{SETTING}\" on the Tools tab of the Virtual Families 1 Fun Patcher "
-               "and patch the game again.")
+TITLE = W("close_check.title", "Virtual Families 1 Fun Patcher")
+SETTING = W("close_check.setting", "Check logs automatically")
+HOW_TO_STOP = W("close_check.how_to_stop", "To stop these checks, untick \"Check logs automatically\" on the Tools tab "
+                "of the Virtual Families 1 Fun Patcher and patch the game again.")
 # A save written up to this many seconds before this program started counts as written while the game ran (the game
 # starts this program a moment after it opens; a file system's times can be two seconds coarse).
 SLACK_SECONDS = 5.0
@@ -92,7 +94,8 @@ def played_slots(folder: Path, since: float) -> list[int]:
 
 
 def family_label(result: log_tools.CheckResult) -> str:
-    return f"{result.family or '(no name)'} (Save {result.slot})"
+    return T("close_check.family", "{family} (Save {slot})", family=result.family or T("close_check.no_name",
+                                                                                         "(no name)"), slot=result.slot)
 
 
 def fixes(result: log_tools.CheckResult) -> list:
@@ -104,16 +107,17 @@ def fixes(result: log_tools.CheckResult) -> list:
 
 def prompt_text(result: log_tools.CheckResult) -> str:
     """The question for one family: what Repair would do, and how to stop these checks."""
-    lines = [f"The game has closed. The Fun Patcher checked the saves and logs of the family you just played, "
-             f"{family_label(result)}, and found some it can put right:", ""]
+    lines = [T("close_check.found", "The game has closed. The Fun Patcher checked the saves and logs of the family you "
+               "just played, {family}, and found some it can put right:", family=family_label(result)), ""]
     for fix in fixes(result):
-        lines.append(f"- {fix.title}:")
+        lines.append(T("close_check.repair", "- {repair}:", repair=fix.title))
         lines += [f"    {line}" for line in fix.lines]
-    lines += ["", "Repair them now? Your saves are backed up first, as \"Backup <date> (before repair)\", so Restore "
-                  "Saves can undo it.",
-              "", "\"Not now\" changes nothing; you will be asked again the next time you close the game after playing "
-                  "this family. Check Saves & Logs on the patcher's Tools tab shows every line.",
-              "", HOW_TO_STOP]
+    lines += ["", T("close_check.repair_now", "Repair them now? Your saves are backed up first, as \"Backup <date> "
+                    "(before repair)\", so Restore Saves can undo it."),
+              "", T("close_check.not_now_note", "\"Not now\" changes nothing; you will be asked again the next time you "
+                    "close the game after playing this family. Check Saves & Logs on the patcher's Tools tab shows "
+                    "every line."),
+              "", T(HOW_TO_STOP)]
     return "\n".join(lines)
 
 
@@ -142,7 +146,7 @@ def build_prompt(root, text: str):
     import tkinter as tk
     from tkinter import ttk
     window = tk.Toplevel(root)
-    window.title(TITLE)
+    window.title(T(TITLE))
     apply_window_icon(window)
     window.attributes("-topmost", True)
     window.resizable(False, True)
@@ -166,9 +170,9 @@ def build_prompt(root, text: str):
         answer.set(value)
         window.destroy()
 
-    repair = ttk.Button(buttons, text="Repair", command=lambda: choose("repair"))
+    repair = ttk.Button(buttons, text=T("close_check.repair_button", "Repair"), command=lambda: choose("repair"))
     repair.pack(side="left")
-    later = ttk.Button(buttons, text="Not now", command=lambda: choose("not now"))
+    later = ttk.Button(buttons, text=T("close_check.not_now_button", "Not now"), command=lambda: choose("not now"))
     later.pack(side="left", padx=(8, 0))
     window.protocol("WM_DELETE_WINDOW", lambda: choose("not now"))
     window.bind("<Escape>", lambda _e: choose("not now"))
@@ -202,7 +206,7 @@ def tell(text: str, error: bool = False) -> None:
     root.withdraw()
     root.attributes("-topmost", True)
     try:
-        (messagebox.showerror if error else messagebox.showinfo)(TITLE, text, parent=root)
+        (messagebox.showerror if error else messagebox.showinfo)(T(TITLE), text, parent=root)
     finally:
         with contextlib.suppress(tk.TclError):
             root.destroy()
@@ -228,7 +232,8 @@ def check_after_close(folder: Path, since: float, ask=ask, tell=tell,
         try:
             done = log_tools.repair(folder, slot, [fix.id for fix in fixes(result)], processes=processes)
         except (log_tools.LogToolError, save_backup.BackupError, OSError) as exc:
-            tell(f"{family_label(result)}: nothing was repaired.\n\n{exc}", error=True)
+            tell(T("close_check.not_repaired", "{family}: nothing was repaired.\n\n{error}", family=family_label(result),
+                   error=exc), error=True)
             outcomes.append((slot, "failed"))
             continue
         tell(log_tools.describe(done))
@@ -243,6 +248,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--exe", required=True, help="The game's executable (its save folder is named after it).")
     args = parser.parse_args(argv)
     since = time.time()
+    with contextlib.suppress(Exception):         # the window's words in the translation chosen (else English)
+        vf1_window_text.load_chosen()
     folder = save_folder_for(Path(args.exe))
     wait_for_exit(args.pid)
     if folder is None or not folder.is_dir():

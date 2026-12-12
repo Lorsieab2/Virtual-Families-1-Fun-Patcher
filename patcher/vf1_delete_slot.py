@@ -49,8 +49,9 @@ import vf1_copy_slot as cs
 import vf1_move_slot as ms
 import vf1_rename_family as rename
 import vf1_save_backup as save_backup
+from vf1_window_text import T, W
 
-TITLE = "Delete Player Slot"
+TITLE = W("delete_slot.title", "Delete Player Slot")
 PICTURES = (".png", ".jpg", ".jpeg", ".bmp", ".gif")
 BATCH = 1000                     # files or whole folders per Recycle Bin call
 # A folder costs Windows about as much to recycle as 30 loose files (the Virtual Villagers patcher's PR #876,
@@ -115,8 +116,8 @@ class Plan:
 
     def preview(self) -> list[str]:
         rel = lambda p: str(Path(p).relative_to(self.folder))            # noqa: E731
-        lines = [f"Recycled:  {rel(p)}" for p in self.files]
-        lines += [f"Kept (pictures):  {rel(p)}" for p in self.pictures]
+        lines = [T("delete_slot.preview_recycled", "Recycled:  {file}", file=rel(p)) for p in self.files]
+        lines += [T("delete_slot.preview_kept", "Kept (pictures):  {file}", file=rel(p)) for p in self.pictures]
         return lines
 
 
@@ -162,8 +163,8 @@ def _snapshots(folder: Path) -> list[Path]:
             and not entry.name.casefold().startswith("replaced by ")]
 
 
-NO_SAVE = "(no save -- leftover files)"
-UNREADABLE = "(unreadable save)"
+NO_SAVE = W("delete_slot.no_save", "(no save -- leftover files)")
+UNREADABLE = W("delete_slot.unreadable", "(unreadable save)")
 
 
 def deletable_slots(folder: Path) -> list[tuple[int, str]]:
@@ -177,26 +178,27 @@ def deletable_slots(folder: Path) -> list[tuple[int, str]]:
         except (DeleteError, OSError):
             continue
         if plan.name is not None:
-            what = plan.name or "(no name)"
+            what = plan.name or T("delete_slot.no_name", "(no name)")
         elif rename.save_path(Path(folder), slot).is_file():
-            what = UNREADABLE
+            what = T(UNREADABLE)
         else:
-            what = NO_SAVE
-        out.append((slot, f"Save {slot}: {what}"))
+            what = T(NO_SAVE)
+        out.append((slot, T("delete_slot.slot_label", "Save {slot}: {name}", slot=slot, name=what)))
     return out
 
 
 def plan_delete(folder: Path, slot: int) -> Plan:
     folder = Path(folder)
     if slot not in cs.SLOTS:
-        raise DeleteError("There are only save slots 1 to 5.")
+        raise DeleteError(T("delete_slot.only_slots", "There are only save slots 1 to 5."))
     save = rename.save_path(folder, slot)
     name = None
     if save.is_file():
         try:
             stored = rename.save_name(save.read_bytes())
         except OSError as exc:
-            raise DeleteError(f"Could not read {save.name}: {exc}") from exc
+            raise DeleteError(T("delete_slot.could_not_read", "Could not read {file}: {error}", file=save.name,
+                                error=exc)) from exc
         if stored is not None:
             import vf1_names
             name = vf1_names.Book(folder).full(slot, stored)
@@ -206,7 +208,8 @@ def plan_delete(folder: Path, slot: int) -> Plan:
         before = options_file.read_bytes()
         used = cs._used_offset(before, slot)
         if used is None:
-            raise DeleteError(f"The slot menu file {options_file.name} is not one this tool can read.")
+            raise DeleteError(T("delete_slot.menu_not_readable", "The slot menu file {file} is not one this tool can "
+                                "read.", file=options_file.name))
         changed = bytearray(before)
         changed[used] = 0
         after = bytes(changed)
@@ -219,9 +222,10 @@ def plan_delete(folder: Path, slot: int) -> Plan:
                 plan.groups.append(group)
         plan.groups += _set_aside_groups(folder, slot)
     except OSError as exc:
-        raise DeleteError(f"Could not list the save folder: {exc}") from exc
+        raise DeleteError(T("delete_slot.could_not_list", "Could not list the save folder: {error}",
+                            error=exc)) from exc
     if not plan.files:                       # nothing at all, or only pictures (which always stay)
-        raise DeleteError(f"Save {slot} has no files to delete.")
+        raise DeleteError(T("delete_slot.no_files", "Save {slot} has no files to delete.", slot=slot))
     prints = []
     for path in plan.files + plan.pictures:
         try:
@@ -255,12 +259,15 @@ class DeleteResult:
 
 def _refuse_if_running(folder: Path, processes) -> None:
     try:
-        cs._refuse_if_running(folder, processes)
-    except cs.GameRunning as exc:
-        raise GameRunning(str(exc).replace("which would write over the copy's place in the slot menu",
-                                           "which would write the slot's files again")) from exc
+        exe, running = cs.running_exe(folder, processes)
     except cs.CopyError as exc:
         raise DeleteError(str(exc)) from exc
+    if running:
+        raise GameRunning(T(
+            "delete_slot.running",
+            "{exe} is running. Close the game first (quit it normally from its menu): it saves by itself "
+            "every 10 minutes and when it quits, which would write the slot's files again. Nothing was changed.",
+            exe=exe))
 
 
 def _remove_empty(folders: list[Path]) -> None:
@@ -373,8 +380,8 @@ def delete_slot(folder: Path, slot: int, processes=None, now: datetime | None = 
     _refuse_if_running(folder, controller)
     plan = plan_delete(folder, slot)
     if expected is not None and plan.signature() != expected:
-        raise DeleteError(f"The files of Save {slot} changed after you confirmed, so nothing was deleted. "
-                          "Try again to see the list as it is now.")
+        raise DeleteError(T("delete_slot.changed_after_confirm", "The files of Save {slot} changed after you "
+                            "confirmed, so nothing was deleted. Try again to see the list as it is now.", slot=slot))
     result = DeleteResult(folder, slot, plan.name, pictures=plan.pictures)
     for group in plan.groups:
         try:
@@ -385,7 +392,8 @@ def delete_slot(folder: Path, slot: int, processes=None, now: datetime | None = 
                 held = [p for _place, files in batch for p in files]
                 left = [p for p in held if os.path.lexists(p)]           # every file checked afterwards
                 if left:
-                    raise OSError(f"{len(left)} file(s) were still there afterwards")
+                    raise OSError(T("delete_slot.still_there", "{count} file(s) were still there afterwards",
+                                    count=len(left)))
                 result.recycled += held
             if group.aside is not None:
                 _remove_empty([group.aside])
@@ -396,8 +404,9 @@ def delete_slot(folder: Path, slot: int, processes=None, now: datetime | None = 
         except (OSError, cs.CopyError) as exc:
             result.recycled = [p for p in plan.files if not os.path.lexists(p)]
             result.not_recycled = [p for p in plan.files if os.path.lexists(p)]
-            result.problem = (f"Windows could not send every file to the Recycle Bin ({exc}), so the delete stopped "
-                              f"in {group.where or 'the save folder'}.")
+            result.problem = T("delete_slot.stopped", "Windows could not send every file to the Recycle Bin ({error}), "
+                               "so the delete stopped in {where}.", error=exc,
+                               where=group.where or T("delete_slot.the_save_folder", "the save folder"))
             break
     # The slot menu last -- and whenever the slot's save is gone, so it is never listed with no save.
     options_file = rename.options_path(folder)
@@ -406,5 +415,6 @@ def delete_slot(folder: Path, slot: int, processes=None, now: datetime | None = 
             if options_file.read_bytes() == plan.options_before:
                 cs._write_atomically(options_file, plan.options_after)
         except (OSError, cs.CopyError) as exc:
-            result.notes.append(f"The slot menu could not be updated ({exc}); the game rebuilds it when it starts.")
+            result.notes.append(T("delete_slot.menu_not_updated", "The slot menu could not be updated ({error}); the "
+                                  "game rebuilds it when it starts.", error=exc))
     return result

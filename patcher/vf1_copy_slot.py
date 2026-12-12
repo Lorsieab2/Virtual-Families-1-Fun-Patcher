@@ -112,6 +112,7 @@ import vf1_text
 import vf1_save as save_format
 import vf1_save_backup as save_backup
 import vf1_tree_memory
+from vf1_window_text import T
 
 SLOTS = rename.SLOTS
 BACKUP_LABEL = save_backup.BEFORE_COPY
@@ -172,10 +173,12 @@ class SlotInfo:
     @property
     def label(self) -> str:
         if self.empty:
-            return f"Save {self.slot}: (empty)"
+            return T("copy_slot.slot_empty", "Save {slot}: (empty)", slot=self.slot)
         if self.name is None:
-            return f"Save {self.slot}: (in use, cannot be read)" if self.has_save else f"Save {self.slot}: (in use)"
-        return f"Save {self.slot}: {self.name or '(no name)'}"
+            return (T("copy_slot.slot_unreadable", "Save {slot}: (in use, cannot be read)", slot=self.slot)
+                    if self.has_save else T("copy_slot.slot_in_use", "Save {slot}: (in use)", slot=self.slot))
+        return T("copy_slot.slot_label", "Save {slot}: {name}", slot=self.slot,
+                 name=self.name or T("copy_slot.no_name", "(no name)"))
 
 
 def read_slots(folder: Path) -> list[SlotInfo]:
@@ -191,19 +194,22 @@ def read_slots(folder: Path) -> list[SlotInfo]:
         try:
             data = path.read_bytes()
         except FileNotFoundError:
-            out.append(SlotInfo(slot, None, False, used, "This slot has no family."))
+            out.append(SlotInfo(slot, None, False, used, T("copy_slot.no_family", "This slot has no family.")))
             continue
         except OSError as exc:
-            out.append(SlotInfo(slot, None, True, used, f"The save could not be read: {exc}"))
+            out.append(SlotInfo(slot, None, True, used,
+                                T("copy_slot.save_unreadable", "The save could not be read: {error}", error=exc)))
             continue
         name = rename.save_name(data)
         if name is not None:
             name = vf1_names.Book(folder).full(slot, name)      # a short form shows as the whole name
         info = SlotInfo(slot, name, True, used)
         if name is None:
-            info.problem = f"{path.name} is not a Virtual Families save this tool can read."
+            info.problem = T("copy_slot.not_a_save", "{file} is not a Virtual Families save this tool can read.",
+                             file=path.name)
         elif used is None:
-            info.problem = f"The slot menu file {rename.options_path(folder).name} could not be read."
+            info.problem = T("copy_slot.menu_unreadable", "The slot menu file {file} could not be read.",
+                             file=rename.options_path(folder).name)
         out.append(info)
     return out
 
@@ -289,7 +295,7 @@ def set_aside_folder(folder: Path, when: datetime, slot: int, old_name: str | No
         candidate = backups / (base if attempt == 1 else f"{base} ({attempt})")
         if not candidate.exists():
             return candidate
-    raise CopyError(f"Too many folders named {base} in {backups}.")
+    raise CopyError(T("copy_slot.too_many", "Too many folders named {name} in {folder}.", name=base, folder=backups))
 
 
 # ---------------------------------------------------------------------------
@@ -358,7 +364,8 @@ def _read(path: Path) -> bytes:
     try:
         return path.read_bytes()
     except OSError as exc:
-        raise CopyError(f"Could not read {path.name}: {exc}") from exc
+        raise CopyError(T("copy_slot.could_not_read", "Could not read {file}: {error}", file=path.name,
+                          error=exc)) from exc
 
 
 def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datetime,
@@ -366,9 +373,9 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
     """Every file the copy writes, and everything in the target it moves aside. A target that holds a family is
     refused unless ``replace``. Raises CopyError (nothing changed) on a refusal."""
     if source not in SLOTS or target not in SLOTS:
-        raise CopyError("There are only save slots 1 to 5.")
+        raise CopyError(T("copy_slot.only_slots", "There are only save slots 1 to 5."))
     if source == target:
-        raise CopyError("Choose another slot to copy into.")
+        raise CopyError(T("copy_slot.another_slot", "Choose another slot to copy into."))
     problem = rename.name_problem(new_name)
     if problem is not None:
         raise CopyError(problem)
@@ -376,12 +383,15 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
     try:
         data = save.read_bytes()
     except FileNotFoundError as exc:
-        raise CopyError(f"Save {source} has no family ({save.name} is missing).") from exc
+        raise CopyError(T("copy_slot.no_family_in", "Save {slot} has no family ({file} is missing).", slot=source,
+                          file=save.name)) from exc
     except OSError as exc:
-        raise CopyError(f"Could not read {save.name}: {exc}") from exc
+        raise CopyError(T("copy_slot.could_not_read", "Could not read {file}: {error}", file=save.name,
+                          error=exc)) from exc
     old_stored = rename.save_name(data)
     if old_stored is None:
-        raise CopyError(f"{save.name} is not a Virtual Families save this tool can read.")
+        raise CopyError(T("copy_slot.not_a_save", "{file} is not a Virtual Families save this tool can read.",
+                          file=save.name))
     # One character limit for every name box: the save keeps the short form of a longer name, the whole name is
     # in the slot's Names file (vf1_names), which the copy carries with one more line for the new name.
     book = vf1_names.Book(folder)
@@ -396,14 +406,15 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
     menu_at = rename._menu_name_offset(options, target)
     used_at = _used_offset(options, target)
     if menu_at is None or used_at is None or rename.menu_name(options, target) is None:
-        raise CopyError(f"The slot menu file {options_file.name} is not one this tool can read.")
+        raise CopyError(T("copy_slot.menu_not_readable", "The slot menu file {file} is not one this tool can read.",
+                          file=options_file.name))
     # The game's own test: a slot holds a family when its "<N>.ldw" is there; the options file's flag and name
     # for it are only what the menu showed at the last start (module docstring).
     target_file = rename.save_path(folder, target)
     target_save = _read(target_file) if target_file.exists() else None
     if target_save is not None and not replace:
-        raise CopyError(f"Save {target} holds a family. Copy Player Slot replaces a family only when you answer Yes "
-                        "to replacing it; nothing was changed.")
+        raise CopyError(T("copy_slot.holds_a_family", "Save {slot} holds a family. Copy Player Slot replaces a family "
+                          "only when you answer Yes to replacing it; nothing was changed.", slot=target))
 
     plan = CopyPlan(folder, source, target, old, new_name)
     plan.target_save = target_save
@@ -513,7 +524,7 @@ def _write_atomically(path: Path, data: bytes) -> None:
             pass
         raise
     if path.read_bytes() != data:
-        raise CopyError(f"{path.name} did not read back as written.")
+        raise CopyError(T("copy_slot.not_read_back", "{file} did not read back as written.", file=path.name))
 
 
 @dataclass
@@ -532,18 +543,27 @@ class CopyResult:
     left_out: list[Path] = field(default_factory=list)
 
 
-def _refuse_if_running(folder: Path, processes: save_backup.ProcessController) -> None:
+def running_exe(folder: Path, processes: save_backup.ProcessController) -> tuple[str, bool]:
+    """(the game's exe, whether it is running); CopyError (nothing changed) when that cannot be told. Move and Delete
+    Player Slot say "running" in their own words (vf1_move_slot, vf1_delete_slot)."""
     exe = save_backup.game_exe_name(folder)
     try:
         running = processes.find(exe)
     except (OSError, save_backup.BackupError) as exc:
-        raise CopyError(f"Could not check whether {exe} is running, so nothing was changed ({exc}).") from exc
+        raise CopyError(T("copy_slot.not_checked",
+                          "Could not check whether {exe} is running, so nothing was changed ({error}).",
+                          exe=exe, error=exc)) from exc
+    return exe, bool(running)
+
+
+def _refuse_if_running(folder: Path, processes: save_backup.ProcessController) -> None:
+    exe, running = running_exe(folder, processes)
     if running:
-        raise GameRunning(
-            f"{exe} is running. Close the game first (quit it normally from its menu): it saves by itself "
+        raise GameRunning(T(
+            "copy_slot.running",
+            "{exe} is running. Close the game first (quit it normally from its menu): it saves by itself "
             "every 10 minutes and when it quits, which would write over the copy's place in the slot menu. "
-            "Nothing was changed."
-        )
+            "Nothing was changed.", exe=exe))
 
 
 def _remove_folders(made: list[Path]) -> None:
@@ -574,7 +594,8 @@ def _undo(folder: Path, done: list[Write], made: list[Path], moved: list[tuple[P
         try:
             os.rename(aside, folder / relative)
         except OSError as exc:
-            problems.append(f"{relative} (it is in {aside}): {exc}")
+            problems.append(T("copy_slot.not_moved_back", "{file} (it is in {place}): {error}", file=relative,
+                              place=aside, error=exc))
     _remove_folders(aside_made)
     return problems
 
@@ -595,9 +616,11 @@ def _target_as_planned(plan: CopyPlan) -> None:
     path = rename.save_path(plan.folder, plan.target)
     now = path.read_bytes() if path.exists() else None
     if now != plan.target_save:
-        raise CopyError(f"Save {plan.target} changed while the copy was being made.")
+        raise CopyError(T("copy_slot.save_changed", "Save {slot} changed while the copy was being made.",
+                          slot=plan.target))
     if {str(p).casefold() for p in leftovers(plan.folder, plan.target)} != {str(p).casefold() for p in plan.set_aside}:
-        raise CopyError(f"The files of Save {plan.target} changed while the copy was being made.")
+        raise CopyError(T("copy_slot.files_changed", "The files of Save {slot} changed while the copy was being made.",
+                          slot=plan.target))
 
 
 def copy_slot(
@@ -624,7 +647,8 @@ def copy_slot(
     try:
         backup = save_backup.copy_save_folder(folder, when, suffix=BACKUP_LABEL)
     except save_backup.BackupError as exc:
-        raise CopyError(f"The backup before copying failed, so nothing was changed. {exc}") from exc
+        raise CopyError(T("copy_slot.backup_failed", "The backup before copying failed, so nothing was changed. "
+                          "{error}", error=exc)) from exc
     # The backup took a moment; the game may have been started meanwhile.
     _refuse_if_running(folder, controller)
     done: list[Write] = []
@@ -635,7 +659,8 @@ def copy_slot(
         _target_as_planned(plan)
         if plan.aside_folder is not None:
             if plan.aside_folder.exists():
-                raise CopyError(f"{plan.aside_folder.name} is already there; try again in a moment.")
+                raise CopyError(T("copy_slot.already_there", "{name} is already there; try again in a moment.",
+                                  name=plan.aside_folder.name))
             for relative in plan.set_aside:
                 aside = plan.aside_folder / relative
                 _make_folders(aside, aside_made)
@@ -644,7 +669,8 @@ def copy_slot(
         for write in plan.writes:
             path = folder / write.path
             if path.exists():
-                raise CopyError(f"{write.path} changed while the copy was being made.")
+                raise CopyError(T("copy_slot.changed_meanwhile", "{file} changed while the copy was being made.",
+                                  file=write.path))
             _make_folders(path, made)
             done.append(write)
             _write_atomically(path, write.data)
@@ -652,7 +678,8 @@ def copy_slot(
         options = plan.options
         assert options is not None
         if (folder / options.path).read_bytes() != options.original:
-            raise CopyError(f"{options.path} changed while the copy was being made.")
+            raise CopyError(T("copy_slot.changed_meanwhile", "{file} changed while the copy was being made.",
+                              file=options.path))
         done.append(options)
         _write_atomically(folder / options.path, options.data)
         # Read the copy back through the same readers the slot list uses.
@@ -662,21 +689,22 @@ def copy_slot(
         if book.full(target, rename.save_name(copied) or "") != new_name \
                 or book.full(target, rename.menu_name(menu, target) or "") != new_name \
                 or slot_used(menu, target) is not True:
-            raise CopyError(f"Save {target} does not hold the new name.")
+            raise CopyError(T("copy_slot.no_new_name", "Save {slot} does not hold the new name.", slot=target))
         save_format.parse_save(copied)
         for write in plan.writes:
             if (folder / write.path).read_bytes() != write.data:
-                raise CopyError(f"{write.path} did not read back as written.")
+                raise CopyError(T("copy_slot.not_read_back", "{file} did not read back as written.", file=write.path))
     except (OSError, CopyError, save_format.SaveFormatError) as exc:
         problems = _undo(folder, done, made, moved, aside_made)
         if problems:
-            raise CopyError(
-                f"The copy failed ({exc}) and these files could not be put back: {'; '.join(problems)}. "
-                f"Your backup is in {backup.backup_folder}."
-            ) from exc
-        raise CopyError(
-            f"The copy failed ({exc}); everything was put back as it was. A backup is in {backup.backup_folder}."
-        ) from exc
+            raise CopyError(T(
+                "copy_slot.failed_not_put_back",
+                "The copy failed ({error}) and these files could not be put back: {files}. Your backup is in "
+                "{backup}.", error=exc, files="; ".join(problems), backup=backup.backup_folder)) from exc
+        raise CopyError(T(
+            "copy_slot.failed_put_back",
+            "The copy failed ({error}); everything was put back as it was. A backup is in {backup}.", error=exc,
+            backup=backup.backup_folder)) from exc
     return CopyResult(folder, source, target, plan.old_name, new_name, backup,
                       [w.path for w in plan.writes] + [plan.options.path], list(plan.set_aside), plan.aside_folder,
                       plan.target_save is not None, plan.replaced_name, plan.left_out)

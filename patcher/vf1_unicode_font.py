@@ -26,13 +26,15 @@ import vf1_game_fonts as gf
 import vf1_glyph_gdi as gdi
 import vf1_patcher as patcher
 from vf1_scrollbars import window_page, wrap_to_width
+from vf1_window_text import T, W
 
-TITLE = "Unicode Font"
+TITLE = W("unicode_font.title", "Unicode Font")
 SECTION = "UnicodeFont"
 FONT_FOLDER = "Unicode Font"
 DEFAULT_FACE = "Segoe UI"
 SAMPLE = "The Smith Family – Zoë, İlkay, Łukasz 日本 \U0001f44d"
-FONT_FILES = (("Font files", "*.ttf *.otf *.ttc"), ("All files", "*.*"))
+FONT_FILES = ((W("unicode_font.font_files", "Font files"), "*.ttf *.otf *.ttc"),
+              (W("unicode_font.all_files", "All files"), "*.*"))
 
 
 class FontChoiceError(Exception):
@@ -81,8 +83,8 @@ def with_section(existing: bytes | None, values: dict[str, str]) -> bytes:
     try:
         return rendered.encode(encoding)
     except UnicodeEncodeError as exc:
-        raise FontChoiceError("This font's name cannot be written for the game; choose another font, or the "
-                              "font's file instead.") from exc
+        raise FontChoiceError(T("unicode_font.name_not_writable", "This font's name cannot be written for the game; "
+                                "choose another font, or the font's file instead.")) from exc
 
 
 def write_choice(game_dir: Path, face: str, font_file: Path | None = None) -> Path:
@@ -90,23 +92,25 @@ def write_choice(game_dir: Path, face: str, font_file: Path | None = None) -> Pa
     game_dir = Path(game_dir)
     ini = settings_path(game_dir)
     if not ini.is_file():
-        raise FontChoiceError("This folder has not been patched yet: patch it first, then choose the font.")
+        raise FontChoiceError(T("unicode_font.not_patched", "This folder has not been patched yet: patch it first, "
+                                "then choose the font."))
     face = (face or "").strip()
     if not face:
-        raise FontChoiceError("Choose a font.")
+        raise FontChoiceError(T("unicode_font.choose_font", "Choose a font."))
     try:
         face.encode("latin-1")
     except UnicodeEncodeError as exc:
-        raise FontChoiceError("This font's name cannot be written for the game; choose the font's file "
-                              "instead.") from exc
+        raise FontChoiceError(T("unicode_font.choose_file_instead", "This font's name cannot be written for the "
+                                "game; choose the font's file instead.")) from exc
     file_name = ""
     if font_file is not None:
         font_file = Path(font_file)
         if font_file.suffix.lower() not in (".ttf", ".otf", ".ttc"):
-            raise FontChoiceError("Choose a .ttf, .otf or .ttc font file.")
+            raise FontChoiceError(T("unicode_font.font_kinds", "Choose a .ttf, .otf or .ttc font file."))
         family = gdi.font_file_family(font_file.read_bytes())
         if not family:
-            raise FontChoiceError(f"{font_file.name} is not a font file Windows can use.")
+            raise FontChoiceError(T("unicode_font.not_a_font", "{file} is not a font file Windows can use.",
+                                    file=font_file.name))
         face = family
         folder = game_dir / patcher.PATCHER_FOLDER / FONT_FOLDER
         folder.mkdir(parents=True, exist_ok=True)
@@ -150,7 +154,8 @@ def preview(game_dir: Path, face: str, font_file: Path | None = None, text: str 
     for name in gf.GAME_FONTS:
         if name in fonts.found:
             f = fonts.font(name).with_unicode_font(face)
-            out.append((f"{name}: {face} at {f.override[1]} px", f.render(text)))
+            out.append((T("unicode_font.preview_label", "{font}: {face} at {size} px", font=name, face=face,
+                          size=f.override[1]), f.render(text)))
     return out
 
 
@@ -171,7 +176,7 @@ def open_window(parent: tk.Misc, *, game_folders=(), hold=None, show_help=None) 
 class UnicodeFontWindow:
     def __init__(self, parent: tk.Misc, *, game_folders=(), hold=None, show_help=None) -> None:
         self.window = tk.Toplevel(parent)
-        self.window.title(TITLE)
+        self.window.title(T(TITLE))
         self.window.geometry("900x640")
         self.window.bind("<Escape>", lambda _e: self.close())
         self.window.protocol("WM_DELETE_WINDOW", self.close)
@@ -203,32 +208,32 @@ class UnicodeFontWindow:
         top = ttk.Frame(outer)
         top.pack(fill="x")
         top.columnconfigure(1, weight=1)
-        ttk.Label(top, text="Modded game folder:").grid(row=0, column=0, sticky="w")
+        ttk.Label(top, text=T("unicode_font.game_folder", "Modded game folder:")).grid(row=0, column=0, sticky="w")
         self.game_box = ttk.Combobox(top, textvariable=self.game_var, width=20)
         self.game_box.grid(row=0, column=1, sticky="ew", padx=4)
         self.game_box.bind("<<ComboboxSelected>>", lambda _e: self.folder_changed())
         self.game_box.bind("<Return>", lambda _e: self.folder_changed())
-        ttk.Button(top, text="Choose...", command=self.choose_folder).grid(row=0, column=2)
+        ttk.Button(top, text=T("unicode_font.choose", "Choose..."), command=self.choose_folder).grid(row=0, column=2)
         ttk.Button(top, text="?", width=2, command=self._help).grid(row=0, column=3, padx=(12, 0))
         wrap_to_width(ttk.Label(outer, textvariable=self.status_var, foreground="#245a9a", justify="left")).pack(
             anchor="w", fill="x", pady=(6, 0))
         bottom = ttk.Frame(outer)
         bottom.pack(side="bottom", fill="x", pady=(8, 0))
-        ttk.Button(bottom, text="Save", command=self.save).pack(side="right")
-        ttk.Button(bottom, text="Close", command=self.close).pack(side="right", padx=(0, 8))
+        ttk.Button(bottom, text=T("unicode_font.save", "Save"), command=self.save).pack(side="right")
+        ttk.Button(bottom, text=T("unicode_font.close", "Close"), command=self.close).pack(side="right", padx=(0, 8))
         middle = ttk.Frame(outer)
         middle.pack(fill="both", expand=True, pady=(8, 0))
         left = ttk.Frame(middle)
         left.pack(side="left", fill="y")
-        ttk.Label(left, text="Installed fonts (search):").pack(anchor="w")
+        ttk.Label(left, text=T("unicode_font.installed", "Installed fonts (search):")).pack(anchor="w")
         entry = ttk.Entry(left, textvariable=self.search_var, width=34)
         entry.pack(anchor="w", fill="x")
         self.search_var.trace_add("write", lambda *_a: self.fill_faces())
         # The buttons under the list are packed before it, from the bottom: a short window shortens the list.
-        ttk.Button(left, text="Segoe UI (the default)", command=lambda: self.set_face(DEFAULT_FACE)).pack(
-            side="bottom", anchor="w", pady=(4, 0))
-        ttk.Button(left, text="Choose a font file...", command=self.choose_file).pack(side="bottom", anchor="w",
-                                                                                       pady=(6, 0))
+        ttk.Button(left, text=T("unicode_font.default_face", "{face} (the default)", face=DEFAULT_FACE),
+                   command=lambda: self.set_face(DEFAULT_FACE)).pack(side="bottom", anchor="w", pady=(4, 0))
+        ttk.Button(left, text=T("unicode_font.choose_file", "Choose a font file..."), command=self.choose_file).pack(
+            side="bottom", anchor="w", pady=(6, 0))
         box = ttk.Frame(left)
         box.pack(fill="y", expand=True, pady=(4, 0))
         self.face_list = tk.Listbox(box, width=34, height=20, exportselection=False)
@@ -240,8 +245,8 @@ class UnicodeFontWindow:
         right = ttk.Frame(middle)
         right.pack(side="left", fill="both", expand=True, padx=(12, 0))
         wrap_to_width(ttk.Label(right, justify="left",
-                                text="How the game's four fonts will look (drawn as the game will draw them):")).pack(
-            anchor="w", fill="x")
+                                text=T("unicode_font.preview_heading", "How the game's four fonts will look (drawn "
+                                       "as the game will draw them):"))).pack(anchor="w", fill="x")
         self.canvas = tk.Canvas(right, background="#28407a", highlightthickness=0, width=200)
         self.canvas.pack(fill="both", expand=True, pady=(4, 0))
         self.fill_faces()
@@ -265,14 +270,17 @@ class UnicodeFontWindow:
         self.refresh()
 
     def choose_folder(self) -> None:
-        folder = filedialog.askdirectory(parent=self.window, title="Choose the modded Virtual Families folder")
+        folder = filedialog.askdirectory(parent=self.window, title=T("unicode_font.choose_folder_title",
+                                                                     "Choose the modded Virtual Families folder"))
         if folder:
             self.game_var.set(folder)
             self.folder_changed()
 
     def choose_file(self, path: str | None = None) -> None:
         if path is None:
-            path = filedialog.askopenfilename(parent=self.window, title="Choose a font file", filetypes=FONT_FILES)
+            path = filedialog.askopenfilename(parent=self.window, title=T("unicode_font.choose_file_title",
+                                                                          "Choose a font file"),
+                                              filetypes=[(T(label), pattern) for label, pattern in FONT_FILES])
             if not path:
                 return
         try:
@@ -281,7 +289,8 @@ class UnicodeFontWindow:
             self._message("error", str(exc))
             return
         if not family:
-            self._message("error", f"{Path(path).name} is not a font file Windows can use.")
+            self._message("error", T("unicode_font.not_a_font", "{file} is not a font file Windows can use.",
+                                     file=Path(path).name))
             return
         self.set_face(family, Path(path))
 
@@ -292,15 +301,18 @@ class UnicodeFontWindow:
     def folder_changed(self) -> None:
         folder = self.folder()
         if folder is None:
-            self.status_var.set("Choose the modded game folder (the one the patcher made).")
+            self.status_var.set(T("unicode_font.choose_folder", "Choose the modded game folder (the one the patcher "
+                                  "made)."))
             return
         face, file_name = read_choice(folder)
         font_file = folder / patcher.PATCHER_FOLDER / FONT_FOLDER / file_name if file_name else None
         on = is_on(folder)
-        self.status_var.set(
-            ("Use Unicode Font is on in this folder. " if on else
-             "Use Unicode Font is off in this folder: tick it on the Patches tab and patch, or the game keeps its "
-             "own letters. ") + f"Chosen now: {face}" + (f" (from {file_name})" if file_name else "") + ".")
+        state = (T("unicode_font.is_on", "Use Unicode Font is on in this folder.") if on else
+                 T("unicode_font.is_off", "Use Unicode Font is off in this folder: tick it on the Patches tab and "
+                   "patch, or the game keeps its own letters."))
+        chosen = (T("unicode_font.chosen_file", "Chosen now: {face} (from {file}).", face=face, file=file_name)
+                  if file_name else T("unicode_font.chosen", "Chosen now: {face}.", face=face))
+        self.status_var.set(state + " " + chosen)
         self.set_face(face, font_file if font_file and font_file.is_file() else None)
 
     def refresh(self) -> None:
@@ -326,21 +338,22 @@ class UnicodeFontWindow:
     def save(self) -> Path | None:
         folder = self.folder()
         if folder is None:
-            self._message("error", "Choose the modded game folder first.")
+            self._message("error", T("unicode_font.folder_first", "Choose the modded game folder first."))
             return None
         try:
             path = write_choice(folder, self.face, self.font_file)
         except (FontChoiceError, OSError) as exc:
             self._message("error", str(exc))
             return None
-        self.status_var.set(f"Saved: the game uses {self.face} from its next start.")
+        self.status_var.set(T("unicode_font.saved", "Saved: the game uses {face} from its next start.",
+                              face=self.face))
         return path
 
     def _message(self, kind: str, text: str) -> None:
         self.last_message = text
         if self.quiet:
             return
-        (messagebox.showerror if kind == "error" else messagebox.showinfo)(TITLE, text, parent=self.window)
+        (messagebox.showerror if kind == "error" else messagebox.showinfo)(T(TITLE), text, parent=self.window)
 
     def _help(self) -> None:
         if self.show_help is not None:

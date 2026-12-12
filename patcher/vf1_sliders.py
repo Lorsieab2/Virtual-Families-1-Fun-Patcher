@@ -20,6 +20,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from vf1_window_text import W
+
 SECTION = "Sliders"
 CATEGORY = "sliders"
 MULTIPLIER_MINIMUM_TENTHS = 1          # 0.1x
@@ -141,37 +143,45 @@ INTEREST_RANGE = MultiplierRange(11, minimum_tenths=10, step_tenths=10)
 INTEREST_DEFAULT = 10
 
 SLIDERS = (
-    Slider("PricesMultiplier", "Prices", "prices_multiplier", "0.1-10x Prices", 2,
+    Slider("PricesMultiplier", "Prices", "prices_multiplier", W("sliders.name.PricesMultiplier", "0.1-10x Prices"), 2,
            "every store price (items and house upgrades) and every Upgrades menu price is this many times "
            "its price"),
-    Slider("SicknessMultiplier", "Sickness", "sickness_multiplier", "0.1-10x Sickness Speed", 2,
+    Slider("SicknessMultiplier", "Sickness", "sickness_multiplier",
+           W("sliders.name.SicknessMultiplier", "0.1-10x Sickness Speed"), 2,
            "a healthy family member falls ill this many times as often"),
-    Slider("FoodEatenMultiplier", "FoodEaten", "food_eaten_multiplier", "0.1-10x Food Eaten", 2,
+    Slider("FoodEatenMultiplier", "FoodEaten", "food_eaten_multiplier",
+           W("sliders.name.FoodEatenMultiplier", "0.1-10x Food Eaten"), 2,
            "each meal takes this many times its food from the kitchen"),
     Slider("CareerProgressMultiplier", "CareerProgress", "career_progress_multiplier",
-           "0.1-10x Career Progress Speed", 1, "each successful work session brings this many times its progress"),
-    Slider("SalaryMultiplier", "Salary", "salary_multiplier", "0.1-10x Salary Payouts", 0.5,
+           W("sliders.name.CareerProgressMultiplier", "0.1-10x Career Progress Speed"),
+           1, "each successful work session brings this many times its progress"),
+    Slider("SalaryMultiplier", "Salary", "salary_multiplier",
+           W("sliders.name.SalaryMultiplier", "0.1-10x Salary Payouts"), 0.5,
            "every salary payment, at every career level, is this many times its amount"),
-    Slider("BankInterestRate", "BankInterestRate", "interest_rate_percent", "1-11% Bank Interest Rate", 1,
+    Slider("BankInterestRate", "BankInterestRate", "interest_rate_percent",
+           W("sliders.name.BankInterestRate", "1-11% Bank Interest Rate"), 1,
            "the family's bank interest rate, in percent a game day, before the Brokerage Account", percent=True),
-    Slider("FoodGainMultiplier", "FoodGain", "food_gain_multiplier", "0.1-10x Food Gained per Food Source", 1,
+    Slider("FoodGainMultiplier", "FoodGain", "food_gain_multiplier",
+           W("sliders.name.FoodGainMultiplier", "0.1-10x Food Gained per Food Source"), 1,
            "each food source (groceries, organics, the Food Club, events, the + food cheat buttons) gives "
            "this many times its food"),
-    Slider("AgeSpeedMultiplier", "AgeSpeed", "age_speed_multiplier", "0.1-10x Age Timer Speed", 1,
+    Slider("AgeSpeedMultiplier", "AgeSpeed", "age_speed_multiplier",
+           W("sliders.name.AgeSpeedMultiplier", "0.1-10x Age Timer Speed"), 1,
            "family members' age clock (growing up, pregnancy, old age, and the upkeep it drives) runs this many "
            "times as fast"),
     Slider("PracticeSuccessMultiplier", "PracticeSuccess", "skill_success_multiplier",
-           "0.1-10x Skill/Career Practice Success", 1, "each work session succeeds this many times as often"),
+           W("sliders.name.PracticeSuccessMultiplier", "0.1-10x Skill/Career Practice Success"),
+           1, "each work session succeeds this many times as often"),
     # Event Frequency and Collectible Frequency (the owner, 2026-12-03: the one "Event and Collectible Frequency"
     # slider split in two, as the Virtual Villagers Fun Patcher's More Frequent Island Events and Collectible and
     # Mushroom Frequency; Owner's Defaults ticks both, Random Events at 4x and collectibles at 1x). The Event
     # Frequency row keeps the old slider's id and keys, so a saved number still reaches it; Collectible Frequency
     # takes the old number too when it has none of its own (collectible_migrated).
     Slider("EventFrequencyMultiplier", "EventFrequency", "event_frequency_multiplier",
-           "0.1-10x Event Frequency", 4,
+           W("sliders.name.EventFrequencyMultiplier", "0.1-10x Event Frequency"), 4,
            "Random Events (e-mail and popup) come this many times as often"),
     Slider("CollectibleFrequencyMultiplier", "CollectibleFrequency", "collectible_frequency_multiplier",
-           "0.1-10x Collectible Frequency", 1,
+           W("sliders.name.CollectibleFrequencyMultiplier", "0.1-10x Collectible Frequency"), 1,
            "yard collectibles come this many times as often"),
 )
 BY_ID = {slider.setting_id: slider for slider in SLIDERS}
@@ -200,7 +210,8 @@ NEVER_FAILS_ID = "LearningSkillsNeverFails"
 # owner approved these numbers on 2026-12-03; the same as the Virtual Families 2 patcher's). Each
 # sets all eleven sliders at once: a slider at its normal number (1x, or the game's own 10%) is unticked, any other is
 # ticked. Normal is the normal game. Owner's Defaults is separate and unchanged.
-PRESET_NAMES = ("Easy", "Normal", "Hard")
+PRESET_NAMES = (W("sliders.preset.easy", "Easy"),
+           W("sliders.preset.normal", "Normal"), W("sliders.preset.hard", "Hard"))
 PRESETS: dict[str, dict[str, int | float]] = {
     "Easy": {"PricesMultiplier": 0.5, "SicknessMultiplier": 0.5, "FoodEatenMultiplier": 0.5,
              "CareerProgressMultiplier": 2, "SalaryMultiplier": 2, "BankInterestRate": 11, "FoodGainMultiplier": 2,

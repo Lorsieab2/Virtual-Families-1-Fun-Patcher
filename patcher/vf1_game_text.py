@@ -30,25 +30,37 @@ import vf1_game_fonts as gf
 import vf1_picture_image as pi
 import vf1_text
 from vf1_scrollbars import FlowRow, window_page, wrap_to_width
+from vf1_window_text import T, W
 
-TITLE = "Game Text"
+TITLE = W("game_text.title", "Game Text")
 MAX_RESULTS = 400
 QUICK = (
-    ("Accents", "à àáâãäåāăąǎ çćč ďđ "
+    (W("game_text.quick_accents", "Accents"), "à àáâãäåāăąǎ çćč ďđ "
                 "èéêëēėęě ğ ìíîïīįı "
                 "ł ñńň òóôõöøő ř śšşș "
                 "ťț ùúûüūůű ýÿ źżž ßæœ"),
-    ("Capitals", "ÀÁÂÃÄÅĀĂĄ ÇĆČ ÈÉÊËĘĚ "
+    (W("game_text.quick_capitals", "Capitals"), "ÀÁÂÃÄÅĀĂĄ ÇĆČ ÈÉÊËĘĚ "
                  "Ğ ÌÍÎÏİ Ł ÑŃŇ ÒÓÔÕÖØŐ "
                  "Ř ŚŠŞȘ Ț ÙÚÛÜŪŮŰ ÝŸ ŹŻŽ ÆŒ"),
-    ("Symbols", "€£¥¢ ‘’“”«» –—…• ©®™ "
+    (W("game_text.quick_symbols", "Symbols"), "€£¥¢ ‘’“”«» –—…• ©®™ "
                 "°±×÷ ←↑→↓ ♥♦♣♠ ★☆ ♪♫"),
-    ("Greek", "ΑΒΓΔΕΖΗΘ αβγδεζηθλμπσω"),
-    ("Cyrillic", "АБВГДЕЁЖЗ абвгдеёжзя"),
-    ("Emoji", "\U0001f600\U0001f60d\U0001f622\U0001f44d\U0001f44d\U0001f3fd ❤️ \U0001f3e0\U0001f476\U0001f382\U0001f1eb\U0001f1f7"),
+    (W("game_text.quick_greek", "Greek"), "ΑΒΓΔΕΖΗΘ αβγδεζηθλμπσω"),
+    (W("game_text.quick_cyrillic", "Cyrillic"), "АБВГДЕЁЖЗ абвгдеёжзя"),
+    (W("game_text.quick_emoji", "Emoji"), "\U0001f600\U0001f60d\U0001f622\U0001f44d\U0001f44d\U0001f3fd ❤️ \U0001f3e0\U0001f476\U0001f382\U0001f1eb\U0001f1f7"),
 )
-PREVIEW_BACKGROUNDS = (("Checkerboard (clear)", None), ("Game blue", (40, 60, 120)), ("White", (255, 255, 255)),
-                       ("Black", (0, 0, 0)))
+# Read by their place in the list (refresh), never their words.
+PREVIEW_BACKGROUNDS = ((W("game_text.background_checks", "Checkerboard (clear)"), None),
+                       (W("game_text.background_blue", "Game blue"), (40, 60, 120)),
+                       (W("game_text.background_white", "White"), (255, 255, 255)),
+                       (W("game_text.background_black", "Black"), (0, 0, 0)))
+# A letter's kind (vf1_game_fonts.Glyph.kind), as the window shows it.
+GLYPH_KINDS = {"game": W("game_text.kind_game", "game"), "patcher-made": W("game_text.kind_made", "patcher-made"),
+               "drawn by Windows": W("game_text.kind_windows", "drawn by Windows"),
+               "color emoji": W("game_text.kind_emoji", "color emoji"), "missing": W("game_text.kind_missing", "missing")}
+
+
+def kind_words(kind: str) -> str:
+    return T(GLYPH_KINDS[kind]) if kind in GLYPH_KINDS else kind
 
 
 # --------------------------------------------------------------------------- characters
@@ -107,10 +119,10 @@ def search(query: str, limit: int = MAX_RESULTS) -> list[int]:
 
 def describe(font: gf.GameFont, cp: int) -> str:
     ch = chr(cp)
-    name = unicodedata.name(ch, "(no name)")
+    name = unicodedata.name(ch, "") or T("game_text.no_name", "(no name)")
     glyph = font.glyph(ch)
-    kind = glyph.kind
-    if kind in ("drawn by Windows", "color emoji"):
+    kind = kind_words(glyph.kind)
+    if glyph.kind in ("drawn by Windows", "color emoji"):
         kind = f"{kind}: {glyph.face}"
     shown = ch if unicodedata.category(ch)[0] not in "CZ" else " "
     return f"U+{cp:04X}  {shown}  {name.title()}  ({kind})"
@@ -155,7 +167,8 @@ def export_options(size: str, width: str = "", height: str = "", trim: bool = Fa
             if not text:
                 return 0
             if not text.isdigit() or int(text) <= 0:
-                raise pi.PictureError("A width or height is a whole number of pixels, 1 or more.")
+                raise pi.PictureError(T("game_text.whole_number", "A width or height is a whole number of pixels, "
+                                        "1 or more."))
             return int(text)
         options["size"] = (number(width), number(height))
     else:
@@ -177,12 +190,14 @@ def save_text_png(image: pi.Image, path, *, trim: bool = False, **options) -> Pa
             if h <= 0:
                 h = max(1, round(out.height * w / out.width))
             if w > pi.MAX_SIDE or h > pi.MAX_SIDE:
-                raise pi.PictureError(f"A picture can be at most {pi.MAX_SIDE} pixels wide or high.")
+                raise pi.PictureError(T("game_text.too_big", "A picture can be at most {pixels} pixels wide or high.",
+                                        pixels=pi.MAX_SIDE))
             out = out.resized(w, h)
         else:
             scale = int(options.get("scale", 1))
             if scale < 1 or out.width * scale > pi.MAX_SIDE or out.height * scale > pi.MAX_SIDE:
-                raise pi.PictureError(f"A picture can be at most {pi.MAX_SIDE} pixels wide or high.")
+                raise pi.PictureError(T("game_text.too_big", "A picture can be at most {pixels} pixels wide or high.",
+                                        pixels=pi.MAX_SIDE))
             out = out.scaled(scale)
         import os
         import uuid
@@ -215,7 +230,7 @@ class GameTextWindow:
     def __init__(self, parent: tk.Misc, *, game_folders=(), hold=None, show_help=None) -> None:
         from vf1_tree_editor_tools import tool_fonts
         self.window = tk.Toplevel(parent)
-        self.window.title(TITLE)
+        self.window.title(T(TITLE))
         self.tk_fonts = tool_fonts(self.window)
         sw, sh = self.window.winfo_screenwidth(), self.window.winfo_screenheight()
         width, height = min(1120, sw - 60), min(800, sh - 110)
@@ -229,7 +244,7 @@ class GameTextWindow:
         self.font_var = tk.StringVar(master=self.window)
         self.colour_var = tk.StringVar(master=self.window)
         self.alpha_var = tk.StringVar(master=self.window, value="255")
-        self.background_var = tk.StringVar(master=self.window, value=PREVIEW_BACKGROUNDS[0][0])
+        self.background_var = tk.StringVar(master=self.window, value=T(PREVIEW_BACKGROUNDS[0][0]))
         self.zoom_var = tk.StringVar(master=self.window, value="2x")
         self.stock_var = tk.BooleanVar(master=self.window, value=False)
         self.unicode_var = tk.BooleanVar(master=self.window, value=False)
@@ -265,32 +280,33 @@ class GameTextWindow:
         top = ttk.Frame(outer)
         top.pack(fill="x")
         top.columnconfigure(1, weight=1)
-        ttk.Label(top, text="Game folder:").grid(row=0, column=0, sticky="w")
+        ttk.Label(top, text=T("game_text.game_folder", "Game folder:")).grid(row=0, column=0, sticky="w")
         self.game_box = ttk.Combobox(top, textvariable=self.game_var, width=20)
         self.game_box.grid(row=0, column=1, sticky="ew", padx=4)
         self.game_box.bind("<<ComboboxSelected>>", lambda _e: self._game_changed())
         self.game_box.bind("<Return>", lambda _e: self._game_changed())
-        ttk.Button(top, text="Choose...", command=self.choose_game).grid(row=0, column=2, sticky="w")
+        ttk.Button(top, text=T("game_text.choose", "Choose..."), command=self.choose_game).grid(row=0, column=2,
+                                                                                            sticky="w")
         ttk.Button(top, text="?", width=2, command=self._help).grid(row=0, column=3, sticky="e", padx=(12, 0))
-        ttk.Label(top, text="Font:").grid(row=1, column=0, sticky="w", pady=(6, 0))
+        ttk.Label(top, text=T("game_text.font", "Font:")).grid(row=1, column=0, sticky="w", pady=(6, 0))
         self.font_box = ttk.Combobox(top, textvariable=self.font_var, state="readonly", width=20)
         self.font_box.grid(row=1, column=1, sticky="ew", padx=4, pady=(6, 0))
         self.font_box.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
-        ttk.Label(top, text="Color:").grid(row=2, column=0, sticky="nw", pady=(6, 0))
+        ttk.Label(top, text=T("game_text.color", "Color:")).grid(row=2, column=0, sticky="nw", pady=(6, 0))
         colours = FlowRow(top)
         colours.grid(row=2, column=1, columnspan=3, sticky="ew", padx=4, pady=(6, 0))
         self.colour_box = colours.add(ttk.Combobox(colours, textvariable=self.colour_var, state="readonly", width=34))
         self.colour_box.bind("<<ComboboxSelected>>", lambda _e: self._colour_chosen())
-        colours.add(ttk.Button(colours, text="Pick a color...", command=self.pick_colour))
+        colours.add(ttk.Button(colours, text=T("game_text.pick_color", "Pick a color..."), command=self.pick_colour))
         alpha = colours.add(ttk.Frame(colours), gap=10)
-        ttk.Label(alpha, text="Solid (255) to see-through (1):").pack(side="left")
+        ttk.Label(alpha, text=T("game_text.alpha", "Solid (255) to see-through (1):")).pack(side="left")
         spin = ttk.Spinbox(alpha, from_=1, to=255, textvariable=self.alpha_var, width=5, command=self.refresh)
         spin.pack(side="left", padx=4)
         spin.bind("<KeyRelease>", lambda _e: self.refresh_soon())
 
         bottom = ttk.Frame(outer)
         bottom.pack(side="bottom", fill="x", pady=(8, 0))
-        ttk.Button(bottom, text="Close", command=self.close).pack(side="right")
+        ttk.Button(bottom, text=T("game_text.close", "Close"), command=self.close).pack(side="right")
         wrap_to_width(ttk.Label(bottom, textvariable=self.status_var, foreground="#245a9a", justify="left")).pack(
             side="left", fill="x", expand=True)
 
@@ -301,53 +317,56 @@ class GameTextWindow:
         middle.add(left, weight=3)
         middle.add(right, weight=2)
 
-        ttk.Label(left, text="Your text (Enter starts a new line):").pack(anchor="w")
+        ttk.Label(left, text=T("game_text.your_text", "Your text (Enter starts a new line):")).pack(anchor="w")
         self.text = tk.Text(left, height=5, wrap="word", undo=True, font=("Segoe UI", 12))
         self.text.pack(fill="x")
-        self.text.insert("1.0", "Hello, Zoë!")
+        self.text.insert("1.0", T("game_text.sample", "Hello, Zoë!"))
         self.text.bind("<<Modified>>", self._text_modified)
         view = FlowRow(left)
         view.pack(fill="x", pady=(6, 0))
         preview = view.add(ttk.Frame(view))
-        ttk.Label(preview, text="Preview on:").pack(side="left")
-        bg = ttk.Combobox(preview, textvariable=self.background_var, state="readonly", width=20,
-                          values=[b[0] for b in PREVIEW_BACKGROUNDS])
-        bg.pack(side="left", padx=4)
-        bg.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
+        ttk.Label(preview, text=T("game_text.preview_on", "Preview on:")).pack(side="left")
+        self.background_box = ttk.Combobox(preview, textvariable=self.background_var, state="readonly", width=20,
+                                           values=[T(b[0]) for b in PREVIEW_BACKGROUNDS])
+        self.background_box.pack(side="left", padx=4)
+        self.background_box.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
         zoom = view.add(ttk.Frame(view), gap=8)
-        ttk.Label(zoom, text="Zoom:").pack(side="left")
+        ttk.Label(zoom, text=T("game_text.zoom", "Zoom:")).pack(side="left")
         for z in ("1x", "2x", "4x"):
             ttk.Radiobutton(zoom, text=z, value=z, variable=self.zoom_var, command=self.refresh).pack(side="left")
         # Check boxes with long words are on lines of their own, wrapping in a narrow pane.
-        wrap_to_width(ttk.Checkbutton(left, text="As the stock game shows it (without the patch)",
+        wrap_to_width(ttk.Checkbutton(left, text=T("game_text.as_stock", "As the stock game shows it (without the "
+                                                   "patch)"),
                                       variable=self.stock_var, command=self.refresh)).pack(fill="x", pady=(4, 0))
         override = FlowRow(left)
         override.pack(fill="x", pady=(4, 0))
-        override.add(ttk.Checkbutton(override, text="As Use Unicode Font draws it, with:", variable=self.unicode_var,
-                                     command=self.refresh))
+        override.add(ttk.Checkbutton(override, text=T("game_text.as_unicode_font", "As Use Unicode Font draws it, "
+                                                      "with:"), variable=self.unicode_var, command=self.refresh))
         faces = override.add(ttk.Combobox(override, textvariable=self.unicode_face_var, width=24,
                                           values=self._faces()), gap=4)
         faces.bind("<<ComboboxSelected>>", lambda _e: self.refresh())
         faces.bind("<Return>", lambda _e: self.refresh())
         # On a line of its own: beside the font box it ran past the window's edge.
-        wrap_to_width(ttk.Checkbutton(left, text="Color emoji (Segoe UI Emoji; off: black and white, as with "
-                                                 "ColourEmoji=0)",
+        wrap_to_width(ttk.Checkbutton(left, text=T("game_text.color_emoji", "Color emoji (Segoe UI Emoji; off: black "
+                                                   "and white, as with ColourEmoji=0)"),
                                       variable=self.colour_emoji_var, command=self._colour_emoji_changed)).pack(
             fill="x", pady=(4, 0))
-        saving = ttk.LabelFrame(left, text="Saving", padding=(10, 4))
+        saving = ttk.LabelFrame(left, text=T("game_text.saving", "Saving"), padding=(10, 4))
         saving.pack(side="bottom", fill="x", pady=(6, 0))
         sizes = FlowRow(saving)
         sizes.pack(fill="x")
-        sizes.add(ttk.Label(sizes, text="PNG size:"))
-        for label, value in (("Game size", "1x"), ("2x", "2x"), ("4x", "4x"), ("Custom:", "custom")):
+        sizes.add(ttk.Label(sizes, text=T("game_text.png_size", "PNG size:")))
+        for label, value in ((T("game_text.game_size", "Game size"), "1x"), ("2x", "2x"), ("4x", "4x"),
+                             (T("game_text.custom_size", "Custom:"), "custom")):
             sizes.add(ttk.Radiobutton(sizes, text=label, value=value, variable=self.size_var), gap=4)
         custom = sizes.add(ttk.Frame(sizes), gap=2)
         ttk.Entry(custom, textvariable=self.width_var, width=6).pack(side="left")
         ttk.Label(custom, text="x").pack(side="left", padx=2)
         ttk.Entry(custom, textvariable=self.height_var, width=6).pack(side="left")
-        ttk.Label(custom, text="px").pack(side="left", padx=(2, 0))
-        sizes.add(ttk.Checkbutton(sizes, text="Trim to the letters", variable=self.trim_var), gap=12)
-        sizes.add(ttk.Button(sizes, text="Save PNG...", command=self.save_png), gap=12)
+        ttk.Label(custom, text=T("game_text.px", "px")).pack(side="left", padx=(2, 0))
+        sizes.add(ttk.Checkbutton(sizes, text=T("game_text.trim", "Trim to the letters"), variable=self.trim_var),
+                  gap=12)
+        sizes.add(ttk.Button(sizes, text=T("game_text.save_png", "Save PNG..."), command=self.save_png), gap=12)
         wrap_to_width(ttk.Label(left, textvariable=self.info_var, justify="left")).pack(
             side="bottom", fill="x", pady=(4, 0))
         holder = ttk.Frame(left)
@@ -363,11 +382,11 @@ class GameTextWindow:
         xs.grid(row=1, column=0, sticky="ew")
 
         wrap_to_width(ttk.Label(right, justify="left",
-                                text="Accents and any character (search by name or by code, e.g. \"e acute\" or "
-                                     "U+00E9):")).pack(anchor="w", fill="x")
+                                text=T("game_text.search_hint", "Accents and any character (search by name or by "
+                                       "code, e.g. \"e acute\" or U+00E9):"))).pack(anchor="w", fill="x")
         row = ttk.Frame(right)
         row.pack(fill="x", pady=(4, 0))
-        ttk.Button(row, text="Search", command=self.do_search).pack(side="right", padx=(4, 0))
+        ttk.Button(row, text=T("game_text.search", "Search"), command=self.do_search).pack(side="right", padx=(4, 0))
         entry = ttk.Entry(row, textvariable=self.search_var, width=10)
         entry.pack(side="left", fill="x", expand=True)
         entry.bind("<Return>", lambda _e: self.do_search())
@@ -375,13 +394,14 @@ class GameTextWindow:
         quick = FlowRow(right, gap=2, line_gap=2)
         quick.pack(fill="x", pady=(4, 0))
         for label, chars in QUICK:
-            quick.add(ttk.Button(quick, text=label, width=0, command=lambda c=chars: self.show_chars(c)))
+            quick.add(ttk.Button(quick, text=T(label), width=0, command=lambda c=chars: self.show_chars(c)))
         made = wrap_to_width(ttk.Label(right, justify="left",
-                                       text="(patcher-made) letters are made by the patcher in the font's own style, "
-                                            "and the game shows them too when Render Unicode with In-Game Fonts is "
-                                            "on."))
+                                       text=T("game_text.made_hint", "(patcher-made) letters are made by the patcher "
+                                              "in the font's own style, and the game shows them too when Render "
+                                              "Unicode with In-Game Fonts is on.")))
         made.pack(side="bottom", anchor="w", fill="x", pady=(4, 0))
-        ttk.Button(right, text="Insert", command=self.insert_selected).pack(side="bottom", anchor="e", pady=(4, 0))
+        ttk.Button(right, text=T("game_text.insert", "Insert"), command=self.insert_selected).pack(
+            side="bottom", anchor="e", pady=(4, 0))
         box = ttk.Frame(right)
         box.pack(fill="both", expand=True, pady=(4, 0))
         self.result_list = tk.Listbox(box, font=("Segoe UI", 11), activestyle="dotbox")
@@ -401,7 +421,8 @@ class GameTextWindow:
         self._game_changed()
 
     def choose_game(self) -> None:
-        folder = filedialog.askdirectory(parent=self.window, title="Choose the Virtual Families game folder")
+        folder = filedialog.askdirectory(parent=self.window, title=T("game_text.choose_folder_title",
+                                                                     "Choose the Virtual Families game folder"))
         if folder:
             self.game_var.set(folder)
             self._game_changed()
@@ -411,7 +432,8 @@ class GameTextWindow:
         self.fonts = None
         self.font_names = []
         if not text:
-            self.status_var.set("Choose the game folder (the one with Virtual Families.exe).")
+            self.status_var.set(T("game_text.choose_folder", "Choose the game folder (the one with Virtual "
+                                  "Families.exe)."))
             self.font_box.configure(values=[])
             return
         try:
@@ -429,24 +451,24 @@ class GameTextWindow:
                 labels.append(name)
         self.font_box.configure(values=labels)
         self.font_var.set(labels[0] if labels else "")
-        presets = [("White (the font as it is)", 0xFFFFFFFF), ("Black", 0xFF000000)]
+        presets = [(T("game_text.preset_white", "White (the font as it is)"), 0xFFFFFFFF),
+                   (T("game_text.preset_black", "Black"), 0xFF000000)]
         try:
-            presets.append(("The game's button text", self.fonts.button_colour() | 0xFF000000))
+            presets.append((T("game_text.preset_button", "The game's button text"),
+                            self.fonts.button_colour() | 0xFF000000))
         except Exception:
             pass
         self.colour_presets = presets
         self.colour_box.configure(values=[p[0] for p in presets])
         self.colour_var.set(presets[0][0])
         self.colour = presets[0][1]
-        self.status_var.set(f"{len(self.font_names)} fonts.")
+        self.status_var.set(T("game_text.font_count", "{count} fonts.", count=len(self.font_names)))
         self.refresh()
 
     def current_font(self) -> gf.GameFont | None:
         if not self.fonts or not self.font_names:
             return None
-        labels = list(self.font_box.cget("values"))
-        label = self.font_var.get()
-        index = labels.index(label) if label in labels else 0
+        index = max(self.font_box.current(), 0)            # the font picked, by its place in the list
         font = self.fonts.font(self.font_names[index])
         if self.unicode_var.get() and font.style is not None:
             face = self.unicode_face_var.get().strip() or "Segoe UI"
@@ -475,14 +497,16 @@ class GameTextWindow:
 
     # ---------------------------------------------------------------- colour
     def _colour_chosen(self) -> None:
-        for label, value in getattr(self, "colour_presets", []):
-            if label == self.colour_var.get():
-                self.colour = value
+        presets = getattr(self, "colour_presets", [])
+        index = self.colour_box.current()                  # the preset picked, by its place in the list
+        if 0 <= index < len(presets):
+            self.colour = presets[index][1]
         self.refresh()
 
     def pick_colour(self) -> None:
         r, g, b = self.colour & 0xFF, (self.colour >> 8) & 0xFF, (self.colour >> 16) & 0xFF
-        chosen = colorchooser.askcolor(color=f"#{r:02x}{g:02x}{b:02x}", parent=self.window, title="Text color")
+        chosen = colorchooser.askcolor(color=f"#{r:02x}{g:02x}{b:02x}", parent=self.window,
+                                       title=T("game_text.text_color", "Text color"))
         if chosen and chosen[0]:
             r, g, b = (int(v) for v in chosen[0])
             self.colour = 0xFF000000 | r | g << 8 | b << 16
@@ -527,7 +551,8 @@ class GameTextWindow:
             self.info_var.set("")
             return
         image = self.picture()
-        background = dict(PREVIEW_BACKGROUNDS).get(self.background_var.get())
+        index = self.background_box.current()
+        background = PREVIEW_BACKGROUNDS[index][1] if index >= 0 else None
         shown = over(background, image).scaled(int(self.zoom_var.get()[0]))
         self._photo = tk.PhotoImage(master=self.window, data=__import__("base64").b64encode(shown.to_png()))
         self.canvas.create_image(4, 4, image=self._photo, anchor="nw")
@@ -539,13 +564,15 @@ class GameTextWindow:
                 continue
             kind = font.glyph(letter).kind
             kinds[kind] = kinds.get(kind, 0) + 1
-        parts = [f"{image.width} x {image.height} pixels at game size", f"{vf1_text.char_count(text)} characters",
-                 f"{len(vf1_text.encode(text))} bytes in a save"]
-        made = ", ".join(f"{n} {k}" for k, n in kinds.items() if k != "game")
+        parts = [T("game_text.info_size", "{width} x {height} pixels at game size", width=image.width,
+                   height=image.height),
+                 T("game_text.info_characters", "{count} characters", count=vf1_text.char_count(text)),
+                 T("game_text.info_bytes", "{count} bytes in a save", count=len(vf1_text.encode(text)))]
+        made = ", ".join(f"{n} {kind_words(k)}" for k, n in kinds.items() if k != "game")
         if made:
-            parts.append("letters: " + made)
+            parts.append(T("game_text.info_letters", "letters: {kinds}", kinds=made))
         if kinds.get("missing"):
-            parts.append("a box is a letter no font on this computer has")
+            parts.append(T("game_text.info_box", "a box is a letter no font on this computer has"))
         self.info_var.set("; ".join(parts) + ".")
 
     # ---------------------------------------------------------------- characters
@@ -566,7 +593,7 @@ class GameTextWindow:
         for cp in cps:
             self.result_list.insert("end", describe(font, cp) if font else f"U+{cp:04X} {chr(cp)}")
         if not cps:
-            self.result_list.insert("end", "Nothing found.")
+            self.result_list.insert("end", T("game_text.nothing_found", "Nothing found."))
 
     def insert_selected(self) -> None:
         picked = self.result_list.curselection()
@@ -583,7 +610,7 @@ class GameTextWindow:
     def save_png(self, path: str | None = None) -> Path | None:
         image = self.picture()
         if image is None:
-            self._message("error", "Choose the game folder first.")
+            self._message("error", T("game_text.folder_first", "Choose the game folder first."))
             return None
         try:
             options = export_options(self.size_var.get(), self.width_var.get(), self.height_var.get(),
@@ -593,8 +620,9 @@ class GameTextWindow:
             return None
         if path is None:
             stem = pi.safe_file_name(self.text_value().split("\n", 1)[0] or "Game text", 40)
-            path = filedialog.asksaveasfilename(parent=self.window, title="Save PNG", defaultextension=".png",
-                                                initialfile=f"{stem}.png", filetypes=[("PNG picture", "*.png")])
+            path = filedialog.asksaveasfilename(parent=self.window, title=T("game_text.save_title", "Save PNG"),
+                                                defaultextension=".png", initialfile=f"{stem}.png",
+                                                filetypes=[(T("game_text.png_picture", "PNG picture"), "*.png")])
             if not path:
                 return None
         try:
@@ -602,14 +630,14 @@ class GameTextWindow:
         except (pi.PictureError, OSError) as exc:
             self._message("error", str(exc))
             return None
-        self.status_var.set(f"Saved {saved}")
+        self.status_var.set(T("game_text.saved", "Saved {path}", path=saved))
         return saved
 
     def _message(self, kind: str, text: str) -> None:
         self.last_message = text
         if self.quiet:
             return
-        (messagebox.showerror if kind == "error" else messagebox.showinfo)(TITLE, text, parent=self.window)
+        (messagebox.showerror if kind == "error" else messagebox.showinfo)(T(TITLE), text, parent=self.window)
 
     def _help(self) -> None:
         if self.show_help is not None:

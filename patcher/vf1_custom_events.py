@@ -63,41 +63,44 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from vf1_window_text import E, W
+
 FOLDER_NAME = "Custom Events"
 COMPILED_NAME = "Custom Events.dat"
 FILTERS_SECTION = "ContentFilters"
 FORMAT_LINE = "VF1CE\t1"
 
 # The Virtual Villagers Fun Patcher's content filters, word for word (src/vv_event_content.py FILTERS).
+# Their names are shown in Content Filters' Settings window (vf1_window_text: T(FILTERS[id])).
 FILTERS: dict[str, str] = {
-    "F01": "Child and baby deaths",
-    "F02": "Pregnancy loss, stillbirth and death in childbirth",
-    "F03": "All deaths in events",
-    "F04": "Disappearances",
-    "F05": "Grief and bereavement",
-    "F06": "Serious injury, permanent impairment and amputation",
-    "F07": "Burns, scars and lasting visible injuries",
-    "F08": "Serious illness and medical emergencies",
-    "F09": "Epidemics and contagion",
-    "F10": "Difficult births and premature babies",
-    "F11": "Severe emotional distress",
-    "F12": "Hopelessness",
-    "F13": "Unsettling and eerie scenes",
-    "F14": "Implied past abuse",
-    "F15": "Historical war, persecution, slavery and displacement",
-    "F16": "Bullying and social cruelty",
-    "F17": "Prejudice and discrimination as a subject",
-    "F18": "Children in danger",
-    "F19": "Abandonment and orphanhood",
-    "F20": "Hunger and poverty",
-    "F21": "Serious disasters",
-    "F22": "Deep water and drowning",
-    "F23": "Fires",
-    "F24": "Animal death and serious animal injury",
-    "F25": "Hunting and fishing",
-    "F26": "Creepy-crawlies (snakes, spiders, insects)",
-    "F27": "Lasting changes to a villager",
-    "F28": "Teen romance and intimacy",
+    "F01": W("custom_events.filter.F01", "Child and baby deaths"),
+    "F02": W("custom_events.filter.F02", "Pregnancy loss, stillbirth and death in childbirth"),
+    "F03": W("custom_events.filter.F03", "All deaths in events"),
+    "F04": W("custom_events.filter.F04", "Disappearances"),
+    "F05": W("custom_events.filter.F05", "Grief and bereavement"),
+    "F06": W("custom_events.filter.F06", "Serious injury, permanent impairment and amputation"),
+    "F07": W("custom_events.filter.F07", "Burns, scars and lasting visible injuries"),
+    "F08": W("custom_events.filter.F08", "Serious illness and medical emergencies"),
+    "F09": W("custom_events.filter.F09", "Epidemics and contagion"),
+    "F10": W("custom_events.filter.F10", "Difficult births and premature babies"),
+    "F11": W("custom_events.filter.F11", "Severe emotional distress"),
+    "F12": W("custom_events.filter.F12", "Hopelessness"),
+    "F13": W("custom_events.filter.F13", "Unsettling and eerie scenes"),
+    "F14": W("custom_events.filter.F14", "Implied past abuse"),
+    "F15": W("custom_events.filter.F15", "Historical war, persecution, slavery and displacement"),
+    "F16": W("custom_events.filter.F16", "Bullying and social cruelty"),
+    "F17": W("custom_events.filter.F17", "Prejudice and discrimination as a subject"),
+    "F18": W("custom_events.filter.F18", "Children in danger"),
+    "F19": W("custom_events.filter.F19", "Abandonment and orphanhood"),
+    "F20": W("custom_events.filter.F20", "Hunger and poverty"),
+    "F21": W("custom_events.filter.F21", "Serious disasters"),
+    "F22": W("custom_events.filter.F22", "Deep water and drowning"),
+    "F23": W("custom_events.filter.F23", "Fires"),
+    "F24": W("custom_events.filter.F24", "Animal death and serious animal injury"),
+    "F25": W("custom_events.filter.F25", "Hunting and fishing"),
+    "F26": W("custom_events.filter.F26", "Creepy-crawlies (snakes, spiders, insects)"),
+    "F27": W("custom_events.filter.F27", "Lasting changes to a villager"),
+    "F28": W("custom_events.filter.F28", "Teen romance and intimacy"),
 }
 FILTER_IDS = tuple(FILTERS)
 
@@ -551,9 +554,13 @@ def load_folder(folder: Path) -> list[CustomEvent]:
 # ---------------------------------------------------------------- filters and notes
 @dataclass
 class Prepared:
-    """An event as it would be compiled under the ticked filters: None when the filters keep it out."""
+    """An event as it would be compiled under the ticked filters: None when the filters keep it out (``reason``, in
+    English; ``filters``, the filters that keep it out, and ``every_outcome``, whether it is because a choice lost
+    every outcome, for compile_events' report)."""
     event: CustomEvent | None
     reason: str = ""
+    filters: tuple[str, ...] = ()
+    every_outcome: bool = False
 
 
 def apply_filters(ev: CustomEvent, ticked: set[str]) -> Prepared:
@@ -563,7 +570,7 @@ def apply_filters(ev: CustomEvent, ticked: set[str]) -> Prepared:
         return Prepared(ev)
     hit = set(ev.content) & ticked
     if hit:
-        return Prepared(None, "content filters " + ", ".join(sorted(hit)))
+        return Prepared(None, "content filters " + ", ".join(sorted(hit)), tuple(sorted(hit)))
     import copy
     out = copy.deepcopy(ev)
     for page in out.pages:
@@ -587,7 +594,8 @@ def apply_filters(ev: CustomEvent, ticked: set[str]) -> Prepared:
         for c in page.choices:
             if not c.outcomes:
                 hits = sorted(set().union(*(outcome_tags(o) & ticked for o in c.dropped)))
-                return Prepared(None, "content filters " + ", ".join(hits) + " (every outcome of a choice)")
+                return Prepared(None, "content filters " + ", ".join(hits) + " (every outcome of a choice)",
+                                tuple(hits), True)
     for page in out.pages:
         for c in page.choices:
             del c.dropped
@@ -629,8 +637,10 @@ def _esc(s: str) -> str:
     return s.replace("\\", "\\\\").replace("\t", "\\t").replace("\r", "").replace("\n", "\\n")
 
 
-def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), notes: bool = False) -> tuple[bytes, list[str]]:
-    """The .dat vf1fun.dll reads, and one line per event saying what happened to it.
+def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), notes: bool = False,
+                   tr=E) -> tuple[bytes, list[str]]:
+    """The .dat vf1fun.dll reads, and one line per event saying what happened to it (in English, for the patch log;
+    Custom Events' Settings window passes tr=vf1_window_text.T to show it in the window's words).
 
     Lines (UTF-8, tab-separated, "\\n" "\\t" "\\\\" escaped):
         VF1CE 1
@@ -644,19 +654,27 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
     lines = [FORMAT_LINE]
     count = 0
     for ev in events:
-        label = f"{ev.file}: {ev.title or '(no title)'}"
+        label = f"{ev.file}: {ev.title or tr('custom_events.no_title', '(no title)')}"
         if not ev.ok:
-            report.append(f"{label}: NOT USED, " + "; ".join(ev.problems))
+            report.append(tr("custom_events.not_used", "{event}: NOT USED, {problems}", event=label,
+                             problems="; ".join(ev.problems)))
             continue
         if not ev.enabled:
-            report.append(f"{label}: off (Enabled: no)")
+            report.append(tr("custom_events.off", "{event}: off (Enabled: no)", event=label))
             continue
         prepared = apply_filters(ev, set(ticked))
         if prepared.event is None:
-            report.append(f"{label}: kept out by your {prepared.reason}")
+            if prepared.every_outcome:
+                report.append(tr("custom_events.kept_out_choice", "{event}: kept out by your content filters "
+                                 "{filters} (every outcome of a choice)", event=label,
+                                 filters=", ".join(prepared.filters)))
+            else:
+                report.append(tr("custom_events.kept_out", "{event}: kept out by your content filters {filters}",
+                                 event=label, filters=", ".join(prepared.filters)))
             continue
         if count >= MAX_EVENTS:
-            report.append(f"{label}: NOT USED, more than {MAX_EVENTS} events")
+            report.append(tr("custom_events.too_many", "{event}: NOT USED, more than {count} events", event=label,
+                             count=MAX_EVENTS))
             continue
         e = prepared.event
         index = {p.name.lower(): i for i, p in enumerate(e.pages)}
@@ -675,7 +693,11 @@ def compile_events(events: list[CustomEvent], ticked: set[str] = frozenset(), no
                     for x in o.effects:
                         lines.append("\t".join(("X", str(EFFECT_CODES[x.kind]), str(x.a), str(x.b), str(x.target))))
         count += 1
-        report.append(f"{label}: ready" + (" (asks 'at your own risk' first)" if e.risky else ""))
+        if e.risky:
+            report.append(tr("custom_events.ready_risky", "{event}: ready (asks 'at your own risk' first)",
+                             event=label))
+        else:
+            report.append(tr("custom_events.ready", "{event}: ready", event=label))
     return ("\r\n".join(lines) + "\r\n").encode("utf-8"), report
 
 

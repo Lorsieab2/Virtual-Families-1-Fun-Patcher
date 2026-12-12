@@ -74,7 +74,7 @@ def test_issue_url():
 
 def test_the_tools_tab_has_the_window():
     source = (ROOT / "patcher" / "vf1_patcher_gui.py").read_text(encoding="utf-8")
-    assert '"Translations...", self.translations' in source and "def translations(self)" in source
+    assert 'T("gui.link.translations", "Translations..."), self.translations' in source and "def translations(self)" in source
     how = json.loads((ROOT / "patcher" / "how_to_use.json").read_text(encoding="utf-8"))
     assert "translations" in json.dumps(how)
 

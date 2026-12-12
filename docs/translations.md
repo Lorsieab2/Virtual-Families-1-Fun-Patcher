@@ -140,8 +140,9 @@ vf1tr.dll passes the text on as UTF-8, which they draw, so Turkish, Polish, Russ
 
 ### Not translated
 
-The patcher program's own windows are not part of the file (the Upgrades menu and pages in the game are: below); names the player types, and the
-game's pictures (with their words), stay as they are.
+Names the player types, and the game's pictures (with their words), stay as they are. The logs the patcher and the
+patches write (Family History, the patcher's records, the Run Log) stay in English: they are the families' second
+source of truth and the tools read them back. The patcher program's own windows are part of the file (below).
 
 ## The patches' own text
 
@@ -166,6 +167,27 @@ lists can be translated item by item: keep every item, in order, separated by co
 
 Any Unicode character can be used (the whole Unicode 18.0 chart collection and anything later): the patcher never
 rejects a letter because it does not know it. Whether the game can draw it depends on the Unicode settings and fonts.
+
+## The patcher's own windows
+
+The patcher program's windows are in the template too, after the patches' lines: the main window and its tabs, every
+patch's name and description, every Settings... window, every Tools tab window (Backups, Repair Saves & Logs, Last
+Names, Family Tree Maker, Game Mechanics, Picture Maker, Translations...), their buttons, notes, status lines and
+message boxes. Their keys start with `patch/window.` (for example `patch/window.backups.refresh~...`); a line you leave
+empty shows its English. Each has its room: three times its English, at least 80 and at most 1000 letters. The windows
+wrap or scroll, so a longer translation still fits: `tests/test_window_text_fit.py` opens every window in a translation
+about 1.6 times as long as the English, at 100% and 150%, and checks that nothing is cut off or on top of anything else.
+
+- Placeholders in braces are filled by the patcher (`{count}`, `{folder}`, `{error}`, `{names}`): keep each one.
+- Where the English chooses words by a number, it says so: `{count} {count: one=file | other=files}`. Write your
+  language's forms (`{count} {count: one=fichier | other=fichiers}`), with its own plural categories (above).
+- A patch's long description is cut into several lines at the ends of its sentences (`setting.<patch>.description.1`,
+  `.2`...); the window shows them joined, in order.
+
+The patcher reads the translation chosen in "Language in the game" when it starts, and again when the choice changes:
+a window opened after that is in the new language; the main window changes the next time the patcher opens. With
+English (original), or a line left empty, every window shows exactly the English it always did. The game never uses
+these lines: vf1tr.dll passes over every `patch/window.` line without a word in its log.
 
 ## The public translations folder
 
@@ -261,6 +283,22 @@ translations ship in the next release, and anyone can download them at once with
   `VF1Tr_TextA` for a line by its English; vf1logs.dll asks `VF1Tr_English` / `VF1Tr_EnglishOf` so the log stays in
   English. `tests/test_patch_text_coverage.py` fails on any visible literal that is not marked, on a DLL that shows
   text without being listed, on a stale JSON, and on a dialog or buffer a translation could overrun.
+- The patcher's own windows: `patcher/vf1_window_text.py`.
+  - `W("name", "English")` declares a line (a module constant) and gives back its English unchanged.
+  - `T(line)` or `T("name", "English", value=...)` shows it, in the chosen translation, else English.
+  - `E(...)` is the same words, always in English, for words that are both shown and written to a log; a builder of
+    such words takes `tr=T` and is called with `tr=E` for the log.
+  - `setting_label` / `setting_description` show a patch's manifest name and description.
+  - `tools/vf1_window_strings.py` writes `data/vf1_window_strings.json` from every `W`/`T` call in `patcher/` and from
+    the manifest; `vf1_translation_strings.window_entries` adds them to the template after the patches' lines.
+  - `tests/test_window_text.py` fails on:
+    - a stale JSON;
+    - a line missing from the template;
+    - an f-string or unwritten name in a `T` call;
+    - any title, label, button, menu, message box or status line in a window module that does not pass through `T`
+      (`python tools/vf1_window_strings.py --bypass` lists them).
+  - `tests/test_window_text_fit.py` opens every window in a 1.6-times-long translation and fails on any word that did
+    not come through `T`, and on anything cut off or overlapping.
 - `scripts/accept_translation.py` is the Action's check; `.github/ISSUE_TEMPLATE/translation.yml` the form;
   `scripts/virustotal_scan.py` the VirusTotal scan; `scripts/translation_pr_check.py` the pull request check;
   `patcher/vf1_translations_github.py` Download from GitHub....
