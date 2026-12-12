@@ -148,8 +148,11 @@ def build(workbench: Path, images: Path, soft: bool = False) -> dict[str, bytes]
     # where the workbench has them, and the rules never see them: the rules' eye-white test reads a light hairline
     # pixel beside dark hair as an eye white, the old-head rule keeps only the face's own colors, and a listed pixel
     # in the old-head rule's face colors would let it grow further than it did before the list
+    # so are the reviewed face light spots (2026-12-11, tools/skin_face_spots.py)
     import skin_masks_from_descriptions as D
-    listed = {stem: D.forehead_sheet("VF1", stem, alphas[stem].shape) & (alphas[stem] > 0) for stem in arts}
+    import skin_face_spots as FS
+    listed = {stem: (D.forehead_sheet("VF1", stem, alphas[stem].shape) | FS.sheet("VF1", stem, alphas[stem].shape))
+              & (alphas[stem] > 0) for stem in arts}
     painted = {stem: alphas[stem].copy() for stem in arts}
     for stem in arts:
         alphas[stem][listed[stem]] = 0
