@@ -301,6 +301,27 @@ static void FsLogPath(const char *root, unsigned k, char *out, unsigned cap) {
     t.S(root).S("\\Logs\\Family History\\Family History ").U(k).S(".txt");
 }
 
+// A file's size and last-write time: the same while nobody wrote to it.
+struct FsStamp { DWORD sizeHigh, sizeLow; FILETIME written; };
+
+static bool FsStampOf(const char *path, FsStamp &s) {
+    WIN32_FILE_ATTRIBUTE_DATA d;
+    if (!GetFileAttributesExA(path, GetFileExInfoStandard, &d) || (d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+        return false;
+    s.sizeHigh = d.nFileSizeHigh;
+    s.sizeLow = d.nFileSizeLow;
+    s.written = d.ftLastWriteTime;
+    return true;
+}
+
+static bool FsSameStamp(const FsStamp &a, const FsStamp &b) {
+    return a.sizeHigh == b.sizeHigh && a.sizeLow == b.sizeLow && a.written.dwLowDateTime == b.written.dwLowDateTime
+        && a.written.dwHighDateTime == b.written.dwHighDateTime;
+}
+
+// The first file's first heading, kept while that file is as it was when it was read.
+static struct { bool ready; char root[MAX_PATH + 64]; FsStamp stamp; char first[160]; } FsFirst;
+
 // How many files the log has, and its identity: its first record's heading (a log started again has another).
 static bool FsLogRead(const char *root, FsLog &log) {
     FsZero(&log, sizeof(log));
@@ -314,12 +335,25 @@ static bool FsLogRead(const char *root, FsLog &log) {
     if (log.count) {
         char path[MAX_PATH + 64];
         FsLogPath(root, 1, path, sizeof(path));
+        FsStamp stamp;
+        const bool stamped = FsStampOf(path, stamp);
+        if (stamped && FsFirst.ready && FsEq(FsFirst.root, root) && FsSameStamp(FsFirst.stamp, stamp)) {
+            FsCopy(log.first, FsFirst.first, sizeof(log.first));
+            return true;
+        }
+        FsFirst.ready = false;
         char *text = 0; unsigned len = 0;
         if (FsReadFile(path, &text, &len) != FS_READ_OK) return false;
         const char *p = text;
         static char line[kFsLine];
         while (FsLineAt(p, line, sizeof(line))) if (line[0] == '[') { FsCopy(log.first, line, sizeof(log.first)); break; }
         FsFree(text);
+        if (stamped && FsLen(root) + 1 < sizeof(FsFirst.root)) {
+            FsCopy(FsFirst.root, root, sizeof(FsFirst.root));
+            FsFirst.stamp = stamp;
+            FsCopy(FsFirst.first, log.first, sizeof(FsFirst.first));
+            FsFirst.ready = true;
+        }
     }
     return true;
 }
@@ -493,16 +527,70 @@ struct FsScan {
     char heir[kFsHeirs][sizeof(((FsPerson *)0)->name)];
 };
 
-// Walks every record, one file at a time. With `c`, counts the records from `start` (a boundary resets the counts:
-// the family before it is not this one). Always finds the total, the last boundary, and the heirs named in records
-// from `seen` on. False when a log file cannot be read.
-static bool FsWalk(const FsLog &log, unsigned start, unsigned seen, FsCounts *c, FsScan &s) {
-    FsZero(&s, sizeof(s));
-    s.lastBoundary = -1;
-    static char kind[64], when[64], line[kFsLine];
-    for (unsigned f = 1; f <= log.count; ++f) {
+// ---------------------------------------------------------------- the walk, kept between saves
+// A save used to read every file of the log twice. The log only grows at its newest file (the writer starts a new file
+// every 2000 records), so each walk now keeps where it stood after the files before the newest one (FsMark), and the
+// next save starts there when every one of those files is as it was (the same size and last-write time, taken before
+// the file was read) and the walk asks the same of them. The newest file is always read. The result is the result of
+// a walk from the first file, byte for byte (tests/test_family_statistics.py); anything else is walked from the start.
+static void FsMove(void *to, const void *from, unsigned n) {
+    volatile unsigned char *d = (volatile unsigned char *)to;
+    const unsigned char *s = (const unsigned char *)from;
+    for (unsigned i = 0; i < n; ++i) d[i] = s[i];
+}
+
+struct FsMark {
+    bool ready, counted;            // `counted`: a walk that counts (FsCounts), else one that only scans
+    char root[MAX_PATH + 64];
+    unsigned files;                 // the files walked: 1..files, every file but the newest at that save
+    unsigned start, seen;           // the walk's own
+    FsStamp stamps[kFsMaxFiles + 1];
+    FsScan s;
+    FsCounts c;
+};
+static FsMark FsMarks[2];           // [0] the scan, [1] the count
+
+// Two values of `start` (or `seen`) walk files 1..files alike when they are equal, or when both are past every record
+// of those files (`total`): no record there is then counted (or named as an heir) by either.
+static bool FsSameFrom(unsigned a, unsigned b, unsigned total) { return a == b || (a >= total && b >= total); }
+
+static bool FsMarkUsable(const FsMark &m, const FsLog &log, unsigned start, unsigned seen, bool counted) {
+    if (!m.ready || m.counted != counted || !FsEq(m.root, log.root) || m.files < 1 || m.files >= log.count
+        || !FsSameFrom(m.start, start, m.s.total) || !FsSameFrom(m.seen, seen, m.s.total))
+        return false;
+    for (unsigned f = 1; f <= m.files; ++f) {
         char path[MAX_PATH + 64];
         FsLogPath(log.root, f, path, sizeof(path));
+        FsStamp now;
+        if (!FsStampOf(path, now) || !FsSameStamp(now, m.stamps[f])) return false;
+    }
+    return true;
+}
+
+// Walks every record, one file at a time. With `c`, counts the records from `start` (a boundary resets the counts:
+// the family before it is not this one). Always finds the total, the last boundary, and the heirs named in records
+// from `seen` on. False when a log file cannot be read. With `mark`, starts where the last such walk stood when it
+// may (above), and keeps where this one stands after every file but the newest.
+static bool FsWalk(const FsLog &log, unsigned start, unsigned seen, FsCounts *c, FsScan &s, FsMark *mark = 0) {
+    unsigned from = 1;
+    if (mark && FsMarkUsable(*mark, log, start, seen, c != 0)) {
+        FsMove(&s, &mark->s, sizeof(s));
+        if (c) FsMove(c, &mark->c, sizeof(*c));
+        from = mark->files + 1;
+    } else {
+        FsZero(&s, sizeof(s));
+        s.lastBoundary = -1;
+        if (mark) {
+            mark->ready = false;
+            mark->files = 0;
+            if (FsLen(log.root) + 1 >= sizeof(mark->root)) mark = 0;     // a root it could not hold whole: no mark
+        }
+    }
+    static char kind[64], when[64], line[kFsLine];
+    for (unsigned f = from; f <= log.count; ++f) {
+        char path[MAX_PATH + 64];
+        FsLogPath(log.root, f, path, sizeof(path));
+        if (mark && f < log.count && !FsStampOf(path, mark->stamps[f])) mark = 0;   // taken before the file is read
         char *text = 0; unsigned len = 0;
         int r = FsReadFile(path, &text, &len);
         if (r == FS_READ_MISSING) break;
@@ -540,6 +628,16 @@ static bool FsWalk(const FsLog &log, unsigned start, unsigned seen, FsCounts *c,
             p = end;
         }
         FsFree(text);
+        if (mark && f + 1 == log.count) {                  // every file but the newest walked: kept for the next save
+            FsCopy(mark->root, log.root, sizeof(mark->root));
+            mark->counted = c != 0;
+            mark->files = f;
+            mark->start = start;
+            mark->seen = seen;
+            FsMove(&mark->s, &s, sizeof(s));
+            if (c) FsMove(&mark->c, c, sizeof(*c));
+            mark->ready = true;
+        }
     }
     return true;
 }
@@ -638,7 +736,7 @@ static int FsAfterSave(const char *root, const FsLive &live) {
     bool sameLog = false;
     if (!FsLogRead(root, log)) return FS_LOCKED;           // a log file that cannot be read: the next save retries
     sameLog = state == FS_STATE_OK && FsEq(st.logFirst, log.first[0] ? log.first : "-");
-    if (!FsWalk(log, 0xFFFFFFFFu, sameLog ? st.seen : 0xFFFFFFFFu, 0, scan)) return FS_LOCKED;
+    if (!FsWalk(log, 0xFFFFFFFFu, sameLog ? st.seen : 0xFFFFFFFFu, 0, scan, &FsMarks[0])) return FS_LOCKED;
 
     bool newFamily = false;
     unsigned start = 0;
@@ -659,7 +757,7 @@ static int FsAfterSave(const char *root, const FsLive &live) {
 
     FsZero(&counts, sizeof(counts));
     static FsScan again;
-    if (!FsWalk(log, start, 0xFFFFFFFFu, &counts, again)) return FS_LOCKED;
+    if (!FsWalk(log, start, 0xFFFFFFFFu, &counts, again, &FsMarks[1])) return FS_LOCKED;
 
     // The family recorded for the next save: the family now, or the one recorded when nobody is at home now.
     const FsPerson *keep = count ? live.people : st.people;
