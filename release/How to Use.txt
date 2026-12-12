@@ -95,7 +95,9 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    ticks it) the owner's 68 new Random Events: 29 letters
                    in the inbox and 39 popups. The Family Trip, Milestone
                    and Good News From School / Work are put together from
-                   the owner's lines each time. A family trip costs $100
+                   the owner's lines each time, only from lines that fit
+                   one another (the place, the person's age, the
+                   milestone, school or work). A family trip costs $100
                    to $500 by the place, and only places the family can
                    pay for are offered. Each time a natural Random
                    Event is due, there is a 30% chance (50% in Owner's
