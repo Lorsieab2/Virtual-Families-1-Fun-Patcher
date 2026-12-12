@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 import random
 import struct
+import sys
 import tkinter as tk
 from pathlib import Path
 
@@ -424,11 +425,10 @@ def test_the_window(tk_root, game, tmp_path):
                       1: villager_record(name="Bo", sex=0, age=100, head=5, body=6)}, tray=[(64, 1)],
           inventory={0x110: 8})
     before = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
-    held = []
-    maker = pm.open_window(tk_root, save_folders=[folder], game_folders=[game], hold=held.append)
+    maker = pm.open_window(tk_root, save_folders=[folder], game_folders=[game])
     try:
         maker.quiet = True
-        assert held == [maker.window] and pm.open_window(tk_root) is maker
+        assert pm.open_window(tk_root) is maker
         assert [maker.notebook.tab(t, "text") for t in maker.notebook.tabs()] == ["From my save", "Make your own",
                                                                                        "Every picture", "My pictures"]
         assert "Pictures from" in maker.status_var.get()
@@ -997,6 +997,36 @@ def test_save_all_in_this_group_uses_the_virtual_villagers_names(tk_root, game, 
         assert maker.save_all() == out / "Picture - The family (2)"
     finally:
         maker.close()
+
+
+def test_the_patcher_stays_usable_while_it_is_open(tk_root, tmp_path, monkeypatch):
+    """Not held, as the Virtual Villagers patcher's Picture Studio (owner, 2026-12-11): opening it from the Tools tab
+    takes no hold and no grab; a patch run's "Please wait" window still takes its own, over Picture Studio too."""
+    import vf1_patcher_gui as gui
+    import vf1_save_backup as sb
+    monkeypatch.setattr(gui, "local_settings_path", lambda base_dir=None: tmp_path / "local.json")
+    monkeypatch.setattr(gui, "guess_game_dir", lambda: "")
+    monkeypatch.setattr(sb, "documents_folder", lambda: tmp_path / "Documents")
+    top = tk.Toplevel(tk_root)
+    top.withdraw()
+    app = gui.VF1PatcherGUI(top)
+    held = []
+    monkeypatch.setattr(app, "_hold", lambda *args, **kwargs: held.append(args))
+    maker = app.picture_maker()
+    try:
+        maker.window.update()
+        assert held == [] and tk_root.grab_current() is None
+        assert getattr(maker.window, "_vf_disabled", None) is None and not top.wm_attributes("-disabled")
+        wait = gui.WaitWindow(app.root, "Please wait", "A patch run.")
+        try:                                                    # the run holds Picture Studio as the rest
+            assert (maker.window.wm_attributes("-disabled") if sys.platform == "win32"
+                    else tk_root.grab_current() is wait)
+        finally:
+            wait.close()
+        assert not maker.window.wm_attributes("-disabled")
+    finally:
+        maker.close()
+        top.destroy()
 
 
 def test_the_tools_tab_opens_it():

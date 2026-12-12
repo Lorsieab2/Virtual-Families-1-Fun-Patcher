@@ -5627,9 +5627,11 @@ class VF1PatcherGUI:
     # ------------------------------------------------------------------ Picture Maker
 
     def picture_maker(self):
-        """The family drawn as the game draws them, saved as PNGs (patcher/vf1_picture_maker.py). It only reads
-        the saves and the game folder.  The save folders are the Tools tab's (and the stock game's); the game
-        folders the patcher's modded output and vanilla folders."""
+        """Picture Studio: the family drawn as the game draws them, saved as PNGs (patcher/vf1_picture_maker.py). It
+        only reads the saves and the game folder.  The save folders are the Tools tab's (and the stock game's); the
+        game folders the patcher's modded output and vanilla folders.  It does not hold the patcher, as the Virtual
+        Villagers patcher's Picture Studio does not: a patch run's "Please wait" window still holds every window of
+        the patcher, Picture Studio too, while it runs (WaitWindow._take_grab)."""
         import vf1_picture_maker as picture_maker
         _documents, folders = self._save_folders()
         documents = save_backup.documents_folder()
@@ -5638,7 +5640,7 @@ class VF1PatcherGUI:
             folders.append(stock)
         games = [clean_path_text(var.get()) for var in (self.output_dir_var, self.game_dir_var)]
         window = picture_maker.open_window(
-            self.root, save_folders=folders, game_folders=[Path(g) for g in games if g], hold=self._hold,
+            self.root, save_folders=folders, game_folders=[Path(g) for g in games if g],
             show_help=lambda: self._show_how_to_use("picture_maker"))
         window.window.transient(self.root)
         return window

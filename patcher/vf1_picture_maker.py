@@ -276,9 +276,10 @@ def carried_text(spec: dict) -> str:
 _open_window: PictureMaker | None = None
 
 
-def open_window(parent: tk.Misc, *, save_folders=(), game_folders=(), hold=None, show_help=None) -> PictureMaker:
-    """Open (or raise) the Picture Maker.  `save_folders` and `game_folders` are the folders offered first;
-    `hold(dialog)` is the patcher's Windows-style hold; `show_help()` opens its "?" guide."""
+def open_window(parent: tk.Misc, *, save_folders=(), game_folders=(), show_help=None) -> PictureMaker:
+    """Open (or raise) Picture Studio.  `save_folders` and `game_folders` are the folders offered first;
+    `show_help()` opens its "?" guide.  It does not hold the patcher: the patcher stays usable while it is open, as
+    the Virtual Villagers patcher's Picture Studio (owner, 2026-12-11)."""
     global _open_window
     try:
         still_open = _open_window is not None and bool(_open_window.window.winfo_exists())
@@ -288,13 +289,12 @@ def open_window(parent: tk.Misc, *, save_folders=(), game_folders=(), hold=None,
         _open_window.window.deiconify()
         _open_window.window.lift()
         return _open_window
-    _open_window = PictureMaker(parent, save_folders=save_folders, game_folders=game_folders, hold=hold,
-                                show_help=show_help)
+    _open_window = PictureMaker(parent, save_folders=save_folders, game_folders=game_folders, show_help=show_help)
     return _open_window
 
 
 class PictureMaker:
-    def __init__(self, parent: tk.Misc, *, save_folders=(), game_folders=(), hold=None, show_help=None) -> None:
+    def __init__(self, parent: tk.Misc, *, save_folders=(), game_folders=(), show_help=None) -> None:
         from vf1_tree_editor_tools import tool_fonts
         self.window = tk.Toplevel(parent)
         self.window.title(T(TITLE))
@@ -326,8 +326,6 @@ class PictureMaker:
         self._build()
         self._fill_games()
         self._fill_folders()
-        if hold is not None:
-            hold(self.window)
 
     # ---------------------------------------------------------------- layout
     def _scrolling(self) -> ttk.Frame:
