@@ -833,7 +833,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     icon.bmp). *My pictures* writes into the real game folder, never the copy, and the copy is made again after.
     Modules `patcher/vf1_picture_maker.py` (window), `patcher/vf1_people_pictures.py` (renderer),
     `patcher/vf1_picture_image.py` (image, PNG, the game's blitter).
-    *Every picture* lists every picture the game folder has (about 12,200 with the vanilla game), by category,
+    *Everything* (the Virtual Villagers patcher's name for the tab) lists every picture the game folder has (about
+    12,200 with the vanilla game), by category, with the count of pictures beside each line (VV's "What the game
+    draws" / "Pictures" columns, and a horizontal scroll bar),
     searchable, each drawn as the game draws it: every picture file whole and cut into the cells the game cuts
     (the image table 0x4F2D00 and GetCellRect 0x40AD40), each cell named where the game's code says what it is;
     and the pictures the game assembles from several draws: the bar painter 0x44EEA0's bars (the Details
@@ -853,8 +855,10 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     and hummingbird, the shark (its draw is never put in the draw list, and its strip is blank), the pets' 20th
     pose, the store_* and collecting_* sheets, the 11 font files no code loads, help1-4.jpg and
     credits.jpg). Anything not proved by emulation says "Not checked against the game". JPEGs are decoded by
-    `patcher/vf1_jpeg.py`, byte for byte as the game's own libjpeg-9.dll decodes them for SDL2_image. Save PNG,
-    or Save all (everything shown, or one group) into a folder per category, at game size, 2x, 4x or a custom
+    `patcher/vf1_jpeg.py`, byte for byte as the game's own libjpeg-9.dll decodes them for SDL2_image. Save PNG;
+    VV's *Save all of this...* (every picture of the picked one's own group) and *Save all...* beside the category
+    box ("Every category" or one: a new folder "Virtual Families - <category>", or "- Everything"); or Save all
+    (everything shown, or one group) into a folder per category, at game size, 2x, 4x or a custom
     size, cut to the drawn pixels or at the picture's whole size. Modules `patcher/vf1_game_art.py`
     (catalogue, drawing), `vf1_art_sheets.py` (files and cells), `vf1_art_meters.py`, `vf1_art_ui.py`,
     `vf1_art_house.py`, `vf1_art_misc.py`, `vf1_art_fonts.py`, `vf1_jpeg.py`, `vf1_small_formats.py` (icon.bmp,

@@ -21164,6 +21164,14 @@
    ]
   },
   {
+   "name": "picture_maker.every_category",
+   "english": "Every category",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.family",
    "english": "Family:",
    "room": 80,
@@ -21612,6 +21620,14 @@
    ]
   },
   {
+   "name": "picture_maker.nothing_for_this_game",
+   "english": "There is nothing to save for this game yet.",
+   "room": 129,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.nothing_to_draw",
    "english": "The game folder has no such picture to draw.",
    "room": 132,
@@ -21684,6 +21700,14 @@
    ]
   },
   {
+   "name": "picture_maker.pick_something",
+   "english": "Pick something in the list first.",
+   "room": 99,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.picture_first",
    "english": "Pick a picture first.",
    "room": 80,
@@ -21703,6 +21727,14 @@
    "name": "picture_maker.pictures_from",
    "english": "Pictures from {folder}. {look}",
    "room": 90,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.pictures_heading",
+   "english": "Pictures",
+   "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -21734,6 +21766,14 @@
   {
    "name": "picture_maker.px",
    "english": "px",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.save_category",
+   "english": "Save all...",
    "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"
@@ -21790,6 +21830,14 @@
   {
    "name": "picture_maker.save_shown",
    "english": "Save all shown...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.save_this",
+   "english": "Save all of this...",
    "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"
@@ -21933,7 +21981,7 @@
   },
   {
    "name": "picture_maker.tab_all",
-   "english": "Every picture",
+   "english": "Everything",
    "room": 80,
    "where": [
     "patcher/vf1_my_pictures_tab.py",
@@ -21978,6 +22026,14 @@
    "name": "picture_maker.tree_note",
    "english": "The family tree's own frame round the picture is not drawn.",
    "room": 177,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.what_the_game_draws",
+   "english": "What the game draws",
+   "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]

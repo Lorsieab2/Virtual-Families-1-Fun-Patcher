@@ -659,7 +659,7 @@ its windows has scroll bars, shown while it needs them.
                     marked so and drawn from what the save has). A choice
                     a picture does not use is grayed out, with why below
                     the choices.
-                    Every picture: every picture the game has, drawn as
+                    Everything: every picture the game has, drawn as
                     the game draws it, sorted into categories (meters and
                     bars, buttons, dialogs, icons, fonts, house and yard,
                     furniture, food, weather and night, effects, animals,
@@ -671,9 +671,14 @@ its windows has scroll bars, shown while it needs them.
                     each room at each Home Improvement level, night.
                     Find searches; Show picks used, unused or not-checked
                     pictures. "(unused)" says why the game never shows it.
+                    Each line shows how many pictures are under it. Save
+                    all of this saves every picture of the picked one's
+                    group; Save all saves the category chosen beside it
+                    (or every category) in a new folder "Virtual Families
+                    - <category>".
                     Save PNG: the game's size, 2x, 4x or your own width
-                    and height, with or without a small margin (Every
-                    picture can keep a picture's whole size). Save all
+                    and height, with or without a small margin
+                    (Everything can keep a picture's whole size). Save all
                     puts each picture in a folder for its category. On
                     From my save, Save all in this group saves everyone
                     in the group picked; Save the whole family saves

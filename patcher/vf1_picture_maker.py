@@ -12,6 +12,10 @@ Laid out as the Fish and Plant Tycoon patcher's Picture Studio (src/picture_stud
   portrait, the random event picture, the house screen's picture of the selected family member or in the family
   tree (as a parent or a child), or an outfit as the store shows it; the pictures as this game folder has them, the
   stock game's or the patcher's own; in any skin tone (Skin Tones' ten, whether or not the patch is on).
+* "Everything" (the Virtual Villagers patcher's name for the tab): every picture the game has (vf1_game_art), by
+  category, with the count of pictures beside each line and a horizontal scroll bar; Find and Show; Save PNG and
+  VV's "Save all of this..." (the picked one's group) and "Save all..." (the category chosen beside it, or every
+  category: "Virtual Families - <category>"), then "Save all in this group..." and "Save all shown...".
 * From my save also lists everyone only in the family tree, and starts at the tone the Skin Tones file keeps.
 * Every picture is offered for everyone, always: From my save draws each family member in every view (a way the
   game never draws them in this save is marked so and drawn from what the save has); a choice a picture does not
@@ -41,6 +45,7 @@ from tkinter import filedialog, messagebox, ttk
 import vf1_game_art as ga
 import vf1_people_pictures as pp
 import vf1_picture_image as pi
+from vf1_scrollbars import horizontal_bar
 from vf1_window_text import E, T, W
 
 TITLE = W("picture_maker.title", "Picture Studio")
@@ -50,8 +55,9 @@ SAVE_LOCATIONS = (pp.THE_FAMILY, pp.LEFT_HOME, pp.STORE_AND_TRAY)
 # The tabs (My pictures tells the first three apart by their place: vf1_my_pictures_tab.OTHER_TABS)
 TAB_SAVE = W("picture_maker.tab_save", "From my save")
 TAB_CUSTOM = W("picture_maker.tab_custom", "Make your own")
-TAB_ALL = W("picture_maker.tab_all", "Every picture")
-# Every picture: which pictures the list shows (read by their place in the list: shown_arts).
+TAB_ALL = W("picture_maker.tab_all", "Everything")   # the Virtual Villagers patcher's name for the tab
+ALL_CATEGORIES = W("picture_maker.every_category", "Every category")
+# Everything: which pictures the list shows (read by their place in the list: shown_arts).
 SHOW_CHOICES = (W("picture_maker.show_every", "Every picture"),
                 W("picture_maker.show_shown", "Only pictures the game shows"),
                 W("picture_maker.show_unused", "Only unused pictures"),
@@ -1006,7 +1012,7 @@ class PictureMaker:
                         if w)
         self._render_into("custom", self.custom_preview, lambda: pp.render(self.art(spec["look"]), spec), note)
 
-    # ---------------------------------------------------------------- Every picture
+    # ---------------------------------------------------------------- Everything
     def _build_all_tab(self) -> None:
         tab = ttk.Frame(self.notebook, padding=6)
         self.notebook.add(tab, text=T(TAB_ALL))
@@ -1020,6 +1026,8 @@ class PictureMaker:
         self.show_var = tk.StringVar(master=self.window, value=T(SHOW_CHOICES[0]))
         self.whole_var = tk.BooleanVar(master=self.window, value=False)
         self.all_count_var = tk.StringVar(master=self.window)
+        self.category_var = tk.StringVar(master=self.window, value=T(ALL_CATEGORIES))
+        self.categories: list[str] = []                # the category box's choices after "Every category"
         self.cancel_saving = False
         top = ttk.Frame(tab)
         top.pack(fill="x")
@@ -1038,12 +1046,19 @@ class PictureMaker:
         body.pack(fill="both", expand=True, pady=(6, 0))
         left = ttk.Frame(body)
         left.pack(side="left", fill="both", expand=True)
-        self.all_tree = ttk.Treeview(left, show="tree", selectmode="browse", height=18, style="Picture.Treeview")
-        self.all_tree.column("#0", width=470)
+        # As the Virtual Villagers patcher's Everything list (vv_picture_studio_everything.py:58-67): the count of
+        # pictures beside each line, and a horizontal scroll bar for the long names.
+        self.all_tree = ttk.Treeview(left, columns=("count",), show="tree headings", selectmode="browse", height=18,
+                                     style="Picture.Treeview")
+        self.all_tree.heading("#0", text=T("picture_maker.what_the_game_draws", "What the game draws"))
+        self.all_tree.heading("count", text=T("picture_maker.pictures_heading", "Pictures"))
+        self.all_tree.column("#0", width=400)
+        self.all_tree.column("count", width=70, stretch=False, anchor="e")
         scroll = ttk.Scrollbar(left, orient="vertical", command=self.all_tree.yview)
         self.all_tree.configure(yscrollcommand=scroll.set)
         scroll.pack(side="right", fill="y")
         self.all_tree.pack(side="left", fill="both", expand=True)
+        self.all_hbar = horizontal_bar(self.all_tree)
         self.all_tree.bind("<<TreeviewOpen>>", lambda _e: self._open_group(self.all_tree.focus()))
         self.all_tree.bind("<<TreeviewSelect>>", lambda _e: self._show_all())
         right = ttk.Frame(body)
@@ -1054,8 +1069,20 @@ class PictureMaker:
         buttons.pack(fill="x")
         ttk.Checkbutton(buttons, text=T("picture_maker.whole_size", "Keep the picture's whole size (do not cut to "
                                         "the drawn pixels)"), variable=self.whole_var).pack(anchor="w")
-        ttk.Button(buttons, text=T("picture_maker.save_png", "Save PNG..."), command=lambda: self.save_png("all")).pack(
-            anchor="w", pady=(6, 0))
+        # The Virtual Villagers patcher's two rows (vv_picture_studio_everything.py:79-87), then this patcher's own.
+        row = ttk.Frame(buttons)
+        row.pack(fill="x", pady=(6, 0))
+        ttk.Button(row, text=T("picture_maker.save_png", "Save PNG..."), command=lambda: self.save_png("all")).pack(
+            side="left")
+        ttk.Button(row, text=T("picture_maker.save_this", "Save all of this..."), command=self.save_this).pack(
+            side="left", padx=(6, 0))
+        many = ttk.Frame(buttons)
+        many.pack(fill="x", pady=(6, 0))
+        self.category_box = ttk.Combobox(many, textvariable=self.category_var, values=[T(ALL_CATEGORIES)],
+                                         state="readonly", width=26)
+        self.category_box.pack(side="left")
+        ttk.Button(many, text=T("picture_maker.save_category", "Save all..."), command=self.save_category).pack(
+            side="left", padx=(6, 0))
         ttk.Button(buttons, text=T("picture_maker.save_group", "Save all in this group..."),
                    command=lambda: self.save_every(group=True)).pack(anchor="w", pady=(6, 0))
         ttk.Button(buttons, text=T("picture_maker.save_shown", "Save all shown..."),
@@ -1132,12 +1159,24 @@ class PictureMaker:
             info.configure(text=" ".join(cat.problems), foreground="#a01010")
             self.all_count_var.set("")
             return
+        # The category box (VV's: "Every category", then each top category in the list's order).
+        self.categories = sorted(dict.fromkeys(a.category.split("/")[0] for a in cat.arts),
+                                 key=lambda c: (CATEGORY_RANK.get(c, 99), c))
+        shown = [T(ALL_CATEGORIES)] + self.categories   # named as the list names them
+        self.category_box.configure(values=shown, width=max(26, min(40, max(len(c) for c in shown) + 2)))
+        if self.category_var.get() not in shown:
+            self.category_var.set(T(ALL_CATEGORIES))
         arts = self.shown_arts()
         total = len(cat.arts)
         self.all_count_var.set(T("picture_maker.count", "{count} of {total} pictures", count=len(arts), total=total))
         groups: dict[str, list] = {}
+        counts: dict[str, int] = {}                    # category path -> the pictures shown under it
         for art in arts:
             groups.setdefault(art.category, []).append(art)
+            parts = art.category.split("/")
+            for n in range(1, len(parts) + 1):
+                path = "/".join(parts[:n])
+                counts[path] = counts.get(path, 0) + 1
         nodes: dict[str, str] = {}
 
         def node_for(path: str) -> str:
@@ -1145,7 +1184,7 @@ class PictureMaker:
                 return nodes[path]
             parent_path, _, name = path.rpartition("/")
             parent = node_for(parent_path) if parent_path else ""
-            node = tree.insert(parent, "end", text=name, open=False)
+            node = tree.insert(parent, "end", text=name, values=(str(counts.get(path, 0)),), open=False)
             nodes[path] = node
             self.all_groups[node] = path
             return node
@@ -1174,7 +1213,7 @@ class PictureMaker:
             if tree.item(child, "text") == "..." and child not in self.all_groups:
                 tree.delete(child)
         for art in arts:
-            item = tree.insert(node, "end", text=art.title)
+            item = tree.insert(node, "end", text=art.title, values=("1",))
             self.all_nodes[item] = art
 
     def open_all_groups(self) -> None:
@@ -1219,6 +1258,35 @@ class PictureMaker:
     def _stop_saving(self) -> None:
         self.cancel_saving = True
 
+    def save_this(self, folder: str | None = None) -> Path | None:
+        """"Save all of this...", as the Virtual Villagers patcher's (vv_picture_studio_everything.py:205-210): every
+        picture of the thing picked. A Virtual Villagers entry is one thing with all its pictures (a creature's
+        frames, a button's states); here each line is one picture, so "this" is every picture of the picked one's own
+        group (a button's states, a sheet's cells), as the game folder has them (Find and Show aside), in a new folder
+        named after the group."""
+        art = self.selected_art()
+        if art is None or self.catalogue is None:
+            self._tell("info", T("picture_maker.pick_something", "Pick something in the list first."))
+            return None
+        arts = [a for a in self.catalogue.arts if a.category == art.category]
+        return self._save_arts_in(arts, folder, art.category.replace("/", " - "))
+
+    def save_category(self, folder: str | None = None, category: str | None = None) -> Path | None:
+        """"Save all...", as the Virtual Villagers patcher's (vv_picture_studio_everything.py:212-219): every picture
+        of the category chosen beside it (or of every category), each category in its own folder, in a new folder
+        "Virtual Families - <category>" (or "- Everything"). `category`: the category's own (English) name."""
+        if category is None:
+            place = self.category_box.current()
+            category = self.categories[place - 1] if 0 < place <= len(self.categories) else None
+        arts = [] if self.catalogue is None else [
+            a for a in self.catalogue.arts if category is None or a.category.split("/")[0] == category]
+        if not arts:
+            self._tell("info", T("picture_maker.nothing_for_this_game", "There is nothing to save for this game "
+                                 "yet."))
+            return None
+        name = f"{pp.GAME_TITLE} - " + (E(TAB_ALL) if category is None else category)
+        return self._save_arts_in(arts, folder, name)
+
     def save_every(self, group: bool, folder: str | None = None) -> Path | None:
         """Save every picture shown (or, with `group`, every picture in the picked group) as PNGs in folders
         named after their categories."""
@@ -1239,6 +1307,11 @@ class PictureMaker:
         if not arts:
             self._tell("info", T("picture_maker.nothing_to_save", "There is nothing to save."))
             return None
+        return self._save_arts_in(arts, folder, f"{pp.GAME_TITLE} pictures - {title}")
+
+    def _save_arts_in(self, arts, folder: str | None, name: str) -> Path | None:
+        """`arts` saved in a new folder `name` (" (2)" when taken, as the Virtual Villagers patcher's _new_folder) in
+        the folder picked, a folder for each category."""
         try:
             options = self.export_choice()
         except pi.PictureError as exc:
@@ -1250,12 +1323,13 @@ class PictureMaker:
                                                                          "in..."))
         if not folder:
             return None
-        stem = pi.safe_file_name(f"Virtual Families pictures - {title}")
-        target = Path(folder) / stem
-        n = 2
-        while target.exists():
-            target = Path(folder) / f"{stem} ({n})"
-            n += 1
+        try:
+            target = self._new_folder(Path(folder), name)
+        except OSError as exc:
+            self._tell("warning", T("picture_maker.folder_not_made", "The folder could not be made: {error}",
+                                    error=exc))
+            return None
+        self.cancel_saving = False
         saved, failed, blank = save_arts(self.catalogue_files, arts, target, options, self._saving_progress)
         text = T("picture_maker.saved_every", "{count} picture(s) saved in {folder}, in a folder for each category.",
                  count=saved, folder=target)
