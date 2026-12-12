@@ -260,6 +260,20 @@ def save_tree_settings(style: dict | None, window: dict | None, settings_path: P
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
+def load_save_roots(settings_path: Path | None = None) -> list[str]:
+    """The save roots the player picked for any copy (the Save Folder window, vf1_save_folder), so the save tools
+    find saves kept there too ("save_roots", as the Virtual Villagers patcher's settings)."""
+    roots = _load_settings_file(settings_path or local_settings_path()).get("save_roots")
+    return [r for r in roots if isinstance(r, str) and r.strip()] if isinstance(roots, list) else []
+
+
+def save_save_roots(roots: list[str], settings_path: Path | None = None) -> None:
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data["save_roots"] = list(roots)
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
 def save_saved_paths(
     *,
     vanilla_game_dir: str | None = None,
@@ -1266,6 +1280,8 @@ class VF1PatcherGUI:
                     pass
 
     def _load_saved_paths(self) -> None:
+        import vf1_save_folder
+        vf1_save_folder.remember_roots(load_save_roots())   # the save tools look in the picked save roots too
         saved = load_saved_paths()
         self.game_dir_var.set(saved.get("vanilla_game_dir") or guess_game_dir())
         if saved.get("modded_output_dir"):
@@ -3227,10 +3243,12 @@ class VF1PatcherGUI:
                       ("Check Saves & Logs...", self.check_saves_and_logs, "check_logs"),
                       ("Repair Saves & Logs...", self.repair_saves_and_logs, "repair_logs"),
                       (REVIVE_EARLIER_TITLE + "...", self.revive_backfill, "revive_backfill")))
+        # The Virtual Villagers patcher's Save Folder... (Custom Save Folder, the owner 2026-12-11), on a row of its own.
+        links_row(5, (("Save Folder...", self.save_folder, "save_folder"),))
         # The Virtual Villagers patcher's "Check logs automatically", under them (its src/vv_fun_patcher_gui.py).
         # The check box's words wrap in a narrow window, so its "?" always has its room.
         check_logs_row = ttk.Frame(box)
-        check_logs_row.grid(row=5, column=0, sticky="ew", pady=(4, 0))
+        check_logs_row.grid(row=6, column=0, sticky="ew", pady=(4, 0))
         wrap_to_width(ttk.Checkbutton(check_logs_row, text=CHECK_LOGS_LABEL, variable=self.check_logs_var,
                                       command=self._check_logs_changed), start=600, within=check_logs_row,
                       less=40).pack(side="left")
@@ -3245,6 +3263,28 @@ class VF1PatcherGUI:
         # The save folders found are read again whenever the tab is shown, as the Virtual Villagers patcher's
         # game line is always current (no Refresh link).
         self.sections.bind("<<NotebookTabChanged>>", lambda _event: self._refresh_saves_found(), add="+")
+        self._refresh_saves_found()
+
+    # ------------------------------------------------------------------ Save Folder
+
+    def save_folder(self):
+        """The Save Folder window (vf1_save_folder_window): where a patched copy saves. It opens on the modded copy
+        in the Modded output folder, when there is one."""
+        import vf1_save_folder_window
+        exe = None
+        output = clean_path_text(self.output_dir_var.get())
+        if output:
+            with contextlib.suppress(OSError, patcher.PatchError):
+                exe, _state = patcher.find_modded_executable(Path(output), patcher.manifest_output_exe_name(
+                    patcher.read_json(patcher.DEFAULT_MANIFEST)))
+        return vf1_save_folder_window.open_save_folder(self.root, exe, remember=self._remember_save_root)
+
+    def _remember_save_root(self, root: Path) -> None:
+        """A save root the player picked, kept in the local settings so the save tools look there too."""
+        import vf1_save_folder
+        roots = vf1_save_folder.remember_roots([*vf1_save_folder.remembered_roots(), root])
+        with contextlib.suppress(OSError, TypeError, ValueError):
+            save_save_roots([str(r) for r in roots])
         self._refresh_saves_found()
 
     # ------------------------------------------------------------------ Translations
@@ -3302,7 +3342,8 @@ class VF1PatcherGUI:
             text = (f"No modded save folders were found in {documents / 'LDW'}. A modded game makes its save "
                     "folder the first time it is played.")
         else:
-            text = "Save folders found: " + ", ".join(folder.name for folder in folders)
+            import vf1_save_folder
+            text = "Save folders found: " + ", ".join(vf1_save_folder.folder_label(f, folders) for f in folders)
         self.saves_found_var.set(text)
 
     def back_up_saves(self) -> None:

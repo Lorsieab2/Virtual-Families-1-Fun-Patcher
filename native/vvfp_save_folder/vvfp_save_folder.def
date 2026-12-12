@@ -1,0 +1,3 @@
+LIBRARY "VVFP Save Folder"
+EXPORTS
+    VvfpStartup=_VvfpStartup@8

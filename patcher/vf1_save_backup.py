@@ -158,7 +158,7 @@ def is_patcher_save_folder(name: str) -> bool:
 
 
 def find_save_folders(documents: Path | None, extra_names: tuple[str, ...] = ()) -> list[Path]:
-    """Every Documents\\LDW\\Virtual Families - Modded... folder, the patcher's own first.
+    """Every <Documents or a picked save root>\\LDW\\Virtual Families - Modded... folder, the patcher's own first.
 
     The stock game's own "Virtual Families" folder is not listed: the tool
     backs up the patched game's saves. Any other folder whose name starts with
@@ -167,19 +167,22 @@ def find_save_folders(documents: Path | None, extra_names: tuple[str, ...] = ())
     are further folder names to include when they exist (the stems of the
     executables found in the modded output folder).
     """
-    if documents is None:
-        return []
-    ldw = documents / "LDW"
-    if not ldw.is_dir():
-        return []
+    import vf1_save_folder
     prefix = PATCHER_SAVE_FOLDER.casefold()
     wanted = {name.casefold() for name in extra_names if name and name.casefold() != GAME_NAME.casefold()}
-    found = [
-        entry
-        for entry in ldw.iterdir()
-        if entry.is_dir()
-        and (entry.name.casefold().startswith(prefix) or entry.name.casefold() in wanted)
-    ]
+    found: list[Path] = []
+    # Documents' LDW, then the LDW of every save root the player picked for a copy (Custom Save Folder): the same
+    # scan in each; LDW\Save Folder Backups (the older copies a switch of folders kept) is never a save folder.
+    for ldw in vf1_save_folder.ldw_folders(documents):
+        if not ldw.is_dir():
+            continue
+        found.extend(
+            entry
+            for entry in ldw.iterdir()
+            if entry.is_dir()
+            and not vf1_save_folder.is_backup_folder(entry)
+            and (entry.name.casefold().startswith(prefix) or entry.name.casefold() in wanted)
+        )
 
     def order(path: Path) -> tuple[int, str]:
         key = path.name.casefold()
