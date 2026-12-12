@@ -52,7 +52,9 @@ struct MeWord { const wchar_t *token; const wchar_t *male; const wchar_t *female
 
 // More Events 2's mixers (the draft's Part B; vf1_more_events.MIXERS): their pools' lines.
 struct MxInfo { const wchar_t *title; int kind; };
-struct MxLine { const wchar_t *text; int ageLow, ageHigh; unsigned filters; int flags; };
+// A line's tags (vf1_more_events.MX_TAGS): on a place, a milestone or a piece of news, what it is; on any other line,
+// what it needs (MxSuits).
+struct MxLine { const wchar_t *text; int ageLow, ageHigh; unsigned filters; int flags; unsigned tags; };
 struct MxPlace {
     const wchar_t *name;
     int cost;                       // dollars (the owner's TRIP COST)
@@ -61,6 +63,7 @@ struct MxPlace {
     const MxLine *activities;
     MxLine funny;                   // its Who: the trip's person (the line names them)
     const wchar_t *souvenir;
+    unsigned tags;                  // what the place is (a day out, by the sea...): the trip's lines must suit it
 };
 #define MX_LEN(a) ((int)(sizeof(a) / sizeof((a)[0])))
 
@@ -420,7 +423,9 @@ static bool MePlay(int k, int person, void *scene) {
 // draft groups the lines: a trip's activities, funny line and souvenir are its own place's; a milestone or a piece of
 // news is one whose Who fits the person; a closing is BITTERSWEET 1 time in MX_BITTERSWEET_ONE_IN, else NICE. A line
 // that touches a ticked Content Filter is never drawn. Every line is translated as it is put in (Tr), and the names
-// ({name}, {family}, the pronouns) are filled as an event's (CeWithName).
+// ({name}, {family}, the pronouns) are filled as an event's (CeWithName). The combos make sense (the owner,
+// 2026-12-11): a title, opening, reaction, closing or signature is drawn only where it suits the place, the milestone
+// or the news (MxSuits; tools/mixer_sense_check.py checks every combination these picks can make).
 
 // A pool line the ticked Content Filters leave, whose Who fits the person (person -1: any age).
 static bool MxFits(const MxLine &l, int person) {
@@ -438,19 +443,29 @@ static bool MxAnyFits(const MxLine *pool, int n, int person) {
     return person >= 0 && gEveryEventOn && MxAnyFits(pool, n, -1);
 }
 
-// A line of the pool for the person, each that fits equally likely (-1: none).
-static int MxPick(const MxLine *pool, int n, int person) {
+// A line drawn with a place, a milestone or a piece of news that has the tags `has`: every tag it needs is one of them.
+static bool MxSuits(const MxLine &l, unsigned has) { return (l.tags & ~has) == 0; }
+
+static const unsigned MX_ANY = ~0u;   // no place, milestone or news to suit: any line
+
+// A line of the pool for the person that suits `has`, each equally likely (-1: none). Every Random Event Can Happen
+// skips the person's age, never the suiting.
+static int MxPick(const MxLine *pool, int n, int person, unsigned has) {
     int fit[32], k = 0;
-    for (int i = 0; i < n && k < 32; ++i) if (MxFits(pool[i], person)) fit[k++] = i;
-    if (!k && person >= 0 && gEveryEventOn) return MxPick(pool, n, -1);
+    for (int i = 0; i < n && k < 32; ++i) if (MxFits(pool[i], person) && MxSuits(pool[i], has)) fit[k++] = i;
+    if (!k && person >= 0 && gEveryEventOn) return MxPick(pool, n, -1, has);
     return k ? fit[CeRandom((unsigned)k)] : -1;
 }
 
-// A closing for the person: BITTERSWEET now and then, NICE most of the time (each pool always has a line for any age).
-static const MxLine &MxClosing(const MxLine *nice, int niceCount, const MxLine *bitter, int bitterCount, int person) {
-    bool sad = CeRandom(MX_BITTERSWEET_ONE_IN) == 0;
-    int k = sad ? MxPick(bitter, bitterCount, person) : MxPick(nice, niceCount, person);
-    return sad ? bitter[k < 0 ? 0 : k] : nice[k < 0 ? 0 : k];
+// A closing for the person that suits `has`: BITTERSWEET now and then, NICE most of the time. When no bittersweet one
+// suits (an adult's milestone; a cruise's souvenir), a NICE one comes instead: each NICE pool always has one for any
+// age and any place, milestone or news (tools/mixer_sense_check.py, R7).
+static const MxLine &MxClosing(const MxLine *nice, int niceCount, const MxLine *bitter, int bitterCount, int person,
+                               unsigned has) {
+    int k = CeRandom(MX_BITTERSWEET_ONE_IN) == 0 ? MxPick(bitter, bitterCount, person, has) : -1;
+    if (k >= 0) return bitter[k];
+    k = MxPick(nice, niceCount, person, has);
+    return nice[k < 0 ? 0 : k];
 }
 
 // A place the trip may offer: the family can pay its price (after Pick an Event's, when picked there), and the
@@ -680,9 +695,10 @@ static int MxTrip(int person, void *scene) {
     for (int a = 0; a < pl.activityCount && n < 8; ++a) if (MxFits(pl.activities[a], -1)) acts[n++] = a;
     int first = (int)CeRandom((unsigned)n);
     int second = (first + 1 + (int)CeRandom((unsigned)(n - 1))) % n;   // another one (MxPlaceOpen: n >= 2)
-    int title = MxPick(gMxTripTitles, MX_LEN(gMxTripTitles), -1);
-    int opening = MxPick(gMxTripOpenings, MX_LEN(gMxTripOpenings), person);
-    const MxLine &closing = MxClosing(gMxTripNice, MX_LEN(gMxTripNice), gMxTripBitter, MX_LEN(gMxTripBitter), person);
+    int title = MxPick(gMxTripTitles, MX_LEN(gMxTripTitles), -1, pl.tags);
+    int opening = MxPick(gMxTripOpenings, MX_LEN(gMxTripOpenings), person, pl.tags);
+    const MxLine &closing = MxClosing(gMxTripNice, MX_LEN(gMxTripNice), gMxTripBitter, MX_LEN(gMxTripBitter), person,
+                                      pl.tags);
     wchar_t *story = MxWithLines(MxTripStory(place, opening < 0 ? 0 : opening, acts[first], acts[second], closing),
                                  fx, 3, person);
     gMxTrip.price = fx[0];                          // paid as the family goes (MxTripAnswer), before the story shows
@@ -694,11 +710,12 @@ static int MxTrip(int person, void *scene) {
 
 // Milestone: a milestone that fits the person; happiness for the person and for everyone.
 static bool MxMilestone(int person, void *scene) {
-    int line = MxPick(gMxMsLines, MX_LEN(gMxMsLines), person);
+    int line = MxPick(gMxMsLines, MX_LEN(gMxMsLines), person, MX_ANY);
     if (line < 0) return false;
-    int opening = MxPick(gMxMsOpenings, MX_LEN(gMxMsOpenings), -1);
-    int reaction = MxPick(gMxMsReactions, MX_LEN(gMxMsReactions), -1);
-    const MxLine &closing = MxClosing(gMxMsNice, MX_LEN(gMxMsNice), gMxMsBitter, MX_LEN(gMxMsBitter), person);
+    unsigned has = gMxMsLines[line].tags;                   // the reaction and the closing suit the milestone
+    int opening = MxPick(gMxMsOpenings, MX_LEN(gMxMsOpenings), -1, has);
+    int reaction = MxPick(gMxMsReactions, MX_LEN(gMxMsReactions), -1, has);
+    const MxLine &closing = MxClosing(gMxMsNice, MX_LEN(gMxMsNice), gMxMsBitter, MX_LEN(gMxMsBitter), person, has);
     CeEffect fx[2] = { MxEffect(CE_HAPPINESS, MX_MILESTONE_PERSON, 0, CE_TARGET_PERSON),
                        MxEffect(CE_HAPPINESS, MX_MILESTONE_EVERYONE, 0, CE_TARGET_EVERYONE) };
     wchar_t *text = MxWithLines(MxMilestoneText(opening < 0 ? 0 : opening, line, reaction < 0 ? 0 : reaction, closing),
@@ -708,11 +725,13 @@ static bool MxMilestone(int person, void *scene) {
     return true;
 }
 
-// A signature of the news' own kind: the school's for school news, the office's for work news.
-static int MxPickSignature(int work) {
+// A signature of the news' own kind that suits it: the school's for school news, the office's for work news (a raise
+// only the manager's).
+static int MxPickSignature(int work, unsigned has) {
     int fit[8], k = 0;
     for (int i = 0; i < MX_LEN(gMxNewsSignatures) && k < 8; ++i)
-        if ((gMxNewsSignatures[i].flags & MX_FLAG_WORK) == work && MxFits(gMxNewsSignatures[i], -1)) fit[k++] = i;
+        if ((gMxNewsSignatures[i].flags & MX_FLAG_WORK) == work && MxFits(gMxNewsSignatures[i], -1)
+            && MxSuits(gMxNewsSignatures[i], has)) fit[k++] = i;
     return k ? fit[CeRandom((unsigned)k)] : 0;
 }
 
@@ -720,10 +739,10 @@ static int MxPickSignature(int work) {
 // for an adult. "got a raise" also promotes the person 1 time in MX_PROMOTE_ONE_IN (only someone with a career:
 // CeApply's CE_PROMOTE).
 static bool MxNews(int person, void *scene) {
-    int line = MxPick(gMxNewsLines, MX_LEN(gMxNewsLines), person);
+    int line = MxPick(gMxNewsLines, MX_LEN(gMxNewsLines), person, MX_ANY);
     if (line < 0) return false;
     const MxLine &news = gMxNewsLines[line];
-    int subject = MxPick(gMxNewsSubjects, MX_LEN(gMxNewsSubjects), -1);
+    int subject = MxPick(gMxNewsSubjects, MX_LEN(gMxNewsSubjects), -1, news.tags);
     CeEffect fx[3];
     int n = 0;
     if (news.flags & MX_FLAG_WORK) {
@@ -734,8 +753,8 @@ static bool MxNews(int person, void *scene) {
     } else {
         fx[n++] = MxEffect(CE_HAPPINESS, MX_SCHOOL_HAPPINESS, 0, CE_TARGET_PERSON);
     }
-    wchar_t *text = MxWithLines(MxNewsText(subject < 0 ? 0 : subject, line, MxPickSignature(news.flags & MX_FLAG_WORK)),
-                                fx, n, person);
+    wchar_t *text = MxWithLines(MxNewsText(subject < 0 ? 0 : subject, line,
+                                           MxPickSignature(news.flags & MX_FLAG_WORK, news.tags)), fx, n, person);
     if (!MxShow(scene, gMixers[MX_NEWS].title, text, person, gMixers[MX_NEWS].kind == ME_EMAIL)) return false;
     CeApplyAll(fx, n, person);
     return true;

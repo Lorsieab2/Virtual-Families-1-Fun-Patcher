@@ -107,7 +107,7 @@ def _english() -> set[str]:
 def test_every_mixer_line_is_in_the_patch_strings():
     english = _english()
     lines = me.mixer_lines()
-    assert len(lines) == 4 + 4 + 16 * 6 + 1 + 6 + 8 + 3 + 3 + 4 + 3 + 10 + 4 + 3   # every pool, every place
+    assert len(lines) == 4 + 5 + 16 * 6 + 1 + 6 + 8 + 3 + 3 + 4 + 3 + 10 + 4 + 3   # every pool, every place
     missing = [t for t in lines if me.with_placeholders(t) not in english]
     assert missing == []
     for glue in (me.TRIP_OFFER, me.TRIP_GO, me.TRIP_NOT_NOW, me.NEWS_EMAIL, me.NO_EFFECT):
@@ -183,9 +183,9 @@ def test_milestone_and_good_news_pick_a_line_that_fits_the_person():
     src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
     fits = _body(src, "static bool MxFits(")
     assert "l.filters & gContentFilters" in fits and "MeAge(person)" in fits
-    assert "MxPick(gMxMsLines, MX_LEN(gMxMsLines), person)" in _body(src, "static bool MxMilestone(")
+    assert "MxPick(gMxMsLines, MX_LEN(gMxMsLines), person, MX_ANY)" in _body(src, "static bool MxMilestone(")
     news = _body(src, "static bool MxNews(")
-    assert "MxPick(gMxNewsLines, MX_LEN(gMxNewsLines), person)" in news
+    assert "MxPick(gMxNewsLines, MX_LEN(gMxNewsLines), person, MX_ANY)" in news
     assert "(news.flags & MX_FLAG_RAISE) && CeRandom(MX_PROMOTE_ONE_IN) == 0" in news
     assert "MX_WORK_MONEY_LOW, MX_WORK_MONEY_HIGH" in news
     person = _body(src, "static int MxPickPerson(int m) {")
@@ -444,10 +444,10 @@ def test_an_age_limited_mixer_line_never_picks_a_baby():
     person = _body(src, "static int MxPickPerson(int m) {")
     assert "any = MxPlaceFor(p, i);" in person and person.index("MeAtHome(i)") < person.index("MxPlaceFor(p, i)")
     trip = _body(src, "static int MxTrip(")
-    assert "MxPickPlace(person)" in trip and "MxPick(gMxTripOpenings, MX_LEN(gMxTripOpenings), person)" in trip
-    assert "MX_LEN(gMxTripBitter), person)" in trip
+    assert "MxPickPlace(person)" in trip and "MxPick(gMxTripOpenings, MX_LEN(gMxTripOpenings), person, pl.tags)" in trip
+    assert "MX_LEN(gMxTripBitter), person,\n                                      pl.tags)" in trip
     assert "MxPlaceFor(p, person)" in _body(src, "static int MxPickPlace(")
-    assert "MxPick(bitter, bitterCount, person)" in _body(src, "static const MxLine &MxClosing(")
+    assert "MxPick(bitter, bitterCount, person, has)" in _body(src, "static const MxLine &MxClosing(")
 
 
 WATER = re.compile(r"(?i)\b(lake|sea|ocean|swim\w*|swam|snorkel\w*|boat|canoe|cruise|ship|wave pool|lazy river|"
