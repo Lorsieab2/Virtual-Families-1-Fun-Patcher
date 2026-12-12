@@ -794,7 +794,7 @@ def test_the_tools_tab_is_laid_out_as_the_virtual_villagers_patchers(app):
     # Add Earlier Deaths to Revive... and Unicode Font... moved down a row: their rows ran past the box's edge.
     assert links == ["Back Up Saves...", "Restore Saves...", "Copy Player Slot...", "Rename Family...", "Game Speed...",
                      "Family Tree Maker...", "Last Names...", "Game Mechanics...", "Picture Studio...", "Game Text...",
-                     "Translations...", "Skin Tones...", "Unicode Font...",
+                     "Translations...", "Skin Tones...", "Unicode Font...", "Custom Event Library...",
                      "Backups...", "Check Saves & Logs...", "Repair Saves & Logs...",
                      "Add Earlier Deaths to Revive...", "How to Use..."]
     assert "Refresh" not in text_of(tools)
