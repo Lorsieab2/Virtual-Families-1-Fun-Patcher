@@ -280,6 +280,21 @@ static void Message(HWND owner, const wchar_t *text) {
 static bool Confirm(HWND owner, const wchar_t *text) {
     return MessageBoxW(owner, Tr(text), TR(L"Virtual Families 1 Fun Patcher"), MB_YESNO | MB_ICONQUESTION) == IDYES;
 }
+// A box with its own title, and OK / Cancel with its own title (Cancel the default when `cancelDefault`): the boxes
+// whose words and titles Virtual Families 1 and 2 share (the area 1 spec, 2026-12-11). True for OK.
+static void MessageTitled(HWND owner, const wchar_t *text, const wchar_t *title) {
+    MessageBoxW(owner, Tr(text), Tr(title), MB_OK | MB_ICONINFORMATION);
+}
+static bool AskOkCancel(HWND owner, const wchar_t *text, const wchar_t *title, bool cancelDefault = false) {
+    return MessageBoxW(owner, Tr(text), Tr(title),
+                       MB_OKCANCEL | MB_ICONQUESTION | (cancelDefault ? MB_DEFBUTTON2 : 0)) == IDOK;
+}
+// "Not enough money": "This costs $N, and your family has $M." (VV's "Not enough tech points" box, in money).
+static void NotEnoughMoney(HWND owner, int price) {
+    wchar_t s[200];
+    swprintf(s, 200, TR(L"This costs $%d, and your family has $%.0f."), price, (double)CurrentMoney());
+    MessageTitled(owner, s, TR(L"Not enough money"));
+}
 // A risky change's question: Yes / No with No the default, as every other risky confirm (Change sex, health 0, Owned
 // Upgrades), so Enter never makes the change (live v1.13: Set Age to 18 defaulted to Yes).
 static bool ConfirmRisky(HWND owner, const wchar_t *text) {
@@ -1627,6 +1642,8 @@ typedef void (__cdecl *LogsValuesFn)(int who, const wchar_t *how, const int *old
 typedef void (__cdecl *LogsCheatFn)(int who, const wchar_t *what, const wchar_t *detail);
 typedef void (__cdecl *LogsTimeWarpFn)(int cost, int units);
 typedef void (__cdecl *LogsRecordFn)(const wchar_t *kind, int who, const wchar_t *lines);
+// A record for a given save slot's log (Choose Time Skip Amount's end record after a load: time_skip.inc).
+typedef void (__cdecl *LogsRecordSlotFn)(int slot, const wchar_t *kind, int who, const wchar_t *lines);
 typedef void (__cdecl *LogsLookFn)(int who, int oldHead, int oldBody, int newHead, int newBody, int oldSex, int newSex,
                                    const char *how);
 typedef void (__cdecl *LogsHowFn)(const wchar_t *how);
@@ -1634,6 +1651,7 @@ static LogsValuesFn LogsValues;
 static LogsCheatFn LogsCheat;
 static LogsTimeWarpFn LogsTimeWarp;
 static LogsRecordFn LogsRecord;
+static LogsRecordSlotFn LogsRecordSlot;
 static LogsLookFn LogsLook;
 static LogsHowFn LogsConceptionHow;
 
@@ -1761,6 +1779,7 @@ static void LoadLogsCompanion() {
     LogsCheat = (LogsCheatFn)GetProcAddress(logs, "VF1Logs_Cheat");
     LogsTimeWarp = (LogsTimeWarpFn)GetProcAddress(logs, "VF1Logs_TimeWarp");
     LogsRecord = (LogsRecordFn)GetProcAddress(logs, "VF1Logs_Record");
+    LogsRecordSlot = (LogsRecordSlotFn)GetProcAddress(logs, "VF1Logs_RecordSlot");
     LogsLook = (LogsLookFn)GetProcAddress(logs, "VF1Logs_AppearanceChanged");
     LogsConceptionHow = (LogsHowFn)GetProcAddress(logs, "VF1Logs_ConceptionHow");
 }

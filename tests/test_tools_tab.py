@@ -86,7 +86,7 @@ def snapshot(folder):
 
 
 def test_the_tools_tab_has_both_tools_each_with_a_question_mark(app):
-    assert [app.sections.tab(t, "text") for t in app.sections.tabs()] == ["Patches", "Picture", "Tools"]
+    assert [app.sections.tab(t, "text") for t in app.sections.tabs()] == ["Patches", "Upscaling", "Tools"]
     tools = app.root.nametowidget(app.sections.tabs()[2])
     shown = text_of(tools)
     for expected in ("Back Up Saves...", "Restore Saves...", "How to Use..."):
@@ -794,7 +794,7 @@ def test_the_tools_tab_is_laid_out_as_the_virtual_villagers_patchers(app):
     # Add Earlier Deaths to Revive... and Unicode Font... moved down a row: their rows ran past the box's edge.
     assert links == ["Back Up Saves...", "Restore Saves...", "Copy Player Slot...", "Rename Family...", "Game Speed...",
                      "Family Tree Maker...", "Last Names...", "Game Mechanics...", "Picture Studio...", "Game Text...",
-                     "Translations...", "Skin Tones...", "Unicode Font...",
+                     "Translations...", "Skin Tones...", "Unicode Font...", "Custom Event Library...",
                      "Backups...", "Check Saves & Logs...", "Repair Saves & Logs...",
                      "Add Earlier Deaths to Revive...", "How to Use..."]
     assert "Refresh" not in text_of(tools)

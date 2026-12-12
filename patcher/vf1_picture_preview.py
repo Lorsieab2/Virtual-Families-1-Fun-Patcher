@@ -1,4 +1,4 @@
-"""The Picture tab's preview scene (the picture kit's filter_preview.py hook, preview_scene; kit v6): Virtual Families
+"""The Upscaling tab's preview scene (the picture kit's filter_preview.py hook, preview_scene; kit v6): Virtual Families
 1's Details screen with one family member, at the game's own 800x600, drawn at run time from the player's game folder
 (read only; no game art ships with the patcher). The owner, 2026-12-09: "make the pic a screenshot of the details
 screen with a villager on it! for each individual games"; "for vf: use the details screen for vf1 and vf2 depending on
@@ -67,7 +67,7 @@ def details_screen(folder) -> tuple[pi.Image, tuple[int, int, int, int]]:
 
 
 def preview_scene(game_folder):
-    """(frame, focus) for the Picture tab's preview, or None when there is no folder. Raises when the folder's
+    """(frame, focus) for the Upscaling tab's preview, or None when there is no folder. Raises when the folder's
     pictures cannot be read (the pane then shows the kit's test picture)."""
     if not game_folder:
         return None

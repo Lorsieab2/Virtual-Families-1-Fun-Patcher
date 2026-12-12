@@ -121,13 +121,15 @@ NOT_SHOWN = {
 NOT_SHOWN_IN = {
     # the keys of a slot's settings file
     # the compiled file's first word and the placeholder the player types (custom_events.inc)
-    "custom_events.inc": {"VF1CE", "{name}"},
+    "custom_events.inc": {"VF1CE", "{name}", "%ls\\Written Custom Events.dat", "%ls.before delete %d.bak"},
     # More Events' placeholders (the words that replace them are marked) and its companions' exports
     # and the mixers' slots, filled with marked lines ({name}: the person's name, put in by CeWithName)
     "more_events.inc": {"{family}", "VF1Logs_RandomEvent", "VF1Logs_RandomEventEx", "VF1Logs_IsParentOf",
                         "VF1Last_LastOf", "{DESTINATION}", "{SOUVENIR}", " {name}"},
     # the picked e-mails' file: its folder and its first word (event_mail.inc)
     "event_mail.inc": {"Virtual Families 1 Patcher Data\\Event Mail", "VF1EMAIL"},
+    # the time skip's file: its folder and its first word (time_skip.inc)
+    "time_skip.inc": {"Virtual Families 1 Patcher Data\\Time Skip", "VF1TSKIP"},
     "more_events_data.inc": {"{he}", "{He}", "{his}", "{His}", "{him}", "{Him}", "{himself}"},
     "features.inc": {"BrokerageAccount", "FoodClub", "HealthPlan", "LuckyRock", "Maid", "Gardener", "PriceMultiplier",
                      "FoodClubLastDelivery", "SameSexMarriage", "RerollMarriageCandidates", "NextPregnancy",
