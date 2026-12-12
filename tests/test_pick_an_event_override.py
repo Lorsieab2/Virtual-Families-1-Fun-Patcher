@@ -221,6 +221,10 @@ extern "C" __declspec(dllexport) int __cdecl T_MailDecode(int kind) {
     int r = EvMailDecode(buf, n, 0x1234, 99, out, &count, &natural);
     return r == 1 && count == 1 ? out[0].kind : -10 + r;
 }
+extern "C" __declspec(dllexport) int __cdecl T_MailOpen(int kind, int index) {
+    gMail[0].kind = kind; gMail[0].index = index; gMail[0].cost = 2000; gMailCount = 1; gMailNatural = false;
+    return EvMailOpen(0, 0, (void *)0x5000);
+}
 extern "C" __declspec(dllexport) int __cdecl T_MeFind(int which) {
     for (int k = 0; k < ME_COUNT; ++k) {
         const MeInfo &e = gMoreEvents[k];
@@ -522,6 +526,14 @@ def test_an_override_pick_waiting_as_an_email_keeps_its_override_in_the_file(emu
     signed = lambda v: v - (1 << 32) if v & 0x80000000 else v                  # noqa: E731
     assert signed(emu.call(emu.dll_export("T_MailDecode"), (0x201,))) < 0     # anything else is a damaged file
     assert signed(emu.call(emu.dll_export("T_MailDecode"), (3,))) < 0
+    # opened on the computer: one picked with the override is forced, as it would have been at once
+    event = emu.call(emu.dll_export("T_Event"), (BIRDWATCHER,))
+    assert emu.call(emu.dll_export("T_MailOpen"), (1, BIRDWATCHER)) == 0 and emu.dialogs == []   # given back
+    assert struct.unpack("<f", emu.read(MONEY, 4))[0] == 12000.0
+    log = emu.wstr(emu.call(emu.dll_export("T_Log")))
+    assert "Purchase refunded|-1|" in log and "Reason: It could not happen when its e-mail was opened.\n" in log
+    assert "Override: on" not in log
+    assert emu.call(emu.dll_export("T_MailOpen"), (0x101, BIRDWATCHER)) == 1 and emu.dialogs == [event]
 
 
 def test_more_events_with_the_override_relax_as_every_random_event_can_happen(emu):
