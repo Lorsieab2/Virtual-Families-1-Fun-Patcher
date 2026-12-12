@@ -511,15 +511,17 @@ on a head whose hair is black, brown, gray or white.
 
 **The review:** the 5,019 proposed pixels in 1,543 cells were each looked at, 6x, as the game's art beside Ebony
 after and the marks. A cell with any doubtful pixel (a light or colored hair edge, a lip or mouth corner, a brow,
-a beard or stubble, glasses, an earring) was rejected whole: 873 cells (3,493 pixels). The list `FACE_SPOTS`
-(`tools/skin_face_spots_list.py`) keeps the other 670 cells, 1,526 pixels:
+a beard or stubble, glasses, an earring) was rejected whole: 873 cells (3,493 pixels). Two more kept cells were
+dropped after the regeneration, because the eye-white test reads a listed pixel there as part of an eye white (old
+man row 31, frame 7; old woman row 10, frame 4). The list `FACE_SPOTS` (`tools/skin_face_spots_list.py`) keeps 668
+cells, 1,522 pixels:
 
 | sheet | proposed cells / px | rejected cells / px | kept cells / px |
 |---|---|---|---|
 | male_heads00 | 323 / 845 | 202 / 551 | 121 / 294 |
-| male_heads10 | 411 / 1,776 | 311 / 1,560 | 100 / 216 |
+| male_heads10 | 411 / 1,776 | 311 / 1,560 (+1 / 1 after) | 99 / 215 |
 | female_heads00 | 191 / 400 | 80 / 189 | 111 / 211 |
-| female_heads10 | 229 / 512 | 109 / 296 | 120 / 216 |
+| female_heads10 | 229 / 512 | 109 / 296 (+1 / 3 after) | 119 / 213 |
 | bigheads00 | 185 / 573 | 68 / 241 | 117 / 332 |
 | bigheads10 | 204 / 913 | 103 / 656 | 101 / 257 |
 

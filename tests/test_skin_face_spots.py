@@ -23,10 +23,12 @@ import skin_masks_from_descriptions as D  # noqa: E402
 MASKS = ROOT / "patcher" / "payload" / "SkinMasks"
 HEADS = ("male_heads00", "male_heads10", "female_heads00", "female_heads10", "bigheads00", "bigheads10")
 # the reviewed list, per sheet: (cells, pixels)
-LISTED = {"male_heads00": (121, 294), "male_heads10": (100, 216), "female_heads00": (111, 211),
-          "female_heads10": (120, 216), "bigheads00": (117, 332), "bigheads10": (101, 257)}
+LISTED = {"male_heads00": (121, 294), "male_heads10": (99, 215), "female_heads00": (111, 211),
+          "female_heads10": (119, 213), "bigheads00": (117, 332), "bigheads10": (101, 257)}
 # cells the review kept whole: no warm light pixel with toned skin on all 8 sides is left untoned on them
-WHOLE = ()
+WHOLE = (("male_heads00", 11, 0), ("male_heads00", 12, 0), ("male_heads10", 27, 11), ("male_heads10", 1, 6),
+         ("female_heads00", 5, 0), ("female_heads00", 43, 9), ("female_heads10", 30, 9), ("female_heads10", 16, 10),
+         ("bigheads00", 23, 0), ("bigheads00", 16, 1), ("bigheads10", 23, 0), ("bigheads10", 1, 3))
 
 
 def _size(sheet):
