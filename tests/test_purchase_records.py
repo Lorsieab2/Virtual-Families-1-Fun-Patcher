@@ -603,7 +603,7 @@ def test_one_unknown_waiting_email_is_given_back_and_the_rest_kept(emu):
         "DeleteFileA": lambda e: (1, 4),
     })
     save_sum, save_size = 0x1122334455667788, 4321
-    good = [(1, EARTHQUAKE, 2000), (1, 38, 1500)]
+    good = [(1, ALLERGY, 2000), (1, 38, 1500)]
     data = _mail_file(save_sum, [good[0], (1, 999, 700), good[1]], save_size)
     buf = emu.alloc(len(data))
     emu.write(buf, data)
@@ -625,7 +625,7 @@ def test_one_unknown_waiting_email_is_given_back_and_the_rest_kept(emu):
 def test_a_mail_file_for_another_save_gives_back_unknown_entries_too(emu):
     """A file bound to another save gives back every entry, the unknown ones too (nothing paid is ever dropped)."""
     emu.imports.update({"MoveFileExA": lambda e: (1, 12)})
-    data = _mail_file(1, [(1, EARTHQUAKE, 2000), (2, 100000, 300)], 10)
+    data = _mail_file(1, [(1, ALLERGY, 2000), (2, 100000, 300)], 10)
     buf = emu.alloc(len(data))
     emu.write(buf, data)
     assert emu.call(emu.dll_export("T_Take"), (buf, len(data), 2, 0, 10)) == 0
