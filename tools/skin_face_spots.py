@@ -10,8 +10,9 @@ cream rims beside the eyes and the yellow or orange dots along the jaw and cheek
 builder's grow rule refuses a pixel more colorful than the head's base skin, as possible orange or blond hair, even on
 a head whose hair is black, brown, gray or white.
 
-tools/skin_face_spots_propose.py found them, hair first, then with a small learned classifier, and every proposed
-cell was looked at, zoomed, on Ebony before and after.  The list below is what that review kept: per game, (sheet,
+tools/skin_face_spots_propose.py found them, hair first, then with a small learned classifier
+(tools/skin_pixel_classifier.py), and every proposed cell was looked at, zoomed, on Ebony before and after; a cell
+with any doubtful proposal was left out whole.  The list below is what that review kept: per game, (sheet,
 row, column): "y:x0-x1,x2 ..." in the cell (row y, the columns x0 to x1 and x2).  skin_masks_from_descriptions.py
 tones them last of the head passes, and tools/vf1_skin_masks.py keeps them from the eye-white and old-head rules, as
 it does the forehead list.
@@ -20,7 +21,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from skin_face_spots_list import FACE_SPOTS  # noqa: F401  (the reviewed list; written by the propose tool)
+from skin_face_spots_list import FACE_SPOTS  # noqa: F401  (the reviewed list: what the by-eye review kept)
 
 
 def pixels(text: str):
