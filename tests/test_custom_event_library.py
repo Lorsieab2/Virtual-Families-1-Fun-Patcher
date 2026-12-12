@@ -153,14 +153,15 @@ def test_delete_sends_the_file_to_the_recycle_bin(tmp_path):
     recycle = Bin(folder)
     original = (folder / "My Events.txt").read_bytes()
     _ev, source = lib.read_event(folder, "My Events.txt", 0)
-    assert lib.delete_from_file(folder, source, recycle) is False      # the file had another event
+    gone, kept = lib.delete_from_file(folder, source, recycle)
+    assert gone is False and kept.read_bytes() == original             # the file had another event; a backup kept
     assert (recycle.bin / "My Events.txt").read_bytes() == original    # the Recycle Bin keeps it as it was
     rest = (folder / "My Events.txt").read_bytes().decode("utf-8")
     assert [e.title for e in ce.parse(rest)] == ["The Lost Kite"] and rest.startswith("# My events")
     assert "\r\n\r\n\r\n" not in rest
     _ev, source = lib.read_event(folder, "My Events.txt", 0)
     (recycle.bin / "My Events.txt").unlink()
-    assert lib.delete_from_file(folder, source, recycle) is True       # its last event: the file goes whole
+    assert lib.delete_from_file(folder, source, recycle)[0] is True    # its last event: the file goes whole
     assert not (folder / "My Events.txt").exists() and (recycle.bin / "My Events.txt").exists()
 
 
@@ -175,6 +176,80 @@ def test_a_failed_recycle_changes_nothing(tmp_path):
     with pytest.raises(OSError):
         lib.delete_from_file(folder, source, refused)
     assert (folder / "My Events.txt").read_bytes() == before
+    assert not list(folder.glob(".tmp-*"))                              # the other events' temporary file is gone
+
+
+def test_the_other_events_are_written_before_the_file_goes_to_the_recycle_bin(tmp_path, monkeypatch):
+    folder = library_with(tmp_path)
+    before = (folder / "My Events.txt").read_bytes()
+    _ev, source = lib.read_event(folder, "My Events.txt", 0)
+    recycle = Bin(folder)
+    real_fdopen = lib.os.fdopen
+
+    class FullDisk:
+        def __init__(self, handle):
+            self.handle = handle
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self.handle.close()
+            return False
+
+        def write(self, _data):
+            raise OSError("There is not enough space on the disk.")
+
+    writes = []
+
+    def full_disk(fd, mode="r", *args, **kwargs):              # the backup is written; then the disk is full
+        writes.append(fd)
+        handle = real_fdopen(fd, mode, *args, **kwargs)
+        return handle if len(writes) == 1 else FullDisk(handle)
+
+    monkeypatch.setattr(lib.os, "fdopen", full_disk)
+    with pytest.raises(OSError):
+        lib.delete_from_file(folder, source, recycle)
+    assert len(writes) == 2                                            # it got as far as the other events' write
+    assert (folder / "My Events.txt").read_bytes() == before            # left in place, as the player is told
+    assert not (recycle.bin / "My Events.txt").exists()                 # and never sent to the Recycle Bin
+    assert not list(folder.glob(".tmp-*"))
+
+
+def test_a_failed_move_after_the_recycle_bin_says_what_happened(tmp_path, monkeypatch):
+    folder = library_with(tmp_path)
+    _ev, source = lib.read_event(folder, "My Events.txt", 0)
+    bin_ = Bin(folder)
+
+    def refused(_src, _dst):
+        raise OSError("Access is denied.")
+
+    def recycle(paths):                                                 # the file goes to the bin, then moves fail
+        bin_(paths)
+        monkeypatch.setattr(lib.os, "replace", refused)
+
+    with pytest.raises(lib.PartlyDeleted) as caught:
+        lib.delete_from_file(folder, source, recycle)
+    monkeypatch.undo()
+    assert (bin_.bin / "My Events.txt").exists() and not (folder / "My Events.txt").exists()
+    assert "went to the Recycle Bin" in str(caught.value)              # never "left in place"
+    temps = list(folder.glob(".tmp-*.tmp"))
+    assert len(temps) == 1 and temps[0].name in str(caught.value)      # the other events are kept, and named
+    assert [e.title for e in ce.parse(temps[0].read_bytes().decode("utf-8"))] == ["The Lost Kite"]
+
+
+def test_a_leftover_temporary_file_is_never_read_as_events(tmp_path, monkeypatch):
+    folder = library_with(tmp_path)
+
+    def crash(_src, _dst):
+        raise OSError("the power went out")
+
+    monkeypatch.setattr(lib.os, "replace", crash)
+    with pytest.raises(OSError):
+        lib.write_atomic(folder / "New.txt", b"Event: Half Written\r\n")
+    monkeypatch.undo()
+    (folder / ".tmp-left.tmp").write_bytes(b"Event: Half Written\r\n")  # one a crash left behind
+    assert "Half Written" not in [e.title for e in lib.library_events(folder)]
 
 
 def test_the_library_lists_every_event_of_every_file(tmp_path):
@@ -279,6 +354,10 @@ def test_file_names_from_titles():
     assert lib.file_stem("The Bake Sale!") == "The Bake Sale"
     assert lib.file_stem("???") == "Custom Event"
     assert len(lib.file_stem("x" * 100)) == 64
+    assert lib.file_stem("José's Café Night") == "José s Café Night"     # accented letters are kept
+    assert lib.file_stem('A<b>:c"d/e\\f|g?h*i') == "A b c d e f g h i"     # nothing Windows refuses
+    assert lib.file_stem("The End...") == "The End"                     # no trailing dot
+    assert lib.file_stem("con") == "con Event" and lib.file_stem("COM1") == "COM1 Event"
 
 
 # ------------------------------------------------------------------ the window
@@ -486,20 +565,22 @@ def test_save_keeps_a_backup_and_every_change_is_logged(window, dialogs, monkeyp
     library.enabled_var.set(True)
     library._enabled_changed()
     library.save()
-    backup = library.folder / lib.BACKUP_FOLDER / "My Events.txt.bak"
+    [backup] = (library.folder / lib.BACKUP_FOLDER).glob("My Events.txt *.bak")
     assert backup.read_bytes() == original and path.read_bytes() != original
     monkeypatch.setattr(lib, "ASK_STRING", lambda *_a, **_k: "Another")
     library.duplicate()
     library.save()
-    assert not (library.folder / lib.BACKUP_FOLDER / "Another.txt.bak").exists()   # a new file: nothing to keep
+    assert not list((library.folder / lib.BACKUP_FOLDER).glob("Another.txt*"))   # a new file: nothing to keep
     library.delete()
+    [deleted] = (library.folder / lib.BACKUP_FOLDER).glob("Another.txt *.bak")
     log = lib.log_path(library.folder).read_bytes().decode("utf-8").splitlines()
     assert [line[21:] for line in log] == [
-        "Saved in My Events.txt: \"The Lost Kite\" (the file as it was: Library Backups\\My Events.txt.bak); "
+        f"Saved in My Events.txt: \"The Lost Kite\" (the file as it was: Library Backups\\{backup.name}); "
         "0 problem(s)",
         "Saved in Another.txt: \"The Lost Kite copy\"; 0 problem(s)",
-        "Deleted \"The Lost Kite copy\": Another.txt went to the Recycle Bin (the file as it was: Library "
-        "Backups\\Another.txt.bak)"]
+        f"Deleted \"The Lost Kite copy\": Another.txt went to the Recycle Bin (the file as it was: Library "
+        f"Backups\\{deleted.name})"]
+    assert lib.re.fullmatch(r"My Events\.txt \d{4}-\d\d-\d\d \d\d-\d\d-\d\d\.bak", backup.name)
     assert all(lib.re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d  ", line) for line in log)
     # The patcher reads only the folder's own .txt files: the backups and the log are never events.
     assert [e.title for e in ce.load_folder(library.folder)] == ["The Bake Sale", "The Lost Kite"]
@@ -512,12 +593,50 @@ def test_a_backup_is_the_file_as_it_was_before_each_write(tmp_path):
     ev, source = lib.read_event(folder, path.name, 0)
     ev.title = "One"
     source = lib.save_in_file(folder, ev, source)
-    assert source.backup == lib.backup_path(path) and source.backup.read_bytes() == first
+    assert source.backup.read_bytes() == first
     second = path.read_bytes()
     ev.title = "Two"
-    lib.save_in_file(folder, ev, source)
-    assert lib.backup_path(path).read_bytes() == second              # the older copy replaced
+    newer = lib.save_in_file(folder, ev, source).backup
+    assert newer != source.backup and newer.read_bytes() == second     # a backup of its own,
+    assert source.backup.read_bytes() == first                         # and the older one is kept
     assert not list((folder / lib.BACKUP_FOLDER).glob(".tmp-*"))
+
+
+def test_a_backup_never_writes_over_another(tmp_path):
+    folder = library_with(tmp_path)
+    path = folder / "My Events.txt"
+    when = lib.datetime.datetime(2026, 12, 12, 9, 30, 0)
+    first = lib.backup_path(path, when)
+    first.parent.mkdir(parents=True)
+    first.write_bytes(b"older")
+    second = lib.backup_path(path, when)                               # the same second: a numbered name
+    assert first.name == "My Events.txt 2026-12-12 09-30-00.bak"
+    assert second.name == "My Events.txt 2026-12-12 09-30-00 (2).bak" and first.read_bytes() == b"older"
+
+
+UNREAD = ("Event: Typo test\r\nEnabled: yes\r\nText: Hello there.\r\nChoice: Go\r\n    Mony: 50\r\n"
+          "    Money: 10\r\nChoice: Stay\r\n    Outcome: 0\r\n    Happiness: +5 person\r\n")
+
+
+def test_lines_the_editor_cannot_read_are_never_lost(tmp_path):
+    folder = tmp_path / "Custom Events"
+    folder.mkdir()
+    path = folder / "t.txt"
+    path.write_bytes(UNREAD.encode("utf-8"))
+    ev, source = lib.read_event(folder, "t.txt", 0)
+    assert ev.problems                                                 # what the patcher found stays on the event,
+    checked = [p.words for p in lib.check_event(ev)]
+    assert any("Mony" in w and "Save" in w for w in checked)           # and the Check tab names it
+    ev.title = "Typo test 2"
+    with pytest.raises(lib.UnreadLines):                               # Save would drop "Mony: 50": refused
+        lib.save_in_file(folder, ev, source)
+    assert path.read_bytes() == UNREAD.encode("utf-8")
+    assert not (folder / lib.BACKUP_FOLDER).exists()
+    kept = lib.add_to_file(folder, ev, "New.txt")                      # Save As keeps the changes as a new event
+    assert kept.index == 0 and path.read_bytes() == UNREAD.encode("utf-8")
+    ev2, source2 = lib.read_event(folder, "t.txt", 0)                  # unchanged, it saves byte for byte
+    lib.save_in_file(folder, ev2, source2)
+    assert path.read_bytes() == UNREAD.encode("utf-8")
 
 
 def test_the_window_fits_any_screen_and_its_buttons_never_run_off():
@@ -620,7 +739,7 @@ def test_a_button_in_custom_events_settings_and_a_tools_link_each_with_its_guide
 # src/vf2_custom_event_library.py there are the same file but for the game's number (vf1_/vf2_, "Virtual Families
 # 1"/"2"). Both repositories pin the same hash of the module with the number taken out; a change to the library is
 # made in both and the pin changed in both (tests/test_custom_event_library.py there has this same test).
-TWIN_SHA256 = "aa72eb994b482be3e476a9307a0b39faeb8fcf2aafd469ef7168f507f8eb710f"
+TWIN_SHA256 = "848af1b911ecec0f2c1375d03f9ef2982f504cfc9eb66b6baa2091ff4db25f5e"
 
 
 def twin_text(text: str) -> str:

@@ -26,7 +26,7 @@ Every check is the patcher's own: the event is written in the file format and re
 exactly as Enable/Disable Patches reads it, so the Check tab can never pass an event the patcher would refuse.
 
 Nothing is written until Save (or Save As..., Delete...).  Before a file is written over, its old bytes are copied to
-"Library Backups\\<file>.bak" in the Custom Events folder (the older copy of that file is replaced), and every change
+"Library Backups\\<file> <date and time>.bak" in the Custom Events folder (older backups are kept), and every change
 the window makes is logged, one dated line each, in "Logs\\Custom Event Library.txt" there: the patcher reads only the
 folder's own .txt files, never its subfolders.  Closing, or starting another event, with changes not saved asks
 Yes/No/Cancel (save them, leave them, stay).
@@ -493,7 +493,11 @@ def check_event(ev: ce.CustomEvent) -> list[Problem]:
     """Every problem the patcher would find: the event is written in the file format and read back with
     vf1_custom_events.parse, as Enable/Disable Patches reads it."""
     written = write_event(ev)
-    problems = [Problem(part, why) for part, why in written.issues]
+    problems = [Problem(None, f"in its file, {why.rstrip('.')}. The editor cannot show that line, so Save will not "
+                              "write the event over it: fix it in the file with a text editor, or use Save As... to "
+                              "keep your changes as a new event")
+                for why in ev.problems]
+    problems += [Problem(part, why) for part, why in written.issues]
     parsed = ce.parse(written.text)
     if len(parsed) != 1:
         problems.append(Problem(None, "the event cannot be read back as one event"))
@@ -540,9 +544,10 @@ def chances_text(ev: ce.CustomEvent) -> str:
 
 
 def write_atomic(path: Path, payload: bytes) -> None:
-    """`payload` into `path` through a temporary file in the same folder, moved over the old file."""
+    """`payload` into `path` through a temporary file in the same folder, moved over the old file.  The temporary file
+    ends in .tmp, never .txt, so a leftover one (a crash between the write and the move) is never read as events."""
     path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temp = tempfile.mkstemp(prefix=".tmp-", suffix=path.suffix, dir=str(path.parent))
+    fd, temp = tempfile.mkstemp(prefix=".tmp-", suffix=".tmp", dir=str(path.parent))
     try:
         with os.fdopen(fd, "wb") as handle:
             handle.write(payload)
@@ -562,14 +567,22 @@ LOG_FOLDER = "Logs"
 LOG_NAME = "Custom Event Library.txt"
 
 
-def backup_path(path: Path) -> Path:
-    """Where the copy of a library file is kept before it is written over: "Library Backups\\<file>.bak"."""
-    return path.parent / BACKUP_FOLDER / (path.name + ".bak")
+def backup_path(path: Path, when: datetime.datetime | None = None) -> Path:
+    """Where a copy of a library file is kept before it is written over: "Library Backups\\<file> <date and
+    time>.bak", with " (2)", " (3)" and so on when that name is taken, so a backup is never written over."""
+    stamp = (when or datetime.datetime.now()).strftime("%Y-%m-%d %H-%M-%S")
+    folder = path.parent / BACKUP_FOLDER
+    target = folder / f"{path.name} {stamp}.bak"
+    n = 2
+    while target.exists():
+        target = folder / f"{path.name} {stamp} ({n}).bak"
+        n += 1
+    return target
 
 
 def keep_backup(path: Path) -> Path | None:
-    """A copy of `path` as it is now (the older copy replaced), before it is written over; None when there is no
-    file yet."""
+    """A copy of `path` as it is now, in a backup of its own (older backups are kept), before it is written over;
+    None when there is no file yet."""
     if not path.is_file():
         return None
     target = backup_path(path)
@@ -604,6 +617,10 @@ def log_change(folder: Path, words: str, when: datetime.datetime | None = None) 
 
 class ChangedOutside(ValueError):
     """The event's file was changed outside the library after the event was opened."""
+
+
+class UnreadLines(ValueError):
+    """The event's file holds lines the editor cannot read: writing the event again would lose them."""
 
 
 @dataclass
@@ -700,14 +717,24 @@ class Source:
 
 
 def read_event(folder: Path, file: str, index: int) -> tuple[ce.CustomEvent, Source]:
-    """One event of a library file, ready to edit, and where it came from."""
+    """One event of a library file, ready to edit, and where it came from.  The problems the patcher found in the
+    file's lines stay on the event (ev.problems): those lines are not in the editor, so the Check tab names them and
+    Save refuses to write the event over them (UnreadLines)."""
     text = read_file(Path(folder) / file).text
     events = ce.parse(text, file)
     spans = event_spans(text)
     if not 0 <= index < len(events):
         raise ChangedOutside(f"{file} no longer holds that event")
     ev = complete(copy.deepcopy(events[index]))
-    ev.problems = []
+    all_lines = text.splitlines()
+
+    def quoted(problem: str) -> str:                  # 'line 5: ...' -> 'line 5 ("Mony: 50"): ...'
+        m = re.match(r"line (\d+): ", problem)
+        if m and 0 < int(m.group(1)) <= len(all_lines):
+            return f"line {m.group(1)} (\"{all_lines[int(m.group(1)) - 1].strip()}\"): {problem[m.end():]}"
+        return problem
+
+    ev.problems = [quoted(p) for p in events[index].problems]
     start, end = spans[index]
     return ev, Source(file, index, "".join(text.splitlines(keepends=True)[start:end]), shape(ev))
 
@@ -730,6 +757,9 @@ def save_in_file(folder: Path, ev: ce.CustomEvent, source: Source) -> Source:
     start, end = spans[source.index]
     if "".join(lines[start:end]) != source.lines:
         raise ChangedOutside(f"{source.file} was changed outside the library after this event was opened")
+    if ev.problems and shape(ev) != source.shape:
+        raise UnreadLines(f"{source.file} holds {len(ev.problems)} line(s) of this event that the editor cannot "
+                          "read (they are on the Check tab), and saving would lose them")
     block = event_block(ev, source, f.newline)
     text = "".join(lines[:start]) + block + "".join(lines[end:])
     kept = write_with_backup(f.path, f.payload(text))
@@ -761,9 +791,19 @@ def _recycle(paths: list[Path]) -> None:
     vf1_translations.recycle(paths)
 
 
-def delete_from_file(folder: Path, source: Source, recycle=None) -> bool:
+class PartlyDeleted(OSError):
+    """The file went to the Recycle Bin, but its other events could not be put back in its place."""
+
+
+def delete_from_file(folder: Path, source: Source, recycle=None) -> tuple[bool, Path | None]:
     """The event out of its file: the file goes to the Recycle Bin, and when it held other events too they are
-    written back without this one.  True when the file is gone (it held only this event)."""
+    written back without this one.  (True when the file is gone, as it held only this event; the backup of the file
+    as it was.)
+
+    The other events are written to a temporary .tmp file first, then the file goes to the Recycle Bin, then the
+    temporary file is moved into its place.  A failed write or a refused Recycle Bin leaves the file as it was (an
+    OSError); a failed move after the file went to the Recycle Bin raises PartlyDeleted, saying where the other
+    events are, so the player is never told the file was left in place when it was not."""
     recycle = recycle or RECYCLE
     f = read_file(Path(folder) / source.file)
     spans = event_spans(f.text)
@@ -771,22 +811,46 @@ def delete_from_file(folder: Path, source: Source, recycle=None) -> bool:
     if source.index >= len(spans) or "".join(lines[spans[source.index][0]:spans[source.index][1]]) != source.lines:
         raise ChangedOutside(f"{source.file} was changed outside the library after this event was opened")
     start, end = spans[source.index]
-    keep_backup(f.path)
+    kept = keep_backup(f.path)
     if len(spans) == 1:
         recycle([f.path])
-        return True
+        return True, kept
     rest = lines[:start] + lines[end:]
     while start < len(rest) and start > 0 and not rest[start].strip() and not rest[start - 1].strip():
         del rest[start]                       # no second empty line where the event was
-    recycle([f.path])
-    write_atomic(f.path, f.payload("".join(rest)))
-    return False
+    fd, temp = tempfile.mkstemp(prefix=".tmp-", suffix=".tmp", dir=str(f.path.parent))
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(f.payload("".join(rest)))
+            handle.flush()
+            os.fsync(handle.fileno())
+        recycle([f.path])
+    except BaseException:
+        try:
+            os.unlink(temp)
+        except OSError:
+            pass
+        raise
+    try:
+        os.replace(temp, f.path)
+    except OSError as exc:
+        raise PartlyDeleted(f"{source.file} went to the Recycle Bin, but its other events could not be put back "
+                            f"in its place ({exc}). They are in {Path(temp).name} in the Custom Events folder, and "
+                            f"the whole file as it was is in the Recycle Bin and in {BACKUP_FOLDER}") from exc
+    return False, kept
 
 
 def file_stem(name: str) -> str:
-    """A file name from a title: letters, digits, spaces, - and _ (at most 64), or "Custom Event"."""
-    stem = re.sub(r"\s+", " ", re.sub(r"[^A-Za-z0-9 _-]+", " ", name)).strip()[:64].strip()
+    """A file name from a title: letters (accented ones too), digits, spaces, - and _ (at most 64), or "Custom
+    Event".  Nothing Windows refuses in a file name is kept, and a name Windows keeps for a device gets " Event"."""
+    stem = re.sub(r"\s+", " ", re.sub(r"[^\w -]+", " ", name)).strip(" .")[:64].strip(" .")
+    if stem.split(".")[0].upper() in WINDOWS_DEVICE_NAMES:
+        stem += " Event"
     return stem or "Custom Event"
+
+
+WINDOWS_DEVICE_NAMES = frozenset({"CON", "PRN", "AUX", "NUL"} | {f"COM{n}" for n in range(1, 10)}
+                                 | {f"LPT{n}" for n in range(1, 10)})
 
 
 def example_path(folder: Path | None) -> Path:
@@ -2084,6 +2148,12 @@ class Library:
                               "open the event again.", parent=self.window)
             self.log(f"Not saved: {exc}")
             return None
+        except UnreadLines as exc:
+            SHOW_ERROR(TITLE, f"The event was not saved: {exc}. Fix those lines in the file with a text editor, or "
+                              "use Save As... to keep your changes as a new event; the file stays as it is.",
+                       parent=self.window)
+            self.log(f"Not saved: {exc}")
+            return None
         except (OSError, UnicodeDecodeError) as exc:
             SHOW_ERROR(TITLE, f"The event could not be saved: {exc}", parent=self.window)
             self.log(f"Not saved in {self.source.file}: {exc}")
@@ -2108,6 +2178,7 @@ class Library:
             SHOW_ERROR(TITLE, f"The event could not be saved: {exc}", parent=self.window)
             self.log(f"Not saved in {file}: {exc}")
             return None
+        self.ev.problems = []                 # a new event: written whole from the editor, no unread lines
         self._saved(f"Saved in {file}")
         return self.source
 
@@ -2116,6 +2187,7 @@ class Library:
         title = copied.title.strip()
         copied.title = (title[:ce.MAX_TITLE - 5] + " copy") if title else "A copy"
         copied.example = False
+        copied.problems = []                  # a new event: its file's unread lines stay with the original
         self.load_event(copied, None, dirty=True)
         self.status.configure(text="A copy, not saved yet: Save gives it a file of its own.", foreground="")
 
@@ -2139,10 +2211,17 @@ class Library:
             return
         file = self.source.file
         try:
-            gone = delete_from_file(self.folder, self.source)
+            gone, kept = delete_from_file(self.folder, self.source)
         except ChangedOutside as exc:
             SHOW_ERROR(TITLE, f"Nothing was deleted: {exc}. Open the event again.", parent=self.window)
             self.log(f"Not deleted: \"{title}\": {exc}")
+            return
+        except PartlyDeleted as exc:
+            SHOW_ERROR(TITLE, f"\"{title}\" was only partly deleted: {exc}.", parent=self.window)
+            self.log(f"Partly deleted: \"{title}\": {exc}")
+            self.source = None
+            self.dirty = True
+            self.list_library()
             return
         except OSError as exc:
             SHOW_ERROR(TITLE, f"\"{title}\" was left in place: {exc}", parent=self.window)
@@ -2150,7 +2229,7 @@ class Library:
             return
         self.log(f"Deleted \"{title}\": {file} went to the Recycle Bin"
                  + ("" if gone else ", and its other events were written back without it")
-                 + f" (the file as it was: {BACKUP_FOLDER}\\{backup_path(self.folder / file).name})")
+                 + (f" (the file as it was: {BACKUP_FOLDER}\\{kept.name})" if kept is not None else ""))
         self.source = None
         self.dirty = True
         self.list_library()
