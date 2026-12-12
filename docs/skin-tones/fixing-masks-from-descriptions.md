@@ -459,6 +459,26 @@ eye's rim or lid, and a light band under a headband. The audits count the listed
 exceptions where their eye-white or odd-hue tests would flag them (`skin_vf_marks.approved_skin`).
 Tests: `tests/test_skin_forehead_light.py`.
 
+**BOTH EYES ALIKE** (the owner, 2026-12-10: "fix this guy's eyes. the right one should be like the left. same for
+all heads", then "i mean the right eye is not a neat circle like the left one. and the smeared eye too."). On the
+darkest tone one eye of many heads showed a chipped white (stock gray-white pixels of its own white toned into the
+skin) where the other eye has white, or the two whites ran together across the bridge of the nose.
+`tools/skin_eyes_reviewed_2026_12_10.json` is the explicit, reviewed list: per head cell, the pixels (row:column in
+the cell) put back as eye white ("untone") and the light bridge pixels toned as skin ("tone").
+`tools/vf1_skin_masks.py` applies it last, after the patcher's rules, so a regeneration keeps it. The proposals came
+from a mirror rule on frontal faces (the two irises paired at one height, the two whites about the same size):
+an untone is a stock near-white pixel (L 0.80 or more, chroma under 0.05) of the eye's own white, on the iris's rows,
+touching its untoned white, whose mirror in the other eye is untoned white, and never one that would join the two
+whites; a tone is a light pixel on a row where untoned light runs unbroken from one iris to the other, further from
+each iris than either eye's outer white. Never the iris, pupil, brow, lashes or lid line. Every proposed cell was
+looked at, 12x to 24x nearest-neighbor, on Ebony before and after: 72 cells are listed (male heads 7 young and 3 old,
+female heads 14 and 10, big heads 24 and 14; 23 pixels toned, 150 untoned). 49 cells were rejected by eye: 3/4 views
+and turned heads (the eyes are not mirror images), cells where an untone ran the whites together or put white on a
+lid line, and blotchy eyes where the after looked worse. 33 more of the 154 proposed cells were left with nothing
+(71 untones would have joined the two whites, and one cell held only smears). Every "smear" pixel proposed beside an eye (35) was in hair,
+a brow or on the face's edge, so none is listed. The audits count the toned pixels as owner-approved exceptions
+(`skin_vf_marks.approved_skin`). Tests: `tests/test_skin_eyes_alike.py`.
+
 ## Steps and commands, in order
 
 Run from the repository's root. `<WB>` is the workbench's `VF1` folder, `<IMAGES>` the vanilla game's `Images`

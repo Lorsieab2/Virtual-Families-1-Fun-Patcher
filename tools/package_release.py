@@ -137,7 +137,7 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
     for path in sorted((ROOT / "patcher").glob("*.py")):
         files[path.name] = path.read_bytes()
     # The Fish and Plant Tycoon patcher's picture kit (src/picture_kit, byte for byte, with its SHA256SUMS): beside
-    # the modules, where vf1_picture_kit imports it from (the Picture tab's styles and the picture error). The kit's
+    # the modules, where vf1_picture_kit imports it from (the Upscaling tab's styles and the picture error). The kit's
     # upscaling parts are on hold (the owner, 2026-12-09) and nothing offers them; waifu2x is never shipped.
     for path in sorted((ROOT / "src" / "picture_kit").iterdir()):
         if path.is_file():
