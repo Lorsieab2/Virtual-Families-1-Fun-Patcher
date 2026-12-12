@@ -3190,8 +3190,9 @@ def run(game: str, workbench: Path, images: Path, out: Path) -> dict:
         listed = FS.listed(game, sheet, r, c, new_skin[sheet][sl].shape)
         if not listed.any():
             continue
-        put = listed & (sheets[sheet][0][sl][..., 3] >= 128) & ~new_skin[sheet][sl]
-        n_spots_off += int((listed & (sheets[sheet][0][sl][..., 3] < 128)).sum())
+        # a soft pixel of the art (its edge, alpha under 128) is listed too: the outline dots sit on the sprite's edge
+        put = listed & (sheets[sheet][0][sl][..., 3] > 0) & ~new_skin[sheet][sl]
+        n_spots_off += int((listed & (sheets[sheet][0][sl][..., 3] == 0)).sum())
         new_skin[sheet][sl] |= put
         soft_on[sheet][sl] &= ~put
         filled[sheet][sl] |= put
