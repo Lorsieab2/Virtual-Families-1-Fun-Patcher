@@ -143,8 +143,9 @@
         "In the store, click Upgrades, then Time Controls: pause and resume the game, or choose Slow, Normal or Fast (the game's own speeds), 5x or 10x.",
         "Time Warp moves everyone at home three years on: birthdays, leaving home and old age still happen as usual.",
         "Time Warp costs the store's Time Warp price ($2,000, times the Prices slider); a family that cannot afford it is told so. Free with Free and Guaranteed Cheats.",
-        "Choose Time Skip Amount: type 1 to 72 years. The family moves on that many years, one Time Warp at a time, for the Time Warp's price once.",
-        "It cannot start while the game is paused. Keep the game running until a message says the years have passed; it waits while paused or a game message is up. Loading a save stops it.",
+        "Choose Time Skip Amount (on Time Controls, and on the Story / Cheat Upgrades page beside Pick an Event and Custom Events): type 1 to 72 years. The family moves on that many years, one Time Warp at a time, for the Time Warp's price once.",
+        "It cannot start while the game is paused. Keep the game running until a message says the years have passed; it waits while paused or a game message is up. A Time Warp is refused while it runs.",
+        "It survives a quit: save the game and the rest of the years go on when you load that same save, with no new charge. Loading another family, or another version of that save, ends it, and the Family History log says so.",
         "The speed you pick is never saved: a family always comes back at normal speed.",
         "On by default, and not a cheat, as in the Virtual Families 2 patcher. Not yet tested in a running game."
       ]

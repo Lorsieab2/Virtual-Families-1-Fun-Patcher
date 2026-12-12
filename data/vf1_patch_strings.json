@@ -121,14 +121,14 @@
     "native/vf1fun/pages.inc:119",
     "native/vf1fun/pages.inc:201",
     "native/vf1fun/pages.inc:339",
-    "native/vf1fun/pages.inc:429",
+    "native/vf1fun/pages.inc:431",
     "native/vf1fun/patcher_achievements.inc:133",
-    "native/vf1fun/services.inc:265",
-    "native/vf1fun/story_page.inc:325",
-    "native/vf1fun/vf1fun.cpp:584",
-    "native/vf1fun/vf1fun.cpp:930",
-    "native/vf1fun/vf1fun.cpp:1036",
-    "native/vf1fun/vf1fun.cpp:1180"
+    "native/vf1fun/services.inc:271",
+    "native/vf1fun/story_page.inc:339",
+    "native/vf1fun/vf1fun.cpp:599",
+    "native/vf1fun/vf1fun.cpp:945",
+    "native/vf1fun/vf1fun.cpp:1051",
+    "native/vf1fun/vf1fun.cpp:1195"
    ]
   },
   {
@@ -1404,7 +1404,7 @@
    "format": false,
    "where": [
     "native/vf1fun/custom_events.inc:1546",
-    "native/vf1fun/vf1fun.cpp:716"
+    "native/vf1fun/vf1fun.cpp:731"
    ]
   },
   {
@@ -1558,7 +1558,7 @@
     "native/vf1fun/custom_events.inc:1754",
     "native/vf1fun/custom_events.inc:1891",
     "native/vf1fun/details_upgrades.inc:693",
-    "native/vf1fun/time_skip.inc:249"
+    "native/vf1fun/time_skip.inc:493"
    ]
   },
   {
@@ -1575,7 +1575,7 @@
     "native/vf1fun/details_upgrades.inc:694",
     "native/vf1fun/details_upgrades.inc:771",
     "native/vf1fun/events.inc:252",
-    "native/vf1fun/time_skip.inc:250"
+    "native/vf1fun/time_skip.inc:494"
    ]
   },
   {
@@ -1962,7 +1962,7 @@
     "native/vf1fun/custom_events.inc:2081",
     "native/vf1fun/vf1fun.cpp:278",
     "native/vf1fun/vf1fun.cpp:281",
-    "native/vf1fun/vf1fun.cpp:286"
+    "native/vf1fun/vf1fun.cpp:301"
    ]
   },
   {
@@ -2085,8 +2085,8 @@
    "where": [
     "native/vf1fun/details_upgrades.inc:35",
     "native/vf1fun/details_upgrades.inc:35",
-    "native/vf1fun/vf1fun.cpp:742",
-    "native/vf1fun/vf1fun.cpp:915"
+    "native/vf1fun/vf1fun.cpp:757",
+    "native/vf1fun/vf1fun.cpp:930"
    ]
   },
   {
@@ -2099,7 +2099,7 @@
     "native/vf1fun/details_upgrades.inc:36",
     "native/vf1fun/details_upgrades.inc:36",
     "native/vf1fun/details_upgrades.inc:670",
-    "native/vf1fun/vf1fun.cpp:743"
+    "native/vf1fun/vf1fun.cpp:758"
    ]
   },
   {
@@ -2364,7 +2364,7 @@
    "format": false,
    "where": [
     "native/vf1fun/details_upgrades.inc:687",
-    "native/vf1fun/vf1fun.cpp:924"
+    "native/vf1fun/vf1fun.cpp:939"
    ]
   },
   {
@@ -2412,8 +2412,8 @@
    "where": [
     "native/vf1fun/details_upgrades.inc:768",
     "native/vf1fun/pages.inc:338",
-    "native/vf1fun/services.inc:264",
-    "native/vf1fun/vf1fun.cpp:1034"
+    "native/vf1fun/services.inc:270",
+    "native/vf1fun/vf1fun.cpp:1049"
    ]
   },
   {
@@ -2434,7 +2434,7 @@
    "format": false,
    "where": [
     "native/vf1fun/details_upgrades.inc:823",
-    "native/vf1fun/vf1fun.cpp:1996"
+    "native/vf1fun/vf1fun.cpp:2015"
    ]
   },
   {
@@ -2650,7 +2650,7 @@
     "native/vf1fun/family.inc:327",
     "native/vf1fun/family.inc:358",
     "native/vf1fun/family_page.inc:15",
-    "native/vf1fun/services.inc:61"
+    "native/vf1fun/services.inc:64"
    ]
   },
   {
@@ -2755,10 +2755,9 @@
    "where": [
     "native/vf1fun/family.inc:369",
     "native/vf1fun/pages.inc:296",
-    "native/vf1fun/services.inc:158",
-    "native/vf1fun/services.inc:231",
-    "native/vf1fun/time_skip.inc:272",
-    "native/vf1fun/vf1fun.cpp:961"
+    "native/vf1fun/services.inc:163",
+    "native/vf1fun/services.inc:237",
+    "native/vf1fun/vf1fun.cpp:976"
    ]
   },
   {
@@ -10238,7 +10237,7 @@
    "format": true,
    "where": [
     "native/vf1fun/pages.inc:298",
-    "native/vf1fun/services.inc:236"
+    "native/vf1fun/services.inc:242"
    ]
   },
   {
@@ -10249,7 +10248,7 @@
    "format": true,
    "where": [
     "native/vf1fun/pages.inc:303",
-    "native/vf1fun/services.inc:241"
+    "native/vf1fun/services.inc:247"
    ]
   },
   {
@@ -10299,7 +10298,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:358"
+    "native/vf1fun/pages.inc:360"
    ]
   },
   {
@@ -10309,7 +10308,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:358"
+    "native/vf1fun/pages.inc:360"
    ]
   },
   {
@@ -10319,7 +10318,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:358"
+    "native/vf1fun/pages.inc:360"
    ]
   },
   {
@@ -10329,7 +10328,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:359"
+    "native/vf1fun/pages.inc:361"
    ]
   },
   {
@@ -10339,7 +10338,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:359"
+    "native/vf1fun/pages.inc:361"
    ]
   },
   {
@@ -10349,7 +10348,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:359"
+    "native/vf1fun/pages.inc:361"
    ]
   },
   {
@@ -10359,23 +10358,13 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:364"
+    "native/vf1fun/pages.inc:366"
    ]
   },
   {
    "id": "vf1fun.time_warp_3_years_s",
    "english": "Time Warp: +3 years (%s)",
    "room": 80,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/pages.inc:365"
-   ]
-  },
-  {
-   "id": "vf1fun.choose_time_skip_amount_1_72_years_s",
-   "english": "Choose Time Skip Amount: 1-72 years (%s)",
-   "room": 120,
    "drawn_by_game": false,
    "format": true,
    "where": [
@@ -10389,7 +10378,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:378"
+    "native/vf1fun/pages.inc:380"
    ]
   },
   {
@@ -10399,7 +10388,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:383"
+    "native/vf1fun/pages.inc:385"
    ]
   },
   {
@@ -10409,7 +10398,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:385"
+    "native/vf1fun/pages.inc:387"
    ]
   },
   {
@@ -10419,8 +10408,8 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/pages.inc:389",
-    "native/vf1fun/services.inc:240"
+    "native/vf1fun/pages.inc:391",
+    "native/vf1fun/services.inc:246"
    ]
   },
   {
@@ -10430,7 +10419,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:418"
+    "native/vf1fun/pages.inc:420"
    ]
   },
   {
@@ -10440,7 +10429,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:420"
+    "native/vf1fun/pages.inc:422"
    ]
   },
   {
@@ -10450,7 +10439,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:421"
+    "native/vf1fun/pages.inc:423"
    ]
   },
   {
@@ -10460,7 +10449,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:422"
+    "native/vf1fun/pages.inc:424"
    ]
   },
   {
@@ -10470,7 +10459,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:423"
+    "native/vf1fun/pages.inc:425"
    ]
   },
   {
@@ -10480,7 +10469,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/pages.inc:424"
+    "native/vf1fun/pages.inc:426"
    ]
   },
   {
@@ -10904,13 +10893,23 @@
    ]
   },
   {
+   "id": "vf1fun.a_time_skip_is_under_way_keep_the_game_running_until_it_is_d",
+   "english": "A time skip is under way. Keep the game running until it is done.",
+   "room": 195,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/services.inc:66"
+   ]
+  },
+  {
    "id": "vf1fun.pick_a_family_member_at_home_first",
    "english": "Pick a family member at home first.",
    "room": 105,
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:64"
+    "native/vf1fun/services.inc:69"
    ]
   },
   {
@@ -10920,7 +10919,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:66"
+    "native/vf1fun/services.inc:71"
    ]
   },
   {
@@ -10930,7 +10929,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:69"
+    "native/vf1fun/services.inc:74"
    ]
   },
   {
@@ -10940,7 +10939,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:73"
+    "native/vf1fun/services.inc:78"
    ]
   },
   {
@@ -10950,7 +10949,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:76"
+    "native/vf1fun/services.inc:81"
    ]
   },
   {
@@ -10960,7 +10959,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:77"
+    "native/vf1fun/services.inc:82"
    ]
   },
   {
@@ -10970,7 +10969,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:78"
+    "native/vf1fun/services.inc:83"
    ]
   },
   {
@@ -10980,8 +10979,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:107",
-    "native/vf1fun/services.inc:117"
+    "native/vf1fun/services.inc:112",
+    "native/vf1fun/services.inc:122"
    ]
   },
   {
@@ -10991,7 +10990,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:113"
+    "native/vf1fun/services.inc:118"
    ]
   },
   {
@@ -11001,8 +11000,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:131",
-    "native/vf1fun/services.inc:152"
+    "native/vf1fun/services.inc:136",
+    "native/vf1fun/services.inc:157"
    ]
   },
   {
@@ -11012,8 +11011,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:157",
-    "native/vf1fun/services.inc:230"
+    "native/vf1fun/services.inc:162",
+    "native/vf1fun/services.inc:236"
    ]
   },
   {
@@ -11023,7 +11022,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/services.inc:183"
+    "native/vf1fun/services.inc:188"
    ]
   },
   {
@@ -11033,7 +11032,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:183"
+    "native/vf1fun/services.inc:188"
    ]
   },
   {
@@ -11043,7 +11042,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/services.inc:192"
+    "native/vf1fun/services.inc:197"
    ]
   },
   {
@@ -11053,7 +11052,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/services.inc:193"
+    "native/vf1fun/services.inc:198"
    ]
   },
   {
@@ -11063,7 +11062,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/services.inc:234"
+    "native/vf1fun/services.inc:240"
    ]
   },
   {
@@ -11073,7 +11072,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:256"
+    "native/vf1fun/services.inc:262"
    ]
   },
   {
@@ -11083,7 +11082,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:258"
+    "native/vf1fun/services.inc:264"
    ]
   },
   {
@@ -11093,7 +11092,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/services.inc:263"
+    "native/vf1fun/services.inc:269"
    ]
   },
   {
@@ -11103,7 +11102,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:69"
+    "native/vf1fun/story_page.inc:72"
    ]
   },
   {
@@ -11113,7 +11112,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:71"
+    "native/vf1fun/story_page.inc:74"
    ]
   },
   {
@@ -11123,7 +11122,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:73"
+    "native/vf1fun/story_page.inc:76"
    ]
   },
   {
@@ -11133,7 +11132,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:74"
+    "native/vf1fun/story_page.inc:77"
    ]
   },
   {
@@ -11143,7 +11142,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:75"
+    "native/vf1fun/story_page.inc:78"
    ]
   },
   {
@@ -11153,7 +11152,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:80"
+    "native/vf1fun/story_page.inc:83"
    ]
   },
   {
@@ -11163,7 +11162,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:88"
+    "native/vf1fun/story_page.inc:91"
    ]
   },
   {
@@ -11173,7 +11172,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:94"
+    "native/vf1fun/story_page.inc:97"
    ]
   },
   {
@@ -11183,7 +11182,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:100"
+    "native/vf1fun/story_page.inc:103"
    ]
   },
   {
@@ -11193,7 +11192,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:105"
+    "native/vf1fun/story_page.inc:108"
    ]
   },
   {
@@ -11203,7 +11202,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:133"
+    "native/vf1fun/story_page.inc:136"
    ]
   },
   {
@@ -11213,8 +11212,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:135",
-    "native/vf1fun/story_page.inc:142"
+    "native/vf1fun/story_page.inc:138",
+    "native/vf1fun/story_page.inc:145"
    ]
   },
   {
@@ -11224,7 +11223,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/story_page.inc:191"
+    "native/vf1fun/story_page.inc:194"
    ]
   },
   {
@@ -11234,7 +11233,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:213"
+    "native/vf1fun/story_page.inc:216"
    ]
   },
   {
@@ -11244,7 +11243,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:230"
+    "native/vf1fun/story_page.inc:233"
    ]
   },
   {
@@ -11254,7 +11253,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/story_page.inc:232"
+    "native/vf1fun/story_page.inc:235"
    ]
   },
   {
@@ -11264,8 +11263,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:255",
-    "native/vf1fun/vf1fun.cpp:1091"
+    "native/vf1fun/story_page.inc:258",
+    "native/vf1fun/vf1fun.cpp:1106"
    ]
   },
   {
@@ -11275,1166 +11274,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/story_page.inc:256"
-   ]
-  },
-  {
-   "id": "vf1fun.story_cheat_upgrades",
-   "english": "Story / Cheat Upgrades",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:294"
-   ]
-  },
-  {
-   "id": "vf1fun.story_the_patcher_s_pages_for_events_and_family_moments",
-   "english": "Story: the patcher's pages for events and family moments",
-   "room": 168,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:295"
-   ]
-  },
-  {
-   "id": "vf1fun.pick_an_event.2",
-   "english": "Pick an Event...",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:296"
-   ]
-  },
-  {
-   "id": "vf1fun.roll_the_dice",
-   "english": "Roll the Dice...",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:297"
-   ]
-  },
-  {
-   "id": "vf1fun.revive_a_family_member.2",
-   "english": "Revive a Family Member...",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:298"
-   ]
-  },
-  {
-   "id": "vf1fun.family_marriage_babies",
-   "english": "Family: marriage, babies...",
-   "room": 81,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:299"
-   ]
-  },
-  {
-   "id": "vf1fun.services_time_warp",
-   "english": "Services: Time Warp...",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:300"
-   ]
-  },
-  {
-   "id": "vf1fun.money_and_food",
-   "english": "Money and food...",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:301"
-   ]
-  },
-  {
-   "id": "vf1fun.villager_cheats",
-   "english": "Villager Cheats...",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:302"
-   ]
-  },
-  {
-   "id": "vf1fun.owned_upgrades.2",
-   "english": "Owned Upgrades...",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:303"
-   ]
-  },
-  {
-   "id": "vf1fun.set_exact_values_for_one_family_member_a_blank_box_keeps_the",
-   "english": "Set exact values for one family member (a blank box keeps the value)",
-   "room": 204,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:305"
-   ]
-  },
-  {
-   "id": "vf1fun.age_years",
-   "english": "Age (years):",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:307"
-   ]
-  },
-  {
-   "id": "vf1fun.health_0_100",
-   "english": "Health (0-100):",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:309"
-   ]
-  },
-  {
-   "id": "vf1fun.happiness_0_100",
-   "english": "Happiness (0-100):",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:311"
-   ]
-  },
-  {
-   "id": "vf1fun.energy_0_100",
-   "english": "Energy (0-100):",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:313"
-   ]
-  },
-  {
-   "id": "vf1fun.fed_0_99",
-   "english": "Fed (0-99):",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:315"
-   ]
-  },
-  {
-   "id": "vf1fun.set_these_values",
-   "english": "Set these values...",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:317"
-   ]
-  },
-  {
-   "id": "vf1fun.age_is_0_to_100_000_000_years_a_value_the_game_itself_never",
-   "english": "Age is 0 to 100,000,000 years. A value the game itself never makes (a grown-up made a child, a child made older than 18, an age past the game's oldest) asks first: do this at your own risk.",
-   "room": 567,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:319"
-   ]
-  },
-  {
-   "id": "vf1fun.warning_health_0_is_how_the_game_marks_a_death_so_setting_it",
-   "english": "Warning: health 0 is how the game marks a death, so setting it asks Yes / No first. Every value may be 0; any other risky value asks first too.",
-   "room": 429,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/story_page.inc:323"
-   ]
-  },
-  {
-   "id": "vf1fun.1_year",
-   "english": "1 year",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/time_skip.inc:100"
-   ]
-  },
-  {
-   "id": "vf1fun.d_years",
-   "english": "%d years",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/time_skip.inc:101"
-   ]
-  },
-  {
-   "id": "vf1fun.time_skip_1_year_has_passed",
-   "english": "Time Skip: 1 year has passed.",
-   "room": 87,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/time_skip.inc:144"
-   ]
-  },
-  {
-   "id": "vf1fun.time_skip_d_years_have_passed",
-   "english": "Time Skip: %d years have passed.",
-   "room": 96,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/time_skip.inc:145"
-   ]
-  },
-  {
-   "id": "vf1fun.choose_time_skip_amount_costs_d_the_same_as_the_time_warp_yo",
-   "english": "Choose Time Skip Amount costs $%d, the same as the Time Warp. Your family no longer has enough money, so the time skip did not start. Nothing was charged.",
-   "room": 462,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/time_skip.inc:187"
-   ]
-  },
-  {
-   "id": "vf1fun.the_family_moves_forward_one_time_warp_at_a_time_up_to_3_yea",
-   "english": "The family moves forward one Time Warp at a time (up to 3 years each), and the game runs normally after each: birthdays, babies, leaving home and old age all happen as after a Time Warp. It costs $%d once, the Time Warp's price. Keep the game running (not paused) until it is done.",
-   "room": 600,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/time_skip.inc:209"
-   ]
-  },
-  {
-   "id": "vf1fun.the_family_moves_forward_one_time_warp_at_a_time_up_to_3_yea.2",
-   "english": "The family moves forward one Time Warp at a time (up to 3 years each), and the game runs normally after each: birthdays, babies, leaving home and old age all happen as after a Time Warp. It is free: Free and Guaranteed Cheats is on. Keep the game running (not paused) until it is done.",
-   "room": 600,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/time_skip.inc:213"
-   ]
-  },
-  {
-   "id": "vf1fun.enter_a_number_of_years_from_1_to_72",
-   "english": "Enter a number of years from 1 to 72.",
-   "room": 111,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/time_skip.inc:227",
-    "native/vf1fun/time_skip.inc:267"
-   ]
-  },
-  {
-   "id": "vf1fun.choose_time_skip_amount",
-   "english": "Choose Time Skip Amount",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/time_skip.inc:244"
-   ]
-  },
-  {
-   "id": "vf1fun.how_many_years_to_skip_1_72",
-   "english": "How many years to skip? (1-72)",
-   "room": 90,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/time_skip.inc:245"
-   ]
-  },
-  {
-   "id": "vf1fun.years",
-   "english": "years",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/time_skip.inc:247"
-   ]
-  },
-  {
-   "id": "vf1fun.choose_time_skip_amount_is_unavailable_while_the_game_is_pau",
-   "english": "Choose Time Skip Amount is unavailable while the game is paused. No money has been deducted.",
-   "room": 276,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/time_skip.inc:261"
-   ]
-  },
-  {
-   "id": "vf1fun.a_time_skip_is_already_under_way_keep_the_game_running_until",
-   "english": "A time skip is already under way. Keep the game running until it is done.",
-   "room": 219,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/time_skip.inc:268"
-   ]
-  },
-  {
-   "id": "vf1fun.there_is_no_one_at_home_to_move_forward_in_time",
-   "english": "There is no one at home to move forward in time.",
-   "room": 144,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/time_skip.inc:270",
-    "native/vf1fun/time_skip.inc:299"
-   ]
-  },
-  {
-   "id": "vf1fun.a_time_skip_is_already_under_way_ls_to_go_keep_the_game_runn",
-   "english": "A time skip is already under way (%ls to go). Keep the game running until it is done.",
-   "room": 255,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/time_skip.inc:292"
-   ]
-  },
-  {
-   "id": "vf1fun.do_you_want_to_buy_choose_time_skip_amount_ls_for_d_the_fami",
-   "english": "Do you want to buy Choose Time Skip Amount (%ls) for $%d? The family moves forward %ls, one Time Warp at a time.",
-   "room": 336,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/time_skip.inc:313"
-   ]
-  },
-  {
-   "id": "vf1fun.do_you_want_choose_time_skip_amount_ls_it_is_free_free_and_g",
-   "english": "Do you want Choose Time Skip Amount (%ls)? It is free: Free and Guaranteed Cheats is on. The family moves forward %ls, one Time Warp at a time.",
-   "room": 429,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/time_skip.inc:315"
-   ]
-  },
-  {
-   "id": "vf1fun.choose_time_skip_amount_costs_d_the_same_as_the_time_warp_yo.2",
-   "english": "Choose Time Skip Amount costs $%d, the same as the Time Warp. Your family has $%.0f, which is not enough. Nothing was changed.",
-   "room": 378,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/time_skip.inc:322"
-   ]
-  },
-  {
-   "id": "vf1fun.the_time_skip_of_ls_is_on_its_way_the_first_time_warp_comes",
-   "english": "The time skip of %ls is on its way: the first Time Warp comes once the game has run for a moment. Keep the game running (not paused): a message will say when it is done.",
-   "room": 507,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/time_skip.inc:335"
-   ]
-  },
-  {
-   "id": "vf1fun.this_needs_the_free_and_guaranteed_cheats_patch_tick_it_in_t",
-   "english": "This needs the Free and Guaranteed Cheats patch. Tick it in the patcher, then click Enable/Disable Patches.",
-   "room": 321,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:299"
-   ]
-  },
-  {
-   "id": "vf1fun.money_now_0f_interest_rate_now_1f",
-   "english": "Money now: $%.0f        Interest rate now: %.1f%%",
-   "room": 147,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:347"
-   ]
-  },
-  {
-   "id": "vf1fun.food_now_d",
-   "english": "Food now: %d",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:349"
-   ]
-  },
-  {
-   "id": "vf1fun.cat",
-   "english": "Cat",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:378"
-   ]
-  },
-  {
-   "id": "vf1fun.dog",
-   "english": "Dog",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:378"
-   ]
-  },
-  {
-   "id": "vf1fun.turtle",
-   "english": "Turtle",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:378"
-   ]
-  },
-  {
-   "id": "vf1fun.pet",
-   "english": "Pet",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:378"
-   ]
-  },
-  {
-   "id": "vf1fun.pets_needs_the_all_three_pets_at_once_patch",
-   "english": "Pets: needs the All Three Pets at Once patch",
-   "room": 132,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:396"
-   ]
-  },
-  {
-   "id": "vf1fun.pets_now_d",
-   "english": "Pets now: %d",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:397"
-   ]
-  },
-  {
-   "id": "vf1fun.remove_all_of_the_family_s_pets_they_can_t_be_brought_back_b",
-   "english": "Remove all of the family's pets? They can't be brought back, but you can buy new ones in the store.",
-   "room": 297,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:411"
-   ]
-  },
-  {
-   "id": "vf1fun.remove_the_ls_it_can_t_be_brought_back_but_you_can_buy_a_new",
-   "english": "Remove the %ls? It can't be brought back, but you can buy a new one in the store.",
-   "room": 243,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:429"
-   ]
-  },
-  {
-   "id": "vf1fun.set_your_money_to_0",
-   "english": "Set your money to $0?",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:491"
-   ]
-  },
-  {
-   "id": "vf1fun.set_your_food_to_0",
-   "english": "Set your food to 0?",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:492"
-   ]
-  },
-  {
-   "id": "vf1fun.enter_an_amount_from_0_to_4_000_000_000",
-   "english": "Enter an amount from 0 to 4,000,000,000.",
-   "room": 120,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:513"
-   ]
-  },
-  {
-   "id": "vf1fun.your_money_was_set_to_the_maximum_4_000_000_000_capped_at_th",
-   "english": "Your money was set to the maximum, $4,000,000,000 (capped at the maximum).",
-   "room": 222,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:516"
-   ]
-  },
-  {
-   "id": "vf1fun.enter_a_rate_from_1_to_11_percent",
-   "english": "Enter a rate from 1 to 11 percent.",
-   "room": 102,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:521"
-   ]
-  },
-  {
-   "id": "vf1fun.enter_an_amount_of_food_from_0_to_2_147_483_647",
-   "english": "Enter an amount of food from 0 to 2,147,483,647.",
-   "room": 144,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:530"
-   ]
-  },
-  {
-   "id": "vf1fun.your_food_was_set_to_the_maximum_2_147_483_647_capped_at_the",
-   "english": "Your food was set to the maximum, 2,147,483,647 (capped at the maximum).",
-   "room": 216,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:533"
-   ]
-  },
-  {
-   "id": "vf1fun.cheat_upgrades",
-   "english": "Cheat Upgrades",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:560"
-   ]
-  },
-  {
-   "id": "vf1fun.no_money",
-   "english": "No Money",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:562"
-   ]
-  },
-  {
-   "id": "vf1fun.max",
-   "english": "Max",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:565",
-    "native/vf1fun/vf1fun.cpp:576"
-   ]
-  },
-  {
-   "id": "vf1fun.set_money_to",
-   "english": "Set money to $",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:566"
-   ]
-  },
-  {
-   "id": "vf1fun.set",
-   "english": "Set",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:568",
-    "native/vf1fun/vf1fun.cpp:579"
-   ]
-  },
-  {
-   "id": "vf1fun.interest_rate",
-   "english": "Interest rate %",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:569"
-   ]
-  },
-  {
-   "id": "vf1fun.set_rate",
-   "english": "Set rate",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:571"
-   ]
-  },
-  {
-   "id": "vf1fun.no_food",
-   "english": "No Food",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:573"
-   ]
-  },
-  {
-   "id": "vf1fun.set_food_to",
-   "english": "Set food to",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:577"
-   ]
-  },
-  {
-   "id": "vf1fun.remove_this_pet",
-   "english": "Remove This Pet",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:582"
-   ]
-  },
-  {
-   "id": "vf1fun.remove_all_pets",
-   "english": "Remove All Pets",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:583"
-   ]
-  },
-  {
-   "id": "vf1fun.default_base_game",
-   "english": "Default/Base Game",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:630"
-   ]
-  },
-  {
-   "id": "vf1fun.s1_porcelain",
-   "english": "S1 Porcelain",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:631"
-   ]
-  },
-  {
-   "id": "vf1fun.s2_fair",
-   "english": "S2 Fair",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:631"
-   ]
-  },
-  {
-   "id": "vf1fun.s3_light_golden",
-   "english": "S3 Light golden",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:631"
-   ]
-  },
-  {
-   "id": "vf1fun.s4_light_olive",
-   "english": "S4 Light olive",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:632"
-   ]
-  },
-  {
-   "id": "vf1fun.s5_copper",
-   "english": "S5 Copper",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:632"
-   ]
-  },
-  {
-   "id": "vf1fun.s6_warm_brown",
-   "english": "S6 Warm brown",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:632"
-   ]
-  },
-  {
-   "id": "vf1fun.s7_medium_brown",
-   "english": "S7 Medium brown",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:633"
-   ]
-  },
-  {
-   "id": "vf1fun.s8_deep_brown",
-   "english": "S8 Deep brown",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:633"
-   ]
-  },
-  {
-   "id": "vf1fun.s9_dark",
-   "english": "S9 Dark",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:633"
-   ]
-  },
-  {
-   "id": "vf1fun.s10_ebony",
-   "english": "S10 Ebony",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:634"
-   ]
-  },
-  {
-   "id": "vf1fun.reset_to_birth_tone",
-   "english": "Reset to birth tone",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:634"
-   ]
-  },
-  {
-   "id": "vf1fun.40ls_health_d_happy_d_fed_d_energy_d_head_d_body_d",
-   "english": "%.40ls\tHealth %d  Happy %d  Fed %d  Energy %d  Head %d  Body %d",
-   "room": 189,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:723"
-   ]
-  },
-  {
-   "id": "vf1fun.max_health",
-   "english": "Max health",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:735",
-    "native/vf1fun/vf1fun.cpp:908"
-   ]
-  },
-  {
-   "id": "vf1fun.cure_all_illnesses",
-   "english": "Cure all illnesses",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:736"
-   ]
-  },
-  {
-   "id": "vf1fun.max_happiness",
-   "english": "Max happiness",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:737",
-    "native/vf1fun/vf1fun.cpp:910"
-   ]
-  },
-  {
-   "id": "vf1fun.max_energy",
-   "english": "Max energy",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:738",
-    "native/vf1fun/vf1fun.cpp:911"
-   ]
-  },
-  {
-   "id": "vf1fun.fill_up_fed",
-   "english": "Fill up (Fed)",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:739",
-    "native/vf1fun/vf1fun.cpp:912"
-   ]
-  },
-  {
-   "id": "vf1fun.max_health_cure_illnesses_max_happiness_energy_and_fed",
-   "english": "Max health, cure illnesses, max happiness, energy and fed",
-   "room": 171,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:740"
-   ]
-  },
-  {
-   "id": "vf1fun.add_running_like",
-   "english": "Add Running Like",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:741",
-    "native/vf1fun/vf1fun.cpp:914"
-   ]
-  },
-  {
-   "id": "vf1fun.give_a_random_look",
-   "english": "Give a random look",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:744"
-   ]
-  },
-  {
-   "id": "vf1fun.change_skin_tone",
-   "english": "Change skin tone",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:745"
-   ]
-  },
-  {
-   "id": "vf1fun.set_40ls_s_age_to_18_this_changes_their_age_from_d_to_18",
-   "english": "Set %.40ls's age to 18? This changes their age from %d to 18.",
-   "room": 183,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:761"
-   ]
-  },
-  {
-   "id": "vf1fun.s_for_everyone_in_the_house",
-   "english": "%s for EVERYONE in the house?",
-   "room": 87,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:765"
-   ]
-  },
-  {
-   "id": "vf1fun.s_for_40ls",
-   "english": "%s for %.40ls?",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:766"
-   ]
-  },
-  {
-   "id": "vf1fun.no_birth_tone_is_kept_for_them_yet",
-   "english": "No birth tone is kept for them yet.",
-   "room": 105,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:830"
-   ]
-  },
-  {
-   "id": "vf1fun.head_and_body_are_each_a_number_from_0_to_49",
-   "english": "Head and body are each a number from 0 to 49.",
-   "room": 135,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:839"
-   ]
-  },
-  {
-   "id": "vf1fun.pick_one_villager_set_age_to_18_only_changes_the_selected_vi",
-   "english": "Pick one villager: Set Age to 18 only changes the selected villager.",
-   "room": 204,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:860"
-   ]
-  },
-  {
-   "id": "vf1fun.villager_cheats.2",
-   "english": "Villager Cheats",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:906"
-   ]
-  },
-  {
-   "id": "vf1fun.cure_illnesses",
-   "english": "Cure illnesses",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:909"
-   ]
-  },
-  {
-   "id": "vf1fun.all_of_these",
-   "english": "All of these",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:913"
-   ]
-  },
-  {
-   "id": "vf1fun.change_appearance_hairstyle_and_face_clothes_skin_tone",
-   "english": "Change Appearance (hairstyle and face, clothes, skin tone)",
-   "room": 174,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:917"
-   ]
-  },
-  {
-   "id": "vf1fun.head",
-   "english": "Head:",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:918"
-   ]
-  },
-  {
-   "id": "vf1fun.body",
-   "english": "Body:",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:920"
-   ]
-  },
-  {
-   "id": "vf1fun.change_0_49",
-   "english": "Change (0-49)",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:922"
-   ]
-  },
-  {
-   "id": "vf1fun.random_look",
-   "english": "Random look",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:923"
-   ]
-  },
-  {
-   "id": "vf1fun.set_skin_tone",
-   "english": "Set skin tone",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:927"
-   ]
-  },
-  {
-   "id": "vf1fun.pick_everyone_to_change_everybody_at_once",
-   "english": "Pick Everyone to change everybody at once.",
-   "room": 126,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:929"
-   ]
-  },
-  {
-   "id": "vf1fun.money_0f",
-   "english": "Money: $%.0f",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:950"
-   ]
-  },
-  {
-   "id": "vf1fun.pick_an_item_first",
-   "english": "Pick an item first.",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:958"
-   ]
-  },
-  {
-   "id": "vf1fun.buy_ls_for_d",
-   "english": "Buy %ls for $%d?",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:965"
-   ]
-  },
-  {
-   "id": "vf1fun.this_item",
-   "english": "this item",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:965"
-   ]
-  },
-  {
-   "id": "vf1fun.your_item_tray_is_full_use_or_sell_something_first",
-   "english": "Your item tray is full. Use or sell something first.",
-   "room": 156,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:971"
-   ]
-  },
-  {
-   "id": "vf1fun.purchased_ls",
-   "english": "Purchased: %ls.",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": true,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:977"
-   ]
-  },
-  {
-   "id": "vf1fun.item",
-   "english": "item",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:977"
-   ]
-  },
-  {
-   "id": "vf1fun.flea_market",
-   "english": "Flea Market",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:1031"
-   ]
-  },
-  {
-   "id": "vf1fun.get_for_free",
-   "english": "Get for free",
-   "room": 80,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:1035"
-   ]
-  },
-  {
-   "id": "vf1fun.roll_the_dice_free_a_popup_event_now",
-   "english": "Roll the Dice (free): a Popup Event now",
-   "room": 117,
-   "drawn_by_game": false,
-   "format": false,
-   "where": [
-    "native/vf1fun/vf1fun.cpp:1090"
+    "native/vf1fun/story_page.inc:259"
    ]
   },
   {
@@ -12444,7 +11284,1232 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1092"
+    "native/vf1fun/story_page.inc:260",
+    "native/vf1fun/vf1fun.cpp:1107"
+   ]
+  },
+  {
+   "id": "vf1fun.story_cheat_upgrades",
+   "english": "Story / Cheat Upgrades",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:305"
+   ]
+  },
+  {
+   "id": "vf1fun.story_the_patcher_s_pages_for_events_and_family_moments",
+   "english": "Story: the patcher's pages for events and family moments",
+   "room": 168,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:306"
+   ]
+  },
+  {
+   "id": "vf1fun.pick_an_event.2",
+   "english": "Pick an Event...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:307"
+   ]
+  },
+  {
+   "id": "vf1fun.custom_events.2",
+   "english": "Custom Events...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:308"
+   ]
+  },
+  {
+   "id": "vf1fun.choose_time_skip_amount",
+   "english": "Choose Time Skip Amount...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:310"
+   ]
+  },
+  {
+   "id": "vf1fun.roll_the_dice",
+   "english": "Roll the Dice...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:311"
+   ]
+  },
+  {
+   "id": "vf1fun.revive_a_family_member.2",
+   "english": "Revive a Family Member...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:312"
+   ]
+  },
+  {
+   "id": "vf1fun.family_marriage_babies",
+   "english": "Family: marriage, babies...",
+   "room": 81,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:313"
+   ]
+  },
+  {
+   "id": "vf1fun.services_time_warp",
+   "english": "Services: Time Warp...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:314"
+   ]
+  },
+  {
+   "id": "vf1fun.money_and_food",
+   "english": "Money and food...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:315"
+   ]
+  },
+  {
+   "id": "vf1fun.villager_cheats",
+   "english": "Villager Cheats...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:316"
+   ]
+  },
+  {
+   "id": "vf1fun.owned_upgrades.2",
+   "english": "Owned Upgrades...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:317"
+   ]
+  },
+  {
+   "id": "vf1fun.set_exact_values_for_one_family_member_a_blank_box_keeps_the",
+   "english": "Set exact values for one family member (a blank box keeps the value)",
+   "room": 204,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:319"
+   ]
+  },
+  {
+   "id": "vf1fun.age_years",
+   "english": "Age (years):",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:321"
+   ]
+  },
+  {
+   "id": "vf1fun.health_0_100",
+   "english": "Health (0-100):",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:323"
+   ]
+  },
+  {
+   "id": "vf1fun.happiness_0_100",
+   "english": "Happiness (0-100):",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:325"
+   ]
+  },
+  {
+   "id": "vf1fun.energy_0_100",
+   "english": "Energy (0-100):",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:327"
+   ]
+  },
+  {
+   "id": "vf1fun.fed_0_99",
+   "english": "Fed (0-99):",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:329"
+   ]
+  },
+  {
+   "id": "vf1fun.set_these_values",
+   "english": "Set these values...",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:331"
+   ]
+  },
+  {
+   "id": "vf1fun.age_is_0_to_100_000_000_years_a_value_the_game_itself_never",
+   "english": "Age is 0 to 100,000,000 years. A value the game itself never makes (a grown-up made a child, a child made older than 18, an age past the game's oldest) asks first: do this at your own risk.",
+   "room": 567,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:333"
+   ]
+  },
+  {
+   "id": "vf1fun.warning_health_0_is_how_the_game_marks_a_death_so_setting_it",
+   "english": "Warning: health 0 is how the game marks a death, so setting it asks Yes / No first. Every value may be 0; any other risky value asks first too.",
+   "room": 429,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/story_page.inc:337"
+   ]
+  },
+  {
+   "id": "vf1fun.choose_time_skip_amount_d",
+   "english": "Choose Time Skip Amount ($%d)...",
+   "room": 96,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:134"
+   ]
+  },
+  {
+   "id": "vf1fun.choose_time_skip_amount_free",
+   "english": "Choose Time Skip Amount (free)...",
+   "room": 99,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:135"
+   ]
+  },
+  {
+   "id": "vf1fun.a_time_skip_is_already_under_way_1_more_year_to_go_keep_the",
+   "english": "A time skip is already under way (1 more year to go). Keep the game running until it is done.",
+   "room": 279,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:142"
+   ]
+  },
+  {
+   "id": "vf1fun.a_time_skip_is_already_under_way_d_more_years_to_go_keep_the",
+   "english": "A time skip is already under way (%d more years to go). Keep the game running until it is done.",
+   "room": 285,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:145"
+   ]
+  },
+  {
+   "id": "vf1fun.1_year_has_passed",
+   "english": "1 year has passed.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:226"
+   ]
+  },
+  {
+   "id": "vf1fun.d_years_have_passed",
+   "english": "%d years have passed.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:227"
+   ]
+  },
+  {
+   "id": "vf1fun.time_skip",
+   "english": "Time Skip",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:229",
+    "native/vf1fun/time_skip.inc:232"
+   ]
+  },
+  {
+   "id": "vf1fun.choose_time_skip_amount_costs_d_the_same_as_the_time_warp_yo",
+   "english": "Choose Time Skip Amount costs $%d, the same as the Time Warp. Your family no longer has enough money, so the time skip did not start. Nothing was charged.",
+   "room": 462,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:283"
+   ]
+  },
+  {
+   "id": "vf1fun.choose_time_skip_amount.2",
+   "english": "Choose Time Skip Amount",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:286",
+    "native/vf1fun/time_skip.inc:471",
+    "native/vf1fun/time_skip.inc:488",
+    "native/vf1fun/time_skip.inc:550"
+   ]
+  },
+  {
+   "id": "vf1fun.the_family_moves_forward_one_time_warp_at_a_time_up_to_3_yea",
+   "english": "The family moves forward one Time Warp at a time (up to 3 years each), and the game runs normally after each: birthdays, babies, leaving home and old age all happen as after a Time Warp. It costs $%d once, the Time Warp's price. Keep the game running (not paused) until it is done.",
+   "room": 600,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:453"
+   ]
+  },
+  {
+   "id": "vf1fun.the_family_moves_forward_one_time_warp_at_a_time_up_to_3_yea.2",
+   "english": "The family moves forward one Time Warp at a time (up to 3 years each), and the game runs normally after each: birthdays, babies, leaving home and old age all happen as after a Time Warp. It is free: Free and Guaranteed Cheats is on. Keep the game running (not paused) until it is done.",
+   "room": 600,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:457"
+   ]
+  },
+  {
+   "id": "vf1fun.enter_a_number_of_years_from_1_to_72",
+   "english": "Enter a number of years from 1 to 72.",
+   "room": 111,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:471",
+    "native/vf1fun/time_skip.inc:515"
+   ]
+  },
+  {
+   "id": "vf1fun.how_many_years_to_skip_1_72",
+   "english": "How many years to skip? (1-72)",
+   "room": 90,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:489"
+   ]
+  },
+  {
+   "id": "vf1fun.years",
+   "english": "years",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:491"
+   ]
+  },
+  {
+   "id": "vf1fun.choose_time_skip_amount_is_unavailable_while_the_game_is_pau",
+   "english": "Choose Time Skip Amount is unavailable while the game is paused. No money has been deducted.",
+   "room": 276,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:505"
+   ]
+  },
+  {
+   "id": "vf1fun.nobody_at_home_can_move_forward_in_time_no_money_has_been_de",
+   "english": "Nobody at home can move forward in time. No money has been deducted.",
+   "room": 204,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:508"
+   ]
+  },
+  {
+   "id": "vf1fun.this_costs_d_and_your_family_has_0f",
+   "english": "This costs $%d, and your family has $%.0f.",
+   "room": 126,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:521",
+    "native/vf1fun/vf1fun.cpp:295"
+   ]
+  },
+  {
+   "id": "vf1fun.not_right_now",
+   "english": "Not right now",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:541",
+    "native/vf1fun/time_skip.inc:558"
+   ]
+  },
+  {
+   "id": "vf1fun.do_you_want_to_buy_choose_time_skip_amount_1_year_for_d_the",
+   "english": "Do you want to buy Choose Time Skip Amount (1 year) for $%d?\r\nThe family moves forward 1 year, one Time Warp at a time.\r\nPress OK to confirm, or Cancel.",
+   "room": 456,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:578"
+   ]
+  },
+  {
+   "id": "vf1fun.do_you_want_to_buy_choose_time_skip_amount_d_years_for_d_the",
+   "english": "Do you want to buy Choose Time Skip Amount (%d years) for $%d?\r\nThe family moves forward %d years, one Time Warp at a time.\r\nPress OK to confirm, or Cancel.",
+   "room": 468,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:581"
+   ]
+  },
+  {
+   "id": "vf1fun.the_time_skip_of_1_year_is_on_its_way_the_first_time_warp_co",
+   "english": "The time skip of 1 year is on its way: the first Time Warp comes once the game has run for a moment. Keep the game running (not paused): a message will say when it is done.",
+   "room": 516,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/time_skip.inc:601"
+   ]
+  },
+  {
+   "id": "vf1fun.the_time_skip_of_d_years_is_on_its_way_the_first_time_warp_c",
+   "english": "The time skip of %d years is on its way: the first Time Warp comes once the game has run for a moment. Keep the game running (not paused): a message will say when it is done.",
+   "room": 522,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/time_skip.inc:604"
+   ]
+  },
+  {
+   "id": "vf1fun.not_enough_money.2",
+   "english": "Not enough money",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:296"
+   ]
+  },
+  {
+   "id": "vf1fun.this_needs_the_free_and_guaranteed_cheats_patch_tick_it_in_t",
+   "english": "This needs the Free and Guaranteed Cheats patch. Tick it in the patcher, then click Enable/Disable Patches.",
+   "room": 321,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:314"
+   ]
+  },
+  {
+   "id": "vf1fun.money_now_0f_interest_rate_now_1f",
+   "english": "Money now: $%.0f        Interest rate now: %.1f%%",
+   "room": 147,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:362"
+   ]
+  },
+  {
+   "id": "vf1fun.food_now_d",
+   "english": "Food now: %d",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:364"
+   ]
+  },
+  {
+   "id": "vf1fun.cat",
+   "english": "Cat",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:393"
+   ]
+  },
+  {
+   "id": "vf1fun.dog",
+   "english": "Dog",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:393"
+   ]
+  },
+  {
+   "id": "vf1fun.turtle",
+   "english": "Turtle",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:393"
+   ]
+  },
+  {
+   "id": "vf1fun.pet",
+   "english": "Pet",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:393"
+   ]
+  },
+  {
+   "id": "vf1fun.pets_needs_the_all_three_pets_at_once_patch",
+   "english": "Pets: needs the All Three Pets at Once patch",
+   "room": 132,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:411"
+   ]
+  },
+  {
+   "id": "vf1fun.pets_now_d",
+   "english": "Pets now: %d",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:412"
+   ]
+  },
+  {
+   "id": "vf1fun.remove_all_of_the_family_s_pets_they_can_t_be_brought_back_b",
+   "english": "Remove all of the family's pets? They can't be brought back, but you can buy new ones in the store.",
+   "room": 297,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:426"
+   ]
+  },
+  {
+   "id": "vf1fun.remove_the_ls_it_can_t_be_brought_back_but_you_can_buy_a_new",
+   "english": "Remove the %ls? It can't be brought back, but you can buy a new one in the store.",
+   "room": 243,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:444"
+   ]
+  },
+  {
+   "id": "vf1fun.set_your_money_to_0",
+   "english": "Set your money to $0?",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:506"
+   ]
+  },
+  {
+   "id": "vf1fun.set_your_food_to_0",
+   "english": "Set your food to 0?",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:507"
+   ]
+  },
+  {
+   "id": "vf1fun.enter_an_amount_from_0_to_4_000_000_000",
+   "english": "Enter an amount from 0 to 4,000,000,000.",
+   "room": 120,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:528"
+   ]
+  },
+  {
+   "id": "vf1fun.your_money_was_set_to_the_maximum_4_000_000_000_capped_at_th",
+   "english": "Your money was set to the maximum, $4,000,000,000 (capped at the maximum).",
+   "room": 222,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:531"
+   ]
+  },
+  {
+   "id": "vf1fun.enter_a_rate_from_1_to_11_percent",
+   "english": "Enter a rate from 1 to 11 percent.",
+   "room": 102,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:536"
+   ]
+  },
+  {
+   "id": "vf1fun.enter_an_amount_of_food_from_0_to_2_147_483_647",
+   "english": "Enter an amount of food from 0 to 2,147,483,647.",
+   "room": 144,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:545"
+   ]
+  },
+  {
+   "id": "vf1fun.your_food_was_set_to_the_maximum_2_147_483_647_capped_at_the",
+   "english": "Your food was set to the maximum, 2,147,483,647 (capped at the maximum).",
+   "room": 216,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:548"
+   ]
+  },
+  {
+   "id": "vf1fun.cheat_upgrades",
+   "english": "Cheat Upgrades",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:575"
+   ]
+  },
+  {
+   "id": "vf1fun.no_money",
+   "english": "No Money",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:577"
+   ]
+  },
+  {
+   "id": "vf1fun.max",
+   "english": "Max",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:580",
+    "native/vf1fun/vf1fun.cpp:591"
+   ]
+  },
+  {
+   "id": "vf1fun.set_money_to",
+   "english": "Set money to $",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:581"
+   ]
+  },
+  {
+   "id": "vf1fun.set",
+   "english": "Set",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:583",
+    "native/vf1fun/vf1fun.cpp:594"
+   ]
+  },
+  {
+   "id": "vf1fun.interest_rate",
+   "english": "Interest rate %",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:584"
+   ]
+  },
+  {
+   "id": "vf1fun.set_rate",
+   "english": "Set rate",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:586"
+   ]
+  },
+  {
+   "id": "vf1fun.no_food",
+   "english": "No Food",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:588"
+   ]
+  },
+  {
+   "id": "vf1fun.set_food_to",
+   "english": "Set food to",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:592"
+   ]
+  },
+  {
+   "id": "vf1fun.remove_this_pet",
+   "english": "Remove This Pet",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:597"
+   ]
+  },
+  {
+   "id": "vf1fun.remove_all_pets",
+   "english": "Remove All Pets",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:598"
+   ]
+  },
+  {
+   "id": "vf1fun.default_base_game",
+   "english": "Default/Base Game",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:645"
+   ]
+  },
+  {
+   "id": "vf1fun.s1_porcelain",
+   "english": "S1 Porcelain",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:646"
+   ]
+  },
+  {
+   "id": "vf1fun.s2_fair",
+   "english": "S2 Fair",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:646"
+   ]
+  },
+  {
+   "id": "vf1fun.s3_light_golden",
+   "english": "S3 Light golden",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:646"
+   ]
+  },
+  {
+   "id": "vf1fun.s4_light_olive",
+   "english": "S4 Light olive",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:647"
+   ]
+  },
+  {
+   "id": "vf1fun.s5_copper",
+   "english": "S5 Copper",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:647"
+   ]
+  },
+  {
+   "id": "vf1fun.s6_warm_brown",
+   "english": "S6 Warm brown",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:647"
+   ]
+  },
+  {
+   "id": "vf1fun.s7_medium_brown",
+   "english": "S7 Medium brown",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:648"
+   ]
+  },
+  {
+   "id": "vf1fun.s8_deep_brown",
+   "english": "S8 Deep brown",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:648"
+   ]
+  },
+  {
+   "id": "vf1fun.s9_dark",
+   "english": "S9 Dark",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:648"
+   ]
+  },
+  {
+   "id": "vf1fun.s10_ebony",
+   "english": "S10 Ebony",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:649"
+   ]
+  },
+  {
+   "id": "vf1fun.reset_to_birth_tone",
+   "english": "Reset to birth tone",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:649"
+   ]
+  },
+  {
+   "id": "vf1fun.40ls_health_d_happy_d_fed_d_energy_d_head_d_body_d",
+   "english": "%.40ls\tHealth %d  Happy %d  Fed %d  Energy %d  Head %d  Body %d",
+   "room": 189,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:738"
+   ]
+  },
+  {
+   "id": "vf1fun.max_health",
+   "english": "Max health",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:750",
+    "native/vf1fun/vf1fun.cpp:923"
+   ]
+  },
+  {
+   "id": "vf1fun.cure_all_illnesses",
+   "english": "Cure all illnesses",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:751"
+   ]
+  },
+  {
+   "id": "vf1fun.max_happiness",
+   "english": "Max happiness",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:752",
+    "native/vf1fun/vf1fun.cpp:925"
+   ]
+  },
+  {
+   "id": "vf1fun.max_energy",
+   "english": "Max energy",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:753",
+    "native/vf1fun/vf1fun.cpp:926"
+   ]
+  },
+  {
+   "id": "vf1fun.fill_up_fed",
+   "english": "Fill up (Fed)",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:754",
+    "native/vf1fun/vf1fun.cpp:927"
+   ]
+  },
+  {
+   "id": "vf1fun.max_health_cure_illnesses_max_happiness_energy_and_fed",
+   "english": "Max health, cure illnesses, max happiness, energy and fed",
+   "room": 171,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:755"
+   ]
+  },
+  {
+   "id": "vf1fun.add_running_like",
+   "english": "Add Running Like",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:756",
+    "native/vf1fun/vf1fun.cpp:929"
+   ]
+  },
+  {
+   "id": "vf1fun.give_a_random_look",
+   "english": "Give a random look",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:759"
+   ]
+  },
+  {
+   "id": "vf1fun.change_skin_tone",
+   "english": "Change skin tone",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:760"
+   ]
+  },
+  {
+   "id": "vf1fun.set_40ls_s_age_to_18_this_changes_their_age_from_d_to_18",
+   "english": "Set %.40ls's age to 18? This changes their age from %d to 18.",
+   "room": 183,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:776"
+   ]
+  },
+  {
+   "id": "vf1fun.s_for_everyone_in_the_house",
+   "english": "%s for EVERYONE in the house?",
+   "room": 87,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:780"
+   ]
+  },
+  {
+   "id": "vf1fun.s_for_40ls",
+   "english": "%s for %.40ls?",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:781"
+   ]
+  },
+  {
+   "id": "vf1fun.no_birth_tone_is_kept_for_them_yet",
+   "english": "No birth tone is kept for them yet.",
+   "room": 105,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:845"
+   ]
+  },
+  {
+   "id": "vf1fun.head_and_body_are_each_a_number_from_0_to_49",
+   "english": "Head and body are each a number from 0 to 49.",
+   "room": 135,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:854"
+   ]
+  },
+  {
+   "id": "vf1fun.pick_one_villager_set_age_to_18_only_changes_the_selected_vi",
+   "english": "Pick one villager: Set Age to 18 only changes the selected villager.",
+   "room": 204,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:875"
+   ]
+  },
+  {
+   "id": "vf1fun.villager_cheats.2",
+   "english": "Villager Cheats",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:921"
+   ]
+  },
+  {
+   "id": "vf1fun.cure_illnesses",
+   "english": "Cure illnesses",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:924"
+   ]
+  },
+  {
+   "id": "vf1fun.all_of_these",
+   "english": "All of these",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:928"
+   ]
+  },
+  {
+   "id": "vf1fun.change_appearance_hairstyle_and_face_clothes_skin_tone",
+   "english": "Change Appearance (hairstyle and face, clothes, skin tone)",
+   "room": 174,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:932"
+   ]
+  },
+  {
+   "id": "vf1fun.head",
+   "english": "Head:",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:933"
+   ]
+  },
+  {
+   "id": "vf1fun.body",
+   "english": "Body:",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:935"
+   ]
+  },
+  {
+   "id": "vf1fun.change_0_49",
+   "english": "Change (0-49)",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:937"
+   ]
+  },
+  {
+   "id": "vf1fun.random_look",
+   "english": "Random look",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:938"
+   ]
+  },
+  {
+   "id": "vf1fun.set_skin_tone",
+   "english": "Set skin tone",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:942"
+   ]
+  },
+  {
+   "id": "vf1fun.pick_everyone_to_change_everybody_at_once",
+   "english": "Pick Everyone to change everybody at once.",
+   "room": 126,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:944"
+   ]
+  },
+  {
+   "id": "vf1fun.money_0f",
+   "english": "Money: $%.0f",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:965"
+   ]
+  },
+  {
+   "id": "vf1fun.pick_an_item_first",
+   "english": "Pick an item first.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:973"
+   ]
+  },
+  {
+   "id": "vf1fun.buy_ls_for_d",
+   "english": "Buy %ls for $%d?",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:980"
+   ]
+  },
+  {
+   "id": "vf1fun.this_item",
+   "english": "this item",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:980"
+   ]
+  },
+  {
+   "id": "vf1fun.your_item_tray_is_full_use_or_sell_something_first",
+   "english": "Your item tray is full. Use or sell something first.",
+   "room": 156,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:986"
+   ]
+  },
+  {
+   "id": "vf1fun.purchased_ls",
+   "english": "Purchased: %ls.",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:992"
+   ]
+  },
+  {
+   "id": "vf1fun.item",
+   "english": "item",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:992"
+   ]
+  },
+  {
+   "id": "vf1fun.flea_market",
+   "english": "Flea Market",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:1046"
+   ]
+  },
+  {
+   "id": "vf1fun.get_for_free",
+   "english": "Get for free",
+   "room": 80,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:1050"
+   ]
+  },
+  {
+   "id": "vf1fun.roll_the_dice_free_a_popup_event_now",
+   "english": "Roll the Dice (free): a Popup Event now",
+   "room": 117,
+   "drawn_by_game": false,
+   "format": false,
+   "where": [
+    "native/vf1fun/vf1fun.cpp:1105"
    ]
   },
   {
@@ -12454,7 +12519,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1099"
+    "native/vf1fun/vf1fun.cpp:1114"
    ]
   },
   {
@@ -12464,7 +12529,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1130"
+    "native/vf1fun/vf1fun.cpp:1145"
    ]
   },
   {
@@ -12474,7 +12539,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1136"
+    "native/vf1fun/vf1fun.cpp:1151"
    ]
   },
   {
@@ -12484,7 +12549,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1142"
+    "native/vf1fun/vf1fun.cpp:1157"
    ]
   },
   {
@@ -12494,7 +12559,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1161"
+    "native/vf1fun/vf1fun.cpp:1176"
    ]
   },
   {
@@ -12504,7 +12569,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1164"
+    "native/vf1fun/vf1fun.cpp:1179"
    ]
   },
   {
@@ -12514,7 +12579,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1165"
+    "native/vf1fun/vf1fun.cpp:1180"
    ]
   },
   {
@@ -12524,7 +12589,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1166"
+    "native/vf1fun/vf1fun.cpp:1181"
    ]
   },
   {
@@ -12534,7 +12599,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1167"
+    "native/vf1fun/vf1fun.cpp:1182"
    ]
   },
   {
@@ -12544,7 +12609,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1168"
+    "native/vf1fun/vf1fun.cpp:1183"
    ]
   },
   {
@@ -12554,7 +12619,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1169"
+    "native/vf1fun/vf1fun.cpp:1184"
    ]
   },
   {
@@ -12564,7 +12629,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1170"
+    "native/vf1fun/vf1fun.cpp:1185"
    ]
   },
   {
@@ -12574,7 +12639,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1171"
+    "native/vf1fun/vf1fun.cpp:1186"
    ]
   },
   {
@@ -12584,7 +12649,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1172"
+    "native/vf1fun/vf1fun.cpp:1187"
    ]
   },
   {
@@ -12594,7 +12659,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1173"
+    "native/vf1fun/vf1fun.cpp:1188"
    ]
   },
   {
@@ -12604,7 +12669,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1174"
+    "native/vf1fun/vf1fun.cpp:1189"
    ]
   },
   {
@@ -12614,7 +12679,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1175"
+    "native/vf1fun/vf1fun.cpp:1190"
    ]
   },
   {
@@ -12624,7 +12689,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1176"
+    "native/vf1fun/vf1fun.cpp:1191"
    ]
   },
   {
@@ -12634,7 +12699,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1178"
+    "native/vf1fun/vf1fun.cpp:1193"
    ]
   },
   {
@@ -12644,7 +12709,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1179"
+    "native/vf1fun/vf1fun.cpp:1194"
    ]
   },
   {
@@ -12654,7 +12719,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1317"
+    "native/vf1fun/vf1fun.cpp:1332"
    ]
   },
   {
@@ -12664,7 +12729,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1325"
+    "native/vf1fun/vf1fun.cpp:1340"
    ]
   },
   {
@@ -12674,7 +12739,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1899"
+    "native/vf1fun/vf1fun.cpp:1918"
    ]
   },
   {
@@ -12684,7 +12749,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1900"
+    "native/vf1fun/vf1fun.cpp:1919"
    ]
   },
   {
@@ -12694,7 +12759,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1950"
+    "native/vf1fun/vf1fun.cpp:1969"
    ]
   },
   {

@@ -327,7 +327,8 @@ static int Story() {
     // every Story button goes to an Upgrades menu page button, or is handled on the page (Revive)
     for (const auto &link : kStoryLinks)
         CHECK(link.menu == 0 ? link.id == ID_ST_REVIVE
-                             : link.menu >= ID_UP_CHEATS && link.menu < ID_UP_STORY && link.menu != ID_UP_COUNTERS,
+                             : link.menu >= ID_UP_CHEATS && link.menu != ID_UP_COUNTERS
+                                   && (link.menu < ID_UP_STORY || link.menu == ID_UP_CUSTOM),
               "Story button %d goes nowhere", link.id);
     printf("story: %d cases\n", (int)(sizeof kCases / sizeof kCases[0]));
     return gFail ? 1 : 0;

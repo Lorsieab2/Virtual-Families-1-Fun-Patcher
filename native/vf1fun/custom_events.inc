@@ -11,10 +11,13 @@
 // The list is not saved (Island state is not saved), so nothing in a save changes. The filtered events' objects are
 // kept here, never freed. The patcher already left out the custom events and outcomes a ticked filter keeps out.
 //
-// CUSTOM EVENTS (setting CustomEvents): "Custom Events.dat" beside this DLL. The Upgrades menu's "Custom Events..."
-// lists them; the one picked plays as soon as the store's windows close, for Pick an Event's price ($2,000; free with
-// Free and Guaranteed Cheats). A custom event is never part of the game's random draw, so the game's own events keep
-// exactly their odds. Its popups are this DLL's own windows whose text box scrolls: no text is ever cut.
+// CUSTOM EVENTS (setting CustomEvents): "Custom Events.dat" beside this DLL, and the events written in the game. The
+// Upgrades menu's (and the Story page's) "Custom Events..." opens the Custom Event window, where an event is written,
+// as the Virtual Villagers patcher's Custom Island Event opens on its editor (VVFP-ref origin/main dialog 302; the area
+// 1 spec, 2026-12-11); "From the library..." lists every event to play, edit or delete. The one queued plays as soon
+// as the store's windows close, for Pick an Event's price ($2,000; free with Free and Guaranteed Cheats). A custom
+// event is never part of the game's random draw, so the game's own events keep exactly their odds. Its popup is the
+// game's own Random Event popup, whose text scrolls: no text is ever cut.
 // The event's person ({name}, "person" effects) is a family member at home, drawn with this DLL's own random numbers,
 // as are an outcome among several and an amount "5 to 50": the game's rand() is never called more often.
 // Effects (EFFECT_CODES): only what the game's own events or the patcher's proven cheats already do, through the same
@@ -90,6 +93,7 @@ static int gCustomEventCount;
 static int gCompiledEventCount;               // gCustomEvents[0..this) are Custom Events.dat's; the rest are written
 static bool gCustomEventsLoaded;
 static int gCustomPending;                    // the custom event (1-based) to play once the store's windows close
+static int gCustomWho = -1;                   // its family member in the picture (a villager slot), or -1: Random
 
 // A field of a compiled line, unescaped ("\n" becomes a line break the text box shows), as a new wide string.
 static wchar_t *CeText(const char *s, int n) {
@@ -128,15 +132,42 @@ static int CeFields(char *line, char **field, int *len, int max) {
     return k;
 }
 
-// The events written in the game: "Documents\LDW\<exe name>\Virtual Families 1 Patcher Data\Written Custom
+// The events written in the game: "Documents\LDW\<exe name>\Virtual Families 1 Patcher Data\Custom Events\Written
 // Events.dat" (features.inc PatcherDataFolder; the patcher's own folder is replaced by every full patch, so they are
-// never kept there), in the same VF1CE lines. The folder is made only when one is saved. A test sets
-// gCeWrittenFile first, so it never reads or writes the player's Documents.
+// never kept there), in the same VF1CE lines; the same place as Virtual Families 2's (the area 1 spec, 2026-12-11).
+// The folders are made only when one is saved. A test sets gCeWrittenFile (the file) or gCeDataFolder (the patcher
+// data folder) first, so it never reads or writes the player's Documents.
 static wchar_t gCeWrittenFile[MAX_PATH];
+static wchar_t gCeDataFolder[MAX_PATH];
+static bool CeDataFolder(wchar_t *out, int cap, bool make) {
+    if (gCeDataFolder[0]) { wcscpy_s(out, cap, gCeDataFolder); return true; }
+    return PatcherDataFolder(out, cap, make);
+}
 static bool CeWrittenPath(wchar_t *out, int cap, bool make) {
     if (gCeWrittenFile[0]) { wcscpy_s(out, cap, gCeWrittenFile); return true; }
-    if (!PatcherDataFolder(out, cap, make)) return false;
-    wcscat_s(out, cap, L"\\Written Custom Events.dat");
+    if (!CeDataFolder(out, cap, make) || wcslen(out) + 40 >= (size_t)cap) return false;
+    wcscat_s(out, cap, L"\\Custom Events");
+    if (make) CreateDirectoryW(out, 0);
+    wcscat_s(out, cap, L"\\Written Events.dat");
+    return true;
+}
+
+// Before 2026-12-11 the written events were "...\Virtual Families 1 Patcher Data\Written Custom Events.dat". That
+// file is copied to the new place once, while the new one is not there yet; the old file is kept, never deleted or
+// changed, and the Family History log says so. True when it was copied.
+static bool CeMoveWritten() {
+    if (gCeWrittenFile[0]) return false;
+    wchar_t folder[MAX_PATH], old[MAX_PATH], now[MAX_PATH];
+    if (!CeDataFolder(folder, MAX_PATH, false) || wcslen(folder) + 40 >= MAX_PATH) return false;
+    swprintf(old, MAX_PATH, L"%ls\\Written Custom Events.dat", folder);
+    DWORD was = GetFileAttributesW(old);
+    if (was == INVALID_FILE_ATTRIBUTES || (was & FILE_ATTRIBUTE_DIRECTORY)) return false;       // nothing to move
+    if (!CeWrittenPath(now, MAX_PATH, false) || GetFileAttributesW(now) != INVALID_FILE_ATTRIBUTES) return false;
+    if (!CeWrittenPath(now, MAX_PATH, true) || !CopyFileW(old, now, TRUE)) return false;
+    if (LogOn() && LogsRecord)
+        LogsRecord(LOG_EN(L"Custom Events moved"), -1,
+                   LOG_EN(L"Moved: Written Custom Events.dat was copied to Custom Events\\Written Events.dat, in the "
+                          L"same Virtual Families 1 Patcher Data folder.\nThe old file is kept.\n"));
     return true;
 }
 

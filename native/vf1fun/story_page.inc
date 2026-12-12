@@ -4,8 +4,10 @@
 // upgrades, Pick Island Event and the Custom Island Event maker, which sets villagers' values ("anything Cheat
 // Engine can set is supportable") and asks "do this at your own risk" before anything risky that does not crash or
 // corrupt. Virtual Families 1 already has most of it on its own pages, so this page does not copy them:
-//   * Story: buttons that open the existing pages (Pick an Event, Roll the Dice, Revive a Family Member, the Family
-//     page, Services, Cheat Upgrades' money and food, Villager Cheats). Each goes through the Upgrades menu's own
+//   * Story: buttons that open the existing pages (Pick an Event, Custom Events, Roll the Dice, Revive a Family
+//     Member, the Family page, Services, Cheat Upgrades' money and food, Villager Cheats), and Choose Time Skip Amount
+//     (time_skip.inc), beside Pick an Event and Custom Events where VV's story grid has it (the owner, 2026-12-11); it
+//     is Time Controls' own button, greyed out when Time Controls is off. Each goes through the Upgrades menu's own
 //     button (the page closes with that button's id and the menu clicks it), so its setting, price, Free and
 //     Guaranteed Cheats and confirmations are exactly the menu's own. A button whose page is off is greyed out here
 //     too. Free upgrades are Free and Guaranteed Cheats' (its own patch row).
@@ -25,11 +27,12 @@
 #include "owned_upgrades.inc"   // the Owned Upgrades... window (its button is ID_ST_OWNED)
 
 enum { ID_ST_PICK = 800, ID_ST_DICE, ID_ST_REVIVE, ID_ST_FAMILY, ID_ST_SERVICES, ID_ST_CHEATS, ID_ST_VILLAGERS,
-       ID_ST_LIST, ID_ST_AGE, ID_ST_HEALTH, ID_ST_HAPPY, ID_ST_ENERGY, ID_ST_FED, ID_ST_SET, ID_ST_NOTE };
+       ID_ST_LIST, ID_ST_AGE, ID_ST_HEALTH, ID_ST_HAPPY, ID_ST_ENERGY, ID_ST_FED, ID_ST_SET, ID_ST_NOTE, ID_ST_CUSTOM,
+       ID_ST_SKIP };
 
 // The Story buttons and the Upgrades menu button each one clicks (0: handled on this page).
 static const struct { int id; int menu; } kStoryLinks[] = {
-    { ID_ST_PICK, ID_UP_PICK }, { ID_ST_DICE, ID_UP_DICE }, { ID_ST_REVIVE, 0 }, { ID_ST_FAMILY, ID_UP_FAMILY },
+    { ID_ST_PICK, ID_UP_PICK }, { ID_ST_CUSTOM, ID_UP_CUSTOM }, { ID_ST_DICE, ID_UP_DICE }, { ID_ST_REVIVE, 0 }, { ID_ST_FAMILY, ID_UP_FAMILY },
     { ID_ST_SERVICES, ID_UP_SERVICES }, { ID_ST_CHEATS, ID_UP_CHEATS }, { ID_ST_VILLAGERS, ID_UP_VILLAGERS },
 };
 
@@ -254,6 +257,12 @@ static INT_PTR CALLBACK StoryProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         if (gFreeCheats) {
             SetDlgItemTextW(dlg, ID_ST_PICK, TR(L"Pick an Event (free)..."));
             SetDlgItemTextW(dlg, ID_ST_DICE, TR(L"Roll the Dice (free)..."));
+            SetDlgItemTextW(dlg, ID_ST_CUSTOM, TR(L"Custom Events (free)..."));
+        }
+        {   // Choose Time Skip Amount: Time Controls' own button, at its price
+            wchar_t s[128];
+            SetDlgItemTextW(dlg, ID_ST_SKIP, TimeSkipButtonText(s, 128));
+            EnableWindow(GetDlgItem(dlg, ID_ST_SKIP), menu && IsWindowEnabled(GetDlgItem(menu, ID_UP_TIME)));
         }
         UseNameFont(dlg, ID_ST_LIST);
         int stop = 90;
@@ -272,6 +281,8 @@ static INT_PTR CALLBACK StoryProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
             if (ReviveCount) ShowRevive(dlg);
             FillStoryList(dlg);
             ShowStoryValues(dlg);
+        } else if (id == ID_ST_SKIP) {
+            TimeSkipClicked(dlg);
         } else if (id == ID_ST_OWNED) {
             ShowOwnedUpgrades(dlg);
         } else if (id == ID_ST_SET) {
@@ -291,38 +302,41 @@ static INT_PTR CALLBACK StoryProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
 static Template &StoryTemplate() {
     static Template t;
     const DWORD push = BS_PUSHBUTTON | WS_TABSTOP, number = ES_LEFT | ES_NUMBER | WS_BORDER | WS_TABSTOP;
-    t.Begin(TR_N(L"Story / Cheat Upgrades"), 300, 352);
-    t.Item(BUTTON, BS_GROUPBOX, 6, 4, 288, 104, -1, TR_N(L"Story: the patcher's pages for events and family moments"));
+    t.Begin(TR_N(L"Story / Cheat Upgrades"), 300, 392);
+    t.Item(BUTTON, BS_GROUPBOX, 6, 4, 288, 144, -1, TR_N(L"Story: the patcher's pages for events and family moments"));
     t.Item(BUTTON, push, 14, 18, 134, 16, ID_ST_PICK, TR_N(L"Pick an Event..."));
-    t.Item(BUTTON, push, 152, 18, 134, 16, ID_ST_DICE, TR_N(L"Roll the Dice..."));
-    t.Item(BUTTON, push, 14, 38, 134, 16, ID_ST_REVIVE, TR_N(L"Revive a Family Member..."));
-    t.Item(BUTTON, push, 152, 38, 134, 16, ID_ST_FAMILY, TR_N(L"Family: marriage, babies..."));
-    t.Item(BUTTON, push, 14, 58, 134, 16, ID_ST_SERVICES, TR_N(L"Services: Time Warp..."));
-    t.Item(BUTTON, push, 152, 58, 134, 16, ID_ST_CHEATS, TR_N(L"Money and food..."));
-    t.Item(BUTTON, push, 14, 78, 134, 16, ID_ST_VILLAGERS, TR_N(L"Villager Cheats..."));
-    t.Item(BUTTON, push, 152, 78, 134, 16, ID_ST_OWNED, TR_N(L"Owned Upgrades..."));
-    t.Item(BUTTON, BS_GROUPBOX, 6, 112, 288, 212, -1,
+    t.Item(BUTTON, push, 152, 18, 134, 16, ID_ST_CUSTOM, TR_N(L"Custom Events..."));
+    // the label is set when the page opens: "Choose Time Skip Amount ($N)..." (time_skip.inc)
+    t.Item(BUTTON, push, 14, 38, 272, 16, ID_ST_SKIP, TR_N(L"Choose Time Skip Amount..."));
+    t.Item(BUTTON, push, 14, 58, 134, 16, ID_ST_DICE, TR_N(L"Roll the Dice..."));
+    t.Item(BUTTON, push, 152, 58, 134, 16, ID_ST_REVIVE, TR_N(L"Revive a Family Member..."));
+    t.Item(BUTTON, push, 14, 78, 134, 16, ID_ST_FAMILY, TR_N(L"Family: marriage, babies..."));
+    t.Item(BUTTON, push, 152, 78, 134, 16, ID_ST_SERVICES, TR_N(L"Services: Time Warp..."));
+    t.Item(BUTTON, push, 14, 98, 134, 16, ID_ST_CHEATS, TR_N(L"Money and food..."));
+    t.Item(BUTTON, push, 152, 98, 134, 16, ID_ST_VILLAGERS, TR_N(L"Villager Cheats..."));
+    t.Item(BUTTON, push, 14, 118, 134, 16, ID_ST_OWNED, TR_N(L"Owned Upgrades..."));
+    t.Item(BUTTON, BS_GROUPBOX, 6, 152, 288, 212, -1,
            TR_N(L"Set exact values for one family member (a blank box keeps the value)"));
-    t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 14, 126, 272, 78, ID_ST_LIST, L"");
-    t.Item(STATIC, SS_LEFT, 14, 212, 72, 12, -1, TR_N(L"Age (years):"));
-    t.Item(EDIT, number, 88, 210, 54, 14, ID_ST_AGE, L"");
-    t.Item(STATIC, SS_LEFT, 150, 212, 76, 12, -1, TR_N(L"Health (0-100):"));
-    t.Item(EDIT, number, 228, 210, 54, 14, ID_ST_HEALTH, L"");
-    t.Item(STATIC, SS_LEFT, 14, 230, 72, 12, -1, TR_N(L"Happiness (0-100):"));
-    t.Item(EDIT, number, 88, 228, 54, 14, ID_ST_HAPPY, L"");
-    t.Item(STATIC, SS_LEFT, 150, 230, 76, 12, -1, TR_N(L"Energy (0-100):"));
-    t.Item(EDIT, number, 228, 228, 54, 14, ID_ST_ENERGY, L"");
-    t.Item(STATIC, SS_LEFT, 14, 248, 72, 12, -1, TR_N(L"Fed (0-99):"));
-    t.Item(EDIT, number, 88, 246, 54, 14, ID_ST_FED, L"");
-    t.Item(BUTTON, push, 150, 245, 132, 16, ID_ST_SET, TR_N(L"Set these values..."));
-    t.Item(STATIC, SS_LEFT, 14, 266, 272, 32, ID_ST_NOTE,
+    t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 14, 166, 272, 78, ID_ST_LIST, L"");
+    t.Item(STATIC, SS_LEFT, 14, 252, 72, 12, -1, TR_N(L"Age (years):"));
+    t.Item(EDIT, number, 88, 250, 54, 14, ID_ST_AGE, L"");
+    t.Item(STATIC, SS_LEFT, 150, 252, 76, 12, -1, TR_N(L"Health (0-100):"));
+    t.Item(EDIT, number, 228, 250, 54, 14, ID_ST_HEALTH, L"");
+    t.Item(STATIC, SS_LEFT, 14, 270, 72, 12, -1, TR_N(L"Happiness (0-100):"));
+    t.Item(EDIT, number, 88, 268, 54, 14, ID_ST_HAPPY, L"");
+    t.Item(STATIC, SS_LEFT, 150, 270, 76, 12, -1, TR_N(L"Energy (0-100):"));
+    t.Item(EDIT, number, 228, 268, 54, 14, ID_ST_ENERGY, L"");
+    t.Item(STATIC, SS_LEFT, 14, 288, 72, 12, -1, TR_N(L"Fed (0-99):"));
+    t.Item(EDIT, number, 88, 286, 54, 14, ID_ST_FED, L"");
+    t.Item(BUTTON, push, 150, 285, 132, 16, ID_ST_SET, TR_N(L"Set these values..."));
+    t.Item(STATIC, SS_LEFT, 14, 306, 272, 32, ID_ST_NOTE,
            TR_N(L"Age is 0 to 100,000,000 years. A value the game itself never makes (a grown-up made a child, a "
                 L"child made older than 18, an age past the game's oldest) asks first: do this at your own risk."));
     // VV's line under the boxes (VVFP-ref story_custom_ui.inc UI_HEALTH_WARNING), with this game's own rule
-    t.Item(STATIC, SS_LEFT, 14, 300, 272, 20, -1,
+    t.Item(STATIC, SS_LEFT, 14, 340, 272, 20, -1,
            TR_N(L"Warning: health 0 is how the game marks a death, so setting it asks Yes / No first. Every value may "
                 L"be 0; any other risky value asks first too."));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 219, 330, 75, 16, IDOK, TR_N(L"Close"));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 219, 370, 75, 16, IDOK, TR_N(L"Close"));
     return t;
 }
 

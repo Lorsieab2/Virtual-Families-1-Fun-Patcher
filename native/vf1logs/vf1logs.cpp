@@ -1493,6 +1493,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_TimeWarp(int cost, int uni
     t.Init(Body, sizeof(Body));
     t.S("  Cost: $").I(cost).NL();
     t.S("  Age units added: ").I(units).S(" (").U(Years(units)).S(Years(units) == 1 ? " year)" : " years)").NL();
+    t.S("  Changed by: Time Warp").NL();   // as a time skip's steps say "Changed by: Choose Time Skip Amount (...)"
     Generation(t, Generations());
     Write(slot, "Time Warp", Body);
 }
@@ -1503,6 +1504,28 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_Record(const wchar_t *kind
     char k[48];
     Narrow(kind, k, sizeof(k));
     PatcherRecord(k, who, 0, lines);
+}
+
+// A record of `kind` for save slot `slot`'s log, whether or not that family is the one being played (vf1fun
+// time_skip.inc: the end of a time skip a load dropped, written after the load, into the log of the save it was
+// for). The name and the generation lines only for the family being played; another slot's record only into a log
+// that is already there (a new log's first lines name the family being played).
+extern "C" __declspec(dllexport) void __cdecl VF1Logs_RecordSlot(int slot, const wchar_t *kind, int who,
+                                                                 const wchar_t *lines) {
+    if (!VF1Logs_Status.installed || gInLoad || !kind || !kind[0] || !lines || !lines[0] || slot < 1 || slot > 5)
+        return;
+    char k[48];
+    Narrow(kind, k, sizeof(k));
+    if (slot == CurrentSlot()) {
+        PatcherRecord(k, who, 0, lines);
+        return;
+    }
+    unsigned records = 0;
+    if (!NewestFile(slot, &records)) return;
+    Text t;
+    t.Init(Body, sizeof(Body));
+    t.Lines("  ", lines);
+    Write(slot, k, Body);
 }
 
 // vf1fun's More Events and Custom Events (its own popups): a Random Event record as VF1Logs_RandomEvent writes it,

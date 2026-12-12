@@ -804,6 +804,9 @@ class HistoryWorld:
     def patcher_record(self, kind, who, lines):
         self.export("VF1Logs_Record", self.wide(kind), who, self.wide(lines))
 
+    def patcher_record_slot(self, slot, kind, who, lines):
+        self.export("VF1Logs_RecordSlot", slot, self.wide(kind), who, self.wide(lines))
+
     def random_event_ex(self, kind, title, choices=None, who=-1, effects=None, cost=-1):
         self.export("VF1Logs_RandomEventEx", kind, self.wide(title), self.wide(choices), who, self.wide(effects), cost)
 

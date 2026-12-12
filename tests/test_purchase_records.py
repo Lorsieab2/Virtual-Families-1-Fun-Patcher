@@ -433,19 +433,21 @@ def test_time_skip_cancel_no_and_too_poor_are_logged(emu):
     emu.dialog_answer = 0                                             # Cancel, Esc or the X on the years box
     emu.call(emu.dll_export("T_TimeSkip"))
     emu.dialog_answer = 6
-    emu.answers = [IDNO]                                              # No on the price question
+    emu.answers = [IDCANCEL]                                          # Cancel on the price question (OK / Cancel)
     emu.call(emu.dll_export("T_TimeSkip"))
     set_money(emu, price - 1)
+    emu.answers = [IDOK]                                              # OK: then the money is checked
     emu.call(emu.dll_export("T_TimeSkip"))
     assert money(emu) == price - 1 and emu.call(emu.dll_export("T_SkipActive")) == 0
+    assert emu.boxes[-1] == f"This costs ${price}, and your family has ${price - 1}."
     p = f"Price: ${price}"
     assert purchases(emu) == [
         rec("Purchase cancelled", "Item: Choose Time Skip Amount", p, "Charged: nothing",
-            "How: Cancel, Esc or the window's X"),
+            "How: The player pressed Cancel, Esc or the window's X on the years box."),
         rec("Purchase cancelled", "Item: Choose Time Skip Amount", "Years: 6", p, "Charged: nothing",
-            "How: No on the price question"),
+            "How: The player pressed Cancel on the price question."),
         rec("Purchase refused", "Item: Choose Time Skip Amount", "Years: 6", p, "Charged: nothing",
-            f"How: not enough money (${price - 1})")]
+            f"How: The family has only ${price - 1}.")]
 
 
 def test_without_the_log_nothing_is_written_and_nothing_breaks(emu):
