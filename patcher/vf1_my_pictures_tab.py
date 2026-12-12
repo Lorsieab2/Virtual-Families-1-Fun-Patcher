@@ -425,6 +425,11 @@ class MyPicturesTab:
         if folder is None:
             self.maker._tell("info", T("my_pictures.choose_modded", "Choose the modded game folder at the top first."))
             return None
+        # A Yes/No first: this is the one thing Picture Studio writes into a game folder (owner, 2026-12-11).
+        if not self.maker._ask(T("my_pictures.put_in_question", "Put your kept pictures into the game folder "
+                                 "{folder}?\n\nThe game's own pictures they replace are kept, and \"Put the game's "
+                                 "pictures back\" returns them.", folder=folder)):
+            return None
         try:
             result = mp.install(folder, self.library)
         except (OSError, mp.MyPicturesError) as exc:

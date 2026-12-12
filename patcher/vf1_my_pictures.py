@@ -7,7 +7,7 @@ What a "slot" is
     furniture, the store, the screens, the people's sheets. The game loads each one by its name and cuts it into
     cells by its size (theGraphicsManager's image table 0x4F2D00, vf1_game_art.TABLE), so a picture put in a slot
     must be exactly the size of the picture there now: the tab fits yours to that size (stretched, fitted inside
-    with clear edges, filled and cut, or centred at its own size), into the whole picture or one cell of it, and
+    with clear edges, filled and cut, or centered at its own size), into the whole picture or one cell of it, and
     optionally drawn over the game's picture. A .jpg slot gets a JPEG file (encode_jpeg below; the game reads
     .jpg files with libjpeg, vf1_jpeg), always drawn over the game's picture, since a JPEG has no clear parts.
 
@@ -374,7 +374,7 @@ class _BitWriter:
 
 
 def encode_jpeg(image: pi.Image, quality: int = JPEG_QUALITY) -> bytes:
-    """A baseline JPEG (JFIF, 4:4:4, Huffman tables made for the picture) of `image`'s colours; alpha is
+    """A baseline JPEG (JFIF, 4:4:4, Huffman tables made for the picture) of `image`'s colors; alpha is
     ignored (draw the picture over an opaque one first)."""
     w, h = image.width, image.height
     if w < 1 or h < 1 or w > 65535 or h > 65535:
@@ -455,7 +455,7 @@ def encode_jpeg(image: pi.Image, quality: int = JPEG_QUALITY) -> bytes:
 # ------------------------------------------------------------------ making the picture for a slot
 
 def fit_picture(source: pi.Image, width: int, height: int, mode: str = "fit") -> pi.Image:
-    """`source` made `width` x `height`: stretched, fitted inside (clear edges), filled (cut edges) or centred."""
+    """`source` made `width` x `height`: stretched, fitted inside (clear edges), filled (cut edges) or centered."""
     if source.width < 1 or source.height < 1:
         raise MyPicturesError(T("my_pictures.empty", "The picture is empty."))
     out = pi.Image(width, height)

@@ -889,8 +889,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     the game's (a .jpg is always over it: a JPEG has no clear parts, and the tab writes a real baseline JPEG for a
     .jpg slot). The game's picture and yours are shown side by side. *Keep as my picture* saves it, at the slot's
     exact size and format, in the patcher's own `patcher\My Pictures` folder (one kept before goes into
-    `Earlier`, a removed one into `Removed`: nothing is deleted). *Put my pictures in this game folder* writes
-    them into a modded copy only (one with the `Virtual Families 1 Patcher Files` folder), keeping each replaced
+    `Earlier`, a removed one into `Removed`: nothing is deleted). *Put my pictures in this game folder* asks
+    first (Yes/No; No writes nothing), then writes them into a modded copy only (one with the `Virtual Families 1 Patcher Files` folder), keeping each replaced
     file in `Virtual Families 1 Patcher Files\My Pictures\Originals` with a record of both SHA-256s; *Put the
     game's pictures back* moves each original back where the slot still holds your picture (a file changed
     since is left alone). Patching keeps them: before it plans, the patcher puts the originals back (so it sees

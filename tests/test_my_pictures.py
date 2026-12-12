@@ -384,7 +384,15 @@ def test_the_tab(tk_root, modded, tmp_path):
         assert tab.tree.set(node, "yours") == "kept"
         copied = []
         maker.copy_again = lambda: copied.append(True)     # Picture Studio's copy of the pictures is made again
+        before = files(modded)
+        maker.answer = False                               # No: nothing is written, nothing is said
+        said = maker.last_message
+        assert tab.install() is None and files(modded) == before and copied == [] and maker.last_message == said
+        assert maker.asked == [f"Put your kept pictures into the game folder {modded}?\n\nThe game's own pictures "
+                               "they replace are kept, and \"Put the game's pictures back\" returns them."]
+        maker.answer = True
         result = tab.install()
+        assert len(maker.asked) == 2
         assert result.done == ["Images/birdhStrip1.png"] and "next start" in maker.last_message
         assert copied == [True]
         assert (modded / "Images" / "birdhStrip1.png").read_bytes() == kept.read_bytes()

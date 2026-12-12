@@ -19309,6 +19309,14 @@
    ]
   },
   {
+   "name": "my_pictures.put_in_question",
+   "english": "Put your kept pictures into the game folder {folder}?\n\nThe game's own pictures they replace are kept, and \"Put the game's pictures back\" returns them.",
+   "room": 450,
+   "where": [
+    "patcher/vf1_my_pictures_tab.py"
+   ]
+  },
+  {
    "name": "my_pictures.remove",
    "english": "Remove my picture",
    "room": 80,
@@ -21615,8 +21623,8 @@
   },
   {
    "name": "picture_maker.help_tones",
-   "english": "Skin tone recolours the skin as the Skin Tones patch does (offered whether or not the patch is on); Baby's skin tone is the babies on the way's, the one baby the game draws held (each twin or triplet in their own tone in From my save).",
-   "room": 705,
+   "english": "Skin tone recolors the skin as the Skin Tones patch does (offered whether or not the patch is on); Baby's skin tone is the babies on the way's, the one baby the game draws held (each twin or triplet in their own tone in From my save).",
+   "room": 702,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]

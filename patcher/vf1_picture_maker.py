@@ -284,7 +284,7 @@ CUSTOM_DEFAULTS = {"view": "house", "female": True, "age": 18 * 20, "head": 0, "
                    "pose": pp.STANDING_POSE, "direction": 0, "head_turn": pp.FRONT_HEAD, "expression": 0,
                    "babies": 0, "carried": -1, "shadow": True, "ghost": False, "look": "game",
                    "animation": pp.NO_ANIMATION, "tone": pp.GAMES_OWN, "baby_tone": pp.TONE_SAME}
-# Which fields each picture uses (the others are greyed out).
+# Which fields each picture uses (the others are grayed out).
 _SCREEN = {"view", "female", "age", "head", "body", "look", "tone"}
 USES = {
     "house": {"view", "female", "age", "head", "body", "pose", "direction", "head_turn", "babies", "carried",
@@ -360,7 +360,7 @@ def tone_note(art: pp.Art, spec: dict) -> str:
 
 
 def animation_greys(spec: dict) -> set[str]:
-    """The fields an animation sets for itself (greyed out while it is picked): its pose, and its direction when it
+    """The fields an animation sets for itself (grayed out while it is picked): its pose, and its direction when it
     has one of its own (not a walking direction the game picks at random)."""
     animation = spec.get("animation", pp.NO_ANIMATION)
     if animation is None or animation == pp.NO_ANIMATION:
@@ -442,6 +442,8 @@ class PictureMaker:
         self.everything_rebuild = False               # Find game...: the Everything tab copies again when shown
         self.catalogue_folder: Path | None = None
         self.quiet = False                            # tests: messages are kept, not shown
+        self.asked: list[str] = []                    # tests: the Yes/No questions asked while quiet
+        self.answer = True                            # tests: the reply to them
         self.last_message = ""
         self._build()
         self._fill_games()
@@ -968,7 +970,7 @@ class PictureMaker:
               "family member are the game's other whole-body draw (head turned, or facing you at 75%); the family "
               "tree draws a parent full size and a child at 60%, inside its frame's rounded window, from its sex, "
               "hair and face and outfit only."),
-            T("picture_maker.help_tones", "Skin tone recolours the skin as the Skin Tones patch does (offered "
+            T("picture_maker.help_tones", "Skin tone recolors the skin as the Skin Tones patch does (offered "
               "whether or not the patch is on); Baby's skin tone is the babies on the way's, the one baby the game "
               "draws held (each twin or triplet in their own tone in From my save)."))),
                   wraplength=480, justify="left", foreground="#555555").grid(
@@ -1538,6 +1540,14 @@ class PictureMaker:
             except (OSError, pi.PictureError) as exc:
                 failed.append(f"{thing.item.label}: {exc}")
         return saved, failed
+
+    def _ask(self, question: str) -> bool:
+        """A Yes/No in the patcher's own message box (title "Picture Studio"); No does nothing. Quiet (the tests):
+        the question is kept in `asked` and `answer` is the reply."""
+        if self.quiet:
+            self.asked.append(question)
+            return self.answer
+        return bool(messagebox.askyesno(T(TITLE), question, parent=self.window))
 
     def _tell(self, kind: str, text: str) -> None:
         self.last_message = text

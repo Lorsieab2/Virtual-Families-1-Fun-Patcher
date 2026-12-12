@@ -698,7 +698,8 @@ its windows has scroll bars, shown while it needs them.
                     the whole picture or one cell, and see both side by
                     side. Keep as my picture saves it in the patcher's own
                     My Pictures folder. Put my pictures in this game folder
-                    puts them into a modded copy (never the vanilla game),
+                    asks first (No writes nothing), then puts them into a
+                    modded copy (never the vanilla game),
                     keeping each picture it replaces; Put the game's
                     pictures back puts those back. Patching the folder
                     again keeps your pictures in.
