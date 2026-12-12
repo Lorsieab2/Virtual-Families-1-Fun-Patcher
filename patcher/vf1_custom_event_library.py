@@ -24,10 +24,17 @@ lists or game words.
 
 Every check is the patcher's own: the event is written in the file format and read back with vf1_custom_events.parse,
 exactly as Enable/Disable Patches reads it, so the Check tab can never pass an event the patcher would refuse.
+
+Nothing is written until Save (or Save As..., Delete...).  Before a file is written over, its old bytes are copied to
+"Library Backups\\<file>.bak" in the Custom Events folder (the older copy of that file is replaced), and every change
+the window makes is logged, one dated line each, in "Logs\\Custom Event Library.txt" there: the patcher reads only the
+folder's own .txt files, never its subfolders.  Closing, or starting another event, with changes not saved asks
+Yes/No/Cancel (save them, leave them, stay).
 """
 from __future__ import annotations
 
 import copy
+import datetime
 import os
 import re
 import tempfile
@@ -76,12 +83,22 @@ HELP_TEXT = (
     f"Popups scroll in {GAME_NAME}, so text never runs off the screen. The fit meter shows the limits: a title or a "
     f"button's words up to {ce.MAX_TITLE} characters, a page's text or an outcome's result up to "
     f"{ce.MAX_TEXT:,}.\n\n"
+    "Limits\n"
+    f"A page has up to {ce.MAX_CHOICES} buttons, a button up to {ce.MAX_OUTCOMES} outcomes, an outcome up to "
+    f"{ce.MAX_EFFECTS} changes, and an event up to {ce.MAX_PAGES} pages. The patcher puts at most "
+    f"{ce.MAX_EVENTS} events in the game: the first ones that are on and pass every check.\n\n"
     "Saving\n"
-    "Save writes the event to its file in the Custom Events folder and leaves the file's other events as they are; a "
-    "new event gets a file of its own. Events with problems are kept, but the patcher leaves them out until the "
+    "Nothing is written until you click Save. Save writes the event to its file in the Custom Events folder and "
+    "leaves the file's other events as they are; a new event gets a file of its own. Before a file is written over, "
+    "the patcher keeps a copy of it in the folder's Library Backups folder, and every change is written in "
+    "Logs\\Custom Event Library.txt there. Events with problems are kept, but the patcher leaves them out until the "
     "problems on the Check tab are fixed, and an event that is off stays out too. Patch again after a change. Delete "
     "moves the event's file to the Recycle Bin (the file's other events are written back without it). Export and "
-    "Import share an event as a file.")
+    "Import share an event as a file. Closing with changes not saved asks whether to save them first.\n\n"
+    "Left out\n"
+    f"The Virtual Villagers patcher's library has more that {GAME_NAME} cannot do, so it is left out here: changes "
+    "that kill someone, bring new people, start a puzzle, or change skills, titles or faith; the Roles tab (an "
+    "event here has one family member, {name}, or everyone); and the Lists tab and game words.")
 
 SCROLLING = f"Popups scroll in {GAME_NAME}: only the text limits count"
 NO_EVENTS = "(no events saved yet)"
@@ -540,6 +557,51 @@ def write_atomic(path: Path, payload: bytes) -> None:
         raise
 
 
+BACKUP_FOLDER = "Library Backups"
+LOG_FOLDER = "Logs"
+LOG_NAME = "Custom Event Library.txt"
+
+
+def backup_path(path: Path) -> Path:
+    """Where the copy of a library file is kept before it is written over: "Library Backups\\<file>.bak"."""
+    return path.parent / BACKUP_FOLDER / (path.name + ".bak")
+
+
+def keep_backup(path: Path) -> Path | None:
+    """A copy of `path` as it is now (the older copy replaced), before it is written over; None when there is no
+    file yet."""
+    if not path.is_file():
+        return None
+    target = backup_path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    write_atomic(target, path.read_bytes())
+    return target
+
+
+def write_with_backup(path: Path, payload: bytes) -> Path | None:
+    """`payload` into `path`, atomically, after a copy of the old file is kept; the copy, or None (a new file)."""
+    kept = keep_backup(path)
+    write_atomic(path, payload)
+    return kept
+
+
+def log_path(folder: Path) -> Path:
+    return Path(folder) / LOG_FOLDER / LOG_NAME
+
+
+def log_change(folder: Path, words: str, when: datetime.datetime | None = None) -> bool:
+    """One dated line in the library's log (UTF-8, Windows line ends).  False when it could not be written."""
+    stamp = (when or datetime.datetime.now()).strftime("%Y-%m-%d %H:%M:%S")
+    path = log_path(folder)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "a", encoding="utf-8", newline="") as handle:
+            handle.write(f"{stamp}  {words}\r\n")
+    except OSError:
+        return False
+    return True
+
+
 class ChangedOutside(ValueError):
     """The event's file was changed outside the library after the event was opened."""
 
@@ -619,6 +681,14 @@ def library_events(folder: Path | None) -> list[Entry]:
     return entries
 
 
+def beyond_the_limit(entries: list[Entry], file: str, index: int) -> bool:
+    """True when the event is on and passes every check, but comes after the first MAX_EVENTS such events: the
+    patcher leaves it out (vf1_custom_events.compile_events), unless the player's content filters leave out some of
+    the events before it."""
+    usable = [(e.file, e.index) for e in entries if e.enabled and not e.problems]
+    return (file, index) in usable[ce.MAX_EVENTS:]
+
+
 @dataclass
 class Source:
     """Where the open event came from: its file, its place in the file, and its lines as they were read."""
@@ -626,6 +696,7 @@ class Source:
     index: int
     lines: str
     shape: tuple
+    backup: Path | None = None           # the copy of the file kept before the last save wrote over it
 
 
 def read_event(folder: Path, file: str, index: int) -> tuple[ce.CustomEvent, Source]:
@@ -661,8 +732,8 @@ def save_in_file(folder: Path, ev: ce.CustomEvent, source: Source) -> Source:
         raise ChangedOutside(f"{source.file} was changed outside the library after this event was opened")
     block = event_block(ev, source, f.newline)
     text = "".join(lines[:start]) + block + "".join(lines[end:])
-    write_atomic(f.path, f.payload(text))
-    return Source(source.file, source.index, block, shape(ev))
+    kept = write_with_backup(f.path, f.payload(text))
+    return Source(source.file, source.index, block, shape(ev), kept)
 
 
 def add_to_file(folder: Path, ev: ce.CustomEvent, file: str) -> Source:
@@ -681,8 +752,8 @@ def add_to_file(folder: Path, ev: ce.CustomEvent, file: str) -> Source:
         f = FileText(path, False, "")
         newline, index, text = "\r\n", 0, ""
     block = write_event(ev, newline).text
-    write_atomic(path, f.payload(text + block))
-    return Source(file, index, block, shape(ev))
+    kept = write_with_backup(path, f.payload(text + block))
+    return Source(file, index, block, shape(ev), kept)
 
 
 def _recycle(paths: list[Path]) -> None:
@@ -700,6 +771,7 @@ def delete_from_file(folder: Path, source: Source, recycle=None) -> bool:
     if source.index >= len(spans) or "".join(lines[spans[source.index][0]:spans[source.index][1]]) != source.lines:
         raise ChangedOutside(f"{source.file} was changed outside the library after this event was opened")
     start, end = spans[source.index]
+    keep_backup(f.path)
     if len(spans) == 1:
         recycle([f.path])
         return True
@@ -749,6 +821,7 @@ def import_events(path: Path) -> list[ce.CustomEvent]:
 
 # The dialogs, replaced in the tests.
 ASK_YES_NO = messagebox.askyesno
+ASK_YES_NO_CANCEL = messagebox.askyesnocancel
 SHOW_INFO = messagebox.showinfo
 SHOW_ERROR = messagebox.showerror
 ASK_STRING = simpledialog.askstring
@@ -794,6 +867,14 @@ class ScrollingTab(ttk.Frame):
         self.canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
 
 
+def window_size(screen_width: int, screen_height: int) -> tuple[int, int, tuple[int, int]]:
+    """The window's size and its smallest size: never bigger than the screen (less the taskbar's room); on a small
+    screen every tab scrolls instead."""
+    room_w, room_h = max(320, screen_width - 80), max(240, screen_height - 120)
+    width, height = min(WIDTH, room_w), min(HEIGHT, room_h)
+    return width, height, (min(MIN_WIDTH, width), min(MIN_HEIGHT, height))
+
+
 def open_library(parent: tk.Misc, folder: Path, on_close=None) -> tk.Toplevel:
     """The window, for the Custom Events folder `folder`."""
     window = tk.Toplevel(parent)
@@ -802,10 +883,9 @@ def open_library(parent: tk.Misc, folder: Path, on_close=None) -> tk.Toplevel:
         window.transient(parent.winfo_toplevel())
     except tk.TclError:
         pass
-    width = min(WIDTH, max(MIN_WIDTH, window.winfo_screenwidth() - 80))
-    height = min(HEIGHT, max(MIN_HEIGHT, window.winfo_screenheight() - 120))
+    width, height, least = window_size(window.winfo_screenwidth(), window.winfo_screenheight())
     window.geometry(f"{width}x{height}")
-    window.minsize(MIN_WIDTH, MIN_HEIGHT)
+    window.minsize(*least)
     window.resizable(True, True)
     window.library = Library(window, Path(folder), on_close)
     return window
@@ -889,12 +969,42 @@ class Library:
                                ("Delete...", self.delete), ("Import...", self.import_event),
                                ("Export...", self.export_event),
                                ("New from the Example Event", self.new_from_example)):
-            button = ttk.Button(buttons, text=words, command=command)
-            button.pack(side="left", padx=(0, 4))
-            self.buttons[words] = button
+            self.buttons[words] = ttk.Button(buttons, text=words, command=command)
+        self.button_holder = buttons
+        self.button_frames: list[ttk.Frame] = []
+        self.button_rows = 0
+        buttons.bind("<Configure>", lambda e: self._flow_buttons(e.width), add="+")
+        self._flow_buttons(WIDTH)
         # The game's popups always scroll: only the text limits count (vf1_custom_events' MAX_ values).
         self.scrolling_label = ttk.Label(outer, text=SCROLLING)
         self.scrolling_label.pack(anchor="e", pady=(4, 0))
+
+    def _flow_buttons(self, width: int) -> None:
+        """The buttons in a row, carried on in a second row when the window is too narrow (never cut off)."""
+        rows: list[list[ttk.Button]] = [[]]
+        used = 0
+        for button in self.buttons.values():
+            need = button.winfo_reqwidth() + 4
+            if rows[-1] and used + need > max(width, 1):
+                rows.append([])
+                used = 0
+            rows[-1].append(button)
+            used += need
+        if len(rows) == self.button_rows and all(
+                str(b.pack_info().get("in", "")) == str(self.button_frames[i]) for i, row in enumerate(rows)
+                for b in row):
+            return                                            # already laid out so
+        for button in self.buttons.values():
+            button.pack_forget()
+        while len(self.button_frames) < len(rows):
+            frame = ttk.Frame(self.button_holder)
+            frame.pack(fill="x", anchor="w")
+            self.button_frames.append(frame)
+        for i, row in enumerate(rows):
+            for button in row:
+                button.pack(in_=self.button_frames[i], side="left", padx=(0, 4), pady=(0, 2))
+                button.lift()                    # above its row's frame, made after it
+        self.button_rows = len(rows)
 
     def _build_bottom(self, outer) -> None:
         bottom = ttk.Frame(outer)
@@ -903,8 +1013,38 @@ class Library:
         self.status.pack(side="left", fill="x", expand=True)
         bottom.bind("<Configure>", lambda e: self.status.configure(wraplength=max(200, e.width - 200)), add="+")
         ttk.Button(bottom, text="Close", command=self.close).pack(side="right")
-        ttk.Button(bottom, text="Help", command=lambda: SHOW_INFO(TITLE, HELP_TEXT, parent=self.window)).pack(
-            side="right", padx=(0, 6))
+        ttk.Button(bottom, text="Help", command=self.show_help).pack(side="right", padx=(0, 6))
+
+    def show_help(self) -> tk.Toplevel:
+        """The Help, in a window of its own that scrolls (a message box would run off a small screen)."""
+        old = getattr(self, "help_window", None)
+        if old is not None and old.winfo_exists():
+            old.lift()
+            return old
+        top = tk.Toplevel(self.window)
+        top.title(f"{TITLE}: Help")
+        top.transient(self.window)
+        width, height, _least = window_size(top.winfo_screenwidth(), top.winfo_screenheight())
+        top.geometry(f"{min(640, width)}x{min(560, height)}")
+        frame = ttk.Frame(top, padding=10)
+        frame.pack(fill="both", expand=True)
+        ttk.Button(frame, text="OK", command=top.destroy).pack(side="bottom", anchor="e", pady=(8, 0))
+        box = tk.Text(frame, wrap="word", relief="flat", padx=6, pady=6)
+        bar = ttk.Scrollbar(frame, orient="vertical", command=box.yview)
+        box.configure(yscrollcommand=bar.set)
+        bar.pack(side="right", fill="y")
+        box.pack(side="left", fill="both", expand=True)
+        box.tag_configure("heading", font=self.fonts["heading"])
+        for i, part in enumerate(HELP_TEXT.split("\n\n")):
+            heading, _, body = part.partition("\n")
+            box.insert("end", ("\n\n" if i else "") + heading + "\n", "heading")
+            box.insert("end", body)
+        box.configure(state="disabled")
+        top.bind("<Escape>", lambda _e: top.destroy())
+        top.bind("<Return>", lambda _e: top.destroy())
+        self.help_window = top
+        self.help_box = box
+        return top
 
     def _build_tree(self, left) -> None:
         ttk.Label(left, text="The event", font=self.fonts["label"]).pack(anchor="w")
@@ -1860,9 +2000,27 @@ class Library:
         else:
             self.event_box.set(NO_EVENTS)
 
-    def _leave_changes(self) -> bool:
-        return not self.dirty or ASK_YES_NO(TITLE, "This event has changes that are not saved. Leave them?",
-                                            parent=self.window)
+    def _leave_changes(self, doing: str = "going on") -> bool:
+        """True when the open event may be left: no changes, or Yes (saved) or No (left) to the question; Cancel
+        (and Esc, and a Save that did not happen) stays."""
+        if not self.dirty:
+            return True
+        title = self.ev.title.strip() or "(no title)"
+        answer = ASK_YES_NO_CANCEL(TITLE, f"\"{title}\" has changes that are not saved. Save them before {doing}?"
+                                          "\n\nYes saves them, No leaves them, Cancel goes back to the event.",
+                                   parent=self.window, default=messagebox.YES)
+        if answer is None:
+            return False
+        if answer:
+            return self.save() is not None
+        self.log(f"Left the changes to \"{title}\" not saved")
+        return True
+
+    def log(self, words: str) -> None:
+        """A change the window made, in the library's log; a log that cannot be written is said on the status
+        line."""
+        if not log_change(self.folder, words):
+            self.status.configure(text=f"{self.status.cget('text')} (The library's log could not be written.)")
 
     def new(self) -> None:
         if self._leave_changes():
@@ -1897,14 +2055,24 @@ class Library:
         self.dirty = False
         self.list_library()
         self.refresh_now()
+        title = self.ev.title.strip() or "(no title)"
         if self.problems:
             self.status.configure(text=f"{words}, but the patcher leaves it out until the problems on the Check tab "
                                        "are fixed.", foreground=RED)
         elif not self.ev.enabled:
             self.status.configure(text=f"{words}. It is off, so the patcher leaves it out.", foreground="")
+        elif self.source is not None and beyond_the_limit(self.library, self.source.file, self.source.index):
+            self.status.configure(text=f"{words}, but the patcher puts only the first {ce.MAX_EVENTS} events that "
+                                       "are on and pass every check in the game: this one is past them (unless your "
+                                       "content filters leave some of those out).",
+                                  foreground=RED)
         else:
             self.status.configure(text=f"{words}: the patcher puts it in the game when you patch.",
                                   foreground=GREEN)
+        backup = self.source.backup if self.source is not None else None
+        kept = f" (the file as it was: {BACKUP_FOLDER}\\{backup.name})" if backup is not None else ""
+        self.log(f"{words}: \"{title}\"{kept}; {len(self.problems)} problem(s)"
+                 + ("" if self.ev.enabled else "; off"))
 
     def save(self) -> Source | None:
         if self.source is None:
@@ -1914,9 +2082,11 @@ class Library:
         except ChangedOutside as exc:
             SHOW_ERROR(TITLE, f"The event was not saved: {exc}. Use Save As... to keep it in a file of its own, or "
                               "open the event again.", parent=self.window)
+            self.log(f"Not saved: {exc}")
             return None
         except (OSError, UnicodeDecodeError) as exc:
             SHOW_ERROR(TITLE, f"The event could not be saved: {exc}", parent=self.window)
+            self.log(f"Not saved in {self.source.file}: {exc}")
             return None
         self._saved(f"Saved in {self.source.file}")
         return self.source
@@ -1936,6 +2106,7 @@ class Library:
             self.source = add_to_file(self.folder, self.ev, file)
         except (OSError, UnicodeDecodeError) as exc:
             SHOW_ERROR(TITLE, f"The event could not be saved: {exc}", parent=self.window)
+            self.log(f"Not saved in {file}: {exc}")
             return None
         self._saved(f"Saved in {file}")
         return self.source
@@ -1964,16 +2135,22 @@ class Library:
         else:
             words = (f"Delete \"{title}\"? Its file {self.source.file} goes to the Recycle Bin. It can be put back "
                      "from there.")
-        if not ASK_YES_NO(TITLE, words, parent=self.window):
+        if not ASK_YES_NO(TITLE, words, parent=self.window, default=messagebox.NO):
             return
+        file = self.source.file
         try:
-            delete_from_file(self.folder, self.source)
+            gone = delete_from_file(self.folder, self.source)
         except ChangedOutside as exc:
             SHOW_ERROR(TITLE, f"Nothing was deleted: {exc}. Open the event again.", parent=self.window)
+            self.log(f"Not deleted: \"{title}\": {exc}")
             return
         except OSError as exc:
             SHOW_ERROR(TITLE, f"\"{title}\" was left in place: {exc}", parent=self.window)
+            self.log(f"Not deleted: \"{title}\" in {file}: {exc}")
             return
+        self.log(f"Deleted \"{title}\": {file} went to the Recycle Bin"
+                 + ("" if gone else ", and its other events were written back without it")
+                 + f" (the file as it was: {BACKUP_FOLDER}\\{backup_path(self.folder / file).name})")
         self.source = None
         self.dirty = True
         self.list_library()
@@ -2008,10 +2185,11 @@ class Library:
             SHOW_ERROR(TITLE, f"The event could not be exported: {exc}", parent=self.window)
             return None
         self.status.configure(text=f"Exported to {path}.", foreground="")
+        self.log(f"Exported \"{self.ev.title.strip() or '(no title)'}\" to {Path(path).name}")
         return Path(path)
 
     def close(self) -> None:
-        if not self._leave_changes():
+        if not self._leave_changes("closing"):
             return
         self._closed = True
         if self._job is not None:

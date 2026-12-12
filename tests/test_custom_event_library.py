@@ -298,8 +298,10 @@ def tk_root():
 @pytest.fixture
 def dialogs(monkeypatch):
     said = Said()
-    answers = {"yes": True}
+    answers = {"yes": True, "yes_no_cancel": False}
     monkeypatch.setattr(lib, "ASK_YES_NO", lambda title, words, **_k: said.append(words) or answers["yes"])
+    monkeypatch.setattr(lib, "ASK_YES_NO_CANCEL",
+                        lambda title, words, **_k: said.append(words) or answers["yes_no_cancel"])
     monkeypatch.setattr(lib, "SHOW_INFO", lambda title, words, **_k: said.append(words))
     monkeypatch.setattr(lib, "SHOW_ERROR", lambda title, words, **_k: said.append(words))
     said.answers = answers
@@ -445,12 +447,111 @@ def test_new_save_as_and_delete_go_through_the_recycle_bin(window, dialogs, monk
 def test_unsaved_changes_are_asked_about_on_close(window, dialogs):
     library = window.library
     library.title_var.set("Changed")
-    dialogs.answers["yes"] = False
+    dialogs.answers["yes_no_cancel"] = None                      # Cancel (or Esc): the window stays
     library.close()
-    assert window.winfo_exists() and dialogs[-1] == "This event has changes that are not saved. Leave them?"
-    dialogs.answers["yes"] = True
+    assert window.winfo_exists() and library.dirty
+    assert dialogs[-1] == ("\"Changed\" has changes that are not saved. Save them before closing?\n\nYes saves "
+                           "them, No leaves them, Cancel goes back to the event.")
+    dialogs.answers["yes_no_cancel"] = False                     # No: left, not written, and logged
+    before = sorted(p.name for p in library.folder.iterdir())
     library.close()
     assert not window.winfo_exists()
+    assert sorted(p.name for p in library.folder.iterdir()) == sorted(before + [lib.LOG_FOLDER])
+    assert lib.log_path(library.folder).read_bytes().decode("utf-8").endswith(
+        "  Left the changes to \"Changed\" not saved\r\n")
+
+
+def test_yes_saves_before_leaving_and_a_save_not_made_stays(window, dialogs, monkeypatch):
+    library = window.library
+    library.event_box.current(0)
+    library.open_selected()
+    library.title_var.set("The Bigger Bake Sale")
+    dialogs.answers["yes_no_cancel"] = True                      # Yes: saved, then the new event
+    library.new()
+    assert library.source is None and library.ev.title == "A New Event"
+    assert [e.title for e in lib.library_events(library.folder)] == ["The Bigger Bake Sale", "The Lost Kite"]
+    monkeypatch.setattr(lib, "ASK_STRING", lambda *_a, **_k: None)   # Yes, then Cancel on its file name: stays
+    library.title_var.set("Not kept")
+    library.close()
+    assert window.winfo_exists() and library.dirty and library.ev.title == "Not kept"
+
+
+def test_save_keeps_a_backup_and_every_change_is_logged(window, dialogs, monkeypatch):
+    library = window.library
+    path = library.folder / "My Events.txt"
+    original = path.read_bytes()
+    library.event_box.current(1)
+    library.open_selected()
+    assert not (library.folder / lib.BACKUP_FOLDER).exists()      # nothing is written until Save
+    library.enabled_var.set(True)
+    library._enabled_changed()
+    library.save()
+    backup = library.folder / lib.BACKUP_FOLDER / "My Events.txt.bak"
+    assert backup.read_bytes() == original and path.read_bytes() != original
+    monkeypatch.setattr(lib, "ASK_STRING", lambda *_a, **_k: "Another")
+    library.duplicate()
+    library.save()
+    assert not (library.folder / lib.BACKUP_FOLDER / "Another.txt.bak").exists()   # a new file: nothing to keep
+    library.delete()
+    log = lib.log_path(library.folder).read_bytes().decode("utf-8").splitlines()
+    assert [line[21:] for line in log] == [
+        "Saved in My Events.txt: \"The Lost Kite\" (the file as it was: Library Backups\\My Events.txt.bak); "
+        "0 problem(s)",
+        "Saved in Another.txt: \"The Lost Kite copy\"; 0 problem(s)",
+        "Deleted \"The Lost Kite copy\": Another.txt went to the Recycle Bin (the file as it was: Library "
+        "Backups\\Another.txt.bak)"]
+    assert all(lib.re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d  ", line) for line in log)
+    # The patcher reads only the folder's own .txt files: the backups and the log are never events.
+    assert [e.title for e in ce.load_folder(library.folder)] == ["The Bake Sale", "The Lost Kite"]
+
+
+def test_a_backup_is_the_file_as_it_was_before_each_write(tmp_path):
+    folder = library_with(tmp_path)
+    path = folder / "My Events.txt"
+    first = path.read_bytes()
+    ev, source = lib.read_event(folder, path.name, 0)
+    ev.title = "One"
+    source = lib.save_in_file(folder, ev, source)
+    assert source.backup == lib.backup_path(path) and source.backup.read_bytes() == first
+    second = path.read_bytes()
+    ev.title = "Two"
+    lib.save_in_file(folder, ev, source)
+    assert lib.backup_path(path).read_bytes() == second              # the older copy replaced
+    assert not list((folder / lib.BACKUP_FOLDER).glob(".tmp-*"))
+
+
+def test_the_window_fits_any_screen_and_its_buttons_never_run_off():
+    assert lib.window_size(1920, 1080) == (lib.WIDTH, lib.HEIGHT, (lib.MIN_WIDTH, lib.MIN_HEIGHT))
+    width, height, least = lib.window_size(800, 600)
+    assert width <= 800 - 80 and height <= 600 - 120 and least == (width, height)
+
+
+def test_the_buttons_carry_on_in_a_second_row_when_narrow(window):
+    library = window.library
+    library._flow_buttons(lib.WIDTH)
+    assert library.button_rows == 1
+    library._flow_buttons(300)
+    assert library.button_rows > 1
+    assert all(b.winfo_manager() == "pack" for b in library.buttons.values())
+
+
+def test_help_scrolls_and_says_what_is_left_out(window):
+    help_window = window.library.show_help()
+    text = window.library.help_box.get("1.0", "end")
+    assert help_window.winfo_exists() and window.library.help_box.cget("yscrollcommand")
+    for words in ("kill someone", "puzzle", "skills, titles or faith", "Roles tab", "Lists tab",
+                  f"at most {ce.MAX_EVENTS} events", "Library Backups", "Nothing is written until you click Save"):
+        assert words in text, words
+    assert window.library.show_help() is help_window                       # one at a time
+    help_window.destroy()
+
+
+def test_past_the_200_events_the_patcher_uses_is_said():
+    entries = [lib.Entry("a.txt", i, f"E{i}", 0, True) for i in range(ce.MAX_EVENTS + 1)]
+    assert not lib.beyond_the_limit(entries, "a.txt", ce.MAX_EVENTS - 1)
+    assert lib.beyond_the_limit(entries, "a.txt", ce.MAX_EVENTS)
+    entries[0].enabled = False                                           # an event that is off does not count
+    assert not lib.beyond_the_limit(entries, "a.txt", ce.MAX_EVENTS)
 
 
 def test_import_and_export_share_an_event_as_a_file(window, tmp_path, monkeypatch):
@@ -511,3 +612,24 @@ def test_a_button_in_custom_events_settings_and_a_tools_link_each_with_its_guide
     guide = how.guide("custom_event_library")
     assert how.control_title("custom_event_library") == "Custom Event Library"
     assert "Recycle Bin" in " ".join(guide.lines) and "{name}" in " ".join(guide.lines)
+
+
+# ------------------------------------------------------------------ the same module in both games
+
+# The Virtual Families 1 and 2 patchers have one Custom Event Library: patcher/vf1_custom_event_library.py here and
+# src/vf2_custom_event_library.py there are the same file but for the game's number (vf1_/vf2_, "Virtual Families
+# 1"/"2"). Both repositories pin the same hash of the module with the number taken out; a change to the library is
+# made in both and the pin changed in both (tests/test_custom_event_library.py there has this same test).
+TWIN_SHA256 = "aa72eb994b482be3e476a9307a0b39faeb8fcf2aafd469ef7168f507f8eb710f"
+
+
+def twin_text(text: str) -> str:
+    text = text.replace("\r\n", "\n")
+    text = lib.re.sub(r"\bvf[12]_", "vfN_", text)
+    return lib.re.sub(r"Virtual Families [12]\b", "Virtual Families N", text)
+
+
+def test_the_library_is_the_same_module_in_both_games():
+    import hashlib
+    text = Path(lib.__file__).read_bytes().decode("utf-8")
+    assert hashlib.sha256(twin_text(text).encode("utf-8")).hexdigest() == TWIN_SHA256

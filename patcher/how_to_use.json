@@ -931,7 +931,9 @@
         "The tree on the left shows every page, its buttons and each button's outcomes with their chances; the tabs on the right edit the chosen part: its text, its buttons and weights, its changes.",
         "The Check tab lists every problem (click one to go to it) and the chances of every outcome. Popups scroll in this game, so the fit meter shows only the text limits.",
         "When you patch, the patcher puts in the game the events that are on and pass every check. {name} is the first name of the event's family member.",
-        "Delete moves an event's file to the Recycle Bin (its other events are written back without it). Export and Import share an event as a file. New from the Example Event starts from the example."
+        "Delete moves an event's file to the Recycle Bin (its other events are written back without it). Export and Import share an event as a file. New from the Example Event starts from the example.",
+        "Nothing is written until Save, which first keeps a copy in Library Backups and logs every change. Closing unsaved asks Yes, No or Cancel.",
+        "Left out, as this game cannot do them: changes that kill, bring new people, start a puzzle, or change skills, titles or faith; Roles; Lists."
       ]
     },
     "translations": {
