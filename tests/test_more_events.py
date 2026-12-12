@@ -147,7 +147,7 @@ def test_the_trip_is_offered_only_where_the_family_can_pay():
     open_ = _body(src, "static bool MxPlaceOpen(")
     assert "(float)pl.cost > CurrentMoney() - (float)gMeHeld" in open_ and "kept >= MX_TRIP_PICKED" in open_
     assert "gEveryEventOn" not in open_                       # Every Random Event Can Happen never skips the price
-    person = _body(src, "static int MxPickPerson(int m) {")
+    person = _body(src, "static int MxFitList(int m, int *fits) {")
     assert "MxPlaceFor(p, i)" in person and "MxPlaceOpen(p)" in _body(src, "static bool MxPlaceFor(")
     picked = _body(src, "static void MePlayPicked(")
     assert picked.index("gMeHeld = cost;") < picked.index("MePickPerson(k)") < picked.index("gMeHeld = 0;")
@@ -188,7 +188,7 @@ def test_milestone_and_good_news_pick_a_line_that_fits_the_person():
     assert "MxPick(gMxNewsLines, MX_LEN(gMxNewsLines), person)" in news
     assert "(news.flags & MX_FLAG_RAISE) && CeRandom(MX_PROMOTE_ONE_IN) == 0" in news
     assert "MX_WORK_MONEY_LOW, MX_WORK_MONEY_HIGH" in news
-    person = _body(src, "static int MxPickPerson(int m) {")
+    person = _body(src, "static int MxFitList(int m, int *fits) {")
     assert "MxAnyFits(gMxMsLines" in person and "MxAnyFits(gMxNewsLines" in person
     # a signature of the news' own kind (school or office), never the other's
     assert "(gMxNewsSignatures[i].flags & MX_FLAG_WORK) == work" in _body(src, "static int MxPickSignature(")
@@ -201,7 +201,7 @@ def test_the_mixers_join_the_roll_pick_an_event_the_log_and_the_filters():
     natural = _body(src, "static bool MeReplaceNatural(")
     assert "for (int k = 0; k < MoreEventCount(); ++k)" in natural and "MeKind(k) != kind" in natural
     assert [m.kind for m in me.MIXERS] == ["popup", "popup", "email"]
-    assert "if (MeIsMixer(k)) return MxPickPerson(k - ME_COUNT);" in _body(src, "static int MePickPerson(")
+    assert "if (MeIsMixer(k)) return MxFitList(k - ME_COUNT, fits);" in _body(src, "static int MeFitList(")
     assert "if (MeIsMixer(k)) return MxPlay(k - ME_COUNT, person, scene);" in _body(src, "static bool MePlay(")
     play = _body(src, "static bool MxPlay(int m, int person, void *scene) {")
     assert "if (shown) MeLog(gMixers[m].kind, gMixers[m].title, choice, person);" in play
@@ -308,7 +308,7 @@ def test_the_engine_is_wired():
     fun = (NATIVE / "vf1fun.cpp").read_text(encoding="utf-8")
     assert '#include "more_events.inc"' in fun and "InstallMoreEvents();" in fun
     events = (NATIVE / "events.inc").read_text(encoding="utf-8")
-    assert "MePlayPicked(index - kPickMoreBase, scene)" in events
+    assert "MePlayPicked(index - kPickMoreBase, scene, over)" in events
     logs = (ROOT / "native" / "vf1logs" / "vf1logs.cpp").read_text(encoding="utf-8")
     assert "VF1Logs_RandomEvent" in logs
 
@@ -333,12 +333,12 @@ def test_every_random_event_can_happen_skips_ages_and_needs_but_the_tv():
     # technically impossible one (TV Night's TV). The replacement chance does not read it.
     src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
     fits = _body(src, "static bool MePersonFits(")
-    assert fits.index("MeAtHome(i)") < fits.index("if (gEveryEventOn) return true;") < fits.index("MeAge(i)")
+    assert fits.index("MeAtHome(i)") < fits.index("if (MeRelaxed()) return true;") < fits.index("MeAge(i)")
     # someone gone to college or boarding school (+0x13578) is never the person nor counted at home (Codex)
     assert "static bool MeAtHome(int i) { return VillagerPresent(i) && !Villager(i)[0x13578]; }" in src
     assert "if (MeAtHome(i)) ++home;" in _body(src, "static bool MeNeedsHold(")
     needs = _body(src, "static bool MeNeedsHold(")
-    skip = needs.index("if (gEveryEventOn) return true;")
+    skip = needs.index("if (MeRelaxed()) return true;")
     assert needs.index("ME_NEED_TV") < skip < needs.index("ME_NEED_NIGHT") < needs.index("ME_NEED_TWO")
     assert "gEveryEventOn" not in _body(src, "static bool MeReplaceNatural(")
     assert "gEveryEventOn" not in _body(src, "static bool MeFiltersAllow(")
@@ -440,8 +440,8 @@ def test_an_age_limited_mixer_line_never_picks_a_baby():
     # and the DLL picks so: the person, the place, the opening and the closing all by the person's age
     src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
     place_for = _body(src, "static bool MxPlaceFor(")
-    assert "MxPlaceOpen(p) && (MxFits(gMxTripPlaces[p].funny, person) || gEveryEventOn)" in place_for
-    person = _body(src, "static int MxPickPerson(int m) {")
+    assert "MxPlaceOpen(p) && (MxFits(gMxTripPlaces[p].funny, person) || MeRelaxed())" in place_for
+    person = _body(src, "static int MxFitList(int m, int *fits) {")
     assert "any = MxPlaceFor(p, i);" in person and person.index("MeAtHome(i)") < person.index("MxPlaceFor(p, i)")
     trip = _body(src, "static int MxTrip(")
     assert "MxPickPlace(person)" in trip and "MxPick(gMxTripOpenings, MX_LEN(gMxTripOpenings), person)" in trip
@@ -544,7 +544,7 @@ def test_an_event_needs_what_its_words_take_for_granted():
     assert "enum { ME_NEED_CHILD = 7, ME_NEED_JOB = 8, ME_NEED_SPOUSE = 9 };" in src
     assert [me.NEEDS[n] for n in ("their child 5+", "a job", "a spouse at home")] == [7, 8, 9]
     fits = _body(src, "static bool MePersonFits(")
-    skip, age = fits.index("if (gEveryEventOn) return true;"), fits.index("MeAge(i)")
+    skip, age = fits.index("if (MeRelaxed()) return true;"), fits.index("MeAge(i)")
     for check in ("(e.needs & (1u << ME_NEED_JOB)) && !HasCareer(i)",
                   "(e.needs & (1u << ME_NEED_CHILD)) && !MeHasOwnChild(i)",
                   "(e.needs & (1u << ME_NEED_SPOUSE)) && !MeMarriedAtHome(i)"):
@@ -582,6 +582,6 @@ def test_an_event_that_takes_money_needs_the_family_to_have_it():
     cost = _body(src, "static int MeCost(")
     assert "f.code == CE_MONEY && -least > cost" in cost
     needs = _body(src, "static bool MeNeedsHold(")
-    assert needs.index("(float)cost > CurrentMoney() - (float)gMeHeld") < needs.index("if (gEveryEventOn)")
+    assert needs.index("(float)cost > CurrentMoney() - (float)gMeHeld") < needs.index("if (MeRelaxed())")
     picked = _body(src, "static void MePlayPicked(")
     assert picked.index("gMeHeld = cost;") < picked.index("MePickPerson(k)")
