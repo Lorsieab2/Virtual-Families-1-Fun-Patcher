@@ -841,6 +841,164 @@ def test_from_my_save_offers_every_view_for_everyone(tk_root, game, tmp_path):
         maker.close()
 
 
+# ------------------------------------------------------------------ "Save the whole family..."
+# The Virtual Villagers patcher's "Save all in this group..." and "Save the whole village..." (vv_picture_studio.py
+# save_group, save_village and _save_many, :677-740), step for step, with its folder and file names.
+def _widgets(widget):
+    yield widget
+    for child in widget.winfo_children():
+        yield from _widgets(child)
+
+
+def _button(maker, text: str):
+    return next(w for w in _widgets(maker.window) if w.winfo_class() == "TButton" and w.cget("text") == text)
+
+
+def _saving_window(tk_root, monkeypatch, folders, game, chosen=""):
+    """The window with its message boxes and folder dialog kept: (kind, title, text) for each message, the title of
+    each folder dialog asked; the dialog answers `chosen` ("": Cancel)."""
+    said, asked = [], []
+    monkeypatch.setattr(pm.messagebox, "showinfo", lambda title, text, **_k: said.append(("info", title, text)))
+    monkeypatch.setattr(pm.messagebox, "showwarning", lambda title, text, **_k: said.append(("warning", title, text)))
+    monkeypatch.setattr(pm.filedialog, "askdirectory", lambda **k: asked.append(k.get("title")) or chosen)
+    return pm.PictureMaker(tk_root, save_folders=folders, game_folders=[game]), said, asked
+
+
+def test_the_three_save_buttons_are_one_row(tk_root, game, monkeypatch):
+    """As the Virtual Villagers patcher's (vv_picture_studio.py:510-513): side by side, in this order."""
+    maker, _said, _asked = _saving_window(tk_root, monkeypatch, [], game)
+    try:
+        row = _button(maker, "Save the whole family...").master.pack_slaves()
+        assert [b.cget("text") for b in row] == ["Save PNG...", "Save all in this group...", "Save the whole family..."]
+        assert [b.pack_info()["side"] for b in row] == ["left", "left", "left"]
+    finally:
+        maker.close()
+
+
+def test_the_whole_family_with_nobody_listed_a_bad_size_and_cancel(tk_root, game, tmp_path, monkeypatch):
+    maker, said, asked = _saving_window(tk_root, monkeypatch, [], game)
+    try:
+        maker.size_var.set("custom")
+        maker.width_var.set("x")                   # a bad size too: nobody listed is said first, as VV does
+        _button(maker, "Save the whole family...").invoke()
+        assert said == [("info", "Picture Studio", "Pick a save with family members in it first.")] and asked == []
+    finally:
+        maker.close()
+    folder = tmp_path / "saves"
+    _family_save(folder)
+    maker, said, asked = _saving_window(tk_root, monkeypatch, [folder], game)
+    try:
+        before = sorted(tmp_path.rglob("*"))
+        maker.size_var.set("custom")
+        maker.width_var.set("x")
+        assert maker.things and maker.save_family() is None
+        assert said == [("warning", "Picture Studio", "A width or height is a whole number of pixels, 1 or more.")]
+        assert asked == []                                       # no folder asked for
+        said.clear()
+        maker.size_var.set("1x")
+        assert maker.save_family() is None                       # Cancel: nothing said, nothing written
+        assert asked == ["Save the pictures in..."] and said == []
+        assert sorted(tmp_path.rglob("*")) == before
+    finally:
+        maker.close()
+
+
+def test_the_whole_family_saves_every_picture(tk_root, game, tmp_path, monkeypatch):
+    folder, out = tmp_path / "saves", tmp_path / "out"
+    _family_save(folder)
+    out.mkdir()
+    maker, said, asked = _saving_window(tk_root, monkeypatch, [folder], game, chosen=str(out))
+    try:
+        groups = {t.item.location for t in maker.things}
+        assert groups == {"The family", "Only in the family tree", "Store and tool tray"}
+        target = maker.save_family()
+        assert asked == ["Save the pictures in..."] and target == out / "Picture - Virtual Families"
+        assert sorted(p.name for p in target.iterdir()) == sorted(groups)          # a folder for each group
+        for group in groups:                                                      # every picture, "<row label>.png"
+            assert sorted(p.name for p in (target / group).iterdir()) == sorted(
+                pi.safe_file_name(t.english or t.item.label) + ".png" for t in maker.things if t.item.location == group)
+        assert said == [("info", "Picture Studio", f"{len(maker.things)} picture(s) saved in {target}.")]
+        mama = next(t for t in maker.things if t.item.label.startswith("Mama"))       # drawn with the choices shown
+        assert pi.decode_png((target / "The family" / f"{pi.safe_file_name(mama.item.label)}.png").read_bytes()) == \
+            pi.export(maker.render_thing(mama), **maker.export_choice())
+
+        said.clear()                                                              # the folder is taken: " (2)"
+        again = maker.save_family()
+        assert again == out / "Picture - Virtual Families (2)" and len(list(again.rglob("*.png"))) == len(maker.things)
+
+        said.clear()                                                    # a picture that fails: named, the rest saved
+        drawn = maker.render_thing
+
+        def render(thing):
+            if thing is mama:
+                raise pi.PictureError("it cannot be drawn")
+            return drawn(thing)
+        maker.render_thing = render
+        third = maker.save_family()
+        assert third.name == "Picture - Virtual Families (3)"
+        assert said == [("info", "Picture Studio", f"{len(maker.things) - 1} picture(s) saved in {third}.\n"
+                                                   f"Not saved:\n{mama.item.label}: it cannot be drawn")]
+        maker.render_thing = drawn
+
+        said.clear()                                                              # a folder that cannot be made
+        blocker = tmp_path / "a file"
+        blocker.write_bytes(b"")
+        assert maker.save_family(str(blocker)) is None
+        assert len(said) == 1 and said[0][:2] == ("warning", "Picture Studio")
+        assert said[0][2].startswith("The folder could not be made: ")
+    finally:
+        maker.close()
+
+
+def test_a_group_folder_that_cannot_be_made_is_not_saved_and_the_rest_carry_on(tk_root, game, tmp_path, monkeypatch):
+    """The Virtual Families patchers' own rule (kept by the owner, 2026-12-11): a "Not saved" line for each of its
+    pictures, never a stop."""
+    folder, out = tmp_path / "saves", tmp_path / "out"
+    _family_save(folder)
+    out.mkdir()
+    maker, said, _asked = _saving_window(tk_root, monkeypatch, [folder], game, chosen=str(out))
+    try:
+        made = maker._new_folder
+
+        def new_folder(where, name):
+            if name == "Only in the family tree":
+                raise OSError("no room")
+            return made(where, name)
+        maker._new_folder = new_folder
+        target = maker.save_family()
+        tree = [t for t in maker.things if t.item.location == "Only in the family tree"]
+        assert tree and sorted(p.name for p in target.iterdir()) == ["Store and tool tray", "The family"]
+        assert said == [("info", "Picture Studio", f"{len(maker.things) - len(tree)} picture(s) saved in {target}.\n"
+                         "Not saved:\n" + "\n".join(f"{t.item.label}: no room" for t in tree))]
+    finally:
+        maker.close()
+
+
+def test_save_all_in_this_group_uses_the_virtual_villagers_names(tk_root, game, tmp_path, monkeypatch):
+    """Nothing picked: VV's sentence. The folder "<family> - <group>" (" (2)" when taken) and each picture
+    "<row label>.png", as VV's save_group."""
+    folder, out = tmp_path / "saves", tmp_path / "out"
+    _family_save(folder)
+    out.mkdir()
+    maker, said, asked = _saving_window(tk_root, monkeypatch, [folder], game, chosen=str(out))
+    try:
+        maker.save_tree.selection_set(())
+        assert maker.save_all() is None and asked == []
+        assert said == [("info", "Picture Studio", "Pick a group in the list (or anyone in it) first.")]
+        said.clear()
+        group = maker.save_tree.get_children()[0]                     # a group's own row: everyone in it
+        maker.save_tree.selection_set(group)
+        home = [t for t in maker.things if t.item.location == "The family"]
+        target = maker.save_all()
+        assert asked == ["Save the pictures in..."] and target == out / "Picture - The family"
+        assert sorted(p.name for p in target.iterdir()) == sorted(f"{t.item.label}.png" for t in home)
+        assert said == [("info", "Picture Studio", f"{len(home)} picture(s) saved in {target}.")]
+        maker.save_tree.selection_set(maker.save_tree.get_children(group)[0])    # anyone in it: the same group
+        assert maker.save_all() == out / "Picture - The family (2)"
+    finally:
+        maker.close()
+
+
 def test_the_tools_tab_opens_it():
     source = (ROOT / "patcher" / "vf1_patcher_gui.py").read_text(encoding="utf-8")
     assert '(T("gui.link.picture_studio", "Picture Studio..."), self.picture_maker, "picture_maker")' in source       # the link and its "?"

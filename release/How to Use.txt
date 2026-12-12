@@ -671,8 +671,11 @@ its windows has scroll bars, shown while it needs them.
                     Save PNG: the game's size, 2x, 4x or your own width
                     and height, with or without a small margin (Every
                     picture can keep a picture's whole size). Save all
-                    puts each picture in a folder for its category. Saves
-                    are only read.
+                    puts each picture in a folder for its category. On
+                    From my save, Save all in this group saves everyone
+                    in the group picked; Save the whole family saves
+                    everyone, a folder for each group. Saves are only
+                    read.
                     My pictures: put your own picture in place of one of
                     the game's (the house's map tiles, furniture, the
                     store, screens...). Pick the game's picture, then make

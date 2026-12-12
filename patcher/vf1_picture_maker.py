@@ -5,7 +5,8 @@ Laid out as the Fish and Plant Tycoon patcher's Picture Studio (src/picture_stud
 
 * "From my save": the save folder and the family (read only); the family members, at home and those who
   left home, then the outfits in the store and the tool tray, each drawn as the game draws them now (their
-  age, hair and face, outfit, a baby on the way); "Save PNG..." and "Save all in this group...".
+  age, hair and face, outfit, a baby on the way); "Save PNG...", "Save all in this group..." and "Save the whole
+  family..." (everyone, a folder for each group), as the Virtual Villagers patcher's three.
 * "Make your own": a family member from parts (gender, age, hair and face 0-49, outfit 0-49), in the
   house (every pose, direction and head turn, a shadow, as a ghost, carrying something), as the
   portrait, the random event picture, the house screen's picture of the selected family member or in the family
@@ -507,12 +508,16 @@ class PictureMaker:
         self.saved_views = list(self.saved_boxes["view"]["choices"])
         self.saved_greys = ttk.Label(ways, text="", wraplength=480, justify="left", foreground="#555555")
         self.saved_greys.grid(row=len(SAVED_FIELDS), column=0, columnspan=2, sticky="w", pady=(6, 0))
+        # The three in one row, as the Virtual Villagers patcher's "Save PNG...", "Save all in this group..." and
+        # "Save the whole village..." (vv_picture_studio.py:510-513).
         buttons = ttk.Frame(right, padding=(10, 6))
         buttons.pack(fill="x")
         ttk.Button(buttons, text=T("picture_maker.save_png", "Save PNG..."), command=lambda: self.save_png("save")).pack(
-            anchor="w")
+            side="left")
         ttk.Button(buttons, text=T("picture_maker.save_group", "Save all in this group..."),
-                   command=self.save_all).pack(anchor="w", pady=(6, 0))
+                   command=self.save_all).pack(side="left", padx=(6, 0))
+        ttk.Button(buttons, text=T("picture_maker.save_family", "Save the whole family..."),
+                   command=self.save_family).pack(side="left", padx=(6, 0))
 
     def _fill_games(self) -> None:
         seen, values = set(), []
@@ -1148,14 +1153,59 @@ class PictureMaker:
                                     error=exc))
             return None
 
-    def save_all(self, folder: str | None = None) -> Path | None:
+    # "Save all in this group..." and "Save the whole family...": the Virtual Villagers patcher's "Save all in this
+    # group..." and "Save the whole village..." (vv_picture_studio.py save_group, save_village, _save_many, _save_items,
+    # _new_folder and _village_label, :677-740), step for step and in its order, with its folder and file names.
+    @staticmethod
+    def _new_folder(folder: Path, name: str) -> Path:
+        """folder/name made new, or "name (2)", "name (3)"... when that is taken (vv_picture_studio.py:677-684)."""
+        target = Path(folder) / pi.safe_file_name(name)
+        n = 2
+        while target.exists():
+            target = Path(folder) / pi.safe_file_name(f"{name} ({n})")
+            n += 1
+        target.mkdir(parents=True)
+        return target
+
+    def _family_label(self) -> str:
+        """The family's name, as the Family box shows it after "Save N: " (vv_picture_studio.py:703-704,
+        _village_label), in English: it becomes a folder name. VV falls back to "Save" when no save is picked (never
+        reached here: nobody is listed then)."""
+        slot = self.current_slot()
+        return slot.family if slot is not None else "Save"
+
+    def selected_location(self) -> str | None:
+        """The group picked in the list, or the group of the one picked (vv_picture_studio.py:549-554)."""
         selection = self.save_tree.selection()
         if not selection:
-            self._tell("info", T("picture_maker.anyone_first", "Pick a group (or anyone in it) first."))
             return None
-        node = selection[0]
-        thing = self.thing_nodes.get(node)
-        location = thing.item.location if thing is not None else self.group_locations[node]
+        thing = self.thing_nodes.get(selection[0])
+        return thing.item.location if thing is not None else self.group_locations.get(selection[0])
+
+    def save_all(self, folder: str | None = None) -> Path | None:
+        """"Save all in this group...": everyone in the group picked, each "<row label>.png", in a new folder
+        "<family> - <group>" (vv_picture_studio.py:706-712)."""
+        location = self.selected_location()
+        if location is None:
+            self._tell("info", T("picture_maker.group_in_list_first", "Pick a group in the list (or anyone in it) "
+                                 "first."))
+            return None
+        return self._save_many([t for t in self.things if t.item.location == location], folder,
+                               f"{self._family_label()} - {location}", by_group=False)
+
+    def save_family(self, folder: str | None = None) -> Path | None:
+        """"Save the whole family...": everyone in From my save, a folder for each group, in a new folder
+        "<family> - Virtual Families" (vv_picture_studio.py:714-718; VV's GAMES[self.game] is one of its five games,
+        here the one game)."""
+        if not self.things:
+            self._tell("info", T("picture_maker.family_save_first", "Pick a save with family members in it first."))
+            return None
+        return self._save_many(self.things, folder, f"{self._family_label()} - {pp.GAME_TITLE}", by_group=True)
+
+    def _save_many(self, things, folder, name: str, by_group: bool) -> Path | None:
+        """A bad Custom size is said first; then the folder dialog (Cancel does nothing); a new folder `name` (" (2)"
+        when taken); the pictures; the message: how many, where, and up to 10 that were not saved
+        (vv_picture_studio.py:720-740). No log line: the Virtual Villagers patcher logs no picture save."""
         try:
             options = self.export_choice()
         except pi.PictureError as exc:
@@ -1166,34 +1216,41 @@ class PictureMaker:
                                                                          "in..."))
         if not folder:
             return None
-        slot = self.current_slot()
-        stem = pi.safe_file_name(f"The {slot.family} family - {location}" if slot else location)
-        target = Path(folder) / stem
-        n = 2
-        while target.exists():
-            target = Path(folder) / f"{stem} ({n})"
-            n += 1
         try:
-            target.mkdir(parents=True)
+            target = self._new_folder(Path(folder), name)
         except OSError as exc:
             self._tell("warning", T("picture_maker.folder_not_made", "The folder could not be made: {error}",
                                     error=exc))
             return None
-        saved, failed = 0, []
-        for item in self.things:
-            if item.item.location != location:
-                continue
-            try:
-                pi.save_png(self.render_thing(item), pi.unique_path(target, pi.safe_file_name(item.english or
-                                                                                         item.item.label)), **options)
-                saved += 1
-            except (OSError, pi.PictureError) as exc:
-                failed.append(f"{item.item.label}: {exc}")
+        saved, failed = self._save_items(things, target, options, by_group)
         text = T("picture_maker.saved_group", "{count} picture(s) saved in {folder}.", count=saved, folder=target)
         if failed:
             text += "\n" + T("picture_maker.not_saved", "Not saved:") + "\n" + "\n".join(failed[:10])
         self._tell("info", text)
         return target
+
+    def _save_items(self, things, target: Path, options: dict, by_group: bool) -> tuple[int, list[str]]:
+        """Each picture "<row label>.png" (in English: a file name; " (2)" when taken), drawn with the choices shown,
+        with `by_group` in a subfolder for its group (vv_picture_studio.py:686-701). VV makes a group's subfolder
+        outside its try, so a subfolder that cannot be made stops its saving with no message; here (the Virtual
+        Families patchers' own rule, kept by the owner, 2026-12-11) each of that group's pictures gets a "Not saved"
+        line and the rest carry on."""
+        saved, failed = 0, []
+        folders: dict[str, Path] = {}
+        for thing in things:
+            try:
+                where = target
+                if by_group:
+                    where = folders.get(thing.item.location)
+                    if where is None:
+                        where = folders[thing.item.location] = self._new_folder(target, thing.item.location)
+                image = self.render_thing(thing)
+                pi.save_png(image, pi.unique_path(where, pi.safe_file_name(thing.english or thing.item.label)),
+                            **options)
+                saved += 1
+            except (OSError, pi.PictureError) as exc:
+                failed.append(f"{thing.item.label}: {exc}")
+        return saved, failed
 
     def _tell(self, kind: str, text: str) -> None:
         self.last_message = text

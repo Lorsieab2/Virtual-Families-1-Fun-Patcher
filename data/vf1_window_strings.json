@@ -21028,14 +21028,6 @@
    ]
   },
   {
-   "name": "picture_maker.anyone_first",
-   "english": "Pick a group (or anyone in it) first.",
-   "room": 111,
-   "where": [
-    "patcher/vf1_picture_maker.py"
-   ]
-  },
-  {
    "name": "picture_maker.babies_none",
    "english": "None",
    "room": 80,
@@ -21159,6 +21151,14 @@
    "name": "picture_maker.family",
    "english": "Family:",
    "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.family_save_first",
+   "english": "Pick a save with family members in it first.",
+   "room": 132,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -21407,6 +21407,14 @@
    "name": "picture_maker.group_first",
    "english": "Pick a group (or a picture in it) first.",
    "room": 120,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.group_in_list_first",
+   "english": "Pick a group in the list (or anyone in it) first.",
+   "room": 147,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -21670,6 +21678,14 @@
   {
    "name": "picture_maker.px",
    "english": "px",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.save_family",
+   "english": "Save the whole family...",
    "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"

@@ -812,7 +812,11 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     animations draw what is carried and the babies 10 or 20 pixels lower (0x48A105), the newspaper and magazines
     while lying down, and one hides the shadow (0x48B694). With the game
     folder's own pictures, the stock ones (Original Files) or the patcher's own (payload). PNGs are transparent,
-    at game size, 2x, 4x or a custom size. Every rule comes from the game's own draw code (CVillagerManager
+    at game size, 2x, 4x or a custom size. **Save PNG...**, **Save all in this group...** and **Save the whole
+    family...** sit in one row under the choices, as the Virtual Villagers patcher's three: a group's pictures go into
+    a new folder "<family> - <group>", each "<row label>.png" (" (2)" when taken); the whole family goes into a new
+    folder "<family> - Virtual Families", a folder for each group (a group folder that cannot be made is named under
+    "Not saved" and the rest are saved). Every rule comes from the game's own draw code (CVillagerManager
     0x48B4D0, CVillager 0x486B60, 0x496A10, Assets\animpts.dat and the loader 0x450F99, the blitter 0x404C30), and
     `tests/test_picture_maker.py` proves it with `tests/picture_emu.py`: the game's own drawing code runs in
     Unicorn on the vanilla exe and every planned draw (file, cell, place, scale, alpha) must equal the game's, at
