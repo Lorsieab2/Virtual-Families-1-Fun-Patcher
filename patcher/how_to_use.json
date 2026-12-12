@@ -143,9 +143,9 @@
         "In the store, click Upgrades, then Time Controls: pause and resume the game, or choose Slow, Normal or Fast (the game's own speeds), 5x or 10x.",
         "Time Warp moves everyone at home three years on: birthdays, leaving home and old age still happen as usual.",
         "Time Warp costs the store's Time Warp price ($2,000, times the Prices slider); a family that cannot afford it is told so. Free with Free and Guaranteed Cheats.",
-        "Choose Time Skip Amount (on Time Controls, and in the Details screen's Upgrades window): type 1 to 72 years. The family moves on that many years, one Time Warp at a time, for the Time Warp's price once.",
+        "Choose Time Skip Amount (on Time Controls, and in the Details screen's Upgrades window): type 1 to 72 years. The family moves on that many years, a Time Warp at a time, for one Time Warp's price.",
         "It cannot start while the game is paused. Keep the game running until a message says the years have passed; it waits while paused or a game message is up. A Time Warp is refused while it runs.",
-        "It survives a quit: save the game and the rest of the years go on when you load that same save, with no new charge. Loading another family, or another version of that save, ends it, and the Family History log says so.",
+        "It survives a quit: load that same save and the rest of the years go on, with no new charge. Loading another family, or another version of that save, ends it (the Family History log says so).",
         "The speed you pick is never saved: a family always comes back at normal speed.",
         "On by default, and not a cheat, as in the Virtual Families 2 patcher. Not yet tested in a running game."
       ]
@@ -193,10 +193,10 @@
     {
       "ids": ["CustomEvents"],
       "guide": [
-        "Adds Custom Events to the Upgrades button: events you write yourself, played when you pick one.",
-        "Write them in plain text files in the Custom Events folder beside How to Use.txt. The example file there is off and shows how.",
-        "Or write one in the game: Upgrades, Custom Events... opens the Custom Event window on the editor (event title, description, up to 4 answers, each with outcomes and effects, and the family member in the picture). Queue event saves it beside your saves, so patching again keeps it, and buys it; Cancel keeps what you wrote for next time.",
-        "From the library... lists every event to play, edit or delete (Delete keeps a copy of the file first). Not in this game... says what a Virtual Villagers event can do that this game cannot. An event written in the game has one page; pages that branch are written in the folder.",
+        "Adds Custom Events to the Upgrades button: events you write yourself. Write them in .txt files in the Custom Events folder beside How to Use.txt (the example file there is off and shows how).",
+        "Or write one in the game: Upgrades, Custom Events... (event title, description, up to 4 answers with outcomes and effects, and the family member in the picture).",
+        "Queue event saves it beside your saves (patching again keeps it) and buys it; Cancel keeps what you wrote. It has one page; pages that branch are written in the folder.",
+        "From the library... plays, edits or deletes an event (Delete keeps a copy of the file first). Not in this game... says what a Virtual Villagers event can do that this game cannot.",
         "An event has its text, up to 4 choices, random outcomes and pages that branch, with money, food, happiness, health, sickness and the other effects the game's own events have.",
         "Settings... shows every event found and what the patcher will do with it. Click Enable/Disable Patches after writing or changing one.",
         "$2,000 each, like Pick an Event (free with Free and Guaranteed Cheats). It shows in the game's own popup, in the game's own fonts; long text scrolls, never cut.",
