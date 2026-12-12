@@ -1543,10 +1543,11 @@ def _collectibles() -> list[Fact]:
         Fact(g, with_patcher("FixVanillaGameBugs", "a pickup removes only an item within the drop's own 30 pixels: "
                              "the one dropped on (a single pickup is unchanged)."), E, sub=True),
         Fact(g, with_patcher("AllChildrenCollectTogether", "a child (under 14) dropped on a collectible gives one "
-                             "to every other child at home who could be dragged, at once, through the game's own "
-                             "collecting (new in the collection, or sold online); then they run over and pick it up "
-                             "for show only. Teens, grown-ups and messes are left out; the dropped child's own "
-                             "pickup is unchanged."), E, sub=True),
+                             "to that child and to every other child at home who could be dragged, at once, through "
+                             "the game's own collecting (new in the collection, or sold online); then the others run "
+                             "over and pick it up for show only. The item stays until the dropped child picks it up, "
+                             "as in the original game, and nobody is paid twice for one item. Teens, grown-ups and "
+                             "messes are left out."), C, sub=True),
         Fact(g, "Collecting: the first of each item goes into its collection and counts toward that collection's "
                 "trophy (12 needed). A second one of an item already collected is sold online at once: $5 common, "
                 "$15 uncommon, $50 rare, counted as earnings and toward the Recycler, Monetizer and Seller "
