@@ -80,17 +80,21 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    Events). Write it in a .txt file in the Custom Events
                    folder beside this file; the example file there (off)
                    shows how. Click Enable/Disable Patches after each
-                   change. Or write it in the game: Write a New Event...
-                   in the Custom Events window (a title, its text, up to
-                   4 answers, each with its outcomes, chances and
-                   effects). It is saved beside your saves, so patching
-                   again keeps it; Edit... and Delete change or remove
-                   it. An event written in the game has one page; pages
-                   that branch are written in the folder. It pops up as
-                   soon as the Upgrades menu is closed; its text scrolls,
-                   so it is never cut. Custom events never change how
-                   often the game's own events come. Cancel closes the
-                   window without playing or paying.
+                   change. Or write it in the game: the Custom Event
+                   window opens on the editor (an event title, its
+                   description, up to 4 answers, each with its outcomes,
+                   chances and effects, and the family member in the
+                   picture). Queue event saves it beside your saves, so
+                   patching again keeps it, and buys it. Cancel keeps
+                   what you wrote for next time. From the library...
+                   lists every event to play, edit or delete; Not in
+                   this game... says what a Virtual Villagers event can
+                   do that this game cannot. An event written in the
+                   game has one page; pages that branch are written in
+                   the folder. It pops up as soon as the Upgrades menu
+                   is closed; its text scrolls, so it is never cut.
+                   Custom events never change how often the game's own
+                   events come.
   More Events      (patch More Events, off by default; Owner's Defaults
                    ticks it) the owner's 68 new Random Events: 29 letters
                    in the inbox and 39 popups. The Family Trip, Milestone

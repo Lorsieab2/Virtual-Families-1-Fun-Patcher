@@ -139,7 +139,10 @@ static void OutfitsReset();
 static void EventMailAfterLoad(void *state, int slot);  // event_mail.inc (picked e-mails on the computer)
 static void EventMailAfterSave(void *state, int slot);
 static void EventMailReset();
-static void TimeSkipDrop();   // time_skip.inc: a time skip under way ends with its family (a load, Start Over)
+static void TimeSkipDrop();   // time_skip.inc: a time skip under way ends with its family (Start Over, a new family)
+static void TimeSkipBeforeLoad();             // time_skip.inc: a load drops the skip in memory (its save keeps it)
+static void TimeSkipAfterLoad(void *state, int slot);   // time_skip.inc: the skip that waits in the loaded save
+static void TimeSkipAfterSave(void *state, int slot);   // time_skip.inc: the skip under way, kept for that save
 static void TimeSkipTick();   // time_skip.inc: its next step (FeaturesTick)
 
 typedef bool (__thiscall *SlotFn)(void *state, int slot);
@@ -154,7 +157,7 @@ static void RestoreGameTimeSpeed(int speed);
 // Speed: CGameTime runs at 10/speed, so 5 is 2x, 2 is 5x and 1 is 10x.
 static int gWantedSpeed = 10;
 static bool __fastcall GameStateLoad(void *state, void *, int slot) {
-    TimeSkipDrop();
+    TimeSkipBeforeLoad();
     bool ok = OriginalGameStateLoad(state, slot);
     if (ok) {
         gWantedSpeed = 10;                  // also when the save already holds normal speed
@@ -167,6 +170,7 @@ static bool __fastcall GameStateLoad(void *state, void *, int slot) {
         HelpersAfterLoad();
         OutfitsAfterLoad(state, slot);
         EventMailAfterLoad(state, slot);
+        TimeSkipAfterLoad(state, slot);
     }
     return ok;
 }
@@ -185,6 +189,7 @@ static bool __fastcall GameStateSave(void *state, void *, int slot) {
         SaveVillageState(slot);
         OutfitsAfterSave(state, slot);
         EventMailAfterSave(state, slot);
+        TimeSkipAfterSave(state, slot);
         if (TextFlushNames) TextFlushNames();   // a name stored just before the save is in its Names file too
     }
     return ok;

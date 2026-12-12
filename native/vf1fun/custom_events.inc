@@ -11,10 +11,13 @@
 // The list is not saved (Island state is not saved), so nothing in a save changes. The filtered events' objects are
 // kept here, never freed. The patcher already left out the custom events and outcomes a ticked filter keeps out.
 //
-// CUSTOM EVENTS (setting CustomEvents): "Custom Events.dat" beside this DLL. The Upgrades menu's "Custom Events..."
-// lists them; the one picked plays as soon as the store's windows close, for Pick an Event's price ($2,000; free with
-// Free and Guaranteed Cheats). A custom event is never part of the game's random draw, so the game's own events keep
-// exactly their odds. Its popups are this DLL's own windows whose text box scrolls: no text is ever cut.
+// CUSTOM EVENTS (setting CustomEvents): "Custom Events.dat" beside this DLL, and the events written in the game. The
+// Upgrades menu's (and the Story page's) "Custom Events..." opens the Custom Event window, where an event is written,
+// as the Virtual Villagers patcher's Custom Island Event opens on its editor (VVFP-ref origin/main dialog 302; the area
+// 1 spec, 2026-12-11); "From the library..." lists every event to play, edit or delete. The one queued plays as soon
+// as the store's windows close, for Pick an Event's price ($2,000; free with Free and Guaranteed Cheats). A custom
+// event is never part of the game's random draw, so the game's own events keep exactly their odds. Its popup is the
+// game's own Random Event popup, whose text scrolls: no text is ever cut.
 // The event's person ({name}, "person" effects) is a family member at home, drawn with this DLL's own random numbers,
 // as are an outcome among several and an amount "5 to 50": the game's rand() is never called more often.
 // Effects (EFFECT_CODES): only what the game's own events or the patcher's proven cheats already do, through the same
@@ -90,6 +93,7 @@ static int gCustomEventCount;
 static int gCompiledEventCount;               // gCustomEvents[0..this) are Custom Events.dat's; the rest are written
 static bool gCustomEventsLoaded;
 static int gCustomPending;                    // the custom event (1-based) to play once the store's windows close
+static int gCustomWho = -1;                   // its family member in the picture (a villager slot), or -1: Random
 
 // A field of a compiled line, unescaped ("\n" becomes a line break the text box shows), as a new wide string.
 static wchar_t *CeText(const char *s, int n) {
@@ -128,15 +132,42 @@ static int CeFields(char *line, char **field, int *len, int max) {
     return k;
 }
 
-// The events written in the game: "Documents\LDW\<exe name>\Virtual Families 1 Patcher Data\Written Custom
+// The events written in the game: "Documents\LDW\<exe name>\Virtual Families 1 Patcher Data\Custom Events\Written
 // Events.dat" (features.inc PatcherDataFolder; the patcher's own folder is replaced by every full patch, so they are
-// never kept there), in the same VF1CE lines. The folder is made only when one is saved. A test sets
-// gCeWrittenFile first, so it never reads or writes the player's Documents.
+// never kept there), in the same VF1CE lines; the same place as Virtual Families 2's (the area 1 spec, 2026-12-11).
+// The folders are made only when one is saved. A test sets gCeWrittenFile (the file) or gCeDataFolder (the patcher
+// data folder) first, so it never reads or writes the player's Documents.
 static wchar_t gCeWrittenFile[MAX_PATH];
+static wchar_t gCeDataFolder[MAX_PATH];
+static bool CeDataFolder(wchar_t *out, int cap, bool make) {
+    if (gCeDataFolder[0]) { wcscpy_s(out, cap, gCeDataFolder); return true; }
+    return PatcherDataFolder(out, cap, make);
+}
 static bool CeWrittenPath(wchar_t *out, int cap, bool make) {
     if (gCeWrittenFile[0]) { wcscpy_s(out, cap, gCeWrittenFile); return true; }
-    if (!PatcherDataFolder(out, cap, make)) return false;
-    wcscat_s(out, cap, L"\\Written Custom Events.dat");
+    if (!CeDataFolder(out, cap, make) || wcslen(out) + 40 >= (size_t)cap) return false;
+    wcscat_s(out, cap, L"\\Custom Events");
+    if (make) CreateDirectoryW(out, 0);
+    wcscat_s(out, cap, L"\\Written Events.dat");
+    return true;
+}
+
+// Before 2026-12-11 the written events were "...\Virtual Families 1 Patcher Data\Written Custom Events.dat". That
+// file is copied to the new place once, while the new one is not there yet; the old file is kept, never deleted or
+// changed, and the Family History log says so. True when it was copied.
+static bool CeMoveWritten() {
+    if (gCeWrittenFile[0]) return false;
+    wchar_t folder[MAX_PATH], old[MAX_PATH], now[MAX_PATH];
+    if (!CeDataFolder(folder, MAX_PATH, false) || wcslen(folder) + 40 >= MAX_PATH) return false;
+    swprintf(old, MAX_PATH, L"%ls\\Written Custom Events.dat", folder);
+    DWORD was = GetFileAttributesW(old);
+    if (was == INVALID_FILE_ATTRIBUTES || (was & FILE_ATTRIBUTE_DIRECTORY)) return false;       // nothing to move
+    if (!CeWrittenPath(now, MAX_PATH, false) || GetFileAttributesW(now) != INVALID_FILE_ATTRIBUTES) return false;
+    if (!CeWrittenPath(now, MAX_PATH, true) || !CopyFileW(old, now, TRUE)) return false;
+    if (LogOn() && LogsRecord)
+        LogsRecord(LOG_EN(L"Custom Events moved"), -1,
+                   LOG_EN(L"Moved: Written Custom Events.dat was copied to Custom Events\\Written Events.dat, in the "
+                          L"same Virtual Families 1 Patcher Data folder.\nThe old file is kept.\n"));
     return true;
 }
 
@@ -146,7 +177,15 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written);
 // amount against them again, so a damaged or hand-edited file can never push a huge amount into the game.
 static const int kCeFileMaxMoney = 1000000, kCeFileMaxFood = 100000;
 static wchar_t gCeLoadWhy[400];               // why an event (and every one after it) was not loaded, or empty
-static bool gCeLoadTold;                      // said once, when the Custom Events window first opens
+// The library's read-only "Not offered:" note (VV's story_graph.inc cg_lib.problems; the area 1 spec, 2026-12-11):
+// one line "<file or event>: <why>" for each file that was not read whole and each event that is not offered. It
+// replaces the one-time message box the Custom Events window showed before.
+static wchar_t gCeNotOffered[4000];
+static void CeNotOffered(const wchar_t *what, const wchar_t *why) {
+    wchar_t line[600];
+    _snwprintf_s(line, 600, _TRUNCATE, L"%ls: %ls\r\n", what, why);
+    wcsncat_s(gCeNotOffered, 4000, line, _TRUNCATE);
+}
 // The written events' file was not read whole (damaged, cut off, too many events, or unreadable): only the events
 // before that point are in memory, so it is never written over before a copy is set aside (CeSaveWritten).
 static bool gCeWrittenDamaged;
@@ -171,9 +210,17 @@ static const wchar_t *CeFileAmountProblem(const CeEffect &x) {
 
 // The first reason a file's reading stopped (`title`: the event refused, or 0; `what`: what is wrong, or 0: damaged).
 static void CeLoadRefused(const wchar_t *path, const wchar_t *title, const wchar_t *what) {
-    if (gCeLoadWhy[0]) return;
     const wchar_t *slash = wcsrchr(path, L'\\');
     const wchar_t *file = slash ? slash + 1 : path;
+    wchar_t why[400];
+    if (title && what)
+        swprintf(why, 400, TR(L"\"%.60ls\" and the events after it were not loaded, because its %ls."), title, what);
+    else if (title)
+        swprintf(why, 400, TR(L"\"%.60ls\" and the events after it were not loaded: the file is damaged there."), title);
+    else
+        wcscpy_s(why, 400, TR(L"The file is damaged, so the events from that point on were not loaded."));
+    CeNotOffered(file, why);
+    if (gCeLoadWhy[0]) return;
     if (title && what)
         swprintf(gCeLoadWhy, 400, TR(L"\"%.60ls\" and the events after it were not loaded from %ls, because its %ls."),
                  title, file, what);
@@ -191,6 +238,9 @@ static const wchar_t *CeFileName(const wchar_t *path) {
 
 // A file with more events than can be loaded: the first `limit` are, the rest are not.
 static void CeLoadTooMany(const wchar_t *path, int limit) {
+    wchar_t why[200];
+    swprintf(why, 200, TR(L"It has more than %d events, so only the first %d were loaded."), limit, limit);
+    CeNotOffered(CeFileName(path), why);
     if (gCeLoadWhy[0]) return;
     swprintf(gCeLoadWhy, 400, TR(L"%ls has more than %d events, so only the first %d were loaded."),
              CeFileName(path), limit, limit);
@@ -198,6 +248,9 @@ static void CeLoadTooMany(const wchar_t *path, int limit) {
 
 // A file that ends inside its last event (cut off while it was written or copied).
 static void CeLoadCutOff(const wchar_t *path, const wchar_t *title) {
+    wchar_t why[200];
+    swprintf(why, 200, TR(L"It ends in the middle of \"%.60ls\", so that event was not loaded."), title ? title : L"");
+    CeNotOffered(CeFileName(path), why);
     if (gCeLoadWhy[0]) return;
     swprintf(gCeLoadWhy, 400, TR(L"%ls ends in the middle of \"%.60ls\", so that event was not loaded."),
              CeFileName(path), title ? title : L"");
@@ -205,6 +258,7 @@ static void CeLoadCutOff(const wchar_t *path, const wchar_t *title) {
 
 // A file that is there but could not be read (locked, or not a file): none of its events were loaded.
 static void CeLoadUnread(const wchar_t *path) {
+    CeNotOffered(CeFileName(path), TR(L"It could not be read, so none of its events were loaded."));
     if (gCeLoadWhy[0]) return;
     swprintf(gCeLoadWhy, 400, TR(L"%ls could not be read, so none of its events were loaded."), CeFileName(path));
 }
@@ -222,6 +276,7 @@ static void LoadCustomEvents() {
         CeLoadFile(path, CE_MAX_EVENTS, false);
     }
     gCompiledEventCount = gCustomEventCount;
+    CeMoveWritten();                               // the old "Written Custom Events.dat", copied once (and logged)
     if (CeWrittenPath(path, MAX_PATH, false)) CeLoadFile(path, CE_MAX_WRITTEN, true);
 }
 
@@ -527,16 +582,24 @@ static void CeEffectLine(const CeEffect &x, int person, wchar_t *out, int cap) {
 typedef void (__cdecl *CeLogFn)(int kind, const wchar_t *title, const wchar_t *choices, int who, const wchar_t *effects,
                                 int cost);
 enum { CE_LOG_POPUP = 0, CE_LOG_EMAIL = 1, CE_LOG_CUSTOM = 2 };
-static wchar_t gCeLogChoices[96];
+enum { CE_LOG_CHOICES_CAP = 4096 };
+static wchar_t gCeLogChoices[CE_LOG_CHOICES_CAP];
 static wchar_t gCeLogEffects[4096];
 static wchar_t *CeWithName(const wchar_t *text, int person);
 
 static void CeLogBegin() { gCeLogChoices[0] = gCeLogEffects[0] = 0; }
 
-static void CeLogChoice(int k) {
-    wchar_t letter[16];
-    swprintf(letter, 16, gCeLogChoices[0] ? LOG_EN(L", then %c") : LOG_EN(L"%c"), (wchar_t)(L'A' + k));
-    wcsncat_s(gCeLogChoices, 96, letter, _TRUNCATE);
+// The answer picked, by its button words (the area 1 spec, 2026-12-11: "Choice: <words>", "<words>, then <words>";
+// no longer a letter), in English with the person's names put in, as the log is.
+static void CeLogChoice(const wchar_t *words, int person) {
+    if (!words || !words[0]) return;
+    bool was = gTrEnglish;
+    gTrEnglish = true;
+    wchar_t *named = CeWithName(words, person);
+    gTrEnglish = was;
+    if (gCeLogChoices[0]) wcsncat_s(gCeLogChoices, CE_LOG_CHOICES_CAP, LOG_EN(L", then "), _TRUNCATE);
+    wcsncat_s(gCeLogChoices, CE_LOG_CHOICES_CAP, named ? named : words, _TRUNCATE);
+    free(named);
 }
 
 static void CeLogEffect(const wchar_t *english, int person) {
@@ -654,7 +717,7 @@ static wchar_t *CeWithName(const wchar_t *text, int person) {
 // its island events in each game's own dialog (VVFP-ref origin/main native/shared/one_popup.h): one popup per event,
 // in the game's own fonts and art; each answer's outcome replaces the text in it, a next page brings its answers
 // again, and the game's own OK ends the event. The text scrolls (nothing is ever cut); up to four answers.
-enum { ID_CE_LIST = 865, ID_CE_PLAY, ID_CE_NOTE, ID_CE_DESC, ID_CE_WRITE, ID_CE_EDIT, ID_CE_DELETE };
+enum { ID_CE_LIST = 865, ID_CE_PLAY, ID_CE_NOTE, ID_CE_DESC, ID_CE_HELP, ID_CE_EDIT, ID_CE_DELETE };
 
 // A page as it is shown, its words still wide: the title, the text with the person's names put in (a result before
 // it when an answer leads on to another page), the page (its choices), and each choice's words (More Events:
@@ -721,6 +784,9 @@ static int CeRollOutcome(const CeChoice &c) {
     return c.outcomeCount - 1;
 }
 
+// Family member `i` is living and at home (the Custom Event window's "Family member in the picture:" lists them).
+static bool CeAtHome(int i) { return i >= 0 && i < VillagerSlots && VillagerPresent(i) && !Villager(i)[0x13578]; }
+
 // A family member at home, by this DLL's own random numbers (-1: nobody).
 static int CePickPerson() {
     int present[VillagerSlots], n = 0;
@@ -754,7 +820,7 @@ static bool CeAnswer(int k, IgContent *next) {
     const CeChoice &c = p.choices[k];
     int rolled = CeRollOutcome(c);
     if (rolled < 0) return false;
-    if (c.label && c.label[0]) CeLogChoice(k);         // an answer the player picked (a page with OK only: none)
+    if (c.label && c.label[0]) CeLogChoice(c.label, gCePlay.person);   // its words (a page with OK only: none)
     const CeOutcome &o = c.outcomes[rolled];
     int page = o.next;
     if (page < 0 || page >= ev.pageCount || ++gCePlay.steps >= CE_MAX_PAGES) page = -1;
@@ -769,20 +835,26 @@ static bool CeAnswer(int k, IgContent *next) {
 // After the store's windows have closed: the event, in the game's own popup over the scene (the game waits while it
 // is up, as for any Random Event). When the popup cannot be shown nothing happens and nothing is charged.
 // The Family History log: a Custom Events purchase that did not happen (LogPurchase), with the event's title.
-static void CeLogPurchase(int what, int index, int price, const wchar_t *how) {
+// Every reason is a plain sentence (the area 1 spec, 2026-12-11).
+static void CeLogPurchaseTitled(int what, const wchar_t *title, int price, const wchar_t *how) {
     wchar_t line[120] = L"";
-    if (index >= 0 && index < gCustomEventCount && gCustomEvents[index].title)
-        swprintf(line, 120, LOG_EN(L"Event: %.100ls"), gCustomEvents[index].title);
+    if (title && title[0]) swprintf(line, 120, LOG_EN(L"Event: %.100ls"), title);
     LogPurchase(what, LOG_EN(L"Custom Events"), line, price, how);
+}
+static void CeLogPurchase(int what, int index, int price, const wchar_t *how) {
+    CeLogPurchaseTitled(what, index >= 0 && index < gCustomEventCount ? gCustomEvents[index].title : 0, price, how);
 }
 
 static void PlayCustomEvent(void *scene, int index) {
     if (index < 0 || index >= gCustomEventCount) return;
     const CeEvent &ev = gCustomEvents[index];
     int cost = CustomEventCost();
-    int person = CePickPerson();
+    // the family member in the picture (the Custom Event window's "Family member in the picture:"), while still at
+    // home; else (Random, or gone since) one drawn now
+    int person = CeAtHome(gCustomWho) ? gCustomWho : CePickPerson();
+    gCustomWho = -1;
     if (!IgCanShow(scene, person)) {
-        CeLogPurchase(PURCHASE_REFUSED, index, cost, LOG_EN(L"its popup could not be shown"));
+        CeLogPurchase(PURCHASE_REFUSED, index, cost, LOG_EN(L"Its popup could not be shown."));
         NothingChargedMessage();                 // nothing was taken yet
         return;
     }
@@ -796,7 +868,7 @@ static void PlayCustomEvent(void *scene, int index) {
     CeLogBegin();
     if (!IgRun(scene, gCeTitle, &gCeFirst, person, false, CeAnswer)) {
         MoneyAdjust(Money, (float)cost, false);
-        CeLogPurchase(PURCHASE_REFUNDED, index, cost, LOG_EN(L"its popup could not be shown"));
+        CeLogPurchase(PURCHASE_REFUNDED, index, cost, LOG_EN(L"Its popup could not be shown."));
         wchar_t s[200];
         swprintf(s, 200, TR(L"That event can't happen right now, so nothing happened. Your $%d was given back."), cost);
         Message(GameWindow(), s);
@@ -805,13 +877,14 @@ static void PlayCustomEvent(void *scene, int index) {
     CeLogEvent(CE_LOG_CUSTOM, ev.title, person, cost);   // the Family History log: what happened, and the price
 }
 
-// ---- the list on the Upgrades menu, and the events written in the game
+// ---- the Custom Event window on the Upgrades menu, its library, and the events written in the game
 // The Virtual Villagers patcher's Custom Island Event window (VVFP-ref origin/main native/vvfp_story_upgrades/
-// vvfp_story_upgrades.rc dialogs 302 and 310, story_custom_ui.inc): plain Windows dialogs in which an event is written
-// in the game: its title (with a character counter), its text, up to 4 answers, each answer's outcomes with their
-// chances, and each outcome's words and effects. Every value is checked when OK is clicked; a value out of range is
-// refused with a message naming the range, never cut or changed; Cancel (Esc, the X) keeps nothing of its own
-// dialog. The effects and limits are exactly the patcher's (patcher/vf1_custom_events.py: EFFECT_CODES, MAX_TITLE,
+// vvfp_story_upgrades.rc dialogs 302, 310 and 312, story_custom_ui.inc): it opens on the editor ("Custom Event": the
+// event title and description with their counters, up to 4 answers, each answer's outcomes with their chances, each
+// outcome's words and effects, the family member in the picture, "Not in this game...", "From the library..." and
+// "Queue event"); the draft is kept between openings until it is queued. Every value is checked when OK (Queue event)
+// is clicked; a value out of range is refused with a message naming the range, never cut or changed; Cancel (Esc, the
+// X) in an Answer or Outcome window keeps nothing of that window. The effects and limits are exactly the patcher's (patcher/vf1_custom_events.py: EFFECT_CODES, MAX_TITLE,
 // MAX_CHOICE, MAX_TEXT, MAX_CHOICES, MAX_OUTCOMES, MAX_EFFECTS, MAX_MONEY, MAX_FOOD, MAX_WEIGHT, MAX_MESS and what
 // is risky), and an event written here is saved in the very VF1CE lines compile_events writes (CeSerialize), so the
 // same reader reads both files. A written event has one page: pages that branch stay a Custom Events folder feature.
@@ -1151,43 +1224,42 @@ static bool CeEventSickens(const CeEvent &e) {
     return false;
 }
 
-// The event being written: its answers (labelled choices), or with none the OK button's choice, whose first outcome
-// "What happens..." edits. The title and text live in their boxes while the window is open.
+// The event being written: its answers, title and text (the boxes hold the title and text while the window is open).
+// The answers are the Virtual Families 2 patcher's chain (Answer -> Outcome -> Effect, the area 1 spec, 2026-12-11):
+// an event's one answer may have no words, and is then its single OK button; with no answer at all the popup has one
+// OK button that changes nothing.
 struct CeDraft {
     int answerCount;
     CeChoice answers[CE_MAX_CHOICES];
-    CeChoice ok;
     wchar_t *title, *text;
 };
 static void CeDraftFree(CeDraft &d) {
     for (int k = 0; k < d.answerCount; ++k) CeChoiceFree(d.answers[k]);
-    CeChoiceFree(d.ok);
     free(d.title);
     free(d.text);
     memset(&d, 0, sizeof d);
 }
-// A new event (e 0) or a copy of written event e's one page.
+// A new event (e 0) or a copy of event e's first page.
 static bool CeDraftFrom(CeDraft &d, const CeEvent *e) {
     memset(&d, 0, sizeof d);
     const CePage *p = e && e->pageCount > 0 ? &e->pages[0] : 0;
     d.title = CeDup(e ? e->title : L"");
     d.text = CeDup(p ? p->text : L"");
-    bool answers = p && p->choiceCount > 0 && p->choices[0].label && p->choices[0].label[0];
     bool fine = d.title && d.text;
-    for (int c = 0; fine && answers && c < p->choiceCount && c < CE_MAX_CHOICES; ++c) {
+    for (int c = 0; fine && p && c < p->choiceCount && c < CE_MAX_CHOICES; ++c) {
         fine = CeChoiceCopy(d.answers[c], p->choices[c]);
         if (fine) d.answerCount = c + 1;
-    }
-    if (fine) fine = !answers && p && p->choiceCount > 0 ? CeChoiceCopy(d.ok, p->choices[0]) : CeChoiceNew(d.ok);
-    if (fine && d.ok.outcomeCount == 0) {
-        fine = CeOutcomeNew(d.ok.outcomes[0]);
-        if (fine) d.ok.outcomeCount = 1;
     }
     if (!fine) CeDraftFree(d);
     return fine;
 }
 
-static bool CeOutcomeDoes(const CeOutcome &o) { return (o.result && o.result[0]) || o.effectCount > 0; }
+// Another answer than `except` (-1: any) is the event's single OK button (it has no words).
+static bool CeOtherIsOk(const CeDraft &d, int except) {
+    for (int k = 0; k < d.answerCount; ++k)
+        if (k != except && (!d.answers[k].label || !d.answers[k].label[0])) return true;
+    return false;
+}
 
 // Why one outcome can't be saved (the checks its window makes), or 0.
 static const wchar_t *CeOutcomeProblem(const CeOutcome &o, unsigned filters) {
@@ -1218,7 +1290,8 @@ static const wchar_t *CeDraftProblem(const wchar_t *title, const wchar_t *text, 
     if (d.answerCount > CE_MAX_CHOICES) return TR(L"An event has at most 4 answers.");
     for (int k = 0; k < d.answerCount; ++k) {
         const CeChoice &c = d.answers[k];
-        if (!c.label || !c.label[0]) return TR(L"An answer needs its button words (1 to 60 characters).");
+        if ((!c.label || !c.label[0]) && d.answerCount > 1)
+            return TR(L"Only an event's one answer can be left without words. Write the button's words.");
         if (CeLetters(c.label) > CE_MAX_CHOICE)
             return TR(L"The button words are longer than 60 characters. They have 1 to 60 characters.");
         if (c.outcomeCount < 1 || c.outcomeCount > CE_MAX_OUTCOMES)
@@ -1227,14 +1300,11 @@ static const wchar_t *CeDraftProblem(const wchar_t *title, const wchar_t *text, 
         for (int o = 0; o < c.outcomeCount; ++o)
             if (const wchar_t *why = CeOutcomeProblem(c.outcomes[o], filters)) return why;
     }
-    if (!d.answerCount)
-        for (int o = 0; o < d.ok.outcomeCount; ++o)
-            if (const wchar_t *why = CeOutcomeProblem(d.ok.outcomes[o], filters)) return why;
     return 0;
 }
 
-// The written event the draft makes (one page; no answers and nothing happening: no choice at all, as the patcher
-// compiles an event with only its Text:). False when memory runs out.
+// The written event the draft makes (one page; no answer: no choice at all, as the patcher compiles an event with only
+// its Text:; one answer with no words: its single OK button). False when memory runs out.
 static bool CeEventFromDraft(const CeDraft &d, const wchar_t *title, const wchar_t *text, CeEvent &out) {
     memset(&out, 0, sizeof out);
     out.written = true;
@@ -1244,13 +1314,11 @@ static bool CeEventFromDraft(const CeDraft &d, const wchar_t *title, const wchar
     out.pageCount = 1;
     CePage &p = out.pages[0];
     p.text = CeDup(text);
-    bool ok = false;
-    for (int o = 0; !d.answerCount && o < d.ok.outcomeCount; ++o) ok = ok || CeOutcomeDoes(d.ok.outcomes[o]);
-    int n = d.answerCount ? d.answerCount : ok ? 1 : 0;
+    int n = d.answerCount;
     p.choices = n ? (CeChoice *)calloc(n, sizeof(CeChoice)) : 0;
     if (!p.text || (n && !p.choices)) { CeEventFree(out); return false; }
     for (int k = 0; k < n; ++k) {
-        if (!CeChoiceCopy(p.choices[k], d.answerCount ? d.answers[k] : d.ok)) { CeEventFree(out); return false; }
+        if (!CeChoiceCopy(p.choices[k], d.answers[k])) { CeEventFree(out); return false; }
         p.choiceCount = k + 1;
     }
     out.risky = CeEventRisky(out);
@@ -1356,7 +1424,7 @@ static void CeSerialize(const CeEvent *const *list, int count, CeBytes &b) {
 // The whole file, through a new file beside it that then replaces it (MoveFileEx): a failed save leaves the old
 // file as it was. False when it could not be saved.
 // A file that was not read whole (gCeWrittenDamaged) is first copied aside, kept as it was, beside it as "Written
-// Custom Events.dat.damaged" (then .damaged2 ... .damaged99; an earlier one is never replaced: VF2's own, #669, the
+// Events.dat.damaged" (then .damaged2 ... .damaged99; an earlier one is never replaced: VF2's own, #669, the
 // VV-to-VF porting audit 2026-12-10); when it cannot be, nothing is saved (gCeSaveWhy says why).
 static bool CeSaveWritten(const CeEvent *const *list, int count) {
     gCeSaveWhy = 0;
@@ -1385,9 +1453,8 @@ static bool CeSaveWritten(const CeEvent *const *list, int count) {
         }
         if (!aside) {
             free(b.p);
-            gCeSaveWhy = TR(L"Written Custom Events.dat was not read whole, and a copy of it could not be set aside "
-                            L"(as Written Custom Events.dat.damaged), so nothing was saved and none of its events "
-                            L"were lost.");
+            gCeSaveWhy = TR(L"Written Events.dat was not read whole, and a copy of it could not be set aside (as "
+                            L"Written Events.dat.damaged), so nothing was saved and none of its events were lost.");
             return false;
         }
     }
@@ -1503,7 +1570,6 @@ static void CeOutcomeRow(const CeOutcome &o, int total, wchar_t *out, int cap) {
 // ---- the Outcome window: its chance, its words (Result) and its effects
 enum { ID_WO_WEIGHT = 1560, ID_WO_WEIGHT_NOTE, ID_WO_RESULT, ID_WO_EFFECTS, ID_WO_KIND, ID_WO_FROM, ID_WO_TO, ID_WO_WHO,
        ID_WO_SICK, ID_WO_HINT, ID_WO_ADD, ID_WO_REMOVE };
-struct CeOutcomeEdit { CeOutcome *o; bool single; };   // single: the OK button's one outcome (no chance to set)
 
 static void CeFillEffects(HWND dlg, const CeOutcome &o, int select) {
     HWND list = GetDlgItem(dlg, ID_WO_EFFECTS);
@@ -1529,17 +1595,15 @@ static void CeShowKind(HWND dlg) {
 }
 
 static INT_PTR CALLBACK CeOutcomeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
-    CeOutcomeEdit *e = (CeOutcomeEdit *)GetWindowLongPtrW(dlg, DWLP_USER);
+    CeOutcome *o = (CeOutcome *)GetWindowLongPtrW(dlg, DWLP_USER);
     switch (msg) {
     case WM_INITDIALOG: {
         SetWindowLongPtrW(dlg, DWLP_USER, lp);
-        e = (CeOutcomeEdit *)lp;
-        SetDlgItemInt(dlg, ID_WO_WEIGHT, e->o->weight, FALSE);
-        EnableWindow(GetDlgItem(dlg, ID_WO_WEIGHT), !e->single);
-        SetDlgItemTextW(dlg, ID_WO_WEIGHT_NOTE, e->single ? TR(L"The OK button has this one outcome.")
-                                                         : TR(L"How likely it is, against the answer's other outcomes."));
+        o = (CeOutcome *)lp;
+        SetDlgItemInt(dlg, ID_WO_WEIGHT, o->weight, FALSE);
+        SetDlgItemTextW(dlg, ID_WO_WEIGHT_NOTE, TR(L"How likely it is, against the answer's other outcomes."));
         SendDlgItemMessageW(dlg, ID_WO_RESULT, EM_SETLIMITTEXT, 0, 0);   // never cut: a long result is refused on OK
-        SetDlgItemTextW(dlg, ID_WO_RESULT, e->o->result ? e->o->result : L"");
+        SetDlgItemTextW(dlg, ID_WO_RESULT, o->result ? o->result : L"");
         for (int code = CE_MONEY; code <= CE_CLEAN_YARD; ++code) CeComboAdd(dlg, ID_WO_KIND, CeKindName(code), code);
         SendDlgItemMessageW(dlg, ID_WO_KIND, CB_SETCURSEL, 0, 0);
         CeComboAdd(dlg, ID_WO_WHO, TR(L"The event's person"), CE_TARGET_PERSON);
@@ -1548,7 +1612,7 @@ static INT_PTR CALLBACK CeOutcomeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) 
         CeComboAdd(dlg, ID_WO_SICK, TR(L"Allergies"), 6);
         CeComboAdd(dlg, ID_WO_SICK, TR(L"An upset stomach"), 2);
         SendDlgItemMessageW(dlg, ID_WO_SICK, CB_SETCURSEL, 0, 0);
-        CeFillEffects(dlg, *e->o, 0);
+        CeFillEffects(dlg, *o, 0);
         CeShowKind(dlg);
         return TRUE;
     }
@@ -1557,7 +1621,7 @@ static INT_PTR CALLBACK CeOutcomeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) 
         if (id == ID_WO_KIND && HIWORD(wp) == CBN_SELCHANGE) { CeShowKind(dlg); return TRUE; }
         if (HIWORD(wp) != BN_CLICKED) return TRUE;
         if (id == ID_WO_ADD) {
-            if (e->o->effectCount >= CE_MAX_EFFECTS) { Message(dlg, TR(L"An outcome has at most 16 effects.")); return TRUE; }
+            if (o->effectCount >= CE_MAX_EFFECTS) { Message(dlg, TR(L"An outcome has at most 16 effects.")); return TRUE; }
             wchar_t from[64], to[64];
             GetDlgItemTextW(dlg, ID_WO_FROM, from, 64);
             GetDlgItemTextW(dlg, ID_WO_TO, to, 64);
@@ -1568,26 +1632,24 @@ static INT_PTR CALLBACK CeOutcomeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) 
                 Message(dlg, why);
                 return TRUE;
             }
-            e->o->effects[e->o->effectCount++] = x;
-            CeFillEffects(dlg, *e->o, e->o->effectCount - 1);
+            o->effects[o->effectCount++] = x;
+            CeFillEffects(dlg, *o, o->effectCount - 1);
             SetDlgItemTextW(dlg, ID_WO_FROM, L"");
             SetDlgItemTextW(dlg, ID_WO_TO, L"");
         } else if (id == ID_WO_REMOVE) {
             int k = CeSelectedRow(dlg, ID_WO_EFFECTS);
-            if (k < 0 || k >= e->o->effectCount) return TRUE;
-            memmove(&e->o->effects[k], &e->o->effects[k + 1], (size_t)(e->o->effectCount - k - 1) * sizeof(CeEffect));
-            --e->o->effectCount;
-            CeFillEffects(dlg, *e->o, k);
+            if (k < 0 || k >= o->effectCount) return TRUE;
+            memmove(&o->effects[k], &o->effects[k + 1], (size_t)(o->effectCount - k - 1) * sizeof(CeEffect));
+            --o->effectCount;
+            CeFillEffects(dlg, *o, k);
         } else if (id == IDOK) {
             long long weight = 1;
-            if (!e->single) {
-                wchar_t s[32];
-                GetDlgItemTextW(dlg, ID_WO_WEIGHT, s, 32);
-                if (!CeWhole(s, &weight) || weight < 1 || weight > CE_MAX_WEIGHT) {
-                    Message(dlg, TR(L"The chance is a whole number from 1 to 1,000: an outcome with 3 comes three "
-                                    L"times as often as one with 1."));
-                    return TRUE;
-                }
+            wchar_t s[32];
+            GetDlgItemTextW(dlg, ID_WO_WEIGHT, s, 32);
+            if (!CeWhole(s, &weight) || weight < 1 || weight > CE_MAX_WEIGHT) {
+                Message(dlg, TR(L"The chance is a whole number from 1 to 1,000: an outcome with 3 comes three times "
+                                L"as often as one with 1."));
+                return TRUE;
             }
             wchar_t *result = CeBoxText(dlg, ID_WO_RESULT);
             if (!result) return TRUE;
@@ -1596,9 +1658,9 @@ static INT_PTR CALLBACK CeOutcomeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) 
                 Message(dlg, TR(L"The result is longer than 20,000 characters. A result has 0 to 20,000 characters."));
                 return TRUE;
             }
-            free(e->o->result);
-            e->o->result = result;
-            e->o->weight = (int)weight;
+            free(o->result);
+            o->result = result;
+            o->weight = (int)weight;
             EndDialog(dlg, 1);
         } else if (id == IDCANCEL) {
             EndDialog(dlg, 0);
@@ -1645,11 +1707,10 @@ static Template &CeOutcomeTemplate() {
 }
 
 // The outcome window on a copy of `target`; OK puts the copy in its place, Cancel keeps `target` as it was.
-static bool CeEditOutcome(HWND owner, CeOutcome &target, bool single) {
+static bool CeEditOutcome(HWND owner, CeOutcome &target) {
     CeOutcome work;
     if (!CeOutcomeCopy(work, target)) return false;
-    CeOutcomeEdit e = { &work, single };
-    if (DialogBoxIndirectParamW(Module, CeOutcomeTemplate().Get(), owner, CeOutcomeProc, (LPARAM)&e) == 1) {
+    if (DialogBoxIndirectParamW(Module, CeOutcomeTemplate().Get(), owner, CeOutcomeProc, (LPARAM)&work) == 1) {
         CeOutcomeFree(target);
         target = work;
         return true;
@@ -1658,8 +1719,12 @@ static bool CeEditOutcome(HWND owner, CeOutcome &target, bool single) {
     return false;
 }
 
-// ---- the Answer window: its button words and its outcomes
+// ---- the Answer window: its button words and its outcomes (the Virtual Families 2 patcher's: an event's one answer
+// may have no words, and is then its single OK button)
 enum { ID_WA_LABEL = 1530, ID_WA_COUNT, ID_WA_LIST, ID_WA_ADD, ID_WA_EDIT, ID_WA_REMOVE };
+// alone: the event has no other answer (only then may the words stay empty); otherIsOk: another answer of the event is
+// its single OK button (then this one may not have words).
+struct CeAnswerEdit { CeChoice *c; bool alone, otherIsOk; };
 
 static void CeFillOutcomes(HWND dlg, const CeChoice &c, int select) {
     HWND list = GetDlgItem(dlg, ID_WA_LIST);
@@ -1678,33 +1743,49 @@ static void CeFillOutcomes(HWND dlg, const CeChoice &c, int select) {
     EnableWindow(GetDlgItem(dlg, ID_WA_REMOVE), c.outcomeCount > 0);
 }
 
+// Why the answer's words can't be kept, or 0. Pure: tests/test_vf1fun_dialogs.py runs it.
+static const wchar_t *CeAnswerProblem(const wchar_t *label, int outcomes, bool alone, bool otherIsOk) {
+    if (!label[0] && !alone)
+        return TR(L"Only an event's one answer can be left without words: it is then its single OK button. Write the "
+                  L"button's words.");
+    if (label[0] && otherIsOk)
+        return TR(L"This event's other answer is its single OK button (it has no words). Give it words first, or "
+                  L"remove it.");
+    if (CeLetters(label) > CE_MAX_CHOICE)
+        return TR(L"The button words are longer than 60 characters. They have 1 to 60 characters.");
+    if (outcomes < 1)
+        return TR(L"An answer has 1 to 8 outcomes. Click Add... to add one (an outcome with no words and no effects "
+                  L"just closes the popup).");
+    return 0;
+}
+
 static INT_PTR CALLBACK CeAnswerProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
-    CeChoice *c = (CeChoice *)GetWindowLongPtrW(dlg, DWLP_USER);
+    CeAnswerEdit *e = (CeAnswerEdit *)GetWindowLongPtrW(dlg, DWLP_USER);
     switch (msg) {
     case WM_INITDIALOG:
         SetWindowLongPtrW(dlg, DWLP_USER, lp);
-        c = (CeChoice *)lp;
-        SetDlgItemTextW(dlg, ID_WA_LABEL, c->label ? c->label : L"");
+        e = (CeAnswerEdit *)lp;
+        SetDlgItemTextW(dlg, ID_WA_LABEL, e->c->label ? e->c->label : L"");
         CeShowCount(dlg, ID_WA_LABEL, ID_WA_COUNT, CE_MAX_CHOICE);
-        CeFillOutcomes(dlg, *c, 0);
+        CeFillOutcomes(dlg, *e->c, 0);
         return TRUE;
     case WM_COMMAND: {
         int id = LOWORD(wp);
         if (id == ID_WA_LABEL && HIWORD(wp) == EN_CHANGE) { CeShowCount(dlg, ID_WA_LABEL, ID_WA_COUNT, CE_MAX_CHOICE); return TRUE; }
+        CeChoice *c = e->c;
         int row = CeSelectedRow(dlg, ID_WA_LIST);
         if (id == ID_WA_ADD && HIWORD(wp) == BN_CLICKED) {
             if (c->outcomeCount >= CE_MAX_OUTCOMES) { Message(dlg, TR(L"An answer has at most 8 outcomes.")); return TRUE; }
             CeOutcome &slot = c->outcomes[c->outcomeCount];
             if (!CeOutcomeNew(slot)) return TRUE;
-            if (CeEditOutcome(dlg, slot, false)) {
+            if (CeEditOutcome(dlg, slot)) {
                 ++c->outcomeCount;
                 CeFillOutcomes(dlg, *c, c->outcomeCount - 1);
             } else {
                 CeOutcomeFree(slot);
             }
         } else if ((id == ID_WA_EDIT && HIWORD(wp) == BN_CLICKED) || (id == ID_WA_LIST && HIWORD(wp) == LBN_DBLCLK)) {
-            if (row >= 0 && row < c->outcomeCount && CeEditOutcome(dlg, c->outcomes[row], false))
-                CeFillOutcomes(dlg, *c, row);
+            if (row >= 0 && row < c->outcomeCount && CeEditOutcome(dlg, c->outcomes[row])) CeFillOutcomes(dlg, *c, row);
         } else if (id == ID_WA_REMOVE && HIWORD(wp) == BN_CLICKED) {
             if (row < 0 || row >= c->outcomeCount) return TRUE;
             CeOutcomeFree(c->outcomes[row]);
@@ -1715,13 +1796,7 @@ static INT_PTR CALLBACK CeAnswerProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         } else if (id == IDOK && HIWORD(wp) == BN_CLICKED) {
             wchar_t *label = CeBoxText(dlg, ID_WA_LABEL);
             if (!label) return TRUE;
-            const wchar_t *why = !label[0] ? TR(L"An answer needs its button words (1 to 60 characters).")
-                               : CeLetters(label) > CE_MAX_CHOICE
-                               ? TR(L"The button words are longer than 60 characters. They have 1 to 60 characters.")
-                               : c->outcomeCount < 1
-                               ? TR(L"An answer has 1 to 8 outcomes. Click Add... to add one (an outcome with no words "
-                                    L"and no effects just closes the popup).")
-                               : 0;
+            const wchar_t *why = CeAnswerProblem(label, c->outcomeCount, e->alone, e->otherIsOk);
             if (why) { free(label); Message(dlg, why); return TRUE; }
             free(c->label);
             c->label = label;
@@ -1739,27 +1814,30 @@ static INT_PTR CALLBACK CeAnswerProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
 static Template &CeAnswerTemplate() {
     static Template t;
     const DWORD push = BS_PUSHBUTTON | WS_TABSTOP;
-    t.Begin(TR_N(L"Answer"), 330, 204);
+    t.Begin(TR_N(L"Answer"), 330, 226);
     t.Item(STATIC, SS_LEFT, 8, 10, 60, 10, -1, TR_N(L"Button words:"));
     t.Item(EDIT, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, 70, 8, 186, 13, ID_WA_LABEL, L"");
     t.Item(STATIC, SS_LEFT, 260, 10, 62, 10, ID_WA_COUNT, L"");
-    t.Item(STATIC, SS_LEFT, 8, 28, 314, 10, -1,
+    t.Item(STATIC, SS_LEFT, 8, 26, 314, 20, -1,
+           TR_N(L"Leave the words empty only for an event's one answer: it is then a single OK button."));
+    t.Item(STATIC, SS_LEFT, 8, 50, 314, 10, -1,
            TR_N(L"Its outcomes: when it is clicked, one of them happens, picked by the chances."));
-    t.Item(LISTBOX, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_TABSTOP, 8, 40, 230, 124,
+    t.Item(LISTBOX, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_TABSTOP, 8, 62, 230, 124,
            ID_WA_LIST, L"");
-    t.Item(BUTTON, push, 244, 40, 78, 14, ID_WA_ADD, TR_N(L"Add..."));
-    t.Item(BUTTON, push, 244, 56, 78, 14, ID_WA_EDIT, TR_N(L"Edit..."));
-    t.Item(BUTTON, push, 244, 72, 78, 14, ID_WA_REMOVE, TR_N(L"Remove"));
-    t.Item(STATIC, SS_LEFT, 8, 168, 314, 10, -1, TR_N(L"Up to 8 outcomes. Double-click one to edit it."));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 196, 182, 60, 16, IDOK, TR_N(L"OK"));
-    t.Item(BUTTON, push, 262, 182, 60, 16, IDCANCEL, TR_N(L"Cancel"));
+    t.Item(BUTTON, push, 244, 62, 78, 14, ID_WA_ADD, TR_N(L"Add..."));
+    t.Item(BUTTON, push, 244, 78, 78, 14, ID_WA_EDIT, TR_N(L"Edit..."));
+    t.Item(BUTTON, push, 244, 94, 78, 14, ID_WA_REMOVE, TR_N(L"Remove"));
+    t.Item(STATIC, SS_LEFT, 8, 190, 314, 10, -1, TR_N(L"Up to 8 outcomes. Double-click one to edit it."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 196, 204, 60, 16, IDOK, TR_N(L"OK"));
+    t.Item(BUTTON, push, 262, 204, 60, 16, IDCANCEL, TR_N(L"Cancel"));
     return t;
 }
 
-static bool CeEditChoice(HWND owner, CeChoice &target) {
+static bool CeEditChoice(HWND owner, CeChoice &target, bool alone, bool otherIsOk) {
     CeChoice work;
     if (!CeChoiceCopy(work, target)) return false;
-    if (DialogBoxIndirectParamW(Module, CeAnswerTemplate().Get(), owner, CeAnswerProc, (LPARAM)&work) == 1) {
+    CeAnswerEdit e = { &work, alone, otherIsOk };
+    if (DialogBoxIndirectParamW(Module, CeAnswerTemplate().Get(), owner, CeAnswerProc, (LPARAM)&e) == 1) {
         CeChoiceFree(target);
         target = work;
         return true;
@@ -1768,143 +1846,66 @@ static bool CeEditChoice(HWND owner, CeChoice &target) {
     return false;
 }
 
-// ---- the Write an Event window
-enum { ID_WE_TITLE = 1500, ID_WE_COUNT, ID_WE_TEXT, ID_WE_ANSWERS, ID_WE_ADD, ID_WE_EDIT, ID_WE_REMOVE, ID_WE_HAPPENS,
-       ID_WE_HAPPENS_NOTE };
-struct CeWriter { CeDraft d; int index; };   // index: the event's place in gCustomEvents (-1: new); after OK, its place
+// ---- Not in this game: what a Virtual Villagers Custom Island Event can do that a Virtual Families 1 event cannot,
+// and why (the area 1 spec, 2026-12-11), in a box whose text scrolls
+enum { ID_NH_TEXT = 1590 };
 
-static void CeFillAnswers(HWND dlg, const CeDraft &d, int select) {
-    HWND list = GetDlgItem(dlg, ID_WE_ANSWERS);
-    SendMessageW(list, LB_RESETCONTENT, 0, 0);
-    for (int k = 0; k < d.answerCount; ++k) {
-        wchar_t line[400];
-        if (d.answers[k].outcomeCount == 1) swprintf(line, 400, TR(L"%.80ls  (1 outcome)"), d.answers[k].label);
-        else swprintf(line, 400, TR(L"%.80ls  (%d outcomes)"), d.answers[k].label, d.answers[k].outcomeCount);
-        SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
+// One line each (each translated on its own), a blank line between them. A new string the caller frees.
+static wchar_t *CeNotHereText() {
+    const wchar_t *lines[] = {
+        TR(L"A Virtual Villagers Custom Island Event can do these things that a Virtual Families 1 event cannot:"),
+        TR(L"- Tech points: Virtual Families has no tech points. Events here give or take money instead."),
+        TR(L"- The Origins menu: Virtual Families has none. Custom Events is on the Upgrades menu."),
+        TR(L"- New villagers joining the village: the family grows only by the game's own births, adoptions and "
+           L"marriages."),
+        TR(L"- Killing or making a villager vanish: no event ever kills a family member."),
+        TR(L"- Puzzles, fruit trees and other food sources: Virtual Families 1 has none of them."),
+        TR(L"- Skills, masteries and titles: Virtual Families family members have no skills. Their career is their "
+           L"one skill, and Promote raises it."),
+        TR(L"- More than 4 buttons on a popup: the game's popup has room for 4."),
+        TR(L"Everything an event here can do is in the Outcome window's Effect list: money, food, happiness, health, "
+           L"energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning."),
+    };
+    CeBuf b = {};
+    for (size_t k = 0; k < sizeof lines / sizeof lines[0]; ++k) {
+        if (k) CeBufAdd(b, L"\r\n\r\n");
+        CeBufAdd(b, lines[k]);
     }
-    if (select >= d.answerCount) select = d.answerCount - 1;
-    SendMessageW(list, LB_SETCURSEL, select, 0);
-    CeListWidth(list);
-    EnableWindow(GetDlgItem(dlg, ID_WE_ADD), d.answerCount < CE_MAX_CHOICES);
-    EnableWindow(GetDlgItem(dlg, ID_WE_EDIT), d.answerCount > 0);
-    EnableWindow(GetDlgItem(dlg, ID_WE_REMOVE), d.answerCount > 0);
-    EnableWindow(GetDlgItem(dlg, ID_WE_HAPPENS), d.answerCount == 0);
-    wchar_t note[1000];
-    if (d.answerCount) wcscpy_s(note, 1000, TR(L"Each answer has its own outcomes."));
-    else CeOutcomeRow(d.ok.outcomes[0], d.ok.outcomes[0].weight, note, 1000);
-    SetDlgItemTextW(dlg, ID_WE_HAPPENS_NOTE, note);
+    if (b.bad) { free(b.s); return 0; }
+    return b.s;
 }
-
-static INT_PTR CALLBACK CeWriterProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
-    CeWriter *w = (CeWriter *)GetWindowLongPtrW(dlg, DWLP_USER);
+// Three paragraphs (each translated on its own: a long help text is three lines of the strings table), a blank line
+// between them.
+static const wchar_t *CeParagraphs(const wchar_t *a, const wchar_t *b, const wchar_t *c) {
+    static wchar_t s[4000];
+    _snwprintf_s(s, 4000, _TRUNCATE, L"%ls\r\n\r\n%ls\r\n\r\n%ls", a, b, c);
+    return s;
+}
+static INT_PTR CALLBACK CeNotHereProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
     case WM_INITDIALOG:
-        SetWindowLongPtrW(dlg, DWLP_USER, lp);
-        w = (CeWriter *)lp;
-        SendDlgItemMessageW(dlg, ID_WE_TEXT, EM_SETLIMITTEXT, 0, 0);   // never cut: a long text is refused on OK
-        SetDlgItemTextW(dlg, ID_WE_TITLE, w->d.title);
-        SetDlgItemTextW(dlg, ID_WE_TEXT, w->d.text);
-        CeShowCount(dlg, ID_WE_TITLE, ID_WE_COUNT, CE_MAX_TITLE);
-        CeFillAnswers(dlg, w->d, 0);
+        if (wchar_t *text = CeNotHereText()) { SetDlgItemTextW(dlg, ID_NH_TEXT, text); free(text); }
+        SetFocus(GetDlgItem(dlg, IDOK));
+        return FALSE;
+    case WM_COMMAND:
+        if (LOWORD(wp) == IDOK || LOWORD(wp) == IDCANCEL) EndDialog(dlg, 0);
         return TRUE;
-    case WM_COMMAND: {
-        int id = LOWORD(wp);
-        if (id == ID_WE_TITLE && HIWORD(wp) == EN_CHANGE) { CeShowCount(dlg, ID_WE_TITLE, ID_WE_COUNT, CE_MAX_TITLE); return TRUE; }
-        CeDraft &d = w->d;
-        int row = CeSelectedRow(dlg, ID_WE_ANSWERS);
-        if (id == ID_WE_ADD && HIWORD(wp) == BN_CLICKED) {
-            if (d.answerCount >= CE_MAX_CHOICES) { Message(dlg, TR(L"An event has at most 4 answers.")); return TRUE; }
-            CeChoice &slot = d.answers[d.answerCount];
-            if (!CeChoiceNew(slot)) return TRUE;
-            if (!CeOutcomeNew(slot.outcomes[0])) { CeChoiceFree(slot); return TRUE; }
-            slot.outcomeCount = 1;                       // one outcome to begin with: nothing happens, the popup closes
-            if (CeEditChoice(dlg, slot)) {
-                ++d.answerCount;
-                CeFillAnswers(dlg, d, d.answerCount - 1);
-            } else {
-                CeChoiceFree(slot);
-            }
-        } else if ((id == ID_WE_EDIT && HIWORD(wp) == BN_CLICKED) || (id == ID_WE_ANSWERS && HIWORD(wp) == LBN_DBLCLK)) {
-            if (row >= 0 && row < d.answerCount && CeEditChoice(dlg, d.answers[row])) CeFillAnswers(dlg, d, row);
-        } else if (id == ID_WE_REMOVE && HIWORD(wp) == BN_CLICKED) {
-            if (row < 0 || row >= d.answerCount) return TRUE;
-            CeChoiceFree(d.answers[row]);
-            memmove(&d.answers[row], &d.answers[row + 1], (size_t)(d.answerCount - row - 1) * sizeof(CeChoice));
-            --d.answerCount;
-            memset(&d.answers[d.answerCount], 0, sizeof(CeChoice));
-            CeFillAnswers(dlg, d, row);
-        } else if (id == ID_WE_HAPPENS && HIWORD(wp) == BN_CLICKED) {
-            if (!d.answerCount && CeEditOutcome(dlg, d.ok.outcomes[0], true)) CeFillAnswers(dlg, d, 0);
-        } else if (id == IDOK && HIWORD(wp) == BN_CLICKED) {
-            wchar_t *title = CeBoxText(dlg, ID_WE_TITLE), *text = CeBoxText(dlg, ID_WE_TEXT);
-            const wchar_t *why = title && text ? CeDraftProblem(title, text, d, gContentFilters) : L"";
-            CeEvent ev;
-            if (!why && !CeEventFromDraft(d, title, text, ev)) why = L"";
-            int at = w->index >= 0 ? w->index - gCompiledEventCount : gCustomEventCount - gCompiledEventCount;
-            if (!why && !CeCommitWritten(at, &ev)) {
-                CeEventFree(ev);
-                why = gCeSaveWhy ? gCeSaveWhy : TR(L"The event could not be saved, so nothing was changed.");
-            }
-            free(title);
-            free(text);
-            if (why) {
-                if (why[0]) Message(dlg, why);
-                return TRUE;
-            }
-            w->index = gCompiledEventCount + at;
-            EndDialog(dlg, 1);
-        } else if (id == IDCANCEL && HIWORD(wp) == BN_CLICKED) {
-            EndDialog(dlg, 0);                           // Cancel, Esc: nothing of this window is kept or saved
-        }
-        return TRUE;
-    }
-    case WM_CLOSE: EndDialog(dlg, 0); return TRUE;   // the X: the same as Cancel
+    case WM_CLOSE: EndDialog(dlg, 0); return TRUE;
     }
     return FALSE;
 }
 
-static Template &CeWriterTemplate() {
+static Template &CeNotHereTemplate() {
     static Template t;
-    const DWORD push = BS_PUSHBUTTON | WS_TABSTOP;
-    t.Begin(TR_N(L"Write an Event"), 400, 300);
-    t.Item(STATIC, SS_LEFT, 8, 10, 40, 10, -1, TR_N(L"Title:"));
-    t.Item(EDIT, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, 50, 8, 270, 13, ID_WE_TITLE, L"");
-    t.Item(STATIC, SS_LEFT, 326, 10, 66, 10, ID_WE_COUNT, L"");
-    t.Item(STATIC, SS_LEFT, 8, 26, 40, 10, -1, TR_N(L"Text:"));
-    t.Item(EDIT, ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 50, 24, 342, 90,
-           ID_WE_TEXT, L"");
-    t.Item(STATIC, SS_LEFT, 50, 116, 342, 22, -1,
-           TR_N(L"{name} in the text or a result is the first name of the family member the event is about (someone "
-                L"at home, picked when it plays). Up to 20,000 characters."));
-    t.Item(BUTTON, BS_GROUPBOX, 8, 142, 384, 104, -1, TR_N(L"Answers (up to 4; with none, the popup has one OK button)"));
-    t.Item(LISTBOX, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_TABSTOP, 16, 156, 288,
-           60, ID_WE_ANSWERS, L"");
-    t.Item(BUTTON, push, 310, 156, 74, 14, ID_WE_ADD, TR_N(L"Add..."));
-    t.Item(BUTTON, push, 310, 172, 74, 14, ID_WE_EDIT, TR_N(L"Edit..."));
-    t.Item(BUTTON, push, 310, 188, 74, 14, ID_WE_REMOVE, TR_N(L"Remove"));
-    t.Item(BUTTON, push, 16, 222, 96, 14, ID_WE_HAPPENS, TR_N(L"What happens..."));
-    t.Item(STATIC, SS_LEFT, 118, 220, 266, 22, ID_WE_HAPPENS_NOTE, L"");
-    t.Item(STATIC, SS_LEFT, 8, 250, 384, 24, -1,
-           TR_N(L"An event written here has one page; pages that branch are written in the patcher's Custom Events "
-                L"folder. OK saves it on this computer, apart from the patcher's own files, so patching again keeps "
-                L"it."));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 268, 278, 60, 16, IDOK, TR_N(L"OK"));
-    t.Item(BUTTON, push, 332, 278, 60, 16, IDCANCEL, TR_N(L"Cancel"));
+    t.Begin(TR_N(L"Not in this game"), 300, 200);
+    t.Item(EDIT, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 8, 8, 284, 164,
+           ID_NH_TEXT, L"");
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 228, 178, 64, 16, IDOK, TR_N(L"Close"));
     return t;
 }
 
-// The Write an Event window for a new event (index -1) or written event `index`: its place in gCustomEvents once
-// saved, or -1 (Cancel: nothing changed, nothing saved).
-static int CeWriteDialog(HWND owner, int index) {
-    CeWriter w;
-    if (!CeDraftFrom(w.d, index >= 0 ? &gCustomEvents[index] : 0)) return -1;
-    w.index = index;
-    INT_PTR done = DialogBoxIndirectParamW(Module, CeWriterTemplate().Get(), owner, CeWriterProc, (LPARAM)&w);
-    CeDraftFree(w.d);
-    return done == 1 ? w.index : -1;
-}
-
-// ---- the Custom Events window: the list, the picked event described beside it, and its buttons
+// ---- the library: every event, from the patcher's Custom Events folder and written in the game, to play, edit or
+// delete (VV's "From the library..." dialog 312, with Virtual Families' Play This Event / Edit / Delete kept)
 // A written event the Content Filters keep out now (F08 ticked after it was written: its sickness): listed, marked
 // "kept out by your Content Filters" and never played, as in the Virtual Families 2 patcher. (The patcher already left
 // out the compiled events a filter keeps out.)
@@ -1978,6 +1979,28 @@ static void CeDescribe(const CeEvent &ev, CeBuf &b) {
     }
 }
 
+// The read-only "Not offered:" note: a line "<file or event>: <why>" for each file not read whole (gCeNotOffered)
+// and each written event the Content Filters keep out. A new string the caller frees.
+static wchar_t *CeNotOfferedNote() {
+    CeBuf b = {};
+    CeBufAdd(b, TR(L"Not offered:"));
+    bool any = gCeNotOffered[0] != 0;
+    if (any) { CeBufAdd(b, L"\r\n"); CeBufAdd(b, gCeNotOffered); }
+    for (int i = 0; i < gCustomEventCount; ++i) {
+        if (!CeKeptOut(gCustomEvents[i])) continue;
+        wchar_t line[300];
+        _snwprintf_s(line, 300, _TRUNCATE, TR(L"%.80ls: it can make someone sick, which your Content Filters keep out "
+                                              L"(F08)."), gCustomEvents[i].title);
+        CeBufAdd(b, any ? L"" : L"\r\n");
+        CeBufAdd(b, line);
+        CeBufAdd(b, L"\r\n");
+        any = true;
+    }
+    if (!any) { CeBufAdd(b, L" "); CeBufAdd(b, TR(L"none. Every event is in the list.")); }
+    if (b.bad) { free(b.s); return 0; }
+    return b.s;
+}
+
 static int CeSelectedEvent(HWND dlg) {
     HWND list = GetDlgItem(dlg, ID_CE_LIST);
     int row = (int)SendMessageW(list, LB_GETCURSEL, 0, 0);
@@ -2024,104 +2047,121 @@ static void CeFillList(HWND dlg, int select) {
     CeShowSelected(dlg);
 }
 
+// The draft: kept between openings of the Custom Event window until it is queued (VV's ui.draft), with the place in
+// gCustomEvents it was saved as (-1: not saved yet) and its family member in the picture (a villager slot, -1: Random).
+struct CeWriter { CeDraft d; int index; int who; bool ready; };
+static CeWriter gCeKept = { {}, -1, -1, false };
+
+static void CeKeptReset() {
+    CeDraftFree(gCeKept.d);
+    gCeKept.index = gCeKept.who = -1;
+    gCeKept.ready = false;
+}
+static bool CeKeptReady() {
+    if (gCeKept.ready) return true;
+    if (!CeDraftFrom(gCeKept.d, 0)) return false;
+    gCeKept.index = gCeKept.who = -1;
+    gCeKept.ready = true;
+    return true;
+}
+// Event `index` was deleted: the draft's saved place follows (the draft itself is kept, as a new event if it was that).
+static void CeKeptDeleted(int index) {
+    if (gCeKept.index == index) gCeKept.index = -1;
+    else if (gCeKept.index > index) --gCeKept.index;
+}
+
+// Written event `index` deleted: the file is first copied to "<file>.before delete N.bak" (N the first number not
+// taken: a copy is never written over), then the event is taken out and the delete is logged. 0 when it was deleted,
+// else why not (nothing changed).
+static const wchar_t *CeDeleteNow(int index) {
+    if (index < gCompiledEventCount || index >= gCustomEventCount || !gCustomEvents[index].written)
+        return TR(L"The event could not be deleted, so nothing was changed.");
+    wchar_t path[MAX_PATH], copy[MAX_PATH + 32];
+    const wchar_t *keptName = L"";
+    if (CeWrittenPath(path, MAX_PATH, false) && GetFileAttributesW(path) != INVALID_FILE_ATTRIBUTES) {
+        bool kept = false;
+        for (int n = 1; n <= 9999 && !kept; ++n) {
+            _snwprintf_s(copy, MAX_PATH + 32, _TRUNCATE, L"%ls.before delete %d.bak", path, n);   // a file's name: never translated
+            if (GetFileAttributesW(copy) != INVALID_FILE_ATTRIBUTES) continue;
+            kept = CopyFileW(path, copy, TRUE) != 0;    // TRUE: never over a copy already there
+            if (!kept) break;
+        }
+        if (!kept)
+            return TR(L"A copy of Written Events.dat could not be kept before the delete, so nothing was deleted.");
+        const wchar_t *slash = wcsrchr(copy, L'\\');
+        keptName = slash ? slash + 1 : copy;
+    }
+    wchar_t title[CE_MAX_TITLE * 2 + 1];
+    wcsncpy_s(title, CE_MAX_TITLE * 2 + 1, gCustomEvents[index].title ? gCustomEvents[index].title : L"", _TRUNCATE);
+    if (!CeCommitWritten(index - gCompiledEventCount, 0))
+        return gCeSaveWhy ? gCeSaveWhy : TR(L"The event could not be deleted, so nothing was changed.");
+    CeKeptDeleted(index);
+    if (LogOn() && LogsRecord) {
+        wchar_t lines[500];
+        if (keptName[0])
+            swprintf(lines, 500, LOG_EN(L"Event: %ls\nKept: a copy of the file from before the delete, %ls.\n"), title,
+                     keptName);
+        else
+            swprintf(lines, 500, LOG_EN(L"Event: %ls\n"), title);
+        LogsRecord(LOG_EN(L"Custom Event deleted"), -1, lines);
+    }
+    return 0;
+}
+
+// Delete in the library: asked first (Yes / No, No the default), then CeDeleteNow. True when it was deleted.
+static bool CeDeleteWritten(HWND dlg, int index) {
+    wchar_t s[400];
+    swprintf(s, 400, TR(L"Delete \"%.80ls\"? It is gone for good: this cannot be undone."), gCustomEvents[index].title);
+    if (!ConfirmRisky(dlg, s)) return false;
+    const wchar_t *why = CeDeleteNow(index);
+    if (why) Message(dlg, why);
+    return !why;
+}
+
+// The library's answers (EndDialog): the event to play, or the written event to edit, + its place in gCustomEvents.
+enum { CE_LIB_PLAY = 0x10000, CE_LIB_EDIT = 0x20000 };
+
 static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
     case WM_INITDIALOG: {
-        CeFillList(dlg, 0);
-        wchar_t s[800];
-        if (gCustomEventCount)
-            swprintf(s, 800, TR(L"Your own events: from the patcher's Custom Events folder, and the ones written here in "
-                                L"the game. The picked one pops up as soon as the Upgrades menu is closed. Price: $%d. "
-                                L"An event written here has one page (pages that branch are written in the Custom "
-                                L"Events folder)."), CustomEventCost());
-        else
-            wcscpy_s(s, 800, TR(L"No custom events yet. Click Write a New Event... to write one here, or write them in "
-                                L"the patcher's Custom Events folder (see the example file there), then click "
-                                L"Enable/Disable Patches."));
-        SetDlgItemTextW(dlg, ID_CE_NOTE, s);
-        if (gCeLoadWhy[0] && !gCeLoadTold) {           // an event that was not loaded, and why (once a session)
-            gCeLoadTold = true;
-            Message(dlg, gCeLoadWhy);
-        }
+        CeFillList(dlg, gCeKept.index >= 0 ? gCeKept.index : 0);
+        wchar_t *note = CeNotOfferedNote();
+        SetDlgItemTextW(dlg, ID_CE_NOTE, note ? note : L"");
+        free(note);
         return TRUE;
     }
     case WM_COMMAND: {
         int id = LOWORD(wp);
         if (id == ID_CE_LIST && HIWORD(wp) == LBN_SELCHANGE) { CeShowSelected(dlg); return TRUE; }
         int index = CeSelectedEvent(dlg);
-        int written = gCustomEventCount - gCompiledEventCount;
         if (id == ID_CE_PLAY || (id == ID_CE_LIST && HIWORD(wp) == LBN_DBLCLK)) {
-            if (index < 0) break;
-            wchar_t s[400];
-            // a written event the Content Filters now keep out (F08 ticked after it was written) is not played
-            if (CeKeptOut(gCustomEvents[index])) {
-                Message(dlg, TR(L"This event can make someone sick, and your Content Filters keep serious illness out "
-                                L"(F08). Edit the event to take the sickness out, or untick F08 in the patcher."));
-                CeLogPurchase(PURCHASE_REFUSED, index, CustomEventCost(),
-                              LOG_EN(L"the Content Filters keep serious illness out (F08)"));
-                break;
-            }
-            if (CurrentMoney() < CustomEventCost()) {
-                swprintf(s, 400, TR(L"A custom event costs $%d, and you don't have enough money."), CustomEventCost());
-                Message(dlg, s);
-                swprintf(s, 400, LOG_EN(L"not enough money ($%.0f)"), CurrentMoney());
-                CeLogPurchase(PURCHASE_REFUSED, index, CustomEventCost(), s);
-                break;
-            }
-            swprintf(s, 400, TR(L"%.80ls\n\nPlay this event for $%d? It pops up as soon as the Upgrades menu is "
-                                L"closed."),
-                     gCustomEvents[index].title, CustomEventCost());
-            if (!Confirm(dlg, s)) {
-                CeLogPurchase(PURCHASE_CANCELLED, index, CustomEventCost(), LOG_EN(L"No on the price question"));
-                break;
-            }
-            // The Virtual Villagers patcher's rule for risky (never crashing) effects: allowed, at the player's own risk.
-            if ((gCustomEvents[index].risky || CeEventRisky(gCustomEvents[index]))
-                && MessageBoxW(dlg, TR(L"This event can lower health or set the food to 0. Do this at your own risk?"),
-                               TR(L"Virtual Families 1 Fun Patcher"),
-                               MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONWARNING) != IDOK) {
-                CeLogPurchase(PURCHASE_CANCELLED, index, CustomEventCost(),
-                              LOG_EN(L"Cancel on the at-your-own-risk question"));
-                break;
-            }
-            gCustomPending = index + 1;
-            EndDialog(dlg, 1);
-        } else if (id == ID_CE_WRITE && HIWORD(wp) == BN_CLICKED) {
-            if (written >= CE_MAX_WRITTEN) {
-                Message(dlg, TR(L"There can be at most 200 events written in the game. Delete one first."));
-                break;
-            }
-            int made = CeWriteDialog(dlg, -1);
-            if (made >= 0) CeFillList(dlg, made);
+            if (index >= 0) EndDialog(dlg, CE_LIB_PLAY + index);   // asked and charged as the editor's Queue event
         } else if (id == ID_CE_EDIT && HIWORD(wp) == BN_CLICKED) {
             if (index < 0 || !gCustomEvents[index].written) break;
             if (gCustomEvents[index].pageCount != 1) {
                 Message(dlg, TR(L"This event has more than one page, so it can't be edited here."));
                 break;
             }
-            int made = CeWriteDialog(dlg, index);
-            if (made >= 0) CeFillList(dlg, made);
+            EndDialog(dlg, CE_LIB_EDIT + index);
         } else if (id == ID_CE_DELETE && HIWORD(wp) == BN_CLICKED) {
             if (index < 0 || !gCustomEvents[index].written) break;
-            wchar_t s[400];
-            swprintf(s, 400, TR(L"Delete \"%.80ls\"? It is removed from this computer and can't be brought back."),
-                     gCustomEvents[index].title);
-            if (!ConfirmRisky(dlg, s)) break;
-            if (!CeCommitWritten(index - gCompiledEventCount, 0)) {
-                Message(dlg, gCeSaveWhy ? gCeSaveWhy : TR(L"The event could not be deleted, so nothing was changed."));
-                break;
-            }
-            CeFillList(dlg, index < gCustomEventCount ? index : gCustomEventCount - 1);
+            if (CeDeleteWritten(dlg, index)) CeFillList(dlg, index < gCustomEventCount ? index : gCustomEventCount - 1);
+        } else if (id == ID_CE_HELP && HIWORD(wp) == BN_CLICKED) {
+            MessageTitled(dlg, CeParagraphs(
+                                  TR(L"Every event you can play: the ones in the patcher's Custom Events folder (change "
+                                  L"them there, then click Enable/Disable Patches) and the ones written in the game."),
+                                  TR(L"Play This Event buys the picked event, as Queue event does. Edit... opens an event "
+                                  L"written in the game in the Custom Event window. Delete removes one for good, after "
+                                  L"keeping a copy of the file as Written Events.dat.before delete.bak."),
+                                  TR(L"Not offered lists each file that was not read whole and each event that is not "
+                                  L"offered, with the reason.")),
+                          TR(L"Custom Events: the library"));
         } else if (id == IDCANCEL) {
-            EndDialog(dlg, 0);                           // Cancel, Esc: nothing played, nothing charged
-            CeLogPurchase(PURCHASE_CANCELLED, -1, CustomEventCost(), LOG_EN(L"Cancel (or Esc)"));
+            EndDialog(dlg, 0);                           // Cancel, Esc: back to the Custom Event window
         }
         return TRUE;
     }
-    case WM_CLOSE:                                       // the X: the same as Cancel
-        EndDialog(dlg, 0);
-        CeLogPurchase(PURCHASE_CANCELLED, -1, CustomEventCost(), LOG_EN(L"the window's X"));
-        return TRUE;
+    case WM_CLOSE: EndDialog(dlg, 0); return TRUE;       // the X: the same as Cancel
     }
     return FALSE;
 }
@@ -2129,22 +2169,346 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
 static Template &CustomEventsTemplate() {
     static Template t;
     const DWORD push = BS_PUSHBUTTON | WS_TABSTOP;
-    t.Begin(TR_N(L"Custom Events"), 440, 262);
+    t.Begin(TR_N(L"Custom Events: the library"), 440, 290);
     t.Item(LISTBOX, LBS_NOTIFY | LBS_USETABSTOPS | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_TABSTOP,
            8, 8, 172, 196, ID_CE_LIST, L"");
     t.Item(EDIT, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 186, 8, 246, 196,
            ID_CE_DESC, L"");
-    t.Item(STATIC, SS_LEFT, 8, 208, 424, 26, ID_CE_NOTE, L"");
-    t.Item(BUTTON, push, 8, 240, 90, 16, ID_CE_WRITE, TR_N(L"Write a New Event..."));
-    t.Item(BUTTON, push, 102, 240, 54, 16, ID_CE_EDIT, TR_N(L"Edit..."));
-    t.Item(BUTTON, push, 160, 240, 54, 16, ID_CE_DELETE, TR_N(L"Delete"));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 282, 240, 86, 16, ID_CE_PLAY, TR_N(L"Play This Event"));
-    t.Item(BUTTON, push, 372, 240, 60, 16, IDCANCEL, TR_N(L"Cancel"));
+    t.Item(EDIT, ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 8, 210, 424, 52,
+           ID_CE_NOTE, L"");
+    t.Item(BUTTON, push, 8, 268, 20, 16, ID_CE_HELP, L"?");
+    t.Item(BUTTON, push, 34, 268, 54, 16, ID_CE_EDIT, TR_N(L"Edit..."));
+    t.Item(BUTTON, push, 92, 268, 54, 16, ID_CE_DELETE, TR_N(L"Delete"));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 282, 268, 86, 16, ID_CE_PLAY, TR_N(L"Play This Event"));
+    t.Item(BUTTON, push, 372, 268, 60, 16, IDCANCEL, TR_N(L"Cancel"));
     return t;
 }
 
-// True when an event was picked (the Upgrades menu then closes).
+static int CeLibrary(HWND owner) {
+    return (int)DialogBoxIndirectParamW(Module, CustomEventsTemplate().Get(), owner, CustomEventsProc, 0);
+}
+
+// ---- the Custom Event window: the editor, first (VV's Custom Island Event dialog 302 opens on it: the area 1 spec,
+// 2026-12-11)
+enum { ID_WE_TITLE = 1500, ID_WE_COUNT, ID_WE_TEXT, ID_WE_ANSWERS, ID_WE_ADD, ID_WE_EDIT, ID_WE_REMOVE, ID_WE_TEXT_COUNT,
+       ID_WE_WHO, ID_WE_NOT_HERE, ID_WE_LIBRARY, ID_WE_HELP };
+
+static void CeFillAnswers(HWND dlg, const CeDraft &d, int select) {
+    HWND list = GetDlgItem(dlg, ID_WE_ANSWERS);
+    SendMessageW(list, LB_RESETCONTENT, 0, 0);
+    for (int k = 0; k < d.answerCount; ++k) {
+        wchar_t line[400];
+        const wchar_t *words = d.answers[k].label && d.answers[k].label[0] ? d.answers[k].label
+                                                                           : TR(L"(a single OK button)");
+        if (d.answers[k].outcomeCount == 1) swprintf(line, 400, TR(L"%.80ls  (1 outcome)"), words);
+        else swprintf(line, 400, TR(L"%.80ls  (%d outcomes)"), words, d.answers[k].outcomeCount);
+        SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)line);
+    }
+    if (select >= d.answerCount) select = d.answerCount - 1;
+    SendMessageW(list, LB_SETCURSEL, select, 0);
+    CeListWidth(list);
+    EnableWindow(GetDlgItem(dlg, ID_WE_ADD), d.answerCount < CE_MAX_CHOICES);
+    EnableWindow(GetDlgItem(dlg, ID_WE_EDIT), d.answerCount > 0);
+    EnableWindow(GetDlgItem(dlg, ID_WE_REMOVE), d.answerCount > 0);
+}
+
+// "Family member in the picture:": Random, then every family member at home by name; `who` picked (Random when they
+// are no longer at home).
+static void CeFillWho(HWND dlg, int who) {
+    SendDlgItemMessageW(dlg, ID_WE_WHO, CB_RESETCONTENT, 0, 0);
+    CeComboAdd(dlg, ID_WE_WHO, TR(L"Random"), -1);
+    int pick = 0;
+    for (int i = 0; i < VillagerSlots; ++i) {
+        if (!CeAtHome(i)) continue;
+        int row = (int)SendDlgItemMessageW(dlg, ID_WE_WHO, CB_ADDSTRING, 0,
+                                           (LPARAM)NameW((const char *)(Villager(i) + 0x2A44), 0x19));
+        if (row < 0) continue;
+        SendDlgItemMessageW(dlg, ID_WE_WHO, CB_SETITEMDATA, row, i);
+        if (i == who) pick = row;
+    }
+    SendDlgItemMessageW(dlg, ID_WE_WHO, CB_SETCURSEL, pick, 0);
+}
+static int CeWhoPicked(HWND dlg) {
+    int row = (int)SendDlgItemMessageW(dlg, ID_WE_WHO, CB_GETCURSEL, 0, 0);
+    int who = row < 0 ? -1 : (int)SendDlgItemMessageW(dlg, ID_WE_WHO, CB_GETITEMDATA, row, 0);
+    return CeAtHome(who) ? who : -1;
+}
+
+// The draft in the window's boxes and lists.
+static void CeShowDraft(HWND dlg) {
+    SetDlgItemTextW(dlg, ID_WE_TITLE, gCeKept.d.title ? gCeKept.d.title : L"");
+    SetDlgItemTextW(dlg, ID_WE_TEXT, gCeKept.d.text ? gCeKept.d.text : L"");
+    CeShowCount(dlg, ID_WE_TITLE, ID_WE_COUNT, CE_MAX_TITLE);
+    CeShowCount(dlg, ID_WE_TEXT, ID_WE_TEXT_COUNT, CE_MAX_TEXT);
+    CeFillAnswers(dlg, gCeKept.d, 0);
+    CeFillWho(dlg, gCeKept.who);
+}
+
+// The words typed and the family member picked, kept in the draft for the next opening (Cancel keeps them, as VV's).
+static void CeKeepBoxes(HWND dlg) {
+    wchar_t *title = CeBoxText(dlg, ID_WE_TITLE), *text = CeBoxText(dlg, ID_WE_TEXT);
+    if (title) { free(gCeKept.d.title); gCeKept.d.title = title; }
+    if (text) { free(gCeKept.d.text); gCeKept.d.text = text; }
+    gCeKept.who = CeWhoPicked(dlg);
+}
+
+// Two drafts hold the same title, text and answers (every outcome's chance, next page, words and effects).
+static bool CeSameWords(const wchar_t *a, const wchar_t *b) { return !wcscmp(a ? a : L"", b ? b : L""); }
+static bool CeSameDraft(const CeDraft &a, const CeDraft &b) {
+    if (!CeSameWords(a.title, b.title) || !CeSameWords(a.text, b.text) || a.answerCount != b.answerCount) return false;
+    for (int c = 0; c < a.answerCount; ++c) {
+        const CeChoice &x = a.answers[c], &y = b.answers[c];
+        if (!CeSameWords(x.label, y.label) || x.outcomeCount != y.outcomeCount) return false;
+        for (int o = 0; o < x.outcomeCount; ++o) {
+            const CeOutcome &p = x.outcomes[o], &q = y.outcomes[o];
+            if (p.weight != q.weight || p.next != q.next || p.effectCount != q.effectCount ||
+                !CeSameWords(p.result, q.result))
+                return false;
+            for (int k = 0; k < p.effectCount; ++k) {
+                const CeEffect &e = p.effects[k], &f = q.effects[k];
+                if (e.code != f.code || e.a != f.a || e.b != f.b || e.target != f.target) return false;
+            }
+        }
+    }
+    return true;
+}
+
+// The draft holds words or answers that are not saved anywhere: a new draft with anything in it, or an event from
+// the library whose draft differs from the event as it is saved (its edits would be lost).
+static bool CeKeptUnsaved() {
+    if (gCeKept.index < 0)
+        return (gCeKept.d.title && gCeKept.d.title[0]) || (gCeKept.d.text && gCeKept.d.text[0]) ||
+               gCeKept.d.answerCount > 0;
+    if (gCeKept.index >= gCustomEventCount) return true;
+    CeDraft saved;
+    if (!CeDraftFrom(saved, &gCustomEvents[gCeKept.index])) return true;   // can't tell: ask
+    bool same = CeSameDraft(gCeKept.d, saved);
+    CeDraftFree(saved);
+    return !same;
+}
+
+// Queue event: the draft checked as the patcher checks a Custom Events file, then saved among the events written in
+// the game (Virtual Families' saving on OK: Written Events.dat, over the one it was edited from). The place in
+// gCustomEvents of the event to buy, or -1 (refused: said why, nothing bought).
+static int CeQueueDraft(HWND dlg) {
+    CeDraft &d = gCeKept.d;
+    wchar_t *title = CeBoxText(dlg, ID_WE_TITLE), *text = CeBoxText(dlg, ID_WE_TEXT);
+    const wchar_t *why = title && text ? CeDraftProblem(title, text, d, gContentFilters) : L"";
+    if (why && why[0] && !CeDraftProblem(title, text, d, 0))   // only the Content Filters keep it out: a refusal
+        CeLogPurchaseTitled(PURCHASE_REFUSED, title, CustomEventCost(),
+                            LOG_EN(L"Your Content Filters keep serious illness out (F08)."));
+    int written = gCustomEventCount - gCompiledEventCount;
+    int at = gCeKept.index >= gCompiledEventCount && gCeKept.index < gCustomEventCount
+                 ? gCeKept.index - gCompiledEventCount : written;
+    if (!why && at == written && written >= CE_MAX_WRITTEN)
+        why = TR(L"There can be at most 200 events written in the game. Delete one in From the library... first.");
+    CeEvent ev;
+    if (!why && !CeEventFromDraft(d, title, text, ev)) why = L"";
+    if (!why && !CeCommitWritten(at, &ev)) {
+        CeEventFree(ev);
+        why = gCeSaveWhy ? gCeSaveWhy : TR(L"The event could not be saved, so nothing was changed.");
+    }
+    if (why) {
+        free(title);
+        free(text);
+        if (why[0]) Message(dlg, why);
+        return -1;
+    }
+    free(d.title);
+    free(d.text);
+    d.title = title;
+    d.text = text;
+    gCeKept.index = gCompiledEventCount + at;
+    gCeKept.who = CeWhoPicked(dlg);
+    return gCeKept.index;
+}
+
+// Edit... in the library: written event `index` becomes the draft (asked first when the draft is not saved).
+static void CeEditFromLibrary(HWND dlg, int index) {
+    if (CeKeptUnsaved()) {
+        wchar_t s[400];
+        swprintf(s, 400, TR(L"The event you are writing is not saved. Put \"%.80ls\" in its place?"),
+                 gCustomEvents[index].title);
+        if (!ConfirmRisky(dlg, s)) return;
+    }
+    CeDraft fresh;
+    if (!CeDraftFrom(fresh, &gCustomEvents[index])) return;
+    CeDraftFree(gCeKept.d);
+    gCeKept.d = fresh;
+    gCeKept.index = index;
+    CeShowDraft(dlg);
+}
+
+static INT_PTR CALLBACK CeWriterProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
+    CeDraft &d = gCeKept.d;
+    switch (msg) {
+    case WM_INITDIALOG:
+        SendDlgItemMessageW(dlg, ID_WE_TEXT, EM_SETLIMITTEXT, 0, 0);   // never cut: a long text is refused on OK
+        UseNameFont(dlg, ID_WE_WHO);
+        CeShowDraft(dlg);
+        return TRUE;
+    case WM_COMMAND: {
+        int id = LOWORD(wp);
+        if (id == ID_WE_TITLE && HIWORD(wp) == EN_CHANGE) { CeShowCount(dlg, ID_WE_TITLE, ID_WE_COUNT, CE_MAX_TITLE); return TRUE; }
+        if (id == ID_WE_TEXT && HIWORD(wp) == EN_CHANGE) { CeShowCount(dlg, ID_WE_TEXT, ID_WE_TEXT_COUNT, CE_MAX_TEXT); return TRUE; }
+        int row = CeSelectedRow(dlg, ID_WE_ANSWERS);
+        if (id == ID_WE_ADD && HIWORD(wp) == BN_CLICKED) {
+            if (d.answerCount >= CE_MAX_CHOICES) { Message(dlg, TR(L"An event has at most 4 answers.")); return TRUE; }
+            CeChoice &slot = d.answers[d.answerCount];
+            if (!CeChoiceNew(slot)) return TRUE;
+            if (!CeOutcomeNew(slot.outcomes[0])) { CeChoiceFree(slot); return TRUE; }
+            slot.outcomeCount = 1;                       // one outcome to begin with: nothing happens, the popup closes
+            if (CeEditChoice(dlg, slot, d.answerCount == 0, CeOtherIsOk(d, -1))) {
+                ++d.answerCount;
+                CeFillAnswers(dlg, d, d.answerCount - 1);
+            } else {
+                CeChoiceFree(slot);
+            }
+        } else if ((id == ID_WE_EDIT && HIWORD(wp) == BN_CLICKED) || (id == ID_WE_ANSWERS && HIWORD(wp) == LBN_DBLCLK)) {
+            if (row >= 0 && row < d.answerCount && CeEditChoice(dlg, d.answers[row], d.answerCount == 1, CeOtherIsOk(d, row)))
+                CeFillAnswers(dlg, d, row);
+        } else if (id == ID_WE_REMOVE && HIWORD(wp) == BN_CLICKED) {
+            if (row < 0 || row >= d.answerCount) return TRUE;
+            CeChoiceFree(d.answers[row]);
+            memmove(&d.answers[row], &d.answers[row + 1], (size_t)(d.answerCount - row - 1) * sizeof(CeChoice));
+            --d.answerCount;
+            memset(&d.answers[d.answerCount], 0, sizeof(CeChoice));
+            CeFillAnswers(dlg, d, row);
+        } else if (id == ID_WE_NOT_HERE && HIWORD(wp) == BN_CLICKED) {
+            DialogBoxIndirectParamW(Module, CeNotHereTemplate().Get(), dlg, CeNotHereProc, 0);
+        } else if (id == ID_WE_HELP && HIWORD(wp) == BN_CLICKED) {
+            MessageTitled(dlg, CeParagraphs(
+                                  TR(L"Write an event here: its title, its description and up to 4 answers, each with its "
+                                  L"outcomes and their chances, and each outcome's words and effects. {name} is the "
+                                  L"first name of the family member in the picture."),
+                                  TR(L"Queue event saves the event on this computer (apart from the patcher's own files, "
+                                  L"so patching again keeps it), asks the price, and the event pops up as soon as the "
+                                  L"Upgrades menu is closed. Cancel keeps what you wrote for next time."),
+                                  TR(L"From the library... lists every event, from the patcher's Custom Events folder and "
+                                  L"written here, to play, edit or delete. Not in this game... says what a Virtual "
+                                  L"Villagers island event can do that this game cannot.")),
+                          TR(L"Custom Event"));
+        } else if (id == ID_WE_LIBRARY && HIWORD(wp) == BN_CLICKED) {
+            CeKeepBoxes(dlg);
+            int picked = CeLibrary(dlg);
+            if (picked >= CE_LIB_EDIT && picked - CE_LIB_EDIT < gCustomEventCount) {
+                CeEditFromLibrary(dlg, picked - CE_LIB_EDIT);
+            } else if (picked >= CE_LIB_PLAY && picked - CE_LIB_PLAY < gCustomEventCount) {
+                EndDialog(dlg, 1 + picked - CE_LIB_PLAY);   // that event, bought as it is; the draft stays
+            } else {
+                CeShowDraft(dlg);                            // a delete there may have changed what the draft is
+            }
+        } else if (id == IDOK && HIWORD(wp) == BN_CLICKED) {
+            int index = CeQueueDraft(dlg);
+            if (index >= 0) EndDialog(dlg, 1 + index);
+        } else if (id == IDCANCEL && HIWORD(wp) == BN_CLICKED) {
+            CeKeepBoxes(dlg);
+            EndDialog(dlg, 0);                           // Cancel, Esc: nothing bought; the draft is kept
+        }
+        return TRUE;
+    }
+    case WM_CLOSE: CeKeepBoxes(dlg); EndDialog(dlg, 0); return TRUE;   // the X: the same as Cancel
+    }
+    return FALSE;
+}
+
+static Template &CeWriterTemplate() {
+    static Template t;
+    const DWORD push = BS_PUSHBUTTON | WS_TABSTOP;
+    t.Begin(TR_N(L"Custom Event"), 420, 300);
+    t.Item(STATIC, SS_LEFT, 8, 10, 56, 10, -1, TR_N(L"Event title:"));
+    t.Item(EDIT, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, 66, 8, 250, 13, ID_WE_TITLE, L"");
+    t.Item(STATIC, SS_LEFT, 322, 10, 90, 10, ID_WE_COUNT, L"");
+    t.Item(STATIC, SS_LEFT, 8, 26, 56, 10, -1, TR_N(L"Description:"));
+    t.Item(EDIT, ES_MULTILINE | ES_WANTRETURN | ES_AUTOVSCROLL | WS_VSCROLL | WS_BORDER | WS_TABSTOP, 66, 24, 346, 78,
+           ID_WE_TEXT, L"");
+    t.Item(STATIC, SS_LEFT, 66, 104, 346, 10, ID_WE_TEXT_COUNT, L"");
+    t.Item(STATIC, SS_LEFT, 66, 116, 346, 20, -1,
+           TR_N(L"{name} in the description or a result is the first name of the family member in the picture."));
+    t.Item(BUTTON, BS_GROUPBOX, 8, 138, 404, 86, -1,
+           TR_N(L"Answers (up to 4 buttons; none: one OK button; double-click to edit)"));
+    t.Item(LISTBOX, LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_VSCROLL | WS_HSCROLL | WS_BORDER | WS_TABSTOP, 16, 152, 300,
+           66, ID_WE_ANSWERS, L"");
+    t.Item(BUTTON, push, 322, 152, 82, 14, ID_WE_ADD, TR_N(L"Add..."));
+    t.Item(BUTTON, push, 322, 168, 82, 14, ID_WE_EDIT, TR_N(L"Edit..."));
+    t.Item(BUTTON, push, 322, 184, 82, 14, ID_WE_REMOVE, TR_N(L"Remove"));
+    t.Item(STATIC, SS_LEFT, 8, 232, 112, 10, -1, TR_N(L"Family member in the picture:"));
+    t.Item(COMBOBOX, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 122, 230, 190, 64, ID_WE_WHO, L"");
+    t.Item(STATIC, SS_LEFT, 8, 248, 404, 26, -1,
+           TR_N(L"Queue event saves the event on this computer, apart from the patcher's own files, and buys it. An "
+                L"event written here has one page; pages that branch are written in the patcher's Custom Events "
+                L"folder."));
+    t.Item(BUTTON, push, 8, 278, 80, 16, ID_WE_NOT_HERE, TR_N(L"Not in this game..."));
+    t.Item(BUTTON, push, 92, 278, 80, 16, ID_WE_LIBRARY, TR_N(L"From the library..."));
+    t.Item(BUTTON, push, 176, 278, 20, 16, ID_WE_HELP, L"?");
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 278, 278, 64, 16, IDOK, TR_N(L"Queue event"));
+    t.Item(BUTTON, push, 346, 278, 66, 16, IDCANCEL, TR_N(L"Cancel"));
+    return t;
+}
+
+// ---- buying it: the area 1 spec's order (VV's story_custom_island_event, with Virtual Families' money)
+// The risky question: today's sentence, then VV's advice line; OK / Cancel, Cancel the default, topmost.
+static bool CeRiskOk(HWND owner) {
+    wchar_t s[600];
+    _snwprintf_s(s, 600, _TRUNCATE, L"%ls\r\n\r\n%ls",
+                 TR(L"This event can lower health or set the food to 0. Do this at your own risk?"),
+                 TR(L"Recommended to make a backup of the save. May cause issues with gameplay. "
+                    L"Continue at your own risk!"));
+    return MessageBoxW(owner, s, TR(L"Custom Event: do at your own risk"),
+                       MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON2 | MB_TOPMOST) == IDOK;
+}
+
+// Event `index` (queued in the editor, or picked in the library) bought: the refusals, the risky question, the price
+// question; then it is on its way (it pops up as soon as the Upgrades menu is closed, so there is no "on its way"
+// box: the area 1 spec lets Virtual Families 1 skip it). Every outcome is logged. True when it was bought.
+static bool CeBuy(HWND owner, int index, int who) {
+    if (index < 0 || index >= gCustomEventCount) return false;
+    const CeEvent &ev = gCustomEvents[index];
+    int price = CustomEventCost();
+    if (CeKeptOut(ev)) {        // a written event the Content Filters now keep out (F08 ticked after it was written)
+        Message(owner, TR(L"This event can make someone sick, and your Content Filters keep serious illness out (F08). "
+                          L"Edit the event to take the sickness out, or untick F08 in the patcher."));
+        CeLogPurchase(PURCHASE_REFUSED, index, price, LOG_EN(L"Your Content Filters keep serious illness out (F08)."));
+        return false;
+    }
+    // the Virtual Villagers patcher's rule for risky (never crashing) effects: allowed, at the player's own risk
+    if ((ev.risky || CeEventRisky(ev)) && !CeRiskOk(owner)) {
+        CeLogPurchase(PURCHASE_CANCELLED, index, price,
+                      LOG_EN(L"The player pressed Cancel on the at-your-own-risk question."));
+        return false;
+    }
+    wchar_t s[300];
+    wchar_t ask[200];                           // each line translated on its own (the strings table has no CR LF)
+    swprintf(ask, 200, TR(L"Do you want to buy Custom Event for $%d?"), price);
+    _snwprintf_s(s, 300, _TRUNCATE, L"%ls\r\n\r\n%ls", ask, TR(L"Press OK to confirm, or Cancel."));
+    if (!AskOkCancel(owner, s, TR(L"Custom Event"))) {
+        CeLogPurchase(PURCHASE_CANCELLED, index, price, LOG_EN(L"The player pressed Cancel on the price question."));
+        return false;
+    }
+    gCustomPending = index + 1;
+    gCustomWho = who;
+    if (index == gCeKept.index) CeKeptReset();        // the draft was queued: the next one starts fresh (VV)
+    return true;
+}
+
+// The Upgrades menu's Custom Events...: the money first (a family that cannot pay is told so before the window
+// opens), then the Custom Event window, then the purchase. True when an event was bought (the Upgrades menu then
+// closes and it pops up).
 static bool ShowCustomEvents(HWND owner) {
     LoadCustomEvents();
-    return DialogBoxIndirectParamW(Module, CustomEventsTemplate().Get(), owner, CustomEventsProc, 0) == 1;
+    int price = CustomEventCost();
+    if (CurrentMoney() < price) {
+        NotEnoughMoney(owner, price);
+        wchar_t how[120];
+        swprintf(how, 120, LOG_EN(L"The family has only $%.0f."), (double)CurrentMoney());
+        CeLogPurchase(PURCHASE_REFUSED, -1, price, how);
+        return false;
+    }
+    if (!CeKeptReady()) return false;
+    int picked = (int)DialogBoxIndirectParamW(Module, CeWriterTemplate().Get(), owner, CeWriterProc, 0) - 1;
+    if (picked < 0) {
+        CeLogPurchase(PURCHASE_CANCELLED, -1, price, LOG_EN(L"The player pressed Cancel, Esc or the window's X."));
+        return false;
+    }
+    return CeBuy(owner, picked, gCeKept.who);
 }
