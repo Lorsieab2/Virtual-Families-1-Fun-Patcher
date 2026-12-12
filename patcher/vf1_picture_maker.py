@@ -526,11 +526,13 @@ class PictureMaker:
         self.notebook.pack(fill="both", expand=True, pady=(8, 0))
         self._build_save_tab()
         self._build_custom_tab()
+        import vf1_game_text                          # the Text tab (the Tools tab's "Game Text..." opens it)
+        vf1_game_text.add_tab(self, self.notebook)
         self._build_all_tab()
         import vf1_my_pictures_tab
         vf1_my_pictures_tab.add_tab(self)
         self.my_pictures.fill()
-        self.notebook.bind("<<NotebookTabChanged>>", lambda _e: self._all_tab_shown())
+        self.notebook.bind("<<NotebookTabChanged>>", lambda _e: self._tab_shown())
         self.my_pictures.watch_tabs()
         bottom = ttk.Frame(outer)
         bottom.pack(fill="x", pady=(8, 0))
@@ -544,6 +546,8 @@ class PictureMaker:
         global _open_window
         if _open_window is self:
             _open_window = None
+        if hasattr(self, "text_tab"):
+            self.text_tab.close()
         if self.window.winfo_exists():
             self.window.destroy()
 
@@ -758,6 +762,8 @@ class PictureMaker:
         if hasattr(self, "save_tree"):
             self._show_saved()
             self._show_custom()
+        if hasattr(self, "text_tab"):
+            self.text_tab.load_fonts(again=True)
         if hasattr(self, "all_tree"):
             self.catalogue = None
             self._all_tab_shown()
@@ -1092,6 +1098,19 @@ class PictureMaker:
         self.cancel_button = ttk.Button(buttons, text=T("picture_maker.stop_saving", "Stop saving"),
                                         command=self._stop_saving, state="disabled")
         self.cancel_button.pack(anchor="w", pady=(4, 0))
+
+    def _tab_shown(self) -> None:
+        try:
+            if self.notebook.select() == str(self.text_tab.frame):
+                self.text_tab.shown()
+        except tk.TclError:
+            return
+        self._all_tab_shown()
+
+    def show_tab(self, which: str) -> None:
+        """Bring a tab to the front: "text" (the Tools tab's "Game Text..." opens Picture Studio on it)."""
+        frames = {"text": self.text_tab.frame}
+        self.notebook.select(frames[which])
 
     def _all_tab_shown(self) -> None:
         if self.notebook.index(self.notebook.select()) != self.notebook.index(self.all_tab):

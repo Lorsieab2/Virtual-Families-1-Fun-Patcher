@@ -752,14 +752,24 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     writes a save.
     Module `patcher/vf1_game_mechanics.py` (`python patcher/vf1_game_mechanics.py` prints the page), tests
     `tests/test_game_mechanics.py`.
-  - **Game Text...:** type anything in any of the game's fonts and see it exactly as the game draws text (every
-    box and advance from the exe's own glyph tables and the game's DrawString / GetWidth, checked in the
-    emulator), in any colour (the game tints by ANDing its white letters), and save it as a transparent PNG at the
-    game's size, 2x, 4x or a custom size. The four fonts the game uses come first; the ten font sheets in Images
-    the game never draws follow, "(unused in the game; metrics not from the game)", with glyph boxes found from
-    the sheet. A character picker searches by name or code point and says where each letter comes from (the game,
-    patcher-made, drawn by Windows, or missing). "As the stock game shows it" draws the same text's stored bytes as
-    the unpatched game would. Module `patcher/vf1_game_text.py` (fonts in `vf1_game_fonts.py`).
+  - **Game Text...:** opens Picture Studio on its *Text* tab (between Make your own and Everything), as the Virtual
+    Villagers patcher's Game Text... does; it was a window of its own. Laid out as VV's Text tab: Font, Align (Left,
+    the game's text draw; the game's Centered; Center each line, as the game centers an event's title; Right, which
+    the game was not found to draw), Color (white, black, the game's button text, Custom color...) with Opacity, "Outline the
+    letters that are not the game's own (preview only)" with its legend, a sample with accents and Clear, the text box
+    with both scroll bars, and the Background list (Dark, Light, Grass green, Black, White, Clear (checkerboard)). Type
+    anything in any of the game's fonts and see it exactly as the game draws text (every box and advance from the
+    exe's own glyph tables and the game's DrawString / GetWidth, checked in the emulator; the game tints by ANDing its
+    white letters). The four fonts the game uses come first; the ten font sheets in Images the game never draws
+    follow, "(unused in the game; metrics not from the game)", with glyph boxes found from the sheet. The character
+    pane searches by name or code point and says where each letter comes from (the game, patcher-made, drawn by
+    Windows, or missing). "As the stock game shows it" draws the same text's stored bytes as the unpatched game
+    would; "As Use Unicode Font draws it" in the face chosen; Color emoji on or off. The name-fit line says how many
+    bytes the text takes as a family member's name as the game stores it, against the limit of the Unicode setting
+    ticked in the patcher (Render Unicode with In-Game Fonts or Use Unicode Font: 1,200 bytes) or, with neither, the
+    stock game's name box (18 bytes), red only past it. Save PNG uses Picture Studio's PNG size and small clear
+    margin, or keeps the game's box. The fonts are read from Picture Studio's copy of the game's pictures. Module
+    `patcher/vf1_game_text.py` (fonts in `vf1_game_fonts.py`).
   - **Unicode Font...:** the font Use Unicode Font draws with: the modded folder, an installed font or a font
     file (copied into `Virtual Families 1 Patcher Files\Unicode Font`), a preview of the four game fonts as the
     game will draw them, and Save (settings.ini `[UnicodeFont] Face=` and `File=`). Module

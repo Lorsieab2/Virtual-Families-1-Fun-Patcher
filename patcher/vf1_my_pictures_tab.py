@@ -23,6 +23,7 @@ SOURCES = (("file", W("my_pictures.source_file", "A picture file")),
 # The Picture Maker's other tabs (their names there: vf1_picture_maker), told apart by their place in the list.
 OTHER_TABS = (("save", W("picture_maker.tab_save", "From my save")),
               ("custom", W("picture_maker.tab_custom", "Make your own")),
+              ("text", W("game_text.tab", "Text")),
               ("all", W("picture_maker.tab_all", "Everything")))
 WHOLE = W("my_pictures.whole", "The whole picture")
 

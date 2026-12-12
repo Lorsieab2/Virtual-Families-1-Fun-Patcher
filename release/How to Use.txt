@@ -702,16 +702,21 @@ its windows has scroll bars, shown while it needs them.
                     keeping each picture it replaces; Put the game's
                     pictures back puts those back. Patching the folder
                     again keeps your pictures in.
-  Game Text         Type anything and see it exactly as the game draws its
-                    text, in any of the game's fonts and any color, then
-                    save it as a PNG with a clear background (the game's
-                    size, 2x, 4x or your own). Pick accents and any other
+  Game Text         Opens Picture Studio on its Text tab. Type anything
+                    and see it exactly as the game draws its text, in any of
+                    the game's fonts, any color and opacity, aligned left,
+                    centered or right, then save it as a PNG with a clear
+                    background at Picture Studio's PNG size (or keep the
+                    game's box). Letters the game does not have are
+                    outlined in the preview. Pick accents and any other
                     character from the list: search by name ("e acute") or
                     code (U+00E9). Each says if the font has it, if the
                     patcher made it in the font's style (patcher-made, shown
                     in the game too), or if Windows draws it. Fonts marked
                     unused are in the game folder but never shown by the
-                    game. Only the game folder is read.
+                    game. The line under the text says if it fits as a
+                    family member's name, with the Unicode settings ticked
+                    in the patcher. Only the game folder is read.
   Unicode Font      Chooses the font Use Unicode Font draws the game's
                     text with: pick the modded game folder, then a font
                     from the list or a font file. The preview shows the
