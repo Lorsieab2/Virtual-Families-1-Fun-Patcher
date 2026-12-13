@@ -1,8 +1,8 @@
-"""The Picture Maker's "My pictures" tab (vf1_my_pictures does the work): pick one of the game's pictures, make
+"""Picture Studio's "My pictures" tab (vf1_my_pictures does the work): pick one of the game's pictures, make
 yours for it -- from a picture file, from text in the game's own fonts, or from the picture shown on another tab
 -- see it beside the game's, keep it, and put your pictures into a modded game folder (or the game's back).
 
-The game folder is the one at the top of the Picture Maker. Your kept pictures live in the patcher's own
+The game folder is the one at the top of the Picture Studio. Your kept pictures live in the patcher's own
 "My Pictures" folder; the game folder only changes when you press "Put my pictures in this game folder" or "Put
 the game's pictures back", and only a modded copy made by this patcher.
 """
@@ -20,10 +20,11 @@ TAB_TITLE = W("my_pictures.tab_title", "My pictures")
 SOURCES = (("file", W("my_pictures.source_file", "A picture file")),
            ("text", W("my_pictures.source_text", "Text in the game's font")),
            ("tab", W("my_pictures.source_tab", "The picture on another tab")))
-# The Picture Maker's other tabs (their names there: vf1_picture_maker), told apart by their place in the list.
+# Picture Studio's other tabs (their names there: vf1_picture_maker), told apart by their place in the list.
 OTHER_TABS = (("save", W("picture_maker.tab_save", "From my save")),
               ("custom", W("picture_maker.tab_custom", "Make your own")),
-              ("all", W("picture_maker.tab_all", "Every picture")))
+              ("text", W("game_text.tab", "Text")),
+              ("all", W("picture_maker.tab_all", "Everything")))
 WHOLE = W("my_pictures.whole", "The whole picture")
 
 
@@ -171,6 +172,7 @@ class MyPicturesTab:
 
     # ---------------------------------------------------------------- the slots
     def game_folder(self) -> Path | None:
+        """The game folder chosen at the top (never Picture Studio's own copy of its pictures)."""
         return self.maker.game_folder()
 
     def fill(self) -> None:
@@ -423,12 +425,18 @@ class MyPicturesTab:
         if folder is None:
             self.maker._tell("info", T("my_pictures.choose_modded", "Choose the modded game folder at the top first."))
             return None
+        # A Yes/No first: this is the one thing Picture Studio writes into a game folder (owner, 2026-12-11).
+        if not self.maker._ask(T("my_pictures.put_in_question", "Put your kept pictures into the game folder "
+                                 "{folder}?\n\nThe game's own pictures they replace are kept, and \"Put the game's "
+                                 "pictures back\" returns them.", folder=folder)):
+            return None
         try:
             result = mp.install(folder, self.library)
         except (OSError, mp.MyPicturesError) as exc:
             self.maker._tell("warning", str(exc))
             return None
         self.fill()
+        self.maker.copy_again()                      # Picture Studio's copy: what the folder has now
         self.maker._tell("info", result.text(T("my_pictures.put_in", "put in {folder}", folder=folder)) + "\n"
                          + T("my_pictures.next_start", "The game shows them from its next start."))
         return result
@@ -444,6 +452,7 @@ class MyPicturesTab:
             self.maker._tell("warning", str(exc))
             return None
         self.fill()
+        self.maker.copy_again()
         self.maker._tell("info", result.text(T("my_pictures.own_put_back", "of the game's own put back")) + "\n"
                          + T("my_pictures.kept_stay", "Your kept pictures stay in {library}.", library=self.library))
         return result

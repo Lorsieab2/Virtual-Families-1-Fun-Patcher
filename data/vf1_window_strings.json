@@ -5746,9 +5746,49 @@
    ]
   },
   {
-   "name": "game_text.alpha",
-   "english": "Solid (255) to see-through (1):",
-   "room": 93,
+   "name": "game_text.align",
+   "english": "Align:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.align_center",
+   "english": "Centered (the game's: every line starts where the widest starts)",
+   "room": 192,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.align_center_lines",
+   "english": "Center each line (as the game centers an event's title)",
+   "room": 165,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.align_left",
+   "english": "Left (the game's text draw)",
+   "room": 81,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.align_right",
+   "english": "Right",
+   "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.and",
+   "english": " and ",
+   "room": 80,
    "where": [
     "patcher/vf1_game_text.py"
    ]
@@ -5770,6 +5810,14 @@
    ]
   },
   {
+   "name": "game_text.background",
+   "english": "Background:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
    "name": "game_text.background_black",
    "english": "Black",
    "room": 80,
@@ -5778,16 +5826,32 @@
    ]
   },
   {
-   "name": "game_text.background_blue",
-   "english": "Game blue",
+   "name": "game_text.background_checks",
+   "english": "Clear (checkerboard)",
    "room": 80,
    "where": [
     "patcher/vf1_game_text.py"
    ]
   },
   {
-   "name": "game_text.background_checks",
-   "english": "Checkerboard (clear)",
+   "name": "game_text.background_dark",
+   "english": "Dark",
+   "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.background_grass",
+   "english": "Grass green",
+   "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.background_light",
+   "english": "Light",
    "room": 80,
    "where": [
     "patcher/vf1_game_text.py"
@@ -5802,32 +5866,16 @@
    ]
   },
   {
-   "name": "game_text.choose",
-   "english": "Choose...",
+   "name": "game_text.characters",
+   "english": "Characters",
    "room": 80,
    "where": [
     "patcher/vf1_game_text.py"
    ]
   },
   {
-   "name": "game_text.choose_folder",
-   "english": "Choose the game folder (the one with Virtual Families.exe).",
-   "room": 177,
-   "where": [
-    "patcher/vf1_game_text.py"
-   ]
-  },
-  {
-   "name": "game_text.choose_folder_title",
-   "english": "Choose the Virtual Families game folder",
-   "room": 117,
-   "where": [
-    "patcher/vf1_game_text.py"
-   ]
-  },
-  {
-   "name": "game_text.close",
-   "english": "Close",
+   "name": "game_text.clear",
+   "english": "Clear",
    "room": 80,
    "where": [
     "patcher/vf1_game_text.py"
@@ -5850,17 +5898,33 @@
    ]
   },
   {
-   "name": "game_text.custom_size",
-   "english": "Custom:",
+   "name": "game_text.custom_color",
+   "english": "Custom color...",
    "room": 80,
    "where": [
     "patcher/vf1_game_text.py"
    ]
   },
   {
-   "name": "game_text.folder_first",
-   "english": "Choose the game folder first.",
-   "room": 87,
+   "name": "game_text.either_setting",
+   "english": "Render Unicode with In-Game Fonts or Use Unicode Font",
+   "room": 159,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.fits",
+   "english": "fits",
+   "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.fits_all",
+   "english": "fits {limits}",
+   "room": 80,
    "where": [
     "patcher/vf1_game_text.py"
    ]
@@ -5874,25 +5938,9 @@
    ]
   },
   {
-   "name": "game_text.font_count",
-   "english": "{count} fonts.",
-   "room": 80,
-   "where": [
-    "patcher/vf1_game_text.py"
-   ]
-  },
-  {
-   "name": "game_text.game_folder",
-   "english": "Game folder:",
-   "room": 80,
-   "where": [
-    "patcher/vf1_game_text.py"
-   ]
-  },
-  {
-   "name": "game_text.game_size",
-   "english": "Game size",
-   "room": 80,
+   "name": "game_text.fonts_not_read",
+   "english": "The fonts could not be read ({error}).",
+   "room": 114,
    "where": [
     "patcher/vf1_game_text.py"
    ]
@@ -5946,6 +5994,14 @@
    ]
   },
   {
+   "name": "game_text.keep_box",
+   "english": "Keep the game's box (its width and lines, not cut to the letters)",
+   "room": 195,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
    "name": "game_text.kind_emoji",
    "english": "color emoji",
    "room": 80,
@@ -5986,9 +6042,65 @@
    ]
   },
   {
+   "name": "game_text.legend_emoji",
+   "english": "emoji",
+   "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.legend_generated",
+   "english": "generated",
+   "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.legend_made",
+   "english": "patcher-made",
+   "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
    "name": "game_text.made_hint",
    "english": "(patcher-made) letters are made by the patcher in the font's own style, and the game shows them too when Render Unicode with In-Game Fonts is on.",
    "room": 435,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.name_fit",
+   "english": "{head} ({what} holds {most}); {fit}.",
+   "room": 108,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.name_fit_both",
+   "english": "{head}; {fit}.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.name_head",
+   "english": "As a family member's name: {count} bytes as the game stores it",
+   "room": 186,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.no_fonts",
+   "english": "The game's fonts were not found: click \"Find game...\".",
+   "room": 162,
    "where": [
     "patcher/vf1_game_text.py"
    ]
@@ -6002,6 +6114,14 @@
    ]
   },
   {
+   "name": "game_text.note",
+   "english": "Letters the game's font has are drawn from the game's own picture, exactly where the game puts them. Anything else is made in the font's style: a patcher-made letter, or a letter from a Windows font shaded to match, emoji in full color.",
+   "room": 708,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
    "name": "game_text.nothing_found",
    "english": "Nothing found.",
    "room": 80,
@@ -6010,9 +6130,25 @@
    ]
   },
   {
-   "name": "game_text.pick_color",
-   "english": "Pick a color...",
+   "name": "game_text.one_line",
+   "english": "a name is one line",
    "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.opacity",
+   "english": "Opacity:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.outline",
+   "english": "Outline the letters that are not the game's own (preview only)",
+   "room": 186,
    "where": [
     "patcher/vf1_game_text.py"
    ]
@@ -6020,14 +6156,6 @@
   {
    "name": "game_text.png_picture",
    "english": "PNG picture",
-   "room": 80,
-   "where": [
-    "patcher/vf1_game_text.py"
-   ]
-  },
-  {
-   "name": "game_text.png_size",
-   "english": "PNG size:",
    "room": 80,
    "where": [
     "patcher/vf1_game_text.py"
@@ -6052,22 +6180,6 @@
   {
    "name": "game_text.preset_white",
    "english": "White (the font as it is)",
-   "room": 80,
-   "where": [
-    "patcher/vf1_game_text.py"
-   ]
-  },
-  {
-   "name": "game_text.preview_on",
-   "english": "Preview on:",
-   "room": 80,
-   "where": [
-    "patcher/vf1_game_text.py"
-   ]
-  },
-  {
-   "name": "game_text.px",
-   "english": "px",
    "room": 80,
    "where": [
     "patcher/vf1_game_text.py"
@@ -6123,8 +6235,8 @@
   },
   {
    "name": "game_text.sample",
-   "english": "Hello, Zoë!",
-   "room": 80,
+   "english": "Welcome home!\nCafé à la crème, Łódź, Ångström",
+   "room": 159,
    "where": [
     "patcher/vf1_game_text.py"
    ]
@@ -6140,22 +6252,6 @@
   {
    "name": "game_text.save_title",
    "english": "Save PNG",
-   "room": 80,
-   "where": [
-    "patcher/vf1_game_text.py"
-   ]
-  },
-  {
-   "name": "game_text.saved",
-   "english": "Saved {path}",
-   "room": 80,
-   "where": [
-    "patcher/vf1_game_text.py"
-   ]
-  },
-  {
-   "name": "game_text.saving",
-   "english": "Saving",
    "room": 80,
    "where": [
     "patcher/vf1_game_text.py"
@@ -6178,16 +6274,25 @@
    ]
   },
   {
-   "name": "game_text.text_color",
-   "english": "Text color",
+   "name": "game_text.stock_game",
+   "english": "the stock game",
    "room": 80,
    "where": [
     "patcher/vf1_game_text.py"
    ]
   },
   {
-   "name": "game_text.title",
-   "english": "Game Text",
+   "name": "game_text.tab",
+   "english": "Text",
+   "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py",
+    "patcher/vf1_my_pictures_tab.py"
+   ]
+  },
+  {
+   "name": "game_text.text_color",
+   "english": "Text color",
    "room": 80,
    "where": [
     "patcher/vf1_game_text.py"
@@ -6202,9 +6307,25 @@
    ]
   },
   {
-   "name": "game_text.trim",
-   "english": "Trim to the letters",
+   "name": "game_text.too_long",
+   "english": "too long",
    "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.too_long_for",
+   "english": "too long for {limits}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "game_text.type_first",
+   "english": "Type some text first (and find the game, so it can be drawn).",
+   "room": 183,
    "where": [
     "patcher/vf1_game_text.py"
    ]
@@ -6213,14 +6334,6 @@
    "name": "game_text.whole_number",
    "english": "A width or height is a whole number of pixels, 1 or more.",
    "room": 171,
-   "where": [
-    "patcher/vf1_game_text.py"
-   ]
-  },
-  {
-   "name": "game_text.your_text",
-   "english": "Your text (Enter starts a new line):",
-   "room": 108,
    "where": [
     "patcher/vf1_game_text.py"
    ]
@@ -20948,6 +21061,14 @@
    ]
   },
   {
+   "name": "my_pictures.put_in_question",
+   "english": "Put your kept pictures into the game folder {folder}?\n\nThe game's own pictures they replace are kept, and \"Put the game's pictures back\" returns them.",
+   "room": 450,
+   "where": [
+    "patcher/vf1_my_pictures_tab.py"
+   ]
+  },
+  {
    "name": "my_pictures.remove",
    "english": "Remove my picture",
    "room": 80,
@@ -22788,14 +22909,6 @@
    ]
   },
   {
-   "name": "picture_maker.anyone_first",
-   "english": "Pick a group (or anyone in it) first.",
-   "room": 111,
-   "where": [
-    "patcher/vf1_picture_maker.py"
-   ]
-  },
-  {
    "name": "picture_maker.babies_none",
    "english": "None",
    "room": 80,
@@ -22840,6 +22953,7 @@
    "english": "This cannot be drawn: {error}",
    "room": 87,
    "where": [
+    "patcher/vf1_game_text.py",
     "patcher/vf1_picture_maker.py"
    ]
   },
@@ -22884,9 +22998,33 @@
    ]
   },
   {
+   "name": "picture_maker.click_someone",
+   "english": "Click someone to see them as the game draws them.",
+   "room": 147,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.close",
    "english": "Close",
    "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.copy_missing",
+   "english": "{count} file(s) are not in {folder} ({files}).",
+   "room": 138,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.copy_not_written",
+   "english": "The picture cache could not be written in {folder} ({error}).",
+   "room": 183,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -22916,6 +23054,14 @@
    ]
   },
   {
+   "name": "picture_maker.every_category",
+   "english": "Every category",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.family",
    "english": "Family:",
    "room": 80,
@@ -22924,9 +23070,9 @@
    ]
   },
   {
-   "name": "picture_maker.family_slot",
-   "english": "Family {number}: the {family} family",
-   "room": 108,
+   "name": "picture_maker.family_save_first",
+   "english": "Pick a save with family members in it first.",
+   "room": 132,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -23084,6 +23230,14 @@
    ]
   },
   {
+   "name": "picture_maker.find_game",
+   "english": "Find game...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.find_label",
    "english": "Find:",
    "room": 80,
@@ -23172,6 +23326,14 @@
    ]
   },
   {
+   "name": "picture_maker.group_in_list_first",
+   "english": "Pick a group in the list (or anyone in it) first.",
+   "room": 147,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.head_n",
    "english": "Hair and face {number}",
    "room": 80,
@@ -23213,8 +23375,8 @@
   },
   {
    "name": "picture_maker.help_tones",
-   "english": "Skin tone recolours the skin as the Skin Tones patch does (offered whether or not the patch is on); Baby's skin tone is the babies on the way's, the one baby the game draws held (each twin or triplet in their own tone in From my save).",
-   "room": 705,
+   "english": "Skin tone recolors the skin as the Skin Tones patch does (offered whether or not the patch is on); Baby's skin tone is the babies on the way's, the one baby the game draws held (each twin or triplet in their own tone in From my save).",
+   "room": 702,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -23223,6 +23385,14 @@
    "name": "picture_maker.help_views",
    "english": "The random event picture and the house screen's picture of the selected family member are the game's other whole-body draw (head turned, or facing you at 75%); the family tree draws a parent full size and a child at 60%, inside its frame's rounded window, from its sex, hair and face and outfit only.",
    "room": 900,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.how_to_use",
+   "english": "How to use: {title}",
+   "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -23247,6 +23417,14 @@
    "name": "picture_maker.male",
    "english": "Male",
    "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.name_cannot_be_drawn",
+   "english": "{name}: this cannot be drawn ({error}).",
+   "room": 117,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -23292,6 +23470,30 @@
    ]
   },
   {
+   "name": "picture_maker.none_found",
+   "english": "The pictures come from your own copy of Virtual Families, and none was found yet: click \"Find game...\" and pick its game folder (the one with the Images folder).",
+   "room": 483,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.not_a_game_folder",
+   "english": "{folder} is not a Virtual Families game folder: its Images folder does not have every picture the game draws family members with.",
+   "room": 387,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.not_copied",
+   "english": "The pictures could not be copied: {why} They are read from the game folder while this window is open.",
+   "room": 303,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.not_listed",
    "english": "Not listed: {problems}",
    "room": 80,
@@ -23311,6 +23513,22 @@
    "name": "picture_maker.not_saved_error",
    "english": "The picture could not be saved: {error}",
    "room": 117,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.not_saved_one",
+   "english": "The picture could not be saved: {error}",
+   "room": 117,
+   "where": [
+    "patcher/vf1_game_text.py"
+   ]
+  },
+  {
+   "name": "picture_maker.nothing_for_this_game",
+   "english": "There is nothing to save for this game yet.",
+   "room": 129,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -23380,9 +23598,9 @@
    ]
   },
   {
-   "name": "picture_maker.pick_someone",
-   "english": "Pick someone to see them as the game draws them now.",
-   "room": 156,
+   "name": "picture_maker.pick_something",
+   "english": "Pick something in the list first.",
+   "room": 99,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -23396,9 +23614,25 @@
    ]
   },
   {
+   "name": "picture_maker.pictures_copied_from",
+   "english": "Pictures from {folder}, copied into Picture Studio Pictures. {look}",
+   "room": 201,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.pictures_from",
    "english": "Pictures from {folder}. {look}",
    "room": 90,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.pictures_heading",
+   "english": "Pictures",
+   "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -23412,8 +23646,8 @@
    ]
   },
   {
-   "name": "picture_maker.png_size",
-   "english": "PNG size:",
+   "name": "picture_maker.png_pictures",
+   "english": "PNG pictures",
    "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"
@@ -23430,6 +23664,22 @@
   {
    "name": "picture_maker.px",
    "english": "px",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.save_category",
+   "english": "Save all...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.save_family",
+   "english": "Save the whole family...",
    "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"
@@ -23484,6 +23734,22 @@
    ]
   },
   {
+   "name": "picture_maker.save_slot",
+   "english": "Save {number}: {family}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.save_this",
+   "english": "Save all of this...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
    "name": "picture_maker.save_title",
    "english": "Save PNG",
    "room": 80,
@@ -23511,14 +23777,6 @@
    "name": "picture_maker.saved_group",
    "english": "{count} picture(s) saved in {folder}.",
    "room": 111,
-   "where": [
-    "patcher/vf1_picture_maker.py"
-   ]
-  },
-  {
-   "name": "picture_maker.saving",
-   "english": "Saving",
-   "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]
@@ -23580,8 +23838,16 @@
    ]
   },
   {
-   "name": "picture_maker.small_margin",
-   "english": "Small margin",
+   "name": "picture_maker.size",
+   "english": "Size:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.small_clear_margin",
+   "english": "Small clear margin",
    "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"
@@ -23621,7 +23887,7 @@
   },
   {
    "name": "picture_maker.tab_all",
-   "english": "Every picture",
+   "english": "Everything",
    "room": 80,
    "where": [
     "patcher/vf1_my_pictures_tab.py",
@@ -23666,6 +23932,14 @@
    "name": "picture_maker.tree_note",
    "english": "The family tree's own frame round the picture is not drawn.",
    "room": 177,
+   "where": [
+    "patcher/vf1_picture_maker.py"
+   ]
+  },
+  {
+   "name": "picture_maker.what_the_game_draws",
+   "english": "What the game draws",
+   "room": 80,
    "where": [
     "patcher/vf1_picture_maker.py"
    ]

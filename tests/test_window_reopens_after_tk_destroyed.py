@@ -1,4 +1,4 @@
-"""The Unicode Font and Game Text windows remember the one that is open, so a second click shows it again. When the Tk
+"""The Unicode Font window remembers the one that is open, so a second click shows it again. When the Tk
 that window belonged to was destroyed with the window still open (each window test makes its own Tk root), asking
 that old window whether it exists raises TclError; the next window must open anyway, on the new root."""
 
@@ -9,7 +9,6 @@ import tkinter as tk
 
 import pytest
 
-import vf1_game_text
 import vf1_unicode_font
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the patcher's windows are Windows windows")
@@ -24,7 +23,7 @@ def _root() -> tk.Tk:
     return root
 
 
-@pytest.mark.parametrize("module", [vf1_unicode_font, vf1_game_text], ids=["Unicode Font", "Game Text"])
+@pytest.mark.parametrize("module", [vf1_unicode_font], ids=["Unicode Font"])
 def test_the_window_opens_again_after_its_old_tk_was_destroyed(module, monkeypatch):
     monkeypatch.setattr(module, "_open_window", None)
     first_root = _root()

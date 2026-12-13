@@ -161,6 +161,11 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_last_names.py": ("PATCHER_DATA", "FOLDER", "HEADER", "OWNER_NAMES", "VV_NAMES"),
     "vf1_retro_renames.py": ("RENAMED_LABEL", "RENAMED", "BACKFILLED", "SAME"),
     "vf1_revive_backfill.py": ("FOLDER", "FIELDS", "ROLE_WORDS"),
+    # the game folder's files Picture Studio copies for its Everything tab
+    "vf1_picture_maker.py": ("EVERYTHING_ROOT_FILES",),
+    # the Text tab's kinds of letter (vf1_game_fonts.Glyph.kind) its legend keys on, and the manifest ids of the
+    # Unicode settings its name-fit line reads
+    "vf1_game_text.py": ("LEGEND", "UNICODE_SETTINGS"),
     "vf1_tree_last_names.py": ("ROOTS", "WHO"),
     # the game's own words, quoted as the game shows them
     "vf1_game_mechanics_family.py": ("WANTS_KIDS", "FATHER_STAND_IN"),

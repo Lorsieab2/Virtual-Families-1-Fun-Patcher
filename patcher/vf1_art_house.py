@@ -1,4 +1,4 @@
-"""The Picture Maker's house, yard, furniture, weather and night pictures for Virtual Families 1, each drawn as
+"""Picture Studio's house, yard, furniture, weather and night pictures for Virtual Families 1, each drawn as
 the game draws it (see vf1_game_art for the catalogue they join).
 
 Where the rules come from (the vanilla Virtual Families.exe 1.01.00; tests/test_art_house.py runs every one of

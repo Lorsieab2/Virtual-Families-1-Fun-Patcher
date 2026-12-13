@@ -5998,12 +5998,14 @@ class VF1PatcherGUI:
         self._game_mechanics_window = window
         return window
 
-    # ------------------------------------------------------------------ Picture Maker
+    # ------------------------------------------------------------------ Picture Studio
 
     def picture_maker(self):
-        """The family drawn as the game draws them, saved as PNGs (patcher/vf1_picture_maker.py). It only reads
-        the saves and the game folder.  The save folders are the Tools tab's (and the stock game's); the game
-        folders the patcher's modded output and vanilla folders."""
+        """Picture Studio: the family drawn as the game draws them, saved as PNGs (patcher/vf1_picture_maker.py). It
+        only reads the saves and the game folder.  The save folders are the Tools tab's (and the stock game's); the
+        game folders the patcher's modded output and vanilla folders.  It does not hold the patcher, as the Virtual
+        Villagers patcher's Picture Studio does not: a patch run's "Please wait" window still holds every window of
+        the patcher, Picture Studio too, while it runs (WaitWindow._take_grab)."""
         import vf1_picture_maker as picture_maker
         _documents, folders = self._save_folders()
         documents = save_backup.documents_folder()
@@ -6012,22 +6014,21 @@ class VF1PatcherGUI:
             folders.append(stock)
         games = [clean_path_text(var.get()) for var in (self.output_dir_var, self.game_dir_var)]
         window = picture_maker.open_window(
-            self.root, save_folders=folders, game_folders=[Path(g) for g in games if g], hold=self._hold,
-            show_help=lambda: self._show_how_to_use("picture_maker"))
+            self.root, save_folders=folders, game_folders=[Path(g) for g in games if g])
         window.window.transient(self.root)
+        # The Text tab's name-fit line follows the Unicode rows ticked here (Render Unicode with In-Game Fonts, Use
+        # Unicode Font), as the Virtual Families 2 patcher's.
+        window.text_tab.follow_patcher(self)
         return window
 
     # ------------------------------------------------------------------ Game Text
 
     def game_text(self):
-        """Any text in the game's own fonts, drawn as the game draws it, saved as a PNG (patcher/vf1_game_text.py).
-        It only reads the game folder: the patcher's modded output and vanilla folders are offered."""
-        import vf1_game_text as game_text_window
-        games = [clean_path_text(var.get()) for var in (self.output_dir_var, self.game_dir_var)]
-        window = game_text_window.open_window(
-            self.root, game_folders=[Path(g) for g in games if g], hold=self._hold,
-            show_help=lambda: self._show_how_to_use("game_text"))
-        window.window.transient(self.root)
+        """Any text in the game's own fonts, drawn as the game draws it, saved as a PNG: Picture Studio opened on its
+        Text tab (patcher/vf1_game_text.py), as the Virtual Villagers patcher's "Game Text..." opens it; the window of
+        its own is gone. It only reads the game folder."""
+        window = self.picture_maker()
+        window.show_tab("text")
         return window
 
     def unicode_font(self):
