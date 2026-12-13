@@ -1531,7 +1531,7 @@ def lost_babies_files(raws: list[bytes], planned: list[LostBabies]) -> dict[int,
         crlf = any(line.endswith(b"\r") for line in lines)
         for p in sorted((p for p in planned if p.record.file == k), key=lambda p: p.record.start, reverse=True):
             at = p.record.head if p.record.head is not None else p.record.end + 1
-            lines.insert(at, lost_line(p.babies).encode("ascii") + (b"\r" if crlf else b""))
+            lines.insert(at, vf1_text.encode(lost_line(p.babies)) + (b"\r" if crlf else b""))
         out[k] = b"\n".join(lines)
     return out
 
