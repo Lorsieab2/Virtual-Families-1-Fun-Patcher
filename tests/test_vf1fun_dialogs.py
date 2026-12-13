@@ -1028,10 +1028,14 @@ static void RuntimeTexts() {
                   L"to Revive... found nobody who died before that."));
     RuntimeFit("Revive a Family Member", ReviveTemplate, ID_RV_INFO,
                TR(L"Some details of them are not known (they died before Revive was on): those start fresh."));
-    swprintf(s, 1000, L"%ls %ls", L"The picked event pops up as soon as the Upgrades menu is closed, if it can happen "
-             L"now. Price: $2000000. If it can't happen now, nothing happens and your money is given back.",
-             TR(L"An Email Event arrives on the computer: drop a family member on it to read it."));
-    RuntimeFit("Pick an Event", PickEventTemplate, ID_PE_NOTE, s);
+    RuntimeFit("Pick an Event", PickEventTemplate, ID_PE_HEAD, TR(L"Choose the event that will happen next:"));
+    RuntimeFit("Custom Events", CustomEventsTemplate, ID_CE_NOTE,
+               L"Your own events: from the patcher's Custom Events folder, and the ones written here in the game. The "
+               L"picked one pops up as soon as the Upgrades menu is closed. Price: $2000000. An event written here "
+               L"has one page (pages that branch are written in the Custom Events folder).");
+    RuntimeFit("Custom Events", CustomEventsTemplate, ID_CE_NOTE,
+               TR(L"No custom events yet. Click Write a New Event... to write one here, or write them in the patcher's "
+                  L"Custom Events folder (see the example file there), then click Enable/Disable Patches."));
     swprintf(s, 1000, L"%ls\r\n%ls\r\n%ls", TR(L"Not offered:"), L"Custom Events.dat: It has more than 200 events, so only "
              L"the first 200 were loaded.", L"WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW: it can make "
              L"someone sick, which your Content Filters keep out (F08).");
