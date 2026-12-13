@@ -66,7 +66,9 @@
    Patcher's HD renderer).  Only with HDScale=2 or 4 in "Sharp Picture.ini" and only while the filter is installed:
    vf1fun.dll calls VF1SharpPicture_StartHD after every other companion, which hooks the game's drawing routines in
    memory (all or none; never a byte of the executable file), draws the game with the patcher's 2x or 4x art on its
-   own Direct3D 9Ex device, and writes "HD Graphics Log.txt" beside this DLL (how it started, art it could not use,
+   own Direct3D 9Ex device (the art decoded on a loading thread of its own and copied to the graphics card a little a
+   frame; the game's own picture is drawn until it is in), shows that picture through the AI 4K Filter or
+   Pixel-Sharp as the Picture tab sets them, and writes "HD Graphics Log.txt" beside this DLL (how it started, art it could not use,
    why it stopped).  Any failure: the AI 4K Filter draws the game as before. */
 #define SP_FRAME 0x404670u       /* Virtual Families 1.01.00's frame routine */
 #define SP_FRAME_W 800           /* its picture */
