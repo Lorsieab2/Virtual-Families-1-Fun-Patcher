@@ -928,9 +928,17 @@ def _window_buttons(event) -> None:
                 _follow_owner(window, window._vf_owner)
     except (tk.TclError, KeyError, OSError, AttributeError):
         pass
-    window.after_idle(add)
-    window.after(150, add)
-    window.after(600, add)
+    # Cancelled if the window closes first: an after() left on a closed window runs a command Tk has already deleted,
+    # a Tcl background error ("invalid command name ...add").
+    jobs = [window.after_idle(add), window.after(150, add), window.after(600, add)]
+
+    def closed(event) -> None:
+        if event.widget is not window:
+            return                              # one of its widgets, not the window
+        while jobs:
+            with contextlib.suppress(tk.TclError):
+                window.after_cancel(jobs.pop())
+    window.bind("<Destroy>", closed, add="+")
 
 
 _TK_GRAB_SET, _TK_GRAB_RELEASE = tk.Misc.grab_set, tk.Misc.grab_release
