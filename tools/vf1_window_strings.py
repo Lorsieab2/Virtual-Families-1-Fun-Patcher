@@ -188,13 +188,9 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_custom_event_library.py": ("GAME_NAME", "EXAMPLE_NAME", "NEW_TEXT", "NEW_BUTTON", "BACKUP_FOLDER",
                                     "LOG_FOLDER", "LOG_NAME"),
 }
-# Shown words not yet in the lookup, on purpose: the Upscaling tab's refusal when Stretch to Screen needs a patch
-# that is off is being retired by the gray-out work (Stretch grayed out with a short note, Picture size falling
-# back to Off); its note joins the lookup when that is in (file -> constants and functions). Every other window
-# line must be in it.
-LATER: dict[str, tuple[str, ...]] = {
-    "vf1_patcher_gui.py": ("UPSCALING_STRETCH_NEEDS",),
-}
+# Shown words not yet in the lookup, on purpose (file -> constants and functions): none now. Every window line must
+# be in it.
+LATER: dict[str, tuple[str, ...]] = {}
 
 
 def _target(node: ast.AST) -> str:

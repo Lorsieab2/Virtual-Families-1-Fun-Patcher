@@ -10573,6 +10573,14 @@
    ]
   },
   {
+   "name": "gui.upscaling.stretch_needs_note",
+   "english": "Stretch to Screen needs {needs} (Patches tab).",
+   "room": 138,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.upscaling.style.ai_4k",
    "english": "AI 4K Filter",
    "room": 80,

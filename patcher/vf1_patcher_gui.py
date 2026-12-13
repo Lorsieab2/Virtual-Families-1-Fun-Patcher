@@ -527,11 +527,14 @@ UPSCALING_PREVIEW_WORDS = {
     "error": W("gui.upscaling.preview.error", "The preview could not be drawn: {error}"),
 }
 # Stretch to Screen without the filter installs Sharp Full Screen Picture's DLL, which needs Fix Vanilla Game Bugs
-# (its mouse fix puts the mouse on the right spot): a patch without it says so and writes nothing.
-UPSCALING_STRETCH_NEEDS = ("Stretch to Screen (the Upscaling tab) needs {needs}: tick it on the Patches tab, or set "
-                           "Picture size to Off. Nothing was written.")
+# (its mouse fix puts the mouse on the right spot). While what it needs is unticked, Stretch to Screen is grayed out
+# with this note and Off is shown; the saved choice is kept, so ticking the patch again brings it back. A patch then
+# uses Off and says so in the log; it never fails and never ticks the other patch (the owner, 2026-12-12: an option
+# that needs a patch that is off is grayed out with a short note, and the build treats Picture size as Off).
+UPSCALING_STRETCH_NEEDS_NOTE = W("gui.upscaling.stretch_needs_note",
+                                 "Stretch to Screen needs {needs} (Patches tab).")
 UPSCALING_TEXTS = (UPSCALING_TAB_INTRO, UPSCALING_FIT_LABEL, UPSCALING_FIT_OFF, UPSCALING_FIT_STRETCH,
-                   UPSCALING_FILTER_LABEL, UPSCALING_FILTER_NOTE)
+                   UPSCALING_FILTER_LABEL, UPSCALING_FILTER_NOTE, UPSCALING_STRETCH_NEEDS_NOTE)
 # The settings key every patcher shares ({game: "off" | "stretch"}); this patcher's one game.
 UPSCALING_FITS_KEY = "upscaling_fits"
 UPSCALING_GAME = "vf1"
@@ -1397,6 +1400,8 @@ class VF1PatcherGUI:
         self._load_slider_values()
         # The Upscaling tab: Picture size ("off" or "stretch"), the style and the Strength, each saved at once.
         self.upscaling_fit_var = tk.StringVar(master=self.root, value=load_upscaling_fit())
+        # What the Picture size buttons show: the choice, but Off while Stretch to Screen needs an unticked patch.
+        self.upscaling_fit_shown_var = tk.StringVar(master=self.root, value=self.upscaling_fit_var.get())
         self.sharp_picture_style_var = tk.StringVar(master=self.root, value=load_sharp_picture_style())
         self.sharp_picture_strength_var = tk.IntVar(master=self.root, value=load_sharp_picture_strength())
         # saved at once whenever it changes (the slider, the presets)
@@ -1799,6 +1804,7 @@ class VF1PatcherGUI:
             self.version_var.set(T("gui.version_unknown", "Version: unknown"))
             self._render_settings_placeholder(T("gui.settings_placeholder", "Load a manifest to see toggleable patch "
                                                 "settings."))
+            self._refresh_upscaling_fit()
             self._show_error(lambda tr: tr("gui.manifest_not_loaded", "Could not load manifest settings: {error}",
                                            error=exc))
             return False
@@ -1880,7 +1886,10 @@ class VF1PatcherGUI:
                     row += 1
             for setting_id, var in self.setting_vars.items():
                 var.trace_add("write", lambda *_args, setting_id=setting_id: self._on_setting_toggled(setting_id))
+                # Stretch to Screen on the Upscaling tab is grayed out while a patch it needs is unticked.
+                var.trace_add("write", lambda *_args: self._refresh_upscaling_fit())
             self._normalize_setting_selection()
+        self._refresh_upscaling_fit()
         self._filter_patch_settings()              # a reload keeps the search box's text and shows only its matches
         self.status_var.set(T("gui.manifest_loaded", "Loaded {count} setting(s) from {file}.", count=len(settings),
                               file=manifest_path.name))
@@ -2487,7 +2496,10 @@ class VF1PatcherGUI:
         ):
             return
         label = "Dry run" if dry_run else "Enable/Disable patches"
+        fallback = self.upscaling_fallback_message()
         self._run_worker(label, lambda: patcher.apply_manifest(args), args=args, dry_run=dry_run)
+        if fallback:
+            self._append_log(fallback + "\n")
 
     def start_restore(self) -> None:
         try:
@@ -2874,17 +2886,67 @@ class VF1PatcherGUI:
         | on     | Stretch to Screen | installed     | the chosen style    | 1        |
 
         Stretch to Screen without the filter adds Sharp Full Screen Picture to this patch only (its tick stays off); it
-        needs what the patch needs (Fix Vanilla Game Bugs), and a clear error says so when that is not ticked."""
+        needs what the patch needs (Fix Vanilla Game Bugs). While that is unticked the patch uses Off (nothing
+        installed): it never fails and never ticks it (upscaling_fallback_message says so in the log)."""
         selected = set(self.selected_settings())
         filter_on = SHARP_PICTURE_ID in selected
-        fit = self.upscaling_fit()
-        if upscaling_companion_needed(filter_on, fit) and not filter_on and SHARP_PICTURE_ID in self.settings:
-            missing = [self.settings[o].label for o in sorted(self.setting_prerequisites.get(SHARP_PICTURE_ID, ()))
-                       if o in self.settings and o not in selected]
-            if missing:
-                raise patcher.PatchError(UPSCALING_STRETCH_NEEDS.format(needs=", ".join(missing)))
+        fit = self.upscaling_effective_fit()
+        if upscaling_companion_needed(filter_on, fit) and SHARP_PICTURE_ID in self.settings:
             selected.add(SHARP_PICTURE_ID)
         return selected, upscaling_style(filter_on, self.sharp_picture_style_var.get()), upscaling_patcher_fit(fit)
+
+    def upscaling_stretch_missing(self, shown: bool = False) -> list[str]:
+        """The names of the unticked patches Stretch to Screen needs, with the filter's switch and the Patches tab as
+        they are now: none with the filter on (its switch ticks what it needs) or without a loaded manifest, else
+        Sharp Full Screen Picture's unticked prerequisites (Fix Vanilla Game Bugs). In English for the log; shown=True
+        gives them as the Patches tab shows them (the chosen translation)."""
+        if SHARP_PICTURE_ID not in self.settings:
+            return []
+        selected = self.selected_settings()
+        if SHARP_PICTURE_ID in selected:
+            return []
+        return [setting_label(self.settings[o]) if shown else self.settings[o].label
+                for o in sorted(self.setting_prerequisites.get(SHARP_PICTURE_ID, ()))
+                if o in self.settings and o not in selected]
+
+    def upscaling_effective_fit(self) -> str:
+        """The Picture size a patch uses: the chosen one, but Off while Stretch to Screen needs an unticked patch."""
+        fit = self.upscaling_fit()
+        return "off" if fit == "stretch" and self.upscaling_stretch_missing() else fit
+
+    def upscaling_fallback_message(self) -> str | None:
+        """The log's line when Stretch to Screen is chosen but a patch it needs is unticked (the patch uses Off)."""
+        missing = self.upscaling_stretch_missing() if self.upscaling_fit() == "stretch" else []
+        return patcher.PICTURE_SIZE_OFF_NOTE.format(needs=", ".join(missing)) if missing else None
+
+    def _choose_upscaling_fit(self) -> None:
+        """A Picture size button was clicked: it becomes the choice, saved at once."""
+        self.upscaling_fit_var.set(upscaling_fit_or_off(self.upscaling_fit_shown_var.get()))
+        self._save_upscaling_fit()
+
+    def _refresh_upscaling_fit(self) -> None:
+        """Stretch to Screen is grayed out, with its note, while a patch it needs is unticked, and the buttons show
+        Off; the choice itself (and the settings file) is kept. Follows the Patches tab and the filter's switch."""
+        missing = self.upscaling_stretch_missing()
+        shown = "off" if missing else self.upscaling_fit()
+        with contextlib.suppress(tk.TclError):
+            if self.upscaling_fit_shown_var.get() != shown:
+                self.upscaling_fit_shown_var.set(shown)
+        for value, button in zip(UPSCALING_FIT_KEYS, getattr(self, "upscaling_fit_buttons", ())):
+            with contextlib.suppress(tk.TclError):
+                button.state(["disabled"] if value == "stretch" and missing else ["!disabled"])
+        note = getattr(self, "upscaling_stretch_note", None)
+        if note is None:
+            return
+        with contextlib.suppress(tk.TclError):
+            if missing:
+                needs = ", ".join(self.upscaling_stretch_missing(shown=True))
+                note.configure(text=T(UPSCALING_STRETCH_NEEDS_NOTE, needs=needs))
+                if not note.winfo_manager():
+                    note.pack(anchor="w", fill="x", padx=(20, 0), pady=(2, 0), after=self.upscaling_fit_line)
+            else:
+                note.configure(text="")
+                note.pack_forget()
 
     def _save_sharp_picture_style(self) -> None:
         with contextlib.suppress(OSError, TypeError, ValueError):
@@ -2948,7 +3010,7 @@ class VF1PatcherGUI:
         self.picture_preview.canvas.configure(image=self._picture_preview_blank)
         self.picture_preview.pack(anchor="w", pady=(10, 0))
         for var in (self.sharp_picture_style_var, self.sharp_picture_strength_var, self.upscaling_fit_var,
-                    self.game_dir_var):
+                    self.upscaling_fit_shown_var, self.game_dir_var):
             var.trace_add("write", lambda *_args: self.picture_preview.changed())
         self.picture_preview.changed()
 
@@ -2956,7 +3018,7 @@ class VF1PatcherGUI:
         """What the preview draws: (style, Strength, stretch) as the patch writes them (the plain Pixel-Sharp picture
         with the filter off; for Off, the picture's own shape)."""
         return (upscaling_style(self.upscaling_filter_on(), self.sharp_picture_style_var.get()),
-                self.sharp_picture_strength(), self.upscaling_fit() == "stretch")
+                self.sharp_picture_strength(), self.upscaling_effective_fit() == "stretch")
 
     def _build_picture_tab(self, tab: ttk.Frame) -> None:
         """The Upscaling tab (the Virtual Villagers Fun Patcher's, the owner 2026-12-11: every picture setting here and
@@ -2966,17 +3028,21 @@ class VF1PatcherGUI:
         wrap_to_width(ttk.Label(tab, text=T(UPSCALING_TAB_INTRO), justify="left")).grid(row=0, column=0, sticky="ew")
         box = ttk.LabelFrame(tab, text=T(UPSCALING_GAME_BOX), style="Section.TLabelframe", padding=10)
         box.grid(row=1, column=0, sticky="ew", pady=(10, 0))
-        # Picture size: one line, Off or Stretch to Screen (never grayed out).
+        # Picture size: one line, Off or Stretch to Screen (Off is never grayed out; Stretch to Screen is, with a note
+        # under the line, while a patch it needs is unticked).
         fit = ttk.Frame(box)
         fit.pack(anchor="w", fill="x")
+        self.upscaling_fit_line = fit
         ttk.Label(fit, text=T(UPSCALING_FIT_LABEL)).pack(side="left", padx=(0, 6))
         self.upscaling_fit_buttons = []
         for value, label in UPSCALING_FITS:
-            button = ttk.Radiobutton(fit, text=T(label), value=value, variable=self.upscaling_fit_var,
-                                     command=self._save_upscaling_fit)
+            button = ttk.Radiobutton(fit, text=T(label), value=value, variable=self.upscaling_fit_shown_var,
+                                     command=self._choose_upscaling_fit)
             button.pack(side="left", padx=(0, 10))
             self.upscaling_fit_buttons.append(button)
         self._help_button(fit, "sharp_picture_fit").pack(side="left")
+        self.upscaling_stretch_note = wrap_to_width(ttk.Label(box, text="", justify="left"))
+        self.upscaling_fit_var.trace_add("write", lambda *_args: self._refresh_upscaling_fit())
         # The AI 4K Filter: its switch (Sharp Full Screen Picture's tick, bound when the manifest is loaded), then its
         # style and Strength, grayed out while it is off.
         switch = ttk.Frame(box)
@@ -2997,6 +3063,7 @@ class VF1PatcherGUI:
         self.upscaling_hd_frame.pack(anchor="w", fill="x")
         self._picture_preview(box)
         self._upscaling_filter_ticked()
+        self._refresh_upscaling_fit()
 
     def _bind_upscaling_filter(self, var: tk.BooleanVar) -> None:
         """A loaded manifest's Sharp Full Screen Picture tick becomes the Upscaling tab's AI 4K Filter switch."""
@@ -3007,8 +3074,8 @@ class VF1PatcherGUI:
         self._upscaling_filter_ticked()
 
     def _upscaling_filter_ticked(self) -> None:
-        """The filter's switch moved: its style and Strength are grayed out while it is off (Picture size is never
-        changed or grayed out: the owner, 2026-12-12); the preview follows."""
+        """The filter's switch moved: its style and Strength are grayed out while it is off (the Picture size choice is
+        never changed: the owner, 2026-12-12; Stretch to Screen follows _refresh_upscaling_fit); the preview follows."""
         on = self.upscaling_filter_on()
         for widget in _walk_widgets(getattr(self, "upscaling_filter_box", None)):
             with contextlib.suppress(tk.TclError):
