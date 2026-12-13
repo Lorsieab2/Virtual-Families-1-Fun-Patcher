@@ -24,7 +24,7 @@ import threading
 import translation_format as tfmt
 import vf1_translation_strings as tstr
 import scroll_both
-from vf1_scrollbars import FlowRow, scrolled_listbox, window_page, wrap_to_width
+from vf1_scrollbars import AlwaysScrollbar, FlowRow, scrolled_listbox, window_page, wrap_to_width
 import vf1_translations as tr
 import vf1_translations_github as ghub
 import vf1_screen_edge as se
@@ -38,6 +38,9 @@ GAMES = tfmt.GAME_TITLES
 ENGLISH = W("translations.english_original", "English (original)")
 OTHER_LANGUAGE = W("translations.other_language", "Other language...")
 AUTOSAVE_MS = 800
+# The window's opening size; it opens taller by its list's horizontal bar (always shown since 2026-12-12).
+WIDTH, HEIGHT = 760, 620
+SCREEN_MARGIN = 120             # what the opening size leaves of the screen's height (the taskbar and the title bar)
 
 # The guide's last line, filled with the share words, the address and translation_format's email message.
 HELP_SHARE = W("translations.help_share", "{invite} {how} You need a free GitHub account ({url}). {email_message}")
@@ -181,7 +184,7 @@ class TranslationsWindow:
 
         win = self.window = tk.Toplevel(master)
         win.title(T(TITLE))
-        win.geometry("760x620")
+        win.geometry(f"{WIDTH}x{HEIGHT}")
         win.minsize(640, 520)
         # The page scrolls only when the window is smaller than it can shrink to (the list gives way first).
         frame = window_page(win, padding=12, give=lambda: self.listbox.winfo_reqheight() - 40)
@@ -231,6 +234,12 @@ class TranslationsWindow:
         under_list = ttk.Frame(group)
         under_list.pack(side="bottom", fill="x")
         list_box.pack(fill="both", expand=True)
+        # The list's horizontal bar, always shown (the owner, 2026-12-12), would take its height from the list's rows:
+        # the window opens that much taller, so the list shows as many rows as before, never past the screen.
+        across = max((bar.winfo_reqheight() for bar in list_box.winfo_children()
+                      if isinstance(bar, AlwaysScrollbar) and str(bar.cget("orient")) == "horizontal"), default=0)
+        room = win.winfo_screenheight() - SCREEN_MARGIN
+        win.geometry(f"{WIDTH}x{HEIGHT + max(0, min(across, room - HEIGHT))}")
         group = under_list
         wrap_to_width(ttk.Label(group, justify="left", foreground="#666666",
                                 text=T("translations.list_hint", "Click to select; Ctrl+click or Shift+click to "
