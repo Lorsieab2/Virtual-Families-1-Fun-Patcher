@@ -143,8 +143,8 @@ def _repair_list(app):
 
 
 def _apply_complete(app):
-    app._show_apply_success({"game_dir": "C:/Games/Virtual Families", "output_dir": "C:/Games/Modded",
-                             "modded_save_dir": "C:/Saves", "log_path": "C:/Games/Modded/patch log.txt"})
+    app._show_apply_success({"game_dir": "Games/Virtual Families", "output_dir": "Games/Modded",
+                             "modded_save_dir": "Saves", "log_path": "Games/Modded/patch log.txt"})
 
 
 def _close_check(app):
