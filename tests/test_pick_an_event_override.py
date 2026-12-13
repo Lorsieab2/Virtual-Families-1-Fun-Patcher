@@ -83,7 +83,8 @@ def test_the_spec_words_are_the_pickers():
                  "Not possible right now: %ls", "Not possible even with the override: %ls",
                  "Override: allow events that are normally not possible", "Not enough money",
                  "This costs $%d, and your family has $%lld.",
-                 "Do you want to buy Pick an Event (%ls) for $%d?\\n\\nPress OK to confirm, or Cancel.",
+                 "Do you want to buy Pick an Event (%ls) for $%d?",     # then VV's blank line (CR LF) and "Press OK..."
+                 'L"%ls\\r\\n\\r\\n%ls", ask, TR(L"Press OK to confirm, or Cancel.")',
                  "%ls is on its way.", "it can not be forced safely: it needs %ls.", "it needs %ls.",
                  "That event can't happen right now, so nothing happened. Your $%d was given back."):
         assert text in EVENTS, text

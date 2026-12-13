@@ -1064,6 +1064,21 @@ static void RuntimeTexts() {
     RuntimeFit("Villager Cheats", VillagerCheatsTemplate, ID_VC_SEXNOW, L"Sex: Female");
     RuntimeFit("Story / Cheat Upgrades", StoryTemplate, ID_ST_PICK, TR(L"Pick an Event (free)..."));
     RuntimeFit("Story / Cheat Upgrades", StoryTemplate, ID_ST_DICE, TR(L"Roll the Dice (free)..."));
+    {   // the priced buttons at the Prices slider's top (10x), as WM_INITDIALOG labels them, and free
+        wchar_t label[160];
+        for (int free = 0; free < 2; ++free) {
+            gSliderPrices = kSliderMaximum;
+            gFreeCheats = free != 0;
+            RuntimeFit("Upgrades Menu", UpgradesTemplate, ID_UP_DICE, DiceButtonText(label, 160));
+            RuntimeFit("Upgrades Menu", UpgradesTemplate, ID_UP_PICK, PickButtonText(label, 160));
+            RuntimeFit("Upgrades Menu", UpgradesTemplate, ID_UP_CUSTOM, CustomButtonText(label, 160));
+            RuntimeFit("Story / Cheat Upgrades", StoryTemplate, ID_ST_PICK, PickButtonText(label, 160));
+            RuntimeFit("Story / Cheat Upgrades", StoryTemplate, ID_ST_DICE, StoryDiceText(label, 160));
+            RuntimeFit("Story / Cheat Upgrades", StoryTemplate, ID_ST_REVIVE, StoryReviveText(label, 160));
+        }
+        gSliderPrices = kSliderOne;
+        gFreeCheats = false;
+    }
     static const wchar_t *kOwnedGameNames[] = {       // the game's own names of store items 66-80 and 47
         L"Flat Screen TV", L"Collection of Paintings", L"Air Purifier", L"A Box of Tools and Parts",
         L"Sheets and Pillows", L"Fish Tank", L"Bathroom Upgrade", L"Treadmill", L"Radio and MP3 Player",

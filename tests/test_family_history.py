@@ -1349,6 +1349,30 @@ def test_a_first_skin_tone_is_an_appearance_changed_record(built):
         "  Old skin tone: (none)", "  New skin tone: Light olive", "  How: First seen", "  Generation: 1")
 
 
+
+def test_a_gender_presentation_change_has_vvs_old_and_new_lines(built):
+    """VV's look_change_log.h words: "Old gender presentation: Own look" / "New gender presentation: Other sex's look"
+    after the sex lines (vf1fun.dll's Gender presentation, through VF1Logs_AppearanceChangedEx); the plain export
+    (Change sex, Reset to original) writes none."""
+    w = family(built)
+
+    def text(s):
+        p = w.e.alloc(len(s) + 4)
+        w.e.write(p, s.encode("ascii") + b"\0")
+        return p
+
+    w.export("VF1Logs_AppearanceChangedEx", 1, 7, 8, 7, 8, 0, 0, 0, 1, text("Gender presentation on"))
+    assert find(w, "Appearance changed 1") == body(
+        STAMP + "Appearance changed 1", "  Name: Bob", "  Old head: 7", "  Old body: 8", "  New head: 7",
+        "  New body: 8", "  Old sex: Male", "  New sex: Male", "  Old gender presentation: Own look",
+        "  New gender presentation: Other sex's look", "  How: Gender presentation on", "  Generation: 1")
+    w.export("VF1Logs_AppearanceChangedEx", 1, 7, 8, 7, 8, 0, 0, 1, 0, text("Gender presentation off"))
+    assert "  Old gender presentation: Other sex's look\n  New gender presentation: Own look\n" in \
+        find(w, "Appearance changed 2")
+    w.export("VF1Logs_AppearanceChanged", 1, 7, 8, 7, 8, 0, 1, text("Change sex"))
+    third = find(w, "Appearance changed 3")
+    assert "  Old sex: Male\n  New sex: Female\n  How: Change sex" in third and "gender presentation" not in third
+
 def test_vf1fun_tells_the_log_what_each_player_action_changed():
     fun = ROOT / "native" / "vf1fun"
     src = {p.name: p.read_text(encoding="utf-8") for p in fun.glob("*.inc")}
@@ -1357,7 +1381,8 @@ def test_vf1fun_tells_the_log_what_each_player_action_changed():
         "vf1fun.cpp": ('LogCheat(-1, LOG_EN(L"Money and Food Cheats"), lines);', 'LOG_EN("Change Appearance")',
                        'LOG_EN(L"Set Age to 18")', 'LogCheat(-1, LOG_EN(L"Flea Market"), lines);',
                        '"VF1Logs_ValuesEx"', '"VF1Logs_Cheat"', '"VF1Logs_TimeWarp"', '"VF1Logs_Record"',
-                       '"VF1Logs_ConceptionHow"', '"VF1Logs_AppearanceChanged"'),
+                       '"VF1Logs_ConceptionHow"', '"VF1Logs_AppearanceChanged"',
+                       '"VF1Logs_AppearanceChangedEx"'),
         "story_page.inc": ('LogValues(who, LOG_EN(L"Set exact values"), before);',),
         "services.inc": ("LogsTimeWarp(price, 61);", "LogValues(who, LOG_EN(kServices[item].name), before, cost);"),
         "pages.inc": ('LOG_EN(L"Store, Achievement and Collection Cheats")', 'LOG_EN(L"House and Yard")',
@@ -1366,7 +1391,8 @@ def test_vf1fun_tells_the_log_what_each_player_action_changed():
         "patcher_achievements.inc": ('LogsRecord(LOG_EN(L"Achievement unlocked"), -1, lines);',),
         "family.inc": ('LogsConceptionHow(LOG_EN(L"Force Successful Pregnancy"));',),
         "appearance_page.inc": ('LogLook(who, oldHead, oldBody, LOG_EN("Change Appearance"));',),
-        "looks_page.inc": ('LOG_EN("Gender presentation on")',),
+        "looks_page.inc": ('LOG_EN("Gender presentation on")',
+                           "LogsLookEx(who, head, body, head, body, sex, sex, before, on, how);"),
         "custom_events.inc": ('"VF1Logs_RandomEventEx"', "CeLogEvent(CE_LOG_CUSTOM, ev.title, person, cost);"),
         "more_events.inc": ('"VF1Logs_IsParentOf"',),
     }
