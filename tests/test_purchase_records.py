@@ -108,9 +108,7 @@ extern "C" __declspec(dllexport) void __cdecl T_CeFake(int risky) {
     gCustomEventCount = gCompiledEventCount = 1;
     gCustomEventsLoaded = true;
 }
-extern "C" __declspec(dllexport) int __cdecl T_Custom(unsigned msg, unsigned wp) {
-    return (int)CustomEventsProc((HWND)0x77, msg, wp, 0);
-}
+extern "C" __declspec(dllexport) int __cdecl T_Custom() { return ShowCustomEvents((HWND)0x77) ? 1 : 0; }
 extern "C" __declspec(dllexport) int __cdecl T_CustomPending() { return gCustomPending; }
 extern "C" __declspec(dllexport) void __cdecl T_PlayCustom(unsigned scene) { PlayCustomEvent((void *)scene, 0); }
 extern "C" __declspec(dllexport) void __cdecl T_TimeSkip() { TimeSkipClicked((HWND)0x77); }
@@ -387,38 +385,67 @@ def test_roll_the_dice_with_no_event_to_happen_is_given_back_and_logged(emu):
 # ---- Custom Events
 def custom_open(e, risky=False):
     e.call(e.dll_export("T_CeFake"), (int(risky),))
-    e.rows = [["The Test Event", 0]]
-    e.sel = 0
 
 
-def test_closing_custom_events_charges_nothing_and_is_logged(emu):
+RISK_TITLE = "Custom Event: do at your own risk"
+PRICE_QUESTION = "Do you want to buy Custom Event for $2000?\r\n\r\nPress OK to confirm, or Cancel."
+
+
+def test_closing_custom_event_charges_nothing_and_is_logged(emu):
+    """Cancel, Esc or the X in the Custom Event window (DialogBoxIndirectParamW returns 0): nothing bought, logged."""
     custom_open(emu)
-    emu.call(emu.dll_export("T_Custom"), (WM_COMMAND, IDCANCEL))
-    emu.call(emu.dll_export("T_Custom"), (WM_CLOSE, 0))
+    emu.dialog_answer = 0
+    assert emu.call(emu.dll_export("T_Custom")) == 0
     assert money(emu) == 10000 and emu.call(emu.dll_export("T_CustomPending")) == 0
+    assert emu.boxes == []
     assert purchases(emu) == [
-        rec("Purchase cancelled", "Item: Custom Events", "Price: $2000", "Charged: nothing", "How: Cancel (or Esc)"),
-        rec("Purchase cancelled", "Item: Custom Events", "Price: $2000", "Charged: nothing", "How: the window's X")]
+        rec("Purchase cancelled", "Item: Custom Events", "Price: $2000", "Charged: nothing",
+            "How: The player pressed Cancel, Esc or the window's X.")]
 
 
-def test_custom_event_no_risk_cancel_and_too_poor_are_logged(emu):
-    play = emu.call(emu.dll_export("T_Ids"), (1,))
+def test_custom_event_money_first_then_risk_then_price_each_logged(emu):
+    """The area 1 spec's order: a family that cannot pay is told before the window opens (it never opens); then the
+    risky question (OK / Cancel, Cancel the default, topmost) before the price question (OK / Cancel)."""
     custom_open(emu, risky=True)
-    emu.answers = [IDNO]                                              # the price question
-    emu.call(emu.dll_export("T_Custom"), (WM_COMMAND, play))
-    emu.answers = [IDYES, IDCANCEL]                                   # then Cancel on the risk question
-    emu.call(emu.dll_export("T_Custom"), (WM_COMMAND, play))
+    opened = []
+    emu.on_dialog = lambda emu: opened.append(1)
+    emu.dialog_answer = 1                                             # Queue event: the event in place 0
     set_money(emu, 10)
-    emu.call(emu.dll_export("T_Custom"), (WM_COMMAND, play))
-    assert money(emu) == 10 and emu.call(emu.dll_export("T_CustomPending")) == 0
+    assert emu.call(emu.dll_export("T_Custom")) == 0
+    assert opened == [] and emu.boxes == ["This costs $2000, and your family has $10."]
+    set_money(emu, 10000)
+    emu.boxes = []
+    emu.answers = [IDCANCEL]                                          # Cancel on the risky question
+    assert emu.call(emu.dll_export("T_Custom")) == 0
+    assert len(opened) == 1 and len(emu.boxes) == 1
+    assert emu.boxes[0].endswith("\r\n\r\nRecommended to make a backup of the save. May cause issues with gameplay. "
+                                 "Continue at your own risk!")
+    emu.boxes = []
+    emu.answers = [IDOK, IDCANCEL]                                    # OK on the risk, Cancel on the price
+    assert emu.call(emu.dll_export("T_Custom")) == 0
+    assert emu.boxes[1] == PRICE_QUESTION
+    assert money(emu) == 10000 and emu.call(emu.dll_export("T_CustomPending")) == 0
     event = "Event: The Test Event"
     assert purchases(emu) == [
+        rec("Purchase refused", "Item: Custom Events", "Price: $2000", "Charged: nothing",
+            "How: The family has only $10."),
         rec("Purchase cancelled", "Item: Custom Events", event, "Price: $2000", "Charged: nothing",
-            "How: No on the price question"),
+            "How: The player pressed Cancel on the at-your-own-risk question."),
         rec("Purchase cancelled", "Item: Custom Events", event, "Price: $2000", "Charged: nothing",
-            "How: Cancel on the at-your-own-risk question"),
-        rec("Purchase refused", "Item: Custom Events", event, "Price: $2000", "Charged: nothing",
-            "How: not enough money ($10)")]
+            "How: The player pressed Cancel on the price question.")]
+    emu.boxes = []
+    emu.answers = [IDOK, IDOK]                                        # bought: it waits for the menu to close
+    assert emu.call(emu.dll_export("T_Custom")) == 1
+    assert emu.call(emu.dll_export("T_CustomPending")) == 1 and money(emu) == 10000   # charged when it pops up
+    assert len(purchases(emu)) == 3
+
+
+def test_a_safe_custom_event_asks_only_the_price(emu):
+    custom_open(emu)
+    emu.dialog_answer = 1
+    emu.answers = [IDOK]
+    assert emu.call(emu.dll_export("T_Custom")) == 1
+    assert emu.boxes == [PRICE_QUESTION] and purchases(emu) == []
 
 
 def test_a_custom_event_that_cannot_be_shown_is_logged(emu):
@@ -432,9 +459,9 @@ def test_a_custom_event_that_cannot_be_shown_is_logged(emu):
     event = "Event: The Test Event"
     assert purchases(emu) == [
         rec("Purchase refused", "Item: Custom Events", event, "Price: $2000", "Charged: nothing",
-            "How: its popup could not be shown"),
+            "How: Its popup could not be shown."),
         rec("Purchase refunded", "Item: Custom Events", event, "Price: $2000", "Charged: $2000, given back",
-            "How: its popup could not be shown")]
+            "How: Its popup could not be shown.")]
 
 
 # ---- Choose Time Skip Amount
@@ -445,19 +472,21 @@ def test_time_skip_cancel_no_and_too_poor_are_logged(emu):
     emu.dialog_answer = 0                                             # Cancel, Esc or the X on the years box
     emu.call(emu.dll_export("T_TimeSkip"))
     emu.dialog_answer = 6
-    emu.answers = [IDNO]                                              # No on the price question
+    emu.answers = [IDCANCEL]                                          # Cancel on the price question (OK / Cancel)
     emu.call(emu.dll_export("T_TimeSkip"))
     set_money(emu, price - 1)
+    emu.answers = [IDOK]                                              # OK: then the money is checked
     emu.call(emu.dll_export("T_TimeSkip"))
     assert money(emu) == price - 1 and emu.call(emu.dll_export("T_SkipActive")) == 0
+    assert emu.boxes[-1] == f"This costs ${price}, and your family has ${price - 1}."
     p = f"Price: ${price}"
     assert purchases(emu) == [
         rec("Purchase cancelled", "Item: Choose Time Skip Amount", p, "Charged: nothing",
-            "How: Cancel, Esc or the window's X"),
+            "How: The player pressed Cancel, Esc or the window's X on the years box."),
         rec("Purchase cancelled", "Item: Choose Time Skip Amount", "Years: 6", p, "Charged: nothing",
-            "How: No on the price question"),
+            "How: The player pressed Cancel on the price question."),
         rec("Purchase refused", "Item: Choose Time Skip Amount", "Years: 6", p, "Charged: nothing",
-            f"How: not enough money (${price - 1})")]
+            f"How: The family has only ${price - 1}.")]
 
 
 def test_without_the_log_nothing_is_written_and_nothing_breaks(emu):

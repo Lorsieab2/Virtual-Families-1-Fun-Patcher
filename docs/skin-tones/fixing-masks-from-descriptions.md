@@ -479,6 +479,57 @@ lid line, and blotchy eyes where the after looked worse. 33 more of the 154 prop
 a brow or on the face's edge, so none is listed. The audits count the toned pixels as owner-approved exceptions
 (`skin_vf_marks.approved_skin`). Tests: `tests/test_skin_eyes_alike.py`.
 
+## Face light spots (2026-12-11)
+
+The owner, word for word: "Make sure all light spots are covered on the face!!!", "Look at the hair color first and
+note its shape." and "use learning to paint the right pixels!!!". On a toned head every light face pixel is skin;
+only the eye whites and irises, the pupils, the brows and lashes, the lips, and real hair (and glasses or ornaments)
+stay the game's own color.
+
+After the forehead pass, Ebony still showed orange-tan strips at the temples, sideburns and hairline, cream rims
+beside the eyes, light specks inside the skin and yellow or orange dots along the jaw and cheek outline. The mask
+builder's grow rule refuses a pixel more colorful than the head's base skin (it could be orange or blond hair), even
+on a head whose hair is black, brown, gray or white.
+
+**Proposing** (`tools/skin_face_spots_propose.py`, with `tools/skin_pixel_classifier.py`):
+
+1. Hair first, per head: the hair mass is the unmarked opaque pixels outside the face's hull; its median color gives
+   its kind (black, brown, light brown, blond, orange/red, gray, white); its shape is the mass grown into the face
+   through pixels of its palette.
+2. The guards: the whole eye (white, iris, the pupil and lashes touching them), the lips (pink or red only), the
+   brows.
+3. The candidates: untoned opaque pixels of OKLab lightness 0.45 or more in the face, joined to the skin.
+4. Only three strict places may be skin: **enclosed** (skin on 6 or more of the 8 sides, 7 in a brow band; warm, or
+   a white speck of 3 px or fewer), **outline** (a warm dot on the sprite's edge below the eyes, never touching the
+   hair) and **temple** (a warm strip beside dark hair, never on a blond, orange or light-brown head, never the
+   hair's own color). Never within 2 px of an eye or the lips, never pink or red.
+5. A gradient-boosted classifier (skin, hair, eye, lip, line), trained on the labels we trust, vetoes any of them it
+   reads as hair, eye or lip at 0.6 or more. Held out (head rows 0, 3, 6, ...; 269,148 labeled pixels), it is right
+   on 96.9% of them. Two features were left out: the distance to the marked skin and "in the hair's shape" give away
+   a pixel's own label (a model with them learns the mark, not the anatomy, and calls every unmarked light pixel
+   "not skin"); the hair's shape is still used as a gate.
+
+**The review:** the 5,019 proposed pixels in 1,543 cells were each looked at, 6x, as the game's art beside Ebony
+after and the marks. A cell with any doubtful pixel (a light or colored hair edge, a lip or mouth corner, a brow,
+a beard or stubble, glasses, an earring) was rejected whole: 873 cells (3,493 pixels). Two more kept cells were
+dropped after the regeneration, because the eye-white test reads a listed pixel there as part of an eye white (old
+man row 31, frame 7; old woman row 10, frame 4). The list `FACE_SPOTS` (`tools/skin_face_spots_list.py`) keeps 668
+cells, 1,522 pixels:
+
+| sheet | proposed cells / px | rejected cells / px | kept cells / px |
+|---|---|---|---|
+| male_heads00 | 323 / 845 | 202 / 551 | 121 / 294 |
+| male_heads10 | 411 / 1,776 | 311 / 1,560 (+1 / 1 after) | 99 / 215 |
+| female_heads00 | 191 / 400 | 80 / 189 | 111 / 211 |
+| female_heads10 | 229 / 512 | 109 / 296 (+1 / 3 after) | 119 / 213 |
+| bigheads00 | 185 / 573 | 68 / 241 | 117 / 332 |
+| bigheads10 | 204 / 913 | 103 / 656 | 101 / 257 |
+
+`skin_masks_from_descriptions.py` tones the listed pixels last of the head passes; `tools/vf1_skin_masks.py` keeps
+them from the eye-white and old-head rules, and the audits count them as owner-approved
+(`skin_vf_marks.approved_skin`). Tests: `tests/test_skin_face_spots.py`. The list is applied before the BOTH EYES
+ALIKE list (above), which `tools/vf1_skin_masks.py` applies last.
+
 ## Steps and commands, in order
 
 Run from the repository's root. `<WB>` is the workbench's `VF1` folder, `<IMAGES>` the vanilla game's `Images`

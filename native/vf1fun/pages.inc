@@ -352,6 +352,8 @@ static const int kSpeedSlow = 20;
 static int TimeControlsWarpPrice();                        // services.inc: the Services page's Time Warp price
 static const wchar_t *TimeControlsWarp();                  // services.inc: buys it (0 when done, else the reason)
 static void TimeSkipClicked(HWND dlg);                     // time_skip.inc: Choose Time Skip Amount
+static const wchar_t *TimeSkipButtonText(wchar_t *out, int cap);   // time_skip.inc: its button's label
+static bool TimeSkipRefusesTimeWarp(HWND dlg);              // time_skip.inc: no Time Warp while a skip runs
 
 static void RefreshTime(HWND dlg) {
     wchar_t s[128];
@@ -364,14 +366,14 @@ static void RefreshTime(HWND dlg) {
     else swprintf(cost, 32, L"%s", TR(L"free"));
     swprintf(s, 128, TR(L"Time Warp: +3 years (%s)"), cost);
     SetDlgItemTextW(dlg, ID_TC_WARP, s);
-    swprintf(s, 128, TR(L"Choose Time Skip Amount: 1-72 years (%s)"), cost);   // time_skip.inc: the same price
-    SetDlgItemTextW(dlg, ID_TC_SKIP, s);
+    SetDlgItemTextW(dlg, ID_TC_SKIP, TimeSkipButtonText(s, 128));   // time_skip.inc: the same price
 }
 
 // Time Warp, as the Virtual Families 2 patcher's Time Controls has it: the store's Time Warp at its price (the Services
 // page's: $2,000 x the Prices slider; free with Free and Guaranteed Cheats), asked first; a family that cannot afford
 // it is told so and nothing changes.
 static void TimeControlsWarpClicked(HWND dlg) {
+    if (TimeSkipRefusesTimeWarp(dlg)) return;   // a time skip is under way: refused and logged
     int price = TimeControlsWarpPrice();
     wchar_t s[300];
     if (price && CurrentMoney() < price) {

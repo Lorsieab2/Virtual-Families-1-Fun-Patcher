@@ -285,21 +285,12 @@ static int Shift(unsigned mask) { int s = 0; if (!mask) return 0; while (!(mask 
 
 // Puts coverage rows on a page of the font (1024 x 16 bands), the white sheet and every tinted copy.
 static Extra *PlaceLetter(FontExtra *f, const unsigned char *rows, int w, const unsigned char *key, unsigned n, bool lut) {
-    const int pageW = 1024, bands = 16;
+    const int pageW = 1024;
     int stride = w;                               // the rows' own width (a wider letter is cut to the page)
     if (w > pageW) w = pageW;
-    Sheet *page = f->pageCount ? &f->pages[f->pageCount - 1] : 0;
-    if (page && page->usedX + w > pageW) { page->usedX = 0; page->usedY += f->height; }
-    if (!page || page->usedY + f->height > f->height * bands) {
-        if (f->pageCount >= 16) return 0;
-        unsigned r, g, b, a;
-        DefaultMasks(f, &r, &g, &b, &a);
-        SDL_Surface *s = IAT(IAT_CreateRGBSurface, CreateRGBSurfaceFn)(0, pageW, f->height * bands, 32, r, g, b, a);
-        if (!s) return 0;
-        page = &f->pages[f->pageCount++];
-        page->white = s;
-        page->usedX = page->usedY = 0;
-    }
+    Sheet *page = PageFor(f, f->pages, &f->pageCount, &f->pageNow, VF1TEXT_LETTER_PAGES, w, false);
+    if (!page) return 0;
+    page->lastUse = ++UseClock;
     int x0 = page->usedX, y0 = page->usedY;
     SDL_PixelFormat *fmt = page->white->format;
     unsigned rgb = fmt->Rmask | fmt->Gmask | fmt->Bmask;

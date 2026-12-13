@@ -605,7 +605,7 @@ changed runs in the image) and each was matched to the page; Up to 28 Children w
 | Allow Older Pregnancies (on) | conception with a parent 50+, no failed-try wait at 50+, Next Generation at 60 (sections 6, 10) | `t_preg.py`, `t_family.py` | VERIFIED-E |
 | Private Adult Romantic Time (on) | no failed-try wait for a couple that cannot conceive (section 6) | `t_family.py` | VERIFIED-E |
 | Fix Vanilla Game Bugs (on): exact pickups | a pickup removes only the item it was dropped on, Carry's reach 0x384 (section 15) | `test_collectible_pickups.py` | VERIFIED-E |
-| All Children Collect Together (off) | every other child at home gets one copy of a dropped child's yard collectible, then walks over for show (section 15) | `test_collectible_pickups.py` | VERIFIED-E |
+| All Children Collect Together (off) | the dropped child and every other child at home get one copy of a yard collectible at the drop; the item stays until the dropped child's own pickup (Carry 0x413EE0) takes it; the others walk over for show; the item and the children it credited are remembered, so a credited child's later pickup or delivery of it pays nothing (SetCarrying's calls 0x486A24 / 0x486A37) (section 15) | `test_collectible_pickups.py` (emulated; not yet run on this build) | VERIFIED-C |
 | Up to 28 Children (off, experimental) | 28 child places (sections 6, 10) | `t_kids.py`, `t_kids2.py` | VERIFIED-E |
 | Roll the Dice (on) | $500 pop-up event, refunded when none (section 11) | `t_dice.py` | VERIFIED-C |
 

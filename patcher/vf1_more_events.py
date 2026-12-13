@@ -32,6 +32,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from itertools import combinations
 
 import vf1_custom_events as ce
 
@@ -1064,6 +1065,10 @@ class Line:
     who: str = "anyone"
     content: tuple[str, ...] = ()   # the Content Filters this line touches: it is left out when one is ticked
     flag: int = 0                   # MX_FLAG_*
+    # The combos make sense (the owner, 2026-12-11: "just make the combos make sense"): MX_TAGS. On a trip's place, a
+    # milestone or a piece of news, what it IS; on a title, opening, reaction, closing or signature, what it NEEDS:
+    # such a line is drawn only with a place, milestone or piece of news that has every one of its tags (suits).
+    tags: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -1074,6 +1079,7 @@ class Place:
     funny: Line                     # its Who: the person the trip picks (the line names them)
     souvenir: str                   # without its "a" / "the": the closing's own "the {SOUVENIR}" takes its place
     content: tuple[str, ...] = ()   # the place's own Content Filters: it is never offered when one is ticked
+    tags: tuple[str, ...] = ()      # what the place is (MX_TAGS): the trip's other lines must suit it
 
 
 @dataclass(frozen=True)
@@ -1087,6 +1093,27 @@ class Mixer:
 MX_FLAG_NAME = 1    # a Milestone opening the person's name follows ("Big news in the (Family) house: (Name) ...")
 MX_FLAG_WORK = 2    # a Good News line about work (the work effects); only for someone with a job (MxFits)
 MX_FLAG_RAISE = 4   # "got a raise": the small chance of a promotion
+
+# What a place, a milestone or a piece of news is, and so what the lines drawn with it may take for granted (Line.tags,
+# Place.tags). Each is one bit of the native tables' tags (MxSuits: a line's bits must all be the place's, the
+# milestone's or the news' own). mixer_sense_check.py checks every combination the picks can make.
+MX_TAGS = {
+    # The Family Trip: its place
+    "overnight": "the family stayed away at least one night (a long weekend, suitcases, the last night, postcards)",
+    "stay": "a place to stay at, so someone can wish they could stay forever",
+    "at": "its name reads after \"a long weekend at\"",
+    "trip to": "its name reads after \"the family's trip to\" (not a trip itself: a cruise, a road trip...)",
+    "sandy": "sand or dirt can come home in everyone's shoes",
+    "by car": "the family drove there and back",
+    "shelf": "its souvenir sits on a shelf",
+    "plain souvenir": "its souvenir reads as a sentence's subject (no \", which ...\" in it)",
+    # Milestone: the milestone
+    "show how": "something the person can show others how to do",
+    "learned": "something the person once could not do at all",
+    "growing up": "a child's or a teen's step of growing up",
+    # Good News From School / Work: the news
+    "office news": "work news the whole office would share (a raise is the manager's to tell)",
+}
 
 MIXERS = (
     Mixer("M01", "The Family Trip", "popup"),
@@ -1114,19 +1141,33 @@ TRIP_GO = "Go on the Trip ($%d)"
 TRIP_NOT_NOW = "Maybe Next Year"
 NEWS_EMAIL = "Subject: %ls\n\n{name} %ls.\n\n%ls"   # the Good News e-mail: its subject, the news, its signature
 
-TRIP_TITLES = ("The Family Trip", "Back From Vacation", "Postcards From the (Family)s", "Home Again")
+TRIP_TITLES = ("The Family Trip", Line("Back From Vacation", tags=("overnight",)),
+               Line("Postcards From the (Family)s", tags=("overnight",)), "Home Again")
 # A line that names the person (Line(..., "anyone 5+")) needs someone its Who: fits: the trip's person is picked so.
+# The last opening is new (2026-12-11): it fits every place, so a cruise, a road trip, a camping trip or a castle tour
+# (whose names read after neither "at" nor "trip to") always has one.
 TRIP_OPENINGS = (
-    "The (Family)s just got back from a long weekend at {DESTINATION}.",
-    "The suitcases are finally unpacked after the family's trip to {DESTINATION}.",
-    Line("(Name) is still telling everyone about the family's trip to {DESTINATION}.", "anyone 5+"),
-    "Somebody brought half of {DESTINATION} home in their shoes, which is how you know it was a good trip.",
+    Line("The (Family)s just got back from a long weekend at {DESTINATION}.", tags=("overnight", "at")),
+    Line("The suitcases are finally unpacked after the family's trip to {DESTINATION}.",
+         tags=("overnight", "trip to")),
+    Line("(Name) is still telling everyone about the family's trip to {DESTINATION}.", "anyone 5+", tags=("trip to",)),
+    Line("Somebody brought half of {DESTINATION} home in their shoes, which is how you know it was a good trip.",
+         tags=("sandy",)),
+    "The (Family)s are home from {DESTINATION}, and everyone has a story to tell.",
 )
 
 
-def _place(name: str, cost: int, activities: tuple, funny: str | Line, souvenir: str, content=()) -> Place:
+def _place(name: str, cost: int, activities: tuple, funny: str | Line, souvenir: str, content=(), tags=()) -> Place:
     acts = tuple(a if isinstance(a, Line) else Line(a) for a in activities)
-    return Place(name, cost, acts, funny if isinstance(funny, Line) else Line(funny), souvenir, tuple(content))
+    return Place(name, cost, acts, funny if isinstance(funny, Line) else Line(funny), souvenir, tuple(content),
+                 tuple(tags))
+
+
+# The places' own tags (MX_TAGS), by what their lines say: a water park, an amusement park, the zoo and the aquarium
+# are day outings; the island and the cruise are reached by plane or ship; the banana's and the captain's souvenirs
+# carry a ", which ..." / ", who ..." of their own.
+_DAY = ("at", "trip to", "by car")
+_AWAY = ("overnight", "stay", "at", "trip to", "by car")
 
 
 # The draft's 16 places, in its order, each with the owner's TRIP COST. A souvenir is written without the draft's
@@ -1140,126 +1181,139 @@ TRIP_PLACES = (
         "They took a little boat out and saw dolphins jumping right beside it.",
         "They learned to crack a coconut, eventually."),
         Line("(Name) tried to bring a coconut home in a carry-on bag. Airport security had questions.", "anyone 5+"),
-        "seashell that still smells like the sea", content=("F22",)),
+        "seashell that still smells like the sea", content=("F22",),
+        tags=("overnight", "stay", "at", "trip to", "sandy", "shelf", "plain souvenir")),
     _place("a water park", 150, (
         "They went down the tallest slide three times, and screamed every time.",
         "They floated around the lazy river until their fingers wrinkled.",
         "They got splashed by the giant tipping bucket on purpose."),
         Line("(Name) lost a flip-flop in the wave pool. The wave pool kept it.", "anyone 5+"),
-        "photo of everyone mid-scream on the big slide", content=("F22",)),
+        "photo of everyone mid-scream on the big slide", content=("F22",),
+        tags=_DAY + ("shelf", "plain souvenir")),
     _place("a mountain ski resort", 400, (
         "They skied down the bunny hill, then the next hill, then the bunny hill again.",
         "They had a snowball fight that ended in a truce and hot chocolate.",
         "They rode the chair lift and watched the whole valley go white."),
         Line("(Name) spent the first hour sitting down in the snow more than skiing. By the last day, (he/she) was the "
              "one teaching.", "anyone 5+"),
-        "little wooden skier for the windowsill"),
+        "little wooden skier for the windowsill", tags=_AWAY + ("plain souvenir",)),
     _place("the beach", 150, (
         "They built a sandcastle with a moat, a drawbridge and a seagull guard.",
         "They chased the waves and let the waves chase them back.",
         "They found a crab that was clearly the boss of the whole beach."),
         "A seagull stole (Name)'s sandwich and did not say sorry.",
-        "jar of sand with one very small shell in it", content=("F22",)),
+        "jar of sand with one very small shell in it", content=("F22",),
+        tags=_AWAY + ("sandy", "shelf", "plain souvenir")),
     _place("an amusement park", 200, (
         "They rode the roller coaster with their arms up the whole way.",
         "They won a giant stuffed banana at the ring toss.",
         "They watched the fireworks from the top of the Ferris wheel."),
         Line("(Name) went on the spinning teacups four times and walked in a curve for the rest of the afternoon.",
              "anyone 5+"),
-        "giant stuffed banana, which now has its own chair"),
+        "giant stuffed banana, which now has its own chair", tags=_DAY),
     _place("the zoo", 100, (
         "They watched the penguins waddle in a very serious line.",
         "They fed a giraffe, who had a very long, very purple tongue.",
         "They saw the lion yawn, which was the most exciting thing all day."),
         "A goat at the petting zoo ate the corner of the map. They found the exit anyway.",
-        "plush penguin named \"Sir Waddles\""),
+        "plush penguin named \"Sir Waddles\"", tags=_DAY + ("shelf", "plain souvenir")),
     _place("a lake cabin", 200, (
         Line("They went fishing and caught one fish, which they named and let go.", content=("F25",)),
         "They paddled a canoe in a circle for a while before they worked out the steering.",
         "They roasted marshmallows until the stars came out."),
         Line("(Name) swears (he/she) saw a moose. Nobody else did. The moose has been getting bigger in every "
              "retelling.", "anyone 5+"),
-        "smooth flat stone for skipping \"next time\"", content=("F22",)),
+        "smooth flat stone for skipping \"next time\"", content=("F22",),
+        tags=_AWAY + ("shelf", "plain souvenir")),
     _place("the big city", 300, (
         "They saw a show with real singing and real dancing.",
         "They rode to the top of a tall building and looked down at the tiny cars.",
         "They ate at a tiny restaurant with a very big menu."),
         Line("(Name) waved at a statue for a full minute before realizing it was a statue.", "anyone 5+"),
-        "snow globe of a city where it never snows"),
+        "snow globe of a city where it never snows",
+        tags=("overnight", "stay", "trip to", "by car", "shelf", "plain souvenir")),
     _place("a national park", 150, (
         "They hiked to a waterfall and felt the spray.",
         "They saw a herd of deer at sunrise.",
         "They camped in a tent and listened to the rain on the roof."),
         Line("(Name) put the tent up backwards. It still worked.", "anyone 10+"),
-        "patch for (Name)'s backpack"),
+        "patch for (Name)'s backpack", tags=_AWAY + ("sandy", "plain souvenir")),
     _place("Grandma and Grandpa's farm", 100, (
         "They collected eggs from the hens and only dropped one.",
         "They rode in the back of the hay wagon.",
         "They picked strawberries and ate about as many as they picked."),
         Line("The rooster woke everyone at five every morning. (Name) has opinions about the rooster.", "anyone 5+"),
-        "jar of Grandma's strawberry jam"),
+        "jar of Grandma's strawberry jam", tags=_AWAY + ("sandy", "shelf", "plain souvenir")),
     _place("a camping trip", 100, (
         "They pitched a tent by a creek and listened to it all night.",
         "They told stories around the campfire until the fire was just glowing.",
         "They made s'mores, and some of the marshmallows survived."),
         Line("(Name) heard \"a bear\" outside the tent. It was a raccoon. It was a very confident raccoon.",
              "anyone 5+"),
-        "pine cone that now lives on the kitchen table"),
+        "pine cone that now lives on the kitchen table",
+        tags=("overnight", "stay", "by car", "plain souvenir")),
     _place("the aquarium", 100, (
         Line("They walked through a glass tunnel with sharks swimming overhead.", content=("F22",)),
         "They touched a starfish in the touch pool, very gently.",
         "They watched the jellyfish glow in the dark room for a long, quiet time."),
         "An octopus stared at (Name) for five whole minutes. (Name) blinked first.",
-        "little plush octopus"),
+        "little plush octopus", tags=_DAY + ("shelf", "plain souvenir")),
     _place("a road trip", 200, (
         "They sang every song on the radio, including the ads.",
         "They stopped at the world's second-largest ball of yarn.",
         "They ate at a diner with pie the size of a hubcap."),
         Line("(Name) asked \"are we there yet?\" forty-one times. Someone counted.", "anyone 5+"),
-        "fridge magnet from every town they drove through"),
+        "fridge magnet from every town they drove through", tags=("overnight", "by car")),
     _place("a castle tour", 350, (
         "They climbed a spiral staircase all the way to the top of a tower.",
         "They walked along the old stone walls and looked out over the hills.",
         "They watched knights in armor put on a show."),
         Line("(Name) tried on a knight's helmet and could not see where (he/she) was going for a while.",
              "anyone 5+"),
-        "tiny wooden shield with the family's initial on it"),
+        "tiny wooden shield with the family's initial on it",
+        tags=("overnight", "by car", "shelf", "plain souvenir")),
     _place("a cruise", 500, (
         "They watched the sun set over the ocean from the top deck.",
         "They swam in a pool in the middle of the sea.",
         "They ate at a buffet so long you could not see the end of it."),
         Line("(Name) got lost on the ship twice. It is a very big ship.", "anyone 5+"),
-        "photo with the captain, who was very patient", content=("F22",)),
+        "photo with the captain, who was very patient", content=("F22",),
+        tags=("overnight", "stay")),
     _place("the desert canyon", 250, (
         "They hiked along a red rock trail and saw a lizard doing push-ups.",
         "They watched the sunset turn the whole canyon orange.",
         "They saw more stars than they knew existed."),
         Line("(Name) shouted into the canyon. The canyon shouted back. (Name) shouted back at the canyon for a while.",
              "anyone 5+"),
-        "little bottle of colored sand"),
+        "little bottle of colored sand", tags=_AWAY + ("sandy", "shelf", "plain souvenir")),
 )
 TRIP_ACTIVITIES_PICKED = 2
 
 TRIP_CLOSINGS_NICE = (
     "Everyone agrees it was the best trip ever, at least until the next one.",
-    "The photos are on the fridge, and the {SOUVENIR} is on the shelf.",
+    Line("The photos are on the fridge, and the {SOUVENIR} is on the shelf.", tags=("shelf",)),
     "Now the family is planning where to go next year.",
 )
+# A bittersweet closing that suits nothing of the trip's is never drawn: a NICE one comes instead (MxClosing).
 TRIP_CLOSINGS_BITTERSWEET = (
     Line("On the last night, (Name) said (he/she) wished they could stay forever. The {SOUVENIR} will have to do.",
-         "anyone 5+"),
+         "anyone 5+", tags=("stay", "plain souvenir")),
     "It went by too fast, the way the best trips do.",
-    "(Name) fell asleep in the car on the way home, smiling. Ordinary life was waiting, and that's all right too.",
+    Line("(Name) fell asleep in the car on the way home, smiling. Ordinary life was waiting, and that's all right too.",
+         tags=("by car",)),
 )
 
 # MIXER 2: "MILESTONE". Template: {OPENING} {MILESTONE} {REACTION} {CLOSING}.
+# An adult's milestone has no bittersweet closing that suits it (nothing they "couldn't do at all", no "growing up"):
+# theirs is always a NICE one.
 MILESTONE_LINES = (
-    Line("tied (his/her) shoes all by (himself/herself)", "child 5 to 10"),
-    Line("read a whole chapter book out loud", "child 5 to 10"),
-    Line("learned to swim without the floaties", "child 5+", content=("F22",)),
-    Line("wrote (his/her) first poem (it rhymes \"cat\" with \"cat\")", "child 6+"),
-    Line("got (his/her) first job interview", "teen"),
-    Line("cooked the whole family dinner, start to finish", "teen"),
+    Line("tied (his/her) shoes all by (himself/herself)", "child 5 to 10", tags=("show how", "learned", "growing up")),
+    Line("read a whole chapter book out loud", "child 5 to 10", tags=("show how", "learned", "growing up")),
+    Line("learned to swim without the floaties", "child 5+", content=("F22",),
+         tags=("show how", "learned", "growing up")),
+    Line("wrote (his/her) first poem (it rhymes \"cat\" with \"cat\")", "child 6+", tags=("learned", "growing up")),
+    Line("got (his/her) first job interview", "teen", tags=("growing up",)),
+    Line("cooked the whole family dinner, start to finish", "teen", tags=("show how", "learned", "growing up")),
     Line("finished a marathon", "adult"),
     Line("finally finished the puzzle that has been on the table since spring", "adult"),
 )
@@ -1271,24 +1325,25 @@ MILESTONE_OPENINGS = (
 MILESTONE_REACTIONS = (
     "The family cheered loud enough to scare the neighbor's cat.",
     "There was a small parade down the hallway.",
-    "(Name) has been asked to show everyone how (he/she) did it, three times.",
+    Line("(Name) has been asked to show everyone how (he/she) did it, three times.", tags=("show how",)),
 )
 MILESTONE_CLOSINGS_NICE = ("It went on the calendar in red.", "Tonight's dessert is in (Name)'s honor.")
-MILESTONE_CLOSINGS_BITTERSWEET = ("It feels like yesterday (he/she) couldn't do it at all.",
-                                  "Everybody is growing up a little too fast around here.")
+MILESTONE_CLOSINGS_BITTERSWEET = (Line("It feels like yesterday (he/she) couldn't do it at all.", tags=("learned",)),
+                                  Line("Everybody is growing up a little too fast around here.",
+                                       tags=("growing up",)))
 
 # MIXER 3: "GOOD NEWS FROM SCHOOL / WORK" (an Email Event).
 NEWS_SUBJECTS = ("Good News!", "Congratulations", "We Wanted You to Know")
 NEWS_LINES = (
-    Line("got a gold star for kindness", "child 5+ or teen"),          # school age (The First Day of School: 5)
+    Line("got a gold star for kindness", "child 5+"),          # school age (The First Day of School: 5); not a teen's
     Line("won the class art contest", "child 5+ or teen"),
     Line("read the most books in the class this month", "child 5+ or teen"),
     Line("helped a new student find (his/her) way around all week", "child 5+ or teen"),
     Line("was chosen to read the morning announcements", "child 5+ or teen"),
-    Line("finished a big project early", "adult", flag=MX_FLAG_WORK),
-    Line("trained the new hire, who says (Name) is \"the best\"", "adult", flag=MX_FLAG_WORK),
-    Line("was thanked by the boss in front of everyone", "adult", flag=MX_FLAG_WORK),
-    Line("fixed something nobody else could fix", "adult", flag=MX_FLAG_WORK),
+    Line("finished a big project early", "adult", flag=MX_FLAG_WORK, tags=("office news",)),
+    Line("trained the new hire, who says (Name) is \"the best\"", "adult", flag=MX_FLAG_WORK, tags=("office news",)),
+    Line("was thanked by the boss in front of everyone", "adult", flag=MX_FLAG_WORK, tags=("office news",)),
+    Line("fixed something nobody else could fix", "adult", flag=MX_FLAG_WORK, tags=("office news",)),
     Line("got a raise", "adult", flag=MX_FLAG_WORK | MX_FLAG_RAISE),
 )
 # The signatures as the draft pairs them: the school's for school news, the office's (MX_FLAG_WORK) for work news.
@@ -1296,7 +1351,7 @@ NEWS_SIGNATURES = (
     Line("- (Name)'s teacher"),
     Line("- the Principal's office"),
     Line("- your manager", flag=MX_FLAG_WORK),
-    Line("- everyone at the office", flag=MX_FLAG_WORK),
+    Line("- everyone at the office", flag=MX_FLAG_WORK, tags=("office news",)),   # never "got a raise"
 )
 
 
@@ -1306,12 +1361,12 @@ def mixers_for(game: str = GAME) -> list[Mixer]:
 
 def mixer_lines() -> list[str]:
     """Every line the mixers can show, as written here (before its names are put in)."""
-    out = list(TRIP_TITLES) + _texts(TRIP_OPENINGS)
+    out = _texts(TRIP_TITLES) + _texts(TRIP_OPENINGS)
     for p in TRIP_PLACES:
         out += [p.name] + [a.text for a in p.activities] + [p.funny.text, p.souvenir]
     out += _texts(TRIP_CLOSINGS_NICE) + _texts(TRIP_CLOSINGS_BITTERSWEET)
-    out += [x.text for x in MILESTONE_LINES + MILESTONE_OPENINGS] + list(MILESTONE_REACTIONS)
-    out += list(MILESTONE_CLOSINGS_NICE) + list(MILESTONE_CLOSINGS_BITTERSWEET)
+    out += [x.text for x in MILESTONE_LINES + MILESTONE_OPENINGS] + _texts(MILESTONE_REACTIONS)
+    out += _texts(MILESTONE_CLOSINGS_NICE) + _texts(MILESTONE_CLOSINGS_BITTERSWEET)
     out += list(NEWS_SUBJECTS) + [x.text for x in NEWS_LINES + NEWS_SIGNATURES]
     return out + [m.title for m in MIXERS]
 
@@ -1326,6 +1381,107 @@ def fits(line: Line | str, age_years: float, job: bool = True) -> bool:
         return False
     low, high = age_bounds(line.who) if isinstance(line, Line) else (None, None)
     return (low is None or age_years >= low) and (high is None or age_years < high)
+
+
+def tag_mask(tags) -> int:
+    """The tags as the native tables' bits (MX_TAGS' order); an unknown tag is an error."""
+    names = list(MX_TAGS)
+    mask = 0
+    for t in tags:
+        mask |= 1 << names.index(t)
+    return mask
+
+
+def suits(line: Line | str, has) -> bool:
+    """A line drawn with a place, a milestone or a piece of news that has these tags (the native MxSuits): every tag
+    the line needs is one of them. None: no place, milestone or news to suit (any line)."""
+    return has is None or not isinstance(line, Line) or set(line.tags) <= set(has)
+
+
+# ---- every combination the mixers' picks can make (the native MxTrip, MxMilestone and MxNews, in Python), for
+# mixer_sense_check.py. The Content Filters only leave lines out, so they are not walked; the two activities
+# are a pair (their order changes nothing).
+@dataclass(frozen=True)
+class Combo:
+    mixer: str                     # M01, M02, M03
+    age: float                     # the person's age in years
+    job: bool                      # the person has a job
+    parts: tuple                   # (role, Line | str | Place) in the text's order
+    text: str                      # as shown, with the draft's names: (Name), (he/she)...
+
+
+def _pick(pool, age, job, has, person=True) -> list:
+    return [x for x in pool if (not person or fits(x, age, job)) and suits(x, has)]
+
+
+def _closings(nice, bitter, age, job, has, tagged=True) -> list:
+    """MxClosing's possible lines: a NICE one, or a BITTERSWEET one that fits and suits (when none does, a NICE one
+    comes instead; before 2026-12-11 the pool's first line came, as `tagged` False shows)."""
+    sad = _pick(bitter, age, job, has)
+    if not tagged:
+        sad = sad or [bitter[0]]
+    return _pick(nice, age, job, has) + sad
+
+
+def mixer_ages() -> list[float]:
+    """One age in years for each span the mixers' Who: lines tell apart (0, each bound, and a grown adult)."""
+    pools = (TRIP_OPENINGS + TRIP_CLOSINGS_NICE + TRIP_CLOSINGS_BITTERSWEET + MILESTONE_LINES + MILESTONE_OPENINGS
+             + MILESTONE_REACTIONS + MILESTONE_CLOSINGS_NICE + MILESTONE_CLOSINGS_BITTERSWEET + NEWS_LINES
+             + tuple(p.funny for p in TRIP_PLACES))
+    bounds = {0, 40} | {b for x in pools if isinstance(x, Line) for b in age_bounds(x.who) if b is not None}
+    return sorted(bounds)
+
+
+def mixer_combos(game: str = GAME, tagged: bool = True):
+    """Every combination the mixers can show. `tagged` False: the picks as they were before 2026-12-11 (only the
+    place and the person's age matched), for the checker's own test that it finds what was wrong."""
+    adult = age_bounds("adult")[0]
+    for age in mixer_ages():
+        for job in ((True, False) if age >= adult else (False,)):
+            yield from _trip_combos(age, job, tagged)
+            yield from _milestone_combos(age, job, tagged)
+            yield from _news_combos(age, job, tagged)
+
+
+def _trip_combos(age, job, tagged):
+    for p in TRIP_PLACES:
+        if not fits(p.funny, age, job):
+            continue
+        has = p.tags if tagged else None
+        for title in _pick(TRIP_TITLES, age, job, has, person=False):
+            for opening in _pick(TRIP_OPENINGS, age, job, has):
+                for a1, a2 in combinations(p.activities, 2):
+                    for closing in _closings(TRIP_CLOSINGS_NICE, TRIP_CLOSINGS_BITTERSWEET, age, job, has, tagged):
+                        text = (f"{_texts([title])[0]}\n\n"
+                                f"{_texts([opening])[0].replace('{DESTINATION}', p.name)} {a1.text} {a2.text}\n\n"
+                                f"{p.funny.text}\n\n{_texts([closing])[0].replace('{SOUVENIR}', p.souvenir)}")
+                        parts = (("place", p), ("title", title), ("opening", opening), ("activity", a1),
+                                 ("activity", a2), ("funny", p.funny), ("closing", closing))
+                        yield Combo("M01", age, job, parts, text)
+
+
+def _milestone_combos(age, job, tagged):
+    for line in _pick(MILESTONE_LINES, age, job, None):
+        has = line.tags if tagged else None
+        for opening in _pick(MILESTONE_OPENINGS, age, job, has, person=False):
+            for reaction in _pick(MILESTONE_REACTIONS, age, job, has, person=False):
+                for closing in _closings(MILESTONE_CLOSINGS_NICE, MILESTONE_CLOSINGS_BITTERSWEET, age, job, has,
+                                         tagged):
+                    head = opening.text + (" (Name)" if opening.flag & MX_FLAG_NAME else "")
+                    text = f"{head} {line.text}. {_texts([reaction])[0]} {_texts([closing])[0]}"
+                    parts = (("opening", opening), ("milestone", line), ("reaction", reaction), ("closing", closing))
+                    yield Combo("M02", age, job, parts, text)
+
+
+def _news_combos(age, job, tagged):
+    for news in _pick(NEWS_LINES, age, job, None):
+        has = news.tags if tagged else None
+        for subject in _pick(NEWS_SUBJECTS, age, job, has, person=False):
+            for sign in NEWS_SIGNATURES:
+                if (sign.flag & MX_FLAG_WORK) != (news.flag & MX_FLAG_WORK) or not suits(sign, has):
+                    continue
+                text = f"Subject: {subject}\n\n(Name) {news.text}.\n\n{sign.text}"
+                yield Combo("M03", age, job, (("subject", subject), ("news", news), ("signature", sign)), text)
 
 
 def lines_kept(lines, ticked) -> list:
@@ -1351,16 +1507,21 @@ def describe_mixer(m: Mixer) -> str:
         return (f"{head} (for anyone at home whose age fits the lines that name them: 5 or more to talk or wander "
                 f"off, 10 or more to put up the tent; put together each time from the draft's lines: one of the "
                 f"{len(TRIP_PLACES)} places that the family can afford, {TRIP_ACTIVITIES_PICKED} of its activities, "
-                f"its funny line and its souvenir; the closing is bittersweet 1 time in {BITTERSWEET_ONE_IN}): "
+                f"its funny line and its souvenir, with a title, an opening and a closing that suit the place (an "
+                f"outing never gets an overnight line); the closing is bittersweet 1 time in {BITTERSWEET_ONE_IN}, "
+                f"when one suits the place): "
                 f"“Go on the Trip ($price)”: money -$price, happiness {TRIP_HAPPINESS:+d} for everyone, energy "
                 f"{TRIP_ENERGY:+d} for everyone / “{TRIP_NOT_NOW}”: nothing. Prices: {prices}; when the family can "
                 f"afford none, it cannot happen now; the deep-water filter leaves out "
                 f"{', '.join(p.name for p in TRIP_PLACES if 'F22' in p.content)}")
     if m.id == "M02":
         return (f"{head} (for a child of 5 or more, a teen or an adult; a milestone that fits the person's age, put "
-                f"together each time; the closing is bittersweet 1 time in {BITTERSWEET_ONE_IN}): happiness "
+                f"together each time with a reaction and a closing that suit the milestone; the closing is "
+                f"bittersweet 1 time in {BITTERSWEET_ONE_IN} for a child's or a teen's milestone, never for an "
+                f"adult's): happiness "
                 f"{MILESTONE_PERSON:+d} for the person, happiness {MILESTONE_EVERYONE:+d} for everyone")
-    return (f"{head} (school news for a child of 5 or more or a teen, work news for an adult with a job, put "
+    return (f"{head} (school news for a child of 5 or more or a teen (a gold star only for a child), signed by the "
+            f"school; work news for an adult with a job, signed by the office (a raise only by the manager); put "
             f"together each "
             f"time): school: happiness {SCHOOL_HAPPINESS:+d} for the person / work: happiness {WORK_HAPPINESS:+d} "
             f"for the person, money +${WORK_MONEY[0]} to +${WORK_MONEY[1]}; “got a raise” also promotes the person "
@@ -1536,11 +1697,13 @@ def native_table(game: str = GAME) -> str:
 
 
 def _mx_line(x: Line | str) -> str:
-    """One MxLine: its text (marked), the Who's ages [low, high) in age units (-1: none), its filters, its flags."""
+    """One MxLine: its text (marked), the Who's ages [low, high) in age units (-1: none), its filters, its flags, its
+    tags (MX_TAGS' bits)."""
     x = x if isinstance(x, Line) else Line(x)
     low, high = age_bounds(x.who)
     return (f"{{ {_c(with_placeholders(x.text))}, {-1 if low is None else low * 20}, "
-            f"{-1 if high is None else high * 20}, 0x{ce.filters_mask(set(x.content)):08X}u, {x.flag} }}")
+            f"{-1 if high is None else high * 20}, 0x{ce.filters_mask(set(x.content)):08X}u, {x.flag}, "
+            f"0x{tag_mask(x.tags):X}u }}")
 
 
 def _mx_pool(name: str, pool) -> list[str]:
@@ -1561,20 +1724,25 @@ def mixer_table(game: str = GAME) -> list[str]:
         f"MX_SCHOOL_HAPPINESS = {SCHOOL_HAPPINESS}, MX_WORK_HAPPINESS = {WORK_HAPPINESS},",
         f"       MX_WORK_MONEY_LOW = {WORK_MONEY[0]}, MX_WORK_MONEY_HIGH = {WORK_MONEY[1]} }};",
         f"enum {{ MX_FLAG_NAME = {MX_FLAG_NAME}, MX_FLAG_WORK = {MX_FLAG_WORK}, MX_FLAG_RAISE = {MX_FLAG_RAISE} }};",
+        "// the tags' bits (MX_TAGS): a place's, a milestone's or a piece of news' own; a line drawn with it",
+        "// needs every bit of its own tags to be among them (MxSuits)",
+        *[f"//   0x{1 << i:X}: {name}" for i, name in enumerate(MX_TAGS)],
         "// title, kind (1 Email Event, 2 Popup Event)",
         "static const MxInfo gMixers[MX_COUNT] = {",
     ]
     lines += [f"    {{ {_c(m.title)}, {KINDS[m.kind]} }},   // {m.id}" for m in mixers]
     lines.append("};")
-    lines.append("// each line: its text, the Who's ages [low, high) in age units (-1: none), its filters, its flags")
+    lines.append("// each line: its text, the Who's ages [low, high) in age units (-1: none), its filters, its flags,")
+    lines.append("// its tags")
     lines += _mx_pool("gMxTripTitles", TRIP_TITLES) + _mx_pool("gMxTripOpenings", TRIP_OPENINGS)
     for i, p in enumerate(TRIP_PLACES):
         lines += _mx_pool(f"gMxTripActs{i}", p.activities)
     lines.append("// the place, its price in dollars, its own filters, its activities, its funny line (with its Who's ages),")
-    lines.append("// its souvenir")
+    lines.append("// its souvenir, its tags")
     lines.append("static const MxPlace gMxTripPlaces[MX_TRIP_PLACES] = {")
     lines += [f"    {{ {_c(p.name)}, {p.cost}, 0x{ce.filters_mask(set(p.content)):08X}u, {len(p.activities)}, "
-              f"gMxTripActs{i},\n      {_mx_line(p.funny)},\n      {_c(with_placeholders(p.souvenir))} }},"
+              f"gMxTripActs{i},\n      {_mx_line(p.funny)},\n      {_c(with_placeholders(p.souvenir))}, "
+              f"0x{tag_mask(p.tags):X}u }},"
               for i, p in enumerate(TRIP_PLACES)]
     lines.append("};")
     lines += _mx_pool("gMxTripNice", TRIP_CLOSINGS_NICE) + _mx_pool("gMxTripBitter", TRIP_CLOSINGS_BITTERSWEET)

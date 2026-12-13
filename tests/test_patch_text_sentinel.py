@@ -47,7 +47,8 @@ PAGES = ["UpgradesTemplate", "CheatsTemplate", "VillagerCheatsTemplate", "FleaMa
          "StoreCheatsTemplate", "HouseTemplate", "PurchasesTemplate", "TimeTemplate", "FamilyTemplate",
          "AppearanceTemplate", "ServicesTemplate", "AchievementsTemplate", "ReviveTemplate", "PickEventTemplate", "StoryTemplate",
          "OwnedUpgradesTemplate",
-         "CustomEventsTemplate", "CeWriterTemplate", "CeAnswerTemplate", "CeOutcomeTemplate", "DuTemplate",
+         "CustomEventsTemplate", "CeWriterTemplate", "CeAnswerTemplate", "CeOutcomeTemplate", "CeNotHereTemplate",
+         "DuTemplate",
          "DuPickTemplate", "TimeSkipTemplate"]
 
 
@@ -170,7 +171,7 @@ extern "C" __declspec(dllexport) unsigned __cdecl T_MixFits(int pool, int person
     const MxLine *lines = pool ? gMxNewsLines : gMxMsLines;
     int n = pool ? MX_LEN(gMxNewsLines) : MX_LEN(gMxMsLines);
     unsigned fit = 0;
-    for (int i = 0; i < 400; ++i) { int k = MxPick(lines, n, person); if (k >= 0) fit |= 1u << k; }
+    for (int i = 0; i < 400; ++i) { int k = MxPick(lines, n, person, MX_ANY); if (k >= 0) fit |= 1u << k; }
     gEveryEventOn = false;
     return fit;
 }
