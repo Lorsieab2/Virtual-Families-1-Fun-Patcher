@@ -2611,7 +2611,20 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _print_any_text() -> None:
+    """stdout and stderr show a character they cannot hold as "?" instead of raising. Piped or redirected, Python
+    writes them in the Windows code page (Windows-1252), which lacks most letters a folder's name may hold."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _print_any_text()
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))

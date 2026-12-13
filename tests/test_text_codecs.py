@@ -17,7 +17,11 @@ patcher/, so the scan never sees it; FOREIGN skips it if a copy is ever put besi
 from __future__ import annotations
 
 import ast
+import locale
+import os
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -273,6 +277,37 @@ def test_a_picture_in_a_unicode_folder_is_embedded(tmp_path):
     picture.write_bytes(b"\x89PNG\r\n\x1a\n")
     assert ft._href(picture) == "data:image/png;base64,iVBORw0KGgo="
 
+
+def run_cli(*args: str) -> subprocess.CompletedProcess:
+    """The patcher's command line with its output piped, as a script or another program runs it: no PYTHONIOENCODING,
+    so Python writes in the Windows code page."""
+    env = {k: v for k, v in os.environ.items() if k not in ("PYTHONIOENCODING", "PYTHONUTF8")}
+    return subprocess.run([sys.executable, str(PATCHER / "vf1_patcher.py"), *args], capture_output=True, env=env,
+                          timeout=300)
+
+
+def piped(text: str) -> bytes:
+    """``text`` as the piped child writes it: its code page, a character the code page lacks as "?"."""
+    return text.encode("utf-8" if sys.flags.utf8_mode else locale.getencoding(), "replace")
+
+
+def test_the_command_line_prints_a_unicode_path_when_piped(tmp_path):
+    folder = tmp_path / UNICODE_NAME
+    folder.mkdir()
+    target = folder / "settings.json"
+    done = run_cli("settings", "--json", str(target))
+    assert done.returncode == 0, done.stderr.decode("utf-8", "replace")
+    assert target.is_file()
+    assert piped(f"Settings JSON written: {target.resolve()}") in done.stdout
+    assert b"Traceback" not in done.stderr
+
+
+def test_the_command_line_reports_an_error_with_a_unicode_path_when_piped(tmp_path):
+    missing = tmp_path / UNICODE_NAME / "Backup"
+    done = run_cli("restore", "--backup-dir", str(missing))
+    assert done.returncode == 2
+    assert done.stderr.startswith(b"ERROR: ") and piped(str(missing)) in done.stderr
+    assert b"Traceback" not in done.stderr
 
 def test_stub_json_is_read_as_utf_8():
     assert vp.STUB.read_bytes().isascii()             # read the same in any codec; named so it never depends on one
