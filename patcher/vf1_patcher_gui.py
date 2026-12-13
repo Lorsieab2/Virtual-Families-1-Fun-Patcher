@@ -158,6 +158,24 @@ SETTINGS_IMPORTANT_ENDINGS = {
 }
 
 
+# The red warning on the rows that make an event happen when the player says so (the Virtual Villagers Fun Patcher's
+# ISLAND_EVENT_ADVISORY_PICK, shown once Pick an Event had its Override; adapted: Virtual Families has no island-event
+# safeguards, so it says what the Override and Custom Events skip). Drawn bold and red at the end of the row's
+# description, as a bold part starting with "Warning:".
+SETTINGS_WARNING_PREFIX = "Warning:"
+EVENT_PICK_WARNING = W(
+    "gui.event_pick_warning",
+    "Warning: Pick an Event's Override and Custom Events skip the game's own rules for when an event can happen. A "
+    "picked or custom event can happen when the game would not run it: it may not make story sense, and its effects "
+    "happen as the event says.")
+EVENT_PICK_WARNING_ROWS = ("PickAnEvent", "CustomEvents")
+
+
+def settings_warning_line(setting_id: str) -> str:
+    """The bold red warning at the end of a row's description ("" for any other row)."""
+    return f"**{T(EVENT_PICK_WARNING)}**" if setting_id in EVENT_PICK_WARNING_ROWS else ""
+
+
 def settings_important_line(setting_id: str) -> str:
     """The bold IMPORTANT line at the start of a Settings... row's description ("" for any other row)."""
     ending = SETTINGS_IMPORTANT_ENDINGS.get(setting_id)
@@ -391,8 +409,9 @@ def setting_description_text(setting: patcher.PatchSetting, settings: dict[str, 
     details = (f"{setting.id} - {state} - {setting_description(setting)}" if setting.description
                else f"{setting.id} - {state}")
     important = settings_important_line(setting.id)
+    warning = settings_warning_line(setting.id)
     return (important + " " if important else "") + details + patcher.requires_note(prerequisites, settings) + \
-        patcher.excludes_note(setting, settings)
+        patcher.excludes_note(setting, settings) + (" " + warning if warning else "")
 
 
 def estimate_wrapped_lines(text: str, pixel_width: int, measure_text: object) -> int:
@@ -1879,8 +1898,10 @@ class VF1PatcherGUI:
                             button.configure(style=PATCH_ROW_BUTTON_STYLE)
                     details = setting_description_text(
                         setting, settings, self.setting_prerequisites.get(setting.id, frozenset()))
-                    # the IMPORTANT line, when the row has one, is the description's first bold part: drawn in red
-                    self._markup_label(item, details, important=bool(settings_important_line(setting.id))).grid(
+                    # the IMPORTANT line, when the row has one, is the description's first bold part and the
+                    # warning, when it has one, its last: both drawn in red
+                    self._markup_label(item, details, important=bool(settings_important_line(setting.id)),
+                                       warning=bool(settings_warning_line(setting.id))).grid(
                         row=1, column=0, sticky="ew", padx=(22, 0))
                     self._add_settings_row(item, kind="setting", setting_id=setting.id, category=_key)
                     row += 1
@@ -2104,9 +2125,10 @@ class VF1PatcherGUI:
         self.settings_rows.set_width(event.width)
         self.root.after_idle(self._resize_all_markup_labels)
 
-    def _markup_label(self, parent: tk.Widget, text: str, important: bool = False) -> tk.Text:
+    def _markup_label(self, parent: tk.Widget, text: str, important: bool = False, warning: bool = False) -> tk.Text:
         """``text`` with its **bold** parts; with ``important``, its first bold part (a Settings... row's IMPORTANT
-        line, settings_important_line) is drawn in red."""
+        line, settings_important_line) is drawn in red; with ``warning``, its last bold part (the row's warning,
+        settings_warning_line) too. Marked by place, not by their English words, so a translation is red as well."""
         widget = tk.Text(parent, height=1, wrap="word", borderwidth=0, highlightthickness=0, padx=0, pady=0,
                          background=self.root.cget("background"), foreground="#555555")
         normal_font = tkfont.nametofont("TkDefaultFont").copy()
@@ -2116,8 +2138,11 @@ class VF1PatcherGUI:
         widget.tag_configure("bold", font=bold_font, foreground="#555555")
         widget.tag_configure("important", font=bold_font, foreground=SETTINGS_IMPORTANT_COLOR)
         first_bold = True
-        for segment, bold in markup_segments(text):
-            tag = ("important" if important and first_bold else "bold") if bold else "normal"
+        segments = markup_segments(text)
+        last_bold = max((i for i, (_segment, bold) in enumerate(segments) if bold), default=-1)
+        for index, (segment, bold) in enumerate(segments):
+            red = (important and bold and first_bold) or (warning and bold and index == last_bold)
+            tag = ("important" if red else "bold") if bold else "normal"
             first_bold = first_bold and not bold
             widget.insert("end", segment, tag)
         widget._vf1_description_text = text  # type: ignore[attr-defined]
