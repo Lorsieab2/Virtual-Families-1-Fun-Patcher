@@ -233,6 +233,10 @@ static LRESULT CALLBACK CanvasProc(HWND wnd, UINT msg, WPARAM wp, LPARAM lp) {
         SendMessageW(GetParent(wnd), WM_APP, (WPARAM)(short)LOWORD(lp), (LPARAM)(short)HIWORD(lp));
         return 0;
     }
+    if (msg == WM_MOUSEWHEEL) {   // the wheel over the pictures scrolls them, not the window's own bars
+        SendMessageW(GetParent(wnd), WM_APP + 1, wp, lp);
+        return 0;
+    }
     return CallWindowProcW(gCanvasProc, wnd, msg, wp, lp);
 }
 static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
@@ -247,6 +251,7 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         FollowGender(dlg);
         CheckRadioButton(dlg, ID_AP_HAIR, ID_AP_OUTFIT, ID_AP_HAIR);
         UpdateScroll(dlg);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     case WM_DRAWITEM:
         if (wp == ID_AP_CANVAS) { Draw((DRAWITEMSTRUCT *)lp, PickedVillager(dlg)); return TRUE; }
@@ -274,6 +279,7 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         if (px >= 0 && py >= 0 && px / Pitch() < cols && n >= 0 && n < 50) Apply(dlg, n);
         return TRUE;
     }
+    case WM_APP + 1:              // the wheel over the canvas (CanvasProc)
     case WM_MOUSEWHEEL:
         gScroll -= (short)HIWORD(wp) / 120 * 48;
         UpdateScroll(dlg);

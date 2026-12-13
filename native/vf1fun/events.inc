@@ -557,6 +557,7 @@ static INT_PTR CALLBACK PickEventProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         CheckDlgButton(dlg, ID_PE_OVERRIDE, BST_UNCHECKED);
         PickFillList(dlg);
         PickEventDescribe(dlg);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     }
     case WM_COMMAND:
