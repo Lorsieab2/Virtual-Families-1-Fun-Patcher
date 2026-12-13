@@ -63,6 +63,12 @@ DLL_NAME = "vf1fun.dll"
 SETTINGS_INI = "settings.ini"
 SETTINGS_SECTION = "Patches"
 DLL_REL = f"{PATCHER_FOLDER}/{DLL_NAME}"
+# Custom Save Folder (vf1_save_folder): the Virtual Villagers patcher's companion, shipped with every patch; vf1fun.dll
+# starts it first, only when the player picked a folder for this copy (its choice file beside it). The choice is the
+# player's: a rebuild keeps it.
+SAVE_FOLDER_DLL = "VF1 Save Folder.dll"
+SAVE_FOLDER_DLL_REL = f"{PATCHER_FOLDER}/{SAVE_FOLDER_DLL}"
+SAVE_FOLDER_CHOICE_REL = f"{PATCHER_FOLDER}/VF1 Save Folder.txt"
 REPLACEABLE_FOLDERS = ("Images",)  # game folders whose files a setting may replace
 ORIGINALS_FOLDER = f"{PATCHER_FOLDER}/Original Files"  # the replaced game files' originals, while their setting is on
 
@@ -94,6 +100,12 @@ INVALID_INSTALL_MESSAGE = (
 HOOK_SITE = 0x4497E6
 HOOK_ORIGINAL_TARGET = 0x448BE0
 HOOK_EXPECTED = bytes.fromhex("e8 f5 f3 ff ff")
+# The C runtime's call to WinMain in __tmainCRTStartup (`push 0x400000; call 0x425240`): the stub's winmain_entry
+# runs first, as the Virtual Villagers patcher's startup stub does (Custom Save Folder: its companion must be in place
+# before the game asks for Documents the first time), then enters WinMain.
+WINMAIN_SITE = 0x49BC64
+WINMAIN = 0x425240
+WINMAIN_EXPECTED = bytes.fromhex("e8 d7 95 f8 ff")
 # KERNEL32 imports already present in the vanilla import table.
 IAT_GET_MODULE_HANDLE_A = 0x4B21D4
 IAT_GET_PROC_ADDRESS = 0x4B21D8
@@ -264,6 +276,9 @@ def patch_executable(vanilla: bytes) -> bytes:
     slot = pe.offset(INIT_SLOT)
     if struct.unpack_from("<I", pe.data, slot)[0] != INIT_SLOT_EXPECTED:
         raise PatchError("unexpected theGame::Init vtable slot")
+    winmain = pe.offset(WINMAIN_SITE)
+    if bytes(pe.data[winmain:winmain + 5]) != WINMAIN_EXPECTED:
+        raise PatchError("unexpected bytes at the call to WinMain")
     update = pe.offset(UPDATE_SLOT)
     if struct.unpack_from("<I", pe.data, update)[0] != UPDATE_SLOT_EXPECTED:
         raise PatchError("unexpected theGame::GameUpdate vtable slot")
@@ -276,6 +291,7 @@ def patch_executable(vanilla: bytes) -> bytes:
     pe.data[site:site + 5] = bytes([0xE8]) + struct.pack("<i", rel)
     struct.pack_into("<I", pe.data, slot, int(stub["init_entry"], 16))
     struct.pack_into("<I", pe.data, update, int(stub["tick_entry"], 16))
+    pe.data[winmain:winmain + 5] = bytes([0xE8]) + struct.pack("<i", int(stub["winmain_entry"], 16) - (WINMAIN_SITE + 5))
     pe.update_checksum()
     return bytes(pe.data)
 
@@ -305,6 +321,10 @@ def executable_patch_state(data: bytes) -> str:
         if pe.data[site] != 0xE8 or HOOK_SITE + 5 + rel != int(stub["store_entry"], 16):
             return "other_version"
         if struct.unpack_from("<I", pe.data, pe.offset(INIT_SLOT))[0] != int(stub["init_entry"], 16):
+            return "other_version"
+        winmain = pe.offset(WINMAIN_SITE)
+        rel = struct.unpack_from("<i", pe.data, winmain + 1)[0]
+        if pe.data[winmain] != 0xE8 or WINMAIN_SITE + 5 + rel != int(stub["winmain_entry"], 16):
             return "other_version"
     except (struct.error, PatchError, UnicodeDecodeError, IndexError, ValueError):
         return "unknown"
@@ -483,9 +503,15 @@ def documents_dir() -> Path:
     return Path.home() / "Documents"
 
 
-def save_dir_for_exe(exe_name: str) -> Path:
-    """LDW games keep their saves in Documents\\LDW\\<executable name>."""
-    return documents_dir() / "LDW" / Path(exe_name).stem
+def save_dir_for_exe(exe_name: str, output_dir: Path | None = None) -> Path:
+    """LDW games keep their saves in <Documents>\\LDW\\<executable name up to its first dot>; with a save folder picked
+    for the copy in `output_dir` (vf1_save_folder), in <that folder>\\LDW\\<the same name>."""
+    import vf1_save_folder
+    if output_dir is not None:
+        folder = vf1_save_folder.save_folder_for(Path(output_dir) / exe_name, documents_dir())
+        if folder is not None:
+            return folder
+    return documents_dir() / "LDW" / vf1_save_folder.exe_stem(exe_name)
 
 
 # -------------------------------------------------------------------- manifest
@@ -545,7 +571,7 @@ def manifest_settings(manifest: dict[str, Any]) -> dict[str, PatchSetting]:
     settings: dict[str, PatchSetting] = {}
     seen_keys: set[str] = set()
     seen_targets: dict[str, str] = {}
-    reserved = {path_key(DLL_REL), path_key(SETTINGS_REL)}
+    reserved = {path_key(DLL_REL), path_key(SETTINGS_REL), path_key(SAVE_FOLDER_DLL_REL), path_key(SAVE_FOLDER_CHOICE_REL)}
     for index, raw in enumerate(raw_settings):
         if not isinstance(raw, dict):
             raise PatchError(f"Setting #{index} must be an object.")
@@ -1476,6 +1502,14 @@ def _planned_writes(settings: dict[str, PatchSetting], effective: set[str], mani
     """({target: bytes} for the DLL and every active setting's files, [targets of inactive settings' files])."""
     dll_path, dll_pinned = dll
     writes = {DLL_REL: read_payload(dll_path, DLL_NAME, pins, dll_pinned)}
+    # The save folder companion ships with every patch (it is started only when a folder is picked).
+    source, pinned = payload_dir(manifest_path) / SAVE_FOLDER_DLL, True
+    if not source.is_file():
+        # Running from a source checkout: native\\build_save_folder.bat writes build\\VF1 Save Folder.dll.
+        checkout = manifest_path.parent.parent / "build" / SAVE_FOLDER_DLL
+        if checkout.is_file():
+            source, pinned = checkout, False
+    writes[SAVE_FOLDER_DLL_REL] = read_payload(source, SAVE_FOLDER_DLL, pins, pinned)
     removes = []
     for setting in settings.values():
         for f in setting.files:
@@ -1641,6 +1675,10 @@ def apply_manifest(args: argparse.Namespace) -> int:
             held_pictures = _hold_my_pictures(args, output_dir, dry_run, process_log)
             old_ini_path = output_dir / SETTINGS_REL
             old_ini = old_ini_path.read_bytes() if old_ini_path.is_file() else None
+            # The player's save folder choice is theirs: a rebuild writes it back as it was (with none, there is none).
+            old_choice_path = output_dir / SAVE_FOLDER_CHOICE_REL
+            if old_choice_path.is_file():
+                writes[SAVE_FOLDER_CHOICE_REL] = old_choice_path.read_bytes()
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
@@ -1721,7 +1759,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
         ]
         unchanged_files = sorted((rel for rel, action in actions.items() if action == "up_to_date"), key=path_key)
         removed_files = sorted(removes, key=path_key)
-        save_dir = save_dir_for_exe(exe_name)
+        save_dir = save_dir_for_exe(exe_name, output_dir)
         mode = "existing_modded_output" if reconfigure_output else "vanilla_to_modded_output"
         settings_section = settings_log(settings, selected, report)
         summary = {
@@ -2018,9 +2056,10 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         f"- The modded executable is the vanilla {VANILLA_EXE} plus two new sections:",
         "  .vf1fun (read + execute), a small loader, and .vf1fud (read + write), its state.",
         "  No page is both writable and executable.",
-        f"- Two existing values change so the game enters the loader: the call at {HOOK_SITE:#x} (end of the",
-        f"  store screen's constructor) and theGame's Init vtable slot at {INIT_SLOT:#x}. The PE checksum is",
-        "  updated. Nothing else in the original image changes.",
+        f"- Four existing values change so the game enters the loader: the C runtime's call to WinMain at",
+        f"  {WINMAIN_SITE:#x} (before the game starts: Custom Save Folder), the call at {HOOK_SITE:#x} (end of the",
+        f"  store screen's constructor), and theGame's Init and GameUpdate vtable slots at {INIT_SLOT:#x} and",
+        f"  {UPDATE_SLOT:#x}. The PE checksum is updated. Nothing else in the original image changes.",
         f"- The loader loads \"{PATCHER_FOLDER}\\{DLL_NAME}\" by full path. If it is missing, the game runs",
         "  exactly as normal.",
         f"- The modded executable is named \"{exe}\". Its name never contains \"patch\": Windows treats",
@@ -2032,6 +2071,9 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         f"- Every file of the vanilla folder except {VANILLA_EXE}, copied unchanged.",
         f"- {exe}: the patched executable.",
         f"- {PATCHER_FOLDER}\\{DLL_NAME}: the patcher's DLL, copied from payload\\{DLL_NAME}.",
+        f"- {PATCHER_FOLDER}\\{SAVE_FOLDER_DLL}: Custom Save Folder, copied from payload\\{SAVE_FOLDER_DLL}. Started",
+        f"  only when {SAVE_FOLDER_CHOICE_REL.split('/')[-1]} is beside it (a folder picked in the patcher's Save Folder",
+        "  window); then that folder stands in for Documents, and the saves are in <folder>\\LDW\\<game name>.",
         f"- {PATCHER_FOLDER}\\{SETTINGS_INI}: section [{SETTINGS_SECTION}], one Key=1/0 line per setting below.",
         "  Other sections (written by the DLL, e.g. [Cheats] InterestRate) are kept as they were.",
         f"  Section [{vf1_sliders.SECTION}]: the Difficulty Sliders' numbers, one line per slider ("
