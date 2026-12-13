@@ -843,14 +843,14 @@
       "section": "Tools",
       "title": "Repair Saves & Logs",
       "guide": [
-        "Quit the game first, then pick the save folder and the family; the logs are checked.",
+        "Quit the game first, then pick the save folder and the family; the logs are checked. Only what can be put right safely is offered; Check Saves & Logs lists everything else.",
         "Tick what to do, then Repair. Your saves are backed up first, as \"Backup <date> (before repair)\", so it can be undone with Restore Saves.",
         "Repairs: end cut-off records, set damaged data files aside (never deleted), restore long names the logs prove, and put values the game cannot hold back in its range.",
+        "Restore names the original Details screen cut short, and number duplicate names (Soda I, Soda II...): ticked when found, in the save and every log.",
         "Give last names to everyone in the family tree (off until ticked): anyone with no last name, alive or dead, gets one by the Last Names rules, everywhere.",
         "Add renamed records: someone a backup or an older copy of the save proves was renamed (same looks, voice and parents; nobody else it could be) gets a record, marked as recorded afterwards.",
         "Add death and revive records: someone the Family Tree shows dead with no Death record gets one, marked as recorded afterwards; those who died with no Revive record get one (this family only).",
-        "Every kind is listed; one with nothing to do is grayed out. A long list shows 8 lines; Show the list... shows it all. Backups... and Game speed... open those windows.",
-        "Only what can be put right safely is offered; Check Saves & Logs lists everything else."
+        "Every kind is listed; one with nothing to do is grayed out. A long list shows 8 lines; Show the list... shows it all. Backups... and Game speed... open those windows."
       ]
     },
     "check_logs_automatically": {
@@ -901,7 +901,7 @@
         "Family Member Info's Relationships list shows every relative of one kind (cousins, in-laws...), the dead marked; click a name to select them.",
         "Labels under each portrait (each can be unticked): Husband 1 or Wife 2, Remarried, Divorced, Deceased, Adopted, the Random Event, the career.",
         "With the Family History Log patch on, the tree shows what the save forgets: lost spouses, twins, causes of death. Without it, it says what is not known.",
-        "Your saves and the log are only read, never changed."
+        "Your saves and the log are only read, unless Number duplicate names asks and you click OK: then they are numbered in the save and logs too, backed up first."
       ]
     },
     "picture_maker": {

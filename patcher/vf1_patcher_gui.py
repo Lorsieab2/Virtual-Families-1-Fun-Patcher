@@ -4461,6 +4461,9 @@ class VF1PatcherGUI:
                 messagebox.showerror("Repair Saves & Logs", str(exc), parent=window)
                 return
             self.status_var.set(f"Repair Saves & Logs: {_who(info)}: {len(done.done)} repair(s) done.")
+            # Every change in the Run Log too (the Family History log has its "Repaired" record): each repair and
+            # what it changed, and the backup made first.
+            self._append_log(f"Repair Saves & Logs: {log_tools.describe(done)}\n")
             close()
             messagebox.showinfo("Repair Saves & Logs", log_tools.describe(done), parent=parent)
 

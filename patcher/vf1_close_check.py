@@ -98,9 +98,10 @@ def family_label(result: log_tools.CheckResult) -> str:
 
 def fixes(result: log_tools.CheckResult) -> list:
     """What the close-time check asks about: the repairs of something wrong. The additions of what older records lack
-    (Give last names to everyone in the family tree) are never asked about here: they are offered only in Repair Saves
-    & Logs, where the player ticks them."""
-    return [fix for fix in result.repairs if not fix.addition]
+    (Give last names to everyone in the family tree) and the renames (Restore names the Details screen cut short, Number
+    duplicate names) are never asked about here: they are offered only in Repair Saves & Logs, where the player sees
+    the list and ticks them."""
+    return [fix for fix in result.repairs if not fix.addition and not fix.renames]
 
 
 def prompt_text(result: log_tools.CheckResult) -> str:
