@@ -220,6 +220,7 @@ static INT_PTR CALLBACK ServicesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         }
         SendMessageW(who, LB_SETCURSEL, 0, 0);
         FillServices(dlg);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     }
     case WM_COMMAND: {

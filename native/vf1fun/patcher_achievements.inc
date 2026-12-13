@@ -113,6 +113,7 @@ static INT_PTR CALLBACK AchievementsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
         wchar_t s[64];
         swprintf(s, 64, TR(L"%d of %d unlocked"), AchievementsUnlocked(), (int)ACH_COUNT);
         SetDlgItemTextW(dlg, ID_PA_LIST + 1, s);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     }
     case WM_COMMAND:
