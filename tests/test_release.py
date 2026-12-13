@@ -19,6 +19,7 @@ TOP = f"Virtual-Families-1-Fun-Patcher-{VERSION}"
 def bundle(tmp_path):
     dll = tmp_path / "vf1fun.dll"
     dll.write_bytes(b"MZ stand-in vf1fun.dll for the bundle test")
+    (tmp_path / vp.SAVE_FOLDER_DLL).write_bytes(b"MZ stand-in save folder DLL for the bundle test")
     payload = tmp_path / "payload"
     for setting in package_release.load_manifest()["settings"]:
         for row in setting.get("files", []):
@@ -100,7 +101,7 @@ def test_bundle_layout_matches_the_vf2_release(bundle):
         "manifest.json", "how_to_use.json", "stub.json", *modules, "patcher_icon.ico", "patcher_icon.png",
         "vf1_translation_limits.json", "vf1_patch_strings.json",
         *(f"picture_kit/{p.name}" for p in (ROOT / "src" / "picture_kit").iterdir() if p.is_file()),
-        "payload/vf1fun.dll", "payload/SkinMasks/masks.json"] + [f"payload/UnicodeText/{p.name}" for p in (ROOT / "patcher" / "payload" / "UnicodeText").glob("*.txt")
+        "payload/vf1fun.dll", f"payload/{vp.SAVE_FOLDER_DLL}", "payload/SkinMasks/masks.json"] + [f"payload/UnicodeText/{p.name}" for p in (ROOT / "patcher" / "payload" / "UnicodeText").glob("*.txt")
                                  if p.stem not in ("SegoeUiBold18", "SegoeUiBold17", "SegoeUiBold24", "SegoeUi33")] + [f"tree_pictures/{p.name}" for p in (ROOT / "patcher" / "tree_pictures").glob("*.png")] + [f"payload/{row['source']}" for setting in json.loads(
             (folder / "manifest.json").read_text(encoding="utf-8"))["settings"] for row in setting.get("files", [])]]))
     manifest = json.loads((folder / "manifest.json").read_text(encoding="utf-8"))
@@ -242,6 +243,7 @@ def test_test_translations_never_ship(bundle, tmp_path):
                                                                                   "de.tsv"]
     dll = tmp_path / "vf1fun.dll"
     dll.write_bytes(b"MZ stand-in")
+    (tmp_path / vp.SAVE_FOLDER_DLL).write_bytes(b"MZ stand-in")
     payload = tmp_path / "payload2"
     for setting in package_release.load_manifest()["settings"]:
         for row in setting.get("files", []):
@@ -276,6 +278,7 @@ def test_the_pets_dll_ships_in_the_payload(bundle):
 def test_the_build_stops_when_the_pets_dll_is_missing(tmp_path, monkeypatch):
     dll = tmp_path / "vf1fun.dll"
     dll.write_bytes(b"MZ stand-in")
+    (tmp_path / vp.SAVE_FOLDER_DLL).write_bytes(b"MZ stand-in")
     payload = tmp_path / "payload"
     for setting in package_release.load_manifest()["settings"]:
         for row in setting.get("files", []):
