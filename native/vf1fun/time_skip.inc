@@ -506,6 +506,7 @@ static INT_PTR CALLBACK TimeSkipYearsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM)
         SetDlgItemTextW(dlg, ID_TS_NOTE, s);
         SetFocus(GetDlgItem(dlg, ID_TS_YEARS));
         SendDlgItemMessageW(dlg, ID_TS_YEARS, EM_SETSEL, 0, -1);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return FALSE;
     }
     case WM_COMMAND:
