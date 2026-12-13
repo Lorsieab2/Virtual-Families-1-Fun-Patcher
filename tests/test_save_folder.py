@@ -123,8 +123,8 @@ def test_a_switch_copies_everything_and_verifies_and_leaves_the_originals(tmp_pa
     assert plan.clashes == [] and len(plan.files) == 3
     result = sf.apply_switch(plan, log=lines.extend)
     assert sorted(map(str, result.copied)) == sorted(map(str, plan.files)) and result.backup is None
-    for rel in plan.files:
-        assert (new / rel).read_bytes() == (old / rel).read_bytes()
+    for rel in plan.files:       # relative to LDW, in the same layout (the inventory)
+        assert (new.parent / rel).read_bytes() == (old.parent / rel).read_bytes()
     assert (old / "Virtual Families1.ldw").read_bytes() == b"one"
     assert lines and "3 file(s)" in lines[0]
 
@@ -135,15 +135,15 @@ def test_a_clash_is_backed_up_first_then_replaced_or_kept(tmp_path):
         root = tmp_path / keep
         new = _folder(root / "LDW" / "G", {"s1.ldw": b"there"})
         plan = sf.plan_switch(old, new)
-        assert plan.clashes == [Path("s1.ldw")]
+        assert plan.clashes == [Path("G/s1.ldw")]
         assert plan.backup.parent == root / "LDW" / sf.BACKUPS and plan.backup.name.startswith("G ")
         assert sf.clash_lines(plan)[0].startswith("s1.ldw: being copied ")
         result = sf.apply_switch(plan, keep)
         assert (new / "s1.ldw").read_bytes() == expected
         assert (new / "s2.ldw").read_bytes() == b"only here"
-        assert (plan.backup / "s1.ldw").read_bytes() == b"there"
+        assert (plan.backup / "G" / "s1.ldw").read_bytes() == b"there"
         assert result.backup == plan.backup
-        assert result.kept == ([Path("s1.ldw")] if keep == sf.KEEP_EXISTING else [])
+        assert result.kept == ([Path("G/s1.ldw")] if keep == sf.KEEP_EXISTING else [])
 
 
 def test_a_failed_copy_raises_and_names_the_folder_still_in_use(tmp_path, monkeypatch):

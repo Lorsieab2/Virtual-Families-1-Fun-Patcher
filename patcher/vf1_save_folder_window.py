@@ -13,6 +13,11 @@ one and checks every file (size and SHA-256) before the choice file is written (
 the same name already in the new folder: ONE question per switch ("Ask each time"); either way they are first backed
 up to <new root>\\LDW\\Save Folder Backups\\<game> <date time>.  Nothing is ever moved or deleted: the folder in use
 stays as it was, as a backup.
+
+"Everything" is every file the game and the patcher keep for the copy under the save root's LDW folder (the owner,
+2026-12-12: "how about existing files and backups and everythng? i want that too!"; vf1_save_folder.inventory):
+files already there and identical are left as they are, and the choice file records the root used before
+(previous=).  Copy Everything Here Now runs the same copy from that root to the one in use, without switching.
 """
 from __future__ import annotations
 
@@ -27,6 +32,14 @@ import vf1_save_backup
 import vf1_save_folder as sf
 
 TITLE = "Save Folder"
+# The button that copies everything from the copy's earlier save root again, without switching (the owner,
+# 2026-12-12).
+COPY_NOW = "Copy Everything Here Now"
+
+
+def known_roots(documents: Path | None) -> list[Path]:
+    """Documents and every save root the player picked: where earlier Save Folder Backups of a copy may be."""
+    return ([documents] if documents is not None else []) + sf.remembered_roots()
 
 
 def describe(exe: Path, documents: Path | None) -> str:
@@ -50,9 +63,9 @@ def game_running(exe: Path) -> bool:
         return False
 
 
-def ask_about_clashes(app, plan: sf.SwitchPlan) -> str | None:
-    """The one question of a switch whose target already holds files of the same name (the owner's "Ask each
-    time"): KEEP_COPIED, KEEP_EXISTING, or None to switch nothing."""
+def ask_about_clashes(app, plan: sf.SwitchPlan, cancel: str = "Cancel: switch nothing.") -> str | None:
+    """The one question of a switch (or of Copy Everything Here Now) whose target already holds different files of
+    the same name (the owner's "Ask each time"): KEEP_COPIED, KEEP_EXISTING, or None to do nothing."""
     answer = messagebox.askyesnocancel(
         TITLE,
         f"The new folder already holds {len(plan.clashes)} file(s) with the same names as this copy's files:\n\n"
@@ -60,7 +73,7 @@ def ask_about_clashes(app, plan: sf.SwitchPlan) -> str | None:
         f"Either way, the files already there are first backed up to:\n{plan.backup}\n\n"
         "Yes: use the saves being copied from the folder in use (they replace those files).\n"
         "No: keep the ones already in the new folder (the game will use those).\n"
-        "Cancel: switch nothing.",
+        + cancel,
         icon="warning", default="cancel", parent=app)
     if answer is None:
         return None
@@ -72,6 +85,7 @@ def change(app, exe: Path, root: str | None, remember: Callable[[Path], None]) -
     and verified first (the owner, 2026-12-11); only then is the choice file written.  True when it was."""
     documents = sf.documents_folder()
     old_folder = sf.save_folder_for(exe, documents)
+    old_choice = sf.read_choice(exe)
     files = sf.patcher_files_folder(exe)
     if not sf.ships_companion(exe):
         messagebox.showerror(TITLE, "This copy was patched by an older patcher. Patch it again with this "
@@ -96,12 +110,12 @@ def change(app, exe: Path, root: str | None, remember: Callable[[Path], None]) -
         return False
     new_folder = new_base / sf.LDW / sf.exe_stem(exe)
     if old_folder is None or os.path.normcase(str(new_folder)) == os.path.normcase(str(old_folder)):
-        sf.write_choice(files, new_root)
+        sf.write_choice(files, new_root, old_choice.previous)
         sf.switch_log(exe, [f"Save root set to {new_root or 'Documents'} (nothing to copy)."])
         if new_root is not None:
             remember(new_root)
         return True
-    plan = sf.plan_switch(old_folder, new_folder)
+    plan = sf.plan_switch(old_folder, new_folder, exe=exe, other_roots=known_roots(documents))
     keep = sf.KEEP_COPIED
     if plan.clashes:
         keep = ask_about_clashes(app, plan)
@@ -113,7 +127,9 @@ def change(app, exe: Path, root: str | None, remember: Callable[[Path], None]) -
     except (sf.SwitchError, OSError) as exc:
         messagebox.showerror(TITLE, str(exc), parent=app)
         return False
-    sf.write_choice(files, new_root)
+    # Written last, only after every copy verified, with the root used before (for Copy Everything Here Now).
+    previous = str(old_choice.root) if old_choice.usable and old_choice.root is not None else ""
+    sf.write_choice(files, new_root, previous)
     sf.switch_log(exe, [f"Save root set to {new_root or 'Documents'}; the game now saves in {new_folder}."])
     if new_root is not None:
         remember(new_root)
@@ -124,14 +140,77 @@ def change(app, exe: Path, root: str | None, remember: Callable[[Path], None]) -
 def result_lines(result: sf.SwitchResult, old_folder: Path, new_folder: Path) -> list[str]:
     """What the player is told after a switch, in plain words."""
     lines = [f"The game now saves in {new_folder}.",
-             f"Copied and checked {len(result.copied)} file(s) from {old_folder}; the originals are still there, "
-             "untouched."]
+             f"Copied and checked {len(result.copied)} file(s) from {old_folder.parent}: the saves and their "
+             "backups, the patcher's files for this copy, and the earlier Save Folder Backups. The originals are "
+             "still there, untouched."]
+    if result.same:
+        lines.append(f"{len(result.same)} file(s) were already there, identical.")
     if result.kept:
         lines.append(f"Kept {len(result.kept)} file(s) that were already in the new folder: the game will use "
                      "those, not the ones from the folder it used before.")
     if result.backup is not None:
         lines.append(f"The older copies of the files that were already there are in {result.backup}.")
     return lines
+
+
+def copy_now(app, exe: Path) -> bool:
+    """Copy Everything Here Now: the same copy as a switch, from the copy's earlier save root to the one in use,
+    without switching (for files made in the old folder later).  The same rules: the game closed, ONE question for
+    files already here that differ, those backed up first, every copy verified, nothing moved or deleted, all
+    logged.  The choice file is not touched.  True when something was copied."""
+    documents = sf.documents_folder()
+    choice = sf.read_choice(exe)
+    if not choice.usable:
+        messagebox.showerror(TITLE, "This copy's save folder setting cannot be read. Choose its folder again "
+                                    "first.", parent=app)
+        return False
+    previous = choice.previous
+    if previous is None and choice.root is not None:
+        previous = ""                       # chosen before the patcher recorded it: the copy used Documents
+    current_base = choice.root if choice.root is not None else documents
+    previous_base = (Path(previous) if previous else documents) if previous is not None else None
+    if current_base is None or previous_base is None or \
+            os.path.normcase(str(previous_base)) == os.path.normcase(str(current_base)):
+        messagebox.showinfo(TITLE, "No earlier save folder is known for this copy, so there is nothing to copy "
+                                   "here.", parent=app)
+        return False
+    source = previous_base / sf.LDW / sf.exe_stem(exe)
+    destination = current_base / sf.LDW / sf.exe_stem(exe)
+    if game_running(exe) or vf1_save_backup.running_game_count(destination) > 0:
+        messagebox.showerror(TITLE, "Close the game first: files can only be copied while it is closed.",
+                             parent=app)
+        return False
+    plan = sf.plan_switch(source, destination, exe=exe, other_roots=known_roots(documents))
+    if not plan.files:
+        sf.switch_log(exe, [f"Copy Everything Here Now from {previous_base}: nothing new "
+                            f"({len(plan.same)} file(s) already here, identical)."])
+        messagebox.showinfo(TITLE, f"Everything from {source.parent} is already here.", parent=app)
+        return False
+    keep = sf.KEEP_COPIED
+    if plan.clashes:
+        keep = ask_about_clashes(app, plan, "Cancel: copy nothing.")
+        if keep is None:
+            sf.switch_log(exe, [f"Copy Everything Here Now from {previous_base} cancelled: "
+                                f"{len(plan.clashes)} file(s) already here."])
+            return False
+    try:
+        result = sf.apply_switch(plan, keep, log=lambda lines: sf.switch_log(
+            exe, [f"Copy Everything Here Now: {line}" for line in lines]))
+    except (sf.SwitchError, OSError) as exc:
+        messagebox.showerror(TITLE, str(exc).replace("The switch stopped", "The copy stopped").replace(
+            "so the save folder was NOT changed: the game keeps using", "so it is not complete; the game still uses"),
+            parent=app)
+        return False
+    lines = [f"Copied and checked {len(result.copied)} file(s) from {source.parent} into {destination.parent}. "
+             "The originals are still there, untouched."]
+    if result.same:
+        lines.append(f"{len(result.same)} file(s) were already here, identical.")
+    if result.kept:
+        lines.append(f"Kept {len(result.kept)} file(s) that were already here.")
+    if result.backup is not None:
+        lines.append(f"The older copies of the files that were already here are in {result.backup}.")
+    messagebox.showinfo(TITLE, "\n\n".join(lines), parent=app)
+    return True
 
 
 def open_save_folder(app, exe: Path | None = None, remember: Callable[[Path], None] | None = None) -> tk.Toplevel:
@@ -146,8 +225,10 @@ def open_save_folder(app, exe: Path | None = None, remember: Callable[[Path], No
         frame,
         text=("Where this patched copy of the game saves. The folder you choose stands in for Documents: the game "
               "makes LDW\\<game name> inside it, as it does in Documents. Each patched copy has its own choice; "
-              "nothing chosen means Documents, as the unpatched game. Switching copies everything in the folder "
-              "in use to the new one, checking every file; the originals stay where they are. If the folder cannot "
+              "nothing chosen means Documents, as the unpatched game. Switching copies everything this copy "
+              "keeps -- its saves and their backups, the patcher's files for it, earlier Save Folder Backups -- "
+              "to the new folder, checking every file; the originals stay where they are. Copy Everything Here "
+              "Now copies again from the earlier folder, for files made there since. If the folder cannot "
               "be used when the game starts (a drive that is not plugged in), the game saves in Documents for that "
               "session and says so once.\n\n"
               "A OneDrive folder works too, but cloud syncing can lock a save file for a moment while it uploads."),
@@ -190,6 +271,11 @@ def open_save_folder(app, exe: Path | None = None, remember: Callable[[Path], No
         if path is not None and change(dialog, path, None, remember):
             refresh()
 
+    def copy_here() -> None:
+        path = current()
+        if path is not None and copy_now(dialog, path):
+            refresh()
+
     def open_folder() -> None:
         path = current()
         folder = sf.save_folder_for(path) if path else None
@@ -207,6 +293,7 @@ def open_save_folder(app, exe: Path | None = None, remember: Callable[[Path], No
     buttons.pack(anchor="w", pady=(12, 0))
     ttk.Button(buttons, text="Change...", command=pick).pack(side="left")
     ttk.Button(buttons, text="Use Default (Documents)", command=default).pack(side="left", padx=(8, 0))
+    ttk.Button(buttons, text=COPY_NOW, command=copy_here).pack(side="left", padx=(8, 0))
     ttk.Button(buttons, text="Open Save Folder", command=open_folder).pack(side="left", padx=(8, 0))
     ttk.Button(buttons, text="Close", command=dialog.destroy).pack(side="left", padx=(8, 0))
     exe_var.trace_add("write", refresh)
