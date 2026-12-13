@@ -7613,6 +7613,30 @@
    ]
   },
   {
+   "name": "gui.difficulty_preset_change",
+   "english": "{name} to {number} (was {was})",
+   "room": 90,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_preset_log",
+   "english": "Difficulty Sliders: the {preset} level set {changes}.",
+   "room": 159,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_preset_unchanged_log",
+   "english": "Difficulty Sliders: the {preset} level left every slider as it was.",
+   "room": 201,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.difficulty_slider_log",
    "english": "Difficulty Sliders: {name} set to {number} (was {was}).",
    "room": 165,

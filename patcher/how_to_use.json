@@ -674,9 +674,9 @@
       "title": "Difficulty Sliders",
       "guide": [
         "Opens the page with every slider: the eleven Difficulty Sliders, 0.1-10x Prices to 0.1-10x Collectible Frequency, with the Easy, Normal and Hard buttons above them.",
-        "Each patch's name is beside its slider. A slider is used only while its patch is ticked on the Patches tab; an unticked one is grayed out, with a note.",
+        "Each patch's name is beside its slider. A slider is used only while its patch is ticked on the Patches tab; an unticked one is grayed out with a note, here and in the row's Settings... window.",
         "Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. The bank's rate is 1% to 11%; 10% is the normal game.",
-        "It is the same number as in the row's Settings... window, saved at once, and each change is written to the Run Log.",
+        "It is the same number as in the row's Settings... window, saved at once. Every slider change, from here, a row's window or Easy, Normal and Hard, is written to the Run Log.",
         "Click Enable/Disable Patches again after changing a slider."
       ]
     },
