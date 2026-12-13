@@ -92,7 +92,9 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
     manifest = load_manifest()
     vf1_patcher.manifest_settings(manifest)  # refuse an inconsistent manifest
     vf1_patcher.manifest_output_exe_name(manifest)  # and a forbidden exe name
-    payload = {vf1_patcher.DLL_NAME: dll}
+    payload = {vf1_patcher.DLL_NAME: dll,
+               # Custom Save Folder: native\\build_save_folder.bat builds it beside vf1fun.dll
+               vf1_patcher.SAVE_FOLDER_DLL: dll.parent / vf1_patcher.SAVE_FOLDER_DLL}
     for setting in vf1_patcher.manifest_settings(manifest).values():
         for f in setting.files:
             path = (payload_root or ROOT / "patcher" / "payload") / f.source
