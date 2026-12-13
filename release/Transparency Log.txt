@@ -35,9 +35,10 @@ The executable patch
 - The modded executable is the vanilla Virtual Families.exe plus two new sections:
   .vf1fun (read + execute), a small loader, and .vf1fud (read + write), its state.
   No page is both writable and executable.
-- Two existing values change so the game enters the loader: the call at 0x4497e6 (end of the
-  store screen's constructor) and theGame's Init vtable slot at 0x4b5e14. The PE checksum is
-  updated. Nothing else in the original image changes.
+- Four existing values change so the game enters the loader: the C runtime's call to WinMain at
+  0x49bc64 (before the game starts: Custom Save Folder), the call at 0x4497e6 (end of the
+  store screen's constructor), and theGame's Init and GameUpdate vtable slots at 0x4b5e14 and
+  0x4b5e20. The PE checksum is updated. Nothing else in the original image changes.
 - The loader loads "Virtual Families 1 Patcher Files\vf1fun.dll" by full path. If it is missing, the game runs
   exactly as normal.
 - The modded executable is named "Virtual Families - Modded.exe". Its name never contains "patch": Windows treats
@@ -49,6 +50,9 @@ In the modded game folder (default "Virtual Families - Modded"):
 - Every file of the vanilla folder except Virtual Families.exe, copied unchanged.
 - Virtual Families - Modded.exe: the patched executable.
 - Virtual Families 1 Patcher Files\vf1fun.dll: the patcher's DLL, copied from payload\vf1fun.dll.
+- Virtual Families 1 Patcher Files\VF1 Save Folder.dll: Custom Save Folder, copied from payload\VF1 Save Folder.dll. Started
+  only when VF1 Save Folder.txt is beside it (a folder picked in the patcher's Save Folder
+  window); then that folder stands in for Documents, and the saves are in <folder>\LDW\<game name>.
 - Virtual Families 1 Patcher Files\settings.ini: section [Patches], one Key=1/0 line per setting below.
   Other sections (written by the DLL, e.g. [Cheats] InterestRate) are kept as they were.
   Section [Sliders]: the Difficulty Sliders' numbers, one line per slider (Prices=, Sickness=, FoodEaten=, CareerProgress=, Salary=, BankInterestRate=, FoodGain=, AgeSpeed=, PracticeSuccess=, EventFrequency=, CollectibleFrequency=),

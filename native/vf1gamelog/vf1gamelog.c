@@ -41,6 +41,8 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "../common/save_folder.h"
+
 #define ROLL_BYTES (4u * 1024u * 1024u)
 #define REPEAT_SECONDS 60
 #define RATE_SECONDS 60
@@ -59,7 +61,7 @@ static const unsigned char WRITER_STOCK[STOCK_LENGTH] = {
 
 static CRITICAL_SECTION lock;
 static int lock_ready;
-static wchar_t folder[MAX_PATH];             /* Documents\LDW\<exe name> */
+static wchar_t folder[MAX_PATH];             /* the save folder: Documents\LDW\<exe name>, or the picked one */
 static int folder_state;                     /* 0 unknown, 1 known, -1 none */
 static HANDLE file = INVALID_HANDLE_VALUE;
 static unsigned int file_size;
@@ -151,46 +153,17 @@ static unsigned int stamp_text(char *out) {
 
 /* ---- The file ------------------------------------------------------------ */
 
-/* Documents\LDW\<exe name, cut at its first dot> -- the game's own folder for ldwLog.txt (MakePath 0x402FC0),
-   created as the game creates it. */
+/* The game's own folder for ldwLog.txt, the folder its saves are in (MakePath 0x402FC0): Documents\LDW\<exe name
+   cut at its first dot>, or the player's picked folder's LDW\<name> (Custom Save Folder), as
+   native/common/save_folder.h gives it to every companion. Created as the game creates it. */
 static int resolve_folder(void) {
-    wchar_t docs[MAX_PATH], exe[MAX_PATH];
-    wchar_t *base;
-    DWORD n;
-    int i;
     if (folder_state != 0) {
         return folder_state == 1;
     }
     folder_state = -1;
-    if (!SHGetSpecialFolderPathW(NULL, docs, CSIDL_PERSONAL, TRUE)) {
+    if (!vf_save_folder_w(folder, MAX_PATH - 40, 1)) {
         return 0;
     }
-    n = GetModuleFileNameW(NULL, exe, MAX_PATH);
-    if (n == 0 || n >= MAX_PATH) {
-        return 0;
-    }
-    base = exe;
-    for (i = 0; exe[i] != 0; ++i) {
-        if (exe[i] == L'\\') {
-            base = exe + i + 1;
-        }
-    }
-    for (i = 0; base[i] != 0; ++i) {
-        if (base[i] == L'.') {
-            base[i] = 0;
-            break;
-        }
-    }
-    if (base[0] == 0 || wlen(docs) + wlen(base) + 40 >= MAX_PATH) {
-        return 0;
-    }
-    folder[0] = 0;
-    wappend(folder, docs);
-    wappend(folder, L"\\LDW");
-    CreateDirectoryW(folder, NULL);
-    wappend(folder, L"\\");
-    wappend(folder, base);
-    CreateDirectoryW(folder, NULL);
     folder_state = 1;
     return 1;
 }
