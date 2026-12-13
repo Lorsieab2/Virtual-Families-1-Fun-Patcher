@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import vf1_genealogy as gen
+import vf1_long_paths as lp
 import vf1_sex_changes as sexes
 import vf1_text
 
@@ -116,7 +117,7 @@ class History:
 def files(folder: Path, slot: int) -> list[Path]:
     base = gen.slot_root(folder, slot) / "Logs" / "Family History"
     out, k = [], 1
-    while (base / f"Family History {k}.txt").is_file():
+    while lp.long_path(base / f"Family History {k}.txt").is_file():
         out.append(base / f"Family History {k}.txt")
         k += 1
     return out
@@ -243,7 +244,7 @@ def read(folder: Path, slot: int) -> History | None:
     whole = _whole_names(folder, slot)
     for path in paths:
         try:
-            parse(whole(vf1_text.decode_lines(path.read_bytes())), h)
+            parse(whole(vf1_text.decode_lines(lp.long_path(path).read_bytes())), h)
         except OSError:
             continue
         h.files.append(path)

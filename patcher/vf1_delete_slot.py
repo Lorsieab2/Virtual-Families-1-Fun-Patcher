@@ -35,6 +35,11 @@ Order and safety
       gone -- with only the slot's in-use flag cleared, exactly what the game's own Delete Family does
       (docs/vf1-save-format.md 1.2), so the slot is never listed with no save behind it.
     * The slot's folders left empty are removed (empty folders only).
+    * A file whose path is 260 characters or more (a deep save folder or backup) cannot go to the Recycle Bin:
+      Windows' shell takes no longer path. It is never sent (vf1_translations.recycle also refuses one before
+      anything is touched) and never holds back the rest: the other files go as usual, and it stays where it is,
+      listed -- in the message (the first 25, then "...and N more", as the Virtual Villagers patcher's
+      vv_copy_slot_window does) and in the Run Log (every one, by its full path). It is never deleted for good.
 """
 from __future__ import annotations
 
@@ -46,6 +51,7 @@ from datetime import datetime
 from pathlib import Path
 
 import vf1_copy_slot as cs
+import vf1_long_paths as lp
 import vf1_move_slot as ms
 import vf1_rename_family as rename
 import vf1_save_backup as save_backup
@@ -54,6 +60,7 @@ from vf1_window_text import T, W
 TITLE = W("delete_slot.title", "Delete Player Slot")
 PICTURES = (".png", ".jpg", ".jpeg", ".bmp", ".gif")
 BATCH = 1000                     # files or whole folders per Recycle Bin call
+LEFT_SHOWN = 25                  # the files still there that the message names (the Virtual Villagers patcher's)
 # A folder costs Windows about as much to recycle as 30 loose files (the Virtual Villagers patcher's PR #876,
 # measured 2026-11-25: ~0.2 s a folder whatever it holds, ~5 ms a file), so only a folder of at least that many of
 # the slot's files goes whole (the owner approved one Recycle Bin entry per such folder).
@@ -140,11 +147,11 @@ def _set_aside_groups(folder: Path, slot: int) -> list[Group]:
     """The slot's own "Replaced by copy/move <date> - Save <S> - ..." folders in Backups."""
     backups = folder / save_backup.BACKUPS_FOLDER
     out: list[Group] = []
-    if not backups.is_dir():
+    if not lp.long_path(backups).is_dir():
         return out
-    for entry in sorted(backups.iterdir(), key=lambda p: p.name.casefold()):
+    for entry in sorted(lp.iterdir(backups), key=lambda p: p.name.casefold()):
         match = _ASIDE.match(entry.name)
-        if not match or int(match.group(1)) != slot or not entry.is_dir() or save_backup._is_link(entry):
+        if not match or int(match.group(1)) != slot or not lp.long_path(entry).is_dir() or save_backup._is_link(entry):
             continue
         group = Group(f"{save_backup.BACKUPS_FOLDER}\\{entry.name}", backups, aside=entry)
         for path in ms.walk(entry):
@@ -156,10 +163,10 @@ def _set_aside_groups(folder: Path, slot: int) -> list[Group]:
 def _snapshots(folder: Path) -> list[Path]:
     """Every whole-folder copy in Backups (a backup, or a copy that stopped part-way): never a set-aside folder."""
     backups = folder / save_backup.BACKUPS_FOLDER
-    if not backups.is_dir():
+    if not lp.long_path(backups).is_dir():
         return []
-    return [entry for entry in sorted(backups.iterdir(), key=lambda p: p.name.casefold())
-            if entry.is_dir() and not save_backup._is_link(entry)
+    return [entry for entry in sorted(lp.iterdir(backups), key=lambda p: p.name.casefold())
+            if lp.long_path(entry).is_dir() and not save_backup._is_link(entry)
             and not entry.name.casefold().startswith("replaced by ")]
 
 
@@ -179,7 +186,7 @@ def deletable_slots(folder: Path) -> list[tuple[int, str]]:
             continue
         if plan.name is not None:
             what = plan.name or T("delete_slot.no_name", "(no name)")
-        elif rename.save_path(Path(folder), slot).is_file():
+        elif lp.long_path(rename.save_path(Path(folder), slot)).is_file():
             what = T(UNREADABLE)
         else:
             what = T(NO_SAVE)
@@ -193,9 +200,9 @@ def plan_delete(folder: Path, slot: int) -> Plan:
         raise DeleteError(T("delete_slot.only_slots", "There are only save slots 1 to 5."))
     save = rename.save_path(folder, slot)
     name = None
-    if save.is_file():
+    if lp.long_path(save).is_file():
         try:
-            stored = rename.save_name(save.read_bytes())
+            stored = rename.save_name(lp.long_path(save).read_bytes())
         except OSError as exc:
             raise DeleteError(T("delete_slot.could_not_read", "Could not read {file}: {error}", file=save.name,
                                 error=exc)) from exc
@@ -204,8 +211,8 @@ def plan_delete(folder: Path, slot: int) -> Plan:
             name = vf1_names.Book(folder).full(slot, stored)
     options_file = rename.options_path(folder)
     before = after = None
-    if options_file.is_file():
-        before = options_file.read_bytes()
+    if lp.long_path(options_file).is_file():
+        before = lp.long_path(options_file).read_bytes()
         used = cs._used_offset(before, slot)
         if used is None:
             raise DeleteError(T("delete_slot.menu_not_readable", "The slot menu file {file} is not one this tool can "
@@ -229,7 +236,7 @@ def plan_delete(folder: Path, slot: int) -> Plan:
     prints = []
     for path in plan.files + plan.pictures:
         try:
-            info = path.stat()
+            info = lp.long_path(path).stat()
             prints.append((str(path).casefold(), info.st_size, info.st_mtime_ns))
         except OSError:
             prints.append((str(path).casefold(), None))
@@ -257,6 +264,29 @@ class DeleteResult:
     notes: list[str] = field(default_factory=list)
 
 
+
+def too_long_for_the_recycle_bin(path: Path) -> bool:
+    """Windows' shell takes no path of 260 characters or more (no \\\\?\\ form), so such a file is left where it
+    is: never sent, and never deleted for good."""
+    return lp.too_long(path)
+
+def left_text(result: DeleteResult) -> str:
+    """The files still in place, by their place in the save folder, one to a line: the first LEFT_SHOWN, then
+    "...and N more" (the Virtual Villagers patcher's src/vv_copy_slot_window.py, its partly-deleted message)."""
+    lines = [f"  {p.relative_to(result.folder)}" for p in result.not_recycled[:LEFT_SHOWN]]
+    if len(result.not_recycled) > LEFT_SHOWN:
+        lines.append(T("gui.and_more_indented", "  ...and {count} more", count=len(result.not_recycled) - LEFT_SHOWN))
+    return "\n".join(lines)
+
+
+def run_log_text(result: DeleteResult) -> str:
+    """The Run Log's lines for a delete that stopped: why, and every file still in place by its full path."""
+    head = T("delete_slot.run_log_partly", "Delete Player Slot: Save {slot} was only partly deleted. {problem} "
+             "{recycled} file(s) are in the Recycle Bin; {left} are still here:", slot=result.slot,
+             problem=result.problem, recycled=len(result.recycled), left=len(result.not_recycled))
+    return "\n".join([head] + [f"  {lp.shown_path(p)}" for p in result.not_recycled]) + "\n"
+
+
 def _refuse_if_running(folder: Path, processes) -> None:
     try:
         exe, running = cs.running_exe(folder, processes)
@@ -272,11 +302,11 @@ def _refuse_if_running(folder: Path, processes) -> None:
 
 def _remove_empty(folders: list[Path]) -> None:
     for root in folders:
-        if not root.is_dir() or save_backup._is_link(root):
+        if not lp.long_path(root).is_dir() or save_backup._is_link(root):
             continue
-        for dirpath, _dirs, _files in sorted(os.walk(root), key=lambda w: -len(w[0])):
+        for dirpath, _dirs, _files in sorted(os.walk(lp.long_path(root)), key=lambda w: -len(w[0])):
             try:
-                os.rmdir(dirpath)                        # only an empty folder: anything left in it stays
+                os.rmdir(lp.long_path(dirpath))                        # only an empty folder: anything left in it stays
             except OSError:
                 pass
 
@@ -299,7 +329,7 @@ def _linked(entry: os.DirEntry) -> bool:
 
 def _holds_no_file(folder: Path) -> bool:
     """An empty folder (or only empty folders in it), no link anywhere."""
-    with os.scandir(folder) as scan:
+    with os.scandir(lp.long_path(folder)) as scan:
         for entry in scan:
             if _linked(entry) or not entry.is_dir(follow_symlinks=False) or not _holds_no_file(folder / entry.name):
                 return False
@@ -337,7 +367,7 @@ def _recycle_items(root: Path | None, files: list[Path]) -> list[tuple[Path, lis
             return whole[key]
         ok = True
         try:
-            with os.scandir(folder) as scan:
+            with os.scandir(lp.long_path(folder)) as scan:
                 entries = list(scan)
         except OSError:
             entries, ok = [], False
@@ -383,14 +413,19 @@ def delete_slot(folder: Path, slot: int, processes=None, now: datetime | None = 
         raise DeleteError(T("delete_slot.changed_after_confirm", "The files of Save {slot} changed after you "
                             "confirmed, so nothing was deleted. Try again to see the list as it is now.", slot=slot))
     result = DeleteResult(folder, slot, plan.name, pictures=plan.pictures)
+    long_left: list[Path] = []
     for group in plan.groups:
         try:
-            items = _recycle_items(group.root, group.files)          # one call per part, whole folders
+            # A file the Recycle Bin cannot take (a path of 260 characters or more) is left where it is; it never
+            # stops its neighbors from going (the main PC, on C8).
+            long_left += [p for p in group.files if too_long_for_the_recycle_bin(p)]
+            # One call per part, whole folders.
+            items = _recycle_items(group.root, [p for p in group.files if not too_long_for_the_recycle_bin(p)])
             for start in range(0, len(items), BATCH):
                 batch = items[start:start + BATCH]
                 send([place for place, _held in batch])
                 held = [p for _place, files in batch for p in files]
-                left = [p for p in held if os.path.lexists(p)]           # every file checked afterwards
+                left = [p for p in held if os.path.lexists(lp.long_path(p))]           # every file checked afterwards
                 if left:
                     raise OSError(T("delete_slot.still_there", "{count} file(s) were still there afterwards",
                                     count=len(left)))
@@ -402,17 +437,23 @@ def delete_slot(folder: Path, slot: int, processes=None, now: datetime | None = 
             if group.where and group.aside is None:
                 result.backups_touched += 1
         except (OSError, cs.CopyError) as exc:
-            result.recycled = [p for p in plan.files if not os.path.lexists(p)]
-            result.not_recycled = [p for p in plan.files if os.path.lexists(p)]
+            result.recycled = [p for p in plan.files if not os.path.lexists(lp.long_path(p))]
+            result.not_recycled = [p for p in plan.files if os.path.lexists(lp.long_path(p))]
             result.problem = T("delete_slot.stopped", "Windows could not send every file to the Recycle Bin ({error}), "
                                "so the delete stopped in {where}.", error=exc,
                                where=group.where or T("delete_slot.the_save_folder", "the save folder"))
             break
+    else:
+        if long_left:
+            result.not_recycled = [p for p in long_left if os.path.lexists(lp.long_path(p))]
+            result.problem = T("delete_slot.too_long_left", "{count} file(s) have a path of 260 characters or more, "
+                               "which the Recycle Bin cannot take, so they were left where they are.",
+                               count=len(result.not_recycled))
     # The slot menu last -- and whenever the slot's save is gone, so it is never listed with no save.
     options_file = rename.options_path(folder)
-    if plan.options_after is not None and not os.path.lexists(rename.save_path(folder, slot)):
+    if plan.options_after is not None and not os.path.lexists(lp.long_path(rename.save_path(folder, slot))):
         try:
-            if options_file.read_bytes() == plan.options_before:
+            if lp.long_path(options_file).read_bytes() == plan.options_before:
                 cs._write_atomically(options_file, plan.options_after)
         except (OSError, cs.CopyError) as exc:
             result.notes.append(T("delete_slot.menu_not_updated", "The slot menu could not be updated ({error}); the "

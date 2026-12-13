@@ -10,6 +10,7 @@ from pathlib import Path
 
 import pytest
 
+import vf1_long_paths as lp
 import vf1_rename_family as rf
 import vf1_save as vs
 import vf1_save_backup as sb
@@ -323,7 +324,7 @@ def test_a_log_that_fails_after_the_saves_are_written_rolls_everything_back(save
     real_open = Path.open
 
     def open_fail(self, mode="r", *a, **k):
-        if self == path and "a" in mode:
+        if lp.plain_path(self) == path and "a" in mode:     # the tool opens it in its \\?\ form
             raise OSError("log is locked")
         return real_open(self, mode, *a, **k)
 

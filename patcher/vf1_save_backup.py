@@ -69,6 +69,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Iterator, Protocol
 
+import vf1_long_paths as lp
 from vf1_window_text import T
 
 # The folder the backups go into, inside each save folder.
@@ -176,12 +177,12 @@ def find_save_folders(documents: Path | None, extra_names: tuple[str, ...] = ())
     # Documents' LDW, then the LDW of every save root the player picked for a copy (Custom Save Folder): the same
     # scan in each; LDW\Save Folder Backups (the older copies a switch of folders kept) is never a save folder.
     for ldw in vf1_save_folder.ldw_folders(documents):
-        if not ldw.is_dir():
+        if not lp.long_path(ldw).is_dir():
             continue
         found.extend(
             entry
-            for entry in ldw.iterdir()
-            if entry.is_dir()
+            for entry in lp.iterdir(ldw)
+            if lp.long_path(entry).is_dir()
             and not vf1_save_folder.is_backup_folder(entry)
             and (entry.name.casefold().startswith(prefix) or entry.name.casefold() in wanted)
         )
@@ -208,10 +209,10 @@ _IO_REPARSE_TAG_MOUNT_POINT = 0xA0000003
 
 def _is_link(path: Path) -> bool:
     """A symbolic link or junction, which the copy never follows."""
-    if path.is_symlink():
+    if lp.long_path(path).is_symlink():
         return True
     try:
-        tag = getattr(path.lstat(), "st_reparse_tag", 0)
+        tag = getattr(lp.long_path(path).lstat(), "st_reparse_tag", 0)
     except OSError:
         return False
     return tag == _IO_REPARSE_TAG_MOUNT_POINT
@@ -228,13 +229,13 @@ def files_to_back_up(save_folder: Path) -> list[Path]:
     files: list[Path] = []
 
     def walk(folder: Path, relative: Path) -> None:
-        for entry in sorted(folder.iterdir(), key=lambda item: item.name.casefold()):
+        for entry in sorted(lp.iterdir(folder), key=lambda item: item.name.casefold()):
             if relative == Path() and entry.name.casefold() == BACKUPS_FOLDER.casefold():
                 continue
-            if entry.is_dir():
+            if lp.long_path(entry).is_dir():
                 if not _is_link(entry):
                     walk(entry, relative / entry.name)
-            elif entry.is_file() and not _is_link(entry):
+            elif lp.long_path(entry).is_file() and not _is_link(entry):
                 files.append(relative / entry.name)
 
     walk(save_folder, Path())
@@ -314,13 +315,13 @@ def _new_backup_folder(save_folder: Path, now: datetime, suffix: str = "") -> Pa
     exists is skipped, so an existing backup is never written into.
     """
     backups = save_folder / BACKUPS_FOLDER
-    backups.mkdir(exist_ok=True)
+    lp.long_path(backups).mkdir(exist_ok=True)
     for name in _backup_names(now, suffix):
-        if (backups / name).exists():
+        if lp.long_path(backups / name).exists():
             continue
         candidate = backups / (name + IN_PROGRESS)
         try:
-            candidate.mkdir()
+            lp.long_path(candidate).mkdir()
         except FileExistsError:
             continue
         return candidate
@@ -332,11 +333,11 @@ def _finish_backup(staging: Path, now: datetime, suffix: str) -> Path:
     """Give a verified backup its final name: the first one still free."""
     for name in _backup_names(now, suffix):
         final = staging.with_name(name)
-        if final.exists():
+        if lp.long_path(final).exists():
             continue
         for attempt in range(DELETE_ATTEMPTS):
             try:
-                staging.rename(final)
+                lp.long_path(staging).rename(lp.long_path(final))
                 return final
             except FileExistsError:
                 break
@@ -354,10 +355,10 @@ def _set_aside(staging: Path, label: str) -> Path:
     base = staging.name.removesuffix(IN_PROGRESS) + label
     for attempt in range(1, 100):
         target = staging.with_name(base if attempt == 1 else f"{base} ({attempt})")
-        if target.exists():
+        if lp.long_path(target).exists():
             continue
         try:
-            staging.rename(target)
+            lp.long_path(staging).rename(lp.long_path(target))
         except OSError:
             continue
         return target
@@ -367,7 +368,7 @@ def _set_aside(staging: Path, label: str) -> Path:
 def _hash_file(path: Path) -> tuple[int, str]:
     digest = hashlib.sha256()
     size = 0
-    with path.open("rb") as handle:
+    with lp.long_path(path).open("rb") as handle:
         while True:
             chunk = handle.read(HASH_CHUNK)
             if not chunk:
@@ -380,8 +381,8 @@ def _hash_file(path: Path) -> tuple[int, str]:
 def _keep_times(path: Path, times: tuple[int, int]) -> None:
     """Give `path` the access and modification time of the file it is a copy of."""
     try:
-        os.utime(path, ns=times)
-        kept = os.stat(path).st_mtime_ns
+        os.utime(lp.long_path(path), ns=times)
+        kept = os.stat(lp.long_path(path)).st_mtime_ns
     except OSError as exc:
         raise BackupError(T("save_backup.time_not_kept", "The time of {file} could not be kept ({error}).",
                             file=path.name, error=exc)) from exc
@@ -392,11 +393,11 @@ def _keep_times(path: Path, times: tuple[int, int]) -> None:
 
 def _copy_one(source: Path, destination: Path) -> CopiedFile:
     """Copy one file, never over an existing one, and verify it by size and hash."""
-    destination.parent.mkdir(parents=True, exist_ok=True)
+    lp.long_path(destination.parent).mkdir(parents=True, exist_ok=True)
     digest = hashlib.sha256()
     size = 0
-    original = source.stat()
-    with source.open("rb") as reader, destination.open("xb") as writer:
+    original = lp.long_path(source).stat()
+    with lp.long_path(source).open("rb") as reader, lp.long_path(destination).open("xb") as writer:
         while True:
             chunk = reader.read(HASH_CHUNK)
             if not chunk:
@@ -427,7 +428,7 @@ def copy_save_folder(save_folder: Path, now: datetime | None = None, suffix: str
     deleted, and never left looking like a good backup) and BackupError is
     raised.
     """
-    if not save_folder.is_dir():
+    if not lp.long_path(save_folder).is_dir():
         raise BackupError(T("save_backup.no_folder", "The save folder does not exist: {folder}", folder=save_folder))
     relatives = files_to_back_up(save_folder)
     if not relatives:
@@ -446,7 +447,7 @@ def copy_save_folder(save_folder: Path, now: datetime | None = None, suffix: str
         for copied in result.files:
             if not is_slot_save(copied.relative):
                 continue
-            original = (staging / copied.relative).read_bytes()
+            original = lp.long_path(staging / copied.relative).read_bytes()
             try:
                 paused = pause_save_bytes(original)
             except NotPaused as exc:
@@ -497,7 +498,7 @@ def _rematch_children(staging: Path, result: BackupResult, paused_saves: list[tu
         for path, old, new in gen.children_rekeys(staging, int(match.group(2)), [(original, paused)], match.group(1)):
             sidecar = path.relative_to(staging)
             _write_save(path, new, old)
-            if gen.sidecar_key(path.read_bytes()) != (gen.fnv1a64(paused), len(paused)):
+            if gen.sidecar_key(lp.long_path(path).read_bytes()) != (gen.fnv1a64(paused), len(paused)):
                 raise BackupError(T("save_backup.children_no_match", "The backup's {file} did not match the paused "
                                     "copy of {save}.", file=path.name, save=relative.name))
             result.unpaused_bytes[sidecar] = old
@@ -548,14 +549,14 @@ def _swap_in(path: Path, data: bytes) -> None:
     """``data`` swapped in through a temporary file of its own, a new name created exclusively."""
     temporary = path.with_name(f"{path.name}.{uuid.uuid4().hex}.vf1-pause-tmp")
     try:
-        with temporary.open("xb") as handle:
+        with lp.long_path(temporary).open("xb") as handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        os.replace(lp.long_path(temporary), lp.long_path(path))
     finally:
-        if temporary.exists():
-            temporary.unlink()
+        if lp.long_path(temporary).exists():
+            lp.long_path(temporary).unlink()
 
 
 def _write_save(path: Path, data: bytes, original: bytes) -> None:
@@ -563,14 +564,14 @@ def _write_save(path: Path, data: bytes, original: bytes) -> None:
     the same way before the error is raised: a save is never left changed and reported unchanged."""
     _swap_in(path, data)
     try:
-        ok = path.read_bytes() == data
+        ok = lp.long_path(path).read_bytes() == data
     except OSError:
         ok = False
     if ok:
         return
     try:
         _swap_in(path, original)
-        back = path.read_bytes() == original
+        back = lp.long_path(path).read_bytes() == original
     except OSError:
         back = False
     if not back:
@@ -891,9 +892,9 @@ def slots_in(folder: Path) -> list[int]:
     """The slots whose own "Virtual Families<N>.ldw" save is directly in ``folder``."""
     slots: set[int] = set()
     try:
-        for entry in folder.iterdir():
+        for entry in lp.iterdir(folder):
             match = re.fullmatch(r"(?:.*\D)?(\d+)\.ldw", entry.name, re.IGNORECASE)
-            if match and entry.is_file():
+            if match and lp.long_path(entry).is_file():
                 owner = file_slot(Path(entry.name))
                 if isinstance(owner, int):
                     slots.add(owner)
@@ -911,15 +912,15 @@ def list_backups(save_folder: Path) -> list[BackupInfo]:
     """
     backups = save_folder / BACKUPS_FOLDER
     found: list[tuple[datetime, int, BackupInfo]] = []
-    if not backups.is_dir():
+    if not lp.long_path(backups).is_dir():
         return []
-    for entry in backups.iterdir():
+    for entry in lp.iterdir(backups):
         parsed = _parse_backup_name(entry.name)
-        if parsed is None or not entry.is_dir() or _is_link(entry):
+        if parsed is None or not lp.long_path(entry).is_dir() or _is_link(entry):
             continue
         when, sequence, label = parsed
         files = files_to_back_up(entry)
-        size = sum((entry / relative).stat().st_size for relative in files)
+        size = sum(lp.long_path(entry / relative).stat().st_size for relative in files)
         found.append((when, sequence, BackupInfo(
             entry, when, label == BEFORE_RESTORE, len(files), size, slots_in(entry),
             label == BEFORE_RENAME, label == BEFORE_SPEED_CHANGE, label == BEFORE_COPY, label == BEFORE_MOVE,
@@ -957,11 +958,11 @@ def _same_file(a: Path, b: Path) -> bool:
 
 def _require_backup_of(save_folder: Path, backup: Path) -> None:
     """A backup must be a folder this tool made, directly inside Backups."""
-    backups = (save_folder / BACKUPS_FOLDER).resolve()
+    backups = lp.resolve(save_folder / BACKUPS_FOLDER)
     if (
-        backup.resolve().parent != backups
+        lp.resolve(backup).parent != backups
         or _parse_backup_name(backup.name) is None
-        or not backup.is_dir()
+        or not lp.long_path(backup).is_dir()
         or _is_link(backup)
     ):
         raise RestoreRefused(T("save_backup.not_a_backup", "{folder} is not one of this save folder's backups.",
@@ -1020,17 +1021,17 @@ def _place(source: Path, target: Path) -> None:
     and SHA-256, and only then moved over the target with os.replace, so the
     target is at every moment either its old file or the new one.
     """
-    target.parent.mkdir(parents=True, exist_ok=True)
+    lp.long_path(target.parent).mkdir(parents=True, exist_ok=True)
     expected = _hash_file(source)
     while True:
         temp = target.with_name(f"{target.name}.vf1-restore-{uuid.uuid4().hex[:12]}.tmp")
         try:
-            writer = temp.open("xb")     # a name nothing else holds
+            writer = lp.long_path(temp).open("xb")     # a name nothing else holds
         except FileExistsError:
             continue
         break
     try:
-        with source.open("rb") as reader, writer:
+        with lp.long_path(source).open("rb") as reader, writer:
             while True:
                 chunk = reader.read(HASH_CHUNK)
                 if not chunk:
@@ -1039,12 +1040,12 @@ def _place(source: Path, target: Path) -> None:
         if _hash_file(temp) != expected:
             raise BackupError(T("save_backup.restored_copy_no_match", "The restored copy of {file} did not match the "
                                 "backup.", file=target.name))
-        kept = source.stat()
+        kept = lp.long_path(source).stat()
         _keep_times(temp, (kept.st_atime_ns, kept.st_mtime_ns))
-        os.replace(temp, target)
+        os.replace(lp.long_path(temp), lp.long_path(target))
     finally:
-        if temp.exists():
-            temp.unlink()
+        if lp.long_path(temp).exists():
+            lp.long_path(temp).unlink()
     if _hash_file(target) != expected:
         raise BackupError(T("save_backup.restored_no_match", "{file} did not match the backup after it was restored.",
                             file=target.name))
@@ -1106,7 +1107,7 @@ def restore_backup(
             if _game_running(save_folder, controller):
                 raise BackupError(started)
             done.append(relative)
-            (save_folder / relative).unlink()
+            lp.long_path(save_folder / relative).unlink()
     except (OSError, BackupError) as exc:
         problems = _roll_back(save_folder, before, done)
         if problems:
@@ -1156,18 +1157,18 @@ def _roll_back(save_folder: Path, before: BackupResult | None, done: list[Path])
         target = save_folder / relative
         original = before.backup_folder / relative if before else None
         try:
-            if original is not None and original.is_file():
+            if original is not None and lp.long_path(original).is_file():
                 # The before-restore backup's family saves are Paused; such a save goes back byte for byte
                 # as it was, from the bytes kept when it was copied.
                 if relative in before.unpaused_bytes:
                     _write_save(target, before.unpaused_bytes[relative],
-                                target.read_bytes() if target.exists() else b"")
-                    kept = original.stat()
+                                lp.long_path(target).read_bytes() if lp.long_path(target).exists() else b"")
+                    kept = lp.long_path(original).stat()
                     _keep_times(target, (kept.st_atime_ns, kept.st_mtime_ns))
                 else:
                     _place(original, target)
-            elif target.exists():
-                target.unlink()
+            elif lp.long_path(target).exists():
+                lp.long_path(target).unlink()
         except (OSError, BackupError):
             problems.append(str(relative))
     return problems
@@ -1179,7 +1180,7 @@ DELETING = " (deleting)"
 def _clear_read_only(path: str) -> None:
     """Clear the read-only attribute, which OneDrive and Explorer set on folders."""
     try:
-        os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
+        os.chmod(lp.long_path(path), stat.S_IWRITE | stat.S_IREAD)
     except OSError:
         pass
 
@@ -1194,7 +1195,7 @@ def delete_backup(save_folder: Path, backup: Path) -> None:
     _require_backup_of(save_folder, backup)
     doomed = backup.with_name(backup.name + DELETING)
     try:
-        backup.rename(doomed)
+        lp.long_path(backup).rename(lp.long_path(doomed))
     except OSError as exc:
         raise BackupError(T("save_backup.not_deleted", "The backup could not be deleted ({error}); nothing was "
                             "deleted. If another program has it open, close that and try again.", error=exc)) from exc
@@ -1210,9 +1211,9 @@ def delete_backup(save_folder: Path, backup: Path) -> None:
     for _attempt in range(DELETE_ATTEMPTS):
         try:
             if sys.version_info >= (3, 12):
-                shutil.rmtree(doomed, onexc=retry_writable)
+                shutil.rmtree(lp.long_path(doomed), onexc=retry_writable)
             else:
-                shutil.rmtree(doomed, onerror=retry_writable)
+                shutil.rmtree(lp.long_path(doomed), onerror=retry_writable)
             return
         except FileNotFoundError:
             return

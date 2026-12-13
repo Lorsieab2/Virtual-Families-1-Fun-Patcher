@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 
+import vf1_long_paths as lp
 import vf1_text
 
 MAGIC = b"ldwg"
@@ -415,7 +416,7 @@ def read_save(path, whole_names: bool = True) -> VF1Save:
     """Parse a save file. The file is only read. A "Virtual Families<N>.ldw" (N = a slot, or its older copies N+20,
     N+40) gets its whole names from the slot's Names file (vf1_names), unless ``whole_names`` is False."""
     path = Path(path)
-    save = parse_save(path.read_bytes())
+    save = parse_save(lp.long_path(path).read_bytes())
     m = _LDW.match(path.name)
     owner = slot_of_save_number(int(m.group(1))) if m else None
     if whole_names and owner and owner[0] >= 1:

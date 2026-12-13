@@ -32,6 +32,7 @@ from datetime import datetime
 from pathlib import Path
 
 import vf1_genealogy as gen
+import vf1_long_paths as lp
 import vf1_save
 
 FORMAT = "Virtual Families 1 Patcher family tree"
@@ -46,7 +47,7 @@ def tree_file(folder: Path, slot: int) -> Path:
 def read_tree_file(path: Path) -> dict:
     """The tree file's contents ({} when there is none); ValueError when it is not a tree file."""
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        data = json.loads(lp.long_path(Path(path)).read_text(encoding="utf-8"))
     except FileNotFoundError:
         return {}
     except (OSError, json.JSONDecodeError) as exc:
@@ -58,10 +59,10 @@ def read_tree_file(path: Path) -> dict:
 
 def write_tree_file(path: Path, data: dict) -> None:
     path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    lp.long_path(path.parent).mkdir(parents=True, exist_ok=True)
     temp = path.with_name(path.name + ".tmp")
-    temp.write_text(json.dumps(data, indent=1), encoding="utf-8")
-    os.replace(temp, path)
+    lp.long_path(temp).write_text(json.dumps(data, indent=1), encoding="utf-8")
+    os.replace(lp.long_path(temp), lp.long_path(path))
 
 
 def clock(save: vf1_save.VF1Save) -> dict:
@@ -160,10 +161,10 @@ def remember(folder: Path, slot: int, save: vf1_save.VF1Save, village: gen.Villa
         # Another family in this slot (a new family, or Start Over): a fresh memory; the old file is kept.
         stamp = datetime.now().strftime("%Y-%m-%d %H-%M-%S")
         backup = path.with_name(f"{path.stem} (earlier family, kept {stamp}){path.suffix}")
-        path.replace(backup)
+        lp.long_path(path).replace(lp.long_path(backup))
         edits = path.parent / f"Virtual Families 1 Family Tree Edits - Save {slot}.json"
-        if edits.is_file():
-            edits.replace(edits.with_name(f"{edits.stem} (earlier family, kept {stamp}){edits.suffix}"))
+        if lp.long_path(edits).is_file():
+            lp.long_path(edits).replace(lp.long_path(edits.with_name(f"{edits.stem} (earlier family, kept {stamp}){edits.suffix}")))
         notes.append(f"This save holds a new family, so the tree starts afresh; the earlier family's tree file is "
                      f"kept as {backup.name}.")
         data, memory = {}, {}

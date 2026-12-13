@@ -2978,6 +2978,14 @@
    ]
   },
   {
+   "name": "delete_slot.run_log_partly",
+   "english": "Delete Player Slot: Save {slot} was only partly deleted. {problem} {recycled} file(s) are in the Recycle Bin; {left} are still here:",
+   "room": 396,
+   "where": [
+    "patcher/vf1_delete_slot.py"
+   ]
+  },
+  {
    "name": "delete_slot.running",
    "english": "{exe} is running. Close the game first (quit it normally from its menu): it saves by itself every 10 minutes and when it quits, which would write the slot's files again. Nothing was changed.",
    "room": 570,
@@ -3021,6 +3029,14 @@
    "name": "delete_slot.title",
    "english": "Delete Player Slot",
    "room": 80,
+   "where": [
+    "patcher/vf1_delete_slot.py"
+   ]
+  },
+  {
+   "name": "delete_slot.too_long_left",
+   "english": "{count} file(s) have a path of 260 characters or more, which the Recycle Bin cannot take, so they were left where they are.",
+   "room": 369,
    "where": [
     "patcher/vf1_delete_slot.py"
    ]
@@ -6601,7 +6617,7 @@
    "english": "  ...and {count} more",
    "room": 80,
    "where": [
-    "patcher/vf1_patcher_gui.py"
+    "patcher/vf1_delete_slot.py"
    ]
   },
   {
@@ -29696,6 +29712,14 @@
    "room": 93,
    "where": [
     "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
+   "name": "translations.recycle_too_long",
+   "english": "The Recycle Bin cannot take a path of 260 characters or more, so nothing was moved: {names}",
+   "room": 273,
+   "where": [
+    "patcher/vf1_translations.py"
    ]
   },
   {

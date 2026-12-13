@@ -32,6 +32,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import vf1_long_paths as lp
 import vf1_save
 import vf1_sex_changes as sexes
 import vf1_text
@@ -358,7 +359,7 @@ def children_rekeys(folder: Path, slot: int, saves, prefix: str = vf1_save.SAVE_
         for number in (slot, slot + 20, slot + 40):
             path = Path(folder) / sub / f"{prefix}{number}.ldw.dat"
             try:
-                data = path.read_bytes()
+                data = lp.long_path(path).read_bytes()
             except OSError:
                 continue
             rekeyed = rekey_children_sidecar(data, saves)
@@ -479,7 +480,7 @@ def load_village(folder: Path, game: int = GAME, slot: int = 1, full_names: bool
     folder = Path(folder)
     path = Path(save_file) if save_file is not None else save_path(folder, slot)
     try:
-        data = path.read_bytes()
+        data = lp.long_path(path).read_bytes()
     except OSError as exc:
         raise GenealogyError(f"The save {path} could not be read: {exc}") from exc
     try:
@@ -549,7 +550,7 @@ def read_skin_tones(folder: Path, slot: int, data: bytes, save: vf1_save.VF1Save
 def _sidecar(folder: Path, slot: int, data: bytes) -> ChildrenSidecar | None:
     path = children_sidecar_path(folder, slot)
     try:
-        raw = path.read_bytes()
+        raw = lp.long_path(path).read_bytes()
     except OSError:
         return None
     return read_children_sidecar(raw)
