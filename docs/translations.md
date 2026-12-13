@@ -204,9 +204,12 @@ every line, the game's and the patches', for trying out.
   public API (only `api.github.com` and `raw.githubusercontent.com`, only this repository's `translations/`, no
   login, nothing about you sent): language, credit (shown in the name when a language has several files), the date
   it last changed, and **Update available** when your copy differs (GitHub's file SHA against your file's git blob
-  SHA). Select one or more and press **Download**: each is checked as data (at most 2 MB, the validator, no email
-  address) before it goes into `translations\vf1`. No network or GitHub's hourly limit is said plainly and changes
-  nothing.
+  SHA). Only files recorded as scanned clean in `translations/manifest.json` are listed (any other is left out, as
+  in the Virtual Villagers patcher, and the Run Log names it and why), and nothing at all without a readable
+  manifest. Select one or more and
+  press **Download**: each is checked as data (at most 2 MB, its SHA-256 the recorded clean one, the validator, no
+  email address) before it goes into `translations\vf1`. No network or GitHub's hourly limit is said plainly and
+  changes nothing.
 - **Uploading by hand:** the folder's README explains how to download a file, translate it, type a credit name, and
   upload it with GitHub's **Add file > Upload files** (a pull request is opened for you).
 - **Checks on every pull request** (`.github/workflows/translations-check.yml`, `pull_request_target`, never
@@ -216,8 +219,13 @@ every line, the game's and the patches', for trying out.
   branch's validator (`scripts/translation_pr_check.py`); the result is commented on the pull request. Any engine
   that calls a file malicious or suspicious refuses it, naming the engines; VirusTotal unreachable, too slow, or the
   `VT_API_KEY` secret missing refuses it as "not scanned": nothing passes by default. Files sent to VirusTotal can
-  be seen by VirusTotal's partners. Every push to main under `translations/` is scanned again
-  (`translations-rescan.yml`).
+  be seen by VirusTotal's partners.
+- **The record** (`translations-rescan.yml`, `scripts/translation_record.py`, the Virtual Villagers patcher's
+  `translation-record.yml`): every push to main under `translations/` (and a manual run) scans each file again
+  where its SHA-256 is not recorded clean, validates it, and rewrites `translations/manifest.json` with each clean,
+  valid file's `sha256`, `scanned` date, `verdict`, `engines`, `game`, `language`, `code`, `translator`, `test`
+  and `changed`; the bot commits it. A file left out (flagged, not scanned, refused) is named in the run's
+  summary and fails the run. Download from GitHub... trusts only this record.
 - **The key:** the owner adds a VirusTotal API key as the repository secret `VT_API_KEY` (Settings > Secrets and
   variables > Actions). It is only passed to the one step that scans, never printed; without it every check fails
   and says the key is missing.

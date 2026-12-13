@@ -76,8 +76,8 @@ ALLOWED = {
     ("vf1_translation_strings.py", "cp1252"): (1, "the game's own English lines in the executable (UnicodeDecodeError "
                                                   "caught)"),
     ("vf1_translations_github.py", "ascii"): (2, "a translator's name made into a file-name part (errors=\"ignore\")"),
-    ("vf1_unicode_font.py", "latin-1"): (4, "settings.ini without a BOM and the checks that a font's name fits it "
-                                            "(one that does not is refused or renamed)"),
+    ("vf1_unicode_font.py", "latin-1"): (1, "a new settings.ini starts as ANSI; encode_ini makes it Unicode once a "
+                                            "font's name is not ASCII"),
 }
 # Modules shared byte for byte with the owner's other patchers, never edited here: not scanned.
 FOREIGN = {"picture_kit": "shared picture kit, copied byte for byte"}
@@ -251,16 +251,15 @@ def test_a_unicode_ini_keeps_its_form():
     assert data.decode("utf-16") == "[Other]\r\nName=Ωλ花\r\n\r\n[Patches]\r\n; c\r\nA=1\r\n"
 
 
-def test_a_font_name_settings_ini_cannot_hold_is_refused_not_a_crash(tmp_path):
+def test_a_unicode_font_name_is_written_in_windows_unicode_form(tmp_path):
     import vf1_unicode_font as uf
     ini = uf.settings_path(tmp_path)
     ini.parent.mkdir(parents=True)
     ini.write_bytes(b"[Patches]\r\nUseUnicodeFont=1\r\n")
-    with pytest.raises(uf.FontChoiceError):
-        uf.write_choice(tmp_path, UNICODE_NAME)
-    with pytest.raises(uf.FontChoiceError):
-        uf.with_section(ini.read_bytes(), {"Face": UNICODE_NAME, "File": ""})
-    uf.write_choice(tmp_path, "Segoe UI")
+    uf.write_choice(tmp_path, UNICODE_NAME)
+    assert ini.read_bytes().startswith(b"\xff\xfe") and uf.read_choice(tmp_path) == (UNICODE_NAME, "")
+    ini.write_bytes(b"[Patches]\r\nUseUnicodeFont=1\r\n")
+    uf.write_choice(tmp_path, "Segoe UI")                                  # an ASCII name: the bytes as before
     assert ini.read_bytes() == (b"[Patches]\r\nUseUnicodeFont=1\r\n\r\n[UnicodeFont]\r\n; Written by the Virtual "
                                 b"Families 1 Fun Patcher's Unicode Font tool (Use Unicode Font).\r\nFace=Segoe UI\r\n"
                                 b"File=\r\n")
