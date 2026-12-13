@@ -1,0 +1,144 @@
+"""A worker thread never calls Tk. With no main loop to take a call from another thread, tkinter waits for one (a run
+that never ends, as the test run that hung for a minute and then aborted), and a window freed on a worker thread makes
+Tcl abort the whole patcher. The workers put what they have for the window in a queue or a box, and the window, on
+the main thread, looks there. Here every call into a Tk root's interpreter made off the main thread is noted, and
+there must be none."""
+
+from __future__ import annotations
+
+import sys
+import threading
+import time
+import tkinter as tk
+
+import pytest
+
+import test_no_overlapping_widgets as nov
+from test_no_overlapping_widgets import documents  # noqa: F401  (a fixture make_app needs)
+
+pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the patcher's windows are Windows windows")
+
+
+class WatchedTk:
+    """A Tk root's interpreter, wrapped: each call made from a thread other than the main one is noted in
+    `off_main`, then made as usual. Widgets made afterwards copy their master's interpreter, so they are watched too."""
+
+    def __init__(self, real) -> None:
+        self._real = real
+        self.off_main: list[tuple[str, str]] = []
+
+    def __getattr__(self, name):
+        value = getattr(self._real, name)
+        if not callable(value):
+            return value
+
+        def call(*args, **kwargs):
+            if threading.current_thread() is not threading.main_thread():
+                self.off_main.append((name, threading.current_thread().name))
+            return value(*args, **kwargs)
+        return call
+
+
+@pytest.fixture
+def watched():
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:
+        pytest.skip(f"no Tk display: {exc}")
+    root.withdraw()
+    root.tk = WatchedTk(root.tk)
+    yield root
+    root.destroy()
+
+
+def _wait(root, until, seconds: float = 20.0) -> None:
+    end = time.monotonic() + seconds
+    while not until() and time.monotonic() < end:
+        root.update()
+        time.sleep(0.01)
+    assert until(), "the window never got what the worker thread had for it"
+
+
+def test_the_check_notes_a_worker_that_calls_tk(watched):
+    def worker() -> None:
+        try:
+            watched.after(0, lambda: None)
+        except RuntimeError:
+            pass                                    # "main thread is not in main loop": tkinter gave up waiting
+    thread = threading.Thread(target=worker, name="a worker calling Tk", daemon=True)
+    thread.start()
+    thread.join(10)
+    assert any(who == "a worker calling Tk" for _name, who in watched.tk.off_main)
+
+
+def test_a_patching_run_hands_its_lines_and_its_end_to_the_main_thread(watched, tmp_path, documents,  # noqa: F811
+                                                                       monkeypatch):
+    app, top = nov.make_app(watched, tmp_path, documents, monkeypatch)
+    finished: list[tuple] = []
+    app._finish_worker = lambda *values: finished.append(values)
+    lines = []
+    app._append_log = lines.append
+    args = type("Args", (), {})()
+    inbox = app._worker_inbox()
+    args.progress_callback = lambda message: inbox.put(("log", message + "\n"))
+
+    def run() -> None:
+        for n in range(3):
+            args.progress_callback(f"step {n}")
+            time.sleep(0.05)
+        args.last_apply_summary = {"done": True}
+    app._run_worker("Dry run", run, args=args, dry_run=True)
+    _wait(watched, lambda: bool(finished))
+    label, success, message, _out, _err, summary, dry_run = finished[0]
+    assert (label, success, message, summary, dry_run) == ("Dry run", True, "", {"done": True}, True)
+    assert [line for line in lines if line.startswith("step")] == ["step 0\n", "step 1\n", "step 2\n"]
+    assert watched.tk.off_main == []
+    top.destroy()
+
+
+def test_a_failed_patching_run_still_ends_on_the_main_thread(watched, tmp_path, documents,  # noqa: F811
+                                                            monkeypatch):
+    app, top = nov.make_app(watched, tmp_path, documents, monkeypatch)
+    finished: list[tuple] = []
+    app._finish_worker = lambda *values: finished.append(values)
+
+    def run() -> None:
+        raise nov.gui.patcher.PatchError("the folder is not a Virtual Families folder")
+    app._run_worker("Enable/Disable patches", run)
+    _wait(watched, lambda: bool(finished))
+    assert finished[0][1] is False and "not a Virtual Families folder" in finished[0][2]
+    assert watched.tk.off_main == []
+    top.destroy()
+
+
+def test_the_download_list_is_read_off_the_main_thread_and_shown_on_it(watched, tmp_path, monkeypatch):
+    import vf1_translations_window as tw
+
+    def slow_read(folder, http):
+        time.sleep(0.2)
+        return [], ""
+    monkeypatch.setattr(tw, "_read", slow_read)
+    dialog = tw.DownloadDialog(watched, tmp_path, http=lambda *a, **k: None)
+    waiting = dialog.status.get()
+    _wait(watched, lambda: dialog.status.get() != waiting)
+    assert "no translations on GitHub" in dialog.status.get()
+    assert watched.tk.off_main == []
+    dialog.window.destroy()
+
+
+def test_a_download_dialog_closed_before_the_list_comes_is_left_alone(watched, tmp_path, monkeypatch):
+    import vf1_translations_window as tw
+    read = threading.Event()
+
+    def slow_read(folder, http):
+        read.wait(10)
+        return [], ""
+    monkeypatch.setattr(tw, "_read", slow_read)
+    dialog = tw.DownloadDialog(watched, tmp_path, http=lambda *a, **k: None)
+    dialog.window.destroy()
+    read.set()
+    end = time.monotonic() + 1
+    while time.monotonic() < end:
+        watched.update()
+        time.sleep(0.01)
+    assert watched.tk.off_main == []
