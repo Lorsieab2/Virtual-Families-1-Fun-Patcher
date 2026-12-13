@@ -65,6 +65,7 @@ class PatchExecutable(unittest.TestCase):
         allowed = set(range(self.pe.offset(vf1_patcher.HOOK_SITE), self.pe.offset(vf1_patcher.HOOK_SITE) + 5))
         allowed |= set(range(self.pe.offset(vf1_patcher.INIT_SLOT), self.pe.offset(vf1_patcher.INIT_SLOT) + 4))
         allowed |= set(range(self.pe.offset(vf1_patcher.UPDATE_SLOT), self.pe.offset(vf1_patcher.UPDATE_SLOT) + 4))
+        allowed |= set(range(self.pe.offset(vf1_patcher.WINMAIN_SITE), self.pe.offset(vf1_patcher.WINMAIN_SITE) + 5))  # before WinMain
         allowed |= set(range(self.pe.pe, self.pe.opt + self.pe.optsz + self.pe.nsec * 40))  # headers
         self.assertEqual([i for i in changed if i not in allowed], [])
 

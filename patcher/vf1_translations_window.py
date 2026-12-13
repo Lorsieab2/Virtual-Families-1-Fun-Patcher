@@ -718,6 +718,14 @@ class TranslationsWindow:
         self.window.destroy()
 
 
+def _read(folder: Path, http) -> tuple[list, str]:
+    """The translations on GitHub and "" (or [] and what went wrong). Called on a worker thread: no Tk here."""
+    try:
+        return ghub.list_remote(folder, http), ""
+    except ghub.GitHubError as exc:
+        return [], str(exc)
+
+
 class DownloadDialog:
     """Download from GitHub...: the translations in the patcher's GitHub repository's public translations/ folder
     (vf1_translations_github): language, credit, last change and status; several at once (click, Ctrl+click,
@@ -760,21 +768,31 @@ class DownloadDialog:
         ttk.Button(row, text=T("translations.close", "Close"), command=win.destroy).pack(side="right")
         win.bind("<Escape>", lambda _e: win.destroy())
         if background:
-            threading.Thread(target=self._read_in_background, daemon=True).start()
+            # The worker thread never touches Tk and holds nothing of the window: with no main loop to take a Tk
+            # call it would wait for one, and a window freed on it makes Tcl abort the patcher. It leaves the list
+            # in `box`, which the window looks at (_show_when_read).
+            box: list = []
+            folder, http = self.folder, self.http
+            threading.Thread(target=lambda: box.append(_read(folder, http)), daemon=True).start()
+            self.window.after(self.POLL_MS, lambda: self._show_when_read(box))
         else:
             self.show(*self._read())
 
-    def _read(self) -> tuple[list, str]:
-        try:
-            return ghub.list_remote(self.folder, self.http), ""
-        except ghub.GitHubError as exc:
-            return [], str(exc)
+    POLL_MS = 100
 
-    def _read_in_background(self) -> None:
-        remotes, problem = self._read()
+    def _read(self) -> tuple[list, str]:
+        return _read(self.folder, self.http)
+
+    def _show_when_read(self, box: list) -> None:
+        """On the main thread: the list shown once the worker has read it (nothing if the dialog was closed)."""
         try:
-            self.window.after(0, lambda: self.show(remotes, problem))
-        except (tk.TclError, RuntimeError):
+            if not self.window.winfo_exists():
+                return
+            if box:
+                self.show(*box[0])
+            else:
+                self.window.after(self.POLL_MS, lambda: self._show_when_read(box))
+        except tk.TclError:
             pass                                    # the dialog was closed meanwhile
 
     def show(self, remotes: list, problem: str = "") -> None:
