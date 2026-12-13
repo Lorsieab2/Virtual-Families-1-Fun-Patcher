@@ -846,7 +846,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     default; a credit name typed by hand, never filled in; email addresses are refused everywhere). The owner accepts
     a shared file with the `accept-translation` label: `.github/workflows/accept-translation.yml` first scans it with
     VirusTotal (`scripts/virustotal_scan.py`, failing closed), then checks it as data only
-    (`scripts/accept_translation.py`) and opens a pull request as the bot adding `translations/<code>.tsv`. Pull
+    (`scripts/accept_translation.py`) and keeps `translations/<code>.tsv`, with the regenerated manifest, as the
+    run's download (it pushes nothing; the owner opens the pull request from that download). Pull
     requests that add files to `translations/` directly are scanned and validated by
     `.github/workflows/translations-check.yml`; releases ship every accepted file except "(TEST)" ones. Every patch's own text (the Upgrades menu and its pages, messages, captions; `native/vf1fun/translate.inc`, `tools/vf1_patch_text.py`, `data/vf1_patch_strings.json`) is in the template too, with its room; the Family History log stays in English. Modules `patcher/vf1_translations*.py`,
     `patcher/translation_format.py`, `patcher/vf1_translation_strings.py`; see `docs/translations.md`.

@@ -138,11 +138,25 @@ def flow():
 
 
 def test_minimal_permissions():
-    """Nothing at the top; the scan reads and comments; only the accepting job writes, after the scan."""
+    """Nothing at the top; both jobs read and comment (and take the label off): the workflow pushes nothing, so
+    it never writes contents (the branch ruleset refuses the workflow's own pushes; the Virtual Villagers Fun
+    Patcher's #1029)."""
     f = flow()
     assert f["permissions"] == {}
     assert f["jobs"]["scan"]["permissions"] == {"contents": "read", "issues": "write"}
-    assert f["jobs"]["accept"]["permissions"] == {"contents": "write", "pull-requests": "write", "issues": "write"}
+    assert f["jobs"]["accept"]["permissions"] == {"contents": "read", "issues": "write"}
+    for job in f["jobs"].values():
+        for step in job["steps"]:
+            uses = step.get("uses", "")
+            if uses:
+                assert uses.split("@")[0] in ("actions/checkout", "actions/setup-python", "actions/upload-artifact")
+            if uses.startswith("actions/checkout"):
+                assert step["with"]["persist-credentials"] is False
+                assert "ref" not in step["with"]
+            if uses.startswith("actions/upload-artifact"):
+                assert step["with"]["name"] == "translation-issue-${{ github.event.issue.number }}"
+                assert step["with"]["retention-days"] == 30
+                assert step["with"]["if-no-files-found"] == "error"
 
 
 def test_runs_only_on_the_owners_label():
@@ -169,11 +183,14 @@ def test_no_issue_field_in_any_shell_command():
 def test_the_virustotal_key_is_only_a_secret_in_the_scanning_steps_environment():
     f = flow()
     text = WORKFLOW.read_text(encoding="utf-8")
-    # Two scanning steps: the attachment, then the file written from it (exactly the bytes committed).
-    assert text.count("secrets.VT_API_KEY") == 2
+    # Three scanning steps: the attachment, the file written from it (exactly the bytes kept), and the record's
+    # rescan for the manifest kept with it.
+    assert text.count("secrets.VT_API_KEY") == 3
     scan = next(s for s in f["jobs"]["scan"]["steps"] if s.get("id") == "scan")
     final = next(s for s in f["jobs"]["accept"]["steps"] if s.get("id") == "final")
-    for step in (scan, final):
+    record = next(s for s in f["jobs"]["accept"]["steps"] if s.get("name") == "Scan again and regenerate the manifest")
+    assert record["run"] == "python -I scripts/translation_record.py"
+    for step in (scan, final, record):
         assert step["env"] == {"VT_API_KEY": "${{ secrets.VT_API_KEY }}"}
         assert "VT_API_KEY" not in step["run"]
     assert "$VT_API_KEY" not in text                                          # never echoed or passed on
@@ -181,13 +198,53 @@ def test_the_virustotal_key_is_only_a_secret_in_the_scanning_steps_environment()
     assert f["jobs"]["accept"]["env"]["EXPECTED_SHA256"] == "${{ needs.scan.outputs.sha256 }}"
 
 
-def test_checks_as_data_and_commits_as_the_bot():
+def test_checks_as_data_and_pushes_nothing():
+    # The branch ruleset covers every branch and github-actions is not in its bypass list: the workflow keeps the
+    # checked file as a download and a maintainer opens the pull request (the Virtual Villagers Fun Patcher's
+    # #1029).
     text = WORKFLOW.read_text(encoding="utf-8")
     assert 'python -I scripts/accept_translation.py scan "$GITHUB_EVENT_PATH"' in text
     assert 'python -I scripts/accept_translation.py accept "$GITHUB_EVENT_PATH"' in text
-    assert 'git config user.name "github-actions[bot]"' in text
-    assert 'git config user.email ""' in text
     assert at.MAX_BYTES == 2 * 1024 * 1024
+    body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    # gh api only reads the issue again (the recheck); nothing is pushed, committed or opened.
+    for forbidden in ("git push", "git commit", "git config", "gh pr", "--author", "contents: write"):
+        assert forbidden not in body, forbidden
+    assert re.search(r"persist-credentials: false", body)
+    tests_yml = (ROOT / ".github" / "workflows" / "tests.yml").read_text(encoding="utf-8")
+    rescan_yml = (ROOT / ".github" / "workflows" / "translations-rescan.yml").read_text(encoding="utf-8")
+    for action, other in (("actions/checkout", tests_yml), ("actions/setup-python", tests_yml),
+                          ("actions/upload-artifact", rescan_yml)):
+        ours = re.search(re.escape(action) + r"@(\S+)", text).group(1)
+        theirs = re.search(re.escape(action) + r"@(\S+)", other).group(1)
+        assert ours == theirs, action
+
+
+def test_the_workflow_keeps_the_checked_file_and_the_manifest_and_comments_the_run():
+    text = WORKFLOW.read_text(encoding="utf-8")
+    f = flow()
+    steps = f["jobs"]["accept"]["steps"]
+    runs = [s.get("run", "") for s in steps]
+    assert "name: translation-issue-${{ github.event.issue.number }}" in text
+    assert "path: ${{ runner.temp }}/translation/checked" in text
+    assert "python -I scripts/translation_record.py" in runs
+    assert any('cp -- translations/manifest.json "$WORK/checked/translations/manifest.json"' in r for r in runs)
+    assert any("grep -E '^translations/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\\.tsv$'" in r for r in runs)
+    assert any('"$WORK/pr_title.txt" "$WORK/pr_body.md" "$WORK/commit_message.txt" "$RUNNER_TEMP/final/scan.md"' in r
+               for r in runs)
+    assert "RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}" in text
+    comment = next(r for r in runs if "accepted.md" in r and "passed the checks" in r)
+    assert '"$RUN_URL"' in comment and "will open the pull request" in comment
+    assert "gh issue comment" in comment
+    # A refusal or a stopped run still comments and removes the label; so does a refused scan.
+    report = next(r for r in runs if "report.md" in r)
+    assert 'gh issue edit "$ISSUE_NUMBER" --remove-label accept-translation' in report
+    names = [s.get("name") for s in steps]
+    assert steps[names.index("Report the problem on the issue")]["if"] == \
+        "failure() || steps.prepare.outputs.verdict == 'refused'"
+    scan_failure = f["jobs"]["scan"]["steps"][-1]
+    assert scan_failure["if"] == "failure()"
+    assert 'gh issue edit "$ISSUE_NUMBER" --remove-label accept-translation' in scan_failure["run"]
 
 
 def test_issue_form():
@@ -228,6 +285,10 @@ def test_accepted_with_only_the_typed_credit():
     assert parsed.translator == "Ann Lee"
     pr = (work / "pr_body.md").read_text(encoding="utf-8")
     assert "Closes #7" in pr and "Coverage" in pr
+    # The rest of what the maintainer needs to open the pull request from the run's download.
+    assert (work / "pr_title.txt").read_text(encoding="utf-8") == "Translation from issue #7\n"
+    assert (work / "commit_message.txt").read_text(encoding="utf-8") == \
+        "Translations: add the translation shared in issue #7\n"
 
 
 @pytest.mark.parametrize("name,text,data,why", [

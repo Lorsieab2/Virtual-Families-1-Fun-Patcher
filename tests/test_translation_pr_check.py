@@ -9,6 +9,8 @@ import datetime as dt
 import hashlib
 import json
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -82,8 +84,9 @@ def test_virustotal_runs_first_and_the_validator_needs_it():
 def test_the_virustotal_key_is_a_secret_only_in_one_steps_environment_and_never_echoed(path):
     flow = load(path)
     text = path.read_text(encoding="utf-8")
-    # accept-translation scans twice: the attachment, then the file written from it (exactly what is committed).
-    steps = 2 if path.name == "accept-translation.yml" else 1
+    # accept-translation scans three times: the attachment, the file written from it (exactly what is kept), and
+    # the record's rescan for the manifest kept with it.
+    steps = 3 if path.name == "accept-translation.yml" else 1
     assert text.count("secrets.VT_API_KEY") == steps
     holders = [s for job in flow["jobs"].values() for s in job["steps"] if "VT_API_KEY" in (s.get("env") or {})]
     assert len(holders) == steps and all(h["env"]["VT_API_KEY"] == "${{ secrets.VT_API_KEY }}" for h in holders)
@@ -123,6 +126,23 @@ def test_the_record_workflow_pushes_nothing_and_fails_when_the_manifest_is_stale
     assert steps[keep]["with"]["name"] == "translation-manifest"
     left_out = steps[names.index("Fail when a file was left out of the record")]
     assert left_out["if"] == "!cancelled() && steps.record.outputs.left_out != '0'" and "exit 1" in left_out["run"]
+
+
+def _without_comments(path: Path) -> str:
+    return "\n".join(line for line in path.read_text(encoding="utf-8").splitlines() if not line.lstrip().startswith("#"))
+
+
+@pytest.mark.parametrize("path", [CHECK, ROOT / ".github" / "workflows" / "accept-translation.yml"])
+def test_the_accepting_workflows_push_nothing(path):
+    """The Virtual Villagers Fun Patcher's #1029: the branch ruleset covers every branch (creation, update,
+    deletion, pull request) and github-actions is not in its bypass list, so the bots push nothing, merge nothing
+    and open nothing: they comment and keep what the maintainer needs as a run download."""
+    body = _without_comments(path)
+    for forbidden in ("git push", "git commit", "git config", "gh pr merge", "gh pr create"):
+        assert forbidden not in body, (path.name, forbidden)
+    assert not re.search(r"contents:\s*write", body)
+    # Every checkout keeps no credentials.
+    assert len(re.findall(r"uses: actions/checkout@", body)) == body.count("persist-credentials: false")
 
 
 def test_the_scripts_never_run_a_submitted_file():
@@ -259,6 +279,23 @@ def test_an_email_in_a_pull_request_is_commented_with_its_line():
     assert "someone@example.com" not in text
 
 
+def test_a_rename_from_a_file_that_is_not_a_translation_is_refused_without_echoing_it():
+    """Codex (the Virtual Villagers Fun Patcher's #1029): a rename also takes the old path away, so the old path
+    must be a translation file too; it is pull request text, so a bad one is never echoed."""
+    files = {"translations/fr-ana.tsv": good_file(), "translations/de.tsv": good_file(code="de")}
+    listing = [{"filename": "translations/fr-ana.tsv", "status": "renamed", "previous_filename": "translations/fr.tsv"},
+               {"filename": "translations/de.tsv", "status": "renamed", "previous_filename": "patcher/vf1_patcher.py"}]
+    gh = FakeGitHub(files, listing)
+    scanner = FakeScanner()
+    ok, scanned, text = pc.scan(gh.pr(), scanner)
+    assert not ok and scanned == {} and scanner.names == ["translations/fr-ana.tsv"]
+    assert "translations/de.tsv" in text and "renamed from a file that is not" in text
+    assert "vf1_patcher" not in text
+    gh = FakeGitHub(files, listing[:1])
+    ok, scanned, _text = pc.scan(gh.pr(), FakeScanner())
+    assert ok and list(scanned) == ["translations/fr-ana.tsv"]
+
+
 def test_the_event_must_be_usable():
     for event in ({}, {"pull_request": {"number": 1, "head": {"sha": "x", "repo": {"full_name": "a/b"}}}},
                   {"pull_request": {"number": 1, "head": {"sha": HEAD, "repo": {"full_name": "a/b; rm"}}}}):
@@ -339,6 +376,47 @@ def test_the_record_lists_only_clean_valid_files_and_rescans_only_new_hashes(tmp
     assert sorted(again.names) == ["translations/de.tsv", "translations/fr.tsv"]
     assert manifest["files"]["fr.tsv"]["sha256"] == hashlib.sha256(good_file(text="Fini")).hexdigest()
     assert manifest["files"]["fr.tsv"]["changed"] == "2026-11-03T08:00:00Z"
+
+
+def test_a_manifest_regenerated_before_the_merge_is_current_after_it(tmp_path):
+    """accept-translation.yml pushes nothing: it regenerates the manifest with the checked file not yet
+    committed (dated by the scan), and the maintainer commits that manifest after merging.  The rescan then
+    regenerates it on main, where the file has a commit date; the same bytes keep the date they were recorded
+    with, so the committed manifest is current and the check passes (the Virtual Villagers Fun Patcher's #1029)."""
+    folder = tmp_path / "translations"
+    folder.mkdir()
+    (folder / "fr.tsv").write_bytes(good_file())
+    before = dt.datetime(2026, 12, 1, 9, 0, tzinfo=dt.timezone.utc)
+    first, _problems = rec.record(tmp_path, scanner=RecordScanner(), now=before, last_change=lambda r, root: "")
+    text = (folder / "manifest.json").read_text(encoding="utf-8")
+    assert first["files"]["fr.tsv"]["changed"] == "2026-12-01T09:00:00Z"
+    after = dt.datetime(2026, 12, 5, 9, 0, tzinfo=dt.timezone.utc)
+    again = RecordScanner()
+    rec.record(tmp_path, scanner=again, now=after, last_change=lambda r, root: "2026-12-04T10:00:00+00:00")
+    assert again.names == []
+    assert (folder / "manifest.json").read_text(encoding="utf-8") == text
+    # Changed bytes are a new entry, dated by their commit.
+    (folder / "fr.tsv").write_bytes(good_file(translator="Zoé"))
+    changed, _problems = rec.record(tmp_path, scanner=RecordScanner(), now=after,
+                                    last_change=lambda r, root: "2026-12-04T10:00:00+00:00")
+    assert changed["files"]["fr.tsv"]["changed"] == "2026-12-04T10:00:00+00:00"
+
+
+def test_a_file_not_committed_as_it_is_has_no_commit_date(tmp_path):
+    if shutil.which("git") is None:
+        pytest.skip("git is not installed")
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false",
+           "-c", "core.autocrlf=false"]
+    subprocess.run(git + ["init", "-q"], cwd=tmp_path, check=True)
+    path = tmp_path / "translations" / "fr.tsv"
+    path.parent.mkdir()
+    path.write_bytes(good_file())
+    assert rec._last_change("translations/fr.tsv", tmp_path) == ""                   # untracked
+    subprocess.run(git + ["add", "-A"], cwd=tmp_path, check=True)
+    subprocess.run(git + ["commit", "-q", "-m", "x"], cwd=tmp_path, check=True)
+    assert re.match(r"^\d{4}-\d\d-\d\dT", rec._last_change("translations/fr.tsv", tmp_path))
+    path.write_bytes(path.read_bytes() + b"\r\n")
+    assert rec._last_change("translations/fr.tsv", tmp_path) == ""                   # changed, not committed
 
 
 def test_the_record_without_a_virustotal_key_records_nothing_new(tmp_path, monkeypatch):
