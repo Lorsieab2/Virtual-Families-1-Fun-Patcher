@@ -234,7 +234,11 @@ Check Saves & Logs / Repair Saves & Logs (Tools tab, only when you use them)
   Children, Revive or Skin Tones file beside itself as <name>.unreadable-<k>.dat (never deleted); adds lines
   to the slot's Names file for long names the Family History log proves; sets values outside the game's own
   ranges in Virtual Families<N>.ldw to the nearest end of the range (the Children, Revive and Skin Tones files
-  re-matched to the changed save). If anything fails, every file is put back.
+  re-matched to the changed save); restores names the original Details screen cut short and numbers duplicate
+  names (Soda I, Soda II), renaming those family members in Virtual Families<N>.ldw and its older copies, the
+  Children, Revive and Skin Tones files (re-matched to the changed save), the Family History log, the Family
+  Tree Maker's tree and edits files, and the Names and Last Names files. If anything fails, every file is put
+  back. One "Repaired" record goes in the Family History log, and the same lines in the patcher's Run Log.
 - Check logs automatically (the box beside them, on by default; written into the game when it is patched):
   settings.ini [CheckLogs] Automatic=1, with the path of the Python that runs the patcher and of the
   patcher's own folder. When the game starts, vf1logs.dll (the Family History log's DLL) starts

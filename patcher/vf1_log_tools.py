@@ -41,6 +41,21 @@ repair)", listed by Restore Saves):
     * Reset values the game cannot hold: a value outside the range the game's own setter keeps it in is set to the
       nearest end of that range (a negative to 0, as the game clamps). Only the save the game loads, slot N, is
       written; its Children, Revive and Skin Tones files are re-matched to it (vf1_genealogy.children_rekeys).
+    * Restore names the Details screen cut short (the Virtual Villagers patcher's src/vv_cut_names.py; vf1_cut_names):
+      a living family member's name the original game's Details screen cut ("Bartholomew Christopher" became
+      "Bartholomew") gets back the whole name the Family History log keeps for the same head, body and sex, when the
+      save's name is exactly what the stock screen leaves of it and nothing else could be them. Ticked when found.
+    * Number duplicate names (the Virtual Villagers patcher's src/vv_number_names.py; vf1_number_names): family
+      members who share a name, the dead too, numbered "Soda I", "Soda II"... oldest first, as the Family Tree Maker
+      numbers them on its picture. Ticked when found, as the Virtual Villagers patcher's row is.
+    Both rename family members everywhere, as "Give last names to everyone in the family tree" does
+    (vf1_last_names.plan_everyone): the save and its older copies, every data file (the Children, Revive and Skin
+    Tones files re-matched to the new save), the Family History log, the Family Tree Maker's files, the Names file and
+    the Last Names file. Both sit, and run, where the Virtual Villagers patcher has its rows: after the repairs and
+    the additions below, the cut names before the last names and the numbering after them, each planned again on the
+    files everything before it left (so the numbering never works from a cut name, and the Renamed records are
+    planned on the names as they were). Neither is asked about by the close-time check (vf1_close_check): renaming
+    family members is offered only here, where the player sees the list.
 Every file is written through a temporary file and read back; if anything fails, every file already changed is put
 back. A WRONG line that is not repairable (a save cut short, a Last Names file that is not one) says what to do.
 Once everything is written and checked again, one "Repaired" record goes at the end of the slot's Family History log,
@@ -91,9 +106,11 @@ from pathlib import Path
 
 import vf1_family_history as history
 import vf1_genealogy as gen
+import vf1_cut_names
 import vf1_history_notes as history_notes
 import vf1_last_names as last_names
 import vf1_names
+import vf1_number_names
 import vf1_rename_family as rename
 import vf1_save as save_format
 import vf1_save_backup as save_backup
@@ -201,6 +218,7 @@ class Repair:
     changes: list[Change] = field(default_factory=list)
     default: bool = True          # ticked when the checklist opens (the kind's default, KINDS)
     addition: bool = False        # adds what older records lack (not a repair of something wrong)
+    renames: bool = False         # renames family members (the kind's, KINDS): planned again after the repairs
     count: int | None = None      # how many things it puts right or adds (None: one per line)
     # title and lines are in the window's words; the "Repaired" record writes these (always English; None: the same)
     log_title: str | None = None
@@ -894,6 +912,7 @@ class Context:
     log: object = None                 # the Family History log (_Log), when there is one
     notes: dict[str, str] = field(default_factory=dict)    # kind id -> why it has nothing to do (its gray note)
     renamed_now: frozenset = frozenset()   # (old, new) names this repair gave, its record not yet written
+    number_order: str = "appearance"   # Number duplicate names' order (vf1_genealogy.NUMBER_ORDERS)
 
 
 @dataclass(frozen=True)
@@ -906,6 +925,8 @@ class Kind:
     none: str = W("log_tools.none.default", "nothing to do.")   # the gray note when it finds nothing (a kind may say
                                                                     # more: Context.notes)
     noun: bool = False                 # the label names what is added (its row says "Add <label>: N decided")
+    renames: bool = False              # renames family members: planned again on the files the repairs before it
+                                       # left, as an addition is; never asked about by the close-time check
     adds: str = ""                     # a noun kind's row in its own words: "Add ...: {count} decided"
 
 
@@ -934,6 +955,123 @@ def _kind_names(ctx: Context) -> Repair | None:
 
 def _kind_sidecars(ctx: Context) -> Repair | None:
     return _check_sidecars(ctx.report, ctx.folder, ctx.slot, ctx.saves)
+
+
+def _rename_changes(ctx: Context, work) -> list[Change]:
+    """The files a rename planned by vf1_last_names (plan_everyone) writes, as Repair's changes: the save and its
+    older copies, every data file (re-matched to the new save), the Family History log, the Family Tree Maker's files,
+    then the Names file (a long name's whole name) and the Last Names file."""
+    changes = [Change(c.path, c.original, c.updated) for c in work.changes]
+    if work.names:
+        path = vf1_names.names_path(ctx.folder, ctx.slot)
+        before = _read(path)
+        old = vf1_names.parse(before) if before is not None else []
+        changes.append(Change(path, before, vf1_names.render(vf1_names.merged(old, work.names))))
+    if work.record is not None:
+        path = last_names.record_path(ctx.folder, ctx.slot)
+        before = _read(path)
+        after = last_names.render(work.record)
+        if after != before:
+            changes.append(Change(path, before, after))
+    return changes
+
+
+def _kind_cut_names(ctx: Context) -> Repair | None:
+    """Restore names the Details screen cut short (vf1_cut_names): each living family member's cut name, and the
+    whole name the Family History log keeps."""
+    import vf1_cut_names as cut_names
+    label = T("log_tools.file_cut_names", "{folder} (names the Details screen cut short)",
+              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
+    if ctx.save is None:
+        ctx.notes[cut_names.KIND_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
+        return None
+    if ctx.log is None:
+        ctx.notes[cut_names.KIND_ID] = T("log_tools.no_log_for_whole_names", "there is no Family History log to find "
+                                         "the whole names in.")
+        return None
+    try:
+        found = cut_names.find(ctx.folder, ctx.slot, ctx.log.entries)
+    except (OSError, ValueError, struct.error, save_format.SaveFormatError) as exc:
+        ctx.report.add(label, "UNCHECKED", T("log_tools.cut_names_unreadable", "could not be read ({error}).", error=exc))
+        ctx.notes[cut_names.KIND_ID] = T("log_tools.not_checked_file", "not checked: a file could not be read "
+                                         "({error}).", error=exc)
+        return None
+    for note in found.notes:
+        ctx.report.add(label, "NOTE", T("log_tools.left_note", "left as it is: {note}.", note=note))
+    if not found.cuts:
+        if not found.notes:
+            ctx.report.add(label, "OK", T("log_tools.cut_names_ok", "no name in the save is one the Details screen cut "
+                                          "short from a whole name in the log."))
+        return None
+    ctx.report.add(label, "NOTE", T("log_tools.cut_names_found", "{count} {count: one=name | other=names} in the save "
+                                    "are what the original game's Details screen left of a whole name the log keeps "
+                                    "for the same looks and sex: {names}. Repair Saves & Logs can restore them.",
+                                    count=len(found.cuts),
+                                    names=_names(f"{c.member.name} -> {c.full}" for c in found.cuts)))
+    try:
+        work = last_names.plan_everyone(ctx.folder, ctx.slot, found.renamed)
+    except last_names.NothingToDo:
+        return None
+    except (last_names.LastNamesError, OSError) as exc:
+        ctx.report.add(label, "NOTE", T("log_tools.cut_names_not_now", "the whole names cannot be restored now "
+                                        "({error}).", error=exc))
+        ctx.notes[cut_names.KIND_ID] = T("log_tools.not_offered", "not offered: {error}", error=exc)
+        return None
+    lines, log_lines = [], []
+    for tr, into, notes in ((T, lines, found.notes), (E, log_lines, found.log_notes)):
+        into += [c.line(tr) for c in found.cuts] + [tr("log_tools.left_line", "Left as it is: {note}.", note=n)
+                                                    for n in notes]
+        into.append(tr("log_tools.cut_names_go", "The whole names go into the save and its older copies, every data "
+                       "file, the Family History log, the Family Tree Maker's files, the Names file and the Last Names "
+                       "file."))
+    return Repair(cut_names.KIND_ID, T(cut_names.LABEL), lines, _rename_changes(ctx, work), count=len(found.cuts),
+                  log_title=E(cut_names.LABEL), log_lines=log_lines)
+
+
+def _kind_number_names(ctx: Context) -> Repair | None:
+    """Number duplicate names (vf1_number_names): everyone the family tree knows who shares a name, numbered."""
+    import vf1_number_names as number_names
+    label = T("log_tools.file_duplicate_names", "Family tree (duplicate names)")
+    if ctx.save is None:
+        ctx.notes[number_names.KIND_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
+        return None
+    try:
+        wanted = number_names.pending(ctx.folder, ctx.slot, ctx.number_order)
+    except (gen.GenealogyError, OSError, ValueError, struct.error) as exc:
+        ctx.report.add(label, "UNCHECKED", T("log_tools.tree_unreadable", "the family tree could not be read "
+                                             "({error}).", error=exc))
+        ctx.notes[number_names.KIND_ID] = T("log_tools.not_checked_file", "not checked: a file could not be read "
+                                            "({error}).", error=exc)
+        return None
+    for note in wanted.notes:
+        ctx.report.add(label, "NOTE", T("log_tools.left_note", "left as it is: {note}.", note=note))
+    if not wanted.renamed:
+        if not wanted.notes:
+            ctx.report.add(label, "OK", T("log_tools.number_names_ok", "no two family members share a name (or every "
+                                          "namesake is numbered)."))
+        return None
+    ctx.report.add(label, "NOTE", T("log_tools.number_names_found", "{count} family "
+                                    "{count: one=member shares | other=members share} a name with another; Repair "
+                                    "Saves & Logs can number them in the save and the logs: {names}.",
+                                    count=len(wanted.renamed), names=_names(wanted.lines)))
+    try:
+        work = last_names.plan_everyone(ctx.folder, ctx.slot, wanted.renamed)
+    except last_names.NothingToDo:
+        return None
+    except (last_names.LastNamesError, OSError) as exc:
+        ctx.report.add(label, "NOTE", T("log_tools.number_names_not_now", "the names cannot be numbered now ({error}).",
+                                        error=exc))
+        ctx.notes[number_names.KIND_ID] = T("log_tools.not_offered", "not offered: {error}", error=exc)
+        return None
+    lines, log_lines = [], []
+    for tr, into, done, notes in ((T, lines, wanted.lines, wanted.notes),
+                                  (E, log_lines, wanted.log_lines, wanted.log_notes)):
+        into += list(done) + [tr("log_tools.left_line", "Left as it is: {note}.", note=n) for n in notes]
+        into.append(tr("log_tools.number_names_go", "The numbered names go into the save and its older copies, every "
+                       "data file, the Family History log, the Family Tree Maker's files, the Names file and the Last "
+                       "Names file."))
+    return Repair(number_names.KIND_ID, T(number_names.LABEL), lines, _rename_changes(ctx, work),
+                  count=len(wanted.renamed), log_title=E(number_names.LABEL), log_lines=log_lines)
 
 
 def _kind_tree_last_names(ctx: Context) -> Repair | None:
@@ -966,18 +1104,7 @@ def _kind_tree_last_names(ctx: Context) -> Repair | None:
         ctx.report.add(label, "NOTE", T("log_tools.tree_not_now", "the last names cannot be given now ({error}).",
                                         error=exc))
         return None
-    changes = [Change(c.path, c.original, c.updated) for c in work.changes]
-    if work.names:
-        path = vf1_names.names_path(ctx.folder, ctx.slot)
-        before = _read(path)
-        old = vf1_names.parse(before) if before is not None else []
-        changes.append(Change(path, before, vf1_names.render(vf1_names.merged(old, work.names))))
-    if work.record is not None:
-        path = last_names.record_path(ctx.folder, ctx.slot)
-        before = _read(path)
-        after = last_names.render(work.record)
-        if after != before:
-            changes.append(Change(path, before, after))
+    changes = _rename_changes(ctx, work)
     lines = list(found.lines) + [T("log_tools.tree_left_line", "Left as they are: {who}.", who=s)
                                  for s in found.skipped]
     lines.append(T("log_tools.tree_names_go", "The new names go into the save and its older copies, every data file, "
@@ -1233,15 +1360,10 @@ KINDS: tuple[Kind, ...] = (
     Kind("set_aside", SET_ASIDE_LABEL, _kind_sidecars,
          none=W("log_tools.none.set_aside", "every Up to 28 Children, Revive and Skin Tones file can be read.")),
     # The owner (2026-12-06): "retroactively fill old logs when you can too". Ticked when found, as the Virtual
-    # Villagers patcher's kinds; before the last names, so it reads the names as they were before this repair.
+    # Villagers patcher's kinds; before the renames below, so it reads the names as they were before this repair.
     Kind(RENAMED_ID, RENAMED_LABEL, _kind_renamed, addition=True, noun=True, adds=RENAMED_ADDS,
          none=W("log_tools.none.logged_renames", "every rename the save's older copies and backups prove has a "
                 "record.")),
-    # The owner (2026-12-04): "repair saves should retroactively give last names to everyone in the family tree".
-    # Unticked when the checklist opens: it renames people, which the player chooses.
-    Kind("tree_last_names", W("log_tools.kind.tree_last_names", "Give last names to everyone in the family tree"),
-         _kind_tree_last_names, default=False, addition=True,
-         none=W("log_tools.none.tree_last_names", "everyone in the family tree has a last name.")),
     # The owner (2026-12-06): every death is logged. Ticked when found, as the Virtual Villagers patcher's kinds.
     Kind(MISSING_DEATHS_ID, MISSING_DEATHS_LABEL, _kind_missing_deaths, addition=True, noun=True,
          adds=MISSING_DEATHS_ADDS,
@@ -1249,12 +1371,29 @@ KINDS: tuple[Kind, ...] = (
     # After the Death records, as the Virtual Villagers patcher runs its revival backfill after its records are in.
     Kind(REVIVE_ID, REVIVE_LABEL, _kind_revive, addition=True, noun=True, adds=REVIVE_ADDS,
          none=W("log_tools.none.revive_records", "everyone who died has a Revive record.")),
+    # The renames, where the Virtual Villagers patcher has its rows and runs them: after every record its kinds add
+    # (the Renamed records above are planned on the names as they were), then the cut names restored, the last names
+    # given and the duplicate names numbered, in that order, so the numbering never works from a cut name or from a
+    # name about to get its last name. The records just added are renamed with the rest.
+    Kind("cut_names", vf1_cut_names.LABEL, _kind_cut_names, renames=True,
+         none=W("log_tools.none.cut_names", "no name in the save was cut short by the Details screen (or none can be "
+                "matched to a whole name in the log).")),
+    # The owner (2026-12-04): "repair saves should retroactively give last names to everyone in the family tree".
+    # Unticked when the checklist opens: it renames people, which the player chooses.
+    Kind("tree_last_names", W("log_tools.kind.tree_last_names", "Give last names to everyone in the family tree"),
+         _kind_tree_last_names, default=False, addition=True,
+         none=W("log_tools.none.tree_last_names", "everyone in the family tree has a last name.")),
+    # Ticked when found, as the Virtual Villagers patcher's row is.
+    Kind("number_names", vf1_number_names.LABEL, _kind_number_names, renames=True,
+         none=W("log_tools.none.number_names", "no two family members share a name (or every namesake is "
+                "numbered).")),
 )
 
 
-def check(folder: Path, slot: int, renamed_now=frozenset()) -> CheckResult:
+def check(folder: Path, slot: int, renamed_now=frozenset(), number_order: str = "appearance") -> CheckResult:
     """Check one slot. Nothing is written. ``renamed_now``: (old, new) names Repair Saves & Logs has just given, whose
-    record it writes after this check."""
+    record it writes after this check. ``number_order``: the order Number duplicate names numbers in
+    (vf1_genealogy.NUMBER_ORDERS; the Family Tree Maker's own choice when it asks)."""
     folder = Path(folder)
     if slot not in SLOTS:
         raise LogToolError(T("log_tools.no_slot", "There is no save slot {slot}.", slot=slot))
@@ -1263,7 +1402,7 @@ def check(folder: Path, slot: int, renamed_now=frozenset()) -> CheckResult:
                              slot=slot, folder=folder.name, file=save_path(folder, slot).name))
     report = Report()
     repairs: list[Repair] = []
-    ctx = Context(folder, slot, report, renamed_now=frozenset(renamed_now))
+    ctx = Context(folder, slot, report, renamed_now=frozenset(renamed_now), number_order=number_order)
     try:
         ctx.saves = _check_saves(report, folder, slot)
         ctx.data = ctx.saves.get(slot)
@@ -1278,7 +1417,7 @@ def check(folder: Path, slot: int, renamed_now=frozenset()) -> CheckResult:
         for kind in KINDS:
             fix = kind.run(ctx)
             if fix is not None:
-                fix.default, fix.addition = kind.default, kind.addition
+                fix.default, fix.addition, fix.renames = kind.default, kind.addition, kind.renames
                 repairs.append(fix)
             rows.append(Row(kind.id, T(kind.label), fix, ctx.notes.get(kind.id) or T(kind.none), kind.addition,
                             kind.noun, kind.adds))
@@ -1353,15 +1492,16 @@ def _undo(done: list[Change]) -> list[str]:
 
 
 def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessController | None = None,
-           now: datetime | None = None) -> RepairResult:
+           now: datetime | None = None, number_order: str = "appearance") -> RepairResult:
     """Do the repairs ``chosen`` (their ids) for one slot: the game closed, the folder backed up first, every file
-    written through a temporary file and read back, everything put back if anything fails."""
+    written through a temporary file and read back, everything put back if anything fails. ``number_order``: the
+    order Number duplicate names numbers in (the Family Tree Maker passes its own)."""
     folder = Path(folder)
     controller = processes if processes is not None else save_backup.WindowsProcesses()
     when = now or datetime.now()
     chosen = set(chosen)
     _refuse_if_running(folder, controller)
-    planned = [r for r in check(folder, slot).repairs if r.id in chosen]
+    planned = [r for r in check(folder, slot, number_order=number_order).repairs if r.id in chosen]
     if not planned:
         raise LogToolError(T("log_tools.nothing_to_repair", "There is nothing to repair. Nothing was changed."))
     try:
@@ -1371,15 +1511,17 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
                              "{error}", error=exc)) from exc
     # The backup took a moment; the game may have been started meanwhile, or saved.
     _refuse_if_running(folder, controller)
-    again = [r for r in check(folder, slot).repairs if r.id in chosen]
+    again = [r for r in check(folder, slot, number_order=number_order).repairs if r.id in chosen]
     if [(r.id, r.changes) for r in again] != [(r.id, r.changes) for r in planned]:
         raise LogToolError(T("log_tools.changed_during_backup", "The files changed while the backup was made, so "
                              "nothing was repaired. Choose Repair Saves & Logs again. The backup is kept: {backup}",
                              backup=backup.backup_folder))
     done: list[Change] = []
+    applied: list[Repair] = []                 # each repair as it was written (the later ones planned again)
     try:
-        additions = {fix.id for fix in planned if fix.addition}
-        for fix in _ordered(planned, additions, folder, slot):
+        additions = {fix.id for fix in planned if fix.addition or fix.renames}
+        for fix in _ordered(planned, additions, folder, slot, applied, number_order):
+            applied.append(fix)
             for change in fix.changes:
                 now_bytes = _read(change.path)
                 if now_bytes != change.original:
@@ -1398,7 +1540,7 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
                     _write(change.path, change.updated)
         # Read the result back through the checker: what was repaired is not offered again. The last names given here
         # are in the "Repaired" record written below, so the older copies' names are not a rename with no record.
-        left = {r.id for r in check(folder, slot, _given(planned)).repairs}
+        left = {r.id for r in check(folder, slot, _given(applied), number_order).repairs}
         still = [fix.title for fix in planned if fix.id in left]
         if still:
             raise LogToolError(T("log_tools.still_finds", "After repairing, the check still finds: {repairs}.",
@@ -1412,21 +1554,22 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
         raise LogToolError(T("log_tools.failed_put_back", "The repair failed ({error}); every file was put back as it "
                              "was. The backup is kept: {backup}", error=exc, backup=backup.backup_folder)) from exc
     try:
-        history_notes.append(folder, slot, REPAIRED, repaired_lines(planned, backup), when,
+        history_notes.append(folder, slot, REPAIRED, repaired_lines(applied, backup), when,
                              history_notes.save_generation(folder, slot))
     except OSError:
         pass            # the repairs are done; a log the patcher cannot write is left as it is
-    return RepairResult(folder, slot, backup, planned, [c.path for c in done])
+    return RepairResult(folder, slot, backup, applied, [c.path for c in done])
 
 
 REPAIRED = "Repaired"
 
 
 def _given(done: list[Repair]) -> set[tuple[str, str]]:
-    """(old, new) of each last name a repair gave ("Old -> New (why)", vf1_tree_last_names), as the "Repaired" record
-    will say it."""
+    """(old, new) of each name a repair gave ("Old -> New (why)": the last names, the cut names restored and the names
+    numbered), as the "Repaired" record will say it."""
     import vf1_retro_renames as retro
-    return retro.given(line for fix in done if fix.id == "tree_last_names" for line in fix.english_lines)
+    return retro.given(line for fix in done if fix.id == "tree_last_names" or fix.renames
+                       for line in fix.english_lines)
 
 
 def repaired_lines(done: list[Repair], backup: save_backup.BackupResult) -> list[str]:
@@ -1442,14 +1585,18 @@ def repaired_lines(done: list[Repair], backup: save_backup.BackupResult) -> list
     return lines
 
 
-def _ordered(planned: list[Repair], additions: set[str], folder: Path, slot: int):
-    """The repairs first; then each addition in KINDS order, each planned again on the files as everything before it
-    left them (an addition and a repair, or two additions, may change one file: new last names and the Death records
-    added both go into the Family History log, and the Revive records follow the save)."""
-    yield from (fix for fix in planned if not fix.addition)
+def _ordered(planned: list[Repair], additions: set[str], folder: Path, slot: int, applied: list[Repair] = (),
+             number_order: str = "appearance"):
+    """The repairs first; then each rename and addition in KINDS order, each planned again on the files as everything
+    before it left them (a repair and a rename, or two of them, may change one file: the cut names restored and the
+    names numbered both go into the save, new last names and the Death records added both go into the Family History
+    log, and the Revive records follow the save). Each is planned knowing the names given before it (``applied``, the
+    repairs written so far), so a name just restored or numbered is not taken for a rename with no record."""
+    yield from (fix for fix in planned if fix.id not in additions)
     for kind in KINDS:
         if kind.id in additions:
-            fix = next((f for f in check(folder, slot).repairs if f.id == kind.id), None)
+            fix = next((f for f in check(folder, slot, _given(list(applied)), number_order).repairs
+                        if f.id == kind.id), None)
             if fix is not None:
                 yield fix
 
