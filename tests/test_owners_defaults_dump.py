@@ -13,6 +13,12 @@ def test_settings_ini_keeps_key_capitals_and_reads_past_a_bom(tmp_path):
     assert dump.read_ini(ini) == {"MoreEvents": {"ReplacePercent": "50"}, "BigGameWindow": {"Enabled": "1"}}
 
 
+def test_a_unicode_settings_ini_reads(tmp_path):
+    """settings.ini as the patcher writes it when a Check Logs path holds letters ANSI lacks: UTF-16 with a BOM."""
+    ini = tmp_path / "settings.ini"
+    ini.write_bytes(b"\xff\xfe" + "[CheckLogs]\r\nAutomatic=1\r\nPatcher=C:\\花子\r\n".encode("utf-16-le"))
+    assert dump.read_ini(ini) == {"CheckLogs": {"Automatic": "1", "Patcher": "C:\\花子"}}
+
 def test_a_missing_settings_ini_reads_as_empty(tmp_path):
     assert dump.read_ini(tmp_path / "settings.ini") == {}
 

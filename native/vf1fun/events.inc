@@ -123,11 +123,11 @@ static void PickEventLogLine(int index, wchar_t *out, int cap) {
 
 // A bought event that cannot happen before anything was charged: no money is said to be "given back".
 static void NothingChargedMessage() {
-    Message(GameWindow(), TR(L"That event can't happen right now, so nothing happened. Nothing was charged."));
+    Message(GameWindow(), TR(L"That event can't happen right now, so nothing happened. No money has been deducted."));
 }
 
 // The refund message, the same in Virtual Families 1 and 2 (the shared spec, 2026-12-11). A free pick (Free and
-// Guaranteed Cheats) took nothing, so it says "Nothing was charged", never "Your $0 was given back".
+// Guaranteed Cheats) took nothing, so it says "No money has been deducted" (VV: "No tech points have been deducted"), never "Your $0 was given back".
 static void GivenBackMessage(int cost) {
     if (cost <= 0) { NothingChargedMessage(); return; }
     wchar_t s[200];

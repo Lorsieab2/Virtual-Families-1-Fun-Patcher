@@ -261,9 +261,24 @@ def test_settings_ini_keeps_everything_else():
     assert vp.read_ini_section(new, "Cheats") == {"InterestRate": "7.5"}
     assert vp.read_ini_section(new, "Other") == {"x": "\xe9"}
     assert vp.read_ini_section(new, "Patches") == {"FleaMarket": "0", "FutureThing": "1", "RollTheDice": "1"}
-    assert b"; top comment" in new and b"; note" in new and b"x=\xe9" in new  # ANSI bytes kept
-    assert new.count(b"FleaMarket") == 1  # the duplicate the DLL would never read is gone
+    # "é" is not ASCII, so the file is written in Windows' Unicode form (encode_ini): every comment, section and value
+    # kept, read the same by the DLLs' wide profile calls on any Windows code page
+    assert new.startswith(b"\xff\xfe")
+    text = new[2:].decode("utf-16-le")
+    assert "; top comment" in text and "; note" in text and "x=\xe9" in text
+    assert text.count("FleaMarket") == 1  # the duplicate the DLL would never read is gone
     assert vp.render_settings_ini(new, {"FleaMarket": 0, "RollTheDice": 1}) == new  # stable
+
+
+def test_an_all_ascii_settings_ini_stays_ansi_byte_for_byte():
+    old = (b"; top comment\r\n[Cheats]\r\nInterestRate=7.5\r\n\r\n[patches]\r\nfleamarket=1\r\n"
+           b"FutureThing=1\r\n; note\r\nFleaMarket=0\r\n\r\n[Other]\r\nx=e\r\n")
+    new = vp.render_settings_ini(old, {"FleaMarket": 0, "RollTheDice": 1})
+    assert new.isascii() and not new.startswith(b"\xff\xfe")
+    assert b"; top comment" in new and b"; note" in new and b"x=e\r\n" in new  # ANSI bytes kept
+    assert new.count(b"FleaMarket") == 1
+    assert vp.read_ini_section(new, "Patches") == {"FleaMarket": "0", "FutureThing": "1", "RollTheDice": "1"}
+    assert vp.render_settings_ini(new, {"FleaMarket": 0, "RollTheDice": 1}) == new
 
 
 def test_the_preferred_skin_tone_is_its_own_section_and_kept_unless_given():
