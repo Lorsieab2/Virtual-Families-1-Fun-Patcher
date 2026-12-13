@@ -9,6 +9,7 @@ the credit name is typed by the player each time, never filled in from anywhere.
 
 from __future__ import annotations
 
+import contextlib
 import ctypes
 from ctypes import wintypes
 from pathlib import Path
@@ -774,7 +775,8 @@ class DownloadDialog:
             box: list = []
             folder, http = self.folder, self.http
             threading.Thread(target=lambda: box.append(_read(folder, http)), daemon=True).start()
-            self.window.after(self.POLL_MS, lambda: self._show_when_read(box))
+            self._poll_job = self.window.after(self.POLL_MS, lambda: self._show_when_read(box))
+            self.window.bind("<Destroy>", self._stop_polling, add="+")
         else:
             self.show(*self._read())
 
@@ -785,15 +787,26 @@ class DownloadDialog:
 
     def _show_when_read(self, box: list) -> None:
         """On the main thread: the list shown once the worker has read it (nothing if the dialog was closed)."""
+        self._poll_job = None
         try:
             if not self.window.winfo_exists():
                 return
             if box:
                 self.show(*box[0])
             else:
-                self.window.after(self.POLL_MS, lambda: self._show_when_read(box))
+                self._poll_job = self.window.after(self.POLL_MS, lambda: self._show_when_read(box))
         except tk.TclError:
             pass                                    # the dialog was closed meanwhile
+
+    def _stop_polling(self, event=None) -> None:
+        """The dialog closed while the list was being read: its next look is cancelled. An after() left on a closed
+        window runs a command Tk has already deleted: a Tcl background error ("invalid command name")."""
+        if event is not None and event.widget is not self.window:
+            return                                  # one of its widgets, not the dialog
+        job, self._poll_job = self.__dict__.get("_poll_job"), None
+        if job is not None:
+            with contextlib.suppress(tk.TclError):
+                self.window.after_cancel(job)
 
     def show(self, remotes: list, problem: str = "") -> None:
         self.remotes = list(remotes)
