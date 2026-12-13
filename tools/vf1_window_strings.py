@@ -193,7 +193,8 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
 LATER: dict[str, tuple[str, ...]] = {
     "vf1_patcher_gui.py": ("PICTURE_TAB_TITLE", "UPSCALING_TAB_INTRO", "UPSCALING_FIT_LABEL", "UPSCALING_FIT_OFF",
                            "UPSCALING_FIT_STRETCH", "UPSCALING_FILTER_LABEL", "UPSCALING_FILTER_NOTE",
-                           "UPSCALING_STRETCH_NEEDS_NOTE", "_build_picture_tab", "_show_how_to_use",
+                           "UPSCALING_STRETCH_NEEDS_NOTE", "PICTURE_HD_LABEL", "PICTURE_HD_CHOICES",
+                           "PICTURE_HD_HELP", "UPSCALING_HD_NEEDS", "_build_picture_tab", "_show_how_to_use",
                            "show_how_to_use_guide"),
 }
 
