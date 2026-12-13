@@ -217,3 +217,13 @@ def test_a_re_patch_keeps_the_choice_file_and_both_logs(workdir, vanilla_unchang
     assert not (out / vp.PATCHER_FOLDER / "stray.txt").exists()        # a rebuild: what is not kept is gone
     for rel, data in kept.items():
         assert (out / rel).read_bytes() == data, rel
+
+
+def test_the_transparency_log_names_the_save_folder_as_the_game_does():
+    """The game cuts the executable's name at its FIRST dot (exe_stem, the companion's vf_save_exe_stem): so does
+    the Transparency Log's "Saves:" line."""
+    manifest = json.loads((Path(vp.__file__).parent / "manifest.json").read_text(encoding="utf-8"))
+    manifest["output"] = dict(manifest.get("output") or {}, default_exe_name="Virtual Families - Modded 1.5.exe")
+    text = vp.transparency_log_text(manifest)
+    assert "- Saves: Documents\\LDW\\Virtual Families - Modded 1, separate" in text
+    assert "LDW\\Virtual Families - Modded 1.5," not in text

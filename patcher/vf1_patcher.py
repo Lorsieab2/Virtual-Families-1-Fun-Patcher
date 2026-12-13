@@ -2171,6 +2171,7 @@ PATCHER_ICON_FILES = ("patcher_icon.ico", "patcher_icon.png")
 
 def transparency_log_text(manifest: dict[str, Any]) -> str:
     """The Transparency Log: what the patcher does and every file it writes."""
+    import vf1_save_folder      # the save folder's name: the executable's name cut at its first dot, as the game
     settings = manifest_settings(manifest)
     folder = manifest_output_folder_name(manifest)
     exe = manifest_output_exe_name(manifest)
@@ -2344,7 +2345,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "Written by the modded game itself",
         "---------------------------------",
         f"- {PATCHER_FOLDER}\\{SETTINGS_INI}: the DLL saves cheat values it remembers between sessions there.",
-        f"- Saves: Documents\\LDW\\{Path(exe).stem}, separate from the vanilla game's",
+        f"- Saves: Documents\\LDW\\{vf1_save_folder.exe_stem(exe)}, separate from the vanilla game's",
         f"  Documents\\LDW\\{VANILLA_SAVE_FOLDER}.",
     ]
     if "LastNames" in settings:
