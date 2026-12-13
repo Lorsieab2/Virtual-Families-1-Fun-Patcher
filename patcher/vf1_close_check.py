@@ -48,12 +48,13 @@ SLACK_SECONDS = 5.0
 
 
 def save_folder_for(exe: Path, documents: Path | None = None) -> Path | None:
-    """Where the game at ``exe`` saves: Documents\\LDW\\<its file name cut at the first dot> (the game's MakePath)."""
-    documents = documents if documents is not None else save_backup.documents_folder()
-    if documents is None:
+    """Where the game at ``exe`` saves: <Documents, or the save root picked for this copy>\\LDW\\<its file name cut at
+    the first dot> (the game's MakePath; vf1_save_folder)."""
+    import vf1_save_folder
+    if not vf1_save_folder.exe_stem(exe):
         return None
-    name = Path(exe).name.split(".", 1)[0]
-    return documents / "LDW" / name if name else None
+    documents = documents if documents is not None else save_backup.documents_folder()
+    return vf1_save_folder.save_folder_for(exe, documents)
 
 
 def wait_for_exit(pid: int) -> None:
