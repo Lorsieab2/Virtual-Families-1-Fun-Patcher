@@ -970,6 +970,7 @@ static void MePlayPicked(int k, void *scene, bool force) {
 
 // A picked More Events e-mail, opened on the computer (event_mail.inc): it happens now, if it still can.
 static bool MeDeliverPicked(int k, int cost, void *scene, bool force) {
+    (void)cost;                    // its price is on Purchase made, already logged by the caller
     gMeForce = force;
     int person = k >= 0 && k < MoreEventCount() ? MePickPerson(k) : -1;
     bool played = person >= 0 && IgCanShow(scene, person);
