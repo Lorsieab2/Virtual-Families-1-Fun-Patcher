@@ -16,6 +16,7 @@ SCROLL_BOTH_WORDS, installed by use_window_text() when the patcher starts.
 """
 from __future__ import annotations
 
+import contextlib
 import tkinter as tk
 from tkinter import ttk
 
@@ -187,7 +188,7 @@ def fill_or_keep_width(canvas: tk.Canvas, item, inner: tk.Widget, least: int | N
                 canvas.itemconfigure(item, width=wanted)
             canvas.configure(scrollregion=canvas.bbox("all"))
             if least is not None and state["check"] is None:
-                state["check"] = canvas.after_idle(check)
+                state["check"] = idle_until_destroyed(canvas, check)
         except tk.TclError:
             pass                                                # the window is closing
 
@@ -273,7 +274,7 @@ def window_page(window: tk.Misc, padding=0, give=None) -> ttk.Frame:
     fill_or_keep_width(canvas, item, page, least=1)
     canvas.bind("<Configure>", fit, add="+")
     page.bind("<Configure>", fit, add="+")
-    window.bind(REFLOWED, lambda _e: page.after_idle(fit), add="+")
+    window.bind(REFLOWED, lambda _e: idle_until_destroyed(page, fit), add="+")
     window.bind("<MouseWheel>", wheel, add="+")
     return page
 
@@ -325,6 +326,39 @@ def wrap_to_width(label: tk.Widget, least: int = 120, start: int = 300, within: 
     return label
 
 
+def idle_until_destroyed(widget: tk.Misc, func, ms: int | None = None) -> str | None:
+    """``widget.after_idle(func)`` (``widget.after(ms, func)`` with `ms`), cancelled if `widget` is destroyed first.
+
+    A call left queued on a destroyed widget runs a command Tk has already deleted: a Tcl background error ("invalid
+    command name ...") for each, as the patcher's window left when it was closed right after its patch list was built
+    (tests/test_idle_callbacks_on_close.py). Each widget keeps its queued calls and cancels them on its own <Destroy>,
+    as _window_buttons does for a window's (#243). Returns the call's id, or None when the widget is already gone."""
+    jobs = widget.__dict__.get("_vf1_idle_jobs")
+    if jobs is None:
+        jobs = widget._vf1_idle_jobs = set()
+
+        def destroyed(event) -> None:
+            if event.widget is not widget:
+                return                                          # one of its widgets, not this one
+            while jobs:
+                with contextlib.suppress(tk.TclError):
+                    widget.after_cancel(jobs.pop())
+        with contextlib.suppress(tk.TclError):
+            widget.bind("<Destroy>", destroyed, add="+")
+    job: list[str] = []
+
+    def run() -> None:
+        if job:
+            jobs.discard(job[0])
+        func()
+    try:
+        job.append(widget.after_idle(run) if ms is None else widget.after(ms, run))
+    except tk.TclError:
+        return None                                             # the window is closing
+    jobs.add(job[0])
+    return job[0]
+
+
 class FlowRow(ttk.Frame):
     """A row of controls that wraps onto as many lines as it needs when it is narrower than they are, as words in a
     paragraph do. It asks for the width of all of them on one line; given less, it reflows. Put it in its box with
@@ -336,13 +370,23 @@ class FlowRow(ttk.Frame):
         self._items: list[tuple[tk.Widget, int]] = []
         self._gap, self._line_gap = gap, line_gap
         self._laid = None
+        self._pending: str | None = None
         self.bind("<Configure>", lambda event: self._layout(event.width), add="+")
 
     def add(self, widget: tk.Widget, gap: int | None = None) -> tk.Widget:
         self._items.append((widget, self._gap if gap is None else gap))
         self._laid = None
-        self.after_idle(lambda: self._layout(self.winfo_width()))
+        if self._pending is None:                               # one layout for any number of controls added at once
+            self._pending = idle_until_destroyed(self, self._idle_layout)
         return widget
+
+    def _idle_layout(self) -> None:
+        self._pending = None
+        try:
+            width = self.winfo_width()
+        except tk.TclError:
+            return                                              # the window is closing
+        self._layout(width)
 
     def _layout(self, width: int) -> None:
         try:
