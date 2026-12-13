@@ -1569,10 +1569,13 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_Event(int kind, int who, i
 // ---- for Change Sex and Gender Presentation (vf1gender.dll) and Original Looks (vf1origlook.dll): a family member's
 // look or sex was changed by Change sex or Reset to original ("Appearance changed", the Virtual Villagers patcher's
 // record with its "Old sex" / "New sex" lines; the Virtual Families 2 patcher's B200History_AppearanceChanged writes
-// the same lines). `how` is "Change sex" or "Reset to original".
-extern "C" __declspec(dllexport) void __cdecl VF1Logs_AppearanceChanged(int who, int oldHead, int oldBody, int newHead,
-                                                                        int newBody, int oldSex, int newSex,
-                                                                        const char *how) {
+// the same lines). `how` is "Change sex" or "Reset to original". A gender presentation change (`oldShown` /
+// `newShown`: 0 own look, 1 the other sex's look; -1 not part of it) adds the Virtual Villagers patcher's two lines
+// (native/shared/look_change_log.h): "Old gender presentation: Own look" / "New gender presentation: Other sex's look".
+static const char *PresentationWord(int shown) { return shown ? "Other sex's look" : "Own look"; }
+
+static void AppearanceRecord(int who, int oldHead, int oldBody, int newHead, int newBody, int oldSex, int newSex,
+                             int oldShown, int newShown, const char *how) {
     if (!VF1Logs_Status.installed || gInLoad || !how) return;
     int slot = CurrentSlot();
     if (!slot) return;
@@ -1588,9 +1591,28 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_AppearanceChanged(int who,
     t.S("  New body: ").I(newBody).NL();
     t.S("  Old sex: ").S(SexWord(oldSex)).NL();
     t.S("  New sex: ").S(SexWord(newSex)).NL();
+    if (oldShown >= 0 && newShown >= 0 && (oldShown != 0) != (newShown != 0)) {
+        t.S("  Old gender presentation: ").S(PresentationWord(oldShown)).NL();
+        t.S("  New gender presentation: ").S(PresentationWord(newShown)).NL();
+    }
     Field(t, "  ", "How", how);
     Generation(t, Generations());
     Write(slot, "Appearance changed", Body);
+}
+
+extern "C" __declspec(dllexport) void __cdecl VF1Logs_AppearanceChanged(int who, int oldHead, int oldBody, int newHead,
+                                                                        int newBody, int oldSex, int newSex,
+                                                                        const char *how) {
+    AppearanceRecord(who, oldHead, oldBody, newHead, newBody, oldSex, newSex, -1, -1, how);
+}
+
+// The same record with the gender presentation before and after (vf1fun.dll's Gender presentation: use the other
+// sex's look, in Change Appearance and in Villager Cheats' Looks area).
+extern "C" __declspec(dllexport) void __cdecl VF1Logs_AppearanceChangedEx(int who, int oldHead, int oldBody,
+                                                                          int newHead, int newBody, int oldSex,
+                                                                          int newSex, int oldShown, int newShown,
+                                                                          const char *how) {
+    AppearanceRecord(who, oldHead, oldBody, newHead, newBody, oldSex, newSex, oldShown, newShown, how);
 }
 
 // ---- the Fun Patcher's own changes (vf1fun.dll): one record for each thing the player does, written after it is

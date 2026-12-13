@@ -47,8 +47,10 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    fixed). Not included: pets, behaviors, holidays and
                    furniture.
   Special Upgrades Brokerage Account, Food Club, Health Plan, Lucky Rock, a Maid
-                   and a Gardener. Buying asks you to confirm and shows
-                   "Purchased"; buying one again removes it (no refund).
+                   and a Gardener. Buying asks OK / Cancel first ("Do you
+                   want to buy Food Club for $10,000?"), then says "Not
+                   enough money." or "Food Club completed."; buying one
+                   again removes it (no refund).
   Services         Virtual Families 2's services at its prices (part of
                    Special Upgrades, on by default). Pick a family member,
                    then an item; its price is shown for that family member.
@@ -69,7 +71,11 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                        adults): a promotion; not sold to a Master.
                      Career Change ($1,200, adults): a new career at
                        Beginner.
-  Roll the Dice    $2,000: a Popup Event happens right away.
+  Roll the Dice    $2,000: a Popup Event happens right away. It asks OK /
+                   Cancel first. The Upgrades menu's Roll the Dice, Pick an
+                   Event and Custom Events buttons, and the Story page's Pick,
+                   Roll and Revive buttons, show what they cost now (times
+                   the Prices slider, or "free").
   Pick an Event    $2,000: pick any of the game's 71 Random Events; it
                    pops up as soon as the Upgrades menu is closed, if it
                    can happen then (if not, nothing happens and the money
@@ -372,13 +378,16 @@ tested in a running game.
 
 Change Sex and Gender Presentation (off by default and in Select All Patches;
 Owner's Defaults ticks it): Upgrades, Villager Cheats (needs Cheat Upgrades)
-gets a Looks area for the family member picked there. Change sex... asks Yes /
-No first (No is the default), then changes the sex the game keeps; press it
-again to change it back. Gender presentation: use the other sex's look only
+gets a Looks area for the family member picked there, and Change Appearance
+(the Details screen's Upgrades button) gets the same two. Change sex... asks
+Yes / No first (No is the default), then changes the sex the game keeps; press
+it again to change it back. Gender presentation: use the other sex's look only
 changes how they are drawn. The name, skills, career, marriage and parents
 never change, a pregnant family member stays pregnant, and babies follow the
-game's own rule (one female and one male). Free. Not yet tested in a running
-game.
+game's own rule (one female and one male). Free. Each change is written to the
+Family History log ("Old sex" / "New sex", or "Old gender presentation" /
+"New gender presentation"), and the Family Tree Maker keeps someone whose sex
+changed as one person. Not yet tested in a running game.
 
 Original Looks (on by default): keeps each family member's original look (sex,
 head and body; not the skin tone) from the first time the patcher sees them.
@@ -387,6 +396,18 @@ presentation off and changes the sex back too; with Skin Tones on the tone goes
 back to the birth tone. Free. The files are in the save slot's own Virtual
 Families 1 Patcher\Save N\Data folder; Copy, Move and Delete Player Slot and
 Back Up Saves carry them. Not yet tested in a running game.
+
+Upgrades Button on the Details Screen (on by default): an Upgrades button
+beside Done on a family member's Details screen opens Villager Upgrades, as
+in Virtual Villagers. Each row asks "Do you want to buy ... for $N?" first.
+Change Appearance ($5,000) then opens a preview: pick a head and an outfit,
+the head look (Auto, Young or Old, or Random for Young or Old), Random head,
+Random body, the skin tone with Reset to birth tone (needs Skin Tones),
+Gender presentation and Change sex... (need Change Sex and Gender
+Presentation), Undo changes and Reset to original (needs Original Looks).
+OK charges once, only if the head, outfit or head look changed; the skin tone
+and gender presentation are free. Cancel changes nothing. Not yet tested in a
+running game.
 
 Big Game Window (1024x768) (on by default): the game's window opens at
 1024x768 (the Virtual Villagers games' size) instead of 800x600, about the
@@ -753,6 +774,16 @@ its windows has scroll bars, shown while it needs them.
                     the game cannot hold back in its range. Only what can
                     be put right safely is offered. Your saves are backed
                     up first (as "Backup <date> (before repair)").
+                    Two more rows, ticked when they find something, rename
+                    family members in the save, the Family History log,
+                    the Family Tree and every data file: Restore names the
+                    Details screen cut short (the original game's Details
+                    screen cut "Bartholomew Christopher" to "Bartholomew";
+                    the log's whole name for the same looks and sex comes
+                    back), and Number duplicate names (two called Soda
+                    become Soda I and Soda II, oldest first, the dead too).
+                    The Family Tree Maker's Number duplicate names asks
+                    (OK / Cancel) to do the same in the save and logs.
                     Under "Add what older records lack", Give last names
                     to everyone in the family tree (unticked until you
                     tick it) gives everyone with no last name, alive or

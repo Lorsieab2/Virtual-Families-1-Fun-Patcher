@@ -73,6 +73,7 @@
       "ids": ["SpecialUpgrades"],
       "guide": [
         "Adds Special Upgrades to the new Upgrades button in the store: Brokerage Account, Food Club, Health Plan, Lucky Rock, a Maid and a Gardener.",
+        "Each Special Upgrade asks OK / Cancel first (\"Do you want to buy Food Club for $10,000?\"); without the money it says \"Not enough money.\" and nothing is bought.",
         "Also a Services page with the Virtual Families 2 store's services at its prices: Time Warp $2,000, Adoption Services $4,000, Boarding School $1,500,",
         "Systematic Desensitization $2,500, Psychotherapy $1,750, Higher Learning Classes $1,000, Advanced Career Training $1,100 x (career level + 1) and Career Change $1,200.",
         "Pick a family member, then an item: its price is shown for that family member. Each one asks you to confirm.",
@@ -165,6 +166,7 @@
       "guide": [
         "Adds a Roll the Dice page to the Upgrades button.",
         "It costs $2,000, the Virtual Families 2 price, and a Popup Event happens right away (free with Free and Guaranteed Cheats).",
+        "Its button shows what it costs now (times the Prices slider). It asks OK / Cancel first, then says \"Roll the Dice completed.\"",
         "Anything can happen, good or bad. Back up your saves first if you care about the family."
       ]
     },
@@ -338,10 +340,10 @@
     {
       "ids": ["ChangeSexAndGender"],
       "guide": [
-        "Adds Change sex... and Gender presentation: use the other sex's look to Upgrades, Villager Cheats, for the family member picked there (needs Cheat Upgrades). Free.",
+        "Adds Change sex... and Gender presentation: use the other sex's look to Change Appearance (the Details screen's Upgrades button) and to Upgrades, Villager Cheats (needs Cheat Upgrades). Free.",
         "Change sex asks Yes / No first, then changes the sex the game keeps; press it again to change it back. They are drawn with the other sex's hairstyles and outfits.",
         "The name, skills, career, marriage and parents stay. A pregnant family member stays pregnant. Babies follow the game's own rule: one female and one male.",
-        "Gender presentation only changes how they are drawn; the sex the game keeps stays as it is.",
+        "Gender presentation only changes how they are drawn; the sex the game keeps stays as it is. Each change of either is written to the Family History log.",
         "Off by default and in Select All Patches; Owner's Defaults ticks it, as in the Virtual Villagers patcher. Not yet tested in a running game, so back up your saves first."
       ]
     },
@@ -351,7 +353,8 @@
         "Adds an Upgrades button beside Done on the Details screen, as Virtual Villagers has, for the family member shown.",
         "Grant Youth ($50,000) makes them 35 years younger (at least 5; a grown-up at least 18). Grant Running ($40,000) makes them like running. Set Age to 18 costs $50,000.",
         "Change Appearance ($5,000) shows a preview to pick a head, an outfit and the head look (Auto, Young or Old). OK charges once, only if something changed; Cancel changes nothing.",
-        "Choose Time Skip Amount (needs Time Controls) moves the whole family forward 1 to 72 years for the Time Warp's price, as on Time Controls.",
+        "Its window also has Random (a Young or Old head look), Random head, Random body, Undo changes, Reset to original, Change sex..., Gender presentation and the skin tone with Reset to birth tone.",
+        "Choose Time Skip Amount (needs Time Controls) moves the whole family forward 1 to 72 years for the Time Warp's price, as on Time Controls. Once it starts, the window closes.",
         "Each asks OK / Cancel first and is written to the Family History log. On by default. Not yet tested in a running game, so back up your saves first."
       ]
     },
@@ -758,7 +761,8 @@
         "Chooses where one patched copy of the game saves. Nothing chosen means Documents, as the unpatched game.",
         "The folder you pick stands in for Documents: the game makes LDW and its own folder inside it, so the saves are in <your folder>\\LDW\\<game name>.",
         "Each patched copy has its own choice. Patch the copy with this version first; after that a change needs no new patch.",
-        "Switching copies everything in the folder in use to the new one and checks every file; the originals stay. Files already there: one question, after a backup.",
+        "Switching copies everything this copy keeps (saves, their backups, the patcher's files, earlier Save Folder Backups) and checks every file; the originals stay.",
+        "Identical files already there are left; different ones: one question, after a backup. Copy Everything Here Now copies again from the earlier folder.",
         "The patcher refuses a folder the game could not write, or one whose name the game cannot spell (letters outside your Windows language, on a drive with no short names).",
         "If the folder cannot be used when the game starts (a drive not plugged in), that session saves in Documents and tells you once; this window shows the last problem.",
         "A OneDrive folder works, but cloud syncing can lock a save file for a moment while it uploads."
@@ -843,14 +847,14 @@
       "section": "Tools",
       "title": "Repair Saves & Logs",
       "guide": [
-        "Quit the game first, then pick the save folder and the family; the logs are checked.",
+        "Quit the game first, then pick the save folder and the family; the logs are checked. Only what can be put right safely is offered; Check Saves & Logs lists everything else.",
         "Tick what to do, then Repair. Your saves are backed up first, as \"Backup <date> (before repair)\", so it can be undone with Restore Saves.",
         "Repairs: end cut-off records, set damaged data files aside (never deleted), restore long names the logs prove, and put values the game cannot hold back in its range.",
+        "Restore names the original Details screen cut short, and number duplicate names (Soda I, Soda II...): ticked when found, in the save and every log.",
         "Give last names to everyone in the family tree (off until ticked): anyone with no last name, alive or dead, gets one by the Last Names rules, everywhere.",
         "Add renamed records: someone a backup or an older copy of the save proves was renamed (same looks, voice and parents; nobody else it could be) gets a record, marked as recorded afterwards.",
         "Add death and revive records: someone the Family Tree shows dead with no Death record gets one, marked as recorded afterwards; those who died with no Revive record get one (this family only).",
-        "Every kind is listed; one with nothing to do is grayed out. A long list shows 8 lines; Show the list... shows it all. Backups... and Game speed... open those windows.",
-        "Only what can be put right safely is offered; Check Saves & Logs lists everything else."
+        "Every kind is listed; one with nothing to do is grayed out. A long list shows 8 lines; Show the list... shows it all. Backups... and Game speed... open those windows."
       ]
     },
     "check_logs_automatically": {
@@ -901,7 +905,7 @@
         "Family Member Info's Relationships list shows every relative of one kind (cousins, in-laws...), the dead marked; click a name to select them.",
         "Labels under each portrait (each can be unticked): Husband 1 or Wife 2, Remarried, Divorced, Deceased, Adopted, the Random Event, the career.",
         "With the Family History Log patch on, the tree shows what the save forgets: lost spouses, twins, causes of death. Without it, it says what is not known.",
-        "Your saves and the log are only read, never changed."
+        "Your saves and the log are only read, unless Number duplicate names asks and you click OK: then they are numbered in the save and logs too, backed up first."
       ]
     },
     "picture_maker": {

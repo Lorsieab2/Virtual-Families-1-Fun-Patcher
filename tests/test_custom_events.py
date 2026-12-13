@@ -302,7 +302,7 @@ def test_buying_follows_the_area_1_order():
     buy = INC.split("static bool CeBuy(HWND owner, int index, int who) {", 1)[1].split("\n}\n", 1)[0]
     assert buy.index("CeKeptOut(ev)") < buy.index("CeRiskOk(owner)") < buy.index("AskOkCancel(owner, s, ")
     assert 'TR(L"Do you want to buy Custom Event for $%d?")' in buy
-    assert 'L"%ls\\r\\n\\r\\n%ls", ask, TR(L"Press OK to confirm, or Cancel."));' in buy
+    assert 'L"%ls\\r\\n%ls", ask, TR(L"Press OK to confirm, or Cancel."));' in buy     # VV's one CR LF
     assert 'TR(L"Custom Event"))' in buy
     assert "if (index == gCeKept.index) CeKeptReset();" in buy             # a queued draft starts fresh next time
     delete = INC.split("static bool CeDeleteWritten(HWND dlg, int index) {", 1)[1].split("\n}\n", 1)[0]

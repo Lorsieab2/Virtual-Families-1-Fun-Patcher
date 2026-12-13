@@ -928,9 +928,17 @@ def _window_buttons(event) -> None:
                 _follow_owner(window, window._vf_owner)
     except (tk.TclError, KeyError, OSError, AttributeError):
         pass
-    window.after_idle(add)
-    window.after(150, add)
-    window.after(600, add)
+    # Cancelled if the window closes first: an after() left on a closed window runs a command Tk has already deleted,
+    # a Tcl background error ("invalid command name ...add").
+    jobs = [window.after_idle(add), window.after(150, add), window.after(600, add)]
+
+    def closed(event) -> None:
+        if event.widget is not window:
+            return                              # one of its widgets, not the window
+        while jobs:
+            with contextlib.suppress(tk.TclError):
+                window.after_cancel(jobs.pop())
+    window.bind("<Destroy>", closed, add="+")
 
 
 _TK_GRAB_SET, _TK_GRAB_RELEASE = tk.Misc.grab_set, tk.Misc.grab_release
@@ -3713,18 +3721,27 @@ class VF1PatcherGUI:
                 made[key] = result
             box.append(result)
 
+        jobs: list[str] = []                # the pending look, cancelled if the guide closes first
+
         def poll() -> None:
+            jobs.clear()
             try:
                 if not label.winfo_exists():
                     return
                 if box:
                     show(box[0])
                 else:
-                    label.after(100, poll)
+                    jobs.append(label.after(100, poll))
             except tk.TclError:
                 pass
+
+        def closed(_event=None) -> None:    # an after() left on a closed window is a Tcl background error
+            while jobs:
+                with contextlib.suppress(tk.TclError):
+                    label.after_cancel(jobs.pop())
         threading.Thread(target=work, daemon=True).start()
-        label.after(100, poll)
+        jobs.append(label.after(100, poll))
+        label.bind("<Destroy>", closed, add="+")
         return label
 
     def _center_dialog(self, window: tk.Toplevel) -> None:
@@ -3887,8 +3904,9 @@ class VF1PatcherGUI:
         extra: list[str] = []
         output = clean_path_text(self.output_dir_var.get())
         if output:
+            import vf1_save_folder      # each exe's save folder: its name cut at the first dot, as the game cuts it
             with contextlib.suppress(OSError):
-                extra = [p.stem for p in Path(output).glob("*.exe") if p.is_file()]
+                extra = [vf1_save_folder.exe_stem(p) for p in Path(output).glob("*.exe") if p.is_file()]
         return documents, save_backup.find_save_folders(documents, tuple(extra))
 
     def _refresh_saves_found(self) -> None:
@@ -4782,10 +4800,11 @@ class VF1PatcherGUI:
         shown_rows: list[tuple[str, ttk.Checkbutton]] = []
         lists: dict[str, object] = {}
         # The repairs of what is wrong; then what older records lack (the Virtual Villagers patcher's retroactive
-        # additions), each kind ticked or not as its own default says (vf1_log_tools.KINDS). Every kind is a row: one
-        # with nothing to do is disabled, with a gray note saying why (the Virtual Villagers patcher's checklist).
+        # additions) and the renames after them, in vf1_log_tools.KINDS order (the Virtual Villagers patcher's row
+        # order), each kind ticked or not as its own default says. Every kind is a row: one with nothing to do is
+        # disabled, with a gray note saying why (the Virtual Villagers patcher's checklist).
         heading = False
-        for row in sorted(result.rows, key=lambda r: r.addition):
+        for row in result.rows:
             if row.addition and not heading:
                 heading = True
                 ttk.Label(frame, text=T("gui.repair_additions", "Add what older records lack:"),
@@ -4868,6 +4887,10 @@ class VF1PatcherGUI:
                 return
             self.status_var.set(T("gui.repair_done_status", "Repair Saves & Logs: {who}: {count} repair(s) done.",
                                   who=_who(info), count=len(done.done)))
+            # Every change in the Run Log too (the Family History log has its "Repaired" record): each repair and
+            # what it changed, and the backup made first.
+            self._append_log(T("gui.repair_run_log", "Repair Saves & Logs: {report}", report=log_tools.describe(done))
+                             + "\n")
             close()
             messagebox.showinfo(title, log_tools.describe(done), parent=parent)
 

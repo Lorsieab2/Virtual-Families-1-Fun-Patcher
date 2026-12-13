@@ -148,7 +148,8 @@ static void ChangeSexClicked(HWND dlg) {
 }
 
 // Gender presentation kept for `who` (free) and, when it changed, written to the Family History log ("Appearance
-// changed": the look drawn changed; the head, body and sex kept are the same). 0: vf1gender.dll refused it.
+// changed": the look drawn changed; the head, body and sex kept are the same; VV's "Old gender presentation" / "New
+// gender presentation" lines). 0: vf1gender.dll refused it.
 static int SetPresentationLogged(int who, int on) {
     LooksSlot2Fn set = (LooksSlot2Fn)LooksProc(kGenderDll, "VF1Gender_SetPresentation");
     if (who < 0 || !set) return 0;
@@ -156,8 +157,11 @@ static int SetPresentationLogged(int who, int on) {
     int before = now ? now(who) : -1;
     if (set(who, on) == 0) return 0;
     int sex = 0, head = 0, body = 0;
-    if (LogsLook && before >= 0 && before != on && LooksNow(who, &sex, &head, &body))
-        LogsLook(who, head, body, head, body, sex, sex, on ? LOG_EN("Gender presentation on") : LOG_EN("Gender presentation off"));
+    if (before >= 0 && before != on && LooksNow(who, &sex, &head, &body)) {
+        const char *how = on ? LOG_EN("Gender presentation on") : LOG_EN("Gender presentation off");
+        if (LogsLookEx) LogsLookEx(who, head, body, head, body, sex, sex, before, on, how);
+        else if (LogsLook) LogsLook(who, head, body, head, body, sex, sex, how);   // an older vf1logs.dll
+    }
     return 1;
 }
 

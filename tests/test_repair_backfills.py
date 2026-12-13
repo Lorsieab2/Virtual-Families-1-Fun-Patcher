@@ -277,8 +277,7 @@ def test_the_checklist_always_opens_and_shows_every_kind(app, tmp_path):
         [family_record(peep("Ann Testfamily", sex=1, head=43, body=3, slot=0, index=-1), peep(used=0), [])]))
     checklist = open_checklist(app)
     assert not any(kind == "showinfo" for kind, _a in app.shown), "no \"nothing to repair\" box"
-    assert [kind_id for kind_id, _t in checklist._vf1_rows] == [k.id for k in lt.KINDS if not k.addition] + [
-        k.id for k in lt.KINDS if k.addition]
+    assert [kind_id for kind_id, _t in checklist._vf1_rows] == [k.id for k in lt.KINDS]
     assert [kind_id for kind_id, tick in checklist._vf1_rows if not tick.instate(["disabled"])] == []
     assert checklist._vf1_ticks == []
     shown = texts(checklist)
