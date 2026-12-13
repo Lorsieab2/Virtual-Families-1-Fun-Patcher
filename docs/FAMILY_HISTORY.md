@@ -156,6 +156,22 @@ this log is never changed by it.
   Age units added: 61 (3 years)  Generation: 1
   Generation: 1
 
+[2026-10-24 15:00:00] Daily changes 1    (once a game day: a family member whose health or sickness changed on its own)
+  Name: Bob
+  From: 2026-10-24 12:00:00      (" (arrived)" when the day began when they came)
+  To: 2026-10-24 15:00:00        (" (last seen)" for someone gone: died and taken away, left home)
+  Game days: 3                   (only when the save ended more than one game day: time away, a Time Warp, a time skip)
+  Age: 27
+  Sex: Male
+  Head: 7
+  Body: 8
+  Health: 90 -> 80               (two lines when a feature's own record changed it that day: before it, and after)
+  Became sick: 2026-10-24 12:30:00        (or "between <time> and <time>": found after a load, in the time away)
+  Recovered: 2026-10-24 14:00:00
+  More sickness changes that day: 2       (beyond the first eight)
+  Changed by: Everyday life
+  Generation: 1
+
 [...] Collected together 1     (All Children Collect Together: one record per child dropped on a collectible)
   Name: Ann                      (the dropped child, who picks it up as the game always did; Age, Sex, Head
   Item: Old Coins, common 3       and Body follow. The item by the Game Mechanics page's name: Old Coins, Nuts
@@ -363,6 +379,41 @@ e-mail)` and `Email Event: A letter from a child who left home`.
   record; children 7 to 28 (Up to 28 Children, not in the record) are `Child` too, as vf1kids.dll's
   `VF1Kids_IsExtraChild` answers; a parent of the generation before is `Grandparent`; anyone else is
   `(not in the Family Tree)`.
+- **Daily changes** (the Virtual Villagers patcher's record, its `native/vvfp_cause_of_death/cod_daily.inc`; the
+  owner, 2026-12-06: "everything is important and must be logged for everything in all vv and vf games"): the slow
+  everyday changes nothing else logs, one record per family member per game day, only for one whose health or
+  sickness changed that day. The game day is the game's own clock, `CGameTime::Seconds` 0x422320 on CGameTime
+  0x50C5D0 (the clock the bank's daily interest and the Food Club count days by; the save keeps it, a Time Warp
+  moves it 36,600 s), over 86,400 (VV's own `DAILY_SECONDS`, `cod_daily.inc` 65).
+  A day ends at a save of the family's slot (theGameState's Save, slots 1..5: the
+  autosave, the quit, a Start Over's): the first save of a new game day ends the day before, each family member's
+  health at the start of their day against now; a save several game days later ends one day, with `Game days: <n>`.
+  While vf1fun's Choose Time Skip Amount is under way (its `Time Skip` record began it, or a load resumed it, and no
+  `Time Skip` record with `Ended:` has ended it) no day ends, so a whole time skip is one record; the Daily Changes
+  file's header keeps that the moment it changes, so a save during the skip, or a load after a quit or a crash in
+  it, never ends a day early (an end record written into another slot's log clears that slot's file). Sickness is any of
+  the seven symptoms or two infections (CVillagerState +0x5C..+0x62, +0x80, +0x81: what Cure illnesses clears),
+  looked at after each physiology pass (the 2-second step, where the game's sickness check runs), with the time each
+  change was seen; a change the first pass after a load finds is `between` the last save's time and then. Someone
+  gone (died, even with the body still in the house -- VV's `daily_day_now` leaves out a villager whose health is 0
+  or less, `cod_daily.inc` 501 --, taken away, left home, or someone else in their place) gets their record at the
+  next save, as last seen alive, never with health 0; someone who came starts their day then, `(arrived)`. Never twice: a change a feature made and wrote in its
+  own record is not the day's: a `Values changed` record's health, a `Cheat` record's (its details: the member it
+  names, or everyone when it names none), a Random Event's `Effect` lines (the game's own
+  events: health; More Events and Custom Events: health and sickness). The day ends where the feature found them
+  and goes on from where it left them (`Health: 90 -> 85` then `Health: 50 -> 48`); a sickness a feature started or
+  ended is never written as `Became sick` or `Recovered`. A game event's illness (Allergy Season, The Power Failure
+  B) is not in its record, so the day tells it. Kept between sessions in
+  `Virtual Families 1 Patcher\Save <N>\Daily Changes\Daily Changes.dat` (vf1logs.dll's own file), written at each
+  save before any record of it (a temporary file moved over the last), so a quit and a load neither lose a day nor
+  write one twice; a load starts again from it (an unsaved session's changes are not counted); Start Over and a new
+  family delete it with the slot's folder; Copy Player Slot and Move Player Slot copy and move it with that folder,
+  as it is (it names no slot or family name). Differences from VV: Virtual Families has no skills, so only health and
+  sickness; the record is numbered per kind (`Daily changes 1`) in the one Family History log, where VV writes it
+  unnumbered in its Births and Conceptions log; the family member's age and sex follow the name, and the
+  generation closes it, as every VF record; a time skip is one record (VV has no time skip of its own); Repair
+  Saves & Logs adds no Daily changes record afterwards (VV's backfill, "Changes between saves", is of skills only:
+  health is not in an older save's copy to compare).
 - **Divorce of a widowed spouse**: Divorce Spouse takes parent 2 whenever that villager lives, also after parent 1
   died with children (the game keeps parent 1 in the record with slot -1). Then nobody living is left behind, and
   the record says `Family member: (none)` with no `Current spouse` line; it never names the dead parent.
@@ -384,6 +435,7 @@ from a live caller (tests/history_scenarios.py lists what runs for real and ever
 | Email Event: the dating e-mail, the letter | 0x445023 (the dating scene's switch 0x440E60) and 0x445030 (the only call of the letter 0x415B60) in the main scene's mail branch | call retargets | the branch tells the mail types apart: 2 (0x445002), 3 (0x44502A), else an event (0x44503A). Emulated from 0x445007 and 0x44502F |
 | Start Over | 0x448426, the only call of theGameState::Restart 0x4243C0 | call retarget | emulated: the slot folder is emptied, Backups and pictures kept, the record says what went and stayed, and the next family's log says so |
 | After a load | theGameState vtable Load slot 0x4B5E68 | vtable (chains vf1fun) | emulated, also over a vf1fun-style handler; the backfill on copies of real saves |
+| Daily changes | theGameState vtable Save slot 0x4B5E6C (the day's end, slots 1..5), the physiology pass call 0x424F93 (sickness), CGameTime::Seconds 0x422320 on 0x50C5D0 (the game day, pinned: its own call in SetLeftHome 0x4857FF) | vtable (chains Revive and Skin Tones; another handler of the executable's own there: no Daily changes record, the log installs without it, and `vf1logs.log` beside the DLL says so) | emulated: one record a game day, several days at once, a time skip, the sickness times, a load, someone gone or arrived, a feature's own record left out |
 | Divorce, Evict Family, Arrived (Spawn Child, Adopt Outside Child), Roll the Dice, Pick an Event, Boarding School, Revived | vf1fun.dll calls `VF1Logs_Event(kind, who, a, b)` (Appearance changed: vf1skin.dll calls it, kind 8, `a` / `b` the old and new tone; Pick an Event is kind 9, `a` the price paid) | export | vf1fun's own functions, before they change anything (Divorce before the spouse leaves, Evict before the tree is reset, Boarding School before SetLeftHome); Roll the Dice and Pick an Event after the event they fired |
 | Values changed, Cheat, Time Warp, Achievement unlocked, Collected together, Appearance changed (looks), More Events / Custom Events, Force Successful Pregnancy | vf1fun.dll calls `VF1Logs_ValuesEx`, `VF1Logs_Cheat`, `VF1Logs_TimeWarp`, `VF1Logs_Record`, `VF1Logs_AppearanceChanged`, `VF1Logs_RandomEventEx`, `VF1Logs_ConceptionHow` | export | after the action, with what it read before it; English words in UTF-8. Emulated: each record's lines, and nothing when nothing changed |
 | Career changed; a Random Event's Effect lines | no hook of their own: careers (villager +0x2B6C id, +0x2B70 level) are compared after the physiology pass, around the event dialog and after vf1fun's actions; the event's money (0x50C60C), food (0x50C550) and values are read before and after DoModal | snapshot | AdvanceCareer 0x48F590 runs up to 20 times for one change (0x4178EE, 0x443705) and ResetCareer 0x48F020 is a jmp thunk, so neither is hooked. Emulated with the real ImpactGame of The School Fund-raiser and Professional Career Training |

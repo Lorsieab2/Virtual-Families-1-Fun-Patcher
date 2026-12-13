@@ -222,10 +222,16 @@ every line, the game's and the patches', for trying out.
   be seen by VirusTotal's partners.
 - **The record** (`translations-rescan.yml`, `scripts/translation_record.py`, the Virtual Villagers patcher's
   `translation-record.yml`): every push to main under `translations/` (and a manual run) scans each file again
-  where its SHA-256 is not recorded clean, validates it, and rewrites `translations/manifest.json` with each clean,
-  valid file's `sha256`, `scanned` date, `verdict`, `engines`, `game`, `language`, `code`, `translator`, `test`
-  and `changed`; the bot commits it. A file left out (flagged, not scanned, refused) is named in the run's
-  summary and fails the run. Download from GitHub... trusts only this record.
+  where its SHA-256 is not recorded clean, validates it, and regenerates `translations/manifest.json` with each
+  clean, valid file's `sha256`, `scanned` date, `verdict`, `engines`, `game`, `language`, `code`, `translator`,
+  `test` and `changed`. A file left out (flagged, not scanned, refused) is named in the run's summary and fails
+  the run. Download from GitHub... trusts only this record.
+
+  `translations-rescan.yml` pushes nothing (the branch ruleset refuses the workflow's own pushes): it fails when
+  the regenerated manifest differs from the committed one, and keeps the regenerated file as the run's
+  `translation-manifest` artifact. Commit that file as `translations/manifest.json` through a pull request, or
+  run `VT_API_KEY=<key> python -I scripts/translation_record.py` in a full clone and commit the result. You can
+  also start the workflow by hand (Actions, Translation rescan, Run workflow).
 - **The key:** the owner adds a VirusTotal API key as the repository secret `VT_API_KEY` (Settings > Secrets and
   variables > Actions). It is only passed to the one step that scans, never printed; without it every check fails
   and says the key is missing.

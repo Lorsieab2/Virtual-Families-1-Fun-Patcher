@@ -55,6 +55,7 @@ Only `.tsv` files of at most 2 MB, in UTF-8, directly in this folder, are accept
 
 Once a file is here, every push to main scans it again where its SHA-256 is not yet recorded clean, checks it with
 the validator, and records each clean, valid file in `manifest.json` with its SHA-256, scan date and verdict
-(`.github/workflows/translations-rescan.yml`). `manifest.json` is written only by that workflow.
+(`.github/workflows/translations-rescan.yml`, which checks that the committed `manifest.json` is current and
+pushes nothing). `manifest.json` is updated only from that workflow's scan, through a pull request.
 
 The full guide to the file format is in [docs/translations.md](../docs/translations.md).

@@ -65,6 +65,7 @@ FAMILY_TREE = 0x5AB908
 VILLAGER_MANAGER = 0x5B8898
 GAME_STATE_INSTANCE = 0x50025C
 MONEY = 0x50C60C                 # CMoney +0, a float (what a Random Event's effect changes)
+GAME_TIME = 0x50C5D0             # CGameTime: Seconds() is the game's own clock (Daily changes: a game day is 86,400 s)
 FOOD = 0x50C550                  # the food in the fridge (an int)
 FAMILY_RECORD_SIZE = 0x6C8
 FAMILY_RECORD_BASE = 0x6C4       # record of generation g = tree + g * 0x6C8 - 0x6C4
@@ -157,6 +158,7 @@ PINS = [
     ("vm_get_patriarch", 0x4899C0, 0x61, "CVillagerManager::GetPatriarch"),
     ("mail_opened", 0x444FEC, 0x98, "the main scene opens a mail: 2 the dating scene, 3 a letter, 1 a Random Event"),
     ("adoption_accept", 0x4368C4, 0x2C, "the adoption scene's accept: StartFamilyTree, or StartNextGeneration(heir)"),
+    ("gt_seconds", 0x422320, 0x24, "CGameTime::Seconds (thiscall on CGameTime): the game seconds, frozen while paused"),
 ]
 PIN = {p[0]: p for p in PINS}
 
@@ -167,7 +169,7 @@ FUNCTIONS = {
     "STRINGS_GET": 0x450530, "STRINGS_GET_STRING": 0x44FD90, "GS_LOAD": 0x424A50, "GS_SAVE": 0x423790,
     "IE_CHOOSE": 0x41B1F0, "IE_DIALOG_CTOR": 0x41A970, "IE_DIALOG_HANDLER": 0x41B0A0, "IE_DIALOG_DRAW": 0x419D70,
     "DLG_DO_MODAL": 0x401B10, "V_SET_LEFT_HOME": 0x4857F0, "VM_GET_MATRIARCH": 0x489950,
-    "VM_GET_PATRIARCH": 0x4899C0, "V_IMPREGNATE_END": 0x4867A4,
+    "VM_GET_PATRIARCH": 0x4899C0, "V_IMPREGNATE_END": 0x4867A4, "GT_SECONDS": 0x422320,
     "LEFT_HOME_AT_19": 0x489ECA,          # SetLeftHome's return address in AllVillagersTimeflowUpkeep (college)
     "LEFT_HOME_TALENT_SCOUT": 0x418F4B,   # ... in The Talent Scout's ImpactGame
 }
@@ -205,6 +207,7 @@ CALLS = (
     ("ie_fire_email", 0x41B3C8, 0x41B1F0),
     ("ie_dialog_ctor", 0x41AA38, 0x44FD90),      # GetString(GetTitle())
     ("dlg_update", 0x401C7C, 0x40C460),          # the jmp to the dialog's own update
+    ("v_set_left_home", 0x4857FF, 0x422320),     # CGameTime::Seconds on GAME_TIME (the game's own call)
 )
 
 # Entry hooks: (function, stolen bytes when the entry is stock).
@@ -242,7 +245,8 @@ CROSS = {
     "ie_dialog_draw": {EVENT_DIALOG_EVENT, EVENT_DIALOG_TITLE, EVENT_VSLOT_EMAIL},
     "dlg_do_modal": {8, 0xC},
     "dlg_update": {8, 0xC},
-    "v_set_left_home": {VILLAGER_LEFT_HOME},
+    "v_set_left_home": {VILLAGER_LEFT_HOME, GAME_TIME},
+    "gt_seconds": {0x2C},
     "vm_get_matriarch": {NEG(VILLAGER_LEFT_HOME - VILLAGER_HEALTH), NEG(VILLAGER_LEFT_HOME - VILLAGER_GENDER)},
     "vm_get_patriarch": {NEG(VILLAGER_LEFT_HOME - VILLAGER_HEALTH), NEG(VILLAGER_LEFT_HOME - VILLAGER_GENDER)},
     "mail_opened": {0x20, 0x14},

@@ -1,7 +1,8 @@
 """Family Statistics (vf1stats.dll, native/vf1stats/family_stats.h; docs/FAMILY_STATISTICS.md).
 
 * always: the manifest row, its dependency on the Family History Log, the bridge in vf1logs.dll (loaded only with
-  [Patches] FamilyStatistics=1, the Save slot chained only then, slots 1..5 only), no game address in the new DLL;
+  [Patches] FamilyStatistics=1; the Save slot, chained for the log's Daily changes record too, must be chainable for
+  it; slots 1..5 only), no game address in the new DLL;
 * with the MSVC toolchain: the shipped DLL builds with /W4 /WX and exports its one entry point, and the harness
   (native/vf1stats/family_stats_harness.cpp, which includes the very family_stats.h the DLL ships) runs every row's
   counting, the same-family rules and the file safety on a test's own files.
@@ -47,12 +48,15 @@ def test_vf1logs_bridges_only_while_the_setting_is_on():
     cpp = (ROOT / "native" / "vf1logs" / "vf1logs.cpp").read_text(encoding="utf-8").replace("\r\n", "\n")
     assert 'SettingOn(L"FamilyStatistics")' in cpp and 'L"vf1stats.dll"' in cpp
     assert 'GetProcAddress(stats, "VF1Stats_AfterSave")' in cpp
-    # loaded before the plan, so the Save slot is planned (and proved) only when it is used
+    # loaded before the plan: the Save slot (chained for the log's Daily changes record whenever it can be) must be
+    # chainable for it, or nothing installs
     assert cpp.index("LoadStatistics();") < cpp.index("if (!PlanHooks(plan)) return 0;")
-    assert "if (StatsAfterSave && plan.save != LOGS_GS_SAVE && InExe(plan.save)) return false;" in cpp
-    assert "if (StatsAfterSave) {\n        NextSave = (GameStateSlotFn)plan.save;" in cpp
+    assert "plan.chainSave = plan.save == LOGS_GS_SAVE || !InExe(plan.save);" in cpp
+    assert "if (StatsAfterSave && !plan.chainSave) return false;" in cpp
+    assert "if (plan.chainSave) {\n        NextSave = (GameStateSlotFn)plan.save;" in cpp
     # family slots only: never the settings file (0) nor the backup (N + 20), and only after a save that worked
-    assert "if (ok && slot >= 1 && slot <= 5) StatisticsAfterSave(slot);" in cpp
+    assert "if (ok && slot >= 1 && slot <= 5) {\n        DailySaved(slot);" in cpp
+    assert "        StatisticsAfterSave(slot);\n    }" in cpp
     # everyone at home: present, not left home, alive
     assert "if (!v[LOGS_VILLAGER_PRESENT] || v[LOGS_VILLAGER_LEFT_HOME] || I32(v, LOGS_VILLAGER_HEALTH) <= 0) continue;" in cpp
 
