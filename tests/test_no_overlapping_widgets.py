@@ -274,6 +274,7 @@ WINDOWS = {
     "Skin Tones Settings": lambda app: app.open_skin_tone_settings(),
     "Salary Multiplier Settings": lambda app: app.open_slider_settings("SalaryMultiplier"),
     "Bank Interest Rate Settings": lambda app: app.open_slider_settings("BankInterestRate"),
+    "Difficulty Sliders": lambda app: app.open_difficulty_sliders(),
     "How to Use": lambda app: app.show_how_to_use_guide(),
     "Back Up Saves": lambda app: app._show_backup_chooser(_folders(app)),
     "Restore Saves": lambda app: app._show_restore_window(_folders(app)),

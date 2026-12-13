@@ -7629,6 +7629,70 @@
    ]
   },
   {
+   "name": "gui.difficulty_preset_change",
+   "english": "{name} to {number} (was {was})",
+   "room": 90,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_preset_log",
+   "english": "Difficulty Sliders: the {preset} level set {changes}.",
+   "room": 159,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_preset_unchanged_log",
+   "english": "Difficulty Sliders: the {preset} level left every slider as it was.",
+   "room": 201,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_slider_log",
+   "english": "Difficulty Sliders: {name} set to {number} (was {was}).",
+   "room": 165,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_slider_off_note",
+   "english": "(its patch is not ticked)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_sliders_button",
+   "english": "Difficulty Sliders...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_sliders_intro",
+   "english": "Every Difficulty Slider on one page, each beside its patch's name. Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. The bank's rate is 1% to 11%; 10% is the normal game. A slider is used only while its patch is ticked on the Patches tab. Click Enable/Disable Patches again after changing a slider.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_sliders_title",
+   "english": "Difficulty Sliders",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.do_label",
    "english": "Do:",
    "room": 80,
@@ -27403,7 +27467,7 @@
   },
   {
    "name": "setting.FamilyHistory.description.3",
-   "english": "The Family Tree Maker reads it for what the save forgets. Each save slot has its own log beside the save (Virtual Families 1 Patcher\\Save N\\Logs\\Family History). A family that already exists gets what its Family Tree holds, marked \"backfilled, no date\", once. A new family or Start Over clears that slot's folder (a Backups folder in it is kept). The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1logs.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
+   "english": "The Family Tree Maker reads it for what the save forgets. Each save slot has its own log beside the save (Virtual Families 1 Patcher\\Save N\\Logs\\Family History). A family that already exists gets what its Family Tree holds, marked \"backfilled, no date\", once. A new family or Start Over clears that slot's folder (a Backups folder in it and every picture are kept). The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1logs.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
