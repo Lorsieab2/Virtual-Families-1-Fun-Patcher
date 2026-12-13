@@ -122,10 +122,23 @@ static void SaveVillageState(int slot) {
         { L"BankInterestPercent", (unsigned)gVillage.bankRate },
         { L"MaidNextVisit", gVillage.maidNext }, { L"GardenerNextVisit", gVillage.gardenerNext },
     };
+    // the whole [Village] section in one write (this is its only writer), not 15 rewrites of the file per save
+    wchar_t section[1024];
+    int used = 0;
     for (int i = 0; i < (int)(sizeof rows / sizeof rows[0]); ++i) {
         swprintf(s, 32, L"%u", rows[i].value);
-        WritePrivateProfileStringW(L"Village", rows[i].key, s, path);
+        int n = swprintf(section + used, 1024 - used - 1, L"%s=%s", rows[i].key, s);
+        if (n < 0) {   // never: the 15 rows fit in a few hundred characters; one key at a time then, as before
+            for (int k = 0; k < (int)(sizeof rows / sizeof rows[0]); ++k) {
+                swprintf(s, 32, L"%u", rows[k].value);
+                WritePrivateProfileStringW(L"Village", rows[k].key, s, path);
+            }
+            return;
+        }
+        used += n + 1;   // each line ends with a NUL
     }
+    section[used] = 0;   // and the section with a second one
+    WritePrivateProfileSectionW(L"Village", section, path);
 }
 
 static void ApplyVillageEffects();
@@ -136,6 +149,7 @@ static void OutfitsReset();
 static void EventMailAfterLoad(void *state, int slot);  // event_mail.inc (picked e-mails on the computer)
 static void EventMailAfterSave(void *state, int slot);
 static void EventMailReset();
+static void EventMailTick();   // event_mail.inc: a record a load brought, at the next frame (FeaturesTick)
 static void TimeSkipDrop();   // time_skip.inc: a time skip under way ends with its family (Start Over, a new family)
 static void TimeSkipBeforeLoad();             // time_skip.inc: a load drops the skip in memory (its save keeps it)
 static void TimeSkipAfterLoad(void *state, int slot);   // time_skip.inc: the skip that waits in the loaded save
@@ -754,6 +768,7 @@ static void FeaturesTick() {
     FoodClubCatchUp();
     HelpersTick();
     TimeSkipTick();                                  // time_skip.inc: Choose Time Skip Amount's next step
+    EventMailTick();                                 // event_mail.inc: the record a load brought
     DWORD now = GetTickCount();
     if (now - gLastHelperTick < 15000)               // every 15 real seconds
         return;

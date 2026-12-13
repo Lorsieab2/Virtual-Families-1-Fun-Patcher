@@ -91,7 +91,13 @@ class SkinWorld(ReviveWorld):
             return 0, 0
         e.imports.update({"GetPrivateProfileIntW": profile_int, "GetModuleHandleW": module_handle,
                           "GetModuleHandleExW": module_ex, "QueryPerformanceCounter": counter,
-                          "GetTickCount": lambda emu: (0x51515151, 0), "GetCurrentProcessId": lambda emu: (77, 0)})
+                          "GetTickCount": lambda emu: (0x51515151, 0), "GetCurrentProcessId": lambda emu: (77, 0),
+                          # the pre-warm worker: made, but never run here (one thread), so every row it is given stays
+                          # queued and each draw takes it off the queue and makes it itself, as without the worker
+                          "CreateEventW": lambda emu: (0xE0E0, 16), "CreateThread": lambda emu: (0xE0E4, 24),
+                          "SetThreadPriority": lambda emu: (1, 8), "SetEvent": lambda emu: (1, 4)})
+        close = e.imports["CloseHandle"]
+        e.imports["CloseHandle"] = lambda emu: (1, 4) if emu.arg(0) in (0xE0E0, 0xE0E4) else close(emu)
         e.dyn_procs.update({"SDL_CreateRGBSurface": lambda emu: (0, 0), "SDL_FreeSurface": lambda emu: (0, 0),
                             "VF1Logs_Event": log_event,
                             # the log's father of a conception: none known (-1) unless a test sets one
@@ -106,6 +112,9 @@ class SkinWorld(ReviveWorld):
             super()._seams()
         finally:
             e.seam_live = plain
+        # theGraphicsManager::Get: this world draws nothing and has no pictures (tests/skin_emu.py's draws do), so the
+        # portrait rows a new person's hook makes ahead are not made here
+        e.seam_live(0x44F7C0, lambda emu: (0, 0))
 
     def startup(self):
         return s32(self.e.call(self.e.dll_export("VF1Skin_Startup"), ()))

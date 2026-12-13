@@ -1198,6 +1198,27 @@ def with_sharp_picture_fit(data: bytes, fit: str | None) -> bytes:
     return render_ini_section(data, SHARP_PICTURE_SECTION, {SHARP_PICTURE_FIT_KEY: fit}, SHARP_PICTURE_COMMENT)
 
 
+# Stretch to Screen needs Sharp Full Screen Picture's DLL, and that needs Fix Vanilla Game Bugs. When a patch it needs
+# is off, a patch uses Picture size Off and says so in the log: it never fails and never ticks the other patch (the
+# owner, 2026-12-12). The Upscaling tab grays Stretch to Screen out with a note; the command line gets this line.
+SHARP_PICTURE_SETTING_ID = "SharpPicture"
+PICTURE_SIZE_OFF_NOTE = ("Picture size: Off for this patch. Stretch to Screen needs {needs}, which is not ticked "
+                         "(the Patches tab).")
+
+
+def picture_size_fit(args: argparse.Namespace, settings: dict[str, PatchSetting], selected: set[str],
+                     report: dict[str, Any]) -> str | None:
+    """The fit this run writes: --sharp-picture-fit (None: kept as it is), but "bars" (Off) when it asks for stretch
+    while Sharp Full Screen Picture is selected but inactive (a patch it needs is off); that is said in the log."""
+    fit = getattr(args, "sharp_picture_fit", None)
+    if fit != "stretch" or SHARP_PICTURE_SETTING_ID not in report["inactive"]:
+        return fit
+    missing = sorted(setting_prerequisites(settings).get(SHARP_PICTURE_SETTING_ID, frozenset()) - set(selected))
+    emit_progress(args, PICTURE_SIZE_OFF_NOTE.format(
+        needs=", ".join(settings[m].label for m in missing if m in settings)))
+    return "bars"
+
+
 # The Upscaling tab (the owner, 2026-12-08: "I'd like options: Pixel-sharp / the 4k filter (rename to AI 4k filter) /
 # the graphics replacement"; "how about putting the upscale stuff in a new patcher tab?"): the picture's style, in the
 # picture kit's ini contract (picture_kit.styles, shared with every patcher): "Sharp Picture.ini" beside vf1sharp.dll,
@@ -1555,6 +1576,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
         selected = resolve_enabled_settings(settings, args)
         report = effective_settings_report(settings, selected)
         effective = set(report["enabled"])
+        picture_fit = picture_size_fit(args, settings, selected, report)
         pins = manifest_payload_pins(manifest)
         exe_name = validate_exe_name(args.exe_name) if getattr(args, "exe_name", None) else manifest_output_exe_name(manifest)
         dll = resolve_dll_source(args, manifest_path)
@@ -1614,7 +1636,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
                 getattr(args, "skin_tone_random_inheritance", None), getattr(args, "skin_tone_twins", None)),
-                getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
+                picture_fit), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
             sharp_ini = sharp_picture_ini_payload(args, effective, output_dir, writes[SETTINGS_REL])
             if sharp_ini is not None:
                 writes[SHARP_PICTURE_INI_REL] = sharp_ini
@@ -1667,7 +1689,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
                 vf1_custom_events.filters_ini_values(content_filters, "ContentNotes" in effective),
                 CONTENT_FILTERS_COMMENT), getattr(args, "skin_tone_preference", None),
                 getattr(args, "skin_tone_random_inheritance", None), getattr(args, "skin_tone_twins", None)),
-                getattr(args, "sharp_picture_fit", None)), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
+                picture_fit), getattr(args, "check_logs_automatically", None)), getattr(args, "more_events_replace_percent", None))
             sharp_ini = sharp_picture_ini_payload(args, effective, output_dir, writes[SETTINGS_REL])
             if sharp_ini is not None:
                 writes[SHARP_PICTURE_INI_REL] = sharp_ini
@@ -2374,7 +2396,8 @@ def build_parser() -> argparse.ArgumentParser:
                                 "the sides (bars, the default) or stretched to the whole screen (stretch); stretch with "
                                 "--sharp-picture-style pixel-sharp stretches the plain game picture to the screen "
                                 "without the AI 4K Filter (the Upscaling tab's Stretch to Screen with the filter off). "
-                                "Default: kept as it is.")
+                                "While a patch it needs (Fix Vanilla Game Bugs) is off, bars is used and the log says "
+                                "so. Default: kept as it is.")
     apply_cmd.add_argument("--sharp-picture-style", choices=SHARP_PICTURE_STYLES,
                            help="Sharp Full Screen Picture: the Upscaling tab's style, written to \"Sharp Picture.ini\" "
                                 "(ai-4k: the AI 4K Filter, the default; pixel-sharp: each game pixel a crisp block). "

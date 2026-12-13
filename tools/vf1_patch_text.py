@@ -87,7 +87,8 @@ MARKERS = re.compile(r"\b(TR|TR_N)\(\s*$|\b(TR_A|TR_NA)\(\s*(\d+)\s*,\s*$")
 # marked, or listed in NOT_SHOWN with its reason.
 UNSEEN_CALLS = (
     "GetProcAddress", "GetModuleHandleW", "GetModuleHandleA", "LoadLibraryW", "LoadLibraryA", "LoadLibraryExW",
-    "GetPrivateProfileStringW", "GetPrivateProfileIntW", "WritePrivateProfileStringW", "SettingOn", "ReadSetting",
+    "GetPrivateProfileStringW", "GetPrivateProfileIntW", "WritePrivateProfileStringW",
+    "WritePrivateProfileSectionW", "SettingOn", "ReadSetting",
     "WriteSetting", "ReadCount", "WriteCount", "Log", "LogLine", "OutputDebugStringA", "OutputDebugStringW",
     "wcscpy_s", "lstrcmpiW", "memcmp", "memcpy", "strcmp", "_wcsicmp", "wcscmp", "fopen", "_wfopen", "_wfopen_s",
     "CreateFileW", "snprintf", "_snwprintf", "PathAppendW", "wcscat_s", "Str", "SHGetFolderPathW",
@@ -128,6 +129,8 @@ NOT_SHOWN_IN = {
                         "VF1Last_LastOf", "{DESTINATION}", "{SOUVENIR}", " {name}"},
     # the picked e-mails' file: its folder and its first word (event_mail.inc)
     "event_mail.inc": {"Virtual Families 1 Patcher Data\\Event Mail", "VF1EMAIL"},
+    # the resizable dialogs' window property name (resizable.inc)
+    "resizable.inc": {"VF1FunResize"},
     # the time skip's file: its folder and its first word (time_skip.inc)
     "time_skip.inc": {"Virtual Families 1 Patcher Data\\Time Skip", "VF1TSKIP"},
     "more_events_data.inc": {"{he}", "{He}", "{his}", "{His}", "{him}", "{Him}", "{himself}"},
