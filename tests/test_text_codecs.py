@@ -62,8 +62,10 @@ ALLOWED = {
                                          "non-hex field is caught and kept)"),
     ("vf1_move_slot.py", "ascii"): (1, "\"(Save <number>)\"; the family name's bytes are kept as they are"),
     ("vf1_patcher.py", "utf-16"): (2, "settings.ini when it has a UTF-16 BOM (Windows' Unicode ini form)"),
-    ("vf1_patcher.py", "latin-1"): (4, "settings.ini without a BOM (ANSI; every byte round-trips) and the check that "
-                                       "a Check Logs path fits it (one that does not is left out)"),
+    ("vf1_patcher.py", "latin-1"): (4, "settings.ini without a BOM (ANSI; every byte round-trips), kept ANSI only "
+                                       "while all its text is ASCII (encode_ini)"),
+    ("vf1_patcher.py", "utf-16-le"): (1, "settings.ini in Windows' Unicode form (BOM + UTF-16 LE) once any letter in "
+                                         "it is not ASCII (encode_ini); every reader uses the wide profile calls"),
     ("vf1_patcher.py", "ascii"): (3, "HDScale=<number> and the HD art's index.txt (the patcher's own art names)"),
     ("vf1_sex_changes.py", "ascii"): (2, "the M / F letters of a Sex Changes line (errors=\"replace\"); the name "
                                           "goes through vf1_text"),
@@ -231,14 +233,15 @@ def test_a_sex_change_of_a_unicode_name_reads():
     assert sc.parse(raw) == [sc.SexChange("M", "F", UNICODE_NAME), sc.SexChange("F", "M", CP1252_NAME),
                              sc.SexChange("M", "F", ASCII_NAME)]               # a non-ASCII letter: not a change
 
-def test_check_logs_paths_go_in_as_they_are_or_are_left_out():
+def test_check_logs_paths_go_in_whatever_their_letters():
     ascii_ini = vp.with_check_logs(b"", "on", python=r"C:\Python\pythonw.exe", patcher=r"C:\Patcher")
     assert ascii_ini == (b"[CheckLogs]\r\n" + vp.CHECK_LOGS_COMMENT.encode("ascii")
                          + b"\r\nAutomatic=1\r\nPython=C:\\Python\\pythonw.exe\r\nPatcher=C:\\Patcher\r\n")
-    single = vp.with_check_logs(b"", "on", python=rf"C:\{CP1252_NAME}\pythonw.exe", patcher=r"C:\Patcher")
-    assert b"Python=C:\\Zo\xeb\\pythonw.exe\r\n" in single
-    data = vp.with_check_logs(b"", "on", python=rf"C:\{UNICODE_NAME}\pythonw.exe", patcher=rf"C:\{UNICODE_NAME}")
-    assert vp.read_ini_section(data, vp.CHECK_LOGS_SECTION) == {"Automatic": "1"}
+    for name in (CP1252_NAME, UNICODE_NAME):                    # "Zoë" too: ANSI would read it by the PC's code page
+        data = vp.with_check_logs(b"", "on", python=rf"C:\{name}\pythonw.exe", patcher=rf"C:\{name}")
+        assert data.startswith(b"\xff\xfe")
+        assert vp.read_ini_section(data, vp.CHECK_LOGS_SECTION) == {
+            "Automatic": "1", "Python": rf"C:\{name}\pythonw.exe", "Patcher": rf"C:\{name}"}
 
 
 def test_a_unicode_ini_keeps_its_form():
