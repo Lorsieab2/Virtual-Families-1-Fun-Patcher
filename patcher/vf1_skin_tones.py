@@ -60,6 +60,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+import vf1_long_paths as lp
 from vf1_window_text import T, W
 
 # The tones' names: English in the logs (tone_name), and through T the words the Skin Tones window shows (tone_label).
@@ -345,7 +346,7 @@ def _family_tree_key(save) -> tuple[int, int, int] | None:
 
 def _read(path: Path) -> bytes | None:
     try:
-        return path.read_bytes()
+        return lp.long_path(path).read_bytes()
     except FileNotFoundError:
         return None
     except OSError as exc:
@@ -385,7 +386,7 @@ def read_family(folder: Path, slot: int) -> Family:
     family = Family(folder, slot)
     save_file = folder / f"{vf1_save.SAVE_PREFIX}{slot}.ldw"
     try:
-        data = save_file.read_bytes()
+        data = lp.long_path(save_file).read_bytes()
     except FileNotFoundError:
         family.problem = T("skin_tones.no_family", "This slot has no family.")
         return family
@@ -547,18 +548,18 @@ def _refuse_if_running(folder: Path, processes) -> None:
 def _write_atomically(path: Path, data: bytes) -> None:
     temporary = path.with_name(f"{path.name}.skin-{uuid.uuid4().hex[:12]}.tmp")
     try:
-        with temporary.open("xb") as handle:
+        with lp.long_path(temporary).open("xb") as handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        os.replace(lp.long_path(temporary), lp.long_path(path))
     except BaseException:
         try:
-            temporary.unlink()
+            lp.long_path(temporary).unlink()
         except OSError:
             pass
         raise
-    if path.read_bytes() != data:
+    if lp.long_path(path).read_bytes() != data:
         raise SkinToneError(f"{path.name} did not read back as written.")
 
 
@@ -594,13 +595,13 @@ def log_changes(folder: Path, slot: int, changes: list[Change], generations: int
         return None
     number = 1
     for path in files:
-        text = vf1_text.decode_lines(path.read_bytes())
+        text = vf1_text.decode_lines(lp.long_path(path).read_bytes())
         number = max([number] + [int(n) + 1 for n in _CHANGED.findall(text)])
     newest = files[-1]
-    data = newest.read_bytes()
+    data = lp.long_path(newest).read_bytes()
     prefix = b"" if not data or data.endswith(b"\n") else b"\r\n"
     text = "".join(history_record(c, generations, when, number + k, how) for k, c in enumerate(changes))
-    with open(newest, "ab") as out:
+    with open(lp.long_path(newest), "ab") as out:
         out.write(prefix + text.encode("utf-8"))
     return newest
 
@@ -636,7 +637,7 @@ def set_tones(folder: Path, slot: int, wanted: dict[int, int], processes=None,
     _refuse_if_running(folder, controller)        # the backup took a moment
     path, original = family.path, family.data
     try:
-        changed_meanwhile = path.read_bytes() != original
+        changed_meanwhile = lp.long_path(path).read_bytes() != original
     except OSError as exc:
         raise SkinToneError(f"{path.name} could not be read again, so nothing was changed ({exc}).") from exc
     if changed_meanwhile:
@@ -645,12 +646,12 @@ def set_tones(folder: Path, slot: int, wanted: dict[int, int], processes=None,
                             f"A backup is in {backup.backup_folder}.")
     try:
         _write_atomically(path, new_bytes)
-        if read(path.read_bytes()) != expected:
+        if read(lp.long_path(path).read_bytes()) != expected:
             raise SkinToneError(f"{path.name} does not hold the new skin tones.")
     except (OSError, SkinToneError) as exc:
         problem = None
         try:
-            if path.read_bytes() != original:
+            if lp.long_path(path).read_bytes() != original:
                 _write_atomically(path, original)
         except (OSError, SkinToneError) as undo:
             problem = undo
@@ -845,7 +846,7 @@ def tree_tones(folder: Path, slot: int, family: Family | None = None) -> tuple[F
     out: list[TreeTone] = []
     save = None
     if family.problem is None and family.tones is not None:
-        save = vf1_save.parse_save((folder / f"{vf1_save.SAVE_PREFIX}{slot}.ldw").read_bytes())
+        save = vf1_save.parse_save(lp.long_path(folder / f"{vf1_save.SAVE_PREFIX}{slot}.ldw").read_bytes())
     people = family.tones.people if family.tones is not None else []
     household: dict[tuple, list[Member]] = {}
     living: dict[int, tuple[int, bytes]] = {}

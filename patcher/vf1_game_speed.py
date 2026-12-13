@@ -106,6 +106,7 @@ from datetime import datetime
 from pathlib import Path
 
 import vf1_genealogy as gen
+import vf1_long_paths as lp
 import vf1_rename_family as rename_family
 import vf1_save as save_format
 import vf1_save_backup as save_backup
@@ -342,7 +343,7 @@ def read_slots(folder: Path) -> list[SlotSpeed]:
     for slot in SLOTS:
         path = rename_family.save_path(folder, slot)
         try:
-            data = path.read_bytes()
+            data = lp.long_path(path).read_bytes()
         except FileNotFoundError:
             slots.append(SlotSpeed(slot, None, None, T("game_speed.no_family", "This slot has no family."),
                                    empty=True))
@@ -377,18 +378,18 @@ def _write_atomically(path: Path, data: bytes) -> None:
     """Replace ``path`` with ``data`` through a temporary file, then verify."""
     temporary = path.with_name(f"{path.name}.speed-{uuid.uuid4().hex[:12]}.tmp")   # a leftover never blocks the next one
     try:
-        with temporary.open("xb") as handle:
+        with lp.long_path(temporary).open("xb") as handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        os.replace(lp.long_path(temporary), lp.long_path(path))
     except BaseException:
         try:
-            temporary.unlink()
+            lp.long_path(temporary).unlink()
         except OSError:
             pass
         raise
-    if path.read_bytes() != data:
+    if lp.long_path(path).read_bytes() != data:
         raise SpeedError(f"{path.name} did not read back as written.")
 
 
@@ -439,7 +440,7 @@ def set_speed(
     _refuse_if_running(folder, controller)
     path = rename_family.save_path(folder, slot)
     try:
-        original = path.read_bytes()
+        original = lp.long_path(path).read_bytes()
     except FileNotFoundError as exc:
         raise SpeedError(f"Save {slot} has no family ({path.name} is missing).") from exc
     except OSError as exc:
@@ -454,14 +455,14 @@ def set_speed(
     _refuse_if_running(folder, controller)        # the backup took a moment
     written: list[tuple[Path, bytes]] = []
     try:
-        if path.read_bytes() != original:
+        if lp.long_path(path).read_bytes() != original:
             raise SpeedError(f"{path.name} changed while its speed was being set.")
         for sidecar, old, _new in children:
-            if sidecar.read_bytes() != old:
+            if lp.long_path(sidecar).read_bytes() != old:
                 raise SpeedError(f"{sidecar.name} changed while the speed was being set.")
         written.append((path, original))
         _write_atomically(path, updated)
-        data = path.read_bytes()
+        data = lp.long_path(path).read_bytes()
         state = read_state(data)
         if data != updated or state is None or state.label != target \
                 or not only_speed_fields_differ(original, data):
@@ -475,7 +476,7 @@ def set_speed(
         problems = []
         for where, before_bytes in reversed(written):
             try:
-                if where.read_bytes() != before_bytes:
+                if lp.long_path(where).read_bytes() != before_bytes:
                     _write_atomically(where, before_bytes)
             except (OSError, SpeedError) as undo:
                 problems.append(f"{where.name}: {undo}")
@@ -524,11 +525,11 @@ def backup_slot_saves(backup: Path) -> list[tuple[int, Path]]:
     """(slot, file) for each slot save "Virtual Families<1-5>.ldw" directly in a backup folder, by slot."""
     found: list[tuple[int, Path]] = []
     try:
-        entries = list(backup.iterdir())
+        entries = list(lp.iterdir(backup))
     except OSError:
         return found
     for entry in entries:
-        if save_backup.is_slot_save(Path(entry.name)) and entry.is_file():
+        if save_backup.is_slot_save(Path(entry.name)) and lp.long_path(entry).is_file():
             found.append((_save_name(entry.name)[1], entry))
     return sorted(found)
 
@@ -538,7 +539,7 @@ def read_backup_slots(backup: Path) -> list[SlotSpeed]:
     slots: list[SlotSpeed] = []
     for number, path in backup_slot_saves(backup):
         try:
-            data = path.read_bytes()
+            data = lp.long_path(path).read_bytes()
         except OSError as exc:
             slots.append(SlotSpeed(number, None, None, T("game_speed.not_read", "The save could not be read: {error}",
                                                          error=exc)))
@@ -574,7 +575,7 @@ def _rewrite_backup_save(backup: Path, path: Path, data: bytes, changed: bytes) 
     all of them are put back as they were and BackupError says so: a file reported as left as it is always is."""
     import vf1_genealogy as genealogy
     name = path.name
-    found = path.stat()
+    found = lp.long_path(path).stat()
     times = (found.st_atime_ns, found.st_mtime_ns)
     prefix, number = _save_name(name)
     try:
@@ -588,22 +589,22 @@ def _rewrite_backup_save(backup: Path, path: Path, data: bytes, changed: bytes) 
         save_backup._write_save(path, changed, data)
         save_backup._keep_times(path, times)
         for sidecar, old, new in sidecars:
-            kept = sidecar.stat()
+            kept = lp.long_path(sidecar).stat()
             written.append((sidecar, old, (kept.st_atime_ns, kept.st_mtime_ns)))
             save_backup._write_save(sidecar, new, old)
-            if genealogy.sidecar_key(sidecar.read_bytes()) != (genealogy.fnv1a64(changed), len(changed)):
+            if genealogy.sidecar_key(lp.long_path(sidecar).read_bytes()) != (genealogy.fnv1a64(changed), len(changed)):
                 raise save_backup.BackupError(f"{sidecar.name} did not match the changed save.")
             save_backup._keep_times(sidecar, written[-1][2])
     except (OSError, save_backup.BackupError) as exc:
         problems = []
         for where, before, when in reversed(written):
             try:
-                if where.read_bytes() != before:
+                if lp.long_path(where).read_bytes() != before:
                     save_backup._swap_in(where, before)
-                if where.read_bytes() != before:
+                if lp.long_path(where).read_bytes() != before:
                     problems.append(where.name)
                 if when is not None:
-                    os.utime(where, ns=when)
+                    os.utime(lp.long_path(where), ns=when)
             except OSError:
                 problems.append(where.name)
         if problems:
@@ -629,8 +630,8 @@ def set_backup_speed(save_folder: Path, backup: Path, target: str, slot: int | N
     if target not in TARGETS:
         raise SpeedError(f"{target!r} is not a speed this tool sets.")
     try:
-        ours = {info.path.resolve() for info in save_backup.list_backups(save_folder)}
-        chosen = backup.resolve()
+        ours = {lp.resolve(info.path) for info in save_backup.list_backups(save_folder)}
+        chosen = lp.resolve(backup)
     except OSError as exc:
         raise save_backup.BackupError(f"The backups of {save_folder.name} could not be read ({exc}).") from exc
     if chosen not in ours:
@@ -643,7 +644,7 @@ def set_backup_speed(save_folder: Path, backup: Path, target: str, slot: int | N
     for _number, path in saves:
         name = path.name
         try:
-            data = path.read_bytes()
+            data = lp.long_path(path).read_bytes()
             state = read_state(data)
             if state is None:
                 outcome.skipped.append((name, T("game_speed.skip_unreadable", "not a save whose speed can be read")))
@@ -674,7 +675,7 @@ def unpaused_backup_saves(save_folder: Path) -> list[Path]:
     for info in save_backup.list_backups(save_folder):
         for _number, path in backup_slot_saves(info.path):
             try:
-                if save_backup.pause_save_bytes(path.read_bytes()) is not None:
+                if save_backup.pause_save_bytes(lp.long_path(path).read_bytes()) is not None:
                     found.append(path)
             except (OSError, save_backup.BackupError):
                 continue
@@ -715,7 +716,7 @@ def pause_saves(paths: list[Path], processes: save_backup.ProcessController | No
             outcome.skipped.append((path, T("game_speed.skip_running", "{exe} is running", exe=exe)))
             continue
         try:
-            before = path.read_bytes()
+            before = lp.long_path(path).read_bytes()
             paused = save_backup.pause_save_bytes(before)
             if paused is None:
                 outcome.already.append(path)

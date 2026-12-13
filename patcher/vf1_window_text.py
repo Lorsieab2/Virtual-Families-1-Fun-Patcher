@@ -26,6 +26,7 @@ import threading
 from pathlib import Path
 
 import translation_format as tfmt
+from vf1_long_paths import shown_path
 
 SOURCE = "patch"
 PREFIX = "window."
@@ -97,7 +98,8 @@ def _fill(text: str, values: dict) -> str:
         text = tfmt.evaluate(text, _code, numbers, sexes)
     except (ValueError, IndexError):
         pass
-    return _VARIABLE.sub(lambda m: str(values[m.group(1)]) if m.group(1) in values else m.group(0), text)
+    # A path (or an error quoting one) is shown in its ordinary form, never the \\?\ form the file calls use.
+    return _VARIABLE.sub(lambda m: shown_path(values[m.group(1)]) if m.group(1) in values else m.group(0), text)
 
 
 def _one(name: str | None, english: str) -> str:
