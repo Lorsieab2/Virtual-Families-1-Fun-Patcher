@@ -8108,6 +8108,14 @@
    ]
   },
   {
+   "name": "gui.link.save_folder",
+   "english": "Save Folder...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.link.skin_tones",
    "english": "Skin Tones...",
    "room": 80,
