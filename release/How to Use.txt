@@ -386,6 +386,18 @@ back to the birth tone. Free. The files are in the save slot's own Virtual
 Families 1 Patcher\Save N\Data folder; Copy, Move and Delete Player Slot and
 Back Up Saves carry them. Not yet tested in a running game.
 
+Upgrades Button on the Details Screen (on by default): an Upgrades button
+beside Done on a family member's Details screen opens Villager Upgrades, as
+in Virtual Villagers. Each row asks "Do you want to buy ... for $N?" first.
+Change Appearance ($5,000) then opens a preview: pick a head and an outfit,
+the head look (Auto, Young or Old, or Random for Young or Old), Random head,
+Random body, the skin tone with Reset to birth tone (needs Skin Tones),
+Gender presentation and Change sex... (need Change Sex and Gender
+Presentation), Undo changes and Reset to original (needs Original Looks).
+OK charges once, only if the head, outfit or head look changed; the skin tone
+and gender presentation are free. Cancel changes nothing. Not yet tested in a
+running game.
+
 Big Game Window (1024x768) (on by default): the game's window opens at
 1024x768 (the Virtual Villagers games' size) instead of 800x600, about the
 same middle of the screen, and comes back at 1024x768 after full screen,
