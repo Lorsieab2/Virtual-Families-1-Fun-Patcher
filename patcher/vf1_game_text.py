@@ -33,6 +33,7 @@ from functools import lru_cache
 from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, ttk
 
+import scroll_both
 import vf1_game_fonts as gf
 import vf1_picture_image as pi
 import vf1_text
@@ -450,7 +451,7 @@ class TextTab:
         box = ttk.Frame(left)
         box.pack(fill="x", pady=(8, 0))
         self.text = tk.Text(box, height=5, width=60, wrap="none", undo=True, font=("Segoe UI", 11))
-        bar = ttk.Scrollbar(box, orient="vertical", command=self.text.yview)
+        bar = scroll_both.AlwaysScrollbar(box, orient="vertical", command=self.text.yview)
         self.text.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         self.text.pack(side="left", fill="x", expand=True)
@@ -485,8 +486,8 @@ class TextTab:
         holder.columnconfigure(0, weight=1)
         self.canvas = tk.Canvas(holder, width=PREVIEW_W, height=PREVIEW_H, highlightthickness=1,
                                 highlightbackground="#c0c0c0", background="#2d3b4c")
-        ys = ttk.Scrollbar(holder, orient="vertical", command=self.canvas.yview)
-        xs = ttk.Scrollbar(holder, orient="horizontal", command=self.canvas.xview)
+        ys = scroll_both.AlwaysScrollbar(holder, orient="vertical", command=self.canvas.yview)
+        xs = scroll_both.AlwaysScrollbar(holder, orient="horizontal", command=self.canvas.xview)
         self.canvas.configure(yscrollcommand=ys.set, xscrollcommand=xs.set)
         self.canvas.grid(row=0, column=0, sticky="nsew")
         ys.grid(row=0, column=1, sticky="ns")
@@ -532,7 +533,7 @@ class TextTab:
         box = ttk.Frame(pane)
         box.pack(fill="both", expand=True, pady=(4, 0))
         self.result_list = tk.Listbox(box, font=("Segoe UI", 11), activestyle="dotbox", height=6)
-        sb = ttk.Scrollbar(box, orient="vertical", command=self.result_list.yview)
+        sb = scroll_both.AlwaysScrollbar(box, orient="vertical", command=self.result_list.yview)
         self.result_list.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
         self.result_list.pack(side="left", fill="both", expand=True)
