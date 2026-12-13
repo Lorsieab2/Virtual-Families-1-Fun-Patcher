@@ -132,7 +132,10 @@ def test_every_patch_line_has_a_key_in_the_template(monkeypatch):
     assert entries[0].key.startswith("strings/4~")                      # the game's lines first
     for row in rows:
         assert tfmt.make_key("patch", row["id"], row["english"]) in keys, row["english"]
-    patch = [e for e in entries if e.key.startswith("patch/")]
+    # The patcher's own window lines are patch/window.<name> (vf1_window_text): the rest are the DLLs' lines.
+    window = {e.key for e in entries if e.key.startswith("patch/" + vts.WINDOW_PREFIX)}
+    assert window == {e.key for e in vts.window_entries()}
+    patch = [e for e in entries if e.key.startswith("patch/") and e.key not in window]
     assert len(patch) == len(rows) == len({e.key for e in patch}) == len({vts.tfmt.base_key(e.key) for e in patch})
     for e in patch:
         assert e.max_length and e.notes.startswith("vf1fun: ")
