@@ -92,27 +92,37 @@ def test_the_virustotal_key_is_a_secret_only_in_one_steps_environment_and_never_
         assert "VT_API_KEY" not in (job.get("env") or {})
 
 
-def test_the_rescan_runs_on_push_to_main_under_translations_and_writes_the_record():
-    # The Virtual Villagers Fun Patcher's translation-record.yml: scan, validate, record, commit.
+def test_the_record_workflow_pushes_nothing_and_fails_when_the_manifest_is_stale():
+    # The Virtual Villagers Fun Patcher's translation-record.yml (its #1025): the branch ruleset refuses the
+    # workflow's own pushes, so translations-rescan.yml only checks: it regenerates the manifest and fails when
+    # the committed one differs.
+    text = RESCAN.read_text(encoding="utf-8")
+    body = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    assert re.findall(r"^\s+([\w-]+): (?:read|write)$", body, re.M) == ["contents"]
+    assert "contents: read" in body
+    assert not re.search(r": write\b", body)
+    for forbidden in ("git push", "git commit", "gh pr", "gh api"):
+        assert forbidden not in body, forbidden
+    assert "run: python -I scripts/translation_record.py" in body
+    assert 'git status --porcelain -- "$manifest"' in body
+    assert "translation record out of date" in body
+    assert "exit 1" in body
     flow = load(RESCAN)
-    assert on(flow) == {"push": {"branches": ["main"], "paths": ["translations/**", "!translations/manifest.json"]},
-                        "workflow_dispatch": None}
-    assert flow["permissions"] == {"contents": "write"}                  # only contents may write
+    assert flow["name"] == "Translation rescan"
+    assert on(flow) == {"push": {"branches": ["main"], "paths": ["translations/**"]}, "workflow_dispatch": None}
     assert flow["concurrency"] == {"group": "translation-record", "cancel-in-progress": False}
-    job = flow["jobs"]["scan"]
-    assert job["if"] == "github.ref == 'refs/heads/main'" and "permissions" not in job
-    steps = job["steps"]
-    record = next(s for s in steps if s.get("id") == "record")
-    assert record["run"] == "python -I scripts/translation_record.py"
-    commit = steps[steps.index(record) + 1]["run"]
-    order = [commit.index(part) for part in ("set -euo pipefail", 'git config user.name "github-actions[bot]"',
-                                             'git config user.email ""', "git add -- translations/manifest.json",
-                                             "git diff --cached --quiet", "git commit", "git push origin HEAD")]
-    assert order == sorted(order)
-    assert "git add -A" not in commit and "git add ." not in commit                # only the record is committed
-    assert steps[-1]["if"] == "steps.record.outputs.left_out != '0'" and "exit 1" in steps[-1]["run"]
-    for step in steps:
-        assert "${{" not in step.get("run", "")
+    steps = flow["jobs"]["record"]["steps"]
+    checkout = steps[0]
+    assert checkout["with"] == {"fetch-depth": 0, "persist-credentials": False}
+    names = [s.get("name") for s in steps]
+    record, check, keep = (names.index("Scan and validate every translation; write the manifest"),
+                           names.index("Check that the committed manifest is current"),
+                           names.index("Keep the regenerated manifest"))
+    assert record < check < keep and steps[check]["id"] == "check" and steps[record]["id"] == "record"
+    assert steps[keep]["if"] == "failure() && steps.check.outcome == 'failure'"
+    assert steps[keep]["with"]["name"] == "translation-manifest"
+    left_out = steps[names.index("Fail when a file was left out of the record")]
+    assert left_out["if"] == "!cancelled() && steps.record.outputs.left_out != '0'" and "exit 1" in left_out["run"]
 
 
 def test_the_scripts_never_run_a_submitted_file():
