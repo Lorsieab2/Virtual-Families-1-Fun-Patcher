@@ -986,6 +986,7 @@
         "Stretch to Screen: the picture fills the whole screen; everything looks a little wider.",
         "With the AI 4K Filter off, Stretch to Screen stretches the plain game picture (Pixel-Sharp: each game pixel a crisp square block).",
         "Keep Fix Vanilla Game Bugs on: it puts the mouse in the right spot.",
+        "While Fix Vanilla Game Bugs is off, Stretch to Screen is grayed out with a short note and the patch uses Off; your choice is kept for when you tick it again.",
         "Off in Default Patches, Select All Patches and Owner's Defaults. Patch again after a change."
       ]
     },
