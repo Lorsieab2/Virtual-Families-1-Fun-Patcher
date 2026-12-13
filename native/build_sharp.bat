@@ -22,9 +22,15 @@ if not exist "%SHADERS%" mkdir "%SHADERS%"
 for %%E in (ed_step1 ed_step2 fit_rows fit_columns pixel_sharp) do (
     "%FXC%" /nologo /T ps_3_0 /E %%E /O3 /Vn g_sp_%%E /Fh "%SHADERS%\sharp_picture_%%E.h" "%ROOT%\native\common\sharp_picture.hlsl" >nul || exit /b 1
 )
-cl /nologo /O2 /MT /W4 /WX /LD /GS /I "%SHADERS%" /I "%ROOT%\native\common" "%ROOT%\native\vf1sharp\vf1sharp.c" /Fo"%BUILD%\vf1sharp.obj" /Fe"%BUILD%\vf1sharp.dll" /link user32.lib kernel32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1
+rem HD Graphics (native\vf1sharp\hd: the Virtual Villagers Fun Patcher's HD renderer): its shaders, hd_shaders.hlsl
+rem byte for byte, compiled the way VV's build compiles them.
+"%FXC%" /nologo /T vs_3_0 /E vs_draw /O3 /Vn g_hd_vs_draw /Fh "%SHADERS%\hd_vs_draw.h" "%ROOT%\native\vf1sharp\hd\hd_shaders.hlsl" >nul || exit /b 1
+for %%E in (ps_tex ps_color ps_box ps_tint ps_sdl) do (
+    "%FXC%" /nologo /T ps_3_0 /E %%E /O3 /Vn g_hd_%%E /Fh "%SHADERS%\hd_%%E.h" "%ROOT%\native\vf1sharp\hd\hd_shaders.hlsl" >nul || exit /b 1
+)
+cl /nologo /O2 /MT /W4 /WX /LD /GS /I "%SHADERS%" /I "%ROOT%\native\common" /I "%ROOT%\native\vf1sharp\hd" "%ROOT%\native\vf1sharp\vf1sharp.c" /Fo"%BUILD%\vf1sharp.obj" /Fe"%BUILD%\vf1sharp.dll" /link user32.lib kernel32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1
 if not exist "%BUILD%\vf1sharp.dll" exit /b 1
 if /i not "%~1"=="harness" exit /b 0
-cl /nologo /O2 /MT /W4 /WX /LD /GS /DVF1_TEST /I "%SHADERS%" /I "%ROOT%\native\common" "%ROOT%\native\vf1sharp\vf1sharp.c" /Fo"%BUILD%\vf1sharp_test.obj" /Fe"%BUILD%\vf1sharp.test.dll" /link user32.lib kernel32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1
+cl /nologo /O2 /MT /W4 /WX /LD /GS /DVF1_TEST /I "%SHADERS%" /I "%ROOT%\native\common" /I "%ROOT%\native\vf1sharp\hd" "%ROOT%\native\vf1sharp\vf1sharp.c" /Fo"%BUILD%\vf1sharp_test.obj" /Fe"%BUILD%\vf1sharp.test.dll" /link user32.lib kernel32.lib /NXCOMPAT /SAFESEH:NO || exit /b 1
 cl /nologo /O2 /MT /W4 /GS /D_CRT_SECURE_NO_WARNINGS "%ROOT%\native\vf1sharp\sharp_picture_harness.c" "%ROOT%\native\vf1sharp\vv4k_filters.c" /Fo"%BUILD%\\" /Fe"%BUILD%\sharp_picture_harness.exe" /link user32.lib gdi32.lib kernel32.lib /BASE:0x30000000 /DYNAMICBASE:NO || exit /b 1
 if not exist "%BUILD%\sharp_picture_harness.exe" exit /b 1

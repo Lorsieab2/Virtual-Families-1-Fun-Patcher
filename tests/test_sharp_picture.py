@@ -399,7 +399,8 @@ def test_the_upscaling_tab(app):
     radios = [w for w in _walk(tab) if w.winfo_class() == "TRadiobutton" and w not in preview]
     assert [s[0] for s in gui.picture_kit.STYLES] == ["ai-4k", "pixel-sharp"]          # no Upscaled Art
     assert [r.cget("text") for r in radios] == [gui.UPSCALING_FIT_OFF, gui.UPSCALING_FIT_STRETCH] + \
-        [f"{label}: {about}" for _k, label, about in gui.picture_kit.STYLES]
+        [f"{label}: {about}" for _k, label, about in gui.picture_kit.STYLES] + \
+        [label for _value, label in gui.PICTURE_HD_CHOICES]                     # HD Graphics (Disabled / 2x / 4x)
     texts = [w.cget("text") for w in _walk(tab) if w.winfo_class() == "TLabel"]
     for words in (gui.UPSCALING_TAB_INTRO, gui.UPSCALING_FIT_LABEL, gui.UPSCALING_FILTER_NOTE):
         assert words in texts, words
@@ -407,7 +408,7 @@ def test_the_upscaling_tab(app):
     assert [c.cget("text") for c in checks] == [gui.UPSCALING_FILTER_LABEL]
     assert str(checks[0].cget("variable")) == str(app.setting_vars[ROW_ID])
     assert {"sharp_picture_fit", "patch:" + ROW_ID} <= app.help_keys
-    assert app.upscaling_hd_frame.winfo_children() == []                         # HD art's place, empty for now
+    assert app.upscaling_hd_frame.winfo_children() != []                         # HD Graphics in HD art's place
     assert not any("Upscaled" in str(w.cget("text")) for w in _walk(tab) if w.winfo_class() in ("TLabel",
                                                                                               "TRadiobutton"))
     # not on the Patches tab, no Settings window
@@ -417,8 +418,8 @@ def test_the_upscaling_tab(app):
     # the switch: style and Strength grayed out while it is off; Picture size never
     scale = next(w for w in _walk(tab) if w.winfo_class() == "Scale")
     app.setting_vars[ROW_ID].set(False)
-    assert all(r.instate(["disabled"]) for r in radios[2:]) and str(scale.cget("state")) == "disabled"
-    assert not any(r.instate(["disabled"]) for r in radios[:2])
+    assert all(r.instate(["disabled"]) for r in radios[2:4]) and str(scale.cget("state")) == "disabled"
+    assert not any(r.instate(["disabled"]) for r in radios[:2] + radios[4:])   # Picture size and HD Graphics never
     checks[0].invoke()
     assert app.setting_vars[ROW_ID].get() is True
     assert not any(r.instate(["disabled"]) for r in radios) and str(scale.cget("state")) == "normal"
@@ -522,7 +523,9 @@ def test_the_guides_name_it():
 
 def test_vf1fun_starts_it_before_the_mouse_fix():
     start = 'LoadFixCompanion(L"vf1sharp.dll", "VF1SharpPicture_Startup");'
-    assert CPP.count('L"vf1sharp.dll"') == 1
+    assert CPP.count('LoadFixCompanion(L"vf1sharp.dll"') == 1
+    # HD Graphics' start, last, only asks the DLL already loaded (tests/test_hd_renderer_vf1.py)
+    assert CPP.count('L"vf1sharp.dll"') == 2 and 'GetModuleHandleW(L"vf1sharp.dll")' in CPP
     assert re.search(r'if \(SettingOn\(L"SharpPicture", false\)\)\s+' + re.escape(start), CPP)
     assert CPP.index(start) < CPP.index('LoadFixCompanion(L"vf1fsmouse.dll"')
 
