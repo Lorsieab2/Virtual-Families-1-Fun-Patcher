@@ -13,7 +13,7 @@ static const double SkinLipStandL = 0.05, SkinLipStandC = 0.03, SkinLipReach = 0
 static const int SkinLipSteps = 16, SkinLipEdge = 2, SkinLipEyeRows = 4, SkinLipPull = 3;
 static const int SkinLipEyeTall = 3, SkinLipEyeGap = 1, SkinLipRing = 2, SkinLipNear = 3;
 static const unsigned SkinHeadMin = 15;
-static const unsigned SkinSolidShare = 128;
+static const unsigned SkinSolidShare = 128, SkinSolidAlpha = 128;
 static const unsigned SkinPercentiles[3] = { 2, 50, 98 };
 static const unsigned SkinAnchorSteps = 24, SkinFrameFull = 10;
 

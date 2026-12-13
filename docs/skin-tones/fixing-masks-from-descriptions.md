@@ -13,7 +13,7 @@ scripts are in the VF2 patcher (`runtime/tools/`).
 | the workbench's `VF1` folder | `layers\<sheet>\Skin mask.png` for each sheet: white, the skin is its ALPHA (the 11-26 colour masks the patcher shipped before this fix) | no (the owner's workbench) |
 | the vanilla game's `Images` folder | the game's own sheets (`male_bodies00.png`, ...), read only | no (game art is never committed) |
 | `tools/skin_masks_from_descriptions.py` | turns the descriptions into fixed masks | yes |
-| `tools/vf1_skin_masks.py`, `tools/skin_mask_rules.py` | the patcher's own tool that builds the shipped masks from a workbench (1-bit; eye whites and old heads) | yes (unchanged) |
+| `tools/vf1_skin_masks.py`, `tools/skin_mask_rules.py` | the patcher's own tool that builds the shipped masks from a workbench (1-bit; eye whites and old heads; the skin's see-through outline, 2026-12-13) | yes |
 | `tools/skin_mask_previews.py` | before/after pictures, difference maps and the containment check | yes |
 | `patcher/vf1_skin_art.py` | the patcher's recolour (`Band`, `share`), used by the previews | yes (unchanged) |
 
@@ -529,6 +529,35 @@ cells, 1,522 pixels:
 them from the eye-white and old-head rules, and the audits count them as owner-approved
 (`skin_vf_marks.approved_skin`). Tests: `tests/test_skin_face_spots.py`. The list is applied before the BOTH EYES
 ALIKE list (above), which `tools/vf1_skin_masks.py` applies last.
+
+## The skin's see-through outline (2026-12-13)
+
+The owner's rule: every light skin pixel gets toned, except eyes, brows, lips and hair. The main PC found faint
+outline pixels of an arm left untoned (the girl's green striped dress, `highrez_bodies_final2` row 8, column 1): light
+dots round the arm on a dark tone, with HD off too. The cause was in `tools/vf1_skin_masks.py`: the workbench's
+`Skin mask.png` carries the art's own alpha on every painted pixel, and the 1-bit cut (alpha 128 or more is skin)
+dropped every painted edge pixel the art draws part see-through; the unpainted faint edge beyond it was never in.
+
+`outline_skin`, last of all in `tools/vf1_skin_masks.py` (after BOTH EYES ALIKE), on every sheet: a pixel the art
+draws part see-through (alpha 1 to 254) that touches the skin in its cell is skin when its colour is the skin's: on the
+hue of the cell's opaque skin (within 40 degrees, chroma 0.02 or more), no darker than that skin's 2nd percentile less
+0.05 (the recolour's reach: the dark drawn outline stays as it is), and nearer (OKLab) to an opaque skin pixel within
+3 pixels than to any other opaque pixel there (cloth, hair, an eye, the lips). On a head sheet an eye's near-white
+(L 0.80 or more, chroma under 0.05), the lips' red to pink (hue 330 to 49 degrees, chroma 0.06 or more), a brow's dark
+(0.25 under the cell's skin middle) and a stock eye-white pixel the BOTH EYES ALIKE list put back never are. It runs
+again until no such pixel is left, so a two-pixel outline is skin as far as it keeps the skin's colour, and it only
+adds whole pixels. Tests: `tests/test_skin_mask_outline.py` (no such pixel is left on any shipped mask; the dress's
+arm is toned; the portrait bodies keep their old average colour).
+
+The outline must not change the colour of the rest of the skin (the VF main PC, 2026-12-13). The recolour counted
+every mask pixel alike in each person's reach and middle, so the darker edge pixels made the rest of a body 3 to 7
+levels lighter. Now, on a body sheet, a pixel the sprite draws under alpha 128 is toned but not counted
+(`vf1_skin_art.Band.counted`, `SOLID_ALPHA`; vf1skin.cpp `Counted`, `SkinSolidAlpha`): every body pixel the masks
+had before was at least that opaque, so a body's counted skin is what it was but for the few outline pixels drawn at
+128 or more. A head sheet counts every skin pixel as before (its masks have had their soft face outline since FACE
+FINISH, and leaving those out moved heads 2 to 5 levels).
+
+OUTLINE_COUNTS
 
 ## Steps and commands, in order
 

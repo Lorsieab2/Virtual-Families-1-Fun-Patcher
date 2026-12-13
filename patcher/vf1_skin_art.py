@@ -43,6 +43,9 @@ MakeRow) and tests/test_skin_tone_draw.py holds the DLL's pixels to this file's,
     share of the tone is its mask value against the sprite's own alpha (share()); a part-shared pixel is that share
     of the tone over the game's own colour (blend()), and the cell's percentiles and average count only pixels with a
     share of SOLID_SHARE or more -- the Virtual Villagers patcher's soft-edged cuts (its recolour(..., weights)).
+  * A BODY'S FAINT EDGE (the sprite's own alpha under SOLID_ALPHA, on a sheet not in LIP_SHEETS: the skin's
+    see-through outline, toned since 2026-12-13) is toned like any skin pixel but never counted in the percentiles and
+    average, so it leaves the rest of the skin's colour as it was.
   * Alpha and every pixel outside the mask are left exactly as they are.
 
 THE PREVIEW (preview()): a female and a male adult standing, facing you (the actions sheet's column 14, the head
@@ -132,6 +135,12 @@ LIP_SHEETS = frozenset({"female_heads00.png", "female_heads10.png", "male_heads0
 # alpha, is min(255, ceil(mask * 255 / alpha)); a part-shared pixel is that share of the tone over the game's own
 # colour; the row's percentiles count only pixels with a share of SOLID_SHARE or more (every pixel when none has).
 SOLID_SHARE = 128
+# On a body sheet (not LIP_SHEETS) a pixel the sprite itself draws fainter than SOLID_ALPHA (a see-through edge: the
+# skin's outline, which the masks tone since 2026-12-13) is toned but never counted in the person's percentiles and
+# middle: the outline must not change the colour of the rest of the skin (the VF main PC, 2026-12-13; every body pixel
+# counted before then was this opaque).  A head sheet counts every skin pixel, as before: its masks always had their
+# soft face outline (FACE FINISH).  Every pixel counts when a person has none counted.
+SOLID_ALPHA = 128
 # THE MIDDLE (the owner, 2026-12-06: a face must come out the same tone as the body): how far above the tone's own
 # lightness each person's toned skin sits on average.  Measured 2026-12-06 on both Virtual Families games' portrait
 # bodies (highrez_bodies_final2), shaded the old way from their row's median: VF1 and VF2 agree within 0.006, and
@@ -630,6 +639,8 @@ class Band:
                  lips: bool = False) -> None:
         self.colours = {i: bytes(data[4 * i:4 * i + 3]) for i in members}
         self.weights = dict(weights or {})
+        self.alphas = {i: data[4 * i + 3] for i in members}
+        self.head = lips
         self.light = {rgb: lightness(*rgb) for rgb in set(self.colours.values())}
         part = width // max(people, 1) if width else 0
         groups: dict[int, list] = {}
@@ -637,7 +648,7 @@ class Band:
             groups.setdefault((i % width) // part if part else 0, []).append(i)
         self.cells = []                  # (pixels, lo, hi, counted, frames) of each person with skin
         for pixels in groups.values():
-            solid = [i for i in pixels if self.weights.get(i, 255) >= SOLID_SHARE] or pixels
+            solid = [i for i in pixels if self.counted(i)] or pixels
             ordered = sorted(self.light[self.colours[i]] for i in solid)
             per_frame: dict[int, int] = {}
             for i in solid:
@@ -684,6 +695,11 @@ class Band:
                         cheek = tuple(median([v[k] for v in art]) for k in range(3))
                         self.mouths.append((person, [(i, bytes(data[4 * i:4 * i + 3])) for i in piece], sorted(ring),
                                             cheek))
+
+    def counted(self, i: int) -> bool:
+        """Pixel i counts in its person's percentiles and middle (vf1skin.cpp Counted): wholly or mostly skin
+        (SOLID_SHARE) and, on a body sheet (`lips` off), drawn at least SOLID_ALPHA opaque."""
+        return self.weights.get(i, 255) >= SOLID_SHARE and (self.head or self.alphas[i] >= SOLID_ALPHA)
 
     def toned(self, tone: int) -> dict:
         """{pixel number: (r, g, b)} of every skin pixel in tone `tone` (1..10)."""

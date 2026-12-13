@@ -1,0 +1,234 @@
+"""Skin Tones: the skin's see-through outline is skin (the owner, 2026-12-13: every light skin pixel gets toned, except
+eyes, brows, lips and hair).
+
+The workbench's masks carry the art's own alpha, and the shipped 1-bit masks keep a pixel of alpha 128 or more, so the
+faint (alpha 1..254) skin-coloured edge pixels round the arms, legs, hands and faces were left untoned: light dots
+round the skin on a dark tone, with HD off too (the girl's green striped dress, highrez_bodies_final2 row 8, column 1:
+the arm's outer outline and its inner edge by the dress).  tools/vf1_skin_masks.py's outline_skin() adds them, last of
+all, on every sheet.  The unit tests need nothing; the shipped-mask tests need VF1_VANILLA_DIR (a copy of the vanilla
+game, only read) and skip without it."""
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+
+import pytest
+
+np = pytest.importorskip("numpy")
+Image = pytest.importorskip("PIL.Image")
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tools"))
+import vf1_skin_masks as M  # noqa: E402
+
+MASKS = ROOT / "patcher" / "payload" / "SkinMasks"
+SKIN, SHADE, LIGHT = (236, 190, 150), (196, 146, 104), (255, 229, 152)
+GREEN, BROWN_HAIR, WHITE, LIP = (60, 120, 40), (70, 45, 25), (250, 248, 240), (200, 60, 70)
+
+
+def _cell(size=24):
+    """A cell with an opaque skin square in its middle (rows and columns 6..17) and nothing else."""
+    art = np.zeros((size, size, 4), np.uint8)
+    art[6:18, 6:18] = SKIN + (255,)
+    art[6:18, 6] = SHADE + (255,)                      # some shading, so the skin has a darker side
+    skin = np.zeros((size, size), bool)
+    skin[6:18, 6:18] = True
+    return art, skin
+
+
+def test_a_faint_skin_coloured_outline_is_added_two_pixels_deep():
+    art, skin = _cell()
+    art[6:18, 18] = LIGHT + (49,)                      # a light, faint edge (the reported (103,66) is this colour)
+    art[6:18, 19] = SHADE + (20,)                      # and a fainter outline past it
+    out = M.outline_skin(art, skin, 24, 24, head=False)
+    assert out[6:18, 18].all() and out[6:18, 19].all()
+    assert (out & ~skin).sum() == 24 and (out | ~skin).all()        # only adds, and only those
+
+
+def test_an_edge_by_the_cloth_or_of_another_hue_or_too_dark_stays_out():
+    art, skin = _cell()
+    art[6:18, 18:21] = GREEN + (255,)                  # a green sleeve right of the arm
+    art[4, 6:18] = GREEN + (60,)                       # a faint green edge above it
+    art[18, 6:18] = (40, 30, 20, 40)                   # the dark drawn outline below it
+    art[6:18, 5] = (30, 30, 30, 60)                    # a hueless grey one left of it
+    out = M.outline_skin(art, skin, 24, 24, head=False)
+    assert (out == skin).all()
+
+
+def test_the_edge_where_the_skin_meets_the_cloth_is_the_cloths():
+    art, skin = _cell()
+    art[6:18, 19:22] = (170, 120, 80, 255)             # tan cloth beside the arm, one faint pixel between
+    art[6:18, 18] = (172, 122, 82, 90)                 # the blend, of the cloth's colour
+    out = M.outline_skin(art, skin, 24, 24, head=False)
+    assert not out[6:18, 18].any()
+
+
+def test_on_a_head_an_eyes_white_the_lips_and_a_brow_never_join_and_hair_stays_out():
+    art, skin = _cell()
+    art[8, 18] = WHITE + (90,)                         # an eye's white at a profile's edge
+    art[14, 18] = LIP + (90,)                          # the lips
+    art[10, 18] = (120, 85, 55, 90)                    # a brow's end: far darker than the face
+    art[2:6, 6:18] = BROWN_HAIR + (255,)               # hair over the head, its faint edge on the face
+    art[5, 6:18] = (150, 110, 80, 70)
+    for head in (True, False):
+        out = M.outline_skin(art, skin, 24, 24, head=head)
+        assert not out[5, 6:18].any()                  # the hair's edge, nearer the hair than the skin
+    out = M.outline_skin(art, skin, 24, 24, head=True)
+    assert not out[8, 18] and not out[14, 18] and not out[10, 18]
+    assert (out == skin).all()
+
+
+def test_it_stays_in_its_cell_and_where_it_may_be():
+    art, skin = _cell()
+    wide_art = np.zeros((24, 40, 4), np.uint8)         # two cells 20 wide: the skin's right edge at column 17
+    wide_art[:, :24] = art
+    wide_art[6:18, 18:21] = LIGHT + (49,)              # a faint run to the cell's edge and one column past it
+    wide = np.zeros((24, 40), bool)
+    wide[:, :24] = skin
+    out = M.outline_skin(wide_art, wide, 20, 24, head=False)
+    assert out[6:18, 18:20].all() and not out[:, 20:].any()
+    out = M.outline_skin(wide_art, wide, 20, 24, head=False, allowed=np.zeros((24, 40), bool))
+    assert (out == wide).all()
+
+
+def test_the_outline_reaches_no_further_than_the_skins_colours_round_it():
+    art, skin = _cell()
+    art[6:18, 18:24] = LIGHT + (49,)                   # a faint run six pixels out
+    out = M.outline_skin(art, skin, 24, 24, head=False)
+    assert out[6:18, 18:21].all() and not out[:, 21:].any()   # OUTLINE_REACH (3) past the opaque skin
+
+
+def test_the_outline_is_deterministic():
+    art, skin = _cell()
+    art[6:18, 18] = LIGHT + (49,)
+    art[18, 6:18] = SKIN + (30,)
+    a = M.outline_skin(art, skin, 24, 24, head=False)
+    b = M.outline_skin(art.copy(), skin.copy(), 24, 24, head=False)
+    assert (a == b).all()
+
+
+# ---- the shipped masks -------------------------------------------------------------------------------------------
+
+def _load(vanilla_dir, name):
+    Image.MAX_IMAGE_PIXELS = None
+    art = np.array(Image.open(vanilla_dir / "Images" / name).convert("RGBA"))
+    w, h, rows = M.read_mask_values((MASKS / name).read_bytes())
+    return art, np.frombuffer(b"".join(rows), np.uint8).reshape(h, w) > 0
+
+
+def untoned_outline(vanilla_dir, name):
+    """Each untoned skin-coloured outline pixel of the shipped mask of sheet `name` (bool, the sheet's shape)."""
+    import skin_masks_from_descriptions as D
+    art, mask = _load(vanilla_dir, name)
+    cell_w, cell_h, head, allowed = M.outline_layout(name, mask.shape[1], mask.shape[0])
+    if head:                                           # the stock eye-white pixels the reviewed list put back
+        allowed = ~D.eyes_sheet(name[:-4], mask.shape)[1]
+    return M.outline_candidates(art, mask, cell_w, cell_h, head, allowed)
+
+
+@pytest.mark.parametrize("name", [s[0] for s in M.SHEETS])
+def test_no_skin_coloured_outline_pixel_is_left_untoned(vanilla_dir, name):
+    """No part see-through pixel that touches the toned skin and has the skin's colour (outline_candidates: the
+    skin's hue, no darker than its darkest shading, nearer the skin's colours round it than any other's) is left out
+    of a shipped mask.  The masks before 2026-12-13 left 10,000s (highrez_bodies_final2 alone 2,760)."""
+    left = untoned_outline(vanilla_dir, name)
+    ys, xs = np.nonzero(left)
+    assert not left.any(), f"{name}: {len(ys)} untoned, e.g. {list(zip(xs.tolist(), ys.tolist()))[:10]} (x, y)"
+
+
+# the girl's green striped dress, highrez_bodies_final2 row 8, column 1 (the cell starts at x 164, y 1312): the
+# faint outline pixels of her arm the main PC found untoned, cell-relative (x, y)
+DRESS_CELL = (164, 1312)
+DRESS_OUTLINE = ([(108, 53), (109, 57), (109, 58)] + [(110, y) for y in (61, 62, 63)]
+                 + [(111, y) for y in range(70, 74)] + [(110, y) for y in range(76, 80)]
+                 + [(111, y) for y in range(84, 91)])
+DRESS_INNER_EDGE = [(103, 65), (103, 66), (103, 67), (103, 70), (103, 71), (103, 72), (104, 74), (104, 75), (104, 76),
+                    (105, 77)]
+
+
+def test_the_dress_arms_faint_outline_is_toned(vanilla_dir):
+    art, mask = _load(vanilla_dir, "highrez_bodies_final2.png")
+    x0, y0 = DRESS_CELL
+    for x, y in DRESS_OUTLINE + DRESS_INNER_EDGE:
+        assert 0 < art[y0 + y, x0 + x, 3] < 255, (x, y)            # see-through on the art
+        assert mask[y0 + y, x0 + x], (x, y)
+    assert tuple(art[y0 + 66, x0 + 103, :3]) == (255, 229, 152)     # the two light ones the owner saw
+    assert tuple(art[y0 + 75, x0 + 104, :3]) == (255, 235, 156)
+    # the dress beside the arm and its straps stay the game's own
+    assert not mask[y0 + 66, x0 + 100] and not mask[y0 + 75, x0 + 101]
+
+
+# ---- the recolour: a body's faint edge is toned but never counted ------------------------------------------------
+# The VF main PC, 2026-12-13: adding the faint edge pixels must not change the colour of the rest of the skin.  The
+# person's percentiles and middle (patcher/vf1_skin_art.py Band.counted, vf1skin.cpp Counted) leave out a body
+# sheet's pixel the sprite draws under SOLID_ALPHA; a head sheet counts every skin pixel, as before.
+
+def _band(faint: bool):
+    """One 6 x 4 picture: 16 opaque skin pixels of four lightnesses, and with `faint` 8 dark see-through edge pixels."""
+    rows = [[(236, 190, 150, 255)] * 6, [(214, 168, 128, 255)] * 6, [(250, 214, 176, 255)] * 6,
+            [(140, 100, 66, 40 if faint else 0)] * 6]
+    rows[0][0] = rows[0][5] = rows[1][0] = rows[1][5] = (180, 132, 94, 255)
+    data = bytes(v for row in rows for px in row for v in px)
+    members = [i for i in range(24) if data[4 * i + 3]]
+    return data, members
+
+
+@pytest.mark.parametrize("tone", (1, 5, 10))
+def test_a_bodys_faint_edge_is_toned_but_never_moves_the_rest_of_the_skin(tone):
+    import vf1_skin_art as A
+    data0, members0 = _band(False)
+    data1, members1 = _band(True)
+    before = A.Band(data0, members0, None, 6, 6, 1, False).toned(tone)
+    after = A.Band(data1, members1, None, 6, 6, 1, False).toned(tone)
+    assert len(members1) == len(members0) + 6
+    assert all(after[i] == before[i] for i in members0)            # the rest of the skin: exactly as it was
+    assert all(i in after for i in members1)                        # and the faint edge is toned
+    head = A.Band(data1, members1, None, 6, 6, 1, True)             # a head sheet counts every skin pixel
+    assert len(head.cells[0][3]) > len(A.Band(data1, members1, None, 6, 6, 1, False).cells[0][3])
+
+
+def test_the_dll_counts_as_the_recolour_does():
+    """vf1skin.cpp's Counted is Band.counted: the share and, on a body sheet, the sprite's alpha; the person's frames,
+    colours' counts and middle weights all use it, and skin_tables.h holds SOLID_ALPHA (tools/vf1_skin_tables.py)."""
+    import re
+    import vf1_skin_art as A
+    cpp = (ROOT / "native" / "vf1skin" / "vf1skin.cpp").read_text(encoding="utf-8")
+    assert re.search(r"static bool Counted\(unsigned part, unsigned alpha, bool head\) \{\s*"
+                     r"return part >= SkinSolidShare && \(head \|\| alpha >= SkinSolidAlpha\);", cpp)
+    tone_cells = cpp[cpp.index("static bool ToneCells("):cpp.index("static SdlSurface *MakeRow(")]
+    assert "const bool head = SkinColumns[i].lips;" in tone_cells
+    assert tone_cells.count("Counted(part, alpha, head)") == 3 and "part >= SkinSolidShare" not in tone_cells
+    tables = (ROOT / "native" / "vf1skin" / "skin_tables.h").read_text(encoding="utf-8")
+    assert f"SkinSolidAlpha = {A.SOLID_ALPHA};" in tables and A.SOLID_ALPHA == 128
+
+
+# highrez_bodies_final2 rows 3, 8 and 20: each body's average toned colour (r, g, b) over its skin, as the masks and the
+# recolour before 2026-12-13 made it (origin/main 84d1094), on Porcelain, Copper and Ebony; left body, then right
+OLD_AVERAGE = {
+    (3, 1): ((225.79, 202.58, 193.43), (227.42, 204.25, 194.92)),
+    (3, 5): ((193.73, 125.36, 72.36), (193.28, 127.01, 76.66)),
+    (3, 10): ((46.08, 29.35, 20.40), (46.31, 29.78, 21.01)),
+    (8, 1): ((228.01, 204.31, 195.29), (228.78, 204.86, 195.67)),
+    (8, 5): ((192.22, 126.21, 75.24), (193.60, 126.74, 75.62)),
+    (8, 10): ((45.86, 29.34, 20.60), (46.02, 29.62, 20.87)),
+    (20, 1): ((223.13, 201.96, 193.54), (226.52, 203.74, 194.54)),
+    (20, 5): ((189.68, 127.60, 81.18), (192.29, 126.95, 77.44)),
+    (20, 10): ((46.11, 29.76, 20.92), (46.32, 29.87, 21.03)),
+}
+
+
+@pytest.mark.parametrize("row,tone", sorted(OLD_AVERAGE))
+def test_the_portrait_bodies_keep_their_old_average_colour(vanilla_dir, row, tone):
+    """With the outline toned, each body's skin (the pixels drawn at least SOLID_ALPHA opaque: every one the masks
+    toned before) averages its old colour within one level: the faint edge leaves the rest of the skin as it was."""
+    import vf1_skin_art as A
+    name = "highrez_bodies_final2.png"
+    art, mask = _load(vanilla_dir, name)
+    cell = art.shape[1] // 2
+    band = art[row * cell:(row + 1) * cell]
+    data = np.ascontiguousarray(band).tobytes()
+    members = np.flatnonzero(mask[row * cell:(row + 1) * cell] & (band[..., 3] > 0)).tolist()
+    toned = A.Band(data, members, None, art.shape[1], cell, 2, False).toned(tone)
+    for person, old in enumerate(OLD_AVERAGE[(row, tone)]):
+        mine = [i for i in members if (i % art.shape[1]) // cell == person and data[4 * i + 3] >= A.SOLID_ALPHA]
+        now = np.mean([toned[i] for i in mine], 0)
+        assert np.abs(now - np.array(old)).max() <= 1.0, (person, tuple(np.round(now, 2)), old)

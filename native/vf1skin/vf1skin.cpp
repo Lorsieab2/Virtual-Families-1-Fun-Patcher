@@ -57,7 +57,8 @@
 // picture is that sheet's size; any other sheet is drawn as the game draws it. A soft mask's pixel gets
 // min(255, ceil(mask * 255 / its own alpha)) / 255 of the tone over the game's own colour, and the row's percentiles
 // count only the pixels with a share of SkinSolidShare or more (the Virtual Villagers patcher's soft-edged cuts); a
-// 1-bit mask's skin is wholly toned.
+// 1-bit mask's skin is wholly toned. On a body sheet a pixel the sprite draws under SkinSolidAlpha (the skin's
+// see-through outline) is toned but never counted (Counted).
 //
 // vf1fun.dll loads this DLL (while the SkinTones setting is on) after vf1kids, vf1logs and vf1revive, and calls
 // VF1Skin_Startup() once: setting -> verify every pin -> plan -> apply, all or nothing. VF1 has no ASLR. Every buffer
@@ -970,6 +971,14 @@ static unsigned Share(unsigned mask, unsigned alpha) {
     if (!mask || !alpha) return 0;
     const unsigned v = (mask * 255 + alpha - 1) / alpha;
     return v < 255 ? v : 255;
+}
+
+// A pixel counts in its person's percentiles and middle when it is wholly or mostly skin and, on a body sheet (not a
+// head sheet), the sprite draws it at least SkinSolidAlpha opaque: a body's faint see-through edge (the skin's
+// outline) is toned but never counted, so it leaves the colour of the rest of the skin as it was; a head sheet counts
+// every skin pixel, as its masks always had their soft face outline (vf1_skin_art.Band.counted).
+static bool Counted(unsigned part, unsigned alpha, bool head) {
+    return part >= SkinSolidShare && (head || alpha >= SkinSolidAlpha);
 }
 
 // Each sheet is read once a session, by whichever thread wants it first: the game's (SheetCopies[0]) or the pre-warm
@@ -1899,6 +1908,7 @@ static bool ToneCells(int i, const SdlFormat *f, int width, const unsigned char 
     SkinWork &W = Work();
     const unsigned rs = Shift(f->r), gs = Shift(f->g), bs = Shift(f->b), as = Shift(f->a);
     const unsigned keep = ~(f->r | f->g | f->b);
+    const bool head = SkinColumns[i].lips;
     bool ok = true;
     for (int x0 = 0; x0 < width && ok; x0 += personWidth) {        // each person on their own skin
         const int x1 = x0 + personWidth < width ? x0 + personWidth : width;
@@ -1909,10 +1919,11 @@ static bool ToneCells(int i, const SdlFormat *f, int width, const unsigned char 
             const unsigned *in = (const unsigned *)(inRow + y * inPitch);
             const unsigned char *skin = s.skin + (unsigned)sy * s.stride;
             for (int x = x0; x < x1; ++x) {
-                const unsigned part = Share(MaskValue(s, skin, x), f->a ? (in[x] >> as) & 0xFF : 255u);
+                const unsigned alpha = f->a ? (in[x] >> as) & 0xFF : 255u;
+                const unsigned part = Share(MaskValue(s, skin, x), alpha);
                 if (!part) continue;
                 ++frameAll[(x - x0) / cellWidth];
-                if (part >= SkinSolidShare) { ++frameSolid[(x - x0) / cellWidth]; ++anySolid; }
+                if (Counted(part, alpha, head)) { ++frameSolid[(x - x0) / cellWidth]; ++anySolid; }
             }
         }
         const unsigned *frameCounted = anySolid ? frameSolid : frameAll;
@@ -1925,16 +1936,16 @@ static bool ToneCells(int i, const SdlFormat *f, int width, const unsigned char 
             const unsigned *in = (const unsigned *)(inRow + y * inPitch);
             const unsigned char *skin = s.skin + (unsigned)sy * s.stride;
             for (int x = x0; x < x1; ++x) {
-                const unsigned p = in[x];
-                const unsigned part = Share(MaskValue(s, skin, x), f->a ? (p >> as) & 0xFF : 255u);
+                const unsigned p = in[x], alpha = f->a ? (p >> as) & 0xFF : 255u;
+                const unsigned part = Share(MaskValue(s, skin, x), alpha);
                 if (part) {
                     Colour *c = FindColour(W, ((p >> rs) & 0xFF) | ((p >> gs) & 0xFF) << 8 | ((p >> bs) & 0xFF) << 16,
                                            true);
                     if (!c) { ok = false; break; }
                     ++c->all;
                     ++pixels;
-                    if (part >= SkinSolidShare) { ++c->count; ++solid; }
-                    if (!anySolid || part >= SkinSolidShare)
+                    if (Counted(part, alpha, head)) { ++c->count; ++solid; }
+                    if (!anySolid || Counted(part, alpha, head))
                         c->weight += 1.0 / (double)(frameCounted[(x - x0) / cellWidth] < SkinFrameFull ?
                                                     SkinFrameFull : frameCounted[(x - x0) / cellWidth]);
                 }
