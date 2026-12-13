@@ -1,5 +1,5 @@
 /* hd_render_vf1.h -- the HD shadow renderer in Virtual Families 1 (vf1sharp.dll): the Virtual Villagers Fun
-   Patcher's own (its native/vvfp_sharp_picture/hd_render.h, branch feat/hd-shadow-renderer-vv1, commit 94ebfaa56;
+   Patcher's own (its native/vvfp_sharp_picture/hd_render.h, branch feat/hd-shadow-renderer-vv1, commit a911467f5;
    data/hd_renderer_source.json records its blob), with only Virtual Families 1's parts changed.  The owner,
    2026-12-11: VF has "the same implementation" as VV; VV owns the renderer.  OFF unless "Sharp Picture.ini" says
    HDScale=2 or 4.
@@ -29,8 +29,10 @@
      H8 the colored font 0x402940          a FONT_VARIANT: the font's texture times the color
      H9 the frame (the filter's own SDL_UpdateTexture / SDL_RenderPresent hooks)
         and the SDL_CreateRGBSurface / SDL_ConvertSurface imports: which surface is the screen, which a temporary.
-     H10 Skin Tones' toned rows (vf1skin.dll tells HD when it keeps or frees one): uploaded once, not every frame
-        they are drawn.
+     H5c the alpha copy 0x40B6D0           Virtual Families 1's own: a picture's alpha from another's (the light
+                                           spots; their copy of the screen under them is a blit from the screen)
+     H10 Skin Tones' toned rows (vf1skin.dll tells HD when it keeps or frees one): their HD art made once from the
+        sheet's (hd_derive_row); Render Unicode with In-Game Fonts' letters (vf1text.dll: VF1SharpPicture_Hd*).
    Each draw records the surface it draws INTO (the game's gfx+0x30 at the time): any surface but the screen becomes
    an OFFSCREEN render target, so offscreen compositions need no special case.
 
@@ -54,6 +56,7 @@
 #include "hd_ps_box.h"
 #include "hd_ps_tint.h"
 #include "hd_ps_sdl.h"
+#include "hd_ps_derive.h"   /* Virtual Families 1's own: hd_vf1_shaders.hlsl */
 
 /* Virtual Families 1 has no debug or test build of the renderer: none of VV's debug code is compiled. */
 #define HD_DEBUG 0
@@ -74,8 +77,10 @@ typedef struct {
 /* The entries hooked, with their first whole instructions (checked, then copied to the trampolines).  Virtual
    Families 1's own routines (the same LDW engine as A New Home's, recompiled: the same arguments, offsets and returns,
    found by matching each routine's instructions with A New Home's).  HD_GLINE is Virtual Families 1's alone: a line
-   whose alpha runs from one end's to the other's (its one caller: 0x4082B0, from 0x491D9A). */
-enum { HD_LOAD, HD_EX, HD_TINT, HD_RECT, HD_LINE, HD_FONT, HD_GLINE, HD_SITES };
+   whose alpha runs from one end's to the other's (its one caller: 0x4082B0, from 0x491D9A).  HD_AMASK too: the
+   picture's alpha copied from another picture's (ldwImage 0x40B6D0; its one caller, 0x40AD10, is called from the
+   light spots' update 0x490C90, which first copies the screen under each spot into its picture, 0x4045C0). */
+enum { HD_LOAD, HD_EX, HD_TINT, HD_RECT, HD_LINE, HD_FONT, HD_GLINE, HD_AMASK, HD_SITES };
 static const hd_site HD_VF1[HD_SITES] = {
     {0x40B350, 6, {0x81, 0xEC, 0x40, 0x01, 0x00, 0x00}},                           /* sub esp,140h */
     {0x404C30, 5, {0x83, 0xEC, 0x5C, 0xD9, 0xEE}},                                 /* sub esp,5Ch; fldz */
@@ -84,6 +89,7 @@ static const hd_site HD_VF1[HD_SITES] = {
     {0x403DD0, 7, {0x83, 0xEC, 0x18, 0x8B, 0x44, 0x24, 0x24}},                     /* sub esp,18h; mov eax,[esp+24h] */
     {0x402940, 6, {0x83, 0xEC, 0x0C, 0x56, 0x8B, 0xF1}},                           /* sub esp,0Ch; push esi; mov esi,ecx */
     {0x404200, 7, {0x83, 0xEC, 0x1C, 0x8B, 0x44, 0x24, 0x20}},                     /* sub esp,1Ch; mov eax,[esp+20h] */
+    {0x40B6D0, 7, {0x83, 0xEC, 0x08, 0x80, 0x79, 0x04, 0x00}},                     /* sub esp,8; cmp byte [ecx+4],0 */
 };
 /* Callers of SDL_CreateRGBSurface, by their return address: the screen (ldwGame's window setup 0x408460, which runs
    before HD starts: the screen is found by its pixels, hd_target), the loader's stand-in for a missing picture
@@ -102,6 +108,7 @@ static const hd_site HD_VF1[HD_SITES] = {
 #define HD_S_CLIP(s) ((const int *)((const unsigned char *)(s) + 36))
 #define HD_PIXELFORMAT_ARGB8888 0x16362004u
 #define HD_PIXELFORMAT_RGB888 0x16161804u
+#define HD_PIXELFORMAT_ABGR8888 0x16762004u   /* Virtual Families 1's letter sheets and pages (vf1text.dll) */
 
 /* ---- settings and state -------------------------------------------------------------------------------------------- */
 
@@ -126,8 +133,9 @@ static struct {
 enum { HD_OP_DRAW = 1, HD_OP_BOX, HD_OP_FILL, HD_OP_POINTS, HD_OP_INIT };
 /* COPY: SDL's NONE and opaque fills; SDL: SDL's BLEND; RGB: the Ex blitter's blend (color only); TRUNC: the game's
    truncating blends (the source's term premultiplied the game's way, ONE / INVSRCALPHA, color only). */
-enum { HD_BLEND_COPY = 0, HD_BLEND_SDL, HD_BLEND_RGB, HD_BLEND_TRUNC, HD_BLEND_SDL_PIXEL };
-/* SDL_PIXEL: SDL's per-pixel-alpha blit exactly (ps_sdl): ONE / INVSRCALPHA, every channel */
+enum { HD_BLEND_COPY = 0, HD_BLEND_SDL, HD_BLEND_RGB, HD_BLEND_TRUNC, HD_BLEND_SDL_PIXEL, HD_BLEND_ALPHA };
+/* SDL_PIXEL: SDL's per-pixel-alpha blit exactly (ps_sdl): ONE / INVSRCALPHA, every channel.  ALPHA (Virtual Families
+   1's HD_AMASK): the source's alpha written over the target's, its color left as it is. */
 enum { HD_PS_TEX = 0, HD_PS_TINT };
 
 typedef struct {
@@ -154,6 +162,7 @@ static IDirect3DDevice9Ex *hd_dev;
 static D3DPRESENT_PARAMETERS hd_pp;
 static IDirect3DVertexShader9 *hd_vs;
 static IDirect3DPixelShader9 *hd_ps_tex, *hd_ps_color, *hd_ps_box, *hd_ps_tint, *hd_ps_sdl;
+static IDirect3DPixelShader9 *hd_ps_derive;   /* Virtual Families 1's own (a toned row's HD art) */
 /* The span table (ps_box, sampler 1): G32R32F, HD_SPANS_W x HD_SPANS_H, rows filled per frame. */
 #define HD_SPANS_W 1024
 #define HD_SPANS_H 256
@@ -252,6 +261,7 @@ static void hd_stop(const char *why) {
     hd_screen = NULL;
     SP_RELEASE(hd_decl);
     SP_RELEASE(hd_ps_sdl);
+    SP_RELEASE(hd_ps_derive);
     SP_RELEASE(hd_ps_tint);
     SP_RELEASE(hd_spans_tex);
     SP_RELEASE(hd_ps_box);
@@ -296,6 +306,10 @@ static int hd_make_device(int cw, int ch) {
         return 0;
     }
     dev = (IDirect3DDevice9 *)hd_dev;
+    /* Virtual Families 1's own (toned rows' HD art): without it those rows keep their own pixels */
+    if (FAILED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_derive, &hd_ps_derive))) {
+        hd_ps_derive = NULL;
+    }
     return SUCCEEDED(IDirect3DDevice9_CreateVertexShader(dev, (const DWORD *)g_hd_vs_draw, &hd_vs)) &&
            SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_tex, &hd_ps_tex)) &&
            SUCCEEDED(IDirect3DDevice9_CreatePixelShader(dev, (const DWORD *)g_hd_ps_color, &hd_ps_color)) &&
@@ -348,7 +362,7 @@ static IDirect3DTexture9 *hd_upload_pixels(const void *surface) {
     IDirect3DTexture9 *t = NULL;
     D3DLOCKED_RECT locked;
     const unsigned int *format = HD_S_FORMAT(surface);
-    int w = HD_S_W(surface), h = HD_S_H(surface), pitch = HD_S_PITCH(surface), y, opaque;
+    int w = HD_S_W(surface), h = HD_S_H(surface), pitch = HD_S_PITCH(surface), y, opaque, swap = 0;
     const unsigned char *pixels = (const unsigned char *)HD_S_PIXELS(surface);
     if (format == NULL || pixels == NULL || w <= 0 || h <= 0 || (unsigned int)w > hd_max_tex ||
         (unsigned int)h > hd_max_tex) {
@@ -356,6 +370,11 @@ static IDirect3DTexture9 *hd_upload_pixels(const void *surface) {
     }
     if (*format == HD_PIXELFORMAT_ARGB8888) {
         opaque = 0;
+    } else if (*format == HD_PIXELFORMAT_ABGR8888) {
+        /* Virtual Families 1: Render Unicode with In-Game Fonts' letter sheets and pages (RGBA in memory, as
+           SDL_image loads a PNG): red and blue swapped into the texture's order */
+        opaque = 0;
+        swap = 1;
     } else if (*format == HD_PIXELFORMAT_RGB888) {
         opaque = 1;
     } else {
@@ -371,7 +390,17 @@ static IDirect3DTexture9 *hd_upload_pixels(const void *surface) {
         return NULL;
     }
     for (y = 0; y < h; ++y) {
-        memcpy((unsigned char *)locked.pBits + (size_t)y * locked.Pitch, pixels + (size_t)y * pitch, (size_t)w * 4);
+        unsigned char *out = (unsigned char *)locked.pBits + (size_t)y * locked.Pitch;
+        const unsigned char *in = pixels + (size_t)y * pitch;
+        if (swap) {
+            int i;
+            for (i = 0; i < w; ++i) {
+                unsigned int p = ((const unsigned int *)in)[i];
+                ((unsigned int *)out)[i] = (p & 0xFF00FF00u) | ((p & 0xFFu) << 16) | ((p >> 16) & 0xFFu);
+            }
+        } else {
+            memcpy(out, in, (size_t)w * 4);
+        }
     }
     IDirect3DTexture9_UnlockRect(t, 0);
     ++hd_uploads;
@@ -386,8 +415,11 @@ static void hd_set_source(IDirect3DPixelShader9 *ps, IDirect3DTexture9 *tex, int
 
 /* The record's texture for drawing FROM it this frame (made at its first draw; a TEMP's pixels again each frame it is
    drawn).  0: nothing to draw from. */
+static int hd_extra_ready(hd_surf *s);
 static int hd_source_ready(hd_surf *s) {
     if (s->is_target) return s->tex != NULL;
+    /* Virtual Families 1's pictures made while the game runs, with HD art of their own (hd_extras) */
+    if (s->kind == HD_KIND_STATIC && s->art < 0 && hd_scale > 1 && hd_extra_ready(s)) return 1;
     if (s->kind == HD_KIND_TEMP && s->tex != NULL && s->uploaded_frame != hd_reg.frame) {
         hd_reg_drop_tex(&hd_reg, s);
     }
@@ -536,7 +568,9 @@ static hd_surf *hd_drawn_from(hd_surf *src, hd_surf *target, D3DCOLOR *mod) {
             src = src->parent;
         }
     }
-    if (src == target || src->kind == HD_KIND_SCREEN) {
+    /* Virtual Families 1 copies the screen into a picture (the light spots, 0x4045C0): the screen's target is sampled
+       then, as it stands at that command; never a draw from the surface it draws into */
+    if (src == target || (src->kind == HD_KIND_SCREEN && target->kind == HD_KIND_SCREEN)) {
         HD_NOTE("a draw from the surface it draws into (%p): not drawn", src->surface);
         return NULL;
     }
@@ -595,6 +629,8 @@ static hd_tint_fn hd_tint_orig;
 static hd_rect_fn hd_rect_orig;
 static hd_line_fn hd_line_orig;
 static hd_gline_fn hd_gline_orig;
+typedef void(__fastcall *hd_amask_fn)(void *, void *, void *, int, int, const int *);
+static hd_amask_fn hd_amask_orig;
 static hd_font_fn hd_font_orig;
 static hd_blit_fn hd_blit_next;
 static hd_free_fn hd_free_next;
@@ -911,6 +947,49 @@ static void __fastcall hd_gline(void *gfx, void *edx, int x1, int y1, int x2, in
     hd_gline_orig(gfx, edx, x1, y1, x2, y2, color, a0, a1);
 }
 
+/* H5c: Virtual Families 1's alpha copy 0x40B6D0 (thiscall on the target picture's ldwImageImpl: the source ldwImage,
+   x, y, the source rectangle or NULL for the whole; ret 10h).  Each pixel's alpha byte of the target at (x, y) on
+   becomes the source's; the color stays.  The width and height are held to the target's room right and down of
+   (x, y) (the game's only clip).  Recorded as a draw that writes the alpha alone (HD_BLEND_ALPHA). */
+static void __fastcall hd_amask(void *impl, void *edx, void *src, int x, int y, const int *rect) {
+    if (hd_recording() && impl != NULL && src != NULL) {
+        __try {
+            void *target = *(void **)impl;
+            void *src_impl = *(void **)((unsigned char *)src + 4);
+            void *source = src_impl != NULL ? *(void **)src_impl : NULL;
+            if (target != NULL && source != NULL && *((unsigned char *)impl + 4) != 0) {
+                int sx = rect != NULL ? rect[0] : 0, sy = rect != NULL ? rect[1] : 0;
+                int w = rect != NULL ? rect[2] - rect[0] : HD_S_W(source);
+                int h = rect != NULL ? rect[3] - rect[1] : HD_S_H(source);
+                if (w > HD_S_W(target) - x) w = HD_S_W(target) - x;
+                if (h > HD_S_H(target) - y) h = HD_S_H(target) - y;
+                if (w > 0 && h > 0) {
+                    hd_surf *t = hd_target(target, _ReturnAddress()), *s;
+                    D3DCOLOR mod = 0xFFFFFFFFu;
+                    hd_cmd *c;
+                    if (t != NULL && (s = hd_source(source)) != NULL && (s = hd_drawn_from(s, t, &mod)) != NULL &&
+                        (c = hd_push(HD_OP_DRAW, t, _ReturnAddress())) != NULL) {
+                        c->src = s;
+                        c->srect.x = sx;
+                        c->srect.y = sy;
+                        c->srect.w = w;
+                        c->srect.h = h;
+                        c->dst.x = x;
+                        c->dst.y = y;
+                        c->dst.w = w;
+                        c->dst.h = h;
+                        c->blend = HD_BLEND_ALPHA;
+                        c->mod = mod;
+                    }
+                }
+            }
+        } __except (EXCEPTION_EXECUTE_HANDLER) {
+            hd_stop("an exception while recording an alpha copy");
+        }
+    }
+    hd_amask_orig(impl, edx, src, x, y, rect);
+}
+
 /* H8: the colored font copy (thiscall: the font, color RGBA; ret 4): white returns the font's own picture; any other
    color a copy, AND the color.  The copy is a FONT_VARIANT: its font's texture times the color. */
 static void *__fastcall hd_font(void *font, void *edx, unsigned int color) {
@@ -963,11 +1042,13 @@ static int __cdecl hd_upper_blit(void *src, int *sr, void *dst, int *dr) {
     return result;
 }
 
+static void hd_extra_gone(const void *surface);
 /* H7: SDL_FreeSurface: the record ends (its texture goes after the frame when the frame uses it). */
 static void __cdecl hd_free(void *surface) {
     if (surface != NULL && hd_hooked) {
         __try {
             if (hd_screen != NULL && surface == hd_screen->surface) hd_screen = NULL;
+            hd_extra_gone(surface);   /* Virtual Families 1: a companion's picture (below) */
             hd_reg_free(&hd_reg, surface);
         } __except (EXCEPTION_EXECUTE_HANDLER) {
         }
@@ -1006,27 +1087,6 @@ static void *__cdecl hd_convert(void *src, const void *format, unsigned int flag
         }
     }
     return s;
-}
-
-/* H10 (Virtual Families 1's): Skin Tones' toned rows (vf1skin.dll makes them with SDL directly, not through the
-   game's imports, and never changes one after it is made) are told to HD when Skin Tones keeps or frees one
-   (VF1Skin_ChainBlit, hd_start): a kept row is uploaded once, at its first draw, like a picture the game loaded --
-   never again every frame it is drawn.  Its own pixels at 1x (no HD art is made for toned rows). */
-static void __cdecl hd_row_kept(void *surface) {
-    if (surface == NULL || !hd_hooked || hd_failed) return;
-    __try {
-        hd_surf *s = hd_reg_add(&hd_reg, surface, HD_KIND_STATIC, HD_S_W(surface), HD_S_H(surface));
-        if (s != NULL) s->art = -1;   /* no HD art: its own pixels */
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-    }
-}
-
-static void __cdecl hd_row_freed(void *surface) {
-    if (surface == NULL || !hd_hooked) return;
-    __try {
-        hd_reg_free(&hd_reg, surface);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-    }
 }
 
 /* ---- the frame: replay and present ----------------------------------------------------------------------------- */
@@ -1069,9 +1129,10 @@ static void hd_set_blend(int blend) {
     if (blend == hd_st.blend) return;
     hd_flush();
     hd_st.blend = blend;
-    if (blend == HD_BLEND_COPY) {
+    if (blend == HD_BLEND_COPY || blend == HD_BLEND_ALPHA) {
         IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHABLENDENABLE, FALSE);
-        IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORWRITEENABLE, 0xF);
+        IDirect3DDevice9_SetRenderState(dev, D3DRS_COLORWRITEENABLE,
+                                        blend == HD_BLEND_ALPHA ? D3DCOLORWRITEENABLE_ALPHA : 0xF);
         return;
     }
     IDirect3DDevice9_SetRenderState(dev, D3DRS_ALPHABLENDENABLE, TRUE);
@@ -1274,6 +1335,370 @@ static int hd_replay(void) {
     return 1;
 }
 
+/* ---- Virtual Families 1's pictures made while the game runs ------------------------------------------------------- */
+/* The game's pictures get their HD art from the patcher's packaged art (hd_art.h).  Two companions make pictures while
+   the game runs, and give HD what it needs to draw those in HD too (the owner, 2026-12-11: "upscale every graphic ...
+   no skips"); each is in hd_extras, by its surface:
+     a ROW: Skin Tones' toned copy of one row of a sheet of people (vf1skin.dll, VF1Skin_ChainBlit's callbacks).  Its HD
+       art is made once, on the graphics card, from the sheet's HD art (hd_derive_row, hd_vf1_shaders.hlsl), when it
+       is first drawn; a sheet without HD art leaves the row's own pixels (uploaded once).
+     a PAGE: Render Unicode with In-Game Fonts' page of letters Windows drew while the game runs (vf1text.dll /
+       vf1font.dll): the DLL draws each letter a second time, K times the size, on a copy of the page it keeps
+       (VF1SharpPicture_HdPage); that copy is the page's texture, uploaded again only after letters were added.
+   Their colored copies are FONT_VARIANTs of them (VF1SharpPicture_HdTint), as the game's colored fonts are (H8); the
+   patcher-made letter sheets vf1text.dll loads itself get their packaged art (VF1SharpPicture_HdSheet). */
+enum { HD_EXTRA_FREE = 0, HD_EXTRA_GONE, HD_EXTRA_ROW, HD_EXTRA_PAGE };
+typedef struct {
+    const void *surface;
+    int what;
+    const void *sheet;               /* ROW: the sheet, the row's index and height */
+    int row, cell_h;
+    const unsigned char *pixels;     /* PAGE: its K-times copy (1 byte a texel: white of that alpha; or 4: ARGB) */
+    int pitch, bytes, w, h, dirty;
+    int dx0, dy0, dx1, dy1;          /* PAGE: the part of the copy changed since its texture was made (dirty 2) */
+} hd_extra;
+#define HD_EXTRAS 2048
+static hd_extra hd_extras[HD_EXTRAS];
+
+static hd_extra *hd_extra_slot(const void *surface, int add) {
+    unsigned int at = (unsigned int)(((UINT_PTR)surface >> 4) * 2654435761u) % HD_EXTRAS, i;
+    hd_extra *gone = NULL;
+    for (i = 0; i < HD_EXTRAS; ++i) {
+        hd_extra *x = &hd_extras[(at + i) % HD_EXTRAS];
+        if (x->what == HD_EXTRA_FREE) return add ? (gone != NULL ? gone : x) : NULL;
+        if (x->what == HD_EXTRA_GONE) {
+            if (gone == NULL) gone = x;
+        } else if (x->surface == surface) {
+            return x;
+        }
+    }
+    return add ? gone : NULL;
+}
+
+/* A companion's picture is freed: its entry goes (a new picture may get its address). */
+static void hd_extra_gone(const void *surface) {
+    hd_extra *x = hd_extra_slot(surface, 0);
+    if (x != NULL) x->what = HD_EXTRA_GONE;
+}
+
+/* A record for a companion's picture: a STATIC without packaged art (its HD texture is made here). */
+static hd_surf *hd_extra_record(const void *surface) {
+    hd_surf *s = hd_reg_find(&hd_reg, surface);
+    if (s == NULL || s->kind != HD_KIND_STATIC) {
+        s = hd_reg_add(&hd_reg, surface, HD_KIND_STATIC, HD_S_W(surface), HD_S_H(surface));
+    } else {
+        hd_reg_drop_tex(&hd_reg, s);
+    }
+    if (s != NULL) s->art = -1;
+    return s;
+}
+
+/* The rectangle (x0, y0)-(x1, y1) of a page's K-times copy into its texture (locked at that rectangle; 1 byte a texel:
+   white, that alpha; or 4: ARGB). */
+static int hd_page_copy(IDirect3DTexture9 *t, const hd_extra *x, int x0, int y0, int x1, int y1, DWORD flags) {
+    D3DLOCKED_RECT locked;
+    RECT r;
+    int y, i;
+    r.left = x0;
+    r.top = y0;
+    r.right = x1;
+    r.bottom = y1;
+    if (FAILED(IDirect3DTexture9_LockRect(t, 0, &locked, flags & D3DLOCK_DISCARD ? NULL : &r, flags))) return 0;
+    for (y = y0; y < y1; ++y) {
+        const unsigned char *in = x->pixels + (size_t)y * x->pitch + (size_t)x0 * x->bytes;
+        unsigned int *out = (unsigned int *)((unsigned char *)locked.pBits + (size_t)(y - y0) * locked.Pitch);
+        if (flags & D3DLOCK_DISCARD) out = (unsigned int *)((unsigned char *)locked.pBits + (size_t)y * locked.Pitch) + x0;
+        if (x->bytes == 4) {
+            memcpy(out, in, (size_t)(x1 - x0) * 4);
+        } else {
+            for (i = 0; i < x1 - x0; ++i) out[i] = in[i] ? ((unsigned int)in[i] << 24) | 0x00FFFFFFu : 0;
+        }
+    }
+    IDirect3DTexture9_UnlockRect(t, 0);
+    ++hd_uploads;
+    return 1;
+}
+
+/* A page's K-times copy as a new texture. */
+static IDirect3DTexture9 *hd_upload_page(const hd_extra *x) {
+    IDirect3DTexture9 *t = NULL;
+    if (x->w <= 0 || x->h <= 0 || (unsigned int)x->w > hd_max_tex || (unsigned int)x->h > hd_max_tex ||
+        FAILED(IDirect3DDevice9_CreateTexture((IDirect3DDevice9 *)hd_dev, x->w, x->h, 1, D3DUSAGE_DYNAMIC,
+                                              D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &t, NULL))) {
+        return NULL;
+    }
+    if (!hd_page_copy(t, x, 0, 0, x->w, x->h, D3DLOCK_DISCARD)) {
+        IDirect3DTexture9_Release(t);
+        return NULL;
+    }
+    return t;
+}
+
+/* `h` rows of a surface from row `y0` as a texture (the sheet's own row at 1x). */
+static IDirect3DTexture9 *hd_upload_rows(const void *surface, int y0, int h) {
+    IDirect3DTexture9 *t = NULL;
+    D3DLOCKED_RECT locked;
+    const unsigned int *format = HD_S_FORMAT(surface);
+    const unsigned char *pixels = (const unsigned char *)HD_S_PIXELS(surface);
+    int w = HD_S_W(surface), pitch = HD_S_PITCH(surface), y;
+    if (format == NULL || *format != HD_PIXELFORMAT_ARGB8888 || pixels == NULL || y0 < 0 || h <= 0 ||
+        y0 + h > HD_S_H(surface) || (unsigned int)w > hd_max_tex ||
+        FAILED(IDirect3DDevice9_CreateTexture((IDirect3DDevice9 *)hd_dev, w, h, 1, D3DUSAGE_DYNAMIC, D3DFMT_A8R8G8B8,
+                                              D3DPOOL_DEFAULT, &t, NULL))) {
+        return NULL;
+    }
+    if (FAILED(IDirect3DTexture9_LockRect(t, 0, &locked, NULL, D3DLOCK_DISCARD))) {
+        IDirect3DTexture9_Release(t);
+        return NULL;
+    }
+    for (y = 0; y < h; ++y) {
+        memcpy((unsigned char *)locked.pBits + (size_t)y * locked.Pitch, pixels + (size_t)(y0 + y) * pitch,
+               (size_t)w * 4);
+    }
+    IDirect3DTexture9_UnlockRect(t, 0);
+    return t;
+}
+
+/* A toned row's HD art: the sheet's HD art of that row, drawn once through ps_derive with the sheet's row and the
+   toned row at 1x (hd_vf1_shaders.hlsl).  NULL: the sheet has no HD art (or it could not be made): the row's own
+   pixels are drawn. */
+static IDirect3DTexture9 *hd_derive_row(hd_surf *row, const hd_extra *x) {
+    IDirect3DDevice9 *dev = (IDirect3DDevice9 *)hd_dev;
+    hd_surf *sheet = hd_reg_find(&hd_reg, x->sheet);
+    IDirect3DTexture9 *rt = NULL, *base = NULL, *tone = NULL;
+    IDirect3DSurface9 *level = NULL;
+    int k = hd_scale, ok = 0;
+    hd_cmd c;
+    float consts[4];
+    if (sheet == NULL || hd_ps_derive == NULL || sheet->kind != HD_KIND_STATIC || row->h != x->cell_h ||
+        row->w != sheet->w || x->row < 0 || (x->row + 1) * x->cell_h > sheet->h) {
+        return NULL;
+    }
+    if (sheet->tex == NULL && !hd_source_ready(sheet)) return NULL;   /* its HD art, loaded now */
+    if (sheet->art <= 0 || sheet->tex_k != k) return NULL;            /* no HD art: the row's own pixels */
+    if ((unsigned int)(row->w * k) > hd_max_tex || (unsigned int)(row->h * k) > hd_max_tex) return NULL;
+    base = hd_upload_rows(sheet->surface, x->row * x->cell_h, x->cell_h);
+    tone = hd_upload_pixels(row->surface);
+    if (base != NULL && tone != NULL &&
+        SUCCEEDED(IDirect3DDevice9_CreateTexture(dev, row->w * k, row->h * k, 1, D3DUSAGE_RENDERTARGET,
+                                                 D3DFMT_A8R8G8B8, D3DPOOL_DEFAULT, &rt, NULL)) &&
+        SUCCEEDED(IDirect3DTexture9_GetSurfaceLevel(rt, 0, &level)) && SUCCEEDED(IDirect3DDevice9_BeginScene(dev))) {
+        int s;
+        hd_states();
+        IDirect3DDevice9_ColorFill(dev, level, NULL, D3DCOLOR_ARGB(0, 0, 0, 0));
+        hd_set_target(level, row->w * k, row->h * k, rt);
+        for (s = 2; s <= 3; ++s) {
+            IDirect3DDevice9_SetTexture(dev, (DWORD)s, (IDirect3DBaseTexture9 *)(s == 2 ? base : tone));
+            IDirect3DDevice9_SetSamplerState(dev, (DWORD)s, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
+            IDirect3DDevice9_SetSamplerState(dev, (DWORD)s, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+            IDirect3DDevice9_SetSamplerState(dev, (DWORD)s, D3DSAMP_MIPFILTER, D3DTEXF_NONE);
+            IDirect3DDevice9_SetSamplerState(dev, (DWORD)s, D3DSAMP_ADDRESSU, D3DTADDRESS_CLAMP);
+            IDirect3DDevice9_SetSamplerState(dev, (DWORD)s, D3DSAMP_ADDRESSV, D3DTADDRESS_CLAMP);
+        }
+        consts[0] = (float)k;
+        consts[1] = (float)row->w;
+        consts[2] = (float)row->h;
+        consts[3] = 0.0f;
+        IDirect3DDevice9_SetPixelShaderConstantF(dev, 2, consts, 1);
+        hd_set_blend(HD_BLEND_COPY);
+        memset(&c, 0, sizeof c);
+        c.op = HD_OP_DRAW;
+        c.src = sheet;
+        c.srect.y = x->row * x->cell_h;
+        c.srect.w = c.dst.w = row->w;
+        c.srect.h = c.dst.h = row->h;
+        c.mod = 0xFFFFFFFFu;
+        hd_art_draw(&c, sheet, k, hd_ps_derive);
+        hd_flush();
+        IDirect3DDevice9_SetTexture(dev, 0, NULL);
+        IDirect3DDevice9_SetTexture(dev, 1, NULL);
+        IDirect3DDevice9_SetTexture(dev, 2, NULL);
+        IDirect3DDevice9_SetTexture(dev, 3, NULL);
+        ok = SUCCEEDED(IDirect3DDevice9_EndScene(dev));
+        hd_st.rt_key = NULL;   /* the replay binds its own targets again */
+    }
+    if (level != NULL) IDirect3DSurface9_Release(level);
+    if (base != NULL) IDirect3DTexture9_Release(base);
+    if (tone != NULL) IDirect3DTexture9_Release(tone);
+    if (!ok && rt != NULL) {
+        IDirect3DTexture9_Release(rt);
+        rt = NULL;
+    }
+    if (rt != NULL) hd_reg_touch(&hd_reg, sheet);
+    return rt;
+}
+
+/* The HD texture of a companion's picture (see above), made when it has none (or a page's letters changed).
+   0: none here (the record's own pixels are drawn). */
+static int hd_extra_ready(hd_surf *s) {
+    hd_extra *x = hd_extra_slot(s->surface, 0);
+    IDirect3DTexture9 *t;
+    if (x == NULL || (x->what != HD_EXTRA_ROW && x->what != HD_EXTRA_PAGE) || !hd_device()) return 0;
+    if (s->tex != NULL && !(x->what == HD_EXTRA_PAGE && x->dirty)) return s->tex_k == hd_scale;
+    if (s->tex != NULL && x->dirty == 2 && s->tex_k == hd_scale &&
+        hd_page_copy((IDirect3DTexture9 *)s->tex, x, x->dx0, x->dy0, x->dx1, x->dy1, 0)) {
+        x->dirty = 0;   /* only the letters added since: written into the texture it has */
+        return 1;
+    }
+    t = x->what == HD_EXTRA_PAGE ? hd_upload_page(x) : hd_derive_row(s, x);
+    if (t == NULL) return 0;
+    hd_reg_drop_tex(&hd_reg, s);
+    s->tex = t;
+    s->tex_w = s->w * hd_scale;
+    s->tex_h = s->h * hd_scale;
+    s->tex_k = hd_scale;
+    s->uploaded_frame = hd_reg.frame;
+    hd_reg_has_tex(&hd_reg, s, (unsigned int)(s->tex_w * s->tex_h * 4));
+    x->dirty = 0;
+    return 1;
+}
+
+/* H10: Skin Tones keeps a toned row (`row` of `sheet`, `cell_h` high) or lets it go (VF1Skin_ChainBlit). */
+static void __cdecl hd_row_kept(void *surface, const void *sheet, int cell_h, int row) {
+    if (surface == NULL || !hd_hooked || hd_failed) return;
+    __try {
+        hd_extra *x;
+        if (hd_extra_record(surface) == NULL) return;
+        if ((x = hd_extra_slot(surface, 1)) == NULL) return;
+        memset(x, 0, sizeof *x);
+        x->surface = surface;
+        x->what = HD_EXTRA_ROW;
+        x->sheet = sheet;
+        x->row = row;
+        x->cell_h = cell_h;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+static void __cdecl hd_row_freed(void *surface) {
+    if (surface == NULL || !hd_hooked) return;
+    __try {
+        hd_extra_gone(surface);
+        hd_reg_free(&hd_reg, surface);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+/* For vf1text.dll / vf1font.dll (vf1sharp.c's VF1SharpPicture_Hd* exports).  The scale they draw a page's copy at: K
+   while HD runs with art (2 or 4), else 0 (no copy is kept). */
+static int hd_text_scale(void) {
+    return hd_hooked && !hd_failed && hd_scale > 1 ? hd_scale : 0;
+}
+
+/* A page of letters and its K-times copy (`bytes` 1: alpha only, white; 4: ARGB8888), which the DLL keeps for the
+   session and draws every letter of the page into as well. */
+static int hd_text_page(void *page, const unsigned char *pixels, int pitch, int bytes) {
+    hd_extra *x;
+    if (page == NULL || pixels == NULL || (bytes != 1 && bytes != 4) || hd_text_scale() == 0) return 0;
+    __try {
+        /* a copy the card cannot take whole: the page stays as the game made it (drawn from its own pixels) */
+        if (!hd_device() || (unsigned int)(HD_S_W(page) * hd_scale) > hd_max_tex ||
+            (unsigned int)(HD_S_H(page) * hd_scale) > hd_max_tex) {
+            return 0;
+        }
+        if (hd_extra_record(page) == NULL || (x = hd_extra_slot(page, 1)) == NULL) return 0;
+        memset(x, 0, sizeof *x);
+        x->surface = page;
+        x->what = HD_EXTRA_PAGE;
+        x->pixels = pixels;
+        x->pitch = pitch;
+        x->bytes = bytes;
+        x->w = HD_S_W(page) * hd_scale;
+        x->h = HD_S_H(page) * hd_scale;
+        x->dirty = 1;
+        return 1;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return 0;
+    }
+}
+
+/* A letter was drawn on a page's copy at (px, py), pw x ph (texels): that part goes into its texture at its next
+   draw (never the whole page again). */
+static void hd_text_page_changed(void *page, int px, int py, int pw, int ph) {
+    hd_extra *x = page != NULL && hd_hooked ? hd_extra_slot(page, 0) : NULL;
+    int x1 = px + pw, y1 = py + ph;
+    if (x == NULL || x->what != HD_EXTRA_PAGE) return;
+    if (px < 0) px = 0;
+    if (py < 0) py = 0;
+    if (x1 > x->w) x1 = x->w;
+    if (y1 > x->h) y1 = x->h;
+    if (x1 <= px || y1 <= py) return;
+    if (x->dirty == 1) return;   /* the whole page is made again anyway */
+    if (x->dirty == 0) {
+        x->dx0 = px;
+        x->dy0 = py;
+        x->dx1 = x1;
+        x->dy1 = y1;
+        x->dirty = 2;
+        return;
+    }
+    if (px < x->dx0) x->dx0 = px;
+    if (py < x->dy0) x->dy0 = py;
+    if (x1 > x->dx1) x->dx1 = x1;
+    if (y1 > x->dy1) x->dy1 = y1;
+}
+
+/* A colored copy of a letter sheet or page (every pixel ANDed with the color, 0x00BBGGRR): a FONT_VARIANT. */
+static void hd_text_tint(void *sheet, void *tinted, unsigned int color) {
+    if (sheet == NULL || tinted == NULL || sheet == tinted || !hd_hooked || hd_failed) return;
+    __try {
+        hd_surf *p = hd_reg_find(&hd_reg, sheet), *v = hd_reg_find(&hd_reg, tinted);
+        if (p == NULL) p = hd_reg_add(&hd_reg, sheet, HD_KIND_TEMP, HD_S_W(sheet), HD_S_H(sheet));
+        if (v == NULL) v = hd_reg_add(&hd_reg, tinted, HD_KIND_FONT_VARIANT, HD_S_W(tinted), HD_S_H(tinted));
+        if (p == NULL || v == NULL) return;
+        hd_reg_drop_tex(&hd_reg, v);
+        v->kind = HD_KIND_FONT_VARIANT;
+        v->parent = p;
+        v->color = ((color & 0xFFu) << 16) | (color & 0xFF00u) | ((color >> 16) & 0xFFu);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
+/* A letter sheet the patcher made (Render Unicode with In-Game Fonts' "Unicode Text\<font>.png"), loaded by the DLL
+   itself from `path`: its packaged HD art is the index's "vf1text/<file name>" (vf1_patcher.install_hd_art), used when
+   the file is the one the art was made from. */
+static void hd_text_sheet(void *surface, const wchar_t *path) {
+    const wchar_t *base = path, *w;
+    char key[64];
+    int n = 0, i;
+    if (surface == NULL || path == NULL || hd_text_scale() == 0 || hd_narts == 0) return;
+    for (w = path; *w; ++w) {
+        if (*w == L'\\' || *w == L'/') base = w + 1;
+    }
+    lstrcpynA(key, "vf1text/", sizeof key);
+    n = lstrlenA(key);
+    for (; *base && n < (int)sizeof key - 1; ++base) {
+        if (*base > 0x7E) return;
+        key[n++] = (char)(*base >= L'A' && *base <= L'Z' ? *base + 32 : *base);
+    }
+    key[n] = 0;
+    __try {
+        for (i = 0; i < hd_narts; ++i) {
+            if (lstrcmpA(hd_arts[i].name, key) == 0) {
+                hd_surf *s;
+                if (hd_arts[i].state == 0) {   /* the file the art was made from? (FNV-1a 32, as hd_art_file_fnv) */
+                    DWORD size = 0, b;
+                    char *data = hd_art_read(path, &size);
+                    unsigned int h = 2166136261u;
+                    for (b = 0; data != NULL && b < size; ++b) h = (h ^ (unsigned char)data[b]) * 16777619u;
+                    hd_arts[i].state = data != NULL && h == hd_arts[i].fnv ? 1 : -1;
+                    free(data);
+                    if (hd_arts[i].state < 0) {
+                        hd_log("HD art for %s not used: the letters file is not the one the art was made from. Its "
+                               "original art is drawn.", key);
+                    }
+                }
+                s = hd_extra_record(surface);
+                if (s == NULL) return;
+                lstrcpynA(s->name, key, HD_NAME_CAP);
+                s->art = hd_arts[i].state > 0 ? i + 1 : -1;
+                return;
+            }
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+    }
+}
+
 /* The frame is done with: the commands, the INIT pictures, the records freed during it. */
 static void hd_frame_end(void) {
     int i;
@@ -1406,7 +1831,8 @@ static void hd_trampoline(const hd_site *site, unsigned char *tramp) {
 /* Skin Tones (vf1skin.dll) holds the Ex blitter's entry when it is on (it gives a toned person's draw a toned copy
    of the row): HD then follows it, through its VF1Skin_ChainBlit, so the toned copy is what is recorded.  NULL: the
    entry is the game's own (or not Skin Tones', and HD does not start). */
-typedef void *(__cdecl *hd_chain_fn)(void *, void(__cdecl *)(void *), void(__cdecl *)(void *));
+typedef void *(__cdecl *hd_chain_fn)(void *, void(__cdecl *)(void *, const void *, int, int),
+                                     void(__cdecl *)(void *));
 static hd_chain_fn hd_skin_chain(void) {
     HMODULE skin = GetModuleHandleW(L"vf1skin.dll");
     if (skin == NULL || *(const unsigned char *)(UINT_PTR)HD_VF1[HD_EX].va != 0xE9) return NULL;
@@ -1417,7 +1843,7 @@ static hd_chain_fn hd_skin_chain(void) {
    or none. */
 static void hd_start(HMODULE module, HMODULE sdl) {
     static void *const HOOKS[HD_SITES] = {(void *)hd_load, (void *)hd_ex, (void *)hd_tint, (void *)hd_rect_hook,
-                                          (void *)hd_line, (void *)hd_font, (void *)hd_gline};
+                                          (void *)hd_line, (void *)hd_font, (void *)hd_gline, (void *)hd_amask};
     void **blit_slot, **free_slot, **create_slot, **convert_slot;
     vvfp_site_write sites[HD_SITES];
     unsigned char *tramps;
@@ -1458,6 +1884,7 @@ static void hd_start(HMODULE module, HMODULE sdl) {
     hd_line_orig = (hd_line_fn)(void *)(tramps + 32 * HD_LINE);
     hd_font_orig = (hd_font_fn)(void *)(tramps + 32 * HD_FONT);
     hd_gline_orig = (hd_gline_fn)(void *)(tramps + 32 * HD_GLINE);
+    hd_amask_orig = (hd_amask_fn)(void *)(tramps + 32 * HD_AMASK);
     hd_blit_next = (hd_blit_fn)*blit_slot;
     hd_free_next = (hd_free_fn)*free_slot;
     hd_create_next = (hd_create_fn)*create_slot;

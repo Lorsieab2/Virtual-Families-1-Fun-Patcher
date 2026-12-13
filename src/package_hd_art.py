@@ -2,7 +2,7 @@
 
 Shared by every LDW patcher: this file imports nothing patcher-specific, so another patcher copies it byte for byte.
 The standard library is enough to install; numpy and Pillow are needed only to make the BC3 copies (`make_bc3`), and
-Pillow to install a split picture.
+Pillow to install a split picture, tile files or a derived picture ("Derived pictures" below).
 
 A picture of 95 MB or more even after lossless oxipng is split for GitHub's file size limit (docs/wip/hd-art-pipeline.md,
 "Pictures over 95 MB"): its listing entry has, instead of "file" and "png_sha256", "parts" -- [{"file", "y", "height",
@@ -368,17 +368,234 @@ def write_tile_files(picture, entry: dict, dest: Path, file: str, k: int) -> lis
         Image.MAX_IMAGE_PIXELS = limit
 
 
-# ---- install (patch time; standard library, Pillow for split pictures and tile files) ---------------------------------
+# ---- derived pictures (patch time; Pillow) ------------------------------------------------------------------------------
+# A picture the patcher makes in the game from a listed one, pixel for pixel at 1x (a skin tone's copy of a head or body
+# sheet: the owner, 2026-12-11, "make every resized/toned form once and cache it"), gets HD art made from the listed
+# picture's HD art the same way: each texel takes the change its 1x pixel took.  Where the 1x pixel is unchanged (eyes,
+# brows, lips, hair, clothes, anything outside the tone's mask) the texel is the HD art's own, byte for byte; where it
+# changed, the texel is the changed 1x color plus the HD art's own detail there (the texel less the 1x pixel it
+# grew from), scaled by how much the change darkened or lightened that pixel.  So every rule the 1x change followed
+# holds at HD.  Made once and cached (DERIVE_VERSION and the hashes of the HD art and both 1x pictures name the file);
+# nothing is done per frame.
 
-def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None) -> dict:
+DERIVE_VERSION = 2              # 2: the texels on the edge of the change judged by their own color
+DERIVE_SCALE = (0.2, 3.0)       # the HD detail's scale: the changed pixel's luma over the original's, held to this
+DERIVE_DETAIL = 40.0            # the HD detail (a texel less its smooth 1x color) held to this, a channel: more is not
+#                                 shading but other art (a highlight where the 1x pixel is a lip), which is not carried
+
+
+def _padded(big, g: int):
+    """`big` with a gutter of `g` texels on each side, its edge texels repeated."""
+    from PIL import Image
+    if g <= 0:
+        return big
+    w, h = big.size
+    out = Image.new(big.mode, (w + 2 * g, h + 2 * g))
+    out.paste(big, (g, g))
+    out.paste(big.crop((0, 0, w, 1)).resize((w, g)), (g, 0))
+    out.paste(big.crop((0, h - 1, w, h)).resize((w, g)), (g, h + g))
+    out.paste(out.crop((g, 0, g + 1, h + 2 * g)).resize((g, h + 2 * g)), (0, 0))
+    out.paste(out.crop((w + g - 1, 0, w + g, h + 2 * g)).resize((g, h + 2 * g)), (w + g, 0))
+    return out
+
+
+def spread(picture, entry: dict, k: int, smooth: bool = False):
+    """A 1x picture (Pillow, logical_w x logical_h) laid out as the entry's HD texture: each cell (or the whole) made
+    k times as big by repeating its pixels (smooth: bilinear, each pixel weighted by its alpha, so pixels of alpha 0
+    lend nothing), at its place with its gutters (edge texels repeated).  None when the picture or the entry does not
+    fit that layout."""
+    from PIL import Image
+    how = Image.BILINEAR if smooth else Image.NEAREST
+    g = int(entry.get("gutter", 0))
+    if picture.size != (entry["logical_w"], entry["logical_h"]) or entry["kind"] not in ("grid", "whole"):
+        return None
+    if entry["kind"] == "whole":
+        cw, ch, cols, rows = entry["logical_w"], entry["logical_h"], 1, 1
+    else:
+        cw, ch, cols, rows = entry["cell_w"], entry["cell_h"], entry["cols"], entry["rows"]
+    sx, sy = cw * k + 2 * g, ch * k + 2 * g
+    if (sx * cols, sy * rows) != (entry["texture_w"], entry["texture_h"]):
+        return None
+    out = Image.new("RGBA", (entry["texture_w"], entry["texture_h"]))
+    for r in range(rows):
+        for c in range(cols):
+            cell = picture.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)).resize((cw * k, ch * k), how)
+            out.paste(_padded(cell, g), (c * sx, r * sy))
+    return out
+
+
+def _filled(pictures: list, have, rings: int) -> list:
+    """Each of `pictures` (same size, 1x) as RGBA: its pixels where `have` (L, 0 / 255) is set, and the pixels within
+    `rings` of them given the mean color of their neighbors already set (ring by ring); alpha 255 there, 0 elsewhere."""
+    from PIL import Image, ImageChops, ImageFilter
+    w, h = have.size
+    have = have.point(lambda v: 255 if v else 0)
+    set_ = bytearray(have.tobytes())
+    data = [list(p.convert("RGB").getdata()) for p in pictures]
+    for _ in range(rings):
+        ring = ImageChops.subtract(have.filter(ImageFilter.MaxFilter(3)), have).tobytes()
+        new = [i for i, v in enumerate(ring) if v]
+        if not new:
+            break
+        colors = []
+        for i in new:
+            x, y = i % w, i // w
+            near = [j for j in (i - w - 1, i - w, i - w + 1, i - 1, i + 1, i + w - 1, i + w, i + w + 1)
+                    if 0 <= j < w * h and abs(j % w - x) <= 1 and abs(j // w - y) <= 1 and set_[j]]
+            colors.append([tuple(sum(c[j][n] for j in near) // len(near) for n in range(3)) for c in data])
+        for i, row in zip(new, colors):
+            for c, color in zip(data, row):
+                c[i] = color
+            set_[i] = 255
+        have = Image.frombytes("L", (w, h), bytes(set_))
+    out = []
+    for c in data:
+        picture = Image.new("RGB", (w, h))
+        picture.putdata(c)
+        out.append(Image.merge("RGBA", picture.split() + (have,)))
+    return out
+
+
+RIM_CHROMA = (0.15, 0.10)       # a kept rim pixel is the skin's soft edge when its g/r and b/r are this near theirs
+
+
+def _skin_rim(base, mask1):
+    """The kept pixels on the outline of the change -- touching a changed pixel and a clear one (alpha 0) -- whose
+    chroma (g / r, b / r) is within RIM_CHROMA of the mean of their changed neighbors': the skin's own shaded, soft
+    edge (a chin's rim), which the 1x change left as it was.  An L picture (255 there)."""
+    from PIL import Image, ImageChops, ImageFilter
+    w, h = base.size
+    changed = mask1.tobytes()
+    beside = ImageChops.subtract(mask1.filter(ImageFilter.MaxFilter(3)), mask1).tobytes()
+    px = list(base.getdata())
+    out = bytearray(w * h)
+    tg, tb = RIM_CHROMA
+    for i in (i for i, v in enumerate(beside) if v):
+        if px[i][3] == 0 or px[i][0] == 0:
+            continue
+        x, y = i % w, i // w
+        ring = [j for j in (i - w - 1, i - w, i - w + 1, i - 1, i + 1, i + w - 1, i + w, i + w + 1)
+                if 0 <= j < w * h and abs(j % w - x) <= 1 and abs(j // w - y) <= 1]
+        skin = [j for j in ring if changed[j] and px[j][0]]
+        if not skin or (len(ring) == 8 and not any(px[j][3] == 0 for j in ring)):
+            continue
+        g = sum(px[j][1] / px[j][0] for j in skin) / len(skin)
+        b = sum(px[j][2] / px[j][0] for j in skin) / len(skin)
+        if abs(px[i][1] / px[i][0] - g) <= tg and abs(px[i][2] / px[i][0] - b) <= tb:
+            out[i] = 255
+    return Image.frombytes("L", (w, h), bytes(out))
+
+
+def derive(hd, base, changed, entry: dict, k: int):
+    """The HD art of `changed` (a 1x picture made from `base` pixel for pixel) from `base`'s HD art `hd` (all Pillow
+    RGBA).  None when they do not fit the entry's layout.
+
+    Which texels change: away from the edge of the changed pixels, a texel changes when its 1x pixel did.  On that
+    edge (the texels of the pixels next to it, on either side) the HD art's shapes are not the 1x pixels' squares, so
+    each texel is judged by its own color: it changes when it is nearer the 1x colors of the changed pixels around it
+    than those of the unchanged, visible ones around it (skin that the HD art drew past the 1x pixels -- a chin's
+    rounded rim, the skin round an eye -- is toned; an eye's white, a lip or hair drawn into a changed pixel is not).
+    Every other texel is the HD art's own, byte for byte."""
+    from PIL import Image, ImageChops, ImageFilter, ImageMath
+    if base.size != changed.size or hd.size != (entry["texture_w"], entry["texture_h"]):
+        return None
+    diff = ImageChops.difference(base, changed).split()
+    mask1 = ImageChops.lighter(ImageChops.lighter(diff[0], diff[1]), ImageChops.lighter(diff[2], diff[3]))
+    mask1 = mask1.point(lambda v: 255 if v else 0)
+    # the change at HD: the changed pixels and the skin's soft rim the 1x change left (it takes its neighbors' change)
+    tone1 = ImageChops.lighter(mask1, _skin_rim(base, mask1))
+    near = spread(Image.merge("RGBA", [tone1] * 4), entry, k)
+    if near is None:
+        return None
+    edge1 = ImageChops.subtract(tone1.filter(ImageFilter.MaxFilter(3)), tone1.filter(ImageFilter.MinFilter(3)))
+    other1 = ImageChops.subtract(base.getchannel("A").point(lambda v: 255 if v else 0), tone1)
+    # the changed pixels' colors (and the unchanged visible pixels' colors), carried 2 pixels past their edge, spread
+    # smooth (a pixel without one lends nothing): the change follows the HD art's smooth shapes
+    fb, fd = _filled([base, changed], mask1, 2)
+    (fo,) = _filled([base], other1, 2)
+    b = spread(fb, entry, k, smooth=True)
+    d = spread(fd, entry, k, smooth=True)
+    o = spread(fo, entry, k, smooth=True)
+    edge = spread(Image.merge("RGBA", [edge1] * 4), entry, k).getchannel("R")
+    hf = [c.convert("F") for c in hd.split()]
+    bf = [c.convert("F") for c in b.split()]
+    of = [c.convert("F") for c in o.split()]
+    to_skin = ImageMath.lambda_eval(
+        lambda a: (a["hr"] - a["br"]) * (a["hr"] - a["br"]) + (a["hg"] - a["bg"]) * (a["hg"] - a["bg"]) +
+        (a["hb"] - a["bb"]) * (a["hb"] - a["bb"]), hr=hf[0], hg=hf[1], hb=hf[2], br=bf[0], bg=bf[1], bb=bf[2])
+    to_other = ImageMath.lambda_eval(
+        lambda a: (a["hr"] - a["or"]) * (a["hr"] - a["or"]) + (a["hg"] - a["og"]) * (a["hg"] - a["og"]) +
+        (a["hb"] - a["ob"]) * (a["hb"] - a["ob"]), hr=hf[0], hg=hf[1], hb=hf[2], **{"or": of[0]}, og=of[1], ob=of[2])
+    judged = ImageMath.lambda_eval(
+        lambda a: (a["ha"] > 0) * (a["ba"] > 0) * ((a["oa"] <= 0) + (a["ds"] <= a["do"]) > 0),
+        ha=hf[3], ba=bf[3], oa=of[3], ds=to_skin, do=to_other)
+    mask = ImageMath.lambda_eval(lambda a: ((a["e"] > 0) * a["j"] + (a["e"] <= 0) * (a["n"] > 0)) * 255,
+                                 e=edge.convert("F"), j=judged, n=near.getchannel("R").convert("F")).convert("L")
+    # a texel judged against all but at most one of its 8 neighbors is a speck, not a shape: on the edge, it takes
+    # theirs (a lone 1x pixel's whole block -- 2 x 2 texels and more -- is kept)
+    around = mask.filter(ImageFilter.Kernel((3, 3), [1, 1, 1, 1, 0, 1, 1, 1, 1], scale=8))
+    flipped = ImageMath.lambda_eval(
+        lambda a: ((a["m"] > 0) * (a["n"] > 32) + (a["m"] <= 0) * (a["n"] >= 223)) * 255,
+        m=mask.convert("F"), n=around.convert("F")).convert("L")
+    mask = Image.composite(flipped, mask, edge)
+    lo, hi = DERIVE_SCALE
+    s = ImageMath.lambda_eval(lambda a: a["min"](a["max"](a["d"] / a["max"](a["b"], 1.0), lo), hi),
+                              b=b.convert("L").convert("F"), d=d.convert("L").convert("F"))
+    bands = []
+    for hc, bc, dc in zip(hd.split()[:3], b.split()[:3], d.split()[:3]):
+        v = ImageMath.lambda_eval(
+            lambda a: a["d"] + a["min"](a["max"](a["h"] - a["b"], -DERIVE_DETAIL), DERIVE_DETAIL) * a["s"],
+            h=hc.convert("F"),
+                                  b=bc.convert("F"), d=dc.convert("F"), s=s)
+        bands.append(v.point(lambda x: x + 0.5).convert("L"))   # F to L holds 0..255 (rounded)
+    toned = Image.merge("RGBA", bands + [hd.getchannel("A")])
+    return Image.composite(toned, hd, mask)
+
+
+def _derived_hd(art: Path, e: dict, base_source: Path, changed: Path, cache: Path, k: int, made: list):
+    """The cached HD art of a derived picture (made into `cache` when not there yet), or None."""
+    from PIL import Image
+    key = hashlib.sha256(f"{DERIVE_VERSION}|{k}|{picture_sha256(e)}|{_sha256(base_source)}|{_sha256(changed)}"
+                         .encode("ascii")).hexdigest()[:32]
+    path = cache / f"{key}.png"
+    if path.is_file():
+        return path
+    limit, Image.MAX_IMAGE_PIXELS = Image.MAX_IMAGE_PIXELS, None
+    try:
+        hd = stitch_parts(art, e) if "parts" in e else Image.open(art / e["file"]).convert("RGBA")
+        with Image.open(base_source) as b, Image.open(changed) as d:
+            out = derive(hd, b.convert("RGBA"), d.convert("RGBA"), e, k)
+    except (OSError, ValueError, MemoryError):
+        return None
+    finally:
+        Image.MAX_IMAGE_PIXELS = limit
+    if out is None:
+        return None
+    cache.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(".tmp")
+    out.save(temp, format="PNG", compress_level=3)
+    temp.replace(path)
+    made.append(path.name)
+    return path
+
+
+# ---- install (patch time; standard library, Pillow for split pictures, tile files and derived pictures) --------------
+
+def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None, derived: dict | None = None,
+            cache: Path | None = None) -> dict:
     """Installs one scale's art for the game in `game` into `dest` (see the module's text).  `extra_sources`: the
-    patcher's own pictures (listing keys outside the game, e.g. "vvfp/<name>") -> their files."""
+    patcher's own pictures (listing keys outside the game, e.g. "vvfp/<name>") -> their files.  `derived`: pictures
+    the patcher made in the game from listed ones ("Images/<name>" -> (the listed picture's key, the made file)), whose
+    HD art is made from that picture's ("Derived pictures" above) and kept in `cache` (outside `dest`; a file no
+    longer used is removed)."""
     art, game, dest = Path(art), Path(game), Path(dest)
     listing = read_listing(art)
     extra_sources = extra_sources or {}
     if dest.is_dir():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
+    k = int(listing["scale"])
+    installed = {}     # listing key -> (entry, its 1x source)
     lines, names, used, skipped, damaged, gpu = [], set(), 0, [], [], 0
     for e in listing["pictures"]:
         key = e["source"]
@@ -416,6 +633,7 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
             continue
         names.add(name)
         used += 1
+        installed[key] = (e, source)
         lines.append("\t".join(str(v) for v in (
             "P", name, "*" if tiles else file, KINDS[e["kind"]], e["logical_w"], e["logical_h"], e["texture_w"],
             e["texture_h"], e.get("cell_w", e["logical_w"]), e.get("cell_h", e["logical_h"]), e.get("cols", 1),
@@ -426,10 +644,43 @@ def install(art: Path, game: Path, dest: Path, extra_sources: dict | None = None
             lines.append("\t".join(str(v) for v in ("G", x0, y0, x1, y1, tx, ty)))
         for i, j, x0, y0, x1, y1, tile in tiles:
             lines.append("\t".join(str(v) for v in ("T", i, j, x0, y0, x1, y1, tile)))
+    derived_used, derived_made, kept = 0, [], set()
+    for key, (base_key, changed) in sorted((derived or {}).items()):
+        name = key.rsplit("/", 1)[-1].lower()
+        changed = Path(changed)
+        if base_key not in installed or name in names or not changed.is_file() or cache is None:
+            skipped.append(key)
+            continue
+        e, base_source = installed[base_key]
+        if e["kind"] not in ("grid", "whole") or uses_bc3(e):
+            skipped.append(key)
+            continue
+        made_file = _derived_hd(art, e, base_source, changed, Path(cache), k, derived_made)
+        if made_file is None:
+            skipped.append(key)
+            continue
+        kept.add(made_file.name)
+        file = key.replace("/", "__") + ".png"
+        tiles = write_tile_files(made_file, e, dest, file, k) if needs_tile_files(e) else []
+        if not tiles:
+            shutil.copyfile(made_file, dest / file)
+        names.add(name)
+        derived_used += 1
+        gpu += e["texture_w"] * e["texture_h"] * 4
+        lines.append("\t".join(str(v) for v in (
+            "P", name, "*" if tiles else file, KINDS[e["kind"]], e["logical_w"], e["logical_h"], e["texture_w"],
+            e["texture_h"], e.get("cell_w", e["logical_w"]), e.get("cell_h", e["logical_h"]), e.get("cols", 1),
+            e.get("rows", 1), e.get("gutter", 0), f"{fnv1a32(changed.read_bytes()):08X}")))
+        for i, j, x0, y0, x1, y1, tile in tiles:
+            lines.append("\t".join(str(v) for v in ("T", i, j, x0, y0, x1, y1, tile)))
+    if cache is not None and Path(cache).is_dir():
+        for old in Path(cache).glob("*.png"):
+            if old.name not in kept:
+                old.unlink()
     shutil.copyfile(art / "listing.json", dest / "listing.json")
     (dest / "index.txt").write_text("\n".join(lines) + "\n", encoding="ascii", newline="\n")
-    return {"scale": int(listing["scale"]), "pictures": used, "left_out": skipped, "damaged": damaged,
-            "gpu_mb_all_resident": round(gpu / 2**20, 1)}
+    return {"scale": k, "pictures": used, "left_out": skipped, "damaged": damaged,
+            "derived": derived_used, "derived_made": len(derived_made), "gpu_mb_all_resident": round(gpu / 2**20, 1)}
 
 
 if __name__ == "__main__":

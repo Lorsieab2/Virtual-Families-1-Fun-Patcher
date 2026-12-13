@@ -1762,9 +1762,12 @@ static const unsigned ROW_BYTES_MOST = 96u << 20;
 static Row Rows[ROW_COUNT];
 static unsigned RowClock, RowBytes;
 // HD Graphics (vf1sharp.dll), when it follows this DLL's blit hook (VF1Skin_ChainBlit): told when a row is kept (it
-// never changes after, so HD uploads it once) and when it is freed. Null otherwise.
+// never changes after, so HD makes its HD art once, from the sheet's: the sheet, the row's height and index) and
+// when it is freed. Null otherwise.
+typedef void (__cdecl *HdRowKeptFn)(void *row, const void *sheet, int cellHeight, int index);
 typedef void (__cdecl *HdRowFn)(void *);
-static HdRowFn HdRowKept, HdRowFreed;
+static HdRowKeptFn HdRowKept;
+static HdRowFn HdRowFreed;
 
 static unsigned RowSize(const SdlSurface *s) { return (unsigned)s->pitch * (unsigned)s->h; }
 
@@ -2251,7 +2254,7 @@ static SdlSurface *RowFor(int sheet, const SdlSurface *from, int cellHeight, int
     if (!made) made = MakeRow(sheet, from, cellHeight, row, tone);
     if (!made) return 0;
     free_->surface = made;
-    if (HdRowKept) HdRowKept(made);   // HD Graphics uploads it once (VF1Skin_ChainBlit)
+    if (HdRowKept) HdRowKept(made, from, cellHeight, row);   // HD Graphics makes its HD art once (VF1Skin_ChainBlit)
     free_->sheet = (unsigned short)sheet;
     free_->row = (unsigned short)row;
     free_->tone = (unsigned char)tone;
@@ -2352,7 +2355,7 @@ static __declspec(naked) void BlitHook() {
 // it sees), and `handler` goes on to what BlitHook went to before, which is returned. `kept` and `freed` hear of the
 // rows (HdRowKept, HdRowFreed). Called again with that returned address (and nulls) to undo. Null when Skin Tones is
 // not installed (nothing changed).
-extern "C" __declspec(dllexport) void *__cdecl VF1Skin_ChainBlit(void *handler, HdRowFn kept, HdRowFn freed) {
+extern "C" __declspec(dllexport) void *__cdecl VF1Skin_ChainBlit(void *handler, HdRowKeptFn kept, HdRowFn freed) {
     if (!handler || !VF1Skin_Status.installed) return 0;
     HdRowKept = kept;
     HdRowFreed = freed;

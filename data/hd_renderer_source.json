@@ -2,7 +2,7 @@
   "what": "The Virtual Villagers Fun Patcher's HD renderer (the owner, 2026-12-11: VF has \"the same implementation\"; VV owns it): its files copied byte for byte (\"files\"), and the one file made from VV's with only Virtual Families 1's parts changed (\"derived\": hd_render_vf1.h from VV's hd_render.h). Never edited here: a change is made upstream and copied again with this record.",
   "source_repository": "Lorsieab2/Virtual-Villagers-Fun-Patcher",
   "source_branch": "feat/hd-shadow-renderer-vv1",
-  "source_commit": "94ebfaa563d8ad5be6f9c9cedaebda57f4c909bf",
+  "source_commit": "a911467f52efdebffa178068c09ebd178cdf70b1",
   "files": {
     "native/vf1sharp/hd/hd_art.h": {
       "source": "native/vvfp_sharp_picture/hd_art.h",
@@ -41,20 +41,20 @@
     },
     "src/package_hd_art.py": {
       "source": "src/package_hd_art.py",
-      "sha256": "85ee7c9f121bb2689a95368835e4a67a01913dc8b4f3b7c34d78464fbc6b2d42",
-      "git_blob": "571830c5c74e0178eb27aa37a8213e3791c67c7a"
+      "sha256": "735b89cda70a455d3a4c11f1fe5ffcf96504425f95a4f0cb769141123c9b1431",
+      "git_blob": "e9ac5c21b6871b267e0388aa7443568a6be2a54c"
     },
     "tests/test_package_hd_art.py": {
       "source": "tests/test_package_hd_art.py",
-      "sha256": "d27f23350598a638fd6dff757c06bd04bf71881aa2b78b7e1084038064803268",
-      "git_blob": "cf8b0d2bfdf664fa226b111b1f6a334ecd229098"
+      "sha256": "941aae1515bb3d9bc06067f4adf64b32cc84febc287a62010578ecd77f65feca",
+      "git_blob": "f8381d8baeda6f0ddabe9e6770f2cc01b8c9fc00"
     }
   },
   "derived": {
     "native/vf1sharp/hd/hd_render_vf1.h": {
       "source": "native/vvfp_sharp_picture/hd_render.h",
-      "source_sha256": "a2757c16eaaff484f444afa0e56914b3d6710afb5e544671a606fb3064052024",
-      "source_git_blob": "d73a982cead36d448796d573325f922942c73600"
+      "source_sha256": "63c6c18707d47ccbc34a2c664141a83cc03d3cc7ee42e219533586a30021ab5d",
+      "source_git_blob": "9ad9d2442408d5689bc4991b38bd819e842b157d"
     }
   }
 }

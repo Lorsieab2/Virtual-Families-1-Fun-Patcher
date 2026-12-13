@@ -44,6 +44,7 @@ import shutil
 import stat
 import struct
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -1230,9 +1231,16 @@ HD_ART_FOLDERS = (Path(__file__).resolve().parent / "hd_art",
                   Path(__file__).resolve().parents[1] / "assets" / "hd_art" / "vf1")
 # The patcher's own pictures in the art's listing that the game draws, put in the game's Images folder by a patch in
 # place of the game's own (Custom Map/Game Images, Glowing Collectables): the art is for the file the modded folder
-# holds there, so it is checked against that file ("vf1fp/<set>/<name>" -> Images/<name>). The others (the Unicode
-# letters vf1text.dll draws, the family tree backgrounds) are never loaded by the game's loader and stay out.
+# holds there, so it is checked against that file ("vf1fp/<set>/<name>" -> Images/<name>). The family tree
+# backgrounds are the patcher's own windows' and stay out.
 HD_ART_PATCHER_SETS = ("vf1fp/CustomImages/", "vf1fp/GlowingCollectables/")
+# Render Unicode with In-Game Fonts' letter sheets ("vf1fp/UnicodeText/<font>.png" -> the patcher folder's "Unicode
+# Text\<font>.png"): vf1text.dll loads them itself and hands them to HD (VF1SharpPicture_HdSheet), which finds their
+# art as "vf1text/<file name>" -- the game's own font sheets have the same file names, so these are installed on their
+# own and added to the index under that name (install_hd_art).
+HD_ART_TEXT_SET = "vf1fp/UnicodeText/"
+HD_ART_TEXT_REL = f"{PATCHER_FOLDER}/Unicode Text"
+HD_ART_TEXT_PREFIX = "vf1text/"
 
 
 def sharp_picture_hd_or_default(value) -> int:
@@ -1284,8 +1292,45 @@ def install_hd_art(output_dir: Path, hd: int) -> dict:
     extra = {e["source"]: images / e["source"].rsplit("/", 1)[-1] for e in listing.get("pictures", [])
              if e.get("source", "").startswith(HD_ART_PATCHER_SETS)}
     result = _package_hd_art().install(source, output_dir, folder / f"{hd}x", extra)
-    return {"scale": result["scale"], "pictures": result["pictures"], "left_out": result["left_out"],
-            "damaged": result["damaged"], "no_art": False}
+    text = _install_text_art(source, listing, output_dir, folder / f"{hd}x")
+    left_out = [key for key in result["left_out"] if not key.startswith(HD_ART_TEXT_SET)] + text["left_out"]
+    return {"scale": result["scale"], "pictures": result["pictures"] + text["pictures"], "left_out": left_out,
+            "damaged": result["damaged"] + text["damaged"], "no_art": False}
+
+
+def _install_text_art(source: Path, listing: dict, output_dir: Path, dest: Path) -> dict:
+    """Render Unicode with In-Game Fonts' letter sheets' art (HD_ART_TEXT_SET), installed by package_hd_art.install on
+    their own (a listing of only them, in a folder of its own) for the sheets the modded folder holds, then added to
+    `dest`'s index as "vf1text/<file name>" with their files beside the others'. None when Render Unicode with
+    In-Game Fonts is off (no sheets there)."""
+    entries = [e for e in listing.get("pictures", []) if e.get("source", "").startswith(HD_ART_TEXT_SET)]
+    sheets = resolve_under(output_dir, HD_ART_TEXT_REL)
+    extra = {e["source"]: sheets / e["source"].rsplit("/", 1)[-1] for e in entries}
+    entries = [e for e in entries if extra[e["source"]].is_file()]
+    if not entries:
+        return {"pictures": 0, "left_out": [], "damaged": []}
+    with tempfile.TemporaryDirectory(prefix="vf1-hd-text-") as temp:
+        art, made = Path(temp) / "art", Path(temp) / "made"
+        art.mkdir()
+        for e in entries:
+            for name in [e["file"]] + [part["file"] for part in e.get("parts", [])]:
+                if (source / name).is_file():
+                    shutil.copyfile(source / name, art / name)
+        (art / "listing.json").write_text(json.dumps(dict(listing, pictures=entries)), encoding="utf-8")
+        result = _package_hd_art().install(art, output_dir, made, extra)
+        lines = []
+        for line in (made / "index.txt").read_text(encoding="ascii").splitlines():
+            cells = line.split("\t")
+            if cells[0] == "P":
+                cells[1] = HD_ART_TEXT_PREFIX + cells[1]
+            lines.append("\t".join(cells))
+        for path in made.iterdir():
+            if path.name not in ("index.txt", "listing.json"):
+                shutil.move(str(path), str(dest / path.name))
+    if lines:
+        with open(dest / "index.txt", "a", encoding="ascii", newline="\n") as index:
+            index.write("\n".join(lines) + "\n")
+    return {"pictures": result["pictures"], "left_out": result["left_out"], "damaged": result["damaged"]}
 
 
 def sharp_picture_ini_payload(args: argparse.Namespace, effective: set[str], output_dir: Path,

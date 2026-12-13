@@ -574,6 +574,31 @@ __declspec(dllexport) int __cdecl VF1SharpPicture_StartHD(void) {
     return hd_hooked;
 }
 
+/* For Render Unicode with In-Game Fonts (vf1text.dll, and vf1font.dll for Use Unicode Font), whose letters are
+   pictures it makes or loads itself (hd_render_vf1.h, "pictures made while the game runs"): the scale to draw a
+   page's copy at (0: HD is not drawing with art, no copy), a page and its copy, the part of a copy a letter was drawn on, a
+   colored copy of a sheet or page, and a patcher-made letter sheet the DLL loaded. */
+__declspec(dllexport) int __cdecl VF1SharpPicture_HdScale(void) {
+    return hd_text_scale();
+}
+
+__declspec(dllexport) int __cdecl VF1SharpPicture_HdPage(void *page, const unsigned char *pixels, int pitch,
+                                                         int bytes) {
+    return hd_text_page(page, pixels, pitch, bytes);
+}
+
+__declspec(dllexport) void __cdecl VF1SharpPicture_HdPageChanged(void *page, int x, int y, int w, int h) {
+    hd_text_page_changed(page, x, y, w, h);
+}
+
+__declspec(dllexport) void __cdecl VF1SharpPicture_HdTint(void *sheet, void *tinted, unsigned int color) {
+    hd_text_tint(sheet, tinted, color);
+}
+
+__declspec(dllexport) void __cdecl VF1SharpPicture_HdSheet(void *surface, const wchar_t *path) {
+    hd_text_sheet(surface, path);
+}
+
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {

@@ -41,7 +41,7 @@ VCVARS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxilia
 # VV's tests/test_hd_renderer.py's list: none of these is in a shipped DLL.
 DEBUG_STRINGS = ("HD Debug.txt", "VVFP_HD_SHOTS", "VVFP_TEST_DOCUMENTS", "HDDiffEvery", "HD renderer started",
                  "HD Trace.txt", "VVFP_HD_TRACE", "VVFP_HD_TILE")
-SITES = [0x40B350, 0x404C30, 0x408EC0, 0x403B40, 0x403DD0, 0x402940, 0x404200]
+SITES = [0x40B350, 0x404C30, 0x408EC0, 0x403B40, 0x403DD0, 0x402940, 0x404200, 0x40B6D0]
 
 
 def _git_blob(data: bytes) -> str:
@@ -95,7 +95,7 @@ def _sites() -> list[tuple[int, bytes]]:
     return found
 
 
-def test_seven_sites():
+def test_eight_sites():
     assert [va for va, _ in _sites()] == SITES
 
 
@@ -189,10 +189,52 @@ def test_hd_follows_skin_tones_blit_hook():
     chain = SKIN.split("void *__cdecl VF1Skin_ChainBlit(", 1)[1].split("\n}\n", 1)[0]
     assert "VF1Skin_Status.installed" in chain
     assert "InterlockedExchangePointer(&EntryNext[E_BLIT], handler)" in chain
-    assert "if (HdRowKept) HdRowKept(made);" in SKIN and "if (HdRowFreed) HdRowFreed(oldest->surface);" in SKIN
+    # a kept row comes with its sheet, height and index: HD makes its HD art from the sheet's (hd_derive_row)
+    assert "if (HdRowKept) HdRowKept(made, from, cellHeight, row);" in SKIN
+    assert "if (HdRowFreed) HdRowFreed(oldest->surface);" in SKIN
     start = RENDER.split("static void hd_start(HMODULE module, HMODULE sdl) {", 1)[1]
     assert "chain((void *)hd_ex, hd_row_kept, hd_row_freed)" in start
     assert "chain((void *)hd_ex_orig, NULL, NULL);" in start         # undone when the other sites cannot be written
+
+
+def test_every_graphic_is_drawn_in_hd():
+    """The owner, 2026-12-11: "upscale every graphic ... no skips".  Beyond the game's own pictures: the light spots
+    (a copy of the screen, then the alpha copy 0x40B6D0), Skin Tones' toned rows (their HD art made once from the
+    sheet's) and Render Unicode with In-Game Fonts' letters (its sheets' packaged art; the pages Windows draws, drawn
+    again K times the size)."""
+    drawn_from = RENDER.split("static hd_surf *hd_drawn_from(", 1)[1].split("\n}\n", 1)[0]
+    assert "(src->kind == HD_KIND_SCREEN && target->kind == HD_KIND_SCREEN)" in drawn_from
+    amask = RENDER.split("static void __fastcall hd_amask(", 1)[1].split("\n}\n", 1)[0]
+    assert "c->blend = HD_BLEND_ALPHA;" in amask and "hd_amask_orig(impl, edx, src, x, y, rect);" in amask
+    assert "blend == HD_BLEND_ALPHA ? D3DCOLORWRITEENABLE_ALPHA : 0xF" in RENDER
+    derive = RENDER.split("static IDirect3DTexture9 *hd_derive_row(", 1)[1].split("\n}\n", 1)[0]
+    assert "hd_art_draw(&c, sheet, k, hd_ps_derive);" in derive
+    assert "ps_derive" in (HD / "hd_vf1_shaders.hlsl").read_text(encoding="utf-8")
+    assert "/E ps_derive" in (ROOT / "native" / "build_sharp.bat").read_text(encoding="utf-8")
+    text = (ROOT / "native" / "vf1text" / "vf1text.cpp").read_text(encoding="utf-8")
+    inc = lambda name: (ROOT / "native" / "vf1text" / name).read_text(encoding="utf-8")
+    assert '#include "hd_text.inc"' in text and "HdNewPage(page);" in text and "HdTint(white, s, colour);" in text
+    assert "HdPutLetter(f, e, use, count, drawn, rows, w);" in inc("glyph_gdi.inc")
+    assert "HdPutColour(f, e, face, text, units, rows, w);" in inc("glyph_color.inc")
+    assert "HdSheet(f->shipped.white, path);" in inc("glyph_file.inc")
+    for name in ("HdScale", "HdPage", "HdPageChanged", "HdTint", "HdSheet"):
+        assert f'"VF1SharpPicture_{name}"' in inc("hd_text.inc"), name
+        assert f"VF1SharpPicture_{name}(" in SHARP, name
+
+
+def test_the_release_ships_the_install_step_and_the_art(tmp_path):
+    sys.path.insert(0, str(ROOT / "tools"))
+    import package_release
+    package = (ROOT / "tools" / "package_release.py").read_text(encoding="utf-8")
+    assert 'files["package_hd_art.py"] = (ROOT / "src" / "package_hd_art.py").read_bytes()' in package
+    _art(tmp_path / "2x", [("Images/map.png", b"stock map", b"art")])
+    shipped = package_release.hd_art_files(tmp_path)
+    assert sorted(shipped) == ["hd_art/2x/listing.json", "hd_art/2x/p0.png"]
+    (tmp_path / "2x" / "p0.png").unlink()
+    with pytest.raises(SystemExit):
+        package_release.hd_art_files(tmp_path)
+    # where the patcher looks for it in the download: hd_art/<k>x beside its modules
+    assert vp.HD_ART_FOLDERS[0] == Path(vp.__file__).resolve().parent / "hd_art"
 
 
 def test_the_screen_made_before_hd_starts_is_found_by_its_pixels():
@@ -226,6 +268,8 @@ def test_the_exports(built_dll):
     pefile = pytest.importorskip("pefile")
     names = {s.name.decode() for s in pefile.PE(str(built_dll)).DIRECTORY_ENTRY_EXPORT.symbols if s.name}
     assert {"VF1SharpPicture_Startup", "VF1SharpPicture_StartHD", "VF1SharpPicture_Rect"} <= names
+    assert {"VF1SharpPicture_HdScale", "VF1SharpPicture_HdPage", "VF1SharpPicture_HdPageChanged",
+            "VF1SharpPicture_HdTint", "VF1SharpPicture_HdSheet"} <= names
     assert not any(n.startswith(("VvfpHd", "VF1SharpPicture_Test")) for n in names)
 
 
@@ -287,6 +331,22 @@ def test_the_art_is_installed_for_the_files_the_build_has(tmp_path, monkeypatch)
         assert [line.split("\t")[1] for line in index if line.startswith("P\t")] == ["map.png"]
         file = next(line.split("\t")[2] for line in index if line.startswith("P\t"))
         assert (out / vp.HD_ART_REL / "2x" / file).read_bytes() == expected
+    # Render Unicode with In-Game Fonts' letter sheet (installed by its setting into the patcher folder): its art too,
+    # as "vf1text/<name>" beside the game's own sheet of the same name (vf1text.dll asks for it by that name)
+    (out / "Images" / "SegoeUi33.png").write_bytes(b"game font")
+    (out / vp.HD_ART_TEXT_REL).mkdir(parents=True)
+    (out / vp.HD_ART_TEXT_REL / "SegoeUi33.png").write_bytes(b"letters")
+    _art(tmp_path / "art2" / "2x", [("Images/SegoeUi33.png", b"game font", b"art of the game font"),
+                                    ("vf1fp/UnicodeText/SegoeUi33.png", b"letters", b"art of the letters")])
+    monkeypatch.setattr(vp, "HD_ART_FOLDERS", (tmp_path / "art2",))
+    result = vp.install_hd_art(out, 2)
+    assert (result["pictures"], result["left_out"], result["damaged"]) == (2, [], [])
+    index = (out / vp.HD_ART_REL / "2x" / "index.txt").read_text(encoding="ascii").splitlines()
+    files = {line.split("\t")[1]: line.split("\t")[2] for line in index if line.startswith("P\t")}
+    assert sorted(files) == ["segoeui33.png", "vf1text/segoeui33.png"]
+    assert (out / vp.HD_ART_REL / "2x" / files["segoeui33.png"]).read_bytes() == b"art of the game font"
+    assert (out / vp.HD_ART_REL / "2x" / files["vf1text/segoeui33.png"]).read_bytes() == b"art of the letters"
+    monkeypatch.setattr(vp, "HD_ART_FOLDERS", (tmp_path / "art",))
     # another scale, or Disabled: the folders go; HD on without art for its scale: none installed, said so
     assert vp.install_hd_art(out, 0) == {"scale": 0, "pictures": 0, "left_out": [], "damaged": [], "no_art": False}
     assert not (out / vp.HD_ART_REL).exists()
