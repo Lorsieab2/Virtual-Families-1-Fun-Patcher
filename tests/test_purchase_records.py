@@ -222,6 +222,10 @@ def emu(harness_dll):
         return 1, 12
     e.dyn_procs["GetModuleHandleExW"] = module_handle_ex
 
+    def protect(emu):                                         # VirtualProtect(address, size, new, &old)
+        emu.w32(emu.arg(3), 0x20)
+        return 1, 16
+
     def module_file(emu):
         path = "C:\\Game\\Virtual Families 1 Patcher Files\\vf1fun.dll\0".encode("utf-16-le")
         emu.write(emu.arg(1), path)
@@ -243,6 +247,9 @@ def emu(harness_dll):
         "InvalidateRect": lambda emu: (1, 12),
         "MoveFileExA": lambda emu: (1, 12),
         "GetLastError": lambda emu: (0, 0),
+        "VirtualProtect": protect,                                      # a Special Upgrade's code patch (Lucky Rock)
+        "GetCurrentProcess": lambda emu: (0xFFFFFFFF, 0),
+        "FlushInstructionCache": lambda emu: (1, 12),
     })
     e.call(e.dll_export("T_Logs"), (1,))
     set_money(e, 10000)
