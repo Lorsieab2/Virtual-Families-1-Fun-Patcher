@@ -22,6 +22,10 @@
 #include <math.h>
 #include <intrin.h>
 #include <shlobj.h>
+// Both scroll bars, always shown, on every Windows dialog made here (the owner, 2026-12-12): the Virtual Villagers
+// patcher's header, byte for byte (data/scroll_both_source.json). Each dialog calls scroll_both_attach at
+// WM_INITDIALOG.
+#include "../common/scroll_both.h"
 
 #include "text_names.inc"
 #include "translate.inc"
@@ -497,6 +501,7 @@ static INT_PTR CALLBACK CheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     case WM_INITDIALOG:
         RefreshCheats(dlg);
         FillPets(dlg);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     case WM_COMMAND: {
         int id = LOWORD(wp);
@@ -811,6 +816,7 @@ static INT_PTR CALLBACK VillagerCheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM
             EnableWindow(GetDlgItem(dlg, ID_VC_SKIN_SET), FALSE);
         }
         ShowLooks(dlg);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     }
     case WM_COMMAND: {
@@ -1029,6 +1035,7 @@ static INT_PTR CALLBACK FleaProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         }
         HideWithoutFreeCheats(dlg, ID_FM_FREE);
         RefreshFleaMoney(dlg);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     }
     case WM_COMMAND:
@@ -1122,6 +1129,7 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                      OldestEverAge(), AchievementsUnlocked(), kAchievementTotal);
             SetDlgItemTextW(dlg, ID_UP_COUNTERS, s);
         }
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     case WM_COMMAND:
         switch (LOWORD(wp)) {

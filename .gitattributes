@@ -13,3 +13,6 @@ native/common/sharp_picture.h -text
 native/common/sharp_picture.hlsl -text
 native/common/upscaled_art.h -text
 native/common/upscaled_art.hlsl -text
+# The Virtual Villagers patcher's two-way scroll bars for Win32 dialogs (native/shared/scroll_both.h), byte for byte:
+# its SHA-256 is checked against data/scroll_both_source.json (tests/test_dialog_scroll_bars.py)
+native/common/scroll_both.h -text
