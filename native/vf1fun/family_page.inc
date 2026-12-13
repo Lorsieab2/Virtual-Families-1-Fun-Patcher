@@ -115,6 +115,7 @@ static INT_PTR CALLBACK ReviveProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         int stops[2] = { 100, 190 };
         SendMessageW(GetDlgItem(dlg, ID_RV_LIST), LB_SETTABSTOPS, 2, (LPARAM)stops);
         FillRevive(dlg);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     }
     case WM_COMMAND: {
@@ -182,6 +183,7 @@ static INT_PTR CALLBACK FamilyProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         SendDlgItemMessageW(dlg, ID_FA_NAME, EM_LIMITTEXT, VF1_NAME_BOX_BYTES, 0);
         HideWithoutFreeCheats(dlg, ID_FA_FORCE);
         RefreshFamily(dlg);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     case WM_COMMAND: {
         int id = LOWORD(wp);

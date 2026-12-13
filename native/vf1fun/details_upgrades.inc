@@ -567,6 +567,7 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         }
         EnableWindow(GetDlgItem(dlg, ID_RESET), LooksProc(kOrigLookDll, "VF1OrigLook_Get") != 0);
         Refresh(dlg);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     }
     case WM_DRAWITEM:
@@ -732,6 +733,7 @@ static INT_PTR CALLBACK DuProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         wchar_t skip[128];
         SetDlgItemTextW(dlg, ID_DU_SKIP, TimeSkipButtonText(skip, 128));   // "Choose Time Skip Amount ($N)..."
         EnableWindow(GetDlgItem(dlg, ID_DU_SKIP), DuTimeSkipOffered());
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     }
     case WM_COMMAND: {
