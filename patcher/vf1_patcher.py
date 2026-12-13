@@ -272,7 +272,7 @@ def patch_executable(vanilla: bytes) -> bytes:
     separate read-write section, and two pointers in the game lead into it."""
     if hashlib.sha256(vanilla).hexdigest() != VANILLA_SHA256:
         raise PatchError("this is not the vanilla Virtual Families 1.01.00 executable")
-    stub = json.loads(STUB.read_text())
+    stub = json.loads(STUB.read_text(encoding="utf-8"))
     code_va, data_va = int(stub["code_va"], 16), int(stub["data_va"], 16)
     pe = PE(vanilla)
     site = pe.offset(HOOK_SITE)
@@ -316,7 +316,7 @@ def executable_patch_state(data: bytes) -> str:
         sections = {s[0]: s for s in pe.sections()}
         if ".vf1fun" not in sections:
             return "unknown"
-        stub = json.loads(STUB.read_text())
+        stub = json.loads(STUB.read_text(encoding="utf-8"))
         code = bytes.fromhex(stub["code"])
         _name, va, _vsize, raw, _rsize = sections[".vf1fun"]
         if pe.base + va != int(stub["code_va"], 16) or bytes(pe.data[raw:raw + len(code)]) != code:
