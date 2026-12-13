@@ -161,6 +161,12 @@ def translation_paths(pr: PullRequest) -> tuple[list[str], list[vt.Verdict]]:
             continue
         if item.get("status") == "removed":
             continue
+        if item.get("status") == "renamed" and vt.check_path(old):
+            # Codex (the Virtual Villagers Fun Patcher's #1029): a rename also takes the old path away, so the old
+            # path must be a translation file too. It is pull request text: it is not echoed when it is not one.
+            refused.append(vt.Verdict(name, "", "refused",
+                                      detail="renamed from a file that is not a translations/<language code>.tsv file"))
+            continue
         if name == README:
             if pr.author in TRUSTED:
                 continue
