@@ -409,14 +409,16 @@ Six settings change the base game on their own (plus the optional ones below):
   `vf1skin.dll`. **Not live tested yet** -- see `docs/SKIN_TONES.md`.
 
 - **Change Sex and Gender Presentation** (a Main Patch, off by default and in Select All Patches; Owner's Defaults
-  ticks it; its controls need Cheat Upgrades): the Virtual Villagers Fun Patcher's Change sex and Gender presentation, in a
-  Looks area of the Upgrades button's Villager Cheats, free. Change sex (Yes / No, No the default) writes the sex
+  ticks it): the Virtual Villagers Fun Patcher's Change sex and Gender presentation, free, in Change Appearance (the
+  Details screen's Upgrades button) and in a Looks area of the Upgrades button's Villager Cheats (needs Cheat Upgrades). Change sex (Yes / No, No the default) writes the sex
   field (`CVillager +2A38h`) and the current generation's own Family Tree entries (valid, slot, name); the head and
   body numbers, name, skills, career, marriage and parent records stay; a pregnant family member stays pregnant (the
   delivery reads no sex); babies follow the game's own rule (the Matriarch and Patriarch are found by the field; no
   gate added or removed). The birth sex and the presentation flag are kept in `Virtual Families 1 Patcher\Save
   N\Data\Gender Presentation\Gender Presentation - Save N.dat`, each change in `...\Data\Sex Changes\Sex Changes - Save
-  N.txt`, and an "Appearance changed" record (How: Change sex) with the Family History Log on; Up to 28 Children,
+  N.txt`, and an "Appearance changed" record (How: Change sex; a presentation change adds VV's "Old gender
+  presentation" / "New gender presentation" lines) with the Family History Log on; the Family Tree Maker reads the
+  Sex Changes file and those records so a person keeps one place whichever sex a record shows (`vf1_sex_changes.py`); Up to 28 Children,
   Revive a Family Member and Original Looks follow through `VvfpFamilyMemberSexChanged`, Skin Tones through its own
   `VF1Skin_ToneOf` / `VF1Skin_ToneGive`. Gender presentation splices the three draws that read the sex (DrawVillager
   0x48B58F, the portrait 0x486BD7, the Random Event picture 0x486DE4) to read the drawn sex; each site is pinned
