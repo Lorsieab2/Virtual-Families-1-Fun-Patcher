@@ -3887,8 +3887,9 @@ class VF1PatcherGUI:
         extra: list[str] = []
         output = clean_path_text(self.output_dir_var.get())
         if output:
+            import vf1_save_folder      # each exe's save folder: its name cut at the first dot, as the game cuts it
             with contextlib.suppress(OSError):
-                extra = [p.stem for p in Path(output).glob("*.exe") if p.is_file()]
+                extra = [vf1_save_folder.exe_stem(p) for p in Path(output).glob("*.exe") if p.is_file()]
         return documents, save_backup.find_save_folders(documents, tuple(extra))
 
     def _refresh_saves_found(self) -> None:

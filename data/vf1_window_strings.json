@@ -26097,11 +26097,75 @@
    ]
   },
   {
-   "name": "save_folder.copied",
-   "english": "Copied and checked {count} {count: one=file | other=files} from {folder}; the originals are still there, untouched.",
-   "room": 345,
+   "name": "save_folder.copied_everything",
+   "english": "Copied and checked {count} {count: one=file | other=files} from {folder}: the saves and their backups, the patcher's files for this copy, and the earlier Save Folder Backups. The originals are still there, untouched.",
+   "room": 648,
    "where": [
     "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_now",
+   "english": "Copy Everything Here Now",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_now_cancel",
+   "english": "Cancel: copy nothing.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_now_close_game",
+   "english": "Close the game first: files can only be copied while it is closed.",
+   "room": 198,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_now_copied",
+   "english": "Copied and checked {count} {count: one=file | other=files} from {source} into {destination}. The originals are still there, untouched.",
+   "room": 402,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_now_no_earlier",
+   "english": "No earlier save folder is known for this copy, so there is nothing to copy here.",
+   "room": 240,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_now_nothing_new",
+   "english": "Everything from {folder} is already here.",
+   "room": 123,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_now_unreadable",
+   "english": "This copy's save folder setting cannot be read. Choose its folder again first.",
+   "room": 234,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_stopped",
+   "english": "The copy stopped while {what}, so it is not complete; the game still uses {folder}.",
+   "room": 249,
+   "where": [
+    "patcher/vf1_save_folder.py"
    ]
   },
   {
@@ -26137,9 +26201,17 @@
    ]
   },
   {
-   "name": "save_folder.intro",
-   "english": "Where this patched copy of the game saves. The folder you choose stands in for Documents: the game makes LDW\\<game name> inside it, as it does in Documents. Each patched copy has its own choice; nothing chosen means Documents, as the unpatched game. Switching copies everything in the folder in use to the new one, checking every file; the originals stay where they are. If the folder cannot be used when the game starts (a drive that is not plugged in), the game saves in Documents for that session and says so once.",
+   "name": "save_folder.intro.1",
+   "english": "Where this patched copy of the game saves. The folder you choose stands in for Documents: the game makes LDW\\<game name> inside it, as it does in Documents. Each patched copy has its own choice; nothing chosen means Documents, as the unpatched game. Switching copies everything this copy keeps -- its saves and their backups, the patcher's files for it, earlier Save Folder Backups -- to the new folder, checking every file; the originals stay where they are. Copy Everything Here Now copies again from the earlier folder, for files made there since.",
    "room": 1000,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.intro.2",
+   "english": "If the folder cannot be used when the game starts (a drive that is not plugged in), the game saves in Documents for that session and says so once.",
+   "room": 438,
    "where": [
     "patcher/vf1_save_folder_window.py"
    ]
@@ -26148,6 +26220,14 @@
    "name": "save_folder.kept",
    "english": "Kept {count} {count: one=file | other=files} that {count: one=was | other=were} already in the new folder: the game will use those, not the ones from the folder it used before.",
    "room": 528,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.kept_here",
+   "english": "Kept {count} {count: one=file | other=files} that {count: one=was | other=were} already here.",
+   "room": 279,
    "where": [
     "patcher/vf1_save_folder_window.py"
    ]
@@ -26225,6 +26305,14 @@
    ]
   },
   {
+   "name": "save_folder.older_copies_here",
+   "english": "The older copies of the files that were already here are in {backup}.",
+   "room": 207,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
    "name": "save_folder.older_copies_in",
    "english": "The older copies of the files already in the new folder are in {backup}.",
    "room": 216,
@@ -26284,6 +26372,22 @@
    "name": "save_folder.pick_title",
    "english": "The folder that stands in for Documents",
    "room": 117,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.same_here",
+   "english": "{count} {count: one=file | other=files} {count: one=was | other=were} already here, identical.",
+   "room": 282,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.same_there",
+   "english": "{count} {count: one=file | other=files} {count: one=was | other=were} already there, identical.",
+   "room": 285,
    "where": [
     "patcher/vf1_save_folder_window.py"
    ]

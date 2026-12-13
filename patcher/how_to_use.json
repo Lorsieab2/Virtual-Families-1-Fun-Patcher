@@ -758,7 +758,8 @@
         "Chooses where one patched copy of the game saves. Nothing chosen means Documents, as the unpatched game.",
         "The folder you pick stands in for Documents: the game makes LDW and its own folder inside it, so the saves are in <your folder>\\LDW\\<game name>.",
         "Each patched copy has its own choice. Patch the copy with this version first; after that a change needs no new patch.",
-        "Switching copies everything in the folder in use to the new one and checks every file; the originals stay. Files already there: one question, after a backup.",
+        "Switching copies everything this copy keeps (saves, their backups, the patcher's files, earlier Save Folder Backups) and checks every file; the originals stay.",
+        "Identical files already there are left; different ones: one question, after a backup. Copy Everything Here Now copies again from the earlier folder.",
         "The patcher refuses a folder the game could not write, or one whose name the game cannot spell (letters outside your Windows language, on a drive with no short names).",
         "If the folder cannot be used when the game starts (a drive not plugged in), that session saves in Documents and tells you once; this window shows the last problem.",
         "A OneDrive folder works, but cloud syncing can lock a save file for a moment while it uploads."
