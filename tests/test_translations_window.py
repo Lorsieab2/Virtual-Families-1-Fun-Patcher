@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import tempfile
 import tkinter as tk
+import tkinter.font
 from unittest import mock
 import urllib.parse
 
@@ -365,7 +366,11 @@ def more_translations(window):
 
 
 def click(listbox, row, modifier=""):
-    """A synthetic Tk click on a row (Tk's own Listbox bindings do the selecting; the real mouse never moves)."""
+    """A synthetic Tk click on a row (Tk's own Listbox bindings do the selecting; the real mouse never moves). The row
+    is scrolled into view first, as the player would (the list's horizontal bar, always shown since 2026-12-12, takes
+    a little of its height)."""
+    listbox.update()
+    listbox.see(row)
     listbox.update()
     x, y, width, height = listbox.bbox(row)
     for event in (f"<{modifier}Button-1>", f"<{modifier}ButtonRelease-1>"):
@@ -379,6 +384,32 @@ def button(window, text):
         for child in widget.winfo_children():
             yield from walk(child)
     return next(w for w in walk(window.window) if w.winfo_class() == "TButton" and w.cget("text") == text)
+
+
+def test_the_list_shows_as_many_rows_as_before_its_horizontal_bar(window):
+    """The list's horizontal bar is always shown (the owner, 2026-12-12): the window opens taller by its height (the
+    main PC, 2026-12-13), so at the opening size the list shows as many rows as it did with no bar in the window of
+    the old size (760x620)."""
+    win, box = window.window, window.listbox
+    across = next(bar for bar in box.master.winfo_children()
+                  if isinstance(bar, tw.AlwaysScrollbar) and str(bar.cget("orient")) == "horizontal")
+    if win.winfo_screenheight() - tw.SCREEN_MARGIN < tw.HEIGHT + across.winfo_reqheight():
+        pytest.skip("a screen too short for the taller window")
+    line = tk.font.Font(root=win, font=box.cget("font")).metrics("linespace")
+
+    def shown() -> tuple[int, int]:
+        for _ in range(3):
+            win.update_idletasks()
+            win.update()
+        return box.winfo_height(), box.winfo_height() // line
+
+    assert win.geometry().split("+")[0] == f"{tw.WIDTH}x{tw.HEIGHT + across.winfo_reqheight()}"
+    now = shown()
+    across.pack_forget()                                       # as before: no bar, the window at its old size
+    win.geometry(f"{tw.WIDTH}x{tw.HEIGHT}")
+    before = shown()
+    assert now[1] == before[1] and now[1] >= 3, (now, before)  # the same rows
+    assert abs(now[0] - before[0]) <= 1, (now, before)
 
 
 def test_the_list_is_multi_select_click_ctrl_and_shift(window):

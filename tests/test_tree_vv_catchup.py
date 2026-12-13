@@ -627,5 +627,5 @@ def test_the_tree_lists_and_pages_scroll_sideways():
     assert window.count("scrolled_listbox(") == 3
     assert "horizontal_bar(box)" in window and "horizontal_bar(canvas)" in window
     assert "fill_or_keep_width(canvas, window, self, least=self.LEAST)" in tools
-    assert "fill_or_keep_width(canvas, item, frame)" in tools
+    assert "return scroll_both.scroll_window(window, padding=padding, before=before)" in tools   # both bars, always
     assert "horizontal_bar(text)" in tools

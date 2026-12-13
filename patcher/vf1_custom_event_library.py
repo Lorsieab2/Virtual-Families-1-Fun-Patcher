@@ -42,10 +42,11 @@ import tkinter as tk
 import tkinter.font as tkfont
 from dataclasses import dataclass, field
 from pathlib import Path
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 
 import vf1_custom_events as ce
-from vf1_scrollbars import AutoScrollbar, horizontal_bar, scrolled_listbox
+import scroll_both
+from vf1_scrollbars import AutoScrollbar, horizontal_bar, scrolled_listbox, window_page
 from vf1_window_text import E, T, W
 
 GAME_NAME = "Virtual Families 1"
@@ -953,7 +954,7 @@ ASK_YES_NO = messagebox.askyesno
 ASK_YES_NO_CANCEL = messagebox.askyesnocancel
 SHOW_INFO = messagebox.showinfo
 SHOW_ERROR = messagebox.showerror
-ASK_STRING = simpledialog.askstring
+ASK_STRING = scroll_both.ask_string           # a question box with both scroll bars
 ASK_OPEN = filedialog.askopenfilename
 ASK_SAVE = filedialog.asksaveasfilename
 RECYCLE = _recycle
@@ -963,7 +964,8 @@ RECYCLE = _recycle
 
 
 class ScrollingTab(ttk.Frame):
-    """A tab whose page scrolls both ways once the window is smaller than the page (never a tall page)."""
+    """A tab whose page scrolls both ways once the window is smaller than the page (never a tall page); both bars
+    are always shown (the owner, 2026-12-12)."""
 
     def __init__(self, notebook: ttk.Notebook, text: str) -> None:
         outer = ttk.Frame(notebook)
@@ -977,6 +979,7 @@ class ScrollingTab(ttk.Frame):
         vertical = AutoScrollbar(outer, show, lambda bar: bar.pack_forget(), orient="vertical",
                                  command=canvas.yview)
         canvas.configure(yscrollcommand=vertical.set)
+        vertical.place_now()                    # both bars always shown, grayed while the page fits
         horizontal_bar(canvas)
         super().__init__(canvas, padding=8)
         item = canvas.create_window(0, 0, window=self, anchor="nw")
@@ -1162,15 +1165,14 @@ class Library:
         top.transient(self.window)
         width, height, _least = window_size(top.winfo_screenwidth(), top.winfo_screenheight())
         top.geometry(f"{min(640, width)}x{min(560, height)}")
-        frame = ttk.Frame(top, padding=10)
-        frame.pack(fill="both", expand=True)
+        # The window's page, both scroll bars always shown, and resizable (the owner, 2026-12-12); the text has its own.
+        frame = window_page(top, padding=10)
+        scroll_both.always_resizable(top)
         ttk.Button(frame, text=T("custom_event_library.ok", "OK"), command=top.destroy).pack(side="bottom", anchor="e",
                                                                                          pady=(8, 0))
-        box = tk.Text(frame, wrap="word", relief="flat", padx=6, pady=6)
-        bar = ttk.Scrollbar(frame, orient="vertical", command=box.yview)
-        box.configure(yscrollcommand=bar.set)
-        bar.pack(side="right", fill="y")
-        box.pack(side="left", fill="both", expand=True)
+        holder, box = scroll_both.scrolled(frame, tk.Text, wrap="word", relief="flat", padx=6, pady=6, width=60,
+                                           height=20)
+        holder.pack(side="left", fill="both", expand=True)
         box.tag_configure("heading", font=self.fonts["heading"])
         for i, part in enumerate(T(HELP_TEXT, **help_values()).split("\n\n")):
             heading, _, body = part.partition("\n")
@@ -1195,7 +1197,7 @@ class Library:
         holder = ttk.Frame(left)
         holder.pack(fill="both", expand=True, pady=(4, 0))
         self.tree = ttk.Treeview(holder, show="tree", selectmode="browse", style="Library.Treeview")
-        bar = ttk.Scrollbar(holder, orient="vertical", command=self.tree.yview)
+        bar = scroll_both.AlwaysScrollbar(holder, orient="vertical", command=self.tree.yview)
         self.tree.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         self.tree.pack(side="left", fill="both", expand=True)
@@ -1268,10 +1270,7 @@ class Library:
         holder.pack(fill="x", pady=(6, 0))
         box = tk.Text(holder, wrap="word", height=10, width=60, padx=6, pady=6, borderwidth=1, relief="solid",
                       undo=True)
-        bar = ttk.Scrollbar(holder, orient="vertical", command=box.yview)
-        box.configure(yscrollcommand=bar.set)
-        bar.pack(side="right", fill="y")
-        box.pack(side="left", fill="both", expand=True)
+        scroll_both.bars(box, holder)                   # both bars, always shown
         box.bind("<<Modified>>", self._text_modified)
         self.text_box = box
         self.chars_label = ttk.Label(page, text="")
@@ -1331,7 +1330,7 @@ class Library:
                                     ("next", W("custom_event_library.column.next", "Then goes to"), 130)):
             self.outcome_table.heading(col, text=T(heading))
             self.outcome_table.column(col, width=width, minwidth=width, stretch=col == "outcome")
-        bar = ttk.Scrollbar(holder, orient="vertical", command=self.outcome_table.yview)
+        bar = scroll_both.AlwaysScrollbar(holder, orient="vertical", command=self.outcome_table.yview)
         self.outcome_table.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         self.outcome_table.pack(side="left", fill="x", expand=True)
@@ -1412,10 +1411,8 @@ class Library:
         holder.pack(fill="x", pady=(4, 0))
         problems = tk.Text(holder, wrap="word", height=8, width=60, padx=6, pady=6, borderwidth=1, relief="solid",
                            cursor="hand2")
-        bar = ttk.Scrollbar(holder, orient="vertical", command=problems.yview)
-        problems.configure(yscrollcommand=bar.set, state="disabled")
-        bar.pack(side="right", fill="y")
-        problems.pack(side="left", fill="both", expand=True)
+        scroll_both.bars(problems, holder)              # both bars, always shown
+        problems.configure(state="disabled")
         self.problem_box = problems
 
         ttk.Label(page, text=T("custom_event_library.check.chances", "The chances of every outcome"),
@@ -1423,7 +1420,7 @@ class Library:
         holder = ttk.Frame(page)
         holder.pack(fill="x", pady=(4, 0))
         table = tk.Text(holder, wrap="none", height=16, width=60, padx=6, pady=6, borderwidth=1, relief="solid")
-        bar = ttk.Scrollbar(holder, orient="vertical", command=table.yview)
+        bar = scroll_both.AlwaysScrollbar(holder, orient="vertical", command=table.yview)
         table.configure(yscrollcommand=bar.set, state="disabled", font=("Consolas", 10))
         bar.pack(side="right", fill="y")
         table.pack(side="left", fill="both", expand=True)

@@ -28,6 +28,7 @@ from typing import Callable
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
+import scroll_both
 import vf1_save_backup
 import vf1_save_folder as sf
 from vf1_window_text import T, W
@@ -237,8 +238,7 @@ def open_save_folder(app, exe: Path | None = None, remember: Callable[[Path], No
     dialog = tk.Toplevel(app)
     dialog.title(T(TITLE))
     dialog.transient(app)
-    frame = ttk.Frame(dialog, padding=16)
-    frame.pack(fill="both", expand=True)
+    frame = scroll_both.scroll_window(dialog, padding=16)   # both bars, resizable (the owner, 2026-12-12)
     ttk.Label(
         frame,
         text=T("save_folder.intro", "Where this patched copy of the game saves. The folder you choose stands in for "
