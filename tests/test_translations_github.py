@@ -152,26 +152,28 @@ def test_a_file_recorded_clean_is_offered_and_installed(tmp_path, files):
     assert all(path is not None for _r, path, _p in results)
 
 
-def test_a_file_whose_hash_differs_from_the_record_is_not_offered_and_refused_after_download(tmp_path, files):
+def test_a_file_whose_hash_differs_from_the_record_is_not_listed_and_refused_after_download(tmp_path, files):
     record = clean_record(files)
     record["fr.tsv"]["sha256"] = hashlib.sha256(b"the file that was scanned").hexdigest()   # changed since its scan
     fake = FakeGitHub(files, record=record)
-    by = {r.name: r for r in gh.list_remote(tmp_path, fake)}
-    assert "not the file that was scanned" in by["fr.tsv"].problem
-    assert not by["de.tsv"].problem
-    # refused after the download too, before anything is written (even when the list said nothing)
-    by["fr.tsv"].problem, by["fr.tsv"].data = "", None
-    (_r, path, problem), = gh.install([by["fr.tsv"]], tmp_path, fake)
-    assert path is None and "SHA-256" in problem and "not the file that was scanned" in problem
+    hidden = []
+    by = {r.name: r for r in gh.list_remote(tmp_path, fake, hidden=hidden)}
+    assert set(by) == {"fr-zoe.tsv", "de.tsv"}                                        # as VV: not listed
+    assert hidden == [("fr.tsv", "is not the file that was scanned (its SHA-256 differs) and was not installed")]
+    # refused after the download too, before anything is written
+    stale = gh.Remote("fr.tsv", gh.git_blob_sha(files["fr.tsv"][0]), 0, RAW + "fr.tsv", BRANCH,
+                      sha256=record["fr.tsv"]["sha256"])
+    (_r, path, problem), = gh.install([stale], tmp_path, fake)
+    assert path is None and problem == "is not the file that was scanned (its SHA-256 differs) and was not installed"
     assert not (tmp_path / "vf1").exists()
-    tampered = gh.Remote("fr.tsv", gh.git_blob_sha(files["fr.tsv"][0]), 0, RAW + "fr.tsv", BRANCH,
-                         sha256="", data=files["fr.tsv"][0])                          # never recorded
-    assert "not the file that was scanned" in gh.install([tampered], tmp_path, fake)[0][2]
+    unrecorded = gh.Remote("fr.tsv", gh.git_blob_sha(files["fr.tsv"][0]), 0, RAW + "fr.tsv", BRANCH,
+                           data=files["fr.tsv"][0])                                  # no recorded SHA-256 at all
+    assert "not the file that was scanned" in gh.install([unrecorded], tmp_path, fake)[0][2]
     assert not (tmp_path / "vf1").exists()
 
 
 @pytest.mark.parametrize("change", ["flagged", "not scanned", "missing", "no hash"])
-def test_a_file_not_recorded_clean_is_not_offered(tmp_path, files, change):
+def test_a_file_not_recorded_clean_is_not_listed(tmp_path, files, change):
     record = clean_record(files)
     if change == "missing":
         del record["de.tsv"]
@@ -180,13 +182,14 @@ def test_a_file_not_recorded_clean_is_not_offered(tmp_path, files, change):
     else:
         record["de.tsv"]["verdict"] = change
     fake = FakeGitHub(files, record=record)
-    by = {r.name: r for r in gh.list_remote(tmp_path, fake)}
-    assert by["de.tsv"].problem and by["de.tsv"].sha256 == "" and by["de.tsv"].data is None
-    assert ("scanned translations" if change == "missing" else "scanned clean") in by["de.tsv"].problem
+    hidden = []
+    by = {r.name: r for r in gh.list_remote(tmp_path, fake, hidden=hidden)}
+    assert set(by) == {"fr.tsv", "fr-zoe.tsv"}
+    why = ("not on GitHub's list of scanned translations yet" if change == "missing"
+           else "not recorded as scanned clean on GitHub")
+    assert hidden == [("de.tsv", why)]
     assert RAW + "de.tsv" not in fake.urls                                            # never downloaded
-    assert not by["fr.tsv"].problem
-    (_r, path, problem), = gh.install([by["de.tsv"]], tmp_path, fake)
-    assert path is None and "not the file that was scanned" in problem
+    assert all(not r.problem for r in by.values())
 
 
 @pytest.mark.parametrize("manifest", [None, b"{not json", json.dumps({"files": []}).encode(), b"\xff\xfe"])
@@ -338,30 +341,32 @@ def test_the_dialog_says_when_github_cannot_be_reached(root, tmp_path, files):
     dialog.window.destroy()
 
 
-def test_the_dialog_shows_and_logs_why_a_file_is_not_offered_or_refused(root, tmp_path, files):
+def test_the_dialog_hides_and_logs_a_file_not_recorded_clean_and_logs_a_refusal(root, tmp_path, files):
     import vf1_translations_window as tw
     record = clean_record(files)
     record["de.tsv"]["verdict"] = "flagged"
     logged = []
     fake = FakeGitHub(files, record=record)
     dialog = tw.DownloadDialog(root, tmp_path, http=fake, background=False, log=logged.append)
-    rows = {dialog.tree.item(i, "values")[0]: dialog.tree.item(i, "values") for i in dialog.tree.get_children()}
-    assert rows["de"][3] == "Cannot be used: not recorded as scanned clean on GitHub"
-    assert "1 cannot be downloaded" in dialog.status.get()
+    rows = [dialog.tree.item(i, "values")[0] for i in dialog.tree.get_children()]
+    assert rows == ["Français (by Ann Lee)", "Français (by Zoë)"]                    # de: not shown
+    assert dialog.status.get() == "2 translation(s) on GitHub."
     assert logged == ["Download from GitHub: de.tsv is not offered: not recorded as scanned clean on GitHub\n"]
+    dialog.show(dialog.remotes)                                                       # logged once per dialog
+    assert len(logged) == 1
     dialog.select_all()
-    fake.files["fr.tsv"] = (translation(text="Changé"), fake.files["fr.tsv"][1])     # changed after the list
-    for remote in dialog.remotes:
-        remote.data = None
+    stale = next(r for r in dialog.remotes if r.name == "fr.tsv")
+    stale.sha256, stale.data = hashlib.sha256(b"another file").hexdigest(), None      # the record moved on
     got = dialog.download()
-    assert sorted(r.name for r in got) == ["fr-zoe.tsv"]                               # de never; fr refused
-    assert "fr.tsv:" in dialog.status.get()
-    assert logged[-1].startswith("Download from GitHub: fr.tsv was not downloaded: ")
+    assert [r.name for r in got] == ["fr-zoe.tsv"]
+    assert "fr.tsv: is not the file that was scanned (its SHA-256 differs) and was not installed" in dialog.status.get()
+    assert logged[-1] == ("Download from GitHub: fr.tsv was not downloaded: is not the file that was scanned (its "
+                          "SHA-256 differs) and was not installed\n")
     assert sorted(p.name for p in (tmp_path / "vf1").iterdir()) == ["fr-zoe.tsv"]
     dialog.window.destroy()
-    none = FakeGitHub(files, record=None)
     logged.clear()
-    dialog = tw.DownloadDialog(root, tmp_path, http=none, background=False, log=logged.append)
+    dialog = tw.DownloadDialog(root, tmp_path, http=FakeGitHub(files, record=None), background=False,
+                               log=logged.append)
     assert dialog.tree.get_children() == () and "no list of scanned translations" in dialog.status.get()
     assert logged and "nothing is offered" in logged[0]
     dialog.window.destroy()

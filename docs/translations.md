@@ -204,8 +204,9 @@ every line, the game's and the patches', for trying out.
   public API (only `api.github.com` and `raw.githubusercontent.com`, only this repository's `translations/`, no
   login, nothing about you sent): language, credit (shown in the name when a language has several files), the date
   it last changed, and **Update available** when your copy differs (GitHub's file SHA against your file's git blob
-  SHA). Only files recorded as scanned clean in `translations/manifest.json` are offered (any other is listed with
-  the reason, also written to the Run Log), and nothing at all without a readable manifest. Select one or more and
+  SHA). Only files recorded as scanned clean in `translations/manifest.json` are listed (any other is left out, as
+  in the Virtual Villagers patcher, and the Run Log names it and why), and nothing at all without a readable
+  manifest. Select one or more and
   press **Download**: each is checked as data (at most 2 MB, its SHA-256 the recorded clean one, the validator, no
   email address) before it goes into `translations\vf1`. No network or GitHub's hourly limit is said plainly and
   changes nothing.

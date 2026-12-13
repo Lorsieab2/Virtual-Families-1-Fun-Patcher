@@ -28667,14 +28667,6 @@
    ]
   },
   {
-   "name": "translations.cannot_download_count",
-   "english": "{blocked} cannot be downloaded: the Status column says why.",
-   "room": 177,
-   "where": [
-    "patcher/vf1_translations_window.py"
-   ]
-  },
-  {
    "name": "translations.cannot_edit",
    "english": "This file cannot be edited here: {problem}",
    "room": 126,
@@ -29124,7 +29116,7 @@
   },
   {
    "name": "translations.help_download",
-   "english": "Download from GitHub... lists the translations in the public translations folder on the patcher's GitHub page (language, credit, when it last changed, and \"Update available\" when yours differs): select one or more and press Download. No account is needed and nothing about you is sent. Only files the GitHub page's own check recorded as scanned clean (VirusTotal) are offered; any other file is refused, and the Status column says why.",
+   "english": "Download from GitHub... lists the translations in the public translations folder on the patcher's GitHub page (language, credit, when it last changed, and \"Update available\" when yours differs): select one or more and press Download. No account is needed and nothing about you is sent. Only files the GitHub page's own check recorded as scanned clean (VirusTotal) are listed, and any other file is refused; the Run Log names each file left out and why.",
    "room": 1000,
    "where": [
     "patcher/vf1_translations_window.py"

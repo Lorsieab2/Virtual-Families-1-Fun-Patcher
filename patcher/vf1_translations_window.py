@@ -68,8 +68,8 @@ HELP = (
         W("translations.help_download", "Download from GitHub... lists the translations in the public translations folder on the patcher's "
         "GitHub page (language, credit, when it last changed, and \"Update available\" when yours differs): "
         "select one or more and press Download. No account is needed and nothing about you is sent. Only files "
-        "the GitHub page's own check recorded as scanned clean (VirusTotal) are offered; any other file is "
-        "refused, and the Status column says why."),
+        "the GitHub page's own check recorded as scanned clean (VirusTotal) are listed, and any other file is "
+        "refused; the Run Log names each file left out and why."),
         W("translations.help_export", "Export... saves a copy of each selected translation (one file each). Delete... moves the selected "
         "files to the Windows Recycle Bin, after one Yes/No (No does nothing), so you can restore them from "
         "there. \"English (original)\" is part of the game and is never deleted. A translation that came with "
@@ -733,20 +733,22 @@ class TranslationsWindow:
         self.window.destroy()
 
 
-def _read(folder: Path, http) -> tuple[list, str]:
-    """The translations on GitHub and "" (or [] and what went wrong). Called on a worker thread: no Tk here."""
+def _read(folder: Path, http) -> tuple[list, str, list]:
+    """The translations on GitHub, "" (or [] and what went wrong) and the files left out as not scanned clean
+    (name, reason). Called on a worker thread: no Tk here."""
+    hidden: list = []
     try:
-        return ghub.list_remote(folder, http), ""
+        return ghub.list_remote(folder, http, hidden=hidden), "", hidden
     except ghub.GitHubError as exc:
-        return [], str(exc)
+        return [], str(exc), hidden
 
 
 class DownloadDialog:
     """Download from GitHub...: the translations in the patcher's GitHub repository's public translations/ folder
     (vf1_translations_github): language, credit, last change and status; several at once (click, Ctrl+click,
     Shift+click, Select All); Download checks each as data before it is installed. Only files the repository's
-    workflow recorded as scanned clean can be downloaded; any other is listed with the reason, which also goes to
-    `log` (the patcher's Run Log), as does each refused download. The list is read in the background; `http` is the
+    workflow recorded as scanned clean are listed (as in the Virtual Villagers patcher); each file left out, with
+    the reason, goes to `log` (the patcher's Run Log), as does each refused download. The list is read in the background; `http` is the
     downloader (tests pass a stand-in) and `background` False reads it at once."""
 
     COLUMNS = (("language", W("translations.column_language", "Language"), 200),
@@ -803,7 +805,7 @@ class DownloadDialog:
 
     POLL_MS = 100
 
-    def _read(self) -> tuple[list, str]:
+    def _read(self) -> tuple[list, str, list]:
         return _read(self.folder, self.http)
 
     def _show_when_read(self, box: list) -> None:
@@ -835,16 +837,16 @@ class DownloadDialog:
             self._logged.add(line)
             self.log(line + "\n")
 
-    def show(self, remotes: list, problem: str = "") -> None:
+    def show(self, remotes: list, problem: str = "", hidden=()) -> None:
         self.remotes = list(remotes)
+        for name, why in hidden:                    # not listed (not recorded as scanned clean): the Run Log says why
+            self._log(T("translations.log_not_offered", "Download from GitHub: {file} is not offered: {problem}",
+                        file=name, problem=why))
         self.tree.delete(*self.tree.get_children())
         for n, (remote, label) in enumerate(zip(self.remotes, ghub.labels(self.remotes))):
             status = remote.problem and T("translations.remote_problem", "Cannot be used: {problem}",
                                           problem=remote.problem) or T(remote.status)
             self.tree.insert("", "end", iid=str(n), values=(label, remote.translator, remote.changed or "?", status))
-            if remote.problem:
-                self._log(T("translations.log_not_offered", "Download from GitHub: {file} is not offered: {problem}",
-                            file=remote.name, problem=remote.problem))
         if problem:
             self.status.set(problem)
             self._log(T("translations.log_nothing_offered", "Download from GitHub: nothing is offered: {problem}",
@@ -854,15 +856,11 @@ class DownloadDialog:
         else:
             updates = sum(1 for r in self.remotes if r.status == ghub.UPDATE)
             if updates:
-                text = T("translations.on_github_updates", "{count} translation(s) on GitHub, {updates} with "
-                         "an update.", count=len(self.remotes), updates=updates)
+                self.status.set(T("translations.on_github_updates", "{count} translation(s) on GitHub, {updates} with "
+                                  "an update.", count=len(self.remotes), updates=updates))
             else:
-                text = T("translations.on_github", "{count} translation(s) on GitHub.", count=len(self.remotes))
-            blocked = sum(1 for r in self.remotes if r.problem)
-            if blocked:
-                text += " " + T("translations.cannot_download_count", "{blocked} cannot be downloaded: the Status "
-                                "column says why.", blocked=blocked)
-            self.status.set(text)
+                self.status.set(T("translations.on_github", "{count} translation(s) on GitHub.",
+                                  count=len(self.remotes)))
 
     def select_all(self) -> None:
         self.tree.selection_set(self.tree.get_children())
