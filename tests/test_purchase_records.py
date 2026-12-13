@@ -7,7 +7,7 @@ refused before anything was charged, and nothing when one was bought and then co
 back). Each of those now writes one record (vf1logs.dll's VF1Logs_Record, the "Label: value" lines every vf1fun
 record has):
 
-  Purchase cancelled   Cancel (or Esc), the window's X, No on the price question, Cancel on the risk question
+  Purchase cancelled   Cancel (or Esc), the window's X, Cancel on the price question or on the risk question
   Purchase refused     not enough money, the Content Filters keep it out, it cannot happen now (nothing charged)
   Purchase refunded    charged, then it could not happen: the money given back
 
@@ -60,8 +60,11 @@ extern "C" __declspec(dllexport) void __cdecl T_Logs(int on) {
 }
 extern "C" __declspec(dllexport) const wchar_t *__cdecl T_Log() { return gTLog; }
 extern "C" __declspec(dllexport) int __cdecl T_Ids(int which) {
-    return which == 0 ? IDOK : which == 1 ? ID_CE_PLAY : which == 2 ? ID_UP_DICE : which == 3 ? ID_UP_PICK : 0;
+    return which == 0 ? IDOK : which == 1 ? ID_CE_PLAY : which == 2 ? ID_UP_DICE : which == 3 ? ID_UP_PICK :
+           which == 4 ? ID_SU_BUY : 0;
 }
+extern "C" __declspec(dllexport) void __cdecl T_Special(unsigned id) { PurchasesProc((HWND)0x77, WM_COMMAND, id, 0); }
+extern "C" __declspec(dllexport) int __cdecl T_HealthPlan() { return gVillage.healthPlan; }
 extern "C" __declspec(dllexport) int __cdecl T_Pick(unsigned msg, unsigned wp) {
     return (int)PickEventProc((HWND)0x77, msg, wp, 0);
 }
@@ -220,6 +223,10 @@ def emu(harness_dll):
         return 1, 12
     e.dyn_procs["GetModuleHandleExW"] = module_handle_ex
 
+    def protect(emu):                                         # VirtualProtect(address, size, new, &old)
+        emu.w32(emu.arg(3), 0x20)
+        return 1, 16
+
     def module_file(emu):
         path = "C:\\Game\\Virtual Families 1 Patcher Files\\vf1fun.dll\0".encode("utf-16-le")
         emu.write(emu.arg(1), path)
@@ -241,6 +248,9 @@ def emu(harness_dll):
         "InvalidateRect": lambda emu: (1, 12),
         "MoveFileExA": lambda emu: (1, 12),
         "GetLastError": lambda emu: (0, 0),
+        "VirtualProtect": protect,                                      # a Special Upgrade's code patch (Lucky Rock)
+        "GetCurrentProcess": lambda emu: (0xFFFFFFFF, 0),
+        "FlushInstructionCache": lambda emu: (1, 12),
     })
     e.call(e.dll_export("T_Logs"), (1,))
     set_money(e, 10000)
@@ -406,19 +416,63 @@ def test_a_more_events_pick_nobody_can_take_is_refused_and_logged(emu):
     assert lines[2:] == ["Price: $2000", "Charged: nothing", "Reason: It could not happen now."]
 
 
-# ---- Roll the Dice
-def test_roll_the_dice_no_and_too_poor_are_logged(emu):
+# ---- Roll the Dice (the Virtual Villagers patcher's one question, "Not enough money." and "X completed.")
+DICE_QUESTION = "Do you want to buy Roll the Dice for $2,000?\r\nPress OK to confirm, or Cancel."
+
+
+def test_roll_the_dice_cancel_and_too_poor_are_logged(emu):
     dice = emu.call(emu.dll_export("T_Ids"), (2,))
-    emu.answers = [IDNO]
+    emu.answers = [IDCANCEL]
     emu.call(emu.dll_export("T_Upgrades"), (dice,))
     set_money(emu, 100)
+    emu.answers = [IDOK]
     emu.call(emu.dll_export("T_Upgrades"), (dice,))
     assert money(emu) == 100 and emu.r32(emu.call(emu.dll_export("T_RollAddr"))) & 0xFF == 0
+    assert emu.boxes == [DICE_QUESTION, DICE_QUESTION, "Not enough money."]
     assert purchases(emu) == [
         rec("Purchase cancelled", "Item: Roll the Dice", "Price: $2000", "Charged: nothing",
-            "How: No on the price question"),
+            "How: Cancel on the price question"),
         rec("Purchase refused", "Item: Roll the Dice", "Price: $2000", "Charged: nothing",
             "How: not enough money ($100)")]
+
+
+def test_roll_the_dice_ok_says_completed_and_rolls_once_the_menu_closes(emu):
+    emu.answers = [IDOK, IDOK]
+    emu.call(emu.dll_export("T_Upgrades"), (emu.call(emu.dll_export("T_Ids"), (2,)),))
+    assert emu.boxes == [DICE_QUESTION, "Roll the Dice completed."]
+    assert emu.r32(emu.call(emu.dll_export("T_RollAddr"))) & 0xFF == 1
+    assert money(emu) == 10000 and purchases(emu) == []                # charged when the store rolls it
+
+
+# ---- Special Upgrades (the same question and answers)
+HEALTH_PLAN = 2                                                       # kPurchases[2]: $10,000
+HEALTH_QUESTION = "Do you want to buy Health Plan for $10,000?\r\nPress OK to confirm, or Cancel."
+
+
+def test_special_upgrades_ask_vvs_question_and_log_cancel_and_too_poor(emu):
+    buy = emu.call(emu.dll_export("T_Ids"), (4,))
+    emu.sel = HEALTH_PLAN
+    emu.answers = [IDCANCEL]
+    emu.call(emu.dll_export("T_Special"), (buy,))
+    set_money(emu, 5000)
+    emu.answers = [IDOK]
+    emu.call(emu.dll_export("T_Special"), (buy,))
+    assert money(emu) == 5000 and emu.call(emu.dll_export("T_HealthPlan")) == 0
+    assert emu.boxes == [HEALTH_QUESTION, HEALTH_QUESTION, "Not enough money."]
+    assert purchases(emu) == [
+        rec("Purchase cancelled", "Item: Health Plan", "Price: $10000", "Charged: nothing",
+            "How: Cancel on the price question"),
+        rec("Purchase refused", "Item: Health Plan", "Price: $10000", "Charged: nothing",
+            "How: not enough money ($5000)")]
+
+
+def test_special_upgrades_ok_charges_once_and_says_completed(emu):
+    emu.sel = HEALTH_PLAN
+    emu.answers = [IDOK, IDOK]
+    emu.call(emu.dll_export("T_Special"), (emu.call(emu.dll_export("T_Ids"), (4,)),))
+    assert emu.boxes == [HEALTH_QUESTION, "Health Plan completed."]
+    assert money(emu) == 0 and emu.call(emu.dll_export("T_HealthPlan")) == 1
+    assert purchases(emu) == []
 
 
 def test_roll_the_dice_with_no_event_to_happen_is_given_back_and_logged(emu):

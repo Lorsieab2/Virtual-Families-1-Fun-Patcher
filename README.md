@@ -44,8 +44,9 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   Skill/Career Practice Success slider.
 - **Special Upgrades** (on by default): VF2-style purchases (Brokerage Account, Food Club,
   Health Plan, Lucky Rock) plus a Maid and a Gardener who keep the house and
-  yard clean. Each asks for confirmation and shows a "Purchased" message;
-  buying one again removes it (no refund), as in VF2.
+  yard clean. Each asks the Virtual Villagers Fun Patcher's question first ("Do you want to buy Food Club for
+  $10,000? Press OK to confirm, or Cancel."), then says "Not enough money." or "Food Club completed."; buying one
+  again removes it (no refund), as in VF2.
 - **Services** (with Special Upgrades, on by default): Virtual Families 2's store
   services and upgrades at VF2's prices. Pick a family member and an item; the
   price is shown for that family member, and a family that cannot afford it is
@@ -124,7 +125,9 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   Event for free.
   Without it those buttons are hidden and the paid items cost their prices.
 - **Roll the Dice:** costs $2,000 (VF2's price), and a Popup Event happens right away,
-  through the game's own event system.
+  through the game's own event system. It asks OK / Cancel first, as every Virtual Villagers Fun Patcher purchase.
+  Its button, Pick an Event's and Custom Events', and the Story page's Pick, Roll and Revive buttons show what each
+  costs now (times the Prices slider; "free" with Free and Guaranteed Cheats).
 - **Pick an Event:** a list of all 71 of the game's Random Events (its Email
   Events and Popup Events, by their own titles). The picked one pops up as soon
   as the Upgrades menu is closed (an Email Event arrives on the computer),
