@@ -666,8 +666,11 @@ def wiped(removed: str, kept: str | None) -> str:
     (["Data\\Family Tree\\a.jpg", "Data\\Family Tree\\Pictures\\b.gif"], "2 pictures"),
     (["Backups\\b.txt"], "the Backups folder"),
     (["Backups\\b.txt", "Family Tree\\one.png"], "the Backups folder and 1 picture"),
-    (["Data\\Backups\\b.txt"], None),        # kept (any depth, as VV), but not the slot folder's own Backups folder
-], ids=["nothing", "one picture", "two pictures", "Backups only", "Backups and a picture", "a deeper Backups"])
+    (["Data\\Backups\\b.txt"], "a Backups folder"),              # kept at any depth, as VV; not the slot folder's own
+    (["Data\\Backups\\b.txt", "Family Tree\\one.png"], "a Backups folder and 1 picture"),
+    (["Backups\\b.txt", "Data\\Backups\\b.txt"], "the Backups folder"),   # the slot folder's own wins
+], ids=["nothing", "one picture", "two pictures", "Backups only", "Backups and a picture", "a deeper Backups",
+        "a deeper Backups and a picture", "both Backups"])
 def test_start_over_kept_line_names_only_what_was_there(built, there, kept):
     w = family(built)
     for name in there:

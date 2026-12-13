@@ -889,9 +889,9 @@ static int LastTurn(int slot) {
 // Everything else goes: the logs, the statistics, every data file (the .tree file and the tree's edits too) and the
 // tree's page and report (.html, .txt). A link or junction is never followed or deleted (as VV's). A folder that
 // still holds something kept stays (RemoveDirectory refuses it). What it did is counted, for the record that says so
-// (`backups`: the slot folder's own Backups folder was there and kept; `root`: the slot folder's path length, set
-// by the outermost DeleteTree).
-static struct { unsigned removed, pictures, failed, backups, root; } Wiped;
+// (`backups`: the slot folder's own Backups folder was there and kept; `deeper`: a Backups folder further down was;
+// `root`: the slot folder's path length, set by the outermost DeleteTree).
+static struct { unsigned removed, pictures, failed, backups, deeper, root; } Wiped;
 
 static bool EndsWithText(const char *name, const char *tail) {
     unsigned n = Length(name), t = Length(tail);
@@ -916,7 +916,11 @@ static void DeleteTree(char *path, unsigned len, unsigned cap) {
         if (name[0] == '.' && (name[1] == 0 || (name[1] == '.' && name[2] == 0))) continue;
         if (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;   // a link: never followed or deleted
         bool dir = (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-        if (dir && lstrcmpiA(name, "Backups") == 0) { if (len == Wiped.root) Wiped.backups = 1; continue; }
+        if (dir && lstrcmpiA(name, "Backups") == 0) {
+            if (len == Wiped.root) Wiped.backups = 1;   // the slot folder's own
+            else Wiped.deeper = 1;
+            continue;
+        }
         if (!dir && IsPicture(name)) { ++Wiped.pictures; continue; }
         unsigned n = Length(name);
         if (len + 1 + n + 1 >= cap) continue;
@@ -948,15 +952,17 @@ static void WipeSlot(int slot) {
 
 // What the last WipeSlot removed and kept, as a record's lines (the Start Over record; a new family's first record
 // when an earlier family's files were there): "  Removed: <n> files (...)"; "  Kept: " with the Backups folder when
-// the slot folder has one and "<k> pictures" (every kept picture) when any, left out when neither; and
+// the slot folder has one, else "a Backups folder" when only a deeper one was kept, and "<k> pictures" (every kept
+// picture) when any, left out when nothing was kept; and
 // "  Not removed: <f> files (in use or read-only)" when any could not be deleted.
 static void WipedLines(Text &t) {
     t.S("  Removed: ").U(Wiped.removed).S(Wiped.removed == 1 ? " file" : " files")
         .S(" (the logs, the statistics, the data, and the Family Tree page and report)").NL();
-    if (Wiped.backups || Wiped.pictures) {
+    if (Wiped.backups || Wiped.deeper || Wiped.pictures) {
         t.S("  Kept: ");
         if (Wiped.backups) t.S("the Backups folder");
-        if (Wiped.backups && Wiped.pictures) t.S(" and ");
+        else if (Wiped.deeper) t.S("a Backups folder");
+        if ((Wiped.backups || Wiped.deeper) && Wiped.pictures) t.S(" and ");
         if (Wiped.pictures) t.U(Wiped.pictures).S(Wiped.pictures == 1 ? " picture" : " pictures");
         t.NL();
     }
