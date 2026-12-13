@@ -73,6 +73,7 @@
       "ids": ["SpecialUpgrades"],
       "guide": [
         "Adds Special Upgrades to the new Upgrades button in the store: Brokerage Account, Food Club, Health Plan, Lucky Rock, a Maid and a Gardener.",
+        "Each Special Upgrade asks OK / Cancel first (\"Do you want to buy Food Club for $10,000?\"); without the money it says \"Not enough money.\" and nothing is bought.",
         "Also a Services page with the Virtual Families 2 store's services at its prices: Time Warp $2,000, Adoption Services $4,000, Boarding School $1,500,",
         "Systematic Desensitization $2,500, Psychotherapy $1,750, Higher Learning Classes $1,000, Advanced Career Training $1,100 x (career level + 1) and Career Change $1,200.",
         "Pick a family member, then an item: its price is shown for that family member. Each one asks you to confirm.",
@@ -165,6 +166,7 @@
       "guide": [
         "Adds a Roll the Dice page to the Upgrades button.",
         "It costs $2,000, the Virtual Families 2 price, and a Popup Event happens right away (free with Free and Guaranteed Cheats).",
+        "Its button shows what it costs now (times the Prices slider). It asks OK / Cancel first, then says \"Roll the Dice completed.\"",
         "Anything can happen, good or bad. Back up your saves first if you care about the family."
       ]
     },
@@ -338,10 +340,10 @@
     {
       "ids": ["ChangeSexAndGender"],
       "guide": [
-        "Adds Change sex... and Gender presentation: use the other sex's look to Upgrades, Villager Cheats, for the family member picked there (needs Cheat Upgrades). Free.",
+        "Adds Change sex... and Gender presentation: use the other sex's look to Change Appearance (the Details screen's Upgrades button) and to Upgrades, Villager Cheats (needs Cheat Upgrades). Free.",
         "Change sex asks Yes / No first, then changes the sex the game keeps; press it again to change it back. They are drawn with the other sex's hairstyles and outfits.",
         "The name, skills, career, marriage and parents stay. A pregnant family member stays pregnant. Babies follow the game's own rule: one female and one male.",
-        "Gender presentation only changes how they are drawn; the sex the game keeps stays as it is.",
+        "Gender presentation only changes how they are drawn; the sex the game keeps stays as it is. Each change of either is written to the Family History log.",
         "Off by default and in Select All Patches; Owner's Defaults ticks it, as in the Virtual Villagers patcher. Not yet tested in a running game, so back up your saves first."
       ]
     },
@@ -351,7 +353,8 @@
         "Adds an Upgrades button beside Done on the Details screen, as Virtual Villagers has, for the family member shown.",
         "Grant Youth ($50,000) makes them 35 years younger (at least 5; a grown-up at least 18). Grant Running ($40,000) makes them like running. Set Age to 18 costs $50,000.",
         "Change Appearance ($5,000) shows a preview to pick a head, an outfit and the head look (Auto, Young or Old). OK charges once, only if something changed; Cancel changes nothing.",
-        "Choose Time Skip Amount (needs Time Controls) moves the whole family forward 1 to 72 years for the Time Warp's price, as on Time Controls.",
+        "Its window also has Random (a Young or Old head look), Random head, Random body, Undo changes, Reset to original, Change sex..., Gender presentation and the skin tone with Reset to birth tone.",
+        "Choose Time Skip Amount (needs Time Controls) moves the whole family forward 1 to 72 years for the Time Warp's price, as on Time Controls. Once it starts, the window closes.",
         "Each asks OK / Cancel first and is written to the Family History log. On by default. Not yet tested in a running game, so back up your saves first."
       ]
     },

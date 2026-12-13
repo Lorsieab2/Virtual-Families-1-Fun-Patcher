@@ -19,7 +19,10 @@ Where the family comes from (docs/vf1-save-format.md, docs/UP_TO_28_CHILDREN.md)
   of the current generation, used only when its hash matches the save file;
 * when the Family History patch wrote one, the slot's Family History log (vf1_family_history): the spouses,
   deaths, births and events the save forgets;
-* the Family Tree Maker's own tree file for the save (vf1_tree_memory), when the tree is opened to remember.
+* the Family Tree Maker's own tree file for the save (vf1_tree_memory), when the tree is opened to remember;
+* the slot's Sex Changes file and the log's Old sex / New sex lines (vf1_sex_changes): a family member whose sex
+  changed is the same person whichever sex a record shows (Change sex rewrites only the current generation's own
+  Family Tree entries; older records keep the old sex).
 
 What no record says is left unknown and labelled as such (Person.unknowns), never guessed.
 """
@@ -30,6 +33,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import vf1_save
+import vf1_sex_changes as sexes
 import vf1_text
 from vf1_window_text import E, T, W
 
@@ -421,11 +425,14 @@ def _matching_villager(save: vf1_save.VF1Save, peep: vf1_save.PeepRecord) -> vf1
     return save.villager_for(peep)
 
 
-def _dead_record(save: vf1_save.VF1Save, peep: vf1_save.PeepRecord) -> vf1_save.Villager | None:
+def _dead_record(save: vf1_save.VF1Save, peep: vf1_save.PeepRecord,
+                 sex_changed=frozenset()) -> vf1_save.Villager | None:
     """A dead member's own villager record, when the save still holds it (a record is never cleared, only reused,
     docs 2.4): the one record with their name, sex, head and body and health 0.  None when there is not exactly
-    one (reused, or two alike: never a guess)."""
-    hits = [v for v in save.villagers if v.health <= 0 and v.name == peep.name and v.sex == peep.sex
+    one (reused, or two alike: never a guess).  A name in `sex_changed` (vf1_sex_changes) is that person whichever
+    sex the record and the tree show."""
+    hits = [v for v in save.villagers if v.health <= 0 and v.name == peep.name
+            and sexes.same_villager_sex(peep.name, peep.sex, v.sex, sex_changed)
             and v.head == peep.head and v.body == peep.body]
     return hits[0] if len(hits) == 1 else None
 
@@ -479,7 +486,9 @@ def load_village(folder: Path, game: int = GAME, slot: int = 1, full_names: bool
         save = vf1_save.parse_save(data)
     except (vf1_save.SaveFormatError, ValueError, IndexError) as exc:
         raise GenealogyError(f"{path.name} is not a Virtual Families save the patcher can read: {exc}") from exc
-    family = build_family(save, slot, data=data, sidecar=_sidecar(folder, slot, data))
+    history = vf1_family_history.read(folder, slot)
+    sex_changed = history.sex_changed if history is not None else vf1_family_history.sex_changed_names(folder, slot)
+    family = build_family(save, slot, data=data, sidecar=_sidecar(folder, slot, data), sex_changed=sex_changed)
     family.sources.insert(0, str(path))
     # One character limit for every name box: a name the save keeps as its short form is the whole name its Names
     # file keeps (vf1_names) -- before the tree file and the Family History log, which hold whole names.
@@ -492,7 +501,6 @@ def load_village(folder: Path, game: int = GAME, slot: int = 1, full_names: bool
             p.former = [book.full(slot, n) for n in p.former]
     if remember:
         vf1_tree_memory.remember(folder, slot, save, family, write=write_memory)
-    history = vf1_family_history.read(folder, slot)
     if history is not None:
         vf1_family_history.apply(family, history)
     finish(family)
@@ -548,8 +556,9 @@ def _sidecar(folder: Path, slot: int, data: bytes) -> ChildrenSidecar | None:
 
 
 def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
-                 sidecar: ChildrenSidecar | None = None) -> Village:
-    """The family from a parsed save (and, when given, the Children sidecar of that very save file)."""
+                 sidecar: ChildrenSidecar | None = None, sex_changed=frozenset()) -> Village:
+    """The family from a parsed save (and, when given, the Children sidecar of that very save file).  `sex_changed`:
+    the names whose sex changed (vf1_sex_changes), each the same person whichever sex a record shows."""
     people: dict[int, Person] = {}
     notes: list[str] = []
     unborn = {s for s in save.pending_babies if 0 <= s < vf1_save.VILLAGER_SLOTS}
@@ -577,7 +586,7 @@ def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
             # record only): a death.
             p.alive, p.gone = False, "died"
             p.sources.append("The Family Tree records the death (its slot is -1).")
-            dead = _dead_record(save, peep)
+            dead = _dead_record(save, peep, sex_changed)
             if dead is not None:
                 p.age = dead.age_units
                 p.cause = p.cause or cause_words(dead.death_cause)
@@ -616,8 +625,11 @@ def build_family(save: vf1_save.VF1Save, slot: int, data: bytes | None = None,
             # ReportDeath 0x481D44 copies parent 2's whole record over a parent 1 who died with no children, and
             # parent 2's child index was never written (0): a founder's is -1, an heir's names their own place.
             # A renamed heir keeps their sex and head (a new name never makes two people of one).
+            # A sex change keeps the person too (vf1_sex_changes: their older record may show the old sex).
             shifted = (g == 1 and idx == 0) or (prev is not None and people[prev].name != rec.parent1.name and (
-                people[prev].sex != SEX_WORDS.get(rec.parent1.sex) or people[prev].head != rec.parent1.head))
+                not sexes.same_villager_sex((people[prev].name, rec.parent1.name), people[prev].sex,
+                                            SEX_WORDS.get(rec.parent1.sex), sex_changed)
+                or people[prev].head != rec.parent1.head))
             if prev is not None and not shifted:
                 p1 = people[prev]
                 p1.heir = True

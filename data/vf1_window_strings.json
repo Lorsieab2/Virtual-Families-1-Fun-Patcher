@@ -26970,7 +26970,7 @@
   },
   {
    "name": "setting.ChangeSexAndGender.description.1",
-   "english": "Adds Change sex... and Gender presentation: use the other sex's look to the Upgrades button's Villager Cheats (with Cheat Upgrades on), as the Virtual Villagers Fun Patcher has them. Free. Change sex asks Yes / No first, then changes the sex the game keeps (press it again to change it back); the name, history, skills, career, marriage and parents stay, a pregnant family member stays pregnant, and babies follow the game's own rule (one female and one male). Gender presentation only changes how someone is drawn. Kept in small files in the save slot's own folder.",
+   "english": "Adds Change sex... and Gender presentation: use the other sex's look to Change Appearance (the Details screen's Upgrades button) and to the Upgrades button's Villager Cheats (with Cheat Upgrades on), as the Virtual Villagers Fun Patcher has them. Free. Change sex asks Yes / No first, then changes the sex the game keeps (press it again to change it back); the name, history, skills, career, marriage and parents stay, a pregnant family member stays pregnant, and babies follow the game's own rule (one female and one male).",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -26978,8 +26978,8 @@
   },
   {
    "name": "setting.ChangeSexAndGender.description.2",
-   "english": "Off by default and in Select All Patches; Owner's Defaults ticks it, as in the Virtual Villagers Fun Patcher. Not yet tested in a running game. Installs its own small DLL, vf1gender.dll; unticking the setting removes it.",
-   "room": 660,
+   "english": "Gender presentation only changes how someone is drawn; each change is written to the Family History log with the Virtual Villagers Fun Patcher's \"Old gender presentation\" / \"New gender presentation\" lines. Kept in small files in the save slot's own folder. Off by default and in Select All Patches; Owner's Defaults ticks it, as in the Virtual Villagers Fun Patcher. Not yet tested in a running game. Installs its own small DLL, vf1gender.dll; unticking the setting removes it.",
+   "room": 1000,
    "where": [
     "patcher/manifest.json"
    ]

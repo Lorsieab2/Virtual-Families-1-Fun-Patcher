@@ -930,9 +930,17 @@ def _window_buttons(event) -> None:
                 _follow_owner(window, window._vf_owner)
     except (tk.TclError, KeyError, OSError, AttributeError):
         pass
-    window.after_idle(add)
-    window.after(150, add)
-    window.after(600, add)
+    # Cancelled if the window closes first: an after() left on a closed window runs a command Tk has already deleted,
+    # a Tcl background error ("invalid command name ...add").
+    jobs = [window.after_idle(add), window.after(150, add), window.after(600, add)]
+
+    def closed(event) -> None:
+        if event.widget is not window:
+            return                              # one of its widgets, not the window
+        while jobs:
+            with contextlib.suppress(tk.TclError):
+                window.after_cancel(jobs.pop())
+    window.bind("<Destroy>", closed, add="+")
 
 
 _TK_GRAB_SET, _TK_GRAB_RELEASE = tk.Misc.grab_set, tk.Misc.grab_release
@@ -3704,18 +3712,27 @@ class VF1PatcherGUI:
                 made[key] = result
             box.append(result)
 
+        jobs: list[str] = []                # the pending look, cancelled if the guide closes first
+
         def poll() -> None:
+            jobs.clear()
             try:
                 if not label.winfo_exists():
                     return
                 if box:
                     show(box[0])
                 else:
-                    label.after(100, poll)
+                    jobs.append(label.after(100, poll))
             except tk.TclError:
                 pass
+
+        def closed(_event=None) -> None:    # an after() left on a closed window is a Tcl background error
+            while jobs:
+                with contextlib.suppress(tk.TclError):
+                    label.after_cancel(jobs.pop())
         threading.Thread(target=work, daemon=True).start()
-        label.after(100, poll)
+        jobs.append(label.after(100, poll))
+        label.bind("<Destroy>", closed, add="+")
         return label
 
     def _center_dialog(self, window: tk.Toplevel) -> None:
