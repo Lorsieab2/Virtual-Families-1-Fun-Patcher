@@ -513,7 +513,9 @@ def test_a_wrapped_answer_sits_inside_its_buttons_own_art(wrap_harness):
     assert "IgDrawTallArt(k, IgPanelLeft() + gIg.labelX[k], IgPanelTop() + gIg.labelY[k]);" in over
     assert "(gIg.artH[k] - lines * gIg.labelHeight) / 2" in over
     art = POPUP.split("static void IgDrawTallArt(int k, int x, int y) {", 1)[1].split("\n}\n", 1)[0]
-    assert '"SDL_UpperBlit"' in art and "IgCellRect(grid, frame, cell);" in art
+    # the game's own SDL_UpperBlit import, read at each call (so HD Graphics, which follows the game's blits, sees it)
+    assert "*(IgBlitFn const *)0x4B2244u" in art and "IgCellRect(grid, frame, cell);" in art
+    assert "GetProcAddress" not in art
     assert "int frame = *(int *)(look + 0x30);" in art                   # up, over or down, as the game draws it
     # the image is given back before the button is moved, measured, taken off or deleted
     off = POPUP.split("static void IgTakeButtonsOff() {", 1)[1].split("\n}\n", 1)[0]

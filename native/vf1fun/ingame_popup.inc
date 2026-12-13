@@ -370,16 +370,13 @@ static void IgArtRestore() {
 
 // Answer k's button image, gIg.artH[k] tall at (x, y) on the screen, in the button's frame now (up, over or down):
 // its rounded top, its middle row repeated, its rounded bottom, with the game's own blit (SDL_UpperBlit, as 0x4045C0)
-// onto the screen the game draws to (the draw object's +0x30).
+// onto the screen the game draws to (the draw object's +0x30). Through the game's own import slot, read at each call
+// (as 0x4045C0 calls it), so HD Graphics, which follows the game's blits there, draws this art too.
 static void IgDrawTallArt(int k, int x, int y) {
     void *grid = gIg.tallGrid[k];
     unsigned char *look = IgButtonLook(IgAnswerButton(k));
     if (!grid || !look || !gIg.impl) return;
-    static IgBlitFn blit = 0;
-    if (!blit) {
-        HMODULE sdl = GetModuleHandleW(L"SDL2.dll");
-        if (sdl) blit = (IgBlitFn)GetProcAddress(sdl, "SDL_UpperBlit");
-    }
+    IgBlitFn blit = *(IgBlitFn const *)0x4B2244u;   // the game's SDL_UpperBlit import
     void *image = *(void **)((unsigned char *)grid + 4);
     void *src = image ? *(void **)image : 0;                                  // 0x40B6C0
     void *dst = *(void **)((unsigned char *)gIg.impl + 0x30);

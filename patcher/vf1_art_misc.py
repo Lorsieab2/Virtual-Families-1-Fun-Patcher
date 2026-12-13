@@ -1,4 +1,4 @@
-"""The Picture Maker's effects and animations, animals and insects, food and yard work, store pictures,
+"""Picture Studio's effects and animations, animals and insects, food and yard work, store pictures,
 collectibles and people's sheets that no other part covers, for Virtual Families 1: whether the game ever
 draws each picture (and each cell), what a cell shows, and the pictures the game assembles from them (see
 vf1_game_art for the catalogue they join).
@@ -297,7 +297,8 @@ def item_name(item: int) -> str:
 try:
     import vf1_people_pictures as _pp
     _CARRYING_NAMES = tuple(_pp.CARRYING_NAMES)
-    _CARRIED = {t.value: t for t in _pp.carried_things()}
+    from vf1_window_text import E as _english
+    _CARRIED = {t.value: t for t in _pp.carried_things(_english)}   # art titles and file names: English
 except Exception:                                      # pragma: no cover
     _pp = None
     _CARRYING_NAMES = ()
