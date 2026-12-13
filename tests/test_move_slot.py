@@ -112,6 +112,18 @@ def test_a_full_move_carries_every_file_and_leaves_the_source_empty(save):
     assert not list(save.rglob("*.tmp"))
 
 
+def test_the_daily_changes_file_moves_with_the_family(save):
+    """The Daily Changes file moves with the family, byte for byte (it names no slot), as Copy Player Slot copies it."""
+    kept = save / rf.LOGS_ROOT / "Save 1" / "Daily Changes" / "Daily Changes.dat"
+    kept.parent.mkdir(parents=True)
+    data = b"VFD1" + bytes(range(200))
+    kept.write_bytes(data)
+    ms.move_slot(save, 1, 4, processes=Processes(), now=NOW)
+    after = everything(save)
+    assert after[f"{ROOT4}/Daily Changes/Daily Changes.dat"] == data
+    assert not kept.exists()
+
+
 def test_a_move_keeps_every_files_times(save):
     source = save / ROOT1 / "Logs" / "Family History" / "Family History 1.txt"
     os.utime(source, ns=(1_600_000_000_000_000_000, 1_600_000_000_000_000_000))
