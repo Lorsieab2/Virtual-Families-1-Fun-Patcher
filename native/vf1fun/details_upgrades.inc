@@ -178,6 +178,19 @@ static void DuResult(HWND owner, int row, int status) {
     gDuAsk(owner, text, MB_OK | MB_ICONINFORMATION);
 }
 
+// VV1's price question (ShowOriginsPermanentChangeConfirm): "Do you want to buy X for $N?" with OK / Cancel. Every row
+// asks it first, Change Appearance before its window opens. Cancel is written to the Family History log. True for OK.
+static bool DuPriceQuestion(HWND owner, int row, int slot) {
+    int price = DuPrice(row);
+    wchar_t cost[48], text[600];
+    DuMoney(cost, 48, price);
+    swprintf(text, 600, TR(L"Do you want to buy %ls for %ls?\nPress OK to confirm, or Cancel."), Tr(kDuRows[row].name),
+             cost);
+    if (gDuAsk(owner, text, MB_OKCANCEL | MB_ICONQUESTION) == IDOK) return true;
+    LogPurchase(PURCHASE_CANCELLED, LOG_EN(kDuRows[row].name), 0, price, LOG_EN(L"Cancel on the price question"), slot);
+    return false;
+}
+
 // One of the first three rows, from start to finish (VV1: check, confirm, afford, change, one charge, result). Nothing
 // is charged or written unless the player pressed OK, could afford it and the row changed something; a Running
 // dislike is removed for free when the likes are full (VV1's own case). `like` / `dislike`: the Running entry's index
@@ -192,15 +205,7 @@ static int DuBuyRowWith(HWND owner, int row, const DuWho &who, int like, int dis
     }
     if (status != DU_GO) { DuResult(owner, row, status); return status; }
     int price = DuPrice(row);
-    wchar_t cost[48], text[600];
-    DuMoney(cost, 48, price);
-    swprintf(text, 600, TR(L"Do you want to buy %ls for %ls?\nPress OK to confirm, or Cancel."), Tr(kDuRows[row].name),
-             cost);
-    if (gDuAsk(owner, text, MB_OKCANCEL | MB_ICONQUESTION) != IDOK) {
-        LogPurchase(PURCHASE_CANCELLED, LOG_EN(kDuRows[row].name), 0, price, LOG_EN(L"Cancel on the price question"),
-                    who.slot);
-        return DU_ASKED_NO;
-    }
+    if (!DuPriceQuestion(owner, row, who.slot)) return DU_ASKED_NO;
     if (gDuMoneyNow() < (float)price) {
         DuLogPoor(row, price, who.slot);
         DuResult(owner, row, DU_POOR);
@@ -324,6 +329,30 @@ static bool DuPickChanged(const DuPick &p) { return p.head != p.head0 || p.body 
 static bool DuToneChanged(const DuPick &p) { return p.toneOffered && p.tone != p.tone0; }
 static bool DuPresentChanged(const DuPick &p) { return p.genderOffered && p.present != p.present0; }
 
+// The head look's Random (VV's appearance_extras.h vvfp_ax_random_look): Young or Old, the other one when it is already
+// one of them. `roll` 0 or 1 picks between them from Auto.
+static int DuRandomLook(int now, int roll) {
+    if (now == DU_LOOK_YOUNG) return DU_LOOK_OLD;
+    if (now == DU_LOOK_OLD) return DU_LOOK_YOUNG;
+    return roll ? DU_LOOK_OLD : DU_LOOK_YOUNG;
+}
+
+// The tone they were born with, as Skin Tones keeps it (vf1skin.dll's VF1Skin_Get); 0 when none is kept.
+static int DuBirthTone(int slot) {
+    int tone = 0, birth = 0;
+    return SkinGet && SkinGet(slot, &tone, &birth) == 1 && birth > 0 ? birth : 0;
+}
+
+// Reset to birth tone (VV's skin_tone.h, button 3515): the chosen tone becomes the birth tone. OK keeps it, free, as any
+// tone. True when the choice changed.
+static bool DuResetToBirthTone(DuPick &p) {
+    if (!p.toneOffered) return false;
+    int birth = DuBirthTone(p.who.slot);
+    if (!birth || birth == p.tone) return false;
+    p.tone = birth;
+    return true;
+}
+
 // "Warning: This will change the villager's head genetics." (VV1), once a window, before the head first changes. False:
 // the change is not made.
 static bool DuHeadWarn(HWND owner, DuPick &p, int newHead) {
@@ -383,7 +412,8 @@ namespace du_pick {
 using namespace Gdiplus;
 enum { ID_PREVIEW = 2000, ID_HEAD_PREV, ID_HEAD_NEXT, ID_HEAD_NUM, ID_BODY_PREV = 2011, ID_BODY_NEXT, ID_BODY_NUM,
        ID_LOOK_AUTO = 2030, ID_LOOK_YOUNG, ID_LOOK_OLD, ID_UNDO = 3500, ID_RESET, ID_RANDOM_HEAD, ID_RANDOM_BODY,
-       ID_CHANGE_SEX = 3506, ID_PRESENT, ID_TONE_LABEL, ID_TONE, ID_PRICE = 3520 };
+       ID_RANDOM_LOOK = 3505, ID_CHANGE_SEX = 3506, ID_PRESENT, ID_TONE_LABEL, ID_TONE, ID_TONE_RESET = 3515,
+       ID_PRICE = 3520 };
 static DuPick gPick;
 
 // The game's own pictures, read from its Images folder: the big heads (young, old) and the big bodies.
@@ -550,6 +580,7 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
     case WM_INITDIALOG: {
         appearance::Start();
         for (int id = ID_LOOK_AUTO; id <= ID_LOOK_OLD; ++id) EnableWindow(GetDlgItem(dlg, id), gPick.lookOffered);
+        EnableWindow(GetDlgItem(dlg, ID_RANDOM_LOOK), gPick.lookOffered);
         HWND tone = GetDlgItem(dlg, ID_TONE);
         if (gPick.toneOffered) {
             for (const auto &c : kSkinChoices) {
@@ -557,9 +588,11 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
                 int row = (int)SendMessageW(tone, CB_ADDSTRING, 0, (LPARAM)Tr(c.label));
                 SendMessageW(tone, CB_SETITEMDATA, row, c.tone);
             }
+            EnableWindow(GetDlgItem(dlg, ID_TONE_RESET), DuBirthTone(gPick.who.slot) != 0);   // none kept: grayed
         } else {
             ShowWindow(tone, SW_HIDE);
             ShowWindow(GetDlgItem(dlg, ID_TONE_LABEL), SW_HIDE);
+            ShowWindow(GetDlgItem(dlg, ID_TONE_RESET), SW_HIDE);
         }
         if (!gPick.genderOffered) {   // Change Sex and Gender Presentation is off: neither is offered (VV's)
             ShowWindow(GetDlgItem(dlg, ID_CHANGE_SEX), SW_HIDE);
@@ -584,6 +617,9 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_LOOK_AUTO: case ID_LOOK_YOUNG: case ID_LOOK_OLD:
             if (HIWORD(wp) == BN_CLICKED) { gPick.look = id - ID_LOOK_AUTO; Refresh(dlg); }
             break;
+        case ID_RANDOM_LOOK:   // VV's Random: Young or Old, shown in the preview; OK keeps it, Cancel does not
+            if (gPick.lookOffered) { gPick.look = DuRandomLook(gPick.look, GetRandom(2)); Refresh(dlg); }
+            break;
         case ID_PRESENT:
             if (HIWORD(wp) == BN_CLICKED) {
                 gPick.present = IsDlgButtonChecked(dlg, ID_PRESENT) == BST_CHECKED ? 1 : 0;
@@ -599,6 +635,9 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
                 InvalidateRect(GetDlgItem(dlg, ID_PREVIEW), 0, FALSE);
             }
             break;
+        case ID_TONE_RESET:
+            if (DuResetToBirthTone(gPick)) Refresh(dlg);
+            break;
         case ID_UNDO:   // everything this window would write; Change sex was done at once and stays
             gPick.head = gPick.head0; gPick.body = gPick.body0; gPick.look = gPick.look0; gPick.tone = gPick.tone0;
             gPick.present = gPick.present0;
@@ -608,17 +647,15 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
             typedef int (__cdecl *OrigGetFn)(int, int *, int *, int *);
             OrigGetFn get = (OrigGetFn)LooksProc(kOrigLookDll, "VF1OrigLook_Get");
             int sex = 0, head = gPick.head, body = gPick.body;
-            if (!get || get(gPick.who.slot, &sex, &head, &body) != 1) {
-                Message(dlg, TR_N(L"Original Looks has not kept this family member's original look."));
+            if (!get || get(gPick.who.slot, &sex, &head, &body) != 1 || head < 0 || head >= AppearanceRows ||
+                body < 0 || body >= AppearanceRows) {   // VV's words (appearance_extras.h)
+                gDuAsk(dlg, TR(L"Original look not known. Nothing was changed."), MB_OK | MB_ICONINFORMATION);
                 break;
             }
-            if (head < 0 || head >= AppearanceRows || body < 0 || body >= AppearanceRows) break;
             if (!DuHeadWarn(dlg, gPick, head)) break;
             gPick.head = head; gPick.body = body; gPick.look = DU_LOOK_AUTO;
             if (gPick.genderOffered) gPick.present = 0;
-            int tone = 0, birth = 0;
-            if (gPick.toneOffered && SkinGet && SkinGet(gPick.who.slot, &tone, &birth) == 1 && birth > 0)
-                gPick.tone = birth;
+            DuResetToBirthTone(gPick);
             Refresh(dlg);
             break;
         }
@@ -648,8 +685,8 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
 }  // namespace du_pick
 
 // The Virtual Villagers patcher's Change Appearance (dialog 208's order): the picture, the head and body pickers, the
-// head look, Randomize, Gender presentation, the skin tone, the price, then Undo changes / Reset to original / Change
-// sex... / OK / Cancel.
+// head look and its Random, Randomize, Gender presentation, the skin tone and Reset to birth tone, the price, then Undo
+// changes / Reset to original / Change sex... / OK / Cancel.
 static Template &DuPickTemplate() {
     static Template t;
     using namespace du_pick;
@@ -663,9 +700,10 @@ static Template &DuPickTemplate() {
     t.Item(STATIC, SS_CENTER, 76, 155, 148, 10, ID_BODY_NUM, L"");
     t.Item(BUTTON, push, 228, 152, 16, 14, ID_BODY_NEXT, L">");
     t.Item(BUTTON, BS_GROUPBOX, 10, 172, 280, 28, -1, TR_N(L"Head look"));
-    t.Item(BUTTON, BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 18, 184, 110, 10, ID_LOOK_AUTO, TR_N(L"Auto (old from 45)"));
-    t.Item(BUTTON, BS_AUTORADIOBUTTON, 140, 184, 60, 10, ID_LOOK_YOUNG, TR_N(L"Young"));
-    t.Item(BUTTON, BS_AUTORADIOBUTTON, 210, 184, 60, 10, ID_LOOK_OLD, TR_N(L"Old"));
+    t.Item(BUTTON, BS_AUTORADIOBUTTON | WS_GROUP | WS_TABSTOP, 18, 184, 100, 10, ID_LOOK_AUTO, TR_N(L"Auto (old from 45)"));
+    t.Item(BUTTON, BS_AUTORADIOBUTTON, 124, 184, 52, 10, ID_LOOK_YOUNG, TR_N(L"Young"));
+    t.Item(BUTTON, BS_AUTORADIOBUTTON, 182, 184, 42, 10, ID_LOOK_OLD, TR_N(L"Old"));
+    t.Item(BUTTON, push | WS_GROUP, 230, 181, 54, 13, ID_RANDOM_LOOK, TR_N(L"Random"));
     t.Item(BUTTON, BS_GROUPBOX, 10, 204, 280, 28, -1, TR_N(L"Randomize"));
     t.Item(BUTTON, push, 18, 214, 72, 13, ID_RANDOM_HEAD, TR_N(L"Random head"));
     t.Item(BUTTON, push, 96, 214, 72, 13, ID_RANDOM_BODY, TR_N(L"Random body"));
@@ -673,6 +711,7 @@ static Template &DuPickTemplate() {
            TR_N(L"Gender presentation: use the other sex's look"));
     t.Item(STATIC, SS_LEFT, 14, 254, 46, 9, ID_TONE_LABEL, TR_N(L"Skin tone:"));
     t.Item(COMBOBOX, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 62, 252, 120, 70, ID_TONE, L"");
+    t.Item(BUTTON, push, 188, 251, 84, 13, ID_TONE_RESET, TR_N(L"Reset to birth tone"));
     t.Item(STATIC, SS_CENTER, 6, 270, 288, 20, ID_PRICE, L"");
     t.Item(BUTTON, push, 8, 302, 56, 16, ID_UNDO, TR_N(L"Undo changes"));
     t.Item(BUTTON, push, 68, 302, 66, 16, ID_RESET, TR_N(L"Reset to original"));
@@ -682,6 +721,13 @@ static Template &DuPickTemplate() {
     return t;
 }
 
+static INT_PTR DuPickDialogGame(HWND owner) {
+    return DialogBoxIndirectParamW(Module, DuPickTemplate().Get(), owner, du_pick::Proc, 0);
+}
+static INT_PTR (*gDuPickDialog)(HWND owner) = DuPickDialogGame;   // stood in for by the tests
+
+// Change Appearance's row: VV's price question first (VV1 detail row 4, VV2's confirm before the window), then the
+// window. Cancel on the question opens nothing; the money is checked, and charged, at the window's OK.
 static void DuShowPicker(HWND owner, const DuWho &who) {
     if (!who.v || !who.living) { DuResult(owner, DU_LOOKS, DU_NOT_LIVING); return; }
     DuPick &p = du_pick::gPick;
@@ -707,7 +753,8 @@ static void DuShowPicker(HWND owner, const DuWho &who) {
     int tone = 0, birth = 0;
     p.toneOffered = SkinSet && SkinGet && SkinGet(who.slot, &tone, &birth) == 1;
     p.tone = p.tone0 = p.toneOffered ? tone : 0;
-    DialogBoxIndirectParamW(Module, DuPickTemplate().Get(), owner, du_pick::Proc, 0);
+    if (!DuPriceQuestion(owner, DU_LOOKS, who.slot)) return;
+    gDuPickDialog(owner);
 }
 
 // ---------------------------------------------------------------- the Villager Upgrades window (VV1's dialog 202)

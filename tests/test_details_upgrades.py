@@ -9,9 +9,10 @@
   Grant Youth's floors (5, and 18 for a grown-up; never older), Set Age to 18, the pregnancy's start moved with the
   age, Grant Running (the like into a free place, the dislike removed, full likes), and the buy flow with the
   question, the money and the charge stood in for: Cancel and not enough money change and charge nothing, OK charges
-  the price once. Change Appearance's OK charges once only when the head, body or head look changed; Cancel (the
-  window closed) writes nothing; a skin tone change alone is free. Both windows' templates hold every control inside
-  them;
+  the price once. Change Appearance asks VV's price question before its window opens (Cancel opens nothing and is
+  logged); its OK charges once only when the head, body or head look changed; Cancel (the window closed) writes
+  nothing; a skin tone change alone is free. The head look's Random (Young or Old), Reset to birth tone (through
+  VF1Skin_Get only) and VV's "Original look not known" words. Both windows' templates hold every control inside them;
 * vf1headlook.dll builds with /W4 /WX.
 
 It needs the Visual Studio 2026 toolchain (vcvars32.bat) for the native parts, so those skip elsewhere."""
@@ -163,8 +164,11 @@ static void WrittenStub(int, int, int) { ++gWritten; }
 static int ToneSetStub(int, int) { ++gToneSets; return 1; }
 static int gPresentSets, gPresentResult = 1, gPresentOn = -1;
 static int PresentSetStub(int, int on) { ++gPresentSets; gPresentOn = on; return gPresentResult; }
+static int gBirth, gDialogs;
+static int __cdecl SkinGetStub(int, int *tone, int *birth) { *tone = 1; *birth = gBirth; return 1; }
+static INT_PTR DialogStub(HWND) { ++gDialogs; return IDCANCEL; }
 static void Reset() {
-    gCharged = gCharges = gAsks = gHeadSets = gWritten = gToneSets = gPresentSets = 0; gPresentOn = -1;
+    gCharged = gCharges = gAsks = gHeadSets = gWritten = gToneSets = gPresentSets = gDialogs = 0; gPresentOn = -1;
     gLastText[0] = 0;
 }
 
@@ -329,6 +333,30 @@ static int Pick() {
     // a dead family member: nothing
     p.who.living = false; Reset(); gMoney = 10000;
     CHECK(DuPickCommit(p) == DU_NOT_LIVING && gCharges == 0, "dead");
+    p.who.living = true;
+    // the head look's Random (VV's): Young or Old, the other one from either; from Auto the roll picks
+    CHECK(DuRandomLook(DU_LOOK_YOUNG, 0) == DU_LOOK_OLD && DuRandomLook(DU_LOOK_YOUNG, 1) == DU_LOOK_OLD, "young");
+    CHECK(DuRandomLook(DU_LOOK_OLD, 0) == DU_LOOK_YOUNG && DuRandomLook(DU_LOOK_OLD, 1) == DU_LOOK_YOUNG, "old");
+    CHECK(DuRandomLook(DU_LOOK_AUTO, 0) == DU_LOOK_YOUNG && DuRandomLook(DU_LOOK_AUTO, 1) == DU_LOOK_OLD, "auto");
+    // Reset to birth tone: through VF1Skin_Get only; the choice changes, nothing is written before OK
+    SkinGet = SkinGetStub;
+    p.toneOffered = true; p.tone = p.tone0 = 5; gBirth = 8; Reset();
+    CHECK(DuBirthTone(-1) == 8 && DuResetToBirthTone(p) && p.tone == 8 && gToneSets == 0, "birth tone: %d", p.tone);
+    CHECK(!DuResetToBirthTone(p) && p.tone == 8, "already the birth tone");
+    Reset(); gMoney = 0;
+    CHECK(DuPickCommit(p) == DU_DONE && gToneSets == 1 && gCharges == 0, "birth tone kept on OK, free");
+    p.tone = p.tone0 = 8;
+    gBirth = 0;
+    CHECK(DuBirthTone(-1) == 0 && !DuResetToBirthTone(p) && p.tone == 8, "no birth tone kept: left as is");
+    gBirth = 3; p.toneOffered = false;
+    CHECK(!DuResetToBirthTone(p) && p.tone == 8, "Skin Tones not offered");
+    SkinGet = 0;
+    CHECK(DuBirthTone(-1) == 0, "Skin Tones not in the game");
+    // Reset to original with no original look kept: VV's words, nothing changed
+    du_pick::gPick = p; du_pick::gPick.head = 9; Reset();
+    du_pick::Proc(0, WM_COMMAND, du_pick::ID_RESET, 0);
+    CHECK(wcscmp(gLastText, L"Original look not known. Nothing was changed.") == 0 && du_pick::gPick.head == 9,
+          "unknown original: %ls", gLastText);
     free(v);
     printf("pick: ok\n");
     return gFail ? 1 : 0;
@@ -440,6 +468,23 @@ static int Log() {
     Reset(); gMoney = 100000; gTurns18 = v; gDuAsk = TurnsEighteenAsk;
     CHECK(DuBuyRowWith(0, DU_AGE18, who, 29, 29) == DU_NO_CHANGE && gCharges == 0, "changed under the question");
     gDuAsk = AskStub;
+    // Change Appearance: VV's price question before its window. Cancel opens nothing and is logged; OK opens it and
+    // charges nothing yet (the window's OK does)
+    gDuPickDialog = DialogStub;
+    *(int *)(v + 0x2A60) = 4; *(int *)(v + 0x2A64) = 7;
+    Reset(); gMoney = 100000; gAnswer = IDCANCEL;
+    DuShowPicker(0, who);
+    CHECK(gDialogs == 0 && gAsks == 1 && gCharges == 0, "picker cancel: %d windows", gDialogs);
+    CHECK(wcscmp(gLastText, L"Do you want to buy Change Appearance for $5,000?\nPress OK to confirm, or Cancel.") == 0,
+          "picker question: %ls", gLastText);
+    Reset(); gAnswer = IDOK;
+    DuShowPicker(0, who);
+    CHECK(gDialogs == 1 && gAsks == 1 && gCharges == 0, "picker ok: %d windows", gDialogs);
+    DuWho gone = who; gone.living = false;
+    Reset();
+    DuShowPicker(0, gone);
+    CHECK(gDialogs == 0 && gAsks == 1 && wcsstr(gLastText, L"No valid living family member") != 0,
+          "not living: no question, no window: %ls", gLastText);
     const wchar_t *want =
         L"Purchase cancelled|2|Item: Set Age to 18\nPrice: $50000\nCharged: nothing\nHow: Cancel on the price question\n#"
         L"Purchase refused|2|Item: Set Age to 18\nPrice: $50000\nCharged: nothing\nHow: not enough money ($49999)\n#"
@@ -447,7 +492,9 @@ static int Log() {
         L"Purchase cancelled|2|Item: Change Appearance\nPrice: $5000\nCharged: nothing\nHow: Cancel (or Esc)\n#"
         L"Purchase cancelled|2|Item: Change Appearance\nPrice: $5000\nCharged: nothing\nHow: the window's X\n#"
         L"Purchase refused|2|Item: Set Age to 18\nPrice: $50000\nCharged: nothing\nHow: after OK it had nothing left "
-        L"to change\n#";
+        L"to change\n#"
+        L"Purchase cancelled|2|Item: Change Appearance\nPrice: $5000\nCharged: nothing\nHow: Cancel on the price "
+        L"question\n#";
     CHECK(wcscmp(gRecords, want) == 0, "records:\n%ls", gRecords);
     LogsEvent = 0;
     LogsRecord = 0;
@@ -523,7 +570,7 @@ def test_change_appearance_charges_once_only_when_something_changed(harness_exe)
 @SKIP_WITHOUT_TOOLCHAIN
 def test_both_windows_hold_every_control_inside_them(harness_exe):
     out = _run(harness_exe, "layout")
-    assert "Villager Upgrades: 16 controls" in out and "Change Appearance: 23 controls" in out
+    assert "Villager Upgrades: 16 controls" in out and "Change Appearance: 25 controls" in out
 
 
 def test_change_appearance_has_vvs_sex_and_presentation_controls():
@@ -547,6 +594,30 @@ def test_change_appearance_has_vvs_sex_and_presentation_controls():
     assert 'LooksProc(L"vf1skin.dll", "VF1Skin_TonePicture")' in inc
     assert "ID_HEAD_BOX" not in inc and "ID_BODY_BOX" not in inc
 
+
+
+def test_change_appearance_has_vvs_price_question_random_look_and_birth_tone():
+    """VV's price question before the window (VV1 detail row 4: ShowOriginsPermanentChangeConfirm), the head look's
+    Random (3505, VVFP_AX_RANDOM_LOOK) grayed with the head look, Reset to birth tone (3515) beside the skin tone list,
+    hidden with it, grayed when no birth tone is kept, read through vf1skin.dll's VF1Skin_Get only, and VV's
+    "Original look not known. Nothing was changed." for Reset to original."""
+    inc = INC.read_text(encoding="utf-8")
+    assert "ID_RANDOM_LOOK = 3505" in inc and "ID_TONE_RESET = 3515" in inc
+    assert 'ID_RANDOM_LOOK, TR_N(L"Random"))' in inc and 'ID_TONE_RESET, TR_N(L"Reset to birth tone"))' in inc
+    show = inc[inc.index("static void DuShowPicker("):]
+    show = show[:show.index("\n}\n")]
+    assert show.index("DuPriceQuestion(owner, DU_LOOKS, who.slot)") < show.index("gDuPickDialog(owner)")
+    assert "if (row == DU_LOOKS) DuShowPicker(dlg, gDuWho);" in inc
+    init = inc[inc.index("case WM_INITDIALOG: {\n        appearance::Start();"):]
+    init = init[:init.index("return TRUE;")]
+    assert "EnableWindow(GetDlgItem(dlg, ID_RANDOM_LOOK), gPick.lookOffered);" in init
+    assert "ShowWindow(GetDlgItem(dlg, ID_TONE_RESET), SW_HIDE);" in init
+    assert "EnableWindow(GetDlgItem(dlg, ID_TONE_RESET), DuBirthTone(gPick.who.slot) != 0);" in init
+    assert 'TR(L"Original look not known. Nothing was changed.")' in inc
+    assert "Original Looks has not kept" not in inc
+    # the birth tone comes from VF1Skin_Get; nothing in the window writes Skin Tones before OK
+    birth = inc[inc.index("static int DuBirthTone("):inc.index("static bool DuResetToBirthTone(")]
+    assert "SkinGet(slot, &tone, &birth)" in birth and "SkinSet" not in birth
 
 # ===================================================================== the preview against the game's own portrait
 CASES = [(f, age, head, body) for f in (0, 1) for age in (0, 60, 100, 199, 200, 279, 280, 600, 899, 900, 1400)
