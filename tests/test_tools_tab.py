@@ -10,6 +10,7 @@ import pytest
 
 import vf1_patcher_gui as gui
 import vf1_save_backup as sb
+from save_snapshots import without_reconciliation_reports
 
 
 class NoProcesses:
@@ -81,11 +82,9 @@ def text_of(widget):
 
 
 def snapshot(folder):
-    """Every file but the backups and the read-only reconciliation's report, which each family window writes on its own
-    when a family is chosen (vf1_reconcile_view)."""
-    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*")
-            if p.is_file() and "Backups" not in p.relative_to(folder).parts
-            and "Reconciliation" not in p.relative_to(folder).parts}
+    """Every file but the backups and the read-only reconciliation's reports (save_snapshots)."""
+    return without_reconciliation_reports({p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*")
+                                           if p.is_file() and "Backups" not in p.relative_to(folder).parts})
 
 
 def test_the_tools_tab_has_both_tools_each_with_a_question_mark(app):

@@ -15,6 +15,7 @@ import vf1_patcher_gui as gui
 import vf1_save_backup as sb
 import vf1_skin_tones as sk
 import test_skin_tones_tool as tst
+from save_snapshots import without_reconciliation_reports
 from test_rename_family import options_bytes
 
 FOLDER = "Virtual Families - Modded"
@@ -72,10 +73,9 @@ def walk(widget):
 
 
 def snapshot(folder):
-    """Every file but the read-only reconciliation's report, which each family window writes on its own when a family
-    is chosen (vf1_reconcile_view)."""
-    return {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*")
-            if p.is_file() and "Reconciliation" not in p.relative_to(folder).parts}
+    """Every file but the read-only reconciliation's reports (save_snapshots)."""
+    return without_reconciliation_reports({p.relative_to(folder): p.read_bytes() for p in folder.rglob("*")
+                                           if p.is_file()})
 
 
 def rows(dialog):

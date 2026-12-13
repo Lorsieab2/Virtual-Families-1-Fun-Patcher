@@ -287,8 +287,8 @@ Copy Player Slot (Tools tab, only when you use it)
   Virtual Families<n>.ldw, Slot <N>.ini, the Children, Outfits and Names files, and the whole
   Virtual Families 1 Patcher\Save <N>\ folder but its Logs\Reconciliation: that old report is sent to the
   Recycle Bin after the move (never deleted for good; a path of 260 characters or more stays and is listed),
-  with its folder when empty, and the Run Log says so. Only the slot number changes inside a file (a Family History
-  file's first line, a Family Tree file's "slot"), and the newest Family History file gets one
+  with its folder when empty, and the Run Log says so. Only the slot number changes inside a file (a Family
+  History file's first line, a Family Tree file's "slot"), and the newest Family History file gets one
   Family Moved record (the old and new slot). In Virtual Families0.ldw it sets the target's name and
   in-use flag and clears the old slot's in-use flag, last. If anything fails, every file is put back.
 - Delete (only when you choose it, after two Yes answers): sends every file of one slot, including its files
