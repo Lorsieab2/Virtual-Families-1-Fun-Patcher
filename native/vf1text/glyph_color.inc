@@ -266,6 +266,7 @@ static Extra *MakeColourLetter(FontExtra *f, const unsigned *cps, int n, const u
     if (!VF1Text_ColourLetter(face, 400, f->style.em, f->style.baseline, f->height, text, units, &rows, &w) || !rows)
         return 0;
     Extra *e = w > 0 ? PlaceColourLetter(f, rows, w, key, keyLen) : 0;
+    HdPutColour(f, e, face, text, units, rows, w);    // HD Graphics: the page's K-times copy (hd_text.inc)
     Free(rows);
     return e;
 }

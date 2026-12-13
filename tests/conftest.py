@@ -157,7 +157,19 @@ def release_run(config) -> bool:
     return bool(config.getoption("--release")) or os.environ.get("VF1_RELEASE") == "1"
 
 
+# tests/test_package_hd_art.py is the Virtual Villagers Fun Patcher's, byte for byte (data/hd_renderer_source.json):
+# these of its tests read that patcher's own module (src/vv_fun_patcher.py), which this repository does not have.
+VV_PATCHER_ONLY = {
+    "tests/test_package_hd_art.py::DerivedPictureTests::test_the_patcher_finds_the_skin_tone_copies",
+    "tests/test_package_hd_art.py::DerivedPictureTests::test_the_hd_art_is_installed_after_the_skin_tone_copies_are_made",
+}
+
+
 def pytest_collection_modifyitems(config, items):
+    vv_only = pytest.mark.skip(reason="the Virtual Villagers Fun Patcher's own module (VV_PATCHER_ONLY)")
+    for item in items:
+        if repo_nodeid(item) in VV_PATCHER_ONLY:
+            item.add_marker(vv_only)
     if release_run(config):
         return
     slow = set(RELEASE_ONLY)
