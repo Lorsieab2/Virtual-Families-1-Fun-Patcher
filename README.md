@@ -733,8 +733,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     `patcher/vf1_copy_slot.py`, tests `tests/test_copy_slot.py`.
     The window's **Do:** choice also offers the Virtual Villagers patcher's **Move** and **Delete** (its PR #847).
     **Move** takes the family itself, keeping its name, with every file of its slot (Copy's list, plus the slot's
-    `Backups` and the generated tree page and pictures, but not the reconciliation report, which stays and is
-    logged) to the target slot, renaming each file for the target and leaving the source empty; inside a file only the slot number changes (a Family History file's first line
+    `Backups` and the generated tree page and pictures, but not the reconciliation report, which goes to the
+    Recycle Bin after the move and is logged) to the target slot, renaming each file for the target and leaving the source empty; inside a file only the slot number changes (a Family History file's first line
     `Family: <name> (Save <N>)`, a tree file's `"slot"`), and the newest Family History file gets one `Family
     Moved` record (`Moved from: Save <S>`, `Moved to: Save <T>`, `Family: <name>`; a slot with no log gets
     none). The slot menu gets the family's name and in-use flag for

@@ -6044,11 +6044,17 @@ class VF1PatcherGUI:
                 return
             self.status_var.set(T("gui.moved_status", "Move Player Slot: {name} moved from Save {source} to Save "
                                   "{target}.", name=result.name, source=result.source, target=result.target))
-            if result.left_out:
-                self._append_log(E("gui.moved_left_out_log", "Move Player Slot: Save {source}'s Logs\\Reconciliation "
-                                   "({count} file(s)) was not moved; it stays in Save {source}, and Save {target}'s is "
-                                   "written again the next time a family window shows it.", source=result.source,
-                                   target=result.target, count=len(result.left_out)) + "\n")
+            if result.recycled:
+                self._append_log(E("gui.moved_report_recycled_log", "Move Player Slot: Save {source}'s old "
+                                   "reconciliation report ({count} file(s) in Logs\\Reconciliation) was sent to the "
+                                   "Recycle Bin, not moved; Save {target}'s is written again the next time a family "
+                                   "window shows it.", source=result.source, target=result.target,
+                                   count=len(result.recycled)) + "\n")
+            if result.not_recycled:
+                self._append_log(E("gui.moved_report_left_log", "Move Player Slot: Save {source}'s old reconciliation "
+                                   "report could not be sent to the Recycle Bin ({problem}); it is still here:",
+                                   source=result.source, problem=result.recycle_problem) + "\n"
+                                 + "".join(f"  {lp.shown_path(p)}\n" for p in result.not_recycled))
             aside = ("\n\n" + T("gui.moved_aside", "What Save {target} held before is kept in {folder}.",
                                 target=result.target, folder=result.set_aside)
                      if result.set_aside else "")

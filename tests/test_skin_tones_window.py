@@ -72,7 +72,10 @@ def walk(widget):
 
 
 def snapshot(folder):
-    return {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
+    """Every file but the read-only reconciliation's report, which each family window writes on its own when a family
+    is chosen (vf1_reconcile_view)."""
+    return {p.relative_to(folder): p.read_bytes() for p in folder.rglob("*")
+            if p.is_file() and "Reconciliation" not in p.relative_to(folder).parts}
 
 
 def rows(dialog):

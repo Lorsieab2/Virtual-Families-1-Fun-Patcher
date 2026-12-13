@@ -8629,9 +8629,17 @@
    ]
   },
   {
-   "name": "gui.moved_left_out_log",
-   "english": "Move Player Slot: Save {source}'s Logs\\Reconciliation ({count} file(s)) was not moved; it stays in Save {source}, and Save {target}'s is written again the next time a family window shows it.",
-   "room": 570,
+   "name": "gui.moved_report_left_log",
+   "english": "Move Player Slot: Save {source}'s old reconciliation report could not be sent to the Recycle Bin ({problem}); it is still here:",
+   "room": 381,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.moved_report_recycled_log",
+   "english": "Move Player Slot: Save {source}'s old reconciliation report ({count} file(s) in Logs\\Reconciliation) was sent to the Recycle Bin, not moved; Save {target}'s is written again the next time a family window shows it.",
+   "room": 639,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -21069,6 +21077,14 @@
    ]
   },
   {
+   "name": "move_slot.preview_recycled",
+   "english": "{file}  ->  the Recycle Bin (the old reconciliation report; Save {target}'s is written again)",
+   "room": 279,
+   "where": [
+    "patcher/vf1_move_slot.py"
+   ]
+  },
+  {
    "name": "move_slot.preview_updated",
    "english": "{source}  ->  {target} (slot updated inside)",
    "room": 132,
@@ -21088,6 +21104,22 @@
    "name": "move_slot.read_only",
    "english": "These files are read-only, and the move must write the slot number inside them: {files}. Clear Read-only in each file's Properties (right-click it in File Explorer) and try again. Nothing was moved.",
    "room": 594,
+   "where": [
+    "patcher/vf1_move_slot.py"
+   ]
+  },
+  {
+   "name": "move_slot.report_still_there",
+   "english": "still there afterwards",
+   "room": 80,
+   "where": [
+    "patcher/vf1_move_slot.py"
+   ]
+  },
+  {
+   "name": "move_slot.report_too_long",
+   "english": "a path of 260 characters or more, which the Recycle Bin cannot take",
+   "room": 201,
    "where": [
     "patcher/vf1_move_slot.py"
    ]
