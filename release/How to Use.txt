@@ -807,6 +807,11 @@ its windows has scroll bars, shown while it needs them.
                     the log's whole name for the same looks and sex comes
                     back), and Number duplicate names (two called Soda
                     become Soda I and Soda II, oldest first, the dead too).
+                    A number once given is never given again: with Number
+                    Duplicate Names Automatically on (a patch, on by
+                    default), a baby named like someone at home is born
+                    numbered (Soda III), and every number is kept beside
+                    the save, in Save N\Data\Number Names.
                     The Family Tree Maker's Number duplicate names asks
                     (OK / Cancel) to do the same in the save and logs.
                     Under "Add what older records lack", Give last names

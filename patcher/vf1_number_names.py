@@ -28,10 +28,16 @@ listed, never guessed (the Virtual Villagers patcher's notes):
   * someone the records name without their looks or sex: never numbered and never counted among the namesakes;
   * an older record of a name a living family member has, of someone neither living, dead nor gone: it may be that
     member before Change Appearance, so it keeps the name.
-Not ported: the Virtual Villagers patcher's "Number villagers who share a name automatically" setting and its
-companion DLL that numbers a baby at its birth (a native change), its file of the numbers ever used (the numbers the
-family tree knows are kept here: a new namesake gets the next one never used), numbering namesakes of the same looks
-one by one by age, and taking off a number a looks or title change gave.
+Numbered automatically (the Virtual Villagers patcher's "Number villagers who share a name automatically"; the owner,
+2026-10-20: "must be ON BY DEFAULT"): the NumberNamesAutomatically setting installs vf1numbers.dll, which numbers a
+baby named like a living family member at the conception, right after its last name (vf1last.dll asks it;
+docs/NUMBER_NAMES.md). It keeps every number given in the save's Number Names file (``setting_path``), with the save's
+own setting ("auto<TAB>on" / "auto<TAB>off", no file on) and the numbers this module gives: NUMBERS ARE NEVER GIVEN
+TWICE (the owner, 2026-10-20: "a new namesake gets the next free number after the highest ever used for that name
+(including dead/gone holders in the logs)"), so ``pending`` never gives a number the file keeps, and every numbering
+Repair Saves & Logs makes adds to the file every number the family tree then shows (``used_after``).
+Not ported: numbering namesakes of the same looks one by one by age, and taking off a number a looks or title change
+gave (so no number is ever taken out of the file).
 """
 from __future__ import annotations
 
@@ -50,6 +56,7 @@ SEX = {"Male": 0, "Female": 1}
 @dataclass
 class Numbering:
     renamed: dict[tuple, str] = field(default_factory=dict)   # (whole name, head, body, sex 0/1) -> numbered name
+    used: dict[str, set[int]] = field(default_factory=dict)   # every number in use once renamed (the file's too)
     lines: list[str] = field(default_factory=list)            # "Soda -> Soda I (why)", one per person renamed
     notes: list[str] = field(default_factory=list)            # who is left as they are, and why
     log_lines: list[str] = field(default_factory=list)        # lines and notes in English (the logs)
@@ -82,8 +89,9 @@ def _sex(sex: int, tr=T) -> str:
     return tr("number_names.female", "Female") if sex else tr("number_names.male", "Male")
 
 
-def numbering(village: gen.Village, order: str = "appearance") -> Numbering:
-    """The numbered name of each family member the save and the logs can tell apart (read only)."""
+def numbering(village: gen.Village, order: str = "appearance", taken: set[str] = frozenset()) -> Numbering:
+    """The numbered name of each family member the save and the logs can tell apart (read only). ``taken``: numbered
+    names never given again (the Number Names file's, ``taken_names``)."""
     out = Numbering()
     known = village.known()
     keys = {p.id: _key(p) for p in known}
@@ -99,7 +107,7 @@ def numbering(village: gen.Village, order: str = "appearance") -> Numbering:
     # Villagers patcher's weight): the others of the name are numbered around them, and they keep their name.
     weight = {ids[0]: len(ids) for ids in alike.values()}
     in_block = {q for ids in alike.values() for q in ids[1:]}
-    numbered = gen.duplicate_names(village, order, reserved={village.people[q].name for q in lookless},
+    numbered = gen.duplicate_names(village, order, reserved={village.people[q].name for q in lookless} | set(taken),
                                    leave=unsure | lookless | in_block, weight=weight)
     numbered_bases = {gen.unnumbered(village.people[q].name) for q in numbered}
     for (name, head, body, sex), ids in sorted(alike.items()):
@@ -139,4 +147,88 @@ def pending(folder: Path, slot: int, order: str = "appearance") -> Numbering:
     """What numbering would do now, in ``order`` (vf1_genealogy.NUMBER_ORDERS): the renames, and who would be left as
     they are and why. Reads only (the Family Tree Maker's memory is read, never updated)."""
     village = gen.load_village(Path(folder), slot=slot, remember=True, write_memory=False)
-    return numbering(village, order if order in gen.NUMBER_ORDERS else "appearance")
+    used = read_used(folder, slot)
+    out = numbering(village, order if order in gen.NUMBER_ORDERS else "appearance", taken_names(used))
+    names = [p.name for p in village.known()] + list(out.renamed.values())
+    out.used = used_after(used, names)
+    return out
+
+
+# THE SAVE'S NUMBER NAMES FILE (vf1numbers.dll, native/vf1numbers/number_names.h; the Virtual Villagers patcher's
+# "Virtual Villagers <game> Number Names - Save <slot>.dat"), in the save's own folder, so Copy, Move and Delete
+# Player Slot and Back Up Saves carry it with the slot's other files:
+#     <save folder>\Virtual Families 1 Patcher\Save <N>\Data\Number Names\
+#         Virtual Families 1 Number Names - Save <N>.dat
+# UTF-8: SETTING_HEADER, then "auto<TAB>on" or "auto<TAB>off" (no file, or no such line, is on), then
+# "used<TAB><name without its number><TAB><n>" for every number ever used for the name.
+SETTING_HEADER = "VF1 NUMBER NAMES v1"
+AUTO_ON, AUTO_OFF = "on", "off"
+
+
+def setting_path(folder: Path, slot: int) -> Path:
+    return (Path(folder) / gen.PATCHER_FOLDER / f"Save {slot}" / "Data" / "Number Names"
+            / f"Virtual Families 1 Number Names - Save {slot}.dat")
+
+
+def _lines(folder: Path, slot: int) -> list[str] | None:
+    try:
+        text = setting_path(folder, slot).read_bytes().decode("utf-8-sig")
+    except (OSError, UnicodeError):
+        return None
+    lines = text.splitlines()
+    return lines if lines and lines[0] == SETTING_HEADER else None
+
+
+def read_auto(folder: Path, slot: int) -> bool:
+    """The save's setting: True (on) unless its file says "auto<TAB>off"."""
+    for line in (_lines(folder, slot) or [])[1:]:
+        parts = line.split("\t")
+        if parts[0] == "auto" and len(parts) == 2 and parts[1] in (AUTO_ON, AUTO_OFF):
+            return parts[1] == AUTO_ON
+    return True
+
+
+def read_used(folder: Path, slot: int) -> dict[str, set[int]]:
+    """Every number the save's file keeps, by the name it numbers (without its number)."""
+    out: dict[str, set[int]] = {}
+    for line in (_lines(folder, slot) or [])[1:]:
+        parts = line.split("\t")
+        if parts[0] == "used" and len(parts) == 3 and parts[1] and parts[2].isdigit() and 0 < int(parts[2]) < 4000:
+            out.setdefault(parts[1], set()).add(int(parts[2]))
+    return out
+
+
+def taken_names(used: dict[str, set[int]]) -> set[str]:
+    """The numbered names the file's numbers stand for ("Soda II"): never given again."""
+    return {f"{base} {gen.roman(n)}" for base, numbers in used.items() for n in numbers}
+
+
+def used_after(used: dict[str, set[int]], names) -> dict[str, set[int]]:
+    """The file's numbers and every number ``names`` carry."""
+    out = {base: set(numbers) for base, numbers in used.items()}
+    for name in names:
+        base, value = gen.unnumbered(name), gen.roman_value(name.rsplit(" ", 1)[-1])
+        if base != name and value:
+            out.setdefault(base, set()).add(value)
+    return out
+
+
+def render(on: bool, used: dict[str, set[int]]) -> bytes:
+    """The file's bytes: the header, the setting and every number, sorted."""
+    lines = [SETTING_HEADER, f"auto\t{AUTO_ON if on else AUTO_OFF}"]
+    lines += [f"used\t{base}\t{n}" for base in sorted(used) for n in sorted(used[base])]
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def file_after(folder: Path, slot: int, wanted: Numbering) -> tuple[Path, bytes | None, bytes | None]:
+    """The file once a numbering is made: (its path, its bytes now (None: none), its bytes after (None: unchanged)).
+    A file that is not this patcher's is never replaced."""
+    path = setting_path(folder, slot)
+    try:
+        before = path.read_bytes()
+    except OSError:
+        before = None
+    if before is not None and _lines(folder, slot) is None:
+        return path, before, None
+    after = render(read_auto(folder, slot), wanted.used)
+    return path, before, (None if after == before else after)

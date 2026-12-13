@@ -1,0 +1,67 @@
+# Number Duplicate Names Automatically (`NumberNamesAutomatically`, vf1numbers.dll)
+
+A port of the Virtual Villagers Fun Patcher's "Number villagers who share a name automatically" (VV main 81623812 and
+later: `src/vv_number_names.py`, `native/vvfp_number_names/vvfp_number_names.c`,
+`tests/test_auto_number_names.py`). The owner, 2026-10-20, for the Virtual Villagers patcher: numbering villagers who
+share a full name ("Chip Kenobi I", "Chip Kenobi II", ...) "must be ON BY DEFAULT", done automatically "so names are
+numbered in the game and in every log", and "a new namesake gets the next free number after the highest ever used
+for that name (including dead/gone holders in the logs)".
+
+## What it does
+
+| Rule | Where |
+|---|---|
+| A baby named like a living family member (their name without its numeral: "Chip Kenobi II" is a Chip Kenobi) takes the next number after the highest such a family member holds, an unnumbered one counting as I | `native/vf1numbers/number_names.h` NnNext |
+| A number the save's Number Names file keeps for the name (a dead or gone namesake's) counts like a living one's, even with no living namesake | NnRecorded |
+| Each number given is added to the file at once; Repair Saves & Logs' Number duplicate names adds every number the family tree shows once it has numbered | NnGiven; `patcher/vf1_number_names.py` used_after, file_after; `vf1_log_tools._kind_number_names` |
+| Repair Saves & Logs never gives a number the file keeps | `vf1_number_names.pending` (taken_names) |
+| The number is given right after the baby's last name, before the Family Tree, the Family History log or Skin Tones sees the name | `native/vf1last/vf1last.cpp` GiveBorn -> NumberBorn |
+| Everyone else at home and living counts (present, not left home, health above 0) | NumberBorn |
+| The family member who already had the name keeps it until Repair Saves & Logs makes them "I" (in the save and every log, backed up first) | the Repair row |
+| A name already ending in a numeral is left as it is; so is a numbered name that does not fit (18 bytes, or 1,200 with Render Unicode with In-Game Fonts or Use Unicode Font, the save then keeping the short form) | NnNext; NumberBorn |
+| The save's own setting: "auto<TAB>off" in its file keeps every baby's name (no file, or no such line: on) | NnAutoOn; `vf1_number_names.read_auto` |
+
+## The file
+
+`<save folder>\Virtual Families 1 Patcher\Save <N>\Data\Number Names\Virtual Families 1 Number Names - Save <N>.dat`,
+UTF-8: `VF1 NUMBER NAMES v1`, then `auto<TAB>on` or `auto<TAB>off`, then `used<TAB><name without its number><TAB><n>`
+lines. It lives in the save's own folder, so Copy, Move and Delete Player Slot and Back Up Saves carry it with the
+slot's other files (Copy renames its "- Save <N>"). A file whose first line is not the header is never replaced. A new
+family in the slot moves the earlier family's file aside as `<name>.earlier-<k>.dat`, as vf1last.dll does with the
+Last Names file.
+
+## The DLLs
+
+`vf1numbers.dll` holds no game address and installs no hook, as the Virtual Villagers patcher's "VVFP Number
+Names.dll": the DLL that names a baby, `vf1last.dll`, loads it from its own folder while settings.ini says `[Patches]
+NumberNamesAutomatically=1` (the manifest installs it only then) and calls `VF1Numbers_Next(file, name, living,
+count)`, `VF1Numbers_Numeral(number, out, cap)` and `VF1Numbers_Given(file, name, number)`, with names in UTF-8.
+`number_names.h` is word for word the Virtual Families 2 patcher's (`runtime/native/b200numbers`), but for its header.
+
+## Differences from the Virtual Villagers patcher, and why
+
+* **A patch setting of its own**, needing Family Members Have Last Names. The Virtual Villagers patcher ships its DLL
+  with the Births log feature (the companion that writes the Birth record calls it); here the DLL that names a baby is
+  vf1last.dll, so it asks vf1numbers.dll, and the setting says whether it is installed.
+* **No "Number villagers who share a name automatically" tick in Repair Saves & Logs yet.** The file's `auto` line is
+  read (and kept), but nothing in this patcher writes `auto<TAB>off`; Repair Saves & Logs' Number duplicate names row
+  is ticked whenever it finds duplicates, as the Virtual Villagers row is while its setting is on.
+* **Numbered at the conception**, where Virtual Families 1 names its babies (CVillager::Impregnate), not at the
+  delivery.
+* **A 7th to 28th child (Up to 28 Children) is left for Repair Saves & Logs**: such a child has no Family Tree record,
+  and renaming them goes through CFamilyTree::ChangeName, whose pass over the previous generation matches by name
+  alone -- and a namesake is exactly who it would find.
+* **The save not known yet** (no slot): only the living count and nothing is written; the Virtual Villagers DLL also
+  checks that no save of the game has its setting off.
+* **Repair writes the file only when it numbers someone** (as one of the Repair's own changes, backed up and put back
+  with the rest); the Virtual Villagers patcher also writes it quietly when there is nothing to number.
+* **No number is ever taken out of the file**: the Virtual Villagers patcher takes one out when it takes off a number a
+  looks or title change gave ("it was never given", vv_number_names.py take_numbers_off), which is not ported.
+
+## Tests
+
+* `tests/test_number_names_dll.py`: the manifest row, no game address in the new DLL, vf1last.dll's call order; the
+  native harness (`native/vf1numbers/numbers_harness.cpp`, built by `native\build_numbers.bat harness`); and the REAL
+  vf1last.dll on the REAL vanilla executable in Unicorn with vf1numbers.dll stood in for
+  (`tests/last_names_scenarios.py` NumbersStandIn).
+* `tests/test_number_and_cut_names.py`: the file, the numbers never given twice, and the Repair row writing it.

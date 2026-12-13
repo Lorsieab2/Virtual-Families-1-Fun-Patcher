@@ -298,6 +298,52 @@ def test_repair_numbers_them_in_the_save_the_logs_and_every_file(twins):
     assert not [f for f in again.repairs if f.id in (nn.KIND_ID, "logged_renames")], "nothing offered again"
 
 
+# ---------------------------------------------------------------- the save's Number Names file (vf1numbers.dll's)
+def test_the_file_reads_as_the_dll_writes_it(tmp_path):
+    path = nn.setting_path(tmp_path, 1)
+    assert path == tmp_path / "Virtual Families 1 Patcher" / "Save 1" / "Data" / "Number Names" / \
+        "Virtual Families 1 Number Names - Save 1.dat"
+    assert nn.read_auto(tmp_path, 1) is True and nn.read_used(tmp_path, 1) == {}, "no file: on, nothing used"
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"VF1 NUMBER NAMES v1\nauto\ton\nused\tCid\t2\nused\tZo\xc3\xab\t3\nused\tCid\tx\n")
+    assert nn.read_auto(tmp_path, 1) is True and nn.read_used(tmp_path, 1) == {"Cid": {2}, "Zo\u00eb": {3}}
+    path.write_bytes(b"\xef\xbb\xbfVF1 NUMBER NAMES v1\r\nauto\toff\r\n")
+    assert nn.read_auto(tmp_path, 1) is False, "a BOM and CRLF are read, as the DLL reads them"
+    path.write_bytes(b"VF2 NUMBER NAMES v1\nauto\toff\nused\tCid\t2\n")
+    assert nn.read_auto(tmp_path, 1) is True and nn.read_used(tmp_path, 1) == {}, "not this patcher's file"
+    assert nn.render(False, {"Cid": {3, 2}}) == b"VF1 NUMBER NAMES v1\nauto\toff\nused\tCid\t2\nused\tCid\t3\n"
+
+
+def test_a_number_the_file_keeps_is_never_given_again(twins):
+    path = nn.setting_path(twins, 1)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"VF1 NUMBER NAMES v1\nauto\ton\nused\tCid\t2\n")    # a Cid II who died, given at a birth
+    wanted = nn.pending(twins, 1)
+    assert sorted(wanted.renamed.values()) == ["Cid I", "Cid III"]
+    assert wanted.used == {"Cid": {1, 2, 3}}
+
+
+def test_the_repair_keeps_every_number_in_the_file(twins):
+    path = nn.setting_path(twins, 1)
+    assert not path.exists()
+    lt.repair(twins, 1, {nn.KIND_ID}, processes=Processes(), now=NOW)
+    assert path.read_bytes() == b"VF1 NUMBER NAMES v1\nauto\ton\nused\tCid\t1\nused\tCid\t2\n"
+    path.write_bytes(b"VF1 NUMBER NAMES v1\nauto\toff\nused\tSoda\t4\n")
+    assert nn.read_used(twins, 1) == {"Soda": {4}}
+    assert nn.file_after(twins, 1, nn.pending(twins, 1))[2] == \
+        b"VF1 NUMBER NAMES v1\nauto\toff\nused\tCid\t1\nused\tCid\t2\nused\tSoda\t4\n", "the setting kept"
+
+
+def test_a_file_that_is_not_ours_is_never_replaced(twins):
+    path = nn.setting_path(twins, 1)
+    path.parent.mkdir(parents=True)
+    path.write_bytes(b"something else\n")
+    fix = next(f for f in lt.check(twins, 1).repairs if f.id == nn.KIND_ID)
+    assert path not in [c.path for c in fix.changes]
+    lt.repair(twins, 1, {nn.KIND_ID}, processes=Processes(), now=NOW)
+    assert path.read_bytes() == b"something else\n"
+
+
 def test_the_order_is_the_one_asked_for(twins):
     wanted = nn.pending(twins, 1, "youngest")
     assert {k[3]: v for k, v in wanted.renamed.items()} == {1: "Cid I", 0: "Cid II"}

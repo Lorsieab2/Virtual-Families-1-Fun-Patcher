@@ -1,0 +1,198 @@
+"""Number Duplicate Names Automatically (the NumberNamesAutomatically setting; docs/NUMBER_NAMES.md): vf1numbers.dll
+numbers a baby named like a living family member at the conception ("Cid Hunter" is born "Cid Hunter II"), a port of
+the Virtual Villagers Fun Patcher's "VVFP Number Names.dll" (native/vvfp_number_names; its
+tests/test_auto_number_names.py).
+
+* The DLL's numbering and its file (native/vf1numbers/number_names.h), built and run natively through
+  native/vf1numbers/numbers_harness.cpp, which includes the shipped source.
+* vf1last.dll's side, the REAL vf1last.dll on the REAL vanilla executable in Unicorn (tests/last_names_scenarios.py):
+  it loads vf1numbers.dll only while the setting is on, asks it right after a baby's last name with the baby's whole
+  name and everyone living at home, writes the number into the baby's name and its Family Tree record, and tells the
+  DLL the number it gave. vf1numbers.dll's three functions are stood in for there (NumbersStandIn).
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from conftest import ROOT  # noqa: E402
+
+VCVARS = Path(r"C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat")
+SRC = ROOT / "native" / "vf1numbers"
+HARNESS_CHECKS = 41
+NUMBERS_FILE = ("Virtual Families 1 Patcher\\Save 1\\Data\\Number Names\\"
+                "Virtual Families 1 Number Names - Save 1.dat")
+
+
+# ===================================================================== always
+def test_manifest_row():
+    m = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
+    row = next(s for s in m["settings"] if s["id"] == "NumberNamesAutomatically")
+    assert row["label"] == "Number Duplicate Names Automatically" and row["category"] == "main"
+    assert row["default"] is True and row["requires"] == ["LastNames"]
+    assert row["files"] == [{"source": "vf1numbers.dll", "target": "Virtual Families 1 Patcher Files/vf1numbers.dll"}]
+    assert "Virtual Families 1 Patcher\\Save N\\Data\\Number Names" in row["description"]
+    ids = [s["id"] for s in m["settings"]]
+    assert ids.index("NumberNamesAutomatically") == ids.index("LastNames") + 1
+
+
+def test_the_new_dll_holds_no_game_address():
+    for name in ("vf1numbers.cpp", "number_names.h"):
+        text = (SRC / name).read_text(encoding="utf-8")
+        assert not re.search(r"0x4[0-9A-Fa-f]{5}\b|0x5[0-9A-Fa-f]{5}\b", text), name
+
+
+def test_vf1last_asks_it_only_while_the_setting_is_on_and_right_after_the_last_name():
+    cpp = (ROOT / "native" / "vf1last" / "vf1last.cpp").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert 'GetPrivateProfileIntW(L"Patches", L"NumberNamesAutomatically", 0, path) != 1) return;' in cpp
+    assert 'L"vf1numbers.dll"' in cpp
+    for export in ("VF1Numbers_Next", "VF1Numbers_Numeral", "VF1Numbers_Given"):
+        assert f'GetProcAddress(numbers, "{export}")' in cpp
+    born = cpp[cpp.index("static bool GiveBorn("):]
+    born = born[:born.index("\n}\n")]
+    assert born.index("GiveBornLast(") < born.index("NumberBorn(child, inTree);")
+    number = cpp[cpp.index("static void NumberBorn("):cpp.index("static bool GiveBorn(")]
+    assert "if (inTree && !CurrentPeep(child)) return;" in number, "a child 7..28 is left for Repair"
+    assert number.index("PutName(child, stored, inTree);") < number.index("NumbersGiven(")
+
+
+def test_the_file_is_the_patchers():
+    import vf1_number_names as nn
+    source = (SRC / "vf1numbers.cpp").read_text(encoding="utf-8")
+    assert f'#define NN_HEADER "{nn.SETTING_HEADER}"' in source
+    last = (ROOT / "native" / "vf1last" / "vf1last.cpp").read_text(encoding="utf-8")
+    assert '"\\\\Data\\\\Number Names\\\\Virtual Families 1 Number Names - Save "' in last
+    assert nn.setting_path(Path("F"), 1) == Path("F") / NUMBERS_FILE.replace("\\", os.sep)
+
+
+def test_the_header_is_the_vf2_patchers_word_for_word_but_its_name():
+    text = (SRC / "number_names.h").read_text(encoding="utf-8")
+    assert "runtime/native/b200numbers/b200numbers.cpp" in text and "#error" in text
+
+
+# ===================================================================== native harness
+@pytest.fixture(scope="module")
+def harness(tmp_path_factory):
+    if os.name != "nt" or not VCVARS.is_file():
+        pytest.skip("needs the MSVC toolchain (vcvars32.bat) on Windows")
+    out = tmp_path_factory.mktemp("vf1numbers-build")
+    r = subprocess.run(["cmd.exe", "/c", str(ROOT / "native" / "build_numbers.bat"), "harness"],
+                       capture_output=True, text=True, env=dict(os.environ, VF1_BUILD_DIR=str(out)))
+    assert r.returncode == 0, r.stdout + r.stderr          # /W4 /WX
+    return {"dll": out / "vf1numbers.dll", "exe": out / "numbers_harness.exe"}
+
+
+def test_the_shipped_dll_exports_its_entry_points(harness):
+    data = harness["dll"].read_bytes()
+    for name in (b"VF1Numbers_Next", b"VF1Numbers_Numeral", b"VF1Numbers_Given", b"VF1Numbers_Status"):
+        assert name in data
+
+
+def test_every_harness_check_passes(harness, tmp_path):
+    r = subprocess.run([str(harness["exe"]), str(tmp_path)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert r.stdout.count("  ok   ") == HARNESS_CHECKS and "FAIL" not in r.stdout, r.stdout
+    assert r.stdout.strip().endswith(f"{HARNESS_CHECKS} checks, 0 failed")
+
+
+# ===================================================================== vf1last.dll in Unicorn
+@pytest.fixture(scope="module")
+def built(tmp_path_factory):
+    pytest.importorskip("pefile")
+    pytest.importorskip("unicorn")
+    from test_family_history import _env, need_toolchain, vanilla_exe
+    exe = vanilla_exe()
+    need_toolchain()
+    out = tmp_path_factory.mktemp("last_numbers_build")
+    r = subprocess.run(["cmd.exe", "/c", str(ROOT / "native" / "build_last.bat")], capture_output=True, text=True,
+                       env=dict(_env(), VF1_BUILD_DIR=str(out)))
+    assert r.returncode == 0, r.stdout + r.stderr
+    return {"exe": exe, "dll": out / "vf1last.dll"}
+
+
+def family(built, numbers, mother="Ann Hopkins", father="Bob Hunter", **kw):
+    from last_names_scenarios import LastNamesWorld
+    w = LastNamesWorld(built["exe"], built["dll"], numbers=numbers, **kw)
+    w.start_family(0, mother, 1, 26)
+    w.set_villager(1, father, 0, years=27, head=7, body=8)
+    assert w.marry(0, 1) == 1
+    return w
+
+
+def stand_in(**kw):
+    from last_names_scenarios import NumbersStandIn
+    return NumbersStandIn(**kw)
+
+
+def born(w, names=("Cid",), rolls=(99, 99)):
+    w.conceive(rolls=list(rolls), names=list(names))
+    return [w.name(s) for s in w.spawned]
+
+
+def test_off_loads_nothing_and_numbers_nothing(built):
+    w = family(built, None)
+    w.add_child(2, "Cid Hunter", 0)
+    assert born(w) == ["Cid Hunter"]
+    assert w.loaded == [] and w.status()["numbered"] == 0
+
+
+def test_a_baby_named_like_a_living_family_member_takes_the_next_number(built):
+    numbers = stand_in()
+    w = family(built, numbers)
+    assert [p for p in w.loaded if p.lower().endswith("\\vf1numbers.dll")], w.loaded
+    w.add_child(2, "Cid Hunter", 0)
+    assert born(w) == ["Cid Hunter II"]
+    assert "Cid Hunter II" in w.tree_names() and "Cid Hunter" in w.tree_names(), "the older Cid keeps the name"
+    asked = [c for c in numbers.calls if c[0] == "next"][-1]
+    assert asked[1].endswith("\\" + NUMBERS_FILE) and asked[2] == "Cid Hunter", "after the last name"
+    assert sorted(asked[3]) == ["Ann Hopkins", "Bob Hunter", "Cid Hunter"], "everyone living at home but the baby"
+    assert numbers.calls[-1] == ("given", asked[1], "Cid Hunter", 2)
+    assert w.status()["numbered"] == 1
+
+
+def test_a_name_no_one_else_has_is_kept(built):
+    numbers = stand_in()
+    w = family(built, numbers)
+    w.add_child(2, "Dee Hunter", 1)
+    assert born(w) == ["Cid Hunter"]
+    assert not [c for c in numbers.calls if c[0] == "given"]
+
+
+def test_a_number_the_file_keeps_is_never_given_again(built):
+    numbers = stand_in(used={"Cid Hunter": {1, 2}})
+    w = family(built, numbers)
+    assert born(w) == ["Cid Hunter III"], "a dead Cid Hunter II's number"
+
+
+def test_twins_are_each_asked(built):
+    numbers = stand_in()
+    w = family(built, numbers)
+    w.add_child(2, "Cid Hunter", 0)
+    assert born(w, names=("Cid", "Dee"), rolls=(0, 99)) == ["Cid Hunter II", "Dee Hunter"]
+
+
+def test_a_numbered_name_with_no_room_is_kept(built):
+    numbers = stand_in()
+    w = family(built, numbers, father="Bob Huntington")
+    w.add_child(2, "Cidalia Huntington", 1)
+    assert born(w, names=("Cidalia",)) == ["Cidalia Huntington"], "21 bytes: past the game's 18"
+    assert not [c for c in numbers.calls if c[0] == "given"]
+
+
+def test_with_long_names_the_numbered_name_is_kept_whole(built):
+    numbers = stand_in()
+    w = family(built, numbers, father="Bob Huntington", long_names=True)
+    w.add_child(2, "Cidalia Huntington", 1)
+    assert born(w, names=("Cidalia",)) == ["Cidalia Huntington II"]
+    assert len(w.stored_name(w.spawned[0])) <= 18, "the save keeps the short form"
+
+
+def test_without_the_dll_nothing_is_numbered(built):
+    w = family(built, stand_in(loads=False))
+    w.add_child(2, "Cid Hunter", 0)
+    assert born(w) == ["Cid Hunter"]

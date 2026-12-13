@@ -401,6 +401,17 @@ Six settings change the base game on their own (plus the optional ones below):
   window, which also gives living family members a last name in the save and every log (with a backup). Its own
   DLL, `vf1last.dll`, never uses the game's random numbers. **Not live tested yet** -- see `docs/LAST_NAMES.md`.
 
+- **Number Duplicate Names Automatically** (a Main Patch, on by default; needs Family Members Have Last Names), the
+  Virtual Villagers Fun Patcher's "Number villagers who share a name automatically": a baby named like a living
+  family member takes the next number as it is named ("Chip Kenobi" is born "Chip Kenobi II"; with a Chip Kenobi I
+  and III at home, IV), right after its last name, so the Family Tree, the Family History log and Skin Tones see the
+  numbered name. A number is never given twice: every number given, and every number Repair Saves & Logs' Number
+  duplicate names gives, is kept in `Virtual Families 1 Patcher\Save <N>\Data\Number Names\Virtual Families 1
+  Number Names - Save <N>.dat`. The namesake who already had the name becomes "I" at the next Repair Saves & Logs;
+  a name too long for the game, one already numbered, and a 7th to 28th child are left for Repair Saves & Logs. Its
+  own DLL, `vf1numbers.dll`, holds no game address: `vf1last.dll` loads it and asks it for each baby's number.
+  **Not live tested yet** -- see `docs/NUMBER_NAMES.md`.
+
 - **Skin Tones** (a Main Patch, off by default and in Select All Patches; Owner's Defaults ticks it): every family member
   drawn in one of eleven skin tones, Default/Base Game (the game's own skin) then S1 Porcelain to S10 Ebony, looking
   exactly like the Virtual Villagers Fun Patcher's tones (its recolour, number for number: `patcher/vf1_skin_art.py`).
@@ -1046,6 +1057,7 @@ copies as arguments.
   `native\build_logs.bat` builds `build\vf1logs.dll` (the Family History Log) and
   `native\build_revive.bat` builds `build\vf1revive.dll` (Revive a Family Member) and
   `native\build_last.bat` builds `build\vf1last.dll` (Family Members Have Last Names) and
+  `native\build_numbers.bat` builds `build\vf1numbers.dll` (Number Duplicate Names Automatically) and
   `native\build_gender.bat` builds `build\vf1gender.dll` (Change Sex and Gender Presentation) and
   `native\build_origlook.bat` builds `build\vf1origlook.dll` (Original Looks) and
   `native\build_headlook.bat` builds `build\vf1headlook.dll` (Upgrades Button on the Details Screen's head look) and

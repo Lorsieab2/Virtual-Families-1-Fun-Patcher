@@ -327,6 +327,16 @@
       ]
     },
     {
+      "ids": ["NumberNamesAutomatically"],
+      "guide": [
+        "A baby named like someone at home gets the next number: \"Chip Kenobi\" is born \"Chip Kenobi II\", as in the Virtual Villagers patcher.",
+        "A number is never given twice, even when the namesake has died or left: every number is kept in Virtual Families 1 Patcher\\Save N\\Data\\Number Names.",
+        "The one who had the name first becomes \"I\" when you run Repair Saves & Logs' Number duplicate names.",
+        "A name too long for the game, or one that already ends in a number, is left as it is.",
+        "Needs Family Members Have Last Names. On by default. Not yet tested in a running game."
+      ]
+    },
+    {
       "ids": ["SkinTones"],
       "guide": [
         "Gives everyone one of eleven skin tones in the game: Default/Base Game (the game's own skin), then S1 Porcelain to S10 Ebony, as in the Virtual Villagers patcher.",

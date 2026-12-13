@@ -58,6 +58,15 @@
 // vf1fun.dll loads this DLL (while the LastNames setting is on) after vf1kids.dll and BEFORE vf1logs.dll, vf1revive.dll
 // and vf1skin.dll, which chain the same calls around it.
 //
+// NUMBER DUPLICATE NAMES AUTOMATICALLY (the NumberNamesAutomatically setting; docs/NUMBER_NAMES.md): while it is on,
+// this DLL loads vf1numbers.dll from its own folder and, right after a baby's last name (the conception, and Spawn
+// Child through VF1Last_Give), asks it for the baby's number: a baby named like a living family member takes the next
+// number ("Chip Kenobi" is born "Chip Kenobi II"), written into the baby's name and its current Family Tree record
+// as a last name is (PutName), before the Family History log, Skin Tones or anything else sees the name. The Virtual
+// Villagers patcher's companion that names a baby calls its "VVFP Number Names.dll" at the same point, right after
+// the last-name rule. A child 7 to 28 of Up to 28 Children (no record of their own) is left for Repair Saves & Logs:
+// ChangeName's pass over the previous generation matches by name alone, and a namesake is exactly who it would find.
+//
 // A person already in the Family Tree's current record (the babies of a conception) has their record's name changed
 // with their own (the record's name field, 0x19 bytes, as CFamilyTree::ChangeName 0x481C20 writes it, without its
 // pass over the previous generation, which matches by name alone); a child 7 to 28 of Up to 28 Children (no record)
@@ -80,8 +89,9 @@ struct LastStatus {
     unsigned kept;        // namings that kept their name (more than one word, or no room)
     unsigned lastHow;     // the last naming's kind (HOW_*)
     unsigned writes;      // "used" lines written
+    unsigned numbered;    // babies numbered (Number Duplicate Names Automatically, vf1numbers.dll)
 };
-extern "C" __declspec(dllexport) volatile LastStatus VF1Last_Status = { 0x4C4E3146u, 1u, 0, 0, 0, 0, 0, 0 };
+extern "C" __declspec(dllexport) volatile LastStatus VF1Last_Status = { 0x4C4E3146u, 1u, 0, 0, 0, 0, 0, 0, 0 };
 
 enum { HOW_BORN = 1, HOW_SPOUSE = 2, HOW_ADOPTED = 3, HOW_FOUNDER = 4 };
 
@@ -796,13 +806,104 @@ static const char *BornLast(const char *whole, int childSlot, const char *father
 }
 
 // A baby (or Spawn Child's child) of `mother` and `father` (either may be 0: not known).
-static bool GiveBorn(unsigned char *child, const char *fatherWhole, int fh, int fb, const char *motherWhole, int mh,
-                     int mb, bool inTree, int fs = 0, int ms = 1) {
+static bool GiveBornLast(unsigned char *child, const char *fatherWhole, int fh, int fb, const char *motherWhole, int mh,
+                         int mb, bool inTree, int fs, int ms) {
     if (!child) return false;
     Whole((const char *)(child + VName), NameField, WholeBuf[0]);
     if (!WholeBuf[0][0] || HasLastName(WholeBuf[0])) { ++VF1Last_Status.kept; VF1Last_Status.lastHow = HOW_BORN; return false; }
     const char *last = BornLast(WholeBuf[0], SlotOf(child), fatherWhole, fh, fb, fs, motherWhole, mh, mb, ms);
     return Give(child, WholeBuf[0], last, inTree, HOW_BORN);
+}
+
+// ---------------------------------------------------------------- Number Duplicate Names Automatically
+// vf1numbers.dll (loaded by VF1Last_Startup while settings.ini says [Patches] NumberNamesAutomatically=1). Names cross
+// in UTF-8; the save's file is
+//   <save folder>\Virtual Families 1 Patcher\Save <N>\Data\Number Names\Virtual Families 1 Number Names - Save <N>.dat
+typedef int (__cdecl *NumbersNextFn)(const char *file, const char *name, const char *const *living, int count);
+typedef int (__cdecl *NumbersNumeralFn)(int number, char *out, int cap);
+typedef int (__cdecl *NumbersGivenFn)(const char *file, const char *name, int number);
+static NumbersNextFn NumbersNext;
+static NumbersNumeralFn NumbersNumeral;
+static NumbersGivenFn NumbersGiven;
+
+static bool NumbersPath(int slot, char *out, unsigned cap) {
+    unsigned char *gs = GameState();
+    if (!gs || slot < 1 || slot > 5) return false;
+    void **vtable = *(void ***)gs;
+    const char *save = ((MakePathFn)vtable[MakePathVSlot / 4])(gs, slot);
+    if (!save) return false;
+    unsigned n = Len(save), cut = n;
+    while (cut > 0 && save[cut - 1] != '\\' && save[cut - 1] != '/') --cut;
+    if (cut == 0 || cut == n) return false;
+    static const char a[] = "Virtual Families 1 Patcher\\Save ", b[] = "\\Data\\Number Names\\Virtual Families 1 Number Names - Save ";
+    unsigned al = sizeof a - 1, bl = sizeof b - 1;
+    if (cut + al + 1 + bl + 1 + 5 >= cap) return false;
+    unsigned m = 0;
+    Copy(out, save, cut); m = cut;
+    Copy(out + m, a, al); m += al;
+    out[m++] = (char)('0' + slot);
+    Copy(out + m, b, bl); m += bl;
+    out[m++] = (char)('0' + slot);
+    Copy(out + m, ".dat", 5);
+    return true;
+}
+
+// A UTF-8 whole name without its trailing spaces (a stored name can end in one: TrimmedLen).
+static bool NumbersUtf8(const char *whole, char *out, unsigned cap) {
+    if (StoredToUtf8(whole, out, cap) < 0) return false;
+    unsigned n = Len(out);
+    while (n && out[n - 1] == ' ') out[--n] = 0;
+    return n != 0;
+}
+
+// The baby in `child` numbered when someone living at home has their full name (vf1numbers.dll decides; nothing
+// happens without it). Right after the baby's last name, so the name numbered is the name the baby keeps.
+static char NumbersLiving[Households][4 * WholeCap];
+static void NumberBorn(unsigned char *child, bool inTree) {
+    if (!NumbersNext || !NumbersNumeral || !NumbersGiven || !child) return;
+    if (inTree && !CurrentPeep(child)) return;          // a child 7..28: left for Repair Saves & Logs (above)
+    static char whole[WholeCap], u[4 * WholeCap], file[MAX_PATH + 128], numeral[24];
+    Whole((const char *)(child + VName), NameField, whole);
+    if (!whole[0] || !NumbersUtf8(whole, u, sizeof u)) return;
+    const char *living[Households];
+    int count = 0;
+    for (int s = 0; s < (int)Households; ++s) {
+        unsigned char *v = Villager(s);
+        if (v == child || !v[VPresent] || v[VLeftHome] || I32(v, VHealth) <= 0) continue;
+        static char other[WholeCap];
+        Whole((const char *)(v + VName), NameField, other);
+        if (other[0] && NumbersUtf8(other, NumbersLiving[count], sizeof NumbersLiving[count]))
+            living[count] = NumbersLiving[count], ++count;
+    }
+    int slot = CurrentSlot();
+    bool known = slot && NumbersPath(slot, file, sizeof file);
+    int number = NumbersNext(known ? file : 0, u, living, count);
+    if (number < 2 || NumbersNumeral(number, numeral, sizeof numeral) <= 0) return;
+    static char named[VF1_NAME_BOX_BYTES + 32];
+    unsigned wn = TrimmedLen(whole), nl = Len(numeral);
+    if (wn + 1 + nl > (LongNames() ? (unsigned)VF1_NAME_BOX_BYTES : FieldRoom)) { ++VF1Last_Status.kept; return; }
+    Copy(named, whole, wn);
+    named[wn] = ' ';
+    Copy(named + wn + 1, numeral, nl + 1);
+    char stored[FieldRoom + 8];
+    if (wn + 1 + nl <= FieldRoom) {
+        Copy(stored, named, wn + 1 + nl + 1);
+    } else {
+        StoreNameFn store = (StoreNameFn)TextFunction("VF1Text_StoreName");
+        Zero(stored, sizeof stored);
+        if (!store || store(named, (int)FieldRoom, stored) <= 0) { ++VF1Last_Status.kept; return; }
+    }
+    PutName(child, stored, inTree);
+    ++VF1Last_Status.numbered;
+    NumbersGiven(known ? file : 0, u, number);
+}
+
+// A baby: their last name (GiveBornLast), then their number (NumberBorn). True when a last name was given.
+static bool GiveBorn(unsigned char *child, const char *fatherWhole, int fh, int fb, const char *motherWhole, int mh,
+                     int mb, bool inTree, int fs = 0, int ms = 1) {
+    bool given = GiveBornLast(child, fatherWhole, fh, fb, motherWhole, mh, mb, inTree, fs, ms);
+    NumberBorn(child, inTree);
+    return given;
 }
 
 // An adopted child (The Little Visitor, Adopt Outside Child; the owner, 2026-12-03): the family's last name, the one
@@ -907,11 +1008,10 @@ static int __fastcall AdoptCandidateHook(void *manager, void *, int voice, int g
 }
 
 // A new family (the Family Tree is empty: a new game, Start Over, after Evict Family; Adopt New Person keeps the tree)
-// starts with no Last Names file: the earlier family's is moved aside to "<file>.earlier-<k>.dat", never deleted.
-static void NewFamily() {
-    int slot = CurrentSlot();
-    char data[MAX_PATH + 64], folder[MAX_PATH + 64], path[MAX_PATH + 64], aside[MAX_PATH + 96];
-    if (!slot || !LastNamesPath(slot, path, sizeof path, data, folder)) return;
+// starts with no Last Names file and no Number Names file: the earlier family's are moved aside to
+// "<file>.earlier-<k>.dat", never deleted.
+static void MoveAside(const char *path) {
+    char aside[MAX_PATH + 160];
     if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES) return;
     unsigned n = Len(path);
     if (n < 4) return;
@@ -930,6 +1030,14 @@ static void NewFamily() {
         MoveFileExA(path, aside, 0);
         return;
     }
+}
+
+static void NewFamily() {
+    int slot = CurrentSlot();
+    char data[MAX_PATH + 64], folder[MAX_PATH + 64], path[MAX_PATH + 128];
+    if (!slot) return;
+    if (LastNamesPath(slot, path, sizeof path, data, folder)) MoveAside(path);
+    if (NumbersNext && NumbersPath(slot, path, sizeof path)) MoveAside(path);
 }
 
 static bool __fastcall FounderHook(void *tree, void *, void *villager) {
@@ -1105,6 +1213,26 @@ static bool SettingOn() {
     return GetPrivateProfileIntW(L"Patches", L"LastNames", 0, path) == 1;
 }
 
+// Number Duplicate Names Automatically: vf1numbers.dll beside this one, while [Patches] NumberNamesAutomatically=1.
+// Without it (the setting off, the file missing or not that DLL) no baby is numbered.
+static void LoadNumbers() {
+    wchar_t path[MAX_PATH];
+    unsigned n = 0;
+    while (Folder[n] && n + 20 < MAX_PATH) { path[n] = Folder[n]; ++n; }
+    const wchar_t *ini = L"settings.ini";
+    for (unsigned i = 0; ini[i]; ++i) path[n + i] = ini[i];
+    path[n + 12] = 0;
+    if (GetPrivateProfileIntW(L"Patches", L"NumberNamesAutomatically", 0, path) != 1) return;
+    const wchar_t *dll = L"vf1numbers.dll";
+    for (unsigned i = 0; i <= 14; ++i) path[n + i] = dll[i];
+    HMODULE numbers = LoadLibraryW(path);
+    if (!numbers) return;
+    NumbersNext = (NumbersNextFn)GetProcAddress(numbers, "VF1Numbers_Next");
+    NumbersNumeral = (NumbersNumeralFn)GetProcAddress(numbers, "VF1Numbers_Numeral");
+    NumbersGiven = (NumbersGivenFn)GetProcAddress(numbers, "VF1Numbers_Given");
+    if (!NumbersNext || !NumbersNumeral || !NumbersGiven) NumbersNext = 0;
+}
+
 extern "C" __declspec(dllexport) int __cdecl VF1Last_Startup() {
     static bool started = false;
     if (started) return (int)VF1Last_Status.installed;
@@ -1119,6 +1247,7 @@ extern "C" __declspec(dllexport) int __cdecl VF1Last_Startup() {
     VF1Last_Status.requested = on ? 1u : 0u;
     if (!on || !PinsMatch() || !Install()) return 0;
     VF1Last_Status.installed = 1;
+    LoadNumbers();
     return 1;
 }
 
