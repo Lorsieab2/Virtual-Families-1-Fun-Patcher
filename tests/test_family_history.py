@@ -106,6 +106,23 @@ def test_the_source_has_no_hard_coded_game_address():
     assert not found, found
 
 
+def test_a_mother_who_dies_expecting_gets_the_line_and_a_lost_before_birth_record():
+    """The Virtual Villagers patcher's cod_lost.inc: the pregnancy, the babies and their father are read before the
+    game's own ReportDeath runs; the Death record's Nursing line follows its cause, and a "Lost before birth" record
+    follows the Death record."""
+    dll = (SRC / "vf1logs.cpp").read_text(encoding="utf-8").replace("\r\n", "\n")
+    hook = dll[dll.index("static void ReportDeathHook("):]
+    hook = hook[:hook.index("\n}\n")]
+    before, after = hook.split("    next(tree, villager);\n")
+    assert "const int lost = LostBabies(v);" in before and "Father(p, father)" in before
+    assert after.index('Field(t, "  ", "Cause of death"') < after.index('": yes, "') < after.index('"  Head: "')
+    assert '" (never born: lost with their mother)"' in after
+    death, lost = after.split('    Write(slot, "Death", Body);\n')
+    assert "if (!lost) return;" in lost and 'Write(slot, "Lost before birth", Body);' in lost
+    assert '"the mother died while nursing; never born"' in lost and '"Father", "(unknown)"' in lost
+    assert "I32(v, LOGS_VILLAGER_PREGNANT)" in dll and "I32(v, LOGS_VILLAGER_CARRIED)" in dll
+
+
 def test_the_random_events_are_never_island_events_in_the_log():
     dll = (SRC / "vf1logs.cpp").read_text(encoding="utf-8")
     assert '"Email Event"' in dll and '"Popup Event"' in dll and '"Random Event"' in dll
@@ -491,6 +508,31 @@ def test_deaths_with_the_exes_cause_and_role(built):
     assert "  Name: Cid\n  Age at death: 2\n  Sex: Male\n  Cause of death: Disease\n" in find(w, "Death 1")
     assert "  Family role: Child\n" in find(w, "Death 1")
     assert "  Cause of death: Old age\n" in find(w, "Death 2") and "  Family role: Parent (married in)\n" in find(w, "Death 2")
+
+
+@pytest.mark.parametrize("rolls,names,babies", [([99, 99], ["Cid"], "1 baby"), ([0, 99], ["Cid", "Dee"], "2 babies")])
+def test_a_mother_who_dies_expecting_loses_the_babies(built, rolls, names, babies):
+    """The Virtual Villagers patcher's lost babies (cod_lost.inc lost_line): the REAL death behaviour leaves her
+    pregnancy field set (only the delivery clears it, and the physiology pass runs for the living only), so her Death
+    record says the babies were never born, after its cause of death; the father's death says nothing of them."""
+    w = family(built)
+    w.conceive(rolls=rolls, names=names)
+    w.die(0, cause=2)                                         # Ann, expecting, at the death behaviour's end
+    assert find(w, "Death 1") == body(
+        STAMP + "Death 1", "  Name: Ann", "  Age at death: 26", "  Sex: Female", "  Cause of death: Old age",
+        f"  Nursing: yes, {babies} (never born: lost with their mother)", "  Head: 3", "  Body: 4",
+        "  Family role: Parent", "  Generation: 1", "  Current spouse of Bob: (none)")
+    count = babies.split()[0]
+    assert find(w, "Lost before birth 1") == body(
+        STAMP + "Lost before birth 1", "  Mother: Ann", "    Head: 3", "    Body: 4", "  Father: Bob", "    Head: 7",
+        "    Body: 8", f"  Babies Nursing: {count}", "  What happened: the mother died while nursing; never born",
+        "  Generation: 1")
+    assert w.headings()[-2:] == [h for h in w.headings() if "Death 1" in h or "Lost before birth 1" in h]
+    w.physiology()
+    assert "Birth" not in " ".join(w.headings()), "a dead mother delivers nothing"
+    w.die(1, cause=2)
+    assert "Nursing" not in find(w, "Death 2")
+    assert sum("Lost before birth" in h for h in w.headings()) == 1, "the father's death: no Lost before birth record"
 
 
 def test_the_patchers_children_who_join(built):

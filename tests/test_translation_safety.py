@@ -353,7 +353,7 @@ def test_the_remembered_choice_is_source_and_name(tmp_path):
 def remote(data: bytes, name="fr.tsv") -> gh.Remote:
     language, code, translator = gh.read_remote(name, data, gh.git_blob_sha(data))
     return gh.Remote(name, gh.git_blob_sha(data), len(data), "https://example.invalid/unused", "main",
-                     language, code, translator, data=data)
+                     language, code, translator, data=data, sha256=hashlib.sha256(data).hexdigest())
 
 
 def test_a_download_never_takes_another_translators_file(tmp_path):

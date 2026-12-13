@@ -1,9 +1,11 @@
 """The public translations/ folder's pull request check (.github/workflows/translations-check.yml,
-scripts/translation_pr_check.py) and the rescan on main (.github/workflows/translations-rescan.yml): the workflow
+scripts/translation_pr_check.py) and the rescan on main (.github/workflows/translations-rescan.yml,
+scripts/translation_record.py: the record of the files scanned clean, translations/manifest.json): the workflow
 never checks out or runs the pull request, VirusTotal runs first and fails closed, the base branch's validator then
 checks each file as data, and the result is commented. GitHub and VirusTotal are stand-ins: nothing is sent."""
 from __future__ import annotations
 
+import datetime as dt
 import hashlib
 import json
 import re
@@ -18,6 +20,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import translation_format as tfmt  # noqa: E402
 import translation_pr_check as pc  # noqa: E402
+import translation_record as rec  # noqa: E402
 import virustotal_scan as vt  # noqa: E402
 
 CHECK = ROOT / ".github" / "workflows" / "translations-check.yml"
@@ -89,17 +92,31 @@ def test_the_virustotal_key_is_a_secret_only_in_one_steps_environment_and_never_
         assert "VT_API_KEY" not in (job.get("env") or {})
 
 
-def test_the_rescan_runs_on_push_to_main_under_translations():
+def test_the_rescan_runs_on_push_to_main_under_translations_and_writes_the_record():
+    # The Virtual Villagers Fun Patcher's translation-record.yml: scan, validate, record, commit.
     flow = load(RESCAN)
-    assert on(flow) == {"push": {"branches": ["main"], "paths": ["translations/**"]}}
-    assert flow["permissions"] == {"contents": "read"}
-    step = flow["jobs"]["scan"]["steps"][-1]
-    assert step["run"] == 'python -I scripts/virustotal_scan.py --changed-since "$BEFORE"'
-    assert step["env"]["BEFORE"] == "${{ github.event.before }}"
+    assert on(flow) == {"push": {"branches": ["main"], "paths": ["translations/**", "!translations/manifest.json"]},
+                        "workflow_dispatch": None}
+    assert flow["permissions"] == {"contents": "write"}                  # only contents may write
+    assert flow["concurrency"] == {"group": "translation-record", "cancel-in-progress": False}
+    job = flow["jobs"]["scan"]
+    assert job["if"] == "github.ref == 'refs/heads/main'" and "permissions" not in job
+    steps = job["steps"]
+    record = next(s for s in steps if s.get("id") == "record")
+    assert record["run"] == "python -I scripts/translation_record.py"
+    commit = steps[steps.index(record) + 1]["run"]
+    order = [commit.index(part) for part in ("set -euo pipefail", 'git config user.name "github-actions[bot]"',
+                                             'git config user.email ""', "git add -- translations/manifest.json",
+                                             "git diff --cached --quiet", "git commit", "git push origin HEAD")]
+    assert order == sorted(order)
+    assert "git add -A" not in commit and "git add ." not in commit                # only the record is committed
+    assert steps[-1]["if"] == "steps.record.outputs.left_out != '0'" and "exit 1" in steps[-1]["run"]
+    for step in steps:
+        assert "${{" not in step.get("run", "")
 
 
 def test_the_scripts_never_run_a_submitted_file():
-    for script in ("translation_pr_check.py", "virustotal_scan.py", "accept_translation.py"):
+    for script in ("translation_pr_check.py", "virustotal_scan.py", "accept_translation.py", "translation_record.py"):
         text = (ROOT / "scripts" / script).read_text(encoding="utf-8")
         for call in ("exec(", "eval(", "os.system", "shell=True", "importlib", "pickle", "__import__"):
             assert call not in text, (script, call)
@@ -261,3 +278,63 @@ def test_the_main_entry_comments_and_fails_closed(monkeypatch, tmp_path):
     assert "every file is valid" in gh.comments[-1]
     monkeypatch.setenv("SCANNED", "not json")
     assert pc.main(["validate", str(tmp_path / "w")]) == 1
+
+
+# ---------------------------------------------------------------------------------------------- the record
+
+
+class RecordScanner:
+    """VirusTotal stand-in for the record: `flagged` hashes are flagged, every other file is clean."""
+
+    def __init__(self, flagged=()):
+        self.flagged, self.names = set(flagged), []
+
+    def scan(self, name, data):
+        self.names.append(name)
+        sha = hashlib.sha256(data).hexdigest()
+        if sha in self.flagged:
+            return vt.Verdict(name, sha, "flagged", ["Bad (malicious)"], engine_count=70)
+        return vt.Verdict(name, sha, "clean", engine_count=70)
+
+
+def test_the_record_lists_only_clean_valid_files_and_rescans_only_new_hashes(tmp_path):
+    folder = tmp_path / "translations"
+    folder.mkdir()
+    (folder / "fr.tsv").write_bytes(good_file())
+    (folder / "fr-zoe-lukasz.tsv").write_bytes(good_file(translator="Zoë Łukasz"))
+    bad = good_file(code="de").replace("Français".encode(), b"Deutsch")
+    (folder / "de.tsv").write_bytes(bad)
+    (folder / "es.tsv").write_bytes(good_file(code="es", text="Écrivez à someone@example.com"))
+    (folder / "it.tsv").write_bytes(good_file(code="it", translator="(TEST) Ann"))
+    (folder / "README.md").write_text("# hi", encoding="utf-8")
+    now = dt.datetime(2026, 11, 2, 12, 0, tzinfo=dt.timezone.utc)
+    scanner = RecordScanner({hashlib.sha256(bad).hexdigest()})
+    manifest, problems = rec.record(tmp_path, scanner=scanner, now=now, last_change=lambda r, root: "")
+    assert sorted(manifest["files"]) == ["fr-zoe-lukasz.tsv", "fr.tsv", "it.tsv"]
+    entry = manifest["files"]["fr.tsv"]
+    assert entry == {"sha256": hashlib.sha256(good_file()).hexdigest(), "scanned": "2026-11-02T12:00:00Z",
+                     "verdict": "clean", "engines": 70, "game": "vf1", "language": "Français", "code": "fr",
+                     "translator": "Ann Lee", "test": False, "changed": "2026-11-02T12:00:00Z"}
+    assert manifest["files"]["it.tsv"]["test"] is True
+    assert any(p.startswith("translations/de.tsv: flagged") for p in problems)
+    assert any(p.startswith("translations/es.tsv: refused by the validator") for p in problems)
+    assert "translations/es.tsv" not in scanner.names                    # the validator first: never sent
+    text = (folder / "manifest.json").read_text(encoding="utf-8")
+    assert json.loads(text)["files"] == manifest["files"] and "Zoë Łukasz" in text   # UTF-8, not escaped
+    assert "Download from GitHub" in json.loads(text)["about"]
+    # A file already recorded clean with the same SHA-256 is not scanned again; a changed one is.
+    (folder / "fr.tsv").write_bytes(good_file(text="Fini"))
+    again = RecordScanner({hashlib.sha256(bad).hexdigest()})
+    manifest, _p = rec.record(tmp_path, scanner=again, now=now, last_change=lambda r, root: "2026-11-03T08:00:00Z")
+    assert sorted(again.names) == ["translations/de.tsv", "translations/fr.tsv"]
+    assert manifest["files"]["fr.tsv"]["sha256"] == hashlib.sha256(good_file(text="Fini")).hexdigest()
+    assert manifest["files"]["fr.tsv"]["changed"] == "2026-11-03T08:00:00Z"
+
+
+def test_the_record_without_a_virustotal_key_records_nothing_new(tmp_path, monkeypatch):
+    monkeypatch.delenv("VT_API_KEY", raising=False)
+    folder = tmp_path / "translations"
+    folder.mkdir()
+    (folder / "fr.tsv").write_bytes(good_file())
+    manifest, problems = rec.record(tmp_path, scanner=vt.Scanner(None), last_change=lambda r, root: "")
+    assert manifest["files"] == {} and "not scanned" in problems[0] and vt.MISSING_KEY in problems[0]

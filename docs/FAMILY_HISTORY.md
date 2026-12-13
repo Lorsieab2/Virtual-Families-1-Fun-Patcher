@@ -219,6 +219,29 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
   Generation: 1                   or Child; the generation is the record's)
   Note: Recorded afterwards (from the save's Family Tree: no date, age at death or cause of death)
 
+[...] Death 4                             (a mother who died expecting: the babies lost with her, the Virtual
+  Name: Ann                                Villagers patcher's line; Repair Saves & Logs adds it to an older
+  Age at death: 26                         Death record the save or the log proves, before its Head line)
+  Sex: Female
+  Cause of death: Disease
+  Nursing: yes, 2 babies (never born: lost with their mother)     ("1 baby" for one)
+  Head: 3
+  Body: 4
+  Family role: Parent
+  Generation: 1
+
+[...] Lost before birth 1                 (right after her Death record: the Virtual Villagers patcher's record of
+  Mother: Ann                              the babies, never born; Repair Saves & Logs adds it, as
+    Head: 3                                "[backfilled, no date] Lost before birth <n>" with the Note below, after
+    Body: 4                                an older Death record the save proves)
+  Father: Bob   (or "Father: (unknown)")
+    Head: 7
+    Body: 8
+  Babies Nursing: 2
+  What happened: the mother died while nursing; never born
+  Generation: 1
+  Note: Recorded afterwards (from the save: her record still holds the pregnancy)     (Repair's only)
+
 [backfilled, no date] Renamed 1          (Repair Saves & Logs: a rename an older copy of the save or a backup proves,
   Old name: Ann                           with no record; Virtual Families 2's Details box record, recorded
   New name: Ann Smith                     afterwards; patcher/vf1_retro_renames.py)
@@ -310,6 +333,24 @@ e-mail)` and `Email Event: A letter from a child who left home`.
   `Evict Family`, `Start Over`, `Generation` or `New Generation` record), never kept in memory: it belongs to its own
   slot (a new family begun in another slot in the same session is that slot's new family: its folder wiped, no
   `Start Over` record, not "after the eviction"), and it survives the game being closed before the next adoption.
+- **Babies lost with their mother** (Death; the Virtual Villagers patcher's `cod_lost.inc` lost_line): a mother who
+  dies while expecting keeps her pregnancy field (+2AF8h) set, because its only write of 0 is the delivery inside the
+  physiology pass (0x48C2EE, below), and that pass runs for living family members only (docs/game-mechanics/spec.md
+  section 2); vf1fun's Divorce Spouse and Evict Family clear it only for someone who leaves alive. So her babies are
+  never born: her Death record says `  Nursing: yes, N babies (never born: lost with their mother)` (`1 baby` for
+  one; the babies expected, +2AFCh, read before the game's own ReportDeath), right after the cause of death (and its
+  `How`), in the game's own word for the state ("Nursing", as the Conception's `Babies Nursing`), and a
+  `Lost before birth <n>` record follows it (the Virtual Villagers patcher's cod_lost.inc lost_record; a difference
+  from VV: VV writes it unnumbered in its own Births and Conceptions log, while VF has the one Family History log,
+  whose headings always carry a number, so here it is numbered per kind as every record is): the
+  mother's name and looks, the father as her babies' Birth record would name him (read before the game's own
+  ReportDeath, or `(unknown)`), `Babies Nursing: N` and `What happened: the mother died while nursing; never born`.
+  The babies get no record of their own. Repair Saves & Logs' "Babies lost with their mother (never born)" adds what
+  an older Death record lacks of the two (the line before its `Head:` line, the record right after it, with the
+  father of her open Conception when the log has one) only when the save's dead record of that name and looks still
+  has its pregnancy field set; never twice, never when namesakes share her looks. The log alone proves nothing (the
+  owner, 2026-12-13): her Conception with no Birth (or Divorce or Left Home) after it and then her Death is a NOTE,
+  "may have been expecting when she died; this can't be proved from the logs", and nothing is written.
 - **Family role** (Death, Revived): `Parent`, `Parent (married in)` or `Child` from the current generation's
   record; children 7 to 28 (Up to 28 Children, not in the record) are `Child` too, as vf1kids.dll's
   `VF1Kids_IsExtraChild` answers; a parent of the generation before is `Grandparent`; anyone else is

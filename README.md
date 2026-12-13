@@ -821,8 +821,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     that fails; English (original) is never deleted; a translation that came with the patcher comes back with the
     next update, and any file on GitHub can be downloaded again; deleting the language in use goes back to English),
     **Download from GitHub...** (the public [`translations/`](translations/README.md) folder through GitHub's
-    read-only API, no login: language, credit, last change, "Update available", several at once, each checked as
-    data before it is installed) and **Share on GitHub...** (the owner's confirmation, No by
+    read-only API, no login: language, credit, last change, "Update available", several at once; only files
+    `translations-rescan.yml` recorded as scanned clean in `translations/manifest.json`, each checked as data and
+    against its recorded SHA-256 before it is installed) and **Share on GitHub...** (the owner's confirmation, No by
     default; a credit name typed by hand, never filled in; email addresses are refused everywhere). The owner accepts
     a shared file with the `accept-translation` label: `.github/workflows/accept-translation.yml` first scans it with
     VirusTotal (`scripts/virustotal_scan.py`, failing closed), then checks it as data only
