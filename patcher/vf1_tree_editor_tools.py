@@ -30,9 +30,11 @@ from datetime import datetime
 from pathlib import Path
 from tkinter import filedialog, font as tkfont, messagebox, ttk
 
+import scroll_both
 import vf1_family_tree as ft
 import vf1_gdiplus
-from vf1_scrollbars import fill_or_keep_width, horizontal_bar, scroll_sideways, shifted
+from vf1_scrollbars import (fill_or_keep_width, horizontal_bar, open_page_window, scroll_sideways, shifted,
+                            window_page)
 from vf1_window_text import T, W
 
 SELECT = "#1f6fd1"
@@ -159,7 +161,8 @@ class ScrollingTab(ttk.Frame):
         outer = ttk.Frame(notebook)
         notebook.add(outer, text=text)
         canvas = tk.Canvas(outer, highlightthickness=0, borderwidth=0)
-        bar = ttk.Scrollbar(outer, orient="vertical", command=canvas.yview)
+        # Both bars always shown (the owner, 2026-12-12), grayed while the page fits.
+        bar = scroll_both.AlwaysScrollbar(outer, orient="vertical", command=canvas.yview)
         canvas.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         canvas.pack(side="left", fill="both", expand=True)
@@ -167,6 +170,10 @@ class ScrollingTab(ttk.Frame):
         super().__init__(canvas, padding=8)
         window = canvas.create_window(0, 0, window=self, anchor="nw")
         fill_or_keep_width(canvas, window, self, least=self.LEAST)
+        # A window whose wheel goes through scroll_both.route_wheel finds this page under the pointer.
+        self.canvas = canvas
+        canvas.scroll_both = self
+        self.scroll_both = self
         # The wheel scrolls this page while the pointer is over it; leaving gives back whatever the
         # wheel did before (the patcher's window scrolls with it -- Codex, #555). Shift + wheel
         # scrolls it sideways.
@@ -214,15 +221,32 @@ class ScrollingTab(ttk.Frame):
         canvas.bind("<Leave>", lambda _event: give_back())
         canvas.bind("<Destroy>", lambda _event: give_back(), add="+")
 
+    def scroll(self, event) -> None:
+        """One wheel event from scroll_both.route_wheel: up and down, or sideways with Shift."""
+        units = scroll_both.wheel_units(event)
+        if units and shifted(event):
+            self.canvas.xview_scroll(units, "units")
+        elif units:
+            self.canvas.yview_scroll(units, "units")
 
-def scrollable_frame(window: tk.Toplevel, padding: int = 0) -> ttk.Frame:
-    """The frame a window's controls go in. The content scrolls with a vertical scroll bar once it is
-    taller than the screen allows, and sideways with a horizontal one (shown only then) once it is
-    wider than the window; the wheel scrolls it while the pointer is over the window, Shift + wheel
-    sideways. The window's own size is the content's requested size, as before, capped at the screen."""
-    canvas = tk.Canvas(window, highlightthickness=0, borderwidth=0,
-                       background=ttk.Style(window).lookup("TFrame", "background"))
-    bar = ttk.Scrollbar(window, orient="vertical", command=canvas.yview)
+
+def scrollable_frame(window: tk.Toplevel, padding: int = 0, before: tk.Widget | None = None) -> ttk.Frame:
+    """The frame a window's controls go in (scroll_both.scroll_window): both scroll bars always shown,
+    grayed while everything fits (the owner, 2026-12-12); the content scrolls both ways once it is
+    larger than the window; the wheel scrolls it while the pointer is over the window, Shift + wheel
+    sideways. The window opens at the content's requested size, as before, capped at the screen, and
+    is resizable (its smallest size a third of the opening size, never under 240 x 160). `before`: a
+    row already packed in the window (its buttons) that the scrolling area goes above."""
+    return scroll_both.scroll_window(window, padding=padding, before=before)
+
+
+def scrollable_panel(parent: tk.Widget, padding: int = 0) -> ttk.Frame:
+    """The frame a notebook page's controls go in (the main window's Upscaling tab): as scrollable_frame, both
+    scroll bars always shown, but in a page of a window rather than a window of its own. The content scrolls both
+    ways once it is larger than the page; the page asks for the content's size, capped at the screen."""
+    canvas = tk.Canvas(parent, highlightthickness=0, borderwidth=0,
+                       background=ttk.Style(parent).lookup("TFrame", "background"))
+    bar = scroll_both.AlwaysScrollbar(parent, orient="vertical", command=canvas.yview)
     canvas.configure(yscrollcommand=bar.set)
     bar.pack(side="right", fill="y")
     canvas.pack(side="left", fill="both", expand=True)
@@ -231,26 +255,52 @@ def scrollable_frame(window: tk.Toplevel, padding: int = 0) -> ttk.Frame:
     item = canvas.create_window((0, 0), window=frame, anchor="nw")
 
     def fit(_event=None) -> None:
-        height = min(frame.winfo_reqheight(), window.winfo_screenheight() - 160)
-        width = min(frame.winfo_reqwidth(), window.winfo_screenwidth() - 80)
+        height = min(frame.winfo_reqheight(), parent.winfo_screenheight() - 160)
+        width = min(frame.winfo_reqwidth(), parent.winfo_screenwidth() - 80)
         canvas.configure(width=width, height=height)
 
-    def wheel(event) -> str:
-        # Text, Listbox and Canvas scroll themselves (their class binding has run already); the
-        # window's own wheel then stops here, so the patcher's page behind it does not scroll too.
-        # Shift + wheel scrolls the window sideways.
-        if not isinstance(getattr(event, "widget", None), (tk.Text, tk.Listbox, tk.Canvas)):
-            if shifted(event):
-                scroll_sideways(canvas, event)
-            else:
-                canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
+    # The wheel over the page scrolls it as scroll_both.route_wheel scrolls a window's area: up and down, sideways
+    # with Shift (Tk on Windows gives the wheel's tilt as Shift + wheel too), and then stops, so the patcher's page
+    # behind it does not scroll too. A Text, Listbox, Treeview or a Canvas that scrolls has scrolled itself (its
+    # class binding has run already). Only when this page has nothing to scroll that way does the wheel go on to the
+    # patcher's page (window_page), which then scrolls if it can. Every control on the page carries the page's
+    # binding tag, after its own class's and before its window's.
+    tag = f"ScrollablePanel{id(frame)}"
+
+    def wheel(event) -> str | None:
+        widget = event.widget if isinstance(event.widget, tk.Misc) else None
+        if (widget is not canvas and isinstance(widget, scroll_both.SELF_SCROLLING)
+                and (not isinstance(widget, tk.Canvas)
+                     or str(widget.cget("yscrollcommand")) or str(widget.cget("xscrollcommand")))):
+            return "break"                                      # it scrolled itself
+        units = scroll_both.wheel_units(event)
+        sideways = scroll_both.shifted(event)
+        first, last = canvas.xview() if sideways else canvas.yview()
+        if not units or (first <= 0.0 and last >= 1.0):
+            return None                                         # nothing to scroll here that way
+        (canvas.xview_scroll if sideways else canvas.yview_scroll)(units, "units")
         return "break"
+
+    def follow(_event=None) -> None:
+        """Every control on the page (one added later too) carries the page's tag."""
+        try:
+            stack = [canvas, frame]
+            while stack:
+                widget = stack.pop()
+                tags = widget.bindtags()
+                if tag not in tags:
+                    widget.bindtags(tags[:2] + (tag,) + tags[2:])
+                stack.extend(widget.winfo_children())
+        except tk.TclError:
+            pass                                                # the window is closing
 
     # The content fills a window wider than it; in a narrower one it keeps its own width and the
     # horizontal bar reaches the rest.
     fill_or_keep_width(canvas, item, frame)
     frame.bind("<Configure>", fit, add="+")
-    window.bind("<MouseWheel>", wheel)
+    frame.bind("<Configure>", follow, add="+")
+    canvas.bind_class(tag, "<MouseWheel>", wheel)
+    follow()
     return frame
 
 
@@ -301,14 +351,16 @@ def choose_font(parent, fonts: list[str], current: str) -> str | None:
     window = tk.Toplevel(parent)
     window.title(T("tree_tools.choose_font", "Choose a font"))
     window.transient(parent)
+    # The window's page, both scroll bars always shown, and resizable (the owner, 2026-12-12); the list has its own.
+    page = window_page(window)
     search = tk.StringVar()
-    ttk.Label(window, text=T("tree_tools.search", "Search:")).pack(anchor="w", padx=8, pady=(8, 0))
-    entry = ttk.Entry(window, textvariable=search)
+    ttk.Label(page, text=T("tree_tools.search", "Search:")).pack(anchor="w", padx=8, pady=(8, 0))
+    entry = ttk.Entry(page, textvariable=search)
     entry.pack(fill="x", padx=8)
-    frame = ttk.Frame(window)
+    frame = ttk.Frame(page)
     frame.pack(fill="both", expand=True, padx=8, pady=6)
     text = tool_text(frame, width=42, height=20, wrap="none", cursor="hand2", spacing1=2, spacing3=2)
-    bar = ttk.Scrollbar(frame, command=text.yview)
+    bar = scroll_both.AlwaysScrollbar(frame, command=text.yview)
     text.configure(yscrollcommand=bar.set)
     bar.pack(side="right", fill="y")
     text.pack(side="left", fill="both", expand=True)
@@ -348,13 +400,14 @@ def choose_font(parent, fonts: list[str], current: str) -> str | None:
     text.bind("<Button-1>", pick)
     text.bind("<Double-Button-1>", lambda e: (pick(e), done()))
     search.trace_add("write", fill)
-    buttons = ttk.Frame(window)
+    buttons = ttk.Frame(page)
     buttons.pack(fill="x", padx=8, pady=(0, 8))
     ttk.Button(buttons, text=T("tree_tools.ok", "OK"), command=done).pack(side="left")
     ttk.Button(buttons, text=T("tree_tools.cancel", "Cancel"), command=window.destroy).pack(side="left", padx=(6, 0))
     window.bind("<Return>", done)
     window.bind("<Escape>", lambda _e: window.destroy())
     fill()
+    open_page_window(window, page)
     entry.focus_set()
     window.grab_set()
     parent.wait_window(window)
@@ -780,8 +833,9 @@ class CanvasTools:
         self.text_frame = ttk.LabelFrame(tab, text=T("tree_tools.text_box", "Text box"), padding=6)
         self.text_frame.pack(fill="x", pady=(10, 0))
         t = self.text_frame
-        self.box_text = tool_text(t, height=4, width=34, undo=True, wrap="word")
-        self.box_text.grid(row=0, column=0, columnspan=4, sticky="ew")
+        # Both scroll bars, always shown (the owner, 2026-12-12).
+        holder, self.box_text = scroll_both.scrolled(t, tool_text, height=4, width=34, undo=True, wrap="word")
+        holder.grid(row=0, column=0, columnspan=4, sticky="ew")
         ttk.Button(t, text=T("tree_tools.save_text", "Save text"), command=self._apply_box_text).grid(row=1, column=0, sticky="w", pady=(2, 6))
         ttk.Label(t, text=T("tree_tools.font", "Font:")).grid(row=2, column=0, sticky="w")
         self.box_font = FontButton(t, self.fonts, OWN_FONT, lambda f: self._set_obj(font=self._font_name(f)))
