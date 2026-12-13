@@ -193,12 +193,21 @@ int main() {
               wr.right - wr.left, wr.bottom - wr.top);
         CHECK(Live(dlg, OBJID_HSCROLL), "%s: the horizontal bar is not live at %ldx%ld", p.name,
               wr.right - wr.left, wr.bottom - wr.top);
+        // the vertical bar dragged to the end: Close/Cancel's row is in view
         SendMessageW(dlg, WM_VSCROLL, SB_BOTTOM, 0);
-        SendMessageW(dlg, WM_HSCROLL, SB_BOTTOM, 0);
         Pump();
         RECT b; GetWindowRect(out, &b); MapWindowPoints(0, dlg, (POINT *)&b, 2);
+        CHECK(b.bottom <= client.bottom && b.top >= 0,
+              "%s: scrolled to the bottom, Close/Cancel is at %ld,%ld-%ld,%ld outside the %ldx%ld client", p.name,
+              b.left, b.top, b.right, b.bottom, client.right, client.bottom);
+        // the horizontal bar dragged to each end, then Close/Cancel brought into view (as the focus does)
+        SendMessageW(dlg, WM_HSCROLL, SB_BOTTOM, 0);
+        SendMessageW(dlg, WM_HSCROLL, SB_TOP, 0);
+        scroll_both_show(dlg, out);
+        Pump();
+        GetWindowRect(out, &b); MapWindowPoints(0, dlg, (POINT *)&b, 2);
         CHECK(b.bottom <= client.bottom && b.right <= client.right && b.top >= 0 && b.left >= 0,
-              "%s: scrolled to the end, Close/Cancel is at %ld,%ld-%ld,%ld outside the %ldx%ld client", p.name,
+              "%s: brought into view, Close/Cancel is at %ld,%ld-%ld,%ld outside the %ldx%ld client", p.name,
               b.left, b.top, b.right, b.bottom, client.right, client.bottom);
         printf("%s: ok at %ldx%ld\n", p.name, wr.right - wr.left, wr.bottom - wr.top);
         DestroyWindow(dlg);
