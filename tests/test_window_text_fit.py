@@ -7,9 +7,7 @@ is opened as tests/test_no_overlapping_widgets.py opens them, at 100% and 150%, 
 
 * no widget is on another, cut off by the window's edge or smaller than its text needs (problems_in, the same check);
 * every word on a label, button, check box, radio button, tab, menu button or window title came through the lookup (it
-  shows the marks), but for the family's own names and values from the test family's save, which are data, and the
-  tabs in DEFERRED_TABS and windows in DEFERRED_WINDOWS (the Upscaling tab and the How to Use guide, until their
-  words go through the lookup).
+  shows the marks), but for the family's own names and values from the test family's save, which are data.
 
 Text must fit on screen and is never cut: a window that needs more room for a long translation wraps or scrolls.
 """
@@ -26,8 +24,6 @@ import translation_format as tfmt
 import vf1_translation_strings as vts
 import vf1_window_text as wt
 import test_no_overlapping_widgets as nov
-import vf1_patcher_gui as gui
-import vf1_window_strings as tool
 
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the patcher's windows are Windows windows")
 
@@ -39,12 +35,6 @@ LABELLED = {"TLabel", "TButton", "TCheckbutton", "TRadiobutton", "TMenubutton", 
 # Words on screen that are data, not the patcher's: the test family's names and the values filled into sentences. A
 # lone "?" (the help buttons) is a sign, the same in every language, not a word.
 DATA = re.compile(r"^[\s\d.,:;%$()+\-/#x×?]*$")
-# Words not yet through the lookup, while tools/vf1_window_strings.py lists their code as LATER: the Upscaling tab and
-# the How to Use guide window (their own pull request brings them in; taking PICTURE_TAB_TITLE or
-# show_how_to_use_guide out of LATER turns this check back on for them). They are still checked for fit.
-_LATER = tool.LATER.get("vf1_patcher_gui.py", ())
-DEFERRED_TABS = {gui.PICTURE_TAB_TITLE} if "PICTURE_TAB_TITLE" in _LATER else set()
-DEFERRED_WINDOWS = {"How to Use"} if "show_how_to_use_guide" in _LATER else set()
 tk_root = nov.tk_root
 documents = nov.documents
 scaled = nov.scaled
@@ -96,11 +86,10 @@ def test_the_long_translation_is_whole_and_long_enough(long_words):
 
 def unmarked(top) -> list[str]:
     found = []
-    deferred = set()
 
     def visit(widget):
         for child in widget.winfo_children():
-            if isinstance(child, tk.Menu) or str(child) in deferred:
+            if isinstance(child, tk.Menu):
                 continue
             if child.winfo_class() in LABELLED and nov._shown(child):
                 text = str(child.cget("text"))
@@ -109,9 +98,7 @@ def unmarked(top) -> list[str]:
             elif child.winfo_class() == "TNotebook":
                 for tab in child.tabs():
                     text = child.tab(tab, "text")
-                    if text in DEFERRED_TABS:
-                        deferred.add(str(tab))
-                    elif text and OPEN not in text:
+                    if text and OPEN not in text:
                         found.append(f"tab {text!r}")
             visit(child)
     visit(top)
@@ -128,11 +115,10 @@ def _family_words(app) -> set[str]:
     return {str(n) for n in getattr(tst, "NAMES", ())} | {nov.FOLDER}
 
 
-def _problems(tk_root, top, title, percent, family, words_checked=True) -> list[str]:
+def _problems(tk_root, top, title, percent, family) -> list[str]:
     problems = nov._check(tk_root, top, title, percent)
-    if words_checked:
-        problems += [f"{title} at {percent}%: not translated: {u}" for u in unmarked(top)
-                     if not any(name and name in u for name in family)]
+    problems += [f"{title} at {percent}%: not translated: {u}" for u in unmarked(top)
+                 if not any(name and name in u for name in family)]
     return problems
 
 
@@ -167,7 +153,7 @@ def test_every_window_fits_a_long_translation(title, percent, long_translation, 
         problems = []
         for k, window in enumerate(sorted(opened, key=str)):
             problems += _problems(tk_root, window, title if k == 0 else f"{title} {k + 1}", percent,
-                                  _family_words(app), words_checked=title not in DEFERRED_WINDOWS)
+                                  _family_words(app))
         assert not problems, "\n".join(problems)
     finally:
         nov._close(tk_root, opened + [top])

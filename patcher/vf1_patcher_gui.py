@@ -517,29 +517,56 @@ def save_game_mechanics_exes(exes: dict[str, str], settings_path: Path | None = 
 # Screen), the AI 4K Filter's switch (Sharp Full Screen Picture's tick), its style (the picture kit's STYLES: AI 4K
 # Filter and Pixel-Sharp; Upscaled Art is on hold, the owner, 2026-12-09) and Strength, a place for HD art, and the
 # live preview. Kept in the local settings file and written into "Sharp Picture.ini" when you patch.
-PICTURE_TAB_TITLE = "Upscaling"
+PICTURE_TAB_TITLE = W("gui.upscaling.tab_title", "Upscaling")
 SHARP_PICTURE_STYLE_KEY = "sharp_picture_style"
-UPSCALING_TAB_INTRO = ("How the game's picture fills your window or screen, and how it is drawn. Patch again after a "
-                       "change.")
+UPSCALING_TAB_INTRO = W("gui.upscaling.intro", "How the game's picture fills your window or screen, and how it is "
+                        "drawn. Patch again after a change.")
 # Picture size: two choices, one or the other (the owner, 2026-12-12: "i want two settings mutually exclusive: Stretch
 # to Screen, and off"; "i want stretch to screen off in owners defaults"). Off keeps the game's own shape: the game as
 # it is with the filter off (nothing installed), black bars at the sides with the filter on (Stretch=0). Stretch to
 # Screen fills the screen with the filter on or off (Stretch=1); with the filter off it ships the companion in the
 # kit's plain Pixel-Sharp style. Turning the filter on or off never changes it, and Off is never grayed out.
-UPSCALING_FIT_LABEL = "Picture size:"
-UPSCALING_FIT_OFF = "Off (the game keeps its own shape)"
-UPSCALING_FIT_STRETCH = "Stretch to Screen"
+UPSCALING_FIT_LABEL = W("gui.upscaling.fit_label", "Picture size:")
+UPSCALING_FIT_OFF = W("gui.upscaling.fit_off", "Off (the game keeps its own shape)")
+UPSCALING_FIT_STRETCH = W("gui.upscaling.fit_stretch", "Stretch to Screen")
 UPSCALING_FITS = (("off", UPSCALING_FIT_OFF), ("stretch", UPSCALING_FIT_STRETCH))
 UPSCALING_FIT_KEYS = tuple(key for key, _label in UPSCALING_FITS)
-UPSCALING_FILTER_LABEL = "AI 4K Filter (Sharp Full Screen Picture)"
-UPSCALING_FILTER_NOTE = ("With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to "
-                         "Screen fills the whole screen.")
+UPSCALING_FILTER_LABEL = W("gui.upscaling.filter_label", "AI 4K Filter (Sharp Full Screen Picture)")
+UPSCALING_FILTER_NOTE = W("gui.upscaling.filter_note", "With the filter on, Off keeps the picture's shape with black "
+                          "bars at the sides; Stretch to Screen fills the whole screen.")
+UPSCALING_GAME_BOX = W("gui.upscaling.game_box", "Virtual Families")
+UPSCALING_FILTER_HELP_TITLE = W("gui.upscaling.filter_help_title", "Sharp Full Screen Picture (AI 4K Filter)")
+# The picture kit's own words (src/picture_kit, copied byte for byte, so never edited here): the styles' names and
+# lines, the Strength label and the preview pane's strings (filter_preview.TEXTS, through the pane's text= hook; its
+# "1x" and "2x" are not words). tests/test_upscaling_tab_name.py checks each English is still the kit's.
+UPSCALING_STYLE_WORDS = {
+    picture_styles.AI_4K: (W("gui.upscaling.style.ai_4k", "AI 4K Filter"),
+                           W("gui.upscaling.style.ai_4k_about", "The game's picture redrawn sharp and smooth by the AI "
+                             "4K Filter as you play (the default).")),
+    picture_styles.PIXEL_SHARP: (W("gui.upscaling.style.pixel_sharp", "Pixel-Sharp"),
+                                 W("gui.upscaling.style.pixel_sharp_about", "Each game pixel a crisp square block, "
+                                   "only the seams softened: the original art, big.")),
+}
+UPSCALING_STRENGTH_LABEL = W("gui.upscaling.strength_label", "Strength: lower keeps the original pixel art; higher is "
+                             "smoother (more AI look)")
+UPSCALING_PREVIEW_WORDS = {
+    "label": W("gui.upscaling.preview.label", "Preview: what the game will look like with these settings"),
+    "note_fallback": W("gui.upscaling.preview.note_fallback", "The game's pictures could not be read (choose its "
+                       "vanilla folder), so a test picture is shown."),
+    "note_upscaled": W("gui.upscaling.preview.note_upscaled", "Upscaled Art is shown here as Pixel-Sharp: the preview "
+                       "does not draw the 4x art. In the game, the 4x art replaces the game's pictures where it is "
+                       "available."),
+    "note_slow": W("gui.upscaling.preview.note_slow", "A smaller preview: this Python has no numpy (pip install numpy "
+                   "for a bigger one)."),
+    "error": W("gui.upscaling.preview.error", "The preview could not be drawn: {error}"),
+}
 # Stretch to Screen without the filter installs Sharp Full Screen Picture's DLL, which needs Fix Vanilla Game Bugs
 # (its mouse fix puts the mouse on the right spot). While what it needs is unticked, Stretch to Screen is grayed out
 # with this note and Off is shown; the saved choice is kept, so ticking the patch again brings it back. A patch then
 # uses Off and says so in the log; it never fails and never ticks the other patch (the owner, 2026-12-12: an option
 # that needs a patch that is off is grayed out with a short note, and the build treats Picture size as Off).
-UPSCALING_STRETCH_NEEDS_NOTE = "Stretch to Screen needs {needs} (Patches tab)."
+UPSCALING_STRETCH_NEEDS_NOTE = W("gui.upscaling.stretch_needs_note",
+                                 "Stretch to Screen needs {needs} (Patches tab).")
 UPSCALING_TEXTS = (UPSCALING_TAB_INTRO, UPSCALING_FIT_LABEL, UPSCALING_FIT_OFF, UPSCALING_FIT_STRETCH,
                    UPSCALING_FILTER_LABEL, UPSCALING_FILTER_NOTE, UPSCALING_STRETCH_NEEDS_NOTE)
 # The settings key every patcher shares ({game: "off" | "stretch"}); this patcher's one game.
@@ -588,6 +615,13 @@ def upscaling_companion_needed(filter_on: bool, fit: str, hd_scale: int = 0) -> 
     """Whether the build installs Sharp Full Screen Picture's vf1sharp.dll: the AI 4K Filter on, Stretch to Screen, or
     HD Graphics 2x or 4x."""
     return bool(filter_on) or fit == "stretch" or hd_scale > 0
+
+
+def upscaling_preview_text(key: str, default: str) -> str:
+    """The preview pane's string `key` (filter_preview.TEXTS) in the chosen translation; one it does not name (its
+    "1x" and "2x") stays as the kit has it. "error" keeps its {error}, which the pane fills."""
+    words = UPSCALING_PREVIEW_WORDS.get(key)
+    return T(words) if words is not None else default
 
 
 def upscaling_style(filter_on: bool, chosen: str) -> str:
@@ -641,15 +675,16 @@ def save_sharp_picture_strength(strength: int, settings_path: Path | None = None
 # shape) and written as HDScale= into "Sharp Picture.ini", with the art for that scale, when you patch. On, it ships
 # Sharp Full Screen Picture's DLL even with the AI 4K Filter's switch off (as Stretch to Screen does).
 PICTURE_HD_SETTING_KEY = "picture_hd"
-PICTURE_HD_LABEL = "HD Graphics:"
-PICTURE_HD_CHOICES = ((0, "Disabled"), (2, "2x HD Graphics"), (4, "4x HD Graphics"))
-PICTURE_HD_HELP = ("Draws the game on your graphics card with its art redrawn at 2x or 4x the detail (the same sizes "
-                   "on screen, sharper art). Disabled: the original art, with the AI 4K Filter as set above. With HD "
-                   "Graphics on, the filter is used only if HD cannot start. 4x needs about 1 GB of graphics memory. "
-                   "**Needs Fix Vanilla Game Bugs** (its full screen mouse fix puts clicks on the right spot of the "
-                   "HD picture).")
-UPSCALING_HD_NEEDS = ("HD Graphics (the Upscaling tab) needs {needs}: tick it on the Patches tab, or set HD Graphics "
-                      "to Disabled. Nothing was written.")
+PICTURE_HD_LABEL = W("gui.upscaling.hd_label", "HD Graphics:")
+PICTURE_HD_CHOICES = ((0, W("gui.upscaling.hd_disabled", "Disabled")), (2, W("gui.upscaling.hd_2x", "2x HD Graphics")),
+                      (4, W("gui.upscaling.hd_4x", "4x HD Graphics")))
+PICTURE_HD_HELP = W("gui.upscaling.hd_help", "Draws the game on your graphics card with its art redrawn at 2x or 4x "
+                    "the detail (the same sizes on screen, sharper art). Disabled: the original art, with the AI 4K "
+                    "Filter as set above. With HD Graphics on, the filter is used only if HD cannot start. 4x needs "
+                    "about 1 GB of graphics memory. **Needs Fix Vanilla Game Bugs** (its full screen mouse fix puts "
+                    "clicks on the right spot of the HD picture).")
+UPSCALING_HD_NEEDS = W("gui.upscaling.hd_needs", "HD Graphics (the Upscaling tab) needs {needs}: tick it on the "
+                       "Patches tab, or set HD Graphics to Disabled. Nothing was written.")
 UPSCALING_TEXTS += (PICTURE_HD_LABEL, *(label for _value, label in PICTURE_HD_CHOICES), PICTURE_HD_HELP)
 
 
@@ -1554,7 +1589,7 @@ class VF1PatcherGUI:
         picture_tab = ttk.Frame(self.sections)
         tools_tab = ttk.Frame(self.sections, padding=14)
         self.sections.add(patches_tab, text=T("gui.tab_patches", "Patches"))
-        self.sections.add(picture_tab, text=PICTURE_TAB_TITLE)
+        self.sections.add(picture_tab, text=T(PICTURE_TAB_TITLE))
         self.sections.add(tools_tab, text=T("gui.tab_tools", "Tools"))
         # The Upscaling tab scrolls inside itself (its live preview makes it taller than the Patches tab can be when
         # the page is short of room and the notebook gives up height).
@@ -2984,21 +3019,23 @@ class VF1PatcherGUI:
             missing = [self.settings[o].label for o in sorted(self.setting_prerequisites.get(SHARP_PICTURE_ID, ()))
                        if o in self.settings and o not in selected]
             if missing:
-                raise patcher.PatchError(UPSCALING_HD_NEEDS.format(needs=", ".join(missing)))
+                raise patcher.PatchError(T(UPSCALING_HD_NEEDS, needs=", ".join(missing)))
         if upscaling_companion_needed(filter_on, fit, hd) and SHARP_PICTURE_ID in self.settings:
             selected.add(SHARP_PICTURE_ID)
         return selected, upscaling_style(filter_on, self.sharp_picture_style_var.get()), upscaling_patcher_fit(fit)
 
-    def upscaling_stretch_missing(self) -> list[str]:
+    def upscaling_stretch_missing(self, shown: bool = False) -> list[str]:
         """The names of the unticked patches Stretch to Screen needs, with the filter's switch and the Patches tab as
         they are now: none with the filter on (its switch ticks what it needs) or without a loaded manifest, else
-        Sharp Full Screen Picture's unticked prerequisites (Fix Vanilla Game Bugs)."""
+        Sharp Full Screen Picture's unticked prerequisites (Fix Vanilla Game Bugs). In English for the log; shown=True
+        gives them as the Patches tab shows them (the chosen translation)."""
         if SHARP_PICTURE_ID not in self.settings:
             return []
         selected = self.selected_settings()
         if SHARP_PICTURE_ID in selected:
             return []
-        return [self.settings[o].label for o in sorted(self.setting_prerequisites.get(SHARP_PICTURE_ID, ()))
+        return [setting_label(self.settings[o]) if shown else self.settings[o].label
+                for o in sorted(self.setting_prerequisites.get(SHARP_PICTURE_ID, ()))
                 if o in self.settings and o not in selected]
 
     def upscaling_effective_fit(self) -> str:
@@ -3032,7 +3069,8 @@ class VF1PatcherGUI:
             return
         with contextlib.suppress(tk.TclError):
             if missing:
-                note.configure(text=UPSCALING_STRETCH_NEEDS_NOTE.format(needs=", ".join(missing)))
+                needs = ", ".join(self.upscaling_stretch_missing(shown=True))
+                note.configure(text=T(UPSCALING_STRETCH_NEEDS_NOTE, needs=needs))
                 if not note.winfo_manager():
                     note.pack(anchor="w", fill="x", padx=(20, 0), pady=(2, 0), after=self.upscaling_fit_line)
             else:
@@ -3046,6 +3084,9 @@ class VF1PatcherGUI:
     def _picture_style_choices(self, parent: tk.Widget) -> None:
         """The styles offered (vf1_picture_kit.STYLES), each with its one line, saved at once."""
         for value, label, about in picture_kit.STYLES:
+            words = UPSCALING_STYLE_WORDS.get(value)
+            if words is not None:
+                label, about = T(words[0]), T(words[1])
             wrap_to_width(ttk.Radiobutton(parent, text=f"{label}: {about}", value=value,
                                           variable=self.sharp_picture_style_var,
                                           command=self._save_sharp_picture_style)).pack(anchor="w", fill="x",
@@ -3067,7 +3108,7 @@ class VF1PatcherGUI:
         """The AI 4K Filter's Strength (picture kit v5): its label, then 0, the track (steps of 5), 100 and the number;
         saved at once. No live preview: it shows in the game after patching."""
         box = ttk.Frame(parent)
-        wrap_to_width(ttk.Label(box, text=picture_styles.STRENGTH_LABEL, justify="left")).pack(anchor="w", fill="x")
+        wrap_to_width(ttk.Label(box, text=T(UPSCALING_STRENGTH_LABEL), justify="left")).pack(anchor="w", fill="x")
         line = ttk.Frame(box)
         line.pack(anchor="w", pady=(2, 0))
         ttk.Label(line, text=str(picture_styles.STRENGTH_MIN)).pack(side="left")
@@ -3089,7 +3130,8 @@ class VF1PatcherGUI:
         worker thread holds only the scene function, so it is a plain module function holding no Tk object, and the
         pane stops drawing by itself when the window closes."""
         self.picture_preview = filter_preview.PreviewPane(
-            parent, picture_preview.preview_scene, self.upscaling_preview_settings, self.game_dir_var.get)
+            parent, picture_preview.preview_scene, self.upscaling_preview_settings, self.game_dir_var.get,
+            text=upscaling_preview_text)
         # A blank picture of the preview's full size until the first is drawn, so the tab's layout does not jump
         # (the kit's preview is never bigger: FAST_VIEW with numpy, SLOW_VIEW without).
         view_w, view_h = filter_preview.FAST_VIEW if filter_preview.np is not None else filter_preview.SLOW_VIEW
@@ -3112,18 +3154,18 @@ class VF1PatcherGUI:
         only here): Picture size (Off or Stretch to Screen), the AI 4K Filter's switch with its style and Strength, a
         place for HD art, and the live preview; saved at once and written when you patch."""
         tab.columnconfigure(0, weight=1)
-        wrap_to_width(ttk.Label(tab, text=UPSCALING_TAB_INTRO, justify="left")).grid(row=0, column=0, sticky="ew")
-        box = ttk.LabelFrame(tab, text="Virtual Families", style="Section.TLabelframe", padding=10)
+        wrap_to_width(ttk.Label(tab, text=T(UPSCALING_TAB_INTRO), justify="left")).grid(row=0, column=0, sticky="ew")
+        box = ttk.LabelFrame(tab, text=T(UPSCALING_GAME_BOX), style="Section.TLabelframe", padding=10)
         box.grid(row=1, column=0, sticky="ew", pady=(10, 0))
         # Picture size: one line, Off or Stretch to Screen (Off is never grayed out; Stretch to Screen is, with a note
         # under the line, while a patch it needs is unticked).
         fit = ttk.Frame(box)
         fit.pack(anchor="w", fill="x")
         self.upscaling_fit_line = fit
-        ttk.Label(fit, text=UPSCALING_FIT_LABEL).pack(side="left", padx=(0, 6))
+        ttk.Label(fit, text=T(UPSCALING_FIT_LABEL)).pack(side="left", padx=(0, 6))
         self.upscaling_fit_buttons = []
         for value, label in UPSCALING_FITS:
-            button = ttk.Radiobutton(fit, text=label, value=value, variable=self.upscaling_fit_shown_var,
+            button = ttk.Radiobutton(fit, text=T(label), value=value, variable=self.upscaling_fit_shown_var,
                                      command=self._choose_upscaling_fit)
             button.pack(side="left", padx=(0, 10))
             self.upscaling_fit_buttons.append(button)
@@ -3134,13 +3176,13 @@ class VF1PatcherGUI:
         # style and Strength, grayed out while it is off.
         switch = ttk.Frame(box)
         switch.pack(anchor="w", fill="x", pady=(8, 0))
-        self.upscaling_filter_check = ttk.Checkbutton(switch, text=UPSCALING_FILTER_LABEL, state="disabled")
+        self.upscaling_filter_check = ttk.Checkbutton(switch, text=T(UPSCALING_FILTER_LABEL), state="disabled")
         self.upscaling_filter_check.pack(side="left")
         self._help_button(switch, how_to_use.patch_key(SHARP_PICTURE_ID),
-                          "Sharp Full Screen Picture (AI 4K Filter)").pack(side="left", padx=(6, 0))
+                          T(UPSCALING_FILTER_HELP_TITLE)).pack(side="left", padx=(6, 0))
         filter_box = ttk.Frame(box, padding=(20, 0, 0, 0))
         filter_box.pack(anchor="w", fill="x")
-        wrap_to_width(ttk.Label(filter_box, text=UPSCALING_FILTER_NOTE, justify="left")).pack(anchor="w", fill="x")
+        wrap_to_width(ttk.Label(filter_box, text=T(UPSCALING_FILTER_NOTE), justify="left")).pack(anchor="w", fill="x")
         self._picture_style_choices(filter_box)
         self._picture_strength_slider(filter_box)
         self.upscaling_filter_box = filter_box
@@ -3158,11 +3200,11 @@ class VF1PatcherGUI:
         dependency in **bold** (as the Virtual Villagers Fun Patcher's build_picture_hd_row)."""
         line = ttk.Frame(parent)
         line.pack(anchor="w", fill="x", pady=(8, 0))
-        ttk.Label(line, text=PICTURE_HD_LABEL).pack(side="left", padx=(0, 6))
+        ttk.Label(line, text=T(PICTURE_HD_LABEL)).pack(side="left", padx=(0, 6))
         for value, label in PICTURE_HD_CHOICES:
-            ttk.Radiobutton(line, text=label, value=value, variable=self.picture_hd_var).pack(side="left",
-                                                                                             padx=(0, 10))
-        help_text = self._markup_label(parent, PICTURE_HD_HELP)
+            ttk.Radiobutton(line, text=T(label), value=value, variable=self.picture_hd_var).pack(side="left",
+                                                                                                padx=(0, 10))
+        help_text = self._markup_label(parent, T(PICTURE_HD_HELP))
         help_text.unbind("<MouseWheel>")   # the wheel scrolls this tab, not the Patches tab's list
         help_text.pack(anchor="w", fill="x", pady=(2, 0))
 
@@ -3530,7 +3572,7 @@ class VF1PatcherGUI:
             return window
         guide = how_to_use.guide(key, title)
         window = tk.Toplevel(self.root)
-        window.title(f"How to use: {guide.title}")
+        window.title(T("gui.how_to_use.window_title", "How to use: {title}", title=guide.title))
         window.transient(self.root)
         window.resizable(False, False)
         frame = scrollable_frame(window, padding=16)
@@ -3544,7 +3586,7 @@ class VF1PatcherGUI:
             ttk.Label(frame, text=line, wraplength=480, justify="left").pack(anchor="w", pady=(0, 6))
         if key in SKIN_PREVIEW_HELP_KEYS:
             self._skin_tone_preview(frame)
-        close = ttk.Button(frame, text="Close", command=window.destroy)
+        close = ttk.Button(frame, text=T("gui.close", "Close"), command=window.destroy)
         close.pack(anchor="e", pady=(8, 0))
         window.bind("<Escape>", lambda _event: window.destroy())
         self._center_dialog(window)
@@ -3561,7 +3603,7 @@ class VF1PatcherGUI:
             existing.lift()
             return existing
         window = tk.Toplevel(self.root)
-        window.title("How to Use")
+        window.title(T("gui.how_to_use.guide_title", "How to Use"))
         window.transient(self.root)
         window.geometry("820x520")
         window.columnconfigure(1, weight=1)
@@ -3569,7 +3611,7 @@ class VF1PatcherGUI:
         topics_box, topics = scrolled_listbox(window, width=30, exportselection=False)
         topics_box.grid(row=0, column=0, sticky="ns", padx=(12, 6), pady=12)
         entries = [(how_to_use.section(key), key, how_to_use.control_title(key)) for key in how_to_use.keys()]
-        entries += [("Patches", key, title) for key, title in sorted(self._help_titles.items(), key=lambda kv: kv[1])
+        entries += [(T("gui.how_to_use.patches_section", "Patches"), key, title) for key, title in sorted(self._help_titles.items(), key=lambda kv: kv[1])
                     if key.startswith("patch:")]
         last_section = None
         index_of: dict[int, tuple[str, str]] = {}
@@ -3606,8 +3648,8 @@ class VF1PatcherGUI:
         first = min(index_of)
         topics.selection_set(first)
         show(*index_of[first])
-        ttk.Button(window, text="Close", command=window.destroy).grid(row=1, column=0, columnspan=2, sticky="e",
-                                                                      padx=12, pady=(0, 12))
+        ttk.Button(window, text=T("gui.close", "Close"), command=window.destroy).grid(
+            row=1, column=0, columnspan=2, sticky="e", padx=12, pady=(0, 12))
         window.bind("<Escape>", lambda _event: window.destroy())
         self._help_windows["*guide"] = window
         window._vf1_topics = topics  # type: ignore[attr-defined]
