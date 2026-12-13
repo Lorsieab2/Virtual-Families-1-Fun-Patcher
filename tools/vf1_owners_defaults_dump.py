@@ -52,7 +52,10 @@ def parse_args(argv=None):
 def read_ini(path: Path) -> dict[str, dict[str, str]]:
     ini = configparser.RawConfigParser(strict=False, interpolation=None)
     ini.optionxform = str                       # keep the keys' own capitals
-    ini.read(path, encoding="utf-8-sig")
+    if not Path(path).is_file():
+        return {}
+    data = Path(path).read_bytes()      # settings.ini is UTF-16 with a BOM when a path needs it (vf1_patcher.encode_ini)
+    ini.read_string(data.decode("utf-16") if data[:2] in (b"\xff\xfe", b"\xfe\xff") else data.decode("utf-8-sig"))
     return {section: dict(ini.items(section)) for section in ini.sections()}
 
 
