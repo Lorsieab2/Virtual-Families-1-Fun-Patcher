@@ -4,6 +4,7 @@ drawing the game's text with the chosen font (the real DLL on the real exe in Un
 import argparse
 import json
 import os
+import struct
 import tkinter as tk
 from pathlib import Path
 
@@ -138,8 +139,132 @@ def test_the_choice_is_written_beside_the_other_settings(tmp_path):
     data = ini.read_bytes()
     assert data.count(b"[UnicodeFont]") == 1 and b"InterestRate=9" in data and b"UseUnicodeFont=1" in data
     assert vp.read_ini_section(data, "UnicodeFont") == {"Face": "Arial", "File": ""}
-    with pytest.raises(uf.FontChoiceError):
-        uf.write_choice(tmp_path, "\u5fae\u8f6f\u96c5\u9ed1")
+    assert data == (b"[Patches]\r\nUseUnicodeFont=1\r\n\r\n[Cheats]\r\nInterestRate=9\r\n\r\n[UnicodeFont]\r\n; Written "
+                    b"by the Virtual Families 1 Fun Patcher's Unicode Font tool (Use Unicode Font).\r\nFace=Arial\r\n"
+                    b"File=\r\n")                                         # an ASCII name: the bytes as before
+
+
+CHINESE_FACE = "\u6d4b\u8bd5\u5b57\u4f53"                                # a family name with no Latin letter
+
+
+@pytest.mark.parametrize("face", [CHINESE_FACE, "Zo\u00eb Sans", "\u5fae\u8f6f\u96c5\u9ed1"])
+def test_a_font_name_of_any_letters_is_written_and_read_back(tmp_path, face):
+    """Never refused: with a letter beyond ASCII settings.ini becomes Windows' Unicode form (UTF-16 LE with a BOM),
+    which vf1text.dll reads with GetPrivateProfileStringW; every other section stays."""
+    ini = tmp_path / vp.PATCHER_FOLDER / vp.SETTINGS_INI
+    ini.parent.mkdir(parents=True)
+    ini.write_bytes(b"[Patches]\r\nUseUnicodeFont=1\r\n\r\n[Cheats]\r\nInterestRate=9\r\n")
+    uf.write_choice(tmp_path, face)
+    data = ini.read_bytes()
+    assert data == b"\xff\xfe" + (f"[Patches]\r\nUseUnicodeFont=1\r\n\r\n[Cheats]\r\nInterestRate=9\r\n\r\n"
+                                   f"[UnicodeFont]\r\n; Written by the Virtual Families 1 Fun Patcher's Unicode Font "
+                                   f"tool (Use Unicode Font).\r\nFace={face}\r\nFile=\r\n").encode("utf-16-le")
+    assert uf.read_choice(tmp_path) == (face, "") and uf.is_on(tmp_path)
+    uf.write_choice(tmp_path, "Arial")                                     # a later choice keeps the form
+    assert ini.read_bytes().startswith(b"\xff\xfe") and uf.read_choice(tmp_path) == ("Arial", "")
+
+
+def test_the_list_keeps_every_name_but_the_vertical_ones(monkeypatch):
+    import tkinter.font as tkfont
+    monkeypatch.setattr(tkfont, "families", lambda: ("Arial", "@Arial", CHINESE_FACE, "Zo\u00eb Sans", "Arial"))
+    assert uf.installed_faces() == ["Arial", "Zo\u00eb Sans", CHINESE_FACE]
+
+
+def renamed_font(data: bytes, family: str) -> bytes:
+    """A single TrueType / OpenType font with its name table replaced by Windows records in Simplified Chinese only:
+    family, subfamily Regular, unique name and full name ``family``, and an ASCII PostScript name. (Windows takes a
+    font only when its name table has a unique name, ID 3.)"""
+    records = [(3, 1, 0x409, 6, "TestFace-Regular"), (3, 1, 0x804, 1, family), (3, 1, 0x804, 2, "Regular"),
+               (3, 1, 0x804, 3, family), (3, 1, 0x804, 4, family)]
+    rows, strings = [], b""
+    for platform, encoding, language, name_id, text in records:
+        raw = text.encode("utf-16-be")
+        rows.append(struct.pack(">6H", platform, encoding, language, name_id, len(raw), len(strings)))
+        strings += raw
+    name = struct.pack(">3H", 0, len(records), 6 + 12 * len(records)) + b"".join(rows) + strings
+    padded = name + b"\0" * (-len(name) % 4)
+    out = bytearray(data + b"\0" * (-len(data) % 4))
+    at = len(out)
+    out += padded
+    for i in range(struct.unpack_from(">H", data, 4)[0]):
+        entry = 12 + 16 * i
+        if out[entry:entry + 4] == b"name":
+            checksum = sum(struct.unpack_from(f">{len(padded) // 4}I", padded)) & 0xFFFFFFFF
+            struct.pack_into(">III", out, entry + 4, checksum, at, len(name))
+            return bytes(out)
+    raise AssertionError("no name table")
+
+
+def test_a_font_file_with_a_chinese_name_and_file_name_is_used_as_the_game_uses_it(tmp_path):
+    """A font file whose only family name is Chinese, under a Chinese file name: copied under its own name (no
+    "font-xxxx" stand-in), the face and file written in Unicode form, and both read the way vf1text.dll reads them
+    (ReadChosenFont: GetPrivateProfileStringW, AddFontResourceExW of the file; FaceFor: CreateFontW with the face,
+    and the face Windows reports, GetTextFaceW, is that name)."""
+    if not gdi.AVAILABLE:
+        pytest.skip("needs Windows")
+    import ctypes
+    from ctypes import wintypes
+    source = ROOT / "patcher" / "payload" / "UnicodeFonts" / "NotoSansCuneiform-Regular.otf"
+    font = tmp_path / f"{CHINESE_FACE}.otf"
+    font.write_bytes(renamed_font(source.read_bytes(), CHINESE_FACE))
+    assert gdi.font_file_family(font.read_bytes()) == CHINESE_FACE
+    game = tmp_path / "game"
+    ini = game / vp.PATCHER_FOLDER / vp.SETTINGS_INI
+    ini.parent.mkdir(parents=True)
+    ini.write_bytes(b"[Patches]\r\nUseUnicodeFont=1\r\n")
+    uf.write_choice(game, "ignored", font)
+    copied = game / vp.PATCHER_FOLDER / uf.FONT_FOLDER / font.name
+    assert copied.read_bytes() == font.read_bytes()
+    assert ini.read_bytes().startswith(b"\xff\xfe") and uf.read_choice(game) == (CHINESE_FACE, font.name)
+
+    kernel32, gdi32, user32 = ctypes.WinDLL("kernel32"), ctypes.WinDLL("gdi32"), ctypes.WinDLL("user32")
+    value = ctypes.create_unicode_buffer(260)
+    kernel32.GetPrivateProfileStringW("UnicodeFont", "Face", "Segoe UI", value, 64, str(ini))
+    assert value.value == CHINESE_FACE
+    kernel32.GetPrivateProfileStringW("UnicodeFont", "File", "", value, 260, str(ini))
+    assert value.value == font.name
+    gdi32.AddFontResourceExW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_void_p]
+    gdi32.RemoveFontResourceExW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_void_p]
+    gdi32.CreateFontW.restype = wintypes.HFONT
+    gdi32.SelectObject.argtypes, gdi32.SelectObject.restype = [wintypes.HDC, wintypes.HGDIOBJ], wintypes.HGDIOBJ
+    gdi32.GetTextFaceW.argtypes = [wintypes.HDC, ctypes.c_int, wintypes.LPWSTR]
+    gdi32.DeleteObject.argtypes = [wintypes.HGDIOBJ]
+    user32.GetDC.restype = wintypes.HDC
+    user32.ReleaseDC.argtypes = [wintypes.HWND, wintypes.HDC]
+    assert gdi32.AddFontResourceExW(str(copied), 0x10, None) > 0                 # FR_PRIVATE
+    dc = user32.GetDC(None)
+    try:
+        handle = gdi32.CreateFontW(-24, 0, 0, 0, 400, 0, 0, 0, 1, 7, 0, 4, 0, CHINESE_FACE)
+        old = gdi32.SelectObject(dc, handle)
+        got = ctypes.create_unicode_buffer(64)
+        gdi32.GetTextFaceW(dc, 64, got)
+        gdi32.SelectObject(dc, old)
+        gdi32.DeleteObject(handle)
+        assert got.value == CHINESE_FACE
+    finally:
+        user32.ReleaseDC(None, dc)
+        gdi32.RemoveFontResourceExW(str(copied), 0x10, None)
+
+
+def test_an_installed_font_with_a_non_latin_name(tmp_path):
+    """A font Windows lists by a name with no Latin letters (a Chinese or Japanese Windows lists its fonts by their
+    own names): in the list, chosen, written in Unicode form and read back the same."""
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:
+        pytest.skip(f"no Tk display: {exc}")
+    try:
+        names = [name for name in uf.installed_faces() if not name.isascii()
+                 and not any("a" <= c.lower() <= "z" for c in name)]
+    finally:
+        root.destroy()
+    if not names:
+        pytest.skip("no installed font is listed by a non-Latin name (Windows lists them by their English names here)")
+    ini = tmp_path / vp.PATCHER_FOLDER / vp.SETTINGS_INI
+    ini.parent.mkdir(parents=True)
+    ini.write_bytes(b"[Patches]\r\nUseUnicodeFont=1\r\n")
+    uf.write_choice(tmp_path, names[0])
+    assert ini.read_bytes().startswith(b"\xff\xfe") and uf.read_choice(tmp_path) == (names[0], "")
 
 
 def test_a_font_file_is_copied_and_named(tmp_path):

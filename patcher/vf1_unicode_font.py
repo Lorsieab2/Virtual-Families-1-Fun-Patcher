@@ -80,12 +80,9 @@ def with_section(existing: bytes | None, values: dict[str, str]) -> bytes:
     out.append(f"[{SECTION}]")
     out.append("; Written by the Virtual Families 1 Fun Patcher's Unicode Font tool (Use Unicode Font).")
     out.extend(f"{key}={value}" for key, value in values.items())
-    rendered = "\r\n".join(out) + "\r\n"
-    try:
-        return rendered.encode(encoding)
-    except UnicodeEncodeError as exc:
-        raise FontChoiceError(T("unicode_font.name_not_writable", "This font's name cannot be written for the game; "
-                                "choose another font, or the font's file instead.")) from exc
+    # A face or file name of any letters: the file becomes Windows' Unicode form once a letter is not ASCII, and
+    # vf1text.dll reads it with GetPrivateProfileStringW (ReadChosenFont).
+    return patcher.encode_ini("\r\n".join(out) + "\r\n", encoding)
 
 
 def write_choice(game_dir: Path, face: str, font_file: Path | None = None) -> Path:
@@ -98,11 +95,6 @@ def write_choice(game_dir: Path, face: str, font_file: Path | None = None) -> Pa
     face = (face or "").strip()
     if not face:
         raise FontChoiceError(T("unicode_font.choose_font", "Choose a font."))
-    try:
-        face.encode("latin-1")
-    except UnicodeEncodeError as exc:
-        raise FontChoiceError(T("unicode_font.choose_file_instead", "This font's name cannot be written for the "
-                                "game; choose the font's file instead.")) from exc
     file_name = ""
     if font_file is not None:
         font_file = Path(font_file)
@@ -116,10 +108,6 @@ def write_choice(game_dir: Path, face: str, font_file: Path | None = None) -> Pa
         folder = game_dir / patcher.PATCHER_FOLDER / FONT_FOLDER
         folder.mkdir(parents=True, exist_ok=True)
         file_name = font_file.name
-        try:
-            file_name.encode("latin-1")
-        except UnicodeEncodeError:
-            file_name = f"font-{uuid.uuid4().hex[:8]}{font_file.suffix.lower()}"
         target = folder / file_name
         if target.resolve() != font_file.resolve():
             temp = target.with_name(f".{target.name}.{uuid.uuid4().hex[:8]}.tmp")
@@ -131,19 +119,9 @@ def write_choice(game_dir: Path, face: str, font_file: Path | None = None) -> Pa
 
 
 def installed_faces() -> list[str]:
-    """Every font family Windows has, as Tk lists them (vertical "@" faces and names the game cannot be told left
-    out)."""
+    """Every font family Windows has, as Tk lists them (vertical "@" faces left out), whatever letters its name has."""
     import tkinter.font as tkfont
-    names = set()
-    for name in tkfont.families():
-        if name.startswith("@"):
-            continue
-        try:
-            name.encode("latin-1")
-        except UnicodeEncodeError:
-            continue
-        names.add(name)
-    return sorted(names, key=str.casefold)
+    return sorted({name for name in tkfont.families() if not name.startswith("@")}, key=str.casefold)
 
 
 def preview(game_dir: Path, face: str, font_file: Path | None = None, text: str = SAMPLE):
