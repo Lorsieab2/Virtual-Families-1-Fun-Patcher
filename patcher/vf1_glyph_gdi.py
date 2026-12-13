@@ -196,7 +196,7 @@ def _utf16(text: str) -> str:
 
 
 def _units(text: str) -> int:
-    return len(text.encode("utf-16-le")) // 2
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2     # as ctypes passes it, a lone surrogate too
 
 
 class _Face:

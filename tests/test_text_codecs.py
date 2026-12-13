@@ -50,9 +50,10 @@ ALLOWED = {
                                          "with errors=\"replace\""),
     ("vf1_family_tree.py", "ascii"): (2, "base64 text of a picture"),
     ("vf1_game_fonts.py", "latin-1"): (1, "a C string in the game's executable (never raises)"),
-    ("vf1_glyph_color.py", "utf-16-le"): (1, "counting UTF-16 units of text handed to DirectWrite (every character "
-                                             "encodes)"),
-    ("vf1_glyph_gdi.py", "utf-16-le"): (1, "counting UTF-16 units of text handed to GDI (every character encodes)"),
+    ("vf1_glyph_color.py", "utf-16-le"): (1, "counting UTF-16 units of text handed to DirectWrite (surrogatepass, "
+                                             "as ctypes passes it)"),
+    ("vf1_glyph_gdi.py", "utf-16-le"): (1, "counting UTF-16 units of text handed to GDI (surrogatepass, as ctypes "
+                                           "passes it)"),
     ("vf1_glyph_gdi.py", "utf-16-be"): (1, "a font file's own name table (errors=\"replace\")"),
     ("vf1_glyph_gdi.py", "mac_roman"): (1, "a font file's own name table, Macintosh records (errors=\"replace\")"),
     ("vf1_line_break.py", "utf-16-le"): (1, "UTF-16 units for ICU's line breaker (surrogatepass)"),
@@ -276,6 +277,24 @@ def test_a_picture_in_a_unicode_folder_is_embedded(tmp_path):
     picture = folder / f"{CP1252_NAME}.png"
     picture.write_bytes(b"\x89PNG\r\n\x1a\n")
     assert ft._href(picture) == "data:image/png;base64,iVBORw0KGgo="
+
+
+
+LONE_SURROGATE = "a\ud83d"                # half an emoji: what odd typed or pasted text can hold
+
+
+def test_gdi_counts_a_lone_surrogate_as_ctypes_passes_it():
+    import vf1_glyph_gdi as gdi
+    assert gdi._units(LONE_SURROGATE) == 2
+    assert gdi._units("\U0001f600") == 2 and gdi._units(UNICODE_NAME) == len(UNICODE_NAME)      # as before
+
+
+def test_directwrite_takes_a_lone_surrogate():
+    import vf1_glyph_color as colour
+    if colour.factories() is None:
+        pytest.skip("needs Direct2D and DirectWrite")
+    picture = colour.draw(LONE_SURROGATE, 400, 16, 14, 18)                 # no UnicodeEncodeError
+    assert picture is None or picture.width > 0
 
 
 def run_cli(*args: str) -> subprocess.CompletedProcess:
