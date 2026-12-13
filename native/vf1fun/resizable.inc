@@ -4,7 +4,9 @@
 //
 //   * the window gets a sizing frame and Maximize / Minimize, and a taskbar button of its own (a minimized dialog is
 //     always found again, and the game behind it is never minimized);
-//   * the smallest size is the template's own (WM_GETMINMAXINFO), where everything was laid out to fit;
+//   * the smallest size is the template's own (WM_GETMINMAXINFO), where everything was laid out to fit; with both
+//     scroll bars on (scroll_both.h, attached by the dialog) the window shrinks further, the controls keep the
+//     template's layout and the bars reach the rest;
 //   * resizing moves every control into the same share of the larger window: a control's slot is its rectangle
 //     scaled by the window's growth. Lists, multi-line text and group boxes fill their slot; buttons and check boxes
 //     keep their size in the middle of their slot; a one-line text fills its slot across. Slots of controls that did
@@ -67,6 +69,9 @@ static void RzCapture(HWND dialog, RzState *s) {
 }
 
 static void RzLayout(HWND dialog, RzState *s, int w, int h) {
+    // never squeezed below the template: a smaller window scrolls to the rest (scroll_both.h, VV's kit does the same)
+    if (w < s->w0) w = s->w0;
+    if (h < s->h0) h = s->h0;
     if (!s->captured) RzCapture(dialog, s);
     HDWP batch = BeginDeferWindowPos(s->count);
     for (int i = 0; i < s->count; ++i) {
