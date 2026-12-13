@@ -2177,6 +2177,15 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
     InstallTreeNames();                      // the Family Tree's last names on a second line (owner, 2026-12-08)
     if (SettingOn(L"Translations", false))   // last: after the text companions
         LoadTranslationsCompanion();
+    // HD Graphics (the Upscaling tab; "Sharp Picture.ini" HDScale): vf1sharp.dll's HD renderer starts after every
+    // other companion, so Skin Tones' hook on the game's blitter is in place for it to follow, and still before the
+    // game's own Init, so every picture the game loads is met by it. Off (no HDScale): it does nothing.
+    if (SettingOn(L"SharpPicture", false)) {
+        HMODULE sharp = GetModuleHandleW(L"vf1sharp.dll");
+        typedef int (__cdecl *StartHdFn)();
+        StartHdFn startHd = sharp ? (StartHdFn)GetProcAddress(sharp, "VF1SharpPicture_StartHD") : 0;
+        if (startHd) startHd();
+    }
 }
 
 extern "C" __declspec(dllexport) void __cdecl VF1Fun_StoreCreated(void *scene) {

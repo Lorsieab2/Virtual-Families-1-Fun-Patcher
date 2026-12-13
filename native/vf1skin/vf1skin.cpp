@@ -1761,6 +1761,13 @@ enum { ROW_COUNT = 1024 };
 static const unsigned ROW_BYTES_MOST = 96u << 20;
 static Row Rows[ROW_COUNT];
 static unsigned RowClock, RowBytes;
+// HD Graphics (vf1sharp.dll), when it follows this DLL's blit hook (VF1Skin_ChainBlit): told when a row is kept (it
+// never changes after, so HD makes its HD art once, from the sheet's: the sheet, the row's height and index) and
+// when it is freed. Null otherwise.
+typedef void (__cdecl *HdRowKeptFn)(void *row, const void *sheet, int cellHeight, int index);
+typedef void (__cdecl *HdRowFn)(void *);
+static HdRowKeptFn HdRowKept;
+static HdRowFn HdRowFreed;
 
 static unsigned RowSize(const SdlSurface *s) { return (unsigned)s->pitch * (unsigned)s->h; }
 
@@ -1770,6 +1777,7 @@ static void DropOldest(const Row *keep) {
         if (Rows[i].surface && &Rows[i] != keep && (!oldest || Rows[i].used < oldest->used)) oldest = &Rows[i];
     if (!oldest) return;
     RowBytes -= RowSize(oldest->surface);
+    if (HdRowFreed) HdRowFreed(oldest->surface);   // HD Graphics lets its copy go (VF1Skin_ChainBlit)
     FreeSurface(oldest->surface);
     oldest->surface = 0;
     --VF1Skin_Status.rows;
@@ -2246,6 +2254,7 @@ static SdlSurface *RowFor(int sheet, const SdlSurface *from, int cellHeight, int
     if (!made) made = MakeRow(sheet, from, cellHeight, row, tone);
     if (!made) return 0;
     free_->surface = made;
+    if (HdRowKept) HdRowKept(made, from, cellHeight, row);   // HD Graphics makes its HD art once (VF1Skin_ChainBlit)
     free_->sheet = (unsigned short)sheet;
     free_->row = (unsigned short)row;
     free_->tone = (unsigned char)tone;
@@ -2339,6 +2348,18 @@ static __declspec(naked) void BlitHook() {
     go:
         jmp dword ptr [EntryNext + 4 * E_BLIT]
     }
+}
+
+// HD Graphics (vf1sharp.dll's HD renderer, started after this DLL) follows this hook rather than the game's blitter
+// entry this DLL holds: from now on BlitHook goes on to `handler` (with the very same stack: the swapped row is what
+// it sees), and `handler` goes on to what BlitHook went to before, which is returned. `kept` and `freed` hear of the
+// rows (HdRowKept, HdRowFreed). Called again with that returned address (and nulls) to undo. Null when Skin Tones is
+// not installed (nothing changed).
+extern "C" __declspec(dllexport) void *__cdecl VF1Skin_ChainBlit(void *handler, HdRowKeptFn kept, HdRowFn freed) {
+    if (!handler || !VF1Skin_Status.installed) return 0;
+    HdRowKept = kept;
+    HdRowFreed = freed;
+    return InterlockedExchangePointer(&EntryNext[E_BLIT], handler);
 }
 
 // Each hook: work out the tone, note it (keeping the one before), run the game's own function with the very same
