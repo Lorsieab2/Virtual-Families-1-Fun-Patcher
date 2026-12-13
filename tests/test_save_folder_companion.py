@@ -39,17 +39,42 @@ def test_the_copy_reads_the_choice_file_this_patcher_writes():
     assert "VvfpStartup" in definition
 
 
-def test_vf1fun_starts_it_first_and_only_with_a_choice_file():
-    source = (ROOT / "native" / "vf1fun" / "vf1fun.cpp").read_text(encoding="utf-8")
-    startup = source[source.index("VF1Fun_Startup("):]
-    body = startup[startup.index("{"):]
-    first_load = min(i for i in (body.find("LoadLibrary"), body.find("LoadSaveFolderCompanion();"),
-                                 body.find("LoadFixCompanion(")) if i >= 0)
-    assert body.find("LoadSaveFolderCompanion();") == first_load
+def test_vf1fun_starts_it_before_winmain_and_only_with_a_choice_file():
+    """VF1Fun_EarlyStartup (called by the stub before WinMain) starts it; VF1Fun_Startup (theGame::Init) does not."""
+    source = (ROOT / "native" / "vf1fun" / "vf1fun.cpp").read_text(encoding="utf-8").replace("\r\n", "\n")
+    early = source[source.index("void __cdecl VF1Fun_EarlyStartup()"):]
+    early = early[:early.index("\n}\n")]
+    assert "LoadSaveFolderCompanion();" in early
+    startup = source[source.index("void __cdecl VF1Fun_Startup()"):]
+    startup = startup[:startup.index("\n}\n")]
+    assert "LoadSaveFolderCompanion" not in startup
     loader = source[source.index("static void LoadSaveFolderCompanion()"):]
-    loader = loader[:loader.index("\n}\n") if "\n}\n" in loader else loader.index("\r\n}\r\n")]
+    loader = loader[:loader.index("\n}\n")]
     assert loader.index('L"VF1 Save Folder.txt"') < loader.index("GetFileAttributesW") < loader.index("LoadLibraryW")
     assert 'L"VF1 Save Folder.dll"' in loader and '"VvfpStartup"' in loader and "__stdcall" in loader
+
+
+def test_the_stub_runs_before_winmain():
+    """The C runtime's call to WinMain goes to the stub's winmain_entry, which loads vf1fun.dll, calls
+    VF1Fun_EarlyStartup, restores every register and jumps to WinMain: as the Virtual Villagers patcher's stub."""
+    import capstone
+    stub = json.loads(vp.STUB.read_text())
+    code_va = int(stub["code_va"], 16)
+    code = bytes.fromhex(stub["code"])
+    entry = int(stub["winmain_entry"], 16)
+    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    ins = list(md.disasm(code[entry - code_va:entry - code_va + 64], entry))
+    words = [(i.mnemonic, i.op_str) for i in ins]
+    assert words[0][0] in ("pushad", "pushal")
+    assert words[1][0] == "call"
+    assert b"VF1Fun_EarlyStartup\0" in code
+    jmp = next(k for k, w in enumerate(words) if w[0] == "jmp")
+    assert words[jmp - 1][0] in ("popad", "popal") and int(words[jmp][1], 16) == vp.WINMAIN
+    assert any(w[0] == "call" and w[1] == "eax" for w in words[:jmp])
+    # The site is the runtime's call to WinMain (`push 0x400000; call WinMain`) in __tmainCRTStartup, which runs
+    # before any game code: every one of MakePath's (0x402FC0) twelve callers is game code that WinMain reaches.
+    assert vp.WINMAIN_EXPECTED[0] == 0xE8
+    assert vp.WINMAIN_SITE + 5 + int.from_bytes(vp.WINMAIN_EXPECTED[1:], "little", signed=True) == vp.WINMAIN
 
 
 def test_no_import_redirect_is_left():

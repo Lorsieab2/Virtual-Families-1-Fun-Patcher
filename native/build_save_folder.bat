@@ -11,5 +11,5 @@ set "BUILD=%ROOT%\build"
 if not "%VF1_BUILD_DIR%"=="" set "BUILD=%VF1_BUILD_DIR%"
 if not exist "%BUILD%" mkdir "%BUILD%"
 call "C:\Program Files\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars32.bat" >nul || exit /b 1
-cl /nologo /LD /O2 /MT "%ROOT%\native\vvfp_save_folder\vvfp_save_folder.c" /Fo"%BUILD%\vvfp_save_folder.obj" /link /Brepro "/DEF:%ROOT%\native\vvfp_save_folder\vvfp_save_folder.def" "/OUT:%BUILD%\VF1 Save Folder.dll" /RELEASE kernel32.lib || exit /b 1
+cl /nologo /LD /O2 /MT "%ROOT%\native\vvfp_save_folder\vvfp_save_folder.c" /Fo"%BUILD%\vvfp_save_folder.obj" /link /Brepro "/DEF:%ROOT%\native\vvfp_save_folder\vvfp_save_folder.def" "/OUT:%BUILD%\VF1 Save Folder.dll" "/IMPLIB:%BUILD%\vvfp_save_folder.lib" /RELEASE kernel32.lib || exit /b 1
 if not exist "%BUILD%\VF1 Save Folder.dll" exit /b 1

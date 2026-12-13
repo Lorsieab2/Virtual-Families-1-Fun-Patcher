@@ -1550,9 +1550,11 @@ static bool ReadFreeCheatsSetting() {
 // none, so the game keeps making LDW\<exe name> inside it and every companion follows; when it cannot (a drive not
 // connected, a folder that cannot be made), the game saves in Documents as the stock game, it is logged ("VF1 Save
 // Folder Log.txt") and the player is told once.
-// Started here FIRST, before vf1gamelog.dll and every other companion and before theGame::Init (the game builds no
-// save path before it), and only when its choice file, "VF1 Save Folder.txt", is beside it: with none, nothing is
-// loaded and the game is the stock game. The patcher writes the file when a folder is picked
+// Started BEFORE WinMain, as the Virtual Villagers patcher starts it (its native/vvfp_startup): the loader stub's
+// winmain_entry (tools/build_stub.py) replaces the C runtime's call to WinMain and calls VF1Fun_EarlyStartup below,
+// so the companion is in place before the game first asks for Documents (the game makes Documents\LDW\<exe name>
+// before theGame::Init: a live test, 2026-12-12) and before vf1gamelog.dll and every other companion. Only when its
+// choice file, "VF1 Save Folder.txt", is beside it: with none, nothing is loaded and the game is the stock game. The patcher writes the file when a folder is picked
 // (patcher/vf1_save_folder.py); changing the folder rewrites only that file.
 static void LoadSaveFolderCompanion() {
     wchar_t path[MAX_PATH];
@@ -2059,9 +2061,14 @@ extern "C" __declspec(dllexport) void __cdecl VF1Fun_Tick() {
 
 // Called once at startup, from theGame::Init's vtable slot, before the real
 // Init runs. Only plain memory writes here: the game is not set up yet.
+// Called by the loader stub before WinMain (winmain_entry): only the save folder companion starts here; everything
+// else waits for VF1Fun_Startup at theGame::Init, as before. Reads nothing of the game's.
+extern "C" __declspec(dllexport) void __cdecl VF1Fun_EarlyStartup() {
+    LoadSaveFolderCompanion();
+}
+
 extern "C" __declspec(dllexport) void __cdecl VF1Fun_Startup() {
     InitSettingsPath();
-    LoadSaveFolderCompanion();              // first: before anything finds or writes a save path
     if (SettingOn(L"KeepGameLog", false))   // first: before anything can write a line of the game's log
         LoadGameLogCompanion();
     float rate = ReadSetting(L"InterestRate", -1.f);

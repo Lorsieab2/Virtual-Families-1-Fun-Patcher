@@ -166,7 +166,7 @@ def test_the_executable_patch_adds_no_text():
     narrow = {m.decode() for m in re.findall(rb"[\x20-\x7e]{4,}", stub)}
     wide = {m.decode("utf-16-le") for m in re.findall(rb"(?:[\x20-\x7e]\x00){4,}", stub)}
     assert narrow <= {"kernel32.dll", "GetModuleFileNameW", "LoadLibraryW", "VF1Fun_Startup", "VF1Fun_StoreCreated",
-                      "VF1Fun_Tick"}, narrow
+                      "VF1Fun_Tick", "VF1Fun_EarlyStartup"}, narrow
     assert all(w.endswith("Virtual Families 1 Patcher Files\\vf1fun.dll") for w in wide), wide
 
 
