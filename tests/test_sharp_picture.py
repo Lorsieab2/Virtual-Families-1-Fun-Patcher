@@ -676,7 +676,8 @@ def run(out: Path, mode: str, fit: str = "bars", mouse: bool = True, big: bool =
 
 def test_the_shipped_dll_exports_and_imports(harness):
     pefile = pytest.importorskip("pefile")
-    shipped = {"VF1SharpPicture_Startup", "VF1SharpPicture_Installed", "VF1SharpPicture_Rect"}
+    shipped = {"VF1SharpPicture_Startup", "VF1SharpPicture_Installed", "VF1SharpPicture_Rect",
+               "VF1SharpPicture_StartHD"}
     for name, exports in (("vf1sharp.dll", shipped),
                           ("vf1sharp.test.dll", shipped | {"VF1SharpPicture_TestPicture",
                                                            "VF1SharpPicture_TestUseModule",
