@@ -243,6 +243,25 @@ static void SetStoryValues(HWND dlg) {
     ShowStoryValues(dlg);
 }
 
+// The Story buttons that charge show what they charge now, as the Upgrades menu's (vf1fun.cpp): "Pick an Event
+// ($2,000)...", the Prices slider's price, "(free)" with Free and Guaranteed Cheats.
+static const wchar_t *StoryDiceText(wchar_t *out, int cap) {
+    int price = RollTheDiceCost();
+    wchar_t cost[48];
+    DuMoney(cost, 48, price);
+    if (price) swprintf(out, cap, TR(L"Roll the Dice (%ls)..."), cost);
+    else wcscpy_s(out, cap, TR(L"Roll the Dice (free)..."));
+    return out;
+}
+static const wchar_t *StoryReviveText(wchar_t *out, int cap) {
+    int price = RevivePrice();
+    wchar_t cost[48];
+    DuMoney(cost, 48, price);
+    if (price) swprintf(out, cap, TR(L"Revive a Family Member (%ls)..."), cost);
+    else wcscpy_s(out, cap, TR(L"Revive a Family Member (free)..."));
+    return out;
+}
+
 static INT_PTR CALLBACK StoryProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
     case WM_INITDIALOG: {
@@ -251,9 +270,11 @@ static INT_PTR CALLBACK StoryProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
             bool on = link.menu ? (menu && IsWindowEnabled(GetDlgItem(menu, link.menu))) : ReviveCount != 0;
             EnableWindow(GetDlgItem(dlg, link.id), on);
         }
-        if (gFreeCheats) {
-            SetDlgItemTextW(dlg, ID_ST_PICK, TR(L"Pick an Event (free)..."));
-            SetDlgItemTextW(dlg, ID_ST_DICE, TR(L"Roll the Dice (free)..."));
+        {   // what each charges now: the Prices slider's price, "(free)" with Free and Guaranteed Cheats
+            wchar_t label[160];
+            SetDlgItemTextW(dlg, ID_ST_PICK, PickButtonText(label, 160));
+            SetDlgItemTextW(dlg, ID_ST_DICE, StoryDiceText(label, 160));
+            SetDlgItemTextW(dlg, ID_ST_REVIVE, StoryReviveText(label, 160));
         }
         UseNameFont(dlg, ID_ST_LIST);
         int stop = 90;

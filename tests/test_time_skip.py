@@ -98,7 +98,14 @@ def test_the_details_upgrades_window_sells_it_and_the_story_page_does_not():
     proc = details.split("static INT_PTR CALLBACK DuProc(", 1)[1].split("\n}\n", 1)[0]
     assert "SetDlgItemTextW(dlg, ID_DU_SKIP, TimeSkipButtonText(skip, 128));" in proc
     assert "EnableWindow(GetDlgItem(dlg, ID_DU_SKIP), DuTimeSkipOffered());" in proc
-    assert "if (id == ID_DU_SKIP) {\n            if (DuTimeSkipOffered()) TimeSkipClicked(dlg);" in proc
+    assert "if (id == ID_DU_SKIP) {\n" in proc
+    # VV (vv1_origins_icons.c: VvfpStoryChooseTimeSkip returns 1, then EndDialog): once the skip has started the
+    # window closes, so the game runs; refused or cancelled, it stays open
+    assert "            if (DuTimeSkipOffered() && TimeSkipClicked(dlg)) EndDialog(dlg, 0);" in proc
+    assert "static bool TimeSkipClicked(HWND dlg) {" in SKIP
+    clicked = SKIP.split("static bool TimeSkipClicked(HWND dlg) {", 1)[1].split("\n}\n", 1)[0]
+    assert "return true;" not in clicked.replace("    MessageTitled(dlg, s, title);\n    return true;", "")
+    assert clicked.rstrip().endswith("MessageTitled(dlg, s, title);\n    return true;")
     assert 'static bool DuTimeSkipOffered() { return SettingOn(L"TimeControls", true); }' in details
     template = details.split("static Template &DuTemplate()", 1)[1].split("\n}\n", 1)[0]
     assert "ID_DU_SKIP" in template
@@ -168,7 +175,7 @@ extern "C" __declspec(dllexport) void __cdecl T_AfterLoad(void *state, int slot)
 extern "C" __declspec(dllexport) void __cdecl T_AfterSave(void *state, int slot) { TimeSkipAfterSave(state, slot); }
 extern "C" __declspec(dllexport) int __cdecl T_Charged() { return gTimeSkip.charged; }
 extern "C" __declspec(dllexport) int __cdecl T_InSave() { return gTimeSkip.inSave; }
-extern "C" __declspec(dllexport) void __cdecl T_Click() { TimeSkipClicked((HWND)0x77); }
+extern "C" __declspec(dllexport) int __cdecl T_Click() { return TimeSkipClicked((HWND)0x77) ? 1 : 0; }
 extern "C" __declspec(dllexport) void __cdecl T_WarpClick() { TimeControlsWarpClicked((HWND)0x77); }
 extern "C" __declspec(dllexport) const wchar_t *__cdecl T_BuyWarp() { return BuyService(SV_TIME_WARP, -1); }
 extern "C" __declspec(dllexport) const wchar_t *__cdecl T_Label() {
@@ -677,7 +684,7 @@ def test_the_buttons_label(emu):
 def click(e, years=0, answers=()):
     e.years = years
     e.answers[:] = list(answers)
-    e.call(e.dll_export("T_Click"))
+    return e.call(e.dll_export("T_Click"))        # 1 when the skip started (the Villager Upgrades window then closes)
 
 
 def boxes(e):
@@ -690,7 +697,7 @@ def purchase(kind, *lines):
 
 def test_a_bought_skip_asks_the_years_then_the_price_then_starts(emu):
     set_money(emu, 5000)
-    click(emu, 6, [1])                                        # OK on the price question
+    assert click(emu, 6, [1]) == 1                            # OK on the price question: it started
     assert [x[0] for x in emu.log if x[0] in ("years box", "message")] == ["years box", "message", "message"]
     assert boxes(emu) == [
         ("Choose Time Skip Amount", "Do you want to buy Choose Time Skip Amount (6 years) for $2,000?\r\nThe family "
@@ -714,7 +721,7 @@ def test_one_year_is_said_as_one_year(emu):
 
 def test_paused_is_refused_before_anything_opens(emu):
     emu.w32(emu.gs + SPEED, 1009)
-    click(emu, 6, [1])
+    assert click(emu, 6, [1]) == 0                            # not started: the window stays open
     assert ("years box",) not in emu.log
     assert boxes(emu) == [("Choose Time Skip Amount", "Choose Time Skip Amount is unavailable while the game is "
                                                       "paused. No money has been deducted.")]
@@ -753,9 +760,9 @@ def test_nobody_at_home_is_refused_before_the_years(emu):
 
 def test_cancel_on_the_years_or_the_price_charges_nothing(emu):
     set_money(emu, 5000)
-    click(emu, 0)                                              # Cancel, Esc or the X on the years box
+    assert click(emu, 0) == 0                                  # Cancel, Esc or the X on the years box
     assert messages(emu) == []                                 # nothing said
-    click(emu, 6, [2])                                         # Cancel on the price question
+    assert click(emu, 6, [2]) == 0                             # Cancel on the price question
     assert state(emu)[0] == 0 and charges(emu) == [] and money(emu) == 5000
     assert records(emu) == [
         purchase("Purchase cancelled", "Item: Choose Time Skip Amount", "Price: $2000", "Charged: nothing",
@@ -766,7 +773,7 @@ def test_cancel_on_the_years_or_the_price_charges_nothing(emu):
 
 def test_money_is_checked_after_the_price_question(emu):
     set_money(emu, 1500)
-    click(emu, 6, [1])
+    assert click(emu, 6, [1]) == 0
     assert ("years box",) in emu.log
     assert boxes(emu)[1:] == [("Not enough money", "This costs $2000, and your family has $1500.")]
     assert state(emu)[0] == 0 and money(emu) == 1500

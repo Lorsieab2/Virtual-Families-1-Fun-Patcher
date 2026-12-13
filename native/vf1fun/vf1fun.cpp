@@ -1091,6 +1091,60 @@ static bool ShowCustomEvents(HWND owner);   // custom_events.inc
 
 static bool SettingOn(const wchar_t *key, bool fallback);
 
+// The priced buttons show the price they charge now (VV's story_bridge.h: "%s (%d,%03d tech points)..." from the live
+// price): the Prices slider, "(free)" with Free and Guaranteed Cheats, as the Virtual Families 2 patcher's Story page.
+static void DuMoney(wchar_t *out, int cap, long long amount);   // time_skip.inc: "$2,000"
+static int PickAnEventCost();                                  // events.inc
+static int CustomEventCost();                                  // custom_events.inc
+static const wchar_t *DiceButtonText(wchar_t *out, int cap) {
+    int price = RollTheDiceCost();
+    wchar_t cost[48];
+    DuMoney(cost, 48, price);
+    if (price) swprintf(out, cap, TR(L"Roll the Dice (%ls): a Popup Event now"), cost);
+    else wcscpy_s(out, cap, TR(L"Roll the Dice (free): a Popup Event now"));
+    return out;
+}
+static const wchar_t *PickButtonText(wchar_t *out, int cap) {
+    int price = PickAnEventCost();
+    wchar_t cost[48];
+    DuMoney(cost, 48, price);
+    if (price) swprintf(out, cap, TR(L"Pick an Event (%ls)..."), cost);
+    else wcscpy_s(out, cap, TR(L"Pick an Event (free)..."));
+    return out;
+}
+static const wchar_t *CustomButtonText(wchar_t *out, int cap) {
+    int price = CustomEventCost();
+    wchar_t cost[48];
+    DuMoney(cost, 48, price);
+    if (price) swprintf(out, cap, TR(L"Custom Events (%ls)..."), cost);
+    else wcscpy_s(out, cap, TR(L"Custom Events (free)..."));
+    return out;
+}
+
+// Roll the Dice, bought as every Virtual Villagers purchase is (VV's one question, then the money, then "X
+// completed."; the Villager Upgrades window's words): true when bought. Cancel and not enough money are logged.
+static bool BuyRollTheDice(HWND dlg) {
+    const wchar_t *title = TR_N(L"Upgrades Menu");
+    int cost = RollTheDiceCost();
+    wchar_t s[300], money[48];
+    DuMoney(money, 48, cost);
+    swprintf(s, 300, TR(L"Do you want to buy %ls for %ls?\nPress OK to confirm, or Cancel."), TR(L"Roll the Dice"),
+             money);
+    if (!AskOkCancel(dlg, s, title)) {
+        LogPurchase(PURCHASE_CANCELLED, LOG_EN(L"Roll the Dice"), 0, cost, LOG_EN(L"Cancel on the price question"));
+        return false;
+    }
+    if (CurrentMoney() < cost) {
+        MessageTitled(dlg, TR_N(L"Not enough money."), title);
+        swprintf(s, 300, LOG_EN(L"not enough money ($%.0f)"), CurrentMoney());
+        LogPurchase(PURCHASE_REFUSED, LOG_EN(L"Roll the Dice"), 0, cost, s);
+        return false;
+    }
+    swprintf(s, 300, TR(L"%ls completed."), TR(L"Roll the Dice"));
+    MessageTitled(dlg, s, title);
+    return true;
+}
+
 static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
     case WM_INITDIALOG:
@@ -1109,9 +1163,12 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         EnableWindow(GetDlgItem(dlg, ID_UP_TIME), SettingOn(L"TimeControls", true));
         EnableWindow(GetDlgItem(dlg, ID_UP_PURCHASES), SettingOn(L"SpecialUpgrades", true));
         EnableWindow(GetDlgItem(dlg, ID_UP_SERVICES), SettingOn(L"SpecialUpgrades", true));
-        if (gFreeCheats) SetDlgItemTextW(dlg, ID_UP_DICE, TR(L"Roll the Dice (free): a Popup Event now"));
-        if (gFreeCheats) SetDlgItemTextW(dlg, ID_UP_PICK, TR(L"Pick an Event (free)..."));
-        if (gFreeCheats) SetDlgItemTextW(dlg, ID_UP_CUSTOM, TR(L"Custom Events (free)..."));
+        {   // what each charges now: "$2,000" times the Prices slider, "(free)" with Free and Guaranteed Cheats
+            wchar_t label[160];
+            SetDlgItemTextW(dlg, ID_UP_DICE, DiceButtonText(label, 160));
+            SetDlgItemTextW(dlg, ID_UP_PICK, PickButtonText(label, 160));
+            SetDlgItemTextW(dlg, ID_UP_CUSTOM, CustomButtonText(label, 160));
+        }
         EnableWindow(GetDlgItem(dlg, ID_UP_FAMILY), SettingOn(L"CheatUpgrades", true));
         EnableWindow(GetDlgItem(dlg, ID_UP_STORY), SettingOn(L"CheatUpgrades", true));
         // Clothing and Hairstyles gives any outfit or hairstyle for free: it also needs Free and Guaranteed Cheats.
@@ -1148,24 +1205,7 @@ static INT_PTR CALLBACK UpgradesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             if (gFamilyAction) EndDialog(dlg, 0);  // Evict / Adopt New Person leave the store
             break;
         case ID_UP_DICE:
-            {
-                wchar_t s[120];
-                if (CurrentMoney() < RollTheDiceCost()) {
-                    swprintf(s, 120, TR(L"Roll the Dice costs $%d, and you don't have enough money."), RollTheDiceCost());
-                    Message(dlg, s);
-                    swprintf(s, 120, LOG_EN(L"not enough money ($%.0f)"), CurrentMoney());
-                    LogPurchase(PURCHASE_REFUSED, LOG_EN(L"Roll the Dice"), 0, RollTheDiceCost(), s);
-                    break;
-                }
-                swprintf(s, 120, TR(L"Roll the Dice for $%d? A Popup Event happens right away."), RollTheDiceCost());
-                if (!Confirm(dlg, s)) {
-                    LogPurchase(PURCHASE_CANCELLED, LOG_EN(L"Roll the Dice"), 0, RollTheDiceCost(),
-                                LOG_EN(L"No on the price question"));
-                    break;
-                }
-                swprintf(s, 120, TR(L"Purchased: Roll the Dice ($%d)."), RollTheDiceCost());
-                Message(dlg, s);
-            }
+            if (!BuyRollTheDice(dlg)) break;
             // The event shows the game's own dialog, so this one closes first.
             RollPending = true;
             EndDialog(dlg, 0);

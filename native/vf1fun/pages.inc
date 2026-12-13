@@ -292,15 +292,29 @@ static INT_PTR CALLBACK PurchasesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                     swprintf(text, 300, TR(L"%s removed."), Tr(p.name));
                     Message(dlg, text);
                 }
-            } else if (CurrentMoney() < PurchasePrice(p)) {
-                Message(dlg, TR_N(L"You don't have enough money for that."));
             } else {
-                swprintf(text, 300, TR(L"Buy %s for $%d?"), Tr(p.name), PurchasePrice(p));
-                if (Confirm(dlg, text)) {
+                // VV's one question for every purchase, then the money, then "X completed." (the Villager Upgrades
+                // window's words); a cancel and too little money are written to the Family History log.
+                const wchar_t *title = TR_N(L"Special Upgrades");
+                wchar_t cost[48];
+                DuMoney(cost, 48, PurchasePrice(p));
+                swprintf(text, 300, TR(L"Do you want to buy %ls for %ls?\nPress OK to confirm, or Cancel."), Tr(p.name),
+                         cost);
+                bool ok = AskOkCancel(dlg, text, title);
+                if (!ok) {
+                    LogPurchase(PURCHASE_CANCELLED, LOG_EN(p.name), 0, PurchasePrice(p),
+                                LOG_EN(L"Cancel on the price question"));
+                } else if (CurrentMoney() < PurchasePrice(p)) {
+                    MessageTitled(dlg, TR_N(L"Not enough money."), title);
+                    swprintf(text, 300, LOG_EN(L"not enough money ($%.0f)"), CurrentMoney());
+                    LogPurchase(PURCHASE_REFUSED, LOG_EN(p.name), 0, PurchasePrice(p), text);
+                    ok = false;
+                }
+                if (ok) {
                     int rate = BankRate();
                     long long moneyBefore = (long long)CurrentMoney();
                     MoneyAdjust(Money, (float)-PurchasePrice(p), false);
-                    swprintf(text, 300, TR(L"Purchased: %s."), Tr(p.name));
+                    swprintf(text, 300, TR(L"%ls completed."), Tr(p.name));
                     // VF2's purchase popups.
                     if (p.owned == &VillageState::brokerage) BuyBrokerage();
                     else if (p.owned == &VillageState::foodClub) {
@@ -315,7 +329,7 @@ static INT_PTR CALLBACK PurchasesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                         swprintf(text, 300, TR(L"You have a gardener! No more pesky weeds."));
                     } else gVillage.*p.owned = 1;
                     LogPurchase(p, true, moneyBefore, rate);
-                    Message(dlg, text);
+                    MessageTitled(dlg, text, title);
                 }
             }
             ApplyVillageEffects();
@@ -351,7 +365,7 @@ static const int kSpeedSlow = 20;
 
 static int TimeControlsWarpPrice();                        // services.inc: the Services page's Time Warp price
 static const wchar_t *TimeControlsWarp();                  // services.inc: buys it (0 when done, else the reason)
-static void TimeSkipClicked(HWND dlg);                     // time_skip.inc: Choose Time Skip Amount
+static bool TimeSkipClicked(HWND dlg);                     // time_skip.inc: Choose Time Skip Amount (true: started)
 static const wchar_t *TimeSkipButtonText(wchar_t *out, int cap);   // time_skip.inc: its button's label
 static bool TimeSkipRefusesTimeWarp(HWND dlg);              // time_skip.inc: no Time Warp while a skip runs
 

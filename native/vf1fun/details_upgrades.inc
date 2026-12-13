@@ -784,7 +784,8 @@ static INT_PTR CALLBACK DuProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     case WM_COMMAND: {
         int id = LOWORD(wp);
         if (id == ID_DU_SKIP) {
-            if (DuTimeSkipOffered()) TimeSkipClicked(dlg);
+            // Once the skip has started this window closes, so the game runs (VV: the menu closes, then the skip).
+            if (DuTimeSkipOffered() && TimeSkipClicked(dlg)) EndDialog(dlg, 0);
         } else if (id >= ID_DU_BUY && id < ID_DU_BUY + DU_ROWS) {
             int row = id - ID_DU_BUY;
             if (row == DU_LOOKS) DuShowPicker(dlg, gDuWho);
