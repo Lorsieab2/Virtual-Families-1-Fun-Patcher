@@ -518,7 +518,7 @@ static void AfterLoad(void *state, int slot) {
         if (h != INVALID_HANDLE_VALUE) break;
         error = GetLastError();
         if (error != ERROR_SHARING_VIOLATION && error != ERROR_LOCK_VIOLATION && error != ERROR_ACCESS_DENIED) break;
-        Sleep(250);
+        Sleep(k == 0 ? 10 : k == 1 ? 40 : k == 2 ? 200 : k == 3 ? 750 : 0);   // about a second in all; a short hold waits 10 ms
     }
     if (h == INVALID_HANDLE_VALUE) {
         if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND) { VF1Slots_Status.lastLoad = 2; return; }
@@ -574,7 +574,7 @@ static void AfterSave(void *state, int slot) {
     BOOL ok = WriteFile(h, file, kFileSize, &written, 0) && written == kFileSize;
     if (ok) ok = FlushFileBuffers(h);
     CloseHandle(h);
-    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    if (!ok || !MoveFileExA(temp, path, MOVEFILE_REPLACE_EXISTING)) {
         DeleteFileA(temp);
         VF1Slots_Status.lastSave = 3;
         return;

@@ -768,6 +768,139 @@ def test_records_go_to_the_current_slot(built):
     assert w.headings(slot=3) == [STAMP + "Arrived 1"]
 
 
+# ------------------------------------------------------------------ the counters kept in memory
+HISTORY = "\\Logs\\Family History\\Family History {}.txt"
+LONG_KIND = "A record kind far longer than any the log keeps in memory"
+ARRIVED_HIGH = max((i * 7919) % 900 + 1 for i in range(1981) if i % 5 == 2)      # the Arrived in _old_log(1985)
+
+
+def _history_reads(w):
+    """Counts the DLL's opens of a Family History file for reading (the whole-log reads the counters replace)."""
+    reads = [0]
+    create = w.e.imports["CreateFileA"]
+
+    def counted(e):
+        if "family history" in e.cstr(e.arg(0)).lower() and e.arg(4) == 3:     # OPEN_EXISTING: ReadWhole
+            reads[0] += 1
+        return create(e)
+    w.e.imports["CreateFileA"] = counted
+    return reads
+
+
+def _old_log(records):
+    """A log an earlier session wrote: numbers out of order, headings NextNumber does not count, a long kind."""
+    kinds = ("Note", "Achievement unlocked", "Arrived", "Left Home", LONG_KIND)
+    out = ["Family: Hopkins (Save 1)\r\n"]
+    for i in range(records - 4):
+        kind = kinds[i % len(kinds)]
+        out.append(f"{STAMP}{kind} {(i * 7919) % 900 + 1}\r\n  x\r\n\r\n")
+    out.append(f"{STAMP}Note 950 and more\r\n  x\r\n\r\n")             # not "Note <n>": not counted
+    out.append(f"{STAMP}Note 0960\r\n  x\r\n\r\n")                     # counted as 960
+    out.append(f"[backfilled, no date] Achievement unlocked 970\r\n  x\r\n\r\n")
+    out.append(f"{STAMP}Notes 990\r\n  x\r\n\r\n")                     # another kind
+    return "".join(out).encode()
+
+
+def _some_records(w, count, before_each=None, start=0):
+    for i in range(start, start + count):
+        if before_each:
+            before_each(w)
+        k = i % 5
+        if k == 0:
+            w.patcher_record("Note", -1, f"Line {i}\n")
+        elif k == 1:
+            w.patcher_record("Achievement unlocked", -1, f"Patcher achievement: {i}\n")
+        elif k == 2:
+            w.event(4, 1)                                                   # Arrived
+        elif k == 3:
+            w.patcher_record(LONG_KIND[:47], -1, "x\n")                      # the longest kind a record takes
+        else:
+            w.patcher_record("Brand new kind", -1, "x\n")
+
+
+def _log_files(w):
+    return {f: w.fs.files[f] for f in w.fs.under(w.root() + "\\Logs\\Family History")}
+
+
+def test_the_counters_kept_in_memory_write_the_same_log_as_reading_every_file(built):
+    """A log near the 2000-record rollover: 30 records with the counters kept in memory, and the same 30 with every
+    file read again before each one (another program touches the files), are the same bytes: the same numbers, the
+    same rollover into "Family History 2.txt", the same text. Kept in memory, no record reads the files again."""
+    logs = {}
+    for fresh in (False, True):
+        w = family(built)
+        path = w.root() + HISTORY.format(1)
+        w.fs.write(path, _old_log(1985))
+        reads = _history_reads(w)
+
+        def touch_all(w):
+            for f in list(_log_files(w)):
+                w.fs.touch(f)
+        _some_records(w, 1, touch_all if fresh else None)
+        first = reads[0]
+        _some_records(w, 29, touch_all if fresh else None, start=1)
+        if fresh:
+            assert reads[0] - first >= 29                       # every record read the files again
+        else:
+            assert first >= 1 and reads[0] == first             # the first record read the files; none since
+        logs[fresh] = _log_files(w)
+        assert len(w.records(n=1)) == 2000 and len(w.records(n=2)) == 15
+        heads = [h.split("] ", 1)[1] for h in w.headings(n=1)[-15:] + w.headings(n=2)]
+        assert heads[:5] == ["Note 961", "Achievement unlocked 971", f"Arrived {ARRIVED_HIGH + 1}",
+                             LONG_KIND[:47] + " 1", "Brand new kind 1"]
+        assert heads[-5:] == ["Note 966", "Achievement unlocked 976", f"Arrived {ARRIVED_HIGH + 6}",
+                              LONG_KIND[:47] + " 6", "Brand new kind 6"]
+    assert logs[False] == logs[True]
+
+
+def test_the_counters_read_the_files_again_when_anything_else_changed_them(built):
+    w = family(built)
+    reads = _history_reads(w)
+    one, two = w.root() + HISTORY.format(1), w.root() + HISTORY.format(2)
+    w.patcher_record("Note", -1, "x\n")
+    w.patcher_record("Note", -1, "x\n")
+    assert w.headings()[-1].endswith("] Note 2")
+    # another program appends a record to the newest file
+    w.fs.write(one, w.fs.read(one) + f"{STAMP}Note 50\r\n  x\r\n\r\n".encode())
+    w.patcher_record("Note", -1, "x\n")
+    assert w.headings()[-1].endswith("] Note 51")
+    # an older file changed to the same size (only its last-write time says so)
+    w.fs.write(two, f"{STAMP}Note 60\r\n  x\r\n\r\n".encode())     # a newer file appears: records go there
+    w.patcher_record("Note", -1, "x\n")
+    assert w.headings(n=2)[-1].endswith("] Note 61")
+    w.fs.write(one, w.fs.read(one).replace(b"Note 50\r\n", b"Note 90\r\n"))
+    w.patcher_record("Note", -1, "x\n")
+    assert w.headings(n=2)[-1].endswith("] Note 91")
+    # the newest file is removed: records go back to the first
+    w.fs.files.pop(w.fs.key(two))
+    w.patcher_record("Note", -1, "x\n")
+    assert w.headings()[-1].endswith("] Note 91")
+    # a failed write: nothing is written and nothing counted; the next record reads the files again
+    w.fs.locked.add(w.fs.key(one))
+    w.patcher_record("Note", -1, "x\n")
+    w.fs.locked.clear()
+    assert w.headings()[-1].endswith("] Note 91")
+    before = reads[0]
+    w.patcher_record("Note", -1, "x\n")
+    assert w.headings()[-1].endswith("] Note 92") and reads[0] > before
+    # another slot has its own log and numbers; back in this slot the numbers go on
+    w.set_slot(2)
+    w.patcher_record("Note", -1, "x\n")
+    assert w.headings(slot=2)[-1].endswith("] Note 1")
+    w.set_slot(1)
+    w.patcher_record("Note", -1, "x\n")
+    assert w.headings()[-1].endswith("] Note 93")
+    # a load reads the files again, even unchanged
+    before = reads[0]
+    assert w.load() == 1
+    w.patcher_record("Note", -1, "x\n")
+    assert w.headings()[-1].endswith("] Note 94") and reads[0] > before
+    # and a record right after the cached ones reads nothing
+    before = reads[0]
+    w.patcher_record("Note", -1, "x\n")
+    assert w.headings()[-1].endswith("] Note 95") and reads[0] == before
+
+
 # ------------------------------------------------------------------ the Random Events
 def house(built):
     w = family(built)
