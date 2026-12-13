@@ -152,7 +152,7 @@ def draw(text: str, weight: int, em: int, baseline: int, height: int, face: str 
     d2d, dw, rt, brush = made
     import vf1_glyph_gdi as g
     gdi32 = g.gdi32
-    units = len(text.encode("utf-16-le")) // 2
+    units = len(text.encode("utf-16-le", "surrogatepass")) // 2       # as ctypes passes it, a lone surrogate too
     fmt, layout = ctypes.c_void_p(), ctypes.c_void_p()
     dc = bmp = None
     try:
