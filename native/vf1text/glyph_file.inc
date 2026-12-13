@@ -106,6 +106,10 @@ static void LoadGlyphFile(FontExtra *f) {
     }
     if (f->shipped.white && (f->shipped.white->format->BytesPerPixel != 4 || !f->shipped.white->format->Amask))
         f->shipped.white = 0;     // only the 32-bit sheets build_vf1_glyphs.py writes
+    if (f->shipped.white) {       // HD Graphics: its packaged HD art (hd_text.inc)
+        Copy(path + at + nl, L".png", 5 * 2);
+        HdSheet(f->shipped.white, path);
+    }
     const char *p = text;
     bool first = true;
     while (*p) {

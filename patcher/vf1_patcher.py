@@ -44,6 +44,7 @@ import shutil
 import stat
 import struct
 import sys
+import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable
@@ -1254,14 +1255,134 @@ KIT_TAB_NOTE = b"(the Picture tab)"            # the picture kit's own words in 
 UPSCALING_TAB_NOTE = b"(the Upscaling tab)"     # this patcher's name for the tab
 
 
-def sharp_picture_ini(style: str | None, fit: str | None, strength: int | None = None) -> bytes:
+def sharp_picture_ini(style: str | None, fit: str | None, strength: int | None = None, hd: int = 0) -> bytes:
     """The text of "Sharp Picture.ini" (picture_kit.styles.ini_text): Style=, Stretch= and Strength= (50 when not
-    given)."""
+    given), and HDScale= when HD Graphics is on (2 or 4; nothing when Disabled), as the Virtual Villagers Fun Patcher
+    writes it."""
     text = picture_styles.ini_text(picture_kit.shown_style(style), fit == "stretch",
                                    picture_styles.STRENGTH_DEFAULT if strength is None else strength)
     # The kit's comment line names the tab by its old name; this patcher's tab is called Upscaling (the owner,
     # 2026-12-11: "instead of calling the upscaling tab "Picture", call it "Upscaling".").
-    return text.replace(KIT_TAB_NOTE, UPSCALING_TAB_NOTE, 1)
+    text = text.replace(KIT_TAB_NOTE, UPSCALING_TAB_NOTE, 1)
+    hd = sharp_picture_hd_or_default(hd)
+    return text + f"HDScale={hd}\r\n".encode("ascii") if hd else text
+
+
+# HD Graphics (the owner, 2026-12-11: the Virtual Villagers Fun Patcher's HD renderer, "the same implementation" in
+# Virtual Families; Disabled / 2x / 4x, Disabled by default, Owner's Defaults 4x): vf1sharp.dll's HD renderer
+# (native/vf1sharp/hd) draws the game on the graphics card with the art made 2x or 4x (the HD art pipeline). Written
+# as "HDScale=2" or "=4" into "Sharp Picture.ini" (nothing when Disabled), and the art for that scale is installed
+# into the patcher's folder ("HD Art\<k>x", src/package_hd_art.py's install: only the pictures whose file in the
+# modded folder is the one the art was made from). With HD on, HD draws each frame; the filter draws only when HD is
+# off or cannot start.
+SHARP_PICTURE_HD_SCALES = (0, 2, 4)
+SHARP_PICTURE_HD_DEFAULT, SHARP_PICTURE_HD_OWNERS_DEFAULT = 0, 4
+HD_ART_REL = f"{PATCHER_FOLDER}/HD Art"
+# The art: in the download, beside this script ("hd_art\<k>x"); in the repository, assets/hd_art/vf1/<k>x.
+HD_ART_FOLDERS = (Path(__file__).resolve().parent / "hd_art",
+                  Path(__file__).resolve().parents[1] / "assets" / "hd_art" / "vf1")
+# The patcher's own pictures in the art's listing that the game draws, put in the game's Images folder by a patch in
+# place of the game's own (Custom Map/Game Images, Glowing Collectables): the art is for the file the modded folder
+# holds there, so it is checked against that file ("vf1fp/<set>/<name>" -> Images/<name>). The family tree
+# backgrounds are the patcher's own windows' and stay out.
+HD_ART_PATCHER_SETS = ("vf1fp/CustomImages/", "vf1fp/GlowingCollectables/")
+# Render Unicode with In-Game Fonts' letter sheets ("vf1fp/UnicodeText/<font>.png" -> the patcher folder's "Unicode
+# Text\<font>.png"): vf1text.dll loads them itself and hands them to HD (VF1SharpPicture_HdSheet), which finds their
+# art as "vf1text/<file name>" -- the game's own font sheets have the same file names, so these are installed on their
+# own and added to the index under that name (install_hd_art).
+HD_ART_TEXT_SET = "vf1fp/UnicodeText/"
+HD_ART_TEXT_REL = f"{PATCHER_FOLDER}/Unicode Text"
+HD_ART_TEXT_PREFIX = "vf1text/"
+
+
+def sharp_picture_hd_or_default(value) -> int:
+    """An HD scale as a setting holds it: 0, 2 or 4; anything else is 0 (Disabled)."""
+    if isinstance(value, (str, bytes)) and value.strip().isdigit():
+        value = int(value.strip())
+    return value if isinstance(value, int) and not isinstance(value, bool) and value in SHARP_PICTURE_HD_SCALES else 0
+
+
+def sharp_picture_hd(data: bytes | None) -> int:
+    """The HD Graphics scale a "Sharp Picture.ini" holds (HDScale=2 or 4); 0 (Disabled) for anything else or none."""
+    return sharp_picture_hd_or_default(read_ini_section(data, SHARP_PICTURE_STYLE_SECTION).get("HDScale"))
+
+
+def hd_art_source(scale: int) -> Path | None:
+    """The patcher's art for `scale` (its listing.json's folder), or None when the patcher has none."""
+    for folder in HD_ART_FOLDERS:
+        if (folder / f"{scale}x" / "listing.json").is_file():
+            return folder / f"{scale}x"
+    return None
+
+
+def _package_hd_art():
+    """src/package_hd_art.py (the Virtual Villagers Fun Patcher's, byte for byte): beside this script in the download,
+    in src/ in the repository."""
+    for folder in (Path(__file__).resolve().parent, Path(__file__).resolve().parents[1] / "src"):
+        if (folder / "package_hd_art.py").is_file() and str(folder) not in sys.path:
+            sys.path.insert(0, str(folder))
+    import package_hd_art
+    return package_hd_art
+
+
+def install_hd_art(output_dir: Path, hd: int) -> dict:
+    """The HD art for `hd` (2 or 4) into the modded folder's "HD Art/<k>x" (package_hd_art.install, the files already
+    there removed first); every other scale's folder is removed (all of them when `hd` is 0 or this patcher has no
+    art for it). Returns what was done: {"scale", "pictures", "left_out", "damaged", "no_art"} (scale 0 when nothing
+    is installed; no_art: HD is on but this patcher has no art for it, so the game's own art is drawn)."""
+    folder = resolve_under(output_dir, HD_ART_REL)
+    source = hd_art_source(hd) if hd else None
+    for k in (2, 4):
+        if (source is None or k != hd) and (folder / f"{k}x").is_dir():
+            shutil.rmtree(long_path(folder / f"{k}x"))
+    if source is None:
+        if folder.is_dir() and not any(folder.iterdir()):
+            folder.rmdir()
+        return {"scale": 0, "pictures": 0, "left_out": [], "damaged": [], "no_art": bool(hd)}
+    images = resolve_under(output_dir, "Images")
+    listing = json.loads((source / "listing.json").read_text(encoding="utf-8"))
+    extra = {e["source"]: images / e["source"].rsplit("/", 1)[-1] for e in listing.get("pictures", [])
+             if e.get("source", "").startswith(HD_ART_PATCHER_SETS)}
+    result = _package_hd_art().install(source, output_dir, folder / f"{hd}x", extra)
+    text = _install_text_art(source, listing, output_dir, folder / f"{hd}x")
+    left_out = [key for key in result["left_out"] if not key.startswith(HD_ART_TEXT_SET)] + text["left_out"]
+    return {"scale": result["scale"], "pictures": result["pictures"] + text["pictures"], "left_out": left_out,
+            "damaged": result["damaged"] + text["damaged"], "no_art": False}
+
+
+def _install_text_art(source: Path, listing: dict, output_dir: Path, dest: Path) -> dict:
+    """Render Unicode with In-Game Fonts' letter sheets' art (HD_ART_TEXT_SET), installed by package_hd_art.install on
+    their own (a listing of only them, in a folder of its own) for the sheets the modded folder holds, then added to
+    `dest`'s index as "vf1text/<file name>" with their files beside the others'. None when Render Unicode with
+    In-Game Fonts is off (no sheets there)."""
+    entries = [e for e in listing.get("pictures", []) if e.get("source", "").startswith(HD_ART_TEXT_SET)]
+    sheets = resolve_under(output_dir, HD_ART_TEXT_REL)
+    extra = {e["source"]: sheets / e["source"].rsplit("/", 1)[-1] for e in entries}
+    entries = [e for e in entries if extra[e["source"]].is_file()]
+    if not entries:
+        return {"pictures": 0, "left_out": [], "damaged": []}
+    with tempfile.TemporaryDirectory(prefix="vf1-hd-text-") as temp:
+        art, made = Path(temp) / "art", Path(temp) / "made"
+        art.mkdir()
+        for e in entries:
+            for name in [e["file"]] + [part["file"] for part in e.get("parts", [])]:
+                if (source / name).is_file():
+                    shutil.copyfile(source / name, art / name)
+        (art / "listing.json").write_text(json.dumps(dict(listing, pictures=entries)), encoding="utf-8")
+        result = _package_hd_art().install(art, output_dir, made, extra)
+        lines = []
+        for line in (made / "index.txt").read_text(encoding="ascii").splitlines():
+            cells = line.split("\t")
+            if cells[0] == "P":
+                cells[1] = HD_ART_TEXT_PREFIX + cells[1]
+            lines.append("\t".join(cells))
+        for path in made.iterdir():
+            if path.name not in ("index.txt", "listing.json"):
+                shutil.move(str(path), str(dest / path.name))
+    if lines:
+        with open(dest / "index.txt", "a", encoding="ascii", newline="\n") as index:
+            index.write("\n".join(lines) + "\n")
+    return {"pictures": result["pictures"], "left_out": result["left_out"], "damaged": result["damaged"]}
 
 
 def sharp_picture_ini_payload(args: argparse.Namespace, effective: set[str], output_dir: Path,
@@ -1285,7 +1406,18 @@ def sharp_picture_ini_payload(args: argparse.Namespace, effective: set[str], out
     elif picture_styles.strength_or_default(strength) != strength:
         raise PatchError(f"Sharp Full Screen Picture: the Strength must be 0 to 100 in steps of 5, not {strength!r}. "
                          "Nothing was written.")
-    return sharp_picture_ini(style, sharp_picture_fit(settings_ini), strength)
+    return sharp_picture_ini(style, sharp_picture_fit(settings_ini), strength, sharp_picture_hd_choice(args, old_data))
+
+
+def sharp_picture_hd_choice(args: argparse.Namespace, old_data: bytes | None) -> int:
+    """The HD Graphics scale this run writes: the one chosen (--sharp-picture-hd), else the one the modded folder's
+    "Sharp Picture.ini" already holds."""
+    hd = getattr(args, "sharp_picture_hd", None)
+    if hd is None:
+        return sharp_picture_hd(old_data)
+    if isinstance(hd, bool) or hd not in SHARP_PICTURE_HD_SCALES:
+        raise PatchError(f"HD Graphics: the scale must be 0 (Disabled), 2 or 4, not {hd!r}. Nothing was written.")
+    return hd
 
 
 # More Events' replacement chance (the owner, 2026-12-05: a slider, 30% by default and 50% in Owner's Defaults):
@@ -1762,6 +1894,21 @@ def apply_manifest(args: argparse.Namespace) -> int:
                 emit_progress(args, f"Removed {rel}")
             _return_my_pictures(args, output_dir, held_pictures, process_log)
             held_pictures = {}
+            # HD Graphics' art, for the scale "Sharp Picture.ini" now holds (none when it is Disabled or the filter's
+            # DLL is not installed): checked against the files this modded folder now has.
+            sharp_ini_path = resolve_under(output_dir, SHARP_PICTURE_INI_REL)
+            hd_art = install_hd_art(output_dir, sharp_picture_hd(sharp_ini_path.read_bytes())
+                                    if sharp_ini_path.is_file() else 0)
+            log_process_event(process_log, phase="apply", kind="hd_art", status="success", file_path=HD_ART_REL,
+                              **hd_art)
+            if hd_art["scale"]:
+                emit_progress(args, f"HD Graphics: {hd_art['pictures']} HD picture(s) installed for "
+                                    f"{hd_art['scale']}x ({len(hd_art['left_out'])} left as the game's own).")
+            elif hd_art["no_art"]:
+                emit_progress(args, "HD Graphics: this patcher has no HD art for that scale; the game's own art is "
+                                    "drawn on the graphics card.")
+            for problem in hd_art["damaged"]:
+                emit_progress(args, f"HD Graphics: {problem}")
 
         written_files = [
             {"file_path": rel, "action": actions.get(rel, "written"), "sha256": sha256_bytes(data), "size": len(data)}
@@ -2416,6 +2563,11 @@ def build_parser() -> argparse.ArgumentParser:
                            help="Sharp Full Screen Picture: the AI 4K Filter's Strength, 0 to 100 in steps of 5, "
                                 "written to \"Sharp Picture.ini\" (lower keeps the original pixel art; higher is "
                                 "smoother; 50 when the folder holds none). Default: kept as it is.")
+    apply_cmd.add_argument("--sharp-picture-hd", type=int, choices=SHARP_PICTURE_HD_SCALES, default=None,
+                           help="HD Graphics (the Upscaling tab): 0 Disabled (the default), 2 or 4: the game drawn on "
+                                "the graphics card with its art made 2x or 4x, written to \"Sharp Picture.ini\" with "
+                                "the art for that scale (needs Sharp Full Screen Picture's DLL in the build). Default: "
+                                "kept as it is.")
     apply_cmd.add_argument("--more-events-replace-percent", type=_replace_percent_argument, default=None,
                            metavar="PERCENT",
                            help="More Events: the chance, 0 to 100 in steps of 5, that a natural Random Event is one of "
