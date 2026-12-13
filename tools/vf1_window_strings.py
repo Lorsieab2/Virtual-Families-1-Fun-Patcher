@@ -169,8 +169,9 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_family_tree.py": ("TREES", "TREE_FORMAT", "TONED_FOLDER_NAME", "ADOPTED_HOWS"),
     "vf1_genealogy.py": ("GAME_TITLE", "PATCHER_FOLDER", "SKIN_FOLDER", "EVENT_MAIL_FOLDER", "NATURAL_BIRTH_FATHER",
                          "LITTLE_VISITOR", "ROMAN"),
-    # a style name and the patches' ids
-    "vf1_patcher_gui.py": ("PATCH_ROW_BUTTON_STYLE", "SKIN_TONES_ID", "SHARP_PICTURE_ID", "MORE_EVENTS_ID"),
+    # a style name, the patches' ids and the English marker the warning line starts with (tests check it)
+    "vf1_patcher_gui.py": ("PATCH_ROW_BUTTON_STYLE", "SKIN_TONES_ID", "SHARP_PICTURE_ID", "MORE_EVENTS_ID",
+                           "SETTINGS_WARNING_PREFIX", "EVENT_PICK_WARNING_ROWS"),
     # Family History record words, folder, file and ini section names, a patch id, the event file's keywords, and
     # the note written into the game's own event text
     "vf1_game_speed.py": ("SPEED_CHANGED",),
@@ -189,7 +190,7 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
 LATER: dict[str, tuple[str, ...]] = {
     "vf1_patcher_gui.py": ("PICTURE_TAB_TITLE", "UPSCALING_TAB_INTRO", "UPSCALING_FIT_LABEL", "UPSCALING_FIT_OFF",
                            "UPSCALING_FIT_STRETCH", "UPSCALING_FILTER_LABEL", "UPSCALING_FILTER_NOTE",
-                           "UPSCALING_STRETCH_NEEDS", "_build_picture_tab", "_show_how_to_use",
+                           "UPSCALING_STRETCH_NEEDS_NOTE", "_build_picture_tab", "_show_how_to_use",
                            "show_how_to_use_guide"),
 }
 
