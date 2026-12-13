@@ -511,7 +511,7 @@ def test_money_gone_before_the_first_step_charges_nothing(emu):
     frames(emu, 6)
     assert state(emu)[0] == 0 and steps(emu) == [] and charges(emu) == [] and money(emu) == 1500
     assert messages(emu) == ["Choose Time Skip Amount costs $2,000, the same as the Time Warp. Your family no longer "
-                             "has enough money, so the time skip did not start. Nothing was charged."]
+                             "has enough money, so the time skip did not start. No money has been deducted."]
     assert records(emu)[1:] == [["Time Skip", "-1", "Years asked for: 6\nYears lived: 0\nEnded: stopped early. The "
                                                     "family no longer had the money for the first step, so nothing was "
                                                     "charged.\n"]]
