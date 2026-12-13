@@ -150,8 +150,9 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
 [...] Collected together 1     (All Children Collect Together: one record per child dropped on a collectible)
   Name: Ann                      (the dropped child, who picks it up as the game always did; Age, Sex, Head
   Item: Old Coins, common 3       and Body follow. The item by the Game Mechanics page's name: Old Coins, Nuts
-  Collected by: Bob (new in the collection)              and Twigs, Picture Pieces or Bugs; common, uncommon
-  Collected by: Cid (a duplicate, sold online for $5)    or rare; 1-4)
+  Collected by: Ann (new in the collection)              and Twigs, Picture Pieces or Bugs; common, uncommon
+  Collected by: Bob (a duplicate, sold online for $5)    or rare; 1-4. Every child is credited at the drop, the
+  Collected by: Cid (a duplicate, sold online for $5)    dropped one first; nobody is paid for it again later)
   How: All Children Collect Together
   Generation: 1
 
@@ -249,7 +250,8 @@ item, the yard, an illness, the weather, a villager's animation, a house flag or
 does not compare.
 
 vf1fun's own events (More Events and Custom Events, a `Custom Event: <title>`) add
-`  Family member: <who>`, `  Choice: A, then B` (every answer), each effect line as the popup showed it (in English;
+`  Family member: <who>`, `  Choice: <button words>, then <button words>` (every answer, by its words, never a
+letter), each effect line as the popup showed it (in English;
 `(no effect)` when an ending did nothing) and `  Cost: $<price>` when one was paid. A Conception made by Force
 Successful Pregnancy has `  How: Force Successful Pregnancy`; a Death after vf1fun set the health to 0 has
 `  How: <what set it>` under its cause. Nothing is written when nothing changed, and nothing per tick.

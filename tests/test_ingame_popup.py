@@ -359,7 +359,7 @@ def test_no_event_text_is_ever_drawn_with_a_windows_font():
         "ingame_popup.inc": POPUP,
         "event_mail.inc": MAIL,
         "more_events.inc (playing)": MORE.split("typedef void (__cdecl *MeLogFn)", 1)[1].split("static void MeGiveBack", 1)[0],
-        "custom_events.inc (playing)": CUSTOM.split("// ---- the event's popup", 1)[1].split("// ---- the list on", 1)[0],
+        "custom_events.inc (playing)": CUSTOM.split("// ---- the event's popup", 1)[1].split("// ---- the Custom Event window on", 1)[0],
     }
     for name, text in event_code.items():
         bad = WINDOWS_TEXT.findall(_code_only(text))

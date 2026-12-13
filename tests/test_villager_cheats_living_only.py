@@ -54,6 +54,9 @@ def test_written_event_kept_out_is_listed_marked_and_not_played():
     assert "CeKeptOut(gCustomEvents[i])" in fill
     assert 'TR(L"kept out by your Content Filters")' in fill   # VF2's words
     assert fill.index("CeKeptOut") < fill.index("LB_ADDSTRING")  # still listed, after the mark
-    proc = _body(CUSTOM, "static INT_PTR CALLBACK CustomEventsProc(")
-    play = proc[proc.index("if (id == ID_CE_PLAY"):]
-    assert play.index("CeKeptOut(gCustomEvents[index])") < play.index("gCustomPending = index + 1")
+    # an event from the library or queued in the editor is bought in CeBuy: refused there before it waits
+    buy = _body(CUSTOM, "static bool CeBuy(HWND owner, int index, int who)")
+    assert buy.index("if (CeKeptOut(ev))") < buy.index("gCustomPending = index + 1")
+    assert "return false;" in buy[buy.index("if (CeKeptOut(ev))"):buy.index("CeRiskOk")]
+    note = _body(CUSTOM, "static wchar_t *CeNotOfferedNote()")
+    assert "CeKeptOut(gCustomEvents[i])" in note                 # and named under "Not offered:" in the library

@@ -7350,7 +7350,7 @@
   },
   {
    "name": "gui.custom_events_intro",
-   "english": "Write your own events in plain text files (.txt) in this folder: {folder}\n\nThe example file there (off) shows how. Every time you click Enable/Disable Patches the patcher checks each file and puts the events it accepts in the game: Upgrades button, Custom Events. Below is what it will do with each one.\n\nYou can also write events in the game: Upgrades button, Custom Events, Write a New Event. Those are saved beside your saves (not in this folder), so patching again keeps them; they have one page each (pages that branch are written here).",
+   "english": "Write your own events in plain text files (.txt) in this folder: {folder}\n\nThe example file there (off) shows how. Every time you click Enable/Disable Patches the patcher checks each file and puts the events it accepts in the game: Upgrades button, Custom Events. Below is what it will do with each one.\n\nYou can also write events in the game: Upgrades button, Custom Events, Queue event. Those are saved beside your saves (not in this folder), so patching again keeps them; they have one page each (pages that branch are written here).",
    "room": 1000,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -12958,8 +12958,8 @@
   },
   {
    "name": "mechanics.collectibles.a_child_under_14",
-   "english": "a child (under 14) dropped on a collectible gives one to every other child at home who could be dragged, at once, through the game's own collecting (new in the collection, or sold online); then they run over and pick it up for show only. Teens, grown-ups and messes are left out; the dropped child's own pickup is unchanged.",
-   "room": 972,
+   "english": "a child (under 14) dropped on a collectible gives one to that child and to every other child at home who could be dragged, at once, through the game's own collecting (new in the collection, or sold online); then the others run over and pick it up for show only. The item stays until the dropped child picks it up, as in the original game, and nobody is paid twice for one item. Teens, grown-ups and messes are left out.",
+   "room": 1000,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -25714,7 +25714,7 @@
   },
   {
    "name": "setting.AllChildrenCollectTogether.description.1",
-   "english": "Dropping one child on a collectible in the yard makes every child collect it: at that moment each other child at home gets the item too, one each, exactly as if they had picked it up themselves (the first of an item goes into its collection, one the family already has is sold online for $5, $15 or $50, and the collection trophies count every one). Then they all run over and pick it up, for show only: they already have it, so it counts even if they are interrupted or the item is gone, and nobody gets two from one drop. The dropped child picks it up exactly as before.",
+   "english": "Dropping one child on a collectible in the yard makes every child collect it: at that moment the dropped child and each other child at home get the item, one each, exactly as if they had picked it up themselves (the first of an item goes into its collection, one the family already has is sold online for $5, $15 or $50, and the collection trophies count every one). The item stays where it was until the dropped child picks it up, as in the original game, and more children can be dropped on it meanwhile.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -25722,8 +25722,16 @@
   },
   {
    "name": "setting.AllChildrenCollectTogether.description.2",
-   "english": "A child is anyone under 14 who is at home and can be dragged (the game's own rules); teens, grown-ups, anyone away at school and messes (socks, wrappers, weeds) are left out, and dropping a grown-up on an item is unchanged. Each such drop is written to the Family History log as a \"Collected together\" record naming the item and who got it. Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game. **Needs no other patch; the Family History Log writes its records.**",
+   "english": "The other children run over and pick it up, for show only: they already have it, so it counts even if they are interrupted or the item is gone. Nobody gets two of one item, even when dropped on it again. A child is anyone under 14 who is at home and can be dragged (the game's own rules); teens, grown-ups, anyone away at school and messes (socks, wrappers, weeds) are left out, and dropping a grown-up on an item is unchanged. Each such drop is written to the Family History log as a \"Collected together\" record naming the item and who got it.",
    "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.AllChildrenCollectTogether.description.3",
+   "english": "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game. **Needs no other patch; the Family History Log writes its records.**",
+   "room": 501,
    "where": [
     "patcher/manifest.json"
    ]
@@ -26042,7 +26050,7 @@
   },
   {
    "name": "setting.CustomEvents.description.2",
-   "english": "The picked event pops up as soon as the Upgrades menu is closed, for $2,000, Pick an Event's price (free with Free and Guaranteed Cheats). Its popups' text scrolls, so long text is never cut. A custom event happens only when you pick it: the game's own Random Events keep exactly their odds. An event that lowers health or sets the food to 0 asks \"Do this at your own risk?\" first, and health never goes below 1.",
+   "english": "Or write one in the game: the Custom Event window opens on the editor; Queue event saves it beside your saves and buys it, and From the library... plays, edits or deletes one. The picked event pops up as soon as the Upgrades menu is closed, for $2,000, Pick an Event's price (free with Free and Guaranteed Cheats). Its popups' text scrolls, so long text is never cut. A custom event happens only when you pick it: the game's own Random Events keep exactly their odds. An event that lowers health or sets the food to 0 asks \"Do this at your own risk?\" first, and health never goes below 1.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -26091,15 +26099,15 @@
   },
   {
    "name": "setting.DetailsUpgrades.description.3",
-   "english": "Its Gender presentation box and skin tone list are free; its Change sex... button is free and done at once, not by OK or Cancel). Each asks OK / Cancel first, and charges nothing when there is nothing to change or not enough money. The prices follow the Prices slider; Free and Guaranteed Cheats makes them free.",
-   "room": 936,
+   "english": "Its Gender presentation box and skin tone list are free; its Change sex... button is free and done at once, not by OK or Cancel). Each asks OK / Cancel first, and charges nothing when there is nothing to change or not enough money. The prices follow the Prices slider; Free and Guaranteed Cheats makes them free. Every upgrade is written to the Family History log.",
+   "room": 1000,
    "where": [
     "patcher/manifest.json"
    ]
   },
   {
    "name": "setting.DetailsUpgrades.description.4",
-   "english": "Every upgrade is written to the Family History log. **The skin tone row needs Skin Tones; Reset to original needs Original Looks; Change sex... and Gender presentation need Change Sex and Gender Presentation.** The head look is kept in a small file in the save slot's own folder; the save file is not changed. On by default. Not yet tested in a running game. Installs its own small DLL, vf1headlook.dll; unticking the setting removes it.",
+   "english": "Under the rows, Choose Time Skip Amount moves the whole family forward 1 to 72 years at the Time Warp's price, as on Time Controls. **The skin tone row needs Skin Tones; Reset to original needs Original Looks; Change sex... and Gender presentation need Change Sex and Gender Presentation; Choose Time Skip Amount needs Time Controls.** The head look is kept in a small file in the save slot's own folder; the save file is not changed. On by default. Not yet tested in a running game. Installs its own small DLL, vf1headlook.dll; unticking the setting removes it.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -26508,7 +26516,7 @@
   },
   {
    "name": "setting.MoreEvents.description.1",
-   "english": "Adds the owner's 68 new Random Events to Virtual Families 1 (29 Email Events, letters in the inbox, and 39 Popup Events), such as The Ice Cream Truck, Pancake Sunday and Lost Tooth. Three of them, The Family Trip, Milestone and Good News From School / Work, are put together from the owner's lines each time; a family trip costs $100 to $500 by the place and is offered only when the family can pay for it.",
+   "english": "Adds the owner's 68 new Random Events to Virtual Families 1 (29 Email Events, letters in the inbox, and 39 Popup Events), such as The Ice Cream Truck, Pancake Sunday and Lost Tooth. Three of them, The Family Trip, Milestone and Good News From School / Work, are put together from the owner's lines each time, only from lines that fit one another (the place, the person's age, the milestone, school or work); a family trip costs $100 to $500 by the place and is offered only when the family can pay for it.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -27012,7 +27020,7 @@
   },
   {
    "name": "setting.TimeControls.description.2",
-   "english": "Choose Time Skip Amount (the Virtual Villagers Fun Patcher's upgrade of that name) asks for 1 to 72 years and moves the family forward that many years, one Time Warp of up to 3 years at a time, the game running normally between them (birthdays, babies, leaving home and old age as after a Time Warp); it costs the Time Warp's price once, waits while the game is paused, and stops if another save is loaded, a new family starts or no one is left at home; a message says when the years have passed, and each step is a Time Warp record in the Family History log.",
+   "english": "Choose Time Skip Amount (the Virtual Villagers Fun Patcher's upgrade of that name, on Time Controls and in the Details screen's Upgrades window) asks for 1 to 72 years and moves the family forward that many years, one Time Warp of up to 3 years at a time, the game running normally between them (birthdays, babies, leaving home and old age as after a Time Warp);",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -27020,7 +27028,15 @@
   },
   {
    "name": "setting.TimeControls.description.3",
-   "english": "With Free and Guaranteed Cheats ticked both are free. The chosen speed is never saved: a saved family always comes back at normal speed, so a family saved at 10x does not age years while the game is closed. As in the Virtual Families 2 patcher it is a patch of its own, on by default, not a cheat (it was part of Cheat Upgrades before). Unticked, the menu's Time Controls button is grayed out. **Needs no other patch.**",
+   "english": "it costs the Time Warp's price once, waits while the game is paused, refuses a Time Warp while it runs, survives a quit (a saved skip goes on when that same save is loaded, with no new charge), and stops if another family or another version of the save is loaded, a new family starts or no one is left at home; a message says when the years have passed, and the Family History log has a Time Skip record when it starts and ends and a Time Warp record for each step. With Free and Guaranteed Cheats ticked both are free.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.TimeControls.description.4",
+   "english": "The chosen speed is never saved: a saved family always comes back at normal speed, so a family saved at 10x does not age years while the game is closed. As in the Virtual Families 2 patcher it is a patch of its own, on by default, not a cheat (it was part of Cheat Upgrades before). Unticked, the menu's Time Controls button is grayed out. **Needs no other patch.**",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
