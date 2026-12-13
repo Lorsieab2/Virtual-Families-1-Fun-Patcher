@@ -60,6 +60,8 @@ ALLOWED = {
     ("vf1_patcher.py", "latin-1"): (4, "settings.ini without a BOM (ANSI; every byte round-trips) and the check that "
                                        "a Check Logs path fits it (one that does not is left out)"),
     ("vf1_patcher.py", "ascii"): (3, "HDScale=<number> and the HD art's index.txt (the patcher's own art names)"),
+    ("vf1_sex_changes.py", "ascii"): (2, "the M / F letters of a Sex Changes line (errors=\"replace\"); the name "
+                                          "goes through vf1_text"),
     ("vf1_text.py", "ascii"): (2, "the rule's own fast path, only for text that is all ASCII"),
     ("vf1_text.py", "latin-1"): (1, "a log line holding a NUL byte (never raises)"),
     ("vf1_translation_strings.py", "ascii"): (1, "the names of the string table's records in the executable "
@@ -216,6 +218,13 @@ def test_the_looks_files_carry_unicode_renames():
                        + b"P 2 Zo\xeb 1 3 4\r\n")
         assert lf.rename_file(text, magic, {}, None) == text                   # nothing renamed: the same bytes
 
+
+def test_a_sex_change_of_a_unicode_name_reads():
+    import vf1_sex_changes as sc
+    raw = b"".join(old + b"\t" + new + b"\t" + vf1_text.encode(name) + b"\r\n" for old, new, name in (
+        (b"M", b"F", UNICODE_NAME), (b"F", b"M", CP1252_NAME), (b"M", b"F", ASCII_NAME), (b"\xc9", b"F", "Ann")))
+    assert sc.parse(raw) == [sc.SexChange("M", "F", UNICODE_NAME), sc.SexChange("F", "M", CP1252_NAME),
+                             sc.SexChange("M", "F", ASCII_NAME)]               # a non-ASCII letter: not a change
 
 def test_check_logs_paths_go_in_as_they_are_or_are_left_out():
     ascii_ini = vp.with_check_logs(b"", "on", python=r"C:\Python\pythonw.exe", patcher=r"C:\Patcher")
