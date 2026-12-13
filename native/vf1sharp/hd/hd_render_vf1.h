@@ -114,6 +114,8 @@ static const hd_site HD_VF1[HD_SITES] = {
 
 static int hd_scale;                 /* 0 off; 1 the 1x reference (debug builds); 2, 4: K screen pixels a logical one */
 static unsigned int hd_budget_mb = 512;
+static int hd_budget_auto;           /* no HDBudgetMB: the whole installed set, when the card has room (hd_fit_budget) */
+static unsigned int hd_set_mb;       /* the installed HD art's textures, all loaded at once */
 static int hd_hooked, hd_failed;
 static hd_registry hd_reg;
 static hd_surf *hd_screen;           /* the SCREEN record */
@@ -321,6 +323,26 @@ static int hd_make_device(int cw, int ch) {
            SUCCEEDED(IDirect3DDevice9_CreateVertexDeclaration(dev, HD_DECL, &hd_decl));
 }
 
+/* No HDBudgetMB set: the budget holds the whole installed set, with room for the screens, toned rows and letter pages
+   beside it, when that fits in three quarters of the card's texture memory, so no picture is released and loaded
+   again in play.  Else the fixed budget (1024 MB at 4x, else 512).  Once, when the device is first made. */
+static void hd_fit_budget(void) {
+    static int done;
+    unsigned int avail, need;
+    if (done || !hd_budget_auto || hd_set_mb == 0) return;
+    done = 1;
+    avail = IDirect3DDevice9_GetAvailableTextureMem((IDirect3DDevice9 *)hd_dev) >> 20;
+    need = hd_set_mb + 512;
+    if (need > hd_budget_mb && need <= avail / 4 * 3) {
+        hd_budget_mb = need;
+        hd_log("Graphics memory budget %u MB: the whole HD set (%u MB) stays loaded (the card has %u MB).", need,
+               hd_set_mb, avail);
+    } else if (need > hd_budget_mb) {
+        hd_log("Graphics memory budget %u MB: the whole HD set (%u MB) does not fit in the card's %u MB, so pictures "
+               "not drawn lately are released and load again when drawn.", hd_budget_mb, hd_set_mb, avail);
+    }
+}
+
 /* The device, made at the first need (the window exists before the game's first draw).  0: HD cannot run. */
 static int hd_device(void) {
     int cw, ch;
@@ -330,6 +352,7 @@ static int hd_device(void) {
         hd_stop("no Direct3D 9Ex device with shader model 3 for this window");
         return 0;
     }
+    hd_fit_budget();
     return 1;
 }
 
@@ -1809,10 +1832,13 @@ static int hd_present(void) {
 
 /* "Sharp Picture.ini": HDScale=0 (off, the default; also any other value), 2 or 4 (K screen pixels a logical one,
    drawn with the packaged HD art for that scale, or the original art where there is none); 1 the 1x GPU reference,
-   debug builds only.  HDBudgetMB: the textures' budget (64-2048; 1024 at 4x, else 512, when missing). */
+   debug builds only.  HDBudgetMB: the textures' budget (64-2048); when missing, the whole installed set if the card
+   has room (hd_fit_budget), else 1024 at 4x, 512 at 2x. */
 static void hd_read_settings(const wchar_t *ini) {
     int scale = GetPrivateProfileIntW(L"Sharp Picture", L"HDScale", 0, ini);
-    int budget = GetPrivateProfileIntW(L"Sharp Picture", L"HDBudgetMB", scale == 4 ? 1024 : 512, ini);
+    int budget = GetPrivateProfileIntW(L"Sharp Picture", L"HDBudgetMB", -1, ini);
+    hd_budget_auto = budget < 0;
+    if (budget < 0) budget = scale == 4 ? 1024 : 512;
     hd_scale = (scale == 2 || scale == 4 || (HD_DEBUG && scale == 1)) ? scale : 0;
     hd_budget_mb = (unsigned int)(budget < 64 ? 64 : (budget > 2048 ? 2048 : budget));
 #if HD_DEBUG
@@ -1914,8 +1940,14 @@ static void hd_start(HMODULE module, HMODULE sdl) {
         hd_log("HD Graphics %dx started without HD art (none installed for %dx): the original art is drawn, smoothed.",
                hd_scale, hd_scale);
     } else if (hd_scale > 1) {
-        hd_log("HD Graphics %dx started: %d HD pictures installed; graphics memory budget %u MB (pictures not drawn "
-               "lately are released past it and load again when drawn).", hd_scale, hd_narts, hd_budget_mb);
+        unsigned long long set = 0;
+        for (i = 0; i < hd_narts; ++i) {
+            if (hd_arts[i].state >= 0) set += (unsigned long long)hd_arts[i].tw * (unsigned long long)hd_arts[i].th * 4;
+        }
+        hd_set_mb = (unsigned int)((set + (1u << 20) - 1) >> 20);
+        hd_log("HD Graphics %dx started: %d HD pictures installed (%u MB of textures).", hd_scale, hd_narts,
+               hd_set_mb);
+        if (hd_dev != NULL) hd_fit_budget();
     }
 #if HD_DEBUG
     hd_dbg_started();
