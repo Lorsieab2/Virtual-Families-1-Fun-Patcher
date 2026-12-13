@@ -1,8 +1,8 @@
 """The three translation-safety rules (the VV chat's Codex review, checked here too):
 
 1. A check speaks only for the commit it checked: the workflows cancel stale runs, the scripts ask GitHub for
-   the pull request's head again before acting, and the Share on GitHub... flow commits exactly the bytes
-   VirusTotal scanned (SHA-256) and re-reads the issue just before pushing.
+   the pull request's head again before acting, and the Share on GitHub... flow keeps exactly the bytes
+   VirusTotal scanned (SHA-256) as the run's download and re-reads the issue just before keeping it.
 2. Names: a player's file never takes the name of one that came with the patcher or from GitHub, the Edit...
    copy is the player's own (never the bare shipped name), Download from GitHub... never takes another
    translator's file's place, and a remembered choice is its source plus its name.
@@ -103,23 +103,30 @@ def test_the_accept_flow_cancels_stale_runs_and_other_labels_never_cancel_it():
     assert "github.event.label.name == 'accept-translation'" in group and "github.run_id" in group
 
 
-def test_the_accept_flow_commits_exactly_the_scanned_bytes_and_rechecks_before_pushing():
+def test_the_accept_flow_keeps_exactly_the_scanned_bytes_and_rechecks_before_keeping():
+    # The workflow pushes nothing (the Virtual Villagers Fun Patcher's #1029): it keeps the checked file as the
+    # run's download, and only the bytes VirusTotal scanned, after reading the issue again.
     flow = load("accept-translation.yml")
     steps = flow["jobs"]["accept"]["steps"]
     ids = [s.get("id") for s in steps]
     final = steps[ids.index("final")]
     assert "accept_translation.py scan-written" in final["run"]
     assert final["env"]["VT_API_KEY"] == "${{ secrets.VT_API_KEY }}"
-    opening = steps[-1]
-    assert ids.index("final") < len(steps) - 1
-    assert opening["env"]["FINAL_SHA256"] == "${{ steps.final.outputs.sha256 }}"
-    run = opening["run"]
-    order = [run.index(part) for part in ('git add -- "$target"', 'git show ":$target" | sha256sum',
-                                          '"$staged" != "$FINAL_SHA256"', "git commit",
-                                          'gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER"',
-                                          "accept_translation.py recheck", "git push")]
+    gather = steps[ids.index("gather")]
+    assert ids.index("final") < ids.index("gather")
+    assert gather["env"]["FINAL_SHA256"] == "${{ steps.final.outputs.sha256 }}"
+    run = gather["run"]
+    order = [run.index(part) for part in ("git status --porcelain --untracked-files=all -- translations",
+                                          'sha256sum -- "$path"', '!= "$FINAL_SHA256"', 'cp -- "$path" "$out/$path"')]
     assert order == sorted(order)
-    assert "set -euo pipefail" in run                                 # a failed recheck stops before the push
+    assert "set -euo pipefail" in run                                 # a different file stops before it is kept
+    names = [s.get("name", "") for s in steps]
+    recheck = names.index("Read the issue again (it must still ask for exactly what was checked)")
+    keep = names.index("Keep the checked files")
+    assert ids.index("gather") < recheck < keep
+    assert 'gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER"' in steps[recheck]["run"]
+    assert "accept_translation.py recheck" in steps[recheck]["run"]
+    assert "set -euo pipefail" in steps[recheck]["run"]                # a failed recheck keeps nothing
     for step in steps:
         assert "${{" not in step.get("run", "")
 
@@ -231,6 +238,7 @@ def test_scan_written_scans_the_written_file_and_outputs_its_sha256(monkeypatch,
     assert at.scan_written(target, tmp_path / "w", Scanner(), root) == "clean"
     assert seen == [("translations/fr.tsv", data)]
     assert out.read_text(encoding="utf-8") == f"sha256={hashlib.sha256(data).hexdigest()}\n"
+    assert "every file is clean" in (tmp_path / "w" / "scan.md").read_text(encoding="utf-8")   # kept in the download
     for bad in ("../x.tsv", "translations/../x.tsv", "src/x.tsv", "translations/missing.tsv"):
         target.write_text(bad, encoding="utf-8")
         out.unlink(missing_ok=True)
@@ -262,7 +270,7 @@ def current(body=BODY, labels=("translation", "accept-translation"), state="open
     return {"body": body, "state": state, "labels": [{"name": n} for n in labels]}
 
 
-def test_the_issue_is_read_again_before_pushing(tmp_path):
+def test_the_issue_is_read_again_before_the_download_is_kept(tmp_path):
     event = {"issue": {"body": BODY}}
     assert at.still_current(event, current()) == ""
     assert "translation file" in at.still_current(event, current(BODY.replace("files/1/", "files/2/")))
@@ -353,7 +361,7 @@ def test_the_remembered_choice_is_source_and_name(tmp_path):
 def remote(data: bytes, name="fr.tsv") -> gh.Remote:
     language, code, translator = gh.read_remote(name, data, gh.git_blob_sha(data))
     return gh.Remote(name, gh.git_blob_sha(data), len(data), "https://example.invalid/unused", "main",
-                     language, code, translator, data=data)
+                     language, code, translator, data=data, sha256=hashlib.sha256(data).hexdigest())
 
 
 def test_a_download_never_takes_another_translators_file(tmp_path):

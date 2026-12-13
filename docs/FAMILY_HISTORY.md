@@ -20,6 +20,13 @@ family member's own lines one step further in), then a blank line. A family memb
 Villagers patcher writes a villager: the name, then the age (in years), sex, head and body. Nothing is rewritten;
 after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1B188 (the Load argument at a load).
 
+The read-only reconciliation (`patcher/vf1_reconcile.py`, run by every family picker) reads the files in their
+numbered run and follows each family member a record names with their looks into the save or its Family Tree; a
+Death, Left Home or Divorce record explains only the family member whose name and looks it gives. A file missing
+from the run (`Family History 3.txt` with no `2`) is listed, as its later files are never read. It writes only its
+report, `Virtual Families 1 Patcher\Save <N>\Logs\Reconciliation\Virtual Families 1 Reconciliation - Save <N>.txt`;
+this log is never changed by it.
+
 ## Every record
 
 ```
@@ -80,13 +87,15 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
   Body: 4
   How: Founder (adopted and started the family) | Founder (after the eviction) | Heir (inherited the house)
      | Adopt New Person
+  Removed: 3 files (...) / Kept: ...    (a new family over an earlier family's files, not after Start Over)
   Generation: 1
   Note: Generation 1 of the family after the eviction (...)    (after an eviction only)
 
 [...] Roll the Dice 1          [...] Evict Family 1                  [...] Start Over 1
   Cost: $500                     Family members: Ann, Bob              The earlier family's history was cleared.
-  Popup Event: Adoption Day      Generation: 1
-  Generation: 1
+  Popup Event: Adoption Day      Generation: 1                         Removed: 12 files (the logs, ...)
+  Generation: 1                                                        Kept: the Backups folder and 2 pictures
+                                                                       Not removed: 1 file (...)   (only when one was)
 
 [...] Revived 1               (vf1fun's Revive a Family Member, with vf1revive.dll: docs/REVIVE.md)
   Name: Ola
@@ -145,6 +154,22 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
 [...] Time Warp 1              [...] Achievement unlocked 1
   Cost: $5000                    Patcher achievement: Big Family
   Age units added: 61 (3 years)  Generation: 1
+  Generation: 1
+
+[2026-10-24 15:00:00] Daily changes 1    (once a game day: a family member whose health or sickness changed on its own)
+  Name: Bob
+  From: 2026-10-24 12:00:00      (" (arrived)" when the day began when they came)
+  To: 2026-10-24 15:00:00        (" (last seen)" for someone gone: died and taken away, left home)
+  Game days: 3                   (only when the save ended more than one game day: time away, a Time Warp, a time skip)
+  Age: 27
+  Sex: Male
+  Head: 7
+  Body: 8
+  Health: 90 -> 80               (two lines when a feature's own record changed it that day: before it, and after)
+  Became sick: 2026-10-24 12:30:00        (or "between <time> and <time>": found after a load, in the time away)
+  Recovered: 2026-10-24 14:00:00
+  More sickness changes that day: 2       (beyond the first eight)
+  Changed by: Everyday life
   Generation: 1
 
 [...] Collected together 1     (All Children Collect Together: one record per child dropped on a collectible)
@@ -216,6 +241,29 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
   Family role: Child             (their place in that generation's Family Tree record: Parent, Parent (married in)
   Generation: 1                   or Child; the generation is the record's)
   Note: Recorded afterwards (from the save's Family Tree: no date, age at death or cause of death)
+
+[...] Death 4                             (a mother who died expecting: the babies lost with her, the Virtual
+  Name: Ann                                Villagers patcher's line; Repair Saves & Logs adds it to an older
+  Age at death: 26                         Death record the save or the log proves, before its Head line)
+  Sex: Female
+  Cause of death: Disease
+  Nursing: yes, 2 babies (never born: lost with their mother)     ("1 baby" for one)
+  Head: 3
+  Body: 4
+  Family role: Parent
+  Generation: 1
+
+[...] Lost before birth 1                 (right after her Death record: the Virtual Villagers patcher's record of
+  Mother: Ann                              the babies, never born; Repair Saves & Logs adds it, as
+    Head: 3                                "[backfilled, no date] Lost before birth <n>" with the Note below, after
+    Body: 4                                an older Death record the save proves)
+  Father: Bob   (or "Father: (unknown)")
+    Head: 7
+    Body: 8
+  Babies Nursing: 2
+  What happened: the mother died while nursing; never born
+  Generation: 1
+  Note: Recorded afterwards (from the save: her record still holds the pregnancy)     (Repair's only)
 
 [backfilled, no date] Renamed 1          (Repair Saves & Logs: a rename an older copy of the save or a backup proves,
   Old name: Ann                           with no record; Virtual Families 2's Details box record, recorded
@@ -291,9 +339,15 @@ The two mails that are not one of the 71 events are Email Events too: `Email Eve
 e-mail)` and `Email Event: A letter from a child who left home`.
 
 - **New family** (StartNextGeneration with no generation before it, outside a load, not after Evict Family) and
-  **Start Over** (the menu's confirmed call of theGameState::Restart) delete everything in `Save <N>\` except a
-  `Backups` folder in it. Start Over then writes its `Start Over 1` record (dated then) as the slot's only record;
-  the next family's log opens with that record and `Generation 1`. (Restart saves the emptied family at once, so
+  **Start Over** (the menu's confirmed call of theGameState::Restart) delete everything in `Save <N>\` but what the
+  Virtual Villagers Fun Patcher's Start Over keeps: a `Backups` folder (never entered) and every picture (`.png`,
+  `.jpg`, `.jpeg`, `.bmp`, `.gif`, in any folder: the tree pictures in `Family Tree`, the exported ones in
+  `Data\Family Tree` and the pasted ones in `Data\Family Tree\Pictures`); a link is never followed. Start Over then
+  writes its `Start Over 1` record (dated then), saying what it removed and kept, as the slot's only record;
+  the next family's log opens with that record and `Generation 1`. Its `Kept:` line (and a new family's) names
+  everything kept: `the Backups folder` when `Save <N>\` has one, else `a Backups folder` when only a deeper one
+  (such as `Data\Backups`) was kept, and every kept picture (`1 picture`, `2 pictures`); it is left out when nothing
+  was kept. (Restart saves the emptied family at once, so
   the record never sits over a family that is still played.)
 - **Evict Family** keeps the log: everything before the `Evict Family` record belongs to the family that left; the
   next family's records follow them, its first `Generation <k>` record (numbered on from the evicted family's)
@@ -303,10 +357,63 @@ e-mail)` and `Email Event: A letter from a child who left home`.
   `Evict Family`, `Start Over`, `Generation` or `New Generation` record), never kept in memory: it belongs to its own
   slot (a new family begun in another slot in the same session is that slot's new family: its folder wiped, no
   `Start Over` record, not "after the eviction"), and it survives the game being closed before the next adoption.
+- **Babies lost with their mother** (Death; the Virtual Villagers patcher's `cod_lost.inc` lost_line): a mother who
+  dies while expecting keeps her pregnancy field (+2AF8h) set, because its only write of 0 is the delivery inside the
+  physiology pass (0x48C2EE, below), and that pass runs for living family members only (docs/game-mechanics/spec.md
+  section 2); vf1fun's Divorce Spouse and Evict Family clear it only for someone who leaves alive. So her babies are
+  never born: her Death record says `  Nursing: yes, N babies (never born: lost with their mother)` (`1 baby` for
+  one; the babies expected, +2AFCh, read before the game's own ReportDeath), right after the cause of death (and its
+  `How`), in the game's own word for the state ("Nursing", as the Conception's `Babies Nursing`), and a
+  `Lost before birth <n>` record follows it (the Virtual Villagers patcher's cod_lost.inc lost_record; a difference
+  from VV: VV writes it unnumbered in its own Births and Conceptions log, while VF has the one Family History log,
+  whose headings always carry a number, so here it is numbered per kind as every record is): the
+  mother's name and looks, the father as her babies' Birth record would name him (read before the game's own
+  ReportDeath, or `(unknown)`), `Babies Nursing: N` and `What happened: the mother died while nursing; never born`.
+  The babies get no record of their own. Repair Saves & Logs' "Babies lost with their mother (never born)" adds what
+  an older Death record lacks of the two (the line before its `Head:` line, the record right after it, with the
+  father of her open Conception when the log has one) only when the save's dead record of that name and looks still
+  has its pregnancy field set; never twice, never when namesakes share her looks. The log alone proves nothing (the
+  owner, 2026-12-13): her Conception with no Birth (or Divorce or Left Home) after it and then her Death is a NOTE,
+  "may have been expecting when she died; this can't be proved from the logs", and nothing is written.
 - **Family role** (Death, Revived): `Parent`, `Parent (married in)` or `Child` from the current generation's
   record; children 7 to 28 (Up to 28 Children, not in the record) are `Child` too, as vf1kids.dll's
   `VF1Kids_IsExtraChild` answers; a parent of the generation before is `Grandparent`; anyone else is
   `(not in the Family Tree)`.
+- **Daily changes** (the Virtual Villagers patcher's record, its `native/vvfp_cause_of_death/cod_daily.inc`; the
+  owner, 2026-12-06: "everything is important and must be logged for everything in all vv and vf games"): the slow
+  everyday changes nothing else logs, one record per family member per game day, only for one whose health or
+  sickness changed that day. The game day is the game's own clock, `CGameTime::Seconds` 0x422320 on CGameTime
+  0x50C5D0 (the clock the bank's daily interest and the Food Club count days by; the save keeps it, a Time Warp
+  moves it 36,600 s), over 86,400 (VV's own `DAILY_SECONDS`, `cod_daily.inc` 65).
+  A day ends at a save of the family's slot (theGameState's Save, slots 1..5: the
+  autosave, the quit, a Start Over's): the first save of a new game day ends the day before, each family member's
+  health at the start of their day against now; a save several game days later ends one day, with `Game days: <n>`.
+  While vf1fun's Choose Time Skip Amount is under way (its `Time Skip` record began it, or a load resumed it, and no
+  `Time Skip` record with `Ended:` has ended it) no day ends, so a whole time skip is one record; the Daily Changes
+  file's header keeps that the moment it changes, so a save during the skip, or a load after a quit or a crash in
+  it, never ends a day early (an end record written into another slot's log clears that slot's file). Sickness is any of
+  the seven symptoms or two infections (CVillagerState +0x5C..+0x62, +0x80, +0x81: what Cure illnesses clears),
+  looked at after each physiology pass (the 2-second step, where the game's sickness check runs), with the time each
+  change was seen; a change the first pass after a load finds is `between` the last save's time and then. Someone
+  gone (died, even with the body still in the house -- VV's `daily_day_now` leaves out a villager whose health is 0
+  or less, `cod_daily.inc` 501 --, taken away, left home, or someone else in their place) gets their record at the
+  next save, as last seen alive, never with health 0; someone who came starts their day then, `(arrived)`. Never twice: a change a feature made and wrote in its
+  own record is not the day's: a `Values changed` record's health, a `Cheat` record's (its details: the member it
+  names, or everyone when it names none), a Random Event's `Effect` lines (the game's own
+  events: health; More Events and Custom Events: health and sickness). The day ends where the feature found them
+  and goes on from where it left them (`Health: 90 -> 85` then `Health: 50 -> 48`); a sickness a feature started or
+  ended is never written as `Became sick` or `Recovered`. A game event's illness (Allergy Season, The Power Failure
+  B) is not in its record, so the day tells it. Kept between sessions in
+  `Virtual Families 1 Patcher\Save <N>\Daily Changes\Daily Changes.dat` (vf1logs.dll's own file), written at each
+  save before any record of it (a temporary file moved over the last), so a quit and a load neither lose a day nor
+  write one twice; a load starts again from it (an unsaved session's changes are not counted); Start Over and a new
+  family delete it with the slot's folder; Copy Player Slot and Move Player Slot copy and move it with that folder,
+  as it is (it names no slot or family name). Differences from VV: Virtual Families has no skills, so only health and
+  sickness; the record is numbered per kind (`Daily changes 1`) in the one Family History log, where VV writes it
+  unnumbered in its Births and Conceptions log; the family member's age and sex follow the name, and the
+  generation closes it, as every VF record; a time skip is one record (VV has no time skip of its own); Repair
+  Saves & Logs adds no Daily changes record afterwards (VV's backfill, "Changes between saves", is of skills only:
+  health is not in an older save's copy to compare).
 - **Divorce of a widowed spouse**: Divorce Spouse takes parent 2 whenever that villager lives, also after parent 1
   died with children (the game keeps parent 1 in the record with slot -1). Then nobody living is left behind, and
   the record says `Family member: (none)` with no `Current spouse` line; it never names the dead parent.
@@ -326,8 +433,9 @@ from a live caller (tests/history_scenarios.py lists what runs for real and ever
 | Left Home | CVillager::SetLeftHome 0x4857F0 | entry (8 bytes) | its only stock callers: AllVillagersTimeflowUpkeep at 19 (returns to 0x489ECA: college) and The Talent Scout's ImpactGame (0x418F4B); vf1fun's Boarding School tells the DLL first. Emulated from 0x489EC3, from the Talent Scout's own dialog, and as vf1fun calls it |
 | Random Event (Email Event / Popup Event), Arrived and Left Home with it | 0x41B2C5, the event chooser's only call of ldwDialog::DoModal 0x401B10 | call retarget | the chooser 0x41B1F0 is reached only from FireEvent 0x41B360 (pop-up: the main scene 0x445353, and vf1fun's Roll the Dice and Pick an Event) and FireEmailEvent 0x41B3A0 (an opened e-mail, 0x44507D, and vf1fun's Pick an Event for an Email Event); it is the only caller of the dialog's constructor 0x41A970, which keeps the event at +0x50 and GetString(GetTitle()) at +0x54; the draw 0x419D70 prints +0x54 as the title, laid out as an e-mail when the event's vtable +0x14 is true (Email Event, else Popup Event). The choice is +0x830 (0 A, 1 B), read when the event's vtable +0x10 (has choices) is true. DoModal runs with "update the parent" 0 (0x41B2C2), so only the dialog's handler 0x41B0A0 (ImpactGame on OK) changes the family during the call: a member who appears is Arrived ("Adopted (Popup Event: <title>)"), one who goes is Left Home. Emulated from both live callers for every event the test house can fire (59 of 71), choice A then OK through the real handler; each title is the executable's text, checked against docs/game-mechanics/events_registry.tsv |
 | Email Event: the dating e-mail, the letter | 0x445023 (the dating scene's switch 0x440E60) and 0x445030 (the only call of the letter 0x415B60) in the main scene's mail branch | call retargets | the branch tells the mail types apart: 2 (0x445002), 3 (0x44502A), else an event (0x44503A). Emulated from 0x445007 and 0x44502F |
-| Start Over | 0x448426, the only call of theGameState::Restart 0x4243C0 | call retarget | emulated: the slot folder is emptied, Backups kept, and the next family's log says so |
+| Start Over | 0x448426, the only call of theGameState::Restart 0x4243C0 | call retarget | emulated: the slot folder is emptied, Backups and pictures kept, the record says what went and stayed, and the next family's log says so |
 | After a load | theGameState vtable Load slot 0x4B5E68 | vtable (chains vf1fun) | emulated, also over a vf1fun-style handler; the backfill on copies of real saves |
+| Daily changes | theGameState vtable Save slot 0x4B5E6C (the day's end, slots 1..5), the physiology pass call 0x424F93 (sickness), CGameTime::Seconds 0x422320 on 0x50C5D0 (the game day, pinned: its own call in SetLeftHome 0x4857FF) | vtable (chains Revive and Skin Tones; another handler of the executable's own there: no Daily changes record, the log installs without it, and `vf1logs.log` beside the DLL says so) | emulated: one record a game day, several days at once, a time skip, the sickness times, a load, someone gone or arrived, a feature's own record left out |
 | Divorce, Evict Family, Arrived (Spawn Child, Adopt Outside Child), Roll the Dice, Pick an Event, Boarding School, Revived | vf1fun.dll calls `VF1Logs_Event(kind, who, a, b)` (Appearance changed: vf1skin.dll calls it, kind 8, `a` / `b` the old and new tone; Pick an Event is kind 9, `a` the price paid) | export | vf1fun's own functions, before they change anything (Divorce before the spouse leaves, Evict before the tree is reset, Boarding School before SetLeftHome); Roll the Dice and Pick an Event after the event they fired |
 | Values changed, Cheat, Time Warp, Achievement unlocked, Collected together, Appearance changed (looks), More Events / Custom Events, Force Successful Pregnancy | vf1fun.dll calls `VF1Logs_ValuesEx`, `VF1Logs_Cheat`, `VF1Logs_TimeWarp`, `VF1Logs_Record`, `VF1Logs_AppearanceChanged`, `VF1Logs_RandomEventEx`, `VF1Logs_ConceptionHow` | export | after the action, with what it read before it; English words in UTF-8. Emulated: each record's lines, and nothing when nothing changed |
 | Career changed; a Random Event's Effect lines | no hook of their own: careers (villager +0x2B6C id, +0x2B70 level) are compared after the physiology pass, around the event dialog and after vf1fun's actions; the event's money (0x50C60C), food (0x50C550) and values are read before and after DoModal | snapshot | AdvanceCareer 0x48F590 runs up to 20 times for one change (0x4178EE, 0x443705) and ResetCareer 0x48F020 is a jmp thunk, so neither is hooked. Emulated with the real ImpactGame of The School Fund-raiser and Professional Career Training |

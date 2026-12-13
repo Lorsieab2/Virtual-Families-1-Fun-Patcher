@@ -1,34 +1,101 @@
 name: Translation rescan
 
-# Every push to main that changes translations/: the changed .tsv files are scanned again with VirusTotal
-# (scripts/virustotal_scan.py), failing closed: flagged, unreachable, too slow or a missing VT_API_KEY secret
-# fails the run. The files are this repository's own (already merged); they are only read as data.
-
+# When translations/ changes on the default branch (the owner merged a translation pull request, or committed
+# one), every file there is scanned again with VirusTotal where its SHA-256 is not already recorded clean, and
+# validated (scripts/translation_record.py); translations/manifest.json is regenerated with each clean, valid
+# file's sha256, scan date and verdict. The patcher's Download from GitHub... offers only files listed clean in
+# it, and refuses any file whose hash is not. A flagged or unscanned file is left out (named in the run's log and
+# summary), and the run then fails too, after the check below.
+#
+# This workflow pushes NOTHING. It used to commit the manifest and `git push origin HEAD` to main, which the
+# repository's branch ruleset refuses (GH013: changes must be made through a pull request; the ruleset also
+# restricts creating and updating every branch, and github-actions is not in its bypass list), so that push
+# could never succeed. Now it is a check: it regenerates the manifest exactly as before and compares it
+# with the committed one. If they match it passes; if they differ it FAILS, prints the difference and keeps
+# the regenerated manifest as the run's "translation-manifest" artifact. To fix it, commit that file as
+# translations/manifest.json through a pull request, or run the same command yourself
+# (VT_API_KEY=<key> python -I scripts/translation_record.py, in a full clone) and commit the result. This is the Virtual
+# Villagers Fun Patcher's translation-record.yml (its #1025).
+#
+# The triggers are the old ones, except that translations/manifest.json is no longer excluded from the push
+# filter: the exclusion only stopped the workflow's own manifest commit from re-running it. Now a merged
+# manifest update should run the check again, so main shows whether the committed record is current.
+# There is no pull_request trigger on purpose: a translation pull request (usually from a fork, checked by
+# translations-check.yml) cannot update the manifest itself, because the manifest needs the VirusTotal scan.
+#
+# Security: this runs on the repository's own default branch (trusted code); the translation files are only
+# read as data. The token can only read. VT_API_KEY is a secret passed as an environment variable to the one
+# step that needs it and never printed.
 on:
   push:
     branches: [main]
     paths:
-      - "translations/**"
+      - 'translations/**'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: translation-record
+  cancel-in-progress: false
+
 jobs:
-  scan:
+  record:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
+          # The manifest's "changed" dates come from `git log`, so the whole history is needed.
           fetch-depth: 0
           persist-credentials: false
-
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
-
-      - name: Scan the changed translation files with VirusTotal
+          python-version: '3.12'
+      - name: Scan and validate every translation; write the manifest
+        shell: bash
+        id: record
         env:
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
-          BEFORE: ${{ github.event.before }}
-        run: python -I scripts/virustotal_scan.py --changed-since "$BEFORE"
+        run: python -I scripts/translation_record.py
+      - name: Check that the committed manifest is current
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          manifest="translations/manifest.json"
+          if [ -z "$(git status --porcelain -- "$manifest")" ]; then
+            echo "The committed translation record is current."
+            exit 0
+          fi
+          # A manifest that was never committed shows as a diff too.
+          git add --intent-to-add -- "$manifest"
+          git --no-pager diff -- "$manifest" > "$RUNNER_TEMP/manifest.diff"
+          message="translation record out of date: run 'VT_API_KEY=<key> python -I scripts/translation_record.py' and commit the result ($manifest) through a pull request, or commit this run's translation-manifest artifact as $manifest"
+          echo "::error::${message}"
+          git --no-pager diff --stat -- "$manifest"
+          head -n 200 "$RUNNER_TEMP/manifest.diff"
+          {
+            echo "### Translation record out of date"
+            echo
+            echo "${message}"
+            echo
+            echo '```'
+            git --no-pager diff --stat -- "$manifest"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 1
+      - name: Keep the regenerated manifest
+        if: failure() && steps.check.outcome == 'failure'
+        uses: actions/upload-artifact@v4
+        with:
+          name: translation-manifest
+          path: translations/manifest.json
+          if-no-files-found: ignore
+      - name: Fail when a file was left out of the record
+        if: "!cancelled() && steps.record.outputs.left_out != '0'"
+        shell: bash
+        run: |
+          echo "::error::a translation file is not clean or not valid and was left out of the record (see above)"
+          exit 1

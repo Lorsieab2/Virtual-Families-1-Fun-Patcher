@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import vf1_long_paths as lp
 import vf1_save as save_format
 import vf1_text as save_format_text
 
@@ -142,7 +143,7 @@ def carry_renames(folder: Path, slot: int, before: bytes | None, after: bytes | 
     for kind, magic in KINDS:
         p = path(folder, slot, kind)
         try:
-            data = p.read_bytes()
+            data = lp.long_path(p).read_bytes()
         except OSError:
             continue
         updated = rename_file(data, magic, people, founder, departed, whole)

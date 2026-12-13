@@ -2978,6 +2978,14 @@
    ]
   },
   {
+   "name": "delete_slot.run_log_partly",
+   "english": "Delete Player Slot: Save {slot} was only partly deleted. {problem} {recycled} file(s) are in the Recycle Bin; {left} are still here:",
+   "room": 396,
+   "where": [
+    "patcher/vf1_delete_slot.py"
+   ]
+  },
+  {
    "name": "delete_slot.running",
    "english": "{exe} is running. Close the game first (quit it normally from its menu): it saves by itself every 10 minutes and when it quits, which would write the slot's files again. Nothing was changed.",
    "room": 570,
@@ -3021,6 +3029,14 @@
    "name": "delete_slot.title",
    "english": "Delete Player Slot",
    "room": 80,
+   "where": [
+    "patcher/vf1_delete_slot.py"
+   ]
+  },
+  {
+   "name": "delete_slot.too_long_left",
+   "english": "{count} file(s) have a path of 260 characters or more, which the Recycle Bin cannot take, so they were left where they are.",
+   "room": 369,
    "where": [
     "patcher/vf1_delete_slot.py"
    ]
@@ -6601,7 +6617,7 @@
    "english": "  ...and {count} more",
    "room": 80,
    "where": [
-    "patcher/vf1_patcher_gui.py"
+    "patcher/vf1_delete_slot.py"
    ]
   },
   {
@@ -7245,6 +7261,14 @@
    ]
   },
   {
+   "name": "gui.copied_left_out_log",
+   "english": "Copy Player Slot: Save {source}'s Logs\\Reconciliation ({count} file(s)) was left out of the copy; Save {target}'s is written again the next time a family window shows it.",
+   "room": 510,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.copied_status",
    "english": "Copy Player Slot: {old} was copied to Save {target} as {new}.",
    "room": 183,
@@ -7607,6 +7631,70 @@
   {
    "name": "gui.difficulty",
    "english": "Difficulty:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_preset_change",
+   "english": "{name} to {number} (was {was})",
+   "room": 90,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_preset_log",
+   "english": "Difficulty Sliders: the {preset} level set {changes}.",
+   "room": 159,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_preset_unchanged_log",
+   "english": "Difficulty Sliders: the {preset} level left every slider as it was.",
+   "room": 201,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_slider_log",
+   "english": "Difficulty Sliders: {name} set to {number} (was {was}).",
+   "room": 165,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_slider_off_note",
+   "english": "(its patch is not ticked)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_sliders_button",
+   "english": "Difficulty Sliders...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_sliders_intro",
+   "english": "Every Difficulty Slider on one page, each beside its patch's name. Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. The bank's rate is 1% to 11%; 10% is the normal game. A slider is used only while its patch is ticked on the Patches tab. Click Enable/Disable Patches again after changing a slider.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_sliders_title",
+   "english": "Difficulty Sliders",
    "room": 80,
    "where": [
     "patcher/vf1_patcher_gui.py"
@@ -8536,6 +8624,22 @@
    "name": "gui.moved_aside",
    "english": "What Save {target} held before is kept in {folder}.",
    "room": 153,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.moved_report_left_log",
+   "english": "Move Player Slot: Save {source}'s old reconciliation report could not be sent to the Recycle Bin ({problem}); it is still here:",
+   "room": 381,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.moved_report_recycled_log",
+   "english": "Move Player Slot: Save {source}'s old reconciliation report ({count} file(s) in Logs\\Reconciliation) was sent to the Recycle Bin, not moved; Save {target}'s is written again the next time a family window shows it.",
+   "room": 639,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -11269,6 +11373,14 @@
    ]
   },
   {
+   "name": "log_tools.file_lost_babies",
+   "english": "{folder} (babies lost with their mother)",
+   "room": 120,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.file_renamed_records",
    "english": "{folder} (Renamed records)",
    "room": 80,
@@ -11389,6 +11501,14 @@
    ]
   },
   {
+   "name": "log_tools.kind.lost_babies",
+   "english": "Babies lost with their mother (never born)",
+   "room": 126,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.kind.missing_deaths",
    "english": "Death records of family members the Family Tree shows dead with none written",
    "room": 228,
@@ -11496,6 +11616,102 @@
    "name": "log_tools.log_same",
    "english": "the log and the save are both at generation {generation}.",
    "room": 171,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_babies",
+   "english": "{name} (head {head}, body {body}): died expecting {babies}; {what}",
+   "room": 198,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_both",
+   "english": "Death {number} gets its Nursing line and a Lost before birth record after it",
+   "room": 228,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_line_only",
+   "english": "Death {number} gets its Nursing line",
+   "room": 108,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_log_only",
+   "english": "{name} (head {head}, body {body}) may have been expecting when she died (a Conception has no Birth after it); this can't be proved from the logs, so nothing is added",
+   "room": 495,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_missing",
+   "english": "{count} mother(s) the save shows died expecting lack the babies lost with them in the log (the Nursing line on the Death record, or the Lost before birth record after it): {names}. Repair Saves & Logs can add them.",
+   "room": 642,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_n_babies",
+   "english": "{count} babies",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_namesakes",
+   "english": "{name} (head {head}, body {body}) died expecting, and the log has {count} Death records of that name and looks; which one is hers cannot be told, so nothing is added",
+   "room": 495,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_not_expecting",
+   "english": "{name} (head {head}, body {body}): a Conception has no Birth after it, but the save says she was not expecting when she died, so nothing is added",
+   "room": 435,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_ok",
+   "english": "every mother the save shows died expecting has the babies lost with her in the log (or there is none).",
+   "room": 306,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_one_baby",
+   "english": "1 baby",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_record_only",
+   "english": "a Lost before birth record goes after Death {number}",
+   "room": 156,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_too_late",
+   "english": "{name} (head {head}, body {body}): a Conception has no Birth after it, but her Death record does not show she died before the babies were due (they may have been born with no Birth record), so nothing is added",
+   "room": 627,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -11672,6 +11888,14 @@
    "name": "log_tools.none.logged_renames",
    "english": "every rename the save's older copies and backups prove has a record.",
    "room": 204,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.none.lost_babies",
+   "english": "no mother who died expecting is missing the babies lost with her.",
+   "room": 195,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -20853,6 +21077,14 @@
    ]
   },
   {
+   "name": "move_slot.preview_recycled",
+   "english": "{file}  ->  the Recycle Bin (the old reconciliation report; Save {target}'s is written again)",
+   "room": 279,
+   "where": [
+    "patcher/vf1_move_slot.py"
+   ]
+  },
+  {
    "name": "move_slot.preview_updated",
    "english": "{source}  ->  {target} (slot updated inside)",
    "room": 132,
@@ -20872,6 +21104,22 @@
    "name": "move_slot.read_only",
    "english": "These files are read-only, and the move must write the slot number inside them: {files}. Clear Read-only in each file's Properties (right-click it in File Explorer) and try again. Nothing was moved.",
    "room": 594,
+   "where": [
+    "patcher/vf1_move_slot.py"
+   ]
+  },
+  {
+   "name": "move_slot.report_still_there",
+   "english": "still there afterwards",
+   "room": 80,
+   "where": [
+    "patcher/vf1_move_slot.py"
+   ]
+  },
+  {
+   "name": "move_slot.report_too_long",
+   "english": "a path of 260 characters or more, which the Recycle Bin cannot take",
+   "room": 201,
    "where": [
     "patcher/vf1_move_slot.py"
    ]
@@ -24529,6 +24777,390 @@
    ]
   },
   {
+   "name": "reconcile.answered",
+   "english": "{text} You answered: \"{answer}\".",
+   "room": 96,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.could_not_run",
+   "english": "Reconciliation: could not run ({error}). Nothing was changed.",
+   "room": 183,
+   "where": [
+    "patcher/vf1_reconcile_view.py"
+   ]
+  },
+  {
+   "name": "reconcile.described",
+   "english": "{name} ({sex}, head {head}, body {body})",
+   "room": 120,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.female",
+   "english": "female",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.give_back",
+   "english": "{old} is right (give the name back)",
+   "room": 105,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.gone_before_log",
+   "english": "{who} is in {before} but not in {after}; the Family History log does not reach back to then, so what became of them is not recorded.",
+   "room": 396,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.history_gap",
+   "english": "{file} is there but Family History {missing}.txt is not, so {file} and the files after it are never read: what they hold is lost to every reader.",
+   "room": 435,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.keep_left",
+   "english": "Keep as is (they left or died without a record)",
+   "room": 141,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.keep_removed",
+   "english": "Keep as is (I removed it)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.keep_renamed",
+   "english": "Keep as is: {new} is right (I renamed them)",
+   "room": 129,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.keep_restored",
+   "english": "Keep as is (I restored it)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.keep_right",
+   "english": "Keep as is: {name} is right",
+   "room": 81,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.last_name",
+   "english": "{old} in the Family History log is {new} in the save ({looks}): a last name given.",
+   "room": 246,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.looks",
+   "english": "{name} (head {head}, body {body})",
+   "room": 99,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.looks_changed",
+   "english": "{name}'s looks are head {head}, body {body} in {before} and head {new_head}, body {new_body} in {after}, with no Appearance changed record.",
+   "room": 417,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.looks_log",
+   "english": "{name}'s looks are head {head}, body {body} in the Family History log and head {new_head}, body {new_body} in the save, with no Appearance changed record.",
+   "room": 462,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.looks_only",
+   "english": "head {head}, body {body}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.lost",
+   "english": "{who} is in {before} but not in {after}, and no Death, Left Home or Divorce record says what became of them: possibly lost.",
+   "room": 369,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.lost_log",
+   "english": "{who} is in the Family History log but nowhere in the save or its Family Tree, and no Death, Left Home or Divorce record says what became of them: possibly lost.",
+   "room": 483,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.lost_many",
+   "english": "{count} family members are in {before} but not in {after}, and no Death, Left Home or Divorce record says what became of them: {names}. Possibly lost.",
+   "room": 450,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.male",
+   "english": "male",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.no_family",
+   "english": "Save {slot} has no family in {folder} ({file} is not there).",
+   "room": 180,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.no_slot",
+   "english": "There is no save slot {slot}.",
+   "room": 87,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.other_family",
+   "english": "{file} (an older copy of the save) holds another family: not compared.",
+   "room": 210,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.record_right",
+   "english": "{name} was right",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.rename",
+   "english": "The Family History log says {old}; the save says {new} ({looks}). No record says they were renamed. Which is right?",
+   "room": 345,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.rename_copies",
+   "english": "{change}. No record says they were renamed. Which is right?",
+   "room": 177,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.report_at",
+   "english": " Report: {path}.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile_view.py"
+   ]
+  },
+  {
+   "name": "reconcile.report_family",
+   "english": "Save {slot}: {family}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.report_followed",
+   "english": "Family members followed: {count}",
+   "room": 96,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.report_no_family",
+   "english": "(the family name could not be read)",
+   "room": 105,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.report_none",
+   "english": "  (none)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.report_not_written",
+   "english": " (The report could not be written: {error}.)",
+   "room": 132,
+   "where": [
+    "patcher/vf1_reconcile_view.py"
+   ]
+  },
+  {
+   "name": "reconcile.report_notes",
+   "english": "Notes ({count}):",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.report_questions",
+   "english": "Contradictions ({count}):",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.report_sources",
+   "english": "Sources read:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.report_title",
+   "english": "{game} -- read-only reconciliation",
+   "room": 102,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.report_written",
+   "english": "Written {when}. Nothing was changed: the save, its copies and every log were only read. Each contradiction is listed for you to look at; this patcher does not ask about them yet.",
+   "room": 534,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.save_behind",
+   "english": "The save {file} ({when}) is older than {count} record(s) of the Family History log, from {first} ({kind} {number}) on: what they record is not in the save. A backup may have been put back, or the game did not save when it last closed.",
+   "room": 702,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.sex",
+   "english": "{name} (head {head}, body {body}) is {old} in {before} but {new} in {after}, and no record says their sex changed.",
+   "room": 342,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.source_log",
+   "english": "the Family History log: {files} file(s), {records} record(s) of this family",
+   "room": 225,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.source_no_log",
+   "english": "the Family History log: none (the Family History Log patch was off, or the family has not been played with it)",
+   "room": 330,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.source_save",
+   "english": "{file} (saved {when}): {count} family member(s)",
+   "room": 141,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.source_tree",
+   "english": "the Family Tree in {file}: {count} person(s) in {generations} generation(s)",
+   "room": 225,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.summary_none",
+   "english": "Reconciliation (read-only): nothing lost, no contradiction ({count} family members followed).",
+   "room": 279,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.summary_some",
+   "english": "Reconciliation (read-only): {count} contradiction(s) to look at -- see the report. Nothing was changed.",
+   "room": 309,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.unreadable",
+   "english": "{file} could not be read as a save.",
+   "room": 105,
+   "where": [
+    "patcher/vf1_reconcile.py"
+   ]
+  },
+  {
+   "name": "reconcile.waiting",
+   "english": "Reconciling this family's save, its older copies and the log (read-only)...",
+   "room": 225,
+   "where": [
+    "patcher/vf1_reconcile_view.py"
+   ]
+  },
+  {
    "name": "relationships.aunt",
    "english": "{count: =0=Aunt | =1=Great-aunt | =2=Great-great-aunt | other={count}× great-aunt}",
    "room": 249,
@@ -27267,7 +27899,7 @@
   },
   {
    "name": "setting.FamilyHistory.description.3",
-   "english": "The Family Tree Maker reads it for what the save forgets. Each save slot has its own log beside the save (Virtual Families 1 Patcher\\Save N\\Logs\\Family History). A family that already exists gets what its Family Tree holds, marked \"backfilled, no date\", once. A new family or Start Over clears that slot's folder (a Backups folder in it is kept). The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1logs.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
+   "english": "The Family Tree Maker reads it for what the save forgets. Each save slot has its own log beside the save (Virtual Families 1 Patcher\\Save N\\Logs\\Family History). A family that already exists gets what its Family Tree holds, marked \"backfilled, no date\", once. A new family or Start Over clears that slot's folder (a Backups folder in it and every picture are kept). The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1logs.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -29116,8 +29748,8 @@
   },
   {
    "name": "translations.help_download",
-   "english": "Download from GitHub... lists the translations in the public translations folder on the patcher's GitHub page (language, credit, when it last changed, and \"Update available\" when yours differs): select one or more and press Download. No account is needed and nothing about you is sent.",
-   "room": 855,
+   "english": "Download from GitHub... lists the translations in the public translations folder on the patcher's GitHub page (language, credit, when it last changed, and \"Update available\" when yours differs): select one or more and press Download. No account is needed and nothing about you is sent. Only files the GitHub page's own check recorded as scanned clean (VirusTotal) are listed, and any other file is refused; the Run Log names each file left out and why.",
+   "room": 1000,
    "where": [
     "patcher/vf1_translations_window.py"
    ]
@@ -29254,6 +29886,30 @@
    "name": "translations.list_hint",
    "english": "Click to select; Ctrl+click or Shift+click to select more; Ctrl+A or Select All for everything. The language the game uses is chosen above, under \"Language in the game\".",
    "room": 507,
+   "where": [
+    "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
+   "name": "translations.log_not_offered",
+   "english": "Download from GitHub: {file} is not offered: {problem}",
+   "room": 162,
+   "where": [
+    "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
+   "name": "translations.log_nothing_offered",
+   "english": "Download from GitHub: nothing is offered: {problem}",
+   "room": 153,
+   "where": [
+    "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
+   "name": "translations.log_refused",
+   "english": "Download from GitHub: {file} was not downloaded: {problem}",
+   "room": 174,
    "where": [
     "patcher/vf1_translations_window.py"
    ]
@@ -29488,6 +30144,14 @@
    "room": 93,
    "where": [
     "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
+   "name": "translations.recycle_too_long",
+   "english": "The Recycle Bin cannot take a path of 260 characters or more, so nothing was moved: {names}",
+   "room": 273,
+   "where": [
+    "patcher/vf1_translations.py"
    ]
   },
   {
@@ -29787,6 +30451,22 @@
    ]
   },
   {
+   "name": "translations_github.no_record",
+   "english": "GitHub has no list of scanned translations yet, so no translation can be downloaded. Please try again later.",
+   "room": 324,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
+   "name": "translations_github.not_clean",
+   "english": "not recorded as scanned clean on GitHub",
+   "room": 117,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
    "name": "translations_github.not_installed",
    "english": "Not installed",
    "room": 80,
@@ -29803,9 +30483,25 @@
    ]
   },
   {
+   "name": "translations_github.not_recorded",
+   "english": "not on GitHub's list of scanned translations yet",
+   "room": 144,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
    "name": "translations_github.not_saved",
    "english": "could not be saved (nothing was replaced): {error}",
    "room": 150,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
+   "name": "translations_github.not_scanned_file",
+   "english": "is not the file that was scanned (its SHA-256 differs) and was not installed",
+   "room": 228,
    "where": [
     "patcher/vf1_translations_github.py"
    ]
@@ -29838,6 +30534,14 @@
    "name": "translations_github.rate_limit_until",
    "english": "GitHub's limit for downloads without an account has been reached for this hour. Please try again later (after {time}).",
    "room": 354,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
+   "name": "translations_github.record_unreadable",
+   "english": "The list of scanned translations on GitHub could not be read.",
+   "room": 183,
    "where": [
     "patcher/vf1_translations_github.py"
    ]
@@ -34899,14 +35603,6 @@
    ]
   },
   {
-   "name": "unicode_font.choose_file_instead",
-   "english": "This font's name cannot be written for the game; choose the font's file instead.",
-   "room": 240,
-   "where": [
-    "patcher/vf1_unicode_font.py"
-   ]
-  },
-  {
    "name": "unicode_font.choose_file_title",
    "english": "Choose a font file",
    "room": 80,
@@ -35027,9 +35723,9 @@
    ]
   },
   {
-   "name": "unicode_font.name_not_writable",
-   "english": "This font's name cannot be written for the game; choose another font, or the font's file instead.",
-   "room": 291,
+   "name": "unicode_font.no_such_face",
+   "english": "Windows has no font named {face} on this computer, so the game draws with its next font until one is installed.",
+   "room": 333,
    "where": [
     "patcher/vf1_unicode_font.py"
    ]

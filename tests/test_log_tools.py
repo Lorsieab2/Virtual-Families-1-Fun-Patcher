@@ -18,6 +18,7 @@ import vf1_log_tools as lt
 import vf1_names
 import vf1_save as vs
 import vf1_save_backup as sb
+from save_snapshots import without_reconciliation_reports
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "vf1_saves"
 NOW = datetime(2026, 12, 3, 12, 0, 0)
@@ -104,6 +105,27 @@ def test_a_clean_family_has_nothing_wrong_and_nothing_to_repair(folder):
     assert "== Virtual Families1.ldw" in result.text and "reads as a save: generation 6" in result.text
     assert "1 record(s), each whole." in result.text
     assert tree(folder) == before                                       # only read
+
+
+DAILY = ("[2026-10-25 14:00:00] Daily changes 1\r\n  Name: Tilde\r\n  From: 2026-10-24 12:00:00\r\n"
+         "  To: 2026-10-25 14:00:00\r\n  Game days: 2\r\n  Age: 30\r\n  Sex: Female\r\n  Head: 25\r\n  Body: 20\r\n"
+         "  Health: 90 -> 80\r\n  Became sick: between 2026-10-24 12:00:00 and 2026-10-24 18:00:00\r\n"
+         "  Recovered: 2026-10-25 09:10:11\r\n  Changed by: Everyday life\r\n  Generation: 6\r\n\r\n")
+
+
+def test_a_daily_changes_record_is_read_and_never_flagged(folder):
+    # vf1logs.dll's Daily changes record (docs/FAMILY_HISTORY.md): one more kind of record, nothing to put right
+    history_file(folder).write_bytes(history_text(BIRTH.format(name="Pennella") + DAILY))
+    result = lt.check(folder, 1)
+    assert result.wrong == 0 and result.repairs == []
+    assert "2 record(s), each whole." in result.text
+    assert "Tilde is recorded as dead" not in result.text
+    import vf1_family_history as history
+    e = history.entries(DAILY.replace("\r\n", "\n"))[0]
+    assert (e.kind, e.number, e.get("Name"), e.get("Game days"), e.generation()) == ("Daily changes", 1, "Tilde", "2", 6)
+    assert e.get("Changed by") == "Everyday life"
+    h = history.parse(DAILY)
+    assert [x.kind for x in h.entries] == ["Daily changes"] and not h.deaths and not h.events
 
 
 def test_check_refuses_a_slot_with_no_family(folder):
@@ -519,5 +541,6 @@ def test_repair_refuses_a_running_game(app, folder, monkeypatch):
     dialog = app.repair_saves_and_logs()
     dialog._vf1_start()
     assert app.shown[-1][0] == "showerror" and "Quit the game first" in app.shown[-1][1][1]
-    assert tree(folder) == before
+    # Nothing changed but the read-only reconciliation's report, which the picker writes on its own (save_snapshots)
+    assert without_reconciliation_reports(tree(folder)) == before
     dialog.destroy()

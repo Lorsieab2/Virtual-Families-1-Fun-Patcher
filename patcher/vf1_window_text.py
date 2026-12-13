@@ -26,6 +26,7 @@ import threading
 from pathlib import Path
 
 import translation_format as tfmt
+from vf1_long_paths import shown_path
 
 SOURCE = "patch"
 PREFIX = "window."
@@ -49,7 +50,7 @@ WINDOW_MODULES = (
     "vf1_log_tools.py", "vf1_save_backup.py", "vf1_rename_family.py", "vf1_last_names.py", "vf1_copy_slot.py",
     "vf1_delete_slot.py", "vf1_move_slot.py", "vf1_revive_backfill.py", "vf1_retro_renames.py",
     "vf1_tree_last_names.py", "vf1_family_tree.py", "vf1_genealogy.py", "vf1_cut_names.py",
-    "vf1_number_names.py",
+    "vf1_number_names.py", "vf1_reconcile.py", "vf1_reconcile_view.py",
     "vf1_game_speed.py", "vf1_skin_tones.py", "vf1_sliders.py", "vf1_custom_events.py",
     "vf1_custom_event_library.py", "vf1_save_folder_window.py", "vf1_save_folder.py",
 )
@@ -97,7 +98,8 @@ def _fill(text: str, values: dict) -> str:
         text = tfmt.evaluate(text, _code, numbers, sexes)
     except (ValueError, IndexError):
         pass
-    return _VARIABLE.sub(lambda m: str(values[m.group(1)]) if m.group(1) in values else m.group(0), text)
+    # A path (or an error quoting one) is shown in its ordinary form, never the \\?\ form the file calls use.
+    return _VARIABLE.sub(lambda m: shown_path(values[m.group(1)]) if m.group(1) in values else m.group(0), text)
 
 
 def _one(name: str | None, english: str) -> str:

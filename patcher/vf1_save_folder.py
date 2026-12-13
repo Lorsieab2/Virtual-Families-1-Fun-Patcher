@@ -35,6 +35,7 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import vf1_long_paths as lp
 from vf1_window_text import T, W
 
 PATCHER_FILES_FOLDER = "Virtual Families 1 Patcher Files"
@@ -60,9 +61,6 @@ CLOUD_NOTE = W("save_folder.cloud_note",
 # save folder (Back Up Saves, Restore Saves, Copy Player Slot ...) find saves kept there too.
 _remembered_roots: list[Path] = []
 
-_LONG_PREFIX = "\\\\?\\"
-_LONG_UNC_PREFIX = "\\\\?\\UNC\\"
-
 
 class SaveRootError(ValueError):
     """A save root the patcher will not use (the message says why, for the player)."""
@@ -84,25 +82,10 @@ class Choice:
     previous: str | None = None
 
 
-def long_path(path: str | os.PathLike[str]) -> Path:
-    """``path`` made absolute, in the \\\\?\\ form on Windows (vf1_patcher.long_path)."""
-    text = os.fspath(path)
-    if sys.platform != "win32":
-        return Path(os.path.abspath(text))
-    if text.startswith(_LONG_PREFIX):
-        return Path(text)
-    text = os.path.abspath(text)
-    if text.startswith("\\\\"):
-        return Path(_LONG_UNC_PREFIX + text[2:])
-    return Path(_LONG_PREFIX + text)
-
-
-def shown(path: str | os.PathLike[str]) -> str:
-    """A path as the player reads it (without the \\\\?\\ prefix)."""
-    text = os.fspath(path)
-    if text.startswith(_LONG_UNC_PREFIX):
-        return "\\\\" + text[len(_LONG_UNC_PREFIX):]
-    return text[len(_LONG_PREFIX):] if text.startswith(_LONG_PREFIX) else text
+# long_path: ``path`` made absolute, in the \\\\?\\ form on Windows; shown: a path (or an error's text) as the
+# player reads it, without that prefix. One helper for the patcher and every save tool (vf1_long_paths).
+long_path = lp.long_path
+shown = lp.shown_path
 
 
 def exe_stem(exe: str | os.PathLike[str]) -> str:
@@ -121,7 +104,7 @@ def choice_path(exe: str | os.PathLike[str]) -> Path:
 
 def ships_companion(exe: str | os.PathLike[str]) -> bool:
     """Whether this copy was patched with the save folder companion (then a change is only the choice file)."""
-    return (patcher_files_folder(exe) / COMPANION).is_file()
+    return lp.long_path(patcher_files_folder(exe) / COMPANION).is_file()
 
 
 def parse_choice(data: bytes) -> Choice:
@@ -383,14 +366,14 @@ def check_root(root: str | os.PathLike[str], game_folders=()) -> tuple[Path, lis
             raise SaveRootError(T("save_folder.not_game_folder", "Pick a folder outside the game's folder: "
                                   "reinstalling or re-patching the game could remove it."))
     try:
-        path.mkdir(parents=True, exist_ok=True)
+        lp.long_path(path).mkdir(parents=True, exist_ok=True)
     except OSError as exc:
         raise SaveRootError(T("save_folder.cannot_make", "That folder cannot be made: {error}.",
                               error=exc.strerror or exc)) from exc
     probe = path / ".vf1-save-folder-check.tmp"
     try:
-        probe.write_bytes(b"")
-        probe.unlink()
+        lp.long_path(probe).write_bytes(b"")
+        lp.long_path(probe).unlink()
     except OSError as exc:
         raise SaveRootError(T("save_folder.cannot_save", "The game could not save in that folder: {error}.",
                               error=exc.strerror or exc)) from exc
@@ -414,7 +397,7 @@ def check_root(root: str | os.PathLike[str], game_folders=()) -> tuple[Path, lis
 def _digest(path: Path) -> tuple[int, str]:
     h = hashlib.sha256()
     size = 0
-    with open(path, "rb") as f:
+    with open(lp.long_path(path), "rb") as f:
         for block in iter(lambda: f.read(1 << 20), b""):
             h.update(block)
             size += len(block)

@@ -38,6 +38,7 @@ from pathlib import Path
 
 import vf1_game_speed
 import vf1_genealogy
+import vf1_long_paths as lp
 import vf1_rename_family
 import vf1_save
 import vf1_save_backup
@@ -108,16 +109,16 @@ def logs_in(folder: Path, slot: int) -> dict[str, int]:
     root = vf1_genealogy.slot_root(Path(folder), slot) / "Logs"
     found: dict[str, int] = {}
     try:
-        entries = sorted(root.iterdir(), key=lambda p: p.name.casefold())
+        entries = sorted(lp.iterdir(root), key=lambda p: p.name.casefold())
     except OSError:
         return found
     for entry in entries:
         try:
-            if entry.is_dir():
-                count = sum(1 for p in entry.rglob("*") if p.is_file())
+            if lp.long_path(entry).is_dir():
+                count = sum(1 for p in lp.rglob(entry, "*") if lp.long_path(p).is_file())
                 if count:
                     found[entry.name] = count
-            elif entry.is_file():
+            elif lp.long_path(entry).is_file():
                 found[entry.name] = 1
         except OSError:
             continue
@@ -126,7 +127,7 @@ def logs_in(folder: Path, slot: int) -> dict[str, int]:
 
 def _menu_name(folder: Path, slot: int) -> str | None:
     try:
-        options = vf1_rename_family.options_path(Path(folder)).read_bytes()
+        options = lp.long_path(vf1_rename_family.options_path(Path(folder))).read_bytes()
     except OSError:
         return None
     name = vf1_rename_family.menu_name(options, slot)
@@ -147,8 +148,8 @@ def read_slot(folder: Path, slot: int, now: float | None = None) -> SlotDetails:
     out.logs = logs_in(folder, slot)
     out.menu_name = _menu_name(folder, slot)
     try:
-        out.saved = path.stat().st_mtime
-        data = path.read_bytes()
+        out.saved = lp.long_path(path).stat().st_mtime
+        data = lp.long_path(path).read_bytes()
     except OSError as exc:
         out.notes.append(T("backup_details.save_not_read", "The save could not be read ({error}).",
                            error=exc.strerror or exc))
@@ -183,8 +184,8 @@ def read_slot(folder: Path, slot: int, now: float | None = None) -> SlotDetails:
 def read_backup(info: vf1_save_backup.BackupInfo, now: float | None = None) -> BackupDetails:
     """Every family save in one backup (vf1_save_backup.list_backups' BackupInfo)."""
     folder = Path(info.path)
-    slots = [slot for slot in SLOTS if save_path(folder, slot).is_file()]   # its own save (not an older copy alone)
-    engine = (folder / vf1_save_backup.ENGINE_LOG).is_file()
+    slots = [slot for slot in SLOTS if lp.long_path(save_path(folder, slot)).is_file()]   # its own save (not an older copy alone)
+    engine = lp.long_path(folder / vf1_save_backup.ENGINE_LOG).is_file()
     return BackupDetails(info, [read_slot(folder, slot, now) for slot in slots], engine)
 
 

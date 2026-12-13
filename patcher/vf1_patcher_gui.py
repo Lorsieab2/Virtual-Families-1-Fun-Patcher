@@ -31,6 +31,7 @@ from tkinter import font as tkfont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vf1_how_to_use as how_to_use  # noqa: E402
+import vf1_long_paths as lp  # noqa: E402
 import vf1_patcher as patcher  # noqa: E402
 import vf1_rename_family as rename_family  # noqa: E402
 import vf1_last_names as last_names  # noqa: E402
@@ -40,6 +41,7 @@ import vf1_move_slot as move_slot  # noqa: E402
 import vf1_game_mechanics as game_mechanics  # noqa: E402
 import vf1_game_speed as game_speed  # noqa: E402
 import vf1_log_tools as log_tools  # noqa: E402
+import vf1_reconcile_view as reconcile_view  # noqa: E402
 import vf1_save_backup as save_backup  # noqa: E402
 import vf1_skin_tones as skin_tones  # noqa: E402
 import vf1_picture_image as pi  # noqa: E402
@@ -52,7 +54,8 @@ from vf1_picture_kit import filter_preview  # noqa: E402
 from vf1_picture_kit import styles as picture_styles  # noqa: E402
 import scroll_both  # noqa: E402
 import vf1_scrollbars  # noqa: E402
-from vf1_scrollbars import FlowRow, open_page_window, scrolled_listbox, window_page, wrap_to_width  # noqa: E402
+from vf1_scrollbars import (FlowRow, idle_until_destroyed, open_page_window, scrolled_listbox, window_page,  # noqa: E402
+                            wrap_to_width)
 from vf1_tree_editor_tools import scrollable_frame, scrollable_panel  # noqa: E402
 import vf1_window_text  # noqa: E402
 from vf1_window_text import E, T, Text, W, setting_description, setting_label  # noqa: E402
@@ -103,6 +106,28 @@ INTEREST_SETTINGS_INTRO = W(
     "gui.interest_settings_intro",
     "The family's bank interest rate, 1% to 11% a game day; 10% is the normal game. Drag the slider or type a number "
     "in the box. It is used only while this patch is ticked. Click Enable/Disable Patches again after changing it.")
+# The Difficulty Sliders page (the Virtual Villagers Fun Patcher's, the owner 2026-11-18: every slider on one page, the
+# patch's name beside each; src/vv_fun_patcher_gui.py DIFFICULTY_SLIDERS_*, _open_difficulty_sliders). The rows and
+# their Settings... windows stay; the page shows the same numbers.
+DIFFICULTY_SLIDERS_TITLE = W("gui.difficulty_sliders_title", "Difficulty Sliders")
+DIFFICULTY_SLIDERS_BUTTON = W("gui.difficulty_sliders_button", "Difficulty Sliders...")
+DIFFICULTY_SLIDERS_INTRO = W(
+    "gui.difficulty_sliders_intro",
+    "Every Difficulty Slider on one page, each beside its patch's name. Each reads -10 to 10: 10 is 10 times, -10 a "
+    "tenth, -2 half, and 1, in the middle, the normal game. The bank's rate is 1% to 11%; 10% is the normal game. A "
+    "slider is used only while its patch is ticked on the Patches tab. Click Enable/Disable Patches again after "
+    "changing a slider.")
+DIFFICULTY_SLIDER_OFF_NOTE = W("gui.difficulty_slider_off_note", "(its patch is not ticked)")
+# Every change of a Difficulty Slider's number is written to the Run Log (in English, as every log line; the main PC,
+# 2026-12-13): from the page, a row's Settings... window, Owner's Defaults or Default Patches, once the number has
+# stayed the same this long (a drag of the slider is one line), and at once when any of those windows closes or the
+# patcher closes. Easy / Normal / Hard write one line naming the level and the sliders it changed.
+DIFFICULTY_SLIDER_LOG = W("gui.difficulty_slider_log", "Difficulty Sliders: {name} set to {number} (was {was}).")
+DIFFICULTY_PRESET_LOG = W("gui.difficulty_preset_log", "Difficulty Sliders: the {preset} level set {changes}.")
+DIFFICULTY_PRESET_CHANGE = W("gui.difficulty_preset_change", "{name} to {number} (was {was})")
+DIFFICULTY_PRESET_UNCHANGED_LOG = W("gui.difficulty_preset_unchanged_log",
+                                    "Difficulty Sliders: the {preset} level left every slider as it was.")
+DIFFICULTY_SLIDER_LOG_DELAY_MS = 800
 CONTENT_FILTERS_INTRO = W(
     "gui.content_filters_intro",
     "Tick the kinds of content to keep out. A game event whose own words touch a ticked filter no longer happens "
@@ -1208,7 +1233,7 @@ class SettingsRowStack:
     def schedule_layout(self) -> None:
         if self._pending is None:
             with contextlib.suppress(tk.TclError):
-                self._pending = self.canvas.after_idle(self.layout)
+                self._pending = idle_until_destroyed(self.canvas, self.layout)
 
     def layout(self) -> None:
         self._pending = None
@@ -1396,7 +1421,7 @@ def delete_prompt_text(folder: Path, plan: delete_slot.Plan) -> str:
     """The delete's question above the list of every file."""
     if plan.name is not None:
         family = plan.name or T("gui.no_name", "(no name)")
-    elif rename_family.save_path(Path(folder), plan.slot).is_file():
+    elif lp.long_path(rename_family.save_path(Path(folder), plan.slot)).is_file():
         family = T("gui.delete_unreadable_save", "an unreadable save")
     else:
         family = T("gui.delete_leftover_files", "no family, leftover files")
@@ -1425,7 +1450,7 @@ def _who(info) -> str:
 
 def _has_save(folder: Path, info) -> bool:
     """Check Saves & Logs / Repair Saves & Logs: the slot has a save file (whatever is wrong with it)."""
-    return rename_family.save_path(folder, info.slot).is_file()
+    return lp.long_path(rename_family.save_path(folder, info.slot)).is_file()
 
 
 class VF1PatcherGUI:
@@ -1469,6 +1494,14 @@ class VF1PatcherGUI:
         # The Difficulty Sliders' numbers (one per slider, by key), kept in the local settings file.
         self.slider_vars: dict[str, tk.DoubleVar] = {}
         self._slider_windows: dict[str, tk.Toplevel] = {}
+        # The Difficulty Sliders page (open_difficulty_sliders), and every slider shown in it or in a row's Settings...
+        # window: (setting id, track, box, note), grayed with the note while its patch is not ticked.
+        self._difficulty_sliders_window: tk.Toplevel | None = None
+        self._difficulty_slider_rows: list[tuple[str, tk.Scale, ttk.Entry, ttk.Label]] = []
+        # The Run Log's Difficulty Sliders lines (_slider_changed): the numbers it last gave, and the wait before the
+        # next line.
+        self._slider_logged: dict[str, int | float] = {}
+        self._slider_log_job: str | None = None
         self.setting_prerequisites: dict[str, frozenset[str]] = {}
         self._syncing_settings = False
         self.description_widgets: list[tk.Text] = []
@@ -1666,6 +1699,9 @@ class VF1PatcherGUI:
         categories.add(self._with_help(categories, lambda p: self._button(
             p, T("gui.patch_selection_settings_button", "Patch Selection Settings..."),
             self.open_patch_selection_settings), "patch_selection_settings"))
+        # Every Difficulty Slider on one page (the Virtual Villagers Fun Patcher's Difficulty Sliders... button).
+        categories.add(self._with_help(categories, lambda p: self._button(
+            p, T(DIFFICULTY_SLIDERS_BUTTON), self.open_difficulty_sliders), "difficulty_sliders"))
         self._build_patch_search_row(controls).grid(row=2, column=0, sticky="w", pady=(6, 0))
 
         outer = ttk.Frame(frame)
@@ -1974,8 +2010,11 @@ class VF1PatcherGUI:
                 var.trace_add("write", lambda *_args, setting_id=setting_id: self._on_setting_toggled(setting_id))
                 # Stretch to Screen on the Upscaling tab is grayed out while a patch it needs is unticked.
                 var.trace_add("write", lambda *_args: self._refresh_upscaling_fit())
+                # The Difficulty Sliders page's notes follow the rows' ticks.
+                var.trace_add("write", lambda *_args: self._refresh_difficulty_sliders())
             self._normalize_setting_selection()
         self._refresh_upscaling_fit()
+        self._refresh_difficulty_sliders()
         self._filter_patch_settings()              # a reload keeps the search box's text and shows only its matches
         self.status_var.set(T("gui.manifest_loaded", "Loaded {count} setting(s) from {file}.", count=len(settings),
                               file=manifest_path.name))
@@ -2188,7 +2227,12 @@ class VF1PatcherGUI:
 
     def _on_settings_canvas_configure(self, event: tk.Event) -> None:
         self.settings_rows.set_width(event.width)
-        self.root.after_idle(self._resize_all_markup_labels)
+        if getattr(self, "_markup_resize_job", None) is None:     # once for any number of Configure events
+            self._markup_resize_job = idle_until_destroyed(self.settings_canvas, self._resize_markup_labels_now)
+
+    def _resize_markup_labels_now(self) -> None:
+        self._markup_resize_job = None
+        self._resize_all_markup_labels()
 
     def _markup_label(self, parent: tk.Widget, text: str, important: bool = False, warning: bool = False) -> tk.Text:
         """``text`` with its **bold** parts; with ``important``, its first bold part (a Settings... row's IMPORTANT
@@ -2216,7 +2260,8 @@ class VF1PatcherGUI:
         widget.bind("<Configure>", lambda _event, text_widget=widget: self._resize_markup_label(text_widget))
         widget.bind("<MouseWheel>", self._scroll_settings_canvas)
         self.description_widgets.append(widget)
-        self.root.after_idle(lambda text_widget=widget: self._resize_markup_label(text_widget))
+        # Queued on the label itself and cancelled if it goes first (a reload, or the window closed at once).
+        idle_until_destroyed(widget, lambda text_widget=widget: self._resize_markup_label(text_widget))
         return widget
 
     def _category_header(self, parent: tk.Widget, text: str, color: str) -> tk.Label:
@@ -2339,6 +2384,8 @@ class VF1PatcherGUI:
         normal game, with every slider unticked. Owner's Defaults is separate and is not changed."""
         numbers = sliders.preset_numbers(name)
         ticks = sliders.preset_ticks(name)
+        self.log_slider_changes()           # what was changed before, on its own lines
+        before = self.slider_values()
         with self._bulk_setting_change():
             for setting_id in sliders.BY_ID:
                 var = self.setting_vars.get(setting_id)
@@ -2347,6 +2394,19 @@ class VF1PatcherGUI:
         for setting_id, value in numbers.items():
             self.slider_vars[sliders.BY_ID[setting_id].key].set(value)
         self._save_slider_values()
+        # One Run Log line: the level and every slider it changed.
+        after = self.slider_values()
+        changes = [E(DIFFICULTY_PRESET_CHANGE, name=s.name, number=sliders.plain_label(s, after[s.key]),
+                     was=sliders.plain_label(s, before[s.key])) for s in sliders.SLIDERS if after[s.key] != before[s.key]]
+        if changes:
+            self._append_log(E(DIFFICULTY_PRESET_LOG, preset=name, changes=", ".join(changes)) + "\n")
+        else:
+            self._append_log(E(DIFFICULTY_PRESET_UNCHANGED_LOG, preset=name) + "\n")
+        self._slider_logged.update(after)
+        if self._slider_log_job is not None:
+            with contextlib.suppress(tk.TclError):
+                self.root.after_cancel(self._slider_log_job)
+            self._slider_log_job = None
 
     def _difficulty_presets_line(self, parent: tk.Widget) -> ttk.Frame:
         """"Difficulty:" with Easy, Normal and Hard buttons and their "?" (the Virtual Villagers games' three levels,
@@ -3417,6 +3477,41 @@ class VF1PatcherGUI:
     def _load_slider_values(self) -> None:
         for key, value in load_slider_settings().items():
             self.slider_vars[key] = tk.DoubleVar(master=self.root, value=value)
+        self._slider_logged = self.slider_values()
+        for variable in self.slider_vars.values():
+            variable.trace_add("write", lambda *_args: self._slider_changed())
+        self.root.bind("<Destroy>", self._slider_log_closed, add="+")
+
+    def _slider_changed(self) -> None:
+        """A Difficulty Slider's number was set (anywhere): its Run Log line waits until the number has stayed the same
+        DIFFICULTY_SLIDER_LOG_DELAY_MS (a drag is one line)."""
+        with contextlib.suppress(tk.TclError):
+            if self._slider_log_job is not None:
+                self.root.after_cancel(self._slider_log_job)
+            self._slider_log_job = self.root.after(DIFFICULTY_SLIDER_LOG_DELAY_MS, self.log_slider_changes)
+
+    def log_slider_changes(self) -> None:
+        """Write a Run Log line for each Difficulty Slider whose number differs from the one last logged (a window
+        closing and the patcher closing call this at once)."""
+        if self._slider_log_job is not None:
+            with contextlib.suppress(tk.TclError):
+                self.root.after_cancel(self._slider_log_job)
+            self._slider_log_job = None
+        with contextlib.suppress(tk.TclError):
+            now = self.slider_values()
+            for slider in sliders.SLIDERS:
+                was, number = self._slider_logged.get(slider.key, slider.default), now[slider.key]
+                if number != was:
+                    self._slider_logged[slider.key] = number
+                    self._append_log(E(DIFFICULTY_SLIDER_LOG, name=slider.name,
+                                       number=sliders.plain_label(slider, number),
+                                       was=sliders.plain_label(slider, was)) + "\n")
+
+    def _slider_log_closed(self, event) -> None:
+        """The patcher's window is going: its wait is cancelled (never left to run on a closed window) and any line
+        still waiting is written, if the Run Log is still there."""
+        if event.widget is self.root:
+            self.log_slider_changes()
 
     def slider_number(self, key: str):
         """A slider's number now, kept within its range (2.0 is 2); its default when the box holds nothing readable."""
@@ -3453,14 +3548,91 @@ class VF1PatcherGUI:
                   wraplength=560, justify="left").pack(anchor="w", pady=(4, 8))
         line = ttk.Frame(frame)
         line.pack(fill="x", anchor="w")
-        self._slider_line(line, slider, title)          # (the "?" guide's title stays in the guide's own words)
+        scale, box = self._slider_line(line, slider, title)  # (the "?" guide's title stays in the guide's own words)
+        # Grayed, with the Difficulty Sliders page's note, while the patch is not ticked (the main PC, 2026-12-13).
+        note = ttk.Label(line, text="", foreground="#666666", wraplength=300, justify="left")
+        note.pack(side="left", padx=(8, 0))
+        self._difficulty_slider_rows.append((setting_id, scale, box, note))
+        self._slider_window_closes(dialog, [(setting_id, scale, box, note)])
         buttons = ttk.Frame(frame)
         buttons.pack(fill="x", pady=(14, 0))
         ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="right")
         dialog.bind("<Escape>", lambda _event: dialog.destroy())
         dialog.close = dialog.destroy
+        dialog.slider_row = (setting_id, scale, box, note)
+        self._refresh_difficulty_sliders()
         self._hold(dialog)
         return dialog
+
+    def _slider_window_closes(self, dialog: tk.Toplevel, rows: list) -> None:
+        """When `dialog` (the page or a row's Settings... window) closes: a Difficulty Slider line still waiting is
+        written at once, and its sliders are no longer grayed by the ticks."""
+        def closed(event) -> None:
+            if event.widget is not dialog:
+                return
+            self.log_slider_changes()
+            self._difficulty_slider_rows[:] = [row for row in self._difficulty_slider_rows if row not in rows]
+            if self._difficulty_sliders_window is dialog:
+                self._difficulty_sliders_window = None
+        dialog.bind("<Destroy>", closed, add="+")
+
+    def open_difficulty_sliders(self) -> tk.Toplevel:
+        """The Difficulty Sliders page (the Virtual Villagers Fun Patcher's, src/vv_fun_patcher_gui.py
+        _open_difficulty_sliders): the Difficulty presets' line, then every slider, each with its patch's name, its
+        track, number box and "?" (_slider_line, as in the row's Settings... window: the same number, saved at once),
+        grayed out with a note while its patch is not ticked. A second click brings the page forward. Not held, as the
+        Virtual Villagers Fun Patcher's: the rows can be ticked while it is open, and the notes follow. Its changes
+        are written to the Run Log as every slider change is (_slider_changed)."""
+        existing = self._difficulty_sliders_window
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            existing.focus_set()
+            return existing
+        title = T(DIFFICULTY_SLIDERS_TITLE)
+        dialog, frame = self._scrolling_dialog(title)
+        self._difficulty_sliders_window = dialog
+        ttk.Label(frame, text=title, font=("Segoe UI", 10, "bold"), wraplength=560, justify="left").pack(anchor="w")
+        ttk.Label(frame, text=T(DIFFICULTY_SLIDERS_INTRO), wraplength=560, justify="left").pack(anchor="w",
+                                                                                                pady=(4, 6))
+        self._difficulty_presets_line(frame).pack(anchor="w", pady=(0, 6))
+        rows = []
+        for slider in sliders.SLIDERS:
+            line = ttk.Frame(frame)
+            line.pack(fill="x", anchor="w", pady=2)
+            name = self.settings[slider.setting_id].label if slider.setting_id in self.settings else slider.name
+            scale, box = self._slider_line(line, slider, name)     # its label is the patch's name
+            note = ttk.Label(line, text="", foreground="#666666", wraplength=300, justify="left")
+            note.pack(side="left", padx=(8, 0))
+            rows.append((slider.setting_id, scale, box, note))
+        self._difficulty_slider_rows.extend(rows)
+        self._slider_window_closes(dialog, rows)        # a line still waiting is written as the page closes
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(14, 0))
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="right")
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.close = dialog.destroy
+        dialog.rows = rows
+        self._refresh_difficulty_sliders()
+        return dialog
+
+    def _refresh_difficulty_sliders(self) -> None:
+        """Gray out each slider on the Difficulty Sliders page and in the rows' Settings... windows whose patch is not
+        ticked, with a note (the Virtual Villagers Fun Patcher's _refresh_difficulty_sliders)."""
+        rows = self._difficulty_slider_rows
+        for row in list(rows):
+            setting_id, scale, box, note = row
+            try:
+                if not scale.winfo_exists():
+                    rows.remove(row)
+                    continue
+                variable = self.setting_vars.get(setting_id)
+                on = bool(variable is not None and variable.get())
+                scale.configure(state="normal" if on else "disabled")
+                box.state(["!disabled"] if on else ["disabled"])
+                note.configure(text="" if on else T(DIFFICULTY_SLIDER_OFF_NOTE))
+            except tk.TclError:
+                rows.remove(row)
 
     def _slider_line(self, parent: tk.Widget, slider, title: str):
         """One slider kept whole on its line (the Virtual Villagers Fun Patcher's _multiplier_slider): its label, the
@@ -3860,7 +4032,8 @@ class VF1PatcherGUI:
         modded copies (where the choice is written)."""
         import vf1_translations_window
         folders = [self.game_dir_var.get(), self.output_dir_var.get(), self.output_parent_dir_var.get()]
-        return vf1_translations_window.open_window(self.root, [f for f in folders if f and f.strip()])
+        return vf1_translations_window.open_window(self.root, [f for f in folders if f and f.strip()],
+                                                   log=self._append_log)
 
     # ------------------------------------------------------------------ Family Tree Maker
 
@@ -4027,7 +4200,7 @@ class VF1PatcherGUI:
                 try:
                     outcomes.append((folder, save_backup.back_up_save_folder(folder), None))
                 except (save_backup.BackupError, OSError) as exc:
-                    outcomes.append((folder, None, str(exc)))
+                    outcomes.append((folder, None, patcher.shown_path(exc)))
             return outcomes
 
         outcomes = self._run_with_wait(T("gui.backing_up_wait", "Backing up saves…\n\nA running game is paused for "
@@ -4100,9 +4273,9 @@ class VF1PatcherGUI:
     def _open_folder(self, path: Path) -> None:
         """Open a folder (a file's own folder) in Explorer, or say it is not there."""
         target = Path(path).expanduser()
-        if target.is_file():
+        if lp.long_path(target).is_file():
             target = target.parent
-        if not target.is_dir():
+        if not lp.long_path(target).is_dir():
             self.status_var.set(T("gui.folder_not_found", "Folder not found: {folder}", folder=target))
             messagebox.showerror(T("gui.cannot_open_folder", "Cannot open folder"), self.status_var.get())
             return
@@ -4240,7 +4413,7 @@ class VF1PatcherGUI:
             try:
                 save_backup.delete_backup(folder, info.path)
             except (save_backup.BackupError, OSError) as exc:
-                messagebox.showerror(T("gui.delete_backup", "Delete Backup"), str(exc), parent=dialog)
+                messagebox.showerror(T("gui.delete_backup", "Delete Backup"), patcher.shown_path(exc), parent=dialog)
             refresh()
 
         listbox.bind("<<ListboxSelect>>", selected)
@@ -4285,7 +4458,7 @@ class VF1PatcherGUI:
             plan = self._run_with_wait(T("gui.checking_backup_wait", "Checking the backup…"),
                                        lambda: save_backup.plan_restore(folder, info.path, slot))
         except (save_backup.BackupError, OSError) as exc:
-            messagebox.showerror(T("gui.restore_saves", "Restore Saves"), str(exc), parent=parent)
+            messagebox.showerror(T("gui.restore_saves", "Restore Saves"), patcher.shown_path(exc), parent=parent)
             return False
         if plan.changes == 0:
             messagebox.showinfo(T("gui.restore_saves", "Restore Saves"),
@@ -4315,7 +4488,7 @@ class VF1PatcherGUI:
                                          lambda: save_backup.restore_backup(folder, info.path, slot))
         except (save_backup.BackupError, OSError) as exc:
             self.status_var.set(T("gui.restore_incomplete", "Restore Saves: the restore did not complete."))
-            messagebox.showerror(T("gui.restore_saves", "Restore Saves"), str(exc), parent=parent)
+            messagebox.showerror(T("gui.restore_saves", "Restore Saves"), patcher.shown_path(exc), parent=parent)
             return False
         undo = ("\n\n" + T("gui.restore_undo", "Your saves from before the restore are in:\n{folder}",
                            folder=result.before_restore.backup_folder)
@@ -4388,6 +4561,9 @@ class VF1PatcherGUI:
         rename_button = ttk.Button(buttons, text=T("gui.rename_button", "Rename"))
         rename_button.pack(side="left")
         ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
+        reconcile_var = tk.StringVar()      # the read-only reconciliation's one line (vf1_reconcile_view)
+        ttk.Label(frame, textvariable=reconcile_var, wraplength=560, justify="left").grid(
+            row=6, column=0, columnspan=3, sticky="w", pady=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -4402,6 +4578,7 @@ class VF1PatcherGUI:
             counter_var.set(rename_family.room_text(name))
             counter.configure(foreground="#a01010" if rename_family.room_used(name) > rename_family.MAX_LENGTH else "")
             info = chosen_slot()
+            reconcile_view.show(dialog, reconcile_var, folder(), reconcile_view.slot_of(folder(), info))
             problem = None
             if folder() is None:
                 problem = T("gui.no_save_folder_found", "No save folder was found for this game.")
@@ -4452,7 +4629,7 @@ class VF1PatcherGUI:
                     lambda: rename_family.rename_family(where, info.slot, new_name))
             except (rename_family.RenameError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(T("gui.rename_nothing", "Rename Family: nothing was renamed."))
-                messagebox.showerror(T("gui.rename_family", "Rename Family"), str(exc), parent=dialog)
+                messagebox.showerror(T("gui.rename_family", "Rename Family"), patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
             old = result.old_name or T("gui.no_name", "(no name)")
@@ -4561,6 +4738,9 @@ class VF1PatcherGUI:
                                else T("gui.check_button", "Check"))
         go_button.pack(side="left")
         ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
+        reconcile_var = tk.StringVar()      # the read-only reconciliation's one line (vf1_reconcile_view)
+        ttk.Label(frame, textvariable=reconcile_var, wraplength=560, justify="left").grid(
+            row=5, column=0, columnspan=3, sticky="w", pady=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -4573,6 +4753,7 @@ class VF1PatcherGUI:
             return info if info is not None and where is not None and _has_save(where, info) else None
 
         def refresh(*_args) -> None:
+            reconcile_view.show(dialog, reconcile_var, folder(), reconcile_view.slot_of(folder(), chosen()))
             problem = None
             if folder() is None:
                 problem = T("gui.no_save_folder_found", "No save folder was found for this game.")
@@ -4648,7 +4829,7 @@ class VF1PatcherGUI:
         except (log_tools.LogToolError, OSError) as exc:
             self._regrab(parent)
             self.status_var.set(T("gui.check_logs_failed", "Check Saves & Logs: the logs could not be checked."))
-            messagebox.showerror(T("gui.check_logs", "Check Saves & Logs"), str(exc), parent=parent)
+            messagebox.showerror(T("gui.check_logs", "Check Saves & Logs"), patcher.shown_path(exc), parent=parent)
             return None
         self._regrab(parent)
         self.status_var.set(T("gui.check_logs_status", "Check Saves & Logs: {who}: {summary}", who=_who(info),
@@ -4713,7 +4894,7 @@ class VF1PatcherGUI:
             self._regrab(parent)
             self.status_var.set(T("gui.repair_check_failed", "Repair Saves & Logs: the logs could not be checked; "
                                   "nothing was changed."))
-            messagebox.showerror(T("gui.repair_logs", "Repair Saves & Logs"), str(exc), parent=parent)
+            messagebox.showerror(T("gui.repair_logs", "Repair Saves & Logs"), patcher.shown_path(exc), parent=parent)
             return None
         self._regrab(parent)
         if not result.repairs:
@@ -4867,7 +5048,7 @@ class VF1PatcherGUI:
             except (log_tools.LogToolError, save_backup.BackupError, OSError) as exc:
                 self._regrab(window)
                 self.status_var.set(T("gui.repair_nothing_repaired", "Repair Saves & Logs: nothing was repaired."))
-                messagebox.showerror(title, str(exc), parent=window)
+                messagebox.showerror(title, patcher.shown_path(exc), parent=window)
                 return
             self.status_var.set(T("gui.repair_done_status", "Repair Saves & Logs: {who}: {count} repair(s) done.",
                                   who=_who(info), count=len(done.done)))
@@ -4977,6 +5158,9 @@ class VF1PatcherGUI:
         save_button = ttk.Button(buttons, text=T("gui.save_button", "Save"))
         save_button.pack(side="left", padx=(16, 0))
         ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
+        reconcile_var = tk.StringVar()      # the read-only reconciliation's one line (vf1_reconcile_view)
+        ttk.Label(frame, textvariable=reconcile_var, wraplength=640, justify="left").grid(
+            row=9, column=0, columnspan=4, sticky="w", pady=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -5068,6 +5252,7 @@ class VF1PatcherGUI:
             refresh_check()
 
         def refresh_check(*_args) -> None:
+            reconcile_view.show(dialog, reconcile_var, folder(), reconcile_view.slot_of(folder(), chosen_slot()))
             problem = None
             tree = state["tree"]
             if folder() is None:
@@ -5126,7 +5311,7 @@ class VF1PatcherGUI:
             try:
                 rec = last_names.read(where, info.slot)
             except last_names.RecordError as exc:
-                problem_var.set(str(exc))
+                problem_var.set(patcher.shown_path(exc))
                 rec = last_names.Record()
             rule_var.set(rule_labels[list(last_names.FAMILY_RULES).index(rec.family_rule)])
             members = last_names.family_members(where, info.slot)
@@ -5503,7 +5688,7 @@ class VF1PatcherGUI:
                                                        how=how))
             except (last_names.LastNamesError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(T("gui.last_names_nothing", "Last Names: nothing was changed."))
-                messagebox.showerror(T("gui.last_names", "Last Names"), str(exc), parent=dialog)
+                messagebox.showerror(T("gui.last_names", "Last Names"), patcher.shown_path(exc), parent=dialog)
                 load_people()
                 return
             self.status_var.set(T("gui.last_names_saved_status", "Last Names: Save {slot} saved.", slot=info.slot))
@@ -5731,6 +5916,9 @@ class VF1PatcherGUI:
         copy_button = ttk.Button(buttons, text=button_words["copy"])
         copy_button.pack(side="left")
         ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
+        reconcile_var = tk.StringVar()      # the read-only reconciliation's one line (vf1_reconcile_view)
+        ttk.Label(frame, textvariable=reconcile_var, wraplength=560, justify="left").grid(
+            row=8, column=0, columnspan=3, sticky="w", pady=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -5746,6 +5934,8 @@ class VF1PatcherGUI:
         def refresh_check(*_args) -> None:
             name = name_var.get()
             how = mode()
+            reconcile_view.show(dialog, reconcile_var, folder(), reconcile_view.slot_of(
+                folder(), chosen(source_list, "deletable" if how == "delete" else "families")), export=False)
             from_label.configure(text=from_words[how])
             to_label.configure(text="" if how == "delete" else T("gui.into_slot_label", "Into slot:"))
             target_list.configure(state="disabled" if how == "delete" else "normal")
@@ -5837,7 +6027,7 @@ class VF1PatcherGUI:
                 plan = move_slot.plan_move(where, source.slot, target.slot)
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(nothing)
-                messagebox.showerror(title, str(exc), parent=dialog)
+                messagebox.showerror(title, patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
             if plan.overwritten is not None and not self._ask_slot(
@@ -5856,11 +6046,22 @@ class VF1PatcherGUI:
                     lambda: move_slot.move_slot(where, source.slot, target.slot, expected=shown))
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(nothing)
-                messagebox.showerror(title, str(exc), parent=dialog)
+                messagebox.showerror(title, patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
             self.status_var.set(T("gui.moved_status", "Move Player Slot: {name} moved from Save {source} to Save "
                                   "{target}.", name=result.name, source=result.source, target=result.target))
+            if result.recycled:
+                self._append_log(E("gui.moved_report_recycled_log", "Move Player Slot: Save {source}'s old "
+                                   "reconciliation report ({count} file(s) in Logs\\Reconciliation) was sent to the "
+                                   "Recycle Bin, not moved; Save {target}'s is written again the next time a family "
+                                   "window shows it.", source=result.source, target=result.target,
+                                   count=len(result.recycled)) + "\n")
+            if result.not_recycled:
+                self._append_log(E("gui.moved_report_left_log", "Move Player Slot: Save {source}'s old reconciliation "
+                                   "report could not be sent to the Recycle Bin ({problem}); it is still here:",
+                                   source=result.source, problem=result.recycle_problem) + "\n"
+                                 + "".join(f"  {lp.shown_path(p)}\n" for p in result.not_recycled))
             aside = ("\n\n" + T("gui.moved_aside", "What Save {target} held before is kept in {folder}.",
                                 target=result.target, folder=result.set_aside)
                      if result.set_aside else "")
@@ -5885,7 +6086,7 @@ class VF1PatcherGUI:
                 plan = delete_slot.plan_delete(where, slot)
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(nothing)
-                messagebox.showerror(title, str(exc), parent=dialog)
+                messagebox.showerror(title, patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
             delete_slot.warm_recycle_bin(where)      # the drive's Recycle Bin question, answered while the list is read
@@ -5901,7 +6102,7 @@ class VF1PatcherGUI:
                     lambda: delete_slot.delete_slot(where, slot, expected=shown))
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(nothing)
-                messagebox.showerror(title, str(exc), parent=dialog)
+                messagebox.showerror(title, patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
             notes = ("\n\n" + "\n".join(result.notes)) if result.notes else ""
@@ -5919,14 +6120,13 @@ class VF1PatcherGUI:
             else:
                 self.status_var.set(T("gui.partly_deleted_status", "Delete Player Slot: Save {slot} was only partly "
                                       "deleted.", slot=result.slot))
-                left = "\n".join(f"  {p.relative_to(where)}" for p in result.not_recycled[:25])
-                more = ("\n" + T("gui.and_more_indented", "  ...and {count} more", count=len(result.not_recycled) - 25)
-                        if len(result.not_recycled) > 25 else "")
+                # Every file still here in the Run Log too, by its full path (the message names the first 25).
+                self._append_log(delete_slot.run_log_text(result))
                 messagebox.showerror(
                     title,
                     T("gui.partly_deleted", "{problem} {recycled} file(s) are in the Recycle Bin; {left} are still "
                       "here:", problem=result.problem, recycled=len(result.recycled), left=len(result.not_recycled))
-                    + f"\n\n{left}{more}{notes}", parent=dialog)
+                    + f"\n\n{delete_slot.left_text(result)}{notes}", parent=dialog)
             load_slots()
 
         def start() -> None:
@@ -5957,12 +6157,18 @@ class VF1PatcherGUI:
                     lambda: copy_slot.copy_slot(where, source.slot, target.slot, new_name, replace=replacing))
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(T("gui.copy_nothing", "Copy Player Slot: nothing was copied."))
-                messagebox.showerror(title, str(exc), parent=dialog)
+                messagebox.showerror(title, patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
             old_name = result.old_name or T("gui.no_name", "(no name)")
             self.status_var.set(T("gui.copied_status", "Copy Player Slot: {old} was copied to Save {target} as "
                                   "{new}.", old=old_name, target=result.target, new=result.new_name))
+            report_left = [p for p in result.left_out if copy_slot.regenerated(Path(*p.parts[2:]))]
+            if report_left:
+                self._append_log(E("gui.copied_left_out_log", "Copy Player Slot: Save {source}'s Logs\\Reconciliation "
+                                   "({count} file(s)) was left out of the copy; Save {target}'s is written again the "
+                                   "next time a family window shows it.", source=result.source, target=result.target,
+                                   count=len(report_left)) + "\n")
             if result.replaced:
                 cleared = " " + T("gui.copy_cleared_replaced", "{family}'s files were moved into {folder}.",
                                   family=result.replaced_name or T("gui.the_old_family", "The old family"),
@@ -6153,6 +6359,9 @@ class VF1PatcherGUI:
         apply_button = ttk.Button(buttons, text=T("gui.apply_button", "Apply"))
         apply_button.pack(side="left")
         ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
+        reconcile_var = tk.StringVar()      # the read-only reconciliation's one line (vf1_reconcile_view)
+        ttk.Label(frame, textvariable=reconcile_var, wraplength=560, justify="left").grid(
+            row=7, column=0, columnspan=3, sticky="w", pady=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -6214,6 +6423,7 @@ class VF1PatcherGUI:
                                         foreground="#c00000" if changed else "")
 
         def refresh_check(*_args) -> None:
+            reconcile_view.show(dialog, reconcile_var, folder(), reconcile_view.slot_of(folder(), chosen_slot()))
             family = state["family"]
             problem = None
             if folder() is None:
@@ -6472,7 +6682,7 @@ class VF1PatcherGUI:
                 )
             except (skin_tones.SkinToneError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(T("gui.skin_nothing", "Skin Tones: nothing was changed."))
-                messagebox.showerror(T("gui.skin_tones", "Skin Tones"), str(exc), parent=dialog)
+                messagebox.showerror(T("gui.skin_tones", "Skin Tones"), patcher.shown_path(exc), parent=dialog)
                 load_family()
                 return
             self.status_var.set(T("gui.skin_changed_status", "Skin Tones: {count} skin tone(s) changed in Save "
@@ -6601,7 +6811,7 @@ class VF1PatcherGUI:
                 try:
                     outcomes.append((folder, backfill.backfill(folder, running), None))
                 except (backfill.BackfillError, OSError, ValueError) as exc:
-                    outcomes.append((folder, None, str(exc)))
+                    outcomes.append((folder, None, patcher.shown_path(exc)))
             return outcomes
 
         outcomes = self._run_with_wait(T("gui.revive_wait", "Recording the family members who died…"), work)
@@ -6709,6 +6919,9 @@ class VF1PatcherGUI:
         pick_label = ttk.Label(pick_row, text=T("gui.pause_none_chosen", "Set other saves to Paused: none chosen"))
         pause_button = ttk.Button(frame, text=T("gui.pause_button", "Set the saves to Paused"))
         pause_button.grid(row=10, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        reconcile_var = tk.StringVar()      # the read-only reconciliation's one line (vf1_reconcile_view)
+        ttk.Label(frame, textvariable=reconcile_var, wraplength=560, justify="left").grid(
+            row=11, column=0, columnspan=3, sticky="w", pady=(8, 0))
         unpaused: list[Path] = []
 
         def show_picked() -> None:
@@ -6791,6 +7004,7 @@ class VF1PatcherGUI:
 
         def check(*_args) -> None:
             info = chosen_slot()
+            reconcile_view.show(dialog, reconcile_var, folder(), reconcile_view.slot_of(folder(), info))
             target = target_var.get()
             if folder() is None:
                 problem = T("gui.no_save_folder_found", "No save folder was found for this game.")
@@ -6852,7 +7066,7 @@ class VF1PatcherGUI:
                     lambda: game_speed.set_speed(where, info.slot, target))
             except (game_speed.SpeedError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(T("gui.speed_nothing", "Game Speed: nothing was changed."))
-                messagebox.showerror(title, str(exc), parent=dialog)
+                messagebox.showerror(title, patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
             self.status_var.set(T("gui.speed_status", "Game Speed: Save {slot} is now {speed}.", slot=info.slot,
@@ -7011,6 +7225,7 @@ class VF1PatcherGUI:
 
     def _on_close(self) -> None:
         self._save_current_paths()
+        self.log_slider_changes()           # a Difficulty Slider line still waiting
         self.root.destroy()
 
 

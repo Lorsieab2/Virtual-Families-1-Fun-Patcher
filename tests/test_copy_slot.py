@@ -196,6 +196,23 @@ def test_a_full_copy_with_every_sidecar(save):
     assert not list(save.rglob("*.tmp"))
 
 
+DAILY = "Daily Changes/Daily Changes.dat"      # vf1logs.dll's Daily changes days (docs/FAMILY_HISTORY.md)
+
+
+def test_the_daily_changes_file_goes_with_the_copy(save):
+    """The Daily Changes file (the family members' days so far, and a time skip under way) is the family's, as the
+    copied save is: copied byte for byte (it names no slot and no family name), so the copy goes on from the same
+    day as the source."""
+    kept = save / rf.LOGS_ROOT / "Save 1" / DAILY
+    kept.parent.mkdir(parents=True)
+    kept.write_bytes(b"VFD1" + bytes(range(200)))
+    assert f"Virtual Families 1 Patcher/Save 1/{DAILY}" in {p.as_posix() for p in cs.slot_files(save, 1)}
+    cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
+    after = tree_of(save)
+    assert after[f"Virtual Families 1 Patcher/Save 4/{DAILY}"] == kept.read_bytes()
+    assert after[f"Virtual Families 1 Patcher/Save 1/{DAILY}"] == kept.read_bytes()
+
+
 def test_the_options_file_changes_only_the_targets_name_and_flag(save):
     before = (save / "Virtual Families0.ldw").read_bytes()
     cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
@@ -559,3 +576,18 @@ def test_a_long_name_copied_from_a_slot_without_a_names_file(save):
     stored = rf.save_name((save / "Virtual Families4.ldw").read_bytes())
     assert vf1_names.read_slot(save, 4) == [vf1_names.Entry(stored, 19, name)]
     assert not vf1_names.names_path(save, 1).exists()
+
+
+def test_the_reconciliation_report_is_left_out_of_a_copy(save):
+    """Save <S>\\Logs\\Reconciliation (vf1_reconcile's report) is written again when a family window shows a slot; a
+    copy would name the source's slot, so it is left out and listed."""
+    import vf1_reconcile
+    assert cs.REGENERATED == ("Logs", vf1_reconcile.REPORT_FOLDER)
+    report = save / rf.LOGS_ROOT / "Save 1" / "Logs" / "Reconciliation" / "Virtual Families 1 Reconciliation - Save 1.txt"
+    report.parent.mkdir(parents=True)
+    report.write_bytes(b"Save 1: Smith\r\n")
+    result = cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
+    assert not (save / rf.LOGS_ROOT / "Save 4" / "Logs" / "Reconciliation").exists()
+    assert report.relative_to(save) in result.left_out
+    assert report.read_bytes() == b"Save 1: Smith\r\n"                  # the source's is only read
+    assert (save / rf.LOGS_ROOT / "Save 4" / "Logs" / "Family History" / "Family History 1.txt").is_file()

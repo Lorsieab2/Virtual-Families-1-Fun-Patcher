@@ -2830,9 +2830,9 @@
    ]
   },
   {
-   "id": "vf1fun.that_event_can_t_happen_right_now_so_nothing_happened_nothin",
-   "english": "That event can't happen right now, so nothing happened. Nothing was charged.",
-   "room": 228,
+   "id": "vf1fun.that_event_can_t_happen_right_now_so_nothing_happened_no_mon",
+   "english": "That event can't happen right now, so nothing happened. No money has been deducted.",
+   "room": 249,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -12323,8 +12323,8 @@
   },
   {
    "id": "vf1fun.choose_time_skip_amount_costs_ls_the_same_as_the_time_warp_y",
-   "english": "Choose Time Skip Amount costs %ls, the same as the Time Warp. Your family no longer has enough money, so the time skip did not start. Nothing was charged.",
-   "room": 462,
+   "english": "Choose Time Skip Amount costs %ls, the same as the Time Warp. Your family no longer has enough money, so the time skip did not start. No money has been deducted.",
+   "room": 483,
    "drawn_by_game": false,
    "format": true,
    "where": [

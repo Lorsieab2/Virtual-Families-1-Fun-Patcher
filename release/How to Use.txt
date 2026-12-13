@@ -530,6 +530,13 @@ How to patch
    to show only the patches whose names match (names only, not
    descriptions). Clear the box to show every patch again. Searching never
    ticks or unticks anything.
+   Difficulty Sliders... opens one page with every Difficulty Slider, each
+   beside its patch's name, and the Easy, Normal and Hard buttons above
+   them. A slider whose patch is not ticked is grayed out, with the note
+   "(its patch is not ticked)", there and in the row's Settings... window.
+   It is the same number as in the row's Settings... window, saved at once.
+   Every change of a slider (the page, a row's window, Easy / Normal / Hard,
+   Owner's Defaults, Default Patches) is written to the Run Log.
 
    Difficulty Sliders (their own blue section): eleven rows, each off unless
    ticked. Each has a Settings... button beside its "?": move the slider or
@@ -601,7 +608,14 @@ its windows has scroll bars, shown while it needs them.
                     deleted. Game speed is set to Paused in the backup's
                     family saves (your own saves are unchanged), so a
                     restored backup opens paused and never catches up on
-                    the time since it was made.
+                    the time since it was made. Back up before Start Over:
+                    with the Family History Log on, Start Over wipes
+                    everything the patcher kept for that save slot: its
+                    logs, statistics, data (the looks too) and its Family
+                    Tree files (the tree file, page and report). It keeps
+                    the slot's Backups folder, the before-repair backups (in
+                    the save folder's Backups) and every picture: the tree
+                    pictures, exported and pasted ones too.
   Restore Saves     Quit the game first. Choose a backup, choose the whole
                     folder or one save slot, and click Restore. You are shown
                     which files will change and asked to confirm. Your saves as
@@ -763,8 +777,19 @@ its windows has scroll bars, shown while it needs them.
                     Family History log, the Names and Last Names files, the
                     extra children, Revive and Skin Tones files, Family
                     Statistics, the game's own log) is checked against the
-                    save and marked OK, WRONG, NOTE or UNCHECKED. It only
-                    reads, so the game can stay open.
+                    save and marked OK, WRONG, NOTE or UNCHECKED. It
+                    changes no save or log, so the game can stay open.
+                    Every window that picks a family (this one, Repair,
+                    Rename Family, Copy Player Slot, Last Names, Skin
+                    Tones, Game Speed, the Family Tree Maker) also shows a
+                    read-only reconciliation line: it follows every family
+                    member through the save, the game's two older copies
+                    of it and the Family History log, and says whether
+                    anyone is lost, renamed or changed with no record. Two
+                    family members of one name are told apart by their
+                    looks. Its report (Check writes it too) is Virtual
+                    Families 1 Patcher\Save <N>\Logs\Reconciliation;
+                    Copy and Move leave it out. Nothing else is written.
   Repair Saves & Logs
                     Quit the game first. Pick a save folder and a family;
                     it is checked, then you tick what to repair: end a
@@ -793,6 +818,14 @@ its windows has scroll bars, shown while it needs them.
                     list. It goes into the save, the Family History log,
                     the Family Tree and every data file. A name that
                     already has a last name stays as it is.
+                    Add babies lost with their mother (ticked when found):
+                    a mother who died expecting never gives birth, so an
+                    older Death record of hers gets the line "Nursing:
+                    yes, 2 babies (never born: lost with their mother)"
+                    and a "Lost before birth" record after it, when the
+                    save proves she was expecting when she died (the log
+                    alone is only a note). The Family History log writes
+                    both itself for every death from now on.
   Check logs automatically
                     On by default, beside the two above. A game you patch
                     while it is ticked checks the families you played each

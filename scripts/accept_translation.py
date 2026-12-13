@@ -6,12 +6,13 @@
     python -I scripts/accept_translation.py scan-written <target.txt> <work folder>
     python -I scripts/accept_translation.py recheck <event.json> <current issue.json>
 
-The file committed must be exactly the bytes that were scanned. accept writes the attachment with its
+The file kept must be exactly the bytes that were scanned. accept writes the attachment with its
 @translator row set to the typed credit name, so it is no longer the attachment byte for byte:
 scan-written sends the WRITTEN file (its repository path read from target.txt, never through a shell)
-to VirusTotal too, and puts its SHA-256 in the step output "sha256"; the workflow commits only a staged
-file with that SHA-256. recheck reads the issue again just before the pull request is pushed and exits 1
-when it was edited, unlabelled or closed during the run (still_current): a stale run never acts.
+to VirusTotal too, puts its SHA-256 in the step output "sha256" and the scan report in <work>/scan.md;
+the workflow keeps only a file with that SHA-256. recheck reads the issue again just before the download
+is kept and exits 1 when it was edited, unlabelled or closed during the run (still_current): a stale run
+never acts.
 
 Run by the Action when the owner adds the "accept-translation" label. Everything in the issue is
 untrusted DATA: the issue form is read from the event JSON file (never through a shell), the
@@ -26,8 +27,10 @@ only ever parsed as text by patcher/translation_format.py -- nothing in it is ex
   the scanned SHA-256 (EXPECTED_SHA256); then, checked by the validator, it goes to the public folder
   as translations/<language code>.tsv, or translations/<code>-<credit>.tsv when that language is
   already there (target_name: nothing is ever overwritten), with its @translator row set to the typed
-  credit name (and nothing else personal), and <work>/pr_body.md is written; the workflow commits it
-  as github-actions[bot] and opens a pull request. Refused: <work>/comment.md says why (the
+  credit name (and nothing else personal), and <work>/pr_title.txt, <work>/pr_body.md ("Closes #<N>")
+  and <work>/commit_message.txt are written; the workflow keeps them with the file as the run's
+  download, and a maintainer opens the pull request from it (the workflow pushes nothing, the Virtual
+  Villagers Fun Patcher's #1029). Refused: <work>/comment.md says why (the
   validator's report, with line numbers), and the workflow posts it on the issue. Exit code 0 in both
   cases (2 = the event is not usable at all). <work>/result.txt holds "accepted" or "refused" and
   <work>/target.txt the added file's path.
@@ -241,6 +244,9 @@ def accept(event: dict, work: Path, fetch=download, root: Path = ROOT, expected_
             f"{name}, as {target.relative_to(root).as_posix()}.\n\nScanned by VirusTotal (clean) and checked as data "
             f"by patcher/translation_format.py:\n\n```\n{report.summary()}\n```\n\n"
             f"Closes #{number}\n", encoding="utf-8")
+        (work / "pr_title.txt").write_text(f"Translation from issue #{number}\n", encoding="utf-8")
+        (work / "commit_message.txt").write_text(f"Translations: add the translation shared in issue #{number}\n",
+                                                 encoding="utf-8")
         (work / "result.txt").write_text("accepted", encoding="utf-8")
         return "accepted"
     except Refused as why:
@@ -260,8 +266,8 @@ def written_file(target_txt: Path, root: Path = ROOT) -> tuple[str, bytes]:
 
 
 def scan_written(target_txt: Path, work: Path, scanner: vt.Scanner | None = None, root: Path = ROOT) -> str:
-    """VirusTotal on the file that will be committed: "clean" (its SHA-256 to the step output "sha256" and
-    <work>/sha256.txt) or "refused" (<work>/comment.md)."""
+    """VirusTotal on the file that will be kept: "clean" (its SHA-256 to the step output "sha256" and
+    <work>/sha256.txt, the report in <work>/scan.md) or "refused" (<work>/comment.md)."""
     work.mkdir(parents=True, exist_ok=True)
     try:
         path, data = written_file(target_txt, root)
@@ -274,6 +280,7 @@ def scan_written(target_txt: Path, work: Path, scanner: vt.Scanner | None = None
         (work / "result.txt").write_text("refused", encoding="utf-8")
         return "refused"
     (work / "sha256.txt").write_text(verdict.sha256, encoding="utf-8")
+    (work / "scan.md").write_text(vt.report([verdict]), encoding="utf-8")
     (work / "result.txt").write_text("clean", encoding="utf-8")
     out = os.environ.get("GITHUB_OUTPUT")
     if out:
@@ -286,7 +293,7 @@ RECHECK_FIELDS = ("game", "credit name", "translation file", "licence")
 
 
 def still_current(event: dict, current: dict) -> str:
-    """"" when the issue, read again from GitHub just before the pull request is pushed, still asks for exactly
+    """"" when the issue, read again from GitHub just before the download is kept, still asks for exactly
     what this run scanned and checked (the same form answers, still labelled accept-translation, still open);
     otherwise why not."""
     then = form_fields(str((event.get("issue") or {}).get("body") or ""))

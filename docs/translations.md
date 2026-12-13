@@ -204,9 +204,12 @@ every line, the game's and the patches', for trying out.
   public API (only `api.github.com` and `raw.githubusercontent.com`, only this repository's `translations/`, no
   login, nothing about you sent): language, credit (shown in the name when a language has several files), the date
   it last changed, and **Update available** when your copy differs (GitHub's file SHA against your file's git blob
-  SHA). Select one or more and press **Download**: each is checked as data (at most 2 MB, the validator, no email
-  address) before it goes into `translations\vf1`. No network or GitHub's hourly limit is said plainly and changes
-  nothing.
+  SHA). Only files recorded as scanned clean in `translations/manifest.json` are listed (any other is left out, as
+  in the Virtual Villagers patcher, and the Run Log names it and why), and nothing at all without a readable
+  manifest. Select one or more and
+  press **Download**: each is checked as data (at most 2 MB, its SHA-256 the recorded clean one, the validator, no
+  email address) before it goes into `translations\vf1`. No network or GitHub's hourly limit is said plainly and
+  changes nothing.
 - **Uploading by hand:** the folder's README explains how to download a file, translate it, type a credit name, and
   upload it with GitHub's **Add file > Upload files** (a pull request is opened for you).
 - **Checks on every pull request** (`.github/workflows/translations-check.yml`, `pull_request_target`, never
@@ -216,8 +219,27 @@ every line, the game's and the patches', for trying out.
   branch's validator (`scripts/translation_pr_check.py`); the result is commented on the pull request. Any engine
   that calls a file malicious or suspicious refuses it, naming the engines; VirusTotal unreachable, too slow, or the
   `VT_API_KEY` secret missing refuses it as "not scanned": nothing passes by default. Files sent to VirusTotal can
-  be seen by VirusTotal's partners. Every push to main under `translations/` is scanned again
-  (`translations-rescan.yml`).
+  be seen by VirusTotal's partners.
+- **The record** (`translations-rescan.yml`, `scripts/translation_record.py`, the Virtual Villagers patcher's
+  `translation-record.yml`): every push to main under `translations/` (and a manual run) scans each file again
+  where its SHA-256 is not recorded clean, validates it, and regenerates `translations/manifest.json` with each
+  clean, valid file's `sha256`, `scanned` date, `verdict`, `engines`, `game`, `language`, `code`, `translator`,
+  `test` and `changed`. A file left out (flagged, not scanned, refused) is named in the run's summary and fails
+  the run. Download from GitHub... trusts only this record.
+
+  `translations-rescan.yml` pushes nothing (the branch ruleset refuses the workflow's own pushes): it fails when
+  the regenerated manifest differs from the committed one, and keeps the regenerated file as the run's
+  `translation-manifest` artifact. Commit that file as `translations/manifest.json` through a pull request, or
+  run `VT_API_KEY=<key> python -I scripts/translation_record.py` in a full clone and commit the result. You can
+  also start the workflow by hand (Actions, Translation rescan, Run workflow). The Translation check refuses
+  `manifest.json` in a pull request (only `.tsv` files may be shared), so its checks fail on that pull request by
+  design: the owner merges it after looking at it. A file whose bytes were recorded keeps its recorded date, so a
+  manifest regenerated before a merge (the accept workflow's download, below) is still current after it (unless
+  other translations changed in between).
+- **No workflow pushes.** The repository's branch ruleset covers every branch and github-actions is not in its
+  bypass list, so no workflow pushes, commits, opens or merges a pull request (the Virtual Villagers Fun
+  Patcher's #1029). They check, comment, and keep what the owner needs as a download on the run's page (under
+  **Artifacts**); the owner opens and merges the pull requests.
 - **The key:** the owner adds a VirusTotal API key as the repository secret `VT_API_KEY` (Settings > Secrets and
   variables > Actions). It is only passed to the one step that scans, never printed; without it every check fails
   and says the key is missing.
@@ -237,10 +259,20 @@ You need a free GitHub account: https://github.com/signup
 
 When the owner accepts it (the `accept-translation` label), a GitHub Action downloads the file, scans it with
 VirusTotal first (flagged or not scanned: refused, with a comment), downloads it again (it must be the scanned file),
-checks it as data only with the patcher's own validator, and opens a pull request adding it to the public folder as
-`translations/<language code>.tsv` (or `<code>-<credit>.tsv`), committed by the bot (github-actions[bot]) and
-credited only to the typed credit name; if something is wrong it comments the problems instead. Accepted
-translations ship in the next release, and anyone can download them at once with **Download from GitHub...**.
+checks it as data only with the patcher's own validator, and writes it as `translations/<language code>.tsv` (or
+`<code>-<credit>.tsv`), credited only to the typed credit name. It scans that written file too, reads the issue
+again, regenerates `translations/manifest.json` with it, and keeps both as the run's download
+**`translation-issue-<N>`** (30 days), with `pr_title.txt`, `pr_body.md` (with `Closes #<N>`),
+`commit_message.txt` and the scan report, then comments the run's link on the issue. It pushes nothing and opens
+no pull request. If something is wrong it comments the problems instead and takes the label off.
+
+The owner then downloads `translation-issue-<N>`, looks at the `.tsv`, and opens a pull request adding it at the
+same path, with `pr_title.txt` as the title and `pr_body.md` as the description. Upload it unchanged (GitHub's
+**Add file > Upload files** keeps its bytes; a clone with `core.autocrlf` would change its line endings, and so
+its SHA-256 in the manifest). The Translation check runs on it; merge it, which closes the issue. Then commit the
+download's `translations/manifest.json` through its own pull request. To accept a fixed file on the same issue, add
+the label again: a new run keeps a new download (use the newest). Accepted translations ship in the next release,
+and anyone can download them at once with **Download from GitHub...**.
 
 ### Safety rules for names, replacing and checks
 

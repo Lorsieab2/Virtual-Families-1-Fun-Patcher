@@ -288,6 +288,7 @@
         "Each save slot gets its own log, in Virtual Families 1 Patcher\\Save N\\Logs\\Family History, beside your saves.",
         "A family started before this patch gets what its family tree holds added once, marked \"backfilled, no date\".",
         "Starting over or a new family clears that slot's log (backups are kept); evicting the family keeps it.",
+        "Once a game day, a Daily changes record lists anyone whose health went up or down, or who fell sick or got well, on their own.",
         "On by default. Not yet tested in a running game; your save file itself is never changed."
       ]
     },
@@ -669,6 +670,17 @@
         "Click Enable/Disable Patches afterwards to apply it."
       ]
     },
+    "difficulty_sliders": {
+      "section": "Patching",
+      "title": "Difficulty Sliders",
+      "guide": [
+        "Opens the page with every slider: the eleven Difficulty Sliders, 0.1-10x Prices to 0.1-10x Collectible Frequency, with the Easy, Normal and Hard buttons above them.",
+        "Each patch's name is beside its slider. A slider is used only while its patch is ticked on the Patches tab; an unticked one is grayed out with a note, here and in the row's Settings... window.",
+        "Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. The bank's rate is 1% to 11%; 10% is the normal game.",
+        "It is the same number as in the row's Settings... window, saved at once. Every slider change, from here, a row's window or Easy, Normal and Hard, is written to the Run Log.",
+        "Click Enable/Disable Patches again after changing a slider."
+      ]
+    },
     "patch_search": {
       "section": "Patching",
       "title": "Search patch names",
@@ -725,6 +737,7 @@
         "Game speed is set to Paused in the backup's family saves (your own saves are unchanged), so a restored backup opens paused and never catches up on the time since it was made.",
         "Only a family at Normal is paused. A save at another speed, or one that cannot be read, is copied exactly as it is.",
         "Old backups are never replaced or deleted. Every copy is checked against the original.",
+        "Back up before Start Over: with the Family History Log on, it wipes the slot's logs, statistics, data and Family Tree files. It keeps Backups (before-repair ones too) and tree pictures.",
         "Details... under each backup made shows what each family save in it holds."
       ]
     },
@@ -840,7 +853,8 @@
         "That includes the Family History log, the Names file, the Last Names file, the Up to 28 Children, Revive and Skin Tones files, Family Statistics and the game's own log.",
         "Pick the save folder and the family, then click Check.",
         "Each file is marked OK, WRONG, NOTE or UNCHECKED; a WRONG line says whether Repair Saves & Logs can put it right.",
-        "It only reads, so the game may stay open."
+        "It changes no save or log, so the game may stay open.",
+        "Check also writes the read-only reconciliation report to Logs\\Reconciliation. Every family window (Rename, Copy, Last Names, Skin Tones, Game Speed, the Family Tree Maker) shows its one line."
       ]
     },
     "repair_logs": {
@@ -967,7 +981,7 @@
         "Keep the placeholders ({name}, %d): the editor colors them and says when one is missing. {he/she} is the person's sex: write it in your language, for example {il/elle}.",
         "Add translation file... (or drag a .txt file onto the window) adds one you were sent. Ctrl+click, Shift+click or Select All picks several.",
         "Export... saves each one picked; Delete... asks once (No does nothing) and moves them to the Recycle Bin.",
-        "Download from GitHub... adds translations from GitHub.",
+        "Download from GitHub... adds translations from GitHub: only files recorded as scanned clean (VirusTotal) are listed, and any other file is refused (the Run Log says why).",
         "Share on GitHub... asks first (No does nothing) and needs a GitHub account and a credit name you type. Email addresses are never saved and are rejected from translation files."
       ]
     },

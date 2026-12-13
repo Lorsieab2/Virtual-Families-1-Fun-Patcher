@@ -11,7 +11,8 @@ Each record is the Virtual Villagers patcher's layout: a heading "[YYYY-MM-DD HH
 "  Label: value" lines, a family member's own lines one step further in ("    Sex: Female"), then a blank line.
 The kinds: Conception, Birth, Death, Marriage, Divorce, Arrived, Left Home, Generation, New Generation, Random
 Event (an "Email Event" or a "Popup Event"), Roll the Dice, Pick an Event, Evict Family, Start Over, Family Renamed, Family Copied, Family Tree,
-Revived (Revive a Family Member: a Death record is never rewritten; the person is alive again in the save), Appearance
+Revived (Revive a Family Member: a Death record is never rewritten; the person is alive again in the save), Daily
+changes (a family member's everyday health and sickness changes, one record a game day), Appearance
 changed (Skin Tones' Change Appearance: "Old skin tone" / "New skin tone"; Change sex and Reset to original: "Old sex" /
 "New sex"; Gender presentation: "Old gender presentation" / "New gender presentation"), and the patcher's own tools' records
 (vf1_history_notes: Last names given, Last name rules changed, Repaired, Backup restored, Game speed changed; and
@@ -27,6 +28,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import vf1_genealogy as gen
+import vf1_long_paths as lp
 import vf1_sex_changes as sexes
 import vf1_text
 
@@ -116,7 +118,7 @@ class History:
 def files(folder: Path, slot: int) -> list[Path]:
     base = gen.slot_root(folder, slot) / "Logs" / "Family History"
     out, k = [], 1
-    while (base / f"Family History {k}.txt").is_file():
+    while lp.long_path(base / f"Family History {k}.txt").is_file():
         out.append(base / f"Family History {k}.txt")
         k += 1
     return out
@@ -243,7 +245,7 @@ def read(folder: Path, slot: int) -> History | None:
     whole = _whole_names(folder, slot)
     for path in paths:
         try:
-            parse(whole(vf1_text.decode_lines(path.read_bytes())), h)
+            parse(whole(vf1_text.decode_lines(lp.long_path(path).read_bytes())), h)
         except OSError:
             continue
         h.files.append(path)

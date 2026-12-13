@@ -320,7 +320,7 @@ static void TimeSkipTick() {
             wchar_t s[300], money[48];
             DuMoney(money, 48, cost);
             swprintf(s, 300, TR(L"Choose Time Skip Amount costs %ls, the same as the Time Warp. Your family no longer "
-                                L"has enough money, so the time skip did not start. Nothing was charged."), money);
+                                L"has enough money, so the time skip did not start. No money has been deducted."), money);
             LeaveFullscreen windowed;
             MessageTitled(GameWindow(), s, TR(L"Choose Time Skip Amount"));
             return;

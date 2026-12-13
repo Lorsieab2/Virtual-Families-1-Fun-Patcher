@@ -132,32 +132,8 @@ class PatchError(RuntimeError):
 # whose game files would pass MAX_GAME_PATH is refused before anything is written (check_game_path_lengths).
 
 MAX_GAME_PATH = 259   # MAX_PATH (260) less the closing NUL: the longest path the game can open
-_LONG_PREFIX = "\\\\?\\"
-_LONG_UNC_PREFIX = "\\\\?\\UNC\\"
-
-
-def long_path(path: "str | os.PathLike[str]") -> Path:
-    """``path`` made absolute, in the \\\\?\\ form on Windows. Idempotent; elsewhere just absolute."""
-    text = os.fspath(path)
-    if sys.platform != "win32":
-        return Path(os.path.abspath(text))
-    if text.startswith(_LONG_PREFIX):
-        return Path(text)
-    text = os.path.abspath(text)
-    if text.startswith("\\\\"):
-        return Path(_LONG_UNC_PREFIX + text[2:])
-    return Path(_LONG_PREFIX + text)
-
-
-def shown_path(value: "str | os.PathLike[str]") -> str:
-    """``value`` (a path, or text holding paths) without the \\\\?\\ prefix long_path adds.
-
-    Also the prefix as repr() writes it, with its backslashes doubled, as an OSError's message quotes its path."""
-    text = os.fspath(value)
-    for prefix, plain in ((_LONG_UNC_PREFIX.replace("\\", "\\\\"), "\\\\\\\\"), (_LONG_PREFIX.replace("\\", "\\\\"), ""),
-                          (_LONG_UNC_PREFIX, "\\\\"), (_LONG_PREFIX, "")):
-        text = text.replace(prefix, plain)
-    return text
+# long_path and shown_path are the save tools' too: one helper (vf1_long_paths).
+from vf1_long_paths import long_path, shown_path  # noqa: E402,F401
 
 
 def _shown(data: Any) -> Any:
@@ -272,7 +248,7 @@ def patch_executable(vanilla: bytes) -> bytes:
     separate read-write section, and two pointers in the game lead into it."""
     if hashlib.sha256(vanilla).hexdigest() != VANILLA_SHA256:
         raise PatchError("this is not the vanilla Virtual Families 1.01.00 executable")
-    stub = json.loads(STUB.read_text())
+    stub = json.loads(STUB.read_text(encoding="utf-8"))
     code_va, data_va = int(stub["code_va"], 16), int(stub["data_va"], 16)
     pe = PE(vanilla)
     site = pe.offset(HOOK_SITE)
@@ -316,7 +292,7 @@ def executable_patch_state(data: bytes) -> str:
         sections = {s[0]: s for s in pe.sections()}
         if ".vf1fun" not in sections:
             return "unknown"
-        stub = json.loads(STUB.read_text())
+        stub = json.loads(STUB.read_text(encoding="utf-8"))
         code = bytes.fromhex(stub["code"])
         _name, va, _vsize, raw, _rsize = sections[".vf1fun"]
         if pe.base + va != int(stub["code_va"], 16) or bytes(pe.data[raw:raw + len(code)]) != code:
@@ -1054,7 +1030,19 @@ def render_ini_section(existing: bytes | None, section: str, values: dict, comme
         out.append(comment)
         out.extend(f"{key}={value}" for key, value in values.items())
     rendered = "\r\n".join(out) + "\r\n"
-    return rendered.encode(encoding)
+    return encode_ini(rendered, encoding)
+
+
+def encode_ini(text: str, encoding: str) -> bytes:
+    """settings.ini's bytes: the form the file has while every letter in it is ASCII (no BOM: ANSI), and Windows'
+    Unicode form (UTF-16 LE with a BOM) once any letter is not, whatever the language: Windows reads an ANSI file
+    in the computer's own code page, so even "Zoë" in a Check Logs path would read wrong on a Windows set to
+    Japanese. Every reader takes the Unicode form: the DLLs read the file only with the wide profile calls
+    (GetPrivateProfileStringW / IntW; WritePrivateProfileStringW keeps a Unicode file Unicode), the game never reads
+    it, and the patcher reads it with _decode_ini."""
+    if encoding == "latin-1" and not text.isascii():
+        return b"\xff\xfe" + text.encode("utf-16-le")
+    return text.encode(encoding)
 
 
 # Check logs automatically (the Tools tab, beside Check Saves & Logs / Repair Saves & Logs; the Virtual Villagers Fun
@@ -1082,21 +1070,16 @@ def close_check_python() -> str:
 
 def with_check_logs(data: bytes, choice: str | None, python: str | None = None, patcher: str | None = None) -> bytes:
     """settings.ini with Check logs automatically written: "on" / "off", or None to keep what the file says (on when
-    it says nothing). With it on, the Python and the patcher's folder that run the check are written too; a path the
-    file cannot hold (not Latin-1) is left out, and the game then starts no check."""
+    it says nothing). With it on, the Python and the patcher's folder that run the check are written too, whatever
+    letters their paths hold: one that is not all ASCII makes the file Unicode (encode_ini)."""
     if choice is None:
         choice = "on" if check_logs_automatically(data) else "off"
     if choice not in CHECK_LOGS_CHOICES:
         raise PatchError(f"Check logs automatically must be \"on\" or \"off\", not {choice!r}. Nothing was written.")
     values: dict[str, str] = {"Automatic": "1" if choice == "on" else "0"}
     if choice == "on":
-        for key, path in (("Python", python or close_check_python()),
-                          ("Patcher", patcher or str(Path(__file__).resolve().parent))):
-            try:
-                path.encode("latin-1")
-            except UnicodeEncodeError:
-                continue
-            values[key] = path
+        values["Python"] = python or close_check_python()
+        values["Patcher"] = patcher or str(Path(__file__).resolve().parent)
     return render_ini_section(data, CHECK_LOGS_SECTION, values, CHECK_LOGS_COMMENT)
 
 
@@ -2272,6 +2255,16 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "- patcher_local_settings.json: the folders you chose in the window, so they are filled in next time.",
         "The patcher writes nothing else, and it never deletes a backup folder.",
         "",
+        "Long paths (the patcher and every tool on the Tools tab)",
+        "--------------------------------------------------------",
+        "- Every file the patcher and its tools read, write, list, copy, move or delete (the game folders, the",
+        "  save folders, their Backups and the patcher's own files) is opened in Windows' extended-length form",
+        "  (\\\\?\\...), so a folder deeper than 260 characters still works without turning on long paths in",
+        "  Windows. Nothing else changes: the paths shown and logged are the ordinary ones. Delete Player Slot",
+        "  hands its files to the Windows Recycle Bin by their ordinary paths; a file whose path is 260 characters",
+        "  or more cannot go there, so it is left where it is, never deleted for good, and listed in the message",
+        "  and the Run Log.",
+        "",
         "Backups window, Details... (Tools tab, only when you use it)",
         "------------------------------------------------------------",
         "- Opened from Restore Saves and from Back Up Saves' results. It lists the backups of a save folder and",
@@ -2299,6 +2292,13 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "- Check Saves & Logs only reads: the family's save and its older copies, Virtual Families0.ldw, the Family",
         "  History log, the Names, Last Names, Children, Revive and Skin Tones files, Family Statistics.dat, Slot <N>.ini",
         "  and ldwLog.txt. It writes nothing.",
+        "- The read-only reconciliation (every window that picks a family: Check and Repair Saves & Logs, Rename",
+        "  Family, Copy / Move / Delete Player Slot, Last Names, Skin Tones, Game Speed, the Family Tree Maker): reads",
+        "  Virtual Families<N>.ldw and its older copies (N+20, N+40; never Backups), the Family",
+        "  History log and the Names file, and writes one file, its report: Virtual Families 1 Patcher\\Save <N>\\Logs\\",
+        "  Reconciliation\\Virtual Families 1 Reconciliation - Save <N>.txt (through a temporary file beside it, replaced",
+        "  whole each time). Copy / Move / Delete Player Slot only read (no report). The save, its copies and every log",
+        "  are never changed.",
         "- Repair Saves & Logs: only while the game is closed, and only what you tick. First copies the whole save folder",
         "  into Backups\\Backup <date> (before repair). Then, each through a temporary file beside it and read back: ends",
         "  a cut-off line at the end of a Family History file (NUL bytes at its end taken off); moves a damaged",
@@ -2331,15 +2331,18 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Virtual Families 1 Patcher Data\\Slot <N>.ini, ...\\Children\\, ...\\Revive\\, ...\\Skin Tones\\,",
         "  ...\\Outfits\\ and ...\\Last Names\\Virtual Families<n>.ldw.dat,",
         "  and Virtual Families 1 Patcher\\Save <N>\\ (the Family History log, with one Family Copied record, and the",
-        "  Family Tree files).",
+        "  Family Tree files). Not its Logs\\Reconciliation (the reconciliation report, written again when a family",
+        "  window shows the slot); the Run Log says it was left out.",
         "- Changes in Virtual Families0.ldw only the new slot's name and its in-use flag, last.",
         "- Never writes the family it copies or any other slot. If anything fails, every file is put back.",
         "- Move (only when you choose it): first copies the whole save folder into Backups\\Backup <date> (before move),",
         "  moves what the target slot held into Backups\\Replaced by move <date> - Save <N> - <old name>\\, then moves",
         "  (renames, never over another file) every file of the family's slot to the target slot's names: the three",
         "  Virtual Families<n>.ldw, Slot <N>.ini, the Children, Outfits and Names files, and the whole",
-        "  Virtual Families 1 Patcher\\Save <N>\\ folder. Only the slot number changes inside a file (a Family History",
-        "  file's first line, a Family Tree file's \"slot\"), and the newest Family History file gets one",
+        "  Virtual Families 1 Patcher\\Save <N>\\ folder but its Logs\\Reconciliation: that old report is sent to the",
+        "  Recycle Bin after the move (never deleted for good; a path of 260 characters or more stays and is listed),",
+        "  with its folder when empty, and the Run Log says so. Only the slot number changes inside a file (a Family",
+        "  History file's first line, a Family Tree file's \"slot\"), and the newest Family History file gets one",
         "  Family Moved record (the old and new slot). In Virtual Families0.ldw it sets the target's name and",
         "  in-use flag and clears the old slot's in-use flag, last. If anything fails, every file is put back.",
         "- Delete (only when you choose it, after two Yes answers): sends every file of one slot, including its files",
@@ -2363,7 +2366,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         lines += [
             f"- Only while {settings['FamilyHistory'].label} is on (vf1logs.dll), beside the saves:",
             "  Virtual Families 1 Patcher\\Save <N>\\Logs\\Family History\\Family History <k>.txt, one line per event.",
-            "  A new family or Start Over in a slot deletes that slot's Save <N> folder, except a Backups folder in it.",
+            "  A new family or Start Over in a slot deletes that slot's Save <N> folder, except a Backups folder and pictures.",
         ]
     if "FamilyStatistics" in settings:
         lines += [
@@ -2611,7 +2614,20 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _print_any_text() -> None:
+    """stdout and stderr show a character they cannot hold as "?" instead of raising. Piped or redirected, Python
+    writes them in the Windows code page (Windows-1252), which lacks most letters a folder's name may hold."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _print_any_text()
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))

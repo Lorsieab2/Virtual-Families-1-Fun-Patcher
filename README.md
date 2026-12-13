@@ -366,9 +366,10 @@ Six settings change the base game on their own (plus the optional ones below):
   who joins (Adopt Outside Child, The Little Visitor, Spawn Child, Adopt New Person) and who leaves home (college,
   Boarding School, The Talent Scout), Next Generation and its heir, a new family, Start Over, Evict Family, Roll the
   Dice, Rename Family, Copy Player Slot, and every Random Event as an Email Event or a Popup Event by the subject line or title the
-  player sees. One file per save slot, `Virtual Families 1 Patcher\Save N\Logs\Family History\Family History
+  player sees, and once a game day a "Daily changes" record for each family member whose health or sickness changed on
+  its own (the Virtual Villagers Fun Patcher's; a time skip is one record). One file per save slot, `Virtual Families 1 Patcher\Save N\Logs\Family History\Family History
   <k>.txt`, rolling every 2000 records. An existing family gets what its Family Tree holds, marked "backfilled, no
-  date", once; a new family or Start Over clears that slot's folder (Backups kept); Evict Family keeps it. Its own
+  date", once; a new family or Start Over clears that slot's folder (Backups and pictures kept); Evict Family keeps it. Its own
   DLL, `vf1logs.dll`; every hook is emulated from a live caller. **Not live tested yet** -- see
   `docs/FAMILY_HISTORY.md`.
 
@@ -580,7 +581,10 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     paused; a save at another speed, or one that cannot be read, is copied exactly as it is. A backup's Children
     file that matched its family save is re-matched to the paused copy (as Copy Player Slot does), so a restored
     backup keeps every extra child, including those who left home or died; one that did not match is copied as
-    it is.
+    it is. Back up before Start Over: with the Family History Log on, Start Over wipes everything the patcher kept for
+    that save slot, in `Virtual Families 1 Patcher\Save <N>`: its logs, statistics, data (the looks too) and its
+    Family Tree files (the tree file, page and report). It keeps the slot's Backups folder, the before-repair backups
+    (in the save folder's Backups) and every picture: the tree pictures, exported and pasted ones too.
   - **Restore Saves:** lists the backups (newest first) and puts one back, the whole folder or one save slot.
     One save slot means the slot's saves, its `Slot <N>.ini`, Children and Outfits files and its
     `Virtual Families 1 Patcher\Save <N>` folder (Family History log, Family Tree files), so they all go back
@@ -635,6 +639,18 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Names line when the log proves the whole name, and set out-of-range values to the nearest end of the range
     (the sidecars re-matched to the changed save). Every file is written through a temporary file and read back;
     any failure puts every file back. The module is `patcher/vf1_log_tools.py`, tested in `tests/test_log_tools.py`.
+  - **The read-only reconciliation** (the Virtual Villagers patcher's `vv_reconcile.py`): every window that picks a
+    family (Check / Repair Saves & Logs, Rename Family, Copy / Move / Delete Player Slot, Last Names, Skin Tones,
+    Game Speed, the Family Tree Maker) runs it on a worker thread when a family is chosen and shows one line, such
+    as "Reconciliation (read-only): nothing lost, no contradiction (6 family members followed).". It follows every
+    family member through the save, the game's two older copies of it (never the patcher's Backups), the save's
+    Family Tree and the Family History log by who they are (sex, head, body, voice, parents' looks; namesakes told apart by their looks) and
+    lists each contradiction (someone gone with no Death, Left Home or Divorce record, a rename or a sex change
+    with no record, a Family History file missing from the run, records dated after the save) with the Virtual
+    Villagers patcher's question ids. It only reports (it does not ask the player yet). The report is
+    `Virtual Families 1 Patcher\Save <N>\Logs\Reconciliation\Virtual Families 1 Reconciliation - Save <N>.txt`
+    (Copy / Move / Delete only read; Copy and Move leave it out). The modules are `patcher/vf1_reconcile.py` and `vf1_reconcile_view.py`,
+    tested in `tests/test_reconcile.py`.
     Two more rows rename family members, each ticked when it finds something (the Virtual Villagers patcher's
     `vv_cut_names.py` and `vv_number_names.py`): **Restore names the Details screen cut short** gives a living family
     member whose name the original game's Details screen cut ("Bartholomew Christopher" became "Bartholomew") the
@@ -707,7 +723,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     slot-menu name in `Virtual Families0.ldw`, whose in-use flag for the target is set (traced in the stock exe:
     without it the menu shows the slot empty). Children files are re-matched to the copied save's bytes, the
     Family Tree files are renamed for the new slot, and the copied log gets one `Family Copied` record; outfit
-    pictures need no change. The generated tree page and pictures and the slot's `Backups` are not copied. It
+    pictures need no change. The generated tree page and pictures, the reconciliation report
+    (`Logs\Reconciliation`, written again when a family window shows the slot; the Run Log says it was left out)
+    and the slot's `Backups` are not copied. It
     backs up first as `Backup <date> (before copy)`, refuses while the game runs, then moves everything already
     in the target (a replaced family's save, `<N+20>` / `<N+40>`, sidecars and `Save <N>` folder, or what a family
     deleted in the game left) into `Backups\Replaced by copy <date> - Save <N> - <old name>\` keeping their paths
@@ -716,8 +734,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     `patcher/vf1_copy_slot.py`, tests `tests/test_copy_slot.py`.
     The window's **Do:** choice also offers the Virtual Villagers patcher's **Move** and **Delete** (its PR #847).
     **Move** takes the family itself, keeping its name, with every file of its slot (Copy's list, plus the slot's
-    `Backups` and the generated tree page and pictures) to the target slot, renaming each file for the target and
-    leaving the source empty; inside a file only the slot number changes (a Family History file's first line
+    `Backups` and the generated tree page and pictures, but not the reconciliation report, which goes to the
+    Recycle Bin after the move and is logged) to the target slot, renaming each file for the target and leaving the source empty; inside a file only the slot number changes (a Family History file's first line
     `Family: <name> (Save <N>)`, a tree file's `"slot"`), and the newest Family History file gets one `Family
     Moved` record (`Moved from: Save <S>`, `Moved to: Save <T>`, `Family: <name>`; a slot with no log gets
     none). The slot menu gets the family's name and in-use flag for
@@ -818,12 +836,14 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     that fails; English (original) is never deleted; a translation that came with the patcher comes back with the
     next update, and any file on GitHub can be downloaded again; deleting the language in use goes back to English),
     **Download from GitHub...** (the public [`translations/`](translations/README.md) folder through GitHub's
-    read-only API, no login: language, credit, last change, "Update available", several at once, each checked as
-    data before it is installed) and **Share on GitHub...** (the owner's confirmation, No by
+    read-only API, no login: language, credit, last change, "Update available", several at once; only files
+    `translations-rescan.yml` recorded as scanned clean in `translations/manifest.json`, each checked as data and
+    against its recorded SHA-256 before it is installed) and **Share on GitHub...** (the owner's confirmation, No by
     default; a credit name typed by hand, never filled in; email addresses are refused everywhere). The owner accepts
     a shared file with the `accept-translation` label: `.github/workflows/accept-translation.yml` first scans it with
     VirusTotal (`scripts/virustotal_scan.py`, failing closed), then checks it as data only
-    (`scripts/accept_translation.py`) and opens a pull request as the bot adding `translations/<code>.tsv`. Pull
+    (`scripts/accept_translation.py`) and keeps `translations/<code>.tsv`, with the regenerated manifest, as the
+    run's download (it pushes nothing; the owner opens the pull request from that download). Pull
     requests that add files to `translations/` directly are scanned and validated by
     `.github/workflows/translations-check.yml`; releases ship every accepted file except "(TEST)" ones. Every patch's own text (the Upgrades menu and its pages, messages, captions; `native/vf1fun/translate.inc`, `tools/vf1_patch_text.py`, `data/vf1_patch_strings.json`) is in the template too, with its room; the Family History log stays in English. Modules `patcher/vf1_translations*.py`,
     `patcher/translation_format.py`, `patcher/vf1_translation_strings.py`; see `docs/translations.md`.

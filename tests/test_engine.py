@@ -22,7 +22,7 @@ SPEC = {
     'UpTo28Children': ('Up to 28 Children',
         'Lets one generation have up to 28 children instead of 6. Only the first 6 children appear in the Family Tree, exactly as before; every child, including the 7th to the 28th, can be chosen to inherit the house in Next Generation. Twins and triplets never take a family past 28: with 27 children a twin or triplet pregnancy has one baby, with 26 a triplet pregnancy has two, and at 28 no more babies come (the normal twin and triplet chances are unchanged while there is room). Children 7 to 28 are remembered in a small file beside each save (the Virtual Families 1 Patcher Data\\Children folder in the save folder); the save file itself is not changed. Virtual Families 1 natively keeps up to 6 children per generation in its Family Tree, and a household holds at most 30 villagers (2 parents and 28 children). This patch keeps children 7 to 28 in a separate file beside the save, so they never overwrite Family Tree entries; storing more than 6 children in the Family Tree itself would overwrite its entries and glitch the game. Experimental: not yet tested in a running game. Back up your saves before using it. Installs its own small DLL, vf1kids.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.'),
     'FamilyHistory': ('Family History Log',
-        'Writes a Family History log of every family event, as it happens, in the Virtual Villagers Fun Patcher\'s record layout and the game\'s own words: conceptions, births (twins and triplets, with both parents), deaths with their cause and age, marriages and remarriages (the current spouse, the earlier one and why they left), Divorce Spouse, everyone who joins (Adopt Outside Child, The Little Visitor, Spawn Child, Adopt New Person) or leaves home (college, Boarding School, The Talent Scout), Next Generation and its heir, a new family, Start Over, Evict Family, Roll the Dice, Pick an Event, and every Random Event as an Email Event or a Popup Event by the subject line or title the player sees. The Family Tree Maker reads it for what the save forgets. Each save slot has its own log beside the save (Virtual Families 1 Patcher\\Save N\\Logs\\Family History). A family that already exists gets what its Family Tree holds, marked "backfilled, no date", once. A new family or Start Over clears that slot\'s folder (a Backups folder in it is kept). The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1logs.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.'),
+        'Writes a Family History log of every family event, as it happens, in the Virtual Villagers Fun Patcher\'s record layout and the game\'s own words: conceptions, births (twins and triplets, with both parents), deaths with their cause and age, marriages and remarriages (the current spouse, the earlier one and why they left), Divorce Spouse, everyone who joins (Adopt Outside Child, The Little Visitor, Spawn Child, Adopt New Person) or leaves home (college, Boarding School, The Talent Scout), Next Generation and its heir, a new family, Start Over, Evict Family, Roll the Dice, Pick an Event, and every Random Event as an Email Event or a Popup Event by the subject line or title the player sees. The Family Tree Maker reads it for what the save forgets. Each save slot has its own log beside the save (Virtual Families 1 Patcher\\Save N\\Logs\\Family History). A family that already exists gets what its Family Tree holds, marked "backfilled, no date", once. A new family or Start Over clears that slot\'s folder (a Backups folder in it and every picture are kept). The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1logs.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.'),
     'FamilyStatistics': ('Family Statistics',
         "Writes a Family Statistics file for each family, at every save of the game: a plain text file beside the save (Virtual Families 1 Patcher\\Save N\\Statistics\\Family Statistics.txt). It shows the family members at home now, the oldest of them and the current generation, and counts from the family's own Family History log: generations begun, babies conceived, babies born (single births, twins and triplets), marriages (remarriages and same-sex marriages), divorces, who joined the family and how, who left home and why, deaths by cause, the oldest age at death, family members revived, Random Events (Email Events and Popup Events), Roll the Dice and Pick an Event. Each row counts exactly what it says; events from before the Family History log began are not in the log, so they are not counted. The statistics belong to the family, not to the save slot: a new family in the same slot gets new statistics, and the old file is kept beside it, never deleted; anyone the families share means it is the same family. A file open in another program is never replaced. The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1stats.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it."),
     'Revive': ('Revive a Family Member',
@@ -261,9 +261,24 @@ def test_settings_ini_keeps_everything_else():
     assert vp.read_ini_section(new, "Cheats") == {"InterestRate": "7.5"}
     assert vp.read_ini_section(new, "Other") == {"x": "\xe9"}
     assert vp.read_ini_section(new, "Patches") == {"FleaMarket": "0", "FutureThing": "1", "RollTheDice": "1"}
-    assert b"; top comment" in new and b"; note" in new and b"x=\xe9" in new  # ANSI bytes kept
-    assert new.count(b"FleaMarket") == 1  # the duplicate the DLL would never read is gone
+    # "é" is not ASCII, so the file is written in Windows' Unicode form (encode_ini): every comment, section and value
+    # kept, read the same by the DLLs' wide profile calls on any Windows code page
+    assert new.startswith(b"\xff\xfe")
+    text = new[2:].decode("utf-16-le")
+    assert "; top comment" in text and "; note" in text and "x=\xe9" in text
+    assert text.count("FleaMarket") == 1  # the duplicate the DLL would never read is gone
     assert vp.render_settings_ini(new, {"FleaMarket": 0, "RollTheDice": 1}) == new  # stable
+
+
+def test_an_all_ascii_settings_ini_stays_ansi_byte_for_byte():
+    old = (b"; top comment\r\n[Cheats]\r\nInterestRate=7.5\r\n\r\n[patches]\r\nfleamarket=1\r\n"
+           b"FutureThing=1\r\n; note\r\nFleaMarket=0\r\n\r\n[Other]\r\nx=e\r\n")
+    new = vp.render_settings_ini(old, {"FleaMarket": 0, "RollTheDice": 1})
+    assert new.isascii() and not new.startswith(b"\xff\xfe")
+    assert b"; top comment" in new and b"; note" in new and b"x=e\r\n" in new  # ANSI bytes kept
+    assert new.count(b"FleaMarket") == 1
+    assert vp.read_ini_section(new, "Patches") == {"FleaMarket": "0", "FutureThing": "1", "RollTheDice": "1"}
+    assert vp.render_settings_ini(new, {"FleaMarket": 0, "RollTheDice": 1}) == new
 
 
 def test_the_preferred_skin_tone_is_its_own_section_and_kept_unless_given():

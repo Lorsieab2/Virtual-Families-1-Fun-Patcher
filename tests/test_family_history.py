@@ -106,6 +106,23 @@ def test_the_source_has_no_hard_coded_game_address():
     assert not found, found
 
 
+def test_a_mother_who_dies_expecting_gets_the_line_and_a_lost_before_birth_record():
+    """The Virtual Villagers patcher's cod_lost.inc: the pregnancy, the babies and their father are read before the
+    game's own ReportDeath runs; the Death record's Nursing line follows its cause, and a "Lost before birth" record
+    follows the Death record."""
+    dll = (SRC / "vf1logs.cpp").read_text(encoding="utf-8").replace("\r\n", "\n")
+    hook = dll[dll.index("static void ReportDeathHook("):]
+    hook = hook[:hook.index("\n}\n")]
+    before, after = hook.split("    next(tree, villager);\n")
+    assert "const int lost = LostBabies(v);" in before and "Father(p, father)" in before
+    assert after.index('Field(t, "  ", "Cause of death"') < after.index('": yes, "') < after.index('"  Head: "')
+    assert '" (never born: lost with their mother)"' in after
+    death, lost = after.split('    Write(slot, "Death", Body);\n')
+    assert "if (!lost) return;" in lost and 'Write(slot, "Lost before birth", Body);' in lost
+    assert '"the mother died while nursing; never born"' in lost and '"Father", "(unknown)"' in lost
+    assert "I32(v, LOGS_VILLAGER_PREGNANT)" in dll and "I32(v, LOGS_VILLAGER_CARRIED)" in dll
+
+
 def test_the_random_events_are_never_island_events_in_the_log():
     dll = (SRC / "vf1logs.cpp").read_text(encoding="utf-8")
     assert '"Email Event"' in dll and '"Popup Event"' in dll and '"Random Event"' in dll
@@ -210,7 +227,7 @@ def test_install_writes_only_the_planned_sites(built):
     w = world(built)
     assert w.installed == 1
     st = w.status()
-    assert st["requested"] == 1 and st["resolved"] == 1 and st["installed"] == 1 and st["writes"] == 12
+    assert st["requested"] == 1 and st["resolved"] == 1 and st["installed"] == 1 and st["writes"] == 13
     expected = set()
     for _p, site, _t in L.CALL_HOOKS:
         expected.update(range(site + 1, site + 5))           # call displacements only
@@ -219,6 +236,7 @@ def test_install_writes_only_the_planned_sites(built):
     changed = w.changed_code()
     assert changed <= expected and changed, sorted(hex(x) for x in changed - expected)
     assert w.e.r32(L.GS_VTABLE_LOAD) != L.FUNCTIONS["GS_LOAD"]
+    assert w.e.r32(L.GS_VTABLE_SAVE) != L.FUNCTIONS["GS_SAVE"], "the Save slot: the Daily changes record"
 
 
 def test_setting_off_or_missing_is_stock(built):
@@ -250,12 +268,26 @@ def test_new_family_wipes_the_slot_and_starts_the_log(built):
     w.start_family(0, "Ann", 1, 26)
     assert w.fs.read(root + "\\Backups\\keep.txt") == b"keep me", "Backups are kept"
     assert w.fs.read(w.root(2) + "\\Logs\\Family History\\Family History 1.txt") == b"another slot"
+    # the earlier family's files it removed and what it kept are said in the new family's first record
     assert w.history() == ("Family: Hopkins (Save 1)\r\n" + STAMP + "Generation 1\r\n  Name: Ann\r\n  Age: 26\r\n"
                            "  Sex: Female\r\n  Head: 3\r\n  Body: 4\r\n  How: Founder (adopted and started the family)\r\n"
-                           "  Generation: 1\r\n\r\n")
+                           + wiped("2 files", "the Backups folder") + "  Generation: 1\r\n\r\n")
     assert w.fs.under(w.root()) == sorted([w.fs.key(root + "\\Backups\\keep.txt"),
                                            w.fs.key(root + "\\Logs\\Family History\\Family History 1.txt")])
     assert w.status()["wipes"] == 1
+
+
+@pytest.mark.parametrize("picture,kept", [(False, None), (True, "1 picture")], ids=["nothing kept", "a picture"])
+def test_new_family_kept_line_names_only_what_was_there(built, picture, kept):
+    """A new family over an earlier family's files with no Backups folder: the same rule as Start Over's record."""
+    w = world(built)
+    root = w.root()
+    w.fs.write(root + "\\Logs\\Family History\\Family History 1.txt", b"old family\r\n")
+    if picture:
+        w.fs.write(root + "\\Data\\Family Tree\\Pictures\\Pasted 1.png", b"x")
+    w.start_family(0, "Ann", 1, 26)
+    assert w.history().endswith("  How: Founder (adopted and started the family)\r\n" + wiped("1 file", kept)
+                                + "  Generation: 1\r\n\r\n")
 
 
 def test_marriage_names_the_current_spouse(built):
@@ -479,6 +511,31 @@ def test_deaths_with_the_exes_cause_and_role(built):
     assert "  Cause of death: Old age\n" in find(w, "Death 2") and "  Family role: Parent (married in)\n" in find(w, "Death 2")
 
 
+@pytest.mark.parametrize("rolls,names,babies", [([99, 99], ["Cid"], "1 baby"), ([0, 99], ["Cid", "Dee"], "2 babies")])
+def test_a_mother_who_dies_expecting_loses_the_babies(built, rolls, names, babies):
+    """The Virtual Villagers patcher's lost babies (cod_lost.inc lost_line): the REAL death behaviour leaves her
+    pregnancy field set (only the delivery clears it, and the physiology pass runs for the living only), so her Death
+    record says the babies were never born, after its cause of death; the father's death says nothing of them."""
+    w = family(built)
+    w.conceive(rolls=rolls, names=names)
+    w.die(0, cause=2)                                         # Ann, expecting, at the death behaviour's end
+    assert find(w, "Death 1") == body(
+        STAMP + "Death 1", "  Name: Ann", "  Age at death: 26", "  Sex: Female", "  Cause of death: Old age",
+        f"  Nursing: yes, {babies} (never born: lost with their mother)", "  Head: 3", "  Body: 4",
+        "  Family role: Parent", "  Generation: 1", "  Current spouse of Bob: (none)")
+    count = babies.split()[0]
+    assert find(w, "Lost before birth 1") == body(
+        STAMP + "Lost before birth 1", "  Mother: Ann", "    Head: 3", "    Body: 4", "  Father: Bob", "    Head: 7",
+        "    Body: 8", f"  Babies Nursing: {count}", "  What happened: the mother died while nursing; never born",
+        "  Generation: 1")
+    assert w.headings()[-2:] == [h for h in w.headings() if "Death 1" in h or "Lost before birth 1" in h]
+    w.physiology()
+    assert "Birth" not in " ".join(w.headings()), "a dead mother delivers nothing"
+    w.die(1, cause=2)
+    assert "Nursing" not in find(w, "Death 2")
+    assert sum("Lost before birth" in h for h in w.headings()) == 1, "the father's death: no Lost before birth record"
+
+
 def test_the_patchers_children_who_join(built):
     w = family(built)
     w.set_villager(5, "Lil", 1, years=5, career=-1)
@@ -597,6 +654,80 @@ def test_eviction_keeps_the_log_for_the_next_family(built):
     assert "Remarried" not in find(w, "Marriage 2")
 
 
+# What a wipe's record says it removed and kept (vf1logs.cpp WipedLines).
+def wiped(removed: str, kept: str | None) -> str:
+    """What a wipe's record says it removed and kept (vf1logs.cpp WipedLines): no Kept line when nothing was."""
+    return ("  Removed: " + removed + " (the logs, the statistics, the data, and the Family Tree page and report)\r\n"
+            + ("  Kept: " + kept + "\r\n" if kept else ""))
+
+
+@pytest.mark.parametrize("there,kept", [
+    ([], None),                                                             # nothing kept: no Kept line (as VV)
+    (["Family Tree\\Virtual Families 1 Family Tree - Save 1.png"], "1 picture"),     # no Backups folder
+    (["Data\\Family Tree\\a.jpg", "Data\\Family Tree\\Pictures\\b.gif"], "2 pictures"),
+    (["Backups\\b.txt"], "the Backups folder"),
+    (["Backups\\b.txt", "Family Tree\\one.png"], "the Backups folder and 1 picture"),
+    (["Data\\Backups\\b.txt"], "a Backups folder"),              # kept at any depth, as VV; not the slot folder's own
+    (["Data\\Backups\\b.txt", "Family Tree\\one.png"], "a Backups folder and 1 picture"),
+    (["Backups\\b.txt", "Data\\Backups\\b.txt"], "the Backups folder"),   # the slot folder's own wins
+], ids=["nothing", "one picture", "two pictures", "Backups only", "Backups and a picture", "a deeper Backups",
+        "a deeper Backups and a picture", "both Backups"])
+def test_start_over_kept_line_names_only_what_was_there(built, there, kept):
+    w = family(built)
+    for name in there:
+        w.fs.write(w.root() + "\\" + name, b"x")
+    w.start_over()
+    assert w.history() == ("Family: Hopkins (Save 1)\r\n" + STAMP + "Start Over 1\r\n"
+                           "  The earlier family's history was cleared.\r\n" + wiped("1 file", kept) + "\r\n")
+    assert all(w.fs.read(w.root() + "\\" + name) == b"x" for name in there)
+
+
+def test_start_over_keeps_backups_and_pictures_as_vv_and_removes_the_rest(built):
+    """As the Virtual Villagers Fun Patcher's Start Over (native/shared/save_reset.c wipe_walk / wipe_file): Backups
+    (never entered) and every picture (.png .jpg .jpeg .bmp .gif, in any folder: the tree pictures, the exported and
+    the pasted ones) stay; the logs, statistics, data (the .tree file and its edits) and the tree's page and report
+    go; a file that cannot be deleted is said; another slot is never touched."""
+    w = family(built)
+    root = w.root()
+    stem = "Virtual Families 1 Family Tree - Save 1"
+    kept = [root + "\\Backups\\b.txt",
+            root + "\\Backups\\Replaced by copy 2026-12-01 - Save 1 - Old\\Logs\\x.txt",
+            root + f"\\Family Tree\\{stem}.png", root + f"\\Family Tree\\{stem} - Page 2.PNG",
+            root + "\\Data\\Family Tree\\My tree.jpg", root + "\\Data\\Family Tree\\Big tree.JPEG",
+            root + "\\Data\\Family Tree\\Pictures\\Pasted 2026-12-13 10-00-00-000000.png",
+            root + "\\Data\\Family Tree\\Pictures\\scan.bmp", root + "\\Data\\Family Tree\\Pictures\\a.gif"]
+    gone = [root + f"\\Family Tree\\{stem}.html", root + f"\\Family Tree\\{stem}.txt",
+            root + f"\\Data\\Family Tree\\{stem}.tree", root + "\\Data\\Family Tree\\Edits - Save 1.json",
+            root + "\\Data\\Original Looks\\Original Looks - Save 1.dat",
+            root + "\\Statistics\\Family Statistics.txt", root + "\\Statistics\\Family Statistics.dat",
+            root + "\\Data\\Family Tree\\Pictures\\notes.png.txt"]
+    held = root + "\\Data\\Sex Changes\\Sex Changes - Save 1.txt"
+    for path in kept + gone + [held]:
+        w.fs.write(path, b"x")
+    w.fs.write(w.root(2) + "\\Data\\Family Tree\\other.tree", b"other slot")
+    w.fs.locked.add(w.fs.key(held))
+    w.start_over()
+    log = root + "\\Logs\\Family History\\Family History 1.txt"
+    assert w.fs.under(root) == sorted([w.fs.key(p) for p in kept + [held, log]])
+    assert all(w.fs.read(p) == b"x" for p in kept)
+    assert w.fs.read(w.root(2) + "\\Data\\Family Tree\\other.tree") == b"other slot"
+    assert w.fs.key(root + "\\data\\original looks") not in w.fs.dirs, "an emptied folder goes"
+    assert w.fs.key(root + "\\data\\family tree\\pictures") in w.fs.dirs, "a folder with a kept picture stays"
+    # the old log and the eight files above went; seven pictures stayed; the held file is said
+    assert w.history() == ("Family: Hopkins (Save 1)\r\n" + STAMP + "Start Over 1\r\n"
+                           "  The earlier family's history was cleared.\r\n"
+                           + wiped("9 files", "the Backups folder and 7 pictures")
+                           + "  Not removed: 1 file (in use or read-only)\r\n\r\n")
+    # the next family: the pictures are still there, and its log opens with the Start Over record
+    w.fs.locked.clear()
+    w.reset_tree()
+    w.set_family_name("Newman")
+    w.start_family(0, "Nia", 1, 30)
+    assert all(w.fs.read(p) == b"x" for p in kept)
+    assert w.headings() == [STAMP + "Start Over 1", STAMP + "Generation 1"]
+    assert "Removed:" not in w.history().split(STAMP + "Generation 1")[1], "Start Over's record already said it"
+
+
 def test_start_over_wipes_the_slot_but_keeps_backups_and_says_so(built):
     w = family(built)
     w.fs.write(w.root() + "\\Backups\\b.txt", b"b")
@@ -606,7 +737,8 @@ def test_start_over_wipes_the_slot_but_keeps_backups_and_says_so(built):
     log = w.root() + "\\Logs\\Family History\\Family History 1.txt"
     assert w.fs.under(w.root()) == sorted([w.fs.key(w.root() + "\\Backups\\b.txt"), w.fs.key(log)])
     assert w.history() == ("Family: Hopkins (Save 1)\r\n" + STAMP + "Start Over 1\r\n"
-                           "  The earlier family's history was cleared.\r\n\r\n")
+                           "  The earlier family's history was cleared.\r\n"
+                           + wiped("1 file", "the Backups folder") + "\r\n")
     w.reset_tree()
     w.set_family_name("Newman")
     w.start_family(0, "Nia", 1, 30)
@@ -1438,6 +1570,315 @@ def test_chains_over_another_companions_entry_jmp_and_vtable(built):
     w.start_family(0, "Ann", 1, 26)
     w.load()
     assert hits == ["kids", "fun"] and w.loads == [1] and w.headings() == [STAMP + "Generation 1"]
+
+
+# ------------------------------------------------------------------ Daily changes (the Virtual Villagers patcher's)
+DAY = 86400
+DAILY_FILE = "\\Daily Changes\\Daily Changes.dat"
+DLL_FOLDER = "C:\\Game\\Virtual Families 1 Patcher Files"   # history_scenarios.DLL_PATH's folder
+
+
+def daily(w):
+    return [r for r in w.records() if "] Daily changes " in r.split("\n", 1)[0]]
+
+
+def day_family(built, base=None):
+    """A family whose days began at a save (12:00), on game day 1."""
+    w = (base or family)(built)
+    w.game_seconds = DAY + 100
+    w.set_clock(12)
+    w.physiology()
+    assert w.save() == 1 and w.saves == [1]
+    assert w.fs.read(w.root() + DAILY_FILE) is not None and not daily(w)
+    return w
+
+
+def test_daily_changes_one_record_a_game_day_for_who_changed(built):
+    w = day_family(built)
+    w.set_values(0, health=84)
+    w.set_clock(13)
+    w.physiology()
+    w.game_seconds = DAY + 5000                               # the same game day: nothing ends
+    w.save()
+    assert not daily(w)
+    w.set_values(0, health=80)
+    w.physiology()
+    w.game_seconds = 2 * DAY + 10
+    w.set_clock(14)
+    w.save()                                                  # the next game day's first save ends the day
+    assert daily(w) == [body(
+        STAMP.replace("12:34:56", "14:00:00") + "Daily changes 1", "  Name: Ann", "  From: 2026-10-24 12:00:00",
+        "  To: 2026-10-24 14:00:00", "  Age: 26", "  Sex: Female", "  Head: 3", "  Body: 4", "  Health: 90 -> 80",
+        "  Changed by: Everyday life", "  Generation: 1")], "Bob's health did not change: no record"
+    w.set_clock(15)
+    w.save()
+    assert len(daily(w)) == 1, "never twice"
+    w.set_values(0, health=81)
+    w.physiology()
+    w.game_seconds = 3 * DAY
+    w.set_clock(16)
+    w.save()
+    assert "  From: 2026-10-24 14:00:00\n  To: 2026-10-24 16:00:00\n" in daily(w)[1]
+    assert "  Health: 80 -> 81\n" in daily(w)[1] and daily(w)[1].startswith(STAMP.replace("12:34:56", "16:00:00")
+                                                                              + "Daily changes 2")
+
+
+def test_daily_changes_sickness_with_its_times(built):
+    w = day_family(built)
+    w.set_clock(12, 30)
+    w.set_sick(1, symptom=3)
+    w.physiology()
+    w.set_clock(13, 15, 5)
+    w.set_sick(1, symptom=3, on=False)
+    w.set_sick(1, infection=0)                                # still sick: a mild infection
+    w.physiology()
+    w.set_clock(14)
+    w.set_sick(1, infection=0, on=False)
+    w.physiology()
+    w.game_seconds = 2 * DAY
+    w.save()
+    rec = daily(w)
+    assert len(rec) == 1 and "  Name: Bob\n" in rec[0]
+    assert "  Became sick: 2026-10-24 12:30:00\n  Recovered: 2026-10-24 14:00:00\n  Changed by: Everyday life\n" \
+        in rec[0] and "Health:" not in rec[0]
+
+
+def test_daily_changes_more_than_eight_sickness_changes(built):
+    w = day_family(built)
+    for k in range(10):
+        w.set_clock(12, k + 1)
+        w.set_sick(0, on=k % 2 == 0)
+        w.physiology()
+    w.game_seconds = 2 * DAY
+    w.save()
+    rec = daily(w)[0]
+    assert rec.count("  Became sick: ") == 4 and rec.count("  Recovered: ") == 4
+    assert "  More sickness changes that day: 2\n" in rec
+
+
+def test_daily_changes_several_game_days_are_one_record(built):
+    w = day_family(built)
+    w.set_values(1, health=70)
+    w.physiology()
+    w.game_seconds = 5 * DAY + 7                              # time away, a Time Warp: four game days at once
+    w.save()
+    rec = daily(w)
+    assert len(rec) == 1 and "  To: 2026-10-24 12:00:00\n  Game days: 4\n  Age: 27\n" in rec[0]
+
+
+def test_daily_changes_a_time_skip_is_one_record(built):
+    w = day_family(built)
+    w.patcher_record("Time Skip", -1, "Years asked for: 30\nCost: $2000\n")
+    for step in range(1, 4):                                  # its steps cross game days; the saves end none
+        w.set_values(0, health=90 - step)
+        w.physiology()
+        w.game_seconds = (1 + step) * DAY + 50
+        w.save()
+    assert not daily(w)
+    w.patcher_record("Time Skip", -1, "Years asked for: 30\nYears lived: 30\nEnded: finished.\n")
+    w.save()
+    rec = daily(w)
+    assert len(rec) == 1 and "  Game days: 3\n" in rec[0] and "  Health: 90 -> 87\n" in rec[0]
+    # a skip a load resumed: the days wait again
+    w.patcher_record_slot(1, "Time Skip", -1, "Years asked for: 9\nYears lived: 3\nResumed: the time skip resumed.\n")
+    w.set_values(0, health=86)
+    w.physiology()
+    w.game_seconds = 6 * DAY
+    w.save()
+    assert len(daily(w)) == 1
+
+
+def test_daily_changes_leave_out_what_a_features_own_record_says(built):
+    w = day_family(built)
+    w.set_values(0, health=85)                                # everyday life
+    w.physiology()
+    w.set_values(0, health=50)                                # Set exact values, with its own record
+    w.values(0, "Set exact values", [26 * 20, 85, 50, 60, 70], [26 * 20, 50, 50, 60, 70])
+    w.set_values(0, health=48)                                # everyday life again
+    w.physiology()
+    w.set_sick(1, symptom=2)                                  # a patcher event made Bob sick and says so
+    w.set_values(1, health=60)
+    w.random_event_ex(0, "Food Poisoning", who=1, effects="Bob: Health 90 -> 60\nBob: Sick\n")
+    w.physiology()
+    w.game_seconds = 2 * DAY
+    w.save()
+    rec = daily(w)
+    assert len(rec) == 1, "Bob's changes are all the event's"
+    assert "  Health: 90 -> 85\n  Health: 50 -> 48\n  Changed by: Everyday life\n" in rec[0]
+    assert "Became sick" not in rec[0]
+
+
+def test_daily_changes_a_game_events_illness_is_the_days(built):
+    from unicorn import UC_HOOK_CODE
+    w = day_family(built, house)
+    w.set_values(1, health=95)
+    w.physiology()
+
+    def effect(uc, address, size, user):                      # the event's ImpactGame: a symptom, and health
+        w.set_sick(1, symptom=6)
+        w.set_values(1, health=75)
+    w.e.uc.hook_add(UC_HOOK_CODE, effect, begin=L.FUNCTIONS["IE_DIALOG_HANDLER"], end=L.FUNCTIONS["IE_DIALOG_HANDLER"])
+    assert w.pop_up(55) == [55]
+    assert "  Effect: Bob: Health 95 -> 75\n" in find(w, "Random Event 1")
+    w.set_clock(13)
+    w.physiology()
+    w.game_seconds = 2 * DAY
+    w.save()
+    rec = daily(w)
+    assert len(rec) == 1 and "  Name: Bob\n" in rec[0]
+    assert "  Health: 90 -> 95\n  Became sick: 2026-10-24 13:00:00\n" in rec[0], "the event's health is its own"
+
+
+def test_daily_changes_someone_gone_and_someone_who_came(built):
+    w = day_family(built)
+    w.set_values(1, health=70)
+    w.physiology()
+    w.set_clock(12, 40)
+    w.die(1, cause=2, how="body")                             # taken away: their day ends as last seen
+    w.set_villager(2, "Cy", 0, years=1, health=60)
+    w.physiology()
+    w.set_clock(13)
+    w.save()                                                  # the same game day: only the one gone
+    rec = daily(w)
+    assert len(rec) == 1 and "  Name: Bob\n  From: 2026-10-24 12:00:00\n  To: 2026-10-24 12:40:00 (last seen)\n" \
+        in rec[0] and "  Health: 90 -> 70\n" in rec[0] and "Game days" not in rec[0]
+    w.set_values(2, health=66)
+    w.physiology()
+    w.game_seconds = 2 * DAY
+    w.set_clock(14)
+    w.save()
+    rec = daily(w)
+    assert len(rec) == 2 and "  Name: Cy\n  From: 2026-10-24 12:40:00 (arrived)\n  To: 2026-10-24 14:00:00\n" \
+        in rec[1] and "  Health: 60 -> 66\n" in rec[1]
+
+
+def test_daily_changes_a_load_starts_from_the_last_save(built):
+    w = day_family(built)
+    w.set_values(0, health=40)                                # never saved: not counted
+    w.physiology()
+    w.set_values(0, health=90)
+    w.load()
+    w.set_clock(18)
+    w.set_sick(0)                                             # the first pass after the load: the time away
+    w.physiology()
+    w.set_clock(19)
+    w.set_sick(0, on=False)
+    w.physiology()
+    w.game_seconds = 2 * DAY
+    w.save()
+    rec = daily(w)
+    assert len(rec) == 1 and "Health:" not in rec[0]
+    assert "  Became sick: between 2026-10-24 12:00:00 and 2026-10-24 18:00:00\n" \
+           "  Recovered: 2026-10-24 19:00:00\n" in rec[0]
+    w.load()                                                  # the file was kept first: never twice
+    w.game_seconds = 2 * DAY + 5
+    w.save()
+    assert len(daily(w)) == 1
+
+
+def test_daily_changes_start_over_and_another_slot_begin_again(built):
+    w = day_family(built)
+    w.set_values(0, health=10)
+    w.set_slot(2)
+    w.load(2)                                                 # another slot with no file: its days begin at its save
+    w.physiology()
+    w.game_seconds = 2 * DAY
+    w.save()
+    assert w.fs.read(w.root(2) + DAILY_FILE) is not None and not [h for h in w.headings(2) if "Daily" in h]
+    w.start_over()
+    assert w.fs.read(w.root(2) + DAILY_FILE) is None, "it went with the slot's folder"
+    assert w.fs.read(w.root(1) + DAILY_FILE) is not None
+
+
+def test_daily_changes_are_not_kept_when_the_save_slot_is_the_exes_own_other_code(built):
+    def foreign(w):
+        w.e.w32(L.GS_VTABLE_SAVE, L.FUNCTIONS["GS_LOAD"])     # code of the executable's that is not Save
+    w = world(built, before_install=lambda w: (w.fs.mkdirs(DLL_FOLDER), foreign(w)))
+    assert w.installed == 1 and w.status()["writes"] == 12
+    assert w.e.r32(L.GS_VTABLE_SAVE) == L.FUNCTIONS["GS_LOAD"]
+    assert w.fs.read(DLL_FOLDER + "\\vf1logs.log") == (b"theGameState's Save slot holds other code of the "
+                                                       b"executable's: no Daily changes record (the Family "
+                                                       b"History log installs without it)\r\n"), "said where"
+
+
+def daily_skip_flag(w, slot=None):
+    """The Daily Changes file's time-skip flag (its header's sixth dword)."""
+    return struct.unpack_from("<I", w.fs.read(w.root(slot) + DAILY_FILE), 20)[0]
+
+
+def test_daily_changes_a_time_skip_survives_a_quit_and_a_load(built):
+    """The skip is kept in the Daily Changes file the moment it begins: a load of the slot (after a quit, or a crash
+    before any save) still ends no day until the skip's end record; an end record for another slot (a skip a load
+    dropped) clears that slot's file."""
+    w = day_family(built)
+    w.patcher_record("Time Skip", -1, "Years asked for: 30\nCost: $2000\n")
+    assert daily_skip_flag(w) == 1, "written at once, before any save"
+    w.set_values(0, health=80)
+    w.physiology()
+    w.load()                                                   # the game quit mid-skip and loaded again
+    w.set_values(0, health=79)
+    w.physiology()
+    w.game_seconds = 4 * DAY                                   # an autosave before the skip's next step
+    w.save()
+    assert not daily(w) and daily_skip_flag(w) == 1
+    w.patcher_record("Time Skip", -1, "Years asked for: 30\nYears lived: 30\nEnded: finished.\n")
+    assert daily_skip_flag(w) == 0
+    w.save()
+    rec = daily(w)
+    assert len(rec) == 1 and "  Game days: 3\n" in rec[0] and "  Health: 90 -> 79\n" in rec[0]
+    # slot 2's skip, ended by a record written after another slot was loaded
+    w.set_slot(2)
+    w.load(2)
+    w.physiology()
+    w.save(2)
+    w.patcher_record("Time Skip", -1, "Years asked for: 9\nCost: $500\n")
+    assert daily_skip_flag(w, 2) == 1
+    w.set_slot(1)
+    w.load(1)
+    w.patcher_record_slot(2, "Time Skip", -1, "Years asked for: 9\nYears lived: 2\nEnded: stopped early.\n")
+    assert daily_skip_flag(w, 2) == 0 and daily_skip_flag(w, 1) == 0
+
+
+def test_daily_changes_leave_out_what_a_cheat_says(built):
+    """A Cheat record's details tell what it changed: the member it names, or everyone when it names none."""
+    w = day_family(built)
+    w.set_values(0, health=85)                                 # everyday life
+    w.physiology()
+    w.set_values(0, health=100)                                # Ann's cheat
+    w.cheat(0, "Max health", "Health: 85 -> 100\n")
+    w.set_sick(1, symptom=1)                                   # Bob fell ill on his own ...
+    w.physiology()
+    w.set_sick(1, symptom=1, on=False)                         # ... and a cheat on everyone cured him
+    w.set_values(1, health=100)
+    w.cheat(-1, "Cure illnesses", "Bob: cured\n")
+    w.physiology()
+    w.game_seconds = 2 * DAY
+    w.save()
+    rec = daily(w)
+    assert len(rec) == 2
+    ann, bob = rec
+    assert "  Name: Ann\n" in ann and "  Health: 90 -> 85\n" in ann and "-> 100" not in ann
+    assert "  Name: Bob\n" in bob and "  Became sick: " in bob and "Recovered" not in bob and "Health" not in bob
+
+
+def test_daily_changes_a_body_in_the_house_is_gone_not_health_0(built):
+    """VV's daily_day_now leaves out a villager whose health is 0 or less: a family member who died is gone from the
+    day as last seen alive, even while the body is still in the house."""
+    w = day_family(built)
+    w.set_values(1, health=30)
+    w.physiology()
+    w.set_clock(12, 50)
+    w.set_values(1, health=0)                                  # dead, the body not yet taken away
+    w.physiology()
+    w.set_clock(13)
+    w.save()
+    rec = daily(w)
+    assert len(rec) == 1 and "  Name: Bob\n" in rec[0]
+    assert "  To: 2026-10-24 12:50:00 (last seen)\n" in rec[0] and "  Health: 90 -> 30\n" in rec[0]
+    assert "-> 0\n" not in rec[0]
+    w.game_seconds = 2 * DAY
+    w.save()
+    assert len(daily(w)) == 1, "never again while the body stays"
 
 
 # ------------------------------------------------------------------ backfill on copies of real saves
