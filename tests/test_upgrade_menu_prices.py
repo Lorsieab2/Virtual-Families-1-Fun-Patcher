@@ -25,7 +25,7 @@ def _body(text: str, head: str) -> str:
 
 
 VF1FUN, PAGES, STORY = _read("vf1fun.cpp"), _read("pages.inc"), _read("story_page.inc")
-QUESTION = 'TR(L"Do you want to buy %ls for %ls?\\nPress OK to confirm, or Cancel.")'
+QUESTION = 'TR(L"Do you want to buy %ls for %ls?")'               # VV's question; CR LF, then "Press OK..."
 
 
 def test_the_upgrades_menu_labels_its_priced_buttons_with_what_they_charge():
@@ -69,7 +69,10 @@ def test_the_story_page_labels_pick_roll_and_revive_with_their_prices():
 
 def test_roll_the_dice_asks_vvs_one_question():
     buy = _body(VF1FUN, "static bool BuyRollTheDice(HWND dlg) {")
-    assert QUESTION in buy and "AskOkCancel(dlg, s, title)" in buy
+    assert "BuyQuestionText(s, 300, TR(L\"Roll the Dice\"), money);" in buy and "AskOkCancel(dlg, s, title)" in buy
+    helper = _body(VF1FUN, "static void BuyQuestionText(wchar_t *out, int cap, const wchar_t *item, "
+                           "const wchar_t *cost) {")
+    assert QUESTION in helper and 'L"%ls\\r\\n%ls", ask, TR(L"Press OK to confirm, or Cancel.")' in helper
     assert 'MessageTitled(dlg, TR_N(L"Not enough money."), title);' in buy
     assert 'TR(L"%ls completed.")' in buy
     # asked first, then the money (VV1: confirm, afford, change), each refusal logged
@@ -84,7 +87,7 @@ def test_roll_the_dice_asks_vvs_one_question():
 
 def test_special_upgrades_ask_vvs_one_question_and_keep_vf2s_popups():
     proc = _body(PAGES, "static INT_PTR CALLBACK PurchasesProc(")
-    assert QUESTION in proc and "bool ok = AskOkCancel(dlg, text, title);" in proc
+    assert "BuyQuestionText(text, 300, Tr(p.name), cost);" in proc and "bool ok = AskOkCancel(dlg, text, title);" in proc
     assert 'MessageTitled(dlg, TR_N(L"Not enough money."), title);' in proc
     assert 'swprintf(text, 300, TR(L"%ls completed."), Tr(p.name));' in proc
     assert proc.index("AskOkCancel") < proc.index("CurrentMoney() < PurchasePrice(p)")

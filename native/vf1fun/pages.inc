@@ -298,8 +298,7 @@ static INT_PTR CALLBACK PurchasesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
                 const wchar_t *title = TR_N(L"Special Upgrades");
                 wchar_t cost[48];
                 DuMoney(cost, 48, PurchasePrice(p));
-                swprintf(text, 300, TR(L"Do you want to buy %ls for %ls?\nPress OK to confirm, or Cancel."), Tr(p.name),
-                         cost);
+                BuyQuestionText(text, 300, Tr(p.name), cost);
                 bool ok = AskOkCancel(dlg, text, title);
                 if (!ok) {
                     LogPurchase(PURCHASE_CANCELLED, LOG_EN(p.name), 0, PurchasePrice(p),

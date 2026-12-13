@@ -1135,8 +1135,7 @@ static bool BuyRollTheDice(HWND dlg) {
     int cost = RollTheDiceCost();
     wchar_t s[300], money[48];
     DuMoney(money, 48, cost);
-    swprintf(s, 300, TR(L"Do you want to buy %ls for %ls?\nPress OK to confirm, or Cancel."), TR(L"Roll the Dice"),
-             money);
+    BuyQuestionText(s, 300, TR(L"Roll the Dice"), money);
     if (!AskOkCancel(dlg, s, title)) {
         LogPurchase(PURCHASE_CANCELLED, LOG_EN(L"Roll the Dice"), 0, cost, LOG_EN(L"Cancel on the price question"));
         return false;

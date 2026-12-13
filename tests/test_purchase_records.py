@@ -416,7 +416,7 @@ def test_a_more_events_pick_nobody_can_take_is_refused_and_logged(emu):
 
 
 # ---- Roll the Dice (the Virtual Villagers patcher's one question, "Not enough money." and "X completed.")
-DICE_QUESTION = "Do you want to buy Roll the Dice for $2,000?\nPress OK to confirm, or Cancel."
+DICE_QUESTION = "Do you want to buy Roll the Dice for $2,000?\r\nPress OK to confirm, or Cancel."
 
 
 def test_roll_the_dice_cancel_and_too_poor_are_logged(emu):
@@ -445,7 +445,7 @@ def test_roll_the_dice_ok_says_completed_and_rolls_once_the_menu_closes(emu):
 
 # ---- Special Upgrades (the same question and answers)
 HEALTH_PLAN = 2                                                       # kPurchases[2]: $10,000
-HEALTH_QUESTION = "Do you want to buy Health Plan for $10,000?\nPress OK to confirm, or Cancel."
+HEALTH_QUESTION = "Do you want to buy Health Plan for $10,000?\r\nPress OK to confirm, or Cancel."
 
 
 def test_special_upgrades_ask_vvs_question_and_log_cancel_and_too_poor(emu):
