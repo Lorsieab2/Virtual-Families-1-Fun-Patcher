@@ -480,6 +480,26 @@ def test_a_claimed_load_pays_nothing_even_when_another_pickup_took_the_item_firs
     assert count(emu, 0x50) == 3 and abs(_money(emu) - money) < 1e-6
 
 
+def test_a_claimed_child_that_takes_another_item_of_the_kind_is_paid_for_it_once(emu):
+    # Ann's item is gone (Bob took it); a new one of the same kind has come up within her reach: when she bends down,
+    # the game's Carry takes that other, real item, and her load is the game's own, paid once
+    emu.call(emu.dll_export("T_InstallExact"))
+    _together(emu)
+    drop(emu, 0)
+    _lapse(emu)
+    emu.feet[villager(1)] = (700, 800)
+    drop(emu, 1)
+    set_carrying(emu, 1, 0x50)
+    set_carrying(emu, 1, -1)
+    money = _money(emu)
+    yard_item(emu, 1, 0x50, 705, 805)                              # a new Old Coins, common 3, beside Ann
+    emu.w32(COLLECTABLES + 0x34C + 0x1C + 8, 9700)
+    set_carrying(emu, 0, 0x50)
+    assert not slot_used(emu, 1)
+    set_carrying(emu, 0, -1)
+    assert count(emu, 0x50) == 4 and abs(_money(emu) - money - 5.0) < 1e-6
+
+
 def test_a_child_who_was_not_credited_is_the_stock_game(emu):
     _together(emu)
     drop(emu, 0)

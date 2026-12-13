@@ -223,21 +223,29 @@ static bool __fastcall CollectTogether(void *registry, void *, unsigned char *dr
 }
 
 // SetCarrying's Carry (a load picked up): a credited person's load is marked paid when they were dropped on the item
-// (claimed) or when this pickup takes a credited item off the ground; the pickup itself is the game's.
+// (claimed) or when this pickup takes a credited item off the ground; the pickup itself is the game's. A claim covers
+// only the credited item: when that one is gone already, CCollectableItem::Carry takes the nearest OTHER yard item of
+// the kind in reach (a new one of the kind may have come up since), and that real item is the game's own load, paid
+// as usual.
 static bool __fastcall CollectCarryHook(void *registry, void *, unsigned char *v, int kind) {
     int i = PersonSlot(v);
     if (i >= 0) {
         gCollectPaid[i] = gCollectClaim[i] == kind ? kind : -1;
         gCollectClaim[i] = -1;
     }
-    bool held[2];
-    for (int s = 0; s < 2; ++s) held[s] = gCollectCredit[s].kind == kind && CreditHeld(s, gCollectCredit[s]);
+    bool held[2], up[2];
+    for (int s = 0; s < 2; ++s) {
+        held[s] = gCollectCredit[s].kind == kind && CreditHeld(s, gCollectCredit[s]);
+        up[s] = YardSlot(s)[0] != 0;
+    }
     bool result = CollectCarry(registry, v, kind);
     for (int s = 0; s < 2; ++s) {
         if (!held[s] || CreditHeld(s, gCollectCredit[s])) continue;
         if (i >= 0 && ((gCollectCredit[s].who >> i) & 1u)) gCollectPaid[i] = kind;
         gCollectCredit[s].used = false;        // gone: the next item there is a new one
     }
+    for (int s = 0; s < 2; ++s)
+        if (up[s] && !held[s] && !YardSlot(s)[0] && i >= 0) gCollectPaid[i] = -1;   // another item: the game's own
     return result;
 }
 
