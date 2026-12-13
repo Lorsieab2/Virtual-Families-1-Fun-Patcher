@@ -11518,24 +11518,48 @@
   },
   {
    "name": "log_tools.lost_babies",
-   "english": "{name} (head {head}, body {body}): died expecting {count} babies; Death {number} gets its Nursing line",
-   "room": 306,
+   "english": "{name} (head {head}, body {body}): died expecting {babies}; {what}",
+   "room": 198,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
   },
   {
-   "name": "log_tools.lost_baby",
-   "english": "{name} (head {head}, body {body}): died expecting 1 baby; Death {number} gets its Nursing line",
-   "room": 282,
+   "name": "log_tools.lost_both",
+   "english": "Death {number} gets its Nursing line and a Lost before birth record after it",
+   "room": 228,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_line_only",
+   "english": "Death {number} gets its Nursing line",
+   "room": 108,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_log_only",
+   "english": "{name} (head {head}, body {body}) may have been expecting when she died (a Conception has no Birth after it); this can't be proved from the logs, so nothing is added",
+   "room": 495,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
   },
   {
    "name": "log_tools.lost_missing",
-   "english": "{count} mother(s) died expecting with no line for the babies lost with them on their Death record: {names}. Repair Saves & Logs can add the line.",
-   "room": 435,
+   "english": "{count} mother(s) the save shows died expecting lack the babies lost with them in the log (the Nursing line on the Death record, or the Lost before birth record after it): {names}. Repair Saves & Logs can add them.",
+   "room": 642,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_n_babies",
+   "english": "{count} babies",
+   "room": 80,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -11558,8 +11582,24 @@
   },
   {
    "name": "log_tools.lost_ok",
-   "english": "every mother the log or save shows died expecting has the babies lost with her on her Death record (or there is none).",
-   "room": 354,
+   "english": "every mother the save shows died expecting has the babies lost with her in the log (or there is none).",
+   "room": 306,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_one_baby",
+   "english": "1 baby",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_record_only",
+   "english": "a Lost before birth record goes after Death {number}",
+   "room": 156,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
