@@ -8,6 +8,7 @@ Every save, log and folder here is synthetic, built in tmp_path; no real save, g
 from __future__ import annotations
 
 import hashlib
+import os
 import struct
 import sys
 import threading
@@ -18,6 +19,7 @@ from pathlib import Path
 import pytest
 
 import vf1_genealogy as gen
+import vf1_long_paths as lp
 import vf1_reconcile as rc
 import vf1_reconcile_view as view
 import vf1_retro_renames as retro
@@ -375,3 +377,40 @@ def _renamed(tmp_path):
     folder = tr.make_folder(tmp_path, tr.save({0: "Ann Smith", 1: "Bob"}))
     tr.backup(folder, "Backup 2026-12-01 10-00-00 (before last names)", tr.save({0: "Ann", 1: "Bob"}, earlier=tr.DAY))
     return folder
+
+
+# ------------------------------------------------------------------ past MAX_PATH
+
+def _deep(tmp_path: Path, folder: Path) -> Path:
+    """``folder`` moved so that it is past MAX_PATH (test_save_long_paths' deep fixture)."""
+    base = tmp_path / "deep"
+    while len(str(base)) < 240:
+        base = base / ("a deep folder " + "d" * 36)
+    target = base / "LDW" / folder.name
+    os.makedirs(lp.long_path(target.parent))
+    os.rename(lp.long_path(folder), lp.long_path(target))
+    assert len(str(target)) > 260
+    return target
+
+
+@win
+def test_a_report_past_max_path_is_written_and_read_and_shown_plain(watched, family, tmp_path, monkeypatch):
+    """On a machine without long paths: the save, the log and the report past 259 characters are read and written
+    (lp.long_path), and the result and the summary show the ordinary path."""
+    from test_save_long_paths import PREFIX, no_long_paths
+    from test_workers_never_touch_tk import _wait
+    deep = _deep(tmp_path, family)
+    no_long_paths(monkeypatch)
+    rec = rc.reconcile(deep, 1)
+    assert rec.questions == [] and rec.followed == 3
+    path = rc.export(rec)
+    assert len(str(path)) > 259 and PREFIX not in str(path) and path == rc.report_path(deep, 1)
+    assert lp.long_path(path).read_bytes().decode("utf-8").startswith("Virtual Families 1 -- read-only reconciliation")
+    window = tk.Toplevel(watched)
+    var = tk.StringVar(window)
+    view.show(window, var, deep, view.slot_of(deep, (1, "Save 1")))
+    _wait(watched, lambda: var.get().startswith("Reconciliation (read-only)"))
+    assert var.get().endswith(" Report: Virtual Families 1 Patcher\\Save 1\\Logs\\Reconciliation\\Virtual Families "
+                              "1 Reconciliation - Save 1.txt.")
+    assert PREFIX not in var.get() and "//?/" not in var.get()
+    window.destroy()
