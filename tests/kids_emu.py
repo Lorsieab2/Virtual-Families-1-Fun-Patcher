@@ -77,6 +77,10 @@ class Emu:
             "MessageBoxW": self._imp_message_box,
             "EndDialog": lambda emu: (1, 8),
             "GetProcAddress": self._imp_get_proc_address,
+            # scroll_both_attach (native/common/scroll_both.h) at a dialog's WM_INITDIALOG: answering "already
+            # attached" makes it return at once, since no real window exists here (test_dialog_scroll_bars.py
+            # checks the bars on real dialogs)
+            "GetPropW": lambda emu: (1, 8),
         })
         # ISOLATION_AWARE_ENABLED makes the DLL wrap each user32 call in its own activation context
         # (CreateActCtxW / ActivateActCtx / DeactivateActCtx / ReleaseActCtx, found through GetProcAddress).
