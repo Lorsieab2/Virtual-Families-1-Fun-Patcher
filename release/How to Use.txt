@@ -601,7 +601,14 @@ its windows has scroll bars, shown while it needs them.
                     deleted. Game speed is set to Paused in the backup's
                     family saves (your own saves are unchanged), so a
                     restored backup opens paused and never catches up on
-                    the time since it was made.
+                    the time since it was made. Back up before Start Over:
+                    with the Family History Log on, Start Over wipes
+                    everything the patcher kept for that save slot: its
+                    logs, statistics, data (the looks too) and its Family
+                    Tree files (the tree file, page and report). It keeps
+                    the slot's Backups folder, the before-repair backups (in
+                    the save folder's Backups) and every picture: the tree
+                    pictures, exported and pasted ones too.
   Restore Saves     Quit the game first. Choose a backup, choose the whole
                     folder or one save slot, and click Restore. You are shown
                     which files will change and asked to confirm. Your saves as

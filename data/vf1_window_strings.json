@@ -27387,7 +27387,7 @@
   },
   {
    "name": "setting.FamilyHistory.description.3",
-   "english": "The Family Tree Maker reads it for what the save forgets. Each save slot has its own log beside the save (Virtual Families 1 Patcher\\Save N\\Logs\\Family History). A family that already exists gets what its Family Tree holds, marked \"backfilled, no date\", once. A new family or Start Over clears that slot's folder (a Backups folder in it is kept). The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1logs.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
+   "english": "The Family Tree Maker reads it for what the save forgets. Each save slot has its own log beside the save (Virtual Families 1 Patcher\\Save N\\Logs\\Family History). A family that already exists gets what its Family Tree holds, marked \"backfilled, no date\", once. A new family or Start Over clears that slot's folder (a Backups folder in it and every picture are kept). The save file itself is not changed. Not yet tested in a running game. Installs its own small DLL, vf1logs.dll, in the Virtual Families 1 Patcher Files folder; unticking the setting removes it.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"

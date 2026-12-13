@@ -267,12 +267,26 @@ def test_new_family_wipes_the_slot_and_starts_the_log(built):
     w.start_family(0, "Ann", 1, 26)
     assert w.fs.read(root + "\\Backups\\keep.txt") == b"keep me", "Backups are kept"
     assert w.fs.read(w.root(2) + "\\Logs\\Family History\\Family History 1.txt") == b"another slot"
+    # the earlier family's files it removed and what it kept are said in the new family's first record
     assert w.history() == ("Family: Hopkins (Save 1)\r\n" + STAMP + "Generation 1\r\n  Name: Ann\r\n  Age: 26\r\n"
                            "  Sex: Female\r\n  Head: 3\r\n  Body: 4\r\n  How: Founder (adopted and started the family)\r\n"
-                           "  Generation: 1\r\n\r\n")
+                           + wiped("2 files", "the Backups folder") + "  Generation: 1\r\n\r\n")
     assert w.fs.under(w.root()) == sorted([w.fs.key(root + "\\Backups\\keep.txt"),
                                            w.fs.key(root + "\\Logs\\Family History\\Family History 1.txt")])
     assert w.status()["wipes"] == 1
+
+
+@pytest.mark.parametrize("picture,kept", [(False, None), (True, "1 picture")], ids=["nothing kept", "a picture"])
+def test_new_family_kept_line_names_only_what_was_there(built, picture, kept):
+    """A new family over an earlier family's files with no Backups folder: the same rule as Start Over's record."""
+    w = world(built)
+    root = w.root()
+    w.fs.write(root + "\\Logs\\Family History\\Family History 1.txt", b"old family\r\n")
+    if picture:
+        w.fs.write(root + "\\Data\\Family Tree\\Pictures\\Pasted 1.png", b"x")
+    w.start_family(0, "Ann", 1, 26)
+    assert w.history().endswith("  How: Founder (adopted and started the family)\r\n" + wiped("1 file", kept)
+                                + "  Generation: 1\r\n\r\n")
 
 
 def test_marriage_names_the_current_spouse(built):
@@ -639,6 +653,80 @@ def test_eviction_keeps_the_log_for_the_next_family(built):
     assert "Remarried" not in find(w, "Marriage 2")
 
 
+# What a wipe's record says it removed and kept (vf1logs.cpp WipedLines).
+def wiped(removed: str, kept: str | None) -> str:
+    """What a wipe's record says it removed and kept (vf1logs.cpp WipedLines): no Kept line when nothing was."""
+    return ("  Removed: " + removed + " (the logs, the statistics, the data, and the Family Tree page and report)\r\n"
+            + ("  Kept: " + kept + "\r\n" if kept else ""))
+
+
+@pytest.mark.parametrize("there,kept", [
+    ([], None),                                                             # nothing kept: no Kept line (as VV)
+    (["Family Tree\\Virtual Families 1 Family Tree - Save 1.png"], "1 picture"),     # no Backups folder
+    (["Data\\Family Tree\\a.jpg", "Data\\Family Tree\\Pictures\\b.gif"], "2 pictures"),
+    (["Backups\\b.txt"], "the Backups folder"),
+    (["Backups\\b.txt", "Family Tree\\one.png"], "the Backups folder and 1 picture"),
+    (["Data\\Backups\\b.txt"], "a Backups folder"),              # kept at any depth, as VV; not the slot folder's own
+    (["Data\\Backups\\b.txt", "Family Tree\\one.png"], "a Backups folder and 1 picture"),
+    (["Backups\\b.txt", "Data\\Backups\\b.txt"], "the Backups folder"),   # the slot folder's own wins
+], ids=["nothing", "one picture", "two pictures", "Backups only", "Backups and a picture", "a deeper Backups",
+        "a deeper Backups and a picture", "both Backups"])
+def test_start_over_kept_line_names_only_what_was_there(built, there, kept):
+    w = family(built)
+    for name in there:
+        w.fs.write(w.root() + "\\" + name, b"x")
+    w.start_over()
+    assert w.history() == ("Family: Hopkins (Save 1)\r\n" + STAMP + "Start Over 1\r\n"
+                           "  The earlier family's history was cleared.\r\n" + wiped("1 file", kept) + "\r\n")
+    assert all(w.fs.read(w.root() + "\\" + name) == b"x" for name in there)
+
+
+def test_start_over_keeps_backups_and_pictures_as_vv_and_removes_the_rest(built):
+    """As the Virtual Villagers Fun Patcher's Start Over (native/shared/save_reset.c wipe_walk / wipe_file): Backups
+    (never entered) and every picture (.png .jpg .jpeg .bmp .gif, in any folder: the tree pictures, the exported and
+    the pasted ones) stay; the logs, statistics, data (the .tree file and its edits) and the tree's page and report
+    go; a file that cannot be deleted is said; another slot is never touched."""
+    w = family(built)
+    root = w.root()
+    stem = "Virtual Families 1 Family Tree - Save 1"
+    kept = [root + "\\Backups\\b.txt",
+            root + "\\Backups\\Replaced by copy 2026-12-01 - Save 1 - Old\\Logs\\x.txt",
+            root + f"\\Family Tree\\{stem}.png", root + f"\\Family Tree\\{stem} - Page 2.PNG",
+            root + "\\Data\\Family Tree\\My tree.jpg", root + "\\Data\\Family Tree\\Big tree.JPEG",
+            root + "\\Data\\Family Tree\\Pictures\\Pasted 2026-12-13 10-00-00-000000.png",
+            root + "\\Data\\Family Tree\\Pictures\\scan.bmp", root + "\\Data\\Family Tree\\Pictures\\a.gif"]
+    gone = [root + f"\\Family Tree\\{stem}.html", root + f"\\Family Tree\\{stem}.txt",
+            root + f"\\Data\\Family Tree\\{stem}.tree", root + "\\Data\\Family Tree\\Edits - Save 1.json",
+            root + "\\Data\\Original Looks\\Original Looks - Save 1.dat",
+            root + "\\Statistics\\Family Statistics.txt", root + "\\Statistics\\Family Statistics.dat",
+            root + "\\Data\\Family Tree\\Pictures\\notes.png.txt"]
+    held = root + "\\Data\\Sex Changes\\Sex Changes - Save 1.txt"
+    for path in kept + gone + [held]:
+        w.fs.write(path, b"x")
+    w.fs.write(w.root(2) + "\\Data\\Family Tree\\other.tree", b"other slot")
+    w.fs.locked.add(w.fs.key(held))
+    w.start_over()
+    log = root + "\\Logs\\Family History\\Family History 1.txt"
+    assert w.fs.under(root) == sorted([w.fs.key(p) for p in kept + [held, log]])
+    assert all(w.fs.read(p) == b"x" for p in kept)
+    assert w.fs.read(w.root(2) + "\\Data\\Family Tree\\other.tree") == b"other slot"
+    assert w.fs.key(root + "\\data\\original looks") not in w.fs.dirs, "an emptied folder goes"
+    assert w.fs.key(root + "\\data\\family tree\\pictures") in w.fs.dirs, "a folder with a kept picture stays"
+    # the old log and the eight files above went; seven pictures stayed; the held file is said
+    assert w.history() == ("Family: Hopkins (Save 1)\r\n" + STAMP + "Start Over 1\r\n"
+                           "  The earlier family's history was cleared.\r\n"
+                           + wiped("9 files", "the Backups folder and 7 pictures")
+                           + "  Not removed: 1 file (in use or read-only)\r\n\r\n")
+    # the next family: the pictures are still there, and its log opens with the Start Over record
+    w.fs.locked.clear()
+    w.reset_tree()
+    w.set_family_name("Newman")
+    w.start_family(0, "Nia", 1, 30)
+    assert all(w.fs.read(p) == b"x" for p in kept)
+    assert w.headings() == [STAMP + "Start Over 1", STAMP + "Generation 1"]
+    assert "Removed:" not in w.history().split(STAMP + "Generation 1")[1], "Start Over's record already said it"
+
+
 def test_start_over_wipes_the_slot_but_keeps_backups_and_says_so(built):
     w = family(built)
     w.fs.write(w.root() + "\\Backups\\b.txt", b"b")
@@ -648,7 +736,8 @@ def test_start_over_wipes_the_slot_but_keeps_backups_and_says_so(built):
     log = w.root() + "\\Logs\\Family History\\Family History 1.txt"
     assert w.fs.under(w.root()) == sorted([w.fs.key(w.root() + "\\Backups\\b.txt"), w.fs.key(log)])
     assert w.history() == ("Family: Hopkins (Save 1)\r\n" + STAMP + "Start Over 1\r\n"
-                           "  The earlier family's history was cleared.\r\n\r\n")
+                           "  The earlier family's history was cleared.\r\n"
+                           + wiped("1 file", "the Backups folder") + "\r\n")
     w.reset_tree()
     w.set_family_name("Newman")
     w.start_family(0, "Nia", 1, 30)
