@@ -197,7 +197,11 @@ struct TintList { TintList *next; unsigned colour; SDL_Surface *surface; };
 #endif
 // colour: a page of colour emoji (glyph_color.inc), drawn as it is whatever the text's colour
 // lastUse: when a letter on it was last drawn or measured (a full font reuses its least recently used page)
-struct Sheet { SDL_Surface *white; TintList *tints; int usedX, usedY; bool colour; unsigned lastUse; };
+// hd, hdK: the page's copy K times the size while HD Graphics draws (hd_text.inc), else 0
+struct Sheet { SDL_Surface *white; TintList *tints; int usedX, usedY; bool colour; unsigned lastUse; unsigned char *hd; int hdK; };
+static void HdNewPage(Sheet *page);
+static void HdTint(SDL_Surface *sheet, SDL_Surface *tinted, unsigned colour);
+static void HdSheet(SDL_Surface *sheet, const wchar_t *path);
 
 struct Style {
     wchar_t face[64];
@@ -270,6 +274,7 @@ static Sheet *PageFor(FontExtra *f, Sheet *pages, int *count, int *now, int most
             page->white = s;
             page->colour = colour;
             page->usedX = page->usedY = 0;
+            HdNewPage(page);
             return page;
         }
         if (!*count) return 0;                    // no memory for a new page: a page made before is reused
@@ -289,9 +294,14 @@ static Sheet *PageFor(FontExtra *f, Sheet *pages, int *count, int *now, int most
 }
 
 static Extra *MakeColourLetter(FontExtra *f, const unsigned *cps, int n, const unsigned char *key, unsigned keyLen);
+static void HdPutLetter(FontExtra *f, Extra *e, const unsigned *use, int count, bool drawn, const unsigned char *rows1,
+                        int w1);   // hd_text.inc
+static void HdPutColour(FontExtra *f, Extra *e, const wchar_t *face, const wchar_t *text, int units,
+                        const unsigned char *rows1, int w1);
 #include "glyph_file.inc"
 #include "glyph_gdi.inc"
 #include "glyph_color.inc"
+#include "hd_text.inc"
 #include "shape.inc"
 
 // The tinted copy of a sheet (0x402940's rule: white is the sheet itself, else every pixel ANDed with
@@ -317,6 +327,7 @@ static SDL_Surface *TintedSheet(Sheet *sheet, unsigned colour) {
     }
     IAT(IAT_Unlock, UnlockFn)(white);
     IAT(IAT_Unlock, UnlockFn)(s);
+    HdTint(white, s, colour);
     TintList *t = (TintList *)Alloc(sizeof(TintList));
     if (!t) return s;
     t->colour = colour;

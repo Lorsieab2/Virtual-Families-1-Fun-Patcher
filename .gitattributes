@@ -13,6 +13,12 @@ native/common/sharp_picture.h -text
 native/common/sharp_picture.hlsl -text
 native/common/upscaled_art.h -text
 native/common/upscaled_art.hlsl -text
+# The Virtual Villagers Fun Patcher's HD renderer and HD art packager, byte for byte (data/hd_renderer_source.json;
+# tests/test_hd_renderer_vf1.py checks their SHA-256s and git blobs), and the HD art
+native/vf1sharp/hd/** -text
+src/package_hd_art.py -text
+tests/test_package_hd_art.py -text
+assets/hd_art/** -text
 # The Virtual Villagers patcher's save folder companion (native/vvfp_save_folder), byte for byte: its SHA-256s are
 # checked against data/save_folder_source.json (tests/test_save_folder_companion.py)
 native/vvfp_save_folder/** -text

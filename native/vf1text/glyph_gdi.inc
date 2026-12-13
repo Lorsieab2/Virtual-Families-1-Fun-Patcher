@@ -333,6 +333,7 @@ static Extra *MakeLetter(FontExtra *f, const unsigned *use, int count, const uns
     if (!drawn) rows = MissingBox(f->style, f->height, &w);
     if (!rows) return 0;
     Extra *e = PlaceLetter(f, rows, w, key, keyLen, drawn);
+    HdPutLetter(f, e, use, count, drawn, rows, w);    // HD Graphics: the page's K-times copy (hd_text.inc)
     Free(rows);
     return e;
 }
