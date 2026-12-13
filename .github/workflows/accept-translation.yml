@@ -6,24 +6,35 @@ name: Accept translation
 # 1. scan (first, on its own): downloads the attached file as DATA only, refuses anything that is not a
 #    UTF-8 .txt/.tsv of at most 2 MB, and sends it to VirusTotal (scripts/virustotal_scan.py). Any engine
 #    that calls it malicious or suspicious, VirusTotal being unreachable or too slow, or a missing
-#    VT_API_KEY secret refuses it ("not scanned" never passes); the reason is commented on the issue.
+#    VT_API_KEY secret refuses it ("not scanned" never passes); the reason is commented on the issue and
+#    the label is taken off.
 # 2. accept (only after a clean scan, `needs: scan`): downloads it again (it must have the scanned
 #    SHA-256), checks it with the patcher's own validator (scripts/accept_translation.py,
-#    patcher/translation_format.py; nothing in the file is ever executed), and opens a pull request
-#    adding it to the public folder as translations/<language code>.tsv (or <code>-<credit>.tsv when
-#    that language is already there), credited to the typed credit name only -- or comments the problems.
-#    The commit is made by the bot identity (github-actions[bot]), never by the person who shared it.
+#    patcher/translation_format.py; nothing in the file is ever executed), and writes it into the
+#    checkout as translations/<language code>.tsv (or <code>-<credit>.tsv when that language is already
+#    there), credited to the typed credit name only. Then it regenerates translations/manifest.json with
+#    it (scripts/translation_record.py) and keeps both as the run's "translation-issue-<N>" download,
+#    with pr_title.txt, pr_body.md ("Closes #<N>"), commit_message.txt and the scan report, and comments
+#    the run's link on the issue. A maintainer opens the pull request from that download. A refusal
+#    comments the problems and takes the label off.
+#
+# This workflow pushes NOTHING and opens no pull request. It used to commit the file on a branch, push it
+# and open the pull request, which the repository's branch ruleset refuses (it restricts creating and
+# updating every branch, and github-actions is not in its bypass list). This is the Virtual Villagers Fun
+# Patcher's accept-translation.yml (its #1029). translations-rescan.yml and translations-check.yml push
+# nothing either.
 #
 # Everything in the issue is untrusted: no issue field is ever put into a shell command. The
 # script reads the issue from the event file itself; the shell sees only the issue NUMBER and the
 # scanned files' SHA-256. The VirusTotal key comes only from the VT_API_KEY secret, through the
-# environment of the steps that scan; it is never printed.
+# environment of the steps that scan; it is never printed. The token can read the repository and
+# comment on and unlabel the issue, nothing more, and no checkout keeps it (persist-credentials: false).
 #
-# The file committed is exactly the bytes that were scanned: writing the credit name changes the
+# The file kept is exactly the bytes that were scanned: writing the credit name changes the
 # attachment, so the WRITTEN file is scanned too (accept_translation.py scan-written), and only a
-# staged file whose SHA-256 is that scan's is committed. A stale run never acts: a newer accept run
-# for the same issue cancels it (concurrency, cancel-in-progress), and just before pushing the issue
-# is read again (accept_translation.py recheck): edited, unlabelled or closed means no pull request.
+# file whose SHA-256 is that scan's is kept. A stale run never acts: a newer accept run for the same
+# issue cancels it (concurrency, cancel-in-progress), and just before the download is kept the issue
+# is read again (accept_translation.py recheck): edited, unlabelled or closed means nothing is kept.
 # Labels other than accept-translation get a group of their own, so they never cancel a real run.
 
 on:
@@ -66,7 +77,7 @@ jobs:
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
         run: python -I scripts/accept_translation.py scan "$GITHUB_EVENT_PATH" "$RUNNER_TEMP/scan"
 
-      - name: Comment why it was refused
+      - name: Comment why it was refused and take the label off
         if: failure()
         run: |
           set -euo pipefail
@@ -74,74 +85,151 @@ jobs:
           if [ -f "$RUNNER_TEMP/scan/comment.md" ]; then
             gh issue comment "$ISSUE_NUMBER" --body-file "$RUNNER_TEMP/scan/comment.md"
           fi
+          gh issue edit "$ISSUE_NUMBER" --remove-label accept-translation
 
   accept:
     needs: scan
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 60
     permissions:
-      contents: write
-      pull-requests: write
+      contents: read
       issues: write
     env:
       ISSUE_NUMBER: ${{ github.event.issue.number }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       EXPECTED_SHA256: ${{ needs.scan.outputs.sha256 }}
+      WORK: ${{ runner.temp }}/translation
     steps:
       - uses: actions/checkout@v4
         with:
-          persist-credentials: true
+          # The manifest's "changed" dates come from `git log`, so the whole history is needed.
+          fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
       - name: Check the translation (the scanned file, as data only, at most 2 MB)
-        run: python -I scripts/accept_translation.py accept "$GITHUB_EVENT_PATH" "$RUNNER_TEMP/translation"
+        id: prepare
+        run: |
+          set -euo pipefail
+          python -I scripts/accept_translation.py accept "$GITHUB_EVENT_PATH" "$WORK"
+          echo "verdict=$(cat "$WORK/result.txt")" >> "$GITHUB_OUTPUT"
 
-      - name: Scan the file that will be committed (the written bytes, with VirusTotal)
+      - name: Scan the file that will be kept (the written bytes, with VirusTotal)
         id: final
+        if: steps.prepare.outputs.verdict == 'accepted'
         env:
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
         run: |
           set -euo pipefail
-          work="$RUNNER_TEMP/translation"
-          if [ "$(cat "$work/result.txt")" = "accepted" ]; then
-            if ! python -I scripts/accept_translation.py scan-written "$work/target.txt" "$RUNNER_TEMP/final"; then
-              case "$ISSUE_NUMBER" in (*[!0-9]*|"") echo "bad issue number"; exit 1;; esac
-              gh issue comment "$ISSUE_NUMBER" --body-file "$RUNNER_TEMP/final/comment.md"
-              exit 1
-            fi
+          if ! python -I scripts/accept_translation.py scan-written "$WORK/target.txt" "$RUNNER_TEMP/final"; then
+            cp -- "$RUNNER_TEMP/final/comment.md" "$WORK/comment.md"
+            exit 1
           fi
 
-      - name: Open a pull request
+      - name: Gather the checked file
+        id: gather
+        if: steps.prepare.outputs.verdict == 'accepted'
         env:
           FINAL_SHA256: ${{ steps.final.outputs.sha256 }}
         run: |
           set -euo pipefail
-          work="$RUNNER_TEMP/translation"
-          if [ "$(cat "$work/result.txt")" != "accepted" ]; then
-            gh issue comment "$ISSUE_NUMBER" --body-file "$work/comment.md"
+          case "$FINAL_SHA256" in (*[!0-9a-f]*|"") echo "the written file was not scanned"; exit 1;; esac
+          # The file the script wrote into the checkout: new (??) or changed ( M). Only translation paths count.
+          git status --porcelain --untracked-files=all -- translations | cut -c4- \
+            | { grep -E '^translations/[A-Za-z0-9][A-Za-z0-9._-]{0,99}\.tsv$' || true; } > "$WORK/checked.txt"
+          if [ ! -s "$WORK/checked.txt" ]; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          out="$WORK/checked"
+          rm -rf "$out"
+          mkdir -p "$out"
+          while IFS= read -r path; do
+            # Exactly the bytes that were scanned, or nothing.
+            if [ "$(sha256sum -- "$path" | cut -d' ' -f1)" != "$FINAL_SHA256" ]; then
+              echo "The written file is not the file VirusTotal scanned; nothing is kept."
+              exit 1
+            fi
+            mkdir -p "$out/$(dirname "$path")"
+            cp -- "$path" "$out/$path"
+          done < "$WORK/checked.txt"
+          # What the maintainer needs for the pull request: its title and body ("Closes #<N>"), the commit
+          # message and the scan report.
+          cp -- "$WORK/pr_title.txt" "$WORK/pr_body.md" "$WORK/commit_message.txt" "$RUNNER_TEMP/final/scan.md" "$out/"
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Read the issue again (it must still ask for exactly what was checked)
+        if: steps.gather.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
           case "$ISSUE_NUMBER" in (*[!0-9]*|"") echo "bad issue number"; exit 1;; esac
-          case "$FINAL_SHA256" in (*[!0-9a-f]*|"") echo "the written file was not scanned"; exit 1;; esac
-          target="$(cat "$work/target.txt")"
-          branch="translation/issue-$ISSUE_NUMBER"
-          git config user.name "github-actions[bot]"
-          # No email address anywhere (the owner): the commit's address is left empty.
-          git config user.email ""
-          git checkout -b "$branch"
-          git add -- "$target"
-          # Exactly the bytes that were scanned, or nothing.
-          staged="$(git show ":$target" | sha256sum | cut -d' ' -f1)"
-          if [ "$staged" != "$FINAL_SHA256" ]; then
-            echo "The staged file is not the file VirusTotal scanned; nothing is committed."
+          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" > "$WORK/current.json"
+          if ! python -I scripts/accept_translation.py recheck "$GITHUB_EVENT_PATH" "$WORK/current.json"; then
+            printf 'The issue changed while the translation was being checked (it was edited, unlabelled or closed), so nothing was kept. Add the accept-translation label again to check it as it is now.\n' > "$WORK/comment.md"
             exit 1
           fi
-          git commit -m "Translations: add the translation shared in issue #$ISSUE_NUMBER"
-          # Just before acting: the issue must still ask for exactly what was scanned and checked.
-          gh api "repos/$GITHUB_REPOSITORY/issues/$ISSUE_NUMBER" > "$work/current.json"
-          python -I scripts/accept_translation.py recheck "$GITHUB_EVENT_PATH" "$work/current.json"
-          git push --force origin "$branch"
-          gh pr create --head "$branch" --title "Translation from issue #$ISSUE_NUMBER" --body-file "$work/pr_body.md"
+
+      - name: Scan again and regenerate the manifest
+        if: steps.gather.outputs.changed == 'true'
+        env:
+          VT_API_KEY: ${{ secrets.VT_API_KEY }}
+        run: python -I scripts/translation_record.py
+
+      - name: Add the manifest to the download
+        if: steps.gather.outputs.changed == 'true'
+        run: |
+          set -euo pipefail
+          cp -- translations/manifest.json "$WORK/checked/translations/manifest.json"
+          while IFS= read -r path; do
+            if ! grep -qF "\"${path#translations/}\": {" translations/manifest.json; then
+              echo "::warning::${path} is not in the regenerated manifest (the record step's log says why); Translation rescan will flag the manifest after the merge"
+            fi
+          done < "$WORK/checked.txt"
+
+      - name: Keep the checked files
+        if: steps.gather.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: translation-issue-${{ github.event.issue.number }}
+          path: ${{ runner.temp }}/translation/checked
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Comment the run's link on the issue
+        if: steps.prepare.outputs.verdict == 'accepted'
+        env:
+          CHANGED: ${{ steps.gather.outputs.changed }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          case "$ISSUE_NUMBER" in (*[!0-9]*|"") echo "bad issue number"; exit 1;; esac
+          if [ "$CHANGED" = "true" ]; then
+            printf 'Thank you! The translation passed the checks (the VirusTotal scan and the patcher'"'"'s validator).\n\nA maintainer will open the pull request from this run'"'"'s download (translation-issue-%s): %s\n\nIt will be added when that pull request is merged, and ships in the next release.\n' "$ISSUE_NUMBER" "$RUN_URL" > "$WORK/accepted.md"
+          else
+            printf 'This translation is already in the repository exactly as sent; nothing needed to change.\n' > "$WORK/accepted.md"
+          fi
+          gh issue comment "$ISSUE_NUMBER" --body-file "$WORK/accepted.md"
+
+      - name: Report the problem on the issue
+        if: failure() || steps.prepare.outputs.verdict == 'refused'
+        env:
+          VERDICT: ${{ steps.prepare.outputs.verdict }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -uo pipefail
+          case "$ISSUE_NUMBER" in (*[!0-9]*|"") echo "bad issue number"; exit 1;; esac
+          mkdir -p "$WORK"
+          if [ -s "$WORK/comment.md" ]; then
+            cp "$WORK/comment.md" "$WORK/report.md"
+          else
+            printf 'The translation could not be added because the workflow stopped unexpectedly. The maintainer will look at the run: %s\n' "$RUN_URL" > "$WORK/report.md"
+          fi
+          gh issue comment "$ISSUE_NUMBER" --body-file "$WORK/report.md"
+          gh issue edit "$ISSUE_NUMBER" --remove-label accept-translation
+
+      - name: Mark the run as refused
+        if: steps.prepare.outputs.verdict == 'refused'
+        run: exit 1

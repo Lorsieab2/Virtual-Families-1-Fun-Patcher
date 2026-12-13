@@ -28,3 +28,6 @@ native/vvfp_save_folder/** -text
 # The Virtual Villagers patcher's shared both-scroll-bars helper (patcher/scroll_both.py), byte for byte: its SHA-256
 # is checked against data/scroll_both_tk_source.json (tests/test_scroll_both_tk_source.py)
 patcher/scroll_both.py -text
+# Shared translations are listed in translations/manifest.json by exact-byte SHA-256, and Download from
+# GitHub... refuses a file whose hash differs; never let autocrlf rewrite their line endings.
+translations/**/*.tsv -text

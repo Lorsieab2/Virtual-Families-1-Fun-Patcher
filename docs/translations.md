@@ -231,7 +231,15 @@ every line, the game's and the patches', for trying out.
   the regenerated manifest differs from the committed one, and keeps the regenerated file as the run's
   `translation-manifest` artifact. Commit that file as `translations/manifest.json` through a pull request, or
   run `VT_API_KEY=<key> python -I scripts/translation_record.py` in a full clone and commit the result. You can
-  also start the workflow by hand (Actions, Translation rescan, Run workflow).
+  also start the workflow by hand (Actions, Translation rescan, Run workflow). The Translation check refuses
+  `manifest.json` in a pull request (only `.tsv` files may be shared), so its checks fail on that pull request by
+  design: the owner merges it after looking at it. A file whose bytes were recorded keeps its recorded date, so a
+  manifest regenerated before a merge (the accept workflow's download, below) is still current after it (unless
+  other translations changed in between).
+- **No workflow pushes.** The repository's branch ruleset covers every branch and github-actions is not in its
+  bypass list, so no workflow pushes, commits, opens or merges a pull request (the Virtual Villagers Fun
+  Patcher's #1029). They check, comment, and keep what the owner needs as a download on the run's page (under
+  **Artifacts**); the owner opens and merges the pull requests.
 - **The key:** the owner adds a VirusTotal API key as the repository secret `VT_API_KEY` (Settings > Secrets and
   variables > Actions). It is only passed to the one step that scans, never printed; without it every check fails
   and says the key is missing.
@@ -251,10 +259,20 @@ You need a free GitHub account: https://github.com/signup
 
 When the owner accepts it (the `accept-translation` label), a GitHub Action downloads the file, scans it with
 VirusTotal first (flagged or not scanned: refused, with a comment), downloads it again (it must be the scanned file),
-checks it as data only with the patcher's own validator, and opens a pull request adding it to the public folder as
-`translations/<language code>.tsv` (or `<code>-<credit>.tsv`), committed by the bot (github-actions[bot]) and
-credited only to the typed credit name; if something is wrong it comments the problems instead. Accepted
-translations ship in the next release, and anyone can download them at once with **Download from GitHub...**.
+checks it as data only with the patcher's own validator, and writes it as `translations/<language code>.tsv` (or
+`<code>-<credit>.tsv`), credited only to the typed credit name. It scans that written file too, reads the issue
+again, regenerates `translations/manifest.json` with it, and keeps both as the run's download
+**`translation-issue-<N>`** (30 days), with `pr_title.txt`, `pr_body.md` (with `Closes #<N>`),
+`commit_message.txt` and the scan report, then comments the run's link on the issue. It pushes nothing and opens
+no pull request. If something is wrong it comments the problems instead and takes the label off.
+
+The owner then downloads `translation-issue-<N>`, looks at the `.tsv`, and opens a pull request adding it at the
+same path, with `pr_title.txt` as the title and `pr_body.md` as the description. Upload it unchanged (GitHub's
+**Add file > Upload files** keeps its bytes; a clone with `core.autocrlf` would change its line endings, and so
+its SHA-256 in the manifest). The Translation check runs on it; merge it, which closes the issue. Then commit the
+download's `translations/manifest.json` through its own pull request. To accept a fixed file on the same issue, add
+the label again: a new run keeps a new download (use the newest). Accepted translations ship in the next release,
+and anyone can download them at once with **Download from GitHub...**.
 
 ### Safety rules for names, replacing and checks
 
