@@ -580,7 +580,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     paused; a save at another speed, or one that cannot be read, is copied exactly as it is. A backup's Children
     file that matched its family save is re-matched to the paused copy (as Copy Player Slot does), so a restored
     backup keeps every extra child, including those who left home or died; one that did not match is copied as
-    it is.
+    it is. Back up before Start Over: with the Family History Log on, Start Over wipes everything in the slot's
+    `Virtual Families 1 Patcher\Save <N>` folder but its `Backups` (the logs, statistics, data, the looks too,
+    and the Family Tree files and pictures).
   - **Restore Saves:** lists the backups (newest first) and puts one back, the whole folder or one save slot.
     One save slot means the slot's saves, its `Slot <N>.ini`, Children and Outfits files and its
     `Virtual Families 1 Patcher\Save <N>` folder (Family History log, Family Tree files), so they all go back
