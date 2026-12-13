@@ -85,8 +85,18 @@ def with_section(existing: bytes | None, values: dict[str, str]) -> bytes:
     return patcher.encode_ini("\r\n".join(out) + "\r\n", encoding)
 
 
+def face_to_store(face: str, font_file: Path | None = None) -> tuple[str, bool]:
+    """(the face name to write, whether Windows has a font of that name). The name is the one vf1text.dll's FaceFor
+    accepts (vf1_glyph_gdi.resolve_face): a localized name of an installed font ("\u5fae\u8f6f\u96c5\u9ed1") is
+    written as the name Windows reports for it ("Microsoft YaHei"). A name no font has is written as it is, as
+    before; the game then draws with its next font."""
+    resolved = gdi.resolve_face(face, font_file)
+    return (face, False) if resolved is None else (resolved, True)
+
+
 def write_choice(game_dir: Path, face: str, font_file: Path | None = None) -> Path:
-    """Write the choice into the modded folder; a font file is copied into its Unicode Font folder first."""
+    """Write the choice into the modded folder; a font file is copied into its Unicode Font folder first. The face
+    is written as face_to_store gives it."""
     game_dir = Path(game_dir)
     ini = settings_path(game_dir)
     if not ini.is_file():
@@ -113,6 +123,7 @@ def write_choice(game_dir: Path, face: str, font_file: Path | None = None) -> Pa
             temp = target.with_name(f".{target.name}.{uuid.uuid4().hex[:8]}.tmp")
             shutil.copyfile(font_file, temp)
             os.replace(temp, target)
+    face, _found = face_to_store(face, font_file)
     data = with_section(ini.read_bytes(), {"Face": face, "File": file_name})
     patcher.atomic_write(ini, data)
     return ini
@@ -330,8 +341,12 @@ class UnicodeFontWindow:
         except (FontChoiceError, OSError) as exc:
             self._message("error", str(exc))
             return None
-        self.status_var.set(T("unicode_font.saved", "Saved: the game uses {face} from its next start.",
-                              face=self.face))
+        face, found = read_choice(folder)[0], face_to_store(self.face, self.font_file)[1]
+        text = T("unicode_font.saved", "Saved: the game uses {face} from its next start.", face=face)
+        if not found:
+            text += " " + T("unicode_font.no_such_face", "Windows has no font named {face} on this computer, so the "
+                            "game draws with its next font until one is installed.", face=face)
+        self.status_var.set(text)
         return path
 
     def _message(self, kind: str, text: str) -> None:

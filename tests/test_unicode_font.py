@@ -2,6 +2,7 @@
 manifest, the command line, the patcher window and Patch Selection Settings), the Unicode Font tool, and vf1font.dll
 drawing the game's text with the chosen font (the real DLL on the real exe in Unicorn, real GDI)."""
 import argparse
+import ctypes
 import json
 import os
 import struct
@@ -147,7 +148,7 @@ def test_the_choice_is_written_beside_the_other_settings(tmp_path):
 CHINESE_FACE = "\u6d4b\u8bd5\u5b57\u4f53"                                # a family name with no Latin letter
 
 
-@pytest.mark.parametrize("face", [CHINESE_FACE, "Zo\u00eb Sans", "\u5fae\u8f6f\u96c5\u9ed1"])
+@pytest.mark.parametrize("face", [CHINESE_FACE, "Zo\u00eb Sans"])
 def test_a_font_name_of_any_letters_is_written_and_read_back(tmp_path, face):
     """Never refused: with a letter beyond ASCII settings.ini becomes Windows' Unicode form (UTF-16 LE with a BOM),
     which vf1text.dll reads with GetPrivateProfileStringW; every other section stays."""
@@ -162,6 +163,47 @@ def test_a_font_name_of_any_letters_is_written_and_read_back(tmp_path, face):
     assert uf.read_choice(tmp_path) == (face, "") and uf.is_on(tmp_path)
     uf.write_choice(tmp_path, "Arial")                                     # a later choice keeps the form
     assert ini.read_bytes().startswith(b"\xff\xfe") and uf.read_choice(tmp_path) == ("Arial", "")
+
+
+def test_a_localized_name_is_stored_as_windows_reports_it(tmp_path):
+    """"\u5fae\u8f6f\u96c5\u9ed1" is Microsoft YaHei's Chinese name: Windows draws it, but reports "Microsoft YaHei"
+    (GetTextFaceW) on an English Windows, so vf1text.dll would refuse the typed name; the reported one is stored."""
+    if not gdi.AVAILABLE or gdi.resolve_face("Microsoft YaHei") != "Microsoft YaHei":
+        pytest.skip("needs Windows with Microsoft YaHei")
+    ini = tmp_path / vp.PATCHER_FOLDER / vp.SETTINGS_INI
+    ini.parent.mkdir(parents=True)
+    ini.write_bytes(b"[Patches]\r\nUseUnicodeFont=1\r\n")
+    dc = gdi.gdi32.CreateCompatibleDC(None)
+    font = gdi.gdi32.CreateFontW(-24, 0, 0, 0, 400, 0, 0, 0, 1, 7, 0, 4, 0, "\u5fae\u8f6f\u96c5\u9ed1")
+    old = gdi.gdi32.SelectObject(dc, font)
+    reported = ctypes.create_unicode_buffer(64)
+    gdi.gdi32.GetTextFaceW(dc, 64, reported)
+    gdi.gdi32.SelectObject(dc, old)
+    gdi.gdi32.DeleteObject(font)
+    gdi.gdi32.DeleteDC(dc)
+    assert uf.face_to_store("\u5fae\u8f6f\u96c5\u9ed1") == (reported.value, True)
+    uf.write_choice(tmp_path, "\u5fae\u8f6f\u96c5\u9ed1")
+    assert uf.read_choice(tmp_path) == (reported.value, "") and gdi.resolve_face(reported.value) == reported.value
+    if reported.value == "Microsoft YaHei":                   # an English Windows (this laptop's): ASCII, no BOM
+        assert ini.read_bytes().endswith(b"Face=Microsoft YaHei\r\nFile=\r\n")
+
+
+def test_ascii_names_and_names_no_font_has_are_stored_as_they_are(tmp_path):
+    ini = tmp_path / vp.PATCHER_FOLDER / vp.SETTINGS_INI
+    ini.parent.mkdir(parents=True)
+    ini.write_bytes(b"[Patches]\r\nUseUnicodeFont=1\r\n")
+    for face in ("Arial", "arial", "Segoe UI", "No Such Face Anywhere"):
+        uf.write_choice(tmp_path, face)
+        assert uf.read_choice(tmp_path) == (face, "")
+        assert ini.read_bytes().endswith(f"Face={face}\r\nFile=\r\n".encode("ascii"))
+    if gdi.AVAILABLE:
+        assert uf.face_to_store("No Such Face Anywhere") == ("No Such Face Anywhere", False)
+        assert uf.face_to_store("Arial") == ("Arial", True)
+
+
+def test_faces_compare_as_vf1text_compares_them():
+    assert gdi.same_face("Microsoft YaHei", "microsoft yahei") and gdi.same_face(CHINESE_FACE, CHINESE_FACE)
+    assert not gdi.same_face("\u00c9cole", "\u00e9cole")                     # SameNoCase folds A..Z only
 
 
 def test_the_list_keeps_every_name_but_the_vertical_ones(monkeypatch):
@@ -202,7 +244,6 @@ def test_a_font_file_with_a_chinese_name_and_file_name_is_used_as_the_game_uses_
     and the face Windows reports, GetTextFaceW, is that name)."""
     if not gdi.AVAILABLE:
         pytest.skip("needs Windows")
-    import ctypes
     from ctypes import wintypes
     source = ROOT / "patcher" / "payload" / "UnicodeFonts" / "NotoSansCuneiform-Regular.otf"
     font = tmp_path / f"{CHINESE_FACE}.otf"
@@ -216,6 +257,8 @@ def test_a_font_file_with_a_chinese_name_and_file_name_is_used_as_the_game_uses_
     copied = game / vp.PATCHER_FOLDER / uf.FONT_FOLDER / font.name
     assert copied.read_bytes() == font.read_bytes()
     assert ini.read_bytes().startswith(b"\xff\xfe") and uf.read_choice(game) == (CHINESE_FACE, font.name)
+    assert uf.face_to_store(CHINESE_FACE, font) == (CHINESE_FACE, True)
+    assert gdi.resolve_face(CHINESE_FACE) is None              # the file was let go again: no font of that name now
 
     kernel32, gdi32, user32 = ctypes.WinDLL("kernel32"), ctypes.WinDLL("gdi32"), ctypes.WinDLL("user32")
     value = ctypes.create_unicode_buffer(260)

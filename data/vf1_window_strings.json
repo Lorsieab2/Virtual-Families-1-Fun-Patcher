@@ -35019,6 +35019,14 @@
    ]
   },
   {
+   "name": "unicode_font.no_such_face",
+   "english": "Windows has no font named {face} on this computer, so the game draws with its next font until one is installed.",
+   "room": 333,
+   "where": [
+    "patcher/vf1_unicode_font.py"
+   ]
+  },
+  {
    "name": "unicode_font.not_a_font",
    "english": "{file} is not a font file Windows can use.",
    "room": 126,
