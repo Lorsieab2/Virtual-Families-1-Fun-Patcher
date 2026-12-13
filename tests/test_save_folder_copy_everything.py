@@ -346,7 +346,7 @@ def test_a_switch_copies_everything_and_writes_the_choice_last_with_previous(cop
     assert sf.read_choice(copy.exe) == sf.Choice(copy.root, previous="")
     assert "previous=\n" in copy.choice_file.read_text(encoding="utf-8")
     assert "Copied and verified 3 file(s)" in copy.log()
-    assert "Copied and checked 3 file(s)" in copy.info.call_args.args[1]
+    assert "Copied and checked 3 files" in copy.info.call_args.args[1]
     # And back to Documents: previous= is now the picked root.
     assert window.change(None, copy.exe, None, lambda root: None)
     assert sf.read_choice(copy.exe) == sf.Choice(None, previous=str(copy.root))
@@ -356,7 +356,7 @@ def test_a_switch_with_identical_files_there_asks_nothing(copy):
     _tree(copy.new, {"Virtual Families1.ldw": b"in use"})
     assert window.change(None, copy.exe, str(copy.root), lambda root: None)
     assert not (copy.root / "LDW" / sf.BACKUPS).exists()
-    assert "1 file(s) were already there, identical." in copy.info.call_args.args[1]
+    assert "1 file was already there, identical." in copy.info.call_args.args[1]
 
 
 def test_a_switch_asks_once_backs_up_first_and_cancel_switches_nothing(copy, monkeypatch):
@@ -402,8 +402,8 @@ def test_copy_now_copies_files_made_in_the_old_folder_later_and_switches_nothing
     assert (switched.new / SAVES / "Save 2" / "Logs" / "Family History" / "Family History 1.txt").read_bytes() == b"later"
     assert switched.choice_file.read_bytes() == switched.choice      # the choice file is not touched
     assert _snapshot(switched.documents) == before                    # nothing moved or deleted
-    assert "Copied and checked 2 file(s)" in switched.info.call_args.args[1]
-    assert "3 file(s) were already here, identical." in switched.info.call_args.args[1]
+    assert "Copied and checked 2 files" in switched.info.call_args.args[1]
+    assert "3 files were already here, identical." in switched.info.call_args.args[1]
     assert "Copy Everything Here Now: Copied and verified 2 file(s)" in switched.log()
 
 
@@ -501,3 +501,20 @@ def test_the_window_has_the_button_and_it_runs_copy_now_for_the_copy(tk_root, tm
         dialog.__dict__.pop("_vf1_exe_var", None)       # let its StringVar go while Tk is still running
         del dialog, button
         gc.collect()
+
+
+def test_the_new_lines_are_in_the_translation_template():
+    """The button, the question's Cancel, the results and the intro go through the window-text lookup
+    (vf1_window_text); each is a row of the template, data/vf1_window_strings.json."""
+    import json
+    rows = json.loads((Path(__file__).resolve().parents[1] / "data" / "vf1_window_strings.json")
+                      .read_text(encoding="utf-8"))["strings"]
+    names = {row["name"]: row["english"] for row in rows}
+    assert names["save_folder.copy_now"] == window.COPY_NOW == "Copy Everything Here Now"
+    for name in ("save_folder.copy_now_cancel", "save_folder.copy_now_copied", "save_folder.copy_now_nothing_new",
+                 "save_folder.copy_now_no_earlier", "save_folder.copy_now_close_game", "save_folder.copy_stopped",
+                 "save_folder.copied_everything", "save_folder.same_there", "save_folder.same_here"):
+        assert name in names, name
+    # The intro is long, so the template holds it in parts (vf1_window_text.part_names).
+    assert any("Copy Everything Here Now copies again" in english for name, english in names.items()
+               if name.startswith("save_folder.intro"))

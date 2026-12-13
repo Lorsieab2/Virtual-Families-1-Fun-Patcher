@@ -35,6 +35,8 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from vf1_window_text import T, W
+
 PATCHER_FILES_FOLDER = "Virtual Families 1 Patcher Files"
 COMPANION = "VF1 Save Folder.dll"
 CHOICE_FILE = "VF1 Save Folder.txt"
@@ -51,7 +53,8 @@ SWITCH_LOG = "VF1 Save Folder Switch Log.txt"
 BACKUPS = "Save Folder Backups"
 KEEP_COPIED = "copied"          # the files being copied from the folder in use replace the target's
 KEEP_EXISTING = "existing"      # the target's own files stay; those are not copied
-CLOUD_NOTE = "Cloud syncing (OneDrive and the like) can lock a save file for a moment while it uploads."
+CLOUD_NOTE = W("save_folder.cloud_note",
+               "Cloud syncing (OneDrive and the like) can lock a save file for a moment while it uploads.")
 
 # The save roots the player picked for any copy (the patcher window remembers them), so the tools that list every
 # save folder (Back Up Saves, Restore Saves, Copy Player Slot ...) find saves kept there too.
@@ -175,13 +178,14 @@ def normalize_root(folder: str | os.PathLike[str]) -> Path:
     drive = len(text) >= 3 and text[0].isascii() and text[0].isalpha() and text[1:3] == ":\\"
     share = text.startswith("\\\\") and len(text) >= 5 and text[2] not in "?."
     if not (drive or share):
-        raise SaveRootError("Pick a whole folder path, such as D:\\My Saves.")
+        raise SaveRootError(T("save_folder.whole_path", "Pick a whole folder path, such as D:\\My Saves."))
     if len(text) > ROOT_LIMIT:
-        raise SaveRootError(f"That folder's path is {len(text) - ROOT_LIMIT} characters too long "
-                            f"(at most {ROOT_LIMIT}).")
+        raise SaveRootError(T("save_folder.path_too_long", "That folder's path is {over} characters too long (at most "
+                              "{limit}).", over=len(text) - ROOT_LIMIT, limit=ROOT_LIMIT))
     bad = set('"<>|*?') | {chr(c) for c in range(32)}
     if any(ch in bad for ch in text) or ":" in text[2:]:
-        raise SaveRootError("That folder's name has a character Windows does not allow in a path.")
+        raise SaveRootError(T("save_folder.bad_character",
+                              "That folder's name has a character Windows does not allow in a path."))
     return Path(text)
 
 
@@ -365,37 +369,41 @@ def check_root(root: str | os.PathLike[str], game_folders=()) -> tuple[Path, lis
     warnings: list[str] = []
     resolved = os.path.normcase(str(path))
     if any(part.casefold() == LDW.casefold() for part in path.parts[1:]):
-        raise SaveRootError("Pick the folder that holds LDW, not the LDW folder or one inside it: the game makes "
-                            "LDW\\<game name> inside the folder you pick.")
+        raise SaveRootError(T("save_folder.not_ldw", "Pick the folder that holds LDW, not the LDW folder or one inside "
+                              "it: the game makes LDW\\<game name> inside the folder you pick."))
     for variable in ("ProgramFiles", "ProgramFiles(x86)", "ProgramW6432", "SystemRoot"):
         value = os.environ.get(variable)
         protected = os.path.normcase(value.rstrip("\\")) if value else ""
         if protected and (resolved == protected or resolved.startswith(protected + "\\")):
-            raise SaveRootError("Pick a folder outside Program Files and Windows: Windows would quietly keep the "
-                                "saves somewhere else.")
+            raise SaveRootError(T("save_folder.not_program_files", "Pick a folder outside Program Files and Windows: "
+                                  "Windows would quietly keep the saves somewhere else."))
     for folder in game_folders:
         game = os.path.normcase(str(Path(folder)))
         if resolved == game or resolved.startswith(game.rstrip("\\") + "\\"):
-            raise SaveRootError("Pick a folder outside the game's folder: reinstalling or re-patching the game "
-                                "could remove it.")
+            raise SaveRootError(T("save_folder.not_game_folder", "Pick a folder outside the game's folder: "
+                                  "reinstalling or re-patching the game could remove it."))
     try:
         path.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
-        raise SaveRootError(f"That folder cannot be made: {exc.strerror or exc}.") from exc
+        raise SaveRootError(T("save_folder.cannot_make", "That folder cannot be made: {error}.",
+                              error=exc.strerror or exc)) from exc
     probe = path / ".vf1-save-folder-check.tmp"
     try:
         probe.write_bytes(b"")
         probe.unlink()
     except OSError as exc:
-        raise SaveRootError(f"The game could not save in that folder: {exc.strerror or exc}.") from exc
+        raise SaveRootError(T("save_folder.cannot_save", "The game could not save in that folder: {error}.",
+                              error=exc.strerror or exc)) from exc
     if not _ansi_spellable(path):
-        raise SaveRootError("The game cannot use that folder's name: the game spells folder names in your "
-                            "Windows language's code page, that name has letters outside it, and the drive "
-                            "keeps no short (8.3) names to use instead.  Pick another folder, or rename it.")
+        raise SaveRootError(T("save_folder.not_spellable", "The game cannot use that folder's name: the game spells "
+                              "folder names in your Windows language's code page, that name has letters outside it, "
+                              "and the drive keeps no short (8.3) names to use instead.  Pick another folder, or "
+                              "rename it."))
     if _is_cloud_synced(path):
-        warnings.append(CLOUD_NOTE)
+        warnings.append(T(CLOUD_NOTE))
     if path.parent == path:
-        warnings.append("That is the top of a drive: the game's LDW folder will be made there.")
+        warnings.append(T("save_folder.drive_top", "That is the top of a drive: the game's LDW folder will be made "
+                          "there."))
     return path, warnings
 
 
@@ -510,6 +518,7 @@ class SwitchPlan:
     backup: Path                # <new root>\LDW\Save Folder Backups\<stem> <yyyy-mm-dd hh-mm>
     origins: dict[str, Path] = field(default_factory=dict)     # normcase(relative) -> the file copied
     same: list[Path] = field(default_factory=list)              # the target already holds an identical copy
+    switching: bool = True      # False: Copy Everything Here Now (the save folder stays as it is)
 
     def origin(self, relative: Path) -> Path:
         return self.origins[os.path.normcase(str(relative))]
@@ -573,7 +582,7 @@ def _when(path: Path) -> str:
     try:
         return datetime.datetime.fromtimestamp(long_path(path).stat().st_mtime).strftime("%Y-%m-%d %H:%M")
     except (OSError, ValueError, OverflowError):
-        return "date unknown"
+        return T("save_folder.date_unknown", "date unknown")
 
 
 def clash_lines(plan: SwitchPlan, limit: int = 12) -> list[str]:
@@ -590,12 +599,13 @@ def clash_lines(plan: SwitchPlan, limit: int = 12) -> list[str]:
     for key, members in groups.items():
         shown_parts = members[0].parts[1:] if members[0].parts[0].casefold() == stem else members[0].parts
         if len(members) == 1 and str(Path(*shown_parts)) == key:
-            lines.append(f"{key}: being copied {_when(plan.origin(members[0]))}, "
-                         f"already there {_when(plan.target / members[0])}")
+            lines.append(T("save_folder.clash_file", "{file}: being copied {copied}, already there {there}",
+                           file=key, copied=_when(plan.origin(members[0])), there=_when(plan.target / members[0])))
         else:
-            lines.append(f"{key}\\ ({len(members)} file{'s' if len(members) != 1 else ''})")
+            lines.append(T("save_folder.clash_folder", "{folder}\\ ({count} {count: one=file | other=files})",
+                           folder=key, count=len(members)))
     if len(lines) > limit:
-        lines = lines[:limit] + [f"...and {len(lines) - limit} more"]
+        lines = lines[:limit] + [T("save_folder.clash_more", "...and {count} more", count=len(lines) - limit)]
     return lines
 
 
@@ -657,7 +667,8 @@ def apply_switch(plan: SwitchPlan, keep: str = KEEP_COPIED, log=None) -> SwitchR
             failed.append(f"{relative} (backup: {shown(str(exc.strerror or exc))})")
     if failed:
         log([f"Switch stopped: the backup of {len(failed)} file(s) failed: " + "; ".join(failed)])
-        raise SwitchError(_failure("backing up the files already in the new folder", failed, plan))
+        raise SwitchError(_failure(T("save_folder.while_backing_up", "backing up the files already in the new "
+                                     "folder"), failed, plan))
     if backed_up:
         log([f"Backed up {len(backed_up)} file(s) of the new folder to {plan.backup}."])
     clashes = {os.path.normcase(str(p)) for p in plan.clashes}
@@ -674,7 +685,7 @@ def apply_switch(plan: SwitchPlan, keep: str = KEEP_COPIED, log=None) -> SwitchR
             failed.append(f"{relative} ({shown(str(exc.strerror or exc))})")
     if failed:
         log([f"Switch stopped: {len(failed)} file(s) failed to copy: " + "; ".join(failed)])
-        raise SwitchError(_failure("copying", failed, plan))
+        raise SwitchError(_failure(T("save_folder.while_copying", "copying"), failed, plan))
     log([f"Copied and verified {len(copied)} file(s); kept {len(kept)} already there; {len(plan.same)} were "
          "already there and identical."])
     return SwitchResult(copied, kept, backed_up, plan.backup if backed_up else None, list(plan.same))
@@ -682,7 +693,11 @@ def apply_switch(plan: SwitchPlan, keep: str = KEEP_COPIED, log=None) -> SwitchR
 
 def _failure(what: str, failed: list[str], plan: SwitchPlan) -> str:
     listed = "\n".join(failed[:8]) + ("\n..." if len(failed) > 8 else "")
-    return (f"The switch stopped while {what}, so the save folder was NOT changed: the game keeps using "
-            f"{plan.source}.\n\n{listed}\n\nThe originals are untouched."
-            + (f" The older copies of the files already in the new folder are in {plan.backup}."
-               if long_path(plan.backup).exists() else ""))
+    stopped = (T("save_folder.switch_stopped", "The switch stopped while {what}, so the save folder was NOT changed: "
+                 "the game keeps using {folder}.", what=what, folder=plan.source) if plan.switching else
+               T("save_folder.copy_stopped", "The copy stopped while {what}, so it is not complete; the game still "
+                 "uses {folder}.", what=what, folder=plan.destination))
+    return (stopped
+            + "\n\n" + listed + "\n\n" + T("save_folder.originals_untouched", "The originals are untouched.")
+            + (" " + T("save_folder.older_copies_in", "The older copies of the files already in the new folder are "
+                       "in {backup}.", backup=plan.backup) if long_path(plan.backup).exists() else ""))

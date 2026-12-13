@@ -382,8 +382,19 @@ def test_the_tab(tk_root, modded, tmp_path):
         assert kept.is_file() and pi.decode_png(kept.read_bytes()) == tab.made
         node = next(n for n, s in tab.slot_nodes.items() if s.rel == slot.rel)
         assert tab.tree.set(node, "yours") == "kept"
+        copied = []
+        maker.copy_again = lambda: copied.append(True)     # Picture Studio's copy of the pictures is made again
+        before = files(modded)
+        maker.answer = False                               # No: nothing is written, nothing is said
+        said = maker.last_message
+        assert tab.install() is None and files(modded) == before and copied == [] and maker.last_message == said
+        assert maker.asked == [f"Put your kept pictures into the game folder {modded}?\n\nThe game's own pictures "
+                               "they replace are kept, and \"Put the game's pictures back\" returns them."]
+        maker.answer = True
         result = tab.install()
+        assert len(maker.asked) == 2
         assert result.done == ["Images/birdhStrip1.png"] and "next start" in maker.last_message
+        assert copied == [True]
         assert (modded / "Images" / "birdhStrip1.png").read_bytes() == kept.read_bytes()
         node = next(n for n, s in tab.slot_nodes.items() if s.rel == slot.rel)
         assert tab.tree.set(node, "yours") == "in this folder"
@@ -393,7 +404,7 @@ def test_the_tab(tk_root, modded, tmp_path):
         tab.refresh()
         assert tab.made is None                                           # no picture on Make your own here
         back = tab.put_back()
-        assert back.done == ["Images/birdhStrip1.png"]
+        assert back.done == ["Images/birdhStrip1.png"] and copied == [True, True]
         assert pi.decode_png((modded / "Images" / "birdhStrip1.png").read_bytes()) == solid(40, 6, (1, 2, 3, 255))
         # A picture made on another tab since is the one shown when My pictures is shown again.
         tab.select_slot("Images/birdhStrip1.png")
@@ -406,6 +417,11 @@ def test_the_tab(tk_root, modded, tmp_path):
         maker.notebook.select(str(tab.frame))
         maker.window.update()
         assert tab.made is not None and tab.made.pixel(20, 3) == (7, 77, 177, 255)
+        # The Text tab's picture too (VF2's list: the Text tab sits between Make your own and Everything)
+        assert list(tab.other_box.cget("values")) == ["From my save", "Make your own", "Text", "Everything"]
+        tab.tab_var.set("Text")
+        maker.shown["text"] = solid(2, 2, (200, 10, 20, 255))
+        assert tab.source_picture() is maker.shown["text"]
         tab.select_slot("Images/birdhStrip1.png")
         moved = tab.forget()
         assert moved is not None and mp.REMOVED in moved.parts and mp.library_pictures(tab.library) == {}

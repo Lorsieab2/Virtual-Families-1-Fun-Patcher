@@ -62,31 +62,37 @@ way (not born yet).  A family member can hold several relationships to one perso
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 import vf1_genealogy as gen
+from vf1_window_text import E, T
 
 
 @dataclass(frozen=True)
 class Relation:
-    group: str          # the dropdown's group, plural: "First cousins once removed"
+    group: str          # the dropdown's group, plural, in English: "First cousins once removed" (the group's key)
     order: tuple        # where the group sits in the dropdown
-    term: str           # what the relative is to the family member, gendered: "Great-aunt"
+    term: str           # what the relative is to the family member, gendered, in English: "Great-aunt"
     pid: int
+    # how the words are made again in the window's language (shown_words): (the words function, its arguments)
+    recipe: tuple = field(default=(), compare=False, repr=False)
 
 
 # ---------------------------------------------------------------------------
 # The words
 # ---------------------------------------------------------------------------
+# Each words function gives (the group, the term): a window's words (tr=T), or English (tr=E: the relationships'
+# own keys, as Relation keeps them).  Greats: count is how many ("Great-great-grandmother" is 2).
 
 _ORDINALS = ("first", "second", "third", "fourth", "fifth", "sixth", "seventh", "eighth", "ninth", "tenth")
 
 
-def ordinal(n: int) -> str:
-    if 1 <= n <= len(_ORDINALS):
-        return _ORDINALS[n - 1]
+def ordinal(n: int, tr=T) -> str:
     suffix = "th" if 10 <= n % 100 <= 20 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
-    return f"{n}{suffix}"
+    if not 1 <= n <= len(_ORDINALS):
+        return tr("relationships.ordinal_number", "{nth}", nth=f"{n}{suffix}", count=n)
+    return tr("relationships.ordinal", "{count: =1=first | =2=second | =3=third | =4=fourth | =5=fifth | =6=sixth | "
+              "=7=seventh | =8=eighth | =9=ninth | other=tenth}", count=n)
 
 
 def removed_words(n: int) -> str:
@@ -110,62 +116,202 @@ def _half(term: str, half: bool) -> str:
     return "Half-" + term[:1].lower() + term[1:] if half else term
 
 
-def ancestor_words(n: int, p: gen.Person) -> tuple[str, str]:
+def ancestor_words(n: int, p: gen.Person, tr=T) -> tuple[str, str]:
     """(the group, the term) for an ancestor n generations up."""
     if n == 1:
-        return "Parents", _by_sex(p, "Mother", "Father", "Parent")
-    g = greats(n - 2)
-    return _cap(g + "grandparents"), _cap(g + "grand" + _by_sex(p, "mother", "father", "parent"))
+        return tr("relationships.parents", "Parents"), _by_sex(p, tr("relationships.mother", "Mother"),
+                                                               tr("relationships.father", "Father"),
+                                                               tr("relationships.parent", "Parent"))
+    k = max(0, n - 2)
+    return (tr("relationships.grandparents", "{count: =0=Grandparents | =1=Great-grandparents | "
+               "=2=Great-great-grandparents | other={count}× great-grandparents}", count=k),
+            _by_sex(p, tr("relationships.grandmother", "{count: =0=Grandmother | =1=Great-grandmother | "
+                          "=2=Great-great-grandmother | other={count}× great-grandmother}", count=k),
+                    tr("relationships.grandfather", "{count: =0=Grandfather | =1=Great-grandfather | "
+                       "=2=Great-great-grandfather | other={count}× great-grandfather}", count=k),
+                    tr("relationships.grandparent", "{count: =0=Grandparent | =1=Great-grandparent | "
+                       "=2=Great-great-grandparent | other={count}× great-grandparent}", count=k)))
 
 
-def descendant_words(n: int, p: gen.Person) -> tuple[str, str]:
+def descendant_words(n: int, p: gen.Person, tr=T) -> tuple[str, str]:
     if n == 1:
-        return "Children", _by_sex(p, "Daughter", "Son", "Child")
-    g = greats(n - 2)
-    return _cap(g + "grandchildren"), _cap(g + "grand" + _by_sex(p, "daughter", "son", "child"))
+        return tr("relationships.children", "Children"), _by_sex(p, tr("relationships.daughter", "Daughter"),
+                                                                 tr("relationships.son", "Son"),
+                                                                 tr("relationships.child", "Child"))
+    k = max(0, n - 2)
+    return (tr("relationships.grandchildren", "{count: =0=Grandchildren | =1=Great-grandchildren | "
+               "=2=Great-great-grandchildren | other={count}× great-grandchildren}", count=k),
+            _by_sex(p, tr("relationships.granddaughter", "{count: =0=Granddaughter | =1=Great-granddaughter | "
+                          "=2=Great-great-granddaughter | other={count}× great-granddaughter}", count=k),
+                    tr("relationships.grandson", "{count: =0=Grandson | =1=Great-grandson | "
+                       "=2=Great-great-grandson | other={count}× great-grandson}", count=k),
+                    tr("relationships.grandchild", "{count: =0=Grandchild | =1=Great-grandchild | "
+                       "=2=Great-great-grandchild | other={count}× great-grandchild}", count=k)))
 
 
-def aunt_words(n: int, p: gen.Person, half: bool) -> tuple[str, str]:
+def aunt_words(n: int, p: gen.Person, half: bool, tr=T) -> tuple[str, str]:
     """A sibling of an ancestor n generations up (n = 2: a parent's sibling)."""
-    g = greats(n - 2)
-    group = _cap(f"{g}aunts and {g}uncles")
-    term = _cap(g + _by_sex(p, "aunt", "uncle", "aunt or uncle"))
+    k = max(0, n - 2)
     if half:
-        group = f"Half-{g}aunts and half-{g}uncles"
-    return group, _half(term, half)
+        return (tr("relationships.half_aunts", "{count: =0=Half-aunts and half-uncles | "
+                   "=1=Half-great-aunts and half-great-uncles | =2=Half-great-great-aunts and half-great-great-uncles | "
+                   "other=Half-{count}× great-aunts and half-{count}× great-uncles}", count=k),
+                _by_sex(p, tr("relationships.half_aunt", "{count: =0=Half-aunt | =1=Half-great-aunt | "
+                              "=2=Half-great-great-aunt | other=Half-{count}× great-aunt}", count=k),
+                        tr("relationships.half_uncle", "{count: =0=Half-uncle | =1=Half-great-uncle | "
+                           "=2=Half-great-great-uncle | other=Half-{count}× great-uncle}", count=k),
+                        tr("relationships.half_aunt_or_uncle", "{count: =0=Half-aunt or uncle | "
+                           "=1=Half-great-aunt or uncle | =2=Half-great-great-aunt or uncle | "
+                           "other=Half-{count}× great-aunt or uncle}", count=k)))
+    return (tr("relationships.aunts", "{count: =0=Aunts and uncles | =1=Great-aunts and great-uncles | "
+               "=2=Great-great-aunts and great-great-uncles | other={count}× great-aunts and {count}× great-uncles}",
+               count=k),
+            _by_sex(p, tr("relationships.aunt", "{count: =0=Aunt | =1=Great-aunt | =2=Great-great-aunt | "
+                          "other={count}× great-aunt}", count=k),
+                    tr("relationships.uncle", "{count: =0=Uncle | =1=Great-uncle | =2=Great-great-uncle | "
+                       "other={count}× great-uncle}", count=k),
+                    tr("relationships.aunt_or_uncle", "{count: =0=Aunt or uncle | =1=Great-aunt or uncle | "
+                       "=2=Great-great-aunt or uncle | other={count}× great-aunt or uncle}", count=k)))
 
 
-def niece_words(n: int, p: gen.Person, half: bool) -> tuple[str, str]:
+def niece_words(n: int, p: gen.Person, half: bool, tr=T) -> tuple[str, str]:
     """A descendant, n generations down, of a sibling (n = 2: a sibling's child)."""
-    g = greats(n - 2)
-    group = _cap(f"{g}nieces and {g}nephews")
-    term = _cap(g + _by_sex(p, "niece", "nephew", "niece or nephew"))
+    k = max(0, n - 2)
     if half:
-        group = f"Half-{g}nieces and half-{g}nephews"
-    return group, _half(term, half)
+        return (tr("relationships.half_nieces", "{count: =0=Half-nieces and half-nephews | "
+                   "=1=Half-great-nieces and half-great-nephews | "
+                   "=2=Half-great-great-nieces and half-great-great-nephews | "
+                   "other=Half-{count}× great-nieces and half-{count}× great-nephews}", count=k),
+                _by_sex(p, tr("relationships.half_niece", "{count: =0=Half-niece | =1=Half-great-niece | "
+                              "=2=Half-great-great-niece | other=Half-{count}× great-niece}", count=k),
+                        tr("relationships.half_nephew", "{count: =0=Half-nephew | =1=Half-great-nephew | "
+                           "=2=Half-great-great-nephew | other=Half-{count}× great-nephew}", count=k),
+                        tr("relationships.half_niece_or_nephew", "{count: =0=Half-niece or nephew | "
+                           "=1=Half-great-niece or nephew | =2=Half-great-great-niece or nephew | "
+                           "other=Half-{count}× great-niece or nephew}", count=k)))
+    return (tr("relationships.nieces", "{count: =0=Nieces and nephews | =1=Great-nieces and great-nephews | "
+               "=2=Great-great-nieces and great-great-nephews | "
+               "other={count}× great-nieces and {count}× great-nephews}", count=k),
+            _by_sex(p, tr("relationships.niece", "{count: =0=Niece | =1=Great-niece | =2=Great-great-niece | "
+                          "other={count}× great-niece}", count=k),
+                    tr("relationships.nephew", "{count: =0=Nephew | =1=Great-nephew | =2=Great-great-nephew | "
+                       "other={count}× great-nephew}", count=k),
+                    tr("relationships.niece_or_nephew", "{count: =0=Niece or nephew | =1=Great-niece or nephew | "
+                       "=2=Great-great-niece or nephew | other={count}× great-niece or nephew}", count=k)))
 
 
-def cousin_words(degree: int, removed: int, half: bool, double: bool) -> tuple[str, str]:
-    term = f"{ordinal(degree)} cousin{removed_words(removed)}"
-    group = f"{ordinal(degree)} cousins{removed_words(removed)}"
-    prefix = "Double " if double else "Half-" if half else ""
-    return _cap(prefix + group), _cap(prefix + term)
+def cousin_words(degree: int, removed: int, half: bool, double: bool, tr=T) -> tuple[str, str]:
+    nth = ordinal(degree, tr)
+    if double:
+        group = tr("relationships.double_cousins", "{count: =0=Double {nth} cousins | "
+                   "=1=Double {nth} cousins once removed | =2=Double {nth} cousins twice removed | "
+                   "other=Double {nth} cousins {count} times removed}", count=removed, nth=nth)
+        term = tr("relationships.double_cousin", "{count: =0=Double {nth} cousin | "
+                  "=1=Double {nth} cousin once removed | =2=Double {nth} cousin twice removed | "
+                  "other=Double {nth} cousin {count} times removed}", count=removed, nth=nth)
+    elif half:
+        group = tr("relationships.half_cousins", "{count: =0=Half-{nth} cousins | "
+                   "=1=Half-{nth} cousins once removed | =2=Half-{nth} cousins twice removed | "
+                   "other=Half-{nth} cousins {count} times removed}", count=removed, nth=nth)
+        term = tr("relationships.half_cousin", "{count: =0=Half-{nth} cousin | "
+                  "=1=Half-{nth} cousin once removed | =2=Half-{nth} cousin twice removed | "
+                  "other=Half-{nth} cousin {count} times removed}", count=removed, nth=nth)
+    else:
+        group = tr("relationships.cousins", "{count: =0={nth} cousins | =1={nth} cousins once removed | "
+                   "=2={nth} cousins twice removed | other={nth} cousins {count} times removed}",
+                   count=removed, nth=nth)
+        term = tr("relationships.cousin", "{count: =0={nth} cousin | =1={nth} cousin once removed | "
+                  "=2={nth} cousin twice removed | other={nth} cousin {count} times removed}", count=removed, nth=nth)
+    return _cap(group), _cap(term)
 
 
-def sibling_words(p: gen.Person, half: bool, birth: int) -> tuple[str, str]:
+def sibling_words(p: gen.Person, half: bool, birth: int, tr=T) -> tuple[str, str]:
     """birth: how many were born together (0: not one birth)."""
+    if birth == 2:
+        return tr("relationships.twins", "Twins"), _by_sex(p, tr("relationships.twin_sister", "Twin sister"),
+                                                           tr("relationships.twin_brother", "Twin brother"),
+                                                           tr("relationships.twin", "Twin"))
+    if birth == 3:
+        return tr("relationships.triplets", "Triplets"), _by_sex(p, tr("relationships.triplet_sister", "Triplet sister"),
+                                                                 tr("relationships.triplet_brother", "Triplet brother"),
+                                                                 tr("relationships.triplet", "Triplet"))
     if birth:
-        word = "Twin" if birth == 2 else "Triplet" if birth == 3 else "Multiple-birth"
-        group = {2: "Twins", 3: "Triplets"}.get(birth, "Born together")
-        return group, word + _by_sex(p, " sister", " brother", "" if birth in (2, 3) else " sibling")
+        return tr("relationships.born_together", "Born together"), _by_sex(
+            p, tr("relationships.multiple_birth_sister", "Multiple-birth sister"),
+            tr("relationships.multiple_birth_brother", "Multiple-birth brother"),
+            tr("relationships.multiple_birth_sibling", "Multiple-birth sibling"))
     if half:
-        return "Half-siblings", _by_sex(p, "Half-sister", "Half-brother", "Half-sibling")
-    return "Full siblings", _by_sex(p, "Sister", "Brother", "Sibling")
+        return tr("relationships.half_siblings", "Half-siblings"), _by_sex(
+            p, tr("relationships.half_sister", "Half-sister"), tr("relationships.half_brother", "Half-brother"),
+            tr("relationships.half_sibling", "Half-sibling"))
+    return tr("relationships.full_siblings", "Full siblings"), _by_sex(
+        p, tr("relationships.sister", "Sister"), tr("relationships.brother", "Brother"),
+        tr("relationships.sibling", "Sibling"))
 
 
-def status_words(p: gen.Person) -> str:
+def partner_words(tr=T) -> tuple[str, str]:
+    return tr("relationships.partners", "Partners"), tr("relationships.partner", "Partner")
+
+
+def parent_in_law_words(p: gen.Person, tr=T) -> tuple[str, str]:
+    return tr("relationships.parents_in_law", "Parents-in-law"), _by_sex(
+        p, tr("relationships.mother_in_law", "Mother-in-law"), tr("relationships.father_in_law", "Father-in-law"),
+        tr("relationships.parent_in_law", "Parent-in-law"))
+
+
+def sibling_in_law_words(p: gen.Person, tr=T) -> tuple[str, str]:
+    return tr("relationships.siblings_in_law", "Siblings-in-law"), _by_sex(
+        p, tr("relationships.sister_in_law", "Sister-in-law"), tr("relationships.brother_in_law", "Brother-in-law"),
+        tr("relationships.sibling_in_law", "Sibling-in-law"))
+
+
+def child_in_law_words(p: gen.Person, tr=T) -> tuple[str, str]:
+    return tr("relationships.children_in_law", "Children-in-law"), _by_sex(
+        p, tr("relationships.daughter_in_law", "Daughter-in-law"), tr("relationships.son_in_law", "Son-in-law"),
+        tr("relationships.child_in_law", "Child-in-law"))
+
+
+def step_parent_words(p: gen.Person, tr=T) -> tuple[str, str]:
+    return tr("relationships.step_parents", "Step-parents"), _by_sex(
+        p, tr("relationships.step_mother", "Step-mother"), tr("relationships.step_father", "Step-father"),
+        tr("relationships.step_parent", "Step-parent"))
+
+
+def step_sibling_words(p: gen.Person, tr=T) -> tuple[str, str]:
+    return tr("relationships.step_siblings", "Step-siblings"), _by_sex(
+        p, tr("relationships.step_sister", "Step-sister"), tr("relationships.step_brother", "Step-brother"),
+        tr("relationships.step_sibling", "Step-sibling"))
+
+
+def step_child_words(p: gen.Person, tr=T) -> tuple[str, str]:
+    return tr("relationships.step_children", "Step-children"), _by_sex(
+        p, tr("relationships.step_daughter", "Step-daughter"), tr("relationships.step_son", "Step-son"),
+        tr("relationships.step_child", "Step-child"))
+
+
+_ENGLISH: dict = {}         # (words function, its arguments with each person as their sex) -> its English
+
+
+def english_words(make, args: tuple) -> tuple[str, str]:
+    """make(*args, tr=E), worked out once: the words depend on a person only by their sex."""
+    key = (make, tuple(a.sex or "" if isinstance(a, gen.Person) else a for a in args))
+    words = _ENGLISH.get(key)
+    if words is None:
+        words = _ENGLISH[key] = make(*args, tr=E)
+    return words
+
+
+def shown_words(r: Relation) -> tuple[str, str]:
+    """(the group, the term) of a relationship in the window's language; its English without a recipe."""
+    if not r.recipe:
+        return r.group, r.term
+    make, args = r.recipe
+    return make(*args, tr=T)
+
+
+def status_words(p: gen.Person, tr=T) -> str:
     """As the Family Member Info tab marks them: "(deceased)" or "(no longer in the house)"; "" for the living."""
-    return gen.status_words(p)
+    return gen.status_words(p, tr)
 
 
 # ---------------------------------------------------------------------------
@@ -278,11 +424,12 @@ class Relationships:
         found: list[Relation] = []
         seen: set[tuple[str, int]] = set()
 
-        def add(group_term: tuple[str, str], order: tuple, y: int) -> None:
-            group, term = group_term
+        def add(make, args: tuple, order: tuple, y: int) -> None:
+            """y's relationship, its English (the group is its key) made by make(*args, tr=E)."""
+            group, term = english_words(make, args)
             if (group, y) not in seen:
                 seen.add((group, y))
-                found.append(Relation(group, order, term, y))
+                found.append(Relation(group, order, term, y, (make, args)))
 
         up_x = self.up[x]
         x_keys = up_x.keys()
@@ -312,37 +459,34 @@ class Relationships:
         # Partners, in-laws and steps: through the game's partners (a child together).
         p_x = self.partners[x]
         for y in p_x:
-            add(("Partners", "Partner"), (0,), y)
+            add(partner_words, (), (0,), y)
         siblings = self._siblings(x)
         for q in p_x:
             for y in self.parents[q]:
                 if y != x:
-                    add(("Parents-in-law", _by_sex(people[y], "Mother-in-law", "Father-in-law", "Parent-in-law")),
-                        (7, 0), y)
+                    add(parent_in_law_words, (people[y],), (7, 0), y)
             for y in self._siblings(q):
                 if y != x:
-                    add(self._sibling_in_law(people[y]), (7, 1), y)
+                    add(sibling_in_law_words, (people[y],), (7, 1), y)
         for s in siblings:
             for y in self.partners[s]:
                 if y != x:
-                    add(self._sibling_in_law(people[y]), (7, 1), y)
+                    add(sibling_in_law_words, (people[y],), (7, 1), y)
         for c in self.children[x]:
             for y in self.partners[c]:
                 if y != x:
-                    add(("Children-in-law", _by_sex(people[y], "Daughter-in-law", "Son-in-law", "Child-in-law")),
-                        (7, 2), y)
+                    add(child_in_law_words, (people[y],), (7, 2), y)
         mine = set(self.parents[x])
         steps = {y for parent in mine for y in self.partners[parent] if y not in mine and y != x}
         for y in steps:
-            add(("Step-parents", _by_sex(people[y], "Step-mother", "Step-father", "Step-parent")), (8, 0), y)
+            add(step_parent_words, (people[y],), (8, 0), y)
             for c in self.children[y]:
                 if c != x and not people[c].upcoming and not (set(self.parents[c]) & mine):
-                    add(("Step-siblings", _by_sex(people[c], "Step-sister", "Step-brother", "Step-sibling")),
-                        (8, 1), c)
+                    add(step_sibling_words, (people[c],), (8, 1), c)
         for q in p_x:
             for c in self.children[q]:
                 if c != x and x not in self.parents[c] and not people[c].upcoming:
-                    add(("Step-children", _by_sex(people[c], "Step-daughter", "Step-son", "Step-child")), (8, 2), c)
+                    add(step_child_words, (people[c],), (8, 2), c)
 
         def place(r: Relation) -> tuple:
             p = people[r.pid]
@@ -397,8 +541,8 @@ class Relationships:
             frontier = nxt
         return out
 
-    def _sibling_in_law(self, p: gen.Person) -> tuple[str, str]:
-        return "Siblings-in-law", _by_sex(p, "Sister-in-law", "Brother-in-law", "Sibling-in-law")
+    def _sibling_in_law(self, p: gen.Person, tr=T) -> tuple[str, str]:
+        return sibling_in_law_words(p, tr)
 
     def _siblings(self, x: int) -> set[int]:
         """Everyone sharing a recorded parent with x (full or half), born or not yet: a sibling's partner is
@@ -424,25 +568,25 @@ class Relationships:
 
     def _blood(self, x: int, y: int, py: gen.Person, d: int, e: int, via: set[int], add) -> None:
         if e == 0:
-            add(ancestor_words(d, py), (1, d), y)
+            add(ancestor_words, (d, py), (1, d), y)
             return
         if d == 0:
-            add(descendant_words(e, py), (2, e), y)
+            add(descendant_words, (e, py), (2, e), y)
             return
         half = not self._full(x, y, d, e, via)
         if d == 1 and e == 1:
             px = self.people[x]
             together = px.litter is not None and px.litter == py.litter and not px.upcoming
             birth = self.births.get(px.litter, 0) if together else 0
-            add(sibling_words(py, half, birth), (3, 0 if birth else 2 if half else 1), y)
+            add(sibling_words, (py, half, birth), (3, 0 if birth else 2 if half else 1), y)
         elif e == 1:
-            add(aunt_words(d, py, half), (4, d, half), y)
+            add(aunt_words, (d, py, half), (4, d, half), y)
         elif d == 1:
-            add(niece_words(e, py, half), (5, e, half), y)
+            add(niece_words, (e, py, half), (5, e, half), y)
         else:
             double = self._lines(x, d - 1, via) == 2 and self._lines(y, e - 1, via) == 2
             degree, removed = min(d, e) - 1, abs(d - e)
-            add(cousin_words(degree, removed, half and not double, double),
+            add(cousin_words, (degree, removed, half and not double, double),
                 (6, degree, removed, 0 if double else 2 if half else 1), y)
 
 
@@ -469,7 +613,8 @@ def relations_for(village: gen.Village) -> Relationships:
 # ---------------------------------------------------------------------------
 
 def group_label(group: str, members: list) -> str:
-    return f"{group} ({len(members)})"
+    """The dropdown's words for a group (its words as the window shows them: shown_words)."""
+    return T("relationships.group_label", "{group} ({count})", group=group, count=len(members))
 
 
 def rows(village: gen.Village, names: dict, group: list[Relation]) -> list[list[tuple]]:
@@ -480,7 +625,7 @@ def rows(village: gen.Village, names: dict, group: list[Relation]) -> list[list[
     for r in group:
         p = village.people[r.pid]
         line = [("    ", "plain", None), (vi.shown_name(names, p), vi._sex_style(p), r.pid),
-                (f" - {r.term}", "plain", None)]
+                (T("relationships.row_term", " - {term}", term=shown_words(r)[1]), "plain", None)]
         status = status_words(p)
         if status:
             line.append((" " + status, "note", None))
@@ -502,13 +647,13 @@ def add_section(tab, village: gen.Village, pid: int, names: dict) -> None:
             pass
     tab.rel_combo = None
     text.insert("end", "\n")
-    text.insert("end", "Relationships", ("heading",))
+    text.insert("end", T("relationships.heading", "Relationships"), ("heading",))
     text.insert("end", "\n")
     groups = relations_for(village).groups(pid)
     if not groups:
-        text.insert("end", "    None recorded\n", ("note",))
+        text.insert("end", "    " + T("relationships.none_recorded", "None recorded") + "\n", ("note",))
         return
-    labels = [group_label(g, members) for g, members in groups]
+    labels = [group_label(shown_words(members[0])[0], members) for _g, members in groups]
     keep = getattr(tab, "rel_group", None)
     index = next((k for k, (g, _m) in enumerate(groups) if g == keep), 0)
     combo = ttk.Combobox(text, state="readonly", values=labels, width=34, font=("Segoe UI", 10))
