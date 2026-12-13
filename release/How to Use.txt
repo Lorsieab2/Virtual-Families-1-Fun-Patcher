@@ -530,6 +530,13 @@ How to patch
    to show only the patches whose names match (names only, not
    descriptions). Clear the box to show every patch again. Searching never
    ticks or unticks anything.
+   Difficulty Sliders... opens one page with every Difficulty Slider, each
+   beside its patch's name, and the Easy, Normal and Hard buttons above
+   them. A slider whose patch is not ticked is grayed out, with the note
+   "(its patch is not ticked)", there and in the row's Settings... window.
+   It is the same number as in the row's Settings... window, saved at once.
+   Every change of a slider (the page, a row's window, Easy / Normal / Hard,
+   Owner's Defaults, Default Patches) is written to the Run Log.
 
    Difficulty Sliders (their own blue section): eleven rows, each off unless
    ticked. Each has a Settings... button beside its "?": move the slider or

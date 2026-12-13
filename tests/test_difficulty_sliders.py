@@ -307,6 +307,9 @@ def _walk(widget):
 
 
 def test_the_settings_window_box_and_track(app):
+    # A row's window is grayed while its patch is not ticked (tests/test_difficulty_sliders_page.py): ticked here.
+    app.setting_vars["SalaryMultiplier"].set(True)
+    app.setting_vars["BankInterestRate"].set(True)
     window = app.open_slider_settings("SalaryMultiplier")
     app.root.update_idletasks()
     assert window.title() == "0.1-10x Salary Payouts - Settings"
