@@ -172,10 +172,7 @@ def test_a_download_dialog_closed_before_the_list_comes_is_left_alone(watched, b
     read.set()
     _pump(watched, 1)
     assert watched.tk.off_main == []
-    # Only the poll's own command counts here: the window's other timers (scroll_both's settle and _fit, which VV is
-    # changing to cancel on close) are not worker polls.
-    assert [e for e in bg_errors if "<lambda>" in " ".join(map(str, e))] == [], \
-        "the closed dialog's look at the list was left pending"
+    assert bg_errors == [], "the closed dialog's look at the list was left pending"
 
 
 def test_a_skin_tone_preview_closed_before_its_picture_comes_is_left_alone(watched, bg_errors, tmp_path, documents,  # noqa: F811
@@ -196,8 +193,7 @@ def test_a_skin_tone_preview_closed_before_its_picture_comes_is_left_alone(watch
     made.set()
     _pump(watched, 0.5)
     assert watched.tk.off_main == []
-    assert [e for e in bg_errors if " ".join(map(str, e)).endswith('poll"')] == [], \
-        "the closed guide's look at the picture was left pending"
+    assert bg_errors == [], "the closed guide's look at the picture was left pending"
     top.destroy()
 
 
