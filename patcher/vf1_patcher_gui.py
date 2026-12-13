@@ -3860,7 +3860,8 @@ class VF1PatcherGUI:
         modded copies (where the choice is written)."""
         import vf1_translations_window
         folders = [self.game_dir_var.get(), self.output_dir_var.get(), self.output_parent_dir_var.get()]
-        return vf1_translations_window.open_window(self.root, [f for f in folders if f and f.strip()])
+        return vf1_translations_window.open_window(self.root, [f for f in folders if f and f.strip()],
+                                                   log=self._append_log)
 
     # ------------------------------------------------------------------ Family Tree Maker
 

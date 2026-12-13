@@ -6,7 +6,8 @@
 The owner (2026-11-02): "MORE SAFETY CHECKS FOR USER SUBMISSIONS: PLEASE RUN EVERY SINGLE USER-SUBMITTED FILE
 THROUGH VIRUSTOTAL AND REJECT ANYTHING THAT IS FLAGGED." Used by .github/workflows/translations-check.yml (every
 pull request that touches translations/), .github/workflows/accept-translation.yml (a file shared through the
-issue form) and .github/workflows/translations-rescan.yml (every push to main under translations/).
+issue form) and, through scripts/translation_record.py, .github/workflows/translations-rescan.yml (every push to
+main under translations/: the record of the files scanned clean, translations/manifest.json).
 
 * Pre-check (precheck): only a UTF-8 text file (a byte-order mark is fine) of at most MAX_BYTES; a pull request's
   file must be a .tsv directly under translations/ (check_path). Anything else is refused before it is sent.
@@ -62,6 +63,7 @@ class Verdict:
     status: str                                  # "clean", "flagged", "not scanned" or "refused"
     engines: list[str] = field(default_factory=list)
     detail: str = ""
+    engine_count: int = 0                        # how many engines gave a result (translations/manifest.json)
 
     @property
     def clean(self) -> bool:
@@ -236,13 +238,21 @@ class Scanner:
         except Exception as exc:  # noqa: BLE001 -- fail closed on anything unexpected
             return Verdict(name, digest, "not scanned", detail=f"the scan failed ({type(exc).__name__})")
 
+    @staticmethod
+    def _engine_count(results, stats) -> int:
+        if isinstance(stats, dict):
+            return sum(v for v in stats.values() if isinstance(v, int))
+        return len(results) if isinstance(results, dict) else 0
+
     def _verdict(self, name: str, digest: str, results, stats) -> Verdict:
         engines = self._engines(results)
+        count = self._engine_count(results, stats)
         if engines or self._stats_bad(stats):
-            return Verdict(name, digest, "flagged", engines or ["(engines not named by VirusTotal)"])
+            return Verdict(name, digest, "flagged", engines or ["(engines not named by VirusTotal)"],
+                           engine_count=count)
         if not isinstance(results, dict) or not results:
             return Verdict(name, digest, "not scanned", detail="VirusTotal has no engine results for it yet")
-        return Verdict(name, digest, "clean")
+        return Verdict(name, digest, "clean", engine_count=count)
 
 
 def key_from_env() -> str | None:

@@ -29236,8 +29236,8 @@
   },
   {
    "name": "translations.help_download",
-   "english": "Download from GitHub... lists the translations in the public translations folder on the patcher's GitHub page (language, credit, when it last changed, and \"Update available\" when yours differs): select one or more and press Download. No account is needed and nothing about you is sent.",
-   "room": 855,
+   "english": "Download from GitHub... lists the translations in the public translations folder on the patcher's GitHub page (language, credit, when it last changed, and \"Update available\" when yours differs): select one or more and press Download. No account is needed and nothing about you is sent. Only files the GitHub page's own check recorded as scanned clean (VirusTotal) are listed, and any other file is refused; the Run Log names each file left out and why.",
+   "room": 1000,
    "where": [
     "patcher/vf1_translations_window.py"
    ]
@@ -29374,6 +29374,30 @@
    "name": "translations.list_hint",
    "english": "Click to select; Ctrl+click or Shift+click to select more; Ctrl+A or Select All for everything. The language the game uses is chosen above, under \"Language in the game\".",
    "room": 507,
+   "where": [
+    "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
+   "name": "translations.log_not_offered",
+   "english": "Download from GitHub: {file} is not offered: {problem}",
+   "room": 162,
+   "where": [
+    "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
+   "name": "translations.log_nothing_offered",
+   "english": "Download from GitHub: nothing is offered: {problem}",
+   "room": 153,
+   "where": [
+    "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
+   "name": "translations.log_refused",
+   "english": "Download from GitHub: {file} was not downloaded: {problem}",
+   "room": 174,
    "where": [
     "patcher/vf1_translations_window.py"
    ]
@@ -29907,6 +29931,22 @@
    ]
   },
   {
+   "name": "translations_github.no_record",
+   "english": "GitHub has no list of scanned translations yet, so no translation can be downloaded. Please try again later.",
+   "room": 324,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
+   "name": "translations_github.not_clean",
+   "english": "not recorded as scanned clean on GitHub",
+   "room": 117,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
    "name": "translations_github.not_installed",
    "english": "Not installed",
    "room": 80,
@@ -29923,9 +29963,25 @@
    ]
   },
   {
+   "name": "translations_github.not_recorded",
+   "english": "not on GitHub's list of scanned translations yet",
+   "room": 144,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
    "name": "translations_github.not_saved",
    "english": "could not be saved (nothing was replaced): {error}",
    "room": 150,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
+   "name": "translations_github.not_scanned_file",
+   "english": "is not the file that was scanned (its SHA-256 differs) and was not installed",
+   "room": 228,
    "where": [
     "patcher/vf1_translations_github.py"
    ]
@@ -29958,6 +30014,14 @@
    "name": "translations_github.rate_limit_until",
    "english": "GitHub's limit for downloads without an account has been reached for this hour. Please try again later (after {time}).",
    "room": 354,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
+   "name": "translations_github.record_unreadable",
+   "english": "The list of scanned translations on GitHub could not be read.",
+   "room": 183,
    "where": [
     "patcher/vf1_translations_github.py"
    ]
