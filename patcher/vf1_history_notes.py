@@ -24,6 +24,7 @@ from datetime import datetime
 from pathlib import Path
 
 import vf1_family_history as family_history
+import vf1_long_paths as lp
 import vf1_text
 
 
@@ -37,7 +38,7 @@ def next_number(paths: list[Path], kind: str) -> int:
     heading = re.compile(rf"^\[[^\]]*\] {re.escape(kind)} (\d+)\r?$", re.MULTILINE)
     number = 1
     for path in paths:
-        text = vf1_text.decode_lines(path.read_bytes())
+        text = vf1_text.decode_lines(lp.long_path(path).read_bytes())
         number = max([number] + [int(n) + 1 for n in heading.findall(text)])
     return number
 
@@ -68,7 +69,7 @@ def save_generation(folder: Path, slot: int) -> int | None:
     """The generation the slot's save is at (its Family Tree's records), or None when it cannot be read."""
     import vf1_save
     try:
-        return vf1_save.parse_save((Path(folder) / f"{vf1_save.SAVE_PREFIX}{slot}.ldw").read_bytes()).generation
+        return vf1_save.parse_save(lp.long_path(Path(folder) / f"{vf1_save.SAVE_PREFIX}{slot}.ldw").read_bytes()).generation
     except (OSError, ValueError, IndexError, struct.error, vf1_save.SaveFormatError):
         return None
 
@@ -83,9 +84,9 @@ def append(folder: Path, slot: int, kind: str, lines: list[str], when: datetime,
         return None
     number = next_number(paths, kind)
     newest = paths[-1]
-    data = newest.read_bytes()
+    data = lp.long_path(newest).read_bytes()
     prefix = b"" if not data or data.endswith(b"\n") else b"\r\n"
     full = list(lines) + ([f"  Generation: {generation}"] if generation is not None else [])
-    with open(newest, "ab") as out:
+    with open(lp.long_path(newest), "ab") as out:
         out.write(prefix + record(kind, number, when, full).encode("utf-8"))
     return newest

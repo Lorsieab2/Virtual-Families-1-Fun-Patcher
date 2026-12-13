@@ -62,6 +62,7 @@ from datetime import datetime
 from pathlib import Path
 
 import vf1_genealogy as gen
+import vf1_long_paths as lp
 from vf1_window_text import E, T, W
 
 NODE_W = 106
@@ -557,7 +558,7 @@ class Edits:
         """The saved edits; none when there is no file.  A file that is not this format raises
         ValueError (it is never overwritten unasked)."""
         try:
-            data = json.loads(Path(path).read_text(encoding="utf-8"))
+            data = json.loads(lp.long_path(Path(path)).read_text(encoding="utf-8"))
         except FileNotFoundError:
             return cls()
         except (OSError, json.JSONDecodeError) as exc:
@@ -834,10 +835,10 @@ class Edits:
 
     def save(self, path: Path) -> None:
         path = Path(path)
-        path.parent.mkdir(parents=True, exist_ok=True)
+        lp.long_path(path.parent).mkdir(parents=True, exist_ok=True)
         temp = path.with_suffix(".tmp")
-        temp.write_text(json.dumps(self.to_data(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
-        temp.replace(path)
+        lp.long_path(temp).write_text(json.dumps(self.to_data(), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        lp.long_path(temp).replace(lp.long_path(path))
 
     def to_data(self) -> dict:
         return {"format": 1, "page_edits": clean_page_edits(self.page_edits), "title": self.title, "subtitle": self.subtitle,
@@ -5207,7 +5208,7 @@ def sheets_present(game: int, images: Path | None, village: gen.Village | None =
     out = {}
     for name in SHEETS[game]:
         path = Path(images) / name
-        if path.is_file():
+        if lp.long_path(path).is_file():
             out[name] = path
     if village is not None and out:
         out.update(toned_sheets(game, Path(images), village, edits))
@@ -5288,11 +5289,11 @@ def toned_sheets(game: int, images: Path, village: gen.Village, edits: "Edits | 
                     made.data[at:at + stride] = line
             data = made.to_png()
             path = folder / f"{tone:02d}-{hashlib.sha256(data).hexdigest()[:16]}-{sheet}"
-            if not path.is_file():
-                folder.mkdir(parents=True, exist_ok=True)
+            if not lp.long_path(path).is_file():
+                lp.long_path(folder).mkdir(parents=True, exist_ok=True)
                 temp = path.with_name(path.name + ".tmp")
-                temp.write_bytes(data)
-                temp.replace(path)
+                lp.long_path(temp).write_bytes(data)
+                lp.long_path(temp).replace(lp.long_path(path))
         except (OSError, pi.PictureError, ValueError):
             continue
         out[toned_name(tone, sheet)] = path
@@ -5313,7 +5314,7 @@ def head_boxes(path: Path) -> dict[int, tuple[int, int, int, int]]:
         return _BOXES[key]
     out: dict[int, tuple[int, int, int, int]] = {}
     try:
-        data = Path(path).read_bytes()
+        data = lp.long_path(Path(path)).read_bytes()
         if data[:8] != b"\x89PNG\r\n\x1a\n":
             raise ValueError
         at, idat, width, height = 8, [], 0, 0
@@ -5404,7 +5405,7 @@ def face_bands(present: dict, sheet: str | None, row: int | None) -> list[tuple[
 
 
 def _png_size(path: Path) -> tuple[int, int]:
-    head = path.read_bytes()[:24]
+    head = lp.long_path(path).read_bytes()[:24]
     return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
 
 
@@ -7713,7 +7714,7 @@ def picture_path(name: str, images: Path | None, library: dict | None = None) ->
         path = Path(folder) / name[4:] if folder is not None else None
     else:
         path = Path(name)
-    return path if path is not None and path.is_file() else None
+    return path if path is not None and lp.long_path(path).is_file() else None
 
 
 def presets_available(images: Path | None, library: dict | None = None) -> list[tuple]:
@@ -9190,7 +9191,7 @@ def _svg_backdrop(b: Backdrop, sc: Scene) -> str:
 def _href(path: Path) -> str:
     suffix = path.suffix.lower().lstrip(".")
     kind = "jpeg" if suffix in ("jpg", "jpeg") else suffix
-    return f"data:image/{kind};base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"
+    return f"data:image/{kind};base64,{base64.b64encode(lp.long_path(path).read_bytes()).decode('ascii')}"
 
 
 def _svg_sticker(s: Sticker) -> str:
@@ -9225,7 +9226,7 @@ def _svg_sticker(s: Sticker) -> str:
 
 def _picture_size(path: Path) -> tuple[int, int]:
     """A PNG's or JPEG's width and height, read from its header."""
-    data = Path(path).read_bytes()
+    data = lp.long_path(Path(path)).read_bytes()
     if data[:8] == b"\x89PNG\r\n\x1a\n":
         return struct.unpack(">II", data[16:24])
     if data[:4] in (b"GIF8",):
@@ -9273,7 +9274,7 @@ def to_svg(sc: Scene, present: dict, describe=None) -> str:
            f'<rect width="100%" height="100%" fill="{sc.background}"/>', "<defs>"]
     for name, path in present.items():
         w, h = _png_size(path)
-        data = base64.b64encode(Path(path).read_bytes()).decode("ascii")
+        data = base64.b64encode(lp.long_path(Path(path)).read_bytes()).decode("ascii")
         out.append(f'<image id="{ids[name]}" width="{w}" height="{h}" '
                    f'style="image-rendering:pixelated" href="data:image/png;base64,{data}"/>')
     out.append("</defs>")
@@ -9401,19 +9402,19 @@ def write(folder: Path, game: int, slot: int, images: Path | None, game_title: s
     arrange(village, Edits(sort=edits.sort))         # the report: the records' generations
     text = gen.report(village, game_title)
     out = Path(out) if out is not None else reports_folder(folder, slot)
-    out.mkdir(parents=True, exist_ok=True)
+    lp.long_path(out).mkdir(parents=True, exist_ok=True)
     stem = f"Virtual Families 1 Family Tree - Save {slot}"
     report_path = out / f"{stem}.txt"
-    report_path.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
+    lp.long_path(report_path).write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
     page_path = out / f"{stem}.html"
-    page_path.write_bytes(html_page("\n".join(to_svg(sc, present) for sc in pages), title, text,
+    lp.long_path(page_path).write_bytes(html_page("\n".join(to_svg(sc, present) for sc in pages), title, text,
                                     lay.background).encode("utf-8"))
     picture = out / f"{stem}.png"
     made = vf1_gdiplus.save_scene(pages[0], present, picture)
     for k, sc in enumerate(pages[1:], 2):        # the later pages beside the first
         vf1_gdiplus.save_scene(sc, present, out / f"{stem} - Page {k}.png")
-    for old in out.glob(f"{stem} - Page *.png"):  # pages an earlier, longer tree had
+    for old in lp.glob(out, f"{stem} - Page *.png"):  # pages an earlier, longer tree had
         number = old.stem.rpartition(" ")[2]
         if number.isdigit() and int(number) > len(pages):
-            old.unlink(missing_ok=True)
+            lp.long_path(old).unlink(missing_ok=True)
     return Written(report_path, page_path, picture if made else None)
