@@ -86,6 +86,7 @@
         "Click Upgrades next to Done in the store, then pick a page. Every cheat button asks you to confirm.",
         "Force Successful Pregnancy, Clothing and Hairstyles and Anti-Spam also need Free and Guaranteed Cheats.",
         "Story / Cheat Upgrades sets one family member's exact age, health, happiness, energy and Fed.",
+        "Family page: Enable Same-Sex Marriage (per family, off until ticked) makes every marriage candidate the same sex. Same-sex spouses have no babies; use Spawn child in house for children.",
         "It also has buttons to the story pages (Pick an Event, Roll the Dice, Revive, Family, Services). A value the game never makes asks first: at your own risk.",
         "Owned Upgrades... ticks every one-time upgrade you own (Home Improvements, Anti-spam, Special Upgrades). Change the ticks and Apply: it asks first. Turning one on is free.",
         "Off by default. Back up your saves first if you plan to experiment: use Back Up Saves on the Tools tab."
@@ -175,9 +176,11 @@
         "Adds Pick an Event to the Upgrades button: a list of all 71 of the game's Random Events, its Email Events and Popup Events by their own titles.",
         "Pick one and it happens through the game's own event, for $2,000, Roll the Dice's price (free with Free and Guaranteed Cheats).",
         "A Popup Event pops up as soon as the Upgrades menu is closed. An Email Event arrives on the computer: drop a family member on the computer to read it.",
-        "If it can't happen right now (for example The Little Visitor with no room for another child), nothing happens and the money is given back.",
-        "Its choices and effects are the game's own, good or bad. Back up your saves first if you care about the family.",
-        "The window shows the list on the left and the picked event on the right: what kind it is, where it shows and its price. Cancel (or Esc) closes it without picking or paying."
+        "If your family can't pay, a \"Not enough money\" box says so before the list opens. An event that can't happen now is marked \"not possible right now\", the right side says what it needs, and OK is off.",
+        "The Override box (unticked each time; a warning asks first) lets you pick such an event when what its own code needs is there. It happens anyway and may not make story sense.",
+        "Truly impossible events stay closed even with the override, and the right side says why.",
+        "If it still can't happen when it comes (for example The Little Visitor with no room for another child), nothing happens and the money is given back.",
+        "Back up your saves first. The window can be made bigger; type a letter to jump; Cancel (or Esc) closes it. The log writes every purchase, with \"Override: on\" when used."
       ]
     },
     {
@@ -986,6 +989,7 @@
         "Stretch to Screen: the picture fills the whole screen; everything looks a little wider.",
         "With the AI 4K Filter off, Stretch to Screen stretches the plain game picture (Pixel-Sharp: each game pixel a crisp square block).",
         "Keep Fix Vanilla Game Bugs on: it puts the mouse in the right spot.",
+        "While Fix Vanilla Game Bugs is off, Stretch to Screen is grayed out with a short note and the patch uses Off; your choice is kept for when you tick it again.",
         "Off in Default Patches, Select All Patches and Owner's Defaults. Patch again after a change."
       ]
     },

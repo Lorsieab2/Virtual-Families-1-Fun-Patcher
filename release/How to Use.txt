@@ -120,7 +120,9 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    content out of the game's own events and your custom
                    ones. Content Notes (on in Owner's Defaults only) start a
                    custom event about a sensitive subject with a short note.
-  Family           Enable Same-Sex Marriage; Allow Reroll of Marriage
+  Family           Enable Same-Sex Marriage (each family its own, off until
+                   ticked: every marriage candidate is then the same sex
+                   as your family member); Allow Reroll of Marriage
                    Candidates (Reject shows another one); Force Marriage
                    Email; Divorce Spouse (spouse leaves; WARNING:
                    permanently removes the spouse from the Family Tree and
@@ -414,7 +416,10 @@ The Upscaling tab: every picture setting, in one place. Picture size: Off
 (the game keeps its own shape) or Stretch to Screen (fills the whole screen,
 with the filter on or off; with it off, the plain game picture is stretched,
 each game pixel a crisp square block). Off and Stretch to Screen stay as you
-set them when the filter is ticked or unticked. AI 4K Filter (Sharp Full
+set them when the filter is ticked or unticked. Stretch to Screen needs Fix
+Vanilla Game Bugs: while it is off, Stretch to Screen is grayed out with a
+short note and the patch uses Off (your choice is kept for when you tick it
+again). AI 4K Filter (Sharp Full
 Screen Picture): its switch, then how the picture looks. AI 4K Filter (the
 default) redraws the picture sharp and smooth; Pixel-Sharp makes each game
 pixel a crisp square block, only the seams softened (the original art, big).
