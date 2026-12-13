@@ -41,6 +41,7 @@ static INT_PTR CALLBACK StoreCheatsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     case WM_INITDIALOG:
         HideWithoutFreeCheats(dlg, ID_SC_ANTISPAM);
         RefreshStoreCheats(dlg);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     case WM_COMMAND: {
         int pricesBefore = gVillage.priceMultiplier;
@@ -146,7 +147,7 @@ static int SetAllMalfunctions(bool on) {
 
 static INT_PTR CALLBACK HouseProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
-    case WM_INITDIALOG: return TRUE;
+    case WM_INITDIALOG: scroll_both_attach(dlg); return TRUE;
     case WM_COMMAND: {
         wchar_t s[96], log[160];      // log: the Family History log's line (English), when something was done
         log[0] = 0;
@@ -271,6 +272,7 @@ static INT_PTR CALLBACK PurchasesProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         int stop = 120;
         SendMessageW(GetDlgItem(dlg, ID_SU_LIST), LB_SETTABSTOPS, 1, (LPARAM)&stop);
         FillPurchases(dlg);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     }
     case WM_COMMAND: {
@@ -406,7 +408,7 @@ static void TimeControlsWarpClicked(HWND dlg) {
 
 static INT_PTR CALLBACK TimeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     switch (msg) {
-    case WM_INITDIALOG: RefreshTime(dlg); return TRUE;
+    case WM_INITDIALOG: RefreshTime(dlg); scroll_both_attach(dlg); return TRUE;
     case WM_COMMAND:
         switch (LOWORD(wp)) {
         case ID_TC_PAUSE: PauseGame(); break;
