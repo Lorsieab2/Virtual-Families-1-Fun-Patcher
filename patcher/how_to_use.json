@@ -338,10 +338,10 @@
     {
       "ids": ["ChangeSexAndGender"],
       "guide": [
-        "Adds Change sex... and Gender presentation: use the other sex's look to Upgrades, Villager Cheats, for the family member picked there (needs Cheat Upgrades). Free.",
+        "Adds Change sex... and Gender presentation: use the other sex's look to Change Appearance (the Details screen's Upgrades button) and to Upgrades, Villager Cheats (needs Cheat Upgrades). Free.",
         "Change sex asks Yes / No first, then changes the sex the game keeps; press it again to change it back. They are drawn with the other sex's hairstyles and outfits.",
         "The name, skills, career, marriage and parents stay. A pregnant family member stays pregnant. Babies follow the game's own rule: one female and one male.",
-        "Gender presentation only changes how they are drawn; the sex the game keeps stays as it is.",
+        "Gender presentation only changes how they are drawn; the sex the game keeps stays as it is. Each change of either is written to the Family History log.",
         "Off by default and in Select All Patches; Owner's Defaults ticks it, as in the Virtual Villagers patcher. Not yet tested in a running game, so back up your saves first."
       ]
     },

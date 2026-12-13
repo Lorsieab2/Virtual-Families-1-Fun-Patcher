@@ -372,13 +372,16 @@ tested in a running game.
 
 Change Sex and Gender Presentation (off by default and in Select All Patches;
 Owner's Defaults ticks it): Upgrades, Villager Cheats (needs Cheat Upgrades)
-gets a Looks area for the family member picked there. Change sex... asks Yes /
-No first (No is the default), then changes the sex the game keeps; press it
-again to change it back. Gender presentation: use the other sex's look only
+gets a Looks area for the family member picked there, and Change Appearance
+(the Details screen's Upgrades button) gets the same two. Change sex... asks
+Yes / No first (No is the default), then changes the sex the game keeps; press
+it again to change it back. Gender presentation: use the other sex's look only
 changes how they are drawn. The name, skills, career, marriage and parents
 never change, a pregnant family member stays pregnant, and babies follow the
-game's own rule (one female and one male). Free. Not yet tested in a running
-game.
+game's own rule (one female and one male). Free. Each change is written to the
+Family History log ("Old sex" / "New sex", or "Old gender presentation" /
+"New gender presentation"), and the Family Tree Maker keeps someone whose sex
+changed as one person. Not yet tested in a running game.
 
 Original Looks (on by default): keeps each family member's original look (sex,
 head and body; not the skin tone) from the first time the patcher sees them.

@@ -1702,6 +1702,10 @@ typedef void (__cdecl *LogsRecordFn)(const wchar_t *kind, int who, const wchar_t
 typedef void (__cdecl *LogsRecordSlotFn)(int slot, const wchar_t *kind, int who, const wchar_t *lines);
 typedef void (__cdecl *LogsLookFn)(int who, int oldHead, int oldBody, int newHead, int newBody, int oldSex, int newSex,
                                    const char *how);
+// The same with the gender presentation before and after (0 own look, 1 the other sex's look): VV's "Old gender
+// presentation" / "New gender presentation" lines.
+typedef void (__cdecl *LogsLookExFn)(int who, int oldHead, int oldBody, int newHead, int newBody, int oldSex,
+                                     int newSex, int oldShown, int newShown, const char *how);
 typedef void (__cdecl *LogsHowFn)(const wchar_t *how);
 static LogsValuesFn LogsValues;
 static LogsCheatFn LogsCheat;
@@ -1709,6 +1713,7 @@ static LogsTimeWarpFn LogsTimeWarp;
 static LogsRecordFn LogsRecord;
 static LogsRecordSlotFn LogsRecordSlot;
 static LogsLookFn LogsLook;
+static LogsLookExFn LogsLookEx;
 static LogsHowFn LogsConceptionHow;
 
 static bool LogOn() { return LogsEvent != 0; }
@@ -1837,6 +1842,7 @@ static void LoadLogsCompanion() {
     LogsRecord = (LogsRecordFn)GetProcAddress(logs, "VF1Logs_Record");
     LogsRecordSlot = (LogsRecordSlotFn)GetProcAddress(logs, "VF1Logs_RecordSlot");
     LogsLook = (LogsLookFn)GetProcAddress(logs, "VF1Logs_AppearanceChanged");
+    LogsLookEx = (LogsLookExFn)GetProcAddress(logs, "VF1Logs_AppearanceChangedEx");
     LogsConceptionHow = (LogsHowFn)GetProcAddress(logs, "VF1Logs_ConceptionHow");
 }
 
