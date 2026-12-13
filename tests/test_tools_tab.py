@@ -10,6 +10,7 @@ import pytest
 
 import vf1_patcher_gui as gui
 import vf1_save_backup as sb
+from save_snapshots import without_reconciliation_reports
 
 
 class NoProcesses:
@@ -81,8 +82,9 @@ def text_of(widget):
 
 
 def snapshot(folder):
-    return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*")
-            if p.is_file() and "Backups" not in p.relative_to(folder).parts}
+    """Every file but the backups and the read-only reconciliation's reports (save_snapshots)."""
+    return without_reconciliation_reports({p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*")
+                                           if p.is_file() and "Backups" not in p.relative_to(folder).parts})
 
 
 def test_the_tools_tab_has_both_tools_each_with_a_question_mark(app):
@@ -550,6 +552,31 @@ def test_move_into_an_empty_slot_has_one_question_over_the_list(app, save, monke
     dialog._vf1_start()
     assert asked == [] and len(previews) == 1
     assert {s.slot: s.name for s in cs.read_slots(save)} == {1: "Smith", 2: None, 3: None, 4: None, 5: "Jones"}
+    dialog.destroy()
+
+
+def test_a_move_recycles_the_old_reconciliation_report_and_says_so_in_the_run_log(app, save, monkeypatch):
+    import vf1_copy_slot as cs
+    import vf1_move_slot as ms
+    from test_delete_slot import Bin
+    copy_form_saves(save)
+    report = (save / "Virtual Families 1 Patcher" / "Save 2" / "Logs" / "Reconciliation"
+              / "Virtual Families 1 Reconciliation - Save 2.txt")
+    report.parent.mkdir(parents=True)
+    report.write_bytes(b"Save 2: Jones\r\n")
+    bin_ = Bin(save)
+    monkeypatch.setattr(ms, "_shell", bin_)
+    monkeypatch.setattr(ms, "too_long_for_the_recycle_bin", lambda path: False)
+    monkeypatch.setattr(app, "_ask_preview", lambda parent, title, message, lines, question: True)
+    monkeypatch.setattr(cs.save_backup, "WindowsProcesses", NoProcesses)
+    dialog = app._show_copy_dialog(app._save_folders()[1])
+    dialog._vf1_mode_var.set("move")
+    dialog._vf1_choose(1, 4)                                          # Jones into Save 5
+    dialog._vf1_start()
+    assert bin_.files == [report] and not report.exists()
+    log = app.log_text.get("1.0", "end")
+    assert ("Move Player Slot: Save 2's old reconciliation report (1 file(s) in Logs\\Reconciliation) was sent to the "
+            "Recycle Bin, not moved; Save 5's is written again the next time a family window shows it.") in log
     dialog.destroy()
 
 

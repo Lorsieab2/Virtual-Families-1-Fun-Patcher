@@ -151,7 +151,8 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
                            "BEFORE_SPEED_CHANGE", "BEFORE_COPY", "BEFORE_MOVE", "BEFORE_LAST_NAMES",
                            "BEFORE_SKIN_TONES", "BEFORE_REPAIR", "DELETING", "ENGINE_LOG", "PATCHER_SLOT_ROOT",
                            "SHARED", "RESTORED"),
-    "vf1_copy_slot.py": ("NOT_COPIED", "REPLACED", "LOGS_ROOT", "DATA", "EVENT_MAIL", "LAST_NAMES", "ITEM_SLOTS"),
+    "vf1_copy_slot.py": ("NOT_COPIED", "REGENERATED", "REPLACED", "LOGS_ROOT", "DATA", "EVENT_MAIL", "LAST_NAMES",
+                         "ITEM_SLOTS"),
     "vf1_move_slot.py": ("REPLACED",),
     # the Save Folder companion's file and folder names (the game's and the patcher's, never translated)
     "vf1_save_folder.py": ("PATCHER_FILES_FOLDER", "COMPANION", "CHOICE_FILE", "LDW", "LOG_FILE", "SWITCH_LOG",
@@ -160,6 +161,10 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_rename_family.py": ("LOGS_ROOT", "HISTORY_FOLDER"),
     "vf1_last_names.py": ("PATCHER_DATA", "FOLDER", "HEADER", "OWNER_NAMES", "VV_NAMES"),
     "vf1_retro_renames.py": ("RENAMED_LABEL", "RENAMED", "BACKFILLED", "SAME"),
+    # the report's file and folder names, the game's name and the record kinds it reads (the report stays English, as
+    # the logs do), and the Virtual Villagers patcher's answer that keeps a question asked
+    "vf1_reconcile.py": ("GAME_TITLE", "REPORT_FOLDER", "REPORT_NAME", "DECISION_KIND", "DEPARTURES", "LIFE",
+                         "DONT_KNOW"),
     "vf1_revive_backfill.py": ("FOLDER", "FIELDS", "ROLE_WORDS"),
     # the game folder's files Picture Studio copies for its Everything tab
     "vf1_picture_maker.py": ("EVERYTHING_ROOT_FILES",),

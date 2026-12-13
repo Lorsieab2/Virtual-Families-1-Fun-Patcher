@@ -18,6 +18,7 @@ import vf1_log_tools as lt
 import vf1_names
 import vf1_save as vs
 import vf1_save_backup as sb
+from save_snapshots import without_reconciliation_reports
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "vf1_saves"
 NOW = datetime(2026, 12, 3, 12, 0, 0)
@@ -540,5 +541,6 @@ def test_repair_refuses_a_running_game(app, folder, monkeypatch):
     dialog = app.repair_saves_and_logs()
     dialog._vf1_start()
     assert app.shown[-1][0] == "showerror" and "Quit the game first" in app.shown[-1][1][1]
-    assert tree(folder) == before
+    # Nothing changed but the read-only reconciliation's report, which the picker writes on its own (save_snapshots)
+    assert without_reconciliation_reports(tree(folder)) == before
     dialog.destroy()

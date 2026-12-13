@@ -576,3 +576,18 @@ def test_a_long_name_copied_from_a_slot_without_a_names_file(save):
     stored = rf.save_name((save / "Virtual Families4.ldw").read_bytes())
     assert vf1_names.read_slot(save, 4) == [vf1_names.Entry(stored, 19, name)]
     assert not vf1_names.names_path(save, 1).exists()
+
+
+def test_the_reconciliation_report_is_left_out_of_a_copy(save):
+    """Save <S>\\Logs\\Reconciliation (vf1_reconcile's report) is written again when a family window shows a slot; a
+    copy would name the source's slot, so it is left out and listed."""
+    import vf1_reconcile
+    assert cs.REGENERATED == ("Logs", vf1_reconcile.REPORT_FOLDER)
+    report = save / rf.LOGS_ROOT / "Save 1" / "Logs" / "Reconciliation" / "Virtual Families 1 Reconciliation - Save 1.txt"
+    report.parent.mkdir(parents=True)
+    report.write_bytes(b"Save 1: Smith\r\n")
+    result = cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
+    assert not (save / rf.LOGS_ROOT / "Save 4" / "Logs" / "Reconciliation").exists()
+    assert report.relative_to(save) in result.left_out
+    assert report.read_bytes() == b"Save 1: Smith\r\n"                  # the source's is only read
+    assert (save / rf.LOGS_ROOT / "Save 4" / "Logs" / "Family History" / "Family History 1.txt").is_file()

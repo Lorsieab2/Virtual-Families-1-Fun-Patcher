@@ -579,7 +579,7 @@ def _cut_line(tr, label: str, trailing: int, ending: bytes) -> str:
             else tr("log_tools.cut_nothing", "{file}: nothing else changed", file=label))
 
 
-def _family_part(entries: list) -> list:
+def family_part(entries: list) -> list:
     """The records of the family in the save: those after the last Evict Family or Start Over."""
     start = 0
     for i, e in enumerate(entries):
@@ -591,7 +591,7 @@ def _family_part(entries: list) -> list:
 def _check_history_against_save(report: Report, slot: int, log: _Log, save) -> None:
     label = T("log_tools.file_against_save", "{folder} (against the save)",
               folder=f"{LOGS}\\Save {slot}\\Logs\\Family History")
-    part = _family_part(log.entries)
+    part = family_part(log.entries)
     numbers: dict[tuple[str, int], int] = {}
     for e in log.entries:
         numbers[(e.kind, e.number)] = numbers.get((e.kind, e.number), 0) + 1
@@ -1179,7 +1179,7 @@ def plan_missing_deaths(save, entries: list, whole_of) -> tuple[list[MissingDeat
     from the tree's, which keeps the look they had when entered); two of one name and sex with fewer records are told
     apart by their head, or are left as they are and listed."""
     import vf1_revive_backfill as revive
-    part = _family_part(entries)
+    part = family_part(entries)
     recorded: dict[tuple[str, str], list[str]] = {}
     for e in part:
         if e.kind == "Death":

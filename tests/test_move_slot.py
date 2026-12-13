@@ -342,3 +342,51 @@ def test_a_failed_move_takes_the_family_moved_record_back_out(save):
     after = everything(save)
     assert {k: v for k, v in after.items() if not k.startswith("Backups/")} == \
         {k: v for k, v in before.items() if not k.startswith("Backups/")}
+
+
+def _report(save: Path) -> Path:
+    report = save / ROOT1 / "Logs" / "Reconciliation" / "Virtual Families 1 Reconciliation - Save 1.txt"
+    report.parent.mkdir(parents=True)
+    report.write_bytes(b"Save 1: Smith\r\n")
+    return report
+
+
+def test_the_old_reconciliation_report_goes_to_the_recycle_bin(save, monkeypatch):
+    """Save <S>'s reconciliation report is never moved: once the move is done it goes to the Recycle Bin (never deleted
+    for good), and its emptied folders go too. Save <T>'s is written again when a family window shows it."""
+    from test_delete_slot import Bin
+    monkeypatch.setattr(ms, "too_long_for_the_recycle_bin", lambda path: False)     # pytest's deep temp folder
+    report = _report(save)
+    plan = ms.plan_move(save, 1, 4)
+    assert plan.left_out == [report.relative_to(save)]
+    assert all(m.source != report for m in plan.moves)
+    assert any(line.startswith(str(report.relative_to(save)) + "  ->  the Recycle Bin (the old reconciliation report")
+               for line in plan.preview())
+    bin_ = Bin(save)
+    result = ms.move_slot(save, 1, 4, processes=Processes(), now=NOW, expected=plan.signature(), recycle=bin_)
+    assert bin_.calls == [[report]] and bin_.files == [report]
+    assert result.left_out == [report.relative_to(save)] and result.recycled == [report] and result.not_recycled == []
+    assert (bin_.place / f"0-{report.name}").read_bytes() == b"Save 1: Smith\r\n"       # in the Recycle Bin
+    assert not (save / ROOT1).exists(), "Logs\\Reconciliation, and with it Save 1's folder, went once empty"
+    assert not any(k.startswith(ROOT4 + "/Logs/Reconciliation") for k in everything(save))
+    assert rf.save_name((save / "Virtual Families4.ldw").read_bytes()) == "Smith"
+
+
+def test_a_report_the_recycle_bin_refuses_stays_and_is_listed(save, monkeypatch):
+    from test_delete_slot import Bin
+    monkeypatch.setattr(ms, "too_long_for_the_recycle_bin", lambda path: False)
+    report = _report(save)
+    result = ms.move_slot(save, 1, 4, processes=Processes(), now=NOW, recycle=Bin(save, fail_on=1))
+    assert result.recycled == [] and result.not_recycled == [report] and "0x78" in result.recycle_problem
+    assert report.read_bytes() == b"Save 1: Smith\r\n"                          # never deleted
+    assert rf.save_name((save / "Virtual Families4.ldw").read_bytes()) == "Smith"   # the move itself stands
+
+
+def test_a_report_past_the_recycle_bins_length_stays_and_is_never_sent(save, monkeypatch):
+    from test_delete_slot import Bin
+    report = _report(save)
+    monkeypatch.setattr(ms, "too_long_for_the_recycle_bin", lambda path: Path(path) == report)
+    bin_ = Bin(save)
+    result = ms.move_slot(save, 1, 4, processes=Processes(), now=NOW, recycle=bin_)
+    assert bin_.calls == [] and result.not_recycled == [report] and "260 characters" in result.recycle_problem
+    assert report.read_bytes() == b"Save 1: Smith\r\n"

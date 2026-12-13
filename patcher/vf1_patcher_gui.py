@@ -41,6 +41,7 @@ import vf1_move_slot as move_slot  # noqa: E402
 import vf1_game_mechanics as game_mechanics  # noqa: E402
 import vf1_game_speed as game_speed  # noqa: E402
 import vf1_log_tools as log_tools  # noqa: E402
+import vf1_reconcile_view as reconcile_view  # noqa: E402
 import vf1_save_backup as save_backup  # noqa: E402
 import vf1_skin_tones as skin_tones  # noqa: E402
 import vf1_picture_image as pi  # noqa: E402
@@ -4560,6 +4561,9 @@ class VF1PatcherGUI:
         rename_button = ttk.Button(buttons, text=T("gui.rename_button", "Rename"))
         rename_button.pack(side="left")
         ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
+        reconcile_var = tk.StringVar()      # the read-only reconciliation's one line (vf1_reconcile_view)
+        ttk.Label(frame, textvariable=reconcile_var, wraplength=560, justify="left").grid(
+            row=6, column=0, columnspan=3, sticky="w", pady=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -4574,6 +4578,7 @@ class VF1PatcherGUI:
             counter_var.set(rename_family.room_text(name))
             counter.configure(foreground="#a01010" if rename_family.room_used(name) > rename_family.MAX_LENGTH else "")
             info = chosen_slot()
+            reconcile_view.show(dialog, reconcile_var, folder(), reconcile_view.slot_of(folder(), info))
             problem = None
             if folder() is None:
                 problem = T("gui.no_save_folder_found", "No save folder was found for this game.")
@@ -4733,6 +4738,9 @@ class VF1PatcherGUI:
                                else T("gui.check_button", "Check"))
         go_button.pack(side="left")
         ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
+        reconcile_var = tk.StringVar()      # the read-only reconciliation's one line (vf1_reconcile_view)
+        ttk.Label(frame, textvariable=reconcile_var, wraplength=560, justify="left").grid(
+            row=5, column=0, columnspan=3, sticky="w", pady=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -4745,6 +4753,7 @@ class VF1PatcherGUI:
             return info if info is not None and where is not None and _has_save(where, info) else None
 
         def refresh(*_args) -> None:
+            reconcile_view.show(dialog, reconcile_var, folder(), reconcile_view.slot_of(folder(), chosen()))
             problem = None
             if folder() is None:
                 problem = T("gui.no_save_folder_found", "No save folder was found for this game.")
@@ -5149,6 +5158,9 @@ class VF1PatcherGUI:
         save_button = ttk.Button(buttons, text=T("gui.save_button", "Save"))
         save_button.pack(side="left", padx=(16, 0))
         ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
+        reconcile_var = tk.StringVar()      # the read-only reconciliation's one line (vf1_reconcile_view)
+        ttk.Label(frame, textvariable=reconcile_var, wraplength=640, justify="left").grid(
+            row=9, column=0, columnspan=4, sticky="w", pady=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -5240,6 +5252,7 @@ class VF1PatcherGUI:
             refresh_check()
 
         def refresh_check(*_args) -> None:
+            reconcile_view.show(dialog, reconcile_var, folder(), reconcile_view.slot_of(folder(), chosen_slot()))
             problem = None
             tree = state["tree"]
             if folder() is None:
@@ -5903,6 +5916,9 @@ class VF1PatcherGUI:
         copy_button = ttk.Button(buttons, text=button_words["copy"])
         copy_button.pack(side="left")
         ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
+        reconcile_var = tk.StringVar()      # the read-only reconciliation's one line (vf1_reconcile_view)
+        ttk.Label(frame, textvariable=reconcile_var, wraplength=560, justify="left").grid(
+            row=8, column=0, columnspan=3, sticky="w", pady=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -5918,6 +5934,8 @@ class VF1PatcherGUI:
         def refresh_check(*_args) -> None:
             name = name_var.get()
             how = mode()
+            reconcile_view.show(dialog, reconcile_var, folder(), reconcile_view.slot_of(
+                folder(), chosen(source_list, "deletable" if how == "delete" else "families")), export=False)
             from_label.configure(text=from_words[how])
             to_label.configure(text="" if how == "delete" else T("gui.into_slot_label", "Into slot:"))
             target_list.configure(state="disabled" if how == "delete" else "normal")
@@ -6033,6 +6051,17 @@ class VF1PatcherGUI:
                 return
             self.status_var.set(T("gui.moved_status", "Move Player Slot: {name} moved from Save {source} to Save "
                                   "{target}.", name=result.name, source=result.source, target=result.target))
+            if result.recycled:
+                self._append_log(E("gui.moved_report_recycled_log", "Move Player Slot: Save {source}'s old "
+                                   "reconciliation report ({count} file(s) in Logs\\Reconciliation) was sent to the "
+                                   "Recycle Bin, not moved; Save {target}'s is written again the next time a family "
+                                   "window shows it.", source=result.source, target=result.target,
+                                   count=len(result.recycled)) + "\n")
+            if result.not_recycled:
+                self._append_log(E("gui.moved_report_left_log", "Move Player Slot: Save {source}'s old reconciliation "
+                                   "report could not be sent to the Recycle Bin ({problem}); it is still here:",
+                                   source=result.source, problem=result.recycle_problem) + "\n"
+                                 + "".join(f"  {lp.shown_path(p)}\n" for p in result.not_recycled))
             aside = ("\n\n" + T("gui.moved_aside", "What Save {target} held before is kept in {folder}.",
                                 target=result.target, folder=result.set_aside)
                      if result.set_aside else "")
@@ -6134,6 +6163,12 @@ class VF1PatcherGUI:
             old_name = result.old_name or T("gui.no_name", "(no name)")
             self.status_var.set(T("gui.copied_status", "Copy Player Slot: {old} was copied to Save {target} as "
                                   "{new}.", old=old_name, target=result.target, new=result.new_name))
+            report_left = [p for p in result.left_out if copy_slot.regenerated(Path(*p.parts[2:]))]
+            if report_left:
+                self._append_log(E("gui.copied_left_out_log", "Copy Player Slot: Save {source}'s Logs\\Reconciliation "
+                                   "({count} file(s)) was left out of the copy; Save {target}'s is written again the "
+                                   "next time a family window shows it.", source=result.source, target=result.target,
+                                   count=len(report_left)) + "\n")
             if result.replaced:
                 cleared = " " + T("gui.copy_cleared_replaced", "{family}'s files were moved into {folder}.",
                                   family=result.replaced_name or T("gui.the_old_family", "The old family"),
@@ -6324,6 +6359,9 @@ class VF1PatcherGUI:
         apply_button = ttk.Button(buttons, text=T("gui.apply_button", "Apply"))
         apply_button.pack(side="left")
         ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="left", padx=(8, 0))
+        reconcile_var = tk.StringVar()      # the read-only reconciliation's one line (vf1_reconcile_view)
+        ttk.Label(frame, textvariable=reconcile_var, wraplength=560, justify="left").grid(
+            row=7, column=0, columnspan=3, sticky="w", pady=(8, 0))
 
         def folder() -> Path | None:
             index = folder_box.current()
@@ -6385,6 +6423,7 @@ class VF1PatcherGUI:
                                         foreground="#c00000" if changed else "")
 
         def refresh_check(*_args) -> None:
+            reconcile_view.show(dialog, reconcile_var, folder(), reconcile_view.slot_of(folder(), chosen_slot()))
             family = state["family"]
             problem = None
             if folder() is None:
@@ -6880,6 +6919,9 @@ class VF1PatcherGUI:
         pick_label = ttk.Label(pick_row, text=T("gui.pause_none_chosen", "Set other saves to Paused: none chosen"))
         pause_button = ttk.Button(frame, text=T("gui.pause_button", "Set the saves to Paused"))
         pause_button.grid(row=10, column=0, columnspan=3, sticky="w", pady=(6, 0))
+        reconcile_var = tk.StringVar()      # the read-only reconciliation's one line (vf1_reconcile_view)
+        ttk.Label(frame, textvariable=reconcile_var, wraplength=560, justify="left").grid(
+            row=11, column=0, columnspan=3, sticky="w", pady=(8, 0))
         unpaused: list[Path] = []
 
         def show_picked() -> None:
@@ -6962,6 +7004,7 @@ class VF1PatcherGUI:
 
         def check(*_args) -> None:
             info = chosen_slot()
+            reconcile_view.show(dialog, reconcile_var, folder(), reconcile_view.slot_of(folder(), info))
             target = target_var.get()
             if folder() is None:
                 problem = T("gui.no_save_folder_found", "No save folder was found for this game.")
