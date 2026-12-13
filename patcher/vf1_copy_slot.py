@@ -106,6 +106,7 @@ from datetime import datetime
 from pathlib import Path
 
 import vf1_genealogy as gen
+import vf1_long_paths as lp
 import vf1_names
 import vf1_rename_family as rename
 import vf1_text
@@ -184,7 +185,7 @@ class SlotInfo:
 def read_slots(folder: Path) -> list[SlotInfo]:
     """Each slot: its family name, and whether it is empty."""
     try:
-        options = rename.options_path(folder).read_bytes()
+        options = lp.long_path(rename.options_path(folder)).read_bytes()
     except OSError:
         options = b""
     out: list[SlotInfo] = []
@@ -192,7 +193,7 @@ def read_slots(folder: Path) -> list[SlotInfo]:
         path = rename.save_path(folder, slot)
         used = slot_used(options, slot) if options else None
         try:
-            data = path.read_bytes()
+            data = lp.long_path(path).read_bytes()
         except FileNotFoundError:
             out.append(SlotInfo(slot, None, False, used, T("copy_slot.no_family", "This slot has no family.")))
             continue
@@ -247,25 +248,25 @@ def slot_files(folder: Path, slot: int) -> list[Path]:
     out: list[Path] = []
     for number in _numbers(slot):
         name = f"{save_format.SAVE_PREFIX}{number}.ldw"
-        if (folder / name).is_file():
+        if lp.long_path(folder / name).is_file():
             out.append(Path(name))
     ini = Path(DATA) / f"Slot {slot}.ini"
-    if (folder / ini).is_file():
+    if lp.long_path(folder / ini).is_file():
         out.append(ini)
     for sub in ("Children", "Revive", "Skin Tones", "Outfits", EVENT_MAIL, vf1_names.FOLDER, LAST_NAMES, ITEM_SLOTS):
         where = folder / DATA / sub
         try:
-            entries = sorted(where.iterdir(), key=lambda p: p.name.casefold())
+            entries = sorted(lp.iterdir(where), key=lambda p: p.name.casefold())
         except OSError:
             entries = []
         for entry in entries:
             pattern = (_NAMES if sub == vf1_names.FOLDER else _LAST_NAMES if sub == LAST_NAMES
                        else _ITEM_SLOTS if sub == ITEM_SLOTS else _SIDECAR)
             match = pattern.match(entry.name)
-            if match and entry.is_file() and int(match.group(1)) in _numbers(slot):
+            if match and lp.long_path(entry).is_file() and int(match.group(1)) in _numbers(slot):
                 out.append(Path(DATA) / sub / entry.name)
     root = slot_root(folder, slot)
-    if root.is_dir():
+    if lp.long_path(root).is_dir():
         for relative in save_backup.files_to_back_up(root):        # every file there but its Backups folder
             out.append(root.relative_to(folder) / relative)
     return out
@@ -277,7 +278,7 @@ def leftovers(folder: Path, slot: int) -> list[Path]:
     the whole "Virtual Families 1 Patcher\\Save <N>" folder (its Backups included, kept with it)."""
     out = [path for path in slot_files(folder, slot) if path.parts[0].casefold() != LOGS_ROOT.casefold()]
     root = slot_root(folder, slot)
-    if root.exists():
+    if lp.long_path(root).exists():
         out.append(root.relative_to(folder))
     return out
 
@@ -293,7 +294,7 @@ def set_aside_folder(folder: Path, when: datetime, slot: int, old_name: str | No
     backups = folder / save_backup.BACKUPS_FOLDER
     for attempt in range(1, 1000):
         candidate = backups / (base if attempt == 1 else f"{base} ({attempt})")
-        if not candidate.exists():
+        if not lp.long_path(candidate).exists():
             return candidate
     raise CopyError(T("copy_slot.too_many", "Too many folders named {name} in {folder}.", name=base, folder=backups))
 
@@ -362,7 +363,7 @@ def _history_number(path: Path) -> int | None:
 
 def _read(path: Path) -> bytes:
     try:
-        return path.read_bytes()
+        return lp.long_path(path).read_bytes()
     except OSError as exc:
         raise CopyError(T("copy_slot.could_not_read", "Could not read {file}: {error}", file=path.name,
                           error=exc)) from exc
@@ -381,7 +382,7 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
         raise CopyError(problem)
     save = rename.save_path(folder, source)
     try:
-        data = save.read_bytes()
+        data = lp.long_path(save).read_bytes()
     except FileNotFoundError as exc:
         raise CopyError(T("copy_slot.no_family_in", "Save {slot} has no family ({file} is missing).", slot=source,
                           file=save.name)) from exc
@@ -411,7 +412,7 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
     # The game's own test: a slot holds a family when its "<N>.ldw" is there; the options file's flag and name
     # for it are only what the menu showed at the last start (module docstring).
     target_file = rename.save_path(folder, target)
-    target_save = _read(target_file) if target_file.exists() else None
+    target_save = _read(target_file) if lp.long_path(target_file).exists() else None
     if target_save is not None and not replace:
         raise CopyError(T("copy_slot.holds_a_family", "Save {slot} holds a family. Copy Player Slot replaces a family "
                           "only when you answer Yes to replacing it; nothing was changed.", slot=target))
@@ -433,7 +434,7 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
     targets: dict[int, bytes] = {}
     for number in _numbers(source):
         path = folder / f"{save_format.SAVE_PREFIX}{number}.ldw"
-        if not path.is_file():
+        if not lp.long_path(path).is_file():
             continue
         raw = data if number == source else _read(path)
         copy = raw
@@ -512,18 +513,18 @@ def _write_atomically(path: Path, data: bytes) -> None:
     """Replace (or make) ``path`` with ``data`` through a temporary file beside it, then verify."""
     temporary = path.with_name(f"{path.name}.copy-{uuid.uuid4().hex[:12]}.tmp")
     try:
-        with temporary.open("xb") as handle:
+        with lp.long_path(temporary).open("xb") as handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        os.replace(lp.long_path(temporary), lp.long_path(path))
     except BaseException:
         try:
-            temporary.unlink()
+            lp.long_path(temporary).unlink()
         except OSError:
             pass
         raise
-    if path.read_bytes() != data:
+    if lp.long_path(path).read_bytes() != data:
         raise CopyError(T("copy_slot.not_read_back", "{file} did not read back as written.", file=path.name))
 
 
@@ -569,7 +570,7 @@ def _refuse_if_running(folder: Path, processes: save_backup.ProcessController) -
 def _remove_folders(made: list[Path]) -> None:
     for directory in sorted(made, key=lambda p: len(p.parts), reverse=True):
         try:
-            directory.rmdir()
+            lp.long_path(directory).rmdir()
         except OSError:
             pass
 
@@ -583,16 +584,16 @@ def _undo(folder: Path, done: list[Write], made: list[Path], moved: list[tuple[P
         path = folder / write.path
         try:
             if write.original is None:
-                if path.exists():
-                    path.unlink()
-            elif not path.exists() or path.read_bytes() != write.original:
+                if lp.long_path(path).exists():
+                    lp.long_path(path).unlink()
+            elif not lp.long_path(path).exists() or lp.long_path(path).read_bytes() != write.original:
                 _write_atomically(path, write.original)
         except (OSError, CopyError) as exc:
             problems.append(f"{write.path}: {exc}")
     _remove_folders(made)                       # a new "Save <T>" first, so the old one can move back
     for relative, aside in reversed(moved):
         try:
-            os.rename(aside, folder / relative)
+            os.rename(lp.long_path(aside), lp.long_path(folder / relative))
         except OSError as exc:
             problems.append(T("copy_slot.not_moved_back", "{file} (it is in {place}): {error}", file=relative,
                               place=aside, error=exc))
@@ -603,18 +604,18 @@ def _undo(folder: Path, done: list[Write], made: list[Path], moved: list[tuple[P
 def _make_folders(path: Path, made: list[Path]) -> None:
     missing: list[Path] = []
     parent = path.parent
-    while not parent.exists():
+    while not lp.long_path(parent).exists():
         missing.append(parent)
         parent = parent.parent
     for directory in reversed(missing):
-        directory.mkdir()
+        lp.long_path(directory).mkdir()
         made.append(directory)
 
 
 def _target_as_planned(plan: CopyPlan) -> None:
     """The target holds what the plan read: the same save (or none), and the same files to move aside."""
     path = rename.save_path(plan.folder, plan.target)
-    now = path.read_bytes() if path.exists() else None
+    now = lp.long_path(path).read_bytes() if lp.long_path(path).exists() else None
     if now != plan.target_save:
         raise CopyError(T("copy_slot.save_changed", "Save {slot} changed while the copy was being made.",
                           slot=plan.target))
@@ -658,17 +659,17 @@ def copy_slot(
     try:
         _target_as_planned(plan)
         if plan.aside_folder is not None:
-            if plan.aside_folder.exists():
+            if lp.long_path(plan.aside_folder).exists():
                 raise CopyError(T("copy_slot.already_there", "{name} is already there; try again in a moment.",
                                   name=plan.aside_folder.name))
             for relative in plan.set_aside:
                 aside = plan.aside_folder / relative
                 _make_folders(aside, aside_made)
-                os.rename(folder / relative, aside)
+                os.rename(lp.long_path(folder / relative), lp.long_path(aside))
                 moved.append((relative, aside))
         for write in plan.writes:
             path = folder / write.path
-            if path.exists():
+            if lp.long_path(path).exists():
                 raise CopyError(T("copy_slot.changed_meanwhile", "{file} changed while the copy was being made.",
                                   file=write.path))
             _make_folders(path, made)
@@ -677,14 +678,14 @@ def copy_slot(
         _refuse_if_running(folder, controller)
         options = plan.options
         assert options is not None
-        if (folder / options.path).read_bytes() != options.original:
+        if lp.long_path(folder / options.path).read_bytes() != options.original:
             raise CopyError(T("copy_slot.changed_meanwhile", "{file} changed while the copy was being made.",
                               file=options.path))
         done.append(options)
         _write_atomically(folder / options.path, options.data)
         # Read the copy back through the same readers the slot list uses.
-        menu = (folder / options.path).read_bytes()
-        copied = rename.save_path(folder, target).read_bytes()
+        menu = lp.long_path(folder / options.path).read_bytes()
+        copied = lp.long_path(rename.save_path(folder, target)).read_bytes()
         book = vf1_names.Book(folder)
         if book.full(target, rename.save_name(copied) or "") != new_name \
                 or book.full(target, rename.menu_name(menu, target) or "") != new_name \
@@ -692,7 +693,7 @@ def copy_slot(
             raise CopyError(T("copy_slot.no_new_name", "Save {slot} does not hold the new name.", slot=target))
         save_format.parse_save(copied)
         for write in plan.writes:
-            if (folder / write.path).read_bytes() != write.data:
+            if lp.long_path(folder / write.path).read_bytes() != write.data:
                 raise CopyError(T("copy_slot.not_read_back", "{file} did not read back as written.", file=write.path))
     except (OSError, CopyError, save_format.SaveFormatError) as exc:
         problems = _undo(folder, done, made, moved, aside_made)

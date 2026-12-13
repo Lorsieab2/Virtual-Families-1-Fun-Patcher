@@ -13,6 +13,8 @@ import threading
 from ctypes import wintypes as W
 from pathlib import Path
 
+import vf1_long_paths as lp
+
 ENCODERS = {
     ".png": "{557CF406-1A04-11D3-9A73-0000F81EF32E}",
     ".jpg": "{557CF401-1A04-11D3-9A73-0000F81EF32E}",
@@ -184,11 +186,11 @@ def _save_scene(sc, present: dict, path: Path, scale: float, quality: int, trans
             params = EncoderParameters(1)
             params.Parameter[0] = EncoderParameter(GUID.parse(JPEG_QUALITY), 1, 4,
                                                    ctypes.cast(ctypes.byref(value), ctypes.c_void_p))
-        path.parent.mkdir(parents=True, exist_ok=True)
+        lp.long_path(path.parent).mkdir(parents=True, exist_ok=True)
         temp = path.with_name(path.name + ".tmp")
-        gdi._check(g.GdipSaveImageToFile(bitmap, ctypes.c_wchar_p(str(temp)), ctypes.byref(clsid),
+        gdi._check(g.GdipSaveImageToFile(bitmap, ctypes.c_wchar_p(str(lp.long_path(temp))), ctypes.byref(clsid),
                                          ctypes.byref(params) if params is not None else None), "save the picture")
-        temp.replace(path)
+        lp.long_path(temp).replace(lp.long_path(path))
         return True
     finally:
         for image in images.values():

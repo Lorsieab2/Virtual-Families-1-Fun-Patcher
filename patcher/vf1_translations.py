@@ -27,6 +27,7 @@ import threading
 import urllib.parse
 
 import translation_format as tfmt
+import vf1_long_paths
 from vf1_window_text import E, T, W
 
 HERE = Path(__file__).resolve().parent
@@ -362,6 +363,12 @@ def recycle(paths: list[Path], operation=None, query=None) -> None:
     paths = [Path(p).resolve() for p in paths]
     if not paths:
         return
+    # Windows' shell takes no path of 260 characters or more (no \\?\ form): refused here, before anything is
+    # touched, so such a file is never deleted for good or left half-moved; it stays where it is.
+    too_long = [p.name for p in paths if vf1_long_paths.too_long(p)]
+    if too_long:
+        raise OSError(T("translations.recycle_too_long", "The Recycle Bin cannot take a path of 260 characters or "
+                        "more, so nothing was moved: {names}", names=", ".join(too_long)))
     missing = [p.name for p in paths if not (p.is_file() or p.is_dir())]
     if missing:
         raise OSError("Not found: " + ", ".join(missing))

@@ -72,6 +72,7 @@ from datetime import datetime
 from pathlib import Path
 
 import vf1_genealogy as gen
+import vf1_long_paths as lp
 import vf1_names
 import vf1_save as save_format
 import vf1_save_backup as save_backup
@@ -229,7 +230,7 @@ class SlotInfo:
 def read_slots(folder: Path) -> list[SlotInfo]:
     """Each slot's family name, from its save."""
     try:
-        options = options_path(folder).read_bytes()
+        options = lp.long_path(options_path(folder)).read_bytes()
     except OSError:
         options = b""
     options_ok = bool(options) and menu_name(options, 1) is not None
@@ -238,7 +239,7 @@ def read_slots(folder: Path) -> list[SlotInfo]:
     for slot in SLOTS:
         path = save_path(folder, slot)
         try:
-            data = path.read_bytes()
+            data = lp.long_path(path).read_bytes()
         except FileNotFoundError:
             slots.append(SlotInfo(slot, None, T("rename_family.no_family", "This slot has no family.")))
             continue
@@ -278,18 +279,18 @@ def _write_atomically(path: Path, data: bytes) -> None:
     """Replace ``path`` with ``data`` through a temporary file, then verify."""
     temporary = path.with_name(f"{path.name}.rename-{uuid.uuid4().hex[:12]}.tmp")   # a leftover never blocks the next one
     try:
-        with temporary.open("xb") as handle:
+        with lp.long_path(temporary).open("xb") as handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        os.replace(lp.long_path(temporary), lp.long_path(path))
     except BaseException:
         try:
-            temporary.unlink()
+            lp.long_path(temporary).unlink()
         except OSError:
             pass
         raise
-    if path.read_bytes() != data:
+    if lp.long_path(path).read_bytes() != data:
         raise RenameError(T("rename_family.not_read_back", "{file} did not read back as written.", file=path.name))
 
 
@@ -351,7 +352,7 @@ def stored_name(folder: Path, slot: int, new_name: str) -> tuple[str, NamesChang
         return stored, None
     path = vf1_names.names_path(folder, slot)
     try:
-        original = path.read_bytes()
+        original = lp.long_path(path).read_bytes()
     except FileNotFoundError:
         original = None
     except OSError as exc:
@@ -366,7 +367,7 @@ def plan_save_changes(folder: Path, slot: int, new_name: str) -> tuple[str, list
     stores it (stored_name)."""
     save = save_path(folder, slot)
     try:
-        data = save.read_bytes()
+        data = lp.long_path(save).read_bytes()
     except FileNotFoundError as exc:
         raise RenameError(T("rename_family.no_family_in", "Save {slot} has no family ({file} is missing).", slot=slot,
                             file=save.name)) from exc
@@ -386,7 +387,7 @@ def plan_save_changes(folder: Path, slot: int, new_name: str) -> tuple[str, list
     stored, _ = stored_name(folder, slot, new_name)
     options = options_path(folder)
     try:
-        menu = options.read_bytes()
+        menu = lp.long_path(options).read_bytes()
     except OSError as exc:
         raise RenameError(T("rename_family.menu_could_not_read", "Could not read the slot menu file {file}: {error}",
                             file=options.name, error=exc)) from exc
@@ -398,7 +399,7 @@ def plan_save_changes(folder: Path, slot: int, new_name: str) -> tuple[str, list
     for step in GENERATIONS:
         path = save_path(folder, slot + step)
         try:
-            older = path.read_bytes()
+            older = lp.long_path(path).read_bytes()
         except FileNotFoundError:
             continue
         except OSError as exc:
@@ -423,7 +424,7 @@ def children_match(path: Path, save: bytes) -> bool:
     """True when the Children (or Revive) file at ``path`` validates and names ``save``'s hash and size (what vf1kids
     and vf1revive check)."""
     try:
-        return gen.sidecar_key(path.read_bytes()) == (gen.fnv1a64(save), len(save))
+        return gen.sidecar_key(lp.long_path(path).read_bytes()) == (gen.fnv1a64(save), len(save))
     except OSError:
         return False
 
@@ -436,12 +437,12 @@ def newest_history(folder: Path, slot: int) -> Path | None:
     """The slot's newest Family History file, or None when it has none."""
     best: tuple[int, Path] | None = None
     try:
-        entries = list(history_folder(folder, slot).iterdir())
+        entries = list(lp.iterdir(history_folder(folder, slot)))
     except OSError:
         return None
     for entry in entries:
         match = _HISTORY_FILE.match(entry.name)
-        if match and entry.is_file() and (best is None or int(match.group(1)) > best[0]):
+        if match and lp.long_path(entry).is_file() and (best is None or int(match.group(1)) > best[0]):
             best = (int(match.group(1)), entry)
     return None if best is None else best[1]
 
@@ -462,11 +463,11 @@ def plan_log_notes(folder: Path, slot: int, old: str, new: str, when: datetime) 
         return []
     number = 1
     try:
-        for entry in history_folder(folder, slot).iterdir():
-            if _HISTORY_FILE.match(entry.name) and entry.is_file():
-                text = vf1_text.decode_lines(entry.read_bytes())
+        for entry in lp.iterdir(history_folder(folder, slot)):
+            if _HISTORY_FILE.match(entry.name) and lp.long_path(entry).is_file():
+                text = vf1_text.decode_lines(lp.long_path(entry).read_bytes())
                 number = max([number] + [int(n) + 1 for n in _RENAMED.findall(text)])
-        data = path.read_bytes()
+        data = lp.long_path(path).read_bytes()
     except OSError as exc:
         raise RenameError(T("rename_family.log_could_not_read", "Could not read the log {file}: {error}",
                             file=path.name, error=exc)) from exc
@@ -479,14 +480,14 @@ def _restore(changes: list[FileChange], notes: list[LogNote]) -> list[str]:
     problems: list[str] = []
     for change in reversed(changes):
         try:
-            if change.path.read_bytes() != change.original:
+            if lp.long_path(change.path).read_bytes() != change.original:
                 _write_atomically(change.path, change.original)
         except (OSError, RenameError) as exc:
             problems.append(f"{change.path.name}: {exc}")
     for note in reversed(notes):
         try:
-            if note.path.stat().st_size != note.original_size:
-                with note.path.open("r+b") as handle:
+            if lp.long_path(note.path).stat().st_size != note.original_size:
+                with lp.long_path(note.path).open("r+b") as handle:
                     handle.truncate(note.original_size)
         except OSError as exc:
             problems.append(f"{note.path.name}: {exc}")
@@ -531,29 +532,29 @@ def rename_family(
     names_written = False
     try:
         if names is not None:                       # the whole name first: a short form never stands alone
-            current = names.path.read_bytes() if names.path.exists() else None
+            current = lp.long_path(names.path).read_bytes() if lp.long_path(names.path).exists() else None
             if current != names.original:
                 raise RenameError(T("rename_family.changed_meanwhile", "{file} changed while it was being renamed.",
                                     file=names.path.name))
-            names.path.parent.mkdir(parents=True, exist_ok=True)
+            lp.long_path(names.path.parent).mkdir(parents=True, exist_ok=True)
             names_written = True
             _write_atomically(names.path, names.updated)
         for change in changes:
-            if change.path.read_bytes() != change.original:
+            if lp.long_path(change.path).read_bytes() != change.original:
                 raise RenameError(T("rename_family.changed_meanwhile", "{file} changed while it was being renamed.",
                                     file=change.path.name))
             done.append(change)
             _write_atomically(change.path, change.updated)
         for note in notes:
             appended.append(note)
-            with note.path.open("ab") as handle:
+            with lp.long_path(note.path).open("ab") as handle:
                 if handle.tell() != note.original_size:
                     raise RenameError(T("rename_family.changed_meanwhile", "{file} changed while it was being renamed.",
                                         file=note.path.name))
                 handle.write(note.text)
                 handle.flush()
                 os.fsync(handle.fileno())
-            with note.path.open("rb") as handle:
+            with lp.long_path(note.path).open("rb") as handle:
                 handle.seek(note.original_size)
                 if handle.read() != note.text:
                     raise RenameError(T("rename_family.not_read_back", "{file} did not read back as written.",
@@ -561,7 +562,7 @@ def rename_family(
         # Read every file back through the same readers the listing uses.
         options = options_path(folder)
         for change in changes:
-            data = change.path.read_bytes()
+            data = lp.long_path(change.path).read_bytes()
             if change in children:
                 if data != change.updated or not any(
                         children_match(change.path, other.updated) for other in changes if other not in children):
@@ -579,7 +580,7 @@ def rename_family(
         if names_written:
             try:
                 if names.original is None:
-                    names.path.unlink(missing_ok=True)
+                    lp.long_path(names.path).unlink(missing_ok=True)
                 else:
                     _write_atomically(names.path, names.original)
             except (OSError, RenameError) as undo:
