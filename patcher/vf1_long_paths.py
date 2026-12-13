@@ -43,6 +43,8 @@ def long_path(path: "str | os.PathLike[str]") -> Path:
 def plain_path(path: "str | os.PathLike[str]") -> Path:
     """``path`` without long_path's prefix: the form shown to the player and written into the logs."""
     text = os.fspath(path)
+    if text.startswith("//?/"):                  # the form pathlib's repr() and as_posix() show
+        text = text.replace("/", "\\")
     if text.startswith(LONG_UNC_PREFIX):
         return Path("\\\\" + text[len(LONG_UNC_PREFIX):])
     if text.startswith(LONG_PREFIX):
@@ -58,10 +60,11 @@ def too_long(path: "str | os.PathLike[str]") -> bool:
 def shown_path(value: object) -> str:
     """``value`` (a path, an error, or any text holding paths) as text without the \\\\?\\ prefix long_path adds.
 
-    Also the prefix as repr() writes it, with its backslashes doubled, as an OSError's message quotes its path."""
+    Also the prefix as repr() writes it, with its backslashes doubled, as an OSError's message quotes its path, and
+    pathlib's own "//?/" form (a Path's repr() and as_posix())."""
     text = os.fspath(value) if isinstance(value, (str, os.PathLike)) else str(value)
     for prefix, plain in ((LONG_UNC_PREFIX.replace("\\", "\\\\"), "\\\\\\\\"), (LONG_PREFIX.replace("\\", "\\\\"), ""),
-                          (LONG_UNC_PREFIX, "\\\\"), (LONG_PREFIX, "")):
+                          (LONG_UNC_PREFIX, "\\\\"), (LONG_PREFIX, ""), ("//?/UNC/", "//"), ("//?/", "")):
         text = text.replace(prefix, plain)
     return text
 

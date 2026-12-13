@@ -9,6 +9,7 @@ Every test works in tmp_path, on Copy Player Slot's save folder fixture (built f
 stand-in takes the Recycle Bin's place. No real save, game, process or Recycle Bin is touched.
 """
 import builtins
+import dataclasses
 import errno
 import io
 import os
@@ -49,14 +50,33 @@ def _too_long(value) -> bool:
     return not text.startswith(PREFIX) and len(os.path.abspath(text)) > LIMIT
 
 
+def _refused(value) -> OSError:
+    """What Windows raises for an ordinary path past MAX_PATH when long paths are off: ERROR_PATH_NOT_FOUND."""
+    return OSError(errno.ENOENT, "The system cannot find the path specified", os.fspath(value), 3)
+
+
+def exists_as_312(path) -> bool:
+    """Path.exists() as Python 3.12 has it (the tests' CI runs 3.12): os.stat, with only these errors meaning "no"."""
+    try:
+        os.stat(path)
+    except OSError as exc:
+        if exc.errno in (errno.ENOENT, errno.ENOTDIR, errno.EBADF, errno.ELOOP) or \
+                getattr(exc, "winerror", None) in (21, 123, 1921):
+            return False
+        raise
+    return True
+
+
 def no_long_paths(monkeypatch) -> None:
-    """From here on the test runs as on a machine without long paths: a file call handed an ordinary path past 259
-    characters fails (os.path's questions answer False), as Windows' own do there."""
+    """From here on the test runs as on a machine without long paths, whatever this machine's own setting: a file call
+    handed an ordinary path past 259 characters fails as Windows' own do there, with ERROR_PATH_NOT_FOUND
+    (FileNotFoundError, WinError 3), and os.path's questions answer False. The stand-in decides by the path's length
+    alone; it never asks Windows."""
     def refusing(real, count=1):
         def call(*args, **kwargs):
             for value in args[:count]:
                 if _too_long(value):
-                    raise OSError(errno.ENAMETOOLONG, "The filename or extension is too long", os.fspath(value))
+                    raise _refused(value)
             return real(*args, **kwargs)
         return call
 
@@ -79,6 +99,33 @@ def no_long_paths(monkeypatch) -> None:
         return
     if hasattr(_winapi, "CopyFile2"):
         monkeypatch.setattr(_winapi, "CopyFile2", refusing(_winapi.CopyFile2, 2))
+
+
+def prefixed(value) -> list[str]:
+    """Every path or text in ``value`` (a tool's result, at any depth) in the \\\\?\\ form: as str() writes it
+    ("\\\\?\\C:\\...") or as pathlib's repr() and as_posix() do ("//?/C:/...")."""
+    found: list[str] = []
+
+    def visit(item, depth: int = 0) -> None:
+        if depth > 8:
+            return
+        if isinstance(item, (str, os.PathLike)):
+            text = os.fspath(item)
+            if isinstance(text, str) and (PREFIX in text or "//?/" in text.replace("\\", "/")):
+                found.append(text)
+        elif isinstance(item, dict):
+            for key, inner in item.items():
+                visit(key, depth + 1)
+                visit(inner, depth + 1)
+        elif isinstance(item, (list, tuple, set, frozenset)):
+            for inner in item:
+                visit(inner, depth + 1)
+        elif dataclasses.is_dataclass(item) and not isinstance(item, type):
+            for field in dataclasses.fields(item):
+                visit(getattr(item, field.name), depth + 1)
+
+    visit(value)
+    return found
 
 
 def tree(folder: Path) -> dict[str, bytes]:
@@ -131,6 +178,23 @@ def test_the_ordinary_form_comes_back_for_the_player():
     assert vp.long_path is lp.long_path and vp.shown_path is lp.shown_path and sf.long_path is lp.long_path
 
 
+@windows_only
+def test_an_8_3_short_name_works_in_every_form(tmp_path):
+    """A folder named by its 8.3 short name (as a CI runner's C:\\Users\\RUNNER~1): prefixed, back, shown, read."""
+    import ctypes
+    folder = tmp_path / "a folder with a long name"
+    folder.mkdir()
+    (folder / "file.txt").write_text("x")
+    buffer = ctypes.create_unicode_buffer(1024)
+    if not ctypes.windll.kernel32.GetShortPathNameW(str(folder), buffer, 1024) or buffer.value == str(folder):
+        pytest.skip("this drive makes no 8.3 names")
+    short = Path(buffer.value)
+    assert "~" in short.name and L(short) == Path(PREFIX + str(short)) and lp.plain_path(L(short)) == short
+    assert lp.plain_path(L(short).as_posix()) == short and lp.shown_path(repr(L(short))) == repr(short)
+    assert (L(short) / "file.txt").read_text() == "x"
+    assert lp.resolve(short) == folder.resolve() and lp.resolve(L(short)) == folder.resolve()
+
+
 def test_listings_give_ordinary_paths_under_the_folder_as_given(tmp_path, monkeypatch):
     (tmp_path / "f" / "sub").mkdir(parents=True)
     (tmp_path / "f" / "a.txt").write_text("a")
@@ -148,9 +212,12 @@ def test_listings_give_ordinary_paths_under_the_folder_as_given(tmp_path, monkey
 def test_the_stand_in_refuses_what_windows_refuses(deep, monkeypatch):
     no_long_paths(monkeypatch)
     save = deep / "Virtual Families1.ldw"
-    with pytest.raises(OSError):
+    with pytest.raises(FileNotFoundError) as refused:
         save.read_bytes()
-    assert not save.exists() and not deep.is_dir()
+    assert refused.value.winerror == 3 and refused.value.errno == errno.ENOENT
+    assert not save.exists() and not deep.is_dir() and not save.is_file()
+    assert not exists_as_312(save) and not exists_as_312(deep)          # Python 3.12's rule says "no" too
+    assert exists_as_312(L(save)) and exists_as_312(L(deep))
     assert L(save).read_bytes() and L(deep).is_dir()
 
 
@@ -292,6 +359,25 @@ def test_the_repair_backup_past_max_path(deep, monkeypatch):
     assert len(backups) == 1 and backups[0].before_repair
     assert L(backups[0].path / "Virtual Families1.ldw").is_file() and PREFIX not in str(backups[0].path)
     assert "reset_values" not in {r.id for r in lt.check(deep, 1).repairs}
+
+
+@windows_only
+@pytest.mark.parametrize("where", ["save", "deep"])
+def test_no_returned_path_is_in_the_prefixed_form(where, request, monkeypatch):
+    """Copy, move, back up and restore: every path they return or keep is the ordinary one, short folder or deep."""
+    folder = request.getfixturevalue(where)
+    no_long_paths(monkeypatch)
+    at = [datetime(2026, 10, 31, 15, n, 0) for n in range(5)]
+    backup = sb.back_up_save_folder(folder, processes=Processes(), now=at[0])
+    results = [backup, sb.list_backups(folder),
+               cs.copy_slot(folder, 1, 4, "Smith Two", processes=Processes(), now=at[1]),
+               ms.move_slot(folder, 2, 5, processes=Processes(), now=at[2])]
+    L(folder / "Virtual Families1.ldw").write_bytes(b"changed since")
+    results += [sb.restore_backup(folder, backup.backup_folder, slot=1, processes=Processes(), now=at[3]),
+                sb.list_backups(folder), ds.plan_delete(folder, 4), list(lp.iterdir(folder)),
+                list(lp.rglob(folder, "*.ldw")), lp.resolve(folder)]
+    assert prefixed(results) == []
+    assert prefixed([Path(PREFIX + "C:\\a"), {"k": "//?/C:/a"}]) == [PREFIX + "C:\\a", "//?/C:/a"]   # it does look
 
 
 # ------------------------------------------------------------------ short paths: as before
