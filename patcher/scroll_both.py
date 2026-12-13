@@ -179,7 +179,8 @@ class ScrollFrame(ttk.Frame):
     def __init__(self, master, padding=0, fill: bool = False, **options) -> None:
         super().__init__(master, **options)
         self.fill = fill
-        self._pending = None
+        self._pending = None                                    # the measure queued for when idle (_later)
+        self._closed = False
         background = ttk.Style(self).lookup("TFrame", "background") or None
         self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0, background=background)
         self.vbar = AlwaysScrollbar(self, orient="vertical", command=self.canvas.yview)
@@ -201,14 +202,22 @@ class ScrollFrame(ttk.Frame):
             # The inner frame's size is set both ways, so a change of what its content asks for is
             # seen through the window: any widget laid out anew measures again, once, when idle.
             self.winfo_toplevel().bind("<Configure>", self._later, add="+")
+        # Destroyed (alone, or with its window): the measure still queued is cancelled, or it would run as
+        # a command Tk has already deleted (a Tcl background error).
+        _on_destroy(self, self._destroyed)
         route_wheel(self.winfo_toplevel())
 
     def _later(self, _event=None) -> None:
-        if self._pending is None:
+        if self._pending is None and not self._closed:
             try:
                 self._pending = self.after_idle(self._fit)
             except tk.TclError:
                 pass                                            # the window is closing
+
+    def _destroyed(self) -> None:
+        self._closed = True
+        pending, self._pending = self._pending, None
+        _cancel(self, pending)
 
     def _fit(self, _event=None) -> None:
         # The width is set (fill, or keep the content's own). Without fill the height is left to
@@ -264,6 +273,28 @@ class ScrollFrame(ttk.Frame):
                     self.canvas.yview_moveto(max(0.0, (bottom - view_height) / height))
         except tk.TclError:
             pass
+
+
+def _on_destroy(widget, then) -> None:
+    """`then()` when `widget` itself is destroyed. A toplevel's bindings also see each of its children's
+    <Destroy>, so only the widget's own counts; added to its other bindings, never in their place."""
+    def destroyed(event) -> None:
+        if event.widget is widget:
+            then()
+    try:
+        widget.bind("<Destroy>", destroyed, add="+")
+    except tk.TclError:
+        pass                                                    # already gone
+
+
+def _cancel(widget, job) -> None:
+    """The after / after_idle `job` (an id, or None) cancelled; never raises."""
+    if job is None:
+        return
+    try:
+        widget.after_cancel(job)
+    except tk.TclError:
+        pass
 
 
 def _area_under(widget):
@@ -343,8 +374,10 @@ def always_resizable(window: tk.Toplevel) -> None:
     """The window can be resized; once it has opened, its smallest size is a third of its opening
     size, never under 240 x 160 pixels (nor over its opening size)."""
     window.resizable(True, True)
+    pending: dict = {}
 
     def settle() -> None:
+        pending.pop("job", None)
         try:
             window.update_idletasks()
             width, height = window.winfo_width(), window.winfo_height()
@@ -354,7 +387,13 @@ def always_resizable(window: tk.Toplevel) -> None:
         except tk.TclError:
             pass
 
-    window.after_idle(settle)
+    try:
+        pending["job"] = window.after_idle(settle)
+    except tk.TclError:
+        return                                                  # the window is closing
+    # Closed before it was idle: the queued settle is cancelled, or it would run as a command Tk has
+    # already deleted (a Tcl background error).
+    _on_destroy(window, lambda: _cancel(window, pending.pop("job", None)))
 
 
 def scroll_window(window: tk.Toplevel, padding=0, *, before=None, fill: bool = False) -> ttk.Frame:
