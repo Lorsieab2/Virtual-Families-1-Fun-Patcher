@@ -333,8 +333,9 @@ e-mail)` and `Email Event: A letter from a child who left home`.
   never born: her Death record says `  Nursing: yes, N babies (never born: lost with their mother)` (`1 baby` for
   one; the babies expected, +2AFCh, read before the game's own ReportDeath), right after the cause of death (and its
   `How`), in the game's own word for the state ("Nursing", as the Conception's `Babies Nursing`), and a
-  `Lost before birth <n>` record follows it (the Virtual Villagers patcher's cod_lost.inc lost_record, which goes to
-  its Births and Conceptions log; here the one Family History log, numbered per kind as every record is): the
+  `Lost before birth <n>` record follows it (the Virtual Villagers patcher's cod_lost.inc lost_record; a difference
+  from VV: VV writes it unnumbered in its own Births and Conceptions log, while VF has the one Family History log,
+  whose headings always carry a number, so here it is numbered per kind as every record is): the
   mother's name and looks, the father as her babies' Birth record would name him (read before the game's own
   ReportDeath, or `(unknown)`), `Babies Nursing: N` and `What happened: the mother died while nursing; never born`.
   The babies get no record of their own. Repair Saves & Logs' "Babies lost with their mother (never born)" adds what
