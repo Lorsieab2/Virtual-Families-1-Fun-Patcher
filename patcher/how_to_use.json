@@ -852,8 +852,8 @@
         "That includes the Family History log, the Names file, the Last Names file, the Up to 28 Children, Revive and Skin Tones files, Family Statistics and the game's own log.",
         "Pick the save folder and the family, then click Check.",
         "Each file is marked OK, WRONG, NOTE or UNCHECKED; a WRONG line says whether Repair Saves & Logs can put it right.",
-        "It only reads, so the game may stay open.",
-        "Every family window (this one, Rename, Copy, Last Names, Skin Tones, Game Speed, the Family Tree Maker) shows one line: anyone lost, renamed or changed with no record. Details: Logs\\Reconciliation."
+        "It changes no save or log, so the game may stay open.",
+        "Check also writes the read-only reconciliation report to Logs\\Reconciliation. Every family window (Rename, Copy, Last Names, Skin Tones, Game Speed, the Family Tree Maker) shows its one line."
       ]
     },
     "repair_logs": {

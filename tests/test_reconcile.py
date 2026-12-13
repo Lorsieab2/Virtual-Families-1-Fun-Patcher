@@ -353,3 +353,25 @@ def _label_texts(top) -> str:
             walk(k)
     walk(top)
     return "\n".join(out)
+
+
+# ------------------------------------------------------------------ never the patcher's Backups
+
+def test_a_rename_only_a_backup_proves_is_not_used(tmp_path):
+    """The reconciliation reads the save and the logs, as the Virtual Villagers patcher's does: a rename that only a
+    whole-folder backup proves is not reported (Repair Saves & Logs' own retro_renames.find still finds it)."""
+    from test_retro_renames import write_log as retro_log
+    folder = _renamed(tmp_path)
+    retro_log(folder)
+    assert [(c.before.name, c.after.name) for c in retro.find(folder, 1, [])[0]] == [("Ann", "Ann Smith")]
+    assert retro.find(folder, 1, [], backups=False) == ([], [])
+    rec = rc.reconcile(folder, 1)
+    assert not any(f.topic == "rename" for f in rec.findings), [f.text(E) for f in rec.findings]
+    assert not any("Backups" in s(E) for s in rec.sources)
+
+
+def _renamed(tmp_path):
+    import test_retro_renames as tr
+    folder = tr.make_folder(tmp_path, tr.save({0: "Ann Smith", 1: "Bob"}))
+    tr.backup(folder, "Backup 2026-12-01 10-00-00 (before last names)", tr.save({0: "Ann", 1: "Bob"}, earlier=tr.DAY))
+    return folder

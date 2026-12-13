@@ -6043,6 +6043,11 @@ class VF1PatcherGUI:
                 return
             self.status_var.set(T("gui.moved_status", "Move Player Slot: {name} moved from Save {source} to Save "
                                   "{target}.", name=result.name, source=result.source, target=result.target))
+            if result.left_out:
+                self._append_log(E("gui.moved_left_out_log", "Move Player Slot: Save {source}'s Logs\\Reconciliation "
+                                   "({count} file(s)) was not moved; it stays in Save {source}, and Save {target}'s is "
+                                   "written again the next time a family window shows it.", source=result.source,
+                                   target=result.target, count=len(result.left_out)) + "\n")
             aside = ("\n\n" + T("gui.moved_aside", "What Save {target} held before is kept in {folder}.",
                                 target=result.target, folder=result.set_aside)
                      if result.set_aside else "")
@@ -6145,6 +6150,12 @@ class VF1PatcherGUI:
             old_name = result.old_name or T("gui.no_name", "(no name)")
             self.status_var.set(T("gui.copied_status", "Copy Player Slot: {old} was copied to Save {target} as "
                                   "{new}.", old=old_name, target=result.target, new=result.new_name))
+            report_left = [p for p in result.left_out if copy_slot.regenerated(Path(*p.parts[2:]))]
+            if report_left:
+                self._append_log(E("gui.copied_left_out_log", "Copy Player Slot: Save {source}'s Logs\\Reconciliation "
+                                   "({count} file(s)) was left out of the copy; Save {target}'s is written again the "
+                                   "next time a family window shows it.", source=result.source, target=result.target,
+                                   count=len(report_left)) + "\n")
             if result.replaced:
                 cleared = " " + T("gui.copy_cleared_replaced", "{family}'s files were moved into {folder}.",
                                   family=result.replaced_name or T("gui.the_old_family", "The old family"),

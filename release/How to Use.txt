@@ -777,8 +777,8 @@ its windows has scroll bars, shown while it needs them.
                     Family History log, the Names and Last Names files, the
                     extra children, Revive and Skin Tones files, Family
                     Statistics, the game's own log) is checked against the
-                    save and marked OK, WRONG, NOTE or UNCHECKED. It only
-                    reads, so the game can stay open.
+                    save and marked OK, WRONG, NOTE or UNCHECKED. It
+                    changes no save or log, so the game can stay open.
                     Every window that picks a family (this one, Repair,
                     Rename Family, Copy Player Slot, Last Names, Skin
                     Tones, Game Speed, the Family Tree Maker) also shows a
@@ -787,8 +787,9 @@ its windows has scroll bars, shown while it needs them.
                     of it and the Family History log, and says whether
                     anyone is lost, renamed or changed with no record. Two
                     family members of one name are told apart by their
-                    looks. Its report is Virtual Families 1 Patcher\Save
-                    <N>\Logs\Reconciliation. Nothing else is written.
+                    looks. Its report (Check writes it too) is Virtual
+                    Families 1 Patcher\Save <N>\Logs\Reconciliation;
+                    Copy and Move leave it out. Nothing else is written.
   Repair Saves & Logs
                     Quit the game first. Pick a save folder and a family;
                     it is checked, then you tick what to repair: end a

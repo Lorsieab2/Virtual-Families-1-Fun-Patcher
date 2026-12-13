@@ -330,3 +330,20 @@ def test_a_failed_move_takes_the_family_moved_record_back_out(save):
     after = everything(save)
     assert {k: v for k, v in after.items() if not k.startswith("Backups/")} == \
         {k: v for k, v in before.items() if not k.startswith("Backups/")}
+
+
+def test_the_reconciliation_report_is_not_moved(save):
+    """The reconciliation report stays in the source's Save <S> (never moved, never deleted) and is listed; the
+    target's is written again when a family window shows it. Every other file moves."""
+    report = save / ROOT1 / "Logs" / "Reconciliation" / "Virtual Families 1 Reconciliation - Save 1.txt"
+    report.parent.mkdir(parents=True)
+    report.write_bytes(b"Save 1: Smith\r\n")
+    plan = ms.plan_move(save, 1, 4)
+    assert plan.left_out == [report.relative_to(save)]
+    assert all(m.source != report for m in plan.moves)
+    result = ms.move_slot(save, 1, 4, processes=Processes(), now=NOW, expected=plan.signature())
+    assert result.left_out == [report.relative_to(save)]
+    after = everything(save)
+    assert [k for k in after if k.startswith(ROOT1)] == [report.relative_to(save).as_posix()]
+    assert not any(k.startswith(ROOT4 + "/Logs/Reconciliation") for k in after)
+    assert report.read_bytes() == b"Save 1: Smith\r\n"

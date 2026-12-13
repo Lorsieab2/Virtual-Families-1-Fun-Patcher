@@ -519,5 +519,6 @@ def test_repair_refuses_a_running_game(app, folder, monkeypatch):
     dialog = app.repair_saves_and_logs()
     dialog._vf1_start()
     assert app.shown[-1][0] == "showerror" and "Quit the game first" in app.shown[-1][1][1]
-    assert tree(folder) == before
+    # Nothing changed but the read-only reconciliation's report, which the picker writes on its own (vf1_reconcile_view)
+    assert {k: v for k, v in tree(folder).items() if "/Logs/Reconciliation/" not in k} == before
     dialog.destroy()

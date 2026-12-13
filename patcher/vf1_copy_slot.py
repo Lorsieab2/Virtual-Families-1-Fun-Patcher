@@ -62,7 +62,9 @@ What changes in the copy, and why each copied file still matches the copied save
       (Save S)" header); its newest file ends with one more record, in the log's own layout:
       "[YYYY-MM-DD HH:MM:SS] Family Copied <n>", "  Copied from: Save <S>", "  Old name: ...", "  New name: ...".
     * Not copied: "Save <S>\\Family Tree" (the Family Tree Maker's page and pictures, made again from the save
-      each time; a copy would show the source's name and slot) and "Save <S>\\Backups".
+      each time; a copy would show the source's name and slot), "Save <S>\\Logs\\Reconciliation" (the read-only
+      reconciliation's report, vf1_reconcile: written again the next time a family window shows the slot; a copy
+      would name the source's slot) and "Save <S>\\Backups".
 
 Which slots are empty (the owner, 2026-11-01: "the game sees (game name)1-5.ldw as player slots")
     * A slot is empty when "Virtual Families<T>.ldw" is not there, whatever the options file's name and in-use
@@ -120,6 +122,9 @@ OPTIONS_SLOT_USED = 0x1B1FB             # theGameState offset of slot 1's in-use
 LOGS_ROOT = rename.LOGS_ROOT             # "Virtual Families 1 Patcher"
 DATA = save_format.PATCHER_DATA          # "Virtual Families 1 Patcher Data"
 NOT_COPIED = ("Backups", "Family Tree")  # in Save <S>: its backups, and the tree's page and pictures
+# In Save <S>: the read-only reconciliation's report folder (vf1_reconcile: "Logs\\" + REPORT_FOLDER), written again
+# whenever a family window shows the slot. Neither copied nor moved.
+REGENERATED = ("Logs", "Reconciliation")
 REPLACED = "Replaced by copy"            # Backups\Replaced by copy <date>: what was in the target slot
 _SIDECAR = re.compile(r"^Virtual Families(\d+)\.ldw(\.unreadable-\d+)?\.dat$", re.IGNORECASE)
 _NAMES = re.compile(r"^Virtual Families(\d+)\.ldw\.txt$", re.IGNORECASE)    # vf1_names: the whole names
@@ -239,6 +244,13 @@ def _renumber(name: str, source: int, target: int) -> str:
 def _slot_name(name: str, source: int, target: int) -> str:
     """A file name in Save <S> that names its slot ("... - Save 3.tree") with T's number."""
     return re.sub(rf"(?<=- Save ){source}(?!\d)", str(target), name)
+
+
+def regenerated(inner: Path) -> bool:
+    """A file inside "Save <S>" (``inner``: relative to it) that a family window writes again: the reconciliation
+    report (REGENERATED)."""
+    parts = tuple(p.casefold() for p in Path(inner).parts)
+    return len(parts) > len(REGENERATED) and parts[:len(REGENERATED)] == tuple(p.casefold() for p in REGENERATED)
 
 
 def slot_files(folder: Path, slot: int) -> list[Path]:
@@ -451,6 +463,9 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
             inner = Path(*parts[2:])
             if inner.parts and inner.parts[0].casefold() in (p.casefold() for p in NOT_COPIED) and len(inner.parts) > 1:
                 plan.left_out.append(relative)
+                continue
+            if regenerated(inner):
+                plan.left_out.append(relative)                      # the reconciliation report: written again
                 continue
             renamed = Path(*[_slot_name(p, source, target) for p in inner.parts])
             dest = Path(LOGS_ROOT) / f"Save {target}" / renamed

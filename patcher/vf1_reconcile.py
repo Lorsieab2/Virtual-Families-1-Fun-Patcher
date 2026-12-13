@@ -12,8 +12,8 @@ WHAT IS READ (never written). For one save slot's family:
   * the Family History log (docs/FAMILY_HISTORY.md), the family's part of it (after the last Evict Family or Start
     Over): every record that names a family member with their looks, and its departures (Death, Left Home, Divorce);
   * the Names file, for the whole names of long names (vf1_names);
-  * the save's older copies in the patcher's Backups, only to see whether a rename has a record (vf1_retro_renames,
-    whose code this reuses as it is).
+  Never the patcher's Backups (the Virtual Villagers patcher's reconciliation reads only the save and the logs):
+  vf1_retro_renames, whose code this reuses for renames, is asked with backups=False.
 
 WHO IS WHO. Family members are followed by who they are, never by their record slot: sex, head, body, voice and their
 parents' looks (vf1_retro_renames.identity and match: the same name and identity, else the only one of that name and
@@ -222,14 +222,14 @@ def departed(e) -> list[Seen]:
 def family_part(entries: list) -> list:
     """The records of the family in the save: those after the last Evict Family or Start Over (vf1_log_tools)."""
     import vf1_log_tools as log_tools
-    return log_tools._family_part(entries)
+    return log_tools.family_part(entries)
 
 
 def _live_copies(folder: Path, slot: int):
-    """(the save now, the game's own older copies saved before it, oldest first): vf1_retro_renames.copies without the
-    patcher's Backups."""
-    now, older = retro.copies(folder, slot)
-    live = [c for c in older if c.path.parent == Path(folder)]
+    """(the save now, the game's own older copies saved before it, oldest first): vf1_retro_renames.copies, never
+    the patcher's Backups."""
+    now, older = retro.copies(folder, slot, backups=False)
+    live = list(older)
     live.sort(key=lambda c: (c.when, -c.order))
     return now, live
 
@@ -446,7 +446,7 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
                 texts.append(vf1_text.decode_lines(p.read_bytes()))
             except OSError:
                 continue
-        written = retro._written(retro.logged(part, texts))
+        written = retro.written(retro.logged(part, texts))
         recorded: dict[tuple, Seen] = {}
         for e in part:
             if e.kind in DEPARTURES:
@@ -509,9 +509,9 @@ def reconcile(folder: Path, slot: int, answered: dict[str, str] | None = None) -
                 when=_stamp(now.when), count=n, first=first.when, kind=first.kind, number=first.number),
                 [lambda tr: tr("reconcile.keep_restored", "Keep as is (I restored it)")])
 
-    # Renames the save's older copies and backups prove with no record (vf1_retro_renames, as it is).
+    # Renames the save's older copies prove with no record (vf1_retro_renames; never its Backups).
     try:
-        changes, copies = retro.find(folder, slot, part)
+        changes, copies = retro.find(folder, slot, part, backups=False)
     except (OSError, ValueError, struct.error):
         changes, copies = [], []
     for ch in changes:

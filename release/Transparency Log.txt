@@ -230,7 +230,7 @@ Check Saves & Logs / Repair Saves & Logs (Tools tab, only when you use them)
   and ldwLog.txt. It writes nothing.
 - The read-only reconciliation (every window that picks a family: Check and Repair Saves & Logs, Rename
   Family, Copy / Move / Delete Player Slot, Last Names, Skin Tones, Game Speed, the Family Tree Maker): reads
-  Virtual Families<N>.ldw and its older copies (N+20, N+40, and those in Backups for renames), the Family
+  Virtual Families<N>.ldw and its older copies (N+20, N+40; never Backups), the Family
   History log and the Names file, and writes one file, its report: Virtual Families 1 Patcher\Save <N>\Logs\
   Reconciliation\Virtual Families 1 Reconciliation - Save <N>.txt (through a temporary file beside it, replaced
   whole each time). Copy / Move / Delete Player Slot only read (no report). The save, its copies and every log
@@ -267,14 +267,16 @@ Copy Player Slot (Tools tab, only when you use it)
   Virtual Families 1 Patcher Data\Slot <N>.ini, ...\Children\, ...\Revive\, ...\Skin Tones\,
   ...\Outfits\ and ...\Last Names\Virtual Families<n>.ldw.dat,
   and Virtual Families 1 Patcher\Save <N>\ (the Family History log, with one Family Copied record, and the
-  Family Tree files).
+  Family Tree files). Not its Logs\Reconciliation (the reconciliation report, written again when a family
+  window shows the slot); the Run Log says it was left out.
 - Changes in Virtual Families0.ldw only the new slot's name and its in-use flag, last.
 - Never writes the family it copies or any other slot. If anything fails, every file is put back.
 - Move (only when you choose it): first copies the whole save folder into Backups\Backup <date> (before move),
   moves what the target slot held into Backups\Replaced by move <date> - Save <N> - <old name>\, then moves
   (renames, never over another file) every file of the family's slot to the target slot's names: the three
   Virtual Families<n>.ldw, Slot <N>.ini, the Children, Outfits and Names files, and the whole
-  Virtual Families 1 Patcher\Save <N>\ folder. Only the slot number changes inside a file (a Family History
+  Virtual Families 1 Patcher\Save <N>\ folder but its Logs\Reconciliation (left in the old slot; the Run Log
+  says so). Only the slot number changes inside a file (a Family History
   file's first line, a Family Tree file's "slot"), and the newest Family History file gets one
   Family Moved record (the old and new slot). In Virtual Families0.ldw it sets the target's name and
   in-use flag and clears the old slot's in-use flag, last. If anything fails, every file is put back.

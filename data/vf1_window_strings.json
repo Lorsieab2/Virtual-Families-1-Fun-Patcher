@@ -7245,6 +7245,14 @@
    ]
   },
   {
+   "name": "gui.copied_left_out_log",
+   "english": "Copy Player Slot: Save {source}'s Logs\\Reconciliation ({count} file(s)) was left out of the copy; Save {target}'s is written again the next time a family window shows it.",
+   "room": 510,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.copied_status",
    "english": "Copy Player Slot: {old} was copied to Save {target} as {new}.",
    "room": 183,
@@ -8600,6 +8608,14 @@
    "name": "gui.moved_aside",
    "english": "What Save {target} held before is kept in {folder}.",
    "room": 153,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.moved_left_out_log",
+   "english": "Move Player Slot: Save {source}'s Logs\\Reconciliation ({count} file(s)) was not moved; it stays in Save {source}, and Save {target}'s is written again the next time a family window shows it.",
+   "room": 570,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]

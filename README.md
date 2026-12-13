@@ -642,13 +642,13 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     family (Check / Repair Saves & Logs, Rename Family, Copy / Move / Delete Player Slot, Last Names, Skin Tones,
     Game Speed, the Family Tree Maker) runs it on a worker thread when a family is chosen and shows one line, such
     as "Reconciliation (read-only): nothing lost, no contradiction (6 family members followed).". It follows every
-    family member through the save, the game's two older copies of it, the save's Family Tree and the Family
-    History log by who they are (sex, head, body, voice, parents' looks; namesakes told apart by their looks) and
+    family member through the save, the game's two older copies of it (never the patcher's Backups), the save's
+    Family Tree and the Family History log by who they are (sex, head, body, voice, parents' looks; namesakes told apart by their looks) and
     lists each contradiction (someone gone with no Death, Left Home or Divorce record, a rename or a sex change
     with no record, a Family History file missing from the run, records dated after the save) with the Virtual
     Villagers patcher's question ids. It only reports (it does not ask the player yet). The report is
     `Virtual Families 1 Patcher\Save <N>\Logs\Reconciliation\Virtual Families 1 Reconciliation - Save <N>.txt`
-    (Copy / Move / Delete only read). The modules are `patcher/vf1_reconcile.py` and `vf1_reconcile_view.py`,
+    (Copy / Move / Delete only read; Copy and Move leave it out). The modules are `patcher/vf1_reconcile.py` and `vf1_reconcile_view.py`,
     tested in `tests/test_reconcile.py`.
     Two more rows rename family members, each ticked when it finds something (the Virtual Villagers patcher's
     `vv_cut_names.py` and `vv_number_names.py`): **Restore names the Details screen cut short** gives a living family
@@ -722,7 +722,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     slot-menu name in `Virtual Families0.ldw`, whose in-use flag for the target is set (traced in the stock exe:
     without it the menu shows the slot empty). Children files are re-matched to the copied save's bytes, the
     Family Tree files are renamed for the new slot, and the copied log gets one `Family Copied` record; outfit
-    pictures need no change. The generated tree page and pictures and the slot's `Backups` are not copied. It
+    pictures need no change. The generated tree page and pictures, the reconciliation report
+    (`Logs\Reconciliation`, written again when a family window shows the slot; the Run Log says it was left out)
+    and the slot's `Backups` are not copied. It
     backs up first as `Backup <date> (before copy)`, refuses while the game runs, then moves everything already
     in the target (a replaced family's save, `<N+20>` / `<N+40>`, sidecars and `Save <N>` folder, or what a family
     deleted in the game left) into `Backups\Replaced by copy <date> - Save <N> - <old name>\` keeping their paths
@@ -731,8 +733,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     `patcher/vf1_copy_slot.py`, tests `tests/test_copy_slot.py`.
     The window's **Do:** choice also offers the Virtual Villagers patcher's **Move** and **Delete** (its PR #847).
     **Move** takes the family itself, keeping its name, with every file of its slot (Copy's list, plus the slot's
-    `Backups` and the generated tree page and pictures) to the target slot, renaming each file for the target and
-    leaving the source empty; inside a file only the slot number changes (a Family History file's first line
+    `Backups` and the generated tree page and pictures, but not the reconciliation report, which stays and is
+    logged) to the target slot, renaming each file for the target and leaving the source empty; inside a file only the slot number changes (a Family History file's first line
     `Family: <name> (Save <N>)`, a tree file's `"slot"`), and the newest Family History file gets one `Family
     Moved` record (`Moved from: Save <S>`, `Moved to: Save <T>`, `Family: <name>`; a slot with no log gets
     none). The slot menu gets the family's name and in-use flag for
