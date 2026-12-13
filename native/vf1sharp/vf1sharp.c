@@ -60,7 +60,14 @@
    companion loads no DLL).  No byte of the game's code or of SDL2.dll is written: four entries of the game's import
    table.  Started by vf1fun.dll only while the setting is on, on the
    game's own thread.  Game files, art and saves are untouched; it reads Sharp Picture.ini and settings.ini and writes nothing.  No text,
-   no debug output. */
+   no debug output.
+
+   HD GRAPHICS (the Upscaling tab's HD Graphics, Off by default; hd/hd_render_vf1.h, the Virtual Villagers Fun
+   Patcher's HD renderer).  Only with HDScale=2 or 4 in "Sharp Picture.ini" and only while the filter is installed:
+   vf1fun.dll calls VF1SharpPicture_StartHD after every other companion, which hooks the game's drawing routines in
+   memory (all or none; never a byte of the executable file), draws the game with the patcher's 2x or 4x art on its
+   own Direct3D 9Ex device, and writes "HD Graphics Log.txt" beside this DLL (how it started, art it could not use,
+   why it stopped).  Any failure: the AI 4K Filter draws the game as before. */
 #define SP_FRAME 0x404670u       /* Virtual Families 1.01.00's frame routine */
 #define SP_FRAME_W 800           /* its picture */
 #define SP_FRAME_H 600
@@ -344,10 +351,40 @@ static int sp_draw(void) {
     return 1;
 }
 
+/* ---- HD Graphics (hd/hd_render_vf1.h: the Virtual Villagers Fun Patcher's HD renderer; OFF unless HDScale is set) -- */
+
+/* The renderer's files ("HD Graphics Log.txt", "HD Art\<k>x") are beside this DLL, in the patcher's folder: the
+   path of `leaf` there (its length; 0 when it does not fit). */
+#define VVFP_PATCHER_FILES_PATH_CAP 1024
+static DWORD vvfp_patcher_file_path_w(wchar_t *out, DWORD cap, const char *leaf) {
+    DWORD n = GetModuleFileNameW(g_self, out, cap);
+    wchar_t *slash = NULL, *w;
+    int add;
+    if (n == 0 || n >= cap || leaf == NULL || leaf[0] == 0) {
+        return 0;
+    }
+    for (w = out; *w; ++w) {
+        if (*w == L'\\' || *w == L'/') {
+            slash = w;
+        }
+    }
+    if (slash == NULL) {
+        return 0;
+    }
+    n = (DWORD)(slash + 1 - out);
+    add = MultiByteToWideChar(CP_ACP, 0, leaf, -1, out + n, (int)(cap - n));
+    return add > 0 ? n + (DWORD)add - 1 : 0;
+}
+
+#include "hd_render_vf1.h"
+
 /* ---- the game's imports ------------------------------------------------------------------------------------------- */
 
 static int __cdecl sp_update_texture(void *texture, const void *rect, const void *pixels, int pitch) {
     int result = g_update_texture(texture, rect, pixels, pitch);   /* SDL keeps a current picture, always */
+    if (g_active && rect == NULL && pixels != NULL && hd_take_frame(pixels, pitch)) {
+        return result;   /* HD draws this frame: no upload */
+    }
     if (g_active && sp_frame != NULL && rect == NULL && pixels != NULL && sp_upload(pixels, pitch)) {
         g_frame_ready = 1;
     }
@@ -365,6 +402,9 @@ static int __cdecl sp_render_copy(void *renderer, void *texture, const void *fro
 static void __cdecl sp_render_present(void *renderer) {
     if (g_active) {
         int ok = 0;
+        if (hd_present()) {
+            return;   /* HD drew and presented the frame */
+        }
         __try {
             ok = sp_draw();
         } __except (EXCEPTION_EXECUTE_HANDLER) {
@@ -400,6 +440,7 @@ static void sp_read_settings(void) {
     }
     lstrcpyW(slash + 1, L"Sharp Picture.ini");
     sp_style = sp_read_style(path);
+    hd_read_settings(path);   /* HDScale=2|4 (HD Graphics), HDBudgetMB */
     stretch = GetPrivateProfileIntW(L"Sharp Picture", L"Stretch", 2, path);
     if (stretch == 0 || stretch == 1) {
         sp_stretch = (int)stretch;
@@ -509,6 +550,53 @@ __declspec(dllexport) int __cdecl VF1SharpPicture_Startup(void) {
     InterlockedExchange(&g_active, 1);
     g_installed = 1;
     return 1;
+}
+
+/* Called once by vf1fun.dll after every other companion has started (Skin Tones' hook among them), still before the
+   game's own Init, only while the filter is installed: HD Graphics when "Sharp Picture.ini" sets HDScale (all its
+   hooks or none).  1 when HD is installed. */
+__declspec(dllexport) int __cdecl VF1SharpPicture_StartHD(void) {
+    HMODULE sdl, module;
+    if (!g_installed) {
+        return 0;
+    }
+    sdl = sp_sdl();
+    if (sdl == NULL) {
+        return 0;
+    }
+    module = GetModuleHandleW(NULL);
+#ifdef VF1_TEST
+    if (g_test_module != NULL) {
+        module = g_test_module;
+    }
+#endif
+    hd_start(module, sdl);
+    return hd_hooked;
+}
+
+/* For Render Unicode with In-Game Fonts (vf1text.dll, and vf1font.dll for Use Unicode Font), whose letters are
+   pictures it makes or loads itself (hd_render_vf1.h, "pictures made while the game runs"): the scale to draw a
+   page's copy at (0: HD is not drawing with art, no copy), a page and its copy, the part of a copy a letter was drawn on, a
+   colored copy of a sheet or page, and a patcher-made letter sheet the DLL loaded. */
+__declspec(dllexport) int __cdecl VF1SharpPicture_HdScale(void) {
+    return hd_text_scale();
+}
+
+__declspec(dllexport) int __cdecl VF1SharpPicture_HdPage(void *page, const unsigned char *pixels, int pitch,
+                                                         int bytes) {
+    return hd_text_page(page, pixels, pitch, bytes);
+}
+
+__declspec(dllexport) void __cdecl VF1SharpPicture_HdPageChanged(void *page, int x, int y, int w, int h) {
+    hd_text_page_changed(page, x, y, w, h);
+}
+
+__declspec(dllexport) void __cdecl VF1SharpPicture_HdTint(void *sheet, void *tinted, unsigned int color) {
+    hd_text_tint(sheet, tinted, color);
+}
+
+__declspec(dllexport) void __cdecl VF1SharpPicture_HdSheet(void *surface, const wchar_t *path) {
+    hd_text_sheet(surface, path);
 }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved) {

@@ -10533,6 +10533,54 @@
    ]
   },
   {
+   "name": "gui.upscaling.hd_2x",
+   "english": "2x HD Graphics",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.hd_4x",
+   "english": "4x HD Graphics",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.hd_disabled",
+   "english": "Disabled",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.hd_help",
+   "english": "Draws the game on your graphics card with its art redrawn at 2x or 4x the detail (the same sizes on screen, sharper art). Disabled: the original art, with the AI 4K Filter as set above. With HD Graphics on, the filter is used only if HD cannot start. 4x needs about 1 GB of graphics memory. **Needs Fix Vanilla Game Bugs** (its full screen mouse fix puts clicks on the right spot of the HD picture).",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.hd_label",
+   "english": "HD Graphics:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.hd_needs",
+   "english": "HD Graphics (the Upscaling tab) needs {needs}: tick it on the Patches tab, or set HD Graphics to Disabled. Nothing was written.",
+   "room": 381,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.upscaling.intro",
    "english": "How the game's picture fills your window or screen, and how it is drawn. Patch again after a change.",
    "room": 300,
@@ -25970,8 +26018,8 @@
   },
   {
    "name": "save_folder.clash_folder",
-   "english": "{folder}\\ ({count} {count|file|files})",
-   "room": 114,
+   "english": "{folder}\\ ({count} {count: one=file | other=files})",
+   "room": 153,
    "where": [
     "patcher/vf1_save_folder.py"
    ]
@@ -25986,8 +26034,8 @@
   },
   {
    "name": "save_folder.clashes",
-   "english": "The new folder already holds {count} {count|file|files} with the same names as this copy's files:",
-   "room": 291,
+   "english": "The new folder already holds {count} {count: one=file | other=files} with the same names as this copy's files:",
+   "room": 330,
    "where": [
     "patcher/vf1_save_folder_window.py"
    ]
@@ -26050,8 +26098,8 @@
   },
   {
    "name": "save_folder.copied",
-   "english": "Copied and checked {count} {count|file|files} from {folder}; the originals are still there, untouched.",
-   "room": 306,
+   "english": "Copied and checked {count} {count: one=file | other=files} from {folder}; the originals are still there, untouched.",
+   "room": 345,
    "where": [
     "patcher/vf1_save_folder_window.py"
    ]
@@ -26098,8 +26146,8 @@
   },
   {
    "name": "save_folder.kept",
-   "english": "Kept {count} {count|file|files} that {count|was|were} already in the new folder: the game will use those, not the ones from the folder it used before.",
-   "room": 450,
+   "english": "Kept {count} {count: one=file | other=files} that {count: one=was | other=were} already in the new folder: the game will use those, not the ones from the folder it used before.",
+   "room": 528,
    "where": [
     "patcher/vf1_save_folder_window.py"
    ]

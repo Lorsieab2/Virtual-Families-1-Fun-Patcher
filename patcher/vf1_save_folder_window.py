@@ -58,8 +58,8 @@ def ask_about_clashes(app, plan: sf.SwitchPlan) -> str | None:
     time"): KEEP_COPIED, KEEP_EXISTING, or None to switch nothing."""
     answer = messagebox.askyesnocancel(
         T(TITLE),
-        T("save_folder.clashes", "The new folder already holds {count} {count|file|files} with the same names as this "
-          "copy's files:", count=len(plan.clashes)) + "\n\n"
+        T("save_folder.clashes", "The new folder already holds {count} {count: one=file | other=files} with the same "
+          "names as this copy's files:", count=len(plan.clashes)) + "\n\n"
         + "\n".join(sf.clash_lines(plan)) + "\n\n"
         + T("save_folder.clashes_backed_up", "Either way, the files already there are first backed up to:") + "\n"
         + str(plan.backup) + "\n\n"
@@ -132,11 +132,12 @@ def change(app, exe: Path, root: str | None, remember: Callable[[Path], None]) -
 def result_lines(result: sf.SwitchResult, old_folder: Path, new_folder: Path) -> list[str]:
     """What the player is told after a switch, in plain words."""
     lines = [T("save_folder.now_saves_in", "The game now saves in {folder}.", folder=new_folder),
-             T("save_folder.copied", "Copied and checked {count} {count|file|files} from {folder}; the originals are "
-               "still there, untouched.", count=len(result.copied), folder=old_folder)]
+             T("save_folder.copied", "Copied and checked {count} {count: one=file | other=files} from {folder}; the "
+               "originals are still there, untouched.", count=len(result.copied), folder=old_folder)]
     if result.kept:
-        lines.append(T("save_folder.kept", "Kept {count} {count|file|files} that {count|was|were} already in the new "
-                       "folder: the game will use those, not the ones from the folder it used before.",
+        lines.append(T("save_folder.kept", "Kept {count} {count: one=file | other=files} that "
+                       "{count: one=was | other=were} already in the new folder: the game will use those, not the "
+                       "ones from the folder it used before.",
                        count=len(result.kept)))
     if result.backup is not None:
         lines.append(T("save_folder.older_copies", "The older copies of the files that were already there are in "
