@@ -533,9 +533,9 @@ static bool PickChosen(HWND dlg) {
     bool over = !strict;                       // picked only because the override is ticked
     int cost = PickAnEventCost();
     const wchar_t *title = more ? Tr(MeTitle(index - kPickMoreBase)) : gEventTitle[index];
-    wchar_t s[600];
-    swprintf(s, 600, TR(L"Do you want to buy Pick an Event (%ls) for $%d?\n\nPress OK to confirm, or Cancel."),
-             title, cost);
+    wchar_t s[600], ask[400];                  // VV's Pick Island Event: a blank line, then "Press OK..." (CR LF)
+    swprintf(ask, 400, TR(L"Do you want to buy Pick an Event (%ls) for $%d?"), title, cost);
+    _snwprintf_s(s, 600, _TRUNCATE, L"%ls\r\n\r\n%ls", ask, TR(L"Press OK to confirm, or Cancel."));
     if (MessageTitled(dlg, s, TR(L"Pick an Event"), MB_OKCANCEL | MB_ICONQUESTION) != IDOK) {
         LogPick(PURCHASE_CANCELLED, index, cost, LOG_EN(L"Cancel was pressed on the price question."), over);
         return false;
