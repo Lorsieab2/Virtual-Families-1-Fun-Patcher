@@ -434,8 +434,9 @@ PAGES (Layout tab)
 NUMBERS
   Layout tab                 Roman numerals or numbers for the generations
   Faces & Text tab                Renumber edited portraits
-  Number duplicate names          namesakes numbered (Soda I, Soda II...) in the order chosen under it; it asks
-  (Faces & Text tab, Tools menu)  (OK / Cancel) to number them in the game's save and logs too, backed up first
+  Number duplicate names          namesakes numbered (Soda I, Soda II...) in the order chosen under it;
+  (Faces & Text tab, Tools menu)  it asks (OK / Cancel) to number them in the game's save and logs too,
+                                  backed up first
 
 PICTURES AND TEXT BOXES (Pictures tab)
   Drag its middle                 move it                 Arrow keys      nudge it (Shift: by 10)
