@@ -70,6 +70,10 @@ DLL_REL = f"{PATCHER_FOLDER}/{DLL_NAME}"
 SAVE_FOLDER_DLL = "VF1 Save Folder.dll"
 SAVE_FOLDER_DLL_REL = f"{PATCHER_FOLDER}/{SAVE_FOLDER_DLL}"
 SAVE_FOLDER_CHOICE_REL = f"{PATCHER_FOLDER}/VF1 Save Folder.txt"
+# Its logs beside it: the patcher's log of every switch of folders and the companion's own log (vf1_save_folder
+# SWITCH_LOG, LOG_FILE). Everything is logged (the owner), so a rebuild keeps them as it keeps the choice.
+SAVE_FOLDER_SWITCH_LOG_REL = f"{PATCHER_FOLDER}/VF1 Save Folder Switch Log.txt"
+SAVE_FOLDER_LOG_REL = f"{PATCHER_FOLDER}/VF1 Save Folder Log.txt"
 REPLACEABLE_FOLDERS = ("Images",)  # game folders whose files a setting may replace
 ORIGINALS_FOLDER = f"{PATCHER_FOLDER}/Original Files"  # the replaced game files' originals, while their setting is on
 
@@ -572,7 +576,8 @@ def manifest_settings(manifest: dict[str, Any]) -> dict[str, PatchSetting]:
     settings: dict[str, PatchSetting] = {}
     seen_keys: set[str] = set()
     seen_targets: dict[str, str] = {}
-    reserved = {path_key(DLL_REL), path_key(SETTINGS_REL), path_key(SAVE_FOLDER_DLL_REL), path_key(SAVE_FOLDER_CHOICE_REL)}
+    reserved = {path_key(DLL_REL), path_key(SETTINGS_REL), path_key(SAVE_FOLDER_DLL_REL), path_key(SAVE_FOLDER_CHOICE_REL),
+                path_key(SAVE_FOLDER_SWITCH_LOG_REL), path_key(SAVE_FOLDER_LOG_REL)}
     for index, raw in enumerate(raw_settings):
         if not isinstance(raw, dict):
             raise PatchError(f"Setting #{index} must be an object.")
@@ -1811,6 +1816,11 @@ def apply_manifest(args: argparse.Namespace) -> int:
             old_choice_path = output_dir / SAVE_FOLDER_CHOICE_REL
             if old_choice_path.is_file():
                 writes[SAVE_FOLDER_CHOICE_REL] = old_choice_path.read_bytes()
+            # And its logs, as they were: everything is logged, and a rebuild must not lose what was.
+            for log_rel in (SAVE_FOLDER_SWITCH_LOG_REL, SAVE_FOLDER_LOG_REL):
+                old_log_path = output_dir / log_rel
+                if old_log_path.is_file():
+                    writes[log_rel] = old_log_path.read_bytes()
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)
@@ -1907,6 +1917,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
         unchanged_files = sorted((rel for rel, action in actions.items() if action == "up_to_date"), key=path_key)
         removed_files = sorted(removes, key=path_key)
         save_dir = save_dir_for_exe(exe_name, output_dir)
+        import vf1_save_folder      # the save folder's name: the exe's name cut at its first dot, as the game
         mode = "existing_modded_output" if reconfigure_output else "vanilla_to_modded_output"
         settings_section = settings_log(settings, selected, report)
         summary = {
@@ -1914,7 +1925,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
             "output_dir": str(output_dir),
             "mode": mode,
             "modded_exe_name": exe_name,
-            "modded_save_folder_name": Path(exe_name).stem,
+            "modded_save_folder_name": vf1_save_folder.exe_stem(exe_name),
             "modded_save_dir": str(save_dir),
             "enabled_settings": sorted(effective),
             "settings": settings_section,
@@ -2161,6 +2172,7 @@ PATCHER_ICON_FILES = ("patcher_icon.ico", "patcher_icon.png")
 
 def transparency_log_text(manifest: dict[str, Any]) -> str:
     """The Transparency Log: what the patcher does and every file it writes."""
+    import vf1_save_folder      # the save folder's name: the executable's name cut at its first dot, as the game
     settings = manifest_settings(manifest)
     folder = manifest_output_folder_name(manifest)
     exe = manifest_output_exe_name(manifest)
@@ -2293,7 +2305,11 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Children, Revive or Skin Tones file beside itself as <name>.unreadable-<k>.dat (never deleted); adds lines",
         "  to the slot's Names file for long names the Family History log proves; sets values outside the game's own",
         "  ranges in Virtual Families<N>.ldw to the nearest end of the range (the Children, Revive and Skin Tones files",
-        "  re-matched to the changed save). If anything fails, every file is put back.",
+        "  re-matched to the changed save); restores names the original Details screen cut short and numbers duplicate",
+        "  names (Soda I, Soda II), renaming those family members in Virtual Families<N>.ldw and its older copies, the",
+        "  Children, Revive and Skin Tones files (re-matched to the changed save), the Family History log, the Family",
+        "  Tree Maker's tree and edits files, and the Names and Last Names files. If anything fails, every file is put",
+        "  back. One \"Repaired\" record goes in the Family History log, and the same lines in the patcher's Run Log.",
         "- Check logs automatically (the box beside them, on by default; written into the game when it is patched):",
         "  settings.ini [CheckLogs] Automatic=1, with the path of the Python that runs the patcher and of the",
         "  patcher's own folder. When the game starts, vf1logs.dll (the Family History log's DLL) starts",
@@ -2334,7 +2350,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "Written by the modded game itself",
         "---------------------------------",
         f"- {PATCHER_FOLDER}\\{SETTINGS_INI}: the DLL saves cheat values it remembers between sessions there.",
-        f"- Saves: Documents\\LDW\\{Path(exe).stem}, separate from the vanilla game's",
+        f"- Saves: Documents\\LDW\\{vf1_save_folder.exe_stem(exe)}, separate from the vanilla game's",
         f"  Documents\\LDW\\{VANILLA_SAVE_FOLDER}.",
     ]
     if "LastNames" in settings:

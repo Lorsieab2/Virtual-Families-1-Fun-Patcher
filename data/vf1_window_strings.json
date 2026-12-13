@@ -2850,6 +2850,46 @@
    ]
   },
   {
+   "name": "cut_names.female",
+   "english": "Female",
+   "room": 80,
+   "where": [
+    "patcher/vf1_cut_names.py"
+   ]
+  },
+  {
+   "name": "cut_names.line",
+   "english": "{old} -> {new} ({sex}, head {head}, body {body}, age {age}: the Details screen cut it; the Family History log keeps the whole name)",
+   "room": 393,
+   "where": [
+    "patcher/vf1_cut_names.py"
+   ]
+  },
+  {
+   "name": "cut_names.male",
+   "english": "Male",
+   "room": 80,
+   "where": [
+    "patcher/vf1_cut_names.py"
+   ]
+  },
+  {
+   "name": "cut_names.note_alike",
+   "english": "{count} living family members are called {name} (head {head}, body {body}), so which of them is {whole} cannot be told; their names are left as they are",
+   "room": 456,
+   "where": [
+    "patcher/vf1_cut_names.py"
+   ]
+  },
+  {
+   "name": "cut_names.note_several",
+   "english": "{name} (head {head}, body {body}) could be {whole}; the name is left as it is",
+   "room": 231,
+   "where": [
+    "patcher/vf1_cut_names.py"
+   ]
+  },
+  {
    "name": "delete_slot.changed_after_confirm",
    "english": "The files of Save {slot} changed after you confirmed, so nothing was deleted. Try again to see the list as it is now.",
    "room": 351,
@@ -9325,6 +9365,14 @@
    ]
   },
   {
+   "name": "gui.repair_run_log",
+   "english": "Repair Saves & Logs: {report}",
+   "room": 87,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.repair_speed",
    "english": "Set this family's game speed in its save: Paused or Normal",
    "room": 174,
@@ -11029,6 +11077,46 @@
    ]
   },
   {
+   "name": "log_tools.cut_names_found",
+   "english": "{count} {count: one=name | other=names} in the save are what the original game's Details screen left of a whole name the log keeps for the same looks and sex: {names}. Repair Saves & Logs can restore them.",
+   "room": 615,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.cut_names_go",
+   "english": "The whole names go into the save and its older copies, every data file, the Family History log, the Family Tree Maker's files, the Names file and the Last Names file.",
+   "room": 498,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.cut_names_not_now",
+   "english": "the whole names cannot be restored now ({error}).",
+   "room": 147,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.cut_names_ok",
+   "english": "no name in the save is one the Details screen cut short from a whole name in the log.",
+   "room": 255,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.cut_names_unreadable",
+   "english": "could not be read ({error}).",
+   "room": 84,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.cut_nothing",
    "english": "{file}: nothing else changed",
    "room": 84,
@@ -11149,9 +11237,25 @@
    ]
   },
   {
+   "name": "log_tools.file_cut_names",
+   "english": "{folder} (names the Details screen cut short)",
+   "room": 135,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.file_death_records",
    "english": "{folder} (Death records)",
    "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.file_duplicate_names",
+   "english": "Family tree (duplicate names)",
+   "room": 87,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -11261,6 +11365,14 @@
    ]
   },
   {
+   "name": "log_tools.kind.cut_names",
+   "english": "Restore names the Details screen cut short",
+   "room": 126,
+   "where": [
+    "patcher/vf1_cut_names.py"
+   ]
+  },
+  {
    "name": "log_tools.kind.end_cut_records",
    "english": "End cut-off records in the Family History log",
    "room": 135,
@@ -11282,6 +11394,14 @@
    "room": 228,
    "where": [
     "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.kind.number_names",
+   "english": "Number duplicate names (Soda I, Soda II...), in the game and the logs",
+   "room": 207,
+   "where": [
+    "patcher/vf1_number_names.py"
    ]
   },
   {
@@ -11328,6 +11448,22 @@
    "name": "log_tools.last_names_ok",
    "english": "the family's rule ({rule}), {own} own rule(s) and {used} last name(s) used.",
    "room": 225,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.left_line",
+   "english": "Left as it is: {note}.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.left_note",
+   "english": "left as it is: {note}.",
+   "room": 80,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -11477,6 +11613,14 @@
    ]
   },
   {
+   "name": "log_tools.no_log_for_whole_names",
+   "english": "there is no Family History log to find the whole names in.",
+   "room": 174,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.no_log_to_add_to",
    "english": "there is no Family History log to add them to.",
    "room": 138,
@@ -11496,6 +11640,14 @@
    "name": "log_tools.no_slot",
    "english": "There is no save slot {slot}.",
    "room": 87,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.none.cut_names",
+   "english": "no name in the save was cut short by the Details screen (or none can be matched to a whole name in the log).",
+   "room": 324,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -11528,6 +11680,14 @@
    "name": "log_tools.none.missing_deaths",
    "english": "everyone the Family Tree shows dead has a Death record.",
    "room": 165,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.none.number_names",
+   "english": "no two family members share a name (or every namesake is numbered).",
+   "room": 201,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -11629,6 +11789,14 @@
    ]
   },
   {
+   "name": "log_tools.not_offered",
+   "english": "not offered: {error}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.not_read_back",
    "english": "{file} did not read back as written.",
    "room": 108,
@@ -11664,6 +11832,38 @@
    "name": "log_tools.nul_inside",
    "english": "holds {count} NUL byte(s) inside it; the lines around them are read as they are.",
    "room": 240,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.number_names_found",
+   "english": "{count} family {count: one=member shares | other=members share} a name with another; Repair Saves & Logs can number them in the save and the logs: {names}.",
+   "room": 465,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.number_names_go",
+   "english": "The numbered names go into the save and its older copies, every data file, the Family History log, the Family Tree Maker's files, the Names file and the Last Names file.",
+   "room": 507,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.number_names_not_now",
+   "english": "the names cannot be numbered now ({error}).",
+   "room": 129,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.number_names_ok",
+   "english": "no two family members share a name (or every namesake is numbered).",
+   "room": 201,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -21397,6 +21597,94 @@
    ]
   },
   {
+   "name": "number_names.died",
+   "english": "died",
+   "room": 80,
+   "where": [
+    "patcher/vf1_number_names.py"
+   ]
+  },
+  {
+   "name": "number_names.female",
+   "english": "Female",
+   "room": 80,
+   "where": [
+    "patcher/vf1_number_names.py"
+   ]
+  },
+  {
+   "name": "number_names.left",
+   "english": "no longer in the house",
+   "room": 80,
+   "where": [
+    "patcher/vf1_number_names.py"
+   ]
+  },
+  {
+   "name": "number_names.line",
+   "english": "{old} -> {new} ({sex}, head {head}, body {body}, {status})",
+   "room": 174,
+   "where": [
+    "patcher/vf1_number_names.py"
+   ]
+  },
+  {
+   "name": "number_names.living",
+   "english": "living",
+   "room": 80,
+   "where": [
+    "patcher/vf1_number_names.py"
+   ]
+  },
+  {
+   "name": "number_names.male",
+   "english": "Male",
+   "room": 80,
+   "where": [
+    "patcher/vf1_number_names.py"
+   ]
+  },
+  {
+   "name": "number_names.note_alike",
+   "english": "{count} family members are called {name} and look the same ({sex}, head {head}, body {body}), so the records cannot tell which is which: they keep their name",
+   "room": 471,
+   "where": [
+    "patcher/vf1_number_names.py"
+   ]
+  },
+  {
+   "name": "number_names.note_lookless",
+   "english": "a record names a {name} without saying how they look, so that record keeps the name {name}",
+   "room": 270,
+   "where": [
+    "patcher/vf1_number_names.py"
+   ]
+  },
+  {
+   "name": "number_names.note_problem",
+   "english": "{new}: {problem}, so {name} keeps their name",
+   "room": 132,
+   "where": [
+    "patcher/vf1_number_names.py"
+   ]
+  },
+  {
+   "name": "number_names.note_unsure",
+   "english": "an older record of {name} (head {head}, body {body}) has looks no living {name} has; it may be one of them before Change Appearance, so it keeps the name {name}",
+   "room": 480,
+   "where": [
+    "patcher/vf1_number_names.py"
+   ]
+  },
+  {
+   "name": "number_names.status_unknown",
+   "english": "status unknown",
+   "room": 80,
+   "where": [
+    "patcher/vf1_number_names.py"
+   ]
+  },
+  {
    "name": "people_pictures.action_in_code",
    "english": "Its action in the game's code: {actions}.",
    "room": 123,
@@ -26097,11 +26385,75 @@
    ]
   },
   {
-   "name": "save_folder.copied",
-   "english": "Copied and checked {count} {count: one=file | other=files} from {folder}; the originals are still there, untouched.",
-   "room": 345,
+   "name": "save_folder.copied_everything",
+   "english": "Copied and checked {count} {count: one=file | other=files} from {folder}: the saves and their backups, the patcher's files for this copy, and the earlier Save Folder Backups. The originals are still there, untouched.",
+   "room": 648,
    "where": [
     "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_now",
+   "english": "Copy Everything Here Now",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_now_cancel",
+   "english": "Cancel: copy nothing.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_now_close_game",
+   "english": "Close the game first: files can only be copied while it is closed.",
+   "room": 198,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_now_copied",
+   "english": "Copied and checked {count} {count: one=file | other=files} from {source} into {destination}. The originals are still there, untouched.",
+   "room": 402,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_now_no_earlier",
+   "english": "No earlier save folder is known for this copy, so there is nothing to copy here.",
+   "room": 240,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_now_nothing_new",
+   "english": "Everything from {folder} is already here.",
+   "room": 123,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_now_unreadable",
+   "english": "This copy's save folder setting cannot be read. Choose its folder again first.",
+   "room": 234,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.copy_stopped",
+   "english": "The copy stopped while {what}, so it is not complete; the game still uses {folder}.",
+   "room": 249,
+   "where": [
+    "patcher/vf1_save_folder.py"
    ]
   },
   {
@@ -26137,9 +26489,17 @@
    ]
   },
   {
-   "name": "save_folder.intro",
-   "english": "Where this patched copy of the game saves. The folder you choose stands in for Documents: the game makes LDW\\<game name> inside it, as it does in Documents. Each patched copy has its own choice; nothing chosen means Documents, as the unpatched game. Switching copies everything in the folder in use to the new one, checking every file; the originals stay where they are. If the folder cannot be used when the game starts (a drive that is not plugged in), the game saves in Documents for that session and says so once.",
+   "name": "save_folder.intro.1",
+   "english": "Where this patched copy of the game saves. The folder you choose stands in for Documents: the game makes LDW\\<game name> inside it, as it does in Documents. Each patched copy has its own choice; nothing chosen means Documents, as the unpatched game. Switching copies everything this copy keeps -- its saves and their backups, the patcher's files for it, earlier Save Folder Backups -- to the new folder, checking every file; the originals stay where they are. Copy Everything Here Now copies again from the earlier folder, for files made there since.",
    "room": 1000,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.intro.2",
+   "english": "If the folder cannot be used when the game starts (a drive that is not plugged in), the game saves in Documents for that session and says so once.",
+   "room": 438,
    "where": [
     "patcher/vf1_save_folder_window.py"
    ]
@@ -26148,6 +26508,14 @@
    "name": "save_folder.kept",
    "english": "Kept {count} {count: one=file | other=files} that {count: one=was | other=were} already in the new folder: the game will use those, not the ones from the folder it used before.",
    "room": 528,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.kept_here",
+   "english": "Kept {count} {count: one=file | other=files} that {count: one=was | other=were} already here.",
+   "room": 279,
    "where": [
     "patcher/vf1_save_folder_window.py"
    ]
@@ -26225,6 +26593,14 @@
    ]
   },
   {
+   "name": "save_folder.older_copies_here",
+   "english": "The older copies of the files that were already here are in {backup}.",
+   "room": 207,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
    "name": "save_folder.older_copies_in",
    "english": "The older copies of the files already in the new folder are in {backup}.",
    "room": 216,
@@ -26284,6 +26660,22 @@
    "name": "save_folder.pick_title",
    "english": "The folder that stands in for Documents",
    "room": 117,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.same_here",
+   "english": "{count} {count: one=file | other=files} {count: one=was | other=were} already here, identical.",
+   "room": 282,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.same_there",
+   "english": "{count} {count: one=file | other=files} {count: one=was | other=were} already there, identical.",
+   "room": 285,
    "where": [
     "patcher/vf1_save_folder_window.py"
    ]
@@ -30044,7 +30436,7 @@
   },
   {
    "name": "tree.controls.numbers",
-   "english": "NUMBERS\n  Layout tab                 Roman numerals or numbers for the generations\n  Faces & Text tab                Renumber edited portraits\n  Number duplicate names          namesakes numbered, in order of appearance (Soda I, Soda II...); it offers\n  (Faces & Text tab, Tools menu)  to number them in the game's save and logs too\n\n",
+   "english": "NUMBERS\n  Layout tab                 Roman numerals or numbers for the generations\n  Faces & Text tab                Renumber edited portraits\n  Number duplicate names          namesakes numbered (Soda I, Soda II...) in the order chosen under it;\n  (Faces & Text tab, Tools menu)  it asks (OK / Cancel) to number them in the game's save and logs too,\n                                  backed up first\n\n",
    "room": 1000,
    "where": [
     "patcher/vf1_family_tree_window.py"
@@ -32003,6 +32395,94 @@
    ]
   },
   {
+   "name": "tree.number_names_ask",
+   "english": "Duplicate names are numbered on the tree, {order} (change it under \"Number duplicates in this order\" on the Faces & Text tab).\n\nAlso number them in the game's save and logs?  The game must be closed; the tree is saved and the save folder is backed up first, as Repair Saves & Logs does (\"Backup <date> (before repair)\").\n\nCancel leaves the save and the logs as they are.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.number_names_backup",
+   "english": "Backup: {folder}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.number_names_cut_first",
+   "english": "{count} {count: one=name | other=names} in the save were cut short by the original game's Details screen. Restore them first with Repair Saves & Logs, then number the names in the game. They stay numbered on the tree.",
+   "room": 651,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.number_names_done",
+   "english": "{count} family {count: one=member | other=members} numbered in the save and the logs ({files} {files: one=file | other=files} written and read back).",
+   "room": 447,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.number_names_failed",
+   "english": "The names were not numbered. {error}",
+   "room": 108,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.number_names_note",
+   "english": "{note}.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.number_names_nothing",
+   "english": "Nothing in the save needed numbering.",
+   "room": 111,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.number_names_run_log",
+   "english": "Number Duplicate Names (Family Tree Maker): {report}",
+   "room": 156,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.number_names_saved",
+   "english": "Duplicate names are numbered in the save and the logs, {order}.",
+   "room": 189,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.number_names_title",
+   "english": "Number Duplicate Names",
+   "room": 80,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
+   "name": "tree.number_names_wait",
+   "english": "Numbering the names…\n\nThe save folder is backed up first.",
+   "room": 177,
+   "where": [
+    "patcher/vf1_family_tree_window.py"
+   ]
+  },
+  {
    "name": "tree.number_order",
    "english": "Number duplicates in this order:",
    "room": 96,
@@ -32324,7 +32804,7 @@
   },
   {
    "name": "tree.pick_intro",
-   "english": "Draws the chosen family's tree from its save (the game's own Family Tree, up to six children a generation, and children 7 to 28 when Up to 28 Children keeps them), and lets you mark and edit it.  The save is only read: your marks and edits, and the .tree file, are kept in Virtual Families 1 Patcher\\Save <N>\\Data\\Family Tree beside the save.  Export as Picture saves the tree where you choose.",
+   "english": "Draws the chosen family's tree from its save (the game's own Family Tree, up to six children a generation, and children 7 to 28 when Up to 28 Children keeps them), and lets you mark and edit it.  The save is only read unless you ask Number duplicate names to number them there too (it asks first, and backs the save folder up): your marks and edits, and the .tree file, are kept in Virtual Families 1 Patcher\\Save <N>\\Data\\Family Tree beside the save.  Export as Picture saves the tree where you choose.",
    "room": 1000,
    "where": [
     "patcher/vf1_family_tree_window.py"

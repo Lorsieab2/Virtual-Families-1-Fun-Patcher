@@ -3,9 +3,10 @@
 A port of the Virtual Villagers Fun Patcher's editor (src/vv_genealogy_window.py, main ede00e7e; caught up with its
 main 9e709a80 on 2026-12-08, every later tree change that applies): the same canvas,
 panels, toolbar, shortcuts, hover tips, marks, descriptors, text boxes, per-group settings, pages, export and
-.tree files.  Not ported: the Village Matchmaker, numbering names in the save, the Heathens and "started over"
-filters and the renamed-villager questions (Virtual Villagers only).  Nothing here writes the save: the tree's
-edits and .tree file go to Virtual Families 1 Patcher\\Save <N>\\Data\\Family Tree beside it.
+.tree files.  Not ported: the Village Matchmaker, the Heathens and "started over" filters and the renamed-villager
+questions (Virtual Villagers only).  The tree's edits and .tree file go to Virtual Families 1 Patcher\\Save
+<N>\\Data\\Family Tree beside the save; the save and the logs are written only when the player says yes to Number
+duplicate names' question, through Repair Saves & Logs (vf1_number_names).
 
 The Virtual Villagers description, which still holds:
 
@@ -480,8 +481,9 @@ CONTROLS_PARTS = (
       'NUMBERS\n'
       '  Layout tab                 Roman numerals or numbers for the generations\n'
       '  Faces & Text tab                Renumber edited portraits\n'
-      '  Number duplicate names          namesakes numbered, in order of appearance (Soda I, Soda II...); it offers\n'
-      "  (Faces & Text tab, Tools menu)  to number them in the game's save and logs too\n"
+      '  Number duplicate names          namesakes numbered (Soda I, Soda II...) in the order chosen under it;\n'
+      "  (Faces & Text tab, Tools menu)  it asks (OK / Cancel) to number them in the game's save and logs too,\n"
+      '                                  backed up first\n'
       '\n'),
     W("tree.controls.pictures_and_text_boxes_pictures_tab_1",
       'PICTURES AND TEXT BOXES (Pictures tab)\n'
@@ -849,7 +851,8 @@ def open_family_tree(app, build=None, folders: list[Path] | None = None):
         app, build, T(TITLE),
         T("tree.pick_intro", "Draws the chosen family's tree from its save (the game's own Family Tree, up to six "
           "children a generation, and children 7 to 28 when Up to 28 Children keeps them), and lets you mark and edit "
-          "it.  The save is only read: your marks and edits, and the .tree file, are kept in Virtual Families 1 "
+          "it.  The save is only read unless you ask Number duplicate names to number them there too (it asks first, "
+          "and backs the save folder up): your marks and edits, and the .tree file, are kept in Virtual Families 1 "
           "Patcher\\Save <N>\\Data\\Family Tree beside the save.  Export as Picture saves the tree where you "
           "choose."),
         T("tree.open_tree_maker", "Open Family Tree Maker"), lambda dialog, folder, game, info, title, images:
@@ -4933,15 +4936,94 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                         T("tree.numbers_match", "Every number in your own text already matches the tree."))
 
     def _number_names(self) -> None:
-        """Number Duplicate Names on the tree ("Happi I", "Happi II"): only the tree's names -- the save is
-        never changed."""
+        """Number Duplicate Names (the owner: "If there are duplicate "Soda"s, name the first one "Soda I", and the
+        second one "Soda II" etc.  Also offer to edit the save files"; the Virtual Villagers patcher's
+        _number_names): numbered on the tree, then, if the player says so (OK / Cancel), in the game's save and logs
+        too, through Repair Saves & Logs (vf1_number_names, vf1_log_tools.repair): the game closed, the tree saved
+        and the save folder backed up first, a "Repaired" record in the Family History log, a line in the patcher's
+        Run Log."""
+        import vf1_cut_names
+        import vf1_log_tools as log_tools
+        import vf1_number_names
         if not gen.duplicate_names(self.village, self.edits.number_order):
             self.status.set(T("tree.no_shared_names", "No two family members share a name."))
             return
         if not self.edits.number_names:
             self._change(number_names=True)
-        self.status.set(T("tree.names_numbered", "Duplicate names are numbered on the tree, {order}.  The save is not "
-                          "changed.", order=T(gen.NUMBER_ORDERS[self.edits.number_order]).lower()))
+        order = T(gen.NUMBER_ORDERS[self.edits.number_order]).lower()
+        title = T("tree.number_names_title", "Number Duplicate Names")
+        tree_only = T("tree.names_numbered", "Duplicate names are numbered on the tree, {order}.  The save is not "
+                      "changed.", order=order)
+        if not messagebox.askokcancel(
+                title,
+                T("tree.number_names_ask", "Duplicate names are numbered on the tree, {order} (change it under "
+                  "\"Number duplicates in this order\" on the Faces & Text tab).\n\nAlso number them in the game's "
+                  "save and logs?  The game must be closed; the tree is saved and the save folder is backed up first, "
+                  "as Repair Saves & Logs does (\"Backup <date> (before repair)\").\n\nCancel leaves the save and the "
+                  "logs as they are.", order=order),
+                parent=self):
+            self.status.set(tree_only)
+            return
+        try:
+            cuts = vf1_cut_names.find(self.folder, self.slot).cuts
+        except (OSError, ValueError):
+            cuts = []
+        if cuts:
+            # Numbering would number the cut names (the Virtual Villagers patcher's review, 2026-10-07): Repair Saves &
+            # Logs restores them first.
+            messagebox.showinfo(
+                title,
+                T("tree.number_names_cut_first", "{count} {count: one=name | other=names} in the save were cut short "
+                  "by the original game's Details screen. Restore them first with Repair Saves & Logs, then number the "
+                  "names in the game. They stay numbered on the tree.", count=len(cuts)),
+                parent=self)
+            self.status.set(tree_only)
+            return
+        try:
+            wanted = vf1_number_names.pending(self.folder, self.slot, self.edits.number_order)
+        except (gen.GenealogyError, OSError, ValueError) as exc:
+            messagebox.showerror(title, T("tree.number_names_failed", "The names were not numbered. {error}",
+                                          error=exc), parent=self)
+            return
+        notes = [T("tree.number_names_note", "{note}.", note=n[0].upper() + n[1:]) for n in wanted.notes]
+        if not wanted.renamed:
+            messagebox.showinfo(title, "\n\n".join(
+                [T("tree.number_names_nothing", "Nothing in the save needed numbering.")] + notes), parent=self)
+            self.status.set(tree_only)
+            return
+        if self.dirty and not self._save_tree():
+            return
+        work = lambda: log_tools.repair(self.folder, self.slot, {vf1_number_names.KIND_ID},  # noqa: E731
+                                        number_order=self.edits.number_order)
+        try:
+            run = getattr(self.app, "_run_with_wait", None)
+            done = run(T("tree.number_names_wait", "Numbering the names…\n\nThe save folder is backed up first."),
+                       work) if run else work()
+        except (log_tools.LogToolError, save_backup.BackupError, OSError) as exc:
+            messagebox.showerror(title, T("tree.number_names_failed", "The names were not numbered. {error}",
+                                          error=exc), parent=self)
+            return
+        if hasattr(self.app, "_append_log"):
+            self.app._append_log(T("tree.number_names_run_log", "Number Duplicate Names (Family Tree Maker): {report}",
+                                   report=log_tools.describe(done)) + "\n")
+        try:                                    # the tree's edits follow the new names (re-keyed on disk)
+            self.edits = ft.Edits.load(ft.Edits.path(self.folder, self.game, self.slot))
+        except (OSError, ValueError):
+            pass
+        self.history.clear()                    # earlier steps name the family members as they were
+        self.future.clear()
+        self.last_state = self._state()
+        self._refresh_panels()
+        self._update_from_game(ask=False)       # the player already said yes to the numbering
+        self.dirty = False
+        numbered = sum(fix.found for fix in done.done if fix.id == vf1_number_names.KIND_ID)
+        messagebox.showinfo(title, "\n\n".join(
+            [T("tree.number_names_done", "{count} family {count: one=member | other=members} numbered in the save and "
+               "the logs ({files} {files: one=file | other=files} written and read back).", count=numbered,
+               files=len(done.changed))] + notes
+            + [T("tree.number_names_backup", "Backup: {folder}", folder=done.backup.backup_folder)]), parent=self)
+        self.status.set(T("tree.number_names_saved", "Duplicate names are numbered in the save and the logs, {order}.",
+                          order=order))
 
     def _reset_frames(self) -> None:
         """The selected family members' portraits back to their shape's own size, not turned."""
