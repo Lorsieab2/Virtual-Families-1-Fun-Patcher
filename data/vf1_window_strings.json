@@ -8245,6 +8245,14 @@
    ]
   },
   {
+   "name": "gui.link.save_folder",
+   "english": "Save Folder...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.link.skin_tones",
    "english": "Skin Tones...",
    "room": 80,
@@ -25886,6 +25894,414 @@
    "room": 80,
    "where": [
     "patcher/vf1_save_backup.py"
+   ]
+  },
+  {
+   "name": "save_folder.bad_character",
+   "english": "That folder's name has a character Windows does not allow in a path.",
+   "room": 204,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.browse",
+   "english": "Browse...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.browse_title",
+   "english": "The patched game",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.cannot_make",
+   "english": "That folder cannot be made: {error}.",
+   "room": 108,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.cannot_save",
+   "english": "The game could not save in that folder: {error}.",
+   "room": 144,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.change",
+   "english": "Change...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.choice_unreadable",
+   "english": "(The copy's choice file cannot be read, so the game saves in Documents. Choose a folder or Use Default to write it again.)",
+   "room": 366,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.choose_exe",
+   "english": "(choose a patched game's .exe)",
+   "room": 90,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.clash_file",
+   "english": "{file}: being copied {copied}, already there {there}",
+   "room": 156,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.clash_folder",
+   "english": "{folder}\\ ({count} {count|file|files})",
+   "room": 114,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.clash_more",
+   "english": "...and {count} more",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.clashes",
+   "english": "The new folder already holds {count} {count|file|files} with the same names as this copy's files:",
+   "room": 291,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.clashes_backed_up",
+   "english": "Either way, the files already there are first backed up to:",
+   "room": 177,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.clashes_cancel",
+   "english": "Cancel: switch nothing.",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.clashes_no",
+   "english": "No: keep the ones already in the new folder (the game will use those).",
+   "room": 210,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.clashes_yes",
+   "english": "Yes: use the saves being copied from the folder in use (they replace those files).",
+   "room": 246,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.close",
+   "english": "Close",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.close_game",
+   "english": "Close the game first: the save folder can only be switched while it is closed.",
+   "room": 234,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.cloud_note",
+   "english": "Cloud syncing (OneDrive and the like) can lock a save file for a moment while it uploads.",
+   "room": 267,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.copied",
+   "english": "Copied and checked {count} {count|file|files} from {folder}; the originals are still there, untouched.",
+   "room": 306,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.date_unknown",
+   "english": "date unknown",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.documents_unknown",
+   "english": "Windows did not report where your Documents folder is.",
+   "room": 162,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.drive_top",
+   "english": "That is the top of a drive: the game's LDW folder will be made there.",
+   "room": 207,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.games",
+   "english": "Games",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.intro",
+   "english": "Where this patched copy of the game saves. The folder you choose stands in for Documents: the game makes LDW\\<game name> inside it, as it does in Documents. Each patched copy has its own choice; nothing chosen means Documents, as the unpatched game. Switching copies everything in the folder in use to the new one, checking every file; the originals stay where they are. If the folder cannot be used when the game starts (a drive that is not plugged in), the game saves in Documents for that session and says so once.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.kept",
+   "english": "Kept {count} {count|file|files} that {count|was|were} already in the new folder: the game will use those, not the ones from the folder it used before.",
+   "room": 450,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.last_problem",
+   "english": "Last problem: {problem}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.no_documents",
+   "english": "(Windows did not report your Documents folder)",
+   "room": 138,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.not_game_folder",
+   "english": "Pick a folder outside the game's folder: reinstalling or re-patching the game could remove it.",
+   "room": 282,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.not_ldw",
+   "english": "Pick the folder that holds LDW, not the LDW folder or one inside it: the game makes LDW\\<game name> inside the folder you pick.",
+   "room": 381,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.not_program_files",
+   "english": "Pick a folder outside Program Files and Windows: Windows would quietly keep the saves somewhere else.",
+   "room": 303,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.not_spellable",
+   "english": "The game cannot use that folder's name: the game spells folder names in your Windows language's code page, that name has letters outside it, and the drive keeps no short (8.3) names to use instead.  Pick another folder, or rename it.",
+   "room": 699,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.not_yet",
+   "english": "{folder} does not exist yet: the game makes it the first time it saves.",
+   "room": 213,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.now_saves_in",
+   "english": "The game now saves in {folder}.",
+   "room": 93,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.older_copies",
+   "english": "The older copies of the files that were already there are in {backup}.",
+   "room": 210,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.older_copies_in",
+   "english": "The older copies of the files already in the new folder are in {backup}.",
+   "room": 216,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.older_patcher",
+   "english": "This copy was patched by an older patcher. Patch it again with this version first, then choose its save folder.",
+   "room": 333,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.onedrive",
+   "english": "A OneDrive folder works too, but cloud syncing can lock a save file for a moment while it uploads.",
+   "room": 294,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.open",
+   "english": "Open Save Folder",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.originals_untouched",
+   "english": "The originals are untouched.",
+   "room": 84,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.patched_game",
+   "english": "Patched game:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.path_too_long",
+   "english": "That folder's path is {over} characters too long (at most {limit}).",
+   "room": 201,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.pick_title",
+   "english": "The folder that stands in for Documents",
+   "room": 117,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.saves_are_in",
+   "english": "Saves are in: {where}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.switch_stopped",
+   "english": "The switch stopped while {what}, so the save folder was NOT changed: the game keeps using {folder}.",
+   "room": 297,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.the_default",
+   "english": "(the default: Documents)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.title",
+   "english": "Save Folder",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.use_default",
+   "english": "Use Default (Documents)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder_window.py"
+   ]
+  },
+  {
+   "name": "save_folder.while_backing_up",
+   "english": "backing up the files already in the new folder",
+   "room": 138,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.while_copying",
+   "english": "copying",
+   "room": 80,
+   "where": [
+    "patcher/vf1_save_folder.py"
+   ]
+  },
+  {
+   "name": "save_folder.whole_path",
+   "english": "Pick a whole folder path, such as D:\\My Saves.",
+   "room": 138,
+   "where": [
+    "patcher/vf1_save_folder.py"
    ]
   },
   {

@@ -14,6 +14,7 @@ import io
 import json
 import math
 import os
+import queue
 import re
 import subprocess
 import sys
@@ -314,6 +315,20 @@ def save_tree_settings(style: dict | None, window: dict | None, settings_path: P
     path = settings_path or local_settings_path()
     data = _load_settings_file(path)
     data["family_tree"] = {"style": style or {}, "window": window or {}}
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+
+
+def load_save_roots(settings_path: Path | None = None) -> list[str]:
+    """The save roots the player picked for any copy (the Save Folder window, vf1_save_folder), so the save tools
+    find saves kept there too ("save_roots", as the Virtual Villagers patcher's settings)."""
+    roots = _load_settings_file(settings_path or local_settings_path()).get("save_roots")
+    return [r for r in roots if isinstance(r, str) and r.strip()] if isinstance(roots, list) else []
+
+
+def save_save_roots(roots: list[str], settings_path: Path | None = None) -> None:
+    path = settings_path or local_settings_path()
+    data = _load_settings_file(path)
+    data["save_roots"] = list(roots)
     path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
@@ -1058,6 +1073,8 @@ def install_window_behaviour(root: tk.Misc) -> None:
 
 # How often the main thread pumps the event loop while a worker runs.
 WAIT_POLL_SECONDS = 0.03
+# How often the main thread looks for what a patching run's worker thread handed it (_drain_worker_inbox).
+WORKER_POLL_MS = 50
 # Game Speed's Normal: the paused time is never aged in, but the game catches up the real time from the change to the
 # next time it runs (time away, up to 24 hours: vf1_game_mechanics), as for any family saved at Normal.
 UNPAUSE_WARNING = W("gui.unpause_warning",
@@ -1460,6 +1477,8 @@ class VF1PatcherGUI:
                     pass
 
     def _load_saved_paths(self) -> None:
+        import vf1_save_folder
+        vf1_save_folder.remember_roots(load_save_roots())   # the save tools look in the picked save roots too
         saved = load_saved_paths()
         self.game_dir_var.set(saved.get("vanilla_game_dir") or guess_game_dir())
         if saved.get("modded_output_dir"):
@@ -2510,7 +2529,8 @@ class VF1PatcherGUI:
         except patcher.PatchError as exc:
             self._set_error(str(exc))
             return
-        args.progress_callback = lambda message: self.root.after(0, lambda text=message: self._append_log(text + "\n"))
+        inbox = self._worker_inbox()                    # the run's lines, shown by the main thread as they come
+        args.progress_callback = lambda message: inbox.put(("log", message + "\n"))
 
         if not dry_run and not messagebox.askyesno(
             T("gui.enable_disable_title", "Enable/Disable {app}", app=T(APP_DISPLAY_NAME)),
@@ -2600,8 +2620,9 @@ class VF1PatcherGUI:
         self._open_work_wait(label)
         self._append_log(f"\n== {label} ==\n")
         self._append_log("Please wait…\n\nChecking your game files and preparing the patches.\n")
+        inbox = self._worker_inbox()
 
-        def worker() -> None:
+        def worker() -> None:              # never touches Tk, and holds nothing of the window (see _worker_inbox)
             stdout = io.StringIO()
             stderr = io.StringIO()
             success = True
@@ -2618,12 +2639,13 @@ class VF1PatcherGUI:
             output = stdout.getvalue()
             err_output = stderr.getvalue()
             summary = getattr(args, "last_apply_summary", None) if args is not None else None
-            self.root.after(0, lambda: self._finish_worker(label, success, message, output, err_output, summary, dry_run))
+            inbox.put(("done", (label, success, message, output, err_output, summary, dry_run)))
 
         # If the thread cannot start, nothing would ever call _finish_worker
         # and the modal popup would lock the app; undo the busy state here.
         try:
             threading.Thread(target=worker, daemon=True).start()
+            self.root.after(WORKER_POLL_MS, self._drain_worker_inbox)
         except RuntimeError as exc:
             self._close_work_wait()
             self._set_busy(False)
@@ -2632,6 +2654,35 @@ class VF1PatcherGUI:
             messagebox.showerror(T("gui.could_not_start", "Could not start"),
                                  T("gui.run_no_thread", "{label} could not be started because a worker thread could "
                                    "not be created:\n\n{error}", label=self._run_label(label), error=exc))
+
+    def _worker_inbox(self) -> queue.SimpleQueue:
+        """What a patching run's worker thread hands the main thread: ("log", text) for each line of the run and
+        ("done", the _finish_worker arguments) at its end. A worker thread never calls Tk itself: with no main loop
+        to take the call it waits for one (a run that never finishes), and a window it held the last reference to
+        would be freed on that thread, which makes Tcl abort the patcher. It only puts in this queue, which the main
+        thread empties (_drain_worker_inbox)."""
+        inbox = self.__dict__.get("_inbox")
+        if inbox is None:
+            inbox = self._inbox = queue.SimpleQueue()
+        return inbox
+
+    def _drain_worker_inbox(self) -> None:
+        """On the main thread, every WORKER_POLL_MS while a run goes on: its lines shown, and its end handled."""
+        inbox, finished = self._worker_inbox(), None
+        while finished is None:
+            try:
+                kind, value = inbox.get_nowait()
+            except queue.Empty:
+                break
+            if kind == "log":
+                self._append_log(value)
+            else:
+                finished = value
+        if finished is not None:
+            self._finish_worker(*finished)
+            return
+        with contextlib.suppress(tk.TclError):              # the window was closed meanwhile
+            self.root.after(WORKER_POLL_MS, self._drain_worker_inbox)
 
     def _finish_worker(self, label: str, success: bool, message: str, stdout: str, stderr: str,
                        summary: dict[str, object] | None = None, dry_run: bool = False) -> None:
@@ -3569,15 +3620,16 @@ class VF1PatcherGUI:
             return label
 
         box: list[object] = []
+        made = self._skin_preview
 
-        def work() -> None:            # the background thread never touches Tk: the window polls for the result
+        def work() -> None:            # never touches Tk, and holds nothing of the window: the window polls for it
             try:
                 result: object = skin_art.preview(folder)
             except (pi.PictureError, OSError, ValueError) as exc:
                 result = T("gui.skin_preview_failed", "The picture of the ten tones could not be made: {error}",
                            error=exc)
             if isinstance(result, pi.Image):
-                self._skin_preview[key] = result
+                made[key] = result
             box.append(result)
 
         def poll() -> None:
@@ -3667,10 +3719,12 @@ class VF1PatcherGUI:
                       (T("gui.link.repair_logs", "Repair Saves & Logs..."), self.repair_saves_and_logs, "repair_logs"),
                       (T("gui.link.ellipsis", "{tool}...", tool=T(REVIVE_EARLIER_TITLE)), self.revive_backfill,
                        "revive_backfill")))
+        # The Virtual Villagers patcher's Save Folder... (Custom Save Folder, the owner 2026-12-11), on a row of its own.
+        links_row(5, ((T("gui.link.save_folder", "Save Folder..."), self.save_folder, "save_folder"),))
         # The Virtual Villagers patcher's "Check logs automatically", under them (its src/vv_fun_patcher_gui.py).
         # The check box's words wrap in a narrow window, so its "?" always has its room.
         check_logs_row = ttk.Frame(box)
-        check_logs_row.grid(row=5, column=0, sticky="ew", pady=(4, 0))
+        check_logs_row.grid(row=6, column=0, sticky="ew", pady=(4, 0))
         wrap_to_width(ttk.Checkbutton(check_logs_row, text=T(CHECK_LOGS_LABEL), variable=self.check_logs_var,
                                       command=self._check_logs_changed), start=600, within=check_logs_row,
                       less=40).pack(side="left")
@@ -3685,6 +3739,28 @@ class VF1PatcherGUI:
         # The save folders found are read again whenever the tab is shown, as the Virtual Villagers patcher's
         # game line is always current (no Refresh link).
         self.sections.bind("<<NotebookTabChanged>>", lambda _event: self._refresh_saves_found(), add="+")
+        self._refresh_saves_found()
+
+    # ------------------------------------------------------------------ Save Folder
+
+    def save_folder(self):
+        """The Save Folder window (vf1_save_folder_window): where a patched copy saves. It opens on the modded copy
+        in the Modded output folder, when there is one."""
+        import vf1_save_folder_window
+        exe = None
+        output = clean_path_text(self.output_dir_var.get())
+        if output:
+            with contextlib.suppress(OSError, patcher.PatchError):
+                exe, _state = patcher.find_modded_executable(Path(output), patcher.manifest_output_exe_name(
+                    patcher.read_json(patcher.DEFAULT_MANIFEST)))
+        return vf1_save_folder_window.open_save_folder(self.root, exe, remember=self._remember_save_root)
+
+    def _remember_save_root(self, root: Path) -> None:
+        """A save root the player picked, kept in the local settings so the save tools look there too."""
+        import vf1_save_folder
+        roots = vf1_save_folder.remember_roots([*vf1_save_folder.remembered_roots(), root])
+        with contextlib.suppress(OSError, TypeError, ValueError):
+            save_save_roots([str(r) for r in roots])
         self._refresh_saves_found()
 
     # ------------------------------------------------------------------ Translations
@@ -3743,8 +3819,9 @@ class VF1PatcherGUI:
             text = T("gui.no_save_folders", "No modded save folders were found in {folder}. A modded game makes its "
                      "save folder the first time it is played.", folder=documents / "LDW")
         else:
+            import vf1_save_folder
             text = T("gui.save_folders_found", "Save folders found: {folders}",
-                     folders=", ".join(folder.name for folder in folders))
+                     folders=", ".join(vf1_save_folder.folder_label(f, folders) for f in folders))
         self.saves_found_var.set(text)
 
     def back_up_saves(self) -> None:

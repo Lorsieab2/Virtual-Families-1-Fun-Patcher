@@ -600,6 +600,13 @@ def _guess_game_folder(app) -> str:
     return ""
 
 
+def _folder_labels(folders: list[Path]) -> list[str]:
+    """The save folders' names, each with its save root when another listed folder has the same name (a copy saving
+    in a picked folder, vf1_save_folder): the list picks by position, and a repeated name would pick the first."""
+    import vf1_save_folder
+    return [vf1_save_folder.folder_label(f, folders) for f in folders]
+
+
 def pick_village(app, build, title: str, intro: str, go_text: str, on_go, ask_game_folder: bool,
                  folders: list[Path] | None = None) -> tk.Toplevel | None:
     """A save folder and a family (and the game folder the faces come from), then
@@ -627,7 +634,7 @@ def pick_village(app, build, title: str, intro: str, go_text: str, on_go, ask_ga
     state: dict = {"folders": list(folders), "slots": []}
     ttk.Label(frame, text=T("tree.save_folder", "Save folder:")).grid(row=1, column=0, sticky="w")
     folder_box = ttk.Combobox(frame, textvariable=folder_var, state="readonly", width=48,
-                              values=[f.name for f in state["folders"]])
+                              values=_folder_labels(state["folders"]))
     folder_box.grid(row=1, column=1, sticky="we", pady=2)
 
     def browse_saves() -> None:
@@ -635,7 +642,7 @@ def pick_village(app, build, title: str, intro: str, go_text: str, on_go, ask_ga
                                                                 "A Virtual Families save folder (Documents\\LDW\\...)"))
         if chosen:
             state["folders"].append(Path(chosen))
-            folder_box.configure(values=[f.name for f in state["folders"]])
+            folder_box.configure(values=_folder_labels(state["folders"]))
             folder_box.current(len(state["folders"]) - 1)
             load_slots()
 

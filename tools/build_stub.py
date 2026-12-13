@@ -12,6 +12,11 @@ The stub has two entry points and one shared loader:
 * tick_entry -- theGame's vtable slot for GameUpdate (0x4B5E20), which
   ldwGame::Run calls once per frame. It calls VF1Fun_Tick() if the DLL
   exports it, then jumps to the real theGame::GameUpdate (0x422D90).
+* winmain_entry -- the C runtime's call to WinMain (0x49BC64, in __tmainCRTStartup) points here: before WinMain,
+  as the Virtual Villagers patcher's startup stub (its native/vvfp_startup). It runs the loader, calls
+  VF1Fun_EarlyStartup() if the DLL exports it (Custom Save Folder: the save folder companion must make the picked
+  folder stand in for Documents before the game asks for Documents the first time), then jumps to WinMain with the
+  stack and every register as the runtime left them.
 * store_entry -- the call at the end of theStoreScene's constructor
   (0x4497E6) points here. It makes the original call (0x448BE0), runs the
   loader, then calls VF1Fun_StoreCreated(store scene).
@@ -37,18 +42,20 @@ PATH_CHARS = 1024
 IAT_GET_MODULE_HANDLE_A = 0x4B21D4
 IAT_GET_PROC_ADDRESS = 0x4B21D8
 THEGAME_INIT = 0x422AE0
+WINMAIN = 0x425240
 THEGAME_GAMEUPDATE = 0x422D90
 STORE_ORIGINAL_CALL = 0x448BE0
 SUFFIX = "Virtual Families 1 Patcher Files\\vf1fun.dll"
 
-STATE, FN_STARTUP, FN_STORE, FN_TICK, PATH = DATA_VA, DATA_VA + 4, DATA_VA + 8, DATA_VA + 12, DATA_VA + 16
+STATE, FN_STARTUP, FN_STORE, FN_TICK, FN_EARLY = DATA_VA, DATA_VA + 4, DATA_VA + 8, DATA_VA + 12, DATA_VA + 16
+PATH = DATA_VA + 20
 STRINGS = CODE_VA + 0x300
 
 
 def build():
     strings = [("kernel32", b"kernel32.dll\0"), ("gmfnw", b"GetModuleFileNameW\0"),
                ("llw", b"LoadLibraryW\0"), ("startup", b"VF1Fun_Startup\0"),
-               ("store", b"VF1Fun_StoreCreated\0"), ("tick", b"VF1Fun_Tick\0"), ("suffix", SUFFIX.encode("utf-16-le") + b"\0\0")]
+               ("store", b"VF1Fun_StoreCreated\0"), ("tick", b"VF1Fun_Tick\0"), ("early", b"VF1Fun_EarlyStartup\0"), ("suffix", SUFFIX.encode("utf-16-le") + b"\0\0")]
     addr, blob = {}, b""
     for key, raw in strings:
         addr[key] = STRINGS + len(blob)
@@ -81,6 +88,17 @@ def build():
     store_done:
         popad
         ret
+
+    winmain_entry:
+        pushad
+        call loader
+        mov eax, dword ptr [{FN_EARLY:#x}]
+        test eax, eax
+        jz winmain_done
+        call eax
+    winmain_done:
+        popad
+        jmp {WINMAIN:#x}
 
     tick_entry:
         pushad
@@ -152,6 +170,10 @@ def build():
         push edi
         call dword ptr [{IAT_GET_PROC_ADDRESS:#x}]
         mov dword ptr [{FN_TICK:#x}], eax
+        push {addr['early']:#x}
+        push edi
+        call dword ptr [{IAT_GET_PROC_ADDRESS:#x}]
+        mov dword ptr [{FN_EARLY:#x}], eax
         mov dword ptr [{STATE:#x}], 1
     loader_done:
         ret
@@ -169,11 +191,16 @@ def build():
     tick_off = code.find(bytes([0x60, 0xA1]) + FN_TICK.to_bytes(4, "little"))
     if tick_off < 0:
         raise SystemExit("cannot locate tick_entry")
+    # winmain_entry is `pushad; call loader; mov eax, [FN_EARLY]` (the call's displacement differs by entry).
+    early_ref = bytes([0xA1]) + FN_EARLY.to_bytes(4, "little")
+    winmain_off = code.find(early_ref) - 6
+    if winmain_off < 0 or code[winmain_off] != 0x60 or code[winmain_off + 1] != 0xE8:
+        raise SystemExit("cannot locate winmain_entry")
     payload = code + b"\xCC" * (STRINGS - CODE_VA - len(code)) + blob
     return {
-        "code_va": hex(CODE_VA), "data_va": hex(DATA_VA), "data_size": 16 + PATH_CHARS * 2,
+        "code_va": hex(CODE_VA), "data_va": hex(DATA_VA), "data_size": 20 + PATH_CHARS * 2,
         "init_entry": hex(CODE_VA), "store_entry": hex(CODE_VA + store_off),
-        "tick_entry": hex(CODE_VA + tick_off),
+        "tick_entry": hex(CODE_VA + tick_off), "winmain_entry": hex(CODE_VA + winmain_off),
         "code": payload.hex(),
     }
 
