@@ -7781,6 +7781,30 @@
    ]
   },
   {
+   "name": "gui.how_to_use.guide_title",
+   "english": "How to Use",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.how_to_use.patches_section",
+   "english": "Patches",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.how_to_use.window_title",
+   "english": "How to use: {title}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.how_to_use_box",
    "english": "How to Use",
    "room": 80,
@@ -10432,6 +10456,158 @@
    "name": "gui.update_link_failed",
    "english": "Could not open update link: {error}",
    "room": 105,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.filter_help_title",
+   "english": "Sharp Full Screen Picture (AI 4K Filter)",
+   "room": 120,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.filter_label",
+   "english": "AI 4K Filter (Sharp Full Screen Picture)",
+   "room": 120,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.filter_note",
+   "english": "With the filter on, Off keeps the picture's shape with black bars at the sides; Stretch to Screen fills the whole screen.",
+   "room": 363,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.fit_label",
+   "english": "Picture size:",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.fit_off",
+   "english": "Off (the game keeps its own shape)",
+   "room": 102,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.fit_stretch",
+   "english": "Stretch to Screen",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.game_box",
+   "english": "Virtual Families",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.intro",
+   "english": "How the game's picture fills your window or screen, and how it is drawn. Patch again after a change.",
+   "room": 300,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.preview.error",
+   "english": "The preview could not be drawn: {error}",
+   "room": 117,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.preview.label",
+   "english": "Preview: what the game will look like with these settings",
+   "room": 171,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.preview.note_fallback",
+   "english": "The game's pictures could not be read (choose its vanilla folder), so a test picture is shown.",
+   "room": 282,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.preview.note_slow",
+   "english": "A smaller preview: this Python has no numpy (pip install numpy for a bigger one).",
+   "room": 243,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.preview.note_upscaled",
+   "english": "Upscaled Art is shown here as Pixel-Sharp: the preview does not draw the 4x art. In the game, the 4x art replaces the game's pictures where it is available.",
+   "room": 468,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.strength_label",
+   "english": "Strength: lower keeps the original pixel art; higher is smoother (more AI look)",
+   "room": 237,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.style.ai_4k",
+   "english": "AI 4K Filter",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.style.ai_4k_about",
+   "english": "The game's picture redrawn sharp and smooth by the AI 4K Filter as you play (the default).",
+   "room": 270,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.style.pixel_sharp",
+   "english": "Pixel-Sharp",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.style.pixel_sharp_about",
+   "english": "Each game pixel a crisp square block, only the seams softened: the original art, big.",
+   "room": 255,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.upscaling.tab_title",
+   "english": "Upscaling",
+   "room": 80,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
