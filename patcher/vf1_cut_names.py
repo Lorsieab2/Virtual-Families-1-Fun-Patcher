@@ -38,6 +38,7 @@ from pathlib import Path
 
 import vf1_family_history as history
 import vf1_last_names as ln
+import vf1_long_paths as lp
 import vf1_names
 import vf1_text
 from vf1_window_text import E, T, W
@@ -139,7 +140,7 @@ def family_part(entries: list) -> list:
 def log_entries(folder: Path, slot: int) -> list:
     out = []
     for path in history.files(Path(folder), slot):
-        out += history.entries(vf1_text.decode_lines(path.read_bytes()))
+        out += history.entries(vf1_text.decode_lines(lp.long_path(path).read_bytes()))
     return out
 
 

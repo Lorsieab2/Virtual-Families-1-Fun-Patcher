@@ -132,32 +132,8 @@ class PatchError(RuntimeError):
 # whose game files would pass MAX_GAME_PATH is refused before anything is written (check_game_path_lengths).
 
 MAX_GAME_PATH = 259   # MAX_PATH (260) less the closing NUL: the longest path the game can open
-_LONG_PREFIX = "\\\\?\\"
-_LONG_UNC_PREFIX = "\\\\?\\UNC\\"
-
-
-def long_path(path: "str | os.PathLike[str]") -> Path:
-    """``path`` made absolute, in the \\\\?\\ form on Windows. Idempotent; elsewhere just absolute."""
-    text = os.fspath(path)
-    if sys.platform != "win32":
-        return Path(os.path.abspath(text))
-    if text.startswith(_LONG_PREFIX):
-        return Path(text)
-    text = os.path.abspath(text)
-    if text.startswith("\\\\"):
-        return Path(_LONG_UNC_PREFIX + text[2:])
-    return Path(_LONG_PREFIX + text)
-
-
-def shown_path(value: "str | os.PathLike[str]") -> str:
-    """``value`` (a path, or text holding paths) without the \\\\?\\ prefix long_path adds.
-
-    Also the prefix as repr() writes it, with its backslashes doubled, as an OSError's message quotes its path."""
-    text = os.fspath(value)
-    for prefix, plain in ((_LONG_UNC_PREFIX.replace("\\", "\\\\"), "\\\\\\\\"), (_LONG_PREFIX.replace("\\", "\\\\"), ""),
-                          (_LONG_UNC_PREFIX, "\\\\"), (_LONG_PREFIX, "")):
-        text = text.replace(prefix, plain)
-    return text
+# long_path and shown_path are the save tools' too: one helper (vf1_long_paths).
+from vf1_long_paths import long_path, shown_path  # noqa: E402,F401
 
 
 def _shown(data: Any) -> Any:
@@ -2271,6 +2247,14 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  exists.",
         "- patcher_local_settings.json: the folders you chose in the window, so they are filled in next time.",
         "The patcher writes nothing else, and it never deletes a backup folder.",
+        "",
+        "Long paths (the patcher and every tool on the Tools tab)",
+        "--------------------------------------------------------",
+        "- Every file the patcher and its tools read, write, list, copy, move or delete (the game folders, the",
+        "  save folders, their Backups and the patcher's own files) is opened in Windows' extended-length form",
+        "  (\\\\?\\...), so a folder deeper than 260 characters still works without turning on long paths in",
+        "  Windows. Nothing else changes: the paths shown and logged are the ordinary ones, and Delete Player Slot",
+        "  hands its files to the Windows Recycle Bin by their ordinary paths.",
         "",
         "Backups window, Details... (Tools tab, only when you use it)",
         "------------------------------------------------------------",

@@ -36,6 +36,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import vf1_log_tools as log_tools  # noqa: E402
+import vf1_long_paths as lp  # noqa: E402
 import vf1_save_backup as save_backup  # noqa: E402
 import vf1_window_text  # noqa: E402
 from vf1_window_text import T, W  # noqa: E402
@@ -86,7 +87,7 @@ def played_slots(folder: Path, since: float) -> list[int]:
     out = []
     for slot in log_tools.SLOTS:
         try:
-            changed = log_tools.save_path(folder, slot).stat().st_mtime
+            changed = lp.long_path(log_tools.save_path(folder, slot)).stat().st_mtime
         except OSError:
             continue
         if changed >= since - SLACK_SECONDS:
@@ -254,7 +255,7 @@ def main(argv: list[str] | None = None) -> int:
         vf1_window_text.load_chosen()
     folder = save_folder_for(Path(args.exe))
     wait_for_exit(args.pid)
-    if folder is None or not folder.is_dir():
+    if folder is None or not lp.long_path(folder).is_dir():
         return 0
     check_after_close(folder, since)
     return 0

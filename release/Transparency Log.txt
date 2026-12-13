@@ -201,6 +201,14 @@ Next to manifest.json, in the patcher's own "Virtual Families 1 Fun Patcher File
 - patcher_local_settings.json: the folders you chose in the window, so they are filled in next time.
 The patcher writes nothing else, and it never deletes a backup folder.
 
+Long paths (the patcher and every tool on the Tools tab)
+--------------------------------------------------------
+- Every file the patcher and its tools read, write, list, copy, move or delete (the game folders, the
+  save folders, their Backups and the patcher's own files) is opened in Windows' extended-length form
+  (\\?\...), so a folder deeper than 260 characters still works without turning on long paths in
+  Windows. Nothing else changes: the paths shown and logged are the ordinary ones, and Delete Player Slot
+  hands its files to the Windows Recycle Bin by their ordinary paths.
+
 Backups window, Details... (Tools tab, only when you use it)
 ------------------------------------------------------------
 - Opened from Restore Saves and from Back Up Saves' results. It lists the backups of a save folder and

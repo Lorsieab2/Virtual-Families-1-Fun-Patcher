@@ -50,6 +50,7 @@ import uuid
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import vf1_long_paths as lp
 import vf1_text
 from vf1_window_text import T, W
 
@@ -330,7 +331,7 @@ def read(folder: Path, slot: int) -> Record:
     """The slot's record (an empty one when there is no file). RecordError when the file is there but unreadable."""
     path = record_path(folder, slot)
     try:
-        data = path.read_bytes()
+        data = lp.long_path(path).read_bytes()
     except FileNotFoundError:
         return Record()
     rec = parse(data)
@@ -345,7 +346,7 @@ def write(folder: Path, slot: int, rec: Record) -> Path:
     was read, are kept), through a temporary file flushed to the disk and moved over the old one, then read back."""
     path = record_path(folder, slot)
     try:
-        now = parse(path.read_bytes())
+        now = parse(lp.long_path(path).read_bytes())
     except FileNotFoundError:
         now = Record()
     if now is None:
@@ -354,18 +355,18 @@ def write(folder: Path, slot: int, rec: Record) -> Path:
     used = list(now.used) + [n for n in rec.used if n not in now.used]
     out = Record(rec.rule, dict(rec.own), used, list(rec.other))
     data = render(out)
-    path.parent.mkdir(parents=True, exist_ok=True)
+    lp.long_path(path.parent).mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
     try:
-        with open(tmp, "xb") as handle:
+        with open(lp.long_path(tmp), "xb") as handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(tmp, path)
+        os.replace(lp.long_path(tmp), lp.long_path(path))
     finally:
-        if tmp.exists():
-            tmp.unlink()
-    if path.read_bytes() != data:
+        if lp.long_path(tmp).exists():
+            lp.long_path(tmp).unlink()
+    if lp.long_path(path).read_bytes() != data:
         raise OSError(T("last_names.not_read_back", "{file} did not read back as written", file=path))
     return path
 
@@ -422,7 +423,7 @@ def family_members(folder: Path, slot: int) -> list[Member]:
     """The slot's living family members, oldest first. Empty when the slot has no save."""
     path = rename.save_path(Path(folder), slot)
     try:
-        raw = save_format.parse_save(path.read_bytes())
+        raw = save_format.parse_save(lp.long_path(path).read_bytes())
     except (OSError, save_format.SaveFormatError):
         return []
     book = vf1_names.Book(Path(folder))
@@ -437,7 +438,7 @@ def family_members(folder: Path, slot: int) -> list[Member]:
 
 def family_name(folder: Path, slot: int) -> str:
     try:
-        data = rename.save_path(Path(folder), slot).read_bytes()
+        data = lp.long_path(rename.save_path(Path(folder), slot)).read_bytes()
     except OSError:
         return ""
     stored = rename.save_name(data) or ""
@@ -740,8 +741,8 @@ def rename_log(text: str, renames: dict[tuple, str], whole, unique: dict[str, st
 
 def _history_files(folder: Path, slot: int) -> list[Path]:
     try:
-        return sorted(p for p in rename.history_folder(Path(folder), slot).iterdir()
-                      if p.is_file() and rename._HISTORY_FILE.match(p.name))
+        return sorted(p for p in lp.iterdir(rename.history_folder(Path(folder), slot))
+                      if lp.long_path(p).is_file() and rename._HISTORY_FILE.match(p.name))
     except OSError:
         return []
 
@@ -811,7 +812,7 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
     for extra in GENERATIONS:
         path = rename.save_path(folder, slot + extra)
         try:
-            data = path.read_bytes()
+            data = lp.long_path(path).read_bytes()
         except FileNotFoundError:
             continue
         try:
@@ -842,7 +843,7 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
         for extra in GENERATIONS:
             path = folder / sub / f"{save_format.SAVE_PREFIX}{slot + extra}.ldw.dat"
             try:
-                data = path.read_bytes()
+                data = lp.long_path(path).read_bytes()
             except OSError:
                 continue
             named = fix(data, renames, whole) if fix else data
@@ -861,7 +862,7 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
     # the logs: every file of the slot's Family History
     texts = []
     for path in _history_files(folder, slot):
-        data = path.read_bytes()
+        data = lp.long_path(path).read_bytes()
         text = vf1_text.decode_lines(data)
         texts.append((path, data, text))
         for line_no, line in enumerate(text.split("\n")):
@@ -893,7 +894,7 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
     for path, edits_only in ((tree, False), (tree.parent / f"Virtual Families 1 Family Tree Edits - Save {slot}.json",
                                              True)):
         try:
-            data = path.read_bytes()
+            data = lp.long_path(path).read_bytes()
         except OSError:
             continue
         updated = rename_tree_file(data, whole_renames, edits_only, family=main)
@@ -1011,14 +1012,14 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
             raise LastNamesError(str(exc)) from exc
         done = []
         names_path = vf1_names.names_path(folder, slot)
-        names_before = names_path.read_bytes() if names_path.exists() else None
+        names_before = lp.long_path(names_path).read_bytes() if lp.long_path(names_path).exists() else None
         rules_path = record_path(folder, slot)
-        rules_before = rules_path.read_bytes() if rules_path.exists() else None
+        rules_before = lp.long_path(rules_path).read_bytes() if lp.long_path(rules_path).exists() else None
         try:
             if work.names:
                 vf1_names.write(names_path, vf1_names.read(names_path) + work.names)
             for change in work.changes:
-                if change.path.read_bytes() != change.original:
+                if lp.long_path(change.path).read_bytes() != change.original:
                     raise LastNamesError(T("last_names.changed_meanwhile", "{file} changed while the last names were "
                                            "being given.", file=change.path.name))
                 done.append(change)
@@ -1035,15 +1036,15 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
             problems = rename._restore(done, [])
             try:
                 if rules_before is None:
-                    rules_path.unlink(missing_ok=True)
-                elif rules_path.read_bytes() != rules_before:
+                    lp.long_path(rules_path).unlink(missing_ok=True)
+                elif lp.long_path(rules_path).read_bytes() != rules_before:
                     rename._write_atomically(rules_path, rules_before)
             except (OSError, rename.RenameError) as undo:
                 problems.append(f"{rules_path.name}: {undo}")
             try:
                 if names_before is None:
-                    names_path.unlink(missing_ok=True)
-                elif names_path.read_bytes() != names_before:
+                    lp.long_path(names_path).unlink(missing_ok=True)
+                elif lp.long_path(names_path).read_bytes() != names_before:
                     rename._write_atomically(names_path, names_before)
             except (OSError, rename.RenameError) as undo:
                 problems.append(f"{names_path.name}: {undo}")

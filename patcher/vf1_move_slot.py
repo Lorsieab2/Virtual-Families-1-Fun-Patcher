@@ -59,6 +59,7 @@ from datetime import datetime
 from pathlib import Path
 
 import vf1_copy_slot as cs
+import vf1_long_paths as lp
 import vf1_names
 import vf1_rename_family as rename
 import vf1_save as save_format
@@ -91,16 +92,16 @@ class GameRunning(MoveError):
 def walk(root: Path) -> list[Path]:
     """Every file under ``root`` (absolute), its Backups folder included; a linked folder is never entered."""
     out: list[Path] = []
-    if not root.is_dir() or save_backup._is_link(root):
+    if not lp.long_path(root).is_dir() or save_backup._is_link(root):
         return out
 
     def visit(folder: Path) -> None:
-        for entry in sorted(folder.iterdir(), key=lambda item: item.name.casefold()):
+        for entry in sorted(lp.iterdir(folder), key=lambda item: item.name.casefold()):
             if save_backup._is_link(entry):
                 continue
-            if entry.is_dir():
+            if lp.long_path(entry).is_dir():
                 visit(entry)
-            elif entry.is_file():
+            elif lp.long_path(entry).is_file():
                 out.append(entry)
 
     visit(root)
@@ -257,7 +258,7 @@ class Plan:
 
 def _fingerprint(path: Path, data: bytes | None = None) -> tuple:
     try:
-        info = path.stat()
+        info = lp.long_path(path).stat()
     except OSError:
         return (str(path).casefold(), None)
     digest = hashlib.sha256(data).hexdigest() if data is not None else ""
@@ -309,7 +310,7 @@ def plan_move(folder: Path, source: int, target: int, when: datetime | None = No
         raise MoveError(T("move_slot.another_slot", "Choose another slot to move to."))
     save = rename.save_path(folder, source)
     try:
-        data = save.read_bytes()
+        data = lp.long_path(save).read_bytes()
     except FileNotFoundError as exc:
         raise MoveError(T("move_slot.no_family_in", "Save {slot} has no family ({file} is missing).", slot=source,
                           file=save.name)) from exc
@@ -323,20 +324,20 @@ def plan_move(folder: Path, source: int, target: int, when: datetime | None = No
     book = vf1_names.Book(folder)
     name = book.full(source, stored)
     destination = rename.save_path(folder, target)
-    if os.path.lexists(destination) and not destination.is_file():
+    if os.path.lexists(lp.long_path(destination)) and not lp.long_path(destination).is_file():
         raise MoveError(T("move_slot.not_a_file", "{file} is not a file, so nothing can be moved into Save {slot}.",
                           file=destination.name, slot=target))
     overwritten = None
-    if destination.is_file():
+    if lp.long_path(destination).is_file():
         try:
-            old = rename.save_name(destination.read_bytes())
+            old = rename.save_name(lp.long_path(destination).read_bytes())
         except OSError as exc:
             raise MoveError(T("move_slot.could_not_read", "Could not read {file}: {error}", file=destination.name,
                               error=exc)) from exc
         overwritten = book.full(target, old) if old is not None else ""
     options_file = rename.options_path(folder)
     try:
-        options = options_file.read_bytes()
+        options = lp.long_path(options_file).read_bytes()
     except OSError as exc:
         raise MoveError(T("move_slot.menu_could_not_read", "Could not read the slot menu {file}: {error}",
                           file=options_file.name, error=exc)) from exc
@@ -357,7 +358,7 @@ def plan_move(folder: Path, source: int, target: int, when: datetime | None = No
     for relative in everything:
         path = folder / relative
         try:
-            raw = path.read_bytes()
+            raw = lp.long_path(path).read_bytes()
         except OSError as exc:
             raise MoveError(T("move_slot.could_not_read", "Could not read {file}: {error}", file=relative,
                               error=exc)) from exc
@@ -378,7 +379,7 @@ def plan_move(folder: Path, source: int, target: int, when: datetime | None = No
         key = str(place).casefold()
         return key in removing or (str(cs.slot_root(folder, target)).casefold() in removing and key.startswith(root_t))
 
-    taken = [m.target for m in plan.moves if os.path.lexists(m.target) and not set_aside(m.target)]
+    taken = [m.target for m in plan.moves if os.path.lexists(lp.long_path(m.target)) and not set_aside(m.target)]
     if taken:
         shown = "; ".join(str(p.relative_to(folder)) for p in taken[:8])
         more = T("move_slot.and_more", " and {count} more", count=len(taken) - 8) if len(taken) > 8 else ""
@@ -393,7 +394,7 @@ def plan_move(folder: Path, source: int, target: int, when: datetime | None = No
     removed_files = []
     for relative in plan.removals:
         place = folder / relative
-        removed_files += walk(place) if place.is_dir() else [place]
+        removed_files += walk(place) if lp.long_path(place).is_dir() else [place]
     plan.fingerprints = tuple(sorted(
         [_fingerprint(m.source, m.original) for m in plan.moves]
         + [_fingerprint(p) for p in removed_files]
@@ -434,21 +435,21 @@ class _Done:
 def _rewrite(path: Path, data: bytes, times: tuple[int, int]) -> None:
     """``path``'s content replaced through a temporary file beside it (read back), its times kept."""
     cs._write_atomically(path, data)
-    os.utime(path, ns=times)
+    os.utime(lp.long_path(path), ns=times)
 
 
 def _move_one(move: Move, done: _Done, fail: bool = False) -> None:
-    info = move.source.stat()
+    info = lp.long_path(move.source).stat()
     times = (info.st_atime_ns, info.st_mtime_ns)
     cs._make_folders(move.target, done.made)
-    os.rename(move.source, move.target)            # never over anything: FileExistsError on Windows
+    os.rename(lp.long_path(move.source), lp.long_path(move.target))            # never over anything: FileExistsError on Windows
     done.moved.append([move, False])
     if fail:
         raise MoveError("stopped for the test")
     if move.data is not None:
         done.moved[-1][1] = True
         _rewrite(move.target, move.data, times)
-    if move.target.read_bytes() != (move.data if move.data is not None else move.original):
+    if lp.long_path(move.target).read_bytes() != (move.data if move.data is not None else move.original):
         raise MoveError(T("move_slot.not_read_back", "{file} did not read back after the move.",
                           file=move.target.name))
 
@@ -456,13 +457,13 @@ def _move_one(move: Move, done: _Done, fail: bool = False) -> None:
 def _remove_empty_folders(plan: Plan, done: _Done) -> None:
     """The source's own "Save <S>" folders, emptied by the move, removed (deepest first)."""
     root = cs.slot_root(plan.folder, plan.source)
-    if not root.is_dir() or save_backup._is_link(root):
+    if not lp.long_path(root).is_dir() or save_backup._is_link(root):
         return
-    folders = [Path(dirpath) for dirpath, _dirs, _files in os.walk(root)]
+    folders = [lp.plain_path(dirpath) for dirpath, _dirs, _files in os.walk(lp.long_path(root))]
     for sub in sorted(folders, key=lambda p: -len(p.parts)):
         try:
-            if not any(sub.iterdir()):
-                sub.rmdir()
+            if not any(lp.iterdir(sub)):
+                lp.long_path(sub).rmdir()
                 done.removed_dirs.append(sub)
         except OSError:
             pass
@@ -473,28 +474,28 @@ def _roll_back(plan: Plan, done: _Done) -> list[str]:
     options_file = rename.options_path(plan.folder)
     if done.options:
         try:
-            if options_file.read_bytes() != plan.options_before:
+            if lp.long_path(options_file).read_bytes() != plan.options_before:
                 cs._write_atomically(options_file, plan.options_before)
         except (OSError, cs.CopyError) as exc:
             problems.append(f"{options_file.name}: {exc}")
     for folder in reversed(done.removed_dirs):
         try:
-            folder.mkdir(parents=True, exist_ok=True)
+            lp.long_path(folder).mkdir(parents=True, exist_ok=True)
         except OSError as exc:
             problems.append(f"{folder}: {exc}")
     for move, rewritten in reversed(done.moved):
         # A file whose rewrite failed (read-only) still holds its original bytes: it is only renamed back. A rewrite
         # that cannot be undone never stops the rename, so the file is always back in its own place.
         try:
-            if rewritten and move.target.read_bytes() != move.original:
-                info = move.target.stat()
+            if rewritten and lp.long_path(move.target).read_bytes() != move.original:
+                info = lp.long_path(move.target).stat()
                 _rewrite(move.target, move.original, (info.st_atime_ns, info.st_mtime_ns))
         except (OSError, cs.CopyError) as exc:
             problems.append(T("move_slot.problem_now", "{file} (now {place}): {error}", file=move.source.name,
                               place=move.target, error=exc))
         try:
-            move.source.parent.mkdir(parents=True, exist_ok=True)
-            os.rename(move.target, move.source)
+            lp.long_path(move.source.parent).mkdir(parents=True, exist_ok=True)
+            os.rename(lp.long_path(move.target), lp.long_path(move.source))
         except OSError as exc:
             problems.append(T("move_slot.problem_now", "{file} (now {place}): {error}", file=move.source.name,
                               place=move.target, error=exc))
@@ -502,9 +503,9 @@ def _roll_back(plan: Plan, done: _Done) -> list[str]:
     for relative, aside in reversed(done.aside):
         place = plan.folder / relative
         try:
-            if place.is_dir() and not save_backup._is_link(place) and not any(place.iterdir()):
-                place.rmdir()                      # an empty folder left in its way never blocks it (WinError 183)
-            os.rename(aside, place)
+            if lp.long_path(place).is_dir() and not save_backup._is_link(place) and not any(lp.iterdir(place)):
+                lp.long_path(place).rmdir()                      # an empty folder left in its way never blocks it (WinError 183)
+            os.rename(lp.long_path(aside), lp.long_path(place))
         except OSError as exc:
             problems.append(T("move_slot.not_moved_back", "{file} (it is in {place}): {error}", file=relative,
                               place=aside, error=exc))
@@ -516,10 +517,10 @@ def verify(plan: Plan) -> None:
     """The source left empty, the moved save the family that was moved, every file read back, and the slot menu
     read back."""
     folder = plan.folder
-    if os.path.lexists(rename.save_path(folder, plan.source)):
+    if os.path.lexists(lp.long_path(rename.save_path(folder, plan.source))):
         raise MoveError(T("move_slot.still_a_save", "Save {slot} still has a save after the move.", slot=plan.source))
     moved = rename.save_path(folder, plan.target)
-    data = moved.read_bytes()
+    data = lp.long_path(moved).read_bytes()
     original = next(m.original for m in plan.moves if m.target == moved)
     if data != original:
         raise MoveError(T("move_slot.not_the_family", "The moved save is not the family that was moved."))
@@ -528,13 +529,13 @@ def verify(plan: Plan) -> None:
         raise MoveError(T("move_slot.not_the_name", "The moved save does not read back with the name {name}.",
                           name=plan.name))
     for m in plan.moves:
-        if os.path.lexists(m.source):
+        if os.path.lexists(lp.long_path(m.source)):
             raise MoveError(T("move_slot.still_there", "{file} is still in Save {slot}.", file=m.source.name,
                               slot=plan.source))
-        if m.target.read_bytes() != (m.data if m.data is not None else m.original):
+        if lp.long_path(m.target).read_bytes() != (m.data if m.data is not None else m.original):
             raise MoveError(T("move_slot.not_read_back", "{file} did not read back after the move.",
                               file=m.target.name))
-    menu = rename.options_path(folder).read_bytes()
+    menu = lp.long_path(rename.options_path(folder)).read_bytes()
     if menu != plan.options_after or cs.slot_used(menu, plan.target) is not True \
             or cs.slot_used(menu, plan.source) is not False:
         raise MoveError(T("move_slot.menu_not_read_back", "The slot menu does not read back as written."))
@@ -576,19 +577,19 @@ def move_slot(
     try:
         if plan.removals:
             aside = cs.set_aside_folder(folder, when, target, plan.overwritten, prefix=REPLACED)
-            if aside.exists():
+            if lp.long_path(aside).exists():
                 raise MoveError(T("move_slot.already_there", "{name} is already there; try again in a moment.",
                                   name=aside.name))
             for relative in plan.removals:
                 place = aside / relative
                 cs._make_folders(place, done.aside_made)
-                os.rename(folder / relative, place)
+                os.rename(lp.long_path(folder / relative), lp.long_path(place))
                 done.aside.append((relative, place))
         for count, move in enumerate(plan.moves):
             _move_one(move, done, fail=_fail_after is not None and count >= _fail_after)
         _refuse_if_running(folder, controller)
         options_file = rename.options_path(folder)
-        if options_file.read_bytes() != plan.options_before:
+        if lp.long_path(options_file).read_bytes() != plan.options_before:
             raise MoveError(T("move_slot.changed_meanwhile", "{file} changed while the slot was being moved.",
                               file=options_file.name))
         done.options = True

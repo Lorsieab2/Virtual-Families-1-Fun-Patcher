@@ -1,0 +1,253 @@
+"""Long paths in the save tools (patcher/vf1_long_paths.py; the Virtual Villagers patcher's src/vv_long_paths.py).
+
+A save folder deeper than MAX_PATH (260 characters) must still back up, restore, copy, move and delete a slot and make
+the repair backup. Windows refuses such a path unless long paths are turned on for the whole machine; the machines
+the tests run on may have them on, so `no_long_paths` stands in for one that does not: every file call handed an
+ordinary path past 259 characters fails, as Windows' own does there, and only the \\\\?\\ form gets through.
+
+Every test works in tmp_path, on Copy Player Slot's save folder fixture (built from tests/fixtures), moved deep; a
+stand-in takes the Recycle Bin's place. No real save, game, process or Recycle Bin is touched.
+"""
+import builtins
+import errno
+import io
+import os
+import sys
+from datetime import datetime
+from pathlib import Path
+
+import pytest
+
+import vf1_copy_slot as cs
+import vf1_delete_slot as ds
+import vf1_log_tools as lt
+import vf1_long_paths as lp
+import vf1_move_slot as ms
+import vf1_patcher as vp
+import vf1_rename_family as rf
+import vf1_save_backup as sb
+import vf1_save_folder as sf
+from test_copy_slot import NOW, Processes, save  # noqa: F401 -- the shared save folder fixture
+from vf1_window_text import T
+
+windows_only = pytest.mark.skipif(sys.platform != "win32", reason="the \\\\?\\ form is Windows'")
+PREFIX = "\\\\?\\"
+LIMIT = 259                   # the longest path Windows takes without long paths turned on
+ROOT1 = "Virtual Families 1 Patcher/Save 1"
+L = lp.long_path
+
+
+def _too_long(value) -> bool:
+    if isinstance(value, int):
+        return False                         # a file descriptor
+    try:
+        text = os.fspath(value)
+    except TypeError:
+        return False
+    if isinstance(text, bytes):
+        text = text.decode("utf-8", "replace")
+    return not text.startswith(PREFIX) and len(os.path.abspath(text)) > LIMIT
+
+
+def no_long_paths(monkeypatch) -> None:
+    """From here on the test runs as on a machine without long paths: a file call handed an ordinary path past 259
+    characters fails (os.path's questions answer False), as Windows' own do there."""
+    def refusing(real, count=1):
+        def call(*args, **kwargs):
+            for value in args[:count]:
+                if _too_long(value):
+                    raise OSError(errno.ENAMETOOLONG, "The filename or extension is too long", os.fspath(value))
+            return real(*args, **kwargs)
+        return call
+
+    def answering_no(real):
+        def call(value, *args, **kwargs):
+            return False if _too_long(value) else real(value, *args, **kwargs)
+        return call
+
+    for name in ("stat", "lstat", "open", "scandir", "listdir", "mkdir", "rmdir", "unlink", "remove", "utime", "chmod"):
+        monkeypatch.setattr(os, name, refusing(getattr(os, name)))
+    for name in ("rename", "replace"):
+        monkeypatch.setattr(os, name, refusing(getattr(os, name), 2))
+    for name in ("exists", "lexists", "isfile", "isdir", "islink"):
+        monkeypatch.setattr(os.path, name, answering_no(getattr(os.path, name)))
+    monkeypatch.setattr(io, "open", refusing(io.open))
+    monkeypatch.setattr(builtins, "open", refusing(builtins.open))
+    try:
+        import _winapi
+    except ImportError:
+        return
+    if hasattr(_winapi, "CopyFile2"):
+        monkeypatch.setattr(_winapi, "CopyFile2", refusing(_winapi.CopyFile2, 2))
+
+
+def tree(folder: Path) -> dict[str, bytes]:
+    return {p.relative_to(folder).as_posix(): L(p).read_bytes() for p in lp.rglob(folder, "*") if L(p).is_file()}
+
+
+@pytest.fixture
+def deep(save, tmp_path):
+    """Copy Player Slot's save folder, moved so that the folder itself is past MAX_PATH: every file in it, and every
+    backup, is deeper still."""
+    base = tmp_path / "deep"
+    while len(str(base)) < 240:
+        base = base / ("a deep folder " + "d" * 36)
+    target = base / "LDW" / save.name
+    os.makedirs(L(target.parent))
+    os.rename(L(save), L(target))
+    assert len(str(target)) > 260
+    return target
+
+
+# ------------------------------------------------------------------ the helper
+
+
+@windows_only
+def test_long_path_drive_unc_already_prefixed_and_relative(tmp_path, monkeypatch):
+    assert str(L("C:\\a\\b")) == "\\\\?\\C:\\a\\b"
+    assert str(L("C:/a/./b/../c")) == "\\\\?\\C:\\a\\c"        # made whole first: \\?\ takes no "/" or ".."
+    assert str(L("\\\\server\\share\\x")) == "\\\\?\\UNC\\server\\share\\x"
+    for already in ("\\\\?\\C:\\a\\b", "\\\\?\\UNC\\server\\share\\x"):
+        assert str(L(already)) == already
+    monkeypatch.chdir(tmp_path)
+    assert L("rel\\x") == Path(PREFIX + str(tmp_path / "rel" / "x"))
+    assert L(Path("rel")) == L(tmp_path / "rel")
+
+
+@windows_only
+def test_the_ordinary_form_comes_back_for_the_player():
+    for path in ("C:\\a\\b", "\\\\server\\share\\x"):
+        assert lp.plain_path(L(path)) == Path(path) and lp.plain_path(path) == Path(path)
+    assert lp.shown_path("see \\\\?\\C:\\a and \\\\?\\UNC\\s\\h") == "see C:\\a and \\\\s\\h"
+    error = FileNotFoundError(2, "gone", str(L("C:\\a\\b")))            # quotes its path as repr() does
+    assert lp.shown_path(error) == str(FileNotFoundError(2, "gone", "C:\\a\\b"))
+    assert lp.shown_path(Path("C:\\a")) == "C:\\a" and lp.shown_path(3) == "3"
+    # One helper: the patcher's and Save Folder's are the same functions.
+    assert vp.long_path is lp.long_path and vp.shown_path is lp.shown_path and sf.long_path is lp.long_path
+
+
+def test_listings_give_ordinary_paths_under_the_folder_as_given(tmp_path, monkeypatch):
+    (tmp_path / "f" / "sub").mkdir(parents=True)
+    (tmp_path / "f" / "a.txt").write_text("a")
+    (tmp_path / "f" / "sub" / "b.txt").write_text("b")
+    monkeypatch.chdir(tmp_path)
+    assert sorted(lp.iterdir("f")) == [Path("f/a.txt"), Path("f/sub")]
+    assert list(lp.glob(Path("f"), "*.txt")) == [Path("f/a.txt")]
+    assert sorted(lp.rglob("f", "*.txt")) == [Path("f/a.txt"), Path("f/sub/b.txt")]
+    assert lp.resolve("f") == (tmp_path / "f").resolve()
+    with pytest.raises(OSError):
+        lp.iterdir(tmp_path / "missing")          # at once, as Path.iterdir
+
+
+@windows_only
+def test_the_stand_in_refuses_what_windows_refuses(deep, monkeypatch):
+    no_long_paths(monkeypatch)
+    save = deep / "Virtual Families1.ldw"
+    with pytest.raises(OSError):
+        save.read_bytes()
+    assert not save.exists() and not deep.is_dir()
+    assert L(save).read_bytes() and L(deep).is_dir()
+
+
+# ------------------------------------------------------------------ the save tools in a deep folder
+
+
+@windows_only
+def test_back_up_restore_and_delete_a_backup_past_max_path(deep, monkeypatch):
+    no_long_paths(monkeypatch)
+    before = tree(deep)
+    result = sb.back_up_save_folder(deep, processes=Processes(), now=NOW)
+    backup = result.backup_folder
+    assert backup == deep / sb.BACKUPS_FOLDER / "Backup 2026-10-31 14-05-09"      # the ordinary form, as before
+    assert result.file_count == len(before) and set(tree(backup)) == set(before)
+    assert result.paused_slots == ["Virtual Families1.ldw"]
+    assert [info.path for info in sb.list_backups(deep)] == [backup]
+    # Restore one slot: the save changed since is put back from the backup.
+    L(deep / "Virtual Families2.ldw").write_bytes(b"changed since")
+    restored = sb.restore_backup(deep, backup, slot=2, processes=Processes(), now=datetime(2026, 10, 31, 15, 0, 0))
+    assert restored.plan.replace == [Path("Virtual Families2.ldw")]
+    assert L(deep / "Virtual Families2.ldw").read_bytes() == before["Virtual Families2.ldw"]
+    safety = restored.before_restore.backup_folder
+    assert L(safety / "Virtual Families2.ldw").read_bytes() == b"changed since" and PREFIX not in str(safety)
+    sb.delete_backup(deep, backup)
+    assert not L(backup).exists() and [info.path for info in sb.list_backups(deep)] == [safety]
+
+
+@windows_only
+def test_copy_and_move_a_slot_past_max_path(deep, monkeypatch):
+    no_long_paths(monkeypatch)
+    before = tree(deep)
+    result = cs.copy_slot(deep, 1, 4, "Smith Two", processes=Processes(), now=NOW)
+    after = tree(deep)
+    assert rf.save_name(after["Virtual Families4.ldw"]) == "Smith Two"
+    assert cs.slot_used(after["Virtual Families0.ldw"], 4) is True
+    logs = "Virtual Families 1 Patcher/Save 4/Logs/Family History/"
+    assert after[logs + "Family History 1.txt"] == before[f"{ROOT1}/Logs/Family History/Family History 1.txt"]
+    assert any(info.before_copy for info in sb.list_backups(deep))
+    assert PREFIX not in repr(result)
+    moved = ms.move_slot(deep, 2, 5, processes=Processes(), now=datetime(2026, 10, 31, 15, 0, 0))
+    after = tree(deep)
+    assert "Virtual Families2.ldw" not in after and rf.save_name(after["Virtual Families5.ldw"]) == "Jones"
+    assert any(info.before_move for info in sb.list_backups(deep))
+    assert PREFIX not in repr(moved)
+
+
+@windows_only
+def test_delete_a_slot_past_max_path(deep, monkeypatch):
+    no_long_paths(monkeypatch)
+    handed: list[Path] = []
+    place = deep.parents[1] / "bin"
+
+    def recycle(paths):
+        """The Recycle Bin stand-in: it is handed the ordinary paths and moves each away."""
+        for path in paths:
+            assert PREFIX not in str(path) and L(path).exists()
+            handed.append(Path(path))
+            os.makedirs(L(place), exist_ok=True)
+            os.rename(L(path), L(place / f"{len(handed)}-{Path(path).name}"))
+
+    plan = ds.plan_delete(deep, 1)
+    assert plan.name == "Smith" and plan.files
+    result = ds.delete_slot(deep, 1, processes=Processes(), now=NOW, expected=plan.signature(), recycle=recycle)
+    assert result.problem is None and sorted(result.recycled) == sorted(plan.files)
+    assert not L(deep / "Virtual Families1.ldw").exists() and L(deep / "Virtual Families2.ldw").is_file()
+    menu = L(deep / "Virtual Families0.ldw").read_bytes()
+    assert cs.slot_used(menu, 1) is False and cs.slot_used(menu, 2) is True
+    assert not L(deep / ROOT1 / "Logs").exists()                 # the emptied folders are removed too
+
+
+@windows_only
+def test_the_repair_backup_past_max_path(deep, monkeypatch):
+    from test_log_tools import Processes as Closed, fixture_save, with_value
+    monkeypatch.setattr(lt, "KINDS", tuple(k for k in lt.KINDS if not k.addition))
+    data = with_value(fixture_save(), 0, 0x0C, 150)           # a health past its range: Reset values repairs it
+    L(deep / "Virtual Families1.ldw").write_bytes(data)
+    no_long_paths(monkeypatch)
+    assert "reset_values" in {r.id for r in lt.check(deep, 1).repairs}
+    result = lt.repair(deep, 1, {"reset_values"}, processes=Closed(), now=NOW)
+    assert [r.id for r in result.done] == ["reset_values"]
+    assert L(deep / "Virtual Families1.ldw").read_bytes() != data
+    backups = sb.list_backups(deep)
+    assert len(backups) == 1 and backups[0].before_repair
+    assert L(backups[0].path / "Virtual Families1.ldw").is_file() and PREFIX not in str(backups[0].path)
+    assert "reset_values" not in {r.id for r in lt.check(deep, 1).repairs}
+
+
+# ------------------------------------------------------------------ short paths: as before
+
+
+def test_short_paths_read_and_show_as_before(save, monkeypatch):
+    no_long_paths(monkeypatch)                     # never bites a short path
+    result = sb.back_up_save_folder(save, processes=Processes(), now=NOW)
+    assert result.backup_folder == save / sb.BACKUPS_FOLDER / "Backup 2026-10-31 14-05-09"
+    assert [info.path for info in sb.list_backups(save)] == [result.backup_folder]
+    assert sorted(lp.iterdir(save)) == sorted(save.iterdir())
+    assert cs.slot_files(save, 1) and all(not p.is_absolute() for p in cs.slot_files(save, 1))
+    missing = save.parent / "Not There"
+    with pytest.raises(sb.BackupError) as raised:
+        sb.copy_save_folder(missing)
+    assert str(raised.value) == f"The save folder does not exist: {missing}"
+    # An error quoting a path in its \\?\ form reads in the ordinary form in every window line.
+    error = FileNotFoundError(2, "The system cannot find the file specified", str(L(missing)))
+    line = T("test.long_paths_error", "It failed ({error}).", error=error)
+    assert line == f"It failed ({FileNotFoundError(2, 'The system cannot find the file specified', str(missing))})."
