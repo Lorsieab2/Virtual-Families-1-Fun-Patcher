@@ -743,8 +743,8 @@ def test_a_button_in_custom_events_settings_and_a_tools_link_each_with_its_guide
 # pin of tests/test_custom_event_library.py in the Virtual Families 2 patcher, which has this same test). A change to
 # the library there changes that pin: port the change here, then update both values. When the Virtual Families 2
 # patcher gets its window-text lookup and the same converted library, the two hashes are one again.
-TWIN_SHA256 = "68aa11ed169d6ed5da85ce8bd4f072a8f8bb6710e748ceb6c8b0c42688a3eb31"
-VF2_LAST_SYNCED_SHA256 = "848af1b911ecec0f2c1375d03f9ef2982f504cfc9eb66b6baa2091ff4db25f5e"
+TWIN_SHA256 = "21111a14799d72ea170fc175a506692e4d16acc32c337343db8da0259c900908"
+VF2_LAST_SYNCED_SHA256 = "3a039af4d04e7c0c499b30aee0fb07a7a37c0ec265de77d8080e21080707fa2f"
 
 
 def twin_text(text: str) -> str:
