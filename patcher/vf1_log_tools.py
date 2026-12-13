@@ -64,6 +64,13 @@ when it has one (vf1_history_notes): each repair done, every value reset or line
 What older records lack (the Virtual Villagers patcher's retroactive additions, src/vv_log_additions.py): Check Saves
 & Logs lists it, and Repair Saves & Logs offers each kind under "Add what older records lack", ticked or not as the
 kind's default says, after the repairs:
+    * Babies lost with their mother (the Virtual Villagers patcher's src/vv_log_additions.py plan_lost): ticked when
+      found. A mother who died expecting never gives birth (the physiology pass, the only delivery, runs for the
+      living only), and since this patch's vf1logs.cpp her Death record says so: "  Nursing: yes, 2 babies (never
+      born: lost with their mother)". An older Death record gets the line, before its "  Head:" line, when the save's
+      dead record of her name and looks still has its pregnancy field set (only the delivery clears it), or when the
+      log has a Conception of hers with no Birth after it and her Death within the pregnancy's length (at most 2 whole
+      years older). Namesakes, a later death and a save that says she was not expecting are listed, never guessed.
     * Renamed records for family members renamed between two saves with none written (the Virtual Villagers
       patcher's src/vv_log_retro_records.py plan_renames; the owner, 2026-12-06: "retroactively fill old logs when you
       can too"): ticked when found. A family member an older copy of the save (N+20, N+40) or a backup holds under
@@ -1350,6 +1357,220 @@ def _kind_renamed(ctx: Context) -> Repair | None:
                   log_lines=[retro.describe(c, all_copies, E) for c in found])
 
 
+# ---------------------------------------------------------------------------
+# Babies lost with their mother (the Virtual Villagers patcher's src/vv_log_additions.py plan_lost; vf1logs.cpp
+# ReportDeathHook writes the line as the death happens)
+# ---------------------------------------------------------------------------
+
+LOST_ID = "lost_babies"
+LOST_LABEL = W("log_tools.kind.lost_babies", "Babies lost with their mother (never born)")
+# A pregnancy lasts 21 age units, 20 to a year (docs/game-mechanics/spec.md section 6): a mother who died before the
+# delivery died at most 2 whole years older than she was at the conception.
+LOST_YEARS = 2
+_LOST_HEADING = re.compile(r"^\[(?P<when>[^\]]*)\] (?P<kind>.+) (?P<n>\d+)$")
+
+
+def lost_line(babies: int) -> str:
+    """The Death record's line, as vf1logs.cpp writes it (the Virtual Villagers patcher's cod_lost.inc lost_line)."""
+    return f"  Nursing: yes, {babies} {'baby' if babies == 1 else 'babies'} (never born: lost with their mother)"
+
+
+def _lost_count(value) -> int:
+    """How many babies a babies-expected value means: 2 or 3, else one."""
+    try:
+        n = int(str(value).strip())
+    except (TypeError, ValueError):
+        return 1
+    return n if n in (2, 3) else 1
+
+
+def _whole_years(value) -> int | None:
+    text = (value or "").strip()
+    return int(text) if text.isdigit() else None
+
+
+@dataclass
+class _Record:
+    """One record of a Family History file, with where its lines are (indexes into the file's lines)."""
+    file: int
+    start: int                     # its heading line
+    end: int                       # its last line with a field
+    head: int | None               # its top-level "  Head:" line
+    entry: object                  # vf1_family_history.Entry
+    nursing: bool                  # it already has a top-level "Nursing:" line
+
+
+@dataclass
+class LostBabies:
+    record: _Record
+    name: str
+    head: str
+    body: str
+    babies: int
+
+    def describe(self, tr=T) -> str:
+        """As Repair Saves & Logs lists it (``tr`` E: as its "Repaired" record writes it)."""
+        if self.babies == 1:
+            return tr("log_tools.lost_baby", "{name} (head {head}, body {body}): died expecting 1 baby; Death "
+                      "{number} gets its Nursing line", name=self.name, head=self.head, body=self.body,
+                      number=self.record.entry.number)
+        return tr("log_tools.lost_babies", "{name} (head {head}, body {body}): died expecting {count} babies; Death "
+                  "{number} gets its Nursing line", name=self.name, head=self.head, body=self.body, count=self.babies,
+                  number=self.record.entry.number)
+
+
+def _log_records(texts: list[str]) -> list[_Record]:
+    """Every record of the log's files, in order, with its place."""
+    out: list[_Record] = []
+    for k, text in enumerate(texts):
+        lines = text.split("\n")
+        starts = [i for i, line in enumerate(lines) if _LOST_HEADING.match(line.rstrip("\r"))]
+        for n, start in enumerate(starts):
+            stop = starts[n + 1] if n + 1 < len(starts) else len(lines)
+            block = [line.rstrip("\r") for line in lines[start:stop]]
+            parsed = history.entries("\n".join(block))
+            if not parsed:
+                continue
+            fields = [start + i for i, line in enumerate(block) if i and line.strip()]
+            head = next((start + i for i, line in enumerate(block) if line.startswith("  Head:")), None)
+            nursing = any(line.startswith("  Nursing:") for line in block)
+            out.append(_Record(k, start, fields[-1] if fields else start, head, parsed[0], nursing))
+    return out
+
+
+def _looks_key(name, sub_or_entry) -> tuple[str, str, str]:
+    return (name or "", (sub_or_entry.get("Head") or "").strip(), (sub_or_entry.get("Body") or "").strip())
+
+
+def plan_lost_babies(texts: list[str], villagers, whole_of) -> tuple[list[LostBabies], list[str]]:
+    """The Death records of mothers who died expecting that lack the babies lost with them, oldest first, and what is
+    left as it is (``texts``: every file of the log, in order; ``villagers``: the save's villager records; ``whole_of``:
+    a stored name's whole name). Proved by the save: a dead family member's record keeps the pregnancy field it had (its
+    only write of 0 is the delivery, in the physiology pass, which runs for the living only), so a dead record with it
+    set died expecting, and its one Death record of that name and looks gets the line. Proved by the log: a Conception
+    with no Birth after it, and then a Death of the mother's name and looks within the pregnancy's length (the
+    Virtual Villagers patcher's plan_lost). Never guessed: namesakes, a death too long after the conception, or a save
+    whose dead record says she was not expecting are listed and left as they are."""
+    records = _log_records(texts)
+    start = 0
+    for i, rec in enumerate(records):
+        if rec.entry.kind in ("Evict Family", "Start Over"):
+            start = i + 1
+    part = records[start:]
+    expecting: dict[tuple, int] = {}               # (whole name, head, body) -> babies, from a dead record
+    not_expecting: set[tuple] = set()
+    for v in villagers:
+        if not v.name or v.health > 0:
+            continue
+        key = (whole_of(v.name), str(v.head), str(v.body))
+        if v.pregnant_since:
+            expecting[key] = _lost_count(v.babies_carried)
+        else:
+            not_expecting.add(key)
+    deaths: dict[tuple, list[_Record]] = {}
+    for rec in part:
+        if rec.entry.kind == "Death":
+            deaths.setdefault(_looks_key(rec.entry.get("Name"), rec.entry), []).append(rec)
+    found: dict[tuple[int, int], LostBabies] = {}
+    notes: list[str] = []
+    for key, babies in expecting.items():
+        recs = deaths.get(key, [])
+        if len(recs) == 1 and not recs[0].nursing:
+            found[(recs[0].file, recs[0].start)] = LostBabies(recs[0], *key, babies)
+        elif len(recs) > 1 and not any(r.nursing for r in recs):
+            notes.append(T("log_tools.lost_namesakes", "{name} (head {head}, body {body}) died expecting, and the log "
+                           "has {count} Death records of that name and looks; which one is hers cannot be told, so "
+                           "nothing is added", name=key[0], head=key[1], body=key[2], count=len(recs)))
+    open_: dict[tuple, tuple[int, int | None]] = {}   # the mother's looks -> (babies, her age at the conception)
+    for rec in part:
+        e = rec.entry
+        if e.kind == "Conception":
+            mother = e.sub("Mother")
+            open_[_looks_key(e.get("Mother"), mother)] = (_lost_count(e.get("Babies Nursing")),
+                                                          _whole_years(mother.get("Age at conception")))
+        elif e.kind == "Birth":
+            open_.pop(_looks_key(e.get("Mother"), e.sub("Mother")), None)
+        elif e.kind == "Divorce":
+            for label in ("Family member", "Divorced"):
+                open_.pop(_looks_key(e.get(label), e.sub(label)), None)
+        elif e.kind == "Left Home":
+            open_.pop(_looks_key(e.get("Name"), e), None)
+        elif e.kind == "Appearance changed" and e.get("Old head") is not None and e.get("New head") is not None:
+            old = (e.get("Name") or "", e.get("Old head", "").strip(), (e.get("Old body") or "").strip())
+            if old in open_:
+                open_[(old[0], e.get("New head", "").strip(), (e.get("New body") or "").strip())] = open_.pop(old)
+        elif e.kind == "Death" and not e.backfilled:
+            key = _looks_key(e.get("Name"), e)
+            if key not in open_:
+                continue
+            babies, conceived = open_.pop(key)
+            if rec.nursing or (rec.file, rec.start) in found or key in expecting:
+                continue
+            died = _whole_years(e.get("Age at death"))
+            if key in not_expecting:
+                notes.append(T("log_tools.lost_not_expecting", "{name} (head {head}, body {body}): a Conception has no "
+                               "Birth after it, but the save says she was not expecting when she died, so nothing is "
+                               "added", name=key[0], head=key[1], body=key[2]))
+            elif died is None or conceived is None or died > conceived + LOST_YEARS:
+                notes.append(T("log_tools.lost_too_late", "{name} (head {head}, body {body}): a Conception has no Birth "
+                               "after it, but her Death record does not show she died before the babies were due "
+                               "(they may have been born with no Birth record), so nothing is added", name=key[0],
+                               head=key[1], body=key[2]))
+            else:
+                found[(rec.file, rec.start)] = LostBabies(rec, *key, babies)
+    return [found[k] for k in sorted(found)], notes
+
+
+def lost_babies_files(raws: list[bytes], planned: list[LostBabies]) -> dict[int, bytes]:
+    """Each file the lines go into (its index): its bytes with each line added, before the record's "  Head:" line
+    (where vf1logs.cpp writes it), or after its last line when it has none, with the file's own line ending. Nothing
+    else changes."""
+    out: dict[int, bytes] = {}
+    for k in sorted({p.record.file for p in planned}):
+        lines = raws[k].split(b"\n")
+        crlf = any(line.endswith(b"\r") for line in lines)
+        for p in sorted((p for p in planned if p.record.file == k), key=lambda p: p.record.start, reverse=True):
+            at = p.record.head if p.record.head is not None else p.record.end + 1
+            lines.insert(at, lost_line(p.babies).encode("ascii") + (b"\r" if crlf else b""))
+        out[k] = b"\n".join(lines)
+    return out
+
+
+def _kind_lost_babies(ctx: Context) -> Repair | None:
+    label = T("log_tools.file_lost_babies", "{folder} (babies lost with their mother)",
+              folder=f"{LOGS}\\Save {ctx.slot}\\Logs\\Family History")
+    if ctx.save is None:
+        ctx.notes[LOST_ID] = T("log_tools.not_checked_save", "not checked: the save could not be read.")
+        return None
+    if ctx.log is None:
+        ctx.notes[LOST_ID] = T("log_tools.no_log_to_add_to", "there is no Family History log to add them to.")
+        return None
+    paths = history.files(ctx.folder, ctx.slot)
+    try:
+        raws = [p.read_bytes() for p in paths]
+    except OSError as exc:
+        ctx.notes[LOST_ID] = T("log_tools.not_added_log", "not added: the log could not be read ({error}).",
+                               error=exc)
+        return None
+    book = vf1_names.Book(ctx.folder)
+    planned, notes = plan_lost_babies([vf1_text.decode_lines(raw) for raw in raws], ctx.save.villagers,
+                                      lambda s: book.full(ctx.slot, s))
+    for note in notes:
+        ctx.report.add(label, "NOTE", note + ".")
+    if not planned:
+        if not notes:
+            ctx.report.add(label, "OK", T("log_tools.lost_ok", "every mother the log or save shows died expecting has "
+                                          "the babies lost with her on her Death record (or there is none)."))
+        return None
+    ctx.report.add(label, "NOTE", T("log_tools.lost_missing", "{count} mother(s) died expecting with no line for the "
+                                    "babies lost with them on their Death record: {names}. Repair Saves & Logs can "
+                                    "add the line.", count=len(planned), names=_names(p.name for p in planned)))
+    updated = lost_babies_files(raws, planned)
+    return Repair(LOST_ID, T(LOST_LABEL), [p.describe() for p in planned],
+                  [Change(paths[k], raws[k], data) for k, data in updated.items()], count=len(planned),
+                  log_title=E(LOST_LABEL), log_lines=[p.describe(E) for p in planned])
+
+
 KINDS: tuple[Kind, ...] = (
     Kind("reset_values", RESET_VALUES_LABEL, _kind_ranges,
          none=W("log_tools.none.reset_values", "every family member's values are within the game's ranges.")),
@@ -1359,6 +1580,10 @@ KINDS: tuple[Kind, ...] = (
          none=W("log_tools.none.restore_whole_names", "no short name in the save lost a whole name the logs prove.")),
     Kind("set_aside", SET_ASIDE_LABEL, _kind_sidecars,
          none=W("log_tools.none.set_aside", "every Up to 28 Children, Revive and Skin Tones file can be read.")),
+    # Where the Virtual Villagers patcher runs its plan_lost: before the missing Death records and the renames. Ticked
+    # when found, as its kinds are.
+    Kind(LOST_ID, LOST_LABEL, _kind_lost_babies, addition=True, noun=True,
+         none=W("log_tools.none.lost_babies", "no mother who died expecting is missing the babies lost with her.")),
     # The owner (2026-12-06): "retroactively fill old logs when you can too". Ticked when found, as the Virtual
     # Villagers patcher's kinds; before the renames below, so it reads the names as they were before this repair.
     Kind(RENAMED_ID, RENAMED_LABEL, _kind_renamed, addition=True, noun=True, adds=RENAMED_ADDS,

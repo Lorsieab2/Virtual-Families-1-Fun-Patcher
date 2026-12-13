@@ -479,6 +479,24 @@ def test_deaths_with_the_exes_cause_and_role(built):
     assert "  Cause of death: Old age\n" in find(w, "Death 2") and "  Family role: Parent (married in)\n" in find(w, "Death 2")
 
 
+@pytest.mark.parametrize("rolls,names,babies", [([99, 99], ["Cid"], "1 baby"), ([0, 99], ["Cid", "Dee"], "2 babies")])
+def test_a_mother_who_dies_expecting_loses_the_babies(built, rolls, names, babies):
+    """The Virtual Villagers patcher's lost babies (cod_lost.inc lost_line): the REAL death behaviour leaves her
+    pregnancy field set (only the delivery clears it, and the physiology pass runs for the living only), so her Death
+    record says the babies were never born, after its cause of death; the father's death says nothing of them."""
+    w = family(built)
+    w.conceive(rolls=rolls, names=names)
+    w.die(0, cause=2)                                         # Ann, expecting, at the death behaviour's end
+    assert find(w, "Death 1") == body(
+        STAMP + "Death 1", "  Name: Ann", "  Age at death: 26", "  Sex: Female", "  Cause of death: Old age",
+        f"  Nursing: yes, {babies} (never born: lost with their mother)", "  Head: 3", "  Body: 4",
+        "  Family role: Parent", "  Generation: 1", "  Current spouse of Bob: (none)")
+    w.physiology()
+    assert "Birth" not in " ".join(w.headings()), "a dead mother delivers nothing"
+    w.die(1, cause=2)
+    assert "Nursing" not in find(w, "Death 2")
+
+
 def test_the_patchers_children_who_join(built):
     w = family(built)
     w.set_villager(5, "Lil", 1, years=5, career=-1)
