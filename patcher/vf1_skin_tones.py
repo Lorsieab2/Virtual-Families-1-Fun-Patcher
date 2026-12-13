@@ -60,14 +60,20 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-TONE_NAMES = ("Porcelain", "Fair", "Light golden", "Light olive", "Copper", "Warm brown", "Medium brown", "Deep brown",
-              "Dark", "Ebony")
+from vf1_window_text import T, W
+
+# The tones' names: English in the logs (tone_name), and through T the words the Skin Tones window shows (tone_label).
+TONE_NAMES = (W("skin_tones.tone.porcelain", "Porcelain"), W("skin_tones.tone.fair", "Fair"),
+              W("skin_tones.tone.light_golden", "Light golden"), W("skin_tones.tone.light_olive", "Light olive"),
+              W("skin_tones.tone.copper", "Copper"), W("skin_tones.tone.warm_brown", "Warm brown"),
+              W("skin_tones.tone.medium_brown", "Medium brown"), W("skin_tones.tone.deep_brown", "Deep brown"),
+              W("skin_tones.tone.dark", "Dark"), W("skin_tones.tone.ebony", "Ebony"))
 TONE_COLOURS = ("#fbe3d7", "#e1bd9c", "#d4aa7f", "#c19b6b", "#bf7e4e", "#a46d43", "#885834", "#69442a", "#4a2d1c",
                 "#2b1b12")
 TONE_COUNT = len(TONE_NAMES)
 TONE_NONE = 0
 TONE_DEFAULT = 15
-DEFAULT_NAME = "Default/Base Game"    # the owner, 2026-12-04: "Default/Base Game is my suggestion"
+DEFAULT_NAME = W("skin_tones.default_name", "Default/Base Game")    # the owner, 2026-12-04: "Default/Base Game is my suggestion"
 LOG_WORD = "skin tone"          # "Old skin tone: ..." / "New skin tone: ..." in an "Appearance changed" record
 
 FOLDER = "Skin Tones"
@@ -220,10 +226,9 @@ PREVIOUS_SAVE_OFFSET = 20        # vf1skin_sites.h SKIN_SAVE_BACKUP_OFFSET: save
 NONE = TONE_NONE
 GAME_OWN = TONE_DEFAULT
 GAME_OWN_LABEL = DEFAULT_NAME
-RESET_LABEL = "Reset to birth tone"
-NOT_SET_LABEL = "(not set yet)"
-NO_TONE_YET = "(no tone yet: play this family once)"
-PRESETS = (GAME_OWN_LABEL,) + tuple(f"S{k} {name}" for k, name in enumerate(TONE_NAMES, start=1))   # scale() order
+RESET_LABEL = W("skin_tones.reset", "Reset to birth tone")
+NOT_SET_LABEL = W("skin_tones.not_set", "(not set yet)")
+NO_TONE_YET = W("skin_tones.no_tone_yet", "(no tone yet: play this family once)")
 _TONE_AT = 34                    # an entry's tone byte
 
 
@@ -245,29 +250,40 @@ def describes(tones: TonesFile, save: bytes) -> bool:
     return tones.save_size == len(save) and tones.save_hash == fnv1a64(save)
 
 
-def tone_label(tone: int) -> str:
-    """The tone as the window's box shows it."""
+def tone_label(tone: int, tr=T) -> str:
+    """The tone as the window's box shows it (tr=T), or in English (tr=E)."""
     if tone == NONE:
-        return NOT_SET_LABEL
-    return f"S{tone} {TONE_NAMES[tone - 1]}" if 1 <= tone <= TONE_COUNT else GAME_OWN_LABEL
+        return tr(NOT_SET_LABEL)
+    return f"S{tone} {tr(TONE_NAMES[tone - 1])}" if 1 <= tone <= TONE_COUNT else tr(GAME_OWN_LABEL)
+
+
+def presets(tr=T) -> list[str]:
+    """Default/Base Game and the ten tones, as the boxes show them, in scale() order (a tone's place is its value)."""
+    return [tr(GAME_OWN_LABEL)] + [tone_label(k, tr) for k in range(1, TONE_COUNT + 1)]
+
+
+PRESETS = tuple(presets(lambda text: str(text)))   # in English
 
 
 def choice_value(label: str, birth: int) -> int | None:
-    """The tone a box's choice stores, or None for a choice that changes nothing ("(not set yet)")."""
-    if label == GAME_OWN_LABEL:
+    """The tone a box's choice stores, or None for a choice that changes nothing ("(not set yet)"). ``label`` is
+    one of the labels tone_label, presets and choices gave the box (they are looked up the same way, so the answer
+    is the same in any language)."""
+    if label == T(GAME_OWN_LABEL):
         return GAME_OWN
-    if label == RESET_LABEL:
+    if label == T(RESET_LABEL):
         return birth if is_tone(birth) else None
-    if label in PRESETS:
-        return PRESETS.index(label)
+    shown = presets()
+    if label in shown:
+        return shown.index(label)
     return None
 
 
 def choices(member: "Member") -> list[str]:
     """The box's values for one family member: the presets, and Reset to birth tone when they have one."""
-    out = list(PRESETS)
+    out = presets()
     if is_tone(member.birth):
-        out.append(RESET_LABEL)
+        out.append(T(RESET_LABEL))
     return out
 
 
@@ -292,12 +308,13 @@ class Member:
     @property
     def parents_text(self) -> str:
         """"mother Ann, father Bob" (only the parents a record names), or ""."""
-        return ", ".join(f"{word} {name.rstrip(' ')}" for word, name in (("mother", self.mother),
-                                                                          ("father", self.father)) if name)
+        return ", ".join(text for text, name in (
+            (T("skin_tones.mother", "mother {name}", name=(self.mother or "").rstrip(" ")), self.mother),
+            (T("skin_tones.father", "father {name}", name=(self.father or "").rstrip(" ")), self.father)) if name)
 
     @property
     def shown_tone(self) -> str:
-        return tone_label(self.tone) if self.editable else NO_TONE_YET
+        return tone_label(self.tone) if self.editable else T(NO_TONE_YET)
 
 
 @dataclass
@@ -342,8 +359,9 @@ def choose_file(folder: Path, slot: int, save_bytes: bytes,
     own_bytes = _read(own)
     own_file = read(own_bytes) if own_bytes is not None else None
     if own_bytes is not None and own_file is None:
-        return None, b"", None, (f"The skin tones file {own.name} is damaged, so nothing can be changed. The game "
-                                 "sets it aside by itself the next time it loads this family.")
+        return None, b"", None, T("skin_tones.file_damaged", "The skin tones file {file} is damaged, so nothing can "
+                                  "be changed. The game sets it aside by itself the next time it loads this family.",
+                                  file=own.name)
     if own_file is not None and describes(own_file, save_bytes):
         return own, own_bytes, own_file, None
     previous = sidecar_path(folder, slot + PREVIOUS_SAVE_OFFSET)
@@ -355,8 +373,8 @@ def choose_file(folder: Path, slot: int, save_bytes: bytes,
     if own_file is not None and key is not None and \
             (own_file.generations, own_file.parent_slot, own_file.parent_sex) == key:
         return own, own_bytes, own_file, None
-    return None, b"", None, ("This family has no skin tones yet. Play it once with the Skin Tones patch on: the "
-                             "game gives everybody a tone then.")
+    return None, b"", None, T("skin_tones.no_tones_yet", "This family has no skin tones yet. Play it once with the "
+                              "Skin Tones patch on: the game gives everybody a tone then.")
 
 
 def read_family(folder: Path, slot: int) -> Family:
@@ -369,15 +387,16 @@ def read_family(folder: Path, slot: int) -> Family:
     try:
         data = save_file.read_bytes()
     except FileNotFoundError:
-        family.problem = "This slot has no family."
+        family.problem = T("skin_tones.no_family", "This slot has no family.")
         return family
     except OSError as exc:
-        family.problem = f"The save could not be read: {exc}"
+        family.problem = T("skin_tones.not_read", "The save could not be read: {error}", error=exc)
         return family
     try:
         save = vf1_save.parse_save(data)
     except (vf1_save.SaveFormatError, ValueError, struct.error):
-        family.problem = f"{save_file.name} is not a Virtual Families save the game can load."
+        family.problem = T("skin_tones.not_a_save", "{file} is not a Virtual Families save the game can load.",
+                           file=save_file.name)
         return family
     family.generations = save.generation
     try:
@@ -660,14 +679,18 @@ def set_tones(folder: Path, slot: int, wanted: dict[int, int], processes=None,
 # a whole generation means everyone in it, as last names do).
 # ---------------------------------------------------------------------------------------------------------------------
 
-NOT_IN_TREE = ("they are not in the save's Family Tree (only the patcher's own records remember them), so the game "
-               "would never look up a tone for them")
-TWO_ENTRIES = "two people in the skin tones file match their Family Tree place, so they cannot be told apart"
-SAME_LOOKS = ("someone else in the family tree has the same name, sex and looks, so the game could not tell them "
-              "apart")
-LOOKS_UNKNOWN = "their looks are not known (the save no longer holds them)"
-TOO_MANY_PLACES = "they hold more than two Family Tree places, more than the skin tones file can keep for one person"
-NO_STORED_NAME = "their name is not kept in the save, so the game could not find a tone for them"
+# Why a row of By generation cannot be set (only shown: a row's problem is T(one of these)).
+NOT_IN_TREE = W("skin_tones.not_in_tree", "they are not in the save's Family Tree (only the patcher's own records "
+                "remember them), so the game would never look up a tone for them")
+TWO_ENTRIES = W("skin_tones.two_entries", "two people in the skin tones file match their Family Tree place, so they "
+                "cannot be told apart")
+SAME_LOOKS = W("skin_tones.same_looks", "someone else in the family tree has the same name, sex and looks, so the game "
+               "could not tell them apart")
+LOOKS_UNKNOWN = W("skin_tones.looks_unknown", "their looks are not known (the save no longer holds them)")
+TOO_MANY_PLACES = W("skin_tones.too_many_places", "they hold more than two Family Tree places, more than the skin "
+                    "tones file can keep for one person")
+NO_STORED_NAME = W("skin_tones.no_stored_name", "their name is not kept in the save, so the game could not find a "
+                   "tone for them")
 
 
 @dataclass(frozen=True)
@@ -797,7 +820,7 @@ def _at_home(row: TreeTone, m: Member, living: dict[int, tuple[int, bytes]]) -> 
     if m.entry is None:
         stored = living[m.slot][1]
         if not stored:
-            row.problem = NO_STORED_NAME
+            row.problem = T(NO_STORED_NAME)
         else:
             row.new = new_slot_entry(m.slot, m.gender, stored, m.head, m.body)
 
@@ -841,35 +864,35 @@ def tree_tones(folder: Path, slot: int, family: Family | None = None) -> tuple[F
         row = TreeTone(p, None, None)
         out.append(row)
         if family.problem is not None or family.tones is None:
-            row.problem = family.problem or NO_TONE_YET
+            row.problem = family.problem or T(NO_TONE_YET)
             continue
         if p.key is None:
-            row.problem = LOOKS_UNKNOWN
+            row.problem = T(LOOKS_UNKNOWN)
             continue
         hits = household.get(p.key, []) if p.alive else []
         if len(hits) == 1:
             _at_home(row, hits[0], living)
             continue
         if keys.count(p.key) > 1:
-            row.problem = SAME_LOOKS
+            row.problem = T(SAME_LOOKS)
             continue
         name, head, body, sex = p.key
         mine = places.get(p.key, [])
         if not mine:
-            row.problem = NOT_IN_TREE
+            row.problem = T(NOT_IN_TREE)
             continue
         # A place naming a villager slot whose person has this sex and stored name: the DLL finds them there (TreePerson's
         # first step), even when their looks have changed since the tree noted them.
         owners = {at.slot for at in mine if living.get(at.slot) == (at.gender, at.name)}
         if len(owners) > 1:
-            row.problem = TWO_ENTRIES
+            row.problem = T(TWO_ENTRIES)
             continue
         if owners:
             _at_home(row, by_slot[owners.pop()], living)
             continue
         found = [k for k in (tree_entry(people, at, living) for at in mine) if k is not None]
         if len({people[k].person or -1 - k for k in found}) > 1:
-            row.problem = TWO_ENTRIES
+            row.problem = T(TWO_ENTRIES)
             continue
         years = p.years if p.years is not None else -1
         if found:
@@ -879,10 +902,10 @@ def tree_tones(folder: Path, slot: int, family: Family | None = None) -> tuple[F
             row.member = Member(-1, sex, name, years, head, body, k, e.tone, e.birth)
             continue
         if len(mine) > 2:
-            row.problem = TOO_MANY_PLACES
+            row.problem = T(TOO_MANY_PLACES)
             continue
         if not mine[0].name:
-            row.problem = NO_STORED_NAME
+            row.problem = T(NO_STORED_NAME)
             continue
         row.member = Member(-1, sex, name, years, head, body, None)
         row.new = new_tree_entry(mine)
