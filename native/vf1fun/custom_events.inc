@@ -1614,6 +1614,7 @@ static INT_PTR CALLBACK CeOutcomeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) 
         SendDlgItemMessageW(dlg, ID_WO_SICK, CB_SETCURSEL, 0, 0);
         CeFillEffects(dlg, *o, 0);
         CeShowKind(dlg);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     }
     case WM_COMMAND: {
@@ -1768,6 +1769,7 @@ static INT_PTR CALLBACK CeAnswerProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         SetDlgItemTextW(dlg, ID_WA_LABEL, e->c->label ? e->c->label : L"");
         CeShowCount(dlg, ID_WA_LABEL, ID_WA_COUNT, CE_MAX_CHOICE);
         CeFillOutcomes(dlg, *e->c, 0);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     case WM_COMMAND: {
         int id = LOWORD(wp);
@@ -1886,6 +1888,7 @@ static INT_PTR CALLBACK CeNotHereProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
     case WM_INITDIALOG:
         if (wchar_t *text = CeNotHereText()) { SetDlgItemTextW(dlg, ID_NH_TEXT, text); free(text); }
         SetFocus(GetDlgItem(dlg, IDOK));
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return FALSE;
     case WM_COMMAND:
         if (LOWORD(wp) == IDOK || LOWORD(wp) == IDCANCEL) EndDialog(dlg, 0);
@@ -2128,6 +2131,7 @@ static INT_PTR CALLBACK CustomEventsProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) 
         wchar_t *note = CeNotOfferedNote();
         SetDlgItemTextW(dlg, ID_CE_NOTE, note ? note : L"");
         free(note);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     }
     case WM_COMMAND: {
@@ -2346,6 +2350,7 @@ static INT_PTR CALLBACK CeWriterProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
         SendDlgItemMessageW(dlg, ID_WE_TEXT, EM_SETLIMITTEXT, 0, 0);   // never cut: a long text is refused on OK
         UseNameFont(dlg, ID_WE_WHO);
         CeShowDraft(dlg);
+        scroll_both_attach(dlg);   // both scroll bars, always (the owner, 2026-12-12)
         return TRUE;
     case WM_COMMAND: {
         int id = LOWORD(wp);
