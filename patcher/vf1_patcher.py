@@ -1030,7 +1030,19 @@ def render_ini_section(existing: bytes | None, section: str, values: dict, comme
         out.append(comment)
         out.extend(f"{key}={value}" for key, value in values.items())
     rendered = "\r\n".join(out) + "\r\n"
-    return rendered.encode(encoding)
+    return encode_ini(rendered, encoding)
+
+
+def encode_ini(text: str, encoding: str) -> bytes:
+    """settings.ini's bytes: the form the file has while every letter in it is ASCII (no BOM: ANSI), and Windows'
+    Unicode form (UTF-16 LE with a BOM) once any letter is not, whatever the language: Windows reads an ANSI file
+    in the computer's own code page, so even "Zoë" in a Check Logs path would read wrong on a Windows set to
+    Japanese. Every reader takes the Unicode form: the DLLs read the file only with the wide profile calls
+    (GetPrivateProfileStringW / IntW; WritePrivateProfileStringW keeps a Unicode file Unicode), the game never reads
+    it, and the patcher reads it with _decode_ini."""
+    if encoding == "latin-1" and not text.isascii():
+        return b"\xff\xfe" + text.encode("utf-16-le")
+    return text.encode(encoding)
 
 
 # Check logs automatically (the Tools tab, beside Check Saves & Logs / Repair Saves & Logs; the Virtual Villagers Fun
@@ -1058,21 +1070,16 @@ def close_check_python() -> str:
 
 def with_check_logs(data: bytes, choice: str | None, python: str | None = None, patcher: str | None = None) -> bytes:
     """settings.ini with Check logs automatically written: "on" / "off", or None to keep what the file says (on when
-    it says nothing). With it on, the Python and the patcher's folder that run the check are written too; a path the
-    file cannot hold (not Latin-1) is left out, and the game then starts no check."""
+    it says nothing). With it on, the Python and the patcher's folder that run the check are written too, whatever
+    letters their paths hold: one that is not all ASCII makes the file Unicode (encode_ini)."""
     if choice is None:
         choice = "on" if check_logs_automatically(data) else "off"
     if choice not in CHECK_LOGS_CHOICES:
         raise PatchError(f"Check logs automatically must be \"on\" or \"off\", not {choice!r}. Nothing was written.")
     values: dict[str, str] = {"Automatic": "1" if choice == "on" else "0"}
     if choice == "on":
-        for key, path in (("Python", python or close_check_python()),
-                          ("Patcher", patcher or str(Path(__file__).resolve().parent))):
-            try:
-                path.encode("latin-1")
-            except UnicodeEncodeError:
-                continue
-            values[key] = path
+        values["Python"] = python or close_check_python()
+        values["Patcher"] = patcher or str(Path(__file__).resolve().parent)
     return render_ini_section(data, CHECK_LOGS_SECTION, values, CHECK_LOGS_COMMENT)
 
 
