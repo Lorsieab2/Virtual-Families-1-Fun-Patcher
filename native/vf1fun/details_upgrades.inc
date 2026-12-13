@@ -184,8 +184,7 @@ static bool DuPriceQuestion(HWND owner, int row, int slot) {
     int price = DuPrice(row);
     wchar_t cost[48], text[600];
     DuMoney(cost, 48, price);
-    swprintf(text, 600, TR(L"Do you want to buy %ls for %ls?\nPress OK to confirm, or Cancel."), Tr(kDuRows[row].name),
-             cost);
+    BuyQuestionText(text, 600, Tr(kDuRows[row].name), cost);
     if (gDuAsk(owner, text, MB_OKCANCEL | MB_ICONQUESTION) == IDOK) return true;
     LogPurchase(PURCHASE_CANCELLED, LOG_EN(kDuRows[row].name), 0, price, LOG_EN(L"Cancel on the price question"), slot);
     return false;
