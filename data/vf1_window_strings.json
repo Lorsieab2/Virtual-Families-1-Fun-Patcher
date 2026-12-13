@@ -25786,8 +25786,8 @@
   },
   {
    "name": "save_folder.clash_folder",
-   "english": "{folder}\\ ({count} {count|file|files})",
-   "room": 114,
+   "english": "{folder}\\ ({count} {count: one=file | other=files})",
+   "room": 153,
    "where": [
     "patcher/vf1_save_folder.py"
    ]
@@ -25802,8 +25802,8 @@
   },
   {
    "name": "save_folder.clashes",
-   "english": "The new folder already holds {count} {count|file|files} with the same names as this copy's files:",
-   "room": 291,
+   "english": "The new folder already holds {count} {count: one=file | other=files} with the same names as this copy's files:",
+   "room": 330,
    "where": [
     "patcher/vf1_save_folder_window.py"
    ]
@@ -25866,8 +25866,8 @@
   },
   {
    "name": "save_folder.copied",
-   "english": "Copied and checked {count} {count|file|files} from {folder}; the originals are still there, untouched.",
-   "room": 306,
+   "english": "Copied and checked {count} {count: one=file | other=files} from {folder}; the originals are still there, untouched.",
+   "room": 345,
    "where": [
     "patcher/vf1_save_folder_window.py"
    ]
@@ -25914,8 +25914,8 @@
   },
   {
    "name": "save_folder.kept",
-   "english": "Kept {count} {count|file|files} that {count|was|were} already in the new folder: the game will use those, not the ones from the folder it used before.",
-   "room": 450,
+   "english": "Kept {count} {count: one=file | other=files} that {count: one=was | other=were} already in the new folder: the game will use those, not the ones from the folder it used before.",
+   "room": 528,
    "where": [
     "patcher/vf1_save_folder_window.py"
    ]

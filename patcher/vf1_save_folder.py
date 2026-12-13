@@ -478,8 +478,8 @@ def clash_lines(plan: SwitchPlan, limit: int = 12) -> list[str]:
             lines.append(T("save_folder.clash_file", "{file}: being copied {copied}, already there {there}",
                            file=key, copied=_when(plan.source / key), there=_when(plan.destination / key)))
         else:
-            lines.append(T("save_folder.clash_folder", "{folder}\\ ({count} {count|file|files})", folder=key,
-                           count=len(members)))
+            lines.append(T("save_folder.clash_folder", "{folder}\\ ({count} {count: one=file | other=files})",
+                           folder=key, count=len(members)))
     if len(lines) > limit:
         lines = lines[:limit] + [T("save_folder.clash_more", "...and {count} more", count=len(lines) - limit)]
     return lines

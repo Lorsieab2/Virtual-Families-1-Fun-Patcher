@@ -163,9 +163,18 @@ def preview(game_dir: Path, face: str, font_file: Path | None = None, text: str 
 _open_window = None
 
 
+def _still_open(window: tk.Misc) -> bool:
+    """Whether the window from last time is still open: not when it was closed, nor when the Tk it belonged to was
+    destroyed with it still open (winfo_exists itself then raises TclError)."""
+    try:
+        return bool(window.winfo_exists())
+    except tk.TclError:
+        return False
+
+
 def open_window(parent: tk.Misc, *, game_folders=(), hold=None, show_help=None) -> "UnicodeFontWindow":
     global _open_window
-    if _open_window is not None and _open_window.window.winfo_exists():
+    if _open_window is not None and _still_open(_open_window.window):
         _open_window.window.deiconify()
         _open_window.window.lift()
         return _open_window
@@ -363,5 +372,5 @@ class UnicodeFontWindow:
         global _open_window
         if _open_window is self:
             _open_window = None
-        if self.window.winfo_exists():
+        if _still_open(self.window):
             self.window.destroy()
