@@ -76,7 +76,8 @@ def test_vf1fun_installs_the_button_and_loads_head_look():
     assert "(unsigned *)0x4B7288" in inc and "DetailsActivateSlot = 9" in inc
     assert "HookVtableSlot(DetailsVtable + StoreHandleMessageSlot" in inc
     # VV1's words and prices
-    for words in ("Do you want to buy %ls for %ls?\\nPress OK to confirm, or Cancel.", "Press ESC to exit this menu.",
+    assert "BuyQuestionText(text, 600, Tr(kDuRows[row].name), cost);" in inc       # VV's question, CR LF (vf1fun.cpp)
+    for words in ("Press ESC to exit this menu.",
                   "Warning: This will change the family member's head genetics.", "%ls completed.",
                   "Not enough money.", "No changes were needed. No money has been charged."):
         assert words in inc, words
@@ -476,7 +477,7 @@ static int Log() {
     Reset(); gMoney = 100000; gAnswer = IDCANCEL;
     DuShowPicker(0, who);
     CHECK(gDialogs == 0 && gAsks == 1 && gCharges == 0, "picker cancel: %d windows", gDialogs);
-    CHECK(wcscmp(gLastText, L"Do you want to buy Change Appearance for $5,000?\nPress OK to confirm, or Cancel.") == 0,
+    CHECK(wcscmp(gLastText, L"Do you want to buy Change Appearance for $5,000?\r\nPress OK to confirm, or Cancel.") == 0,
           "picker question: %ls", gLastText);
     Reset(); gAnswer = IDOK;
     DuShowPicker(0, who);
