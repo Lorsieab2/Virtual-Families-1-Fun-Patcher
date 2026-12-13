@@ -36,7 +36,7 @@ WM_INITDIALOG, WM_COMMAND, WM_CLOSE = 0x110, 0x111, 0x10
 IDOK, IDCANCEL, IDYES, IDNO = 1, 2, 6, 7
 ALLERGY = 40                          # Allergy Season: a Popup Event whose CanFire is always true (`mov al, 1; ret`)
 # What the player is told when a bought event cannot happen: given back only when it was charged.
-NOTHING_CHARGED = "That event can't happen right now, so nothing happened. Nothing was charged."
+NOTHING_CHARGED = "That event can't happen right now, so nothing happened. No money has been deducted."
 GIVEN_BACK = "That event can't happen right now, so nothing happened. Your $2000 was given back."
 
 HARNESS = r'''
