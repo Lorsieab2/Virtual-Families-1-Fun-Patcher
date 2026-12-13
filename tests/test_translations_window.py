@@ -365,7 +365,11 @@ def more_translations(window):
 
 
 def click(listbox, row, modifier=""):
-    """A synthetic Tk click on a row (Tk's own Listbox bindings do the selecting; the real mouse never moves)."""
+    """A synthetic Tk click on a row (Tk's own Listbox bindings do the selecting; the real mouse never moves). The row
+    is scrolled into view first, as the player would (the list's horizontal bar, always shown since 2026-12-12, takes
+    a little of its height)."""
+    listbox.update()
+    listbox.see(row)
     listbox.update()
     x, y, width, height = listbox.bbox(row)
     for event in (f"<{modifier}Button-1>", f"<{modifier}ButtonRelease-1>"):
