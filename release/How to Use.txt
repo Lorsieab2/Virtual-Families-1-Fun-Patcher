@@ -793,6 +793,14 @@ its windows has scroll bars, shown while it needs them.
                     list. It goes into the save, the Family History log,
                     the Family Tree and every data file. A name that
                     already has a last name stays as it is.
+                    Add babies lost with their mother (ticked when found):
+                    a mother who died expecting never gives birth, so an
+                    older Death record of hers gets the line "Nursing:
+                    yes, 2 babies (never born: lost with their mother)"
+                    and a "Lost before birth" record after it, when the
+                    save proves she was expecting when she died (the log
+                    alone is only a note). The Family History log writes
+                    both itself for every death from now on.
   Check logs automatically
                     On by default, beside the two above. A game you patch
                     while it is ticked checks the families you played each
