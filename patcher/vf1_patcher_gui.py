@@ -50,8 +50,10 @@ import vf1_picture_kit as picture_kit  # noqa: E402
 import vf1_picture_preview as picture_preview  # noqa: E402
 from vf1_picture_kit import filter_preview  # noqa: E402
 from vf1_picture_kit import styles as picture_styles  # noqa: E402
-from vf1_scrollbars import FlowRow, scrolled_listbox, window_page, wrap_to_width  # noqa: E402
-from vf1_tree_editor_tools import scrollable_frame  # noqa: E402
+import scroll_both  # noqa: E402
+import vf1_scrollbars  # noqa: E402
+from vf1_scrollbars import FlowRow, open_page_window, scrolled_listbox, window_page, wrap_to_width  # noqa: E402
+from vf1_tree_editor_tools import scrollable_frame, scrollable_panel  # noqa: E402
 import vf1_window_text  # noqa: E402
 from vf1_window_text import E, T, Text, W, setting_description, setting_label  # noqa: E402
 
@@ -1241,12 +1243,11 @@ class WaitWindow(tk.Toplevel):
         super().__init__(parent)
         self._modal = modal
         self.title(title)
-        self.resizable(False, False)
         # The X does nothing on purpose: the work cannot be cancelled part way
         # without leaving a half-copied game folder behind.
         self.protocol("WM_DELETE_WINDOW", lambda: None)
-        frame = ttk.Frame(self, padding=28)
-        frame.pack(fill="both", expand=True)
+        # Both scroll bars, always shown, and resizable (the owner, 2026-12-12: every window).
+        frame = scroll_both.scroll_window(self, padding=28)
         ttk.Label(frame, text=message, justify="center").pack()
         self._bar = ttk.Progressbar(frame, mode="indeterminate", length=300)
         self._bar.pack(pady=(18, 0))
@@ -1601,7 +1602,7 @@ class VF1PatcherGUI:
         self.sections.add(tools_tab, text=T("gui.tab_tools", "Tools"))
         # The Upscaling tab scrolls inside itself (its live preview makes it taller than the Patches tab can be when
         # the page is short of room and the notebook gives up height).
-        self._build_picture_tab(scrollable_frame(picture_tab, padding=14))
+        self._build_picture_tab(scrollable_panel(picture_tab, padding=14))   # both bars, always (2026-12-12)
         patches_tab.columnconfigure(0, weight=1)
         patches_tab.rowconfigure(1, weight=1)
         self._build_file_section(patches_tab).grid(row=0, column=0, sticky="ew")
@@ -1673,10 +1674,8 @@ class VF1PatcherGUI:
         outer.rowconfigure(0, weight=1)
 
         self.settings_canvas = tk.Canvas(outer, height=170, borderwidth=0, highlightthickness=0)
-        scrollbar = ttk.Scrollbar(outer, orient="vertical", command=self.settings_canvas.yview)
-        self.settings_canvas.configure(yscrollcommand=scrollbar.set)
-        self.settings_canvas.grid(row=0, column=0, sticky="nsew")
-        scrollbar.grid(row=0, column=1, sticky="ns")
+        # Both bars always shown, grayed while the rows fit (the owner, 2026-12-12); the rows fill the list's width.
+        scroll_both.bars(self.settings_canvas, outer)
 
         # No single frame holds the rows (a frame taller than 32,767 px paints blank): each row is its own small
         # window on the canvas, so the page holds any number of patches. The rows are the canvas's own children.
@@ -1737,10 +1736,7 @@ class VF1PatcherGUI:
         frame.columnconfigure(0, weight=1)
         frame.rowconfigure(0, weight=1)
         self.log_text = tk.Text(frame, height=8, wrap="word", state="disabled")
-        scroll = ttk.Scrollbar(frame, orient="vertical", command=self.log_text.yview)
-        self.log_text.configure(yscrollcommand=scroll.set)
-        self.log_text.grid(row=0, column=0, sticky="nsew")
-        scroll.grid(row=0, column=1, sticky="ns")
+        scroll_both.bars(self.log_text, frame)          # both bars, always shown
         return frame
 
     def _build_action_section(self, parent: tk.Widget) -> ttk.Frame:
@@ -2868,11 +2864,8 @@ class VF1PatcherGUI:
         win.geometry("780x620")
         win.minsize(620, 430)
         win.transient(self.root)
-        win.columnconfigure(0, weight=1)
-        win.rowconfigure(0, weight=1)
-
-        body = ttk.Frame(win, padding=14)
-        body.grid(row=0, column=0, sticky="nsew")
+        # The window's page, both scroll bars always shown (the owner, 2026-12-12); the file log has its own.
+        body = window_page(win, padding=14)
         body.columnconfigure(0, weight=1)
         body.rowconfigure(7, weight=1)
 
@@ -2899,12 +2892,7 @@ class VF1PatcherGUI:
         log_frame.columnconfigure(0, weight=1)
         log_frame.rowconfigure(0, weight=1)
         file_text = tk.Text(log_frame, height=14, wrap="none")
-        file_scroll_y = ttk.Scrollbar(log_frame, orient="vertical", command=file_text.yview)
-        file_scroll_x = ttk.Scrollbar(log_frame, orient="horizontal", command=file_text.xview)
-        file_text.configure(yscrollcommand=file_scroll_y.set, xscrollcommand=file_scroll_x.set)
-        file_text.grid(row=0, column=0, sticky="nsew")
-        file_scroll_y.grid(row=0, column=1, sticky="ns")
-        file_scroll_x.grid(row=1, column=0, sticky="ew")
+        scroll_both.bars(file_text, log_frame)          # both bars, always shown
         file_lines = success_file_lines(summary)
         if log_path:
             file_lines = [T("gui.patch_log_line", "Patch log: {path}", path=log_path), ""] + file_lines
@@ -3371,8 +3359,8 @@ class VF1PatcherGUI:
         ttk.Label(frame, text=custom, font=("Segoe UI", 10, "bold")).pack(anchor="w")
         ttk.Label(frame, text=T(CUSTOM_EVENTS_INTRO, folder=folder), wraplength=560, justify="left").pack(
             anchor="w", pady=(4, 8))
-        box = tk.Text(frame, width=80, height=14, wrap="word")
-        box.pack(fill="both", expand=True)
+        holder, box = scroll_both.scrolled(frame, tk.Text, width=80, height=14, wrap="word")
+        holder.pack(fill="both", expand=True)
 
         def check() -> None:
             events = custom_events.load_folder(folder)
@@ -3582,8 +3570,7 @@ class VF1PatcherGUI:
         window = tk.Toplevel(self.root)
         window.title(T("gui.how_to_use.window_title", "How to use: {title}", title=guide.title))
         window.transient(self.root)
-        window.resizable(False, False)
-        frame = scrollable_frame(window, padding=16)
+        frame = scrollable_frame(window, padding=16)          # both bars, resizable (the owner, 2026-12-12)
         ttk.Label(frame, text=guide.title, font=("Segoe UI", 11, "bold"), wraplength=480, justify="left").pack(
             anchor="w", pady=(0, 8))
         if guide.warning:
@@ -3614,9 +3601,12 @@ class VF1PatcherGUI:
         window.title(T("gui.how_to_use.guide_title", "How to Use"))
         window.transient(self.root)
         window.geometry("820x520")
-        window.columnconfigure(1, weight=1)
-        window.rowconfigure(0, weight=1)
-        topics_box, topics = scrolled_listbox(window, width=30, exportselection=False)
+        # The window's page, both bars always shown (the owner, 2026-12-12); the list and the page in it have theirs.
+        body = window_page(window)
+        scroll_both.always_resizable(window)
+        body.columnconfigure(1, weight=1)
+        body.rowconfigure(0, weight=1)
+        topics_box, topics = scrolled_listbox(body, width=30, exportselection=False)
         topics_box.grid(row=0, column=0, sticky="ns", padx=(12, 6), pady=12)
         entries = [(how_to_use.section(key), key, how_to_use.control_title(key)) for key in how_to_use.keys()]
         entries += [(T("gui.how_to_use.patches_section", "Patches"), key, title) for key, title in sorted(self._help_titles.items(), key=lambda kv: kv[1])
@@ -3630,8 +3620,9 @@ class VF1PatcherGUI:
                 topics.itemconfigure("end", foreground="#555555")
             topics.insert("end", "  " + title)
             index_of[topics.size() - 1] = (key, title)
-        page = tk.Text(window, wrap="word", state="disabled", padx=10, pady=8, font=("Segoe UI", 10))
-        page.grid(row=0, column=1, sticky="nsew", padx=(6, 12), pady=12)
+        page_box, page = scroll_both.scrolled(body, tk.Text, wrap="word", state="disabled", padx=10, pady=8,
+                                              font=("Segoe UI", 10), width=60, height=20)
+        page_box.grid(row=0, column=1, sticky="nsew", padx=(6, 12), pady=12)
         page.tag_configure("title", font=("Segoe UI", 12, "bold"), spacing3=8)
         page.tag_configure("line", spacing3=8)
         page.tag_configure("warning", spacing3=8, foreground="#cc0000", font=("Segoe UI", 10, "bold"))
@@ -3656,7 +3647,7 @@ class VF1PatcherGUI:
         first = min(index_of)
         topics.selection_set(first)
         show(*index_of[first])
-        ttk.Button(window, text=T("gui.close", "Close"), command=window.destroy).grid(
+        ttk.Button(body, text=T("gui.close", "Close"), command=window.destroy).grid(
             row=1, column=0, columnspan=2, sticky="e", padx=12, pady=(0, 12))
         window.bind("<Escape>", lambda _event: window.destroy())
         self._help_windows["*guide"] = window
@@ -3941,7 +3932,8 @@ class VF1PatcherGUI:
         self._show_backup_chooser(folders)
 
     def _scrolling_dialog(self, title: str) -> tuple[tk.Toplevel, ttk.Frame]:
-        """A dialog whose content scrolls once it is taller than the screen."""
+        """A dialog whose content scrolls both ways once it is larger than the window, both bars always shown
+        (scrollable_frame: resizable, its smallest size a third of the opening size)."""
         dialog = tk.Toplevel(self.root)
         dialog.title(title)
         dialog.transient(self.root)
@@ -4669,8 +4661,8 @@ class VF1PatcherGUI:
         window.title(T("gui.check_logs_report_title", "Check Saves & Logs - {who} (Save {slot})", who=_who(info),
                        slot=info.slot))
         window.transient(parent)
-        frame = ttk.Frame(window, padding=12)
-        frame.pack(fill="both", expand=True)
+        # The window's page, both scroll bars always shown (the owner, 2026-12-12); the report in it has its own.
+        frame = window_page(window, padding=12)
         ttk.Label(frame, text=T("gui.check_logs_report_heading", "{folder}\n{who}: {summary}", folder=folder.name,
                                 who=_who(info), summary=result.summary), font=("Segoe UI", 10, "bold"),
                   wraplength=760, justify="left").pack(anchor="w")
@@ -4682,13 +4674,8 @@ class VF1PatcherGUI:
                    "on purpose.  UNCHECKED: nothing to check it against, or it could not be read."),
             wraplength=760, justify="left",
         ).pack(anchor="w", pady=(4, 8))
-        body = ttk.Frame(frame)
+        body, text = scroll_both.scrolled(frame, tk.Text, wrap="word", width=110, height=30)
         body.pack(fill="both", expand=True)
-        text = tk.Text(body, wrap="word", width=110, height=30)
-        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
         text.tag_configure("WRONG", foreground="#a01010")
         text.tag_configure("file", font=("Segoe UI", 9, "bold"))
         for line, look in result.tagged:        # each line's tag from its kind (log_tools), never from its words
@@ -4704,6 +4691,7 @@ class VF1PatcherGUI:
         window._vf1_text = text  # type: ignore[attr-defined]
         window._vf1_close = close  # type: ignore[attr-defined]
         window.protocol("WM_DELETE_WINDOW", close)
+        open_page_window(window, frame)
         self._hold(window)
         return window
 
@@ -4741,17 +4729,12 @@ class VF1PatcherGUI:
         window = tk.Toplevel(parent)
         window.title(T("gui.repair_list_title", "Repair Saves & Logs: {title}", title=title))
         window.transient(parent)
-        frame = ttk.Frame(window, padding=12)
-        frame.pack(fill="both", expand=True)
+        # The window's page, both scroll bars always shown (the owner, 2026-12-12); the list in it has its own.
+        frame = window_page(window, padding=12)
         ttk.Label(frame, text=T("gui.repair_list_heading", "{title} ({count}):", title=title, count=len(lines)),
                   wraplength=760, justify="left").pack(anchor="w", pady=(0, 8))
-        body = ttk.Frame(frame)
+        body, text = scroll_both.scrolled(frame, tk.Text, wrap="word", width=110, height=30)
         body.pack(fill="both", expand=True)
-        text = tk.Text(body, wrap="word", width=110, height=30)
-        scrollbar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-        text.configure(yscrollcommand=scrollbar.set)
-        scrollbar.pack(side="right", fill="y")
-        text.pack(side="left", fill="both", expand=True)
         text.insert("1.0", "\n".join(lines))
         text.configure(state="disabled")
 
@@ -4763,6 +4746,7 @@ class VF1PatcherGUI:
         window._vf1_text = text  # type: ignore[attr-defined]
         window._vf1_close = close  # type: ignore[attr-defined]
         window.protocol("WM_DELETE_WINDOW", close)
+        open_page_window(window, frame)
         self._hold(window)
         return window
 
@@ -4972,8 +4956,8 @@ class VF1PatcherGUI:
                                   state="readonly", width=48)
         folder_box.grid(row=1, column=1, columnspan=3, sticky="we", pady=2)
         ttk.Label(frame, text=T("gui.family_label", "Family:")).grid(row=2, column=0, sticky="nw", pady=(4, 0))
-        slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
-        slot_list.grid(row=2, column=1, columnspan=3, sticky="we", pady=(4, 2))
+        slot_box, slot_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
+        slot_box.grid(row=2, column=1, columnspan=3, sticky="we", pady=(4, 2))
         ttk.Label(frame, text=T("gui.last_names_from", "Last names come from:")).grid(row=3, column=0, sticky="w",
                                                                                       pady=(8, 0))
         rule_box = ttk.Combobox(frame, textvariable=rule_var, values=rule_labels, state="readonly", width=34)
@@ -5596,10 +5580,8 @@ class VF1PatcherGUI:
         prompt = tk.Toplevel(parent)
         prompt.title(title if title is not None else T("gui.copy_player_slot", "Copy Player Slot"))
         prompt.transient(parent)
-        prompt.resizable(False, False)
         answer = {"yes": False}
-        frame = ttk.Frame(prompt, padding=16)
-        frame.pack(fill="both", expand=True)
+        frame = scrollable_frame(prompt, padding=16)          # both bars, resizable (the owner, 2026-12-12)
         ttk.Label(frame, text=text, wraplength=480, justify="left").pack(anchor="w")
         buttons = ttk.Frame(frame)
         buttons.pack(anchor="e", pady=(14, 0))
@@ -5642,20 +5624,11 @@ class VF1PatcherGUI:
         prompt.title(title)
         prompt.transient(parent)
         answer = {"yes": False}
-        frame = ttk.Frame(prompt, padding=16)
-        frame.pack(fill="both", expand=True)
+        # The window's page, both bars always shown (the owner, 2026-12-12); the list in it has its own.
+        frame = window_page(prompt, padding=16)
         ttk.Label(frame, text=message, wraplength=640, justify="left").pack(anchor="w")
-        box = ttk.Frame(frame)
+        box, listing = scroll_both.scrolled(frame, tk.Text, width=96, height=16, wrap="none", font="TkDefaultFont")
         box.pack(fill="both", expand=True, pady=(8, 0))
-        listing = tk.Text(box, width=96, height=16, wrap="none", font="TkDefaultFont")
-        down = ttk.Scrollbar(box, orient="vertical", command=listing.yview)
-        across = ttk.Scrollbar(box, orient="horizontal", command=listing.xview)
-        listing.configure(yscrollcommand=down.set, xscrollcommand=across.set)
-        listing.grid(row=0, column=0, sticky="nsew")
-        down.grid(row=0, column=1, sticky="ns")
-        across.grid(row=1, column=0, sticky="we")
-        box.rowconfigure(0, weight=1)
-        box.columnconfigure(0, weight=1)
         listing.insert("1.0", "\n".join(lines))
         listing.configure(state="disabled")
         ttk.Label(frame, text=question).pack(anchor="w", pady=(8, 0))
@@ -5678,6 +5651,7 @@ class VF1PatcherGUI:
         prompt._vf1_lines = list(lines)  # type: ignore[attr-defined]
         prompt._vf1_yes = yes_button  # type: ignore[attr-defined]
         prompt._vf1_no = no_button  # type: ignore[attr-defined]
+        open_page_window(prompt, frame)
         self._hold(prompt, focus=no_button)
         return prompt
 
@@ -6164,8 +6138,8 @@ class VF1PatcherGUI:
                                   state="readonly", width=48)
         folder_box.grid(row=1, column=1, columnspan=2, sticky="we", pady=2)
         ttk.Label(frame, text=T("gui.family_label", "Family:")).grid(row=2, column=0, sticky="nw", pady=(4, 0))
-        slot_list = tk.Listbox(frame, height=5, width=60, exportselection=False)
-        slot_list.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
+        slot_box, slot_list = scrolled_listbox(frame, height=5, width=60, exportselection=False)
+        slot_box.grid(row=2, column=1, columnspan=2, sticky="we", pady=(4, 2))
         ttk.Label(frame, text=T("gui.skin_tones_label", "Skin tones:")).grid(row=3, column=0, sticky="nw", pady=(8, 0))
         people = ttk.Frame(frame)
         people.grid(row=3, column=1, columnspan=2, sticky="we", pady=(8, 0))
@@ -7044,6 +7018,7 @@ def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     root = tk.Tk()
     vf1_window_text.load_chosen()       # the chosen translation of the windows' words, before any window is built
+    vf1_scrollbars.use_window_text()    # scroll_both's own words (its question boxes' OK and Cancel) through it too
     app = VF1PatcherGUI(root)
     app.manifest_var.set(argv[0] if argv else str(patcher.DEFAULT_MANIFEST))
     root.after(100, app.load_manifest_settings)
