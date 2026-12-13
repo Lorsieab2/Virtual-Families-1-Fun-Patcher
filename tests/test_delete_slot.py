@@ -44,6 +44,14 @@ def everything(folder: Path) -> dict[str, bytes]:
     return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*") if p.is_file()}
 
 
+@pytest.fixture(autouse=True)
+def _no_recycle_bin_length_limit(monkeypatch):
+    """These tests are about which files go, not about their length: a backup's files in pytest's deep temp folder
+    can pass 259 characters, which the real Recycle Bin cannot take. That limit is tested in
+    tests/test_save_long_paths.py."""
+    monkeypatch.setattr(ds, "too_long_for_the_recycle_bin", lambda path: False)
+
+
 @pytest.fixture
 def full(save):
     """Save 1 with pictures, a whole-folder backup, and a set-aside folder of its own and one of Save 2's."""

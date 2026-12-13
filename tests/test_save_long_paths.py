@@ -280,12 +280,12 @@ def test_delete_a_slot_past_max_path(deep, monkeypatch):
 
     plan = ds.plan_delete(deep, 1)
     assert plan.name == "Smith" and plan.files
-    result = ds.delete_slot(deep, 1, processes=Processes(), now=NOW, expected=plan.signature(), recycle=recycle)
-    assert result.problem is None and sorted(result.recycled) == sorted(plan.files)
-    assert not L(deep / "Virtual Families1.ldw").exists() and L(deep / "Virtual Families2.ldw").is_file()
     menu = L(deep / "Virtual Families0.ldw").read_bytes()
-    assert cs.slot_used(menu, 1) is False and cs.slot_used(menu, 2) is True
-    assert not L(deep / ROOT1 / "Logs").exists()                 # the emptied folders are removed too
+    result = ds.delete_slot(deep, 1, processes=Processes(), now=NOW, expected=plan.signature(), recycle=recycle)
+    # Every file here is past MAX_PATH, which the Recycle Bin cannot take: none is handed to it, every one stays
+    # (never deleted for good), and the slot menu is left as it is, since the save is still there.
+    assert handed == [] and result.recycled == [] and sorted(result.not_recycled) == sorted(plan.files)
+    assert L(deep / "Virtual Families1.ldw").is_file() and L(deep / "Virtual Families0.ldw").read_bytes() == menu
 
 
 @windows_only
@@ -322,7 +322,9 @@ def test_a_file_the_recycle_bin_cannot_take_is_left_listed_and_logged(deep, monk
     result = ds.delete_slot(deep, 1, processes=Processes(), now=NOW, expected=plan.signature(),
                             recycle=lambda paths: tr.recycle(paths, operation=shell))
     assert result.recycled == [] and sorted(result.not_recycled) == sorted(plan.files) and len(plan.files) > 25
-    assert "cannot take a path of 260 characters" in result.problem
+    assert result.problem == T("delete_slot.too_long_left", "{count} file(s) have a path of 260 characters or "
+                               "more, which the Recycle Bin cannot take, so they were left where they are.",
+                               count=len(plan.files))
     assert tree(deep) == before                                          # nothing moved, nothing deleted
     shown = ds.left_text(result).splitlines()
     assert shown[:25] == [f"  {p.relative_to(deep)}" for p in result.not_recycled[:25]]
@@ -334,6 +336,53 @@ def test_a_file_the_recycle_bin_cannot_take_is_left_listed_and_logged(deep, monk
     assert all(f"\n  {p}\n" in logged for p in plan.files) and PREFIX not in logged
     gui = (Path(__file__).resolve().parents[1] / "patcher" / "vf1_patcher_gui.py").read_text(encoding="utf-8")
     assert "self._append_log(delete_slot.run_log_text(result))" in gui and "delete_slot.left_text(result)" in gui
+
+
+@windows_only
+def test_a_long_file_never_holds_back_its_short_neighbors(save, monkeypatch):
+    """A slot whose files are partly 260 characters or more: the short ones go to the Recycle Bin as usual (through
+    the real recycle call, with a stand-in for Windows' shell), and only the long ones stay, listed and logged."""
+    import ctypes
+    import vf1_translations as tr
+    folder = save
+    nest = folder / ROOT1 / "Logs"
+    while len(str(nest)) < 230:
+        nest = nest / ("deep " + "d" * 30)
+    long_files = [nest / f"a long note {n:02} {'x' * 24}.txt" for n in range(30)]
+    for path in long_files:
+        os.makedirs(L(path.parent), exist_ok=True)
+        L(path).write_bytes(b"kept")
+    assert all(lp.too_long(path) for path in long_files)
+    no_long_paths(monkeypatch)
+    handed: list[Path] = []
+    place = folder.parent / "bin"
+
+    def shell(reference):
+        """SHFileOperationW's stand-in: moves every path of pFrom (double-NUL ended) into a temp "bin"."""
+        at = reference._obj.pFrom
+        while name := ctypes.wstring_at(at):
+            at += (len(name) + 1) * ctypes.sizeof(ctypes.c_wchar)
+            handed.append(Path(name))
+            os.makedirs(L(place), exist_ok=True)
+            os.rename(L(name), L(place / f"{len(handed)}-{Path(name).name}"))
+        return 0
+
+    plan = ds.plan_delete(folder, 1)
+    short_files = [path for path in plan.files if not lp.too_long(path)]
+    assert short_files and set(long_files) <= set(plan.files)
+    result = ds.delete_slot(folder, 1, processes=Processes(), now=NOW, expected=plan.signature(),
+                            recycle=lambda paths: tr.recycle(paths, operation=shell))
+    assert handed and not any(lp.too_long(path) for path in handed)          # Windows is never handed a long one
+    assert sorted(result.recycled) == sorted(short_files) and not any(L(path).exists() for path in short_files)
+    assert sorted(result.not_recycled) == sorted(long_files)
+    assert all(L(path).read_bytes() == b"kept" for path in long_files)       # left, never deleted for good
+    assert result.problem == T("delete_slot.too_long_left", "{count} file(s) have a path of 260 characters or "
+                               "more, which the Recycle Bin cannot take, so they were left where they are.",
+                               count=30)
+    shown = ds.left_text(result).splitlines()
+    assert len(shown) == 26 and shown[-1].endswith("...and 5 more")
+    logged = ds.run_log_text(result)
+    assert all(f"\n  {path}\n" in logged for path in long_files) and PREFIX not in logged
 
 
 def test_the_message_names_25_files_then_how_many_more(tmp_path):

@@ -36,8 +36,8 @@ Order and safety
       (docs/vf1-save-format.md 1.2), so the slot is never listed with no save behind it.
     * The slot's folders left empty are removed (empty folders only).
     * A file whose path is 260 characters or more (a deep save folder or backup) cannot go to the Recycle Bin:
-      Windows' shell takes no longer path. Such a batch is refused before anything in it is touched
-      (vf1_translations.recycle), so the delete stops there as for any refusal: the file stays where it is and is
+      Windows' shell takes no longer path. It is never sent (vf1_translations.recycle also refuses one before
+      anything is touched) and never holds back the rest: the other files go as usual, and it stays where it is,
       listed -- in the message (the first 25, then "...and N more", as the Virtual Villagers patcher's
       vv_copy_slot_window does) and in the Run Log (every one, by its full path). It is never deleted for good.
 """
@@ -264,6 +264,12 @@ class DeleteResult:
     notes: list[str] = field(default_factory=list)
 
 
+
+def too_long_for_the_recycle_bin(path: Path) -> bool:
+    """Windows' shell takes no path of 260 characters or more (no \\\\?\\ form), so such a file is left where it
+    is: never sent, and never deleted for good."""
+    return lp.too_long(path)
+
 def left_text(result: DeleteResult) -> str:
     """The files still in place, by their place in the save folder, one to a line: the first LEFT_SHOWN, then
     "...and N more" (the Virtual Villagers patcher's src/vv_copy_slot_window.py, its partly-deleted message)."""
@@ -407,9 +413,14 @@ def delete_slot(folder: Path, slot: int, processes=None, now: datetime | None = 
         raise DeleteError(T("delete_slot.changed_after_confirm", "The files of Save {slot} changed after you "
                             "confirmed, so nothing was deleted. Try again to see the list as it is now.", slot=slot))
     result = DeleteResult(folder, slot, plan.name, pictures=plan.pictures)
+    long_left: list[Path] = []
     for group in plan.groups:
         try:
-            items = _recycle_items(group.root, group.files)          # one call per part, whole folders
+            # A file the Recycle Bin cannot take (a path of 260 characters or more) is left where it is; it never
+            # stops its neighbors from going (the main PC, on C8).
+            long_left += [p for p in group.files if too_long_for_the_recycle_bin(p)]
+            # One call per part, whole folders.
+            items = _recycle_items(group.root, [p for p in group.files if not too_long_for_the_recycle_bin(p)])
             for start in range(0, len(items), BATCH):
                 batch = items[start:start + BATCH]
                 send([place for place, _held in batch])
@@ -432,6 +443,12 @@ def delete_slot(folder: Path, slot: int, processes=None, now: datetime | None = 
                                "so the delete stopped in {where}.", error=exc,
                                where=group.where or T("delete_slot.the_save_folder", "the save folder"))
             break
+    else:
+        if long_left:
+            result.not_recycled = [p for p in long_left if os.path.lexists(lp.long_path(p))]
+            result.problem = T("delete_slot.too_long_left", "{count} file(s) have a path of 260 characters or more, "
+                               "which the Recycle Bin cannot take, so they were left where they are.",
+                               count=len(result.not_recycled))
     # The slot menu last -- and whenever the slot's save is gone, so it is never listed with no save.
     options_file = rename.options_path(folder)
     if plan.options_after is not None and not os.path.lexists(lp.long_path(rename.save_path(folder, slot))):

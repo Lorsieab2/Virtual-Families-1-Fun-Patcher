@@ -3034,6 +3034,14 @@
    ]
   },
   {
+   "name": "delete_slot.too_long_left",
+   "english": "{count} file(s) have a path of 260 characters or more, which the Recycle Bin cannot take, so they were left where they are.",
+   "room": 369,
+   "where": [
+    "patcher/vf1_delete_slot.py"
+   ]
+  },
+  {
    "name": "delete_slot.unreadable",
    "english": "(unreadable save)",
    "room": 80,
