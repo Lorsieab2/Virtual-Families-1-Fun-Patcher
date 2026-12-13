@@ -40,6 +40,9 @@ LIMITS_JSON = next((p for p in (HERE / "vf1_translation_limits.json", HERE.paren
                     if p.is_file()), HERE.parent / "data" / "vf1_translation_limits.json")
 PATCH_JSON = next((p for p in (HERE / "vf1_patch_strings.json", HERE.parent / "data" / "vf1_patch_strings.json")
                    if p.is_file()), HERE.parent / "data" / "vf1_patch_strings.json")
+WINDOW_JSON = next((p for p in (HERE / "vf1_window_strings.json", HERE.parent / "data" / "vf1_window_strings.json")
+                    if p.is_file()), HERE.parent / "data" / "vf1_window_strings.json")
+WINDOW_PREFIX = "window."        # vf1_window_text.PREFIX: patch/window.<name> is a line of the patcher's own windows
 ITEM_LISTS = (0x45B, 0x45C)      # eSayLikesList, eSayDislikesList: picked by position (0x481E20, 0x481420)
 GAME = "vf1"
 EXE_NAMES = ("Virtual Families.exe", "Virtual Families - Modded.exe")
@@ -159,7 +162,7 @@ def entries_for(exe: bytes) -> list[tfmt.Entry]:
                          "each no longer than its English")
         out.append(tfmt.Entry(tfmt.make_key("strings", str(sid), english), english, "; ".join(notes), max_length,
                               items=items, is_format=is_format))
-    return out + patch_entries()
+    return out + patch_entries() + window_entries()
 
 
 @lru_cache(maxsize=1)
@@ -189,6 +192,31 @@ def patch_entries() -> list[tfmt.Entry]:
     return out
 
 
+@lru_cache(maxsize=1)
+def _window_rows() -> tuple:
+    try:
+        data = json.loads(WINDOW_JSON.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ()
+    return tuple(data.get("strings", ()))
+
+
+def window_entries() -> list[tfmt.Entry]:
+    """The patcher's own windows' lines (data/vf1_window_strings.json; vf1_window_text), after the patches': shown by
+    the patcher, never by the game."""
+    out = []
+    for row in _window_rows():
+        english, room = row["english"], int(row["room"])
+        notes = ["the patcher's own window (not the game): " + ", ".join(row["where"])]
+        variables = sorted(set(tfmt.parse_template(english).variables))
+        if variables:
+            notes.append("keep " + ", ".join("{" + v + "}" for v in variables) + ": the patcher fills them")
+        notes.append(f"at most {room} letters")
+        out.append(tfmt.Entry(tfmt.make_key("patch", WINDOW_PREFIX + row["name"], english), english, "; ".join(notes),
+                              room, is_format=False))
+    return out
+
+
 def is_format_key(key: str) -> bool | None:
     """Whether the line with this key is a printf format: True for a game line the game hands sprintf as its format
     (data/vf1_translation_limits.json "format"), else None -- its English decides (translation_format.
@@ -204,6 +232,8 @@ def is_format_key(key: str) -> bool | None:
             return True if int(ident) in limits()["format"] else None
         except (ValueError, OSError, KeyError):
             return None
+    if source == "patch" and ident.startswith(WINDOW_PREFIX):
+        return False                    # the patcher's own windows: never handed to printf (vf1_window_text)
     if source == "patch":
         for row in _patch_rows():
             if row.get("id") == ident and tfmt.key_hash(row.get("english", "")) == digest:

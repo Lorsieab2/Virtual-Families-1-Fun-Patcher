@@ -25,6 +25,13 @@ MANIFEST = ROOT / "patcher" / "manifest.json"
 SAVECOPIES = Path(os.environ.get("VF1_SAVECOPIES") or r"C:\vf1\savecopies")
 
 
+@pytest.fixture(autouse=True)
+def _own_picture_studio_pictures(tmp_path_factory, monkeypatch):
+    """Picture Studio copies the game's pictures into "Picture Studio Pictures" beside the patcher
+    (vf1_picture_image.cache_root); each test gets its own, empty, instead."""
+    monkeypatch.setenv("VF1_PICTURE_STUDIO_PICTURES", str(tmp_path_factory.mktemp("pss") / "Picture Studio Pictures"))
+
+
 @pytest.fixture(scope="session")
 def vanilla_dir() -> Path:
     value = os.environ.get("VF1_VANILLA_DIR")
@@ -157,7 +164,19 @@ def release_run(config) -> bool:
     return bool(config.getoption("--release")) or os.environ.get("VF1_RELEASE") == "1"
 
 
+# tests/test_package_hd_art.py is the Virtual Villagers Fun Patcher's, byte for byte (data/hd_renderer_source.json):
+# these of its tests read that patcher's own module (src/vv_fun_patcher.py), which this repository does not have.
+VV_PATCHER_ONLY = {
+    "tests/test_package_hd_art.py::DerivedPictureTests::test_the_patcher_finds_the_skin_tone_copies",
+    "tests/test_package_hd_art.py::DerivedPictureTests::test_the_hd_art_is_installed_after_the_skin_tone_copies_are_made",
+}
+
+
 def pytest_collection_modifyitems(config, items):
+    vv_only = pytest.mark.skip(reason="the Virtual Villagers Fun Patcher's own module (VV_PATCHER_ONLY)")
+    for item in items:
+        if repo_nodeid(item) in VV_PATCHER_ONLY:
+            item.add_marker(vv_only)
     if release_run(config):
         return
     slow = set(RELEASE_ONLY)

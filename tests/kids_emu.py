@@ -159,6 +159,7 @@ class Emu:
         if emu.wstr(name).lower() in ("vf1text.dll", "vf1font.dll", "vf1tr.dll", "vf1kids.dll",
                                       "vf1skin.dll",   # whole names; English words; Revive; Revive's skin tone
                                       "vf1logs.dll",   # the Family History log's conception father (vf1last.dll)
+                                      "vf1sharp.dll",  # HD Graphics (vf1text.dll's hd_text.inc; none here: off)
                                       "ntdll.dll"):    # vf1text.dll's DLL-load watch (none here: it looks every time)
             return self.modules.get(emu.wstr(name).lower(), 0), 4
         raise EmuError("GetModuleHandleW of an unexpected module")

@@ -51,6 +51,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import vf1_text
+from vf1_window_text import T, W
 
 PATCHER_DATA = "Virtual Families 1 Patcher Data"
 FOLDER = "Last Names"
@@ -81,19 +82,21 @@ VV_NAMES = (
 )
 POOL = tuple(dict.fromkeys(OWNER_NAMES + VV_NAMES))
 
+# The rules' words, as the Last Names window lists them (T) and the Family History log writes them (as they are: the
+# logs stay in English).
 FAMILY_RULES = {
-    "father": "From the father",
-    "mother": "From the mother",
-    "random": "50:50",
-    "village": "Random from ever-used names",
+    "father": W("last_names.rule.father", "From the father"),
+    "mother": W("last_names.rule.mother", "From the mother"),
+    "random": W("last_names.rule.random", "50:50"),
+    "village": W("last_names.rule.village", "Random from ever-used names"),
 }
 OWN_RULES = {
-    "": "Use the family's rule",
-    "father": "From the father",
-    "mother": "From the mother",
-    "random": "50:50",
-    "list": "Random from the list",
-    "village": "Random from ever-used names",
+    "": W("last_names.rule.family", "Use the family's rule"),
+    "father": W("last_names.rule.father", "From the father"),
+    "mother": W("last_names.rule.mother", "From the mother"),
+    "random": W("last_names.rule.random", "50:50"),
+    "list": W("last_names.rule.list", "Random from the list"),
+    "village": W("last_names.rule.village", "Random from ever-used names"),
 }
 DEFAULT_RULE = "father"
 _SEX_LETTER = {0: "M", 1: "F"}
@@ -332,7 +335,8 @@ def read(folder: Path, slot: int) -> Record:
         return Record()
     rec = parse(data)
     if rec is None:
-        raise RecordError(f"{path} is not a Last Names file; it was left as it is.")
+        raise RecordError(T("last_names.not_a_file", "{file} is not a Last Names file; it was left as it is.",
+                            file=path))
     return rec
 
 
@@ -345,7 +349,8 @@ def write(folder: Path, slot: int, rec: Record) -> Path:
     except FileNotFoundError:
         now = Record()
     if now is None:
-        raise RecordError(f"{path} is not a Last Names file; it was left as it is.")
+        raise RecordError(T("last_names.not_a_file", "{file} is not a Last Names file; it was left as it is.",
+                            file=path))
     used = list(now.used) + [n for n in rec.used if n not in now.used]
     out = Record(rec.rule, dict(rec.own), used, list(rec.other))
     data = render(out)
@@ -361,7 +366,7 @@ def write(folder: Path, slot: int, rec: Record) -> Path:
         if tmp.exists():
             tmp.unlink()
     if path.read_bytes() != data:
-        raise OSError(f"{path} did not read back as written")
+        raise OSError(T("last_names.not_read_back", "{file} did not read back as written", file=path))
     return path
 
 
@@ -459,7 +464,8 @@ def _cstr(data, at: int, width: int) -> str:
 def _put(buf: bytearray, at: int, width: int, stored: str) -> None:
     encoded = vf1_text.encode(stored)
     if len(encoded) + 1 > width:
-        raise LastNamesError(f"{stored!r} does not fit a {width}-byte name field.")
+        raise LastNamesError(T("last_names.does_not_fit", "{name} does not fit a {width}-byte name field.",
+                               name=repr(stored), width=width))
     buf[at:at + width] = encoded + b"\0" * (width - len(encoded))
 
 
@@ -760,7 +766,8 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
     for key, new in chosen.items():
         member = members.get(key)
         if member is None:
-            raise LastNamesError(f"{key[0]} is not a living member of the family in Save {slot} any more.")
+            raise LastNamesError(T("last_names.not_living", "{name} is not a living member of the family in Save {slot} "
+                                   "any more.", name=key[0], slot=slot))
         new = " ".join(words(new))
         if new == member.name:
             continue
@@ -774,12 +781,14 @@ def plan(folder: Path, slot: int, chosen: dict[tuple, str]) -> Plan:
         renames[key] = stored
         out.renamed[key] = new
     if not renames:
-        raise NothingToDo("Every family member chosen already has that name; nothing was changed.")
+        raise NothingToDo(T("last_names.nothing_chosen", "Every family member chosen already has that name; nothing was "
+                            "changed."))
     living = [m.key for m in family_members(folder, slot)]
     clash = {k for k in renames if living.count(k) > 1}
     if clash:
-        raise LastNamesError("Two living family members share a name, head, body and sex, so they cannot be told "
-                             "apart: " + ", ".join(k[0] for k in clash) + ". Nothing was changed.")
+        raise LastNamesError(T("last_names.two_alike", "Two living family members share a name, head, body and sex, so "
+                               "they cannot be told apart: {names}. Nothing was changed.",
+                               names=", ".join(k[0] for k in clash)))
 
     seen: dict[str, set] = {}
     for m in members.values():
@@ -810,14 +819,16 @@ def _plan_files(folder: Path, slot: int, out: Plan, renames: dict[tuple, str], b
         except save_format.SaveFormatError:
             if extra:
                 continue
-            raise LastNamesError(f"{path.name} could not be read, so nothing was changed.")
+            raise LastNamesError(T("last_names.save_unreadable", "{file} could not be read, so nothing was changed.",
+                                   file=path.name))
         if n:
             out.changes.append(rename.FileChange(path, data, updated))
             saves.append((data, updated))
             if not extra:
                 own_save = (data, updated)
     if not out.changes and not everyone:
-        raise LastNamesError(f"Save {slot} could not be changed, so nothing was changed.")
+        raise LastNamesError(T("last_names.save_unchanged", "Save {slot} could not be changed, so nothing was changed.",
+                               slot=slot))
     # the sidecars: Up to 28 Children's extra children and Skin Tones' entries by name; every sidecar re-matched
     whole_renames = {key: out.renamed[key] for key in renames}
 
@@ -928,7 +939,8 @@ def plan_everyone(folder: Path, slot: int, renamed: dict[tuple, str]) -> Plan:
         renames[key] = stored
         out.renamed[key] = new
     if not renames:
-        raise NothingToDo("Everyone in the family tree already has a last name; nothing was changed.")
+        raise NothingToDo(T("last_names.everyone_has_one", "Everyone in the family tree already has a last name; "
+                            "nothing was changed."))
     seen: dict[str, set] = {}
     for name, head, body, _sex in renamed:
         seen.setdefault(name, set()).add((head, body))
@@ -962,7 +974,7 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
     temporary file and read back; any failure puts every changed file back."""
     folder = Path(folder)
     if slot not in SLOTS:
-        raise LastNamesError(f"There is no save slot {slot}.")
+        raise LastNamesError(T("last_names.no_slot", "There is no save slot {slot}.", slot=slot))
     controller = processes if processes is not None else save_backup.WindowsProcesses()
     try:
         rename._refuse_if_running(folder, controller)
@@ -991,7 +1003,8 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
         try:
             backup = save_backup.copy_save_folder(folder, when, suffix=BACKUP_LABEL)
         except save_backup.BackupError as exc:
-            raise LastNamesError(f"The backup before giving last names failed, so nothing was changed. {exc}") from exc
+            raise LastNamesError(T("last_names.backup_failed", "The backup before giving last names failed, so nothing "
+                                   "was changed. {error}", error=exc)) from exc
         try:
             rename._refuse_if_running(folder, controller)
         except rename.RenameError as exc:
@@ -1006,7 +1019,8 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
                 vf1_names.write(names_path, vf1_names.read(names_path) + work.names)
             for change in work.changes:
                 if change.path.read_bytes() != change.original:
-                    raise LastNamesError(f"{change.path.name} changed while the last names were being given.")
+                    raise LastNamesError(T("last_names.changed_meanwhile", "{file} changed while the last names were "
+                                           "being given.", file=change.path.name))
                 done.append(change)
                 rename._write_atomically(change.path, change.updated)
             book = vf1_names.Book(folder)
@@ -1014,7 +1028,8 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
                 if everyone and key not in members_before:
                     continue                          # the dead and gone: renamed in the save's Family Tree
                 if new not in {book.full(slot, m.stored) for m in family_members(folder, slot)}:
-                    raise LastNamesError(f"Save {slot} does not hold {new}.")
+                    raise LastNamesError(T("last_names.not_held", "Save {slot} does not hold {name}.", slot=slot,
+                                           name=new))
             write(folder, slot, rec)                  # the rules last: a person's own rule follows their new name
         except (OSError, LastNamesError, rename.RenameError) as exc:
             problems = rename._restore(done, [])
@@ -1032,12 +1047,13 @@ def give_last_names(folder: Path, slot: int, chosen: dict[tuple, str], rule: str
                     rename._write_atomically(names_path, names_before)
             except (OSError, rename.RenameError) as undo:
                 problems.append(f"{names_path.name}: {undo}")
-            where = f" Your backup is in {backup.backup_folder}."
+            where = T("last_names.backup_is_in", " Your backup is in {backup}.", backup=backup.backup_folder)
             if problems:
-                raise LastNamesError(f"Giving the last names failed ({exc}) and these files could not be put back: "
-                                     f"{'; '.join(problems)}.{where}") from exc
-            raise LastNamesError(f"Giving the last names failed ({exc}); every file was put back as it was.{where}") \
-                from exc
+                raise LastNamesError(T("last_names.failed_not_put_back", "Giving the last names failed ({error}) and "
+                                       "these files could not be put back: {files}.", error=exc,
+                                       files="; ".join(problems)) + where) from exc
+            raise LastNamesError(T("last_names.failed_put_back", "Giving the last names failed ({error}); every file "
+                                   "was put back as it was.", error=exc) + where) from exc
         changed = [c.path for c in work.changes] + ([names_path] if work.names else []) + [rules_path]
     else:
         changed.append(write(folder, slot, rec))

@@ -74,7 +74,7 @@ def test_issue_url():
 
 def test_the_tools_tab_has_the_window():
     source = (ROOT / "patcher" / "vf1_patcher_gui.py").read_text(encoding="utf-8")
-    assert '"Translations...", self.translations' in source and "def translations(self)" in source
+    assert 'T("gui.link.translations", "Translations..."), self.translations' in source and "def translations(self)" in source
     how = json.loads((ROOT / "patcher" / "how_to_use.json").read_text(encoding="utf-8"))
     assert "translations" in json.dumps(how)
 
@@ -87,7 +87,12 @@ def test_the_setting_installs_the_dll_and_vf1fun_loads_it_last():
     cpp = (ROOT / "native" / "vf1fun" / "vf1fun.cpp").read_text(encoding="utf-8")
     startup = cpp[cpp.index("void __cdecl VF1Fun_Startup()"):]
     startup = startup[:startup.index("\n}\n")]
-    assert startup.rstrip().endswith("LoadTranslationsCompanion();")          # after vf1text.dll / vf1font.dll
+    # the last companion loaded (after vf1text.dll / vf1font.dll); only HD Graphics' start follows it, which loads no
+    # companion (tests/test_hd_renderer_vf1.py: HD starts after every other companion)
+    loads = startup[:startup.index("// HD Graphics")] if "// HD Graphics" in startup else startup
+    assert loads.rstrip().endswith("LoadTranslationsCompanion();")
+    assert "LoadFixCompanion(" not in startup[startup.index("LoadTranslationsCompanion();"):]
+    assert "LoadTextCompanion(" not in startup[startup.index("LoadTranslationsCompanion();"):]
     assert 'L"vf1tr.dll"' in cpp and '"VF1Tr_Startup"' in cpp
 
 

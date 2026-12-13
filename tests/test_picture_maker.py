@@ -17,6 +17,7 @@ from __future__ import annotations
 import os
 import random
 import struct
+import sys
 import tkinter as tk
 from pathlib import Path
 
@@ -424,14 +425,15 @@ def test_the_window(tk_root, game, tmp_path):
                       1: villager_record(name="Bo", sex=0, age=100, head=5, body=6)}, tray=[(64, 1)],
           inventory={0x110: 8})
     before = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
-    held = []
-    maker = pm.open_window(tk_root, save_folders=[folder], game_folders=[game], hold=held.append)
+    maker = pm.open_window(tk_root, save_folders=[folder], game_folders=[game])
     try:
         maker.quiet = True
-        assert held == [maker.window] and pm.open_window(tk_root) is maker
-        assert [maker.notebook.tab(t, "text") for t in maker.notebook.tabs()] == ["From my save", "Make your own",
-                                                                                       "Every picture", "My pictures"]
+        assert pm.open_window(tk_root) is maker
+        assert [maker.notebook.tab(t, "text") for t in maker.notebook.tabs()] == [
+            "From my save", "Make your own", "Text", "Everything", "My pictures"]
         assert "Pictures from" in maker.status_var.get()
+        assert maker.selected_thing() is None and "save" not in maker.shown            # nothing picked first
+        _pick_first(maker)
         assert maker.selected_thing().item.label.startswith("Ann") and maker.shown["save"].bbox()
         out = maker.save_png("save", str(tmp_path / "ann.png"))
         assert out.is_file() and pi.decode_png(out.read_bytes()).width == maker.shown["save"].cropped().width
@@ -460,6 +462,7 @@ def test_carrying_in_both_tabs(tk_root, game, tmp_path):
         maker.quiet = True
         boxes = maker.saved_boxes
         assert "carried" in boxes and "animation" in boxes
+        _pick_first(maker)
         plain = maker.shown["save"]
         boxes["carried"]["box"].current([c[0] for c in boxes["carried"]["choices"]].index(48))
         boxes["animation"]["box"].current([c[0] for c in boxes["animation"]["choices"]].index(23))
@@ -841,9 +844,204 @@ def test_from_my_save_offers_every_view_for_everyone(tk_root, game, tmp_path):
         maker.close()
 
 
+# ------------------------------------------------------------------ "Save the whole family..."
+# The Virtual Villagers patcher's "Save all in this group..." and "Save the whole village..." (vv_picture_studio.py
+# save_group, save_village and _save_many, :677-740), step for step, with its folder and file names.
+def _pick_first(maker) -> None:
+    """Click the first family member in From my save's list (nothing is picked when a save is opened)."""
+    first = next(node for node, t in maker.thing_nodes.items() if t.person is not None)
+    maker.save_tree.selection_set(first)
+    maker._picked_saved()
+
+
+def _widgets(widget):
+    yield widget
+    for child in widget.winfo_children():
+        yield from _widgets(child)
+
+
+def _button(maker, text: str):
+    return next(w for w in _widgets(maker.window) if w.winfo_class() == "TButton" and w.cget("text") == text)
+
+
+def _saving_window(tk_root, monkeypatch, folders, game, chosen=""):
+    """The window with its message boxes and folder dialog kept: (kind, title, text) for each message, the title of
+    each folder dialog asked; the dialog answers `chosen` ("": Cancel)."""
+    said, asked = [], []
+    monkeypatch.setattr(pm.messagebox, "showinfo", lambda title, text, **_k: said.append(("info", title, text)))
+    monkeypatch.setattr(pm.messagebox, "showwarning", lambda title, text, **_k: said.append(("warning", title, text)))
+    monkeypatch.setattr(pm.filedialog, "askdirectory", lambda **k: asked.append(k.get("title")) or chosen)
+    return pm.PictureMaker(tk_root, save_folders=folders, game_folders=[game]), said, asked
+
+
+def test_the_three_save_buttons_are_one_row(tk_root, game, monkeypatch):
+    """As the Virtual Villagers patcher's (vv_picture_studio.py:510-513): side by side, in this order."""
+    maker, _said, _asked = _saving_window(tk_root, monkeypatch, [], game)
+    try:
+        row = _button(maker, "Save the whole family...").master.pack_slaves()
+        assert [b.cget("text") for b in row] == ["Save PNG...", "Save all in this group...", "Save the whole family..."]
+        assert [b.pack_info()["side"] for b in row] == ["left", "left", "left"]
+    finally:
+        maker.close()
+
+
+def test_the_whole_family_with_nobody_listed_a_bad_size_and_cancel(tk_root, game, tmp_path, monkeypatch):
+    maker, said, asked = _saving_window(tk_root, monkeypatch, [], game)
+    try:
+        maker.size_var.set("custom")
+        maker.width_var.set("x")                   # a bad size too: nobody listed is said first, as VV does
+        _button(maker, "Save the whole family...").invoke()
+        assert said == [("info", "Picture Studio", "Pick a save with family members in it first.")] and asked == []
+    finally:
+        maker.close()
+    folder = tmp_path / "saves"
+    _family_save(folder)
+    maker, said, asked = _saving_window(tk_root, monkeypatch, [folder], game)
+    try:
+        before = sorted(tmp_path.rglob("*"))
+        maker.size_var.set("custom")
+        maker.width_var.set("x")
+        assert maker.things and maker.save_family() is None
+        assert said == [("warning", "Picture Studio", "A width or height is a whole number of pixels, 1 or more.")]
+        assert asked == []                                       # no folder asked for
+        said.clear()
+        maker.size_var.set("1x")
+        assert maker.save_family() is None                       # Cancel: nothing said, nothing written
+        assert asked == ["Save the pictures in..."] and said == []
+        assert sorted(tmp_path.rglob("*")) == before
+    finally:
+        maker.close()
+
+
+def test_the_whole_family_saves_every_picture(tk_root, game, tmp_path, monkeypatch):
+    folder, out = tmp_path / "saves", tmp_path / "out"
+    _family_save(folder)
+    out.mkdir()
+    maker, said, asked = _saving_window(tk_root, monkeypatch, [folder], game, chosen=str(out))
+    try:
+        groups = {t.item.location for t in maker.things}
+        assert groups == {"The family", "Only in the family tree", "Store and tool tray"}
+        target = maker.save_family()
+        assert asked == ["Save the pictures in..."] and target == out / "Picture - Virtual Families"
+        assert sorted(p.name for p in target.iterdir()) == sorted(groups)          # a folder for each group
+        for group in groups:                                                      # every picture, "<row label>.png"
+            assert sorted(p.name for p in (target / group).iterdir()) == sorted(
+                pi.safe_file_name(t.english or t.item.label) + ".png" for t in maker.things if t.item.location == group)
+        assert said == [("info", "Picture Studio", f"{len(maker.things)} picture(s) saved in {target}.")]
+        mama = next(t for t in maker.things if t.item.label.startswith("Mama"))       # drawn with the choices shown
+        assert pi.decode_png((target / "The family" / f"{pi.safe_file_name(mama.item.label)}.png").read_bytes()) == \
+            pi.export(maker.render_thing(mama), **maker.export_choice())
+
+        said.clear()                                                              # the folder is taken: " (2)"
+        again = maker.save_family()
+        assert again == out / "Picture - Virtual Families (2)" and len(list(again.rglob("*.png"))) == len(maker.things)
+
+        said.clear()                                                    # a picture that fails: named, the rest saved
+        drawn = maker.render_thing
+
+        def render(thing):
+            if thing is mama:
+                raise pi.PictureError("it cannot be drawn")
+            return drawn(thing)
+        maker.render_thing = render
+        third = maker.save_family()
+        assert third.name == "Picture - Virtual Families (3)"
+        assert said == [("info", "Picture Studio", f"{len(maker.things) - 1} picture(s) saved in {third}.\n"
+                                                   f"Not saved:\n{mama.item.label}: it cannot be drawn")]
+        maker.render_thing = drawn
+
+        said.clear()                                                              # a folder that cannot be made
+        blocker = tmp_path / "a file"
+        blocker.write_bytes(b"")
+        assert maker.save_family(str(blocker)) is None
+        assert len(said) == 1 and said[0][:2] == ("warning", "Picture Studio")
+        assert said[0][2].startswith("The folder could not be made: ")
+    finally:
+        maker.close()
+
+
+def test_a_group_folder_that_cannot_be_made_is_not_saved_and_the_rest_carry_on(tk_root, game, tmp_path, monkeypatch):
+    """The Virtual Families patchers' own rule (kept by the owner, 2026-12-11): a "Not saved" line for each of its
+    pictures, never a stop."""
+    folder, out = tmp_path / "saves", tmp_path / "out"
+    _family_save(folder)
+    out.mkdir()
+    maker, said, _asked = _saving_window(tk_root, monkeypatch, [folder], game, chosen=str(out))
+    try:
+        made = maker._new_folder
+
+        def new_folder(where, name):
+            if name == "Only in the family tree":
+                raise OSError("no room")
+            return made(where, name)
+        maker._new_folder = new_folder
+        target = maker.save_family()
+        tree = [t for t in maker.things if t.item.location == "Only in the family tree"]
+        assert tree and sorted(p.name for p in target.iterdir()) == ["Store and tool tray", "The family"]
+        assert said == [("info", "Picture Studio", f"{len(maker.things) - len(tree)} picture(s) saved in {target}.\n"
+                         "Not saved:\n" + "\n".join(f"{t.item.label}: no room" for t in tree))]
+    finally:
+        maker.close()
+
+
+def test_save_all_in_this_group_uses_the_virtual_villagers_names(tk_root, game, tmp_path, monkeypatch):
+    """Nothing picked: VV's sentence. The folder "<family> - <group>" (" (2)" when taken) and each picture
+    "<row label>.png", as VV's save_group."""
+    folder, out = tmp_path / "saves", tmp_path / "out"
+    _family_save(folder)
+    out.mkdir()
+    maker, said, asked = _saving_window(tk_root, monkeypatch, [folder], game, chosen=str(out))
+    try:
+        maker.save_tree.selection_set(())
+        assert maker.save_all() is None and asked == []
+        assert said == [("info", "Picture Studio", "Pick a group in the list (or anyone in it) first.")]
+        said.clear()
+        group = maker.save_tree.get_children()[0]                     # a group's own row: everyone in it
+        maker.save_tree.selection_set(group)
+        home = [t for t in maker.things if t.item.location == "The family"]
+        target = maker.save_all()
+        assert asked == ["Save the pictures in..."] and target == out / "Picture - The family"
+        assert sorted(p.name for p in target.iterdir()) == sorted(f"{t.item.label}.png" for t in home)
+        assert said == [("info", "Picture Studio", f"{len(home)} picture(s) saved in {target}.")]
+        maker.save_tree.selection_set(maker.save_tree.get_children(group)[0])    # anyone in it: the same group
+        assert maker.save_all() == out / "Picture - The family (2)"
+    finally:
+        maker.close()
+
+
+def test_the_patcher_stays_usable_while_it_is_open(tk_root, tmp_path, monkeypatch):
+    """Not held, as the Virtual Villagers patcher's Picture Studio (owner, 2026-12-11): opening it from the Tools tab
+    takes no hold and no grab; a patch run's "Please wait" window still takes its own, over Picture Studio too."""
+    import vf1_patcher_gui as gui
+    import vf1_save_backup as sb
+    monkeypatch.setattr(gui, "local_settings_path", lambda base_dir=None: tmp_path / "local.json")
+    monkeypatch.setattr(gui, "guess_game_dir", lambda: "")
+    monkeypatch.setattr(sb, "documents_folder", lambda: tmp_path / "Documents")
+    top = tk.Toplevel(tk_root)
+    top.withdraw()
+    app = gui.VF1PatcherGUI(top)
+    held = []
+    monkeypatch.setattr(app, "_hold", lambda *args, **kwargs: held.append(args))
+    maker = app.picture_maker()
+    try:
+        maker.window.update()
+        assert held == [] and tk_root.grab_current() is None
+        assert getattr(maker.window, "_vf_disabled", None) is None and not top.wm_attributes("-disabled")
+        wait = gui.WaitWindow(app.root, "Please wait", "A patch run.")
+        try:                                                    # the run holds Picture Studio as the rest
+            assert (maker.window.wm_attributes("-disabled") if sys.platform == "win32"
+                    else tk_root.grab_current() is wait)
+        finally:
+            wait.close()
+        assert not maker.window.wm_attributes("-disabled")
+    finally:
+        maker.close()
+        top.destroy()
+
+
 def test_the_tools_tab_opens_it():
     source = (ROOT / "patcher" / "vf1_patcher_gui.py").read_text(encoding="utf-8")
-    assert '("Picture Studio...", self.picture_maker, "picture_maker")' in source       # the link and its "?"
+    assert '(T("gui.link.picture_studio", "Picture Studio..."), self.picture_maker, "picture_maker")' in source       # the link and its "?"
 
 
 # ------------------------------------------------------------------ against the game itself
@@ -1349,3 +1547,218 @@ def test_toned_pictures_are_the_skin_tones_recolour(vanilla):
             assert pp.layer(art, call, tone) == pi.game_layer(band, (x0, y0 - top, x1, y1 - top), call.scale), view
     held = pp.render(art, dict(pm.CUSTOM_DEFAULTS, babies=1, tone=0, baby_tone=7))
     assert held != pp.render(art, dict(pm.CUSTOM_DEFAULTS, babies=1, tone=0, baby_tone=0))   # the held baby alone
+
+
+# ------------------------------------------------------------------ "Picture Studio Pictures"
+# The Virtual Villagers patcher's copy of the game's pictures (vv_picture_image.py picture_source, build_cache and
+# CacheSource; vv_picture_studio.py find_game, :748-775): copied once from the game folder (only read), checked
+# against its manifest, read from the copy; "Find game..." refuses a folder that is not the game's and copies again.
+def _game_copy(game: Path, tmp_path: Path) -> Path:
+    import shutil
+    folder = tmp_path / "Virtual Families"
+    shutil.copytree(game, folder)
+    return folder
+
+
+def test_the_pictures_are_copied_once_and_read_from_the_copy(tk_root, game, tmp_path):
+    from conftest import snapshot
+    before = snapshot(game)
+    maker = pm.PictureMaker(tk_root, game_folders=[game])
+    try:
+        maker.quiet = True
+        copy = pm.people_copy()
+        assert maker.source == pm.Source(copy, str(game)) and maker.art().folder == copy
+        assert copy.parent == pi.cache_root() and copy.name == "Virtual Families"
+        manifest = __import__("json").loads((copy / pi.MANIFEST).read_text(encoding="utf-8"))
+        assert manifest["built_from"] == str(game)
+        assert set(manifest["files"]) == {f"Images/{n}" for n in pp.required_files()} | {"Assets/animpts.dat"}
+        for name, entry in manifest["files"].items():
+            data = (game / name).read_bytes()
+            assert (copy / name).read_bytes() == data and entry["size"] == len(data)
+            assert entry["sha256"] == __import__("hashlib").sha256(data).hexdigest().upper()
+        assert "copied into Picture Studio Pictures" in maker.status_var.get() and str(game) in maker.status_var.get()
+    finally:
+        maker.close()
+    assert snapshot(game) == before                                          # the game folder is only read
+    stamp = (copy / pi.MANIFEST).stat().st_mtime_ns
+    again = pm.PictureMaker(tk_root, game_folders=[game])                     # copied once: used as it is
+    try:
+        assert again.source.folder == copy and (copy / pi.MANIFEST).stat().st_mtime_ns == stamp
+    finally:
+        again.close()
+    (copy / "Images" / "carrying.png").write_bytes(b"changed")           # a changed file: copied again
+    assert not pi.PictureCopy(copy, pm.people_required()).ok
+    third = pm.PictureMaker(tk_root, game_folders=[game])
+    try:
+        assert third.source.folder == copy and pi.PictureCopy(copy, pm.people_required()).ok
+        assert (copy / "Images" / "carrying.png").read_bytes() == (game / "Images" / "carrying.png").read_bytes()
+    finally:
+        third.close()
+
+
+def test_no_game_folder_uses_the_copy_or_says_find_game(tk_root, game):
+    maker = pm.PictureMaker(tk_root)
+    try:
+        assert maker.source == pm.Source(None) and maker.status_var.get() == pm.NONE_FOUND
+    finally:
+        maker.close()
+    pm.PictureMaker(tk_root, game_folders=[game]).close()                    # a copy is made
+    later = pm.PictureMaker(tk_root)
+    try:
+        assert later.source.folder == pm.people_copy() and later.art().problem() == ""
+        assert str(game) in later.status_var.get()
+    finally:
+        later.close()
+
+
+def test_find_game_refuses_a_wrong_folder_and_copies_again(tk_root, game, tmp_path, monkeypatch):
+    said, asked = [], []
+    monkeypatch.setattr(pm.messagebox, "showwarning", lambda title, text, **_k: said.append((title, text)))
+    monkeypatch.setattr(pm.filedialog, "askdirectory", lambda **k: asked.append(k.get("title")) or "")
+    folder = _game_copy(game, tmp_path)
+    maker = pm.PictureMaker(tk_root)
+    try:
+        assert _button(maker, "Find game...") is maker.find_button
+        maker.find_button.invoke()                                            # Cancel: nothing
+        assert asked == ["Choose your Virtual Families game folder"] and said == [] and maker.source.folder is None
+        wrong = tmp_path / "not the game"
+        (wrong / "Images").mkdir(parents=True)
+        result = maker.find_game(str(wrong))
+        assert said == [("Picture Studio", f"{wrong} is not a Virtual Families game folder: its Images folder does "
+                                           "not have every picture the game draws family members with.")]
+        assert result == said[0][1] and not pm.people_copy().exists()         # nothing copied
+        said.clear()
+        assert maker.find_game(str(folder / "Images")) == "" and said == []  # its Images folder: the game folder
+        assert maker.game_folder() == folder and maker.source == pm.Source(pm.people_copy(), str(folder))
+        drawn = maker.art().image("carrying.png")
+        changed = pi.Image(drawn.width, drawn.height)
+        changed.data[:] = bytes((9, 8, 7, 255)) * (drawn.width * drawn.height)
+        (folder / "Images" / "carrying.png").write_bytes(changed.to_png())
+        maker.find_game(str(folder))                                          # copied again, and read again
+        assert maker.art().image("carrying.png") == changed
+        assert (pm.people_copy() / "Images" / "carrying.png").read_bytes() ==             (folder / "Images" / "carrying.png").read_bytes()
+    finally:
+        maker.close()
+
+
+def test_a_copy_that_fails_is_said_and_the_game_folder_is_read(tk_root, game, monkeypatch):
+    said = []
+    monkeypatch.setattr(pm.messagebox, "showwarning", lambda title, text, **_k: said.append(text))
+
+    def fail(*_args, **_kwargs):
+        raise pi.CopyFailed(pi.cache_root(), error=OSError("the disk is full"))
+    monkeypatch.setattr(pi, "build_copy", fail)
+    maker = pm.PictureMaker(tk_root)
+    try:
+        assert maker.find_game(str(game)) == said[0]
+        assert said == [f"The pictures could not be copied: The picture cache could not be written in "
+                        f"{pi.cache_root()} (the disk is full). They are read from the game folder while this "
+                        "window is open."]
+        assert maker.source == pm.Source(game, "", said[0]) and maker.art().folder == game
+        assert maker.art().problem() == "" and said[0] in maker.status_var.get()
+    finally:
+        maker.close()
+
+
+def test_the_everything_tab_has_its_own_copy_of_every_picture(tk_root, game):
+    maker = pm.PictureMaker(tk_root, game_folders=[game])
+    try:
+        maker.quiet = True
+        maker.ensure_catalogue()
+        copy = pm.everything_copy()
+        assert maker.everything_source == pm.Source(copy, str(game)) and maker.catalogue_files.folder == copy
+        assert copy == pi.cache_root() / "Everything" / "Virtual Families"
+        wanted = set(pm.everything_files(game)) | set(pm.people_required())   # icon.bmp, lsmap.dat: not here
+        assert sorted(p.relative_to(copy).as_posix() for p in copy.rglob("*") if p.is_file()
+                      and p.name != pi.MANIFEST) == sorted(n for n in wanted if (game / n).is_file())
+        assert len(pm.everything_files(game)) == len(list((game / "Images").iterdir())) + 2
+    finally:
+        maker.close()
+
+
+def test_my_pictures_copy_again(tk_root, game, tmp_path):
+    """My pictures writes into the game folder (never the copy); the copy is then made again from it."""
+    folder = _game_copy(game, tmp_path)
+    maker = pm.PictureMaker(tk_root, game_folders=[folder])
+    try:
+        maker.quiet = True
+        assert maker.my_pictures.game_folder() == folder                     # the real game folder
+        before = maker.art().image("carrying.png")
+        changed = pi.Image(before.width, before.height)
+        changed.data[:] = bytes((1, 200, 3, 255)) * (before.width * before.height)
+        (folder / "Images" / "carrying.png").write_bytes(changed.to_png())
+        assert maker.art().image("carrying.png") == before               # the copy, as it was
+        maker.copy_again()
+        assert maker.art().image("carrying.png") == changed
+    finally:
+        maker.close()
+
+
+
+
+def test_the_copy_is_swapped_in_even_while_a_virus_scanner_holds_a_file(game, monkeypatch):
+    """Windows refuses to move a folder for a moment while a scanner has a file in it open: tried again."""
+    real, refused = os.replace, []
+
+    def replace(a, b):
+        if len(refused) < 2:
+            refused.append(a)
+            raise PermissionError(5, "Access is denied")
+        real(a, b)
+    monkeypatch.setattr(pi.os, "replace", replace)
+    monkeypatch.setattr(pi.time, "sleep", lambda _s: None)
+    pi.build_copy(game, pm.people_files(game), pm.people_copy(), pm.people_required())
+    assert len(refused) == 2 and pi.PictureCopy(pm.people_copy(), pm.people_required()).ok
+
+
+# ------------------------------------------------------------------ the window's shape (the Virtual Villagers patcher's)
+def test_the_window_shape_top_row_png_box_and_help(tk_root, game, tmp_path, monkeypatch):
+    folder = tmp_path / "saves"
+    _save(folder, 3, {0: villager_record(name="Ann", sex=1, age=500, head=3, body=4)})
+    maker = pm.PictureMaker(tk_root, save_folders=[folder], game_folders=[game])
+    try:
+        maker.quiet = True
+        maker.window.update_idletasks()
+        screen_w, screen_h = maker.window.winfo_screenwidth(), maker.window.winfo_screenheight()
+        width, height = min(1220, screen_w - 60), min(820, screen_h - 110)
+        assert maker.window.geometry().startswith(f"{width}x{height}")
+        assert maker.window.minsize() == (min(780, width), min(520, height))
+        # one top row: Save folder, Family, Game folder with Find game..., "?"
+        row = maker.find_button.master.master
+        assert row is maker.folder_box.master.master is maker.slot_box.master.master
+        words = [w.cget("text") for w in _widgets(row) if w.winfo_class() in ("TLabel", "TButton")]
+        assert words == ["Save folder:", "Choose...", "Family:", "Game folder:", "Find game...", "?"]
+        assert list(maker.slot_box.cget("values")) == ["Save 3: Picture"]
+        # the PNG pictures box
+        box = next(w for w in _widgets(maker.window) if w.winfo_class() == "TLabelframe"
+                   and w.cget("text") == "PNG pictures")
+        texts = [w.cget("text") for w in _widgets(box) if w.winfo_class() in ("TLabel", "TRadiobutton",
+                                                                                "TCheckbutton")]
+        assert texts == ["Size:", "Game size", "2x", "4x", "Custom:", "x", "px", "Small clear margin"]
+        # From my save: nothing picked first, VV's words; a horizontal scroll bar; a 300-pixel preview
+        assert maker.selected_thing() is None
+        assert maker.save_preview["info"].cget("text") == "Click someone to see them as the game draws them."
+        assert str(maker.save_hbar.cget("orient")) == "horizontal"
+        assert pm.PREVIEW == 300 and int(maker.save_preview["canvas"].cget("width")) == 300
+        # VV's sentence when someone cannot be drawn
+        _pick_first(maker)
+        monkeypatch.setattr(maker, "render_thing", lambda _t: (_ for _ in ()).throw(pi.PictureError("no art")))
+        maker._show_saved()
+        label = maker.selected_thing().item.label
+        assert maker.save_preview["info"].cget("text") == f"{label}: this cannot be drawn (no art)."
+        # the help window: the title, a read-only text with a scroll bar, Close; Esc closes it
+        help_window = maker.show_help()
+        try:
+            assert help_window.title().startswith("How to use: ")
+            text = help_window.help_text
+            assert str(text.cget("state")) == "disabled" and text.cget("yscrollcommand")
+            assert text.get("1.0", "end").strip()
+            assert help_window.bind("<Escape>")                                      # Esc closes it
+            close = next(w for w in _widgets(help_window) if w.winfo_class() == "TButton" and w.cget("text") == "Close")
+            close.invoke()
+            assert not help_window.winfo_exists()
+        finally:
+            if help_window.winfo_exists():
+                help_window.destroy()
+    finally:
+        maker.close()
