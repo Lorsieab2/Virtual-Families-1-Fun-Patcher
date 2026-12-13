@@ -249,9 +249,9 @@ def test_the_window_only_reads():
 
 def test_restore_saves_and_back_up_saves_open_details():
     gui = (ROOT / "patcher" / "vf1_patcher_gui.py").read_text(encoding="utf-8")
-    assert 'ttk.Button(buttons, text="Details...", command=show_details)' in gui
+    assert 'ttk.Button(buttons, text=T("gui.details_link", "Details..."), command=show_details)' in gui
     assert "vf1_backup_details_window.show_backup_details(dialog, folders, item[0], item[1].path)" in gui
-    assert 'self._link(frame, "Details...",' in gui
+    assert 'self._link(frame, T("gui.details_link", "Details..."),' in gui
 
 
 def test_details_in_restore_saves_and_back_up_saves_open_the_backup(tk_root, tmp_path, save_folder, monkeypatch):

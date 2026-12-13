@@ -250,18 +250,20 @@ def test_the_unicode_font_window(app, vanilla_dir, tmp_path):
 
 
 def test_the_game_text_tool_previews_use_unicode_font(app, vanilla_dir):
-    import vf1_game_text as tool
-    window = tool.open_window(app.root, game_folders=[vanilla_dir])
+    """Game Text (Picture Studio's Text tab) previews the text in the chosen Unicode font's face."""
+    import vf1_picture_maker as pm
+    maker = pm.PictureMaker(app.root, game_folders=[vanilla_dir])
     try:
-        window.quiet = True
-        window.unicode_var.set(True)
-        window.unicode_face_var.set("Arial")
-        font = window.current_font()
+        maker.quiet = True
+        tab = maker.text_tab
+        tab.unicode_var.set(True)
+        tab.unicode_face_var.set("Arial")
+        font = tab.current_font()
         assert font.override is not None and font.override[0] == "Arial"
-        window.refresh()
-        assert "drawn by Windows" in window.info_var.get()
+        tab.refresh()
+        assert "drawn by Windows" in tab.info_var.get()
     finally:
-        window.close()
+        maker.close()
 
 
 def test_owners_defaults_and_select_all_keep_the_events_and_their_fonts(app):

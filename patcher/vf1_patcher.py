@@ -2015,7 +2015,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
 
 def _hold_my_pictures(args: argparse.Namespace, output_dir: Path | None, dry_run: bool,
                       process_log: list[dict[str, Any]]) -> dict[str, bytes]:
-    """Before planning: the game's own pictures go back where the Picture Maker's My pictures tab put the
+    """Before planning: the game's own pictures go back where Picture Studio's My pictures tab put the
     player's (vf1_my_pictures), so the patcher sees exactly the files it wrote. Returns those slots."""
     import vf1_my_pictures
     held = vf1_my_pictures.hold_for_patching(output_dir, dry_run)
@@ -2427,7 +2427,7 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Its list of what a family member can carry (150 pictures, named by the patcher: the game names none)",
         "  and of the game's 24 animations was read from the vanilla exe and is kept in vf1_people_pictures.py;",
         "  the 15 pictures the game never shows are offered too, marked \"never shown in the game\".",
-        "  Its Every picture tab also reads only the chosen game folder (Images, icon.bmp, Assets\\lsmap.dat) and",
+        "  Its Everything tab also reads only the chosen game folder (Images, icon.bmp, Assets\\lsmap.dat) and",
         "  the patcher's own payload and tree_pictures, when it draws; it writes only the PNGs you save. What it",
         "  knows about the game (the image table, which code draws each picture, the cells' names, the bars'",
         "  levels, the fonts' glyph tables, the lamps and night colors) was read from the vanilla exe and is kept in",
