@@ -662,9 +662,13 @@ its windows has scroll bars, shown while it needs them.
                     or changed, so the game can stay open.
   Picture Studio    Draws your family exactly as the game draws them and
                     saves the pictures as PNGs with a clear background.
-                    Pick the game folder (its own pictures are used; none
-                    ship with the patcher), then:
-                    From my save: pick the save folder and the family;
+                    Pick the game folder with Find game... (its own
+                    pictures are used; none ship with the patcher). They
+                    are copied once into the Picture Studio Pictures
+                    folder beside the patcher and drawn from there; the
+                    game folder is only read. Then:
+                    From my save: pick the save folder and the family (Save
+                    1, 2...: the family's name);
                     click anyone to see them as they look now (age, hair
                     and face, outfit, a baby on the way), in the house in
                     any pose, or as the big portrait of the Adoption and
@@ -688,7 +692,7 @@ its windows has scroll bars, shown while it needs them.
                     marked so and drawn from what the save has). A choice
                     a picture does not use is grayed out, with why below
                     the choices.
-                    Every picture: every picture the game has, drawn as
+                    Everything: every picture the game has, drawn as
                     the game draws it, sorted into categories (meters and
                     bars, buttons, dialogs, icons, fonts, house and yard,
                     furniture, food, weather and night, effects, animals,
@@ -700,11 +704,20 @@ its windows has scroll bars, shown while it needs them.
                     each room at each Home Improvement level, night.
                     Find searches; Show picks used, unused or not-checked
                     pictures. "(unused)" says why the game never shows it.
-                    Save PNG: the game's size, 2x, 4x or your own width
-                    and height, with or without a small margin (Every
-                    picture can keep a picture's whole size). Save all
-                    puts each picture in a folder for its category. Saves
-                    are only read.
+                    Each line shows how many pictures are under it. Save
+                    all of this saves every picture of the picked one's
+                    group; Save all saves the category chosen beside it
+                    (or every category) in a new folder "Virtual Families
+                    - <category>".
+                    Save PNG (the PNG pictures box): the game's size, 2x,
+                    4x or your own width and height, with or without a
+                    small clear margin
+                    (Everything can keep a picture's whole size). Save all
+                    puts each picture in a folder for its category. On
+                    From my save, Save all in this group saves everyone
+                    in the group picked; Save the whole family saves
+                    everyone, a folder for each group. Saves are only
+                    read.
                     My pictures: put your own picture in place of one of
                     the game's (the house's map tiles, furniture, the
                     store, screens...). Pick the game's picture, then make
@@ -713,20 +726,26 @@ its windows has scroll bars, shown while it needs them.
                     the whole picture or one cell, and see both side by
                     side. Keep as my picture saves it in the patcher's own
                     My Pictures folder. Put my pictures in this game folder
-                    puts them into a modded copy (never the vanilla game),
+                    asks first (No writes nothing), then puts them into a
+                    modded copy (never the vanilla game),
                     keeping each picture it replaces; Put the game's
                     pictures back puts those back. Patching the folder
                     again keeps your pictures in.
-  Game Text         Type anything and see it exactly as the game draws its
-                    text, in any of the game's fonts and any color, then
-                    save it as a PNG with a clear background (the game's
-                    size, 2x, 4x or your own). Pick accents and any other
+  Game Text         Opens Picture Studio on its Text tab. Type anything
+                    and see it exactly as the game draws its text, in any of
+                    the game's fonts, any color and opacity, aligned left,
+                    centered or right, then save it as a PNG with a clear
+                    background at Picture Studio's PNG size (or keep the
+                    game's box). Letters the game does not have are
+                    outlined in the preview. Pick accents and any other
                     character from the list: search by name ("e acute") or
                     code (U+00E9). Each says if the font has it, if the
                     patcher made it in the font's style (patcher-made, shown
                     in the game too), or if Windows draws it. Fonts marked
                     unused are in the game folder but never shown by the
-                    game. Only the game folder is read.
+                    game. The line under the text says if it fits as a
+                    family member's name, with the Unicode settings ticked
+                    in the patcher. Only the game folder is read.
   Unicode Font      Chooses the font Use Unicode Font draws the game's
                     text with: pick the modded game folder, then a font
                     from the list or a font file. The preview shows the

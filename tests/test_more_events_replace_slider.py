@@ -122,7 +122,11 @@ def test_the_settings_window_slider_and_box(app):
     dialog = app.open_more_events_settings()
     assert app.open_more_events_settings() is dialog                               # a second click: the same window
     texts = [w.cget("text") for w in _walk(dialog) if w.winfo_class() == "TLabel"]
-    assert gui.MORE_EVENTS_SETTINGS_INTRO in texts and gui.MORE_EVENTS_SETTINGS_NOTE in texts
+    note = gui.T(gui.MORE_EVENTS_SETTINGS_NOTE, default=me.REPLACE_PERCENT_DEFAULT,      # as the window fills it in
+                 owners_default=me.REPLACE_PERCENT_OWNERS_DEFAULT)
+    assert note == (f"Default {me.REPLACE_PERCENT_DEFAULT}%; Owner's Defaults "
+                    f"{me.REPLACE_PERCENT_OWNERS_DEFAULT}%.")
+    assert gui.MORE_EVENTS_SETTINGS_INTRO in texts and note in texts
     assert gui.MORE_EVENTS_REPLACE_LABEL + ":" in texts and "0%" in texts and "100%" in texts
     assert "more_events_replace_percent" in app.help_keys
     scale, box = dialog.scale, dialog.box

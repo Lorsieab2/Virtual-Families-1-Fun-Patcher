@@ -437,7 +437,7 @@ def custom_open(e, risky=False):
 
 
 RISK_TITLE = "Custom Event: do at your own risk"
-PRICE_QUESTION = "Do you want to buy Custom Event for $2000?\r\n\r\nPress OK to confirm, or Cancel."
+PRICE_QUESTION = "Do you want to buy Custom Event for $2000?\r\nPress OK to confirm, or Cancel."
 
 
 def test_closing_custom_event_charges_nothing_and_is_logged(emu):
