@@ -530,6 +530,13 @@ How to patch
    to show only the patches whose names match (names only, not
    descriptions). Clear the box to show every patch again. Searching never
    ticks or unticks anything.
+   Difficulty Sliders... opens one page with every Difficulty Slider, each
+   beside its patch's name, and the Easy, Normal and Hard buttons above
+   them. A slider whose patch is not ticked is grayed out, with the note
+   "(its patch is not ticked)", there and in the row's Settings... window.
+   It is the same number as in the row's Settings... window, saved at once.
+   Every change of a slider (the page, a row's window, Easy / Normal / Hard,
+   Owner's Defaults, Default Patches) is written to the Run Log.
 
    Difficulty Sliders (their own blue section): eleven rows, each off unless
    ticked. Each has a Settings... button beside its "?": move the slider or
@@ -601,7 +608,14 @@ its windows has scroll bars, shown while it needs them.
                     deleted. Game speed is set to Paused in the backup's
                     family saves (your own saves are unchanged), so a
                     restored backup opens paused and never catches up on
-                    the time since it was made.
+                    the time since it was made. Back up before Start Over:
+                    with the Family History Log on, Start Over wipes
+                    everything the patcher kept for that save slot: its
+                    logs, statistics, data (the looks too) and its Family
+                    Tree files (the tree file, page and report). It keeps
+                    the slot's Backups folder, the before-repair backups (in
+                    the save folder's Backups) and every picture: the tree
+                    pictures, exported and pasted ones too.
   Restore Saves     Quit the game first. Choose a backup, choose the whole
                     folder or one save slot, and click Restore. You are shown
                     which files will change and asked to confirm. Your saves as

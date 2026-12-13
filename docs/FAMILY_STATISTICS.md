@@ -48,7 +48,7 @@ rows (food gathered, tech points, mushrooms, stews, puzzles, Village Elders, gra
 A record is the family's from its **start**: the log's first record; or the record after the last `Evict Family` or
 `Start Over` (everything before Evict Family belongs to the family that left); or, when the family at home changed and
 the log saw no such record (it was off), the end of the log at the save that found the change -- from then on only.
-A new family or Start Over deletes the slot's `Save <N>` folder through `vf1logs.dll` (Backups kept), so a new
+A new family or Start Over deletes the slot's `Save <N>` folder through `vf1logs.dll` (Backups and pictures kept), so a new
 family's statistics begin with its new log.
 
 ## The same family (Virtual Villagers' roster rules, for Virtual Families)
