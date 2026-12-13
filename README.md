@@ -635,6 +635,18 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Names line when the log proves the whole name, and set out-of-range values to the nearest end of the range
     (the sidecars re-matched to the changed save). Every file is written through a temporary file and read back;
     any failure puts every file back. The module is `patcher/vf1_log_tools.py`, tested in `tests/test_log_tools.py`.
+  - **The read-only reconciliation** (the Virtual Villagers patcher's `vv_reconcile.py`): every window that picks a
+    family (Check / Repair Saves & Logs, Rename Family, Copy / Move / Delete Player Slot, Last Names, Skin Tones,
+    Game Speed, the Family Tree Maker) runs it on a worker thread when a family is chosen and shows one line, such
+    as "Reconciliation (read-only): nothing lost, no contradiction (6 family members followed).". It follows every
+    family member through the save, the game's two older copies of it, the save's Family Tree and the Family
+    History log by who they are (sex, head, body, voice, parents' looks; namesakes told apart by their looks) and
+    lists each contradiction (someone gone with no Death, Left Home or Divorce record, a rename or a sex change
+    with no record, a Family History file missing from the run, records dated after the save) with the Virtual
+    Villagers patcher's question ids. It only reports (it does not ask the player yet). The report is
+    `Virtual Families 1 Patcher\Save <N>\Logs\Reconciliation\Virtual Families 1 Reconciliation - Save <N>.txt`
+    (Copy / Move / Delete only read). The modules are `patcher/vf1_reconcile.py` and `vf1_reconcile_view.py`,
+    tested in `tests/test_reconcile.py`.
     Two more rows rename family members, each ticked when it finds something (the Virtual Villagers patcher's
     `vv_cut_names.py` and `vv_number_names.py`): **Restore names the Details screen cut short** gives a living family
     member whose name the original game's Details screen cut ("Bartholomew Christopher" became "Bartholomew") the

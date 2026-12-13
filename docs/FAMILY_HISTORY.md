@@ -20,6 +20,13 @@ family member's own lines one step further in), then a blank line. A family memb
 Villagers patcher writes a villager: the name, then the age (in years), sex, head and body. Nothing is rewritten;
 after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1B188 (the Load argument at a load).
 
+The read-only reconciliation (`patcher/vf1_reconcile.py`, run by every family picker) reads the files in their
+numbered run and follows each family member a record names with their looks into the save or its Family Tree; a
+Death, Left Home or Divorce record explains only the family member whose name and looks it gives. A file missing
+from the run (`Family History 3.txt` with no `2`) is listed, as its later files are never read. It writes only its
+report, `Virtual Families 1 Patcher\Save <N>\Logs\Reconciliation\Virtual Families 1 Reconciliation - Save <N>.txt`;
+this log is never changed by it.
+
 ## Every record
 
 ```

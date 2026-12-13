@@ -765,6 +765,16 @@ its windows has scroll bars, shown while it needs them.
                     Statistics, the game's own log) is checked against the
                     save and marked OK, WRONG, NOTE or UNCHECKED. It only
                     reads, so the game can stay open.
+                    Every window that picks a family (this one, Repair,
+                    Rename Family, Copy Player Slot, Last Names, Skin
+                    Tones, Game Speed, the Family Tree Maker) also shows a
+                    read-only reconciliation line: it follows every family
+                    member through the save, the game's two older copies
+                    of it and the Family History log, and says whether
+                    anyone is lost, renamed or changed with no record. Two
+                    family members of one name are told apart by their
+                    looks. Its report is Virtual Families 1 Patcher\Save
+                    <N>\Logs\Reconciliation. Nothing else is written.
   Repair Saves & Logs
                     Quit the game first. Pick a save folder and a family;
                     it is checked, then you tick what to repair: end a

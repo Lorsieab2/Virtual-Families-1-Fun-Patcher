@@ -1,0 +1,355 @@
+"""The always-on, read-only reconciliation (patcher/vf1_reconcile.py, vf1_reconcile_view.py; the Virtual Villagers
+patcher's src/vv_reconcile.py and vv_reconcile_view.py): its one-line summary, its report and where it goes, that it
+only reads, that family members of one name are told apart, and that every family picker runs it on a worker thread
+that never touches Tk and leaves nothing pending when the window closes.
+
+Every save, log and folder here is synthetic, built in tmp_path; no real save, game or process is touched.
+"""
+from __future__ import annotations
+
+import hashlib
+import struct
+import sys
+import threading
+import tkinter as tk
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+import vf1_genealogy as gen
+import vf1_reconcile as rc
+import vf1_reconcile_view as view
+import vf1_retro_renames as retro
+import vf1_save as save_format
+from test_vf1_save import build_save, family_record, peep, villager_record
+from vf1_window_text import E
+
+ROOT = Path(__file__).resolve().parents[1]
+ANN = dict(sex=1, head=43, body=3)
+BOB = dict(sex=0, head=12, body=19)
+
+
+def save(kids: dict[str, dict], earlier: int = 0, tree_kids: list[str] | None = None) -> bytes:
+    """Ann and Bob (the couple) and the children named (name -> looks), all at home; the Family Tree holds the couple
+    and `tree_kids` (all the children when None); saved `earlier` seconds before the save now (the header's clock)."""
+    villagers = {0: villager_record(name="Ann", age=600, **ANN), 1: villager_record(name="Bob", age=610, **BOB)}
+    peeps = []
+    for k, (name, looks) in enumerate(kids.items(), 2):
+        villagers[k] = villager_record(name=name, age=40 + k, **looks)
+        if tree_kids is None or name in tree_kids:
+            peeps.append(peep(name, slot=k, **looks))
+    data = bytearray(build_save(villagers, [family_record(peep("Ann", slot=0, index=-1, **ANN),
+                                                          peep("Bob", slot=1, **BOB), peeps)]))
+    epoch = struct.unpack_from("<q", data, 8)[0]
+    struct.pack_into("<q", data, 8, epoch - earlier)
+    return bytes(data)
+
+
+def make_folder(root: Path, data: bytes) -> Path:
+    folder = root / "Documents" / "LDW" / "Virtual Families - Modded"
+    folder.mkdir(parents=True)
+    (folder / "Virtual Families1.ldw").write_bytes(data)
+    return folder
+
+
+def saved_at(folder: Path, number: int = 1):
+    return retro._saved_at(save_format.parse_save((folder / f"Virtual Families{number}.ldw").read_bytes()))
+
+
+def stamp(when) -> str:
+    return f"{when:%Y-%m-%d %H:%M:%S}"
+
+
+def person(kind: str, n: int, when: str, label: str, name: str, sex: str, head: int, body: int) -> str:
+    return (f"[{when}] {kind} {n}\r\n  {label}: {name}\r\n    Sex: {sex}\r\n    Head: {head}\r\n    Body: {body}\r\n"
+            "  Generation: 1\r\n\r\n")
+
+
+def flat(kind: str, n: int, when: str, name: str, sex: str, head: int, body: int, extra: str = "") -> str:
+    return (f"[{when}] {kind} {n}\r\n  Name: {name}\r\n  Sex: {sex}\r\n  Head: {head}\r\n  Body: {body}\r\n{extra}"
+            "  Generation: 1\r\n\r\n")
+
+
+def write_log(folder: Path, records: str, k: int = 1) -> Path:
+    path = gen.slot_root(folder, 1) / "Logs" / "Family History" / f"Family History {k}.txt"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(("Family: Testfamily (Save 1)\r\n" + records).encode("utf-8"))
+    return path
+
+
+def before(folder: Path, days: int = 1) -> str:
+    return stamp(saved_at(folder) - timedelta(days=days))
+
+
+def state(folder: Path) -> dict:
+    return {p: hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(folder.rglob("*")) if p.is_file()}
+
+
+@pytest.fixture
+def family(tmp_path):
+    """Ann, Bob and their daughter Cid, each with a record in the log."""
+    folder = make_folder(tmp_path, save({"Cid": dict(sex=1, head=13, body=14)}))
+    when = before(folder)
+    write_log(folder, person("Marriage", 1, when, "Married", "Bob", "Male", 12, 19)
+              + person("Birth", 1, when, "Child", "Cid", "Female", 13, 14))
+    return folder
+
+
+# ------------------------------------------------------------------ the summary and the report
+
+def test_a_family_that_agrees_says_nothing_lost(family):
+    rec = rc.reconcile(family, 1)
+    assert rec.questions == [] and rec.notes == []
+    assert rec.summary(E) == "Reconciliation (read-only): nothing lost, no contradiction (3 family members followed)."
+
+
+def test_a_contradiction_is_counted_in_the_summary(family):
+    (family / "Virtual Families1.ldw").write_bytes(save({"Zed": dict(sex=1, head=13, body=14)}))
+    rec = rc.reconcile(family, 1)
+    assert rec.summary(E) == ("Reconciliation (read-only): 1 contradiction(s) to look at -- see the report. Nothing was "
+                              "changed.")
+
+
+def test_the_report_goes_to_the_slots_reconciliation_folder(family):
+    path = rc.export(rc.reconcile(family, 1))
+    assert path == (family / "Virtual Families 1 Patcher" / "Save 1" / "Logs" / "Reconciliation"
+                    / "Virtual Families 1 Reconciliation - Save 1.txt")
+    raw = path.read_bytes()
+    assert raw.count(b"\r\n") == raw.count(b"\n") > 0
+    text = raw.decode("utf-8")
+    assert text.startswith("Virtual Families 1 -- read-only reconciliation\r\nSave 1: Testfamily\r\nWritten ")
+    for line in ("Family members followed: 3", "Sources read:",
+                 "  the Family History log: 1 file(s), 2 record(s) of this family",
+                 "  the Family Tree in Virtual Families1.ldw: 3 person(s) in 1 generation(s)",
+                 "Contradictions (0):\r\n  (none)", "Notes (0):\r\n  (none)"):
+        assert line in text, line
+    assert not list(path.parent.glob("*.tmp")), "written through a temporary file moved into place"
+
+
+def test_a_contradiction_in_the_report_names_who_and_where(family):
+    (family / "Virtual Families1.ldw").write_bytes(save({"Zed": dict(sex=1, head=13, body=14)}))
+    text = rc.export(rc.reconcile(family, 1)).read_text(encoding="utf-8")
+    assert ("Contradictions (1):\n  1. The Family History log says Cid; the save says Zed (head 13, body 14). No record "
+            "says they were renamed. Which is right?") in text.replace("\r\n", "\n")
+
+
+# ------------------------------------------------------------------ read-only
+
+def test_it_only_reads_the_save_its_copies_and_every_log(family):
+    (family / "Virtual Families21.ldw").write_bytes(save({"Cid": dict(sex=1, head=13, body=14)}, earlier=3600))
+    before_state = state(family)
+    rec = rc.reconcile(family, 1)
+    assert state(family) == before_state, "reconcile() writes nothing"
+    path = rc.export(rec)
+    after = state(family)
+    assert after.pop(path) and after == before_state, "export() writes its report and nothing else"
+
+
+# ------------------------------------------------------------------ who is who
+
+def test_two_family_members_of_one_name_are_told_apart(tmp_path):
+    """Two daughters called Soda, with other looks. The one whose Death record gives her looks is gone; the other
+    lives. Nothing is lost; and when the Death record names the living one's looks instead, the other is."""
+    folder = make_folder(tmp_path, save({"Soda": dict(sex=1, head=7, body=8)}))
+    when = before(folder)
+    births = (person("Birth", 1, when, "Child", "Soda", "Female", 5, 6)
+              + person("Birth", 2, when, "Child", "Soda", "Female", 7, 8))
+    write_log(folder, births + flat("Death", 1, when, "Soda", "Female", 5, 6))
+    rec = rc.reconcile(folder, 1)
+    assert rec.questions == [], [f.text(E) for f in rec.questions]
+    write_log(folder, births + flat("Death", 1, when, "Soda", "Female", 7, 8))
+    rec = rc.reconcile(folder, 1)
+    assert [f.qid for f in rec.questions] == ["lost|('Soda', 5, 6)|log"]
+    assert rec.questions[0].text(E) == ("Soda (female, head 5, body 6) is in the Family History log but nowhere in the "
+                                        "save or its Family Tree, and no Death, Left Home or Divorce record says what "
+                                        "became of them: possibly lost.")
+
+
+def test_someone_gone_from_an_older_copy_with_no_record_is_possibly_lost(tmp_path):
+    folder = make_folder(tmp_path, save({}))
+    (folder / "Virtual Families21.ldw").write_bytes(save({"Dee": dict(sex=1, head=21, body=22)}, earlier=3600))
+    write_log(folder, person("Marriage", 1, before(folder), "Married", "Bob", "Male", 12, 19))
+    rec = rc.reconcile(folder, 1)
+    lost = [f for f in rec.questions if f.topic == "lost"]
+    assert [f.qid for f in lost] == ["lost|('Dee', 21, 22)|save"]
+    assert lost[0].text(E).startswith("Dee (female, head 21, body 22) is in Virtual Families21.ldw but not in Virtual "
+                                      "Families1.ldw, and no Death, Left Home or Divorce record")
+    write_log(folder, person("Marriage", 1, before(folder), "Married", "Bob", "Male", 12, 19)
+              + flat("Left Home", 1, before(folder), "Dee", "Female", 21, 22, "  What happened: Dee is going to "
+                     "college!\r\n"))
+    assert rc.reconcile(folder, 1).questions == []
+
+
+def test_a_rename_with_no_record_is_a_contradiction_with_the_virtual_villagers_id(family):
+    (family / "Virtual Families1.ldw").write_bytes(save({"Zed": dict(sex=1, head=13, body=14)}))
+    [q] = rc.reconcile(family, 1).questions
+    assert (q.kind, q.topic, q.qid) == ("ask", "rename", "rename|Cid|13|14|Zed")
+    assert [o(E) for o in q.options] == ["Keep as is: Zed is right (I renamed them)",
+                                         "Cid is right (give the name back)"]
+    write_log(family, person("Birth", 1, before(family), "Child", "Cid", "Female", 13, 14)
+              + f"[{before(family)}] Renamed 1\r\n  Old name: Cid\r\n  New name: Zed\r\n\r\n")
+    assert rc.reconcile(family, 1).questions == [], "a Renamed record explains it"
+
+
+def test_a_family_history_file_missing_from_the_run_is_listed(family):
+    write_log(family, flat("Death", 9, before(family), "Old", "Male", 1, 2), k=3)
+    [q] = rc.reconcile(family, 1).questions
+    assert q.qid == "missing|Family History 3.txt"
+    assert "Family History 2.txt is not" in q.text(E)
+
+
+def test_records_dated_after_the_save_are_listed(family):
+    later = stamp(saved_at(family) + timedelta(days=1))
+    write_log(family, person("Birth", 1, before(family), "Child", "Cid", "Female", 13, 14)
+              + person("Birth", 2, later, "Child", "Eve", "Female", 30, 31))
+    found = {f.topic: f for f in rc.reconcile(family, 1).questions}
+    assert found["file"].qid == f"save-behind-logs|{later}"
+    assert "older than 1 record(s) of the Family History log" in found["file"].text(E)
+
+
+def test_a_kept_answer_turns_the_contradiction_into_a_note(family):
+    """Q2's hook: once this patcher asks, an answer kept for a qid (the Virtual Villagers patcher's Log Decisions,
+    kind "reconcile") makes the contradiction a note; "Don't know" keeps it asked."""
+    (family / "Virtual Families1.ldw").write_bytes(save({"Zed": dict(sex=1, head=13, body=14)}))
+    qid = "rename|Cid|13|14|Zed"
+    rec = rc.reconcile(family, 1, answered={qid: "Keep as is: Zed is right (I renamed them)"})
+    assert rec.questions == [] and rec.notes[0].answer and "You answered" in rec.notes[0].text(E)
+    assert rc.reconcile(family, 1, answered={qid: rc.DONT_KNOW}).questions[0].qid == qid
+
+
+def test_no_family_is_an_error_and_writes_nothing(tmp_path):
+    folder = tmp_path / "empty"
+    folder.mkdir()
+    with pytest.raises(rc.ReconcileError):
+        rc.reconcile(folder, 2)
+    assert not any(folder.rglob("*"))
+
+
+# ------------------------------------------------------------------ the pickers
+
+def test_every_family_picker_shows_it():
+    gui = (ROOT / "patcher" / "vf1_patcher_gui.py").read_text(encoding="utf-8")
+    # Rename Family, Check / Repair Saves & Logs, Last Names, Copy / Move / Delete, Skin Tones, Game Speed
+    assert gui.count("reconcile_view.show(") == 6
+    assert gui.count("export=False") >= 1                   # Copy / Move / Delete only read
+    tree = (ROOT / "patcher" / "vf1_family_tree_window.py").read_text(encoding="utf-8")
+    assert tree.count("reconcile_view.show(") == 1           # the Family Tree Maker's picker (pick_village)
+
+
+win = pytest.mark.skipif(sys.platform != "win32", reason="the patcher's windows are Windows windows")
+
+
+@pytest.fixture
+def watched():
+    from test_workers_never_touch_tk import WatchedTk
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:
+        pytest.skip(f"no Tk display: {exc}")
+    root.withdraw()
+    root.tk = WatchedTk(root.tk)
+    errors: list = []
+    root.tk.createcommand("bgerror", lambda *message: errors.append(message))
+    root.bg_errors = errors
+    yield root
+    root.destroy()
+
+
+@win
+def test_the_worker_never_touches_tk_and_the_summary_comes(watched, family):
+    from test_workers_never_touch_tk import _wait
+    window = tk.Toplevel(watched)
+    var = tk.StringVar(window)
+    view.show(window, var, family, view.slot_of(family, (1, "Save 1")))
+    assert var.get() == view.T(view.WAITING)
+    _wait(watched, lambda: var.get().startswith("Reconciliation (read-only)"))
+    assert var.get() == ("Reconciliation (read-only): nothing lost, no contradiction (3 family members followed). "
+                         "Report: Virtual Families 1 Patcher\\Save 1\\Logs\\Reconciliation\\Virtual Families 1 "
+                         "Reconciliation - Save 1.txt.")
+    assert watched.tk.off_main == []
+    assert not view.running(window)
+    window.destroy()
+
+
+@win
+def test_only_reading_pickers_write_no_report(watched, family):
+    from test_workers_never_touch_tk import _wait
+    window = tk.Toplevel(watched)
+    var = tk.StringVar(window)
+    view.show(window, var, family, 1, export=False)
+    _wait(watched, lambda: var.get().startswith("Reconciliation (read-only)"))
+    assert "Report:" not in var.get()
+    assert not rc.report_path(family, 1).exists()
+    window.destroy()
+
+
+@win
+def test_a_picker_closed_before_the_summary_comes_is_left_alone(watched, family, monkeypatch):
+    from test_workers_never_touch_tk import _pump
+    go = threading.Event()
+    real = rc.reconcile
+
+    def slow(folder, slot, answered=None):
+        go.wait(10)
+        return real(folder, slot, answered)
+    monkeypatch.setattr(rc, "reconcile", slow)
+    window = tk.Toplevel(watched)
+    var = tk.StringVar(window)
+    view.show(window, var, family, 1)
+    _pump(watched, 0.4)                     # it has looked at least twice
+    window.destroy()
+    go.set()
+    _pump(watched, 0.6)
+    assert watched.tk.off_main == []
+    assert watched.bg_errors == [], "the closed picker's look at the queue was left pending"
+
+
+@win
+def test_choosing_no_family_clears_the_line_and_stops_looking(watched, family):
+    window = tk.Toplevel(watched)
+    var = tk.StringVar(window)
+    view.show(window, var, family, 1)
+    view.show(window, var, None, None)
+    assert var.get() == "" and not view.running(window)
+    window.destroy()
+
+
+@win
+def test_the_check_picker_shows_the_line_and_fits(tmp_path, monkeypatch):
+    """Check Saves & Logs' picker with a family: the line comes, wraps within the window, and nothing overlaps
+    (tests/test_no_overlapping_widgets.py checks every picker at 100%, 125% and 150%)."""
+    import test_no_overlapping_widgets as nov
+    from test_workers_never_touch_tk import _wait
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:
+        pytest.skip(f"no Tk display: {exc}")
+    root.withdraw()
+    documents = tmp_path / "Documents"
+    folder = make_folder(tmp_path, save({"Cid": dict(sex=1, head=13, body=14)}))
+    try:
+        app, top = nov.make_app(root, tmp_path, documents, monkeypatch)
+        monkeypatch.setattr(app, "_save_folders", lambda: (documents, [folder]))
+        dialog = app._show_log_tool_dialog([folder], False)
+        _wait(root, lambda: "Reconciliation (read-only)" in _label_texts(dialog))
+        dialog.deiconify()
+        root.update()
+        assert not nov.problems_in(dialog)
+        dialog.destroy()
+        top.destroy()
+    finally:
+        root.destroy()
+
+
+def _label_texts(top) -> str:
+    out = []
+
+    def walk(w):
+        for k in w.winfo_children():
+            if k.winfo_class() == "TLabel":
+                out.append(str(k.cget("text")) + " " + str(k.tk.globalgetvar(str(k.cget("textvariable")))
+                                                          if str(k.cget("textvariable")) else ""))
+            walk(k)
+    walk(top)
+    return "\n".join(out)
