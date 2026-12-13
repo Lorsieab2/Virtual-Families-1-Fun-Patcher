@@ -25,6 +25,7 @@ from tkinter import filedialog, messagebox, ttk
 import vf1_game_fonts as gf
 import vf1_glyph_gdi as gdi
 import vf1_patcher as patcher
+import scroll_both
 from vf1_scrollbars import window_page, wrap_to_width
 from vf1_window_text import T, W
 
@@ -246,10 +247,7 @@ class UnicodeFontWindow:
         box = ttk.Frame(left)
         box.pack(fill="y", expand=True, pady=(4, 0))
         self.face_list = tk.Listbox(box, width=34, height=20, exportselection=False)
-        sb = ttk.Scrollbar(box, orient="vertical", command=self.face_list.yview)
-        self.face_list.configure(yscrollcommand=sb.set)
-        self.face_list.pack(side="left", fill="y")
-        sb.pack(side="left", fill="y")
+        scroll_both.bars(self.face_list, box)           # both bars, always shown (the owner, 2026-12-12)
         self.face_list.bind("<<ListboxSelect>>", lambda _e: self.face_picked())
         right = ttk.Frame(middle)
         right.pack(side="left", fill="both", expand=True, padx=(12, 0))

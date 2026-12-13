@@ -37,8 +37,9 @@ import threading
 import tkinter as tk
 from pathlib import Path
 from types import SimpleNamespace
-from tkinter import colorchooser, filedialog, font as tkfont, messagebox, simpledialog, ttk
+from tkinter import colorchooser, filedialog, font as tkfont, messagebox, ttk
 
+import scroll_both
 import vf1_family_tree as ft
 import vf1_gdiplus
 import vf1_genealogy as gen
@@ -1236,8 +1237,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         body.pack(fill="both", expand=True)
         left = ttk.Frame(body)
         self.canvas = tk.Canvas(left, background=OUTSIDE, highlightthickness=0)
-        xs = ttk.Scrollbar(left, orient="horizontal", command=self.canvas.xview)
-        ys = ttk.Scrollbar(left, orient="vertical", command=self.canvas.yview)
+        # Both bars always shown (the owner, 2026-12-12), grayed while the tree fits.
+        xs = scroll_both.AlwaysScrollbar(left, orient="horizontal", command=self.canvas.xview)
+        ys = scroll_both.AlwaysScrollbar(left, orient="vertical", command=self.canvas.yview)
         self.canvas.configure(xscrollcommand=xs.set, yscrollcommand=ys.set)
         self.canvas.grid(row=0, column=0, sticky="nsew")
         ys.grid(row=0, column=1, sticky="ns")
@@ -1339,8 +1341,9 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                                relief="groove", takefocus=False, command=lambda w=what: self._format_text(w))
             button.pack(side="left", padx=(0, 2))
             self.format_buttons[what] = button
-        self.lines_text = tool_text(box, height=5, width=34, undo=True)
-        self.lines_text.pack(fill="x")
+        # Both scroll bars, always shown (the owner, 2026-12-12).
+        holder, self.lines_text = scroll_both.scrolled(box, tool_text, height=5, width=34, undo=True)
+        holder.pack(fill="x")
         self.lines_text.bind("<Button-3>", self._format_menu)
         self.lines_text.bind("<Control-b>", lambda _e: self._format_text("bold"))
         self.lines_text.bind("<Control-i>", lambda _e: self._format_text("italic"))
@@ -2227,8 +2230,8 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         gen_box = ttk.Combobox(tab, textvariable=self.gen_var, values=[gen.roman(g) for g in gens], state="readonly", width=8)
         gen_box.pack(anchor="w")
         gen_box.bind("<<ComboboxSelected>>", lambda _e: self._show_generation())
-        self.gen_text = tool_text(tab, height=4, width=34)
-        self.gen_text.pack(fill="x", pady=(2, 2))
+        holder, self.gen_text = scroll_both.scrolled(tab, tool_text, height=4, width=34)   # both bars, always
+        holder.pack(fill="x", pady=(2, 2))
         row = ttk.Frame(tab)
         row.pack(fill="x")
         ttk.Button(row, text=T("tree.save_label", "Save label"), command=self._apply_generation).pack(side="left")
@@ -3276,8 +3279,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         window = tk.Toplevel(self)
         window.title(T("tree.appearance_changed", "Appearance changed"))
         window.transient(self)
-        frame = ttk.Frame(window, padding=12)
-        frame.pack(fill="both", expand=True)
+        frame = scrollable_frame(window, padding=12)        # both bars, resizable (the owner, 2026-12-12)
         ttk.Label(frame, text=T("tree.looks_changed", "These family members' looks were changed with Change "
                                 "Appearance.  Update their portraits on the tree to the new look?"),
                   wraplength=460).pack(anchor="w", pady=(0, 8))
@@ -3285,7 +3287,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         box = ttk.Frame(frame)
         box.pack(fill="both", expand=True)
         canvas = tk.Canvas(box, highlightthickness=0, borderwidth=0, height=min(420, 34 * len(changed)), width=520)
-        bar = ttk.Scrollbar(box, orient="vertical", command=canvas.yview)
+        bar = scroll_both.AlwaysScrollbar(box, orient="vertical", command=canvas.yview)
         canvas.configure(yscrollcommand=bar.set)
         bar.pack(side="right", fill="y")
         canvas.pack(side="left", fill="both", expand=True)
@@ -5910,7 +5912,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         """A ready-made mark (or the name typed in its box), given to the selected family members."""
         label = self.preset_mark.get().strip()
         if not label or self.preset_marks_box.current() == len(PRESET_MARKS):     # Custom: the last choice
-            label = (simpledialog.askstring(T("tree.special_mark", "Special mark"),
+            label = (scroll_both.ask_string(T("tree.special_mark", "Special mark"),
                                             T("tree.name_the_mark", "Name the mark (for example: Favorite):"),
                                             parent=self) or "").strip()
             if not label:
@@ -5931,7 +5933,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
                                "Family Members tab.", mark=label))
 
     def _add_mark(self) -> None:
-        label = simpledialog.askstring(T("tree.new_mark_title", "New mark"),
+        label = scroll_both.ask_string(T("tree.new_mark_title", "New mark"),
                                        T("tree.what_mark_for", "What is the mark for?  (for example: Favorite)"), parent=self)
         if not label or not label.strip():
             return
@@ -5947,7 +5949,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         if old is None:
             return
         if new is None:
-            new = simpledialog.askstring(T("tree.rename_mark_title", "Rename mark"),
+            new = scroll_both.ask_string(T("tree.rename_mark_title", "Rename mark"),
                                          T("tree.mark_new_name", "The mark's new name:"), initialvalue=old, parent=self)
         if not new or not new.strip() or new.strip() == old or new.strip() in self.edits.marks:
             return
@@ -6364,7 +6366,7 @@ class TreeEditor(CanvasTools, tk.Toplevel):
         box = tk.Text(holder, width=96, height=44, wrap="none", font=("Consolas", 10))
         box.insert("1.0", "".join(T(part) for part in CONTROLS_PARTS))
         box.configure(state="disabled")
-        box_bar = ttk.Scrollbar(holder, orient="vertical", command=box.yview)
+        box_bar = scroll_both.AlwaysScrollbar(holder, orient="vertical", command=box.yview)
         box.configure(yscrollcommand=box_bar.set)
         box_bar.pack(side="right", fill="y")
         box.pack(side="left", fill="both", expand=True)

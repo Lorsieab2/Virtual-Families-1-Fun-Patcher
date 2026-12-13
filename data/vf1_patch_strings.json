@@ -2428,8 +2428,8 @@
   },
   {
    "id": "vf1fun.this_family_member_is_already_full_of_youth_no_money_has_bee",
-   "english": "This family member is already full of youth. No money has been charged.",
-   "room": 213,
+   "english": "This family member is already full of youth. No money has been deducted.",
+   "room": 216,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -2437,9 +2437,9 @@
    ]
   },
   {
-   "id": "vf1fun.this_family_member_already_likes_running_no_money_has_been_c",
-   "english": "This family member already likes Running. No money has been charged.",
-   "room": 204,
+   "id": "vf1fun.this_family_member_already_likes_running_no_money_has_been_d",
+   "english": "This family member already likes Running. No money has been deducted.",
+   "room": 207,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -2447,9 +2447,9 @@
    ]
   },
   {
-   "id": "vf1fun.the_appearance_is_unchanged_no_money_has_been_charged",
-   "english": "The appearance is unchanged. No money has been charged.",
-   "room": 165,
+   "id": "vf1fun.the_appearance_is_unchanged_no_money_has_been_deducted",
+   "english": "The appearance is unchanged. No money has been deducted.",
+   "room": 168,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -2457,9 +2457,9 @@
    ]
   },
   {
-   "id": "vf1fun.no_changes_were_needed_no_money_has_been_charged",
-   "english": "No changes were needed. No money has been charged.",
-   "room": 150,
+   "id": "vf1fun.no_changes_were_needed_no_money_has_been_deducted",
+   "english": "No changes were needed. No money has been deducted.",
+   "room": 153,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -2478,8 +2478,8 @@
   },
   {
    "id": "vf1fun.this_family_member_s_likes_are_full_so_running_could_not_be",
-   "english": "This family member's Likes are full, so Running could not be added, but their Running dislike was removed. No money has been charged.",
-   "room": 399,
+   "english": "This family member's Likes are full, so Running could not be added, but their Running dislike was removed. No money has been deducted.",
+   "room": 402,
    "drawn_by_game": false,
    "format": false,
    "where": [
@@ -2488,8 +2488,8 @@
   },
   {
    "id": "vf1fun.no_valid_living_family_member_is_selected_no_money_has_been",
-   "english": "No valid living family member is selected. No money has been charged.",
-   "room": 207,
+   "english": "No valid living family member is selected. No money has been deducted.",
+   "room": 210,
    "drawn_by_game": false,
    "format": false,
    "where": [

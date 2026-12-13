@@ -153,20 +153,20 @@ static void DuResult(HWND owner, int row, int status) {
     wchar_t text[400];
     switch (status) {
     case DU_NO_CHANGE:
-        if (row == DU_YOUTH) wcscpy_s(text, 400, TR(L"This family member is already full of youth. No money has been charged."));
-        else if (row == DU_RUNNING) wcscpy_s(text, 400, TR(L"This family member already likes Running. No money has been charged."));
-        else if (row == DU_LOOKS) wcscpy_s(text, 400, TR(L"The appearance is unchanged. No money has been charged."));
-        else wcscpy_s(text, 400, TR(L"No changes were needed. No money has been charged."));
+        if (row == DU_YOUTH) wcscpy_s(text, 400, TR(L"This family member is already full of youth. No money has been deducted."));
+        else if (row == DU_RUNNING) wcscpy_s(text, 400, TR(L"This family member already likes Running. No money has been deducted."));
+        else if (row == DU_LOOKS) wcscpy_s(text, 400, TR(L"The appearance is unchanged. No money has been deducted."));
+        else wcscpy_s(text, 400, TR(L"No changes were needed. No money has been deducted."));
         break;
     case DU_NO_SLOT:
         wcscpy_s(text, 400, TR(L"This family member already has full Likes slots. Running can not be added."));
         break;
     case DU_NO_SLOT_DISLIKE_REMOVED:
         wcscpy_s(text, 400, TR(L"This family member's Likes are full, so Running could not be added, but their Running "
-                               L"dislike was removed. No money has been charged."));
+                               L"dislike was removed. No money has been deducted."));
         break;
     case DU_NOT_LIVING:
-        wcscpy_s(text, 400, TR(L"No valid living family member is selected. No money has been charged."));
+        wcscpy_s(text, 400, TR(L"No valid living family member is selected. No money has been deducted."));
         break;
     case DU_POOR:
         wcscpy_s(text, 400, TR(L"Not enough money."));

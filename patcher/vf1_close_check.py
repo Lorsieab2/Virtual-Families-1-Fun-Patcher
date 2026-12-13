@@ -148,22 +148,20 @@ def build_prompt(root, text: str):
     is "repair" or "not now"; closing the window is Not now."""
     import tkinter as tk
     from tkinter import ttk
+
+    import scroll_both
+    from vf1_scrollbars import open_page_window, window_page
     window = tk.Toplevel(root)
     window.title(T(TITLE))
     apply_window_icon(window)
     window.attributes("-topmost", True)
-    window.resizable(False, True)
     answer = tk.StringVar(master=window, value="")
-    frame = ttk.Frame(window, padding=12)
-    frame.pack(fill="both", expand=True)
-    body = ttk.Frame(frame)
-    body.pack(fill="both", expand=True)
+    # The window's page, both scroll bars always shown, and resizable (the owner, 2026-12-12); the text has its own.
+    frame = window_page(window, padding=12)
     rows = min(24, max(8, text.count("\n") + 4))
-    box = tk.Text(body, wrap="word", width=80, height=rows, relief="flat", background=window.cget("background"))
-    scrollbar = ttk.Scrollbar(body, orient="vertical", command=box.yview)
-    box.configure(yscrollcommand=scrollbar.set)
-    scrollbar.pack(side="right", fill="y")
-    box.pack(side="left", fill="both", expand=True)
+    body, box = scroll_both.scrolled(frame, tk.Text, wrap="word", width=80, height=rows, relief="flat",
+                                     background=window.cget("background"))
+    body.pack(fill="both", expand=True)
     box.insert("1.0", text)
     box.configure(state="disabled")
     buttons = ttk.Frame(frame)
@@ -180,6 +178,7 @@ def build_prompt(root, text: str):
     window.protocol("WM_DELETE_WINDOW", lambda: choose("not now"))
     window.bind("<Escape>", lambda _e: choose("not now"))
     window._vf1_text = box  # type: ignore[attr-defined]
+    open_page_window(window, frame)
     return window, answer, repair, later
 
 
