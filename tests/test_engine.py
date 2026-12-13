@@ -391,7 +391,7 @@ def test_build_writes_exactly_the_transparency_log_files(workdir, vanilla_unchan
     added.add(vp.CUSTOM_EVENTS_REL)   # Custom Events (on by default): the compiled events, none in the example
     assert not (out / "Virtual Families 1 Patcher Files" / "vf1kids.dll").exists()
     originals = {vp.original_store_rel(t) for t in replaced}
-    assert extra == {"Virtual Families - Modded.exe", vp.DLL_REL, vp.SETTINGS_REL} | added | originals
+    assert extra == {"Virtual Families - Modded.exe", vp.DLL_REL, vp.SAVE_FOLDER_DLL_REL, vp.SETTINGS_REL} | added | originals
     assert not (out / vp.VANILLA_EXE).exists()
     for rel in vanilla_files - replaced:
         assert (out / rel).read_bytes() == (vanilla_unchanged / rel).read_bytes()
