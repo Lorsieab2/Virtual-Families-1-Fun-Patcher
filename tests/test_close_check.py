@@ -174,13 +174,23 @@ def test_a_path_with_any_letters_goes_in_and_makes_the_file_unicode():
     assert vp.render_settings_ini(off, {"FamilyHistory": 0}).startswith(b"\xff\xfe")
 
 
-def test_ascii_and_latin_1_paths_give_the_same_bytes_as_before():
+def test_ascii_paths_give_the_same_bytes_as_before():
     base = b"[Patches]\r\nFamilyHistory=1\r\n"
     ascii_ini = vp.with_check_logs(base, "on", python=r"C:\Python\pythonw.exe", patcher=r"C:\Patcher Files")
     assert ascii_ini == check_logs_text(r"C:\Python\pythonw.exe", r"C:\Patcher Files").encode("ascii")
-    latin = vp.with_check_logs(base, "on", python=r"C:\Users\Zoë\pythonw.exe", patcher=r"C:\Users\Zoë\Files")
-    assert latin == check_logs_text(r"C:\Users\Zoë\pythonw.exe", r"C:\Users\Zoë\Files").encode("latin-1")
-    assert b"Python=C:\\Users\\Zo\xeb\\pythonw.exe\r\n" in latin                # one byte, no BOM: ANSI as before
+    assert vp.render_settings_ini(ascii_ini, {"FamilyHistory": 0}).isascii()   # and stays ANSI
+
+
+def test_an_accented_path_makes_the_file_unicode_too():
+    """Windows reads an ANSI file in the computer's own code page, so "Zoë" as one Latin-1 byte would read wrong on a
+    Windows set to Japanese: any letter beyond ASCII makes the file Unicode, as a Chinese one does."""
+    base = b"[Patches]\r\nFamilyHistory=1\r\n"
+    zoe = vp.with_check_logs(base, "on", python=r"C:\Users\Zoë\pythonw.exe", patcher=r"C:\Users\Zoë\Files")
+    assert zoe == b"\xff\xfe" + check_logs_text(r"C:\Users\Zoë\pythonw.exe", r"C:\Users\Zoë\Files").encode("utf-16-le")
+    assert vp.read_ini_section(zoe, vp.CHECK_LOGS_SECTION)["Python"] == r"C:\Users\Zoë\pythonw.exe"
+    old = b"[Patches]\r\nFamilyHistory=1\r\n\r\n[Cheats]\r\nName=Zo\xeb\r\n"           # an older ANSI file with Latin-1
+    assert vp.render_settings_ini(old, {"FamilyHistory": 0}).startswith(b"\xff\xfe")
+    assert vp.read_ini_section(vp.render_settings_ini(old, {"FamilyHistory": 0}), "Cheats") == {"Name": "Zoë"}
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows' own profile calls")
