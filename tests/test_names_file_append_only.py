@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 
+import vf1_long_paths as lp
 import vf1_names as N
 
 A = N.Entry("Maximilianus Fi...", 18, "Maximilianus Fitzgerald")
@@ -56,7 +57,7 @@ def test_a_file_that_cannot_be_read_is_left_as_it_is(tmp_path, monkeypatch):
     real = Path.read_bytes
 
     def refused(self):
-        if self == path:
+        if lp.plain_path(self) == path:              # the names file is read in its \\?\ form
             raise PermissionError("locked")
         return real(self)
     monkeypatch.setattr(Path, "read_bytes", refused)

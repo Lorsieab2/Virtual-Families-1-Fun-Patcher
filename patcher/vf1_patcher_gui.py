@@ -31,6 +31,7 @@ from tkinter import font as tkfont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import vf1_how_to_use as how_to_use  # noqa: E402
+import vf1_long_paths as lp  # noqa: E402
 import vf1_patcher as patcher  # noqa: E402
 import vf1_rename_family as rename_family  # noqa: E402
 import vf1_last_names as last_names  # noqa: E402
@@ -1419,7 +1420,7 @@ def delete_prompt_text(folder: Path, plan: delete_slot.Plan) -> str:
     """The delete's question above the list of every file."""
     if plan.name is not None:
         family = plan.name or T("gui.no_name", "(no name)")
-    elif rename_family.save_path(Path(folder), plan.slot).is_file():
+    elif lp.long_path(rename_family.save_path(Path(folder), plan.slot)).is_file():
         family = T("gui.delete_unreadable_save", "an unreadable save")
     else:
         family = T("gui.delete_leftover_files", "no family, leftover files")
@@ -1448,7 +1449,7 @@ def _who(info) -> str:
 
 def _has_save(folder: Path, info) -> bool:
     """Check Saves & Logs / Repair Saves & Logs: the slot has a save file (whatever is wrong with it)."""
-    return rename_family.save_path(folder, info.slot).is_file()
+    return lp.long_path(rename_family.save_path(folder, info.slot)).is_file()
 
 
 class VF1PatcherGUI:
@@ -4192,7 +4193,7 @@ class VF1PatcherGUI:
                 try:
                     outcomes.append((folder, save_backup.back_up_save_folder(folder), None))
                 except (save_backup.BackupError, OSError) as exc:
-                    outcomes.append((folder, None, str(exc)))
+                    outcomes.append((folder, None, patcher.shown_path(exc)))
             return outcomes
 
         outcomes = self._run_with_wait(T("gui.backing_up_wait", "Backing up saves…\n\nA running game is paused for "
@@ -4265,9 +4266,9 @@ class VF1PatcherGUI:
     def _open_folder(self, path: Path) -> None:
         """Open a folder (a file's own folder) in Explorer, or say it is not there."""
         target = Path(path).expanduser()
-        if target.is_file():
+        if lp.long_path(target).is_file():
             target = target.parent
-        if not target.is_dir():
+        if not lp.long_path(target).is_dir():
             self.status_var.set(T("gui.folder_not_found", "Folder not found: {folder}", folder=target))
             messagebox.showerror(T("gui.cannot_open_folder", "Cannot open folder"), self.status_var.get())
             return
@@ -4405,7 +4406,7 @@ class VF1PatcherGUI:
             try:
                 save_backup.delete_backup(folder, info.path)
             except (save_backup.BackupError, OSError) as exc:
-                messagebox.showerror(T("gui.delete_backup", "Delete Backup"), str(exc), parent=dialog)
+                messagebox.showerror(T("gui.delete_backup", "Delete Backup"), patcher.shown_path(exc), parent=dialog)
             refresh()
 
         listbox.bind("<<ListboxSelect>>", selected)
@@ -4450,7 +4451,7 @@ class VF1PatcherGUI:
             plan = self._run_with_wait(T("gui.checking_backup_wait", "Checking the backup…"),
                                        lambda: save_backup.plan_restore(folder, info.path, slot))
         except (save_backup.BackupError, OSError) as exc:
-            messagebox.showerror(T("gui.restore_saves", "Restore Saves"), str(exc), parent=parent)
+            messagebox.showerror(T("gui.restore_saves", "Restore Saves"), patcher.shown_path(exc), parent=parent)
             return False
         if plan.changes == 0:
             messagebox.showinfo(T("gui.restore_saves", "Restore Saves"),
@@ -4480,7 +4481,7 @@ class VF1PatcherGUI:
                                          lambda: save_backup.restore_backup(folder, info.path, slot))
         except (save_backup.BackupError, OSError) as exc:
             self.status_var.set(T("gui.restore_incomplete", "Restore Saves: the restore did not complete."))
-            messagebox.showerror(T("gui.restore_saves", "Restore Saves"), str(exc), parent=parent)
+            messagebox.showerror(T("gui.restore_saves", "Restore Saves"), patcher.shown_path(exc), parent=parent)
             return False
         undo = ("\n\n" + T("gui.restore_undo", "Your saves from before the restore are in:\n{folder}",
                            folder=result.before_restore.backup_folder)
@@ -4621,7 +4622,7 @@ class VF1PatcherGUI:
                     lambda: rename_family.rename_family(where, info.slot, new_name))
             except (rename_family.RenameError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(T("gui.rename_nothing", "Rename Family: nothing was renamed."))
-                messagebox.showerror(T("gui.rename_family", "Rename Family"), str(exc), parent=dialog)
+                messagebox.showerror(T("gui.rename_family", "Rename Family"), patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
             old = result.old_name or T("gui.no_name", "(no name)")
@@ -4821,7 +4822,7 @@ class VF1PatcherGUI:
         except (log_tools.LogToolError, OSError) as exc:
             self._regrab(parent)
             self.status_var.set(T("gui.check_logs_failed", "Check Saves & Logs: the logs could not be checked."))
-            messagebox.showerror(T("gui.check_logs", "Check Saves & Logs"), str(exc), parent=parent)
+            messagebox.showerror(T("gui.check_logs", "Check Saves & Logs"), patcher.shown_path(exc), parent=parent)
             return None
         self._regrab(parent)
         self.status_var.set(T("gui.check_logs_status", "Check Saves & Logs: {who}: {summary}", who=_who(info),
@@ -4886,7 +4887,7 @@ class VF1PatcherGUI:
             self._regrab(parent)
             self.status_var.set(T("gui.repair_check_failed", "Repair Saves & Logs: the logs could not be checked; "
                                   "nothing was changed."))
-            messagebox.showerror(T("gui.repair_logs", "Repair Saves & Logs"), str(exc), parent=parent)
+            messagebox.showerror(T("gui.repair_logs", "Repair Saves & Logs"), patcher.shown_path(exc), parent=parent)
             return None
         self._regrab(parent)
         if not result.repairs:
@@ -5040,7 +5041,7 @@ class VF1PatcherGUI:
             except (log_tools.LogToolError, save_backup.BackupError, OSError) as exc:
                 self._regrab(window)
                 self.status_var.set(T("gui.repair_nothing_repaired", "Repair Saves & Logs: nothing was repaired."))
-                messagebox.showerror(title, str(exc), parent=window)
+                messagebox.showerror(title, patcher.shown_path(exc), parent=window)
                 return
             self.status_var.set(T("gui.repair_done_status", "Repair Saves & Logs: {who}: {count} repair(s) done.",
                                   who=_who(info), count=len(done.done)))
@@ -5303,7 +5304,7 @@ class VF1PatcherGUI:
             try:
                 rec = last_names.read(where, info.slot)
             except last_names.RecordError as exc:
-                problem_var.set(str(exc))
+                problem_var.set(patcher.shown_path(exc))
                 rec = last_names.Record()
             rule_var.set(rule_labels[list(last_names.FAMILY_RULES).index(rec.family_rule)])
             members = last_names.family_members(where, info.slot)
@@ -5680,7 +5681,7 @@ class VF1PatcherGUI:
                                                        how=how))
             except (last_names.LastNamesError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(T("gui.last_names_nothing", "Last Names: nothing was changed."))
-                messagebox.showerror(T("gui.last_names", "Last Names"), str(exc), parent=dialog)
+                messagebox.showerror(T("gui.last_names", "Last Names"), patcher.shown_path(exc), parent=dialog)
                 load_people()
                 return
             self.status_var.set(T("gui.last_names_saved_status", "Last Names: Save {slot} saved.", slot=info.slot))
@@ -6019,7 +6020,7 @@ class VF1PatcherGUI:
                 plan = move_slot.plan_move(where, source.slot, target.slot)
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(nothing)
-                messagebox.showerror(title, str(exc), parent=dialog)
+                messagebox.showerror(title, patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
             if plan.overwritten is not None and not self._ask_slot(
@@ -6038,7 +6039,7 @@ class VF1PatcherGUI:
                     lambda: move_slot.move_slot(where, source.slot, target.slot, expected=shown))
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(nothing)
-                messagebox.showerror(title, str(exc), parent=dialog)
+                messagebox.showerror(title, patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
             self.status_var.set(T("gui.moved_status", "Move Player Slot: {name} moved from Save {source} to Save "
@@ -6072,7 +6073,7 @@ class VF1PatcherGUI:
                 plan = delete_slot.plan_delete(where, slot)
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(nothing)
-                messagebox.showerror(title, str(exc), parent=dialog)
+                messagebox.showerror(title, patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
             delete_slot.warm_recycle_bin(where)      # the drive's Recycle Bin question, answered while the list is read
@@ -6088,7 +6089,7 @@ class VF1PatcherGUI:
                     lambda: delete_slot.delete_slot(where, slot, expected=shown))
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(nothing)
-                messagebox.showerror(title, str(exc), parent=dialog)
+                messagebox.showerror(title, patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
             notes = ("\n\n" + "\n".join(result.notes)) if result.notes else ""
@@ -6106,14 +6107,13 @@ class VF1PatcherGUI:
             else:
                 self.status_var.set(T("gui.partly_deleted_status", "Delete Player Slot: Save {slot} was only partly "
                                       "deleted.", slot=result.slot))
-                left = "\n".join(f"  {p.relative_to(where)}" for p in result.not_recycled[:25])
-                more = ("\n" + T("gui.and_more_indented", "  ...and {count} more", count=len(result.not_recycled) - 25)
-                        if len(result.not_recycled) > 25 else "")
+                # Every file still here in the Run Log too, by its full path (the message names the first 25).
+                self._append_log(delete_slot.run_log_text(result))
                 messagebox.showerror(
                     title,
                     T("gui.partly_deleted", "{problem} {recycled} file(s) are in the Recycle Bin; {left} are still "
                       "here:", problem=result.problem, recycled=len(result.recycled), left=len(result.not_recycled))
-                    + f"\n\n{left}{more}{notes}", parent=dialog)
+                    + f"\n\n{delete_slot.left_text(result)}{notes}", parent=dialog)
             load_slots()
 
         def start() -> None:
@@ -6144,7 +6144,7 @@ class VF1PatcherGUI:
                     lambda: copy_slot.copy_slot(where, source.slot, target.slot, new_name, replace=replacing))
             except (copy_slot.CopyError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(T("gui.copy_nothing", "Copy Player Slot: nothing was copied."))
-                messagebox.showerror(title, str(exc), parent=dialog)
+                messagebox.showerror(title, patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
             old_name = result.old_name or T("gui.no_name", "(no name)")
@@ -6669,7 +6669,7 @@ class VF1PatcherGUI:
                 )
             except (skin_tones.SkinToneError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(T("gui.skin_nothing", "Skin Tones: nothing was changed."))
-                messagebox.showerror(T("gui.skin_tones", "Skin Tones"), str(exc), parent=dialog)
+                messagebox.showerror(T("gui.skin_tones", "Skin Tones"), patcher.shown_path(exc), parent=dialog)
                 load_family()
                 return
             self.status_var.set(T("gui.skin_changed_status", "Skin Tones: {count} skin tone(s) changed in Save "
@@ -6798,7 +6798,7 @@ class VF1PatcherGUI:
                 try:
                     outcomes.append((folder, backfill.backfill(folder, running), None))
                 except (backfill.BackfillError, OSError, ValueError) as exc:
-                    outcomes.append((folder, None, str(exc)))
+                    outcomes.append((folder, None, patcher.shown_path(exc)))
             return outcomes
 
         outcomes = self._run_with_wait(T("gui.revive_wait", "Recording the family members who died…"), work)
@@ -7053,7 +7053,7 @@ class VF1PatcherGUI:
                     lambda: game_speed.set_speed(where, info.slot, target))
             except (game_speed.SpeedError, save_backup.BackupError, OSError) as exc:
                 self.status_var.set(T("gui.speed_nothing", "Game Speed: nothing was changed."))
-                messagebox.showerror(title, str(exc), parent=dialog)
+                messagebox.showerror(title, patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
             self.status_var.set(T("gui.speed_status", "Game Speed: Save {slot} is now {speed}.", slot=info.slot,

@@ -47,6 +47,7 @@ from pathlib import Path
 
 import vf1_family_history as history_log
 import vf1_genealogy as gen
+import vf1_long_paths as lp
 import vf1_names
 import vf1_save
 import vf1_text
@@ -444,7 +445,7 @@ class SaveFile:
 
 def _read_save(path: Path, source: int) -> SaveFile | None:
     try:
-        data = path.read_bytes()
+        data = lp.long_path(path).read_bytes()
         return SaveFile(path, data, vf1_save.parse_save(data), source)
     except (OSError, vf1_save.SaveFormatError, struct.error, ValueError):
         return None
@@ -521,9 +522,9 @@ def sibling_folders(folder: Path) -> list[Path]:
     folder = Path(folder)
     if folder.parent.name == "Backups":
         live = folder.parent.parent
-        return [live] + [b for b in sorted(folder.parent.iterdir()) if b.is_dir() and b != folder]
+        return [live] + [b for b in sorted(lp.iterdir(folder.parent)) if lp.long_path(b).is_dir() and b != folder]
     backups = folder / "Backups"
-    return sorted(b for b in backups.iterdir() if b.is_dir()) if backups.is_dir() else []
+    return sorted(b for b in lp.iterdir(backups) if lp.long_path(b).is_dir()) if lp.long_path(backups).is_dir() else []
 
 
 def plan_folder(folder: Path, slots=range(1, 6)) -> FolderResult:
@@ -543,7 +544,7 @@ def plan_folder(folder: Path, slots=range(1, 6)) -> FolderResult:
         log: list[history_log.Entry] = []
         for p in history_log.files(folder, slot):
             try:
-                log += history_log.entries(vf1_text.decode_lines(p.read_bytes()))
+                log += history_log.entries(vf1_text.decode_lines(lp.long_path(p).read_bytes()))
             except OSError:
                 continue
         whole_to_short = {e.full: e.short for e in book.slots.get(slot, [])}
@@ -552,9 +553,9 @@ def plan_folder(folder: Path, slots=range(1, 6)) -> FolderResult:
             path = sidecar_path(folder, number)
             entries: list[bytes] = []
             old = None
-            if path.exists():
+            if lp.long_path(path).exists():
                 try:
-                    old = path.read_bytes()
+                    old = lp.long_path(path).read_bytes()
                 except OSError as exc:
                     result.left.append((path, T("revive_backfill.unreadable", "could not be read ({error})",
                                                 error=exc)))
@@ -600,18 +601,18 @@ def plan_folder(folder: Path, slots=range(1, 6)) -> FolderResult:
 
 # ---------------------------------------------------------------------------------------------- writing
 def _replace(path: Path, data: bytes) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
+    lp.long_path(path.parent).mkdir(parents=True, exist_ok=True)
     temp = path.with_name(f"{path.name}.{uuid.uuid4().hex}.tmp")
     try:
-        with open(temp, "wb") as f:
+        with open(lp.long_path(temp), "wb") as f:
             f.write(data)
             f.flush()
             os.fsync(f.fileno())
-        os.replace(temp, path)
+        os.replace(lp.long_path(temp), lp.long_path(path))
     finally:
-        if temp.exists():
-            temp.unlink()
-    if path.read_bytes() != data:
+        if lp.long_path(temp).exists():
+            lp.long_path(temp).unlink()
+    if lp.long_path(path).read_bytes() != data:
         raise BackfillError(T("revive_backfill.not_read_back", "{file} did not read back as written", file=path.name))
 
 
@@ -625,14 +626,14 @@ def apply_folder(result: FolderResult, now: datetime | None = None, writer=_repl
     try:
         for p in result.planned:
             if p.old is not None:
-                backup.mkdir(parents=True, exist_ok=True)
+                lp.long_path(backup).mkdir(parents=True, exist_ok=True)
                 kept = backup / p.path.name
-                shutil.copy2(p.path, kept)
-                if kept.read_bytes() != p.old:
+                shutil.copy2(lp.long_path(p.path), lp.long_path(kept))
+                if lp.long_path(kept).read_bytes() != p.old:
                     raise BackfillError(T("revive_backfill.copy_not_read_back", "the copy of {file} did not read back",
                                           file=p.path.name))
                 result.backed_up.append(kept)
-            if (p.path.read_bytes() if p.path.exists() else None) != p.old:
+            if (lp.long_path(p.path).read_bytes() if lp.long_path(p.path).exists() else None) != p.old:
                 raise BackfillError(T("revive_backfill.changed", "{file} changed while the backfill ran; nothing was "
                                       "written", file=p.path.name))
             done.append(p)                       # from here on it is put back on any failure, its own write too
@@ -643,7 +644,7 @@ def apply_folder(result: FolderResult, now: datetime | None = None, writer=_repl
         for p in reversed(done):
             try:
                 if p.old is None:
-                    p.path.unlink(missing_ok=True)
+                    lp.long_path(p.path).unlink(missing_ok=True)
                 else:
                     _replace(p.path, p.old)
             except OSError as undo:

@@ -37,6 +37,7 @@ from datetime import datetime
 from pathlib import Path
 
 import vf1_family_history as family_history
+import vf1_long_paths as lp
 import vf1_names
 import vf1_save as save_format
 import vf1_text
@@ -95,7 +96,7 @@ def _saved_at(save) -> datetime:
 
 def _read(path: Path, label: str, order: int) -> Copy | None:
     try:
-        data = path.read_bytes()
+        data = lp.long_path(path).read_bytes()
         save = save_format.parse_save(data)
     except (OSError, save_format.SaveFormatError, struct.error, ValueError, IndexError):
         return None
@@ -105,7 +106,7 @@ def _read(path: Path, label: str, order: int) -> Copy | None:
 def _backups(folder: Path) -> list[Path]:
     backups = Path(folder) / "Backups"
     try:
-        return sorted(b for b in backups.iterdir() if b.is_dir()) if backups.is_dir() else []
+        return sorted(b for b in lp.iterdir(backups) if lp.long_path(b).is_dir()) if lp.long_path(backups).is_dir() else []
     except OSError:
         return []
 
@@ -269,7 +270,7 @@ def find(folder: Path, slot: int, entries: list,
     for k in range(index_now):
         for i, s in match(seen_by_copy[k], current).items():
             timelines[i].append(s)
-    texts = [vf1_text.decode_lines(p.read_bytes()) for p in family_history.files(Path(folder), slot)]
+    texts = [vf1_text.decode_lines(lp.long_path(p).read_bytes()) for p in family_history.files(Path(folder), slot)]
     done = logged(entries, texts) | set(also_logged)
     is_written = written(done)
     named_after = _named_after(entries)

@@ -118,6 +118,7 @@ import vf1_genealogy as gen
 import vf1_cut_names
 import vf1_history_notes as history_notes
 import vf1_last_names as last_names
+import vf1_long_paths as lp
 import vf1_names
 import vf1_number_names
 import vf1_rename_family as rename
@@ -310,7 +311,7 @@ def save_path(folder: Path, number: int) -> Path:
 
 def _read(path: Path) -> bytes | None:
     try:
-        return path.read_bytes()
+        return lp.long_path(path).read_bytes()
     except FileNotFoundError:
         return None
 
@@ -333,7 +334,7 @@ def _aside(path: Path) -> Path:
     own MoveAside)."""
     stem = path.name[:-4] if path.name.lower().endswith(".dat") else path.name
     k = 1
-    while (path.parent / f"{stem}.unreadable-{k}.dat").exists():
+    while lp.long_path(path.parent / f"{stem}.unreadable-{k}.dat").exists():
         k += 1
     return path.parent / f"{stem}.unreadable-{k}.dat"
 
@@ -517,7 +518,7 @@ def _check_history(report: Report, folder: Path, slot: int) -> tuple[_Log | None
     for path in paths:
         label = _rel(folder, path)
         try:
-            data = path.read_bytes()
+            data = lp.long_path(path).read_bytes()
         except OSError as exc:
             report.add(label, "UNCHECKED", T("log_tools.unreadable", "could not be read ({error})", error=exc))
             continue
@@ -778,7 +779,7 @@ def _check_sidecars(report: Report, folder: Path, slot: int, saves: dict[int, by
                                             "{save} (one written before it, or a backup), so the game does not use it "
                                             "for this save; it is left as it is.", what=what,
                                             save=save_path(folder, number).name))
-        aside = sorted(p.name for p in (Path(folder) / sub).glob(f"{save_format.SAVE_PREFIX}{slot}.ldw.unreadable-*.dat"))
+        aside = sorted(p.name for p in lp.glob(Path(folder) / sub, f"{save_format.SAVE_PREFIX}{slot}.ldw.unreadable-*.dat"))
         if aside:
             report.add(_rel(folder, Path(folder) / sub), "NOTE", T(
                 "log_tools.set_aside_earlier", "{count} damaged file(s) set aside earlier are kept, never deleted: "
@@ -831,7 +832,7 @@ def _check_statistics(report: Report, folder: Path, slot: int) -> None:
         report.add(label, "UNCHECKED", T("log_tools.unreadable", "could not be read ({error})", error=exc))
         return
     if raw is None:
-        if table.is_file():
+        if lp.long_path(table).is_file():
             report.add(label, "NOTE", T("log_tools.statistics_missing", "is not there beside Family Statistics.txt; the "
                                         "game writes it again at its next save."))
         return
@@ -842,7 +843,7 @@ def _check_statistics(report: Report, folder: Path, slot: int) -> None:
                                     "statistics again."))
     else:
         report.add(label, "OK", T("log_tools.statistics_ok", "the state file's version line is right."))
-    left = sorted(p.name for p in root.glob("*.tmp"))
+    left = sorted(p.name for p in lp.glob(root, "*.tmp"))
     if left:
         report.add(_rel(folder, root), "NOTE", T("log_tools.statistics_tmp", "{count} temporary file(s) left by a save "
                                                  "that was cut off: {names}; the game never reads them.",
@@ -881,7 +882,7 @@ def _check_game_log(report: Report, folder: Path) -> None:
     except OSError as exc:
         report.add(label, "UNCHECKED", T("log_tools.unreadable", "could not be read ({error})", error=exc))
         return
-    rolled = sorted(Path(folder).glob("ldwLog *.txt"))
+    rolled = sorted(lp.glob(Path(folder), "ldwLog *.txt"))
     if raw is None:
         report.add(label, "UNCHECKED", T("log_tools.game_log_missing", "is not there (the game has not written it "
                                          "yet)."))
@@ -1241,7 +1242,7 @@ def _kind_missing_deaths(ctx: Context) -> Repair | None:
     paths = history.files(ctx.folder, ctx.slot)
     newest = paths[-1]
     try:
-        data = newest.read_bytes()
+        data = lp.long_path(newest).read_bytes()
     except OSError as exc:
         ctx.notes[MISSING_DEATHS_ID] = T("log_tools.not_added_file", "not added: {file} could not be read ({error}).",
                                          file=newest.name, error=exc)
@@ -1346,7 +1347,7 @@ def _kind_renamed(ctx: Context) -> Repair | None:
                                     names=_names(f"{c.before.name} -> {c.after.name}" for c in found)))
     paths = history.files(ctx.folder, ctx.slot)
     try:
-        data = paths[-1].read_bytes()
+        data = lp.long_path(paths[-1]).read_bytes()
         number = history_notes.next_number(paths, retro.RENAMED)
     except OSError as exc:
         ctx.notes[RENAMED_ID] = T("log_tools.not_added_log", "not added: the log could not be read ({error}).",
@@ -1618,7 +1619,7 @@ def _kind_lost_babies(ctx: Context) -> Repair | None:
         return None
     paths = history.files(ctx.folder, ctx.slot)
     try:
-        raws = [p.read_bytes() for p in paths]
+        raws = [lp.long_path(p).read_bytes() for p in paths]
         number = history_notes.next_number(paths, LOST_KIND)
     except OSError as exc:
         ctx.notes[LOST_ID] = T("log_tools.not_added_log", "not added: the log could not be read ({error}).",
@@ -1695,7 +1696,7 @@ def check(folder: Path, slot: int, renamed_now=frozenset(), number_order: str = 
     folder = Path(folder)
     if slot not in SLOTS:
         raise LogToolError(T("log_tools.no_slot", "There is no save slot {slot}.", slot=slot))
-    if not save_path(folder, slot).is_file():
+    if not lp.long_path(save_path(folder, slot)).is_file():
         raise LogToolError(T("log_tools.no_family", "Save {slot} has no family in {folder} ({file} is not there).",
                              slot=slot, folder=folder.name, file=save_path(folder, slot).name))
     report = Report()
@@ -1758,18 +1759,18 @@ def _refuse_if_running(folder: Path, processes: save_backup.ProcessController) -
 
 def _write(path: Path, data: bytes) -> None:
     """Replace ``path`` with ``data`` through a temporary file beside it, then read it back."""
-    path.parent.mkdir(parents=True, exist_ok=True)
+    lp.long_path(path.parent).mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f"{path.name}.repair-{uuid.uuid4().hex[:12]}.tmp")
     try:
-        with temporary.open("xb") as handle:
+        with lp.long_path(temporary).open("xb") as handle:
             handle.write(data)
             handle.flush()
             os.fsync(handle.fileno())
-        os.replace(temporary, path)
+        os.replace(lp.long_path(temporary), lp.long_path(path))
     finally:
-        if temporary.exists():
-            temporary.unlink()
-    if path.read_bytes() != data:
+        if lp.long_path(temporary).exists():
+            lp.long_path(temporary).unlink()
+    if lp.long_path(path).read_bytes() != data:
         raise LogToolError(T("log_tools.not_read_back", "{file} did not read back as written.", file=path.name))
 
 
@@ -1778,10 +1779,10 @@ def _undo(done: list[Change]) -> list[str]:
     for change in reversed(done):
         try:
             if change.moved_to is not None:
-                if change.moved_to.exists() and not change.path.exists():
-                    os.replace(change.moved_to, change.path)
+                if lp.long_path(change.moved_to).exists() and not lp.long_path(change.path).exists():
+                    os.replace(lp.long_path(change.moved_to), lp.long_path(change.path))
             elif change.original is None:
-                change.path.unlink(missing_ok=True)
+                lp.long_path(change.path).unlink(missing_ok=True)
             else:
                 _write(change.path, change.original)
         except (OSError, LogToolError) as exc:
@@ -1827,11 +1828,11 @@ def repair(folder: Path, slot: int, chosen, processes: save_backup.ProcessContro
                                          "repaired.", file=change.path.name))
                 done.append(change)
                 if change.moved_to is not None:
-                    if change.moved_to.exists():
+                    if lp.long_path(change.moved_to).exists():
                         raise LogToolError(T("log_tools.already_there", "{file} is already there.",
                                              file=change.moved_to.name))
-                    os.replace(change.path, change.moved_to)
-                    if change.moved_to.read_bytes() != change.original:
+                    os.replace(lp.long_path(change.path), lp.long_path(change.moved_to))
+                    if lp.long_path(change.moved_to).read_bytes() != change.original:
                         raise LogToolError(T("log_tools.not_read_back_as_it_was", "{file} did not read back as it "
                                              "was.", file=change.moved_to.name))
                 else:
