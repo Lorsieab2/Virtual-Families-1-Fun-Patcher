@@ -35019,14 +35019,6 @@
    ]
   },
   {
-   "name": "unicode_font.choose_file_instead",
-   "english": "This font's name cannot be written for the game; choose the font's file instead.",
-   "room": 240,
-   "where": [
-    "patcher/vf1_unicode_font.py"
-   ]
-  },
-  {
    "name": "unicode_font.choose_file_title",
    "english": "Choose a font file",
    "room": 80,
@@ -35147,9 +35139,9 @@
    ]
   },
   {
-   "name": "unicode_font.name_not_writable",
-   "english": "This font's name cannot be written for the game; choose another font, or the font's file instead.",
-   "room": 291,
+   "name": "unicode_font.no_such_face",
+   "english": "Windows has no font named {face} on this computer, so the game draws with its next font until one is installed.",
+   "room": 333,
    "where": [
     "patcher/vf1_unicode_font.py"
    ]
