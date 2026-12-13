@@ -11,7 +11,8 @@ already has a file, another translator's file gets their credit name after the c
 ## Use a translation in the game
 
 - **With the patcher:** Tools tab, **Translations...**, **Download from GitHub...**. Pick one or more files and
-  press **Download**. Then choose the language under **Language in the game**.
+  press **Download**. Then choose the language under **Language in the game**. The patcher offers only files
+  recorded as scanned clean in `manifest.json` (below), and refuses any file whose SHA-256 is not the recorded one.
 - **By hand:** open the file here, press the **Download raw file** button, and in the patcher's Translations window
   press **Add translation file...** (or drag the file onto that window).
 
@@ -51,5 +52,9 @@ Every file in a pull request is checked automatically before the owner looks at 
   the line named). The result is written as a comment on the pull request.
 
 Only `.tsv` files of at most 2 MB, in UTF-8, directly in this folder, are accepted.
+
+Once a file is here, every push to main scans it again where its SHA-256 is not yet recorded clean, checks it with
+the validator, and records each clean, valid file in `manifest.json` with its SHA-256, scan date and verdict
+(`.github/workflows/translations-rescan.yml`). `manifest.json` is written only by that workflow.
 
 The full guide to the file format is in [docs/translations.md](../docs/translations.md).

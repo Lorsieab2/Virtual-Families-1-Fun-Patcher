@@ -557,16 +557,25 @@ class HistoryWorld:
         self._delivery_seams()
 
     # The physiology pass's stand-in: the REAL delivery block for each villager, in the pass's own frame
-    # ([esp+10h] theGameState, [esp+18h] the manager, esi = villager + 13578h), then a plain ret.
+    # ([esp+10h] theGameState, [esp+18h] the manager, esi = villager + 13578h), then a plain ret. Like the
+    # pass's own loop (0x48BCD0..0x48BD02), it runs for the living only: present (byte +13574h set), not left
+    # home (byte +13578h clear) and health (+2AE0h) above 0; a dead mother is never delivered.
     def _delivery_seams(self):
         e = self.e
         self.pass_ctx = None
+
+        def living(slot):
+            v = self.villager(slot)
+            return (e.uc.mem_read(v + L.VILLAGER_PRESENT, 1)[0] != 0
+                    and e.uc.mem_read(v + L.VILLAGER_LEFT_HOME, 1)[0] == 0
+                    and s32(e.r32(v + L.VILLAGER_HEALTH)) > 0)
 
         def enter(emu):
             esp = emu.reg(UC_X86_REG_ESP)
             regs = {r: emu.reg(r) for r in (UC_X86_REG_EBX, UC_X86_REG_ESI, UC_X86_REG_EDI, UC_X86_REG_EBP)}
             self.pass_ctx = {"ret": emu.r32(esp), "esp": esp, "regs": regs,
-                             "queue": [s for s in range(30) if s32(e.r32(self.villager(s) + L.VILLAGER_PREGNANT))]}
+                             "queue": [s for s in range(30)
+                                       if s32(e.r32(self.villager(s) + L.VILLAGER_PREGNANT)) and living(s)]}
             if not self._next_villager():
                 self._leave()
 

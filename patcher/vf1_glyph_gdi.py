@@ -405,6 +405,25 @@ def add_private_font(path) -> bool:
     return False
 
 
+def _names(data: bytes, name_at: int, name_ids: tuple[int, ...]) -> dict[tuple, str]:
+    """{(Windows English, Windows, -record): text} of a name table's records with one of ``name_ids``."""
+    _fmt, n, strings = struct.unpack_from(">HHH", data, name_at)
+    found: dict[tuple, str] = {}
+    for i in range(n):
+        platform, _encoding, language, name_id, length, offset = struct.unpack_from(">6H", data, name_at + 6 + 12 * i)
+        if name_id not in name_ids:
+            continue
+        raw = data[name_at + strings + offset:name_at + strings + offset + length]
+        if platform in (0, 3):
+            text = raw.decode("utf-16-be", errors="replace")
+        elif platform == 1:
+            text = raw.decode("mac_roman", errors="replace")
+        else:
+            continue
+        found[(platform == 3 and language == 0x409, platform == 3, -i)] = text
+    return found
+
+
 def font_file_family(data: bytes) -> str | None:
     """The name Windows knows a TrueType or OpenType font file's family by (name ID 1, Windows English first), or
     None. A collection (.ttc) gives its first font's."""
@@ -420,24 +439,65 @@ def font_file_family(data: bytes) -> str | None:
                 name_at = offset
         if name_at is None:
             return None
-        _fmt, n, strings = struct.unpack_from(">HHH", data, name_at)
-        found: dict[tuple, str] = {}
-        for i in range(n):
-            platform, _encoding, language, name_id, length, offset = struct.unpack_from(
-                ">6H", data, name_at + 6 + 12 * i)
-            if name_id != 1:
-                continue
-            raw = data[name_at + strings + offset:name_at + strings + offset + length]
-            if platform in (0, 3):
-                text = raw.decode("utf-16-be", errors="replace")
-            elif platform == 1:
-                text = raw.decode("mac_roman", errors="replace")
-            else:
-                continue
-            found[(platform == 3 and language == 0x409, platform == 3, -i)] = text
+        found = _names(data, name_at, (1,))
         return found[max(found)] if found else None
     except (struct.error, IndexError):
         return None
+
+
+NAME_TAG = 0x656D616E    # 'name' as GetFontData wants it
+_ASCII_LOWER = {c: c + 32 for c in range(ord("A"), ord("Z") + 1)}
+
+
+def same_face(a: str, b: str) -> bool:
+    """Two face names as vf1text.dll compares them (SameNoCase: A..Z as a..z, every other letter exactly)."""
+    return a.translate(_ASCII_LOWER) == b.translate(_ASCII_LOWER)
+
+
+def resolve_face(face: str, font_file=None) -> str | None:
+    """The face name to store for ``face``, the one vf1text.dll's FaceFor accepts (CreateFontW with it, then
+    GetTextFaceW must report it): ``face`` itself when Windows reports it; the name Windows reports when ``face`` is
+    another family name of the font it picked (a localized one: "\u5fae\u8f6f\u96c5\u9ed1" is "Microsoft YaHei" on an
+    English Windows); None when no font has that name (Windows put another in its place). ``font_file`` is made usable
+    by this process while it is asked (AddFontResourceExW, FR_PRIVATE), then let go unless the preview holds it.
+    Without Windows' GDI, ``face`` as it is."""
+    if not AVAILABLE or not face:
+        return face
+    added = None
+    if font_file is not None and str(font_file) not in _private:
+        gdi32.AddFontResourceExW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_void_p]
+        if gdi32.AddFontResourceExW(str(font_file), 0x10, None) > 0:
+            added = str(font_file)
+    dc = gdi32.CreateCompatibleDC(None)
+    font = gdi32.CreateFontW(-24, 0, 0, 0, 400, 0, 0, 0, 1, 7, 0, 4, 0, face)
+    try:
+        if not dc or not font:
+            return face
+        old = gdi32.SelectObject(dc, font)
+        got = ctypes.create_unicode_buffer(64)
+        gdi32.GetTextFaceW(dc, 64, got)
+        names: list[str] = []
+        if not same_face(got.value, face):
+            size = gdi32.GetFontData(dc, NAME_TAG, 0, None, 0)
+            if size not in (0, 0xFFFFFFFF) and size < 0x1000000:
+                table = ctypes.create_string_buffer(size)
+                if gdi32.GetFontData(dc, NAME_TAG, 0, table, size) == size:
+                    try:
+                        names = list(_names(table.raw, 0, (1, 4, 16)).values())
+                    except (struct.error, IndexError):
+                        names = []
+        gdi32.SelectObject(dc, old)
+        if same_face(got.value, face):
+            return face
+        return got.value if got.value and any(same_face(name, face) for name in names) else None
+    finally:
+        if font:
+            gdi32.DeleteObject(font)
+        if dc:
+            gdi32.DeleteDC(dc)
+        if added:
+            gdi32.RemoveFontResourceExW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, ctypes.c_void_p]
+            gdi32.RemoveFontResourceExW(added, 0x10, None)
 
 
 def letters(text: str) -> list[str]:

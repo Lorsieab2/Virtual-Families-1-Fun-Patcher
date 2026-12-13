@@ -1,34 +1,68 @@
 name: Translation rescan
 
-# Every push to main that changes translations/: the changed .tsv files are scanned again with VirusTotal
-# (scripts/virustotal_scan.py), failing closed: flagged, unreachable, too slow or a missing VT_API_KEY secret
-# fails the run. The files are this repository's own (already merged); they are only read as data.
+# Every push to main that changes translations/ (and a manual run): every .tsv there is scanned again with
+# VirusTotal where its SHA-256 is not already recorded clean, and validated (scripts/translation_record.py), failing
+# closed: flagged, unreachable, too slow or a missing VT_API_KEY secret leaves the file out and fails the run.
+# translations/manifest.json is rewritten with each clean, valid file's sha256, scan date and verdict, and
+# committed. The patcher's Download from GitHub... offers only files listed clean in it, and refuses any file whose
+# hash is not.
+#
+# The files are this repository's own (already merged); they are only read as data. Only contents may write.
+# VT_API_KEY is a secret passed as an environment variable to the one step that needs it and never printed. The
+# commit is made by the bot identity (github-actions[bot]) with no email address, with the workflow's own token,
+# which does not start this workflow again.
 
 on:
   push:
     branches: [main]
     paths:
       - "translations/**"
+      - "!translations/manifest.json"
+  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: translation-record
+  cancel-in-progress: false
 
 jobs:
   scan:
+    # The record belongs to main only (a manual run from another branch does nothing).
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-          persist-credentials: false
+          persist-credentials: true
 
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Scan the changed translation files with VirusTotal
+      - name: Scan and validate every translation; write the record
+        id: record
         env:
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
-          BEFORE: ${{ github.event.before }}
-        run: python -I scripts/virustotal_scan.py --changed-since "$BEFORE"
+        run: python -I scripts/translation_record.py
+
+      - name: Commit the record
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          # No email address anywhere (the owner): the commit's address is left empty.
+          git config user.email ""
+          git add -- translations/manifest.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Translations: record the scanned files"
+            git push origin HEAD
+          fi
+
+      - name: Fail when a file was left out of the record
+        if: steps.record.outputs.left_out != '0'
+        run: |
+          echo "A translation file is not clean or not valid and was left out of the record (see the step above)."
+          exit 1

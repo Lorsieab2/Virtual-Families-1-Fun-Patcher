@@ -355,11 +355,11 @@ def test_a_departed_entry_with_no_look_and_a_namesake_is_left(tmp_path):
 
 def test_kinds_are_a_registry_a_new_kind_drops_in(folder, monkeypatch):
     assert [k.id for k in lt.KINDS] == ["reset_values", "end_cut_records", "restore_whole_names", "set_aside",
-                                        "logged_renames", "missing_deaths", "revive_records", "cut_names",
-                                        "tree_last_names", "number_names"]
+                                        "lost_babies", "logged_renames", "missing_deaths", "revive_records",
+                                        "cut_names", "tree_last_names", "number_names"]
     assert [k.id for k in lt.KINDS if k.renames] == ["cut_names", "number_names"]
-    assert [k.id for k in lt.KINDS if k.addition] == ["logged_renames", "missing_deaths", "revive_records",
-                                                      "tree_last_names"]
+    assert [k.id for k in lt.KINDS if k.addition] == ["lost_babies", "logged_renames", "missing_deaths",
+                                                      "revive_records", "tree_last_names"]
     extra = lt.Kind("say_hello", "Say hello", lambda ctx: (ctx.report.add("Hello", "NOTE", "hello."),
                                                             lt.Repair("say_hello", "Say hello"))[1],
                     default=False, addition=True)

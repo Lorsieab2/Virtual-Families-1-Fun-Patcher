@@ -11277,6 +11277,14 @@
    ]
   },
   {
+   "name": "log_tools.file_lost_babies",
+   "english": "{folder} (babies lost with their mother)",
+   "room": 120,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.file_renamed_records",
    "english": "{folder} (Renamed records)",
    "room": 80,
@@ -11397,6 +11405,14 @@
    ]
   },
   {
+   "name": "log_tools.kind.lost_babies",
+   "english": "Babies lost with their mother (never born)",
+   "room": 126,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.kind.missing_deaths",
    "english": "Death records of family members the Family Tree shows dead with none written",
    "room": 228,
@@ -11504,6 +11520,102 @@
    "name": "log_tools.log_same",
    "english": "the log and the save are both at generation {generation}.",
    "room": 171,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_babies",
+   "english": "{name} (head {head}, body {body}): died expecting {babies}; {what}",
+   "room": 198,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_both",
+   "english": "Death {number} gets its Nursing line and a Lost before birth record after it",
+   "room": 228,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_line_only",
+   "english": "Death {number} gets its Nursing line",
+   "room": 108,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_log_only",
+   "english": "{name} (head {head}, body {body}) may have been expecting when she died (a Conception has no Birth after it); this can't be proved from the logs, so nothing is added",
+   "room": 495,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_missing",
+   "english": "{count} mother(s) the save shows died expecting lack the babies lost with them in the log (the Nursing line on the Death record, or the Lost before birth record after it): {names}. Repair Saves & Logs can add them.",
+   "room": 642,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_n_babies",
+   "english": "{count} babies",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_namesakes",
+   "english": "{name} (head {head}, body {body}) died expecting, and the log has {count} Death records of that name and looks; which one is hers cannot be told, so nothing is added",
+   "room": 495,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_not_expecting",
+   "english": "{name} (head {head}, body {body}): a Conception has no Birth after it, but the save says she was not expecting when she died, so nothing is added",
+   "room": 435,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_ok",
+   "english": "every mother the save shows died expecting has the babies lost with her in the log (or there is none).",
+   "room": 306,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_one_baby",
+   "english": "1 baby",
+   "room": 80,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_record_only",
+   "english": "a Lost before birth record goes after Death {number}",
+   "room": 156,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.lost_too_late",
+   "english": "{name} (head {head}, body {body}): a Conception has no Birth after it, but her Death record does not show she died before the babies were due (they may have been born with no Birth record), so nothing is added",
+   "room": 627,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -11680,6 +11792,14 @@
    "name": "log_tools.none.logged_renames",
    "english": "every rename the save's older copies and backups prove has a record.",
    "room": 204,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
+   "name": "log_tools.none.lost_babies",
+   "english": "no mother who died expecting is missing the babies lost with her.",
+   "room": 195,
    "where": [
     "patcher/vf1_log_tools.py"
    ]
@@ -29124,8 +29244,8 @@
   },
   {
    "name": "translations.help_download",
-   "english": "Download from GitHub... lists the translations in the public translations folder on the patcher's GitHub page (language, credit, when it last changed, and \"Update available\" when yours differs): select one or more and press Download. No account is needed and nothing about you is sent.",
-   "room": 855,
+   "english": "Download from GitHub... lists the translations in the public translations folder on the patcher's GitHub page (language, credit, when it last changed, and \"Update available\" when yours differs): select one or more and press Download. No account is needed and nothing about you is sent. Only files the GitHub page's own check recorded as scanned clean (VirusTotal) are listed, and any other file is refused; the Run Log names each file left out and why.",
+   "room": 1000,
    "where": [
     "patcher/vf1_translations_window.py"
    ]
@@ -29262,6 +29382,30 @@
    "name": "translations.list_hint",
    "english": "Click to select; Ctrl+click or Shift+click to select more; Ctrl+A or Select All for everything. The language the game uses is chosen above, under \"Language in the game\".",
    "room": 507,
+   "where": [
+    "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
+   "name": "translations.log_not_offered",
+   "english": "Download from GitHub: {file} is not offered: {problem}",
+   "room": 162,
+   "where": [
+    "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
+   "name": "translations.log_nothing_offered",
+   "english": "Download from GitHub: nothing is offered: {problem}",
+   "room": 153,
+   "where": [
+    "patcher/vf1_translations_window.py"
+   ]
+  },
+  {
+   "name": "translations.log_refused",
+   "english": "Download from GitHub: {file} was not downloaded: {problem}",
+   "room": 174,
    "where": [
     "patcher/vf1_translations_window.py"
    ]
@@ -29803,6 +29947,22 @@
    ]
   },
   {
+   "name": "translations_github.no_record",
+   "english": "GitHub has no list of scanned translations yet, so no translation can be downloaded. Please try again later.",
+   "room": 324,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
+   "name": "translations_github.not_clean",
+   "english": "not recorded as scanned clean on GitHub",
+   "room": 117,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
    "name": "translations_github.not_installed",
    "english": "Not installed",
    "room": 80,
@@ -29819,9 +29979,25 @@
    ]
   },
   {
+   "name": "translations_github.not_recorded",
+   "english": "not on GitHub's list of scanned translations yet",
+   "room": 144,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
    "name": "translations_github.not_saved",
    "english": "could not be saved (nothing was replaced): {error}",
    "room": 150,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
+   "name": "translations_github.not_scanned_file",
+   "english": "is not the file that was scanned (its SHA-256 differs) and was not installed",
+   "room": 228,
    "where": [
     "patcher/vf1_translations_github.py"
    ]
@@ -29854,6 +30030,14 @@
    "name": "translations_github.rate_limit_until",
    "english": "GitHub's limit for downloads without an account has been reached for this hour. Please try again later (after {time}).",
    "room": 354,
+   "where": [
+    "patcher/vf1_translations_github.py"
+   ]
+  },
+  {
+   "name": "translations_github.record_unreadable",
+   "english": "The list of scanned translations on GitHub could not be read.",
+   "room": 183,
    "where": [
     "patcher/vf1_translations_github.py"
    ]
@@ -34915,14 +35099,6 @@
    ]
   },
   {
-   "name": "unicode_font.choose_file_instead",
-   "english": "This font's name cannot be written for the game; choose the font's file instead.",
-   "room": 240,
-   "where": [
-    "patcher/vf1_unicode_font.py"
-   ]
-  },
-  {
    "name": "unicode_font.choose_file_title",
    "english": "Choose a font file",
    "room": 80,
@@ -35043,9 +35219,9 @@
    ]
   },
   {
-   "name": "unicode_font.name_not_writable",
-   "english": "This font's name cannot be written for the game; choose another font, or the font's file instead.",
-   "room": 291,
+   "name": "unicode_font.no_such_face",
+   "english": "Windows has no font named {face} on this computer, so the game draws with its next font until one is installed.",
+   "room": 333,
    "where": [
     "patcher/vf1_unicode_font.py"
    ]
