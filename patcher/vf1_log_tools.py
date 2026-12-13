@@ -1619,7 +1619,7 @@ def _kind_lost_babies(ctx: Context) -> Repair | None:
         return None
     paths = history.files(ctx.folder, ctx.slot)
     try:
-        raws = [p.read_bytes() for p in paths]
+        raws = [lp.long_path(p).read_bytes() for p in paths]
         number = history_notes.next_number(paths, LOST_KIND)
     except OSError as exc:
         ctx.notes[LOST_ID] = T("log_tools.not_added_log", "not added: the log could not be read ({error}).",
