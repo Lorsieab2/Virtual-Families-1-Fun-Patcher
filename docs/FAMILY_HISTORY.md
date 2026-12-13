@@ -80,13 +80,15 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
   Body: 4
   How: Founder (adopted and started the family) | Founder (after the eviction) | Heir (inherited the house)
      | Adopt New Person
+  Removed: 3 files (...) / Kept: ...    (a new family over an earlier family's files, not after Start Over)
   Generation: 1
   Note: Generation 1 of the family after the eviction (...)    (after an eviction only)
 
 [...] Roll the Dice 1          [...] Evict Family 1                  [...] Start Over 1
   Cost: $500                     Family members: Ann, Bob              The earlier family's history was cleared.
-  Popup Event: Adoption Day      Generation: 1
-  Generation: 1
+  Popup Event: Adoption Day      Generation: 1                         Removed: 12 files (the logs, ...)
+  Generation: 1                                                        Kept: the Backups folder and 2 pictures
+                                                                       Not removed: 1 file (...)   (only when one was)
 
 [...] Revived 1               (vf1fun's Revive a Family Member, with vf1revive.dll: docs/REVIVE.md)
   Name: Ola
@@ -330,9 +332,15 @@ The two mails that are not one of the 71 events are Email Events too: `Email Eve
 e-mail)` and `Email Event: A letter from a child who left home`.
 
 - **New family** (StartNextGeneration with no generation before it, outside a load, not after Evict Family) and
-  **Start Over** (the menu's confirmed call of theGameState::Restart) delete everything in `Save <N>\` except a
-  `Backups` folder in it. Start Over then writes its `Start Over 1` record (dated then) as the slot's only record;
-  the next family's log opens with that record and `Generation 1`. (Restart saves the emptied family at once, so
+  **Start Over** (the menu's confirmed call of theGameState::Restart) delete everything in `Save <N>\` but what the
+  Virtual Villagers Fun Patcher's Start Over keeps: a `Backups` folder (never entered) and every picture (`.png`,
+  `.jpg`, `.jpeg`, `.bmp`, `.gif`, in any folder: the tree pictures in `Family Tree`, the exported ones in
+  `Data\Family Tree` and the pasted ones in `Data\Family Tree\Pictures`); a link is never followed. Start Over then
+  writes its `Start Over 1` record (dated then), saying what it removed and kept, as the slot's only record;
+  the next family's log opens with that record and `Generation 1`. Its `Kept:` line (and a new family's) names
+  everything kept: `the Backups folder` when `Save <N>\` has one, else `a Backups folder` when only a deeper one
+  (such as `Data\Backups`) was kept, and every kept picture (`1 picture`, `2 pictures`); it is left out when nothing
+  was kept. (Restart saves the emptied family at once, so
   the record never sits over a family that is still played.)
 - **Evict Family** keeps the log: everything before the `Evict Family` record belongs to the family that left; the
   next family's records follow them, its first `Generation <k>` record (numbered on from the evicted family's)
@@ -412,7 +420,7 @@ from a live caller (tests/history_scenarios.py lists what runs for real and ever
 | Left Home | CVillager::SetLeftHome 0x4857F0 | entry (8 bytes) | its only stock callers: AllVillagersTimeflowUpkeep at 19 (returns to 0x489ECA: college) and The Talent Scout's ImpactGame (0x418F4B); vf1fun's Boarding School tells the DLL first. Emulated from 0x489EC3, from the Talent Scout's own dialog, and as vf1fun calls it |
 | Random Event (Email Event / Popup Event), Arrived and Left Home with it | 0x41B2C5, the event chooser's only call of ldwDialog::DoModal 0x401B10 | call retarget | the chooser 0x41B1F0 is reached only from FireEvent 0x41B360 (pop-up: the main scene 0x445353, and vf1fun's Roll the Dice and Pick an Event) and FireEmailEvent 0x41B3A0 (an opened e-mail, 0x44507D, and vf1fun's Pick an Event for an Email Event); it is the only caller of the dialog's constructor 0x41A970, which keeps the event at +0x50 and GetString(GetTitle()) at +0x54; the draw 0x419D70 prints +0x54 as the title, laid out as an e-mail when the event's vtable +0x14 is true (Email Event, else Popup Event). The choice is +0x830 (0 A, 1 B), read when the event's vtable +0x10 (has choices) is true. DoModal runs with "update the parent" 0 (0x41B2C2), so only the dialog's handler 0x41B0A0 (ImpactGame on OK) changes the family during the call: a member who appears is Arrived ("Adopted (Popup Event: <title>)"), one who goes is Left Home. Emulated from both live callers for every event the test house can fire (59 of 71), choice A then OK through the real handler; each title is the executable's text, checked against docs/game-mechanics/events_registry.tsv |
 | Email Event: the dating e-mail, the letter | 0x445023 (the dating scene's switch 0x440E60) and 0x445030 (the only call of the letter 0x415B60) in the main scene's mail branch | call retargets | the branch tells the mail types apart: 2 (0x445002), 3 (0x44502A), else an event (0x44503A). Emulated from 0x445007 and 0x44502F |
-| Start Over | 0x448426, the only call of theGameState::Restart 0x4243C0 | call retarget | emulated: the slot folder is emptied, Backups kept, and the next family's log says so |
+| Start Over | 0x448426, the only call of theGameState::Restart 0x4243C0 | call retarget | emulated: the slot folder is emptied, Backups and pictures kept, the record says what went and stayed, and the next family's log says so |
 | After a load | theGameState vtable Load slot 0x4B5E68 | vtable (chains vf1fun) | emulated, also over a vf1fun-style handler; the backfill on copies of real saves |
 | Daily changes | theGameState vtable Save slot 0x4B5E6C (the day's end, slots 1..5), the physiology pass call 0x424F93 (sickness), CGameTime::Seconds 0x422320 on 0x50C5D0 (the game day, pinned: its own call in SetLeftHome 0x4857FF) | vtable (chains Revive and Skin Tones; another handler of the executable's own there: no Daily changes record, the log installs without it) | emulated: one record a game day, several days at once, a time skip, the sickness times, a load, someone gone or arrived, a feature's own record left out |
 | Divorce, Evict Family, Arrived (Spawn Child, Adopt Outside Child), Roll the Dice, Pick an Event, Boarding School, Revived | vf1fun.dll calls `VF1Logs_Event(kind, who, a, b)` (Appearance changed: vf1skin.dll calls it, kind 8, `a` / `b` the old and new tone; Pick an Event is kind 9, `a` the price paid) | export | vf1fun's own functions, before they change anything (Divorce before the spouse leaves, Evict before the tree is reset, Boarding School before SetLeftHome); Roll the Dice and Pick an Event after the event they fired |

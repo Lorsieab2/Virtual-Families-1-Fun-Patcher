@@ -670,6 +670,17 @@
         "Click Enable/Disable Patches afterwards to apply it."
       ]
     },
+    "difficulty_sliders": {
+      "section": "Patching",
+      "title": "Difficulty Sliders",
+      "guide": [
+        "Opens the page with every slider: the eleven Difficulty Sliders, 0.1-10x Prices to 0.1-10x Collectible Frequency, with the Easy, Normal and Hard buttons above them.",
+        "Each patch's name is beside its slider. A slider is used only while its patch is ticked on the Patches tab; an unticked one is grayed out with a note, here and in the row's Settings... window.",
+        "Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, the middle, the normal game. The bank's rate is 1% to 11%; 10% is the normal game.",
+        "It is the same number as in the row's Settings... window, saved at once. Every slider change, from here, a row's window or Easy, Normal and Hard, is written to the Run Log.",
+        "Click Enable/Disable Patches again after changing a slider."
+      ]
+    },
     "patch_search": {
       "section": "Patching",
       "title": "Search patch names",
@@ -726,6 +737,7 @@
         "Game speed is set to Paused in the backup's family saves (your own saves are unchanged), so a restored backup opens paused and never catches up on the time since it was made.",
         "Only a family at Normal is paused. A save at another speed, or one that cannot be read, is copied exactly as it is.",
         "Old backups are never replaced or deleted. Every copy is checked against the original.",
+        "Back up before Start Over: with the Family History Log on, it wipes the slot's logs, statistics, data and Family Tree files. It keeps Backups (before-repair ones too) and tree pictures.",
         "Details... under each backup made shows what each family save in it holds."
       ]
     },
