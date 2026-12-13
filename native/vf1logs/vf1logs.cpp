@@ -888,8 +888,10 @@ static int LastTurn(int slot) {
 //     pictures the tree shows, Data\Family Tree\Pictures\Pasted <date>.png.
 // Everything else goes: the logs, the statistics, every data file (the .tree file and the tree's edits too) and the
 // tree's page and report (.html, .txt). A link or junction is never followed or deleted (as VV's). A folder that
-// still holds something kept stays (RemoveDirectory refuses it). What it did is counted, for the record that says so.
-static struct { unsigned removed, pictures, failed; } Wiped;
+// still holds something kept stays (RemoveDirectory refuses it). What it did is counted, for the record that says so
+// (`backups`: the slot folder's own Backups folder was there and kept; `root`: the slot folder's path length, set
+// by the outermost DeleteTree).
+static struct { unsigned removed, pictures, failed, backups, root; } Wiped;
 
 static bool EndsWithText(const char *name, const char *tail) {
     unsigned n = Length(name), t = Length(tail);
@@ -903,6 +905,7 @@ static bool IsPicture(const char *name) {
 
 static void DeleteTree(char *path, unsigned len, unsigned cap) {
     if (len + 4 >= cap) return;
+    if (!Wiped.root) Wiped.root = len;
     Copy(path + len, "\\*", 3);
     WIN32_FIND_DATAA found;
     HANDLE h = FindFirstFileA(path, &found);
@@ -913,7 +916,7 @@ static void DeleteTree(char *path, unsigned len, unsigned cap) {
         if (name[0] == '.' && (name[1] == 0 || (name[1] == '.' && name[2] == 0))) continue;
         if (found.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) continue;   // a link: never followed or deleted
         bool dir = (found.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-        if (dir && lstrcmpiA(name, "Backups") == 0) continue;
+        if (dir && lstrcmpiA(name, "Backups") == 0) { if (len == Wiped.root) Wiped.backups = 1; continue; }
         if (!dir && IsPicture(name)) { ++Wiped.pictures; continue; }
         unsigned n = Length(name);
         if (len + 1 + n + 1 >= cap) continue;
@@ -944,13 +947,19 @@ static void WipeSlot(int slot) {
 }
 
 // What the last WipeSlot removed and kept, as a record's lines (the Start Over record; a new family's first record
-// when an earlier family's files were there): "  Removed: <n> files (...)", "  Kept: the Backups folder and <k> tree
-// pictures", and "  Not removed: <f> files (in use or read-only)" when any could not be deleted.
+// when an earlier family's files were there): "  Removed: <n> files (...)"; "  Kept: " with the Backups folder when
+// the slot folder has one and "<k> pictures" (every kept picture) when any, left out when neither; and
+// "  Not removed: <f> files (in use or read-only)" when any could not be deleted.
 static void WipedLines(Text &t) {
     t.S("  Removed: ").U(Wiped.removed).S(Wiped.removed == 1 ? " file" : " files")
         .S(" (the logs, the statistics, the data, and the Family Tree page and report)").NL();
-    t.S("  Kept: the Backups folder and ").U(Wiped.pictures).S(Wiped.pictures == 1 ? " tree picture" : " tree pictures")
-        .NL();
+    if (Wiped.backups || Wiped.pictures) {
+        t.S("  Kept: ");
+        if (Wiped.backups) t.S("the Backups folder");
+        if (Wiped.backups && Wiped.pictures) t.S(" and ");
+        if (Wiped.pictures) t.U(Wiped.pictures).S(Wiped.pictures == 1 ? " picture" : " pictures");
+        t.NL();
+    }
     if (Wiped.failed) t.S("  Not removed: ").U(Wiped.failed).S(Wiped.failed == 1 ? " file" : " files")
                           .S(" (in use or read-only)").NL();
 }

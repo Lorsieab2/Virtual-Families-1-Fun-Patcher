@@ -87,7 +87,7 @@ after 2000 records the next one opens file `<k+1>`. The slot is theGameState+0x1
 [...] Roll the Dice 1          [...] Evict Family 1                  [...] Start Over 1
   Cost: $500                     Family members: Ann, Bob              The earlier family's history was cleared.
   Popup Event: Adoption Day      Generation: 1                         Removed: 12 files (the logs, ...)
-  Generation: 1                                                        Kept: the Backups folder and 2 tree pictures
+  Generation: 1                                                        Kept: the Backups folder and 2 pictures
                                                                        Not removed: 1 file (...)   (only when one was)
 
 [...] Revived 1               (vf1fun's Revive a Family Member, with vf1revive.dll: docs/REVIVE.md)
@@ -298,7 +298,9 @@ e-mail)` and `Email Event: A letter from a child who left home`.
   `.jpg`, `.jpeg`, `.bmp`, `.gif`, in any folder: the tree pictures in `Family Tree`, the exported ones in
   `Data\Family Tree` and the pasted ones in `Data\Family Tree\Pictures`); a link is never followed. Start Over then
   writes its `Start Over 1` record (dated then), saying what it removed and kept, as the slot's only record;
-  the next family's log opens with that record and `Generation 1`. (Restart saves the emptied family at once, so
+  the next family's log opens with that record and `Generation 1`. Its `Kept:` line (and a new family's) names the
+  `Backups` folder only when `Save <N>\` has one and counts every kept picture (`1 picture`, `2 pictures`), and is
+  left out when nothing was kept. (Restart saves the emptied family at once, so
   the record never sits over a family that is still played.)
 - **Evict Family** keeps the log: everything before the `Evict Family` record belongs to the family that left; the
   next family's records follow them, its first `Generation <k>` record (numbered on from the evicted family's)
