@@ -779,14 +779,24 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     writes a save.
     Module `patcher/vf1_game_mechanics.py` (`python patcher/vf1_game_mechanics.py` prints the page), tests
     `tests/test_game_mechanics.py`.
-  - **Game Text...:** type anything in any of the game's fonts and see it exactly as the game draws text (every
-    box and advance from the exe's own glyph tables and the game's DrawString / GetWidth, checked in the
-    emulator), in any colour (the game tints by ANDing its white letters), and save it as a transparent PNG at the
-    game's size, 2x, 4x or a custom size. The four fonts the game uses come first; the ten font sheets in Images
-    the game never draws follow, "(unused in the game; metrics not from the game)", with glyph boxes found from
-    the sheet. A character picker searches by name or code point and says where each letter comes from (the game,
-    patcher-made, drawn by Windows, or missing). "As the stock game shows it" draws the same text's stored bytes as
-    the unpatched game would. Module `patcher/vf1_game_text.py` (fonts in `vf1_game_fonts.py`).
+  - **Game Text...:** opens Picture Studio on its *Text* tab (between Make your own and Everything), as the Virtual
+    Villagers patcher's Game Text... does; it was a window of its own. Laid out as VV's Text tab: Font, Align (Left,
+    the game's text draw; the game's Centered; Center each line, as the game centers an event's title; Right, which
+    the game was not found to draw), Color (white, black, the game's button text, Custom color...) with Opacity, "Outline the
+    letters that are not the game's own (preview only)" with its legend, a sample with accents and Clear, the text box
+    with both scroll bars, and the Background list (Dark, Light, Grass green, Black, White, Clear (checkerboard)). Type
+    anything in any of the game's fonts and see it exactly as the game draws text (every box and advance from the
+    exe's own glyph tables and the game's DrawString / GetWidth, checked in the emulator; the game tints by ANDing its
+    white letters). The four fonts the game uses come first; the ten font sheets in Images the game never draws
+    follow, "(unused in the game; metrics not from the game)", with glyph boxes found from the sheet. The character
+    pane searches by name or code point and says where each letter comes from (the game, patcher-made, drawn by
+    Windows, or missing). "As the stock game shows it" draws the same text's stored bytes as the unpatched game
+    would; "As Use Unicode Font draws it" in the face chosen; Color emoji on or off. The name-fit line says how many
+    bytes the text takes as a family member's name as the game stores it, against the limit of the Unicode setting
+    ticked in the patcher (Render Unicode with In-Game Fonts or Use Unicode Font: 1,200 bytes) or, with neither, the
+    stock game's name box (18 bytes), red only past it. Save PNG uses Picture Studio's PNG size and small clear
+    margin, or keeps the game's box. The fonts are read from Picture Studio's copy of the game's pictures. Module
+    `patcher/vf1_game_text.py` (fonts in `vf1_game_fonts.py`).
   - **Unicode Font...:** the font Use Unicode Font draws with: the modded folder, an installed font or a font
     file (copied into `Virtual Families 1 Patcher Files\Unicode Font`), a preview of the four game fonts as the
     game will draw them, and Save (settings.ini `[UnicodeFont] Face=` and `File=`). Module
@@ -811,7 +821,10 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     requests that add files to `translations/` directly are scanned and validated by
     `.github/workflows/translations-check.yml`; releases ship every accepted file except "(TEST)" ones. Every patch's own text (the Upgrades menu and its pages, messages, captions; `native/vf1fun/translate.inc`, `tools/vf1_patch_text.py`, `data/vf1_patch_strings.json`) is in the template too, with its room; the Family History log stays in English. Modules `patcher/vf1_translations*.py`,
     `patcher/translation_format.py`, `patcher/vf1_translation_strings.py`; see `docs/translations.md`.
-  - **Picture Studio...:** the Fish and Plant Tycoon patcher's Picture Studio for Virtual Families 1. *From my
+  - **Picture Studio...:** the Fish and Plant Tycoon patcher's Picture Studio for Virtual Families 1, laid out as the
+    Virtual Villagers patcher's: one top row (Save folder, Family as "Save N: <family>", Game folder with *Find
+    game...*, ?), a *PNG pictures* box (Size, Small clear margin), 300-pixel previews and the ? guide in a scrolling
+    help window (Close, Esc); it does not hold the patcher. *From my
     save* lists a save's family members (at home, then those who left home) and the outfits in the store and the
     tool tray, and draws each as the game would now: their age, hair and face (head row), outfit (body row) and the
     babies they are expecting; a tray outfit uses the outfit fix's own picture when its sidecar matches the save
@@ -844,7 +857,11 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     animations draw what is carried and the babies 10 or 20 pixels lower (0x48A105), the newspaper and magazines
     while lying down, and one hides the shadow (0x48B694). With the game
     folder's own pictures, the stock ones (Original Files) or the patcher's own (payload). PNGs are transparent,
-    at game size, 2x, 4x or a custom size. Every rule comes from the game's own draw code (CVillagerManager
+    at game size, 2x, 4x or a custom size. **Save PNG...**, **Save all in this group...** and **Save the whole
+    family...** sit in one row under the choices, as the Virtual Villagers patcher's three: a group's pictures go into
+    a new folder "<family> - <group>", each "<row label>.png" (" (2)" when taken); the whole family goes into a new
+    folder "<family> - Virtual Families", a folder for each group (a group folder that cannot be made is named under
+    "Not saved" and the rest are saved). Every rule comes from the game's own draw code (CVillagerManager
     0x48B4D0, CVillager 0x486B60, 0x496A10, Assets\animpts.dat and the loader 0x450F99, the blitter 0x404C30), and
     `tests/test_picture_maker.py` proves it with `tests/picture_emu.py`: the game's own drawing code runs in
     Unicorn on the vanilla exe and every planned draw (file, cell, place, scale, alpha) must equal the game's, at
@@ -852,10 +869,18 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     the renderer's pixels must make the same screen; an adult's PNG must equal a Pillow composite of the cells
     at the emulated game's places; every carried number under every animation must draw as the game does, every
     carried picture's PNG must equal the Pillow composite, the animation start 0x485D50 must leave the pose and
-    direction the renderer uses, and the carried numbers read from the exe must be the catalog's. No game art ships; the pictures are read from the game folder when drawn.
+    direction the renderer uses, and the carried numbers read from the exe must be the catalog's. No game art ships. As the Virtual Villagers patcher's Picture Studio does, the
+    pictures are copied once from the game folder (only read) into *Picture Studio Pictures* beside the patcher, with a
+    manifest (each file's size and SHA-256; built in a temporary folder and swapped in), and read from there; a copy
+    that no longer matches its manifest, or was made from another folder, is made again. *Find game...* picks the
+    game folder (refusing one that is not the game's) and copies again; when no copy can be made Picture Studio says
+    why and reads the game folder itself. The Everything tab has its own copy (every file of Images, lsmap.dat and
+    icon.bmp). *My pictures* writes into the real game folder, never the copy, and the copy is made again after.
     Modules `patcher/vf1_picture_maker.py` (window), `patcher/vf1_people_pictures.py` (renderer),
     `patcher/vf1_picture_image.py` (image, PNG, the game's blitter).
-    *Every picture* lists every picture the game folder has (about 12,200 with the vanilla game), by category,
+    *Everything* (the Virtual Villagers patcher's name for the tab) lists every picture the game folder has (about
+    12,200 with the vanilla game), by category, with the count of pictures beside each line (VV's "What the game
+    draws" / "Pictures" columns, and a horizontal scroll bar),
     searchable, each drawn as the game draws it: every picture file whole and cut into the cells the game cuts
     (the image table 0x4F2D00 and GetCellRect 0x40AD40), each cell named where the game's code says what it is;
     and the pictures the game assembles from several draws: the bar painter 0x44EEA0's bars (the Details
@@ -875,8 +900,10 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     and hummingbird, the shark (its draw is never put in the draw list, and its strip is blank), the pets' 20th
     pose, the store_* and collecting_* sheets, the 11 font files no code loads, help1-4.jpg and
     credits.jpg). Anything not proved by emulation says "Not checked against the game". JPEGs are decoded by
-    `patcher/vf1_jpeg.py`, byte for byte as the game's own libjpeg-9.dll decodes them for SDL2_image. Save PNG,
-    or Save all (everything shown, or one group) into a folder per category, at game size, 2x, 4x or a custom
+    `patcher/vf1_jpeg.py`, byte for byte as the game's own libjpeg-9.dll decodes them for SDL2_image. Save PNG;
+    VV's *Save all of this...* (every picture of the picked one's own group) and *Save all...* beside the category
+    box ("Every category" or one: a new folder "Virtual Families - <category>", or "- Everything"); or Save all
+    (everything shown, or one group) into a folder per category, at game size, 2x, 4x or a custom
     size, cut to the drawn pixels or at the picture's whole size. Modules `patcher/vf1_game_art.py`
     (catalogue, drawing), `vf1_art_sheets.py` (files and cells), `vf1_art_meters.py`, `vf1_art_ui.py`,
     `vf1_art_house.py`, `vf1_art_misc.py`, `vf1_art_fonts.py`, `vf1_jpeg.py`, `vf1_small_formats.py` (icon.bmp,
@@ -892,8 +919,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     the game's (a .jpg is always over it: a JPEG has no clear parts, and the tab writes a real baseline JPEG for a
     .jpg slot). The game's picture and yours are shown side by side. *Keep as my picture* saves it, at the slot's
     exact size and format, in the patcher's own `patcher\My Pictures` folder (one kept before goes into
-    `Earlier`, a removed one into `Removed`: nothing is deleted). *Put my pictures in this game folder* writes
-    them into a modded copy only (one with the `Virtual Families 1 Patcher Files` folder), keeping each replaced
+    `Earlier`, a removed one into `Removed`: nothing is deleted). *Put my pictures in this game folder* asks
+    first (Yes/No; No writes nothing), then writes them into a modded copy only (one with the `Virtual Families 1 Patcher Files` folder), keeping each replaced
     file in `Virtual Families 1 Patcher Files\My Pictures\Originals` with a record of both SHA-256s; *Put the
     game's pictures back* moves each original back where the slot still holds your picture (a file changed
     since is left alone). Patching keeps them: before it plans, the patcher puts the originals back (so it sees

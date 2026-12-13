@@ -27,6 +27,7 @@ import threading
 import urllib.parse
 
 import translation_format as tfmt
+from vf1_window_text import E, T, W
 
 HERE = Path(__file__).resolve().parent
 TRANSLATIONS_DIR = HERE / "translations"
@@ -52,11 +53,14 @@ SHARE_CONFIRMATION = (
     "This feature is meant to be a community collaboration tool for game modding only.\n\n"
     "You will need a Github account to proceed. Continue?"
 )
-SHARE_INVITE = ("If you want to share your translation, consider going to the Patcher's GitHub page and "
-                "adding it!")
-SHARE_HOW = "How: press Share on GitHub..., drag the file in, press Submit."
-CREDIT_HINT = ("The name shown in the credits, typed by you. It is public. "
-               + tfmt.EMAIL_MESSAGE)
+SHARE_INVITE = W("translations.share_invite", "If you want to share your translation, consider going to the "
+                 "Patcher's GitHub page and adding it!")
+SHARE_HOW = W("translations.share_how", "How: press Share on GitHub..., drag the file in, press Submit.")
+# The Credit name dialog's hint, shown as T(CREDIT_HINT_LINE, email_message=tfmt.EMAIL_MESSAGE); CREDIT_HINT is its
+# English.
+CREDIT_HINT_LINE = W("translations.credit_hint", "The name shown in the credits, typed by you. It is public. "
+                     "{email_message}")
+CREDIT_HINT = E(CREDIT_HINT_LINE, email_message=tfmt.EMAIL_MESSAGE)
 
 # Languages offered by "Make a translation" (their own names, BCP 47 codes); "Other..." adds any.
 LANGUAGES = (
@@ -90,9 +94,14 @@ class Installed:
     @property
     def label(self) -> str:
         """Its name in the language list: the language, and who made it."""
+        return self.label_in(T)
+
+    def label_in(self, tr=T) -> str:
+        """The label in the window's words (tr=T), or in English (tr=E: the list's order never depends on them)."""
         name = self.language or self.path.stem.split(" - ", 1)[-1]
         if self.translator:
-            name += f" (by {self.translator})"
+            name = tr("translations.label_by", "{language} (by {translator})", language=name,
+                      translator=self.translator)
         return name
 
 
@@ -120,7 +129,7 @@ def installed(game: str, folder: Path | None = None) -> list[Installed]:
         info = read_info(path, game)
         if info is not None:
             found.append(info)
-    found.sort(key=lambda i: (not i.shipped, i.label.casefold()))
+    found.sort(key=lambda i: (not i.shipped, i.label_in(E).casefold()))
     return found
 
 
@@ -131,16 +140,20 @@ def install_file(source: Path, game: str, entries: list[tfmt.Entry] | None = Non
     folder = folder or TRANSLATIONS_DIR
     try:
         if source.stat().st_size > MAX_FILE:
-            raise TranslationProblem(f"The file is too big ({source.stat().st_size} bytes) to be a translation.")
+            raise TranslationProblem(T("translations.too_big", "The file is too big ({size} bytes) to be a "
+                                       "translation.", size=source.stat().st_size))
         data = source.read_bytes()
     except OSError as exc:
-        raise TranslationProblem(f"Could not read the file: {exc.strerror or exc}") from None
+        raise TranslationProblem(T("translations.not_read", "Could not read the file: {error}",
+                                   error=exc.strerror or exc)) from None
     parsed = tfmt.parse_bytes(data, game)
     report = tfmt.validate(parsed, entries)
     if parsed.fatal:
-        raise TranslationProblem("This file cannot be used: " + parsed.fatal)
+        raise TranslationProblem(T("translations.cannot_be_used", "This file cannot be used: {problem}",
+                                   problem=parsed.fatal))
     if not report.usable:
-        raise TranslationProblem("This file has an email address. " + tfmt.EMAIL_MESSAGE + "\n\n" + report.summary())
+        raise TranslationProblem(T("translations.has_email", "This file has an email address. {email_message}\n\n"
+                                   "{report}", email_message=tfmt.EMAIL_MESSAGE, report=report.summary()))
     language = parsed.language.strip() or source.stem.split(" - ", 1)[-1]
     target = folder / tfmt.file_name(tfmt.GAME_TITLES[game], language)
     folder.mkdir(parents=True, exist_ok=True)
@@ -160,8 +173,9 @@ def install_file(source: Path, game: str, entries: list[tfmt.Entry] | None = Non
             try:
                 recycle([target])
             except OSError as exc:
-                raise TranslationProblem(f"{target.name} could not be moved to the Recycle Bin ({exc}), so it "
-                                         "was not replaced. Nothing was changed.") from None
+                raise TranslationProblem(T("translations.not_replaced", "{file} could not be moved to the Recycle "
+                                           "Bin ({error}), so it was not replaced. Nothing was changed.",
+                                           file=target.name, error=exc)) from None
         else:
             # Another person's translation of the same language (or one that cannot be read): keep both.
             wanted = tfmt.file_name(tfmt.GAME_TITLES[game], f"{language} (by {new_translator})" if new_translator
@@ -486,11 +500,14 @@ def check_credit_name(name: str) -> str:
     """The credit name to use, or raise TranslationProblem. Required, typed by the player."""
     name = tfmt.normalise_credit(name or "")
     if not name:
-        raise TranslationProblem("Please type the name you want in the credits (it is required).")
+        raise TranslationProblem(T("translations.credit_required",
+                                   "Please type the name you want in the credits (it is required)."))
     if tfmt.contains_email(name) or "@" in name or "＠" in name:
-        raise TranslationProblem("The credit name looks like an email address. " + tfmt.EMAIL_MESSAGE)
+        raise TranslationProblem(T("translations.credit_is_email", "The credit name looks like an email address. "
+                                   "{email_message}", email_message=tfmt.EMAIL_MESSAGE))
     if len(name) > CREDIT_MAX:
-        raise TranslationProblem(f"Please keep the credit name to {CREDIT_MAX} letters.")
+        raise TranslationProblem(T("translations.credit_too_long", "Please keep the credit name to {count} "
+                                   "letters.", count=CREDIT_MAX))
     return name
 
 
@@ -514,6 +531,7 @@ def set_credit(path: Path, name: str) -> None:
     name = check_credit_name(name)
     parsed = tfmt.parse_bytes(path.read_bytes())
     if parsed.fatal:
-        raise TranslationProblem("This file cannot be used: " + parsed.fatal)
+        raise TranslationProblem(T("translations.cannot_be_used", "This file cannot be used: {problem}",
+                                   problem=parsed.fatal))
     parsed.set_info("@translator", "", name)
     path.write_bytes(tfmt.to_bytes(parsed))

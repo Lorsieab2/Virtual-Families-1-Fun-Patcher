@@ -40,9 +40,10 @@ from pathlib import Path
 
 import vf1_genealogy as gen
 import vf1_names
+from vf1_window_text import E, T, W
 
 KIND_ID = "number_names"
-LABEL = "Number duplicate names (Soda I, Soda II...), in the game and the logs"
+LABEL = W("log_tools.kind.number_names", "Number duplicate names (Soda I, Soda II...), in the game and the logs")
 SEX = {"Male": 0, "Female": 1}
 
 
@@ -51,6 +52,13 @@ class Numbering:
     renamed: dict[tuple, str] = field(default_factory=dict)   # (whole name, head, body, sex 0/1) -> numbered name
     lines: list[str] = field(default_factory=list)            # "Soda -> Soda I (why)", one per person renamed
     notes: list[str] = field(default_factory=list)            # who is left as they are, and why
+    log_lines: list[str] = field(default_factory=list)        # lines and notes in English (the logs)
+    log_notes: list[str] = field(default_factory=list)
+
+    def note(self, shown: str, logged: str) -> None:
+        """A note, in the window's words and in the logs' English."""
+        self.notes.append(shown)
+        self.log_notes.append(logged)
 
 
 def _key(p: gen.Person) -> tuple | None:
@@ -60,10 +68,18 @@ def _key(p: gen.Person) -> tuple | None:
     return (p.name, p.head, p.body, sex)
 
 
-def _status(p: gen.Person) -> str:
+def _status(p: gen.Person, tr=T) -> str:
     if p.alive:
-        return "living"
-    return {"died": "died", "left": "no longer in the house"}.get(p.gone, "status unknown")
+        return tr("number_names.living", "living")
+    if p.gone == "died":
+        return tr("number_names.died", "died")
+    if p.gone == "left":
+        return tr("number_names.left", "no longer in the house")
+    return tr("number_names.status_unknown", "status unknown")
+
+
+def _sex(sex: int, tr=T) -> str:
+    return tr("number_names.female", "Female") if sex else tr("number_names.male", "Male")
 
 
 def numbering(village: gen.Village, order: str = "appearance") -> Numbering:
@@ -88,16 +104,19 @@ def numbering(village: gen.Village, order: str = "appearance") -> Numbering:
     numbered_bases = {gen.unnumbered(village.people[q].name) for q in numbered}
     for (name, head, body, sex), ids in sorted(alike.items()):
         if gen.unnumbered(name) in numbered_bases:
-            out.notes.append(f"{len(ids)} family members are called {name} and look the same ({'Female' if sex else 'Male'}, "
-                             f"head {head}, body {body}), so the records cannot tell which is which: they keep their "
-                             "name")
+            for tr, into in ((T, out.notes), (E, out.log_notes)):
+                into.append(tr("number_names.note_alike", "{count} family members are called {name} and look the same "
+                               "({sex}, head {head}, body {body}), so the records cannot tell which is which: they "
+                               "keep their name", count=len(ids), name=name, sex=_sex(sex, tr), head=head, body=body))
     for name in sorted({village.people[q].name for q in lookless} & numbered_bases):
-        out.notes.append(f"a record names a {name} without saying how they look, so that record keeps the name {name}")
+        out.note(*(tr("number_names.note_lookless", "a record names a {name} without saying how they look, so that "
+                      "record keeps the name {name}", name=name) for tr in (T, E)))
     for q in sorted(unsure, key=lambda q: keys[q]):
-        name, head, body, _sex = keys[q]
+        name, head, body, _s = keys[q]
         if name in numbered_bases:
-            out.notes.append(f"an older record of {name} (head {head}, body {body}) has looks no living {name} has; it "
-                             f"may be one of them before Change Appearance, so it keeps the name {name}")
+            out.note(*(tr("number_names.note_unsure", "an older record of {name} (head {head}, body {body}) has "
+                          "looks no living {name} has; it may be one of them before Change Appearance, so it keeps "
+                          "the name {name}", name=name, head=head, body=body) for tr in (T, E)))
     for pid, new in sorted(numbered.items(), key=lambda item: item[1]):
         p = village.people[pid]
         key = keys[pid]
@@ -105,10 +124,14 @@ def numbering(village: gen.Village, order: str = "appearance") -> Numbering:
             continue
         problem = vf1_names.name_problem(new)
         if problem:
-            out.notes.append(f"{new}: {problem}, so {p.name} keeps their name")
+            out.note(*(tr("number_names.note_problem", "{new}: {problem}, so {name} keeps their name", new=new,
+                          problem=problem, name=p.name) for tr in (T, E)))
             continue
         out.renamed[key] = new
-        out.lines.append(f"{p.name.rstrip(' ')} -> {new} ({p.sex}, head {p.head}, body {p.body}, {_status(p)})")
+        for tr, into in ((T, out.lines), (E, out.log_lines)):
+            into.append(tr("number_names.line", "{old} -> {new} ({sex}, head {head}, body {body}, {status})",
+                           old=p.name.rstrip(" "), new=new, sex=_sex(key[3], tr), head=p.head, body=p.body,
+                           status=_status(p, tr)))
     return out
 
 

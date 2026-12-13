@@ -221,7 +221,7 @@ def test_a_revived_whole_name_is_matched(tmp_path):
 def test_two_whole_names_decide_nothing(tmp_path):
     history = birth(1, FULL, "Male", 11, 12) + birth(2, "Maximilian Fiddle", "Male", 11, 12)
     found = cn.find(make_folder(tmp_path, family(cid=CUT), history), 1)
-    assert found.cuts == [] and "could be Maximilian Fiddle or Maximilian Fitzroy" in found.notes[0]
+    assert found.cuts == [] and "could be Maximilian Fiddle / Maximilian Fitzroy" in found.notes[0]
 
 
 def test_refused_while_the_game_runs_and_nothing_changes(cut_folder):
@@ -406,7 +406,7 @@ def test_the_tree_asks_before_numbering_the_save_and_cancel_changes_nothing(tk_r
         save = vs.read_save(twins / "Virtual Families1.ldw")
         assert (save.villagers[0].name, save.villagers[4].name) == ("Cid II", "Cid I"), "the tree's order"
         assert sb.list_backups(twins)[0].label.endswith("(before repair)")
-        assert shown and shown[-1].startswith("2 family member(s) numbered in the save and the logs")
+        assert shown and shown[-1].startswith("2 family members numbered in the save and the logs")
         assert app.logged and "Number Duplicate Names (Family Tree Maker)" in app.logged[0] and "Cid -> Cid I" in \
             app.logged[0]
         assert "] Repaired 1\r\n" in log_text(twins)

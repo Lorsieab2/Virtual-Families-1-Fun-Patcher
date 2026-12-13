@@ -50,6 +50,7 @@ import vf1_genealogy as gen
 import vf1_names
 import vf1_save
 import vf1_text
+from vf1_window_text import T, W
 
 FOLDER = "Revive"
 MAGIC = gen.REVIVE_MAGIC
@@ -67,14 +68,37 @@ WHOLE_SIZE = 1204
 BIO_SIZE, VSTATE_SIZE, SKILLS_SIZE, LIKES_SIZE, PEEP_SIZE = 0xA0, 0x98, 0x10, 0x18, 0xD8
 
 STATE_DEAD, STATE_REVIVED = 1, 2
-SOURCES = {1: "captured at the death", 2: "a stale record in the save", 3: "an older save of the family",
-           4: "a backup", 5: "the Family Tree", 6: "the Family History log"}
+SOURCES = {1: W("revive_backfill.source.captured", "captured at the death"),
+           2: W("revive_backfill.source.stale", "a stale record in the save"),
+           3: W("revive_backfill.source.older", "an older save of the family"),
+           4: W("revive_backfill.source.backup", "a backup"),
+           5: W("revive_backfill.source.tree", "the Family Tree"),
+           6: W("revive_backfill.source.log", "the Family History log")}
 SOURCE_CAPTURED, SOURCE_STALE, SOURCE_OLDER, SOURCE_BACKUP, SOURCE_TREE, SOURCE_LOG = 1, 2, 3, 4, 5, 6
 FIELDS = ("name", "sex", "head", "body", "voice", "name index", "parents", "likes", "dislikes", "career", "fertility",
           "wants kids", "age at death", "cause of death", "family tree", "whole name", "generation")
 UNKNOWN, INFERRED, EXACT = 0, 1, 2
+# The fields' words as the windows show them (FIELDS are the snapshot's own names, which the code looks them up by).
+FIELD_WORDS = {
+    "name": W("revive_backfill.field.name", "name"), "sex": W("revive_backfill.field.sex", "sex"),
+    "head": W("revive_backfill.field.head", "head"), "body": W("revive_backfill.field.body", "body"),
+    "voice": W("revive_backfill.field.voice", "voice"),
+    "name index": W("revive_backfill.field.name_index", "name index"),
+    "parents": W("revive_backfill.field.parents", "parents"), "likes": W("revive_backfill.field.likes", "likes"),
+    "dislikes": W("revive_backfill.field.dislikes", "dislikes"), "career": W("revive_backfill.field.career", "career"),
+    "fertility": W("revive_backfill.field.fertility", "fertility"),
+    "wants kids": W("revive_backfill.field.wants_kids", "wants kids"),
+    "age at death": W("revive_backfill.field.age_at_death", "age at death"),
+    "cause of death": W("revive_backfill.field.cause_of_death", "cause of death"),
+    "family tree": W("revive_backfill.field.family_tree", "family tree"),
+    "whole name": W("revive_backfill.field.whole_name", "whole name"),
+    "generation": W("revive_backfill.field.generation", "generation"),
+}
 UNKNOWN_ADULT = 3                       # the age at death only: not found, so they come back at 20 (the owner, 2026-11-26)
-MARK_WORDS = {UNKNOWN: "unknown", INFERRED: "inferred", EXACT: "exact", UNKNOWN_ADULT: "unknown -> 20"}
+MARK_WORDS = {UNKNOWN: W("revive_backfill.mark.unknown", "unknown"),
+              INFERRED: W("revive_backfill.mark.inferred", "inferred"),
+              EXACT: W("revive_backfill.mark.exact", "exact"),
+              UNKNOWN_ADULT: W("revive_backfill.mark.unknown_adult", "unknown -> 20")}
 UNITS_PER_YEAR = vf1_save.AGE_UNITS_PER_YEAR
 REVIVE_ADULT_UNITS = 20 * UNITS_PER_YEAR          # died at 20 or older: back at exactly 20 (younger: their age at death)
 
@@ -119,7 +143,7 @@ def read_sidecar(data: bytes) -> Sidecar | None:
 def render_sidecar(save_bytes: bytes, generations: int, parent_slot: int, parent_sex: int,
                    entries: list[bytes]) -> bytes:
     if len(entries) > MAX_ENTRIES:
-        raise BackfillError(f"a Revive file holds at most {MAX_ENTRIES} people")
+        raise BackfillError(T("revive_backfill.full", "a Revive file holds at most {count} people", count=MAX_ENTRIES))
     size = HEADER + len(entries) * ENTRY + 8
     out = bytearray(size)
     out[:8] = MAGIC
@@ -130,7 +154,7 @@ def render_sidecar(save_bytes: bytes, generations: int, parent_slot: int, parent
                      parent_sex, len(entries))
     for i, e in enumerate(entries):
         if len(e) != ENTRY:
-            raise BackfillError("a snapshot of the wrong size")
+            raise BackfillError(T("revive_backfill.wrong_size", "a snapshot of the wrong size"))
         out[HEADER + i * ENTRY:HEADER + (i + 1) * ENTRY] = e
     struct.pack_into("<Q", out, size - 8, gen.fnv1a64(bytes(out[:-8])))
     return bytes(out)
@@ -532,14 +556,16 @@ def plan_folder(folder: Path, slots=range(1, 6)) -> FolderResult:
                 try:
                     old = path.read_bytes()
                 except OSError as exc:
-                    result.left.append((path, f"could not be read ({exc})"))
+                    result.left.append((path, T("revive_backfill.unreadable", "could not be read ({error})",
+                                                error=exc)))
                     continue
                 sidecar = read_sidecar(old)
                 if sidecar is None:
-                    result.left.append((path, "is damaged; it is left as it is"))
+                    result.left.append((path, T("revive_backfill.damaged", "is damaged; it is left as it is")))
                     continue
                 if (sidecar.save_hash, sidecar.save_size) != (gen.fnv1a64(here.data), len(here.data)):
-                    result.left.append((path, "describes another save; it is left as it is"))
+                    result.left.append((path, T("revive_backfill.another_save",
+                                                "describes another save; it is left as it is")))
                     continue
                 entries = list(sidecar.entries)
             known = {Snapshot(e).key() for e in entries}
@@ -556,7 +582,8 @@ def plan_folder(folder: Path, slots=range(1, 6)) -> FolderResult:
                 if snap.key() in known or (snap.name, snap.sex, snap.generation) in known_loose:
                     continue
                 if len(entries) >= MAX_ENTRIES:
-                    result.left.append((path, f"is full ({MAX_ENTRIES} people); {snap.name} was not added"))
+                    result.left.append((path, T("revive_backfill.is_full", "is full ({count} people); {name} was not "
+                                                "added", count=MAX_ENTRIES, name=snap.name)))
                     break
                 entries.append(entry)
                 known.add(snap.key())
@@ -585,7 +612,7 @@ def _replace(path: Path, data: bytes) -> None:
         if temp.exists():
             temp.unlink()
     if path.read_bytes() != data:
-        raise BackfillError(f"{path.name} did not read back as written")
+        raise BackfillError(T("revive_backfill.not_read_back", "{file} did not read back as written", file=path.name))
 
 
 def apply_folder(result: FolderResult, now: datetime | None = None, writer=_replace) -> FolderResult:
@@ -602,10 +629,12 @@ def apply_folder(result: FolderResult, now: datetime | None = None, writer=_repl
                 kept = backup / p.path.name
                 shutil.copy2(p.path, kept)
                 if kept.read_bytes() != p.old:
-                    raise BackfillError(f"the copy of {p.path.name} did not read back")
+                    raise BackfillError(T("revive_backfill.copy_not_read_back", "the copy of {file} did not read back",
+                                          file=p.path.name))
                 result.backed_up.append(kept)
             if (p.path.read_bytes() if p.path.exists() else None) != p.old:
-                raise BackfillError(f"{p.path.name} changed while the backfill ran; nothing was written")
+                raise BackfillError(T("revive_backfill.changed", "{file} changed while the backfill ran; nothing was "
+                                      "written", file=p.path.name))
             done.append(p)                       # from here on it is put back on any failure, its own write too
             writer(p.path, p.new)
             result.written.append(p.path)
@@ -620,9 +649,10 @@ def apply_folder(result: FolderResult, now: datetime | None = None, writer=_repl
             except OSError as undo:
                 problems.append(f"{p.path.name}: {undo}")
         result.written = []
-        extra = f" Could not put back: {'; '.join(problems)}" if problems else ""
-        raise BackfillError(f"The backfill of {result.folder} failed and every file was put back ({exc}).{extra}") \
-            from exc
+        extra = (T("revive_backfill.not_put_back", " Could not put back: {files}", files="; ".join(problems))
+                 if problems else "")
+        raise BackfillError(T("revive_backfill.failed", "The backfill of {folder} failed and every file was put back "
+                              "({error}).", folder=result.folder, error=exc) + extra) from exc
     return result
 
 
@@ -642,14 +672,19 @@ def backfill(save_folder: Path, game_running: bool, now: datetime | None = None,
     return out
 
 
-def summary(s: Snapshot) -> str:
+def summary(s: Snapshot, tr=T) -> str:
     """One family member as the Tools tab lists them (as the Virtual Families 2 patcher's vf2_revive.summary): their
-    name, the age they would come back at, where they were found and what is not exact."""
+    name, the age they would come back at, where they were found and what is not exact. ``tr``: E for the words
+    Repair Saves & Logs' "Repaired" record writes."""
     years = s.revive_units() // UNITS_PER_YEAR
-    unsure = [f for f in FIELDS if s.mark(f) != EXACT]
-    return (f"{s.whole_name or s.name}: returns at {years} ({MARK_WORDS[s.mark('age at death')]}); "
-            f"from {SOURCES.get(s.source, '?')}"
-            + (f"; not exact: {', '.join(unsure)}" if unsure else "; every detail exact"))
+    unsure = [tr(FIELD_WORDS[f]) for f in FIELDS if s.mark(f) != EXACT]
+    source = tr(SOURCES[s.source]) if s.source in SOURCES else "?"
+    if unsure:
+        return tr("revive_backfill.summary_unsure", "{name}: returns at {years} ({mark}); from {source}; not exact: "
+                  "{fields}", name=s.whole_name or s.name, years=years, mark=tr(MARK_WORDS[s.mark('age at death')]),
+                  source=source, fields=", ".join(unsure))
+    return tr("revive_backfill.summary_exact", "{name}: returns at {years} ({mark}); from {source}; every detail exact",
+              name=s.whole_name or s.name, years=years, mark=tr(MARK_WORDS[s.mark('age at death')]), source=source)
 
 
 def report(results: list[FolderResult]) -> str:

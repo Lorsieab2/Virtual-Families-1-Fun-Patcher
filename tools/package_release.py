@@ -27,8 +27,10 @@ patcher's "Virtual Villagers Fun Patcher Files"), holding the rest, which the tw
   and logos in tree_pictures/), the Game Text tool and Render Unicode with In-Game Fonts' shared text rule
   (vf1_text.py, vf1_names.py -- the whole names of the one name limit --, vf1_game_fonts.py, vf1_glyph_gdi.py, vf1_glyph_maker.py, vf1_game_text.py, vf1_unicode_font.py,
   vf1_emoji.py and vf1_glyph_color.py -- colour emoji --, and payload/UnicodeText), stub.json, payload/vf1fun.dll,
-  patcher_icon.ico and patcher_icon.png (Virtual Families 1's own icon, from patcher/assets/), and picture_kit/ (the
-  Fish and Plant Tycoon patcher's picture kit, src/picture_kit, byte for byte)
+  patcher_icon.ico and patcher_icon.png (Virtual Families 1's own icon, from patcher/assets/), picture_kit/ (the
+  Fish and Plant Tycoon patcher's picture kit, src/picture_kit, byte for byte), and HD Graphics' install step
+  package_hd_art.py (src/, the Virtual Villagers Fun Patcher's, byte for byte) with its art, hd_art/<k>x/ (from
+  assets/hd_art/vf1/<k>x/, when committed)
 
 manifest.json gets the version and the SHA-256 and size of every payload
 file, which the patcher checks before it installs them. No game files.
@@ -130,6 +132,8 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
         "vf1_translation_limits.json": (ROOT / "data" / "vf1_translation_limits.json").read_bytes(),
         # ... and the lines the patches add (tools/vf1_patch_text.py), after the game's in the template
         "vf1_patch_strings.json": (ROOT / "data" / "vf1_patch_strings.json").read_bytes(),
+        # ... and the lines of the patcher's own windows (tools/vf1_window_strings.py), after those
+        "vf1_window_strings.json": (ROOT / "data" / "vf1_window_strings.json").read_bytes(),
     }
     # Every module in patcher/: the tools import each other, some only when a window opens (the Picture Maker's
     # Every picture tab loads vf1_game_art, vf1_art_*, vf1_jpeg and vf1_small_formats), so a hand-kept list
@@ -160,12 +164,42 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
     # the skin masks' sheet list and hashes: the Skin Tones "?" preview (vf1_skin_art.mask_info) checks the player's
     # sheets against it (the masks themselves are payload above: Skin Tones installs them)
     files["payload/SkinMasks/masks.json"] = (ROOT / "patcher" / "payload" / "SkinMasks" / "masks.json").read_bytes()
+    # HD Graphics (the Upscaling tab; the owner, 2026-12-11: the pre-made 4x art ships in the patcher): its install step
+    # (src/package_hd_art.py, the Virtual Villagers Fun Patcher's, byte for byte) beside the modules, and each
+    # committed art folder (assets/hd_art/vf1/<k>x: listing.json and its PNGs) as hd_art/<k>x, where
+    # vf1_patcher.hd_art_source finds it; the patcher installs the chosen scale into the game's patcher folder.
+    files["package_hd_art.py"] = (ROOT / "src" / "package_hd_art.py").read_bytes()
+    art_files = hd_art_files()
     entries.update({f"{vf1_patcher.BUNDLE_FOLDER}/{name}": data for name, data in files.items()})
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"{top}.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
         for name, data in entries.items():
             z.writestr(f"{top}/{name}", data)
+        for name, path in art_files.items():   # PNGs are compressed already: stored, read from disk one at a time
+            z.write(path, f"{top}/{vf1_patcher.BUNDLE_FOLDER}/{name}",
+                    compress_type=zipfile.ZIP_STORED if path.suffix.lower() in (".png", ".dds") else zipfile.ZIP_DEFLATED)
+    return out
+
+
+HD_ART = ROOT / "assets" / "hd_art" / "vf1"
+
+
+def hd_art_files(art_root: Path = HD_ART) -> dict[str, Path]:
+    """The HD art a release ships: every assets/hd_art/vf1/<k>x folder with a listing (package_hd_art.shipped_files:
+    listing.json and every PNG; a .dds only when the build made it, numpy being on the build PC) as hd_art/<k>x/...
+    Every file the listing names must be there."""
+    sys.path.insert(0, str(ROOT / "src"))
+    import package_hd_art
+    out: dict[str, Path] = {}
+    for listing in sorted(art_root.glob("*x/listing.json")):
+        art = listing.parent
+        for path in package_hd_art.shipped_files(art):
+            if path.suffix.lower() == ".dds" and not path.is_file():
+                continue
+            if not path.is_file():
+                raise SystemExit(f"HD art: {path} is named in {listing} but missing")
+            out[f"hd_art/{art.name}/{path.relative_to(art).as_posix()}"] = path
     return out
 
 

@@ -17,6 +17,7 @@ import faulthandler
 import os
 import struct
 import tkinter as tk
+from tkinter import ttk
 from pathlib import Path
 
 import pytest
@@ -200,6 +201,57 @@ def test_the_tab_finds_shows_and_saves(window, game, tmp_path):
     found = list(target.rglob("*.png"))
     assert found and all(pi.decode_png(p.read_bytes()).width == 50 for p in found)
     assert "picture(s) saved" in window.last_message
+
+
+def test_everything_as_the_virtual_villagers_patchers(window, tmp_path):
+    """The tab is "Everything", with VV's count column, horizontal scroll bar, "Save all of this..." and the
+    category box with "Save all..." (vv_picture_studio_everything.py)."""
+    notebook = window.notebook
+    assert notebook.tab(window.all_tab, "text") == "Everything"
+    tree = window.all_tree
+    assert tree.heading("#0", "text") == "What the game draws" and tree.heading("count", "text") == "Pictures"
+    assert str(window.all_hbar.cget("orient")) == "horizontal"
+    cat = window.ensure_catalogue()
+    tops = {tree.item(n, "text"): int(tree.set(n, "count")) for n in tree.get_children()}
+    assert tops == {c: sum(1 for a in cat.arts if a.category.split("/")[0] == c) for c in tops}
+    assert sum(tops.values()) == len(cat.arts)
+    window.open_all_groups()
+    assert all(tree.set(n, "count") == "1" for n in window.all_nodes)
+    categories = list(window.category_box.cget("values"))
+    assert categories[0] == "Every category" and window.category_var.get() == "Every category"
+    assert categories[1:] == sorted(tops, key=lambda c: pm.CATEGORY_RANK[c])
+    # Save all of this: nothing picked, then the picked one's group
+    tree.selection_set(())
+    assert window.save_this(str(tmp_path)) is None and window.last_message == "Pick something in the list first."
+    window.select_art("sheets/fridgestates.png/4")
+    art = window.selected_art()
+    target = window.save_this(str(tmp_path))
+    assert target.name == art.category.replace("/", " - ")
+    assert len(list(target.rglob("*.png"))) == sum(1 for a in cat.arts if a.category == art.category)
+    # Save all: one category, then every category; " (2)" when the folder is taken
+    first = categories[1]
+    window.category_box.current(1)
+    target = window.save_category(str(tmp_path))
+    assert target.name == f"Virtual Families - {first}"
+    assert len(list(target.rglob("*.png"))) == tops[first]
+    assert window.save_category(str(tmp_path), category=first).name == f"Virtual Families - {first} (2)"
+    window.category_box.current(0)
+    target = window.save_category(str(tmp_path))
+    assert target.name == "Virtual Families - Everything"
+    assert len({p.relative_to(target).parts[0] for p in target.rglob("*.png")} & set(tops)) > 1   # a folder each
+    assert window.last_message.startswith(f"{len(list(target.rglob('*.png')))} picture(s) saved in {target}")
+    assert window.save_category(str(tmp_path), category="No such category") is None
+    assert window.last_message == "There is nothing to save for this game yet."
+    # The kept buttons
+    texts = {w.cget("text") for w in _all_widgets(window.all_tab) if isinstance(w, ttk.Button)}
+    assert {"Save PNG...", "Save all of this...", "Save all...", "Save all in this group...", "Save all shown...",
+            "Stop saving"} <= texts
+
+
+def _all_widgets(widget):
+    for child in widget.winfo_children():
+        yield child
+        yield from _all_widgets(child)
 
 
 def test_save_arts_reports_missing_and_stops(files, tmp_path):

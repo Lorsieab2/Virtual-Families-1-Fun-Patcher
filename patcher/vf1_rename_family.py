@@ -76,6 +76,7 @@ import vf1_names
 import vf1_save as save_format
 import vf1_save_backup as save_backup
 import vf1_text
+from vf1_window_text import T
 
 SLOTS = (1, 2, 3, 4, 5)
 BACKUP_LABEL = save_backup.BEFORE_RENAME
@@ -108,9 +109,11 @@ def room_used(name: str) -> int:
 
 def room_text(name: str) -> str:
     """The name box's counter: "7 / 1200 bytes (7 characters)", saying when the save keeps a short form."""
-    text = f"{room_used(name)} / {MAX_LENGTH} bytes ({vf1_text.char_count(name)} characters)"
+    text = T("rename_family.room", "{used} / {most} bytes ({chars} characters)", used=room_used(name), most=MAX_LENGTH,
+             chars=vf1_text.char_count(name))
     if len(vf1_text.encode(name)) > FIELD_BYTES:
-        text += " (the save keeps a short form; the whole name is in its Names file)"
+        text += T("rename_family.room_short_form",
+                  " (the save keeps a short form; the whole name is in its Names file)")
     return text
 
 
@@ -138,15 +141,16 @@ def options_path(folder: Path) -> Path:
 def name_problem(name: str) -> str | None:
     """Why ``name`` cannot be a family name, or None if it can."""
     if not name:
-        return "Type a name."
+        return T("rename_family.type_a_name", "Type a name.")
     bad = sorted({ch for ch in name if not printable(ch)})
     if bad:
         shown = " ".join(repr(ch) for ch in bad)
-        return f"Virtual Families cannot use these characters in a name: {shown}."
+        return T("rename_family.bad_characters", "Virtual Families cannot use these characters in a name: {chars}.",
+                 chars=shown)
     if room_used(name) > MAX_LENGTH:
         return vf1_names.name_problem(name)
     if not name.strip(" "):
-        return "A name cannot be only spaces."
+        return T("rename_family.only_spaces", "A name cannot be only spaces.")
     return None
 
 
@@ -217,8 +221,9 @@ class SlotInfo:
     @property
     def label(self) -> str:
         if self.name is None:
-            return f"Save {self.slot}: (empty)"
-        return f"Save {self.slot}: {self.name or '(no name)'}"
+            return T("rename_family.slot_empty", "Save {slot}: (empty)", slot=self.slot)
+        return T("rename_family.slot_label", "Save {slot}: {name}", slot=self.slot,
+                 name=self.name or T("rename_family.no_name", "(no name)"))
 
 
 def read_slots(folder: Path) -> list[SlotInfo]:
@@ -235,19 +240,22 @@ def read_slots(folder: Path) -> list[SlotInfo]:
         try:
             data = path.read_bytes()
         except FileNotFoundError:
-            slots.append(SlotInfo(slot, None, "This slot has no family."))
+            slots.append(SlotInfo(slot, None, T("rename_family.no_family", "This slot has no family.")))
             continue
         except OSError as exc:
-            slots.append(SlotInfo(slot, None, f"The save could not be read: {exc}"))
+            slots.append(SlotInfo(slot, None, T("rename_family.save_unreadable", "The save could not be read: {error}",
+                                                error=exc)))
             continue
         name = save_name(data)
         if name is not None:
             name = book.full(slot, name)          # a short form is shown as the whole name (vf1_names)
         info = SlotInfo(slot, name)
         if name is None:
-            info.problem = f"{path.name} is not a Virtual Families save this tool can read."
+            info.problem = T("rename_family.not_a_save", "{file} is not a Virtual Families save this tool can read.",
+                             file=path.name)
         elif not options_ok:
-            info.problem = f"The slot menu file {options_path(folder).name} could not be read."
+            info.problem = T("rename_family.menu_unreadable", "The slot menu file {file} could not be read.",
+                             file=options_path(folder).name)
         slots.append(info)
     return slots
 
@@ -261,7 +269,8 @@ def _with_name(data: bytes, offset: int, width: int, name: str) -> bytes:
     """``data`` with the field at ``offset`` holding ``name``, NUL-padded."""
     encoded = vf1_text.encode(name)
     if len(encoded) + 1 > width:
-        raise RenameError(f"{name!r} does not fit a {width}-byte name field.")
+        raise RenameError(T("rename_family.does_not_fit", "{name} does not fit a {width}-byte name field.",
+                            name=repr(name), width=width))
     return data[:offset] + encoded + b"\0" * (width - len(encoded)) + data[offset + width:]
 
 
@@ -281,7 +290,7 @@ def _write_atomically(path: Path, data: bytes) -> None:
             pass
         raise
     if path.read_bytes() != data:
-        raise RenameError(f"{path.name} did not read back as written.")
+        raise RenameError(T("rename_family.not_read_back", "{file} did not read back as written.", file=path.name))
 
 
 @dataclass
@@ -315,12 +324,14 @@ def _refuse_if_running(folder: Path, processes: save_backup.ProcessController) -
     try:
         running = processes.find(exe)
     except (OSError, save_backup.BackupError) as exc:
-        raise RenameError(f"Could not check whether {exe} is running, so nothing was changed ({exc}).") from exc
+        raise RenameError(T("rename_family.not_checked",
+                            "Could not check whether {exe} is running, so nothing was changed ({error}).",
+                            exe=exe, error=exc)) from exc
     if running:
-        raise GameRunning(
-            f"{exe} is running. Close the game first (quit it normally from its menu): it saves by itself "
-            "every 10 minutes and when it quits, which would put the old name back. Nothing was changed."
-        )
+        raise GameRunning(T(
+            "rename_family.running",
+            "{exe} is running. Close the game first (quit it normally from its menu): it saves by itself "
+            "every 10 minutes and when it quits, which would put the old name back. Nothing was changed.", exe=exe))
 
 
 @dataclass
@@ -344,7 +355,8 @@ def stored_name(folder: Path, slot: int, new_name: str) -> tuple[str, NamesChang
     except FileNotFoundError:
         original = None
     except OSError as exc:
-        raise RenameError(f"Could not read {path.name}: {exc}") from exc
+        raise RenameError(T("rename_family.could_not_read", "Could not read {file}: {error}", file=path.name,
+                            error=exc)) from exc
     book.add(slot, entry)
     return stored, NamesChange(path, original, vf1_names.render(book.slots[slot]))
 
@@ -356,26 +368,32 @@ def plan_save_changes(folder: Path, slot: int, new_name: str) -> tuple[str, list
     try:
         data = save.read_bytes()
     except FileNotFoundError as exc:
-        raise RenameError(f"Save {slot} has no family ({save.name} is missing).") from exc
+        raise RenameError(T("rename_family.no_family_in", "Save {slot} has no family ({file} is missing).", slot=slot,
+                            file=save.name)) from exc
     except OSError as exc:
-        raise RenameError(f"Could not read {save.name}: {exc}") from exc
+        raise RenameError(T("rename_family.could_not_read", "Could not read {file}: {error}", file=save.name,
+                            error=exc)) from exc
     old = save_name(data)
     offset = _save_name_offset(data)
     if old is None or offset is None:
-        raise RenameError(f"{save.name} is not a Virtual Families save this tool can read.")
+        raise RenameError(T("rename_family.not_a_save", "{file} is not a Virtual Families save this tool can read.",
+                            file=save.name))
     old_stored = old
     old = vf1_names.Book(folder).full(slot, old)
     if old == new_name:
-        raise RenameError(f"Save {slot} is already called {new_name}.")
+        raise RenameError(T("rename_family.already_called", "Save {slot} is already called {name}.", slot=slot,
+                            name=new_name))
     stored, _ = stored_name(folder, slot, new_name)
     options = options_path(folder)
     try:
         menu = options.read_bytes()
     except OSError as exc:
-        raise RenameError(f"Could not read the slot menu file {options.name}: {exc}") from exc
+        raise RenameError(T("rename_family.menu_could_not_read", "Could not read the slot menu file {file}: {error}",
+                            file=options.name, error=exc)) from exc
     menu_offset = _menu_name_offset(menu, slot)
     if menu_offset is None or menu_name(menu, slot) is None:
-        raise RenameError(f"The slot menu file {options.name} is not one this tool can read.")
+        raise RenameError(T("rename_family.menu_not_readable",
+                            "The slot menu file {file} is not one this tool can read.", file=options.name))
     changes = [FileChange(save, data, _with_name(data, offset, FAMILY_NAME_FIELD, stored))]
     for step in GENERATIONS:
         path = save_path(folder, slot + step)
@@ -384,7 +402,8 @@ def plan_save_changes(folder: Path, slot: int, new_name: str) -> tuple[str, list
         except FileNotFoundError:
             continue
         except OSError as exc:
-            raise RenameError(f"Could not read {path.name}: {exc}") from exc
+            raise RenameError(T("rename_family.could_not_read", "Could not read {file}: {error}", file=path.name,
+                                error=exc)) from exc
         older_offset = _save_name_offset(older)
         if older_offset is None or save_name(older) != old_stored:
             continue        # another family, or not a save: left alone
@@ -449,7 +468,8 @@ def plan_log_notes(folder: Path, slot: int, old: str, new: str, when: datetime) 
                 number = max([number] + [int(n) + 1 for n in _RENAMED.findall(text)])
         data = path.read_bytes()
     except OSError as exc:
-        raise RenameError(f"Could not read the log {path.name}: {exc}") from exc
+        raise RenameError(T("rename_family.log_could_not_read", "Could not read the log {file}: {error}",
+                            file=path.name, error=exc)) from exc
     prefix = b"" if not data or data.endswith(b"\n") else b"\r\n"
     return [LogNote(path, len(data), prefix + history_record(old, new, when, number).encode("utf-8"))]
 
@@ -487,7 +507,7 @@ def rename_family(
     read back, and any failure restores every file already changed.
     """
     if slot not in SLOTS:
-        raise RenameError(f"There is no save slot {slot}.")
+        raise RenameError(T("rename_family.no_slot", "There is no save slot {slot}.", slot=slot))
     problem = name_problem(new_name)
     if problem is not None:
         raise RenameError(problem)
@@ -502,7 +522,8 @@ def rename_family(
     try:
         backup = save_backup.copy_save_folder(folder, when, suffix=BACKUP_LABEL)
     except save_backup.BackupError as exc:
-        raise RenameError(f"The backup before renaming failed, so nothing was changed. {exc}") from exc
+        raise RenameError(T("rename_family.backup_failed", "The backup before renaming failed, so nothing was changed. "
+                            "{error}", error=exc)) from exc
     # The backup took a moment; the game may have been started meanwhile.
     _refuse_if_running(folder, controller)
     done: list[FileChange] = []
@@ -512,27 +533,31 @@ def rename_family(
         if names is not None:                       # the whole name first: a short form never stands alone
             current = names.path.read_bytes() if names.path.exists() else None
             if current != names.original:
-                raise RenameError(f"{names.path.name} changed while it was being renamed.")
+                raise RenameError(T("rename_family.changed_meanwhile", "{file} changed while it was being renamed.",
+                                    file=names.path.name))
             names.path.parent.mkdir(parents=True, exist_ok=True)
             names_written = True
             _write_atomically(names.path, names.updated)
         for change in changes:
             if change.path.read_bytes() != change.original:
-                raise RenameError(f"{change.path.name} changed while it was being renamed.")
+                raise RenameError(T("rename_family.changed_meanwhile", "{file} changed while it was being renamed.",
+                                    file=change.path.name))
             done.append(change)
             _write_atomically(change.path, change.updated)
         for note in notes:
             appended.append(note)
             with note.path.open("ab") as handle:
                 if handle.tell() != note.original_size:
-                    raise RenameError(f"{note.path.name} changed while it was being renamed.")
+                    raise RenameError(T("rename_family.changed_meanwhile", "{file} changed while it was being renamed.",
+                                        file=note.path.name))
                 handle.write(note.text)
                 handle.flush()
                 os.fsync(handle.fileno())
             with note.path.open("rb") as handle:
                 handle.seek(note.original_size)
                 if handle.read() != note.text:
-                    raise RenameError(f"{note.path.name} did not read back as written.")
+                    raise RenameError(T("rename_family.not_read_back", "{file} did not read back as written.",
+                                        file=note.path.name))
         # Read every file back through the same readers the listing uses.
         options = options_path(folder)
         for change in changes:
@@ -540,13 +565,15 @@ def rename_family(
             if change in children:
                 if data != change.updated or not any(
                         children_match(change.path, other.updated) for other in changes if other not in children):
-                    raise RenameError(f"{change.path.name} does not match the renamed save.")
+                    raise RenameError(T("rename_family.no_match", "{file} does not match the renamed save.",
+                                        file=change.path.name))
                 continue
             holds = (menu_name(data, slot) if change.path == options else save_name(data)) == stored
             if not holds:
-                raise RenameError(f"{change.path.name} does not hold the new name.")
+                raise RenameError(T("rename_family.no_new_name", "{file} does not hold the new name.",
+                                    file=change.path.name))
         if vf1_names.Book(folder).full(slot, stored) != new_name:
-            raise RenameError("The slot's Names file does not hold the new name.")
+            raise RenameError(T("rename_family.names_no_new_name", "The slot's Names file does not hold the new name."))
     except (OSError, RenameError) as exc:
         problems = _restore(done, appended)
         if names_written:
@@ -558,13 +585,14 @@ def rename_family(
             except (OSError, RenameError) as undo:
                 problems.append(f"{names.path.name}: {undo}")
         if problems:
-            raise RenameError(
-                f"The rename failed ({exc}) and these files could not be put back: "
-                f"{'; '.join(problems)}. Your backup is in {backup.backup_folder}."
-            ) from exc
-        raise RenameError(
-            f"The rename failed ({exc}); every file was put back as it was. A backup is in {backup.backup_folder}."
-        ) from exc
+            raise RenameError(T(
+                "rename_family.failed_not_put_back",
+                "The rename failed ({error}) and these files could not be put back: {files}. Your backup is in "
+                "{backup}.", error=exc, files="; ".join(problems), backup=backup.backup_folder)) from exc
+        raise RenameError(T(
+            "rename_family.failed_put_back",
+            "The rename failed ({error}); every file was put back as it was. A backup is in {backup}.", error=exc,
+            backup=backup.backup_folder)) from exc
     return RenameResult(folder, slot, old, new_name, backup,
                         [change.path for change in changes if change not in children] + ([names.path] if names else []),
                         [note.path for note in notes],

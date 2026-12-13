@@ -40,9 +40,10 @@ import vf1_family_history as history
 import vf1_last_names as ln
 import vf1_names
 import vf1_text
+from vf1_window_text import E, T, W
 
 KIND_ID = "cut_names"
-LABEL = "Restore names the Details screen cut short"
+LABEL = W("log_tools.kind.cut_names", "Restore names the Details screen cut short")
 
 DETAILS_BOX = 105          # the stock name box: 21 spaces of SegoeUiBold18 (0x44A69E), 76..181 (details_names.inc)
 DETAILS_ROOM = 18          # GetText(.., 0x13) keeps 18 bytes (0x44BCE1, 0x44BDDE)
@@ -86,17 +87,26 @@ class Cut:
     def key(self) -> tuple:
         return self.member.key
 
-    def line(self) -> str:
-        """"<cut> -> <whole> (why)": the Repaired record's "Changed:" line (vf1_retro_renames reads it)."""
+    def line(self, tr=T) -> str:
+        """"<cut> -> <whole> (why)": the checklist's line, and with ``tr`` E the Repaired record's "Changed:" line
+        (vf1_retro_renames reads it)."""
         m = self.member
-        return (f"{m.name} -> {self.full} ({'Female' if m.sex == 1 else 'Male'}, head {m.head}, body {m.body}, "
-                f"age {m.years}: the Details screen cut it; the Family History log keeps the whole name)")
+        sex = tr("cut_names.female", "Female") if m.sex == 1 else tr("cut_names.male", "Male")
+        return tr("cut_names.line", "{old} -> {new} ({sex}, head {head}, body {body}, age {age}: the Details screen "
+                  "cut it; the Family History log keeps the whole name)", old=m.name, new=self.full, sex=sex,
+                  head=m.head, body=m.body, age=m.years)
 
 
 @dataclass
 class Found:
     cuts: list[Cut] = field(default_factory=list)
-    notes: list[str] = field(default_factory=list)      # what is left as it is, and why
+    notes: list[str] = field(default_factory=list)      # what is left as it is, and why (the window's words)
+    log_notes: list[str] = field(default_factory=list)  # the same, in English (the logs)
+
+    def note(self, shown: str, logged: str) -> None:
+        if shown not in self.notes:
+            self.notes.append(shown)
+            self.log_notes.append(logged)
 
     @property
     def renamed(self) -> dict[tuple, str]:
@@ -172,7 +182,7 @@ def find(folder: Path, slot: int, entries: list | None = None) -> Found:
     for m in members:
         if book.full(slot, m.stored) != m.stored or m.name.endswith(vf1_names.MARK):
             continue                                    # a short form: its whole name is the Names file's
-        sex = "Female" if m.sex == 1 else "Male"
+        sex = next((word for word, code in SEX.items() if code == m.sex), "")     # as the log writes it
         found = sorted({name for (name, head, body), seen in sexes.items()
                         if (head, body) == (m.head, m.body) and could_be_cut(name, m.name)
                         and (not seen or seen == {sex} or bool({name, m.name} & sex_changed))
@@ -181,14 +191,15 @@ def find(folder: Path, slot: int, entries: list | None = None) -> Found:
         if not found:
             continue
         if same[m.key] > 1:
-            note = (f"{same[m.key]} living family members are called {m.name} ({sex}, head {m.head}, body {m.body}), "
-                    f"so which of them is {' or '.join(found)} cannot be told; their names are left as they are")
-            if note not in out.notes:
-                out.notes.append(note)
+            out.note(*(tr("cut_names.note_alike", "{count} living family members are called {name} (head {head}, "
+                          "body {body}), so which of them is {whole} cannot be told; their names are left as they are",
+                          count=same[m.key], name=m.name, head=m.head, body=m.body, whole=" / ".join(found))
+                       for tr in (T, E)))
             continue
         if len(found) > 1:
-            out.notes.append(f"{m.name} ({sex}, head {m.head}, body {m.body}) could be {' or '.join(found)}; the name "
-                             "is left as it is")
+            out.note(*(tr("cut_names.note_several", "{name} (head {head}, body {body}) could be {whole}; the name "
+                          "is left as it is", name=m.name, head=m.head, body=m.body, whole=" / ".join(found))
+                       for tr in (T, E)))
             continue
         out.cuts.append(Cut(m, found[0]))
     return out
