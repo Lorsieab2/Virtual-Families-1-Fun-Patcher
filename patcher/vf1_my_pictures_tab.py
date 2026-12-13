@@ -12,6 +12,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import colorchooser, filedialog, ttk
 
+import scroll_both
 import vf1_my_pictures as mp
 import vf1_picture_image as pi
 from vf1_window_text import T, W
@@ -74,10 +75,7 @@ class MyPicturesTab:
         self.tree.column("#0", width=260)
         self.tree.column("size", width=90, stretch=False)
         self.tree.column("yours", width=110, stretch=False)
-        scroll = ttk.Scrollbar(left, orient="vertical", command=self.tree.yview)
-        self.tree.configure(yscrollcommand=scroll.set)
-        scroll.pack(side="right", fill="y")
-        self.tree.pack(side="left", fill="both", expand=True)
+        scroll_both.bars(self.tree, left)               # both bars, always shown (the owner, 2026-12-12)
         self.tree.bind("<<TreeviewSelect>>", lambda _e: self._slot_picked())
 
         right = ttk.Frame(tab)
@@ -112,8 +110,9 @@ class MyPicturesTab:
         ttk.Label(make, text=T("my_pictures.text", "Text:")).grid(row=2, column=0, sticky="nw", pady=(4, 0))
         text_row = ttk.Frame(make)
         text_row.grid(row=2, column=1, sticky="we", pady=(4, 0))
-        self.text_box = tk.Text(text_row, width=40, height=3, wrap="none", undo=True)
-        self.text_box.pack(side="left")
+        text_holder, self.text_box = scroll_both.scrolled(text_row, tk.Text, width=40, height=3, wrap="none",
+                                                          undo=True)
+        text_holder.pack(side="left")
         self.text_box.bind("<<Modified>>", self._text_modified)
         text_options = ttk.Frame(text_row)
         text_options.pack(side="left", padx=(8, 0), anchor="n")

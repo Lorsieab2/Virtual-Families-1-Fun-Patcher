@@ -79,7 +79,7 @@ def test_vf1fun_installs_the_button_and_loads_head_look():
     assert "BuyQuestionText(text, 600, Tr(kDuRows[row].name), cost);" in inc       # VV's question, CR LF (vf1fun.cpp)
     for words in ("Press ESC to exit this menu.",
                   "Warning: This will change the family member's head genetics.", "%ls completed.",
-                  "Not enough money.", "No changes were needed. No money has been charged."):
+                  "Not enough money.", "No changes were needed. No money has been deducted."):
         assert words in inc, words
     assert re.findall(r'TR_N\(L"(Grant Youth|Grant Running|Set Age to 18|Change Appearance)"\), TR_N\(L"[^"]+"\), (\d+) \}', inc) == \
         [("Grant Youth", "50000"), ("Grant Running", "40000"), ("Set Age to 18", "50000"), ("Change Appearance", "5000")]

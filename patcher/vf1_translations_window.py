@@ -16,14 +16,15 @@ from pathlib import Path
 import re
 import subprocess
 import tkinter as tk
-from tkinter import filedialog, messagebox, simpledialog, ttk
+from tkinter import filedialog, messagebox, ttk
 import webbrowser
 
 import threading
 
 import translation_format as tfmt
 import vf1_translation_strings as tstr
-from vf1_scrollbars import FlowRow, window_page, wrap_to_width
+import scroll_both
+from vf1_scrollbars import AlwaysScrollbar, FlowRow, scrolled_listbox, window_page, wrap_to_width
 import vf1_translations as tr
 import vf1_translations_github as ghub
 import vf1_screen_edge as se
@@ -37,6 +38,9 @@ GAMES = tfmt.GAME_TITLES
 ENGLISH = W("translations.english_original", "English (original)")
 OTHER_LANGUAGE = W("translations.other_language", "Other language...")
 AUTOSAVE_MS = 800
+# The window's opening size; it opens taller by its list's horizontal bar (always shown since 2026-12-12).
+WIDTH, HEIGHT = 760, 620
+SCREEN_MARGIN = 120             # what the opening size leaves of the screen's height (the taskbar and the title bar)
 
 # The guide's last line, filled with the share words, the address and translation_format's email message.
 HELP_SHARE = W("translations.help_share", "{invite} {how} You need a free GitHub account ({url}). {email_message}")
@@ -180,7 +184,7 @@ class TranslationsWindow:
 
         win = self.window = tk.Toplevel(master)
         win.title(T(TITLE))
-        win.geometry("760x620")
+        win.geometry(f"{WIDTH}x{HEIGHT}")
         win.minsize(640, 520)
         # The page scrolls only when the window is smaller than it can shrink to (the list gives way first).
         frame = window_page(win, padding=12, give=lambda: self.listbox.winfo_reqheight() - 40)
@@ -220,14 +224,22 @@ class TranslationsWindow:
                                             padding=10)
         # Several at once: click, Ctrl+click, Shift+click (Tk's "extended" mode), Ctrl+A and Select All.
         # Selecting here never changes the game's language; that is only the box above.
-        self.listbox = tk.Listbox(group, height=7, activestyle="none", selectmode="extended", exportselection=False)
+        # Both scroll bars, always shown (the owner, 2026-12-12).
+        list_box, self.listbox = scrolled_listbox(group, height=7, activestyle="none", selectmode="extended",
+                                                  exportselection=False)
         self.listbox.bind("<Double-Button-1>", lambda _e: self.edit())
         for sequence in ("<Control-a>", "<Control-A>", "<<SelectAll>>"):
             self.listbox.bind(sequence, self._select_all_key)
             win.bind(sequence, self._select_all_key)
         under_list = ttk.Frame(group)
         under_list.pack(side="bottom", fill="x")
-        self.listbox.pack(fill="both", expand=True)
+        list_box.pack(fill="both", expand=True)
+        # The list's horizontal bar, always shown (the owner, 2026-12-12), would take its height from the list's rows:
+        # the window opens that much taller, so the list shows as many rows as before, never past the screen.
+        across = max((bar.winfo_reqheight() for bar in list_box.winfo_children()
+                      if isinstance(bar, AlwaysScrollbar) and str(bar.cget("orient")) == "horizontal"), default=0)
+        room = win.winfo_screenheight() - SCREEN_MARGIN
+        win.geometry(f"{WIDTH}x{HEIGHT + max(0, min(across, room - HEIGHT))}")
         group = under_list
         wrap_to_width(ttk.Label(group, justify="left", foreground="#666666",
                                 text=T("translations.list_hint", "Click to select; Ctrl+click or Shift+click to "
@@ -384,11 +396,11 @@ class TranslationsWindow:
         name = self.new_language.get()
         code = dict(tr.LANGUAGES).get(name, "")
         if self.new_language_box.current() == len(tr.LANGUAGES):         # the last row: Other language...
-            name = (simpledialog.askstring(T(TITLE), T("translations.own_name", "The language's own name (as its "
+            name = (scroll_both.ask_string(T(TITLE), T("translations.own_name", "The language's own name (as its "
                                                      "speakers write it):"), parent=self.window) or "").strip()
             if not name:
                 return None
-            code = (simpledialog.askstring(T(TITLE), T("translations.code", "Its language code (e.g. fr, tr, ja, "
+            code = (scroll_both.ask_string(T(TITLE), T("translations.code", "Its language code (e.g. fr, tr, ja, "
                                                      "zh-Hans); leave empty if you do not know it:"),
                                            parent=self.window) or "").strip()
         if tfmt.contains_email(name) or tfmt.contains_email(code):
@@ -696,8 +708,7 @@ class TranslationsWindow:
     def show_guide(self) -> tk.Toplevel:
         window = tk.Toplevel(self.window)
         window.title(T("translations.guide_title", "How to use: Translations"))
-        frame = ttk.Frame(window, padding=16)
-        frame.pack(fill="both", expand=True)
+        frame = scroll_both.scroll_window(window, padding=16)  # both bars, resizable (the owner, 2026-12-12)
         ttk.Label(frame, text=T(HELP[0]), font=("Segoe UI", 11, "bold")).pack(anchor="w", pady=(0, 8))
         # every line as it is (its {he/she} and {name: ...} are examples, never filled), the last with the share words
         lines = [T(line) for line in HELP[1][:-1]]
@@ -746,18 +757,20 @@ class DownloadDialog:
         win = self.window = tk.Toplevel(master)
         win.title(T("translations.download_title", "Download from GitHub"))
         win.geometry("660x420")
-        frame = ttk.Frame(win, padding=12)
-        frame.pack(fill="both", expand=True)
+        # The window's page, both scroll bars always shown, and resizable (the owner, 2026-12-12); the list has its own.
+        frame = window_page(win, padding=12)
+        scroll_both.always_resizable(win)
         ttk.Label(frame, text=T("translations.download_intro", "Translations in the public translations folder on "
                                 "the patcher's GitHub page. Select one or more (Ctrl+click, Shift+click) and press "
                                 "Download. No account is needed and nothing about you is sent."),
                   wraplength=620).pack(anchor="w")
-        self.tree = ttk.Treeview(frame, columns=[c for c, _t, _w in self.COLUMNS], show="headings",
-                                 selectmode="extended", height=10)
+        # Asks for a few rows: the list fills what the window has left, so the buttons under it stay in view.
+        holder, self.tree = scroll_both.scrolled(frame, ttk.Treeview, columns=[c for c, _t, _w in self.COLUMNS],
+                                                 show="headings", selectmode="extended", height=6)
         for column, title, width in self.COLUMNS:
             self.tree.heading(column, text=T(title))
             self.tree.column(column, width=width, anchor="w")
-        self.tree.pack(fill="both", expand=True, pady=(8, 0))
+        holder.pack(fill="both", expand=True, pady=(8, 0))
         self.status = tk.StringVar(master=win, value=T("translations.reading_list", "Reading the list from GitHub..."))
         ttk.Label(frame, textvariable=self.status, wraplength=620, foreground="#245a9a").pack(anchor="w", pady=(6, 0))
         row = ttk.Frame(frame)
@@ -864,8 +877,7 @@ class CreditDialog:
         win = self.window = tk.Toplevel(master)
         win.title(T("translations.credit_title", "Credit name"))
         win.transient(master)
-        frame = ttk.Frame(win, padding=14)
-        frame.pack(fill="both", expand=True)
+        frame = scroll_both.scroll_window(win, padding=14)     # both bars, resizable (the owner, 2026-12-12)
         ttk.Label(frame, text=T("translations.credit_label", "Credit name (required):"),
                   font=("Segoe UI", 10, "bold")).pack(anchor="w")
         self.var = tk.StringVar(master=win, value="")
@@ -934,8 +946,8 @@ class TranslationEditor:
         win.title(T("translations.editor_title", "Translation editor - {file}", file=self.path.name))
         win.geometry("1100x780")
         win.minsize(820, 560)
-        frame = ttk.Frame(win, padding=8)
-        frame.pack(fill="both", expand=True)
+        # The window's page, both scroll bars always shown (the owner, 2026-12-12); the table and boxes have theirs.
+        frame = window_page(win, padding=8)
         if self.file.fatal:
             ttk.Label(frame, text=T("translations.cannot_edit", "This file cannot be edited here: {problem}",
                                     problem=self.file.fatal), foreground="#c00", wraplength=900).pack(anchor="w")
@@ -967,10 +979,7 @@ class TranslationEditor:
                                     ("translation", T("translations.column_translation", "Translation"), 440)):
             self.tree.heading(column, text=text)
             self.tree.column(column, width=width, stretch=column != "status")
-        bar = ttk.Scrollbar(table, orient="vertical", command=self.tree.yview)
-        self.tree.configure(yscrollcommand=bar.set)
-        self.tree.pack(side="left", fill="both", expand=True)
-        bar.pack(side="right", fill="y")
+        scroll_both.bars(self.tree, table)              # both bars, always shown
         self.tree.tag_configure("error", foreground="#c00")
         self.tree.tag_configure("changed", foreground="#a60")
         self.tree.tag_configure("old", foreground="#888")
@@ -981,11 +990,11 @@ class TranslationEditor:
         self.notes = tk.StringVar(master=win, value="")
         ttk.Label(edit, textvariable=self.notes, foreground="#555", wraplength=1000).pack(anchor="w")
         ttk.Label(edit, text=T("translations.english_label", "English:")).pack(anchor="w")
-        self.english_text = tk.Text(edit, height=4, wrap="word", background="#f3f3f3")
-        self.english_text.pack(fill="x")
+        holder, self.english_text = scroll_both.scrolled(edit, tk.Text, height=4, wrap="word", background="#f3f3f3")
+        holder.pack(fill="x")
         ttk.Label(edit, text=T("translations.translation_label", "Translation:")).pack(anchor="w", pady=(4, 0))
-        self.translation_text = tk.Text(edit, height=5, wrap="word", undo=True)
-        self.translation_text.pack(fill="x")
+        holder, self.translation_text = scroll_both.scrolled(edit, tk.Text, height=5, wrap="word", undo=True)
+        holder.pack(fill="x")
         for widget in (self.english_text, self.translation_text):
             widget.tag_configure("placeholder", foreground="#0057c2", background="#e6efff")
         self.translation_text.bind("<KeyRelease>", lambda _e: self.changed())

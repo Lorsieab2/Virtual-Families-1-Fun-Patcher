@@ -1,52 +1,82 @@
 """Scroll bars for the patcher's lists and windows (the owner, 2026-11-11, for every Fun Patcher: "i wanted the
-sideways scrolling and vertical scrolling everywhere in the patcher").
+sideways scrolling and vertical scrolling everywhere in the patcher"; 2026-12-12: every window shows a horizontal and
+a vertical scroll bar, always, grayed when nothing overflows).
 
-Ported from the Virtual Villagers Fun Patcher's src/vv_scrollbars.py, unchanged. scrolled_listbox() makes a list (the
-family pickers, the backups list) with a vertical and a horizontal bar, each shown only while the list is taller or
-wider than its box, so a list whose lines fit looks exactly as it did before. horizontal_bar() gives a placed Text,
-Canvas or Listbox a horizontal bar that shows only while needed; fill_or_keep_width() lets a scrolling page fill its
-canvas, or keep its own width in a narrower one and scroll sideways to the rest; Shift + the mouse wheel scrolls
-sideways (shifted, scroll_sideways).
+Ported from the Virtual Villagers Fun Patcher's src/vv_scrollbars.py, and built, as that one now is, on the shared
+scroll_both.py (copied byte for byte: data/scroll_both_tk_source.json). Every bar here is a scroll_both.AlwaysScrollbar:
+always on screen, grayed (disabled) while there is nothing to scroll its way, never taken away. scrolled_listbox()
+makes a list (the family pickers, the backups list) with a vertical and a horizontal bar. horizontal_bar() gives a
+placed Text, Canvas or Listbox a horizontal bar; fill_or_keep_width() lets a scrolling page fill its canvas, or keep
+its own width in a narrower one and scroll sideways to the rest; window_page() gives a whole window both bars and
+open_page_window() opens it at its controls' size, resizable; Shift + the mouse wheel scrolls sideways (shifted,
+scroll_sideways).
+
+scroll_both's own words (its question boxes' OK and Cancel, its number checks) go through the window-text lookup:
+SCROLL_BOTH_WORDS, installed by use_window_text() when the patcher starts.
 """
 from __future__ import annotations
 
 import tkinter as tk
 from tkinter import ttk
 
-SHIFT = 0x0001                                  # the Shift bit of a Tk event's state
+import scroll_both
+from scroll_both import SHIFT, AlwaysScrollbar, always_resizable, shifted  # noqa: F401 (SHIFT: used by importers)
+from vf1_window_text import T, W
+
+# scroll_both's own words (scroll_both.TEXTS: key -> English), as window lines. Its English is VV's: a line whose
+# English there has changed is shown in that English until it is declared here again (scroll_both_text).
+SCROLL_BOTH_WORDS = {
+    "ok": W("scroll_both.ok", "OK"),
+    "cancel": W("scroll_both.cancel", "Cancel"),
+    "whole_number": W("scroll_both.whole_number", "Please type a whole number."),
+    "smallest": W("scroll_both.smallest", "The smallest allowed is {minvalue}."),
+    "largest": W("scroll_both.largest", "The largest allowed is {maxvalue}."),
+}
 
 
-def shifted(event) -> bool:
-    """True when Shift is held: the wheel then scrolls sideways."""
-    try:
-        return bool(int(event.state) & SHIFT)
-    except (AttributeError, TypeError, ValueError):
-        return False
+def scroll_both_text(key: str, default: str) -> str:
+    """scroll_both's lookup(key, default): its word `key` in the chosen translation, else `default` (its English)."""
+    line = SCROLL_BOTH_WORDS.get(key)
+    if line is None or str(line) != default:
+        return default
+    return T(line)
 
 
-class AutoScrollbar(ttk.Scrollbar):
-    """A scroll bar (horizontal unless told otherwise) that is on screen only while there is
-    something to scroll."""
+def use_window_text() -> None:
+    """Has scroll_both show its own words through the window-text lookup (once, when the patcher starts)."""
+    scroll_both.set_text(scroll_both_text)
+
+
+class AutoScrollbar(AlwaysScrollbar):
+    """A scroll bar (horizontal unless told otherwise) put on screen by `show` and kept there: grayed while there is
+    nothing to scroll, never taken away (the owner, 2026-12-12). `hide` is kept for the callers' signatures and is
+    not used."""
 
     def __init__(self, master, show, hide, orient: str = "horizontal", **options) -> None:
         super().__init__(master, orient=orient, **options)
         self._show, self._hide = show, hide
         self.shown = False
 
+    def place_now(self) -> None:
+        """Puts the bar on screen (once), grayed until there is something to scroll."""
+        if self.shown:
+            return
+        try:
+            self._show(self)
+        except tk.TclError:
+            return                                              # not yet placeable (or the window is closing)
+        self.shown = True
+        super().set(0.0, 1.0)
+
     def set(self, first, last) -> None:                          # noqa: A003 (Tk's name)
-        needed = float(first) > 0.0 or float(last) < 1.0
-        if needed != self.shown:
-            self.shown = needed
-            try:
-                (self._show if needed else self._hide)(self)
-            except tk.TclError:
-                pass                                            # the window is closing
+        if not self.shown:
+            self.place_now()
         super().set(first, last)
 
 
 def horizontal_bar(widget: tk.Widget) -> AutoScrollbar:
     """A horizontal scroll bar for an already placed Text, Canvas, Listbox or Treeview, put
-    straight under it in the same container (pack or grid). It shows only while needed."""
+    straight under it in the same container (pack or grid), always shown."""
     manager = widget.winfo_manager()
     if manager == "pack":
         info = widget.pack_info()
@@ -72,12 +102,13 @@ def horizontal_bar(widget: tk.Widget) -> AutoScrollbar:
 
     bar = AutoScrollbar(widget.master, show, hide, command=widget.xview)
     widget.configure(xscrollcommand=bar.set)
+    bar.place_now()
     return bar
 
 
 def scrolled_listbox(parent, **options) -> tuple[ttk.Frame, tk.Listbox]:
     """A Listbox in a frame of its own (placed by the caller), with a vertical and a horizontal
-    scroll bar, each shown only while the list is taller or wider than its box."""
+    scroll bar, both always shown (grayed while the list fits its box that way)."""
     holder = ttk.Frame(parent)
     listbox = tk.Listbox(holder, **options)
     listbox.pack(side="left", fill="both", expand=True)
@@ -88,6 +119,7 @@ def scrolled_listbox(parent, **options) -> tuple[ttk.Frame, tk.Listbox]:
     bar = AutoScrollbar(holder, show, lambda bar: bar.pack_forget(), orient="vertical",
                         command=listbox.yview)
     listbox.configure(yscrollcommand=bar.set)
+    bar.place_now()
     horizontal_bar(listbox)
     return holder, listbox
 
@@ -195,8 +227,9 @@ def window_page(window: tk.Misc, padding=0, give=None) -> ttk.Frame:
     out in it exactly as a frame gridded in it would be; when the window is smaller than the page needs (a small
     screen, a big Windows text size, a wider font) the page keeps the room it needs and scrolls instead of squeezing
     its controls: up and down with a vertical bar, sideways (only for a control that cannot wrap) with a horizontal
-    one, each shown only while needed. `give()`, when given, is how many pixels of the page's requested height may be
-    given up before it scrolls (a list or text area that is happy smaller)."""
+    one, both always shown, grayed while the page fits that way (the owner, 2026-12-12). `give()`, when given, is how
+    many pixels of the page's requested height may be given up before it scrolls (a list or text area that is happy
+    smaller). open_page_window(window, page) opens the window at the size its controls need, resizable."""
     holder = ttk.Frame(window)
     holder.grid(row=0, column=0, sticky="nsew")
     window.rowconfigure(0, weight=1)
@@ -209,6 +242,7 @@ def window_page(window: tk.Misc, padding=0, give=None) -> ttk.Frame:
     bar = AutoScrollbar(holder, lambda b: b.grid(row=0, column=1, sticky="ns"), lambda b: b.grid_remove(),
                         orient="vertical", command=canvas.yview)
     canvas.configure(yscrollcommand=bar.set)
+    bar.place_now()
     horizontal_bar(canvas)
     page = ttk.Frame(canvas, padding=padding)
     item = canvas.create_window((0, 0), window=page, anchor="nw")
@@ -233,7 +267,7 @@ def window_page(window: tk.Misc, padding=0, give=None) -> ttk.Frame:
             return                                              # a list or text area scrolls itself
         if shifted(event):
             scroll_sideways(canvas, event)
-        elif bar.shown:
+        elif bar.live:                                          # only while the page is taller than the window
             canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
 
     fill_or_keep_width(canvas, item, page, least=1)
@@ -242,6 +276,20 @@ def window_page(window: tk.Misc, padding=0, give=None) -> ttk.Frame:
     window.bind(REFLOWED, lambda _e: page.after_idle(fit), add="+")
     window.bind("<MouseWheel>", wheel, add="+")
     return page
+
+
+def open_page_window(window, page=None, margin: tuple[int, int] = (80, 120)) -> tuple[int, int]:
+    """Opens a window whose controls are in its window_page `page` at the size they need, never past the screen less
+    `margin` (the taskbar and the title bar): there the page scrolls. The window is resizable both ways, its smallest
+    size a third of the opening size (scroll_both.always_resizable). The window's size is returned."""
+    window.update_idletasks()
+    wanted_w, wanted_h = window.winfo_reqwidth(), window.winfo_reqheight()
+    size_w = min(wanted_w, window.winfo_screenwidth() - margin[0])
+    size_h = min(wanted_h, window.winfo_screenheight() - margin[1])
+    if (size_w, size_h) != (wanted_w, wanted_h):
+        window.geometry(f"{size_w}x{size_h}")
+    always_resizable(window)
+    return size_w, size_h
 
 
 def wrap_to_width(label: tk.Widget, least: int = 120, start: int = 300, within: tk.Widget | None = None,

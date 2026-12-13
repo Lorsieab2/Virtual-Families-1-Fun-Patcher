@@ -16,8 +16,10 @@ from pathlib import Path
 from tkinter import font as tkfont
 from tkinter import messagebox, ttk
 
+import scroll_both
 import vf1_backup_details as details
 import vf1_save_backup
+from vf1_scrollbars import window_page
 from vf1_window_text import T, W
 
 TITLE = W("backups.title", "Backups")
@@ -53,8 +55,8 @@ def show_backup_details(parent, folders: list[Path], save_folder: Path | None = 
     heading.configure(weight="bold", size=text_font.cget("size") + 2 if text_font.cget("size") > 0
                       else text_font.cget("size") - 2)
 
-    outer = ttk.Frame(window, padding=12)
-    outer.pack(fill="both", expand=True)
+    # The window's page, both scroll bars always shown (the owner, 2026-12-12); the list and the details have theirs.
+    outer = window_page(window, padding=12)
     top = ttk.Frame(outer)
     intro = ttk.Label(top, text=T(INTRO), wraplength=width - 60, justify="left")
     intro.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 8))
@@ -77,8 +79,9 @@ def show_backup_details(parent, folders: list[Path], save_folder: Path | None = 
     list_row.pack(fill="both", expand=True)
     list_bars = ttk.Frame(list_row)
     listbox = tk.Listbox(list_row, height=5, exportselection=False)
-    list_bar = ttk.Scrollbar(list_row, orient="vertical", command=listbox.yview)
-    list_side = ttk.Scrollbar(list_bars, orient="horizontal", command=listbox.xview)   # a long line scrolls sideways
+    list_bar = scroll_both.AlwaysScrollbar(list_row, orient="vertical", command=listbox.yview)
+    # a long line scrolls sideways
+    list_side = scroll_both.AlwaysScrollbar(list_bars, orient="horizontal", command=listbox.xview)
     listbox.configure(yscrollcommand=list_bar.set, xscrollcommand=list_side.set)
     list_bars.pack(side="bottom", fill="x")
     list_side.pack(fill="x")
@@ -86,10 +89,7 @@ def show_backup_details(parent, folders: list[Path], save_folder: Path | None = 
     listbox.pack(side="left", fill="both", expand=True)
     body = ttk.Frame(paned)
     text = tk.Text(body, wrap="word", height=8, relief="flat", padx=8, pady=6, font=text_font)
-    text_bar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-    text.configure(yscrollcommand=text_bar.set)
-    text_bar.pack(side="right", fill="y")
-    text.pack(side="left", fill="both", expand=True)
+    scroll_both.bars(text, body)                    # both bars, always shown
     text.tag_configure("heading", font=heading)
     text.tag_configure("slot", font=bold)
     paned.add(list_pane, minsize=bold.metrics("linespace") + 10 + 4 * line, stretch="always")

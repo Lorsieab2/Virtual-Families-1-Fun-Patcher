@@ -3945,6 +3945,7 @@ def open_window(parent, families=(), find=None, exes=None, save_exes=None):
     window.geometry(f"{width}x{height}")
     window.minsize(MIN_WIDTH, MIN_HEIGHT)
     window.resizable(True, True)
+    import scroll_both
     from vf1_scrollbars import reflowed, window_page
     # The page scrolls only when the window is smaller than it can shrink to (the text area gives way first).
     outer = window_page(window, padding=12, give=lambda: text.winfo_reqheight() - 100)
@@ -3976,10 +3977,7 @@ def open_window(parent, families=(), find=None, exes=None, save_exes=None):
     body.pack(fill="both", expand=True)
     fonts = tool_fonts(window)
     text = tool_text(body, wrap="word", padx=8, pady=8, borderwidth=1, relief="solid")
-    bar = ttk.Scrollbar(body, orient="vertical", command=text.yview)
-    text.configure(yscrollcommand=bar.set)
-    bar.pack(side="right", fill="y")
-    text.pack(side="left", fill="both", expand=True)
+    scroll_both.bars(text, body)                    # both bars, always shown (the owner, 2026-12-12)
     text.tag_configure("heading", font=fonts["heading"], **TOOL_HEADING_SPACING)
     text.tag_configure("note", foreground="#555555", spacing3=6)
     text.tag_configure("sub", lmargin1=28, lmargin2=48, spacing3=1)       # as the Virtual Families 2 page

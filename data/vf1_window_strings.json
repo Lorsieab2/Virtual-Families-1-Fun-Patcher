@@ -26745,6 +26745,46 @@
    ]
   },
   {
+   "name": "scroll_both.cancel",
+   "english": "Cancel",
+   "room": 80,
+   "where": [
+    "patcher/vf1_scrollbars.py"
+   ]
+  },
+  {
+   "name": "scroll_both.largest",
+   "english": "The largest allowed is {maxvalue}.",
+   "room": 102,
+   "where": [
+    "patcher/vf1_scrollbars.py"
+   ]
+  },
+  {
+   "name": "scroll_both.ok",
+   "english": "OK",
+   "room": 80,
+   "where": [
+    "patcher/vf1_scrollbars.py"
+   ]
+  },
+  {
+   "name": "scroll_both.smallest",
+   "english": "The smallest allowed is {minvalue}.",
+   "room": 105,
+   "where": [
+    "patcher/vf1_scrollbars.py"
+   ]
+  },
+  {
+   "name": "scroll_both.whole_number",
+   "english": "Please type a whole number.",
+   "room": 81,
+   "where": [
+    "patcher/vf1_scrollbars.py"
+   ]
+  },
+  {
    "name": "setting.AgeSpeedMultiplier.description",
    "english": "Family members' age clock runs this many times as fast, 0.1x to 10x (normally one age unit every 10 real minutes at Normal speed: a year every 3 h 20 min). Set its number with its Settings... button; at 1x it changes nothing. In Virtual Families 1 everything counted in age units follows this one clock: growing up, pregnancy, old age, and the hunger, salary and sickness checks; time away while the game is closed counts the same way. Above 2x the game catches several units up at once, as it does after time away. Owner's Defaults: 1x.",
    "room": 1000,
