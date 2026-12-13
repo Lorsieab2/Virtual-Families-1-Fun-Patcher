@@ -640,9 +640,10 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     picture (`patcher/vf1_number_names.py`). Two of one name with the same looks and sex, and records with no looks,
     are left as they are and listed. Both go everywhere the last names below go (`vf1_last_names.plan_everyone`: the
     save and its older copies, the Children, Revive and Skin Tones files re-matched to the new save, the Family History
-    log, the Family Tree Maker's files, the Names and Last Names files), each planned again after the repairs (the cut
-    names first), each listed in the `Repaired` record as `Changed: <old> -> <new> (...)`, and never asked about by
-    the close-time check. The Family Tree Maker's **Number duplicate names** asks (OK / Cancel) to number them in the
+    log, the Family Tree Maker's files, the Names and Last Names files), in the Virtual Villagers patcher's row order
+    (after the repairs and the records added below, the cut names before the last names and the numbering after
+    them), each planned again on the files the rows before it left, each listed in the `Repaired` record as
+    `Changed: <old> -> <new> (...)`, and never asked about by the close-time check. The Family Tree Maker's **Number duplicate names** asks (OK / Cancel) to number them in the
     save and logs too, in the tree's own order, through the same Repair. Every Repair is also written to the Run Log.
     Tests: `tests/test_number_and_cut_names.py`.
     Its kinds are a registry (`vf1_log_tools.KINDS`: id, label, check, default tick, addition), so a new kind of check

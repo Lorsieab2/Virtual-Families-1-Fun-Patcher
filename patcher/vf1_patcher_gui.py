@@ -4782,10 +4782,11 @@ class VF1PatcherGUI:
         shown_rows: list[tuple[str, ttk.Checkbutton]] = []
         lists: dict[str, object] = {}
         # The repairs of what is wrong; then what older records lack (the Virtual Villagers patcher's retroactive
-        # additions), each kind ticked or not as its own default says (vf1_log_tools.KINDS). Every kind is a row: one
-        # with nothing to do is disabled, with a gray note saying why (the Virtual Villagers patcher's checklist).
+        # additions) and the renames after them, in vf1_log_tools.KINDS order (the Virtual Villagers patcher's row
+        # order), each kind ticked or not as its own default says. Every kind is a row: one with nothing to do is
+        # disabled, with a gray note saying why (the Virtual Villagers patcher's checklist).
         heading = False
-        for row in sorted(result.rows, key=lambda r: r.addition):
+        for row in result.rows:
             if row.addition and not heading:
                 heading = True
                 ttk.Label(frame, text=T("gui.repair_additions", "Add what older records lack:"),
