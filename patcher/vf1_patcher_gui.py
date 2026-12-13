@@ -103,6 +103,22 @@ INTEREST_SETTINGS_INTRO = W(
     "gui.interest_settings_intro",
     "The family's bank interest rate, 1% to 11% a game day; 10% is the normal game. Drag the slider or type a number "
     "in the box. It is used only while this patch is ticked. Click Enable/Disable Patches again after changing it.")
+# The Difficulty Sliders page (the Virtual Villagers Fun Patcher's, the owner 2026-11-18: every slider on one page, the
+# patch's name beside each; src/vv_fun_patcher_gui.py DIFFICULTY_SLIDERS_*, _open_difficulty_sliders). The rows and
+# their Settings... windows stay; the page shows the same numbers.
+DIFFICULTY_SLIDERS_TITLE = W("gui.difficulty_sliders_title", "Difficulty Sliders")
+DIFFICULTY_SLIDERS_BUTTON = W("gui.difficulty_sliders_button", "Difficulty Sliders...")
+DIFFICULTY_SLIDERS_INTRO = W(
+    "gui.difficulty_sliders_intro",
+    "Every Difficulty Slider on one page, each beside its patch's name. Each reads -10 to 10: 10 is 10 times, -10 a "
+    "tenth, -2 half, and 1, in the middle, the normal game. The bank's rate is 1% to 11%; 10% is the normal game. A "
+    "slider is used only while its patch is ticked on the Patches tab. Click Enable/Disable Patches again after "
+    "changing a slider.")
+DIFFICULTY_SLIDER_OFF_NOTE = W("gui.difficulty_slider_off_note", "(its patch is not ticked)")
+# A number changed while the page is open is written to the Run Log (in English, as every log line) once it has stayed
+# the same this long (a drag of the slider is one line), and when the page closes.
+DIFFICULTY_SLIDER_LOG = W("gui.difficulty_slider_log", "Difficulty Sliders: {name} set to {number} (was {was}).")
+DIFFICULTY_SLIDER_LOG_DELAY_MS = 800
 CONTENT_FILTERS_INTRO = W(
     "gui.content_filters_intro",
     "Tick the kinds of content to keep out. A game event whose own words touch a ticked filter no longer happens "
@@ -1469,6 +1485,9 @@ class VF1PatcherGUI:
         # The Difficulty Sliders' numbers (one per slider, by key), kept in the local settings file.
         self.slider_vars: dict[str, tk.DoubleVar] = {}
         self._slider_windows: dict[str, tk.Toplevel] = {}
+        # The Difficulty Sliders page (open_difficulty_sliders) and its rows: (setting id, track, box, note).
+        self._difficulty_sliders_window: tk.Toplevel | None = None
+        self._difficulty_slider_rows: list[tuple[str, tk.Scale, ttk.Entry, ttk.Label]] = []
         self.setting_prerequisites: dict[str, frozenset[str]] = {}
         self._syncing_settings = False
         self.description_widgets: list[tk.Text] = []
@@ -1666,6 +1685,9 @@ class VF1PatcherGUI:
         categories.add(self._with_help(categories, lambda p: self._button(
             p, T("gui.patch_selection_settings_button", "Patch Selection Settings..."),
             self.open_patch_selection_settings), "patch_selection_settings"))
+        # Every Difficulty Slider on one page (the Virtual Villagers Fun Patcher's Difficulty Sliders... button).
+        categories.add(self._with_help(categories, lambda p: self._button(
+            p, T(DIFFICULTY_SLIDERS_BUTTON), self.open_difficulty_sliders), "difficulty_sliders"))
         self._build_patch_search_row(controls).grid(row=2, column=0, sticky="w", pady=(6, 0))
 
         outer = ttk.Frame(frame)
@@ -1974,8 +1996,11 @@ class VF1PatcherGUI:
                 var.trace_add("write", lambda *_args, setting_id=setting_id: self._on_setting_toggled(setting_id))
                 # Stretch to Screen on the Upscaling tab is grayed out while a patch it needs is unticked.
                 var.trace_add("write", lambda *_args: self._refresh_upscaling_fit())
+                # The Difficulty Sliders page's notes follow the rows' ticks.
+                var.trace_add("write", lambda *_args: self._refresh_difficulty_sliders())
             self._normalize_setting_selection()
         self._refresh_upscaling_fit()
+        self._refresh_difficulty_sliders()
         self._filter_patch_settings()              # a reload keeps the search box's text and shows only its matches
         self.status_var.set(T("gui.manifest_loaded", "Loaded {count} setting(s) from {file}.", count=len(settings),
                               file=manifest_path.name))
@@ -3461,6 +3486,103 @@ class VF1PatcherGUI:
         dialog.close = dialog.destroy
         self._hold(dialog)
         return dialog
+
+    def open_difficulty_sliders(self) -> tk.Toplevel:
+        """The Difficulty Sliders page (the Virtual Villagers Fun Patcher's, src/vv_fun_patcher_gui.py
+        _open_difficulty_sliders): the Difficulty presets' line, then every slider, each with its patch's name, its
+        track, number box and "?" (_slider_line, as in the row's Settings... window: the same number, saved at once),
+        grayed out with a note while its patch is not ticked. A second click brings the page forward. Not held, as the
+        Virtual Villagers Fun Patcher's: the rows can be ticked while it is open, and the notes follow. A number that
+        changes while it is open is written to the Run Log once it settles, and when the page closes."""
+        existing = self._difficulty_sliders_window
+        if existing is not None and existing.winfo_exists():
+            existing.deiconify()
+            existing.lift()
+            existing.focus_set()
+            return existing
+        title = T(DIFFICULTY_SLIDERS_TITLE)
+        dialog, frame = self._scrolling_dialog(title)
+        self._difficulty_sliders_window = dialog
+        ttk.Label(frame, text=title, font=("Segoe UI", 10, "bold"), wraplength=560, justify="left").pack(anchor="w")
+        ttk.Label(frame, text=T(DIFFICULTY_SLIDERS_INTRO), wraplength=560, justify="left").pack(anchor="w",
+                                                                                                pady=(4, 6))
+        self._difficulty_presets_line(frame).pack(anchor="w", pady=(0, 6))
+        rows = []
+        for slider in sliders.SLIDERS:
+            line = ttk.Frame(frame)
+            line.pack(fill="x", anchor="w", pady=2)
+            name = self.settings[slider.setting_id].label if slider.setting_id in self.settings else slider.name
+            scale, box = self._slider_line(line, slider, name)     # its label is the patch's name
+            note = ttk.Label(line, text="", foreground="#666666", wraplength=300, justify="left")
+            note.pack(side="left", padx=(8, 0))
+            rows.append((slider.setting_id, scale, box, note))
+        self._difficulty_slider_rows = rows
+
+        logged = self.slider_values()          # the numbers as the Run Log last gave them
+        job: list = [None]
+
+        def log_changes() -> None:
+            job[0] = None
+            with contextlib.suppress(tk.TclError):
+                now = self.slider_values()
+                for slider in sliders.SLIDERS:
+                    was, number = logged[slider.key], now[slider.key]
+                    if number != was:
+                        logged[slider.key] = number
+                        self._append_log(E(DIFFICULTY_SLIDER_LOG, name=slider.name,
+                                           number=sliders.plain_label(slider, number),
+                                           was=sliders.plain_label(slider, was)) + "\n")
+
+        def changed(*_args) -> None:
+            with contextlib.suppress(tk.TclError):
+                if job[0] is not None:
+                    dialog.after_cancel(job[0])
+                job[0] = dialog.after(DIFFICULTY_SLIDER_LOG_DELAY_MS, log_changes)
+
+        traces = [(self.slider_vars[s.key], self.slider_vars[s.key].trace_add("write", changed))
+                  for s in sliders.SLIDERS]
+
+        def closed(event) -> None:
+            if event.widget is not dialog:
+                return
+            for variable, trace in traces:
+                with contextlib.suppress(tk.TclError, ValueError):
+                    variable.trace_remove("write", trace)
+            if job[0] is not None:
+                with contextlib.suppress(tk.TclError):
+                    dialog.after_cancel(job[0])      # never left to run on a closed page
+            log_changes()
+            if self._difficulty_sliders_window is dialog:
+                self._difficulty_sliders_window = None
+                self._difficulty_slider_rows = []
+
+        dialog.bind("<Destroy>", closed, add="+")
+        buttons = ttk.Frame(frame)
+        buttons.pack(fill="x", pady=(14, 0))
+        ttk.Button(buttons, text=T("gui.close", "Close"), command=dialog.destroy).pack(side="right")
+        dialog.bind("<Escape>", lambda _event: dialog.destroy())
+        dialog.close = dialog.destroy
+        dialog.rows = rows
+        self._refresh_difficulty_sliders()
+        return dialog
+
+    def _refresh_difficulty_sliders(self) -> None:
+        """Gray out each Difficulty Sliders page entry whose patch is not ticked, with a note (the Virtual Villagers
+        Fun Patcher's _refresh_difficulty_sliders)."""
+        rows = self._difficulty_slider_rows
+        for row in list(rows):
+            setting_id, scale, box, note = row
+            try:
+                if not scale.winfo_exists():
+                    rows.remove(row)
+                    continue
+                variable = self.setting_vars.get(setting_id)
+                on = bool(variable is not None and variable.get())
+                scale.configure(state="normal" if on else "disabled")
+                box.state(["!disabled"] if on else ["disabled"])
+                note.configure(text="" if on else T(DIFFICULTY_SLIDER_OFF_NOTE))
+            except tk.TclError:
+                rows.remove(row)
 
     def _slider_line(self, parent: tk.Widget, slider, title: str):
         """One slider kept whole on its line (the Virtual Villagers Fun Patcher's _multiplier_slider): its label, the

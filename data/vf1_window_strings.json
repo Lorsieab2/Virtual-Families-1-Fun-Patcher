@@ -7613,6 +7613,46 @@
    ]
   },
   {
+   "name": "gui.difficulty_slider_log",
+   "english": "Difficulty Sliders: {name} set to {number} (was {was}).",
+   "room": 165,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_slider_off_note",
+   "english": "(its patch is not ticked)",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_sliders_button",
+   "english": "Difficulty Sliders...",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_sliders_intro",
+   "english": "Every Difficulty Slider on one page, each beside its patch's name. Each reads -10 to 10: 10 is 10 times, -10 a tenth, -2 half, and 1, in the middle, the normal game. The bank's rate is 1% to 11%; 10% is the normal game. A slider is used only while its patch is ticked on the Patches tab. Click Enable/Disable Patches again after changing a slider.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.difficulty_sliders_title",
+   "english": "Difficulty Sliders",
+   "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.do_label",
    "english": "Do:",
    "room": 80,
