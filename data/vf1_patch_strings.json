@@ -2766,7 +2766,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/event_mail.inc:275"
+    "native/vf1fun/event_mail.inc:287"
    ]
   },
   {
@@ -2776,7 +2776,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/event_mail.inc:279"
+    "native/vf1fun/event_mail.inc:291"
    ]
   },
   {
@@ -2786,7 +2786,17 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/event_mail.inc:308"
+    "native/vf1fun/event_mail.inc:320"
+   ]
+  },
+  {
+   "id": "vf1fun.d_picked_event_e_mail_s_waiting_on_the_computer_are_for_an_e.2",
+   "english": "%d picked event e-mail(s) waiting on the computer are for an event this version of the patcher does not have, so they were taken off the computer. Nothing was charged for them. Your other waiting e-mails are still there.",
+   "room": 600,
+   "drawn_by_game": false,
+   "format": true,
+   "where": [
+    "native/vf1fun/event_mail.inc:324"
    ]
   },
   {
