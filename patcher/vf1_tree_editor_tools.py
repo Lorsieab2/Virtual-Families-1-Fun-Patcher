@@ -259,22 +259,48 @@ def scrollable_panel(parent: tk.Widget, padding: int = 0) -> ttk.Frame:
         width = min(frame.winfo_reqwidth(), parent.winfo_screenwidth() - 80)
         canvas.configure(width=width, height=height)
 
-    def wheel(event) -> str:
-        # Text, Listbox and Canvas scroll themselves (their class binding has run already); the
-        # window's own wheel then stops here, so the patcher's page behind it does not scroll too.
-        # Shift + wheel scrolls the window sideways.
-        if not isinstance(getattr(event, "widget", None), (tk.Text, tk.Listbox, tk.Canvas)):
-            if shifted(event):
-                scroll_sideways(canvas, event)
-            else:
-                canvas.yview_scroll(-1 if event.delta > 0 else 1, "units")
+    # The wheel over the page scrolls it as scroll_both.route_wheel scrolls a window's area: up and down, sideways
+    # with Shift (Tk on Windows gives the wheel's tilt as Shift + wheel too), and then stops, so the patcher's page
+    # behind it does not scroll too. A Text, Listbox, Treeview or a Canvas that scrolls has scrolled itself (its
+    # class binding has run already). Only when this page has nothing to scroll that way does the wheel go on to the
+    # patcher's page (window_page), which then scrolls if it can. Every control on the page carries the page's
+    # binding tag, after its own class's and before its window's.
+    tag = f"ScrollablePanel{id(frame)}"
+
+    def wheel(event) -> str | None:
+        widget = event.widget if isinstance(event.widget, tk.Misc) else None
+        if (widget is not canvas and isinstance(widget, scroll_both.SELF_SCROLLING)
+                and (not isinstance(widget, tk.Canvas)
+                     or str(widget.cget("yscrollcommand")) or str(widget.cget("xscrollcommand")))):
+            return "break"                                      # it scrolled itself
+        units = scroll_both.wheel_units(event)
+        sideways = scroll_both.shifted(event)
+        first, last = canvas.xview() if sideways else canvas.yview()
+        if not units or (first <= 0.0 and last >= 1.0):
+            return None                                         # nothing to scroll here that way
+        (canvas.xview_scroll if sideways else canvas.yview_scroll)(units, "units")
         return "break"
+
+    def follow(_event=None) -> None:
+        """Every control on the page (one added later too) carries the page's tag."""
+        try:
+            stack = [canvas, frame]
+            while stack:
+                widget = stack.pop()
+                tags = widget.bindtags()
+                if tag not in tags:
+                    widget.bindtags(tags[:2] + (tag,) + tags[2:])
+                stack.extend(widget.winfo_children())
+        except tk.TclError:
+            pass                                                # the window is closing
 
     # The content fills a window wider than it; in a narrower one it keeps its own width and the
     # horizontal bar reaches the rest.
     fill_or_keep_width(canvas, item, frame)
     frame.bind("<Configure>", fit, add="+")
-    parent.bind("<MouseWheel>", wheel)
+    frame.bind("<Configure>", follow, add="+")
+    canvas.bind_class(tag, "<MouseWheel>", wheel)
+    follow()
     return frame
 
 
