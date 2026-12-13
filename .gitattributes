@@ -19,3 +19,7 @@ src/hd_art_pipeline/__init__.py -text
 src/hd_art_pipeline/hd_art_build.py -text
 # The HD art (assets/hd_art/<game>/<scale>/: listing.json and the pipeline's PNGs, unchanged), byte for byte
 assets/hd_art/** -text
+# The VV patcher's HD art packager and its test, byte for byte (data/package_hd_art_source.json records the commit
+# and SHA-256s; tests/test_package_hd_art_source.py checks them)
+src/package_hd_art.py -text
+tests/test_package_hd_art.py -text
