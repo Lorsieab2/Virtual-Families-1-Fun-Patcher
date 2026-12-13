@@ -1575,6 +1575,7 @@ def test_chains_over_another_companions_entry_jmp_and_vtable(built):
 # ------------------------------------------------------------------ Daily changes (the Virtual Villagers patcher's)
 DAY = 86400
 DAILY_FILE = "\\Daily Changes\\Daily Changes.dat"
+DLL_FOLDER = "C:\\Game\\Virtual Families 1 Patcher Files"   # history_scenarios.DLL_PATH's folder
 
 
 def daily(w):
@@ -1792,9 +1793,92 @@ def test_daily_changes_start_over_and_another_slot_begin_again(built):
 def test_daily_changes_are_not_kept_when_the_save_slot_is_the_exes_own_other_code(built):
     def foreign(w):
         w.e.w32(L.GS_VTABLE_SAVE, L.FUNCTIONS["GS_LOAD"])     # code of the executable's that is not Save
-    w = world(built, before_install=foreign)
+    w = world(built, before_install=lambda w: (w.fs.mkdirs(DLL_FOLDER), foreign(w)))
     assert w.installed == 1 and w.status()["writes"] == 12
     assert w.e.r32(L.GS_VTABLE_SAVE) == L.FUNCTIONS["GS_LOAD"]
+    assert w.fs.read(DLL_FOLDER + "\\vf1logs.log") == (b"theGameState's Save slot holds other code of the "
+                                                       b"executable's: no Daily changes record (the Family "
+                                                       b"History log installs without it)\r\n"), "said where"
+
+
+def daily_skip_flag(w, slot=None):
+    """The Daily Changes file's time-skip flag (its header's sixth dword)."""
+    return struct.unpack_from("<I", w.fs.read(w.root(slot) + DAILY_FILE), 20)[0]
+
+
+def test_daily_changes_a_time_skip_survives_a_quit_and_a_load(built):
+    """The skip is kept in the Daily Changes file the moment it begins: a load of the slot (after a quit, or a crash
+    before any save) still ends no day until the skip's end record; an end record for another slot (a skip a load
+    dropped) clears that slot's file."""
+    w = day_family(built)
+    w.patcher_record("Time Skip", -1, "Years asked for: 30\nCost: $2000\n")
+    assert daily_skip_flag(w) == 1, "written at once, before any save"
+    w.set_values(0, health=80)
+    w.physiology()
+    w.load()                                                   # the game quit mid-skip and loaded again
+    w.set_values(0, health=79)
+    w.physiology()
+    w.game_seconds = 4 * DAY                                   # an autosave before the skip's next step
+    w.save()
+    assert not daily(w) and daily_skip_flag(w) == 1
+    w.patcher_record("Time Skip", -1, "Years asked for: 30\nYears lived: 30\nEnded: finished.\n")
+    assert daily_skip_flag(w) == 0
+    w.save()
+    rec = daily(w)
+    assert len(rec) == 1 and "  Game days: 3\n" in rec[0] and "  Health: 90 -> 79\n" in rec[0]
+    # slot 2's skip, ended by a record written after another slot was loaded
+    w.set_slot(2)
+    w.load(2)
+    w.physiology()
+    w.save(2)
+    w.patcher_record("Time Skip", -1, "Years asked for: 9\nCost: $500\n")
+    assert daily_skip_flag(w, 2) == 1
+    w.set_slot(1)
+    w.load(1)
+    w.patcher_record_slot(2, "Time Skip", -1, "Years asked for: 9\nYears lived: 2\nEnded: stopped early.\n")
+    assert daily_skip_flag(w, 2) == 0 and daily_skip_flag(w, 1) == 0
+
+
+def test_daily_changes_leave_out_what_a_cheat_says(built):
+    """A Cheat record's details tell what it changed: the member it names, or everyone when it names none."""
+    w = day_family(built)
+    w.set_values(0, health=85)                                 # everyday life
+    w.physiology()
+    w.set_values(0, health=100)                                # Ann's cheat
+    w.cheat(0, "Max health", "Health: 85 -> 100\n")
+    w.set_sick(1, symptom=1)                                   # Bob fell ill on his own ...
+    w.physiology()
+    w.set_sick(1, symptom=1, on=False)                         # ... and a cheat on everyone cured him
+    w.set_values(1, health=100)
+    w.cheat(-1, "Cure illnesses", "Bob: cured\n")
+    w.physiology()
+    w.game_seconds = 2 * DAY
+    w.save()
+    rec = daily(w)
+    assert len(rec) == 2
+    ann, bob = rec
+    assert "  Name: Ann\n" in ann and "  Health: 90 -> 85\n" in ann and "-> 100" not in ann
+    assert "  Name: Bob\n" in bob and "  Became sick: " in bob and "Recovered" not in bob and "Health" not in bob
+
+
+def test_daily_changes_a_body_in_the_house_is_gone_not_health_0(built):
+    """VV's daily_day_now leaves out a villager whose health is 0 or less: a family member who died is gone from the
+    day as last seen alive, even while the body is still in the house."""
+    w = day_family(built)
+    w.set_values(1, health=30)
+    w.physiology()
+    w.set_clock(12, 50)
+    w.set_values(1, health=0)                                  # dead, the body not yet taken away
+    w.physiology()
+    w.set_clock(13)
+    w.save()
+    rec = daily(w)
+    assert len(rec) == 1 and "  Name: Bob\n" in rec[0]
+    assert "  To: 2026-10-24 12:50:00 (last seen)\n" in rec[0] and "  Health: 90 -> 30\n" in rec[0]
+    assert "-> 0\n" not in rec[0]
+    w.game_seconds = 2 * DAY
+    w.save()
+    assert len(daily(w)) == 1, "never again while the body stays"
 
 
 # ------------------------------------------------------------------ backfill on copies of real saves

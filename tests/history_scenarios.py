@@ -152,8 +152,8 @@ class FileSystem:
     def bind(self, emu):
         fs = self
 
-        def create(e):
-            path = e.cstr(e.arg(0))
+        def create(e, wide=False):
+            path = e.wstr(e.arg(0)) if wide else e.cstr(e.arg(0))
             access, disposition = e.arg(1), e.arg(4)
             k = fs.key(path)
             if k in fs.locked:
@@ -307,7 +307,7 @@ class FileSystem:
             return 0, 4
 
         emu.imports.update({
-            "CreateFileA": create, "ReadFile": read_file, "WriteFile": write_file, "CloseHandle": close,
+            "CreateFileA": create, "CreateFileW": lambda e: create(e, True), "ReadFile": read_file, "WriteFile": write_file, "CloseHandle": close,
             "CreateDirectoryA": mkdir, "RemoveDirectoryA": rmdir, "DeleteFileA": delete,
             "GetFileAttributesA": attributes, "GetFileAttributesExA": attributes_ex,
             "SetFileAttributesA": lambda e: (1, 8),

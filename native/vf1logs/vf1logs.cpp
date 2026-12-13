@@ -49,6 +49,28 @@ extern "C" __declspec(dllexport) volatile LogsStatus VF1Logs_Status = { 0x474C31
 static HMODULE ThisModule;
 static wchar_t Folder[MAX_PATH];
 
+// vf1logs.log beside the DLL: what this launch left out (as vf1kids.log, vf1revive.log and vf1skin.log); written
+// only when something was left out.
+static bool LogStarted;
+static void Log(const char *line) {
+    wchar_t path[MAX_PATH];
+    unsigned n = 0;
+    while (Folder[n] && n + 16 < MAX_PATH) { path[n] = Folder[n]; ++n; }
+    const wchar_t *name = L"vf1logs.log";
+    for (unsigned i = 0; name[i]; ++i) path[n++] = name[i];
+    path[n] = 0;
+    HANDLE h = CreateFileW(path, LogStarted ? FILE_APPEND_DATA : GENERIC_WRITE, FILE_SHARE_READ, 0,
+                           LogStarted ? OPEN_ALWAYS : CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) return;
+    LogStarted = true;
+    unsigned len = 0;
+    while (line[len]) ++len;
+    DWORD written = 0;
+    WriteFile(h, line, len, &written, 0);
+    WriteFile(h, "\r\n", 2, &written, 0);
+    CloseHandle(h);
+}
+
 // ================================================================ small helpers (no C runtime)
 static void Copy(void *dst, const void *src, unsigned n) {
     volatile unsigned char *d = (volatile unsigned char *)dst;
@@ -902,17 +924,22 @@ static int LastTurn(int slot) {
 // KEPT: <save folder>\Virtual Families 1 Patcher\Save <N>\Daily Changes\Daily Changes.dat (the format below), written
 // at each save BEFORE any record of that save (a temporary file, then moved over the last), so a quit and a load
 // neither lose a day nor write one twice; a load starts again from it (what an unsaved session changed is not
-// counted). Start Over and a new family wipe the slot's folder, and it with it.
+// counted). Start Over and a new family wipe the slot's folder, and it with it. Its header also keeps whether a time
+// skip is under way, written the moment that changes, so a load after a quit or a crash mid-skip ends no day early.
+//
+// THE DEAD: a family member whose health is 0 or less is not followed (VV's daily_day_now, cod_daily.inc 501): one
+// who died is gone as last seen alive, even while the body is still in the house.
 //
 // NEVER TWICE: a change a feature made and logged in its own record is not the day's: a "Values changed" record's
-// health (VF1Logs_ValuesEx), a Random Event's effect lines (the game's own events: health; vf1fun's More Events and
+// health (VF1Logs_ValuesEx), a "Cheat" record's details (VF1Logs_Cheat: the member it names, or everyone),
+// a Random Event's effect lines (the game's own events: health; vf1fun's More Events and
 // Custom Events, VF1Logs_RandomEventEx: health and sickness). The day ends where the feature found them ("Health:
 // <start> -> <before it>") and goes on from where it left them; a sickness a feature started or ended is the state
 // from then on, never written as "Became sick" or "Recovered". (A game Random Event's illness, Allergy Season, The
 // Power Failure, is not in its record: the day tells it.)
 static const unsigned kDailyMagic = 'V' | 'F' << 8 | 'D' << 16 | (unsigned)'1' << 24;   // "VFD1"
 static const unsigned kDailyVersion = 1u;
-static const unsigned kDailySeconds = 86400u;
+static const unsigned kDailySeconds = 86400u;     // VV's DAILY_SECONDS (cod_daily.inc 65)
 static const unsigned kDailyEvents = 8;
 static const unsigned kDailyGone = 32;
 enum { DAILY_SICK = 1, DAILY_WELL = 2, DAILY_SET_SICK = 3, DAILY_SET_WELL = 4 };
@@ -945,7 +972,7 @@ struct DailyEntry {
 struct DailyHeader {
     unsigned magic, version, game, count;
     unsigned day;                 // the game day the entries' days began in
-    unsigned spare;
+    unsigned skip;                // 1: a time skip was under way (no day ends until its end record)
     SYSTEMTIME saved;             // when it was written
 };
 #pragma pack(pop)
@@ -1029,7 +1056,7 @@ static void DailyLook() {
     for (int s = 0; s < (int)LOGS_HOUSEHOLD_SLOTS; ++s) {
         const unsigned char *v = Villager(s);
         DailyEntry &e = Daily.e[s];
-        bool member = DailyMember(v);
+        bool member = DailyMember(v) && I32(v, LOGS_VILLAGER_HEALTH) > 0;   // a body in the house is gone
         if (e.who && (!member || DailyWho(v) != e.who)) DailyGoneFrom(s);
         if (!member) continue;
         int health = I32(v, LOGS_VILLAGER_HEALTH);
@@ -1056,7 +1083,8 @@ static void DailyFeature(int s, bool sickness, bool given, int was, int now) {
     if (!Daily.known || Daily.slot != CurrentSlot() || s < 0 || s >= (int)LOGS_HOUSEHOLD_SLOTS) return;
     const unsigned char *v = Villager(s);
     DailyEntry &e = Daily.e[s];
-    if (!e.who || !DailyMember(v) || DailyWho(v) != e.who) return;    // the next look sees them
+    if (!e.who || !DailyMember(v) || DailyWho(v) != e.who || I32(v, LOGS_VILLAGER_HEALTH) <= 0)
+        return;                                                        // the next look sees them
     int health = I32(v, LOGS_VILLAGER_HEALTH);
     if (!given) { was = e.seenHealth; now = health; }
     if (was != now) {
@@ -1179,7 +1207,7 @@ static void DailyLoaded(int slot) {
     CloseHandle(h);
     const DailyHeader &head = DailyFile.head;
     if (!ok || got != sizeof(DailyFile) || head.magic != kDailyMagic || head.version != kDailyVersion ||
-        head.game != 1 || head.count != LOGS_HOUSEHOLD_SLOTS)
+        head.game != 1 || head.count != LOGS_HOUSEHOLD_SLOTS || head.skip > 1)
         return;                                      // not a file of ours: the next save begins the days again
     for (int s = 0; s < (int)LOGS_HOUSEHOLD_SLOTS; ++s) {
         const DailyEntry &k = DailyFile.e[s];
@@ -1191,6 +1219,7 @@ static void DailyLoaded(int slot) {
     Daily.firstPass = true;
     Daily.day = head.day;
     Daily.saved = head.saved;
+    Daily.skip = head.skip != 0;                 // a time skip a quit or a crash cut off goes on
     for (int s = 0; s < (int)LOGS_HOUSEHOLD_SLOTS; ++s) {
         const unsigned char *v = Villager(s);
         bool member = DailyMember(v) && I32(v, LOGS_VILLAGER_HEALTH) > 0;
@@ -1224,6 +1253,7 @@ static void DailySaved(int slot) {
         DailyFile.head.count = LOGS_HOUSEHOLD_SLOTS;
         DailyFile.head.day = day;
         DailyFile.head.saved = now;
+        DailyFile.head.skip = Daily.skip ? 1u : 0u;
         if (!DailyPublish(slot)) return;
         Copy(Daily.e, DailyFile.e, sizeof(Daily.e));
         Daily.known = true;
@@ -1255,6 +1285,7 @@ static void DailySaved(int slot) {
     DailyFile.head.count = LOGS_HOUSEHOLD_SLOTS;
     DailyFile.head.day = rollover ? day : Daily.day;
     DailyFile.head.saved = now;
+    DailyFile.head.skip = Daily.skip ? 1u : 0u;
     if (!DailyPublish(slot)) return;                 // nothing kept: the next save ends the day
     // Kept: now the records, each of a day the file has moved past.
     Copy(Daily.e, DailyFile.e, sizeof(Daily.e));
@@ -1274,8 +1305,38 @@ static void DailySaved(int slot) {
     }
 }
 
-// vf1fun's "Time Skip" records: one with "Ended:" ends the skip; any other (it began, or a load resumed it) starts it.
-static void DailySkipRecord(const char *kind, const wchar_t *lines) {
+// A time skip began (`on`) or ended in save slot `slot`: the days in memory (the slot being played) and, at once, the
+// slot's Daily Changes file, so a save during the skip, or a load of the slot after a quit or a crash in it, never
+// ends a day early. Only the file's header changes (the days it keeps are the last save's).
+static void DailyMarkFile(int slot, bool on) {
+    char path[MAX_PATH + 64];
+    if (!DailyPath(slot, path, sizeof(path), false)) return;
+    HANDLE h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    if (h == INVALID_HANDLE_VALUE) return;           // no save kept days yet: the first save writes the flag
+    DWORD got = 0;
+    BOOL ok = ReadFile(h, &DailyFile, sizeof(DailyFile), &got, 0);
+    CloseHandle(h);
+    DailyHeader &head = DailyFile.head;
+    if (!ok || got != sizeof(DailyFile) || head.magic != kDailyMagic || head.version != kDailyVersion ||
+        head.skip == (on ? 1u : 0u))
+        return;
+    head.skip = on ? 1u : 0u;
+    DailyPublish(slot);
+}
+
+static void DailySkipSet(int slot, bool on) {
+    if (slot < 1 || slot > 5) return;
+    if (slot == CurrentSlot()) {
+        if (Daily.slot != slot) { DailyForget(); Daily.slot = slot; }
+        if (Daily.skip == on) return;               // the file has it already (each step says so again)
+        Daily.skip = on;
+    }
+    DailyMarkFile(slot, on);
+}
+
+// vf1fun's "Time Skip" records for save slot `slot`: one with "Ended:" ends the skip; any other (it began, or a
+// load resumed it) starts it.
+static void DailySkipRecord(int slot, const char *kind, const wchar_t *lines) {
     if (!SameText(kind, "Time Skip", 10)) return;
     bool ended = false;
     for (const wchar_t *s = lines; s && *s && !ended; ++s) {
@@ -1284,7 +1345,7 @@ static void DailySkipRecord(const char *kind, const wchar_t *lines) {
         while (w[k] && s[k] == w[k]) ++k;
         ended = w[k] == 0;
     }
-    Daily.skip = !ended;
+    DailySkipSet(slot, !ended);
 }
 
 // ================================================================ wiping a slot (Start Over, a new family)
@@ -2209,6 +2270,10 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_Cheat(int who, const wchar
     t.S("  Cheat: ");
     t.W(what);
     t.NL();
+    if (VF1Logs_Status.installed && !gInLoad && detail && detail[0]) {   // its details tell it: not the day's
+        if (who >= 0) DailyFeature(who, true, false, 0, 0);
+        else DailyFeatureAll(true);
+    }
     PatcherRecord("Cheat", who, first, detail);
 }
 
@@ -2232,7 +2297,7 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_Record(const wchar_t *kind
     if (!kind || !kind[0]) return;
     char k[48];
     Narrow(kind, k, sizeof(k));
-    if (VF1Logs_Status.installed && !gInLoad) DailySkipRecord(k, lines);
+    if (VF1Logs_Status.installed && !gInLoad) DailySkipRecord(CurrentSlot(), k, lines);
     PatcherRecord(k, who, 0, lines);
 }
 
@@ -2248,8 +2313,8 @@ extern "C" __declspec(dllexport) void __cdecl VF1Logs_RecordSlot(int slot, const
         return;
     char k[48];
     Narrow(kind, k, sizeof(k));
+    DailySkipRecord(slot, k, lines);           // a skip a load dropped ends in its own slot's Daily Changes file
     if (slot == CurrentSlot()) {
-        DailySkipRecord(k, lines);
         PatcherRecord(k, who, 0, lines);
         return;
     }
@@ -2836,6 +2901,9 @@ static bool PlanHooks(Plan &plan) {
     // it), and the statistics companion, which needs it, installs nothing.
     plan.save = *(const unsigned *)LOGS_GS_VTABLE_SAVE;
     plan.chainSave = plan.save == LOGS_GS_SAVE || !InExe(plan.save);
+    if (!plan.chainSave && !StatsAfterSave)
+        Log("theGameState's Save slot holds other code of the executable's: no Daily changes record (the Family "
+            "History log installs without it)");
     if (StatsAfterSave && !plan.chainSave) return false;
     return true;
 }

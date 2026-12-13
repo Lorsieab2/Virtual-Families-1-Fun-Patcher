@@ -28,6 +28,8 @@ What a slot is (source S, target T; every file is copied with S's numbers change
         (vf1slots, Scrollable Item Slots (like the Decorate tab): the tray's list beyond the places the save holds);
     and the slot's own folder "Virtual Families 1 Patcher\\Save <S>":
       * "Logs\\Family History\\Family History <k>.txt" (vf1logs, the Family History log),
+      * "Daily Changes\\Daily Changes.dat" (vf1logs, the Daily changes record's days so far; it names no slot or
+        family name, so it is copied and moved as it is),
       * "Data\\Family Tree\\..." (the Family Tree Maker's .tree file and edits).
 
 What changes in the copy, and why each copied file still matches the copied save
