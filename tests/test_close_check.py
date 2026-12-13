@@ -7,6 +7,7 @@ with a fake process list and a stand-in for the question; no game, real save or 
 (vf1logs.dll starting it is tested under emulation in tests/test_family_history.py.)
 """
 import os
+import re
 import time
 import tkinter as tk
 from pathlib import Path
@@ -152,10 +153,71 @@ def test_with_check_logs_writes_the_setting_and_where_the_check_runs():
         vp.with_check_logs(b"", "maybe")
 
 
-def test_a_path_settings_ini_cannot_hold_is_left_out():
-    data = vp.with_check_logs(b"", "on", python=r"C:\Пользователь\pythonw.exe", patcher=r"C:\Patcher")
-    section = vp.read_ini_section(data, vp.CHECK_LOGS_SECTION)
-    assert section == {"Automatic": "1", "Patcher": r"C:\Patcher"}
+HANZI_PYTHON, HANZI_PATCHER = r"C:\Users\花子\Python\pythonw.exe", r"C:\Users\花子\Patcher Files"
+
+
+def check_logs_text(python: str, patcher: str) -> str:
+    return (f"[Patches]\r\nFamilyHistory=1\r\n\r\n[CheckLogs]\r\n{vp.CHECK_LOGS_COMMENT}\r\nAutomatic=1\r\n"
+            f"Python={python}\r\nPatcher={patcher}\r\n")
+
+
+def test_a_path_with_any_letters_goes_in_and_makes_the_file_unicode():
+    """A path ANSI cannot hold (a Windows user folder named in Chinese) is written, never left out: the file becomes
+    Windows' Unicode form (UTF-16 LE with a BOM), which vf1logs.dll's GetPrivateProfileStringW reads whole."""
+    data = vp.with_check_logs(b"[Patches]\r\nFamilyHistory=1\r\n", "on", python=HANZI_PYTHON, patcher=HANZI_PATCHER)
+    assert data == b"\xff\xfe" + check_logs_text(HANZI_PYTHON, HANZI_PATCHER).encode("utf-16-le")
+    assert vp.read_ini_section(data, vp.CHECK_LOGS_SECTION) == {"Automatic": "1", "Python": HANZI_PYTHON,
+                                                               "Patcher": HANZI_PATCHER}
+    assert vp.read_ini_section(data, "Patches") == {"FamilyHistory": "1"}
+    off = vp.with_check_logs(data, "off")                                   # every later write keeps the form
+    assert off.startswith(b"\xff\xfe") and not vp.check_logs_automatically(off)
+    assert vp.render_settings_ini(off, {"FamilyHistory": 0}).startswith(b"\xff\xfe")
+
+
+def test_ascii_and_latin_1_paths_give_the_same_bytes_as_before():
+    base = b"[Patches]\r\nFamilyHistory=1\r\n"
+    ascii_ini = vp.with_check_logs(base, "on", python=r"C:\Python\pythonw.exe", patcher=r"C:\Patcher Files")
+    assert ascii_ini == check_logs_text(r"C:\Python\pythonw.exe", r"C:\Patcher Files").encode("ascii")
+    latin = vp.with_check_logs(base, "on", python=r"C:\Users\Zoë\pythonw.exe", patcher=r"C:\Users\Zoë\Files")
+    assert latin == check_logs_text(r"C:\Users\Zoë\pythonw.exe", r"C:\Users\Zoë\Files").encode("latin-1")
+    assert b"Python=C:\\Users\\Zo\xeb\\pythonw.exe\r\n" in latin                # one byte, no BOM: ANSI as before
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows' own profile calls")
+def test_windows_reads_the_unicode_file_as_vf1logs_does(tmp_path):
+    """The calls vf1logs.dll's StartCloseCheck makes, on the file the patcher writes; and vf1fun.dll's own write
+    ([Cheats], WritePrivateProfileStringW) keeps it Unicode."""
+    import ctypes
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    ini = tmp_path / "settings.ini"
+    ini.write_bytes(vp.with_check_logs(b"[Patches]\r\nFamilyHistory=1\r\n", "on", python=HANZI_PYTHON,
+                                       patcher=HANZI_PATCHER))
+
+    def read(section: str, key: str) -> str:
+        buffer = ctypes.create_unicode_buffer(260)
+        kernel32.GetPrivateProfileStringW(section, key, "", buffer, 260, str(ini))
+        return buffer.value
+
+    assert kernel32.GetPrivateProfileIntW("CheckLogs", "Automatic", 0, str(ini)) == 1
+    assert (read("CheckLogs", "Python"), read("CheckLogs", "Patcher")) == (HANZI_PYTHON, HANZI_PATCHER)
+    assert kernel32.WritePrivateProfileStringW("Cheats", "InterestRate", "5", str(ini))
+    data = ini.read_bytes()
+    assert data.startswith(b"\xff\xfe") and vp.read_ini_section(data, "Cheats") == {"InterestRate": "5"}
+    assert vp.read_ini_section(data, vp.CHECK_LOGS_SECTION)["Python"] == HANZI_PYTHON
+
+
+def test_only_wide_profile_calls_read_settings_ini():
+    """settings.ini can be Unicode because nothing reads it the ANSI way: every DLL uses the wide profile calls (the
+    one ANSI call is the Sharp Picture test harness's, on its own test file), and the game's executable reads only
+    its own ldw.ini."""
+    native = Path(vp.__file__).resolve().parents[1] / "native"
+    narrow = re.compile(r"\b(?:Get|Write)PrivateProfile(?:String|Int|Section|SectionNames|Struct)A?\s*\(")
+    found = [f"{path.relative_to(native)}:{n}" for path in sorted(native.rglob("*"))
+             if path.suffix in (".c", ".cpp", ".h", ".inc") and path.name != "sharp_picture_harness.c"
+             for n, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1)
+             if narrow.search(line)]
+    assert found == []
+
 
 
 def test_the_close_check_script_is_the_one_the_dll_starts():
