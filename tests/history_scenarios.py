@@ -115,6 +115,7 @@ class FileSystem:
         self.next = 0x100
         self.last_error = 0
         self.locked = set()                 # paths another program holds open (sharing violation)
+        self.clock = (2026, 10, 6, 24, 12, 34, 56, 0)   # GetLocalTime (the tests move it)
 
     @staticmethod
     def key(path):
@@ -302,7 +303,7 @@ class FileSystem:
             return 1, 8
 
         def local_time(e):
-            e.write(e.arg(0), struct.pack("<8H", 2026, 10, 6, 24, 12, 34, 56, 0))
+            e.write(e.arg(0), struct.pack("<8H", *fs.clock))
             return 0, 4
 
         emu.imports.update({
@@ -330,7 +331,8 @@ class HistoryWorld:
         self.setting = setting
         self.rolls = []
         self.spawned = []
-        self.loads, self.restarts = [], []
+        self.loads, self.restarts, self.saves = [], [], []
+        self.game_seconds = 4321                                # CGameTime::Seconds (the tests move it)
         self.code_before = self._code()
         self.mother, self.father = 0, 1
         self._game_state()
@@ -499,7 +501,7 @@ class HistoryWorld:
         e.seam_live(L.FUNCTIONS["STRINGS_GET_STRING"], get_string)
         e.seam_live(0x489950, lambda emu: (self.villager(self.mother) if self.mother is not None else 0, 0))
         e.seam_live(0x4899C0, lambda emu: (self.villager(self.father) if self.father is not None else 0, 0))
-        e.seam_live(GAME_SECONDS, lambda emu: (4321, 0))
+        e.seam_live(GAME_SECONDS, lambda emu: (self.game_seconds & 0xFFFFFFFF, 0))
         e.seam_live(SECONDS_FROM_START, lambda emu: (5000, 0))
         e.seam_live(BABY_BEHAVIOUR, lambda emu: (0, 4))
         self.picks = []                                    # the chooser's pick: the wanted event's number
@@ -550,6 +552,7 @@ class HistoryWorld:
             self.loads.append(emu.arg(0))
             return 1, 4
         e.seam_live(L.FUNCTIONS["GS_LOAD"], load)
+        e.seam_live(L.FUNCTIONS["GS_SAVE"], lambda emu: (self.saves.append(emu.arg(0)), (1, 4))[1])
         e.seam_live(L.FUNCTIONS["GS_RESTART"], lambda emu: (self.restarts.append(emu.ecx), (0, 0))[1])
         self.scene_switches, self.letters = [], []
         e.seam_live(SCENE_SWITCH, lambda emu: (self.scene_switches.append((emu.arg(0), s32(emu.arg(1)))), (0, 8))[1])
@@ -799,6 +802,19 @@ class HistoryWorld:
     def load(self, slot=None):
         fn = self.e.r32(L.GS_VTABLE_LOAD)
         return self.e.call(fn, (slot or self.slot,), ecx=self.state) & 0xFF
+
+    def save(self, slot=None):
+        """theGameState::Save(slot) through its vtable slot, as SaveCurrentGame calls it."""
+        fn = self.e.r32(L.GS_VTABLE_SAVE)
+        return self.e.call(fn, (slot or self.slot,), ecx=self.state) & 0xFF
+
+    def set_sick(self, slot, symptom=0, on=True, infection=None):
+        """A symptom (CVillagerState +0x5C + k) or an infection (+0x80 mild, +0x81 serious) on or off."""
+        at = self.villager(slot) + L.VILLAGER_STATE + (0x80 + infection if infection is not None else 0x5C + symptom)
+        self.e.write(at, b"\1" if on else b"\0")
+
+    def set_clock(self, hour, minute=0, second=0, day=24):
+        self.fs.clock = (2026, 10, 6, day, hour, minute, second, 0)
 
     def start_over(self):
         holder = self.e.alloc(0x20)

@@ -11,7 +11,8 @@ Each record is the Virtual Villagers patcher's layout: a heading "[YYYY-MM-DD HH
 "  Label: value" lines, a family member's own lines one step further in ("    Sex: Female"), then a blank line.
 The kinds: Conception, Birth, Death, Marriage, Divorce, Arrived, Left Home, Generation, New Generation, Random
 Event (an "Email Event" or a "Popup Event"), Roll the Dice, Pick an Event, Evict Family, Start Over, Family Renamed, Family Copied, Family Tree,
-Revived (Revive a Family Member: a Death record is never rewritten; the person is alive again in the save), Appearance
+Revived (Revive a Family Member: a Death record is never rewritten; the person is alive again in the save), Daily
+changes (a family member's everyday health and sickness changes, one record a game day), Appearance
 changed (Skin Tones' Change Appearance: "Old skin tone" / "New skin tone"; Change sex and Reset to original: "Old sex" /
 "New sex"; Gender presentation: "Old gender presentation" / "New gender presentation"), and the patcher's own tools' records
 (vf1_history_notes: Last names given, Last name rules changed, Repaired, Backup restored, Game speed changed; and
