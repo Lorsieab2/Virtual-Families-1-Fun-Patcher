@@ -227,10 +227,13 @@ class SlotInfo:
                  name=self.name or T("rename_family.no_name", "(no name)"))
 
 
-def read_slots(folder: Path) -> list[SlotInfo]:
-    """Each slot's family name, from its save."""
+def read_slots(folder: Path, places: dict[Path, Path] | None = None) -> list[SlotInfo]:
+    """Each slot's family name, from its save. ``places``: where a file is when it is not at its own place in
+    ``folder`` (a backup's long file kept under a short name in its Long Paths folder,
+    vf1_save_backup.long_places)."""
+    places = places or {}
     try:
-        options = lp.long_path(options_path(folder)).read_bytes()
+        options = lp.long_path(places.get(options_path(Path()), options_path(folder))).read_bytes()
     except OSError:
         options = b""
     options_ok = bool(options) and menu_name(options, 1) is not None
@@ -239,7 +242,7 @@ def read_slots(folder: Path) -> list[SlotInfo]:
     for slot in SLOTS:
         path = save_path(folder, slot)
         try:
-            data = lp.long_path(path).read_bytes()
+            data = lp.long_path(places.get(save_path(Path(), slot), path)).read_bytes()
         except FileNotFoundError:
             slots.append(SlotInfo(slot, None, T("rename_family.no_family", "This slot has no family.")))
             continue

@@ -87,6 +87,13 @@ def snapshot(folder):
                                            if p.is_file() and "Backups" not in p.relative_to(folder).parts})
 
 
+def held(backup):
+    """A backup's files at their own places, as snapshot() names them (a long one -- a deep temporary folder -- is kept
+    in the backup's Long Paths folder: sb.backup_contents)."""
+    return without_reconciliation_reports({r.as_posix(): sb.lp.long_path(p).read_bytes()
+                                           for r, p in sb.backup_contents(backup).items()})
+
+
 def test_the_tools_tab_has_both_tools_each_with_a_question_mark(app):
     assert [app.sections.tab(t, "text") for t in app.sections.tabs()] == ["Patches", "Upscaling", "Tools"]
     tools = app.root.nametowidget(app.sections.tabs()[2])
@@ -122,7 +129,7 @@ def test_back_up_saves_pre_ticks_the_patchers_folder_and_backs_it_up(app, save):
     assert snapshot(save) == before                                    # the saves themselves are untouched
     backups = sb.list_backups(save)
     assert len(backups) == 1 and backups[0].file_count == 4 and backups[0].slots == [1, 2]
-    assert snapshot(backups[0].path) == before
+    assert held(backups[0].path) == before
     assert app.status_var.get() == "Back Up Saves: 1 of 1 save folder(s) backed up."
     results = [w for w in app.root.winfo_children() if isinstance(w, tk.Toplevel)]
     assert results and any("Backed up 4 file(s)" in t for t in text_of(results[-1]))
@@ -176,7 +183,7 @@ def test_restore_never_replaces_without_confirming_and_backs_up_what_it_replaces
     assert snapshot(save) == original
     backups = sb.list_backups(save)
     assert [b.before_restore for b in backups] == [True, False]
-    assert snapshot(backups[0].path) == damaged                       # what the restore replaced is kept
+    assert held(backups[0].path) == damaged                           # what the restore replaced is kept
     assert app.shown[-1][0] == "showinfo" and "Your saves from before the restore are in" in app.shown[-1][1][1]
     assert dialog._vf1_listbox.size() == 2                           # the list refreshes with the safety backup
     dialog.destroy()

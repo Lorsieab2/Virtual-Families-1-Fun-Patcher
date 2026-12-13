@@ -60,14 +60,20 @@ def sidecar(save: bytes) -> bytes:
     return gen.make_children_sidecar(save, 2, 0, 0, KIDS)
 
 
+def at(folder: Path, relative) -> Path:
+    """Where ``relative`` is in ``folder`` (a backup's long file -- a deep temporary folder -- is kept in its Long Paths
+    folder: sb.backup_contents), in the form that opens at any length."""
+    return sb.lp.long_path(sb.backup_contents(folder).get(Path(relative), Path(folder) / relative))
+
+
 def simulated_load(folder: Path, slot: int) -> list[str]:
     """The extra children vf1kids keeps when the game loads ``slot`` (AfterLoad, the family being the same):
     every one when the slot's Children file (or the N+20 one, for a restored backup) names the save's hash and
     size; otherwise only those still at home."""
-    save = (folder / f"Virtual Families{slot}.ldw").read_bytes()
+    save = at(folder, f"Virtual Families{slot}.ldw").read_bytes()
     found = []
     for number in (slot, slot + 20):
-        path = folder / CHILDREN / f"Virtual Families{number}.ldw.dat"
+        path = at(folder, CHILDREN / f"Virtual Families{number}.ldw.dat")
         found.append(gen.read_children_sidecar(path.read_bytes()) if path.is_file() else None)
     for file in found:
         if file is not None and file.save_hash == gen.fnv1a64(save) and file.save_size == len(save):
@@ -78,8 +84,8 @@ def simulated_load(folder: Path, slot: int) -> list[str]:
 
 
 def matches(folder: Path, number: int, save_number: int | None = None) -> bool:
-    save = (folder / f"Virtual Families{save_number or number}.ldw").read_bytes()
-    file = gen.read_children_sidecar((folder / CHILDREN / f"Virtual Families{number}.ldw.dat").read_bytes())
+    save = at(folder, f"Virtual Families{save_number or number}.ldw").read_bytes()
+    file = gen.read_children_sidecar(at(folder, CHILDREN / f"Virtual Families{number}.ldw.dat").read_bytes())
     return file is not None and file.save_hash == gen.fnv1a64(save) and file.save_size == len(save)
 
 
@@ -131,7 +137,7 @@ def test_rename_rematches_the_slots_children_files(folder):
     key2 = f"{CHILDREN.as_posix()}/Virtual Families2.ldw.dat"
     assert after[key2] == before[key2]
     # The backup holds the family as it was (its copy Paused, its Children file matched to that copy).
-    assert rf.save_name((result.backup.backup_folder / "Virtual Families1.ldw").read_bytes()) == \
+    assert rf.save_name(at(result.backup.backup_folder, "Virtual Families1.ldw").read_bytes()) == \
         rf.save_name(before["Virtual Families1.ldw"])
     assert matches(result.backup.backup_folder, 1) and simulated_load(result.backup.backup_folder, 1) == EVERYONE
     assert result.backup.unpaused_bytes[CHILDREN / "Virtual Families1.ldw.dat"] == \
@@ -207,7 +213,7 @@ def test_the_backups_children_file_matches_its_paused_copy(folder):
         before[f"{CHILDREN.as_posix()}/Virtual Families1.ldw.dat"]
     # The backup's own check of every copied file still holds.
     for copied in result.files:
-        assert sb._hash_file(backup / copied.relative) == (copied.size, copied.sha256)
+        assert sb._hash_file(at(backup, copied.relative)) == (copied.size, copied.sha256)
 
 
 def test_a_backup_leaves_a_children_file_that_did_not_match(folder):
@@ -216,7 +222,7 @@ def test_a_backup_leaves_a_children_file_that_did_not_match(folder):
     path.write_bytes(foreign)
     result = sb.back_up_save_folder(folder, processes=Processes(), now=NOW)
     assert result.rematched_children == []
-    assert (result.backup_folder / CHILDREN / "Virtual Families1.ldw.dat").read_bytes() == foreign
+    assert at(result.backup_folder, CHILDREN / "Virtual Families1.ldw.dat").read_bytes() == foreign
 
 
 @pytest.mark.parametrize("slot", [None, 1])
@@ -286,5 +292,5 @@ def test_a_one_slot_restore_restores_the_slots_logs_and_outfits_and_nothing_of_a
     assert (outfits / "Virtual Families1.ldw.dat").read_bytes() == b"outfits 1 old"
     assert (logs2 / "Family History 1.txt").read_bytes() == b"old 2\r\nnew 2\r\n"     # another slot: untouched
     assert result.before_restore is not None
-    assert (result.before_restore.backup_folder / rf.LOGS_ROOT / "Save 1" / "Logs" / "Family History"
-            / "Family History 1.txt").read_bytes() == b"old 1\r\nnew 1\r\n"
+    assert at(result.before_restore.backup_folder, Path(rf.LOGS_ROOT, "Save 1", "Logs", "Family History",
+                                                        "Family History 1.txt")).read_bytes() == b"old 1\r\nnew 1\r\n"

@@ -12,8 +12,9 @@ What goes (Move Player Slot's list, patcher/vf1_move_slot.py slot_everything, so
       Data"; everything in "Virtual Families 1 Patcher\\Save <S>" (the Family History log, the Family Tree Maker's
       files and its Backups folder).
     * In every whole-folder backup in "Backups" (a "Backup <date> ..." folder, or a copy that stopped part-way):
-      only that slot's files, found the same way inside the backup, so every other slot of every backup can still
-      be restored. And the slot's own "Replaced by copy/move <date> - Save <S> - ..." folders.
+      only that slot's files, found the same way inside the backup (its Long Paths folder too: a long file kept
+      under a short name, vf1_save_backup.long_places, is the slot's by its own place), so every other slot of every
+      backup can still be restored. And the slot's own "Replaced by copy/move <date> - Save <S> - ..." folders.
     NOT recycled: pictures (.png, .jpg, .jpeg, .bmp, .gif) -- the owner: "NOT images". They stay where they are and
     the list shows them as kept.
     (The Virtual Villagers patcher also keeps the lines of its "Copies Index" files for the recycled repair copies,
@@ -136,9 +137,18 @@ class Plan:
 def _discover(root: Path, slot: int, where: str) -> Group:
     """Slot ``slot``'s files in the save folder (or the backup) ``root``."""
     group = Group(where, root)
-    for relative in ms.slot_everything(root, slot):
-        path = root / relative
-        (group.pictures if is_picture(path) else group.files).append(path)
+    found = {str(root / relative).casefold(): root / relative for relative in ms.slot_everything(root, slot)}
+    # A backup's long file is kept under a short name in its Long Paths folder (vf1_save_backup.long_places; the
+    # Virtual Villagers patcher's vv_delete_slot._discover): what it IS comes from its own place in the save folder;
+    # the stored path is only where to recycle it.
+    logical: dict[str, Path] = {}
+    if where:
+        for relative, stored in save_backup.long_places(root).items():
+            if ms.slot_of_relative(relative, slot):
+                found.setdefault(str(stored).casefold(), stored)
+                logical[str(stored).casefold()] = relative
+    for path in sorted(found.values(), key=lambda p: str(p).casefold()):
+        (group.pictures if is_picture(logical.get(str(path).casefold(), path)) else group.files).append(path)
     group.folders = [cs.slot_root(root, slot)]
     return group
 

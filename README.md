@@ -581,7 +581,11 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     paused; a save at another speed, or one that cannot be read, is copied exactly as it is. A backup's Children
     file that matched its family save is re-matched to the paused copy (as Copy Player Slot does), so a restored
     backup keeps every extra child, including those who left home or died; one that did not match is copied as
-    it is. Back up before Start Over: with the Family History Log on, Start Over wipes everything the patcher kept for
+    it is. A file whose place in the backup would be 260 characters or more (a deep save folder) is kept under a
+    short name in the backup's `Long Paths (Fun Patcher)` folder, its place named in that folder's
+    `Long Paths Index.txt` (as the Virtual Villagers Fun Patcher does); Restore Saves, the Backups window, Delete
+    Player Slot and Repair Saves & Logs read it there, and a restore puts it back at its own place.
+    Back up before Start Over: with the Family History Log on, Start Over wipes everything the patcher kept for
     that save slot, in `Virtual Families 1 Patcher\Save <N>`: its logs, statistics, data (the looks too) and its
     Family Tree files (the tree file, page and report). It keeps the slot's Backups folder, the before-repair backups
     (in the save folder's Backups) and every picture: the tree pictures, exported and pasted ones too.
