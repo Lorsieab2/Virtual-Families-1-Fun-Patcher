@@ -227,3 +227,52 @@ def test_the_transparency_log_names_the_save_folder_as_the_game_does():
     text = vp.transparency_log_text(manifest)
     assert "- Saves: Documents\\LDW\\Virtual Families - Modded 1, separate" in text
     assert "LDW\\Virtual Families - Modded 1.5," not in text
+
+
+# The game cuts its executable's name at the FIRST dot to name its save folder (MakePath 0x402FC0: strchr(name, '.')
+# = 0 once, after the last backslash), so "VF1 v1.2 Test.exe" saves in LDW\VF1 v1. Every place the patcher names
+# that folder uses vf1_save_folder.exe_stem, the same rule.
+DOTTED_EXE = "VF1 v1.2 Test.exe"
+DOTTED_FOLDER = "VF1 v1"
+
+
+def test_a_dotted_exe_name_in_the_transparency_log():
+    manifest = json.loads((Path(vp.__file__).parent / "manifest.json").read_text(encoding="utf-8"))
+    manifest["output"] = dict(manifest.get("output") or {}, default_exe_name=DOTTED_EXE)
+    text = vp.transparency_log_text(manifest)
+    assert f"- Saves: Documents\\LDW\\{DOTTED_FOLDER}, separate" in text
+
+
+def test_a_dotted_exe_name_in_the_apply_summary(workdir, vanilla_unchanged):
+    """A dry run (nothing written but its log): the summary names the save folder as the game does. Needs a vanilla
+    game (VF1_VANILLA_DIR); skipped without one, as every build test."""
+    args = argparse.Namespace(
+        game_dir=str(vanilla_unchanged), output_dir=str(workdir / "out"), output_parent_dir=None,
+        manifest=str(workdir / "patcher" / "manifest.json"), backup_dir=None, log=None, dry_run=True,
+        enable=None, disable=None, enable_all=False, disable_all=False, exe_name=DOTTED_EXE, dll=None, exe=None,
+        progress_callback=lambda message: None)
+    assert vp.apply_manifest(args) == 0
+    summary = args.last_apply_summary
+    assert summary["modded_exe_name"] == DOTTED_EXE
+    assert summary["modded_save_folder_name"] == DOTTED_FOLDER
+    assert summary["modded_save_dir"].endswith("LDW\\" + DOTTED_FOLDER)
+
+
+def test_a_dotted_exe_name_in_the_save_tools_list(tmp_path, monkeypatch):
+    """The Tools tab looks for the save folders of the exes in the Modded output folder (the patcher window's
+    _save_folders): the dotted exe's folder is found by its first-dot name, not by the last-dot one."""
+    import types
+
+    import vf1_patcher_gui as gui
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / DOTTED_EXE).write_bytes(b"MZ")
+    documents = tmp_path / "Documents"
+    (documents / "LDW" / DOTTED_FOLDER).mkdir(parents=True)
+    (documents / "LDW" / "VF1 v1.2 Test").mkdir()
+    monkeypatch.setattr(gui.save_backup, "documents_folder", lambda: documents)
+    window = types.SimpleNamespace(output_dir_var=types.SimpleNamespace(get=lambda: str(out)))
+    found_documents, folders = gui.VF1PatcherGUI._save_folders(window)
+    assert found_documents == documents
+    assert documents / "LDW" / DOTTED_FOLDER in folders
+    assert documents / "LDW" / "VF1 v1.2 Test" not in folders

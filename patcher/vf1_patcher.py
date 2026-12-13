@@ -1917,6 +1917,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
         unchanged_files = sorted((rel for rel, action in actions.items() if action == "up_to_date"), key=path_key)
         removed_files = sorted(removes, key=path_key)
         save_dir = save_dir_for_exe(exe_name, output_dir)
+        import vf1_save_folder      # the save folder's name: the exe's name cut at its first dot, as the game
         mode = "existing_modded_output" if reconfigure_output else "vanilla_to_modded_output"
         settings_section = settings_log(settings, selected, report)
         summary = {
@@ -1924,7 +1925,7 @@ def apply_manifest(args: argparse.Namespace) -> int:
             "output_dir": str(output_dir),
             "mode": mode,
             "modded_exe_name": exe_name,
-            "modded_save_folder_name": Path(exe_name).stem,
+            "modded_save_folder_name": vf1_save_folder.exe_stem(exe_name),
             "modded_save_dir": str(save_dir),
             "enabled_settings": sorted(effective),
             "settings": settings_section,
