@@ -2202,7 +2202,7 @@
    "where": [
     "native/vf1fun/custom_events.inc:2390",
     "native/vf1fun/custom_events.inc:2418",
-    "native/vf1fun/custom_events.inc:2484"
+    "native/vf1fun/custom_events.inc:2485"
    ]
   },
   {
@@ -2353,7 +2353,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/custom_events.inc:2483",
+    "native/vf1fun/custom_events.inc:2484",
     "native/vf1fun/events.inc:538",
     "native/vf1fun/time_skip.inc:631",
     "native/vf1fun/vf1fun.cpp:298"

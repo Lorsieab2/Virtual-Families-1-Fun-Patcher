@@ -41,14 +41,19 @@ import vf1_genealogy
 import vf1_rename_family
 import vf1_save
 import vf1_save_backup
+from vf1_window_text import T, W
 
-UNKNOWN = "unknown"
+# Everything here is only shown (the Backups window), never logged: its words are the window's (T).
+UNKNOWN = W("backup_details.unknown", "unknown")
 SLOTS = range(1, 6)
 # A time before 2000 or more than ten years past now is no time the game wrote: shown as unknown.
 _EARLIEST = 946_684_800
 _TEN_YEARS = 10 * 365 * 86_400
-MONTHS = ("January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
-          "November", "December")
+MONTHS = (W("backup_details.january", "January"), W("backup_details.february", "February"),
+          W("backup_details.march", "March"), W("backup_details.april", "April"), W("backup_details.may", "May"),
+          W("backup_details.june", "June"), W("backup_details.july", "July"), W("backup_details.august", "August"),
+          W("backup_details.september", "September"), W("backup_details.october", "October"),
+          W("backup_details.november", "November"), W("backup_details.december", "December"))
 
 
 @dataclass
@@ -64,7 +69,8 @@ class SlotDetails:
     babies: int | None = None           # babies on the way
     money: int | None = None
     food: int | None = None
-    speed: str | None = None            # "Normal", "Paused", ...
+    speed: str | None = None            # "Normal", "Paused", ... (vf1_game_speed's English label)
+    speed_state: vf1_game_speed.SpeedState | None = None    # the speed read, shown in the window's words
     game_seconds: int | None = None     # the family's game clock when it was saved
     began: float | None = None          # the family's start (real time)
     last_played: float | None = None    # when the game wrote the save (real time)
@@ -144,14 +150,17 @@ def read_slot(folder: Path, slot: int, now: float | None = None) -> SlotDetails:
         out.saved = path.stat().st_mtime
         data = path.read_bytes()
     except OSError as exc:
-        out.notes.append(f"The save could not be read ({exc.strerror or exc}).")
+        out.notes.append(T("backup_details.save_not_read", "The save could not be read ({error}).",
+                           error=exc.strerror or exc))
         return out
     state = vf1_game_speed.read_state(data)
     out.speed = state.label if state is not None else None
+    out.speed_state = state
     try:
         save = vf1_save.read_save(path)
     except (OSError, ValueError, struct.error) as exc:
-        out.notes.append(f"{path.name} is not a Virtual Families save this tool can read ({exc}).")
+        out.notes.append(T("backup_details.not_a_save", "{file} is not a Virtual Families save this tool can read "
+                           "({error}).", file=path.name, error=exc))
         return out
     out.family = save.family_name or None
     out.generation = save.generation
@@ -185,33 +194,43 @@ def read_backup(info: vf1_save_backup.BackupInfo, now: float | None = None) -> B
 
 
 def _n(value: int | None) -> str:
-    return UNKNOWN if value is None else f"{value:,}"
+    return T(UNKNOWN) if value is None else f"{value:,}"
 
 
 def when(value: float | None) -> str:
     """'3 December 2026, 2:03:09 PM' (your PC's local time), or unknown."""
     if value is None:
-        return UNKNOWN
+        return T(UNKNOWN)
     stamp = datetime.fromtimestamp(value)
     return _clock(stamp)
 
 
 def _clock(stamp: datetime) -> str:
     hour = stamp.hour % 12 or 12
-    return (f"{stamp.day} {MONTHS[stamp.month - 1]} {stamp.year}, {hour}:{stamp.minute:02d}:{stamp.second:02d} "
-            f"{'AM' if stamp.hour < 12 else 'PM'}")
+    return T("backup_details.clock", "{day} {month} {year}, {hour}:{minute}:{second} {am_pm}", day=stamp.day,
+             month=T(MONTHS[stamp.month - 1]), year=stamp.year, hour=hour, minute=f"{stamp.minute:02d}",
+             second=f"{stamp.second:02d}",
+             am_pm=T("backup_details.am", "AM") if stamp.hour < 12 else T("backup_details.pm", "PM"))
 
 
 def duration(seconds: int | None) -> str:
     """'2 days 3 hours 10 minutes' of game time, or unknown."""
     if seconds is None:
-        return UNKNOWN
+        return T(UNKNOWN)
     days, rest = divmod(int(seconds), 86_400)
     hours, rest = divmod(rest, 3600)
     minutes = rest // 60
-    parts = [f"{n:,} {unit}{'' if n == 1 else 's'}" for n, unit in ((days, "day"), (hours, "hour"),
-                                                                     (minutes, "minute")) if n]
-    return " ".join(parts) or "under a minute"
+    parts = []
+    if days:
+        parts.append(T("backup_details.days", "{number} {count: one=day | other=days}", number=f"{days:,}",
+                       count=days))
+    if hours:
+        parts.append(T("backup_details.hours", "{number} {count: one=hour | other=hours}", number=f"{hours:,}",
+                       count=hours))
+    if minutes:
+        parts.append(T("backup_details.minutes", "{number} {count: one=minute | other=minutes}",
+                       number=f"{minutes:,}", count=minutes))
+    return " ".join(parts) or T("backup_details.under_a_minute", "under a minute")
 
 
 def backup_label(info: vf1_save_backup.BackupInfo) -> str:
@@ -224,64 +243,101 @@ def backup_label(info: vf1_save_backup.BackupInfo) -> str:
 def families(info: vf1_save_backup.BackupInfo) -> dict[int, str]:
     """Each slot the backup holds, with the family's name in the backup's own save (as Restore Saves lists it)."""
     names = {slot.slot: slot.name for slot in vf1_rename_family.read_slots(Path(info.path))}
-    return {slot: names.get(slot) or "(no name)" for slot in info.slots}
+    return {slot: names.get(slot) or T("backup_details.no_name", "(no name)") for slot in info.slots}
 
 
 def summary(info: vf1_save_backup.BackupInfo) -> str:
     """One line for the list of backups: when, which slots and families, files and size."""
-    held = ", ".join(f"Save {slot}: {name}" for slot, name in families(info).items())
-    return (f"{backup_label(info)}   {held or 'no family saves'}   "
-            f"{info.file_count} files, {vf1_save_backup.describe_size(info.size)}")
+    held = ", ".join(T("backup_details.save_name", "Save {slot}: {name}", slot=slot, name=name)
+                     for slot, name in families(info).items())
+    return T("backup_details.summary", "{when}   {held}   {count} files, {size}", when=backup_label(info),
+             held=held or T("backup_details.no_family_saves", "no family saves"), count=info.file_count,
+             size=vf1_save_backup.describe_size(info.size))
 
 
 def members_words(slot: SlotDetails) -> str:
     if slot.living is None:
-        return UNKNOWN
-    words = f"{slot.living:,} living ({slot.at_home:,} at home, {slot.left_home:,} left home)"
+        return T(UNKNOWN)
+    words = T("backup_details.living", "{living} living ({at_home} at home, {left_home} left home)",
+              living=f"{slot.living:,}", at_home=f"{slot.at_home:,}", left_home=f"{slot.left_home:,}")
     if slot.died:
-        words += f"; {slot.died:,} died, the body still in the house"
+        words += "; " + T("backup_details.died", "{number} died, the body still in the house", number=f"{slot.died:,}")
     if slot.babies:
-        words += f"; {slot.babies:,} bab{'ies' if slot.babies != 1 else 'y'} on the way"
+        words += "; " + T("backup_details.babies", "{number} {count: one=baby | other=babies} on the way",
+                          number=f"{slot.babies:,}", count=slot.babies)
     return words
+
+
+# A shown line's look in the Backups window: a backup's first line, a family save's first line, or plain.
+HEADING, SLOT, PLAIN = "heading", "slot", None
+
+
+def slot_rows(slot: SlotDetails) -> list[tuple[str | None, str]]:
+    """The lines shown for one family save, each with its look (SLOT for its first line, else PLAIN)."""
+    unknown = T(UNKNOWN)
+    rows = [(SLOT, T("backup_details.save_name", "Save {slot}: {name}", slot=slot.slot,
+                     name=slot.family if slot.family else unknown))]
+    rows += [(PLAIN, f"  {note}") for note in slot.notes]
+    if slot.menu_name and slot.menu_name != slot.family:
+        rows.append((PLAIN, T("backup_details.menu_name", "  Name in the slot menu: {name}", name=slot.menu_name)))
+    rows.append((PLAIN, T("backup_details.members", "  Family members: {members}", members=members_words(slot))))
+    rows.append((PLAIN, T("backup_details.generation", "  Generation: {generation}", generation=_n(slot.generation))))
+    rows.append((PLAIN, T("backup_details.money", "  Money: {money}",
+                          money=unknown if slot.money is None else f"${slot.money:,}")))
+    rows.append((PLAIN, T("backup_details.food", "  Food: {food}", food=_n(slot.food))))
+    speed = (slot.speed_state.words(T) if slot.speed_state is not None
+             else vf1_game_speed.shown_speed(slot.speed) if slot.speed else unknown)
+    rows.append((PLAIN, T("backup_details.game_speed", "  Game speed: {speed}", speed=speed)))
+    if slot.game_seconds is not None:
+        rows.append((PLAIN, T("backup_details.game_clock_time", "  Game clock: {clock} of game time",
+                              clock=duration(slot.game_seconds))))
+    else:
+        rows.append((PLAIN, T("backup_details.game_clock", "  Game clock: {clock}", clock=duration(slot.game_seconds))))
+    rows.append((PLAIN, T("backup_details.began", "  Family began: {when} (real time)", when=when(slot.began))))
+    rows.append((PLAIN, T("backup_details.last_played", "  Last played: {when} (the save's own time, when the game "
+                          "wrote it)", when=when(slot.last_played))))
+    rows.append((PLAIN, T("backup_details.last_saved", "  Last saved: {when} (the save file's own time)",
+                          when=when(slot.saved))))
+    if slot.hours_played is not None:
+        rows.append((PLAIN, T("backup_details.hours_played", "  Real hours played: {hours} (real time since the "
+                              "family began, to when the save was written)", hours=f"{slot.hours_played:,}")))
+    logs = slot.logs or {}
+    held = ", ".join(T("backup_details.log_files", "{name} ({number} {count: one=file | other=files})", name=name,
+                       number=f"{count:,}", count=count) for name, count in logs.items())
+    rows.append((PLAIN, T("backup_details.logs", "  Patcher logs: {logs}",
+                          logs=held or T("backup_details.none", "none"))))
+    return rows
 
 
 def slot_lines(slot: SlotDetails) -> list[str]:
     """The lines shown for one family save."""
-    lines = [f"Save {slot.slot}: {slot.family if slot.family else UNKNOWN}"]
-    lines += [f"  {note}" for note in slot.notes]
-    if slot.menu_name and slot.menu_name != slot.family:
-        lines.append(f"  Name in the slot menu: {slot.menu_name}")
-    lines.append(f"  Family members: {members_words(slot)}")
-    lines.append(f"  Generation: {_n(slot.generation)}")
-    lines.append(f"  Money: {UNKNOWN if slot.money is None else f'${slot.money:,}'}")
-    lines.append(f"  Food: {_n(slot.food)}")
-    lines.append(f"  Game speed: {slot.speed or UNKNOWN}")
-    lines.append(f"  Game clock: {duration(slot.game_seconds)}"
-                 + (" of game time" if slot.game_seconds is not None else ""))
-    lines.append(f"  Family began: {when(slot.began)} (real time)")
-    lines.append(f"  Last played: {when(slot.last_played)} (the save's own time, when the game wrote it)")
-    lines.append(f"  Last saved: {when(slot.saved)} (the save file's own time)")
-    if slot.hours_played is not None:
-        lines.append(f"  Real hours played: {slot.hours_played:,} (real time since the family began, to when "
-                     "the save was written)")
-    logs = slot.logs or {}
-    lines.append("  Patcher logs: " + (", ".join(f"{name} ({count:,} file{'s' if count != 1 else ''})"
-                                                 for name, count in logs.items()) or "none"))
-    return lines
+    return [text for _look, text in slot_rows(slot)]
+
+
+def backup_head_rows(info: vf1_save_backup.BackupInfo) -> list[tuple[str | None, str]]:
+    """A backup's first two lines: its date and label (HEADING), and its folder."""
+    return [(HEADING, T("backup_details.backup", "Backup: {backup}", backup=backup_label(info))),
+            (PLAIN, T("backup_details.folder", "  Folder: {folder}", folder=info.path))]
+
+
+def backup_rows(details: BackupDetails) -> list[tuple[str | None, str]]:
+    """The lines shown for one backup, each with its look: its date, folder, size and slots, then each family save."""
+    info = details.info
+    held = ", ".join(str(slot.slot) for slot in details.slots) or T("backup_details.none", "none")
+    rows = backup_head_rows(info) + [
+        (PLAIN, T("backup_details.size", "  Size: {size} in {count} files",
+                  size=vf1_save_backup.describe_size(info.size), count=f"{info.file_count:,}")),
+        (PLAIN, T("backup_details.slots_held", "  Save slots held: {slots}", slots=held)),
+        (PLAIN, T("backup_details.engine_log", "  Game's own log ({file}): {answer}", file=vf1_save_backup.ENGINE_LOG,
+                  answer=T("backup_details.yes", "yes") if details.engine_log else T("backup_details.no", "no")))]
+    for slot in details.slots:
+        rows.append((PLAIN, ""))
+        rows += slot_rows(slot)
+    if not details.slots:
+        rows += [(PLAIN, ""), (PLAIN, T("backup_details.no_family_save", "This backup holds no family save."))]
+    return rows
 
 
 def backup_lines(details: BackupDetails) -> list[str]:
     """The lines shown for one backup: its date, folder, size and slots, then each family save."""
-    info = details.info
-    held = ", ".join(str(slot.slot) for slot in details.slots) or "none"
-    lines = [f"Backup: {backup_label(info)}",
-             f"  Folder: {info.path}",
-             f"  Size: {vf1_save_backup.describe_size(info.size)} in {info.file_count:,} files",
-             f"  Save slots held: {held}",
-             f"  Game's own log ({vf1_save_backup.ENGINE_LOG}): {'yes' if details.engine_log else 'no'}"]
-    for slot in details.slots:
-        lines.append("")
-        lines += slot_lines(slot)
-    if not details.slots:
-        lines += ["", "This backup holds no family save."]
-    return lines
+    return [text for _look, text in backup_rows(details)]
