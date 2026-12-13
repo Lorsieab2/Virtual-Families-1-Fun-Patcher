@@ -1,38 +1,38 @@
 {
   "what": "The Virtual Villagers Fun Patcher's HD renderer (the owner, 2026-12-11: VF has \"the same implementation\"; VV owns it): its files copied byte for byte (\"files\"), and the one file made from VV's with only Virtual Families 1's parts changed (\"derived\": hd_render_vf1.h from VV's hd_render.h). Never edited here: a change is made upstream and copied again with this record.",
   "source_repository": "Lorsieab2/Virtual-Villagers-Fun-Patcher",
-  "source_branch": "feat/hd-shadow-renderer-vv1",
-  "source_commit": "a911467f52efdebffa178068c09ebd178cdf70b1",
+  "source_branch": "main",
+  "source_commit": "2705a5d1c783d5abf6d74cc4a7b4857f97413940",
   "files": {
     "native/vf1sharp/hd/hd_art.h": {
       "source": "native/vvfp_sharp_picture/hd_art.h",
-      "sha256": "829d9b86f313fac4b0dca9fd432708970a4f6f1041aa56700041a971eba503ea",
-      "git_blob": "18201c67094454225a049173dba9e8187aacbde0"
+      "sha256": "746b959fd689804566075f14e58445f6c53696365e3039f85514a39ae257d985",
+      "git_blob": "7f8ed21109a6a6f36047ea3ccd2b2c3f1e03d440"
     },
     "native/vf1sharp/hd/hd_index.h": {
       "source": "native/vvfp_sharp_picture/hd_index.h",
-      "sha256": "5941d7fd8fe69064730aab5cf9600933c4c64ff91f27112fcac4c77936c12d61",
-      "git_blob": "4a33bd15f942da3bdb9a6c835f4ba8adf73ae80a"
+      "sha256": "8d72e5e80670dfd2dd3b598399988ee7b513d6b1c0ebd964219d6234f5d6797e",
+      "git_blob": "5148f2aa0d081b783fbf61445a14038b7e621cb6"
     },
     "native/vf1sharp/hd/hd_math.h": {
       "source": "native/vvfp_sharp_picture/hd_math.h",
-      "sha256": "1c30b9411b19115ea8c33901a7916b1b297e8d39cd4f005be31b5c65b2097635",
-      "git_blob": "8114569500fe69363f8cac91b63fc973a8a79e98"
+      "sha256": "09755d4e6b27fcbfb00af8d5df626488f09f81c76a2bdb7064f80608adfc6bc4",
+      "git_blob": "22284dfa62e72689c83fc11d26c219f2f1f88d09"
     },
     "native/vf1sharp/hd/hd_registry.h": {
       "source": "native/vvfp_sharp_picture/hd_registry.h",
-      "sha256": "7596773f782ee490aa60e1c591366d41ffc6165e2771b43d7e183ef001950b9c",
-      "git_blob": "6e7c69d89a55f971d1a426e02627882e924a32e0"
+      "sha256": "f9d2f7a1b2d9e0c93f5ef8169c0c9e37ac5c47d148086e20f8f424ea52057999",
+      "git_blob": "ff1a9f67db6331cbb4e0b8898fe4662584b4960e"
     },
     "native/vf1sharp/hd/hd_shaders.hlsl": {
       "source": "native/vvfp_sharp_picture/hd_shaders.hlsl",
-      "sha256": "af4d11b4addf0e3673c64c2c15d5dd1e5836d3983c47d26429894603ad4d69ca",
-      "git_blob": "d0f427efeded8f5d06ca8272f4d2d1ef50f5d455"
+      "sha256": "31d5f9b43462ab8e5f2c302121aae66eb2993e076eb3790d235eb50f44eac0af",
+      "git_blob": "eb9155c7db6205cb6871022695fd4ff08fd4cbee"
     },
     "native/vf1sharp/hd/hd_unit_harness.c": {
       "source": "native/vvfp_sharp_picture/hd_unit_harness.c",
-      "sha256": "27134dcc4d3415ebd23cb139cafda91a9838a0ed4f8ebdeff2c8c74c63271942",
-      "git_blob": "ab0e387d273dbe8a515d169930bce9d75d31b3e2"
+      "sha256": "e8870afeeb98ad03158ef01af4111b8111b159f569c9031a7012522e3f746aa1",
+      "git_blob": "be4b9a188eb6ce72cea6d359373eb8b8d883dd92"
     },
     "native/vf1sharp/hd/install_sites.h": {
       "source": "native/shared/install_sites.h",
@@ -53,8 +53,8 @@
   "derived": {
     "native/vf1sharp/hd/hd_render_vf1.h": {
       "source": "native/vvfp_sharp_picture/hd_render.h",
-      "source_sha256": "63c6c18707d47ccbc34a2c664141a83cc03d3cc7ee42e219533586a30021ab5d",
-      "source_git_blob": "9ad9d2442408d5689bc4991b38bd819e842b157d"
+      "source_sha256": "c79d5108a918d52849ac9f6c5ec5662b929f83bfce8cb2af460bad1b502a7e86",
+      "source_git_blob": "6e86de58a4631c3d5d772d77e73abf1733c1158e"
     }
   }
 }

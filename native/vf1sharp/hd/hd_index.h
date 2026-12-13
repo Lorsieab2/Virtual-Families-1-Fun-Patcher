@@ -31,6 +31,7 @@ typedef struct {
     int first_tile, ntiles;  /* tile files cut at patch time (0: one file) */
     int state;               /* 0 not checked, 1 the game's file matches, -1 not used (changed, missing or failed) */
     int tiles_logged;
+    void *job;               /* its load in the background (hd_art.h), or NULL */
 } hd_art_entry;
 
 static hd_art_entry *hd_arts;
