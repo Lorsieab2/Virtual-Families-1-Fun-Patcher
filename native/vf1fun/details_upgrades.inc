@@ -27,14 +27,22 @@
 //     skin tone vf1skin.dll's (free, as Villager Cheats', the owner 2026-12-04). The preview is drawn from the game's own
 //     sprite sheets; nothing is written to the game before OK.
 // Every upgrade bought is written to the Family History log (vf1logs.dll) with its price.
+//
+// Each row has VV's picture beside it and VV's checkmark badge on the picture (the owner, 2026-12-13): the icons are
+// the Virtual Villagers patcher's own (assets/origins, byte for byte in native/vf1fun/origins: vf1fun.rc, recorded in
+// data/origins_icons_source.json), the same picture per row as VV1's dialog 202 (vv1_origins_icons.rc:171-199: Grant
+// Youth, Set Age to 18 and Change Appearance 106, Grant Running 108; the badge 109). VV shows the badge only on an owned
+// Tech or Food Point Doubler, never on a Villager Upgrades row (vv1_origins_icons.c:2828-2852), so here it is hidden.
 
 enum { DU_YOUTH, DU_RUNNING, DU_AGE18, DU_LOOKS, DU_ROWS };
-struct DuRow { const wchar_t *name; const wchar_t *label; int cost; };
+// VV's icon resources (vv1_origins_icons.rc:6-9): vf1fun.rc holds the ones used here.
+enum { DU_ICON_YOUTH = 106, DU_ICON_RUNNING = 108, DU_ICON_CHECK = 109 };
+struct DuRow { const wchar_t *name; const wchar_t *label; int cost; int icon; };
 static const DuRow kDuRows[DU_ROWS] = {
-    { TR_N(L"Grant Youth"), TR_N(L"Grant Youth (-35 years, min age 5; grown-ups min 18)"), 50000 },
-    { TR_N(L"Grant Running"), TR_N(L"Grant Running"), 40000 },
-    { TR_N(L"Set Age to 18"), TR_N(L"Set Age to 18"), 50000 },
-    { TR_N(L"Change Appearance"), TR_N(L"Change Appearance"), 5000 },
+    { TR_N(L"Grant Youth"), TR_N(L"Grant Youth (-35 years, min age 5; grown-ups min 18)"), 50000, DU_ICON_YOUTH },
+    { TR_N(L"Grant Running"), TR_N(L"Grant Running"), 40000, DU_ICON_RUNNING },
+    { TR_N(L"Set Age to 18"), TR_N(L"Set Age to 18"), 50000, DU_ICON_YOUTH },
+    { TR_N(L"Change Appearance"), TR_N(L"Change Appearance"), 5000, DU_ICON_YOUTH },
 };
 static const int kDuYearsOff = 35 * 20;      // VV1: 700 age units
 static const int kDuChildFloor = 5 * 20;     // VV1: 100 age units
@@ -758,8 +766,19 @@ static void DuShowPicker(HWND owner, const DuWho &who) {
 }
 
 // ---------------------------------------------------------------- the Villager Upgrades window (VV1's dialog 202)
-enum { ID_DU_BUY = 3600, ID_DU_COST = 3610, ID_DU_WHO = 3620, ID_DU_SKIP = 3630 };
+enum { ID_DU_BUY = 3600, ID_DU_COST = 3610, ID_DU_WHO = 3620, ID_DU_SKIP = 3630, ID_DU_CHECK = 3640, ID_DU_ICON = 3650 };
 static DuWho gDuWho;
+
+// A row's picture, as the dialog manager draws VV's ICON statement: the icon resource at the system's icon size (the
+// static control takes that size). Not in this build (a test harness without vf1fun.rc): no picture.
+static void DuSetIcon(HWND dlg, int id, int resource) {
+    HICON icon = (HICON)LoadImageW(Module, MAKEINTRESOURCEW(resource), IMAGE_ICON, 0, 0, LR_DEFAULTSIZE | LR_SHARED);
+    if (icon) SendDlgItemMessageW(dlg, id, STM_SETICON, (WPARAM)icon, 0);
+}
+
+// Whether a row shows VV's checkmark badge: VV shows it only on an owned Tech or Food Point Doubler (vv1_origins_icons.c:
+// 2844-2852, vv2_origins_icons.c:345-350), so no Villager Upgrades row ever shows it.
+static bool DuRowChecked(int) { return false; }
 // Choose Time Skip Amount (time_skip.inc), for the whole family: here as VV has it among its upgrades, priced in money
 // (the owner, 2026-12-11), and still on Time Controls. Part of the Time Controls patch: grayed out when that is off.
 static bool DuTimeSkipOffered() { return SettingOn(L"TimeControls", true); }
@@ -775,6 +794,9 @@ static INT_PTR CALLBACK DuProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
             wchar_t cost[48];
             DuMoney(cost, 48, DuPrice(row));
             SetDlgItemTextW(dlg, ID_DU_COST + row, cost);
+            DuSetIcon(dlg, ID_DU_ICON + row, kDuRows[row].icon);
+            DuSetIcon(dlg, ID_DU_CHECK + row, DU_ICON_CHECK);
+            ShowWindow(GetDlgItem(dlg, ID_DU_CHECK + row), DuRowChecked(row) ? SW_SHOW : SW_HIDE);
         }
         wchar_t skip[128];
         SetDlgItemTextW(dlg, ID_DU_SKIP, TimeSkipButtonText(skip, 128));   // "Choose Time Skip Amount ($N)..."
@@ -807,8 +829,11 @@ static Template &DuTemplate() {
     t.Item(STATIC, SS_LEFT | SS_NOPREFIX, 10, 6, 290, 10, ID_DU_WHO, L"");
     for (int row = 0; row < DU_ROWS; ++row) {
         int y = 22 + row * 32;
-        t.Item(STATIC, SS_LEFT, 10, y, 225, 10, -1, kDuRows[row].label);
-        t.Item(STATIC, SS_LEFT, 10, y + 12, 150, 9, ID_DU_COST + row, L"");
+        // VV's row (dialog 202): the picture at x 8, its badge on it at x 22, 12 units lower, the words from x 40
+        t.Item(STATIC, SS_ICON, 8, y - 2, 24, 24, ID_DU_ICON + row, L"");
+        t.Item(STATIC, SS_ICON, 22, y + 10, 12, 12, ID_DU_CHECK + row, L"");
+        t.Item(STATIC, SS_LEFT, 40, y, 195, 10, -1, kDuRows[row].label);
+        t.Item(STATIC, SS_LEFT, 40, y + 12, 150, 9, ID_DU_COST + row, L"");
         t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 240, y + 1, 55, 18, ID_DU_BUY + row, TR_N(L"Buy"));
     }
     // the label is set when the window opens: "Choose Time Skip Amount ($N)..." (time_skip.inc)

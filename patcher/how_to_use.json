@@ -351,7 +351,7 @@
     {
       "ids": ["DetailsUpgrades"],
       "guide": [
-        "Adds an Upgrades button beside Done on the Details screen, as Virtual Villagers has, for the family member shown.",
+        "Adds an Upgrades button beside Done on the Details screen, as Virtual Villagers has, for the family member shown. Each row has the Virtual Villagers picture beside it.",
         "Grant Youth ($50,000) makes them 35 years younger (at least 5; a grown-up at least 18). Grant Running ($40,000) makes them like running. Set Age to 18 costs $50,000.",
         "Change Appearance ($5,000) shows a preview to pick a head, an outfit and the head look (Auto, Young or Old). OK charges once, only if something changed; Cancel changes nothing.",
         "Its window also has Random (a Young or Old head look), Random head, Random body, Undo changes, Reset to original, Change sex..., Gender presentation and the skin tone with Reset to birth tone.",

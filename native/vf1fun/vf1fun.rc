@@ -1,0 +1,8 @@
+/* vf1fun.rc -- vf1fun.dll's resources (native/build.bat compiles it with rc and links it in).
+
+   The Virtual Villagers Fun Patcher's upgrade-row icons (its vv1_origins_icons.rc:1-10, assets/origins), copied byte for
+   byte into origins/ (data/origins_icons_source.json, tests/test_origins_icons.py): the Villager Upgrades window's row
+   pictures and checkmark badge (details_upgrades.inc). The resource numbers are VV's. */
+106 ICON "origins/106-grant-youth.ico"
+108 ICON "origins/108-grant-running.ico"
+109 ICON "origins/109-upgrade-checkmark.ico"

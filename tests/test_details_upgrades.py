@@ -81,7 +81,7 @@ def test_vf1fun_installs_the_button_and_loads_head_look():
                   "Warning: This will change the family member's head genetics.", "%ls completed.",
                   "Not enough money.", "No changes were needed. No money has been deducted."):
         assert words in inc, words
-    assert re.findall(r'TR_N\(L"(Grant Youth|Grant Running|Set Age to 18|Change Appearance)"\), TR_N\(L"[^"]+"\), (\d+) \}', inc) == \
+    assert re.findall(r'TR_N\(L"(Grant Youth|Grant Running|Set Age to 18|Change Appearance)"\), TR_N\(L"[^"]+"\), (\d+), DU_ICON_\w+ \}', inc) == \
         [("Grant Youth", "50000"), ("Grant Running", "40000"), ("Set Age to 18", "50000"), ("Change Appearance", "5000")]
     # every upgrade is logged, with its price
     assert inc.count("DuLog(") >= 4 and 'LOG_EN(L"Cost: $%d\\n")' in inc
@@ -572,7 +572,7 @@ def test_change_appearance_charges_once_only_when_something_changed(harness_exe)
 @SKIP_WITHOUT_TOOLCHAIN
 def test_both_windows_hold_every_control_inside_them(harness_exe):
     out = _run(harness_exe, "layout")
-    assert "Villager Upgrades: 16 controls" in out and "Change Appearance: 25 controls" in out
+    assert "Villager Upgrades: 24 controls" in out and "Change Appearance: 25 controls" in out
 
 
 def test_change_appearance_has_vvs_sex_and_presentation_controls():

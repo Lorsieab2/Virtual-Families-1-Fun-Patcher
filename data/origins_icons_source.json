@@ -1,0 +1,22 @@
+{
+  "what": "The Virtual Villagers Fun Patcher's upgrade-row icons (its assets/origins, built into its Origins Icons DLL by native/vv1_origins_icons/vv1_origins_icons.rc), copied byte for byte (the owner, 2026-12-13: VV's icon and checkmark beside each upgrade). vf1fun.rc builds them into vf1fun.dll under VV's resource numbers. Never edited here: a change is made upstream and copied again with this record.",
+  "source_repository": "Lorsieab2/Virtual-Villagers-Fun-Patcher",
+  "source_branch": "main",
+  "source_commit": "aa1581a416f6978e8dc2663489ed28520b776cbd",
+  "source_folder": "assets/origins",
+  "folder": "native/vf1fun/origins",
+  "files": {
+    "106-grant-youth.ico": {
+      "sha256": "862a2454c3d4fe41d294d710ee08cc9e5f30660dd91666af3b1db6ad4b953be6",
+      "git_blob": "17ccf699b451a49286d2f1651540e99484ce2d45"
+    },
+    "108-grant-running.ico": {
+      "sha256": "3a79b04fd1d5767f6c0abb3979be56ca5fb66f747077968dae8bcf206eca9401",
+      "git_blob": "261eb96890cc15159b480f8685cf7224a3657414"
+    },
+    "109-upgrade-checkmark.ico": {
+      "sha256": "af0ee82060af75f873c1d77d63bffe56976d75434586505297de988dc7e6c1b5",
+      "git_blob": "4d18735e3a319724a572b534889c17fe51365804"
+    }
+  }
+}

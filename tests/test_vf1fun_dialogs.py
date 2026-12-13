@@ -827,6 +827,8 @@ static Fit FitKind(const DlgItem &c) {
     return FIT_NONE;
 }
 static bool IsGroup(const DlgItem &c) { return c.cls == BUTTON && (c.style & 0xF) == BS_GROUPBOX; }
+// VV's upgrade row: its checkmark badge sits on the row's picture (vv1_origins_icons.rc dialog 202), two icons
+static bool IsIcon(const DlgItem &c) { return c.cls == STATIC && (c.style & SS_TYPEMASK) == SS_ICON; }
 
 struct Px { int l, t, r, b; };
 static bool Overlap(const Px &a, const Px &b) { return a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b; }
@@ -917,6 +919,7 @@ static void CheckPage(const char *name, Template &t) {
                     ++gOverlapChecks;
                     if (!Overlap(px[i], px[j])) continue;
                     if ((IsGroup(c[i]) && Holds(px[i], px[j])) || (IsGroup(c[j]) && Holds(px[j], px[i]))) continue;
+                    if (IsIcon(c[i]) && IsIcon(c[j])) continue;   // a row's badge on its picture
                     CHECK(false, "%s at %d DPI: control id %d (\"%s\") %d,%d-%d,%d overlaps control id %d (\"%s\") %d,%d-%d,%d",
                           p.name, dpi, (short)c[i].id, Utf8(c[i].text), px[i].l, px[i].t, px[i].r, px[i].b,
                           (short)c[j].id, Utf8(c[j].text), px[j].l, px[j].t, px[j].r, px[j].b);
@@ -1175,6 +1178,35 @@ static int Shots(const char *folder) {
     return 0;
 }
 
+// "icons": the Villager Upgrades window as the game opens it (its own procedure, vf1fun.rc linked in): every row shows
+// VV's picture for it, and its checkmark badge is there but hidden (VV shows it only on an owned doubler).
+static int Icons() {
+    Module = GetModuleHandleW(0);
+    HWND dlg = CreateDialogIndirectParamW(Module, DuTemplate().Get(), 0, DuProc, 0);
+    CHECK(dlg != 0, "Villager Upgrades: CreateDialogIndirectParamW failed (%lu)", GetLastError());
+    if (!dlg) return 1;
+    HICON check = (HICON)LoadImageW(Module, MAKEINTRESOURCEW(DU_ICON_CHECK), IMAGE_ICON, 0, 0, LR_DEFAULTSIZE | LR_SHARED);
+    CHECK(check != 0, "the checkmark icon 109 is not in the build");
+    for (int row = 0; row < DU_ROWS; ++row) {
+        HICON want = (HICON)LoadImageW(Module, MAKEINTRESOURCEW(kDuRows[row].icon), IMAGE_ICON, 0, 0,
+                                       LR_DEFAULTSIZE | LR_SHARED);
+        HWND pic = GetDlgItem(dlg, ID_DU_ICON + row), badge = GetDlgItem(dlg, ID_DU_CHECK + row);
+        HICON shown = (HICON)SendMessageW(pic, STM_GETICON, 0, 0);
+        CHECK(want != 0 && shown == want, "row %d: picture %p, not icon %d (%p)", row, (void *)shown, kDuRows[row].icon,
+              (void *)want);
+        CHECK((HICON)SendMessageW(badge, STM_GETICON, 0, 0) == check, "row %d: the badge is not the checkmark", row);
+        bool picShown = (GetWindowLongW(pic, GWL_STYLE) & WS_VISIBLE) != 0;      // the window itself is not shown
+        bool badgeShown = (GetWindowLongW(badge, GWL_STYLE) & WS_VISIBLE) != 0;
+        CHECK(picShown && !badgeShown, "row %d: picture shown %d, badge shown %d", row, picShown, badgeShown);
+        RECT r; GetWindowRect(pic, &r);
+        CHECK(r.right - r.left == GetSystemMetrics(SM_CXICON) && r.bottom - r.top == GetSystemMetrics(SM_CYICON),
+              "row %d: the picture is %ldx%ld, not the system's icon size", row, r.right - r.left, r.bottom - r.top);
+        printf("row %d: icon %d shown, badge hidden\n", row, kDuRows[row].icon);
+    }
+    DestroyWindow(dlg);
+    return gFail ? 1 : 0;
+}
+
 // "writer": this program again ("writer-run"), started suspended, with the game's villager slots made at their address
 // before it runs (once it runs, its heaps may sit there); its exit code is this one's, its output goes to the same place.
 static int WriterInChild() {
@@ -1212,6 +1244,7 @@ int main(int argc, char **argv) {
     if (!strcmp(mode, "namebox")) return NameBox();
     if (!strcmp(mode, "story")) return Story();
     if (!strcmp(mode, "owned")) return Owned();
+    if (!strcmp(mode, "icons")) return Icons();
     return 2;
 }
 '''
@@ -1228,10 +1261,13 @@ def harness_exe(tmp_path_factory):
     src.write_text(HARNESS.replace("@SOURCE@", SOURCE.as_posix()), encoding="utf-8")
     exe = tmp_path / "dialogs_harness.exe"
     script = tmp_path / "build_harness.bat"
+    rc = SOURCE.parent / "vf1fun.rc"                                  # the upgrade-row icons, as native/build.bat
+    res = tmp_path / "vf1fun.res"
     script.write_text(
         "@echo off\r\n"
         f'call "{VCVARS}" >nul || exit /b 1\r\n'
-        f'cl /nologo /O2 /MT /EHsc /W3 /utf-8 "{src}" /Fo"{tmp_path}\\\\" /Fe"{exe}" '
+        f'rc /nologo /i "{rc.parent}" /fo"{res}" "{rc}" || exit /b 1\r\n'
+        f'cl /nologo /O2 /MT /EHsc /W3 /utf-8 "{src}" "{res}" /Fo"{tmp_path}\\\\" /Fe"{exe}" '
         # the harness away from the game's villager slots (0x5B8898...), which the writer case makes at their address
         "/link /BASE:0x10000000 /DYNAMICBASE:NO user32.lib kernel32.lib shell32.lib gdiplus.lib gdi32.lib /MANIFEST:EMBED "
         "\"/MANIFESTDEPENDENCY:type='win32' name='Microsoft.Windows.Common-Controls' version='6.0.0.0' "
@@ -1257,6 +1293,16 @@ def test_every_page_shows_every_control_inside_it_at_100_125_and_150_percent(har
     assert "Family: 33 controls" in out and "Revive a Family Member: 5 controls" in out
     for page in ("Choose Time Skip Amount", "Villager Upgrades", "Change Appearance", "Time Controls"):
         assert f"{page}: " in out, page
+
+
+@SKIP_WITHOUT_TOOLCHAIN
+def test_villager_upgrades_rows_show_vvs_pictures_and_a_hidden_checkmark(harness_exe):
+    """The owner (2026-12-13): VV's icon and checkmark beside each upgrade. The window as the game opens it: each row's
+    picture is VV's icon for it (vf1fun.rc), at the system's icon size as VV's ICON statement; the badge holds VV's
+    checkmark and is hidden, as VV hides it on every Villager Upgrades row."""
+    out = run_case(harness_exe, "icons")
+    for row, icon in enumerate((106, 108, 106, 106)):
+        assert f"row {row}: icon {icon} shown, badge hidden" in out, out
 
 
 @SKIP_WITHOUT_TOOLCHAIN

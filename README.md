@@ -446,7 +446,10 @@ Six settings change the base game on their own (plus the optional ones below):
   Running like, its dislike removed), Set Age to 18 ($50,000) and Change Appearance ($5,000: a picker with a live
   preview from the game's own sheets and the head look Auto / Young / Old; charged once, only on an OK that changes
   something). Each asks OK / Cancel first; prices follow the Prices slider and Free and Guaranteed Cheats makes them
-  free; every upgrade is written to the Family History log. The head look is kept in `Virtual Families 1 Patcher\Save
+  free; every upgrade is written to the Family History log. Each row has VV's picture beside it and VV's checkmark
+  badge, which VV shows only on an owned doubler, so it stays hidden here: the icons are VV's own, byte for byte
+  (`native/vf1fun/origins`, built in by `native/vf1fun/vf1fun.rc`; `data/origins_icons_source.json`). The head look
+  is kept in `Virtual Families 1 Patcher\Save
   N\Data\Head Look\Head Look - Save N.dat` by its own DLL, `vf1headlook.dll`, which splices the game's three
   compares of the age with 45 years (DrawVillager 0x48B5AE, the portrait 0x486CD2, the Random Event picture
   0x486DF3; pinned in `native/vf1headlook/vf1headlook_sites.h`, checked by `tests/test_details_upgrades.py`).

@@ -1604,7 +1604,7 @@
    "where": [
     "native/vf1fun/custom_events.inc:1705",
     "native/vf1fun/custom_events.inc:1833",
-    "native/vf1fun/details_upgrades.inc:719",
+    "native/vf1fun/details_upgrades.inc:727",
     "native/vf1fun/events.inc:619",
     "native/vf1fun/time_skip.inc:539"
    ]
@@ -1620,8 +1620,8 @@
     "native/vf1fun/custom_events.inc:1834",
     "native/vf1fun/custom_events.inc:2187",
     "native/vf1fun/custom_events.inc:2450",
-    "native/vf1fun/details_upgrades.inc:720",
-    "native/vf1fun/details_upgrades.inc:817",
+    "native/vf1fun/details_upgrades.inc:728",
+    "native/vf1fun/details_upgrades.inc:842",
     "native/vf1fun/events.inc:620",
     "native/vf1fun/time_skip.inc:540"
    ]
@@ -2130,7 +2130,7 @@
    "format": false,
    "where": [
     "native/vf1fun/custom_events.inc:2223",
-    "native/vf1fun/details_upgrades.inc:706"
+    "native/vf1fun/details_upgrades.inc:714"
    ]
   },
   {
@@ -2366,7 +2366,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:34"
+    "native/vf1fun/details_upgrades.inc:42"
    ]
   },
   {
@@ -2376,7 +2376,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:34"
+    "native/vf1fun/details_upgrades.inc:42"
    ]
   },
   {
@@ -2386,8 +2386,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:35",
-    "native/vf1fun/details_upgrades.inc:35"
+    "native/vf1fun/details_upgrades.inc:43",
+    "native/vf1fun/details_upgrades.inc:43"
    ]
   },
   {
@@ -2397,8 +2397,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:36",
-    "native/vf1fun/details_upgrades.inc:36",
+    "native/vf1fun/details_upgrades.inc:44",
+    "native/vf1fun/details_upgrades.inc:44",
     "native/vf1fun/vf1fun.cpp:775",
     "native/vf1fun/vf1fun.cpp:949"
    ]
@@ -2410,9 +2410,9 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:37",
-    "native/vf1fun/details_upgrades.inc:37",
-    "native/vf1fun/details_upgrades.inc:694",
+    "native/vf1fun/details_upgrades.inc:45",
+    "native/vf1fun/details_upgrades.inc:45",
+    "native/vf1fun/details_upgrades.inc:702",
     "native/vf1fun/vf1fun.cpp:776"
    ]
   },
@@ -2423,7 +2423,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:44"
+    "native/vf1fun/details_upgrades.inc:52"
    ]
   },
   {
@@ -2433,7 +2433,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:156"
+    "native/vf1fun/details_upgrades.inc:164"
    ]
   },
   {
@@ -2443,7 +2443,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:157"
+    "native/vf1fun/details_upgrades.inc:165"
    ]
   },
   {
@@ -2453,7 +2453,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:158"
+    "native/vf1fun/details_upgrades.inc:166"
    ]
   },
   {
@@ -2463,7 +2463,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:159"
+    "native/vf1fun/details_upgrades.inc:167"
    ]
   },
   {
@@ -2473,7 +2473,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:162"
+    "native/vf1fun/details_upgrades.inc:170"
    ]
   },
   {
@@ -2483,7 +2483,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:165"
+    "native/vf1fun/details_upgrades.inc:173"
    ]
   },
   {
@@ -2493,7 +2493,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:169"
+    "native/vf1fun/details_upgrades.inc:177"
    ]
   },
   {
@@ -2503,7 +2503,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:172",
+    "native/vf1fun/details_upgrades.inc:180",
     "native/vf1fun/pages.inc:309",
     "native/vf1fun/vf1fun.cpp:1152"
    ]
@@ -2515,7 +2515,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/details_upgrades.inc:175",
+    "native/vf1fun/details_upgrades.inc:183",
     "native/vf1fun/pages.inc:318",
     "native/vf1fun/vf1fun.cpp:1157"
    ]
@@ -2527,7 +2527,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:359"
+    "native/vf1fun/details_upgrades.inc:367"
    ]
   },
   {
@@ -2537,7 +2537,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/details_upgrades.inc:538"
+    "native/vf1fun/details_upgrades.inc:546"
    ]
   },
   {
@@ -2547,7 +2547,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/details_upgrades.inc:540"
+    "native/vf1fun/details_upgrades.inc:548"
    ]
   },
   {
@@ -2557,7 +2557,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/details_upgrades.inc:546"
+    "native/vf1fun/details_upgrades.inc:554"
    ]
   },
   {
@@ -2567,8 +2567,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:571",
-    "native/vf1fun/details_upgrades.inc:572",
+    "native/vf1fun/details_upgrades.inc:579",
+    "native/vf1fun/details_upgrades.inc:580",
     "native/vf1fun/looks_page.inc:146",
     "native/vf1fun/looks_page.inc:147"
    ]
@@ -2580,7 +2580,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:652"
+    "native/vf1fun/details_upgrades.inc:660"
    ]
   },
   {
@@ -2590,7 +2590,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:702"
+    "native/vf1fun/details_upgrades.inc:710"
    ]
   },
   {
@@ -2600,7 +2600,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:703"
+    "native/vf1fun/details_upgrades.inc:711"
    ]
   },
   {
@@ -2610,7 +2610,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:704"
+    "native/vf1fun/details_upgrades.inc:712"
    ]
   },
   {
@@ -2620,7 +2620,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:705"
+    "native/vf1fun/details_upgrades.inc:713"
    ]
   },
   {
@@ -2630,7 +2630,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:707"
+    "native/vf1fun/details_upgrades.inc:715"
    ]
   },
   {
@@ -2640,7 +2640,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:708"
+    "native/vf1fun/details_upgrades.inc:716"
    ]
   },
   {
@@ -2650,7 +2650,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:709"
+    "native/vf1fun/details_upgrades.inc:717"
    ]
   },
   {
@@ -2660,7 +2660,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:711",
+    "native/vf1fun/details_upgrades.inc:719",
     "native/vf1fun/looks_page.inc:226"
    ]
   },
@@ -2671,7 +2671,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:712",
+    "native/vf1fun/details_upgrades.inc:720",
     "native/vf1fun/vf1fun.cpp:958"
    ]
   },
@@ -2682,7 +2682,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:714",
+    "native/vf1fun/details_upgrades.inc:722",
     "native/vf1fun/vf1fun.cpp:667"
    ]
   },
@@ -2693,7 +2693,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:716"
+    "native/vf1fun/details_upgrades.inc:724"
    ]
   },
   {
@@ -2703,7 +2703,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:717",
+    "native/vf1fun/details_upgrades.inc:725",
     "native/vf1fun/looks_page.inc:182",
     "native/vf1fun/looks_page.inc:211",
     "native/vf1fun/looks_page.inc:213",
@@ -2718,7 +2718,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:718",
+    "native/vf1fun/details_upgrades.inc:726",
     "native/vf1fun/looks_page.inc:224"
    ]
   },
@@ -2729,7 +2729,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:812",
+    "native/vf1fun/details_upgrades.inc:837",
     "native/vf1fun/pages.inc:353",
     "native/vf1fun/services.inc:271",
     "native/vf1fun/vf1fun.cpp:1069"
@@ -2742,7 +2742,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:815",
+    "native/vf1fun/details_upgrades.inc:840",
     "native/vf1fun/time_skip.inc:159"
    ]
   },
@@ -2753,7 +2753,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:816"
+    "native/vf1fun/details_upgrades.inc:841"
    ]
   },
   {
@@ -2763,7 +2763,7 @@
    "drawn_by_game": true,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:869",
+    "native/vf1fun/details_upgrades.inc:894",
     "native/vf1fun/vf1fun.cpp:2118"
    ]
   },
