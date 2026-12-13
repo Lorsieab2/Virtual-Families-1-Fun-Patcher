@@ -61,6 +61,25 @@ float4 ps_sdl(float2 uv : TEXCOORD0) : COLOR {
     return float4(t.rgb * (a / 256.0) - 0.5 / 255.0, a / 256.0);
 }
 
+// The Ex blitter's blend in the game's integers: out = (A' * s + (255 - A') * d + 127) >> 8 (the weights add up to
+// 255 and the sum is shifted by 8, so each layer comes out about 1/256 darker than an exact blend, and a pixel of
+// alpha 0 still becomes (255 * d + 127) >> 8).  Drawn ONE / INVSRCALPHA (HD_BLEND_RGB): the alpha (A' + 1) / 256
+// makes the blender's term d * (255 - A') / 256, less d / 2^17 so no pixel lands on a tie; the color
+// (A' * s - 0.5) / 256 (never below 0) moves the blender's round-to-nearest to where the game's shift truncates.
+float4 hd_ex_out(float3 s, float ap) {
+    return float4(max(ap * s - 0.5, 0.0) / 65280.0, (ap + 1.0) / 256.0 + 1.0 / 131072.0);
+}
+
+// The Ex blitter at scale 1: A' = (af * a + 127) >> 8, af the draw's alpha byte (mod.a), every pixel of the
+// rectangle drawn (alpha 0 too).
+float4 ps_ex(float2 uv : TEXCOORD0, float4 mod : TEXCOORD3, float4 tint : TEXCOORD4) : COLOR {
+    float4 t = tex2D(hd_s0, uv);
+    float3 s = floor(lerp(t.rgb * mod.rgb, tint.rgb, tint.a) * 255.0 + 0.5);
+    float a = floor(t.a * 255.0 + 0.5);
+    float af = floor(mod.a * 255.0 + 0.5);
+    return hd_ex_out(s, floor((af * a + 127.0) / 256.0));
+}
+
 // A fill: the color (a blended rectangle or line comes premultiplied the game's way: rgb = (A * c) >> 8, drawn with
 // ONE / INVSRCALPHA, so only the destination's term is the GPU's rounding).
 float4 ps_color(float4 mod : TEXCOORD3) : COLOR {
@@ -116,6 +135,6 @@ float4 ps_box(float2 d : TEXCOORD0, float4 mod : TEXCOORD3, float4 tint : TEXCOO
     clip(avg.a - 0.5);
     float af = floor(mod.a * 255.0 + 0.5);
     float a = floor((af * avg.a + 127.0) / 256.0);
-    float3 c = lerp(avg.rgb / 255.0 * mod.rgb, tint.rgb, tint.a);
-    return float4(c, a / 255.0);
+    float3 s = floor(lerp(avg.rgb / 255.0 * mod.rgb, tint.rgb, tint.a) * 255.0 + 0.5);
+    return hd_ex_out(s, a);
 }

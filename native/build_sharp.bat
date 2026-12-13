@@ -25,7 +25,7 @@ for %%E in (ed_step1 ed_step2 fit_rows fit_columns pixel_sharp) do (
 rem HD Graphics (native\vf1sharp\hd: the Virtual Villagers Fun Patcher's HD renderer): its shaders, hd_shaders.hlsl
 rem byte for byte, compiled the way VV's build compiles them.
 "%FXC%" /nologo /T vs_3_0 /E vs_draw /O3 /Vn g_hd_vs_draw /Fh "%SHADERS%\hd_vs_draw.h" "%ROOT%\native\vf1sharp\hd\hd_shaders.hlsl" >nul || exit /b 1
-for %%E in (ps_tex ps_color ps_box ps_tint ps_sdl) do (
+for %%E in (ps_tex ps_color ps_box ps_tint ps_sdl ps_ex) do (
     "%FXC%" /nologo /T ps_3_0 /E %%E /O3 /Vn g_hd_%%E /Fh "%SHADERS%\hd_%%E.h" "%ROOT%\native\vf1sharp\hd\hd_shaders.hlsl" >nul || exit /b 1
 )
 rem ... and Virtual Families 1's own beside them (hd_vf1_shaders.hlsl: a toned row's HD art).

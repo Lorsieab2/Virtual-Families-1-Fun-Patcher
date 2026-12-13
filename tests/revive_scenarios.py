@@ -75,8 +75,9 @@ class ReviveWorld(HistoryWorld):
         plain = e.seam_live
         # The Family History harness's own SpawnPeepFull stand-in (a baby's) is not installed: two hooks at one
         # address would both return. This world's stand-in, below, is the creator at any age. Its GetMatriarch and
-        # GetPatriarch stand-ins are not installed either: here the game's own run (who may have a baby).
-        e.seam_live = lambda addr, fn: None if addr in (0x48B2E0, 0x489950, 0x4899C0) else plain(addr, fn)
+        # GetPatriarch stand-ins are not installed either: here the game's own run (who may have a baby). Nor is its
+        # theGameState::Save stand-in: this world's, below, writes the save files (and counts the save as it does).
+        e.seam_live = lambda addr, fn: None if addr in (0x48B2E0, 0x489950, 0x4899C0, GS_SAVE) else plain(addr, fn)
         try:
             super()._seams()
         finally:
@@ -84,6 +85,7 @@ class ReviveWorld(HistoryWorld):
 
         def save(emu):
             n = emu.arg(0)
+            self.saves.append(n)
             path = lambda k: f"{SAVE_DIR}\\Virtual Families{k}.ldw"  # noqa: E731
             if n == 0:
                 self.fs.write(path(0), b"options")

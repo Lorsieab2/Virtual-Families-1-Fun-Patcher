@@ -56,6 +56,9 @@ typedef struct hd_surf {
     struct hd_surf *dead_next;
 } hd_surf;
 
+/* Its texture is its packaged HD art (not the game's own picture, drawn while the art loads or when it has none). */
+#define HD_ART_LOADED(s) ((s)->art > 0 && (s)->tex_k > 1)
+
 typedef void (*hd_release_fn)(hd_surf *s);   /* lets the record's GPU resources go (tex = NULL, tex_bytes = 0) */
 
 typedef struct {

@@ -138,21 +138,60 @@ static void texel_checks(void) {
 
 static void blend_checks(void) {
     int s, d, a, af, t, tA, ta, worst, c, r, g, b;
-    /* the Ex blitter: A' = (af * a + 127) >> 8 then a blend; the GPU: alpha a * af / 255, then a blend */
+    /* the Ex blitter: A' = (af * a + 127) >> 8, then (A' * s + (255 - A') * d + 127) >> 8; the GPU (ps_ex, ps_box)
+       the same exactly: every source, alpha and destination value at a spread of draw alphas */
     worst = 0;
-    for (af = 0; af <= 255; af += 5) {
-        for (a = 0; a <= 255; a += 3) {
-            for (s = 0; s <= 255; s += 17) {
-                for (d = 0; d <= 255; d += 15) {
-                    int e = hd_ref_ex(s, a, d, af) - hd_gpu_blend(s, hd_gpu_alpha(a, af), d);
-                    if (e < 0) e = -e;
-                    if (e > worst) worst = e;
+    {
+        static const int afs[] = {0, 1, 13, 26, 64, 127, 128, 191, 229, 254, 255};
+        int i;
+        for (i = 0; i < (int)(sizeof afs / sizeof afs[0]); ++i) {
+            af = afs[i];
+            for (a = 0; a <= 255; ++a) {
+                for (s = 0; s <= 255; ++s) {
+                    for (d = 0; d <= 255; ++d) {
+                        int e = hd_ref_ex(s, a, d, af) - hd_gpu_ex(s, a, d, af);
+                        if (e < 0) e = -e;
+                        if (e > worst) worst = e;
+                    }
+                }
+            }
+        }
+        for (af = 0; af <= 255; ++af) {   /* every draw alpha, every alpha, a spread of colors */
+            for (a = 0; a <= 255; ++a) {
+                for (s = 0; s <= 255; s += 15) {
+                    for (d = 0; d <= 255; d += 3) {
+                        int e = hd_ref_ex(s, a, d, af) - hd_gpu_ex(s, a, d, af);
+                        if (e < 0) e = -e;
+                        if (e > worst) worst = e;
+                    }
                 }
             }
         }
     }
     printf("MAX ex %d\n", worst);
-    check(worst <= 2, "blend_ex_within_rounding", "the Ex blend differs by more than 2");
+    check(worst == 0, "blend_ex_exact", "the Ex blend on the GPU differs from the game's");
+
+    /* layers: the same light sprite (white, alpha 0..255 across it) drawn eight times over a field at alpha 0.6.  The
+       game's shift makes each layer about 1/256 darker; an exact blend on the GPU (alpha a * af / 255, SRCALPHA) gains
+       on it layer by layer: the New Believers light-beam difference.  ps_ex stays the game's. */
+    {
+        int drift = 0, exact = 0, x, n;
+        af = hd_alpha_byte(0.6f);
+        for (d = 0; d <= 255; d += 5) {
+            for (x = 0; x <= 255; x += 5) {
+                int game = d, old = d, now = d;
+                for (n = 0; n < 8; ++n) {
+                    game = hd_ref_ex(255, x, game, af);
+                    old = hd_gpu_blend(255, hd_gpu_alpha(x, af), old);
+                    now = hd_gpu_ex(255, x, now, af);
+                }
+                if (old - game > drift) drift = old - game;
+                if (now != game) ++exact;
+            }
+        }
+        printf("MAX ex_layers_before %d\n", drift);
+        check(drift >= 3 && exact == 0, "blend_ex_layers", "eight Ex layers: the GPU is not the game's");
+    }
 
     /* the blended rectangle and the line */
     worst = 0;
@@ -215,6 +254,42 @@ static void blend_checks(void) {
 
 /* ---- the Ex blitter's scaled geometry and its spans ------------------------------------------------------------ */
 
+/* A frame with far more scaled draws than a tiny GPU table (6 rows: 3 pairs) holds, some repeating earlier
+   rectangles: every draw gets a pair, and at replay the window moved to each draw holds exactly that draw's rows,
+   so no draw is left out or drawn from another's spans. */
+static void span_window_checks(void) {
+    enum { WINDOW = 6, DRAWS = 200, LOOK = WINDOW / 2 };
+    static int keys[DRAWS][6], rows[2 * DRAWS], first[DRAWS], gpu[WINDOW];
+    int npairs = 0, d, base = -1, uploads = 0, ok = 1, shared = 0;
+    for (d = 0; d < DRAWS; ++d) {
+        int key[6], pair, k;
+        for (k = 0; k < 6; ++k) key[k] = (d % 5 == 4 ? d - 1 : d) * 7 + k;   /* every fifth draw repeats the last */
+        pair = hd_span_find((const int(*)[6])keys, npairs, LOOK, key);
+        if (pair < 0) {
+            pair = npairs++;
+            memcpy(keys[pair], key, sizeof key);
+            rows[2 * pair] = key[0];       /* a row's content: its draw's own rectangle */
+            rows[2 * pair + 1] = key[3];
+        } else {
+            ++shared;
+        }
+        first[d] = 2 * pair;
+    }
+    for (d = 0; d < DRAWS; ++d) {   /* the replay */
+        int nb = hd_span_window_base(first[d], base, WINDOW), y, local;
+        if (nb != base) {
+            for (y = 0; y < WINDOW; ++y) gpu[y] = nb + y < 2 * npairs ? rows[nb + y] : -1;
+            base = nb;
+            ++uploads;
+        }
+        local = first[d] - base;
+        ok &= local >= 0 && local + 1 < WINDOW && gpu[local] == (d % 5 == 4 ? d - 1 : d) * 7 &&
+              gpu[local + 1] == (d % 5 == 4 ? d - 1 : d) * 7 + 3;
+    }
+    check(ok && shared == DRAWS / 5 && npairs == DRAWS - DRAWS / 5 && uploads > 1, "span_table_never_full",
+          "a scaled draw past a small span table was left out or read another draw's spans");
+}
+
 static void span_checks(void) {
     static float row[2 * 1024];
     int first, size, n, i, ok = 1, starts[1024], ends[1024];
@@ -248,6 +323,7 @@ static void span_checks(void) {
         }
     }
     check(ok, "nearest_inside_source", "a scaled-up pixel samples outside its source");
+    span_window_checks();
 }
 
 static void ex_checks(void) {
@@ -349,6 +425,84 @@ static void line_checks(void) {
           "a diagonal line with an end outside the clip was drawn");
     check(!hd_line_is_diagonal(0, 5, 10, 5) && !hd_line_is_diagonal(3, 0, 3, 9) && hd_line_is_diagonal(0, 0, 1, 1),
           "line_straight_is_rect", "straight lines go to the rectangle fill");
+}
+
+/* The Secret City's fading line (hd_ramp_points): the same pixels as the line's walk, the first at the start's
+   alpha; and each line's pixels printed as "RAMP <line> <x> <y> <alpha>" (after "RAMPLINE <line> x1 y1 x2 y2 from
+   to"), which tests/test_hd_renderer.py compares with the stock game's own routine run in unicorn. */
+typedef struct {
+    int n, xs[2048], ys[2048], as[2048];
+} apts;
+static void put_alpha(void *ctx, int x, int y, int a) {
+    apts *p = (apts *)ctx;
+    if (p->n < 2048) {
+        p->xs[p->n] = x;
+        p->ys[p->n] = y;
+        p->as[p->n] = a;
+    }
+    ++p->n;
+}
+
+static const struct {
+    int x1, y1, x2, y2;
+    float from, to;
+} RAMPS[] = {
+    {10, 10, 30, 70, 0.5f, 0.0f},   {30, 70, 10, 10, 0.5f, 0.0f},   {5, 100, 205, 140, 0.75f, 0.0f},
+    {400, 20, 300, 25, 0.0f, 1.0f}, {50, 50, 50, 90, 0.6f, 0.1f},   {60, 300, 160, 300, 1.0f, 0.0f},
+    {0, 0, 799, 599, 0.33f, 0.66f}, {700, 500, 698, 590, 0.4f, 0.4f}, {3, 4, 4, 3, 0.9f, 0.0f},
+};
+#define NRAMPS ((int)(sizeof RAMPS / sizeof RAMPS[0]))
+
+static void ramp_checks(void) {
+    static apts a;
+    static pts p;
+    hd_clip c = {0, 0, 799, 599};
+    int i, j, ok = 1;
+    for (i = 0; i < NRAMPS; ++i) {
+        int n;
+        a.n = p.n = 0;
+        n = hd_ramp_points(RAMPS[i].x1, RAMPS[i].y1, RAMPS[i].x2, RAMPS[i].y2, RAMPS[i].from, RAMPS[i].to, &c,
+                           put_alpha, &a);
+        hd_line_points(RAMPS[i].x1, RAMPS[i].y1, RAMPS[i].x2, RAMPS[i].y2, &c, put, &p);
+        ok &= n == a.n && n == p.n && n > 1 && a.as[0] == hd_alpha_byte(RAMPS[i].from);
+        for (j = 0; j < n && j < 2048; ++j) ok &= a.xs[j] == p.xs[j] && a.ys[j] == p.ys[j];
+        printf("RAMPLINE %d %d %d %d %d %.9g %.9g\n", i, RAMPS[i].x1, RAMPS[i].y1, RAMPS[i].x2, RAMPS[i].y2,
+               (double)RAMPS[i].from, (double)RAMPS[i].to);
+        for (j = 0; j < n && j < 2048; ++j) printf("RAMP %d %d %d %d\n", i, a.xs[j], a.ys[j], a.as[j]);
+    }
+    check(ok, "ramp_points", "a fading line's pixels are not the line's walk, or its first alpha is wrong");
+    a.n = 0;
+    check(hd_ramp_points(-1, 0, 10, 10, 1.0f, 0.0f, &c, put_alpha, &a) == 0 && a.n == 0,
+          "ramp_outside_not_drawn", "a fading line with an end outside the clip was drawn");
+    check(hd_ramp_points(5, 7, 5, 7, 1.0f, 0.0f, &c, put_alpha, &a) == 1 && a.n == 1 && a.xs[0] == 5 &&
+              a.ys[0] == 7 && a.as[0] == 255,
+          "ramp_one_point", "a fading line of one point is not its one pixel (Fix Vanilla Bugs' dot)");
+    check(hd_raw_copy_stride(0, 0, 800, 600, 0, 3200, &c) == 800 &&
+              hd_raw_copy_stride(10, 20, 64, 48, 0, 0, &c) == 64 &&
+              hd_raw_copy_stride(10, 20, 64, 48, 1, 0, &c) == 0 &&
+              hd_raw_copy_stride(0, 0, 801, 600, 0, 0, &c) == 0 &&
+              hd_raw_copy_stride(-1, 0, 10, 10, 0, 0, &c) == 0 &&
+              hd_raw_copy_stride(0, 590, 10, 11, 0, 0, &c) == 0 &&
+              hd_raw_copy_stride(0, 0, 10, 10, 0, 1030, &c) == 257,
+          "raw_copy_rules", "the raw copy's draw test or row stride");
+}
+
+/* The filter on the HD picture (hd_show; the same as FP's 6e4d22a): Strength 0 is Pixel-Sharp alone (no filter),
+   100 the AI 4K fit alone, 50 an even mix, out-of-range values clamped; Pixel-Sharp is one pixel_sharp pass at the
+   target's size or more and the fit alone below it (VV1 800x600 and VV5 1024x768 targets at 4x). */
+static void fit_checks(void) {
+    check(hd_fit_strength(0, 0) == 0.0f && hd_fit_strength(0, -5) == 0.0f, "fit_strength_0_is_no_filter",
+          "Strength 0 mixes in the AI 4K fit");
+    check(hd_fit_strength(0, 100) == 1.0f && hd_fit_strength(0, 250) == 1.0f, "fit_strength_100_is_the_filter_alone",
+          "Strength 100 mixes in Pixel-Sharp");
+    check(hd_fit_strength(0, 50) == 0.5f && hd_fit_strength(0, 5) == 0.05f, "fit_strength_between_is_its_share",
+          "a Strength between 0 and 100 is not Strength / 100");
+    check(hd_fit_strength(1, 0) == 1.0f && hd_fit_strength(1, 50) == 1.0f, "fit_pixel_sharp_below_target_is_the_fit",
+          "Pixel-Sharp's fit below the target's size mixes");
+    check(hd_fit_single_pass(1, 3200, 2400, 3200, 2400) && hd_fit_single_pass(1, 3840, 2880, 3200, 2400) &&
+              !hd_fit_single_pass(1, 1600, 1200, 3200, 2400) && !hd_fit_single_pass(1, 3840, 2160, 4096, 3072) &&
+              !hd_fit_single_pass(0, 3840, 2880, 3200, 2400),
+          "fit_single_pass_rules", "Pixel-Sharp's one pass is chosen at the wrong sizes");
 }
 
 /* VV5's 4x art in BC3 is about 1,476 MiB, over the 1,024 MB budget: 90 pictures of 2-40 MiB, played for 2,000 frames
@@ -533,6 +687,8 @@ int main(int argc, char **argv) {
     ex_checks();
     clip_checks();
     line_checks();
+    ramp_checks();
+    fit_checks();
     printf(failures ? "FAILED %d\n" : "ALL PASSED\n", failures);
     return failures ? 1 : 0;
 }
