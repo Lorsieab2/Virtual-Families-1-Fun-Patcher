@@ -90,6 +90,7 @@ extern "C" __declspec(dllexport) void __cdecl T_Unmatched(int a, int b) {
     EvMailGiveBackUnmatched(mail, 2, "C:\\Saves\\Save 1.dat", 1);
 }
 extern "C" __declspec(dllexport) void __cdecl T_MailTick() { EventMailTick(); }
+extern "C" __declspec(dllexport) void __cdecl T_AfterLoadReset() { EventMailAfterLoad(0, 0); }
 extern "C" __declspec(dllexport) void __cdecl T_MailDamaged(int keptAside) {
     gMailLater.refund = false; gMailLater.keptAside = keptAside != 0; gMailLaterWaiting = true; }
 extern "C" __declspec(dllexport) int __cdecl T_Take(const unsigned char *file, unsigned n, unsigned sumLo,
@@ -615,11 +616,8 @@ def _mail_file(save_sum: int, items, save_size: int) -> bytes:
     return body + struct.pack("<Q", _fnv(body))
 
 
-def test_one_unknown_waiting_email_is_given_back_and_the_rest_kept(emu):
-    """An Event Mail file with one entry this build does not know (an event number past the list, as after a change
-    to the event list) used to be refused whole and moved aside, so every waiting paid e-mail in that save was lost
-    with no money back. Now only that entry is given back and logged; the good ones stay on the computer, and the file
-    is written again without the bad one (so it is never given back twice)."""
+def _mail_seams(emu):
+    """The file calls EvMailTake makes and the game's mail queue: what was written, moved and pushed."""
     written = {}
     handles = {}
 
@@ -656,6 +654,15 @@ def test_one_unknown_waiting_email_is_given_back_and_the_rest_kept(emu):
         "MoveFileExA": move,
         "DeleteFileA": lambda e: (1, 4),
     })
+    return written, moves, pushes
+
+
+def test_one_unknown_waiting_email_is_given_back_and_the_rest_kept(emu):
+    """An Event Mail file with one entry this build does not know (an event number past the list, as after a change
+    to the event list) used to be refused whole and moved aside, so every waiting paid e-mail in that save was lost
+    with no money back. Now only that entry is given back and logged; the good ones stay on the computer, and the file
+    is written again without the bad one (so it is never given back twice)."""
+    written, moves, pushes = _mail_seams(emu)
     save_sum, save_size = 0x1122334455667788, 4321
     good = [(1, ALLERGY, 2000), (1, 38, 1500)]
     data = _mail_file(save_sum, [good[0], (1, 999, 700), good[1]], save_size)
@@ -666,14 +673,53 @@ def test_one_unknown_waiting_email_is_given_back_and_the_rest_kept(emu):
     got = [tuple(emu.call(emu.dll_export("T_Mail"), (i, f)) for f in range(3)) for i in range(2)]
     assert got == good
     assert money(emu) == 10700                                         # only the bad one's $700 is given back
+    assert purchases(emu) == []                                        # the log is shut during a load ...
+    emu.call(emu.dll_export("T_MailTick"))                             # ... so it is written at the next frame
+    emu.call(emu.dll_export("T_MailTick"))                             # once
     assert purchases(emu) == [rec("Purchase refunded", "Item: Pick an Event", "Unknown e-mail: kind 1, event 999",
                                   "Price: $700", "Charged: $700, given back",
-                                  "How: its event is not in this patcher's event list")]
+                                  "Reason: Its event is not in this patcher's event list.")]
     assert len(emu.boxes) == 1 and "$700 was given back" in emu.boxes[0]   # the player is told
     # the file is written again with only the good ones, for the same save
     assert moves and moves[-1][1].endswith("Save 1.dat")
     assert list(written.values())[-1] == _mail_file(save_sum, good, save_size)
     assert pushes                                                      # the good ones wait on the computer again
+
+
+def test_several_unknown_free_emails_are_each_logged_and_nothing_is_said_given_back(emu):
+    """Every unknown entry gets its own record at the next frame (not only the last), a free pick says nothing was
+    charged (never "$0 was given back"), and an override pick keeps its Override line."""
+    written, moves, pushes = _mail_seams(emu)
+    save_sum, save_size = 0x1122334455667788, 4321
+    data = _mail_file(save_sum, [(1, 999, 0), (1, ALLERGY, 2000), (2 | 0x100, 100000, 0)], save_size)
+    buf = emu.alloc(len(data))
+    emu.write(buf, data)
+    assert emu.call(emu.dll_export("T_Take"), (buf, len(data), save_sum & 0xFFFFFFFF, save_sum >> 32, save_size)) == 1
+    assert money(emu) == 10000                                         # nothing was charged, nothing given
+    assert len(emu.boxes) == 1 and "Nothing was charged for them." in emu.boxes[0]
+    assert "$0" not in emu.boxes[0] and "given back" not in emu.boxes[0]
+    assert purchases(emu) == []
+    emu.call(emu.dll_export("T_MailTick"))
+    emu.call(emu.dll_export("T_MailTick"))
+    reason = "Reason: Its event is not in this patcher's event list."
+    assert purchases(emu) == [
+        rec("Purchase refunded", "Item: Pick an Event", "Unknown e-mail: kind 1, event 999",
+            "Price: $0", "Charged: nothing", reason),
+        rec("Purchase refunded", "Item: Pick an Event", "Unknown e-mail: kind 2, event 100000",
+            "Price: $0", "Charged: nothing", "Override: on", reason)]
+
+
+def test_a_later_load_drops_unknown_records_not_yet_written(emu):
+    """Records a load brought belong to that family: a second load before the next frame drops them."""
+    _mail_seams(emu)
+    save_sum, save_size = 0x1122334455667788, 4321
+    data = _mail_file(save_sum, [(1, 999, 700)], save_size)
+    buf = emu.alloc(len(data))
+    emu.write(buf, data)
+    emu.call(emu.dll_export("T_Take"), (buf, len(data), save_sum & 0xFFFFFFFF, save_sum >> 32, save_size))
+    emu.call(emu.dll_export("T_AfterLoadReset"))
+    emu.call(emu.dll_export("T_MailTick"))
+    assert purchases(emu) == []
 
 
 def test_a_mail_file_for_another_save_gives_back_unknown_entries_too(emu):
