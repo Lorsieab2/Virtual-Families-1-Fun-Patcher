@@ -294,6 +294,13 @@ static bool AskOkCancel(HWND owner, const wchar_t *text, const wchar_t *title, b
     return MessageBoxW(owner, Tr(text), Tr(title),
                        MB_OKCANCEL | MB_ICONQUESTION | (cancelDefault ? MB_DEFBUTTON2 : 0)) == IDOK;
 }
+// VV's purchase question (vv1_origins_icons.c): "Do you want to buy X for $N?" CR LF "Press OK to confirm, or Cancel.",
+// each line translated on its own (the strings table has no CR LF). `cost` is the price as shown ("$2,000").
+static void BuyQuestionText(wchar_t *out, int cap, const wchar_t *item, const wchar_t *cost) {
+    wchar_t ask[300];
+    swprintf(ask, 300, TR(L"Do you want to buy %ls for %ls?"), item, cost);
+    _snwprintf_s(out, cap, _TRUNCATE, L"%ls\r\n%ls", ask, TR(L"Press OK to confirm, or Cancel."));
+}
 // "Not enough money": "This costs $N, and your family has $M." (VV's "Not enough tech points" box, in money).
 static void NotEnoughMoney(HWND owner, int price) {
     wchar_t s[200];

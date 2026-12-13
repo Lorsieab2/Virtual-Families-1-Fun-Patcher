@@ -2485,7 +2485,8 @@ static bool CeBuy(HWND owner, int index, int who) {
     wchar_t s[300];
     wchar_t ask[200];                           // each line translated on its own (the strings table has no CR LF)
     swprintf(ask, 200, TR(L"Do you want to buy Custom Event for $%d?"), price);
-    _snwprintf_s(s, 300, _TRUNCATE, L"%ls\r\n\r\n%ls", ask, TR(L"Press OK to confirm, or Cancel."));
+    // VV's Custom Island Event (story_custom_ui.inc): one CR LF before "Press OK...", no blank line
+    _snwprintf_s(s, 300, _TRUNCATE, L"%ls\r\n%ls", ask, TR(L"Press OK to confirm, or Cancel."));
     if (!AskOkCancel(owner, s, TR(L"Custom Event"))) {
         CeLogPurchase(PURCHASE_CANCELLED, index, price, LOG_EN(L"The player pressed Cancel on the price question."));
         return false;
