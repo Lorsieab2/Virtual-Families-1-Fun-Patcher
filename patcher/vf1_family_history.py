@@ -12,10 +12,13 @@ Each record is the Virtual Villagers patcher's layout: a heading "[YYYY-MM-DD HH
 The kinds: Conception, Birth, Death, Marriage, Divorce, Arrived, Left Home, Generation, New Generation, Random
 Event (an "Email Event" or a "Popup Event"), Roll the Dice, Pick an Event, Evict Family, Start Over, Family Renamed, Family Copied, Family Tree,
 Revived (Revive a Family Member: a Death record is never rewritten; the person is alive again in the save), Appearance
-changed (Skin Tones' Change Appearance: "Old skin tone" / "New skin tone"), and the patcher's own tools' records
+changed (Skin Tones' Change Appearance: "Old skin tone" / "New skin tone"; Change sex and Reset to original: "Old sex" /
+"New sex"; Gender presentation: "Old gender presentation" / "New gender presentation"), and the patcher's own tools' records
 (vf1_history_notes: Last names given, Last name rules changed, Repaired, Backup restored, Game speed changed; and
 Repair Saves & Logs' "[backfilled, no date] Renamed <n>", vf1_retro_renames), kept as entries.
 Only the records after the last Evict Family belong to the family in the save.
+A family member whose sex changed (vf1_sex_changes: the slot's Sex Changes file, or an "Appearance changed" record's
+Old sex / New sex) is the same person whichever sex a record shows.
 """
 from __future__ import annotations
 
@@ -24,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import vf1_genealogy as gen
+import vf1_sex_changes as sexes
 import vf1_text
 
 _HEADING = re.compile(r"^\[(?P<when>[^\]]*)\] (?P<kind>.+) (?P<n>\d+)$")
@@ -101,6 +105,9 @@ class History:
     renames: list[tuple[str, str]] = field(default_factory=list)
     # Appearance changed: (name, sex, old skin tone, new skin tone, generation)
     appearances: list[tuple[str, str, str, str, int]] = field(default_factory=list)
+    # Gender presentation changed: (name, old, new, generation), "Own look" / "Other sex's look"
+    presentations: list[tuple[str, str, str, int]] = field(default_factory=list)
+    sex_changed: set[str] = field(default_factory=set)     # names whose sex changed (vf1_sex_changes)
     backfilled: bool = False                               # the log began after the family did
     evictions: int = 0
     files: list[Path] = field(default_factory=list)
@@ -204,6 +211,10 @@ def _take(h: History, e: Entry) -> None:
     elif e.kind == "Appearance changed":                 # Skin Tones: Change Appearance, or the Skin Tones window
         h.appearances.append((e.get("Name", ""), e.get("Sex", ""), e.get("Old skin tone", ""),
                               e.get("New skin tone", ""), g))
+        h.sex_changed |= sexes.history_names([e])            # Change sex / Reset to original: Old sex, New sex
+        if e.get("Old gender presentation") is not None and e.get("New gender presentation") is not None:
+            h.presentations.append((e.get("Name", ""), e.get("Old gender presentation", ""),
+                                    e.get("New gender presentation", ""), g))
 
 
 def _whole_names(folder: Path, slot: int):
@@ -236,7 +247,19 @@ def read(folder: Path, slot: int) -> History | None:
         except OSError:
             continue
         h.files.append(path)
+    h.sex_changed |= sex_changed_names(folder, slot)
     return h
+
+
+def sex_changed_names(folder: Path, slot: int) -> set[str]:
+    """The names in the slot's Sex Changes file, each as its whole name too (the file keeps the name the save
+    stores; the log and the tree use the whole name the slot's Names file keeps)."""
+    import vf1_names
+    stored = sexes.changed_names(folder, slot)
+    if not stored:
+        return set()
+    book = vf1_names.Book(folder)
+    return stored | {book.full(slot, n) for n in stored}
 
 
 def _row(p: gen.Person) -> int | None:
@@ -245,10 +268,12 @@ def _row(p: gen.Person) -> int | None:
 
 
 def _one(people: dict, name: str, sex: str | None = None, pred=lambda p: True,
-         generation: int | None = None) -> gen.Person | None:
+         generation: int | None = None, changed=frozenset()) -> gen.Person | None:
     """The one family member with this name (and sex) the predicate allows; narrowed to a generation's seats when
-    more than one has the name.  None when it is nobody, or still more than one (never a guess)."""
-    hits = [p for p in people.values() if p.name == name and (not sex or p.sex == sex) and pred(p)]
+    more than one has the name.  None when it is nobody, or still more than one (never a guess).  A name in
+    `changed` (vf1_sex_changes) is that person whichever sex the record shows."""
+    hits = [p for p in people.values()
+            if p.name == name and (not sex or sexes.same_villager_sex(name, p.sex, sex, changed)) and pred(p)]
     if len(hits) > 1 and generation is not None:
         hits = [p for p in hits if _row(p) == generation]
     return hits[0] if len(hits) == 1 else None
@@ -276,6 +301,9 @@ def apply(village: gen.Village, h: History) -> None:
     people = village.people
     lost = 0
 
+    def one(name: str, sex: str | None = None, pred=lambda p: True, generation: int | None = None):
+        return _one(people, name, sex, pred, generation, h.sex_changed)
+
     def add_spouse(name: str, sex: str, g: int, partner: str) -> gen.Person:
         nonlocal lost
         lost += 1
@@ -292,14 +320,14 @@ def apply(village: gen.Village, h: History) -> None:
         return q
 
     def spouse_of(name: str, sex: str | None, g: int, partner: str) -> gen.Person:
-        p = _one(people, name, sex, lambda q: not q.upcoming, generation=g)
+        p = one(name, sex, lambda q: not q.upcoming, generation=g)
         return p if p is not None else add_spouse(name, sex or "", g, partner)
 
     # Marriages: who married in, the earlier spouses the save no longer holds, and each head's order of marriages.
     order: dict[tuple[int, str], list] = {}
     for w in h.marriages:
         spouse = spouse_of(w.spouse, w.spouse_sex, w.generation, w.head)
-        head = _one(people, w.head, w.head_sex or None, lambda q: not q.upcoming, generation=w.generation)
+        head = one(w.head, w.head_sex or None, lambda q: not q.upcoming, generation=w.generation)
         if head is not None and head.id != spouse.id:
             spouse.partner = head.id
         spouse.sources.append(f"Married {w.head} (generation {w.generation})"
@@ -333,7 +361,7 @@ def apply(village: gen.Village, h: History) -> None:
 
     # Deaths, with the game's own cause.
     for name, sex, years, _role, g, cause in h.deaths:
-        p = _one(people, name, sex, lambda q: not q.alive and not q.upcoming, generation=g)
+        p = one(name, sex, lambda q: not q.alive and not q.upcoming, generation=g)
         if p is None:
             continue
         p.alive, p.gone = False, "died"
@@ -348,13 +376,13 @@ def apply(village: gen.Village, h: History) -> None:
     litter = max((p.litter or 0 for p in people.values()), default=0)
     for b in h.births:
         in_gen = lambda q, g=b.generation: (_row(q) == g and ".c" not in q.seat) or not q.seat  # noqa: E731
-        mother = _one(people, b.mother, None, in_gen) or _one(people, b.mother)
+        mother = one(b.mother, None, in_gen) or one(b.mother)
         father = None
         if b.father is not None:
-            father = _one(people, b.father, None, in_gen) or _one(people, b.father)
+            father = one(b.father, None, in_gen) or one(b.father)
         kids = []
         for name, sex in b.babies:
-            c = _one(people, name, sex, lambda q: not q.upcoming and ".c" in (q.seat or "c"), generation=b.generation)
+            c = one(name, sex, lambda q: not q.upcoming and ".c" in (q.seat or "c"), generation=b.generation)
             if c is None:
                 continue
             kids.append(c)
@@ -372,7 +400,7 @@ def apply(village: gen.Village, h: History) -> None:
 
     # Who joined: the patcher's Spawn Child and Adopt Outside Child, and the Random Events' children.
     for name, sex, _years, how, _parents, _g in h.joined:
-        p = _one(people, name, sex, lambda q: not q.upcoming)
+        p = one(name, sex, lambda q: not q.upcoming)
         if p is None:
             continue
         title = event_of(how)
@@ -387,7 +415,7 @@ def apply(village: gen.Village, h: History) -> None:
 
     # Who left home, and how.
     for name, sex, _years, what, _g in h.left:
-        p = _one(people, name, sex, lambda q: not q.upcoming)
+        p = one(name, sex, lambda q: not q.upcoming)
         if p is None:
             continue
         p.left_how = what
@@ -396,7 +424,7 @@ def apply(village: gen.Village, h: History) -> None:
 
     # Each generation's start: Adopt New Person brings an adult in.
     for name, sex, _years, how, _g in h.heirs:
-        p = _one(people, name, sex, lambda q: not q.upcoming)
+        p = one(name, sex, lambda q: not q.upcoming)
         if p is not None and how == "Adopt New Person":
             p.arrived, p.how, p.event = True, "Adopt New Person", "Adopt New Person"
 
