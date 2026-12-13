@@ -69,6 +69,10 @@ DLL_REL = f"{PATCHER_FOLDER}/{DLL_NAME}"
 SAVE_FOLDER_DLL = "VF1 Save Folder.dll"
 SAVE_FOLDER_DLL_REL = f"{PATCHER_FOLDER}/{SAVE_FOLDER_DLL}"
 SAVE_FOLDER_CHOICE_REL = f"{PATCHER_FOLDER}/VF1 Save Folder.txt"
+# Its logs beside it: the patcher's log of every switch of folders and the companion's own log (vf1_save_folder
+# SWITCH_LOG, LOG_FILE). Everything is logged (the owner), so a rebuild keeps them as it keeps the choice.
+SAVE_FOLDER_SWITCH_LOG_REL = f"{PATCHER_FOLDER}/VF1 Save Folder Switch Log.txt"
+SAVE_FOLDER_LOG_REL = f"{PATCHER_FOLDER}/VF1 Save Folder Log.txt"
 REPLACEABLE_FOLDERS = ("Images",)  # game folders whose files a setting may replace
 ORIGINALS_FOLDER = f"{PATCHER_FOLDER}/Original Files"  # the replaced game files' originals, while their setting is on
 
@@ -571,7 +575,8 @@ def manifest_settings(manifest: dict[str, Any]) -> dict[str, PatchSetting]:
     settings: dict[str, PatchSetting] = {}
     seen_keys: set[str] = set()
     seen_targets: dict[str, str] = {}
-    reserved = {path_key(DLL_REL), path_key(SETTINGS_REL), path_key(SAVE_FOLDER_DLL_REL), path_key(SAVE_FOLDER_CHOICE_REL)}
+    reserved = {path_key(DLL_REL), path_key(SETTINGS_REL), path_key(SAVE_FOLDER_DLL_REL), path_key(SAVE_FOLDER_CHOICE_REL),
+                path_key(SAVE_FOLDER_SWITCH_LOG_REL), path_key(SAVE_FOLDER_LOG_REL)}
     for index, raw in enumerate(raw_settings):
         if not isinstance(raw, dict):
             raise PatchError(f"Setting #{index} must be an object.")
@@ -1679,6 +1684,11 @@ def apply_manifest(args: argparse.Namespace) -> int:
             old_choice_path = output_dir / SAVE_FOLDER_CHOICE_REL
             if old_choice_path.is_file():
                 writes[SAVE_FOLDER_CHOICE_REL] = old_choice_path.read_bytes()
+            # And its logs, as they were: everything is logged, and a rebuild must not lose what was.
+            for log_rel in (SAVE_FOLDER_SWITCH_LOG_REL, SAVE_FOLDER_LOG_REL):
+                old_log_path = output_dir / log_rel
+                if old_log_path.is_file():
+                    writes[log_rel] = old_log_path.read_bytes()
             # Keep what the DLL remembers between sessions ([Cheats]) across a rebuild.
             slider_numbers = slider_choices(args, old_ini)
             content_filters = content_filter_choices(args, old_ini)

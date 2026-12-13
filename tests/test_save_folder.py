@@ -1,5 +1,7 @@
 """Custom Save Folder, the patcher side (patcher/vf1_save_folder.py): the Virtual Villagers patcher's
 src/vv_save_folder.py with this game's names. No DLL is built or loaded here."""
+import argparse
+import json
 import os
 from pathlib import Path
 
@@ -175,3 +177,43 @@ def test_apply_ships_the_companion_and_keeps_the_choice_across_a_rebuild():
     assert "writes[SAVE_FOLDER_DLL_REL] = read_payload(" in source
     assert "writes[SAVE_FOLDER_CHOICE_REL] = old_choice_path.read_bytes()" in source
     assert os.path.normcase(vp.SAVE_FOLDER_CHOICE_REL).endswith(os.path.normcase(sf.CHOICE_FILE))
+
+
+def test_a_rebuild_keeps_the_save_folder_logs_too():
+    """The choice file and both logs beside it (the switch log, the companion's log) are the player's: a rebuild
+    writes them back as they were. Everything is logged (the owner), so no log is lost to a re-patch."""
+    assert vp.SAVE_FOLDER_SWITCH_LOG_REL == f"{vp.PATCHER_FOLDER}/{sf.SWITCH_LOG}"
+    assert vp.SAVE_FOLDER_LOG_REL == f"{vp.PATCHER_FOLDER}/{sf.LOG_FILE}"
+    manifest = json.loads((Path(vp.__file__).parent / "manifest.json").read_text(encoding="utf-8"))
+    for rel in (vp.SAVE_FOLDER_CHOICE_REL, vp.SAVE_FOLDER_SWITCH_LOG_REL, vp.SAVE_FOLDER_LOG_REL):
+        taken = dict(manifest, settings=[*manifest["settings"], {
+            "id": "Taker", "label": "Taker", "default": True, "files": [{"source": "x.txt", "target": rel}]}])
+        with pytest.raises(vp.PatchError, match="belongs to the patcher itself"):
+            vp.manifest_settings(taken)
+
+
+def test_a_re_patch_keeps_the_choice_file_and_both_logs(workdir, vanilla_unchanged):
+    """A real re-patch from the vanilla game (it rebuilds the modded folder): the three files survive, byte for
+    byte. Needs a vanilla game (VF1_VANILLA_DIR); skipped without one, as every build test."""
+    def apply() -> dict:
+        args = argparse.Namespace(
+            game_dir=str(vanilla_unchanged), output_dir=str(workdir / "out"), output_parent_dir=None,
+            manifest=str(workdir / "patcher" / "manifest.json"), backup_dir=None, log=None, dry_run=False,
+            enable=None, disable=None, enable_all=False, disable_all=False, exe_name=None, dll=None, exe=None,
+            progress_callback=lambda message: None)
+        assert vp.apply_manifest(args) == 0
+        return args.last_apply_summary
+
+    apply()
+    out = workdir / "out"
+    kept = {vp.SAVE_FOLDER_CHOICE_REL: sf.choice_text(r"D:\My Saves", previous="").encode("utf-8"),
+            vp.SAVE_FOLDER_SWITCH_LOG_REL: b"2026-12-13 10:00:00  Save root set to D:\\My Saves.\r\n",
+            vp.SAVE_FOLDER_LOG_REL: b"2026-12-13 10:05:00  The drive was not there: Documents this session.\r\n"}
+    for rel, data in kept.items():
+        (out / rel).write_bytes(data)
+    (out / vp.PATCHER_FOLDER / "stray.txt").write_bytes(b"not kept")
+    summary = apply()
+    assert summary["mode"] == "vanilla_to_modded_output"
+    assert not (out / vp.PATCHER_FOLDER / "stray.txt").exists()        # a rebuild: what is not kept is gone
+    for rel, data in kept.items():
+        assert (out / rel).read_bytes() == data, rel
