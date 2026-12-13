@@ -107,11 +107,16 @@ def test_long_path_drive_unc_already_prefixed_and_relative(tmp_path, monkeypatch
     assert str(L("C:\\a\\b")) == "\\\\?\\C:\\a\\b"
     assert str(L("C:/a/./b/../c")) == "\\\\?\\C:\\a\\c"        # made whole first: \\?\ takes no "/" or ".."
     assert str(L("\\\\server\\share\\x")) == "\\\\?\\UNC\\server\\share\\x"
-    for already in ("\\\\?\\C:\\a\\b", "\\\\?\\UNC\\server\\share\\x"):
-        assert str(L(already)) == already
+    for already in ("\\\\?\\C:\\a\\b", "\\\\?\\UNC\\server\\share\\x", "\\\\.\\pipe\\x"):
+        assert str(L(already)) == already                           # as it is: already the form Windows takes
     monkeypatch.chdir(tmp_path)
     assert L("rel\\x") == Path(PREFIX + str(tmp_path / "rel" / "x"))
     assert L(Path("rel")) == L(tmp_path / "rel")
+    # Every path, short or long, gets the prefix (the Virtual Villagers patcher's rule).
+    assert L(tmp_path / "f") == Path(PREFIX + str(tmp_path / "f"))
+    assert L("C:\\" + "x" * 300) == Path(PREFIX + "C:\\" + "x" * 300)
+    assert lp.LIMIT == 259 and not lp.too_long("C:\\" + "x" * 256) and lp.too_long("C:\\" + "x" * 257)
+    assert lp.too_long(L("C:\\" + "x" * 257)) and not lp.too_long(L("C:\\x"))   # measured without the prefix
 
 
 @windows_only
@@ -214,6 +219,62 @@ def test_delete_a_slot_past_max_path(deep, monkeypatch):
     menu = L(deep / "Virtual Families0.ldw").read_bytes()
     assert cs.slot_used(menu, 1) is False and cs.slot_used(menu, 2) is True
     assert not L(deep / ROOT1 / "Logs").exists()                 # the emptied folders are removed too
+
+
+@windows_only
+def test_the_recycle_bin_refuses_a_path_it_cannot_take_and_touches_nothing(deep):
+    import vf1_translations as tr
+    save1 = deep / "Virtual Families1.ldw"
+
+    def shell(_op):
+        raise AssertionError("Windows' shell is never handed a path it cannot take")
+
+    with pytest.raises(OSError) as raised:
+        tr.recycle([save1], operation=shell)
+    assert str(raised.value) == T("translations.recycle_too_long", "The Recycle Bin cannot take a path of 260 "
+                                  "characters or more, so nothing was moved: {names}", names=save1.name)
+    assert L(save1).is_file()
+
+
+@windows_only
+def test_a_file_the_recycle_bin_cannot_take_is_left_listed_and_logged(deep, monkeypatch):
+    """Delete Player Slot as the Virtual Villagers patcher's: the file stays, never deleted for good; the message
+    names the first 25 and "...and N more", the Run Log every one by its full path."""
+    import vf1_translations as tr
+    for n in range(30):                                                  # more than the message names
+        path = deep / ROOT1 / "Logs" / "More" / f"note {n:02}.txt"
+        os.makedirs(L(path.parent), exist_ok=True)
+        L(path).write_bytes(b"kept")
+    no_long_paths(monkeypatch)
+
+    def shell(_op):
+        raise AssertionError("Windows' shell is never handed a path it cannot take")
+
+    plan = ds.plan_delete(deep, 1)
+    before = tree(deep)
+    result = ds.delete_slot(deep, 1, processes=Processes(), now=NOW, expected=plan.signature(),
+                            recycle=lambda paths: tr.recycle(paths, operation=shell))
+    assert result.recycled == [] and sorted(result.not_recycled) == sorted(plan.files) and len(plan.files) > 25
+    assert "cannot take a path of 260 characters" in result.problem
+    assert tree(deep) == before                                          # nothing moved, nothing deleted
+    shown = ds.left_text(result).splitlines()
+    assert shown[:25] == [f"  {p.relative_to(deep)}" for p in result.not_recycled[:25]]
+    assert shown[25:] == [T("gui.and_more_indented", "  ...and {count} more", count=len(plan.files) - 25)]
+    logged = ds.run_log_text(result)
+    assert logged.startswith(T("delete_slot.run_log_partly", "Delete Player Slot: Save {slot} was only partly "
+                               "deleted. {problem} {recycled} file(s) are in the Recycle Bin; {left} are still here:",
+                               slot=1, problem=result.problem, recycled=0, left=len(plan.files)))
+    assert all(f"\n  {p}\n" in logged for p in plan.files) and PREFIX not in logged
+    gui = (Path(__file__).resolve().parents[1] / "patcher" / "vf1_patcher_gui.py").read_text(encoding="utf-8")
+    assert "self._append_log(delete_slot.run_log_text(result))" in gui and "delete_slot.left_text(result)" in gui
+
+
+def test_the_message_names_25_files_then_how_many_more(tmp_path):
+    for count, more in ((25, None), (26, 1), (40, 15)):
+        result = ds.DeleteResult(tmp_path, 1, "Smith", not_recycled=[tmp_path / f"file {n}" for n in range(count)])
+        lines = ds.left_text(result).splitlines()
+        assert lines[:25] == [f"  file {n}" for n in range(min(count, 25))]
+        assert lines[25:] == ([] if more is None else [T("gui.and_more_indented", "  ...and {count} more", count=more)])
 
 
 @windows_only

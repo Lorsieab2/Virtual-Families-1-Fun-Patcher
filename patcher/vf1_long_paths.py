@@ -11,26 +11,28 @@ Every read, write, listing, copy, move and delete goes through long_path: Window
 ("\\\\?\\C:\\...", "\\\\?\\UNC\\server\\share\\..." for a network path), which every file API takes at any length
 whatever the setting. Only the file-system call gets it: a path shown to the player, written into a log or kept in a
 result stays in its ordinary form (shown_path, plain_path), and iterdir / glob / rglob / resolve hand back ordinary
-paths. Off Windows long_path is just the absolute path.
+paths. Every path gets the prefix, whatever its length (the Virtual Villagers patcher's rule, src/patcher_files.py
+long_path). Off Windows long_path is the path itself.
 """
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 from typing import Iterator
 
+LIMIT = 259                       # the longest path Windows takes without long paths turned on
 LONG_PREFIX = "\\\\?\\"
 LONG_UNC_PREFIX = "\\\\?\\UNC\\"
 
 
 def long_path(path: "str | os.PathLike[str]") -> Path:
-    """``path`` made absolute, in the \\\\?\\ form on Windows (\\\\?\\UNC\\ for a network path). Idempotent;
-    elsewhere just absolute. For the file-system call only, never a path shown or logged."""
+    """``path`` as Windows opens it at any length: made absolute, with the \\\\?\\ prefix (\\\\?\\UNC\\ for a
+    network path). Unchanged when already prefixed (or a \\\\.\\ device path), and off Windows. For the
+    file-system call only, never a path shown or logged."""
+    if os.name != "nt":
+        return Path(path)
     text = os.fspath(path)
-    if sys.platform != "win32":
-        return Path(os.path.abspath(text))
-    if text.startswith(LONG_PREFIX):
+    if text.startswith(LONG_PREFIX) or text.startswith("\\\\.\\"):
         return Path(text)
     text = os.path.abspath(text)
     if text.startswith("\\\\"):
@@ -46,6 +48,11 @@ def plain_path(path: "str | os.PathLike[str]") -> Path:
     if text.startswith(LONG_PREFIX):
         return Path(text[len(LONG_PREFIX):])
     return Path(text)
+
+
+def too_long(path: "str | os.PathLike[str]") -> bool:
+    """Would Windows refuse ``path`` (its absolute form) without long paths turned on?"""
+    return len(os.path.abspath(os.fspath(plain_path(path)))) > LIMIT
 
 
 def shown_path(value: object) -> str:

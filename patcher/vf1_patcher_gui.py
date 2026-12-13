@@ -5920,14 +5920,13 @@ class VF1PatcherGUI:
             else:
                 self.status_var.set(T("gui.partly_deleted_status", "Delete Player Slot: Save {slot} was only partly "
                                       "deleted.", slot=result.slot))
-                left = "\n".join(f"  {p.relative_to(where)}" for p in result.not_recycled[:25])
-                more = ("\n" + T("gui.and_more_indented", "  ...and {count} more", count=len(result.not_recycled) - 25)
-                        if len(result.not_recycled) > 25 else "")
+                # Every file still here in the Run Log too, by its full path (the message names the first 25).
+                self._append_log(delete_slot.run_log_text(result))
                 messagebox.showerror(
                     title,
                     T("gui.partly_deleted", "{problem} {recycled} file(s) are in the Recycle Bin; {left} are still "
                       "here:", problem=result.problem, recycled=len(result.recycled), left=len(result.not_recycled))
-                    + f"\n\n{left}{more}{notes}", parent=dialog)
+                    + f"\n\n{delete_slot.left_text(result)}{notes}", parent=dialog)
             load_slots()
 
         def start() -> None:

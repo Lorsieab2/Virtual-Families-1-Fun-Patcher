@@ -206,8 +206,10 @@ Long paths (the patcher and every tool on the Tools tab)
 - Every file the patcher and its tools read, write, list, copy, move or delete (the game folders, the
   save folders, their Backups and the patcher's own files) is opened in Windows' extended-length form
   (\\?\...), so a folder deeper than 260 characters still works without turning on long paths in
-  Windows. Nothing else changes: the paths shown and logged are the ordinary ones, and Delete Player Slot
-  hands its files to the Windows Recycle Bin by their ordinary paths.
+  Windows. Nothing else changes: the paths shown and logged are the ordinary ones. Delete Player Slot
+  hands its files to the Windows Recycle Bin by their ordinary paths; a file whose path is 260 characters
+  or more cannot go there, so it is left where it is, never deleted for good, and listed in the message
+  and the Run Log.
 
 Backups window, Details... (Tools tab, only when you use it)
 ------------------------------------------------------------

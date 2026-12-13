@@ -35,6 +35,11 @@ Order and safety
       gone -- with only the slot's in-use flag cleared, exactly what the game's own Delete Family does
       (docs/vf1-save-format.md 1.2), so the slot is never listed with no save behind it.
     * The slot's folders left empty are removed (empty folders only).
+    * A file whose path is 260 characters or more (a deep save folder or backup) cannot go to the Recycle Bin:
+      Windows' shell takes no longer path. Such a batch is refused before anything in it is touched
+      (vf1_translations.recycle), so the delete stops there as for any refusal: the file stays where it is and is
+      listed -- in the message (the first 25, then "...and N more", as the Virtual Villagers patcher's
+      vv_copy_slot_window does) and in the Run Log (every one, by its full path). It is never deleted for good.
 """
 from __future__ import annotations
 
@@ -55,6 +60,7 @@ from vf1_window_text import T, W
 TITLE = W("delete_slot.title", "Delete Player Slot")
 PICTURES = (".png", ".jpg", ".jpeg", ".bmp", ".gif")
 BATCH = 1000                     # files or whole folders per Recycle Bin call
+LEFT_SHOWN = 25                  # the files still there that the message names (the Virtual Villagers patcher's)
 # A folder costs Windows about as much to recycle as 30 loose files (the Virtual Villagers patcher's PR #876,
 # measured 2026-11-25: ~0.2 s a folder whatever it holds, ~5 ms a file), so only a folder of at least that many of
 # the slot's files goes whole (the owner approved one Recycle Bin entry per such folder).
@@ -256,6 +262,23 @@ class DeleteResult:
     asides: list[Path] = field(default_factory=list)
     problem: str | None = None                   # why it stopped (None: everything went)
     notes: list[str] = field(default_factory=list)
+
+
+def left_text(result: DeleteResult) -> str:
+    """The files still in place, by their place in the save folder, one to a line: the first LEFT_SHOWN, then
+    "...and N more" (the Virtual Villagers patcher's src/vv_copy_slot_window.py, its partly-deleted message)."""
+    lines = [f"  {p.relative_to(result.folder)}" for p in result.not_recycled[:LEFT_SHOWN]]
+    if len(result.not_recycled) > LEFT_SHOWN:
+        lines.append(T("gui.and_more_indented", "  ...and {count} more", count=len(result.not_recycled) - LEFT_SHOWN))
+    return "\n".join(lines)
+
+
+def run_log_text(result: DeleteResult) -> str:
+    """The Run Log's lines for a delete that stopped: why, and every file still in place by its full path."""
+    head = T("delete_slot.run_log_partly", "Delete Player Slot: Save {slot} was only partly deleted. {problem} "
+             "{recycled} file(s) are in the Recycle Bin; {left} are still here:", slot=result.slot,
+             problem=result.problem, recycled=len(result.recycled), left=len(result.not_recycled))
+    return "\n".join([head] + [f"  {lp.shown_path(p)}" for p in result.not_recycled]) + "\n"
 
 
 def _refuse_if_running(folder: Path, processes) -> None:
