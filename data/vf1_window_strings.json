@@ -1290,9 +1290,33 @@
    ]
   },
   {
+   "name": "custom_event_library.effect.presentation_off",
+   "english": "{who} is drawn with their own look again",
+   "room": 120,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.presentation_on",
+   "english": "{who} is drawn with the other sex's look from now on (the recorded sex stays)",
+   "room": 231,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect.promote",
    "english": "Promote {who} (only someone with a career)",
    "room": 126,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect.sex_change",
+   "english": "{who}'s sex changes (a pregnancy goes on)",
+   "room": 123,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -1410,9 +1434,25 @@
    ]
   },
   {
+   "name": "custom_event_library.effect_name.presentation",
+   "english": "A family member's gender presentation (drawn with the other sex's look)",
+   "room": 213,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.effect_name.promote",
    "english": "Give a promotion",
    "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.effect_name.sex_change",
+   "english": "A family member's sex changes (the game's own sex field)",
+   "room": 168,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -1706,9 +1746,33 @@
    ]
   },
   {
+   "name": "custom_event_library.form.presentation",
+   "english": "Use the other sex's look (untick: their own look again)",
+   "room": 165,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.presentation_note",
+   "english": "As Change Appearance's \"Gender presentation\": the recorded sex stays. For the event's family member. Needs the Change Sex and Gender Presentation patch.",
+   "room": 456,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.form.range",
    "english": "From {low} to {high}.",
    "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.form.sex_change_note",
+   "english": "As Change sex: the same head and body numbers, and a pregnancy goes on. For the event's family member. Needs the Change Sex and Gender Presentation patch.",
+   "room": 462,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
@@ -1763,7 +1827,7 @@
   },
   {
    "name": "custom_event_library.help.3",
-   "english": "Lowering health or setting the food to 0 is risky: the game asks \"at your own risk\" first. Health never goes below 1, so no event kills.\n\nContent filters\nTick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab). When the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only that outcome.\n\nFitting on the screen\nPopups scroll in {game}, so text never runs off the screen.",
+   "english": "A sex change and a gender presentation (the other sex's look, or their own again) are made to the event's family member, as Change sex and Gender presentation make them, with the Change Sex and Gender Presentation patch. Lowering health or setting the food to 0 is risky: the game asks \"at your own risk\" first. Health never goes below 1, so no event kills.\n\nContent filters\nTick the content filters your event touches (Event tab), or that one outcome alone touches (Changes tab).",
    "room": 1000,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1771,7 +1835,7 @@
   },
   {
    "name": "custom_event_library.help.4",
-   "english": "The fit meter shows the limits: a title or a button's words up to {title_limit} characters, a page's text or an outcome's result up to {text_limit}.\n\nLimits\nA page has up to {choices} buttons, a button up to {outcomes} outcomes, an outcome up to {effects} changes, and an event up to {pages} pages. The patcher puts at most {events} events in the game: the first ones that are on and pass every check.\n\nSaving\nNothing is written until you click Save. Save writes the event to its file in the Custom Events folder and leaves the file's other events as they are; a new event gets a file of its own.",
+   "english": "When the player ticks one of them in the patcher, the event is left out; a filter ticked for one outcome drops only that outcome.\n\nFitting on the screen\nPopups scroll in {game}, so text never runs off the screen. The fit meter shows the limits: a title or a button's words up to {title_limit} characters, a page's text or an outcome's result up to {text_limit}.\n\nLimits\nA page has up to {choices} buttons, a button up to {outcomes} outcomes, an outcome up to {effects} changes, and an event up to {pages} pages.",
    "room": 1000,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1779,7 +1843,7 @@
   },
   {
    "name": "custom_event_library.help.5",
-   "english": "Before a file is written over, the patcher keeps a copy of it in the folder's Library Backups folder, and every change is written in Logs\\Custom Event Library.txt there. Events with problems are kept, but the patcher leaves them out until the problems on the Check tab are fixed, and an event that is off stays out too. Patch again after a change. Delete moves the event's file to the Recycle Bin (the file's other events are written back without it). Export and Import share an event as a file. Closing with changes not saved asks whether to save them first.",
+   "english": "The patcher puts at most {events} events in the game: the first ones that are on and pass every check.\n\nSaving\nNothing is written until you click Save. Save writes the event to its file in the Custom Events folder and leaves the file's other events as they are; a new event gets a file of its own. Before a file is written over, the patcher keeps a copy of it in the folder's Library Backups folder, and every change is written in Logs\\Custom Event Library.txt there.",
    "room": 1000,
    "where": [
     "patcher/vf1_custom_event_library.py"
@@ -1787,6 +1851,14 @@
   },
   {
    "name": "custom_event_library.help.6",
+   "english": "Events with problems are kept, but the patcher leaves them out until the problems on the Check tab are fixed, and an event that is off stays out too. Patch again after a change. Delete moves the event's file to the Recycle Bin (the file's other events are written back without it). Export and Import share an event as a file. Closing with changes not saved asks whether to save them first.",
+   "room": 1000,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.help.7",
    "english": "Left out\nThe Virtual Villagers patcher's library has more that {game} cannot do, so it is left out here: changes that kill someone, bring new people, start a puzzle, or change skills, titles or faith; the Roles tab (an event here has one family member, {name}, or everyone); and the Lists tab and game words.",
    "room": 924,
    "where": [
@@ -27602,7 +27674,7 @@
   },
   {
    "name": "setting.ChangeSexAndGender.description.1",
-   "english": "Adds Change sex... and Gender presentation: use the other sex's look to Change Appearance (the Details screen's Upgrades button) and to the Upgrades button's Villager Cheats (with Cheat Upgrades on), as the Virtual Villagers Fun Patcher has them. Free. Change sex asks Yes / No first, then changes the sex the game keeps (press it again to change it back); the name, history, skills, career, marriage and parents stay, a pregnant family member stays pregnant, and babies follow the game's own rule (one female and one male).",
+   "english": "Adds Change sex... and Gender presentation: use the other sex's look to Change Appearance (the Details screen's Upgrades button) and to the Upgrades button's Villager Cheats (with Cheat Upgrades on), as the Virtual Villagers Fun Patcher has them. Free. Change sex asks Yes / No first, then changes the sex the game keeps (press it again to change it back); the name, history, skills, career, marriage and parents stay, a pregnant family member stays pregnant, and babies follow the game's own rule (one female and one male). Gender presentation only changes how someone is drawn.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -27610,7 +27682,7 @@
   },
   {
    "name": "setting.ChangeSexAndGender.description.2",
-   "english": "Gender presentation only changes how someone is drawn; each change is written to the Family History log with the Virtual Villagers Fun Patcher's \"Old gender presentation\" / \"New gender presentation\" lines. Kept in small files in the save slot's own folder. Off by default and in Select All Patches; Owner's Defaults ticks it, as in the Virtual Villagers Fun Patcher. Not yet tested in a running game. Installs its own small DLL, vf1gender.dll; unticking the setting removes it.",
+   "english": "Custom Events can make either change too, for the event's person; each change is written to the Family History log with the Virtual Villagers Fun Patcher's \"Old gender presentation\" / \"New gender presentation\" lines. Kept in small files in the save slot's own folder. Off by default and in Select All Patches; Owner's Defaults ticks it, as in the Virtual Villagers Fun Patcher. Not yet tested in a running game. Installs its own small DLL, vf1gender.dll; unticking the setting removes it.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -27762,14 +27834,22 @@
   },
   {
    "name": "setting.CustomEvents.description.1",
-   "english": "On the Upgrades menu: Custom Events... plays an event you wrote yourself, in a plain text file in the patcher's Custom Events folder (beside How to Use.txt; the example file there, which is off, shows how). An event has a title, its text, up to 4 choices, random outcomes, and pages that branch, with effects the game's own Random Events already have: money, food, happiness, health, energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning. The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why.",
-   "room": 1000,
+   "english": "On the Upgrades menu: Custom Events... plays an event you wrote yourself, in a plain text file in the patcher's Custom Events folder (beside How to Use.txt; the example file there, which is off, shows how).",
+   "room": 618,
    "where": [
     "patcher/manifest.json"
    ]
   },
   {
    "name": "setting.CustomEvents.description.2",
+   "english": "An event has a title, its text, up to 4 choices, random outcomes, and pages that branch, with effects the game's own Random Events already have: money, food, happiness, health, energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning, and, with Change Sex and Gender Presentation on, a sex change or a gender presentation for the event's person (as the Virtual Villagers Fun Patcher's Custom Island Events). The patcher checks every file when you click Enable/Disable Patches and says what it could not use and why.",
+   "room": 1000,
+   "where": [
+    "patcher/manifest.json"
+   ]
+  },
+  {
+   "name": "setting.CustomEvents.description.3",
    "english": "Or write one in the game: the Custom Event window opens on the editor; Queue event saves it beside your saves and buys it, and From the library... plays, edits or deletes one. The picked event pops up as soon as the Upgrades menu is closed, for $2,000, Pick an Event's price (free with Free and Guaranteed Cheats). Its popups' text scrolls, so long text is never cut. A custom event happens only when you pick it: the game's own Random Events keep exactly their odds. An event that lowers health or sets the food to 0 asks \"Do this at your own risk?\" first, and health never goes below 1.",
    "room": 1000,
    "where": [

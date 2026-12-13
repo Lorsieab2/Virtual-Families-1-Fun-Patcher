@@ -24,7 +24,11 @@
 // code: MoneyAdjust, FoodAdjust (clamps at 0), the Villager Cheats' stat fields (kept in 0..100; health never below
 // 1, so no event kills), SetSymptom 2 / 6 (the Power Failure's and Allergy Season's), CureVillager, PromoteVillager
 // (Professional Career Training's AdvanceCareer, only someone with a career), SpawnMess (The Blowing Trash's slots),
-// SpawnWeedsInYard (The Free Lawn Service's), CleanHouse / CleanGarden (Housekeeping / Landscaping Services).
+// SpawnWeedsInYard (The Free Lawn Service's), CleanHouse / CleanGarden (Housekeeping / Landscaping Services), and the
+// Virtual Villagers patcher's sex change and gender presentation (its Custom Island Events' "sex_change" and
+// "presentation", codes 22 and 23: VVFP-ref origin/main docs/event-collection/cie-v6-binary.md 29 and 34; the owner,
+// 2026-12-13, item 26) for the event's person, made by vf1gender.dll exactly as Villager Cheats' Looks area makes
+// them (looks_page.inc), so the same files, records and companions follow.
 
 // Each stock event's filters as bits (bit k = F(k+1)); 0 for every event not listed.
 static unsigned StockEventFilters(int index) {
@@ -84,6 +88,13 @@ enum { CE_MONEY = 1, CE_FOOD, CE_FOOD_SET, CE_HAPPINESS, CE_HEALTH, CE_ENERGY, C
 // More Events' own effects (more_events.inc; vf1_more_events.MORE_CODES). A player's Custom Events.dat can never hold
 // them: the reader stops at a code past CE_CLEAN_YARD.
 enum { CE_COLLECTIBLE = CE_CLEAN_YARD + 1, CE_TRAY_ITEM, CE_REMOVE_SOCK, CE_GROUP, CE_WEATHER };
+// The Virtual Villagers patcher's sex change and gender presentation, by its own numbers (cie-v6-binary.md: 22
+// sex_change, a = b = 0; 23 presentation, a = 1 the other sex's look, 0 the person's own look again). Only for the
+// event's person (one family member, as the Virtual Villagers patcher's role). 20 and 21 are not used.
+enum { CE_SEX_CHANGE = 22, CE_PRESENTATION = 23 };
+static bool CeCustomCode(int code) {   // an effect a Custom Events file may hold
+    return (code >= CE_MONEY && code <= CE_CLEAN_YARD) || code == CE_SEX_CHANGE || code == CE_PRESENTATION;
+}
 enum { CE_TARGET_PERSON = 0, CE_TARGET_EVERYONE = 1, CE_TARGET_OTHERS = 2 };
 static bool gCeMore;                          // a More Events event is playing (more_events.inc)
 struct CeEffect;
@@ -204,6 +215,9 @@ static const wchar_t *CeFileAmountProblem(const CeEffect &x) {
         return 0;
     case CE_FOOD_SET:
         return x.a < 0 || x.a > kCeFileMaxFood ? TR(L"food (set to) is outside 0 to 100,000") : 0;
+    case CE_SEX_CHANGE: case CE_PRESENTATION:
+        if (x.target != CE_TARGET_PERSON) return TR(L"sex change or gender presentation is not for the event's person");
+        return x.code == CE_PRESENTATION && x.a != 0 && x.a != 1 ? TR(L"gender presentation is neither 0 nor 1") : 0;
     }
     return 0;
 }
@@ -374,7 +388,7 @@ static void CeLoadFile(const wchar_t *path, int limit, bool written) {
             CeEffect *x = &outcome->effects[outcome->effectCount++];
             --effects;
             x->code = atoi(field[1]); x->a = atoi(field[2]); x->b = atoi(field[3]); x->target = atoi(field[4]);
-            if (x->code < CE_MONEY || x->code > CE_CLEAN_YARD) {
+            if (!CeCustomCode(x->code)) {
                 bad = true;
             } else if (const wchar_t *what = CeFileAmountProblem(*x)) {
                 CeLoadRefused(path, ev->title, what);   // refused whole: it is never counted, so never used in part
@@ -433,6 +447,53 @@ static int CeAmount(const CeEffect &x) {
 
 static int ClampStat(int v, int low) { return v < low ? low : v > 100 ? 100 : v; }
 
+// ---- a sex change and a gender presentation (vf1gender.dll, "Change Sex and Gender Presentation": looks_page.inc)
+static void *LooksProc(const wchar_t *dll, const char *name);   // looks_page.inc: an export of a loaded companion
+static int SetPresentationLogged(int who, int on);             // looks_page.inc: set, and its Family History record
+static const wchar_t kCeGenderDll[] = L"vf1gender.dll";
+
+// Whether effect x (CE_SEX_CHANGE or CE_PRESENTATION) changes something now: vf1gender.dll is loaded (the row is on),
+// the event's person is at home with a sex the game uses, and a presentation is not already so. *sex: theirs now.
+static bool CeLooksChange(const CeEffect &x, int person, int *sex) {
+    typedef int (__cdecl *NowFn)(int, int *, int *, int *);
+    typedef int (__cdecl *CeSlotFn)(int);
+    if (person < 0 || person >= VillagerSlots || !VillagerPresent(person)) return false;
+    NowFn now = (NowFn)LooksProc(kCeGenderDll, "VF1Gender_Now");
+    int head = 0, body = 0;
+    if (!now || now(person, sex, &head, &body) != 1 || (*sex != 0 && *sex != 1)) return false;
+    if (x.code == CE_SEX_CHANGE) return LooksProc(kCeGenderDll, "VF1Gender_ChangeSex") != 0;
+    CeSlotFn presentation = (CeSlotFn)LooksProc(kCeGenderDll, "VF1Gender_Presentation");
+    return presentation && LooksProc(kCeGenderDll, "VF1Gender_SetPresentation")
+        && presentation(person) != (x.a ? 1 : 0);
+}
+
+static void CeLogEffect(const wchar_t *english, int person);
+
+// Made for the event's person, as Villager Cheats' Looks area makes it: Change sex writes its own "Appearance changed"
+// record (How: Change sex) and tells every companion; the presentation's record is SetPresentationLogged's (How:
+// Gender presentation on / off). One that cannot be made changes nothing, and the event's record says why.
+static void CeApplyLooks(const CeEffect &x, int person) {
+    typedef int (__cdecl *CeSlotFn)(int);
+    if (person < 0 || person >= VillagerSlots || !VillagerPresent(person)) return;
+    bool change = x.code == CE_SEX_CHANGE;
+    if (!LooksProc(kCeGenderDll, change ? "VF1Gender_ChangeSex" : "VF1Gender_SetPresentation")) {
+        CeLogEffect(change ? LOG_EN(L"Not made: {name}'s sex change (Change Sex and Gender Presentation is not in "
+                                    L"this game).")
+                           : LOG_EN(L"Not made: {name}'s gender presentation (Change Sex and Gender Presentation is "
+                                    L"not in this game)."), person);
+        return;
+    }
+    int sex = 0;
+    if (!CeLooksChange(x, person, &sex)) return;   // already so: nothing to make
+    int done = change ? ((CeSlotFn)LooksProc(kCeGenderDll, "VF1Gender_ChangeSex"))(person)
+                      : SetPresentationLogged(person, x.a ? 1 : 0);
+    if (done == 0)
+        CeLogEffect(change ? LOG_EN(L"Not made: {name}'s sex change (the patcher's file for this save could not be "
+                                    L"written).")
+                           : LOG_EN(L"Not made: {name}'s gender presentation (the patcher's file for this save could "
+                                    L"not be written)."), person);
+}
+
 // One effect on one family member at home.
 static void CeApplyToVillager(const CeEffect &x, int i) {
     switch (x.code) {
@@ -467,6 +528,7 @@ static void CeApply(const CeEffect &x, int person) {
     }
     case CE_CLEAN_HOUSE: CleanHouse(); return;
     case CE_CLEAN_YARD: CleanGarden(); return;
+    case CE_SEX_CHANGE: case CE_PRESENTATION: CeApplyLooks(x, person); return;
     case CE_COLLECTIBLE: case CE_TRAY_ITEM: case CE_REMOVE_SOCK: case CE_GROUP: case CE_WEATHER:
         MeApplyHouse(x);   // more_events.inc
         return;
@@ -564,6 +626,13 @@ static void CeEffectLine(const CeEffect &x, int person, wchar_t *out, int cap) {
     }
     case CE_CLEAN_HOUSE: CeLineCopy(out, cap, TR(L"The house is cleaned.")); return;
     case CE_CLEAN_YARD: CeLineCopy(out, cap, TR(L"The yard is cleaned.")); return;
+    case CE_SEX_CHANGE: case CE_PRESENTATION: {   // the Virtual Villagers patcher's lines (CG_AUTO_LINES)
+        int sex = 0;
+        if (!CeLooksChange(x, person, &sex)) return;
+        if (x.code == CE_PRESENTATION) CeLineCopy(out, cap, TR(L"{name}'s gender presentation changes."));
+        else CeLineCopy(out, cap, sex == 1 ? TR(L"{name} is now male.") : TR(L"{name} is now female."));
+        return;
+    }
     case CE_COLLECTIBLE: CeLineCopy(out, cap, TR(L"A collectible appears in the yard.")); return;
     case CE_TRAY_ITEM: CeLineCopy(out, cap, TR(L"An item is put in the tray.")); return;
     case CE_REMOVE_SOCK:
@@ -979,6 +1048,8 @@ static bool CeWhole(const wchar_t *s, long long *v) {
 }
 
 // ---- the effects (EFFECT_CODES, in the patcher's order)
+// The Effect list's second gender presentation entry (CE_PRESENTATION with a = 0); never in an event or a file.
+enum { CE_KIND_OWN_LOOK = 100 };
 static const wchar_t *CeKindName(int code) {
     switch (code) {
     case CE_MONEY: return TR(L"Money");
@@ -995,6 +1066,9 @@ static const wchar_t *CeKindName(int code) {
     case CE_WEEDS: return TR(L"Weeds");
     case CE_CLEAN_HOUSE: return TR(L"Clean house");
     case CE_CLEAN_YARD: return TR(L"Clean yard");
+    case CE_SEX_CHANGE: return TR(L"Sex change");
+    case CE_PRESENTATION: return TR(L"Presentation: other sex");
+    case CE_KIND_OWN_LOOK: return TR(L"Presentation: own look");
     }
     return L"?";
 }
@@ -1034,6 +1108,21 @@ static const wchar_t *CeKindHint(int code) {
     case CE_WEEDS: return TR(L"From 1 to 15 weeds in the yard.");
     case CE_CLEAN_HOUSE: return TR(L"The house is cleaned, as by the Housekeeping Service.");
     case CE_CLEAN_YARD: return TR(L"The yard is cleaned, as by the Landscaping Service.");
+    case CE_SEX_CHANGE: case CE_PRESENTATION: case CE_KIND_OWN_LOOK: {
+        const wchar_t *what = code == CE_SEX_CHANGE
+            ? TR(L"The event's person's sex changes, as Change sex does: the same head and body numbers, a pregnancy "
+                 L"goes on.")
+            : code == CE_PRESENTATION
+            ? TR(L"The event's person is drawn with the other sex's look, as Gender presentation does: the sex the "
+                 L"game keeps stays.")
+            : TR(L"The event's person is drawn with their own look again (Gender presentation off).");
+        if (LooksProc(kCeGenderDll, "VF1Gender_Now")) return what;
+        static wchar_t hint[600];
+        _snwprintf_s(hint, 600, _TRUNCATE, L"%ls %ls", what,
+                     TR(L"Change Sex and Gender Presentation is not in this game now: until it is, this changes "
+                        L"nothing."));
+        return hint;
+    }
     }
     return L"";
 }
@@ -1055,6 +1144,9 @@ static void CeEffectText(const CeEffect &x, wchar_t *out, int cap) {
         swprintf(out, cap, L"%ls: %ls (%ls)", name, x.a == 6 ? TR(L"allergies") : TR(L"an upset stomach"), who);
         return;
     case CE_CURE: case CE_PROMOTE: swprintf(out, cap, L"%ls (%ls)", name, who); return;
+    case CE_SEX_CHANGE: case CE_PRESENTATION:
+        swprintf(out, cap, L"%ls (%ls)", x.code == CE_PRESENTATION && !x.a ? CeKindName(CE_KIND_OWN_LOOK) : name, who);
+        return;
     }
     wcsncpy_s(out, cap, name, _TRUNCATE);
 }
@@ -1108,6 +1200,14 @@ static bool CeEffectValid(const CeEffect &x, unsigned filters, const wchar_t **w
                                   : TR(L"House mess is a whole number of pieces from 1 to 15.");
         return false;
     case CE_CLEAN_HOUSE: case CE_CLEAN_YARD: return true;
+    case CE_SEX_CHANGE: case CE_PRESENTATION:
+        if (x.code == CE_PRESENTATION && x.a != 0 && x.a != 1) {
+            *why = TR(L"Pick the look: the other sex's look or their own look.");
+            return false;
+        }
+        if (x.target == CE_TARGET_PERSON) return true;
+        *why = TR(L"A sex change or a gender presentation is only for the event's person.");
+        return false;
     default:
         *why = TR(L"That is not an effect an event can have.");
         return false;
@@ -1140,6 +1240,8 @@ static bool CeEffectFromBoxes(int code, const wchar_t *from, const wchar_t *to, 
         if (!read && amounts == 2) x.b = x.a;
     }
     if (code == CE_SICK) x.a = sickness;
+    if (code == CE_PRESENTATION) x.a = 1;                                   // the other sex's look
+    if (code == CE_KIND_OWN_LOOK) { x.code = CE_PRESENTATION; x.a = 0; }   // their own look again
     if (!CeEffectValid(x, filters, why)) return false;
     *out = x;
     return true;
@@ -1605,6 +1707,8 @@ static INT_PTR CALLBACK CeOutcomeProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) 
         SendDlgItemMessageW(dlg, ID_WO_RESULT, EM_SETLIMITTEXT, 0, 0);   // never cut: a long result is refused on OK
         SetDlgItemTextW(dlg, ID_WO_RESULT, o->result ? o->result : L"");
         for (int code = CE_MONEY; code <= CE_CLEAN_YARD; ++code) CeComboAdd(dlg, ID_WO_KIND, CeKindName(code), code);
+        static const int kLooks[] = { CE_SEX_CHANGE, CE_PRESENTATION, CE_KIND_OWN_LOOK };
+        for (int code : kLooks) CeComboAdd(dlg, ID_WO_KIND, CeKindName(code), code);
         SendDlgItemMessageW(dlg, ID_WO_KIND, CB_SETCURSEL, 0, 0);
         CeComboAdd(dlg, ID_WO_WHO, TR(L"The event's person"), CE_TARGET_PERSON);
         CeComboAdd(dlg, ID_WO_WHO, TR(L"Everyone"), CE_TARGET_EVERYONE);
@@ -1866,7 +1970,8 @@ static wchar_t *CeNotHereText() {
            L"one skill, and Promote raises it."),
         TR(L"- More than 4 buttons on a popup: the game's popup has room for 4."),
         TR(L"Everything an event here can do is in the Outcome window's Effect list: money, food, happiness, health, "
-           L"energy, fed, a sickness or a cure, a career promotion, house mess, weeds and cleaning."),
+           L"energy, fed, a sickness or a cure, a career promotion, house mess, weeds, cleaning, a sex change and a "
+           L"gender presentation."),
     };
     CeBuf b = {};
     for (size_t k = 0; k < sizeof lines / sizeof lines[0]; ++k) {

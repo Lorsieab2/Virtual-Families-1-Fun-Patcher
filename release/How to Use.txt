@@ -97,8 +97,12 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    this game... says what a Virtual Villagers event can
                    do that this game cannot. An event written in the
                    game has one page; pages that branch are written in
-                   the folder. It pops up as soon as the Upgrades menu
-                   is closed; its text scrolls, so it is never cut.
+                   the folder. With Change Sex and Gender Presentation
+                   on, an event can also change its family member's sex
+                   or gender presentation, as the Virtual Villagers
+                   patcher's Custom Island Events can. It pops up as
+                   soon as the Upgrades menu is closed; its text
+                   scrolls, so it is never cut.
                    Custom events never change how often the game's own
                    events come.
   More Events      (patch More Events, off by default; Owner's Defaults
@@ -387,7 +391,9 @@ never change, a pregnant family member stays pregnant, and babies follow the
 game's own rule (one female and one male). Free. Each change is written to the
 Family History log ("Old sex" / "New sex", or "Old gender presentation" /
 "New gender presentation"), and the Family Tree Maker keeps someone whose sex
-changed as one person. Not yet tested in a running game.
+changed as one person. Custom Events can make both changes too ("Sex change:
+yes", "Gender presentation: other" or "own"), for the event's family member.
+Not yet tested in a running game.
 
 Original Looks (on by default): keeps each family member's original look (sex,
 head and body; not the skin tone) from the first time the patcher sees them.

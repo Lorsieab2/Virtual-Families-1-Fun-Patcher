@@ -25,6 +25,8 @@
 # Sick: allergies person       or: upset stomach
 # Cure: everyone               Promote: person (only someone with a career)
 # House mess: 5                Weeds: 5 (1 to 15)       Clean house: yes       Clean yard: yes
+# Sex change: yes              the event's person's sex changes (needs Change Sex and Gender Presentation)
+# Gender presentation: other   the event's person is drawn with the other sex's look; "own": their own again
 
 Event: Example Event
 Example: yes

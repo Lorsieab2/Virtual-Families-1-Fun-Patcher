@@ -265,3 +265,81 @@ def test_a_line_longer_than_its_buffer_is_cut_never_written_past(emu):
     emu.write(fmt, ("x" * 2990 + " %d").encode("utf-16-le") + b"\0\0")
     got = emu.wstr(emu.call(emu.dll_export("T_Linef"), (fmt, 7)))
     assert got == "x" * 1023
+
+
+# ===================================================================== Custom Events' sex change and gender presentation
+# The owner, 2026-12-13 (item 26): made by vf1gender.dll, found as the Looks area finds it (GetModuleHandleW, then
+# GetProcAddress). A stand-in for it here answers VF1Gender_Now / _Presentation and records each change asked for.
+@pytest.fixture
+def gender(emu):
+    state = {"loaded": True, "sex": {0: 0, 1: 1}, "on": {0: 0, 1: 0}, "changed": [], "set": []}
+    default = emu.imports["GetModuleHandleW"]
+
+    def module(e):
+        if e.arg(0) and e.wstr(e.arg(0)).lower() == "vf1gender.dll":
+            return (0x6F000000 if state["loaded"] else 0), 4
+        return default(e)
+
+    def now(e):
+        slot = e.arg(0)
+        e.w32(e.arg(1), state["sex"][slot])
+        e.w32(e.arg(2), 3)
+        e.w32(e.arg(3), 4)
+        return 1, 0
+
+    def change(e):
+        state["changed"].append(e.arg(0))
+        state["sex"][e.arg(0)] ^= 1
+        return 1, 0
+
+    def set_on(e):
+        state["set"].append((e.arg(0), e.arg(1)))
+        state["on"][e.arg(0)] = e.arg(1)
+        return 1, 0
+
+    emu.imports["GetModuleHandleW"] = module
+    emu.dyn_procs.update({"VF1Gender_Now": now, "VF1Gender_ChangeSex": change,
+                          "VF1Gender_Presentation": lambda e: (state["on"][e.arg(0)], 0),
+                          "VF1Gender_SetPresentation": set_on})
+    return state
+
+
+def test_the_sex_change_line_says_the_new_sex_and_the_change_is_made_once(emu, gender):
+    _villager(emu, 0)
+    _villager(emu, 1)
+    assert _line(emu, "sex_change", 0) == "{name} is now female."
+    assert _line(emu, "sex_change", 0, person=1) == "{name} is now male."
+    assert gender["changed"] == []                               # a line never makes it
+    assert _page(emu, [("sex_change", 0, 0, 0)], apply=True) == "{name} is now female."
+    assert gender["changed"] == [0]
+    assert _page(emu, [("sex_change", 0, 0, 0)]) == "{name} is now male."   # the panel's size: nothing made
+    assert gender["changed"] == [0]
+
+
+def test_the_presentation_line_comes_only_when_it_changes(emu, gender):
+    _villager(emu, 0)
+    assert _line(emu, "presentation", 0) == ""                   # already their own look
+    assert _line(emu, "presentation", 1) == "{name}'s gender presentation changes."
+    assert _page(emu, [("presentation", 1, 0, 0)], apply=True) == "{name}'s gender presentation changes."
+    assert gender["set"] == [(0, 1)]
+    assert _page(emu, [("presentation", 1, 0, 0)], apply=True) == "(no effect)"    # already so: nothing asked
+    assert gender["set"] == [(0, 1)]
+    assert _page(emu, [("presentation", 0, 0, 0)], apply=True) == "{name}'s gender presentation changes."
+    assert gender["set"] == [(0, 1), (0, 0)]
+
+
+def test_without_change_sex_and_gender_presentation_nothing_is_made(emu, gender):
+    gender["loaded"] = False
+    _villager(emu, 0)
+    assert _line(emu, "sex_change", 0) == "" and _line(emu, "presentation", 1) == ""
+    assert _page(emu, [("sex_change", 0, 0, 0), ("presentation", 1, 0, 0)], apply=True) == "(no effect)"
+    assert gender["changed"] == [] and gender["set"] == []
+
+
+def test_nobody_at_home_gets_no_sex_change(emu, gender):
+    _villager(emu, 0, present=False)
+    assert _line(emu, "sex_change", 0) == ""
+    assert _page(emu, [("sex_change", 0, 0, 0)], apply=True, person=0) == "(no effect)"
+    assert _page(emu, [("sex_change", 0, 0, 0)], apply=True, person=-1) == "(no effect)"
+    assert gender["changed"] == []
+

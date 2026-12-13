@@ -258,8 +258,13 @@ def test_stock_filters_empty_the_list_once_and_never_add_to_it():
 def test_the_effect_numbers_and_the_symptoms_agree_with_the_dll():
     enum = re.search(r"enum \{ CE_MONEY = 1, ([^}]*)\}", INC).group(1)
     names = ["CE_MONEY"] + [n.strip() for n in enum.split(",") if n.strip()]
-    assert [n[3:].lower() for n in names] == list(ce.EFFECT_CODES)
-    assert list(ce.EFFECT_CODES.values()) == list(range(1, len(names) + 1))
+    own = {k: v for k, v in ce.EFFECT_CODES.items() if k not in ce.PERSON_ONLY}
+    assert [n[3:].lower() for n in names] == list(own)
+    assert list(own.values()) == list(range(1, len(names) + 1))
+    # the Virtual Villagers patcher's own numbers for the sex change and the gender presentation (cie-v6-binary.md)
+    assert "enum { CE_SEX_CHANGE = 22, CE_PRESENTATION = 23 };" in INC
+    assert ce.EFFECT_CODES["sex_change"] == 22 and ce.EFFECT_CODES["presentation"] == 23
+    assert "if (!CeCustomCode(x->code)) {" in INC
     assert "if (x.a == 2 || x.a == 6) SetSymptom(Villager(i) + 0x2AD4, x.a);" in INC
     assert set(ce.SYMPTOMS.values()) == {2, 6}
     assert "ClampStat(*Stat(i, STAT_HEALTH) + x.a, 1)" in INC          # never kills
@@ -690,3 +695,72 @@ def test_build_and_reconfigure_write_and_remove_the_compiled_file(workdir, vanil
     assert not dat.exists()
     section = vp.read_ini_section((out / vp.SETTINGS_REL).read_bytes(), "ContentFilters")
     assert section["F21"] == "1"                        # kept from the folder's own settings.ini
+
+# ------------------------------------------------------------------ the sex change and the gender presentation
+# The owner, 2026-12-13 (item 26): the Virtual Villagers patcher's Custom Island Event changes "sex_change" (code 22)
+# and "presentation" (code 23, a = 1 the other sex's look, 0 their own again), for the event's person only, made by
+# vf1gender.dll as Villager Cheats' Looks area makes them.
+LOOKS = """Event: Looks
+Text: {name} thinks it over.
+Choice: Change
+    Sex change: yes
+    Gender presentation: other
+Choice: Back
+    Gender presentation: own
+"""
+
+
+def test_the_sex_change_and_the_gender_presentation_compile_with_the_virtual_villagers_numbers():
+    (ev,) = ce.parse(LOOKS, "t.txt")
+    assert ev.ok and not ev.risky and not ev.tags()           # harmless, and a kind of person is never filtered
+    go, back = ev.pages[0].choices
+    assert [(x.kind, x.a, x.target) for x in go.outcomes[0].effects] == [("sex_change", 0, ce.TARGET_PERSON),
+                                                                         ("presentation", 1, ce.TARGET_PERSON)]
+    assert [(x.kind, x.a) for x in back.outcomes[0].effects] == [("presentation", 0)]
+    data, report = ce.compile_events([ev], {"F27", "F08"})    # no filter keeps them out
+    assert "X\t22\t0\t0\t0" in data.decode() and "X\t23\t1\t0\t0" in data.decode() and "X\t23\t0\t0\t0" in data.decode()
+    assert report == ["t.txt: Looks: ready"]
+
+
+@pytest.mark.parametrize("line, problem", [
+    ("Sex change: everyone", "Sex change: write yes (it is for the event's person only)"),
+    ("Sex change: no", "Sex change: write yes"),
+    ("Gender presentation: maybe", "Gender presentation: write other (the other sex's look) or own"),
+    ("Gender presentation: other everyone", "Gender presentation: write other"),
+])
+def test_the_sex_change_and_the_gender_presentation_are_only_for_the_events_person(line, problem):
+    (ev,) = ce.parse(f"Event: X\nText: x\n{line}\n", "t.txt")
+    assert not ev.ok and problem in ev.problems[0]
+
+
+def test_the_dll_makes_them_as_villager_cheats_does_and_logs_what_it_could_not_make():
+    body = INC.split("static void CeApplyLooks(const CeEffect &x, int person) {", 1)[1].split("\n}\n", 1)[0]
+    assert '"VF1Gender_ChangeSex"' in body and "SetPresentationLogged(person, x.a ? 1 : 0)" in body
+    assert body.count("CeLogEffect(") == 2 and "Not made:" in body     # not in the game, or the file not written
+    apply = INC.split("static void CeApply(const CeEffect &x, int person) {", 1)[1].split("\n}\n", 1)[0]
+    assert "case CE_SEX_CHANGE: case CE_PRESENTATION: CeApplyLooks(x, person); return;" in apply
+    looks = (ROOT / "native" / "vf1fun" / "looks_page.inc").read_text(encoding="utf-8")
+    assert "static int SetPresentationLogged(int who, int on) {" in looks       # the Looks area's own record
+    # the Virtual Villagers patcher's automatic lines (story_graph.inc CG_AUTO_LINES)
+    for words in ("{name} is now male.", "{name} is now female.", "{name}'s gender presentation changes."):
+        assert f'TR(L"{words}")' in INC
+
+
+@pytest.mark.skipif(os.name != "nt" or not VCVARS.is_file(), reason="needs the MSVC toolchain (vcvars32.bat)")
+def test_the_loader_reads_the_sex_change_and_the_presentation_and_refuses_a_bad_one(tmp_path):
+    exe = _loader_with_reason(tmp_path)
+    events = ce.parse(LOOKS + "\nEvent: After\nText: y\nMoney: +5\n", "t.txt")
+    data, _ = ce.compile_events(events)
+    (tmp_path / ce.COMPILED_NAME).write_bytes(data)
+    run = subprocess.run([str(exe), str(tmp_path / "settings.ini")], capture_output=True, timeout=60)
+    assert run.returncode == 0, run.stderr
+    out = run.stdout.decode("utf-8")
+    assert out.startswith(expected_dump(events).rsplit("N|", 1)[0])
+    # a hand-edited presentation of 2, or a sex change for everyone, is refused whole with its reason
+    for old, new in (("X\t23\t1\t0\t0", "X\t23\t2\t0\t0"), ("X\t22\t0\t0\t0", "X\t22\t0\t0\t1")):
+        (tmp_path / ce.COMPILED_NAME).write_bytes(data.replace(old.encode(), new.encode(), 1))
+        lines = subprocess.run([str(exe), str(tmp_path / "settings.ini")], capture_output=True,
+                               timeout=60).stdout.decode("utf-8").splitlines()
+        assert lines[0] == "0"
+        reason = next(l for l in lines if l.startswith("W|"))[2:]
+        assert "Looks" in reason and ("gender presentation" in reason or "sex change" in reason)

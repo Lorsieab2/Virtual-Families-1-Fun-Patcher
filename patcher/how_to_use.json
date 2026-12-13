@@ -202,7 +202,7 @@
         "Or write one in the game: Upgrades, Custom Events... (event title, description, up to 4 answers with outcomes and effects, and the family member in the picture).",
         "Queue event saves it beside your saves (patching again keeps it) and buys it; Cancel keeps what you wrote. It has one page; pages that branch are written in the folder.",
         "From the library... plays, edits or deletes an event (Delete keeps a copy of the file first). Not in this game... says what a Virtual Villagers event can do that this game cannot.",
-        "An event has its text, up to 4 choices, random outcomes and pages that branch, with money, food, happiness, health, sickness and the other effects the game's own events have.",
+        "An event has text, up to 4 choices, random outcomes and branching pages, the game's own events' effects, and its person's sex change or gender presentation (needs Change Sex and Gender Presentation).",
         "Settings... shows every event found and what the patcher will do with it. Click Enable/Disable Patches after writing or changing one.",
         "$2,000 each, like Pick an Event (free with Free and Guaranteed Cheats). It shows in the game's own popup, in the game's own fonts; long text scrolls, never cut.",
         "The game's own Random Events keep their odds: a custom event happens only when you pick it."
@@ -344,7 +344,7 @@
         "Adds Change sex... and Gender presentation: use the other sex's look to Change Appearance (the Details screen's Upgrades button) and to Upgrades, Villager Cheats (needs Cheat Upgrades). Free.",
         "Change sex asks Yes / No first, then changes the sex the game keeps; press it again to change it back. They are drawn with the other sex's hairstyles and outfits.",
         "The name, skills, career, marriage and parents stay. A pregnant family member stays pregnant. Babies follow the game's own rule: one female and one male.",
-        "Gender presentation only changes how they are drawn; the sex the game keeps stays as it is. Each change of either is written to the Family History log.",
+        "Gender presentation only changes how they are drawn; the sex the game keeps stays as it is. Custom Events can make either change too. Each change of either is written to the Family History log.",
         "Off by default and in Select All Patches; Owner's Defaults ticks it, as in the Virtual Villagers patcher. Not yet tested in a running game, so back up your saves first."
       ]
     },

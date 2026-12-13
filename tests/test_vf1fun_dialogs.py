@@ -540,6 +540,8 @@ static int Writer(const char *folder) {
         { CE_WEEDS, L"15", L"", 0, 0, 0, true }, { CE_WEEDS, L"0", L"", 0, 0, 0, false },
         { CE_CLEAN_HOUSE, L"", L"", 0, 0, 0, true }, { CE_CLEAN_YARD, L"", L"", 0, 0, 0, true },
         { CE_COLLECTIBLE, L"", L"", 0, 0, 0, false }, { 0, L"1", L"", 0, 0, 0, false },
+        { CE_SEX_CHANGE, L"", L"", 0, 0, 0, true }, { CE_SEX_CHANGE, L"5", L"", 1, 0, 0, true },
+        { CE_PRESENTATION, L"", L"", 0, 0, 0, true }, { CE_KIND_OWN_LOOK, L"", L"", 1, 0, 1u << 7, true },
     };
     int k = 0;
     for (const Box &b : kBoxes) {
@@ -553,6 +555,16 @@ static int Writer(const char *folder) {
     }
     CeEffect x = Fx(CE_MONEY, L"50", L"5", 0, 0);
     CHECK(x.a == 5 && x.b == 50, "50 to 5 is not 5 to 50");
+    // the sex change and the gender presentation: only the event's person; the second presentation entry is "own"
+    x = Fx(CE_SEX_CHANGE, L"5", L"", 1, 0);
+    CHECK(x.code == CE_SEX_CHANGE && x.a == 0 && x.b == 0 && x.target == CE_TARGET_PERSON, "the sex change's fields");
+    x = Fx(CE_PRESENTATION, L"", L"", 1, 0);
+    CHECK(x.code == CE_PRESENTATION && x.a == 1 && x.target == CE_TARGET_PERSON, "the other sex's look");
+    x = Fx(CE_KIND_OWN_LOOK, L"", L"", 0, 0);
+    CHECK(x.code == CE_PRESENTATION && x.a == 0 && x.target == CE_TARGET_PERSON, "their own look again");
+    CeEffect look = { CE_PRESENTATION, 2, 0, CE_TARGET_PERSON }, all = { CE_SEX_CHANGE, 0, 0, CE_TARGET_EVERYONE };
+    CHECK(!CeEffectValid(look, 0, &why) && why, "a presentation that is neither 0 nor 1");
+    CHECK(!CeEffectValid(all, 0, &why) && why, "a sex change for everyone");
     CeEffectFromBoxes(CE_HEALTH, L"0", L"", 0, 0, 0, &x, &why);
     CHECK(why && !wcscmp(why, L"Health is a whole number from -100 to 100, not 0 (0 changes nothing)."),
           "health 0's reason");
@@ -1042,6 +1054,8 @@ static void RuntimeTexts() {
     RuntimeFit("Custom Events: the library", CustomEventsTemplate, ID_CE_NOTE, s);
     for (int code = CE_MONEY; code <= CE_CLEAN_YARD; ++code)
         RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(code));
+    for (int code : { (int)CE_SEX_CHANGE, (int)CE_PRESENTATION, (int)CE_KIND_OWN_LOOK })   // vf1gender.dll not loaded:
+        RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(code));            // the longest hints
     gContentFilters |= kCeSickFilter;
     RuntimeFit("Outcome", CeOutcomeTemplate, ID_WO_HINT, CeKindHint(CE_SICK));
     gContentFilters &= ~kCeSickFilter;
