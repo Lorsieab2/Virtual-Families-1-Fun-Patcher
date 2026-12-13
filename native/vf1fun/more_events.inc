@@ -853,7 +853,7 @@ static void MeDescribe(int k, wchar_t *out, int cap) {
     free(words);
 }
 
-static void MeGiveBack(int cost) { GivenBackMessage(cost); }   // events.inc: "Nothing was charged" when it was free
+static void MeGiveBack(int cost) { GivenBackMessage(cost); }   // events.inc: "No money has been deducted" when it was free
 
 // Pick an Event's list (events.inc): what event k needs that is not there now, in words, with the override's relaxing
 // when `force` (*unsafe: a need the override never skips, the TV or the money, so it can not be forced safely).
