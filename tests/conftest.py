@@ -95,13 +95,19 @@ RELEASE_ONLY = (
 RELEASE_SKIP_REASON = "release-only (slow): run with --release or VF1_RELEASE=1"
 
 
-# ------------------------------------------------------------------------------------- Tk roots freed safely
-# Every patcher window test makes and destroys its own Tk root. A destroyed root stays in memory until Python's
-# garbage collector frees it, and the collector runs on whichever thread happens to allocate: if that is a worker
-# thread (the Upscaling tab's picture preview draws in one), Tcl aborts the whole run (exit code 3 on Windows; CI
-# showed only the progress dots). So after any test that made or destroyed a Tk root, the collector runs here, on
-# the main thread, once every fixture of the test (a module's shared root too) is torn down.
+# ------------------------------------------------------------------------------------- Tk objects freed safely
+# Every patcher window test makes and destroys windows (and often its own Tk root). A closed window's Tk objects
+# stay in memory until Python's garbage collector frees them, and the automatic collector runs on whichever thread
+# happens to allocate: if that is a worker thread (a patching run, Back Up Saves' copy, a picture preview), a Tk
+# variable is freed there ("main thread is not in main loop") and a freed root or Tcl object makes Tcl abort the
+# whole run (exit code 3 on Windows; CI showed only the progress dots). So the automatic collector is off for the
+# run, and the collector runs here instead, on the main thread, between tests: in full after any test that made or
+# destroyed a Tk root (once every fixture of the test, a module's shared root too, is torn down) and every
+# FULL_EVERY tests, and the young objects whenever as many were made as would have started the automatic one.
+FULL_EVERY = 25
 _tk_events = [0]
+_tests_since_full = [0]
+gc.disable()
 
 
 def _count_tk_roots() -> None:
@@ -128,8 +134,12 @@ _count_tk_roots()
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_teardown(item, nextitem):
     yield
-    if _tk_events[0] != getattr(item, "_vf1_tk_events", None):   # set when the test was set up
-        gc.collect()
+    _tests_since_full[0] += 1
+    if _tk_events[0] != getattr(item, "_vf1_tk_events", None) or _tests_since_full[0] >= FULL_EVERY:
+        gc.collect()                                                # every generation, here on the main thread
+        _tests_since_full[0] = 0
+    elif gc.get_count()[0] >= gc.get_threshold()[0]:
+        gc.collect(1)
 
 
 @pytest.hookimpl(hookwrapper=True)

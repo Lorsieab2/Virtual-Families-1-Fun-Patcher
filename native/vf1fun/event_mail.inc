@@ -234,9 +234,21 @@ static int EvMailDecode(const unsigned char *in, unsigned n, unsigned long long 
 // are written at the next frame of the main scene (EventMailTick), into the family just loaded.
 static struct { bool refund; int count, total; bool keptAside; } gMailLater;
 static bool gMailLaterWaiting;
+static EvMail gMailUnknownLater[EV_MAIL_MAX];   // EvMailGiveBackUnknown's entries: one Purchase refunded record each
+static int gMailUnknownLaterCount;
 
-// Every main-scene frame (features.inc, FeaturesTick): the record a load brought.
+// Every main-scene frame (features.inc, FeaturesTick): the records a load brought.
 static void EventMailTick() {
+    if (gMailUnknownLaterCount > 0) {
+        for (int i = 0; i < gMailUnknownLaterCount; ++i) {
+            const EvMail &m = gMailUnknownLater[i];
+            wchar_t s[100];
+            swprintf(s, 100, LOG_EN(L"Unknown e-mail: kind %d, event %d"), m.kind & ~EV_MAIL_OVERRIDE, m.index);
+            LogPickLines(PURCHASE_REFUNDED, s, m.cost, LOG_EN(L"Its event is not in this patcher's event list."),
+                         (m.kind & EV_MAIL_OVERRIDE) != 0);
+        }
+        gMailUnknownLaterCount = 0;
+    }
     if (!gMailLaterWaiting) return;
     gMailLaterWaiting = false;
     if (gMailLater.refund) {
@@ -297,17 +309,21 @@ static void EvMailGiveBackUnknown(const EvMail *bad, int count, const char *fold
         return;
     }
     long long total = 0;
-    wchar_t s[300];
-    for (int i = 0; i < count; ++i) {
+    gMailUnknownLaterCount = 0;
+    for (int i = 0; i < count && i < EV_MAIL_MAX; ++i) {
         total += bad[i].cost;
-        swprintf(s, 300, LOG_EN(L"Unknown e-mail: kind %d, event %d"), bad[i].kind, bad[i].index);
-        LogPurchase(PURCHASE_REFUNDED, LOG_EN(L"Pick an Event"), s, bad[i].cost,
-                    LOG_EN(L"its event is not in this patcher's event list"));
+        gMailUnknownLater[gMailUnknownLaterCount++] = bad[i];   // their records at the next frame (EventMailTick)
     }
     if (total > 0) MoneyAdjust(Money, (float)total, false);
-    swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer are for an event this version of the "
-                        L"patcher does not have, so they were taken off the computer and your $%lld was given back. "
-                        L"Your other waiting e-mails are still there."), count, total);
+    wchar_t s[300];
+    if (total > 0)
+        swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer are for an event this version of the "
+                            L"patcher does not have, so they were taken off the computer and your $%lld was given "
+                            L"back. Your other waiting e-mails are still there."), count, total);
+    else                                                  // free picks: nothing was charged, so nothing is "given back"
+        swprintf(s, 300, TR(L"%d picked event e-mail(s) waiting on the computer are for an event this version of the "
+                            L"patcher does not have, so they were taken off the computer. Nothing was charged for "
+                            L"them. Your other waiting e-mails are still there."), count);
     LeaveFullscreen windowed;
     Message(GameWindow(), s);
 }
@@ -318,6 +334,7 @@ static void EvMailTake(const unsigned char *file, unsigned got, unsigned long lo
 // After theGameState::Load(slot) succeeded: the save's waiting picked e-mails come back onto the computer.
 static void EventMailAfterLoad(void *state, int slot) {
     gMailLaterWaiting = false;                  // a record of an earlier load not yet written belongs to no family now
+    gMailUnknownLaterCount = 0;
     gMailCount = 0;
     gMailNatural = false;
     if (!gMailOn || slot < 1 || slot > 5) return;
