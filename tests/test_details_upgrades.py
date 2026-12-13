@@ -340,6 +340,7 @@ static int Pick() {
     CHECK(DuRandomLook(DU_LOOK_AUTO, 0) == DU_LOOK_YOUNG && DuRandomLook(DU_LOOK_AUTO, 1) == DU_LOOK_OLD, "auto");
     // Reset to birth tone: through VF1Skin_Get only; the choice changes, nothing is written before OK
     SkinGet = SkinGetStub;
+    p.head = p.head0; p.body = p.body0; p.look = p.look0; p.present = p.present0;   // only the tone changes
     p.toneOffered = true; p.tone = p.tone0 = 5; gBirth = 8; Reset();
     CHECK(DuBirthTone(-1) == 8 && DuResetToBirthTone(p) && p.tone == 8 && gToneSets == 0, "birth tone: %d", p.tone);
     CHECK(!DuResetToBirthTone(p) && p.tone == 8, "already the birth tone");
