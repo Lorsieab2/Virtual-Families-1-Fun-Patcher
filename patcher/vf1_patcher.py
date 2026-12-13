@@ -248,7 +248,7 @@ def patch_executable(vanilla: bytes) -> bytes:
     separate read-write section, and two pointers in the game lead into it."""
     if hashlib.sha256(vanilla).hexdigest() != VANILLA_SHA256:
         raise PatchError("this is not the vanilla Virtual Families 1.01.00 executable")
-    stub = json.loads(STUB.read_text())
+    stub = json.loads(STUB.read_text(encoding="utf-8"))
     code_va, data_va = int(stub["code_va"], 16), int(stub["data_va"], 16)
     pe = PE(vanilla)
     site = pe.offset(HOOK_SITE)
@@ -292,7 +292,7 @@ def executable_patch_state(data: bytes) -> str:
         sections = {s[0]: s for s in pe.sections()}
         if ".vf1fun" not in sections:
             return "unknown"
-        stub = json.loads(STUB.read_text())
+        stub = json.loads(STUB.read_text(encoding="utf-8"))
         code = bytes.fromhex(stub["code"])
         _name, va, _vsize, raw, _rsize = sections[".vf1fun"]
         if pe.base + va != int(stub["code_va"], 16) or bytes(pe.data[raw:raw + len(code)]) != code:
@@ -2595,7 +2595,20 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _print_any_text() -> None:
+    """stdout and stderr show a character they cannot hold as "?" instead of raising. Piped or redirected, Python
+    writes them in the Windows code page (Windows-1252), which lacks most letters a folder's name may hold."""
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(errors="replace")
+            except (ValueError, OSError):
+                pass
+
+
 def main(argv: list[str] | None = None) -> int:
+    _print_any_text()
     args = build_parser().parse_args(argv)
     try:
         return int(args.func(args))
