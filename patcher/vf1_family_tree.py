@@ -62,6 +62,7 @@ from datetime import datetime
 from pathlib import Path
 
 import vf1_genealogy as gen
+from vf1_window_text import E, T, W
 
 NODE_W = 106
 NODE_H = 156
@@ -69,35 +70,37 @@ TRANSPARENT = "transparent"             # a colour that shows nothing (the owner
 LINE_WIDTH = 2.2                        # a family line's weight unless the player says
 GAP_X = 22
 GAP_MIN, GAP_MAX = 0.0, 400.0           # the player's gap between portraits
-TEXT_ALIGNS = {"left": "Left", "centre": "Center", "right": "Right"}
+TEXT_ALIGNS = {"left": W("family_tree.text_align.left", "Left"), "centre": W("family_tree.text_align.centre", "Center"), "right": W("family_tree.text_align.right", "Right")}
 # The special borders' colours: natural (rope-coloured rope, green vines and leaves, red hibiscus), the
 # flowers in a rainbow round the border, the player's own colour for each part, or the player's 2-7
 # colours by turns or blending round the border -- always shaded and outlined from each colour.
-SPECIAL_COLOUR_MODES = {"natural": "Natural", "rainbow": "Rainbow flowers", "pick": "Pick colors",
-                        "alternate": "Alternating colors", "gradient": "Gradient"}
-SPECIAL_PARTS = {"rope": "Rope", "vine": "Vine", "leaf": "Leaves", "flower": "Flowers"}
+SPECIAL_COLOUR_MODES = {"natural": W("family_tree.special_colour.natural", "Natural"), "rainbow": W("family_tree.special_colour.rainbow", "Rainbow flowers"), "pick": W("family_tree.special_colour.pick", "Pick colors"),
+                        "alternate": W("family_tree.special_colour.alternate", "Alternating colors"), "gradient": W("family_tree.special_colour.gradient", "Gradient")}
+SPECIAL_PARTS = {"rope": W("family_tree.special_part.rope", "Rope"), "vine": W("family_tree.special_part.vine", "Vine"), "leaf": W("family_tree.special_part.leaf", "Leaves"), "flower": W("family_tree.special_part.flower", "Flowers")}
 NATURAL = {"rope": "#c9a06a", "vine": "#5b8a35", "leaf": "#6aa83e", "flower": "#e8335a"}
 RAINBOW = ("#e53935", "#fb8c00", "#fdd835", "#43a047", "#1e88e5", "#3949ab", "#8e24aa", "#ec407a")
 STAMEN = "#f2c230"
 # How deep the rainbow is (the owner, 2026-10-09, choosing "15% deeper" for the rope and the flowers alike,
 # and as the default): (words, how much of the pure colour is kept).
-RAINBOW_STRENGTHS = {"bright": ("Bright", 1.0), "medium": ("Medium", 0.85), "deep": ("Deep", 0.75)}
+RAINBOW_STRENGTHS = {"bright": (W("family_tree.rainbow_strength.bright", "Bright"), 1.0),
+                     "medium": (W("family_tree.rainbow_strength.medium", "Medium"), 0.85),
+                     "deep": (W("family_tree.rainbow_strength.deep", "Deep"), 0.75)}
 # Colour schemes for the tree's other parts (the owner, 2026-10-09: rainbow and alternating colours "for
 # special marks, plain portrait borders, portrait insides, family lines, detail lines"): as set, a rainbow
 # (at the Rainbow strength), or the special borders' 2-7 colours by turns.  Borders and marks run round
 # each outline; insides across the tree, villager by villager; family lines family by family; detail
 # lines line by line.
-COLOUR_SCHEMES = {"own": "Normal", "rainbow": "Rainbow", "alternate": "Alternating colors"}
-SCHEME_PARTS = {"borders": "Portrait borders", "marks": "Special marks", "insides": "Portrait insides",
-                "details": "Detail lines", "lines": "Family lines"}
+COLOUR_SCHEMES = {"own": W("family_tree.colour_scheme.own", "Normal"), "rainbow": W("family_tree.colour_scheme.rainbow", "Rainbow"), "alternate": W("family_tree.colour_scheme.alternate", "Alternating colors")}
+SCHEME_PARTS = {"borders": W("family_tree.scheme_part.borders", "Portrait borders"), "marks": W("family_tree.scheme_part.marks", "Special marks"), "insides": W("family_tree.scheme_part.insides", "Portrait insides"),
+                "details": W("family_tree.scheme_part.details", "Detail lines"), "lines": W("family_tree.scheme_part.lines", "Family lines")}
 # Natural hibiscus colours (the owner, 2026-10-09): each its petals and its darker "eye" in the middle,
 # as the flowers grow; or all of them taking turns, or blending from one to the next, round the border
 # (in HIBISCUS_ORDER).
-HIBISCUS = {"red": ("Red", "#e8335a", "#8c1030"), "pink": ("Pink", "#f48fb6", "#b0124f"),
-            "yellow": ("Yellow", "#f7cf3a", "#b3122e"), "orange": ("Orange", "#f5892c", "#a3121f"),
-            "white": ("White", "#f8f4ec", "#c2185b"), "purple": ("Purple", "#a86ad0", "#4a1466")}
-HIBISCUS_CHOICES = {**{k: v[0] for k, v in HIBISCUS.items()}, "alternate": "Alternating natural colors",
-                    "gradient": "Gradient natural colors"}
+HIBISCUS = {"red": (W("family_tree.hibiscus.red", "Red"), "#e8335a", "#8c1030"), "pink": (W("family_tree.hibiscus.pink", "Pink"), "#f48fb6", "#b0124f"),
+            "yellow": (W("family_tree.hibiscus.yellow", "Yellow"), "#f7cf3a", "#b3122e"), "orange": (W("family_tree.hibiscus.orange", "Orange"), "#f5892c", "#a3121f"),
+            "white": (W("family_tree.hibiscus.white", "White"), "#f8f4ec", "#c2185b"), "purple": (W("family_tree.hibiscus.purple", "Purple"), "#a86ad0", "#4a1466")}
+HIBISCUS_CHOICES = {**{k: v[0] for k, v in HIBISCUS.items()}, "alternate": W("family_tree.hibiscus.alternate", "Alternating natural colors"),
+                    "gradient": W("family_tree.hibiscus.gradient", "Gradient natural colors")}
 HIBISCUS_ORDER = ("red", "orange", "yellow", "white", "pink", "purple")
 
 
@@ -123,21 +126,21 @@ def _blend_round(colours: list, t: float) -> str:
     x = (t % 1.0) * n
     i = int(x)
     return _mix(colours[i % n], colours[(i + 1) % n], x - i)
-TEXT_ROOMS = {"auto": "Automatic", "shape": "Follow the shape", "rect": "Rectangle", "oval": "Oval"}
-TEXT_VALIGNS = {"top": "Top", "middle": "Middle", "bottom": "Bottom"}
+TEXT_ROOMS = {"auto": W("family_tree.text_room.auto", "Automatic"), "shape": W("family_tree.text_room.shape", "Follow the shape"), "rect": W("family_tree.text_room.rect", "Rectangle"), "oval": W("family_tree.text_room.oval", "Oval")}
+TEXT_VALIGNS = {"top": W("family_tree.text_valign.top", "Top"), "middle": W("family_tree.text_valign.middle", "Middle"), "bottom": W("family_tree.text_valign.bottom", "Bottom")}
 ROW_GAP_MIN, ROW_GAP_MAX = 0.0, 400.0   # the player's room under each generation's row (Edits.row_gap)
 FIT_MIN, FIT_MAX = 400, 100000          # the page width portraits shrink to fit
 CANVAS_MIN, CANVAS_MAX = 100, 30000     # a custom canvas's width and height (Edits.canvas_w / canvas_h)
 # The ready-made canvas sizes (the owner, 2026-10-09), width x height in pixels; print sizes at 300 dpi.
 CANVAS_SIZES = {
-    "HD (1920 x 1080)": (1920, 1080),
-    "4K (3840 x 2160)": (3840, 2160),
-    "Square (2048 x 2048)": (2048, 2048),
-    "A4 portrait (2480 x 3508, 300 dpi)": (2480, 3508),
-    "A4 landscape (3508 x 2480, 300 dpi)": (3508, 2480),
-    "US Letter portrait (2550 x 3300, 300 dpi)": (2550, 3300),
-    "US Letter landscape (3300 x 2550, 300 dpi)": (3300, 2550),
-    "Phone wallpaper (1080 x 1920)": (1080, 1920),
+    W("family_tree.canvas.hd", "HD (1920 x 1080)"): (1920, 1080),
+    W("family_tree.canvas.4k", "4K (3840 x 2160)"): (3840, 2160),
+    W("family_tree.canvas.square", "Square (2048 x 2048)"): (2048, 2048),
+    W("family_tree.canvas.a4_portrait", "A4 portrait (2480 x 3508, 300 dpi)"): (2480, 3508),
+    W("family_tree.canvas.a4_landscape", "A4 landscape (3508 x 2480, 300 dpi)"): (3508, 2480),
+    W("family_tree.canvas.us_letter_portrait", "US Letter portrait (2550 x 3300, 300 dpi)"): (2550, 3300),
+    W("family_tree.canvas.us_letter_landscape", "US Letter landscape (3300 x 2550, 300 dpi)"): (3300, 2550),
+    W("family_tree.canvas.phone_wallpaper", "Phone wallpaper (1080 x 1920)"): (1080, 1920),
 }
 SHRINK_MIN = 0.2                        # never smaller than a fifth
 PAGE_GENS, PAGE_GENS_MIN, PAGE_GENS_MAX = 6, 2, 10   # generations on one page: the owner's default and limit
@@ -149,8 +152,8 @@ PICTURE_SCALE_MIN, PICTURE_SCALE_MAX = 25.0, 400.0
 # Each generation's row on the tree (the owner, 2026-10-09: "justify portraits ... top middle bottom ...
 # left right center"; then: "Line up each row"): the row across the tree, and the portraits in it, of
 # different sizes, lined up by their tops, middles or bottoms.
-ROW_ALIGNS = {"arranged": "As arranged", "left": "Left", "centre": "Center", "right": "Right"}
-ROW_VALIGNS = {"middle": "Middles", "top": "Tops", "bottom": "Bottoms"}
+ROW_ALIGNS = {"arranged": W("family_tree.row_align.arranged", "As arranged"), "left": W("family_tree.row_align.left", "Left"), "centre": W("family_tree.row_align.centre", "Center"), "right": W("family_tree.row_align.right", "Right")}
+ROW_VALIGNS = {"middle": W("family_tree.row_valign.middle", "Middles"), "top": W("family_tree.row_valign.top", "Tops"), "bottom": W("family_tree.row_valign.bottom", "Bottoms")}
 # The most portraits side by side in a generation's row before it wraps into another row (the owner,
 # 2026-10-09: "can I define a max # of portraits per row? ... want to stack portraits to make the tree more
 # compact"); 0 is no limit.
@@ -183,30 +186,30 @@ PICTURES = Path(__file__).resolve().parent / "tree_pictures"   # the owner's bac
 # The owner: "Generations should not necessarily be on the exact same row.  Feel free to vary
 # their position vertically/horizontally like my example for legibility.  (add a toggle: One
 # straight row vs dynamic positioning)".
-POSITIONING = {"dynamic": "Families under their parents", "rows": "One straight row per generation",
+POSITIONING = {"dynamic": W("family_tree.positioning.dynamic", "Families under their parents"), "rows": W("family_tree.positioning.rows", "One straight row per generation"),
                # The owner's two hand-made trees, 2026-10-09 ("cluster portraits like this", "I want tightly-
                # packed portraits"), packed as tightly as Edits.packing says.  Packed families (their VV5
                # tree): each family's children a small block of short rows nestled into the free space
                # nearest under their parents, at whatever height that is.  Packed generations (their VV3
                # tree): the generations' bands kept, each family a block packed like bricks into as many
                # staggered rows as its band needs.
-               "packed_families": "Packed families", "packed_generations": "Packed generations"}
+               "packed_families": W("family_tree.positioning.packed_families", "Packed families"), "packed_generations": W("family_tree.positioning.packed_generations", "Packed generations")}
 # Where the Other Members go (Edits.others_side) and how many across (Edits.others_columns: 1 is each
 # generation's in one row, as before; more is a grid that many across, a generation at a time).
-OTHERS_SIDES = {"right": "on the right", "left": "on the left"}
+OTHERS_SIDES = {"right": W("family_tree.others_side.right", "on the right"), "left": W("family_tree.others_side.left", "on the left")}
 OTHERS_COLUMNS_MAX = 6
 PACKING = 60                    # the Packed layouts' packing until the player says (Edits.packing)
 CORRIDOR = 20                  # between two families' clusters: room for a line to pass (2 * CLEAR + 6)
-NUMBERINGS = {"roman": "Roman numerals (I, II, III)", "numbers": "Numbers (1, 2, 3)"}
+NUMBERINGS = {"roman": W("family_tree.numbering.roman", "Roman numerals (I, II, III)"), "numbers": W("family_tree.numbering.numbers", "Numbers (1, 2, 3)")}
 # The parts of a generation's label the player may delete one by one (the owner: ""Founders" "I."
 # "5 Total: ..." "0 living" etc.").
-LABEL_PARTS = {"number": "the number", "name": "the name", "total": "the totals line", "living": "the living line",
-               "upcoming": "the upcoming line"}
+LABEL_PARTS = {"number": W("family_tree.label_part.number", "the number"), "name": W("family_tree.label_part.name", "the name"), "total": W("family_tree.label_part.total", "the totals line"), "living": W("family_tree.label_part.living", "the living line"),
+               "upcoming": W("family_tree.label_part.upcoming", "the upcoming line")}
 SUBGAP = 46                     # between two rows of one generation: room for a line to step sideways
 SUB_COST = 8                    # how many places a family may move along rather than step down a row
 MAX_SUBROWS = 4
-FITS = {"contain": "Whole picture (nothing cut off)", "cover": "Fill the page (cuts off the edges)",
-        "stretch": "Stretch to the page", "tile": "Repeat (tile)"}
+FITS = {"contain": W("family_tree.fit.contain", "Whole picture (nothing cut off)"), "cover": W("family_tree.fit.cover", "Fill the page (cuts off the edges)"),
+        "stretch": W("family_tree.fit.stretch", "Stretch to the page"), "tile": W("family_tree.fit.tile", "Repeat (tile)")}
 # The classic rainbow ombre the owner showed: every bright hue, red at both ends, drawn across the page
 # (left to right) or down it (top to bottom).
 RAINBOW = ["#ff0000", "#ff00ff", "#6000ff", "#0060ff", "#00ffff", "#00ff00", "#ffff00", "#ff8000", "#ff0000"]
@@ -217,33 +220,33 @@ RAINBOWS = {"rainbow-across": "across", "rainbow-down": "down"}
 # is in this game's Images folder, "vvN:" in game N's (found through the game folders the patcher knows), so a
 # preset is offered only when its picture is there.
 PRESETS = [
-    ("Leaf green (the patcher's own)", BACKGROUND, "", ""),
-    ("Parchment", "#f3e7c9", "#e2cfa0", ""),
-    ("Sea and sand", "#bfe3ef", "#efe2bb", ""),
-    ("Sunset", "#ffd9a8", "#f2a7a0", ""),
-    ("Moonlit night", "#2b3550", "#141a2b", ""),
-    ("Jungle", "#d7ead0", "#7fa86f", ""),
-    ("Lagoon", "#d4f1ee", "#5fa8a6", ""),
-    ("Volcano", "#f6d2a2", "#7a3b2e", ""),
-    ("White", "#ffffff", "", ""),
-    ("Rainbow (across)", "#ffffff", "rainbow-across", ""),
-    ("Rainbow (top to bottom)", "#ffffff", "rainbow-down", ""),
-    ("The tree in vines", "#abd0b1", "", "asset:tree-in-vines.png"),
-    ("The blue board on wood", "#5c8dcf", "", "asset:blue-board-on-wood.png"),
-    ("Wood and magnifying glass", "#dc6707", "", "asset:wood-and-magnifier.png"),
-    ("Sand in a black frame", "#a88c68", "", "asset:sand-in-black-frame.png"),
-    ("Canvas in a wooden frame", "#d0cfcd", "", "asset:canvas-in-wood-frame.png"),
-    ("The deck and the hose", "#8c5929", "", "asset:deck-and-hose.png"),
-    ("Autumn paving", "#a77647", "", "asset:autumn-paving.png"),
-    ("Grass and acorns", "#469f21", "", "asset:grass-and-acorns.png"),
-    ("The blue rose", "#767160", "", "asset:blue-rose.png"),
-    ("The garden gate", "#88844e", "", "asset:garden-gate.png"),
-    ("The stone patio", "#9198a5", "", "asset:stone-patio.png"),
-    ("Seeds and a trowel", "#837f70", "", "asset:seeds-and-trowel.png"),
-    ("The island map", "#426141", "", "asset:island-map.png"),
-    ("Aquarium with a rock arch", "#367f8a", "", "asset:aquarium-rock-arch.png"),
-    ("Aquarium with driftwood", "#53918d", "", "asset:aquarium-driftwood.png"),
-    ("Aquarium with coral", "#7994c6", "", "asset:aquarium-coral.png"),
+    (W("family_tree.preset.leaf_green_the_patcher_s_own", "Leaf green (the patcher's own)"), BACKGROUND, "", ""),
+    (W("family_tree.preset.parchment", "Parchment"), "#f3e7c9", "#e2cfa0", ""),
+    (W("family_tree.preset.sea_and_sand", "Sea and sand"), "#bfe3ef", "#efe2bb", ""),
+    (W("family_tree.preset.sunset", "Sunset"), "#ffd9a8", "#f2a7a0", ""),
+    (W("family_tree.preset.moonlit_night", "Moonlit night"), "#2b3550", "#141a2b", ""),
+    (W("family_tree.preset.jungle", "Jungle"), "#d7ead0", "#7fa86f", ""),
+    (W("family_tree.preset.lagoon", "Lagoon"), "#d4f1ee", "#5fa8a6", ""),
+    (W("family_tree.preset.volcano", "Volcano"), "#f6d2a2", "#7a3b2e", ""),
+    (W("family_tree.preset.white", "White"), "#ffffff", "", ""),
+    (W("family_tree.preset.rainbow_across", "Rainbow (across)"), "#ffffff", "rainbow-across", ""),
+    (W("family_tree.preset.rainbow_top_to_bottom", "Rainbow (top to bottom)"), "#ffffff", "rainbow-down", ""),
+    (W("family_tree.preset.the_tree_in_vines", "The tree in vines"), "#abd0b1", "", "asset:tree-in-vines.png"),
+    (W("family_tree.preset.the_blue_board_on_wood", "The blue board on wood"), "#5c8dcf", "", "asset:blue-board-on-wood.png"),
+    (W("family_tree.preset.wood_and_magnifying_glass", "Wood and magnifying glass"), "#dc6707", "", "asset:wood-and-magnifier.png"),
+    (W("family_tree.preset.sand_in_a_black_frame", "Sand in a black frame"), "#a88c68", "", "asset:sand-in-black-frame.png"),
+    (W("family_tree.preset.canvas_in_a_wooden_frame", "Canvas in a wooden frame"), "#d0cfcd", "", "asset:canvas-in-wood-frame.png"),
+    (W("family_tree.preset.the_deck_and_the_hose", "The deck and the hose"), "#8c5929", "", "asset:deck-and-hose.png"),
+    (W("family_tree.preset.autumn_paving", "Autumn paving"), "#a77647", "", "asset:autumn-paving.png"),
+    (W("family_tree.preset.grass_and_acorns", "Grass and acorns"), "#469f21", "", "asset:grass-and-acorns.png"),
+    (W("family_tree.preset.the_blue_rose", "The blue rose"), "#767160", "", "asset:blue-rose.png"),
+    (W("family_tree.preset.the_garden_gate", "The garden gate"), "#88844e", "", "asset:garden-gate.png"),
+    (W("family_tree.preset.the_stone_patio", "The stone patio"), "#9198a5", "", "asset:stone-patio.png"),
+    (W("family_tree.preset.seeds_and_a_trowel", "Seeds and a trowel"), "#837f70", "", "asset:seeds-and-trowel.png"),
+    (W("family_tree.preset.the_island_map", "The island map"), "#426141", "", "asset:island-map.png"),
+    (W("family_tree.preset.aquarium_with_a_rock_arch", "Aquarium with a rock arch"), "#367f8a", "", "asset:aquarium-rock-arch.png"),
+    (W("family_tree.preset.aquarium_with_driftwood", "Aquarium with driftwood"), "#53918d", "", "asset:aquarium-driftwood.png"),
+    (W("family_tree.preset.aquarium_with_coral", "Aquarium with coral"), "#7994c6", "", "asset:aquarium-coral.png"),
 ]
 INK = "#1d2a1d"
 LIGHT_INK = "#f4f1e6"
@@ -328,10 +331,10 @@ class Family:
 
 
 # How the family lines may be coloured (vf1_line_colours): the Lines tab's "Line colours" and "Order colours by".
-LINE_MODES = {"default": "Default (the families' colors)", "auto": "Auto", "rainbow": "Rainbow", "gradient": "Gradient",
-              "range": "Range"}
-LINE_ORDERS = {"x": "Left to right", "x_rev": "Right to left", "y": "Top to bottom", "y_rev": "Bottom to top",
-               "row": "Per row", "generation": "Per generation"}
+LINE_MODES = {"default": W("family_tree.line_mode.default", "Default (the families' colors)"), "auto": W("family_tree.line_mode.auto", "Auto"), "rainbow": W("family_tree.line_mode.rainbow", "Rainbow"), "gradient": W("family_tree.line_mode.gradient", "Gradient"),
+              "range": W("family_tree.line_mode.range", "Range")}
+LINE_ORDERS = {"x": W("family_tree.line_order.x", "Left to right"), "x_rev": W("family_tree.line_order.x_rev", "Right to left"), "y": W("family_tree.line_order.y", "Top to bottom"), "y_rev": W("family_tree.line_order.y_rev", "Bottom to top"),
+               "row": W("family_tree.line_order.row", "Per row"), "generation": W("family_tree.line_order.generation", "Per generation")}
 RANGE_DEFAULT = ("#e63946", "#2a9d8f", "#3a86ff")        # the Range's base colours until the player picks
 RANGE_MAX = 12
 
@@ -963,6 +966,26 @@ def alphabetical(names) -> list[str]:
     return plain + sorted((n for n in names if n.startswith("Special: ")), key=str.casefold)
 
 
+def choice_words(choices: dict) -> dict:
+    """A choice list's key -> its words as a window shows them (each a W line: TEXT_ALIGNS, BORDERS ...)."""
+    return {k: T(v) for k, v in choices.items()}
+
+
+def alphabetical_choices(choices: dict) -> list[str]:
+    """A choice list's words as a window shows them, A to Z as alphabetical has them: the special borders (told
+    by their key, never by their words) after the plain ones, themselves A to Z."""
+    shown = choice_words(choices)
+    special = [k for k, v in choices.items() if SPECIAL_BORDERS.get(k) is v]
+    plain = sorted((w for k, w in shown.items() if k not in special), key=str.casefold)
+    return plain + sorted((shown[k] for k in special), key=str.casefold)
+
+
+def choice_key(choices: dict, words: str, *default):
+    """The key of the choice a window shows as `words` (the first, as a Combobox's current() finds it); with no
+    such choice, `default` if given (else StopIteration, as next() gives)."""
+    return next((k for k, v in choices.items() if T(v) == words), *default)
+
+
 def is_colour(value) -> bool:
     return isinstance(value, str) and (value == TRANSPARENT or re.fullmatch(r"#[0-9a-fA-F]{6}", value) is not None)
 
@@ -971,10 +994,10 @@ STICKER_MIN = 6.0                       # the smallest a sticker's side may be
 STICKER_MAX = 20000.0
 PICTURE_TYPES = (".png", ".jpg", ".jpeg", ".bmp", ".gif")
 # The logos offered as stickers: the owner's own pictures, shipped beside the patcher in tree_pictures.
-LOGOS = [("Virtual Families logo", "asset:virtual-families-logo.png"),
-         ("Virtual Families 2 logo", "asset:virtual-families-2-logo.png"),
-         ("Fish Tycoon logo", "asset:fish-tycoon-logo.png"),
-         ("Plant Tycoon logo", "asset:plant-tycoon-logo.png")]
+LOGOS = [(W("family_tree.logo.vf1", "Virtual Families logo"), "asset:virtual-families-logo.png"),
+         (W("family_tree.logo.vf2", "Virtual Families 2 logo"), "asset:virtual-families-2-logo.png"),
+         (W("family_tree.logo.fish_tycoon", "Fish Tycoon logo"), "asset:fish-tycoon-logo.png"),
+         (W("family_tree.logo.plant_tycoon", "Plant Tycoon logo"), "asset:plant-tycoon-logo.png")]
 
 
 def _number(value, low: float, high: float, default: float) -> float:
@@ -985,64 +1008,64 @@ def _number(value, low: float, high: float, default: float) -> float:
 
 # The words on the tree a player can give their own font, size, style and colour.
 ROLES = {
-    "title": "Title",
-    "subtitle": "Subtitle",
-    "key": "Key (the marks)",
-    "labels": "Generation labels",
-    "names": "Names in the portraits",
-    "portraits": "Other words in the portraits",
-    "others": "Other Members heading",
-    "footer": "Footer",
-    "onward": "Continued on page words",
+    "title": W("family_tree.role.title", "Title"),
+    "subtitle": W("family_tree.role.subtitle", "Subtitle"),
+    "key": W("family_tree.role.key", "Key (the marks)"),
+    "labels": W("family_tree.role.labels", "Generation labels"),
+    "names": W("family_tree.role.names", "Names in the portraits"),
+    "portraits": W("family_tree.role.portraits", "Other words in the portraits"),
+    "others": W("family_tree.role.others", "Other Members heading"),
+    "footer": W("family_tree.role.footer", "Footer"),
+    "onward": W("family_tree.role.onward", "Continued on page words"),
 }
-ALIGNS = {"left": "Left", "centre": "Center", "right": "Right"}
+ALIGNS = {"left": W("family_tree.align.left", "Left"), "centre": W("family_tree.align.centre", "Center"), "right": W("family_tree.align.right", "Right")}
 # A portrait's shape and border (the owner's lists).
-PORTRAIT_SHAPES = {"rectangle": "Rectangle", "rounded_rect": "Rounded rectangle", "rect": "Square",
-                   "rounded": "Rounded square", "circle": "Circle", "ellipse": "Oval",
-                   "oval_wide": "Oval (horizontal)",
-                   "heart": "Heart", "triangle": "Triangle", "diamond": "Diamond", "cross": "Cross", "x": "X",
-                   "plus": "Plus", "star": "Star", "hexagon": "Hexagon", "octagon": "Octagon", "trapezoid": "Trapezoid", "pentagon": "Pentagon",
-                   "star4": "4-pointed star", "plump_star": "Plump star", "star6": "6-pointed star",
-                   "slim_star6": "Slim 6-pointed star", "arrow_h": "Arrow (horizontal)", "arrow_v": "Arrow (vertical)",
-                   "arch": "Arch", "scallop": "Scallop shell", "snail": "Snail shell",
-                   "hibiscus": "Hibiscus", "sand_dollar": "Sand dollar", "turtle_v": "Turtle shell (upright)",
-                   "turtle_h": "Turtle shell (on its side)", "mermaid_tail": "Mermaid tail (upright)",
-                   "mermaid_tail_h": "Mermaid tail (on its side)",
-                   "fish_right": "Fish (facing right)", "fish_left": "Fish (facing left)",
-                   "wave_circle": "Ocean wave in a circle", "conch": "Conch shell", "starfish": "Starfish", "monstera": "Monstera leaf",
-                   "ship_wheel": "Ship's wheel", "coconut": "Coconut", "anchor": "Anchor", "bananas": "Bunch of bananas", "paw": "Paw print", "feather": "Feather", "coral": "Coral", "sea_fan": "Sea fan",
-                   "brain_coral": "Brain coral",
-                   "beetle": "Beetle",
-                   "flower": "Flower", "butterfly": "Butterfly", "clover": "Clover", "spade": "Spade", "leaf": "Leaf"}
-BORDERS = {"thin": "Thin line", "thick": "Thick line", "extra": "Extra thick line", "dotted": "Dotted",
-           "dashed": "Dashed",
-           "dashdot": "Dotted and dashed"}
+PORTRAIT_SHAPES = {"rectangle": W("family_tree.shape.rectangle", "Rectangle"), "rounded_rect": W("family_tree.shape.rounded_rect", "Rounded rectangle"), "rect": W("family_tree.shape.rect", "Square"),
+                   "rounded": W("family_tree.shape.rounded", "Rounded square"), "circle": W("family_tree.shape.circle", "Circle"), "ellipse": W("family_tree.shape.ellipse", "Oval"),
+                   "oval_wide": W("family_tree.shape.oval_wide", "Oval (horizontal)"),
+                   "heart": W("family_tree.shape.heart", "Heart"), "triangle": W("family_tree.shape.triangle", "Triangle"), "diamond": W("family_tree.shape.diamond", "Diamond"), "cross": W("family_tree.shape.cross", "Cross"), "x": W("family_tree.shape.x", "X"),
+                   "plus": W("family_tree.shape.plus", "Plus"), "star": W("family_tree.shape.star", "Star"), "hexagon": W("family_tree.shape.hexagon", "Hexagon"), "octagon": W("family_tree.shape.octagon", "Octagon"), "trapezoid": W("family_tree.shape.trapezoid", "Trapezoid"), "pentagon": W("family_tree.shape.pentagon", "Pentagon"),
+                   "star4": W("family_tree.shape.star4", "4-pointed star"), "plump_star": W("family_tree.shape.plump_star", "Plump star"), "star6": W("family_tree.shape.star6", "6-pointed star"),
+                   "slim_star6": W("family_tree.shape.slim_star6", "Slim 6-pointed star"), "arrow_h": W("family_tree.shape.arrow_h", "Arrow (horizontal)"), "arrow_v": W("family_tree.shape.arrow_v", "Arrow (vertical)"),
+                   "arch": W("family_tree.shape.arch", "Arch"), "scallop": W("family_tree.shape.scallop", "Scallop shell"), "snail": W("family_tree.shape.snail", "Snail shell"),
+                   "hibiscus": W("family_tree.shape.hibiscus", "Hibiscus"), "sand_dollar": W("family_tree.shape.sand_dollar", "Sand dollar"), "turtle_v": W("family_tree.shape.turtle_v", "Turtle shell (upright)"),
+                   "turtle_h": W("family_tree.shape.turtle_h", "Turtle shell (on its side)"), "mermaid_tail": W("family_tree.shape.mermaid_tail", "Mermaid tail (upright)"),
+                   "mermaid_tail_h": W("family_tree.shape.mermaid_tail_h", "Mermaid tail (on its side)"),
+                   "fish_right": W("family_tree.shape.fish_right", "Fish (facing right)"), "fish_left": W("family_tree.shape.fish_left", "Fish (facing left)"),
+                   "wave_circle": W("family_tree.shape.wave_circle", "Ocean wave in a circle"), "conch": W("family_tree.shape.conch", "Conch shell"), "starfish": W("family_tree.shape.starfish", "Starfish"), "monstera": W("family_tree.shape.monstera", "Monstera leaf"),
+                   "ship_wheel": W("family_tree.shape.ship_wheel", "Ship's wheel"), "coconut": W("family_tree.shape.coconut", "Coconut"), "anchor": W("family_tree.shape.anchor", "Anchor"), "bananas": W("family_tree.shape.bananas", "Bunch of bananas"), "paw": W("family_tree.shape.paw", "Paw print"), "feather": W("family_tree.shape.feather", "Feather"), "coral": W("family_tree.shape.coral", "Coral"), "sea_fan": W("family_tree.shape.sea_fan", "Sea fan"),
+                   "brain_coral": W("family_tree.shape.brain_coral", "Brain coral"),
+                   "beetle": W("family_tree.shape.beetle", "Beetle"),
+                   "flower": W("family_tree.shape.flower", "Flower"), "butterfly": W("family_tree.shape.butterfly", "Butterfly"), "clover": W("family_tree.shape.clover", "Clover"), "spade": W("family_tree.shape.spade", "Spade"), "leaf": W("family_tree.shape.leaf", "Leaf")}
+BORDERS = {"thin": W("family_tree.border.thin", "Thin line"), "thick": W("family_tree.border.thick", "Thick line"), "extra": W("family_tree.border.extra", "Extra thick line"), "dotted": W("family_tree.border.dotted", "Dotted"),
+           "dashed": W("family_tree.border.dashed", "Dashed"),
+           "dashdot": W("family_tree.border.dashdot", "Dotted and dashed")}
 BORDER_WIDTHS = {"thin": 1.5, "thick": 3.0, "extra": 6.0, "dotted": 2.5, "dashed": 2.5, "dashdot": 2.5}
 # A special border (the owner, 2026-10-09): a braided rope round the portrait's own shape, whatever
 # the shape (special_border).  The stone tablets tried beside it were taken out at the owner's word.
-SPECIAL_BORDERS = {"rope": "Special: Braided rope", "vine_leaves": "Special: Vine with leaves",
-                   "vine_flowers": "Special: Vine with hibiscus",
-                   "vine_both": "Special: Vine with leaves and hibiscus"}
+SPECIAL_BORDERS = {"rope": W("family_tree.border.rope", "Special: Braided rope"), "vine_leaves": W("family_tree.border.vine_leaves", "Special: Vine with leaves"),
+                   "vine_flowers": W("family_tree.border.vine_flowers", "Special: Vine with hibiscus"),
+                   "vine_both": W("family_tree.border.vine_both", "Special: Vine with leaves and hibiscus")}
 BORDERS.update(SPECIAL_BORDERS)
 BORDER_WIDTHS.update({name: 1.5 for name in SPECIAL_BORDERS})
 BORDER_WIDTHS.update({name: 0.0 for name in SPECIAL_BORDERS})     # the rope or the vine is the edge
 # How see-through each part of the tree is, in percent, until the player says (pictures and text
 # boxes have their own).
-OPACITY = {"words": ("Words", 100), "plates": ("Boxes behind words", 80), "portraits": ("Portraits", 100),
-           "lines": ("Family lines", 100), "onward": ("Continued on page words", 100)}
+OPACITY = {"words": (W("family_tree.opacity.words", "Words"), 100), "plates": (W("family_tree.opacity.plates", "Boxes behind words"), 80), "portraits": (W("family_tree.opacity.portraits", "Portraits"), 100),
+           "lines": (W("family_tree.opacity.lines", "Family lines"), 100), "onward": (W("family_tree.opacity.onward", "Continued on page words"), 100)}
 # The family lines' look (the owner: "I want to change line weights, types, absolutely everything in
 # batch!"): every line's, or one family's.
-LINE_TYPES = {"": "Solid", "dotted": "Dotted", "dashed": "Dashed", "dashdot": "Dotted and dashed"}
+LINE_TYPES = {"": W("family_tree.line_type.solid", "Solid"), "dotted": W("family_tree.line_type.dotted", "Dotted"), "dashed": W("family_tree.line_type.dashed", "Dashed"), "dashdot": W("family_tree.line_type.dashdot", "Dotted and dashed")}
 LINE_WIDTHS = (0.25, 20.0)
 # How a special mark is drawn (the owner: "can marks be a "glow" around the portrait instead?").
-MARK_STYLES = {"border": "A border round the portrait", "glow": "A glow round the portrait"}
+MARK_STYLES = {"border": W("family_tree.mark_style.border", "A border round the portrait"), "glow": W("family_tree.mark_style.glow", "A glow round the portrait")}
 GLOW_RINGS = 16
 # Who gets which until the player says (males, females, babies on the way).
-GROUPS = {"Male": "Males", "Female": "Females", "Upcoming": "Babies on the way"}
+GROUPS = {"Male": W("family_tree.group.male", "Males"), "Female": W("family_tree.group.female", "Females"), "Upcoming": W("family_tree.group.upcoming", "Babies on the way")}
 DEFAULT_SHAPES = {"Male": "rect", "Female": "circle", "Upcoming": "diamond"}       # the owner's
 DEFAULT_BORDERS = {"Male": "thick", "Female": "thick", "Upcoming": "thick"}     # the owner's: all alike
-SHAPES = {"rect": "Rectangle", "ellipse": "Oval"}           # a text box's own shape
-VALIGNS = {"top": "Top", "middle": "Middle", "bottom": "Bottom"}
+SHAPES = {"rect": W("family_tree.box_shape.rect", "Rectangle"), "ellipse": W("family_tree.box_shape.ellipse", "Oval")}           # a text box's own shape
+VALIGNS = {"top": W("family_tree.valign.top", "Top"), "middle": W("family_tree.valign.middle", "Middle"), "bottom": W("family_tree.valign.bottom", "Bottom")}
 
 
 # Superscript and subscript: the words this much smaller, raised or lowered by this much of their size.
@@ -2844,7 +2867,7 @@ def onward_key(village: gen.Village, fam: Family) -> str:
 def onward_words(edits: Edits, village: gen.Village, fam: Family) -> str:
     """The words under a family whose children are on a later page: the player's for these words, else the
     player's for every such family's, else the tree's own -- "{page}" in them the page's number."""
-    text = edits.words.get(onward_key(village, fam)) or edits.words.get("onward") or WORDS["onward"]
+    text = edits.words.get(onward_key(village, fam)) or edits.words.get("onward") or T(WORDS["onward"])
     return text.replace("{page}", str(fam.onward_page))
 
 
@@ -5427,12 +5450,12 @@ def default_label_parts(lay: Layout, g: int) -> dict[str, str]:
     # Every row is "Generation <n>", the first too (the owner: "Just use Generation 1.  Players can type
     # FOUNDERS if they want to").
     # One of each is said so ("1 male", not "1 males"; the owner, 2026-10-10).
-    out = {"number": f"{generation_number(lay, g)}.", "name": f"Generation {g}",
-           "total": f"{len(people)} total: {women} female{'' if women == 1 else 's'}, "
-                    f"{men} male{'' if men == 1 else 's'}",
-           "living": f"{alive} living"}
+    out = {"number": f"{generation_number(lay, g)}.", "name": T("family_tree.generation", "Generation {number}", number=g),
+           "total": T("family_tree.label_total", "{count} total: {women} {women: =1=female | other=females}, "
+                      "{men} {men: =1=male | other=males}", count=len(people), women=women, men=men),
+           "living": living_words(alive)}
     if upcoming:
-        out["upcoming"] = f"{upcoming} upcoming"
+        out["upcoming"] = T("family_tree.upcoming_count", "{count} upcoming", count=upcoming)
     return out
 
 
@@ -5494,7 +5517,8 @@ def label_boxes(village: gen.Village, edits: Edits, shown) -> dict[int, LabelBox
 
 def title_lines(lay: Layout, game_title: str) -> tuple[str, str]:
     first, second = default_title_lines(lay, game_title)
-    page = f" -- Page {lay.page + 1} of {lay.pages}" if lay.pages > 1 else ""
+    page = T("family_tree.page_of", " -- Page {page} of {pages}", page=lay.page + 1, pages=lay.pages) \
+        if lay.pages > 1 else ""
     return (fresh_title(lay, lay.edits.title) or first) + page, fresh_title(lay, lay.edits.subtitle) or second
 
 
@@ -5505,6 +5529,32 @@ def title_lines(lay: Layout, game_title: str) -> tuple[str, str]:
 TITLE_KNOWN = re.compile(r"(?<![\w.])\d+ family members known(?!\w)")
 TITLE_LIVING = re.compile(r"(?<![\w.])\d+ living(?!\w)")
 TITLE_DATE = re.compile(r"(?<![\w-])\d{4}-\d{2}-\d{2} \d{2}:\d{2}(?![\w:])")
+_NUMBER = "\x00"                       # where a fact's number goes while its words are made a pattern (_patterns)
+
+
+def known_words(n, tr=T) -> str:
+    return tr("family_tree.members_known", "{count} family members known", count=n)
+
+
+def living_words(n, tr=T) -> str:
+    return tr("family_tree.living", "{count} living", count=n)
+
+
+def _patterns(english: re.Pattern, make) -> list[tuple[re.Pattern, object]]:
+    """[(pattern, tr)] for one of the facts the tree keeps current in a player's own words (make(n, tr): its words
+    for the number n): the English pattern with E, and, when the window's language words the fact otherwise, a
+    pattern of those words with T -- so a line written in either language is refreshed in its own language, and
+    nothing reads the words as English alone."""
+    out = [(english, E)]
+    shown = make(_NUMBER, T)
+    if shown != make(_NUMBER, E):
+        out.append((re.compile(r"(?<![\w.])" + r"\d+".join(map(re.escape, shown.split(_NUMBER))) + r"(?!\w)"), T))
+    return out
+
+
+def _sub_words(words: str):
+    """A pattern's replacement that is the words as they are (no backslash or group in them is read)."""
+    return lambda _m: words
 
 
 def title_counts(lay: Layout) -> tuple[int, int, str]:
@@ -5518,34 +5568,39 @@ def fresh_title(lay: Layout, text: str) -> str:
     if not text:
         return text
     known, living, when = title_counts(lay)
-    text = TITLE_KNOWN.sub(f"{known} family members known", text)
-    text = TITLE_LIVING.sub(f"{living} living", text)
+    for pattern, tr in _patterns(TITLE_KNOWN, known_words):
+        text = pattern.sub(_sub_words(known_words(known, tr)), text)
+    for pattern, tr in _patterns(TITLE_LIVING, living_words):
+        text = pattern.sub(_sub_words(living_words(living, tr)), text)
     return TITLE_DATE.sub(when, text)
 
 
 def default_title_lines(lay: Layout, game_title: str) -> tuple[str, str]:
     v = lay.village
-    name = v.tribe or f"Save {v.slot}"
+    name = v.tribe or T("family_tree.save_name", "Save {slot}", slot=v.slot)
     known, living, when = title_counts(lay)
-    return (f"{game_title} -- Family Tree",
-            f"{name} (Save {v.slot}) -- {known} family members known, {living} living -- {when}")
+    return (T("family_tree.title", "{game} -- Family Tree", game=game_title),
+            T("family_tree.subtitle", "{name} (Save {slot}) -- {known}, {living} -- {when}", name=name, slot=v.slot,
+              known=known_words(known), living=living_words(living), when=when))
 
 
 # Words the tree writes that the player may retype (the owner: "I wanna rename "unrelated
 # individuals" to something else").  The footer's own words are footer(lay).
 # The owner: "And default: "Other Members"" (the heading over the villagers with no recorded family).
-WORDS = {"others": "Other Members", "others_note": "no recorded parent or child", "footer": "",
-         "onward": "continued on page {page}"}     # (and "onward:<family key>": one family's: onward_words)
+WORDS = {"others": W("family_tree.others", "Other Members"),
+         "others_note": W("family_tree.others_note", "no recorded parent or child"), "footer": "",
+         "onward": W("family_tree.onward", "continued on page {page}")}
+# (and "onward:<family key>": one family's: onward_words)
 
 
 def words(lay: Layout, key: str) -> str:
-    return lay.edits.words.get(key) or (footer(lay) if key == "footer" else WORDS[key])
+    return lay.edits.words.get(key) or (footer(lay) if key == "footer" else T(WORDS[key]))
 
 
-FOOTER = ("Each unrelated family member has a color of their own and full brothers and sisters share one; each "
-          "couple has its own connector; a triangle joins twins and triplets.  Generation I is the founder and the "
-          "one who married them; each generation's heir and the one who married them stand with their brothers and "
-          "sisters.  Made by the Virtual Families 1 Patcher's Family Tree Maker from the save.")
+FOOTER = W("family_tree.footer", "Each unrelated family member has a color of their own and full brothers and sisters share one; each "
+           "couple has its own connector; a triangle joins twins and triplets.  Generation I is the founder and the "
+           "one who married them; each generation's heir and the one who married them stand with their brothers and "
+           "sisters.  Made by the Virtual Families 1 Patcher's Family Tree Maker from the save.")
 
 
 # Plurals English does not make by adding "s" (the owner, 2026-10-09: "monstera leafs; ... butterflys.
@@ -5554,8 +5609,8 @@ IRREGULAR_PLURALS = {"leaf": "leaves", "fish": "fish", "starfish": "starfish", "
                      "bunch": "bunches", "x": "Xs"}
 
 
-def plural(shape: str) -> str:
-    """A portrait shape's name for many of them, as the Key says it: the noun before any "(...)", "in ..."
+def english_plural(shape: str) -> str:
+    """A portrait shape's name for many of them, in English: the noun before any "(...)", "in ..."
     or "of ..." made plural ("ovals (horizontal)", "ocean waves in a circle", "bunches of bananas")."""
     name = PORTRAIT_SHAPES.get(shape, shape)
     name = name if name.startswith("Monstera") else name.lower()
@@ -5573,10 +5628,71 @@ def plural(shape: str) -> str:
     return " ".join(words[:-1] + [last]) + (rest or "").replace("(on its side)", "(on their sides)")
 
 
+# Every portrait shape's name for many of them, as the Key says it (english_plural made each).
+PLURAL_SHAPES = {"rectangle": W("family_tree.shapes.rectangle", "rectangles"),
+                 "rounded_rect": W("family_tree.shapes.rounded_rect", "rounded rectangles"),
+                 "rect": W("family_tree.shapes.rect", "squares"),
+                 "rounded": W("family_tree.shapes.rounded", "rounded squares"),
+                 "circle": W("family_tree.shapes.circle", "circles"),
+                 "ellipse": W("family_tree.shapes.ellipse", "ovals"),
+                 "oval_wide": W("family_tree.shapes.oval_wide", "ovals (horizontal)"),
+                 "heart": W("family_tree.shapes.heart", "hearts"),
+                 "triangle": W("family_tree.shapes.triangle", "triangles"),
+                 "diamond": W("family_tree.shapes.diamond", "diamonds"),
+                 "cross": W("family_tree.shapes.cross", "crosses"), "x": W("family_tree.shapes.x", "Xs"),
+                 "plus": W("family_tree.shapes.plus", "pluses"), "star": W("family_tree.shapes.star", "stars"),
+                 "hexagon": W("family_tree.shapes.hexagon", "hexagons"),
+                 "octagon": W("family_tree.shapes.octagon", "octagons"),
+                 "trapezoid": W("family_tree.shapes.trapezoid", "trapezoids"),
+                 "pentagon": W("family_tree.shapes.pentagon", "pentagons"),
+                 "star4": W("family_tree.shapes.star4", "4-pointed stars"),
+                 "plump_star": W("family_tree.shapes.plump_star", "plump stars"),
+                 "star6": W("family_tree.shapes.star6", "6-pointed stars"),
+                 "slim_star6": W("family_tree.shapes.slim_star6", "slim 6-pointed stars"),
+                 "arrow_h": W("family_tree.shapes.arrow_h", "arrows (horizontal)"),
+                 "arrow_v": W("family_tree.shapes.arrow_v", "arrows (vertical)"),
+                 "arch": W("family_tree.shapes.arch", "arches"),
+                 "scallop": W("family_tree.shapes.scallop", "scallop shells"),
+                 "snail": W("family_tree.shapes.snail", "snail shells"),
+                 "hibiscus": W("family_tree.shapes.hibiscus", "hibiscus flowers"),
+                 "sand_dollar": W("family_tree.shapes.sand_dollar", "sand dollars"),
+                 "turtle_v": W("family_tree.shapes.turtle_v", "turtle shells (upright)"),
+                 "turtle_h": W("family_tree.shapes.turtle_h", "turtle shells (on their sides)"),
+                 "mermaid_tail": W("family_tree.shapes.mermaid_tail", "mermaid tails (upright)"),
+                 "mermaid_tail_h": W("family_tree.shapes.mermaid_tail_h", "mermaid tails (on their sides)"),
+                 "fish_right": W("family_tree.shapes.fish_right", "fish (facing right)"),
+                 "fish_left": W("family_tree.shapes.fish_left", "fish (facing left)"),
+                 "wave_circle": W("family_tree.shapes.wave_circle", "ocean waves in a circle"),
+                 "conch": W("family_tree.shapes.conch", "conch shells"),
+                 "starfish": W("family_tree.shapes.starfish", "starfish"),
+                 "monstera": W("family_tree.shapes.monstera", "Monstera leaves"),
+                 "ship_wheel": W("family_tree.shapes.ship_wheel", "ship's wheels"),
+                 "coconut": W("family_tree.shapes.coconut", "coconuts"),
+                 "anchor": W("family_tree.shapes.anchor", "anchors"),
+                 "bananas": W("family_tree.shapes.bananas", "bunches of bananas"),
+                 "paw": W("family_tree.shapes.paw", "paw prints"),
+                 "feather": W("family_tree.shapes.feather", "feathers"),
+                 "coral": W("family_tree.shapes.coral", "corals"),
+                 "sea_fan": W("family_tree.shapes.sea_fan", "sea fans"),
+                 "brain_coral": W("family_tree.shapes.brain_coral", "brain corals"),
+                 "beetle": W("family_tree.shapes.beetle", "beetles"),
+                 "flower": W("family_tree.shapes.flower", "flowers"),
+                 "butterfly": W("family_tree.shapes.butterfly", "butterflies"),
+                 "clover": W("family_tree.shapes.clover", "clovers"),
+                 "spade": W("family_tree.shapes.spade", "spades"), "leaf": W("family_tree.shapes.leaf", "leaves")}
+
+
+def plural(shape: str) -> str:
+    """A portrait shape's name for many of them, as the Key says it (PLURAL_SHAPES; english_plural for a shape
+    not in it)."""
+    return T(PLURAL_SHAPES[shape]) if shape in PLURAL_SHAPES else english_plural(shape)
+
+
 def footer(lay: Layout) -> str:
     """The Key: which portrait shape each group is drawn in (as the player set them), then FOOTER."""
-    groups = "; ".join(f"{label}: {plural(lay.edits.shapes[group])}" for group, label in GROUPS.items())
-    return f"{groups}.  {FOOTER}"
+    groups = "; ".join(T("family_tree.key_group", "{group}: {shapes}", group=T(label),
+                         shapes=plural(lay.edits.shapes[group])) for group, label in GROUPS.items())
+    return T("family_tree.key", "{groups}.  {footer}", groups=groups, footer=T(FOOTER))
 
 
 def node_text(lay: Layout, p: gen.Person) -> list[str]:
@@ -5597,17 +5713,19 @@ def _shown_name_in(lay: Layout, p: gen.Person, lines: list, runs) -> tuple[list,
     # is still here (the owner, 2026-10-09: Kalea Salongo, 16 in the game, still "5 years old" on the tree
     # after Update from the Save).  Only those words, where the player's lines already have them.
     if p.age is not None:
-        lines, runs = _rename_in_lines(lines, runs, AGE_YEARS, f"{p.years} years old")
-        lines, runs = _rename_in_lines(lines, runs, AGE_UNITS, f"{p.age} game units")
+        for pattern, tr in _patterns(AGE_YEARS, years_words):
+            lines, runs = _rename_in_lines(lines, runs, pattern, _literal(years_words(p.years, tr), tr))
+        for pattern, tr in _patterns(AGE_UNITS, units_words):
+            lines, runs = _rename_in_lines(lines, runs, pattern, _literal(units_words(p.age, tr), tr))
     if not p.alive and not deceased_label(lay, p):
-        status = gen.status_words(p)
-        lines, runs = _rename_in_lines(lines, runs, STATUS_WORDS, status)
+        for pattern, tr in _status_patterns():
+            lines, runs = _rename_in_lines(lines, runs, pattern, _literal(gen.status_words(p, tr), tr))
     else:
         # Alive again -- reanimated in New Believers -- after their words were saved while they were gone
         # (Codex, #577), or dead with the Deceased label ticked (it says so in place of "(deceased)"): the line
         # the tree wrote for the status goes.  Only a line that is the status alone,
         # as default_text writes it: words the player typed ("Son of Ago (deceased)") stay.
-        keep = [i for i, line in enumerate(lines) if not (isinstance(line, str) and STATUS_WORDS.fullmatch(line.strip()))]
+        keep = [i for i, line in enumerate(lines) if not (isinstance(line, str) and _is_status(line.strip()))]
         if len(keep) < len(lines):
             if isinstance(runs, list) and len(runs) == len(lines):
                 runs = [runs[i] for i in keep]
@@ -5620,16 +5738,56 @@ AGE_UNITS = re.compile(r"(?<![\w.])\d+ game units(?!\w)")
 STATUS_WORDS = re.compile(r"\((?:deceased|no longer in the house)\)")
 
 
+def years_words(n, tr=T) -> str:
+    return tr("family_tree.years_old", "{count} years old", count=n)
+
+
+def units_words(n, tr=T) -> str:
+    return tr("family_tree.game_units", "{count} game units", count=n)
+
+
+def age_unknown_words(tr=T) -> str:
+    return tr("family_tree.age_unknown", "age unknown")
+
+
+def _literal(words: str, tr) -> str:
+    """Words as a pattern's replacement: the English as it always was; a translation's backslashes kept."""
+    return words if tr is E else words.replace("\\", "\\\\")
+
+
+def _status_patterns() -> list[tuple[re.Pattern, object]]:
+    """[(pattern, tr)]: STATUS_WORDS with E, and the window's own status words with T when they differ."""
+    out = [(STATUS_WORDS, E)]
+    shown = [T("genealogy.status_deceased", "(deceased)"), T("genealogy.status_gone", "(no longer in the house)")]
+    if shown != [E("genealogy.status_deceased", "(deceased)"), E("genealogy.status_gone", "(no longer in the house)")]:
+        out.append((re.compile("|".join(map(re.escape, shown))), T))
+    return out
+
+
+def _is_status(text: str) -> bool:
+    """Whether the words are a status alone, "(deceased)" or "(no longer in the house)", in either language."""
+    return any(pattern.fullmatch(text) for pattern, _tr in _status_patterns())
+
+
+def _is_age(text: str) -> bool:
+    """Whether the words are an age alone, in years or game units, or "age unknown", in either language."""
+    return (text in (age_unknown_words(E), age_unknown_words(T))
+            or any(pattern.fullmatch(text) for pattern, _tr in _patterns(AGE_YEARS, years_words))
+            or any(pattern.fullmatch(text) for pattern, _tr in _patterns(AGE_UNITS, units_words)))
+
+
 def default_text(lay: Layout, p: gen.Person) -> list[str]:
     """Name, age in game units and years, and what else there is to say: "(deceased)" for the
     dead (the owner: deceased family members are not faded, their entry says so)."""
     if p.upcoming:
         size = sum(1 for q in lay.village.people.values() if p.litter is not None and q.litter == p.litter)
-        return ["Upcoming child"] + ([{2: "(twins)", 3: "(triplets)"}[size]] if size in (2, 3) else [])
+        return [T("family_tree.upcoming_child", "Upcoming child")] + (
+            [{2: T("family_tree.twins", "(twins)"), 3: T("family_tree.triplets", "(triplets)")}[size]]
+            if size in (2, 3) else [])
     units, years = lay.opt(p, "show_units"), lay.opt(p, "show_years")     # the villager's group's
-    ages = (["age unknown"] if p.age is None and (units or years) else
+    ages = ([age_unknown_words()] if p.age is None and (units or years) else
             [] if p.age is None else
-            ([f"{p.age} game units"] if units else []) + ([f"{p.years} years old"] if years else []))
+            ([units_words(p.age)] if units else []) + ([years_words(p.years)] if years else []))
     extra = "" if deceased_label(lay, p) else gen.status_words(p)
     return [f"{p.number}. {lay.names.get(p.id, p.name)}"] + ages + descriptors(lay, p) + ([extra] if extra else [])
 
@@ -5640,8 +5798,8 @@ def deceased_label(lay: Layout, p: gen.Person) -> str:
     cause number alone is not a confirmed word); "" for the living or when the label is unticked."""
     if p.alive or p.upcoming or p.gone != "died" or not lay.opt(p, "show_deceased"):
         return ""
-    cause = p.cause if p.cause and "unconfirmed" not in p.cause else "(unconfirmed)"
-    return f"Deceased: {cause}"
+    cause = p.cause if p.cause and "unconfirmed" not in p.cause else T("family_tree.unconfirmed", "(unconfirmed)")
+    return T("family_tree.deceased_cause", "Deceased: {cause}", cause=cause)
 
 
 def is_founder(village: gen.Village, p: gen.Person) -> bool:
@@ -5676,9 +5834,11 @@ def career_words(p: gen.Person) -> str:
     import vf1_game_mechanics as gm
     if p.career is None or not 0 <= p.career < len(gm.CAREER_LIST):
         return ""
-    words = f"Career: {gm.CAREER_LIST[p.career].name}"
+    career = gm.CAREER_LIST[p.career].name
     level = getattr(p, "career_level", None)
-    return words + (f", {gm.LEVELS[level]}" if level is not None and 0 <= level < len(gm.LEVELS) else "")
+    if level is not None and 0 <= level < len(gm.LEVELS):
+        return T("family_tree.career_level", "Career: {career}, {level}", career=career, level=gm.LEVELS[level])
+    return T("family_tree.career", "Career: {career}", career=career)
 
 
 def spouse_words(p: gen.Person) -> str:
@@ -5686,8 +5846,9 @@ def spouse_words(p: gen.Person) -> str:
     (a same-sex marriage the same way); "Married in" when no record proves the order, as the save only shows that."""
     n = getattr(p, "spouse_number", None)
     if n and p.sex in ("Male", "Female"):
-        return f"{'Wife' if p.sex == 'Female' else 'Husband'} {n}"
-    return "Married in" if p.how == "Married in" and not p.upcoming else ""   # all the save proves
+        return (T("family_tree.wife_n", "Wife {number}", number=n) if p.sex == "Female"
+                else T("family_tree.husband_n", "Husband {number}", number=n))
+    return T("family_tree.married_in", "Married in") if p.how == "Married in" and not p.upcoming else ""   # all the save proves
 
 
 def status_descriptors(lay: Layout, p: gen.Person) -> list[str]:
@@ -5703,35 +5864,35 @@ def descriptors(lay: Layout, p: gen.Person) -> list[str]:
     family member statuses -- each where it applies and its option is ticked.  Never a job or skill line (the
     Virtual Villagers Family Tree Maker dropped its "Master Farmer" lines, 555023e0; Virtual Families has none)."""
     v = lay.village
-    out = ["Founder"] if lay.opt(p, "show_founder") and is_founder(v, p) else []
-    out += ["Heir"] if lay.opt(p, "show_heir") and getattr(p, "heir", False) else []
+    out = [T("family_tree.founder", "Founder")] if lay.opt(p, "show_founder") and is_founder(v, p) else []
+    out += [T("family_tree.heir", "Heir")] if lay.opt(p, "show_heir") and getattr(p, "heir", False) else []
     out += [spouse_words(p)] if lay.opt(p, "show_spouse_order") and spouse_words(p) else []
-    out += ["Remarried"] if lay.opt(p, "show_remarried") and getattr(p, "remarried", False) else []
-    out += ["Divorced"] if lay.opt(p, "show_divorced") and getattr(p, "divorced", False) else []
+    out += [T("family_tree.remarried", "Remarried")] if lay.opt(p, "show_remarried") and getattr(p, "remarried", False) else []
+    out += [T("family_tree.divorced", "Divorced")] if lay.opt(p, "show_divorced") and getattr(p, "divorced", False) else []
     out += [deceased_label(lay, p)] if deceased_label(lay, p) else []
-    out += ["Adopted"] if lay.opt(p, "show_adopted") and is_adopted(p) else []
-    out += ["Runner"] if lay.opt(p, "show_runner") and p.runner else []
+    out += [T("family_tree.adopted", "Adopted")] if lay.opt(p, "show_adopted") and is_adopted(p) else []
+    out += [T("family_tree.runner", "Runner")] if lay.opt(p, "show_runner") and p.runner else []
     out += born_with(lay, p)
     arrived = arrival_words(v, p) if lay.opt(p, "show_arrived") else ""
     out += [arrived] if arrived else []
     out += [career_words(p)] if lay.opt(p, "show_career") and career_words(p) else []
-    out += ["Left home"] if lay.opt(p, "show_left_home") and getattr(p, "left_home", False) and p.alive else []
+    out += [T("family_tree.left_home", "Left home")] if lay.opt(p, "show_left_home") and getattr(p, "left_home", False) and p.alive else []
     return out + [s for s in status_descriptors(lay, p) if s not in out]
 
 
 # The descriptor options (the Faces & Text tab's tick boxes): (Edits field, words).
-DESCRIPTOR_OPTIONS = (("show_founder", "Founder (the one who started the family)"),
-                      ("show_heir", "Heir (inherited the house)"),
-                      ("show_runner", "Runner (likes running)"),
-                      ("show_twins", "Twins and triplets (\"Happi's twin\")"),
-                      ("show_spouse_order", "Husband 1 / Wife 1 (the order of marriages)"),
-                      ("show_remarried", "Remarried"),
-                      ("show_divorced", "Divorced"),
-                      ("show_deceased", "Deceased: <cause> (unticked: \"(deceased)\")"),
-                      ("show_adopted", "Adopted"),
-                      ("show_arrived", "Event title (\"Popup Event: The Little Visitor\")"),
-                      ("show_career", "Career (\"Career: Pastry Designer, Novice\")"),
-                      ("show_left_home", "Left home"))
+DESCRIPTOR_OPTIONS = (("show_founder", W("family_tree.option.founder", "Founder (the one who started the family)")),
+                      ("show_heir", W("family_tree.option.heir", "Heir (inherited the house)")),
+                      ("show_runner", W("family_tree.option.runner", "Runner (likes running)")),
+                      ("show_twins", W("family_tree.option.twins", "Twins and triplets (\"Happi's twin\")")),
+                      ("show_spouse_order", W("family_tree.option.spouse_order", "Husband 1 / Wife 1 (the order of marriages)")),
+                      ("show_remarried", W("family_tree.option.remarried", "Remarried")),
+                      ("show_divorced", W("family_tree.option.divorced", "Divorced")),
+                      ("show_deceased", W("family_tree.option.deceased", "Deceased: <cause> (unticked: \"(deceased)\")")),
+                      ("show_adopted", W("family_tree.option.adopted", "Adopted")),
+                      ("show_arrived", W("family_tree.option.arrived", "Event title (\"Popup Event: The Little Visitor\")")),
+                      ("show_career", W("family_tree.option.career", "Career (\"Career: Pastry Designer, Novice\")")),
+                      ("show_left_home", W("family_tree.option.left_home", "Left home")))
 
 
 def status_options(edits: Edits, village: gen.Village) -> list[tuple[str, bool]]:
@@ -5785,8 +5946,10 @@ def born_with(lay: Layout, p: gen.Person) -> list[str]:
                      if q.litter == p.litter and q.id != p.id and not q.upcoming), key=lambda q: (q.number or 0, q.id))
     if not others or len(others) > 2:
         return []
-    names = [lay.names.get(q.id, q.name) or "(unnamed)" for q in others]
-    return [f"{' and '.join(names)}'s {'twin' if len(others) == 1 else 'triplet'}"]
+    names = [lay.names.get(q.id, q.name) or T("family_tree.unnamed", "(unnamed)") for q in others]
+    if len(names) == 1:
+        return [T("family_tree.twin_of", "{first}'s twin", first=names[0])]
+    return [T("family_tree.triplet_of", "{first} and {second}'s triplet", first=names[0], second=names[1])]
 
 
 def inner_sizes(lay: Layout, p: gen.Person) -> tuple[float, float]:
@@ -5969,8 +6132,7 @@ def is_aux_line(k: int, line: str) -> bool:
     came, a title, "(deceased)" on its own -- rather than the main text: the name (the first line)
     and the age."""
     text = line.strip() if isinstance(line, str) else ""
-    return (k > 0 and bool(text) and text != "age unknown"
-            and not AGE_YEARS.fullmatch(text) and not AGE_UNITS.fullmatch(text))
+    return k > 0 and bool(text) and not _is_age(text)
 
 
 def default_runs(lay: Layout, p: gen.Person) -> list[list[tuple[str, dict]]] | None:
@@ -6003,7 +6165,8 @@ def status_label(p: gen.Person) -> str:
 
 def shows_status(lines: list) -> bool:
     """Whether portrait lines (as drawn) already say a status: "(deceased)" or "(no longer in the house)"."""
-    return any(isinstance(line, str) and STATUS_WORDS.search(line) for line in lines)
+    patterns = [pattern for pattern, _tr in _status_patterns()]
+    return any(isinstance(line, str) and any(pattern.search(line) for pattern in patterns) for line in lines)
 
 
 def with_status_label(p: gen.Person, lines: list, runs, shown: list | None = None) -> tuple[list, list | None] | None:
@@ -7743,9 +7906,11 @@ def _to_canvas(out: "Scene", width: int, height: int) -> None:
     out.width, out.height, out.fit = float(width), float(height), (s, ox, oy)
 
 
-MOVABLE = {"title": "the title", "subtitle": "the subtitle", "key": "the Key", "others": "the Other "
-           "Members heading", "others_note": "the line under the Other Members heading",
-           "footer": "the footer"}   # and "label<generation>": that generation's label
+MOVABLE = {"title": W("family_tree.movable.title", "the title"), "subtitle": W("family_tree.movable.subtitle", "the subtitle"),
+           "key": W("family_tree.movable.key", "the Key"),
+           "others": W("family_tree.movable.others", "the Other Members heading"),
+           "others_note": W("family_tree.movable.others_note", "the line under the Other Members heading"),
+           "footer": W("family_tree.movable.footer", "the footer")}   # and "label<generation>": that generation's label
 
 
 MARGIN = 10                             # nothing dragged goes nearer the page's edge than this
@@ -8020,7 +8185,10 @@ def new_shape(shape: str, cx: float, cy: float) -> dict:
                           "fill": "#ffffff", "border": INK, "border_width": 2})
 
 
-def new_text_box(cx: float, cy: float, text: str = "Type here", font: str = "") -> dict:
+def new_text_box(cx: float, cy: float, text: str | None = None, font: str = "") -> dict:
+    """A new text box; with no words, "Type here" in the window's language."""
+    if text is None:
+        text = T("family_tree.type_here", "Type here")
     return clean_sticker({"kind": "text", "text": text, "font": font, "cx": cx, "cy": cy, "w": 260, "h": 90,
                           "size": 24})
 
@@ -9181,10 +9349,11 @@ def html_page(svg_text: str, title: str, report_text: str, background: str = BAC
             ".bar button{margin-left:6px}#wrap{overflow:auto}"
             "pre{background:#fff;margin:12px;padding:12px;white-space:pre-wrap;font-size:13px}</style>"
             "</head><body>"
-            f"<div class=\"bar\">{e(title)} <button onclick=\"zoom(1.25)\">Zoom in</button>"
-            "<button onclick=\"zoom(0.8)\">Zoom out</button><button onclick=\"zoom(0)\">Fit</button></div>"
+            f"<div class=\"bar\">{e(title)} <button onclick=\"zoom(1.25)\">{e(T('family_tree.page_zoom_in', 'Zoom in'))}</button>"
+            f"<button onclick=\"zoom(0.8)\">{e(T('family_tree.page_zoom_out', 'Zoom out'))}</button>"
+            f"<button onclick=\"zoom(0)\">{e(T('family_tree.page_fit', 'Fit'))}</button></div>"
             f"<div id=\"wrap\">{svg_text}</div>"
-            f"<h2 style=\"margin:12px\">The Genealogy report</h2><pre>{e(report_text)}</pre>"
+            f"<h2 style=\"margin:12px\">{e(T('family_tree.page_report', 'The Genealogy report'))}</h2><pre>{e(report_text)}</pre>"
             "<script>var p=[].slice.call(document.querySelectorAll('#wrap svg')),f=1,"
             "w=Math.max.apply(null,p.map(function(s){return +s.getAttribute('width')}));"
             "function zoom(k){f=k?f*k:Math.min(1,(innerWidth-20)/w);"

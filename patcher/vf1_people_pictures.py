@@ -53,6 +53,7 @@ import vf1_picture_image as pi
 import vf1_save
 import vf1_skin_art as skin
 import vf1_skin_tones as tones
+from vf1_window_text import E, T, W
 
 GAME_TITLE = "Virtual Families"
 PATCHER_FOLDER = "Virtual Families 1 Patcher Files"
@@ -60,9 +61,10 @@ ORIGINALS = Path(PATCHER_FOLDER) / "Original Files"
 ANIMPTS = Path("Assets") / "animpts.dat"
 PAYLOAD = Path(__file__).resolve().parent / "payload"
 # The patcher's own pictures for people's things (manifest.json): what is carried.
-PATCHER_ART = {
-    "carrying.png": ("CustomMapImages", "Custom Map/Game Images", Path("CustomImages") / "carrying.png"),
-    "collectables_small.png": ("GlowingCollectables", "Glowing Collectables",
+PATCHER_ART = {               # (patch id, its name (the patch's own line, shown with T), the patcher's picture)
+    "carrying.png": ("CustomMapImages", W("setting.CustomMapImages.label", "Custom Map/Game Images"),
+                     Path("CustomImages") / "carrying.png"),
+    "collectables_small.png": ("GlowingCollectables", W("setting.GlowingCollectables.label", "Glowing Collectables"),
                                Path("GlowingCollectables") / "collectables_small.png"),
 }
 
@@ -123,7 +125,7 @@ def pose_sheet(pose: int, female: bool) -> tuple[int, int]:
         return (0x9F if female else 0xA3), pose - 47
     if pose == PORTRAIT_POSE:
         return 0x05, 1 if female else 0
-    raise pi.PictureError(f"There is no pose {pose}.")
+    raise pi.PictureError(T("people_pictures.no_pose", "There is no pose {number}.", number=pose))
 
 
 def head_sheet(turn: int, female: bool) -> tuple[int, int]:
@@ -132,7 +134,7 @@ def head_sheet(turn: int, female: bool) -> tuple[int, int]:
         return (0x9C if female else 0xA0), turn
     if turn < 15:
         return 0x04, turn - 12 + (3 if female else 0)
-    raise pi.PictureError(f"There is no head turn {turn}.")
+    raise pi.PictureError(T("people_pictures.no_head_turn", "There is no head turn {number}.", number=turn))
 
 
 @dataclass(frozen=True)
@@ -155,7 +157,8 @@ class Points:
             if len(bodies) != n1 or len(heads) != n2:
                 raise ValueError
         except (struct.error, ValueError):
-            raise pi.PictureError("The game's Assets\\animpts.dat is not the one Virtual Families 1.01 has.") from None
+            raise pi.PictureError(T("people_pictures.animpts_not_101", "The game's Assets\\animpts.dat is not the one "
+                                    "Virtual Families 1.01 has.")) from None
         return cls(bytes(bodies), bytes(heads))
 
     def _point(self, table: bytes, at: int) -> tuple[int, int]:
@@ -188,10 +191,13 @@ def head_scale(age: int) -> float:
 
 
 # ------------------------------------------------------------------ life stages (the patcher's names)
-STAGES = (("Baby", 0), ("Toddler", 1), ("Child", 4), ("Teen", 13), ("Adult", 18), ("Elder", 45))
+STAGES = ((W("people_pictures.stage_baby", "Baby"), 0), (W("people_pictures.stage_toddler", "Toddler"), 1),
+          (W("people_pictures.stage_child", "Child"), 4), (W("people_pictures.stage_teen", "Teen"), 13),
+          (W("people_pictures.stage_adult", "Adult"), 18), (W("people_pictures.stage_elder", "Elder"), 45))
 
 
 def stage_name(age_units: int) -> str:
+    """The stage's name in English (a W line: shown with T)."""
     years = max(0, age_units) // AGE_UNITS_PER_YEAR
     name = STAGES[0][0]
     for label, start in STAGES:
@@ -200,24 +206,27 @@ def stage_name(age_units: int) -> str:
     return name
 
 
-def age_choices() -> list[tuple[int, str]]:
+def age_choices(tr=T) -> list[tuple[int, str]]:
     """(age units, label) for Make your own: every year the game draws differently (each year under 14 is
-    smaller), then one age for each look from 14 on."""
-    out = [(y * AGE_UNITS_PER_YEAR, f"{stage_name(y * AGE_UNITS_PER_YEAR)}, {y} year{'s' if y != 1 else ''}")
+    smaller), then one age for each look from 14 on.  tr=E: the labels in English (a file name)."""
+    out = [(y * AGE_UNITS_PER_YEAR, tr("people_pictures.age_years", "{stage}, {count} {count: one=year | other=years}",
+                                       stage=tr(stage_name(y * AGE_UNITS_PER_YEAR)), count=y))
            for y in range(14)]
-    out += [(14 * AGE_UNITS_PER_YEAR, "Teen, 14-17 years (full size)"),
-            (18 * AGE_UNITS_PER_YEAR, "Adult, 18-44 years"),
-            (OLD_FROM, "Elder, 45 years and older (older head pictures)")]
+    out += [(14 * AGE_UNITS_PER_YEAR, tr("people_pictures.age_teen", "Teen, 14-17 years (full size)")),
+            (18 * AGE_UNITS_PER_YEAR, tr("people_pictures.age_adult", "Adult, 18-44 years")),
+            (OLD_FROM, tr("people_pictures.age_elder", "Elder, 45 years and older (older head pictures)"))]
     return out
 
 
-def pose_choices() -> list[tuple[int, str]]:
+def pose_choices(tr=T) -> list[tuple[int, str]]:
     """(pose, label): the poses of the house view.  A walking step is the pose; its direction is a
     separate choice (the body column is step + 8 x direction, 0x48B5CE)."""
-    out = [(STANDING_POSE, "Standing, facing you (the store's outfit picture)")]
-    out += [(k, f"Walking, step {k + 1}") for k in range(8)]
-    out += [(32 + k, f"Action pose {k + 1}") for k in range(15) if 32 + k != STANDING_POSE]
-    out += [(47 + k, f"Sitting or lying pose {k + 1}") for k in range(9)]
+    out = [(STANDING_POSE, tr("people_pictures.pose_standing", "Standing, facing you (the store's outfit picture)"))]
+    out += [(k, tr("people_pictures.pose_walking", "Walking, step {number}", number=k + 1)) for k in range(8)]
+    out += [(32 + k, tr("people_pictures.pose_action", "Action pose {number}", number=k + 1)) for k in range(15)
+            if 32 + k != STANDING_POSE]
+    out += [(47 + k, tr("people_pictures.pose_sitting", "Sitting or lying pose {number}", number=k + 1))
+            for k in range(9)]
     return out
 
 
@@ -265,12 +274,16 @@ class Art:
         if key not in self._images:
             path = self.path(name)
             if path is None or not path.is_file():
-                raise pi.PictureError(f"The game picture Images\\{name} was not found"
-                                      + (f" in {self.folder}." if self.folder else ": pick the game folder."))
+                raise pi.PictureError(
+                    T("people_pictures.picture_not_found_in", "The game picture Images\\{file} was not found in "
+                      "{folder}.", file=name, folder=self.folder) if self.folder else
+                    T("people_pictures.picture_not_found", "The game picture Images\\{file} was not found: pick the "
+                      "game folder.", file=name))
             try:
                 self._images[key] = pi.decode_png(path.read_bytes())
             except OSError as exc:
-                raise pi.PictureError(f"Images\\{name} could not be read: {exc}") from None
+                raise pi.PictureError(T("people_pictures.picture_not_read", "Images\\{file} could not be read: {error}",
+                                        file=name, error=exc)) from None
         return self._images[key]
 
     def size(self, name: str) -> tuple[int, int]:
@@ -290,19 +303,22 @@ class Art:
     def points(self) -> Points:
         if self._points is None:
             if self.folder is None or not (self.folder / ANIMPTS).is_file():
-                raise pi.PictureError("The game's Assets\\animpts.dat was not found: pick the game folder.")
+                raise pi.PictureError(T("people_pictures.no_animpts", "The game's Assets\\animpts.dat was not found: "
+                                        "pick the game folder."))
             self._points = Points.parse((self.folder / ANIMPTS).read_bytes())
         return self._points
 
     def problem(self) -> str:
         """"" when everything needed is there, else one line saying what is missing."""
         if self.folder is None:
-            return "No game folder chosen: pick your Virtual Families folder to see the pictures."
+            return T("people_pictures.no_folder", "No game folder chosen: pick your Virtual Families folder to see the "
+                     "pictures.")
         missing = [n for n in required_files() if self.path(n) is None or not self.path(n).is_file()]
         if not (self.folder / ANIMPTS).is_file():
             missing.insert(0, str(ANIMPTS))
         if missing:
-            return f"Not a Virtual Families folder (missing {', '.join(missing[:3])}): {self.folder}"
+            return T("people_pictures.not_a_game_folder", "Not a Virtual Families folder (missing {files}): {folder}",
+                     files=", ".join(missing[:3]), folder=self.folder)
         return ""
 
 
@@ -357,7 +373,8 @@ def view_pose(view: HouseView) -> tuple[int, int]:
     if view.animation == NO_ANIMATION:
         return view.pose, view.direction
     if not 0 <= view.animation < len(ANIMATIONS):
-        raise pi.PictureError(f"There is no animation {view.animation}.")
+        raise pi.PictureError(T("people_pictures.no_animation", "There is no animation {number}.",
+                                number=view.animation))
     pose, direction = ANIMATIONS[view.animation]
     if direction == -2:
         direction = view.direction
@@ -369,18 +386,20 @@ def view_pose(view: HouseView) -> tuple[int, int]:
 def house_plan(art: Art, person: Person, view: HouseView) -> list[pi.Draw]:
     """The draws of CVillagerManager 0x48B4D0 for one family member, their feet at (0, 0)."""
     if not 0 <= view.pose < PORTRAIT_POSE:
-        raise pi.PictureError(f"There is no house pose {view.pose}.")
+        raise pi.PictureError(T("people_pictures.no_house_pose", "There is no house pose {number}.",
+                                number=view.pose))
     points = art.points()
     female, age = person.female, person.age
     s_body, s_head = body_scale(age), head_scale(age)
     alpha = pi.f32(0.75) if view.ghost else 1.0
     view_pose_, direction = view_pose(view)
     if not 0 <= view_pose_ < PORTRAIT_POSE:
-        raise pi.PictureError(f"There is no house pose {view_pose_}.")
+        raise pi.PictureError(T("people_pictures.no_house_pose", "There is no house pose {number}.",
+                                number=view_pose_))
     view = HouseView(view_pose_, direction, view.head_turn, view.shadow, view.ghost, view.carried, view.animation)
     pose = view.pose + 8 * view.direction if view.pose <= 7 else view.pose
     if not 0 <= pose < 32 and view.pose <= 7:
-        raise pi.PictureError("A walking step has four directions.")
+        raise pi.PictureError(T("people_pictures.four_directions", "A walking step has four directions."))
     lowered = 20 if view.pose in LOWERED_POSES else 0
     plan: list[pi.Draw] = []
     # The shadow (0x48B6CA): the shadow picture at the scale of the body, centred on the feet, none for a ghost
@@ -456,32 +475,100 @@ def _carried_draws(art: Art, person: Person, view: HouseView, s_body: float, low
 # carried thing (0x48A1C7: the babies on the way are drawn instead).  The game names none of them: the names
 # here are the patcher's, from the pictures.
 CARRYING_NAMES = (
-    "Laundry basket (empty)", "Folded clothes", "Basket of dirty laundry", "Baby bundle", "Wooden plank",
-    "Basket of clean laundry", "Clay pot", "Bunch of flowers", "Fish", "Crab", "Cake", "Wrench", "Pizza",
-    "Bowl of candy", "Bowl of purple berries", "Bowl of green and blue candy", "Bowl of crackers", "Bowl of rice",
-    "Bowl of cereal rings", "Bowl of red berries", "Plate", "Bottle of champagne", "Small saucepan",
-    "Saucepan of vegetables", "Pot of stew", "Frying pan", "Two saucepans", "Jug", "Frying pan of vegetables",
-    "Cooking pot with a lid", "Cooking pot", "Bag of pasta", "Cutting board", "Bottle of soda", "Bottle of cleaner",
-    "Checkers board", "Fire extinguisher", "Red rose", "Plunger", "Green bucket", "Bucket of plaster",
-    "Garbage bag", "Feather duster", "Basket of odds and ends", "Watering can", "Paint can and brush",
-    "Hand vacuum", "Pliers", "Newspaper", "Magazines", "TV remote", "Shed door knob", "Yellow folder",
-    "Sheets of paper", "Stack of documents", "Stapler", "Tape dispenser", "Ruler", "Hammer", "Flashlight", "Gift",
-    "Mug of coffee", "Letters", "Cleaning rag", "Dirty dishes", "Baguette", "Bag of chips", "Loaf of bread",
-    "Carton of milk", "Wheel of cheese", "Yogurt", "Chicken", "Steak", "Ground beef", "Cucumber", "Eggplant",
-    "Lettuce", "Hamburger",
+    W("people_pictures.carrying.laundry_basket_empty", "Laundry basket (empty)"),
+    W("people_pictures.carrying.folded_clothes", "Folded clothes"),
+    W("people_pictures.carrying.basket_of_dirty_laundry", "Basket of dirty laundry"),
+    W("people_pictures.carrying.baby_bundle", "Baby bundle"),
+    W("people_pictures.carrying.wooden_plank", "Wooden plank"),
+    W("people_pictures.carrying.basket_of_clean_laundry", "Basket of clean laundry"),
+    W("people_pictures.carrying.clay_pot", "Clay pot"),
+    W("people_pictures.carrying.bunch_of_flowers", "Bunch of flowers"),
+    W("people_pictures.carrying.fish", "Fish"),
+    W("people_pictures.carrying.crab", "Crab"),
+    W("people_pictures.carrying.cake", "Cake"),
+    W("people_pictures.carrying.wrench", "Wrench"),
+    W("people_pictures.carrying.pizza", "Pizza"),
+    W("people_pictures.carrying.bowl_of_candy", "Bowl of candy"),
+    W("people_pictures.carrying.bowl_of_purple_berries", "Bowl of purple berries"),
+    W("people_pictures.carrying.bowl_of_green_and_blue_candy", "Bowl of green and blue candy"),
+    W("people_pictures.carrying.bowl_of_crackers", "Bowl of crackers"),
+    W("people_pictures.carrying.bowl_of_rice", "Bowl of rice"),
+    W("people_pictures.carrying.bowl_of_cereal_rings", "Bowl of cereal rings"),
+    W("people_pictures.carrying.bowl_of_red_berries", "Bowl of red berries"),
+    W("people_pictures.carrying.plate", "Plate"),
+    W("people_pictures.carrying.bottle_of_champagne", "Bottle of champagne"),
+    W("people_pictures.carrying.small_saucepan", "Small saucepan"),
+    W("people_pictures.carrying.saucepan_of_vegetables", "Saucepan of vegetables"),
+    W("people_pictures.carrying.pot_of_stew", "Pot of stew"),
+    W("people_pictures.carrying.frying_pan", "Frying pan"),
+    W("people_pictures.carrying.two_saucepans", "Two saucepans"),
+    W("people_pictures.carrying.jug", "Jug"),
+    W("people_pictures.carrying.frying_pan_of_vegetables", "Frying pan of vegetables"),
+    W("people_pictures.carrying.cooking_pot_with_a_lid", "Cooking pot with a lid"),
+    W("people_pictures.carrying.cooking_pot", "Cooking pot"),
+    W("people_pictures.carrying.bag_of_pasta", "Bag of pasta"),
+    W("people_pictures.carrying.cutting_board", "Cutting board"),
+    W("people_pictures.carrying.bottle_of_soda", "Bottle of soda"),
+    W("people_pictures.carrying.bottle_of_cleaner", "Bottle of cleaner"),
+    W("people_pictures.carrying.checkers_board", "Checkers board"),
+    W("people_pictures.carrying.fire_extinguisher", "Fire extinguisher"),
+    W("people_pictures.carrying.red_rose", "Red rose"),
+    W("people_pictures.carrying.plunger", "Plunger"),
+    W("people_pictures.carrying.green_bucket", "Green bucket"),
+    W("people_pictures.carrying.bucket_of_plaster", "Bucket of plaster"),
+    W("people_pictures.carrying.garbage_bag", "Garbage bag"),
+    W("people_pictures.carrying.feather_duster", "Feather duster"),
+    W("people_pictures.carrying.basket_of_odds_and_ends", "Basket of odds and ends"),
+    W("people_pictures.carrying.watering_can", "Watering can"),
+    W("people_pictures.carrying.paint_can_and_brush", "Paint can and brush"),
+    W("people_pictures.carrying.hand_vacuum", "Hand vacuum"),
+    W("people_pictures.carrying.pliers", "Pliers"),
+    W("people_pictures.carrying.newspaper", "Newspaper"),
+    W("people_pictures.carrying.magazines", "Magazines"),
+    W("people_pictures.carrying.tv_remote", "TV remote"),
+    W("people_pictures.carrying.shed_door_knob", "Shed door knob"),
+    W("people_pictures.carrying.yellow_folder", "Yellow folder"),
+    W("people_pictures.carrying.sheets_of_paper", "Sheets of paper"),
+    W("people_pictures.carrying.stack_of_documents", "Stack of documents"),
+    W("people_pictures.carrying.stapler", "Stapler"),
+    W("people_pictures.carrying.tape_dispenser", "Tape dispenser"),
+    W("people_pictures.carrying.ruler", "Ruler"),
+    W("people_pictures.carrying.hammer", "Hammer"),
+    W("people_pictures.carrying.flashlight", "Flashlight"),
+    W("people_pictures.carrying.gift", "Gift"),
+    W("people_pictures.carrying.mug_of_coffee", "Mug of coffee"),
+    W("people_pictures.carrying.letters", "Letters"),
+    W("people_pictures.carrying.cleaning_rag", "Cleaning rag"),
+    W("people_pictures.carrying.dirty_dishes", "Dirty dishes"),
+    W("people_pictures.carrying.baguette", "Baguette"),
+    W("people_pictures.carrying.bag_of_chips", "Bag of chips"),
+    W("people_pictures.carrying.loaf_of_bread", "Loaf of bread"),
+    W("people_pictures.carrying.carton_of_milk", "Carton of milk"),
+    W("people_pictures.carrying.wheel_of_cheese", "Wheel of cheese"),
+    W("people_pictures.carrying.yogurt", "Yogurt"),
+    W("people_pictures.carrying.chicken", "Chicken"),
+    W("people_pictures.carrying.steak", "Steak"),
+    W("people_pictures.carrying.ground_beef", "Ground beef"),
+    W("people_pictures.carrying.cucumber", "Cucumber"),
+    W("people_pictures.carrying.eggplant", "Eggplant"),
+    W("people_pictures.carrying.lettuce", "Lettuce"),
+    W("people_pictures.carrying.hamburger", "Hamburger"),
 )
 CARRYING_KINDS = {
-    "Food": (8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 21, 24, 31, 33, 61, 65, 66, 67, 68, 69, 70, 71, 72, 73,
+    W("people_pictures.kind_food", "Food"): (8, 9, 10, 12, 13, 14, 15, 16, 17, 18, 19, 21, 24, 31, 33, 61, 65, 66, 67, 68, 69, 70, 71, 72, 73,
              74, 75, 76, 77),
-    "Kitchen": (20, 22, 23, 25, 26, 27, 28, 29, 30, 32, 64),
-    "Laundry": (0, 1, 2, 5),
-    "Cleaning": (34, 38, 39, 41, 42, 46, 63),
-    "Tools and repairs": (4, 11, 36, 40, 43, 44, 45, 47, 51, 57, 58, 59),
-    "Office and study": (6, 52, 53, 54, 55, 56),
-    "Reading and mail": (48, 49, 62),
-    "Games, gifts and flowers": (7, 35, 37, 50, 60),
-    "Baby": (3,),
+    W("people_pictures.kind_kitchen", "Kitchen"): (20, 22, 23, 25, 26, 27, 28, 29, 30, 32, 64),
+    W("people_pictures.kind_laundry", "Laundry"): (0, 1, 2, 5),
+    W("people_pictures.kind_cleaning", "Cleaning"): (34, 38, 39, 41, 42, 46, 63),
+    W("people_pictures.kind_tools", "Tools and repairs"): (4, 11, 36, 40, 43, 44, 45, 47, 51, 57, 58, 59),
+    W("people_pictures.kind_office", "Office and study"): (6, 52, 53, 54, 55, 56),
+    W("people_pictures.kind_reading", "Reading and mail"): (48, 49, 62),
+    W("people_pictures.kind_games", "Games, gifts and flowers"): (7, 35, 37, 50, 60),
+    W("people_pictures.kind_baby", "Baby"): (3,),
 }
+KIND_COLLECTIBLE = W("people_pictures.kind_collectible", "Collectible")
+KIND_MESS = W("people_pictures.kind_mess", "Mess")
+KIND_EMPTY = W("people_pictures.kind_empty", "Empty picture")
 # carried value: the actions (behaviour ids) whose plans carry it
 CARRIED_BY = {
     0: (27,), 1: (119, 122, 127, 162, 163, 165), 2: (164,), 4: (93,), 5: (27, 163), 6: (93,), 7: (161,),
@@ -532,10 +619,14 @@ ACTION_CAPTIONS = {
 CARRYING_UNUSED = (12, 21, 24, 32, 33, 43, 45)
 # What the game draws lower while an animation plays (0x48A100), found with what is carried at the time.
 CARRIED_LOWERED = {48: ((23, 237),), 49: ((23, 58),)}
-COLLECTIONS = ("Old Coins", "Nuts and Twigs", "Picture Pieces", "Bugs")
-RARITIES = ("common", "uncommon", "rare")
-SOCKS = ("blue", "yellow", "red striped", "blue and orange", "orange and blue", "green")
-WRAPPERS = ("pink", "mint", "yellow", "purple")
+COLLECTIONS = ("Old Coins", "Nuts and Twigs", "Picture Pieces", "Bugs")       # the game's own names (its text)
+RARITIES = (W("people_pictures.rarity_common", "common"), W("people_pictures.rarity_uncommon", "uncommon"),
+            W("people_pictures.rarity_rare", "rare"))
+SOCKS = (W("people_pictures.sock_blue", "blue"), W("people_pictures.sock_yellow", "yellow"),
+         W("people_pictures.sock_red_striped", "red striped"), W("people_pictures.sock_blue_orange", "blue and orange"),
+         W("people_pictures.sock_orange_blue", "orange and blue"), W("people_pictures.sock_green", "green"))
+WRAPPERS = (W("people_pictures.wrapper_pink", "pink"), W("people_pictures.wrapper_mint", "mint"),
+            W("people_pictures.wrapper_yellow", "yellow"), W("people_pictures.wrapper_purple", "purple"))
 UNSHOWN_BUNDLE = 1003          # the Picture Maker's choice for carrying.png cell 3 as a carried thing
 
 
@@ -551,24 +642,32 @@ class CarriedThing:
     why: str = ""               # why not, when not
     from_game: bool = True      # the place is the game's own draw (False: the nearest real rule)
 
-    def label(self) -> str:
-        tail = "" if self.shown else " (never shown in the game)"
-        return f"{self.name} ({self.kind}){tail}"
+    def label(self, tr=T) -> str:
+        if self.shown:
+            return tr("people_pictures.carried_label", "{name} ({kind})", name=self.name, kind=self.kind)
+        return tr("people_pictures.carried_label_unshown", "{name} ({kind}) (never shown in the game)", name=self.name,
+                  kind=self.kind)
 
-    def note(self) -> str:
-        words = [f"Carrying: {self.name}, {self.file} cell {self.cell + 1}."]
+    def note(self, tr=T) -> str:
+        words = [tr("people_pictures.carrying_note", "Carrying: {name}, {file} cell {number}.", name=self.name,
+                    file=self.file, number=self.cell + 1)]
         if self.actions:
-            names = list(dict.fromkeys(ACTION_CAPTIONS.get(a, f"action {a}") for a in self.actions))
-            words.append(("The game shows it during: " if self.shown else "Its action in the game's code: ")
-                         + ", ".join(names) + ".")
+            # the captions are the game's own text
+            names = list(dict.fromkeys(ACTION_CAPTIONS.get(a) or tr("people_pictures.action_n", "action {number}",
+                                                                    number=a) for a in self.actions))
+            words.append(tr("people_pictures.shown_during", "The game shows it during: {actions}.",
+                            actions=", ".join(names)) if self.shown else
+                         tr("people_pictures.action_in_code", "Its action in the game's code: {actions}.",
+                            actions=", ".join(names)))
         if not self.shown:
-            words.append(f"Never shown in the game: {self.why}")
+            words.append(tr("people_pictures.never_shown", "Never shown in the game: {why}", why=self.why))
         for animation, action in CARRIED_LOWERED.get(self.value, ()):
-            words.append(f"During {ACTION_CAPTIONS[action]} the game draws it {CARRY_LOWER[animation]} pixels lower "
-                         f"(animation {animation + 1}).")
+            words.append(tr("people_pictures.drawn_lower", "During {action} the game draws it {pixels} pixels lower "
+                            "(animation {number}).", action=ACTION_CAPTIONS[action], pixels=CARRY_LOWER[animation],
+                            number=animation + 1))
         if not self.from_game:
-            words.append("Position not from the game: it is drawn by the game's rule for carrying.png "
-                         "(the spot of the first baby on the way).")
+            words.append(tr("people_pictures.position_not_from_game", "Position not from the game: it is drawn by the "
+                            "game's rule for carrying.png (the spot of the first baby on the way)."))
         return " ".join(words)
 
 
@@ -576,54 +675,64 @@ def _carrying_kind(cell: int) -> str:
     return next(kind for kind, cells in CARRYING_KINDS.items() if cell in cells)
 
 
-def carried_things() -> list[CarriedThing]:
+def carried_things(tr=T) -> list[CarriedThing]:
     """Every picture a family member can be drawn carrying: carrying.png's 78 cells (values 0-77, the bundle as
-    UNSHOWN_BUNDLE), then collectables_small.png's 72 (values 78-149), each with what the game does with it."""
+    UNSHOWN_BUNDLE), then collectables_small.png's 72 (values 78-149), each with what the game does with it.
+    Their names and words in the window's language (tr=T), or in English (tr=E: a file name)."""
     out = []
     for cell, name in enumerate(CARRYING_NAMES):
         if cell == BUNDLE:
-            out.append(CarriedThing(UNSHOWN_BUNDLE, name, "Baby", "carrying.png", cell, shown=False, from_game=False,
-                                    why="a family member expecting a baby carries this number, and the game "
-                                        "draws the babies on the way instead (the Babies on the way choice)."))
+            out.append(CarriedThing(UNSHOWN_BUNDLE, tr(name), tr(_carrying_kind(cell)), "carrying.png", cell,
+                                    shown=False, from_game=False,
+                                    why=tr("people_pictures.why_bundle", "a family member expecting a baby carries "
+                                           "this number, and the game draws the babies on the way instead (the "
+                                           "Babies on the way choice).")))
             continue
         actions = CARRIED_BY.get(cell, ())
-        out.append(CarriedThing(cell, name, _carrying_kind(cell), "carrying.png", cell, actions,
+        out.append(CarriedThing(cell, tr(name), tr(_carrying_kind(cell)), "carrying.png", cell, actions,
                                 shown=bool(actions),
-                                why="" if actions else "the picture is in carrying.png, but no action ever "
-                                                       "carries it (unused in the game)."))
+                                why="" if actions else tr("people_pictures.why_unused", "the picture is in "
+                                                          "carrying.png, but no action ever carries it (unused in the "
+                                                          "game).")))
     for cell in range(COLLECTABLE_CELLS):
         value = CARRYING_CELLS + cell
         shown, why = True, ""
         if cell < 48:
             group, k = divmod(cell, 12)
-            name = f"{COLLECTIONS[group]}, {RARITIES[k // 4]} {k % 4 + 1}"
-            kind, actions = "Collectible", (306,)
+            name = tr("people_pictures.collectible", "{collection}, {rarity} {number}", collection=COLLECTIONS[group],
+                      rarity=tr(RARITIES[k // 4]), number=k % 4 + 1)
+            kind, actions = tr(KIND_COLLECTIBLE), (306,)
         elif cell < 54:
-            name, kind, actions = f"Sock ({SOCKS[cell - 48]})", "Mess", (52,)
+            name, kind, actions = (tr("people_pictures.sock", "Sock ({color})", color=tr(SOCKS[cell - 48])),
+                                   tr(KIND_MESS), (52,))
             if cell == 48:
-                shown, why = False, ("the blue sock vanishes the frame after it appears (see Game Mechanics, "
-                                     "Messes), so nobody can pick it up.")
+                shown, why = False, tr("people_pictures.why_blue_sock", "the blue sock vanishes the frame after it "
+                                       "appears (see Game Mechanics, Messes), so nobody can pick it up.")
         elif cell < 58:
-            name, kind, actions = f"Candy wrapper ({WRAPPERS[cell - 54]})", "Mess", (53,)
+            name, kind, actions = (tr("people_pictures.wrapper", "Candy wrapper ({color})",
+                                      color=tr(WRAPPERS[cell - 54])), tr(KIND_MESS), (53,))
         elif cell < 62:
-            name, kind, actions = f"Weed {cell - 57}", "Mess", (54,)
+            name, kind, actions = tr("people_pictures.weed", "Weed {number}", number=cell - 57), tr(KIND_MESS), (54,)
         elif cell < 64:
-            name, kind, actions = f"Cobweb {cell - 61}", "Mess", (55,)
+            name, kind, actions = tr("people_pictures.cobweb", "Cobweb {number}", number=cell - 61), tr(KIND_MESS), (55,)
             if cell == 63:
                 actions, shown = (), False
-                why = "a cobweb is always number 0x8C, the first picture (0x414ED4); this second one is unused."
+                why = tr("people_pictures.why_cobweb", "a cobweb is always number 0x8C, the first picture (0x414ED4); "
+                         "this second one is unused.")
         elif cell < 67:
-            name, kind, actions = f"Dirt smudge {cell - 63}", "Mess", (56,)
+            name, kind, actions = (tr("people_pictures.dirt", "Dirt smudge {number}", number=cell - 63), tr(KIND_MESS),
+                                   (56,))
         else:
-            name, kind, actions, shown = f"Empty cell {cell - 66}", "Empty picture", (), False
-            why = ("this cell of collectables_small.png is blank, and the game refuses any number above 0x90 "
-                   "(0x4135C0): nothing is drawn.")
+            name, kind, actions, shown = (tr("people_pictures.empty_cell", "Empty cell {number}", number=cell - 66),
+                                          tr(KIND_EMPTY), (), False)
+            why = tr("people_pictures.why_empty", "this cell of collectables_small.png is blank, and the game refuses "
+                     "any number above 0x90 (0x4135C0): nothing is drawn.")
         out.append(CarriedThing(value, name, kind, "collectables_small.png", cell, actions, shown, why))
     return out
 
 
-def carried_thing(value: int) -> CarriedThing | None:
-    return next((t for t in carried_things() if t.value == value), None)
+def carried_thing(value: int, tr=T) -> CarriedThing | None:
+    return next((t for t in carried_things(tr) if t.value == value), None)
 
 
 ANIMATION_EXAMPLES = (      # two of the actions that play each (0x48C6C0 / 0x48C730 / 0x48C7A0 in their plans)
@@ -639,26 +748,32 @@ ANIMATION_EXAMPLES = (      # two of the actions that play each (0x48C6C0 / 0x48
 UNPLAYED_ANIMATIONS = (4, 6, 7, 8)       # no plan step asks for them (0x48C6C0 / 0x48C730 / 0x48C7A0)
 
 
-def _pose_name(pose: int) -> str:
+def _pose_name(pose: int, tr=T) -> str:
     if pose < 0:
-        return "no pose of its own (the pose above: not from the game)"
+        return tr("people_pictures.no_own_pose", "no pose of its own (the pose above: not from the game)")
     if pose < 8:
-        return f"walking step {pose + 1}"
-    return dict(pose_choices()).get(pose, f"pose {pose}").split(" (")[0]
+        return tr("people_pictures.walking_step", "walking step {number}", number=pose + 1)
+    if pose == STANDING_POSE:            # its pose_choices label without "(the store's outfit picture)"
+        return tr("people_pictures.standing", "Standing, facing you")
+    return dict(pose_choices(tr)).get(pose) or tr("people_pictures.pose_n", "pose {number}", number=pose)
 
 
-def animation_choices() -> list[tuple[int, str]]:
+def animation_choices(tr=T) -> list[tuple[int, str]]:
     """(villager +0x13588, label): none, or one of the game's 24 animations (each sets the pose and, for all but
     three, the direction)."""
-    out = [(NO_ANIMATION, "None: the pose and direction above")]
+    out = [(NO_ANIMATION, tr("people_pictures.no_animation_choice", "None: the pose and direction above"))]
     for k, (pose, _direction) in enumerate(ANIMATIONS):
-        bits = [_pose_name(pose)]
+        bits = [_pose_name(pose, tr)]
         if k in CARRY_LOWER:
-            bits.append(f"carried {CARRY_LOWER[k]} px lower")
+            bits.append(tr("people_pictures.carried_lower", "carried {pixels} px lower", pixels=CARRY_LOWER[k]))
         if k == NO_SHADOW_ANIMATION:
-            bits.append("no shadow")
-        tail = " (never played by any action)" if k in UNPLAYED_ANIMATIONS else f" ({ANIMATION_EXAMPLES[k]})"
-        out.append((k, f"Animation {k + 1}: " + ", ".join(bits) + tail))
+            bits.append(tr("people_pictures.no_shadow", "no shadow"))
+        if k in UNPLAYED_ANIMATIONS:
+            out.append((k, tr("people_pictures.animation_unplayed", "Animation {number}: {what} (never played by any "
+                              "action)", number=k + 1, what=", ".join(bits))))
+        else:                            # two of the game's own captions of the actions that play it
+            out.append((k, tr("people_pictures.animation", "Animation {number}: {what} ({examples})", number=k + 1,
+                              what=", ".join(bits), examples=ANIMATION_EXAMPLES[k])))
     return out
 
 
@@ -859,18 +974,19 @@ TONE_SAVED = "saved"            # From my save: as the Skin Tones file keeps it
 TONE_SAME = "same"              # the babies: the family member's own choice
 
 
-def tone_choices(saved: bool = False) -> list[tuple]:
+def tone_choices(saved: bool = False, tr=T) -> list[tuple]:
     """(value, label): "Default/Base Game" and the ten tones (vf1_skin_tones), with "As the Skin Tones file has it"
     first on From my save."""
     out = [(GAMES_OWN, tones.DEFAULT_NAME)] + [(n, tones.tone_name(n)) for n in range(1, tones.TONE_COUNT + 1)]
-    return ([(TONE_SAVED, "As the Skin Tones file has it")] if saved else []) + out
+    return ([(TONE_SAVED, tr("people_pictures.tone_saved", "As the Skin Tones file has it"))] if saved else []) + out
 
 
-def baby_tone_choices(saved: bool = False) -> list[tuple]:
+def baby_tone_choices(saved: bool = False, tr=T) -> list[tuple]:
     """(value, label) for the babies on the way: as the game draws them (From my save) or the same as the
     family member (Make your own), then "Default/Base Game" and the ten tones."""
-    first = (TONE_SAVED, "As the game draws them") if saved else (TONE_SAME, "Same as the skin tone")
-    return [first] + tone_choices()
+    first = ((TONE_SAVED, tr("people_pictures.baby_tone_saved", "As the game draws them")) if saved else
+             (TONE_SAME, tr("people_pictures.baby_tone_same", "Same as the skin tone")))
+    return [first] + tone_choices(tr=tr)
 
 
 def tone_value(value) -> int:
@@ -1009,7 +1125,9 @@ def save_slots(folder: Path) -> list[Slot]:
             save = vf1_save.read_save(path)
         except (OSError, vf1_save.SaveFormatError, struct.error):
             continue
-        out.append(Slot(slot, path, save.family_name or f"Family {slot}"))
+        # English: it becomes part of a file name ("The {family} family - ..."); the list shows it in its own line
+        out.append(Slot(slot, path, save.family_name or E("people_pictures.family_n", "Family {number}",
+                                                            number=slot)))
     return out
 
 
@@ -1063,6 +1181,7 @@ class SavedThing:
     baby_tone: int = 0                       # the first baby on the way's, as vf1skin.dll draws it (BabyTone)
     baby_tones: tuple = ()                   # each baby on the way's, in the order the game draws the bundles
     places: tuple = ()                       # (generation, place) of their family tree entries
+    english: str = ""                        # item.label in English (a file name), "" when it is the same
 
     def tree_look(self, view: str) -> Person | None:
         """How the family tree draws them in `view` ("tree_parent" / "tree_child"): that entry's own sex, head and
@@ -1070,7 +1189,17 @@ class SavedThing:
         return dict(self.tree_looks).get(view)
 
 
-TREE_ONLY = "Only in the family tree"
+# Where a saved thing is (pi.SavedItem.location, its group in the window): compared as these, shown with T.
+TREE_ONLY = W("people_pictures.tree_only", "Only in the family tree")
+THE_FAMILY = W("people_pictures.the_family", "The family")
+LEFT_HOME = W("people_pictures.left_home", "Left home")
+STORE_AND_TRAY = W("people_pictures.store_and_tray", "Store and tool tray")
+# What a saved thing is (pi.SavedItem.kind): shown with T.
+KIND_MEMBER = W("people_pictures.kind_member", "family member")
+KIND_TREE = W("people_pictures.kind_tree", "family tree")
+KIND_OUTFIT = W("people_pictures.kind_outfit", "outfit")
+SEXES = {True: W("people_pictures.female", "female"), False: W("people_pictures.male", "male")}
+OUTFIT_SEXES = {True: W("people_pictures.outfit_female", "Female"), False: W("people_pictures.outfit_male", "Male")}
 SKIN_FOLDER = Path(vf1_save.PATCHER_DATA) / tones.FOLDER
 
 
@@ -1154,18 +1283,27 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
         stage = stage_name(v.age_units)
         state = []
         if v.dead:
-            state.append("deceased")
+            state.append(T("people_pictures.state_deceased", "deceased"))
         if v.pregnant and not v.dead:
-            state.append(f"expecting {'twins' if v.babies_carried == 2 else 'triplets' if v.babies_carried == 3 else 'a baby'}")
-        sex = "female" if v.sex == 1 else "male"
-        label = f"{v.name or 'Unnamed'} ({sex}, {stage.lower()}, {years} year{'s' if years != 1 else ''})"
+            state.append(T("people_pictures.expecting_twins", "expecting twins") if v.babies_carried == 2 else
+                         T("people_pictures.expecting_triplets", "expecting triplets") if v.babies_carried == 3 else
+                         T("people_pictures.expecting_baby", "expecting a baby"))
+
+        def member_label(tr, v=v, stage=stage, years=years) -> str:
+            text = tr("people_pictures.member_label", "{name} ({sex}, {stage}, {count} {count: one=year | other=years})",
+                      name=v.name or tr("people_pictures.unnamed", "Unnamed"), sex=tr(SEXES[v.sex == 1]),
+                      stage=tr(stage).lower(), count=years)
+            return text + (" " + tr("people_pictures.deceased_mark", "(deceased)") if v.dead else "")
         raw = _villager_name(payload, v.slot)
         tone = _slot_tone(kept, v.slot, v.sex, raw)
         if _slot_tone(kept, v.slot, v.sex, raw, as_kept=True):      # Default/Base Game named too, as VV does
-            state.append(f"skin tone {tones.tone_name(tone)}")
-        detail = (f"{v.name}: {sex}, {years} years ({v.age_units} age units), hair and face {v.head}, outfit {v.body}"
-                  + (f"; {', '.join(state)}" if state else "") + ".")
-        location = "Left home" if v.left_home else "The family"
+            state.append(T("people_pictures.state_tone", "skin tone {tone}", tone=tones.tone_name(tone)))
+        values = dict(name=v.name, sex=T(SEXES[v.sex == 1]), years=years, units=v.age_units, head=v.head, body=v.body)
+        detail = (T("people_pictures.member_detail_state", "{name}: {sex}, {years} years ({units} age units), hair and "
+                    "face {head}, outfit {body}; {state}.", state=", ".join(state), **values) if state else
+                  T("people_pictures.member_detail", "{name}: {sex}, {years} years ({units} age units), hair and face "
+                    "{head}, outfit {body}.", **values))
+        location = LEFT_HOME if v.left_home else THE_FAMILY
         person = Person(female=v.sex == 1, age=max(0, v.age_units), head=v.head, body=v.body,
                         babies=v.babies_carried if v.pregnant and not v.dead else 0)
         views = ["house", "portrait", "event", "selected"]
@@ -1181,10 +1319,10 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
         babies = tuple(_slot_tone(kept, s, save.villagers[s].sex, _villager_name(payload, s))
                        if 0 <= s < vf1_save.VILLAGER_SLOTS else 0
                        for s in save.pending_babies[:person.babies])
-        out.append(SavedThing(pi.SavedItem(f"member:{v.slot}", label + (" (deceased)" if v.dead else ""), location,
-                                           "family member", detail), person=person, dead=v.dead,
+        out.append(SavedThing(pi.SavedItem(f"member:{v.slot}", member_label(T), location, KIND_MEMBER, detail),
+                              person=person, dead=v.dead,
                               views=tuple(views), tree_looks=tuple(looks.items()), tone=tone,
-                              baby_tone=babies[0] if babies else 0, baby_tones=babies))
+                              baby_tone=babies[0] if babies else 0, baby_tones=babies, english=member_label(E)))
     shown: dict[tuple, list[int]] = {}       # (name, sex, head, body): the items made for them
     for k, (generation, place, peep, name) in enumerate(places):
         if k in claimed:
@@ -1201,27 +1339,42 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
             old = out[same]
             out[same] = SavedThing(old.item, old.person, views=old.views + (() if view in old.views else (view,)),
                                    tree_looks=old.tree_looks + (() if old.tree_look(view) else ((view, old.person),)),
-                                   tone=old.tone or tone, places=old.places + ((generation, place),))
+                                   tone=old.tone or tone, places=old.places + ((generation, place),),
+                                   english=old.english)
             continue
-        sex = "female" if peep.sex != 0 else "male"
-        where = "a parent" if place < 2 else "a child"
+        female = peep.sex != 0
+        where = (T("people_pictures.as_parent", "a parent") if place < 2 else
+                 T("people_pictures.as_child", "a child"))
         person = Person(female=peep.sex != 0, age=18 * AGE_UNITS_PER_YEAR, head=peep.head, body=peep.body)
-        detail = (f"{peep.name}: {sex}, in the family tree as {where} of generation {generation}; hair and face "
-                  f"{peep.head}, outfit {peep.body}" + (f"; skin tone {tones.tone_name(tone)}" if named else "")
-                  + ". The game draws them only in the family tree (it keeps no age for them).")
+        values = dict(name=peep.name, sex=T(SEXES[female]), where=where, generation=generation, head=peep.head,
+                      body=peep.body)
+        detail = (T("people_pictures.tree_detail_tone", "{name}: {sex}, in the family tree as {where} of generation "
+                    "{generation}; hair and face {head}, outfit {body}; skin tone {tone}. The game draws them only in "
+                    "the family tree (it keeps no age for them).", tone=tones.tone_name(tone), **values) if named else
+                  T("people_pictures.tree_detail", "{name}: {sex}, in the family tree as {where} of generation "
+                    "{generation}; hair and face {head}, outfit {body}. The game draws them only in the family tree "
+                    "(it keeps no age for them).", **values))
+
+        def tree_label(tr, peep=peep, female=female, generation=generation) -> str:
+            return tr("people_pictures.tree_label", "{name} ({sex}, generation {generation})",
+                      name=peep.name or tr("people_pictures.unnamed", "Unnamed"), sex=tr(SEXES[female]),
+                      generation=generation)
         shown.setdefault(key, []).append(len(out))
-        out.append(SavedThing(pi.SavedItem(f"tree:{generation}:{place}", f"{peep.name or 'Unnamed'} ({sex}, "
-                                           f"generation {generation})", TREE_ONLY, "family tree", detail),
+        out.append(SavedThing(pi.SavedItem(f"tree:{generation}:{place}", tree_label(T), TREE_ONLY, KIND_TREE, detail),
                               person=person, views=(view,), tree_looks=((view, person),), tone=tone,
-                              places=((generation, place),)))
+                              places=((generation, place),), english=tree_label(E)))
     fixed = outfit_sidecar(Path(folder), path, payload)
     store = [(False, _gs(payload, GS_INVENTORY + 0x108)), (True, _gs(payload, GS_INVENTORY + 0x10C))]
     for female, picture in store:
         if 0 <= picture < 50:
-            word = "Female" if female else "Male"
-            out.append(SavedThing(pi.SavedItem(f"store:{word.lower()}", f"{word} Outfit for sale (outfit {picture})",
-                                               "Store and tool tray", "outfit",
-                                               f"The store's {word} Outfit: outfit {picture}."), outfit=(female, picture)))
+            def store_label(tr, female=female, picture=picture) -> str:
+                return tr("people_pictures.store_label", "{sex} Outfit for sale (outfit {picture})",
+                          sex=tr(OUTFIT_SEXES[female]), picture=picture)
+            out.append(SavedThing(pi.SavedItem(f"store:{'female' if female else 'male'}", store_label(T),
+                                               STORE_AND_TRAY, KIND_OUTFIT,
+                                               T("people_pictures.store_detail", "The store's {sex} Outfit: outfit "
+                                                 "{picture}.", sex=T(OUTFIT_SEXES[female]), picture=picture)),
+                                  outfit=(female, picture), english=store_label(E)))
     for place in range(TRAY_PLACES):
         item = _gs(payload, GS_TOOL_TRAY + place * 8)
         if item not in (MALE_OUTFIT, FEMALE_OUTFIT):
@@ -1231,29 +1384,38 @@ def saved_things(folder: Path, slot: int) -> list[SavedThing]:
         picture = own if own >= 0 else _gs(payload, GS_INVENTORY + (0x114 if female else 0x110))
         if not 0 <= picture < 50:
             continue
-        word = "Female" if female else "Male"
-        how = ("its own picture, kept by the patcher's outfit fix" if own >= 0 else
-               "the last one bought (the stock game shows every outfit of a kind as the last one bought)")
-        out.append(SavedThing(pi.SavedItem(f"tray:{place}", f"{word} Outfit in the tool tray, place {place + 1} "
-                                           f"(outfit {picture})", "Store and tool tray", "outfit",
-                                           f"Tool tray place {place + 1}: a {word} Outfit, outfit {picture}: {how}."),
-                              outfit=(female, picture)))
+        how = (T("people_pictures.tray_own", "its own picture, kept by the patcher's outfit fix") if own >= 0 else
+               T("people_pictures.tray_last", "the last one bought (the stock game shows every outfit of a kind as the "
+                 "last one bought)"))
+
+        def tray_label(tr, female=female, place=place, picture=picture) -> str:
+            return tr("people_pictures.tray_label", "{sex} Outfit in the tool tray, place {place} (outfit {picture})",
+                      sex=tr(OUTFIT_SEXES[female]), place=place + 1, picture=picture)
+        out.append(SavedThing(pi.SavedItem(f"tray:{place}", tray_label(T), STORE_AND_TRAY, KIND_OUTFIT,
+                                           T("people_pictures.tray_detail", "Tool tray place {place}: a {sex} Outfit, "
+                                             "outfit {picture}: {how}.", place=place + 1, sex=T(OUTFIT_SEXES[female]),
+                                             picture=picture, how=how)),
+                              outfit=(female, picture), english=tray_label(E)))
     return out
 
 
 # ------------------------------------------------------------------ for the window
 
-VIEWS = (("house", "In the house"), ("portrait", "Portrait (the Details, Adoption and Dating screens)"),
-         ("event", "Random event picture (head turned)"),
-         ("selected", "House screen's picture of the selected family member (facing you)"),
-         ("tree_parent", "Family tree, as a parent"), ("tree_child", "Family tree, as a child"),
-         ("outfit", "Outfit (as the store and the tool tray show it)"))
+# The views (their labels in English: shown with T; a file name keeps the English)
+VIEWS = (("house", W("people_pictures.view_house", "In the house")),
+         ("portrait", W("people_pictures.view_portrait", "Portrait (the Details, Adoption and Dating screens)")),
+         ("event", W("people_pictures.view_event", "Random event picture (head turned)")),
+         ("selected", W("people_pictures.view_selected", "House screen's picture of the selected family member "
+                        "(facing you)")),
+         ("tree_parent", W("people_pictures.view_tree_parent", "Family tree, as a parent")),
+         ("tree_child", W("people_pictures.view_tree_child", "Family tree, as a child")),
+         ("outfit", W("people_pictures.view_outfit", "Outfit (as the store and the tool tray show it)")))
 TREE_VIEWS = ("tree_parent", "tree_child")
 PERSON_VIEWS = tuple(v for v, _label in VIEWS if v != "outfit")
 # From my save: every picture is offered for everyone (the owner, 2026-12-07: "we should always be able to choose
 # all the posings"); the label of a family member's own outfit, and the mark on a way the game never draws them.
-SAVED_OUTFIT_LABEL = "Their outfit (as the store and the tool tray show it)"
-NOT_THEIRS_MARK = " - not drawn so for them in this save"
+SAVED_OUTFIT_LABEL = W("people_pictures.their_outfit", "Their outfit (as the store and the tool tray show it)")
+NOT_THEIRS_MARK = W("people_pictures.not_theirs_mark", " - not drawn so for them in this save")
 
 
 def saved_view_note(thing: SavedThing, view: str) -> str:
@@ -1263,30 +1425,48 @@ def saved_view_note(thing: SavedThing, view: str) -> str:
     if thing.person is None or view in thing.views or view == "outfit":
         return ""
     if view in TREE_VIEWS:
-        where = "a parent" if view == "tree_parent" else "a child"
+        where = (T("people_pictures.as_parent", "a parent") if view == "tree_parent" else
+                 T("people_pictures.as_child", "a child"))
         if thing.item.location == TREE_ONLY:
-            return (f"The family tree does not have them as {where}: drawn from their tree entry's hair and face "
-                    "and outfit.")
-        return (f"The family tree does not have them as {where} in this save: drawn from their hair and face and "
-                "outfit now.")
-    return ("The game draws them only in the family tree, and the save keeps no age for them: drawn as an adult "
-            "(18 years). Make your own draws any age.")
-DIRECTIONS = tuple((d, f"Direction {d + 1}") for d in range(4))
-HEAD_TURN_CHOICES = tuple((t, f"Head turn {t + 1}" + (" (looking at you)" if t == FRONT_HEAD else ""))
-                          for t in range(HEAD_TURNS))
-EXPRESSION_CHOICES = tuple((e, f"Expression {e + 1}") for e in range(EXPRESSIONS))
-LOOKS = (("game", "As this game folder has them"), ("stock", "Stock game"),
-         ("patched", "Patched (Custom Map/Game Images, Glowing Collectables)"))
+            return T("people_pictures.not_in_tree_as", "The family tree does not have them as {where}: drawn from "
+                     "their tree entry's hair and face and outfit.", where=where)
+        return T("people_pictures.not_in_tree_as_now", "The family tree does not have them as {where} in this save: "
+                 "drawn from their hair and face and outfit now.", where=where)
+    return T("people_pictures.only_in_tree", "The game draws them only in the family tree, and the save keeps no age "
+             "for them: drawn as an adult (18 years). Make your own draws any age.")
 
 
-def carried_choices() -> list[tuple[int, str]]:
+def direction_choices(tr=T) -> list[tuple[int, str]]:
+    return [(d, tr("people_pictures.direction", "Direction {number}", number=d + 1)) for d in range(4)]
+
+
+def head_turn_choices(tr=T) -> list[tuple[int, str]]:
+    return [(t, tr("people_pictures.head_turn_front", "Head turn {number} (looking at you)", number=t + 1)
+             if t == FRONT_HEAD else tr("people_pictures.head_turn", "Head turn {number}", number=t + 1))
+            for t in range(HEAD_TURNS)]
+
+
+def expression_choices(tr=T) -> list[tuple[int, str]]:
+    return [(e, tr("people_pictures.expression", "Expression {number}", number=e + 1)) for e in range(EXPRESSIONS)]
+
+
+# in English (the window shows direction_choices() and the others, in its language)
+DIRECTIONS = tuple(direction_choices(E))
+HEAD_TURN_CHOICES = tuple(head_turn_choices(E))
+EXPRESSION_CHOICES = tuple(expression_choices(E))
+LOOKS = (("game", W("people_pictures.look_game", "As this game folder has them")),
+         ("stock", W("people_pictures.look_stock", "Stock game")),
+         ("patched", W("people_pictures.look_patched", "Patched (Custom Map/Game Images, Glowing Collectables)")))
+
+
+def carried_choices(tr=T) -> list[tuple[int, str]]:
     """(villager +0x1358C, label): nothing, then every picture a family member can be drawn carrying
     (carried_things: the 78 of carrying.png, which the patcher's Custom Map/Game Images partly repaints, and the
     72 of collectables_small.png, which Glowing Collectables repaints), the ones the game shows first."""
-    things = carried_things()
-    out = [(-1, "Nothing")]
-    out += [(t.value, t.label()) for t in things if t.shown]
-    out += [(t.value, t.label()) for t in things if not t.shown]
+    things = carried_things(tr)
+    out = [(-1, tr("people_pictures.nothing", "Nothing"))]
+    out += [(t.value, t.label(tr)) for t in things if t.shown]
+    out += [(t.value, t.label(tr)) for t in things if not t.shown]
     return out
 
 
@@ -1306,7 +1486,8 @@ def plan_for(art: Art, spec: dict) -> list[pi.Draw]:
     person = Person(female=female, age=int(spec.get("age", 600)), head=int(spec.get("head", 0)),
                     body=int(spec.get("body", 0)), babies=int(spec.get("babies", 0)))
     if not (0 <= person.head < 50 and 0 <= person.body < 50):
-        raise pi.PictureError("Hair and face and outfit pictures are numbered 0 to 49.")
+        raise pi.PictureError(T("people_pictures.numbered", "Hair and face and outfit pictures are numbered 0 to "
+                                "49."))
     if view == "portrait":
         return portrait_plan(art, person, int(spec.get("expression", 0)))
     if view in ("event", "selected"):

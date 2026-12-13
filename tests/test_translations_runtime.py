@@ -168,6 +168,27 @@ def test_bad_lines_show_english_and_the_rest_still_work(exe, dll, table, entries
     assert wrong_k in report.english_changed                             # marked: "English changed"
 
 
+def test_the_patchers_own_window_lines_are_passed_over_by_the_game(exe, dll, table, patch):
+    """A translation holds the patcher's own windows' lines too (patch/window.*, vf1_window_text): the game never
+    uses one, not even for a patch line with the same English, and never logs one as refused (one as long as the
+    DLL allows and one with a {count: ...} choice the game knows nothing of)."""
+    ok_k, ok_en = key(0x41A, table)
+    english = patch["No Money"].english
+    rows = [
+        (ok_k, ok_en, "Terminé"),
+        (tfmt.make_key("patch", "window.test.same", english), english, "Pas pour le jeu"),
+        (tfmt.make_key("patch", "window.test.files", "{count} {count: one=file | other=files}"),
+         "{count} {count: one=file | other=files}", "{count} {count: one=fichier | other=fichiers}"),
+        (tfmt.make_key("patch", "window.test.long", "Long"), "Long", "x" * 1500),
+    ]
+    w, _tf = world(exe, dll, rows)
+    assert w.installed == 1
+    assert w.get_string(0x41A) == "Terminé".encode("cp1252")
+    assert text_w(w, english)[2] == english                   # the patch line's English, not the window's line
+    log = w.log()
+    assert "1 lines used" in log and "show English" not in log, log
+
+
 @pytest.mark.parametrize("files", ["none", "english", "other game", "not utf8"])
 def test_no_usable_choice_changes_nothing(exe, dll, table, files):
     import translations_emu as te
