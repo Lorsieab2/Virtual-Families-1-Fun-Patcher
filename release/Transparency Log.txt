@@ -215,6 +215,10 @@ Next to manifest.json, in the patcher's own "Virtual Families 1 Fun Patcher File
 - patch_dry_run_log.json after a Dry Run, and patch_error_log.json when a run fails before its backup
   exists.
 - patcher_local_settings.json: the folders you chose in the window, so they are filled in next time.
+- hd_art\ready_cache.json: only when a release's HD art comes in zips of its own, each
+  extracted file's size, modified time and SHA-256, so each file is hashed only once. Written by the ready
+  check when you patch with HD Graphics 2x or 4x chosen; read only by the patcher. Deleting it is safe: it
+  is made again.
 The patcher writes nothing else, and it never deletes a backup folder.
 
 Long paths (the patcher and every tool on the Tools tab)
@@ -284,9 +288,9 @@ Check Saves & Logs / Repair Saves & Logs (Tools tab, only when you use them)
   Mail and Time Skip files re-matched to the changed save); restores names the original Details screen cut
   short and numbers duplicate names (Soda I, Soda II), renaming those family members in Virtual
   Families<N>.ldw and its older copies, the Children, Revive, Skin Tones and Time Skip files (re-matched to
-  the changed save), the Family History log, the Family
-  Tree Maker's tree and edits files, and the Names and Last Names files, and keeping every number then in use
-  in Virtual Families 1 Patcher\Save <N>\Data\Number Names\Virtual Families 1 Number Names - Save <N>.dat
+  the changed save), the Family History log, the Family Tree Maker's tree and edits files, and the Names and
+  Last Names files, and keeping every number then in use in
+  Virtual Families 1 Patcher\Save <N>\Data\Number Names\Virtual Families 1 Number Names - Save <N>.dat
   (so none is given again). If anything fails, every file is put back. One "Repaired" record goes in the
   Family History log, and the same lines in the patcher's Run Log. Its tick Number family members who share a
   name automatically, when changed, rewrites only the "auto" line of that same Number Names file, after the

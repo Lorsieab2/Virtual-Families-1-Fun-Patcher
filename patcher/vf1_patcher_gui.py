@@ -46,6 +46,7 @@ import vf1_answered_questions as answered_questions  # noqa: E402
 import vf1_reconcile  # noqa: E402
 import vf1_reconcile_view as reconcile_view  # noqa: E402
 import vf1_save_backup as save_backup  # noqa: E402
+import vf1_family_history as family_history  # noqa: E402
 import vf1_skin_tones as skin_tones  # noqa: E402
 import vf1_picture_image as pi  # noqa: E402
 import vf1_sliders as sliders  # noqa: E402
@@ -727,7 +728,12 @@ PICTURE_HD_HELP = W("gui.upscaling.hd_help", "Draws the game on your graphics ca
                     "clicks on the right spot of the HD picture).")
 UPSCALING_HD_NEEDS = W("gui.upscaling.hd_needs", "HD Graphics (the Upscaling tab) needs {needs}: tick it on the "
                        "Patches tab, or set HD Graphics to Disabled. Nothing was written.")
-UPSCALING_TEXTS += (PICTURE_HD_LABEL, *(label for _value, label in PICTURE_HD_CHOICES), PICTURE_HD_HELP)
+# A scale whose art ships in zips of its own (the release's HD art over the size gate) and is not all in yet
+# (vf1_patcher.hd_art_missing): said under the choices, naming every zip of it, and HD stays off when you patch (the
+# Run Log says so in vf1_patcher.HD_ART_NOT_DOWNLOADED, the same English).
+PICTURE_HD_NOT_DOWNLOADED = W("gui.upscaling.hd_not_downloaded", "{scale}x HD Graphics (art not downloaded: {parts})")
+UPSCALING_TEXTS += (PICTURE_HD_LABEL, *(label for _value, label in PICTURE_HD_CHOICES), PICTURE_HD_HELP,
+                    PICTURE_HD_NOT_DOWNLOADED)
 
 
 def load_picture_hd(settings_path: Path | None = None) -> int:
@@ -2912,6 +2918,16 @@ class VF1PatcherGUI:
                                "symbolic link) to another place, which is never followed, copied, moved or deleted "
                                "through.", tool=tool, path=link) + "\n")
 
+    def _log_history_links(self, tool: str, folder, slots) -> None:
+        """One Run Log line for each link (a junction or a symbolic link) on the way to a slot's Family History log:
+        a log edit never goes through one, so that log got no record and no rename (vf1_family_history.links)."""
+        for slot in slots:
+            for link in family_history.links(Path(folder), slot):
+                self._append_log(E("gui.log_link_skipped_log", "{tool}: the Family History log of Save {slot} was "
+                                   "not edited: {path} is a link (a junction or a symbolic link) to another place, "
+                                   "and a log is never edited through a link.", tool=tool, slot=slot, path=link)
+                                 + "\n")
+
     def _show_apply_success(self, summary: dict[str, object]) -> None:
         settings = summary.get("settings", {})
         enabled_labels = []
@@ -3283,6 +3299,12 @@ class VF1PatcherGUI:
         for value, label in PICTURE_HD_CHOICES:
             ttk.Radiobutton(line, text=T(label), value=value, variable=self.picture_hd_var).pack(side="left",
                                                                                                 padx=(0, 10))
+        for scale, _label in PICTURE_HD_CHOICES[1:]:
+            missing = patcher.hd_art_missing(scale, hash_files=False)   # sizes only: the window never waits
+            if missing:
+                wrap_to_width(ttk.Label(parent, text=T(PICTURE_HD_NOT_DOWNLOADED, scale=scale,
+                                                       parts=", ".join(missing)), justify="left")).pack(
+                    anchor="w", fill="x", pady=(2, 0))
         help_text = self._markup_label(parent, T(PICTURE_HD_HELP))
         help_text.unbind("<MouseWheel>")   # the wheel scrolls this tab, not the Patches tab's list
         help_text.pack(anchor="w", fill="x", pady=(2, 0))
@@ -4520,6 +4542,8 @@ class VF1PatcherGUI:
                 if result.before_restore else "")
         self.status_var.set(T("gui.restored_status", "Restore Saves: {folder} restored from {backup}.",
                               folder=folder.name, backup=info.label))
+        self._log_history_links(E("gui.restore_saves", "Restore Saves"), folder,
+                                save_backup.restored_slots(result.plan))
         messagebox.showinfo(
             T("gui.restore_saves", "Restore Saves"),
             T("gui.restored", "Restored {what} from the backup of {backup}: every file was checked against the "
@@ -4660,6 +4684,7 @@ class VF1PatcherGUI:
             old = result.old_name or T("gui.no_name", "(no name)")
             self.status_var.set(T("gui.renamed_status", "Rename Family: {old} is now {new}.", old=old,
                                   new=result.new_name))
+            self._log_history_links(E("gui.rename_family", "Rename Family"), where, [info.slot])
             matched = (" " + T("gui.renamed_children", "{count} Children file(s) matched to the renamed save.",
                                count=len(result.rematched)) if result.rematched else "")
             messagebox.showinfo(
@@ -5199,6 +5224,7 @@ class VF1PatcherGUI:
                 # what it changed, and the backup made first.
                 self._append_log(T("gui.repair_run_log", "Repair Saves & Logs: {report}", report=report) + "\n")
                 self._log_links(E("gui.repair_logs", "Repair Saves & Logs"), done.backup.links)
+                self._log_history_links(E("gui.repair_logs", "Repair Saves & Logs"), folder, [info.slot])
                 message.append(report)
             else:
                 # Nothing ticked: a Repair as the Virtual Villagers patcher's (its Repair always runs, whatever is
@@ -5245,7 +5271,7 @@ class VF1PatcherGUI:
                     message.append(T("gui.answers_kept", "The reconciliation's questions you answered: {count} (kept, "
                                      "and not asked again; see Answered questions; listed in the Run Log). Your "
                                      "answers changed nothing in the save or the logs.", count=len(lines)))
-                    if done is None:
+                    if not ran:
                         self.status_var.set(T("gui.answers_kept_status", "Repair Saves & Logs: {who}: {count} "
                                               "answer(s) kept, changed or cleared; nothing else was changed.",
                                               who=_who(info), count=len(lines)))
@@ -6054,6 +6080,7 @@ class VF1PatcherGUI:
                 load_people()
                 return
             self.status_var.set(T("gui.last_names_saved_status", "Last Names: Save {slot} saved.", slot=info.slot))
+            self._log_history_links(E("gui.last_names", "Last Names"), where, [info.slot])
             message = T("gui.last_names_saved", "The last-name rules of \"{family}\" (Save {slot}) are saved.",
                         family=info.name, slot=info.slot)
             if result.renamed:
@@ -7074,6 +7101,7 @@ class VF1PatcherGUI:
                 return
             self.status_var.set(T("gui.skin_changed_status", "Skin Tones: {count} skin tone(s) changed in Save "
                                   "{slot}.", count=len(result.changes), slot=result.slot))
+            self._log_history_links(E("gui.skin_tones", "Skin Tones"), where, [result.slot])
             messagebox.showinfo(
                 T("gui.skin_tones", "Skin Tones"),
                 T("gui.skin_changed", "{count} skin tone(s) changed (Save {slot}, {folder}) and read back; {logs} "
@@ -7458,6 +7486,7 @@ class VF1PatcherGUI:
                 return
             self.status_var.set(T("gui.speed_status", "Game Speed: Save {slot} is now {speed}.", slot=info.slot,
                                   speed=game_speed.shown_speed(result.after)))
+            self._log_history_links(E("gui.game_speed", "Game Speed"), where, [info.slot])
             messagebox.showinfo(
                 title,
                 T("gui.speed_done", "\"{family}\" is now {new} (Save {slot}, {folder}); it was {old}.\n\nThe save was "
