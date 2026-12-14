@@ -12,6 +12,7 @@ import os
 import struct
 import sys
 import threading
+import time
 import tkinter as tk
 from datetime import timedelta
 from pathlib import Path
@@ -300,11 +301,12 @@ def test_a_picker_closed_before_the_summary_comes_is_left_alone(watched, family,
     var = tk.StringVar(window)
     view.show(window, var, family, 1)
     _pump(watched, 0.4)                     # it has looked at least twice
+    threading.Timer(0.3, go.set).start()    # the closing window waits for its worker (forget(wait=True))
     window.destroy()
-    go.set()
     _pump(watched, 0.6)
     assert watched.tk.off_main == []
     assert watched.bg_errors == [], "the closed picker's look at the queue was left pending"
+    assert not rc.report_path(family, 1).exists(), "a closed picker's worker wrote its report afterwards"
 
 
 @win
@@ -414,3 +416,86 @@ def test_a_report_past_max_path_is_written_and_read_and_shown_plain(watched, fam
                               "1 Reconciliation - Save 1.txt.")
     assert PREFIX not in var.get() and "//?/" not in var.get()
     window.destroy()
+
+
+# The worker and the window's closing (owner's rule: nothing is written into a save folder once the patcher is done
+# with it; Check writes the report, so a test's folder was sometimes removed while a late report was being made,
+# "[WinError 145] The directory is not empty: ...\\Logs\\Reconciliation").
+
+class _Window:
+    """Just enough of a Tk window for the view (after, after_cancel, bind), with no Tk: the worker's timing alone."""
+
+    def __init__(self):
+        self.calls = []
+
+    def after(self, ms, callback):
+        self.calls.append(callback)
+        return len(self.calls)
+
+    def after_cancel(self, job):
+        pass
+
+    def bind(self, *args, **kwargs):
+        pass
+
+
+class _Var:
+    def __init__(self):
+        self.value = ""
+
+    def set(self, value):
+        self.value = value
+
+    def get(self):
+        return self.value
+
+
+def test_a_dropped_family_never_has_its_report_written_afterwards(family, monkeypatch):
+    go = threading.Event()
+    real = rc.reconcile
+
+    def slow(folder, slot, answered=None):
+        go.wait(10)
+        return real(folder, slot, answered)
+    monkeypatch.setattr(rc, "reconcile", slow)
+    window = _Window()
+    view.watch(window, _Var(), family, 1)
+    view.forget(window)                     # another family chosen, or no family: it does not wait
+    go.set()
+    assert view.wait_for_workers(10)
+    assert not rc.report_path(family, 1).exists()
+
+
+def test_closing_waits_for_a_report_being_written(family, monkeypatch):
+    writing, finished = threading.Event(), []
+    real = rc.export
+
+    def slow_export(rec):
+        writing.set()
+        time.sleep(0.3)
+        path = real(rec)
+        finished.append(path)
+        return path
+    monkeypatch.setattr(rc, "export", slow_export)
+    window = _Window()
+    view.watch(window, _Var(), family, 1)
+    assert writing.wait(10)
+    view.forget(window, wait=True)          # the window closing while its report is written
+    assert finished and finished[0].exists(), "the window closed before its report was finished"
+    assert view.wait_for_workers(0.0), "a worker was still running after the window closed"
+
+
+def test_wait_for_workers_waits_for_every_worker(family, monkeypatch):
+    go = threading.Event()
+    real = rc.reconcile
+
+    def slow(folder, slot, answered=None):
+        go.wait(10)
+        return real(folder, slot, answered)
+    monkeypatch.setattr(rc, "reconcile", slow)
+    window = _Window()
+    view.watch(window, _Var(), family, 1)
+    assert not view.wait_for_workers(0.2)   # still reading
+    go.set()
+    assert view.wait_for_workers(10)
+    assert rc.report_path(family, 1).exists()   # nobody dropped it: its report is written, then it is done
