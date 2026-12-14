@@ -85,60 +85,85 @@ def is_test_translation(path: Path) -> bool:
     return False
 
 
-def translation_record(folder: Path = TRANSLATIONS) -> dict:
-    """translations/manifest.json's "files" ({file name: entry}), written by scripts/translation_record.py (the
-    Translation rescan and Accept translation workflows) for every translations/*.tsv that passed the VirusTotal scan
-    and the validator. A release ships only what it lists, so a missing or unreadable record stops the build."""
-    path = folder / TRANSLATION_RECORD
-    try:
-        files = json.loads(path.read_text(encoding="utf-8"))["files"]
-    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
-        files = exc
+REFUSAL = ("only translations that translations/manifest.json lists as clean, with a matching SHA-256, can ship; "
+           "commit the manifest from the Translation rescan run's translation-manifest download (or VT_API_KEY=<key> "
+           "python -I scripts/translation_record.py; a file it leaves out must be removed) and build again")
+
+
+def manifest_files(data) -> dict:
+    """translations/manifest.json's {"<name>.tsv": entry} (read as JSON), as the Virtual Villagers Fun Patcher's
+    manifest_files. Stricter: a manifest of any other shape stops the build (SystemExit) instead of listing nothing."""
+    files = data.get("files") if isinstance(data, dict) else None
     if not isinstance(files, dict):
-        raise SystemExit(f"translations/{TRANSLATION_RECORD} is missing or unreadable ({path}: {files!r}): a release "
-                         "ships only the translations it records as scanned clean. Commit the current record "
-                         "(VT_API_KEY=<key> python -I scripts/translation_record.py, or the Translation rescan run's "
-                         "translation-manifest download) and build again.")
+        raise SystemExit(f"translations: translations/{TRANSLATION_RECORD} is not a manifest (no \"files\" object), "
+                         f"so no translation can ship: {REFUSAL}")
     return files
 
 
-def why_not_shipped(path: Path, record: dict) -> str:
-    """Why a release leaves this translation out, or "" when it ships: the record must list it with verdict "clean",
-    a scan date, this game and exactly its SHA-256 (a file changed after the scan is not the file that was scanned),
-    and it must not be a "(TEST)" one."""
-    if path.suffix.lower() != ".tsv":
-        return "not a .tsv (the record covers translations/*.tsv only)"
-    if is_test_translation(path):
-        return 'a "(TEST)" translation, never shipped'
-    entry = record.get(path.name)
-    if not isinstance(entry, dict):
-        return f"not in translations/{TRANSLATION_RECORD} (never scanned, or flagged or refused by the record)"
-    if entry.get("verdict") != CLEAN:
-        return f"recorded {entry.get('verdict')!r}, not {CLEAN!r}"
-    if not isinstance(entry.get("scanned"), str) or not entry["scanned"].strip():
-        return "the record has no scan date for it"
+def listed_clean(entry) -> bool:
+    """A manifest entry scanned with the verdict "clean", and its SHA-256 recorded (the Virtual Villagers Fun
+    Patcher's listed_clean). The build ships a translation only when this holds and sha256_matches its bytes."""
+    return isinstance(entry, dict) and entry.get("verdict") == CLEAN and bool(entry.get("sha256"))
+
+
+def sha256_matches(data: bytes, listed: str) -> bool:
+    """`data` is the file that was scanned: its SHA-256 is exactly the one the manifest lists. Stricter than the
+    Virtual Villagers Fun Patcher's: the record writes lower case, so any other spelling is a mismatch."""
+    return hashlib.sha256(data).hexdigest() == listed
+
+
+def translation_record(folder: Path = TRANSLATIONS) -> dict:
+    """translations/manifest.json's "files", written by scripts/translation_record.py (the Translation rescan and
+    Accept translation workflows) for every translations/*.tsv that passed the VirusTotal scan and the validator; a
+    file VirusTotal flagged, or never scanned, is left out of it. The build stops when it is missing or unreadable,
+    even with no translation to ship."""
+    path = folder / TRANSLATION_RECORD
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise SystemExit(f"translations: translations/{TRANSLATION_RECORD} could not be read ({error}), so no "
+                         f"translation can ship: {REFUSAL}") from None
+    return manifest_files(data)
+
+
+def listing_problem(name: str, data: bytes, entry) -> str:
+    """Why a translation that is not a "(TEST)" one cannot ship, in the Virtual Villagers Fun Patcher's words (and
+    the record's other fields: this game, not a test entry, a scan date), or "" when it can."""
+    if entry is None:
+        return f"translations/{name} (not listed)"
+    if not listed_clean(entry):
+        verdict = entry.get("verdict") if isinstance(entry, dict) else None
+        return (f"translations/{name} (listed as {verdict!r}, not clean)" if verdict != CLEAN
+                else f"translations/{name} (listed clean with no SHA-256)")
     if entry.get("game") != RECORD_GAME:
-        return f"recorded for game {entry.get('game')!r}, not {RECORD_GAME!r}"
+        return f"translations/{name} (listed for the game {entry.get('game')!r}, not {RECORD_GAME!r})"
     if entry.get("test") is not False:
-        return 'recorded as a "(TEST)" translation, never shipped'
-    sha = hashlib.sha256(path.read_bytes()).hexdigest()
-    if entry.get("sha256") != sha:
-        return f"its SHA-256 {sha} is not the one recorded clean ({entry.get('sha256')!r})"
+        return f"translations/{name} (listed as a TEST file)"
+    if not isinstance(entry.get("scanned"), str) or not entry["scanned"].strip():
+        return f"translations/{name} (listed clean with no scan date)"
+    if not sha256_matches(data, entry["sha256"]):
+        return f"translations/{name} (its SHA-256 is not the one listed)"
     return ""
 
 
-def shipped_translations(folder: Path = TRANSLATIONS) -> tuple[list[Path], list[str]]:
-    """The translations a release ships from the public translations/ folder, and "<name>: <why>" for every one it
-    leaves out (why_not_shipped). SystemExit when the folder's record is missing or unreadable."""
-    record = translation_record(folder)
-    shipped, left_out = [], []
-    for path in sorted((p for p in [*folder.glob("*.tsv"), *folder.glob("*.txt")] if p.is_file()), key=lambda p: p.name):
-        why = why_not_shipped(path, record)
-        if why:
-            left_out.append(f"{path.name}: {why}")
+def shipped_translations(folder: Path = TRANSLATIONS) -> list[Path]:
+    """The translations a release ships: every translations/*.tsv but the "(TEST)" ones (never shipped, never an
+    error). Each must be listed clean with exactly its SHA-256 (listing_problem); otherwise the whole build is
+    refused (SystemExit) before anything is written, naming every such file, as the Virtual Villagers Fun Patcher's
+    release does. A missing or unreadable manifest stops it too."""
+    listed = translation_record(folder)
+    shipped, problems = [], []
+    for path in sorted((p for p in folder.glob("*.tsv") if p.is_file()), key=lambda p: p.name):
+        if is_test_translation(path):
+            continue
+        problem = listing_problem(path.name, path.read_bytes(), listed.get(path.name))
+        if problem:
+            problems.append(problem)
         else:
             shipped.append(path)
-    return shipped, left_out
+    if problems:
+        raise SystemExit(f"translations: {REFUSAL}: " + "; ".join(problems))
+    return shipped
 
 
 def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = None,
@@ -147,11 +172,9 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
     manifest = load_manifest()
     vf1_patcher.manifest_settings(manifest)  # refuse an inconsistent manifest
     vf1_patcher.manifest_output_exe_name(manifest)  # and a forbidden exe name
-    # The translations: only the ones translations/manifest.json records as scanned clean, with their exact bytes
-    # (a missing or unreadable record stops the build here, before anything is written).
-    shipped, left_out = shipped_translations(TRANSLATIONS if translations is None else translations)
-    for line in left_out:
-        print(f"translations: left out {line}")
+    # The translations: every one but the "(TEST)" ones must be listed clean in translations/manifest.json, with
+    # exactly its bytes' SHA-256, or the build is refused here, before anything is written.
+    shipped = shipped_translations(TRANSLATIONS if translations is None else translations)
     payload = {vf1_patcher.DLL_NAME: dll,
                # Custom Save Folder: native\\build_save_folder.bat builds it beside vf1fun.dll
                vf1_patcher.SAVE_FOLDER_DLL: dll.parent / vf1_patcher.SAVE_FOLDER_DLL}

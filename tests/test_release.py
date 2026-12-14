@@ -225,7 +225,8 @@ def test_test_translations_never_ship(bundle, tmp_path):
         if "/translations/vf1/" in name:
             source = package_release.TRANSLATIONS / name.rsplit("/", 1)[1]
             assert not package_release.is_test_translation(source), name
-            assert not package_release.why_not_shipped(source, package_release.translation_record()), name
+            entry = package_release.translation_record().get(source.name)
+            assert not package_release.listing_problem(source.name, source.read_bytes(), entry), name
     french = ROOT / "translations" / "fr.tsv"
     if french.is_file() and "(TEST)" in french.read_text(encoding="utf-8-sig")[:2000]:
         assert package_release.is_test_translation(french)
