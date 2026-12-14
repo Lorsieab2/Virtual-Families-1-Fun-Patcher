@@ -350,6 +350,7 @@ e-mail)` and `Email Event: A letter from a child who left home`.
   was kept. (Restart saves the emptied family at once, so
   the record never sits over a family that is still played.)
 - **Never through a link:** when `Save <N>` or its patcher folder is a junction or symbolic link, nothing is deleted.
+- **Set-aside files stay:** the looks' `.other-<k>.dat` and the statistics' `.previous-family-`/`.unreadable-` files.
 - **Evict Family** keeps the log: everything before the `Evict Family` record belongs to the family that left; the
   next family's records follow them, its first `Generation <k>` record (numbered on from the evicted family's)
   saying `Founder (after the eviction)`, `Generation: 1` and `Note: Generation 1 of the family after the eviction
