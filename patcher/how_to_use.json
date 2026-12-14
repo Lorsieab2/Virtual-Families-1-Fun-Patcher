@@ -874,9 +874,9 @@
       "title": "Repair Saves & Logs",
       "guide": [
         "Quit the game first, then pick the save folder and the family; the logs are checked. Only what can be put right safely is offered; Check Saves & Logs lists everything else.",
-        "Tick what to do, then Repair. Your saves are backed up first, as \"Backup <date> (before repair)\", so it can be undone with Restore Saves.",
+        "Tick what to do, then Repair. Your saves are backed up first (\"Backup <date> (before repair)\"); Restore Saves undoes it. Give last names (off until ticked) names anyone in the family tree with none.",
         "Repairs: end cut-off records, set damaged data files aside (never deleted), restore long names the logs prove, and put values the game cannot hold back in its range.",
-        "Restore cut-short names and number duplicate names (Soda I, Soda II...): ticked when found. Number ... automatically is this save's own setting. Give last names (off until ticked) adds any missing.",
+        "Restore names the Details screen cut short and number duplicates (Soda I, Soda II...): ticked when found. Number ... automatically (this save's setting) numbers babies too and keeps that row ticked.",
         "Add renamed records: someone a backup or an older copy of the save proves was renamed (same looks, voice and parents; nobody else it could be) gets a record, marked as recorded afterwards.",
         "Add death and revive records: someone the Family Tree shows dead with no Death record gets one, marked as recorded afterwards; those who died with no Revive record get one (this family only).",
         "Answer the questions... asks the read-only reconciliation's questions: any answer but \"Don't know\" is kept and not asked again. Answers change nothing in the save or the logs.",
