@@ -301,6 +301,20 @@ def test_reset_values_clamps_and_rematches_the_sidecars(folder):
     assert lt.check(folder, 1).wrong == 0
 
 
+def test_reset_values_re_matches_a_time_skip_under_way(folder):
+    """Repair's reset rewrites the save, so its Time Skip file is re-matched to the new bytes with the Children files
+    (vf1_genealogy.children_rekeys): the skip under way goes on at the next load."""
+    from test_copy_slot import time_skip_file
+    data = with_value(fixture_save(), 0, 0x0C, 150)
+    (folder / "Virtual Families1.ldw").write_bytes(data)
+    skip = folder / "Virtual Families 1 Patcher Data" / "Time Skip" / "Virtual Families1.ldw.dat"
+    skip.parent.mkdir(parents=True)
+    skip.write_bytes(time_skip_file(data, 12, 3, True))
+    lt.repair(folder, 1, {"reset_values"}, processes=Processes(), now=NOW)
+    fixed = (folder / "Virtual Families1.ldw").read_bytes()
+    assert fixed != data and skip.read_bytes() == time_skip_file(fixed, 12, 3, True)
+
+
 def test_a_repair_adds_one_repaired_record_listing_each_value_reset(folder):
     """The owner (2026-12-06): "everything is important and must be logged". One record per repair run."""
     data = with_value(with_value(fixture_save(), 0, 0x0C, 150), 4, 0x3C, -900)

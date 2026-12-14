@@ -275,32 +275,20 @@ def data_file_pattern(sub: str) -> re.Pattern:
             else _ITEM_SLOTS if sub == ITEM_SLOTS else _SIDECAR)
 
 
-TIME_SKIP_MAGIC = b"VF1TSKIP"
-TIME_SKIP_SIZE = 56
-TIME_SKIP_YEARS = range(1, 73)           # time_skip.inc kTimeSkipMinYears .. kTimeSkipMaxYears
-
-
 def time_skip_under_way(data: bytes) -> tuple[int, int, bool] | None:
     """(years asked for, years done, its price paid) of a Time Skip file that holds a time skip under way; None for
     an empty record (years asked for 0: no skip was under way at the save) and for a file vf1fun would find damaged.
     A skip saved before its first step is not yet paid for (time_skip.inc charges it with that step).
 
-    time_skip.inc TimeSkipDecode: 56 bytes, "VF1TSKIP", version 1, the file's size, the save's FNV-1a 64 (+16) and
-    size (+32), the years asked for (+24), done (+28) and left (+36), charged 0 / 1 (+40), and the FNV-1a 64 of every
-    byte before it; a skip has 1 to 72 years, done + left = years asked for, at least a year left, and is charged
-    once a year is done. Which save it is bound to does not matter here: one under way is never copied."""
+    Read as time_skip.inc TimeSkipDecode reads it (vf1_genealogy.time_skip_key: the years asked for at +24, done at
+    +28, charged at +40). Which save it is bound to does not matter here: one under way is never copied."""
     import struct
-    if len(data) != TIME_SKIP_SIZE or data[:8] != TIME_SKIP_MAGIC:
-        return None
-    version, size = struct.unpack_from("<II", data, 8)
-    if version != 1 or size != len(data) or struct.unpack_from("<Q", data, len(data) - 8)[0] != gen.fnv1a64(data[:-8]):
+    if gen.time_skip_key(data) is None:
         return None
     total, done = struct.unpack_from("<ii", data, 24)
-    left, charged = struct.unpack_from("<iI", data, 36)
-    if total not in TIME_SKIP_YEARS or done < 0 or left < 1 or done + left != total or charged > 1 \
-            or (done > 0 and not charged):
+    if total == 0:
         return None
-    return total, done, charged == 1
+    return total, done, struct.unpack_from("<I", data, 40)[0] == 1
 
 
 def slot_files(folder: Path, slot: int) -> list[Path]:
