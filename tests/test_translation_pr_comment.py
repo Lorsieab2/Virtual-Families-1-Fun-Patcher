@@ -34,6 +34,8 @@ except ImportError:                                       # the text checks stil
 
 CHECK = "translations-check.yml"
 COMMENT = "translations-check-comment.yml"
+TRANSLATION_WORKFLOWS = ("accept-translation.yml", "translations-check.yml", "translations-check-comment.yml",
+                         "translations-rescan.yml")
 HEAD = "a" * 40
 NEWER = "b" * 40
 REPO = "o/r"
@@ -208,15 +210,28 @@ class CommentWorkflowTests(unittest.TestCase):
         self.assertIn("RESULT: ${{ runner.temp }}/translation-check-result/result.json", body)
         self.assertLess(body.index("uses: actions/checkout@"), body.index("uses: actions/download-artifact@"))
 
+    @staticmethod
+    def _major(text: str, action: str) -> str:
+        """The major version an action is used at: "v4" from "@v4" or from "@<commit SHA> # v4.2.2"."""
+        found = re.search(re.escape(action) + r"@(\S+)(?:[ \t]+#[ \t]*(v\S+))?", text)
+        return (found.group(2) or found.group(1)).split(".")[0]
+
     def test_actions_match_the_other_workflows(self) -> None:
         text = (WORKFLOWS / COMMENT).read_text(encoding="utf-8")
         tests_yml = (WORKFLOWS / "tests.yml").read_text(encoding="utf-8")
         for action in ("actions/checkout", "actions/setup-python"):
-            self.assertEqual(re.search(re.escape(action) + r"@(\S+)", text).group(1),
-                             re.search(re.escape(action) + r"@(\S+)", tests_yml).group(1))
+            self.assertEqual(self._major(text, action), self._major(tests_yml, action))
         upload = (WORKFLOWS / CHECK).read_text(encoding="utf-8")
-        self.assertEqual(re.search(r"actions/download-artifact@(\S+)", text).group(1),
-                         re.search(r"actions/upload-artifact@(\S+)", upload).group(1))
+        self.assertEqual(self._major(text, "actions/download-artifact"), self._major(upload, "actions/upload-artifact"))
+
+    def test_every_action_is_pinned_to_a_commit(self) -> None:
+        """Every `uses:` in the translation workflows names a full commit SHA, with its release as a comment."""
+        for path in (WORKFLOWS / name for name in TRANSLATION_WORKFLOWS):
+            uses = re.findall(r"(?m)^\s*(?:- )?uses:.*$", path.read_text(encoding="utf-8"))
+            self.assertTrue(uses, path.name)
+            for line in uses:
+                with self.subTest(workflow=path.name, line=line.strip()):
+                    self.assertRegex(line, r"uses: [\w.-]+/[\w.-]+@[0-9a-f]{40} # v\d+\.\d+\.\d+\s*$")
 
     @unittest.skipUnless(yaml, "PyYAML is not installed")
     def test_parsed(self) -> None:

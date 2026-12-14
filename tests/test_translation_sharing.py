@@ -238,8 +238,9 @@ def test_checks_as_data_and_pushes_nothing():
     rescan_yml = (ROOT / ".github" / "workflows" / "translations-rescan.yml").read_text(encoding="utf-8")
     for action, other in (("actions/checkout", tests_yml), ("actions/setup-python", tests_yml),
                           ("actions/upload-artifact", rescan_yml)):
-        ours = re.search(re.escape(action) + r"@(\S+)", text).group(1)
-        theirs = re.search(re.escape(action) + r"@(\S+)", other).group(1)
+        # The same major version: "@v4", or "@<commit SHA> # v4.2.2" where the action is pinned.
+        found = [re.search(re.escape(action) + r"@(\S+)(?:[ \t]+#[ \t]*(v\S+))?", flow) for flow in (text, other)]
+        ours, theirs = ((m.group(2) or m.group(1)).split(".")[0] for m in found)
         assert ours == theirs, action
 
 
