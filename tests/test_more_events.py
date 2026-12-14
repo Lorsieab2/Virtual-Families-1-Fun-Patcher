@@ -37,9 +37,10 @@ PACK_EVENTS = {   # the owner's items #10 and #27 (2026-12-14): the family-frien
 
 
 def test_the_packs_are_named_in_one_place_and_count_as_one_slot_each():
-    # each pack event says its pack; PACKS names each pack and the row that turns it on (More Events itself, until
-    # the owner decides whether the packs get a row of their own)
-    assert {k: v[1] for k, v in me.PACKS.items()} == {"families": "MoreEvents", "names": "MoreEvents"}
+    # each pack event says its pack; PACKS names each pack and the row that turns it on: Family Event Packs (the
+    # owner, Q62 of 2026-12-14: "the packs get their own row like VV's")
+    assert {k: v[1] for k, v in me.PACKS.items()} == {"families": "FamilyEventPacks", "names": "FamilyEventPacks"}
+    assert me.PACKS_SETTING == "FamilyEventPacks"
     manifest = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
     assert {s["id"] for s in manifest["settings"]} >= {row for _, row in me.PACKS.values()}
     assert {pack: [ev.more.id for ev in me.pack_events(pack, "VF1")] for pack in me.PACKS} == PACK_EVENTS
@@ -261,7 +262,8 @@ def test_the_mixers_join_the_roll_pick_an_event_the_log_and_the_filters():
 def test_the_mixers_on_the_game_mechanics_page():
     import vf1_game_mechanics as gm
     texts = [f.text for f in gm._more_events()]
-    assert any("74 more Random Events (30 Email Events, 44 Popup Events; 3 of them" in t for t in texts)
+    assert any("68 more Random Events (29 Email Events, 39 Popup Events; 3 of them" in t for t in texts)
+    assert any("(Family Event Packs, off by default): With More Events on too, 6 more Random Events" in t for t in texts)
     assert any(t.startswith("Popup Event: The Family Trip (") and "a tropical island $500" in t for t in texts)
     assert any(t.startswith("Email Event: Good News From School / Work (") and "1 time in 5" in t for t in texts)
 
@@ -350,6 +352,59 @@ def test_the_row():
     guides = json.loads((ROOT / "patcher" / "how_to_use.json").read_text(encoding="utf-8"))
     assert any("MoreEvents" in g["ids"] for g in guides["patches"])
     assert "More Events" in (ROOT / "release" / "How to Use.txt").read_text(encoding="utf-8")
+
+
+def test_the_family_event_packs_row_is_off_by_default_and_owners_defaults_and_select_all_tick_it():
+    """The owner (Q62, 2026-12-14): "the packs get their own row like VV's: off by default, and Owner's Defaults and
+    Select All tick it" -- the Virtual Villagers patcher's Isola Grand Event Collection row, which needs the rows that
+    run its events. Here the packs' events need More Events: ticking the row ticks it."""
+    import vf1_patcher as vp
+    import vf1_patcher_gui as gui
+    manifest = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
+    ids = [s["id"] for s in manifest["settings"]]
+    assert ids.index("FamilyEventPacks") == ids.index("MoreEvents") + 1
+    row = next(s for s in manifest["settings"] if s["id"] == "FamilyEventPacks")
+    assert (row["label"], row["default"], row["category"]) == ("Family Event Packs", False, "optional")
+    assert row["requires"] == ["MoreEvents"]
+    for words in ("Families of Every Kind", "Names, Coming Out and Presentation", "nobody is ever renamed",
+                  "With this row off, none of them can come, and Pick an Event does not list them",
+                  "Off by default; Owner's Defaults and Select All tick it.", "Not yet tested in a running game."):
+        assert words in row["description"], words
+    settings = vp.manifest_settings(manifest)
+    assert "MoreEvents" in vp.setting_prerequisites(settings)["FamilyEventPacks"]
+    assert "FamilyEventPacks" not in gui.OWNERS_DEFAULT_OFF_SETTING_IDS
+    assert "FamilyEventPacks" in vp.select_all_selection(settings)
+    every = set(settings)
+    assert "FamilyEventPacks" in vp.effective_settings_report(settings, every)["enabled"]
+    assert "FamilyEventPacks" not in vp.effective_settings_report(settings, every - {"MoreEvents"})["enabled"]
+    guides = json.loads((ROOT / "patcher" / "how_to_use.json").read_text(encoding="utf-8"))
+    guide = " ".join(next(g for g in guides["patches"] if "FamilyEventPacks" in g["ids"])["guide"])
+    for words in ("Families of Every Kind", "Names, Coming Out and Presentation", "With it off, none of them comes",
+                  "Off by default; Owner's Defaults and Select All tick it."):
+        assert words in guide, words
+    assert "Family Event Packs" in (ROOT / "release" / "How to Use.txt").read_text(encoding="utf-8")
+
+
+def test_the_table_marks_each_pack_event_and_the_dll_keeps_them_out_without_the_row():
+    """Family Event Packs: the pack events are built into vf1fun.dll with the rest, each marked in the table; the DLL
+    reads the [Patches] value FamilyEventPacks and, without it, leaves every marked event out of MeListed, which the
+    natural draw (MeReplaceNatural through MePickPerson and MeFitList), Pick an Event's list (events.inc) and a waiting
+    picked e-mail (MeDeliverPicked) all ask."""
+    inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
+    marks = {i: int(m) for m, i in re.findall(r"gMeP\d+, ([01]) \},\s+// ([EP]\d\d)$", inc, re.M)}
+    assert len(marks) == len(me.events_for("VF1"))
+    assert {i for i, m in marks.items() if m} == {ev.more.id for ev in me.events_for("VF1") if ev.more.pack}
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert "int pack;" in src.split("struct MeInfo {", 1)[1].split("};", 1)[0]
+    install = _body(src, "static void InstallMoreEvents(")
+    assert 'gMePacksOn = SettingOn(L"FamilyEventPacks", false);' in install
+    assert install.index("gMePacksOn = ") < install.index("if (!gMoreEventsOn) return;")
+    listed = _body(src, "static bool MeListed(int k) {")
+    assert "MePackAllowed(gMoreEvents[k])" in listed and "MeFiltersAllow(gMoreEvents[k])" in listed
+    assert "static bool MePackAllowed(const MeInfo &e) { return !e.pack || gMePacksOn; }" in src
+    assert "if (!MeListed(k) || !MeNeedsHold(e)) return 0;" in _body(src, "static int MeFitList(")
+    events = (NATIVE / "events.inc").read_text(encoding="utf-8")
+    assert "if (!MeListed(k)) continue;" in events
 
 
 def _body(src: str, signature: str) -> str:

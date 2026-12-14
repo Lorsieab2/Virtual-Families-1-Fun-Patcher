@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------- More Events (setting MoreEvents)
-// The Virtual Villagers patcher's "More Island Events" for Virtual Families: the owner's 74 new Random Events for
+// The Virtual Villagers patcher's "More Island Events" for Virtual Families: the owner's 68 new Random Events for
 // this game (patcher/vf1_more_events.py, the approved drafts word for word; more_events_data.inc is written from it):
-// 71 written events and More Events 2's three mixers, whose text is put together each time (MxPlay, below).
+// 65 written events and More Events 2's three mixers, whose text is put together each time (MxPlay, below), and the
+// packs' 6 written events, only with Family Event Packs (MePackAllowed, below).
 // They are Custom Events' events (custom_events.inc): the same structures, outcomes, effects, Content Filters and
 // Content Notes, and this DLL's own random numbers (CeRandom). They show in the GAME'S OWN Random Event popup, in its
 // own fonts and art (ingame_popup.inc; an Email Event in the game's e-mail look): their text scrolls, nothing is ever
@@ -30,6 +31,11 @@
 // member at home can be its person; the night and two people at home are not needed), except the needs that are
 // technically impossible without them: TV Night's TV (its group activity is watching it). Content Filters, each
 // outcome's If:, the replacement chance above and the money an event's choice may take (MeCost) are unchanged.
+//
+// Family Event Packs (setting FamilyEventPacks; the owner, Q62 of 2026-12-14: "the packs get their own row like VV's:
+// off by default, and Owner's Defaults and Select All tick it", the Virtual Villagers patcher's Isola Grand Event
+// Collection row): the packs' events (MeInfo.pack) are left out of MeListed without it, as a ticked Content Filter
+// leaves an event out, so the natural draw, Pick an Event's list and a waiting picked e-mail never have them.
 
 struct MeInfo {
     const wchar_t *title;
@@ -41,6 +47,7 @@ struct MeInfo {
     int conditions[8];              // each outcome's If: (ME_IF_*), in choice order
     const wchar_t *note;            // its Content Notes line, or 0
     CePage *page;
+    int pack;                       // 1: a pack event (vf1_more_events.PACKS), only with Family Event Packs
 };
 enum { ME_EMAIL = 1, ME_POPUP = 2 };
 enum { ME_NEED_TV = 1, ME_NEED_NIGHT = 2, ME_NEED_TWO = 3 };   // 4..6 are Virtual Families 2's weather: none here
@@ -307,8 +314,14 @@ static bool MeFiltersAllow(const MeInfo &e) {
     return true;
 }
 
+// Family Event Packs (InstallMoreEvents reads it): a pack event only with it.
+static bool gMePacksOn;
+static bool MePackAllowed(const MeInfo &e) { return !e.pack || gMePacksOn; }
+
 // A mixer touches no filter itself: its lines that touch a ticked one are left out where they are drawn (MxFits).
-static bool MeListed(int k) { return MeIsMixer(k) || (k >= 0 && k < ME_COUNT && MeFiltersAllow(gMoreEvents[k])); }
+static bool MeListed(int k) {
+    return MeIsMixer(k) || (k >= 0 && k < ME_COUNT && MePackAllowed(gMoreEvents[k]) && MeFiltersAllow(gMoreEvents[k]));
+}
 
 
 static int MxFitList(int m, int *fits);
@@ -986,6 +999,7 @@ static bool MeDeliverPicked(int k, int cost, void *scene, bool force) {
 // ---- install (VF1Fun_Startup, setting MoreEvents)
 static void InstallMoreEvents() {
     gMoreEventsOn = SettingOn(L"MoreEvents", false);
+    gMePacksOn = SettingOn(L"FamilyEventPacks", false);
     if (!gMoreEventsOn) return;
     // The replacement chance (settings.ini [MoreEvents] ReplacePercent), kept to 0..100.
     int percent = (int)GetPrivateProfileIntW(L"MoreEvents", L"ReplacePercent", ME_REPLACE_DEFAULT, SettingsPath);

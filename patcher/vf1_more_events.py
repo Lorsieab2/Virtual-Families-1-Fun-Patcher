@@ -32,7 +32,12 @@ THE PACKS (the owner's items #10 and #27, 2026-12-14).  The family-friendly even
 patcher's anthology "Love by Choice, Coming Out, Names and Presentation" are in packs: each one's "Pack:" line names
 its pack, and PACKS answers every pack question in one place (its name, the setting row that turns it on, and
 draw_slots, which counts a pack as ONE slot of the natural draw, as the Virtual Villagers patcher counts a series).
-Nobody is ever renamed by them: a new name stays in the story.
+Nobody is ever renamed by them: a new name stays in the story.  The packs have a row of their own, Family Event Packs
+(the owner, Q62 of 2026-12-14: "the packs get their own row like VV's: off by default, and Owner's Defaults and Select
+All tick it", the Virtual Villagers patcher's Isola Grand Event Collection row): it needs More Events, and settings.ini
+holds its [Patches] value FamilyEventPacks (PACKS_SETTING). The table marks each pack event (native_table) and
+vf1fun.dll leaves every marked one out of MeListed without that value: never drawn, never listed by Pick an Event,
+never played.
 """
 from __future__ import annotations
 
@@ -124,11 +129,12 @@ GROUPS = {"tv": 1, "yard": 2}            # TV Night's group activity; The Rare B
 WEATHERS = {"raining or foggy": 1}       # the Weather Machine e-mail's (Virtual Families 2)
 TRAY_ITEMS = {"small package": 1}        # A Small Package's own list
 TARGET_OTHERS = 2                        # everyone at home except the event's person
-# The packs (THE PACKS, above): id -> (name, the setting row that turns the pack on). Every pack follows More Events
-# itself for now (the owner may yet give the packs a row of their own: then only this table changes).
+# The packs (THE PACKS, above): id -> (name, the setting row that turns the pack on). Every pack is behind the one
+# row Family Event Packs (PACKS_SETTING), whose [Patches] value vf1fun.dll reads.
+PACKS_SETTING = "FamilyEventPacks"
 PACKS = {
-    "families": ("Families of Every Kind", "MoreEvents"),
-    "names": ("Names, Coming Out and Presentation", "MoreEvents"),
+    "families": ("Families of Every Kind", PACKS_SETTING),
+    "names": ("Names, Coming Out and Presentation", PACKS_SETTING),
 }
 
 MORE_CODES = {"collectible": 15, "tray_item": 16, "remove_sock": 17, "group": 18, "weather": 19}
@@ -1893,6 +1899,8 @@ def describe(ev: ce.CustomEvent, game: str = GAME) -> str:
              "their child 5+": "a child of theirs of 5 or more at home", "a job": "a job",
              "a spouse at home": "their spouse at home"}
     parts = [f"for {who}"] + [f"needs {needs[n]}" for n in needs_for(ev, game)]
+    if ev.more.pack:
+        parts.append("only with Family Event Packs")
     if money_needed(ev):
         parts.append(f"needs ${money_needed(ev)} to pay for it")
     choices = []
@@ -1981,10 +1989,11 @@ def native_table(game: str = GAME) -> str:
         infos.append(
             f"    {{ {_c(ev.title)}, {KINDS[ev.more.kind]}, {-1 if low is None else low * 20}, "
             f"{-1 if high is None else high * 20}, 0x{needs:X}u, 0x{ce.filters_mask(set(ev.content)):08X}u, "
-            f"{{ {', '.join(masks)} }}, {{ {', '.join(conds)} }}, {note}, gMeP{e_i} }},   // {ev.more.id}")
+            f"{{ {', '.join(masks)} }}, {{ {', '.join(conds)} }}, {note}, gMeP{e_i}, {1 if ev.more.pack else 0} }},"
+            f"   // {ev.more.id}")
     lines.append("// title, kind (1 Email Event, 2 Popup Event), the person's age [low, high) in age units (-1: none),")
     lines.append("// needs (bit k: NEEDS k), the event's own filters, each outcome's filters and If: (in choice order),")
-    lines.append("// its content note, its page.")
+    lines.append("// its content note, its page, 1 for a pack event (only with Family Event Packs).")
     lines.append("static const MeInfo gMoreEvents[ME_COUNT] = {")
     lines.extend(infos)
     lines.append("};")
