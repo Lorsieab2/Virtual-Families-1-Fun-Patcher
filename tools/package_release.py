@@ -61,7 +61,10 @@ def write_transparency_log() -> Path:
 
 
 TEST_MARK = "(TEST)"
-TRANSLATION_FOLDERS = (ROOT / "translations", ROOT / "patcher" / "translations" / "vf1")
+TRANSLATIONS = ROOT / "translations"       # the repository's public translations/ folder
+TRANSLATION_RECORD = "manifest.json"      # in it: scripts/translation_record.py's record of the files scanned clean
+RECORD_GAME = "vf1"
+CLEAN = "clean"
 
 
 def is_test_translation(path: Path) -> bool:
@@ -82,18 +85,73 @@ def is_test_translation(path: Path) -> bool:
     return False
 
 
-def shipped_translations(folder: Path) -> list[Path]:
-    """The accepted translations in a folder that a release ships (.tsv, the public folder's, and .txt, the older
-    patcher/translations/vf1/): every one but the "(TEST)" ones."""
-    return [p for p in sorted(list(folder.glob("*.tsv")) + list(folder.glob("*.txt"))) if not is_test_translation(p)]
+def translation_record(folder: Path = TRANSLATIONS) -> dict:
+    """translations/manifest.json's "files" ({file name: entry}), written by scripts/translation_record.py (the
+    Translation rescan and Accept translation workflows) for every translations/*.tsv that passed the VirusTotal scan
+    and the validator. A release ships only what it lists, so a missing or unreadable record stops the build."""
+    path = folder / TRANSLATION_RECORD
+    try:
+        files = json.loads(path.read_text(encoding="utf-8"))["files"]
+    except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError) as exc:
+        files = exc
+    if not isinstance(files, dict):
+        raise SystemExit(f"translations/{TRANSLATION_RECORD} is missing or unreadable ({path}: {files!r}): a release "
+                         "ships only the translations it records as scanned clean. Commit the current record "
+                         "(VT_API_KEY=<key> python -I scripts/translation_record.py, or the Translation rescan run's "
+                         "translation-manifest download) and build again.")
+    return files
+
+
+def why_not_shipped(path: Path, record: dict) -> str:
+    """Why a release leaves this translation out, or "" when it ships: the record must list it with verdict "clean",
+    a scan date, this game and exactly its SHA-256 (a file changed after the scan is not the file that was scanned),
+    and it must not be a "(TEST)" one."""
+    if path.suffix.lower() != ".tsv":
+        return "not a .tsv (the record covers translations/*.tsv only)"
+    if is_test_translation(path):
+        return 'a "(TEST)" translation, never shipped'
+    entry = record.get(path.name)
+    if not isinstance(entry, dict):
+        return f"not in translations/{TRANSLATION_RECORD} (never scanned, or flagged or refused by the record)"
+    if entry.get("verdict") != CLEAN:
+        return f"recorded {entry.get('verdict')!r}, not {CLEAN!r}"
+    if not isinstance(entry.get("scanned"), str) or not entry["scanned"].strip():
+        return "the record has no scan date for it"
+    if entry.get("game") != RECORD_GAME:
+        return f"recorded for game {entry.get('game')!r}, not {RECORD_GAME!r}"
+    if entry.get("test") is not False:
+        return 'recorded as a "(TEST)" translation, never shipped'
+    sha = hashlib.sha256(path.read_bytes()).hexdigest()
+    if entry.get("sha256") != sha:
+        return f"its SHA-256 {sha} is not the one recorded clean ({entry.get('sha256')!r})"
+    return ""
+
+
+def shipped_translations(folder: Path = TRANSLATIONS) -> tuple[list[Path], list[str]]:
+    """The translations a release ships from the public translations/ folder, and "<name>: <why>" for every one it
+    leaves out (why_not_shipped). SystemExit when the folder's record is missing or unreadable."""
+    record = translation_record(folder)
+    shipped, left_out = [], []
+    for path in sorted((p for p in [*folder.glob("*.tsv"), *folder.glob("*.txt")] if p.is_file()), key=lambda p: p.name):
+        why = why_not_shipped(path, record)
+        if why:
+            left_out.append(f"{path.name}: {why}")
+        else:
+            shipped.append(path)
+    return shipped, left_out
 
 
 def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = None,
-          translation_roots: list[Path] | None = None) -> Path:
+          translations: Path | None = None) -> Path:
     top = f"Virtual-Families-1-Fun-Patcher-{version}"
     manifest = load_manifest()
     vf1_patcher.manifest_settings(manifest)  # refuse an inconsistent manifest
     vf1_patcher.manifest_output_exe_name(manifest)  # and a forbidden exe name
+    # The translations: only the ones translations/manifest.json records as scanned clean, with their exact bytes
+    # (a missing or unreadable record stops the build here, before anything is written).
+    shipped, left_out = shipped_translations(TRANSLATIONS if translations is None else translations)
+    for line in left_out:
+        print(f"translations: left out {line}")
     payload = {vf1_patcher.DLL_NAME: dll,
                # Custom Save Folder: native\\build_save_folder.bat builds it beside vf1fun.dll
                vf1_patcher.SAVE_FOLDER_DLL: dll.parent / vf1_patcher.SAVE_FOLDER_DLL}
@@ -146,11 +204,10 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
     for path in sorted((ROOT / "src" / "picture_kit").iterdir()):
         if path.is_file():
             files[f"picture_kit/{path.name}"] = path.read_bytes()
-    # The accepted translations (the repository's public translations/ folder, and the older
-    # patcher/translations/vf1/), never a "(TEST)" one (the owner: "Only exclude TEST files").
-    for folder in (translation_roots if translation_roots is not None else TRANSLATION_FOLDERS):
-        for path in shipped_translations(folder):
-            files.setdefault(f"translations/vf1/{path.name}", path.read_bytes())
+    # The accepted translations (the repository's public translations/ folder) that its record lists clean, never a
+    # "(TEST)" one (the owner: "Only exclude TEST files").
+    for path in shipped:
+        files[f"translations/vf1/{path.name}"] = path.read_bytes()
     for path in sorted(vf1_patcher.TREE_PICTURES.glob("*.png")):   # the Family Tree Maker's own pictures
         files[f"tree_pictures/{path.name}"] = path.read_bytes()
     for name in vf1_patcher.PATCHER_ICON_FILES:   # Virtual Families 1's own icon, on the patcher's windows

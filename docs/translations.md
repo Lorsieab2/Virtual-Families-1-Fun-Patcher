@@ -195,8 +195,11 @@ Every accepted translation is in the repository's public [`translations/`](../tr
 file per language: `translations/<language code>.tsv` (`fr.tsv`, `pt-BR.tsv`), and `<code>-<credit>.tsv` when that
 language already has a file (`fr-ann-lee.tsv`, then `fr-ann-lee-2.tsv`: ASCII, lower case, `a-z 0-9 -`, at most 40
 letters; nothing is ever overwritten). The content is the same format as above (only the name and the `.tsv`
-extension differ). The older `patcher/translations/vf1/*.txt` place is still read. A release ships every accepted
-file except a "(TEST)" one (its language name or credit starts with "(TEST)", or its file name says it).
+extension differ). The older `patcher/translations/vf1/*.txt` place is still read. A release
+(`tools/package_release.py`) ships a file only when `translations/manifest.json` records it scanned clean with exactly
+its SHA-256: a flagged, unscanned or since-changed file is left out and named in the build's output, and the build
+stops when the record is missing or unreadable. It never ships a "(TEST)" one (its language name or credit starts
+with "(TEST)", or its file name says it).
 `translations/fr.tsv`, "(TEST) - French AI Translation" (credit "(TEST) AI translation"), is one: an AI translation of
 every line, the game's and the patches', for trying out.
 
