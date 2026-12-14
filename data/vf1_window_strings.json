@@ -26633,6 +26633,14 @@
    ]
   },
   {
+   "name": "save_backup.not_inside",
+   "english": "This backup cannot be restored: {file} is not a place inside {folder}. Nothing was changed.",
+   "room": 273,
+   "where": [
+    "patcher/vf1_save_backup.py"
+   ]
+  },
+  {
    "name": "save_backup.not_normal",
    "english": "its speed is {speed}; only a family at Normal is paused",
    "room": 165,
