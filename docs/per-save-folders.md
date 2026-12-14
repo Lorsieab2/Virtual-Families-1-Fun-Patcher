@@ -1,0 +1,114 @@
+# One folder per save (owner #38): the inventory, the target layout and the routing rules
+
+The owner asked for every file the patcher keeps about a save to sit in one folder per save, so a save's patcher
+files can be found, copied or deleted together (Virtual Villagers did the same: its `docs/per-save-folders.md` and
+`src/vv_save_layout.py`). This page is the Virtual Families 1 side: what is written per save today, where it goes,
+what never moves, and the rules every reader and writer will follow. Each row was checked against the source; a
+`file:line` names the line that builds the path or touches the file.
+
+NOTHING MOVES AUTOMATICALLY. Every reader and writer builds today's path and asks the router
+(`patcher/vf1_save_layout.py`; later its native twin) where the file is. Only the player's own "Move Files to Save
+Folders..." (Repair Saves & Logs, a later step) moves files, and only once every installed DLL routes too.
+
+`<save>` is the game's save folder, `Documents\LDW\<exe name cut at its first dot>` (or the picked folder's
+`LDW\<name>`; `native/common/save_folder.h`). `<save file>` is `Virtual Families<n>.ldw`: n = 1..5 is slot n's save,
+n + 20 and n + 40 its two older copies (`docs/vf1-save-format.md` section 1.1; `patcher/vf1_save.py`
+`slot_of_save_number` 444-452).
+
+## 1. Inventory: the older layout, `<save>\Virtual Families 1 Patcher Data`
+
+One folder shared by every save; each kind has its own subfolder and each file is named after its save file.
+"Numbers" says which save files have one: `S` only, or `S, S+20, S+40` (the file follows the game's rotation).
+
+| Kind (folder) | File | Numbers | Native writer: path, write, set aside, rotate | Native readers | Python readers and writers |
+|---|---|---|---|---|---|
+| (the folder itself) | `Slot <S>.ini` | S (1..5) | vf1fun `features.inc` PatcherDataFolder 67-75, SidecarPath 77-83 (`"\\Slot %d.ini"` 81), SaveVillageState 111 (WritePrivateProfileString) | `features.inc` LoadVillageState 85 | `vf1_save.file_owner` 468-472; `vf1_copy_slot.slot_files` 277; `vf1_move_slot.slot_of_relative` 140, target 160; `vf1_log_tools._check_slot_ini` 853-854 |
+| `Children` | `<save file>.dat`, `.dat.tmp`, `<save file>.unreadable-<k>.dat` | S, S+20, S+40 | vf1kids `vf1kids.cpp` SidecarPath 585 (literal 596), EnsureFolders 609-623, WriteSidecar 672 (temp 706, replace 714), MoveAside 719 (727), RotateSidecars 852 (delete 869, S to S+20 873, delete 875) | `vf1kids.cpp` AfterLoad 796 | `vf1_genealogy` CHILDREN_FOLDER 46, `children_sidecar_path` 192-193 (read 555), `children_rekeys` 350 (361); `vf1_save.file_owner` 473; `vf1_copy_slot` DATA_FOLDERS 260, `slot_files` 269-289; `vf1_move_slot.slot_everything` 115-122; `vf1_delete_slot._discover` 137; `vf1_log_tools` SIDECARS 156-160, `_check_sidecars` 746; `vf1_last_names._plan_files` 801 (836-842); `vf1_rename_family` 423; `vf1_game_speed` 450, 601; `vf1_save_backup._rematch_children` 608 (621) |
+| `Revive` | the same three names | S, S+20, S+40 | vf1revive `vf1revive.cpp` SidecarPath 437 (448), WriteSidecar 516 (540, 548), MoveAside 552 (559), RotateSidecars 670 (684, 687, 689) | `vf1revive.cpp` AfterLoad 617 | `vf1_revive_backfill` FOLDER 56, `sidecar_path` 115-116 (553), its copies `Revive\Before Backfill <date>\` 619-624; `vf1_genealogy` REVIVE_FOLDER 47, `children_rekeys` 361; `vf1_save.file_owner` 481; `vf1_log_tools` SIDECARS 156-160, 1270, 1284; and every Children reader above that loops over the kinds |
+| `Skin Tones` | the same three names | S, S+20, S+40 | vf1skin `vf1skin.cpp` SidecarPath 2663 (2674), WriteSidecar 2749 (2779, 2787), MoveAside 2791 (2798), RotateSidecars 2904 (2910, 2913, 2915) | `vf1skin.cpp` AfterLoad 2848 | `vf1_skin_tones` FOLDER 80, `sidecar_path` 244-247 (S 359, S+20 368); `vf1_people_pictures` SKIN_FOLDER 1203, `skin_file` 1206-1210; `vf1_genealogy` SKIN_FOLDER 48; `vf1_save.file_owner` 489; `vf1_log_tools` SIDECARS 156-160 |
+| `Outfits` | `<save file>.dat`, `.dat.tmp`, `.unreadable-<k>.dat` | S | vf1fun `outfits.inc` OutfitPaths 259 (267), OutfitMoveAside 274, OutfitsAfterSave 311 (temp 327) | `outfits.inc` OutfitsAfterLoad 288 | `vf1_people_pictures` OUTFITS_FOLDER 1137, `outfit_sidecar` 1144-1147; `vf1_save.file_owner` 511; `vf1_copy_slot` DATA_FOLDERS 260 |
+| `Item Slots` | `<save file>.dat`, `.dat.tmp`, `.unreadable-<k>.dat`, **`.earlier-<k>.dat`** | S | vf1slots `vf1slots.cpp` Paths 462 (`"\\Item Slots"` 473), MoveAside 482 (496), AfterSave 548 (earlier 559, folders 567-568, temp 570, replace 577) | `vf1slots.cpp` AfterLoad 507 (517) | `vf1_save.file_owner` 519; `vf1_copy_slot` ITEM_SLOTS 137, DATA_FOLDERS 260 |
+| `Event Mail` | `<save file>.dat`, `.dat.tmp`, `.unreadable-<k>.dat` | S | vf1fun `event_mail.inc` EvMailPaths 158 (166), EventMailAfterSave 395, EvMailWrite 408 (temp 417, replace 424), set aside with OutfitMoveAside 278, 307, 370 | `event_mail.inc` EventMailAfterLoad 335 | `vf1_genealogy` EVENT_MAIL_FOLDER 49, `children_rekeys` 361; `vf1_save.file_owner` 529; `vf1_copy_slot` EVENT_MAIL 134 (moved and deleted, never copied) |
+| `Time Skip` | `<save file>.dat`, `.dat.tmp`, `.unreadable-<k>.dat` | S | vf1fun `time_skip.inc` TimeSkipPaths 389 (397), TimeSkipAfterSave 447 (temp 470, replace 477), set aside 422, 426 | `time_skip.inc` TimeSkipAfterLoad 406 | **none** (Copy, Move, Delete and `file_owner` do not know it yet: plan step 0) |
+| `Last Names` | `<save file>.dat`, `.dat.tmp`, **`<save file>.earlier-<k>.dat`** | S | vf1last `vf1last.cpp` LastNamesPath 313 (`"\\Last Names\\"` 322), WriteOut 531 (temp 539, replace 546), NewFamily 911 (earlier 921-930) | `vf1last.cpp` 374 | `vf1_last_names` FOLDER 58, `record_path` 271-272 (332, 347, 1016); `vf1_log_tools._check_last_names` 790-791, 981; `vf1_save.file_owner` 504; `vf1_copy_slot` LAST_NAMES 135-136 |
+| `Names` | `<save file>.txt`, `.txt.tmp` | S | vf1text `names.inc` NamesPath 80 (`"\\Names\\"` 90), WriteBook 251 (folders 275-276, temp 279, replace 286) | `names.inc` 176 | `vf1_names` FOLDER 40, `names_path` 56-57; `vf1_rename_family.stored_name` 349 (356); `vf1_last_names` 1014-1020; `vf1_log_tools._check_names` 673-674, 976; `vf1_save.file_owner` 497; `vf1_copy_slot` 523 |
+| `Custom Events` | `Written Events.dat` | **every save** | vf1fun `custom_events.inc` CeWrittenPath 146 (`"\\Custom Events"` 149, 151; the older `Written Custom Events.dat` 155-170) | the same | none |
+
+## 2. Inventory: already per save, `<save>\Virtual Families 1 Patcher\Save <S>`
+
+`vf1_genealogy.slot_root` 187-189. Copy, Move, Delete and Back Up Saves already carry this folder whole.
+
+| File | Writer | Readers |
+|---|---|---|
+| `Logs\Family History\Family History <k>.txt` | vf1logs `vf1logs.cpp` kSaves 501, SlotRoot 503-509, HistoryFile 511-517 | `vf1stats/family_stats.h` FsLogPath 299; `vf1_family_history` 119; `vf1_reconcile` 262; `vf1_rename_family` 436; `vf1_backup_details` 111-113 |
+| `Daily Changes\Daily Changes.dat` (and `.tmp`) | `vf1logs.cpp` DailyPath 1168-1175 | the same |
+| `Statistics\Family Statistics.txt`, `.dat` | `vf1logs.cpp` StatisticsAfterSave 2709 (SlotRoot 2712) hands the root to `vf1stats/family_stats.h` FsPath 717-720, FsAfterSave 722 (726-729) | `vf1_log_tools._check_statistics` 825-826 |
+| `Data\Original Looks\Original Looks - Save <S>.dat`, `Data\Gender Presentation\...`, `Data\Head Look\...` (and `.tmp`, `.other-<k>.dat`) | `vf1looks/looks_common.h` DataPath 193-202 (temp 239, `.other-` 273); kinds in `vf1origlook.cpp` 22, `vf1gender.cpp` 27, `vf1headlook.cpp` 23 | `vf1_looks_files.path` 37-38 |
+| `Data\Sex Changes\Sex Changes - Save <S>.txt` | `vf1gender.cpp` 222 | `vf1_sex_changes.path` 42-44 |
+| `Data\Family Tree\...` (the `.tree` file, the edits, exported and pasted pictures) | `vf1_family_tree.data_folder` 1543-1545; `vf1_tree_memory` 44 | the Family Tree Maker |
+| `Family Tree\...` (the page, pictures and report) | `vf1_family_tree.reports_folder` 1548-1550 | the Family Tree Maker |
+| `Logs\Reconciliation\...` | `vf1_reconcile` 538 | the same |
+| `Backups\Replaced by copy <date>\...` | `vf1_copy_slot` REPLACED 131 | nothing (kept for the player) |
+
+Start Over and a new family wipe this folder: vf1logs `vf1logs.cpp` DeleteTree 1378-1412 and WipeSlot 1414-1424
+(called at 1718 and 2589) delete everything in it except any `Backups` folder and every picture (IsPicture 1373).
+Nothing in `Virtual Families 1 Patcher Data` is touched by it today.
+
+## 3. Not per save, never moved
+
+- `Virtual Families0.ldw` (the options file), `ldwLog.txt` and `ldwLog <n>.txt` (vf1gamelog), the saves themselves.
+- `Virtual Families 1 Patcher Data\Slot <S>.ini` (owner's answer: leave it).
+- `Virtual Families 1 Patcher Data\Custom Events\Written Events.dat` (every save's).
+- `Statistics`, `Daily Changes`, `Family Tree` and `Logs` stay where they are inside `Save <S>` (owner's answer).
+- Every DLL's own log (`vf1kids.log` and the others), beside the DLLs in `Virtual Families 1 Patcher Files`.
+- The earlier family's files, promised never to be deleted: `Item Slots\<save file>.earlier-<k>.dat` and
+  `Last Names\<save file>.earlier-<k>.dat`. They stay in the older layout, where no wipe reaches them.
+- The Revive backfill's copies, `Revive\Before Backfill <date>\...` (several saves' files in one folder).
+- `Backups` (the save folder's own and any inside `Save <S>`).
+
+## 4. The target layout
+
+    <save>\Virtual Families 1 Patcher\Save <S>\Data\<Kind>\<today's file name>
+
+`<Kind>` is the folder name from section 1 (`Children`, `Revive`, `Skin Tones`, `Outfits`, `Item Slots`, `Event Mail`,
+`Time Skip`, `Last Names`, `Names`) and the file keeps its name, older copies included: slot 1's
+`Virtual Families21.ldw.dat` (its first older copy) goes to `Save 1\Data\Children\Virtual Families21.ldw.dat`. A helper
+file (`.tmp`, `.unreadable-<k>.dat`) goes with its file. The path is 7 characters longer than today's.
+
+## 5. The routing rules (`patcher/vf1_save_layout.py`)
+
+`per_save_place(old)` maps an older-layout path to its place in the save's own folder (names only, nothing is read),
+or None when it does not move (section 3, or not a save's file). `route(old)` is the one place to read AND write it:
+
+1. A new place that does not fit MAX_PATH is never used: the older one stays (see "Fits").
+2. Only the older place has the file: the older place.
+3. Only the new place has it: the new place.
+4. Both have it (an older patch wrote after the move, or a backup was restored): the one written last; a tie, the new.
+5. Neither has it: the new place once the save's own `Data\<Kind>` folder exists (the move made it), else the older
+   place. A folder that exists but is empty therefore takes the next file.
+
+Rule 5 differs from Virtual Villagers (which always picks the new place): here the Python side switches to the
+router (step 4) before the DLLs do (steps 5 and 6), so until the player moves a kind no file may start in a place an
+older DLL does not read. The same rule is how a "log" folder is routed in Virtual Villagers ("the new folder once it
+exists"); Virtual Families has no logs in the older layout, so there is nothing else to route.
+
+`both_places(old)` lists every place the file is, older first, for the readers that must see both (Copy, Move,
+Delete, the checks).
+
+**Fits.** A path fits when its length plus 32 (room for the longest helper name) is below MAX_PATH (260), its length
+being the longer of its UTF-16 units (a character outside the Basic Multilingual Plane counts 2, as Windows counts it)
+and its bytes in the ANSI code page (the DLLs build these paths as ANSI strings). The native router must count the
+same way, so both sides always pick the same place.
+
+## 6. Decisions (main PC, 2026-12-13)
+
+- Approved: the shared router in every sidecar DLL, with a Virtual Families marker string (not Virtual Villagers'
+  literal, which the log DLLs already contain).
+- Start Over and a new family delete the moved sidecars, as Virtual Villagers does, but NEVER the "earlier" files
+  (they never move, section 3).
+- File names are kept. `Slot <S>.ini`, Statistics, Daily Changes and the Family Tree stay where they are.
+- The move tool writes one Run Log line per file and one Repairs Made record per save.
+- Copy leaves an in-progress Time Skip out (as it does Event Mail) and says so in its report.
+
+Open for the main PC: should a wipe also keep the `.unreadable-<k>.dat` files once they sit inside `Save <S>` (each
+DLL promises "never deleted"), as it keeps pictures?
