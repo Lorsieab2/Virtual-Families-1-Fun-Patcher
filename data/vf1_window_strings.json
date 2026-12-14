@@ -7870,7 +7870,7 @@
   },
   {
    "name": "gui.family_roster_intro",
-   "english": "Writes one text file listing every family member of the chosen save: name, age, sex, head and body, parents, spouse, career, skin tone, whether they are alive and whether they were revived. It goes in <save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Family Roster, replacing the one written before. The save is only read, so the game may be running.",
+   "english": "Writes one text file listing the family members living at home in the chosen save (only the living, as the Virtual Villagers roster; the departed stay in the logs and on the family tree): name, age, sex, head and body, parents, spouse, career, skin tone and whether they were revived. It goes in <save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Family Roster, replacing the one written before. The save is only read, so the game may be running.",
    "room": 1000,
    "where": [
     "patcher/vf1_patcher_gui.py"

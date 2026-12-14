@@ -839,7 +839,10 @@ its windows has scroll bars, shown while it needs them.
                     Pick a save folder and a family, then Write Family
                     Roster (the Family Tree Maker's Tools menu writes the
                     open family's too). It writes one text file listing
-                    every family member, the living and the dead: name,
+                    the family members living at home: only the living,
+                    as the Virtual Villagers roster. The dead, those who
+                    left home or the house and babies not yet born stay
+                    in the logs and on the family tree. Each has a name,
                     generation, age, sex, head and body, skin tone,
                     career, likes and dislikes, spouse, parents (with
                     their head and body) and whether they were revived.

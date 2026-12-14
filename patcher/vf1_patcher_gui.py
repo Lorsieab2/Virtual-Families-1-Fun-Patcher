@@ -4850,11 +4850,12 @@ class VF1PatcherGUI:
         title = T("gui.family_roster", "Write Family Roster")
         dialog, frame = self._scrolling_dialog(title)
         ttk.Label(frame, text=T("gui.family_roster_intro",
-                                "Writes one text file listing every family member of the chosen save: name, age, sex, "
-                                "head and body, parents, spouse, career, skin tone, whether they are alive and whether "
-                                "they were revived. It goes in <save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs"
-                                "\\Family Roster, replacing the one written before. The save is only read, so the game "
-                                "may be running."),
+                                "Writes one text file listing the family members living at home in the chosen save "
+                                "(only the living, as the Virtual Villagers roster; the departed stay in the logs and on "
+                                "the family tree): name, age, sex, head and body, parents, spouse, career, skin tone and "
+                                "whether they were revived. It goes in <save folder>\\Virtual Families 1 Patcher\\Save "
+                                "<N>\\Logs\\Family Roster, replacing the one written before. The save is only read, so "
+                                "the game may be running."),
                   wraplength=560, justify="left").grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, 10))
         folder_var = tk.StringVar()
         problem_var = tk.StringVar()

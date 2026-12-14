@@ -786,7 +786,8 @@
       "section": "Tools",
       "title": "Write Family Roster",
       "guide": [
-        "Writes one text file listing every family member of the save you pick, the living and the dead: the Virtual Villagers patcher's Village Population, for a family.",
+        "Writes one text file listing the family members living at home in the save you pick: only the living, as the Virtual Villagers patcher's Village Population lists them.",
+        "The dead, those who left home (college, Boarding School, The Talent Scout) or the house (Divorce Spouse) and babies not yet born are not listed: they stay in the logs and on the family tree.",
         "Each family member has their name, generation, age, sex, head and body, skin tone, career, likes and dislikes, spouse, parents (with their head and body), and whether they were revived.",
         "Pick the save folder and the family, then Write Family Roster. The Family Tree Maker's Tools menu writes the open family's roster too.",
         "The file is <save folder>\\Virtual Families 1 Patcher\\Save <N>\\Logs\\Family Roster\\Family Roster.txt; more than 256 people go on in Family Roster 2.txt and so on.",

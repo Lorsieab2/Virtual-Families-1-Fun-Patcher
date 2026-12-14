@@ -73,24 +73,35 @@ def test_the_roster_of_a_real_six_generation_save_is_the_golden_file(tmp_path):
     folder = make_save_folder(tmp_path)
     written = roster.write_roster(folder, 1, when=WHEN)
     path = folder / "Virtual Families 1 Patcher" / "Save 1" / "Logs" / "Family Roster" / "Family Roster.txt"
-    assert written.paths == [path] and written.people == 43 and written.living == 8 and not written.removed
+    assert written.paths == [path] and written.people == 6 and not written.removed
     assert text_of(path) == GOLDEN.read_text(encoding="utf-8")
     assert sorted(p.name for p in path.parent.iterdir()) == ["Family Roster.txt"]
+
+
+def test_the_real_save_lists_its_six_family_members_at_home_and_no_one_else(tmp_path):
+    """43 family members in the records: 35 died or no longer in the house, Input and Dico alive but left home (the
+    save's left-home flag), and six at home -- the six listed."""
+    folder = make_save_folder(tmp_path)
+    village = gen.load_village(folder, gen.GAME, 1)
+    assert len(village.known()) == 43 and sorted(p.name for p in village.known() if p.left_home) == ["Dico", "Input"]
+    text = text_of(roster.write_roster(folder, 1, when=WHEN).paths[0])
+    names = [b.split("\n")[1][len("  Name: "):] for b in blocks(text)]
+    assert sorted(names) == ["Bengor", "Fabiana", "Francone", "Pennella", "Tilde", "Vesta"]
+    assert "\nFamily members at home: 6\n" in text
+    for gone in ("Input", "Dico", "Soonie", "Franco", "Gregor"):
+        assert f"  Name: {gone}\n" not in text, gone
 
 
 def test_each_field_is_read_from_the_save_and_the_patchers_files(tmp_path):
     text = text_of(roster.write_roster(make_save_folder(tmp_path), 1, when=WHEN).paths[0])
     by_name = {b.split("\n")[1][len("  Name: "):]: b for b in blocks(text)}
     vesta = by_name["Vesta"]
-    for line in ("  Generation: VI", "  Sex: Female", "  Alive: yes", "  Spouse: Bengor", "  Parents:",
-                 "  Revived: no"):
+    for line in ("  Generation: VI", "  Sex: Female", "  Spouse: Bengor", "  Parents:", "  Revived: no"):
         assert line + "\n" in vesta + "\n", (line, vesta)
     assert "  Revived: yes" in by_name["Pennella"] and "  Skin tone: Deep brown" in by_name["Pennella"]
-    assert "  Left home: yes" in by_name["Input"]
     assert "  Career: Silverware Polisher, Master" in by_name["Bengor"]
-    founder = by_name["Soonie"]
-    assert "  Alive: no (died)" in founder and "Parents:" not in founder        # no recorded parents: no block
-    assert "  Alive: no (no longer in the house)" in by_name["Franco"]
+    assert "Parents:" not in by_name["Bengor"]          # married in, no recorded parents: no block
+    assert "Alive:" not in text and "Left home" not in text
 
 
 def test_the_save_and_the_other_files_are_only_read(tmp_path):
@@ -112,7 +123,58 @@ def test_writing_again_replaces_the_roster(tmp_path):
 def test_an_empty_family_writes_the_heading_and_no_one(tmp_path):
     written = roster.write_roster(tmp_path, 2, when=WHEN, village=synthetic(0, tribe=""))
     assert text_of(written.paths[0]) == ("Virtual Families 1 Family Roster\nFamily: (no name) (Save 1)\n"
-                                         "Written: 2026-12-14 09:30:00\nFamily members: 0 (0 living)\n\n")
+                                         "Written: 2026-12-14 09:30:00\nFamily members at home: 0\n\n")
+
+
+# ------------------------------------------------------------------ only the living, like Virtual Villagers
+def every_kind_of_member() -> gen.Village:
+    """One family member of each kind the records hold: at home (one expecting twins, one adopted, one revived), and
+    gone -- died, left home for college or Boarding School (alive, the save's left-home flag), taken by The Talent
+    Scout, divorced away, no longer in the house -- and two babies on the way."""
+    P = gen.Person
+    people = {
+        0: P(0, "Athome", 10, 11, sex="Male", age=800, alive=True, birth_record=0, partner=1),
+        1: P(1, "Widow", 12, 13, sex="Female", age=700, gone="died", cause="Old age", birth_record=1),
+        2: P(2, "College", 14, 15, sex="Female", age=360, alive=True, left_home=True, father=0, mother=1,
+             left_how="College is going to college!", birth_record=2),
+        3: P(3, "Boarding", 16, 17, sex="Male", age=240, alive=True, left_home=True, father=0, mother=1,
+             left_how="Boarding School", birth_record=3),
+        4: P(4, "Scouted", 18, 19, sex="Female", age=300, gone="left", left_home=True, father=0, mother=1,
+             event="The Talent Scout", birth_record=4),
+        5: P(5, "Divorced", 20, 21, sex="Female", age=600, gone="left", divorced=True, partner=0,
+             event="Divorce Spouse", birth_record=5),
+        6: P(6, "Gone", 22, 23, sex="Male", age=500, gone="left", birth_record=6),
+        7: P(7, "Mother", 24, 25, sex="Female", age=520, alive=True, expecting=True, partner=0, birth_record=7),
+        8: P(8, "Unborn", 26, 27, sex="Male", upcoming=True, father=0, mother=7, birth_record=8),
+        9: P(9, "Unborn twin", 28, 29, sex="Female", upcoming=True, father=0, mother=7, birth_record=9),
+        10: P(10, "Adoptee", 30, 31, sex="Male", age=100, alive=True, adopted=True, event="The Little Visitor",
+              birth_record=10),
+        11: P(11, "Revived", 32, 33, sex="Female", age=420, alive=True, father=0, mother=1, birth_record=11),
+    }
+    village = gen.Village(gen.GAME, 1, "Everykind", people)
+    gen.finish(village)
+    return village
+
+
+def test_only_the_living_at_home_are_listed_like_the_virtual_villagers_roster(tmp_path):
+    """The owner (#40): "Only the living, like VV". The Virtual Villagers roster writes a villager only when
+    living_villager passes (native/population_export/population_export.c:983-988, used at 1731): a live record of the
+    village, not a look-alike, health above 0. So the roster lists the family members living at home; the dead, those
+    who left home or the house, and the babies not yet born stay in the logs and the family tree."""
+    written = roster.write_roster(tmp_path, 1, when=WHEN, village=every_kind_of_member())
+    text = text_of(written.paths[0])
+    names = [b.split("\n")[1][len("  Name: "):] for b in blocks(text)]
+    assert sorted(names) == ["Adoptee", "Athome", "Mother", "Revived"]
+    assert written.people == 4 and "\nFamily members at home: 4\n" in text
+    for gone in ("Widow", "College", "Boarding", "Scouted", "Divorced", "Gone", "Unborn", "Unborn twin"):
+        assert f"  Name: {gone}\n" not in text, gone
+    for word in ("Alive:", "Cause of death", "Left home", "(at death)"):
+        assert word not in text, word
+    by_name = {b.split("\n")[1][len("  Name: "):]: b for b in blocks(text)}
+    # The departed are still named where a living member's own block names them, as Virtual Villagers' Parents.
+    assert "  Spouse: Widow\n" in by_name["Athome"] and "    Mother: Widow\n" in by_name["Revived"]
+    assert "  Expecting: yes\n  Babies on the way: 2\n" in by_name["Mother"]
+    assert roster.describe(written).startswith("Write Family Roster: Everykind (Save 1): 4 family members at home ")
 
 
 # ------------------------------------------------------------------ 256 a file
@@ -124,7 +186,7 @@ def test_a_family_over_256_people_goes_on_in_a_second_file(tmp_path):
     assert len(blocks(one)) == 256 and len(blocks(two)) == 44
     assert "File 1 of 2: family members 1 to 256\n" in one and "File 2 of 2: family members 257 to 300\n" in two
     assert blocks(two)[0].startswith("Family member 257\n  Name: Member 257\n")
-    assert "Family members: 300 (300 living)" in one and "Family members: 300 (300 living)" in two
+    assert "Family members at home: 300\n" in one and "Family members at home: 300\n" in two
 
 
 def test_a_smaller_family_deletes_the_files_a_larger_one_left(tmp_path):
@@ -193,7 +255,7 @@ def test_a_save_folder_past_the_path_limit(tmp_path):
 
 def test_the_run_log_line_names_the_family_the_count_and_the_file(tmp_path):
     written = roster.write_roster(make_save_folder(tmp_path), 1, when=WHEN)
-    assert roster.describe(written) == (f"Write Family Roster: Lorsieab2 (Save 1): 43 family members (8 living) "
+    assert roster.describe(written) == (f"Write Family Roster: Lorsieab2 (Save 1): 6 family members at home "
                                         f"written to {written.paths[0]}.")
     two = roster.write_roster(tmp_path, 2, when=WHEN, village=synthetic(300))
     assert "(and 1 more files beside it)" in roster.describe(two)
@@ -256,9 +318,9 @@ def test_the_dialog_writes_the_chosen_familys_roster_and_logs_it(app):
         assert str(dialog._vf1_go_button.cget("state")) == "normal"
         dialog._vf1_start()
         path = roster.roster_path(app.save, 1)
-        assert lp.long_path(path).is_file() and len(blocks(text_of(path))) == 43
+        assert lp.long_path(path).is_file() and len(blocks(text_of(path))) == 6
         log = app.log_text.get("1.0", "end")
-        assert f"Write Family Roster: Lorsieab2 (Save 1): 43 family members (8 living) written to {path}." in log
+        assert f"Write Family Roster: Lorsieab2 (Save 1): 6 family members at home written to {path}." in log
         assert app.shown[-1][0] == "showinfo" and str(path) in app.shown[-1][1][1]
         assert "Write Family Roster" in app.status_var.get()
     finally:
@@ -307,8 +369,8 @@ def test_the_family_tree_makers_tools_menu_writes_the_roster(tk_root, tmp_path, 
         assert "Write Family Roster" in labels
         tools.invoke(labels["Write Family Roster"])
         path = roster.roster_path(folder, 1)
-        assert len(blocks(text_of(path))) == 43
-        assert logged and logged[0].startswith("Write Family Roster: Lorsieab2 (Save 1): 43 family members")
+        assert len(blocks(text_of(path))) == 6
+        assert logged and logged[0].startswith("Write Family Roster: Lorsieab2 (Save 1): 6 family members at home")
         assert "Family Roster" in ed.status.get() and str(path) in shown[-1][1]
     finally:
         ed.destroy()

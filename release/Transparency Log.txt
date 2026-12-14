@@ -275,8 +275,10 @@ Check Saves & Logs / Repair Saves & Logs (Tools tab, only when you use them)
 
 Write Family Roster (Tools tab and the Family Tree Maker's Tools menu, only when you use it)
 --------------------------------------------------------------------------------------------
-- Writes one text file listing every family member of one save (the Virtual Villagers Fun Patcher's
-  Village Population roster): Virtual Families 1 Patcher\Save <N>\Logs\Family Roster\Family Roster.txt,
+- Writes one text file listing the family members living at home in one save (only the living, as the
+  Virtual Villagers Fun Patcher's Village Population roster; the dead, those who left home or the house and
+  babies not yet born stay in the logs and on the family tree):
+  Virtual Families 1 Patcher\Save <N>\Logs\Family Roster\Family Roster.txt,
   256 people a file (Family Roster 2.txt and so on; higher-numbered files a larger family left are deleted).
 - Reads the save, the Names, Skin Tones and Revive files and the Family History log, and writes nothing else.
 - Each file goes to a .tmp file first and is moved over the old one, so a failed write leaves the old roster
