@@ -22,7 +22,8 @@ interrupted it still counts when dropped". VF1 gets the second one too, duplicat
   "the item itself should visually still be able to be picked up by children as normal (stock game)"; (2026-12-12)
   "No, never twice". Every child at home, the dropped one included, gets one copy at the drop (a first one into the
   collection, a later one sold online); the item stays until the dropped child's own stock pickup takes it; a
-  credited child's later pickup or delivery of it pays nothing; and the Family History record lists who got it.
+  credited child's later pickup or delivery of it pays nothing; and the Family History record lists who got it. A
+  child dropped with no other child at home is credited the same way, as the Virtual Villagers patcher's (2026-12-13).
 """
 import os
 import re
@@ -563,15 +564,49 @@ def test_a_mess_is_not_shared(emu):
     assert emu.call(emu.dll_export("T_Count")) == 0 and not any(c[0] == "PlanToGo" for c in emu.calls)
 
 
-def test_an_only_child_is_the_stock_game(emu):
-    emu.call(emu.dll_export("T_InstallTogether"))
-    emu.call(emu.dll_export("T_Capture"))
-    yard_item(emu, 0, 0x7A, 700, 800)
-    present(emu, 0, age=8 * 20, x=700, y=800)
-    present(emu, 6, age=30 * 20)
-    emu.w32(villager(0) + 0x1358C, 0xFFFFFFFF)
+def _only_child(e):
+    e.call(e.dll_export("T_InstallTogether"))
+    e.call(e.dll_export("T_Capture"))
+    yard_item(e, 0, 0x7A, 700, 800)
+    present(e, 0, age=8 * 20, x=700, y=800, name="Ann")
+    present(e, 6, age=30 * 20, name="Mom")
+    e.w32(villager(0) + 0x1358C, 0xFFFFFFFF)
+
+
+def test_an_only_child_is_credited_at_the_drop_as_vvs(emu):
+    """The owner (2026-12-13, batch A #4): a child dropped with no other child to collect with is treated as the
+    Virtual Villagers patcher treats it (vvfp_all_children_collect.c: the dropped child is always credited at the drop,
+    with no test for others): one copy at the drop, the item stays for its own stock pickup, which pays nothing more,
+    nobody runs over, and the drop is a Family History record like any other."""
+    _only_child(emu)
     assert drop(emu, 0) == 1
-    assert count(emu, 0x7A) == 0 and emu.call(emu.dll_export("T_Count")) == 0
+    assert count(emu, 0x7A) == 1                                     # credited at the drop, not at the put-down
+    assert slot_used(emu, 0)                                         # the item stays for her own pickup
+    behaviors = [c for c in emu.calls if c[0] == "NewBehavior"]
+    assert len(behaviors) == 1 and behaviors[0][1] == villager(0) and behaviors[0][2][0] == 0x132
+    assert not any(c[0] == "PlanToGo" for c in emu.calls)            # nobody else to run over
+    assert not any(c[1] == villager(6) for c in emu.calls)           # the grown-up is not touched
+    assert emu.call(emu.dll_export("T_Count")) == 1
+    assert emu.wstr(emu.call(emu.dll_export("T_Kind"))) == "Collected together"
+    assert emu.call(emu.dll_export("T_Who")) == 0
+    lines = emu.wstr(emu.call(emu.dll_export("T_Lines"))).splitlines()
+    assert lines[1:] == ["Collected by: Ann (new in the collection)", "How: All Children Collect Together"]
+    set_carrying(emu, 0, 0x7A)                                       # her own stock pickup takes it ...
+    assert not slot_used(emu, 0)
+    set_carrying(emu, 0, -1)                                         # ... and its delivery pays nothing more
+    assert count(emu, 0x7A) == 1
+    set_carrying(emu, 0, 0x7A)                                       # her next load is the game's again
+    set_carrying(emu, 0, -1)
+    assert count(emu, 0x7A) == 2
+
+
+def test_an_only_childs_copy_counts_even_if_the_item_is_gone_before_she_bends(emu):
+    # "incase they get interrupted it still counts": the item goes (it expires) before she bends down; she keeps her
+    # copy, and her empty-handed bend and put-down pay nothing more
+    _only_child(emu)
+    assert drop(emu, 0) == 1
+    assert count(emu, 0x7A) == 1
+    emu.write(COLLECTABLES + 0x34C, b"\x00")
     set_carrying(emu, 0, 0x7A)
     set_carrying(emu, 0, -1)
     assert count(emu, 0x7A) == 1

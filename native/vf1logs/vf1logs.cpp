@@ -742,13 +742,43 @@ static void HistoryTrack(int slot, unsigned file, const char *text, unsigned len
     Known.ready = true;
 }
 
+// ---- "Appearance changed" waits for the family's next save (the owner, #13: as the Virtual Villagers patcher, whose
+// Parentage Export holds the record until the village is next saved: native/shared/appearance_log.h,
+// look_change_log.h). The game keeps a new look in the save only when it saves, so the log never runs ahead of the
+// save. Each record is made at once (the name, age and looks as they were at the change), kept here in order with
+// its save slot, and written by that slot's next save (SaveHook, before the Daily changes record), dated and numbered
+// then. A save of another slot leaves it waiting for its own. Start Over and a new family drop the slot's waiting
+// records with the rest of its history (WipeSlot). One still waiting when the game closes without saving is not
+// written: the save never kept that look either. When this store is full, a record is written at once (never lost).
+static const char kLooksKind[] = "Appearance changed";
+static const unsigned kHeldRecords = 512, kHeldBytes = 0x40000;
+static struct { int slot; unsigned at; } Held[kHeldRecords];
+static char HeldText[kHeldBytes];
+static unsigned HeldCount, HeldUsed;
+static bool gReleasingHeld;
+
+static bool HoldUntilSave(int slot, const char *lines) {
+    unsigned n = Length(lines) + 1;
+    if (HeldCount >= kHeldRecords || n > kHeldBytes - HeldUsed) return false;
+    Copy(HeldText + HeldUsed, lines, n);
+    Held[HeldCount].slot = slot;
+    Held[HeldCount].at = HeldUsed;
+    ++HeldCount;
+    HeldUsed += n;
+    return true;
+}
+
 // One record: the heading "[YYYY-MM-DD HH:MM:SS] <kind> <n>" (numbered per kind, as the Virtual Villagers logs
 // number theirs) and its "  Label: value" lines, then a blank line; appended to the newest file, or to a new
 // numbered file when the newest holds 2000 records. A new file opens with `header` when one is given (another slot's
-// own header: VF1Logs_RecordSlot), else with the family being played's.
+// own header: VF1Logs_RecordSlot), else with the family being played's. An "Appearance changed" record of the family
+// being played waits for the next save (HoldUntilSave).
 static void Write(int slot, const char *kind, const char *lines, bool backfilled = false, const char *header = 0) {
     char path[MAX_PATH + 64];
     if (slot < 1) return;
+    if (!backfilled && !header && !gReleasingHeld && SameText(kind, kLooksKind, sizeof(kLooksKind)) &&
+        HoldUntilSave(slot, lines))
+        return;
     unsigned number, records = 0, newest, high = 0;
     if (HistoryFresh(slot) || HistoryScan(slot)) {
         number = KnownHigh(kind, &high) ? high + 1 : NextNumber(slot, kind);
@@ -778,6 +808,29 @@ static void Write(int slot, const char *kind, const char *lines, bool backfilled
     bool written = AppendText(path, Line, t.n);
     if (written) ++VF1Logs_Status.records;
     HistoryTrack(slot, file, Line, t.n, written);
+}
+
+// The "Appearance changed" records waiting for `slot`'s save: written now, in order (`write`: the save keeps their
+// looks now), or dropped with the slot's history (WipeSlot). Another slot's stay, in order.
+static void ReleaseHeld(int slot, bool write) {
+    unsigned kept = 0, used = 0;
+    gReleasingHeld = true;
+    for (unsigned i = 0; i < HeldCount; ++i) {
+        const char *lines = HeldText + Held[i].at;
+        if (Held[i].slot == slot) {
+            if (write) Write(slot, kLooksKind, lines);
+            continue;
+        }
+        unsigned n = Length(lines) + 1;
+        if (used != Held[i].at) Copy(HeldText + used, lines, n);    // moves down: never over text still to read
+        Held[kept].slot = Held[i].slot;
+        Held[kept].at = used;
+        ++kept;
+        used += n;
+    }
+    HeldCount = kept;
+    HeldUsed = used;
+    gReleasingHeld = false;
 }
 
 // ---- remarriage: the spouse a person married before in the same generation and why they left ("died" or
@@ -1420,6 +1473,7 @@ static void WipeSlot(int slot) {
     DeleteTree(path, t.n, sizeof(path));
     HistoryForget();
     if (slot == Daily.slot) DailyForget();        // its Daily Changes file went with the folder
+    ReleaseHeld(slot, false);                     // its waiting "Appearance changed" records went with its history
     ++VF1Logs_Status.wipes;
 }
 
@@ -2748,6 +2802,7 @@ static void StatisticsAfterSave(int slot) {
 static bool __fastcall SaveHook(void *state, void *, int slot) {
     bool ok = NextSave(state, slot);
     if (ok && slot >= 1 && slot <= 5) {
+        ReleaseHeld(slot, true);           // "Appearance changed": the save keeps the new looks now
         DailySaved(slot);                  // the Daily changes record (a day's end), its file first
         StatisticsAfterSave(slot);
     }

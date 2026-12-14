@@ -36,8 +36,8 @@ static void InstallExactPickups() {
 // The owner (2026-12-11, about Virtual Villagers 5, for every game): "the item itself should visually still be able to
 // be picked up by children as normal (stock game)"; and (2026-12-12) "No, never twice": nobody is paid twice for one
 // item.
-// When a child is dropped on a yard collectible (not a mess) and at least one other child can collect with them, at
-// that instant every such child -- the dropped one and every other -- gets the item through the game's own Drop
+// When a child is dropped on a yard collectible (not a mess), at that instant the dropped child and every other child
+// who can collect with them -- none, or any number -- get the item through the game's own Drop
 // (0x413630 with that child and the kind: exactly what the end of a normal pickup calls), one copy each: a first one
 // goes into the collection, a later one is sold online, with the same trophies. Nothing is taken off the ground at the
 // drop: the dropped child's own pickup is the stock one (its bend, then its carry takes the item), and while the item
@@ -50,7 +50,10 @@ static void InstallExactPickups() {
 // may have taken it first). A child that was not credited (away at the first drop, say) is the stock game's. The two
 // call sites of SetCarrying (0x486A10, the only caller of the listeners' Carry and Drop) come here for that:
 // 0x486A24 (Carry 0x4135C0, a load picked up) and 0x486A37 (Drop 0x413630, a load put down: at the collection or at
-// any interruption). A drop with nobody else to collect with is the stock game's, unchanged.
+// any interruption). A child dropped with nobody else to collect with is credited the same way, at the drop, and its
+// own pickup then pays nothing more, as the Virtual Villagers patcher's (vvfp_all_children_collect.c new_drop and
+// vv1_job / vv2_job: the dropped child is always credited, with no test for others; the owner, 2026-12-13): so an
+// interrupted pickup of a lone child still counts, and its record is written as for any drop.
 // Who counts is the game's own rules: a child is under 14 (age < 0x118, the line the drag itself draws at 0x445D87);
 // a child takes part when the game would let the player drag them (0x445C2E: 0x48AFE0 present and not away from
 // home, 0x445C67 health above 0), and any family member dropped on an item collects it (0x413420 has no age test).
@@ -181,10 +184,6 @@ static bool __fastcall CollectTogether(void *registry, void *, unsigned char *dr
         return found;
     }
     if (*(int *)(dropped + 0x2A34) >= kChildAge) return found;
-    int others = 0;
-    for (int i = 0; i < VillagerSlots; ++i)
-        if (i != d && CollectingChild(i)) ++others;
-    if (!others) return found;                 // nobody to collect with: the stock pickup alone
     unsigned char *s = YardSlot(item);
     int kind = *(int *)(s + 4), x = *(int *)(s + 0xC), y = *(int *)(s + 0x10);
     c.used = true;

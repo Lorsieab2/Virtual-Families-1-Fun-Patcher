@@ -256,6 +256,16 @@ def regenerated(inner: Path) -> bool:
     return len(parts) > len(REGENERATED) and parts[:len(REGENERATED)] == tuple(p.casefold() for p in REGENERATED)
 
 
+# The patcher's data folders whose files are each a save's (named after it: Virtual Families<N>.ldw...).
+DATA_FOLDERS = ("Children", "Revive", "Skin Tones", "Outfits", EVENT_MAIL, vf1_names.FOLDER, LAST_NAMES, ITEM_SLOTS)
+
+
+def data_file_pattern(sub: str) -> re.Pattern:
+    """The names a save's files have in the data folder ``sub`` (one of DATA_FOLDERS), the save's number first."""
+    return (_NAMES if sub == vf1_names.FOLDER else _LAST_NAMES if sub == LAST_NAMES
+            else _ITEM_SLOTS if sub == ITEM_SLOTS else _SIDECAR)
+
+
 def slot_files(folder: Path, slot: int) -> list[Path]:
     """Every file of ``slot`` in ``folder`` (relative paths): the game's three, the patcher's data files, and
     everything in Save <slot> but its Backups folder."""
@@ -267,16 +277,14 @@ def slot_files(folder: Path, slot: int) -> list[Path]:
     ini = Path(DATA) / f"Slot {slot}.ini"
     if lp.long_path(folder / ini).is_file():
         out.append(ini)
-    for sub in ("Children", "Revive", "Skin Tones", "Outfits", EVENT_MAIL, vf1_names.FOLDER, LAST_NAMES, ITEM_SLOTS):
+    for sub in DATA_FOLDERS:
         where = folder / DATA / sub
         try:
             entries = sorted(lp.iterdir(where), key=lambda p: p.name.casefold())
         except OSError:
             entries = []
         for entry in entries:
-            pattern = (_NAMES if sub == vf1_names.FOLDER else _LAST_NAMES if sub == LAST_NAMES
-                       else _ITEM_SLOTS if sub == ITEM_SLOTS else _SIDECAR)
-            match = pattern.match(entry.name)
+            match = data_file_pattern(sub).match(entry.name)
             if match and lp.long_path(entry).is_file() and int(match.group(1)) in _numbers(slot):
                 out.append(Path(DATA) / sub / entry.name)
     root = slot_root(folder, slot)

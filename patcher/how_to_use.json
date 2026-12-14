@@ -20,6 +20,7 @@
         "Drop one child on a collectible in the yard and every child at home gets it too, one each.",
         "The first of an item goes into its collection; one the family already has is sold online, as usual.",
         "The other children then run over and pick it up just for show: it already counts, even if they are interrupted.",
+        "A child dropped with no other child at home gets it the same way, at the drop.",
         "Only children under 14 who are at home take part. Messes such as socks and weeds are not shared.",
         "Each such drop is written to the Family History log.",
         "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game."
@@ -288,7 +289,7 @@
         "Each save slot gets its own log, in Virtual Families 1 Patcher\\Save N\\Logs\\Family History, beside your saves.",
         "A family started before this patch gets what its family tree holds added once, marked \"backfilled, no date\".",
         "Starting over or a new family clears that slot's log (backups are kept); evicting the family keeps it.",
-        "Once a game day, a Daily changes record lists anyone whose health went up or down, or who fell sick or got well, on their own.",
+        "Once a game day, a Daily changes record lists anyone whose health went up or down, or who fell sick or got well, on their own. A change of looks is written at the next save, when the game keeps it.",
         "On by default. Not yet tested in a running game; your save file itself is never changed."
       ]
     },
@@ -747,7 +748,7 @@
         "The game can stay open: it is paused for the copy, but the backup holds the family as of its last save.",
         "Game speed is set to Paused in the backup's family saves (your own saves are unchanged), so a restored backup opens paused and never catches up on the time since it was made.",
         "Only a family at Normal is paused. A save at another speed, or one that cannot be read, is copied exactly as it is.",
-        "Old backups are never replaced or deleted. Every copy is checked against the original.",
+        "Old backups are never replaced or deleted. Every copy is checked against the original. A file too deep for a backup (260 characters or more) is kept in its Long Paths (Fun Patcher) folder.",
         "Back up before Start Over: with the Family History Log on, it wipes the slot's logs, statistics, data and Family Tree files. It keeps Backups (before-repair ones too) and tree pictures.",
         "Details... under each backup made shows what each family save in it holds."
       ]
