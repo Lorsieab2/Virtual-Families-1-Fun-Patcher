@@ -286,15 +286,13 @@ Copy Player Slot (Tools tab, only when you use it)
   ...\Outfits\ and ...\Last Names\Virtual Families<n>.ldw.dat,
   and Virtual Families 1 Patcher\Save <N>\ (the Family History log, with one Family Copied record, and the
   Family Tree files). Not its Logs\Reconciliation (the reconciliation report, written again when a family
-  window shows the slot); the Run Log says it was left out. Not a time skip under way either (Choose Time Skip
-  Amount's ...\Time Skip\Virtual Families<n>.ldw.dat holding one): it goes on in the old slot and the copy starts
-  with none, so it is never lived or paid for twice; the message and the Run Log say so.
+  window shows the slot); the Run Log says it was left out.
 - Changes in Virtual Families0.ldw only the new slot's name and its in-use flag, last.
 - Never writes the family it copies or any other slot. If anything fails, every file is put back.
 - Move (only when you choose it): first copies the whole save folder into Backups\Backup <date> (before move),
   moves what the target slot held into Backups\Replaced by move <date> - Save <N> - <old name>\, then moves
   (renames, never over another file) every file of the family's slot to the target slot's names: the three
-  Virtual Families<n>.ldw, Slot <N>.ini, the Children, Outfits, Names and Time Skip files, and the whole
+  Virtual Families<n>.ldw, Slot <N>.ini, the Children, Outfits and Names files, and the whole
   Virtual Families 1 Patcher\Save <N>\ folder but its Logs\Reconciliation: that old report is sent to the
   Recycle Bin after the move (never deleted for good; a path of 260 characters or more stays and is listed),
   with its folder when empty, and the Run Log says so. Only the slot number changes inside a file (a Family
