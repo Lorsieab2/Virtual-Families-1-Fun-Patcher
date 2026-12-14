@@ -2345,12 +2345,43 @@ def test_a_same_sex_couple_keeps_the_carrier_as_the_mother(built, partner_sex, c
 
 
 def test_a_partner_the_call_does_not_pass_is_not_used(built):
-    """The partner must be the villager whose head and body the call passes; otherwise the Father is not known."""
+    """The partner must be the villager whose head and body the call passes; otherwise the call is not the conception
+    the partner was told for, and the step's father is found as before (here no one: the Father is not known)."""
     w = family(built)
-    assert event_conception(w, carrier=1, partner=0, head=99, body=98) == 1
+    assert event_conception(w, carrier=1, partner=0, partner_carries=1, head=99, body=98) == 1
     assert "  Father: (unknown)\n" in find(w, "Conception 1")
-    assert find(w, "Conception 1").endswith(
-        "  Note: Carried by Bob, who is male (named as the Mother; (unknown) is named as the Father)")
+    assert "Note:" not in find(w, "Conception 1")
+
+
+@pytest.mark.parametrize("partner,carries,pass_first", [
+    (2, 1, False), (1, 1, True),
+], ids=["another partner, then the step's conception", "the patriarch as partner, then a physiology pass"])
+def test_a_partner_told_for_a_conception_that_never_ran_is_forgotten(built, partner, carries, pass_first):
+    """vf1fun's effect told a partner, but its Impregnate call never ran: the next ordinary conception (the step's own:
+    Ann, with the patriarch Bob's head and body) is as before. Bob is its Father in the record and for vf1last.dll, and
+    it has no note."""
+    w = family(built)
+    w.set_villager(2, "Dan", 0, years=28, head=9, body=10)
+    w.export("VF1Logs_ConceptionPartner", partner, carries)
+    if pass_first:
+        w.physiology()
+    assert w.conceive(rolls=[99, 99], names=["Dee"]) == 1
+    assert find(w, "Conception 1") == body(STAMP + "Conception 1", *conception_lines(
+        "Ann", 26, "Female", (3, 4), "Bob", 27, "Male", (7, 8)))
+    assert w.conception_father(0) == 1
+
+
+def test_a_man_who_carries_with_no_told_partner_gets_no_note(built):
+    """The carrier notes are for an event's couple pregnancy only: an Impregnate call with no told partner, on a man,
+    is recorded with no note."""
+    w = family(built)
+    w.rolls, w.baby_names, w.spawned = [99, 99], ["Cid"], []
+    for s in (0, 1):
+        w.e.w32(w.villager(s) + 0x2B20, 0)                   # no twin bonus
+    chain = 0x48EBB7 + s32(w.e.r32(0x48EBB3))
+    assert w.e.call(chain, (1, JOEY, 3, 4, 0), ecx=w.villager(1)) & 0xFF == 1
+    record = find(w, "Conception 1")
+    assert record.split("\n")[1] == "  Mother: Bob" and "Note:" not in record, record
 
 
 def test_the_partner_is_told_for_one_conception_only(built):

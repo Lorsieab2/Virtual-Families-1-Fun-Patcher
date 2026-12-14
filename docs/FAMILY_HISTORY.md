@@ -318,7 +318,10 @@ the Virtual Villagers patcher writes them:
   each with their own head and body, and the record ends with
   `  Note: Carried by <him>, who is male (named as the Father; <her> is named as the Mother)`. Two of one sex, or a
   partner who is not known, keep the carrier as the Mother, as the game recorded it. Repair Saves & Logs pairs his
-  Conception with that Birth by this note.
+  Conception with that Birth by this note (and leaves her own Conception, if she is expecting too, open).
+- The partner is for that one conception only: when the Impregnate call does not pass the partner's head and body, or
+  a physiology pass comes first, the log forgets the partner, finds the father as for any other conception, and
+  writes none of these notes.
 
 The stock events and choices that the test house shows with no money, food, value, career or household change (the
 chooser also sets the event's own "shown" flag, 0x502048 + number, after every event; that is not the choice's doing).
@@ -469,7 +472,7 @@ from a live caller (tests/history_scenarios.py lists what runs for real and ever
 | Divorce, Evict Family, Arrived (Spawn Child, Adopt Outside Child), Roll the Dice, Pick an Event, Boarding School, Revived | vf1fun.dll calls `VF1Logs_Event(kind, who, a, b)` (Appearance changed: vf1skin.dll calls it, kind 8, `a` / `b` the old and new tone; Pick an Event is kind 9, `a` the price paid) | export | vf1fun's own functions, before they change anything (Divorce before the spouse leaves, Evict before the tree is reset, Boarding School before SetLeftHome); Roll the Dice and Pick an Event after the event they fired |
 | Values changed, Cheat, Time Warp, Achievement unlocked, Collected together, Appearance changed (looks), More Events / Custom Events, Force Successful Pregnancy | vf1fun.dll calls `VF1Logs_ValuesEx`, `VF1Logs_Cheat`, `VF1Logs_TimeWarp`, `VF1Logs_Record`, `VF1Logs_AppearanceChanged`, `VF1Logs_RandomEventEx`, `VF1Logs_ConceptionHow` | export | after the action, with what it read before it; English words in UTF-8. Emulated: each record's lines, and nothing when nothing changed |
 | Career changed; a Random Event's Effect lines | no hook of their own: careers (villager +0x2B6C id, +0x2B70 level) are compared after the physiology pass, around the event dialog and after vf1fun's actions; the event's money (0x50C60C), food (0x50C550) and values are read before and after DoModal | snapshot | AdvanceCareer 0x48F590 runs up to 20 times for one change (0x4178EE, 0x443705) and ResetCareer 0x48F020 is a jmp thunk, so neither is hooked. Emulated with the real ImpactGame of The School Fund-raiser and Professional Career Training |
-| An event's couple pregnancy (partner, who carries) | vf1fun.dll will call `VF1Logs_ConceptionPartner(partner, partnerCarries)` just before it calls the head of the 0x48EBB2 chain with ecx = the carrier | export | for that conception only; the partner is used only when the call passes the partner's head and body. Emulated: a man carrying, the partner carries, two men, two women, a partner the call does not pass, and the next conception as before |
+| An event's couple pregnancy (partner, who carries) | vf1fun.dll will call `VF1Logs_ConceptionPartner(partner, partnerCarries)` just before it calls the head of the 0x48EBB2 chain with ecx = the carrier | export | for that conception only; the partner is used only when the call passes the partner's head and body, and is otherwise forgotten (as it is by the next physiology pass). Emulated: a man carrying, the partner carries, two men, two women, a partner the call does not pass, a partner told for a conception that never ran, a man carrying with no partner told (no note), and the next conception as before |
 | (read back) | `VF1Logs_ConceptionFather(mother)` and `VF1Logs_IsParentOf(child, parent)`: vf1skin.dll and vf1last.dll ask the father when the Family Tree does not say; vf1fun's More Events asks for a parent the tree does not hold (Birth and Arrived records) | export | emulated |
 
 Found while tracing (stock game, not changed): **Landscaping Service (60) and Housekeeping Services (61) are never
