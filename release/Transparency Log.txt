@@ -199,6 +199,10 @@ Next to manifest.json, in the patcher's own "Virtual Families 1 Fun Patcher File
 - patch_dry_run_log.json after a Dry Run, and patch_error_log.json when a run fails before its backup
   exists.
 - patcher_local_settings.json: the folders you chose in the window, so they are filled in next time.
+- hd_art\ready_cache.json: only when a release's HD art comes in zips of its own, each
+  extracted file's size, modified time and SHA-256, so each file is hashed only once. Written by the ready
+  check when you patch with HD Graphics 2x or 4x chosen; read only by the patcher. Deleting it is safe: it
+  is made again.
 The patcher writes nothing else, and it never deletes a backup folder.
 
 Long paths (the patcher and every tool on the Tools tab)
