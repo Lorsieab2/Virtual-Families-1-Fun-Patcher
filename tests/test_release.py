@@ -1,4 +1,5 @@
 """The release bundle (tools/package_release.py) works as shipped."""
+import hashlib
 import json
 import subprocess
 import sys
@@ -13,10 +14,11 @@ from conftest import ROOT
 
 VERSION = "v9.9.9-test"
 TOP = f"Virtual-Families-1-Fun-Patcher-{VERSION}"
+STAND_IN_ART = "stand-in art"
 
 
-@pytest.fixture
-def bundle(tmp_path):
+def _inputs(tmp_path):
+    """A build's inputs: stand-in DLLs and a stand-in for every file a setting installs."""
     dll = tmp_path / "vf1fun.dll"
     dll.write_bytes(b"MZ stand-in vf1fun.dll for the bundle test")
     (tmp_path / vp.SAVE_FOLDER_DLL).write_bytes(b"MZ stand-in save folder DLL for the bundle test")
@@ -25,7 +27,32 @@ def bundle(tmp_path):
         for row in setting.get("files", []):
             (payload / row["source"]).parent.mkdir(parents=True, exist_ok=True)
             (payload / row["source"]).write_bytes(b"stand-in for " + row["source"].encode())
-    zip_path = package_release.build(VERSION, dll, tmp_path / "zip", payload)
+    return dll, payload
+
+
+def stand_in_art(root: Path) -> Path:
+    """A tiny HD art folder in the committed art's shape (assets/hd_art/vf1/<k>x: listing.json and its PNGs), one
+    picture at each scale. The bundle packages it in place of the committed art: that art is about 1.3 GB, and a zip
+    of it plus the extracted copy in every bundle test filled CI's disk. The tests at the end of this file show the
+    committed art is what a release ships."""
+    for scale in (2, 4):
+        art = root / f"{scale}x"
+        art.mkdir(parents=True)
+        png = f"stand-in {scale}x art".encode()
+        (art / "Images__map.png.png").write_bytes(png)
+        picture = {"source": "Images/map.png", "file": "Images__map.png.png", "kind": "whole", "scale": scale,
+                   "logical_w": 1, "logical_h": 1, "texture_w": scale, "texture_h": scale,
+                   "png_sha256": hashlib.sha256(png).hexdigest()}
+        (art / "listing.json").write_text(json.dumps({"format": "vvfp-hd-art-listing", "version": 1, "game": "vf1",
+                                                      "scale": scale, "pictures": [picture]}), encoding="utf-8")
+    return root
+
+
+@pytest.fixture
+def bundle(tmp_path):
+    dll, payload = _inputs(tmp_path)
+    art = stand_in_art(tmp_path / STAND_IN_ART)
+    zip_path = package_release.build(VERSION, dll, tmp_path / "zip", payload, art_root=art)
     with zipfile.ZipFile(zip_path) as z:
         names = z.namelist()
         z.extractall(tmp_path / "x")
@@ -100,7 +127,7 @@ def test_bundle_layout_matches_the_vf2_release(bundle):
     assert sorted(n.removeprefix(TOP + "/") for n in names) == sorted(set(PLAYER_FILES + [f"{FILES}/{n}" for n in [
         "manifest.json", "how_to_use.json", "stub.json", *modules, "patcher_icon.ico", "patcher_icon.png",
         "vf1_translation_limits.json", "vf1_patch_strings.json", "vf1_window_strings.json", "package_hd_art.py",
-        *package_release.hd_art_files(),
+        *package_release.hd_art_files(folder.parents[2] / STAND_IN_ART),
         *(f"picture_kit/{p.name}" for p in (ROOT / "src" / "picture_kit").iterdir() if p.is_file()),
         "payload/vf1fun.dll", f"payload/{vp.SAVE_FOLDER_DLL}", "payload/SkinMasks/masks.json"] + [f"payload/UnicodeText/{p.name}" for p in (ROOT / "patcher" / "payload" / "UnicodeText").glob("*.txt")
                                  if p.stem not in ("SegoeUiBold18", "SegoeUiBold17", "SegoeUiBold24", "SegoeUi33")] + [f"tree_pictures/{p.name}" for p in (ROOT / "patcher" / "tree_pictures").glob("*.png")] + [f"payload/{row['source']}" for setting in json.loads(
@@ -288,3 +315,60 @@ def test_every_installed_dll_has_a_build_script():
                 stem = row["source"][:-4]
                 assert any(f'\\{stem}.dll"' in s or f"set OUT={stem}\n" in s.replace("\r\n", "\n")
                            for s in scripts.values()), row["source"]
+
+
+# The committed HD art (assets/hd_art/vf1, about 1.3 GB) in a release, without writing it in every ordinary run: CI ran
+# out of disk when each bundle test above packaged it, then extracted it (about 2.5 GB a test, kept until the session
+# ended). The bundle packages stand-in art; these show the committed art is what a release ships.
+BUNDLE_LIMIT = 64 * 2**20         # what one bundle test may write: the stand-in bundle is a few MB
+
+
+def test_the_bundle_tests_package_stand_in_art_and_stay_small(bundle):
+    folder, names = bundle
+    art = sorted(n.removeprefix(f"{TOP}/{FILES}/") for n in names if n.startswith(f"{TOP}/{FILES}/hd_art/"))
+    assert art == sorted(package_release.hd_art_files(folder.parents[2] / STAND_IN_ART))
+    written = sum(p.stat().st_size for p in folder.parents[2].rglob("*") if p.is_file())
+    assert written < BUNDLE_LIMIT, f"the bundle test wrote {written:,} bytes"
+
+
+def test_passed_tests_temp_folders_are_removed_as_they_finish(pytestconfig):
+    """pytest.ini: by default pytest keeps every test's tmp_path until the session ends; only a failed test's is kept
+    now, to look at."""
+    assert pytestconfig.getini("tmp_path_retention_policy") == "failed"
+
+
+def test_a_release_packages_the_committed_hd_art(tmp_path, monkeypatch):
+    """With no art_root, as tools/package_release.py builds a release, the build packages HD_ART, the committed art
+    folder. A stand-in is put in its place here, so the test writes no real art."""
+    assert package_release.HD_ART == ROOT / "assets" / "hd_art" / "vf1"
+    art = stand_in_art(tmp_path / STAND_IN_ART)
+    monkeypatch.setattr(package_release, "HD_ART", art)
+    dll, payload = _inputs(tmp_path)
+    with zipfile.ZipFile(package_release.build(VERSION, dll, tmp_path / "zip", payload)) as z:
+        shipped = {n.removeprefix(f"{TOP}/{FILES}/"): z.read(n) for n in z.namelist() if "/hd_art/" in n}
+    assert shipped == {name: path.read_bytes() for name, path in package_release.hd_art_files(art).items()}
+
+
+def test_the_committed_hd_art_is_what_a_release_ships():
+    """Every file of each committed art folder, its listing.json and every PNG, is on the list the build packages."""
+    shipped = package_release.hd_art_files()
+    committed = {f"hd_art/{p.relative_to(package_release.HD_ART).as_posix()}": p
+                 for p in package_release.HD_ART.glob("*x/**/*") if p.is_file()}
+    assert shipped and {"hd_art/2x/listing.json", "hd_art/4x/listing.json"} <= set(shipped)
+    assert shipped == committed
+
+
+def test_the_real_hd_art_ships_in_the_release_zip(tmp_path):
+    """Release-only (tests/conftest.py RELEASE_ONLY), for the disk it takes: a build with the committed art, a zip of
+    about 1.3 GB, holding every art file at its size and each listing.json byte for byte."""
+    dll, payload = _inputs(tmp_path)
+    zip_path = package_release.build(VERSION, dll, tmp_path / "zip", payload)
+    art = package_release.hd_art_files()
+    with zipfile.ZipFile(zip_path) as z:
+        members = {i.filename.removeprefix(f"{TOP}/{FILES}/"): i for i in z.infolist() if "/hd_art/" in i.filename}
+        assert sorted(members) == sorted(art)
+        for name, path in art.items():
+            assert members[name].file_size == path.stat().st_size, name
+            if name.endswith("/listing.json"):
+                assert z.read(members[name]) == path.read_bytes(), name
+    zip_path.unlink()
