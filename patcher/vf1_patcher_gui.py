@@ -46,6 +46,7 @@ import vf1_answered_questions as answered_questions  # noqa: E402
 import vf1_reconcile  # noqa: E402
 import vf1_reconcile_view as reconcile_view  # noqa: E402
 import vf1_save_backup as save_backup  # noqa: E402
+import vf1_save_layout  # noqa: E402
 import vf1_family_history as family_history  # noqa: E402
 import vf1_skin_tones as skin_tones  # noqa: E402
 import vf1_picture_image as pi  # noqa: E402
@@ -4169,7 +4170,7 @@ class VF1PatcherGUI:
                    "made while the game is running holds the family as of its last save or autosave; quit the game "
                    "normally first to be sure the latest state is backed up. Game speed is set to Paused in the "
                    "backup's family saves (your own saves are unchanged), so a restored backup opens paused and "
-                   "never catches up on the time since it was made.", data_folder=save_backup.PATCHER_DATA_FOLDER),
+                   "never catches up on the time since it was made.", data_folder=vf1_save_layout.older_place("", "")),
             wraplength=640, justify="left",
         ).pack(anchor="w", pady=(4, 10))
         ttk.Label(frame, text=T(TOOLS_GAME_TITLE)).pack(anchor="w", pady=(6, 0))

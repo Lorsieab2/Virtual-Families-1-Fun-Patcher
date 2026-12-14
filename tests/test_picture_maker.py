@@ -22,6 +22,7 @@ import tkinter as tk
 from pathlib import Path
 
 import pytest
+import vf1_save_layout as layout
 import vf1_people_pictures as pp
 import vf1_picture_image as pi
 import vf1_picture_maker as pm
@@ -342,7 +343,7 @@ def _sidecar(folder: Path, save: Path, pictures: list[int]):
     h = 0xCBF29CE484222325
     for b in body:
         h = ((h ^ b) * 0x100000001B3) & 0xFFFFFFFFFFFFFFFF
-    out = folder / vs.PATCHER_DATA / "Outfits" / f"{save.name}.dat"
+    out = folder / layout.DATA / "Outfits" / f"{save.name}.dat"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(body + struct.pack("<Q", h))
 
@@ -577,7 +578,7 @@ def _tones_file(folder: Path, save: Path, people: list[tuple]) -> None:
     head = tones.MAGIC + struct.pack("<I", 1) + tones.TAG + struct.pack("<I", size)
     head += struct.pack("<QIiiiI", 0, 0, 2, 0, 1, len(people))
     data = bytes(head + body)
-    out = folder / pp.SKIN_FOLDER / f"{save.name}.dat"
+    out = folder / layout.older_place("", "Skin Tones") / f"{save.name}.dat"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_bytes(data + struct.pack("<Q", tones.fnv1a64(data)))
 
@@ -626,7 +627,7 @@ def test_the_family_tree_and_skin_tones_from_a_save(tmp_path):
     assert {t.item.label.split(" (")[0]: t.tone for t in pp.saved_things(folder, 1)}["Grandpa"] == 0
     _tones_file(folder, save, [(-1, 0, "Grandpa", 6, 20, 21, [(1, 0)])])
     assert {t.item.label.split(" (")[0]: t.tone for t in pp.saved_things(folder, 1)}["Grandpa"] == 6
-    (folder / pp.SKIN_FOLDER / f"{save.name}.dat").write_bytes(b"VF1SKIN\0 broken")
+    (folder / layout.older_place("", "Skin Tones") / f"{save.name}.dat").write_bytes(b"VF1SKIN\0 broken")
     assert {t.tone for t in pp.saved_things(folder, 1)} == {0}             # a file the DLL sets aside: none
 
 

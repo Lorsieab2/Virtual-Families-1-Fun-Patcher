@@ -138,7 +138,7 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_translations_github.py": ("OWNER_REPO", "USER_AGENT"),
     "vf1_my_pictures.py": ("PATCHER_FOLDER", "IMAGES", "LIBRARY_NAME", "EARLIER", "REMOVED", "RECORD_DIR"),
     # folder names, and the game's own collection names and captions (its data)
-    "vf1_people_pictures.py": ("GAME_TITLE", "PATCHER_FOLDER", "ORIGINALS", "OUTFITS_FOLDER", "COLLECTIONS",
+    "vf1_people_pictures.py": ("GAME_TITLE", "PATCHER_FOLDER", "ORIGINALS", "OUTFITS_KIND", "COLLECTIONS",
                                "ANIMATION_EXAMPLES"),
     # the font file's section and folder, the default face, the sample letters drawn in the game's font, and the
     # file dialog's patterns
@@ -146,12 +146,11 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     # codes, folder and file names, and the English kept for the logs and records
     "vf1_log_tools.py": ("VERDICTS", "STATISTICS_HEADER", "NAME_LABELS", "BACKFILLED", "DEATH_NOTE", "REPAIRED",
                          "ROLES", "LOGS", "LOST_KIND", "LOST_WHAT", "LOST_NOTE"),
-    "vf1_save_backup.py": ("BACKUPS_FOLDER", "BACKUP_PREFIX", "GAME_NAME", "PATCHER_DATA_FOLDER",
-                           "PATCHER_SAVE_FOLDER", "IN_PROGRESS", "INCOMPLETE", "BEFORE_RESTORE", "BEFORE_RENAME",
-                           "BEFORE_SPEED_CHANGE", "BEFORE_COPY", "BEFORE_MOVE", "BEFORE_LAST_NAMES",
+    "vf1_save_backup.py": ("BACKUPS_FOLDER", "BACKUP_PREFIX", "GAME_NAME", "PATCHER_SAVE_FOLDER", "IN_PROGRESS",
+                           "INCOMPLETE", "BEFORE_RESTORE", "BEFORE_RENAME", "BEFORE_SPEED_CHANGE", "BEFORE_COPY", "BEFORE_MOVE", "BEFORE_LAST_NAMES",
                            "BEFORE_SKIN_TONES", "BEFORE_REPAIR", "DELETING", "ENGINE_LOG", "PATCHER_SLOT_ROOT",
                            "SHARED", "RESTORED", "LONG_PATHS", "LONG_PATHS_INDEX"),
-    "vf1_copy_slot.py": ("NOT_COPIED", "REGENERATED", "REPLACED", "LOGS_ROOT", "DATA", "EVENT_MAIL", "LAST_NAMES",
+    "vf1_copy_slot.py": ("NOT_COPIED", "REGENERATED", "REPLACED", "LOGS_ROOT", "EVENT_MAIL", "LAST_NAMES",
                          "ITEM_SLOTS", "TIME_SKIP", "DATA_FOLDERS"),
     "vf1_move_slot.py": ("REPLACED",),
     # the Save Folder companion's file and folder names (the game's and the patcher's, never translated)
@@ -159,7 +158,7 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
                            "BACKUPS"),
     "vf1_delete_slot.py": ("PICTURES",),
     "vf1_rename_family.py": ("LOGS_ROOT", "HISTORY_FOLDER"),
-    "vf1_last_names.py": ("PATCHER_DATA", "FOLDER", "HEADER", "OWNER_NAMES", "VV_NAMES"),
+    "vf1_last_names.py": ("FOLDER", "HEADER", "OWNER_NAMES", "VV_NAMES"),
     "vf1_retro_renames.py": ("RENAMED_LABEL", "RENAMED", "BACKFILLED", "SAME"),
     # the report's file and folder names, the game's name and the record kinds it reads (the report stays English, as
     # the logs do), and the Virtual Villagers patcher's answer that keeps a question asked
@@ -182,7 +181,8 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_family_tree_window.py": ("TIP_CLASSES", "TEXT_FORMATS"),
     # folder and file names, the game's own words and the roman numerals
     "vf1_family_tree.py": ("TREES", "TREE_FORMAT", "TONED_FOLDER_NAME", "ADOPTED_HOWS"),
-    "vf1_genealogy.py": ("GAME_TITLE", "PATCHER_FOLDER", "SKIN_FOLDER", "EVENT_MAIL_FOLDER", "TIME_SKIP_FOLDER",
+    "vf1_genealogy.py": ("GAME_TITLE", "PATCHER_FOLDER", "CHILDREN_KIND", "REVIVE_KIND", "SKIN_KIND", "EVENT_MAIL_KIND",
+                         "TIME_SKIP_KIND",
                          "NATURAL_BIRTH_FATHER", "LITTLE_VISITOR", "ROMAN"),
     # a style name, the patches' ids and the English marker the warning line starts with (tests check it)
     "vf1_patcher_gui.py": ("PATCH_ROW_BUTTON_STYLE", "SKIN_TONES_ID", "SHARP_PICTURE_ID", "MORE_EVENTS_ID",

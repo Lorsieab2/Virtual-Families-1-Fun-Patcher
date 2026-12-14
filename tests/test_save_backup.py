@@ -8,6 +8,7 @@ from pathlib import Path
 
 import pytest
 
+import vf1_save_layout as layout
 import vf1_save_backup as sb
 
 NOW = datetime(2026, 10, 24, 12, 0, 0)
@@ -43,13 +44,13 @@ class FakeProcesses:
 def documents(tmp_path):
     docs = tmp_path / "Documents"
     save = docs / "LDW" / "Virtual Families - Modded"
-    (save / sb.PATCHER_DATA_FOLDER / "Children").mkdir(parents=True)
+    (save / layout.DATA / "Children").mkdir(parents=True)
     for slot in (1, 2, 3):
         (save / f"Virtual Families - Modded{slot}.ldw").write_bytes(b"save slot %d " % slot * 50)
-    (save / sb.PATCHER_DATA_FOLDER / "Slot 1.ini").write_text("[Slot]\nA=1\n")
-    (save / sb.PATCHER_DATA_FOLDER / "Slot 2.ini").write_text("[Slot]\nA=2\n")
-    (save / sb.PATCHER_DATA_FOLDER / "Children" / "Virtual Families - Modded1.ldw.dat").write_bytes(b"kids1")
-    (save / sb.PATCHER_DATA_FOLDER / "Children" / "Virtual Families - Modded2.ldw.dat").write_bytes(b"kids2")
+    (save / layout.DATA / "Slot 1.ini").write_text("[Slot]\nA=1\n")
+    (save / layout.DATA / "Slot 2.ini").write_text("[Slot]\nA=2\n")
+    (save / layout.DATA / "Children" / "Virtual Families - Modded1.ldw.dat").write_bytes(b"kids1")
+    (save / layout.DATA / "Children" / "Virtual Families - Modded2.ldw.dat").write_bytes(b"kids2")
     (save / "ldwLog.txt").write_text("engine log")
     (save / "ldw.ini").write_text("[Options]\nFullscreen=0\n")
     vanilla = docs / "LDW" / "Virtual Families"
@@ -246,7 +247,7 @@ def test_files_belong_to_slots_by_name(save):
 def damage(save):
     (save / "Virtual Families - Modded1.ldw").write_bytes(b"damaged")
     (save / "Virtual Families - Modded2.ldw").unlink()
-    (save / sb.PATCHER_DATA_FOLDER / "Slot 1.ini").write_text("[Slot]\nA=99\n")
+    (save / layout.DATA / "Slot 1.ini").write_text("[Slot]\nA=99\n")
     (save / "Virtual Families - Modded4.ldw").write_bytes(b"a slot made after the backup")
 
 
@@ -357,15 +358,15 @@ def test_delete_backup_removes_only_that_backup_even_read_only(save):
 
 def _slot_folder(tmp_path):
     save = tmp_path / "LDW" / "Virtual Families - Modded"
-    (save / sb.PATCHER_DATA_FOLDER / "Children").mkdir(parents=True)
+    (save / layout.DATA / "Children").mkdir(parents=True)
     for n in (0, 1, 2, 21, 41, 22, 20, 40):
         (save / f"Virtual Families{n}.ldw").write_bytes(b"old %d" % n)
-    kids = save / sb.PATCHER_DATA_FOLDER / "Children"
+    kids = save / layout.DATA / "Children"
     for name in ("Virtual Families1.ldw.dat", "Virtual Families21.ldw.dat", "Virtual Families41.ldw.dat",
                  "Virtual Families1.ldw.unreadable-2.dat", "Virtual Families2.ldw.dat"):
         (kids / name).write_bytes(b"old " + name.encode())
     for n in (1, 2):
-        (save / sb.PATCHER_DATA_FOLDER / f"Slot {n}.ini").write_text(f"old {n}")
+        (save / layout.DATA / f"Slot {n}.ini").write_text(f"old {n}")
     (save / "ldwLog.txt").write_text("old log")
     return save
 
@@ -400,8 +401,8 @@ def test_a_one_slot_restore_takes_exactly_that_slots_files_and_never_the_shared_
     for n in (0, 2, 22):
         assert (save / f"Virtual Families{n}.ldw").read_bytes() == b"new", n
     assert (save / "ldwLog.txt").read_text() == "new"
-    assert (save / sb.PATCHER_DATA_FOLDER / "Slot 2.ini").read_text() == "new"
-    assert (save / sb.PATCHER_DATA_FOLDER / "Children" / "Virtual Families2.ldw.dat").read_bytes() == b"new"
+    assert (save / layout.DATA / "Slot 2.ini").read_text() == "new"
+    assert (save / layout.DATA / "Children" / "Virtual Families2.ldw.dat").read_bytes() == b"new"
 
 
 def test_the_whole_folder_restore_still_restores_the_shared_files(tmp_path):

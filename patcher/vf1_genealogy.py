@@ -34,6 +34,7 @@ from pathlib import Path
 
 import vf1_long_paths as lp
 import vf1_save
+import vf1_save_layout as layout
 import vf1_sex_changes as sexes
 import vf1_text
 from vf1_window_text import E, T, W
@@ -43,11 +44,12 @@ GAME = 1                                  # the renderer's game number (one head
 GAME_TITLE = "Virtual Families 1"
 
 PATCHER_FOLDER = "Virtual Families 1 Patcher"                 # the patcher's folder for each save: ...\Save <N>
-CHILDREN_FOLDER = vf1_save.PATCHER_DATA + "\\Children"        # vf1kids.cpp SidecarPath
-REVIVE_FOLDER = vf1_save.PATCHER_DATA + "\\Revive"            # vf1revive.cpp SidecarPath (the same header)
-SKIN_FOLDER = vf1_save.PATCHER_DATA + "\\Skin Tones"         # vf1skin.cpp SidecarPath (the same header)
-EVENT_MAIL_FOLDER = vf1_save.PATCHER_DATA + "\\Event Mail"   # vf1fun event_mail.inc EvMailPaths (bound the same way)
-TIME_SKIP_FOLDER = vf1_save.PATCHER_DATA + "\\Time Skip"     # vf1fun time_skip.inc TimeSkipPaths (as Event Mail)
+# The kinds of the patcher's per-save data files (vf1_save_layout.KINDS; each read and written where the router says)
+CHILDREN_KIND = "Children"                # vf1kids.cpp SidecarPath
+REVIVE_KIND = "Revive"                    # vf1revive.cpp SidecarPath (the same header)
+SKIN_KIND = "Skin Tones"                  # vf1skin.cpp SidecarPath (the same header)
+EVENT_MAIL_KIND = "Event Mail"            # vf1fun event_mail.inc EvMailPaths (bound the same way)
+TIME_SKIP_KIND = "Time Skip"              # vf1fun time_skip.inc TimeSkipPaths (as Event Mail)
 
 SEX_WORDS = {0: "Male", 1: "Female"}      # bio+4: 0 male, 1 female (VERIFIED)
 
@@ -191,7 +193,8 @@ def slot_root(folder: Path, slot: int) -> Path:
 
 
 def children_sidecar_path(folder: Path, slot: int) -> Path:
-    return Path(folder) / CHILDREN_FOLDER / f"{vf1_save.SAVE_PREFIX}{slot}.ldw.dat"
+    """The save's Children file, where the router says it is (vf1_save_layout.place)."""
+    return layout.place(folder, CHILDREN_KIND, f"{vf1_save.SAVE_PREFIX}{slot}.ldw.dat")
 
 
 # ---- the Up to 28 Children sidecar (vf1kids.cpp ReadSidecar) ----
@@ -389,20 +392,20 @@ def children_rekeys(folder: Path, slot: int, saves, prefix: str = vf1_save.SAVE_
     rekey_children_sidecar) before a tool rewrote it. Only this slot's files are looked at; nothing is written
     here. ``prefix`` is the save files' name before their number (each file is named after its save). ``places``:
     where a file is when it is not at its own place in ``folder`` (a backup's long file kept under a short name in
-    its Long Paths folder, vf1_save_backup.backup_contents)."""
+    its Long Paths folder, vf1_save_backup.backup_contents). A file in both places (vf1_save_layout.places) is
+    re-matched in both, so the router's choice between them never changes."""
     saves = list(saves)
     out: list[tuple[Path, bytes, bytes]] = []
-    for sub in (CHILDREN_FOLDER, REVIVE_FOLDER, SKIN_FOLDER, EVENT_MAIL_FOLDER, TIME_SKIP_FOLDER):
+    for kind in (CHILDREN_KIND, REVIVE_KIND, SKIN_KIND, EVENT_MAIL_KIND, TIME_SKIP_KIND):
         for number in (slot, slot + 20, slot + 40):
-            relative = Path(sub) / f"{prefix}{number}.ldw.dat"
-            path = (places or {}).get(relative, Path(folder) / relative)
-            try:
-                data = lp.long_path(path).read_bytes()
-            except OSError:
-                continue
-            rekeyed = rekey_children_sidecar(data, saves)
-            if rekeyed is not None:
-                out.append((path, data, rekeyed))
+            for path in layout.places(folder, kind, f"{prefix}{number}.ldw.dat", places):
+                try:
+                    data = lp.long_path(path).read_bytes()
+                except OSError:
+                    continue
+                rekeyed = rekey_children_sidecar(data, saves)
+                if rekeyed is not None:
+                    out.append((path, data, rekeyed))
     return out
 
 

@@ -242,9 +242,11 @@ class GameRunning(SkinToneError):
 
 
 def sidecar_path(folder: Path, number: int) -> Path:
-    """The tones file of save file ``number`` (vf1skin.cpp SidecarPath)."""
+    """The tones file of save file ``number`` (vf1skin.cpp SidecarPath), where the router says it is
+    (vf1_save_layout.place): read and written there."""
     import vf1_save
-    return Path(folder) / vf1_save.PATCHER_DATA / FOLDER / f"{vf1_save.SAVE_PREFIX}{number}.ldw.dat"
+    import vf1_save_layout as layout
+    return layout.place(folder, FOLDER, f"{vf1_save.SAVE_PREFIX}{number}.ldw.dat")
 
 
 def describes(tones: TonesFile, save: bytes) -> bool:

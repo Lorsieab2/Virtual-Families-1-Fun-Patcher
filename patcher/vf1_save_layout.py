@@ -153,3 +153,66 @@ def both_places(old_path: str | os.PathLike[str]) -> list[Path]:
     old = Path(old_path)
     new = per_save_place(old)
     return [p for p in (old, new) if p is not None and _there(p) is not False]
+
+
+# ---------------------------------------------------------------- what the readers and writers ask
+# No other module names the older layout's folder (tests/test_save_layout.py's source scan): each builds its paths
+# here, so every reader and writer finds a file where the router says it is.
+
+def older_place(folder: str | os.PathLike[str], kind: str, name: str = "") -> Path:
+    """`<folder>\\DATA\\<kind>\\<name>`, the older layout's path (names only): for a file that never moves (Slot <S>.ini
+    with kind "", Custom Events, an earlier family's file, the Revive backfill's copies) and as a name to compare
+    with or a key inside a backup. A file that moves is read and written at `place`."""
+    path = Path(folder) / DATA
+    if kind:
+        path = path / kind
+    return path / name if name else path
+
+
+def place(folder: str | os.PathLike[str], kind: str, name: str) -> Path:
+    """The one place to read and write save file `name`'s file of `kind` in save folder `folder` (route)."""
+    return route(older_place(folder, kind, name))
+
+
+def places(folder: str | os.PathLike[str], kind: str, name: str,
+           stored: dict[Path, Path] | None = None) -> list[Path]:
+    """Every place that file is, older first (both_places): for Copy, Move, Delete and the checks. `stored`: where a
+    backup keeps a file that is not at its own place (a long file under a short name, keyed by its relative place)."""
+    out = []
+    for relative in relative_places(kind, name):
+        path = (stored or {}).get(relative, Path(folder) / relative)
+        if _there(path) is not False:
+            out.append(path)
+    return out
+
+
+def relative_places(kind: str, name: str) -> list[Path]:
+    """The save-folder-relative places of save file `name`'s file of `kind`: the older one, then the save's own when
+    it moves. Names only."""
+    old = older_place("", kind, name)
+    new = per_save_place(Path("save") / old)        # a save folder's name to take off again
+    return [old] if new is None else [old, new.relative_to("save")]
+
+
+def kind_folders(folder: str | os.PathLike[str], kind: str, slot: int) -> list[Path]:
+    """Both folders slot `slot`'s files of `kind` may be in, older first (whether they exist is not looked at): for
+    listing the helper files beside a file (".unreadable-<k>.dat", ".tmp")."""
+    return [older_place(folder, kind), Path(folder) / SAVES / f"Save {slot}" / SAVE_DATA / kind]
+
+
+def data_kind(relative: str | os.PathLike[str]) -> str | None:
+    """The kind (as KINDS names it) of a save-folder-relative path of a file of a kind that moves, in either place:
+    `DATA\\<kind>\\<file>` or `SAVES\\Save <S>\\Data\\<kind>\\<file>`; else None. Names only."""
+    parts = Path(relative).parts
+    if len(parts) == 3 and parts[0].casefold() == DATA.casefold():
+        return _KIND_NAMES.get(parts[1].casefold())
+    if len(parts) == 5 and parts[0].casefold() == SAVES.casefold() and re.fullmatch(r"save [1-5]", parts[1].casefold()) \
+            and parts[2].casefold() == SAVE_DATA.casefold():
+        return _KIND_NAMES.get(parts[3].casefold())
+    return None
+
+
+def is_older_layout(relative: str | os.PathLike[str]) -> bool:
+    """Whether a save-folder-relative path is in the older layout's folder (or is that folder). Names only."""
+    parts = Path(relative).parts
+    return bool(parts) and parts[0].casefold() == DATA.casefold()

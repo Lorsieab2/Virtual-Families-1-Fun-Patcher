@@ -10,6 +10,17 @@ NOTHING MOVES AUTOMATICALLY. Every reader and writer builds today's path and ask
 (`patcher/vf1_save_layout.py`; later its native twin) where the file is. Only the player's own "Move Files to Save
 Folders..." (Repair Saves & Logs, a later step) moves files, and only once every installed DLL routes too.
 
+**The Python side routes (step 4).** No module but the router names `Virtual Families 1 Patcher Data`: each reader and
+writer asks `place` (one file: `vf1_names.names_path`, `vf1_last_names.record_path`, `vf1_genealogy.children_sidecar_path`,
+`vf1_skin_tones.sidecar_path`, `vf1_revive_backfill.sidecar_path`, `vf1_people_pictures`), and the tools that need both
+places ask `places` / `kind_folders` / `data_kind` (`vf1_genealogy.children_rekeys`, `vf1_copy_slot.slot_files` and
+`plan_copy`, `vf1_move_slot`, `vf1_delete_slot`, `vf1_log_tools._check_sidecars`, `vf1_save.file_owner`).
+`older_place` (the older path itself) is only for what never moves: `Slot <S>.ini`, the Revive backfill's copies, a
+copy's new Names file and a message's folder name. `tests/test_save_layout.py` scans every Python source for this, and
+`tests/test_save_layout_callers.py` runs each kind of caller on a file in the save's own folder. The tables' Python
+column names the callers (and their lines) as they were before this step. The native callers still build the older
+path (a later step).
+
 `<save>` is the game's save folder, `Documents\LDW\<exe name cut at its first dot>` (or the picked folder's
 `LDW\<name>`; `native/common/save_folder.h`). `<save file>` is `Virtual Families<n>.ldw`: n = 1..5 is slot n's save,
 n + 20 and n + 40 its two older copies (`docs/vf1-save-format.md` section 1.1; `patcher/vf1_save.py`

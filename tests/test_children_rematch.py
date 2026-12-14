@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 
 import make_vf1_save_fixtures as fx
+import vf1_save_layout as layout
 import vf1_game_speed as gs
 import vf1_genealogy as gen
 import vf1_rename_family as rf
@@ -26,7 +27,7 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures" / "vf1_saves"
 NOW = datetime(2026, 10, 31, 10, 0, 0)
 NORMAL_SAVE = "pregnant_unborn_baby"      # gs 10, clock 10
 PAUSED_SAVE = "generation6_left_home"     # gs 1009, clock 0 / 10
-CHILDREN = Path(vs.PATCHER_DATA) / "Children"
+CHILDREN = Path(layout.DATA) / "Children"
 KIDS = [gen.ExtraChild(10 + k, k % 2, state, 1, 1, 20, f"Kid{7 + k}")
         for k, state in enumerate(["alive", "alive", "gone", "dead", "gone", "alive"])]
 EVERYONE = sorted(k.name for k in KIDS)
@@ -267,7 +268,7 @@ def test_a_failed_restore_puts_the_children_file_back_as_it_was(folder, monkeypa
 def test_the_slots_patcher_folder_belongs_to_the_slot():
     assert sb.file_slot(Path("Virtual Families 1 Patcher/Save 3/Logs/Family History/Family History 1.txt")) == 3
     assert sb.file_slot(Path("Virtual Families 1 Patcher/Save 2/Data/Family Tree/x.tree")) == 2
-    assert sb.file_slot(Path(f"{vs.PATCHER_DATA}/Outfits/Virtual Families4.ldw.dat")) == 4
+    assert sb.file_slot(Path(f"{layout.DATA}/Outfits/Virtual Families4.ldw.dat")) == 4
     assert sb.file_slot(Path("Virtual Families 1 Patcher/Save 9/x.txt")) == "unknown"
     assert sb.file_slot(Path("Elsewhere/Save 3/x.txt")) == "unknown"
 
@@ -275,7 +276,7 @@ def test_the_slots_patcher_folder_belongs_to_the_slot():
 def test_a_one_slot_restore_restores_the_slots_logs_and_outfits_and_nothing_of_another_slot(folder):
     logs1 = folder / rf.LOGS_ROOT / "Save 1" / "Logs" / "Family History"
     logs2 = folder / rf.LOGS_ROOT / "Save 2" / "Logs" / "Family History"
-    outfits = folder / vs.PATCHER_DATA / "Outfits"
+    outfits = folder / layout.DATA / "Outfits"
     for where in (logs1, logs2, outfits):
         where.mkdir(parents=True, exist_ok=True)
     (logs1 / "Family History 1.txt").write_bytes(b"old 1\r\n")

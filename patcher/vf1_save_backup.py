@@ -88,9 +88,8 @@ from vf1_window_text import T
 BACKUPS_FOLDER = "Backups"
 BACKUP_PREFIX = "Backup "
 
-# The stock save folder / executable name of Virtual Families, and the patcher's own data folder.
+# The stock save folder / executable name of Virtual Families.
 GAME_NAME = "Virtual Families"
-PATCHER_DATA_FOLDER = "Virtual Families 1 Patcher Data"
 PATCHER_SAVE_FOLDER = f"{GAME_NAME} - Modded"
 
 HASH_CHUNK = 1024 * 1024
