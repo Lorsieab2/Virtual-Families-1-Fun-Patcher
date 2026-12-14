@@ -58,7 +58,7 @@ def table() -> str:
            f"static const int SkinLipEyeTall = {art.LIP_EYE_TALL}, SkinLipEyeGap = {art.LIP_EYE_GAP}, "
            f"SkinLipRing = {art.LIP_RING}, SkinLipNear = {art.LIP_NEAR};",
            f"static const unsigned SkinHeadMin = {art.HEAD_MIN};",
-           f"static const unsigned SkinSolidShare = {art.SOLID_SHARE};",
+           f"static const unsigned SkinSolidShare = {art.SOLID_SHARE}, SkinOutline = {art.MASK_OUTLINE};",
            f"static const unsigned SkinPercentiles[3] = {{ {', '.join(str(q) for q in art.PERCENTILES)} }};",
            f"static const unsigned SkinAnchorSteps = {art.ANCHOR_STEPS}, SkinFrameFull = {art.FRAME_FULL};", "",
            "// lightness, chroma, cos(hue), sin(hue) of each tone's lit mid-skin; litKeep: LIT_KEEP, the lit rise kept;",

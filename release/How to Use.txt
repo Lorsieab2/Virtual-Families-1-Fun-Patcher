@@ -787,7 +787,8 @@ its windows has scroll bars, shown while it needs them.
                     of it and the Family History log, and says whether
                     anyone is lost, renamed or changed with no record. Two
                     family members of one name are told apart by their
-                    looks. Its report (Check writes it too) is Virtual
+                    looks. Repair Saves & Logs asks about each one it
+                    finds. Its report (Check writes it too) is Virtual
                     Families 1 Patcher\Save <N>\Logs\Reconciliation;
                     Copy and Move leave it out. Nothing else is written.
   Repair Saves & Logs
@@ -835,6 +836,14 @@ its windows has scroll bars, shown while it needs them.
                     save proves she was expecting when she died (the log
                     alone is only a note). The Family History log writes
                     both itself for every death from now on.
+                    The read-only reconciliation's questions are asked
+                    here: Answer the questions... gives each its choices
+                    and "Don't know (leave it)". Any other answer is kept
+                    (in Virtual Families 1 Patcher\Save <N>\Data\Log
+                    Checks) and not asked again; Answered questions...
+                    lists every answer, to change it or clear it (asked
+                    again). An answer changes nothing in the save or the
+                    logs; the Run Log lists it.
   Check logs automatically
                     On by default, beside the two above. A game you patch
                     while it is ticked checks the families you played each

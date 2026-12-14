@@ -1300,6 +1300,113 @@ def hd_art_source(scale: int) -> Path | None:
     return None
 
 
+# HD art over the size gate (tools/hd_art_zips.py; the owner's release rule): when the art would take the release zip
+# to the gate, a scale ships in zips of its own beside it ("<release>-HD-Art-vf1-<k>x[-part-<n>-of-<m>].zip"), each
+# extracted into this folder, and the release's manifest.json lists them (hd_art_downloads: each zip's name, scale,
+# size and SHA-256, and each of its files' size and SHA-256). There is no installer: the ready check finds every file
+# listed, its size and SHA-256 (each file hashed once, then trusted while its size and time stay the same), and until
+# they are all in, HD stays off and the patcher names every zip of that scale.
+HD_ART_DOWNLOADS_KEY = "hd_art_downloads"
+HD_ART_READY_CACHE = "hd_art/ready_cache.json"
+# The words, as the Upscaling tab shows them (vf1_patcher_gui.PICTURE_HD_NOT_DOWNLOADED, the same English) and the
+# Run Log writes them.
+HD_ART_NOT_DOWNLOADED = "{scale}x HD Graphics (art not downloaded: {parts})"
+_HD_ART_HASHES: dict[str, tuple[int, int, str]] = {}    # path -> (size, mtime_ns, SHA-256), this run's
+
+
+def _patcher_files_folder() -> Path:
+    return Path(__file__).resolve().parent
+
+
+def hd_art_downloads(folder: Path | None = None) -> list[dict]:
+    """The release's HD art zips (manifest.json's hd_art_downloads beside this script), [] when there are none (every
+    scale ships inside the release zip, and in the repository)."""
+    try:
+        data = json.loads(((folder or _patcher_files_folder()) / "manifest.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    rows = data.get(HD_ART_DOWNLOADS_KEY) if isinstance(data, dict) else None
+    return [row for row in rows if isinstance(row, dict) and isinstance(row.get("files"), dict)
+            and isinstance(row.get("name"), str)] if isinstance(rows, list) else []
+
+
+def _hd_art_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def hd_art_missing(scale: int, folder: Path | None = None, hash_files: bool = True) -> list[str]:
+    """[] when the art for `scale` is all in: every file the release's HD art zips for that scale hold is in this
+    folder, its size and SHA-256 the ones manifest.json lists (or the scale ships inside the release zip). Otherwise
+    the names of every zip of that scale. hash_files False (the Upscaling tab): sizes, and the hashes already known,
+    only; nothing is read."""
+    folder = folder or _patcher_files_folder()
+    rows = [row for row in hd_art_downloads(folder) if row.get("scale") == scale]
+    if not rows:
+        return []
+    names = [row["name"] for row in rows]
+    wanted: dict[str, dict] = {}
+    for row in rows:
+        wanted.update(row["files"])
+    found = {}
+    for rel, want in wanted.items():
+        parts = rel.split("/")
+        if not isinstance(want, dict) or any(p in ("", ".", "..") for p in parts) or ":" in rel:
+            return names
+        try:
+            st = (folder / rel).stat()
+        except OSError:
+            return names
+        if st.st_size != want.get("size"):
+            return names
+        found[rel] = (st.st_size, st.st_mtime_ns)
+    cache_path = folder / HD_ART_READY_CACHE
+    try:
+        cache = json.loads(cache_path.read_text(encoding="utf-8"))
+        cache = cache if isinstance(cache, dict) else {}
+    except (OSError, ValueError):
+        cache = {}
+    changed = False
+    for rel, (size, mtime) in found.items():
+        key = str(folder / rel)
+        known = _HD_ART_HASHES.get(key)
+        sha = known[2] if known and known[:2] == (size, mtime) else None
+        if sha is None:
+            row = cache.get(rel)
+            if isinstance(row, list) and len(row) == 3 and row[:2] == [size, mtime]:
+                sha = row[2]
+        if sha is None:
+            if not hash_files:
+                continue
+            try:
+                sha = _hd_art_sha256(folder / rel)
+            except OSError:
+                return names
+            cache[rel] = [size, mtime, sha]
+            changed = True
+        _HD_ART_HASHES[key] = (size, mtime, sha)
+        if sha != wanted[rel].get("sha256"):
+            return names
+    if changed:
+        try:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            cache_path.write_text(json.dumps(cache, indent=1) + "\n", encoding="utf-8")
+        except OSError:
+            pass                                      # hashed again next time
+    return []
+
+
+def hd_art_not_downloaded(scale: int, names: list[str]) -> str:
+    """The Run Log's line for art not all in: HD_ART_NOT_DOWNLOADED and that HD stays off until the scale's zip is
+    extracted, or every part of it (as the README says it)."""
+    until = "every part is" if len(names) > 1 else "it is"
+    return ("HD Graphics: " + HD_ART_NOT_DOWNLOADED.format(scale=scale, parts=", ".join(names))
+            + f". HD Graphics stays off until {until} extracted into the patcher folder.")
+
+
 def _package_hd_art():
     """src/package_hd_art.py (the Virtual Villagers Fun Patcher's, byte for byte): beside this script in the download,
     in src/ in the repository."""
@@ -1396,12 +1503,17 @@ def sharp_picture_ini_payload(args: argparse.Namespace, effective: set[str], out
 
 def sharp_picture_hd_choice(args: argparse.Namespace, old_data: bytes | None) -> int:
     """The HD Graphics scale this run writes: the one chosen (--sharp-picture-hd), else the one the modded folder's
-    "Sharp Picture.ini" already holds."""
+    "Sharp Picture.ini" already holds; 0 (HD off, said in the log) while that scale's art is not all downloaded
+    (hd_art_missing)."""
     hd = getattr(args, "sharp_picture_hd", None)
     if hd is None:
-        return sharp_picture_hd(old_data)
-    if isinstance(hd, bool) or hd not in SHARP_PICTURE_HD_SCALES:
+        hd = sharp_picture_hd(old_data)
+    elif isinstance(hd, bool) or hd not in SHARP_PICTURE_HD_SCALES:
         raise PatchError(f"HD Graphics: the scale must be 0 (Disabled), 2 or 4, not {hd!r}. Nothing was written.")
+    missing = hd_art_missing(hd) if hd else []
+    if missing:
+        emit_progress(args, hd_art_not_downloaded(hd, missing))
+        return 0
     return hd
 
 
@@ -2235,8 +2347,23 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  in the Custom Events folder are only read.",
         f"- {SHARP_PICTURE_INI_REL.replace('/', chr(92))}: only while Sharp Full Screen Picture (AI 4K Filter) is on,",
         "  the Upscaling tab's choice: section [Sharp Picture], Style=ai-4k or pixel-sharp, Stretch=1 (stretch)",
-        "  or 0 (black bars) and Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default). Unticking the",
-        "  patch removes it.",
+        "  or 0 (black bars), Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default) and, while HD",
+        "  Graphics is 2x or 4x, HDScale=2 or HDScale=4 (no HDScale line when HD Graphics is Disabled). Unticking",
+        "  the patch removes it.",
+        f"- {HD_ART_REL.replace('/', chr(92))}\\2x or \\4x (HD Graphics, the Upscaling tab): only while that file holds",
+        "  HDScale=2 or 4 and the patcher has art for that scale, made again by every run from the patcher's own",
+        f"  \"{BUNDLE_FOLDER}\\hd_art\\<k>x\" (only read). It holds listing.json (the art's list, copied),",
+        "  index.txt (one line a picture, for the HD renderer in vf1sharp.dll) and the art of each picture whose",
+        "  file in the modded folder is the one the art was made from (its SHA-256): its PNG, copied once its",
+        "  SHA-256 is checked; for a big picture, its .dds (a BC3 copy made when the patcher was built, not at",
+        "  install) when the patcher has one; a picture shipped in parts, stitched and saved whole as one PNG; and a",
+        "  sheet too big to load whole, cut at install into tile files, <name>.tile<row>_<column>.png. A picture the",
+        "  modded folder does not have, or has changed, keeps the game's own art. With Render Unicode with In-Game",
+        f"  Fonts on, its letter sheets' art (the sheets are in {HD_ART_TEXT_REL.replace('/', chr(92))}) is added",
+        "  the same way. Whatever the folder held before is removed first.",
+        "- HD Graphics Disabled, Sharp Full Screen Picture unticked, or no art for that scale: the run removes",
+        f"  {HD_ART_REL.replace('/', chr(92))}\\2x and \\4x, then the HD Art folder when it is empty; changing the",
+        "  scale removes the other scale's folder. HD Art is not in the run's backup: every run makes it again.",
     ]
     for setting in settings.values():
         for f in setting.files:
@@ -2255,6 +2382,10 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "- patch_dry_run_log.json after a Dry Run, and patch_error_log.json when a run fails before its backup",
         "  exists.",
         "- patcher_local_settings.json: the folders you chose in the window, so they are filled in next time.",
+        f"- {HD_ART_READY_CACHE.replace('/', chr(92))}: only when a release's HD art comes in zips of its own, each",
+        "  extracted file's size, modified time and SHA-256, so each file is hashed only once. Written by the ready",
+        "  check when you patch with HD Graphics 2x or 4x chosen; read only by the patcher. Deleting it is safe: it",
+        "  is made again.",
         "The patcher writes nothing else, and it never deletes a backup folder.",
         "",
         "Long paths (the patcher and every tool on the Tools tab)",
@@ -2291,10 +2422,10 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  folder into Backups\\Backup <date> (before last names). Then rewrites, each through a temporary file beside it",
         "  and read back: the person's name in Virtual Families<N>.ldw (and <N+20>, <N+40>): their own name, their",
         "  Family Tree entries and their name in their children's and a pregnant mother's records; their entry in",
-        "  the Children and Skin Tones files (the Children, Revive and Skin Tones files re-matched to the changed",
-        "  save); their entries in the Original Looks and Gender Presentation files (and those files' founder key",
-        "  when the founder is renamed); every line of the slot's Family History files that names them; a long name's",
-        "  line in the Names",
+        "  the Children and Skin Tones files (the Children, Revive, Skin Tones and Time Skip files re-matched to the",
+        "  changed save); their entries in the Original Looks and Gender Presentation files (and those files'",
+        "  founder key when the founder is renamed); every line of the slot's Family History files that names them; a",
+        "  long name's line in the Names",
         "  file. If anything fails, every file is put back.",
         "",
         "Check Saves & Logs / Repair Saves & Logs (Tools tab, only when you use them)",
@@ -2309,17 +2440,24 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Reconciliation\\Virtual Families 1 Reconciliation - Save <N>.txt (through a temporary file beside it, replaced",
         "  whole each time). Copy / Move / Delete Player Slot only read (no report). The save, its copies and every log",
         "  are never changed.",
+        "- Its questions, asked in Repair Saves & Logs (Answer the questions... and Answered questions...): when",
+        "  you press Repair, each answer other than \"Don't know\" is kept, changed or cleared in one file, Virtual",
+        "  Families 1 Patcher\\Save <N>\\Data\\Log Checks\\Virtual Families 1 Log Decisions - Save <N>.json",
+        "  (through a temporary file beside it; one that cannot be read is moved beside itself as <name>.unreadable,",
+        "  never written over), and the Run Log lists each. Answering writes nothing else: the save, its copies and",
+        "  every log are never changed.",
         "- Repair Saves & Logs: only while the game is closed, and only what you tick. First copies the whole save folder",
         "  into Backups\\Backup <date> (before repair). Then, each through a temporary file beside it and read back: ends",
         "  a cut-off line at the end of a Family History file (NUL bytes at its end taken off); moves a damaged",
         "  Children, Revive or Skin Tones file beside itself as <name>.unreadable-<k>.dat (never deleted); adds lines",
         "  to the slot's Names file for long names the Family History log proves; sets values outside the game's own",
-        "  ranges in Virtual Families<N>.ldw to the nearest end of the range (the Children, Revive and Skin Tones files",
-        "  re-matched to the changed save); restores names the original Details screen cut short and numbers duplicate",
-        "  names (Soda I, Soda II), renaming those family members in Virtual Families<N>.ldw and its older copies, the",
-        "  Children, Revive and Skin Tones files (re-matched to the changed save), the Family History log, the Family",
-        "  Tree Maker's tree and edits files, and the Names and Last Names files, and keeping every number then in use",
-        "  in Virtual Families 1 Patcher\\Save <N>\\Data\\Number Names\\Virtual Families 1 Number Names - Save <N>.dat",
+        "  ranges in Virtual Families<N>.ldw to the nearest end of the range (the Children, Revive, Skin Tones, Event",
+        "  Mail and Time Skip files re-matched to the changed save); restores names the original Details screen cut",
+        "  short and numbers duplicate names (Soda I, Soda II), renaming those family members in Virtual",
+        "  Families<N>.ldw and its older copies, the Children, Revive, Skin Tones and Time Skip files (re-matched to",
+        "  the changed save), the Family History log, the Family Tree Maker's tree and edits files, and the Names and",
+        "  Last Names files, and keeping every number then in use in",
+        "  Virtual Families 1 Patcher\\Save <N>\\Data\\Number Names\\Virtual Families 1 Number Names - Save <N>.dat",
         "  (so none is given again). If anything fails, every file is put back. One \"Repaired\" record goes in the",
         "  Family History log, and the same lines in the patcher's Run Log. Its tick Number family members who share a",
         "  name automatically, when changed, rewrites only the \"auto\" line of that same Number Names file, after the",
