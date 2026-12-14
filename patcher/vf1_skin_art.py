@@ -39,10 +39,12 @@ MakeRow) and tests/test_skin_tone_draw.py holds the DLL's pixels to this file's,
     lips, which the mask leaves out, keep their own hue and chroma and take the features' shading, one step for each
     piece, so each piece stands off the toned cheek at least as far as on the art (on a light tone darker first, on a
     darker tone a lighter red first).
-  * A SOFT-EDGED MASK (an 8-bit mask picture; the shipped masks are 1-bit, every skin pixel wholly skin): a pixel's
+  * A SOFT-EDGED MASK (an 8-bit mask picture; the shipped masks' skin is 255, every skin pixel wholly skin): a pixel's
     share of the tone is its mask value against the sprite's own alpha (share()); a part-shared pixel is that share
     of the tone over the game's own colour (blend()), and the cell's percentiles and average count only pixels with a
     share of SOLID_SHARE or more -- the Virtual Villagers patcher's soft-edged cuts (its recolour(..., weights)).
+  * THE SKIN'S SEE-THROUGH OUTLINE (mask value MASK_OUTLINE, toned since 2026-12-13) is toned like any skin pixel
+    but never counted in the percentiles and average, so it leaves the rest of the skin's colour as it was.
   * Alpha and every pixel outside the mask are left exactly as they are.
 
 THE PREVIEW (preview()): a female and a male adult standing, facing you (the actions sheet's column 14, the head
@@ -132,6 +134,11 @@ LIP_SHEETS = frozenset({"female_heads00.png", "female_heads10.png", "male_heads0
 # alpha, is min(255, ceil(mask * 255 / alpha)); a part-shared pixel is that share of the tone over the game's own
 # colour; the row's percentiles count only pixels with a share of SOLID_SHARE or more (every pixel when none has).
 SOLID_SHARE = 128
+# THE SKIN'S SEE-THROUGH OUTLINE (2026-12-13): a mask value of MASK_OUTLINE marks a faint edge pixel of the skin (the
+# sprite draws it part see-through, so its share is 255).  It is toned but never counted in the person's percentiles
+# and middle (vf1skin.cpp Counted, SkinOutline): the outline must not change the colour of the rest of the skin (the
+# VF main PC, 2026-12-13).  A 1-bit mask (0 or 255) has no such pixel.
+MASK_OUTLINE = 254
 # THE MIDDLE (the owner, 2026-12-06: a face must come out the same tone as the body): how far above the tone's own
 # lightness each person's toned skin sits on average.  Measured 2026-12-06 on both Virtual Families games' portrait
 # bodies (highrez_bodies_final2), shaded the old way from their row's median: VF1 and VF2 agree within 0.006, and
@@ -624,12 +631,15 @@ class Band:
     `people`: people side by side): each skin pixel's colour, each colour's lightness, and each person's reach (the 2nd and 98th percentiles, every wholly or
     mostly skin pixel counted) and the pixels of each colour that set its middle (middle()). `weights`: {pixel: share
     1..254} for the part-skin pixels of a soft-edged mask; a member not listed is wholly skin.  `lips` (a head sheet,
-    LIP_SHEETS): each cell's lips (lip_pixels) are toned too, piece by piece (lip_piece), with the cheek round each."""
+    LIP_SHEETS): each cell's lips (lip_pixels) are toned too, piece by piece (lip_piece), with the cheek round each.
+    `outline`: the members whose mask value is MASK_OUTLINE (toned, never counted, and not skin to the lips: they are
+    found, and their cheek taken, as on a mask without the outline)."""
 
     def __init__(self, data: bytes, members, weights=None, width: int = 0, cell: int = 0, people: int = 1,
-                 lips: bool = False) -> None:
+                 lips: bool = False, outline=()) -> None:
         self.colours = {i: bytes(data[4 * i:4 * i + 3]) for i in members}
         self.weights = dict(weights or {})
+        self.outline = frozenset(outline)
         self.light = {rgb: lightness(*rgb) for rgb in set(self.colours.values())}
         part = width // max(people, 1) if width else 0
         groups: dict[int, list] = {}
@@ -637,7 +647,7 @@ class Band:
             groups.setdefault((i % width) // part if part else 0, []).append(i)
         self.cells = []                  # (pixels, lo, hi, counted, frames) of each person with skin
         for pixels in groups.values():
-            solid = [i for i in pixels if self.weights.get(i, 255) >= SOLID_SHARE] or pixels
+            solid = [i for i in pixels if self.counted(i)] or pixels
             ordered = sorted(self.light[self.colours[i]] for i in solid)
             per_frame: dict[int, int] = {}
             for i in solid:
@@ -657,11 +667,12 @@ class Band:
         self.mouths = []
         if lips and width and cell:
             height = len(data) // 4 // width
-            marked = set(self.colours)
+            marked = set(self.colours) - self.outline
             for person, (pixels, *_rest) in enumerate(self.cells):
-                solid_set = {i for i in pixels if self.weights.get(i, 255) >= SOLID_SHARE} or set(pixels)
+                skin = [i for i in pixels if i not in self.outline]
+                solid_set = {i for i in skin if self.weights.get(i, 255) >= SOLID_SHARE} or set(skin)
                 heads: dict[int, list[int]] = {}
-                for i in pixels:
+                for i in skin:
                     heads.setdefault((i % width) // cell, []).append(i)
                 for f, head in sorted(heads.items()):
                     if sum(1 for i in head if i in solid_set) < HEAD_MIN:
@@ -684,6 +695,11 @@ class Band:
                         cheek = tuple(median([v[k] for v in art]) for k in range(3))
                         self.mouths.append((person, [(i, bytes(data[4 * i:4 * i + 3])) for i in piece], sorted(ring),
                                             cheek))
+
+    def counted(self, i: int) -> bool:
+        """Pixel i counts in its person's percentiles and middle (vf1skin.cpp Counted): wholly or mostly skin
+        (SOLID_SHARE), and not the skin's outline (MASK_OUTLINE)."""
+        return self.weights.get(i, 255) >= SOLID_SHARE and i not in self.outline
 
     def toned(self, tone: int) -> dict:
         """{pixel number: (r, g, b)} of every skin pixel in tone `tone` (1..10)."""
@@ -711,11 +727,12 @@ class Band:
 
 
 def recolour_band(data: bytes, members, tone: int, weights=None, width: int = 0, cell: int = 0,
-                  people: int = 1, lips: bool = False) -> dict:
+                  people: int = 1, lips: bool = False, outline=()) -> dict:
     """{pixel number: (r, g, b)} for the skin pixels `members` (pixel numbers into RGBA `data`, one picture, or a row
     of cells `width` pixels wide with cells `cell` pixels wide and `people` people side by side) in tone `tone`
-    (1..10), as vf1skin.dll tones them (`weights`, `lips`: as Band's; with `lips` a head's lip pixels too)."""
-    return Band(data, members, weights, width, cell, people, lips).toned(tone)
+    (1..10), as vf1skin.dll tones them (`weights`, `lips`, `outline`: as Band's; with `lips` a head's lip pixels
+    too)."""
+    return Band(data, members, weights, width, cell, people, lips, outline).toned(tone)
 
 
 # ---- the masks the patcher ships -------------------------------------------------------------------------------------
@@ -724,8 +741,9 @@ _BITS_TO_BYTES = [bytes(255 if v >> (7 - k) & 1 else 0 for k in range(8)) for v 
 
 
 def read_mask(data: bytes) -> tuple[int, int, list[bytes]]:
-    """(width, height, rows: one byte a pixel, 0 not skin .. 255 wholly skin) of a shipped mask picture: a 1-bit black
-    and white one (every skin pixel 255) or an 8-bit greyscale one (a soft-edged mask)."""
+    """(width, height, rows: one byte a pixel, 0 not skin .. 255 wholly skin, MASK_OUTLINE the skin's outline) of a
+    shipped mask picture: an 8-bit greyscale one (since 2026-12-13) or a 1-bit black and white one (every skin pixel
+    255, no outline); the format is the PNG's bit depth."""
     if data[:8] != pi.PNG_MAGIC or data[12:16] != b"IHDR":
         raise pi.PictureError("a skin mask is not a PNG picture")
     w, h = struct.unpack(">II", data[16:24])
@@ -761,7 +779,7 @@ def band_of(sheet: pi.Image, mask_rows: list[bytes], top: int, height: int, colu
     whole person's cells (then `people` is 1).  `lips`: a head sheet's (LIP_SHEETS), its lips toned too."""
     w = sheet.width - left if width is None else width
     band = sheet.sub(left, top, w, height)
-    members, weights = [], {}
+    members, weights, outline = [], {}, []
     for y in range(height):
         values = mask_rows[top + y]
         for x in range(w):
@@ -772,7 +790,9 @@ def band_of(sheet: pi.Image, mask_rows: list[bytes], top: int, height: int, colu
                     members.append(i)
                     if part < 255:
                         weights[i] = part
-    return band, Band(band.data, members, weights, w, sheet.width // columns, people, lips)
+                    if values[left + x] == MASK_OUTLINE:
+                        outline.append(i)
+    return band, Band(band.data, members, weights, w, sheet.width // columns, people, lips, outline)
 
 
 def tone_band(band: pi.Image, skin: Band, tone: int) -> pi.Image:
