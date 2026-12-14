@@ -6,11 +6,12 @@ The VV tools read and write VV's marks (assets/skin_tones/owner_edits/<game>/<sh
 tone layers, pinned by manifest.json).  A Virtual Families patcher ships ONE mask a sheet and no tone layers (every
 tone is made from the mask at draw time): VF1 patcher/payload/SkinMasks/<sheet>.png, VF2
 patcher_assets/skin_masks/<sheet>.png (and Holiday/<outfit>.png), pinned by masks.json.  A mask is a 1-bit greyscale
-PNG (white = skin) or, soft-edged, an 8-bit greyscale one (0 not skin .. 255 wholly skin).  So here:
+PNG (white = skin; the masks shipped before 2026-12-13) or an 8-bit greyscale one (0 not skin .. 255 wholly skin, 254
+the skin's see-through outline: toned, never counted).  So here:
 
   * a sheet's "mark" is its shipped mask (read_mask: 0..255 a pixel);
-  * writing a mark (write_mask) writes that one picture exactly as the patcher's own mask tools do (1-bit when every
-    value is 0 or 255, else 8-bit; filter 0, zlib level 9) and pins it again in masks.json (mask_sha256,
+  * writing a mark (write_mask) writes that one picture exactly as the patcher's own mask tools do (8-bit grey;
+    filter 0, zlib level 9) and pins it again in masks.json (mask_sha256,
     skin_pixels, VF1 part_skin_pixels), as VV's write_manifest pins its marks;  VF2's two GUI copies of masks.json
     (src/vf2_skin_masks.json, work/vf2_skin_masks.json) follow when the shipped folder is written;
   * "part shares" (VV: a tone layer with less alpha than the sprite) are a soft mask's part-skin pixels (1..254);
@@ -204,16 +205,12 @@ def read_mask(stem: str, marks: Path | None = None) -> np.ndarray:
 
 
 def mask_png(values: np.ndarray) -> bytes:
-    """The patcher's own mask picture of `values` (0..255): 1-bit when every value is 0 or 255, else 8-bit grey; no
-    interlace, filter 0 on every row, zlib level 9 (VF1 tools/vf1_skin_masks.py mask_png, VF2
-    runtime/tools/gen_b200_skin_masks.py and vf2_skin_masks_from_workbench.py)."""
+    """The patcher's own mask picture of `values` (0..255): 8-bit grey (since 2026-12-13; 254 is the skin's outline),
+    no interlace, filter 0 on every row, zlib level 9 (VF1 tools/vf1_skin_masks.py, VF2
+    runtime/tools/vf2_skin_masks_from_workbench.py)."""
     values = np.asarray(values, np.uint8)
     h, w = values.shape
-    soft = bool(((values > 0) & (values < 255)).any())
-    if soft:
-        rows, depth = [bytes(r) for r in values], 8
-    else:
-        rows, depth = [bytes(r) for r in np.packbits(values >= 128, axis=1)], 1
+    rows, depth = [bytes(r) for r in values], 8
 
     def chunk(kind: bytes, body: bytes) -> bytes:
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body) & 0xFFFFFFFF)
@@ -234,12 +231,13 @@ def write_mask(stem: str, values: np.ndarray, marks: Path | None = None) -> byte
                  if e.get("sheet", e.get("mask")) == f"{stem}.png")
     entry["mask_sha256"] = hashlib.sha256(png).hexdigest()
     entry["skin_pixels"] = int((np.asarray(values) > 0).sum())
-    part = int(((np.asarray(values) > 0) & (np.asarray(values) < 255)).sum())
+    part = int(((np.asarray(values) > 0) & (np.asarray(values) < ART.MASK_OUTLINE)).sum())
     if GAME == "vf1":
         if part:
             entry["part_skin_pixels"] = part
         else:
             entry.pop("part_skin_pixels", None)
+        entry["outline_pixels"] = int((np.asarray(values) == ART.MASK_OUTLINE).sum())
     text = json.dumps(info, indent=1) + "\n"
     (marks / "masks.json").write_text(text, encoding="utf-8", newline="\n")
     if marks.resolve() == SHIPPED.resolve():
@@ -316,10 +314,12 @@ def toned_row(band: np.ndarray, values: np.ndarray, tones, cell: int = 0, people
     s = share_of(values, a[..., 3].astype(np.int32)).ravel()
     idx = np.flatnonzero(s)
     data = a.tobytes()
+    outline = [int(i) for i in np.flatnonzero(values.ravel() == ART.MASK_OUTLINE)]   # toned, never counted
     if GAME == "vf1":
-        skin = ART.Band(data, [int(i) for i in idx], {int(i): int(s[i]) for i in idx if s[i] < 255}, w, cell, people)
+        skin = ART.Band(data, [int(i) for i in idx], {int(i): int(s[i]) for i in idx if s[i] < 255}, w, cell, people,
+                        outline=outline)
     else:
-        skin = ART.Band(data, {int(i): int(s[i]) for i in idx}, w, cell, people)
+        skin = ART.Band(data, {int(i): int(s[i]) for i in idx}, w, cell, people, outline=outline)
     out = {}
     for t in tones:
         o = a.copy().reshape(-1, 4)

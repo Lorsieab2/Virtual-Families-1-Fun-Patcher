@@ -113,8 +113,8 @@ def test_a_family_that_agrees_says_nothing_lost(family):
 def test_a_contradiction_is_counted_in_the_summary(family):
     (family / "Virtual Families1.ldw").write_bytes(save({"Zed": dict(sex=1, head=13, body=14)}))
     rec = rc.reconcile(family, 1)
-    assert rec.summary(E) == ("Reconciliation (read-only): 1 contradiction(s) to look at -- see the report. Nothing was "
-                              "changed.")
+    assert rec.summary(E) == ("Reconciliation (read-only): 1 question(s) only you can answer -- see the report, and "
+                              "answer them in Repair Saves & Logs. Nothing was changed.")
 
 
 def test_the_report_goes_to_the_slots_reconciliation_folder(family):
@@ -128,7 +128,8 @@ def test_the_report_goes_to_the_slots_reconciliation_folder(family):
     for line in ("Family members followed: 3", "Sources read:",
                  "  the Family History log: 1 file(s), 2 record(s) of this family",
                  "  the Family Tree in Virtual Families1.ldw: 3 person(s) in 1 generation(s)",
-                 "Contradictions (0):\r\n  (none)", "Notes (0):\r\n  (none)"):
+                 "Every question waits for your answer in Repair Saves & Logs.",
+                 "Questions (0):\r\n  (none)", "Notes (0):\r\n  (none)"):
         assert line in text, line
     assert not list(path.parent.glob("*.tmp")), "written through a temporary file moved into place"
 
@@ -136,8 +137,9 @@ def test_the_report_goes_to_the_slots_reconciliation_folder(family):
 def test_a_contradiction_in_the_report_names_who_and_where(family):
     (family / "Virtual Families1.ldw").write_bytes(save({"Zed": dict(sex=1, head=13, body=14)}))
     text = rc.export(rc.reconcile(family, 1)).read_text(encoding="utf-8")
-    assert ("Contradictions (1):\n  1. The Family History log says Cid; the save says Zed (head 13, body 14). No record "
-            "says they were renamed. Which is right?") in text.replace("\r\n", "\n")
+    assert ("Questions (1):\n  1. The Family History log says Cid; the save says Zed (head 13, body 14). No record "
+            "says they were renamed. Which is right?\n     Choices: Keep as is: Zed is right (I renamed them) / Cid is "
+            "right (give the name back) / Don't know (leave it)") in text.replace("\r\n", "\n")
 
 
 # ------------------------------------------------------------------ read-only
@@ -215,8 +217,8 @@ def test_records_dated_after_the_save_are_listed(family):
 
 
 def test_a_kept_answer_turns_the_contradiction_into_a_note(family):
-    """Q2's hook: once this patcher asks, an answer kept for a qid (the Virtual Villagers patcher's Log Decisions,
-    kind "reconcile") makes the contradiction a note; "Don't know" keeps it asked."""
+    """An answer kept for a qid (the slot's Log Decisions file, kind "reconcile", as the Virtual Villagers patcher's;
+    tests/test_answered_questions.py) makes the contradiction a note; "Don't know" keeps it asked."""
     (family / "Virtual Families1.ldw").write_bytes(save({"Zed": dict(sex=1, head=13, body=14)}))
     qid = "rename|Cid|13|14|Zed"
     rec = rc.reconcile(family, 1, answered={qid: "Keep as is: Zed is right (I renamed them)"})

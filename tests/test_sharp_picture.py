@@ -15,7 +15,8 @@ in Owner's Defaults).
   through the picture's rectangle, that a changed frame routine installs nothing, and the window's size: the game's
   800x600 with the filter alone, 1024x768 (and back to it after full screen) with Big Game Window's test build started
   after the mouse fix, as vf1fun.dll starts it. The game's files are never part of the repository: these use
-  VF1_VANILLA_DIR's and skip without it.
+  VF1_VANILLA_DIR's and skip without it. The pictures need Direct3D 9: on a computer whose graphics driver offers
+  none, SDL draws with OpenGL, the companion leaves the picture to SDL, and the harness says SKIP (exit code 77).
 """
 from __future__ import annotations
 
@@ -735,6 +736,10 @@ def run(out: Path, mode: str, fit: str = "bars", mouse: bool = True, big: bool =
             args.append(str(out / "co" / "vf1bigwindow.dll"))
     r = subprocess.run(args, capture_output=True, text=True, timeout=300,
                        env=dict(os.environ, VF1_SHARP_PICTURE_STRENGTH=str(strength)))
+    if r.returncode == 77 and r.stdout.startswith("SKIP "):
+        # SDL's own renderer is not Direct3D on this computer (no Direct3D 9 in its graphics driver): the companion
+        # leaves the picture to SDL there, so the picture it draws cannot be checked
+        pytest.skip(r.stdout.strip()[5:])
     assert r.returncode == 0, r.stdout + r.stderr
     assert "\nFAIL " not in "\n" + r.stdout
     return r.stdout

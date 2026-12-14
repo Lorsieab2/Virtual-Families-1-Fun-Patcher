@@ -25,8 +25,8 @@ Exactly one whole name is the member's; several, or two living family members wi
 decide nothing and are listed, never guessed.
 
 Check Saves & Logs lists what it finds; Repair Saves & Logs restores the whole names, ticked when found, in the save and
-its older copies, every data file (the Up to 28 Children, Revive and Skin Tones files re-matched to the new save), the
-Family History log, the Family Tree Maker's files, the Names file and the Last Names file
+its older copies, every data file (the Up to 28 Children, Revive, Skin Tones and Time Skip files re-matched to the new
+save), the Family History log, the Family Tree Maker's files, the Names file and the Last Names file
 (vf1_last_names.plan_everyone), with Repair's own safety: the game closed, the save folder backed up first ("Backup
 <date> (before repair)"), every file written through a temporary file and read back, every file put back if anything
 fails, and one "Repaired" record in the Family History log. Only reads here.
