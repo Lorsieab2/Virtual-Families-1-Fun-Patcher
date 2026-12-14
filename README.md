@@ -163,7 +163,9 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   through Change Sex and Gender Presentation (without that row the change is
   not made and the outcome says so; Content Filter F27 drops such an
   outcome). An outcome with `If: presentation available` comes only while
-  that row is on, and another outcome of its choice comes otherwise. The
+  that row is on, and another outcome of its choice comes otherwise. An event
+  with either line has `Version: 2` under its `Event:` line, so an older
+  patcher leaves it out instead of reading it wrongly. The
   patcher checks every file at Enable/Disable Patches (the
   row's **Settings...** window lists each event and why one is not used) and
   compiles the accepted ones into the game. The picked one pops up as soon as

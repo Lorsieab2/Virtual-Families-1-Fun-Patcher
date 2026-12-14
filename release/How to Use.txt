@@ -102,7 +102,8 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    Custom events never change how often the game's own
                    events come. A file's event can also change a family
                    member's gender presentation (Presentation: other or
-                   own), with Change Sex and Gender Presentation on.
+                   own), with Change Sex and Gender Presentation on; such
+                   an event starts with Version: 2.
   More Events      (patch More Events, off by default; Owner's Defaults
                    ticks it) the owner's 68 new Random Events: 29 letters
                    in the inbox and 39 popups. The Family Trip, Milestone

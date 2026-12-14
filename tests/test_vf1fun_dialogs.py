@@ -564,10 +564,10 @@ static int Writer(const char *folder) {
     CHECK(CeAmount(back) == 9 && CeAmount(one) == 7, "CeAmount of a backwards range / one amount");
     for (int i = 0; i < 100; ++i) { int a = CeAmount(wide); (void)a; }
     CeChoice none = {};
-    CHECK(CeRollOutcome(none) == -1, "a choice with no outcome rolls %d", CeRollOutcome(none));
+    CHECK(CeRollOutcome(none, 0) == -1, "a choice with no outcome rolls %d", CeRollOutcome(none, 0));
     CeOutcome zero[2] = {};
     CeChoice zeros = { 0, 2, zero };
-    CHECK(CeRollOutcome(zeros) == 0, "weights adding up to 0 roll %d", CeRollOutcome(zeros));
+    CHECK(CeRollOutcome(zeros, 0) == 0, "weights adding up to 0 roll %d", CeRollOutcome(zeros, 0));
     // the whole event's checks
     CeDraft d;
     CHECK(CeDraftFrom(d, 0) && d.answerCount == 0 && d.title && !d.title[0], "a new draft");
@@ -1412,6 +1412,7 @@ def test_story_health_zero_asks_yes_no_first_and_no_writes_nothing():
 COMPILED_TEXT = "Event: From the folder\nText: Folder words.\nChoice: Fine\n"
 WRITTEN_TEXT = """\
 Event: Written in the game
+Version: 2
 Text: Hello {name}.
 
     A second paragraph with a \\ backslash and Zoë 日本語.

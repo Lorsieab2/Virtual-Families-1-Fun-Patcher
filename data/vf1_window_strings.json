@@ -1082,6 +1082,14 @@
    ]
   },
   {
+   "name": "custom_event_library.chances.when_not",
+   "english": ", {chance} when {condition}",
+   "room": 81,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.changes.add",
    "english": "Add a change",
    "room": 80,
@@ -2442,9 +2450,41 @@
    ]
   },
   {
+   "name": "custom_event_library.summary.not_condition",
+   "english": "not {condition}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
    "name": "custom_event_library.summary.nothing",
    "english": "nothing happens",
    "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.summary.only_when",
+   "english": ", only when {condition}",
+   "room": 80,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.summary.presentation_available",
+   "english": "the gender presentation can be made",
+   "room": 105,
+   "where": [
+    "patcher/vf1_custom_event_library.py"
+   ]
+  },
+  {
+   "name": "custom_event_library.summary.presentation_unavailable",
+   "english": "the gender presentation cannot be made",
+   "room": 114,
    "where": [
     "patcher/vf1_custom_event_library.py"
    ]
