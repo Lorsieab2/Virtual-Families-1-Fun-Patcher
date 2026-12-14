@@ -716,7 +716,12 @@ PICTURE_HD_HELP = W("gui.upscaling.hd_help", "Draws the game on your graphics ca
                     "clicks on the right spot of the HD picture).")
 UPSCALING_HD_NEEDS = W("gui.upscaling.hd_needs", "HD Graphics (the Upscaling tab) needs {needs}: tick it on the "
                        "Patches tab, or set HD Graphics to Disabled. Nothing was written.")
-UPSCALING_TEXTS += (PICTURE_HD_LABEL, *(label for _value, label in PICTURE_HD_CHOICES), PICTURE_HD_HELP)
+# A scale whose art ships in zips of its own (the release's HD art over the size gate) and is not all in yet
+# (vf1_patcher.hd_art_missing): said under the choices, naming every zip of it, and HD stays off when you patch (the
+# Run Log says so in vf1_patcher.HD_ART_NOT_DOWNLOADED, the same English).
+PICTURE_HD_NOT_DOWNLOADED = W("gui.upscaling.hd_not_downloaded", "{scale}x HD Graphics (art not downloaded: {parts})")
+UPSCALING_TEXTS += (PICTURE_HD_LABEL, *(label for _value, label in PICTURE_HD_CHOICES), PICTURE_HD_HELP,
+                    PICTURE_HD_NOT_DOWNLOADED)
 
 
 def load_picture_hd(settings_path: Path | None = None) -> int:
@@ -3283,6 +3288,12 @@ class VF1PatcherGUI:
         for value, label in PICTURE_HD_CHOICES:
             ttk.Radiobutton(line, text=T(label), value=value, variable=self.picture_hd_var).pack(side="left",
                                                                                                 padx=(0, 10))
+        for scale, _label in PICTURE_HD_CHOICES[1:]:
+            missing = patcher.hd_art_missing(scale, hash_files=False)   # sizes only: the window never waits
+            if missing:
+                wrap_to_width(ttk.Label(parent, text=T(PICTURE_HD_NOT_DOWNLOADED, scale=scale,
+                                                       parts=", ".join(missing)), justify="left")).pack(
+                    anchor="w", fill="x", pady=(2, 0))
         help_text = self._markup_label(parent, T(PICTURE_HD_HELP))
         help_text.unbind("<MouseWheel>")   # the wheel scrolls this tab, not the Patches tab's list
         help_text.pack(anchor="w", fill="x", pady=(2, 0))
