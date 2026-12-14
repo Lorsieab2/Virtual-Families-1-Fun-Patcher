@@ -12486,6 +12486,14 @@
    ]
   },
   {
+   "name": "log_tools.numbers_not_kept",
+   "english": "The numbers in use could not be kept ({error}). The backup is kept: {backup}",
+   "room": 228,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.numbers_twice",
    "english": "record numbers used more than once: {records} (kept as they are; a repeat is not a lost record).",
    "room": 288,

@@ -5209,11 +5209,14 @@ class VF1PatcherGUI:
                 try:
                     done = self._run_with_wait(T("gui.repairing_wait", "Repairing…\n\nThe save folder is backed up "
                                                  "first."), lambda: log_tools.repair(folder, info.slot, ids))
+                except log_tools.NothingToRepair:
+                    done = None             # what was ticked has nothing left to do: a Repair all the same, below
                 except (log_tools.LogToolError, save_backup.BackupError, OSError) as exc:
                     self._regrab(window)
                     self.status_var.set(T("gui.repair_nothing_repaired", "Repair Saves & Logs: nothing was repaired."))
                     messagebox.showerror(title, patcher.shown_path(exc), parent=window)
                     return
+            if done is not None:
                 report = log_tools.describe(done)
                 kept = keep_auto()              # after the repairs, as the Virtual Villagers patcher keeps it
                 if kept:
@@ -5227,12 +5230,13 @@ class VF1PatcherGUI:
                 self._log_history_links(E("gui.repair_logs", "Repair Saves & Logs"), folder, [info.slot])
                 message.append(report)
             else:
-                # Nothing ticked: a Repair as the Virtual Villagers patcher's (its Repair always runs, whatever is
-                # ticked or answered: vv_log_tools.approve_repair backs up first): the save folder backed up first,
-                # then the setting kept if it changed and the answers below kept, and all of it reported.
+                # Nothing ticked, or nothing left to do in what was: a Repair as the Virtual Villagers patcher's (its
+                # Repair always runs, whatever is ticked or answered: vv_log_tools.approve_repair backs up first): the
+                # save folder backed up first, the game checked again and every number in use kept, then the setting
+                # kept if it changed and the answers below kept, and all of it reported.
                 try:
                     backup = self._run_with_wait(T("gui.repairing_wait", "Repairing…\n\nThe save folder is backed up "
-                                                   "first."), lambda: log_tools.back_up(folder))
+                                                   "first."), lambda: log_tools.back_up(folder, slot=info.slot))
                 except (log_tools.LogToolError, save_backup.BackupError, OSError) as exc:
                     self._regrab(window)
                     self.status_var.set(T("gui.repair_nothing_repaired", "Repair Saves & Logs: nothing was repaired."))
@@ -5271,7 +5275,7 @@ class VF1PatcherGUI:
                     message.append(T("gui.answers_kept", "The reconciliation's questions you answered: {count} (kept, "
                                      "and not asked again; see Answered questions; listed in the Run Log). Your "
                                      "answers changed nothing in the save or the logs.", count=len(lines)))
-                    if not ran:
+                    if done is None:
                         self.status_var.set(T("gui.answers_kept_status", "Repair Saves & Logs: {who}: {count} "
                                               "answer(s) kept, changed or cleared; nothing else was changed.",
                                               who=_who(info), count=len(lines)))
