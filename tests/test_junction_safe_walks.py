@@ -221,13 +221,17 @@ def test_a_restore_never_writes_or_removes_through_a_link(save, outside, junctio
     junction(backup / "Linked", outside)             # and the backup holds a link
     before = contents(outside)
     with held(outside / "sentinel.txt"):
-        plan = sb.plan_restore(save, backup)
-        result = sb.restore_backup(save, backup, processes=Processes(), now=LATER)
-    assert relative(save, plan.links) >= {f"{rf.LOGS_ROOT}/Save 2", f"{sb.BACKUPS_FOLDER}/{backup.name}/Linked"}
-    assert not any("Save 2" in p.parts for p in plan.add + plan.replace + plan.remove)
-    assert result.before_restore is None or not any("Linked" in f.relative.parts for f in result.before_restore.files)
-    assert contents(outside) == before
-    sb.restore_backup(save, backup, slot=1, processes=Processes(), now=LATER)
+        # Save 2's files would be written through the link: the whole-folder restore is refused, nothing changed
+        with pytest.raises(sb.RestoreRefused, match="a link"):
+            sb.plan_restore(save, backup)
+        with pytest.raises(sb.RestoreRefused, match="a link"):
+            sb.restore_backup(save, backup, processes=Processes(), now=LATER)
+        assert lp.is_link(save2)
+        # Save 1 writes nothing near the link: restored, the backup's own link skipped
+        plan = sb.plan_restore(save, backup, slot=1)
+        assert f"{sb.BACKUPS_FOLDER}/{backup.name}/Linked" in relative(save, plan.links)
+        assert not any("Linked" in p.parts for p in plan.add + plan.replace + plan.remove)
+        sb.restore_backup(save, backup, slot=1, processes=Processes(), now=LATER)
     assert contents(outside) == before
 
 

@@ -1081,7 +1081,7 @@ class RestorePlan:
     unchanged: list[Path] = field(default_factory=list)
     sources: dict[Path, Path] = field(default_factory=dict)   # each file's place in the backup (backup_contents)
     # Links in the backup or the save folder (never followed), and a link in the save folder in the way of a file of
-    # the backup (that file is left out: it would be written into the place the link names).
+    # the backup (the restore is refused: the file would be written into the place the link names).
     links: list[Path] = field(default_factory=list)
 
     @property
@@ -1126,12 +1126,6 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     in_backup = set(contents)
     in_folder = set(files_to_back_up(save_folder, plan.links))
     plan.sources = contents
-    for relative in sorted(in_backup - in_folder, key=lambda p: str(p).casefold()):
-        link = lp.link_on_the_way(save_folder, relative)
-        if link is not None:
-            in_backup.discard(relative)
-            if link not in plan.links:
-                plan.links.append(link)
     for relative in sorted(in_backup | in_folder, key=lambda p: str(p).casefold()):
         here = relative in in_folder
         there = relative in in_backup
@@ -1159,6 +1153,16 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     if slot is not None and not any(file_slot(p) == slot for p in in_backup):
         raise RestoreRefused(T("save_backup.nothing_for_slot", "This backup holds nothing for Save {slot}.",
                                slot=slot))
+    # No file is written through a link (a junction or a symbolic link) in the save folder: it would land in the
+    # place the link names.
+    for relative in plan.replace + plan.add:
+        link = lp.link_on_the_way(save_folder, relative)
+        if link is not None:
+            if link not in plan.links:
+                plan.links.append(link)
+            raise RestoreRefused(T("save_backup.link_in_the_way", "This backup cannot be restored: {file} would be "
+                                   "written through {link}, a link (a junction or a symbolic link) to another "
+                                   "place. Nothing was changed.", file=relative, link=link))
     # Every file the restore writes or removes stays inside the save folder and out of its Backups, wherever
     # its place came from (the Long Paths index's places are checked in long_places): checked before any write.
     for relative in plan.replace + plan.add + plan.remove:

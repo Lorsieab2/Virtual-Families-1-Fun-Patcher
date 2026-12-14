@@ -26577,6 +26577,14 @@
    ]
   },
   {
+   "name": "save_backup.link_in_the_way",
+   "english": "This backup cannot be restored: {file} would be written through {link}, a link (a junction or a symbolic link) to another place. Nothing was changed.",
+   "room": 447,
+   "where": [
+    "patcher/vf1_save_backup.py"
+   ]
+  },
+  {
    "name": "save_backup.no_files",
    "english": "(no files)",
    "room": 80,
