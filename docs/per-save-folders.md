@@ -106,9 +106,8 @@ same way, so both sides always pick the same place.
   literal, which the log DLLs already contain).
 - Start Over and a new family delete the moved sidecars, as Virtual Villagers does, but NEVER the "earlier" files
   (they never move, section 3).
+- A wipe keeps the `.unreadable-<k>.dat` files too, as it keeps the "earlier" files (each DLL promises "never
+  deleted"); they move with their file, so a wipe inside `Save <S>` must skip them.
 - File names are kept. `Slot <S>.ini`, Statistics, Daily Changes and the Family Tree stay where they are.
 - The move tool writes one Run Log line per file and one Repairs Made record per save.
 - Copy leaves an in-progress Time Skip out (as it does Event Mail) and says so in its report.
-
-Open for the main PC: should a wipe also keep the `.unreadable-<k>.dat` files once they sit inside `Save <S>` (each
-DLL promises "never deleted"), as it keeps pictures?
