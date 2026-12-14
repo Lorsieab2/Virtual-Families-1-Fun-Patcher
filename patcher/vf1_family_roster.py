@@ -12,7 +12,8 @@ Where
     (vf1_genealogy.load_village); the save and the other logs are only read.
 
 How
-    Each file is written to "<its name>.tmp", flushed to the disk, then moved over the old one (os.replace), as the
+    Each file is written to a temporary file of the write's own ("<its name>.<pid>-<thread>-<n>.tmp", under one gate:
+    two writes never meet), flushed to the disk, then moved over the old one (os.replace), as the
     Virtual Villagers roster's publish_file (MoveFileExW): a write that fails removes the temporary files and leaves
     the old roster exactly as it was, never a half-written one. Every file call goes through vf1_long_paths, so a save
     folder of any length works. The text is English, as the logs are, in UTF-8 with Windows line ends.
@@ -33,8 +34,10 @@ What each family member's block says (the Virtual Villagers roster's fields, map
 """
 from __future__ import annotations
 
+import itertools
 import os
 import re
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -236,10 +239,18 @@ def _write_file(path: Path, text: str) -> None:
         os.fsync(f.fileno())
 
 
+# Every roster write, from its temporary files to the removal of the files a larger family left, is made under this
+# gate: two writes of one roster (the Tools tab's and the Family Tree Maker's) never meet at a temporary file.
+_GATE = threading.RLock()
+_TEMPORARY = itertools.count(1)             # the temporary files' numbers, never one twice in a run (under the gate)
+
+
 def publish(paths: list[Path], texts: list[str]) -> None:
-    """Every file written to its .tmp first, then each moved over its old one. Any failure removes every temporary
-    file and raises: nothing half-written is ever left in the folder."""
-    temporaries = [path.with_name(path.name + ".tmp") for path in paths]
+    """Every file written to a temporary file of this write's own first (in its folder, named for the process, the
+    thread and the write: "<name>.<pid>-<thread>-<n>.tmp"), then each moved over its old one. Any failure removes
+    every temporary file of this write, and only those, and raises: nothing half-written is ever left in the folder."""
+    temporaries = [path.with_name(f"{path.name}.{os.getpid()}-{threading.get_ident()}-{next(_TEMPORARY)}.tmp")
+                   for path in paths]
     try:
         for temporary, text in zip(temporaries, texts):
             _write_file(temporary, text)
@@ -264,18 +275,19 @@ def write_roster(folder: Path, slot: int, when: datetime | None = None,
         village = gen.load_village(folder, gen.GAME, slot)
     texts = roster_texts(village, revived_ids(folder, slot, village), when or datetime.now())
     target = roster_folder(folder, slot)
-    lp.long_path(target).mkdir(parents=True, exist_ok=True)
-    paths = [roster_path(folder, slot, k) for k in range(1, len(texts) + 1)]
-    publish(paths, texts)
-    removed = []
-    for old in lp.iterdir(target):
-        m = _NUMBERED.match(old.name)
-        if m and int(m.group(1)) > len(paths):
-            try:
-                lp.long_path(old).unlink()
-                removed.append(old)
-            except OSError:
-                pass
+    with _GATE:
+        lp.long_path(target).mkdir(parents=True, exist_ok=True)
+        paths = [roster_path(folder, slot, k) for k in range(1, len(texts) + 1)]
+        publish(paths, texts)
+        removed = []
+        for old in lp.iterdir(target):
+            m = _NUMBERED.match(old.name)
+            if m and int(m.group(1)) > len(paths):
+                try:
+                    lp.long_path(old).unlink()
+                    removed.append(old)
+                except OSError:
+                    pass
     known = village.known()
     return Written(folder, slot, village.tribe, paths, len(known), sum(1 for p in known if p.alive), removed)
 

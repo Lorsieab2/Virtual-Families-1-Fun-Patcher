@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tkinter as tk
 from datetime import datetime
 from pathlib import Path
@@ -168,7 +169,8 @@ def test_a_write_that_fails_part_way_publishes_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(roster, "_write_file", second_fails)
     with pytest.raises(OSError):
         roster.write_roster(tmp_path, 1, when=datetime(2026, 12, 15, 8, 0, 0), village=synthetic(400))
-    assert calls == ["Family Roster.txt.tmp", "Family Roster 2.txt.tmp"]
+    assert [re.sub(r"\.[0-9]+-[0-9]+-[0-9]+\.tmp$", ".tmp", name) for name in calls] == \
+        ["Family Roster.txt.tmp", "Family Roster 2.txt.tmp"]
     assert {p.name: p.read_bytes() for p in folder.iterdir()} == before
 
 
@@ -310,3 +312,31 @@ def test_the_family_tree_makers_tools_menu_writes_the_roster(tk_root, tmp_path, 
         assert "Family Roster" in ed.status.get() and str(path) in shown[-1][1]
     finally:
         ed.destroy()
+
+
+def test_rosters_written_at_once_are_whole_and_leave_no_temporary_file(tmp_path):
+    """Four writes of one save's roster (two files each) released together by a barrier, many rounds: no error, both
+    files whole, and no temporary file left."""
+    import threading
+    village = synthetic(300)
+    for round_ in range(15):
+        folder = tmp_path / f"Round {round_}"
+        barrier, errors = threading.Barrier(4), []
+
+        def write() -> None:
+            try:
+                barrier.wait()
+                roster.write_roster(folder, 1, when=WHEN, village=village)
+            except BaseException as exc:            # noqa: BLE001 (any error fails the test, below)
+                errors.append(exc)
+
+        threads = [threading.Thread(target=write) for _ in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert errors == []
+        target = roster.roster_folder(folder, 1)
+        assert sorted(p.name for p in target.iterdir()) == ["Family Roster 2.txt", "Family Roster.txt"]
+        assert len(blocks(text_of(target / "Family Roster.txt"))) == 256
+        assert len(blocks(text_of(target / "Family Roster 2.txt"))) == 44
