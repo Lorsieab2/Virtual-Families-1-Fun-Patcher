@@ -125,8 +125,8 @@ names)", listed by Restore Saves):
   the baby a mother carries (name, head and body);
 * a long name: the short form in the save, the whole name in the Names file (written first);
 * the Up to 28 Children file (an extra child's entry) and the Skin Tones file (the person's entry, so their tone
-  stays theirs); the Children, Revive, Skin Tones and Time Skip files are re-matched to the changed save (a time skip
-  under way goes on);
+  stays theirs); the Children, Revive, Skin Tones, Event Mail and Time Skip files are re-matched to the changed save
+  (the picked e-mails still wait on the computer, and a time skip under way goes on);
 * every Family History file of the slot: each line that names the person with their head and body (and sex, when the
   line has one); the lines that name a person without looks ("Current spouse of ...", "Earlier spouse: ...",
   "Family members: ...") only when no one else in the save or the logs has that name;

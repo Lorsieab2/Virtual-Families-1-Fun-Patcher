@@ -485,6 +485,39 @@ def test_a_time_skip_under_way_is_re_matched_to_the_named_save(folder):
     assert (skips / "Virtual Families21.ldw.dat").read_bytes() == time_skip_file(older_after, 8)
 
 
+
+def event_mail_file(save: bytes, mails: int = 2) -> bytes:
+    """An Event Mail file vf1fun would read for ``save`` (event_mail.inc EvMailDecode: "VF1EMAIL", version 1, the
+    file's size, the save's FNV-1a 64 at +16, the count at +28, the save's size at +32, 12 bytes an e-mail, the
+    checksum of every byte before it)."""
+    import struct
+    out = bytearray(gen.EVENT_MAIL_HEAD + mails * gen.EVENT_MAIL_ENTRY + 8)
+    out[:8] = gen.EVENT_MAIL_MAGIC
+    struct.pack_into("<II", out, 8, 1, len(out))
+    struct.pack_into("<Q", out, 16, gen.fnv1a64(save))
+    struct.pack_into("<II", out, 28, mails, len(save))
+    for k in range(mails):
+        struct.pack_into("<iii", out, gen.EVENT_MAIL_HEAD + k * gen.EVENT_MAIL_ENTRY, 40 + k, k, 7)
+    struct.pack_into("<Q", out, len(out) - 8, gen.fnv1a64(bytes(out[:-8])))
+    assert gen.event_mail_key(bytes(out)) == (gen.fnv1a64(save), len(save))
+    return bytes(out)
+
+
+def test_the_picked_e_mails_are_re_matched_to_the_named_save(folder):
+    """Giving last names rewrites the save, so its Event Mail files (vf1fun event_mail.inc: bound to the save's hash
+    and size) are re-matched to the new bytes: the picked e-mails still wait on the computer at the next load."""
+    mail = folder / "Virtual Families 1 Patcher Data" / "Event Mail"
+    mail.mkdir(parents=True)
+    save, older = (folder / "Virtual Families1.ldw").read_bytes(), (folder / "Virtual Families21.ldw").read_bytes()
+    (mail / "Virtual Families1.ldw.dat").write_bytes(event_mail_file(save))
+    (mail / "Virtual Families21.ldw.dat").write_bytes(event_mail_file(older, 1))
+    ln.give_last_names(folder, 1, {key("Ann", 3, 4, 1): "Ann Hopkins"}, processes=Processes(), now=NOW)
+    after, older_after = (folder / "Virtual Families1.ldw").read_bytes(), (folder / "Virtual Families21.ldw").read_bytes()
+    assert after != save
+    assert (mail / "Virtual Families1.ldw.dat").read_bytes() == event_mail_file(after)
+    assert (mail / "Virtual Families21.ldw.dat").read_bytes() == event_mail_file(older_after, 1)
+
+
 def test_refused_while_the_game_runs(folder):
     before = {p: p.read_bytes() for p in folder.rglob("*") if p.is_file()}
     with pytest.raises(ln.LastNamesError, match="running"):
