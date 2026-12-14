@@ -180,8 +180,8 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
     "vf1_family_tree_window.py": ("TIP_CLASSES", "TEXT_FORMATS"),
     # folder and file names, the game's own words and the roman numerals
     "vf1_family_tree.py": ("TREES", "TREE_FORMAT", "TONED_FOLDER_NAME", "ADOPTED_HOWS"),
-    "vf1_genealogy.py": ("GAME_TITLE", "PATCHER_FOLDER", "SKIN_FOLDER", "EVENT_MAIL_FOLDER", "NATURAL_BIRTH_FATHER",
-                         "LITTLE_VISITOR", "ROMAN"),
+    "vf1_genealogy.py": ("GAME_TITLE", "PATCHER_FOLDER", "SKIN_FOLDER", "EVENT_MAIL_FOLDER", "TIME_SKIP_FOLDER",
+                         "NATURAL_BIRTH_FATHER", "LITTLE_VISITOR", "ROMAN"),
     # a style name, the patches' ids and the English marker the warning line starts with (tests check it)
     "vf1_patcher_gui.py": ("PATCH_ROW_BUTTON_STYLE", "SKIN_TONES_ID", "SHARP_PICTURE_ID", "MORE_EVENTS_ID",
                            "SETTINGS_WARNING_PREFIX", "EVENT_PICK_WARNING_ROWS"),

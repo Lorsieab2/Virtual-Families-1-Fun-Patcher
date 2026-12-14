@@ -237,6 +237,23 @@ def test_set_speed_backs_up_writes_only_the_slot_save_and_reads_it_back(folder):
     assert again.after == "Paused" and gs.read_state((folder / "Virtual Families2.ldw").read_bytes()).kind == "paused"
 
 
+def test_a_speed_change_re_matches_the_slots_time_skip_file(folder):
+    """Game Speed rewrites the save, so a time skip under way (vf1fun time_skip.inc: bound to the save's hash and size)
+    is re-matched to the new bytes, and goes on at the next load."""
+    from test_copy_slot import time_skip_file
+    skips = folder / sb.PATCHER_DATA_FOLDER / "Time Skip"
+    skips.mkdir(parents=True)
+    before = (folder / "Virtual Families1.ldw").read_bytes()
+    (skips / "Virtual Families1.ldw.dat").write_bytes(time_skip_file(before, 30, 2, True))
+    two = time_skip_file((folder / "Virtual Families2.ldw").read_bytes(), 5, 1, True)
+    (skips / "Virtual Families2.ldw.dat").write_bytes(two)
+    gs.set_speed(folder, 1, gs.NORMAL_NAME, Processes(), NOW, unix_after(before, 60))
+    after = (folder / "Virtual Families1.ldw").read_bytes()
+    assert after != before
+    assert (skips / "Virtual Families1.ldw.dat").read_bytes() == time_skip_file(after, 30, 2, True)
+    assert (skips / "Virtual Families2.ldw.dat").read_bytes() == two
+
+
 def test_a_speed_change_adds_one_record_to_the_slots_log_and_never_starts_one(folder):
     """The owner (2026-12-06): "everything is important and must be logged"."""
     log = folder / "Virtual Families 1 Patcher" / "Save 2" / "Logs" / "Family History" / "Family History 1.txt"
@@ -348,6 +365,18 @@ def test_a_backups_save_is_set_to_paused_and_only_that_copy_and_its_children_fil
     assert gen.read_children_sidecar(after[kids]).children == gen.read_children_sidecar(before[kids]).children
     assert (backup / "Virtual Families2.ldw").stat().st_mtime_ns == mtime          # its file time kept
     assert tree(folder) == live                                                    # the live saves never change
+
+
+def test_a_backups_time_skip_follows_its_save_set_to_paused(folder):
+    """Set Backup Speed rewrites a backup's save, so the backup's Time Skip file for it is re-matched too (a restored
+    time skip under way goes on)."""
+    from test_copy_slot import time_skip_file
+    backup = old_backup(folder)
+    skip = backup / sb.PATCHER_DATA_FOLDER / "Time Skip" / "Virtual Families2.ldw.dat"
+    skip.parent.mkdir(parents=True)
+    skip.write_bytes(time_skip_file((backup / "Virtual Families2.ldw").read_bytes(), 15, 4, True))
+    gs.set_backup_speed(folder, backup, gs.PAUSED, 2)
+    assert skip.read_bytes() == time_skip_file((backup / "Virtual Families2.ldw").read_bytes(), 15, 4, True)
     assert not [p for p in backup.rglob("*") if p.name.endswith("tmp")]
 
 
