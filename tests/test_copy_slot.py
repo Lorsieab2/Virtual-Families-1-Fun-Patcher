@@ -686,3 +686,58 @@ def test_a_time_skip_under_way_is_left_out_of_a_copy_and_listed(save):
 def test_a_copy_with_no_time_skip_under_way_lists_none(save):
     result = cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
     assert result.time_skips == []
+
+
+def _resummed(data: bytearray) -> bytes:
+    import struct
+    struct.pack_into("<Q", data, 48, gen.fnv1a64(bytes(data[:48])))
+    return bytes(data)
+
+
+def test_a_time_skip_file_names_its_save_and_follows_a_tool_that_rewrites_it():
+    """vf1fun loads a Time Skip file only for the save it names (time_skip.inc TimeSkipDecode: its FNV-1a 64 at +16 and
+    size at +32, as an Event Mail file), so a tool that rewrites the save (Rename, Game Speed, Repair, Last Names)
+    re-matches it to the new bytes (vf1_genealogy.sidecar_key / rekey_children_sidecar): the skip under way goes on."""
+    import struct
+    before, after = b"the save before" * 40, b"the save after it" * 41
+    for total, done, charged in ((20, 6, True), (9, 0, False), (72, 71, True), (0, 0, False)):
+        data = time_skip_file(before, total, done, charged)
+        assert gen.sidecar_key(data) == (gen.fnv1a64(before), len(before))
+        rekeyed = gen.rekey_children_sidecar(data, [(b"another save", b"x"), (before, after)])
+        assert rekeyed == time_skip_file(after, total, done, charged)
+        assert cs.time_skip_under_way(rekeyed) == cs.time_skip_under_way(data)
+    under_way = time_skip_file(before, 20, 6, True)
+    assert gen.rekey_children_sidecar(under_way, [(b"another save", after)]) is None      # not its save
+    assert gen.rekey_children_sidecar(under_way, [(before, before)]) is None              # its save did not change
+    damaged = bytearray(under_way)
+    damaged[30] ^= 1                                                                      # the checksum fails
+    odd = bytearray(under_way)
+    struct.pack_into("<i", odd, 28, 7)                                                    # done + left != asked for
+    charged_empty = bytearray(time_skip_file(before))
+    struct.pack_into("<I", charged_empty, 40, 1)                                          # an empty record, charged
+    unpaid = bytearray(time_skip_file(before, 20, 0, False))
+    struct.pack_into("<ii", unpaid, 28, 6, 14)                                            # a year done, not charged
+    too_long = bytearray(time_skip_file(before, 72, 0, True))
+    struct.pack_into("<ii", too_long, 24, 73, 0)
+    struct.pack_into("<i", too_long, 36, 73)                                              # 73 years: none asked so
+    for bad in (bytes(damaged), _resummed(odd), _resummed(charged_empty), _resummed(unpaid), _resummed(too_long),
+                under_way[:-1], b"VF1TSKIP" + under_way[8:12] + b"\x39" + under_way[13:]):
+        assert gen.sidecar_key(bad) is None and gen.rekey_children_sidecar(bad, [(before, after)]) is None
+
+
+def test_the_tools_find_the_slots_time_skip_files_to_re_match(tmp_path):
+    """vf1_genealogy.children_rekeys, which Rename, Game Speed, Repair and a backup's pause use: the slot's Time Skip
+    files (N, N+20, N+40) that named the rewritten save, and nothing of another slot or a file set aside."""
+    folder = tmp_path / "saves"
+    skips = folder / TIME_SKIP
+    skips.mkdir(parents=True)
+    before, after = b"slot one before" * 30, b"slot one after" * 31
+    (skips / "Virtual Families1.ldw.dat").write_bytes(time_skip_file(before, 20, 6, True))
+    (skips / "Virtual Families21.ldw.dat").write_bytes(time_skip_file(before))
+    (skips / "Virtual Families41.ldw.dat").write_bytes(time_skip_file(b"an older save", 5))
+    (skips / "Virtual Families2.ldw.dat").write_bytes(time_skip_file(before, 3))
+    (skips / "Virtual Families1.ldw.unreadable-1.dat").write_bytes(time_skip_file(before, 3))
+    found = {path.name: (old, new) for path, old, new in gen.children_rekeys(folder, 1, [(before, after)])}
+    assert set(found) == {"Virtual Families1.ldw.dat", "Virtual Families21.ldw.dat"}
+    assert found["Virtual Families1.ldw.dat"][1] == time_skip_file(after, 20, 6, True)
+    assert found["Virtual Families21.ldw.dat"][1] == time_skip_file(after)

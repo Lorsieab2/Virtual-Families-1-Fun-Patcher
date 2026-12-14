@@ -167,7 +167,7 @@ def shipped_translations(folder: Path = TRANSLATIONS) -> list[Path]:
 
 
 def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = None,
-          translations: Path | None = None) -> Path:
+          translations: Path | None = None, art_root: Path | None = None) -> Path:
     top = f"Virtual-Families-1-Fun-Patcher-{version}"
     manifest = load_manifest()
     vf1_patcher.manifest_settings(manifest)  # refuse an inconsistent manifest
@@ -249,7 +249,7 @@ def build(version: str, dll: Path, out_dir: Path, payload_root: Path | None = No
     # committed art folder (assets/hd_art/vf1/<k>x: listing.json and its PNGs) as hd_art/<k>x, where
     # vf1_patcher.hd_art_source finds it; the patcher installs the chosen scale into the game's patcher folder.
     files["package_hd_art.py"] = (ROOT / "src" / "package_hd_art.py").read_bytes()
-    art_files = hd_art_files()
+    art_files = hd_art_files(HD_ART if art_root is None else art_root)
     entries.update({f"{vf1_patcher.BUNDLE_FOLDER}/{name}": data for name, data in files.items()})
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / f"{top}.zip"

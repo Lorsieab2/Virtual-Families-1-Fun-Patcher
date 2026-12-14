@@ -647,7 +647,7 @@ def test_a_backfilled_snapshot_is_read_and_revived_with_its_unknown_fields_fresh
     tree = lambda which: w.e.read(w.peep(which), rb.PEEP_SIZE)  # noqa: E731
     d = rb.Dead("Cal", 0, 11, 12, 1, 2, tree(2), tree(0), tree(1), age_years=8, cause=0)
     entry = rb.build_entry(d, None, rb.SOURCE_TREE, False, "Cal")
-    path = f"{rb_save_dir()}\Virtual Families 1 Patcher Data\Revive\Virtual Families{w.slot}.ldw.dat"
+    path = rf"{rb_save_dir()}\Virtual Families 1 Patcher Data\Revive\Virtual Families{w.slot}.ldw.dat"
     w.fs.write(path, rb.render_sidecar(w.save_bytes(), 1, 0, 1, [entry]))
     w.forget()
     i = w.info(0)
