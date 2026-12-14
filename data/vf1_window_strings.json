@@ -11069,6 +11069,14 @@
    ]
   },
   {
+   "name": "gui.upscaling.hd_not_downloaded",
+   "english": "{scale}x HD Graphics (art not downloaded: {parts})",
+   "room": 150,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.upscaling.intro",
    "english": "How the game's picture fills your window or screen, and how it is drawn. Patch again after a change.",
    "room": 300,
