@@ -90,6 +90,15 @@ class ReconcileError(Exception):
     """The family could not be reconciled at all; the message says why."""
 
 
+class LinkRefused(OSError):
+    """The report was not written: ``link`` (a junction or a symbolic link) is on the way to it. The window that
+    shows the summary also puts a line in the Run Log (vf1_reconcile_view)."""
+
+    def __init__(self, message: str, link: Path) -> None:
+        super().__init__(message)
+        self.link = link
+
+
 @dataclass(frozen=True)
 class Seen:
     """One family member as one source gives them."""
@@ -588,8 +597,8 @@ def export(rec: Reconciliation) -> Path:
     with EXPORT_GATE:
         link = history.link_to(rec.folder, target)
         if link is not None:
-            raise OSError(T("reconcile.link_in_the_way", "{link} is a link (a junction or a symbolic link) to another "
-                            "place, and nothing is ever written through a link", link=link))
+            raise LinkRefused(T("reconcile.link_in_the_way", "{link} is a link (a junction or a symbolic link) to "
+                                "another place, and nothing is ever written through a link", link=link), link)
         lp.long_path(target.parent).mkdir(parents=True, exist_ok=True)
         # In the report's own folder (one volume for os.replace), named for this process, thread and write.
         temporary = target.with_name(f"{target.name}.{os.getpid()}-{threading.get_ident()}-{next(_TEMPORARY)}.tmp")

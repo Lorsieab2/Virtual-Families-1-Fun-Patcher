@@ -1460,6 +1460,7 @@ def _has_save(folder: Path, info) -> bool:
 class VF1PatcherGUI:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
+        self.root._vf1_run_log = self._append_log      # reconcile_view.RUN_LOG: a report refused for a link
         install_window_behaviour(root)
         self.root.title(T(APP_DISPLAY_NAME))
         # 960 tall: at 820 the patch list was squeezed to about one row (the page asks for more than it had)

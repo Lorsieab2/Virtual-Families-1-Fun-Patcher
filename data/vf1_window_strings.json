@@ -2,6 +2,14 @@
  "comment": "Written by tools/vf1_window_strings.py from the patcher's window modules and manifest; do not edit.",
  "strings": [
   {
+   "name": "answers.link_in_the_way",
+   "english": "{link} is a link (a junction or a symbolic link) to another place, and nothing is ever written through a link, so no answer was kept.",
+   "room": 399,
+   "where": [
+    "patcher/vf1_answered_questions.py"
+   ]
+  },
+  {
    "name": "answers.log_answered",
    "english": "Answered: {question} -- {answer}",
    "room": 96,
@@ -25249,6 +25257,14 @@
    ]
   },
   {
+   "name": "reconcile.log_link_refused",
+   "english": "Reconciliation: the report of Save {slot} was not written: {link} is a link (a junction or a symbolic link) to another place, and nothing is ever written through a link.",
+   "room": 507,
+   "where": [
+    "patcher/vf1_reconcile_view.py"
+   ]
+  },
+  {
    "name": "reconcile.looks",
    "english": "{name} (head {head}, body {body})",
    "room": 99,
@@ -26940,6 +26956,14 @@
    "name": "save_backup.link_in_the_way",
    "english": "This backup cannot be restored: {file} would be written through {link}, a link (a junction or a symbolic link) to another place. Nothing was changed.",
    "room": 447,
+   "where": [
+    "patcher/vf1_save_backup.py"
+   ]
+  },
+  {
+   "name": "save_backup.link_refusal",
+   "english": "{link} is a link (a junction or a symbolic link) to another place. Nothing is ever written through a link, so nothing was changed.",
+   "room": 390,
    "where": [
     "patcher/vf1_save_backup.py"
    ]
