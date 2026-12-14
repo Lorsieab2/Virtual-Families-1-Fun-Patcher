@@ -267,8 +267,8 @@ Oldest-ever statistic GameStats+0x20 (file 0xDA60) in years (0x489EE4, VERIFIED-
   VERIFIED-E
 - **Patcher: no failed-try wait** (the store at 0x48EC70 jumps to the DLL): skipped while Allow Older Pregnancies is
   on and the head (family record parent 1) or spouse (parent 2) is 50 or older, or while Private Adult Romantic Time
-  (on by default) is on and the couple cannot conceive (six children recorded; or same sex with Enable Same-Sex
-  Marriage on). Emulated (`t_family.py`): 49/50 and 50/30 not stored; 50/30 with Allow Older Pregnancies off stored;
+  (on by default) is on and the couple cannot conceive (six children recorded; or same sex with Marriage
+  candidates at Same sex or Either). Emulated (`t_family.py`): 49/50 and 50/30 not stored; 50/30 with Allow Older Pregnancies off stored;
   six children not stored, stored with Private Adult Romantic Time off; five children stored. The mother's trend -50
   (0x48EC76) still runs. VERIFIED-E
 - **Patcher: Up to 28 Children** (off by default, experimental): vf1fun.dll loads vf1kids.dll, whose Startup checks
@@ -352,7 +352,7 @@ The game's own name for this (college / boarding school): UNCONFIRMED (no reader
 | Child limit | 6 per generation (`EmptyOffspringSlots` 0x4816E0); 30 villager slots; 30 generations | VERIFIED-C |
 | Patcher: Up to 28 Children | off by default, experimental: 28 per generation, the tree record keeps 6 (section 6) | VERIFIED-E |
 | Patcher: Next Generation at 60 | Allow Older Pregnancies (on by default): the Family Tree's flag call at 0x439390 is retargeted to the DLL's gate: the stock flag, or a surviving child (`CountSurvivingChildren` 0x481850 > 0) and the oldest present, at-home, living villager 60 or older. Emulated (`t_family.py`): oldest 59 no, 60 yes (either parent), no surviving child no, setting off: the stock call | VERIFIED-E |
-| Patcher: same-sex candidates | Cheat Upgrades (on by default), the Family page's Enable Same-Sex Marriage (per family, off until switched on): the spawn call at 0x43845F is retargeted; the candidate gets the head's own sex. Emulated `GeneratePeepCandidate` up to the spawn: stock / off opposite sex, on same sex, for either head | VERIFIED-E |
+| Patcher: marriage candidates | Cheat Upgrades (on by default), the Family page's Marriage candidates (per family, kept as `SameSexMarriage` 0 / 1 / 2, Opposite sex until changed): the spawn call at 0x43845F is retargeted. Opposite sex: the game's own sex; Same sex: the head's own sex; Either: the same sex when the game's `GetRandom(2)` gives 0, so **50.00%** (16,384 of the 32,768 `rand()` values each way), one roll per candidate, again on Reject with Allow Reroll. Emulated `CandidateSpawnWrapper` on the real exe (tests/test_marriage_candidates.py): each choice, for either head, every roll | VERIFIED-E |
 | Little Visitor (events 49 / 50) | pop-up; choice A adds a child (`AddOffspring` with no parents in the bio, save doc) | UNCONFIRMED (the harness had no target villager) |
 | Adoption Day (41) | everyone runs behaviour 0x48AB50 group action; no family change | VERIFIED-E |
 

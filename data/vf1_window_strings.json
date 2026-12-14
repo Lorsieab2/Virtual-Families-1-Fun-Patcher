@@ -16829,17 +16829,17 @@
    ]
   },
   {
-   "name": "mechanics.marriage.marrying_pays_the_dowry",
-   "english": "Marrying pays the dowry, puts the spouse in the family tree and clears the wait for a baby.",
-   "room": 273,
+   "name": "mechanics.marriage.marriage_candidates_choice",
+   "english": "the Family page's Marriage candidates (each family its own, Opposite sex until changed): with Same sex every candidate is the same sex as the head; with Either each candidate is the same sex or the opposite sex, 50% each, rolled again for every candidate.",
+   "room": 765,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
   },
   {
-   "name": "mechanics.marriage.once_enable_same_sex",
-   "english": "once Enable Same-Sex Marriage is switched on for the family on the Family page, every candidate is the same sex as the head.",
-   "room": 372,
+   "name": "mechanics.marriage.marrying_pays_the_dowry",
+   "english": "Marrying pays the dowry, puts the spouse in the family tree and clears the wait for a baby.",
+   "room": 273,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -17470,7 +17470,7 @@
   },
   {
    "name": "mechanics.patcher_menu.family_marriage_babies_and.1",
-   "english": "Family: Marriage, Babies and Children page: Enable Same-Sex Marriage and Allow Reroll of Marriage Candidates (kept per family); Force Marriage Email; Divorce Spouse (spouse leaves: removed from the house and the family tree for good); the next pregnancy's sex (either, male, female) and number (any, single, twins, triplets), each kept until a pregnancy succeeds, and Force Successful Pregnancy (only with Free and Guaranteed Cheats too; without it the box is hidden and an armed one does nothing, checked); Adopt New Person after the family is lost (opens the game's own Adoption screen);",
+   "english": "Family: Marriage, Babies and Children page: Marriage candidates (Opposite sex, Same sex or Either) and Allow Reroll of Marriage Candidates (kept per family); Force Marriage Email; Divorce Spouse (spouse leaves: removed from the house and the family tree for good); the next pregnancy's sex (either, male, female) and number (any, single, twins, triplets), each kept until a pregnancy succeeds, and Force Successful Pregnancy (only with Free and Guaranteed Cheats too; without it the box is hidden and an armed one does nothing, checked);",
    "room": 1000,
    "where": [
     "patcher/vf1_game_mechanics.py"
@@ -17478,8 +17478,8 @@
   },
   {
    "name": "mechanics.patcher_menu.family_marriage_babies_and.2",
-   "english": "Evict Family (everyone leaves the house: a new family, keeping the money, the house and everything owned).",
-   "room": 318,
+   "english": "Adopt New Person after the family is lost (opens the game's own Adoption screen); Evict Family (everyone leaves the house: a new family, keeping the money, the house and everything owned).",
+   "room": 564,
    "where": [
     "patcher/vf1_game_mechanics.py"
    ]
@@ -27626,15 +27626,15 @@
   },
   {
    "name": "setting.CheatUpgrades.description.1",
-   "english": "Adds the Upgrades button's cheat pages: money, food, interest rate, villager cheats (health, cures, happiness, energy, fed, Add Running Like, Set Age to 18, appearance), store price multipliers, achievements and collections, house and yard mess, and the Family page (same-sex marriage, candidate reroll, divorce, pregnancy one-shots, spawn child in house, spawn outside child in house, Adopt New Person after a game over, Evict Family), and the Story / Cheat Upgrades page:",
-   "room": 1000,
+   "english": "Adds the Upgrades button's cheat pages: money, food, interest rate, villager cheats (health, cures, happiness, energy, fed, Add Running Like, Set Age to 18, appearance), store price multipliers, achievements and collections, house and yard mess, and the Family page (marriage candidates: opposite sex, same sex or either;",
+   "room": 963,
    "where": [
     "patcher/manifest.json"
    ]
   },
   {
    "name": "setting.CheatUpgrades.description.2",
-   "english": "buttons to the story pages (Pick an Event, Roll the Dice, Revive a Family Member, Family, Services, money and food, Villager Cheats) and one family member's exact age (0 to 100,000,000 years), health (1-100), happiness, energy (0-100) and Fed (0-99); a grown-up made a child, a child made older than 18 or an age past the game's oldest asks \"do this at your own risk\" first.",
+   "english": "candidate reroll, divorce, pregnancy one-shots, spawn child in house, spawn outside child in house, Adopt New Person after a game over, Evict Family), and the Story / Cheat Upgrades page: buttons to the story pages (Pick an Event, Roll the Dice, Revive a Family Member, Family, Services, money and food, Villager Cheats) and one family member's exact age (0 to 100,000,000 years), health (1-100), happiness, energy (0-100) and Fed (0-99); a grown-up made a child, a child made older than 18 or an age past the game's oldest asks \"do this at your own risk\" first.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"

@@ -1679,7 +1679,9 @@ patch/vf1fun.this_button_will_evict_your_current_family_and_reset_the_fam~754945
 patch/vf1fun.evict_family~a013cb9a	Evict Family	Expulser la famille	vf1fun: a patcher window or message in the game; at most 80 letters
 patch/vf1fun.family_marriage_babies_and_children~8720906b	Family: Marriage, Babies and Children	Famille : mariage, bébés et enfants	vf1fun: a patcher window or message in the game; at most 111 letters
 patch/vf1fun.marriage~826a4390	Marriage	Mariage	vf1fun: a patcher window or message in the game; at most 80 letters
-patch/vf1fun.enable_same_sex_marriage~c43a0cfb	Enable Same-Sex Marriage	Autoriser le mariage entre personnes de même sexe	vf1fun: a patcher window or message in the game; at most 80 letters
+patch/vf1fun.marriage_candidates~e8a1e683	Marriage candidates:	Candidats au mariage :	vf1fun: a patcher window or message in the game; at most 80 letters
+patch/vf1fun.opposite_sex~259a5c46	Opposite sex	Sexe opposé	vf1fun: a patcher window or message in the game; at most 80 letters
+patch/vf1fun.same_sex~8ee9faf8	Same sex	Même sexe	vf1fun: a patcher window or message in the game; at most 80 letters
 patch/vf1fun.allow_reroll_of_marriage_candidates_reject_shows_another~94d7d9b1	Allow Reroll of Marriage Candidates (Reject shows another)	Permettre de relancer les prétendants (Refuser en propose un autre)	vf1fun: a patcher window or message in the game; at most 174 letters
 patch/vf1fun.force_marriage_email~61fb1af2	Force Marriage Email	Forcer l’e-mail de mariage	vf1fun: a patcher window or message in the game; at most 80 letters
 patch/vf1fun.divorce_spouse_spouse_leaves~493a6087	Divorce Spouse (spouse leaves)...	Divorcer (le conjoint s’en va)...	vf1fun: a patcher window or message in the game; at most 99 letters

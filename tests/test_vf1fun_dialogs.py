@@ -1254,7 +1254,8 @@ def run_case(exe, mode):
 @SKIP_WITHOUT_TOOLCHAIN
 def test_every_page_shows_every_control_inside_it_at_100_125_and_150_percent(harness_exe):
     out = run_case(harness_exe, "layout")
-    assert "Family: 33 controls" in out and "Revive a Family Member: 5 controls" in out
+    # Family: 36 since Marriage candidates (owner item #11) put a label and three choices where one box was
+    assert "Family: 36 controls" in out and "Revive a Family Member: 5 controls" in out
     for page in ("Choose Time Skip Amount", "Villager Upgrades", "Change Appearance", "Time Controls"):
         assert f"{page}: " in out, page
 

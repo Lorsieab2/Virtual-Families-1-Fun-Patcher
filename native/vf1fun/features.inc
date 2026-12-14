@@ -48,13 +48,21 @@ struct VillageState {
     int brokerage, foodClub, healthPlan, luckyRock, maid, gardener;
     int priceMultiplier;          // 1, 2, 5 or 100
     unsigned foodClubLast;        // CGameTime::Seconds of the last delivery
-    int sameSex, reroll;          // Enable Same-Sex Marriage, Allow Reroll of Marriage Candidates
+    int sameSex, reroll;          // Marriage candidates (CANDIDATES_*), Allow Reroll of Marriage Candidates
     int armed;                    // pregnancy one-shots (family.inc ARM_*)
     unsigned achievements;        // patcher_achievements.inc: one bit per unlocked milestone
     int bankRate;                 // the family's bank interest in percent, as the Brokerage Account leaves it; 0 = the game's 10%
     unsigned maidNext, gardenerNext;  // CGameTime::Seconds of the Maid's / Gardener's next visit (VF2's hourly timers)
 };
 static VillageState gVillage = { 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0 };
+// Marriage candidates, kept as SameSexMarriage (owner item #11). 0 and 1 are the old Enable Same-Sex Marriage box's
+// unticked and ticked, read exactly as before; 2 is new. An older vf1fun.dll reads 2 as ticked (Same sex), as it reads
+// any value but 0.
+enum { CANDIDATES_OPPOSITE = 0, CANDIDATES_SAME = 1, CANDIDATES_EITHER = 2 };
+static int SavedCandidates(int saved) {
+    if (saved == CANDIDATES_OPPOSITE || saved == CANDIDATES_EITHER) return saved;
+    return CANDIDATES_SAME;   // 1, and any other value an older DLL also read as ticked
+}
 static int gAdoptionMode;         // family.inc: an Evict or Adopt New Person in progress
 
 typedef unsigned (__thiscall *SecondsFn)(void *time);
@@ -94,7 +102,7 @@ static void LoadVillageState(int slot) {
         v.gardener = GetPrivateProfileIntW(L"Village", L"Gardener", 0, path);
         v.priceMultiplier = GetPrivateProfileIntW(L"Village", L"PriceMultiplier", 1, path);
         v.foodClubLast = (unsigned)GetPrivateProfileIntW(L"Village", L"FoodClubLastDelivery", 0, path);
-        v.sameSex = GetPrivateProfileIntW(L"Village", L"SameSexMarriage", 0, path);
+        v.sameSex = SavedCandidates(GetPrivateProfileIntW(L"Village", L"SameSexMarriage", 0, path));
         v.reroll = GetPrivateProfileIntW(L"Village", L"RerollMarriageCandidates", 0, path);
         v.armed = GetPrivateProfileIntW(L"Village", L"NextPregnancy", 0, path) & 63;
         v.achievements = (unsigned)GetPrivateProfileIntW(L"Village", L"PatcherAchievements", 0, path) & 0xFFF;

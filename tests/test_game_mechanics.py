@@ -366,7 +366,8 @@ def test_up_to_28_children():
 
 def test_marriage_and_next_generation():
     find(r"Each candidate is the opposite sex", gm.MARRIAGE)
-    same = pin(gm.MARRIAGE, "(Cheat Upgrades, off by default)", "Enable Same-Sex Marriage", "same sex as the head")
+    same = pin(gm.MARRIAGE, "(Cheat Upgrades, off by default)", "Marriage candidates", "same sex as the head",
+               "with Either each candidate is the same sex or the opposite sex, 50% each")
     nextgen = pin(gm.MARRIAGE, "(Allow Older Pregnancies, on by default)", "with no death",
                   "oldest family member at home is 60 or older")
     assert same.label == nextgen.label == gm.VERIFIED_E

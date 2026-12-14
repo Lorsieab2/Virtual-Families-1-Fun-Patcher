@@ -67,7 +67,15 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   - Career Change, $1,200, adults: a new career at random (VF1's 108), at
     Beginner.
 - **Family** (Cheat Upgrades):
-  - Enable Same-Sex Marriage, and Allow Reroll of Marriage Candidates;
+  - **Marriage candidates: Opposite sex / Same sex / Either** (each family its
+    own; Opposite sex, the game's own, until changed, also in Owner's
+    Defaults): Same sex makes every candidate the head's own sex, Either the
+    same or the opposite sex, 50% each, rolled again for each candidate
+    (Reject with Allow Reroll too). Each change is a Cheat record in the
+    Family History log. It replaces the old Enable Same-Sex Marriage box, and
+    a save it ticked reads as Same sex (owner item #11, the Virtual Villagers
+    Fun Patcher's couples of any sex as a choice);
+  - Allow Reroll of Marriage Candidates;
   - Force Marriage Email, and Divorce Spouse (spouse leaves);
   - next pregnancy one-shots: boys or girls, singleton, twins or triplets, and
     Force Successful Pregnancy (also needs Free and Guaranteed Cheats);

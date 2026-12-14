@@ -181,12 +181,20 @@ static int __fastcall BabySpawnWrapper(void *m, void *, int voice, int gender, i
 
 // ---------------------------------------------------------------- marriage
 // 0x43845F: CDatingScene::GeneratePeepCandidate spawns the candidate with the
-// opposite gender of the family's adult (`sete dl` at 0x43844D). With
-// Same-Sex Marriage on, every candidate gets the SAME gender instead (owner's
-// choice: the setting shows same-sex candidates only).
+// opposite gender of the family's adult (`sete dl` at 0x43844D). The Family
+// page's Marriage candidates (per family, gVillage.sameSex; owner item #11):
+//   Opposite sex  the game's own gender (the default)
+//   Same sex      the head's own gender
+//   Either        the same or the opposite, 50% each: one roll of the game's
+//                 own GetRandom(2) for each candidate, so Allow Reroll's
+//                 Reject (a new candidate) rolls again
+static int CandidateGender(int gender) {
+    bool same = gVillage.sameSex == CANDIDATES_SAME ||
+                (gVillage.sameSex == CANDIDATES_EITHER && GetRandom(2) == 0);
+    return same ? (gender ? 0 : 1) : gender;
+}
 static int __fastcall CandidateSpawnWrapper(void *m, void *, int voice, int gender, int age) {
-    if (gVillage.sameSex) gender = gender ? 0 : 1;
-    return SpawnPeep(m, voice, gender, age);
+    return SpawnPeep(m, voice, CandidateGender(gender), age);
 }
 
 // The Marry button (0x43823F) does the wedding bookkeeping only when the game
@@ -441,7 +449,7 @@ static unsigned __fastcall PairingSeconds(void *gameState, void *) {
 static bool PrivateCoupleNow() {
     int a = FounderSlot(), b = SpouseSlot();
     if (a < 0 || b < 0) return false;
-    // VF2ClassifyRomanticSpouseDrop: a same-sex couple only while Enable Same-Sex Marriage is on.
+    // VF2ClassifyRomanticSpouseDrop: a same-sex couple only while Marriage candidates is Same sex or Either.
     bool sameSex = *(int *)(Villager(a) + 0x2A38) == *(int *)(Villager(b) + 0x2A38);
     if (sameSex) return gVillage.sameSex != 0;
     return EmptyOffspringSlots(FamilyTree) <= 0;

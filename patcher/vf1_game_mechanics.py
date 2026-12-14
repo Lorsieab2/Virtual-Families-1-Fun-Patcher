@@ -1554,9 +1554,11 @@ def _marriage() -> list[Fact]:
         Fact(g, T("mechanics.marriage.each_candidate_is_the",
                   "Each candidate is the opposite sex, 3 years younger to 2 years older than the head, with a "
                   "dowry of $35 to $209, doubled 15.01% of the time. Asking for another candidate loses this one."), C),
-        Fact(g, with_patcher("CheatUpgrades", T("mechanics.marriage.once_enable_same_sex",
-                                                "once Enable Same-Sex Marriage is switched on for the family on "
-                                                "the Family page, every candidate is the same sex as the head.")),
+        Fact(g, with_patcher("CheatUpgrades", T("mechanics.marriage.marriage_candidates_choice",
+                                                "the Family page's Marriage candidates (each family its own, "
+                                                "Opposite sex until changed): with Same sex every candidate is the "
+                                                "same sex as the head; with Either each candidate is the same sex "
+                                                "or the opposite sex, 50% each, rolled again for every candidate.")),
              E, sub=True),
         Fact(g, T("mechanics.marriage.marrying_pays_the_dowry",
                   "Marrying pays the dowry, puts the spouse in the family tree and clears the wait for a baby."), C),
@@ -2692,9 +2694,10 @@ def _patcher_menu() -> list[Fact]:
                         "Time Controls page: Pause, Resume, Slow, Normal, Fast, 5x and 10x (the Time Warp is sold "
                         "on the Services page: see Time and ageing).")), C),
         Fact(g, cheat(T("mechanics.patcher_menu.family_marriage_babies_and",
-                        "Family: Marriage, Babies and Children page: Enable Same-Sex Marriage and Allow Reroll of "
-                        "Marriage Candidates (kept per family); Force Marriage Email; Divorce Spouse (spouse "
-                        "leaves: removed from the house and the family tree for good); the next pregnancy's sex "
+                        "Family: Marriage, Babies and Children page: Marriage candidates (Opposite sex, Same sex "
+                        "or Either) and Allow Reroll of Marriage Candidates (kept per family); Force Marriage "
+                        "Email; Divorce Spouse (spouse leaves: removed from the house and the family tree for "
+                        "good); the next pregnancy's sex "
                         "(either, male, female) and number (any, single, twins, triplets), each kept until a "
                         "pregnancy succeeds, and Force Successful Pregnancy (only with Free and Guaranteed Cheats "
                         "too; without it the box is hidden and an armed one does nothing, checked); Adopt New "

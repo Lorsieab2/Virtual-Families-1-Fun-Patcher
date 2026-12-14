@@ -126,9 +126,10 @@ tick them in the patcher (or click Owner's Defaults) to get those pages.
                    content out of the game's own events and your custom
                    ones. Content Notes (on in Owner's Defaults only) start a
                    custom event about a sensitive subject with a short note.
-  Family           Enable Same-Sex Marriage (each family its own, off until
-                   ticked: every marriage candidate is then the same sex
-                   as your family member); Allow Reroll of Marriage
+  Family           Marriage candidates (each family its own): Opposite sex
+                   (the default), Same sex (every candidate is the same
+                   sex as your family member) or Either (the same or the
+                   opposite sex, 50% each); Allow Reroll of Marriage
                    Candidates (Reject shows another one); Force Marriage
                    Email; Divorce Spouse (spouse leaves; WARNING:
                    permanently removes the spouse from the Family Tree and
