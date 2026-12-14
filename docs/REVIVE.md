@@ -35,9 +35,10 @@ owner's decisions of 2026-11-26 (one per line below). Not yet tested in a runnin
   expecting, and the first baby never arrived. A mother who died expecting does not count: her babies are lost (the
   delivery runs for the living only), and, as in the game, the house can have a baby again. Once the baby is born, a
   revived wife can conceive as before. The rule holds with Revive switched off after a revival too: vf1fun.dll's call
-  at the step's pregnancy roll (0x48EB8C, the one Allow Older Pregnancies and Force Successful Pregnancy use; in place
-  while either is on, both on by default) takes the same exit while anybody living in the house is expecting, before
-  any roll, so the failed roll's cooldown and mood changes do not happen either. Tests:
+  at the step's pregnancy roll (0x48EB8C, the one Allow Older Pregnancies and Force Successful Pregnancy use) is in
+  place whatever the settings and takes the same exit while anybody living in the house is expecting, before any
+  roll, so the failed roll's cooldown and mood changes do not happen either. Otherwise the roll is those settings',
+  or with both off the game's own ChanceOfPregnancy, exactly as with no hook. Tests:
   tests/test_pregnancy_any_carrier.py.
 - **The same person**: name (a long name's whole name: the Names file gives back its short form), sex, head and body,
   the parents' names and looks, likes and dislikes, career (career, level and salary as at death: the game keeps no

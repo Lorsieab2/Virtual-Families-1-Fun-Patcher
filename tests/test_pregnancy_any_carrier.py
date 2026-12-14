@@ -364,16 +364,21 @@ def test_a_mother_who_died_expecting_does_not_stop_the_house_for_good(revive_bui
 
 
 # ===================================================================== one pregnancy per house, without Revive
-# vf1fun.dll's call at the step's pregnancy roll (0x48EB8C, Allow Older Pregnancies and Force Successful Pregnancy),
-# run in a harness DLL that includes vf1fun.cpp. vf1revive.dll is not loaded (Revive switched off after a revival): the
-# save already has the revived wife, a grown woman at home with a career, in a place before the expecting wife's.
+# vf1fun.dll's call at the step's pregnancy roll (0x48EB8C), installed whatever the settings, run in a harness DLL that
+# includes vf1fun.cpp. vf1revive.dll is not loaded (Revive switched off after a revival): the save already has the
+# revived wife, a grown woman at home with a career, in a place before the expecting wife's. Each test runs with
+# Allow Older Pregnancies or Cheat Upgrades on (the roll is ChanceWrapper) and with both off (the stock roll).
 FUN_HARNESS = r'''
 #include "@SOURCE@"
-extern "C" __declspec(dllexport) void __cdecl T_InstallChanceHook() { InstallChanceHook(); }
+extern "C" __declspec(dllexport) void __cdecl T_InstallChanceHook(int cheats) { InstallChanceHook(cheats != 0); }
+extern "C" __declspec(dllexport) void __cdecl T_ArmForce() { gFreeCheats = true; gVillage.armed = ARM_FORCE; }
 '''
 CHANCE_CALL, CHANCE_RETURN, FAILED_ROLL, STEP_EXIT = 0x48EB8C, 0x48EB91, 0x48EC55, 0x48EE5A
+CHANCE_OF_PREGNANCY, ROLL_RANDOM_CALL = 0x48FC10, 0x48FCAC    # the stock roll and its one GetRandom call
+IMPREGNATED, FAILED_ROLL_DONE = 0x48EBB7, 0x48EC9C             # after Impregnate; after the failed roll's changes
 MOOD, MOOD_2 = 0x2AD4 + 0x3C, 0x2AD4 + 0x38      # what the failed roll lowers (0x48F9F0 -50, 0x48F990 -3)
 COOLDOWN = 0x1B150                                 # gameState: the failed roll's "too soon" time (0x48EC70)
+SETTINGS = pytest.mark.parametrize("cheats", [True, False], ids=["older pregnancies or cheats on", "both off"])
 
 
 def test_the_step_and_its_exit_are_as_vf1fun_expects(exe):
@@ -414,17 +419,30 @@ def fun_built(tmp_path_factory, exe):
     return {"exe": exe, "dll": dll}
 
 
-def fun_house(built, conceive=True):
-    """Revive switched off: vf1revive.dll is not loaded, vf1fun.dll's call at 0x48EB8C is in place. Bob (the founder)
-    married Ann, who conceived (the game's own choice of mother: the only woman) unless `conceive` is False. Cat,
-    revived in an earlier session, is a grown woman at home with a career in a place before Ann's: the game's mother
-    (GetMatriarch, the first such woman in slot order). Returns (world, Cat's slot, the place reserved for Ann's baby
-    or -1)."""
+def fun_house(built, conceive=True, cheats=True, install=True, stock_roll=False):
+    """Revive switched off: vf1revive.dll is not loaded; vf1fun.dll's call at 0x48EB8C is in place unless `install` is
+    False (`cheats`: Allow Older Pregnancies or Cheat Upgrades on). Bob (the founder) married Ann, who conceived (the
+    game's own choice of mother: the only woman) unless `conceive` is False. Cat, revived in an earlier session, is a
+    grown woman at home with a career in a place before Ann's: the game's mother (GetMatriarch, the first such woman in
+    slot order). `stock_roll`: the game's own ChanceOfPregnancy runs (its GetRandom is the world's rolls) instead of the
+    stand-in that says yes. Returns (world, Cat's slot, the place reserved for Ann's baby or -1)."""
     from revive_scenarios import ReviveWorld
-    w = ReviveWorld(built["exe"], built["dll"], install=False)
-    w.e.call(w.e.dll_export("T_InstallChanceHook"), ())
-    assert w.e.read(CHANCE_CALL, 1) == b"\xe8"
-    assert CHANCE_RETURN + s32(w.e.r32(CHANCE_CALL + 1)) != 0x48FC10, "vf1fun.dll's call, not the stock roll"
+
+    class World(ReviveWorld):
+        def _seams(self):
+            plain = self.e.seam_live
+            if stock_roll:
+                self.e.seam_live = lambda addr, fn: None if addr == CHANCE_OF_PREGNANCY else plain(addr, fn)
+            try:
+                super()._seams()
+            finally:
+                self.e.seam_live = plain
+    w = World(built["exe"], built["dll"], install=False)
+    assert CHANCE_RETURN + s32(w.e.r32(CHANCE_CALL + 1)) == CHANCE_OF_PREGNANCY
+    if install:
+        w.e.call(w.e.dll_export("T_InstallChanceHook"), (int(cheats),))
+        assert w.e.read(CHANCE_CALL, 1) == b"\xe8"
+        assert CHANCE_RETURN + s32(w.e.r32(CHANCE_CALL + 1)) != CHANCE_OF_PREGNANCY, "vf1fun.dll's call"
     w.e.uc.ctl_remove_cache(0x48EB33, 0x48EBC0)
     w.start_family(0, "Bob", MALE, 27)
     w.set_villager(4, "Ann", FEMALE, years=25, head=3, body=4)
@@ -439,11 +457,26 @@ def fun_house(built, conceive=True):
     return w, cat, anns
 
 
-def test_without_revive_the_step_takes_its_no_mother_exit_while_someone_is_expecting(fun_built):
+def test_the_chance_hook_is_installed_whatever_the_settings():
+    cpp = (ROOT / "native" / "vf1fun" / "vf1fun.cpp").read_text(encoding="utf-8")
+    fam = (ROOT / "native" / "vf1fun" / "family.inc").read_text(encoding="utf-8")
+    assert 'InstallChanceHook(gOlderPregnancies || SettingOn(L"CheatUpgrades", true));' in cpp
+    assert cpp.count("InstallChanceHook(") == 1
+    body = fam[fam.index("static void InstallChanceHook(bool cheats) {"):]
+    body = body[:body.index("\n}")]
+    assert "if (cheats) gChanceRoll = (void *)&ChanceWrapper;" in body
+    assert "RetargetCall(0x48EB8C, 0x48FC10, (void *)&ChanceStep);" in body
+    assert "    if (cheats)\n        RetargetCall(0x4412CA, 0x4036D0, (void *)&PairingSeconds);" \
+        in body.replace("\r\n", "\n")
+    assert "static void *gChanceRoll = (void *)0x48FC10;" in fam and "jmp dword ptr [gChanceRoll]" in fam
+
+
+@SETTINGS
+def test_without_revive_the_step_takes_its_no_mother_exit_while_someone_is_expecting(fun_built, cheats):
     """With Ann expecting, the step's roll (vf1fun.dll's call) takes the step's own no-mother exit: no roll, no
     Impregnate, and not the failed roll's path (its cooldown and the couple's mood). Before the guard the roll ran and
     Cat went on to Impregnate."""
-    w, cat, _anns = fun_house(fun_built)
+    w, cat, _anns = fun_house(fun_built, cheats=cheats)
     moods = [(w.e.r32(w.villager(s) + MOOD), w.e.r32(w.villager(s) + MOOD_2)) for s in (0, cat)]
     cooldown = w.e.r32(w.state + COOLDOWN)
     plan = w.e.alloc(0x80)
@@ -454,11 +487,12 @@ def test_without_revive_the_step_takes_its_no_mother_exit_while_someone_is_expec
     assert w.e.r32(w.state + COOLDOWN) == cooldown
 
 
-def test_without_revive_no_second_pregnancy_and_the_expecting_wifes_baby_is_born(fun_built):
+@SETTINGS
+def test_without_revive_no_second_pregnancy_and_the_expecting_wifes_baby_is_born(fun_built, cheats):
     """Revive switched off after a revival: Cat does not conceive while Ann is expecting (before the guard she did, and
     Ann's baby never arrived). Ann's pregnancy, her baby's reserved place and her baby are untouched, and the delivery
     shows HER baby."""
-    w, cat, anns = fun_house(fun_built)
+    w, cat, anns = fun_house(fun_built, cheats=cheats)
     before, babys = pregnancy(w, 4), w.e.read(w.villager(anns) + L.VILLAGER_AGE, 0xA0)
     assert w.try_for_a_baby(cat) is None
     assert pregnancy(w, cat) == (0, 0)
@@ -472,26 +506,83 @@ def test_without_revive_no_second_pregnancy_and_the_expecting_wifes_baby_is_born
     assert pregnancy(w, cat) == (0, 0)
 
 
-def test_without_revive_with_nobody_expecting_nothing_changes(fun_built):
-    """Nobody expecting: vf1fun.dll's roll runs as before, and Cat (the game's mother) conceives with Bob."""
-    w, cat, _anns = fun_house(fun_built, conceive=False)
+@SETTINGS
+def test_without_revive_with_nobody_expecting_nothing_changes(fun_built, cheats):
+    """Nobody expecting: the roll runs as before, and Cat (the game's mother) conceives with Bob."""
+    w, cat, _anns = fun_house(fun_built, conceive=False, cheats=cheats)
     assert w.try_for_a_baby(cat) == (cat, 0, True)
     baby = reserved(w)[0]
     assert baby >= 0 and reserved(w) == (baby, -1, -1) and pregnancy(w, 4) == (0, 0)
 
 
-def test_without_revive_after_the_delivery_the_house_can_have_a_baby_again(fun_built):
-    w, cat, anns = fun_house(fun_built)
+@SETTINGS
+def test_without_revive_after_the_delivery_the_house_can_have_a_baby_again(fun_built, cheats):
+    w, cat, anns = fun_house(fun_built, cheats=cheats)
     assert w.try_for_a_baby(cat) is None
     w.physiology()
     assert w.e.read(w.villager(anns) + L.VILLAGER_PRESENT, 1) == b"\1"
     assert w.try_for_a_baby(cat) == (cat, 0, True)
 
 
-def test_without_revive_a_mother_who_died_expecting_does_not_stop_the_house_for_good(fun_built):
+@SETTINGS
+def test_without_revive_a_mother_who_died_expecting_does_not_stop_the_house_for_good(fun_built, cheats):
     """Only the living count, as with Revive: Ann died expecting (her pregnancy field and the list stay, as in the
     game); Cat can conceive."""
-    w, cat, anns = fun_house(fun_built)
+    w, cat, anns = fun_house(fun_built, cheats=cheats)
     w.die(4)
     assert pregnancy(w, 4)[0] != 0 and reserved(w) == (anns, -1, -1)
     assert w.try_for_a_baby(cat) == (cat, 0, True)
+
+
+def stock_step(w, cat, chance_roll):
+    """The step for Cat with the game's own roll, GetRandom answering `chance_roll` (then 99, 99: a single baby).
+    Returns what it did: where it stopped, al, the roll's call (its return address, ecx and three arguments), GetRandom's
+    range, the rolls left, and every byte of the villagers and of theGameState."""
+    from unicorn.x86_const import UC_X86_REG_ECX, UC_X86_REG_ESP
+    e = w.e
+    seen = {"roll": [], "random": []}
+
+    def at_roll(uc, address, size, user):
+        esp = e.reg(UC_X86_REG_ESP)
+        seen["roll"].append((e.r32(esp), e.reg(UC_X86_REG_ECX), e.r32(esp + 4), e.r32(esp + 8), e.r32(esp + 12)))
+
+    def at_random(uc, address, size, user):
+        seen["random"].append(e.r32(e.reg(UC_X86_REG_ESP)))
+    hooks = [e.uc.hook_add(UC_HOOK_CODE, at_roll, begin=CHANCE_OF_PREGNANCY, end=CHANCE_OF_PREGNANCY),
+             e.uc.hook_add(UC_HOOK_CODE, at_random, begin=ROLL_RANDOM_CALL, end=ROLL_RANDOM_CALL)]
+    for s in range(30):
+        e.w32(w.villager(s) + FERTILITY, 0)
+    w.rolls, w.baby_names, w.spawned = [chance_roll, 99, 99], ["Newt"], []
+    plan = e.alloc(0x80)
+    e.uc.ctl_remove_cache(0x48EB33, 0x48EE60)
+    e.uc.ctl_remove_cache(CHANCE_OF_PREGNANCY, ROLL_RANDOM_CALL + 5)
+    try:
+        stop = w.run_to(0x48EB33, (IMPREGNATED, FAILED_ROLL_DONE, STEP_EXIT), ebx=plan, ebp=w.villager(cat))
+    finally:
+        for h in hooks:
+            e.uc.hook_del(h)
+    return {"stop": stop, "al": e.reg(UC_X86_REG_EAX) & 0xFF, "roll": seen["roll"], "random": seen["random"],
+            "rolls left": list(w.rolls), "villagers": e.read(w.villager(0), 30 * L.VILLAGER_STRIDE),
+            "game state": e.read(w.state, 0x1B900)}
+
+
+@pytest.mark.parametrize("force", [False, True], ids=["", "force shot armed"])
+@pytest.mark.parametrize("chance_roll", [0, 99])
+def test_both_settings_off_and_nobody_expecting_the_step_is_the_stock_step(fun_built, chance_roll, force):
+    """Allow Older Pregnancies and Cheat Upgrades both off, nobody expecting: vf1fun.dll's call hands over to the game's
+    own ChanceOfPregnancy with the same return address, ecx and arguments, and the step does exactly what the exe with
+    no hook does for the same random values (0: Cat conceives; 99: the failed roll, its cooldown and mood). A Force
+    Successful Pregnancy shot armed from settings.ini changes nothing while both are off."""
+    stock_w, stock_cat, _ = fun_house(fun_built, conceive=False, install=False, stock_roll=True)
+    stock = stock_step(stock_w, stock_cat, chance_roll)
+    hooked_w, hooked_cat, _ = fun_house(fun_built, conceive=False, cheats=False, stock_roll=True)
+    if force:
+        hooked_w.e.call(hooked_w.e.dll_export("T_ArmForce"), ())
+    hooked = stock_step(hooked_w, hooked_cat, chance_roll)
+    assert stock_cat == hooked_cat
+    assert stock["stop"] == (IMPREGNATED if chance_roll == 0 else FAILED_ROLL_DONE)
+    assert len(stock["roll"]) == 1 and stock["roll"][0][0] == CHANCE_RETURN and stock["random"] == [100]
+    for key in ("stop", "al", "roll", "random", "rolls left"):
+        assert hooked[key] == stock[key], key
+    assert hooked["villagers"] == stock["villagers"]
+    assert hooked["game state"] == stock["game state"]

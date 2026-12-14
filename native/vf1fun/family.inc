@@ -164,8 +164,11 @@ extern "C" int __cdecl SomeoneLivingExpecting() {
     }
     return 0;
 }
-// 0x48EB8C's call: ChanceWrapper, or while someone is expecting the step's exit. The call's return address (0x48EB91)
-// and ChanceOfPregnancy's three arguments are dropped, which leaves the stack as at 0x48EB5D's jump to the exit.
+// 0x48EB8C's call, installed whatever the settings: while someone is expecting the step's exit, otherwise the roll,
+// ChanceWrapper with Allow Older Pregnancies or Cheat Upgrades on, else the stock ChanceOfPregnancy itself with the
+// same registers and stack (exactly the game's roll). At the exit the call's return address (0x48EB91) and the roll's
+// three arguments are dropped, which leaves the stack as at 0x48EB5D's jump to the exit.
+static void *gChanceRoll = (void *)0x48FC10;
 __declspec(naked) static void ChanceStep() {
     __asm {
         pushad
@@ -173,7 +176,7 @@ __declspec(naked) static void ChanceStep() {
         test eax, eax
         popad                       // does not change the flags
         jnz no_baby
-        jmp ChanceWrapper
+        jmp dword ptr [gChanceRoll]
     no_baby:
         add esp, 16
         push 0x48EE5A
@@ -510,12 +513,19 @@ static void InstallCooldownRule() {
     InstallJump(0x48EC70, stock, 6, (void *)&CooldownStoreDetour);
 }
 
-static void InstallChanceHook() {  // Allow Older Pregnancies and Force Successful Pregnancy share this call site
+// Always installed (one pregnancy per house). `cheats`: Allow Older Pregnancies or Cheat Upgrades is on, the two that
+// share the roll's call site (ChanceWrapper) and the pairing's clock (Force Successful Pregnancy); with both off the
+// roll is the game's own.
+static void InstallChanceHook(bool cheats) {
     // the step's exit, where ChanceStep leaves: pop edi; pop esi; mov ecx, [esp+0x28]
     static const unsigned char stepExit[] = { 0x5F, 0x5E, 0x8B, 0x4C, 0x24, 0x28 };
-    bool exitHolds = BytesAre(0x48EE5A, stepExit, sizeof stepExit);
-    RetargetCall(0x48EB8C, 0x48FC10, exitHolds ? (void *)&ChanceStep : (void *)&ChanceWrapper);
-    RetargetCall(0x4412CA, 0x4036D0, (void *)&PairingSeconds);
+    if (cheats) gChanceRoll = (void *)&ChanceWrapper;
+    if (BytesAre(0x48EE5A, stepExit, sizeof stepExit))
+        RetargetCall(0x48EB8C, 0x48FC10, (void *)&ChanceStep);
+    else if (cheats)                // the exit is not the game's: no guard, the settings' roll as before
+        RetargetCall(0x48EB8C, 0x48FC10, (void *)&ChanceWrapper);
+    if (cheats)
+        RetargetCall(0x4412CA, 0x4036D0, (void *)&PairingSeconds);
 }
 
 // Next Generation, exactly the Virtual Families 2 patcher's VF2CanStartNextGenerationAtOlderAge (part of
