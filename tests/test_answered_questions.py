@@ -287,3 +287,50 @@ def test_the_answer_windows_fit(app, folder):
         if window is not checklist:
             window._vf1_close()
     dialog.destroy()
+
+
+def test_answers_kept_at_once_are_all_kept_and_no_temporary_file_is_left(tmp_path):
+    """Four keeps of one save's answers released together by a barrier, many rounds: no error, every answer kept
+    (none lost to another keep's write) and no temporary file left."""
+    import threading
+    for round_ in range(25):
+        folder = tmp_path / f"Round {round_}"
+        barrier, errors = threading.Barrier(4), []
+
+        def answer(k: int) -> None:
+            q = aq.Question(f"q{k}", f"Question {k}?", ["Yes", "No"], f"Question {k}?", ["Yes", "No"])
+            try:
+                barrier.wait()
+                aq.keep(folder, 1, "Zed", [q], {q.qid: "Yes"}, now=NOW)
+            except BaseException as exc:            # noqa: BLE001 (any error fails the test, below)
+                errors.append(exc)
+
+        threads = [threading.Thread(target=answer, args=(k,)) for k in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join()
+        assert errors == []
+        assert aq.answered(folder, 1) == {f"q{k}": "Yes" for k in range(4)}
+        assert [p.name for p in folder.rglob("*.tmp")] == []
+
+
+def test_a_failed_write_removes_only_its_own_temporary_file(tmp_path, monkeypatch):
+    """A write that fails leaves the answers file as it was and removes its own temporary file, never another one."""
+    q = aq.Question("q", "Question?", ["Yes", "No"], "Question?", ["Yes", "No"])
+    aq.keep(tmp_path, 1, "Zed", [q], {"q": "Yes"}, now=NOW)
+    target = aq.path(tmp_path, 1)
+    before = target.read_bytes()
+    other = target.with_name(target.name + ".tmp")
+    other.write_bytes(b"another write's")
+
+    def refuse(*_args):
+        raise PermissionError("refused")
+
+    monkeypatch.setattr(aq.os, "replace", refuse)
+    with pytest.raises(PermissionError):
+        aq.keep(tmp_path, 1, "Zed", [q], {"q": "No"}, now=NOW)
+    monkeypatch.undo()
+    assert target.read_bytes() == before
+    assert sorted(p.name for p in target.parent.iterdir()) == sorted([target.name, other.name])
+    assert other.read_bytes() == b"another write's"

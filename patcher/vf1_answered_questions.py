@@ -37,8 +37,10 @@ name back" is kept, not carried out (the Virtual Villagers patcher renames; this
 """
 from __future__ import annotations
 
+import itertools
 import json
 import os
+import threading
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -194,12 +196,28 @@ def _set_aside(target: Path) -> None:
     os.replace(lp.long_path(target), lp.long_path(aside))
 
 
+# Every answers file is read, changed and written under this gate: two keeps of one save's answers (Repair Saves &
+# Logs and Answered questions) never lose each other's answers or meet at a temporary file.
+_GATE = threading.RLock()
+_TEMPORARY = itertools.count(1)             # the temporary files' numbers, never one twice in a run (under the gate)
+
+
 def _write(target: Path, decisions: list[dict]) -> None:
+    """Write the answers through a temporary file of this write's own, moved into place (under _GATE, from keep). A
+    write that fails removes its own temporary file, and only that one."""
     lp.long_path(target.parent).mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(target.name + ".tmp")
+    # In the file's own folder (one volume for os.replace), named for this process, thread and write.
+    temporary = target.with_name(f"{target.name}.{os.getpid()}-{threading.get_ident()}-{next(_TEMPORARY)}.tmp")
     data = json.dumps({"version": VERSION, "decisions": decisions}, ensure_ascii=False, indent=1) + "\n"
-    lp.long_path(temporary).write_bytes(data.replace("\n", "\r\n").encode("utf-8"))
-    os.replace(lp.long_path(temporary), lp.long_path(target))
+    try:
+        lp.long_path(temporary).write_bytes(data.replace("\n", "\r\n").encode("utf-8"))
+        os.replace(lp.long_path(temporary), lp.long_path(target))
+    except BaseException:
+        try:
+            lp.long_path(temporary).unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
 
 def _short(text: str) -> str:
@@ -209,6 +227,13 @@ def _short(text: str) -> str:
 def keep(folder: Path, slot: int, family: str | None, asked: list[Question], answers: dict[str, str],
          changed: dict[str, str] | None = None, cleared: set[str] | None = None,
          now: datetime | None = None) -> list[str]:
+    """Keep the player's answers (_keep, below), the file read, changed and written under _GATE."""
+    with _GATE:
+        return _keep(folder, slot, family, asked, answers, changed, cleared, now)
+
+
+def _keep(folder: Path, slot: int, family: str | None, asked: list[Question], answers: dict[str, str],
+          changed: dict[str, str] | None, cleared: set[str] | None, now: datetime | None) -> list[str]:
     """Keep the player's answers: each question of `asked` answered (answers: qid -> the English of the choice) other
     than "Don't know"; `changed` (qid -> a new answer's English) and `cleared` (qids: asked again) from Answered
     questions. Only this slot's answers file is written, and only when something changes. Returns the Run Log's
