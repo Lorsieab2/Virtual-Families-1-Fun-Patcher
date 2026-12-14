@@ -21,6 +21,13 @@ What a slot is (source S, target T; every file is copied with S's numbers change
         the picked Email Events waiting on the computer, already paid for): moved and deleted with the slot, but
         never copied (a copy would be a second, unpaid set of the same e-mails; the copy's renamed save would
         not match it anyway);
+      * "Time Skip\\Virtual Families<n>.ldw.dat" and any "...ldw.unreadable-<k>.dat" (vf1fun time_skip.inc,
+        Choose Time Skip Amount: the time skip under way when the save was written, bound to that save's bytes,
+        or an empty record when none was): moved and deleted with the slot; a file holding a time skip under way
+        is never copied (the skip goes on when its save is loaded, and is paid for once, with its first step: a
+        copy would be a second time skip of the same purchase, one already paid for lived again unpaid), and the
+        copy's report says so (CopyResult.time_skips); an empty record and a file vf1fun set aside are copied as
+        they are;
       * "Last Names\\Virtual Families<n>.ldw.dat" (vf1last / vf1_last_names, Family Members Have Last Names: the
         family's rule, each person's own rule and the last names the family has used; copied as it is), and any
         "...ldw.earlier-<k>.dat" (an earlier family's, moved aside by vf1last.dll when a new family began);
@@ -132,6 +139,7 @@ REPLACED = "Replaced by copy"            # Backups\Replaced by copy <date>: what
 _SIDECAR = re.compile(r"^Virtual Families(\d+)\.ldw(\.unreadable-\d+)?\.dat$", re.IGNORECASE)
 _NAMES = re.compile(r"^Virtual Families(\d+)\.ldw\.txt$", re.IGNORECASE)    # vf1_names: the whole names
 EVENT_MAIL = "Event Mail"                # vf1fun event_mail.inc: picked e-mails waiting on the computer
+TIME_SKIP = "Time Skip"                  # vf1fun time_skip.inc: the Choose Time Skip Amount skip under way
 LAST_NAMES = "Last Names"                # vf1_last_names: the family's last-name rules (Virtual Families<N>.ldw.dat)
 _LAST_NAMES = re.compile(r"^Virtual Families(\d+)\.ldw(\.earlier-\d+)?\.dat$", re.IGNORECASE)   # and earlier families
 ITEM_SLOTS = "Item Slots"               # vf1slots: Scrollable Item Slots' list (Virtual Families<N>.ldw.dat)
@@ -257,7 +265,8 @@ def regenerated(inner: Path) -> bool:
 
 
 # The patcher's data folders whose files are each a save's (named after it: Virtual Families<N>.ldw...).
-DATA_FOLDERS = ("Children", "Revive", "Skin Tones", "Outfits", EVENT_MAIL, vf1_names.FOLDER, LAST_NAMES, ITEM_SLOTS)
+DATA_FOLDERS = ("Children", "Revive", "Skin Tones", "Outfits", EVENT_MAIL, vf1_names.FOLDER, LAST_NAMES, ITEM_SLOTS,
+                TIME_SKIP)
 
 
 def data_file_pattern(sub: str) -> re.Pattern:
@@ -266,43 +275,102 @@ def data_file_pattern(sub: str) -> re.Pattern:
             else _ITEM_SLOTS if sub == ITEM_SLOTS else _SIDECAR)
 
 
-def slot_files(folder: Path, slot: int) -> list[Path]:
+TIME_SKIP_MAGIC = b"VF1TSKIP"
+TIME_SKIP_SIZE = 56
+TIME_SKIP_YEARS = range(1, 73)           # time_skip.inc kTimeSkipMinYears .. kTimeSkipMaxYears
+
+
+def time_skip_under_way(data: bytes) -> tuple[int, int, bool] | None:
+    """(years asked for, years done, its price paid) of a Time Skip file that holds a time skip under way; None for
+    an empty record (years asked for 0: no skip was under way at the save) and for a file vf1fun would find damaged.
+    A skip saved before its first step is not yet paid for (time_skip.inc charges it with that step).
+
+    time_skip.inc TimeSkipDecode: 56 bytes, "VF1TSKIP", version 1, the file's size, the save's FNV-1a 64 (+16) and
+    size (+32), the years asked for (+24), done (+28) and left (+36), charged 0 / 1 (+40), and the FNV-1a 64 of every
+    byte before it; a skip has 1 to 72 years, done + left = years asked for, at least a year left, and is charged
+    once a year is done. Which save it is bound to does not matter here: one under way is never copied."""
+    import struct
+    if len(data) != TIME_SKIP_SIZE or data[:8] != TIME_SKIP_MAGIC:
+        return None
+    version, size = struct.unpack_from("<II", data, 8)
+    if version != 1 or size != len(data) or struct.unpack_from("<Q", data, len(data) - 8)[0] != gen.fnv1a64(data[:-8]):
+        return None
+    total, done = struct.unpack_from("<ii", data, 24)
+    left, charged = struct.unpack_from("<iI", data, 36)
+    if total not in TIME_SKIP_YEARS or done < 0 or left < 1 or done + left != total or charged > 1 \
+            or (done > 0 and not charged):
+        return None
+    return total, done, charged == 1
+
+
+
+def _linked(folder: Path, relative: Path, links: list[Path] | None) -> bool:
+    """Whether a link (a junction or a symbolic link: vf1_long_paths.is_link) is on the way from ``folder`` to
+    ``folder / relative`` (that path included); the link is added to ``links`` (once) when given."""
+    link = lp.link_on_the_way(folder, relative)
+    if link is not None and links is not None and link not in links:
+        links.append(link)
+    return link is not None
+
+
+def slot_files(folder: Path, slot: int, links: list[Path] | None = None) -> list[Path]:
     """Every file of ``slot`` in ``folder`` (relative paths): the game's three, the patcher's data files, and
-    everything in Save <slot> but its Backups folder."""
+    everything in Save <slot> but its Backups folder. A link (a junction or a symbolic link) is never entered or
+    listed: nothing in the place it names is a file of the slot. Each one met is added to ``links`` when given."""
     out: list[Path] = []
     for number in _numbers(slot):
         name = f"{save_format.SAVE_PREFIX}{number}.ldw"
-        if lp.long_path(folder / name).is_file():
+        if not _linked(folder, Path(name), links) and lp.long_path(folder / name).is_file():
             out.append(Path(name))
     ini = Path(DATA) / f"Slot {slot}.ini"
-    if lp.long_path(folder / ini).is_file():
+    if not _linked(folder, ini, links) and lp.long_path(folder / ini).is_file():
         out.append(ini)
     for sub in DATA_FOLDERS:
         where = folder / DATA / sub
+        if _linked(folder, Path(DATA) / sub, links):
+            continue
         try:
             entries = sorted(lp.iterdir(where), key=lambda p: p.name.casefold())
         except OSError:
             entries = []
         for entry in entries:
             match = data_file_pattern(sub).match(entry.name)
-            if match and lp.long_path(entry).is_file() and int(match.group(1)) in _numbers(slot):
+            if match and int(match.group(1)) in _numbers(slot) and not _linked(where, Path(entry.name), links) \
+                    and lp.long_path(entry).is_file():
                 out.append(Path(DATA) / sub / entry.name)
     root = slot_root(folder, slot)
-    if lp.long_path(root).is_dir():
-        for relative in save_backup.files_to_back_up(root):        # every file there but its Backups folder
+    if not _linked(folder, root.relative_to(folder), links) and lp.long_path(root).is_dir():
+        # every file there but its Backups folder
+        for relative in save_backup.files_to_back_up(root, links):
             out.append(root.relative_to(folder) / relative)
     return out
 
 
-def leftovers(folder: Path, slot: int) -> list[Path]:
+def leftovers(folder: Path, slot: int, links: list[Path] | None = None) -> list[Path]:
     """Everything already in ``slot`` (relative paths), which the copy moves aside before it writes: the game's
     "<N>.ldw" / "<N+20>.ldw" / "<N+40>.ldw", "Slot <N>.ini", the Children and Outfits files of those numbers, and
-    the whole "Virtual Families 1 Patcher\\Save <N>" folder (its Backups included, kept with it)."""
-    out = [path for path in slot_files(folder, slot) if path.parts[0].casefold() != LOGS_ROOT.casefold()]
+    the whole "Virtual Families 1 Patcher\\Save <N>" folder (its Backups included, kept with it; a "Save <N>" that is
+    itself a link moves aside as the link, never the place it names)."""
+    out = [path for path in slot_files(folder, slot, links) if path.parts[0].casefold() != LOGS_ROOT.casefold()]
     root = slot_root(folder, slot)
-    if lp.long_path(root).exists():
+    if os.path.lexists(lp.long_path(root)):
         out.append(root.relative_to(folder))
     return out
+
+
+def refuse_links_in_the_way(folder: Path, relatives, set_aside=(), error: type[Exception] | None = None) -> None:
+    """Refuse (``error``, CopyError by default; nothing changed) when a file a tool would write, move or set aside at
+    ``folder / relative`` lies behind a link (a junction or a symbolic link): it would land in, or be taken from, the
+    place the link names. A link that is one of ``set_aside``, or inside one (moved aside with it, as the link), is
+    not in the way of what is written after it."""
+    aside = [[part.casefold() for part in Path(p).parts] for p in set_aside]
+    for relative in relatives:
+        link = lp.link_on_the_way(folder, Path(relative).parent)
+        parts = [part.casefold() for part in link.relative_to(folder).parts] if link is not None else []
+        if link is not None and not any(parts[:len(place)] == place for place in aside):
+            raise (error or CopyError)(T(
+                "copy_slot.link_in_the_way", "{link} is a link (a junction or a symbolic link) to another place. "
+                "Nothing is ever written, moved or deleted through a link, so nothing was changed.", link=link))
 
 
 _UNSAFE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
@@ -335,6 +403,14 @@ class Write:
 
 
 @dataclass
+class LeftTimeSkip:
+    path: Path                    # the Time Skip file left out of the copy (relative to the save folder)
+    years: int                    # the years asked for
+    done: int                     # the years lived so far
+    paid: bool                    # its price was charged (with its first step)
+
+
+@dataclass
 class CopyPlan:
     folder: Path
     source: int
@@ -348,6 +424,8 @@ class CopyPlan:
     target_save: bytes | None = None                              # the target's save as read (None: empty slot)
     options: Write | None = None                                   # written last
     left_out: list[Path] = field(default_factory=list)            # the source's files not copied (and why: above)
+    time_skips: list[LeftTimeSkip] = field(default_factory=list)  # of left_out: a time skip under way (the report)
+    links: list[Path] = field(default_factory=list)               # links met: never entered, copied or moved through
 
 
 def _rebind_children(data: bytes, sources: dict[int, bytes], targets: dict[int, bytes]) -> tuple[bytes, bool]:
@@ -448,7 +526,7 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
         aside_name = plan.replaced_name
     else:
         aside_name = rename.menu_name(options, target) if options[used_at] else None
-    plan.set_aside = leftovers(folder, target)
+    plan.set_aside = leftovers(folder, target, plan.links)
     if plan.set_aside:
         plan.aside_folder = set_aside_folder(folder, when, target, aside_name)
     # The game's files: the name in each that holds the source's.
@@ -466,7 +544,7 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
         sources[number], targets[number] = raw, copy
     newest_history: tuple[int, int] | None = None     # (file number, index in writes)
     copied_numbers: list[int] = []
-    for relative in slot_files(folder, source):
+    for relative in slot_files(folder, source, plan.links):
         parts = relative.parts
         if len(parts) == 1:
             dest = relative.with_name(_renumber(relative.name, source, target))
@@ -482,6 +560,11 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
             dest = Path(LOGS_ROOT) / f"Save {target}" / renamed
         elif len(parts) == 3 and parts[0].casefold() == DATA.casefold() and parts[1].casefold() == EVENT_MAIL.casefold():
             plan.left_out.append(relative)                          # paid-for e-mails: never doubled by a copy
+            continue
+        elif len(parts) == 3 and parts[0].casefold() == DATA.casefold() and parts[1].casefold() == TIME_SKIP.casefold() \
+                and (skip := time_skip_under_way(_read(folder / relative))) is not None:
+            plan.left_out.append(relative)                          # a paid-for time skip: never doubled by a copy
+            plan.time_skips.append(LeftTimeSkip(relative, *skip))
             continue
         elif len(parts) == 2:                                       # Virtual Families 1 Patcher Data\Slot <S>.ini
             dest = relative.with_name(f"Slot {target}.ini")
@@ -526,6 +609,8 @@ def plan_copy(folder: Path, source: int, target: int, new_name: str, when: datet
     menu = rename._with_name(options, menu_at, rename.OPTIONS_NAME_STRIDE, stored)
     menu = menu[:used_at] + b"\x01" + menu[used_at + 1:]
     plan.options = Write(Path(options_file.name), menu, options, "slot menu")
+    refuse_links_in_the_way(folder, plan.set_aside)
+    refuse_links_in_the_way(folder, [w.path for w in plan.writes], plan.set_aside)
     return plan
 
 
@@ -567,6 +652,8 @@ class CopyResult:
     replaced: bool = False                                     # the target held a family
     replaced_name: str | None = None
     left_out: list[Path] = field(default_factory=list)
+    time_skips: list[LeftTimeSkip] = field(default_factory=list)   # of left_out: a time skip under way
+    links: list[Path] = field(default_factory=list)            # links met (the backup's too): skipped, never followed
 
 
 def running_exe(folder: Path, processes: save_backup.ProcessController) -> tuple[str, bool]:
@@ -733,4 +820,16 @@ def copy_slot(
             backup=backup.backup_folder)) from exc
     return CopyResult(folder, source, target, plan.old_name, new_name, backup,
                       [w.path for w in plan.writes] + [plan.options.path], list(plan.set_aside), plan.aside_folder,
-                      plan.target_save is not None, plan.replaced_name, plan.left_out)
+                      plan.target_save is not None, plan.replaced_name, plan.left_out, plan.time_skips,
+                      _merged_links(plan.links, backup.links))
+
+
+def _merged_links(*lists: list[Path]) -> list[Path]:
+    """Every link once (by its path, without case), in the order met."""
+    seen: set[str] = set()
+    out: list[Path] = []
+    for path in (p for links in lists for p in links):
+        if str(path).casefold() not in seen:
+            seen.add(str(path).casefold())
+            out.append(Path(path))
+    return out

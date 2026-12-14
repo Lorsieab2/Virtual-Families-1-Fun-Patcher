@@ -404,17 +404,12 @@ def _digest(path: Path) -> tuple[int, str]:
     return size, h.hexdigest()
 
 
-def files_in(folder: Path) -> list[Path]:
-    """Every file under `folder`, relative to it (no junction or link is entered)."""
-    base = long_path(folder)
-    if not base.is_dir():
+def files_in(folder: Path, links: list[Path] | None = None) -> list[Path]:
+    """Every file under `folder`, relative to it. No link (a junction or a symbolic link, to a folder or a file:
+    vf1_long_paths.is_link) is entered or listed; each one met is added to `links` when given."""
+    if not long_path(folder).is_dir():
         return []
-    found: list[Path] = []
-    for current, folders, files in os.walk(base, followlinks=False):
-        folders[:] = [name for name in folders if not os.path.islink(os.path.join(current, name))]
-        for name in files:
-            found.append(Path(current, name).relative_to(base))
-    return sorted(found)
+    return sorted(lp.files_under(folder, links))
 
 
 def is_backup_folder(path: Path) -> bool:
@@ -436,7 +431,7 @@ def last_dot_name(exe: str | os.PathLike[str]) -> str:
 
 
 def inventory(ldw: Path, stem: str, exe: str | os.PathLike[str] | None = None,
-              other_ldws=()) -> list[tuple[Path, Path]]:
+              other_ldws=(), links: list[Path] | None = None) -> list[tuple[Path, Path]]:
     """Everything the game and the patcher keep for one copy under a save root's LDW folder, as (path relative to
     LDW, the file) (the Virtual Villagers patcher's vv_save_folder.inventory, with this game's places):
 
@@ -452,7 +447,10 @@ def inventory(ldw: Path, stem: str, exe: str | os.PathLike[str] | None = None,
 
     Nothing outside LDW depends on the save root: the patcher files folder beside the executable (the choice file,
     the logs, settings.ini, Translation), "My Pictures" and the Custom Events folder beside the patcher, and the
-    pictures the player saved wherever they picked stay in use as they are."""
+    pictures the player saved wherever they picked stay in use as they are.
+
+    A link inside (a junction or a symbolic link) is never followed: nothing in the place it names is listed; each
+    one met is added to `links` when given."""
     ldw = Path(ldw)
     folders = [stem]
     if exe is not None:
@@ -469,7 +467,7 @@ def inventory(ldw: Path, stem: str, exe: str | os.PathLike[str] | None = None,
             found.append((relative, path))
 
     for folder in folders:
-        for relative in files_in(ldw / folder):
+        for relative in files_in(ldw / folder, links):
             add(Path(folder) / relative, ldw / folder / relative)
     pattern = backup_name_pattern(stem)
     roots: list[Path] = []
@@ -478,13 +476,17 @@ def inventory(ldw: Path, stem: str, exe: str | os.PathLike[str] | None = None,
             roots.append(candidate)
     for root in roots:
         backups = long_path(root / BACKUPS)
+        if lp.is_link(backups):
+            if links is not None:
+                links.append(root / BACKUPS)
+            continue
         try:
-            names = sorted(entry.name for entry in backups.iterdir() if entry.is_dir() and not entry.is_symlink())
+            names = sorted(entry.name for entry in backups.iterdir() if entry.is_dir() and not lp.is_link(entry))
         except OSError:
             continue
         for name in names:
             if pattern.fullmatch(name):
-                for relative in files_in(root / BACKUPS / name):
+                for relative in files_in(root / BACKUPS / name, links):
                     add(Path(BACKUPS) / name / relative, root / BACKUPS / name / relative)
     return found
 
@@ -502,6 +504,7 @@ class SwitchPlan:
     origins: dict[str, Path] = field(default_factory=dict)     # normcase(relative) -> the file copied
     same: list[Path] = field(default_factory=list)              # the target already holds an identical copy
     switching: bool = True      # False: Copy Everything Here Now (the save folder stays as it is)
+    links: list[Path] = field(default_factory=list)             # links met: never followed, nothing in them copied
 
     def origin(self, relative: Path) -> Path:
         return self.origins[os.path.normcase(str(relative))]
@@ -534,7 +537,8 @@ def plan_switch(source: Path, destination: Path, now=None, exe: str | os.PathLik
     now = now or datetime.datetime.now()
     source, destination = Path(source), Path(destination)
     stem = destination.name
-    found = inventory(source.parent, stem, exe, [Path(r) / LDW for r in other_roots])
+    links: list[Path] = []
+    found = inventory(source.parent, stem, exe, [Path(r) / LDW for r in other_roots], links)
     target = destination.parent
     files: list[Path] = []
     clashes: list[Path] = []
@@ -558,7 +562,7 @@ def plan_switch(source: Path, destination: Path, now=None, exe: str | os.PathLik
     while long_path(backup).exists() or os.path.normcase(backup.name) in planned:
         backup = backups / f"{stem} {_stamp(now)} ({n})"
         n += 1
-    return SwitchPlan(source, destination, files, clashes, backup, origins, same)
+    return SwitchPlan(source, destination, files, clashes, backup, origins, same, links=links)
 
 
 def _when(path: Path) -> str:
@@ -640,6 +644,9 @@ def apply_switch(plan: SwitchPlan, keep: str = KEEP_COPIED, log=None) -> SwitchR
     log([f"Copy: {plan.source.parent} -> {plan.target}: {len(plan.files)} file(s) to copy, {len(plan.same)} "
          f"already there and identical, {len(plan.clashes)} already there and different "
          f"({'replaced by the copied ones' if keep == KEEP_COPIED else 'kept'})."])
+    if plan.links:
+        log([f"Skipped {link}: it is a link (a junction or a symbolic link) to another place, which is never "
+             "followed or copied." for link in plan.links])
     failed: list[str] = []
     backed_up: list[Path] = []
     for relative in plan.clashes:

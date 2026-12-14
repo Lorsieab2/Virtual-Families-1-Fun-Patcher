@@ -10,9 +10,11 @@ What moves (source S, target T; Copy Player Slot's file list, and here nothing o
     * The game's files: "Virtual Families<S>.ldw" and its two older autosave copies "<S+20>.ldw" / "<S+40>.ldw",
       renamed "<T>", "<T+20>", "<T+40>". Their bytes do not change: a save holds no slot number (vf1_copy_slot).
     * The patcher's files in "Virtual Families 1 Patcher Data": "Slot <S>.ini" (as "Slot <T>.ini"), and the
-      Children, Outfits, Item Slots and Names files of S, S+20 and S+40 (renumbered). None of them names its slot
-      inside: the Children files name the save's hash and size, which do not change; the Outfits and Item Slots
-      files the tray; the Names files only the names.
+      Children, Revive, Skin Tones, Outfits, Event Mail, Names, Last Names, Item Slots and Time Skip files of S,
+      S+20 and S+40 (vf1_copy_slot.DATA_FOLDERS; renumbered). None of them names its slot inside: the Children,
+      Revive, Skin Tones, Event Mail and Time Skip files name the save's hash and size, which do not change (so a
+      time skip under way goes on in the target); the Outfits and Item Slots files the tray; the Names files only
+      the names.
     * Everything in "Virtual Families 1 Patcher\\Save <S>" -- its Family History log, the Family Tree Maker's
       files, the tree's page and pictures, and its Backups folder -- into "Save <T>", a " - Save <S>" in a file's
       name becoming " - Save <T>". Not its "Logs\\Reconciliation" (the read-only reconciliation's report,
@@ -93,15 +95,23 @@ class GameRunning(MoveError):
 # ---------------------------------------------------------------------------
 
 
-def walk(root: Path) -> list[Path]:
-    """Every file under ``root`` (absolute), its Backups folder included; a linked folder is never entered."""
+def walk(root: Path, links: list[Path] | None = None) -> list[Path]:
+    """Every file under ``root`` (absolute), its Backups folder included. A link (a junction or a symbolic link:
+    vf1_long_paths.is_link), ``root`` itself too, is never entered or listed; each is added to ``links`` when
+    given."""
     out: list[Path] = []
-    if not lp.long_path(root).is_dir() or save_backup._is_link(root):
+    if lp.is_link(root):
+        if links is not None:
+            links.append(root)
+        return out
+    if not lp.long_path(root).is_dir():
         return out
 
     def visit(folder: Path) -> None:
         for entry in sorted(lp.iterdir(folder), key=lambda item: item.name.casefold()):
-            if save_backup._is_link(entry):
+            if lp.is_link(entry):
+                if links is not None:
+                    links.append(entry)
                 continue
             if lp.long_path(entry).is_dir():
                 visit(entry)
@@ -112,13 +122,15 @@ def walk(root: Path) -> list[Path]:
     return out
 
 
-def slot_everything(folder: Path, slot: int) -> list[Path]:
+def slot_everything(folder: Path, slot: int, links: list[Path] | None = None) -> list[Path]:
     """Every file tied to slot ``slot`` (relative to ``folder``): Copy Player Slot's list (vf1_copy_slot.slot_files)
     and everything in "Virtual Families 1 Patcher\\Save <slot>", its Backups folder too. Never anything in the save
-    folder's own Backups."""
+    folder's own Backups, nor anything behind a link (each link met is added to ``links`` when given)."""
     folder = Path(folder)
-    out = [p for p in cs.slot_files(folder, slot) if p.parts[0].casefold() != LOGS_ROOT.casefold()]
-    out += [p.relative_to(folder) for p in walk(cs.slot_root(folder, slot))]
+    out = [p for p in cs.slot_files(folder, slot, links) if p.parts[0].casefold() != LOGS_ROOT.casefold()]
+    root = cs.slot_root(folder, slot)
+    if not cs._linked(folder, root.parent.relative_to(folder), links):
+        out += [p.relative_to(folder) for p in walk(root, links)]
     return sorted(out, key=lambda p: str(p).casefold())
 
 
@@ -254,6 +266,7 @@ class Plan:
     moved_record: Path | None = None                            # the log file given the Family Moved record
     left_out: list[Path] = field(default_factory=list)          # not moved (relative): the reconciliation report,
                                                                 # sent to the Recycle Bin after the move
+    links: list[Path] = field(default_factory=list)             # links met: never entered, moved or moved through
 
     def signature(self) -> tuple:
         """What the player was shown: every move and every file set aside, and what each of them and the slot
@@ -382,8 +395,8 @@ def plan_move(folder: Path, source: int, target: int, when: datetime | None = No
 
     plan = Plan(folder, source, target, name, stored, options, bytes(after), overwritten=overwritten)
     try:
-        everything = slot_everything(folder, source)
-        plan.removals = cs.leftovers(folder, target)
+        everything = slot_everything(folder, source, plan.links)
+        plan.removals = cs.leftovers(folder, target, plan.links)
     except OSError as exc:
         raise MoveError(T("move_slot.could_not_list", "Could not list the save folder: {error}", error=exc)) from exc
     root_s = cs.slot_root(folder, source).relative_to(folder)
@@ -405,6 +418,10 @@ def plan_move(folder: Path, source: int, target: int, when: datetime | None = No
         plan.moves.append(move)
     newest_log = with_moved_record(plan.moves, source, target, name, when, folder)
     plan.moved_record = newest_log.target if newest_log is not None else None
+    # Nothing set aside, nor moved into, through a link (a "Save <T>" that is a link is set aside whole, as the link).
+    cs.refuse_links_in_the_way(folder, plan.removals, error=MoveError)
+    cs.refuse_links_in_the_way(folder, [m.target.relative_to(folder) for m in plan.moves], plan.removals,
+                               error=MoveError)
 
     # Every place a file goes must be free once the target's files are set aside.
     removing = {str(folder / p).casefold() for p in plan.removals}
@@ -459,6 +476,7 @@ class MoveResult:
     recycled: list[Path] = field(default_factory=list)           # of left_out: sent to the Recycle Bin (absolute)
     not_recycled: list[Path] = field(default_factory=list)       # of left_out: still in Save <S> (absolute)
     recycle_problem: str | None = None                           # why not_recycled are still there
+    links: list[Path] = field(default_factory=list)              # links met (the backup's too): skipped, never followed
 
 
 @dataclass
@@ -496,9 +514,9 @@ def _move_one(move: Move, done: _Done, fail: bool = False) -> None:
 def _remove_empty_folders(plan: Plan, done: _Done) -> None:
     """The source's own "Save <S>" folders, emptied by the move, removed (deepest first)."""
     root = cs.slot_root(plan.folder, plan.source)
-    if not lp.long_path(root).is_dir() or save_backup._is_link(root):
+    if not lp.long_path(root).is_dir() or lp.is_link(root):
         return
-    folders = [lp.plain_path(dirpath) for dirpath, _dirs, _files in os.walk(lp.long_path(root))]
+    folders = [dirpath for dirpath, _dirs, _files in lp.walk(root)]       # never into a link
     for sub in sorted(folders, key=lambda p: -len(p.parts)):
         try:
             if not any(lp.iterdir(sub)):
@@ -542,7 +560,7 @@ def _roll_back(plan: Plan, done: _Done) -> list[str]:
     for relative, aside in reversed(done.aside):
         place = plan.folder / relative
         try:
-            if lp.long_path(place).is_dir() and not save_backup._is_link(place) and not any(lp.iterdir(place)):
+            if lp.long_path(place).is_dir() and not lp.is_link(place) and not any(lp.iterdir(place)):
                 lp.long_path(place).rmdir()                      # an empty folder left in its way never blocks it (WinError 183)
             os.rename(lp.long_path(aside), lp.long_path(place))
         except OSError as exc:
@@ -653,7 +671,7 @@ def move_slot(
     return MoveResult(folder, source, target, plan.name, backup,
                       [(m.source, m.target) for m in plan.moves], [m.target for m in plan.moves if m.data is not None],
                       list(plan.removals), aside, plan.overwritten, list(plan.left_out), recycled, not_recycled,
-                      problem)
+                      problem, cs._merged_links(plan.links, backup.links))
 
 
 def _shell(paths: list[Path]) -> None:
