@@ -97,3 +97,17 @@ def test_special_upgrades_ask_vvs_one_question_and_keep_vf2s_popups():
     assert 'TR(L"Remove %s? It is not refunded, and you can buy it again later.")' in proc
     for old in ('TR(L"Buy %s for $%d?")', 'TR(L"Purchased: %s.")', "You don't have enough money for that."):
         assert old not in proc
+
+
+def test_heal_cure_and_the_collection_cheats_stay_free():
+    """The owner (2026-12-13, upgrade-menu batch A #23): Full Heal / Cure All and Complete / Reset All Collections stay
+    free. VF1's are Villager Cheats' Max health, Cure illnesses and All of these, and Store, Achievement and Collection
+    Cheats' Complete all collections and Reset all collections: neither window reads, asks for or charges money."""
+    import re
+    villager = _body(VF1FUN, "static INT_PTR CALLBACK VillagerCheatsProc(")
+    store = _body(PAGES, "static INT_PTR CALLBACK StoreCheatsProc(")
+    assert "case ID_SC_COL_ALL:" in store and "case ID_SC_COL_RESET:" in store
+    assert "ID_VC_HEALTH" in villager and "ID_VC_CURE" in villager and "ID_VC_ALL" in villager
+    for body in (villager, store):
+        assert not re.findall(r"\b\w*(?:Money|Price|Charge|Cost)\w*\b", body)
+        assert "Do you want to buy" not in body

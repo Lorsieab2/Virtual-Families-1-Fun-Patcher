@@ -1256,7 +1256,10 @@ static Template &UpgradesTemplate() {
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 310, 200, 18, ID_UP_STORY,
            TR_N(L"Story / Cheat Upgrades: set ages and needs, events..."));
     t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 10, 332, 200, 18, ID_UP_CUSTOM, TR_N(L"Custom Events ($2,000)..."));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 135, 368, 75, 16, IDOK, TR_N(L"Close"));
+    // VV's menu ending (the Origins Upgrades menu, vv5_task9_origins.rc:153-154; the owner, 2026-12-13): the line
+    // "Press ESC to exit this menu." and a Cancel button (IDCANCEL, as Esc), 12 units below it, 6 above the edge.
+    t.Item(STATIC, SS_CENTER, 10, 360, 200, 9, -1, TR_N(L"Press ESC to exit this menu."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 75, 372, 70, 14, IDCANCEL, TR_N(L"Cancel"));
     return t;
 }
 static void ShowUpgrades() { DialogBoxIndirectParamW(Module, UpgradesTemplate().Get(), GameWindow(), UpgradesProc, 0); }

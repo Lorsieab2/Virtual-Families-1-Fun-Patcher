@@ -128,8 +128,7 @@
     "native/vf1fun/story_page.inc:347",
     "native/vf1fun/vf1fun.cpp:617",
     "native/vf1fun/vf1fun.cpp:964",
-    "native/vf1fun/vf1fun.cpp:1071",
-    "native/vf1fun/vf1fun.cpp:1259"
+    "native/vf1fun/vf1fun.cpp:1071"
    ]
   },
   {
@@ -1623,7 +1622,8 @@
     "native/vf1fun/details_upgrades.inc:720",
     "native/vf1fun/details_upgrades.inc:817",
     "native/vf1fun/events.inc:620",
-    "native/vf1fun/time_skip.inc:540"
+    "native/vf1fun/time_skip.inc:540",
+    "native/vf1fun/vf1fun.cpp:1262"
    ]
   },
   {
@@ -2753,7 +2753,8 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/details_upgrades.inc:816"
+    "native/vf1fun/details_upgrades.inc:816",
+    "native/vf1fun/vf1fun.cpp:1261"
    ]
   },
   {
@@ -2764,7 +2765,7 @@
    "format": false,
    "where": [
     "native/vf1fun/details_upgrades.inc:869",
-    "native/vf1fun/vf1fun.cpp:2118"
+    "native/vf1fun/vf1fun.cpp:2121"
    ]
   },
   {
@@ -13525,7 +13526,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1396"
+    "native/vf1fun/vf1fun.cpp:1399"
    ]
   },
   {
@@ -13535,7 +13536,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:1404"
+    "native/vf1fun/vf1fun.cpp:1407"
    ]
   },
   {
@@ -13545,7 +13546,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:2019"
+    "native/vf1fun/vf1fun.cpp:2022"
    ]
   },
   {
@@ -13555,7 +13556,7 @@
    "drawn_by_game": false,
    "format": false,
    "where": [
-    "native/vf1fun/vf1fun.cpp:2020"
+    "native/vf1fun/vf1fun.cpp:2023"
    ]
   },
   {
@@ -13565,7 +13566,7 @@
    "drawn_by_game": false,
    "format": true,
    "where": [
-    "native/vf1fun/vf1fun.cpp:2072"
+    "native/vf1fun/vf1fun.cpp:2075"
    ]
   },
   {
