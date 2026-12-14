@@ -346,13 +346,14 @@ static void OwnedEffectStub(const OwnedRow *r, bool on) {
     if (gOwnedCallCount < 64) { gOwnedCalls[gOwnedCallCount][0] = r ? (int)(r - kOwnedRows) : -1; gOwnedCalls[gOwnedCallCount++][1] = on; }
 }
 static int Owned() {
-    CHECK(kOwnedCount == 22, "%d rows, not 22", kOwnedCount);
+    CHECK(kOwnedCount == 24, "%d rows, not 24", kOwnedCount);
     for (int i = 0; i < 15; ++i)
         CHECK(kOwnedRows[i].kind == OU_HOME && kOwnedRows[i].item == 66 + i, "row %d is not Home Improvement %d", i, 66 + i);
     CHECK(kOwnedRows[15].kind == OU_ANTISPAM && kOwnedRows[15].item == 47, "row 15 is not the Anti-spam Software");
-    int VillageState::*specials[6] = { &VillageState::brokerage, &VillageState::foodClub, &VillageState::healthPlan,
-                                       &VillageState::luckyRock, &VillageState::maid, &VillageState::gardener };
-    for (int i = 0; i < 6; ++i)
+    int VillageState::*specials[8] = { &VillageState::brokerage, &VillageState::foodClub, &VillageState::healthPlan,
+                                       &VillageState::luckyRock, &VillageState::maid, &VillageState::gardener,
+                                       &VillageState::moneyDoubler, &VillageState::foodDoubler };
+    for (int i = 0; i < 8; ++i)
         CHECK(kOwnedRows[16 + i].kind == OU_SPECIAL && kOwnedRows[16 + i].field == specials[i], "special row %d", i);
     CHECK(OwnedHomeOffset(66) == 0x2C && OwnedHomeOffset(68) == 0x4C && OwnedHomeOffset(72) == 0x8C &&
           OwnedHomeOffset(80) == 0x10C, "the Home Improvement bytes are not gs+0x2C..0x10C");
@@ -361,9 +362,9 @@ static int Owned() {
     gs[0x4C] = 1; gs[0x1CC] = 1;                                   // Air Purifier, Anti-spam Software
     VillageState v = {}; v.priceMultiplier = 1; v.healthPlan = 1; v.bankRate = 11;
     gVillage = v;
-    bool have[22];
-    for (int i = 0; i < 22; ++i) have[i] = OwnedRead(kOwnedRows[i], gs);
-    for (int i = 0; i < 22; ++i) {
+    bool have[24];
+    for (int i = 0; i < 24; ++i) have[i] = OwnedRead(kOwnedRows[i], gs);
+    for (int i = 0; i < 24; ++i) {
         bool want = i == 2 || i == 15 || i == 16 || i == 18;   // Air Purifier, Anti-spam, Brokerage (11%), Health Plan
         CHECK(have[i] == want, "row %d reads %d", i, have[i]);
     }
@@ -371,9 +372,9 @@ static int Owned() {
     CHECK(!OwnedRead(kOwnedRows[16], gs), "a 10%% rate reads as a Brokerage Account");
     gVillage.bankRate = 11;
     gOwnedEffect = OwnedEffectStub;
-    bool shown[22], want[22];
-    wchar_t names[22][128];
-    for (int i = 0; i < 22; ++i) { shown[i] = true; want[i] = have[i]; swprintf(names[i], 128, L"<row %d>", i); }
+    bool shown[24], want[24];
+    wchar_t names[24][128];
+    for (int i = 0; i < 24; ++i) { shown[i] = true; want[i] = have[i]; swprintf(names[i], 128, L"<row %d>", i); }
     want[0] = true;   // Flat Screen TV on
     want[2] = false;  // Air Purifier off
     want[15] = false; // Anti-spam off
@@ -409,14 +410,14 @@ static int Owned() {
     for (int k = 0; k < 7 && k < gOwnedCallCount; ++k)
         CHECK(gOwnedCalls[k][0] == calls[k][0] && gOwnedCalls[k][1] == calls[k][1], "game call %d: row %d on %d", k,
               gOwnedCalls[k][0], gOwnedCalls[k][1]);
-    for (int i = 0; i < 22; ++i) CHECK(OwnedRead(kOwnedRows[i], gs) == want[i], "row %d does not read as applied", i);
+    for (int i = 0; i < 24; ++i) CHECK(OwnedRead(kOwnedRows[i], gs) == want[i], "row %d does not read as applied", i);
     // The Brokerage Account from 1%: bought as often as it takes (3, 5, 7, 9, 11%)
-    for (int i = 0; i < 22; ++i) want[i] = OwnedRead(kOwnedRows[i], gs);
+    for (int i = 0; i < 24; ++i) want[i] = OwnedRead(kOwnedRows[i], gs);
     want[16] = true;
     CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub) && gVillage.bankRate == 11 && gVillage.brokerage == 1,
           "Brokerage on from 1%%: rate %d", gVillage.bankRate);
     // A row not shown (Special Upgrades off) is never changed; turning off A Box of Tools and Parts says so
-    for (int i = 0; i < 22; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = kOwnedRows[i].kind != OU_SPECIAL; }
+    for (int i = 0; i < 24; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = kOwnedRows[i].kind != OU_SPECIAL; }
     gs[OwnedHomeOffset(69)] = 1;
     want[3] = false; want[21] = true;                               // tools off, Gardener (hidden) on
     gOwnedCallCount = 0;
@@ -429,7 +430,7 @@ static int Owned() {
           "the Anti-spam row ignores Free and Guaranteed Cheats");
     CHECK(OwnedRowShown(kOwnedRows[0], false, false) && !OwnedRowShown(kOwnedRows[16], false, true) &&
           OwnedRowShown(kOwnedRows[16], true, false), "the Home Improvement / Special Upgrades rows' visibility");
-    for (int i = 0; i < 22; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = OwnedRowShown(kOwnedRows[i], true, false); }
+    for (int i = 0; i < 24; ++i) { want[i] = OwnedRead(kOwnedRows[i], gs); shown[i] = OwnedRowShown(kOwnedRows[i], true, false); }
     gs[0x1CC] = 0; want[15] = true; want[0] = !want[0];          // Anti-spam (hidden) on, and one shown change
     CHECK(OwnedApply(0, gs, want, shown, names, OwnedAskStub) && gs[0x1CC] == 0 && !wcsstr(gOwnedAsked, L"<row 15>"),
           "the Anti-spam Software was turned on without Free and Guaranteed Cheats");
@@ -1390,10 +1391,10 @@ def test_story_page_links_to_the_existing_pages_and_writes_only_the_villager_che
 @SKIP_WITHOUT_TOOLCHAIN
 def test_owned_upgrades_reads_and_writes_the_games_own_records_and_no_writes_nothing(harness_exe):
     """Owned Upgrades (the owner, 2026-12-03): every one-time upgrade with a tick box that reads what the family owns
-    (the 15 Home Improvements' bytes gs+0x2C..0x10C, the Anti-spam Software's gs+0x1CC, the six Special Upgrades in
+    (the 15 Home Improvements' bytes gs+0x2C..0x10C, the Anti-spam Software's gs+0x1CC, the eight Special Upgrades in
     Slot N.ini); Yes writes exactly those records (the Brokerage Account bought or removed as the Special Upgrades page
     does), No writes nothing, and the question lists every change and what cannot be fully undone."""
-    assert "owned: 22 rows" in run_case(harness_exe, "owned")
+    assert "owned: 24 rows" in run_case(harness_exe, "owned")
 
 
 def test_owned_upgrades_is_a_button_on_the_story_page_and_its_text_is_translated():

@@ -72,7 +72,8 @@
     {
       "ids": ["SpecialUpgrades"],
       "guide": [
-        "Adds Special Upgrades to the new Upgrades button in the store: Brokerage Account, Food Club, Health Plan, Lucky Rock, a Maid and a Gardener.",
+        "Adds Special Upgrades to the new Upgrades button in the store: Brokerage Account, Food Club, Health Plan, Lucky Rock, a Maid, a Gardener, and the Money and Food Doublers.",
+        "The Money Doubler ($500,000) doubles every salary payment; the Food Doubler ($500,000) the food of grocery bags and the School Fund-raiser. Owned, Remove takes one away at once, unpaid.",
         "Each Special Upgrade asks OK / Cancel first (\"Do you want to buy Food Club for $10,000?\"); without the money it says \"Not enough money.\" and nothing is bought.",
         "Also a Services page with the Virtual Families 2 store's services at its prices: Time Warp $2,000, Adoption Services $4,000, Boarding School $1,500,",
         "Systematic Desensitization $2,500, Psychotherapy $1,750, Higher Learning Classes $1,000, Advanced Career Training $1,100 x (career level + 1) and Career Change $1,200.",

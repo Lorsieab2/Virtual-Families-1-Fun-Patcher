@@ -46,7 +46,16 @@ Upgrades, Flea Market and Free and Guaranteed Cheats are off by default**):
   Health Plan, Lucky Rock) plus a Maid and a Gardener who keep the house and
   yard clean. Each asks the Virtual Villagers Fun Patcher's question first ("Do you want to buy Food Club for
   $10,000? Press OK to confirm, or Cancel."), then says "Not enough money." or "Food Club completed."; buying one
-  again removes it (no refund), as in VF2.
+  again removes it (no refund), as in VF2. With them (the owner, 2026-12-13) the Virtual Villagers Fun Patcher's Tech
+  and Food Point Doublers in money: the **Money Doubler** ($500,000) doubles every salary payment and the pay for each
+  job done, and the **Food Doubler** ($500,000) the food of every grocery bag put in the kitchen and of the School
+  Fund-raiser (VV's scope: purchases, cheats, events and rewards are never doubled; after the Difficulty Sliders).
+  Each shows VV's picture (104, 105) beside the Buy button and VV's checkmark on it while owned; an owned one's button
+  reads Remove and takes it away at once, with no question and no refund ("Money Doubler was removed. No refund was
+  issued."). Owned per save in `Slot N.ini` (`MoneyDoubler`, `FoodDoubler`; a save from before them owns neither),
+  and on the Owned Upgrades window. The four calls they use (`0x48BDD4`, `0x48F657`, `0x446E70`, `0x419C8A`) are
+  the Salary Payouts and Food Gained sliders' own, checked against the vanilla bytes and taken only once a Doubler is
+  owned.
 - **Services** (with Special Upgrades, on by default): Virtual Families 2's store
   services and upgrades at VF2's prices. Pick a family member and an item; the
   price is shown for that family member, and a family that cannot afford it is

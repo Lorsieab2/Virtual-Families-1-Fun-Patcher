@@ -2,7 +2,10 @@
 
    The Virtual Villagers Fun Patcher's upgrade-row icons (its vv1_origins_icons.rc:1-10, assets/origins), copied byte for
    byte into origins/ (data/origins_icons_source.json, tests/test_origins_icons.py): the Villager Upgrades window's row
-   pictures and checkmark badge (details_upgrades.inc). The resource numbers are VV's. */
+   pictures and checkmark badge (details_upgrades.inc), and the Special Upgrades page's Money and Food Doublers (VV's
+   Tech and Food Point Doublers, 104 and 105; pages.inc). The resource numbers are VV's. */
+104 ICON "origins/104-tech-point-doubler.ico"
+105 ICON "origins/105-food-point-doubler.ico"
 106 ICON "origins/106-grant-youth.ico"
 108 ICON "origins/108-grant-running.ico"
 109 ICON "origins/109-upgrade-checkmark.ico"

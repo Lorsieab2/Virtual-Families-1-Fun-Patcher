@@ -53,6 +53,8 @@ struct VillageState {
     unsigned achievements;        // patcher_achievements.inc: one bit per unlocked milestone
     int bankRate;                 // the family's bank interest in percent, as the Brokerage Account leaves it; 0 = the game's 10%
     unsigned maidNext, gardenerNext;  // CGameTime::Seconds of the Maid's / Gardener's next visit (VF2's hourly timers)
+    int moneyDoubler, foodDoubler;    // the Special Upgrades' Money and Food Doublers (sliders.inc); a save from before
+                                      // them has neither line: not owned
 };
 static VillageState gVillage = { 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0 };
 static int gAdoptionMode;         // family.inc: an Evict or Adopt New Person in progress
@@ -102,6 +104,8 @@ static void LoadVillageState(int slot) {
         if (v.bankRate < 0 || v.bankRate > 11) v.bankRate = 0;
         v.maidNext = (unsigned)GetPrivateProfileIntW(L"Village", L"MaidNextVisit", 0, path);
         v.gardenerNext = (unsigned)GetPrivateProfileIntW(L"Village", L"GardenerNextVisit", 0, path);
+        v.moneyDoubler = GetPrivateProfileIntW(L"Village", L"MoneyDoubler", 0, path) != 0;
+        v.foodDoubler = GetPrivateProfileIntW(L"Village", L"FoodDoubler", 0, path) != 0;
     }
     if (v.priceMultiplier != 2 && v.priceMultiplier != 5 && v.priceMultiplier != 100)
         v.priceMultiplier = 1;
@@ -121,14 +125,15 @@ static void SaveVillageState(int slot) {
         { L"NextPregnancy", (unsigned)gVillage.armed }, { L"PatcherAchievements", gVillage.achievements },
         { L"BankInterestPercent", (unsigned)gVillage.bankRate },
         { L"MaidNextVisit", gVillage.maidNext }, { L"GardenerNextVisit", gVillage.gardenerNext },
+        { L"MoneyDoubler", (unsigned)gVillage.moneyDoubler }, { L"FoodDoubler", (unsigned)gVillage.foodDoubler },
     };
-    // the whole [Village] section in one write (this is its only writer), not 15 rewrites of the file per save
+    // the whole [Village] section in one write (this is its only writer), not 17 rewrites of the file per save
     wchar_t section[1024];
     int used = 0;
     for (int i = 0; i < (int)(sizeof rows / sizeof rows[0]); ++i) {
         swprintf(s, 32, L"%u", rows[i].value);
         int n = swprintf(section + used, 1024 - used - 1, L"%s=%s", rows[i].key, s);
-        if (n < 0) {   // never: the 15 rows fit in a few hundred characters; one key at a time then, as before
+        if (n < 0) {   // never: the 17 rows fit in a few hundred characters; one key at a time then, as before
             for (int k = 0; k < (int)(sizeof rows / sizeof rows[0]); ++k) {
                 swprintf(s, 32, L"%u", rows[k].value);
                 WritePrivateProfileStringW(L"Village", rows[k].key, s, path);
@@ -351,9 +356,11 @@ static void CheatInterestChanged(float percent) {
     ApplyEffectiveInterest();
 }
 
+static void InstallDoublerSites();   // sliders.inc: the Money and Food Doublers' calls, once one is owned
 static void ApplyVillageEffects() {
     ApplyLuckyRock();
     ApplyEffectiveInterest();
+    if (gVillage.moneyDoubler || gVillage.foodDoubler) InstallDoublerSites();
 }
 
 // ---------------------------------------------------------------- house mess

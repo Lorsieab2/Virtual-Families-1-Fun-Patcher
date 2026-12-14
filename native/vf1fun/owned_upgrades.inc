@@ -17,7 +17,8 @@
 //     only while Free and Guaranteed Cheats is on, as the Store Cheats page's Anti-Spam Software Ownership button
 //     (pages.inc hides it and refuses it without that cheat, and the manifest says so);
 //   * the patcher's Special Upgrades (only while "Add visible mobile version purchases" is on): the Brokerage
-//     Account, Food Club, Health Plan, Lucky Rock, Maid and Gardener, in Slot N.ini (features.inc VillageState),
+//     Account, Food Club, Health Plan, Lucky Rock, Maid, Gardener, Money Doubler and Food Doubler, in Slot N.ini
+//     (features.inc VillageState),
 //     each turned on or off exactly as the Special Upgrades page buys or removes it (pages.inc).
 // Left out: the career rooms (levels 1-3, CTech 0x50C620; the game never lowers a level), the pets (an animal the
 // game places in the house, not a record), the repairs A Box of Tools and Parts makes permanent (gs + 0x20C..0x27C:
@@ -46,6 +47,8 @@ static const OwnedRow kOwnedRows[] = {
     { OU_SPECIAL, 0, TR_N(L"Lucky Rock"), &VillageState::luckyRock },
     { OU_SPECIAL, 0, TR_N(L"Maid"), &VillageState::maid },
     { OU_SPECIAL, 0, TR_N(L"Gardener"), &VillageState::gardener },
+    { OU_SPECIAL, 0, TR_N(L"Money Doubler"), &VillageState::moneyDoubler },
+    { OU_SPECIAL, 0, TR_N(L"Food Doubler"), &VillageState::foodDoubler },
 };
 static const int kOwnedCount = (int)(sizeof kOwnedRows / sizeof kOwnedRows[0]);
 static const int kOwnedHomeFirst = 66, kOwnedHomeLast = 80, kOwnedAntiSpamItem = 47, kOwnedToolsItem = 69;
@@ -277,20 +280,20 @@ static INT_PTR CALLBACK OwnedProc(HWND dlg, UINT msg, WPARAM wp, LPARAM) {
 static Template &OwnedUpgradesTemplate() {
     static Template t;
     const DWORD check = BS_AUTOCHECKBOX | WS_TABSTOP;
-    t.Begin(TR_N(L"Owned Upgrades"), 300, 252);
+    t.Begin(TR_N(L"Owned Upgrades"), 300, 264);
     t.Item(BUTTON, BS_GROUPBOX, 6, 4, 288, 112, -1, TR_N(L"Home Improvements"));
     for (int i = 0; i < 15; ++i)
         t.Item(BUTTON, check, i < 8 ? 14 : 152, 18 + 12 * (i % 8), 134, 10, ID_OU_FIRST + i, L"");
-    t.Item(BUTTON, BS_GROUPBOX, 6, 120, 288, 64, -1, TR_N(L"Store and Special Upgrades"));
-    for (int i = 15; i < kOwnedCount; ++i) {
+    t.Item(BUTTON, BS_GROUPBOX, 6, 120, 288, 76, -1, TR_N(L"Store and Special Upgrades"));
+    for (int i = 15; i < kOwnedCount; ++i) {   // 9 rows: 5, then 4
         int k = i - 15;
-        t.Item(BUTTON, check, k < 4 ? 14 : 152, 134 + 12 * (k % 4), 134, 10, ID_OU_FIRST + i, L"");
+        t.Item(BUTTON, check, k < 5 ? 14 : 152, 134 + 12 * (k % 5), 134, 10, ID_OU_FIRST + i, L"");
     }
-    t.Item(STATIC, SS_LEFT, 8, 190, 284, 34, ID_OU_NOTE,
+    t.Item(STATIC, SS_LEFT, 8, 202, 284, 34, ID_OU_NOTE,
            TR_N(L"Ticked means your family owns it. Apply asks first, listing every change; turning one on here is "
                 L"free. An upgrade bought more than once (a career room's level) is not listed."));
-    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 140, 230, 75, 16, ID_OU_APPLY, TR_N(L"Apply..."));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 219, 230, 75, 16, IDOK, TR_N(L"Close"));
+    t.Item(BUTTON, BS_PUSHBUTTON | WS_TABSTOP, 140, 242, 75, 16, ID_OU_APPLY, TR_N(L"Apply..."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 219, 242, 75, 16, IDOK, TR_N(L"Close"));
     return t;
 }
 

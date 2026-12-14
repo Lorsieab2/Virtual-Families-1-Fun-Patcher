@@ -105,14 +105,26 @@ static void __fastcall SliderFoodUse(void *food, void *, int amount) {
     if (amount < 0) amount = -(int)SliderScale((unsigned)-amount, gSliderFoodEaten);
     FoodAdjust(food, amount);
 }
+// The Money and Food Doublers (the owner, 2026-12-13: the Virtual Villagers patcher's Tech and Food Point Doublers, $500,000
+// each on the Special Upgrades page, owned per save in Slot N.ini: features.inc VillageState). VV's scope (the owner,
+// 2026-11-17: FOOD is only food gathered from a food source, TECH is the research table's work; purchases, cheats,
+// events and rewards are never doubled), in money: the Money Doubler doubles a salary (the two calls below), the Food
+// Doubler the food of a food source (the two calls below). A gain only, after the sliders (they stack); a loss and
+// every other money or food change stay the game's own.
+static int DoubledFood(int amount) {
+    if (!gVillage.foodDoubler || amount <= 0) return amount;
+    return amount > 0x3FFFFFFF ? 0x7FFFFFFF : amount * 2;
+}
+static float DoubledPay(float amount) { return gVillage.moneyDoubler && amount > 0 ? amount * 2.f : amount; }
+
 // CFoodStore::Adjust from a food source (the kitchen bag drop 0x446E70; the School Fund-raiser's tail jump 0x419C8A).
 static void __fastcall SliderFoodSource(void *food, void *, int amount) {
-    FoodAdjust(food, SliderFoodGain(amount));
+    FoodAdjust(food, DoubledFood(SliderFoodGain(amount)));
 }
 // CMoney::Adjust for a salary (the upkeep's salary / 8 every 3 age units, 0x48BDD4; a paid work success, 0x48F657).
 static void __fastcall SliderSalaryPay(void *money, void *, float amount, bool earned) {
     if (amount > 0) amount = amount * (float)gSliderSalary / 10.f;
-    MoneyAdjust(money, amount, earned);
+    MoneyAdjust(money, DoubledPay(amount), earned);
 }
 // UpdateDisease's "does a healthy villager fall ill" roll, GetRandom(1000) < 10 (25 with a sick housemate) at 0x490796.
 static int __cdecl SliderSicknessRoll(int n) { return SliderRollLow(GetRandom(n), gSliderSickness); }
@@ -230,6 +242,23 @@ static void ReadDifficultySliders() {
     }
 }
 
+// The food sources' and the salaries' calls (Food Gained / Salary Payouts, and the Doublers). Each is checked against
+// the vanilla call first and may be installed again (SliderCallHolds takes a call already pointing at the hook).
+static bool InstallFoodSourceSites() {
+    static const SliderCall c[] = { { 0x446E70, 0xE8, 0x4221B0 }, { 0x419C8A, 0xE9, 0x4221B0 } };
+    return SliderRetarget(c, 2, (void *)&SliderFoodSource);
+}
+static bool InstallSalarySites() {
+    static const SliderCall c[] = { { 0x48BDD4, 0xE8, 0x422740 }, { 0x48F657, 0xE8, 0x422740 } };
+    return SliderRetarget(c, 2, (void *)&SliderSalaryPay);
+}
+// A Doubler owned (a load, a purchase, Owned Upgrades: ApplyVillageEffects): both groups of calls, at any slider. Until
+// one is owned the game is the normal game there; once installed they stay (a removed Doubler doubles nothing).
+static void InstallDoublerSites() {
+    InstallFoodSourceSites();
+    InstallSalarySites();
+}
+
 // Every slider that is not at 1x, at its sites (the Prices and bank sliders need no site: features.inc, pages.inc and
 // the Upgrades menu's prices read their numbers).
 static void InstallSliderSites() {
@@ -242,14 +271,8 @@ static void InstallSliderSites() {
                                         { 0x48E7C7, 0xE8, 0x4221B0 } };
         SliderRetarget(c, 3, (void *)&SliderFoodUse);
     }
-    if (gSliderFoodGain != kSliderOne) {
-        static const SliderCall c[] = { { 0x446E70, 0xE8, 0x4221B0 }, { 0x419C8A, 0xE9, 0x4221B0 } };
-        SliderRetarget(c, 2, (void *)&SliderFoodSource);
-    }
-    if (gSliderSalary != kSliderOne) {
-        static const SliderCall c[] = { { 0x48BDD4, 0xE8, 0x422740 }, { 0x48F657, 0xE8, 0x422740 } };
-        SliderRetarget(c, 2, (void *)&SliderSalaryPay);
-    }
+    if (gSliderFoodGain != kSliderOne) InstallFoodSourceSites();
+    if (gSliderSalary != kSliderOne) InstallSalarySites();
     if (gSliderPractice != kSliderOne || gPracticeNeverFails) {
         static const SliderCall c[] = { { 0x48F060, 0xE8, 0x403650 } };
         SliderRetarget(c, 1, (void *)&SliderPracticeRoll);

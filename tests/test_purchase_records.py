@@ -54,9 +54,11 @@ static void __cdecl TEvent(int kind, int, int a, int) {
     swprintf(s, 64, L"EVENT %d|-1|%d#", kind, a);
     wcscat_s(gTLog, s);
 }
+static void __cdecl TCheat(int who, const wchar_t *, const wchar_t *detail) { TRecord(L"Cheat", who, detail); }
 extern "C" __declspec(dllexport) void __cdecl T_Logs(int on) {
     LogsEvent = on ? &TEvent : 0;
     LogsRecord = on ? &TRecord : 0;
+    LogsCheat = on ? &TCheat : 0;
 }
 extern "C" __declspec(dllexport) const wchar_t *__cdecl T_Log() { return gTLog; }
 extern "C" __declspec(dllexport) int __cdecl T_Ids(int which) {
@@ -65,6 +67,18 @@ extern "C" __declspec(dllexport) int __cdecl T_Ids(int which) {
 }
 extern "C" __declspec(dllexport) void __cdecl T_Special(unsigned id) { PurchasesProc((HWND)0x77, WM_COMMAND, id, 0); }
 extern "C" __declspec(dllexport) int __cdecl T_HealthPlan() { return gVillage.healthPlan; }
+// the Money and Food Doublers: owned, their calls (sites: 0 the first salary call's target), a salary and a food source
+extern "C" __declspec(dllexport) int __cdecl T_Doublers() { return gVillage.moneyDoubler + 2 * gVillage.foodDoubler; }
+extern "C" __declspec(dllexport) unsigned __cdecl T_DoublerSite(int i) {
+    static const unsigned sites[] = { 0x48BDD4, 0x48F657, 0x446E70, 0x419C8A };
+    return sites[i] + 5 + *(const int *)(sites[i] + 1);
+}
+extern "C" __declspec(dllexport) unsigned __cdecl T_DoublerHook(int food) {
+    return food ? (unsigned)&SliderFoodSource : (unsigned)&SliderSalaryPay;
+}
+extern "C" __declspec(dllexport) void __cdecl T_Pay(int dollars) { SliderSalaryPay(Money, 0, (float)dollars, true); }
+extern "C" __declspec(dllexport) void __cdecl T_FoodSource(int food) { SliderFoodSource(Food, 0, food); }
+extern "C" __declspec(dllexport) int __cdecl T_FoodNow() { return *Food; }
 extern "C" __declspec(dllexport) int __cdecl T_Pick(unsigned msg, unsigned wp) {
     return (int)PickEventProc((HWND)0x77, msg, wp, 0);
 }
@@ -249,6 +263,9 @@ def emu(harness_dll):
         "MoveFileExA": lambda emu: (1, 12),
         "GetLastError": lambda emu: (0, 0),
         "VirtualProtect": protect,                                      # a Special Upgrade's code patch (Lucky Rock)
+        "ShowWindow": lambda emu: (1, 8),                               # a Doubler's picture and checkmark
+        "LoadImageW": lambda emu: (0x5000 + emu.arg(1), 24),
+        "SendDlgItemMessageW": lambda emu: (0, 20),                     # STM_SETICON (DuSetIcon)
         "GetCurrentProcess": lambda emu: (0xFFFFFFFF, 0),
         "FlushInstructionCache": lambda emu: (1, 12),
     })
@@ -473,6 +490,73 @@ def test_special_upgrades_ok_charges_once_and_says_completed(emu):
     assert emu.boxes == [HEALTH_QUESTION, "Health Plan completed."]
     assert money(emu) == 0 and emu.call(emu.dll_export("T_HealthPlan")) == 1
     assert purchases(emu) == []
+
+
+# ---- the Money and Food Doublers (the owner, 2026-12-13: VV's Tech and Food Point Doublers, $500,000 each)
+MONEY_DOUBLER, FOOD_DOUBLER = 6, 7                                    # kPurchases[6], [7]
+MONEY_DOUBLER_QUESTION = "Do you want to buy Money Doubler for $500,000?\r\nPress OK to confirm, or Cancel."
+SALARY_SITES, FOOD_SITES = (0x48BDD4, 0x48F657), (0x446E70, 0x419C8A)
+MONEY_ADJUST, FOOD_ADJUST = 0x422740, 0x4221B0
+
+
+def cheats(e):
+    """The Special Upgrades' records (LogCheat: "Cheat|-1|..."), as their lines."""
+    text = e.wstr(e.call(e.dll_export("T_Log")))
+    return [part.split("|", 2)[2] for part in text.split("#") if part.startswith("Cheat|")]
+
+
+def test_the_doubler_sites_hold_the_vanilla_calls_until_one_is_owned(emu):
+    """The four calls the Doublers use, read from the vanilla game in the emulator: each its vanilla call (E8/E9 rel32
+    to CMoney::Adjust / CFoodStore::Adjust), untouched until a Doubler is owned (the sliders are at 1x here)."""
+    for i in range(4):
+        assert emu.call(emu.dll_export("T_DoublerSite"), (i,)) == (MONEY_ADJUST if i < 2 else FOOD_ADJUST)
+    for site, opcode in zip(SALARY_SITES + FOOD_SITES, (0xE8, 0xE8, 0xE8, 0xE9)):
+        assert emu.read(site, 1)[0] == opcode
+
+
+def test_money_doubler_too_poor_then_bought_doubles_a_salary_only(emu):
+    buy = emu.call(emu.dll_export("T_Ids"), (4,))
+    emu.sel = MONEY_DOUBLER
+    emu.answers = [IDOK]
+    emu.call(emu.dll_export("T_Special"), (buy,))                     # $10,000: not enough
+    assert emu.boxes == [MONEY_DOUBLER_QUESTION, "Not enough money."]
+    assert purchases(emu) == [rec("Purchase refused", "Item: Money Doubler", "Price: $500000", "Charged: nothing",
+                                  "How: not enough money ($10000)")]
+    set_money(emu, 600000)
+    emu.boxes, emu.answers = [], [IDOK, IDOK]
+    emu.call(emu.dll_export("T_Special"), (buy,))
+    assert emu.boxes == [MONEY_DOUBLER_QUESTION, "Money Doubler completed."]
+    assert money(emu) == 100000 and emu.call(emu.dll_export("T_Doublers")) == 1
+    assert cheats(emu)[-1] == "Bought: Money Doubler for $500000\nMoney: $600000 -> $100000\nMoney Doubler: off -> on\n"
+    # owned: the four calls go to the hooks (each doubles only while its own Doubler is owned)
+    pay, food = (emu.call(emu.dll_export("T_DoublerHook"), (k,)) for k in (0, 1))
+    assert [emu.call(emu.dll_export("T_DoublerSite"), (i,)) for i in range(4)] == [pay, pay, food, food]
+    before = emu.call(emu.dll_export("T_FoodNow"))
+    emu.call(emu.dll_export("T_FoodSource"), (150,))
+    assert emu.call(emu.dll_export("T_FoodNow")) == before + 150      # the Food Doubler is not owned
+    emu.call(emu.dll_export("T_Pay"), (250,))
+    assert money(emu) == 100500                                       # a salary of $250, doubled
+    emu.call(emu.dll_export("T_Pay"), (-40,))
+    assert money(emu) == 100460                                       # a loss is never doubled
+
+
+def test_an_owned_doubler_is_removed_at_once_unpaid_and_logged(emu):
+    set_money(emu, 1000000)
+    buy = emu.call(emu.dll_export("T_Ids"), (4,))
+    emu.sel = FOOD_DOUBLER
+    emu.answers = [IDOK, IDOK]
+    emu.call(emu.dll_export("T_Special"), (buy,))
+    assert money(emu) == 500000 and emu.call(emu.dll_export("T_Doublers")) == 2
+    before = emu.call(emu.dll_export("T_FoodNow"))
+    emu.call(emu.dll_export("T_FoodSource"), (150,))
+    assert emu.call(emu.dll_export("T_FoodNow")) == before + 300      # a grocery bag's 150, doubled
+    emu.boxes, emu.answers = [], []
+    emu.call(emu.dll_export("T_Special"), (buy,))                     # Remove: no question, nothing paid back
+    assert emu.boxes == ["Food Doubler was removed. No refund was issued."]
+    assert money(emu) == 500000 and emu.call(emu.dll_export("T_Doublers")) == 0
+    assert cheats(emu)[-1] == "Removed: Food Doubler\nFood Doubler: on -> off\n"
+    emu.call(emu.dll_export("T_FoodSource"), (150,))
+    assert emu.call(emu.dll_export("T_FoodNow")) == before + 450      # removed: the game's own 150
 
 
 def test_roll_the_dice_with_no_event_to_happen_is_given_back_and_logged(emu):
