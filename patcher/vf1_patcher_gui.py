@@ -2901,6 +2901,14 @@ class VF1PatcherGUI:
         self.log_text.see("end")
         self.log_text.configure(state="disabled")
 
+    def _log_links(self, tool: str, links) -> None:
+        """One Run Log line for each link (a junction or a symbolic link) a save tool met and skipped: nothing in the
+        place it names was read, copied, moved or deleted (vf1_long_paths.is_link)."""
+        for link in links:
+            self._append_log(E("gui.link_skipped_log", "{tool}: skipped {path}: it is a link (a junction or a "
+                               "symbolic link) to another place, which is never followed, copied, moved or deleted "
+                               "through.", tool=tool, path=link) + "\n")
+
     def _show_apply_success(self, summary: dict[str, object]) -> None:
         settings = summary.get("settings", {})
         enabled_labels = []
@@ -5133,6 +5141,7 @@ class VF1PatcherGUI:
                 report += "\n" + kept
             self.status_var.set(T("gui.repair_done_status", "Repair Saves & Logs: {who}: {count} repair(s) done.",
                                   who=_who(info), count=len(done.done)))
+            self._log_links(E("gui.repair_logs", "Repair Saves & Logs"), done.backup.links)
             # Every change in the Run Log too (the Family History log has its "Repaired" record): each repair and
             # what it changed, and the backup made first.
             self._append_log(T("gui.repair_run_log", "Repair Saves & Logs: {report}", report=report) + "\n")
@@ -5939,6 +5948,9 @@ class VF1PatcherGUI:
                    "folder>\\Backups\\Backup <date and time> (before copy). A slot with no save file is empty, as the "
                    "game sees it. Copying into a slot that holds a family replaces that family (you are asked first); "
                    "its files are kept in Backups\\Replaced by copy <date>.")
+            + " " + T("gui.copy_intro_time_skip",
+                      "A time skip under way is not copied: it goes on in its own slot, so it is never lived or paid "
+                      "for twice, and the message after the copy says so. Move and Delete take it with the slot.")
             + "\n\n"
             + T("gui.copy_intro_move",
                 "Move instead takes the family itself, keeping its name, to the other slot with everything tied to "
@@ -6132,6 +6144,7 @@ class VF1PatcherGUI:
                 return
             self.status_var.set(T("gui.moved_status", "Move Player Slot: {name} moved from Save {source} to Save "
                                   "{target}.", name=result.name, source=result.source, target=result.target))
+            self._log_links(E(move_slot.TITLE), result.links)
             if result.recycled:
                 self._append_log(E("gui.moved_report_recycled_log", "Move Player Slot: Save {source}'s old "
                                    "reconciliation report ({count} file(s) in Logs\\Reconciliation) was sent to the "
@@ -6186,6 +6199,7 @@ class VF1PatcherGUI:
                 messagebox.showerror(title, patcher.shown_path(exc), parent=dialog)
                 load_slots()
                 return
+            self._log_links(E(delete_slot.TITLE), result.links)
             notes = ("\n\n" + "\n".join(result.notes)) if result.notes else ""
             kept = (" " + T("gui.pictures_kept", "{count} picture(s) were kept.", count=len(result.pictures))
                     if result.pictures else "")
@@ -6244,12 +6258,31 @@ class VF1PatcherGUI:
             old_name = result.old_name or T("gui.no_name", "(no name)")
             self.status_var.set(T("gui.copied_status", "Copy Player Slot: {old} was copied to Save {target} as "
                                   "{new}.", old=old_name, target=result.target, new=result.new_name))
+            self._log_links(E("gui.copy_player_slot", "Copy Player Slot"), result.links)
             report_left = [p for p in result.left_out if copy_slot.regenerated(Path(*p.parts[2:]))]
             if report_left:
                 self._append_log(E("gui.copied_left_out_log", "Copy Player Slot: Save {source}'s Logs\\Reconciliation "
                                    "({count} file(s)) was left out of the copy; Save {target}'s is written again the "
                                    "next time a family window shows it.", source=result.source, target=result.target,
                                    count=len(report_left)) + "\n")
+            not_copied = ""
+            for skip in result.time_skips:                 # a time skip under way: never lived or paid for twice
+                save_name = skip.path.name[:-len(".dat")]
+                if save_name.casefold() == rename_family.save_path(where, result.source).name.casefold():
+                    not_copied += "\n\n" + T(
+                        "gui.copied_time_skip", "Not copied: the time skip under way in Save {source} (years lived: "
+                        "{done} of {years}). It goes on in Save {source}; Save {target} starts with no time skip, so "
+                        "it is never lived or paid for twice.", source=result.source, target=result.target,
+                        done=skip.done, years=skip.years)
+                else:
+                    not_copied += "\n\n" + T(
+                        "gui.copied_time_skip_older", "Not copied: the time skip under way in {save}, an older save "
+                        "of Save {source} (years lived: {done} of {years}).", save=save_name, source=result.source,
+                        done=skip.done, years=skip.years)
+                self._append_log(E("gui.copied_time_skip_log", "Copy Player Slot: Save {source}'s time skip under "
+                                   "way (years lived: {done} of {years}; price paid: {paid}) was left out of the "
+                                   "copy: {file}.", source=result.source, done=skip.done, years=skip.years,
+                                   paid="yes" if skip.paid else "no", file=skip.path) + "\n")
             if result.replaced:
                 cleared = " " + T("gui.copy_cleared_replaced", "{family}'s files were moved into {folder}.",
                                   family=result.replaced_name or T("gui.the_old_family", "The old family"),
@@ -6264,7 +6297,8 @@ class VF1PatcherGUI:
                 T("gui.copied", "\"{old}\" (Save {source}) was copied to Save {target} as \"{new}\" ({folder}).",
                   old=old_name, source=result.source, target=result.target, new=result.new_name, folder=where.name)
                 + "\n\n" + T("gui.copied_files", "{count} file(s) written and read back.", count=len(result.written))
-                + cleared + "\n\n" + T("gui.backup_line", "Backup: {folder}", folder=result.backup.backup_folder),
+                + cleared + not_copied + "\n\n" + T("gui.backup_line", "Backup: {folder}",
+                                                    folder=result.backup.backup_folder),
                 parent=dialog)
             name_var.set("")
             load_slots()
