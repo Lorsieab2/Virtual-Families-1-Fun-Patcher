@@ -137,6 +137,21 @@ def flow():
     return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
 
 
+def test_every_expression_uses_a_context_github_allows_where_it_is():
+    """A job's env (and its if) can't read the runner, steps, job or env contexts; GitHub then refuses the
+    whole workflow file and every push shows a failed run with no jobs (this workflow's own first run on main,
+    after #263). The Virtual Villagers Fun Patcher sets WORK from runner.temp on each step, as this does."""
+    f = flow()
+    banned = re.compile(r"\$\{\{[^}]*\b(runner|steps|job|env)\.")
+    for name, job in f["jobs"].items():
+        for key, value in (job.get("env") or {}).items():
+            assert not banned.search(str(value)), (name, key, value)
+        assert not re.search(r"\b(runner|steps|job)\.", str(job.get("if", ""))), (name, job.get("if"))
+    for step in f["jobs"]["accept"]["steps"]:
+        if "$WORK" in step.get("run", ""):
+            assert (step.get("env") or {}).get("WORK") == "${{ runner.temp }}/translation", step.get("name")
+
+
 def test_minimal_permissions():
     """Nothing at the top; both jobs read and comment (and take the label off): the workflow pushes nothing, so
     it never writes contents (the branch ruleset refuses the workflow's own pushes; the Virtual Villagers Fun
@@ -191,7 +206,11 @@ def test_the_virustotal_key_is_only_a_secret_in_the_scanning_steps_environment()
     record = next(s for s in f["jobs"]["accept"]["steps"] if s.get("name") == "Scan again and regenerate the manifest")
     assert record["run"] == "python -I scripts/translation_record.py"
     for step in (scan, final, record):
-        assert step["env"] == {"VT_API_KEY": "${{ secrets.VT_API_KEY }}"}
+        # The key and, where the step writes into the work folder, WORK (set per step: a job's env can't
+        # read runner.temp); nothing else.
+        others = {k: v for k, v in step["env"].items() if k != "WORK"}
+        assert others == {"VT_API_KEY": "${{ secrets.VT_API_KEY }}"}
+        assert step["env"].get("WORK", "${{ runner.temp }}/translation") == "${{ runner.temp }}/translation"
         assert "VT_API_KEY" not in step["run"]
     assert "$VT_API_KEY" not in text                                          # never echoed or passed on
     assert not re.search(r"(echo|printf|cat)[^\n]*VT_API_KEY", text)

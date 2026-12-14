@@ -98,7 +98,6 @@ jobs:
       ISSUE_NUMBER: ${{ github.event.issue.number }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       EXPECTED_SHA256: ${{ needs.scan.outputs.sha256 }}
-      WORK: ${{ runner.temp }}/translation
     steps:
       - uses: actions/checkout@v4
         with:
@@ -112,6 +111,8 @@ jobs:
 
       - name: Check the translation (the scanned file, as data only, at most 2 MB)
         id: prepare
+        env:
+          WORK: ${{ runner.temp }}/translation
         run: |
           set -euo pipefail
           python -I scripts/accept_translation.py accept "$GITHUB_EVENT_PATH" "$WORK"
@@ -121,6 +122,7 @@ jobs:
         id: final
         if: steps.prepare.outputs.verdict == 'accepted'
         env:
+          WORK: ${{ runner.temp }}/translation
           VT_API_KEY: ${{ secrets.VT_API_KEY }}
         run: |
           set -euo pipefail
@@ -133,6 +135,7 @@ jobs:
         id: gather
         if: steps.prepare.outputs.verdict == 'accepted'
         env:
+          WORK: ${{ runner.temp }}/translation
           FINAL_SHA256: ${{ steps.final.outputs.sha256 }}
         run: |
           set -euo pipefail
@@ -163,6 +166,8 @@ jobs:
 
       - name: Read the issue again (it must still ask for exactly what was checked)
         if: steps.gather.outputs.changed == 'true'
+        env:
+          WORK: ${{ runner.temp }}/translation
         run: |
           set -euo pipefail
           case "$ISSUE_NUMBER" in (*[!0-9]*|"") echo "bad issue number"; exit 1;; esac
@@ -180,6 +185,8 @@ jobs:
 
       - name: Add the manifest to the download
         if: steps.gather.outputs.changed == 'true'
+        env:
+          WORK: ${{ runner.temp }}/translation
         run: |
           set -euo pipefail
           cp -- translations/manifest.json "$WORK/checked/translations/manifest.json"
@@ -201,6 +208,7 @@ jobs:
       - name: Comment the run's link on the issue
         if: steps.prepare.outputs.verdict == 'accepted'
         env:
+          WORK: ${{ runner.temp }}/translation
           CHANGED: ${{ steps.gather.outputs.changed }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -216,6 +224,7 @@ jobs:
       - name: Report the problem on the issue
         if: failure() || steps.prepare.outputs.verdict == 'refused'
         env:
+          WORK: ${{ runner.temp }}/translation
           VERDICT: ${{ steps.prepare.outputs.verdict }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |

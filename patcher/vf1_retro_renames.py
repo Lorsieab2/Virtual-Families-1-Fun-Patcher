@@ -40,6 +40,7 @@ import vf1_family_history as family_history
 import vf1_long_paths as lp
 import vf1_names
 import vf1_save as save_format
+import vf1_save_backup as save_backup
 import vf1_text
 from vf1_window_text import T
 
@@ -128,8 +129,14 @@ def copies(folder: Path, slot: int, backups: bool = True) -> tuple[Copy | None, 
     if backups:
         places += [(b, f"Backups\\{b.name}\\", (slot, slot + 20, slot + 40)) for b in _backups(folder)]
     for where, label, numbers in places:
+        # A backup's long save is kept under a short name in its Long Paths folder (vf1_save_backup.long_places).
+        try:
+            stored = save_backup.long_places(where) if label else {}
+        except OSError:
+            stored = {}
         for number in numbers:
-            c = _read(where / f"{prefix}{number}.ldw", f"{label}{prefix}{number}.ldw", order)
+            name = f"{prefix}{number}.ldw"
+            c = _read(stored.get(Path(name), where / name), f"{label}{name}", order)
             order += 1
             if c is None or c.data in seen:
                 continue

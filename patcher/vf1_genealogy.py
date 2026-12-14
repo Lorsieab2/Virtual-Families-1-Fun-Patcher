@@ -347,17 +347,21 @@ def rekey_children_sidecar(data: bytes, saves) -> bytes | None:
     return None
 
 
-def children_rekeys(folder: Path, slot: int, saves, prefix: str = vf1_save.SAVE_PREFIX) -> list[tuple[Path, bytes, bytes]]:
+def children_rekeys(folder: Path, slot: int, saves, prefix: str = vf1_save.SAVE_PREFIX,
+                    places: dict[Path, Path] | None = None) -> list[tuple[Path, bytes, bytes]]:
     """(path, bytes now, re-matched bytes) for each of ``slot``'s Children, Revive, Skin Tones and Event Mail files (save
     numbers N, N+20, N+40: vf1kids, vf1revive and vf1skin also read the N+20 file for save N) that described one of
     ``saves`` (see
     rekey_children_sidecar) before a tool rewrote it. Only this slot's files are looked at; nothing is written
-    here. ``prefix`` is the save files' name before their number (each file is named after its save)."""
+    here. ``prefix`` is the save files' name before their number (each file is named after its save). ``places``:
+    where a file is when it is not at its own place in ``folder`` (a backup's long file kept under a short name in
+    its Long Paths folder, vf1_save_backup.backup_contents)."""
     saves = list(saves)
     out: list[tuple[Path, bytes, bytes]] = []
     for sub in (CHILDREN_FOLDER, REVIVE_FOLDER, SKIN_FOLDER, EVENT_MAIL_FOLDER):
         for number in (slot, slot + 20, slot + 40):
-            path = Path(folder) / sub / f"{prefix}{number}.ldw.dat"
+            relative = Path(sub) / f"{prefix}{number}.ldw.dat"
+            path = (places or {}).get(relative, Path(folder) / relative)
             try:
                 data = lp.long_path(path).read_bytes()
             except OSError:
