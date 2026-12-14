@@ -298,8 +298,8 @@ Six settings change the base game on their own (plus the optional ones below):
 - **All Children Collect Together** (optional, off by default; Owner's Defaults ticks it): dropping one child
   on a collectible in the yard gives the dropped child and every other child at home one copy at once (a new item
   goes into the collection, a duplicate is sold online), and the others walk over for show. The item stays until the
-  dropped child picks it up, as in the original game, and nobody is ever paid twice for one item. Each drop is a
-  Family History record.
+  dropped child picks it up, as in the original game, and nobody is ever paid twice for one item. A child dropped with
+  no other child at home is credited the same way, at the drop. Each drop is a Family History record.
 - **All Three Pets at Once** (off by default; Select All Patches and Owner's Defaults tick it): the family can have a
   cat, a dog and a turtle at once, as in VF2. The store offers each pet the family lacks; dropping one it has asks the
   game's own "Replace your current pet?" and replaces only that one. Hold the mouse button on a pet and move to pick it
@@ -581,7 +581,11 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     paused; a save at another speed, or one that cannot be read, is copied exactly as it is. A backup's Children
     file that matched its family save is re-matched to the paused copy (as Copy Player Slot does), so a restored
     backup keeps every extra child, including those who left home or died; one that did not match is copied as
-    it is. Back up before Start Over: with the Family History Log on, Start Over wipes everything the patcher kept for
+    it is. A file whose place in the backup would be 260 characters or more (a deep save folder) is kept under a
+    short name in the backup's `Long Paths (Fun Patcher)` folder, its place named in that folder's
+    `Long Paths Index.txt` (as the Virtual Villagers Fun Patcher does); Restore Saves, the Backups window, Delete
+    Player Slot and Repair Saves & Logs read it there, and a restore puts it back at its own place.
+    Back up before Start Over: with the Family History Log on, Start Over wipes everything the patcher kept for
     that save slot, in `Virtual Families 1 Patcher\Save <N>`: its logs, statistics, data (the looks too) and its
     Family Tree files (the tree file, page and report). It keeps the slot's Backups folder, the before-repair backups
     (in the save folder's Backups) and every picture: the tree pictures, exported and pasted ones too.

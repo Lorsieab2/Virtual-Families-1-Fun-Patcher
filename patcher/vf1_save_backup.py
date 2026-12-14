@@ -18,6 +18,19 @@ What is copied
     An existing backup is never written into or replaced, and every copied
     file is read back and checked against the original's size and SHA-256.
 
+Long Paths
+    A file whose place in the backup would run past 259 characters (Explorer
+    copies nothing that long, and Windows refuses it without long paths
+    turned on: a deep save folder's slot save or logs) is kept under a short
+    name, "<n> <its name, at most 40 letters>", in the backup's "Long Paths
+    (Fun Patcher)" folder, and that folder's "Long Paths Index.txt" names its
+    place in the save folder (backup_contents, long_places). Listing,
+    restoring, a failed restore's roll-back, the backup's game speed and
+    details, Delete Player Slot and Repair's renames read it there and put
+    it back at its own place. Ported from the Virtual Villagers Fun Patcher
+    (src/vv_save_backup.py LONG_PATHS, backup_contents, long_places and
+    copy_save_folder).
+
 Pausing
     If the game that uses the folder is running, every process of it is
     suspended for the copy and always resumed afterwards, even when the copy
@@ -66,7 +79,7 @@ import uuid
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Iterator, Protocol
 
 import vf1_long_paths as lp
@@ -421,6 +434,96 @@ def _copy_one(source: Path, destination: Path) -> CopiedFile:
     return CopiedFile(Path(), size, expected, times)
 
 
+# A backup's long files: ported from the Virtual Villagers Fun Patcher (src/vv_save_backup.py LONG_PATHS,
+# LONG_PATHS_INDEX, _long_path_name, backup_contents and long_places), the same folder and index names.
+LONG_PATHS = "Long Paths (Fun Patcher)"
+LONG_PATHS_INDEX = "Long Paths Index.txt"
+
+
+def _long_path_name(number: int, name: str) -> str:
+    """A long file's short name in a backup's Long Paths folder: "<n> <its name, at most 40 letters>"."""
+    short = re.sub(r"^Virtual Families(?: 1| -) ", "", name)
+    return f"{number} {short[:40].rstrip(' .')}"
+
+
+def backup_contents(backup: Path) -> dict[Path, Path]:
+    """Every file a backup holds: its place in the save folder -> where it is in the backup (a file kept
+    under a short name in the backup's Long Paths folder, at its own place)."""
+    root = Path(backup)
+    out = {p: root / p for p in files_to_back_up(root) if not (p.parts and p.parts[0] == LONG_PATHS)}
+    out.update(long_places(root))
+    return out
+
+
+def long_places(backup: Path) -> dict[Path, Path]:
+    """Only the files a backup keeps under a short name in its Long Paths folder (its index read, the backup
+    never listed): their place in the save folder -> where they are.  Every other file is at its own place.
+
+    A line is used only when both its halves are ones copy_save_folder writes: the stored name one plain name
+    in the Long Paths folder (_stored_name), and the place one inside the save folder and outside the
+    patcher's own folders (_own_place).  Any other line -- a damaged or hand-edited index -- is passed by like
+    a line with no tab, so a restore never writes anywhere it names."""
+    root = Path(backup)
+    out: dict[Path, Path] = {}
+    try:
+        text = lp.long_path(root / LONG_PATHS / LONG_PATHS_INDEX).read_bytes().decode("utf-8", "replace")
+    except FileNotFoundError:
+        return out
+    for line in text.splitlines():
+        stored, tab, relative = line.partition("\t")
+        place = _own_place(relative)
+        if not tab or place is None or not _stored_name(stored):
+            continue
+        at = root / LONG_PATHS / stored
+        if lp.long_path(at).is_file() and not _is_link(at):
+            out[place] = at
+    return out
+
+
+# The patcher's own folders at the top of a save folder.  No long file's place is ever in one: files_to_back_up
+# never lists the Backups folder, and only a backup has a Long Paths folder.
+_OWN_FOLDERS = frozenset(name.casefold() for name in (BACKUPS_FOLDER, LONG_PATHS))
+
+
+def _own_place(place: str) -> Path | None:
+    """A long file's place in the save folder as a Long Paths index line names it, or None when it is not one
+    a restore may write: empty; absolute, rooted, on a drive or a network share ("C:\\...", "\\...",
+    "\\\\server\\share\\..."); with a ":" (a drive, or another stream of a file) or a NUL; with an empty, "."
+    or ".." part, or a part ending in a dot or a space (Windows drops those, so "Backups." is Backups); or
+    in the Backups or Long Paths folder, compared without case as Windows compares names."""
+    if not place or "\0" in place or ":" in place or place[0] in "\\/":
+        return None
+    windows = PureWindowsPath(place)
+    if windows.drive or windows.root or windows.anchor:
+        return None
+    parts = re.split(r"[\\/]", place)
+    if any(part in ("", ".", "..") or part != part.rstrip(" .") for part in parts):
+        return None
+    if parts[0].casefold() in _OWN_FOLDERS:
+        return None
+    return Path(*parts)
+
+
+def _stored_name(stored: str) -> bool:
+    """Is ``stored`` a name copy_save_folder gives a file in the Long Paths folder: one name in that folder,
+    never a path, a drive ("D:name") or another stream of a file ("name:stream")?"""
+    return bool(stored) and stored not in (".", "..") and not any(c in stored for c in "\\/:\0")
+
+
+def _inside(save_folder: Path, target: Path) -> bool:
+    """Does ``target`` -- its ".." parts taken out and any link or junction on its way followed -- stay inside
+    ``save_folder``, and outside its Backups folder?  Compared as Windows compares paths (without case)."""
+    def resolved(path: Path) -> Path:
+        return Path(os.path.normcase(lp.plain_path(os.path.realpath(lp.long_path(path)))))    # any length
+    try:
+        folder = resolved(save_folder)
+        place = resolved(target)
+    except (OSError, ValueError):
+        return False
+    backups = folder / os.path.normcase(BACKUPS_FOLDER)
+    return place != folder and place.is_relative_to(folder) and not place.is_relative_to(backups)
+
+
 def copy_save_folder(save_folder: Path, now: datetime | None = None, suffix: str = "") -> BackupResult:
     """Copy the save folder into a new Backups\\Backup <date> folder inside it.
 
@@ -437,17 +540,33 @@ def copy_save_folder(save_folder: Path, now: datetime | None = None, suffix: str
     staging = _new_backup_folder(save_folder, when, suffix)
     result = BackupResult(save_folder, staging)
     try:
+        long_names: list[tuple[str, Path]] = []
+        stored_at: dict[Path, Path] = {}     # each file's place in the backup (backup_contents)
         for relative in relatives:
-            copied = _copy_one(save_folder / relative, staging / relative)
+            target = staging / relative
+            if lp.too_long(target):
+                # A file whose place in the backup would run past 259 characters (a deep save folder): kept under a
+                # short name in the backup's Long Paths folder, its place named in that folder's index, and
+                # restored to its own place.
+                stored = _long_path_name(len(long_names) + 1, relative.name)
+                long_names.append((stored, relative))
+                target = staging / LONG_PATHS / stored
+            copied = _copy_one(save_folder / relative, target)
             copied.relative = relative
+            stored_at[relative] = target
             result.files.append(copied)
+        if long_names:
+            lp.long_path(staging / LONG_PATHS / LONG_PATHS_INDEX).write_bytes(
+                "".join(f"{stored}\t{relative}\r\n" for stored, relative in long_names).encode("utf-8"))
         # Every file is copied and verified; now the copy of each family save is set to Paused (the live
-        # save folder is never written).
+        # save folder is never written), where it is: a slot save of a save folder deep enough is in the Long
+        # Paths folder too.
         paused_saves: list[tuple[Path, bytes, bytes]] = []
         for copied in result.files:
             if not is_slot_save(copied.relative):
                 continue
-            original = lp.long_path(staging / copied.relative).read_bytes()
+            place = stored_at[copied.relative]
+            original = lp.long_path(place).read_bytes()
             try:
                 paused = pause_save_bytes(original)
             except NotPaused as exc:
@@ -455,14 +574,14 @@ def copy_save_folder(save_folder: Path, now: datetime | None = None, suffix: str
                 continue
             if paused is None:
                 continue                 # already paused
-            _write_save(staging / copied.relative, paused, original)
-            copied.size, copied.sha256 = _hash_file(staging / copied.relative)
+            _write_save(place, paused, original)
+            copied.size, copied.sha256 = _hash_file(place)
             result.paused_slots.append(copied.relative.name)
             result.unpaused_bytes[copied.relative] = original
             if copied.times is not None:
-                _keep_times(staging / copied.relative, copied.times)   # the pause rewrote it
+                _keep_times(place, copied.times)   # the pause rewrote it
             paused_saves.append((copied.relative, original, paused))
-        _rematch_children(staging, result, paused_saves)
+        _rematch_children(staging, result, paused_saves, stored_at)
         result.backup_folder = _finish_backup(staging, when, suffix)
     except (OSError, BackupError) as exc:
         where = _set_aside(staging, INCOMPLETE)
@@ -486,17 +605,22 @@ def copy_save_folder(save_folder: Path, now: datetime | None = None, suffix: str
 # can read is left byte for byte as it is.
 
 
-def _rematch_children(staging: Path, result: BackupResult, paused_saves: list[tuple[Path, bytes, bytes]]) -> None:
-    """Each Children file in the backup that described a save before its pause, re-matched to the paused copy."""
+def _rematch_children(staging: Path, result: BackupResult, paused_saves: list[tuple[Path, bytes, bytes]],
+                      stored_at: dict[Path, Path] | None = None) -> None:
+    """Each Children file in the backup that described a save before its pause, re-matched to the paused copy
+    (where it is: a long one in the backup's Long Paths folder, ``stored_at``)."""
     import vf1_genealogy as gen             # imported here, like vf1_game_speed
 
     by_path = {copied.relative: copied for copied in result.files}
+    places = dict(stored_at or {})
+    own = {stored: relative for relative, stored in places.items()}
     for relative, original, paused in paused_saves:
         match = re.fullmatch(r"(.*\D)(\d+)\.ldw", relative.name, re.IGNORECASE)
         if match is None:
             continue
-        for path, old, new in gen.children_rekeys(staging, int(match.group(2)), [(original, paused)], match.group(1)):
-            sidecar = path.relative_to(staging)
+        for path, old, new in gen.children_rekeys(staging, int(match.group(2)), [(original, paused)], match.group(1),
+                                                  places):
+            sidecar = own.get(path) or path.relative_to(staging)
             _write_save(path, new, old)
             if gen.sidecar_key(lp.long_path(path).read_bytes()) != (gen.fnv1a64(paused), len(paused)):
                 raise BackupError(T("save_backup.children_no_match", "The backup's {file} did not match the paused "
@@ -888,9 +1012,18 @@ def file_slot(relative: Path) -> int | str:
     return "unknown"
 
 
-def slots_in(folder: Path) -> list[int]:
-    """The slots whose own "Virtual Families<N>.ldw" save is directly in ``folder``."""
+def slots_in(folder: Path, contents: dict[Path, Path] | None = None) -> list[int]:
+    """The slots whose own "Virtual Families<N>.ldw" save is directly in ``folder`` (or, given a backup's
+    ``contents``, at the top of its save folder: a long one kept in its Long Paths folder too, backup_contents)."""
     slots: set[int] = set()
+    if contents is not None:
+        for relative in contents:
+            match = re.fullmatch(r"(?:.*\D)?(\d+)\.ldw", relative.name, re.IGNORECASE)
+            if match and len(relative.parts) == 1:
+                owner = file_slot(relative)
+                if isinstance(owner, int):
+                    slots.add(owner)
+        return sorted(slots)
     try:
         for entry in lp.iterdir(folder):
             match = re.fullmatch(r"(?:.*\D)?(\d+)\.ldw", entry.name, re.IGNORECASE)
@@ -919,10 +1052,11 @@ def list_backups(save_folder: Path) -> list[BackupInfo]:
         if parsed is None or not lp.long_path(entry).is_dir() or _is_link(entry):
             continue
         when, sequence, label = parsed
-        files = files_to_back_up(entry)
-        size = sum(lp.long_path(entry / relative).stat().st_size for relative in files)
+        contents = backup_contents(entry)       # a long file kept under a short name: at its own place
+        files = list(contents)
+        size = sum(lp.long_path(path).stat().st_size for path in contents.values())
         found.append((when, sequence, BackupInfo(
-            entry, when, label == BEFORE_RESTORE, len(files), size, slots_in(entry),
+            entry, when, label == BEFORE_RESTORE, len(files), size, slots_in(entry, contents),
             label == BEFORE_RENAME, label == BEFORE_SPEED_CHANGE, label == BEFORE_COPY, label == BEFORE_MOVE,
             label == BEFORE_LAST_NAMES, label == BEFORE_SKIN_TONES, label == BEFORE_REPAIR)))
     found.sort(key=lambda item: (item[0], item[1]), reverse=True)
@@ -943,6 +1077,7 @@ class RestorePlan:
     add: list[Path] = field(default_factory=list)       # only in the backup
     remove: list[Path] = field(default_factory=list)    # only in the save folder now
     unchanged: list[Path] = field(default_factory=list)
+    sources: dict[Path, Path] = field(default_factory=dict)   # each file's place in the backup (backup_contents)
 
     @property
     def changes(self) -> int:
@@ -981,9 +1116,10 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     slot with or without it would leave the other saves inconsistent.
     """
     _require_backup_of(save_folder, backup)
-    in_backup = set(files_to_back_up(backup))
+    contents = backup_contents(backup)            # a long file kept under a short name: at its own place
+    in_backup = set(contents)
     in_folder = set(files_to_back_up(save_folder))
-    plan = RestorePlan(save_folder, backup, slot)
+    plan = RestorePlan(save_folder, backup, slot, sources=contents)
     for relative in sorted(in_backup | in_folder, key=lambda p: str(p).casefold()):
         here = relative in in_folder
         there = relative in in_backup
@@ -993,14 +1129,14 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
                 continue
             if owner != slot:
                 if owner == "unknown" and not (
-                    here and there and _same_file(save_folder / relative, backup / relative)
+                    here and there and _same_file(save_folder / relative, contents[relative])
                 ):
                     raise RestoreRefused(T("save_backup.whole_folder_only", "Only the whole save folder can be "
                                            "restored from this backup: {file} is a file that does not say which save "
                                            "it belongs to, and it is different in the backup.", file=relative))
                 continue
         if here and there:
-            if _same_file(save_folder / relative, backup / relative):
+            if _same_file(save_folder / relative, contents[relative]):
                 plan.unchanged.append(relative)
             else:
                 plan.replace.append(relative)
@@ -1011,6 +1147,12 @@ def plan_restore(save_folder: Path, backup: Path, slot: int | None = None) -> Re
     if slot is not None and not any(file_slot(p) == slot for p in in_backup):
         raise RestoreRefused(T("save_backup.nothing_for_slot", "This backup holds nothing for Save {slot}.",
                                slot=slot))
+    # Every file the restore writes or removes stays inside the save folder and out of its Backups, wherever
+    # its place came from (the Long Paths index's places are checked in long_places): checked before any write.
+    for relative in plan.replace + plan.add + plan.remove:
+        if not _inside(save_folder, save_folder / relative):
+            raise RestoreRefused(T("save_backup.not_inside", "This backup cannot be restored: {file} is not a place "
+                                   "inside {folder}. Nothing was changed.", file=relative, folder=save_folder.name))
     return plan
 
 
@@ -1102,7 +1244,7 @@ def restore_backup(
             if _game_running(save_folder, controller):
                 raise BackupError(started)
             done.append(relative)
-            _place(backup / relative, save_folder / relative)
+            _place(plan.sources.get(relative, backup / relative), save_folder / relative)
         for relative in plan.remove:
             if _game_running(save_folder, controller):
                 raise BackupError(started)
@@ -1153,9 +1295,13 @@ def note_restore(plan: RestorePlan, before: BackupResult | None, when: datetime)
 
 def _roll_back(save_folder: Path, before: BackupResult | None, done: list[Path]) -> list[str]:
     problems: list[str] = []
+    try:
+        stored = backup_contents(before.backup_folder) if before else {}
+    except OSError:
+        stored = {}
     for relative in reversed(done):
         target = save_folder / relative
-        original = before.backup_folder / relative if before else None
+        original = stored.get(relative, before.backup_folder / relative) if before else None
         try:
             if original is not None and lp.long_path(original).is_file():
                 # The before-restore backup's family saves are Paused; such a save goes back byte for byte

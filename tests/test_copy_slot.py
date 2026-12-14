@@ -394,7 +394,8 @@ def test_a_deleted_familys_leftovers_are_set_aside_not_deleted(save):
     assert result.aside_folder == aside and not result.replaced
     for rel, data in files.items():
         assert (aside / rel).read_bytes() == data, rel                 # moved, keeping its path, never deleted
-        assert (save / result.backup.backup_folder / rel).read_bytes() == data, rel     # and in the backup
+        stored = sb.backup_contents(result.backup.backup_folder)[Path(rel)]       # a long one in its Long Paths
+        assert sb.lp.long_path(stored).read_bytes() == data, rel                  # and in the backup
     # Nothing of the deleted family stays attached to the copy.
     assert f"{DATA}/Children/Virtual Families44.ldw.dat" not in after
     assert f"{DATA}/Outfits/Virtual Families4.ldw.unreadable-2.dat" not in after
@@ -454,7 +455,8 @@ def test_replacing_a_family_sets_its_files_aside_and_copies(save, monkeypatch):
     assert result.aside_folder == aside
     for rel, data in jones.items():
         assert (aside / rel).read_bytes() == data, rel                 # set aside, never deleted
-        assert (result.backup.backup_folder / rel).read_bytes() == data, rel
+        stored = sb.backup_contents(result.backup.backup_folder)[Path(rel)]       # a long one in its Long Paths
+        assert sb.lp.long_path(stored).read_bytes() == data, rel
     after = tree_of(save)
     assert rf.save_name(after["Virtual Families2.ldw"]) == "Smith Two"
     menu = after["Virtual Families0.ldw"]

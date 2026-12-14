@@ -15,9 +15,11 @@ after a window closes).
 """
 from __future__ import annotations
 
+import atexit
 import queue
 import struct
 import threading
+import time
 from pathlib import Path
 
 import vf1_long_paths as lp
@@ -26,7 +28,13 @@ from vf1_window_text import T, W
 
 WAITING = W("reconcile.waiting", "Reconciling this family's save, its older copies and the log (read-only)...")
 POLL_MS = 150
-_STATE = "_vf1_reconcile"           # the widget's running reconciliation: {"key", "after", "items", "var"}
+_STATE = "_vf1_reconcile"           # the widget's running reconciliation: {"key", "after", "items", "var", "stop", "gate", "thread"}
+# Every worker still running (reading, or writing its report). A window's closing waits for its own worker
+# (forget(wait=True)), and wait_for_workers joins them all at exit and in the tests' teardown: nothing is read
+# or written in a save folder after the patcher is done with it.
+_WORKERS: set = set()
+_WORKERS_LOCK = threading.Lock()
+CLOSE_WAIT_S = 10.0                 # the longest a closing window waits for its worker
 
 
 def slot_of(folder: Path | None, chosen) -> int | None:
@@ -64,12 +72,23 @@ def watch(widget, var, folder: Path, slot: int, export: bool = True, on_done=Non
         return
     forget(widget)
     items: queue.SimpleQueue = queue.SimpleQueue()
-    state = {"key": key, "after": None, "items": items, "var": var}
+    # "gate": held while the report is written; forget() takes it to set "stop", so a report being written is
+    # finished first and none is started once the family is dropped or the window closed.
+    state = {"key": key, "after": None, "items": items, "var": var, "stop": threading.Event(),
+             "gate": threading.Lock(), "thread": None}
+    stop, gate = state["stop"], state["gate"]
     widget.__dict__[_STATE] = state
     var.set(T(WAITING))
     where, number = Path(folder), int(slot)
 
-    def work() -> None:                     # the worker: plain values in, the queue out, no Tk
+    def work() -> None:                     # the worker; once done, it leaves the workers to wait for
+        try:
+            run()
+        finally:
+            with _WORKERS_LOCK:
+                _WORKERS.discard(threading.current_thread())
+
+    def run() -> None:                      # plain values in, the queue out, no Tk
         box: dict = {}
         try:
             rec = reconcile.reconcile(where, number)
@@ -77,10 +96,13 @@ def watch(widget, var, folder: Path, slot: int, export: bool = True, on_done=Non
             items.put(("error", str(exc)))
             return
         if export:
-            try:
-                box["path"] = reconcile.export(rec)
-            except OSError as exc:
-                box["export_error"] = str(exc)
+            with gate:
+                if stop.is_set():           # the family was dropped or the window closed: nothing is written
+                    return
+                try:
+                    box["path"] = reconcile.export(rec)
+                except OSError as exc:
+                    box["export_error"] = str(exc)
         box["result"] = rec
         items.put(("done", box))
 
@@ -114,9 +136,15 @@ def watch(widget, var, folder: Path, slot: int, export: bool = True, on_done=Non
             on_done(rec)
 
     _bind_destroy(widget)
+    worker = threading.Thread(target=work, name="vf1-reconcile", daemon=True)
+    state["thread"] = worker
+    with _WORKERS_LOCK:
+        _WORKERS.add(worker)
     try:
-        threading.Thread(target=work, name="vf1-reconcile", daemon=True).start()
+        worker.start()
     except RuntimeError as exc:             # no thread: say so, and look at nothing
+        with _WORKERS_LOCK:
+            _WORKERS.discard(worker)
         widget.__dict__.pop(_STATE, None)
         var.set(T("reconcile.could_not_run", "Reconciliation: could not run ({error}). Nothing was changed.",
                   error=exc))
@@ -131,8 +159,10 @@ def _look(widget, state: dict, poll) -> None:
         widget.__dict__.pop(_STATE, None)
 
 
-def forget(widget) -> None:
-    """No family chosen (or the window closing): a reconciliation still running is dropped, its look cancelled."""
+def forget(widget, wait: bool = False) -> None:
+    """No family chosen (or the window closing): a reconciliation still running is dropped, its look cancelled,
+    and its report never written -- one being written is finished first. `wait` (the window closing): its worker
+    is also waited for (CLOSE_WAIT_S at most), so it reads nothing in the save folder after the window is gone."""
     state = widget.__dict__.pop(_STATE, None)
     if state is None:
         return
@@ -142,6 +172,11 @@ def forget(widget) -> None:
             widget.after_cancel(after)
         except Exception:                   # tk.TclError: the window is gone with it
             pass
+    with state["gate"]:                     # a report being written is finished; none is started after this
+        state["stop"].set()
+    worker = state.get("thread")
+    if wait and worker is not None and worker is not threading.current_thread():
+        worker.join(CLOSE_WAIT_S)
 
 
 def _bind_destroy(widget) -> None:
@@ -153,10 +188,29 @@ def _bind_destroy(widget) -> None:
 
     def destroyed(event) -> None:
         if event.widget is widget:
-            forget(widget)
+            forget(widget, wait=True)
     widget.bind("<Destroy>", destroyed, add="+")
 
 
 def running(widget) -> bool:
     """A reconciliation is still being looked for (the tests)."""
     return widget.__dict__.get(_STATE) is not None
+
+
+def wait_for_workers(timeout: float = 30.0) -> bool:
+    """Every reconciliation still running, waited for (`timeout` seconds at most in all): True when none is left.
+    At exit and in the tests' teardown, so no report is written into a save folder after the patcher is done with
+    it (a daemon thread is otherwise stopped wherever it is when the patcher exits)."""
+    deadline = time.monotonic() + timeout
+    while True:
+        with _WORKERS_LOCK:
+            left = [worker for worker in _WORKERS if worker.is_alive()]
+        if not left:
+            return True
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        left[0].join(remaining)
+
+
+atexit.register(wait_for_workers)
