@@ -8685,6 +8685,14 @@
    ]
   },
   {
+   "name": "gui.log_file_link_skipped_log",
+   "english": "{tool}: {file} of Save {slot} was skipped: {path} is a link (a junction or a symbolic link) to another place, and a log is never edited through a link. The log's other files were handled; a new record is never added while one of its files is a link (it would be numbered without the records behind the link).",
+   "room": 924,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.log_link_skipped_log",
    "english": "{tool}: the Family History log of Save {slot} was not edited: {path} is a link (a junction or a symbolic link) to another place, and a log is never edited through a link.",
    "room": 510,
