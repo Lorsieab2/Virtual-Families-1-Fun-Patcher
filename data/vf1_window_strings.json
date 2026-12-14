@@ -11813,6 +11813,14 @@
    ]
   },
   {
+   "name": "log_tools.history_behind_a_link",
+   "english": "not checked: the Family History log is reached through a link (a junction or a symbolic link) to another place, and a log is never read or edited through a link.",
+   "room": 483,
+   "where": [
+    "patcher/vf1_log_tools.py"
+   ]
+  },
+  {
    "name": "log_tools.ini_not_whole",
    "english": "is not a settings file Windows reads in full ({error}); the game writes it again at its next save.",
    "room": 294,

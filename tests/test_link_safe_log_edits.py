@@ -173,6 +173,45 @@ def test_repair_plans_no_change_to_a_log_through_a_junction(save, outside, junct
     assert snapshot(outside) == before
 
 
+def test_check_says_a_log_folder_that_is_a_link_is_unchecked_not_missing(save, outside, junction):
+    """A Family History folder that is itself a junction is still refused (never followed, as a link below it would
+    be), and Check Saves & Logs gives the player that reason, not "there is no Family History log"."""
+    before = snapshot(outside)
+    link = junction(history(save), outside)
+    checked = log_tools.check(save, 1)
+    assert "there is no Family History log" not in checked.text
+    lines = [(f, v, t) for f, v, t in _report_lines(checked) if "reached through a link" in t]
+    assert lines == [(log_tools._rel(save, link), "UNCHECKED", lines[0][2])], checked.text
+    notes_ = {row.id: row.note for row in checked.rows}
+    for kind in (log_tools.MISSING_DEATHS_ID, log_tools.RENAMED_ID, log_tools.LOST_ID):
+        assert "reached through a link" in notes_[kind], (kind, notes_[kind])
+        assert "there is no Family History log" not in notes_[kind]
+    import vf1_cut_names
+    assert "reached through a link" in notes_[vf1_cut_names.KIND_ID], notes_[vf1_cut_names.KIND_ID]
+    assert snapshot(outside) == before
+
+
+def test_check_names_a_log_file_that_is_a_link_and_checks_the_rest(save, monkeypatch):
+    first, second = add_history(save, 1, 1, 2)
+    real = lp.is_link
+    monkeypatch.setattr(lp, "is_link", lambda path: Path(path) == second or real(path))
+    checked = log_tools.check(save, 1)
+    assert (log_tools._rel(save, second), "UNCHECKED") in [(f, v) for f, v, t in _report_lines(checked)
+                                                          if "reached through a link" in t], checked.text
+    assert "there is no Family History log" not in checked.text
+
+
+def _report_lines(checked) -> list[tuple[str, str, str]]:
+    """(file, verdict, text) of each report line, from the rendered report's tagged lines."""
+    out, current = [], None
+    for line, tag in checked.tagged:
+        if tag == "file":
+            current = line[3:]
+        elif tag:
+            out.append((current, tag, line))
+    return out
+
+
 def test_repair_adds_no_record_to_a_log_with_a_link_on_its_way(save, monkeypatch):
     first, second = add_history(save, 1, 1, 2)
     ctx = type("Context", (), {"folder": save, "slot": 1, "notes": {}})()
