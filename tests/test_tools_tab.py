@@ -383,6 +383,33 @@ def test_copy_player_slot_asks_then_copies_and_reports(app, save, monkeypatch):
     dialog.destroy()
 
 
+def test_copy_player_slot_says_a_time_skip_under_way_was_not_copied(app, save, monkeypatch):
+    """Copy leaves a time skip under way out (paid for once; the copy would be a second, unpaid one) and says so in
+    its message and in the Run Log."""
+    import vf1_copy_slot as cs
+    from test_copy_slot import time_skip_file
+    copy_form_saves(save)
+    skips = save / sb.PATCHER_DATA_FOLDER / "Time Skip"
+    skips.mkdir()
+    (skips / "Virtual Families2.ldw.dat").write_bytes(time_skip_file((save / "Virtual Families2.ldw").read_bytes(),
+                                                                     20, 6, True))
+    monkeypatch.setattr(app, "_ask_copy", lambda parent, text: True)
+    monkeypatch.setattr(cs.save_backup, "WindowsProcesses", NoProcesses)
+    dialog = app._show_copy_dialog(app._save_folders()[1])
+    dialog._vf1_choose(1, 3)
+    dialog._vf1_name_var.set("Jones Two")
+    dialog._vf1_start()
+    assert not (skips / "Virtual Families4.ldw.dat").exists()
+    message = app.shown[-1][1][1]
+    assert app.shown[-1][0] == "showinfo" and (
+        "Not copied: the time skip under way in Save 2 (years lived: 6 of 20). It goes on in Save 2; Save 4 starts "
+        "with no time skip, so it is never lived or paid for twice.") in message
+    log = app.log_text.get("1.0", "end")
+    assert ("Copy Player Slot: Save 2's time skip under way (years lived: 6 of 20; price paid: yes) was left out of "
+            "the copy: Virtual Families 1 Patcher Data\\Time Skip\\Virtual Families2.ldw.dat.") in log
+    dialog.destroy()
+
+
 def test_copy_player_slot_offers_stale_menu_entries_as_empty(app, save):
     """A slot whose menu flag and name are left set but whose save is gone is empty (the game clears the flag at its
     next start), so it is offered and chosen first."""
