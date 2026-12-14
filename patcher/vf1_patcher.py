@@ -2366,6 +2366,8 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         lines += [
             f"- Only while {settings['FamilyHistory'].label} is on (vf1logs.dll), beside the saves:",
             "  Virtual Families 1 Patcher\\Save <N>\\Logs\\Family History\\Family History <k>.txt, one line per event.",
+            "  An \"Appearance changed\" record is written at the slot's next save, not at the change (as the Virtual",
+            "  Villagers Fun Patcher's: the log never runs ahead of the save).",
             "  A new family or Start Over in a slot deletes that slot's Save <N> folder, except a Backups folder and pictures.",
         ]
     if "FamilyStatistics" in settings:

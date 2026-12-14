@@ -572,6 +572,7 @@ def test_a_skin_tone_change_is_an_appearance_changed_record(built):
     w.set_villager(5, "Ola", 1, years=18, head=21, body=22, career=-1)
     w.event(8, 5, 5, 10)
     w.event(8, 5, 10, 15)
+    w.save()                                                  # written at the next save (#13)
     assert find(w, "Appearance changed 1") == body(
         STAMP + "Appearance changed 1", "  Name: Ola", "  Age: 18", "  Sex: Female", "  Head: 21", "  Body: 22",
         "  Old skin tone: Copper", "  New skin tone: Ebony", "  How: Change Appearance", "  Generation: 1")
@@ -1476,6 +1477,7 @@ def test_the_father_and_the_parents_are_read_back_for_the_other_companions(built
 def test_a_first_skin_tone_is_an_appearance_changed_record(built):
     w = family(built)
     w.event(10, 1, 0, 4)
+    w.save()                                                  # written at the next save (#13)
     assert find(w, "Appearance changed 1") == body(
         STAMP + "Appearance changed 1", "  Name: Bob", "  Age: 27", "  Sex: Male", "  Head: 7", "  Body: 8",
         "  Old skin tone: (none)", "  New skin tone: Light olive", "  How: First seen", "  Generation: 1")
@@ -1494,16 +1496,61 @@ def test_a_gender_presentation_change_has_vvs_old_and_new_lines(built):
         return p
 
     w.export("VF1Logs_AppearanceChangedEx", 1, 7, 8, 7, 8, 0, 0, 0, 1, text("Gender presentation on"))
+    w.save()                                                  # written at the next save (#13)
     assert find(w, "Appearance changed 1") == body(
         STAMP + "Appearance changed 1", "  Name: Bob", "  Old head: 7", "  Old body: 8", "  New head: 7",
         "  New body: 8", "  Old sex: Male", "  New sex: Male", "  Old gender presentation: Own look",
         "  New gender presentation: Other sex's look", "  How: Gender presentation on", "  Generation: 1")
     w.export("VF1Logs_AppearanceChangedEx", 1, 7, 8, 7, 8, 0, 0, 1, 0, text("Gender presentation off"))
+    w.export("VF1Logs_AppearanceChanged", 1, 7, 8, 7, 8, 0, 1, text("Change sex"))
+    w.save()
     assert "  Old gender presentation: Other sex's look\n  New gender presentation: Own look\n" in \
         find(w, "Appearance changed 2")
-    w.export("VF1Logs_AppearanceChanged", 1, 7, 8, 7, 8, 0, 1, text("Change sex"))
     third = find(w, "Appearance changed 3")
     assert "  Old sex: Male\n  New sex: Female\n  How: Change sex" in third and "gender presentation" not in third
+
+
+def test_appearance_changed_is_written_at_the_next_save_as_vv(built):
+    """The owner (#13): an "Appearance changed" record is written when the game next saves, as the Virtual Villagers
+    patcher's (its Parentage Export holds it until the save: the game keeps the new look in the save only then, so the
+    log never runs ahead of the save). It is made at the change (the looks as they were then) and written, in order,
+    by the slot's next save, dated then and numbered as written, before that save's Daily changes record. A save of
+    another slot leaves it waiting; the records of every other kind are written at once, as before."""
+    w = family(built)
+    w.set_villager(5, "Ola", 1, years=18, head=21, body=22, career=-1)
+    w.event(8, 5, 5, 10)                                      # Skin Tones' Change Appearance
+    p = w.e.alloc(32)
+    w.e.write(p, b"Change Appearance\0")
+    w.export("VF1Logs_AppearanceChanged", 1, 7, 8, 9, 8, 0, 0, p)
+    w.event(5, -1, 500)                                       # Roll the Dice: written at once
+    heads = [h for h in w.headings() if "Appearance changed" in h]
+    assert not heads, "nothing before the save"
+    assert any(h.endswith("] Roll the Dice 1") for h in w.headings())
+    w.set_clock(13)
+    assert w.save(2) == 1                                     # another slot's save: still waiting
+    assert not [h for h in w.headings() if "Appearance changed" in h]
+    w.set_clock(14)
+    assert w.save() == 1
+    later = STAMP.replace("12:34:56", "14:00:00")
+    assert [h for h in w.headings() if "Appearance changed" in h] == [later + "Appearance changed 1",
+                                                                      later + "Appearance changed 2"]
+    assert w.headings().index(later + "Appearance changed 1") > w.headings().index(STAMP + "Roll the Dice 1")
+    assert "  Name: Ola\n" in find(w, "Appearance changed 1") and "  New skin tone: Ebony\n" in \
+        find(w, "Appearance changed 1")
+    assert "  Name: Bob\n  Old head: 7\n  Old body: 8\n  New head: 9\n" in find(w, "Appearance changed 2")
+    w.set_clock(15)
+    w.save()
+    assert len([h for h in w.headings() if "Appearance changed" in h]) == 2, "never twice"
+
+
+def test_a_waiting_appearance_record_goes_with_start_over(built):
+    """Start Over clears the earlier family's history: a look change it never saved goes with it, not into the next
+    family's log."""
+    w = family(built)
+    w.event(8, 1, 5, 10)
+    w.start_over()
+    w.save()
+    assert "Appearance changed" not in w.history()
 
 def test_vf1fun_tells_the_log_what_each_player_action_changed():
     fun = ROOT / "native" / "vf1fun"
