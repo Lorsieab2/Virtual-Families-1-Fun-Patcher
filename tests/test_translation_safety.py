@@ -1,8 +1,9 @@
 """The three translation-safety rules (the VV chat's Codex review, checked here too):
 
-1. A check speaks only for the commit it checked: the workflows cancel stale runs, the scripts ask GitHub for
-   the pull request's head again before acting, and the Share on GitHub... flow keeps exactly the bytes
-   VirusTotal scanned (SHA-256) as the run's download and re-reads the issue just before keeping it.
+1. A check speaks only for the commit it checked: the pull request check's result names the event's head and is
+   commented only while that commit is the pull request's head, the accept workflow cancels stale runs, and the
+   Share on GitHub... flow keeps exactly the bytes VirusTotal scanned (SHA-256) as the run's download and re-reads
+   the issue just before keeping it.
 2. Names: a player's file never takes the name of one that came with the patcher or from GitHub, the Edit...
    copy is the player's own (never the bare shipped name), Download from GitHub... never takes another
    translator's file's place, and a remembered choice is its source plus its name.
@@ -12,6 +13,7 @@
 """
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
 import os
@@ -33,6 +35,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import accept_translation as at  # noqa: E402
 import translation_format as tfmt  # noqa: E402
 import translation_pr_check as pc  # noqa: E402
+import translation_pr_comment as tpc  # noqa: E402
 import vf1_translations as tr  # noqa: E402
 import vf1_translations_github as gh  # noqa: E402
 import virustotal_scan as vt  # noqa: E402
@@ -87,12 +90,18 @@ def no_plain_delete():
 # ---------------------------------------------------------------------------------------------- 1. workflows
 
 
-def test_the_pr_check_cancels_stale_runs():
+def test_the_pr_check_speaks_only_for_the_commit_it_read():
+    # The check (plain pull_request, read-only) reads the pull request only at the event's head and names that
+    # commit in its result; the comment workflow comments a result only while it is the pull request's head
+    # (the Virtual Villagers Fun Patcher's #1034).
     flow = load("translations-check.yml")
-    assert flow["concurrency"]["cancel-in-progress"] is True
     assert "github.event.pull_request.number" in flow["concurrency"]["group"]
     on = flow.get(True) or flow["on"]
-    assert "labeled" not in on["pull_request_target"]["types"]        # no label can cancel a real check
+    assert "labeled" not in on["pull_request"]["types"]                # no label starts or cancels a check
+    assert "ensure_head" in (ROOT / "scripts" / "translation_pr_check.py").read_text(encoding="utf-8")
+    comment = load("translations-check-comment.yml")
+    assert "github.event.workflow_run.head_sha" in comment["concurrency"]["group"]
+    assert "if head != run_head:" in (ROOT / "scripts" / "translation_pr_comment.py").read_text(encoding="utf-8")
 
 
 def test_the_accept_flow_cancels_stale_runs_and_other_labels_never_cancel_it():
@@ -144,78 +153,68 @@ def test_any_automatic_merge_is_pinned_to_the_checked_commit():
 
 
 class FakeGitHub:
+    """GitHub's API for pull request 12, read-only: the pull request check never writes (no comment, no label)."""
+
     def __init__(self, files: dict[str, bytes], heads=()):
-        self.files = files
+        self.blobs = {hashlib.sha1(data).hexdigest(): data for data in files.values()}
+        self.listing = [{"filename": n, "status": "added", "sha": hashlib.sha1(d).hexdigest()} for n, d in files.items()]
         self.heads = list(heads)
-        self.comments: list[str] = []
         self.event = {"pull_request": {"number": 12, "author_association": "NONE",
                                        "head": {"sha": HEAD, "repo": {"full_name": "someone/fork"}}}}
 
     def __call__(self, method, url, token, body=None, accept="", limit=0):
+        assert method == "GET" and body is None, (method, url)
         if url.endswith("/pulls/12"):
             return 200, json.dumps({"head": {"sha": self.heads.pop(0) if self.heads else HEAD}}).encode()
         if "/pulls/12/files" in url:
-            return 200, json.dumps([{"filename": n, "status": "added"} for n in self.files]).encode()
-        if method == "POST" and url.endswith("/issues/12/comments"):
-            self.comments.append(body["body"])
-            return 201, b"{}"
-        m = re.match(r"https://api\.github\.com/repos/someone/fork/contents/(.+)\?ref=" + HEAD + "$", url)
-        if m:                                                          # always the checked commit
-            return 200, self.files[m.group(1)]
+            return 200, json.dumps(self.listing).encode()
+        m = re.search(r"/repos/" + re.escape(REPO) + r"/git/blobs/([0-9a-f]{40})$", url)
+        if m:
+            data = self.blobs[m.group(1)]
+            return 200, json.dumps({"size": len(data), "encoding": "base64",
+                                    "content": base64.b64encode(data).decode()}).encode()
         raise AssertionError(url)
 
-    def pr(self):
-        return pc.PullRequest(self.event, REPO, "token", api=self)
 
-
-class CleanScanner:
-    def scan(self, name, data):
-        return vt.Verdict(name, hashlib.sha256(data).hexdigest(), "clean", [], "")
-
-
-def run_main(monkeypatch, tmp_path, fake, mode, scanned=None):
+def run_main(monkeypatch, tmp_path, fake, *commands):
     event = tmp_path / "event.json"
     event.write_text(json.dumps(fake.event), encoding="utf-8")
     monkeypatch.setenv("GITHUB_EVENT_PATH", str(event))
     monkeypatch.setenv("GITHUB_REPOSITORY", REPO)
-    monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out.txt"))
+    monkeypatch.setenv("WORK", str(tmp_path / "w"))
     monkeypatch.delenv("GITHUB_STEP_SUMMARY", raising=False)
-    if scanned is not None:
-        monkeypatch.setenv("SCANNED", json.dumps(scanned))
-    real = pc.PullRequest.__init__
-    monkeypatch.setattr(pc.PullRequest, "__init__", lambda self, e, r, t, api=fake: real(self, e, r, t, api=fake))
-    monkeypatch.setattr(pc.vt, "Scanner", lambda key: CleanScanner())
-    return pc.main([mode, str(tmp_path / "w")])
+    return [pc.main([command], api=fake) for command in commands]
 
 
-def test_a_scan_whose_head_moved_fails_without_a_comment(monkeypatch, tmp_path):
-    fake = FakeGitHub({"translations/fr.tsv": translation()}, heads=[NEWER])
-    assert run_main(monkeypatch, tmp_path, fake, "scan") == 1
-    assert fake.comments == []
-    assert not (tmp_path / "out.txt").exists()                        # nothing handed to the validator
+def test_a_fetch_whose_head_moved_lists_nothing(monkeypatch, tmp_path):
+    for heads in ([NEWER], [HEAD, NEWER]):
+        fake = FakeGitHub({"translations/fr.tsv": translation()}, heads=heads)
+        assert run_main(monkeypatch, tmp_path, fake, "fetch-pr", "shape") == [1, 2]
+        assert not (tmp_path / "w" / "files.json").exists()           # nothing handed to the next steps
 
 
-def test_a_validator_whose_head_moved_never_comments(monkeypatch, tmp_path):
-    data = translation()
-    fake = FakeGitHub({"translations/fr.tsv": data}, heads=[NEWER])
-    scanned = {"translations/fr.tsv": hashlib.sha256(data).hexdigest()}
-    assert run_main(monkeypatch, tmp_path, fake, "validate", scanned) == 1
-    assert fake.comments == []
-    assert "changed during the check" in (tmp_path / "w" / "result.md").read_text(encoding="utf-8")
+def test_a_result_names_the_events_head_and_is_commented_only_for_it(monkeypatch, tmp_path):
+    fake = FakeGitHub({"translations/fr.tsv": translation()})
+    assert run_main(monkeypatch, tmp_path, fake, "fetch-pr", "shape", "validate") == [0, 0, 0]
+    for name, value in (("FETCH", "success"), ("SHAPE", "success"), ("VALIDATE", "success")):
+        monkeypatch.setenv(name, value)
+    assert run_main(monkeypatch, tmp_path, fake, "result") == [0]
+    result = tmp_path / "w" / "result" / "result.json"
+    assert tpc.read_result(result, HEAD)["head"] == HEAD
 
+    class Moved:
+        def __init__(self):
+            self.written = []
 
-def test_a_validator_whose_head_stayed_comments_naming_the_commit(monkeypatch, tmp_path):
-    data = translation()
-    fake = FakeGitHub({"translations/fr.tsv": data})
-    scanned = {"translations/fr.tsv": hashlib.sha256(data).hexdigest()}
-    assert run_main(monkeypatch, tmp_path, fake, "validate", scanned) == 0
-    assert len(fake.comments) == 1 and HEAD[:12] in fake.comments[0] and "every file is valid" in fake.comments[0]
+        def __call__(self, method, path, body=None):
+            if method != "GET":
+                self.written.append(path)
+            return {"head": {"sha": NEWER}} if path == f"/repos/{REPO}/pulls/12" else []
 
-
-def test_scan_rechecks_the_head_after_scanning():
-    fake = FakeGitHub({"translations/fr.tsv": translation()}, heads=[NEWER])
-    with pytest.raises(pc.HeadMoved):
-        pc.scan(fake.pr(), CleanScanner())
+    moved = Moved()
+    env = {"REPO": REPO, "RUN_HEAD": HEAD, "RUN_ID": "1", "RESULT": str(result), "RUN_PRS": "[]",
+           "RUN_CONCLUSION": "success", "SERVER_URL": "https://github.com"}
+    assert tpc.run(env, moved).startswith("skipped") and moved.written == []
 
 
 def test_scan_written_scans_the_written_file_and_outputs_its_sha256(monkeypatch, tmp_path):
@@ -244,6 +243,10 @@ def test_scan_written_scans_the_written_file_and_outputs_its_sha256(monkeypatch,
         out.unlink(missing_ok=True)
         assert at.scan_written(target, tmp_path / "w", Scanner(), root) == "refused"
         assert not out.exists()
+    for bad in ("translations/con.tsv", "translations/Nul.tsv", "translations/com1.tsv"):   # Windows device names
+        target.write_text(bad, encoding="utf-8")
+        assert at.scan_written(target, tmp_path / "w", Scanner(), root) == "refused"
+        assert "device" in (tmp_path / "w" / "comment.md").read_text(encoding="utf-8"), bad
 
 
 def test_a_flagged_written_file_gives_no_sha256(monkeypatch, tmp_path):
