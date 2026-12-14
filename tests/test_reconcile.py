@@ -689,3 +689,19 @@ def test_the_write_and_its_move_into_place_are_made_under_the_gate(family, monke
     assert seen[0][0] != seen[1][0], "each write has its own temporary file"
     assert all(name.startswith(rc.report_path(family, 1).name + ".") and name.endswith(".tmp") for name, *_ in seen)
     assert free(), "the gate is let go once the report is in place"
+
+
+def test_a_save_folders_snapshot_waits_for_a_report_being_made(family, monkeypatch):
+    from test_log_tools import tree
+    go = threading.Event()
+    real = rc.reconcile
+
+    def slow(folder, slot, answered=None):
+        go.wait(10)
+        return real(folder, slot, answered)
+    monkeypatch.setattr(rc, "reconcile", slow)
+    view.watch(_Window(), _Var(), family, 1)
+    threading.Timer(0.3, go.set).start()
+    snapshot = tree(family)                 # no report's temporary file read while it is written or moved
+    name = rc.report_path(family, 1).relative_to(family).as_posix()
+    assert name in snapshot and not [key for key in snapshot if key.endswith(".tmp")]
