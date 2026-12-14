@@ -520,11 +520,14 @@ def sibling_folders(folder: Path) -> list[Path]:
     """The other copies of the same saves: for the live folder its Backups, for a backup the live folder and the other
     backups."""
     folder = Path(folder)
+    # Never a link (a junction or a symbolic link): nothing in the place it names is read.
     if folder.parent.name == "Backups":
         live = folder.parent.parent
-        return [live] + [b for b in sorted(lp.iterdir(folder.parent)) if lp.long_path(b).is_dir() and b != folder]
+        return [live] + [b for b in sorted(lp.iterdir(folder.parent))
+                         if lp.long_path(b).is_dir() and not lp.is_link(b) and b != folder]
     backups = folder / "Backups"
-    return sorted(b for b in lp.iterdir(backups) if lp.long_path(b).is_dir()) if lp.long_path(backups).is_dir() else []
+    return (sorted(b for b in lp.iterdir(backups) if lp.long_path(b).is_dir() and not lp.is_link(b))
+            if lp.long_path(backups).is_dir() and not lp.is_link(backups) else [])
 
 
 def plan_folder(folder: Path, slots=range(1, 6)) -> FolderResult:

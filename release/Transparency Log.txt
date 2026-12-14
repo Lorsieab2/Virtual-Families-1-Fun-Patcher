@@ -67,8 +67,23 @@ In the modded game folder (default "Virtual Families - Modded"):
   in the Custom Events folder are only read.
 - Virtual Families 1 Patcher Files\Sharp Picture.ini: only while Sharp Full Screen Picture (AI 4K Filter) is on,
   the Upscaling tab's choice: section [Sharp Picture], Style=ai-4k or pixel-sharp, Stretch=1 (stretch)
-  or 0 (black bars) and Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default). Unticking the
-  patch removes it.
+  or 0 (black bars), Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default) and, while HD
+  Graphics is 2x or 4x, HDScale=2 or HDScale=4 (no HDScale line when HD Graphics is Disabled). Unticking
+  the patch removes it.
+- Virtual Families 1 Patcher Files\HD Art\2x or \4x (HD Graphics, the Upscaling tab): only while that file holds
+  HDScale=2 or 4 and the patcher has art for that scale, made again by every run from the patcher's own
+  "Virtual Families 1 Fun Patcher Files\hd_art\<k>x" (only read). It holds listing.json (the art's list, copied),
+  index.txt (one line a picture, for the HD renderer in vf1sharp.dll) and the art of each picture whose
+  file in the modded folder is the one the art was made from (its SHA-256): its PNG, copied once its
+  SHA-256 is checked; for a big picture, its .dds (a BC3 copy made when the patcher was built, not at
+  install) when the patcher has one; a picture shipped in parts, stitched and saved whole as one PNG; and a
+  sheet too big to load whole, cut at install into tile files, <name>.tile<row>_<column>.png. A picture the
+  modded folder does not have, or has changed, keeps the game's own art. With Render Unicode with In-Game
+  Fonts on, its letter sheets' art (the sheets are in Virtual Families 1 Patcher Files\Unicode Text) is added
+  the same way. Whatever the folder held before is removed first.
+- HD Graphics Disabled, Sharp Full Screen Picture unticked, or no art for that scale: the run removes
+  Virtual Families 1 Patcher Files\HD Art\2x and \4x, then the HD Art folder when it is empty; changing the
+  scale removes the other scale's folder. HD Art is not in the run's backup: every run makes it again.
 - Virtual Families 1 Patcher Files\vf1winrestore.dll: only while Fix Vanilla Game Bugs is on (from payload\vf1winrestore.dll).
 - Virtual Families 1 Patcher Files\vf1fsmouse.dll: only while Fix Vanilla Game Bugs is on (from payload\vf1fsmouse.dll).
 - Virtual Families 1 Patcher Files\vf1pets.dll: only while All Three Pets at Once is on (from payload\vf1pets.dll).
@@ -236,10 +251,10 @@ Last Names (Tools tab, only when you use it)
   folder into Backups\Backup <date> (before last names). Then rewrites, each through a temporary file beside it
   and read back: the person's name in Virtual Families<N>.ldw (and <N+20>, <N+40>): their own name, their
   Family Tree entries and their name in their children's and a pregnant mother's records; their entry in
-  the Children and Skin Tones files (the Children, Revive and Skin Tones files re-matched to the changed
-  save); their entries in the Original Looks and Gender Presentation files (and those files' founder key
-  when the founder is renamed); every line of the slot's Family History files that names them; a long name's
-  line in the Names
+  the Children and Skin Tones files (the Children, Revive, Skin Tones and Time Skip files re-matched to the
+  changed save); their entries in the Original Looks and Gender Presentation files (and those files'
+  founder key when the founder is renamed); every line of the slot's Family History files that names them; a
+  long name's line in the Names
   file. If anything fails, every file is put back.
 
 Check Saves & Logs / Repair Saves & Logs (Tools tab, only when you use them)
@@ -254,15 +269,22 @@ Check Saves & Logs / Repair Saves & Logs (Tools tab, only when you use them)
   Reconciliation\Virtual Families 1 Reconciliation - Save <N>.txt (through a temporary file beside it, replaced
   whole each time). Copy / Move / Delete Player Slot only read (no report). The save, its copies and every log
   are never changed.
+- Its questions, asked in Repair Saves & Logs (Answer the questions... and Answered questions...): when
+  you press Repair, after the backup every Repair makes first (below), each answer other than "Don't know" is
+  kept, changed or cleared in one file, Virtual Families 1 Patcher\Save <N>\Data\Log Checks\Virtual Families 1
+  Log Decisions - Save <N>.json (through a temporary file beside it; one that cannot be read is moved beside
+  itself as <name>.unreadable, never written over), and the Run Log lists each. Answering writes nothing else:
+  the save, its copies and every log are never changed.
 - Repair Saves & Logs: only while the game is closed, and only what you tick. First copies the whole save folder
   into Backups\Backup <date> (before repair). Then, each through a temporary file beside it and read back: ends
   a cut-off line at the end of a Family History file (NUL bytes at its end taken off); moves a damaged
   Children, Revive or Skin Tones file beside itself as <name>.unreadable-<k>.dat (never deleted); adds lines
   to the slot's Names file for long names the Family History log proves; sets values outside the game's own
-  ranges in Virtual Families<N>.ldw to the nearest end of the range (the Children, Revive and Skin Tones files
-  re-matched to the changed save); restores names the original Details screen cut short and numbers duplicate
-  names (Soda I, Soda II), renaming those family members in Virtual Families<N>.ldw and its older copies, the
-  Children, Revive and Skin Tones files (re-matched to the changed save), the Family History log, the Family
+  ranges in Virtual Families<N>.ldw to the nearest end of the range (the Children, Revive, Skin Tones, Event
+  Mail and Time Skip files re-matched to the changed save); restores names the original Details screen cut
+  short and numbers duplicate names (Soda I, Soda II), renaming those family members in Virtual
+  Families<N>.ldw and its older copies, the Children, Revive, Skin Tones and Time Skip files (re-matched to
+  the changed save), the Family History log, the Family
   Tree Maker's tree and edits files, and the Names and Last Names files, and keeping every number then in use
   in Virtual Families 1 Patcher\Save <N>\Data\Number Names\Virtual Families 1 Number Names - Save <N>.dat
   (so none is given again). If anything fails, every file is put back. One "Repaired" record goes in the

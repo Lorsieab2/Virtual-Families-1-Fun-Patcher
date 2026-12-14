@@ -134,6 +134,7 @@ class PatchError(RuntimeError):
 MAX_GAME_PATH = 259   # MAX_PATH (260) less the closing NUL: the longest path the game can open
 # long_path and shown_path are the save tools' too: one helper (vf1_long_paths).
 from vf1_long_paths import long_path, shown_path  # noqa: E402,F401
+import vf1_long_paths as lp  # noqa: E402
 
 
 def _shown(data: Any) -> Any:
@@ -430,14 +431,15 @@ def make_writable(path: Path) -> None:
     """Clear the read-only attribute of a file the patcher is about to replace or delete.
 
     shutil.copy2 carries the attribute over from the vanilla install, and
-    Windows refuses to replace or delete a read-only file. Symlinks are left
-    alone so the chmod cannot reach outside the tree.
+    Windows refuses to replace or delete a read-only file. Links (symbolic
+    links and junctions: vf1_long_paths.is_link) are left alone so the chmod
+    cannot reach outside the tree.
     """
     try:
         info = os.lstat(path)
     except FileNotFoundError:
         return
-    if stat.S_ISLNK(info.st_mode):
+    if stat.S_ISLNK(info.st_mode) or lp.is_link(path):
         return
     if not info.st_mode & stat.S_IWRITE:
         os.chmod(path, stat.S_IMODE(info.st_mode) | stat.S_IWRITE)
@@ -445,19 +447,19 @@ def make_writable(path: Path) -> None:
 
 def _retry_after_clearing_read_only(func: Callable[..., Any], path: str, exc: Any) -> None:
     error = exc if isinstance(exc, BaseException) else exc[1]
-    if not isinstance(error, PermissionError) or os.path.islink(path):
+    if not isinstance(error, PermissionError) or lp.is_link(path):
         raise error
     make_writable(Path(path))
     func(path)
 
 
 def remove_output_entry(path: Path) -> None:
-    """Delete one top-level entry of a modded output folder, including read-only files."""
-    if path.is_dir() and not path.is_symlink():
-        if sys.version_info >= (3, 12):
-            shutil.rmtree(path, onexc=_retry_after_clearing_read_only)
-        else:
-            shutil.rmtree(path, onerror=_retry_after_clearing_read_only)
+    """Delete one top-level entry of a modded output folder, including read-only files. A link (a junction or a
+    symbolic link), there or anywhere inside, goes as the link: never anything in the place it names."""
+    if lp.is_link(path):
+        lp.unlink_link(path)
+    elif path.is_dir():
+        lp.remove_tree(path, onexc=_retry_after_clearing_read_only)
     else:
         make_writable(path)
         path.unlink()
@@ -1317,7 +1319,7 @@ def install_hd_art(output_dir: Path, hd: int) -> dict:
     source = hd_art_source(hd) if hd else None
     for k in (2, 4):
         if (source is None or k != hd) and (folder / f"{k}x").is_dir():
-            shutil.rmtree(long_path(folder / f"{k}x"))
+            lp.remove_tree(folder / f"{k}x")                 # a link goes as the link, never what it names
     if source is None:
         if folder.is_dir() and not any(folder.iterdir()):
             folder.rmdir()
@@ -1500,7 +1502,7 @@ def check_output_dir_refresh_allowed(game_dir: Path, output_dir: Path) -> None:
 def vanilla_rel_files(game_dir: Path) -> list[str]:
     """Every file of the vanilla folder the modded copy gets, except the executable."""
     files = []
-    for source in sorted(game_dir.rglob("*")):
+    for source in sorted(lp.rglob(game_dir, "*")):           # never into a link (vf1_long_paths.walk)
         rel = source.relative_to(game_dir)
         if rel.parts[0] == DEFAULT_BACKUP_ROOT:
             continue
@@ -1513,7 +1515,7 @@ def existing_output_files(output_dir: Path) -> list[str]:
     if not output_dir.is_dir():
         return []
     files = []
-    for existing in sorted(output_dir.rglob("*")):
+    for existing in sorted(lp.rglob(output_dir, "*")):       # never into a link (vf1_long_paths.walk)
         rel = existing.relative_to(output_dir)
         if rel.parts[0] == DEFAULT_BACKUP_ROOT or not existing.is_file():
             continue
@@ -2233,8 +2235,23 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  in the Custom Events folder are only read.",
         f"- {SHARP_PICTURE_INI_REL.replace('/', chr(92))}: only while Sharp Full Screen Picture (AI 4K Filter) is on,",
         "  the Upscaling tab's choice: section [Sharp Picture], Style=ai-4k or pixel-sharp, Stretch=1 (stretch)",
-        "  or 0 (black bars) and Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default). Unticking the",
-        "  patch removes it.",
+        "  or 0 (black bars), Strength=0 to 100 (the AI 4K Filter's Strength, 50 by default) and, while HD",
+        "  Graphics is 2x or 4x, HDScale=2 or HDScale=4 (no HDScale line when HD Graphics is Disabled). Unticking",
+        "  the patch removes it.",
+        f"- {HD_ART_REL.replace('/', chr(92))}\\2x or \\4x (HD Graphics, the Upscaling tab): only while that file holds",
+        "  HDScale=2 or 4 and the patcher has art for that scale, made again by every run from the patcher's own",
+        f"  \"{BUNDLE_FOLDER}\\hd_art\\<k>x\" (only read). It holds listing.json (the art's list, copied),",
+        "  index.txt (one line a picture, for the HD renderer in vf1sharp.dll) and the art of each picture whose",
+        "  file in the modded folder is the one the art was made from (its SHA-256): its PNG, copied once its",
+        "  SHA-256 is checked; for a big picture, its .dds (a BC3 copy made when the patcher was built, not at",
+        "  install) when the patcher has one; a picture shipped in parts, stitched and saved whole as one PNG; and a",
+        "  sheet too big to load whole, cut at install into tile files, <name>.tile<row>_<column>.png. A picture the",
+        "  modded folder does not have, or has changed, keeps the game's own art. With Render Unicode with In-Game",
+        f"  Fonts on, its letter sheets' art (the sheets are in {HD_ART_TEXT_REL.replace('/', chr(92))}) is added",
+        "  the same way. Whatever the folder held before is removed first.",
+        "- HD Graphics Disabled, Sharp Full Screen Picture unticked, or no art for that scale: the run removes",
+        f"  {HD_ART_REL.replace('/', chr(92))}\\2x and \\4x, then the HD Art folder when it is empty; changing the",
+        "  scale removes the other scale's folder. HD Art is not in the run's backup: every run makes it again.",
     ]
     for setting in settings.values():
         for f in setting.files:
@@ -2289,10 +2306,10 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  folder into Backups\\Backup <date> (before last names). Then rewrites, each through a temporary file beside it",
         "  and read back: the person's name in Virtual Families<N>.ldw (and <N+20>, <N+40>): their own name, their",
         "  Family Tree entries and their name in their children's and a pregnant mother's records; their entry in",
-        "  the Children and Skin Tones files (the Children, Revive and Skin Tones files re-matched to the changed",
-        "  save); their entries in the Original Looks and Gender Presentation files (and those files' founder key",
-        "  when the founder is renamed); every line of the slot's Family History files that names them; a long name's",
-        "  line in the Names",
+        "  the Children and Skin Tones files (the Children, Revive, Skin Tones and Time Skip files re-matched to the",
+        "  changed save); their entries in the Original Looks and Gender Presentation files (and those files'",
+        "  founder key when the founder is renamed); every line of the slot's Family History files that names them; a",
+        "  long name's line in the Names",
         "  file. If anything fails, every file is put back.",
         "",
         "Check Saves & Logs / Repair Saves & Logs (Tools tab, only when you use them)",
@@ -2307,15 +2324,22 @@ def transparency_log_text(manifest: dict[str, Any]) -> str:
         "  Reconciliation\\Virtual Families 1 Reconciliation - Save <N>.txt (through a temporary file beside it, replaced",
         "  whole each time). Copy / Move / Delete Player Slot only read (no report). The save, its copies and every log",
         "  are never changed.",
+        "- Its questions, asked in Repair Saves & Logs (Answer the questions... and Answered questions...): when",
+        "  you press Repair, after the backup every Repair makes first (below), each answer other than \"Don't know\" is",
+        "  kept, changed or cleared in one file, Virtual Families 1 Patcher\\Save <N>\\Data\\Log Checks\\Virtual Families 1",
+        "  Log Decisions - Save <N>.json (through a temporary file beside it; one that cannot be read is moved beside",
+        "  itself as <name>.unreadable, never written over), and the Run Log lists each. Answering writes nothing else:",
+        "  the save, its copies and every log are never changed.",
         "- Repair Saves & Logs: only while the game is closed, and only what you tick. First copies the whole save folder",
         "  into Backups\\Backup <date> (before repair). Then, each through a temporary file beside it and read back: ends",
         "  a cut-off line at the end of a Family History file (NUL bytes at its end taken off); moves a damaged",
         "  Children, Revive or Skin Tones file beside itself as <name>.unreadable-<k>.dat (never deleted); adds lines",
         "  to the slot's Names file for long names the Family History log proves; sets values outside the game's own",
-        "  ranges in Virtual Families<N>.ldw to the nearest end of the range (the Children, Revive and Skin Tones files",
-        "  re-matched to the changed save); restores names the original Details screen cut short and numbers duplicate",
-        "  names (Soda I, Soda II), renaming those family members in Virtual Families<N>.ldw and its older copies, the",
-        "  Children, Revive and Skin Tones files (re-matched to the changed save), the Family History log, the Family",
+        "  ranges in Virtual Families<N>.ldw to the nearest end of the range (the Children, Revive, Skin Tones, Event",
+        "  Mail and Time Skip files re-matched to the changed save); restores names the original Details screen cut",
+        "  short and numbers duplicate names (Soda I, Soda II), renaming those family members in Virtual",
+        "  Families<N>.ldw and its older copies, the Children, Revive, Skin Tones and Time Skip files (re-matched to",
+        "  the changed save), the Family History log, the Family",
         "  Tree Maker's tree and edits files, and the Names and Last Names files, and keeping every number then in use",
         "  in Virtual Families 1 Patcher\\Save <N>\\Data\\Number Names\\Virtual Families 1 Number Names - Save <N>.dat",
         "  (so none is given again). If anything fails, every file is put back. One \"Repaired\" record goes in the",

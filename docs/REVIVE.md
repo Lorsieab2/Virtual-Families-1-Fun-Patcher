@@ -27,6 +27,19 @@ owner's decisions of 2026-11-26 (one per line below). Not yet tested in a runnin
   (events, the dating scene) are the game's own. The Family History log's Conception record names such a father
   from the Family Tree (vf1logs.dll: the generation's parent at home, alive, a man, with the head and body the step
   passes) when the game's own GetPatriarch does not name him.
+- **One pregnancy per house** (v1.14): while anybody living in the house is expecting, the try-for-a-baby step gets no
+  mother (0x48EB40 answers null) and takes its own no-mother exit (0x48EB5D -> 0x48EE5A): nobody conceives, and
+  nothing else happens. The game keeps ONE list of reserved baby places (theGameState +0x1B120..+0x1B128) and
+  CVillager::Impregnate overwrites it without looking, and the game's own checks before the step look at the couple
+  only. Before v1.14 a revived late wife (first in slot order) could become pregnant while the current wife was
+  expecting, and the first baby never arrived. A mother who died expecting does not count: her babies are lost (the
+  delivery runs for the living only), and, as in the game, the house can have a baby again. Once the baby is born, a
+  revived wife can conceive as before. The rule holds with Revive switched off after a revival too: vf1fun.dll's call
+  at the step's pregnancy roll (0x48EB8C, the one Allow Older Pregnancies and Force Successful Pregnancy use) is in
+  place whatever the settings and takes the same exit while anybody living in the house is expecting, before any
+  roll, so the failed roll's cooldown and mood changes do not happen either. Otherwise the roll is those settings',
+  or with both off the game's own ChanceOfPregnancy, exactly as with no hook. Tests:
+  tests/test_pregnancy_any_carrier.py.
 - **The same person**: name (a long name's whole name: the Names file gives back its short form), sex, head and body,
   the parents' names and looks, likes and dislikes, career (career, level and salary as at death: the game keeps no
   career history), fertility, "Wants kids?" and, with Skin Tones on, their skin tone and birth tone (a snapshot
@@ -103,7 +116,7 @@ next save).
 | bringing someone back | CVillagerManager::SpawnPeepFull 0x48B2E0 | called, as vf1fun's Spawn Child does |
 | the at-19 college exit | 0x489EAC, the ageing pass's HasCareer (0x48F080) call before the leaving (test eax / jne 0x489EE4) | call retarget: "has a career" for a revived grown-up (back at 20), the game's answer for everyone else |
 | the Family Tree screen | 0x439E7D, the end of the tree row's spouse block (a 6-byte `mov eax, [esi+80h]`); 0x439B64, the screen's call of the row click 0x4393E0 | a jmp to the DLL (it runs that mov itself); a call retarget: the game's click first |
-| who may have a baby | 0x44123D / 0x441250 (a drop on the spouse: HasCareer for both), 0x48EB40 / 0x48EB4C (the try-for-a-baby step: GetMatriarch, GetPatriarch) | call retarget: the same answer; the parents chosen by the game's rule with a revived grown-up counted as having a career (the game's own function when there is none) |
+| who may have a baby | 0x44123D / 0x441250 (a drop on the spouse: HasCareer for both), 0x48EB40 / 0x48EB4C (the try-for-a-baby step: GetMatriarch, GetPatriarch) | call retarget: the same answer; the parents chosen by the game's rule with a revived grown-up counted as having a career (the game's own function when there is none); no mother (null) while anybody living in the house is expecting (the pregnancy field, +0x2AF8) |
 
 ## UNPROVEN, and live checks
 
@@ -119,3 +132,8 @@ Nothing here has run in the game yet. Not proved safe until a live check:
   step below the spouse's, inside the screen and its scrolling (the last generation's row is the lowest; whether the
   scroll range reaches below it is not proved), and their person window when clicked.
 - A family member outside the Family Tree: the game has no other such villager.
+- One pregnancy per house: with the current wife expecting and a revived late wife at home, the couple's tries do
+  nothing (no pregnancy, no message) until the baby is born; then the revived wife can conceive.
+- The same with Revive turned off after a revival (vf1revive.dll not loaded): the game's own GetMatriarch chooses the
+  revived late wife, the first woman with a career at home, and vf1fun.dll's guard at the pregnancy roll stops the
+  try; once the baby is born she can conceive.

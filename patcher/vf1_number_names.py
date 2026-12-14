@@ -14,8 +14,8 @@ duplicate names" button in the family tree maker and repair logs? If there are d
 
 Everyone the family tree knows is numbered, the dead too, the way the tree numbers them (vf1_genealogy.duplicate_names:
 a number already carried is kept; a new namesake gets the next number never used). The renames go into the save and its
-older copies, every data file (the Up to 28 Children, Revive and Skin Tones files re-matched to the new save), the Family
-History log, the Family Tree Maker's files, the Names file (a numbered name longer than the 18 bytes a member's name
+older copies, every data file (the Up to 28 Children, Revive, Skin Tones and Time Skip files re-matched to the new save),
+the Family History log, the Family Tree Maker's files, the Names file (a numbered name longer than the 18 bytes a member's name
 keeps is stored as its short form, the whole name in the Names file) and the Last Names file
 (vf1_last_names.plan_everyone), with Repair Saves & Logs' own safety: the game closed, the save folder backed up first
 ("Backup <date> (before repair)"), every file written through a temporary file and read back, every file put back if

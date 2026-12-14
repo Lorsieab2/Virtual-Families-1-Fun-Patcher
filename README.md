@@ -645,7 +645,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     `Backup <date> (before rename)`; every file is checked after writing and put back if anything fails. A family
     with a Family History log gets one `Family Renamed` record in its newest file (old files keep their name).
     The slot's Children files that matched the renamed saves are re-matched to them (as Copy Player Slot does),
-    so the game keeps every extra child (7 to 28) on the next load; one that did not match is left as it is.
+    so the game keeps every extra child (7 to 28) on the next load; one that did not match is left as it is. The
+    Revive, Skin Tones, Event Mail and Time Skip files are re-matched the same way (a time skip under way goes on).
     The module is `patcher/vf1_rename_family.py`, tested in `tests/test_rename_family.py`.
   - **Check Saves & Logs... / Repair Saves & Logs...:** the Virtual Villagers patcher's two log tools, for one
     family (pick the save folder and the family). Check only reads, so the game may run: the save and its older
@@ -667,11 +668,24 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     family member through the save, the game's two older copies of it (never the patcher's Backups), the save's
     Family Tree and the Family History log by who they are (sex, head, body, voice, parents' looks; namesakes told apart by their looks) and
     lists each contradiction (someone gone with no Death, Left Home or Divorce record, a rename or a sex change
-    with no record, a Family History file missing from the run, records dated after the save) with the Virtual
-    Villagers patcher's question ids. It only reports (it does not ask the player yet). The report is
+    with no record, a Family History file missing from the run, records dated after the save) as a question, with the
+    Virtual Villagers patcher's question ids and choices. The report is
     `Virtual Families 1 Patcher\Save <N>\Logs\Reconciliation\Virtual Families 1 Reconciliation - Save <N>.txt`
     (Copy / Move / Delete only read; Copy and Move leave it out). The modules are `patcher/vf1_reconcile.py` and `vf1_reconcile_view.py`,
     tested in `tests/test_reconcile.py`.
+  - **Asking the player, and Answered questions** (the Virtual Villagers patcher's Repair Saves & Logs questions and
+    `vv_answered_questions.py`): Repair Saves & Logs' checklist asks the reconciliation's questions (**Answer the
+    questions...**: each with its choices and "Don't know (leave it)", chosen until another is picked). When Repair is
+    pressed, any answer other than "Don't know" is kept in
+    `Virtual Families 1 Patcher\Save <N>\Data\Log Checks\Virtual Families 1 Log Decisions - Save <N>.json` (the
+    Virtual Villagers patcher's Log Decisions format, kind `reconcile`) and the question is not asked again: the
+    reconciliation shows it as a note, "You answered: ...". **Answered questions...** lists every answer kept, newest
+    first, with its date and whether it matches a question now; an answer may be changed or cleared (asked again).
+    The save folder is backed up first, as by every Repair (the Virtual Villagers patcher's `approve_repair` backs up
+    whatever is ticked or answered); answering then writes only that file (the save, its copies and every log are
+    left as they are; an answer such as "give the name back" is kept, not carried out), and the Run Log lists every
+    answer kept, changed or cleared. The module is `patcher/vf1_answered_questions.py`, tested in
+    `tests/test_answered_questions.py`.
     Two more rows rename family members, each ticked when it finds something (the Virtual Villagers patcher's
     `vv_cut_names.py` and `vv_number_names.py`): **Restore names the Details screen cut short** gives a living family
     member whose name the original game's Details screen cut ("Bartholomew Christopher" became "Bartholomew") the
@@ -681,9 +695,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     everyone the family tree knows who shares a name, the dead too, oldest first, as the Family Tree Maker numbers its
     picture (`patcher/vf1_number_names.py`). Two of one name with the same looks and sex, and records with no looks,
     are left as they are and listed. Both go everywhere the last names below go (`vf1_last_names.plan_everyone`: the
-    save and its older copies, the Children, Revive and Skin Tones files re-matched to the new save, the Family History
-    log, the Family Tree Maker's files, the Names and Last Names files), in the Virtual Villagers patcher's row order
-    (after the repairs and the records added below, the cut names before the last names and the numbering after
+    save and its older copies, the Children, Revive, Skin Tones, Event Mail and Time Skip files re-matched to the new
+    save, the Family History log, the Family Tree Maker's files, the Names and Last Names files), in the Virtual Villagers
+    patcher's row order (after the repairs and the records added below, the cut names before the last names and the numbering after
     them), each planned again on the files the rows before it left, each listed in the `Repaired` record as
     `Changed: <old> -> <new> (...)`, and never asked about by the close-time check. The Family Tree Maker's **Number duplicate names** asks (OK / Cancel) to number them in the
     save and logs too, in the tree's own order, through the same Repair. Every Repair is also written to the Run Log.
@@ -740,6 +754,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     patcher's `Slot <N>.ini`, `Children\Virtual Families<n>.ldw.dat` and `Outfits\Virtual Families<n>.ldw.dat`
     (and their `.unreadable-<k>.dat`) in `Virtual Families 1 Patcher Data`, and the `Virtual Families 1
     Patcher\Save <N>` folder (Family History log, Family Tree files): all are copied with the target's numbers.
+    Not copied: a time skip under way (Choose Time Skip Amount's `Time Skip\Virtual Families<n>.ldw.dat`; an empty
+    record, with no skip under way, is copied), like the paid-for Event Mail: the skip goes on in the source slot
+    and the copy starts with none, so it is never lived or paid for twice; the message and the Run Log say so.
     The new name goes into the copied save (and an older copy holding the old name) and into the target's
     slot-menu name in `Virtual Families0.ldw`, whose in-use flag for the target is set (traced in the stock exe:
     without it the menu shows the slot empty). Children files are re-matched to the copied save's bytes, the
@@ -754,7 +771,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     menu last, reads everything back, and moves everything back if anything fails. Module
     `patcher/vf1_copy_slot.py`, tests `tests/test_copy_slot.py`.
     The window's **Do:** choice also offers the Virtual Villagers patcher's **Move** and **Delete** (its PR #847).
-    **Move** takes the family itself, keeping its name, with every file of its slot (Copy's list, plus the slot's
+    **Move** takes the family itself, keeping its name, with every file of its slot (Copy's list, Event Mail and a
+    time skip under way included, plus the slot's
     `Backups` and the generated tree page and pictures, but not the reconciliation report, which goes to the
     Recycle Bin after the move and is logged) to the target slot, renaming each file for the target and leaving the source empty; inside a file only the slot number changes (a Family History file's first line
     `Family: <name> (Save <N>)`, a tree file's `"slot"`), and the newest Family History file gets one `Family
@@ -764,7 +782,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     `Backup <date> (before move)`, lists every file (No is the default), sets a target's files aside in
     `Backups\Replaced by move <date> - Save <N> - <old name>\`, renames every file (never over another), refuses if
     anything changed after the player confirmed, verifies, and puts everything back on any failure
-    (`patcher/vf1_move_slot.py`, `tests/test_move_slot.py`). **Delete** sends every file of one slot -- in the save
+    (`patcher/vf1_move_slot.py`, `tests/test_move_slot.py`). **Delete** sends every file of one slot (Move's list, the Time Skip files
+    included) -- in the save
     folder, inside every whole-folder backup, and the slot's own `Replaced by copy/move ... - Save <N> - ...` folders
     -- to the Recycle Bin (`SHFileOperationW` with `FOF_ALLOWUNDO`), keeping pictures, after the list and a second
     Yes / No; it makes no backup and clears only the slot's in-use flag, last (`patcher/vf1_delete_slot.py`,
@@ -793,7 +812,7 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     Villagers patcher's Repair Saves & Logs: **Set the speed in a backup...** picks one of the folder's backups,
     a save in it and Paused or Normal, asks Yes/No and changes only that backup's copy (`set_backup_speed`: the
     same bytes as above, written through a temporary file, read back, its file time kept, and the backup's
-    Children, Revive, Skin Tones and Event Mail files for it re-matched; anything that fails is put back); a
+    Children, Revive, Skin Tones, Event Mail and Time Skip files for it re-matched; anything that fails is put back); a
     tick box pauses the backed-up saves still at Normal (backups made before the patcher paused its backups,
     `unpaused_backup_saves`), and **Choose saves...** picks others, then **Set the saves to Paused** (Yes/No)
     pauses them (`pause_saves`: only a family's save in one of a save folder's backups; any other file, a

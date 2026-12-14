@@ -89,7 +89,7 @@ def shares(m, alpha):
 
 def recolour_rows(a, m, top, height, tone, name):
     """vf1_skin_art's recolour of rows top..top+height of sheet `a` (an RGBA array, the sheet called `name`) with mask
-    `m` (0..255), each person in the row shaded on their own skin: an RGBA array."""
+    `m` (0..255, MASK_OUTLINE the skin's outline), each person in the row shaded on their own skin: an RGBA array."""
     import numpy as np
     import vf1_skin_art as skin_art
     band = a[top:top + height].copy()
@@ -97,10 +97,11 @@ def recolour_rows(a, m, top, height, tone, name):
     flat = band.reshape(-1, 4)
     members = np.flatnonzero(part).tolist()
     weights = {i: int(part[i]) for i in members if part[i] < 255}
+    outline = np.flatnonzero((m[top:top + height].reshape(-1) == skin_art.MASK_OUTLINE) & (part > 0)).tolist()
     width = band.shape[1]
     for i, rgb in skin_art.recolour_band(flat.tobytes(), members, tone, weights, width,
                                          width // skin_art.COLUMNS[name], skin_art.PEOPLE_ACROSS[name],
-                                         name in skin_art.LIP_SHEETS).items():
+                                         name in skin_art.LIP_SHEETS, outline).items():
         flat[i, :3] = rgb
     return flat.reshape(band.shape)
 
@@ -322,6 +323,26 @@ def test_the_house_default_is_the_games_own_and_a_tone_recolours_head_and_body(v
     assert [b["surface"] for b in again] == [b["surface"] for b in toned] and emu.status()["made"] == 2
     assert not emu.freed
     assert emu.get_tone(0) == (TONE, emu.get_tone(0)[1])
+
+
+def test_the_dll_keeps_each_mask_at_2_bits_a_pixel_and_tones_as_the_8_bit_one(vanilla_dir, built, art):
+    """PackMask: each mask the DLL reads is kept at 2 bits a pixel (a row of (width * 2 + 7) / 8 bytes; read whole at
+    a byte a pixel first), and the rows it makes from it on Porcelain, Copper and Ebony are vf1_skin_art's recolour
+    on the 8-bit mask, the outline and the lips with it, to one level."""
+    np, _recolour, _sheet, mask = art
+    emu = _emu(vanilla_dir, built, art)
+    emu.villager(female=True, age=600, head=HEAD, body=BODY, pose=46)
+    emu.name(0, "Pat")
+    stock = emu.draw_house()
+    assert emu.install() == 1
+    for tone in (1, 5, 10):
+        assert emu.set_tone(0, tone) == 1
+        assert sorted(_compare(emu, art, stock, emu.draw_house(), SHEETS, tone)) == ["female_actions00.png",
+                                                                                     "female_heads00.png"]
+    for name in ("female_heads00.png", "female_actions00.png"):
+        h, w = mask(name).shape
+        assert (w + 1) * h in emu.allocs and (w * 2 + 7) // 8 * h in emu.allocs, name
+        assert np.isin(mask(name), (0, 254, 255)).all() and (mask(name) == 254).any()
 
 
 def test_every_tone_is_the_virtual_villagers_recolour(vanilla_dir, built, art, capsys):

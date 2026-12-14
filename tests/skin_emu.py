@@ -53,6 +53,7 @@ class SkinEmu(pe.Emu):
         self.preferred = preferred
         self.opened: list[str] = []
         self.freed: list[int] = []
+        self.allocs: list[int] = []                 # the size of every VirtualAlloc, in order
         self.made: dict[int, tuple[int, int]] = {}
         self.handles: dict[int, list] = {}
         self.protects: list[tuple[int, int, int]] = []
@@ -140,6 +141,7 @@ class SkinEmu(pe.Emu):
 
     def _imp_VirtualAlloc(self):
         _addr, size, _kind, _protect = self._stack(4)
+        self.allocs.append(size)
         return self.alloc(size), 16             # the emulator's heap is zero-filled, as VirtualAlloc's is
 
     def _imp_VirtualFree(self):

@@ -817,7 +817,25 @@ static void *Parent(void *manager, int sex, PickFn next) {
     return 0;
 }
 
-static void *__fastcall BabyMother(void *manager, void *) { return Parent(manager, 1, NextMother); }
+// ---- one pregnancy per house. theGameState keeps ONE list of reserved baby places (+1B120h..+1B128h) and
+// CVillager::Impregnate overwrites it without looking, so a second pregnancy while someone is expecting hides the first
+// baby for good. The game's own checks before the step look at the couple only, so with a revived wife back in the
+// house the step's mother could be her while the current wife was expecting. While anybody living in the house is
+// expecting (the pregnancy field, the age at conception, set), the step gets no mother: it takes its own no-mother
+// exit (0x48EB5D -> 0x48EE5A), as when no woman has a career, and nobody conceives. A pregnancy field left set by a
+// mother who died expecting does not count: her babies are lost (the delivery runs for the living only) and, as in the
+// game, the house can have a baby again.
+static bool SomeoneExpecting() {
+    for (int s = 0; s < (int)REV_HOUSEHOLD_SLOTS; ++s) {
+        const unsigned char *v = Villager(s);
+        if (v[REV_VILLAGER_PRESENT] && I32(v, REV_VILLAGER_HEALTH) > 0 && I32(v, REV_VILLAGER_PREGNANT)) return true;
+    }
+    return false;
+}
+
+static void *__fastcall BabyMother(void *manager, void *) {
+    return SomeoneExpecting() ? 0 : Parent(manager, 1, NextMother);
+}
 static void *__fastcall BabyFather(void *manager, void *) { return Parent(manager, 0, NextFather); }
 
 // Their generation is the current one: the same generation number, and the family's parent 1 is still the one

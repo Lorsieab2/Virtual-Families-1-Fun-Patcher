@@ -47,6 +47,7 @@ CHILDREN_FOLDER = vf1_save.PATCHER_DATA + "\\Children"        # vf1kids.cpp Side
 REVIVE_FOLDER = vf1_save.PATCHER_DATA + "\\Revive"            # vf1revive.cpp SidecarPath (the same header)
 SKIN_FOLDER = vf1_save.PATCHER_DATA + "\\Skin Tones"         # vf1skin.cpp SidecarPath (the same header)
 EVENT_MAIL_FOLDER = vf1_save.PATCHER_DATA + "\\Event Mail"   # vf1fun event_mail.inc EvMailPaths (bound the same way)
+TIME_SKIP_FOLDER = vf1_save.PATCHER_DATA + "\\Time Skip"     # vf1fun time_skip.inc TimeSkipPaths (as Event Mail)
 
 SEX_WORDS = {0: "Male", 1: "Female"}      # bio+4: 0 male, 1 female (VERIFIED)
 
@@ -289,13 +290,44 @@ def event_mail_key(data: bytes) -> tuple[int, int] | None:
     return struct.unpack_from("<Q", data, 16)[0], struct.unpack_from("<I", data, 32)[0]
 
 
+TIME_SKIP_MAGIC = b"VF1TSKIP"            # vf1fun time_skip.inc (Choose Time Skip Amount: the skip under way)
+TIME_SKIP_SIZE = 56
+TIME_SKIP_YEARS = range(1, 73)           # time_skip.inc kTimeSkipMinYears .. kTimeSkipMaxYears
+
+
+def time_skip_key(data: bytes) -> tuple[int, int] | None:
+    """(save hash, save size) of a Time Skip file vf1fun would read (time_skip.inc TimeSkipDecode: 56 bytes,
+    "VF1TSKIP", version 1, the file's size, the save's FNV-1a 64 at +16 and size at +32, as an Event Mail file; the
+    years asked for (+24), done (+28) and left (+36), charged 0 / 1 (+40), the checksum at the end. An empty record
+    (years asked for 0: no skip under way) has nothing done, left or charged; a skip has 1 to 72 years, done + left =
+    years asked for, at least a year left, and is charged once a year is done)."""
+    import struct
+    if len(data) != TIME_SKIP_SIZE or data[:8] != TIME_SKIP_MAGIC:
+        return None
+    if struct.unpack_from("<I", data, 8)[0] != 1 or struct.unpack_from("<I", data, 12)[0] != len(data):
+        return None
+    if struct.unpack_from("<Q", data, len(data) - 8)[0] != fnv1a64(data[:-8]):
+        return None
+    total, done = struct.unpack_from("<ii", data, 24)
+    left, charged = struct.unpack_from("<iI", data, 36)
+    if total == 0:
+        if done or left or charged:
+            return None
+    elif total not in TIME_SKIP_YEARS or done < 0 or left < 1 or done + left != total or charged > 1 \
+            or (done > 0 and not charged):
+        return None
+    return struct.unpack_from("<Q", data, 16)[0], struct.unpack_from("<I", data, 32)[0]
+
+
 def sidecar_key(data: bytes) -> tuple[int, int] | None:
     """(save hash, save size) of a Children, Revive or Skin Tones file that its DLL would accept (all three have the
     same header: tags, version 1, size, the save's FNV-1a 64 hash and size, the entry count at +48, the checksum at
-    the end), or of an Event Mail file (event_mail_key: bound to its save the same way)."""
+    the end), or of an Event Mail or Time Skip file (event_mail_key, time_skip_key: bound to its save the same way)."""
     import struct
     if data[:8] == EVENT_MAIL_MAGIC:
         return event_mail_key(data)
+    if data[:8] == TIME_SKIP_MAGIC:
+        return time_skip_key(data)
     if data[:8] == KIDS_MAGIC:
         return (s.save_hash, s.save_size) if (s := read_children_sidecar(data)) else None
     if len(data) < KIDS_HEADER + 8 or data[:8] not in _SAME_HEADER or data[12:20] != KIDS_TAG:
@@ -312,13 +344,14 @@ def sidecar_key(data: bytes) -> tuple[int, int] | None:
 
 
 def rekey_children_sidecar(data: bytes, saves) -> bytes | None:
-    """``data`` (a Children file, or a Revive or Skin Tones file: the same header) re-matched to a save a tool
+    """``data`` (a Children file, or a Revive or Skin Tones file: the same header; or an Event Mail or Time Skip file:
+    the save's hash at +16 and size at +32) re-matched to a save a tool
     rewrote, or None when it is left as it is.
 
     ``saves`` is (bytes before, bytes after) for each save the tool rewrote. vf1kids takes the children from a
     Children file only when it names the FNV-1a 64 hash and size of the loaded save (vf1kids.cpp AfterLoad;
-    otherwise it keeps only the extra children still at home), and vf1revive its snapshots and vf1skin its tones the
-    same way, so a file
+    otherwise it keeps only the extra children still at home), and vf1revive its snapshots, vf1skin its tones and
+    vf1fun its picked e-mails and its time skip under way the same way, so a file
     that described one of those saves BEFORE the change is given the new bytes' hash and size and its own checksum
     again; nothing else in it changes. A file that is damaged, described none of them, or whose save did not change
     is left alone.
@@ -328,13 +361,13 @@ def rekey_children_sidecar(data: bytes, saves) -> bytes | None:
     if key is None:
         return None
     save_hash, save_size = key
-    mail = data[:8] == EVENT_MAIL_MAGIC
+    mail = data[:8] in (EVENT_MAIL_MAGIC, TIME_SKIP_MAGIC)     # the save's hash at +16 and its size at +32
     for before, after in saves:
         if save_size == len(before) and save_hash == fnv1a64(before):
             if after == before:
                 return None
             out = bytearray(data)
-            if mail:                         # an Event Mail file: the hash at +16, the size at +32
+            if mail:                         # an Event Mail or Time Skip file: the hash at +16, the size at +32
                 struct.pack_into("<Q", out, 16, fnv1a64(after))
                 struct.pack_into("<I", out, 32, len(after))
             else:
@@ -349,8 +382,9 @@ def rekey_children_sidecar(data: bytes, saves) -> bytes | None:
 
 def children_rekeys(folder: Path, slot: int, saves, prefix: str = vf1_save.SAVE_PREFIX,
                     places: dict[Path, Path] | None = None) -> list[tuple[Path, bytes, bytes]]:
-    """(path, bytes now, re-matched bytes) for each of ``slot``'s Children, Revive, Skin Tones and Event Mail files (save
-    numbers N, N+20, N+40: vf1kids, vf1revive and vf1skin also read the N+20 file for save N) that described one of
+    """(path, bytes now, re-matched bytes) for each of ``slot``'s Children, Revive, Skin Tones, Event Mail and Time
+    Skip files (save numbers N, N+20, N+40: vf1kids, vf1revive and vf1skin also read the N+20 file for save N) that
+    described one of
     ``saves`` (see
     rekey_children_sidecar) before a tool rewrote it. Only this slot's files are looked at; nothing is written
     here. ``prefix`` is the save files' name before their number (each file is named after its save). ``places``:
@@ -358,7 +392,7 @@ def children_rekeys(folder: Path, slot: int, saves, prefix: str = vf1_save.SAVE_
     its Long Paths folder, vf1_save_backup.backup_contents)."""
     saves = list(saves)
     out: list[tuple[Path, bytes, bytes]] = []
-    for sub in (CHILDREN_FOLDER, REVIVE_FOLDER, SKIN_FOLDER, EVENT_MAIL_FOLDER):
+    for sub in (CHILDREN_FOLDER, REVIVE_FOLDER, SKIN_FOLDER, EVENT_MAIL_FOLDER, TIME_SKIP_FOLDER):
         for number in (slot, slot + 20, slot + 40):
             relative = Path(sub) / f"{prefix}{number}.ldw.dat"
             path = (places or {}).get(relative, Path(folder) / relative)
