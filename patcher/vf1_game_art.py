@@ -24,11 +24,11 @@ and how it was checked against the game.  The assembled pictures come from the v
 """
 from __future__ import annotations
 
-import os
 import struct
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import vf1_long_paths as lp
 import vf1_picture_image as pi
 
 IMAGES_DIR = "Images"
@@ -389,7 +389,7 @@ class GameFiles:
             found: dict[str, Path] = {}
             root = self.folder / IMAGES_DIR if self.folder else None
             if root is not None and root.is_dir():
-                for dirpath, _dirs, files in os.walk(root):
+                for dirpath, _dirs, files in lp.walk(root):         # never into a link (a junction loops)
                     for f in files:
                         path = Path(dirpath) / f
                         found[path.relative_to(root).as_posix().lower()] = path

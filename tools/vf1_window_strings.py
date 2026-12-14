@@ -152,7 +152,7 @@ NOT_WINDOW_WORDS: dict[str, tuple[str, ...]] = {
                            "BEFORE_SKIN_TONES", "BEFORE_REPAIR", "DELETING", "ENGINE_LOG", "PATCHER_SLOT_ROOT",
                            "SHARED", "RESTORED", "LONG_PATHS", "LONG_PATHS_INDEX"),
     "vf1_copy_slot.py": ("NOT_COPIED", "REGENERATED", "REPLACED", "LOGS_ROOT", "DATA", "EVENT_MAIL", "LAST_NAMES",
-                         "ITEM_SLOTS", "DATA_FOLDERS"),
+                         "ITEM_SLOTS", "TIME_SKIP", "DATA_FOLDERS"),
     "vf1_move_slot.py": ("REPLACED",),
     # the Save Folder companion's file and folder names (the game's and the patcher's, never translated)
     "vf1_save_folder.py": ("PATCHER_FILES_FOLDER", "COMPANION", "CHOICE_FILE", "LDW", "LOG_FILE", "SWITCH_LOG",

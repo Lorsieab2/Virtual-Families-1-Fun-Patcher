@@ -390,3 +390,26 @@ def test_a_report_past_the_recycle_bins_length_stays_and_is_never_sent(save, mon
     result = ms.move_slot(save, 1, 4, processes=Processes(), now=NOW, recycle=bin_)
     assert bin_.calls == [] and result.not_recycled == [report] and "260 characters" in result.recycle_problem
     assert report.read_bytes() == b"Save 1: Smith\r\n"
+
+
+# ------------------------------------------------------------------ Choose Time Skip Amount's files
+
+
+def test_the_time_skip_files_move_with_the_family(save):
+    """vf1fun's Time Skip files (time_skip.inc: "Time Skip\\<save>.dat", the skip under way bound to its save's bytes,
+    which a move never changes) go with the slot, keyed S, S+20 and S+40 as the other sidecars, the one vf1fun set
+    aside too; the target's (a deleted family's) is set aside, never deleted."""
+    from test_copy_slot import TIME_SKIP, put_time_skips
+    files = put_time_skips(save)
+    plan = ms.plan_move(save, 1, 4)
+    assert {p.as_posix() for p in plan.removals} == {f"{TIME_SKIP}/Virtual Families4.ldw.dat"}
+    ms.move_slot(save, 1, 4, processes=Processes(), now=NOW, expected=plan.signature())
+    after = everything(save)
+    for name in ("Virtual Families1.ldw.dat", "Virtual Families21.ldw.dat", "Virtual Families41.ldw.dat",
+                 "Virtual Families1.ldw.unreadable-1.dat"):
+        assert f"{TIME_SKIP}/{name}" not in after, name
+        assert after[moved_key(f"{TIME_SKIP}/{name}", 1, 4)] == files[f"{TIME_SKIP}/{name}"], name
+    aside = next((save / "Backups").glob("Replaced by move * - Save 4 - *"))
+    assert (aside / TIME_SKIP / "Virtual Families4.ldw.dat").read_bytes() == files[f"{TIME_SKIP}/Virtual Families4.ldw.dat"]
+    assert ms.slot_of_relative(Path(TIME_SKIP, "Virtual Families21.ldw.dat"), 1)
+    assert not ms.slot_of_relative(Path(TIME_SKIP, "Virtual Families22.ldw.dat"), 1)

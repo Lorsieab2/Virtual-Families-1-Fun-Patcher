@@ -134,6 +134,7 @@ class PatchError(RuntimeError):
 MAX_GAME_PATH = 259   # MAX_PATH (260) less the closing NUL: the longest path the game can open
 # long_path and shown_path are the save tools' too: one helper (vf1_long_paths).
 from vf1_long_paths import long_path, shown_path  # noqa: E402,F401
+import vf1_long_paths as lp  # noqa: E402
 
 
 def _shown(data: Any) -> Any:
@@ -430,14 +431,15 @@ def make_writable(path: Path) -> None:
     """Clear the read-only attribute of a file the patcher is about to replace or delete.
 
     shutil.copy2 carries the attribute over from the vanilla install, and
-    Windows refuses to replace or delete a read-only file. Symlinks are left
-    alone so the chmod cannot reach outside the tree.
+    Windows refuses to replace or delete a read-only file. Links (symbolic
+    links and junctions: vf1_long_paths.is_link) are left alone so the chmod
+    cannot reach outside the tree.
     """
     try:
         info = os.lstat(path)
     except FileNotFoundError:
         return
-    if stat.S_ISLNK(info.st_mode):
+    if stat.S_ISLNK(info.st_mode) or lp.is_link(path):
         return
     if not info.st_mode & stat.S_IWRITE:
         os.chmod(path, stat.S_IMODE(info.st_mode) | stat.S_IWRITE)
@@ -445,19 +447,19 @@ def make_writable(path: Path) -> None:
 
 def _retry_after_clearing_read_only(func: Callable[..., Any], path: str, exc: Any) -> None:
     error = exc if isinstance(exc, BaseException) else exc[1]
-    if not isinstance(error, PermissionError) or os.path.islink(path):
+    if not isinstance(error, PermissionError) or lp.is_link(path):
         raise error
     make_writable(Path(path))
     func(path)
 
 
 def remove_output_entry(path: Path) -> None:
-    """Delete one top-level entry of a modded output folder, including read-only files."""
-    if path.is_dir() and not path.is_symlink():
-        if sys.version_info >= (3, 12):
-            shutil.rmtree(path, onexc=_retry_after_clearing_read_only)
-        else:
-            shutil.rmtree(path, onerror=_retry_after_clearing_read_only)
+    """Delete one top-level entry of a modded output folder, including read-only files. A link (a junction or a
+    symbolic link), there or anywhere inside, goes as the link: never anything in the place it names."""
+    if lp.is_link(path):
+        lp.unlink_link(path)
+    elif path.is_dir():
+        lp.remove_tree(path, onexc=_retry_after_clearing_read_only)
     else:
         make_writable(path)
         path.unlink()
@@ -1317,7 +1319,7 @@ def install_hd_art(output_dir: Path, hd: int) -> dict:
     source = hd_art_source(hd) if hd else None
     for k in (2, 4):
         if (source is None or k != hd) and (folder / f"{k}x").is_dir():
-            shutil.rmtree(long_path(folder / f"{k}x"))
+            lp.remove_tree(folder / f"{k}x")                 # a link goes as the link, never what it names
     if source is None:
         if folder.is_dir() and not any(folder.iterdir()):
             folder.rmdir()
@@ -1500,7 +1502,7 @@ def check_output_dir_refresh_allowed(game_dir: Path, output_dir: Path) -> None:
 def vanilla_rel_files(game_dir: Path) -> list[str]:
     """Every file of the vanilla folder the modded copy gets, except the executable."""
     files = []
-    for source in sorted(game_dir.rglob("*")):
+    for source in sorted(lp.rglob(game_dir, "*")):           # never into a link (vf1_long_paths.walk)
         rel = source.relative_to(game_dir)
         if rel.parts[0] == DEFAULT_BACKUP_ROOT:
             continue
@@ -1513,7 +1515,7 @@ def existing_output_files(output_dir: Path) -> list[str]:
     if not output_dir.is_dir():
         return []
     files = []
-    for existing in sorted(output_dir.rglob("*")):
+    for existing in sorted(lp.rglob(output_dir, "*")):       # never into a link (vf1_long_paths.walk)
         rel = existing.relative_to(output_dir)
         if rel.parts[0] == DEFAULT_BACKUP_ROOT or not existing.is_file():
             continue
