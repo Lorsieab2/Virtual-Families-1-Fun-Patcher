@@ -674,6 +674,14 @@
    ]
   },
   {
+   "name": "copy_slot.link_in_the_way",
+   "english": "{link} is a link (a junction or a symbolic link) to another place. Nothing is ever written, moved or deleted through a link, so nothing was changed.",
+   "room": 444,
+   "where": [
+    "patcher/vf1_copy_slot.py"
+   ]
+  },
+  {
    "name": "copy_slot.menu_not_readable",
    "english": "The slot menu file {file} is not one this tool can read.",
    "room": 168,
@@ -8400,6 +8408,14 @@
    "name": "gui.link.unicode_font",
    "english": "Unicode Font...",
    "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.link_skipped_log",
+   "english": "{tool}: skipped {path}: it is a link (a junction or a symbolic link) to another place, which is never followed, copied, moved or deleted through.",
+   "room": 435,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
