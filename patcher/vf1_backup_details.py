@@ -104,30 +104,42 @@ def save_path(folder: Path, slot: int) -> Path:
     return vf1_rename_family.save_path(Path(folder), slot)
 
 
-def logs_in(folder: Path, slot: int) -> dict[str, int]:
-    """Each folder of the slot's patcher logs in ``folder`` and how many files it holds ("Family History": 2)."""
+def logs_in(folder: Path, slot: int, places: dict[Path, Path] | None = None) -> dict[str, int]:
+    """Each folder of the slot's patcher logs in ``folder`` and how many files it holds ("Family History": 2).
+    ``places``: a backup's long files kept under short names in its Long Paths folder (vf1_save_backup.long_places),
+    counted at their own places."""
     root = vf1_genealogy.slot_root(Path(folder), slot) / "Logs"
     found: dict[str, int] = {}
+    own = vf1_genealogy.slot_root(Path(), slot) / "Logs"
+    for relative in places or {}:
+        parts = relative.parts
+        if len(parts) > len(own.parts) and tuple(p.casefold() for p in parts[:len(own.parts)]) == \
+                tuple(p.casefold() for p in own.parts):
+            name = parts[len(own.parts)]
+            found[name] = found.get(name, 0) + 1
     try:
         entries = sorted(lp.iterdir(root), key=lambda p: p.name.casefold())
     except OSError:
-        return found
+        return dict(sorted(found.items(), key=lambda item: item[0].casefold()))
     for entry in entries:
         try:
+            if lp.is_link(entry):
+                continue                     # a junction or a symbolic link: never followed (vf1_long_paths.walk)
             if lp.long_path(entry).is_dir():
                 count = sum(1 for p in lp.rglob(entry, "*") if lp.long_path(p).is_file())
                 if count:
-                    found[entry.name] = count
+                    found[entry.name] = found.get(entry.name, 0) + count
             elif lp.long_path(entry).is_file():
-                found[entry.name] = 1
+                found[entry.name] = found.get(entry.name, 0) + 1
         except OSError:
             continue
-    return found
+    return dict(sorted(found.items(), key=lambda item: item[0].casefold()))
 
 
-def _menu_name(folder: Path, slot: int) -> str | None:
+def _menu_name(folder: Path, slot: int, places: dict[Path, Path] | None = None) -> str | None:
+    options_file = vf1_rename_family.options_path(Path(folder))
     try:
-        options = lp.long_path(vf1_rename_family.options_path(Path(folder))).read_bytes()
+        options = lp.long_path((places or {}).get(vf1_rename_family.options_path(Path()), options_file)).read_bytes()
     except OSError:
         return None
     name = vf1_rename_family.menu_name(options, slot)
@@ -140,13 +152,15 @@ def _menu_name(folder: Path, slot: int) -> str | None:
         return name
 
 
-def read_slot(folder: Path, slot: int, now: float | None = None) -> SlotDetails:
-    """One family save's details, read from ``folder`` (a backup, or any save folder).  Reads only."""
+def read_slot(folder: Path, slot: int, now: float | None = None, places: dict[Path, Path] | None = None) -> SlotDetails:
+    """One family save's details, read from ``folder`` (a backup, or any save folder).  Reads only.  ``places``:
+    where a file is when it is not at its own place in ``folder`` (a backup's long file kept under a short name in
+    its Long Paths folder, vf1_save_backup.long_places)."""
     now = time.time() if now is None else now
-    path = save_path(folder, slot)
+    path = (places or {}).get(save_path(Path(), slot), save_path(folder, slot))
     out = SlotDetails(slot, path)
-    out.logs = logs_in(folder, slot)
-    out.menu_name = _menu_name(folder, slot)
+    out.logs = logs_in(folder, slot, places)
+    out.menu_name = _menu_name(folder, slot, places)
     try:
         out.saved = lp.long_path(path).stat().st_mtime
         data = lp.long_path(path).read_bytes()
@@ -182,11 +196,17 @@ def read_slot(folder: Path, slot: int, now: float | None = None) -> SlotDetails:
 
 
 def read_backup(info: vf1_save_backup.BackupInfo, now: float | None = None) -> BackupDetails:
-    """Every family save in one backup (vf1_save_backup.list_backups' BackupInfo)."""
+    """Every family save in one backup (vf1_save_backup.list_backups' BackupInfo), each read where it is in the
+    backup (a long one kept under a short name in its Long Paths folder, vf1_save_backup.long_places)."""
     folder = Path(info.path)
-    slots = [slot for slot in SLOTS if lp.long_path(save_path(folder, slot)).is_file()]   # its own save (not an older copy alone)
-    engine = lp.long_path(folder / vf1_save_backup.ENGINE_LOG).is_file()
-    return BackupDetails(info, [read_slot(folder, slot, now) for slot in slots], engine)
+    try:
+        places = vf1_save_backup.long_places(folder)
+    except OSError:
+        places = {}
+    # its own save (not an older copy alone)
+    slots = [slot for slot in SLOTS if lp.long_path(places.get(save_path(Path(), slot), save_path(folder, slot))).is_file()]
+    engine = lp.long_path(places.get(Path(vf1_save_backup.ENGINE_LOG), folder / vf1_save_backup.ENGINE_LOG)).is_file()
+    return BackupDetails(info, [read_slot(folder, slot, now, places) for slot in slots], engine)
 
 
 # ---------------------------------------------------------------------------
@@ -242,8 +262,10 @@ def backup_label(info: vf1_save_backup.BackupInfo) -> str:
 
 
 def families(info: vf1_save_backup.BackupInfo) -> dict[int, str]:
-    """Each slot the backup holds, with the family's name in the backup's own save (as Restore Saves lists it)."""
-    names = {slot.slot: slot.name for slot in vf1_rename_family.read_slots(Path(info.path))}
+    """Each slot the backup holds, with the family's name in the backup's own save (as Restore Saves lists it; a long
+    one in its Long Paths folder, vf1_save_backup.long_places)."""
+    names = {slot.slot: slot.name for slot in vf1_rename_family.read_slots(
+        Path(info.path), vf1_save_backup.long_places(Path(info.path)))}
     return {slot: names.get(slot) or T("backup_details.no_name", "(no name)") for slot in info.slots}
 
 

@@ -394,7 +394,8 @@ def test_a_deleted_familys_leftovers_are_set_aside_not_deleted(save):
     assert result.aside_folder == aside and not result.replaced
     for rel, data in files.items():
         assert (aside / rel).read_bytes() == data, rel                 # moved, keeping its path, never deleted
-        assert (save / result.backup.backup_folder / rel).read_bytes() == data, rel     # and in the backup
+        stored = sb.backup_contents(result.backup.backup_folder)[Path(rel)]       # a long one in its Long Paths
+        assert sb.lp.long_path(stored).read_bytes() == data, rel                  # and in the backup
     # Nothing of the deleted family stays attached to the copy.
     assert f"{DATA}/Children/Virtual Families44.ldw.dat" not in after
     assert f"{DATA}/Outfits/Virtual Families4.ldw.unreadable-2.dat" not in after
@@ -454,7 +455,8 @@ def test_replacing_a_family_sets_its_files_aside_and_copies(save, monkeypatch):
     assert result.aside_folder == aside
     for rel, data in jones.items():
         assert (aside / rel).read_bytes() == data, rel                 # set aside, never deleted
-        assert (result.backup.backup_folder / rel).read_bytes() == data, rel
+        stored = sb.backup_contents(result.backup.backup_folder)[Path(rel)]       # a long one in its Long Paths
+        assert sb.lp.long_path(stored).read_bytes() == data, rel
     after = tree_of(save)
     assert rf.save_name(after["Virtual Families2.ldw"]) == "Smith Two"
     menu = after["Virtual Families0.ldw"]
@@ -591,3 +593,96 @@ def test_the_reconciliation_report_is_left_out_of_a_copy(save):
     assert report.relative_to(save) in result.left_out
     assert report.read_bytes() == b"Save 1: Smith\r\n"                  # the source's is only read
     assert (save / rf.LOGS_ROOT / "Save 4" / "Logs" / "Family History" / "Family History 1.txt").is_file()
+
+
+# ------------------------------------------------------------------ Choose Time Skip Amount's files
+
+TIME_SKIP = f"{DATA}/Time Skip"
+
+
+def time_skip_file(save: bytes, total: int = 0, done: int = 0, charged: bool = False) -> bytes:
+    """A Time Skip file as vf1fun's time_skip.inc writes it (TimeSkipEncode): 56 bytes, "VF1TSKIP", version 1, its
+    size, the save's FNV-1a 64 (+16) and size (+32), the years asked for (+24; 0: no skip under way), the years done
+    (+28), the years left (+36), charged (+40), and the FNV-1a 64 of every byte before it."""
+    import struct
+    out = bytearray(56)
+    out[:8] = b"VF1TSKIP"
+    struct.pack_into("<IIQII", out, 8, 1, 56, gen.fnv1a64(save), total, done)
+    struct.pack_into("<III", out, 32, len(save), total - done, 1 if charged else 0)
+    struct.pack_into("<Q", out, 48, gen.fnv1a64(bytes(out[:48])))
+    return bytes(out)
+
+
+def put_time_skips(folder: Path) -> dict[str, bytes]:
+    """Save 1's Time Skip files: its save's (a skip under way, 6 of 20 years lived, paid), one keyed to its older
+    save 21 (a skip saved before its first step) and one to 41 (no skip under way: an empty record), and one vf1fun
+    set aside; and one a deleted family left in Save 4."""
+    files = {
+        "Virtual Families1.ldw.dat": time_skip_file((folder / "Virtual Families1.ldw").read_bytes(), 20, 6, True),
+        "Virtual Families21.ldw.dat": time_skip_file((folder / "Virtual Families21.ldw").read_bytes(), 9),
+        "Virtual Families41.ldw.dat": time_skip_file((folder / "Virtual Families41.ldw").read_bytes()),
+        "Virtual Families1.ldw.unreadable-1.dat": b"set aside",
+        "Virtual Families4.ldw.dat": time_skip_file(b"a deleted family's save", 3),
+    }
+    (folder / TIME_SKIP).mkdir(parents=True, exist_ok=True)
+    for name, data in files.items():
+        (folder / TIME_SKIP / name).write_bytes(data)
+    return {f"{TIME_SKIP}/{name}": data for name, data in files.items()}
+
+
+def test_time_skip_files_are_the_slots():
+    for n, role in ((3, "save"), (23, "backup 1"), (43, "backup 2")):
+        assert vs.file_owner(f"{TIME_SKIP}/Virtual Families{n}.ldw.dat") == (3, f"time skip file ({role})")
+    assert vs.file_owner(f"{TIME_SKIP}/Virtual Families3.ldw.unreadable-2.dat") == (3, "unreadable time skip file (save)")
+    assert vs.file_owner(f"{TIME_SKIP}/Virtual Families0.ldw.dat") is None
+    assert vs.file_owner(f"{TIME_SKIP}/notes.txt") is None
+
+
+def test_a_time_skip_file_says_whether_a_skip_is_under_way():
+    save = b"a save"
+    assert cs.time_skip_under_way(time_skip_file(save, 20, 6, True)) == (20, 6, True)
+    assert cs.time_skip_under_way(time_skip_file(save, 9)) == (9, 0, False)       # saved before its first step
+    assert cs.time_skip_under_way(time_skip_file(save)) is None                    # an empty record: none
+    damaged = bytearray(time_skip_file(save, 20, 6, True))
+    damaged[30] ^= 1
+    assert cs.time_skip_under_way(bytes(damaged)) is None                          # the checksum fails
+    assert cs.time_skip_under_way(time_skip_file(save, 20, 6, False)) is None      # years done but never charged
+    assert cs.time_skip_under_way(time_skip_file(save, 73)) is None                # past the 72 years
+    assert cs.time_skip_under_way(time_skip_file(save, 20, 6, True)[:-1]) is None
+
+
+def test_the_time_skip_files_are_in_the_slot_file_set(save):
+    put_time_skips(save)
+    files = {p.as_posix() for p in cs.slot_files(save, 1)}
+    assert {f"{TIME_SKIP}/Virtual Families{n}.ldw.dat" for n in (1, 21, 41)} <= files
+    assert f"{TIME_SKIP}/Virtual Families1.ldw.unreadable-1.dat" in files
+    assert f"{TIME_SKIP}/Virtual Families4.ldw.dat" not in files
+    assert {p.as_posix() for p in cs.leftovers(save, 4)} >= {f"{TIME_SKIP}/Virtual Families4.ldw.dat"}
+
+
+def test_a_time_skip_under_way_is_left_out_of_a_copy_and_listed(save):
+    """A time skip under way was paid for once (time_skip.inc: charged with its first step) and goes on when its save
+    is loaded: a copy that carried it would be a second, unpaid time skip, so Copy leaves it out, as it leaves the
+    paid-for Event Mail out, and lists it for its report. A file with no skip under way, and one vf1fun set aside,
+    are copied as they are, as the other sidecars; a deleted family's file in the target is set aside."""
+    files = put_time_skips(save)
+    result = cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
+    left = {f"{TIME_SKIP}/Virtual Families1.ldw.dat", f"{TIME_SKIP}/Virtual Families21.ldw.dat"}
+    assert {(t.path.as_posix(), t.years, t.done, t.paid) for t in result.time_skips} == {
+        (f"{TIME_SKIP}/Virtual Families1.ldw.dat", 20, 6, True),
+        (f"{TIME_SKIP}/Virtual Families21.ldw.dat", 9, 0, False)}
+    assert left <= {p.as_posix() for p in result.left_out}
+    after = tree_of(save)
+    assert f"{TIME_SKIP}/Virtual Families4.ldw.dat" not in after and f"{TIME_SKIP}/Virtual Families24.ldw.dat" not in after
+    assert after[f"{TIME_SKIP}/Virtual Families44.ldw.dat"] == files[f"{TIME_SKIP}/Virtual Families41.ldw.dat"]
+    assert after[f"{TIME_SKIP}/Virtual Families4.ldw.unreadable-1.dat"] == b"set aside"
+    for key, data in files.items():                                         # the source's are only read
+        if "Families4." not in key:
+            assert after[key] == data, key
+    aside = result.aside_folder / TIME_SKIP / "Virtual Families4.ldw.dat"
+    assert aside.read_bytes() == files[f"{TIME_SKIP}/Virtual Families4.ldw.dat"]
+
+
+def test_a_copy_with_no_time_skip_under_way_lists_none(save):
+    result = cs.copy_slot(save, 1, 4, "Smith Two", processes=Processes(), now=NOW)
+    assert result.time_skips == []

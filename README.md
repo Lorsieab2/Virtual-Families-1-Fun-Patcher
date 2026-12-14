@@ -298,8 +298,8 @@ Six settings change the base game on their own (plus the optional ones below):
 - **All Children Collect Together** (optional, off by default; Owner's Defaults ticks it): dropping one child
   on a collectible in the yard gives the dropped child and every other child at home one copy at once (a new item
   goes into the collection, a duplicate is sold online), and the others walk over for show. The item stays until the
-  dropped child picks it up, as in the original game, and nobody is ever paid twice for one item. Each drop is a
-  Family History record.
+  dropped child picks it up, as in the original game, and nobody is ever paid twice for one item. A child dropped with
+  no other child at home is credited the same way, at the drop. Each drop is a Family History record.
 - **All Three Pets at Once** (off by default; Select All Patches and Owner's Defaults tick it): the family can have a
   cat, a dog and a turtle at once, as in VF2. The store offers each pet the family lacks; dropping one it has asks the
   game's own "Replace your current pet?" and replaces only that one. Hold the mouse button on a pet and move to pick it
@@ -367,7 +367,9 @@ Six settings change the base game on their own (plus the optional ones below):
   Boarding School, The Talent Scout), Next Generation and its heir, a new family, Start Over, Evict Family, Roll the
   Dice, Rename Family, Copy Player Slot, and every Random Event as an Email Event or a Popup Event by the subject line or title the
   player sees, and once a game day a "Daily changes" record for each family member whose health or sickness changed on
-  its own (the Virtual Villagers Fun Patcher's; a time skip is one record). One file per save slot, `Virtual Families 1 Patcher\Save N\Logs\Family History\Family History
+  its own (the Virtual Villagers Fun Patcher's; a time skip is one record). A change of looks (an "Appearance
+  changed" record: Change Appearance, a skin tone, gender presentation, Change sex, Reset to original) is written at
+  the family's next save, as the Virtual Villagers Fun Patcher writes it, so the log never runs ahead of the save. One file per save slot, `Virtual Families 1 Patcher\Save N\Logs\Family History\Family History
   <k>.txt`, rolling every 2000 records. An existing family gets what its Family Tree holds, marked "backfilled, no
   date", once; a new family or Start Over clears that slot's folder (Backups and pictures kept); Evict Family keeps it. Its own
   DLL, `vf1logs.dll`; every hook is emulated from a live caller. **Not live tested yet** -- see
@@ -581,7 +583,11 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     paused; a save at another speed, or one that cannot be read, is copied exactly as it is. A backup's Children
     file that matched its family save is re-matched to the paused copy (as Copy Player Slot does), so a restored
     backup keeps every extra child, including those who left home or died; one that did not match is copied as
-    it is. Back up before Start Over: with the Family History Log on, Start Over wipes everything the patcher kept for
+    it is. A file whose place in the backup would be 260 characters or more (a deep save folder) is kept under a
+    short name in the backup's `Long Paths (Fun Patcher)` folder, its place named in that folder's
+    `Long Paths Index.txt` (as the Virtual Villagers Fun Patcher does); Restore Saves, the Backups window, Delete
+    Player Slot and Repair Saves & Logs read it there, and a restore puts it back at its own place.
+    Back up before Start Over: with the Family History Log on, Start Over wipes everything the patcher kept for
     that save slot, in `Virtual Families 1 Patcher\Save <N>`: its logs, statistics, data (the looks too) and its
     Family Tree files (the tree file, page and report). It keeps the slot's Backups folder, the before-repair backups
     (in the save folder's Backups) and every picture: the tree pictures, exported and pasted ones too.
@@ -719,6 +725,9 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     patcher's `Slot <N>.ini`, `Children\Virtual Families<n>.ldw.dat` and `Outfits\Virtual Families<n>.ldw.dat`
     (and their `.unreadable-<k>.dat`) in `Virtual Families 1 Patcher Data`, and the `Virtual Families 1
     Patcher\Save <N>` folder (Family History log, Family Tree files): all are copied with the target's numbers.
+    Not copied: a time skip under way (Choose Time Skip Amount's `Time Skip\Virtual Families<n>.ldw.dat`; an empty
+    record, with no skip under way, is copied), like the paid-for Event Mail: the skip goes on in the source slot
+    and the copy starts with none, so it is never lived or paid for twice; the message and the Run Log say so.
     The new name goes into the copied save (and an older copy holding the old name) and into the target's
     slot-menu name in `Virtual Families0.ldw`, whose in-use flag for the target is set (traced in the stock exe:
     without it the menu shows the slot empty). Children files are re-matched to the copied save's bytes, the
@@ -733,7 +742,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     menu last, reads everything back, and moves everything back if anything fails. Module
     `patcher/vf1_copy_slot.py`, tests `tests/test_copy_slot.py`.
     The window's **Do:** choice also offers the Virtual Villagers patcher's **Move** and **Delete** (its PR #847).
-    **Move** takes the family itself, keeping its name, with every file of its slot (Copy's list, plus the slot's
+    **Move** takes the family itself, keeping its name, with every file of its slot (Copy's list, Event Mail and a
+    time skip under way included, plus the slot's
     `Backups` and the generated tree page and pictures, but not the reconciliation report, which goes to the
     Recycle Bin after the move and is logged) to the target slot, renaming each file for the target and leaving the source empty; inside a file only the slot number changes (a Family History file's first line
     `Family: <name> (Save <N>)`, a tree file's `"slot"`), and the newest Family History file gets one `Family
@@ -743,7 +753,8 @@ The window has two tabs, as in the Virtual Villagers Fun Patcher:
     `Backup <date> (before move)`, lists every file (No is the default), sets a target's files aside in
     `Backups\Replaced by move <date> - Save <N> - <old name>\`, renames every file (never over another), refuses if
     anything changed after the player confirmed, verifies, and puts everything back on any failure
-    (`patcher/vf1_move_slot.py`, `tests/test_move_slot.py`). **Delete** sends every file of one slot -- in the save
+    (`patcher/vf1_move_slot.py`, `tests/test_move_slot.py`). **Delete** sends every file of one slot (Move's list, the Time Skip files
+    included) -- in the save
     folder, inside every whole-folder backup, and the slot's own `Replaced by copy/move ... - Save <N> - ...` folders
     -- to the Recycle Bin (`SHFileOperationW` with `FOF_ALLOWUNDO`), keeping pictures, after the list and a second
     Yes / No; it makes no backup and clears only the slot's in-use flag, last (`patcher/vf1_delete_slot.py`,

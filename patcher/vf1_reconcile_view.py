@@ -12,12 +12,20 @@ The worker never calls Tk (tests/test_workers_never_touch_tk.py): it gets plain 
 puts its result in a queue; the window's own thread looks at the queue every POLL_MS and stops looking, its after()
 cancelled, once the result is shown, another family is chosen or the window is destroyed (no Tcl background error
 after a window closes).
+
+A run that is dropped (another family chosen, no family chosen, the window closed) writes nothing: its stop flag is
+looked at under the export gate right before the report is written. A worker already inside the gate when its run is
+dropped finishes the write it started; one that has not reached it writes nothing. Closing a window never waits for
+its worker (no lag); the worker ends on its own. Only the patcher's exit waits for any still running
+(`wait_for_workers`, 10 seconds at most), so none is cut off partway through a write.
 """
 from __future__ import annotations
 
+import atexit
 import queue
 import struct
 import threading
+import time
 from pathlib import Path
 
 import vf1_long_paths as lp
@@ -26,7 +34,15 @@ from vf1_window_text import T, W
 
 WAITING = W("reconcile.waiting", "Reconciling this family's save, its older copies and the log (read-only)...")
 POLL_MS = 150
-_STATE = "_vf1_reconcile"           # the widget's running reconciliation: {"key", "after", "items", "var"}
+_STATE = "_vf1_reconcile"           # the widget's running reconciliation: {"key", "after", "items", "var", "stop"}
+# Every report write, and the stop check right before it, is made under this gate (vf1_reconcile's own, which
+# export() also takes for the whole write): a run whose stop flag is set before it gets here writes nothing.
+_EXPORT_GATE = reconcile.EXPORT_GATE
+# Every worker still running (reading, or writing its report). A window's closing never waits for its worker (it
+# sets the run's stop flag and cancels its look); wait_for_workers joins them all at exit and in the tests'
+# teardown, so no report is cut off partway or written into a save folder after the patcher is done with it.
+_WORKERS: set = set()
+_WORKERS_LOCK = threading.Lock()
 
 
 def slot_of(folder: Path | None, chosen) -> int | None:
@@ -56,20 +72,29 @@ def show(widget, var, folder: Path | None, slot: int | None, export: bool = True
 
 def watch(widget, var, folder: Path, slot: int, export: bool = True, on_done=None) -> None:
     """Reconcile (folder, slot) in the background and show the summary in `var`. Choosing the same family again does
-    not run it twice; choosing another one while it runs drops the first result. `export` False: the report is not
-    written."""
+    not run it twice; choosing another one while it runs drops the first result, and its report is not written.
+    `export` False: the report is not written."""
     key = (str(folder), slot, export)
     state = widget.__dict__.get(_STATE)
     if state is not None and state["key"] == key:
         return
     forget(widget)
     items: queue.SimpleQueue = queue.SimpleQueue()
-    state = {"key": key, "after": None, "items": items, "var": var}
+    # "stop": set when this run is dropped (another family chosen, none chosen, the window closed).
+    state = {"key": key, "after": None, "items": items, "var": var, "stop": threading.Event()}
+    stop = state["stop"]
     widget.__dict__[_STATE] = state
     var.set(T(WAITING))
     where, number = Path(folder), int(slot)
 
-    def work() -> None:                     # the worker: plain values in, the queue out, no Tk
+    def work() -> None:                     # the worker; once done, it leaves the workers to wait for
+        try:
+            run()
+        finally:
+            with _WORKERS_LOCK:
+                _WORKERS.discard(threading.current_thread())
+
+    def run() -> None:                      # plain values in, the queue out, no Tk
         box: dict = {}
         try:
             rec = reconcile.reconcile(where, number)
@@ -77,10 +102,13 @@ def watch(widget, var, folder: Path, slot: int, export: bool = True, on_done=Non
             items.put(("error", str(exc)))
             return
         if export:
-            try:
-                box["path"] = reconcile.export(rec)
-            except OSError as exc:
-                box["export_error"] = str(exc)
+            with _EXPORT_GATE:
+                if stop.is_set():           # the family was dropped or the window closed: nothing is written
+                    return
+                try:
+                    box["path"] = reconcile.export(rec)
+                except OSError as exc:
+                    box["export_error"] = str(exc)
         box["result"] = rec
         items.put(("done", box))
 
@@ -114,9 +142,14 @@ def watch(widget, var, folder: Path, slot: int, export: bool = True, on_done=Non
             on_done(rec)
 
     _bind_destroy(widget)
+    worker = threading.Thread(target=work, name="vf1-reconcile", daemon=True)
+    with _WORKERS_LOCK:
+        _WORKERS.add(worker)
     try:
-        threading.Thread(target=work, name="vf1-reconcile", daemon=True).start()
+        worker.start()
     except RuntimeError as exc:             # no thread: say so, and look at nothing
+        with _WORKERS_LOCK:
+            _WORKERS.discard(worker)
         widget.__dict__.pop(_STATE, None)
         var.set(T("reconcile.could_not_run", "Reconciliation: could not run ({error}). Nothing was changed.",
                   error=exc))
@@ -132,10 +165,13 @@ def _look(widget, state: dict, poll) -> None:
 
 
 def forget(widget) -> None:
-    """No family chosen (or the window closing): a reconciliation still running is dropped, its look cancelled."""
+    """No family chosen, or the window closed: a reconciliation still running is dropped (its stop flag set) and
+    its look cancelled. It is not waited for (no lag): it writes no report, unless it is already writing one, which it
+    finishes on its own."""
     state = widget.__dict__.pop(_STATE, None)
     if state is None:
         return
+    state["stop"].set()                     # looked at under _EXPORT_GATE by the worker; never waited for here
     after, state["after"] = state["after"], None
     if after is not None:
         try:
@@ -145,8 +181,8 @@ def forget(widget) -> None:
 
 
 def _bind_destroy(widget) -> None:
-    """Once per widget: its destruction cancels the look (an after() left on a closed window is a Tcl background
-    error, "invalid command name")."""
+    """Once per widget: its destruction drops the run and cancels the look (an after() left on a closed window is a
+    Tcl background error, "invalid command name"); it never waits for the worker."""
     if widget.__dict__.get("_vf1_reconcile_bound"):
         return
     widget.__dict__["_vf1_reconcile_bound"] = True
@@ -160,3 +196,23 @@ def _bind_destroy(widget) -> None:
 def running(widget) -> bool:
     """A reconciliation is still being looked for (the tests)."""
     return widget.__dict__.get(_STATE) is not None
+
+
+def wait_for_workers(timeout: float = 10.0) -> bool:
+    """Every reconciliation still running, waited for (`timeout` seconds at most in all): True when none is left.
+    At exit and in the tests' teardown (only there: a window's closing never waits), so no report is cut off partway
+    or written into a save folder after the patcher is done with it (a daemon thread is otherwise stopped wherever it
+    is when the patcher exits)."""
+    deadline = time.monotonic() + timeout
+    while True:
+        with _WORKERS_LOCK:
+            left = [worker for worker in _WORKERS if worker.is_alive()]
+        if not left:
+            return True
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            return False
+        left[0].join(remaining)
+
+
+atexit.register(wait_for_workers)

@@ -742,13 +742,43 @@ static void HistoryTrack(int slot, unsigned file, const char *text, unsigned len
     Known.ready = true;
 }
 
+// ---- "Appearance changed" waits for the family's next save (the owner, #13: as the Virtual Villagers patcher, whose
+// Parentage Export holds the record until the village is next saved: native/shared/appearance_log.h,
+// look_change_log.h). The game keeps a new look in the save only when it saves, so the log never runs ahead of the
+// save. Each record is made at once (the name, age and looks as they were at the change), kept here in order with
+// its save slot, and written by that slot's next save (SaveHook, before the Daily changes record), dated and numbered
+// then. A save of another slot leaves it waiting for its own. Start Over and a new family drop the slot's waiting
+// records with the rest of its history (WipeSlot). One still waiting when the game closes without saving is not
+// written: the save never kept that look either. When this store is full, a record is written at once (never lost).
+static const char kLooksKind[] = "Appearance changed";
+static const unsigned kHeldRecords = 512, kHeldBytes = 0x40000;
+static struct { int slot; unsigned at; } Held[kHeldRecords];
+static char HeldText[kHeldBytes];
+static unsigned HeldCount, HeldUsed;
+static bool gReleasingHeld;
+
+static bool HoldUntilSave(int slot, const char *lines) {
+    unsigned n = Length(lines) + 1;
+    if (HeldCount >= kHeldRecords || n > kHeldBytes - HeldUsed) return false;
+    Copy(HeldText + HeldUsed, lines, n);
+    Held[HeldCount].slot = slot;
+    Held[HeldCount].at = HeldUsed;
+    ++HeldCount;
+    HeldUsed += n;
+    return true;
+}
+
 // One record: the heading "[YYYY-MM-DD HH:MM:SS] <kind> <n>" (numbered per kind, as the Virtual Villagers logs
 // number theirs) and its "  Label: value" lines, then a blank line; appended to the newest file, or to a new
 // numbered file when the newest holds 2000 records. A new file opens with `header` when one is given (another slot's
-// own header: VF1Logs_RecordSlot), else with the family being played's.
+// own header: VF1Logs_RecordSlot), else with the family being played's. An "Appearance changed" record of the family
+// being played waits for the next save (HoldUntilSave).
 static void Write(int slot, const char *kind, const char *lines, bool backfilled = false, const char *header = 0) {
     char path[MAX_PATH + 64];
     if (slot < 1) return;
+    if (!backfilled && !header && !gReleasingHeld && SameText(kind, kLooksKind, sizeof(kLooksKind)) &&
+        HoldUntilSave(slot, lines))
+        return;
     unsigned number, records = 0, newest, high = 0;
     if (HistoryFresh(slot) || HistoryScan(slot)) {
         number = KnownHigh(kind, &high) ? high + 1 : NextNumber(slot, kind);
@@ -778,6 +808,29 @@ static void Write(int slot, const char *kind, const char *lines, bool backfilled
     bool written = AppendText(path, Line, t.n);
     if (written) ++VF1Logs_Status.records;
     HistoryTrack(slot, file, Line, t.n, written);
+}
+
+// The "Appearance changed" records waiting for `slot`'s save: written now, in order (`write`: the save keeps their
+// looks now), or dropped with the slot's history (WipeSlot). Another slot's stay, in order.
+static void ReleaseHeld(int slot, bool write) {
+    unsigned kept = 0, used = 0;
+    gReleasingHeld = true;
+    for (unsigned i = 0; i < HeldCount; ++i) {
+        const char *lines = HeldText + Held[i].at;
+        if (Held[i].slot == slot) {
+            if (write) Write(slot, kLooksKind, lines);
+            continue;
+        }
+        unsigned n = Length(lines) + 1;
+        if (used != Held[i].at) Copy(HeldText + used, lines, n);    // moves down: never over text still to read
+        Held[kept].slot = Held[i].slot;
+        Held[kept].at = used;
+        ++kept;
+        used += n;
+    }
+    HeldCount = kept;
+    HeldUsed = used;
+    gReleasingHeld = false;
 }
 
 // ---- remarriage: the spouse a person married before in the same generation and why they left ("died" or
@@ -1362,8 +1415,9 @@ static void DailySkipRecord(int slot, const char *kind, const wchar_t *lines) {
 // tree's page and report (.html, .txt). A link or junction is never followed or deleted (as VV's). A folder that
 // still holds something kept stays (RemoveDirectory refuses it). What it did is counted, for the record that says so
 // (`backups`: the slot folder's own Backups folder was there and kept; `deeper`: a Backups folder further down was;
-// `root`: the slot folder's path length, set by the outermost DeleteTree).
-static struct { unsigned removed, pictures, failed, backups, deeper, root; } Wiped;
+// `root`: the slot folder's path length, set by the outermost DeleteTree; `refused`: nothing was wiped, the slot
+// folder or a folder above it being a link, WipeFolder).
+static struct { unsigned removed, pictures, failed, backups, deeper, root, refused; } Wiped;
 
 static bool EndsWithText(const char *name, const char *tail) {
     unsigned n = Length(name), t = Length(tail);
@@ -1411,15 +1465,86 @@ static void DeleteTree(char *path, unsigned len, unsigned cap) {
     FindClose(h);
 }
 
+// ---- never through a link
+// DeleteTree skips every link inside the folder it is given, but not that folder: when the slot folder, or a folder
+// above it up to the save folder ("Virtual Families 1 Patcher"), is a link, everything in the place the link names
+// would go. The wipe is then refused and nothing is deleted. A link is FP's rule: a reparse point whose tag has the
+// name-surrogate bit (a directory junction, a symbolic link); a OneDrive placeholder is a reparse point but not a
+// link. The save folder itself is not asked about: it may be kept elsewhere through a link, and the patcher's own
+// walks begin at it too. Asked with the wide calls in the \\?\ form, so a path past MAX_PATH is asked as it is.
+static const DWORD kNameSurrogate = 0x20000000u;      // IsReparseTagNameSurrogate
+
+// Whether the folder that is the first `n` characters of `path` is a link; one that cannot be asked about counts as
+// one (it is never wiped).
+static bool IsLinkFolder(const char *path, unsigned n) {
+    wchar_t wide[MAX_PATH + 96];
+    const unsigned room = sizeof(wide) / sizeof(wide[0]);
+    unsigned at = 0;
+    const wchar_t *prefix = L"";
+    if (n >= 2 && path[0] == '\\' && path[1] == '\\') { prefix = L"\\\\?\\UNC\\"; path += 2; n -= 2; }
+    else if (n >= 2 && path[1] == ':') prefix = L"\\\\?\\";
+    while (prefix[at]) { wide[at] = prefix[at]; ++at; }
+    int got = n ? MultiByteToWideChar(CP_ACP, 0, path, (int)n, wide + at, (int)(room - at - 1)) : 0;
+    if (got <= 0) return true;
+    for (unsigned i = at; i < at + (unsigned)got; ++i) if (wide[i] == L'/') wide[i] = L'\\';
+    wide[at + (unsigned)got] = 0;
+    DWORD a = GetFileAttributesW(wide);
+    if (a == INVALID_FILE_ATTRIBUTES || !(a & FILE_ATTRIBUTE_REPARSE_POINT)) return false;
+    WIN32_FIND_DATAW found;
+    HANDLE h = FindFirstFileW(wide, &found);           // the folder's own entry: its reparse tag in dwReserved0
+    if (h == INVALID_HANDLE_VALUE) return true;
+    FindClose(h);
+    return (found.dwReserved0 & kNameSurrogate) != 0;
+}
+
+// The first link among the folders of `path` (`len` characters), from the folder itself up to, not including, the
+// save folder (its first `keep` characters): that link's length, 0 when there is none.
+static unsigned LinkOnTheWay(const char *path, unsigned len, unsigned keep) {
+    unsigned end = len;
+    while (end > keep) {
+        if (IsLinkFolder(path, end)) return end;
+        while (end > keep && path[end - 1] != '\\' && path[end - 1] != '/') --end;
+        if (end > keep) --end;                         // the separator
+    }
+    return 0;
+}
+
+// The folder a wipe was last refused at (WipeFolder), for the log.
+static char WipeRefusedAt[MAX_PATH + 64];
+
+// The wipe of the folder `path` (`len` characters, the save folder its first `keep`): DeleteTree, or, when the folder
+// or one above it is a link, nothing at all, with a line in vf1logs.log naming that folder (and Wiped.refused for the
+// record). False when refused.
+static bool WipeFolder(char *path, unsigned len, unsigned keep, unsigned cap) {
+    unsigned link = LinkOnTheWay(path, len, keep);
+    if (link) {
+        unsigned n = link < sizeof(WipeRefusedAt) ? link : (unsigned)sizeof(WipeRefusedAt) - 1;
+        Copy(WipeRefusedAt, path, n);
+        WipeRefusedAt[n] = 0;
+        Wiped.refused = 1;
+        char line[sizeof(WipeRefusedAt) + 128];
+        Text t;
+        t.Init(line, sizeof(line));
+        t.S("Wipe refused (nothing deleted): this folder is a link (a junction or a symbolic link) to another place: ")
+            .S(WipeRefusedAt);
+        Log(line);
+        return false;
+    }
+    DeleteTree(path, len, cap);
+    return true;
+}
+
 static void WipeSlot(int slot) {
     char path[MAX_PATH + 64];
     Text t;
     t.Init(path, sizeof(path));
     Zero(&Wiped, sizeof(Wiped));
     if (!SlotRoot(slot, t)) return;
-    DeleteTree(path, t.n, sizeof(path));
+    // SlotRoot: <save folder>Virtual Families 1 Patcher\Save <1-5>
+    WipeFolder(path, t.n, t.n - (unsigned)(sizeof(kSaves) - 1) - 1, sizeof(path));
     HistoryForget();
     if (slot == Daily.slot) DailyForget();        // its Daily Changes file went with the folder
+    ReleaseHeld(slot, false);                     // its waiting "Appearance changed" records went with its history
     ++VF1Logs_Status.wipes;
 }
 
@@ -1427,7 +1552,8 @@ static void WipeSlot(int slot) {
 // when an earlier family's files were there): "  Removed: <n> files (...)"; "  Kept: " with the Backups folder when
 // the slot folder has one, else "a Backups folder" when only a deeper one was kept, and "<k> pictures" (every kept
 // picture) when any, left out when nothing was kept; and
-// "  Not removed: <f> files (in use or read-only)" when any could not be deleted.
+// "  Not removed: <f> files (in use or read-only)" when any could not be deleted, or "  Not removed: everything (...)"
+// when the wipe was refused (WipeFolder: a link).
 static void WipedLines(Text &t) {
     t.S("  Removed: ").U(Wiped.removed).S(Wiped.removed == 1 ? " file" : " files")
         .S(" (the logs, the statistics, the data, and the Family Tree page and report)").NL();
@@ -1441,6 +1567,8 @@ static void WipedLines(Text &t) {
     }
     if (Wiped.failed) t.S("  Not removed: ").U(Wiped.failed).S(Wiped.failed == 1 ? " file" : " files")
                           .S(" (in use or read-only)").NL();
+    if (Wiped.refused) t.S("  Not removed: everything (the slot's folder, or a folder above it, is a link to another "
+                           "place: a junction or a symbolic link is never wiped through)").NL();
 }
 
 // ================================================================ the events
@@ -1717,7 +1845,7 @@ static void OnGeneration(const unsigned char *v, int peep, int before) {
             // After Start Over its own record (written then, with its date) opens the new log.
             WipeSlot(slot);
             // an earlier family's files (not after Start Over, whose own record already says what went): said
-            cleared = turn != TURN_STARTED_OVER && (Wiped.removed || Wiped.failed);
+            cleared = turn != TURN_STARTED_OVER && (Wiped.removed || Wiped.failed || Wiped.refused);
             CreateLog(slot);
             char path[MAX_PATH + 64];
             if (turn == TURN_STARTED_OVER && KeptLength && HistoryFile(slot, 1, path, sizeof(path)) &&
@@ -2589,7 +2717,8 @@ static void __fastcall RestartHook(void *state, void *) {
         WipeSlot(slot);
         Text t;
         t.Init(Body, sizeof(Body));
-        t.S("  The earlier family's history was cleared.").NL();
+        t.S(Wiped.refused ? "  The earlier family's history was not cleared." :
+                            "  The earlier family's history was cleared.").NL();
         WipedLines(t);
         Write(slot, "Start Over", Body);
     }
@@ -2748,6 +2877,7 @@ static void StatisticsAfterSave(int slot) {
 static bool __fastcall SaveHook(void *state, void *, int slot) {
     bool ok = NextSave(state, slot);
     if (ok && slot >= 1 && slot <= 5) {
+        ReleaseHeld(slot, true);           // "Appearance changed": the save keeps the new looks now
         DailySaved(slot);                  // the Daily changes record (a day's end), its file first
         StatisticsAfterSave(slot);
     }

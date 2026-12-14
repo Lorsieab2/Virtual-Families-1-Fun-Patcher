@@ -674,6 +674,14 @@
    ]
   },
   {
+   "name": "copy_slot.link_in_the_way",
+   "english": "{link} is a link (a junction or a symbolic link) to another place. Nothing is ever written, moved or deleted through a link, so nothing was changed.",
+   "room": 444,
+   "where": [
+    "patcher/vf1_copy_slot.py"
+   ]
+  },
+  {
    "name": "copy_slot.menu_not_readable",
    "english": "The slot menu file {file} is not one this tool can read.",
    "room": 168,
@@ -7277,6 +7285,30 @@
    ]
   },
   {
+   "name": "gui.copied_time_skip",
+   "english": "Not copied: the time skip under way in Save {source} (years lived: {done} of {years}). It goes on in Save {source}; Save {target} starts with no time skip, so it is never lived or paid for twice.",
+   "room": 585,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.copied_time_skip_log",
+   "english": "Copy Player Slot: Save {source}'s time skip under way (years lived: {done} of {years}; price paid: {paid}) was left out of the copy: {file}.",
+   "room": 420,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.copied_time_skip_older",
+   "english": "Not copied: the time skip under way in {save}, an older save of Save {source} (years lived: {done} of {years}).",
+   "room": 333,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
    "name": "gui.copy_button",
    "english": "Copy",
    "room": 80,
@@ -7336,6 +7368,14 @@
    "name": "gui.copy_intro_move",
    "english": "Move instead takes the family itself, keeping its name, to the other slot with everything tied to its slot -- its save and the game's older copies of it, its Family History log, Family Tree files, Children, Outfits, Names and Slot files -- and leaves its slot empty. You see every file before saying Yes; the folder is backed up first (\"before move\").",
    "room": 1000,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.copy_intro_time_skip",
+   "english": "A time skip under way is not copied: it goes on in its own slot, so it is never lived or paid for twice, and the message after the copy says so. Move and Delete take it with the slot.",
+   "room": 549,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -8400,6 +8440,14 @@
    "name": "gui.link.unicode_font",
    "english": "Unicode Font...",
    "room": 80,
+   "where": [
+    "patcher/vf1_patcher_gui.py"
+   ]
+  },
+  {
+   "name": "gui.link_skipped_log",
+   "english": "{tool}: skipped {path}: it is a link (a junction or a symbolic link) to another place, which is never followed, copied, moved or deleted through.",
+   "room": 435,
    "where": [
     "patcher/vf1_patcher_gui.py"
    ]
@@ -26561,6 +26609,14 @@
    ]
   },
   {
+   "name": "save_backup.link_in_the_way",
+   "english": "This backup cannot be restored: {file} would be written through {link}, a link (a junction or a symbolic link) to another place. Nothing was changed.",
+   "room": 447,
+   "where": [
+    "patcher/vf1_save_backup.py"
+   ]
+  },
+  {
    "name": "save_backup.no_files",
    "english": "(no files)",
    "room": 80,
@@ -26628,6 +26684,14 @@
    "name": "save_backup.not_deleted",
    "english": "The backup could not be deleted ({error}); nothing was deleted. If another program has it open, close that and try again.",
    "room": 363,
+   "where": [
+    "patcher/vf1_save_backup.py"
+   ]
+  },
+  {
+   "name": "save_backup.not_inside",
+   "english": "This backup cannot be restored: {file} is not a place inside {folder}. Nothing was changed.",
+   "room": 273,
    "where": [
     "patcher/vf1_save_backup.py"
    ]
@@ -27442,7 +27506,7 @@
   },
   {
    "name": "setting.AllChildrenCollectTogether.description.2",
-   "english": "The other children run over and pick it up, for show only: they already have it, so it counts even if they are interrupted or the item is gone. Nobody gets two of one item, even when dropped on it again. A child is anyone under 14 who is at home and can be dragged (the game's own rules); teens, grown-ups, anyone away at school and messes (socks, wrappers, weeds) are left out, and dropping a grown-up on an item is unchanged. Each such drop is written to the Family History log as a \"Collected together\" record naming the item and who got it.",
+   "english": "The other children run over and pick it up, for show only: they already have it, so it counts even if they are interrupted or the item is gone. Nobody gets two of one item, even when dropped on it again. A child dropped with no other child at home is credited the same way, at the drop. A child is anyone under 14 who is at home and can be dragged (the game's own rules); teens, grown-ups, anyone away at school and messes (socks, wrappers, weeds) are left out, and dropping a grown-up on an item is unchanged.",
    "room": 1000,
    "where": [
     "patcher/manifest.json"
@@ -27450,8 +27514,8 @@
   },
   {
    "name": "setting.AllChildrenCollectTogether.description.3",
-   "english": "Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game. **Needs no other patch; the Family History Log writes its records.**",
-   "room": 501,
+   "english": "Each such drop is written to the Family History log as a \"Collected together\" record naming the item and who got it. Off by default; Select All Patches and Owner's Defaults tick it. Not yet tested in a running game. **Needs no other patch; the Family History Log writes its records.**",
+   "room": 852,
    "where": [
     "patcher/manifest.json"
    ]

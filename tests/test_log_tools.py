@@ -18,7 +18,7 @@ import vf1_log_tools as lt
 import vf1_names
 import vf1_save as vs
 import vf1_save_backup as sb
-from save_snapshots import without_reconciliation_reports
+from save_snapshots import wait_for_reports, without_reconciliation_reports
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "vf1_saves"
 NOW = datetime(2026, 12, 3, 12, 0, 0)
@@ -85,6 +85,7 @@ def history_file(folder: Path, k: int = 1) -> Path:
 
 
 def tree(folder: Path) -> dict[str, bytes]:
+    wait_for_reports()                      # no reconciliation report half-written while the folder is read
     return {p.relative_to(folder).as_posix(): p.read_bytes() for p in folder.rglob("*")
             if p.is_file() and sb.BACKUPS_FOLDER not in p.relative_to(folder).parts}
 
@@ -275,8 +276,8 @@ def test_repair_backs_up_first_and_does_only_what_was_ticked(folder, monkeypatch
     assert (folder / "Virtual Families1.ldw").read_bytes() == data      # not ticked: left as it is
     backups = sb.list_backups(folder)
     assert len(backups) == 1 and backups[0].before_repair and backups[0].label.endswith("(before repair)")
-    copy = backups[0].path / log.relative_to(folder)
-    assert copy.read_bytes() == cut
+    copy = sb.backup_contents(backups[0].path)[log.relative_to(folder)]     # a long one in its Long Paths folder
+    assert sb.lp.long_path(copy).read_bytes() == cut
     assert [r.id for r in result.done] == ["end_cut_records"]
     assert "(before repair)" in lt.describe(result)
     assert [r.id for r in lt.check(folder, 1).repairs] == ["reset_values"]

@@ -1506,3 +1506,17 @@ def test_the_custom_events_windows_are_vvs_with_cancel_and_save_beside_the_saves
         assert f"CE_MAX_{name} = {value}" in inc, name
     assert "CE_MAX_CHOICES = 4" in inc and "CE_MAX_OUTCOMES = 8" in inc and "CE_MAX_EFFECTS = 16" in inc
     assert f"kCeSickFilter = 1u << {ce.FILTER_IDS.index('F08')};" in inc
+
+
+def test_the_upgrades_menu_ends_as_vvs_menus():
+    """The owner (2026-12-13, batch A #24): the Upgrades Menu ends as VV's menus do (the Origins Upgrades menu,
+    vv5_task9_origins.rc:153-154): the line "Press ESC to exit this menu." and a Cancel button (IDCANCEL, as Esc), no
+    Close."""
+    src = SOURCE.read_text(encoding="utf-8")
+    body = src[src.index("static Template &UpgradesTemplate()"):]
+    body = body[:body.index("\n}")]
+    assert 't.Item(STATIC, SS_CENTER, 10, 360, 200, 9, -1, TR_N(L"Press ESC to exit this menu."));' in body
+    assert 't.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 75, 372, 70, 14, IDCANCEL, TR_N(L"Cancel"));' in body
+    assert 'L"Close"' not in body and "IDOK" not in body
+    proc = src[src.index("static INT_PTR CALLBACK UpgradesProc("):src.index("static Template &UpgradesTemplate()")]
+    assert "case IDOK: case IDCANCEL: EndDialog(dlg, 0); break;" in proc

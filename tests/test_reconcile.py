@@ -8,10 +8,14 @@ Every save, log and folder here is synthetic, built in tmp_path; no real save, g
 from __future__ import annotations
 
 import hashlib
+import inspect
 import os
 import struct
+import subprocess
 import sys
+import textwrap
 import threading
+import time
 import tkinter as tk
 from datetime import timedelta
 from pathlib import Path
@@ -300,11 +304,18 @@ def test_a_picker_closed_before_the_summary_comes_is_left_alone(watched, family,
     var = tk.StringVar(window)
     view.show(window, var, family, 1)
     _pump(watched, 0.4)                     # it has looked at least twice
-    window.destroy()
-    go.set()
+    backstop = threading.Timer(2.0, go.set)     # (were the closing to wait for its worker, not for long)
+    backstop.start()
+    started = time.monotonic()
+    window.destroy()                        # the worker is still reading
+    assert time.monotonic() - started < 0.5, "closing the picker waited for its worker"
+    backstop.cancel()
+    go.set()                                # the read ends after the window has gone
+    assert view.wait_for_workers(10)
     _pump(watched, 0.6)
     assert watched.tk.off_main == []
     assert watched.bg_errors == [], "the closed picker's look at the queue was left pending"
+    assert not rc.report_path(family, 1).exists(), "a closed picker's worker wrote its report afterwards"
 
 
 @win
@@ -414,3 +425,283 @@ def test_a_report_past_max_path_is_written_and_read_and_shown_plain(watched, fam
                               "1 Reconciliation - Save 1.txt.")
     assert PREFIX not in var.get() and "//?/" not in var.get()
     window.destroy()
+
+
+# The worker and the window's closing (owner's rule: nothing is written into a save folder once the patcher is done
+# with it; Check writes the report, so a test's folder was sometimes removed while a late report was being made,
+# "[WinError 145] The directory is not empty: ...\\Logs\\Reconciliation").
+
+class _Window:
+    """Just enough of a Tk window for the view (after, after_cancel, bind), with no Tk: the worker's timing alone."""
+
+    def __init__(self):
+        self.calls = []
+
+    def after(self, ms, callback):
+        self.calls.append(callback)
+        return len(self.calls)
+
+    def after_cancel(self, job):
+        pass
+
+    def bind(self, *args, **kwargs):
+        pass
+
+
+class _Var:
+    def __init__(self):
+        self.value = ""
+
+    def set(self, value):
+        self.value = value
+
+    def get(self):
+        return self.value
+
+
+def test_a_dropped_family_never_has_its_report_written_afterwards(family, monkeypatch):
+    go = threading.Event()
+    real = rc.reconcile
+
+    def slow(folder, slot, answered=None):
+        go.wait(10)
+        return real(folder, slot, answered)
+    monkeypatch.setattr(rc, "reconcile", slow)
+    window = _Window()
+    view.watch(window, _Var(), family, 1)
+    view.forget(window)                     # another family chosen, or no family: it does not wait
+    go.set()
+    assert view.wait_for_workers(10)
+    assert not rc.report_path(family, 1).exists()
+
+
+@win
+def test_closing_while_the_report_is_written_returns_at_once(watched, family, monkeypatch):
+    from test_workers_never_touch_tk import _pump
+    writing, finish, finished = threading.Event(), threading.Event(), []
+    real = rc.export
+
+    def slow_export(rec):
+        writing.set()
+        finish.wait(10)
+        path = real(rec)
+        finished.append(path)
+        return path
+    monkeypatch.setattr(rc, "export", slow_export)
+    window = tk.Toplevel(watched)
+    view.show(window, tk.StringVar(window), family, 1)
+    assert writing.wait(10)                 # the worker is inside the export gate, writing the report
+    backstop = threading.Timer(2.0, finish.set)     # (were the closing to wait for the write, not for long)
+    backstop.start()
+    started = time.monotonic()
+    window.destroy()
+    assert time.monotonic() - started < 0.5, "closing the picker waited for its report to be written"
+    backstop.cancel()
+    finish.set()
+    assert view.wait_for_workers(10)
+    assert finished and finished[0].exists(), "the write already started was not finished"
+    _pump(watched, 0.4)
+    assert watched.tk.off_main == []
+    assert watched.bg_errors == []
+
+
+@win
+def test_a_run_closed_on_its_way_to_the_export_gate_writes_nothing(watched, family, monkeypatch):
+    from test_workers_never_touch_tk import _pump
+    writing, finish, read, exports = threading.Event(), threading.Event(), threading.Event(), []
+    real_reconcile, real_export = rc.reconcile, rc.export
+
+    def reconcile(folder, slot, answered=None):
+        rec = real_reconcile(folder, slot, answered)
+        if exports:                         # the second picker's run: read, and on its way to the gate
+            read.set()
+        return rec
+
+    def export(rec):
+        exports.append(rec)
+        if len(exports) == 1:               # the first picker's report: the gate held while it is written
+            writing.set()
+            finish.wait(10)
+        return real_export(rec)
+    monkeypatch.setattr(rc, "reconcile", reconcile)
+    monkeypatch.setattr(rc, "export", export)
+    first, second = tk.Toplevel(watched), tk.Toplevel(watched)
+    view.show(first, tk.StringVar(first), family, 1)
+    assert writing.wait(10)
+    view.show(second, tk.StringVar(second), family, 1)
+    assert read.wait(10)
+    time.sleep(0.1)                         # the second run waits at the gate (or is about to)
+    backstop = threading.Timer(2.0, finish.set)
+    backstop.start()
+    started = time.monotonic()
+    second.destroy()
+    assert time.monotonic() - started < 0.5, "closing the picker waited for its worker"
+    backstop.cancel()
+    finish.set()                            # the first report is written and the gate opens
+    assert view.wait_for_workers(10)
+    assert len(exports) == 1, "a run whose picker closed wrote its report afterwards"
+    first.destroy()
+    _pump(watched, 0.4)
+    assert watched.tk.off_main == []
+    assert watched.bg_errors == []
+
+
+_EXIT_SCRIPT = textwrap.dedent("""
+    import sys
+    import time
+    from pathlib import Path
+
+    sys.path.insert(0, sys.argv[1])
+    import vf1_reconcile_view as view
+
+    class Window:
+        def after(self, ms, callback):
+            return 1
+
+        def after_cancel(self, job):
+            pass
+
+        def bind(self, *args, **kwargs):
+            pass
+
+    class Var:
+        def set(self, value):
+            pass
+
+    def reconcile(folder, slot, answered=None):
+        time.sleep(0.5)
+        return "read"
+
+    def export(rec):
+        marker = Path(sys.argv[2])
+        marker.write_text(rec, encoding="utf-8")
+        return marker
+
+    view.reconcile.reconcile, view.reconcile.export = reconcile, export
+    view.watch(Window(), Var(), Path(sys.argv[2]).parent, 1)
+    # The patcher exits here, its worker still reading.
+""")
+
+
+def test_the_patchers_exit_waits_for_a_running_worker(tmp_path):
+    assert inspect.signature(view.wait_for_workers).parameters["timeout"].default == 10.0, \
+        "the patcher's exit waits 10 seconds at most"
+    marker = tmp_path / "written.txt"
+    done = subprocess.run([sys.executable, "-c", _EXIT_SCRIPT, str(ROOT / "patcher"), str(marker)],
+                          capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert marker.is_file() and marker.read_text(encoding="utf-8") == "read", \
+        "the patcher exited without waiting for its worker"
+
+
+def test_wait_for_workers_waits_for_every_worker(family, monkeypatch):
+    go = threading.Event()
+    real = rc.reconcile
+
+    def slow(folder, slot, answered=None):
+        go.wait(10)
+        return real(folder, slot, answered)
+    monkeypatch.setattr(rc, "reconcile", slow)
+    window = _Window()
+    view.watch(window, _Var(), family, 1)
+    assert not view.wait_for_workers(0.2)   # still reading
+    go.set()
+    assert view.wait_for_workers(10)
+    assert rc.report_path(family, 1).exists()   # nobody dropped it: its report is written, then it is done
+
+
+# Writing the report: every write has its own temporary file in the report's folder, and the write and its move into
+# place are made under one gate (two writes of one report once used one ".tmp" name: one's move took the file from
+# under the other, FileNotFoundError, or the other still had it open, PermissionError).
+
+def _leftovers(folder: Path) -> list:
+    return sorted(p.name for p in rc.report_path(folder, 1).parent.glob("*.tmp"))
+
+
+def test_writes_of_one_report_at_once_never_clash(family):
+    rec = rc.reconcile(family, 1)
+    expected = rc.export(rec).read_bytes()  # one write alone
+    for _round in range(40):
+        barrier, errors = threading.Barrier(4), []
+
+        def write() -> None:
+            barrier.wait(10)
+            try:
+                rc.export(rec)
+            except Exception as exc:        # noqa: BLE001 -- any of them is the failure looked for
+                errors.append(exc)
+        threads = [threading.Thread(target=write) for _ in range(4)]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(30)
+        assert errors == []
+        report = rc.report_path(family, 1).read_bytes()
+        assert report.splitlines()[3:] == expected.splitlines()[3:], "the report is whole"   # past its time
+        assert _leftovers(family) == []
+
+
+def test_a_failed_write_removes_its_own_temporary_file_only(family, monkeypatch):
+    rec = rc.reconcile(family, 1)
+    folder = rc.report_path(family, 1).parent
+    folder.mkdir(parents=True)
+    others = [folder / (rc.report_path(family, 1).name + ".1-2-3.tmp"), folder / "someone else's.tmp"]
+    for other in others:
+        other.write_bytes(b"not this write's")
+
+    def fail(*_args):
+        raise PermissionError("in use")
+    monkeypatch.setattr(rc.os, "replace", fail)
+    with pytest.raises(PermissionError):
+        rc.export(rec)
+    monkeypatch.undo()
+    assert _leftovers(family) == sorted(p.name for p in others), "only its own temporary file is removed"
+    assert all(other.read_bytes() == b"not this write's" for other in others)
+    assert not rc.report_path(family, 1).exists()
+
+
+def test_the_write_and_its_move_into_place_are_made_under_the_gate(family, monkeypatch):
+    assert view._EXPORT_GATE is rc.EXPORT_GATE, "the pickers' stop check and the write share one gate"
+    rec = rc.reconcile(family, 1)
+    seen = []
+    real_replace = rc.os.replace
+
+    def free() -> bool:                     # the gate, tried from another thread
+        box = []
+
+        def attempt() -> None:
+            box.append(rc.EXPORT_GATE.acquire(blocking=False))
+            if box[0]:
+                rc.EXPORT_GATE.release()
+        thread = threading.Thread(target=attempt)
+        thread.start()
+        thread.join(10)
+        return box[0]
+
+    def replace(source, target):
+        seen.append((Path(source).name, Path(source).exists(), free()))
+        return real_replace(source, target)
+    monkeypatch.setattr(rc.os, "replace", replace)
+    rc.export(rec)
+    rc.export(rec)
+    monkeypatch.undo()
+    assert len(seen) == 2 and all(written and not gate_free for _name, written, gate_free in seen)
+    assert seen[0][0] != seen[1][0], "each write has its own temporary file"
+    assert all(name.startswith(rc.report_path(family, 1).name + ".") and name.endswith(".tmp") for name, *_ in seen)
+    assert free(), "the gate is let go once the report is in place"
+
+
+def test_a_save_folders_snapshot_waits_for_a_report_being_made(family, monkeypatch):
+    from test_log_tools import tree
+    go = threading.Event()
+    real = rc.reconcile
+
+    def slow(folder, slot, answered=None):
+        go.wait(10)
+        return real(folder, slot, answered)
+    monkeypatch.setattr(rc, "reconcile", slow)
+    view.watch(_Window(), _Var(), family, 1)
+    threading.Timer(0.3, go.set).start()
+    snapshot = tree(family)                 # no report's temporary file read while it is written or moved
+    name = rc.report_path(family, 1).relative_to(family).as_posix()
+    assert name in snapshot and not [key for key in snapshot if key.endswith(".tmp")]

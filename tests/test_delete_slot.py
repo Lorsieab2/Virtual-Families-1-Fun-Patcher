@@ -91,11 +91,12 @@ def test_every_file_of_the_slot_goes_but_pictures(full):
     rel = lambda p: p.relative_to(save).as_posix()              # noqa: E731
     files = {rel(p) for p in plan.files}
     pictures = {rel(p) for p in plan.pictures}
-    b = rel(backup)
+    # Each of the backup's files where it is (a long one -- a deep temporary folder -- in its Long Paths folder).
+    inside = {r.as_posix(): rel(p) for r, p in sb.backup_contents(backup).items()}
     assert pictures == {f"{ROOT1}/Family Tree/Virtual Families 1 Family Tree - Save 1.png",
                         f"{ROOT1}/Family Tree/Virtual Families 1 Family Tree - Save 1 - Page 2.png",
-                        f"{b}/{ROOT1}/Family Tree/Virtual Families 1 Family Tree - Save 1.png",
-                        f"{b}/{ROOT1}/Family Tree/Virtual Families 1 Family Tree - Save 1 - Page 2.png",
+                        inside[f"{ROOT1}/Family Tree/Virtual Families 1 Family Tree - Save 1.png"],
+                        inside[f"{ROOT1}/Family Tree/Virtual Families 1 Family Tree - Save 1 - Page 2.png"],
                         "Backups/Replaced by copy 2026-10-30 10-00-00 - Save 1 - Older/photo.jpg"}
     expected_live = {
         "Virtual Families1.ldw", "Virtual Families21.ldw", "Virtual Families41.ldw", f"{DATA}/Slot 1.ini",
@@ -105,7 +106,7 @@ def test_every_file_of_the_slot_goes_but_pictures(full):
         f"{ROOT1}/Data/Family Tree/Virtual Families 1 Family Tree - Save 1.tree",
         f"{ROOT1}/Data/Family Tree/Virtual Families 1 Family Tree Edits - Save 1.json",
         f"{ROOT1}/Family Tree/Virtual Families 1 Family Tree - Save 1.html", f"{ROOT1}/Backups/old.txt"}
-    assert files == expected_live | {f"{b}/{k}" for k in expected_live} | {
+    assert files == expected_live | {inside[k] for k in expected_live} | {
         "Backups/Replaced by copy 2026-10-30 10-00-00 - Save 1 - Older/Virtual Families1.ldw",
         f"Backups/Replaced by copy 2026-10-30 10-00-00 - Save 1 - Older/{DATA}/Slot 1.ini"}
     recycle = Bin(save)
@@ -260,3 +261,24 @@ def test_a_running_game_sends_nothing(full):
     with pytest.raises(ds.GameRunning):
         ds.delete_slot(save, 1, processes=Processes([77]), now=NOW, recycle=bin_)
     assert bin_.calls == [] and everything(save) == before
+
+
+def test_the_time_skip_files_go_to_the_recycle_bin_with_the_slot(save):
+    """vf1fun's Time Skip files of S, S+20 and S+40 (and one it set aside) are the slot's, in the save folder and in a
+    whole-folder backup, and go to the Recycle Bin as the other sidecars; another slot's stays."""
+    from test_copy_slot import TIME_SKIP, put_time_skips
+    files = put_time_skips(save)
+    backup = sb.copy_save_folder(save, NOW).backup_folder
+    ours = {key for key in files if "Families4." not in key}
+    plan = ds.plan_delete(save, 1)
+    listed = {p.relative_to(save).as_posix() for p in plan.files}
+    inside = {r.as_posix(): p.relative_to(save).as_posix() for r, p in sb.backup_contents(backup).items()}
+    assert ours <= listed and {inside[key] for key in ours} <= listed
+    assert f"{TIME_SKIP}/Virtual Families4.ldw.dat" not in listed
+    bin_ = Bin(save)
+    result = ds.delete_slot(save, 1, processes=Processes(), now=NOW, expected=plan.signature(), recycle=bin_)
+    assert result.problem is None
+    after = everything(save)
+    assert not ours & set(after) and not {inside[key] for key in ours} & set(after)
+    assert {str(save / key) for key in ours} <= {str(p) for p in bin_.files}
+    assert after[f"{TIME_SKIP}/Virtual Families4.ldw.dat"] == files[f"{TIME_SKIP}/Virtual Families4.ldw.dat"]

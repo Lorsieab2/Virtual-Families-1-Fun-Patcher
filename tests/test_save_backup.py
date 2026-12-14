@@ -68,6 +68,13 @@ def tree(folder: Path) -> dict[str, bytes]:
             if p.is_file() and sb.BACKUPS_FOLDER not in p.relative_to(folder).parts}
 
 
+def held(backup: Path) -> dict[str, bytes]:
+    """A backup's files at their own places (backup_contents: a file whose place in the backup would run past 259
+    characters -- a deep temporary folder -- is kept in its Long Paths folder)."""
+    return {relative.as_posix(): sb.lp.long_path(path).read_bytes()
+            for relative, path in sb.backup_contents(backup).items()}
+
+
 def test_finds_the_modded_save_folder_and_never_the_stock_one(documents):
     found = sb.find_save_folders(documents)
     assert [p.name for p in found] == ["Virtual Families - Modded"]
@@ -96,12 +103,13 @@ def test_backup_copies_every_file_into_a_dated_folder_and_verifies_it(save):
     result = sb.back_up_save_folder(save, FakeProcesses(), NOW)
     assert result.backup_folder == save / "Backups" / "Backup 2026-10-24 12-00-00"
     assert result.file_count == len(before) == 9
-    assert tree(result.backup_folder) == before                       # every file, nested ones too
+    assert held(result.backup_folder) == before                       # every file, nested ones too
     assert tree(save) == before                                       # the saves themselves are untouched
     assert result.paused == 0 and result.resume_problems == []
     assert all(len(f.sha256) == 64 for f in result.files)
+    stored = sb.backup_contents(result.backup_folder)
     for relative in before:                                          # the original's modified time is kept
-        assert (result.backup_folder / relative).stat().st_mtime_ns == (save / relative).stat().st_mtime_ns
+        assert sb.lp.long_path(stored[Path(relative)]).stat().st_mtime_ns == (save / relative).stat().st_mtime_ns
 
 
 def test_a_second_backup_never_replaces_or_contains_the_first(save):
@@ -255,10 +263,10 @@ def test_whole_folder_restore_confirms_by_plan_backs_up_first_and_matches_the_ba
     result = sb.restore_backup(save, backup, None, FakeProcesses(), NOW + timedelta(hours=1))
     assert tree(save) == original
     assert result.before_restore.backup_folder.name == "Backup 2026-10-24 13-00-00 (before restore)"
-    assert tree(result.before_restore.backup_folder) == damaged         # what it replaced is kept
+    assert held(result.before_restore.backup_folder) == damaged         # what it replaced is kept
     assert not list(save.rglob("*.tmp"))
     assert [i.before_restore for i in sb.list_backups(save)] == [True, False]
-    assert tree(backup) == original                                    # the backup itself is never changed
+    assert held(backup) == original                                    # the backup itself is never changed
 
 
 def test_restoring_one_slot_leaves_the_other_slots_alone(save):

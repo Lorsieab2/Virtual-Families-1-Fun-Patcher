@@ -87,6 +87,13 @@ def snapshot(folder):
                                            if p.is_file() and "Backups" not in p.relative_to(folder).parts})
 
 
+def held(backup):
+    """A backup's files at their own places, as snapshot() names them (a long one -- a deep temporary folder -- is kept
+    in the backup's Long Paths folder: sb.backup_contents)."""
+    return without_reconciliation_reports({r.as_posix(): sb.lp.long_path(p).read_bytes()
+                                           for r, p in sb.backup_contents(backup).items()})
+
+
 def test_the_tools_tab_has_both_tools_each_with_a_question_mark(app):
     assert [app.sections.tab(t, "text") for t in app.sections.tabs()] == ["Patches", "Upscaling", "Tools"]
     tools = app.root.nametowidget(app.sections.tabs()[2])
@@ -122,7 +129,7 @@ def test_back_up_saves_pre_ticks_the_patchers_folder_and_backs_it_up(app, save):
     assert snapshot(save) == before                                    # the saves themselves are untouched
     backups = sb.list_backups(save)
     assert len(backups) == 1 and backups[0].file_count == 4 and backups[0].slots == [1, 2]
-    assert snapshot(backups[0].path) == before
+    assert held(backups[0].path) == before
     assert app.status_var.get() == "Back Up Saves: 1 of 1 save folder(s) backed up."
     results = [w for w in app.root.winfo_children() if isinstance(w, tk.Toplevel)]
     assert results and any("Backed up 4 file(s)" in t for t in text_of(results[-1]))
@@ -176,7 +183,7 @@ def test_restore_never_replaces_without_confirming_and_backs_up_what_it_replaces
     assert snapshot(save) == original
     backups = sb.list_backups(save)
     assert [b.before_restore for b in backups] == [True, False]
-    assert snapshot(backups[0].path) == damaged                       # what the restore replaced is kept
+    assert held(backups[0].path) == damaged                           # what the restore replaced is kept
     assert app.shown[-1][0] == "showinfo" and "Your saves from before the restore are in" in app.shown[-1][1][1]
     assert dialog._vf1_listbox.size() == 2                           # the list refreshes with the safety backup
     dialog.destroy()
@@ -373,6 +380,33 @@ def test_copy_player_slot_asks_then_copies_and_reports(app, save, monkeypatch):
     assert dialog._vf1_source_list.get(0, "end")[-1] == "Save 4: Jones Two"
     assert dialog._vf1_target_list.get(0, "end")[3] == "Save 4: Jones Two"
     assert sb.list_backups(save)[0].before_copy
+    dialog.destroy()
+
+
+def test_copy_player_slot_says_a_time_skip_under_way_was_not_copied(app, save, monkeypatch):
+    """Copy leaves a time skip under way out (paid for once; the copy would be a second, unpaid one) and says so in
+    its message and in the Run Log."""
+    import vf1_copy_slot as cs
+    from test_copy_slot import time_skip_file
+    copy_form_saves(save)
+    skips = save / sb.PATCHER_DATA_FOLDER / "Time Skip"
+    skips.mkdir()
+    (skips / "Virtual Families2.ldw.dat").write_bytes(time_skip_file((save / "Virtual Families2.ldw").read_bytes(),
+                                                                     20, 6, True))
+    monkeypatch.setattr(app, "_ask_copy", lambda parent, text: True)
+    monkeypatch.setattr(cs.save_backup, "WindowsProcesses", NoProcesses)
+    dialog = app._show_copy_dialog(app._save_folders()[1])
+    dialog._vf1_choose(1, 3)
+    dialog._vf1_name_var.set("Jones Two")
+    dialog._vf1_start()
+    assert not (skips / "Virtual Families4.ldw.dat").exists()
+    message = app.shown[-1][1][1]
+    assert app.shown[-1][0] == "showinfo" and (
+        "Not copied: the time skip under way in Save 2 (years lived: 6 of 20). It goes on in Save 2; Save 4 starts "
+        "with no time skip, so it is never lived or paid for twice.") in message
+    log = app.log_text.get("1.0", "end")
+    assert ("Copy Player Slot: Save 2's time skip under way (years lived: 6 of 20; price paid: yes) was left out of "
+            "the copy: Virtual Families 1 Patcher Data\\Time Skip\\Virtual Families2.ldw.dat.") in log
     dialog.destroy()
 
 

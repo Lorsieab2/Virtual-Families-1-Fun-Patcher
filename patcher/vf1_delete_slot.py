@@ -8,12 +8,14 @@ player can put any of it back from there. No new backup is made (the owner: the 
 
 What goes (Move Player Slot's list, patcher/vf1_move_slot.py slot_everything, so the two never disagree)
     * The slot save "Virtual Families<S>.ldw" and the game's older copies "<S+20>.ldw" / "<S+40>.ldw";
-      "Slot <S>.ini" and the Children, Outfits, Item Slots and Names files of S, S+20 and S+40 in "Virtual Families 1 Patcher
-      Data"; everything in "Virtual Families 1 Patcher\\Save <S>" (the Family History log, the Family Tree Maker's
-      files and its Backups folder).
+      "Slot <S>.ini" and the Children, Revive, Skin Tones, Outfits, Event Mail, Names, Last Names, Item Slots and
+      Time Skip files of S, S+20 and S+40 in "Virtual Families 1 Patcher Data" (vf1_copy_slot.DATA_FOLDERS);
+      everything in "Virtual Families 1 Patcher\\Save <S>" (the Family History log, the Family Tree Maker's files
+      and its Backups folder).
     * In every whole-folder backup in "Backups" (a "Backup <date> ..." folder, or a copy that stopped part-way):
-      only that slot's files, found the same way inside the backup, so every other slot of every backup can still
-      be restored. And the slot's own "Replaced by copy/move <date> - Save <S> - ..." folders.
+      only that slot's files, found the same way inside the backup (its Long Paths folder too: a long file kept
+      under a short name, vf1_save_backup.long_places, is the slot's by its own place), so every other slot of every
+      backup can still be restored. And the slot's own "Replaced by copy/move <date> - Save <S> - ..." folders.
     NOT recycled: pictures (.png, .jpg, .jpeg, .bmp, .gif) -- the owner: "NOT images". They stay where they are and
     the list shows them as kept.
     (The Virtual Villagers patcher also keeps the lines of its "Copies Index" files for the recycled repair copies,
@@ -101,6 +103,7 @@ class Plan:
     options_after: bytes | None
     groups: list[Group] = field(default_factory=list)
     fingerprints: tuple = ()
+    links: list[Path] = field(default_factory=list)   # links met: never entered, so nothing in them is deleted
 
     @property
     def files(self) -> list[Path]:
@@ -133,41 +136,55 @@ class Plan:
 # ---------------------------------------------------------------------------
 
 
-def _discover(root: Path, slot: int, where: str) -> Group:
-    """Slot ``slot``'s files in the save folder (or the backup) ``root``."""
+def _discover(root: Path, slot: int, where: str, links: list[Path] | None = None) -> Group:
+    """Slot ``slot``'s files in the save folder (or the backup) ``root``; never anything behind a link (each link
+    met is added to ``links`` when given)."""
     group = Group(where, root)
-    for relative in ms.slot_everything(root, slot):
-        path = root / relative
-        (group.pictures if is_picture(path) else group.files).append(path)
+    found = {str(root / relative).casefold(): root / relative for relative in ms.slot_everything(root, slot, links)}
+    # A backup's long file is kept under a short name in its Long Paths folder (vf1_save_backup.long_places; the
+    # Virtual Villagers patcher's vv_delete_slot._discover): what it IS comes from its own place in the save folder;
+    # the stored path is only where to recycle it.
+    logical: dict[str, Path] = {}
+    if where:
+        for relative, stored in save_backup.long_places(root, links).items():
+            if ms.slot_of_relative(relative, slot):
+                found.setdefault(str(stored).casefold(), stored)
+                logical[str(stored).casefold()] = relative
+    for path in sorted(found.values(), key=lambda p: str(p).casefold()):
+        (group.pictures if is_picture(logical.get(str(path).casefold(), path)) else group.files).append(path)
     group.folders = [cs.slot_root(root, slot)]
     return group
 
 
-def _set_aside_groups(folder: Path, slot: int) -> list[Group]:
-    """The slot's own "Replaced by copy/move <date> - Save <S> - ..." folders in Backups."""
+def _set_aside_groups(folder: Path, slot: int, links: list[Path] | None = None) -> list[Group]:
+    """The slot's own "Replaced by copy/move <date> - Save <S> - ..." folders in Backups (never a link, nor anything
+    in one: each link met is added to ``links`` when given)."""
     backups = folder / save_backup.BACKUPS_FOLDER
     out: list[Group] = []
-    if not lp.long_path(backups).is_dir():
+    if cs._linked(folder, Path(save_backup.BACKUPS_FOLDER), links) or not lp.long_path(backups).is_dir():
         return out
     for entry in sorted(lp.iterdir(backups), key=lambda p: p.name.casefold()):
         match = _ASIDE.match(entry.name)
-        if not match or int(match.group(1)) != slot or not lp.long_path(entry).is_dir() or save_backup._is_link(entry):
+        if not match or int(match.group(1)) != slot:
+            continue
+        if cs._linked(backups, Path(entry.name), links) or not lp.long_path(entry).is_dir():
             continue
         group = Group(f"{save_backup.BACKUPS_FOLDER}\\{entry.name}", backups, aside=entry)
-        for path in ms.walk(entry):
+        for path in ms.walk(entry, links):
             (group.pictures if is_picture(path) else group.files).append(path)
         out.append(group)
     return out
 
 
-def _snapshots(folder: Path) -> list[Path]:
-    """Every whole-folder copy in Backups (a backup, or a copy that stopped part-way): never a set-aside folder."""
+def _snapshots(folder: Path, links: list[Path] | None = None) -> list[Path]:
+    """Every whole-folder copy in Backups (a backup, or a copy that stopped part-way): never a set-aside folder,
+    never a link (each one met is added to ``links`` when given)."""
     backups = folder / save_backup.BACKUPS_FOLDER
-    if not lp.long_path(backups).is_dir():
+    if cs._linked(folder, Path(save_backup.BACKUPS_FOLDER), links) or not lp.long_path(backups).is_dir():
         return []
     return [entry for entry in sorted(lp.iterdir(backups), key=lambda p: p.name.casefold())
-            if lp.long_path(entry).is_dir() and not save_backup._is_link(entry)
-            and not entry.name.casefold().startswith("replaced by ")]
+            if not entry.name.casefold().startswith("replaced by ")
+            and not cs._linked(backups, Path(entry.name), links) and lp.long_path(entry).is_dir()]
 
 
 NO_SAVE = W("delete_slot.no_save", "(no save -- leftover files)")
@@ -222,12 +239,12 @@ def plan_delete(folder: Path, slot: int) -> Plan:
         after = bytes(changed)
     plan = Plan(folder, slot, name, before, after)
     try:
-        plan.groups.append(_discover(folder, slot, ""))
-        for snapshot in _snapshots(folder):
-            group = _discover(snapshot, slot, f"{save_backup.BACKUPS_FOLDER}\\{snapshot.name}")
+        plan.groups.append(_discover(folder, slot, "", plan.links))
+        for snapshot in _snapshots(folder, plan.links):
+            group = _discover(snapshot, slot, f"{save_backup.BACKUPS_FOLDER}\\{snapshot.name}", plan.links)
             if group.files or group.pictures:
                 plan.groups.append(group)
-        plan.groups += _set_aside_groups(folder, slot)
+        plan.groups += _set_aside_groups(folder, slot, plan.links)
     except OSError as exc:
         raise DeleteError(T("delete_slot.could_not_list", "Could not list the save folder: {error}",
                             error=exc)) from exc
@@ -262,6 +279,7 @@ class DeleteResult:
     asides: list[Path] = field(default_factory=list)
     problem: str | None = None                   # why it stopped (None: everything went)
     notes: list[str] = field(default_factory=list)
+    links: list[Path] = field(default_factory=list)   # links met: left as they are, nothing in them deleted
 
 
 
@@ -302,9 +320,10 @@ def _refuse_if_running(folder: Path, processes) -> None:
 
 def _remove_empty(folders: list[Path]) -> None:
     for root in folders:
-        if not lp.long_path(root).is_dir() or save_backup._is_link(root):
+        if not lp.long_path(root).is_dir() or lp.is_link(root):
             continue
-        for dirpath, _dirs, _files in sorted(os.walk(lp.long_path(root)), key=lambda w: -len(w[0])):
+        # Never into a link: a folder holding one is not empty, so it (and the link) stays.
+        for dirpath in sorted((d for d, _dirs, _files in lp.walk(root)), key=lambda d: -len(str(d))):
             try:
                 os.rmdir(lp.long_path(dirpath))                        # only an empty folder: anything left in it stays
             except OSError:
@@ -323,15 +342,11 @@ def warm_recycle_bin(folder: Path) -> None:
     vf1_translations.prepare_recycle_bin(folder)
 
 
-def _linked(entry: os.DirEntry) -> bool:
-    return entry.is_symlink() or getattr(entry.stat(follow_symlinks=False), "st_reparse_tag", 0) == 0xA0000003
-
-
 def _holds_no_file(folder: Path) -> bool:
     """An empty folder (or only empty folders in it), no link anywhere."""
     with os.scandir(lp.long_path(folder)) as scan:
         for entry in scan:
-            if _linked(entry) or not entry.is_dir(follow_symlinks=False) or not _holds_no_file(folder / entry.name):
+            if lp.is_link(entry) or not entry.is_dir(follow_symlinks=False) or not _holds_no_file(folder / entry.name):
                 return False
     return True
 
@@ -374,7 +389,7 @@ def _recycle_items(root: Path | None, files: list[Path]) -> list[tuple[Path, lis
         for entry in entries:                    # every entry, so each folder inside is judged too
             here = folder + os.sep + entry.name
             try:
-                if _linked(entry):
+                if lp.is_link(entry):
                     ok = False
                 elif entry.is_dir(follow_symlinks=False):
                     if here.casefold() in ancestors:
@@ -412,7 +427,7 @@ def delete_slot(folder: Path, slot: int, processes=None, now: datetime | None = 
     if expected is not None and plan.signature() != expected:
         raise DeleteError(T("delete_slot.changed_after_confirm", "The files of Save {slot} changed after you "
                             "confirmed, so nothing was deleted. Try again to see the list as it is now.", slot=slot))
-    result = DeleteResult(folder, slot, plan.name, pictures=plan.pictures)
+    result = DeleteResult(folder, slot, plan.name, pictures=plan.pictures, links=list(plan.links))
     long_left: list[Path] = []
     for group in plan.groups:
         try:

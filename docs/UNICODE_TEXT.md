@@ -207,7 +207,8 @@ pasted supplementary-plane name exactly.
 in a number written by hand; the Family page said 29 for its 31, so Windows made only the first 29 and left out
 Evict Family and Close (`GetDlgItem(IDOK)` failed; the window's size was right). The template now counts its own
 controls. Every window closes with Close (`IDOK`), Esc (`IDCANCEL`) and the title bar's X (`WM_CLOSE`); the
-Upgrades Menu has no control with ID 2, its Close is `IDOK`.
+Upgrades Menu ends as VV's menus do (the owner, 2026-12-13): "Press ESC to exit this menu." and a Cancel button, which is
+`IDCANCEL` (ID 2), as Esc.
 
 ### Live checks for vf1fun's windows (not yet done)
 

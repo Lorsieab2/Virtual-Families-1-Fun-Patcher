@@ -349,6 +349,7 @@ e-mail)` and `Email Event: A letter from a child who left home`.
   (such as `Data\Backups`) was kept, and every kept picture (`1 picture`, `2 pictures`); it is left out when nothing
   was kept. (Restart saves the emptied family at once, so
   the record never sits over a family that is still played.)
+- **Never through a link:** when `Save <N>` or its patcher folder is a junction or symbolic link, nothing is deleted.
 - **Evict Family** keeps the log: everything before the `Evict Family` record belongs to the family that left; the
   next family's records follow them, its first `Generation <k>` record (numbered on from the evicted family's)
   saying `Founder (after the eviction)`, `Generation: 1` and `Note: Generation 1 of the family after the eviction
@@ -414,6 +415,19 @@ e-mail)` and `Email Event: A letter from a child who left home`.
   generation closes it, as every VF record; a time skip is one record (VV has no time skip of its own); Repair
   Saves & Logs adds no Daily changes record afterwards (VV's backfill, "Changes between saves", is of skills only:
   health is not in an older save's copy to compare).
+- **Appearance changed is written at the next save** (the owner, #13: as the Virtual Villagers patcher, whose
+  Parentage Export holds the record until the village is next saved, `native/shared/appearance_log.h` and
+  `look_change_log.h`): the game keeps a new look in the save only when it saves, so the log never runs ahead of
+  the save. Every "Appearance changed" record the running game makes (Change Appearance, Skin Tones' tones and first
+  tone, Gender presentation, Change sex, Reset to original) is made at the change, with the name, age and looks as
+  they were then, kept in vf1logs.dll's memory in order with its save slot, and written by that slot's next save
+  (theGameState's Save, slots 1..5: the autosave, the quit), before that save's Daily changes record; its heading is
+  dated and numbered then. A save of another slot leaves it waiting for its own. Start Over and a new family drop the
+  slot's waiting records with the rest of its history; one still waiting when the game closes without saving (a
+  crash) is not written, as the save never kept that look either (VV: writing at exit could hang the game's
+  shutdown). Nothing new is kept on disk. Records of every other kind are written at once, as before, so a record
+  made between the change and the save comes before it in the file (VV also holds those behind it). The patcher's
+  own Skin Tones window writes its records into the file directly, as before.
 - **Divorce of a widowed spouse**: Divorce Spouse takes parent 2 whenever that villager lives, also after parent 1
   died with children (the game keeps parent 1 in the record with slot -1). Then nobody living is left behind, and
   the record says `Family member: (none)` with no `Current spouse` line; it never names the dead parent.
@@ -435,7 +449,7 @@ from a live caller (tests/history_scenarios.py lists what runs for real and ever
 | Email Event: the dating e-mail, the letter | 0x445023 (the dating scene's switch 0x440E60) and 0x445030 (the only call of the letter 0x415B60) in the main scene's mail branch | call retargets | the branch tells the mail types apart: 2 (0x445002), 3 (0x44502A), else an event (0x44503A). Emulated from 0x445007 and 0x44502F |
 | Start Over | 0x448426, the only call of theGameState::Restart 0x4243C0 | call retarget | emulated: the slot folder is emptied, Backups and pictures kept, the record says what went and stayed, and the next family's log says so |
 | After a load | theGameState vtable Load slot 0x4B5E68 | vtable (chains vf1fun) | emulated, also over a vf1fun-style handler; the backfill on copies of real saves |
-| Daily changes | theGameState vtable Save slot 0x4B5E6C (the day's end, slots 1..5), the physiology pass call 0x424F93 (sickness), CGameTime::Seconds 0x422320 on 0x50C5D0 (the game day, pinned: its own call in SetLeftHome 0x4857FF) | vtable (chains Revive and Skin Tones; another handler of the executable's own there: no Daily changes record, the log installs without it, and `vf1logs.log` beside the DLL says so) | emulated: one record a game day, several days at once, a time skip, the sickness times, a load, someone gone or arrived, a feature's own record left out |
+| Daily changes; the held Appearance changed records | theGameState vtable Save slot 0x4B5E6C (the day's end, slots 1..5; the held records first), the physiology pass call 0x424F93 (sickness), CGameTime::Seconds 0x422320 on 0x50C5D0 (the game day, pinned: its own call in SetLeftHome 0x4857FF) | vtable (chains Revive and Skin Tones; another handler of the executable's own there: no Daily changes record, the log installs without it, and `vf1logs.log` beside the DLL says so) | emulated: one record a game day, several days at once, a time skip, the sickness times, a load, someone gone or arrived, a feature's own record left out |
 | Divorce, Evict Family, Arrived (Spawn Child, Adopt Outside Child), Roll the Dice, Pick an Event, Boarding School, Revived | vf1fun.dll calls `VF1Logs_Event(kind, who, a, b)` (Appearance changed: vf1skin.dll calls it, kind 8, `a` / `b` the old and new tone; Pick an Event is kind 9, `a` the price paid) | export | vf1fun's own functions, before they change anything (Divorce before the spouse leaves, Evict before the tree is reset, Boarding School before SetLeftHome); Roll the Dice and Pick an Event after the event they fired |
 | Values changed, Cheat, Time Warp, Achievement unlocked, Collected together, Appearance changed (looks), More Events / Custom Events, Force Successful Pregnancy | vf1fun.dll calls `VF1Logs_ValuesEx`, `VF1Logs_Cheat`, `VF1Logs_TimeWarp`, `VF1Logs_Record`, `VF1Logs_AppearanceChanged`, `VF1Logs_RandomEventEx`, `VF1Logs_ConceptionHow` | export | after the action, with what it read before it; English words in UTF-8. Emulated: each record's lines, and nothing when nothing changed |
 | Career changed; a Random Event's Effect lines | no hook of their own: careers (villager +0x2B6C id, +0x2B70 level) are compared after the physiology pass, around the event dialog and after vf1fun's actions; the event's money (0x50C60C), food (0x50C550) and values are read before and after DoModal | snapshot | AdvanceCareer 0x48F590 runs up to 20 times for one change (0x4178EE, 0x443705) and ResetCareer 0x48F020 is a jmp thunk, so neither is hooked. Emulated with the real ImpactGame of The School Fund-raiser and Professional Career Training |
