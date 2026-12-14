@@ -239,6 +239,16 @@ extern "C" __declspec(dllexport) int __cdecl T_MeFind(int which) {
 }
 extern "C" __declspec(dllexport) int __cdecl T_MeState(int k, int force) {
     gMoreEventsOn = true; return MePickState(k, force != 0, gWhy, 600); }
+extern "C" __declspec(dllexport) void __cdecl T_MePacks(int on) { gMePacksOn = on != 0; }
+extern "C" __declspec(dllexport) int __cdecl T_MeListed(int k) { return MeListed(k) ? 1 : 0; }
+extern "C" __declspec(dllexport) int __cdecl T_MePackFind() {   // a pack event for a teen or an adult that needs nothing
+    for (int k = 0; k < ME_COUNT; ++k) {
+        const MeInfo &e = gMoreEvents[k];
+        if (e.pack && !e.needs && !MeCost(e) && e.ageLow >= 14 * 20 && e.ageHigh < 0) return k;
+    }
+    return -1;
+}
+extern "C" __declspec(dllexport) int __cdecl T_MePerson(int k) { gMoreEventsOn = true; return MePickPerson(k); }
 '''
 
 
@@ -563,6 +573,24 @@ def test_more_events_with_the_override_relax_as_every_random_event_can_happen(em
     assert state(adult, 0) == 0 and why() == "it needs a family member at home it fits (its ages and what it needs)."
     assert state(adult, 1) == 1                                                # its ages skipped, as Every Event's
     assert state(tv, 1) == 0 and why() == "it can not be forced safely: it needs a TV."   # never without a TV
+
+
+def test_without_family_event_packs_no_pack_event_is_listed_picked_or_drawn(emu):
+    # the owner, Q62 of 2026-12-14: the packs' events come only with the Family Event Packs row (the [Patches] value
+    # FamilyEventPacks): without it MeListed leaves them out, so Pick an Event does not list them, a pick (even with
+    # the override) is refused, and the natural draw's person search (MePickPerson) finds nobody
+    k = emu.call(emu.dll_export("T_MePackFind"))
+    plain = emu.call(emu.dll_export("T_MeFind"), (1,))
+    assert k >= 0 and plain >= 0
+    home(emu, 0, 30)                                                           # an adult at home
+    state = lambda force: emu.call(emu.dll_export("T_MeState"), (k, force))   # noqa: E731
+    listed = lambda: emu.call(emu.dll_export("T_MeListed"), (k,))            # noqa: E731
+    person = lambda: emu.call(emu.dll_export("T_MePerson"), (k,)) & 0xFFFFFFFF  # noqa: E731
+    emu.call(emu.dll_export("T_MePacks"), (0,))
+    assert (listed(), state(0), state(1), person()) == (0, 0, 0, 0xFFFFFFFF)
+    assert emu.call(emu.dll_export("T_MeListed"), (plain,)) == 1             # the rest of More Events is unchanged
+    emu.call(emu.dll_export("T_MePacks"), (1,))
+    assert (listed(), state(0), person()) == (1, 1, 0)
 
 
 # ===================================================================== the window (resizable)

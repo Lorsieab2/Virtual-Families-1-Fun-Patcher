@@ -18,28 +18,29 @@ import vf1_more_events as me  # noqa: E402
 NATIVE = ROOT / "native" / "vf1fun"
 
 
-def test_every_event_parses_and_vf1_builds_81():
+def test_every_event_parses_and_vf1_builds_82():
     events = me.all_events()
-    assert len(events) == 83              # the approved 40, More Events 2's 27 (Part A) and the packs' 16
+    assert len(events) == 84              # the approved 40, More Events 2's 27 (Part A) and the packs' 17
     assert [ev.problems for ev in events if ev.problems] == []
     vf1 = me.events_for("VF1")
-    assert len(vf1) == 81
+    assert len(vf1) == 82
     assert sum(ev.more.kind == "email" for ev in vf1) == 30
     assert {ev.more.id for ev in events} - {ev.more.id for ev in vf1} == {"P16", "P17"}   # Virtual Families 2 only
-    assert len({ev.title for ev in events}) == 83
-    assert len({ev.more.id for ev in events}) == 83
+    assert len({ev.title for ev in events}) == 84
+    assert len({ev.more.id for ev in events}) == 84
 
 
 PACK_EVENTS = {   # the owner's items #10 and #27 (2026-12-14): the family-friendly packs, in the list's order
-    "families": ["P40", "E29", "P51", "P52", "P53", "E30"],
+    "families": ["P40", "E29", "P51", "P52", "P53", "E30", "P54"],
     "names": ["P41", "P42", "P43", "P44", "P45", "P46", "P47", "P48", "P49", "P50"],
 }
 
 
 def test_the_packs_are_named_in_one_place_and_count_as_one_slot_each():
-    # each pack event says its pack; PACKS names each pack and the row that turns it on (More Events itself, until
-    # the owner decides whether the packs get a row of their own)
-    assert {k: v[1] for k, v in me.PACKS.items()} == {"families": "MoreEvents", "names": "MoreEvents"}
+    # each pack event says its pack; PACKS names each pack and the row that turns it on: Family Event Packs (the
+    # owner, Q62 of 2026-12-14: "the packs get their own row like VV's")
+    assert {k: v[1] for k, v in me.PACKS.items()} == {"families": "FamilyEventPacks", "names": "FamilyEventPacks"}
+    assert me.PACKS_SETTING == "FamilyEventPacks"
     manifest = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
     assert {s["id"] for s in manifest["settings"]} >= {row for _, row in me.PACKS.values()}
     assert {pack: [ev.more.id for ev in me.pack_events(pack, "VF1")] for pack in me.PACKS} == PACK_EVENTS
@@ -47,12 +48,12 @@ def test_the_packs_are_named_in_one_place_and_count_as_one_slot_each():
     assert sorted(packed) == sorted(sum(PACK_EVENTS.values(), []))
     # the natural draw's slots: a pack's events of one kind are one slot, everything else one each
     slots = {kind: me.draw_slots(kind, "VF1") for kind in ("email", "popup")}
-    assert ("P40", "P51", "P52", "P53") in slots["popup"] and ("E29", "E30") in slots["email"]
+    assert ("P40", "P51", "P52", "P53", "P54") in slots["popup"] and ("E29", "E30") in slots["email"]
     assert tuple(f"P{i}" for i in range(41, 51)) in slots["popup"]
     assert ("M03",) in slots["email"] and ("M01",) in slots["popup"]
     every = [i for kind in slots for slot in slots[kind] for i in slot]
     assert sorted(every) == sorted([ev.more.id for ev in me.events_for("VF1")] + ["M01", "M02", "M03"])
-    assert sum(len(s) for s in slots.values()) == len(me.events_for("VF1")) + 3 - 13   # each pack: 1 slot a kind
+    assert sum(len(s) for s in slots.values()) == len(me.events_for("VF1")) + 3 - 14   # each pack: 1 slot a kind
 
 
 def test_the_elder_is_45_the_age_of_the_old_head():
@@ -95,7 +96,7 @@ def test_the_generated_table_is_fresh():
 
 def test_the_table_holds_the_default_chance_and_count():
     inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
-    assert "ME_COUNT = 81, ME_REPLACE_DEFAULT = 30 }" in inc
+    assert "ME_COUNT = 82, ME_REPLACE_DEFAULT = 30 }" in inc
     assert "MX_COUNT = 3, MX_TRIP = 0, MX_MILESTONE = 1, MX_NEWS = 2, MX_TRIP_PLACES = 16" in inc
     assert "ME_REPLACE_LOW" not in inc and "ME_REPLACE_HIGH" not in inc      # no share drawn each time any more
     # the owner, 2026-12-05: "Slider, 50% in OD" -- 30 by default, 50 in Owner's Defaults, 0..100 in steps of 5
@@ -274,7 +275,8 @@ def test_the_mixers_join_the_roll_pick_an_event_the_log_and_the_filters():
 def test_the_mixers_on_the_game_mechanics_page():
     import vf1_game_mechanics as gm
     texts = [f.text for f in gm._more_events()]
-    assert any("84 more Random Events (31 Email Events, 53 Popup Events; 3 of them" in t for t in texts)
+    assert any("68 more Random Events (29 Email Events, 39 Popup Events; 3 of them" in t for t in texts)
+    assert any("(Family Event Packs, off by default): With More Events on too, 17 more Random Events" in t for t in texts)
     assert any(t.startswith("Popup Event: The Family Trip (") and "a tropical island $500" in t for t in texts)
     assert any(t.startswith("Email Event: Good News From School / Work (") and "1 time in 5" in t for t in texts)
 
@@ -365,6 +367,59 @@ def test_the_row():
     assert "More Events" in (ROOT / "release" / "How to Use.txt").read_text(encoding="utf-8")
 
 
+def test_the_family_event_packs_row_is_off_by_default_and_owners_defaults_and_select_all_tick_it():
+    """The owner (Q62, 2026-12-14): "the packs get their own row like VV's: off by default, and Owner's Defaults and
+    Select All tick it" -- the Virtual Villagers patcher's Isola Grand Event Collection row, which needs the rows that
+    run its events. Here the packs' events need More Events: ticking the row ticks it."""
+    import vf1_patcher as vp
+    import vf1_patcher_gui as gui
+    manifest = json.loads((ROOT / "patcher" / "manifest.json").read_text(encoding="utf-8"))
+    ids = [s["id"] for s in manifest["settings"]]
+    assert ids.index("FamilyEventPacks") == ids.index("MoreEvents") + 1
+    row = next(s for s in manifest["settings"] if s["id"] == "FamilyEventPacks")
+    assert (row["label"], row["default"], row["category"]) == ("Family Event Packs", False, "optional")
+    assert row["requires"] == ["MoreEvents"]
+    for words in ("Families of Every Kind", "Names, Coming Out and Presentation", "Nobody is ever renamed",
+                  "With this row off, none of them can come, and Pick an Event does not list them",
+                  "Off by default; Owner's Defaults and Select All tick it.", "Not yet tested in a running game."):
+        assert words in row["description"], words
+    settings = vp.manifest_settings(manifest)
+    assert "MoreEvents" in vp.setting_prerequisites(settings)["FamilyEventPacks"]
+    assert "FamilyEventPacks" not in gui.OWNERS_DEFAULT_OFF_SETTING_IDS
+    assert "FamilyEventPacks" in vp.select_all_selection(settings)
+    every = set(settings)
+    assert "FamilyEventPacks" in vp.effective_settings_report(settings, every)["enabled"]
+    assert "FamilyEventPacks" not in vp.effective_settings_report(settings, every - {"MoreEvents"})["enabled"]
+    guides = json.loads((ROOT / "patcher" / "how_to_use.json").read_text(encoding="utf-8"))
+    guide = " ".join(next(g for g in guides["patches"] if "FamilyEventPacks" in g["ids"])["guide"])
+    for words in ("Families of Every Kind", "Names, Coming Out and Presentation", "With it off, none of them comes",
+                  "Off by default; Owner's Defaults and Select All tick it."):
+        assert words in guide, words
+    assert "Family Event Packs" in (ROOT / "release" / "How to Use.txt").read_text(encoding="utf-8")
+
+
+def test_the_table_marks_each_pack_event_and_the_dll_keeps_them_out_without_the_row():
+    """Family Event Packs: the pack events are built into vf1fun.dll with the rest, each marked in the table; the DLL
+    reads the [Patches] value FamilyEventPacks and, without it, leaves every marked event out of MeListed, which the
+    natural draw (MeReplaceNatural through MePickPerson and MeFitList), Pick an Event's list (events.inc) and a waiting
+    picked e-mail (MeDeliverPicked) all ask."""
+    inc = (NATIVE / "more_events_data.inc").read_text(encoding="utf-8")
+    marks = {i: int(m) for m, i in re.findall(r"gMeP\d+, ([01]) \},\s+// ([EP]\d\d)$", inc, re.M)}
+    assert len(marks) == len(me.events_for("VF1"))
+    assert {i for i, m in marks.items() if m} == {ev.more.id for ev in me.events_for("VF1") if ev.more.pack}
+    src = (NATIVE / "more_events.inc").read_text(encoding="utf-8").replace("\r\n", "\n")
+    assert "int pack;" in src.split("struct MeInfo {", 1)[1].split("};", 1)[0]
+    install = _body(src, "static void InstallMoreEvents(")
+    assert 'gMePacksOn = SettingOn(L"FamilyEventPacks", false);' in install
+    assert install.index("gMePacksOn = ") < install.index("if (!gMoreEventsOn) return;")
+    listed = _body(src, "static bool MeListed(int k) {")
+    assert "MePackAllowed(gMoreEvents[k])" in listed and "MeFiltersAllow(gMoreEvents[k])" in listed
+    assert "static bool MePackAllowed(const MeInfo &e) { return !e.pack || gMePacksOn; }" in src
+    assert "if (!MeListed(k) || !MeNeedsHold(e)) return 0;" in _body(src, "static int MeFitList(")
+    events = (NATIVE / "events.inc").read_text(encoding="utf-8")
+    assert "if (!MeListed(k)) continue;" in events
+
+
 def _body(src: str, signature: str) -> str:
     start = src.index(signature)
     return src[start:src.index("\n}\n", start)]
@@ -438,7 +493,7 @@ def test_an_age_limited_event_never_picks_a_baby():
     by_id = {ev.more.id: ev for ev in me.all_events()}
     assert {eid: by_id[eid].more.who for eid in AGE_FIXES} == AGE_FIXES
     native = _native_events()
-    assert len(native) == 81
+    assert len(native) == 82
     for eid in AGE_FIXES:
         if eid in native:   # P16 is Virtual Families 2 only
             assert not any(_native_person_fits(native[eid], age) for age in BABY_AGES), eid
