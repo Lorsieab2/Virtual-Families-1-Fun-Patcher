@@ -107,7 +107,9 @@ def _read(path: Path, label: str, order: int) -> Copy | None:
 def _backups(folder: Path) -> list[Path]:
     backups = Path(folder) / "Backups"
     try:
-        return sorted(b for b in lp.iterdir(backups) if lp.long_path(b).is_dir()) if lp.long_path(backups).is_dir() else []
+        # never a link (a junction or a symbolic link): nothing in the place it names is read
+        return (sorted(b for b in lp.iterdir(backups) if lp.long_path(b).is_dir() and not lp.is_link(b))
+                if lp.long_path(backups).is_dir() and not lp.is_link(backups) else [])
     except OSError:
         return []
 
