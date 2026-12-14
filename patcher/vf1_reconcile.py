@@ -302,13 +302,8 @@ def _tree(save, book: vf1_names.Book, slot: int) -> list[Seen]:
 def _history_files(folder: Path, slot: int) -> tuple[list[Path], list[Path]]:
     """(the numbered Family History files the log is read from, those after a gap in the numbers, never read)."""
     read = history.files(folder, slot)
-    base = gen.slot_root(folder, slot) / "Logs" / "Family History"
     stranded = []
-    try:
-        names = [p for p in lp.iterdir(base) if lp.long_path(p).is_file()] if lp.long_path(base).is_dir() else []
-    except OSError:
-        names = []
-    for p in names:
+    for p in history.every_file(folder, slot):         # never through a link, as history.files
         m = re.fullmatch(r"Family History (\d+)\.txt", p.name)
         if m and int(m.group(1)) > len(read) + 1:
             stranded.append(p)
@@ -596,10 +591,16 @@ _TEMPORARY = itertools.count(1)             # the temporary files' numbers, neve
 def export(rec: Reconciliation) -> Path:
     """Write the report, in English, through a temporary file of its own moved into place, under EXPORT_GATE (at any
     path length: lp.long_path for the file calls; the path returned is the ordinary one). A write that fails removes
-    its own temporary file, and only that one."""
+    its own temporary file, and only that one. Refused (OSError, nothing written) when the report, or a folder on the
+    way to it from the save folder, is a link (a junction or a symbolic link): the report would land in the place it
+    names."""
     target = report_path(rec.folder, rec.slot)
     data = rec.render(E).replace("\n", "\r\n").encode("utf-8")
     with EXPORT_GATE:
+        link = history.link_to(rec.folder, target)
+        if link is not None:
+            raise OSError(T("reconcile.link_in_the_way", "{link} is a link (a junction or a symbolic link) to another "
+                            "place, and nothing is ever written through a link", link=link))
         lp.long_path(target.parent).mkdir(parents=True, exist_ok=True)
         # In the report's own folder (one volume for os.replace), named for this process, thread and write.
         temporary = target.with_name(f"{target.name}.{os.getpid()}-{threading.get_ident()}-{next(_TEMPORARY)}.tmp")

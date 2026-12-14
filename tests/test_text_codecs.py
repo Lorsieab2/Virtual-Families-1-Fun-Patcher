@@ -67,6 +67,8 @@ ALLOWED = {
     ("vf1_patcher.py", "utf-16-le"): (1, "settings.ini in Windows' Unicode form (BOM + UTF-16 LE) once any letter in "
                                          "it is not ASCII (encode_ini); every reader uses the wide profile calls"),
     ("vf1_patcher.py", "ascii"): (3, "HDScale=<number> and the HD art's index.txt (the patcher's own art names)"),
+    ("vf1_save_layout.py", "mbcs"): (1, "counting a path's bytes in the ANSI code page, as the DLLs build it "
+                                     "(errors=\"replace\"; never save text)"),
     ("vf1_sex_changes.py", "ascii"): (2, "the M / F letters of a Sex Changes line (errors=\"replace\"); the name "
                                           "goes through vf1_text"),
     ("vf1_text.py", "ascii"): (2, "the rule's own fast path, only for text that is all ASCII"),
