@@ -305,6 +305,42 @@ static DuPortrait DuCompose(const unsigned char *anim, bool female, int age, boo
     return out;
 }
 
+// ---------------------------------------------------------------- Head by hair color
+// The Virtual Villagers patcher's "Head by hair colour" buttons (the owner, 2026-12-13): Black, Brown, Red / Ginger,
+// Blonde, Other (VV's appearance_extras.h VVFP_AX_HAIR_FIRST 3510..3514; vv1_origins_icons.rc:244-249,
+// vv2_origins_icons.c:3225-3261). Each picks a head of the drawn sex whose hair is that color, another one than now when
+// the group holds another (VV's vvfp_ax_pick_from). The groups: the game's 50 heads of each sex (bigheads00.png, men
+// column 0, women column 3) sorted by the hair in the game's own pictures, as VV sorted its heads ("adjust an index if
+// any head is miscategorised"). Black, black-and-white, green, purple, bald and the mohawk: by eye.
+enum { DU_HAIR_BLACK, DU_HAIR_BROWN, DU_HAIR_RED, DU_HAIR_BLONDE, DU_HAIR_OTHER, DU_HAIRS, DU_HAIR_MAX = 16 };
+static const unsigned char kDuHair[2][DU_HAIRS][DU_HAIR_MAX] = {
+    {   // men
+        { 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 49 },                               // Black
+        { 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26 },          // Brown
+        { 32, 33, 34, 35, 36, 37, 38 },                                          // Red / Ginger
+        { 27, 28, 29, 30, 39, 40, 41, 42, 43, 44, 45, 46 },                      // Blonde
+        { 3, 31, 47, 48 },                                                       // Other
+    },
+    {   // women
+        { 0, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12 },                               // Black
+        { 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28 },      // Brown
+        { 32, 33, 34, 35, 36, 37, 38 },                                          // Red / Ginger
+        { 29, 30, 39, 40, 41, 42, 43, 44, 45, 46, 47 },                          // Blonde
+        { 3, 31, 48, 49 },                                                       // Other
+    },
+};
+static const unsigned char kDuHairN[2][DU_HAIRS] = { { 12, 15, 7, 12, 4 }, { 12, 16, 7, 11, 4 } };
+
+// A head of `color` for the drawn sex: rows[roll % n], once more when that is the head now (VV's vvfp_ax_pick_from).
+static int DuHairHead(bool female, int color, int now, unsigned roll, unsigned again) {
+    if (color < 0 || color >= DU_HAIRS) return now;
+    const unsigned char *rows = kDuHair[female ? 1 : 0][color];
+    int n = kDuHairN[female ? 1 : 0][color];
+    int v = rows[roll % n];
+    if (v == now && n > 1) v = rows[again % n];
+    return v;
+}
+
 // The other DLLs' parts (stood in for by the tests).
 typedef int (__cdecl *DuHeadGetFn)(int slot);
 typedef int (__cdecl *DuHeadSetFn)(int slot, int look);
@@ -411,7 +447,8 @@ namespace du_pick {
 using namespace Gdiplus;
 enum { ID_PREVIEW = 2000, ID_HEAD_PREV, ID_HEAD_NEXT, ID_HEAD_NUM, ID_BODY_PREV = 2011, ID_BODY_NEXT, ID_BODY_NUM,
        ID_LOOK_AUTO = 2030, ID_LOOK_YOUNG, ID_LOOK_OLD, ID_UNDO = 3500, ID_RESET, ID_RANDOM_HEAD, ID_RANDOM_BODY,
-       ID_RANDOM_LOOK = 3505, ID_CHANGE_SEX = 3506, ID_PRESENT, ID_TONE_LABEL, ID_TONE, ID_TONE_RESET = 3515,
+       ID_RANDOM_LOOK = 3505, ID_CHANGE_SEX = 3506, ID_PRESENT, ID_TONE_LABEL, ID_TONE,
+       ID_HAIR_BLACK = 3510, ID_HAIR_BROWN, ID_HAIR_RED, ID_HAIR_BLONDE, ID_HAIR_OTHER, ID_TONE_RESET = 3515,
        ID_PRICE = 3520 };
 static DuPick gPick;
 
@@ -611,6 +648,10 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
         case ID_HEAD_PREV: SetHead(dlg, gPick.head - 1); break;
         case ID_HEAD_NEXT: SetHead(dlg, gPick.head + 1); break;
         case ID_RANDOM_HEAD: SetHead(dlg, GetRandom(AppearanceRows)); break;
+        case ID_HAIR_BLACK: case ID_HAIR_BROWN: case ID_HAIR_RED: case ID_HAIR_BLONDE: case ID_HAIR_OTHER:
+            SetHead(dlg, DuHairHead(DuDrawnFemale(gPick), id - ID_HAIR_BLACK, gPick.head, (unsigned)GetRandom(0x7FFF),
+                                    (unsigned)GetRandom(0x7FFF)));
+            break;
         case ID_BODY_PREV: gPick.body = (gPick.body + AppearanceRows - 1) % AppearanceRows; Refresh(dlg); break;
         case ID_BODY_NEXT: gPick.body = (gPick.body + 1) % AppearanceRows; Refresh(dlg); break;
         case ID_RANDOM_BODY: gPick.body = GetRandom(AppearanceRows); Refresh(dlg); break;
@@ -685,13 +726,13 @@ static INT_PTR CALLBACK Proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp) {
 }  // namespace du_pick
 
 // The Virtual Villagers patcher's Change Appearance (dialog 208's order): the picture, the head and body pickers, the
-// head look and its Random, Randomize, Gender presentation, the skin tone and Reset to birth tone, the price, then Undo
-// changes / Reset to original / Change sex... / OK / Cancel.
+// head look and its Random, Randomize with Head by hair color, Gender presentation, the skin tone and Reset to birth
+// tone, the price, then Undo changes / Reset to original / Change sex... / OK / Cancel.
 static Template &DuPickTemplate() {
     static Template t;
     using namespace du_pick;
     const DWORD push = BS_PUSHBUTTON | WS_TABSTOP;
-    t.Begin(TR_N(L"Change Appearance"), 300, 326);
+    t.Begin(TR_N(L"Change Appearance"), 300, 354);
     t.Item(STATIC, SS_OWNERDRAW, 95, 8, 110, 124, ID_PREVIEW, L"");
     t.Item(BUTTON, push, 56, 136, 16, 14, ID_HEAD_PREV, L"<");
     t.Item(STATIC, SS_CENTER, 76, 139, 148, 10, ID_HEAD_NUM, L"");
@@ -704,20 +745,27 @@ static Template &DuPickTemplate() {
     t.Item(BUTTON, BS_AUTORADIOBUTTON, 124, 184, 52, 10, ID_LOOK_YOUNG, TR_N(L"Young"));
     t.Item(BUTTON, BS_AUTORADIOBUTTON, 182, 184, 42, 10, ID_LOOK_OLD, TR_N(L"Old"));
     t.Item(BUTTON, push | WS_GROUP, 230, 181, 54, 13, ID_RANDOM_LOOK, TR_N(L"Random"));
-    t.Item(BUTTON, BS_GROUPBOX, 10, 204, 280, 28, -1, TR_N(L"Randomize"));
+    t.Item(BUTTON, BS_GROUPBOX, 10, 204, 280, 56, -1, TR_N(L"Randomize"));
     t.Item(BUTTON, push, 18, 214, 72, 13, ID_RANDOM_HEAD, TR_N(L"Random head"));
     t.Item(BUTTON, push, 96, 214, 72, 13, ID_RANDOM_BODY, TR_N(L"Random body"));
-    t.Item(BUTTON, BS_AUTOCHECKBOX | WS_TABSTOP, 14, 238, 272, 10, ID_PRESENT,
+    // VV's Head by hair colour row (vv1_origins_icons.rc:244-249), its words on a line of their own here
+    t.Item(STATIC, SS_LEFT, 18, 231, 266, 9, -1, TR_N(L"Head by hair color:"));
+    t.Item(BUTTON, push, 18, 242, 50, 13, ID_HAIR_BLACK, TR_N(L"Black"));
+    t.Item(BUTTON, push, 72, 242, 50, 13, ID_HAIR_BROWN, TR_N(L"Brown"));
+    t.Item(BUTTON, push, 126, 242, 58, 13, ID_HAIR_RED, TR_N(L"Red / Ginger"));
+    t.Item(BUTTON, push, 188, 242, 46, 13, ID_HAIR_BLONDE, TR_N(L"Blonde"));
+    t.Item(BUTTON, push, 238, 242, 46, 13, ID_HAIR_OTHER, TR_N(L"Other"));
+    t.Item(BUTTON, BS_AUTOCHECKBOX | WS_TABSTOP, 14, 266, 272, 10, ID_PRESENT,
            TR_N(L"Gender presentation: use the other sex's look"));
-    t.Item(STATIC, SS_LEFT, 14, 254, 46, 9, ID_TONE_LABEL, TR_N(L"Skin tone:"));
-    t.Item(COMBOBOX, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 62, 252, 120, 70, ID_TONE, L"");
-    t.Item(BUTTON, push, 188, 251, 84, 13, ID_TONE_RESET, TR_N(L"Reset to birth tone"));
-    t.Item(STATIC, SS_CENTER, 6, 270, 288, 20, ID_PRICE, L"");
-    t.Item(BUTTON, push, 8, 302, 56, 16, ID_UNDO, TR_N(L"Undo changes"));
-    t.Item(BUTTON, push, 68, 302, 66, 16, ID_RESET, TR_N(L"Reset to original"));
-    t.Item(BUTTON, push, 138, 302, 56, 16, ID_CHANGE_SEX, TR_N(L"Change sex..."));
-    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 198, 302, 44, 16, IDOK, TR_N(L"OK"));
-    t.Item(BUTTON, push, 246, 302, 46, 16, IDCANCEL, TR_N(L"Cancel"));
+    t.Item(STATIC, SS_LEFT, 14, 282, 46, 9, ID_TONE_LABEL, TR_N(L"Skin tone:"));
+    t.Item(COMBOBOX, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP, 62, 280, 120, 70, ID_TONE, L"");
+    t.Item(BUTTON, push, 188, 279, 84, 13, ID_TONE_RESET, TR_N(L"Reset to birth tone"));
+    t.Item(STATIC, SS_CENTER, 6, 298, 288, 20, ID_PRICE, L"");
+    t.Item(BUTTON, push, 8, 330, 56, 16, ID_UNDO, TR_N(L"Undo changes"));
+    t.Item(BUTTON, push, 68, 330, 66, 16, ID_RESET, TR_N(L"Reset to original"));
+    t.Item(BUTTON, push, 138, 330, 56, 16, ID_CHANGE_SEX, TR_N(L"Change sex..."));
+    t.Item(BUTTON, BS_DEFPUSHBUTTON | WS_TABSTOP, 198, 330, 44, 16, IDOK, TR_N(L"OK"));
+    t.Item(BUTTON, push, 246, 330, 46, 16, IDCANCEL, TR_N(L"Cancel"));
     return t;
 }
 

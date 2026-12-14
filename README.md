@@ -444,7 +444,9 @@ Six settings change the base game on their own (plus the optional ones below):
   Details screen opens Villager Upgrades for the family member shown, with VV1's rows and prices in money: Grant
   Youth ($50,000: 35 years younger, at least 5, a grown-up at least 18, never older), Grant Running ($40,000: the
   Running like, its dislike removed), Set Age to 18 ($50,000) and Change Appearance ($5,000: a picker with a live
-  preview from the game's own sheets and the head look Auto / Young / Old; charged once, only on an OK that changes
+  preview from the game's own sheets, the head look Auto / Young / Old and VV's Head by hair color buttons (Black,
+  Brown, Red / Ginger, Blonde, Other: a head of the drawn sex with that hair, from the game's 50 heads of each sex
+  sorted by their hair in `details_upgrades.inc` kDuHair); charged once, only on an OK that changes
   something). Each asks OK / Cancel first; prices follow the Prices slider and Free and Guaranteed Cheats makes them
   free; every upgrade is written to the Family History log. The head look is kept in `Virtual Families 1 Patcher\Save
   N\Data\Head Look\Head Look - Save N.dat` by its own DLL, `vf1headlook.dll`, which splices the game's three

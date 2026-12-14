@@ -505,8 +505,32 @@ static int Log() {
     return gFail ? 1 : 0;
 }
 
+// Head by hair color: every head of each sex in exactly one group; a press another head when the group has one.
+static int Hair() {
+    for (int s = 0; s < 2; ++s) {
+        int seen[50] = {};
+        for (int c = 0; c < DU_HAIRS; ++c) {
+            CHECK(kDuHairN[s][c] >= 1 && kDuHairN[s][c] <= DU_HAIR_MAX, "sex %d color %d: %d heads", s, c, kDuHairN[s][c]);
+            for (int k = 0; k < kDuHairN[s][c]; ++k) {
+                int row = kDuHair[s][c][k];
+                CHECK(row >= 0 && row < 50, "sex %d color %d: head %d", s, c, row);
+                if (row >= 0 && row < 50) ++seen[row];
+            }
+        }
+        for (int row = 0; row < 50; ++row) CHECK(seen[row] == 1, "sex %d head %d in %d groups", s, row, seen[row]);
+    }
+    CHECK(DuHairHead(false, DU_HAIR_BLACK, 7, 0, 5) == 0, "black: %d", DuHairHead(false, DU_HAIR_BLACK, 7, 0, 5));
+    CHECK(DuHairHead(false, DU_HAIR_BLACK, 0, 0, 1) == 1, "the head now: once more");
+    CHECK(DuHairHead(true, DU_HAIR_RED, 5, 3, 0) == 35, "red: %d", DuHairHead(true, DU_HAIR_RED, 5, 3, 0));
+    CHECK(DuHairHead(true, DU_HAIR_OTHER, 3, 0, 2) == 48, "other: %d", DuHairHead(true, DU_HAIR_OTHER, 3, 0, 2));
+    CHECK(DuHairHead(false, 9, 7, 0, 0) == 7 && DuHairHead(false, -1, 7, 0, 0) == 7, "no such color: unchanged");
+    printf("hair: ok\n");
+    return gFail ? 1 : 0;
+}
+
 int main(int argc, char **argv) {
     const char *mode = argc > 1 ? argv[1] : "";
+    if (!strcmp(mode, "hair")) return Hair();
     if (!strcmp(mode, "log")) return Log();
     if (!strcmp(mode, "rules")) return Rules();
     if (!strcmp(mode, "buy")) return Buy();
@@ -565,6 +589,26 @@ def test_a_villager_upgrade_called_off_or_too_dear_is_logged(harness_exe):
 
 
 @SKIP_WITHOUT_TOOLCHAIN
+def test_head_by_hair_color_picks_a_head_of_that_color(harness_exe):
+    """The owner (2026-12-13): VV's Head by hair colour buttons in Change Appearance. Every head of each sex is in
+    exactly one of VV's five groups (Black, Brown, Red / Ginger, Blonde, Other); a press picks one of the group, once
+    more when that is the head now (VV's vvfp_ax_pick_from)."""
+    assert "hair: ok" in _run(harness_exe, "hair")
+
+
+def test_head_by_hair_color_has_vvs_buttons():
+    inc = INC.read_text(encoding="utf-8")
+    assert "ID_HAIR_BLACK = 3510, ID_HAIR_BROWN, ID_HAIR_RED, ID_HAIR_BLONDE, ID_HAIR_OTHER, ID_TONE_RESET = 3515," in inc
+    t = inc[inc.index("static Template &DuPickTemplate()"):]
+    t = t[:t.index("return t;")]
+    for words in ("Head by hair color:", "Black", "Brown", "Red / Ginger", "Blonde", "Other"):
+        assert f'TR_N(L"{words}")' in t, words
+    proc = inc[inc.index("static INT_PTR CALLBACK Proc("):]
+    assert "DuHairHead(DuDrawnFemale(gPick), id - ID_HAIR_BLACK, gPick.head," in proc
+    assert 'colour:"' not in t                              # American spelling in what the player reads
+
+
+@SKIP_WITHOUT_TOOLCHAIN
 def test_change_appearance_charges_once_only_when_something_changed(harness_exe):
     assert "pick: ok" in _run(harness_exe, "pick")
 
@@ -572,7 +616,7 @@ def test_change_appearance_charges_once_only_when_something_changed(harness_exe)
 @SKIP_WITHOUT_TOOLCHAIN
 def test_both_windows_hold_every_control_inside_them(harness_exe):
     out = _run(harness_exe, "layout")
-    assert "Villager Upgrades: 16 controls" in out and "Change Appearance: 25 controls" in out
+    assert "Villager Upgrades: 16 controls" in out and "Change Appearance: 31 controls" in out
 
 
 def test_change_appearance_has_vvs_sex_and_presentation_controls():
