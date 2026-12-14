@@ -8,9 +8,12 @@ Every save, log and folder here is synthetic, built in tmp_path; no real save, g
 from __future__ import annotations
 
 import hashlib
+import inspect
 import os
 import struct
+import subprocess
 import sys
+import textwrap
 import threading
 import time
 import tkinter as tk
@@ -301,8 +304,14 @@ def test_a_picker_closed_before_the_summary_comes_is_left_alone(watched, family,
     var = tk.StringVar(window)
     view.show(window, var, family, 1)
     _pump(watched, 0.4)                     # it has looked at least twice
-    threading.Timer(0.3, go.set).start()    # the closing window waits for its worker (forget(wait=True))
-    window.destroy()
+    backstop = threading.Timer(2.0, go.set)     # (were the closing to wait for its worker, not for long)
+    backstop.start()
+    started = time.monotonic()
+    window.destroy()                        # the worker is still reading
+    assert time.monotonic() - started < 0.5, "closing the picker waited for its worker"
+    backstop.cancel()
+    go.set()                                # the read ends after the window has gone
+    assert view.wait_for_workers(10)
     _pump(watched, 0.6)
     assert watched.tk.off_main == []
     assert watched.bg_errors == [], "the closed picker's look at the queue was left pending"
@@ -466,23 +475,123 @@ def test_a_dropped_family_never_has_its_report_written_afterwards(family, monkey
     assert not rc.report_path(family, 1).exists()
 
 
-def test_closing_waits_for_a_report_being_written(family, monkeypatch):
-    writing, finished = threading.Event(), []
+@win
+def test_closing_while_the_report_is_written_returns_at_once(watched, family, monkeypatch):
+    from test_workers_never_touch_tk import _pump
+    writing, finish, finished = threading.Event(), threading.Event(), []
     real = rc.export
 
     def slow_export(rec):
         writing.set()
-        time.sleep(0.3)
+        finish.wait(10)
         path = real(rec)
         finished.append(path)
         return path
     monkeypatch.setattr(rc, "export", slow_export)
-    window = _Window()
-    view.watch(window, _Var(), family, 1)
+    window = tk.Toplevel(watched)
+    view.show(window, tk.StringVar(window), family, 1)
+    assert writing.wait(10)                 # the worker is inside the export gate, writing the report
+    backstop = threading.Timer(2.0, finish.set)     # (were the closing to wait for the write, not for long)
+    backstop.start()
+    started = time.monotonic()
+    window.destroy()
+    assert time.monotonic() - started < 0.5, "closing the picker waited for its report to be written"
+    backstop.cancel()
+    finish.set()
+    assert view.wait_for_workers(10)
+    assert finished and finished[0].exists(), "the write already started was not finished"
+    _pump(watched, 0.4)
+    assert watched.tk.off_main == []
+    assert watched.bg_errors == []
+
+
+@win
+def test_a_run_closed_on_its_way_to_the_export_gate_writes_nothing(watched, family, monkeypatch):
+    from test_workers_never_touch_tk import _pump
+    writing, finish, read, exports = threading.Event(), threading.Event(), threading.Event(), []
+    real_reconcile, real_export = rc.reconcile, rc.export
+
+    def reconcile(folder, slot, answered=None):
+        rec = real_reconcile(folder, slot, answered)
+        if exports:                         # the second picker's run: read, and on its way to the gate
+            read.set()
+        return rec
+
+    def export(rec):
+        exports.append(rec)
+        if len(exports) == 1:               # the first picker's report: the gate held while it is written
+            writing.set()
+            finish.wait(10)
+        return real_export(rec)
+    monkeypatch.setattr(rc, "reconcile", reconcile)
+    monkeypatch.setattr(rc, "export", export)
+    first, second = tk.Toplevel(watched), tk.Toplevel(watched)
+    view.show(first, tk.StringVar(first), family, 1)
     assert writing.wait(10)
-    view.forget(window, wait=True)          # the window closing while its report is written
-    assert finished and finished[0].exists(), "the window closed before its report was finished"
-    assert view.wait_for_workers(0.0), "a worker was still running after the window closed"
+    view.show(second, tk.StringVar(second), family, 1)
+    assert read.wait(10)
+    time.sleep(0.1)                         # the second run waits at the gate (or is about to)
+    backstop = threading.Timer(2.0, finish.set)
+    backstop.start()
+    started = time.monotonic()
+    second.destroy()
+    assert time.monotonic() - started < 0.5, "closing the picker waited for its worker"
+    backstop.cancel()
+    finish.set()                            # the first report is written and the gate opens
+    assert view.wait_for_workers(10)
+    assert len(exports) == 1, "a run whose picker closed wrote its report afterwards"
+    first.destroy()
+    _pump(watched, 0.4)
+    assert watched.tk.off_main == []
+    assert watched.bg_errors == []
+
+
+_EXIT_SCRIPT = textwrap.dedent("""
+    import sys
+    import time
+    from pathlib import Path
+
+    sys.path.insert(0, sys.argv[1])
+    import vf1_reconcile_view as view
+
+    class Window:
+        def after(self, ms, callback):
+            return 1
+
+        def after_cancel(self, job):
+            pass
+
+        def bind(self, *args, **kwargs):
+            pass
+
+    class Var:
+        def set(self, value):
+            pass
+
+    def reconcile(folder, slot, answered=None):
+        time.sleep(0.5)
+        return "read"
+
+    def export(rec):
+        marker = Path(sys.argv[2])
+        marker.write_text(rec, encoding="utf-8")
+        return marker
+
+    view.reconcile.reconcile, view.reconcile.export = reconcile, export
+    view.watch(Window(), Var(), Path(sys.argv[2]).parent, 1)
+    # The patcher exits here, its worker still reading.
+""")
+
+
+def test_the_patchers_exit_waits_for_a_running_worker(tmp_path):
+    assert inspect.signature(view.wait_for_workers).parameters["timeout"].default == 10.0, \
+        "the patcher's exit waits 10 seconds at most"
+    marker = tmp_path / "written.txt"
+    done = subprocess.run([sys.executable, "-c", _EXIT_SCRIPT, str(ROOT / "patcher"), str(marker)],
+                          capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr
+    assert marker.is_file() and marker.read_text(encoding="utf-8") == "read", \
+        "the patcher exited without waiting for its worker"
 
 
 def test_wait_for_workers_waits_for_every_worker(family, monkeypatch):
