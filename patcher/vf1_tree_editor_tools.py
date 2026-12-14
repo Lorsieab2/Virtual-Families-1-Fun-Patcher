@@ -21,7 +21,6 @@ from __future__ import annotations
 import ctypes
 import json
 import math
-import shutil
 import struct
 import tempfile
 import tkinter as tk
@@ -33,6 +32,7 @@ from tkinter import filedialog, font as tkfont, messagebox, ttk
 import scroll_both
 import vf1_family_tree as ft
 import vf1_gdiplus
+import vf1_long_paths as lp
 from vf1_scrollbars import (fill_or_keep_width, horizontal_bar, open_page_window, scroll_sideways, shifted,
                             window_page)
 from vf1_window_text import T, W
@@ -517,7 +517,7 @@ class CanvasTools:
         return labels
 
     def _tools_close(self) -> None:
-        shutil.rmtree(self.sticker_dir, ignore_errors=True)
+        lp.remove_tree(self.sticker_dir, ignore_errors=True)
 
     def _state(self) -> str:
         return json.dumps(self.edits.to_data(), sort_keys=True)

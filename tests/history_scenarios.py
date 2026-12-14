@@ -257,6 +257,25 @@ class FileSystem:
             fs.last_error = ERROR_FILE_NOT_FOUND
             return INVALID, 4
 
+        # WipeFolder's link check (vf1logs.cpp IsLinkFolder): the path widened from the ANSI code page, then asked in
+        # the \\?\ form. Nothing here is a link: no reparse point.
+        def widen(e):
+            text = e.read(e.arg(2), e.arg(3)).decode("cp1252", "replace")
+            if len(text) >= e.arg(5):
+                return 0, 24
+            e.write(e.arg(4), text.encode("utf-16-le"))
+            return len(text), 24
+
+        def attributes_w(e):
+            path = e.wstr(e.arg(0))
+            k = fs.key(path[4:] if path.startswith("\\\\?\\") else path)
+            if k in fs.dirs:
+                return 0x10, 4
+            if k in fs.files:
+                return 0x80, 4
+            fs.last_error = ERROR_FILE_NOT_FOUND
+            return INVALID, 4
+
         def attributes_ex(e):                       # GetFileAttributesExA(path, GetFileExInfoStandard, data)
             k = fs.key(e.cstr(e.arg(0)))
             if k in fs.dirs:
@@ -310,6 +329,7 @@ class FileSystem:
             "CreateFileA": create, "CreateFileW": lambda e: create(e, True), "ReadFile": read_file, "WriteFile": write_file, "CloseHandle": close,
             "CreateDirectoryA": mkdir, "RemoveDirectoryA": rmdir, "DeleteFileA": delete,
             "GetFileAttributesA": attributes, "GetFileAttributesExA": attributes_ex,
+            "MultiByteToWideChar": widen, "GetFileAttributesW": attributes_w,
             "SetFileAttributesA": lambda e: (1, 8),
             "FindFirstFileA": find_first, "FindNextFileA": find_next,
             "FindClose": lambda e: (fs.finds.pop(e.arg(0), None), 1)[1:] + (4,),

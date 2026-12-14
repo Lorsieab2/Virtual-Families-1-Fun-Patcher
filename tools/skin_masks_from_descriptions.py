@@ -414,9 +414,11 @@ NOTES = {
          "edge); left as it is"),
     ],
     "VF2": [
-        ("male_heads00", 48, 0, "the light patches on the shaved side (side views) are outside the face envelope and "
-         "touch the tan mohawk; left as they are"),
-        ("male_heads10", 48, 0, "as male_heads00 row 48 (old head)"),
+        ("male_heads00", 48, 0, "the light patches on the shaved side (side views), by the tan mohawk: the owner "
+         "(2026-12-13): skin, tone them (the scalp's highlights, never the brows); the masks tone every one"),
+        ("male_heads10", 48, 0, "as male_heads00 row 48 (old head, the bald old man's scalp highlights): toned; the "
+         "one light crest-edge pixel left, column 3 (23, 16), is listed in FACE_SPOTS; the brows by the crest "
+         "(column 0 at y 21, columns 8 to 10 at y 17) stay as drawn"),
     ],
 }
 

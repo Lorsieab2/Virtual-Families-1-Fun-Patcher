@@ -98,6 +98,8 @@ RELEASE_ONLY = (
     "tests/test_up_to_28_children.py::test_every_mutation_is_caught[free-slot cap dropped]",
     "tests/test_game_art.py::test_every_picture_draws",
     "tests/test_line_break.py::test_the_games_own_sentences_are_laid_out_exactly_as_before",
+    # About 35 s, and a release zip of the committed HD art (about 1.3 GB) on disk.
+    "tests/test_release.py::test_the_real_hd_art_ships_in_the_release_zip",
 )
 RELEASE_SKIP_REASON = "release-only (slow): run with --release or VF1_RELEASE=1"
 
@@ -140,8 +142,8 @@ _count_tk_roots()
 
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_teardown(item, nextitem):
-    # A backstop for the reconciliation workers (a family window's closing already waits for its own): none still
-    # running when this test's folders are removed, so none writes a report into one afterwards.
+    # The reconciliation workers (a family window's closing never waits for its own): none still running when this
+    # test's folders are removed, so none writes a report into one afterwards.
     view = sys.modules.get("vf1_reconcile_view")
     if view is not None and hasattr(view, "wait_for_workers"):
         view.wait_for_workers()
@@ -192,8 +194,8 @@ def pytest_collection_modifyitems(config, items):
 
 
 def repo_nodeid(item) -> str:
-    """The item's node id relative to the repository, whatever pytest chose as rootdir (with no ini file a
-    run of one file roots at tests/, which would turn "tests/x.py::t" into "x.py::t")."""
+    """The item's node id relative to the repository, whatever pytest chose as rootdir (a run given another
+    --rootdir would turn "tests/x.py::t" into "x.py::t")."""
     rest = item.nodeid.split("::", 1)[1] if "::" in item.nodeid else ""
     return f"{Path(item.path).resolve().relative_to(ROOT).as_posix()}::{rest}"
 

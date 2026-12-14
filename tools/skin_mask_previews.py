@@ -70,12 +70,13 @@ def toned_band(mod, band: np.ndarray, values: np.ndarray, tone: int, cell: int, 
     idx = np.nonzero(flat_v)[0]
     shares = {int(i): mod.share(int(flat_v[i]), int(alpha[i])) for i in idx}
     shares = {i: s for i, s in shares.items() if s}
+    outline = [i for i in shares if flat_v[i] == mod.MASK_OUTLINE]     # the skin's outline: toned, never counted
     try:
-        skin = mod.Band(data, shares, band.shape[1], cell, people)  # VF2: {pixel: share}
+        skin = mod.Band(data, shares, band.shape[1], cell, people, outline=outline)  # VF2: {pixel: share}
         _ = skin.shares
     except (TypeError, AttributeError):
         skin = mod.Band(data, list(shares), {i: s for i, s in shares.items() if s < 255},   # VF1
-                        band.shape[1], cell, people)
+                        band.shape[1], cell, people, outline=outline)
     out = band.copy().reshape(-1, 4)
     for i, rgb in skin.toned(tone).items():
         out[i, :3] = rgb
